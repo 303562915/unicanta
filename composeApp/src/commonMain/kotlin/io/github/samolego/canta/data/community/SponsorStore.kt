@@ -347,6 +347,18 @@ class SponsorStore(private val rpc: CommunityRpc) {
             put("p_owner", "")
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
+        // 先打边缘（`POST /api/v1/sponsor-entries/hide`）：本机那笔改 `hidden`，投影旧账写覆盖表。
+        // 别人的 / 不存在的回 `false` —— 与原文的 `found` 语义一致，不是 403。
+        if (EDGE_WRITE_ENABLED) {
+            val edgeText = edgeWrite.postJson("/api/v1/sponsor-entries/hide", body, proof)
+            if (edgeText != null) {
+                val edgeOk = runCatching {
+                    json.parseToJsonElement(edgeText).jsonPrimitive.booleanOrNull == true
+                }.getOrDefault(false)
+                if (edgeOk) markSponsorWritten()
+                return edgeOk
+            }
+        }
         val text = rpc.post("sponsor_hide", body) ?: return false
         val ok = runCatching {
             json.parseToJsonElement(text).jsonPrimitive.booleanOrNull == true
@@ -362,22 +374,35 @@ class SponsorStore(private val rpc: CommunityRpc) {
         val body = buildJsonObject {
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        val text = rpc.post("sponsor_mine", body) ?: return emptyList()
-        return runCatching {
-            json.parseToJsonElement(text).jsonArray.map { element ->
-                val o = element.jsonObject
-                SponsorMine(
-                    id = o["id"]?.jsonPrimitive?.longOrNull ?: 0L,
-                    amountYuan = o["amount_yuan"]?.jsonPrimitive?.intOrNull ?: 0,
-                    amountExact = o["amount_exact"]?.jsonPrimitive?.doubleOrNull
-                        ?: (o["amount_yuan"]?.jsonPrimitive?.intOrNull?.toDouble() ?: 0.0),
-                    kind = o["kind"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                    hidden = o["hidden"]?.jsonPrimitive?.booleanOrNull == true,
-                    createdAt = o["created_at"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                )
+        // 先打边缘（`POST /api/v1/sponsor-entries/mine`）：本机 + 投影里属于我的那些，同 id 只留本机那条。
+        if (EDGE_WRITE_ENABLED) {
+            val edgeText = edgeWrite.postJson("/api/v1/sponsor-entries/mine", body, proof)
+            if (edgeText != null) {
+                val rows = runCatching { parseSponsorMine(edgeText) }.getOrNull()
+                if (rows != null) return rows
             }
-        }.getOrDefault(emptyList())
+        }
+        val text = rpc.post("sponsor_mine", body) ?: return emptyList()
+        return runCatching { parseSponsorMine(text) }.getOrDefault(emptyList())
     }
+
+    /**
+     * 「我的赞助」回包的解析：边缘那条与原文同形（`[{id, amount_yuan, amount_exact, kind, hidden, created_at}]`），
+     * 两边共用这一份 —— 分成两份迟早会分叉。
+     */
+    private fun parseSponsorMine(text: String): List<SponsorMine> =
+        json.parseToJsonElement(text).jsonArray.map { element ->
+            val o = element.jsonObject
+            SponsorMine(
+                id = o["id"]?.jsonPrimitive?.longOrNull ?: 0L,
+                amountYuan = o["amount_yuan"]?.jsonPrimitive?.intOrNull ?: 0,
+                amountExact = o["amount_exact"]?.jsonPrimitive?.doubleOrNull
+                    ?: (o["amount_yuan"]?.jsonPrimitive?.intOrNull?.toDouble() ?: 0.0),
+                kind = o["kind"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                hidden = o["hidden"]?.jsonPrimitive?.booleanOrNull == true,
+                createdAt = o["created_at"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+            )
+        }
 
     /** 榜上的一行；字段缺了就退回默认值，老回答仍然画得出来。 */
     private fun parseEntry(element: kotlinx.serialization.json.JsonElement): SponsorEntry {
