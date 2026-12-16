@@ -32,6 +32,9 @@ class FakeD1 {
     this.audits = [];
     this.throttle = new Map();
     this.batchCalls = 0;
+    // 0032：影子评论（Supabase 时代同步来的）与按住它们的覆盖表。
+    this.shadow = new Map();
+    this.overlay = new Map();
   }
 
   prepare(sql) {
@@ -113,6 +116,21 @@ class FakeD1 {
       const row = this.comments.get(id);
       if (!row || row.author_id !== authorId || row.deleted_at) return { rows: [], changes: 0 };
       row.deleted_at = deletedAt;
+      return { rows: [], changes: 1 };
+    }
+    if (sql.includes("FROM community_comments_shadow")) {
+      const row = this.shadow.get(args[0]);
+      if (!row) return { rows: [], changes: 0 };
+      return {
+        rows: [{ kind: row.kind, target: row.target, author_id: row.author_id, deleted_at: row.deleted_at ?? null }],
+        changes: 0,
+      };
+    }
+    if (sql.includes("INSERT INTO comment_hidden_overlay")) {
+      const [sourceSystem, sourceId, ownerId] = args;
+      const key = `${sourceSystem}\u0000${sourceId}`;
+      if (this.overlay.has(key)) return { rows: [], changes: 0 };
+      this.overlay.set(key, { source_system: sourceSystem, source_id: sourceId, owner_id: ownerId });
       return { rows: [], changes: 1 };
     }
     if (sql.includes("FROM comments")) {
@@ -350,6 +368,40 @@ describe("comment write", () => {
     expect(db.audits).toHaveLength(1);
     expect(db.audits[0]).toMatchObject({ id, op: "delete" });
     expect(db.comments.get(id).deleted_at).not.toBeNull();
+  });
+
+  // 0032：影子评论（Supabase 时代同步来的老评论）不在 `comments` 里。以前这里直接 404，
+  // 客户端只能回退 Supabase，而那边整体 402 —— 表现就是「自己几天前发的评论永远删不掉」。
+  it("presses down a shadow comment you wrote, instead of answering 404", async () => {
+    const db = new FakeD1();
+    db.shadow.set("1781", { kind: "app", target: "com.example", author_id: USER_ID, deleted_at: null });
+
+    const response = await call(db, "/api/v1/comments", { method: "DELETE", body: { id: "1781", app: "com.example" } });
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe("true");
+    expect(db.overlay.get("supabase\u00001781")).toMatchObject({ owner_id: USER_ID });
+    // 影子表本身一个字节都不动：每轮刷新是整表覆盖，写进去也会被抹平。
+    expect(db.shadow.get("1781").deleted_at).toBeNull();
+    expect(db.audits[0]).toMatchObject({ id: "1781", op: "delete", principal: USER_ID });
+  });
+
+  it("refuses to press down someone else's shadow comment", async () => {
+    const db = new FakeD1();
+    db.shadow.set("1782", { kind: "app", target: "com.example", author_id: OTHER_ID, deleted_at: null });
+
+    const response = await call(db, "/api/v1/comments", { method: "DELETE", body: { id: "1782" } });
+
+    expect(response.status).toBe(403);
+    expect(db.overlay.size).toBe(0);
+  });
+
+  it("answers not_found when neither table has the id", async () => {
+    const db = new FakeD1();
+    const response = await call(db, "/api/v1/comments", { method: "DELETE", body: { id: "999999" } });
+
+    expect(response.status).toBe(404);
+    expect(db.overlay.size).toBe(0);
   });
 
   it("refuses to delete through the wrong app", async () => {

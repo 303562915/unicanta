@@ -67,6 +67,15 @@ const COMMENT_SELECT_SQL = `
 const COMMENT_TOMBSTONE_SQL = `
   UPDATE comments SET deleted_at = ? WHERE id = ? AND author_id = ? AND deleted_at IS NULL
 `;
+// 影子行（Supabase 时代同步来的老评论）：它们不在 `comments` 里，只能按 0032 的覆盖表按住。
+const COMMENT_SHADOW_SELECT_SQL = `
+  SELECT kind, target, author_id, deleted_at FROM community_comments_shadow WHERE source_id = ?
+`;
+const COMMENT_HIDE_OVERLAY_SQL = `
+  INSERT INTO comment_hidden_overlay (source_system, source_id, owner_id, created_at)
+  VALUES (?, ?, ?, ?)
+  ON CONFLICT(source_system, source_id) DO NOTHING
+`;
 const LIKE_INSERT_SQL = `
   INSERT INTO comment_likes (comment_id, voter, created_at) VALUES (?, ?, ?)
   ON CONFLICT(comment_id, voter) DO NOTHING
@@ -301,7 +310,12 @@ async function addComment(env, identity, parsed, now) {
 
 async function deleteComment(env, identity, parsed, now) {
   const row = await env.DB.prepare(COMMENT_SELECT_SQL).bind(parsed.id).first();
-  if (!row) return reply({ error: "not_found" }, 404);
+  if (!row) {
+    // 本地没有这一行不代表「不存在」：Supabase 时代写的评论活在影子表里（0032）。
+    // 以前这里直接 404，客户端只好回退 Supabase，而那边整体 402 ——
+    // 表现就是「自己几天前发的评论永远删不掉」。
+    return deleteShadowComment(env, identity, parsed, now);
+  }
   if (String(row.author_id) !== String(identity.userId)) return reply({ error: "forbidden" }, 403);
   if (parsed.app !== null && String(row.target) !== parsed.app) return reply({ error: "forbidden" }, 403);
   if (parsed.kind !== null && String(row.kind) !== parsed.kind) return reply({ error: "forbidden" }, 403);
@@ -320,6 +334,36 @@ async function deleteComment(env, identity, parsed, now) {
     return reply({ error: "write_failed" }, 503);
   }
   // `comment_delete` 回 boolean。
+  return scalarReply("true");
+}
+
+/**
+ * 删一条**影子**评论（Supabase 时代同步来的，只在 `community_comments_shadow` 里）。
+ *
+ * 影子表每轮刷新是整表覆盖，往里写 `deleted_at` 下一轮就没了，所以按 0032 的
+ * `comment_hidden_overlay` 记一笔，`comments_visible` 负责把盖掉的滤出去。
+ *
+ * 语义照抄本机那条：不是自己的 403、已经盖过的重放回 true、写失败 503、
+ * 影子表里也没有才 404。审计行照写，方便对账。
+ */
+async function deleteShadowComment(env, identity, parsed, now) {
+  const shadow = await env.DB.prepare(COMMENT_SHADOW_SELECT_SQL).bind(parsed.id).first();
+  if (!shadow) return reply({ error: "not_found" }, 404);
+  if (String(shadow.author_id) !== String(identity.userId)) return reply({ error: "forbidden" }, 403);
+  if (parsed.app !== null && String(shadow.target) !== parsed.app) return reply({ error: "forbidden" }, 403);
+  if (parsed.kind !== null && String(shadow.kind) !== parsed.kind) return reply({ error: "forbidden" }, 403);
+  if (shadow.deleted_at) return scalarReply("true");
+
+  try {
+    await env.DB.batch([
+      env.DB.prepare(COMMENT_HIDE_OVERLAY_SQL).bind("supabase", parsed.id, identity.userId, canonicalUtc(now)),
+      env.DB.prepare(AUDIT_INSERT_SQL).bind(
+        parsed.id, `${shadow.kind}:${shadow.target}`, "delete", identity.userId, Math.floor(now / 1000),
+      ),
+    ]);
+  } catch {
+    return reply({ error: "write_failed" }, 503);
+  }
   return scalarReply("true");
 }
 
