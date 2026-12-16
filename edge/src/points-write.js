@@ -19,8 +19,9 @@
 //
 // `publish` 一条路由顶两个原函数：贴一批码（`point_offer_publish_codes`）和写一段交付内容 +
 // 有几份（`point_offer_publish`）。判据是**有没有码**，见 `publishOffer()`。
-// `myOrders` 是这里新长的：D1 没有 `point_orders` 表，「我兑换过的」= 码池那一侧（`claimed_by = 我`）
-// ∪ 账本里非码池的成交，见 `myOrdersView()` 与 `MY_ORDERS_SQL`。
+// `myOrders` 从 0055 的 `point_orders` 订单快照表读：成交那一刻把商品名、价格、卖家、买家、交付
+// 内容、状态与时间固化下来，卖家事后改商品不会再改掉历史订单。读接口保持原来的键名（`code` /
+// `taken_at`）并追加 `deliverable` / `created_at` / `seller` / `seller_id` 等新键，老客户端照旧能画。
 // `ledger` 也是新长的：余额只有 `sum(delta)` 一个数，用户问「分怎么少了」时只有流水答得出来。
 //
 // 签到是唯一的「从无到有」入口：没有它，新用户余额永远是 0，兑换这条路搬过来也是死的。
@@ -100,9 +101,7 @@ const MAX_ID_LENGTH = 20;
 const MAX_BODY_BYTES = 256 * 1024;
 const SHELF_LIMIT = 120;
 const MY_CODES_LIMIT = 100;
-// 「我兑换过的」上限 50：原函数 `point_orders` 读的是订单表（上限 60），这一条投影的是码池
-// （`claimed_by = 我`）∪ 账本里非码池的成交，一个人真正常买的也就几十条，50 条足够画出
-// 「最近换过什么」。
+// 「我兑换过的」上限 50：一个人真正常买的也就几十条，50 条足够画出「最近换过什么」。
 const MY_ORDERS_LIMIT = 50;
 // 积分明细上限 100：与「我的码」同一个量级。明细是账本最原始的那一份，翻得比订单更勤。
 const LEDGER_LIMIT = 100;
@@ -188,12 +187,26 @@ const OFFER_STOCK_SYNC_SQL = `
 // （20261124150000_point_cdk.sql:200）：有池就取一个码，没有池就交出 `deliverable` 那一段话。
 // 两条路都得知道池子在不在，所以跟商品行一起读回来，省一次往返。
 const OFFER_ROW_SQL = `
-  SELECT o.id AS id, o.title AS title, o.price AS price, o.seller AS seller,
-         o.seller_id AS seller_id, o.active AS active, o.stock AS stock,
+  SELECT o.id AS id, o.title AS title, o.detail AS detail, o.price AS price, o.kind AS kind,
+         o.seller AS seller, o.seller_id AS seller_id, o.active AS active, o.stock AS stock,
          o.deliverable AS deliverable,
          EXISTS (SELECT 1 FROM point_offer_codes c WHERE c.offer_id = o.id) AS has_pool
     FROM point_offers o
    WHERE o.id = ?
+`;
+
+// 0055 订单快照：成交那一刻把商品名 / 说明 / 价格 / 类型 / 卖家 / 买家 / 交付内容写死。
+// `source_key` 是幂等键：码池成交 `code:<码行 id>`，交付式成交 `ledger:<买家扣分流 id>`。
+const ORDER_INSERT_SQL = `
+  INSERT INTO point_orders (
+    offer_id, title, detail, price, kind, seller, seller_id, buyer, deliverable,
+    status, created_at, source, source_key, code_id, ledger_id
+  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'completed', ?, 'edge', ?, ?, ?)
+  RETURNING id
+`;
+// 扣分之后交付 / 给卖家记账失败：退款同时把订单标成 refunded（读接口只出 completed）。
+const ORDER_REFUND_SQL = `
+  UPDATE point_orders SET status = 'refunded' WHERE id = ? AND status = 'completed'
 `;
 
 // 兑换三条语句的顺序与理由见 redeemOffer()。
@@ -211,11 +224,13 @@ const CODE_RELEASE_SQL = `
 `;
 // 扣分是**带条件的一条 INSERT**：余额（账本求和）不够就一行都不插，`changes = 0`。因为这条语句
 // 自己负责读自己的求和，SQLite 在写语句开始时就把快照定下来，所以两笔同时扣不会都看到旧余额。
+// `RETURNING id` 把这一笔扣分流水的 id 带回来，0055 订单表用它当交付式成交的幂等键。
 const LEDGER_DEBIT_SQL = `
   INSERT INTO points_ledger (user_id, delta, reason, ref, created_at)
   SELECT ?, ?, 'redeem', ?, ?
     FROM (SELECT 1 AS one)
    WHERE (SELECT coalesce(sum(delta), 0) FROM points_ledger WHERE user_id = ?) >= ?
+  RETURNING id
 `;
 const LEDGER_CREDIT_SQL = `
   INSERT INTO points_ledger (user_id, delta, reason, ref, created_at)
@@ -241,49 +256,15 @@ const MY_CODES_SQL = `
    ORDER BY c.claimed_at DESC, c.id DESC
    LIMIT ${MY_CODES_LIMIT}
 `;
-// 我兑换过的：D1 没有 `point_orders` 表（原函数的订单在 Supabase 那边），所以从**两处**投影：
+// 我兑换过的：从 0055 的 `point_orders` 快照表读，只出 `completed`（退款失败单不进列表）。
 //
-//   * 码池那一支：`claimed_by = 我` 的行就是一次成交，`taken_at` / `code` 就是订单里的 `created_at` /
-//     `deliverable` 快照。
-//   * 非码池那一支（`point_offers.deliverable` 那一段话，没有码行）：成交只在账本里留一笔
-//     `reason = 'redeem'`、`ref = 'offer:<商品 id>:<时间戳>'` 的流水（见 `redeemOffer()` 的 ref 口径）。
-//     从这一笔反推商品 id（`ref` 的第 7 个字符起、到下一个 `:` 之前那一段），联 `point_offers`
-//     拿标题与价格，交付内容就是 `point_offers.deliverable`（空了给空串）。
-//
-// 两类行的 `id` **不能撞**：码池行用码行自己的 id（正数），账本行用 `-账本行 id`（负数）。客户端拿
-// 它当列表 key，撞了会让一行的界面状态串到另一行上；负数还顺手把「这是账本投影出来的」写在数据里。
-// 两边的 `created_at` 都是 `canonicalUtc()` 的 27 位定长串，`UNION ALL` 之后可以直接按字符串倒序排，
-// 同一毫秒再按 id 倒序（正数码行在前、越新的账本行在前）。
-//
-// `ref` 的格式由**写侧**保证（`offer:<id>:<27 位时间戳>`），`CAST … AS INTEGER` 只是为了万一段子串
-// 读不懂时退成 0（`LEFT JOIN` 落空 → 标题空、价格 0），不抛错、不影响另一支的行。
-//
-// 已知的一处不精确：成交后又在同一条 `ref` 上补了一笔 `reason = 'refund'` 的流水（兑换半途失败、
-// 钱已经退回去，见 `refundRedeem()`）时，这一栏仍会把它算成一笔兑换。那种残留要「扣分成功、发码
-// 之后才失败」才会出现，写侧用先占库存/先领码把窗口压到极小；真要精确就得在这里加一句
-// `AND NOT EXISTS (… reason = 'refund' AND ref = l.ref …)`，本轮没加（没有对应的测试夹具，
-// 加了也只是把一句没验过的 SQL 塞进热路径）。
+// 老客户端读 `code` / `taken_at`，新客户端读 `deliverable` / `created_at`；回包两组键都给，
+// 同一份值，结构保持向后兼容。标题 / 价格 / 交付内容都是成交那一刻写进订单行的快照，不联当前商品。
 const MY_ORDERS_SQL = `
-  SELECT * FROM (
-    SELECT c.id AS id, c.offer_id AS offer_id, coalesce(o.title, '') AS title,
-           coalesce(o.price, 0) AS price, c.code AS code,
-           coalesce(c.claimed_at, '') AS taken_at
-      FROM point_offer_codes c
-      LEFT JOIN point_offers o ON o.id = c.offer_id
-     WHERE c.claimed_by = ?
-    UNION ALL
-    SELECT -l.id AS id,
-           CAST(substr(l.ref, 7, instr(substr(l.ref, 7), ':') - 1) AS INTEGER) AS offer_id,
-           coalesce(o.title, '') AS title,
-           coalesce(o.price, 0) AS price,
-           coalesce(o.deliverable, '') AS code,
-           l.created_at AS taken_at
-      FROM points_ledger l
-      LEFT JOIN point_offers o
-        ON o.id = CAST(substr(l.ref, 7, instr(substr(l.ref, 7), ':') - 1) AS INTEGER)
-     WHERE l.user_id = ? AND l.reason = 'redeem' AND l.ref LIKE 'offer:%'
-  )
-   ORDER BY taken_at DESC, id DESC
+  SELECT id, offer_id, title, detail, price, kind, seller, seller_id, deliverable, status, created_at
+    FROM point_orders
+   WHERE buyer = ? AND status = 'completed'
+   ORDER BY created_at DESC, id DESC
    LIMIT ${MY_ORDERS_LIMIT}
 `;
 // 积分明细：账本最原始的那一份，最近的在前。只出五栏，`user_id` 不回（就是请求的人，多送回一份
@@ -688,30 +669,37 @@ async function myCodesView(env, userId) {
 }
 
 /**
- * 我兑换过的（店页「我的兑换」那一栏）：顶层是**数组**，与 `point_my_codes` 同一形状 + `price`。
+ * 我兑换过的（店页「我的兑换」那一栏）：顶层是**数组**，从 0055 的 `point_orders` 快照表读。
  *
- * 原函数 `point_orders` 读的是 `public.point_orders` 那张订单表，D1 这一侧没有它 —— 所以按
- * **码池 ∪ 账本**投影，见 `MY_ORDERS_SQL`：码池那一支是「我取走的码」，非码池那一支是账本里
- * `reason = 'redeem'`、`ref LIKE 'offer:%'` 的那一笔（交付内容是 `point_offers.deliverable`）。
- * 键名照任务口径（`id / offer_id / title / code / taken_at / price`）。
+ * 旧的键（`id / offer_id / title / code / taken_at / price`）照原样保留，另外追加
+ * `deliverable / created_at / seller / seller_id / detail / kind / status`；老客户端只读旧键即可。
+ * 标题、价格、交付内容都来自成交时的订单行，卖家后来改商品不会影响这里。
  *
- * 账本行的 `id` 是**负数**（`-points_ledger.id`），码行是正数，见 `MY_ORDERS_SQL` 的注释。
- *
- * 一处与订单表对不上的地方，写在这里免得下一个人再猜：**没有 `seller_id`**。码池行只记得谁取走的，
- * 卖家身份在 `point_offers` 上；客户端这一栏本来也不显示卖家（订单是给买家的收据）。
+ * 只读 `status = 'completed'`：扣分后交付失败、已经退款的订单不显示成「买到的东西」。
  */
 async function myOrdersView(env, userId) {
   if (!userId) return [];
-  // 两个占位符都绑同一个身份：第一支是 `claimed_by`，第二支是账本的 `user_id`。
-  const rows = await env.DB.prepare(MY_ORDERS_SQL).bind(userId, userId).all();
-  return (rows?.results ?? []).map((row) => ({
-    id: Number(row.id),
-    offer_id: Number(row.offer_id),
-    title: String(row.title ?? ""),
-    code: String(row.code ?? ""),
-    taken_at: String(row.taken_at ?? ""),
-    price: Number(row.price ?? 0),
-  }));
+  const rows = await env.DB.prepare(MY_ORDERS_SQL).bind(userId).all();
+  return (rows?.results ?? []).map((row) => {
+    const deliverable = String(row.deliverable ?? "");
+    const createdAt = String(row.created_at ?? "");
+    return {
+      id: Number(row.id),
+      offer_id: Number(row.offer_id),
+      title: String(row.title ?? ""),
+      // 旧客户端读 code / taken_at；与新增的 deliverable / created_at 同值。
+      code: deliverable,
+      taken_at: createdAt,
+      price: Number(row.price ?? 0),
+      deliverable,
+      created_at: createdAt,
+      seller: String(row.seller ?? ""),
+      seller_id: String(row.seller_id ?? ""),
+      detail: String(row.detail ?? ""),
+      kind: String(row.kind ?? "other"),
+      status: String(row.status ?? "completed"),
+    };
+  });
 }
 
 /**
@@ -854,6 +842,12 @@ async function redeemOffer(env, identity, parsed, now) {
 
   const price = Number(offer.price ?? 0);
   const title = String(offer.title ?? "");
+  // 成交快照的另一半：卖家署名 / 卖家身份 / 说明 / 类型。统一在商品行读回来这一刻定下来，
+  // 之后写进 point_orders，卖家再改商品不会影响这笔订单。
+  const detail = String(offer.detail ?? "");
+  const kind = String(offer.kind ?? "other");
+  const seller = String(offer.seller ?? "");
+  const sellerId = String(offer.seller_id ?? "");
   // 池子在不在决定交付什么（原函数第 200 行那个 `select exists(...)`）：有池取一个码，
   // 没池交 `deliverable`。没有池又没写交付内容的架位不给成交 —— 原函数那样做会把分扣掉、
   // 回一段空字符串，那种「扣了分什么也没拿到」这里不做。
@@ -894,15 +888,17 @@ async function redeemOffer(env, identity, parsed, now) {
   const code = hasPool ? String(claimed.code ?? "") : giveaway;
   const ref = hasPool ? `code:${codeId}` : `offer:${parsed.offerId}:${claimedAt}`;
 
-  let debited = false;
+  let debitId = 0;
   try {
+    // `RETURNING id`：`.all()` 读结果行（与领码同一口径；node:sqlite / D1 都回 results）。
     const debit = await env.DB.prepare(LEDGER_DEBIT_SQL)
       .bind(buyer, -price, ref, claimedAt, buyer, price)
-      .run();
-    debited = Number(debit?.meta?.changes ?? 0) === 1;
+      .all();
+    debitId = Number(debit?.results?.[0]?.id ?? 0);
   } catch {
-    debited = false;
+    debitId = 0;
   }
+  const debited = debitId > 0;
 
   if (!debited) {
     // 余额在占位与扣分之间被别处花掉了（同一件商品的两次并发兑换）：把占下的东西放回去，分不动。
@@ -916,7 +912,33 @@ async function redeemOffer(env, identity, parsed, now) {
     return refusal({ error: `积分不够：还差 ${Math.max(price - balance, 0)} 分`, balance });
   }
 
-  // 到这里钱已经动了。后面任何一步失败都要退：退款流水 + 把码/那一份库存放回去（顺序无所谓，都要做完）。
+  // 扣分成功后立刻固化订单快照（0055）。顺序放在「给卖家记账 / 最终扣库存」之前：
+  //   * 这一步行之前，后面任何一步失败都只涉及买家退款与放回码 / 库存，卖家还没收钱；
+  //   * 订单写失败就完整回滚买家扣分与占位，返回 503 —— 不把「付了分却没有订单」的成功路径留下来。
+  // `source_key`：码池成交用 `code:<码行 id>`（码只能被领一次）；交付式成交用 `ledger:<扣分流 id>`
+  // （同一毫秒两笔同价同商品的成交也不会撞键）。
+  const sourceKey = hasPool ? `code:${codeId}` : `ledger:${debitId}`;
+  let orderId = 0;
+  try {
+    const inserted = await env.DB.prepare(ORDER_INSERT_SQL)
+      .bind(
+        parsed.offerId, title, detail, price, kind, seller, sellerId, buyer, code,
+        claimedAt, sourceKey, codeId, debitId,
+      )
+      .all();
+    orderId = Number(inserted?.results?.[0]?.id ?? 0);
+    if (!orderId) throw new Error("order insert failed");
+  } catch {
+    await refundRedeem(env, { buyer, price, ref, now: Date.now() });
+    if (reserved) {
+      await restoreStock(env, parsed.offerId, Date.now());
+    } else {
+      await releaseCode(env, codeId, buyer);
+    }
+    return failure(503, "write_failed", "兑换没写成，分已经退回");
+  }
+
+  // 到这里钱已经动了。后面任何一步失败都要退：退款流水 + 把码/那一份库存放回去 + 订单标退款。
   try {
     // **顺序是有意的：先扣库存，再把钱给卖家。**
     //
@@ -929,7 +951,6 @@ async function redeemOffer(env, identity, parsed, now) {
       const stocked = await env.DB.prepare(OFFER_STOCK_SQL).bind(claimedAt, parsed.offerId).run();
       if (Number(stocked?.meta?.changes ?? 0) !== 1) throw new Error("stock race");
     }
-    const sellerId = String(offer.seller_id ?? "");
     // 卖家拿全款：这套积分只在用户之间转，平台不抽成（原函数同一句注释）。
     if (sellerId !== "" && sellerId !== buyer) {
       await env.DB.prepare(LEDGER_CREDIT_SQL)
@@ -937,6 +958,7 @@ async function redeemOffer(env, identity, parsed, now) {
         .run();
     }
   } catch {
+    await markOrderRefunded(env, orderId);
     await refundRedeem(env, { buyer, price, ref, now: Date.now() });
     if (reserved) {
       await restoreStock(env, parsed.offerId, Date.now());
@@ -958,9 +980,8 @@ async function redeemOffer(env, identity, parsed, now) {
     code,
     title,
     price,
-    // 有码池：码行 id（原函数的订单 id 用在 `code:<id>` 这个 ref 上）；交付式：0
-    // （D1 没有订单表，见 `myOrdersView()`）。
-    order_id: codeId,
+    // 0055 的 point_orders 订单 id（成交后立刻写入，`myOrders` 读的就是它）。
+    order_id: orderId,
   }, 200);
 }
 
@@ -979,6 +1000,16 @@ async function restoreStock(env, offerId, now) {
     await env.DB.prepare(OFFER_STOCK_RESTORE_SQL).bind(canonicalUtc(now), offerId).run();
   } catch {
     // 放不回去就少一份可卖的：对账时 `sold` 会比账本里 `redeem` 的笔数多一。
+  }
+}
+
+/** 退款时把刚固化的订单标成 refunded（写侧失败收尾，失败就留着 completed 由对账兜）。 */
+async function markOrderRefunded(env, orderId) {
+  if (!orderId) return;
+  try {
+    await env.DB.prepare(ORDER_REFUND_SQL).bind(orderId).run();
+  } catch {
+    // 标记失败就留一条 completed 的残留，对账时按 ref 与退款流水能找到。
   }
 }
 

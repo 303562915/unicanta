@@ -694,17 +694,64 @@ async function main() {
       const deliverAfter = db.rawOne("select stock, sold from point_offers where id = ?", deliverId);
       check("交付式商品兑换后库存减一", Number(deliverAfter?.stock) === 1 && Number(deliverAfter?.sold) === 1,
         `stock=${deliverAfter?.stock} sold=${deliverAfter?.sold}`);
-      // 这一栏现在读「码池 ∪ 账本」两支（`MY_ORDERS_SQL` 的 `UNION ALL`）：码池那一笔有码行，
-      // 非码池那一笔只有账本里 `reason = 'redeem'`、`ref LIKE 'offer:%'` 的那一行。真 SQLite 这一趟
-      // 要证明的是：`UNION ALL` 能跑、两支的 `id` 口径不同（码行正数 / 账本行负数）、
-      // `point_offers.deliverable` 真的落进了 `code`、统一排序与上限 50 都成立。
+      // 0055：`point-my-orders` 直接读 point_orders 订单快照表（不再从码池 / 账本投影）。
+      // 真 SQLite 这一趟要证明：兑换确实写入订单行、旧键（code / taken_at）仍齐全、
+      // 卖家事后改标题 / 价格 / 交付内容不会改掉历史订单。
+      const buyerOrdersRaw = db.rawAll(
+        "select * from point_orders where buyer = ? order by id", buyerId,
+      );
+      check("兑换写入 point_orders：两笔 completed 订单，快照字段齐全",
+        buyerOrdersRaw.length === 2
+          && buyerOrdersRaw.every((row) => row.status === "completed" && row.source === "edge"
+            && row.buyer === buyerId && row.seller_id === userId
+            && row.title.length > 0 && Number(row.price) === 5
+            && typeof row.source_key === "string" && row.source_key.length > 0
+            && typeof row.created_at === "string" && row.created_at.length === 27),
+        `rows=${buyerOrdersRaw.length}`);
+
       const orders = await send(env, "/api/v1/point-my-orders", { method: "POST", token: buyerToken, body: {} });
-      check("我的订单：码池那一笔与账本那一笔都在（id 正负分开、字段齐全）",
+      check("我的订单：订单表两笔都在，旧键 code/taken_at 与新增 deliverable/created_at 同值",
         Array.isArray(orders.json) && orders.json.length === 2
-          && orders.json.some((row) => row.code === "PROBE-CODE-1" && Number(row.price) === 5 && Number(row.id) > 0)
-          && orders.json.some((row) => row.code === "PROBE-DELIVERABLE" && Number(row.price) === 5 && Number(row.id) < 0)
-          && orders.json.every((row) => typeof row.taken_at === "string" && row.taken_at.length === 27),
+          && orders.json.some((row) => row.code === "PROBE-CODE-1" && row.deliverable === "PROBE-CODE-1"
+            && Number(row.price) === 5 && Number(row.id) > 0)
+          && orders.json.some((row) => row.code === "PROBE-DELIVERABLE" && row.deliverable === "PROBE-DELIVERABLE"
+            && Number(row.price) === 5 && Number(row.id) > 0)
+          && orders.json.every((row) => row.taken_at === row.created_at
+            && typeof row.taken_at === "string" && row.taken_at.length === 27
+            && row.status === "completed" && row.seller_id === userId),
         `len=${Array.isArray(orders.json) ? orders.json.length : "-"} rows=${JSON.stringify(orders.json ?? []).slice(0, 200)}`);
+
+      // 卖家改标题 / 价格 / 交付内容 / 署名后，历史订单展示必须保持成交那一刻的快照。
+      db.rawAll("update point_offers set title = ?, price = ?, deliverable = ?, seller = ?, detail = ?, kind = ? where id = ?",
+        "改名后", 999, "改过的交付", "新署名", "改过的说明", "invite", offerId);
+      db.rawAll("update point_offers set title = ?, price = ?, deliverable = ?, seller = ?, detail = ?, kind = ? where id = ?",
+        "改名后2", 888, "改过的交付2", "新署名2", "改过的说明2", "invite", deliverId);
+      const ordersAfterEdit = await send(env, "/api/v1/point-my-orders", { method: "POST", token: buyerToken, body: {} });
+      check("卖家改价改名后历史订单仍是成交快照",
+        Array.isArray(ordersAfterEdit.json) && ordersAfterEdit.json.length === 2
+          && ordersAfterEdit.json.some((row) => row.code === "PROBE-CODE-1" && row.title === "probe offer"
+            && Number(row.price) === 5 && row.detail === "探针商品" && row.kind === "other")
+          && ordersAfterEdit.json.some((row) => row.code === "PROBE-DELIVERABLE" && row.title === "probe deliverable"
+            && Number(row.price) === 5 && row.kind === "other"),
+        JSON.stringify((ordersAfterEdit.json ?? []).map((row) => [row.title, row.price, row.kind])));
+
+      // 导入幂等闸：同一 source + source_key 第二次 INSERT ... ON CONFLICT DO NOTHING 不多写行。
+      const legacyInsertSql = `INSERT INTO point_orders (
+          offer_id, title, detail, price, kind, seller, seller_id, buyer, deliverable,
+          status, created_at, source, source_key, code_id, ledger_id
+        ) VALUES (?, ?, '', ?, 'other', '', ?, ?, ?, 'completed', ?, 'legacy_supabase', ?, 0, 0)
+        ON CONFLICT(source, source_key) DO NOTHING`;
+      const firstLegacyInsert = db.db.prepare(legacyInsertSql).run(
+        offerId, "旧订单快照", 5, userId, "777001", "旧交付", "2026-11-30T08:39:55.277452Z", "supabase:probe-1",
+      );
+      const secondLegacyInsert = db.db.prepare(legacyInsertSql).run(
+        offerId, "旧订单快照", 5, userId, "777001", "旧交付", "2026-11-30T08:39:55.277452Z", "supabase:probe-1",
+      );
+      const legacyCount = db.rawOne("select count(*) as n from point_orders where source = 'legacy_supabase' and source_key = 'supabase:probe-1'");
+      check("订单导入幂等：重复 source_key 只落一行",
+        Number(firstLegacyInsert.changes) === 1 && Number(secondLegacyInsert.changes) === 0
+          && Number(legacyCount?.n) === 1,
+        `changes=${Number(firstLegacyInsert.changes)}/${Number(secondLegacyInsert.changes)} rows=${Number(legacyCount?.n)}`);
 
       // 积分明细（`/api/v1/point-ledger`）：买家一共三笔 —— 签到 +10、兑换码 -5、兑换交付内容 -5。
       const ledger = await send(env, "/api/v1/point-ledger", { method: "POST", token: buyerToken, body: {} });

@@ -39,10 +39,14 @@ class FakeD1 {
     this.offers = new Map();
     this.codes = new Map();
     this.checkins = [];
+    this.orders = [];
     this.throttle = new Map();
     this.nextOfferId = 1;
     this.nextCodeId = 1;
     this.nextLedgerId = 1;
+    this.nextOrderId = 1;
+    /** 让指定 reason 的账本写入抛错（模拟「扣分后退款 / 给卖家记账失败」）。 */
+    this.failLedgerReason = null;
   }
 
   /**
@@ -261,13 +265,49 @@ class FakeD1 {
     if (sql.includes("INSERT INTO points_ledger") && sql.includes("FROM (SELECT 1 AS one)")) {
       const [userId, delta, ref, createdAt, guardUser, required] = args;
       if (this.balanceOf(guardUser) < Number(required)) return { rows: [], changes: 0 };
-      this.pushLedger({ user_id: userId, delta: Number(delta), reason: "redeem", ref, created_at: createdAt });
-      return { rows: [], changes: 1 };
+      const id = this.pushLedger({ user_id: userId, delta: Number(delta), reason: "redeem", ref, created_at: createdAt });
+      // 0055：扣分语句现在带 `RETURNING id`，`.all()` 读结果行。
+      return { rows: [{ id }], changes: 1 };
     }
     if (sql.includes("INSERT INTO points_ledger")) {
       const [userId, delta, reason, ref, createdAt] = args;
+      if (this.failLedgerReason && reason === this.failLedgerReason) throw new Error("fixture ledger failure");
       this.pushLedger({ user_id: userId, delta: Number(delta), reason, ref, created_at: createdAt });
       return { rows: [], changes: 1 };
+    }
+    // 0055 订单快照写入：落一行订单，回 `RETURNING id` 的结果行。
+    if (sql.includes("INSERT INTO point_orders")) {
+      const [offerId, title, detail, price, kind, seller, sellerId, buyer, deliverable,
+        createdAt, sourceKey, codeId, ledgerId] = args;
+      const duplicate = this.orders.some((row) => row.source === "edge" && row.source_key === sourceKey);
+      if (duplicate) throw new Error("fixture duplicate order source_key");
+      const row = {
+        id: this.nextOrderId++, offer_id: Number(offerId), title, detail, price: Number(price), kind,
+        seller, seller_id: sellerId, buyer, deliverable, status: "completed", created_at: createdAt,
+        source: "edge", source_key: sourceKey, code_id: Number(codeId), ledger_id: Number(ledgerId),
+      };
+      this.orders.push(row);
+      return { rows: [{ id: row.id }], changes: 1 };
+    }
+    if (sql.includes("UPDATE point_orders SET status = 'refunded'")) {
+      const [orderId] = args;
+      const row = this.orders.find((entry) => entry.id === Number(orderId));
+      if (!row || row.status !== "completed") return { rows: [], changes: 0 };
+      row.status = "refunded";
+      return { rows: [], changes: 1 };
+    }
+    // 「我兑换过的」（`MY_ORDERS_SQL`）：从 0055 的 point_orders 读，只出 completed。
+    if (sql.includes("FROM point_orders") && sql.includes("WHERE buyer = ?")) {
+      const [buyer] = args;
+      const rows = this.orders
+        .filter((row) => row.buyer === buyer && row.status === "completed")
+        .sort((left, right) => {
+          if (left.created_at !== right.created_at) return left.created_at < right.created_at ? 1 : -1;
+          return right.id - left.id;
+        })
+        .slice(0, 50)
+        .map((row) => ({ ...row }));
+      return { rows, changes: 0 };
     }
     if (sql.includes("SET stock = stock - 1")) {
       const [updatedAt, offerId] = args;
@@ -287,48 +327,6 @@ class FakeD1 {
       offer.sold = Math.max(0, offer.sold - 1);
       offer.updated_at = updatedAt;
       return { rows: [], changes: 1 };
-    }
-    // 「我兑换过的」（`MY_ORDERS_SQL`）：码池行 ∪ 账本里的非码池成交。
-    //
-    // 两支的 id 口径不同：码池行用码行 id（正数），账本行用 `-账本行 id`（负数），撞不上。
-    // 排序照 SQL 那一句：`taken_at` 倒序，同一毫秒再按 id 倒序。
-    if (sql.includes("FROM point_offer_codes c") && sql.includes("UNION ALL")) {
-      const [claimedBy, ledgerUser] = args;
-      const poolRows = [...this.codes.values()]
-        .filter((row) => row.claimed_by === claimedBy)
-        .map((row) => ({
-          id: row.id,
-          offer_id: row.offer_id,
-          title: this.offers.get(row.offer_id)?.title ?? "",
-          price: this.offers.get(row.offer_id)?.price ?? 0,
-          code: row.code,
-          taken_at: row.claimed_at ?? "",
-        }));
-      const ledgerRows = this.ledger
-        .filter((row) => row.user_id === ledgerUser
-          && row.reason === "redeem"
-          && String(row.ref ?? "").startsWith("offer:"))
-        .map((row) => {
-          // ref 是 `offer:<商品 id>:<时间戳>`：第 2 段就是商品 id（与 SQL 里 `substr(ref, 7, …)` 同一个意思）。
-          const offerId = Number(String(row.ref).split(":")[1] ?? 0);
-          const offer = this.offers.get(offerId);
-          return {
-            id: -Number(row.id),
-            offer_id: offerId,
-            title: offer?.title ?? "",
-            price: offer?.price ?? 0,
-            code: offer?.deliverable ?? "",
-            taken_at: row.created_at,
-          };
-        });
-      const rows = poolRows
-        .concat(ledgerRows)
-        .sort((left, right) => {
-          if (left.taken_at !== right.taken_at) return left.taken_at < right.taken_at ? 1 : -1;
-          return right.id - left.id;
-        })
-        .slice(0, 50);
-      return { rows, changes: 0 };
     }
     if (sql.includes("FROM point_offer_codes c")) {
       const buyer = args[0];
@@ -826,8 +824,8 @@ describe("point-my-codes", () => {
   });
 });
 
-// 「我的订单」是这一轮新长的：D1 没有 `point_orders` 表，它从码池那一侧投影出来
-// （`claimed_by = 我` 联 `point_offers` 取标题与价格）。客户端「我的兑换」那一栏读的就是它。
+// 「我的订单」从 0055 的 point_orders 快照表读（成交时写死商品名 / 价格 / 卖家 / 买家 / 交付内容 /
+// 状态 / 时间）。旧键 code/taken_at 保留，新增 deliverable/created_at/seller_id 等不破坏老客户端。
 describe("point-my-orders", () => {
   it("认不出身份回空数组（顶层是数组，不是对象）", async () => {
     const db = new FakeD1();
@@ -866,9 +864,8 @@ describe("point-my-orders", () => {
     expect(mine.json).toEqual([]);
   });
 
-  // 非码池的成交没有码行，只在账本上留一笔 `redeem`（`ref = offer:<id>:<时间戳>`）。以前「我兑换的」
-  // 只从码池投影，这种成交在页面上是空的；现在把账本那一支 UNION 进去。
-  it("非码池成交也在里面：code 是交付内容、id 是负数（与码行 id 分开）", async () => {
+  // 非码池成交也走同一张订单表：id 都是订单表自增正数，交付内容固化在 deliverable/code。
+  it("非码池成交也在里面：code 是交付内容，id 是订单表正数", async () => {
     const db = new FakeD1();
     const id = db.seedOffer({ title: "一段订阅", price: 60, codes: [] });
     db.offers.get(id).deliverable = "vless://fixture";
@@ -886,8 +883,10 @@ describe("point-my-orders", () => {
       price: 60,
       code: "vless://fixture",
     });
-    // 账本行的 id 取负：与码行 id（正数）分开，客户端拿它当列表 key。
-    expect(mine.json[0].id).toBeLessThan(0);
+    expect(mine.json[0].id).toBeGreaterThan(0);
+    expect(mine.json[0].deliverable).toBe("vless://fixture");
+    expect(mine.json[0].created_at).toBe(mine.json[0].taken_at);
+    expect(mine.json[0].status).toBe("completed");
     expect(mine.json[0].taken_at).toMatch(/^\d{4}-\d{2}-\d{2}T/);
   });
 
@@ -905,10 +904,9 @@ describe("point-my-orders", () => {
     expect(mine.json.map((row) => row.title).sort()).toEqual(["机场一个月", "邀请链接"]);
     const ids = mine.json.map((row) => row.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids.filter((id) => id > 0)).toHaveLength(1);
-    expect(ids.filter((id) => id < 0)).toHaveLength(1);
-    // 不带交付内容参数的那件：账本行的 code 就是 `deliverable`
+    expect(ids.every((id) => id > 0)).toBe(true);
     expect(mine.json.find((row) => row.title === "邀请链接").code).toBe("https://example.test/invite");
+    expect(mine.json.find((row) => row.title === "邀请链接").seller_id).toBe(SELLER_ID);
   });
 
   it("只认 reason=redeem 且 ref 以 offer: 开头的那几笔，别的账本行不进来", async () => {
@@ -925,6 +923,88 @@ describe("point-my-orders", () => {
     const mine = await send(db, "/api/v1/point-my-orders", { body: { p_token: TOKEN } });
     expect(mine.json).toHaveLength(1);
     expect(mine.json[0].code).toBe("ONLY");
+  });
+
+  it("成交时固化快照：卖家改标题 / 价格 / 交付内容后历史订单不变", async () => {
+    const db = new FakeD1();
+    const id = db.seedOffer({ title: "原名", price: 100, codes: ["SNAP-1"], seller: "原署名" });
+    db.grant(USER_ID, 200);
+    const redeemed = await send(db, "/api/v1/point-offers/redeem", { body: { p_offer_id: id }, token: TOKEN });
+    expect(redeemed.json.ok).toBe(true);
+    const orderId = redeemed.json.order_id;
+    expect(orderId).toBeGreaterThan(0);
+
+    // 卖家事后改商品：标题、价格、署名、交付内容都改掉
+    const offer = db.offers.get(id);
+    offer.title = "改名后";
+    offer.price = 999;
+    offer.seller = "新署名";
+    offer.detail = "改过的说明";
+    offer.kind = "invite";
+    offer.deliverable = "改过的交付";
+
+    const mine = await send(db, "/api/v1/point-my-orders", { body: { p_token: TOKEN } });
+    expect(mine.json).toHaveLength(1);
+    expect(mine.json[0]).toMatchObject({
+      id: orderId,
+      offer_id: id,
+      title: "原名",
+      price: 100,
+      code: "SNAP-1",
+      deliverable: "SNAP-1",
+      seller: "原署名",
+      seller_id: SELLER_ID,
+      status: "completed",
+    });
+    expect(mine.json[0].detail).toBe("");
+    expect(mine.json[0].kind).toBe("airport");
+    // 就一行订单：重算 / 改价不会在历史列表里多出或改掉一条
+    expect(db.orders).toHaveLength(1);
+  });
+
+  it("订单行固化卖家 / 买家 / 状态 / 时间 / 幂等键等字段", async () => {
+    const db = new FakeD1();
+    const id = db.seedOffer({ title: "机场一个月", price: 100, codes: ["FIELD-1"] });
+    db.grant(USER_ID, 200);
+    const redeemed = await send(db, "/api/v1/point-offers/redeem", { body: { p_offer_id: id }, token: TOKEN });
+    expect(redeemed.json.ok).toBe(true);
+    expect(db.orders).toHaveLength(1);
+    const row = db.orders[0];
+    expect(row).toMatchObject({
+      id: redeemed.json.order_id,
+      offer_id: id,
+      title: "机场一个月",
+      price: 100,
+      kind: "airport",
+      seller: "卖家",
+      seller_id: SELLER_ID,
+      buyer: USER_ID,
+      deliverable: "FIELD-1",
+      status: "completed",
+      source: "edge",
+      source_key: row.code_id > 0 ? `code:${row.code_id}` : "",
+      code_id: 1,
+      ledger_id: db.ledger.find((entry) => entry.reason === "redeem").id,
+    });
+    expect(row.created_at).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/);
+  });
+
+  it("扣分后给卖家记账失败：退款并把订单标 refunded，列表里看不到失败单", async () => {
+    const db = new FakeD1();
+    const id = db.seedOffer({ title: "会失败", price: 100, codes: [] });
+    db.offers.get(id).deliverable = "DELIV-FAIL";
+    db.offers.get(id).stock = 1;
+    db.grant(USER_ID, 200);
+    db.failLedgerReason = "sold";
+    const failed = await send(db, "/api/v1/point-offers/redeem", { body: { p_offer_id: id }, token: TOKEN });
+    expect(failed.status).toBe(503);
+    expect(failed.json.error).toBe("write_failed");
+    expect(db.balanceOf(USER_ID)).toBe(200);
+    expect(db.orders).toHaveLength(1);
+    expect(db.orders[0].status).toBe("refunded");
+    expect(db.offers.get(id).stock).toBe(1);
+    const mine = await send(db, "/api/v1/point-my-orders", { body: { p_token: TOKEN } });
+    expect(mine.json).toEqual([]);
   });
 });
 
