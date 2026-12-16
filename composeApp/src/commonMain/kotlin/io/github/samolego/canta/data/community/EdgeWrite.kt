@@ -87,7 +87,14 @@ internal class EdgeWrite(
                 }
                 // 只有 2xx 才算写进去了。503 / 429 / 401 / 400 都不是「写成功」，也不是「没有这件事」，
                 // 所以既不用它、也不记成失败——让调用方回 Supabase。
-                if (response.status.isSuccess()) response.bodyAsText() else null
+                if (response.status.isSuccess()) {
+                    // 边缘收下了这一笔 = 社区服务可用。清掉「Supabase 402 → 社区暂停」那张卡片，
+                    // 否则新版写全走边缘、明明发得出去，界面却还挂着「本月出口流量已用尽」。
+                    BackendHealth.reportReachable()
+                    response.bodyAsText()
+                } else {
+                    null
+                }
             }
         } catch (e: CancellationException) {
             // 调用方取消（页面关掉、协程被替掉）不是「边缘没答」，得照原样往上传。

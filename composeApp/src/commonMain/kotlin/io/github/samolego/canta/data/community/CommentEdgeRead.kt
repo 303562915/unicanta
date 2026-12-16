@@ -299,6 +299,10 @@ class CommentEdgeRead(
         // 状态。把它当成成功结果记住，用户就会长时间停在「没有评论」上——而上面那段注释写的正是
         // 「把没拿到说成没有评论，是这个功能唯一会真正伤到用户的地方」。
         if (page.isNotEmpty()) cache["$kind\u0000$target"] = page
+        // 边缘答了话 = 这台手机到社区服务是通的。顺手把「Supabase 402 → 社区暂停」那张卡片清掉：
+        // 新版读评论已经不经过 Supabase，社区明明能用，界面却一直挂着「本月出口流量已用尽」，
+        // 会让人以为发出去的东西丢了。
+        BackendHealth.reportReachable()
         LogUtils.i(LogUtils.ROUTE_TAG, "评论边缘 · $kind/$target ${page.size} 条（${cost}ms）")
         return page
     }
