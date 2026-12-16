@@ -312,8 +312,11 @@ fun ScopeActionIcons(
  *
  * 胶囊矮一档（`dense`）：10sp 字配 26dp 高，手指仍然好点，但三行顶栏加起来不再占掉半屏。
  *
- * 目录还没回来 / 这个范围没有版本（「全部机型」「本机」）时整行不画：一行空白比没有这一行
- * 更让人困惑。
+ * 目录还没回来 / 这个范围没有版本时整行不画：一行空白比没有这一行更让人困惑。
+ *
+ * **「本机」也画这一行**（[ownBuilds] 给的就是本机型号在目录里的那些 build）：同一台手机的各
+ * 个系统版本各有各的方案，混在一份列表里只会让人问「这两条为什么版本不一样」。范围说的是
+ * 「哪台手机」，版本胶囊只在这台手机内部再筛一层，所以它不写设置、也不改 [PlanScope]。
  *
  * [onSelectBuild] 直接切版本（null = 全部版本），重载由调用方负责 —— 这里只报告点了什么。
  */
@@ -322,13 +325,18 @@ fun PlanScopeBar(
     scope: PlanScope,
     onSelectBuild: (CatalogBuild?) -> Unit,
     modifier: Modifier = Modifier,
+    /** 「本机」范围下的版本来源：本机型号在目录里的那一行；空则不画这一行。 */
+    ownBuilds: List<CatalogBuild> = emptyList(),
+    /** 「本机」范围下当前筛中的版本；null = 全部版本。 */
+    ownBuild: CatalogBuild? = null,
 ) {
     val openedScope = scope as? PlanScope.Other
+    val thisPhone = scope == PlanScope.ThisPhone
     // One entry per build: a LazyRow key has to be unique, and the client groups builds by
     // (rom, version, build) rather than trusting the row count the backend sent. Two builds of one
     // major version ("16.0.3", "16.0.501") are two entries here — that is the whole point.
-    val builds = openedScope?.model?.builds.orEmpty().distinctBy { it.key }
-    val currentBuild = openedScope?.build
+    val builds = (if (thisPhone) ownBuilds else openedScope?.model?.builds.orEmpty()).distinctBy { it.key }
+    val currentBuild = if (thisPhone) ownBuild else openedScope?.build
     val selectedBuildIndex = builds.indexOfFirst { build ->
         currentBuild != null && currentBuild.key == build.key
     }
@@ -336,12 +344,13 @@ fun PlanScopeBar(
     val buildRowState = rememberLazyListState()
     // Keyed on the model as well as the index: two phones can both have their selected build at
     // position 2, and an index-only key would leave the second one's capsule off screen.
-    LaunchedEffect(openedScope?.model?.model, selectedBuildIndex) {
+    val rowKey = if (thisPhone) "this" else openedScope?.model?.model
+    LaunchedEffect(rowKey, selectedBuildIndex) {
         if (builds.isEmpty()) return@LaunchedEffect
         // 第一个胶囊是「全部版本」，所以选中项的序号要 +1。
         buildRowState.animateScrollToItem(if (selectedBuildIndex >= 0) selectedBuildIndex + 1 else 0)
     }
-    if (openedScope == null || builds.isEmpty()) return
+    if (builds.isEmpty()) return
     LazyRow(
         state = buildRowState,
         modifier = modifier

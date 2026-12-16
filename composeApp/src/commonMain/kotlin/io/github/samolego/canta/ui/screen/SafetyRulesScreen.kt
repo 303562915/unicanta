@@ -83,6 +83,7 @@ import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.data.CantaSettings
 import io.github.samolego.canta.data.app.AppInfo
 import io.github.samolego.canta.data.community.BannedUsers
+import io.github.samolego.canta.data.community.CatalogBuild
 import io.github.samolego.canta.data.community.CatalogModel
 import io.github.samolego.canta.data.community.CommunityPlan
 import io.github.samolego.canta.data.community.PackageRank
@@ -464,6 +465,24 @@ fun SafetyRulesScreen(
     val rememberedPlans = remember(listScopeKey) { ScopeListSnapshot.get(listScopeKey).orEmpty() }
     var plans by remember(listScopeKey) { mutableStateOf(rememberedPlans) }
     var loading by remember(listScopeKey) { mutableStateOf(rememberedPlans.isEmpty()) }
+    // 「本机」范围下选中的系统版本：null = 全部版本。
+    //
+    // 为什么是本地状态、不是 `PlanScope` 的一支：范围说的是"哪台手机"，版本只是这台手机内部再筛
+    // 一层（同一台机器 `4.0.2` 与 `4.0.8` 各有各的方案，混在一份列表里只会让人问"这两条为什么
+    // 版本不一样"）。所以它不进设置，换页回来就回到「全部版本」；「全部机型 / 他机」的版本细分
+    // 仍在 `PlanScope.Other.build` 里，两者互不替代。
+    var ownBuild by remember(listScopeKey) { mutableStateOf<CatalogBuild?>(null) }
+    // 本机型号在目录里的那一行：版本胶囊的 builds 从它来。目录没回来时是 null，这一行就不画
+    // （画出来也点不了）。
+    val ownBuildModel: CatalogModel? = remember(catalog, profile) {
+        val model = profile?.model ?: return@remember null
+        catalog.firstOrNull { it.model.equals(model, ignoreCase = true) }
+    }
+    // 屏幕上那一份列表：本机范围按选中的版本再筛一层，其余范围原样。缓存、上传/删除后的刷新
+    // 仍然读写完整的那一份（[plans]），筛选只发生在画之前 —— 否则切一次版本就要重新拉一遍网络。
+    val shownPlans = remember(plans, ownBuild, resolvedScope) {
+        if (resolvedScope == PlanScope.ThisPhone) plans.narrowToRomBuild(ownBuild) else plans
+    }
     // The device this phone's plans were asked for; retried explicitly when the answer was empty
     // or the request did not arrive.
     var reloads by remember { mutableIntStateOf(0) }
@@ -866,7 +885,9 @@ fun SafetyRulesScreen(
             opened.build?.versionLabel ?: stringResource(Res.string.sr_all_versions),
         )
         allModels -> stringResource(Res.string.sr_all_models)
-        else -> profile?.let { romLine(it) }.orEmpty()
+        // 本机筛了某个版本时，副标题说那个版本 —— 否则还念着手上这台的系统号，列表却只剩
+        // 另一个版本的方案，正是"版本不一样"那个疑问的来源。
+        else -> ownBuild?.versionLabel ?: profile?.let { romLine(it) }.orEmpty()
     }
     // What the empty states and the ranking call the device: the model on screen, or "本机" when
     // the name is being kept off the page.
@@ -966,7 +987,7 @@ fun SafetyRulesScreen(
                                         "${stringResource(Res.string.safety_tab_apps)} ${apps.size}"
                                     },
                                 ),
-                                FlSegment("plans", "${stringResource(Res.string.safety_tab_plans)} ${plans.size}"),
+                                FlSegment("plans", "${stringResource(Res.string.safety_tab_plans)} ${shownPlans.size}"),
                             ),
                             selectedIndex = tab,
                             // 点的是已经选中的「卸载排行」：这一下不换页，切换「只看本机」。
@@ -997,10 +1018,18 @@ fun SafetyRulesScreen(
                         // spot instead of making the reader open the sheet for a value the bar can
                         // already show.
                         onSelectBuild = { build ->
-                            (resolvedScope as? PlanScope.Other)?.let { open ->
-                                pickScope(PlanScope.Other(open.model, build))
+                            val other = resolvedScope as? PlanScope.Other
+                            if (other != null) {
+                                pickScope(PlanScope.Other(other.model, build))
+                            } else if (resolvedScope == PlanScope.ThisPhone) {
+                                // 本机的版本胶囊只筛这一份列表：不进设置、不换范围。
+                                ownBuild = build
                             }
                         },
+                        // 「本机」也有这一行（本机型号在目录里的所有 build）：同一台手机各个系统
+                        // 版本的方案混在一份列表里，看的人只会问"这两条为什么版本不一样"。
+                        ownBuilds = ownBuildModel?.builds.orEmpty(),
+                        ownBuild = ownBuild,
                     )
                 },
             )
@@ -1041,7 +1070,7 @@ fun SafetyRulesScreen(
             ) { shown ->
                 if (shown == 0) {
                     RankingTab(
-                        plans = plans,
+                        plans = shownPlans,
                         loading = loading,
                         apps = apps,
                         rules = rules,
@@ -1060,7 +1089,7 @@ fun SafetyRulesScreen(
                     )
                 } else {
                     PlansTab(
-                        plans = plans,
+                        plans = shownPlans,
                         loading = loading,
                         profile = profile,
                         deviceLabel = listLabel,
@@ -1261,6 +1290,25 @@ private fun romLine(profile: DeviceProfile): String {
         "Android ${profile.release}"
     } else {
         "$romPart · Android ${profile.release}"
+    }
+}
+
+/**
+ * 本机列表按一个系统版本再筛一层；[build] 为 null（「全部版本」）时原样返回。
+ *
+ * 尺子与 `PlanRepository.mineFor` 同一个方向，只是从"型号 + ROM 系列 + 主版本"收到"ROM + 版本号
+ * + build 字符串"：
+ *  * 版本号 0 表示那一条没报过版本（老客户端 / 后端没这一列），不拿它排除人；
+ *  * build 为空的行留着 —— 它们分不清是哪个点更新，删掉只会让人以为那个版本没有方案。
+ *
+ * 这一层只影响画什么：[plans] 与缓存始终是完整那份，切胶囊不需要重新请求。
+ */
+private fun List<CommunityPlan>.narrowToRomBuild(build: CatalogBuild?): List<CommunityPlan> {
+    build ?: return this
+    return filter { plan ->
+        plan.rom.equals(build.rom, ignoreCase = true) &&
+            (plan.romVersion == build.romVersion || plan.romVersion == 0) &&
+            (plan.romBuild.isBlank() || plan.romBuild.equals(build.romBuild, ignoreCase = true))
     }
 }
 
