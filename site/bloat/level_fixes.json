@@ -1,6 +1,6 @@
 {
   "about": "Removal-level corrections for the package list, published here so a fix reaches every phone within a week without a release. Same shape as the bundled files/bloat_overrides.json: packages -> {removal, notes{lang}, source, issue}. source=maintainer means we wrote it after confirming on real hardware; source=community means it came in through the level-correction issue form and bloat-corrections.yml checked it. The app lays this file over the bundled table, so an entry here wins.",
-  "version": 25,
+  "version": 26,
   "updated": "2026-12-16",
   "packages": {
     "com.qualcomm.location": {
@@ -505,6 +505,33 @@
       "notes": {
         "zh": "扫描输入：包名：com.oplus.supertextinput（Scan Input / 超级文本、扫描输入）\n​\n作用：Oplus（OPPO / realme / 一加）配套的超级文本/图文扫描识别组件，提供图片文字提取、文档扫描、OCR 识别、拍照转文档、部分版本集成文字扫描输入、剪贴板文字识别等能力；不是系统基础输入法本体，和系统键盘是两回事。\n\n风险等级：低风险\n​\n冻结后果：超级文本、文档扫描、图片提取文字、扫描识别相关功能失效；正常打字输入、通话、WiFi、支付、指纹不受影响；相机更多菜单里的超级文本/文档模式入口可能异常；部分版本相册里图片提取文字也会受牵连。\n\n取舍建议：经常用拍照提取文字、文档扫描、超级文本，建议保留；不需要图片 OCR 提取文字功能，可以测试冻结。（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
         "en": "扫描输入：包名：com.oplus.supertextinput（Scan Input / 超级文本、扫描输入）\n​\n作用：Oplus（OPPO / realme / 一加）配套的超级文本/图文扫描识别组件，提供图片文字提取、文档扫描、OCR 识别、拍照转文档、部分版本集成文字扫描输入、剪贴板文字识别等能力；不是系统基础输入法本体，和系统键盘是两回事。\n\n风险等级：低风险\n​\n冻结后果：超级文本、文档扫描、图片提取文字、扫描识别相关功能失效；正常打字输入、通话、WiFi、支付、指纹不受影响；相机更多菜单里的超级文本/文档模式入口可能异常；部分版本相册里图片提取文字也会受牵连。\n\n取舍建议：经常用拍照提取文字、文档扫描、超级文本，建议保留；不需要图片 OCR 提取文字功能，可以测试冻结。（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      }
+    },
+    "com.hihonor.aimage.agent": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "AImageAgent：它属于荣耀 AiMAGE 影像体系的一部分，通常在你使用以下功能时在后台运行：\n\n· AI 修图：支持一键消除路人、AI 扩图、智能抠图、去反光/褶皱等。\n· 画质增强：用于人像细节优化、暗光提亮、长焦画质增强等。\n· 智能辅助：如“灵感帮拍”的场景分析，或“AI 追色”的色彩匹配。（荣耀Magic8 Pro · MagicOS 11.0.0 · Android 17；社区上报 by #68443608494802）",
+        "en": "AImageAgent：它属于荣耀 AiMAGE 影像体系的一部分，通常在你使用以下功能时在后台运行：\n\n· AI 修图：支持一键消除路人、AI 扩图、智能抠图、去反光/褶皱等。\n· 画质增强：用于人像细节优化、暗光提亮、长焦画质增强等。\n· 智能辅助：如“灵感帮拍”的场景分析，或“AI 追色”的色彩匹配。（荣耀Magic8 Pro · MagicOS 11.0.0 · Android 17；社区上报 by #68443608494802）"
+      }
+    },
+    "com.samsung.android.minormode": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "未成年人模式：如果你家庭有孩子并将手机给予使用，否则更推荐你禁用，也可以卸载（SM-S9470 · One UI 8.5 · Android 16；社区上报 by #268528618428212）",
+        "en": "未成年人模式：如果你家庭有孩子并将手机给予使用，否则更推荐你禁用，也可以卸载（SM-S9470 · One UI 8.5 · Android 16；社区上报 by #268528618428212）"
+      }
+    },
+    "com.gogo.launcher": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "GoLauncher：default launcher（Redmi A3x · MIUI 140 · Android 16；社区上报 by #73947132014045）",
+        "en": "GoLauncher：default launcher（Redmi A3x · MIUI 140 · Android 16；社区上报 by #73947132014045）"
       }
     }
   }
