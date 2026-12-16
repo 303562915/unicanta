@@ -488,12 +488,20 @@ async function main() {
     record("write", "sponsor_hide（别人的 → false 不是 403）",
       hideForeign.status === 200 && hideForeign.json === false, `${hideForeign.status} ${JSON.stringify(hideForeign.json)}`);
   }
-  // ---------- 18. 分享方案（0029）与操作失败（0027）：最后 4 条没点过名的路由 ----------
+  // ---------- 18. 分享方案（0029/0035）与操作失败（0027）：最后几条没点过名的路由 ----------
+  // 一份 48×48 RGB565 图标（6144 字符 base64）：**四个都放**是为了盯住「宫格缺格」那个真故障 ——
+  // 旧的图标预算（60000 上限 / 每个 21848 字符）只存得下两个，用户选 4 个应用时 2×2 宫格有两格空白。
+  const probeIcon = `icon565:48:${Buffer.from(new Uint8Array(48 * 48 * 2).fill(0x12)).toString("base64")}`;
   const sharedAdd = await call("/api/v1/shared-plans/add", {
     method: "POST", token: tokenB,
     body: {
       p_title: `${PROBE} share`, p_summary: `${PROBE} 清单`,
-      p_apps: [{ package: "probe.one", name: "Probe One", icon: "" }, { package: "probe.two", name: "Probe Two", icon: "" }],
+      p_apps: [
+        { package: "probe.one", name: "Probe One", version: "1.0.0", icon: probeIcon },
+        { package: "probe.two", name: "Probe Two", version: "1.0.0", icon: probeIcon },
+        { package: "probe.three", name: "Probe Three", version: "1.0.0", icon: probeIcon },
+        { package: "probe.four", name: "Probe Four", version: "1.0.0", icon: probeIcon },
+      ],
     },
   });
   const sharedId = sharedAdd.json?.id ?? null;
@@ -504,11 +512,37 @@ async function main() {
     : null;
   record("read", "shared-plans", Array.isArray(sharedList.json) && sharedMine !== null,
     `len=${Array.isArray(sharedList.json) ? sharedList.json.length : "-"} mine=${sharedMine?.mine ?? "-"}`);
+  const sharedApps = Array.isArray(sharedMine?.apps) ? sharedMine.apps : [];
+  const iconsKept = sharedApps.filter((app) => String(app?.icon ?? "").startsWith("icon565:")).length;
+  record("read", "shared-plans 保留全部 4 个 icon565 图标", iconsKept === 4, `icons=${iconsKept}/${sharedApps.length}`);
+  record("read", "shared-plans 每项带回 version", sharedApps.length === 4 && sharedApps.every((app) => app?.version === "1.0.0"),
+    `versions=${sharedApps.map((app) => app?.version ?? "-").join(",")}`);
+  record("read", "shared-plans 行上带 comments 计数", Number(sharedMine?.comments ?? -1) === 0, `comments=${sharedMine?.comments ?? "-"}`);
   if (sharedId !== null) {
     const sharedVote = await call("/api/v1/shared-plans/vote", { method: "POST", token: tokenB, body: { p_id: sharedId } });
     record("write", "shared-plans/vote", classify(sharedVote) === "pass" && Number(sharedVote.json?.recommends) >= 1,
       `recommends=${sharedVote.json?.recommends ?? "-"}`);
+    const sharedComment = await call("/api/v1/shared-plans/comment", {
+      method: "POST", token: tokenB,
+      body: { p_id: sharedId, p_body: `${PROBE} 评论正文`, p_model: PROBE },
+    });
+    record("write", "shared-plans/comment", classify(sharedComment) === "pass" && Number(sharedComment.json?.comments) === 1,
+      `comments=${sharedComment.json?.comments ?? "-"} id=${sharedComment.json?.id ?? "-"}`);
+    const sharedComments = await call("/api/v1/shared-plans/comments", { method: "POST", token: tokenB, body: { p_id: sharedId } });
+    record("read", "shared-plans/comments", Array.isArray(sharedComments.json) && sharedComments.json.length === 1,
+      `len=${Array.isArray(sharedComments.json) ? sharedComments.json.length : "-"}`);
+    const emptyComment = await call("/api/v1/shared-plans/comment", {
+      method: "POST", token: tokenB, body: { p_id: sharedId, p_body: "   " },
+    });
+    // 空正文是**业务拒绝**：回字面量 null，不是 400（与 `shared_plan_add` 空标题同一个口径）。
+    record("write", "shared-plans/comment（空正文 → 字面量 null）", emptyComment.status === 200 && emptyComment.json === null,
+      `status=${emptyComment.status} body=${emptyComment.text.slice(0, 20)}`);
   }
+  const missingComments = await call("/api/v1/shared-plans/comments", { method: "POST", body: { p_id: 1 } });
+  // 这条以前在 Pages 入口上是 **405**（少一个 function 文件），所以判据写死成「200 + 字面量 null」。
+  record("read", "shared-plans/comments（不存在的清单 → 200 + null）",
+    missingComments.status === 200 && missingComments.json === null,
+    `status=${missingComments.status} body=${missingComments.text.slice(0, 20)}`);
   const opFail = await call("/api/v1/operation-failures", {
     method: "POST",
     body: { payload: JSON.stringify({ v: 1, kind: "uninstall", pkg: `${PROBE}.pkg`, message: `${PROBE} 失败`, reason: PROBE, advice: PROBE, appVersion: "0.0.0", codename: PROBE }) },
@@ -542,6 +576,12 @@ function cleanupStatements(userId) {
     `delete from sponsor_entries where name like '${PROBE}%' or note like '${PROBE}%' or anonymous = 1 and amount_yuan = 8;`,
     `delete from package_additions where pkg like '${PROBE}%' or pkg = 'com.probe.canta.missing';`,
     `delete from plans where title like '${PROBE}%';`,
+    // 分享方案（0029/0035）：以前这张表**不在清理清单里**，于是每次写侧验收都往线上榜里塞一份
+    // `__probe share`（还自投两票，按「推荐多的在前」挤在推荐页第三格最前面）。0036 一次性清过存量，
+    // 这里补上，免得再从验收入口把垃圾写回去。
+    `delete from shared_plan_comments where plan_id in (select id from shared_plans where title like '${PROBE}%');`,
+    `delete from shared_plan_votes where plan_id in (select id from shared_plans where title like '${PROBE}%');`,
+    `delete from shared_plans where title like '${PROBE}%';`,
     `delete from update_reports where code like '${PROBE}%';`,
     `delete from comment_local_writes where id not in (select id from comments);`,
     `delete from post_likes where post_id in (select id from community_posts where title like '${PROBE}%');`,
