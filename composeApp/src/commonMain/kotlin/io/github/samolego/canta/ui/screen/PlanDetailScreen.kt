@@ -888,6 +888,8 @@ fun PlanDetailScreen(
                         editingNote = true
                     },
                     planId = planId,
+                    owner = owner,
+                    token = token,
                     loading = loading,
                     danmakuOn = danmakuOn,
                     danmakuStyle = danmakuStyle,
@@ -1206,6 +1208,8 @@ private fun PlanDetailContent(
     onEditNote: ((String) -> Unit)? = null,
     /** 这一页是谁的方案号：评论线程的缓存按它分格，缺了就把缓存那一格画错。 */
     planId: Long = 0L,
+    owner: String = "",
+    token: String = "",
     /** 首帧网络那批还没到：评论线程这时先画缓存里那一份，而不是画一个空。 */
     loading: Boolean = false,
     /** 卡片顶部那条评论弹幕开着没有；开关在页面顶栏。 */

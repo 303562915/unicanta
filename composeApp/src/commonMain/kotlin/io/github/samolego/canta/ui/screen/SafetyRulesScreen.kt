@@ -511,7 +511,7 @@ fun SafetyRulesScreen(
         if (known.isNotEmpty()) {
             val serverLiked = known.filter { it.myVote == true }.map { it.id }.toSet()
             val unknownIds = plans.filter { it.myVote == null }.map { it.id }.toSet()
-            liked = liked.filter { it in unknownIds } + serverLiked
+            liked = (liked.filter { it in unknownIds } + serverLiked).toSet()
         }
     }
     // The install's own identity: a token created once, plus the number the backend gave it.
