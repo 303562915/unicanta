@@ -2059,6 +2059,21 @@ class PlanRepository(
         catalogCache?.let {
             if (currentTimeMillis() - catalogCachedAt < SNAPSHOT_CACHE_TTL_MS) return it
         }
+        // **先问 CF，再问 Supabase。** 这一条以前是全场唯一「每次进页面先打 Supabase」的读，
+        // 2026-12-16 Supabase 整体 402 之后，先是白等两轮重试、再落到快照 —— 机型选择器于是
+        // 每次进「方案」页都慢一拍。快照本来就是 `public.plans` 的行（图床第一渠道，见
+        // [offlinePlans]），折出来就是 `plan_catalog` 的形状，所以顺序翻过来只是少等两趟，
+        // 答案不变；而「刚提交完要立刻看到」由 [dropSnapshotCaches] 照旧保证。
+        //
+        // 快照读空（首次启动还没下完 / 三个源都不通）时不表态，继续走 `plan_catalog`：
+        // 那条路的失败分支下面还会再试一次快照，行为与以前逐字相同。
+        if (PLAN_SNAPSHOT_READ_ENABLED) {
+            catalogFromSnapshot()?.let {
+                lastCatalogFailure = CatalogFailureKind.None
+                lastCatalogError = null
+                return it
+            }
+        }
         return when (val call = backendCallWithRetry("plan_catalog", "{}")) {
             is Call.Ok -> {
                 BackendHealth.reportReachable()
@@ -2096,12 +2111,13 @@ class PlanRepository(
     }
 
     /**
-     * The catalog's own fallback, built from the same snapshot the plan list already reads
-     * (图床 → Pages → raw → 磁盘 → APK 内置).
+     * The catalog itself, built from the same snapshot the plan list already reads
+     * (图床 → Pages → raw → 磁盘 → APK 内置)。[catalog] 现在先问它，`plan_catalog` 退成兜底。
      *
-     * 为什么要有它：`plan_catalog` 是**唯一**一个每次进页面都直接打 Supabase 的读接口，
+     * 为什么要有它：`plan_catalog` 曾是**唯一**一个每次进页面都直接打 Supabase 的读接口，
      * 而它恰恰是选择机型的全部内容。结果是「方案列表有快照看得见、机型列表却一片空白」——
-     * 断网、代理没开、或者那一跳超时，整个选择器就只剩一句"没连上"。
+     * 断网、代理没开、或者那一跳超时，整个选择器就只剩一句"没连上"。Supabase 402 之后
+     * 连「有网」也是重试两轮再空手，所以这里从兜底升成首选。
      *
      * 快照就是 `public.plans` 的行，字段够聚合出 `plan_catalog` 的形状，所以这里不必多一次请求：
      * 同一份数据按 model + ROM build 折起来，plans/people 现算。
