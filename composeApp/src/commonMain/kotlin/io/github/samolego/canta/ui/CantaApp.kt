@@ -1745,7 +1745,8 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     authorId = planIdentity,
                     onNavigateBack = { navController.navigateUp() },
                 )
-            }            backPreviewComposable(route = Screen.RecommendDetail.route) { entry ->
+            }
+            backPreviewComposable(route = Screen.RecommendDetail.route) { entry ->
                 // 一个推荐条目的整页：来源（app / suggestion）和那一条的 id 都是路径参数，
                 // 读法与其它二级页一致（Navigation 2.10 给的是 SavedState，不是 Bundle）。
                 val args = entry.arguments
