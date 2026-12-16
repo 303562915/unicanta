@@ -38,9 +38,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # 必须是 24：套件里的 `banned-identities-read.test.js` 用内置 `node:sqlite`
+      # 跑真 SQLite（Node 22.5 起才有，20 上直接 `No such built-in module` 挂在收集阶段）。
+      # 与 `edge-d1-test.yml` 的 worker 单测步骤保持同一版本。
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: "20"
+          node-version: "24"
 
       - name: Install
         run: npm ci --no-audit --no-fund
