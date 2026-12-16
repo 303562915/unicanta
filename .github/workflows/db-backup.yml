@@ -18,8 +18,15 @@ name: 🗃️ Community DB backup
 #   * 评论作者同样只留编号（author），不留昵称之外的任何东西。
 #
 # 落点 ops/db-backup/（不是 backups/：那个是本地目录，被 gitignore 了）：
-#   plans.json / plan_votes.json / comments.json / recommendations.json /
-#   description_fixes.json / level_fixes.json / airport_entries.json / crowd_airports.json
+#   旧 9 表：plans.json / plan_votes.json / comments.json / recommendations.json /
+#   description_fixes.json / level_fixes.json / airport_entries.json / crowd_airports.json /
+#   package_scores.json
+#   新公开内容（P1-7）：shared_plans / shared_plan_comments / shared_plan_votes /
+#   community_posts / post_comments / post_boosts / post_likes / sponsor_entries /
+#   package_additions / package_addition_votes / level_fix_votes / level_fix_ballots /
+#   package_votes / comment_likes 各一份 JSON。shared_plan_* 只导 public 可见行（private 行与
+#   cover_image 不导出）；其余走 *_visible 公开投影或显式安全列，绝不导出 token/device_key/
+#   android_id/邮箱等敏感列。新表由 D1 每轮整份替换，传入空表而旧文件非空时拒绝清空。
 #
 # 机场那两张（airport_entries / crowd_airports）2026-12-06 加：列表内容对所有人一样，与推荐条目
 # 同一条路子——数据库导出一份快照，客户端先读快照、读不到再问库。订阅链接
@@ -190,6 +197,7 @@ jobs:
             echo "snapshot_at=$SNAPSHOT_AT" >> "$GITHUB_OUTPUT"
             echo "snapshot_at=$SNAPSHOT_AT"
             jq -r '"D1 导出：plans=\(.dump.plans|length) plan_votes=\(.dump.plan_votes|length) comments=\(.dump.comments|length) recommendations=\(.dump.recommendations|length) description_fixes=\(.dump.description_fixes|length) level_fixes=\(.dump.level_fixes|length) airports=\(.dump.airport_entries|length) crowds=\(.dump.crowd_airports|length) package_scores=\(.dump.package_scores|map(.scores|length)|add // 0)"' /tmp/delta.json
+            jq -r '"D1 新公开表：shared_plans=\(.dump.shared_plans|length) shared_plan_comments=\(.dump.shared_plan_comments|length) shared_plan_votes=\(.dump.shared_plan_votes|length) posts=\(.dump.community_posts|length) post_comments=\(.dump.post_comments|length) post_boosts=\(.dump.post_boosts|length) post_likes=\(.dump.post_likes|length) sponsor=\(.dump.sponsor_entries|length) package_additions=\(.dump.package_additions|length) package_addition_votes=\(.dump.package_addition_votes|length) level_fix_votes=\(.dump.level_fix_votes|length) level_fix_ballots=\(.dump.level_fix_ballots|length) package_votes=\(.dump.package_votes|length) comment_likes=\(.dump.comment_likes|length)"' /tmp/delta.json
             exit 0
           fi
           echo "备份源：Supabase（旧路径，仅对照）"
@@ -372,6 +380,14 @@ jobs:
                   print(f'package_scores: 0 个变更包，保留 {len(score_groups)} 组（不重写文件）')
 
           full['package_scores'] = score_groups
+
+          # 新的 D1 权威公开内容表：整份替换 + 空表保护。只有 delta.changes 里带
+          # `<table>_full` 的表才动；Supabase 旧对照路径没有这些标记，已有归档保持原样。
+          import sys
+          sys.path.insert(0, '.github/scripts')
+          from db_backup_merge import merge_new_public_tables
+          merge_new_public_tables(out, incoming, changes)
+
           with open('/tmp/dump.json', 'w', encoding='utf-8') as f:
               json.dump(full, f, ensure_ascii=False, separators=(',', ':'))
               f.write('\n')
@@ -391,7 +407,11 @@ jobs:
 
           out = os.environ['OUT_DIR']
           tables = ['plans', 'plan_votes', 'comments', 'recommendations',
-                    'description_fixes', 'level_fixes', 'airport_entries', 'crowd_airports']
+                    'description_fixes', 'level_fixes', 'airport_entries', 'crowd_airports',
+                    'shared_plans', 'shared_plan_comments', 'shared_plan_votes',
+                    'community_posts', 'post_comments', 'post_boosts', 'post_likes',
+                    'sponsor_entries', 'package_additions', 'package_addition_votes',
+                    'level_fix_votes', 'level_fix_ballots', 'package_votes', 'comment_likes']
 
           def load(path):
               try:
@@ -550,6 +570,20 @@ jobs:
               'level_fixes': '档位修正 level_fixes',
               'airport_entries': '机场 airport_entries',
               'crowd_airports': '众筹机场 crowd_airports',
+              'shared_plans': '分享方案 shared_plans（仅 public）',
+              'shared_plan_comments': '分享方案评论 shared_plan_comments（仅 public、非隐藏）',
+              'shared_plan_votes': '分享方案票 shared_plan_votes（仅 public 方案）',
+              'community_posts': '帖子 community_posts',
+              'post_comments': '回帖 post_comments',
+              'post_boosts': '顶帖 post_boosts',
+              'post_likes': '帖子赞 post_likes（有效行）',
+              'sponsor_entries': '赞助墙 sponsor_entries',
+              'package_additions': '包新增 package_additions',
+              'package_addition_votes': '包新增票 package_addition_votes',
+              'level_fix_votes': '级别修正提案票 level_fix_votes',
+              'level_fix_ballots': '级别三维选票 level_fix_ballots（聚合）',
+              'package_votes': '包级投票 package_votes（聚合）',
+              'comment_likes': '评论赞 comment_likes（可见评论）',
           }
           lines = [
               '# 社区数据库备份',
