@@ -21,7 +21,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -89,6 +93,7 @@ import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlSearchField
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.FlText
+import io.github.samolego.canta.ui.fl.FlTopBar
 import io.github.samolego.canta.ui.fl.colorOf
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -118,6 +123,8 @@ fun SharePlanSection(
     loadApps: suspend () -> List<AppInfo>,
     /** 对应 [loadApps] 那一批应用图标（同一个 CantaHandler.loadIcons 流），按包名补回 AppInfo.icon。 */
     loadIcons: suspend () -> Map<String, ImageBitmap> = { emptyMap() },
+    /** 点开一份方案：整页看清单与投票（见 [Screen.SharedPlan]）。 */
+    onOpenPlan: (Long) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
@@ -249,6 +256,7 @@ fun SharePlanSection(
                 myPlanLabel = stringResource(Res.string.share_my_plan),
                 voting = votingId == plan.id,
                 canVote = voter.isNotEmpty(),
+                onOpen = { onOpenPlan(plan.id) },
                 onVote = {
                     if (votingId == 0L) {
                         votingId = plan.id
@@ -319,11 +327,17 @@ private fun SharedPlanCard(
     myPlanLabel: String,
     voting: Boolean,
     canVote: Boolean,
+    onOpen: () -> Unit,
     onVote: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            // 整张卡可点：进整页看这份清单（与机场榜单同一套——列表只负责"有哪几份"，
+            // 内容与投票都在详情页）。
+            .clip(RoundedCornerShape(24.dp))
+            .clickable(onClick = onOpen),
         shape = RoundedCornerShape(24.dp),
         color = scheme.surfaceContainerLow,
     ) {
@@ -386,31 +400,34 @@ private fun SharedPlanCard(
                     color = scheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.weight(1f))
-                // 推荐数：一颗星的图标 + 数字，不再用 emoji（emoji 在深色主题下是彩色的，
-                // 跟这一套线性图标格格不入，而且不同系统字体里长得不一样）。
+                // 推荐：与机场榜单那一颗同一个形态——拇指图标 + 数字装在胶囊里，整颗可点。
+                // 投过之后底色变主色、图标实心，再点不会变成第二票（后端主键管住）。
                 Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(percent = 50))
+                        .background(
+                            if (plan.mine) scheme.primary.copy(alpha = 0.16f) else scheme.surface,
+                        )
+                        .clickable(enabled = canVote && !plan.mine && !voting, onClick = onVote)
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    FlGlyphIcon(
-                        glyph = FlGlyphs.star,
-                        size = 14.dp,
-                        tint = if (plan.mine) scheme.primary else scheme.onSurfaceVariant,
-                        fill = if (plan.mine) 1f else 0f,
-                    )
+                    if (voting) {
+                        CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                    } else {
+                        Icon(
+                            imageVector = Icons.Filled.ThumbUp,
+                            contentDescription = stringResource(Res.string.share_recommend),
+                            modifier = Modifier.size(14.dp),
+                            tint = if (plan.mine) scheme.primary else scheme.onSurfaceVariant,
+                        )
+                    }
                     Text(
                         text = plan.recommends.toString(),
                         style = FlText.footnote,
                         color = if (plan.mine) scheme.primary else scheme.onSurfaceVariant,
                     )
-                }
-                Spacer(Modifier.size(10.dp))
-                if (voting) {
-                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                } else {
-                    TextButton(onClick = onVote, enabled = canVote && !plan.mine) {
-                        Text(stringResource(Res.string.share_recommend))
-                    }
                 }
             }
         }
@@ -737,6 +754,196 @@ private fun SharePlanSheet(
                     modifier = Modifier.weight(1f),
                 ) {
                     Text(stringResource(Res.string.share_send))
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 一份分享方案的整页：清单里的每个软件（带图标）、分享者与机型、以及推荐。
+ *
+ * 为什么有这一页：列表卡上塞不下一百多个软件，而每行都摆一排按钮又没人看得懂点哪个。
+ * 与机场那一格同一个规矩——列表只说"有哪几份"，点进去才是这份的全部内容与投票。
+ */
+@Composable
+fun SharedPlanDetailScreen(
+    planId: Long,
+    store: SharedPlanStore,
+    platform: CantaPlatform,
+    /** 这台手机的显示名（没有身份号时用它投票）。 */
+    author: String,
+    /** 这台手机的身份号：「我投过没有」按它算。 */
+    authorId: String,
+    onNavigateBack: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val scheme = MaterialTheme.colorScheme
+    val voter = authorId.ifEmpty { author }
+    val txtFailed = stringResource(Res.string.share_send_failed)
+    var plan by remember(planId) { mutableStateOf<SharedPlan?>(null) }
+    var loading by remember(planId) { mutableStateOf(true) }
+    var loadError by remember(planId) { mutableStateOf<String?>(null) }
+    var voting by remember(planId) { mutableStateOf(false) }
+    var reloads by remember(planId) { mutableIntStateOf(0) }
+
+    LaunchedEffect(planId, voter, reloads) {
+        loading = true
+        val rows = store.list(voter)
+        plan = rows?.firstOrNull { it.id == planId }
+        loadError = if (rows == null) store.lastError else null
+        loading = false
+    }
+
+    Scaffold(
+        topBar = {
+            FlTopBar(
+                title = plan?.title?.takeIf { it.isNotBlank() } ?: stringResource(Res.string.share_title),
+                centered = true,
+                onBack = onNavigateBack,
+            )
+        },
+    ) { padding ->
+        val current = plan
+        when {
+            current == null && loading -> Box(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                contentAlignment = Alignment.Center,
+            ) { CircularProgressIndicator() }
+
+            current == null -> Box(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = loadError ?: stringResource(Res.string.share_empty),
+                    style = FlText.footnote,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
+
+            else -> LazyColumn(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                item(key = "detail-head") {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            SharePlanIconCollage(current.apps.take(4), stringResource(Res.string.share_icon_fallback))
+                            Spacer(Modifier.size(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = current.title,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    text = listOf(
+                                        current.author.ifBlank { stringResource(Res.string.share_sender_none) },
+                                        current.model,
+                                        current.rom,
+                                    ).filter { it.isNotBlank() }.joinToString(" · "),
+                                    style = FlText.footnote,
+                                    color = scheme.onSurfaceVariant,
+                                )
+                                if (current.createdAt.isNotBlank()) {
+                                    Text(
+                                        text = shortStamp(current.createdAt),
+                                        style = FlText.footnote,
+                                        color = scheme.outline,
+                                    )
+                                }
+                            }
+                        }
+                        if (current.summary.isNotBlank()) {
+                            Text(
+                                text = current.summary,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = scheme.onSurface,
+                            )
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = stringResource(Res.string.share_apps_n, current.appCount),
+                                style = FlText.footnote,
+                                color = scheme.onSurfaceVariant,
+                            )
+                            Spacer(Modifier.weight(1f))
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(percent = 50))
+                                    .background(
+                                        if (current.mine) scheme.primary.copy(alpha = 0.16f) else scheme.surfaceContainerLow,
+                                    )
+                                    .clickable(enabled = voter.isNotEmpty() && !current.mine && !voting) {
+                                        voting = true
+                                        scope.launch {
+                                            val fresh = store.vote(current.id, voter)
+                                            voting = false
+                                            if (fresh == null) {
+                                                platform.showMessage(txtFailed.replace("%1$s", store.lastError ?: ""))
+                                            } else {
+                                                reloads++
+                                            }
+                                        }
+                                    }
+                                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                if (voting) {
+                                    CircularProgressIndicator(modifier = Modifier.size(15.dp), strokeWidth = 2.dp)
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Filled.ThumbUp,
+                                        contentDescription = stringResource(Res.string.share_recommend),
+                                        modifier = Modifier.size(15.dp),
+                                        tint = if (current.mine) scheme.primary else scheme.onSurfaceVariant,
+                                    )
+                                }
+                                Text(
+                                    text = current.recommends.toString(),
+                                    style = FlText.subheadline,
+                                    color = if (current.mine) scheme.primary else scheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+                item(key = "detail-divider") {
+                    HorizontalDivider(
+                        color = scheme.outlineVariant.copy(alpha = 0.4f),
+                        modifier = Modifier.padding(vertical = 6.dp),
+                    )
+                }
+                items(current.apps, key = { "detail-${it.packageName}" }) { app ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        SharedPlanAppIcon(
+                            app = app,
+                            fallback = app.label,
+                            size = 32.dp,
+                        )
+                        Spacer(Modifier.size(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = app.label,
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = app.packageName,
+                                style = FlText.footnote,
+                                color = scheme.outline,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
                 }
             }
         }

@@ -126,6 +126,17 @@ sealed class Screen(val route: String) {    data object Main : Screen("main")
     }
 
     /**
+     * 一份**分享方案**的整页：清单（哪个软件、图标）、分享者与机型、推荐。
+     *
+     * 与机场那一页同一个规矩：列表只负责"有哪几份"，点进去才是这份的全部内容与投票——
+     * 一张卡上塞不下一百多个软件，而列表上每行都摆一排按钮又没人看得懂点哪个。
+     */
+    data object SharedPlan : Screen("share/{planId}") {
+        /** 具体路由：`share/12`。 */
+        fun routeFor(id: Long) = "share/$id"
+    }
+
+    /**
      * 一条推荐评论：打开那个条目，并停在写它的那一行上（「我的评论 / 最近评论」点进来）。
      *
      * 只收社区条目（`suggestion`）：评论的落点由后端给的 `ref` 决定，那是 `recommend_suggestions.id`，

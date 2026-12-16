@@ -363,6 +363,8 @@ fun RecommendationsScreen(
     loadApps: suspend () -> List<AppInfo> = { emptyList() },
     /** 与刚才那批 AppInfo 对应的图标流；装机清单卡片要画真实应用图标。 */
     loadIcons: suspend () -> Map<String, androidx.compose.ui.graphics.ImageBitmap> = { emptyMap() },
+    /** 点开一份分享方案：整页看清单与投票（见 [Screen.SharedPlan]）。 */
+    onOpenSharedPlan: (Long) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     // 下面这些提示在协程 / 回调里赋值，那里读不了 stringResource，先在这里取好。
@@ -773,6 +775,7 @@ fun RecommendationsScreen(
                         rom = shareRom,
                         loadApps = loadApps,
                         loadIcons = loadIcons,
+                        onOpenPlan = onOpenSharedPlan,
                         modifier = Modifier.padding(padding),
                     )
                 }

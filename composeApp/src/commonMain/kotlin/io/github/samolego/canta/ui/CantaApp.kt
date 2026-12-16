@@ -188,6 +188,7 @@ import io.github.samolego.canta.ui.screen.RecommendDetailScreen
 import io.github.samolego.canta.ui.screen.RecommendationsScreen
 import io.github.samolego.canta.ui.screen.UploaderProfileScreen
 import io.github.samolego.canta.ui.screen.SafetyRulesScreen
+import io.github.samolego.canta.ui.screen.SharedPlanDetailScreen
 import io.github.samolego.canta.ui.screen.updateLabel
 import io.github.samolego.canta.ui.update.UpdateCenter
 import io.github.samolego.canta.ui.screen.UpdateChannel
@@ -1720,9 +1721,31 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     loadIcons = {
                         handler.loadIcons().toList().associate { (packageName, icon) -> packageName to icon }
                     },
+                    // 点开一份分享方案：整页看清单与投票。与机场详情同一条规矩（列表只列条目）。
+                    onOpenSharedPlan = { id -> navController.navigate(Screen.SharedPlan.routeFor(id)) },
                 )
             }
-            backPreviewComposable(route = Screen.RecommendDetail.route) { entry ->
+            backPreviewComposable(route = Screen.SharedPlan.route) { entry ->
+                // 一份分享方案的整页：id 是路径参数，读法与其它二级页一致。
+                val sharedPlanId = entry.arguments?.let { a ->
+                    runCatching { a.read { if (contains("planId")) getString("planId") else null } }.getOrNull()
+                }?.toLongOrNull() ?: 0L
+                var planAuthor by remember { mutableStateOf("") }
+                var planIdentity by remember { mutableStateOf("") }
+                LaunchedEffect(Unit) {
+                    planAuthor = DeviceIdentity.displayName(deps.settings)
+                    val identity = DeviceIdentity.current(deps.settings)
+                    planIdentity = identity.owner.ifEmpty { identity.token }
+                }
+                SharedPlanDetailScreen(
+                    planId = sharedPlanId,
+                    store = sharedPlanStore,
+                    platform = platform,
+                    author = planAuthor,
+                    authorId = planIdentity,
+                    onNavigateBack = { navController.navigateUp() },
+                )
+            }            backPreviewComposable(route = Screen.RecommendDetail.route) { entry ->
                 // 一个推荐条目的整页：来源（app / suggestion）和那一条的 id 都是路径参数，
                 // 读法与其它二级页一致（Navigation 2.10 给的是 SavedState，不是 Bundle）。
                 val args = entry.arguments
