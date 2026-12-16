@@ -5,7 +5,7 @@
   "applied_at": null,
   "author": "elias",
   "author_id": "10003",
-  "created_at": "2026-11-26T11:10:35.40237+00:00",
+  "created_at": "2026-11-26T11:10:35.402370Z",
   "disagrees": 0,
   "id": 35,
   "notes": {
@@ -22,7 +22,7 @@
   "applied_at": null,
   "author": "elias",
   "author_id": "10003",
-  "created_at": "2026-11-26T14:58:43.225415+00:00",
+  "created_at": "2026-11-26T14:58:43.225415Z",
   "disagrees": 0,
   "id": 36,
   "notes": {
@@ -39,7 +39,7 @@
   "applied_at": null,
   "author": "Nearly",
   "author_id": "13992",
-  "created_at": "2026-11-27T15:42:40.71642+00:00",
+  "created_at": "2026-11-27T15:42:40.716420Z",
   "disagrees": 0,
   "id": 69,
   "notes": {
@@ -56,7 +56,7 @@
   "applied_at": null,
   "author": "Nearly",
   "author_id": "13976",
-  "created_at": "2026-11-28T01:45:39.319557+00:00",
+  "created_at": "2026-11-28T01:45:39.319557Z",
   "disagrees": 0,
   "id": 70,
   "notes": {
@@ -68,12 +68,12 @@
   "superseded_at": null
  },
  {
-  "agrees": 0,
+  "agrees": 13,
   "applied": false,
   "applied_at": null,
   "author": "Starking^",
   "author_id": "12063",
-  "created_at": "2026-11-28T07:19:14.817224+00:00",
+  "created_at": "2026-11-28T07:19:14.817224Z",
   "disagrees": 0,
   "id": 75,
   "notes": {
