@@ -1,0 +1,107 @@
+name: 🌐 Deploy edge Pages functions
+
+# 把 `edge-pages/`（客户端真正请求的入口，`unicanta-edge.pages.dev`）部署上去。
+#
+# 为什么要有这个 workflow：Worker（`unicanta-edge.303562915.workers.dev`）与 Pages 是**两套部署**，
+# `edge/src/index.js` 那张路由表只在 Worker 上生效；Pages 按**文件名**挂路径。2026-12-16 踩过一次：
+# `🚀 Deploy edge worker` 绿了、边缘单测 981 条全绿，可客户端拿到的还是 405 —— 因为
+# `edge-pages/functions/api/v1/shared-plans/comments.js` 与 `comment.js` 根本不存在，而在此之前
+# **没有任何 workflow 部署过 `edge-pages/`**（只能靠维护者本机 `wrangler pages deploy`，本机 OAuth
+# 又是短期的）。于是「代码合了、Worker 部署了、线上还是旧行为」这种漂移必然复现。
+#
+# 触发：
+#   * push 改 `edge-pages/**` 或 `edge/src/**` —— 后者必须一起算，因为 Pages 的 function 直接
+#     `import` `edge/src/*.js` 的写入口，只改那边不部署 Pages 就是「Worker 新、Pages 旧」；
+#   * workflow_dispatch（手动补部署）。
+#
+# 部署前先跑两道静态闸：`check-routes.mjs`（`edge/src/index.js` 里的每条路由都要有同名 function）
+# 与 `check-imports.mjs`（function 里的相对 import 目标都要存在）。它们本地就能跑，放在这里是让
+# 「漏挂一条端点」在 CI 就红，而不是等用户点开页面看到 405。
+#
+# 凭据：`secrets.CLOUDFLARE_API_TOKEN` 需要 **Cloudflare Pages: Edit**（与 Worker 的
+# `Workers Scripts:Edit`、D1 的权限是同一账号下不同能力，缺了会在 deploy 步骤报 authentication error）。
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "edge-pages/**"
+      - "edge/src/**"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "只打包不发布（wrangler pages deploy --dry-run）"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: edge-pages-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy edge Pages functions
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          # 24 与 `edge-d1-test.yml` / `edge-worker-deploy.yml` 对齐：`edge/` 的套件用内置 `node:sqlite`。
+          node-version: "24"
+
+      - name: Routes gate
+        # 只校验、不装依赖：两个脚本都只用 node 内置模块。
+        run: |
+          node edge-pages/check-routes.mjs
+          node edge-pages/check-imports.mjs
+
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CLOUDFLARE_D1_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || 'b26f72da84a182f2702ae1e1b175c467' }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        working-directory: edge-pages
+        run: |
+          set -euo pipefail
+          ACCT="${CLOUDFLARE_ACCOUNT_ID}"
+          AUTH="Authorization: Bearer ${CLOUDFLARE_API_TOKEN:?no Cloudflare token in this repo}"
+
+          # 生产分支必须与项目设置一致，否则这次部署会落到预览地址上，客户端照旧拿旧代码
+          # （`--branch` 决定「这是一次生产部署还是一次预览部署」）。
+          PROD_BRANCH="$(curl -fsSL -H "$AUTH" \
+            "https://api.cloudflare.com/client/v4/accounts/${ACCT}/pages/projects/unicanta-edge" \
+            | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);process.stdout.write((j.result&&j.result.production_branch)||"")})' \
+            || true)"
+          if [ -z "$PROD_BRANCH" ]; then
+            # 读不到就用 prediction 之外最可能的默认值，并在日志里留痕：这一步不该静默猜。
+            echo "::warning::读不到 unicanta-edge 的 production_branch，退回 master"
+            PROD_BRANCH=master
+          fi
+          echo "production_branch=$PROD_BRANCH"
+
+          if [ "$DRY_RUN" = "true" ]; then
+            npx --yes wrangler@4 pages deploy --dry-run --branch "$PROD_BRANCH"
+          else
+            npx --yes wrangler@4 pages deploy --branch "$PROD_BRANCH" --commit-dirty=true
+          fi
+
+      - name: Note in summary
+        if: always()
+        run: |
+          {
+            echo "### 🌐 unicanta-edge (Pages)"
+            echo ""
+            echo "- 触发提交: \`${{ github.sha }}\`"
+            echo "- dry_run: \`${{ inputs.dry_run }}\`"
+            echo ""
+            echo "部署后用公开读口核对客户端真入口："
+            echo ""
+            echo '```'
+            echo "curl -s -X POST https://unicanta-edge.pages.dev/api/v1/shared-plans -H 'Content-Type: application/json' -d '{\"p_voter\":\"\"}' | head -c 400"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
