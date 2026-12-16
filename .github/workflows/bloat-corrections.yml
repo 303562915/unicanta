@@ -62,42 +62,32 @@ jobs:
           ref: master
 
       # ---------------------------------------------------------------- 数据库那条腿
-      # 用 Management API 跑一条 select，和 apply-sql.yml / auto-join-official-groups.yml 同一条路子：
-      # 仓库里只有 SUPABASE_ACCESS_TOKEN，没有 service key，也不该为了这一次查询多发一把长期密钥。
+      # D1 HTTP API（与 cloudflare-d1-ops.yml / daily-device-report.yml 同一套地址与常量）。
+      # 读的是 level_fixes_visible：snapshot 旧行 + 本地 0013 写权威行 + 0042 的「已下发」overlay。
       - name: 🗳️ Fetch approved votes from the backend
         id: votes
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          PROJECT_REF: axuhfogeovtsbxokqccf
+          CLOUDFLARE_D1_TOKEN: ${{ secrets.CLOUDFLARE_D1_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || 'b26f72da84a182f2702ae1e1b175c467' }}
+          CLOUDFLARE_D1_DATABASE_ID: 3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b
         run: |
           set -euo pipefail
-          # level_fix_pending()：已通过、还没下发的几条，形状就是 level_fixes.json 的一条。
-          # 函数不存在（迁移还没推）时返回空数组，不是错误 —— 这时按"没有投票结果"跳过。
-          SQL="select coalesce(public.level_fix_pending(), '[]'::jsonb) as rows"
-          set +e
-          RESP=$(printf '%s' "$SQL" | jq -Rs '{query: .}' | curl -sS --fail-with-body -X POST \
-            "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
-            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+          D1_URL="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/$CLOUDFLARE_D1_DATABASE_ID/query"
+          # level_fixes 的「已下发」沿用原函数语义：applied=1 且 superseded_at IS NULL 即待下发；
+          # 0042 的 overlay 会把快照行的 superseded_at 也叠进视图。
+          SQL="select id, pkg, removal, notes_json from level_fixes_visible where applied = 1 and superseded_at is null order by applied_at, id"
+          RESP=$(jq -n --arg sql "$SQL" '{sql:$sql}' | curl -sS --fail-with-body -X POST "$D1_URL" \
+            -H "Authorization: Bearer $CLOUDFLARE_D1_TOKEN" \
             -H "Content-Type: application/json" \
-            --data-binary @- 2>&1)
-          CODE=$?
-          set -e
-          if [ "$CODE" -ne 0 ]; then
-            # 失败要分清是哪一种：「函数不存在」= 迁移还没推，那是可以降级的；其余（请求本身坏了、
-            # token 失效）必须变红。混成一句"多半是迁移还没推"会把真实错误当预期状态吞掉
-            # —— run 45769061574 就这么静悄悄跳过了数据库那条腿。
-            if echo "$RESP" | grep -q 'does not exist'; then
-              echo "::warning::数据库还没有 level_fix_pending()（迁移未推），本轮只走 issue 那条腿。"
-              echo "rows=[]" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-            echo "::error::查 level_fix_pending() 失败：$RESP"
+            --data-binary @-)
+          if [ "$(printf '%s' "$RESP" | jq -r '.success // false')" != "true" ]; then
+            echo "::error::查 level_fixes_visible 失败：$RESP"
             exit 1
           fi
           echo "--- pending ---"
           echo "$RESP"
-          # Management API 回的是 [{rows: ...}]：把 rows 摘出来，形状对齐 level_fixes.json 的条目。
-          ROWS=$(echo "$RESP" | jq -c '[.[0].rows[]? | {id: .id, pkg: .pkg, removal: .removal, notes: .notes}]')
+          # D1 回的是 {success, result:[{results:[...]}]}；把 rows 摘出来，形状对齐 level_fixes.json 的条目。
+          ROWS=$(printf '%s' "$RESP" | jq -c '[.result[0].results[]? | {id: .id, pkg: .pkg, removal: .removal, notes: (try ((.notes_json // "{}") | fromjson) catch {})}]')
           echo "rows=$ROWS" >> "$GITHUB_OUTPUT"
 
       # ---------------------------------------------------------------- 新增包那条腿
@@ -107,33 +97,26 @@ jobs:
       - name: 📦 Fetch approved new packages from the backend
         id: additions
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          PROJECT_REF: axuhfogeovtsbxokqccf
+          CLOUDFLARE_D1_TOKEN: ${{ secrets.CLOUDFLARE_D1_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || 'b26f72da84a182f2702ae1e1b175c467' }}
+          CLOUDFLARE_D1_DATABASE_ID: 3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b
         run: |
           set -euo pipefail
-          # package_addition_pending()：票够了、还没合并进 JSON 的那几条。
-          # 函数不存在（迁移还没推）时按"没有新包"跳过，不是错误。
-          SQL="select coalesce(public.package_addition_pending(), '[]'::jsonb) as rows"
-          set +e
-          RESP=$(printf '%s' "$SQL" | jq -Rs '{query: .}' | curl -sS --fail-with-body -X POST \
-            "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
-            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+          D1_URL="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/$CLOUDFLARE_D1_DATABASE_ID/query"
+          # snapshot 行没有 device 列（0006 都不投影它），本地 0014 行才有；按 id 左连取本地 device。
+          # 已下发状态叠了 0042 的 overlay，快照行被工作流标过 published 后不会再出现。
+          SQL="select v.id, v.pkg, v.name, v.removal, v.notes, v.author, coalesce(l.device, '') as device from package_additions_visible v left join package_additions l on l.id = v.id where v.applied = 1 and v.published = 0 order by v.applied_at, v.id"
+          RESP=$(jq -n --arg sql "$SQL" '{sql:$sql}' | curl -sS --fail-with-body -X POST "$D1_URL" \
+            -H "Authorization: Bearer $CLOUDFLARE_D1_TOKEN" \
             -H "Content-Type: application/json" \
-            --data-binary @- 2>&1)
-          CODE=$?
-          set -e
-          if [ "$CODE" -ne 0 ]; then
-            if echo "$RESP" | grep -q 'does not exist'; then
-              echo "::warning::数据库还没有 package_addition_pending()（迁移未推），本轮跳过新增包那条腿。"
-              echo "rows=[]" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-            echo "::error::查 package_addition_pending() 失败：$RESP"
+            --data-binary @-)
+          if [ "$(printf '%s' "$RESP" | jq -r '.success // false')" != "true" ]; then
+            echo "::error::查 package_additions_visible 失败：$RESP"
             exit 1
           fi
           echo "--- pending additions ---"
           echo "$RESP"
-          ROWS=$(echo "$RESP" | jq -c '[.[0].rows[]? | {id: .id, pkg: .pkg, name: .name, removal: .removal, notes: .notes, author: .author, device: .device}]')
+          ROWS=$(printf '%s' "$RESP" | jq -c '[.result[0].results[]? | {id: .id, pkg: .pkg, name: .name, removal: .removal, notes: .notes, author: .author, device: .device}]')
           echo "rows=$ROWS" >> "$GITHUB_OUTPUT"
 
       # ---------------------------------------------------------------- issue 那条腿
@@ -343,34 +326,53 @@ jobs:
       - name: ✅ Mark them published
         if: ${{ !inputs.dry_run && hashFiles('/tmp/published_ids.json') != '' }}
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          PROJECT_REF: axuhfogeovtsbxokqccf
+          CLOUDFLARE_D1_TOKEN: ${{ secrets.CLOUDFLARE_D1_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || 'b26f72da84a182f2702ae1e1b175c467' }}
+          CLOUDFLARE_D1_DATABASE_ID: 3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b
         run: |
           set -euo pipefail
           IDS=$(cat /tmp/published_ids.json)
-          # 用 json 数组转 bigint[]，不吃 array literal 的格式（'[1,2]' 不是合法写法）。
-          SQL="select public.level_fix_mark_published(array(select jsonb_array_elements_text('$IDS'::jsonb)::bigint)) as marked"
-          printf '%s' "$SQL" | jq -Rs '{query: .}' | curl -fsS --fail-with-body -X POST \
-            "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
-            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
-            -H "Content-Type: application/json" \
-            --data-binary @-
+          NOW=$(date -u +%Y-%m-%dT%H:%M:%S.%6NZ)
+          URL="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/$CLOUDFLARE_D1_DATABASE_ID/query"
+          d1() {
+            local resp
+            resp=$(jq -n --arg sql "$1" '{sql:$sql}' | curl -sS --fail-with-body -X POST "$URL" \
+              -H "Authorization: Bearer $CLOUDFLARE_D1_TOKEN" -H "Content-Type: application/json" --data-binary @-)
+            if [ "$(printf '%s' "$resp" | jq -r '.success // false')" != "true" ]; then
+              echo "::error::D1 写入失败：$resp" >&2
+              return 1
+            fi
+          }
+          # 快照行会被 snapshot-refresh 整表覆盖，不能直接改；记到 0042 的 overlay，视图叠回 superseded_at。
+          # 本地 0013 行（结算产出的 applied 行）同时改原列，读侧直接看本地表的地方也一致。
+          d1 "insert or replace into bloat_publish_overlay (kind, id, published_at) select 'level_fix', cast(value as text), '$NOW' from json_each('$IDS') where exists (select 1 from level_fixes_snapshot s where s.id = cast(value as text)) or exists (select 1 from level_fixes w where w.id = cast(value as text))"
+          d1 "update level_fixes set superseded_at = coalesce(superseded_at, '$NOW'), updated_at = '$NOW' where id in (select cast(value as text) from json_each('$IDS')) and applied = 1 and superseded_at is null"
           echo "marked published: $IDS"
 
       - name: ✅ Mark the new packages published
         if: ${{ !inputs.dry_run && hashFiles('/tmp/published_addition_ids.json') != '' }}
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          PROJECT_REF: axuhfogeovtsbxokqccf
+          CLOUDFLARE_D1_TOKEN: ${{ secrets.CLOUDFLARE_D1_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || 'b26f72da84a182f2702ae1e1b175c467' }}
+          CLOUDFLARE_D1_DATABASE_ID: 3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b
         run: |
           set -euo pipefail
           IDS=$(cat /tmp/published_addition_ids.json)
-          SQL="select public.package_addition_mark_published(array(select jsonb_array_elements_text('$IDS'::jsonb)::bigint)) as marked"
-          printf '%s' "$SQL" | jq -Rs '{query: .}' | curl -fsS --fail-with-body -X POST \
-            "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
-            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
-            -H "Content-Type: application/json" \
-            --data-binary @-
+          NOW=$(date -u +%Y-%m-%dT%H:%M:%S.%6NZ)
+          URL="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/$CLOUDFLARE_D1_DATABASE_ID/query"
+          d1() {
+            local resp
+            resp=$(jq -n --arg sql "$1" '{sql:$sql}' | curl -sS --fail-with-body -X POST "$URL" \
+              -H "Authorization: Bearer $CLOUDFLARE_D1_TOKEN" -H "Content-Type: application/json" --data-binary @-)
+            if [ "$(printf '%s' "$resp" | jq -r '.success // false')" != "true" ]; then
+              echo "::error::D1 写入失败：$resp" >&2
+              return 1
+            fi
+          }
+          # snapshot 行不能直接改（下一轮刷新会被抹平），记 overlay 让 package_additions_visible 叠回 published。
+          # 本地 0014 行同时改原列，content-write.js / levelfix-write.js 回包里的 published 才一致。
+          d1 "insert or replace into bloat_publish_overlay (kind, id, published_at) select 'package_addition', cast(value as text), '$NOW' from json_each('$IDS') where exists (select 1 from package_additions_snapshot s where s.id = cast(value as text)) or exists (select 1 from package_additions a where a.id = cast(value as text))"
+          d1 "update package_additions set published = 1, published_at = coalesce(published_at, '$NOW'), updated_at = '$NOW' where id in (select cast(value as text) from json_each('$IDS')) and applied = 1 and published = 0"
           echo "marked published additions: $IDS"
 
       - name: 💬 Tell the reporter

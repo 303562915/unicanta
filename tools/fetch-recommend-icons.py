@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 """Auto-detect and fill icons for community recommendations.
 
-读 `recommend_suggestions` 里 `icon` 为空的条目（上榜的、还在候选池的都算），逐个去它的 GitHub
-仓库找启动图标（优先 ic_launcher / logo 的 PNG/webp），下载、裁方、压成 256×256 PNG，写进仓库
-的 `site/icons/<slug>.png`，再把 GitHub Pages 直链写回 `recommend_suggestions.icon`。
+读 D1 的 `recommendations_visible`（快照 + 本地提交 + 0042 图标 overlay 的并集，即应用实际读取的视图）
+里 `icon` 为空的条目（上榜的、还在候选池的都算），逐个去它的 GitHub 仓库找启动图标（优先
+ic_launcher / logo 的 PNG/webp），下载、裁方、压成 256×256 PNG，写进仓库的 `site/icons/<slug>.png`，
+再把 GitHub Pages 直链写进 D1 的 `recommendation_icon_overlay`（`recommendations_visible` 会把它
+叠回 `recommend_suggestions.icon`）。快照行不能直接改：`snapshot-refresh` 每轮会从 Supabase
+整表覆盖 `recommendations_snapshot`；本地 `recommend_suggestions` 表又没有 icon 列，overlay
+是两者共同的可写落点。
 
 为什么不再传图床：图床 `cloudflare-imgbed-erh.pages.dev` 是 Cloudflare Pages + Functions，免费档
 每天只有 10 万次 Functions 请求，曾经被同一批图标请求打到 75%。图标是**不可变**的小静态图，放进
@@ -23,11 +27,13 @@ from __future__ import annotations
 import io
 import os
 import re
+from datetime import datetime, timezone
 
 import requests
 from PIL import Image
 
-SUPABASE_API = "https://api.supabase.com/v1/projects/{ref}/database/query"
+# Cloudflare D1 HTTP API（常量沿用 .github/workflows/cloudflare-d1-ops.yml 等文件的仓库惯例）。
+CF_API = "https://api.cloudflare.com/client/v4/accounts/{account}/d1/database/{db}/query"
 # 图标对外地址：site/icons/ 由 pages.yml 发布到 gh-pages 分支（https://303562915.github.io/unicanta/）。
 SITE_BASE = "https://303562915.github.io/unicanta/icons/"
 # 仓库根 = 本文件所在目录（tools/）的上一级；不硬编码任何本机路径。
@@ -37,31 +43,48 @@ GH_API = "https://api.github.com"
 GH_RAW = "https://raw.githubusercontent.com"
 SIZE = 256
 
-REF = os.environ.get("PROJECT_REF", "axuhfogeovtsbxokqccf")
-SUPABASE_TOKEN = os.environ.get("SUPABASE_ACCESS_TOKEN", "")
+ACCOUNT_ID = os.environ.get("CLOUDFLARE_ACCOUNT_ID") or "b26f72da84a182f2702ae1e1b175c467"
+DATABASE_ID = os.environ.get("CLOUDFLARE_D1_DATABASE_ID") or "3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b"
+D1_TOKEN = (
+    os.environ.get("CLOUDFLARE_D1_TOKEN")
+    or os.environ.get("CLOUDFLARE_API_TOKEN")
+    or ""
+)
 GH_TOKEN = os.environ.get("GH_TOKEN", "") or os.environ.get("GITHUB_TOKEN", "")
 
 _HEAD = {"Authorization": f"Bearer {GH_TOKEN}"} if GH_TOKEN else {}
 
 
-def mgmt_query(sql: str):
-    """跑一条 Supabase Management API 查询（simple query，可多语句，隐式事务）。"""
+def now_utc() -> str:
+    """D1 时间列口径：UTC 六位微秒定长字符串（27 字符，如 ...T00:00:00.000000Z）。"""
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+
+
+def d1_query(sql: str, params=None):
+    """跑一条 D1 HTTP API 查询，返回 result[0]（含 results / meta）。"""
+    body = {"sql": sql}
+    if params:
+        body["params"] = params
     r = requests.post(
-        SUPABASE_API.format(ref=REF),
-        json={"query": sql},
-        headers={"Authorization": f"Bearer {SUPABASE_TOKEN}", "Content-Type": "application/json"},
+        CF_API.format(account=ACCOUNT_ID, db=DATABASE_ID),
+        json=body,
+        headers={"Authorization": f"Bearer {D1_TOKEN}", "Content-Type": "application/json"},
         timeout=60,
     )
     r.raise_for_status()
-    return r.json()
+    payload = r.json()
+    if not payload.get("success"):
+        raise RuntimeError(f"D1 query failed: {payload.get('errors')}")
+    result = payload.get("result") or []
+    return result[0] if result else {}
 
 
 def missing_icon():
-    rows = mgmt_query(
-        "select id, name, url from public.recommend_suggestions "
+    result = d1_query(
+        "select id, name, url from recommendations_visible "
         "where coalesce(icon, '') = '' order by id"
     )
-    return rows or []
+    return result.get("results") or []
 
 
 def repo_of(url: str):
@@ -166,15 +189,17 @@ def normalize(data: bytes) -> bytes:
 
 
 def update_icon(entry_id: int, url: str):
-    # url 是本脚本自己按 slug 拼出来的 Pages 直链，不含引号，可安全拼进 SQL。
-    mgmt_query(
-        f"update public.recommend_suggestions set icon = '{url}', updated_at = now() where id = {entry_id}"
+    # overlay 按 id 覆盖快照行与本地提交行的 icon，视图负责叠回；参数绑定，不拼 SQL。
+    d1_query(
+        "insert into recommendation_icon_overlay (id, icon, updated_at) values (?, ?, ?) "
+        "on conflict(id) do update set icon = excluded.icon, updated_at = excluded.updated_at",
+        [str(entry_id), url, now_utc()],
     )
 
 
 def main() -> None:
-    if not SUPABASE_TOKEN:
-        raise SystemExit("SUPABASE_ACCESS_TOKEN is required")
+    if not D1_TOKEN:
+        raise SystemExit("CLOUDFLARE_D1_TOKEN / CLOUDFLARE_API_TOKEN is required")
     entries = missing_icon()
     if not entries:
         print("no entries missing icons")
