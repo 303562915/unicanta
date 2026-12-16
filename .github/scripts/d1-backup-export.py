@@ -10,9 +10,22 @@
     deletion_records、积分商城、遥测、聊天表；
   * airport_entries_visible 的 has_subscription / subscribe_url 不进输出；
   * plans_visible 的 owner_name 不进输出；
+  * package_scores_snapshot 只读公开聚合列 pkg / uninstalls / small_batch / verdict /
+    updated_at / main_rom；source_id_order / snapshot_generation 只在内部排序、不进输出；
   * D1 不保存 Supabase 时代的逐人 plan_votes：归档沿用上一版归档里的历史行
     （created_at 不是 D1 本机 UTC 格式 Z 的行）作为基线，再叠加本机 plan_votes 表
     的真实增量；不伪造逐人票。
+
+package_scores 的形状约定（旧客户端 / site/db/package_scores.json）：
+  [{"rom": "...", "rom_version": -1, "scores": [
+      {"pkg": "...", "uninstalls": 3, "small_batch": true, "verdict": "SAFE",
+       "updated_at": "..."}
+  ]}]
+D1 的 package_scores_snapshot 是全局聚合（每包一行，带 main_rom），没有按 ROM / 版本
+拆分过的计数。这里用 main_rom 作为分组 rom、rom_version 固定为 -1（整个家族约定），
+并把 main_rom 从行里去掉，只保留旧快照的 5 个行字段；main_rom 为空时归到 "unknown"
+（与 telemetry record() 对空 rom 的兜底一致）。它不能还原旧 Supabase 按 (rom,
+rom_version) 算出的逐版本分组与精确计数，这是 D1 投影本身的口径限制。
 """
 
 from __future__ import annotations
@@ -146,6 +159,36 @@ def json_value(value, expected):
     if not isinstance(parsed, expected):
         raise SystemExit(f"D1 JSON 列类型不对：期望 {expected.__name__}，实际 {type(parsed).__name__}")
     return parsed
+
+
+def project_package_scores(rows: list) -> list:
+    """D1 全局平铺行 → 旧 package_scores.json 的分组形状。
+
+    * 只保留旧行字段 pkg / uninstalls / small_batch / verdict / updated_at；
+    * main_rom（小写）作为分组 rom，rom_version 固定 -1（家族口径）；
+    * 每行 pkg 唯一（表主键），组内按 pkg 升序；组按 (rom, rom_version) 升序；
+    * 空 / 缺失 main_rom 归到 "unknown"。
+    """
+    grouped = {}
+    for row in rows:
+        pkg = text(row.get("pkg"))
+        if not pkg:
+            continue
+        rom = text(row.get("main_rom")).strip().lower() or "unknown"
+        score = {
+            "pkg": pkg,
+            "uninstalls": int(row.get("uninstalls") or 0),
+            "small_batch": bool(int(row.get("small_batch") or 0)),
+            "verdict": text(row.get("verdict")),
+            "updated_at": text(row.get("updated_at")),
+        }
+        grouped.setdefault((rom, -1), []).append(score)
+    groups = []
+    for (rom, version), scores in grouped.items():
+        scores.sort(key=lambda item: item["pkg"])
+        groups.append({"rom": rom, "rom_version": version, "scores": scores})
+    groups.sort(key=lambda group: (group["rom"], group["rom_version"]))
+    return groups
 
 
 def load_old(archive_dir: Path, table: str) -> list:
@@ -420,6 +463,16 @@ def main() -> None:
             }
         )
 
+    # ---- package_scores_snapshot：全局聚合投影 → 旧 site/db/package_scores.json 分组形状 ----
+    # 只取公开聚合列；main_rom 用于分组，source_id_order 只参与内部 keyset 分页。
+    score_rows = fetch(
+        "pkg, uninstalls, small_batch, verdict, updated_at, main_rom",
+        "package_scores_snapshot",
+        "source_id_order",
+        500,
+    )
+    package_scores = project_package_scores(score_rows)
+
     tables = {
         "plans": plans,
         "plan_votes": plan_votes,
@@ -429,6 +482,7 @@ def main() -> None:
         "level_fixes": level_fixes,
         "airport_entries": airport_entries,
         "crowd_airports": crowd_airports,
+        "package_scores": package_scores,
     }
 
     # 与既有 Merge 脚本兼容：changes 给出「这一轮完整替换的分区/主键」。
@@ -467,8 +521,10 @@ def main() -> None:
             {str(row.get("id")) for row in load_old(archive_dir, "crowd_airports")}
             | {str(row.get("id")) for row in crowd_airports}
         ),
-        # D1 没有按 ROM 分组的 package_scores_for 投影，不更新 site/db/package_scores.json。
+        # D1 每轮都是完整可见状态：package_scores 整份替换（旧形状的 ROM 分组），
+        # 不沿用上一版 Supabase 文件；package_score_keys 保留空数组只是兼容旧 Merge 的读取。
         "package_score_keys": [],
+        "package_scores_full": True,
     }
 
     delta = {
@@ -489,7 +545,8 @@ def main() -> None:
     print(
         "D1 可见数据导出完成："
         + " ".join(f"{name}={len(rows)}" for name, rows in tables.items())
-        + f"；package_scores 保持原样；plan_votes 历史基线={len(historical_votes)} 本机增量={len(local_votes)}"
+        + f"；package_scores 行={len(score_rows)}（按 main_rom 分组，rom_version=-1）"
+        + f"；plan_votes 历史基线={len(historical_votes)} 本机增量={len(local_votes)}"
     )
 
 

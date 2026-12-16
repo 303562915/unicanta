@@ -189,7 +189,7 @@ jobs:
             SNAPSHOT_AT=$(jq -r '.snapshot_at' /tmp/delta.json)
             echo "snapshot_at=$SNAPSHOT_AT" >> "$GITHUB_OUTPUT"
             echo "snapshot_at=$SNAPSHOT_AT"
-            jq -r '"D1 导出：plans=\(.dump.plans|length) plan_votes=\(.dump.plan_votes|length) comments=\(.dump.comments|length) recommendations=\(.dump.recommendations|length) description_fixes=\(.dump.description_fixes|length) level_fixes=\(.dump.level_fixes|length) airports=\(.dump.airport_entries|length) crowds=\(.dump.crowd_airports|length)"' /tmp/delta.json
+            jq -r '"D1 导出：plans=\(.dump.plans|length) plan_votes=\(.dump.plan_votes|length) comments=\(.dump.comments|length) recommendations=\(.dump.recommendations|length) description_fixes=\(.dump.description_fixes|length) level_fixes=\(.dump.level_fixes|length) airports=\(.dump.airport_entries|length) crowds=\(.dump.crowd_airports|length) package_scores=\(.dump.package_scores|map(.scores|length)|add // 0)"' /tmp/delta.json
             exit 0
           fi
           echo "备份源：Supabase（旧路径，仅对照）"
@@ -299,31 +299,17 @@ jobs:
           full['airport_entries'] = merge('airport_entries', changes['airport_entries'], 'id')
           full['crowd_airports'] = merge('crowd_airports', changes['crowd_airports'], 'id')
 
-          # package_scores 是按 ROM 分组的聚合快照：只替换受时间增量影响的组。
+          # package_scores 是按 ROM 分组的安全分数快照。
+          # D1 路径每轮导出完整可见状态，带 changes.package_scores_full=true：整份替换，
+          # 不再读取 / 保留上一版由 Supabase 生成的分组。行已由导出脚本按 main_rom 归到
+          # rom_version=-1 分组，字段仍是旧快照的 pkg/uninstalls/small_batch/verdict/updated_at。
+          # Supabase 旧路径没有这个标记，继续走按 package_score_keys 的增量替换逻辑。
           score_path = Path('site/db/package_scores.json')
-          if not score_path.exists():
-              raise SystemExit('缺少 site/db/package_scores.json；拒绝用增量生成半份快照')
-          score_groups = json.load(open(score_path, encoding='utf-8'))
           def group_key(row):
               return json.dumps([row.get('rom'), row.get('rom_version')], ensure_ascii=False, separators=(',', ':'))
-          affected_packages = {}
-          for key in changes.get('package_score_keys', []):
-              pkg = str(key.get('pkg') or '')
-              for version in {key.get('rom_version'), -1}:
-                  group = group_key({'rom': key.get('rom'), 'rom_version': version})
-                  affected_packages.setdefault(group, set()).add(pkg)
-          if affected_packages:
+          def normalize_score_groups(groups):
               merged_groups = {}
-              for row in score_groups:
-                  group = group_key(row)
-                  if group not in affected_packages:
-                      merged_groups[group] = row
-                      continue
-                  remaining = [item for item in (row.get('scores') or [])
-                               if str(item.get('pkg') or '') not in affected_packages[group]]
-                  if remaining:
-                      merged_groups[group] = {**row, 'scores': remaining}
-              for row in incoming.get('package_scores') or []:
+              for row in groups:
                   group = group_key(row)
                   current = merged_groups.setdefault(group, {
                       'rom': row.get('rom'), 'rom_version': row.get('rom_version'), 'scores': []})
@@ -332,14 +318,58 @@ jobs:
                   for item in row.get('scores') or []:
                       by_package[str(item.get('pkg') or '')] = item
                   current['scores'] = sorted(by_package.values(), key=lambda item: str(item.get('pkg') or ''))
-              score_groups = [row for row in merged_groups.values() if row.get('scores')]
-              score_groups.sort(key=lambda row: (str(row.get('rom') or ''), int(row.get('rom_version') or 0)))
+              rows = [row for row in merged_groups.values() if row.get('scores')]
+              rows.sort(key=lambda row: (str(row.get('rom') or ''), int(row.get('rom_version') or 0)))
+              return rows
+
+          if changes.get('package_scores_full'):
+              score_groups = normalize_score_groups(incoming.get('package_scores') or [])
+              if not score_groups and score_path.exists():
+                  old_groups = json.load(open(score_path, encoding='utf-8'))
+                  if old_groups:
+                      raise SystemExit('D1 package_scores_snapshot 为空，拒绝清空已有的 site/db/package_scores.json')
               with open(score_path, 'w', encoding='utf-8') as f:
                   json.dump(score_groups, f, ensure_ascii=False, indent=1, sort_keys=True)
                   f.write('\n')
-              print(f'package_scores: 更新 {len(affected_packages)} 个 ROM 分组内的变更包，当前 {len(score_groups)} 组')
+              print(f'package_scores: D1 全量替换，当前 {len(score_groups)} 组')
           else:
-              print(f'package_scores: 0 个变更包，保留 {len(score_groups)} 组（不重写文件）')
+              if not score_path.exists():
+                  raise SystemExit('缺少 site/db/package_scores.json；拒绝用增量生成半份快照')
+              score_groups = json.load(open(score_path, encoding='utf-8'))
+              affected_packages = {}
+              for key in changes.get('package_score_keys', []):
+                  pkg = str(key.get('pkg') or '')
+                  for version in {key.get('rom_version'), -1}:
+                      group = group_key({'rom': key.get('rom'), 'rom_version': version})
+                      affected_packages.setdefault(group, set()).add(pkg)
+              if affected_packages:
+                  merged_groups = {}
+                  for row in score_groups:
+                      group = group_key(row)
+                      if group not in affected_packages:
+                          merged_groups[group] = row
+                          continue
+                      remaining = [item for item in (row.get('scores') or [])
+                                   if str(item.get('pkg') or '') not in affected_packages[group]]
+                      if remaining:
+                          merged_groups[group] = {**row, 'scores': remaining}
+                  for row in incoming.get('package_scores') or []:
+                      group = group_key(row)
+                      current = merged_groups.setdefault(group, {
+                          'rom': row.get('rom'), 'rom_version': row.get('rom_version'), 'scores': []})
+                      by_package = {str(item.get('pkg') or ''): item
+                                    for item in (current.get('scores') or [])}
+                      for item in row.get('scores') or []:
+                          by_package[str(item.get('pkg') or '')] = item
+                      current['scores'] = sorted(by_package.values(), key=lambda item: str(item.get('pkg') or ''))
+                  score_groups = [row for row in merged_groups.values() if row.get('scores')]
+                  score_groups.sort(key=lambda row: (str(row.get('rom') or ''), int(row.get('rom_version') or 0)))
+                  with open(score_path, 'w', encoding='utf-8') as f:
+                      json.dump(score_groups, f, ensure_ascii=False, indent=1, sort_keys=True)
+                      f.write('\n')
+                  print(f'package_scores: 更新 {len(affected_packages)} 个 ROM 分组内的变更包，当前 {len(score_groups)} 组')
+              else:
+                  print(f'package_scores: 0 个变更包，保留 {len(score_groups)} 组（不重写文件）')
 
           full['package_scores'] = score_groups
           with open('/tmp/dump.json', 'w', encoding='utf-8') as f:
@@ -504,7 +534,7 @@ jobs:
                   'previous_counts': previous,
                   'gaps': {
                       'plan_votes': 'D1 只保存本机增量 plan_votes；历史逐人票不在 D1。归档沿用上一版历史行并叠加本机增量，不伪造逐人票。',
-                      'package_scores': 'D1 的 package_scores_snapshot 是全局聚合，与 site/db/package_scores.json 的按 ROM 分组形状/口径不同；本轮不改该文件。',
+                      'package_scores': 'D1 package_scores_snapshot 只有全局聚合（每包一行，带 main_rom），没有按 ROM/版本的计数；快照按 main_rom 归入 rom_version=-1 分组，不能还原旧的逐版本分组。',
                   },
               }
           with open(f'{out}/_meta.json', 'w', encoding='utf-8') as f:
@@ -543,7 +573,7 @@ jobs:
               lines += [
                   '',
                   '> D1 备注：plan_votes 的历史逐人票不在 D1，归档 = 上一版历史基线行 + D1 本机增量；'
-                  '`package_scores` 的按 ROM 分组快照本轮保持原样。',
+                  '`package_scores` 来自 D1 全局聚合，按 main_rom 归入 rom_version=-1 分组（没有逐版本分组）。',
               ]
           lines += [
               '',
@@ -683,7 +713,7 @@ jobs:
               f.write('\n')
           print(f'{recs_bundled}: {len(recs)} entries')
 
-          # ---- 包的安全分数（package_scores_for）----
+          # ---- 包的安全分数（package_scores_for / D1 全局聚合投影）----
           #
           # 这个函数是**只读、不带身份**的：同一个 ROM 上所有人拿到同一份数据，所以适合快照。
           # 实测 377,695 个数据块，是「还能搬的」里的第二大（最大的 conversations_for 要身份，搬不了）。
@@ -692,6 +722,8 @@ jobs:
           # 两层形状，故意不做成一层：
           #   site/db/package_scores.json —— [{"rom","rom_version","scores":[...]}]
           #     给客户端按 rom 查；rom_version = -1 是整个家族（后端也是这个约定）。
+          #     D1 路径的输入是 package_scores_snapshot 的全局聚合，导出脚本按 main_rom 归组、
+          #     rom_version 固定 -1，行字段保持旧形状；逐版本分组的精确计数不在 D1。
           #   package_scores_snapshot.json —— 同一份内容展开成扁平行
           #     给「APK 内置、连 GitHub 都读不到」那层：那层直接按 rom/rom_version 过滤即可，
           #     不必再依赖任何分组结构。
