@@ -951,21 +951,30 @@ class Telemetry(
                 return@withLock fresh
             }
             // 先走 Cloudflare 的 D1 投影；拿不到（超时/非 2xx/坏 JSON）才回落 Supabase。
+            // 用显式结果区分「成功空表」与「没拿到」：空 Map 也是成功，不能触发回退。
             // 这里的失败只属于这一趟，不碰 deviceScoresFromSnapshot 的 snapshotFailedAt 退避。
-            val fetched = fetchOverallScoresFromEdge() ?: fetchRows("package_scores", "{}")
-                ?: return@withLock null
+            val fetched = when (val edge = fetchOverallScoresFromEdge()) {
+                is OverallScoresEdgeResult.Success -> edge.scores
+                OverallScoresEdgeResult.Unavailable ->
+                    fetchRows("package_scores", "{}") ?: return@withLock null
+            }
             overallScores = fetched
             overallScoresAt = currentTimeMillis()
             fetched
         }
     }
 
+    /** 一次 Cloudflare 全局包分数读取的显式结果：合法空表是 [Success]，不是失败。 */
+    private sealed interface OverallScoresEdgeResult {
+        data class Success(val scores: Map<String, PackageScore>) : OverallScoresEdgeResult
+        data object Unavailable : OverallScoresEdgeResult
+    }
+
     /**
-     * 从 Cloudflare 读全局包分数。返回 null = 这一趟没拿到（包括 200 但不是合法 JSON 数组）；
-     * 合法空数组是成功拿到（空 Map），调用方据此不再打 Supabase。
+     * 从 Cloudflare 读全局包分数。[Unavailable] = 这一趟没拿到（包括 200 但不是合法 JSON 数组）。
      */
-    private suspend fun fetchOverallScoresFromEdge(): Map<String, PackageScore>? {
-        if (!readEdgeOverallScores) return null
+    private suspend fun fetchOverallScoresFromEdge(): OverallScoresEdgeResult {
+        if (!readEdgeOverallScores) return OverallScoresEdgeResult.Unavailable
         val text = try {
             withTimeoutOrNull(EDGE_PACKAGE_SCORES_TIMEOUT_MS) {
                 val response = client.get(overallScoresEdgeUrl)
@@ -975,11 +984,11 @@ class Telemetry(
             throw e
         } catch (_: Exception) {
             null
-        } ?: return null
+        } ?: return OverallScoresEdgeResult.Unavailable
         return try {
-            parseScores(text)
+            OverallScoresEdgeResult.Success(parseScores(text))
         } catch (_: Exception) {
-            null
+            OverallScoresEdgeResult.Unavailable
         }
     }
 

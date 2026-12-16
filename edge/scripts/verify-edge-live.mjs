@@ -596,6 +596,12 @@ function cleanupStatements(userId) {
     // 读成「投票在跑但没落库」——2026-12-16 就是这么把自己骗了一轮。探针自己投完又撤票，票本来
     // 就该是 0 行；留着计数只会误导下一次排查。
     `delete from write_throttle where key = 'principal:${userId}';`,
+    // 积分探针：签到、挂单、商品码、对应账本流水都要清（否则货架会留下 __probe offer）。
+    `delete from points_ledger where user_id = '${userId}';`,
+    `delete from points_ledger where ref like 'code:%' and cast(substr(ref, 6) as integer) in (select id from point_offer_codes where offer_id in (select id from point_offers where seller_id = '${userId}'));`,
+    `delete from points_checkins where user_id = '${userId}';`,
+    `delete from point_offer_codes where offer_id in (select id from point_offers where seller_id = '${userId}');`,
+    `delete from point_offers where seller_id = '${userId}';`,
     `delete from identity_recovery_code where user_id = '${userId}';`,
     `delete from identity_credential_fingerprint where user_id = '${userId}';`,
     `delete from identity_principal where user_id = '${userId}';`,

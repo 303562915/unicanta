@@ -292,7 +292,7 @@ const LEDGER_SQL = `
   SELECT id, delta, reason, ref, created_at
     FROM points_ledger
    WHERE user_id = ?
-   ORDER BY id DESC
+   ORDER BY created_at DESC, id DESC
    LIMIT ${LEDGER_LIMIT}
 `;
 
