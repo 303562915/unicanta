@@ -689,8 +689,10 @@ fun SafetyRulesScreen(
                     loading = plans.isEmpty()
                     var fetched: List<CommunityPlan>? = null
                     for (attempt in 0 until PLAN_ATTEMPTS) {
-                        val result = repo.plansFor(target)
-                        if (result.isNotEmpty()) {
+                        // 「本机」= 这台手机的型号下的**所有系统版本**（与选机型 + 全部版本同一份）；
+                        // 版本胶囊再收窄。以前走 `plansFor` 会只剩当前主版本那几条，比选机型少。
+                        val result = repo.plansForOwnModel(target)
+                        if (!result.isNullOrEmpty()) {
                             fetched = result
                             break
                         }
@@ -722,7 +724,9 @@ fun SafetyRulesScreen(
                     var fetched: List<CommunityPlan>? = null
                     for (attempt in 0 until PLAN_ATTEMPTS) {
                         val result = repo.plansForModel(
-                            brand = scope.model.brand,
+                            // 品牌留空：同一型号在不同批次里的 brand 会写成 Xiaomi / Redmi（K70 实测
+                            // 两种都有），按目录里那一条的品牌硬筛会把同一台机器的方案筛掉几条。
+                            brand = "",
                             model = scope.model.model,
                             rom = scope.build?.rom.orEmpty(),
                             romVersion = scope.build?.romVersion ?: 0,
@@ -813,12 +817,10 @@ fun SafetyRulesScreen(
         }
         if (editing == null && owner.isNotEmpty()) {
             // 新建：先看自己是不是已经传过这个系统版本，有就直接进「更新」（预填原方案、提交覆盖），
-            // 不再堆一条同机同版本的重复方案。
+            // 不再堆一条同机同版本的重复方案。尺子是**同一个 build**（版本号 + build 都对上）：
+            // 只看主版本号的话，4.0.2 与 4.0.8 的主版本都是 4，会捡到另一条的标题来预填。
             scope.launch {
-                val existing = repo.plansFor(p, fresh = true)
-                    .filter { it.owner == owner && it.romVersion == p.romVersion }
-                    .maxByOrNull { it.id }
-                show(existing)
+                show(repo.ownPlansForBuild(p, owner).firstOrNull())
             }
             return
         }
@@ -885,9 +887,15 @@ fun SafetyRulesScreen(
             opened.build?.versionLabel ?: stringResource(Res.string.sr_all_versions),
         )
         allModels -> stringResource(Res.string.sr_all_models)
-        // 本机筛了某个版本时，副标题说那个版本 —— 否则还念着手上这台的系统号，列表却只剩
-        // 另一个版本的方案，正是"版本不一样"那个疑问的来源。
-        else -> ownBuild?.versionLabel ?: profile?.let { romLine(it) }.orEmpty()
+        // 本机列表 = 这台手机型号下的**所有系统版本**，版本胶囊再筛：选中某个版本就说那个版本，
+        // 没选就说「全部版本」。目录没回来（没有胶囊）时仍显示手上这台的系统号 —— 那时列表还没
+        // 拿到别的版本，说的就是这台机器本身。
+        else -> ownBuild?.versionLabel
+            ?: if (!ownBuildModel?.builds.isNullOrEmpty()) {
+                stringResource(Res.string.sr_all_versions)
+            } else {
+                profile?.let { romLine(it) }.orEmpty()
+            }
     }
     // What the empty states and the ranking call the device: the model on screen, or "本机" when
     // the name is being kept off the page.
@@ -1231,9 +1239,13 @@ fun SafetyRulesScreen(
                         // 否则下面那句 plansFor(target) 会把屏幕上的名单换成自己的，标题却还写着
                         // 别人的机型。切范围本身会触发一次本机列表的重新读取。
                         if (resolvedScope == PlanScope.ThisPhone) {
-                            val refreshed = repo.plansFor(target, fresh = true).withoutDuplicates()
-                            plans = refreshed
-                            if (refreshed.isNotEmpty()) persistPlans(refreshed)
+                            // 与 ThisPhone 的首次读同一份列表：本机型号的所有系统版本，
+                            // 否则刚传完一刷就少掉别的版本那几条。
+                            val refreshed = repo.plansForOwnModel(target)?.withoutDuplicates()
+                            if (refreshed != null) {
+                                plans = refreshed
+                                if (refreshed.isNotEmpty()) persistPlans(refreshed)
+                            }
                         } else {
                             // 只写设置：列表清空与"加载中"由 `LaunchedEffect(planScope)` 负责。
                             onScopeRemember(PlanScope.ThisPhone.toStoredValue())
@@ -1268,9 +1280,9 @@ fun SafetyRulesScreen(
                             // model's, and reloading this phone's instead would silently narrow it.
                             val refreshed = when (val current = resolvedScope) {
                                 PlanScope.All -> repo.plansAll()
-                                PlanScope.ThisPhone -> profile?.let { repo.plansFor(it, fresh = true) }
+                                PlanScope.ThisPhone -> profile?.let { repo.plansForOwnModel(it) }
                                 is PlanScope.Other -> repo.plansForModel(
-                                    brand = current.model.brand,
+                                    brand = "",
                                     model = current.model.model,
                                     rom = current.build?.rom.orEmpty(),
                                     romVersion = current.build?.romVersion ?: 0,

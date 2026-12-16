@@ -1779,6 +1779,18 @@ class PlanRepository(
     }
 
     /**
+     * 「本机」那一页的列表：这台手机的**型号**下的所有系统版本，尺子与在机型选择器里选
+     * 「这台机型 + 全部版本」完全一样。`brand` 留空 —— 同一型号在不同批次里品牌写成
+     * `Xiaomi` / `Redmi` 的都算（实测 K70 就有一条 `Redmi`）。
+     *
+     * 以前这里用 [plansFor]，它按「型号 + 主版本」过滤：一台 K70 的 5 条方案（1.x / 3.x / 4.x）
+     * 在本机只剩 4.x 的 2 条，而选机型 + 全部版本能看到 5 条 —— 用户看到的就是这个差。
+     * 同一台手机各个系统版本的细分交给页面上的版本胶囊（`SafetyRulesScreen` 的 `ownBuild`）。
+     */
+    suspend fun plansForOwnModel(profile: DeviceProfile): List<CommunityPlan>? =
+        plansForModel(brand = "", model = profile.model)
+
+    /**
      * 一条方案行是不是这次机型范围要的那台机器 —— 边缘那条读（[plansForModel] 的 `extraParams`）
      * 与离线快照那条分支共用同一把尺子。
      *
