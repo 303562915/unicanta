@@ -103,9 +103,11 @@ jobs:
         run: |
           set -euo pipefail
           D1_URL="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/$CLOUDFLARE_D1_DATABASE_ID/query"
-          # snapshot 行没有 device 列（0006 都不投影它），本地 0014 行才有；按 id 左连取本地 device。
+          # snapshot 行没有 device 列（0006 故意不投影：那是提交人自由文本），只有本地 0014 行才有；
+          # 按 pkg 左连本地表取（同一条上报可能本地先提交、后来上游也收录，id 会不同），
+          # 快照来源且仍为空的 device 由下一步从源表只读补齐。
           # 已下发状态叠了 0042 的 overlay，快照行被工作流标过 published 后不会再出现。
-          SQL="select v.id, v.pkg, v.name, v.removal, v.notes, v.author, coalesce(l.device, '') as device from package_additions_visible v left join package_additions l on l.id = v.id where v.applied = 1 and v.published = 0 order by v.applied_at, v.id"
+          SQL="select v.id, v.pkg, v.name, v.removal, v.notes, v.author, coalesce(l.device, '') as device, v.snapshot_generation from package_additions_visible v left join package_additions l on l.pkg = v.pkg where v.applied = 1 and v.published = 0 order by v.applied_at, v.id"
           RESP=$(jq -n --arg sql "$SQL" '{sql:$sql}' | curl -sS --fail-with-body -X POST "$D1_URL" \
             -H "Authorization: Bearer $CLOUDFLARE_D1_TOKEN" \
             -H "Content-Type: application/json" \
@@ -116,8 +118,39 @@ jobs:
           fi
           echo "--- pending additions ---"
           echo "$RESP"
-          ROWS=$(printf '%s' "$RESP" | jq -c '[.result[0].results[]? | {id: .id, pkg: .pkg, name: .name, removal: .removal, notes: .notes, author: .author, device: .device}]')
+          ROWS=$(printf '%s' "$RESP" | jq -c '[.result[0].results[]? | {id: .id, pkg: .pkg, name: .name, removal: .removal, notes: .notes, author: .author, device: .device, snapshot_generation: .snapshot_generation}]')
           echo "rows=$ROWS" >> "$GITHUB_OUTPUT"
+
+      # 快照投影故意不带 device（0006：提交人自由文本，可能含个人信息），所以快照来源的待下发
+      # 新增在 D1 里拿不到这格。这里只按 id 回源读一次（只读、管理 SQL 通道，与
+      # edge-snapshot-refresh.yml 同一凭据），不把 device 写回任何公开快照表。
+      - name: 🏷️ Fetch device labels omitted by the snapshot
+        id: devices
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: axuhfogeovtsbxokqccf
+          ADDITION_ROWS: ${{ steps.additions.outputs.rows }}
+        run: |
+          set -euo pipefail
+          IDS=$(printf '%s' "$ADDITION_ROWS" | jq -c '[.[] | select((.device // "") == "" and (.snapshot_generation // "") != "local") | .id | tonumber] | unique')
+          if [ "$IDS" = "[]" ]; then
+            echo "没有需要回源补 device 的快照来源新增。"
+            echo "devices={}" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ -z "${SUPABASE_ACCESS_TOKEN:-}" ]; then
+            echo "::error::快照来源的新增包需要回源读取 device，但 SUPABASE_ACCESS_TOKEN 为空"
+            exit 1
+          fi
+          SQL="select id::text as id, coalesce(device, '') as device from public.package_additions where id in (select jsonb_array_elements_text('$IDS'::jsonb)::bigint)"
+          RESP=$(jq -n --arg sql "$SQL" '{query:$sql}' | curl -sS --fail-with-body -X POST \
+            "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_REF/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data-binary @-)
+          DEVICES=$(printf '%s' "$RESP" | jq -c 'map({key: (.id | tostring), value: (.device // "")}) | from_entries')
+          echo "devices=$DEVICES" >> "$GITHUB_OUTPUT"
+          echo "回源补齐 device 行数：$(printf '%s' "$DEVICES" | jq 'length')"
 
       # ---------------------------------------------------------------- issue 那条腿
       - name: 📥 Read the issue (if any)
@@ -191,6 +224,7 @@ jobs:
           ISSUE: ${{ github.event.issue.number || inputs.issue }}
           VOTE_ROWS: ${{ steps.votes.outputs.rows }}
           ADDITION_ROWS: ${{ steps.additions.outputs.rows }}
+          ADDITION_DEVICES: ${{ steps.devices.outputs.devices }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -269,8 +303,11 @@ jobs:
                       published_addition_ids.append(int(row['id']))
                   continue
               existing = packages.get(pkg)
-              if existing and existing.get('source') == 'maintainer':
-                  print(f'::warning::{pkg} 是我们自己写下的一条，上报不覆盖它')
+              if existing:
+                  # 修正表里已经有这个包（maintainer 或之前合并的 community 条目）：保留原条目不动。
+                  # 真实数据里曾出现 55 条已发布条目仍留在待下发集合（旧运行的 published 标记被跳过），
+                  # 这里覆盖会改写 notes（还会因快照没有 device 丢掉设备标签）；只把它标成已处理。
+                  print(f'skipped (already in level_fixes.json, keeping existing entry): {pkg}')
                   if row.get('id'):
                       published_addition_ids.append(int(row['id']))
                   continue
@@ -278,6 +315,14 @@ jobs:
               why = (row.get('notes') or '').strip()
               who = (row.get('author') or '').strip() or 'anonymous'
               device = (row.get('device') or '').strip()
+              if not device and (row.get('snapshot_generation') or '') != 'local':
+                  # 快照没投影 device：用上一步从源表按 id 只读补回来的值。源表也查不到就整轮失败，
+                  # 不写出一条缺设备标签的条目（此时文件还没开始写，published 标记也不会写）。
+                  devices = json.loads(os.environ.get('ADDITION_DEVICES') or '{}')
+                  rid = str(row.get('id') or '')
+                  if rid not in devices:
+                      sys.exit(f'拒绝写入：新增包 {pkg}（id={rid}）来自快照，源表未返回 device，无法保留设备标签')
+                  device = (devices.get(rid) or '').strip()
               note = name if not why else f'{name}：{why}'
               tails = [x for x in (device, f'社区上报 by {who}') if x]
               if tails:
@@ -324,13 +369,18 @@ jobs:
           git push origin HEAD:master
 
       - name: ✅ Mark them published
-        if: ${{ !inputs.dry_run && hashFiles('/tmp/published_ids.json') != '' }}
+        if: ${{ !inputs.dry_run }}
         env:
           CLOUDFLARE_D1_TOKEN: ${{ secrets.CLOUDFLARE_D1_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || 'b26f72da84a182f2702ae1e1b175c467' }}
           CLOUDFLARE_D1_DATABASE_ID: 3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b
         run: |
           set -euo pipefail
+          # hashFiles 只认工作区里的路径，/tmp 下的文件永远匹配不到，旧条件让这张步骤一直 skipped。
+          if [ ! -f /tmp/published_ids.json ]; then
+            echo "没有需要标记下发的级别修正。"
+            exit 0
+          fi
           IDS=$(cat /tmp/published_ids.json)
           NOW=$(date -u +%Y-%m-%dT%H:%M:%S.%6NZ)
           URL="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/$CLOUDFLARE_D1_DATABASE_ID/query"
@@ -350,13 +400,18 @@ jobs:
           echo "marked published: $IDS"
 
       - name: ✅ Mark the new packages published
-        if: ${{ !inputs.dry_run && hashFiles('/tmp/published_addition_ids.json') != '' }}
+        if: ${{ !inputs.dry_run }}
         env:
           CLOUDFLARE_D1_TOKEN: ${{ secrets.CLOUDFLARE_D1_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || 'b26f72da84a182f2702ae1e1b175c467' }}
           CLOUDFLARE_D1_DATABASE_ID: 3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b
         run: |
           set -euo pipefail
+          # 同上一张步骤：不能用 hashFiles('/tmp/...') 判存在。
+          if [ ! -f /tmp/published_addition_ids.json ]; then
+            echo "没有需要标记下发的新增包。"
+            exit 0
+          fi
           IDS=$(cat /tmp/published_addition_ids.json)
           NOW=$(date -u +%Y-%m-%dT%H:%M:%S.%6NZ)
           URL="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/$CLOUDFLARE_D1_DATABASE_ID/query"
