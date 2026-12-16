@@ -112,17 +112,51 @@ function parseQuery(url) {
 // 「CF 直写（0007 的 comments）」union 到同一组列、滤掉墓碑、并把 source_system 归一成
 // 'supabase' / 'edge'。这里不再按 source_system 过滤 —— 再过滤就等于把本地写入又藏起来，
 // 那正是这次要修的 bug。列的清单与顺序必须与视图逐字一致。
+//
+// `replies` 与 Supabase `comments_for` 的口径一致（`parent_id = c.id` 的可见子评论数），
+// 但 D1 有 supabase 影子与本机两套 id 空间，所以子行必须与父行**同一来源**才匹配：
+// 只按文本等值会把另一套 id 空间里恰好同号的子评论串进来。墓碑不算，过滤条件显式写出
+// （视图本身已经滤了，这里再写一遍免得以后视图口径变了悄悄多算）。
+// `liked` 只问当前查看者在 `comment_likes` 里有没有这一行；匿名（viewer 为 NULL）时
+// `l.voter = NULL` 永不为真 → false。`liked` 不是 author_id，不会带出任何作者身份。
+const THREAD_BASE_COLUMNS = `
+  source_system, source_id, source_id_order, parent_source_id, kind, target, author, device_model, system_name, body, created_at, created_at_order, deleted_at,
+         (SELECT count(*) FROM comment_likes l WHERE l.comment_id = comments_visible.source_id) AS likes`;
+const THREAD_EXTRA_COLUMNS = `
+         (SELECT count(*) FROM comments_visible r
+           WHERE r.source_system = comments_visible.source_system
+             AND r.parent_source_id = comments_visible.source_id
+             AND r.deleted_at IS NULL) AS replies,
+         (SELECT count(*) FROM comment_likes l
+           WHERE l.comment_id = comments_visible.source_id AND l.voter = ?) AS liked`;
 const FIRST_PAGE_SQL = `
-  SELECT source_system, source_id, source_id_order, parent_source_id, kind, target, author, device_model, system_name, body, created_at, created_at_order, deleted_at,
-         (SELECT count(*) FROM comment_likes l WHERE l.comment_id = comments_visible.source_id) AS likes
+  SELECT ${THREAD_BASE_COLUMNS},
+         ${THREAD_EXTRA_COLUMNS}
   FROM comments_visible
   WHERE kind = ? AND target = ? AND deleted_at IS NULL
   ORDER BY created_at_order DESC, source_id_order DESC
   LIMIT ?
 `;
 const NEXT_PAGE_SQL = `
-  SELECT source_system, source_id, source_id_order, parent_source_id, kind, target, author, device_model, system_name, body, created_at, created_at_order, deleted_at,
-         (SELECT count(*) FROM comment_likes l WHERE l.comment_id = comments_visible.source_id) AS likes
+  SELECT ${THREAD_BASE_COLUMNS},
+         ${THREAD_EXTRA_COLUMNS}
+  FROM comments_visible
+  WHERE kind = ? AND target = ? AND deleted_at IS NULL
+    AND (created_at_order < ? OR (created_at_order = ? AND source_id_order < ?))
+  ORDER BY created_at_order DESC, source_id_order DESC
+  LIMIT ?
+`;
+// 附件列（replies / liked）读不出来时的退路：仍然是同一页评论，只是这两格退回中性值，
+// 不让整条线程跟着 503（与 loadAuthorIds / loadRemovalState 的失败口径一致）。
+const FIRST_PAGE_NEUTRAL_SQL = `
+  SELECT ${THREAD_BASE_COLUMNS}
+  FROM comments_visible
+  WHERE kind = ? AND target = ? AND deleted_at IS NULL
+  ORDER BY created_at_order DESC, source_id_order DESC
+  LIMIT ?
+`;
+const NEXT_PAGE_NEUTRAL_SQL = `
+  SELECT ${THREAD_BASE_COLUMNS}
   FROM comments_visible
   WHERE kind = ? AND target = ? AND deleted_at IS NULL
     AND (created_at_order < ? OR (created_at_order = ? AND source_id_order < ?))
@@ -511,13 +545,41 @@ export async function readComments(request, env) {
   if (query.mode !== "thread") return await readIdentityComments(request, env, query);
 
   try {
+    // 查看者只从请求头的凭据认（`resolveIdentity`：Authorization Bearer → X-Canta-Token）。
+    // 没带 / 认不出 / Worker 没配身份密钥都算匿名：liked 给 false，评论本身照常读。
+    let viewer = "";
+    try {
+      const identity = await resolveIdentity(request, env);
+      if (identity && identity.userId !== null && identity.userId !== undefined) viewer = String(identity.userId);
+    } catch {
+      viewer = "";
+    }
     const fetchLimit = query.limit + 1;
-    const statement = query.before
-      ? env.DB.prepare(NEXT_PAGE_SQL).bind(
-          query.kind, query.target, query.before.createdAtOrder, query.before.createdAtOrder, query.before.sourceIdOrder, fetchLimit,
-        )
-      : env.DB.prepare(FIRST_PAGE_SQL).bind(query.kind, query.target, fetchLimit);
-    const result = await statement.all();
+    const cursorBinds = query.before
+      ? [query.before.createdAtOrder, query.before.createdAtOrder, query.before.sourceIdOrder]
+      : [];
+    // 匿名绑 NULL：`l.voter = NULL` 在 SQL 里永不为真，liked 恒 false。
+    const voterBind = viewer === "" ? null : viewer;
+    let result = null;
+    try {
+      const statement = query.before
+        ? env.DB.prepare(NEXT_PAGE_SQL).bind(voterBind, query.kind, query.target, ...cursorBinds, fetchLimit)
+        : env.DB.prepare(FIRST_PAGE_SQL).bind(voterBind, query.kind, query.target, fetchLimit);
+      result = await statement.all();
+    } catch {
+      result = null;
+    }
+    if (!result || !Array.isArray(result.results)) {
+      // replies / liked 查询失败（迁移没跟上等）→ 退回只带 likes 的老查询，两格给中性值。
+      try {
+        const statement = query.before
+          ? env.DB.prepare(NEXT_PAGE_NEUTRAL_SQL).bind(query.kind, query.target, ...cursorBinds, fetchLimit)
+          : env.DB.prepare(FIRST_PAGE_NEUTRAL_SQL).bind(query.kind, query.target, fetchLimit);
+        result = await statement.all();
+      } catch {
+        result = null;
+      }
+    }
     if (!result || !Array.isArray(result.results)) return jsonResponse({ error: "read_failed" }, 503);
 
     const hasMore = result.results.length > query.limit;
@@ -558,6 +620,8 @@ export async function readComments(request, env) {
         if (inPlan || inDeletion) authorRemoved = true;
         else if (removal.hasPlan.has(authorId) || removal.hasDeletion.has(authorId)) authorRemoved = false;
       }
+      const repliesValue = Number(row.replies ?? 0);
+      const replies = Number.isFinite(repliesValue) && repliesValue > 0 ? Math.trunc(repliesValue) : 0;
       return {
         id: String(row.source_id),
         parentId: row.parent_source_id === null ? null : String(row.parent_source_id),
@@ -569,6 +633,8 @@ export async function readComments(request, env) {
         body: row.body,
         createdAt: row.created_at,
         likes: Number(row.likes ?? 0),
+        replies,
+        liked: row.liked === 1 || row.liked === true,
         authorRemoved,
         createdAtOrder: row.created_at_order,
         sourceIdOrder: row.source_id_order,

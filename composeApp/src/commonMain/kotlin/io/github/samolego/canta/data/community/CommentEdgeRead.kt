@@ -4,6 +4,7 @@ import io.github.samolego.canta.util.LogUtils
 import io.github.samolego.canta.util.currentTimeMillis
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.CancellationException
@@ -280,7 +281,15 @@ class CommentEdgeRead(
     private val base: String = baseUrl.trim().trimEnd('/')
 
     /**
-     * 上一次成功读到的线程，按「kind + target」记一份。
+     * 上一次成功读到的线程，按「kind + target + 查看者」记一份。
+     *
+     * 为什么按查看者分开：边缘现在按请求头里 token 认出的 viewer 算 `liked`，同一条线程
+     * 对不同账号的列表只有 `liked` 不同。只用 `kind + target` 当键会把一个人的点赞状态
+     * 缓存给另一个人（同一进程里切换身份 / 换号后重进页面就会看到别人的红心）。
+     *
+     * 键的第三段是 `viewer`（调用方传进来的身份号；匿名是 `anon`）；只有「带 token 但
+     * 没有 viewer 号」那种认不出查看者的情况不进缓存，免得把 viewer-specific 的列表
+     * 当成匿名列表复用。
      *
      * 为什么要记：边缘一次请求在 4G 上要 DNS + TLS + 往返，几百毫秒到几秒；同一页反复进出
      * （返回再点回来、配置变化触发重组）没有理由每次都重来。只有**成功**的结果才进这里，
@@ -289,20 +298,16 @@ class CommentEdgeRead(
     private val cache = HashMap<String, List<PlanComment>>()
 
     /**
-     * 读一种 kind、一个 target 下的评论，最新在前（边缘的排序是 `created_at DESC, id DESC`）。
+     * 丢掉一种 kind + 一个 target 下的**所有查看者**缓存。
      *
-     * 返回 null 的所有情形见类注释；调用方据此决定「用这份」还是「照旧问 Supabase」。
-     */
-    /**
-     * 丢掉一种 kind + 一个 target 的那一份缓存。
-     *
-     * **写完、删完评论必须调**。这份缓存装的是「上一次读到的列表」，它不会因为别处写了一行就
-     * 自己变新；不清的后果正是**自己刚发的评论不出现**——页面写完重新读，命中的还是写之前那份，
-     * 界面上看起来就是发送失败，其实只是拿到了一份旧的。进程重启才会好，所以这种问题特别像
-     * 「过一会儿就好了」。
+     * **写完、删完、点赞完评论必须调**。这份缓存装的是「上一次读到的列表」，它不会因为别处写了
+     * 一行就自己变新；不清的后果正是**自己刚发的评论不出现**——页面写完重新读，命中的还是写之前
+     * 那份，界面上看起来就是发送失败，其实只是拿到了一份旧的。点赞同理会把旧 `liked` 留住。
+     * 进程重启才会好，所以这种问题特别像「过一会儿就好了」。
      */
     fun invalidate(kind: String, target: String) {
-        cache.remove("$kind\u0000$target")
+        val prefix = "$kind\u0000$target\u0000"
+        cache.keys.filter { it.startsWith(prefix) }.forEach { cache.remove(it) }
     }
 
     /**
@@ -313,13 +318,37 @@ class CommentEdgeRead(
         cache.clear()
     }
 
-    suspend fun comments(kind: String, target: String, limit: Int): List<PlanComment>? {
+    /**
+     * 读一种 kind、一个 target 下的评论，最新在前（边缘的排序是 `created_at DESC, id DESC`）。
+     *
+     * [viewer]：当前查看者的身份号，用来把 `liked` 的缓存按人分开；[token]：请求头里的凭据
+     * （`Authorization: Bearer` + `X-Canta-Token` 两个都发，与 `PlanRepository.edgeGet` 同一套），
+     * 边缘用它认出查看者，算出来的 `liked` 才是这个人的。
+     *
+     * 返回 null 的所有情形见类注释；调用方据此决定「用这份」还是「照旧问 Supabase」。
+     */
+    suspend fun comments(
+        kind: String,
+        target: String,
+        limit: Int,
+        viewer: String = "",
+        token: String = "",
+    ): List<PlanComment>? {
         if (base.isEmpty() || kind.isEmpty() || target.isEmpty()) return null
         // 边缘对 limit 的接受范围是 1..100：越界的请求必然 400，那就干脆不发。
         if (limit < 1 || limit > COMMENT_EDGE_READ_LIMIT) return null
-        cache["$kind\u0000$target"]?.let { hit ->
-            LogUtils.i(LogUtils.ROUTE_TAG, "评论边缘 · $kind/$target 内存缓存 ${hit.size} 条")
-            return hit
+        val proof = token.trim()
+        // 键的第三段：有 viewer 号用它；两边都空 = 匿名；只带 token 却认不出 viewer 时不缓存。
+        val cacheKey = when {
+            viewer.isNotBlank() -> "$kind\u0000$target\u0000v:$viewer"
+            proof.isEmpty() -> "$kind\u0000$target\u0000anon"
+            else -> null
+        }
+        if (cacheKey != null) {
+            cache[cacheKey]?.let { hit ->
+                LogUtils.i(LogUtils.ROUTE_TAG, "评论边缘 · $kind/$target 内存缓存 ${hit.size} 条")
+                return hit
+            }
         }
 
         val startedAt = currentTimeMillis()
@@ -333,6 +362,11 @@ class CommentEdgeRead(
                     parameter("kind", kind)
                     parameter("target", target)
                     parameter("limit", limit)
+                    // token 为空就不带：匿名读边缘给所有 liked=false，正是未登录页面该显示的。
+                    if (proof.isNotEmpty()) {
+                        header("Authorization", "Bearer $proof")
+                        header("X-Canta-Token", proof)
+                    }
                 }
                 // 只有 200 才是「一份可用的列表」。其余状态码（503 / 400 / 404 / 5xx）一律当作
                 // 没拿到：边缘的 503 是「影子表还没准备好」，不是「没有评论」。
@@ -369,7 +403,7 @@ class CommentEdgeRead(
         // 空列表**不进缓存**：一次空的 200 可能是「这屏确实还没有评论」，也可能是恰好撞上一段中间
         // 状态。把它当成成功结果记住，用户就会长时间停在「没有评论」上——而上面那段注释写的正是
         // 「把没拿到说成没有评论，是这个功能唯一会真正伤到用户的地方」。
-        if (page.isNotEmpty()) cache["$kind\u0000$target"] = page
+        if (cacheKey != null && page.isNotEmpty()) cache[cacheKey] = page
         // 边缘答了话 = 这台手机到社区服务是通的。顺手把「Supabase 402 → 社区暂停」那张卡片清掉：
         // 新版读评论已经不经过 Supabase，社区明明能用，界面却一直挂着「本月出口流量已用尽」，
         // 会让人以为发出去的东西丢了。
@@ -381,9 +415,11 @@ class CommentEdgeRead(
     /**
      * 把 200 的正文解析成评论列表；形状不对或者只是半页，就答 null。
      *
-     * 只读 `items` 里 `comment-read.js` 明确定义的那几个字段。D1 里没有的列
-     * （`liked` / `replies` / `author_id`，以及后端还没上的 `rating` / `dislikes` /
-     * `level` / `author_removed`）按中性默认值留空；`likes` 由边缘按 `comment_likes` 现算带回来。
+     * 只读 `items` 里 `comment-read.js` 明确定义的那几个字段。`replies` 与 `liked` 边缘按
+     * `comments_visible` 子评论数 / 请求头 token 认出的 viewer 现算带回来；缺格（老 Worker
+     * 或附加列读失败的中性回退）时 `replies = 0`、`liked = false`。D1 里没有的列
+     * （`author_id`，以及后端还没上的 `rating` / `dislikes` / `level` /
+     * `author_removed`）按中性默认值留空；`likes` 由边缘按 `comment_likes` 现算带回来。
      */
     private fun parsePage(text: String): List<PlanComment>? {
         val root = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return null
@@ -403,9 +439,9 @@ class CommentEdgeRead(
                 id = o.number("id"),
                 replyTo = o.number("parentId"),
                 authorId = "",
-                replies = 0,
+                replies = o.number("replies").toInt(),
                 likes = o.number("likes").toInt(),
-                liked = false,
+                liked = o.booleanOrNull("liked") == true,
                 deviceModel = o.text("deviceModel"),
                 systemName = o.text("systemName"),
                 authorRemoved = o.booleanOrNull("authorRemoved"),

@@ -48,7 +48,15 @@ class FakeViewD1 {
     this.localAuthors = extra.localAuthors ?? {};
     this.plans = extra.plans ?? {};
     this.deletions = extra.deletions ?? {};
+    this.likes = extra.likes ?? [];
+    this.tokens = extra.tokens ?? {};
+    this.failExtras = extra.failExtras ?? false;
     this.calls = [];
+  }
+
+  /** `identity.js` 的 `hasD1` 也看 `batch`：没有它，`resolveIdentity` 一律答 null。 */
+  async batch() {
+    return [];
   }
 
   prepare(sql) {
@@ -59,20 +67,50 @@ class FakeViewD1 {
       async first() {
         db.calls.push({ sql, args });
         if (sql.includes("comment_readiness_metadata")) return db.readiness;
+        if (sql.includes("identity_credential_fingerprint")) {
+          const row = db.tokens[args[0]];
+          return row ? { user_id: row.userId, display_name: row.displayName } : null;
+        }
         return null;
       },
       async all() {
         db.calls.push({ sql, args });
         if (sql.includes("FROM comments_visible")) {
-          const [kind, target] = args;
+          const enriched = sql.includes("AS replies") && sql.includes("AS liked");
+          if (enriched && db.failExtras) throw new Error("no such column: liked");
+          let pos = 0;
+          const voter = enriched ? args[pos++] : null;
+          const kind = args[pos++];
+          const target = args[pos++];
+          const hasCursor = args.length - pos === 4;
+          const cursor = hasCursor ? { at: args[pos], atAgain: args[pos + 1], id: args[pos + 2] } : null;
+          if (cursor) pos += 3;
+          const limit = args[pos];
           // 视图已经滤掉墓碑；这里只做「kind/target + 游标 + 倒序」三段，与真实 SQL 等价。
           const page = db.rows.filter((entry) => entry.kind === kind && entry.target === target && entry.deleted_at === null &&
-            (args.length !== 6 || entry.created_at_order < args[2] ||
-              (entry.created_at_order === args[3] && entry.source_id_order < args[4])));
+            (!cursor || entry.created_at_order < cursor.at ||
+              (entry.created_at_order === cursor.atAgain && entry.source_id_order < cursor.id)));
           // 定宽数字串与规范 UTC 微秒串的文本序就是时间序，和 SQL 的 ORDER BY 同义。
           page.sort((a, b) => (a.created_at_order < b.created_at_order ? 1 : a.created_at_order > b.created_at_order ? -1 : 0) ||
             (a.source_id_order < b.source_id_order ? 1 : a.source_id_order > b.source_id_order ? -1 : 0));
-          return { results: page.slice(0, args.at(-1)) };
+          return {
+            results: page.slice(0, limit).map((entry) => {
+              const row = {
+                ...entry,
+                likes: db.likes.filter((like) => String(like.comment_id) === String(entry.source_id)).length,
+              };
+              if (!enriched) return row;
+              return {
+                ...row,
+                // 同源 + 未删除的子评论数（SQL 子查询的等价口径）。
+                replies: db.rows.filter((child) => child.deleted_at === null &&
+                  child.source_system === entry.source_system &&
+                  child.parent_source_id === entry.source_id).length,
+                liked: voter !== null && db.likes.some((like) =>
+                  String(like.comment_id) === String(entry.source_id) && String(like.voter) === String(voter)) ? 1 : 0,
+              };
+            }),
+          };
         }
         if (sql.includes("SELECT source_id, author_id FROM community_comments_shadow")) {
           return { results: args.filter((id) => id in db.authors).map((id) => ({ source_id: id, author_id: db.authors[id] })) };
@@ -94,8 +132,11 @@ class FakeViewD1 {
 
 const COMMENT_PATH = "/api/v1/comments?kind=plan&target=42";
 
-async function read(db, query = "") {
-  const response = await readComments(new Request(`https://edge.test${COMMENT_PATH}${query}`), { DB: db });
+async function read(db, query = "", headers = {}, envExtra = {}) {
+  const response = await readComments(
+    new Request(`https://edge.test${COMMENT_PATH}${query}`, { headers }),
+    { DB: db, ...envExtra },
+  );
   return { status: response.status, body: await response.json(), headers: response.headers };
 }
 
@@ -129,7 +170,7 @@ describe("comment read over comments_visible", () => {
     expect(body.items.map((item) => item.id)).toEqual(["11", "1755300000000001"]);
     const shapes = new Set(body.items.map((item) => Object.keys(item).sort().join(",")));
     expect(shapes.size).toBe(1);
-    expect([...shapes][0]).toBe("author,authorRemoved,body,createdAt,deviceModel,id,kind,likes,parentId,systemName,target");
+    expect([...shapes][0]).toBe("author,authorRemoved,body,createdAt,deviceModel,id,kind,liked,likes,parentId,replies,systemName,target");
     expect(body.items[1]).toEqual({
       id: "1755300000000001",
       parentId: null,
@@ -141,6 +182,8 @@ describe("comment read over comments_visible", () => {
       body: "edge-1755300000000001",
       createdAt: "2026-12-14T12:00:00.000002Z",
       likes: 0,
+      replies: 0,
+      liked: false,
       authorRemoved: null,
     });
   });
@@ -602,5 +645,67 @@ describe("app 评论作者名后的「删 / 未删」—— author_removed 三�
     }));
     expect(plan.body.items[0].authorRemoved).toBeNull();
     expect(db.rows[0].kind).toBe("plan");
+  });
+});
+
+describe("thread read replies / liked（当前查看者）", () => {
+  // 父 11（supabase）下面：supabase 12 是回复、supabase 13 是墓碑、edge 1755300000000001 是跨源同号。
+  // 父 1755300000000002（edge）下面：edge 1755300000000003 是回复、supabase 14 是跨源同号。
+  const likeRows = () => [
+    row("supabase", "11", "2026-12-14T12:00:00.000005Z"),
+    row("supabase", "12", "2026-12-14T12:00:00.000004Z", { parent_source_id: "11" }),
+    row("supabase", "13", "2026-12-14T12:00:00.000003Z", { parent_source_id: "11", deleted_at: "2026-12-14T12:30:00.000000Z" }),
+    row("edge", "1755300000000001", "2026-12-14T12:00:00.000002Z", { parent_source_id: "11" }),
+    row("edge", "1755300000000002", "2026-12-14T12:00:00.000001Z"),
+    row("edge", "1755300000000003", "2026-12-14T12:00:00.000000Z", { parent_source_id: "1755300000000002" }),
+    row("supabase", "14", "2026-12-14T11:59:59.000000Z", { parent_source_id: "1755300000000002" }),
+  ];
+
+  it("counts replies within the same source and skips tombstones and other-source id collisions", async () => {
+    const { status, body } = await read(new FakeViewD1(likeRows()));
+    expect(status).toBe(200);
+    const byId = new Map(body.items.map((item) => [item.id, item]));
+    expect(byId.get("11").replies).toBe(1);
+    expect(byId.get("12").replies).toBe(0);
+    expect(byId.get("1755300000000001").replies).toBe(0);
+    expect(byId.get("1755300000000002").replies).toBe(1);
+    expect(byId.get("1755300000000003").replies).toBe(0);
+    expect(byId.get("14").replies).toBe(0);
+    expect(body.items.every((item) => !("authorId" in item))).toBe(true);
+  });
+
+  it("reports liked only for the viewer named by the request token", async () => {
+    const tokens = {
+      [await hmacFingerprint(SECRET, "token", ID_TOKEN)]: { userId: ME, displayName: MY_NAME },
+      [await hmacFingerprint(SECRET, "token", OTHER_TOKEN)]: { userId: OTHER, displayName: "bob" },
+    };
+    const db = new FakeViewD1(likeRows().slice(0, 2), readyMetadata(), {
+      likes: [{ comment_id: "11", voter: ME }],
+      tokens,
+    });
+    const env = { IDENTITY_HMAC_SECRET: SECRET };
+
+    const mine = await read(db, "", { Authorization: `Bearer ${ID_TOKEN}` }, env);
+    expect(mine.status).toBe(200);
+    expect(mine.body.items[0]).toMatchObject({ id: "11", likes: 1, replies: 1, liked: true });
+    expect(mine.body.items[1]).toMatchObject({ id: "12", likes: 0, liked: false });
+
+    const anon = await read(db);
+    expect(anon.body.items.map((item) => item.liked)).toEqual([false, false]);
+
+    const unknown = await read(db, "", { "X-Canta-Token": "unknown-token-0123456789" }, env);
+    expect(unknown.body.items.map((item) => item.liked)).toEqual([false, false]);
+  });
+
+  it("keeps the read working with neutral replies/liked when the extra columns cannot be read", async () => {
+    const db = new FakeViewD1(likeRows().slice(0, 2), readyMetadata(), {
+      likes: [{ comment_id: "11", voter: ME }],
+      failExtras: true,
+    });
+    const { status, body } = await read(db);
+    expect(status).toBe(200);
+    expect(body.items.map((item) => item.id)).toEqual(["11", "12"]);
+    expect(body.items[0].likes).toBe(1);
+    expect(body.items.map((item) => [item.replies, item.liked])).toEqual([[0, false], [0, false]]);
   });
 });

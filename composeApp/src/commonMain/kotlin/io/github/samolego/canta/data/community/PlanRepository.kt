@@ -3818,7 +3818,10 @@ class PlanRepository(
         // 只有「开关开 + 边缘给的是一份完整列表」才用它。null（503 not_ready / 400 / 超时 /
         // 网络错 / 只有半页）一律继续往下走：把「没拿到」当成「没有评论」会让人以为线程被清空了。
         if (COMMENT_EDGE_READ_ENABLED) {
-            commentEdgeRead.comments(kind, target, COMMENT_EDGE_READ_LIMIT)?.let { edge ->
+            // 请求头 token 让边缘按当前身份算 liked；viewer 进内存缓存键，避免把一个人的
+            // 点赞状态复用给另一个人（见 [CommentEdgeRead.comments]）。
+            val proof = callerToken()
+            commentEdgeRead.comments(kind, target, COMMENT_EDGE_READ_LIMIT, viewer = viewer, token = proof)?.let { edge ->
                 // 缓存命中也要清掉页面上次留下的 Supabase 402 状态：网络成功路径调用 markAnswered，
                 // 但 CommentEdgeRead 自己的内存缓存会直接返回，不会发请求也不会触发别的状态更新。
                 // 统一在仓储出口标记本次评论读取成功，调用方才能接受这份有效列表。
@@ -3834,8 +3837,8 @@ class PlanRepository(
                 } else {
                     ScreenCache.put("screen:comments:$kind:$target", edge)
                 }
-                // 边缘没有本机点赞状态（`liked`）与作者身份号，这两样在它那边一律是中性值；
-                // 返回的是同一个 [PlanComment] 列表，调用方照旧按原来的缓存键存。
+                // 边缘带回了 replies 与 liked（liked 按请求头 token 认出的当前查看者算）；
+                // 仍然没有作者身份号（authorId 保持空白，不在读口暴露）。
                 return edge
             }
         }
@@ -4084,7 +4087,12 @@ class PlanRepository(
             }.toString()
             edgeWrite.postJson("/api/v1/comments/like", edgePayload, proof)
                 ?.let(::parseCommentLikes)
-                ?.let { return it }
+                ?.let { likes ->
+                    // 点赞状态进了边缘线程读的 liked（内存缓存按 viewer 分键），旧列表要作废；
+                    // 只有 id 没有 kind/target，整份丢，下次读多问一趟。
+                    commentEdgeRead.invalidateAll()
+                    return likes
+                }
         }
         val body = buildJsonObject {
             put("p_id", id)
@@ -4092,7 +4100,7 @@ class PlanRepository(
             put("p_liked", liked)
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        return rpc("comment_like", body)?.let(::parseCommentLikes)
+        return rpc("comment_like", body)?.let(::parseCommentLikes)?.also { commentEdgeRead.invalidateAll() }
     }
 
     private fun parseCommentLikes(text: String): CommentLikes? = runCatching {
@@ -5875,7 +5883,10 @@ class PlanRepository(
         // 边缘那一支的缓存键与 `commentsFor` 同一套（`screen:comments:<kind>:<target>`），
         // 空列表不落盘：一次空的 200 可能只是「这一屏确实还没有评论」。
         if (COMMENT_EDGE_READ_ENABLED) {
-            commentEdgeRead.comments(COMMENT_KIND_AIRPORT, airportId.toString(), COMMENT_EDGE_READ_LIMIT)
+            val proof = callerToken()
+            commentEdgeRead.comments(
+                COMMENT_KIND_AIRPORT, airportId.toString(), COMMENT_EDGE_READ_LIMIT, viewer = viewer, token = proof,
+            )
                 ?.let { edge ->
                     markAnswered()
                     if (edge.isEmpty()) {
