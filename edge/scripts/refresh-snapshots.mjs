@@ -58,6 +58,8 @@
  *   SUPABASE_PROJECT_REF         default axuhfogeovtsbxokqccf
  *   CLOUDFLARE_ACCOUNT_ID        default b26f72da84a182f2702ae1e1b175c467
  *   CLOUDFLARE_D1_DATABASE_ID    default 3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b
+ *   SNAPSHOT_REFRESH_FREEZE      "1"/"true" 时整轮跳过（不读源、不写 D1、不动清单）
+ *   SNAPSHOT_REFRESH_ALLOW_EMPTY 允许空源清空的域（逗号分隔，或 `*`/`all`）；默认空源绝不删非空投影
  *
  * Exit code 0 only when the whole generation was applied and the manifest republished.
  */
@@ -69,7 +71,10 @@ import {
   buildUpsert,
   canonical,
   chunkRows,
+  emptySourceGuard,
+  isRefreshFrozen,
   keyOf,
+  parseAllowEmpty,
 } from "../src/snapshot-domains.js";
 
 const SUPABASE_ACCESS_TOKEN = process.env.SUPABASE_ACCESS_TOKEN ?? "";
@@ -77,6 +82,8 @@ const D1_TOKEN = process.env.CLOUDFLARE_D1_TOKEN || process.env.CLOUDFLARE_API_T
 const SUPABASE_PROJECT_REF = process.env.SUPABASE_PROJECT_REF || "axuhfogeovtsbxokqccf";
 const CLOUDFLARE_ACCOUNT_ID = process.env.CLOUDFLARE_ACCOUNT_ID || "b26f72da84a182f2702ae1e1b175c467";
 const CLOUDFLARE_D1_DATABASE_ID = process.env.CLOUDFLARE_D1_DATABASE_ID || "3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b";
+// 刷新守卫：默认空源不会清空非空投影；合法清空需显式列 domain，冻结开关跳过整轮刷新。
+const ALLOW_EMPTY_DOMAINS = parseAllowEmpty(process.env.SNAPSHOT_REFRESH_ALLOW_EMPTY);
 
 const SUPABASE_QUERY_URL = `https://api.supabase.com/v1/projects/${SUPABASE_PROJECT_REF}/database/query`;
 const D1_QUERY_URL = `https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/d1/database/${CLOUDFLARE_D1_DATABASE_ID}/query`;
@@ -199,6 +206,8 @@ async function planDomain(domain) {
   }
 
   const live = await readD1Rows(domain);
+  const blocked = emptySourceGuard(domain.domain, sourceRows.length, live.length, ALLOW_EMPTY_DOMAINS);
+  if (blocked) throw new Error(`${domain.domain}: ${blocked}`);
   const liveByKey = new Map(live.map((row) => [keyOf(domain, row), row]));
 
   const inserts = [];
@@ -285,6 +294,10 @@ async function publishManifest(summaries) {
 }
 
 async function refresh() {
+  if (isRefreshFrozen(process.env)) {
+    console.log("SNAPSHOT_REFRESH_FREEZE is on: refresh skipped, no source read, no D1 write, manifest untouched");
+    return;
+  }
   if (!SUPABASE_ACCESS_TOKEN) throw new Error("SUPABASE_ACCESS_TOKEN is not set");
   if (!D1_TOKEN) throw new Error("CLOUDFLARE_D1_TOKEN (or CLOUDFLARE_API_TOKEN) is not set");
 
@@ -293,15 +306,6 @@ async function refresh() {
 
   const plans = [];
   for (const domain of DOMAINS) plans.push(await planDomain(domain));
-
-  for (const plan of plans) {
-    if (plan.sourceCount === 0 && plan.d1CountBefore > 0) {
-      throw new Error(
-        `${plan.domain.domain}: source returned 0 rows while D1 holds ${plan.d1CountBefore}. An empty ` +
-          `source looks like a broken query far more often than a real wipe; refusing to delete the projection.`,
-      );
-    }
-  }
 
   const summaries = [];
   for (const plan of plans) {

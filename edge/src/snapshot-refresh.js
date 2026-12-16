@@ -10,6 +10,8 @@
 //   2. 先把 13 个域全部规划完，任一域失败就一个字节都不写；
 //   3. 每域分批 upsert + 删幽灵行，语句按 100 参数 / 50 行 / 100 KB 切；
 //   4. 回读每张表的 `count(*)`，与源行数不一致就整轮失败；
+//     空源保护：源返回 0 行而 D1 该域非空时整轮失败、保留投影（`SNAPSHOT_REFRESH_ALLOW_EMPTY`
+//     显式列 domain 才允许合法清空；`SNAPSHOT_REFRESH_FREEZE=1` 整轮跳过）；
 //   5. 只有 13 个域全部成功且行数自洽，才写 `snapshot_metadata`（`loaded_at` 是提交标记）。
 //
 // 与脚本唯一的差别是失败形态：`scheduled()` 里不能让一个域把整轮 invocation 拖垮，所以这里
@@ -22,7 +24,10 @@ import {
   buildUpsert,
   canonical,
   chunkRows,
+  emptySourceGuard,
+  isRefreshFrozen,
   keyOf,
+  parseAllowEmpty,
 } from "./snapshot-domains.js";
 
 const DEFAULT_PROJECT_REF = "axuhfogeovtsbxokqccf";
@@ -121,7 +126,7 @@ async function countRows(env, table) {
 }
 
 /** 规划一个域：读源、读 D1、算出插入/更新/删除。不写任何东西。 */
-async function planDomain(env, domain, fetchImpl) {
+async function planDomain(env, domain, fetchImpl, allowEmpty) {
   const sourceRows = await readSource(env, domain, fetchImpl);
   if (domain.sourceLimit && sourceRows.length >= domain.sourceLimit) {
     throw new Error(
@@ -130,10 +135,9 @@ async function planDomain(env, domain, fetchImpl) {
   }
 
   const live = await selectRows(env, `SELECT ${domain.columns.join(", ")} FROM ${domain.table}`);
-  // 空源 + 非空 D1 更像查询坏了而不是真的被清空，宁可整轮失败也不删投影。
-  if (sourceRows.length === 0 && live.length > 0) {
-    throw new Error(`源返回 0 行而 D1 有 ${live.length} 行；空源更像查询坏了，拒绝删掉投影`);
-  }
+  // 空源 + 非空 D1 更像查询坏了而不是真的被清空，宁可整轮失败也不删投影；显式白名单可放行。
+  const blocked = emptySourceGuard(domain.domain, sourceRows.length, live.length, allowEmpty);
+  if (blocked) throw new Error(blocked);
 
   const liveByKey = new Map(live.map((row) => [keyOf(domain, row), row]));
   const inserts = [];
@@ -224,6 +228,7 @@ export async function refreshSnapshots(env = {}, options = {}) {
   const fetchImpl = options.fetchImpl ?? fetch;
   const budgetMs = options.budgetMs ?? numberFrom(env.SNAPSHOT_REFRESH_BUDGET_MS, DEFAULT_BUDGET_MS);
   const minIntervalSeconds = options.minIntervalSeconds ?? numberFrom(env.SNAPSHOT_REFRESH_MIN_INTERVAL_SECONDS, 0);
+  const allowEmpty = parseAllowEmpty(options.allowEmpty ?? env.SNAPSHOT_REFRESH_ALLOW_EMPTY);
   const summary = {
     ok: false,
     generation: generationStamp(started),
@@ -233,6 +238,11 @@ export async function refreshSnapshots(env = {}, options = {}) {
     totalDurationMs: 0,
     error: null,
   };
+
+  // 冻结开关：整轮跳过，不读源、不写 D1、不动 loaded_at。
+  if (isRefreshFrozen(env, options)) {
+    return { ...summary, skipped: true, reason: "frozen" };
+  }
 
   // 没配 token 或没有 D1 binding：直接说没配，不去打网络。
   if (typeof env.SUPABASE_ACCESS_TOKEN !== "string" || env.SUPABASE_ACCESS_TOKEN === "" || !env.DB?.prepare) {
@@ -259,7 +269,7 @@ export async function refreshSnapshots(env = {}, options = {}) {
       }
       const at = Date.now();
       try {
-        const plan = await planDomain(env, domain, fetchImpl);
+        const plan = await planDomain(env, domain, fetchImpl, allowEmpty);
         plans.push(plan);
         Object.assign(entry, {
           ok: true,

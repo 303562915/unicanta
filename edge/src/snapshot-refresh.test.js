@@ -235,6 +235,79 @@ describe("snapshot refresh in the Worker", () => {
     expect(result.loadedAt).toBeNull();
   });
 
+  it("源全空且 D1 也空：正常跑完，各域 0 行、清单 row_count=0", async () => {
+    const overrides = Object.fromEntries(
+      DOMAINS.filter((domain) => domain.source !== "d1").map((domain) => [domain.domain, { rows: [] }]),
+    );
+    const db = fakeD1({}, { localPackageScores: [] });
+    const source = fakeSupabase(overrides);
+
+    const result = await refreshSnapshots(envWith(db), { fetchImpl: source.impl });
+
+    expect(result.ok, JSON.stringify(result)).toBe(true);
+    expect(result.failed).toBe(0);
+    for (const domain of DOMAINS) {
+      expect(db.tables.get(domain.table), domain.domain).toHaveLength(0);
+      expect(db.manifest.get(domain.domain).row_count, domain.domain).toBe(0);
+    }
+    expect(result.loadedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+  });
+
+  it("显式白名单允许该域空源清空", async () => {
+    const posts = domainOf("posts");
+    const existing = posts.map(FIXTURES.posts);
+    const db = fakeD1({ posts: [existing] });
+    const source = fakeSupabase({ posts: { rows: [] } });
+
+    const result = await refreshSnapshots(
+      { ...envWith(db), SNAPSHOT_REFRESH_ALLOW_EMPTY: "posts" },
+      { fetchImpl: source.impl },
+    );
+
+    expect(result.ok, JSON.stringify(result)).toBe(true);
+    const entry = result.domains.find((candidate) => candidate.domain === "posts");
+    expect(entry).toMatchObject({ ok: true, sourceCount: 0, deleted: 1, finalCount: 0 });
+    expect(db.tables.get(posts.table)).toHaveLength(0);
+    expect(db.manifest.get("posts").row_count).toBe(0);
+  });
+
+  it("冻结开关：整轮跳过，不读源、不写 D1、清单不动", async () => {
+    const existing = domainOf("posts").map(FIXTURES.posts);
+    const db = fakeD1({ posts: [existing] });
+    const source = fakeSupabase();
+
+    const result = await refreshSnapshots(
+      { ...envWith(db), SNAPSHOT_REFRESH_FREEZE: "1" },
+      { fetchImpl: source.impl },
+    );
+
+    expect(result.skipped).toBe(true);
+    expect(result.reason).toBe("frozen");
+    expect(result.ok).toBe(false);
+    expect(source.calls).toEqual([]);
+    expect(db.writes).toEqual([]);
+    expect(db.manifest.size).toBe(0);
+    expect(db.tables.get("posts_snapshot")).toHaveLength(1);
+  });
+
+  it("正常更新与幽灵行删除：已有行被更新，源里消失的行被删掉", async () => {
+    const posts = domainOf("posts");
+    const existing = posts.map(FIXTURES.posts);
+    const ghost = { ...existing, id: 999, source_id_order: "9".padStart(128, "0"), title: "ghost" };
+    const db = fakeD1({ posts: [existing, ghost] });
+    const source = fakeSupabase({ posts: { rows: [{ ...FIXTURES.posts, title: "新标题" }] } });
+
+    const result = await refreshSnapshots(envWith(db), { fetchImpl: source.impl });
+
+    expect(result.ok, JSON.stringify(result)).toBe(true);
+    const entry = result.domains.find((candidate) => candidate.domain === "posts");
+    expect(entry).toMatchObject({ ok: true, sourceCount: 1, inserted: 0, updated: 1, deleted: 1, finalCount: 1 });
+    const rows = db.tables.get(posts.table);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].title).toBe("新标题");
+    expect(db.manifest.get("posts").row_count).toBe(1);
+  });
+
   it("源 500：整轮失败但不抛异常，一个字节都不写", async () => {
     const db = fakeD1();
     const source = fakeSupabase({ plans: { status: 500 } });

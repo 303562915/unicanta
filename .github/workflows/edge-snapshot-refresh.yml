@@ -31,6 +31,14 @@ on:
         description: "只读演练：打印每个 domain 的插入/更新/删除数，不写任何一行"
         type: boolean
         default: false
+      freeze:
+        description: "冻结刷新：只跳过刷新步骤，不读源、不写 D1、不动清单（之后的只读核对仍执行）"
+        type: boolean
+        default: false
+      allow_empty:
+        description: "允许空源清空非空投影的 domain（逗号分隔，或 * / all）；默认留空，空源一律拒绝删除"
+        type: string
+        default: ""
 
 # 绝不并发：两轮同时写同一批表会在 keyset 分页键和 row_count 上互相踩。排队的一轮等前一轮跑完。
 concurrency:
@@ -64,6 +72,8 @@ jobs:
           SUPABASE_PROJECT_REF: axuhfogeovtsbxokqccf
           CLOUDFLARE_ACCOUNT_ID: b26f72da84a182f2702ae1e1b175c467
           CLOUDFLARE_D1_DATABASE_ID: 3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b
+          SNAPSHOT_REFRESH_FREEZE: ${{ inputs.freeze == true && '1' || '' }}
+          SNAPSHOT_REFRESH_ALLOW_EMPTY: ${{ inputs.allow_empty }}
         run: |
           set -euo pipefail
           if [ "${{ inputs.dry_run }}" = "true" ]; then

@@ -728,6 +728,46 @@ export const DOMAINS = [
   },
 ];
 
+// ---------------------------------------------------------------------------------------------
+// 通用刷新守卫（Worker cron 与 Node 定时脚本共用，保证两边语义不分叉）
+// ---------------------------------------------------------------------------------------------
+//
+// * 冻结：SNAPSHOT_REFRESH_FREEZE=1 时整轮刷新直接跳过，不读源、不写 D1、不动 loaded_at；
+// * 空源保护：源返回 0 行而 D1 该域仍有行时，整轮失败并保留现有投影（不删/不覆盖）。
+//   合法清空必须显式配置 SNAPSHOT_REFRESH_ALLOW_EMPTY=<domain>[,<domain>...] 或 `*`/`all`。
+
+const TRUE_FLAGS = new Set(["1", "true", "yes", "on"]);
+
+export function truthyFlag(value) {
+  return TRUE_FLAGS.has(String(value ?? "").trim().toLowerCase());
+}
+
+/** 冻结开关：显式 options.freeze 优先，否则读 env.SNAPSHOT_REFRESH_FREEZE。 */
+export function isRefreshFrozen(env = {}, options = {}) {
+  return typeof options.freeze === "boolean" ? options.freeze : truthyFlag(env.SNAPSHOT_REFRESH_FREEZE);
+}
+
+/** 解析允许空源清空的域名单；接受逗号/空白分隔字符串或数组，返回小写 Set（保留 `*` / `all`）。 */
+export function parseAllowEmpty(value) {
+  const source = value instanceof Set ? [...value] : value;
+  const parts = Array.isArray(source) ? source : String(source ?? "").split(/[,\s]+/);
+  return new Set(parts.map((part) => String(part).trim().toLowerCase()).filter(Boolean));
+}
+
+/**
+ * 空源守卫：源 0 行而 D1 非空且该域未被显式放行时返回错误文案，否则返回 null。
+ * 放在规划阶段调用，未放行的域会让整轮在写入前失败，现有数据原样保留。
+ */
+export function emptySourceGuard(domainName, sourceCount, d1Count, allowEmpty) {
+  if (sourceCount !== 0 || d1Count <= 0) return null;
+  const key = String(domainName).toLowerCase();
+  if (allowEmpty && (allowEmpty.has("*") || allowEmpty.has("all") || allowEmpty.has(key))) return null;
+  return (
+    `源返回 0 行而 D1 有 ${d1Count} 行；空源更像查询坏了，拒绝删掉投影` +
+    `（如确为合法清空，配置 SNAPSHOT_REFRESH_ALLOW_EMPTY=${domainName} 或冻结 SNAPSHOT_REFRESH_FREEZE=1）`
+  );
+}
+
 /** `snapshot_metadata` 的合法 domain 值（0006 的 CHECK 列表），顺序与 DOMAINS 一致。 */
 export const METADATA_DOMAINS = DOMAINS.map((d) => d.domain);
 
