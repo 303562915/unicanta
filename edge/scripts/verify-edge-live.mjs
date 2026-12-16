@@ -275,7 +275,7 @@ async function main() {
     record("write", "package-addition-votes", classify(additionVote) === "pass" && additionVote.json !== null, `agrees=${additionVote.json?.agrees ?? "-"}`);
   }
 
-  const stamp = await call("/api/v1/stamps", { method: "POST", token: tokenB, body: { p_pkg: "com.aistra.hail", p_title: "广告" } });
+  const stamp = await call("/api/v1/stamps", { method: "POST", token: tokenB, body: { p_pkg: "com.probe.canta.stamp", p_title: "广告" } });
   record("write", "stamps", classify(stamp) === "pass" && stamp.json !== null, `applied=${stamp.json?.applied ?? "-"}`);
 
   // ---------- 9. 写侧：上传方案（挑战 + 提交两步） ----------
@@ -576,6 +576,9 @@ function cleanupStatements(userId) {
     `delete from sponsor_entries where name like '${PROBE}%' or note like '${PROBE}%' or anonymous = 1 and amount_yuan = 8;`,
     `delete from package_additions where pkg like '${PROBE}%' or pkg = 'com.probe.canta.missing';`,
     `delete from plans where title like '${PROBE}%';`,
+    // 印章验收用合成包名（以前用 com.aistra.hail，每次探针都投一票，攒满门槛把「广告」真盖到了 Hail 上）。
+    `delete from package_stamp_votes where pkg = 'com.probe.canta.stamp' and voter = '${userId}';`,
+    `delete from package_stamps where pkg = 'com.probe.canta.stamp';`,
     // 分享方案（0029/0035）：以前这张表**不在清理清单里**，于是每次写侧验收都往线上榜里塞一份
     // `__probe share`（还自投两票，按「推荐多的在前」挤在推荐页第三格最前面）。0036 一次性清过存量，
     // 这里补上，免得再从验收入口把垃圾写回去。
