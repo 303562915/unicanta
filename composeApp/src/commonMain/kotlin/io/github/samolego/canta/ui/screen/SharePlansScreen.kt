@@ -88,6 +88,7 @@ import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlSearchField
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.FlText
+import io.github.samolego.canta.ui.fl.colorOf
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
