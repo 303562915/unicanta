@@ -831,7 +831,8 @@
      "period": "once"
     }
    ],
-   "icon": "https://303562915.github.io/unicanta/airports/icons/mojie.png"
+   "icon": "https://303562915.github.io/unicanta/airports/icons/mojie.png",
+   "signupUrl": "https://mojie.app/register?aff=KEeZ4TZa"
   },
   {
    "name": "Mitce",
@@ -2943,6 +2944,36 @@
   {
    "name": "雪山机场",
    "slug": "xueshanjichang"
+  },
+  {
+   "name": "桃花源",
+   "slug": "taohuayuan",
+   "signupUrl": "https://ph.xn--7xv510d.xyz/#/register?code=M8gvPtz7"
+  },
+  {
+   "name": "Flybit",
+   "slug": "flybit",
+   "signupUrl": "https://goflybit.com/register?code=hLwwykpF4z"
+  },
+  {
+   "name": "飞喵云",
+   "slug": "feimiaoyun",
+   "signupUrl": "https://feimiaoyun.xyz/#/register?code=d6BwB4fz"
+  },
+  {
+   "name": "特朗普云",
+   "slug": "telangpuyun",
+   "signupUrl": "https://4uhlhl.alinode.top/index.php/#/register?code=A9NUEBNI"
+  },
+  {
+   "name": "快雷GO",
+   "slug": "kuaileigo",
+   "signupUrl": "https://www.kuaileigo.top/register?code=lzcqIIzs"
+  },
+  {
+   "name": "念云",
+   "slug": "nianyun",
+   "signupUrl": "https://xnyun.wiki/#register?code=D6Cc4RiM"
   }
  ]
 }

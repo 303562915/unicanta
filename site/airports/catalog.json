@@ -1,7 +1,7 @@
 {
  "source": "catalog",
  "updatedAt": "2026-12-15T23:28:15.880Z",
- "count": 70,
+ "count": 75,
  "entries": [
   {
    "name": "69云",
@@ -2077,7 +2077,7 @@
     }
    ],
    "promo": null,
-   "signupUrl": ""
+   "signupUrl": "https://mojie.app/register?aff=KEeZ4TZa"
   },
   {
    "name": "Nexitally 奶昔",
@@ -2952,11 +2952,11 @@
    "signupUrl": ""
   },
   {
-   "name": "taohuayuan",
+   "name": "桃花源",
    "slug": "taohuayuan",
    "plans": [],
    "promo": null,
-   "signupUrl": ""
+   "signupUrl": "https://ph.xn--7xv510d.xyz/#/register?code=M8gvPtz7"
   },
   {
    "name": "TTCLOUD",
@@ -3570,6 +3570,41 @@
    ],
    "promo": null,
    "signupUrl": ""
+  },
+  {
+   "name": "Flybit",
+   "slug": "flybit",
+   "plans": [],
+   "promo": null,
+   "signupUrl": "https://goflybit.com/register?code=hLwwykpF4z"
+  },
+  {
+   "name": "飞喵云",
+   "slug": "feimiaoyun",
+   "plans": [],
+   "promo": null,
+   "signupUrl": "https://feimiaoyun.xyz/#/register?code=d6BwB4fz"
+  },
+  {
+   "name": "特朗普云",
+   "slug": "telangpuyun",
+   "plans": [],
+   "promo": null,
+   "signupUrl": "https://4uhlhl.alinode.top/index.php/#/register?code=A9NUEBNI"
+  },
+  {
+   "name": "快雷GO",
+   "slug": "kuaileigo",
+   "plans": [],
+   "promo": null,
+   "signupUrl": "https://www.kuaileigo.top/register?code=lzcqIIzs"
+  },
+  {
+   "name": "念云",
+   "slug": "nianyun",
+   "plans": [],
+   "promo": null,
+   "signupUrl": "https://xnyun.wiki/#register?code=D6Cc4RiM"
   }
  ]
 }
