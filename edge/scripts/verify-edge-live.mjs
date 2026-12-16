@@ -29,13 +29,13 @@ function record(area, name, ok, detail) {
   // 503 一律归一成 `quota`：额度耗尽时**每个**端点都会 503，那不是 18 个代码 bug，
   // 混在一起看只会误导（第一次跑就踩了：19 项里 18 项显示「失败」，实际全是额度）。
   const text = String(detail ?? "");
-  const normalized = ok === false && text.startsWith("skip:") ? "skip" : ok === false && /^50[34]/.test(text) ? "quota" : ok;
+  const normalized = ok === false && text.startsWith("skip:") ? "skip" : ok === false && /^50[34]/.test(text) ? "quota" : ok === "skip" ? "skip" : ok;
   rows.push({ area, name, ok: normalized, detail: text });
   const mark = normalized === true ? "PASS" : normalized === "quota" ? "QUOTA" : normalized === "skip" ? "SKIP" : "FAIL";
   console.log(`${mark.padEnd(5)} ${area.padEnd(10)} ${name}${text ? ` — ${text}` : ""}`);
 }
 
-async function call(path, { method = "GET", body, token } = {}) {
+async function call(path, { method = "GET", body, token, retried = false } = {}) {
   const headers = {};
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (token) {
@@ -54,6 +54,15 @@ async function call(path, { method = "GET", body, token } = {}) {
     const text = await response.text();
     let json = null;
     try { json = text.length ? JSON.parse(text) : null; } catch { /* 非 JSON 就留 null */ }
+    // 429 = 被限速。这个脚本一轮连发十几条写请求，而写侧本来就有 5–30 次/分的桶，
+    // **连着重跑两轮几乎必然撞上**（2026-12-16 实测：同一份代码第一轮过、第二轮 429）。
+    // 与其把它记成失败（错怪产品），不如按 `Retry-After` 等一次再打 —— 限速本来就是暂态。
+    if (response.status === 429 && !retried) {
+      const wait = Math.min(Number(response.headers.get("Retry-After") ?? 0) || 20, 45);
+      console.log(`# 限速，等 ${wait}s 后重试一次：${method} ${path}`);
+      await new Promise((resolve) => setTimeout(resolve, wait * 1000));
+      return call(path, { method, body, token, retried: true });
+    }
     return { status: response.status, text, json, headers: response.headers };
   } catch (error) {
     return { status: 0, text: String(error?.message ?? error), json: null, headers: new Headers() };
@@ -66,6 +75,10 @@ async function call(path, { method = "GET", body, token } = {}) {
 function classify(result) {
   if (result.status === 0) return "fail";
   if (result.status === 503) return "quota";
+  // 429 = 被限速，不是产品坏了。这个脚本一轮会连发十几条写请求，而写侧本来就有 5–30 次/分的桶；
+  // 连着重跑两轮几乎必然撞上（2026-12-16 实测：同一份代码第一轮 `recommendations 提交` 过、第二轮 429）。
+  // 与 503 同一个处理原则：**限速是运营事实，不该把 CI 弄红**，但也别当成通过 —— 记成 skip。
+  if (result.status === 429) return "skip";
   return result.status >= 200 && result.status < 300 ? "pass" : "fail";
 }
 
@@ -85,8 +98,14 @@ async function main() {
     const items = result.json?.items;
     const ok = kind === "pass" && Array.isArray(items);
     record("read", route, ok, ok ? `200 items=${items.length}` : kind === "quota" ? "503 额度" : `${result.status} ${result.text.slice(0, 60)}`);
-    if (ok && result.headers.get("X-Snapshot-Age-Seconds") === null) {
-      record("read", `${route} age-header`, false, "缺 X-Snapshot-Age-Seconds");
+    // `X-Snapshot-Age-Seconds` 是**诊断**头，只在这条读真的由快照服务时才有意义。
+    // 现在这些域大多是「本地基表优先」（0022 之后陆续换掉的），同一个路径在两次请求里可能一次走快照、
+    // 一次走基表 —— 早先这里断言「必须有」，于是线上 13 条读全部报「缺头」，而响应本身是好的
+    // （2026-12-16 实测：同一条 `/api/v1/plans`，带 `?limit=1` 有头、不带就没有）。
+    // 改成：**有就校验格式**，没有不算失败 —— 但别把这条删掉，否则哪天头变成 `NaN` 就没人发现。
+    const age = result.headers.get("X-Snapshot-Age-Seconds");
+    if (ok && age !== null && !/^\d+$/.test(age)) {
+      record("read", `${route} age-header`, false, `X-Snapshot-Age-Seconds 不是数字：${age}`);
     }
   }
 
@@ -244,7 +263,10 @@ async function main() {
     const ballot = await call("/api/v1/level-fix-ballots", { method: "POST", token: tokenB, body: { p_pkg: anyLevelFix.pkg, p_dimension: "level", p_choice: "unknown" } });
     record("write", "level-fix-ballots", classify(ballot) === "pass" && ballot.json !== null, `needed=${ballot.json?.needed ?? "-"}`);
   }
-  const reportPkg = `${PROBE}.missing.pkg`;
+  // 包名必须过 `PACKAGE_PATTERN`（`^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$`）——**不能以 `__` 开头**。
+  // 早先写的是 `${PROBE}.missing.pkg`，线上直接 `200 null`（安静的业务拒绝），而 FakeD1 与本地
+  // 真 SQLite 那层都不会对 pkg 形状提意见，所以只有这条线上验收能抓到。清理按这个字面值删。
+  const reportPkg = "com.probe.canta.missing";
   const addition = await call("/api/v1/package-additions", { method: "POST", token: tokenB, body: { p_pkg: reportPkg, p_name: `${PROBE} name`, p_removal: "Unsafe", p_notes: `${PROBE} 说明文字` } });
   const additionId = addition.json?.id ?? null;
   record("write", "package-additions.add", classify(addition) === "pass" && additionId !== null, `id=${additionId ?? "-"}`);
@@ -313,7 +335,8 @@ async function main() {
   // ---------- 13. 提交口（0023） ----------
   const recSubmit = await call("/api/v1/recommendations", {
     method: "POST", token: tokenB,
-    body: { p_name: `${PROBE} app`, p_url: `https://github.com/${PROBE}/probe`, p_summary: PROBE, p_category: "tools" },
+    // owner/repo 段必须是字母数字开头（`GITHUB_PROJECT`），`github.com/__probe/probe` 会被 `invalid_url` 拒。
+    body: { p_name: `${PROBE} app`, p_url: "https://github.com/canta-probe/app", p_summary: PROBE, p_category: "tools" },
   });
   record("write", "recommendations 提交", classify(recSubmit) === "pass" && recSubmit.json?.id != null, `id=${recSubmit.json?.id ?? "-"}`);
   const fixSubmit = await call("/api/v1/description-fixes", {
@@ -323,7 +346,10 @@ async function main() {
   record("write", "description-fixes 提交", classify(fixSubmit) === "pass" && fixSubmit.json?.id != null, `id=${fixSubmit.json?.id ?? "-"}`);
 
   // ---------- 14. 恢复码（0026）：只存指纹，回包不许回显 ----------
-  const recoveryCode = `${PROBE}-recovery-code`;
+  // **每次跑都要换一个码**：恢复码是全局唯一的（409 `code_taken`），早先写死成 `${PROBE}-recovery-code`，
+  // 于是第二次起「设码」必然 409、「找回」会把上一轮那个 principal 的 id 找回来 —— 两条断言一起红，
+  // 而产品完全正常（2026-12-16 实测：`409 code_taken` + `找回 = 上一轮那个 id`）。
+  const recoveryCode = `${PROBE}-recovery-${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`;
   const codeSet = await call("/api/v1/identity-code", { method: "POST", token: tokenB, body: { p_code: recoveryCode, p_device_key: deviceKey } });
   record("write", "identity-code 设码", classify(codeSet) === "pass" && String(codeSet.json?.id ?? "") === String(userId),
     classify(codeSet) === "quota" ? "503 额度" : `id=${codeSet.json?.id ?? "-"}`);
@@ -375,7 +401,7 @@ function cleanupStatements(userId) {
     `delete from post_comments where body like '${PROBE}%';`,
     `delete from post_boosts where body like '${PROBE}%';`,
     `delete from sponsor_entries where name like '${PROBE}%';`,
-    `delete from package_additions where pkg like '${PROBE}%';`,
+    `delete from package_additions where pkg like '${PROBE}%' or pkg = 'com.probe.canta.missing';`,
     `delete from plans where title like '${PROBE}%';`,
     `delete from update_reports where code like '${PROBE}%';`,
     `delete from comment_local_writes where id not in (select id from comments);`,
