@@ -1,6 +1,6 @@
 {
   "about": "Removal-level corrections for the package list, published here so a fix reaches every phone within a week without a release. Same shape as the bundled files/bloat_overrides.json: packages -> {removal, notes{lang}, source, issue}. source=maintainer means we wrote it after confirming on real hardware; source=community means it came in through the level-correction issue form and bloat-corrections.yml checked it. The app lays this file over the bundled table, so an entry here wins.",
-  "version": 26,
+  "version": 27,
   "updated": "2026-12-16",
   "packages": {
     "com.qualcomm.location": {
@@ -532,6 +532,15 @@
       "notes": {
         "zh": "GoLauncher：default launcher（Redmi A3x · MIUI 140 · Android 16；社区上报 by #73947132014045）",
         "en": "GoLauncher：default launcher（Redmi A3x · MIUI 140 · Android 16；社区上报 by #73947132014045）"
+      }
+    },
+    "com.example.wifilock": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "WiFi 锁：icant disactived（真我13 Pro · realme UI 7.0 · Android 16；社区上报 by #217477870847873）",
+        "en": "WiFi 锁：icant disactived（真我13 Pro · realme UI 7.0 · Android 16；社区上报 by #217477870847873）"
       }
     }
   }
