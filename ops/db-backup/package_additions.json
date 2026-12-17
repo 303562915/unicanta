@@ -410,6 +410,23 @@
  {
   "agrees": 1,
   "applied": true,
+  "applied_at": "2026-12-17T04:01:23.221648Z",
+  "author": "呵！呵呵",
+  "author_id": "24723",
+  "created_at": "2026-12-17T04:01:23.221648Z",
+  "disagrees": 0,
+  "id": 123,
+  "name": "百度高精定位服务",
+  "notes": "com.android.internal.systemui.navbar.threebutton",
+  "pkg": "com.baidu.location.hp",
+  "published": false,
+  "published_at": null,
+  "removal": "Recommended",
+  "updated_at": "2026-12-17T04:01:23.221648Z"
+ },
+ {
+  "agrees": 2,
+  "applied": true,
   "applied_at": "2026-12-16T08:39:58.889000Z",
   "author": "#68443608494802",
   "author_id": "68443608494802",
@@ -425,7 +442,7 @@
   "updated_at": "2026-12-16T17:45:19.971258Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-16T12:27:17.151000Z",
   "author": "#268528618428212",
@@ -442,7 +459,7 @@
   "updated_at": "2026-12-16T17:45:19.971258Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-16T15:41:31.168000Z",
   "author": "#73947132014045",
@@ -459,7 +476,7 @@
   "updated_at": "2026-12-16T17:45:19.971258Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-16T20:35:13.228000Z",
   "author": "#217477870847873",
@@ -476,7 +493,7 @@
   "updated_at": "2026-12-16T21:11:09.344006Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-17T01:30:46.010000Z",
   "author": "#13459",
@@ -487,10 +504,10 @@
   "name": "ShizukuX",
   "notes": "卸载不掉",
   "pkg": "xyz.shizuku.extra.api",
-  "published": false,
-  "published_at": null,
+  "published": true,
+  "published_at": "2026-12-17T06:01:48.746560Z",
   "removal": "Recommended",
-  "updated_at": "2026-12-17T01:30:46.010000Z"
+  "updated_at": "2026-12-17T06:01:48.746560Z"
  },
  {
   "agrees": 1,

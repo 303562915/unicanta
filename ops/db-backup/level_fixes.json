@@ -25,7 +25,10 @@
   "created_at": "2026-12-16T18:21:37.762000Z",
   "disagrees": 0,
   "id": 1797445297762865,
-  "notes": {},
+  "notes": {
+   "en": "",
+   "zh": ""
+  },
   "pkg": "com.mediatek.gbaservice",
   "removal": "Unsafe",
   "superseded_at": null
@@ -39,13 +42,16 @@
   "created_at": "2026-12-17T03:22:24.530000Z",
   "disagrees": 0,
   "id": 1797477744530024,
-  "notes": {},
+  "notes": {
+   "en": "",
+   "zh": ""
+  },
   "pkg": "com.xiaomi.registration",
   "removal": "Recommended",
   "superseded_at": null
  },
  {
-  "agrees": 0,
+  "agrees": 2,
   "applied": false,
   "applied_at": null,
   "author": "昔涟我爱你",
@@ -130,7 +136,7 @@
   "superseded_at": null
  },
  {
-  "agrees": 13,
+  "agrees": 26,
   "applied": false,
   "applied_at": null,
   "author": "Starking^",

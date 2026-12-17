@@ -291,7 +291,7 @@
   "choice": "Recommended",
   "dimension": "level",
   "pkg": "com.android.packageinstaller",
-  "votes": 2
+  "votes": 3
  },
  {
   "choice": "Unsafe",
@@ -357,7 +357,7 @@
   "choice": "Unsafe",
   "dimension": "level",
   "pkg": "com.android.providers.media.module",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "bootloop",
@@ -795,7 +795,7 @@
   "choice": "Unsafe",
   "dimension": "level",
   "pkg": "com.google.android.ext.shared",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "unknown",
@@ -885,7 +885,7 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.hihonor.regservice",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "breaks",
@@ -927,7 +927,7 @@
   "choice": "Unsafe",
   "dimension": "level",
   "pkg": "com.mediatek.gbaservice",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Recommended",
@@ -939,16 +939,22 @@
   "choice": "unknown",
   "dimension": "impact",
   "pkg": "com.miui.analytics",
-  "votes": 2
+  "votes": 3
  },
  {
   "choice": "Advanced",
   "dimension": "level",
   "pkg": "com.miui.analytics",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.miui.analytics",
+  "votes": 2
+ },
+ {
+  "choice": "unknown",
   "dimension": "level",
   "pkg": "com.miui.analytics",
   "votes": 2
@@ -981,7 +987,7 @@
   "choice": "Recommended",
   "dimension": "level",
   "pkg": "com.miui.dmregservice",
-  "votes": 3
+  "votes": 4
  },
  {
   "choice": "yes",
@@ -1335,7 +1341,7 @@
   "choice": "unknown",
   "dimension": "level",
   "pkg": "com.oplus.metis",
-  "votes": 13
+  "votes": 26
  },
  {
   "choice": "breaks",
@@ -1461,13 +1467,13 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.tencent.soter.soterserver",
-  "votes": 4
+  "votes": 5
  },
  {
   "choice": "Advanced",
   "dimension": "level",
   "pkg": "com.tencent.soter.soterserver",
-  "votes": 2
+  "votes": 3
  },
  {
   "choice": "Expert",
@@ -1485,7 +1491,7 @@
   "choice": "no",
   "dimension": "system",
   "pkg": "com.tencent.soter.soterserver",
-  "votes": 2
+  "votes": 3
  },
  {
   "choice": "yes",

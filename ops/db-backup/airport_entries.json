@@ -13,7 +13,7 @@
    "speed": "20Gbps",
    "traffic": "100GB/月"
   },
-  "disagrees": 3,
+  "disagrees": 5,
   "id": 10,
   "kind": "airport",
   "name": "一分机场",
@@ -69,7 +69,7 @@
   "url": "https://sanfen.gonghailin.xin/"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -92,7 +92,7 @@
   "url": "https://hongxingdl.one/"
  },
  {
-  "agrees": 2,
+  "agrees": 3,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -109,7 +109,7 @@
   "id": 14,
   "kind": "airport",
   "name": "FlowerCloud 花云",
-  "rating_count": 1,
+  "rating_count": 2,
   "stars": 5,
   "summary": "",
   "url": "https://api-flowercloud.com/"
@@ -128,7 +128,7 @@
    "speed": "",
    "traffic": "1GB/月"
   },
-  "disagrees": 2,
+  "disagrees": 3,
   "id": 15,
   "kind": "airport",
   "name": "八戒机场",
@@ -243,7 +243,7 @@
    "speed": "",
    "traffic": "888GB/月"
   },
-  "disagrees": 1,
+  "disagrees": 2,
   "id": 21,
   "kind": "airport",
   "name": "NanoPort",
@@ -299,7 +299,7 @@
   "url": "https://web1.yyds2-doraemon.site/"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -483,7 +483,7 @@
   "url": "https://sec.webitz.net/"
  },
  {
-  "agrees": 10,
+  "agrees": 13,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -542,7 +542,7 @@
    "speed": "",
    "traffic": "1000GB总量"
   },
-  "disagrees": 1,
+  "disagrees": 2,
   "id": 34,
   "kind": "airport",
   "name": "渔云机场",
@@ -611,7 +611,7 @@
    "speed": "20000 Mbps",
    "traffic": "200GB/月"
   },
-  "disagrees": 5,
+  "disagrees": 6,
   "id": 37,
   "kind": "airport",
   "name": "极速机场",
@@ -667,7 +667,7 @@
   "url": "https://ikuuu.org/"
  },
  {
-  "agrees": 12,
+  "agrees": 14,
   "approved": true,
   "author": "#12767",
   "author_id": "12767",
@@ -680,7 +680,7 @@
    "speed": "",
    "traffic": ""
   },
-  "disagrees": 1,
+  "disagrees": 0,
   "id": 4,
   "kind": "airport",
   "name": "魔戒",
@@ -703,7 +703,7 @@
    "speed": "2Gbps",
    "traffic": "50GB套餐"
   },
-  "disagrees": 1,
+  "disagrees": 2,
   "id": 40,
   "kind": "airport",
   "name": "夜煞云",
@@ -874,7 +874,7 @@
   "url": "https://paopao.dog/"
  },
  {
-  "agrees": 8,
+  "agrees": 9,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -887,12 +887,12 @@
    "speed": "",
    "traffic": "500GB/月"
   },
-  "disagrees": 8,
+  "disagrees": 13,
   "id": 48,
   "kind": "airport",
   "name": "一元机场",
-  "rating_count": 6,
-  "stars": 3,
+  "rating_count": 7,
+  "stars": 2.71,
   "summary": "",
   "url": "https://xn--4gq62f52gdss.ink/"
  },
@@ -1426,7 +1426,7 @@
   "url": "https://v2vpn.app/"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "approved": false,
   "author": "null",
   "author_id": "19774",
@@ -1472,7 +1472,7 @@
   "url": "https://yes.xn--mesv7f5toqlp.xyz/register?code=n58tl0Q8"
  },
  {
-  "agrees": 13,
+  "agrees": 14,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -1564,7 +1564,7 @@
   "url": "https://matcha.fo/register?invite=0HWS7SCT"
  },
  {
-  "agrees": 13,
+  "agrees": 14,
   "approved": true,
   "author": "运营方",
   "author_id": "10003",
@@ -1577,11 +1577,11 @@
    "speed": "1Gbps",
    "traffic": "100GB/月"
   },
-  "disagrees": 2,
+  "disagrees": 3,
   "id": 83,
   "kind": "airport",
   "name": "良心云",
-  "rating_count": 1,
+  "rating_count": 2,
   "stars": 5,
   "summary": "主打大流量低价套餐，月付 2 元起。",
   "url": "https://xn--9kqz23b19z.com/"
@@ -1610,7 +1610,7 @@
   "url": "https://sunbear.lol/register?code=r59z2WeL"
  },
  {
-  "agrees": 14,
+  "agrees": 22,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -1627,7 +1627,7 @@
   "id": 85,
   "kind": "residential",
   "name": "快车",
-  "rating_count": 8,
+  "rating_count": 16,
   "stars": 4,
   "summary": "",
   "url": "https://NXUBVW.快车.com"
@@ -1679,7 +1679,7 @@
   "url": "https://www.kuaileigo.top/"
  },
  {
-  "agrees": 16,
+  "agrees": 17,
   "approved": true,
   "author": "运营方",
   "author_id": "10003",
@@ -1748,7 +1748,7 @@
   "url": "https://mitce.io/"
  },
  {
-  "agrees": 14,
+  "agrees": 15,
   "approved": true,
   "author": "运营方",
   "author_id": "10003",
@@ -1771,7 +1771,7 @@
   "url": "https://goflybit.com/"
  },
  {
-  "agrees": 10,
+  "agrees": 12,
   "approved": true,
   "author": "运营方",
   "author_id": "10003",
@@ -1788,9 +1788,32 @@
   "id": 91,
   "kind": "airport",
   "name": "桃花源",
-  "rating_count": 0,
-  "stars": null,
+  "rating_count": 2,
+  "stars": 4,
   "summary": "",
   "url": "https://ph.xn--7xv510d.xyz/"
+ },
+ {
+  "agrees": 0,
+  "approved": false,
+  "author": "yyyds",
+  "author_id": "24834",
+  "created_at": "2026-12-17T08:52:53.788333Z",
+  "detail": {
+   "devices": "",
+   "note": "",
+   "price": "",
+   "protocols": "",
+   "speed": "",
+   "traffic": ""
+  },
+  "disagrees": 0,
+  "id": 92,
+  "kind": "airport",
+  "name": "飞鸟云",
+  "rating_count": 0,
+  "stars": null,
+  "summary": "15元400G流量包（不限使用时间， 流量用完为止)",
+  "url": "https://asfgasv.462345.xyz/#/register?code=PHTDj2rF"
  }
 ]

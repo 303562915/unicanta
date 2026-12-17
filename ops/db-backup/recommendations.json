@@ -120,7 +120,7 @@
   "url": "https://github.com/termux/termux-app"
  },
  {
-  "agree": 28,
+  "agree": 29,
   "applied": false,
   "author": "开发者",
   "author_id": "official",
@@ -133,6 +133,51 @@
   "name": "ReVanced Manager",
   "summary": "给常用应用打补丁去广告、加后台播放，自己打自己装。",
   "url": "https://github.com/ReVanced/revanced-manager"
+ },
+ {
+  "agree": 2,
+  "applied": false,
+  "author": "nebula",
+  "author_id": "20858",
+  "category": "system",
+  "created_at": "2026-12-17T06:05:15.405000Z",
+  "disagree": 0,
+  "icon": "",
+  "id": 1797487515405212,
+  "license": "",
+  "name": "MineAPP",
+  "summary": "本机一键完成归档冻结、后台限制、性能调优与 AOT 预编译",
+  "url": "https://github.com/henry-97/MineApp"
+ },
+ {
+  "agree": 0,
+  "applied": false,
+  "author": "nebula",
+  "author_id": "20858",
+  "category": "system",
+  "created_at": "2026-12-17T06:33:58.880000Z",
+  "disagree": 0,
+  "icon": "",
+  "id": 1797489238880017,
+  "license": "",
+  "name": "肉呆去广告",
+  "summary": "关掉国产安卓手机系统里的广告、热搜、资讯推荐和营销推送。不 root，可还原，支持 AI 智能体一键执行。",
+  "url": "https://github.com/rddmwmddr/android-ad-cleaner"
+ },
+ {
+  "agree": 1,
+  "applied": false,
+  "author": "菜豪貓貓",
+  "author_id": "20516993708412",
+  "category": "tools",
+  "created_at": "2026-12-17T08:45:34.116000Z",
+  "disagree": 0,
+  "icon": "",
+  "id": 1797497134116496,
+  "license": "",
+  "name": "PiliPlus",
+  "summary": "第三方Bilibili客户端",
+  "url": "https://github.com/bggRGjQaUbCoE/PiliPlus"
  },
  {
   "agree": 33,
@@ -285,7 +330,7 @@
   "url": "https://github.com/troikoss/Pensum"
  },
  {
-  "agree": 3,
+  "agree": 5,
   "applied": false,
   "author": "#12149",
   "author_id": "12149",
@@ -315,7 +360,7 @@
   "url": "https://github.com/ybblab/Jiumi"
  },
  {
-  "agree": 7,
+  "agree": 8,
   "applied": false,
   "author": "我是你爹",
   "author_id": "10362",
@@ -495,7 +540,7 @@
   "url": "https://github.com/TrackerControl/tracker-control-android"
  },
  {
-  "agree": 33,
+  "agree": 34,
   "applied": false,
   "author": "开发者",
   "author_id": "10003",
@@ -570,7 +615,7 @@
   "url": "https://github.com/303562915/unicanta"
  },
  {
-  "agree": 12,
+  "agree": 14,
   "applied": false,
   "author": "Algernon",
   "author_id": "14979",
@@ -585,7 +630,7 @@
   "url": "https://github.com/thejaustin/ShizukuPlus"
  },
  {
-  "agree": 11,
+  "agree": 13,
   "applied": false,
   "author": "muzu",
   "author_id": "17228",
@@ -615,7 +660,7 @@
   "url": "https://github.com/concord-net/FlClash"
  },
  {
-  "agree": 1,
+  "agree": 3,
   "applied": false,
   "author": "muzu",
   "author_id": "17228",
@@ -630,7 +675,7 @@
   "url": "https://github.com/NLick47/hakimi"
  },
  {
-  "agree": 20,
+  "agree": 22,
   "applied": false,
   "author": "muzu",
   "author_id": "17228",
@@ -645,7 +690,7 @@
   "url": "https://github.com/CYQawa/YunX"
  },
  {
-  "agree": 8,
+  "agree": 10,
   "applied": false,
   "author": "陈琛琛",
   "author_id": "17704",
@@ -675,7 +720,7 @@
   "url": "https://github.com/NeoApplications/Neo-Backup"
  },
  {
-  "agree": 14,
+  "agree": 15,
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
@@ -690,7 +735,7 @@
   "url": "https://github.com/Cyletix/CyIME"
  },
  {
-  "agree": 4,
+  "agree": 5,
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
@@ -735,13 +780,13 @@
   "url": "https://github.com/303562915/v3ray"
  },
  {
-  "agree": 10,
+  "agree": 13,
   "applied": false,
   "author": "kk",
   "author_id": "14458",
   "category": "store",
   "created_at": "2026-12-06T12:34:55.424919Z",
-  "disagree": 0,
+  "disagree": 2,
   "icon": "https://303562915.github.io/unicanta/icons/komi-store.png",
   "id": 54,
   "license": "Komi Store 开源项目采用 Apache License 2.0（简称",
@@ -780,7 +825,7 @@
   "url": "https://github.com/venera-app/venera"
  },
  {
-  "agree": 5,
+  "agree": 7,
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
@@ -795,7 +840,7 @@
   "url": "https://github.com/rushiranpise/Shizuku-Next"
  },
  {
-  "agree": 17,
+  "agree": 33,
   "applied": false,
   "author": "文澜枫",
   "author_id": "10483",

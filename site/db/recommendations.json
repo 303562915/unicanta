@@ -465,7 +465,7 @@
   "url": "https://github.com/zhanghai/MaterialFiles"
  },
  {
-  "agrees": 33,
+  "agrees": 34,
   "applied": false,
   "author": "开发者",
   "author_id": "10003",
@@ -495,6 +495,21 @@
   "url": "https://github.com/Droid-ify/client"
  },
  {
+  "agrees": 33,
+  "applied": false,
+  "author": "文澜枫",
+  "author_id": "10483",
+  "category": "media",
+  "created_at": "2026-12-10T00:26:23.826572Z",
+  "disagrees": 0,
+  "icon": "https://303562915.github.io/unicanta/icons/md3music.png",
+  "id": 58,
+  "license": "",
+  "name": "MD3Music",
+  "summary": "第三方酷狗概念版，去除广告➕界面高度自定义➕酷狗自带音效市场",
+  "url": "https://github.com/zzyoxml/md3Music"
+ },
+ {
   "agrees": 30,
   "applied": false,
   "author": "开发者",
@@ -510,7 +525,7 @@
   "url": "https://github.com/ImranR98/Obtainium"
  },
  {
-  "agrees": 28,
+  "agrees": 29,
   "applied": false,
   "author": "开发者",
   "author_id": "official",
@@ -555,7 +570,7 @@
   "url": "https://github.com/PeterCxy/Shelter"
  },
  {
-  "agrees": 20,
+  "agrees": 22,
   "applied": false,
   "author": "muzu",
   "author_id": "17228",
@@ -570,22 +585,7 @@
   "url": "https://github.com/CYQawa/YunX"
  },
  {
-  "agrees": 17,
-  "applied": false,
-  "author": "文澜枫",
-  "author_id": "10483",
-  "category": "media",
-  "created_at": "2026-12-10T00:26:23.826572Z",
-  "disagrees": 0,
-  "icon": "https://303562915.github.io/unicanta/icons/md3music.png",
-  "id": 58,
-  "license": "",
-  "name": "MD3Music",
-  "summary": "第三方酷狗概念版，去除广告➕界面高度自定义➕酷狗自带音效市场",
-  "url": "https://github.com/zzyoxml/md3Music"
- },
- {
-  "agrees": 14,
+  "agrees": 15,
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
@@ -600,7 +600,7 @@
   "url": "https://github.com/Cyletix/CyIME"
  },
  {
-  "agrees": 12,
+  "agrees": 14,
   "applied": false,
   "author": "Algernon",
   "author_id": "14979",
@@ -615,7 +615,7 @@
   "url": "https://github.com/thejaustin/ShizukuPlus"
  },
  {
-  "agrees": 11,
+  "agrees": 13,
   "applied": false,
   "author": "muzu",
   "author_id": "17228",
@@ -628,6 +628,21 @@
   "name": "BiliPai",
   "summary": "原生、纯净、可扩展 —— 重新定义你的 B 站体验",
   "url": "https://github.com/jay3-yy/BiliPai"
+ },
+ {
+  "agrees": 13,
+  "applied": false,
+  "author": "kk",
+  "author_id": "14458",
+  "category": "store",
+  "created_at": "2026-12-06T12:34:55.424919Z",
+  "disagrees": 2,
+  "icon": "https://303562915.github.io/unicanta/icons/komi-store.png",
+  "id": 54,
+  "license": "Komi Store 开源项目采用 Apache License 2.0（简称",
+  "name": "Komi Store",
+  "summary": "Komi Store 是一个开源的应用商店客户端，专门用于从 GitHub、Codeberg 等平台发现、安装和更新开源软件。它在 GitHub 上已获得超过 22K 的 Sta",
+  "url": "https://github.com/komi-store/komi-store"
  },
  {
   "agrees": 11,
@@ -662,17 +677,32 @@
  {
   "agrees": 10,
   "applied": false,
-  "author": "kk",
-  "author_id": "14458",
+  "author": "陈琛琛",
+  "author_id": "17704",
+  "category": "vpn",
+  "created_at": "2026-12-01T03:01:47.977059Z",
+  "disagrees": 2,
+  "icon": "https://303562915.github.io/unicanta/icons/sukisu-nova.png",
+  "id": 49,
+  "license": "GPL-3.0",
+  "name": "SukiSU Nova",
+  "summary": "相较于原版KernelSU，这个分支内置了Zygisk，更清晰的root授权列表，SukiSU Nova 额外增加了 KPM 内核模块、内置 susfs 隐藏工具及更丰富的主题定制",
+  "url": "https://github.com/SukiSU-Nova/SukiSU-Nova"
+ },
+ {
+  "agrees": 8,
+  "applied": false,
+  "author": "我是你爹",
+  "author_id": "10362",
   "category": "store",
-  "created_at": "2026-12-06T12:34:55.424919Z",
+  "created_at": "2026-11-26T17:34:13.636879Z",
   "disagrees": 0,
-  "icon": "https://303562915.github.io/unicanta/icons/komi-store.png",
-  "id": 54,
-  "license": "Komi Store 开源项目采用 Apache License 2.0（简称",
-  "name": "Komi Store",
-  "summary": "Komi Store 是一个开源的应用商店客户端，专门用于从 GitHub、Codeberg 等平台发现、安装和更新开源软件。它在 GitHub 上已获得超过 22K 的 Sta",
-  "url": "https://github.com/komi-store/komi-store"
+  "icon": "https://303562915.github.io/unicanta/icons/obtainx.png",
+  "id": 29,
+  "license": "",
+  "name": "ObtainX",
+  "summary": "Obtainium的分支版本，直接从 GitHub、GitLab、F-Droid 这些源头跟踪更新。\n实用性比Obtainium好一点，可以对追踪的软件进行分组，使用起来更加方便。",
+  "url": "https://github.com/bikram-agarwal/ObtainX"
  },
  {
   "agrees": 8,
@@ -690,36 +720,6 @@
   "url": "https://github.com/sky22333/skyadb"
  },
  {
-  "agrees": 8,
-  "applied": false,
-  "author": "陈琛琛",
-  "author_id": "17704",
-  "category": "vpn",
-  "created_at": "2026-12-01T03:01:47.977059Z",
-  "disagrees": 2,
-  "icon": "https://303562915.github.io/unicanta/icons/sukisu-nova.png",
-  "id": 49,
-  "license": "GPL-3.0",
-  "name": "SukiSU Nova",
-  "summary": "相较于原版KernelSU，这个分支内置了Zygisk，更清晰的root授权列表，SukiSU Nova 额外增加了 KPM 内核模块、内置 susfs 隐藏工具及更丰富的主题定制",
-  "url": "https://github.com/SukiSU-Nova/SukiSU-Nova"
- },
- {
-  "agrees": 7,
-  "applied": false,
-  "author": "我是你爹",
-  "author_id": "10362",
-  "category": "store",
-  "created_at": "2026-11-26T17:34:13.636879Z",
-  "disagrees": 0,
-  "icon": "https://303562915.github.io/unicanta/icons/obtainx.png",
-  "id": 29,
-  "license": "",
-  "name": "ObtainX",
-  "summary": "Obtainium的分支版本，直接从 GitHub、GitLab、F-Droid 这些源头跟踪更新。\n实用性比Obtainium好一点，可以对追踪的软件进行分组，使用起来更加方便。",
-  "url": "https://github.com/bikram-agarwal/ObtainX"
- },
- {
   "agrees": 7,
   "applied": false,
   "author": "muzu",
@@ -733,6 +733,36 @@
   "name": "FlClash",
   "summary": "基于 ClashMeta 的多平台代理客户端，简单易用，开源且无广告。",
   "url": "https://github.com/concord-net/FlClash"
+ },
+ {
+  "agrees": 7,
+  "applied": false,
+  "author": "基米氖",
+  "author_id": "17198",
+  "category": "system",
+  "created_at": "2026-12-08T15:23:38.377021Z",
+  "disagrees": 0,
+  "icon": "https://303562915.github.io/unicanta/icons/shizuku-next.png",
+  "id": 57,
+  "license": "",
+  "name": "Shizuku-Next",
+  "summary": "功能比原版更多，但不繁杂，即使是想跟原版那样激活直接用也是可以的，界面一目了然，设置什么的可以一键备份方便换机。",
+  "url": "https://github.com/rushiranpise/Shizuku-Next"
+ },
+ {
+  "agrees": 5,
+  "applied": false,
+  "author": "#12149",
+  "author_id": "12149",
+  "category": "system",
+  "created_at": "2026-11-24T14:24:33.955177Z",
+  "disagrees": 0,
+  "icon": "https://303562915.github.io/unicanta/icons/shizucorefetch.png",
+  "id": 27,
+  "license": "",
+  "name": "ShizuCoreFetch",
+  "summary": "一个ADB权限应用商店，具备Ai能力。",
+  "url": "https://github.com/elhizazi1/ShizuCoreFetch"
  },
  {
   "agrees": 5,
@@ -754,21 +784,6 @@
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
-  "category": "system",
-  "created_at": "2026-12-08T15:23:38.377021Z",
-  "disagrees": 0,
-  "icon": "https://303562915.github.io/unicanta/icons/shizuku-next.png",
-  "id": 57,
-  "license": "",
-  "name": "Shizuku-Next",
-  "summary": "功能比原版更多，但不繁杂，即使是想跟原版那样激活直接用也是可以的，界面一目了然，设置什么的可以一键备份方便换机。",
-  "url": "https://github.com/rushiranpise/Shizuku-Next"
- },
- {
-  "agrees": 4,
-  "applied": false,
-  "author": "基米氖",
-  "author_id": "17198",
   "category": "connect",
   "created_at": "2026-12-01T07:55:53.820903Z",
   "disagrees": 0,
@@ -778,21 +793,6 @@
   "name": "breezy-weather",
   "summary": "Breezy Weather 是一款功能丰富的免费开源 Material 3 Expressive 天气应用，拥有经过深思熟虑的可视化，支持来自 50 多个天气来源的预报、观测、现播、空气质量、花粉、警报。",
   "url": "https://github.com/breezy-weather/breezy-weather"
- },
- {
-  "agrees": 3,
-  "applied": false,
-  "author": "#12149",
-  "author_id": "12149",
-  "category": "system",
-  "created_at": "2026-11-24T14:24:33.955177Z",
-  "disagrees": 0,
-  "icon": "https://303562915.github.io/unicanta/icons/shizucorefetch.png",
-  "id": 27,
-  "license": "",
-  "name": "ShizuCoreFetch",
-  "summary": "一个ADB权限应用商店，具备Ai能力。",
-  "url": "https://github.com/elhizazi1/ShizuCoreFetch"
  },
  {
   "agrees": 3,
@@ -810,6 +810,21 @@
   "url": "https://github.com/Zer0Qing/Muse"
  },
  {
+  "agrees": 3,
+  "applied": false,
+  "author": "muzu",
+  "author_id": "17228",
+  "category": "video",
+  "created_at": "2026-11-30T07:01:24.762483Z",
+  "disagrees": 1,
+  "icon": "https://303562915.github.io/unicanta/icons/hakimi.png",
+  "id": 47,
+  "license": "",
+  "name": "哈基米",
+  "summary": "以Rust为核心实现的本地TLS代理，用于直连 GitHub、Pixiv、AO3、E-Hentai、Hanime、Steam、Poipiku、Hugging Face 站点，支持Windows/macOS/Android",
+  "url": "https://github.com/NLick47/hakimi"
+ },
+ {
   "agrees": 2,
   "applied": false,
   "author": "基米氖",
@@ -823,6 +838,21 @@
   "name": "komikku",
   "summary": "免费开源的漫画app，里面可以下载漫画源插件，可以一键备份收藏的漫画和分组。",
   "url": "https://github.com/komikku-app/komikku"
+ },
+ {
+  "agrees": 2,
+  "applied": false,
+  "author": "nebula",
+  "author_id": "20858",
+  "category": "system",
+  "created_at": "2026-12-17T06:05:15.405000Z",
+  "disagrees": 0,
+  "icon": "",
+  "id": 1797487515405212,
+  "license": "",
+  "name": "MineAPP",
+  "summary": "本机一键完成归档冻结、后台限制、性能调优与 AOT 预编译",
+  "url": "https://github.com/henry-97/MineApp"
  },
  {
   "agrees": 1,
@@ -842,21 +872,6 @@
  {
   "agrees": 1,
   "applied": false,
-  "author": "muzu",
-  "author_id": "17228",
-  "category": "video",
-  "created_at": "2026-11-30T07:01:24.762483Z",
-  "disagrees": 1,
-  "icon": "https://303562915.github.io/unicanta/icons/hakimi.png",
-  "id": 47,
-  "license": "",
-  "name": "哈基米",
-  "summary": "以Rust为核心实现的本地TLS代理，用于直连 GitHub、Pixiv、AO3、E-Hentai、Hanime、Steam、Poipiku、Hugging Face 站点，支持Windows/macOS/Android",
-  "url": "https://github.com/NLick47/hakimi"
- },
- {
-  "agrees": 1,
-  "applied": false,
   "author": "基米氖",
   "author_id": "17198",
   "category": "tools",
@@ -868,5 +883,35 @@
   "name": "venera",
   "summary": "看漫画用的，图源得自己找",
   "url": "https://github.com/venera-app/venera"
+ },
+ {
+  "agrees": 1,
+  "applied": false,
+  "author": "菜豪貓貓",
+  "author_id": "20516993708412",
+  "category": "tools",
+  "created_at": "2026-12-17T08:45:34.116000Z",
+  "disagrees": 0,
+  "icon": "",
+  "id": 1797497134116496,
+  "license": "",
+  "name": "PiliPlus",
+  "summary": "第三方Bilibili客户端",
+  "url": "https://github.com/bggRGjQaUbCoE/PiliPlus"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "nebula",
+  "author_id": "20858",
+  "category": "system",
+  "created_at": "2026-12-17T06:33:58.880000Z",
+  "disagrees": 0,
+  "icon": "",
+  "id": 1797489238880017,
+  "license": "",
+  "name": "肉呆去广告",
+  "summary": "关掉国产安卓手机系统里的广告、热搜、资讯推荐和营销推送。不 root，可还原，支持 AI 智能体一键执行。",
+  "url": "https://github.com/rddmwmddr/android-ad-cleaner"
  }
 ]
