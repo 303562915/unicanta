@@ -49,7 +49,7 @@ class HyperOSCatalogStore(
 ) {
     suspend fun releases(): List<HyperOSRelease>? {
         val cached = ScreenCache.get<List<HyperOSRelease>>("hyperos.releases")
-        val fetched = runCatching {
+        val fetched: List<HyperOSRelease>? = runCatching {
             withTimeoutOrNull(12_000L) {
                 val response = client.get("${baseUrl.trimEnd('/')}/api/v1/hyperos-catalog?type=releases")
                 if (response.status.value !in 200..299) return@withTimeoutOrNull null
@@ -57,7 +57,7 @@ class HyperOSCatalogStore(
                 Json { ignoreUnknownKeys = true }.decodeFromJsonElement(
                     ListSerializer(HyperOSRelease.serializer()),
                     items,
-                ) as? List<HyperOSRelease>
+                ).let { it as? List<HyperOSRelease> }
             }
         }.getOrNull()
         if (fetched != null) ScreenCache.put("hyperos.releases", fetched)
@@ -66,7 +66,7 @@ class HyperOSCatalogStore(
 
     suspend fun devices(): List<HyperOSDevice>? {
         val cached = ScreenCache.get<List<HyperOSDevice>>("hyperos.devices")
-        val fetched = runCatching {
+        val fetched: List<HyperOSDevice>? = runCatching {
             withTimeoutOrNull(12_000L) {
                 val response = client.get("${baseUrl.trimEnd('/')}/api/v1/hyperos-catalog?type=devices")
                 if (response.status.value !in 200..299) return@withTimeoutOrNull null
@@ -74,7 +74,7 @@ class HyperOSCatalogStore(
                 Json { ignoreUnknownKeys = true }.decodeFromJsonElement(
                     ListSerializer(HyperOSDevice.serializer()),
                     items,
-                ) as? List<HyperOSDevice>
+                ).let { it as? List<HyperOSDevice> }
             }
         }.getOrNull()
         if (fetched != null) ScreenCache.put("hyperos.devices", fetched)
