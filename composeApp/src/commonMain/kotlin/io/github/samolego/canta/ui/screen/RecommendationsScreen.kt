@@ -362,6 +362,7 @@ fun RecommendationsScreen(
      */
     shareStore: SharedPlanStore? = null,
     pickShareImage: suspend () -> ByteArray? = { null },
+    uploadShareCover: suspend (String, ByteArray) -> String? = { _, _ -> null },
     /** 分享时写进去的机型与 ROM：读的人好判断能不能照抄。 */
     shareModel: String = "",
     shareRom: String = "",

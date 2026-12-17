@@ -399,7 +399,7 @@ private fun generatedCoverBytes(
             val r = (color.red * 255).toInt().coerceIn(0, 255)
             val g = (color.green * 255).toInt().coerceIn(0, 255)
             val b = (color.blue * 255).toInt().coerceIn(0, 255)
-            val bg = 0xFFF1F2F8
+            val bg = 0xFFF1F2F8.toInt()
             val rr = (r * a + ((bg shr 16) and 255) * (255 - a)) / 255
             val gg = (g * a + ((bg shr 8) and 255) * (255 - a)) / 255
             val bb = (b * a + (bg and 255) * (255 - a)) / 255

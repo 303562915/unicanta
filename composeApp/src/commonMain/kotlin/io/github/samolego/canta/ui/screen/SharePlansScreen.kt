@@ -138,6 +138,8 @@ fun SharePlanSection(
     rom: String = "",
     /** 本机已装应用：分享时从这里挑。 */
     loadApps: suspend () -> List<AppInfo>,
+    pickImage: suspend () -> ByteArray? = { null },
+    uploadCover: suspend (String, ByteArray) -> String? = { _, _ -> null },
     /** 对应 [loadApps] 那一批应用图标（同一个 CantaHandler.loadIcons 流），按包名补回 AppInfo.icon。 */
     loadIcons: suspend () -> Map<String, ImageBitmap> = { emptyMap() },
     /** 点开一份方案：整页看清单与投票（见 [Screen.SharedPlan]）。 */
