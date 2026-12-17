@@ -31,6 +31,37 @@
   "superseded_at": null
  },
  {
+  "agrees": 0,
+  "applied": false,
+  "applied_at": null,
+  "author": "好心人",
+  "author_id": "34666828700721",
+  "created_at": "2026-12-17T03:22:24.530000Z",
+  "disagrees": 0,
+  "id": 1797477744530024,
+  "notes": {},
+  "pkg": "com.xiaomi.registration",
+  "removal": "Recommended",
+  "superseded_at": null
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "applied_at": null,
+  "author": "昔涟我爱你",
+  "author_id": "22833231252740",
+  "created_at": "2026-12-17T03:50:09.772000Z",
+  "disagrees": 0,
+  "id": 1797479409772551,
+  "notes": {
+   "en": "会增加耗电",
+   "zh": "会增加耗电"
+  },
+  "pkg": "com.miui.analytics",
+  "removal": "Advanced",
+  "superseded_at": null
+ },
+ {
   "agrees": 1,
   "applied": false,
   "applied_at": null,

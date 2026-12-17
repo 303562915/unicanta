@@ -434,9 +434,9 @@
   "yes_votes": 9
  },
  {
-  "no_votes": 3,
+  "no_votes": 4,
   "pkg": "com.android.devicelockcontroller",
-  "total_votes": 12,
+  "total_votes": 13,
   "unknown_votes": 1,
   "yes_votes": 8
  },
@@ -1233,6 +1233,13 @@
  },
  {
   "no_votes": 0,
+  "pkg": "com.autonavi.minimap",
+  "total_votes": 1,
+  "unknown_votes": 0,
+  "yes_votes": 1
+ },
+ {
+  "no_votes": 0,
   "pkg": "com.baidu.input_hihonor",
   "total_votes": 4,
   "unknown_votes": 0,
@@ -1981,9 +1988,9 @@
   "yes_votes": 5
  },
  {
-  "no_votes": 0,
+  "no_votes": 1,
   "pkg": "com.google.android.configupdater",
-  "total_votes": 10,
+  "total_votes": 11,
   "unknown_votes": 1,
   "yes_votes": 9
  },
@@ -1995,9 +2002,9 @@
   "yes_votes": 1
  },
  {
-  "no_votes": 0,
+  "no_votes": 1,
   "pkg": "com.google.android.ext.shared",
-  "total_votes": 8,
+  "total_votes": 9,
   "unknown_votes": 3,
   "yes_votes": 5
  },
@@ -2016,11 +2023,11 @@
   "yes_votes": 2
  },
  {
-  "no_votes": 12,
+  "no_votes": 11,
   "pkg": "com.google.android.gms",
   "total_votes": 29,
   "unknown_votes": 3,
-  "yes_votes": 14
+  "yes_votes": 15
  },
  {
   "no_votes": 3,
@@ -2116,8 +2123,8 @@
  {
   "no_votes": 0,
   "pkg": "com.google.android.printservice.recommendation",
-  "total_votes": 7,
-  "unknown_votes": 1,
+  "total_votes": 8,
+  "unknown_votes": 2,
   "yes_votes": 6
  },
  {
@@ -3178,11 +3185,11 @@
   "yes_votes": 17
  },
  {
-  "no_votes": 36,
+  "no_votes": 37,
   "pkg": "com.miui.analytics",
-  "total_votes": 169,
-  "unknown_votes": 25,
-  "yes_votes": 108
+  "total_votes": 173,
+  "unknown_votes": 26,
+  "yes_votes": 110
  },
  {
   "no_votes": 5,
@@ -3306,9 +3313,9 @@
  {
   "no_votes": 0,
   "pkg": "com.miui.dmregservice",
-  "total_votes": 54,
+  "total_votes": 55,
   "unknown_votes": 2,
-  "yes_votes": 52
+  "yes_votes": 53
  },
  {
   "no_votes": 13,
@@ -3341,8 +3348,8 @@
  {
   "no_votes": 4,
   "pkg": "com.miui.greenguard",
-  "total_votes": 48,
-  "unknown_votes": 2,
+  "total_votes": 49,
+  "unknown_votes": 3,
   "yes_votes": 42
  },
  {
@@ -3362,9 +3369,9 @@
  {
   "no_votes": 12,
   "pkg": "com.miui.hybrid",
-  "total_votes": 165,
+  "total_votes": 167,
   "unknown_votes": 6,
-  "yes_votes": 147
+  "yes_votes": 149
  },
  {
   "no_votes": 0,
@@ -3530,9 +3537,9 @@
  {
   "no_votes": 1,
   "pkg": "com.miui.powerinsight",
-  "total_votes": 4,
+  "total_votes": 5,
   "unknown_votes": 0,
-  "yes_votes": 3
+  "yes_votes": 4
  },
  {
   "no_votes": 0,
@@ -3628,8 +3635,8 @@
  {
   "no_votes": 11,
   "pkg": "com.miui.systemAdSolution",
-  "total_votes": 62,
-  "unknown_votes": 4,
+  "total_votes": 63,
+  "unknown_votes": 5,
   "yes_votes": 47
  },
  {
@@ -3691,9 +3698,9 @@
  {
   "no_votes": 1,
   "pkg": "com.miui.voiceassist",
-  "total_votes": 33,
+  "total_votes": 34,
   "unknown_votes": 2,
-  "yes_votes": 30
+  "yes_votes": 31
  },
  {
   "no_votes": 0,
@@ -3780,9 +3787,9 @@
   "yes_votes": 1
  },
  {
-  "no_votes": 36,
+  "no_votes": 37,
   "pkg": "com.mobiletools.systemhelper",
-  "total_votes": 422,
+  "total_votes": 423,
   "unknown_votes": 32,
   "yes_votes": 354
  },
@@ -4779,6 +4786,13 @@
   "total_votes": 7,
   "unknown_votes": 1,
   "yes_votes": 3
+ },
+ {
+  "no_votes": 1,
+  "pkg": "com.qualcomm.qti.qdma",
+  "total_votes": 1,
+  "unknown_votes": 0,
+  "yes_votes": 0
  },
  {
   "no_votes": 0,
@@ -5861,9 +5875,9 @@
  {
   "no_votes": 1,
   "pkg": "com.xiaomi.finddevice",
-  "total_votes": 6,
+  "total_votes": 7,
   "unknown_votes": 1,
-  "yes_votes": 4
+  "yes_votes": 5
  },
  {
   "no_votes": 0,
@@ -5873,9 +5887,9 @@
   "yes_votes": 1
  },
  {
-  "no_votes": 2,
+  "no_votes": 3,
   "pkg": "com.xiaomi.gamecenter.sdk.service",
-  "total_votes": 50,
+  "total_votes": 51,
   "unknown_votes": 2,
   "yes_votes": 46
  },
@@ -6036,9 +6050,9 @@
  {
   "no_votes": 4,
   "pkg": "com.xiaomi.registration",
-  "total_votes": 78,
+  "total_votes": 79,
   "unknown_votes": 10,
-  "yes_votes": 64
+  "yes_votes": 65
  },
  {
   "no_votes": 0,

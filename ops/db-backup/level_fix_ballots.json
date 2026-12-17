@@ -792,6 +792,12 @@
   "votes": 1
  },
  {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.google.android.ext.shared",
+  "votes": 1
+ },
+ {
   "choice": "unknown",
   "dimension": "impact",
   "pkg": "com.google.android.gms.location.history",
@@ -933,6 +939,12 @@
   "choice": "unknown",
   "dimension": "impact",
   "pkg": "com.miui.analytics",
+  "votes": 2
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.miui.analytics",
   "votes": 1
  },
  {
@@ -969,7 +981,7 @@
   "choice": "Recommended",
   "dimension": "level",
   "pkg": "com.miui.dmregservice",
-  "votes": 2
+  "votes": 3
  },
  {
   "choice": "yes",

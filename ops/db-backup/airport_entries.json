@@ -542,7 +542,7 @@
    "speed": "",
    "traffic": "1000GB总量"
   },
-  "disagrees": 0,
+  "disagrees": 1,
   "id": 34,
   "kind": "airport",
   "name": "渔云机场",
@@ -887,12 +887,12 @@
    "speed": "",
    "traffic": "500GB/月"
   },
-  "disagrees": 6,
+  "disagrees": 8,
   "id": 48,
   "kind": "airport",
   "name": "一元机场",
   "rating_count": 6,
-  "stars": 3.33,
+  "stars": 3,
   "summary": "",
   "url": "https://xn--4gq62f52gdss.ink/"
  },
@@ -1426,7 +1426,7 @@
   "url": "https://v2vpn.app/"
  },
  {
-  "agrees": 0,
+  "agrees": 1,
   "approved": false,
   "author": "null",
   "author_id": "19774",
