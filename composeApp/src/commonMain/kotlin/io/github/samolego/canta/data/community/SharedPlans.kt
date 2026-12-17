@@ -137,6 +137,7 @@ data class SharedPlanApp(
     /** 安装来源包名，例如 `com.android.vending`；空串表示不知道。 */
     val source: String = "",
     val url: String = "",
+    val note: String = "",
 ) {
     /** 界面上怎么叫它：有名字用名字，没有就退回包名。 */
     val label: String get() = name.ifBlank { packageName }
@@ -422,6 +423,65 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
         return id
     }
 
+    /** Create a shared collection from the editor's already-normalized app rows. */
+    suspend fun addCollection(
+        title: String,
+        summary: String,
+        apps: List<SharedPlanApp>,
+        author: String,
+        authorId: String,
+        model: String = "",
+        rom: String = "",
+        visibility: String = "public",
+        coverImage: String = "",
+    ): Long? {
+        if (title.isBlank() || apps.isEmpty()) return null
+        val token = rpc.token()
+        val body = buildJsonObject {
+            put("p_title", title)
+            put("p_summary", summary)
+            put("p_apps", buildJsonArray {
+                apps.forEachIndexed { index, app ->
+                    add(buildJsonObject {
+                        put("package", app.packageName)
+                        put("name", app.name)
+                        put("version", app.version.take(40))
+                        put("source", app.source.take(60))
+                        put("icon", if (index < SHARED_PLAN_ICON_MAX_APPS) app.icon else "")
+                        if (app.url.isNotBlank()) put("url", app.url)
+                        if (app.note.isNotBlank()) put("note", app.note.take(500))
+                    })
+                }
+            })
+            put("p_author", author)
+            put("p_author_id", authorId)
+            put("p_model", model)
+            put("p_rom", rom)
+            put("p_visibility", visibility)
+            put("p_cover_image", coverImage)
+            if (token.isNotEmpty()) put("p_token", token)
+        }.toString()
+        val text = (if (EDGE_WRITE_ENABLED) edgeWrite.postJson("/api/v1/shared-plans/add", body, token) else null)
+            ?: rpc.post("shared_plan_add", body)
+            ?: return null
+        val id = runCatching { json.parseToJsonElement(text).jsonObject["id"]?.jsonPrimitive?.longOrNull }.getOrNull()
+        if (id != null) {
+            lastList = lastList.orEmpty() + SharedPlan(
+                id = id,
+                title = title,
+                summary = summary,
+                apps = apps,
+                author = author,
+                authorId = authorId,
+                model = model,
+                rom = rom,
+                visibility = visibility,
+                coverImage = coverImage,
+            )
+        }
+        return id
+    }
+
     /**
      * 给清单 [id] 投一票「推荐」，答回来的是它现在的推荐数；没投上就是 null。
      *
@@ -459,6 +519,7 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
                         put("source", app.source)
                         put("icon", app.icon)
                         if (app.url.isNotBlank()) put("url", app.url)
+                        if (app.note.isNotBlank()) put("note", app.note.take(500))
                     })
                 }
             })

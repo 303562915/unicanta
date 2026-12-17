@@ -1731,7 +1731,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     setupGate = setupGate,
                     // 第三格「分享方案」：撮在这条底栏上（目录 / 投票 / 分享三格一件事）。
                     shareStore = sharedPlanStore,
-                    uploadShareCover = { owner, bytes -> sharedPlanStore.uploadCover(owner, bytes) },
                     shareModel = recommendModel,
                     shareRom = recommendRom,
                     loadApps = { handler.loadApps() },
@@ -1745,7 +1744,46 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     },
                     onManageSharedPlan = { id -> navController.navigate(Screen.SharedPlanEdit.routeFor(id)) },
                     onDeleteSharedPlan = { id -> sharedPlanStore.delete(id) },
+                    onCreateSharedPlan = { navController.navigate(Screen.SharedPlanCreate.route) },
                     onSharePlan = { plan -> platform.openUrl("https://303562915.github.io/unicanta/#share/${plan.id}") },
+                )
+            }
+            backPreviewComposable(route = Screen.SharedPlanCreate.route) {
+                var owner by remember { mutableStateOf("") }
+                var displayName by remember { mutableStateOf("") }
+                var model by remember { mutableStateOf("") }
+                var rom by remember { mutableStateOf("") }
+                LaunchedEffect(Unit) {
+                    val identity = DeviceIdentity.current(deps.settings)
+                    owner = identity.owner
+                    displayName = DeviceIdentity.displayName(deps.settings)
+                    handler.deviceProfile()?.let { profile ->
+                        model = profile.displayModel
+                        rom = profile.rom
+                    }
+                }
+                SharedPlanEditScreen(
+                    plan = null,
+                    store = sharedPlanStore,
+                    platform = platform,
+                    loadApps = { handler.loadApps() },
+                    loadIcons = { handler.loadIcons().toList().associate { (pkg, icon) -> pkg to icon } },
+                    pickImage = { platform.pickImage() },
+                    uploadCover = { bytes -> if (owner.isBlank()) null else sharedPlanStore.uploadCover(owner, bytes) },
+                    onBack = { navController.navigateUp() },
+                    onSavePlan = { _, title, summary, visibility, cover, apps ->
+                        owner.isNotBlank() && sharedPlanStore.addCollection(
+                            title = title,
+                            summary = summary,
+                            apps = apps,
+                            author = displayName,
+                            authorId = owner,
+                            model = model,
+                            rom = rom,
+                            visibility = visibility,
+                            coverImage = cover,
+                        ) != null
+                    },
                 )
             }
             backPreviewComposable(route = Screen.SharedPlanEdit.route) { entry ->
@@ -1776,7 +1814,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                         },
                         onBack = { navController.navigateUp() },
                         onSavePlan = { old, title, summary, visibility, cover, apps ->
-                            sharedPlanStore.update(
+                            if (old == null) false else sharedPlanStore.update(
                                 id = old.id,
                                 owner = editOwner,
                                 title = title,

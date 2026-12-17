@@ -147,6 +147,7 @@ sealed class Screen(val route: String) {
         /** 具体路由：`share/12`。 */
         fun routeFor(id: Long) = "share/$id"
     }
+    data object SharedPlanCreate : Screen("share/new")
     data object SharedPlanEdit : Screen("share/{planId}/edit") {
         fun routeFor(id: Long) = "share/$id/edit"
     }

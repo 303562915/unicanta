@@ -1,6 +1,7 @@
 package io.github.samolego.canta.ui.screen
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,18 +9,23 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -30,6 +36,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,7 +44,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.core.CantaPlatform
@@ -48,26 +58,36 @@ import io.github.samolego.canta.data.community.SharedPlanStore
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.share_add_app
 import io.github.samolego.canta.generated.resources.share_add_link
+import io.github.samolego.canta.generated.resources.share_app_note
 import io.github.samolego.canta.generated.resources.share_cover
 import io.github.samolego.canta.generated.resources.share_cover_choose
+import io.github.samolego.canta.generated.resources.share_cover_generate
+import io.github.samolego.canta.generated.resources.share_cover_generate_error
+import io.github.samolego.canta.generated.resources.share_generated_cover
+import io.github.samolego.canta.generated.resources.share_create_title
+import io.github.samolego.canta.generated.resources.share_manage_created
 import io.github.samolego.canta.generated.resources.share_field_summary
 import io.github.samolego.canta.generated.resources.share_field_title
 import io.github.samolego.canta.generated.resources.share_manage_failed
 import io.github.samolego.canta.generated.resources.share_manage_saved
 import io.github.samolego.canta.generated.resources.share_save_collection
 import io.github.samolego.canta.generated.resources.share_visibility
+import io.github.samolego.canta.generated.resources.share_apps_n
+import io.github.samolego.canta.generated.resources.share_picker_search
+import io.github.samolego.canta.generated.resources.share_picked_n
+import io.github.samolego.canta.generated.resources.share_pick_apps
 import io.github.samolego.canta.ui.component.PostImageCache
 import io.github.samolego.canta.ui.component.ScreenTopBar
-import io.github.samolego.canta.generated.resources.share_manage_edit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.decodeToImageBitmap
 import org.jetbrains.compose.resources.stringResource
 
-/** 编辑器仅由分享者打开；应用顺序即列表顺序，外链作为一个清单条目保存。 */
+/** 应用集创建/编辑页：输入标题与描述、设置封面和公开状态，再维护应用清单。 */
 @Composable
 fun SharedPlanEditScreen(
-    plan: SharedPlan,
+    plan: SharedPlan?,
     store: SharedPlanStore,
     platform: CantaPlatform,
     loadApps: suspend () -> List<AppInfo>,
@@ -75,29 +95,34 @@ fun SharedPlanEditScreen(
     pickImage: suspend () -> ByteArray?,
     uploadCover: suspend (ByteArray) -> String?,
     onBack: () -> Unit,
-    onSavePlan: suspend (SharedPlan, String, String, String, String, List<SharedPlanApp>) -> Boolean,
+    onSavePlan: suspend (SharedPlan?, String, String, String, String, List<SharedPlanApp>) -> Boolean,
 ) {
     val scope = rememberCoroutineScope()
-    var title by remember(plan.id) { mutableStateOf(plan.title) }
-    var summary by remember(plan.id) { mutableStateOf(plan.summary) }
-    var visible by remember(plan.id) { mutableStateOf(plan.visibility != "private") }
-    var cover by remember(plan.id) { mutableStateOf(plan.coverImage) }
-    var apps by remember(plan.id) { mutableStateOf(plan.apps) }
+    val isNew = plan == null
+    val key = plan?.id ?: 0L
+    var title by remember(key) { mutableStateOf(plan?.title.orEmpty()) }
+    var summary by remember(key) { mutableStateOf(plan?.summary.orEmpty()) }
+    var visible by remember(key) { mutableStateOf(plan?.visibility != "private") }
+    var cover by remember(key) { mutableStateOf(plan?.coverImage.orEmpty()) }
+    var apps by remember(key) { mutableStateOf(plan?.apps.orEmpty()) }
     var deviceApps by remember { mutableStateOf<List<AppInfo>>(emptyList()) }
     var icons by remember { mutableStateOf<Map<String, ImageBitmap>>(emptyMap()) }
     var adding by remember { mutableStateOf(false) }
+    var linkOpen by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var link by remember { mutableStateOf("") }
-    var coverBytes by remember(plan.id) { mutableStateOf<ByteArray?>(null) }
-    var uploadedCover by remember(plan.id) { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    var coverBytes by remember(key) { mutableStateOf<ByteArray?>(null) }
+    var coverBitmap by remember(key) { mutableStateOf<ImageBitmap?>(null) }
     var uploadingCover by remember { mutableStateOf(false) }
-    var coverBitmap by remember(plan.id) { mutableStateOf<ImageBitmap?>(null) }
     val failedText = stringResource(Res.string.share_manage_failed)
-    val savedText = stringResource(Res.string.share_manage_saved)
+    val coverGenerateError = stringResource(Res.string.share_cover_generate_error)
+    val coverGeneratedText = stringResource(Res.string.share_generated_cover)
+    val savedText = stringResource(if (isNew) Res.string.share_manage_created else Res.string.share_manage_saved)
 
-    androidx.compose.runtime.LaunchedEffect(cover) {
+    LaunchedEffect(cover) {
         coverBitmap = if (cover.startsWith("http://") || cover.startsWith("https://")) PostImageCache.load(cover) else null
     }
 
@@ -111,122 +136,329 @@ fun SharedPlanEditScreen(
         }
     }
 
-    Scaffold(topBar = {
-        ScreenTopBar(title = stringResource(Res.string.share_manage_edit), onNavigateBack = onBack)
-    }, bottomBar = {
-        Button(
-            onClick = {
-                if (title.isBlank()) return@Button
-                saving = true
-                error = null
-                scope.launch {
-                    if (coverBytes != null && !uploadedCover) {
-                        uploadingCover = true
-                        val uploaded = uploadCover(coverBytes!!)
-                        uploadingCover = false
-                        if (uploaded == null) {
-                            saving = false
-                            error = failedText.replace("%1\$s", store.lastError.orEmpty())
-                            return@launch
+    Scaffold(
+        topBar = {
+            ScreenTopBar(
+                title = stringResource(if (isNew) Res.string.share_create_title else Res.string.share_manage_edit),
+                onNavigateBack = onBack,
+            )
+        },
+        bottomBar = {
+            Button(
+                onClick = {
+                    if (title.isBlank()) return@Button
+                    saving = true
+                    error = null
+                    scope.launch {
+                        if (coverBytes != null) {
+                            uploadingCover = true
+                            val uploaded = uploadCover(coverBytes!!)
+                            uploadingCover = false
+                            if (uploaded == null) {
+                                saving = false
+                                error = failedText.replace("%1\$s", store.lastError.orEmpty())
+                                return@launch
+                            }
+                            cover = uploaded
                         }
-                        cover = uploaded
-                        uploadedCover = true
+                        val ok = onSavePlan(plan, title.trim(), summary.trim(), if (visible) "public" else "private", cover, apps)
+                        saving = false
+                        if (ok) {
+                            platform.showMessage(savedText)
+                            onBack()
+                        } else error = failedText.replace("%1\$s", store.lastError.orEmpty())
                     }
-                    val ok = onSavePlan(plan, title.trim(), summary.trim(), if (visible) "public" else "private", cover, apps)
-                    saving = false
-                    if (ok) {
-                        platform.showMessage(savedText)
-                        onBack()
-                    } else error = failedText.replace("%1\$s", store.lastError.orEmpty())
-                }
-            },
-            enabled = !saving && !uploadingCover && title.isNotBlank() && apps.isNotEmpty(),
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-        ) { if (saving) CircularProgressIndicator() else Text(stringResource(Res.string.share_save_collection)) }
-    }) { padding ->
+                },
+                enabled = !saving && !uploadingCover && title.isNotBlank() && (apps.isNotEmpty() || !isNew),
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+            ) {
+                if (saving || uploadingCover) CircularProgressIndicator()
+                else Text(stringResource(Res.string.share_save_collection))
+            }
+        },
+    ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item {
-                OutlinedTextField(value = title, onValueChange = { title = it.take(60) }, label = { Text(stringResource(Res.string.share_field_title)) }, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(value = summary, onValueChange = { summary = it.take(300) }, label = { Text(stringResource(Res.string.share_field_summary)) }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+            item(key = "collection-fields") {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it.take(60) },
+                    placeholder = { Text(stringResource(Res.string.share_field_title)) },
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                    singleLine = true,
+                )
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = summary,
+                    onValueChange = { summary = it.take(300) },
+                    placeholder = { Text(stringResource(Res.string.share_field_summary)) },
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                    minLines = 3,
+                )
             }
-            item {
+            item(key = "collection-cover") {
+                Text(stringResource(Res.string.share_cover), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier.size(140.dp).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        when {
+                            coverBitmap != null -> Image(coverBitmap!!, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                            coverBytes != null -> {
+                                val preview = remember(coverBytes) { runCatching { coverBytes!!.decodeToImageBitmap() }.getOrNull() }
+                                if (preview != null) Image(preview, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                else Icon(Icons.Default.PhotoLibrary, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            else -> Icon(Icons.Default.PhotoLibrary, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = {
+                            scope.launch {
+                                val bytes = pickImage() ?: return@launch
+                                val compressed = withContext(Dispatchers.Default) { platform.compressImage(bytes, 2 * 1024 * 1024) }
+                                if (compressed == null) error = failedText.replace("%1\$s", "image compression failed")
+                                else { coverBytes = compressed; error = null }
+                            }
+                        }) {
+                            Icon(Icons.Default.PhotoLibrary, null)
+                            Spacer(Modifier.height(0.dp))
+                            Text(stringResource(Res.string.share_cover_choose))
+                        }
+                        TextButton(onClick = {
+                            val generated = generatedCoverBytes(apps, deviceApps, icons)
+                            if (generated == null) {
+                                error = coverGenerateError
+                            } else {
+                                scope.launch {
+                                    val compressed = withContext(Dispatchers.Default) {
+                                        platform.compressImage(generated, 2 * 1024 * 1024)
+                                    }
+                                    if (compressed == null) {
+                                        error = failedText.replace("%1\$s", "cover compression failed")
+                                    } else {
+                                        coverBytes = compressed
+                                        error = null
+                                        platform.showMessage(coverGeneratedText)
+                                    }
+                                }
+                            }
+                        }, enabled = apps.isNotEmpty()) {
+                            Icon(Icons.Default.AutoAwesome, null)
+                            Text(stringResource(Res.string.share_cover_generate))
+                        }
+                    }
+                }
+                if (cover.isNotBlank()) Text(cover, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+            }
+            item(key = "collection-visibility") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(Res.string.share_visibility), modifier = Modifier.weight(1f))
                     Switch(checked = visible, onCheckedChange = { visible = it })
                 }
             }
-            item {
-                Text(stringResource(Res.string.share_cover), style = MaterialTheme.typography.titleSmall)
-                coverBitmap?.let { bitmap ->
-                    Image(bitmap, contentDescription = null, modifier = Modifier.fillMaxWidth().height(180.dp), contentScale = ContentScale.Crop)
-                }
-                TextButton(onClick = {
-                    scope.launch {
-                        val bytes = pickImage() ?: return@launch
-                        val compressed = withContext(Dispatchers.Default) { platform.compressImage(bytes, 2 * 1024 * 1024) }
-                        if (compressed == null) error = failedText.replace("%1\$s", "image compression failed")
-                        else {
-                            coverBytes = compressed
-                            uploadedCover = false
-                            error = null
-                        }
-                    }
-                }) { Text(stringResource(Res.string.share_cover_choose)) }
-                if (cover.isNotBlank()) Text(cover, style = MaterialTheme.typography.bodySmall, maxLines = 1)
-            }
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedTextField(value = link, onValueChange = { link = it }, modifier = Modifier.weight(1f), label = { Text(stringResource(Res.string.share_add_link)) })
+            item(key = "collection-apps-heading") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(Res.string.share_pick_apps), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
                     TextButton(onClick = {
+                        if (!loading) scope.launch {
+                            loading = true
+                            deviceApps = runCatching { loadApps() }.getOrDefault(emptyList()).filter { !it.isUninstalled }
+                            icons = runCatching { loadIcons() }.getOrDefault(emptyMap())
+                            deviceApps = deviceApps.map { app -> app.copy(icon = icons[app.packageName] ?: app.icon) }
+                            loading = false
+                            adding = true
+                            query = ""
+                        }
+                    }) {
+                        Icon(Icons.Default.Add, null)
+                        Text(stringResource(Res.string.share_add_app) + " (${apps.size})")
+                    }
+                    IconButton(onClick = { linkOpen = !linkOpen }) { Icon(Icons.Default.Link, contentDescription = stringResource(Res.string.share_add_link)) }
+                }
+                if (adding) {
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        label = { Text(stringResource(Res.string.share_picker_search)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(Res.string.share_apps_n, apps.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(Res.string.share_picked_n, apps.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                }
+                if (loading) CircularProgressIndicator()
+            }
+            if (adding) {
+                itemsIndexed(
+                    deviceApps.filter { candidate -> apps.none { it.packageName == candidate.packageName } && (query.isBlank() || candidate.name.contains(query, true) || candidate.packageName.contains(query, true)) },
+                    key = { _, app -> "available-${app.packageName}" },
+                ) { _, app ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow)
+                            .clickable {
+                                apps = apps + SharedPlanApp(
+                                    packageName = app.packageName,
+                                    name = app.name,
+                                    version = app.versionName + " (" + app.versionCode + ")",
+                                    source = app.installerPackage,
+                                    icon = icons[app.packageName]?.let { store.iconPayloadForEditor(it) }.orEmpty(),
+                                )
+                            }.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        SharedPlanAppIcon(SharedPlanApp(packageName = app.packageName, name = app.name, icon = icons[app.packageName]?.let { store.iconPayloadForEditor(it) }.orEmpty()), app.name, 36.dp)
+                        Text(app.name, modifier = Modifier.weight(1f).padding(start = 10.dp))
+                        Icon(Icons.Default.AutoAwesome, null, tint = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+            if (linkOpen) item(key = "add-link") {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedTextField(value = link, onValueChange = { link = it }, modifier = Modifier.weight(1f), placeholder = { Text("https://example.com/app") }, singleLine = true)
+                    Button(onClick = {
                         val url = link.trim()
                         if (url.startsWith("https://") || url.startsWith("http://")) {
                             apps = apps + SharedPlanApp(packageName = url, name = url.substringAfterLast('/').ifBlank { url }, version = "link", url = url)
                             link = ""
+                            linkOpen = false
                         }
-                    }) { Text("+") }
-                }
-            }
-            item {
-                TextButton(onClick = {
-                    if (!loading) scope.launch {
-                        loading = true
-                        deviceApps = runCatching { loadApps() }.getOrDefault(emptyList()).filter { !it.isUninstalled }
-                        icons = runCatching { loadIcons() }.getOrDefault(emptyMap())
-                        loading = false
-                        adding = true
+                    }, enabled = link.startsWith("http://") || link.startsWith("https://")) {
+                        Icon(Icons.Default.Add, contentDescription = null)
                     }
-                }) { Text(stringResource(Res.string.share_add_app)) }
-            }
-            if (adding) {
-                itemsIndexed(
-                    deviceApps.filter { candidate -> apps.none { it.packageName == candidate.packageName } },
-                    key = { _, app -> "available-${app.packageName}" },
-                ) { _, app ->
-                    TextButton(onClick = {
-                        apps = apps + SharedPlanApp(
-                            packageName = app.packageName,
-                            name = app.name,
-                            version = app.versionName + " (" + app.versionCode + ")",
-                            source = app.installerPackage,
-                            icon = icons[app.packageName]?.let { store.iconPayloadForEditor(it) }.orEmpty(),
-                        )
-                    }) { Text(app.name + "  +") }
                 }
             }
             itemsIndexed(apps, key = { index, app -> "edit-${app.packageName}-$index" }) { index, app ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(app.label, modifier = Modifier.weight(1f))
-                    IconButton(onClick = { move(index, -1) }, enabled = index > 0) { Icon(Icons.Default.ArrowUpward, null) }
-                    IconButton(onClick = { move(index, 1) }, enabled = index < apps.lastIndex) { Icon(Icons.Default.ArrowDownward, null) }
-                    IconButton(onClick = { apps = apps.filterIndexed { i, _ -> i != index } }) { Icon(Icons.Default.Delete, null) }
+                Column(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SharedPlanAppIcon(app, app.label, 48.dp)
+                        Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                            Text(app.label, style = MaterialTheme.typography.titleMedium)
+                            if (app.version.isNotBlank()) Text(app.version, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        IconButton(onClick = { move(index, -1) }, enabled = index > 0) { Icon(Icons.Default.ArrowUpward, null) }
+                        IconButton(onClick = { move(index, 1) }, enabled = index < apps.lastIndex) { Icon(Icons.Default.ArrowDownward, null) }
+                        IconButton(onClick = { apps = apps.filterIndexed { i, _ -> i != index } }) { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error) }
+                    }
+                    OutlinedTextField(
+                        value = app.note,
+                        onValueChange = { note -> apps = apps.toMutableList().also { it[index] = app.copy(note = note.take(500)) } },
+                        label = { Text(stringResource(Res.string.share_app_note)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 2,
+                        maxLines = 4,
+                    )
+                    Text("${app.note.length}/500", style = MaterialTheme.typography.bodySmall, modifier = Modifier.align(Alignment.End))
                 }
             }
             error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
         }
     }
+}
+
+/** 将选中的应用图标拼成封面 PNG；数据仍由现有图床上传流程处理。 */
+private fun generatedCoverBytes(
+    selected: List<SharedPlanApp>,
+    deviceApps: List<AppInfo>,
+    icons: Map<String, ImageBitmap>,
+): ByteArray? {
+    val chosen = selected.take(4)
+    if (chosen.isEmpty()) return null
+    val width = 512
+    val height = 512
+    val columns = 2
+    val rows = 2
+    val cellWidth = width / columns
+    val cellHeight = height / rows
+    val pixels = IntArray(width * height) { 0xFFF1F2F8.toInt() }
+    chosen.forEachIndexed { index, entry ->
+        val bitmap = icons[entry.packageName] ?: deviceApps.firstOrNull { it.packageName == entry.packageName }?.icon
+        val iconPixels = bitmap?.toPixelMap()
+        val decodedIcon = entry.decodedIcon
+        val left = (index % columns) * cellWidth
+        val top = (index / columns) * cellHeight
+        for (y in 0 until cellHeight) for (x in 0 until cellWidth) {
+            val sx = (x * (decodedIcon?.side ?: bitmap?.width ?: 1) / cellWidth).coerceIn(0, (decodedIcon?.side ?: bitmap?.width ?: 1) - 1)
+            val sy = (y * (decodedIcon?.side ?: bitmap?.height ?: 1) / cellHeight).coerceIn(0, (decodedIcon?.side ?: bitmap?.height ?: 1) - 1)
+            val color = when {
+                decodedIcon != null -> Color(decodedIcon.pixels[sy * decodedIcon.side + sx])
+                iconPixels != null && bitmap != null -> iconPixels[sx, sy]
+                else -> Color(0xFFE0E4F0)
+            }
+            val a = (color.alpha * 255).toInt().coerceIn(0, 255)
+            val r = (color.red * 255).toInt().coerceIn(0, 255)
+            val g = (color.green * 255).toInt().coerceIn(0, 255)
+            val b = (color.blue * 255).toInt().coerceIn(0, 255)
+            val bg = 0xFFF1F2F8
+            val rr = (r * a + ((bg shr 16) and 255) * (255 - a)) / 255
+            val gg = (g * a + ((bg shr 8) and 255) * (255 - a)) / 255
+            val bb = (b * a + (bg and 255) * (255 - a)) / 255
+            pixels[(top + y) * width + left + x] = (0xFF shl 24) or (rr shl 16) or (gg shl 8) or bb
+        }
+    }
+    return encodePngRgba(width, height, pixels)
+}
+
+/** PNG encoder for the small generated cover; rows use zlib stored blocks, avoiding another dependency. */
+private fun encodePngRgba(width: Int, height: Int, argb: IntArray): ByteArray {
+    val raw = ByteArray(height * (1 + width * 4))
+    var p = 0
+    for (y in 0 until height) {
+        raw[p++] = 0
+        for (x in 0 until width) {
+            val color = argb[y * width + x]
+            raw[p++] = (color shr 16).toByte()
+            raw[p++] = (color shr 8).toByte()
+            raw[p++] = color.toByte()
+            raw[p++] = (color ushr 24).toByte()
+        }
+    }
+    val z = ArrayList<Byte>(raw.size + raw.size / 65535 * 5 + 8)
+    z.add(0x78.toByte()); z.add(0x01.toByte())
+    var offset = 0
+    while (offset < raw.size) {
+        val count = minOf(65535, raw.size - offset)
+        z.add((if (offset + count == raw.size) 1 else 0).toByte())
+        z.add(count.toByte()); z.add((count shr 8).toByte())
+        val inverse = count.inv() and 0xFFFF
+        z.add(inverse.toByte()); z.add((inverse shr 8).toByte())
+        repeat(count) { z.add(raw[offset + it]) }
+        offset += count
+    }
+    var a = 1L; var b = 0L
+    raw.forEach { byte -> a = (a + (byte.toInt() and 255)) % 65521; b = (b + a) % 65521 }
+    val adler = (b shl 16) or a
+    for (shift in listOf(24, 16, 8, 0)) z.add((adler shr shift).toByte())
+    val output = ArrayList<Byte>()
+    fun writeInt(value: Int) { output.add((value ushr 24).toByte()); output.add((value ushr 16).toByte()); output.add((value ushr 8).toByte()); output.add(value.toByte()) }
+    fun chunk(type: String, data: List<Byte>) {
+        writeInt(data.size)
+        val crcData = ArrayList<Byte>(type.length + data.size)
+        type.encodeToByteArray().forEach { crcData.add(it) }
+        crcData.addAll(data)
+        crcData.forEach { output.add(it) }
+        var crc = 0xFFFFFFFF.toInt()
+        crcData.forEach { byte ->
+            crc = crc xor (byte.toInt() and 255)
+            repeat(8) { crc = if (crc and 1 != 0) (crc ushr 1) xor 0xEDB88320.toInt() else crc ushr 1 }
+        }
+        writeInt(crc.inv())
+    }
+    output.addAll(byteArrayOf(137.toByte(), 80, 78, 71, 13, 10, 26, 10).map { it })
+    val ihdr = ArrayList<Byte>()
+    fun appendInt(target: MutableList<Byte>, value: Int) { target.add((value ushr 24).toByte()); target.add((value ushr 16).toByte()); target.add((value ushr 8).toByte()); target.add(value.toByte()) }
+    appendInt(ihdr, width); appendInt(ihdr, height)
+    ihdr.addAll(listOf(8, 6, 0, 0, 0).map { it.toByte() })
+    chunk("IHDR", ihdr); chunk("IDAT", z); chunk("IEND", emptyList())
+    return output.toByteArray()
 }

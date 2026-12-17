@@ -401,6 +401,7 @@ function cleanApps(rawApps) {
       source: text(entry.source, MAX_APP_SOURCE_LENGTH),
       icon,
       url: text(entry.url, MAX_URL_LENGTH),
+      note: text(entry.note, 500),
     });
   }
   return { value: items };

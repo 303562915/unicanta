@@ -492,6 +492,20 @@ describe("shared-plan-write add (shared_plan_add)", () => {
     expect(stored[2].version).toBe("");
   });
 
+  it("preserves an optional per-app note and caps it at 500 characters", async () => {
+    const env = makeEnv(new FakeD1());
+    await call(env, ADD_PATH, {
+      token: TOKEN,
+      body: addBody({ p_apps: [
+        { package: "com.note", name: "Note", note: "  sample note  " },
+        { package: "com.long-note", name: "Long", note: "x".repeat(700) },
+      ] }),
+    });
+    const stored = JSON.parse([...env.DB.plans.values()][0].apps_json);
+    expect(stored[0].note).toBe("sample note");
+    expect(Array.from(stored[1].note)).toHaveLength(500);
+  });
+
   it("keeps the installer source per app as the raw package name, and empties it when absent", async () => {
     const env = makeEnv(new FakeD1());
     await call(env, ADD_PATH, {

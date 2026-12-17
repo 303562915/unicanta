@@ -361,7 +361,6 @@ fun RecommendationsScreen(
      * 第三格「应用集」的数据层。null 时仍画空态（老后端 / 桌面测试）。
      */
     shareStore: SharedPlanStore? = null,
-    uploadShareCover: suspend (String, ByteArray) -> String? = { _, _ -> null },
     /** 分享时写进去的机型与 ROM：读的人好判断能不能照抄。 */
     shareModel: String = "",
     shareRom: String = "",
@@ -377,6 +376,8 @@ fun RecommendationsScreen(
     onManageSharedPlan: (Long) -> Unit = {},
     /** 删除自己的一份应用集。 */
     onDeleteSharedPlan: suspend (Long) -> Boolean = { false },
+    /** 新建一份推荐分享集。 */
+    onCreateSharedPlan: () -> Unit = {},
     onSharePlan: (SharedPlan) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
@@ -784,7 +785,7 @@ fun RecommendationsScreen(
                     SharePlanSection(
                         store = store,
                         platform = platform,
-                        uploadCover = uploadShareCover,
+                        pickImage = { platform.pickImage() },
                         author = author,
                         authorId = authorId,
                         model = shareModel,
@@ -795,6 +796,7 @@ fun RecommendationsScreen(
                         canManagePlan = canManageSharedPlan,
                         onManagePlan = onManageSharedPlan,
                         onDeletePlan = onDeleteSharedPlan,
+                        onCreatePlan = onCreateSharedPlan,
                         mineOnly = mySharedPlans,
                         onMineOnlyChange = { mySharedPlans = it },
                         onSharePlan = onSharePlan,
