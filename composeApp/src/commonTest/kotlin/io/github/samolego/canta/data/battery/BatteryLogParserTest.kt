@@ -156,8 +156,10 @@ class BatteryLogParserTest {
     fun missingOptionalHardwareFieldsStayEmpty() {
         val parser = BatteryLogParser()
         sample.filterNot {
-            it.startsWith("[ro.product.marketname]") || it.startsWith("Screen size:") ||
-                it.startsWith("Physical memory:") || it.startsWith("Storage:") || it.startsWith("Storage wear:")
+            it.startsWith("[ro.product.marketname]") || it.startsWith("DUMP OF SERVICE android.hardware.display") ||
+                it.startsWith("Screen:") || it == "DUMP OF SERVICE meminfo:" || it.startsWith("Physical memory:") ||
+                it == "DUMP OF SERVICE android.os.storage.IStorageManager/default:" || it.startsWith("Storage:") ||
+                it.startsWith("Storage wear:")
         }.forEach(parser::feed)
         val row = parser.finish()
         assertEquals("", row?.market_name)
