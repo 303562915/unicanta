@@ -483,7 +483,7 @@
   "url": "https://sec.webitz.net/"
  },
  {
-  "agrees": 5,
+  "agrees": 10,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -1581,8 +1581,8 @@
   "id": 83,
   "kind": "airport",
   "name": "良心云",
-  "rating_count": 0,
-  "stars": null,
+  "rating_count": 1,
+  "stars": 5,
   "summary": "主打大流量低价套餐，月付 2 元起。",
   "url": "https://xn--9kqz23b19z.com/"
  },

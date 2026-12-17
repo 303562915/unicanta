@@ -184,9 +184,9 @@
  {
   "no_votes": 33,
   "pkg": "com.android.adservices.api",
-  "total_votes": 146,
+  "total_votes": 147,
   "unknown_votes": 21,
-  "yes_votes": 92
+  "yes_votes": 93
  },
  {
   "no_votes": 0,
@@ -429,8 +429,8 @@
  {
   "no_votes": 2,
   "pkg": "com.android.devicediagnostics",
-  "total_votes": 11,
-  "unknown_votes": 0,
+  "total_votes": 12,
+  "unknown_votes": 1,
   "yes_votes": 9
  },
  {
@@ -798,9 +798,9 @@
   "yes_votes": 3
  },
  {
-  "no_votes": 55,
+  "no_votes": 56,
   "pkg": "com.android.packageinstaller",
-  "total_votes": 140,
+  "total_votes": 141,
   "unknown_votes": 10,
   "yes_votes": 75
  },
@@ -1115,9 +1115,9 @@
  {
   "no_votes": 1,
   "pkg": "com.android.systemui.overlay.miui",
-  "total_votes": 18,
+  "total_votes": 19,
   "unknown_votes": 2,
-  "yes_votes": 15
+  "yes_votes": 16
  },
  {
   "no_votes": 0,
@@ -1136,8 +1136,8 @@
  {
   "no_votes": 6,
   "pkg": "com.android.thememanager",
-  "total_votes": 10,
-  "unknown_votes": 2,
+  "total_votes": 11,
+  "unknown_votes": 3,
   "yes_votes": 2
  },
  {
@@ -1381,9 +1381,9 @@
  {
   "no_votes": 1,
   "pkg": "com.coloros.accessibilityassistant",
-  "total_votes": 5,
+  "total_votes": 6,
   "unknown_votes": 0,
-  "yes_votes": 4
+  "yes_votes": 5
  },
  {
   "no_votes": 0,
@@ -2850,6 +2850,13 @@
  },
  {
   "no_votes": 0,
+  "pkg": "com.huawei.synergy",
+  "total_votes": 1,
+  "unknown_votes": 1,
+  "yes_votes": 0
+ },
+ {
+  "no_votes": 0,
   "pkg": "com.huawei.systemmanager",
   "total_votes": 2,
   "unknown_votes": 0,
@@ -3173,8 +3180,8 @@
  {
   "no_votes": 36,
   "pkg": "com.miui.analytics",
-  "total_votes": 168,
-  "unknown_votes": 24,
+  "total_votes": 169,
+  "unknown_votes": 25,
   "yes_votes": 108
  },
  {
@@ -3243,9 +3250,16 @@
  {
   "no_votes": 2,
   "pkg": "com.miui.cloudbackup",
-  "total_votes": 10,
-  "unknown_votes": 0,
+  "total_votes": 11,
+  "unknown_votes": 1,
   "yes_votes": 8
+ },
+ {
+  "no_votes": 0,
+  "pkg": "com.miui.cloudconfig",
+  "total_votes": 1,
+  "unknown_votes": 1,
+  "yes_votes": 0
  },
  {
   "no_votes": 10,
@@ -3257,8 +3271,8 @@
  {
   "no_votes": 18,
   "pkg": "com.miui.contentcatcher",
-  "total_votes": 28,
-  "unknown_votes": 0,
+  "total_votes": 29,
+  "unknown_votes": 1,
   "yes_votes": 10
  },
  {
@@ -3712,8 +3726,8 @@
  {
   "no_votes": 0,
   "pkg": "com.miui.vsimcore",
-  "total_votes": 6,
-  "unknown_votes": 0,
+  "total_votes": 7,
+  "unknown_votes": 1,
   "yes_votes": 6
  },
  {
@@ -3733,8 +3747,8 @@
  {
   "no_votes": 0,
   "pkg": "com.miui.wmsvc",
-  "total_votes": 9,
-  "unknown_votes": 1,
+  "total_votes": 10,
+  "unknown_votes": 2,
   "yes_votes": 8
  },
  {
@@ -3768,9 +3782,9 @@
  {
   "no_votes": 36,
   "pkg": "com.mobiletools.systemhelper",
-  "total_votes": 420,
+  "total_votes": 422,
   "unknown_votes": 32,
-  "yes_votes": 352
+  "yes_votes": 354
  },
  {
   "no_votes": 0,
@@ -4692,8 +4706,8 @@
  {
   "no_votes": 0,
   "pkg": "com.qualcomm.qti.autoregistration",
-  "total_votes": 1,
-  "unknown_votes": 0,
+  "total_votes": 2,
+  "unknown_votes": 1,
   "yes_votes": 1
  },
  {
@@ -5383,6 +5397,13 @@
   "yes_votes": 0
  },
  {
+  "no_votes": 0,
+  "pkg": "com.vivo.game",
+  "total_votes": 1,
+  "unknown_votes": 0,
+  "yes_votes": 1
+ },
+ {
   "no_votes": 1,
   "pkg": "com.vivo.gamecube",
   "total_votes": 1,
@@ -5441,9 +5462,9 @@
  {
   "no_votes": 2,
   "pkg": "com.vivo.hybrid",
-  "total_votes": 13,
+  "total_votes": 15,
   "unknown_votes": 0,
-  "yes_votes": 11
+  "yes_votes": 13
  },
  {
   "no_votes": 0,
@@ -5854,8 +5875,8 @@
  {
   "no_votes": 2,
   "pkg": "com.xiaomi.gamecenter.sdk.service",
-  "total_votes": 49,
-  "unknown_votes": 1,
+  "total_votes": 50,
+  "unknown_votes": 2,
   "yes_votes": 46
  },
  {
@@ -5880,9 +5901,9 @@
   "yes_votes": 3
  },
  {
-  "no_votes": 8,
+  "no_votes": 9,
   "pkg": "com.xiaomi.joyose",
-  "total_votes": 30,
+  "total_votes": 31,
   "unknown_votes": 5,
   "yes_votes": 17
  },
@@ -5943,11 +5964,11 @@
   "yes_votes": 3
  },
  {
-  "no_votes": 3,
+  "no_votes": 2,
   "pkg": "com.xiaomi.migameservice",
   "total_votes": 37,
   "unknown_votes": 3,
-  "yes_votes": 31
+  "yes_votes": 32
  },
  {
   "no_votes": 2,
