@@ -18,6 +18,7 @@ import { dirname, resolve } from "node:path";
 
 import worker from "../src/index.js";
 import { hmacFingerprint } from "../src/identity.js";
+import { splitStatements } from "./sql-statements.mjs";
 
 const SYNC_SECRET = "fixture-sync-secret-with-more-than-32-characters";
 const HMAC_SECRET = "fixture-identity-hmac-secret-at-least-32-chars";
@@ -115,16 +116,6 @@ class SqliteD1 {
   /** 直连真相库：验收断言要数组，而不是 D1 的 `{results}` 形状。 */
   rawAll(sql, ...params) { return this.db.prepare(sql).all(...params); }
   rawOne(sql, ...params) { return this.db.prepare(sql).get(...params) ?? null; }
-}
-
-function splitStatements(sql) {
-  return sql
-    .split(/\r?\n/)
-    .filter((line) => !/^\s*--/.test(line))
-    .join("\n")
-    .split(";")
-    .map((s) => s.trim())
-    .filter((s) => s.length > 0);
 }
 
 function applyMigrations(db) {
@@ -768,6 +759,43 @@ async function main() {
         JSON.stringify(ledger.json?.[0] ?? null).slice(0, 120));
       const ledgerAnon = await send(env, "/api/v1/point-ledger", { method: "POST", body: {} });
       check("积分明细：无 token → 401（账本行不去猜）", ledgerAnon.status === 401, `status=${ledgerAnon.status}`);
+
+      // 兑换失败补偿（真 SQLite）：卖家入账被拒 → 退款 + 订单标 refunded + 码放回 + 库存 / sold 复原。
+      // 用临时 TRIGGER 让 `sold` 流水写不进去，验证带 NOT EXISTS 闸的退款语句与补偿顺序在真引擎上成立。
+      const failOffer = await send(env, "/api/v1/point-offers/publish", {
+        method: "POST", token: TOKEN,
+        body: { p_title: "probe fail offer", p_detail: "", p_price: 5, p_codes: "FAIL-CODE-1", p_kind: "other" },
+      });
+      const failOfferId = failOffer.json?.id ?? null;
+      if (failOfferId !== null) {
+        db.rawAll(
+          "INSERT INTO points_ledger (user_id, delta, reason, ref, created_at) VALUES (?, 20, 'grant', 'probe:fail-buyer', ?)",
+          buyerId, "2026-12-16T00:00:00.000000Z",
+        );
+        db.exec("CREATE TRIGGER probe_reject_sold BEFORE INSERT ON points_ledger WHEN NEW.reason = 'sold' BEGIN SELECT RAISE(ABORT, 'probe sold failure'); END");
+        const beforeFailBalance = db.rawOne("select coalesce(sum(delta), 0) as balance from points_ledger where user_id = ?", buyerId);
+        const failedRedeem = await send(env, "/api/v1/point-offers/redeem", { method: "POST", token: buyerToken, body: { p_offer_id: failOfferId } });
+        db.exec("DROP TRIGGER probe_reject_sold");
+        const afterFailBalance = db.rawOne("select coalesce(sum(delta), 0) as balance from points_ledger where user_id = ?", buyerId);
+        const failedOrder = db.rawOne("select status, source_key from point_orders where offer_id = ?", failOfferId);
+        const failedOfferRow = db.rawOne("select stock, sold from point_offers where id = ?", failOfferId);
+        const failedCodeRow = db.rawOne("select claimed_by, claimed_at from point_offer_codes where offer_id = ?", failOfferId);
+        const failedRefunds = db.rawOne(
+          "select count(*) as n from points_ledger where reason = 'refund' and ref = ?",
+          failedOrder?.source_key ?? "",
+        );
+        check("兑换失败补偿：卖家入账被拒 → 503 且买家余额复原",
+          failedRedeem.status === 503 && Number(beforeFailBalance?.balance) === Number(afterFailBalance?.balance),
+          `status=${failedRedeem.status} before=${beforeFailBalance?.balance} after=${afterFailBalance?.balance}`);
+        check("兑换失败补偿：订单标 refunded、退款流水一行、码放回、库存与 sold 复原",
+          failedOrder?.status === "refunded" && Number(failedRefunds?.n) === 1
+            && failedCodeRow?.claimed_by === null && failedCodeRow?.claimed_at === null
+            && Number(failedOfferRow?.stock) === 1 && Number(failedOfferRow?.sold) === 0,
+          JSON.stringify({
+            order: failedOrder ?? null, refunds: failedRefunds?.n,
+            code: failedCodeRow ?? null, offer: failedOfferRow ?? null,
+          }));
+      }
     }
   }
   // ---------- 提交口（0023）：提交 → 读回 → 投票 ----------

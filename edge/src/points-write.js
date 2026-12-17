@@ -208,6 +208,14 @@ const ORDER_INSERT_SQL = `
 const ORDER_REFUND_SQL = `
   UPDATE point_orders SET status = 'refunded' WHERE id = ? AND status = 'completed'
 `;
+// 标退款时 changes = 0：查一次当前状态，已经 refunded 也算成功（补偿幂等）。
+const ORDER_STATUS_SQL = `SELECT status FROM point_orders WHERE id = ? LIMIT 1`;
+// 写订单/领码/扣分的回包丢了时的找回：按本请求自己带的键找，不靠「没收到回包 = 没写成」。
+const ORDER_RECOVER_SQL = `
+  SELECT id, status FROM point_orders
+   WHERE source = 'edge' AND source_key = ?
+   LIMIT 1
+`;
 
 // 兑换三条语句的顺序与理由见 redeemOffer()。
 const CODE_CLAIM_SQL = `
@@ -217,6 +225,12 @@ const CODE_CLAIM_SQL = `
                 WHERE offer_id = ? AND claimed_by IS NULL
                 ORDER BY id LIMIT 1)
   RETURNING id, code
+`;
+// 领码回包丢了：本次请求的 claimed_by + claimed_at 找回那一行，避免码永远停在「已领未付」。
+const CODE_CLAIM_RECOVER_SQL = `
+  SELECT id, code FROM point_offer_codes
+   WHERE offer_id = ? AND claimed_by = ? AND claimed_at = ?
+   ORDER BY id LIMIT 1
 `;
 const CODE_RELEASE_SQL = `
   UPDATE point_offer_codes SET claimed_by = NULL, claimed_at = NULL
@@ -232,9 +246,28 @@ const LEDGER_DEBIT_SQL = `
    WHERE (SELECT coalesce(sum(delta), 0) FROM points_ledger WHERE user_id = ?) >= ?
   RETURNING id
 `;
+// 扣分回包丢了：按本次请求的 ref + created_at 找回那一笔还没挂订单的 redeem 流水。
+// 不挂订单的约束避免同毫秒两笔同价成交时误拿上一笔的流水 id。
+const DEBIT_RECOVER_SQL = `
+  SELECT id FROM points_ledger
+   WHERE user_id = ? AND reason = 'redeem' AND ref = ? AND created_at = ?
+     AND NOT EXISTS (
+       SELECT 1 FROM point_orders WHERE ledger_id = points_ledger.id AND ledger_id > 0
+     )
+   ORDER BY id LIMIT 1
+`;
+// 卖家入账与退款都按 (reason, ref) 幂等：同一次成交/退款重复补偿只落一行。
+// 不改表、不加唯一索引（D1 无事务，写语句自身的 NOT EXISTS 当闸）。
 const LEDGER_CREDIT_SQL = `
   INSERT INTO points_ledger (user_id, delta, reason, ref, created_at)
-  VALUES (?, ?, ?, ?, ?)
+  SELECT ?, ?, ?, ?, ?
+   WHERE NOT EXISTS (SELECT 1 FROM points_ledger WHERE reason = ? AND ref = ?)
+`;
+// 查某一笔「卖家已入账 / 已退款」是否真的落了账（用于写回包丢失后的判定）。
+const LEDGER_ROW_EXISTS_SQL = `
+  SELECT 1 AS found FROM points_ledger
+   WHERE user_id = ? AND reason = ? AND ref = ?
+   LIMIT 1
 `;
 const OFFER_STOCK_SQL = `
   UPDATE point_offers SET stock = stock - 1, sold = sold + 1, updated_at = ?
@@ -834,7 +867,14 @@ async function publishOffer(env, identity, parsed, now) {
  */
 async function redeemOffer(env, identity, parsed, now) {
   const buyer = identity.userId;
-  const offer = await baselineFirst(env, OFFER_ROW_SQL, [parsed.offerId]);
+  // 商品行 / 余额读失败是服务不可用，不能当成「这件商品不在了」「积分不够」这种业务拒绝。
+  let offer;
+  try {
+    offer = await env.DB.prepare(OFFER_ROW_SQL).bind(parsed.offerId).first();
+  } catch (error) {
+    logPointsFailure("redeem_offer_read_failed", { offerId: parsed.offerId }, error);
+    return failure(503, "write_failed", "兑换没写成，稍后再试");
+  }
   if (!offer) return refusal({ error: "这件商品不在了", balance: 0 });
   if (Number(offer.active ?? 0) !== 1) return refusal({ error: "这件商品已经下架" });
   if (String(offer.seller_id ?? "") === buyer) return refusal({ error: "自己挂的东西不用兑" });
@@ -856,7 +896,13 @@ async function redeemOffer(env, identity, parsed, now) {
   if (!hasPool && giveaway === "") return refusal({ error: "码已经发完了" });
 
   // 这一步的余额只用来拼「还差 N 分」那句话，不当判断依据（真正的判断在下面那条带条件的 INSERT）。
-  const wallet = await baselineFirst(env, BALANCE_SQL, [buyer]);
+  let wallet;
+  try {
+    wallet = await env.DB.prepare(BALANCE_SQL).bind(buyer).first();
+  } catch (error) {
+    logPointsFailure("redeem_balance_read_failed", { offerId: parsed.offerId }, error);
+    return failure(503, "write_failed", "兑换没写成，稍后再试");
+  }
   const before = Number(wallet?.balance ?? 0);
   if (before < price) {
     return refusal({ error: `积分不够：还差 ${price - before} 分`, balance: before });
@@ -866,22 +912,40 @@ async function redeemOffer(env, identity, parsed, now) {
   let claimed = null;
   /** 交付式商品已经占下一份库存：失败路径要放回去（有码池那一支放回的是码）。 */
   let reserved = false;
+  /** 本次请求真的扣过库存（含交付式占位 / 码池成交后的扣减）：补偿时只放回一次。 */
+  let stockDecremented = false;
   if (hasPool) {
     try {
       const result = await env.DB.prepare(CODE_CLAIM_SQL).bind(buyer, claimedAt, parsed.offerId).all();
       claimed = result?.results?.[0] ?? null;
-    } catch {
-      return failure(503, "write_failed", "兑换没写成，稍后再试");
+    } catch (error) {
+      // 写成功但回包丢了：按本次 claimed_by + claimed_at 找回，别把码留在「已领未付」。
+      try {
+        claimed = await env.DB.prepare(CODE_CLAIM_RECOVER_SQL)
+          .bind(parsed.offerId, buyer, claimedAt)
+          .first();
+      } catch {
+        claimed = null;
+      }
+      if (claimed) {
+        logPointsFailure("redeem_claim_recovered", { offerId: parsed.offerId, codeId: Number(claimed.id ?? 0) }, error);
+      } else {
+        logPointsFailure("redeem_claim_failed", { offerId: parsed.offerId }, error);
+        return failure(503, "write_failed", "兑换没写成，稍后再试");
+      }
     }
     if (!claimed) return refusal({ error: "码已经发完了", balance: before });
   } else {
     try {
       const stocked = await env.DB.prepare(OFFER_STOCK_SQL).bind(claimedAt, parsed.offerId).run();
       if (Number(stocked?.meta?.changes ?? 0) !== 1) return refusal({ error: "卖完了", balance: before });
-    } catch {
+    } catch (error) {
+      // 扣库存的回包丢了无法区分是否已生效：记一条线索，交给对账（stock/sold 与账本笔数比对）。
+      logPointsFailure("redeem_reserve_unknown", { offerId: parsed.offerId }, error);
       return failure(503, "write_failed", "兑换没写成，稍后再试");
     }
     reserved = true;
+    stockDecremented = true;
   }
 
   const codeId = claimed ? Number(claimed.id) : 0;
@@ -895,28 +959,35 @@ async function redeemOffer(env, identity, parsed, now) {
       .bind(buyer, -price, ref, claimedAt, buyer, price)
       .all();
     debitId = Number(debit?.results?.[0]?.id ?? 0);
-  } catch {
-    debitId = 0;
-  }
-  const debited = debitId > 0;
-
-  if (!debited) {
-    // 余额在占位与扣分之间被别处花掉了（同一件商品的两次并发兑换）：把占下的东西放回去，分不动。
-    if (reserved) {
-      await restoreStock(env, parsed.offerId, Date.now());
-    } else {
-      await releaseCode(env, codeId, buyer);
+  } catch (error) {
+    // 扣分写成功但回包丢了：找回本次请求那一笔，不能当成「没扣」把码 / 库存直接放回去。
+    try {
+      const recovered = await env.DB.prepare(DEBIT_RECOVER_SQL)
+        .bind(buyer, ref, claimedAt)
+        .first();
+      debitId = Number(recovered?.id ?? 0);
+    } catch {
+      debitId = 0;
     }
+    if (debitId > 0) {
+      logPointsFailure("redeem_debit_recovered", { offerId: parsed.offerId, codeId, debitId }, error);
+    } else {
+      logPointsFailure("redeem_debit_failed", { offerId: parsed.offerId, codeId }, error);
+    }
+  }
+
+  if (!(debitId > 0)) {
+    // 余额在占位与扣分之间被花掉了（同一件商品的两次并发兑换），或者扣分没写成：把占下的东西放回去，分不动。
+    if (stockDecremented) await restoreStock(env, parsed.offerId, Date.now(), { orderId: 0, offerId: parsed.offerId });
+    if (hasPool) await releaseCode(env, codeId, buyer, { offerId: parsed.offerId });
     const latest = await baselineFirst(env, BALANCE_SQL, [buyer]);
     const balance = Number(latest?.balance ?? 0);
-    return refusal({ error: `积分不够：还差 ${Math.max(price - balance, 0)} 分`, balance });
+    // 余额还够却一个 id 都没拿到：是扣分写失败，不是「积分不够」。
+    if (balance < price) return refusal({ error: `积分不够：还差 ${price - balance} 分`, balance });
+    return failure(503, "write_failed", "兑换没写成，稍后再试");
   }
 
-  // 扣分成功后立刻固化订单快照（0055）。顺序放在「给卖家记账 / 最终扣库存」之前：
-  //   * 这一步行之前，后面任何一步失败都只涉及买家退款与放回码 / 库存，卖家还没收钱；
-  //   * 订单写失败就完整回滚买家扣分与占位，返回 503 —— 不把「付了分却没有订单」的成功路径留下来。
-  // `source_key`：码池成交用 `code:<码行 id>`（码只能被领一次）；交付式成交用 `ledger:<扣分流 id>`
-  // （同一毫秒两笔同价同商品的成交也不会撞键）。
+  // 扣分成功后立刻固化订单快照（0055）。
   const sourceKey = hasPool ? `code:${codeId}` : `ledger:${debitId}`;
   let orderId = 0;
   try {
@@ -928,44 +999,71 @@ async function redeemOffer(env, identity, parsed, now) {
       .all();
     orderId = Number(inserted?.results?.[0]?.id ?? 0);
     if (!orderId) throw new Error("order insert failed");
-  } catch {
-    await refundRedeem(env, { buyer, price, ref, now: Date.now() });
-    if (reserved) {
-      await restoreStock(env, parsed.offerId, Date.now());
-    } else {
-      await releaseCode(env, codeId, buyer);
+  } catch (error) {
+    // 订单写成功但回包丢了：按 (source, source_key) 找回已完成的那一行继续 —— 不能退款 + 放回码 /
+    // 库存，那样会留下「completed 订单 + 退款」还允许别人再拿同一个码。
+    let recovered = null;
+    try {
+      recovered = await env.DB.prepare(ORDER_RECOVER_SQL).bind(sourceKey).first();
+    } catch {
+      recovered = null;
     }
-    return failure(503, "write_failed", "兑换没写成，分已经退回");
+    if (recovered && Number(recovered.id ?? 0) > 0 && String(recovered.status ?? "") === "completed") {
+      orderId = Number(recovered.id);
+      logPointsFailure("redeem_order_recovered", { offerId: parsed.offerId, orderId }, error);
+    } else {
+      logPointsFailure("redeem_order_failed", { offerId: parsed.offerId, codeId, debitId }, error);
+      const settled = await compensateRedeem(env, {
+        buyer, price, ref, orderId: 0, offerId: parsed.offerId, codeId, hasPool, stockDecremented,
+      });
+      return failure(503, "write_failed", settled ? "兑换没写成，分已经退回" : "兑换异常，稍后再试");
+    }
   }
 
-  // 到这里钱已经动了。后面任何一步失败都要退：退款流水 + 把码/那一份库存放回去 + 订单标退款。
+  // 到这里钱已经动了。后面任何一步失败都要退：退款流水（幂等）+ 把码/那一份库存放回去 + 订单标退款。
   try {
     // **顺序是有意的：先扣库存，再把钱给卖家。**
     //
     // 反过来的话有一条会凭空造分的路径：卖家先 +price，然后扣库存失败（并发买走最后一件）→
     // 走到下面的退款分支，那里只把买家的钱退回，**没有人把卖家那笔收回来** → 账本上平白多出 price 分。
-    // 连退款也救不了，因为 `refundRedeem` 只认买家。
     // 换成先扣库存：库存这步失败时卖家还没被记账，退款 + 放回码就把两边都还原了。
     // 交付式商品在领码那一步已经占过库存了（`reserved`），这里不再扣第二次。
     if (!reserved) {
       const stocked = await env.DB.prepare(OFFER_STOCK_SQL).bind(claimedAt, parsed.offerId).run();
       if (Number(stocked?.meta?.changes ?? 0) !== 1) throw new Error("stock race");
+      // 码池这一支的库存在这里才真正扣掉；补偿时要一起放回（旧代码只在 reserved 分支放回，
+      // 码池成交后的失败会漏掉这 1 份库存）。
+      stockDecremented = true;
     }
     // 卖家拿全款：这套积分只在用户之间转，平台不抽成（原函数同一句注释）。
+    // (reason, ref) 幂等：同一笔成交只给卖家记一次 `sold`。
     if (sellerId !== "" && sellerId !== buyer) {
-      await env.DB.prepare(LEDGER_CREDIT_SQL)
-        .bind(sellerId, price, "sold", ref, claimedAt)
+      const credited = await env.DB.prepare(LEDGER_CREDIT_SQL)
+        .bind(sellerId, price, "sold", ref, claimedAt, "sold", ref)
         .run();
+      if (Number(credited?.meta?.changes ?? 0) !== 1) throw new Error("seller credit not applied");
     }
-  } catch {
-    await markOrderRefunded(env, orderId);
-    await refundRedeem(env, { buyer, price, ref, now: Date.now() });
-    if (reserved) {
-      await restoreStock(env, parsed.offerId, Date.now());
-    } else {
-      await releaseCode(env, codeId, buyer);
+  } catch (error) {
+    // 卖家那一笔可能已经落账（写成功但回包丢了）。落了就说明成交完整，按成功返回；否则会
+    // 「卖家拿了钱 + 买家又退款」凭空造分。
+    let sellerCredited = false;
+    if (sellerId !== "" && sellerId !== buyer) {
+      try {
+        sellerCredited = Boolean(await env.DB.prepare(LEDGER_ROW_EXISTS_SQL)
+          .bind(sellerId, "sold", ref)
+          .first());
+      } catch (lookupError) {
+        logPointsFailure("redeem_seller_credit_lookup_failed", { offerId: parsed.offerId, orderId }, lookupError);
+      }
     }
-    return failure(503, "write_failed", "兑换没写成，分已经退回");
+    if (!sellerCredited) {
+      logPointsFailure("redeem_finalize_failed", { offerId: parsed.offerId, orderId, codeId }, error);
+      const settled = await compensateRedeem(env, {
+        buyer, price, ref, orderId, offerId: parsed.offerId, codeId, hasPool, stockDecremented,
+      });
+      return failure(503, "write_failed", settled ? "兑换没写成，分已经退回" : "兑换异常，稍后再试");
+    }
+    logPointsFailure("redeem_credit_recovered", { offerId: parsed.offerId, orderId }, error);
   }
 
   const latest = await baselineFirst(env, BALANCE_SQL, [buyer]);
@@ -985,43 +1083,108 @@ async function redeemOffer(env, identity, parsed, now) {
   }, 200);
 }
 
+/**
+ * 失败日志：只带阶段名、数值 id 与错误名，**不写** token、兑换码、交付内容、请求体或数据库错误原文
+ * （D1 / SQLite 的报错原文可能带约束列名与值）。对账时用 `event` + id 定位。
+ */
+function logPointsFailure(event, detail = {}, error = null) {
+  const record = { at: "points-write", event, ...detail };
+  if (error) record.error = String(error?.name ?? "Error").slice(0, 60);
+  try {
+    console.error(JSON.stringify(record));
+  } catch {
+    // 日志通道本身出错不影响业务回包。
+  }
+}
+
 /** 把码放回池子：条件是「这个码现在写着我的名」，别把别人刚领走的行放回去。 */
-async function releaseCode(env, codeId, buyer) {
+async function releaseCode(env, codeId, buyer, context = {}) {
   try {
     await env.DB.prepare(CODE_RELEASE_SQL).bind(codeId, buyer).run();
-  } catch {
-    // 放不回去就留一条「已领未付」的码，对账时按 ref 找得到（档案里记了这个残留）。
+  } catch (error) {
+    // 放不回去就留一条「已领未付」的码，对账时按 ref 找得到（见文件头注释）。
+    logPointsFailure("redeem_release_code_failed", { ...context, codeId }, error);
   }
 }
 
 /** 把交付式商品占下的那一份库存放回去（它没有码可放回）。 */
-async function restoreStock(env, offerId, now) {
+async function restoreStock(env, offerId, now, context = {}) {
   try {
     await env.DB.prepare(OFFER_STOCK_RESTORE_SQL).bind(canonicalUtc(now), offerId).run();
-  } catch {
+  } catch (error) {
     // 放不回去就少一份可卖的：对账时 `sold` 会比账本里 `redeem` 的笔数多一。
+    logPointsFailure("redeem_restore_stock_failed", { ...context, offerId }, error);
   }
 }
 
-/** 退款时把刚固化的订单标成 refunded（写侧失败收尾，失败就留着 completed 由对账兜）。 */
-async function markOrderRefunded(env, orderId) {
-  if (!orderId) return;
+/**
+ * 退款时把刚固化的订单标成 refunded。
+ * changes = 0 时查一次状态：已经 refunded 也算成功（补偿幂等）；仍 completed 或查不到则返回 false，
+ * 调用方据此**不**再放回码/库存（避免同一交付物二次卖出）。
+ */
+async function markOrderRefunded(env, orderId, context = {}) {
+  if (!orderId) return true;
   try {
-    await env.DB.prepare(ORDER_REFUND_SQL).bind(orderId).run();
-  } catch {
-    // 标记失败就留一条 completed 的残留，对账时按 ref 与退款流水能找到。
+    const result = await env.DB.prepare(ORDER_REFUND_SQL).bind(orderId).run();
+    if (Number(result?.meta?.changes ?? 0) === 1) return true;
+    const row = await env.DB.prepare(ORDER_STATUS_SQL).bind(orderId).first();
+    return String(row?.status ?? "") === "refunded";
+  } catch (error) {
+    logPointsFailure("redeem_mark_refunded_failed", { ...context, orderId }, error);
+    return false;
   }
 }
 
-/** 退一次兑换：追加一条 +price 的流水（账本只追加，不改历史）。 */
-async function refundRedeem(env, { buyer, price, ref, now }) {
+/**
+ * 退一次兑换：追加一条 +price 的 `refund` 流水（账本只追加，不改历史）。
+ * 同一 (reason, ref) 只落一行（`LEDGER_CREDIT_SQL` 的 NOT EXISTS 闸）：重复补偿不会退两次。
+ * 返回 true = 已确认这笔退款在账本里；false = 查询 / 写入失败，调用方不能当已退款处理。
+ */
+async function refundRedeem(env, { buyer, price, ref, now, context = {} }) {
   try {
-    await env.DB.prepare(LEDGER_CREDIT_SQL)
-      .bind(buyer, price, "refund", ref, canonicalUtc(now))
+    const result = await env.DB.prepare(LEDGER_CREDIT_SQL)
+      .bind(buyer, price, "refund", ref, canonicalUtc(now), "refund", ref)
       .run();
-  } catch {
-    // 退款也失败：用户在账本里看到一笔负数、没有对应退款，对账按 ref 能找到并手工补。
+    if (Number(result?.meta?.changes ?? 0) === 1) return true;
+    const existing = await env.DB.prepare(LEDGER_ROW_EXISTS_SQL)
+      .bind(buyer, "refund", ref)
+      .first();
+    return Boolean(existing);
+  } catch (error) {
+    logPointsFailure("redeem_refund_failed", { ...context, ref }, error);
+    return false;
   }
+}
+
+/**
+ * 兑换失败后的统一补偿，顺序固定：
+ *   1. 先退买家（幂等，按 (reason, ref) 只落一行）；
+ *   2. 有订单且退款已确认 → 再把订单标 refunded；
+ *   3. 退款与订单状态都确认后，才放回库存 / 码。
+ * 任一步没确认成功就停下并记 `redeem_compensation_pending`，不把后面的步骤做完：
+ *   - 退款没确认：不放码/库存，订单保持 completed（买家在「我的订单」里仍能看到交付物）；
+ *   - 标 refunded 没确认：已退款但订单仍 completed，码/库存保持占用（不让同一码被二次兑出）。
+ * 这两种残留都能用「completed 订单 + refund/sold 流水按 ref 对照」找出来人工收敛。
+ * 返回 true = 补偿完成（分已退回，占位已放回）。
+ */
+async function compensateRedeem(env, { buyer, price, ref, orderId, offerId, codeId, hasPool, stockDecremented }) {
+  const refunded = await refundRedeem(env, {
+    buyer, price, ref, now: Date.now(), context: { offerId, orderId, codeId },
+  });
+  if (!refunded) {
+    logPointsFailure("redeem_compensation_pending", { offerId, orderId, codeId, stage: "refund" });
+    return false;
+  }
+  if (orderId > 0) {
+    const marked = await markOrderRefunded(env, orderId, { offerId, codeId });
+    if (!marked) {
+      logPointsFailure("redeem_compensation_pending", { offerId, orderId, codeId, stage: "mark_refunded" });
+      return false;
+    }
+  }
+  if (stockDecremented) await restoreStock(env, offerId, Date.now(), { orderId, offerId });
+  if (hasPool) await releaseCode(env, codeId, buyer, { offerId, orderId });
+  return true;
 }
 
 /**
@@ -1119,7 +1282,8 @@ export async function pointsWrite(request, env) {
       return await publishOffer(env, identity, validated.value, now);
     }
     return await redeemOffer(env, identity, validated.value, now);
-  } catch {
+  } catch (error) {
+    logPointsFailure("route_failed", { action: route.action }, error);
     return failure(503, "write_failed", "没写成，稍后再试");
   }
 }

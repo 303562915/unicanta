@@ -11,22 +11,13 @@ import { DatabaseSync } from "node:sqlite";
 import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { splitStatements } from "../scripts/sql-statements.mjs";
 
 const MIGRATIONS = resolve(fileURLToPath(new URL("../migrations", import.meta.url)));
 const MIGRATION_0058 = "0058_plans_visible_owner_name.sql";
 
-function statements(sql) {
-  return sql
-    .split(/\r?\n/)
-    .filter((line) => !/^\s*--/.test(line))
-    .join("\n")
-    .split(";")
-    .map((s) => s.trim())
-    .filter((s) => s.length > 0);
-}
-
 function applyFile(db, name) {
-  for (const s of statements(readFileSync(resolve(MIGRATIONS, name), "utf8"))) db.exec(s);
+  for (const s of splitStatements(readFileSync(resolve(MIGRATIONS, name), "utf8"))) db.exec(s);
 }
 
 function makeDb() {

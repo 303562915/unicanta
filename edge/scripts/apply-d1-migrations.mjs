@@ -20,6 +20,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
+import { splitStatements } from "./sql-statements.mjs";
 
 const ACCOUNT_ID = process.env.CLOUDFLARE_ACCOUNT_ID || "b26f72da84a182f2702ae1e1b175c467";
 const DATABASE_ID = process.env.CLOUDFLARE_D1_DATABASE_ID || "3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b";
@@ -53,15 +54,9 @@ async function d1(sql) {
   return body.result;
 }
 
-/** 去掉整行注释再按顶层分号切。SQLite 迁移里没有 `$$` 块，简单切就够。 */
+/** 顶层分号切语句；触发器 BEGIN…END 体内的分号不切（实现见 sql-statements.mjs）。 */
 function statements(sql) {
-  return sql
-    .split(/\r?\n/)
-    .filter((line) => !/^\s*--/.test(line))
-    .join("\n")
-    .split(";")
-    .map((s) => s.trim())
-    .filter((s) => s.length > 0);
+  return splitStatements(sql);
 }
 
 async function applied() {

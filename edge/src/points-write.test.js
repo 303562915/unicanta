@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 //   * 余额由账本求和现算（`points_ledger` 是唯一真相，没有余额列）；
 //   * 领码是「挑一个 claimed_by 为空的行并写上名字」，第二次领自然换下一个 ——
 //     断言「同一个码不会被第二个人拿到」靠的就是这一条。
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { hmacFingerprint } from "./identity.js";
 import { pointsWrite } from "./points-write.js";
@@ -47,6 +47,15 @@ class FakeD1 {
     this.nextOrderId = 1;
     /** 让指定 reason 的账本写入抛错（模拟「扣分后退款 / 给卖家记账失败」）。 */
     this.failLedgerReason = null;
+    /** 一次失败多个 reason（例如卖家入账 + 退款同时写不进去）。 */
+    this.failLedgerReasons = new Set();
+    /** 「写成功但回包丢了」：落账之后再抛错，用来验证恢复 / 幂等分支。 */
+    this.throwAfterLedgerReason = null;
+    this.throwAfterDebit = false;
+    this.throwAfterOrderInsert = false;
+    this.throwAfterCodeClaim = false;
+    /** 模拟「订单标 refunded」这条 UPDATE 写失败。 */
+    this.failOrderRefund = false;
   }
 
   /**
@@ -244,7 +253,14 @@ class FakeD1 {
       if (!free) return { rows: [], changes: 0 };
       free.claimed_by = buyer;
       free.claimed_at = claimedAt;
+      if (this.throwAfterCodeClaim) throw new Error("fixture claim response lost");
       return { rows: [{ id: free.id, code: free.code }], changes: 1 };
+    }
+    if (sql.includes("FROM point_offer_codes") && sql.includes("WHERE offer_id = ? AND claimed_by = ? AND claimed_at = ?")) {
+      const [offerId, buyer, claimedAt] = args;
+      const row = [...this.codes.values()]
+        .find((entry) => entry.offer_id === Number(offerId) && entry.claimed_by === buyer && entry.claimed_at === claimedAt);
+      return { rows: row ? [{ id: row.id, code: row.code }] : [], changes: 0 };
     }
     if (sql.includes("UPDATE point_offer_codes SET claimed_by = NULL")) {
       const [codeId, buyer] = args;
@@ -267,12 +283,35 @@ class FakeD1 {
       if (this.balanceOf(guardUser) < Number(required)) return { rows: [], changes: 0 };
       const id = this.pushLedger({ user_id: userId, delta: Number(delta), reason: "redeem", ref, created_at: createdAt });
       // 0055：扣分语句现在带 `RETURNING id`，`.all()` 读结果行。
+      if (this.throwAfterDebit) throw new Error("fixture debit response lost");
       return { rows: [{ id }], changes: 1 };
     }
+    // 扣分回包丢了时按 ref + 时间戳找回还没挂订单的那一笔。
+    if (sql.includes("FROM points_ledger") && sql.includes("NOT EXISTS (") && sql.includes("reason = 'redeem'")) {
+      const [userId, ref, createdAt] = args;
+      const used = new Set(this.orders.map((order) => Number(order.ledger_id)).filter((id) => id > 0));
+      const row = this.ledger.find((entry) => entry.user_id === userId && entry.reason === "redeem"
+        && entry.ref === ref && entry.created_at === createdAt && !used.has(Number(entry.id)));
+      return { rows: row ? [{ id: row.id }] : [], changes: 0 };
+    }
+    // 「这笔 refund / sold 真的落账了吗」点查。
+    if (sql.includes("SELECT 1 AS found FROM points_ledger")) {
+      const [userId, reason, ref] = args;
+      const row = this.ledger.find((entry) => entry.user_id === userId && entry.reason === reason && entry.ref === ref);
+      return { rows: row ? [{ found: 1 }] : [], changes: 0 };
+    }
     if (sql.includes("INSERT INTO points_ledger")) {
-      const [userId, delta, reason, ref, createdAt] = args;
-      if (this.failLedgerReason && reason === this.failLedgerReason) throw new Error("fixture ledger failure");
+      const [userId, delta, reason, ref, createdAt, guardReason, guardRef] = args;
+      if (this.failLedgerReason === reason || this.failLedgerReasons.has(reason)) {
+        throw new Error("fixture ledger failure");
+      }
+      // `LEDGER_CREDIT_SQL` 的幂等闸：(reason, ref) 已有行就一行不写。
+      if (guardReason !== undefined
+        && this.ledger.some((entry) => entry.reason === guardReason && entry.ref === guardRef)) {
+        return { rows: [], changes: 0 };
+      }
       this.pushLedger({ user_id: userId, delta: Number(delta), reason, ref, created_at: createdAt });
+      if (this.throwAfterLedgerReason === reason) throw new Error("fixture ledger response lost");
       return { rows: [], changes: 1 };
     }
     // 0055 订单快照写入：落一行订单，回 `RETURNING id` 的结果行。
@@ -287,10 +326,21 @@ class FakeD1 {
         source: "edge", source_key: sourceKey, code_id: Number(codeId), ledger_id: Number(ledgerId),
       };
       this.orders.push(row);
+      if (this.throwAfterOrderInsert) throw new Error("fixture order response lost");
       return { rows: [{ id: row.id }], changes: 1 };
+    }
+    if (sql.includes("SELECT id, status FROM point_orders")) {
+      const [sourceKey] = args;
+      const row = this.orders.find((entry) => entry.source === "edge" && entry.source_key === sourceKey);
+      return { rows: row ? [{ id: row.id, status: row.status }] : [], changes: 0 };
+    }
+    if (sql.includes("SELECT status FROM point_orders")) {
+      const row = this.orders.find((entry) => entry.id === Number(args[0]));
+      return { rows: row ? [{ status: row.status }] : [], changes: 0 };
     }
     if (sql.includes("UPDATE point_orders SET status = 'refunded'")) {
       const [orderId] = args;
+      if (this.failOrderRefund) throw new Error("fixture refund update failure");
       const row = this.orders.find((entry) => entry.id === Number(orderId));
       if (!row || row.status !== "completed") return { rows: [], changes: 0 };
       row.status = "refunded";
@@ -1182,5 +1232,153 @@ describe("没有码池的商品（交付内容 + 库存）", () => {
     const result = await send(db, "/api/v1/point-offers/redeem", { body: { p_offer_id: id }, token: TOKEN });
     expect(result.json.ok).toBe(true);
     expect(result.json.code).toBe("POOL-1");
+  });
+});
+
+// 兑换补偿链路加固（D1 无事务）：回包丢失后的找回、退款 / 卖家入账幂等、码池补偿顺序。
+describe("兑换补偿链路加固", () => {
+  it("码池成交后卖家入账失败：退款、标 refunded、码放回，库存与 sold 也放回", async () => {
+    const db = new FakeD1();
+    const id = db.seedOffer({ title: "码池失败", price: 100, codes: ["POOL-FAIL"] });
+    db.grant(USER_ID, 200);
+    db.failLedgerReason = "sold";
+    const failed = await send(db, "/api/v1/point-offers/redeem", { body: { p_offer_id: id }, token: TOKEN });
+    expect(failed.status).toBe(503);
+    expect(failed.json.error).toBe("write_failed");
+    expect(db.balanceOf(USER_ID)).toBe(200);
+    expect(db.balanceOf(SELLER_ID)).toBe(0);
+    expect(db.orders).toHaveLength(1);
+    expect(db.orders[0].status).toBe("refunded");
+    expect(db.offers.get(id).stock).toBe(1);
+    expect(db.offers.get(id).sold).toBe(0);
+    const codeRow = [...db.codes.values()][0];
+    expect(codeRow.claimed_by).toBeNull();
+    expect(codeRow.claimed_at).toBeNull();
+    const mine = await send(db, "/api/v1/point-my-orders", { body: { p_token: TOKEN } });
+    expect(mine.json).toEqual([]);
+  });
+
+  it("扣分回包丢失（实际已扣）：按 ref+时间戳找回，不退款不放码", async () => {
+    const db = new FakeD1();
+    const id = db.seedOffer({ price: 100, codes: ["DEBIT-LOST"] });
+    db.grant(USER_ID, 200);
+    db.throwAfterDebit = true;
+    const result = await send(db, "/api/v1/point-offers/redeem", { body: { p_offer_id: id }, token: TOKEN });
+    expect(result.status).toBe(200);
+    expect(result.json.ok).toBe(true);
+    expect(result.json.code).toBe("DEBIT-LOST");
+    expect(db.balanceOf(USER_ID)).toBe(100);
+    expect(db.balanceOf(SELLER_ID)).toBe(100);
+    expect(db.ledger.filter((row) => row.reason === "redeem")).toHaveLength(1);
+    expect(db.ledger.filter((row) => row.reason === "refund")).toHaveLength(0);
+    expect(db.orders).toHaveLength(1);
+    expect(db.orders[0].status).toBe("completed");
+  });
+
+  it("订单回包丢失（实际已写）：找回订单继续成交，不重复退款", async () => {
+    const db = new FakeD1();
+    const id = db.seedOffer({ price: 100, codes: ["ORDER-LOST"] });
+    db.grant(USER_ID, 200);
+    db.throwAfterOrderInsert = true;
+    const result = await send(db, "/api/v1/point-offers/redeem", { body: { p_offer_id: id }, token: TOKEN });
+    expect(result.status).toBe(200);
+    expect(result.json.ok).toBe(true);
+    expect(db.orders).toHaveLength(1);
+    expect(db.orders[0].status).toBe("completed");
+    expect(db.ledger.filter((row) => row.reason === "refund")).toHaveLength(0);
+    expect(db.balanceOf(USER_ID)).toBe(100);
+    expect(db.offers.get(id).stock).toBe(0);
+    expect(db.offers.get(id).sold).toBe(1);
+  });
+
+  it("领码回包丢失（实际已领）：找回同一行码继续，不留下已领未付", async () => {
+    const db = new FakeD1();
+    const id = db.seedOffer({ price: 100, codes: ["CLAIM-LOST"] });
+    db.grant(USER_ID, 200);
+    db.throwAfterCodeClaim = true;
+    const result = await send(db, "/api/v1/point-offers/redeem", { body: { p_offer_id: id }, token: TOKEN });
+    expect(result.status).toBe(200);
+    expect(result.json.ok).toBe(true);
+    expect(result.json.code).toBe("CLAIM-LOST");
+    expect(db.balanceOf(USER_ID)).toBe(100);
+    expect([...db.codes.values()][0].claimed_by).toBe(USER_ID);
+  });
+
+  it("卖家入账回包丢失（实际已入账）：按成功返回，不退款、不重复给卖家记", async () => {
+    const db = new FakeD1();
+    const id = db.seedOffer({ price: 100, codes: ["CREDIT-LOST"] });
+    db.grant(USER_ID, 200);
+    db.throwAfterLedgerReason = "sold";
+    const result = await send(db, "/api/v1/point-offers/redeem", { body: { p_offer_id: id }, token: TOKEN });
+    expect(result.status).toBe(200);
+    expect(result.json.ok).toBe(true);
+    expect(db.balanceOf(USER_ID)).toBe(100);
+    expect(db.balanceOf(SELLER_ID)).toBe(100);
+    expect(db.ledger.filter((row) => row.reason === "sold")).toHaveLength(1);
+    expect(db.ledger.filter((row) => row.reason === "refund")).toHaveLength(0);
+    expect(db.orders[0].status).toBe("completed");
+  });
+
+  it("同一 (reason, ref) 的卖家入账只落一行（幂等）", async () => {
+    const db = new FakeD1();
+    const id = db.seedOffer({ price: 100, codes: ["IDEMPOTENT"] });
+    db.grant(USER_ID, 200);
+    // 模拟之前已经给这笔成交记过卖家入账（同 ref = code:<id>）
+    db.pushLedger({ user_id: SELLER_ID, delta: 100, reason: "sold", ref: "code:1", created_at: utcMicros(Date.now()) });
+    const result = await send(db, "/api/v1/point-offers/redeem", { body: { p_offer_id: id }, token: TOKEN });
+    expect(result.status).toBe(200);
+    expect(result.json.ok).toBe(true);
+    expect(db.ledger.filter((row) => row.reason === "sold")).toHaveLength(1);
+    expect(db.balanceOf(SELLER_ID)).toBe(100);
+  });
+
+  it("退款写失败：不标 refunded、不放回码与库存，留对账线索", async () => {
+    const db = new FakeD1();
+    const id = db.seedOffer({ price: 100, codes: ["REFUND-FAIL"] });
+    db.grant(USER_ID, 200);
+    db.failLedgerReason = "sold";
+    db.failLedgerReasons.add("refund");
+    const failed = await send(db, "/api/v1/point-offers/redeem", { body: { p_offer_id: id }, token: TOKEN });
+    expect(failed.status).toBe(503);
+    expect(db.orders).toHaveLength(1);
+    expect(db.orders[0].status).toBe("completed");
+    expect(db.offers.get(id).stock).toBe(0);
+    expect(db.offers.get(id).sold).toBe(1);
+    expect([...db.codes.values()][0].claimed_by).toBe(USER_ID);
+    expect(db.balanceOf(USER_ID)).toBe(100);
+  });
+
+  it("订单标 refunded 失败：退款不重复、码不释放（避免二次售出）", async () => {
+    const db = new FakeD1();
+    const id = db.seedOffer({ price: 100, codes: ["MARK-FAIL"] });
+    db.grant(USER_ID, 200);
+    db.failLedgerReason = "sold";
+    db.failOrderRefund = true;
+    const failed = await send(db, "/api/v1/point-offers/redeem", { body: { p_offer_id: id }, token: TOKEN });
+    expect(failed.status).toBe(503);
+    expect(db.balanceOf(USER_ID)).toBe(200);
+    expect(db.ledger.filter((row) => row.reason === "refund")).toHaveLength(1);
+    expect(db.orders[0].status).toBe("completed");
+    expect([...db.codes.values()][0].claimed_by).toBe(USER_ID);
+  });
+
+  it("失败日志不带 token / 码 / 交付内容", async () => {
+    const db = new FakeD1();
+    const secretCode = "SECRET-CODE-9f8e7d";
+    const id = db.seedOffer({ price: 100, codes: [secretCode] });
+    db.grant(USER_ID, 200);
+    db.failLedgerReason = "sold";
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const failed = await send(db, "/api/v1/point-offers/redeem", { body: { p_offer_id: id }, token: TOKEN });
+      expect(failed.status).toBe(503);
+      const logged = spy.mock.calls.map((call) => call.map(String).join(" ")).join("\n");
+      expect(logged).toContain("redeem_finalize_failed");
+      expect(logged).not.toContain(secretCode);
+      expect(logged).not.toContain(TOKEN);
+      expect(logged).not.toContain("积分");
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
