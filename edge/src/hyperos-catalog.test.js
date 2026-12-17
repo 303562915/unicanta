@@ -72,7 +72,7 @@ describe("HyperOS D1 catalog", () => {
   it("reads Hub device and stable/dev release JSON and populates D1", async () => {
     const DB = fakeD1();
     const result = await refreshHyperosCatalog({ DB }, { fetchImpl: fixtureFetch() });
-    expect(result).toMatchObject({ ok: true, deviceCount: 1, releaseCount: 2 });
+    expect(result).toMatchObject({ ok: true, deviceCount: 2, releaseCount: 2 });
     expect(DB.rows.releases.find((row) => row.releaseType === "dev")).toMatchObject({ updateVersion: "OS4.0.1.DEV", week: "700", id: "dev:cn:700" });
     expect(DB.statements.filter((sql) => sql.startsWith("INSERT INTO hyperos_releases")).length).toBe(4);
     expect(DB.rows.releases.find((row) => row.releaseType === "stable")).toMatchObject({ updateVersion: "OS4.0.1.0.XMCCNXM", android: "16", recovery: "cupid.zip" });
