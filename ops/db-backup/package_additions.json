@@ -419,8 +419,8 @@
   "name": "百度高精定位服务",
   "notes": "com.android.internal.systemui.navbar.threebutton",
   "pkg": "com.baidu.location.hp",
-  "published": false,
-  "published_at": null,
+  "published": true,
+  "published_at": "2026-12-17T13:20:20.732557Z",
   "removal": "Recommended",
   "updated_at": "2026-12-17T04:01:23.221648Z"
  },

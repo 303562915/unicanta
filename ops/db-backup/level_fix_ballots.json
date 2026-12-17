@@ -1509,19 +1509,25 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.vivo.devicereg",
-  "votes": 2
+  "votes": 1
+ },
+ {
+  "choice": "unknown",
+  "dimension": "impact",
+  "pkg": "com.vivo.devicereg",
+  "votes": 1
  },
  {
   "choice": "Advanced",
   "dimension": "level",
   "pkg": "com.vivo.devicereg",
-  "votes": 1
+  "votes": 0
  },
  {
   "choice": "Recommended",
   "dimension": "level",
   "pkg": "com.vivo.devicereg",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "yes",
