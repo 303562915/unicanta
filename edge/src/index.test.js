@@ -630,7 +630,7 @@ describe("edge worker starter", () => {
     expect(first.headers.get("Cache-Control")).toBe("private, no-store");
     expect(firstJson.items).toHaveLength(1);
     expect(firstJson.items[0]).toMatchObject({ id: "11", body: "eleven-later-microsecond", target: "42", createdAt: "2026-12-14T12:00:00.000003Z" });
-    expect(firstJson.items[0]).not.toHaveProperty("authorId");
+    expect(firstJson.items[0]).toHaveProperty("authorId", "");
     // 匿名读（没带 token）：replies / liked 照常出现在形状里，但都是中性值。
     expect(firstJson.items[0]).toMatchObject({ replies: 0, liked: false });
     expect(firstJson.items[0]).not.toHaveProperty("voter_vote");
