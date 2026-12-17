@@ -482,7 +482,7 @@ private fun SharedPlanHeader(
                 Image(
                     bitmap = coverBitmap,
                     contentDescription = null,
-                    modifier = Modifier.size(112.dp).clip(RoundedCornerShape(16.dp)),
+                    modifier = Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)),
                     contentScale = ContentScale.Crop,
                 )
             } else {
