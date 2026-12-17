@@ -430,7 +430,17 @@ class BatteryLogParser {
         seenHardwareKeys += key
 
         when {
-            key == "ro.product.marketname" -> marketName = value.take(80)
+            key in setOf("ro.product.marketname", "ro.oplus.market.name", "ro.vivo.market.name", "persist.private.device_name") -> marketName = value.take(80)
+            key == "memtotal" || key == "total ram" -> {
+                val kb = Regex("[0-9,]+\\s*k", RegexOption.IGNORE_CASE).find(value)?.value
+                    ?.replace(Regex("[^0-9]"), "")?.toLongOrNull()
+                if (kb != null && memorySizeGb == 0) {
+                    val gib = kb / 1024.0 / 1024.0
+                    val commonSizes = listOf(2, 3, 4, 6, 8, 12, 16, 18, 24, 32)
+                    commonSizes.minByOrNull { kotlin.math.abs(it - gib) }?.let { memorySizeGb = it }
+                }
+            }
+            key == "ro.vendor.display.type" && value.contains("oled", ignoreCase = true) -> screenVendor = "OLED"
             lastHardwareSection == "display" && key in setOf("screen", "display", "panel") -> {
                 val size = SCREEN_SIZE_PATTERN.find(value)?.groupValues?.getOrNull(1)
                 val vendor = listOf("Samsung (CSOT)", "Samsung", "CSOT", "Tianma", "BOE", "Visionox", "Everdisplay")

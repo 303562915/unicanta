@@ -150,6 +150,30 @@ class BatteryLogParserTest {
     }
 
     @Test
+    fun parsesHardwareFromRedmiK70HyperOsDumpFormat() {
+        val parser = BatteryLogParser()
+        listOf(
+            "== dumpstate: 2026-12-17 12:21:41",
+            "[persist.sys.timezone]: [Asia/Shanghai]",
+            "Build fingerprint: 'Redmi/vermeer/vermeer:17/CP2A.260605.016/OS4.0.2.0.XNKCNXM:user/release-keys'",
+            "[persist.private.device_name]: [Redmi K70]",
+            "[ro.vendor.display.type]: [oled]",
+            "MemTotal:       11458984 kB",
+            "DUMP OF SERVICE android.hardware.health.IHealth/default:",
+            "cycle count: 1728",
+            "Full charge: 3514000",
+            "getHealthInfo -> HealthInfo{ batteryFullChargeDesignCapacityUah: 5000000 }",
+        ).forEach(parser::feed)
+        val row = parser.finish()
+        assertEquals("Redmi K70", row?.market_name)
+        assertEquals("OLED", row?.screen_vendor)
+        assertEquals(11, row?.memory_size_gb)
+        assertEquals(1728, row?.cycle_count)
+        assertEquals(3514, row?.hardware_capacity)
+        assertEquals(5000, row?.design_capacity)
+    }
+
+    @Test
     fun missingHealthBlockYieldsNull() {
         val parser = BatteryLogParser()
         sample.filterNot { it.contains("IHealth/default") || it.contains("cycle count") }.forEach(parser::feed)
