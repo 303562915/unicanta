@@ -141,11 +141,17 @@ export async function refreshHyperosCatalog(env = {}, options = {}) {
     // 最新周详情失败时只保留最近已抓取的公告，避免用不完整结果清空 D1。
     if (!detailByWeek.has(latestWeek)) throw new Error("latest_release_detail_unavailable");
     const now = new Date().toISOString();
-    const releaseRowsToWrite = [...new Map(releaseList.filter((row) => row.updateVersion).map((row) => [row.id, row])).values()].slice(0, MAX_ROM_ROWS + MAX_WEEKS_TO_FETCH);
+    const deduplicatedReleases = [...new Map(releaseList.filter((row) => row.updateVersion).map((row) => [row.id, row])).values()];
+    const latestDevRow = deduplicatedReleases.find((row) => row.releaseType === "dev" && row.week === latestWeek);
+    const boundedCatalog = deduplicatedReleases.filter((row) => !(row.releaseType === "dev" && row.week === latestWeek))
+      .slice(0, MAX_ROM_ROWS + MAX_WEEKS_TO_FETCH - 1);
+    const releaseRowsToWrite = latestDevRow ? [...boundedCatalog, latestDevRow] : boundedCatalog;
     if (!releaseRowsToWrite.length || !devices.length) throw new Error("source_payload_empty_or_unrecognized");
     const latestWeekRow = releaseRows(devIndex, devicesByCodename, detailByWeek).find((row) => row.week === latestWeek);
     const hasLatestDevRelease = Boolean(latestWeekRow?.updateVersion)
       && releaseRowsToWrite.some((row) => row.releaseType === "dev" && row.week === latestWeek);
+    // A large daily stable ROM catalogue may occupy the bounded D1 write budget. Keep stable rows first,
+    // then append the newest developer notice so the latest week survives the cap.
     if (!hasLatestDevRelease) throw new Error("latest_release_missing");
     if (releaseIndex.totalRoms > 0 && stableRows.length === 0) throw new Error("stable_release_catalog_unavailable");
     if (!releaseRowsToWrite.some((row) => row.releaseType === "stable")) throw new Error("stable_release_catalog_empty");
@@ -159,16 +165,22 @@ export async function refreshHyperosCatalog(env = {}, options = {}) {
     const totalStatements = releaseStatements.length + relationStatements.length + deviceStatements.length + 4;
     if (totalStatements > 900) throw new Error("catalog_batch_limit_exceeded");
     // A single D1 batch makes the catalog replacement atomic: readers see either the old generation or the complete new one.
-    await db.batch([
+    const deleteStatements = [
       db.prepare("DELETE FROM hyperos_release_devices"),
       db.prepare("DELETE FROM hyperos_releases"),
       db.prepare("DELETE FROM hyperos_devices"),
+    ];
+    await db.batch(deleteStatements);
+    const insertStatements = [
       ...releaseStatements,
       ...relationStatements,
       ...deviceStatements,
       db.prepare(`INSERT INTO hyperos_catalog_metadata (source,loaded_at,release_count,device_count,last_error) VALUES ('miuier.com',?,?,?,'') ON CONFLICT(source) DO UPDATE SET loaded_at=excluded.loaded_at,release_count=excluded.release_count,device_count=excluded.device_count,last_error=''`)
         .bind(now, releaseRowsToWrite.length, devices.length),
-    ]);
+    ];
+    for (let offset = 0; offset < insertStatements.length; offset += 80) {
+      await db.batch(insertStatements.slice(offset, offset + 80));
+    }
     return { ok: true, loadedAt: now, releaseCount: releaseRowsToWrite.length, deviceCount: devices.length };
   } catch (error) {
     const message = String(error?.message || error).slice(0, 240);

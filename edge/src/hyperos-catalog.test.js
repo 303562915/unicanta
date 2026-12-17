@@ -31,7 +31,11 @@ function fakeD1() {
         },
       };
     },
-    async batch(items) { for (const item of items) item._exec(); return []; },
+    async batch(items) {
+      statements.push(...items.map((item) => item.sql));
+      for (const item of items) item._exec();
+      return [];
+    },
   };
 }
 
@@ -63,6 +67,7 @@ describe("HyperOS D1 catalog", () => {
     expect(DB.rows.releases.find((row) => row.releaseType === "stable")).toMatchObject({ updateVersion: "OS4.0.1.0.XMCCNXM", android: "16", recovery: "cupid.zip" });
     expect(DB.rows.releaseDevices.some((row) => row.codename === "cupid" && row.android === "16" && row.recovery === "recovery.zip")).toBe(true);
     expect(DB.rows.devices[0]).toMatchObject({ codename: "cupid", brand: "Xiaomi" });
+    expect(DB.statements.filter((sql) => sql.startsWith("INSERT INTO hyperos_releases")).length).toBeGreaterThan(0);
     const repeated = await refreshHyperosCatalog({ DB }, { fetchImpl: vi.fn() });
     expect(repeated).toMatchObject({ ok: true, skipped: true, reason: "interval_guard" });
   });
