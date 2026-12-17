@@ -184,9 +184,9 @@
  {
   "no_votes": 36,
   "pkg": "com.android.adservices.api",
-  "total_votes": 161,
+  "total_votes": 162,
   "unknown_votes": 25,
-  "yes_votes": 100
+  "yes_votes": 101
  },
  {
   "no_votes": 0,
@@ -1598,9 +1598,9 @@
  {
   "no_votes": 2,
   "pkg": "com.coloros.mapcom.frame",
-  "total_votes": 7,
+  "total_votes": 8,
   "unknown_votes": 2,
-  "yes_votes": 3
+  "yes_votes": 4
  },
  {
   "no_votes": 0,
@@ -3236,9 +3236,9 @@
  {
   "no_votes": 2,
   "pkg": "com.microsoftsdk.crossdeviceservicebroker",
-  "total_votes": 8,
+  "total_votes": 9,
   "unknown_votes": 1,
-  "yes_votes": 5
+  "yes_votes": 6
  },
  {
   "no_votes": 2,
@@ -3943,9 +3943,9 @@
  {
   "no_votes": 0,
   "pkg": "com.newcall",
-  "total_votes": 11,
+  "total_votes": 12,
   "unknown_votes": 1,
-  "yes_votes": 10
+  "yes_votes": 11
  },
  {
   "no_votes": 0,
@@ -4125,9 +4125,9 @@
  {
   "no_votes": 1,
   "pkg": "com.oplus.crashbox",
-  "total_votes": 6,
+  "total_votes": 7,
   "unknown_votes": 0,
-  "yes_votes": 5
+  "yes_votes": 6
  },
  {
   "no_votes": 0,
@@ -4223,9 +4223,9 @@
  {
   "no_votes": 0,
   "pkg": "com.oplus.framework.network.drs",
-  "total_votes": 1,
+  "total_votes": 2,
   "unknown_votes": 0,
-  "yes_votes": 1
+  "yes_votes": 2
  },
  {
   "no_votes": 1,
@@ -4643,9 +4643,9 @@
  {
   "no_votes": 0,
   "pkg": "com.oplus.thirdkit",
-  "total_votes": 3,
+  "total_votes": 4,
   "unknown_votes": 0,
-  "yes_votes": 3
+  "yes_votes": 4
  },
  {
   "no_votes": 0,
