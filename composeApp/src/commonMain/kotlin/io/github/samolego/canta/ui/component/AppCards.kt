@@ -514,25 +514,38 @@ fun AppBarSlotsCard(
     val order = remember {
         mutableStateListOf(*AppBarSlotOrder.merge(savedOrder).toTypedArray())
     }
+    val visualOrder = remember {
+        mutableStateListOf(*AppBarSlotOrder.merge(savedOrder).toTypedArray())
+    }
     val slotsById = remember(preview) { preview.associateBy { it.id } }
     val currentOrderChange by rememberUpdatedState(onOrderChange)
     val motionState = remember { BarSlotMotionState() }
     val motionWake = remember { Channel<Unit>(Channel.CONFLATED) }
     val physics = remember { mutableStateMapOf<String, SlotPhysics>() }
     val rowWidthPx = remember { mutableFloatStateOf(0f) }
+    var draggingLabel by remember { mutableStateOf<String?>(null) }
+    val currentDragActive = rememberUpdatedState(draggingLabel != null)
     LaunchedEffect(savedOrder, showTweaks, showPosts, preview.map { it.id }) {
         val litIds = preview.filter { it.lit }.mapTo(mutableSetOf()) { it.id }
         val litFirst = AppBarSlotOrder.litFirst(savedOrder, litIds)
         if (order != litFirst) {
             order.clear()
             order.addAll(litFirst)
+            visualOrder.clear()
+            visualOrder.addAll(litFirst)
             currentOrderChange(litFirst.joinToString("|"))
             motionWake.trySend(Unit)
         }
     }
     BarSlotMotionEffect(motionState) { motionWake.trySend(Unit) }
     LaunchedEffect(order, motionWake) {
-        snapshotFlow { order.toList() }.collect { motionWake.trySend(Unit) }
+        snapshotFlow { order.toList() }.collect { savedOrderNow ->
+            if (visualOrder != savedOrderNow) {
+                visualOrder.clear()
+                visualOrder.addAll(savedOrderNow)
+            }
+            motionWake.trySend(Unit)
+        }
     }
     LaunchedEffect(rowWidthPx, motionWake) {
         snapshotFlow { rowWidthPx.floatValue }.collect { motionWake.trySend(Unit) }
@@ -544,7 +557,7 @@ fun AppBarSlotsCard(
         var appliedTiltY = 0f
         var quietFrames = 0
         while (true) {
-            val tiltQuiet = abs(motionState.tiltX) + abs(motionState.tiltY) < 0.05f
+            val tiltQuiet = abs(motionState.tiltX) + abs(motionState.tiltY) < 0.08f
             val restingStep = if (rowWidthPx.floatValue > 0f && order.isNotEmpty()) {
                 rowWidthPx.floatValue / order.size / density
             } else {
@@ -569,8 +582,8 @@ fun AppBarSlotsCard(
             val frame = withFrameNanos { it }
             val dt = if (lastFrame == 0L) 1f / 60f else ((frame - lastFrame) / 1_000_000_000f).coerceIn(0f, 0.032f)
             lastFrame = frame
-            appliedTiltX = if (abs(motionState.tiltX) + abs(motionState.tiltY) < 0.05f) 0f else motionState.tiltX
-            appliedTiltY = if (abs(motionState.tiltX) + abs(motionState.tiltY) < 0.05f) 0f else motionState.tiltY
+            appliedTiltX = if (abs(motionState.tiltX) + abs(motionState.tiltY) < 0.08f) 0f else motionState.tiltX
+            appliedTiltY = if (abs(motionState.tiltX) + abs(motionState.tiltY) < 0.08f) 0f else motionState.tiltY
             val ids = order.toList()
             val stepDp = if (rowWidthPx.floatValue > 0f) rowWidthPx.floatValue / ids.size / density else 52f
             val minDistance = minOf(36f, stepDp)
@@ -595,12 +608,12 @@ fun AppBarSlotsCard(
                 val shakeActive = abs(shakeX) + abs(shakeY) + abs(shakeZ) > 0.3f || motionState.shakePulse > 0.08f
                 body.vx += horizontalGravity * dt
                 body.vy += verticalGravity * dt
-                val magnetStrength = if (shakeActive || tiltMagnitude > 0.10f) 0f else 18f
+                val magnetStrength = if (shakeActive || tiltMagnitude > 0.08f) 0f else 18f
                 if (magnetStrength > 0f) body.vx += (anchorX - body.x) * magnetStrength * dt
                 body.vy += -body.y * (if (shakeActive) 0.8f else 10f) * dt
                 val damping = when {
                     shakeActive -> 0.997f
-                    tiltMagnitude > 0.10f -> 0.994f
+                    tiltMagnitude > 0.08f -> 0.994f
                     else -> 0.88f
                 }
                 val frameDamping = damping.pow(dt * 60f)
@@ -608,13 +621,13 @@ fun AppBarSlotsCard(
                 body.vy *= frameDamping
                 val maxCenterX = (stepDp * ids.size / 2f - minDistance / 2f).coerceAtLeast(0f)
                 body.x = (body.x + body.vx * dt).coerceIn(-maxCenterX, maxCenterX)
-                body.y = (body.y + body.vy * dt).coerceIn(-18f, 18f)
+                body.y = (body.y + body.vy * dt).coerceIn(-50f, 6f)
                 val atLeftWall = body.x <= -maxCenterX + 0.01f
                 val atRightWall = body.x >= maxCenterX - 0.01f
                 if (atLeftWall && body.vx < 0f) body.vx = if (horizontalGravity < 0f) 0f else -body.vx * 0.68f
                 if (atRightWall && body.vx > 0f) body.vx = if (horizontalGravity > 0f) 0f else -body.vx * 0.68f
-                if (body.y <= -18f && body.vy < 0f) body.vy = if (verticalGravity < 0f) 0f else -body.vy * 0.42f
-                if (body.y >= 18f && body.vy > 0f) body.vy = if (verticalGravity > 0f) 0f else -body.vy * 0.42f
+                if (body.y <= -50f && body.vy < 0f) body.vy = if (verticalGravity < 0f) 0f else -body.vy * 0.42f
+                if (body.y >= 6f && body.vy > 0f) body.vy = if (verticalGravity > 0f) 0f else -body.vy * 0.42f
             }
             repeat(3) {
                 for (i in 0 until ids.lastIndex) {
@@ -656,15 +669,19 @@ fun AppBarSlotsCard(
             ids.forEach { id ->
                 val body = physics.getValue(id)
                 body.x = body.x.coerceIn(-maxCenterX, maxCenterX)
-                body.y = body.y.coerceIn(-18f, 18f)
+                body.y = body.y.coerceIn(-50f, 6f)
+            }
+            val physicalOrder = if (!currentDragActive.value) visualOrder.sortedBy { physics[it]?.x ?: 0f } else visualOrder.toList()
+            if (physicalOrder != visualOrder) {
+                visualOrder.clear()
+                visualOrder.addAll(physicalOrder)
             }
             motionState.decayShakePulse(dt)
             lastShakeVersion = motionState.shakeVersion
         }
     }
     val haptics = LocalHapticFeedback.current
-    var draggingLabel by remember { mutableStateOf<String?>(null) }
-    val displayed = preview
+    val displayed = visualOrder.mapNotNull { slotsById[it] }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -673,93 +690,100 @@ fun AppBarSlotsCard(
             .background(FlSurfaceLevel.Card.colorOf(scheme))
             .padding(horizontal = 10.dp, vertical = 11.dp),
     ) {
-        // 全部六个槽位固定在同一行：点亮的先排，未点亮的灰色靠后；切换时六格弹性换位。
-        Row(
+        // 给图标一段真正可见的“瓶身”空间，球可以在槽位上方相互越位滚动。
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .onSizeChanged { rowWidthPx.floatValue = it.width.toFloat() }
-                .animateContentSize(spring(dampingRatio = 0.82f, stiffness = 380f)),
+                .height(112.dp)
+                .onSizeChanged { rowWidthPx.floatValue = it.width.toFloat() },
+            contentAlignment = Alignment.BottomCenter,
         ) {
-            displayed.forEachIndexed { index, slot ->
-                val id = slot.id
-                key(id) {
-                    val dragging = draggingLabel == id
-                    val lift by animateFloatAsState(
-                        targetValue = if (dragging) 1.12f else 1f,
-                        animationSpec = spring(dampingRatio = 0.62f, stiffness = 420f),
-                        label = "bar-slot-drag-lift-$id",
-                    )
-                    val logicalIndex = order.indexOf(id)
-                    val x by animateFloatAsState(
-                        targetValue = (logicalIndex - index).toFloat(),
-                        animationSpec = spring(dampingRatio = 0.72f, stiffness = 360f),
-                        label = "bar-slot-position-$id",
-                    )
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .zIndex(if (dragging) 1f else 0f)
-                            .graphicsLayer {
-                                scaleX = lift
-                                scaleY = lift
-                                val body = physics[id]
-                                translationX = x * size.width + ((body?.x ?: 0f) - (body?.anchorX ?: 0f)) * density
-                                translationY = (body?.y ?: 0f) * density
-                                rotationZ = atan((body?.vx ?: 0f) / 180f) * 10f
-                            }
-                            .pointerInput(id, slot.lit) {
-                                detectTapGestures(onTap = { slot.onToggle?.invoke() })
-                            }
-                            .pointerInput(id) {
-                                var dragX = 0f
-                                var currentIndex = order.indexOf(id)
-                                detectDragGesturesAfterLongPress(
-                                    onDragStart = {
-                                        dragX = 0f
-                                        currentIndex = order.indexOf(id)
-                                        draggingLabel = id
-                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    },
-                                    onDragEnd = { draggingLabel = null },
-                                    onDragCancel = { draggingLabel = null },
-                                    onDrag = { change, amount ->
-                                        change.consume()
-                                        dragX += amount.x
-                                        val step = size.width.toFloat().coerceAtLeast(1f)
-                                        var moved = false
-                                        val groupStart = order.indexOfFirst { slotsById[it]?.lit == slot.lit }
-                                        val groupEnd = order.indexOfLast { slotsById[it]?.lit == slot.lit }
-                                        while (dragX > step / 2f && currentIndex < groupEnd) {
-                                            val from = order.indexOf(id)
-                                            if (from < groupEnd) {
-                                                order.removeAt(from)
-                                                order.add(from + 1, id)
-                                                currentIndex = from + 1
-                                                moved = true
-                                                dragX -= step
-                                            } else break
-                                        }
-                                        while (dragX < -step / 2f && currentIndex > groupStart) {
-                                            val from = order.indexOf(id)
-                                            if (from > 0) {
-                                                order.removeAt(from)
-                                                order.add(from - 1, id)
-                                                currentIndex = from - 1
-                                                moved = true
-                                                dragX += step
-                                            } else break
-                                        }
-                                        if (moved) currentOrderChange(order.joinToString("|"))
-                                    },
-                                )
-                            },
-                    ) {
-                        BarSlotChip(
-                            slot,
-                            Modifier.fillMaxWidth(),
-                            onClick = null,
-                            dragging = dragging,
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .animateContentSize(spring(dampingRatio = 0.82f, stiffness = 380f)),
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                displayed.forEachIndexed { index, slot ->
+                    val id = slot.id
+                    key(id) {
+                        val dragging = draggingLabel == id
+                        val lift by animateFloatAsState(
+                            targetValue = if (dragging) 1.12f else 1f,
+                            animationSpec = spring(dampingRatio = 0.62f, stiffness = 420f),
+                            label = "bar-slot-drag-lift-$id",
                         )
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .zIndex(if (dragging) 1f else 0f)
+                                .graphicsLayer {
+                                    scaleX = lift
+                                    scaleY = lift
+                                    val body = physics[id]
+                                    val visualAnchorPx = (index - (displayed.lastIndex / 2f)) * size.width
+                                    translationX = (body?.x ?: 0f) * density - visualAnchorPx
+                                    translationY = (body?.y ?: 0f) * density
+                                    rotationZ = atan((body?.vx ?: 0f) / 180f) * 10f
+                                }
+                                .pointerInput(id, slot.lit) {
+                                    detectTapGestures(onTap = { slot.onToggle?.invoke() })
+                                }
+                                .pointerInput(id) {
+                                    var dragX = 0f
+                                    var currentIndex = order.indexOf(id)
+                                    detectDragGesturesAfterLongPress(
+                                        onDragStart = {
+                                            dragX = 0f
+                                            if (visualOrder != order) {
+                                                visualOrder.clear()
+                                                visualOrder.addAll(order)
+                                            }
+                                            currentIndex = order.indexOf(id)
+                                            draggingLabel = id
+                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        },
+                                        onDragEnd = { draggingLabel = null },
+                                        onDragCancel = { draggingLabel = null },
+                                        onDrag = { change, amount ->
+                                            change.consume()
+                                            dragX += amount.x
+                                            val step = size.width.toFloat().coerceAtLeast(1f)
+                                            var moved = false
+                                            val groupStart = order.indexOfFirst { slotsById[it]?.lit == slot.lit }
+                                            val groupEnd = order.indexOfLast { slotsById[it]?.lit == slot.lit }
+                                            while (dragX > step / 2f && currentIndex < groupEnd) {
+                                                val from = order.indexOf(id)
+                                                if (from < groupEnd) {
+                                                    order.removeAt(from)
+                                                    order.add(from + 1, id)
+                                                    currentIndex = from + 1
+                                                    moved = true
+                                                    dragX -= step
+                                                } else break
+                                            }
+                                            while (dragX < -step / 2f && currentIndex > groupStart) {
+                                                val from = order.indexOf(id)
+                                                if (from > 0) {
+                                                    order.removeAt(from)
+                                                    order.add(from - 1, id)
+                                                    currentIndex = from - 1
+                                                    moved = true
+                                                    dragX += step
+                                                } else break
+                                            }
+                                            if (moved) currentOrderChange(order.joinToString("|"))
+                                        },
+                                    )
+                                },
+                        ) {
+                            BarSlotChip(
+                                slot,
+                                Modifier.fillMaxWidth(),
+                                onClick = null,
+                                dragging = dragging,
+                            )
+                        }
                     }
                 }
             }

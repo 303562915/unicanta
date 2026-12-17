@@ -61,7 +61,7 @@ internal class BarSlotMotionState {
             shakeVersion++
         }
         previousShake = shake
-        return significantTilt || crossedShakeThreshold || shakeMagnitude > 0.18f
+        return significantTilt || crossedShakeThreshold || shakeMagnitude > 0.08f
     }
 
     fun decayShakePulse(deltaSeconds: Float) {
