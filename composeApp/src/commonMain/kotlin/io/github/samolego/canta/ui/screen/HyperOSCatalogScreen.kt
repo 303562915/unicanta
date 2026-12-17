@@ -1,13 +1,19 @@
 package io.github.samolego.canta.ui.screen
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -21,8 +27,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.data.community.HyperOSCatalogStore
@@ -41,11 +48,9 @@ import io.github.samolego.canta.data.community.HyperOSRelease
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.hyperos_catalog_empty
 import io.github.samolego.canta.generated.resources.hyperos_catalog_loading
-import io.github.samolego.canta.generated.resources.hyperos_catalog_pushed_devices
 import io.github.samolego.canta.generated.resources.hyperos_catalog_stable
 import io.github.samolego.canta.generated.resources.hyperos_catalog_beta
 import io.github.samolego.canta.generated.resources.hyperos_catalog_dev
-import io.github.samolego.canta.generated.resources.hyperos_catalog_recovery
 import io.github.samolego.canta.generated.resources.hyperos_catalog_refresh
 import io.github.samolego.canta.generated.resources.hyperos_catalog_title
 import io.github.samolego.canta.generated.resources.hyperos_catalog_week
@@ -97,6 +102,11 @@ fun HyperOSCatalogScreen(
         releases.filter { releaseType == "全部" || it.releaseType == releaseType }
             .sortedByDescending { it.releaseDate }
     }
+    val latestReleaseByCodename = remember(releases) {
+        releases.flatMap { release -> release.devices.map { device -> device.codename to release } }
+            .groupBy({ it.first }, { it.second })
+            .mapValues { (_, rows) -> rows.maxByOrNull { it.releaseDate } }
+    }
     val visibleDevices = remember(devices, brandFilter, seriesFilter) {
         devices.filter { device ->
             val brand = normalizedBrand(device.brand, device.deviceName)
@@ -147,6 +157,7 @@ fun HyperOSCatalogScreen(
             when (pageMode) {
                 "机型" -> DeviceCatalog(
                     devices = visibleDevices,
+                    latestReleaseByCodename = latestReleaseByCodename,
                     brandFilter = brandFilter,
                     seriesFilter = seriesFilter,
                     onBrandSelect = { brandFilter = it; seriesFilter = "全部" },
@@ -183,7 +194,7 @@ private fun CatalogContent(
     announcementFilter: Int,
     onAnnouncementFilterSelect: (String) -> Unit,
 ) {
-            ScrollableTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.surface) {
+            TabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.surface) {
                 CatalogTabs.forEachIndexed { index, title ->
                     Tab(selected = tab == index, onClick = { onTabSelect(index) }, text = { Text(title) })
                 }
@@ -193,13 +204,21 @@ private fun CatalogContent(
                     CircularProgressIndicator()
                 }
             } else when (tab) {
-                0, 1 -> {
+                0 -> {
                     FilterRow(
                         values = listOf("全部", "稳定版", "测试版", "开发版"),
                         selected = releaseTypeLabel(releaseType),
                         onSelect = onReleaseTypeSelect,
                     )
                     ReleaseList(releases, loading)
+                }
+                1 -> {
+                    FilterRow(
+                        values = listOf("全部", "稳定版", "测试版", "开发版"),
+                        selected = releaseTypeLabel(releaseType),
+                        onSelect = onReleaseTypeSelect,
+                    )
+                    ReleaseTimeline(releases, loading)
                 }
                 2 -> EmptyCatalogMessage("暂无评论数据")
                 else -> {
@@ -216,6 +235,7 @@ private fun CatalogContent(
 @Composable
 private fun DeviceCatalog(
     devices: List<HyperOSDevice>,
+    latestReleaseByCodename: Map<String, HyperOSRelease?>,
     brandFilter: String,
     seriesFilter: String,
     onBrandSelect: (String) -> Unit,
@@ -231,20 +251,78 @@ private fun DeviceCatalog(
             EmptyCatalogMessage("该品牌暂无机型数据")
         } else {
             LazyColumn(modifier = Modifier.fillMaxSize()) {
-                items(devices, key = { it.codename }) { device ->
-                    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 18.dp, vertical = 16.dp)) {
-                        Text(device.deviceName, style = MaterialTheme.typography.titleMedium)
-                        Text("${device.brand} · ${device.codename}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        val supportInfo = device.supports.ifEmpty { device.regions }
-                        Text("支持信息：${supportInfo.ifEmpty { listOf("以官方推送为准") }.joinToString("、")}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        device.android.takeIf(List<*>::isNotEmpty)?.let { versions ->
-                            Text("Android：${versions.joinToString("、")}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
+                items(devices, key = { "device-${it.codename}" }) { device ->
+                    val latest = latestReleaseByCodename[device.codename]
+                    DeviceRow(device = device, latestRelease = latest)
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun DeviceRow(device: HyperOSDevice, latestRelease: HyperOSRelease?) {
+    Row(
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 22.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        DeviceArtwork(device = device)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(device.deviceName, style = MaterialTheme.typography.titleMedium)
+            Text("${device.brand} · ${device.codename}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("支持信息：以官方推送为准", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            latestRelease?.let { release ->
+                Text("最新版本：${release.updateVersion}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                Text("发布日期：${release.releaseDate.ifBlank { "—" }}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            device.supports.takeIf(List<*>::isNotEmpty)?.let { supports ->
+                Text("升级计划：${supports.joinToString("、")}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            device.android.takeIf(List<*>::isNotEmpty)?.let { versions ->
+                Text("Android：${versions.joinToString("、")}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DeviceArtwork(device: HyperOSDevice) {
+    val accent = when (normalizedBrand(device.brand, device.deviceName)) {
+        "红米" -> Color(0xFFC84C66)
+        "POCO" -> Color(0xFFE1B741)
+        else -> Color(0xFF4F78C7)
+    }
+    val shape = RoundedCornerShape(13.dp)
+    Column(
+        Modifier.size(width = 94.dp, height = 132.dp)
+            .background(MaterialTheme.colorScheme.surfaceVariant, shape)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), shape)
+            .padding(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(
+                Modifier.width(32.dp).height(70.dp).background(accent.copy(alpha = 0.72f), RoundedCornerShape(7.dp)).padding(4.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                repeat(if (device.deviceName.contains("Pro", ignoreCase = true) || device.deviceName.contains("Max", ignoreCase = true)) 3 else 2) {
+                    Spacer(Modifier.size(7.dp).background(Color(0xFF20232A), RoundedCornerShape(50)))
+                }
+            }
+            Column(
+                Modifier.width(36.dp).height(82.dp).background(accent, RoundedCornerShape(8.dp)).border(1.dp, Color.White.copy(alpha = 0.55f), RoundedCornerShape(8.dp)).padding(4.dp),
+                verticalArrangement = Arrangement.SpaceEvenly,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Spacer(Modifier.size(width = 24.dp, height = 33.dp).background(Color.White.copy(alpha = 0.16f), RoundedCornerShape(8.dp)))
+                Spacer(Modifier.size(width = 24.dp, height = 33.dp).background(Color.Black.copy(alpha = 0.12f), RoundedCornerShape(8.dp)))
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(normalizedBrand(device.brand, device.deviceName), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
 }
 
@@ -258,20 +336,13 @@ private fun normalizedBrand(brand: String, deviceName: String): String {
 }
 
 private fun deviceSeries(device: HyperOSDevice): String {
-    val declared = device.series.firstOrNull { it.isNotBlank() }?.trim()
-    if (declared != null) return when {
-        declared.contains("mix", ignoreCase = true) -> "MIX"
-        declared.contains("civi", ignoreCase = true) -> "Civi"
-        declared.contains("pad", ignoreCase = true) || declared.contains("平板") -> "平板"
-        declared.contains("数字") || declared.matches(Regex("\\d+")) -> "数字"
-        else -> "其他"
-    }
-    val value = device.deviceName.lowercase()
+    val declared = device.series.map(String::trim).filter(String::isNotBlank)
+    val value = (declared.joinToString(" ") + " " + device.deviceName).lowercase()
     return when {
         "mix" in value -> "MIX"
         "civi" in value -> "Civi"
         "pad" in value || "平板" in value -> "平板"
-        Regex(".*(?:小米|xiaomi)\\s*\\d+.*").matches(value) -> "数字"
+        "数字" in value || Regex(".*(?:小米|xiaomi)\\s*\\d+.*").matches(value) -> "数字"
         else -> "其他"
     }
 }
@@ -285,32 +356,56 @@ private fun ReleaseList(releases: List<HyperOSRelease>, loading: Boolean) {
 }
 
 @Composable
+private fun ReleaseTimeline(releases: List<HyperOSRelease>, loading: Boolean) {
+    if (releases.isEmpty()) {
+        EmptyCatalogState(loading)
+        return
+    }
+    val grouped = releases.groupBy { it.releaseDate.ifBlank { "日期未知" } }.toSortedMap(compareByDescending { it })
+    LazyColumn(modifier = Modifier.fillMaxSize()) {
+        grouped.forEach { (date, rows) ->
+            item(key = "date-$date") {
+                Text(date, Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), style = MaterialTheme.typography.titleMedium)
+            }
+            items(rows, key = { "timeline-${it.id}" }) { release -> ReleaseRow(release) }
+        }
+    }
+}
+
+@Composable
 private fun ReleaseRow(release: HyperOSRelease) {
-    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 18.dp, vertical = 14.dp)) {
+    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 26.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(release.title, style = MaterialTheme.typography.titleMedium)
         val typeLabel = when (release.releaseType) {
             "stable" -> Res.string.hyperos_catalog_stable
             "beta" -> Res.string.hyperos_catalog_beta
             else -> Res.string.hyperos_catalog_dev
         }
-        Text("${stringResource(typeLabel)} · ${release.updateVersion}", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-        Text(stringResource(Res.string.hyperos_catalog_week, release.week, release.releaseDate), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        release.description.takeIf(String::isNotBlank)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 5.dp)) }
-        release.devices.takeIf(List<*>::isNotEmpty)?.let { rows ->
-            Text(stringResource(Res.string.hyperos_catalog_pushed_devices, rows.joinToString("、") { it.deviceName }), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 5.dp))
-            rows.firstOrNull()?.recovery?.takeIf(String::isNotBlank)?.let { Text(stringResource(Res.string.hyperos_catalog_recovery, it), style = MaterialTheme.typography.bodySmall) }
+        Text("${stringResource(typeLabel)} · ${release.updateVersion}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+        Text(stringResource(Res.string.hyperos_catalog_week, release.week, release.releaseDate), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val devices = release.devices.take(2).joinToString("、") { row ->
+            row.deviceName + row.codename.takeIf(String::isNotBlank)?.let { "（$it）" }.orEmpty()
         }
+        if (devices.isNotBlank()) Text("推送机型：$devices", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
 }
 
 @Composable
 private fun FilterRow(values: List<String>, selected: String, onSelect: (String) -> Unit) {
-    Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+    Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).horizontalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 9.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         values.forEach { value ->
-            Text(value, modifier = Modifier.clickable { onSelect(value) }.padding(vertical = 5.dp),
-                color = if (value == selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.labelLarge)
+            val selectedItem = value == selected
+            val shape = RoundedCornerShape(14.dp)
+            Text(
+                value,
+                modifier = Modifier
+                    .background(if (selectedItem) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent, shape)
+                    .clickable { onSelect(value) }
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                color = if (selectedItem) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelLarge,
+            )
         }
     }
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))

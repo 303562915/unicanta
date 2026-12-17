@@ -32,6 +32,15 @@ function stringArray(value) {
   return Array.isArray(value) ? value.map((item) => String(item ?? "").trim()).filter(Boolean) : [];
 }
 
+function normalizeSeries(value) {
+  if (!Array.isArray(value)) return stringArray(value);
+  return value.flatMap((item) => {
+    if (typeof item === "string") return stringArray([item]);
+    if (!item || typeof item !== "object") return [];
+    return stringArray([item.zh, item.en, item.brand]);
+  });
+}
+
 function parseStringArray(value) {
   if (Array.isArray(value)) return stringArray(value);
   try { return stringArray(JSON.parse(String(value || "[]"))); } catch { return []; }
@@ -48,7 +57,10 @@ function deviceRows(devices) {
     // row per codename, and choosing the later alias keeps the current retail name discoverable.
     unique.set(codename.slice(0, 100), { codename: codename.slice(0, 100),
       deviceName: device.name?.zh || device.name?.en || codename, brand,
-      series: stringArray(device.series), supports: stringArray(device.supports), android: stringArray(device.android), regions: stringArray(device.regions),
+      series: normalizeSeries(device.series),
+      supports: stringArray(device.supports),
+      android: stringArray(device.android),
+      regions: stringArray(device.regions),
       sourceUrl: `${HUB_API}/devices/${encodeURIComponent(codename)}.json` });
   }
   return [...unique.values()];

@@ -46,7 +46,7 @@ function fakeD1() {
 }
 
 const deviceIndex = [
-  { device: "cupid", codename: "cupid", name: { zh: "小米 12", en: "Xiaomi 12" }, brand: ["Xiaomi"], series: ["Xiaomi 12"], supports: ["HyperOS 3"], android: ["16"], regions: ["cn", "global"] },
+  { device: "cupid", codename: "cupid", name: { zh: "小米 12", en: "Xiaomi 12" }, brand: ["Xiaomi"], series: [{ brand: "xiaomi", zh: "小米系列", en: "Xiaomi Series" }], supports: ["HyperOS 3"], android: ["16"], regions: ["cn", "global"] },
   { device: "warsaw", codename: "warsaw", name: { zh: "REDMI K90 至尊版", en: "REDMI K90 Ultra" }, brand: ["REDMI"] },
   { device: "warsaw_k100", codename: "warsaw", name: { zh: "REDMI K100", en: "REDMI K100" }, brand: ["REDMI"] },
 ];
@@ -77,9 +77,9 @@ describe("HyperOS D1 catalog", () => {
     expect(DB.statements.filter((sql) => sql.startsWith("INSERT INTO hyperos_releases")).length).toBe(4);
     expect(DB.rows.releases.find((row) => row.releaseType === "stable")).toMatchObject({ updateVersion: "OS4.0.1.0.XMCCNXM", android: "16", recovery: "cupid.zip" });
     expect(DB.rows.releaseDevices.some((row) => row.codename === "cupid" && row.android === "16" && row.recovery === "recovery.zip")).toBe(true);
-    expect(DB.rows.devices.find((row) => row.codename === "cupid")).toMatchObject({ brand: "Xiaomi", series: '["Xiaomi 12"]', supports: '["HyperOS 3"]', android: '["16"]', regions: '["cn","global"]' });
+    expect(DB.rows.devices.find((row) => row.codename === "cupid")).toMatchObject({ brand: "Xiaomi", series: '["小米系列","Xiaomi Series","xiaomi"]', supports: '["HyperOS 3"]', android: '["16"]', regions: '["cn","global"]' });
      const deviceResponse = await readHyperosCatalog(new Request("https://edge.test/api/v1/hyperos-catalog?type=devices"), { DB });
-     expect((await deviceResponse.json()).items.find((row) => row.codename === "cupid")).toMatchObject({ series: ["Xiaomi 12"], supports: ["HyperOS 3"], android: ["16"], regions: ["cn", "global"] });
+     expect((await deviceResponse.json()).items.find((row) => row.codename === "cupid")).toMatchObject({ series: ["小米系列", "Xiaomi Series", "xiaomi"], supports: ["HyperOS 3"], android: ["16"], regions: ["cn", "global"] });
     expect(DB.rows.devices.find((row) => row.codename === "warsaw")).toMatchObject({ deviceName: "REDMI K100" });
     expect(DB.statements.filter((sql) => sql.startsWith("INSERT INTO hyperos_releases")).length).toBeGreaterThan(0);
     const repeated = await refreshHyperosCatalog({ DB }, { fetchImpl: vi.fn() });
