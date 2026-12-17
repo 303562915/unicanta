@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -21,9 +22,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -50,8 +57,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.data.community.PlanRepository
+import io.github.samolego.canta.data.recommend.AirportCatalog
 import io.github.samolego.canta.data.recommend.AirportListCache
+import io.github.samolego.canta.data.recommend.CatalogAirport
 import io.github.samolego.canta.data.recommend.CrowdAirport
+import io.github.samolego.canta.data.recommend.normalizeAirportName
 import io.github.samolego.canta.ui.component.AppCardInset
 import io.github.samolego.canta.ui.fl.FlGlyphIcon
 import io.github.samolego.canta.ui.fl.FlGlyphs
@@ -96,6 +106,7 @@ import io.github.samolego.canta.generated.resources.ac_pledging
 import io.github.samolego.canta.generated.resources.ac_publish_failed
 import io.github.samolego.canta.generated.resources.ac_published
 import io.github.samolego.canta.generated.resources.ac_seats
+import io.github.samolego.canta.generated.resources.ac_select_airport
 import io.github.samolego.canta.generated.resources.ac_seats_detail
 import io.github.samolego.canta.generated.resources.ac_start
 import io.github.samolego.canta.generated.resources.ac_start_sub
@@ -155,6 +166,20 @@ internal fun AirportCrowdTab(
 
     val who = remember(authorId, author) { authorId.ifEmpty { author } }
 
+    var catalog by remember { mutableStateOf<List<CatalogAirport>>(emptyList()) }
+    LaunchedEffect(repository) {
+        catalog = runCatching { AirportCatalog.load().entries }.getOrDefault(emptyList())
+    }
+    val airportOptions = remember(catalog) {
+        catalog.filter { it.name.isNotBlank() }
+            .map { CrowdAirportOption(it.name, it.signupUrl, it.icon) }
+            .sortedBy { it.name.lowercase() }
+    }
+    val iconByName = remember(catalog) {
+        catalog.filter { it.name.isNotBlank() }
+            .associate { normalizeAirportName(it.name) to it.icon }
+    }
+
     var entries by remember(repository, who) {
         // 上一次那份（盘上的）先画上：切 tab、冷启动都不再是空一屏 + 转圈等网络。
         mutableStateOf(AirportListCache.readCrowd(who))
@@ -211,12 +236,16 @@ internal fun AirportCrowdTab(
             platform.showMessage(txtOfflinePledge)
             return@pledge
         }
-        if (pledgingId != 0L || !entry.joinable || entry.pledged) return@pledge
+        if (entry.pledged) {
+            platform.showMessage(txtJoined.replace("%1\$s", entry.name))
+            return@pledge
+        }
+        if (pledgingId != 0L || !entry.joinable) return@pledge
         pledgingId = entry.id
         scope.launch {
             val fresh = repo.pledgeCrowdAirport(entry.id, who)
             pledgingId = 0L
-            if (fresh == null) {
+            if (fresh == null || !fresh.pledged) {
                 platform.showMessage(txtPledgeFailed.replace("%1\$s", repo.lastError ?: txtCheckNetwork))
             } else {
                 // 认筹即入群：后端把他拉进去了，这里顺手把详情里的群号也更新上。
@@ -271,7 +300,8 @@ internal fun AirportCrowdTab(
                     // 群在发起时就建好了、认筹即入群，所以这两个动作之间没有第三种状态。
                     val joinedGroup = entry.groupId
                     val action = when {
-                        joinedGroup != null && entry.mine -> txtEnterGroup
+                        joinedGroup != null && (entry.mine || entry.pledged) -> txtEnterGroup
+                        entry.pledged -> stringResource(Res.string.ac_already)
                         entry.joinable -> txtJoin
                         else -> null
                     }
@@ -280,8 +310,13 @@ internal fun AirportCrowdTab(
                         onClick = { sheetEntry = entry },
                         action = action,
                         busy = pledgingId == entry.id,
+                        icon = iconByName[normalizeAirportName(entry.name)].orEmpty().takeIf { it.isNotBlank() },
                         onAction = {
-                            if (joinedGroup != null && entry.mine) onOpenGroup(joinedGroup) else pledge(entry)
+                            when {
+                                joinedGroup != null && (entry.mine || entry.pledged) -> onOpenGroup(joinedGroup)
+                                entry.pledged -> platform.showMessage(txtJoined.replace("%1\$s", entry.name))
+                                else -> pledge(entry)
+                            }
                         },
                     )
                 }
@@ -317,6 +352,7 @@ internal fun AirportCrowdTab(
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false),
         ) {
             CrowdComposerSheet(
+                airports = airportOptions,
                 submitting = submitting,
                 error = composerError,
                 onDismiss = {
@@ -418,6 +454,7 @@ private fun CrowdRow(
     /** 行里那颗动作按钮：`加入` / `进群`，null = 这一团既不归我、也不能加入。 */
     action: String? = null,
     busy: Boolean = false,
+    icon: String? = null,
     onAction: () -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -432,20 +469,13 @@ private fun CrowdRow(
             .padding(horizontal = 10.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .size(AirportTileSize)
-                .clip(RoundedCornerShape(10.dp))
-                .background(scheme.primary.copy(alpha = 0.14f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = entry.tileMark,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = scheme.primary,
-            )
-        }
+        AppTile(
+            mark = entry.tileMark,
+            accent = scheme.primary,
+            size = AirportTileSize,
+            corner = 10.dp,
+            icon = icon,
+        )
         Spacer(modifier = Modifier.width(9.dp))
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -645,8 +675,12 @@ private fun DetailLine(label: String, value: String) {
  *
  * 只收两样硬条件：名字不能空、目标人数在 1–999。其余能空——先有人认、再谈细节也是一种用法。
  */
+/** 发起众筹时可选的一条已有条目：名字、注册链接、目录图标。 */
+private data class CrowdAirportOption(val name: String, val url: String, val icon: String)
+
 @Composable
 private fun CrowdComposerSheet(
+    airports: List<CrowdAirportOption>,
     submitting: Boolean,
     error: String?,
     onDismiss: () -> Unit,
@@ -659,6 +693,7 @@ private fun CrowdComposerSheet(
     var totalText by remember { mutableStateOf("") }
     var targetText by remember { mutableStateOf("10") }
     var details by remember { mutableStateOf("") }
+    var airportMenuOpen by remember { mutableStateOf(false) }
 
     // 直接铺在底部弹层里（外面那层 ModalBottomSheet 已经给了圆角与贴底），不再套中间弹窗。
     Column(
@@ -675,14 +710,57 @@ private fun CrowdComposerSheet(
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface,
         )
-        OutlinedTextField(
-            value = name,
-            onValueChange = { name = it },
-            label = { Text(stringResource(Res.string.ac_field_name), style = MaterialTheme.typography.labelSmall) },
-            singleLine = true,
-            textStyle = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        Box(modifier = Modifier.fillMaxWidth()) {
+            OutlinedTextField(
+                value = name,
+                onValueChange = {},
+                readOnly = true,
+                label = { Text(stringResource(Res.string.ac_field_name), style = MaterialTheme.typography.labelSmall) },
+                placeholder = { Text(stringResource(Res.string.ac_select_airport), style = MaterialTheme.typography.bodySmall) },
+                trailingIcon = {
+                    IconButton(onClick = { airportMenuOpen = true }) {
+                        Icon(Icons.Default.ArrowDropDown, contentDescription = stringResource(Res.string.ac_select_airport))
+                    }
+                },
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            // 盖一层透明点击区：readOnly 的输入框自己会吃掉点击，直接点只会聚焦不弹菜单。
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .clickable(role = Role.Button) { airportMenuOpen = true },
+            )
+            DropdownMenu(
+                expanded = airportMenuOpen,
+                onDismissRequest = { airportMenuOpen = false },
+                modifier = Modifier.heightIn(max = 320.dp),
+            ) {
+                airports.forEach { option ->
+                    DropdownMenuItem(
+                        text = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                AppTile(
+                                    mark = option.name.trim().take(1).ifBlank { "?" },
+                                    accent = MaterialTheme.colorScheme.primary,
+                                    size = 24.dp,
+                                    corner = 6.dp,
+                                    icon = option.icon.takeIf { it.isNotBlank() },
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(option.name, style = MaterialTheme.typography.bodySmall)
+                            }
+                        },
+                        onClick = {
+                            name = option.name
+                            url = option.url
+                            airportMenuOpen = false
+                        },
+                    )
+                }
+            }
+        }
         OutlinedTextField(
             value = url,
             onValueChange = { url = it },

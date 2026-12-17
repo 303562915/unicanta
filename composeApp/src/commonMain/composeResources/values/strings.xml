@@ -2426,6 +2426,7 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="ac_pledging">Pledging…</string>
     <string name="ac_pledge">Pledge</string>
     <string name="ac_field_name">Airport / merchant name</string>
+    <string name="ac_select_airport">Choose an airport</string>
     <string name="ac_field_url">Website or invite page (optional)</string>
     <string name="ac_field_per">Per person</string>
     <string name="ac_field_total">Total price</string>

@@ -2362,6 +2362,7 @@
     <string name="ac_pledging">认筹中…</string>
     <string name="ac_pledge">认筹</string>
     <string name="ac_field_name">机场 / 商家名字</string>
+    <string name="ac_select_airport">选择已有机场</string>
     <string name="ac_field_url">官网或邀请页（可空）</string>
     <string name="ac_field_per">人均</string>
     <string name="ac_field_total">整单总价</string>
