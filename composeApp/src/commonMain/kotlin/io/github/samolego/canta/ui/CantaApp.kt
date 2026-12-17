@@ -84,6 +84,7 @@ import io.github.samolego.canta.data.community.ChatMessage
 import io.github.samolego.canta.data.community.ChatRealtimeHub
 import io.github.samolego.canta.data.community.ChatUnread
 import io.github.samolego.canta.data.community.CommunityRpc
+import io.github.samolego.canta.data.community.HyperOSCatalogStore
 import io.github.samolego.canta.data.community.LevelFixRepository
 import io.github.samolego.canta.data.community.OfficialGroups
 import io.github.samolego.canta.data.community.PlanRepository
@@ -156,6 +157,7 @@ import io.github.samolego.canta.ui.screen.AboutScreen
 import io.github.samolego.canta.ui.screen.AirportDetailScreen
 import io.github.samolego.canta.ui.screen.AirportHubScreen
 import io.github.samolego.canta.ui.screen.BatteryHealthScreen
+import io.github.samolego.canta.ui.screen.HyperOSCatalogScreen
 import io.github.samolego.canta.ui.screen.AirportTabState
 import io.github.samolego.canta.ui.screen.AppDetailScreen
 import io.github.samolego.canta.ui.screen.AudioWhitelistScreen
@@ -468,6 +470,7 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
     val sharedPlanStore = remember {
         SharedPlanStore(CommunityRpc(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) }))
     }
+    val hyperOSCatalogStore = remember { HyperOSCatalogStore(deps.httpClient) }
     // 电池健康：解析结果上传与历史记录，走边缘 `/api/v1/battery-reports`，身份是同一个 token。
     val batteryHealthStore = remember {
         BatteryHealthStore(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) })
@@ -1748,14 +1751,18 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     runCatching { args.read { if (contains("planId")) getString("planId").toLongOrNull() else null } }.getOrNull()
                 } ?: 0L
                 var editPlan by remember(editId) { mutableStateOf(sharedPlanStore.cachedList()?.firstOrNull { it.id == editId }) }
+                var editOwner by remember(editId) { mutableStateOf("") }
                 LaunchedEffect(editId) {
-                    if (editPlan == null) editPlan = sharedPlanStore.list(recommendIdentity)?.firstOrNull { it.id == editId }
+                    val identity = DeviceIdentity.current(deps.settings)
+                    editOwner = identity.owner
+                    if (editPlan == null) editPlan = sharedPlanStore.list(identity.owner)?.firstOrNull { it.id == editId }
                 }
-                if (editPlan == null) {
+                val planToEdit = editPlan
+                if (planToEdit == null) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(Res.string.share_empty)) }
                 } else {
                     SharedPlanEditScreen(
-                        plan = editPlan,
+                        plan = planToEdit,
                         store = sharedPlanStore,
                         platform = platform,
                         loadApps = { handler.loadApps() },
@@ -1769,7 +1776,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                         onSavePlan = { old, title, summary, visibility, cover, apps ->
                             sharedPlanStore.update(
                                 id = old.id,
-                                owner = recommendIdentity,
+                                owner = editOwner,
                                 title = title,
                                 summary = summary,
                                 visibility = visibility,
@@ -2395,6 +2402,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onOpenAirports = {
                         navController.navigate(Screen.Airports.route) { launchSingleTop = true }
                     },
+                    onOpenHyperOSCatalog = {
+                        navController.navigate(Screen.HyperOSCatalog.route) { launchSingleTop = true }
+                    },
                     onOpenTelemetryGuide = {
                         if (!platform.openTelemetryCleaner()) navController.navigate(Screen.TelemetryGuide.route)
                     },
@@ -2419,6 +2429,12 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onOpenBatteryHealth = {
                         navController.navigate(Screen.BatteryHealth.route) { launchSingleTop = true }
                     },
+                )
+            }
+            backPreviewComposable(route = Screen.HyperOSCatalog.route) {
+                HyperOSCatalogScreen(
+                    store = hyperOSCatalogStore,
+                    onNavigateBack = { navController.navigateUp() },
                 )
             }
             backPreviewComposable(route = Screen.BatteryHealth.route) {

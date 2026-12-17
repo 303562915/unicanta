@@ -37,6 +37,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -64,6 +65,8 @@ import io.github.samolego.canta.generated.resources.share_apps_n
 import io.github.samolego.canta.generated.resources.share_comment_failed
 import io.github.samolego.canta.generated.resources.share_comment_hint
 import io.github.samolego.canta.generated.resources.share_comment_send
+import io.github.samolego.canta.generated.resources.cancel
+import io.github.samolego.canta.generated.resources.share_manage_deleted
 import io.github.samolego.canta.generated.resources.share_comments_empty
 import io.github.samolego.canta.generated.resources.share_comments_load_error
 import io.github.samolego.canta.generated.resources.share_created_at

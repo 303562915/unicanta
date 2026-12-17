@@ -3827,4 +3827,15 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="battery_detail_wear">Wear</string>
     <string name="battery_detail_not_reported">Not reported in this log</string>
     <string name="battery_detail_wear_estimate">Storage wear estimate is unavailable in this log.</string>
+    <string name="hyperos_catalog_title">HyperOS updates</string>
+    <string name="hyperos_catalog_releases">Release notices</string>
+    <string name="hyperos_catalog_devices">Devices</string>
+    <string name="hyperos_catalog_refresh">Refresh</string>
+    <string name="hyperos_catalog_loading">Loading HyperOS data…</string>
+    <string name="hyperos_catalog_empty">No cached data yet</string>
+    <string name="hyperos_catalog_week">Week %1$s · %2$s</string>
+    <string name="hyperos_catalog_pushed_devices">Devices: %1$s</string>
+    <string name="hyperos_catalog_recovery">Recovery: %1$s</string>
+    <string name="hyperos_catalog_device_line">%1$s · %2$s</string>
+    <string name="mine_hyperos_catalog">HyperOS updates</string>
 </resources>

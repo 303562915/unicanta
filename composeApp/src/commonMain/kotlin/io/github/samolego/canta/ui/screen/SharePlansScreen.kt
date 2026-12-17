@@ -96,6 +96,15 @@ import io.github.samolego.canta.generated.resources.share_tab_comments
 import io.github.samolego.canta.generated.resources.share_tab_likes
 import io.github.samolego.canta.generated.resources.share_tab_all_sets
 import io.github.samolego.canta.generated.resources.share_tab_my_sets
+import io.github.samolego.canta.generated.resources.share_manage_deleted
+import io.github.samolego.canta.generated.resources.share_manage_delete
+import io.github.samolego.canta.generated.resources.share_delete_confirm
+import io.github.samolego.canta.generated.resources.share_manage_edit
+import io.github.samolego.canta.generated.resources.share_manage_share
+import io.github.samolego.canta.generated.resources.share_visibility
+import io.github.samolego.canta.generated.resources.share_cover_choose
+import io.github.samolego.canta.generated.resources.cancel
+import io.github.samolego.canta.generated.resources.share_manage_failed
 import io.github.samolego.canta.generated.resources.share_apps_n
 import io.github.samolego.canta.generated.resources.share_empty
 import io.github.samolego.canta.generated.resources.share_mine_empty
@@ -127,7 +136,9 @@ import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.FlText
 import io.github.samolego.canta.ui.fl.FlTopBar
 import io.github.samolego.canta.ui.fl.colorOf
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -161,6 +172,7 @@ fun SharePlanSection(
     onManagePlan: (Long) -> Unit = {},
     onDeletePlan: suspend (Long) -> Boolean = { false },
     uploadCover: suspend (String, ByteArray) -> String? = { _, _ -> null },
+    pickImage: suspend () -> ByteArray? = { null },
     mineOnly: Boolean = false,
     onMineOnlyChange: (Boolean) -> Unit = {},
     onSharePlan: (SharedPlan) -> Unit = {},
@@ -380,7 +392,7 @@ fun SharePlanSection(
             model = model,
             rom = rom,
             onDismiss = { if (!sending) sheetOpen = false },
-            onSubmit = { title, summary, picked ->
+            onSubmit = { title, summary, picked, visibility, cover ->
                 if (picked.isEmpty()) {
                     sendError = txtNeedApps
                     return@SharePlanSheet
@@ -412,8 +424,10 @@ fun SharePlanSection(
             loadApps = loadApps,
             loadIcons = loadIcons,
             uploadCover = uploadCover,
+            platform = platform,
+            authorId = authorId,
+            pickImage = pickImage,
         )
-    }
 }
 
 /**
@@ -735,13 +749,19 @@ private fun SharePlanSheet(
     model: String,
     rom: String,
     onDismiss: () -> Unit,
-    onSubmit: (String, String, List<AppInfo>) -> Unit,
+    onSubmit: (String, String, List<AppInfo>, String, String) -> Unit,
     loadApps: suspend () -> List<AppInfo>,
     loadIcons: suspend () -> Map<String, ImageBitmap>,
     uploadCover: suspend (String, ByteArray) -> String?,
+    platform: CantaPlatform,
+    authorId: String,
+    pickImage: suspend () -> ByteArray?,
 ) {
-    val scheme = MaterialTheme.colorScheme
+    val scope = rememberCoroutineScope()
+    val txtFailed = stringResource(Res.string.share_send_failed)
+    var sendError by remember { mutableStateOf<String?>(null) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scheme = MaterialTheme.colorScheme
     var title by remember { mutableStateOf("") }
     var summary by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
@@ -750,6 +770,7 @@ private fun SharePlanSheet(
     var picked by remember { mutableStateOf<Set<String>>(emptySet()) }
     var visibility by remember { mutableStateOf("public") }
     var cover by remember { mutableStateOf("") }
+    var uploadingCover by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         // 两拍：清单先出来（几十毫秒），图标随后一次性补上（渲染几十上百张图要一两秒）。
@@ -809,16 +830,20 @@ private fun SharePlanSheet(
                 Switch(checked = visibility == "public", onCheckedChange = { visibility = if (it) "public" else "private" })
             }
             TextButton(onClick = {
-                scope.launch {
-                    val bytes = pickImage() ?: return@launch
-                    val compressed = withContext(Dispatchers.Default) { platform.compressImage(bytes, 2 * 1024 * 1024) }
-                    if (compressed == null) sendError = txtFailed.replace("%1\$s", "image compression failed")
-                    else {
-                        val url = uploadCover(authorId, compressed)
-                        if (url == null) sendError = txtFailed.replace("%1\$s", store.lastError.orEmpty()) else cover = url
+                if (!uploadingCover) scope.launch {
+                    uploadingCover = true
+                    val bytes = pickImage()
+                    if (bytes != null) {
+                        val compressed = withContext(Dispatchers.Default) { platform.compressImage(bytes, 2 * 1024 * 1024) }
+                        if (compressed == null) sendError = txtFailed.replace("%1\$s", "image compression failed")
+                        else {
+                            val url = uploadCover(authorId, compressed)
+                            if (url == null) sendError = txtFailed.replace("%1\$s", "cover upload failed") else cover = url
+                        }
                     }
+                    uploadingCover = false
                 }
-            }) { Text(stringResource(Res.string.share_cover_choose)) }
+            }, enabled = !uploadingCover) { Text(stringResource(Res.string.share_cover_choose)) }
             if (cover.isNotBlank()) Text(cover, style = FlText.caption2, maxLines = 1)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -931,7 +956,7 @@ private fun SharePlanSheet(
                     Text(stringResource(Res.string.cancel))
                 }
                 Button(
-                    onClick = { onSubmit(title.trim(), summary.trim(), apps.filter { it.packageName in picked }) },
+                    onClick = { onSubmit(title.trim(), summary.trim(), apps.filter { it.packageName in picked }, visibility, cover) },
                     enabled = !sending && title.isNotBlank(),
                     modifier = Modifier.weight(1f),
                 ) {

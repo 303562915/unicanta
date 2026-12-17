@@ -42,6 +42,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.samolego.canta.data.cache.ScreenCache
 import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.mine_hyperos_catalog
 import io.github.samolego.canta.generated.resources.ah_title
 import io.github.samolego.canta.generated.resources.battery_title
 import io.github.samolego.canta.generated.resources.mine_about
@@ -158,6 +159,8 @@ fun MineScreen(
      * 与 [onOpenRecommendations] 同一个来历：同样不占底栏了，入口在这一页。
      */
     onOpenAirports: () -> Unit = {},
+    /** 打开澎湃 OS 版本公告与机型目录。 */
+    onOpenHyperOSCatalog: () -> Unit = {},
     /** 自己设的头像直链；空串就是没设过（卡片画首字母圆，见 `UserAvatar`）。 */
     avatarUrl: String = "",
     /** 打开收藏页：方案与帖子两栏，都只在本机（见 `FavoritesScreen`）。 */
@@ -285,6 +288,12 @@ fun MineScreen(
                     onClick = onOpenAirports,
                 )
             }
+
+            AppLinkGroupRow(
+                glyph = FlGlyphs.appsList,
+                title = stringResource(Res.string.mine_hyperos_catalog),
+                onClick = onOpenHyperOSCatalog,
+            )
 
             // 上半截：我的方案、收藏、商城 —— 都是"我有什么"这类内容入口，并进一张卡、用发丝线隔开。
             AppLinkGroup {

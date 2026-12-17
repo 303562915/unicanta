@@ -3738,4 +3738,16 @@
     <string name="battery_detail_storage">存储</string>
     <string name="battery_detail_wear">存储耗损</string>
     <string name="battery_detail_not_reported">此日志未提供</string>
-    <string name="battery_detail_wear_estimate">此日志未提供存储耗损估算值。</string></resources>
+    <string name="battery_detail_wear_estimate">此日志未提供存储耗损估算值。</string>
+    <string name="hyperos_catalog_title">澎湃 OS 更新</string>
+    <string name="hyperos_catalog_releases">版本公告</string>
+    <string name="hyperos_catalog_devices">机型</string>
+    <string name="hyperos_catalog_refresh">刷新</string>
+    <string name="hyperos_catalog_loading">正在读取澎湃 OS 数据…</string>
+    <string name="hyperos_catalog_empty">暂时没有缓存数据</string>
+    <string name="hyperos_catalog_week">第 %1$s 周 · %2$s</string>
+    <string name="hyperos_catalog_pushed_devices">推送机型：%1$s</string>
+    <string name="hyperos_catalog_recovery">Recovery：%1$s</string>
+    <string name="hyperos_catalog_device_line">%1$s · %2$s</string>
+    <string name="mine_hyperos_catalog">澎湃 OS 更新</string>
+</resources>

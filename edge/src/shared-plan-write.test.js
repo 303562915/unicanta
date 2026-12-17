@@ -164,9 +164,10 @@ class FakeD1 {
           .filter((comment) => comment.plan_id === row.id && Number(comment.hidden) === 0).length;
         const mine = voter !== "" && this.votes.has(`${row.id}\u0000${voter}`) ? 1 : 0;
         const settings = this.settings.get(row.id) ?? { visibility: "public", cover_image: "" };
-        const viewerOwner = String(args[3] ?? "");
-        const ownerForBadge = String(args[5] ?? "");
-        const canSee = viewerOwner === "" ? settings.visibility === "public" : row.author_id === viewerOwner;
+        const ownerForBadge = String(args[2] ?? "");
+        const ownerFilter = String(args[4] ?? "");
+        const viewerOwner = String(args[5] ?? "");
+        const canSee = settings.visibility === "public" || (ownerFilter !== "" && row.author_id === viewerOwner);
         return canSee ? {
           ...row,
           ...settings,
@@ -756,7 +757,9 @@ describe("shared-plan-write list (shared_plans)", () => {
     env.DB.seed({ id: "14", authorId: OTHER_ID });
     await call(env, VOTE_PATH, { token: TOKEN, body: { p_id: 14 } });
     const other = await call(env, LIST_PATH, { token: OTHER_TOKEN, body: {} });
-    expect(other.json[0]).toMatchObject({ recommends: 1, mine: false });
+    expect(other.json).toHaveLength(2);
+    expect(other.json.find((plan) => plan.id === 13)).toMatchObject({ recommends: 1, mine: false, is_owner: false });
+    expect(other.json.find((plan) => plan.id === 14)).toMatchObject({ recommends: 1, mine: false, is_owner: true });
   });
 
   it("orders by recommends then newest, like the original", async () => {

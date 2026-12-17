@@ -58,6 +58,7 @@ import io.github.samolego.canta.generated.resources.share_save_collection
 import io.github.samolego.canta.generated.resources.share_visibility
 import io.github.samolego.canta.ui.component.PostImageCache
 import io.github.samolego.canta.ui.component.ScreenTopBar
+import io.github.samolego.canta.generated.resources.share_manage_edit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
