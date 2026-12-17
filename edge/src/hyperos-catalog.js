@@ -160,7 +160,7 @@ export async function refreshHyperosCatalog(env = {}, options = {}) {
       .bind(row.id, row.releaseType, row.week, row.title, row.updateVersion, row.releaseDate, row.region || "", row.branchName || "", row.android || "", row.recovery || "", row.fastboot || "", row.sourceUrl, now));
     const relationStatements = releaseRowsToWrite.flatMap((row) => (row.devices || []).map((device) => db.prepare("INSERT INTO hyperos_release_devices (release_id,codename,device_name,android,recovery,fastboot) VALUES (?,?,?,?,?,?)")
       .bind(row.id, device.codename, device.deviceName, device.android, device.recovery, device.fastboot)));
-    const deviceStatements = devices.map((row) => db.prepare("INSERT INTO hyperos_devices (codename,device_name,brand,source_url,updated_at) VALUES (?,?,?,?,?)")
+    const deviceStatements = devices.map((row) => db.prepare("INSERT INTO hyperos_devices (codename,device_name,brand,source_url,updated_at) VALUES (?,?,?,?,?) ON CONFLICT(codename) DO UPDATE SET device_name=excluded.device_name,brand=excluded.brand,source_url=excluded.source_url,updated_at=excluded.updated_at")
       .bind(row.codename, row.deviceName, row.brand, row.sourceUrl, now));
     const totalStatements = releaseStatements.length + relationStatements.length + deviceStatements.length + 4;
     if (totalStatements > 900) throw new Error("catalog_batch_limit_exceeded");

@@ -26,7 +26,12 @@ function fakeD1() {
           if (sql.startsWith("DELETE FROM hyperos_release_devices")) rows.releaseDevices = [];
           if (sql.startsWith("INSERT INTO hyperos_releases")) rows.releases.push({ id: params[0], releaseType: params[1], week: params[2], title: params[3], updateVersion: params[4], releaseDate: params[5], region: params[6], branchName: params[7], android: params[8], recovery: params[9], fastboot: params[10], sourceUrl: params[11] });
           if (sql.startsWith("INSERT INTO hyperos_release_devices")) rows.releaseDevices.push({ release_id: params[0], codename: params[1], deviceName: params[2], android: params[3], recovery: params[4], fastboot: params[5] });
-          if (sql.startsWith("INSERT INTO hyperos_devices")) rows.devices.push({ codename: params[0], deviceName: params[1], brand: params[2], sourceUrl: params[3] });
+          if (sql.startsWith("INSERT INTO hyperos_devices")) {
+            const row = { codename: params[0], deviceName: params[1], brand: params[2], sourceUrl: params[3] };
+            const existingIndex = rows.devices.findIndex((device) => device.codename === row.codename);
+            if (existingIndex < 0) rows.devices.push(row);
+            else rows.devices[existingIndex] = row;
+          }
           if (sql.includes("INSERT INTO hyperos_catalog_metadata")) rows.meta = { loaded_at: params[0], release_count: 2, device_count: 1, last_error: sql.includes("last_error=excluded.last_error") ? String(params[3] || "") : "" };
         },
       };
