@@ -7236,6 +7236,54 @@
   "target": "https://github.com/bggRGjQaUbCoE/PiliPlus"
  },
  {
+  "author": "毛爷爷",
+  "author_id": "39202625275546",
+  "body": "可以删，但这个应用挺有用的，可以控制家里老人长辈的手机，帮他们卸载垃圾应用。家里有老人长辈的可以用。",
+  "created_at": "2026-12-17T16:10:17.859000Z",
+  "device_model": "Xiaomi 18",
+  "id": 1797523817859976,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.6",
+  "target": "com.miui.greenguard"
+ },
+ {
+  "author": "毛爷爷",
+  "author_id": "39202625275546",
+  "body": "可以控制老人的手机，帮他们卸载那些应用。家里有老人长辈的，可以不删",
+  "created_at": "2026-12-17T16:11:30.854000Z",
+  "device_model": "Xiaomi 18",
+  "id": 1797523890854939,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.6",
+  "target": "com.miui.greenguard"
+ },
+ {
+  "author": "毛爷爷",
+  "author_id": "39202625275546",
+  "body": "非常有用，家里全套都是小米，直接靠小爱享受生活",
+  "created_at": "2026-12-17T16:17:14.249000Z",
+  "device_model": "Xiaomi 18",
+  "id": 1797524234249594,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.6",
+  "target": "com.miui.voiceassist"
+ },
+ {
+  "author": "你是路人",
+  "author_id": "6691708997924",
+  "body": "依托答辩，但是卸载不了 [鄙视]",
+  "created_at": "2026-12-17T16:26:15.159000Z",
+  "device_model": "一加 13",
+  "id": 1797524775159654,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "ColorOS 17.0.0",
+  "target": "com.heytap.pictorial"
+ },
+ {
   "author": "ChihayaAnon",
   "author_id": "24590",
   "body": "就是搁你手机里面跑个Linux系统 不会玩的可以删掉了 会玩的去用Termux了（",
