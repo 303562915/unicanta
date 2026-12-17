@@ -471,6 +471,7 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
         SharedPlanStore(CommunityRpc(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) }))
     }
     val hyperOSCatalogStore = remember { HyperOSCatalogStore(deps.httpClient) }
+    val hyperOSCatalogStoreForPage = hyperOSCatalogStore
     // 电池健康：解析结果上传与历史记录，走边缘 `/api/v1/battery-reports`，身份是同一个 token。
     val batteryHealthStore = remember {
         BatteryHealthStore(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) })
@@ -678,6 +679,7 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
                         sponsorStore = sponsorStore,
                         titleStore = titleStore,
                         sharedPlanStore = sharedPlanStore,
+                        hyperOSCatalogStore = hyperOSCatalogStore,
                         batteryHealthStore = batteryHealthStore,
                         writtenIdentity = writtenIdentity,
                     )
@@ -719,6 +721,7 @@ private fun CantaNavigation(
     titleStore: TitleStore,
     /** 分享方案页的数据层：构造理由与 [cdkStore] 相同（在 [CantaApp] 里 remember，这个函数看不到）。 */
     sharedPlanStore: SharedPlanStore,
+    hyperOSCatalogStore: HyperOSCatalogStore,
     /** 电池健康页的数据层：构造理由与 [cdkStore] 相同。 */
     batteryHealthStore: BatteryHealthStore,
     /**
@@ -2433,7 +2436,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
             }
             backPreviewComposable(route = Screen.HyperOSCatalog.route) {
                 HyperOSCatalogScreen(
-                    store = hyperOSCatalogStore,
+                    store = hyperOSCatalogStoreForPage,
                     onNavigateBack = { navController.navigateUp() },
                 )
             }
