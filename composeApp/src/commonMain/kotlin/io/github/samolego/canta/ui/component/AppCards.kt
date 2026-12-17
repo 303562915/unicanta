@@ -1,7 +1,6 @@
 package io.github.samolego.canta.ui.component
 
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -20,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
@@ -29,15 +29,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
+import kotlinx.coroutines.channels.Channel
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.flow.collect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
@@ -48,9 +53,10 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import kotlinx.coroutines.launch
-import kotlin.math.PI
-import kotlin.math.sin
+import kotlin.math.abs
+import kotlin.math.atan
+import kotlin.math.pow
+import kotlin.math.sqrt
 import org.jetbrains.compose.resources.stringResource
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.tab_home
@@ -441,6 +447,23 @@ private data class BarSlot(
     val onToggle: (() -> Unit)?,
 )
 
+private class SlotPhysics {
+    var x by mutableFloatStateOf(0f)
+    var y by mutableFloatStateOf(0f)
+    var vx = 0f
+    var vy = 0f
+    var anchorX = 0f
+    var initialized = false
+}
+
+private fun dockMagnetTargets(stepDp: Float, count: Int, requestedShift: Float): List<Float> {
+    if (count <= 0) return emptyList()
+    val minDistance = minOf(36f, stepDp)
+    val maxShift = ((stepDp - minDistance) / 2f).coerceAtLeast(0f)
+    val shift = requestedShift.coerceIn(-maxShift, maxShift)
+    return List(count) { index -> (index - ((count - 1) / 2f)) * stepDp + shift }
+}
+
 /** Stable slot keys shared by the settings preview and the actual navigation bar. */
 object AppBarSlotOrder {
     val defaults = listOf("home", "plans", "tweaks", "posts", "messages", "settings")
@@ -474,6 +497,7 @@ fun AppBarSlotsCard(
     onOrderChange: (String) -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
+    val density = LocalDensity.current.density
     val preview = listOf(
         BarSlot("home", FlGlyphs.dashboard, stringResource(Res.string.tab_home), lit = true, onToggle = null),
         BarSlot("plans", FlGlyphs.rules, stringResource(Res.string.tab_rules), lit = true, onToggle = null),
@@ -500,7 +524,10 @@ fun AppBarSlotsCard(
     }
     val slotsById = remember(preview) { preview.associateBy { it.id } }
     val currentOrderChange by rememberUpdatedState(onOrderChange)
-    var settleMotion by remember { mutableIntStateOf(0) }
+    val motionState = remember { BarSlotMotionState() }
+    val motionWake = remember { Channel<Unit>(Channel.CONFLATED) }
+    val physics = remember { mutableStateMapOf<String, SlotPhysics>() }
+    val rowWidthPx = remember { mutableFloatStateOf(0f) }
     LaunchedEffect(savedOrder, showTweaks, showPosts, preview.map { it.id }) {
         val litIds = preview.filter { it.lit }.mapTo(mutableSetOf()) { it.id }
         val litFirst = AppBarSlotOrder.litFirst(savedOrder, litIds)
@@ -508,19 +535,130 @@ fun AppBarSlotsCard(
             order.clear()
             order.addAll(litFirst)
             currentOrderChange(litFirst.joinToString("|"))
+            motionWake.trySend(Unit)
         }
     }
-    val settleScope = rememberCoroutineScope()
-    BarSlotMotionEffect {
-        settleScope.launch {
-            val litIds = preview.filter { it.lit }.mapTo(mutableSetOf()) { it.id }
-            val settled = AppBarSlotOrder.litFirst(order.joinToString("|"), litIds)
-            if (order != settled) {
-                order.clear()
-                order.addAll(settled)
-                currentOrderChange(settled.joinToString("|"))
+    BarSlotMotionEffect(motionState) { motionWake.trySend(Unit) }
+    LaunchedEffect(order, motionWake) {
+        snapshotFlow { order.toList() }.collect { motionWake.trySend(Unit) }
+    }
+    LaunchedEffect(rowWidthPx, motionWake) {
+        snapshotFlow { rowWidthPx.floatValue }.collect { motionWake.trySend(Unit) }
+    }
+    LaunchedEffect(order, rowWidthPx, motionState, motionWake) {
+        var lastFrame = 0L
+        var lastShakeVersion = motionState.shakeVersion
+        var appliedTiltX = 0f
+        var appliedTiltY = 0f
+        while (true) {
+            val restingIds = order.toList()
+            val restingWidthPx = rowWidthPx.floatValue
+            val restingStepDp = if (restingWidthPx > 0f && restingIds.isNotEmpty()) {
+                restingWidthPx / restingIds.size / density
+            } else {
+                52f
             }
-            settleMotion++
+            val restingMagnet = if (motionState.shakePulse > 0.08f) 2.2f else 10f
+            val restingMinDistance = minOf(36f, restingStepDp.coerceAtLeast(1f))
+            val restingTargetsX = dockMagnetTargets(
+                restingStepDp,
+                restingIds.size,
+                appliedTiltX * 260f / restingMagnet,
+            ).map { targetX ->
+                targetX.coerceIn(
+                    -(restingStepDp * restingIds.size / 2f - restingMinDistance / 2f),
+                    restingStepDp * restingIds.size / 2f - restingMinDistance / 2f,
+                )
+            }
+            val settled = physics.all { (id, body) ->
+                val index = restingIds.indexOf(id)
+                val targetX = restingTargetsX.getOrNull(index) ?: body.anchorX
+                val targetY = (appliedTiltY * 210f / restingMagnet).coerceIn(-18f, 18f)
+                abs(body.vx) + abs(body.vy) < 1f &&
+                    abs(body.x - targetX) < 0.5f && abs(body.y - targetY) < 0.5f
+            }
+            if (settled && motionState.shakePulse < 0.01f && motionState.pendingShakeImpulse < 0.01f &&
+                motionState.shakeVersion == lastShakeVersion
+            ) {
+                motionWake.receive()
+            }
+            val frame = withFrameNanos { it }
+            val dt = if (lastFrame == 0L) 1f / 60f else ((frame - lastFrame) / 1_000_000_000f).coerceIn(0f, 0.032f)
+            lastFrame = frame
+            appliedTiltX = if (abs(motionState.tiltX) < 0.025f) 0f else motionState.tiltX
+            appliedTiltY = if (abs(motionState.tiltY) < 0.025f) 0f else motionState.tiltY
+            val ids = order.toList()
+            val stepDp = if (rowWidthPx.floatValue > 0f) rowWidthPx.floatValue / ids.size / density else 52f
+            val minDistance = minOf(36f, stepDp)
+            val magnet = if (motionState.shakePulse > 0.08f) 2.2f else 10f
+            val targetCentersX = dockMagnetTargets(stepDp, ids.size, appliedTiltX * 260f / magnet)
+            val impulseForFrame = motionState.consumeShakeImpulse().coerceAtMost(1.5f)
+            ids.forEachIndexed { index, id ->
+                val body = physics.getOrPut(id) { SlotPhysics() }
+                val anchorX = (index - (ids.lastIndex / 2f)) * stepDp
+                if (!body.initialized) {
+                    body.x = anchorX
+                    body.anchorX = anchorX
+                    body.initialized = true
+                } else if (body.anchorX != anchorX) {
+                    body.x += anchorX - body.anchorX
+                    body.anchorX = anchorX
+                }
+                val targetX = targetCentersX.getOrElse(index) { anchorX }
+                val gravityY = appliedTiltY * 210f
+                if (impulseForFrame > 0f) {
+                    val sign = if (index % 2 == 0) 1f else -1f
+                    body.vx += sign * impulseForFrame * 420f
+                    body.vy -= impulseForFrame * (260f + (index % 3) * 80f)
+                }
+                body.vx += (targetX - body.x) * magnet * dt
+                body.vy += ((-body.y) * magnet + gravityY) * dt
+                val damping = if (motionState.shakePulse > 0.08f) 0.988f else 0.90f
+                val frameDamping = damping.pow(dt * 60f)
+                body.vx *= frameDamping
+                body.vy *= frameDamping
+                val maxCenterX = (stepDp * ids.size / 2f - minDistance / 2f).coerceAtLeast(0f)
+                body.x = (body.x + body.vx * dt).coerceIn(-maxCenterX, maxCenterX)
+                body.y = (body.y + body.vy * dt).coerceIn(-18f, 18f)
+                if (maxCenterX > 0f && (body.x == -maxCenterX || body.x == maxCenterX)) {
+                    body.vx *= -0.58f
+                }
+                if (body.y == -18f || body.y == 18f) body.vy *= -0.52f
+            }
+            for (i in 0 until ids.lastIndex) {
+                for (j in i + 1 until ids.size) {
+                    val left = physics.getValue(ids[i])
+                    val right = physics.getValue(ids[j])
+                    val dx = right.x - left.x
+                    val dy = right.y - left.y
+                    val distance = sqrt(dx * dx + dy * dy).coerceAtLeast(0.001f)
+                    if (distance < minDistance) {
+                        val nx = dx / distance
+                        val ny = dy / distance
+                        val overlap = minDistance - distance
+                        left.x -= nx * overlap * 0.5f
+                        left.y -= ny * overlap * 0.5f
+                        right.x += nx * overlap * 0.5f
+                        right.y += ny * overlap * 0.5f
+                        val relativeNormalSpeed = (right.vx - left.vx) * nx + (right.vy - left.vy) * ny
+                        if (relativeNormalSpeed < 0f) {
+                            val impulse = -(1f + 0.42f) * relativeNormalSpeed * 0.5f
+                            left.vx -= impulse * nx
+                            left.vy -= impulse * ny
+                            right.vx += impulse * nx
+                            right.vy += impulse * ny
+                        }
+                    }
+                }
+            }
+            val maxCenterX = (stepDp * ids.size / 2f - minDistance / 2f).coerceAtLeast(0f)
+            ids.forEach { id ->
+                val body = physics.getValue(id)
+                body.x = body.x.coerceIn(-maxCenterX, maxCenterX)
+                body.y = body.y.coerceIn(-18f, 18f)
+            }
+            motionState.decayShakePulse(dt)
+            lastShakeVersion = motionState.shakeVersion
         }
     }
     val haptics = LocalHapticFeedback.current
@@ -538,6 +676,7 @@ fun AppBarSlotsCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .onSizeChanged { rowWidthPx.floatValue = it.width.toFloat() }
                 .animateContentSize(spring(dampingRatio = 0.82f, stiffness = 380f)),
         ) {
             displayed.forEachIndexed { index, slot ->
@@ -555,16 +694,6 @@ fun AppBarSlotsCard(
                         animationSpec = spring(dampingRatio = 0.72f, stiffness = 360f),
                         label = "bar-slot-position-$id",
                     )
-                    val settle = remember(id) { Animatable(0f) }
-                    LaunchedEffect(settleMotion) {
-                        if (settleMotion > 0) {
-                            settle.snapTo(1f)
-                            settle.animateTo(
-                                targetValue = 0f,
-                                animationSpec = spring(dampingRatio = 0.46f, stiffness = 220f),
-                            )
-                        }
-                    }
                     Box(
                         modifier = Modifier
                             .weight(1f)
@@ -572,10 +701,10 @@ fun AppBarSlotsCard(
                             .graphicsLayer {
                                 scaleX = lift
                                 scaleY = lift
-                                translationX = x * size.width
-                                val phase = index * 0.62f
-                                rotationZ = sin(settle.value * PI.toFloat() + phase) * settle.value * 9f
-                                translationY += kotlin.math.cos(phase) * settle.value * 7f * density
+                                val body = physics[id]
+                                translationX = x * size.width + ((body?.x ?: 0f) - (body?.anchorX ?: 0f)) * density
+                                translationY = (body?.y ?: 0f) * density
+                                rotationZ = atan((body?.vx ?: 0f) / 180f) * 10f
                             }
                             .pointerInput(id, slot.lit) {
                                 detectTapGestures(onTap = { slot.onToggle?.invoke() })
