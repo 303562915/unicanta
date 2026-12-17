@@ -210,6 +210,88 @@ class PackageScoresProjectionTest(unittest.TestCase):
             ],
         )
 
+    def test_projects_rom_projection_to_legacy_grouped_shape(self) -> None:
+        rows = [
+            {"rom": "HyperOS", "rom_version": 4, "pkg": "b.app", "uninstalls": 6,
+             "small_batch": 1, "verdict": "SAFE", "updated_at": "t2"},
+            {"rom": "hyperos", "rom_version": -1, "pkg": "a.app", "uninstalls": 10,
+             "small_batch": 0, "verdict": "UNCLEAR", "updated_at": "t1"},
+            {"rom": "coloros", "rom_version": 17, "pkg": "c.app", "uninstalls": 5,
+             "small_batch": 1, "verdict": "BOOTLOOP", "updated_at": "t3"},
+        ]
+        out = exporter.project_package_scores_rom(rows)
+        self.assertEqual(
+            out,
+            [
+                {"rom": "coloros", "rom_version": 17, "scores": [
+                    {"pkg": "c.app", "uninstalls": 5, "small_batch": True,
+                     "verdict": "BOOTLOOP", "updated_at": "t3"},
+                ]},
+                {"rom": "hyperos", "rom_version": -1, "scores": [
+                    {"pkg": "a.app", "uninstalls": 10, "small_batch": False,
+                     "verdict": "UNCLEAR", "updated_at": "t1"},
+                ]},
+                {"rom": "hyperos", "rom_version": 4, "scores": [
+                    {"pkg": "b.app", "uninstalls": 6, "small_batch": True,
+                     "verdict": "SAFE", "updated_at": "t2"},
+                ]},
+            ],
+        )
+        self.assertEqual(exporter.project_package_scores_rom([]), [])
+
+    def test_main_prefers_rom_projection_when_available(self) -> None:
+        rom_rows = [
+            {"rom": "hyperos", "rom_version": 4, "pkg": "a.b", "uninstalls": 6,
+             "small_batch": 1, "verdict": "SAFE", "updated_at": "2026-01-01T00:00:00.000000Z",
+             "source_id_order": "0001"},
+            {"rom": "hyperos", "rom_version": -1, "pkg": "a.b", "uninstalls": 10,
+             "small_batch": 0, "verdict": "UNCLEAR", "updated_at": "2026-01-02T00:00:00.000000Z",
+             "source_id_order": "0002"},
+        ]
+
+        def fake_query(sql: str, params: list) -> list:
+            if "sqlite_master" in sql and params == ["package_scores_rom_snapshot"]:
+                return [{"name": "package_scores_rom_snapshot"}]
+            if "sqlite_master" in sql:
+                return [{"name": name} for name in exporter._ALL_SOURCE_OBJECTS]
+            if "pragma_table_info('shared_plan_settings')" in sql:
+                return [{"name": "plan_id"}, {"name": "visibility"}]
+            if "pragma_table_info('shared_plan_comments')" in sql:
+                return [{"name": "hidden"}]
+            if "pragma_table_info('post_likes')" in sql:
+                return [{"name": "active"}]
+            if "FROM package_scores_rom_snapshot" in sql:
+                return rom_rows
+            if "FROM package_scores_snapshot" in sql:
+                raise AssertionError("should not read the global fallback when ROM rows exist")
+            return []
+
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td)
+            delta_out = td_path / "delta.json"
+            with mock.patch.object(exporter, "d1_query", side_effect=fake_query), mock.patch.object(
+                sys,
+                "argv",
+                [
+                    "d1-backup-export.py",
+                    "--archive-dir",
+                    str(td_path / "archive"),
+                    "--delta-out",
+                    str(delta_out),
+                    "--counts-out",
+                    str(td_path / "counts.json"),
+                ],
+            ):
+                exporter.main()
+            delta = json.loads(delta_out.read_text(encoding="utf-8"))
+        groups = delta["dump"]["package_scores"]
+        self.assertEqual(
+            [(group["rom"], group["rom_version"]) for group in groups],
+            [("hyperos", -1), ("hyperos", 4)],
+        )
+        self.assertEqual(groups[0]["scores"][0]["uninstalls"], 10)
+        self.assertEqual(groups[1]["scores"][0]["uninstalls"], 6)
+
     def test_empty_input(self) -> None:
         self.assertEqual(exporter.project_package_scores([]), [])
 

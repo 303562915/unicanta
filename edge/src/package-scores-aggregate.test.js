@@ -11,9 +11,11 @@ import { readFileSync } from "node:fs";
 import { DOMAINS, hashOrder } from "./snapshot-domains.js";
 
 const packageScores = DOMAINS.find((domain) => domain.domain === "package_scores");
+const packageScoresRom = DOMAINS.find((domain) => domain.domain === "package_scores_rom");
 const TELEMETRY_MIGRATION = new URL("../migrations/0027_telemetry_extra.sql", import.meta.url);
 const SCORES_MIGRATION = new URL("../migrations/0043_package_scores_snapshot.sql", import.meta.url);
 const INDEX_MIGRATION = new URL("../migrations/0056_package_scores_d1_aggregate.sql", import.meta.url);
+const ROM_MIGRATION = new URL("../migrations/0067_package_scores_rom_projection.sql", import.meta.url);
 
 function makeDb() {
   const db = new DatabaseSync(":memory:");
@@ -29,6 +31,9 @@ function makeDb() {
   // 0056 必须可重放（CI 会把迁移逐份重放第二遍）。
   db.exec(readFileSync(INDEX_MIGRATION, "utf8"));
   db.exec(readFileSync(INDEX_MIGRATION, "utf8"));
+  // 0067 同样要可重放：新表 + snapshot_metadata 白名单 widen-and-copy。
+  db.exec(readFileSync(ROM_MIGRATION, "utf8"));
+  db.exec(readFileSync(ROM_MIGRATION, "utf8"));
   return db;
 }
 
@@ -76,6 +81,29 @@ function addBaseline(db, row) {
 
 function scoreRows(db) {
   return db.prepare(packageScores.localSql).all();
+}
+
+function addRomBaseline(db, row) {
+  db.prepare(
+    `INSERT INTO package_scores_rom_snapshot (
+       rom, rom_version, pkg, source_id_order, uninstalls, small_batch, verdict, updated_at,
+       snapshot_generation
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    row.rom,
+    row.rom_version,
+    row.pkg,
+    hashOrder(`package_scores_rom\u0000${row.rom}\u0000${row.rom_version}\u0000${row.pkg}`),
+    row.uninstalls,
+    row.small_batch,
+    row.verdict,
+    row.updated_at,
+    "sync-old",
+  );
+}
+
+function romScoreRows(db) {
+  return db.prepare(packageScoresRom.localSql).all();
 }
 
 describe("package_scores D1 本地聚合", () => {
@@ -235,5 +263,132 @@ describe("package_scores D1 本地聚合", () => {
       updated_at: "2026-12-20T00:00:00.000000Z", main_rom: "stock",
     });
     expect(byPkg["com.new"]).toMatchObject({ uninstalls: 2, verdict: "INSUFFICIENT", main_rom: "hyperos" });
+  });
+
+  it("证据更多时也不把基线里更严重的风险降级（全局域风险护栏）", () => {
+    const db = makeDb();
+    addBaseline(db, {
+      pkg: "com.keep-risk", uninstalls: 5, small_batch: 1, verdict: "BOOTLOOP",
+      updated_at: "2026-11-26T00:00:00.000000Z", main_rom: "hyperos",
+    });
+    for (let i = 0; i < 10; i += 1) {
+      addEvent(db, { pkg: "com.keep-risk", kind: "uninstalled", batch: "1", at: "2026-12-16T00:00:00Z" });
+    }
+    for (let i = 0; i < 9; i += 1) {
+      addEvent(db, { pkg: "com.keep-risk", kind: "survived_reboot", batch: "1", at: "2026-12-16T00:01:00Z" });
+    }
+
+    expect(scoreRows(db)).toEqual([
+      {
+        pkg: "com.keep-risk", uninstalls: 5, small_batch: 1, verdict: "BOOTLOOP",
+        updated_at: "2026-11-26T00:00:00.000000Z", main_rom: "hyperos",
+      },
+    ]);
+  });
+
+  it("按 (rom, rom_version) 投影：精确组、家族 -1 组与全局口径一致", () => {
+    const db = makeDb();
+    const pkg = "com.scope";
+
+    for (let i = 0; i < 6; i += 1) {
+      addEvent(db, { pkg, kind: "uninstalled", batch: "1", rom: "hyperos", romVersion: 4, at: "2026-12-16T00:00:00Z" });
+    }
+    for (let i = 0; i < 4; i += 1) {
+      addEvent(db, { pkg, kind: "survived_reboot", batch: "1", rom: "hyperos", romVersion: 4, at: "2026-12-16T00:01:00Z" });
+    }
+    for (let i = 0; i < 4; i += 1) {
+      addEvent(db, { pkg, kind: "uninstalled", batch: "11+", rom: "hyperos", romVersion: 3, at: "2026-12-16T00:02:00Z" });
+    }
+    for (let i = 0; i < 5; i += 1) {
+      addEvent(db, { pkg, kind: "uninstalled", batch: "2-10", rom: "coloros", romVersion: 17, at: "2026-12-16T00:03:00Z" });
+    }
+    addEvent(db, { pkg, kind: "restored", batch: "2-10", rom: "coloros", romVersion: 17, at: "2026-12-16T00:04:00Z" });
+    for (let i = 0; i < 10; i += 1) {
+      addEvent(db, { pkg, kind: "uninstalled", batch: "11+", rom: "oneui", romVersion: 9, at: "2026-12-16T00:05:00Z" });
+    }
+    for (let i = 0; i < 4; i += 1) {
+      addEvent(db, { pkg, kind: "reinstalled", batch: "11+", rom: "oneui", romVersion: 9, at: "2026-12-16T00:06:00Z" });
+    }
+    addEvent(db, { pkg, kind: "uninstalled", batch: "1", rom: "unknown", romVersion: 0, at: "2026-12-16T00:07:00Z" });
+    addEvent(db, { pkg: "com.void", kind: "voided", rom: "hyperos", romVersion: 4, at: "2026-12-16T00:08:00Z" });
+
+    const globalRows = scoreRows(db);
+    const romRows = romScoreRows(db);
+    const globalRow = globalRows.find((row) => row.pkg === pkg);
+    expect(globalRow).toMatchObject({
+      pkg, uninstalls: 26, small_batch: 0, verdict: "BREAKS", main_rom: "hyperos",
+    });
+
+    const exact = romRows.filter((row) => row.pkg === pkg && row.rom_version !== -1);
+    expect(exact.map((row) => [row.rom, row.rom_version, row.uninstalls, row.small_batch, row.verdict])).toEqual([
+      ["coloros", 17, 5, 1, "BOOTLOOP"],
+      ["hyperos", 3, 4, 0, "INSUFFICIENT"],
+      ["hyperos", 4, 6, 1, "SAFE"],
+      ["oneui", 9, 10, 0, "BOOTLOOP"],
+      ["unknown", 0, 1, 1, "INSUFFICIENT"],
+    ]);
+    expect(exact.reduce((sum, row) => sum + row.uninstalls, 0)).toBe(globalRow.uninstalls);
+
+    const family = romRows.find((row) => row.pkg === pkg && row.rom === "hyperos" && row.rom_version === -1);
+    expect(family).toMatchObject({ uninstalls: 10, small_batch: 1, verdict: "UNCLEAR" });
+    expect(
+      exact.filter((row) => row.rom === "hyperos").reduce((sum, row) => sum + row.uninstalls, 0),
+    ).toBe(family.uninstalls);
+
+    expect(romRows.find((row) => row.pkg === "com.void" && row.rom_version === 4)).toMatchObject({
+      uninstalls: 0, verdict: "INSUFFICIENT",
+    });
+    const mappedSample = romRows.find((row) => row.pkg === pkg && row.rom === "coloros" && row.rom_version === 17);
+    expect(packageScoresRom.map(mappedSample)).toMatchObject({
+      rom: "coloros", rom_version: 17, pkg,
+      source_id_order: hashOrder(`package_scores_rom\u0000coloros\u000017\u0000com.scope`),
+    });
+  });
+
+  it("按版本投影：空事件保留基线、弱证据保留基线、风险不降级", () => {
+    const db = makeDb();
+    addRomBaseline(db, {
+      rom: "hyperos", rom_version: -1, pkg: "com.only-baseline", uninstalls: 4,
+      small_batch: 1, verdict: "INSUFFICIENT", updated_at: "2026-11-10T00:00:00.000000Z",
+    });
+    expect(romScoreRows(db)).toEqual([{
+      rom: "hyperos", rom_version: -1, pkg: "com.only-baseline", uninstalls: 4,
+      small_batch: 1, verdict: "INSUFFICIENT", updated_at: "2026-11-10T00:00:00.000000Z",
+    }]);
+
+    addRomBaseline(db, {
+      rom: "hyperos", rom_version: 4, pkg: "com.partial", uninstalls: 9,
+      small_batch: 0, verdict: "BREAKS", updated_at: "2026-11-26T07:26:48.108234Z",
+    });
+    addRomBaseline(db, {
+      rom: "hyperos", rom_version: 4, pkg: "com.keep-risk", uninstalls: 5,
+      small_batch: 1, verdict: "BOOTLOOP", updated_at: "2026-11-26T07:26:48.108234Z",
+    });
+    addEvent(db, { pkg: "com.partial", kind: "uninstalled", rom: "hyperos", romVersion: 4, at: "2026-12-16T00:00:00Z" });
+    for (let i = 0; i < 10; i += 1) {
+      addEvent(db, { pkg: "com.keep-risk", kind: "uninstalled", batch: "1", rom: "hyperos", romVersion: 4, at: "2026-12-16T00:00:00Z" });
+    }
+    for (let i = 0; i < 9; i += 1) {
+      addEvent(db, { pkg: "com.keep-risk", kind: "survived_reboot", batch: "1", rom: "hyperos", romVersion: 4, at: "2026-12-16T00:01:00Z" });
+    }
+
+    const rows = romScoreRows(db);
+    expect(rows.find((row) => row.rom_version === 4 && row.pkg === "com.partial")).toMatchObject({
+      uninstalls: 9, verdict: "BREAKS",
+    });
+    expect(rows.find((row) => row.rom_version === 4 && row.pkg === "com.keep-risk")).toMatchObject({
+      uninstalls: 5, verdict: "BOOTLOOP",
+    });
+  });
+
+  it("0067 的 snapshot_metadata 白名单接受 package_scores_rom", () => {
+    const db = makeDb();
+    db.prepare(
+      `INSERT INTO snapshot_metadata (domain, generation, row_count, source_updated_at, loaded_at)
+       VALUES ('package_scores_rom', 'g', 0, 't', 't')`,
+    ).run();
+    expect(
+      db.prepare(`SELECT count(*) AS n FROM snapshot_metadata WHERE domain = 'package_scores_rom'`).get().n,
+    ).toBe(1);
   });
 });

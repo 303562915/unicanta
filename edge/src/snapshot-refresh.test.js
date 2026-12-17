@@ -27,6 +27,7 @@ const FIXTURES = {
   sponsor_entries: { id: 6, owner: "10003", name: "", amount_yuan: 10, amount_exact: 10.5, token_count: 2, kind: "money", anonymous: true, created_at: "2026-04-01T00:00:00.000000Z" },
   package_additions: { id: 12, pkg: "com.d", name: "n", removal: "r", notes: "", author: "a", author_id: "9", applied: false, published: true, applied_at: null, published_at: "2026-03-01T00:00:00.000000Z", agrees: 1, disagrees: 1, created_at: "2026-03-01T00:00:00.000000Z", updated_at: "2026-03-02T00:00:00.000000Z" },
   package_scores: { pkg: "com.example.应用", uninstalls: 40, small_batch: true, verdict: "safe", updated_at: "2026-03-02T00:00:00.000000Z", main_rom: "coloros" },
+  package_scores_rom: { rom: "coloros", rom_version: 17, pkg: "com.example.应用", uninstalls: 40, small_batch: true, verdict: "safe", updated_at: "2026-03-02T00:00:00.000000Z" },
 };
 
 const domainOf = (name) => {
@@ -35,8 +36,14 @@ const domainOf = (name) => {
   return found;
 };
 
-// package_scores 的源是 D1 本地聚合（不再是 Supabase `sourceSql`），FakeD1 按这条 SQL 精确认它。
-const PACKAGE_SCORES_SQL = domainOf("package_scores").localSql.replace(/\s+/g, " ").trim();
+// package_scores / package_scores_rom 的源是 D1 本地聚合（不再是 Supabase `sourceSql`），
+// FakeD1 按这条 SQL 精确认域。
+const LOCAL_DOMAINS = new Map(
+  DOMAINS.filter((domain) => domain.source === "d1").map((domain) => [
+    domain.localSql.replace(/\s+/g, " ").trim(),
+    domain.domain,
+  ]),
+);
 
 // ---------------------------------------------------------------------------------------------
 // FakeD1：协议级替身。认得出本模块会发的四类语句：整表 select、count(*)、upsert、delete、
@@ -63,9 +70,15 @@ function fakeD1(seed = {}, options = {}) {
   const handle = (sql, args) => {
     const compact = sql.replace(/\s+/g, " ").trim();
 
-    // package_scores 的本地聚合源：真实环境是 D1 上的 SQL，这里直接给出已聚合好的源行。
-    if (compact === PACKAGE_SCORES_SQL) {
-      return (options.localPackageScores ?? [FIXTURES.package_scores]).map((row) => ({ ...row }));
+    // 本地聚合源（package_scores / package_scores_rom）：真实环境是 D1 上的 SQL，
+    // 这里按 localSql 认域，直接给出已聚合好的源行。
+    const localDomain = LOCAL_DOMAINS.get(compact);
+    if (localDomain) {
+      if (options.localRows?.[localDomain]) return options.localRows[localDomain].map((row) => ({ ...row }));
+      if (options.localPackageScores !== undefined) {
+        return options.localPackageScores.map((row) => ({ ...row }));
+      }
+      return [{ ...FIXTURES[localDomain] }];
     }
 
     const counted = compact.match(COUNT_ALL);
@@ -177,14 +190,14 @@ function envWith(db) {
 // ---------------------------------------------------------------------------------------------
 
 describe("snapshot refresh in the Worker", () => {
-  it("正常一轮：14 个域都写进去，然后才推进 loaded_at", async () => {
+  it("正常一轮：15 个域都写进去，然后才推进 loaded_at", async () => {
     const db = fakeD1();
     const source = fakeSupabase();
     const result = await refreshSnapshots(envWith(db), { fetchImpl: source.impl });
 
     expect(result.ok, JSON.stringify(result)).toBe(true);
     expect(result.failed).toBe(0);
-    expect(result.domains).toHaveLength(14);
+    expect(result.domains).toHaveLength(15);
     expect(result.generation).toMatch(/^sync-\d{8}T\d{6}Z$/);
     expect(result.loadedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
 
@@ -197,8 +210,8 @@ describe("snapshot refresh in the Worker", () => {
       expect(entry.durationMs).toBeGreaterThanOrEqual(0);
     }
 
-    // 清单：14 行，且只有这一处写入 loaded_at
-    expect(db.manifest.size).toBe(14);
+    // 清单：15 行，且只有这一处写入 loaded_at
+    expect(db.manifest.size).toBe(15);
     for (const domain of DOMAINS) {
       const meta = db.manifest.get(domain.domain);
       expect(meta, `${domain.domain} 缺清单行`).toBeTruthy();
@@ -326,7 +339,7 @@ describe("snapshot refresh in the Worker", () => {
     expect(result.error).toBeNull();
   });
 
-  it("14 个域都被尝试，顺序与 DOMAINS 一致", async () => {
+  it("15 个域都被尝试，顺序与 DOMAINS 一致", async () => {
     const db = fakeD1();
     const source = fakeSupabase();
     const result = await refreshSnapshots(envWith(db), { fetchImpl: source.impl });
@@ -335,10 +348,11 @@ describe("snapshot refresh in the Worker", () => {
     expect(source.calls).toHaveLength(13);
     expect(source.calls.map((call) => call.domain)).toEqual(remoteDomains.map((domain) => domain.domain));
     expect(source.calls.some((call) => call.domain === "package_scores")).toBe(false);
+    expect(source.calls.some((call) => call.domain === "package_scores_rom")).toBe(false);
     expect(result.domains.map((entry) => entry.domain)).toEqual(DOMAINS.map((domain) => domain.domain));
   });
 
-  it("package_scores 只从 D1 本地源读取，不请求 Supabase", async () => {
+  it("package_scores / package_scores_rom 只从 D1 本地源读取，不请求 Supabase", async () => {
     const db = fakeD1();
     const source = fakeSupabase();
     const result = await refreshSnapshots(envWith(db), { fetchImpl: source.impl });
@@ -346,10 +360,16 @@ describe("snapshot refresh in the Worker", () => {
     expect(result.ok, JSON.stringify(result)).toBe(true);
     const entry = result.domains.find((candidate) => candidate.domain === "package_scores");
     expect(entry).toMatchObject({ ok: true, sourceCount: 1, inserted: 1 });
+    const romEntry = result.domains.find((candidate) => candidate.domain === "package_scores_rom");
+    expect(romEntry).toMatchObject({ ok: true, sourceCount: 1, inserted: 1 });
     expect(source.calls.map((call) => call.domain)).not.toContain("package_scores");
+    expect(source.calls.map((call) => call.domain)).not.toContain("package_scores_rom");
     expect(domainOf("package_scores").source).toBe("d1");
     expect(domainOf("package_scores").sourceSql).toBeUndefined();
     expect(domainOf("package_scores").localSql).toContain("telemetry_events");
+    expect(domainOf("package_scores_rom").source).toBe("d1");
+    expect(domainOf("package_scores_rom").sourceSql).toBeUndefined();
+    expect(domainOf("package_scores_rom").localSql).toContain("telemetry_events");
   });
 
   it("D1 行数与源对不上：失败且不发清单", async () => {

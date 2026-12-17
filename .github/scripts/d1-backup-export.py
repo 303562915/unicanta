@@ -205,6 +205,36 @@ def project_package_scores(rows: list) -> list:
     return groups
 
 
+def project_package_scores_rom(rows: list) -> list:
+    """D1 按 (rom, rom_version) 的平铺行 → 旧 package_scores.json 的分组形状。
+
+    行来自 package_scores_rom_snapshot（精确版本组 + rom_version=-1 家族组），字段与旧
+    快照一致；只输出旧行字段，组内按 pkg 升序，组按 (rom, rom_version) 升序。
+    """
+    grouped = {}
+    for row in rows:
+        pkg = text(row.get("pkg"))
+        if not pkg:
+            continue
+        rom = text(row.get("rom")).strip().lower() or "unknown"
+        raw_version = row.get("rom_version")
+        version = -1 if raw_version in (None, "") else int(raw_version)
+        score = {
+            "pkg": pkg,
+            "uninstalls": int(row.get("uninstalls") or 0),
+            "small_batch": bool(int(row.get("small_batch") or 0)),
+            "verdict": text(row.get("verdict")),
+            "updated_at": text(row.get("updated_at")),
+        }
+        grouped.setdefault((rom, version), {})[pkg] = score
+    groups = []
+    for (rom, version), by_pkg in grouped.items():
+        scores = sorted(by_pkg.values(), key=lambda item: item["pkg"])
+        groups.append({"rom": rom, "rom_version": version, "scores": scores})
+    groups.sort(key=lambda group: (group["rom"], group["rom_version"]))
+    return groups
+
+
 # ---- 新公开内容表（审计 P1-7）的隐私白名单 --------------------------------
 # 只允许下面这些显式列进入公开归档。旧 9 表仍走 main() 里各自的投影；新表统一用
 # *_visible 视图 / 显式列清单，绝不 SELECT *，也不把身份/设备/凭据/内部覆盖列带出来。
@@ -1014,15 +1044,40 @@ def main() -> None:
             }
         )
 
-    # ---- package_scores_snapshot：全局聚合投影 → 旧 site/db/package_scores.json 分组形状 ----
-    # 只取公开聚合列；main_rom 用于分组，source_id_order 只参与内部 keyset 分页。
-    score_rows = fetch(
-        "pkg, uninstalls, small_batch, verdict, updated_at, main_rom",
-        "package_scores_snapshot",
-        "source_id_order",
-        500,
-    )
-    package_scores = project_package_scores(score_rows)
+    # ---- package_scores：优先按 (rom, rom_version) 的精确投影 → 旧分组形状 ----
+    # 0067 的 package_scores_rom_snapshot 已经包含精确版本组和家族 -1 组，直接组装即可；
+    # 未迁移/尚未刷新时退回旧的全局 package_scores_snapshot（按 main_rom 归入 -1 组），
+    # 保证备份不会因为新表暂时为空而丢掉分数快照。
+    def _table_exists(name: str) -> bool:
+        try:
+            probe = d1_query(
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
+                [name],
+            )
+        except (SystemExit, Exception):
+            return False
+        return any(text(row.get("name")) == name for row in probe)
+
+    rom_score_rows = []
+    if _table_exists("package_scores_rom_snapshot"):
+        rom_score_rows = fetch(
+            "rom, rom_version, pkg, uninstalls, small_batch, verdict, updated_at",
+            "package_scores_rom_snapshot",
+            "source_id_order",
+            500,
+        )
+    score_rows = []
+    if rom_score_rows:
+        package_scores = project_package_scores_rom(rom_score_rows)
+    else:
+        # fallback：旧全局投影（main_rom 分组、rom_version=-1）
+        score_rows = fetch(
+            "pkg, uninstalls, small_batch, verdict, updated_at, main_rom",
+            "package_scores_snapshot",
+            "source_id_order",
+            500,
+        )
+        package_scores = project_package_scores(score_rows)
 
     # ---- 新的 D1 权威公开内容（审计 P1-7）：显式白名单投影 ----
     new_public_tables = export_new_public_tables()
@@ -1105,7 +1160,8 @@ def main() -> None:
     print(
         "D1 可见数据导出完成："
         + " ".join(f"{name}={len(rows)}" for name, rows in tables.items())
-        + f"；package_scores 行={len(score_rows)}（按 main_rom 分组，rom_version=-1）"
+        + f"；package_scores 行={len(rom_score_rows) or len(score_rows)}"
+        + ("（按 (rom, rom_version) 分组）" if rom_score_rows else "（按 main_rom 分组，rom_version=-1）")
         + f"；plan_votes 历史基线={len(historical_votes)} 本机增量={len(local_votes)}"
     )
 
