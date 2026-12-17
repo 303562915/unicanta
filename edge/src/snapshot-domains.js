@@ -908,6 +908,64 @@ export function isRefreshFrozen(env = {}, options = {}) {
   return typeof options.freeze === "boolean" ? options.freeze : truthyFlag(env.SNAPSHOT_REFRESH_FREEZE);
 }
 
+const FALSE_FLAGS = new Set(["0", "false", "no", "off"]);
+
+/**
+ * 源降级策略（Worker 与 Node 共用）：
+ *
+ * - `SNAPSHOT_SOURCE_MODE=local`：所有 Supabase 源域都不请求 Supabase，直接用 D1 现有快照行作为源
+ *   （本地冻结；`package_scores*` 的 d1 源逻辑不变）。
+ * - `SNAPSHOT_REFRESH_STALE_FALLBACK` 是三态开关：
+ *     * 留空 / 未设置（默认）→ `on-failure`：源正常时照旧更新；某域 Supabase 请求失败（HTTP/网络/
+ *       超时/额度）时，仅该域冻结到 D1 现有行；
+ *     * `1`/`true`/`yes`/`on` → `force`：不请求 Supabase，所有远程域直接用 D1 现有行（等价 local）；
+ *     * `0`/`false`/`no`/`off` → `off`：关闭降级，源失败整轮严格失败。
+ * - 未知取值按默认 `on-failure` 处理。
+ * - `options.sourceMode` / `options.staleFallback` 可覆盖 env（测试/调用方）。
+ */
+export function resolveRefreshPolicy(env = {}, options = {}) {
+  const rawMode = options.sourceMode !== undefined ? options.sourceMode : env.SNAPSHOT_SOURCE_MODE;
+  const rawFallback =
+    options.staleFallback !== undefined ? options.staleFallback : env.SNAPSHOT_REFRESH_STALE_FALLBACK;
+  const mode = String(rawMode ?? "").trim().toLowerCase();
+  const fallback = String(rawFallback ?? "").trim().toLowerCase();
+  let staleFallback = "on-failure";
+  if (FALSE_FLAGS.has(fallback)) staleFallback = "off";
+  else if (TRUE_FLAGS.has(fallback)) staleFallback = "force";
+  const local = mode === "local" || staleFallback === "force";
+  return {
+    sourceMode: local ? "local" : "source",
+    staleFallback,
+    local,
+    localReason: mode === "local" ? "source_mode=local" : staleFallback === "force" ? "stale_fallback=force" : null,
+  };
+}
+
+/**
+ * 本地冻结：把 D1 现有快照行当作源，行原样保留（不 upsert、不删行、不重写生成号）。
+ * 调用方仍会回读行数并与 sourceCount 核对，然后把 loaded_at / generation 推进。
+ */
+export function frozenPlan(domain, liveRows) {
+  let sourceUpdatedAt = "";
+  for (const row of liveRows) {
+    const at = row.updated_at || row.created_at || "";
+    if (at > sourceUpdatedAt) sourceUpdatedAt = at;
+  }
+  return {
+    domain,
+    sourceCount: liveRows.length,
+    d1CountBefore: liveRows.length,
+    inserts: [],
+    updates: [],
+    deletions: [],
+    unchanged: liveRows.length,
+    sourceUpdatedAt,
+    frozen: true,
+    fallback: true,
+    fallbackReason: null,
+  };
+}
+
 /** 解析允许空源清空的域名单；接受逗号/空白分隔字符串或数组，返回小写 Set（保留 `*` / `all`）。 */
 export function parseAllowEmpty(value) {
   const source = value instanceof Set ? [...value] : value;

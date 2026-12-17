@@ -13,10 +13,17 @@
 //     空源保护：源返回 0 行而 D1 该域非空时整轮失败、保留投影（`SNAPSHOT_REFRESH_ALLOW_EMPTY`
 //     显式列 domain 才允许合法清空；`SNAPSHOT_REFRESH_FREEZE=1` 整轮跳过）；
 //   5. 只有 13 个域全部成功且行数自洽，才写 `snapshot_metadata`（`loaded_at` 是提交标记）。
+//   6. 源故障降级 / 本地冻结（策略见 `snapshot-domains.js` 的 `resolveRefreshPolicy`）：
+//      默认 `SNAPSHOT_REFRESH_STALE_FALLBACK` 未设置 = 某域 Supabase 请求失败时只用该域 D1 现有快照行
+//      作为源（`frozenPlan`，行不变、空源守卫照旧、其他域正常更新）；`=1`/`SNAPSHOT_SOURCE_MODE=local`
+//      不请求 Supabase 全部远程域本地冻结；`=0` 关闭降级、源失败整轮严格失败。
+//      fallback 域在摘要里带 `fallback: true` / `fallbackReason`，顶层 `fallbackDomains` 列出；
+//      `package_scores` / `package_scores_rom` 的 d1 本地源逻辑不变。
 //
 // 与脚本唯一的差别是失败形态：`scheduled()` 里不能让一个域把整轮 invocation 拖垮，所以这里
 // **不抛异常**，所有失败都落进返回的摘要里；`ok: false` 时 `loaded_at` 原地不动，age 继续变老，
-// 客户端照常退走真源。
+// 客户端照常退走真源。fallback 域的 `loaded_at` 仍会推进（客户端继续用冻结快照，避免回退到挂掉的
+// Supabase），因此日志/摘要必须明确区分 fallback 与真实源更新。
 
 import {
   DOMAINS,
@@ -25,9 +32,11 @@ import {
   canonical,
   chunkRows,
   emptySourceGuard,
+  frozenPlan,
   isRefreshFrozen,
   keyOf,
   parseAllowEmpty,
+  resolveRefreshPolicy,
 } from "./snapshot-domains.js";
 
 const DEFAULT_PROJECT_REF = "axuhfogeovtsbxokqccf";
@@ -125,16 +134,46 @@ async function countRows(env, table) {
   return Number(rows[0]?.n ?? 0);
 }
 
-/** 规划一个域：读源、读 D1、算出插入/更新/删除。不写任何东西。 */
-async function planDomain(env, domain, fetchImpl, allowEmpty) {
-  const sourceRows = await readSource(env, domain, fetchImpl);
+/**
+ * 规划一个域：读源、读 D1、算出插入/更新/删除。不写任何东西。
+ *
+ * 源失败降级 / 本地冻结：远程域在 `policy.local` 时完全不请求 Supabase；默认策略下单个域请求失败
+ * （HTTP/网络/超时/额度）时也只有该域改用 D1 现有快照行作为源（`frozenPlan`，行不变）。
+ * 源成功返回 0 行仍走空源守卫，不会被降级绕过。
+ */
+async function planDomain(env, domain, fetchImpl, allowEmpty, policy) {
+  const remote = domain.source !== "d1";
+  let sourceRows = null;
+  let fallbackReason = null;
+  if (remote && policy.local) {
+    fallbackReason = policy.localReason;
+  } else if (remote) {
+    try {
+      sourceRows = await readSource(env, domain, fetchImpl);
+    } catch (error) {
+      if (policy.staleFallback === "on-failure" && typeof domain.sourceSql === "string" && domain.sourceSql !== "") {
+        fallbackReason = messageOf(error);
+      } else {
+        throw error;
+      }
+    }
+  } else {
+    sourceRows = await readSource(env, domain, fetchImpl);
+  }
+
+  const live = await selectRows(env, `SELECT ${domain.columns.join(", ")} FROM ${domain.table}`);
+  if (sourceRows === null) {
+    const plan = frozenPlan(domain, live);
+    plan.fallbackReason = fallbackReason;
+    return plan;
+  }
+
   if (domain.sourceLimit && sourceRows.length >= domain.sourceLimit) {
     throw new Error(
       `源返回 ${sourceRows.length} 行，达到投影的 ${domain.sourceLimit} 行上限；快照会静默丢行，先抬高投影上限`,
     );
   }
 
-  const live = await selectRows(env, `SELECT ${domain.columns.join(", ")} FROM ${domain.table}`);
   // 空源 + 非空 D1 更像查询坏了而不是真的被清空，宁可整轮失败也不删投影；显式白名单可放行。
   const blocked = emptySourceGuard(domain.domain, sourceRows.length, live.length, allowEmpty);
   if (blocked) throw new Error(blocked);
@@ -177,6 +216,8 @@ async function planDomain(env, domain, fetchImpl, allowEmpty) {
     deletions,
     unchanged,
     sourceUpdatedAt,
+    fallback: false,
+    fallbackReason: null,
   };
 }
 
@@ -212,6 +253,15 @@ async function tooSoon(env, minIntervalSeconds, nowMs) {
 function finish(summary, started) {
   summary.totalDurationMs = Date.now() - started;
   summary.failed = summary.domains.filter((entry) => !entry.ok).length;
+  summary.fallbackDomains = summary.domains
+    .filter((entry) => entry.fallback)
+    .map((entry) => ({ domain: entry.domain, reason: entry.fallbackReason }));
+  if (summary.fallbackDomains.length > 0) {
+    console.warn(
+      `[snapshot-refresh] fallback domains (D1 snapshot frozen, source not refreshed): ` +
+        summary.fallbackDomains.map((item) => `${item.domain}: ${item.reason}`).join("; "),
+    );
+  }
   return summary;
 }
 
@@ -229,12 +279,16 @@ export async function refreshSnapshots(env = {}, options = {}) {
   const budgetMs = options.budgetMs ?? numberFrom(env.SNAPSHOT_REFRESH_BUDGET_MS, DEFAULT_BUDGET_MS);
   const minIntervalSeconds = options.minIntervalSeconds ?? numberFrom(env.SNAPSHOT_REFRESH_MIN_INTERVAL_SECONDS, 0);
   const allowEmpty = parseAllowEmpty(options.allowEmpty ?? env.SNAPSHOT_REFRESH_ALLOW_EMPTY);
+  const policy = resolveRefreshPolicy(env, options);
   const summary = {
     ok: false,
     generation: generationStamp(started),
     loadedAt: null,
     failed: 0,
     domains: [],
+    fallbackDomains: [],
+    sourceMode: policy.sourceMode,
+    staleFallback: policy.staleFallback,
     totalDurationMs: 0,
     error: null,
   };
@@ -244,8 +298,12 @@ export async function refreshSnapshots(env = {}, options = {}) {
     return { ...summary, skipped: true, reason: "frozen" };
   }
 
-  // 没配 token 或没有 D1 binding：直接说没配，不去打网络。
-  if (typeof env.SUPABASE_ACCESS_TOKEN !== "string" || env.SUPABASE_ACCESS_TOKEN === "" || !env.DB?.prepare) {
+  // 没 D1 binding 不能跑；source 模式还需要 Supabase token（local 模式不请求 Supabase，token 可省）。
+  if (
+    !env.DB?.prepare ||
+    (policy.sourceMode !== "local" &&
+      (typeof env.SUPABASE_ACCESS_TOKEN !== "string" || env.SUPABASE_ACCESS_TOKEN === ""))
+  ) {
     return { ...summary, skipped: true, reason: "not_configured" };
   }
 
@@ -261,7 +319,15 @@ export async function refreshSnapshots(env = {}, options = {}) {
     const entries = [];
     const plans = [];
     for (const domain of DOMAINS) {
-      const entry = { domain: domain.domain, ok: false, durationMs: 0, error: null };
+      const entry = {
+        domain: domain.domain,
+        ok: false,
+        durationMs: 0,
+        error: null,
+        fallback: false,
+        fallbackReason: null,
+        source: domain.source === "d1" ? "d1" : "supabase",
+      };
       entries.push(entry);
       if (expired()) {
         entry.error = "budget_exhausted";
@@ -269,7 +335,7 @@ export async function refreshSnapshots(env = {}, options = {}) {
       }
       const at = Date.now();
       try {
-        const plan = await planDomain(env, domain, fetchImpl, allowEmpty);
+        const plan = await planDomain(env, domain, fetchImpl, allowEmpty, policy);
         plans.push(plan);
         Object.assign(entry, {
           ok: true,
@@ -279,6 +345,9 @@ export async function refreshSnapshots(env = {}, options = {}) {
           unchanged: plan.unchanged,
           deleted: plan.deletions.length,
           sourceUpdatedAt: plan.sourceUpdatedAt,
+          fallback: Boolean(plan.fallback),
+          fallbackReason: plan.fallback ? plan.fallbackReason : null,
+          source: plan.fallback ? "d1-frozen" : domain.source === "d1" ? "d1" : "supabase",
         });
       } catch (error) {
         entry.error = messageOf(error);

@@ -39,6 +39,14 @@ on:
         description: "允许空源清空非空投影的 domain（逗号分隔，或 * / all）；默认留空，空源一律拒绝删除"
         type: string
         default: ""
+      stale_fallback:
+        description: "源降级模式：留空=源请求失败时自动冻结到 D1 现有快照（默认）；1=强制本地冻结（不请求 Supabase）；0=关闭降级，源失败即失败"
+        type: string
+        default: ""
+      local_mode:
+        description: "本地冻结模式：不请求 Supabase，所有远程域直接以 D1 现有快照为源（优先于 stale_fallback）"
+        type: boolean
+        default: false
 
 # 绝不并发：两轮同时写同一批表会在 keyset 分页键和 row_count 上互相踩。排队的一轮等前一轮跑完。
 concurrency:
@@ -74,6 +82,9 @@ jobs:
           CLOUDFLARE_D1_DATABASE_ID: 3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b
           SNAPSHOT_REFRESH_FREEZE: ${{ inputs.freeze == true && '1' || '' }}
           SNAPSHOT_REFRESH_ALLOW_EMPTY: ${{ inputs.allow_empty }}
+          # 默认留空 = 源失败时自动降级（正常源更新不变）；1 = 强制本地冻结；0 = 严格失败。
+          SNAPSHOT_REFRESH_STALE_FALLBACK: ${{ inputs.stale_fallback }}
+          SNAPSHOT_SOURCE_MODE: ${{ inputs.local_mode == true && 'local' || '' }}
         run: |
           set -euo pipefail
           if [ "${{ inputs.dry_run }}" = "true" ]; then

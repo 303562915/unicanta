@@ -60,6 +60,13 @@
  *   CLOUDFLARE_D1_DATABASE_ID    default 3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b
  *   SNAPSHOT_REFRESH_FREEZE      "1"/"true" 时整轮跳过（不读源、不写 D1、不动清单）
  *   SNAPSHOT_REFRESH_ALLOW_EMPTY 允许空源清空的域（逗号分隔，或 `*`/`all`）；默认空源绝不删非空投影
+ *   SNAPSHOT_SOURCE_MODE         `local` = 不请求 Supabase，远程域以 D1 现有快照行作为源（本地冻结）
+ *   SNAPSHOT_REFRESH_STALE_FALLBACK  留空/未设置 = 源失败时单域自动冻结（默认）；`1`/true = 强制本地
+ *                                冻结（等价 local）；`0`/false = 关闭降级、源失败即整轮失败
+ *
+ * 降级/冻结的域会保留 D1 现有行不变，仍校验行数并推进 `loaded_at`/`generation`，让客户端继续用
+ * 最近快照而不是回退到挂掉的 Supabase；报告里以 `fallback` 模式列与 `FALLBACK <domain>: <reason>`
+ * 明确标出（源并未更新）。`package_scores` / `package_scores_rom` 的 d1 本地源逻辑不变。
  *
  * Exit code 0 only when the whole generation was applied and the manifest republished.
  */
@@ -72,9 +79,11 @@ import {
   canonical,
   chunkRows,
   emptySourceGuard,
+  frozenPlan,
   isRefreshFrozen,
   keyOf,
   parseAllowEmpty,
+  resolveRefreshPolicy,
 } from "../src/snapshot-domains.js";
 
 const SUPABASE_ACCESS_TOKEN = process.env.SUPABASE_ACCESS_TOKEN ?? "";
@@ -195,8 +204,33 @@ async function readSourceRows(domain) {
   return supabaseQuery(domain.sourceSql);
 }
 
-async function planDomain(domain) {
-  const sourceRows = await readSourceRows(domain);
+async function planDomain(domain, policy) {
+  const remote = domain.source !== "d1";
+  let sourceRows = null;
+  let fallbackReason = null;
+  if (remote && policy.local) {
+    fallbackReason = policy.localReason;
+  } else if (remote) {
+    try {
+      sourceRows = await readSourceRows(domain);
+    } catch (error) {
+      if (policy.staleFallback === "on-failure" && typeof domain.sourceSql === "string" && domain.sourceSql !== "") {
+        fallbackReason = String(error?.message ?? error).slice(0, 400);
+      } else {
+        throw error;
+      }
+    }
+  } else {
+    sourceRows = await readSourceRows(domain);
+  }
+
+  const live = await readD1Rows(domain);
+  if (sourceRows === null) {
+    const plan = frozenPlan(domain, live);
+    plan.fallbackReason = fallbackReason;
+    return plan;
+  }
+
   if (domain.sourceLimit && sourceRows.length >= domain.sourceLimit) {
     throw new Error(
       `${domain.domain}: source returned ${sourceRows.length} rows, at the projection's ` +
@@ -205,7 +239,6 @@ async function planDomain(domain) {
     );
   }
 
-  const live = await readD1Rows(domain);
   const blocked = emptySourceGuard(domain.domain, sourceRows.length, live.length, ALLOW_EMPTY_DOMAINS);
   if (blocked) throw new Error(`${domain.domain}: ${blocked}`);
   const liveByKey = new Map(live.map((row) => [keyOf(domain, row), row]));
@@ -252,6 +285,8 @@ async function planDomain(domain) {
     deletions,
     unchanged,
     sourceUpdatedAt,
+    fallback: false,
+    fallbackReason: null,
   };
 }
 
@@ -298,14 +333,21 @@ async function refresh() {
     console.log("SNAPSHOT_REFRESH_FREEZE is on: refresh skipped, no source read, no D1 write, manifest untouched");
     return;
   }
-  if (!SUPABASE_ACCESS_TOKEN) throw new Error("SUPABASE_ACCESS_TOKEN is not set");
+  const policy = resolveRefreshPolicy(process.env);
   if (!D1_TOKEN) throw new Error("CLOUDFLARE_D1_TOKEN (or CLOUDFLARE_API_TOKEN) is not set");
+  // local / force 模式不请求 Supabase，管理 PAT 可以缺省；source 模式仍要求 token。
+  if (policy.sourceMode !== "local" && !SUPABASE_ACCESS_TOKEN) {
+    throw new Error("SUPABASE_ACCESS_TOKEN is not set");
+  }
 
   const generation = `sync-${new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z")}`;
-  console.log(`generation ${generation}${DRY_RUN ? " (dry run: nothing will be written)" : ""}`);
+  console.log(
+    `generation ${generation} sourceMode=${policy.sourceMode} staleFallback=${policy.staleFallback}` +
+      `${DRY_RUN ? " (dry run: nothing will be written)" : ""}`,
+  );
 
   const plans = [];
-  for (const domain of DOMAINS) plans.push(await planDomain(domain));
+  for (const domain of DOMAINS) plans.push(await planDomain(domain, policy));
 
   const summaries = [];
   for (const plan of plans) {
@@ -324,6 +366,8 @@ async function refresh() {
       finalCount,
       statements,
       sourceUpdatedAt: plan.sourceUpdatedAt,
+      fallback: Boolean(plan.fallback),
+      fallbackReason: plan.fallback ? plan.fallbackReason : null,
     });
   }
 
@@ -351,10 +395,11 @@ async function refresh() {
 }
 
 function report(summaries) {
-  const head = ["domain", "source", "insert", "update", "same", "delete", "d1", "stmts"];
+  const head = ["domain", "source", "mode", "insert", "update", "same", "delete", "d1", "stmts"];
   const rows = summaries.map((s) => [
     s.domain.domain,
     String(s.sourceCount),
+    s.fallback ? "fallback" : "live",
     String(s.inserts),
     String(s.updates),
     String(s.unchanged),
@@ -368,6 +413,11 @@ function report(summaries) {
   console.log(line(head));
   console.log(line(widths.map((w) => "-".repeat(w))));
   for (const row of rows) console.log(line(row));
+  for (const s of summaries) {
+    if (s.fallback) {
+      console.log(`  FALLBACK ${s.domain.domain} (D1 rows frozen, source NOT refreshed): ${s.fallbackReason}`);
+    }
+  }
   console.log("");
 }
 
