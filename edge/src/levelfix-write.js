@@ -342,9 +342,15 @@ function invalid(field) {
  * 本地 id 用「毫秒 ×1000 + 三位随机数」：16 位十进制，客户端当 long 读得动，
  * 又远高于 Supabase bigserial 的当前量级，回灌时不会撞号（与 comment-write.js 同一做法）。
  */
+// 同一毫秒内两个身份各提一条时，旧实现（now*1000 + 随机 0..999）会撞 id（实测 CI 偶发）。
+// 保留 16 位十进制格式（客户端当 long 读），用进程内单调递增兜住同毫秒碰撞。
+let lastLocalFixId = 0;
 function newLocalFixId(now = Date.now()) {
   const random = crypto.getRandomValues(new Uint32Array(1))[0] % 1000;
-  return String(now * 1000 + random);
+  let id = now * 1000 + random;
+  if (id <= lastLocalFixId) id = lastLocalFixId + 1;
+  lastLocalFixId = id;
+  return String(id);
 }
 
 /**
