@@ -247,8 +247,20 @@ jobs:
                   print(f'::warning::跳过不合法的投票结果：{row}')
                   continue
               existing = packages.get(pkg)
-              if existing and existing.get('source') == 'maintainer':
-                  print(f'::warning::{pkg} 是我们自己写下的一条，投票结果不覆盖它')
+              if existing:
+                  # 同包已有条目：保留整条原条目，不做整条覆盖。maintainer 条目只读；community 条目
+                  # 只合并投票真正要改的 removal，notes（可能含 device 标签）/issue/source
+                  # 等其余字段一律原样保留。无论改没改，这个投票结果都已处理，要标已下发。
+                  if existing.get('source') != 'community':
+                      print(f'::warning::{pkg} 不是 community 条目（source={existing.get("source")!r}），投票结果不覆盖它；只标记该投票结果已处理')
+                  elif existing.get('removal') != removal:
+                      existing['removal'] = removal
+                      merged_any = True
+                      print(f'merged by vote (level only, kept existing entry): {pkg} -> {removal}')
+                  else:
+                      print(f'skipped (already in level_fixes.json with the same level): {pkg}')
+                  if row.get('id'):
+                      published_ids.append(int(row['id']))
                   continue
               notes = row.get('notes') or {}
               if isinstance(notes, str):
@@ -346,12 +358,14 @@ jobs:
               data['updated'] = datetime.date.today().isoformat()
               json.dump(data, open(path, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
               open(path, 'a', encoding='utf-8').write('\n')
-              if published_ids:
-                  open('/tmp/published_ids.json', 'w').write(json.dumps(published_ids))
           else:
               print('没有任何新修正，level_fixes.json 保持原样。')
+          # 已处理（含"同包已存在所以跳过/只改级别"）的行都要标已下发，否则每轮都会重新取到。
+          # 文件有没有变化不影响这一步：只跳过时也要让 overlay 把投票行标成已处理。
+          if published_ids:
+              open('/tmp/published_ids.json', 'w').write(json.dumps(sorted(set(published_ids))))
           if published_addition_ids:
-              open('/tmp/published_addition_ids.json', 'w').write(json.dumps(published_addition_ids))
+              open('/tmp/published_addition_ids.json', 'w').write(json.dumps(sorted(set(published_addition_ids))))
           PY
 
       - name: 🚀 Commit & push
