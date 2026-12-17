@@ -258,6 +258,8 @@ internal fun AirportCrowdTab(
                 )
                 entries = entries.map { if (it.id == entry.id) updated else it }
                 if (sheetEntry?.id == entry.id) sheetEntry = updated
+                // 认筹成功后收起详情，回到列表，别让弹层挡住其它众筹。
+                sheetEntry = null
                 // 加入即入群：后端在认筹那一刻就把人加进群了，这里直接把人送进群，
                 // 不用再回来点一次「进群」。
                 val joinedGroupId = fresh.groupId ?: entry.groupId
