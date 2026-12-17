@@ -10,6 +10,7 @@ function fakeD1() {
     prepare(sql) {
       let params = [];
       return {
+        sql,
         bind(...values) { params = values; return this; },
         async first() { return sql.includes("hyperos_catalog_metadata") ? rows.meta : null; },
         async all() {
@@ -62,6 +63,8 @@ describe("HyperOS D1 catalog", () => {
     expect(DB.rows.releases.find((row) => row.releaseType === "stable")).toMatchObject({ updateVersion: "OS4.0.1.0.XMCCNXM", android: "16", recovery: "cupid.zip" });
     expect(DB.rows.releaseDevices.some((row) => row.codename === "cupid" && row.android === "16" && row.recovery === "recovery.zip")).toBe(true);
     expect(DB.rows.devices[0]).toMatchObject({ codename: "cupid", brand: "Xiaomi" });
+    const requiredTables = ["hyperos_releases", "hyperos_release_devices", "hyperos_devices", "hyperos_catalog_metadata"];
+    expect(requiredTables.every((name) => DB.statements.some((statement) => statement.includes(name)))).toBe(true);
     const repeated = await refreshHyperosCatalog({ DB }, { fetchImpl: vi.fn() });
     expect(repeated).toMatchObject({ ok: true, skipped: true, reason: "interval_guard" });
   });
