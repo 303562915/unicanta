@@ -40,7 +40,7 @@ for (const a of process.argv.slice(2)) {
   const i = a.indexOf("=");
   args.set(i === -1 ? a.slice(2) : a.slice(2, i), i === -1 ? "1" : a.slice(i + 1));
 }
-const MODE = args.get("mode") || "dry-run";
+const MODE = (args.get("mode") || "dry-run").replace(/_/g, "-");
 if (!["dry-run", "apply"].includes(MODE)) { console.error("bad --mode"); process.exit(2); }
 const ONLY = (args.get("domains") || "").split(",").map((s) => s.trim()).filter(Boolean);
 const INCLUDE_DISABLED = args.has("include-disabled");
