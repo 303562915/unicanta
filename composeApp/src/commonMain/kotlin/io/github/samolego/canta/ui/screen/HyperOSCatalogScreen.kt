@@ -1,6 +1,7 @@
 package io.github.samolego.canta.ui.screen
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -14,6 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -26,6 +29,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
@@ -40,12 +46,21 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import io.github.samolego.canta.data.cache.ScreenCache
 import io.github.samolego.canta.data.community.HyperOSCatalogStore
 import io.github.samolego.canta.data.community.HyperOSDevice
 import io.github.samolego.canta.data.community.HyperOSRelease
+import io.github.samolego.canta.data.community.HyperOSEmailSubscription
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.hyperos_devices_k100
+import io.github.samolego.canta.generated.resources.hyperos_devices_k100pro
+import io.github.samolego.canta.generated.resources.hyperos_devices_k100promax
+import io.github.samolego.canta.generated.resources.hyperos_devices_k90max
+import io.github.samolego.canta.generated.resources.hyperos_devices_k90ultra
 import io.github.samolego.canta.generated.resources.hyperos_catalog_empty
 import io.github.samolego.canta.generated.resources.hyperos_catalog_loading
 import io.github.samolego.canta.generated.resources.hyperos_catalog_stable
@@ -56,13 +71,18 @@ import io.github.samolego.canta.generated.resources.hyperos_catalog_title
 import io.github.samolego.canta.generated.resources.hyperos_catalog_week
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 private val CatalogTabs = listOf("新版本", "时间表", "新评论", "新公告")
 private val AnnouncementFilters = listOf("发版公告", "小米公告", "玩转澎湃", "公众号文章")
-private val BrandFilters = listOf("小米", "红米", "POCO")
+private val BrandFilters = listOf("收藏", "小米", "红米", "POCO")
 private val SeriesFilters = listOf("全部", "数字", "MIX", "Civi", "平板", "其他")
-private val BottomDestinations = listOf("讨论", "动态", "机型", "订阅")
+private val BottomDestinations = listOf("动态", "机型", "订阅")
+private const val HYPEROS_FAVORITES_KEY = "hyperos.favorite_devices"
+private const val HYPEROS_SUBSCRIPTION_KEY = "hyperos.email_subscription"
+private const val HYPEROS_UPDATES_TAB = 1
+private const val HYPEROS_NOTICES_TAB = 3
 
 @Composable
 fun HyperOSCatalogScreen(
@@ -107,10 +127,16 @@ fun HyperOSCatalogScreen(
             .groupBy({ it.first }, { it.second })
             .mapValues { (_, rows) -> rows.maxByOrNull { it.releaseDate } }
     }
-    val visibleDevices = remember(devices, brandFilter, seriesFilter) {
+    val favoriteDeviceCodenames = remember { ScreenCache.get<Set<String>>(HYPEROS_FAVORITES_KEY).orEmpty() }
+    var favoriteCodenames by remember { mutableStateOf(favoriteDeviceCodenames) }
+    var subscription by remember { mutableStateOf(ScreenCache.get<HyperOSEmailSubscription>(HYPEROS_SUBSCRIPTION_KEY) ?: HyperOSEmailSubscription()) }
+    var monitorStatus by remember { mutableStateOf("") }
+    val clipboard = LocalClipboardManager.current
+    val visibleDevices = remember(devices, brandFilter, seriesFilter, favoriteCodenames) {
         devices.filter { device ->
             val brand = normalizedBrand(device.brand, device.deviceName)
-            brand == brandFilter && (seriesFilter == "全部" || deviceSeries(device) == seriesFilter)
+            val matchesBrand = if (brandFilter == "收藏") device.codename in favoriteCodenames else brand == brandFilter
+            matchesBrand && (seriesFilter == "全部" || deviceSeries(device) == seriesFilter)
         }.sortedBy { it.deviceName }
     }
 
@@ -134,14 +160,13 @@ fun HyperOSCatalogScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 BottomDestinations.forEachIndexed { index, label ->
-                    val selected = (index == 1 && pageMode == "内容" && tab == 0) || (index == 2 && pageMode == "机型")
+                    val selected = (index == 0 && pageMode == "内容" && tab == HYPEROS_UPDATES_TAB) || (index == 1 && pageMode == "机型") || (index == 2 && pageMode == "订阅")
                     Text(
                         label,
                         modifier = Modifier.clickable {
                             when (index) {
-                                0 -> pageMode = "讨论"
-                                1 -> { pageMode = "内容"; tab = 0 }
-                                2 -> pageMode = "机型"
+                                0 -> { pageMode = "内容"; tab = HYPEROS_UPDATES_TAB }
+                                1 -> pageMode = "机型"
                                 else -> pageMode = "订阅"
                             }
                         }.padding(horizontal = 18.dp, vertical = 5.dp),
@@ -162,10 +187,34 @@ fun HyperOSCatalogScreen(
                     seriesFilter = seriesFilter,
                     onBrandSelect = { brandFilter = it; seriesFilter = "全部" },
                     onSeriesSelect = { seriesFilter = it },
+                    favoriteCodenames = favoriteCodenames,
+                    onFavoriteToggle = { codename ->
+                        favoriteCodenames = if (codename in favoriteCodenames) favoriteCodenames - codename else favoriteCodenames + codename
+                        ScreenCache.put(HYPEROS_FAVORITES_KEY, favoriteCodenames)
+                    },
                     loading = loading && !loaded,
                 )
                 "讨论" -> EmptyCatalogMessage("暂无讨论内容")
-                "订阅" -> EmptyCatalogMessage("暂无订阅内容")
+                "订阅" -> HyperOSEmailSubscriptionPanel(
+                    devices = devices,
+                    subscription = subscription,
+                    onSubscriptionChange = { updated ->
+                        subscription = updated
+                        ScreenCache.put(HYPEROS_SUBSCRIPTION_KEY, updated)
+                    },
+                    monitorStatus = monitorStatus,
+                    onCheckMonitor = {
+                        scope.launch {
+                            monitorStatus = "正在检查监控地址…"
+                            val result = store.releases()
+                            monitorStatus = if (result != null) "连接正常 · 已读取 ${result.size} 条版本数据" else "请求失败 · 请稍后刷新重试"
+                        }
+                    },
+                    onCopyMonitor = {
+                        clipboard.setText(AnnotatedString(HYPEROS_MONITOR_URL))
+                        monitorStatus = "监控地址已复制到剪贴板。"
+                    },
+                )
                 else -> CatalogContent(
                     tab = tab,
                     onTabSelect = { tab = it },
@@ -204,24 +253,16 @@ private fun CatalogContent(
                     CircularProgressIndicator()
                 }
             } else when (tab) {
-                0 -> {
-                    FilterRow(
-                        values = listOf("全部", "稳定版", "测试版", "开发版"),
-                        selected = releaseTypeLabel(releaseType),
-                        onSelect = onReleaseTypeSelect,
-                    )
-                    ReleaseList(releases, loading)
-                }
-                1 -> {
-                    FilterRow(
-                        values = listOf("全部", "稳定版", "测试版", "开发版"),
-                        selected = releaseTypeLabel(releaseType),
-                        onSelect = onReleaseTypeSelect,
-                    )
-                    ReleaseTimeline(releases, loading)
-                }
                 2 -> EmptyCatalogMessage("暂无评论数据")
-                else -> {
+                0, 1 -> {
+                    FilterRow(
+                        values = listOf("全部", "稳定版", "测试版", "开发版"),
+                        selected = releaseTypeLabel(releaseType),
+                        onSelect = onReleaseTypeSelect,
+                    )
+                    if (tab == 0) ReleaseList(releases, loading) else ReleaseTimeline(releases, loading)
+                }
+                HYPEROS_NOTICES_TAB -> {
                     FilterRow(
                         values = AnnouncementFilters,
                         selected = AnnouncementFilters[announcementFilter],
@@ -240,6 +281,8 @@ private fun DeviceCatalog(
     seriesFilter: String,
     onBrandSelect: (String) -> Unit,
     onSeriesSelect: (String) -> Unit,
+    favoriteCodenames: Set<String>,
+    onFavoriteToggle: (String) -> Unit,
     loading: Boolean,
 ) {
     Column(Modifier.fillMaxSize()) {
@@ -253,7 +296,7 @@ private fun DeviceCatalog(
             LazyColumn(modifier = Modifier.fillMaxSize()) {
                 items(devices, key = { "device-${it.codename}" }) { device ->
                     val latest = latestReleaseByCodename[device.codename]
-                    DeviceRow(device = device, latestRelease = latest)
+                    DeviceRow(device = device, latestRelease = latest, favorite = device.codename in favoriteCodenames, onFavoriteToggle = { onFavoriteToggle(device.codename) })
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
                 }
             }
@@ -262,69 +305,120 @@ private fun DeviceCatalog(
 }
 
 @Composable
-private fun DeviceRow(device: HyperOSDevice, latestRelease: HyperOSRelease?) {
+private fun DeviceRow(device: HyperOSDevice, latestRelease: HyperOSRelease?, favorite: Boolean, onFavoriteToggle: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 22.dp, vertical = 14.dp),
-        horizontalArrangement = Arrangement.spacedBy(18.dp),
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 14.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         DeviceArtwork(device = device)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(device.deviceName, style = MaterialTheme.typography.titleMedium)
-            Text("${device.brand} · ${device.codename}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("支持信息：以官方推送为准", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            latestRelease?.let { release ->
-                Text("最新版本：${release.updateVersion}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-                Text("发布日期：${release.releaseDate.ifBlank { "—" }}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(device.deviceName, style = MaterialTheme.typography.titleMedium, maxLines = 1, modifier = Modifier.weight(1f))
+                Text("(${device.codename})", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            device.supports.takeIf(List<*>::isNotEmpty)?.let { supports ->
-                Text("升级计划：${supports.joinToString("、")}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("发布日期：${latestRelease?.releaseDate?.ifBlank { "—" } ?: "—"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("最新版本：${latestRelease?.updateVersion ?: "暂无版本"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.weight(1f))
+                if (latestRelease?.releaseDate?.startsWith("2026-12") == true) Text("new", style = MaterialTheme.typography.labelSmall, color = Color(0xFFD86D75))
             }
-            device.android.takeIf(List<*>::isNotEmpty)?.let { versions ->
-                Text("Android：${versions.joinToString("、")}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            val upgrade = device.supports.filter { it.startsWith("OS") }
+            Text("升级计划：${if (upgrade.isEmpty()) "以官方推送为准" else upgrade.joinToString("  ✔ ")}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
+        Text(if (favorite) "★" else "☆", Modifier.clickable(onClick = onFavoriteToggle).padding(horizontal = 2.dp), color = if (favorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.headlineSmall)
     }
 }
 
 @Composable
 private fun DeviceArtwork(device: HyperOSDevice) {
-    val accent = when (normalizedBrand(device.brand, device.deviceName)) {
-        "红米" -> Color(0xFFC84C66)
-        "POCO" -> Color(0xFFE1B741)
-        else -> Color(0xFF4F78C7)
+    val name = device.deviceName.lowercase()
+    val image = when {
+        "k100 pro max" in name -> Res.drawable.hyperos_devices_k100promax
+        "k100 pro" in name -> Res.drawable.hyperos_devices_k100pro
+        "k100" in name -> Res.drawable.hyperos_devices_k100
+        "k90 max" in name -> Res.drawable.hyperos_devices_k90max
+        "k90" in name -> Res.drawable.hyperos_devices_k90ultra
+        else -> null
     }
-    val shape = RoundedCornerShape(13.dp)
-    Column(
-        Modifier.size(width = 94.dp, height = 132.dp)
-            .background(MaterialTheme.colorScheme.surfaceVariant, shape)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), shape)
-            .padding(8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(
-                Modifier.width(32.dp).height(70.dp).background(accent.copy(alpha = 0.72f), RoundedCornerShape(7.dp)).padding(4.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
-                repeat(if (device.deviceName.contains("Pro", ignoreCase = true) || device.deviceName.contains("Max", ignoreCase = true)) 3 else 2) {
-                    Spacer(Modifier.size(7.dp).background(Color(0xFF20232A), RoundedCornerShape(50)))
-                }
-            }
-            Column(
-                Modifier.width(36.dp).height(82.dp).background(accent, RoundedCornerShape(8.dp)).border(1.dp, Color.White.copy(alpha = 0.55f), RoundedCornerShape(8.dp)).padding(4.dp),
-                verticalArrangement = Arrangement.SpaceEvenly,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Spacer(Modifier.size(width = 24.dp, height = 33.dp).background(Color.White.copy(alpha = 0.16f), RoundedCornerShape(8.dp)))
-                Spacer(Modifier.size(width = 24.dp, height = 33.dp).background(Color.Black.copy(alpha = 0.12f), RoundedCornerShape(8.dp)))
-            }
+    val shape = RoundedCornerShape(12.dp)
+    if (image != null) {
+        Image(
+            painter = painterResource(image),
+            contentDescription = device.deviceName,
+            modifier = Modifier.size(width = 82.dp, height = 108.dp).clip(shape),
+            contentScale = ContentScale.Crop,
+        )
+    } else {
+        Box(
+            Modifier.size(width = 82.dp, height = 108.dp).background(MaterialTheme.colorScheme.surfaceVariant, shape)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(device.deviceName.take(2), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Spacer(Modifier.height(6.dp))
-        Text(normalizedBrand(device.brand, device.deviceName), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
 }
+
+@Composable
+private fun HyperOSEmailSubscriptionPanel(
+    devices: List<HyperOSDevice>,
+    subscription: HyperOSEmailSubscription,
+    onSubscriptionChange: (HyperOSEmailSubscription) -> Unit,
+    monitorStatus: String,
+    onCheckMonitor: () -> Unit,
+    onCopyMonitor: () -> Unit,
+) {
+    Column(
+        Modifier.fillMaxSize().padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text("关注机型更新", style = MaterialTheme.typography.titleLarge)
+        Text("监控地址可直接查看版本列表；机型与邮箱偏好目前只保存在本机，尚未启用服务器邮件推送。", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        OutlinedTextField(
+            value = subscription.email,
+            onValueChange = { onSubscriptionChange(subscription.copy(email = it.trim())) },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("邮箱地址（选填）") },
+            supportingText = { Text("用于记录关注偏好；当前版本不会提交邮箱或发送邮件。") },
+            singleLine = true,
+        )
+        Text("监控地址", style = MaterialTheme.typography.titleMedium)
+        OutlinedTextField(value = HYPEROS_MONITOR_URL, onValueChange = {}, modifier = Modifier.fillMaxWidth(), readOnly = true, singleLine = true)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedButton(onClick = onCheckMonitor) { Text("立即检查") }
+            OutlinedButton(onClick = onCopyMonitor) { Text("复制地址") }
+        }
+        if (monitorStatus.isNotBlank()) Text(monitorStatus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("选择机型（${subscription.deviceCodenames.size}）", style = MaterialTheme.typography.titleMedium)
+        LazyColumn(Modifier.weight(1f)) {
+            items(devices, key = { "subscribe-${it.codename}" }) { device ->
+                val selected = device.codename in subscription.deviceCodenames
+                Row(
+                    Modifier.fillMaxWidth().clickable {
+                        val changed = if (selected) subscription.deviceCodenames - device.codename else subscription.deviceCodenames + device.codename
+                        onSubscriptionChange(subscription.copy(deviceCodenames = changed))
+                    }.padding(vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(if (selected) "☑" else "□", color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(end = 12.dp))
+                    Text("${device.deviceName} · ${device.codename}", style = MaterialTheme.typography.bodyLarge)
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("启用关注提醒", style = MaterialTheme.typography.bodyLarge)
+            Switch(
+                checked = subscription.enabled,
+                enabled = subscription.email.contains("@") && subscription.deviceCodenames.isNotEmpty(),
+                onCheckedChange = { onSubscriptionChange(subscription.copy(enabled = it)) },
+            )
+        }
+        Text(if (subscription.enabled) "已保存本机关注偏好。邮件提醒服务尚未接通，当前不会发送邮件。" else "填写邮箱并勾选机型后开启。偏好只保存在本机。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+private const val HYPEROS_MONITOR_URL = "https://unicanta-edge.pages.dev/api/v1/hyperos-catalog?type=releases"
 
 private fun normalizedBrand(brand: String, deviceName: String): String {
     val value = "$brand $deviceName".lowercase()

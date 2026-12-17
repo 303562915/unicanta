@@ -289,12 +289,6 @@ fun MineScreen(
                 )
             }
 
-            AppLinkGroupRow(
-                glyph = FlGlyphs.appsList,
-                title = stringResource(Res.string.mine_hyperos_catalog),
-                onClick = onOpenHyperOSCatalog,
-            )
-
             // 上半截：我的方案、收藏、商城 —— 都是"我有什么"这类内容入口，并进一张卡、用发丝线隔开。
             AppLinkGroup {
                 AppLinkGroupRow(
@@ -322,6 +316,11 @@ fun MineScreen(
                     glyph = FlGlyphs.checkCircle,
                     title = stringResource(Res.string.mine_titles),
                     onClick = onOpenTitles,
+                )
+                AppLinkGroupRow(
+                    glyph = FlGlyphs.appsList,
+                    title = stringResource(Res.string.mine_hyperos_catalog),
+                    onClick = onOpenHyperOSCatalog,
                     divider = false,
                 )
             }
