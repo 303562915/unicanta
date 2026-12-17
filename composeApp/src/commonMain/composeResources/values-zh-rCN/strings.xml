@@ -2274,6 +2274,10 @@
     <string name="ct_emoji">表情</string>
     <string name="ct_reply_to">回复 @%1$s</string>
     <string name="ct_compose_hint">分享你此刻的想法</string>
+    <string name="ct_add_image">添加图片</string>
+    <string name="ct_uploading_image">图片上传中…</string>
+    <string name="ct_remove_image">移除图片</string>
+    <string name="ct_image_upload_failed">图片上传失败，再试一次</string>
     <string name="ct_cancel_reply">取消回复</string>
     <string name="ct_likes_n">%1$d 赞</string>
     <string name="ct_replies_n">%1$d 条回复</string>

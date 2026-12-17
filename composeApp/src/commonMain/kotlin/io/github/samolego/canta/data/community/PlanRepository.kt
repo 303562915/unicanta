@@ -76,6 +76,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
+import kotlin.random.Random
 
 /** How long one backend call may take before the app treats it as never having arrived. */
 private const val RPC_TIMEOUT_MS = 30_000L
@@ -4159,6 +4160,45 @@ class PlanRepository(
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
         return rpc("comment_like", body)?.let(::parseCommentLikes)?.also { commentEdgeRead.invalidateAll() }
+    }
+
+    /**
+     * 评论配图上传：把已经压好的图片传到图床，返回直链；失败返回 null。
+     * 图片地址随后以 markdown 图片语法拼进评论正文，这样边缘 / Supabase 两条读写路径都无需改表。
+     */
+    suspend fun uploadCommentImage(bytes: ByteArray): String? {
+        if (bytes.isEmpty()) return null
+        val id = "comment/${currentTimeMillis()}-${Random.nextInt(1, Int.MAX_VALUE)}.jpg"
+        val boundary = ImageBed.newBoundary()
+        val body = ImageBed.multipartBody(
+            boundary = boundary,
+            fields = listOf(
+                "uid" to ImageBed.TOKEN,
+                "folder" to ImageBed.folderOf(id),
+                "fileName" to ImageBed.fileNameOf(id),
+                "overwrite" to "0",
+            ),
+            fileName = ImageBed.fileNameOf(id),
+            contentType = "image/jpeg",
+            bytes = bytes,
+        )
+        return withTimeoutOrNull(120_000L) {
+            runCatching {
+                val response = client.post(ImageBed.UPLOAD_URL) {
+                    header(HttpHeaders.ContentType, "multipart/form-data; boundary=$boundary")
+                    setBody(body)
+                }
+                val text = response.bodyAsText()
+                val root = json.parseToJsonElement(text).jsonObject
+                val code = root["code"]?.jsonPrimitive?.intOrNull
+                if (response.status.isSuccess() && (code == null || code == 0)) {
+                    root["url"]?.jsonPrimitive?.contentOrNull?.takeIf { it.startsWith("http") }
+                        ?: ImageBed.fileUrl(id)
+                } else {
+                    null
+                }
+            }.getOrNull()
+        }
     }
 
     private fun parseCommentLikes(text: String): CommentLikes? = runCatching {

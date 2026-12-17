@@ -51,6 +51,7 @@ import io.github.samolego.canta.data.community.inOrder
 import io.github.samolego.canta.data.community.withAnchorFirst
 import io.github.samolego.canta.data.community.threads
 import io.github.samolego.canta.data.community.updatedComment
+import io.github.samolego.canta.data.imagebed.ImageBed
 import io.github.samolego.canta.data.recommend.AirportCatalog
 import io.github.samolego.canta.data.recommend.AirportListCache
 import io.github.samolego.canta.data.recommend.money
@@ -124,6 +125,7 @@ import io.github.samolego.canta.generated.resources.ad_unmarked
 import io.github.samolego.canta.generated.resources.ad_up
 import io.github.samolego.canta.generated.resources.ad_vote_failed
 import io.github.samolego.canta.generated.resources.ad_vote_first
+import io.github.samolego.canta.generated.resources.ct_image_upload_failed
 import io.github.samolego.canta.generated.resources.delete
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.CommentComposer
@@ -138,7 +140,9 @@ import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.util.DeviceProfile
 import io.github.samolego.canta.util.IdentitySetup
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 
 /** 详情格里左边那一列标签的宽度：六格里最长的是「设备数」，固定下来才对得齐。 */
@@ -185,6 +189,8 @@ fun AirportDetailScreen(
     profile: DeviceProfile? = null,
     /** 点分享者那一行去哪：他的主页（见上面的 `@param`）。 */
     onOpenUploader: ((String) -> Unit)? = null,
+    /** 点评论头像去哪：那个人的主页；评论带身份号时才触发。 */
+    onOpenProfile: ((String) -> Unit)? = null,
     onNavigateBack: () -> Unit = {},
     /** 名字与头像设过了没有：没设过这条线程收不了评论（见 [IdentitySetup]）。 */
     setupGate: IdentitySetup = IdentitySetup.UNSET,
@@ -220,6 +226,7 @@ fun AirportDetailScreen(
     val txtOfflineSend = stringResource(Res.string.ad_offline_send)
     val txtSendFailed = stringResource(Res.string.ad_send_failed)
     val txtSendFailedHint = stringResource(Res.string.ad_send_failed_hint)
+    val txtImageUploadFailed = stringResource(Res.string.ct_image_upload_failed)
 
     val who = remember(authorId, author) { authorId.ifEmpty { author } }
     val authorLabel = author.ifEmpty { "u-anon" }
@@ -264,6 +271,8 @@ fun AirportDetailScreen(
     var submitFailed by remember(airportId) { mutableStateOf(false) }
     var sendError by remember(airportId) { mutableStateOf<String?>(null) }
     var pickerOpen by remember { mutableStateOf(false) }
+    var pendingImages by remember(airportId) { mutableStateOf(listOf<String>()) }
+    var imageUploading by remember(airportId) { mutableStateOf(false) }
 
     LaunchedEffect(airportId, who, identityReady) {
         // 手上已经有这一条（列表刚画过 / 盘上那份缓存）就别再为它把整份列表重拉一遍：
@@ -405,15 +414,52 @@ fun AirportDetailScreen(
         }
     }
 
+    val pickImage: () -> Unit = pick@{
+        if (imageUploading || pendingImages.size >= 9) return@pick
+        val repo = repository ?: return@pick
+        scope.launch {
+            imageUploading = true
+            val bytes = platform.pickImage()
+            if (bytes == null) {
+                imageUploading = false
+                return@launch
+            }
+            val ready = if (bytes.size <= ImageBed.MAX_BYTES && ImageBed.isWebReadable(bytes)) {
+                bytes
+            } else {
+                withContext(Dispatchers.Default) {
+                    platform.compressImage(bytes, ImageBed.MAX_BYTES)
+                }
+            }
+            val url = repo.uploadCommentImage(ready)
+            imageUploading = false
+            if (url != null) {
+                pendingImages = pendingImages + url
+            } else {
+                platform.showMessage(txtImageUploadFailed)
+            }
+        }
+    }
+
     val send: () -> Unit = send@{
-        val body = draft.trim()
+        val text = draft.trim()
+        val body = buildString {
+            append(text)
+            if (pendingImages.isNotEmpty()) {
+                if (isNotEmpty()) append("\n\n")
+                pendingImages.forEachIndexed { index, url ->
+                    if (index > 0) append('\n')
+                    append("![](").append(url).append(')')
+                }
+            }
+        }.trim()
         // 名字/头像没设完：发送键已经是灰的，这里再挡一次（键盘回车也会走到这儿）。
         if (!setupGate.ready) {
             sendError = setupGate.refusal
             submitFailed = true
             return@send
         }
-        if (body.isEmpty() || sending) return@send
+        if (body.isEmpty() || sending || imageUploading) return@send
         val repo = repository
         if (repo == null) {
             sendError = txtOfflineSend
@@ -443,6 +489,7 @@ fun AirportDetailScreen(
             }
             if (id != null) {
                 draft = ""
+                pendingImages = emptyList()
                 replyTo = null
                 // 回复挂在起始评论下面：把那一条拉开，让人立刻看见自己刚发的那句。
                 // 键是 `threadKey(comment, index)`，回复的 `replyTo` 就是起始评论的 id。
@@ -536,6 +583,10 @@ fun AirportDetailScreen(
                     pickerOpen = pickerOpen,
                     onPickerOpenChange = { pickerOpen = it },
                     gateHint = setupGate.prompt,
+                    pendingImages = pendingImages,
+                    onPickImage = pickImage,
+                    onRemoveImage = { url -> pendingImages = pendingImages - url },
+                    imageUploading = imageUploading,
                 )
             }
         },
@@ -596,11 +647,14 @@ fun AirportDetailScreen(
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         state = listState,
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                        contentPadding = PaddingValues(vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         item(key = "hero") {
-                            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                                verticalAlignment = Alignment.Top,
+                            ) {
                                 Box(modifier = Modifier.size(AirportTileSize)) {
                                     AppTile(
                                         mark = loaded.tileMark,
@@ -658,6 +712,7 @@ fun AirportDetailScreen(
                                     text = stringResource(Res.string.ad_device_limit, deviceLimit),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = scheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 16.dp),
                                 )
                             }
                         }
@@ -668,6 +723,7 @@ fun AirportDetailScreen(
                             item(key = "promo") {
                                 Column(
                                     modifier = Modifier
+                                        .padding(horizontal = 16.dp)
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(12.dp))
                                         .background(scheme.tertiaryContainer.copy(alpha = 0.45f))
@@ -707,6 +763,7 @@ fun AirportDetailScreen(
                             item(key = "catalog-price") {
                                 Column(
                                     modifier = Modifier
+                                        .padding(horizontal = 16.dp)
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(12.dp))
                                         .background(FlSurfaceLevel.Page.raised.colorOf(scheme))
@@ -782,6 +839,7 @@ fun AirportDetailScreen(
                             item(key = "catalog-plans") {
                                 Column(
                                     modifier = Modifier
+                                        .padding(horizontal = 16.dp)
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(12.dp))
                                         .background(FlSurfaceLevel.Page.raised.colorOf(scheme))
@@ -819,7 +877,10 @@ fun AirportDetailScreen(
 
                         if (loaded.summary.isNotBlank() || loaded.detail.note.isNotBlank()) {
                             item(key = "intro") {
-                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
                                     Text(
                                         text = stringResource(Res.string.airport_detail_intro),
                                         style = MaterialTheme.typography.titleSmall,
@@ -846,7 +907,10 @@ fun AirportDetailScreen(
                         }
 
                         item(key = "actions") {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
                                 Text(
                                     text = stringResource(Res.string.airport_detail_worth),
                                     style = MaterialTheme.typography.titleSmall,
@@ -963,7 +1027,10 @@ fun AirportDetailScreen(
                         // 评论头：条数与排序开关同一行。
                         item(key = "comment-head") {
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp)
+                                    .padding(top = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
@@ -997,7 +1064,7 @@ fun AirportDetailScreen(
 
                         if (!commentsLoading && comments.isEmpty()) {
                             item(key = "comment-empty") {
-                                Column {
+                                Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                                     Text(
                                         text = stringResource(Res.string.airport_comment_empty),
                                         fontSize = 11.sp,
@@ -1053,6 +1120,14 @@ fun AirportDetailScreen(
                             // 亮度交给它闪两下。
                             highlightId = focusCommentId,
                             highlight = anchorFlash,
+                            onOpenProfile = { comment ->
+                                val owner = comment.authorId.ifBlank {
+                                    comment.author.trim().removePrefix("#")
+                                        .takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
+                                        .orEmpty()
+                                }
+                                if (owner.isNotEmpty()) onOpenProfile?.invoke(owner)
+                            },
                         )
                     }
                 }

@@ -631,6 +631,7 @@ export async function readComments(request, env) {
         kind: row.kind,
         target: row.target,
         author: row.author,
+        authorId,
         deviceModel: row.device_model,
         systemName: row.system_name,
         body: row.body,

@@ -172,13 +172,14 @@ describe("comment read over comments_visible", () => {
     expect(body.items.map((item) => item.id)).toEqual(["11", "1755300000000001"]);
     const shapes = new Set(body.items.map((item) => Object.keys(item).sort().join(",")));
     expect(shapes.size).toBe(1);
-    expect([...shapes][0]).toBe("author,authorRemoved,body,createdAt,deviceModel,id,kind,liked,likes,parentId,replies,systemName,target");
+    expect([...shapes][0]).toBe("author,authorId,authorRemoved,body,createdAt,deviceModel,id,kind,liked,likes,parentId,replies,systemName,target");
     expect(body.items[1]).toEqual({
       id: "1755300000000001",
       parentId: null,
       kind: "plan",
       target: "42",
       author: "edge-author",
+      authorId: "",
       deviceModel: "fixture-model",
       systemName: "fixture-system",
       body: "edge-1755300000000001",
@@ -614,7 +615,7 @@ describe("app 评论作者名后的「删 / 未删」—— author_removed 三�
     const { status, body } = await call(db);
     expect(status).toBe(200);
     expect(body.items.map((item) => item.authorRemoved)).toEqual([true, false]);
-    expect(body.items.every((item) => !("authorId" in item))).toBe(true);
+    expect(body.items.map((item) => item.authorId)).toEqual(["10003", "10004"]);
   });
 
   it("只看卸载记录也能判 true（不需要方案）", async () => {
@@ -678,7 +679,7 @@ describe("thread read replies / liked（当前查看者）", () => {
     expect(byId.get("1755300000000002").replies).toBe(2);
     expect(byId.get("1755300000000003").replies).toBe(0);
     expect(byId.get("14").replies).toBe(0);
-    expect(body.items.every((item) => !("authorId" in item))).toBe(true);
+    expect(body.items.every((item) => item.authorId === "")).toBe(true);
     const pageSql = db.calls.find((call) => call.sql.includes("AS replies") && call.sql.includes("ORDER BY"))?.sql;
     expect(pageSql).toContain("r.deleted_at IS NULL");
     expect(pageSql).not.toContain("r.source_system = comments_visible.source_system");

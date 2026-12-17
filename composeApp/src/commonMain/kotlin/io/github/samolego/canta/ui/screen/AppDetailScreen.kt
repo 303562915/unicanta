@@ -1314,7 +1314,14 @@ fun AppDetailScreen(
                     highlightId = flashId,
                     highlight = flash.value,
                     // 点头像＝看那个人的主页：评论里说的机型、他写过的其它方案都在那边。
-                    onOpenProfile = { comment -> onOpenProfile(comment.authorId) },
+                    onOpenProfile = { comment ->
+                        val owner = comment.authorId.ifBlank {
+                            comment.author.trim().removePrefix("#")
+                                .takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
+                                .orEmpty()
+                        }
+                        if (owner.isNotEmpty()) onOpenProfile(owner)
+                    },
                 )
 
                 // Nothing from the community: what this install wrote itself is still worth

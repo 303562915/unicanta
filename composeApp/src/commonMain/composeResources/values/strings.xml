@@ -2338,6 +2338,10 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="ct_emoji">Emoji</string>
     <string name="ct_reply_to">Reply to @%1$s</string>
     <string name="ct_compose_hint">Share what you're thinking</string>
+    <string name="ct_add_image">Add image</string>
+    <string name="ct_uploading_image">Uploading image…</string>
+    <string name="ct_remove_image">Remove image</string>
+    <string name="ct_image_upload_failed">Image upload failed — try again</string>
     <string name="ct_cancel_reply">Cancel reply</string>
     <string name="ct_likes_n">%1$d likes</string>
     <string name="ct_replies_n">%1$d replies</string>

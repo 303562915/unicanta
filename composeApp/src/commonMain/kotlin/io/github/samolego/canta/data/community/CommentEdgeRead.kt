@@ -481,7 +481,7 @@ class CommentEdgeRead(
                 // parentId 是「字符串或 null」，null 就是「这条起头」。
                 id = o.number("id"),
                 replyTo = o.number("parentId"),
-                authorId = "",
+                authorId = o.text("authorId"),
                 replies = o.number("replies").toInt(),
                 likes = o.number("likes").toInt(),
                 liked = o.booleanOrNull("liked") == true,

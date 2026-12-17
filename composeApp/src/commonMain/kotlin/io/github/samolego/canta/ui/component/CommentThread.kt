@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,6 +39,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Reply
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
@@ -118,6 +120,7 @@ import kotlin.time.Instant
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.cancel
 import io.github.samolego.canta.generated.resources.banned_hidden_body
+import io.github.samolego.canta.generated.resources.ct_add_image
 import io.github.samolego.canta.generated.resources.ct_anon
 import io.github.samolego.canta.generated.resources.ct_author
 import io.github.samolego.canta.generated.resources.ct_cancel_reply
@@ -146,6 +149,8 @@ import io.github.samolego.canta.generated.resources.ct_open_profile
 import io.github.samolego.canta.generated.resources.ct_removed
 import io.github.samolego.canta.generated.resources.ct_reply
 import io.github.samolego.canta.generated.resources.ct_reply_action
+import io.github.samolego.canta.generated.resources.ct_remove_image
+import io.github.samolego.canta.generated.resources.ct_uploading_image
 import io.github.samolego.canta.generated.resources.ct_reply_to
 import io.github.samolego.canta.generated.resources.ct_send
 import io.github.samolego.canta.generated.resources.ct_send_failed
@@ -856,6 +861,20 @@ private fun VerdictTag(removed: Boolean?) {
     )
 }
 
+private val COMMENT_IMAGE_MD = Regex("!\\[[^\\]]*\\]\\((https?://[^\\s)]+)\\)")
+
+/** 评论正文里的图片：图片地址以 markdown 图片语法存在正文末尾，旧客户端也能原样保存。 */
+internal data class CommentBodyParts(val text: String, val images: List<String>)
+
+internal fun commentBodyPartsOf(body: String): CommentBodyParts {
+    val images = mutableListOf<String>()
+    val text = COMMENT_IMAGE_MD.replace(body) { match ->
+        images += match.groupValues[1]
+        ""
+    }.trim()
+    return CommentBodyParts(text = text, images = images)
+}
+
 /**
  * One comment, laid out the way a short-video comment list lays one out: a round avatar on the left,
  * the name in small grey type with the phone it was written on, the comment underneath, then one
@@ -959,11 +978,17 @@ fun CommentRow(
         verticalAlignment = Alignment.Top,
     ) {
         // 头像本身就是「他是谁」那一格，点它进那个人的主页；没有身份号的老数据不可点。
+        // 老评论没有 author_id 时，数字署名（`#10000`）就是身份号，按同一规则补上。
+        val profileOwner = comment.authorId.ifBlank {
+            comment.author.trim().removePrefix("#")
+                .takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
+                .orEmpty()
+        }
         Box(
             modifier = Modifier
                 .clip(CircleShape)
                 .then(
-                    if (comment.authorId.isNotBlank()) {
+                    if (profileOwner.isNotBlank()) {
                         Modifier.clickable(onClickLabel = stringResource(Res.string.ct_open_profile), onClick = onOpenProfile)
                     } else {
                         Modifier
@@ -972,7 +997,7 @@ fun CommentRow(
         ) {
             PersonAvatar(
                 name = comment.author,
-                owner = comment.authorId,
+                owner = profileOwner,
                 size = if (indented) 26.dp else 36.dp,
                 background = avatarColorOf(comment.author),
                 letterColor = Color.White,
@@ -1086,33 +1111,42 @@ fun CommentRow(
                     )
                 } else {
                 Column {
-                    Row(modifier = Modifier.padding(top = 3.dp), verticalAlignment = Alignment.Top) {
-                        if (replyToName.isNotEmpty()) {
-                            // A grey right-pointing triangle, then whose comment this answers. Not
-                            // an "@": this row is an answer to another answer, and the arrow says
-                            // "this line is aimed at that person" without spelling out a prefix.
-                            Icon(
-                                imageVector = Icons.Default.PlayArrow,
-                                contentDescription = null,
-                                tint = colors.outline,
-                                modifier = Modifier
-                                    .padding(top = 4.dp, end = 2.dp)
-                                    .size(9.dp),
-                            )
-                            Text(
-                                text = "$replyToName ",
-                                fontSize = NAME_SIZE,
-                                lineHeight = BODY_LINE,
-                                color = colors.onSurfaceVariant,
+                    val bodyParts = remember(comment.body) { commentBodyPartsOf(comment.body) }
+                    if (bodyParts.text.isNotEmpty() || replyToName.isNotEmpty()) {
+                        Row(modifier = Modifier.padding(top = 3.dp), verticalAlignment = Alignment.Top) {
+                            if (replyToName.isNotEmpty()) {
+                                // A grey right-pointing triangle, then whose comment this answers. Not
+                                // an "@": this row is an answer to another answer, and the arrow says
+                                // "this line is aimed at that person" without spelling out a prefix.
+                                Icon(
+                                    imageVector = Icons.Default.PlayArrow,
+                                    contentDescription = null,
+                                    tint = colors.outline,
+                                    modifier = Modifier
+                                        .padding(top = 4.dp, end = 2.dp)
+                                        .size(9.dp),
+                                )
+                                Text(
+                                    text = "$replyToName ",
+                                    fontSize = NAME_SIZE,
+                                    lineHeight = BODY_LINE,
+                                    color = colors.onSurfaceVariant,
+                                )
+                            }
+                            // Stickers are drawn as pictures here: the body carries "[weixiao]" and the
+                            // renderer puts the sticker back where it was typed, in the same paragraph.
+                            EmotionText(
+                                body = bodyParts.text,
+                                fontSize = BODY_SP,
+                                lineHeight = BODY_LINE.value.toInt(),
+                                color = colors.onSurface,
                             )
                         }
-                        // Stickers are drawn as pictures here: the body carries "[weixiao]" and the
-                        // renderer puts the sticker back where it was typed, in the same paragraph.
-                        EmotionText(
-                            body = comment.body,
-                            fontSize = BODY_SP,
-                            lineHeight = BODY_LINE.value.toInt(),
-                            color = colors.onSurface,
+                    }
+                    if (bodyParts.images.isNotEmpty()) {
+                        PostImageGrid(
+                            urls = bodyParts.images,
+                            modifier = Modifier.padding(top = 6.dp),
                         )
                     }
                     Row(
@@ -1448,6 +1482,12 @@ fun CommentComposer(
      * null = 不画：方案 / 应用 / 机场三页的高度和排版与原来完全一样。
      */
     leading: (@Composable () -> Unit)? = null,
+    /** 已选好的图片地址：发评论时拼进正文末尾（markdown 图片语法）。 */
+    pendingImages: List<String> = emptyList(),
+    /** 点「+」选一张图并上传；null = 这一页还不支持图片。 */
+    onPickImage: (() -> Unit)? = null,
+    onRemoveImage: (String) -> Unit = {},
+    imageUploading: Boolean = false,
 ) {    val colors = MaterialTheme.colorScheme
     val focusRequester = remember { FocusRequester() }
     val imeController = LocalSoftwareKeyboardController.current
@@ -1504,6 +1544,41 @@ fun CommentComposer(
                 }
                 // 输入栏自己的那一条（评分）：摆在回复提示下面、输入框上面。
                 leading?.invoke()
+                if (pendingImages.isNotEmpty() || imageUploading) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(bottom = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        pendingImages.forEach { url ->
+                            Box(contentAlignment = Alignment.TopEnd) {
+                                PostImageThumb(url = url, size = 56.dp)
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = stringResource(Res.string.ct_remove_image),
+                                    tint = Color.White,
+                                    modifier = Modifier
+                                        .padding(3.dp)
+                                        .size(20.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.Black.copy(alpha = 0.55f))
+                                        .clickable { onRemoveImage(url) }
+                                        .padding(3.dp),
+                                )
+                            }
+                        }
+                        if (imageUploading) {
+                            Text(
+                                text = stringResource(Res.string.ct_uploading_image),
+                                fontSize = 11.sp,
+                                color = colors.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
                 // 名字/头像还没设过：先说清为什么发不出去，再画那条按不动的输入栏。
                 // 摆在输入栏上面而不是塞进占位文案里：占位文案只在没字的时候看得见，人一开始打字就不见了。
                 if (gateHint.isNotEmpty()) {
@@ -1527,7 +1602,22 @@ fun CommentComposer(
                 // 以前还带一个「有草稿就展开」：点页面空白之后光标没了、键盘收了，但那行工具条
                 // 仍旧挂在底下，看着像点空白没反应。抖音那边点哪儿都收，草稿留在框里，再点框就续上。
                 val open = fieldFocused || pickerOpen
+                val pickImageAction = onPickImage
                 val draftKeys: @Composable () -> Unit = {
+                    if (pickImageAction != null) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = stringResource(Res.string.ct_add_image),
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(RoundedCornerShape(50))
+                                .clickable(
+                                    enabled = !imageUploading && pendingImages.size < 9,
+                                ) { pickImageAction() }
+                                .padding(8.dp),
+                            tint = colors.onSurfaceVariant,
+                        )
+                    }
                     Icon(
                         imageVector = Icons.Outlined.AlternateEmail,
                         contentDescription = stringResource(Res.string.ct_insert_mention),
@@ -1569,7 +1659,7 @@ fun CommentComposer(
                 // 发送：抖音是粉底白字的小胶囊，禁用的时灰底灰字（截图里就是这样），
                 // 和表情面板右下角那颗是同一个颜色，两处不能长得不一样。
                 val sendKey: @Composable () -> Unit = {
-                    val canSend = draft.isNotBlank() && !sending && gateHint.isEmpty()
+                    val canSend = (draft.isNotBlank() || pendingImages.isNotEmpty()) && !sending && gateHint.isEmpty()
                     Row(
                         modifier = Modifier
                             .height(32.dp)
@@ -1780,7 +1870,7 @@ fun CommentComposer(
                         // 面板右下角那颗「发送」走同一条发送路径：截图里它一直在，
                         // 没字/正在发的时候画成灰的。
                         onSend = onSend,
-                        canSend = draft.isNotBlank() && !sending && gateHint.isEmpty(),
+                        canSend = (draft.isNotBlank() || pendingImages.isNotEmpty()) && !sending && gateHint.isEmpty(),
                         panelHeight = panelHeight,
                     )
                 }

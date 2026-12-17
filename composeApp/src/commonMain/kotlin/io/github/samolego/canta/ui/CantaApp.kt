@@ -1953,6 +1953,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onOpenUploader = { owner ->
                         if (owner.isNotEmpty()) navController.navigate(Screen.Uploader.routeFor(owner))
                     },
+                    onOpenProfile = { owner ->
+                        if (owner.isNotEmpty()) navController.navigate(Screen.Uploader.routeFor(owner))
+                    },
                     setupGate = setupGate,
                 )
             }
@@ -1991,6 +1994,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     profile = targetProfile,
                     onNavigateBack = { navController.navigateUp() },
                     onOpenUploader = { owner ->
+                        if (owner.isNotEmpty()) navController.navigate(Screen.Uploader.routeFor(owner))
+                    },
+                    onOpenProfile = { owner ->
                         if (owner.isNotEmpty()) navController.navigate(Screen.Uploader.routeFor(owner))
                     },
                     setupGate = setupGate,
