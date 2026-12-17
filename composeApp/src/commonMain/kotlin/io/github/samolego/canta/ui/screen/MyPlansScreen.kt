@@ -168,7 +168,9 @@ fun MyPlansScreen(
     // 上一次画过的这份列表：有就直接铺上，`loading` 从 false 开始，不再先闪那一个「…」。
     val cacheKey = myPlansCacheKey(owner)
     val cached = remember(owner) { cacheKey?.let { key -> ScreenCache.get<MyPlansSnapshot>(key) } }
-    var myPlans by remember(owner) { mutableStateOf(cached?.plans.orEmpty()) }
+    // 旧版本写进缓存的快照里可能已经带了重复 id（边缘视图两支各出一行），首帧铺缓存前先按
+    // id 去重，否则 `key = "plan-${plan.id}"` 在数据刷新回来之前就撞 key 闪退。
+    var myPlans by remember(owner) { mutableStateOf(cached?.plans.orEmpty().distinctBy { it.id }) }
     var loading by remember(owner) { mutableStateOf(cached == null) }
     var reloads by remember { mutableIntStateOf(0) }
     var pendingDelete by remember { mutableStateOf<CommunityPlan?>(null) }

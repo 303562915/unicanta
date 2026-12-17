@@ -2247,7 +2247,10 @@ class PlanRepository(
                 )
             ) {
                 is SnapshotRefreshResult.Success -> {
-                    val plans = edge.rows.filter { it.owner == owner }
+                    // 边缘视图 `plans_visible` 曾把同一个 id 从快照与本地两支各出一行
+                    // （本机写的方案被桥接进 Supabase 后又刷回 `plans_snapshot`）。Compose 的
+                    // `key = "plan-${plan.id}"` 撞 key 直接闪退，这里按 id 去重兜底。
+                    val plans = edge.rows.filter { it.owner == owner }.distinctBy { it.id }
                     // 这条路一个 Supabase 请求都没发，残留的错误状态会把「拿到了」判成「没拿到」。
                     markAnswered()
                     return PlansByOwnerResult.Success(plans)
@@ -2262,7 +2265,7 @@ class PlanRepository(
             is Call.Ok -> {
                 val plans = runCatching {
                     json.parseToJsonElement(response.text).jsonArray.mapNotNull { parsePlan(it.jsonObject) }
-                }.getOrDefault(emptyList())
+                }.getOrDefault(emptyList()).distinctBy { it.id }
                 PlansByOwnerResult.Success(plans)
             }
             is Call.Refused -> PlansByOwnerResult.Failed(response.reason)
