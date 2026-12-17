@@ -29,11 +29,18 @@ internal actual fun BarSlotMotionEffect(state: BarSlotMotionState, onWake: () ->
             var registered = false
             var gravityX = 0f
             var gravityY = 0f
-            var gravityZ = SensorManager.GRAVITY_EARTH
+            var gravityZ = 0f
+            var gravityInitialized = false
             var filteredX = 0f
             var filteredY = 0f
             val listener = object : SensorEventListener {
                 override fun onSensorChanged(event: SensorEvent) {
+                    if (!gravityInitialized) {
+                        gravityX = event.values[0]
+                        gravityY = event.values[1]
+                        gravityZ = event.values[2]
+                        gravityInitialized = true
+                    }
                     val alpha = 0.82f
                     gravityX = alpha * gravityX + (1f - alpha) * event.values[0]
                     gravityY = alpha * gravityY + (1f - alpha) * event.values[1]
@@ -42,12 +49,11 @@ internal actual fun BarSlotMotionEffect(state: BarSlotMotionState, onWake: () ->
                     val tiltY = (gravityY / SensorManager.GRAVITY_EARTH).coerceIn(-1f, 1f)
                     filteredX = filteredX * 0.68f + tiltX * 0.32f
                     filteredY = filteredY * 0.68f + tiltY * 0.32f
-                    val shake = (sqrt(
-                        (event.values[0] - gravityX) * (event.values[0] - gravityX) +
-                            (event.values[1] - gravityY) * (event.values[1] - gravityY) +
-                            (event.values[2] - gravityZ) * (event.values[2] - gravityZ),
-                    ) / 16f).coerceIn(0f, 1f)
-                    if (state.update(filteredX, filteredY, shake)) currentOnWake.value()
+                    val shakeX = event.values[0] - gravityX
+                    val shakeY = event.values[1] - gravityY
+                    val shakeZ = event.values[2] - gravityZ
+                    val shake = (sqrt(shakeX * shakeX + shakeY * shakeY + shakeZ * shakeZ) / 16f).coerceIn(0f, 1f)
+                    if (state.update(filteredX, filteredY, shakeX, shakeY, shakeZ, shake)) currentOnWake.value()
                 }
 
                 override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit

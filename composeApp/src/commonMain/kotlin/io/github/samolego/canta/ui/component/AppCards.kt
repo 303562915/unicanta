@@ -456,14 +456,6 @@ private class SlotPhysics {
     var initialized = false
 }
 
-private fun dockMagnetTargets(stepDp: Float, count: Int, requestedShift: Float): List<Float> {
-    if (count <= 0) return emptyList()
-    val minDistance = minOf(36f, stepDp)
-    val maxShift = ((stepDp - minDistance) / 2f).coerceAtLeast(0f)
-    val shift = requestedShift.coerceIn(-maxShift, maxShift)
-    return List(count) { index -> (index - ((count - 1) / 2f)) * stepDp + shift }
-}
-
 /** Stable slot keys shared by the settings preview and the actual navigation bar. */
 object AppBarSlotOrder {
     val defaults = listOf("home", "plans", "tweaks", "posts", "messages", "settings")
@@ -550,52 +542,45 @@ fun AppBarSlotsCard(
         var lastShakeVersion = motionState.shakeVersion
         var appliedTiltX = 0f
         var appliedTiltY = 0f
+        var quietFrames = 0
         while (true) {
-            val restingIds = order.toList()
-            val restingWidthPx = rowWidthPx.floatValue
-            val restingStepDp = if (restingWidthPx > 0f && restingIds.isNotEmpty()) {
-                restingWidthPx / restingIds.size / density
+            val tiltQuiet = abs(motionState.tiltX) + abs(motionState.tiltY) < 0.05f
+            val restingStep = if (rowWidthPx.floatValue > 0f && order.isNotEmpty()) {
+                rowWidthPx.floatValue / order.size / density
             } else {
                 52f
             }
-            val restingMagnet = if (motionState.shakePulse > 0.08f) 2.2f else 10f
-            val restingMinDistance = minOf(36f, restingStepDp.coerceAtLeast(1f))
-            val restingTargetsX = dockMagnetTargets(
-                restingStepDp,
-                restingIds.size,
-                appliedTiltX * 260f / restingMagnet,
-            ).map { targetX ->
-                targetX.coerceIn(
-                    -(restingStepDp * restingIds.size / 2f - restingMinDistance / 2f),
-                    restingStepDp * restingIds.size / 2f - restingMinDistance / 2f,
-                )
+            val restCenters = order.mapIndexed { index, _ -> (index - (order.lastIndex / 2f)) * restingStep }
+            val settledHome = physics.all { (id, body) ->
+                val index = order.indexOf(id)
+                val homeX = restCenters.getOrNull(index) ?: body.anchorX
+                abs(body.x - homeX) < 1f && abs(body.y) < 1f
             }
-            val settled = physics.all { (id, body) ->
-                val index = restingIds.indexOf(id)
-                val targetX = restingTargetsX.getOrNull(index) ?: body.anchorX
-                val targetY = (appliedTiltY * 210f / restingMagnet).coerceIn(-18f, 18f)
-                abs(body.vx) + abs(body.vy) < 1f &&
-                    abs(body.x - targetX) < 0.5f && abs(body.y - targetY) < 0.5f
-            }
-            if (settled && motionState.shakePulse < 0.01f && motionState.pendingShakeImpulse < 0.01f &&
-                motionState.shakeVersion == lastShakeVersion
-            ) {
+            val slowBodies = physics.values.all { abs(it.vx) + abs(it.vy) < 4f }
+            val shakeQuiet = motionState.shakeMagnitude < 0.12f
+            if (slowBodies && shakeQuiet) quietFrames++ else quietFrames = 0
+            val maySleep = shakeQuiet && motionState.shakePulse < 0.01f &&
+                ((tiltQuiet && settledHome) || (!tiltQuiet && quietFrames >= 12))
+            if (maySleep && motionState.shakeVersion == lastShakeVersion) {
                 motionWake.receive()
+                quietFrames = 0
+                lastFrame = 0L
             }
             val frame = withFrameNanos { it }
             val dt = if (lastFrame == 0L) 1f / 60f else ((frame - lastFrame) / 1_000_000_000f).coerceIn(0f, 0.032f)
             lastFrame = frame
-            appliedTiltX = if (abs(motionState.tiltX) < 0.025f) 0f else motionState.tiltX
-            appliedTiltY = if (abs(motionState.tiltY) < 0.025f) 0f else motionState.tiltY
+            appliedTiltX = if (abs(motionState.tiltX) + abs(motionState.tiltY) < 0.05f) 0f else motionState.tiltX
+            appliedTiltY = if (abs(motionState.tiltX) + abs(motionState.tiltY) < 0.05f) 0f else motionState.tiltY
             val ids = order.toList()
             val stepDp = if (rowWidthPx.floatValue > 0f) rowWidthPx.floatValue / ids.size / density else 52f
             val minDistance = minOf(36f, stepDp)
-            val magnet = if (motionState.shakePulse > 0.08f) 2.2f else 10f
-            val targetCentersX = dockMagnetTargets(stepDp, ids.size, appliedTiltX * 260f / magnet)
-            val impulseForFrame = motionState.consumeShakeImpulse().coerceAtMost(1.5f)
+            val anchors = ids.indices.map { (it - (ids.lastIndex / 2f)) * stepDp }
+            val shakeX = motionState.shakeAccelerationX
+            val shakeY = motionState.shakeAccelerationY
+            val shakeZ = motionState.shakeAccelerationZ
             ids.forEachIndexed { index, id ->
                 val body = physics.getOrPut(id) { SlotPhysics() }
-                val anchorX = (index - (ids.lastIndex / 2f)) * stepDp
+                val anchorX = anchors[index]
                 if (!body.initialized) {
                     body.x = anchorX
                     body.anchorX = anchorX
@@ -604,49 +589,65 @@ fun AppBarSlotsCard(
                     body.x += anchorX - body.anchorX
                     body.anchorX = anchorX
                 }
-                val targetX = targetCentersX.getOrElse(index) { anchorX }
-                val gravityY = appliedTiltY * 210f
-                if (impulseForFrame > 0f) {
-                    val sign = if (index % 2 == 0) 1f else -1f
-                    body.vx += sign * impulseForFrame * 420f
-                    body.vy -= impulseForFrame * (260f + (index % 3) * 80f)
+                val tiltMagnitude = abs(appliedTiltX) + abs(appliedTiltY)
+                val horizontalGravity = (appliedTiltX * 1900f + shakeX * 80f).coerceIn(-2400f, 2400f)
+                val verticalGravity = (appliedTiltY * 1100f + shakeY * 70f + shakeZ * 35f).coerceIn(-1800f, 1800f)
+                val shakeActive = abs(shakeX) + abs(shakeY) + abs(shakeZ) > 0.3f || motionState.shakePulse > 0.08f
+                body.vx += horizontalGravity * dt
+                body.vy += verticalGravity * dt
+                val magnetStrength = if (shakeActive || tiltMagnitude > 0.10f) 0f else 18f
+                if (magnetStrength > 0f) body.vx += (anchorX - body.x) * magnetStrength * dt
+                body.vy += -body.y * (if (shakeActive) 0.8f else 10f) * dt
+                val damping = when {
+                    shakeActive -> 0.997f
+                    tiltMagnitude > 0.10f -> 0.994f
+                    else -> 0.88f
                 }
-                body.vx += (targetX - body.x) * magnet * dt
-                body.vy += ((-body.y) * magnet + gravityY) * dt
-                val damping = if (motionState.shakePulse > 0.08f) 0.988f else 0.90f
                 val frameDamping = damping.pow(dt * 60f)
                 body.vx *= frameDamping
                 body.vy *= frameDamping
                 val maxCenterX = (stepDp * ids.size / 2f - minDistance / 2f).coerceAtLeast(0f)
                 body.x = (body.x + body.vx * dt).coerceIn(-maxCenterX, maxCenterX)
                 body.y = (body.y + body.vy * dt).coerceIn(-18f, 18f)
-                if (maxCenterX > 0f && (body.x == -maxCenterX || body.x == maxCenterX)) {
-                    body.vx *= -0.58f
-                }
-                if (body.y == -18f || body.y == 18f) body.vy *= -0.52f
+                val atLeftWall = body.x <= -maxCenterX + 0.01f
+                val atRightWall = body.x >= maxCenterX - 0.01f
+                if (atLeftWall && body.vx < 0f) body.vx = if (horizontalGravity < 0f) 0f else -body.vx * 0.68f
+                if (atRightWall && body.vx > 0f) body.vx = if (horizontalGravity > 0f) 0f else -body.vx * 0.68f
+                if (body.y <= -18f && body.vy < 0f) body.vy = if (verticalGravity < 0f) 0f else -body.vy * 0.42f
+                if (body.y >= 18f && body.vy > 0f) body.vy = if (verticalGravity > 0f) 0f else -body.vy * 0.42f
             }
-            for (i in 0 until ids.lastIndex) {
-                for (j in i + 1 until ids.size) {
-                    val left = physics.getValue(ids[i])
-                    val right = physics.getValue(ids[j])
-                    val dx = right.x - left.x
-                    val dy = right.y - left.y
-                    val distance = sqrt(dx * dx + dy * dy).coerceAtLeast(0.001f)
-                    if (distance < minDistance) {
-                        val nx = dx / distance
-                        val ny = dy / distance
-                        val overlap = minDistance - distance
-                        left.x -= nx * overlap * 0.5f
-                        left.y -= ny * overlap * 0.5f
-                        right.x += nx * overlap * 0.5f
-                        right.y += ny * overlap * 0.5f
-                        val relativeNormalSpeed = (right.vx - left.vx) * nx + (right.vy - left.vy) * ny
-                        if (relativeNormalSpeed < 0f) {
-                            val impulse = -(1f + 0.42f) * relativeNormalSpeed * 0.5f
-                            left.vx -= impulse * nx
-                            left.vy -= impulse * ny
-                            right.vx += impulse * nx
-                            right.vy += impulse * ny
+            repeat(3) {
+                for (i in 0 until ids.lastIndex) {
+                    for (j in i + 1 until ids.size) {
+                        val left = physics.getValue(ids[i])
+                        val right = physics.getValue(ids[j])
+                        val dx = right.x - left.x
+                        val dy = right.y - left.y
+                        val distance = sqrt(dx * dx + dy * dy).coerceAtLeast(0.001f)
+                        if (distance < minDistance) {
+                            val nx = dx / distance
+                            val ny = dy / distance
+                            val overlap = minDistance - distance
+                            left.x -= nx * overlap * 0.5f
+                            left.y -= ny * overlap * 0.5f
+                            right.x += nx * overlap * 0.5f
+                            right.y += ny * overlap * 0.5f
+                            val relativeNormalSpeed = (right.vx - left.vx) * nx + (right.vy - left.vy) * ny
+                            if (relativeNormalSpeed < 0f) {
+                                val impulse = -(1f + 0.56f) * relativeNormalSpeed * 0.5f
+                                left.vx -= impulse * nx
+                                left.vy -= impulse * ny
+                                right.vx += impulse * nx
+                                right.vy += impulse * ny
+                            }
+                            val tx = -ny
+                            val ty = nx
+                            val relativeTangentSpeed = (right.vx - left.vx) * tx + (right.vy - left.vy) * ty
+                            val frictionImpulse = (relativeTangentSpeed * 0.18f).coerceIn(-24f, 24f)
+                            left.vx += frictionImpulse * tx
+                            left.vy += frictionImpulse * ty
+                            right.vx -= frictionImpulse * tx
+                            right.vy -= frictionImpulse * ty
                         }
                     }
                 }

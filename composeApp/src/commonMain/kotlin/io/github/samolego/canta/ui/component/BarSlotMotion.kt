@@ -18,7 +18,19 @@ internal class BarSlotMotionState {
         private set
 
     @Volatile
-    var pendingShakeImpulse: Float = 0f
+    var shakeAccelerationX: Float = 0f
+        private set
+
+    @Volatile
+    var shakeAccelerationY: Float = 0f
+        private set
+
+    @Volatile
+    var shakeAccelerationZ: Float = 0f
+        private set
+
+    @Volatile
+    var shakeMagnitude: Float = 0f
         private set
 
     @Volatile
@@ -30,7 +42,7 @@ internal class BarSlotMotionState {
     private var notifiedTiltY = 0f
 
     /** Updates the latest sample and returns true only when the sleeping physics loop should wake. */
-    fun update(x: Float, y: Float, shake: Float): Boolean {
+    fun update(x: Float, y: Float, shakeX: Float, shakeY: Float, shakeZ: Float, shake: Float): Boolean {
         tiltX = x
         tiltY = y
         val significantTilt = abs(x - notifiedTiltX) >= 0.025f || abs(y - notifiedTiltY) >= 0.025f
@@ -38,18 +50,19 @@ internal class BarSlotMotionState {
             notifiedTiltX = x
             notifiedTiltY = y
         }
+        val shakeMagnitude = kotlin.math.sqrt(shakeX * shakeX + shakeY * shakeY + shakeZ * shakeZ)
+        this.shakeMagnitude = shakeMagnitude
+        shakeAccelerationX = shakeX
+        shakeAccelerationY = shakeY
+        shakeAccelerationZ = shakeZ
         val crossedShakeThreshold = shake > 0.24f && previousShake <= 0.24f
         if (crossedShakeThreshold) {
-            val impulse = shake.coerceIn(0f, 1f)
-            shakePulse = maxOf(shakePulse, impulse)
-            pendingShakeImpulse = (pendingShakeImpulse + impulse).coerceAtMost(2f)
+            shakePulse = maxOf(shakePulse, shake.coerceIn(0f, 1f))
             shakeVersion++
         }
         previousShake = shake
-        return significantTilt || crossedShakeThreshold
+        return significantTilt || crossedShakeThreshold || shakeMagnitude > 0.18f
     }
-
-    fun consumeShakeImpulse(): Float = pendingShakeImpulse.also { pendingShakeImpulse = 0f }
 
     fun decayShakePulse(deltaSeconds: Float) {
         shakePulse = (shakePulse - deltaSeconds * 1.2f).coerceAtLeast(0f)
