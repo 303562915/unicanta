@@ -56,11 +56,11 @@ import io.github.samolego.canta.data.community.HyperOSDevice
 import io.github.samolego.canta.data.community.HyperOSRelease
 import io.github.samolego.canta.data.community.HyperOSEmailSubscription
 import io.github.samolego.canta.generated.resources.Res
-import io.github.samolego.canta.generated.resources.hyperos_devices_k100
-import io.github.samolego.canta.generated.resources.hyperos_devices_k100pro
-import io.github.samolego.canta.generated.resources.hyperos_devices_k100promax
-import io.github.samolego.canta.generated.resources.hyperos_devices_k90max
-import io.github.samolego.canta.generated.resources.hyperos_devices_k90ultra
+import io.github.samolego.canta.generated.resources.hyperos_device_k100
+import io.github.samolego.canta.generated.resources.hyperos_device_k100pro
+import io.github.samolego.canta.generated.resources.hyperos_device_k100promax
+import io.github.samolego.canta.generated.resources.hyperos_device_k90max
+import io.github.samolego.canta.generated.resources.hyperos_device_k90ultra
 import io.github.samolego.canta.generated.resources.hyperos_catalog_empty
 import io.github.samolego.canta.generated.resources.hyperos_catalog_loading
 import io.github.samolego.canta.generated.resources.hyperos_catalog_stable
@@ -333,11 +333,11 @@ private fun DeviceRow(device: HyperOSDevice, latestRelease: HyperOSRelease?, fav
 private fun DeviceArtwork(device: HyperOSDevice) {
     val name = device.deviceName.lowercase()
     val image = when {
-        "k100 pro max" in name -> Res.drawable.hyperos_devices_k100promax
-        "k100 pro" in name -> Res.drawable.hyperos_devices_k100pro
-        "k100" in name -> Res.drawable.hyperos_devices_k100
-        "k90 max" in name -> Res.drawable.hyperos_devices_k90max
-        "k90" in name -> Res.drawable.hyperos_devices_k90ultra
+        "k100 pro max" in name -> Res.drawable.hyperos_device_k100promax
+        "k100 pro" in name -> Res.drawable.hyperos_device_k100pro
+        "k100" in name -> Res.drawable.hyperos_device_k100
+        "k90 max" in name -> Res.drawable.hyperos_device_k90max
+        "k90" in name -> Res.drawable.hyperos_device_k90ultra
         else -> null
     }
     val shape = RoundedCornerShape(12.dp)
