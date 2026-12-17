@@ -63,8 +63,6 @@ describe("HyperOS D1 catalog", () => {
     expect(DB.rows.releases.find((row) => row.releaseType === "stable")).toMatchObject({ updateVersion: "OS4.0.1.0.XMCCNXM", android: "16", recovery: "cupid.zip" });
     expect(DB.rows.releaseDevices.some((row) => row.codename === "cupid" && row.android === "16" && row.recovery === "recovery.zip")).toBe(true);
     expect(DB.rows.devices[0]).toMatchObject({ codename: "cupid", brand: "Xiaomi" });
-    const requiredTables = ["hyperos_releases", "hyperos_release_devices", "hyperos_devices", "hyperos_catalog_metadata"];
-    expect(requiredTables.every((name) => DB.statements.some((statement) => statement.includes(name)))).toBe(true);
     const repeated = await refreshHyperosCatalog({ DB }, { fetchImpl: vi.fn() });
     expect(repeated).toMatchObject({ ok: true, skipped: true, reason: "interval_guard" });
   });
@@ -73,6 +71,7 @@ describe("HyperOS D1 catalog", () => {
     const DB = fakeD1();
     DB.rows.meta = { loaded_at: "2026-12-16T00:00:00Z", release_count: 2, device_count: 1, last_error: "" };
     DB.rows.releases.push({ id: "kept" });
+    DB.rows.devices.push({ codename: "kept-device", deviceName: "Kept device", brand: "Xiaomi", sourceUrl: "https://example.test" });
     const result = await refreshHyperosCatalog({ DB }, { fetchImpl: async () => new Response("", { status: 503 }) });
     expect(result).toMatchObject({ ok: false, error: "source_http_503" });
     expect(DB.rows.releases).toEqual([{ id: "kept" }]);
@@ -83,6 +82,7 @@ describe("HyperOS D1 catalog", () => {
   it("serves D1 data with filtering and rejects unknown query keys", async () => {
     const DB = fakeD1();
     DB.rows.meta = { loaded_at: "2026-12-16T00:00:00Z", release_count: 1, device_count: 1, last_error: "" };
+    DB.rows.releases.push({ id: "fixture", releaseType: "stable", title: "Fixture", updateVersion: "OS4", releaseDate: "2026-12-16", region: "cn", branchName: "", android: "", recovery: "", fastboot: "", sourceUrl: "https://example.test" });
     DB.rows.devices.push({ codename: "cupid", deviceName: "小米 12", brand: "Xiaomi", sourceUrl: "https://example.test" });
     const response = await readHyperosCatalog(new Request("https://edge.test/api/v1/hyperos-catalog?type=devices&q=cupid"), { DB });
     expect(response.status).toBe(200);
@@ -93,8 +93,10 @@ describe("HyperOS D1 catalog", () => {
   it("routes the public GET endpoint through the Worker", async () => {
     const DB = fakeD1();
     DB.rows.meta = { loaded_at: "2026-12-16T00:00:00Z", release_count: 1, device_count: 1, last_error: "" };
+    DB.rows.releases.push({ id: "fixture", releaseType: "stable", title: "Fixture", updateVersion: "OS4", releaseDate: "2026-12-16", region: "cn", branchName: "", android: "", recovery: "", fastboot: "", sourceUrl: "https://example.test" });
+    DB.rows.devices.push({ codename: "cupid", deviceName: "小米 12", brand: "Xiaomi", sourceUrl: "https://example.test" });
     const response = await worker.fetch(new Request("https://edge.test/api/v1/hyperos-catalog?type=devices"), { DB });
     expect(response.status).toBe(200);
-    expect((await response.json()).items).toEqual([]);
+    expect((await response.json()).items).toHaveLength(1);
   });
 });

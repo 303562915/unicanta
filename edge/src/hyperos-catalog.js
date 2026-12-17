@@ -73,11 +73,12 @@ function releaseRows(index, devicesByCodename, detailByWeek) {
 
 async function readCached(env) {
   const meta = await env.DB.prepare("SELECT loaded_at, release_count, device_count, last_error FROM hyperos_catalog_metadata WHERE source = 'miuier.com'").first();
-  if (!meta || Number(meta.release_count) <= 0) return null;
+  if (!meta || Number(meta.release_count) <= 0 || Number(meta.device_count) <= 0) return null;
   const [releases, devices] = await Promise.all([
     env.DB.prepare("SELECT id, release_type AS releaseType, week, title, update_version AS updateVersion, release_date AS releaseDate, region, branch_name AS branchName, android, recovery, fastboot, source_url AS sourceUrl FROM hyperos_releases ORDER BY release_date DESC, week DESC, id DESC LIMIT 100").all(),
     env.DB.prepare("SELECT codename, device_name AS deviceName, brand, source_url AS sourceUrl FROM hyperos_devices ORDER BY brand, device_name").all(),
   ]);
+  if (!(releases?.results || []).length || !(devices?.results || []).length) return null;
   const releaseDevices = await env.DB.prepare("SELECT release_id, codename, device_name AS deviceName, android, recovery, fastboot FROM hyperos_release_devices").all();
   const byRelease = new Map();
   for (const device of releaseDevices?.results || []) {
@@ -142,8 +143,9 @@ export async function refreshHyperosCatalog(env = {}, options = {}) {
     const now = new Date().toISOString();
     const releaseRowsToWrite = [...new Map(releaseList.filter((row) => row.updateVersion).map((row) => [row.id, row])).values()].slice(0, MAX_ROM_ROWS + MAX_WEEKS_TO_FETCH);
     if (!releaseRowsToWrite.length || !devices.length) throw new Error("source_payload_empty_or_unrecognized");
-    const latestReleaseId = `dev:${String(devIndex.weeks.find((week) => String(week.week) === latestWeek)?.region || "cn")}:${latestWeek}`;
-    if (!releaseRowsToWrite.some((row) => row.id === latestReleaseId)) throw new Error("latest_release_missing");
+    const latestWeekRow = releaseRows(devIndex, devicesByCodename, detailByWeek).find((row) => row.week === latestWeek);
+    const latestReleaseId = latestWeekRow?.id;
+    if (!latestReleaseId || !releaseRowsToWrite.some((row) => row.id === latestReleaseId)) throw new Error("latest_release_missing");
     if (releaseIndex.totalRoms > 0 && stableRows.length === 0) throw new Error("stable_release_catalog_unavailable");
     if (!releaseRowsToWrite.some((row) => row.releaseType === "stable")) throw new Error("stable_release_catalog_empty");
 
