@@ -1144,7 +1144,7 @@ fun CommentRow(
                         }
                     }
                     if (bodyParts.images.isNotEmpty()) {
-                        PostImageGrid(
+                        CommentImageGrid(
                             urls = bodyParts.images,
                             modifier = Modifier.padding(top = 6.dp),
                         )

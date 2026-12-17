@@ -392,6 +392,48 @@ fun PostImageThumb(
 }
 
 /**
+ * 评论里的配图：列表里只铺 96dp 方图缩略图，点任意一张再进全屏查看器放大。
+ *
+ * 与正文的 [PostImageGrid] 不同，单张也不按内容宽铺满——评论区一行本来就被头像和名字挤窄，
+ * 一张竖屏截图铺满会把整楼拉得很长；这里统一小图，放大交给查看器。
+ */
+@Composable
+fun CommentImageGrid(
+    urls: List<String>,
+    modifier: Modifier = Modifier,
+) {
+    val images = remember(urls) { urls.map { it.trim() }.filter { it.isNotEmpty() }.take(9) }
+    if (images.isEmpty()) return
+    var viewerStart by remember(images) { mutableStateOf<Int?>(null) }
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        images.indices.chunked(3).forEach { rowIndexes ->
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                rowIndexes.forEach { index ->
+                    PostImageThumb(
+                        url = images[index],
+                        size = 96.dp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { viewerStart = index },
+                    )
+                }
+            }
+        }
+    }
+    val start = viewerStart
+    if (start != null) {
+        PostImageViewer(
+            urls = images,
+            startIndex = start,
+            onDismiss = { viewerStart = null },
+        )
+    }
+}
+
+/**
  * 正文里的一组图：同一楼贴了好几张时排成方图墙，点任意一格从那一张开始看大图。
  *
  * 为什么要有它：`MiniMarkdown` 把每张图分别交给 [PostImage] 时，每张都按内容宽铺满，
