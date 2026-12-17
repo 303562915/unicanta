@@ -115,16 +115,16 @@ private const val EDGE_OWN_CONTENT_TIMEOUT_MS = 10_000L
 /**
  * 一次边缘写的三种结局。
  *
- * 与 [EdgeWrite.postJson] 的区别只有一条：**403 也交回来**。那个方法把非 2xx 一律当「边缘没答」，
- * 而「只有作者本人能改 / 删」正是 403 + `{ok:false,error:"…"}`（见 `edge/src/post-write.js` 的
- * `forbidden`）——把它当网络失败退回 Supabase（那边整体 402），用户就永远看不到那句话。
+ * 与 [EdgeWrite.postJson] 的区别只有一条：**4xx 业务拒绝也交回来**。那个方法把非 2xx 一律当
+ * 「边缘没答」，而「只有作者本人能改 / 删」、名单超限、格式不合法、限流都是边缘已经给出的答案；
+ * 把它们当网络失败退回 Supabase（那边整体 402），用户就永远看不到那句话。
  * 401（没带凭据）、5xx、超时、连不上仍然是 [Miss]：那些本来就该走回原来的路。
  */
 internal sealed interface EdgePostResult {
     /** 2xx：正文原样交回。 */
     class Ok(val text: String) : EdgePostResult
 
-    /** 403：边缘答了「不行」，[error] 就是它那句话，**不要**退回 Supabase。 */
+    /** 4xx：边缘答了「不行」，[error] 就是它那句话，**不要**退回 Supabase。 */
     class Refused(val error: String) : EdgePostResult
 
     /** 没答（或者答的东西这一层用不上）：调用方照旧走 Supabase。 */
@@ -132,7 +132,7 @@ internal sealed interface EdgePostResult {
 }
 
 /**
- * 边缘写一次，**把 403 也当成一种答案**。
+ * 边缘写一次，**把 400 / 403 / 413 / 429 也当成一种答案**。
  *
  * 为什么不放进 [EdgeWrite]：那个文件被别的域依赖，这一轮不动它（与 [PlanRepository] 里 `edgeGet`
  * 同一个理由）。头和 token 的处理跟 `EdgeWrite.send` 逐字一致：`Authorization: Bearer` 与
@@ -158,8 +158,9 @@ internal suspend fun HttpClient.edgePostChecked(
         when {
             response.status.isSuccess() ->
                 if (text.isBlank()) EdgePostResult.Miss else EdgePostResult.Ok(text)
-            // 403 是边缘自己的业务拒绝（越权 / 封号），正文里带着那句人话，不是「没答」。
-            response.status.value == 403 -> EdgePostResult.Refused(edgeRefusalOf(text))
+            response.status.value == 403 || response.status.value == 400 ||
+                response.status.value == 413 || response.status.value == 429 ->
+                EdgePostResult.Refused(edgeRefusalOf(text))
             else -> EdgePostResult.Miss
         }
     } ?: EdgePostResult.Miss
@@ -170,12 +171,24 @@ internal suspend fun HttpClient.edgePostChecked(
     EdgePostResult.Miss
 }
 
-/** 403 正文里那句人话：`{ok:false,error:"只有作者本人能改"}` 取 `error`，取不到退回原文 / 状态码。 */
+/** 边缘 4xx 正文里的原因：优先取 `error`（有 `field` / `max` 时补上），取不到退回原文。 */
 private fun edgeRefusalOf(text: String): String {
-    val message = runCatching {
-        Json.parseToJsonElement(text).jsonObject["error"]?.jsonPrimitive?.contentOrNull
-    }.getOrNull().orEmpty().trim()
-    return message.ifBlank { text.trim().take(200) }.ifBlank { "HTTP 403" }
+    val obj = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()
+    val error = obj?.get("error")?.jsonPrimitive?.contentOrNull.orEmpty().trim()
+    val field = obj?.get("field")?.jsonPrimitive?.contentOrNull.orEmpty().trim()
+    val max = obj?.get("max")?.jsonPrimitive?.contentOrNull.orEmpty().trim()
+    val reason = when (error) {
+        "invalid_body" -> if (field.isNotEmpty()) {
+            "参数 $field 不合法" + if (max.isNotEmpty()) "（上限 $max）" else ""
+        } else {
+            error
+        }
+        "payload_too_large" -> "名单太大，单次上传超出限制"
+        "rate_limited" -> "操作太频繁，稍后再试"
+        "identity_required" -> "身份未识别，请重启应用后再试"
+        else -> error
+    }
+    return reason.ifBlank { text.trim().take(200) }.ifBlank { "请求被边缘拒绝" }
 }
 
 /** GitHub 对没有 User-Agent 的匿名请求直接回 403，所以这条必须有；仓库名沿用这个名字。 */
@@ -2641,8 +2654,8 @@ class PlanRepository(
         //  * `false`：**业务拒绝**（`p_owner` 与边缘认出的身份对不上），200 里的裸布尔 —— 不是网络失败，
         //    直接交回去，别回退 Supabase：那边 402 只会更慢，还会把这句真话换成一句 402。清掉残留错误，
         //    页面就会退到「请检查身份」那句提示。
-        //  * 403（封号）是 [EdgePostResult.Refused]，同上不回退；400（名单超过 200 条）算「没答」，
-        //    落回下面那一行 —— 客户端**不截断**名单，宁可让这次失败暴露出来。
+        //  * 400 / 413 / 429（名单超限、正文过大、限流）同样是 [EdgePostResult.Refused]：它们是边缘给出的
+        //    真原因，不回退 Supabase，直接把原因交给页面显示。客户端不截断名单，宁可让这次失败暴露出来。
         if (EDGE_WRITE_ENABLED) {
             when (val edge = client.edgePostChecked("/api/v1/deletion-sync", body, token)) {
                 is EdgePostResult.Ok -> {

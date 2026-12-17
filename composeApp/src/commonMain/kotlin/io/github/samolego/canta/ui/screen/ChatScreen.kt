@@ -135,6 +135,7 @@ import io.github.samolego.canta.data.community.OfficialGroups
 import io.github.samolego.canta.data.community.PersonCard
 import io.github.samolego.canta.data.community.ShareCard
 import io.github.samolego.canta.data.community.SocialRepository
+import io.github.samolego.canta.data.community.UserTitle
 import io.github.samolego.canta.core.RecentChatPhoto
 import io.github.samolego.canta.data.imagebed.ImageBed
 import io.github.samolego.canta.data.stickerfx.StickerFx
@@ -2393,8 +2394,11 @@ fun ChatScreen(
     // 判据是"别人的读位置比这条的创建时间晚"——后端每人只存一个 last_read_at，不存每条回执。
     val quotedMessages = remember(messages) { messages.associateBy { it.id } }
     // 成员表里查不到某个发言人时（不是发言人、或者排在 200 条之外），按身份号问一次主页，
-    // 拿他的机型补上。问到的结果只活在这一页，不进缓存：机型会换，下次进来重问一次最省心。
-    val senderDevices = remember(conversationId) { mutableStateMapOf<String, String>() }
+    // 拿他的称号与机型补上。问到的结果只活在这一页，不进缓存：称号与机型会变，下次进来重问。
+    val senderMeta = remember(conversationId) { mutableStateMapOf<String, ChatSenderMeta>() }
+    val memberByOwner = remember(detail) {
+        detail?.members.orEmpty().associateBy { it.owner }
+    }
     // @ 的名字是发消息那一刻打的字：按群里现在的名字对回身份号，点了进那个人主页。
     val mentionTargets = remember(detail) {
         detail?.members.orEmpty().associate { member ->
@@ -2405,22 +2409,24 @@ fun ChatScreen(
         mentionTargets[handle]?.takeIf { it.isNotBlank() }?.let { target -> onOpenProfile(target) }
     }
     LaunchedEffect(detail, messages) {
-        val known = detail?.members.orEmpty().mapNotNull { member ->
-            member.owner.takeIf { member.deviceLabel.isNotBlank() }
-        }.toSet()
-        val missing = messages.asSequence()
-            .map { message -> message.sender }
-            .filter { sender -> sender.isNotBlank() && sender != owner }
-            .distinct()
-            .filterNot { sender -> sender in known || senderDevices.containsKey(sender) }
-            .take(8)
+        val bySender = messages
+            .asSequence()
+            .filter { it.sender.isNotBlank() && it.sender != owner }
+            .groupBy { it.sender }
+        val missing = bySender
+            .filter { (sender, rows) ->
+                sender !in senderMeta &&
+                    (memberByOwner[sender]?.deviceLabel.isNullOrBlank() || rows.none { it.senderTitles.isNotEmpty() })
+            }
+            .keys
+            .take(32)
             .toList()
         for (sender in missing) {
-            val label = runCatching { repository.userProfile(sender, owner)?.deviceLabel }
-                .getOrNull()
-                .orEmpty()
-            // 查不到也记一个空串：不然每次重组都会把这个人的请求再发一遍。
-            senderDevices[sender] = label
+            val profile = runCatching { repository.userProfile(sender, owner) }.getOrNull()
+            senderMeta[sender] = ChatSenderMeta(
+                titles = profile?.titles.orEmpty(),
+                deviceLabel = profile?.deviceLabel.orEmpty(),
+            )
         }
     }
     var highlightedQuote by remember(conversationId) { mutableStateOf<Long?>(null) }
@@ -2805,11 +2811,13 @@ fun ChatScreen(
                                         showSender = grouped && message.sender != owner,
                                         // 群主视角：这一条是别人发的，管理员菜单才出现。
                                         canModerate = canModerate,
-                                        senderDeviceLabel = detail?.members
-                                            ?.firstOrNull { it.owner == message.sender }
+                                        senderTitles = message.senderTitles.ifEmpty {
+                                            senderMeta[message.sender]?.titles.orEmpty()
+                                        },
+                                        senderDeviceLabel = memberByOwner[message.sender]
                                             ?.deviceLabel
                                             .orEmpty()
-                                            .ifBlank { senderDevices[message.sender].orEmpty() },
+                                            .ifBlank { senderMeta[message.sender]?.deviceLabel.orEmpty() },
                                         onMentionClick = onMentionClick,
                                         onOpenPackage = onOpenPackage,
                                         // 刚发出去的那颗：让它自己动那几下（动画在这条消息上，见 ChatBubble）。
@@ -4249,6 +4257,7 @@ private fun ChatBubble(
     /** 群主视角：这一条是别人发的，且我在这个群里是群主。 */
     canModerate: Boolean = false,
     senderDeviceLabel: String = "",
+    senderTitles: List<UserTitle> = message.senderTitles,
     /** 点正文里的 `@某某`：参数是名字（不带 @）。null 表示这一条不响应。 */
     onMentionClick: ((String) -> Unit)? = null,
     /** 点正文里的包名：参数是包名，交给上层打开应用详情。 */
@@ -4413,7 +4422,7 @@ private fun ChatBubble(
                         modifier = Modifier.padding(start = 6.dp, bottom = 5.dp),
                     )
                     // 称号挂在名字右边：最多两枚，多了收成「+N」——一排标签会把机型挤没。
-                    message.senderTitles.take(2).forEach { title ->
+                    senderTitles.take(2).forEach { title ->
                         TitleChip(
                             title = title,
                             modifier = Modifier.padding(start = 4.dp, bottom = 5.dp),
@@ -6537,3 +6546,9 @@ private fun daysBeforeMonth(year: Int, month: Int): Long {
     }
     return sum
 }
+
+/** 聊天页从主页补齐的发送者信息；不落盘，离开会话就丢。 */
+private data class ChatSenderMeta(
+    val titles: List<UserTitle> = emptyList(),
+    val deviceLabel: String = "",
+)
