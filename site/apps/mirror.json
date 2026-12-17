@@ -46,14 +46,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/LibChecker__LibChecker/latest.apk"
     },
     {
-      "asset": "AppOpsNext-v1.7.2.apk",
+      "asset": "AppOpsNext-v1.7.3.apk",
       "name": "AppOpsNext",
       "package": "dev.izumi.appopsnext",
       "repo": "1zumiii/AppOpsNext",
-      "sha256": "581b807e558f06034f4b2ee0589eda27138bde166cee3b1d87e081ebd9134252",
-      "size": 29080185,
-      "source": "https://github.com/1zumiii/AppOpsNext/releases/download/v1.7.2/AppOpsNext-v1.7.2.apk",
-      "tag": "v1.7.2",
+      "sha256": "05fc359d073544e10dd1e1fbc67b31fb33d43f6b0db55fa8b040d198b34d3e75",
+      "size": 29096573,
+      "source": "https://github.com/1zumiii/AppOpsNext/releases/download/v1.7.3/AppOpsNext-v1.7.3.apk",
+      "tag": "v1.7.3",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/1zumiii__AppOpsNext/latest.apk"
     },
     {
@@ -325,5 +325,5 @@
       "repo": "whyorean/AuroraStore"
     }
   ],
-  "updated_at": "2026-12-17T05:53:16Z"
+  "updated_at": "2026-12-17T13:03:08Z"
 }
