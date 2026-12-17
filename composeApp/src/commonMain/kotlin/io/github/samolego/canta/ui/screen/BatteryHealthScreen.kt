@@ -821,7 +821,7 @@ private fun DetailRow(label: String, value: String, secondary: String = "", glyp
         FlGlyphIcon(
             glyph = glyph,
             modifier = Modifier.size(20.dp),
-            color = MaterialTheme.colorScheme.primary,
+            tint = MaterialTheme.colorScheme.primary,
         )
         Text(text = label, modifier = Modifier.weight(0.8f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
         Column(modifier = Modifier.weight(1.2f), horizontalAlignment = Alignment.End) {
