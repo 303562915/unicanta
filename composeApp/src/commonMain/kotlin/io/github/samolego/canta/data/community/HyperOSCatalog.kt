@@ -52,18 +52,19 @@ class HyperOSCatalogStore(
     suspend fun devices(): List<HyperOSDevice>? = read("type=devices", "hyperos.devices", HyperOSDevice.serializer())
 
     private suspend fun <T> read(query: String, cacheKey: String, itemSerializer: KSerializer<T>): List<T>? {
-        val cached = ScreenCache.get<List<T>>(cacheKey)
-        val answer = runCatching {
+        val cached: List<T>? = ScreenCache.get(cacheKey)
+        val answer: List<T>? = runCatching {
             withTimeoutOrNull(12_000L) {
                 val response = client.get("${baseUrl.trimEnd('/')}/api/v1/hyperos-catalog?$query")
                 if (response.status.value !in 200..299) return@withTimeoutOrNull null
-                Json { ignoreUnknownKeys = true }.decodeFromString(
+                val decoded: HyperOSCatalogResponse<T> = Json { ignoreUnknownKeys = true }.decodeFromString(
                     HyperOSCatalogResponse.serializer(ListSerializer(itemSerializer)),
                     response.bodyAsText(),
-                ).items
+                )
+                decoded.items
             }
         }.getOrNull()
         if (answer != null) ScreenCache.put(cacheKey, answer)
-        return answer ?: cached
+        return if (answer != null) answer else cached
     }
 }
