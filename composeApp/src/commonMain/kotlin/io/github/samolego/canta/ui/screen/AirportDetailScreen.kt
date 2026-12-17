@@ -431,6 +431,11 @@ fun AirportDetailScreen(
                     platform.compressImage(bytes, ImageBed.MAX_BYTES)
                 }
             }
+            if (ready == null) {
+                imageUploading = false
+                platform.showMessage(txtImageUploadFailed)
+                return@launch
+            }
             val url = repo.uploadCommentImage(ready)
             imageUploading = false
             if (url != null) {
