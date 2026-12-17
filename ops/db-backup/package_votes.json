@@ -562,9 +562,9 @@
  {
   "no_votes": 2,
   "pkg": "com.android.hotwordenrollment.xgoogle",
-  "total_votes": 5,
+  "total_votes": 6,
   "unknown_votes": 0,
-  "yes_votes": 3
+  "yes_votes": 4
  },
  {
   "no_votes": 28,
@@ -1661,9 +1661,9 @@
  {
   "no_votes": 0,
   "pkg": "com.coloros.phonemanager",
-  "total_votes": 12,
+  "total_votes": 13,
   "unknown_votes": 2,
-  "yes_votes": 10
+  "yes_votes": 11
  },
  {
   "no_votes": 0,
@@ -2095,9 +2095,9 @@
  {
   "no_votes": 10,
   "pkg": "com.google.android.gms",
-  "total_votes": 30,
+  "total_votes": 31,
   "unknown_votes": 2,
-  "yes_votes": 18
+  "yes_votes": 19
  },
  {
   "no_votes": 3,
@@ -2116,9 +2116,9 @@
  {
   "no_votes": 0,
   "pkg": "com.google.android.gms.supervision",
-  "total_votes": 2,
+  "total_votes": 3,
   "unknown_votes": 0,
-  "yes_votes": 2
+  "yes_votes": 3
  },
  {
   "no_votes": 0,
@@ -2347,9 +2347,9 @@
  {
   "no_votes": 2,
   "pkg": "com.heytap.pictorial",
-  "total_votes": 27,
+  "total_votes": 28,
   "unknown_votes": 1,
-  "yes_votes": 24
+  "yes_votes": 25
  },
  {
   "no_votes": 0,
@@ -3537,9 +3537,9 @@
  {
   "no_votes": 5,
   "pkg": "com.miui.greenguard",
-  "total_votes": 56,
+  "total_votes": 57,
   "unknown_votes": 7,
-  "yes_votes": 44
+  "yes_votes": 45
  },
  {
   "no_votes": 4,
@@ -3894,9 +3894,9 @@
  {
   "no_votes": 1,
   "pkg": "com.miui.voiceassist",
-  "total_votes": 39,
+  "total_votes": 40,
   "unknown_votes": 2,
-  "yes_votes": 36
+  "yes_votes": 37
  },
  {
   "no_votes": 0,
@@ -4125,9 +4125,9 @@
  {
   "no_votes": 0,
   "pkg": "com.oplus.appdetail",
-  "total_votes": 12,
+  "total_votes": 13,
   "unknown_votes": 2,
-  "yes_votes": 10
+  "yes_votes": 11
  },
  {
   "no_votes": 2,
@@ -4419,8 +4419,8 @@
  {
   "no_votes": 0,
   "pkg": "com.oplus.locationproxy",
-  "total_votes": 8,
-  "unknown_votes": 1,
+  "total_votes": 9,
+  "unknown_votes": 2,
   "yes_votes": 7
  },
  {
@@ -6232,9 +6232,9 @@
  {
   "no_votes": 3,
   "pkg": "com.xiaomi.minigame",
-  "total_votes": 50,
+  "total_votes": 51,
   "unknown_votes": 1,
-  "yes_votes": 46
+  "yes_votes": 47
  },
  {
   "no_votes": 0,
