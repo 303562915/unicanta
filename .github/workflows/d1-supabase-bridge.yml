@@ -1,0 +1,72 @@
+name: "🔁 D1→Supabase legacy compat bridge"
+
+# 老客户端只读 Supabase：把 D1 本机新写的公开内容单向镜像回 Supabase 基表。
+# - 每 30 分钟跑一次 apply；只处理 private.d1_bridge_domain_state.enabled = true 的域（默认全关）。
+# - 手动触发默认 dry_run（只读演练，不写 Supabase）；要启用/扩大范围请先在 Actions 里跑 dry_run 审阅，
+#   再按 session-tasks/old-client-bridge-d1-supabase.md 的步骤逐域 enable。
+# - 凭据只走 secrets：CLOUDFLARE_D1_TOKEN、SUPABASE_ACCESS_TOKEN；DINGTALK_WEBHOOK 仅失败时告警。
+# - 状态/防回环 SQL：.github/sql/d1_supabase_compat_bridge.sql（必须先手工应用）。
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "dry_run（只读演练）| apply（写入 Supabase，仅 enabled 域）"
+        type: choice
+        options: [dry_run, apply]
+        default: dry_run
+      domains:
+        description: "逗号分隔域，例如 comments,plans；留空=全部"
+        type: string
+        default: ""
+      include_disabled:
+        description: "apply 时也处理未启用域（谨慎；仅用于首次启用后立即验证）"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: d1-supabase-legacy-bridge
+  cancel-in-progress: false
+
+jobs:
+  bridge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Run D1 → Supabase bridge
+        env:
+          CLOUDFLARE_D1_TOKEN: ${{ secrets.CLOUDFLARE_D1_TOKEN }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: b26f72da84a182f2702ae1e1b175c467
+          CLOUDFLARE_D1_DATABASE_ID: 3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b
+          SUPABASE_PROJECT_REF: axuhfogeovtsbxokqccf
+          MODE: ${{ github.event_name == 'schedule' && 'apply' || inputs.mode }}
+          DOMAINS: ${{ inputs.domains }}
+          INCLUDE_DISABLED: ${{ inputs.include_disabled }}
+        run: |
+          set -euo pipefail
+          ARGS=(--mode="$MODE")
+          if [ -n "${DOMAINS:-}" ]; then ARGS+=(--domains="$DOMAINS"); fi
+          if [ "${INCLUDE_DISABLED:-false}" = "true" ]; then ARGS+=(--include-disabled); fi
+          node .github/scripts/d1-supabase-bridge.mjs "${ARGS[@]}"
+
+      - name: Alert on failure
+        if: failure()
+        env:
+          DINGTALK_WEBHOOK: ${{ secrets.DINGTALK_WEBHOOK }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "${DINGTALK_WEBHOOK:-}" ]; then exit 0; fi
+          BODY=$(jq -n --arg c "D1→Supabase 兼容桥失败，请查看 $RUN_URL（域/计数见 run summary）" '{msgtype:"text",text:{content:$c}}')
+          curl -sS --fail-with-body -X POST "$DINGTALK_WEBHOOK" -H 'Content-Type: application/json' -d "$BODY" >/dev/null || true
