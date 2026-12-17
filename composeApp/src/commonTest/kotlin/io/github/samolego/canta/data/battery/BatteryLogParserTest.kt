@@ -158,7 +158,20 @@ class BatteryLogParserTest {
             "Build fingerprint: 'Redmi/vermeer/vermeer:17/CP2A.260605.016/OS4.0.2.0.XNKCNXM:user/release-keys'",
             "[persist.private.device_name]: [Redmi K70]",
             "[ro.vendor.display.type]: [oled]",
+            "DUMP OF SERVICE CRITICAL display:",
+            "mViewports=[DisplayViewport{type=INTERNAL, valid=true, isActive=true, displayId=0, uniqueId='local:4630946738963277955', physicalPort=131, orientation=0, densityDpi=560, xDpi=526.273, yDpi=526.084, logicalFrame=Rect(0, 0 - 1080, 2400), physicalFrame=Rect(0, 0 - 1440, 3200), deviceWidth=1440, deviceHeight=3200}]",
+            "DisplayDeviceInfo{内置屏幕: uniqueId=\"local:4630946738963277955\", 1440 x 3200, modeId 2, density 560, 526.273 x 526.084 dpi}",
             "MemTotal:       11458984 kB",
+            "------ UFS/MMC mv (/proc/mv) ------",
+            "D: 0xff 12",
+            "U: 0x01ad 256 HN8T174EJKX075 X104",
+            "------ UFS health desc (/sys/devices/virtual/mi_memory/mi_memory_device/ufshcd0/dump_health_desc) ------",
+            "Device Descriptor[Byte offset 0x3]: bDeviceLifeTimeEstA = 0x2",
+            "Device Descriptor[Byte offset 0x4]: bDeviceLifeTimeEstB = 0x1",
+            "------ 0.009s was the duration of 'UFS health desc' ------",
+            "------ UFS capacity (/sys/devices/platform/soc/1d84000.ufshc/geometry_descriptor/raw_device_capacity) ------",
+            "0x000000001DCBC000",
+            "------ 0.001s was the duration of 'UFS capacity' ------",
             "DUMP OF SERVICE android.hardware.health.IHealth/default:",
             "cycle count: 1728",
             "Full charge: 3514000",
@@ -171,7 +184,12 @@ class BatteryLogParserTest {
         val row = parser.finish()
         assertEquals("Redmi K70", row?.market_name)
         assertEquals("OLED", row?.screen_vendor)
+        assertEquals("6.7 inch", row?.screen_size)
         assertEquals(12, row?.memory_size_gb)
+        assertEquals(256, row?.storage_size_gb)
+        assertEquals("HN8T174EJKX075 X104", row?.storage_model)
+        assertEquals("10%~20%", row?.storage_health_a)
+        assertEquals("0%~10%", row?.storage_health_b)
         assertEquals(1728, row?.cycle_count)
         assertEquals(3514, row?.hardware_capacity)
         assertEquals(5000, row?.design_capacity)

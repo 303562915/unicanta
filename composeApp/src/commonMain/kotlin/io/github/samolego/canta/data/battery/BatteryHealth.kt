@@ -16,6 +16,7 @@ import kotlinx.datetime.toInstant
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlin.math.roundToInt
 import kotlin.time.ExperimentalTime
 
 /**
@@ -292,6 +293,10 @@ private const val CAP_MAX_LEARNED = "Max learned battery capacity"
 private val STORAGE_SIZE_PATTERN = Regex("(?i)\\b(\\d{2,4})\\s*(GB|GiB)\\b")
 private val SCREEN_SIZE_PATTERN = Regex("(?i)(\\d(?:\\.\\d+)?)\\s*(?:inches|inch|英寸|\\\")")
 private val BRACKET_PROPERTY_PATTERN = Regex("^\\s*\\[([^]]+)]\\s*:\\s*\\[(.*?)]")
+private val UFS_MV_PATTERN = Regex("(?i)^U:\\s*0x[0-9a-f]+\\s+(\\d+)\\s+([A-Z0-9][A-Z0-9 _-]{5,80})$")
+private val UFS_HEALTH_PATTERN = Regex("(?i)bDeviceLifeTimeEst([AB])\\s*=\\s*0x([0-9a-f]+)")
+private val DISPLAY_VIEWPORT_PATTERN = Regex("(?i)xDpi=([0-9.]+), yDpi=([0-9.]+),.*?physicalFrame=Rect\\(0, 0 - (\\d+), (\\d+)\\)")
+private val DISPLAY_DEVICE_INFO_PATTERN = Regex("(?i)DisplayDeviceInfo\\{.*?,\\s*(\\d+)\\s*x\\s*(\\d+),.*?density\\s+\\d+,\\s*([0-9.]+)\\s*x\\s*([0-9.]+)\\s*dpi")
 private val WEAR_A_PATTERN = Regex("(?i)(?:^|[ ,，])A\\s*([0-9.]+\\s*%\\s*(?:[~–—-]\\s*[0-9.]+\\s*%)?)")
 private val WEAR_B_PATTERN = Regex("(?i)(?:^|[ ,，])B\\s*([0-9.]+\\s*%\\s*(?:[~–—-]\\s*[0-9.]+\\s*%)?)")
 
@@ -356,6 +361,8 @@ class BatteryLogParser {
     private var storageHealthB = ""
     private val seenHardwareKeys = mutableSetOf<String>()
     private var lastHardwareSection = ""
+    private var inUfsHealthDescriptor = false
+    private var inUfsCapacity = false
     private var inHealthBlock = false
     private var healthBlockClosed = false
 
@@ -376,6 +383,45 @@ class BatteryLogParser {
             }
         }
 
+        val normalizedLine = line.trim()
+        if (normalizedLine.startsWith("------ UFS health desc (")) inUfsHealthDescriptor = true
+        else if (inUfsHealthDescriptor && (normalizedLine.startsWith("------ ") || normalizedLine.startsWith("*** Error dumping"))) {
+            inUfsHealthDescriptor = false
+        }
+        if (normalizedLine.startsWith("------ UFS capacity (")) inUfsCapacity = true
+        else if (inUfsCapacity && (normalizedLine.startsWith("------ ") || normalizedLine.startsWith("*** Error dumping"))) {
+            inUfsCapacity = false
+        }
+        if (inUfsCapacity && storageSizeGb == 0 && normalizedLine.startsWith("0x")) {
+            normalizedLine.toLongOrNull(16)?.let { blocks ->
+                // This Qualcomm raw_device_capacity node reports 512-byte logical blocks.
+                storageSizeGb = (blocks * 512.0 / 1_000_000_000.0).roundToInt()
+            }
+        }
+        if (lastHardwareSection == "display" && screenSize.isBlank()) {
+            DISPLAY_VIEWPORT_PATTERN.find(line)?.let { match ->
+                val xDpi = match.groupValues[1].toDoubleOrNull()
+                val yDpi = match.groupValues[2].toDoubleOrNull()
+                val width = match.groupValues[3].toDoubleOrNull()
+                val height = match.groupValues[4].toDoubleOrNull()
+                if (xDpi != null && yDpi != null && xDpi > 0 && yDpi > 0 && width != null && height != null) {
+                    val diagonalInches = kotlin.math.sqrt((width / xDpi) * (width / xDpi) + (height / yDpi) * (height / yDpi))
+                    screenSize = "${(diagonalInches * 10).roundToInt() / 10.0} inch"
+                }
+            }
+        }
+        if (lastHardwareSection == "display" && screenSize.isBlank()) {
+            DISPLAY_DEVICE_INFO_PATTERN.find(line)?.let { match ->
+                val width = match.groupValues[1].toDoubleOrNull()
+                val height = match.groupValues[2].toDoubleOrNull()
+                val xDpi = match.groupValues[3].toDoubleOrNull()
+                val yDpi = match.groupValues[4].toDoubleOrNull()
+                if (width != null && height != null && xDpi != null && yDpi != null && xDpi > 0 && yDpi > 0) {
+                    val diagonalInches = kotlin.math.sqrt((width / xDpi) * (width / xDpi) + (height / yDpi) * (height / yDpi))
+                    screenSize = "${(diagonalInches * 10).roundToInt() / 10.0} inch"
+                }
+            }
+        }
         if (line.trimStart().startsWith("DUMP OF SERVICE ")) {
             seenHardwareKeys.clear()
             if (line.trim() == HEALTH_SERVICE_START) {
@@ -420,6 +466,26 @@ class BatteryLogParser {
 
     /** Parse only bounded, first-seen hardware values from the user-selected bugreport. */
     private fun readHardwareField(line: String) {
+        val normalizedLine = line.trim()
+        if (inUfsHealthDescriptor) {
+            UFS_HEALTH_PATTERN.find(line)?.let { match ->
+                val estimate = match.groupValues[2].toIntOrNull(16)
+                val range = when {
+                    estimate == null -> ""
+                    estimate == 0 -> "0%~10%"
+                    estimate >= 0x0B -> ">100%"
+                    else -> "${(estimate - 1) * 10}%~${estimate * 10}%"
+                }
+                when (match.groupValues[1].uppercase()) {
+                    "A" -> if (storageHealthA.isBlank()) storageHealthA = range
+                    "B" -> if (storageHealthB.isBlank()) storageHealthB = range
+                }
+            }
+        }
+        if (normalizedLine.startsWith("U: ")) UFS_MV_PATTERN.matchEntire(normalizedLine)?.let { match ->
+            if (storageSizeGb == 0) storageSizeGb = match.groupValues[1].toIntOrNull() ?: 0
+            if (storageModel.isBlank()) storageModel = match.groupValues[2].trim().take(100)
+        }
         val bracket = BRACKET_PROPERTY_PATTERN.find(line)
         val key = bracket?.groupValues?.getOrNull(1)?.trim()?.lowercase()
             ?: line.substringBefore(':', "").trim().lowercase()
@@ -451,6 +517,10 @@ class BatteryLogParser {
             lastHardwareSection == "display" && key in setOf("screen size", "screen diagonal", "diagonal size", "logical display sizes", "physical size") -> {
                 val size = SCREEN_SIZE_PATTERN.find(value)?.groupValues?.getOrNull(1)
                 screenSize = size?.let { "$it inch" } ?: value.take(40)
+            }
+            lastHardwareSection in setOf("", "display", "memory", "storage", "other") && key == "ro.vendor.display.type" -> {
+                if (value.contains("oled", ignoreCase = true)) screenVendor = "OLED"
+                else if (value.contains("lcd", ignoreCase = true)) screenVendor = "LCD"
             }
             lastHardwareSection == "display" && key.contains("ro.vendor.display") -> {
                 SCREEN_SIZE_PATTERN.find(value)?.groupValues?.getOrNull(1)?.let { screenSize = "$it inch" }
