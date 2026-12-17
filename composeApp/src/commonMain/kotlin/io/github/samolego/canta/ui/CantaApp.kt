@@ -1733,7 +1733,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     loadIcons = {
                         handler.loadIcons().toList().associate { (packageName, icon) -> packageName to icon }
                     },
-                    onSharePlan = { plan -> platform.openUrl("https://303562915.github.io/unicanta/#share/${plan.id}") },
                     // 点开一份应用集：整页看清单、评论与点赞；作者管理动作留在详情页。
                     onOpenSharedPlan = { id -> navController.navigate(Screen.SharedPlan.routeFor(id)) },
                     canManageSharedPlan = { id ->

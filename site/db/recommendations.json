@@ -85,7 +85,7 @@
   "icon": "https://303562915.github.io/unicanta/icons/jiumi.png",
   "id": 28,
   "license": "",
-  "name": "啾米",
+  "name": "揪咪",
   "summary": "一个adb权限运行的监控软件，可观察手机所有软件的行为，包括联网数据去向，包括系统组件，系统模块，可卸载内置应用，组件，所有数据在本地监控。",
   "url": "https://github.com/ybblab/Jiumi"
  },

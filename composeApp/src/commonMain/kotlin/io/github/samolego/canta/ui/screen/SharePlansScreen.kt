@@ -330,6 +330,7 @@ fun SharePlanSection(
                 canManage = canManagePlan(plan.id) || plan.isOwner,
                 onManage = { onManagePlan(plan.id) },
                 onDelete = { confirmation = plan },
+                onShare = { onSharePlan(plan) },
                 onOpen = { onOpenPlan(plan.id) },
                 onVote = {
                     if (votingId == 0L) {
@@ -450,6 +451,7 @@ private fun SharedPlanCard(
     canManage: Boolean,
     onManage: () -> Unit,
     onDelete: () -> Unit,
+    onShare: () -> Unit,
     onOpen: () -> Unit,
     onVote: () -> Unit,
 ) {
@@ -506,7 +508,10 @@ private fun SharedPlanCard(
                                     DropdownMenuItem(
                                         text = { Text(stringResource(Res.string.share_manage_share)) },
                                         leadingIcon = { Icon(Icons.Filled.Share, null) },
-                                        onClick = { menuOpen = false; onSharePlan(plan) },
+                                        onClick = {
+                                            menuOpen = false
+                                            onShare()
+                                        },
                                     )
                                     DropdownMenuItem(
                                         text = { Text(stringResource(Res.string.share_manage_delete)) },

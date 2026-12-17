@@ -9,8 +9,12 @@ package io.github.samolego.canta.ui.navigation
  */
 const val ARG_POST_ID = "postId"
 
-sealed class Screen(val route: String) {    data object Main : Screen("main")
+sealed class Screen(val route: String) {
+    data object Main : Screen("main")
     data object Logs : Screen("logs")
+    data object SharedPlanEdit : Screen("share/{planId}/edit") {
+        fun routeFor(id: Long) = "share/$id/edit"
+    }
 
     /**
      * 冻结池：和 Hail 的首页一样——一页图标网格，点一下启动应用（冻着的先解冻再启动），
@@ -142,9 +146,6 @@ sealed class Screen(val route: String) {    data object Main : Screen("main")
     data object SharedPlan : Screen("share/{planId}") {
         /** 具体路由：`share/12`。 */
         fun routeFor(id: Long) = "share/$id"
-    }
-    data object SharedPlanEdit : Screen("share/{planId}/edit") {
-        fun routeFor(id: Long) = "share/$id/edit"
     }
 
     /**

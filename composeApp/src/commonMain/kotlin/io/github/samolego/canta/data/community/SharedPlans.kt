@@ -458,7 +458,7 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
                         put("version", app.version)
                         put("source", app.source)
                         put("icon", app.icon)
-                        put("url", app.url)
+                        if (app.url.isNotBlank()) put("url", app.url)
                     })
                 }
             })

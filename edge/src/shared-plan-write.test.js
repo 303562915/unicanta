@@ -691,7 +691,6 @@ describe("shared-plan-write list (shared_plans)", () => {
       // 评论数（0035）：没人评论时是数字 0，不是 null（客户端那一格是 Kotlin Int）。
       comments: 0,
       mine: false,
-      is_owner: true,
       visibility: "public",
       cover_image: "",
       is_owner: true,
