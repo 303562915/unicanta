@@ -671,6 +671,42 @@ object FlGlyphs {
             ),
         ),
     )
+
+    /** 电池轮廓：电池报告与容量数据使用。 */
+    val battery = FlGlyph(
+        matchTextDirection = false,
+        shapes = listOf(
+            GlyphBox(3.5f, 6.5f, 19.5f, 17.5f, 2.2f, role = GlyphRole.Line),
+            GlyphBox(20.3f, 9.5f, 22.2f, 14.5f, 0.8f, role = GlyphRole.Line),
+            GlyphBox(5.8f, 8.8f, 10.4f, 15.2f, 1.0f, role = GlyphRole.Detail),
+        ),
+    )
+
+    /** 内存模块：带引脚的 DIMM 外框和三颗存储颗粒。 */
+    val memory = FlGlyph(
+        matchTextDirection = false,
+        shapes = listOf(
+            GlyphBox(4f, 7f, 20f, 17f, 1.8f, role = GlyphRole.Line),
+            GlyphBox(6f, 9f, 9f, 12f, 0.5f, role = GlyphRole.Detail),
+            GlyphBox(10.5f, 9f, 13.5f, 12f, 0.5f, role = GlyphRole.Detail),
+            GlyphBox(15f, 9f, 18f, 12f, 0.5f, role = GlyphRole.Detail),
+            GlyphPolyline(listOf(GlyphVertex(6f, 18f, 0f), GlyphVertex(6f, 20f, 0f)), role = GlyphRole.Line),
+            GlyphPolyline(listOf(GlyphVertex(9f, 18f, 0f), GlyphVertex(9f, 20f, 0f)), role = GlyphRole.Line),
+            GlyphPolyline(listOf(GlyphVertex(12f, 18f, 0f), GlyphVertex(12f, 20f, 0f)), role = GlyphRole.Line),
+            GlyphPolyline(listOf(GlyphVertex(15f, 18f, 0f), GlyphVertex(15f, 20f, 0f)), role = GlyphRole.Line),
+            GlyphPolyline(listOf(GlyphVertex(18f, 18f, 0f), GlyphVertex(18f, 20f, 0f)), role = GlyphRole.Line),
+        ),
+    )
+
+    /** 屏幕外框，中央留内容区。 */
+    val display = FlGlyph(
+        matchTextDirection = false,
+        shapes = listOf(
+            GlyphBox(4f, 2.8f, 20f, 17.2f, 2f, role = GlyphRole.Line),
+            GlyphPolyline(listOf(GlyphVertex(12f, 17.5f, 0f), GlyphVertex(12f, 21f, 0f)), role = GlyphRole.Line),
+            GlyphPolyline(listOf(GlyphVertex(8f, 21f, 0f), GlyphVertex(16f, 21f, 0f)), role = GlyphRole.Line),
+        ),
+    )
     val toggle = FlGlyph(
         matchTextDirection = false,
         shapes = listOf(

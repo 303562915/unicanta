@@ -118,7 +118,9 @@ function domainOfPath(pathname) {
   if (pathname === "/api/v1/shared-plans" || pathname === "/api/v1/shared-plans/add"
     || pathname === "/api/v1/shared-plans/vote"
     || pathname === "/api/v1/shared-plans/comments"
-    || pathname === "/api/v1/shared-plans/comment") return "sharedplans";
+    || pathname === "/api/v1/shared-plans/comment"
+    || pathname === "/api/v1/shared-plans/update"
+    || pathname === "/api/v1/shared-plans/delete") return "sharedplans";
   if (pathname === "/api/v1/plans" || pathname === "/api/v1/plan-note" || pathname === "/api/v1/plan-deletes"
     || pathname === "/api/v1/deletion-sync" || pathname === "/api/v1/deletion-get") return "content";
   // 0026：恢复码走身份域，与 bind/resolve 一起关。

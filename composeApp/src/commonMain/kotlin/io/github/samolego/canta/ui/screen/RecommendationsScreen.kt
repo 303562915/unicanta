@@ -105,6 +105,7 @@ import io.github.samolego.canta.data.cache.ScreenCache
 import io.github.samolego.canta.data.cache.stableMerge
 import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.data.app.AppInfo
+import io.github.samolego.canta.data.community.SharedPlan
 import io.github.samolego.canta.data.community.SharedPlanStore
 import io.github.samolego.canta.data.recommend.appliedQueueFingerprint
 import io.github.samolego.canta.data.recommend.githubOwnerOf
@@ -134,6 +135,8 @@ import io.github.samolego.canta.generated.resources.recommend_switch_grid
 import io.github.samolego.canta.generated.resources.recommend_switch_list
 import io.github.samolego.canta.generated.resources.recommend_tab_list
 import io.github.samolego.canta.generated.resources.recommend_tab_share
+import io.github.samolego.canta.generated.resources.share_tab_all_sets
+import io.github.samolego.canta.generated.resources.share_tab_my_sets
 import io.github.samolego.canta.generated.resources.recommend_tab_vote
 import io.github.samolego.canta.generated.resources.recommend_title
 import io.github.samolego.canta.generated.resources.Res
@@ -355,9 +358,10 @@ fun RecommendationsScreen(
     /** 名字与头像设过了没有：没设过提交键灰掉（见 [IdentitySetup]）。 */
     setupGate: IdentitySetup = IdentitySetup.UNSET,
     /**
-     * 第三格「分享方案」的数据层。null 时那一格只说一句「还没有人分享过」（老后端 / 桌面测试）。
+     * 第三格「应用集」的数据层。null 时仍画空态（老后端 / 桌面测试）。
      */
     shareStore: SharedPlanStore? = null,
+    uploadShareCover: suspend (String, ByteArray) -> String? = { _, _ -> null },
     /** 分享时写进去的机型与 ROM：读的人好判断能不能照抄。 */
     shareModel: String = "",
     shareRom: String = "",
@@ -365,8 +369,15 @@ fun RecommendationsScreen(
     loadApps: suspend () -> List<AppInfo> = { emptyList() },
     /** 与刚才那批 AppInfo 对应的图标流；装机清单卡片要画真实应用图标。 */
     loadIcons: suspend () -> Map<String, androidx.compose.ui.graphics.ImageBitmap> = { emptyMap() },
-    /** 点开一份分享方案：整页看清单与投票（见 [Screen.SharedPlan]）。 */
+    /** 点开一份应用集：整页看清单与投票（见 [Screen.SharedPlan]）。 */
     onOpenSharedPlan: (Long) -> Unit = {},
+    /** 当前详情页是否属于当前身份；仅作者可编辑或删除。 */
+    canManageSharedPlan: (Long) -> Boolean = { false },
+    /** 打开自己的应用集管理表单。 */
+    onManageSharedPlan: (Long) -> Unit = {},
+    /** 删除自己的一份应用集。 */
+    onDeleteSharedPlan: suspend (Long) -> Boolean = { false },
+    onSharePlan: (SharedPlan) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     // 下面这些提示在协程 / 回调里赋值，那里读不了 stringResource，先在这里取好。
@@ -397,6 +408,8 @@ fun RecommendationsScreen(
     var categoryPick by rememberSaveable { mutableStateOf("") }
     /** Which half is showing. The list is what the bar leads here for, so it opens first. */
     var tab by rememberSaveable { mutableIntStateOf(TAB_LIST) }
+    /** 应用集区域：全部公开清单 / 当前身份自己分享的清单。 */
+    var mySharedPlans by rememberSaveable { mutableStateOf(false) }
 
     // 搜索框放在分段控件（TAB）下面，**默认收起**；点顶栏那颗搜索图标才展开并聚焦，再点一下
     // （输入框空着时那颗 X）收起。往上滑（内容往下滚）且没在输入时也自动收起。
@@ -771,6 +784,7 @@ fun RecommendationsScreen(
                     SharePlanSection(
                         store = store,
                         platform = platform,
+                        uploadCover = uploadShareCover,
                         author = author,
                         authorId = authorId,
                         model = shareModel,
@@ -778,6 +792,12 @@ fun RecommendationsScreen(
                         loadApps = loadApps,
                         loadIcons = loadIcons,
                         onOpenPlan = onOpenSharedPlan,
+                        canManagePlan = canManageSharedPlan,
+                        onManagePlan = onManageSharedPlan,
+                        onDeletePlan = onDeleteSharedPlan,
+                        mineOnly = mySharedPlans,
+                        onMineOnlyChange = { mySharedPlans = it },
+                        onSharePlan = onSharePlan,
                         modifier = Modifier.padding(padding),
                     )
                 }

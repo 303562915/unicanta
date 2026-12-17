@@ -115,8 +115,6 @@ sealed class Screen(val route: String) {    data object Main : Screen("main")
     /** Open-source apps worth installing; the cards only link out to their project pages. */
     data object Recommendations : Screen("recommend")
 
-    /** 我分享过的应用推荐：只收 `shared_plans.author_id = 当前身份` 的清单。 */
-    data object MyRecommendations : Screen("my-recommendations")
     /**
      * 一个推荐条目的整页：图标、作者、许可证、介绍、这台手机还装着的那些被替换的包，以及下面
      * 那条能回话的评论线程。
@@ -144,6 +142,9 @@ sealed class Screen(val route: String) {    data object Main : Screen("main")
     data object SharedPlan : Screen("share/{planId}") {
         /** 具体路由：`share/12`。 */
         fun routeFor(id: Long) = "share/$id"
+    }
+    data object SharedPlanEdit : Screen("share/{planId}/edit") {
+        fun routeFor(id: Long) = "share/$id/edit"
     }
 
     /**

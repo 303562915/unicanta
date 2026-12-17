@@ -49,7 +49,6 @@ import io.github.samolego.canta.generated.resources.mine_favorites
 import io.github.samolego.canta.generated.resources.mine_plan_count
 import io.github.samolego.canta.generated.resources.tab_frozen
 import io.github.samolego.canta.generated.resources.mine_plans
-import io.github.samolego.canta.generated.resources.my_recommendations_title
 import io.github.samolego.canta.generated.resources.mine_settings
 import io.github.samolego.canta.generated.resources.telemetry_guide_title
 import io.github.samolego.canta.generated.resources.mine_setup_no_avatar
@@ -123,8 +122,6 @@ fun MineScreen(
     settingsViewModel: SettingsViewModel,
     onOpenSettings: () -> Unit,
     onOpenMyComments: () -> Unit,
-    /** 打开只列自己分享过的应用清单的「我的应用推荐」页。 */
-    onOpenMyRecommendations: () -> Unit = {},
     /** 打开关于页：版本、更新与联系作者都在那边。 */
     onOpenAbout: () -> Unit = {},
     /**
@@ -301,11 +298,6 @@ fun MineScreen(
                     title = stringResource(Res.string.mine_plans),
                     onClick = onOpenMyComments,
                     trailing = planCount?.let { stringResource(Res.string.mine_plan_count, it) } ?: "",
-                )
-                AppLinkGroupRow(
-                    glyph = FlGlyphs.upload,
-                    title = stringResource(Res.string.my_recommendations_title),
-                    onClick = onOpenMyRecommendations,
                 )
                 AppLinkGroupRow(
                     glyph = FlGlyphs.star,

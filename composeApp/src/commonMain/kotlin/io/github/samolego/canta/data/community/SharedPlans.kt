@@ -2,10 +2,14 @@ package io.github.samolego.canta.data.community
 
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
+import io.github.samolego.canta.data.imagebed.ImageBed
+import io.github.samolego.canta.util.currentTimeMillis
 import io.github.samolego.canta.data.app.AppInfo
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
@@ -132,6 +136,7 @@ data class SharedPlanApp(
     val version: String = "",
     /** 安装来源包名，例如 `com.android.vending`；空串表示不知道。 */
     val source: String = "",
+    val url: String = "",
 ) {
     /** 界面上怎么叫它：有名字用名字，没有就退回包名。 */
     val label: String get() = name.ifBlank { packageName }
@@ -189,6 +194,9 @@ data class SharedPlan(
     /** 这台手机投过没有：灯亮着的那一颗就是「推荐过了」。 */
     @Serializable(with = LooseBooleanSerializer::class)
     val mine: Boolean = false,
+    val visibility: String = "public",
+    @SerialName("cover_image") val coverImage: String = "",
+    @SerialName("is_owner") val isOwner: Boolean = false,
 ) {
     val appCount: Int get() = apps.size
 }
@@ -252,6 +260,8 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
      * 采样是自己做的最近邻缩放：`toPixelMap()` 在 commonMain 可用，`drawImage` 缩放要按平台
      * 各写一遍，不值当。
      */
+    fun iconPayloadForEditor(bitmap: ImageBitmap?): String = iconPayload(bitmap)
+
     @OptIn(ExperimentalEncodingApi::class)
     private fun iconPayload(bitmap: ImageBitmap?): String {
         if (bitmap == null) return ""
@@ -290,6 +300,10 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
      *
      * [viewer] 是这台手机的身份号：后端靠它把「我投过没有」贴回来，别的字段都一样。
      */
+    private var lastList: List<SharedPlan>? = null
+
+    fun cachedList(): List<SharedPlan>? = lastList
+
     suspend fun list(viewer: String = ""): List<SharedPlan>? {
         val body = buildJsonObject { put("p_voter", viewer) }.toString()
         // 先试边缘（见 [EDGE_WRITE_ENABLED]）：原 `shared_plans` 这阵子整体 402，榜读不下来。
@@ -301,13 +315,16 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
                 val plans = runCatching {
                     json.decodeFromString(ListSerializer(SharedPlan.serializer()), edgeText)
                 }.getOrNull()
-                if (plans != null) return plans
+                if (plans != null) {
+                    lastList = plans
+                    return plans
+                }
             }
         }
         val text = rpc.post("shared_plans", body) ?: return null
         return runCatching {
             json.decodeFromString(ListSerializer(SharedPlan.serializer()), text)
-        }.getOrNull()
+        }.getOrNull()?.also { lastList = it }
     }
 
     /**
@@ -332,6 +349,8 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
         authorId: String,
         model: String = "",
         rom: String = "",
+        visibility: String = "public",
+        coverImage: String = "",
     ): Long? {
         if (title.isBlank() || apps.isEmpty()) return null
         val token = rpc.token()
@@ -365,6 +384,8 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
             put("p_author_id", authorId)
             put("p_model", model)
             put("p_rom", rom)
+            put("p_visibility", visibility)
+            put("p_cover_image", coverImage)
             if (token.isNotEmpty()) put("p_token", token)
         }.toString()
         // 先试边缘（见 [EDGE_WRITE_ENABLED]）：原 `shared_plan_add` 这阵子整体 402，一贴也发不出去。
@@ -373,9 +394,32 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
         val text = (if (EDGE_WRITE_ENABLED) edgeWrite.postJson("/api/v1/shared-plans/add", body, token) else null)
             ?: rpc.post("shared_plan_add", body)
             ?: return null
-        return runCatching {
+        val id = runCatching {
             json.parseToJsonElement(text).jsonObject["id"]?.jsonPrimitive?.longOrNull
         }.getOrNull()
+        if (id != null) {
+            lastList = lastList.orEmpty() + SharedPlan(
+                id = id,
+                title = title,
+                summary = summary,
+                author = author,
+                authorId = authorId,
+                model = model,
+                rom = rom,
+                visibility = visibility,
+                coverImage = coverImage,
+                apps = apps.map { app ->
+                    SharedPlanApp(
+                        packageName = app.packageName,
+                        name = app.name,
+                        version = app.versionName + " (" + app.versionCode + ")",
+                        source = app.installerPackage,
+                        icon = app.icon?.let { bitmap -> iconPayload(bitmap) }.orEmpty(),
+                    )
+                },
+            )
+        }
+        return id
     }
 
     /**
@@ -383,6 +427,109 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
      *
      * 一台机器一份清单只算一票（后端主键管住），重复点不会变成两票，所以这里不必先问「投过没」。
      */
+    private suspend fun writeManage(path: String, payload: String): Boolean {
+        val token = rpc.token()
+        val text = edgeWrite.postJson(path, payload, token) ?: return false
+        return text.trim() != "null" && runCatching {
+            json.parseToJsonElement(text).jsonObject["id"]?.jsonPrimitive?.longOrNull != null
+        }.getOrDefault(false)
+    }
+
+    suspend fun update(
+        plan: SharedPlan,
+        title: String,
+        summary: String,
+        visibility: String,
+        coverImage: String,
+        apps: List<SharedPlanApp> = plan.apps,
+    ): Boolean {
+        if (plan.id <= 0L || title.isBlank()) return false
+        val payload = buildJsonObject {
+            put("p_id", plan.id)
+            put("p_title", title)
+            put("p_summary", summary)
+            put("p_visibility", visibility)
+            put("p_cover_image", coverImage)
+            put("p_apps", buildJsonArray {
+                apps.forEach { app ->
+                    add(buildJsonObject {
+                        put("package", app.packageName)
+                        put("name", app.name)
+                        put("version", app.version)
+                        put("source", app.source)
+                        put("icon", app.icon)
+                        put("url", app.url)
+                    })
+                }
+            })
+        }.toString()
+        val ok = writeManage("/api/v1/shared-plans/update", payload)
+        if (ok) lastList = lastList?.map {
+            if (it.id == plan.id) it.copy(
+                title = title,
+                summary = summary,
+                visibility = visibility,
+                coverImage = coverImage,
+                apps = apps,
+                updatedAt = currentTimeMillis().toString(),
+            ) else it
+        }
+        return ok
+    }
+
+    suspend fun update(
+        id: Long,
+        owner: String,
+        title: String,
+        summary: String,
+        visibility: String,
+        coverImage: String,
+        apps: List<SharedPlanApp>,
+    ): Boolean {
+        if (owner.isBlank()) return false
+        val existing = lastList?.firstOrNull { it.id == id } ?: list(owner)?.firstOrNull { it.id == id } ?: return false
+        if (existing.authorId != owner) return false
+        return update(existing, title, summary, visibility, coverImage, apps)
+    }
+
+    suspend fun uploadCover(owner: String, bytes: ByteArray): String? {
+        if (owner.isBlank() || bytes.isEmpty()) return null
+        val id = "unicanta/应用集/${owner.trim()}-${currentTimeMillis()}.jpg"
+        val boundary = ImageBed.newBoundary()
+        val body = ImageBed.multipartBody(
+            boundary = boundary,
+            fields = listOf(
+                "uid" to ImageBed.TOKEN,
+                "folder" to ImageBed.folderOf(id),
+                "fileName" to ImageBed.fileNameOf(id),
+                "overwrite" to "0",
+            ),
+            fileName = ImageBed.fileNameOf(id),
+            contentType = ImageBed.contentTypeOf(bytes),
+            bytes = bytes,
+        )
+        return try {
+            val response = rpc.httpClient.post(ImageBed.UPLOAD_URL) {
+                header(HttpHeaders.ContentType, "multipart/form-data; boundary=$boundary")
+                setBody(body)
+            }
+            val text = response.bodyAsText()
+            if (!response.status.isSuccess()) null else runCatching {
+                json.parseToJsonElement(text).jsonObject["url"]?.jsonPrimitive?.contentOrNull
+            }.getOrNull() ?: ImageBed.fileUrl(id)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    suspend fun delete(id: Long): Boolean {
+        if (id <= 0L) return false
+        val payload = buildJsonObject { put("p_id", id) }.toString()
+        val ok = writeManage("/api/v1/shared-plans/delete", payload)
+        if (ok) lastList = lastList?.filterNot { it.id == id }
+        return ok
+    }
+
     suspend fun vote(id: Long, voter: String): Int? {
         if (id <= 0L) return null
         val token = rpc.token()

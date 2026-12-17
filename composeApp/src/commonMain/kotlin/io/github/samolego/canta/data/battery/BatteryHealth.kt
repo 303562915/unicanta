@@ -388,14 +388,9 @@ class BatteryLogParser {
                 section.contains("display") || section.contains("screen") -> "display"
                 section.contains("meminfo") || section.contains("memory") -> "memory"
                 section.contains("storage") || section.contains("ufs") || section.contains("vold") -> "storage"
-                else -> ""
+                else -> "other"
             }
             inHealthBlock = false
-            return
-        }
-        if (line.isBlank()) {
-            lastHardwareSection = ""
-            seenHardwareKeys.clear()
             return
         }
         readHardwareField(line)
@@ -418,6 +413,11 @@ class BatteryLogParser {
         }
     }
 
+    private fun captureWear(value: String) {
+        if (storageHealthA.isBlank()) storageHealthA = WEAR_A_PATTERN.find(value)?.groupValues?.getOrNull(1).orEmpty()
+        if (storageHealthB.isBlank()) storageHealthB = WEAR_B_PATTERN.find(value)?.groupValues?.getOrNull(1).orEmpty()
+    }
+
     /** Parse only bounded, first-seen hardware values from the user-selected bugreport. */
     private fun readHardwareField(line: String) {
         val bracket = BRACKET_PROPERTY_PATTERN.find(line)
@@ -430,44 +430,62 @@ class BatteryLogParser {
         seenHardwareKeys += key
 
         when {
-            key in setOf("ro.product.marketname", "market name", "device name") && lastHardwareSection.isNotBlank() -> marketName = value.take(80)
-            lastHardwareSection == "display" && (
-                key.contains("display") || key.contains("panel") || key.contains("screen") ||
-                    key.contains("vendor") || key.contains("panelinfo")
-            ) -> {
+            key == "ro.product.marketname" -> marketName = value.take(80)
+            lastHardwareSection == "display" && key in setOf("screen", "display", "panel") -> {
                 val size = SCREEN_SIZE_PATTERN.find(value)?.groupValues?.getOrNull(1)
                 val vendor = listOf("Samsung (CSOT)", "Samsung", "CSOT", "Tianma", "BOE", "Visionox", "Everdisplay")
                     .firstOrNull { value.contains(it, ignoreCase = true) }
                 if (vendor != null) screenVendor = vendor
                 if (size != null) screenSize = "$size inch"
             }
-            lastHardwareSection == "display" && key in setOf("screen size", "screen diagonal", "diagonal size") -> {
+            lastHardwareSection == "display" && key in setOf("screen size", "screen diagonal", "diagonal size", "logical display sizes", "physical size") -> {
                 val size = SCREEN_SIZE_PATTERN.find(value)?.groupValues?.getOrNull(1)
                 screenSize = size?.let { "$it inch" } ?: value.take(40)
             }
-            lastHardwareSection == "memory" && (
-                key.contains("memory") || key.contains("ram") || key.contains("ddr") ||
-                    key.contains("vendor") || key.contains("manufacturer")
-            ) -> {
+            lastHardwareSection == "display" && key.contains("ro.vendor.display") -> {
+                SCREEN_SIZE_PATTERN.find(value)?.groupValues?.getOrNull(1)?.let { screenSize = "$it inch" }
+                val vendor = listOf("Samsung (CSOT)", "Samsung", "CSOT", "Tianma", "BOE", "Visionox", "Everdisplay")
+                    .firstOrNull { value.contains(it, ignoreCase = true) }
+                if (vendor != null) screenVendor = vendor
+            }
+            lastHardwareSection == "display" && key in setOf("screen vendor", "display vendor", "panelinfo") -> {
+                val vendor = listOf("Samsung (CSOT)", "Samsung", "CSOT", "Tianma", "BOE", "Visionox", "Everdisplay")
+                    .firstOrNull { value.contains(it, ignoreCase = true) }
+                if (vendor != null) screenVendor = vendor
+            }
+            lastHardwareSection == "memory" && (key.contains("memory") || key.contains("ram")) -> {
                 val size = STORAGE_SIZE_PATTERN.find(value)?.groupValues?.getOrNull(1)?.toIntOrNull()
                 val vendor = memoryVendorOf(value)
                 if (size != null && memorySizeGb == 0) memorySizeGb = size
                 if (vendor.isNotBlank() && memoryVendor.isBlank()) memoryVendor = vendor.take(40)
             }
-            lastHardwareSection == "storage" && (
-                key.contains("storage") || key.contains("ufs") || key.contains("flash") ||
-                    key.contains("block") || key.contains("vendor") || key.contains("model")
-            ) -> {
+            lastHardwareSection == "memory" && key.contains("ddr") && key.contains("size") -> {
+                STORAGE_SIZE_PATTERN.find(value)?.groupValues?.getOrNull(1)?.toIntOrNull()?.let { memorySizeGb = it }
+            }
+            lastHardwareSection == "memory" && key.contains("ddr") && key.contains("vendor") -> {
+                memoryVendorOf(value).takeIf { it.isNotBlank() }?.let { memoryVendor = it.take(40) }
+            }
+            lastHardwareSection == "storage" && key in setOf("ufs", "storage", "internal storage", "flash storage") -> {
                 val size = STORAGE_SIZE_PATTERN.find(value)?.groupValues?.getOrNull(1)?.toIntOrNull()
                 if (size != null && storageSizeGb == 0) storageSizeGb = size
                 val vendor = memoryVendorOf(value)
+                val hasModelSignal = size != null && vendor.isNotBlank()
+                val hasModelLikeToken = value.any(Char::isDigit) && value.length in 8..100 &&
+                    !WEAR_A_PATTERN.containsMatchIn(value) && !WEAR_B_PATTERN.containsMatchIn(value)
+                if (storageModel.isBlank() && hasModelSignal && hasModelLikeToken) storageModel = value.take(100)
                 if (vendor.isNotBlank() && storageVendor.isBlank()) storageVendor = vendor
-                if ((key.contains("model") || key.contains("device") || storageModel.isBlank()) && value.length <= 100) {
-                    storageModel = value.take(100)
-                }
-                if (storageHealthA.isBlank()) storageHealthA = WEAR_A_PATTERN.find(value)?.groupValues?.getOrNull(1).orEmpty()
-                if (storageHealthB.isBlank()) storageHealthB = WEAR_B_PATTERN.find(value)?.groupValues?.getOrNull(1).orEmpty()
+                captureWear(value)
             }
+            lastHardwareSection == "storage" && key.contains("ufs") && key.contains("size") -> {
+                STORAGE_SIZE_PATTERN.find(value)?.groupValues?.getOrNull(1)?.toIntOrNull()?.let { storageSizeGb = it }
+                captureWear(value)
+            }
+            lastHardwareSection == "storage" && key.contains("ufs") && (key.contains("vendor") || key.contains("manufacturer")) -> {
+                memoryVendorOf(value).takeIf { it.isNotBlank() }?.let { storageVendor = it }
+            }
+            lastHardwareSection == "storage" && key.contains("ufs") && key.contains("model") &&
+                value.length in 8..100 && value.any(Char::isDigit) -> storageModel = value.take(100)
+            lastHardwareSection == "storage" && (key.contains("wear") || key.contains("health") || key.contains("life")) -> captureWear(value)
         }
     }
 

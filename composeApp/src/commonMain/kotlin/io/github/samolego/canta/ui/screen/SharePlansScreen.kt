@@ -24,17 +24,26 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -85,6 +94,8 @@ import io.github.samolego.canta.generated.resources.share_likes_empty
 import io.github.samolego.canta.generated.resources.share_tab_apps
 import io.github.samolego.canta.generated.resources.share_tab_comments
 import io.github.samolego.canta.generated.resources.share_tab_likes
+import io.github.samolego.canta.generated.resources.share_tab_all_sets
+import io.github.samolego.canta.generated.resources.share_tab_my_sets
 import io.github.samolego.canta.generated.resources.share_apps_n
 import io.github.samolego.canta.generated.resources.share_empty
 import io.github.samolego.canta.generated.resources.share_mine_empty
@@ -146,14 +157,20 @@ fun SharePlanSection(
     loadIcons: suspend () -> Map<String, ImageBitmap> = { emptyMap() },
     /** 点开一份方案：整页看清单与投票（见 [Screen.SharedPlan]）。 */
     onOpenPlan: (Long) -> Unit = {},
-    /** 只留下自己分享的清单：「我的应用推荐」复用这一块，不再写一套列表与表单。 */
+    canManagePlan: (Long) -> Boolean = { false },
+    onManagePlan: (Long) -> Unit = {},
+    onDeletePlan: suspend (Long) -> Boolean = { false },
+    uploadCover: suspend (String, ByteArray) -> String? = { _, _ -> null },
     mineOnly: Boolean = false,
+    onMineOnlyChange: (Boolean) -> Unit = {},
+    onSharePlan: (SharedPlan) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
     val txtSent = stringResource(Res.string.share_sent)
     val txtNeedApps = stringResource(Res.string.share_need_apps)
     val txtFailed = stringResource(Res.string.share_send_failed)
+    val txtDeleted = stringResource(Res.string.share_manage_deleted)
 
     var plans by remember { mutableStateOf<List<SharedPlan>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
@@ -164,10 +181,11 @@ fun SharePlanSection(
     var sendError by remember { mutableStateOf<String?>(null) }
     var votingId by remember { mutableStateOf(0L) }
     var query by remember { mutableStateOf("") }
+    var confirmation by remember { mutableStateOf<SharedPlan?>(null) }
 
     val voter = authorId.ifEmpty { author }
 
-    LaunchedEffect(reloads, voter) {
+    LaunchedEffect(reloads, voter, mineOnly) {
         loading = true
         val fresh = store.list(voter)
         if (fresh != null) {
@@ -211,7 +229,22 @@ fun SharePlanSection(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        // 顶部一行：搜索框在左，占满；「分享方案」在右，是这一页唯一的写入口。
+        item(key = "share-set-tabs") {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ShareSetTab(
+                    label = stringResource(Res.string.share_tab_all_sets),
+                    selected = !mineOnly,
+                    onClick = { onMineOnlyChange(false) },
+                    modifier = Modifier.weight(1f),
+                )
+                ShareSetTab(
+                    label = stringResource(Res.string.share_tab_my_sets),
+                    selected = mineOnly,
+                    onClick = { onMineOnlyChange(true) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
         item(key = "share-search") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -294,6 +327,9 @@ fun SharePlanSection(
                 myPlanLabel = stringResource(Res.string.share_my_plan),
                 voting = votingId == plan.id,
                 canVote = voter.isNotEmpty(),
+                canManage = canManagePlan(plan.id) || plan.isOwner,
+                onManage = { onManagePlan(plan.id) },
+                onDelete = { confirmation = plan },
                 onOpen = { onOpenPlan(plan.id) },
                 onVote = {
                     if (votingId == 0L) {
@@ -301,16 +337,39 @@ fun SharePlanSection(
                         scope.launch {
                             val fresh = store.vote(plan.id, voter)
                             votingId = 0L
-                            if (fresh == null) {
-                                platform.showMessage(txtFailed.replace("%1\$s", store.lastError ?: ""))
-                            } else {
-                                reloads++
-                            }
+                            if (fresh == null) platform.showMessage(txtFailed.replace("%1\$s", store.lastError.orEmpty()))
+                            else reloads++
                         }
                     }
                 },
             )
         }
+    }
+
+    confirmation?.let { plan ->
+        AlertDialog(
+            onDismissRequest = { confirmation = null },
+            title = { Text(stringResource(Res.string.share_manage_delete)) },
+            text = { Text(stringResource(Res.string.share_delete_confirm, plan.title)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmation = null
+                    scope.launch {
+                        val ok = onDeletePlan(plan.id)
+                        if (ok) {
+                            plans = plans.filterNot { it.id == plan.id }
+                            reloads++
+                            platform.showMessage(txtDeleted)
+                        } else {
+                            platform.showMessage(txtFailed.replace("%1\$s", store.lastError ?: ""))
+                        }
+                    }
+                }) { Text(stringResource(Res.string.share_manage_delete)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmation = null }) { Text(stringResource(Res.string.cancel)) }
+            },
+        )
     }
 
     if (sheetOpen) {
@@ -336,6 +395,8 @@ fun SharePlanSection(
                         authorId = authorId,
                         model = model,
                         rom = rom,
+                        visibility = visibility,
+                        coverImage = cover,
                     )
                     sending = false
                     if (id != null) {
@@ -349,6 +410,7 @@ fun SharePlanSection(
             },
             loadApps = loadApps,
             loadIcons = loadIcons,
+            uploadCover = uploadCover,
         )
     }
 }
@@ -358,6 +420,26 @@ fun SharePlanSection(
  * 拼图里的 icon 是分享时存入 `shared_plans.apps[].icon` 的 `icon64:` 数据。
  */
 @Composable
+private fun ShareSetTab(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        modifier = modifier.clickable(onClick = onClick).padding(vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleSmall,
+            color = if (selected) scheme.primary else scheme.onSurface,
+        )
+        Spacer(Modifier.height(5.dp))
+        Box(
+            Modifier.width(72.dp).height(3.dp).clip(RoundedCornerShape(2.dp))
+                .background(if (selected) scheme.primary else Color.Transparent),
+        )
+    }
+}
+
+@Composable
 private fun SharedPlanCard(
     plan: SharedPlan,
     viewerId: String,
@@ -365,6 +447,9 @@ private fun SharedPlanCard(
     myPlanLabel: String,
     voting: Boolean,
     canVote: Boolean,
+    canManage: Boolean,
+    onManage: () -> Unit,
+    onDelete: () -> Unit,
     onOpen: () -> Unit,
     onVote: () -> Unit,
 ) {
@@ -377,7 +462,7 @@ private fun SharedPlanCard(
             .clip(RoundedCornerShape(24.dp))
             .clickable(onClick = onOpen),
         shape = RoundedCornerShape(24.dp),
-        color = scheme.surfaceContainerLow,
+        color = if (canManage) scheme.primaryContainer.copy(alpha = 0.35f) else scheme.surfaceContainerLow,
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
@@ -406,6 +491,31 @@ private fun SharedPlanCard(
                                 .background(scheme.surface)
                                 .padding(horizontal = 18.dp, vertical = 7.dp),
                         )
+                        if (canManage) {
+                            var menuOpen by remember(plan.id) { mutableStateOf(false) }
+                            Box {
+                                IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(34.dp)) {
+                                    Icon(Icons.Filled.MoreVert, contentDescription = null)
+                                }
+                                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(Res.string.share_manage_edit)) },
+                                        leadingIcon = { Icon(Icons.Filled.Edit, null) },
+                                        onClick = { menuOpen = false; onManage() },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(Res.string.share_manage_share)) },
+                                        leadingIcon = { Icon(Icons.Filled.Share, null) },
+                                        onClick = { menuOpen = false; onSharePlan(plan) },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(Res.string.share_manage_delete)) },
+                                        leadingIcon = { Icon(Icons.Filled.Delete, null, tint = scheme.error) },
+                                        onClick = { menuOpen = false; onDelete() },
+                                    )
+                                }
+                            }
+                        }
                     }
                     if (plan.summary.isNotBlank()) {
                         Text(
@@ -623,6 +733,7 @@ private fun SharePlanSheet(
     onSubmit: (String, String, List<AppInfo>) -> Unit,
     loadApps: suspend () -> List<AppInfo>,
     loadIcons: suspend () -> Map<String, ImageBitmap>,
+    uploadCover: suspend (String, ByteArray) -> String?,
 ) {
     val scheme = MaterialTheme.colorScheme
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -632,6 +743,8 @@ private fun SharePlanSheet(
     var apps by remember { mutableStateOf<List<AppInfo>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var picked by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var visibility by remember { mutableStateOf("public") }
+    var cover by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
         // 两拍：清单先出来（几十毫秒），图标随后一次性补上（渲染几十上百张图要一两秒）。
@@ -686,6 +799,22 @@ private fun SharePlanSheet(
                 onValueChange = { summary = it.take(120) },
                 label = stringResource(Res.string.share_field_summary),
             )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(Res.string.share_visibility), modifier = Modifier.weight(1f))
+                Switch(checked = visibility == "public", onCheckedChange = { visibility = if (it) "public" else "private" })
+            }
+            TextButton(onClick = {
+                scope.launch {
+                    val bytes = pickImage() ?: return@launch
+                    val compressed = withContext(Dispatchers.Default) { platform.compressImage(bytes, 2 * 1024 * 1024) }
+                    if (compressed == null) sendError = txtFailed.replace("%1\$s", "image compression failed")
+                    else {
+                        val url = uploadCover(authorId, compressed)
+                        if (url == null) sendError = txtFailed.replace("%1\$s", store.lastError.orEmpty()) else cover = url
+                    }
+                }
+            }) { Text(stringResource(Res.string.share_cover_choose)) }
+            if (cover.isNotBlank()) Text(cover, style = FlText.caption2, maxLines = 1)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = stringResource(Res.string.share_pick_apps),

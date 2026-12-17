@@ -42,6 +42,8 @@ import { identityConfigured, resolveIdentity } from "./identity.js";
 
 const LIST_PATH = "/api/v1/shared-plans";
 const ADD_PATH = "/api/v1/shared-plans/add";
+const UPDATE_PATH = "/api/v1/shared-plans/update";
+const DELETE_PATH = "/api/v1/shared-plans/delete";
 const VOTE_PATH = "/api/v1/shared-plans/vote";
 // 注意这两条是**两个不同字符串**：复数（`comments`）是读，单数（`comment`）是写。
 const COMMENTS_PATH = "/api/v1/shared-plans/comments";
@@ -53,6 +55,8 @@ const COMMENT_PATH = "/api/v1/shared-plans/comment";
 const ROUTES = new Map([
   [LIST_PATH, { action: "list", bucket: "shared_plans", identityRequired: false }],
   [ADD_PATH, { action: "add", bucket: "shared_plan_add", identityRequired: true }],
+  [UPDATE_PATH, { action: "update", bucket: "shared_plan_update", identityRequired: true }],
+  [DELETE_PATH, { action: "delete", bucket: "shared_plan_delete", identityRequired: true }],
   [VOTE_PATH, { action: "vote", bucket: "shared_plan_vote", identityRequired: true }],
   [COMMENTS_PATH, { action: "comments", bucket: "shared_plans_comments", identityRequired: false }],
   [COMMENT_PATH, { action: "comment", bucket: "shared_plan_comment", identityRequired: true }],
@@ -66,6 +70,8 @@ const QUOTA = new Map([
   ["shared_plan_vote", 30],
   ["shared_plans_comments", 20],
   ["shared_plan_comment", 20],
+  ["shared_plan_update", 5],
+  ["shared_plan_delete", 5],
 ]);
 
 // 长度口径逐条对齐原文的 `left(btrim(...), n)`：超长是**截断**（不是拒绝），空标题 / 空清单才是拒绝。
@@ -82,11 +88,13 @@ const MAX_APP_VERSION_LENGTH = 40;
 // `AppInfo.installerPackage` 取。按包名原样存，**不翻译成中文名** —— 翻译放客户端，后端不该维护
 // 一张应用商店名表（新增商店要改后端 + 迁移，客户端就地加一条映射就行）。
 const MAX_APP_SOURCE_LENGTH = 60;
+const MAX_COVER_IMAGE_LENGTH = 300000;
 // 单个图标串的长度上限。客户端发的是 `icon565:48:<base64>`：11 字符前缀 + 6144 字符 base64 = 6155，
 // 留到 7000 是为了将来 side 涨到 64（64×64×2 = 8192 字节 → base64 10924，那时再调这个数）。
 // 旧的 `icon64:`（64×64 ARGB，base64 后约 21.8 KB）现在会被这一道挡掉 —— 老客户端的图标会变空，
 // 但清单本身照常入库，不是拒绝整份清单。
 const MAX_APP_ICON_LENGTH = 7000;
+const MAX_URL_LENGTH = 2048;
 const MAX_APPS = 300;
 // 评论正文上限，与 Supabase `comment_add` 的 `left(btrim(p_body), 200)` 同口径。
 const MAX_COMMENT_BODY_LENGTH = 200;
@@ -154,8 +162,12 @@ const LIST_SQL = `
            WHERE c.plan_id = s.id AND c.hidden = 0) AS comments,
          CASE WHEN ? = '' THEN 0 ELSE EXISTS (
            SELECT 1 FROM shared_plan_votes v WHERE v.plan_id = s.id AND v.voter = ?
-         ) END AS mine
+         ) END AS mine,
+          coalesce((SELECT visibility FROM shared_plan_settings x WHERE x.plan_id = s.id), 'public') AS visibility,
+          coalesce((SELECT cover_image FROM shared_plan_settings x WHERE x.plan_id = s.id), '') AS cover_image,
+   CASE WHEN ? = '' THEN 0 WHEN s.author_id = ? THEN 1 ELSE 0 END AS is_owner
     FROM shared_plans s
+    WHERE coalesce((SELECT visibility FROM shared_plan_settings x WHERE x.plan_id = s.id), 'public') = 'public' OR (COALESCE(?, '') <> '' AND s.author_id = ?)
    ORDER BY recommends DESC, s.created_at DESC
    LIMIT ${MAX_PLANS}
 `;
@@ -174,6 +186,18 @@ const VOTE_INSERT_SQL = `
   ON CONFLICT(plan_id, voter) DO NOTHING
 `;
 const VOTE_COUNT_SQL = `SELECT count(*) AS recommends FROM shared_plan_votes WHERE plan_id = ?`;
+const PLAN_OWNER_SQL = `SELECT author_id FROM shared_plans WHERE id = ?`;
+const PLAN_DELETE_SQL = `DELETE FROM shared_plans WHERE id = ? AND author_id = ?`;
+const PLAN_UPDATE_SQL = `
+  UPDATE shared_plans
+     SET title = ?, summary = ?, apps_json = ?, updated_at = ?
+   WHERE id = ? AND author_id = ?
+`;
+const SETTINGS_UPSERT_SQL = `
+  INSERT INTO shared_plan_settings (plan_id, visibility, cover_image) VALUES (?, ?, ?)
+  ON CONFLICT(plan_id) DO UPDATE SET visibility = excluded.visibility, cover_image = excluded.cover_image
+`;
+const SETTINGS_DELETE_SQL = `DELETE FROM shared_plan_settings WHERE plan_id = ?`;
 
 // 评论（0035）。读法固定「这一份、没被按住、从旧到新」：`(plan_id, created_at)` 那条复合索引正好
 // 覆盖等值 + 排序；`id` 再排一次是为了同一毫秒发的两条有稳定顺序（时间串一样时 SQLite 不保证次序，
@@ -325,6 +349,8 @@ const PARAM_ALIASES = {
   id: ["p_id"],
   voter: ["p_voter"],
   body: ["p_body"],
+  visibility: ["p_visibility"],
+  coverImage: ["p_cover_image"],
 };
 
 function normalizePayload(payload) {
@@ -374,6 +400,7 @@ function cleanApps(rawApps) {
       version: text(entry.version, MAX_APP_VERSION_LENGTH),
       source: text(entry.source, MAX_APP_SOURCE_LENGTH),
       icon,
+      url: text(entry.url, MAX_URL_LENGTH),
     });
   }
   return { value: items };
@@ -385,7 +412,7 @@ function cleanApps(rawApps) {
  * 不是 400 —— 客户端那一支就是「没发出去」）。
  */
 function parseAddPayload(payload) {
-  for (const key of ["title", "summary", "author", "model", "rom"]) {
+  for (const key of ["title", "summary", "author", "model", "rom", "visibility", "coverImage"]) {
     if (payload[key] !== undefined && payload[key] !== null && typeof payload[key] !== "string") {
       return { field: key };
     }
@@ -395,7 +422,10 @@ function parseAddPayload(payload) {
   if (charCount(String(payload.author ?? "").trim()) > HARD_AUTHOR_LENGTH) return { field: "author" };
   if (charCount(String(payload.model ?? "").trim()) > HARD_AUTHOR_LENGTH) return { field: "model" };
   if (charCount(String(payload.rom ?? "").trim()) > HARD_AUTHOR_LENGTH) return { field: "rom" };
-
+  const visibility = String(payload.visibility ?? "public").trim();
+  if (visibility !== "public" && visibility !== "private") return { field: "visibility" };
+  const coverImage = String(payload.coverImage ?? "").trim();
+  if (coverImage.length > MAX_COVER_IMAGE_LENGTH) return { field: "coverImage" };
   const apps = cleanApps(payload.apps);
   if (apps.field) return { field: apps.field };
 
@@ -407,6 +437,8 @@ function parseAddPayload(payload) {
       model: text(payload.model, MAX_MODEL_LENGTH),
       rom: text(payload.rom, MAX_ROM_LENGTH),
       apps: apps.value,
+      visibility,
+      coverImage,
     },
   };
 }
@@ -432,6 +464,46 @@ function parseCommentsPayload(payload) {
  * `addComment` 回 SQL null（客户端那一支是「没发出去」）。超过 10 倍上限（2000 字符）才当畸形请求：
  * 那种长度不像一句评论，更像把整份 JSON 塞进了 `p_body`，静默截成 200 字反而更难查。
  */
+function parseManagePayload(payload, { deleting = false, updating = true } = {}) {
+  const id = parseId(payload.id);
+  if (!id) return { field: "id" };
+  if (deleting) return { value: { id } };
+  if (!updating) return { value: { id } };
+  for (const key of ["title", "summary", "visibility", "coverImage"]) {
+    if (payload[key] !== undefined && payload[key] !== null && typeof payload[key] !== "string") {
+      return { field: key };
+    }
+  }
+  if (payload.apps !== undefined && payload.apps !== null && !Array.isArray(payload.apps)) return { field: "apps" };
+  if (charCount(String(payload.title ?? "").trim()) > HARD_TITLE_LENGTH) return { field: "title" };
+  if (charCount(String(payload.summary ?? "").trim()) > HARD_SUMMARY_LENGTH) return { field: "summary" };
+  const visibility = String(payload.visibility ?? "public").trim();
+  if (visibility !== "public" && visibility !== "private") return { field: "visibility" };
+  const coverImage = String(payload.coverImage ?? "").trim();
+  if (coverImage.length > MAX_COVER_IMAGE_LENGTH) return { field: "coverImage" };
+  const apps = cleanApps(payload.apps);
+  if (apps.field) return { field: apps.field };
+  if (apps.value.length === 0) return { field: "apps" };
+  return {
+    value: {
+      id,
+      title: text(payload.title, MAX_TITLE_LENGTH),
+      summary: text(payload.summary, MAX_SUMMARY_LENGTH),
+      apps: apps.value,
+      visibility,
+      coverImage,
+    },
+  };
+}
+
+function parseDeletePayload(payload) {
+  return parseManagePayload(payload, { deleting: true });
+}
+
+function parseUpdatePayload(payload) {
+  return parseManagePayload(payload);
+}
+
 function parseCommentPayload(payload) {
   const id = parseId(payload.id);
   if (!id) return { field: "id" };
@@ -457,6 +529,8 @@ const PARSERS = {
   vote: parseVotePayload,
   comments: parseCommentsPayload,
   comment: parseCommentPayload,
+  update: parseUpdatePayload,
+  delete: parseDeletePayload,
 };
 
 /** 一行 → 客户端 `SharedPlan` 的形状（键名逐条对齐 `SharedPlans.kt` 的 `@SerialName`）。 */
@@ -486,6 +560,9 @@ function planJson(row) {
     comments: Number(row.comments ?? 0),
     // 客户端这一格是 Kotlin `Boolean`：SQLite 给的是 0/1，直接照搬会被反序列化成 `false` 或报错。
     mine: Number(row.mine ?? 0) === 1,
+    visibility: String(row.visibility ?? "public"),
+    cover_image: String(row.cover_image ?? ""),
+    is_owner: Number(row.is_owner ?? 0) === 1,
   };
 }
 
@@ -504,9 +581,9 @@ function commentJson(row) {
 /** 读整张榜：`[]` 是「现在一份都没有」，与原文 `coalesce(jsonb_agg(...), '[]')` 一致。 */
 async function listPlans(env, identity) {
   const voter = identity ? identity.userId : "";
-  const result = await env.DB.prepare(LIST_SQL).bind(voter, voter).all();
+  const result = await env.DB.prepare(LIST_SQL).bind(voter, voter, voter, voter, voter, voter).all();
   const rows = result?.results ?? [];
-  return reply(rows.map(planJson), 200);
+  return reply(rows.filter(Boolean).map(planJson), 200);
 }
 
 /**
@@ -524,11 +601,14 @@ async function addPlan(env, identity, parsed, now) {
   for (let attempt = 0; attempt < ID_ATTEMPTS; attempt += 1) {
     const id = newLocalId(now);
     try {
-      const result = await env.DB.prepare(PLAN_INSERT_SQL).bind(
-        id, parsed.title, parsed.summary, appsJson, parsed.author, identity.userId,
-        parsed.model, parsed.rom, stamp, stamp,
-      ).run();
-      if (Number(result?.meta?.changes ?? 0) === 1) return reply({ id: Number(id) }, 200);
+      await env.DB.batch([
+        env.DB.prepare(PLAN_INSERT_SQL).bind(
+          id, parsed.title, parsed.summary, appsJson, parsed.author, identity.userId,
+          parsed.model, parsed.rom, stamp, stamp,
+        ),
+        env.DB.prepare(SETTINGS_UPSERT_SQL).bind(id, parsed.visibility, parsed.coverImage),
+      ]);
+      if (await env.DB.prepare(PLAN_OWNER_SQL).bind(id).first()) return reply({ id: Number(id) }, 200);
     } catch {
       // id 撞了或约束拒绝：换个随机尾巴重试，超次数就报失败（不吞成 200）。
     }
@@ -575,6 +655,32 @@ async function listComments(env, parsed) {
  *
  * id 撞号按 `addPlan` 的做法重试（`ID_ATTEMPTS` 次）；主键冲突被约束拒绝，换一个随机尾巴再来。
  */
+async function updatePlan(env, identity, parsed, now) {
+  const owner = await env.DB.prepare(PLAN_OWNER_SQL).bind(parsed.id).first();
+  if (!owner || String(owner.author_id) !== identity.userId) return literalReply("null");
+  if (parsed.title === "" || parsed.apps.length === 0) return literalReply("null");
+  const appsJson = JSON.stringify(parsed.apps);
+  const updated = await env.DB.prepare(PLAN_UPDATE_SQL).bind(
+    parsed.title, parsed.summary, appsJson, canonicalUtc(now), parsed.id, identity.userId,
+  ).run();
+  if (Number(updated?.meta?.changes ?? 0) !== 1) return literalReply("null");
+  await env.DB.prepare(SETTINGS_UPSERT_SQL).bind(parsed.id, parsed.visibility, parsed.coverImage).run();
+  return reply({ id: Number(parsed.id) }, 200);
+}
+
+async function deletePlan(env, identity, parsed) {
+  const owner = await env.DB.prepare(PLAN_OWNER_SQL).bind(parsed.id).first();
+  if (!owner || String(owner.author_id) !== identity.userId) return literalReply("null");
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM shared_plan_comments WHERE plan_id = ?").bind(parsed.id),
+    env.DB.prepare("DELETE FROM shared_plan_votes WHERE plan_id = ?").bind(parsed.id),
+    env.DB.prepare(SETTINGS_DELETE_SQL).bind(parsed.id),
+  ]);
+  const deleted = await env.DB.prepare(PLAN_DELETE_SQL).bind(parsed.id, identity.userId).run();
+  if (Number(deleted?.meta?.changes ?? 0) !== 1) return literalReply("null");
+  return reply({ id: Number(parsed.id), deleted: true }, 200);
+}
+
 async function addComment(env, identity, parsed, now) {
   if (parsed.body === "") return literalReply("null");
 
@@ -664,6 +770,8 @@ export async function sharedPlanWrite(request, env) {
   try {
     if (route.action === "list") return await listPlans(env, identity);
     if (route.action === "add") return await addPlan(env, identity, validated.value, now);
+    if (route.action === "update") return await updatePlan(env, identity, validated.value, now);
+    if (route.action === "delete") return await deletePlan(env, identity, validated.value);
     if (route.action === "vote") return await votePlan(env, identity, validated.value, now);
     if (route.action === "comments") return await listComments(env, validated.value);
     return await addComment(env, identity, validated.value, now);

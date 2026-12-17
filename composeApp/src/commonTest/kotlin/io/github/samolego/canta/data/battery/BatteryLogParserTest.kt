@@ -66,18 +66,18 @@ class BatteryLogParserTest {
     fun parsesBracketedPropertiesAndNormalizesScreenSize() {
         val parser = BatteryLogParser()
         (sample.take(3) + listOf(
-            "DUMP OF SERVICE android.os.storage.IStorageManager/default:",
-            "ro.product.marketname: Redmi K70",
             "DUMP OF SERVICE android.hardware.display.IDisplayManager/default:",
             "[ro.vendor.display.size]: [Samsung (CSOT), 6.67 inches]",
             "",
             "DUMP OF SERVICE meminfo:",
-            "[ro.boot.ddr.vendor]: [Micron 12GB]",
+            "[ro.boot.ddr.size]: [12GB]",
+            "[ro.boot.ddr.vendor]: [Micron]",
             "",
             "DUMP OF SERVICE android.os.storage.IStorageManager/default:",
             "[ro.boot.ufs.size]: [256GB]",
             "[ro.boot.ufs.vendor]: [SK hynix]",
             "[ro.boot.ufs.model]: [HN8T174EJKX075 X104]",
+            "[ro.boot.ufs.model]: [A 10%~20%, B 0%~10%]",
             "Wear: A 10%~20%, B 0%~10%",
         ) + sample.drop(8)).forEach(parser::feed)
         val row = parser.finish()
@@ -98,9 +98,12 @@ class BatteryLogParserTest {
         (sample.take(3) + listOf(
             "DUMP OF SERVICE media.camera/default:",
             "ro.product.marketname: Fake Model",
+            "ro.product.model: Fake Model",
             "[ro.vendor.display.size]: [Vendor Panel, 6.1 inches]",
             "[ro.boot.ddr.vendor]: [Samsung 24GB]",
             "[ro.boot.ufs.size]: [512GB]",
+            "[ro.boot.ufs.model]: [unrelated flash metadata]",
+            "storage: Micron",
             "Storage wear: A 95%, B 90%",
             "",
             "DUMP OF SERVICE android.hardware.display.IDisplayManager/default:",
@@ -124,6 +127,7 @@ class BatteryLogParserTest {
             it.contains("Full charge") || it.contains("getHealthInfo") }).forEach(parser::feed)
         val row = parser.finish()
         assertEquals("Redmi K70", row?.market_name)
+        assertEquals("HN8T174EJKX075 X104", row?.storage_model)
         assertEquals("Samsung (CSOT)", row?.screen_vendor)
         assertEquals("6.67 inch", row?.screen_size)
         assertEquals(12, row?.memory_size_gb)

@@ -183,7 +183,6 @@ import io.github.samolego.canta.ui.screen.MessagesScreen
 import io.github.samolego.canta.ui.screen.FavoritesScreen
 import io.github.samolego.canta.ui.screen.FrozenPoolScreen
 import io.github.samolego.canta.ui.screen.MyPlansScreen
-import io.github.samolego.canta.ui.screen.MyRecommendationsScreen
 import io.github.samolego.canta.ui.screen.UserProfileScreen
 import io.github.samolego.canta.ui.screen.OnboardingScreen
 import io.github.samolego.canta.ui.screen.PlanDetailScreen
@@ -192,6 +191,7 @@ import io.github.samolego.canta.ui.screen.RecommendationsScreen
 import io.github.samolego.canta.ui.screen.UploaderProfileScreen
 import io.github.samolego.canta.ui.screen.SafetyRulesScreen
 import io.github.samolego.canta.ui.screen.SharedPlanDetailScreen
+import io.github.samolego.canta.ui.screen.SharedPlanEditScreen
 import io.github.samolego.canta.ui.screen.updateLabel
 import io.github.samolego.canta.ui.update.UpdateCenter
 import io.github.samolego.canta.ui.screen.UpdateChannel
@@ -263,6 +263,7 @@ import io.github.samolego.canta.generated.resources.ca_notify_on
 import io.github.samolego.canta.generated.resources.ca_preview_card
 import io.github.samolego.canta.generated.resources.ca_preview_image
 import io.github.samolego.canta.generated.resources.ca_record_unsynced
+import io.github.samolego.canta.generated.resources.share_empty
 import io.github.samolego.canta.generated.resources.ca_records_sent
 import io.github.samolego.canta.generated.resources.ca_send_failed
 import io.github.samolego.canta.generated.resources.ca_share_copied
@@ -1725,46 +1726,60 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     setupGate = setupGate,
                     // 第三格「分享方案」：撮在这条底栏上（目录 / 投票 / 分享三格一件事）。
                     shareStore = sharedPlanStore,
+                    uploadShareCover = { owner, bytes -> sharedPlanStore.uploadCover(owner, bytes) },
                     shareModel = recommendModel,
                     shareRom = recommendRom,
                     loadApps = { handler.loadApps() },
                     loadIcons = {
                         handler.loadIcons().toList().associate { (packageName, icon) -> packageName to icon }
                     },
-                    // 点开一份分享方案：整页看清单与投票。与机场详情同一条规矩（列表只列条目）。
+                    onSharePlan = { plan -> platform.openUrl("https://303562915.github.io/unicanta/#share/${plan.id}") },
+                    // 点开一份应用集：整页看清单、评论与点赞；作者管理动作留在详情页。
                     onOpenSharedPlan = { id -> navController.navigate(Screen.SharedPlan.routeFor(id)) },
+                    canManageSharedPlan = { id ->
+                        sharedPlanStore.cachedList()?.any { it.id == id && it.authorId == recommendIdentity } == true
+                    },
+                    onManageSharedPlan = { id -> navController.navigate(Screen.SharedPlanEdit.routeFor(id)) },
+                    onDeleteSharedPlan = { id -> sharedPlanStore.delete(id) },
+                    onSharePlan = { plan -> platform.openUrl("https://303562915.github.io/unicanta/#share/${plan.id}") },
                 )
             }
-            backPreviewComposable(route = Screen.MyRecommendations.route) {
-                var myRecAuthor by remember { mutableStateOf("") }
-                var myRecIdentity by remember { mutableStateOf("") }
-                var myRecModel by remember { mutableStateOf("") }
-                var myRecRom by remember { mutableStateOf("") }
-                LaunchedEffect(Unit) {
-                    myRecAuthor = DeviceIdentity.displayName(deps.settings)
-                    val identity = DeviceIdentity.current(deps.settings)
-                    myRecIdentity = identity.owner.ifEmpty { identity.token }
-                    runCatching { handler.deviceProfile() }.getOrNull()?.let { profile ->
-                        myRecModel = profile.displayModel
-                        myRecRom = listOf(profile.rom, profile.romBuild)
-                            .filter { it.isNotBlank() }
-                            .joinToString(" ")
-                    }
+            backPreviewComposable(route = Screen.SharedPlanEdit.route) { entry ->
+                val editId = entry.arguments?.let { args ->
+                    runCatching { args.read { if (contains("planId")) getString("planId").toLongOrNull() else null } }.getOrNull()
+                } ?: 0L
+                var editPlan by remember(editId) { mutableStateOf(sharedPlanStore.cachedList()?.firstOrNull { it.id == editId }) }
+                LaunchedEffect(editId) {
+                    if (editPlan == null) editPlan = sharedPlanStore.list(recommendIdentity)?.firstOrNull { it.id == editId }
                 }
-                MyRecommendationsScreen(
-                    store = sharedPlanStore,
-                    platform = platform,
-                    author = myRecAuthor,
-                    authorId = myRecIdentity,
-                    model = myRecModel,
-                    rom = myRecRom,
-                    loadApps = { handler.loadApps() },
-                    loadIcons = {
-                        handler.loadIcons().toList().associate { (packageName, icon) -> packageName to icon }
-                    },
-                    onOpenPlan = { id -> navController.navigate(Screen.SharedPlan.routeFor(id)) },
-                    onNavigateBack = { navController.navigateUp() },
-                )
+                if (editPlan == null) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(Res.string.share_empty)) }
+                } else {
+                    SharedPlanEditScreen(
+                        plan = editPlan,
+                        store = sharedPlanStore,
+                        platform = platform,
+                        loadApps = { handler.loadApps() },
+                        loadIcons = { handler.loadIcons().toList().associate { (packageName, icon) -> packageName to icon } },
+                        pickImage = { platform.pickImage() },
+                        uploadCover = { bytes ->
+                            val identity = DeviceIdentity.current(deps.settings)
+                            if (identity.owner.isBlank()) null else sharedPlanStore.uploadCover(identity.owner, bytes)
+                        },
+                        onBack = { navController.navigateUp() },
+                        onSavePlan = { old, title, summary, visibility, cover, apps ->
+                            sharedPlanStore.update(
+                                id = old.id,
+                                owner = recommendIdentity,
+                                title = title,
+                                summary = summary,
+                                visibility = visibility,
+                                coverImage = cover,
+                                apps = apps,
+                            )
+                        },
+                    )
+                }
             }
             backPreviewComposable(route = Screen.SharedPlan.route) { entry ->
                 // 一份分享方案的整页：id 是路径参数，读法与其它二级页一致。
@@ -1785,6 +1800,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     author = planAuthor,
                     authorId = planIdentity,
                     onNavigateBack = { navController.navigateUp() },
+                    onManagePlan = { id -> navController.navigate(Screen.SharedPlanEdit.routeFor(id)) },
+                    onDeletePlan = { id -> sharedPlanStore.delete(id) },
+                    onSharePlan = { plan -> platform.openUrl("https://303562915.github.io/unicanta/#share/${plan.id}") },
                 )
             }
             backPreviewComposable(route = Screen.RecommendDetail.route) { entry ->
@@ -2353,9 +2371,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     settingsViewModel = settingsViewModel,
                     onOpenSettings = { navController.navigate(Screen.Settings.route) },
                     onOpenMyComments = { navController.navigate(Screen.MyComments.route) },
-                    onOpenMyRecommendations = {
-                        navController.navigate(Screen.MyRecommendations.route) { launchSingleTop = true }
-                    },
                     onOpenAbout = { navController.navigate(Screen.About.route) },
                     // 身份卡上的**头像**与**右边那支笔**才进改资料那一页：改名与换头像都在那儿。
                     onOpenProfile = { navController.navigate(Screen.Profile.route) },

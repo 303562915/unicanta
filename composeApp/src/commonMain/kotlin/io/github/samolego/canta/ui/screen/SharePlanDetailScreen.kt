@@ -21,12 +21,20 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -62,6 +70,10 @@ import io.github.samolego.canta.generated.resources.share_created_at
 import io.github.samolego.canta.generated.resources.share_created_by
 import io.github.samolego.canta.generated.resources.share_detail_title
 import io.github.samolego.canta.generated.resources.share_follow
+import io.github.samolego.canta.generated.resources.share_manage_edit
+import io.github.samolego.canta.generated.resources.share_manage_share
+import io.github.samolego.canta.generated.resources.share_manage_delete
+import io.github.samolego.canta.generated.resources.share_delete_confirm
 import io.github.samolego.canta.generated.resources.share_following
 import io.github.samolego.canta.generated.resources.share_source
 import io.github.samolego.canta.generated.resources.share_updated_at
@@ -123,6 +135,9 @@ fun SharedPlanDetailScreen(
     /** 这台手机的身份号：「我投过没有」按它算，评论也记在它名下。 */
     authorId: String,
     onNavigateBack: () -> Unit,
+    onManagePlan: (Long) -> Unit = {},
+    onDeletePlan: suspend (Long) -> Boolean = { false },
+    onSharePlan: (SharedPlan) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val scheme = MaterialTheme.colorScheme
@@ -130,6 +145,7 @@ fun SharedPlanDetailScreen(
     val txtFailed = stringResource(Res.string.share_send_failed)
     val txtCommentFailed = stringResource(Res.string.share_comment_failed)
     val txtInstalled = stringResource(Res.string.share_app_installed)
+    val txtDeleted = stringResource(Res.string.share_manage_deleted)
 
     var plan by remember(planId) { mutableStateOf<SharedPlan?>(null) }
     var loading by remember(planId) { mutableStateOf(true) }
@@ -149,6 +165,8 @@ fun SharedPlanDetailScreen(
     var followTarget by remember(planId) { mutableStateOf("") }
     var following by remember(planId) { mutableStateOf<Boolean?>(null) }
     var followBusy by remember(planId) { mutableStateOf(false) }
+    var manageMenu by remember(planId) { mutableStateOf(false) }
+    var pendingDelete by remember(planId) { mutableStateOf(false) }
 
     LaunchedEffect(planId, voter, reloads) {
         loading = true
@@ -185,6 +203,28 @@ fun SharedPlanDetailScreen(
         }
     }
 
+    pendingDelete.let { shouldConfirm ->
+        if (shouldConfirm) {
+            AlertDialog(
+                onDismissRequest = { pendingDelete = false },
+                title = { Text(stringResource(Res.string.share_manage_delete)) },
+                text = { Text(stringResource(Res.string.share_delete_confirm, plan?.title.orEmpty())) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        pendingDelete = false
+                        scope.launch {
+                            if (onDeletePlan(planId)) {
+                                platform.showMessage(txtDeleted)
+                                onNavigateBack()
+                            } else platform.showMessage(txtFailed.replace("%1\$s", store.lastError.orEmpty()))
+                        }
+                    }) { Text(stringResource(Res.string.share_manage_delete)) }
+                },
+                dismissButton = { TextButton(onClick = { pendingDelete = false }) { Text(stringResource(Res.string.cancel)) } },
+            )
+        }
+    }
+
     Scaffold(
         topBar = {
             FlTopBar(
@@ -192,6 +232,16 @@ fun SharedPlanDetailScreen(
                 centered = true,
                 onBack = onNavigateBack,
                 actions = {
+                    if (plan?.authorId == voter && voter.isNotBlank()) {
+                        Box {
+                            IconButton(onClick = { manageMenu = true }) { Icon(Icons.Filled.MoreVert, null) }
+                            DropdownMenu(expanded = manageMenu, onDismissRequest = { manageMenu = false }) {
+                                DropdownMenuItem(text = { Text(stringResource(Res.string.share_manage_edit)) }, leadingIcon = { Icon(Icons.Filled.Edit, null) }, onClick = { manageMenu = false; onManagePlan(planId) })
+                                DropdownMenuItem(text = { Text(stringResource(Res.string.share_manage_share)) }, leadingIcon = { Icon(Icons.Filled.Share, null) }, onClick = { manageMenu = false; plan?.let(onSharePlan) })
+                                DropdownMenuItem(text = { Text(stringResource(Res.string.share_manage_delete)) }, leadingIcon = { Icon(Icons.Filled.Delete, null, tint = scheme.error) }, onClick = { manageMenu = false; pendingDelete = true })
+                            }
+                        }
+                    }
                     if (followTarget.isNotBlank()) {
                         val on = following == true
                         Row(

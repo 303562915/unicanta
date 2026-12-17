@@ -93,6 +93,9 @@ import io.github.samolego.canta.generated.resources.battery_upload_failed
 import io.github.samolego.canta.generated.resources.battery_uploaded
 import io.github.samolego.canta.generated.resources.battery_uploading
 import io.github.samolego.canta.ui.component.ScreenTopBar
+import io.github.samolego.canta.ui.fl.FlGlyph
+import io.github.samolego.canta.ui.fl.FlGlyphs
+import io.github.samolego.canta.ui.fl.FlGlyphIcon
 import io.github.samolego.canta.util.BeijingTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -616,7 +619,11 @@ private fun BatteryReportDetail(row: BatteryHistoryRow, onNavigateBack: () -> Un
                         .padding(horizontal = 14.dp, vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
-                    Text(text = "▱", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
+                    FlGlyphIcon(
+                        glyph = FlGlyphs.battery,
+                        size = 24.dp,
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
                     Text(
                         text = design.toString(),
                         style = MaterialTheme.typography.headlineSmall,

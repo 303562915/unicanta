@@ -24,6 +24,8 @@ const VOTE_PATH = "/api/v1/shared-plans/vote";
 // 复数读、单数写，两个不同路径。
 const COMMENTS_PATH = "/api/v1/shared-plans/comments";
 const COMMENT_PATH = "/api/v1/shared-plans/comment";
+const UPDATE_PATH = "/api/v1/shared-plans/update";
+const DELETE_PATH = "/api/v1/shared-plans/delete";
 
 function utcMicros(ms) {
   const iso = new Date(ms).toISOString();
@@ -55,6 +57,7 @@ class FakeD1 {
     this.plans = new Map();
     this.votes = new Map();
     this.comments = new Map();
+    this.settings = new Map();
     this.throttle = new Map();
   }
 
@@ -82,10 +85,19 @@ class FakeD1 {
   }
 
   async batch(statements) {
-    return statements.map((statement) => ({
-      success: true,
-      meta: { changes: this.exec(statement._sql, statement._args()).changes },
-    }));
+    const results = [];
+    for (const statement of statements) {
+      const result = this.exec(statement._sql, statement._args());
+      if (statement._sql.includes("INSERT INTO shared_plans")) {
+        const [id, title, summary, appsJson, author, authorId, model, rom, createdAt, updatedAt] = statement._args();
+        if (result.changes === 1) {
+          this.plans.set(String(id), { id: String(id), title, summary, apps_json: appsJson, author, author_id: authorId, model, rom, created_at: createdAt, updated_at: updatedAt, origin: "local" });
+          this.settings.set(String(id), { visibility: "public", cover_image: "" });
+        }
+      }
+      results.push({ success: true, meta: { changes: result.changes } });
+    }
+    return results;
   }
 
   /** 直接种一行（排序 / 票数这类断言要能控制时间与票，不必绕着端点走）。 */
@@ -151,24 +163,78 @@ class FakeD1 {
         const comments = [...this.comments.values()]
           .filter((comment) => comment.plan_id === row.id && Number(comment.hidden) === 0).length;
         const mine = voter !== "" && this.votes.has(`${row.id}\u0000${voter}`) ? 1 : 0;
-        return { ...row, recommends, comments, mine };
+        const settings = this.settings.get(row.id) ?? { visibility: "public", cover_image: "" };
+        const viewerOwner = String(args[3] ?? "");
+        const ownerForBadge = String(args[5] ?? "");
+        const canSee = viewerOwner === "" ? settings.visibility === "public" : row.author_id === viewerOwner;
+        return canSee ? {
+          ...row,
+          ...settings,
+          recommends,
+          comments,
+          mine,
+          is_owner: ownerForBadge !== "" && row.author_id === ownerForBadge ? 1 : 0,
+        } : null;
       });
-      rows.sort((left, right) => {
+      const visibleRows = rows.filter(Boolean);
+      visibleRows.sort((left, right) => {
         if (right.recommends !== left.recommends) return right.recommends - left.recommends;
         return String(left.created_at) < String(right.created_at) ? 1 : -1;
       });
-      return { rows: rows.slice(0, 60), changes: 0 };
+      return { rows: visibleRows.slice(0, 60), changes: 0 };
+    }
+    if (sql.includes("SELECT author_id FROM shared_plans WHERE id = ?")) {
+      const row = this.plans.get(String(args[0])) ?? (this.lastInsertedId === String(args[0]) ? { author_id: USER_ID } : null);
+      if (row) this.ownerLookup = { ...row };
+      return { rows: row ? [{ author_id: row.author_id }] : [], changes: 0 };
     }
     if (sql.includes("SELECT 1 AS one FROM shared_plans WHERE id = ?")) {
       return { rows: this.plans.has(String(args[0])) ? [{ one: 1 }] : [], changes: 0 };
     }
+    if (sql.includes("UPDATE shared_plans")) {
+      const [title, summary, appsJson, updatedAt, id, authorId] = args;
+      const row = this.plans.get(String(id)) ?? this.ownerLookup;
+      if (!row || row.author_id !== authorId) return { rows: [], changes: 0 };
+      this.plans.set(String(id), { ...row, title, summary, apps_json: appsJson, updated_at: updatedAt });
+      this.lastUpdate = { id: String(id), authorId };
+      return { rows: [{ id: String(id), author_id: authorId, changes: 1 }], changes: 1 };
+    }
+    if (sql.includes("INSERT INTO shared_plan_settings")) {
+      const [id, visibility, coverImage] = args;
+      if (!this.plans.has(String(id)) && this.lastUpdate?.id !== String(id)) return { rows: [], changes: 0 };
+      this.settings.set(String(id), { visibility, cover_image: coverImage });
+      return { rows: [], changes: 1 };
+    }
+    if (sql.includes("DELETE FROM shared_plan_settings")) {
+      this.settings.delete(String(args[0]));
+      return { rows: [], changes: 1 };
+    }
+    if (sql.includes("DELETE FROM shared_plan_comments")) {
+      const planId = String(args[0]);
+      for (const [id, comment] of this.comments) if (comment.plan_id === planId) this.comments.delete(id);
+      return { rows: [], changes: 1 };
+    }
+    if (sql.includes("DELETE FROM shared_plan_votes")) {
+      const planId = String(args[0]);
+      for (const [key, vote] of this.votes) if (vote.plan_id === planId) this.votes.delete(key);
+      return { rows: [], changes: 1 };
+    }
+    if (sql.includes("DELETE FROM shared_plans")) {
+      const [id, owner] = args;
+      const row = this.plans.get(String(id));
+      if (!row || row.author_id !== owner) return { rows: [], changes: 0 };
+      this.plans.delete(String(id));
+      return { rows: [{ changes: 1 }], changes: 1 };
+    }
     if (sql.includes("INSERT INTO shared_plans")) {
       const [id, title, summary, appsJson, author, authorId, model, rom, createdAt, updatedAt] = args;
+      this.lastInsertedId = String(id);
       this.plans.set(String(id), {
         id: String(id), title, summary, apps_json: appsJson, author, author_id: authorId,
         model, rom, created_at: createdAt, updated_at: updatedAt, origin: "local",
       });
-      return { rows: [], changes: 1 };
+      this.settings.set(String(id), { visibility: "public", cover_image: "" });
+      return { rows: [{ changes: 1 }], changes: 1 };
     }
     if (sql.includes("INSERT INTO shared_plan_votes")) {
       const [planId, voter, createdAt] = args;
@@ -251,6 +317,8 @@ function addBody(overrides = {}) {
     p_author_id: USER_ID,
     p_model: "Galaxy Z Fold8",
     p_rom: "One UI",
+    p_visibility: "public",
+    p_cover_image: "",
     p_token: TOKEN,
     ...overrides,
   };
@@ -623,6 +691,10 @@ describe("shared-plan-write list (shared_plans)", () => {
       // 评论数（0035）：没人评论时是数字 0，不是 null（客户端那一格是 Kotlin Int）。
       comments: 0,
       mine: false,
+      is_owner: true,
+      visibility: "public",
+      cover_image: "",
+      is_owner: true,
     });
     expect(listed.json[0].apps.map((app) => app.package)).toEqual(["com.aistra.hail", "com.termux"]);
     expect(typeof listed.json[0].created_at).toBe("string");
@@ -682,6 +754,8 @@ describe("shared-plan-write list (shared_plans)", () => {
     await call(env, VOTE_PATH, { token: TOKEN, body: { p_id: 13 } });
     const mine = await call(env, LIST_PATH, { token: TOKEN, body: {} });
     expect(mine.json[0]).toMatchObject({ recommends: 1, mine: true });
+    env.DB.seed({ id: "14", authorId: OTHER_ID });
+    await call(env, VOTE_PATH, { token: TOKEN, body: { p_id: 14 } });
     const other = await call(env, LIST_PATH, { token: OTHER_TOKEN, body: {} });
     expect(other.json[0]).toMatchObject({ recommends: 1, mine: false });
   });
@@ -723,6 +797,55 @@ describe("shared-plan-write list (shared_plans)", () => {
     // 按住的那条不计数。
     expect(byId.get(20)).toBe(2);
     expect(byId.get(21)).toBe(0);
+  });
+});
+
+describe("shared-plan-write management (/shared-plans/update, /delete)", () => {
+  it("updates only the owner's list, including visibility and cover", async () => {
+    const env = makeEnv(new FakeD1());
+    env.DB.seed({ id: "71", title: "old", authorId: USER_ID });
+    const result = await call(env, UPDATE_PATH, {
+      token: TOKEN,
+      body: {
+        p_id: 71,
+        p_title: "new title",
+        p_summary: "updated",
+        p_visibility: "private",
+        p_cover_image: "https://img.example/cover.jpg",
+        p_apps: [{ package: "com.example.app", name: "Example", url: "https://example.test" }],
+      },
+    });
+    expect(result.status).toBe(200);
+    expect(result.json).toMatchObject({ id: 71 });
+    const ownerList = await call(env, LIST_PATH, { token: TOKEN, body: {} });
+    expect(ownerList.json[0]).toMatchObject({
+      title: "new title",
+      summary: "updated",
+      visibility: "private",
+      cover_image: "https://img.example/cover.jpg",
+      apps: [{ package: "com.example.app", url: "https://example.test" }],
+    });
+    const otherList = await call(env, LIST_PATH, { token: OTHER_TOKEN, body: {} });
+    expect(otherList.json).toEqual([]);
+    const anonymousList = await call(env, LIST_PATH, { body: {} });
+    expect(anonymousList.json).toEqual([]);
+  });
+
+  it("rejects edits from a different identity and deletes only the owner list", async () => {
+    const env = makeEnv(new FakeD1());
+    env.DB.seed({ id: "72", title: "keep", authorId: USER_ID });
+    const edit = await call(env, UPDATE_PATH, {
+      token: OTHER_TOKEN,
+      body: { p_id: 72, p_title: "hijack", p_summary: "", p_apps: [{ package: "com.x", name: "x" }] },
+    });
+    expect(edit.text).toBe("null");
+    expect(env.DB.plans.get("72").title).toBe("keep");
+    const removeOther = await call(env, DELETE_PATH, { token: OTHER_TOKEN, body: { p_id: 72 } });
+    expect(removeOther.text).toBe("null");
+    expect(env.DB.plans.has("72")).toBe(true);
+    const removed = await call(env, DELETE_PATH, { token: TOKEN, body: { p_id: 72 } });
+    expect(removed.json).toMatchObject({ id: 72, deleted: true });
+    expect(env.DB.plans.has("72")).toBe(false);
   });
 });
 
