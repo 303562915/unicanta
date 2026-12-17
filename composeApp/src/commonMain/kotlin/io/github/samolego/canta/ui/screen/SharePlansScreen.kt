@@ -146,8 +146,6 @@ fun SharePlanSection(
     onManagePlan: (Long) -> Unit = {},
     onDeletePlan: suspend (Long) -> Boolean = { false },
     onCreatePlan: () -> Unit = {},
-    uploadCover: suspend (String, ByteArray) -> String? = { _, _ -> null },
-    pickImage: suspend () -> ByteArray? = { null },
     mineOnly: Boolean = false,
     onMineOnlyChange: (Boolean) -> Unit = {},
     onSharePlan: (SharedPlan) -> Unit = {},
