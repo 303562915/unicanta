@@ -122,7 +122,7 @@ jobs:
           #  wrangler 报「Unable to read SQL text file」，整步直接红 —— 这次修的就是这个路径。）
           for file in migrations/*.sql; do
             case "$(basename "$file")" in
-              0004_airport_subscription.sql)
+              0004_airport_subscription.sql|0074_hyperos_device_details.sql)
                 echo "→ $(basename "$file"): skip (ALTER TABLE ADD COLUMN is one-shot in SQLite)"
                 skipped=$((skipped + 1))
                 continue

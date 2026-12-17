@@ -112,6 +112,6 @@
 | 分支/参数绑定 | `edge/src/*.test.js`（vitest） | 26 文件 / 832 用例 |
 | SQL / 约束 / 视图 | `edge/scripts/verify-writes-sqlite.mjs`（真 `node:sqlite`） | 131 条断言 |
 | 线上真实读写 | `edge/scripts/verify-edge-live.mjs`（默认只读） | 23 条只读；`--write` 另跑写侧 |
-| 迁移幂等 | CI 逐份真重放 | 29 份重放 + 1 份已知一次性（共 30 份） |
+| 迁移幂等 | CI 逐份真重放 | 66 份重放 + 2 份已知一次性（`0004`、`0074`） |
 | 隐私 | 上述脚本里的「不回显凭据」断言 + `0021`/`0024` 的口径 | 全过 |
 | 回滚 | `edge/ROLLBACK.md` + `EDGE_WRITE_KILL` | 4 条测试钉住 |
