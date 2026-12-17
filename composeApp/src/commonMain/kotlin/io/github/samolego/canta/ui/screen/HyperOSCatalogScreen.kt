@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -93,7 +94,7 @@ fun HyperOSCatalogScreen(
     var tab by remember { mutableIntStateOf(0) }
     var releaseType by remember { mutableStateOf("全部") }
     var announcementFilter by remember { mutableIntStateOf(0) }
-    var brandFilter by remember { mutableStateOf(BrandFilters.first()) }
+    var brandFilter by remember { mutableStateOf("小米") }
     var seriesFilter by remember { mutableStateOf("全部") }
     var pageMode by remember { mutableStateOf("内容") }
     var releases by remember { mutableStateOf<List<HyperOSRelease>>(emptyList()) }
