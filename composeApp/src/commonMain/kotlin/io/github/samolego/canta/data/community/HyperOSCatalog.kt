@@ -6,7 +6,6 @@ import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonArray
@@ -55,7 +54,7 @@ class HyperOSCatalogStore(
                 if (response.status.value !in 200..299) return@withTimeoutOrNull null
                 val items = Json.parseToJsonElement(extractItems(response.bodyAsText()))
                 Json { ignoreUnknownKeys = true }.decodeFromJsonElement(
-                    ListSerializer(HyperOSRelease.serializer()),
+                    kotlinx.serialization.builtins.ListSerializer(HyperOSRelease.serializer()),
                     items,
                 ).let { it as? List<HyperOSRelease> }
             }
@@ -72,7 +71,7 @@ class HyperOSCatalogStore(
                 if (response.status.value !in 200..299) return@withTimeoutOrNull null
                 val items = Json.parseToJsonElement(extractItems(response.bodyAsText()))
                 Json { ignoreUnknownKeys = true }.decodeFromJsonElement(
-                    ListSerializer(HyperOSDevice.serializer()),
+                    kotlinx.serialization.builtins.ListSerializer(HyperOSDevice.serializer()),
                     items,
                 ).let { it as? List<HyperOSDevice> }
             }
