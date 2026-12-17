@@ -57,13 +57,13 @@ class HyperOSCatalogStore(
             withTimeoutOrNull(12_000L) {
                 val response = client.get("${baseUrl.trimEnd('/')}/api/v1/hyperos-catalog?$query")
                 if (response.status.value !in 200..299) return@withTimeoutOrNull null
-                val decoded: HyperOSCatalogResponse<List<T>> = Json { ignoreUnknownKeys = true }.decodeFromString(
-                    HyperOSCatalogResponse.serializer(ListSerializer(itemSerializer)),
+                val decoded: HyperOSCatalogResponse<T> = Json { ignoreUnknownKeys = true }.decodeFromString(
+                    HyperOSCatalogResponse.serializer(itemSerializer),
                     response.bodyAsText(),
                 )
                 decoded.items
             }
-        }.getOrNull()
+        }.getOrNull() as? List<T>
         if (answer != null) ScreenCache.put(cacheKey, answer)
         return if (answer != null) answer else cached
     }
