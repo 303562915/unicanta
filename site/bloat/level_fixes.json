@@ -1,7 +1,7 @@
 {
   "about": "Removal-level corrections for the package list, published here so a fix reaches every phone within a week without a release. Same shape as the bundled files/bloat_overrides.json: packages -> {removal, notes{lang}, source, issue}. source=maintainer means we wrote it after confirming on real hardware; source=community means it came in through the level-correction issue form and bloat-corrections.yml checked it. The app lays this file over the bundled table, so an entry here wins.",
-  "version": 27,
-  "updated": "2026-12-16",
+  "version": 28,
+  "updated": "2026-12-17",
   "packages": {
     "com.qualcomm.location": {
       "removal": "Expert",
@@ -541,6 +541,15 @@
       "notes": {
         "zh": "WiFi 锁：icant disactived（真我13 Pro · realme UI 7.0 · Android 16；社区上报 by #217477870847873）",
         "en": "WiFi 锁：icant disactived（真我13 Pro · realme UI 7.0 · Android 16；社区上报 by #217477870847873）"
+      }
+    },
+    "xyz.shizuku.extra.api": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "ShizukuX：卸载不掉（REDMI K90 · HyperOS 4.0.7 · Android 17；社区上报 by #13459）",
+        "en": "ShizukuX：卸载不掉（REDMI K90 · HyperOS 4.0.7 · Android 17；社区上报 by #13459）"
       }
     }
   }
