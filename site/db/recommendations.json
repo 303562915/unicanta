@@ -450,6 +450,21 @@
   "url": "https://github.com/303562915/v3ray"
  },
  {
+  "agrees": 36,
+  "applied": false,
+  "author": "开发者",
+  "author_id": "10003",
+  "category": "privacy",
+  "created_at": "2026-11-22T08:44:54.633742Z",
+  "disagrees": 1,
+  "icon": "https://303562915.github.io/unicanta/icons/keepassdx.png",
+  "id": 4,
+  "license": "GPL-3.0",
+  "name": "KeePassDX",
+  "summary": "本地加密的密码库，KeePass 格式，一个文件走天下，不联网。",
+  "url": "https://github.com/Kunzisoft/KeePassDX"
+ },
+ {
   "agrees": 35,
   "applied": false,
   "author": "开发者",
@@ -463,21 +478,6 @@
   "name": "Material Files",
   "summary": "开源文件管理器，支持 root 与 SMB/FTP，界面干净。",
   "url": "https://github.com/zhanghai/MaterialFiles"
- },
- {
-  "agrees": 34,
-  "applied": false,
-  "author": "开发者",
-  "author_id": "10003",
-  "category": "privacy",
-  "created_at": "2026-11-22T08:44:54.633742Z",
-  "disagrees": 1,
-  "icon": "https://303562915.github.io/unicanta/icons/keepassdx.png",
-  "id": 4,
-  "license": "GPL-3.0",
-  "name": "KeePassDX",
-  "summary": "本地加密的密码库，KeePass 格式，一个文件走天下，不联网。",
-  "url": "https://github.com/Kunzisoft/KeePassDX"
  },
  {
   "agrees": 34,
@@ -540,7 +540,7 @@
   "url": "https://github.com/ReVanced/revanced-manager"
  },
  {
-  "agrees": 26,
+  "agrees": 27,
   "applied": false,
   "author": "开发者",
   "author_id": "official",
@@ -555,7 +555,7 @@
   "url": "https://github.com/MuntashirAkon/AppManager"
  },
  {
-  "agrees": 23,
+  "agrees": 25,
   "applied": false,
   "author": "muzu",
   "author_id": "17228",
@@ -570,7 +570,7 @@
   "url": "https://github.com/CYQawa/YunX"
  },
  {
-  "agrees": 22,
+  "agrees": 23,
   "applied": false,
   "author": "开发者",
   "author_id": "official",
@@ -585,7 +585,7 @@
   "url": "https://github.com/PeterCxy/Shelter"
  },
  {
-  "agrees": 15,
+  "agrees": 16,
   "applied": false,
   "author": "muzu",
   "author_id": "17228",
@@ -598,6 +598,21 @@
   "name": "BiliPai",
   "summary": "原生、纯净、可扩展 —— 重新定义你的 B 站体验",
   "url": "https://github.com/jay3-yy/BiliPai"
+ },
+ {
+  "agrees": 15,
+  "applied": false,
+  "author": "Algernon",
+  "author_id": "14979",
+  "category": "system",
+  "created_at": "2026-11-30T00:03:03.398210Z",
+  "disagrees": 0,
+  "icon": "https://303562915.github.io/unicanta/icons/shizukuplus.png",
+  "id": 44,
+  "license": "Apache-2.0 license",
+  "name": "Shizuku+",
+  "summary": "Android17+建议下载标记为：🚀 This is a major release. 的预发布版本。\n\nShizukuPlus (Shizuku+) 是 Shizuku 的增强版，构建于 thedjchi/Shizuku 之上，带来易用性改进、向后移植的优化，以及独占的 Plus API。",
+  "url": "https://github.com/thejaustin/ShizukuPlus"
  },
  {
   "agrees": 15,
@@ -616,21 +631,6 @@
  },
  {
   "agrees": 14,
-  "applied": false,
-  "author": "Algernon",
-  "author_id": "14979",
-  "category": "system",
-  "created_at": "2026-11-30T00:03:03.398210Z",
-  "disagrees": 0,
-  "icon": "https://303562915.github.io/unicanta/icons/shizukuplus.png",
-  "id": 44,
-  "license": "Apache-2.0 license",
-  "name": "Shizuku+",
-  "summary": "Android17+建议下载标记为：🚀 This is a major release. 的预发布版本。\n\nShizukuPlus (Shizuku+) 是 Shizuku 的增强版，构建于 thedjchi/Shizuku 之上，带来易用性改进、向后移植的优化，以及独占的 Plus API。",
-  "url": "https://github.com/thejaustin/ShizukuPlus"
- },
- {
-  "agrees": 13,
   "applied": false,
   "author": "kk",
   "author_id": "14458",
@@ -666,7 +666,7 @@
   "author_id": "10543",
   "category": "privacy",
   "created_at": "2026-11-27T04:18:43.946806Z",
-  "disagrees": 1,
+  "disagrees": 2,
   "icon": "https://303562915.github.io/unicanta/icons/gkd.png",
   "id": 30,
   "license": "",
@@ -690,6 +690,21 @@
   "url": "https://github.com/SukiSU-Nova/SukiSU-Nova"
  },
  {
+  "agrees": 9,
+  "applied": false,
+  "author": "Algernon",
+  "author_id": "14979",
+  "category": "dev",
+  "created_at": "2026-11-27T08:32:10.529299Z",
+  "disagrees": 0,
+  "icon": "https://303562915.github.io/unicanta/icons/skyadb.png",
+  "id": 32,
+  "license": "GPL-3.0 license",
+  "name": "Sky ADB",
+  "summary": "Android 上的 adb 助手，可以很方便的管理安卓手机、平板、电视和盒子。支持AI控制。\n(替代甲壳虫ADB)",
+  "url": "https://github.com/sky22333/skyadb"
+ },
+ {
   "agrees": 8,
   "applied": false,
   "author": "我是你爹",
@@ -703,21 +718,6 @@
   "name": "ObtainX",
   "summary": "Obtainium的分支版本，直接从 GitHub、GitLab、F-Droid 这些源头跟踪更新。\n实用性比Obtainium好一点，可以对追踪的软件进行分组，使用起来更加方便。",
   "url": "https://github.com/bikram-agarwal/ObtainX"
- },
- {
-  "agrees": 8,
-  "applied": false,
-  "author": "Algernon",
-  "author_id": "14979",
-  "category": "dev",
-  "created_at": "2026-11-27T08:32:10.529299Z",
-  "disagrees": 0,
-  "icon": "https://303562915.github.io/unicanta/icons/skyadb.png",
-  "id": 32,
-  "license": "GPL-3.0 license",
-  "name": "Sky ADB",
-  "summary": "Android 上的 adb 助手，可以很方便的管理安卓手机、平板、电视和盒子。支持AI控制。\n(替代甲壳虫ADB)",
-  "url": "https://github.com/sky22333/skyadb"
  },
  {
   "agrees": 7,
@@ -739,6 +739,21 @@
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
+  "category": "connect",
+  "created_at": "2026-12-01T07:55:53.820903Z",
+  "disagrees": 1,
+  "icon": "https://303562915.github.io/unicanta/icons/breezy-weather.png",
+  "id": 51,
+  "license": "",
+  "name": "breezy-weather",
+  "summary": "Breezy Weather 是一款功能丰富的免费开源 Material 3 Expressive 天气应用，拥有经过深思熟虑的可视化，支持来自 50 多个天气来源的预报、观测、现播、空气质量、花粉、警报。",
+  "url": "https://github.com/breezy-weather/breezy-weather"
+ },
+ {
+  "agrees": 7,
+  "applied": false,
+  "author": "基米氖",
+  "author_id": "17198",
   "category": "system",
   "created_at": "2026-12-08T15:23:38.377021Z",
   "disagrees": 0,
@@ -751,21 +766,6 @@
  },
  {
   "agrees": 6,
-  "applied": false,
-  "author": "基米氖",
-  "author_id": "17198",
-  "category": "connect",
-  "created_at": "2026-12-01T07:55:53.820903Z",
-  "disagrees": 0,
-  "icon": "https://303562915.github.io/unicanta/icons/breezy-weather.png",
-  "id": 51,
-  "license": "",
-  "name": "breezy-weather",
-  "summary": "Breezy Weather 是一款功能丰富的免费开源 Material 3 Expressive 天气应用，拥有经过深思熟虑的可视化，支持来自 50 多个天气来源的预报、观测、现播、空气质量、花粉、警报。",
-  "url": "https://github.com/breezy-weather/breezy-weather"
- },
- {
-  "agrees": 5,
   "applied": false,
   "author": "#12149",
   "author_id": "12149",
