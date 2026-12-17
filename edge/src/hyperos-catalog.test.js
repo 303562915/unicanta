@@ -45,7 +45,11 @@ function fakeD1() {
   };
 }
 
-const deviceIndex = [{ device: "cupid", codename: "cupid", name: { zh: "小米 12", en: "Xiaomi 12" }, brand: ["Xiaomi"] }];
+const deviceIndex = [
+  { device: "cupid", codename: "cupid", name: { zh: "小米 12", en: "Xiaomi 12" }, brand: ["Xiaomi"] },
+  { device: "warsaw", codename: "warsaw", name: { zh: "REDMI K90 至尊版", en: "REDMI K90 Ultra" }, brand: ["REDMI"] },
+  { device: "warsaw_k100", codename: "warsaw", name: { zh: "REDMI K100", en: "REDMI K100" }, brand: ["REDMI"] },
+];
 const devIndex = { latest: 700, weeks: [{ week: 700, region: "cn", title: { zh: "公告" }, versions: "OS4.0.1.DEV", release: "2026-12-17", devices: ["cupid"] }] };
 const releaseDetail = { week: 700, region: "cn", title: { zh: "澎湃 OS Beta 公告" }, versions: "OS4.0.1.DEV", release: "2026-12-17", description: [{ zh: "更新说明" }], roms: [{ device: "cupid", name: { zh: "小米 12" }, version: "OS4.0.1.DEV", android: "16", recovery: "recovery.zip", fastboot: "" }] };
 const romIndex = [{ os: "OS4", count: 1, deviceCount: 1 }];
@@ -73,7 +77,8 @@ describe("HyperOS D1 catalog", () => {
     expect(DB.statements.filter((sql) => sql.startsWith("INSERT INTO hyperos_releases")).length).toBe(4);
     expect(DB.rows.releases.find((row) => row.releaseType === "stable")).toMatchObject({ updateVersion: "OS4.0.1.0.XMCCNXM", android: "16", recovery: "cupid.zip" });
     expect(DB.rows.releaseDevices.some((row) => row.codename === "cupid" && row.android === "16" && row.recovery === "recovery.zip")).toBe(true);
-    expect(DB.rows.devices[0]).toMatchObject({ codename: "cupid", brand: "Xiaomi" });
+    expect(DB.rows.devices.find((row) => row.codename === "cupid")).toMatchObject({ brand: "Xiaomi" });
+    expect(DB.rows.devices.find((row) => row.codename === "warsaw")).toMatchObject({ deviceName: "REDMI K100" });
     expect(DB.statements.filter((sql) => sql.startsWith("INSERT INTO hyperos_releases")).length).toBeGreaterThan(0);
     const repeated = await refreshHyperosCatalog({ DB }, { fetchImpl: vi.fn() });
     expect(repeated).toMatchObject({ ok: true, skipped: true, reason: "interval_guard" });

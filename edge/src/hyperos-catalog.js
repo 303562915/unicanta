@@ -29,14 +29,19 @@ async function fetchJson(url, fetchImpl) {
 }
 
 function deviceRows(devices) {
-  return (Array.isArray(devices) ? devices : []).flatMap((device) => {
-    if (!device || typeof device !== "object") return [];
+  const unique = new Map();
+  for (const device of Array.isArray(devices) ? devices : []) {
+    if (!device || typeof device !== "object") continue;
     const codename = String(device.codename || device.device || "").trim();
-    if (!codename) return [];
+    if (!codename) continue;
     const brand = Array.isArray(device.brand) ? device.brand.join("/") : String(device.brand || "");
-    return [{ codename: codename.slice(0, 100), deviceName: device.name?.zh || device.name?.en || codename,
-      brand, sourceUrl: `${HUB_API}/devices/${encodeURIComponent(codename)}.json` }];
-  });
+    // Hub aliases may share a codename (e.g. warsaw / warsaw_k100). D1 stores one canonical
+    // row per codename, and choosing the later alias keeps the current retail name discoverable.
+    unique.set(codename.slice(0, 100), { codename: codename.slice(0, 100),
+      deviceName: device.name?.zh || device.name?.en || codename, brand,
+      sourceUrl: `${HUB_API}/devices/${encodeURIComponent(codename)}.json` });
+  }
+  return [...unique.values()];
 }
 
 function releaseRows(index, devicesByCodename, detailByWeek) {
