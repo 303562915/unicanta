@@ -16,13 +16,13 @@ export async function onRequest({ request, env }) {
   if (!env.DB?.prepare) return json({ error: "not_ready" }, 503);
   try {
     const meta = await env.DB.prepare("SELECT loaded_at, release_count, device_count FROM hyperos_catalog_metadata WHERE source = 'miuier.com'").first();
-    if (!meta || Number(meta.release_count) <= 0) return json({ error: "not_ready" }, 503);
+    if (!meta || Number(meta.release_count) <= 0 || Number(meta.device_count) <= 0) return json({ error: "not_ready" }, 503);
     const [releases, devices, relationRows] = await Promise.all([
       env.DB.prepare("SELECT id,release_type AS releaseType,week,title,update_version AS updateVersion,release_date AS releaseDate,region,branch_name AS branchName,android,recovery,fastboot,source_url AS sourceUrl FROM hyperos_releases ORDER BY release_date DESC,week DESC,id DESC LIMIT 100").all(),
       env.DB.prepare("SELECT codename,device_name AS deviceName,brand,source_url AS sourceUrl FROM hyperos_devices ORDER BY brand,device_name").all(),
       env.DB.prepare("SELECT release_id,codename,device_name AS deviceName,android,recovery,fastboot FROM hyperos_release_devices").all(),
     ]);
-    if (!(releases.results || []).length) return json({ error: "not_ready" }, 503);
+    if (!(releases.results || []).length || !(devices.results || []).length) return json({ error: "not_ready" }, 503);
     const byRelease = new Map();
     for (const device of relationRows.results || []) {
       const items = byRelease.get(device.release_id) || [];

@@ -5,7 +5,9 @@ import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
 @Serializable
@@ -46,16 +48,19 @@ class HyperOSCatalogStore(
     private val client: HttpClient,
     private val baseUrl: String = EDGE_API_BASE_URL,
 ) {
-    suspend fun releases(): List<HyperOSRelease>? = read("type=releases", "hyperos.releases")
-    suspend fun devices(): List<HyperOSDevice>? = read("type=devices", "hyperos.devices")
+    suspend fun releases(): List<HyperOSRelease>? = read("type=releases", "hyperos.releases", HyperOSRelease.serializer())
+    suspend fun devices(): List<HyperOSDevice>? = read("type=devices", "hyperos.devices", HyperOSDevice.serializer())
 
-    private suspend inline fun <reified T> read(query: String, cacheKey: String): List<T>? {
+    private suspend fun <T> read(query: String, cacheKey: String, itemSerializer: KSerializer<T>): List<T>? {
         val cached = ScreenCache.get<List<T>>(cacheKey)
         val answer = runCatching {
             withTimeoutOrNull(12_000L) {
                 val response = client.get("${baseUrl.trimEnd('/')}/api/v1/hyperos-catalog?$query")
                 if (response.status.value !in 200..299) return@withTimeoutOrNull null
-                Json { ignoreUnknownKeys = true }.decodeFromString<HyperOSCatalogResponse<T>>(response.bodyAsText()).items
+                Json { ignoreUnknownKeys = true }.decodeFromString(
+                    HyperOSCatalogResponse.serializer(ListSerializer(itemSerializer)),
+                    response.bodyAsText(),
+                ).items
             }
         }.getOrNull()
         if (answer != null) ScreenCache.put(cacheKey, answer)
