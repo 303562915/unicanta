@@ -2,7 +2,7 @@ import { applyCommentEvents } from "./comment-events.js";
 import { identityBind, identityBindPublic, identityResolve, identityResolvePublic } from "./identity.js";
 import { identityCodeWrite } from "./identity-code.js";
 import { accountWrite } from "./account-write.js";
-import { airportWrite } from "./airport-write.js";
+import { airportWrite, readAirportTags } from "./airport-write.js";
 import { batteryHealth } from "./battery-health.js";
 import { commentWrite } from "./comment-write.js";
 import { deletionSyncWrite } from "./deletion-sync.js";
@@ -333,6 +333,7 @@ export default {
       || url.pathname === "/api/v1/crowd-airports"
       || url.pathname === "/api/v1/crowd-airport-pledges"
       || url.pathname === "/api/v1/airport-comments"
+      || url.pathname === "/api/v1/airport-tags"
     ) {
       const written = await airportWrite(request, env);
       if (written) return written;
@@ -417,6 +418,10 @@ export default {
     }
 
     if (url.pathname === "/api/v1/package-scores") return readPackageScores(request, env);
+    if (url.pathname === "/api/v1/airport-tags") {
+      const tags = await readAirportTags(request, env);
+      if (tags) return tags;
+    }
 
     const snapshotRoutes = new Map([
       ["/api/v1/plans", "plans"],

@@ -2491,6 +2491,13 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="af_group_period">Billing</string>
     <string name="af_group_price">Monthly price</string>
     <string name="af_group_traffic">Monthly traffic</string>
+    <string name="af_group_tags">Tag ranking</string>
+    <string name="af_tag_pure">Cleanliness</string>
+    <string name="af_tag_value">Value</string>
+    <string name="af_tag_cheap">Cheap</string>
+    <string name="af_tag_fast">Fast</string>
+    <string name="af_tag_backup">Backup</string>
+    <string name="af_tag_ai">AI ready</string>
     <string name="af_sort_votes">Most upvotes</string>
     <string name="af_sort_price">Lowest price</string>
     <string name="af_sort_traffic">Most traffic</string>

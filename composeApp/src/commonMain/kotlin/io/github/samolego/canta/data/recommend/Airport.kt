@@ -36,6 +36,10 @@ data class CommunityAirport(
     val myStars: Int = 0,
     /** 这条有没有订阅链接可取（链接本身不在列表里，要先投票或打分）。 */
     val hasSubscription: Boolean = false,
+    /** 多维标签票数：key 见 [AirportTags]（pure/value/cheap/fast/backup/ai）。 */
+    val tagVotes: Map<String, Int> = emptyMap(),
+    /** 当前身份投过哪些标签。 */
+    val myTags: Set<String> = emptySet(),
     /**
      * 过没过投票：true = 已进「机场推荐」，false = 还在「机场投票」的候选池里。
      *

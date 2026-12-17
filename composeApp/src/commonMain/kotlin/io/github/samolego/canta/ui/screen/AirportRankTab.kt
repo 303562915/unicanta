@@ -289,6 +289,17 @@ val txtUntitled = stringResource(Res.string.ar_untitled)
                     "traffic" -> compareByDescending<RankEntry> { it.trafficGb ?: 0 }
                         .thenByDescending { it.votes }
                     "name" -> compareBy { it.name.lowercase() }
+                    "tag" -> {
+                        val tag = filters.tag
+                        if (tag.isEmpty()) {
+                            compareByDescending<RankEntry> { it.votes }
+                                .thenBy { it.monthCny ?: Double.MAX_VALUE }
+                        } else {
+                            compareByDescending<RankEntry> { it.tagVotes[tag] ?: 0 }
+                                .thenByDescending { it.votes }
+                                .thenBy { it.monthCny ?: Double.MAX_VALUE }
+                        }
+                    }
                     else -> compareByDescending<RankEntry> { it.votes }
                         .thenBy { it.monthCny ?: Double.MAX_VALUE }
                 },
@@ -449,6 +460,7 @@ private data class RankEntry(val community: CommunityAirport?, val catalog: Cata
     val kindLabel: String? get() = community?.kindLabel?.takeIf { it != "机场" }
 
     val votes: Int get() = community?.votes ?: 0
+    val tagVotes: Map<String, Int> get() = community?.tagVotes.orEmpty()
 
     /** 社区那一行小字（星级、票数）；没有社区条目就是空串。 */
     val communityLine: String get() = community?.metaLine.orEmpty()

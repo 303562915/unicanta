@@ -41,6 +41,7 @@ const SUBSCRIPTION_PATH = "/api/v1/airport-subscriptions";
 const CROWD_PATH = "/api/v1/crowd-airports";
 const PLEDGE_PATH = "/api/v1/crowd-airport-pledges";
 const COMMENT_PATH = "/api/v1/airport-comments";
+const TAG_PATH = "/api/v1/airport-tags";
 
 // 路径 → 动作 + 限速桶。桶名沿用 Supabase 的 `private.throttle_write('<bucket>', max, 60)`。
 const ROUTES = new Map([
@@ -51,6 +52,7 @@ const ROUTES = new Map([
   [CROWD_PATH, { action: "crowd", bucket: "crowd_airport_add" }],
   [PLEDGE_PATH, { action: "pledge", bucket: "crowd_airport_pledge" }],
   [COMMENT_PATH, { action: "comment", bucket: "airport_comment_add" }],
+  [TAG_PATH, { action: "tag", bucket: "airport_tag" }],
 ]);
 
 // 额度照 Supabase 原函数：airport_add 6、airport_vote / airport_rate 40、crowd_airport_add 5、
@@ -66,6 +68,7 @@ const QUOTA = new Map([
   ["crowd_airport_add", 5],
   ["crowd_airport_pledge", 30],
   ["airport_comment_add", 20],
+  ["airport_tag", 60],
 ]);
 
 // 长度口径逐个对齐 Supabase 的 left()/CHECK：机场名 60、官网 400、订阅 600、介绍 400、署名 60；
@@ -413,6 +416,8 @@ const PARAM_ALIASES = {
   total: ["p_total"],
   details: ["p_details"],
   makeGroup: ["p_make_group"],
+  tag: ["p_tag"],
+  voted: ["p_voted"],
 };
 
 function normalizePayload(payload) {
@@ -497,6 +502,18 @@ function parseVotePayload(payload) {
   const agree = parseBool(payload.agree);
   if (agree === null) return { field: "agree" };
   return { value: { id, agree: agree !== false } };
+}
+
+const TAG_KEYS = new Set(["pure", "value", "cheap", "fast", "backup", "ai"]);
+
+function parseTagPayload(payload) {
+  const id = parseId(payload.id);
+  if (!id) return { field: "id" };
+  const tag = typeof payload.tag === "string" ? payload.tag.trim().toLowerCase() : "";
+  if (!TAG_KEYS.has(tag)) return { field: "tag" };
+  const voted = parseBool(payload.voted);
+  if (typeof voted !== "boolean") return { field: "voted" };
+  return { value: { id, tag, voted } };
 }
 
 function parseRatingPayload(payload) {
@@ -676,6 +693,89 @@ async function writeVote(env, identity, parsed, now) {
   }
 
   return reply({ agrees, disagrees, mine: parsed.agree, approved }, 200);
+}
+
+const TAG_INSERT_SQL = `INSERT OR IGNORE INTO airport_tag_votes (entry_id, voter, tag, created_at) VALUES (?, ?, ?, ?)`;
+const TAG_DELETE_SQL = `DELETE FROM airport_tag_votes WHERE entry_id = ? AND voter = ? AND tag = ?`;
+const TAG_COUNTS_SQL = `SELECT tag, count(*) AS n FROM airport_tag_votes WHERE entry_id = ? GROUP BY tag`;
+const TAG_MINE_SQL = `SELECT tag FROM airport_tag_votes WHERE entry_id = ? AND voter = ?`;
+
+async function writeTag(env, identity, parsed, now) {
+  const target = await findEntry(env, parsed.id);
+  if (!target) return literalReply("null");
+  if (parsed.voted) {
+    await env.DB.prepare(TAG_INSERT_SQL)
+      .bind(parsed.id, identity.userId, parsed.tag, canonicalUtc(now)).run();
+  } else {
+    await env.DB.prepare(TAG_DELETE_SQL).bind(parsed.id, identity.userId, parsed.tag).run();
+  }
+  const counts = await env.DB.prepare(TAG_COUNTS_SQL).bind(parsed.id).all();
+  const mine = await env.DB.prepare(TAG_MINE_SQL).bind(parsed.id, identity.userId).all();
+  const map = {};
+  for (const row of counts.results ?? []) map[String(row.tag)] = Number(row.n ?? 0);
+  return reply({
+    counts: map,
+    mine: (mine.results ?? []).map((row) => String(row.tag)),
+    voted: parsed.voted,
+  }, 200);
+}
+
+/** GET /api/v1/airport-tags：所有条目的标签票数；带 target 只取一条，带 token 时附上本人投过哪些。 */
+export async function readAirportTags(request, env) {
+  if (request.method !== "GET" && request.method !== "HEAD") return null;
+  if (!hasD1(env)) return reply({ error: "service_unavailable" }, 503);
+  const url = new URL(request.url);
+  const targetParam = url.searchParams.get("target");
+  let targetId = null;
+  if (targetParam !== null) {
+    targetId = parseId(targetParam);
+    if (!targetId) return reply({ error: "invalid_query" }, 400);
+  }
+  let identity = null;
+  try {
+    identity = await resolveIdentity(request, env);
+  } catch {
+    identity = null;
+  }
+  let countRows = [];
+  let mineRows = [];
+  try {
+    const stmt = targetId
+      ? env.DB.prepare(`SELECT entry_id, tag, count(*) AS n FROM airport_tag_votes WHERE entry_id = ? GROUP BY entry_id, tag`).bind(targetId)
+      : env.DB.prepare(`SELECT entry_id, tag, count(*) AS n FROM airport_tag_votes GROUP BY entry_id, tag`);
+    const result = await stmt.all();
+    countRows = result.results ?? [];
+  } catch {
+    countRows = [];
+  }
+  if (identity) {
+    try {
+      const stmt = targetId
+        ? env.DB.prepare(`SELECT entry_id, tag FROM airport_tag_votes WHERE voter = ? AND entry_id = ?`).bind(identity.userId, targetId)
+        : env.DB.prepare(`SELECT entry_id, tag FROM airport_tag_votes WHERE voter = ?`).bind(identity.userId);
+      const result = await stmt.all();
+      mineRows = result.results ?? [];
+    } catch {
+      mineRows = [];
+    }
+  }
+  const byId = new Map();
+  const itemOf = (id) => {
+    let item = byId.get(id);
+    if (!item) {
+      item = { id, counts: {}, mine: [] };
+      byId.set(id, item);
+    }
+    return item;
+  };
+  for (const row of countRows) {
+    itemOf(String(row.entry_id)).counts[String(row.tag)] = Number(row.n ?? 0);
+  }
+  for (const row of mineRows) {
+    itemOf(String(row.entry_id)).mine.push(String(row.tag));
+  }
+  if (targetId && !byId.has(targetId)) itemOf(targetId);
+  return reply({ items: [...byId.values()] }, 200);
 }
 
 /**
@@ -869,6 +969,7 @@ const PARSERS = new Map([
   ["crowd", parseCrowdPayload],
   ["pledge", parseIdPayload],
   ["comment", parseCommentPayload],
+  ["tag", parseTagPayload],
 ]);
 
 /**
@@ -936,6 +1037,7 @@ export async function airportWrite(request, env) {
     if (route.action === "subscription") return await readSubscription(env, identity, validated.value, now);
     if (route.action === "crowd") return await addCrowd(env, identity, validated.value, now);
     if (route.action === "pledge") return await addPledge(env, identity, validated.value, now);
+    if (route.action === "tag") return await writeTag(env, identity, validated.value, now);
     return await addAirportComment(env, identity, validated.value, now);
   } catch {
     return reply({ error: "write_failed" }, 503);

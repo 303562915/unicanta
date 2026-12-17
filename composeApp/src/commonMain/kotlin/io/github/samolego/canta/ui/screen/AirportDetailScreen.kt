@@ -51,6 +51,9 @@ import io.github.samolego.canta.data.community.inOrder
 import io.github.samolego.canta.data.community.withAnchorFirst
 import io.github.samolego.canta.data.community.threads
 import io.github.samolego.canta.data.community.updatedComment
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import io.github.samolego.canta.data.recommend.AirportTags
 import io.github.samolego.canta.data.imagebed.ImageBed
 import io.github.samolego.canta.data.recommend.AirportCatalog
 import io.github.samolego.canta.data.recommend.AirportListCache
@@ -381,6 +384,24 @@ fun AirportDetailScreen(
                         state.publish(updated)
                     }
                 }
+            }
+        }
+    }
+
+    val voteTag: (String) -> Unit = voteTag@{ tag ->
+        val repo = repository
+        val current = entry
+        if (repo == null || current == null || busy) return@voteTag
+        busy = true
+        scope.launch {
+            val fresh = repo.voteAirportTag(current.id, tag, tag !in current.myTags)
+            busy = false
+            if (fresh == null) {
+                platform.showMessage(txtVoteFailed.replace("%1\$s", repo.lastError ?: txtCheckNetwork))
+            } else {
+                val updated = current.copy(tagVotes = fresh.counts, myTags = fresh.mine)
+                entry = updated
+                state.publish(updated)
             }
         }
     }
@@ -970,6 +991,37 @@ fun AirportDetailScreen(
                                             text = stringResource(Res.string.ad_ratings, loaded.starsText, loaded.ratingCount),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = scheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    AirportTags.forEach { tag ->
+                                        val selected = tag.key in loaded.myTags
+                                        val count = loaded.tagVotes[tag.key] ?: 0
+                                        Text(
+                                            text = if (count > 0) {
+                                                "${stringResource(tag.labelRes)} $count"
+                                            } else {
+                                                stringResource(tag.labelRes)
+                                            },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                            color = if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(percent = 50))
+                                                .background(
+                                                    if (selected) scheme.primary else FlSurfaceLevel.Page.raised.colorOf(scheme),
+                                                )
+                                                .clickable(
+                                                    enabled = canAct && !busy,
+                                                    role = Role.Button,
+                                                ) { voteTag(tag.key) }
+                                                .padding(horizontal = 10.dp, vertical = 4.dp),
                                         )
                                     }
                                 }

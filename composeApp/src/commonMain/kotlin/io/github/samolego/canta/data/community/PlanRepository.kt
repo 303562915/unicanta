@@ -9,6 +9,7 @@ import io.github.samolego.canta.data.recommend.AirportDetail
 import io.github.samolego.canta.data.recommend.AirportListCache
 import io.github.samolego.canta.data.recommend.AirportRatingResult
 import io.github.samolego.canta.data.recommend.AirportSubscription
+import io.github.samolego.canta.data.recommend.AirportTagVoteResult
 import io.github.samolego.canta.data.recommend.AirportVoteResult
 import io.github.samolego.canta.data.recommend.ApkChannel
 import io.github.samolego.canta.data.recommend.AtomRelease
@@ -5505,6 +5506,75 @@ class PlanRepository(
      * 保持 `mine = null`、`myStars = 0`——那是「不知道」，不是「投了反对」。
      */
     suspend fun airports(viewer: String = ""): List<CommunityAirport>? {
+        val rows = airportsWithoutTags(viewer) ?: return null
+        val tags = airportTagVotes(viewer) ?: return rows
+        return rows.map { row ->
+            val voted = tags[row.id] ?: return@map row
+            row.copy(tagVotes = voted.counts, myTags = voted.mine)
+        }
+    }
+
+    /** 拉所有机场的标签票数；边缘没有这张表或请求失败就返回 null，调用方保持原列表。 */
+    suspend fun airportTagVotes(viewer: String = "", targetId: Long = 0L): Map<Long, AirportTagVoteResult>? {
+        val proof = callerToken()
+        val text = try {
+            withTimeoutOrNull(12_000L) {
+                val response = client.get(EDGE_API_BASE_URL + "/api/v1/airport-tags") {
+                    if (targetId > 0L) parameter("target", targetId)
+                    if (proof.isNotEmpty()) {
+                        header("Authorization", "Bearer $proof")
+                        header("X-Canta-Token", proof)
+                    }
+                }
+                if (response.status.isSuccess()) response.bodyAsText() else null
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        } ?: return null
+        return runCatching {
+            val root = json.parseToJsonElement(text).jsonObject
+            val items = root["items"]?.jsonArray ?: return null
+            items.mapNotNull { element ->
+                val o = element.jsonObject
+                val id = o["id"]?.jsonPrimitive?.longOrNull ?: return@mapNotNull null
+                val counts = o["counts"]?.jsonObject
+                    ?.mapValues { it.value.jsonPrimitive.intOrNull ?: 0 }
+                    .orEmpty()
+                val mine = o["mine"]?.jsonArray
+                    ?.mapNotNull { it.jsonPrimitive.contentOrNull }
+                    ?.toSet()
+                    .orEmpty()
+                id to AirportTagVoteResult(counts, mine)
+            }.toMap()
+        }.getOrNull()
+    }
+
+    /** 给机场的某个标签投票 / 撤票；返回服务端当前计数和本人投过的标签。 */
+    suspend fun voteAirportTag(airportId: Long, tag: String, voted: Boolean): AirportTagVoteResult? {
+        if (airportId <= 0L || tag.isBlank()) return null
+        val proof = callerToken()
+        val payload = buildJsonObject {
+            put("p_id", airportId.toString())
+            put("p_tag", tag)
+            put("p_voted", voted)
+        }.toString()
+        val text = edgeWrite.postJson("/api/v1/airport-tags", payload, proof) ?: return null
+        return runCatching {
+            val o = json.parseToJsonElement(text).jsonObject
+            val counts = o["counts"]?.jsonObject
+                ?.mapValues { it.value.jsonPrimitive.intOrNull ?: 0 }
+                .orEmpty()
+            val mine = o["mine"]?.jsonArray
+                ?.mapNotNull { it.jsonPrimitive.contentOrNull }
+                ?.toSet()
+                .orEmpty()
+            AirportTagVoteResult(counts, mine)
+        }.getOrNull()
+    }
+
+    private suspend fun airportsWithoutTags(viewer: String = ""): List<CommunityAirport>? {
         // 公开快照快源（开关 [AIRPORT_SNAPSHOT_READ_ENABLED] 打开）：本机 ScreenCache 上那份 →
         // CF 刷新 → 都拿不到才走原来的 `airport_entries`。
         //

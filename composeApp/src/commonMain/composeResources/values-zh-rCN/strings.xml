@@ -2427,6 +2427,13 @@
     <string name="af_group_period">周期</string>
     <string name="af_group_price">月价</string>
     <string name="af_group_traffic">月流量</string>
+    <string name="af_group_tags">标签排行</string>
+    <string name="af_tag_pure">纯净度</string>
+    <string name="af_tag_value">性价比</string>
+    <string name="af_tag_cheap">便宜</string>
+    <string name="af_tag_fast">速度快</string>
+    <string name="af_tag_backup">备用</string>
+    <string name="af_tag_ai">跑AI</string>
     <string name="af_sort_votes">点赞多</string>
     <string name="af_sort_price">月价低</string>
     <string name="af_sort_traffic">流量多</string>
