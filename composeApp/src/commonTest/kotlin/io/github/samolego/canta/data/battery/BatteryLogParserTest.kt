@@ -162,6 +162,10 @@ class BatteryLogParserTest {
             "DUMP OF SERVICE android.hardware.health.IHealth/default:",
             "cycle count: 1728",
             "Full charge: 3514000",
+            "Estimated battery capacity: 4400 mAh",
+            "Last learned battery capacity: 4350 mAh",
+            "Min learned battery capacity: 4300 mAh",
+            "Max learned battery capacity: 4500 mAh",
             "getHealthInfo -> HealthInfo{ batteryFullChargeDesignCapacityUah: 5000000 }",
         ).forEach(parser::feed)
         val row = parser.finish()
