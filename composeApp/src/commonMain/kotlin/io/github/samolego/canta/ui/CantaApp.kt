@@ -1745,55 +1745,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     },
                     onManageSharedPlan = { id -> navController.navigate(Screen.SharedPlanEdit.routeFor(id)) },
                     onDeleteSharedPlan = { id -> sharedPlanStore.delete(id) },
-                    onCreateSharedPlan = { navController.navigate(Screen.SharedPlanCreate.route) },
                     onSharePlan = { plan -> platform.openUrl("https://303562915.github.io/unicanta/#share/${plan.id}") },
-                )
-            }
-            backPreviewComposable(route = Screen.SharedPlanCreate.route) {
-                var createOwner by remember { mutableStateOf("") }
-                var createAuthor by remember { mutableStateOf("") }
-                var createModel by remember { mutableStateOf("") }
-                var createRom by remember { mutableStateOf("") }
-                LaunchedEffect(Unit) {
-                    val identity = DeviceIdentity.current(deps.settings)
-                    createOwner = identity.owner
-                    createAuthor = DeviceIdentity.displayName(deps.settings)
-                    val profile = handler.deviceProfile()
-                    createModel = profile.displayModel
-                    createRom = profile.rom
-                }
-                SharedPlanEditScreen(
-                    plan = null,
-                    store = sharedPlanStore,
-                    platform = platform,
-                    loadApps = { handler.loadApps() },
-                    loadIcons = { handler.loadIcons().toList().associate { (packageName, icon) -> packageName to icon } },
-                    pickImage = { platform.pickImage() },
-                    uploadCover = { bytes -> if (createOwner.isBlank()) null else sharedPlanStore.uploadCover(createOwner, bytes) },
-                    onBack = { navController.navigateUp() },
-                    onSavePlan = { _, title, summary, visibility, cover, apps ->
-                        if (createOwner.isBlank()) {
-                            false
-                        } else {
-                            val sourceApps = handler.loadApps().associateBy { it.packageName }
-                            val withIcons = handler.loadIcons().toList().associate { it.first to it.second }
-                            val selected = apps.mapNotNull { entry ->
-                                val source = sourceApps[entry.packageName] ?: return@mapNotNull null
-                                source.copy(icon = withIcons[entry.packageName] ?: source.icon)
-                            }
-                            sharedPlanStore.add(
-                                title = title,
-                                summary = summary,
-                                apps = selected,
-                                author = createAuthor,
-                                authorId = createOwner,
-                                model = createModel,
-                                rom = createRom,
-                                visibility = visibility,
-                                coverImage = cover,
-                            ) != null
-                        }
-                    },
                 )
             }
             backPreviewComposable(route = Screen.SharedPlanEdit.route) { entry ->
