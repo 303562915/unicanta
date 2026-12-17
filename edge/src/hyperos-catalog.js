@@ -144,8 +144,9 @@ export async function refreshHyperosCatalog(env = {}, options = {}) {
     const releaseRowsToWrite = [...new Map(releaseList.filter((row) => row.updateVersion).map((row) => [row.id, row])).values()].slice(0, MAX_ROM_ROWS + MAX_WEEKS_TO_FETCH);
     if (!releaseRowsToWrite.length || !devices.length) throw new Error("source_payload_empty_or_unrecognized");
     const latestWeekRow = releaseRows(devIndex, devicesByCodename, detailByWeek).find((row) => row.week === latestWeek);
-    const latestReleaseId = latestWeekRow?.id;
-    if (!latestReleaseId || !releaseRowsToWrite.some((row) => row.id === latestReleaseId)) throw new Error("latest_release_missing");
+    const hasLatestDevRelease = Boolean(latestWeekRow?.updateVersion)
+      && releaseRowsToWrite.some((row) => row.releaseType === "dev" && row.week === latestWeek);
+    if (!hasLatestDevRelease) throw new Error("latest_release_missing");
     if (releaseIndex.totalRoms > 0 && stableRows.length === 0) throw new Error("stable_release_catalog_unavailable");
     if (!releaseRowsToWrite.some((row) => row.releaseType === "stable")) throw new Error("stable_release_catalog_empty");
 

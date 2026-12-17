@@ -59,7 +59,7 @@ describe("HyperOS D1 catalog", () => {
     const DB = fakeD1();
     const result = await refreshHyperosCatalog({ DB }, { fetchImpl: fixtureFetch() });
     expect(result).toMatchObject({ ok: true, deviceCount: 1, releaseCount: 2 });
-    expect(DB.rows.releases.find((row) => row.releaseType === "dev")).toMatchObject({ updateVersion: "OS4.0.1.DEV", week: "700" });
+    expect(DB.rows.releases.find((row) => row.releaseType === "dev")).toMatchObject({ updateVersion: "OS4.0.1.DEV", week: "700", id: "dev:cn:700" });
     expect(DB.rows.releases.find((row) => row.releaseType === "stable")).toMatchObject({ updateVersion: "OS4.0.1.0.XMCCNXM", android: "16", recovery: "cupid.zip" });
     expect(DB.rows.releaseDevices.some((row) => row.codename === "cupid" && row.android === "16" && row.recovery === "recovery.zip")).toBe(true);
     expect(DB.rows.devices[0]).toMatchObject({ codename: "cupid", brand: "Xiaomi" });
