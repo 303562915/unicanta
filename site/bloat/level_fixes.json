@@ -1,6 +1,6 @@
 {
   "about": "Removal-level corrections for the package list, published here so a fix reaches every phone within a week without a release. Same shape as the bundled files/bloat_overrides.json: packages -> {removal, notes{lang}, source, issue}. source=maintainer means we wrote it after confirming on real hardware; source=community means it came in through the level-correction issue form and bloat-corrections.yml checked it. The app lays this file over the bundled table, so an entry here wins.",
-  "version": 28,
+  "version": 29,
   "updated": "2026-12-17",
   "packages": {
     "com.qualcomm.location": {
@@ -550,6 +550,15 @@
       "notes": {
         "zh": "ShizukuX：卸载不掉（REDMI K90 · HyperOS 4.0.7 · Android 17；社区上报 by #13459）",
         "en": "ShizukuX：卸载不掉（REDMI K90 · HyperOS 4.0.7 · Android 17；社区上报 by #13459）"
+      }
+    },
+    "com.baidu.location.hp": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "百度高精定位服务：com.android.internal.systemui.navbar.threebutton（Redmi K50 Pro · HyperOS 2.0.6 · Android 14；社区上报 by 呵！呵呵）",
+        "en": "百度高精定位服务：com.android.internal.systemui.navbar.threebutton（Redmi K50 Pro · HyperOS 2.0.6 · Android 14；社区上报 by 呵！呵呵）"
       }
     }
   }
