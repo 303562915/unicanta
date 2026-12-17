@@ -171,8 +171,12 @@ export async function refreshHyperosCatalog(env = {}, options = {}) {
     return { ok: true, loadedAt: now, releaseCount: releaseRowsToWrite.length, deviceCount: devices.length };
   } catch (error) {
     const message = String(error?.message || error).slice(0, 240);
+    console.warn(JSON.stringify({ task: "hyperos_catalog_refresh", ok: false, error: message }));
     if (db?.prepare && db?.batch) {
-      await db.batch([db.prepare("INSERT INTO hyperos_catalog_metadata (source,loaded_at,release_count,device_count,last_error) VALUES ('miuier.com',? ,1,1,?) ON CONFLICT(source) DO UPDATE SET last_error='failed'").bind(new Date().toISOString(), message)]).catch(() => {});
+      const previous = await db.prepare("SELECT release_count, device_count FROM hyperos_catalog_metadata WHERE source = 'miuier.com'").first().catch(() => null);
+      const releaseCount = Math.max(1, Number(previous?.release_count) || 0);
+      const deviceCount = Math.max(1, Number(previous?.device_count) || 0);
+      await db.batch([db.prepare("INSERT INTO hyperos_catalog_metadata (source,loaded_at,release_count,device_count,last_error) VALUES ('miuier.com',?,?,?,?) ON CONFLICT(source) DO UPDATE SET last_error='failed'").bind(new Date().toISOString(), releaseCount, deviceCount, message)]).catch(() => {});
     }
     return { ok: false, error: message };
   }

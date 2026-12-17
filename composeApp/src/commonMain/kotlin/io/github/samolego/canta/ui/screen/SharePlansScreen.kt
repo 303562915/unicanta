@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.align
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.filled.Add
@@ -184,6 +184,7 @@ fun SharePlanSection(
     }
 
     Box(modifier = modifier.fillMaxSize()) {
+        val fabModifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 22.dp)
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 18.dp),
@@ -265,7 +266,7 @@ fun SharePlanSection(
         }
         FloatingActionButton(
             onClick = onCreatePlan,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 22.dp),
+            modifier = fabModifier,
             containerColor = MaterialTheme.colorScheme.primaryContainer,
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         ) {

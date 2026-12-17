@@ -277,7 +277,7 @@ fun SharedPlanEditScreen(
                         }
                     }) {
                         Icon(Icons.Default.Add, null)
-                        Text(stringResource(Res.string.share_add_app) + " (${apps.size})")
+                        Text(stringResource(Res.string.share_add_app))
                     }
                     IconButton(onClick = { linkOpen = !linkOpen }) { Icon(Icons.Default.Link, contentDescription = stringResource(Res.string.share_add_link)) }
                 }
@@ -291,8 +291,7 @@ fun SharedPlanEditScreen(
                     )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(Res.string.share_apps_n, apps.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(stringResource(Res.string.share_picked_n, apps.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                    Text(stringResource(Res.string.share_apps_count, apps.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (loading) CircularProgressIndicator()
             }

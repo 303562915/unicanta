@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -50,7 +51,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -93,6 +96,7 @@ import io.github.samolego.canta.generated.resources.share_tab_apps
 import io.github.samolego.canta.generated.resources.share_tab_comments
 import io.github.samolego.canta.generated.resources.share_tab_likes
 import io.github.samolego.canta.ui.component.shortStamp
+import io.github.samolego.canta.ui.component.PostImageCache
 import io.github.samolego.canta.ui.fl.FlGlyphIcon
 import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
@@ -181,6 +185,12 @@ fun SharedPlanDetailScreen(
 
     // 关注的是**分享者**（`/api/v1/follow` 的 p_target 是身份号）：自己分享的那份没有可关注对象，
     // 身份读不出来时也不显示按钮 —— 显示一个点了没反应的「关注」比没有更糟。
+    var coverBitmap by remember(planId) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(plan?.coverImage) {
+        val address = plan?.coverImage.orEmpty()
+        coverBitmap = if (address.startsWith("http://") || address.startsWith("https://")) PostImageCache.load(address) else null
+    }
+
     LaunchedEffect(planId, voter, plan?.authorId) {
         val target = plan?.authorId.orEmpty()
         followTarget = if (target.isEmpty() || voter.isEmpty() || target == voter) "" else target
@@ -310,6 +320,7 @@ fun SharedPlanDetailScreen(
                 item(key = "detail-head") {
                     SharedPlanHeader(
                         plan = current,
+                        coverBitmap = coverBitmap,
                         commentCount = if (commentsLoaded) comments.size else current.comments,
                         busy = voting,
                         canVote = voter.isNotEmpty() && !current.mine,
@@ -432,6 +443,7 @@ fun SharedPlanDetailScreen(
 @Composable
 private fun SharedPlanHeader(
     plan: SharedPlan,
+    coverBitmap: ImageBitmap?,
     /** 评论数：评论列表拉到之后以实际列表为准（见 [SharedPlanDetailScreen] 的 `commentsLoaded`）。 */
     commentCount: Int,
     busy: Boolean,
@@ -464,11 +476,20 @@ private fun SharedPlanHeader(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.Top) {
-            SharePlanIconCollage(
-                apps = plan.apps.take(9),
-                fallback = stringResource(Res.string.share_icon_fallback),
-                cell = 30.dp,
-            )
+            if (coverBitmap != null) {
+                Image(
+                    bitmap = coverBitmap,
+                    contentDescription = null,
+                    modifier = Modifier.size(112.dp).clip(RoundedCornerShape(16.dp)),
+                    contentScale = ContentScale.Crop,
+                )
+            } else {
+                SharePlanIconCollage(
+                    apps = plan.apps.take(9),
+                    fallback = stringResource(Res.string.share_icon_fallback),
+                    cell = 30.dp,
+                )
+            }
             Spacer(Modifier.size(14.dp))
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
@@ -638,6 +659,9 @@ private fun SharedPlanAppRow(app: SharedPlanApp, onOpen: () -> Unit) {
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (app.note.isNotBlank()) {
+                    Text(app.note, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                }
                 // 来源：安装器包名 → 人认得的名字。参考设计每一行都有一行「来源 xxx」。
                 val sourceLabel = installerLabel(app.source)
                 if (sourceLabel.isNotBlank()) {
