@@ -1,6 +1,6 @@
 {
  "source": "catalog",
- "updatedAt": "2026-12-16T14:38:56.577Z",
+ "updatedAt": "2026-12-17T10:06:19.421Z",
  "count": 73,
  "entries": [
   {
@@ -625,7 +625,7 @@
   {
    "name": "大机场 Big Airport",
    "slug": "bigairport",
-   "trafficGb": 1024,
+   "trafficGb": 1000,
    "speed": "",
    "devices": "",
    "price": 4.99,
@@ -633,7 +633,31 @@
    "icon": "https://303562915.github.io/unicanta/airports/icons/bigairport.png",
    "plans": [
     {
-     "name": "1024GB 套餐",
+     "name": "【一点点流量订阅】B组",
+     "trafficGb": 1000,
+     "speed": "",
+     "devices": "",
+     "price": 4.99,
+     "period": "month"
+    },
+    {
+     "name": "【有点多流量订阅】B组",
+     "trafficGb": 2000,
+     "speed": "",
+     "devices": "",
+     "price": 6.99,
+     "period": "month"
+    },
+    {
+     "name": "【亿点点流量订阅】B组",
+     "trafficGb": 4000,
+     "speed": "",
+     "devices": "",
+     "price": 9.99,
+     "period": "month"
+    },
+    {
+     "name": "【一点点流量订阅】C组",
      "trafficGb": 1024,
      "speed": "",
      "devices": "",
@@ -641,15 +665,15 @@
      "period": "month"
     },
     {
-     "name": "2048GB 套餐",
+     "name": "【有点多流量订阅】C组",
      "trafficGb": 2048,
      "speed": "",
      "devices": "",
-     "price": 1024,
+     "price": 6.99,
      "period": "month"
     },
     {
-     "name": "4096GB 套餐",
+     "name": "【亿点点流量订阅】C组",
      "trafficGb": 4096,
      "speed": "",
      "devices": "",
@@ -1303,7 +1327,7 @@
    "slug": "guga",
    "trafficGb": 180,
    "speed": "3000 Mbps",
-   "devices": "不限设备",
+   "devices": "5 台",
    "price": 168,
    "period": "year",
    "icon": "https://303562915.github.io/unicanta/airports/icons/guga.png",
@@ -1312,7 +1336,7 @@
      "name": "Basic-基础套餐(特惠) · 168 GiB/月",
      "trafficGb": 180,
      "speed": "3000 Mbps",
-     "devices": "不限设备",
+     "devices": "5 台",
      "price": 168,
      "period": "year"
     },
@@ -3685,13 +3709,46 @@
   {
    "name": "WestData 西部数据",
    "slug": "westdata",
-   "trafficGb": 150,
-   "speed": "",
+   "trafficGb": 215,
+   "speed": "500 Mbps",
    "devices": "",
-   "price": 105,
-   "period": "quarter",
+   "price": 20,
+   "period": "month",
    "icon": "https://303562915.github.io/unicanta/airports/icons/westdata.png",
-   "plans": [],
+   "plans": [
+    {
+     "name": "PASS SILVER",
+     "trafficGb": 215,
+     "speed": "500 Mbps",
+     "devices": "",
+     "price": 20,
+     "period": "month"
+    },
+    {
+     "name": "PASS PLATINUM",
+     "trafficGb": 430,
+     "speed": "500 Mbps",
+     "devices": "",
+     "price": 40,
+     "period": "month"
+    },
+    {
+     "name": "PASS DIAMOND",
+     "trafficGb": 644,
+     "speed": "1000 Mbps",
+     "devices": "",
+     "price": 60,
+     "period": "month"
+    },
+    {
+     "name": "PASS ULTIMATE",
+     "trafficGb": 859,
+     "speed": "2000 Mbps",
+     "devices": "",
+     "price": 80,
+     "period": "month"
+    }
+   ],
    "promo": null,
    "signupUrl": "https://st2.hosbb.com/#/register?code=4M6hOujT"
   },
@@ -4086,8 +4143,8 @@
    "name": "最萌的云",
    "slug": "zuimengdeyun",
    "trafficGb": 100,
-   "speed": "",
-   "devices": "",
+   "speed": "100 Mbps",
+   "devices": "不限设备",
    "price": 10,
    "period": "month",
    "icon": "https://303562915.github.io/unicanta/airports/icons/zuimengdeyun.png",
@@ -4095,64 +4152,64 @@
     {
      "name": "小杯",
      "trafficGb": 100,
-     "speed": "",
-     "devices": "",
+     "speed": "100 Mbps",
+     "devices": "不限设备",
      "price": 10,
      "period": "month"
     },
     {
      "name": "中杯",
      "trafficGb": 225,
-     "speed": "",
-     "devices": "",
+     "speed": "200 Mbps",
+     "devices": "不限设备",
      "price": 20,
      "period": "month"
     },
     {
      "name": "大杯",
      "trafficGb": 500,
-     "speed": "",
-     "devices": "",
+     "speed": "500 Mbps",
+     "devices": "不限设备",
      "price": 39.99,
      "period": "month"
     },
     {
      "name": "超大杯",
      "trafficGb": 1100,
-     "speed": "",
-     "devices": "",
+     "speed": "1000Mbps",
+     "devices": "不限设备",
      "price": 79.99,
      "period": "month"
     },
     {
      "name": "全家桶",
      "trafficGb": 2250,
-     "speed": "",
-     "devices": "",
+     "speed": "无限速",
+     "devices": "不限设备",
      "price": 150,
      "period": "month"
     },
     {
      "name": "不限时流量-A",
      "trafficGb": 300,
-     "speed": "",
-     "devices": "",
+     "speed": "100 Mbps",
+     "devices": "不限设备",
      "price": 66.66,
      "period": "once"
     },
     {
      "name": "不限时流量-X",
      "trafficGb": 500,
-     "speed": "",
-     "devices": "",
+     "speed": "500 Mbps",
+     "devices": "不限设备",
      "price": 100,
      "period": "once"
     },
     {
      "name": "不限时流量-Z",
      "trafficGb": 1024,
-     "speed": "",
-     "devices": "",
+     "speed": "1000Mbps",
+     "devices": "不限设备",
      "price": 200,
      "period": "once"
     }
