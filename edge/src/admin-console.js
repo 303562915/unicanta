@@ -1,0 +1,757 @@
+// Cloudflare 边缘版管理后台（Pages Functions 的 `/api/v1/admin/*` 共用实现）。
+//
+// 原来的 site/admin.html 直连 Supabase REST/RPC（admin_* 共 9 个函数）。Supabase 数据面 402 后
+// 控制台整体不可用。这里在 D1（`env.DB`）上重建管理操作：
+//
+//   check / users / user-detail / bans / ban / unban / stats / content / content-moderate
+//
+// 鉴权：每次请求都验管理员 token。token 只以 `SHA-256(token)` 的形式参与比较：
+//   * 候选摘要来自 `env.ADMIN_TOKEN_SHA256`（逗号/空白分隔的 64 位小写 hex）与 D1 `admin_credential`
+//     表（未吊销的行）——两处都只放摘要，不放明文；
+//   * 一次加载全部候选后，对每个候选做逐字符异或累积，长度固定、不提前 return；
+//   * 没有配置任何摘要时 fail-closed 返回 503 `admin_not_configured`，绝不使用默认值；
+//   * 限速复用 `write_throttle`（固定 60 秒窗口）：`admin_api` 240 次/分钟/IP，失败 `admin_auth_fail`
+//     10 次/分钟/IP；IP 先用 SHA-256 摘要再当 key，不把原始 IP 落库；
+//   * 本文件没有任何 console.* 调用，响应里也不回显 token、digest 或 SQL 错误文本。
+//
+// 未覆盖（D1 没有对应表，无法在边缘重建）：
+//   * `admin_groups` / `admin_messages` / `admin_remove_message`：聊天域（conversations / messages）
+//     没搬到 D1，见 edge/COVERAGE.md 第 1 节；控制台里明确标为不可用；
+//   * token 明文、设备键明文：D1 只有 HMAC 指纹与设备键前 16 位（identity_credential_fingerprint /
+//     identity_public_device）；用户详情只展示指纹前缀与设备键前 16 位；
+//   * 旧 admin_ban 的「硬删 canta_users + 移出群聊」：D1 版保留 principal 以便审计与解封，
+//     封禁靠 identity_ban + identity_ban_fingerprint（identity.js 的 bind/resolve 会拒绝）。
+
+const MAX_BODY_BYTES = 16 * 1024;
+const MIN_TOKEN_LENGTH = 8;
+const MAX_TOKEN_LENGTH = 512;
+const MAX_SEARCH_LENGTH = 80;
+const MAX_REASON_LENGTH = 200;
+const MAX_LIMIT = 200;
+const CONTENT_LIMIT_MAX = 100;
+const MAX_OFFSET = 100000;
+const STATS_CAP = 10000;
+const WINDOW_SECONDS = 60;
+const API_LIMIT_PER_MINUTE = 240;
+const AUTH_FAIL_LIMIT_PER_MINUTE = 10;
+
+const BASE_HEADERS = {
+  "Cache-Control": "no-store",
+  "Content-Type": "application/json; charset=utf-8",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "no-referrer",
+};
+
+const ACTIONS = new Set([
+  "check",
+  "users",
+  "user-detail",
+  "bans",
+  "ban",
+  "unban",
+  "stats",
+  "content",
+  "content-moderate",
+]);
+
+const CONTENT_DOMAINS = new Set(["comments", "posts", "post_comments", "plans", "shared_plan_comments"]);
+
+// ---------------------------------------------------------------- D1 SQL
+
+const THROTTLE_SQL = `
+  INSERT INTO write_throttle (bucket, key, window_start, count)
+  VALUES (?, ?, ?, 1)
+  ON CONFLICT(bucket, key) DO UPDATE SET
+    count = CASE WHEN write_throttle.window_start = excluded.window_start
+                 THEN write_throttle.count + 1 ELSE 1 END,
+    window_start = excluded.window_start
+  RETURNING count
+`;
+
+const ADMIN_HASHES_SQL = `
+  SELECT token_sha256 FROM admin_credential WHERE revoked_at IS NULL LIMIT 200
+`;
+
+const USERS_SQL = `
+  SELECT u.user_id AS id,
+         u.display_name AS name,
+         coalesce(p.model, '') AS model,
+         coalesce(p.codename, '') AS codename,
+         coalesce(m.ip_region, '') AS ip_region,
+         u.created_at AS created_at,
+         u.last_seen_at AS last_seen_at,
+         CASE WHEN b.user_id IS NOT NULL THEN 1 ELSE 0 END AS banned
+    FROM identity_principal u
+    LEFT JOIN identity_profile p ON p.user_id = u.user_id
+    LEFT JOIN identity_device_meta m ON m.user_id = u.user_id
+    LEFT JOIN identity_ban b ON b.user_id = u.user_id
+   WHERE ? = ''
+      OR u.display_name LIKE ? ESCAPE '\\'
+      OR u.user_id = ?
+      OR u.user_id LIKE ? ESCAPE '\\'
+   ORDER BY length(u.user_id) DESC, u.user_id DESC
+   LIMIT ? OFFSET ?
+`;
+
+const USER_DETAIL_SQL = `
+  SELECT u.user_id AS id,
+         u.display_name AS name,
+         coalesce(p.model, '') AS model,
+         coalesce(p.codename, '') AS codename,
+         coalesce(m.ip_region, '') AS ip_region,
+         coalesce(m.rom, '') AS rom,
+         coalesce(m.rom_version, 0) AS rom_version,
+         coalesce(e.bio, '') AS bio,
+         coalesce(e.has_avatar, 0) AS has_avatar,
+         coalesce(d.android_id, '') AS android_id,
+         coalesce(d.device_key_short, '') AS device_key_short,
+         u.created_at AS created_at,
+         u.last_seen_at AS last_seen_at,
+         CASE WHEN b.user_id IS NOT NULL THEN 1 ELSE 0 END AS banned
+    FROM identity_principal u
+    LEFT JOIN identity_profile p ON p.user_id = u.user_id
+    LEFT JOIN identity_device_meta m ON m.user_id = u.user_id
+    LEFT JOIN identity_profile_extra e ON e.user_id = u.user_id
+    LEFT JOIN identity_public_device d ON d.user_id = u.user_id
+    LEFT JOIN identity_ban b ON b.user_id = u.user_id
+   WHERE u.user_id = ?
+`;
+
+const USER_CREDENTIALS_SQL = `
+  SELECT kind, substr(fingerprint, 1, 12) AS fingerprint_short, created_at, last_seen_at
+    FROM identity_credential_fingerprint
+   WHERE user_id = ?
+   ORDER BY kind, created_at
+   LIMIT 100
+`;
+
+const USER_FP_BAN_COUNT_SQL = `
+  SELECT count(*) AS n
+    FROM identity_ban_fingerprint f
+    JOIN identity_credential_fingerprint c ON c.fingerprint = f.fingerprint
+   WHERE c.user_id = ?
+`;
+
+const PRINCIPAL_EXISTS_SQL = `SELECT user_id FROM identity_principal WHERE user_id = ?`;
+const USER_FINGERPRINT_COUNT_SQL = `
+  SELECT count(*) AS n FROM identity_credential_fingerprint
+   WHERE user_id = ? AND kind IN ('token', 'device_key')
+`;
+const BAN_UPSERT_SQL = `
+  INSERT INTO identity_ban (user_id, reason, created_at)
+  VALUES (?, ?, ?)
+  ON CONFLICT(user_id) DO UPDATE SET reason = excluded.reason
+`;
+const FP_BAN_UPSERT_SQL = `
+  INSERT INTO identity_ban_fingerprint (fingerprint, kind, reason, created_at)
+  SELECT fingerprint,
+         CASE kind WHEN 'token' THEN 'token' ELSE 'device' END,
+         ?, ?
+    FROM identity_credential_fingerprint
+   WHERE user_id = ? AND kind IN ('token', 'device_key')
+  ON CONFLICT(fingerprint) DO UPDATE SET reason = excluded.reason
+`;
+const USER_BANS_SQL = `
+  SELECT b.user_id, b.reason, b.created_at, coalesce(p.display_name, '') AS name
+    FROM identity_ban b
+    LEFT JOIN identity_principal p ON p.user_id = b.user_id
+   ORDER BY b.created_at DESC
+   LIMIT 500
+`;
+const FP_BANS_SQL = `
+  SELECT f.fingerprint, f.kind, f.reason, f.created_at,
+         coalesce(c.user_id, '') AS user_id,
+         coalesce(p.display_name, '') AS name
+    FROM identity_ban_fingerprint f
+    LEFT JOIN identity_credential_fingerprint c ON c.fingerprint = f.fingerprint
+    LEFT JOIN identity_principal p ON p.user_id = c.user_id
+   ORDER BY f.created_at DESC
+   LIMIT 500
+`;
+const AUDIT_SQL = `
+  INSERT INTO admin_audit_log (action, domain, target_id, detail, created_at)
+  VALUES (?, ?, ?, ?, ?)
+`;
+
+const CONTENT_SQL = {
+  comments: `
+    SELECT id, source, kind, target, author, author_id, device_model, body, created_at, hidden
+      FROM (
+        SELECT id, 'local' AS source, kind, target, author, author_id, device_model, body, created_at,
+               CASE WHEN deleted_at IS NULL THEN 0 ELSE 1 END AS hidden,
+               body || ' ' || author || ' ' || target AS search_text
+          FROM comments
+        UNION ALL
+        SELECT source_id AS id, 'shadow' AS source, kind, target, author, author_id,
+               device_model, body, created_at,
+               CASE WHEN deleted_at IS NOT NULL OR EXISTS (
+                 SELECT 1 FROM comment_hidden_overlay o
+                  WHERE o.source_system = 'supabase' AND o.source_id = community_comments_shadow.source_id
+               ) THEN 1 ELSE 0 END AS hidden,
+               body || ' ' || author || ' ' || target AS search_text
+          FROM community_comments_shadow
+         WHERE source_system = 'supabase'
+      )
+     WHERE ? = '' OR id = ? OR search_text LIKE ? ESCAPE '\\'
+     ORDER BY created_at DESC, id DESC
+     LIMIT ? OFFSET ?
+  `,
+  posts: `
+    SELECT id, source, title, body, author, author_id, created_at, hidden
+      FROM (
+        SELECT id, 'local' AS source, title, body, author, author_id, created_at,
+               CASE WHEN EXISTS (
+                 SELECT 1 FROM content_deletions d WHERE d.kind = 'post' AND d.id = community_posts.id
+               ) THEN 1 ELSE 0 END AS hidden,
+               title || ' ' || body || ' ' || author AS search_text
+          FROM community_posts
+        UNION ALL
+        SELECT id, 'supabase' AS source, title, body, author, author_id, created_at,
+               CASE WHEN EXISTS (
+                 SELECT 1 FROM content_deletions d WHERE d.kind = 'post' AND d.id = posts_snapshot.id
+               ) THEN 1 ELSE 0 END AS hidden,
+               title || ' ' || body || ' ' || author AS search_text
+          FROM posts_snapshot
+      )
+     WHERE ? = '' OR id = ? OR search_text LIKE ? ESCAPE '\\'
+     ORDER BY created_at DESC, id DESC
+     LIMIT ? OFFSET ?
+  `,
+  post_comments: `
+    SELECT id, source, post_id, body, author, author_id, created_at, hidden
+      FROM (
+        SELECT id, 'local' AS source, post_id, body, author, author_id, created_at,
+               CASE WHEN EXISTS (
+                 SELECT 1 FROM content_deletions d WHERE d.kind = 'post_comment' AND d.id = post_comments.id
+               ) THEN 1 ELSE 0 END AS hidden,
+               body || ' ' || author AS search_text
+          FROM post_comments
+        UNION ALL
+        SELECT id, 'supabase' AS source, post_id, body, author, author_id, created_at,
+               CASE WHEN EXISTS (
+                 SELECT 1 FROM content_deletions d WHERE d.kind = 'post_comment' AND d.id = post_comments_snapshot.id
+               ) THEN 1 ELSE 0 END AS hidden,
+               body || ' ' || author AS search_text
+          FROM post_comments_snapshot
+      )
+     WHERE ? = '' OR id = ? OR search_text LIKE ? ESCAPE '\\'
+     ORDER BY created_at DESC, id DESC
+     LIMIT ? OFFSET ?
+  `,
+  plans: `
+    SELECT id, source, title, body, author, author_id, model, created_at, hidden
+      FROM (
+        SELECT id, 'local' AS source, title, note AS body, owner AS author, owner AS author_id,
+               model, created_at,
+               CASE WHEN EXISTS (
+                 SELECT 1 FROM content_deletions d WHERE d.kind = 'plan' AND d.id = plans.id
+               ) THEN 1 ELSE 0 END AS hidden,
+               title || ' ' || note || ' ' || owner AS search_text
+          FROM plans
+        UNION ALL
+        SELECT id, 'supabase' AS source, title, note AS body, owner_name AS author, owner AS author_id,
+               model, created_at,
+               CASE WHEN EXISTS (
+                 SELECT 1 FROM content_deletions d WHERE d.kind = 'plan' AND d.id = plans_snapshot.id
+               ) THEN 1 ELSE 0 END AS hidden,
+               title || ' ' || note || ' ' || owner_name AS search_text
+          FROM plans_snapshot
+      )
+     WHERE ? = '' OR id = ? OR search_text LIKE ? ESCAPE '\\'
+     ORDER BY created_at DESC, id DESC
+     LIMIT ? OFFSET ?
+  `,
+  shared_plan_comments: `
+    SELECT id, 'local' AS source, plan_id, body, author, author_id, model, created_at, hidden
+      FROM shared_plan_comments
+     WHERE ? = '' OR id = ? OR (body || ' ' || author) LIKE ? ESCAPE '\\'
+     ORDER BY created_at DESC, id DESC
+     LIMIT ? OFFSET ?
+  `,
+};
+
+const STATS_TABLES = [
+  ["users", "identity_principal"],
+  ["credentials", "identity_credential_fingerprint"],
+  ["bans", "identity_ban"],
+  ["fingerprint_bans", "identity_ban_fingerprint"],
+  ["comments_local", "comments"],
+  ["comments_shadow", "community_comments_shadow"],
+  ["posts_local", "community_posts"],
+  ["post_comments_local", "post_comments"],
+  ["plans_local", "plans"],
+  ["shared_plans", "shared_plans"],
+  ["shared_plan_comments", "shared_plan_comments"],
+  ["battery_reports", "battery_reports"],
+  ["update_reports", "update_reports"],
+  ["crash_reports", "crash_reports"],
+  ["tweak_reports", "tweak_reports"],
+  ["operation_failures", "operation_failures"],
+];
+
+// ---------------------------------------------------------------- helpers
+
+function json(value, status = 200, headers = {}) {
+  return new Response(JSON.stringify(value), {
+    status,
+    headers: { ...BASE_HEADERS, ...headers },
+  });
+}
+
+function hasD1(env) {
+  return Boolean(env) && typeof env.DB?.prepare === "function" && typeof env.DB?.batch === "function";
+}
+
+function canonicalUtc(now = Date.now()) {
+  const iso = new Date(now).toISOString();
+  return `${iso.slice(0, 19)}${iso.slice(19, 23)}000Z`;
+}
+
+function toHex(buffer) {
+  const bytes = new Uint8Array(buffer);
+  let out = "";
+  for (const byte of bytes) out += byte.toString(16).padStart(2, "0");
+  return out;
+}
+
+async function sha256Hex(value) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(value)));
+  return toHex(digest);
+}
+
+/** 固定长度摘要的常数时间比较（累积异或，不提前 return）。 */
+function digestMatches(digest, candidates) {
+  let accumulator = 0;
+  for (const candidate of candidates) {
+    if (typeof candidate !== "string" || candidate.length !== 64) continue;
+    let diff = 0;
+    for (let i = 0; i < 64; i += 1) {
+      diff |= digest.charCodeAt(i) ^ candidate.charCodeAt(i);
+    }
+    accumulator |= diff === 0 ? 1 : 0;
+  }
+  return accumulator === 1;
+}
+
+async function readJsonBody(request) {
+  const declared = Number(request.headers.get("content-length") || 0);
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) return { tooLarge: true };
+  const text = await request.text();
+  if (text.length > MAX_BODY_BYTES) return { tooLarge: true };
+  if (text.trim() === "") return { value: {} };
+  try {
+    const value = JSON.parse(text);
+    if (value === null || typeof value !== "object" || Array.isArray(value)) return { invalid: true };
+    return { value };
+  } catch {
+    return { invalid: true };
+  }
+}
+
+function tokenFromRequest(request, payload) {
+  const headerToken = request.headers.get("x-admin-token");
+  if (typeof headerToken === "string" && headerToken.trim() !== "") return headerToken.trim();
+  const authorization = request.headers.get("authorization");
+  if (typeof authorization === "string") {
+    const match = /^Bearer\s+(.+)$/i.exec(authorization.trim());
+    if (match) return match[1].trim();
+  }
+  const bodyToken = payload?.p_admin_token ?? payload?.token;
+  if (typeof bodyToken === "string") return bodyToken.trim();
+  return "";
+}
+
+async function ipKey(request) {
+  const direct = request.headers.get("cf-connecting-ip");
+  const forwarded = request.headers.get("x-forwarded-for");
+  const raw = (direct || (forwarded ? forwarded.split(",")[0] : "") || "unknown").trim();
+  const digest = await sha256Hex(`admin-ip:${raw}`);
+  return digest.slice(0, 32);
+}
+
+async function hitThrottle(env, bucket, key, limit) {
+  const windowStart = Math.floor(Date.now() / 1000 / WINDOW_SECONDS) * WINDOW_SECONDS;
+  const row = await env.DB.prepare(THROTTLE_SQL).bind(bucket, key, windowStart).first();
+  return Number(row?.count ?? 0) <= limit;
+}
+
+async function loadCredentialHashes(env) {
+  const hashes = new Set();
+  const configured = typeof env?.ADMIN_TOKEN_SHA256 === "string" ? env.ADMIN_TOKEN_SHA256 : "";
+  for (const part of configured.split(/[\s,]+/)) {
+    const hash = part.trim().toLowerCase();
+    if (/^[0-9a-f]{64}$/.test(hash)) hashes.add(hash);
+  }
+  try {
+    const result = await env.DB.prepare(ADMIN_HASHES_SQL).all();
+    for (const row of result.results ?? []) {
+      const hash = String(row.token_sha256 ?? "").toLowerCase();
+      if (/^[0-9a-f]{64}$/.test(hash)) hashes.add(hash);
+    }
+  } catch {
+    // admin_credential 还没建（0069 未应用）时仍可用环境摘要；两处都没有则 fail-closed。
+  }
+  return [...hashes];
+}
+
+async function verifyAdminToken(token, hashes) {
+  if (typeof token !== "string") return false;
+  if (token.length < MIN_TOKEN_LENGTH || token.length > MAX_TOKEN_LENGTH) return false;
+  const digest = await sha256Hex(token);
+  return digestMatches(digest, hashes);
+}
+
+function parseUserId(value) {
+  if (typeof value === "number" && Number.isSafeInteger(value) && value > 0) return String(value);
+  if (typeof value === "string" && /^[1-9][0-9]{0,19}$/.test(value.trim())) return value.trim();
+  return null;
+}
+
+function parseId(value) {
+  if (typeof value === "number" && Number.isSafeInteger(value) && value > 0) return String(value);
+  if (typeof value === "string" && /^[1-9][0-9]{0,19}$/.test(value.trim())) return value.trim();
+  return null;
+}
+
+function clampInt(value, fallback, min, max) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return fallback;
+  return Math.min(max, Math.max(min, Math.trunc(number)));
+}
+
+function cleanSearch(value) {
+  return String(value ?? "").trim().slice(0, MAX_SEARCH_LENGTH);
+}
+
+function escapeLike(value) {
+  return value.replace(/[\\%_]/g, (char) => `\\${char}`);
+}
+
+function parseHidden(value) {
+  if (value === true || value === 1 || value === "1" || value === "true") return true;
+  if (value === false || value === 0 || value === "0" || value === "false") return false;
+  return null;
+}
+
+async function audit(env, action, domain, targetId, detail = "", now = canonicalUtc()) {
+  try {
+    await env.DB.prepare(AUDIT_SQL)
+      .bind(action, domain, String(targetId).slice(0, 80), String(detail).slice(0, 300), now)
+      .run();
+  } catch {
+    // 审计写入失败不改变已完成的管理动作结果。
+  }
+}
+
+// ---------------------------------------------------------------- actions
+
+async function listUsers(env, payload) {
+  const q = cleanSearch(payload.p_search ?? payload.search ?? payload.q);
+  const like = `%${escapeLike(q)}%`;
+  const prefix = `${escapeLike(q)}%`;
+  const limit = clampInt(payload.p_limit ?? payload.limit, 50, 1, MAX_LIMIT);
+  const offset = clampInt(payload.p_offset ?? payload.offset, 0, 0, MAX_OFFSET);
+  const result = await env.DB.prepare(USERS_SQL).bind(q, like, q, prefix, limit, offset).all();
+  const rows = (result.results ?? []).map((row) => ({
+    id: String(row.id),
+    name: row.name ?? "",
+    model: row.model ?? "",
+    codename: row.codename ?? "",
+    ip_region: row.ip_region ?? "",
+    created_at: row.created_at ?? "",
+    last_seen_at: row.last_seen_at ?? "",
+    banned: Boolean(row.banned),
+  }));
+  return json(rows);
+}
+
+async function userDetail(env, payload) {
+  const userId = parseUserId(payload.p_user_id ?? payload.user_id ?? payload.id);
+  if (!userId) return json({ error: "invalid_user_id" }, 400);
+  const row = await env.DB.prepare(USER_DETAIL_SQL).bind(userId).first();
+  if (!row) return json({});
+  const credentials = await env.DB.prepare(USER_CREDENTIALS_SQL).bind(userId).all();
+  const fpBans = await env.DB.prepare(USER_FP_BAN_COUNT_SQL).bind(userId).first();
+  const deviceKeyShort = String(row.device_key_short ?? "");
+  return json({
+    id: String(row.id),
+    name: row.name ?? "",
+    model: row.model ?? "",
+    codename: row.codename ?? "",
+    ip_region: row.ip_region ?? "",
+    rom: row.rom ?? "",
+    rom_version: Number(row.rom_version ?? 0),
+    bio: row.bio ?? "",
+    has_avatar: Boolean(row.has_avatar),
+    android_id: row.android_id ?? "",
+    device_keys: deviceKeyShort ? [deviceKeyShort] : [],
+    groups: [],
+    credentials: (credentials.results ?? []).map((entry) => ({
+      kind: entry.kind,
+      fingerprint_short: entry.fingerprint_short,
+      created_at: entry.created_at,
+      last_seen_at: entry.last_seen_at,
+    })),
+    banned: Boolean(row.banned) || Number(fpBans?.n ?? 0) > 0,
+    created_at: row.created_at ?? "",
+    last_seen_at: row.last_seen_at ?? "",
+  });
+}
+
+async function listBans(env) {
+  const userBans = await env.DB.prepare(USER_BANS_SQL).all();
+  const fpBans = await env.DB.prepare(FP_BANS_SQL).all();
+  const entries = [];
+  for (const row of userBans.results ?? []) {
+    entries.push({
+      id: `user:${row.user_id}`,
+      kind: "user",
+      user_id: String(row.user_id),
+      name: row.name ?? "",
+      reason: row.reason ?? "",
+      created_at: row.created_at ?? "",
+      token: "",
+      device_key: "",
+      fingerprint_short: "",
+    });
+  }
+  for (const row of fpBans.results ?? []) {
+    entries.push({
+      id: `fp:${row.fingerprint}`,
+      kind: row.kind === "device" ? "device" : "token",
+      user_id: row.user_id ?? "",
+      name: row.name ?? "",
+      reason: row.reason ?? "",
+      created_at: row.created_at ?? "",
+      token: "",
+      device_key: "",
+      fingerprint_short: String(row.fingerprint).slice(0, 12),
+    });
+  }
+  entries.sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  return json(entries.slice(0, 1000));
+}
+
+async function banUser(env, payload) {
+  const userId = parseUserId(payload.p_user_id ?? payload.user_id);
+  if (!userId) return json({ error: "invalid_user_id" }, 400);
+  const reason = String(payload.p_reason ?? payload.reason ?? "").trim().slice(0, MAX_REASON_LENGTH);
+  const principal = await env.DB.prepare(PRINCIPAL_EXISTS_SQL).bind(userId).first();
+  if (!principal) return json({ banned: false, reason: "user not found" });
+  const fingerprintCount = await env.DB.prepare(USER_FINGERPRINT_COUNT_SQL).bind(userId).first();
+  const now = new Date().toISOString();
+  const auditNow = canonicalUtc();
+  await env.DB.batch([
+    env.DB.prepare(BAN_UPSERT_SQL).bind(userId, reason, now),
+    env.DB.prepare(FP_BAN_UPSERT_SQL).bind(reason, now, userId),
+    env.DB.prepare(AUDIT_SQL).bind("ban", "users", userId, reason, auditNow),
+  ]);
+  return json({ banned: true, user_id: userId, fingerprints: Number(fingerprintCount?.n ?? 0) });
+}
+
+async function unban(env, payload) {
+  const raw = payload.p_ban_id ?? payload.ban_id ?? payload.id;
+  const value = typeof raw === "number" ? String(raw) : typeof raw === "string" ? raw.trim() : "";
+  if (value === "") return json({ error: "invalid_ban_id" }, 400);
+  const now = canonicalUtc();
+  if (value.startsWith("fp:")) {
+    const fingerprint = value.slice(3).toLowerCase();
+    if (!/^[0-9a-f]{64}$/.test(fingerprint)) return json({ error: "invalid_ban_id" }, 400);
+    const result = await env.DB.batch([
+      env.DB.prepare("DELETE FROM identity_ban_fingerprint WHERE fingerprint = ?").bind(fingerprint),
+      env.DB.prepare(AUDIT_SQL).bind("unban", "bans", fingerprint.slice(0, 12), "", now),
+    ]);
+    return json(Number(result[0]?.meta?.changes ?? 0) > 0);
+  }
+  const userId = parseUserId(value.startsWith("user:") ? value.slice(5) : value);
+  if (!userId) return json({ error: "invalid_ban_id" }, 400);
+  const result = await env.DB.batch([
+    env.DB.prepare("DELETE FROM identity_ban WHERE user_id = ?").bind(userId),
+    env.DB.prepare(
+      `DELETE FROM identity_ban_fingerprint WHERE fingerprint IN (
+         SELECT fingerprint FROM identity_credential_fingerprint
+          WHERE user_id = ? AND kind IN ('token', 'device_key')
+       )`,
+    ).bind(userId),
+    env.DB.prepare(AUDIT_SQL).bind("unban", "users", userId, "", now),
+  ]);
+  const changed = Number(result[0]?.meta?.changes ?? 0) + Number(result[1]?.meta?.changes ?? 0);
+  return json(changed > 0);
+}
+
+async function stats(env) {
+  const tables = {};
+  for (const [name, table] of STATS_TABLES) {
+    try {
+      const row = await env.DB.prepare(`SELECT count(*) AS n FROM (SELECT 1 FROM ${table} LIMIT ?)`)
+        .bind(STATS_CAP)
+        .first();
+      tables[name] = Number(row?.n ?? 0);
+    } catch {
+      tables[name] = null;
+    }
+  }
+  return json({
+    generated_at: new Date().toISOString(),
+    cap: STATS_CAP,
+    tables,
+    uncovered: ["admin_groups", "admin_messages", "admin_remove_message"],
+  });
+}
+
+async function listContent(env, payload) {
+  const domain = String(payload.domain ?? payload.p_domain ?? "").trim();
+  if (!CONTENT_DOMAINS.has(domain)) return json({ error: "invalid_domain" }, 400);
+  const q = cleanSearch(payload.q ?? payload.p_search);
+  const like = `%${escapeLike(q)}%`;
+  const limit = clampInt(payload.limit ?? payload.p_limit, 50, 1, CONTENT_LIMIT_MAX);
+  const offset = clampInt(payload.offset ?? payload.p_offset, 0, 0, 10000);
+  const result = await env.DB.prepare(CONTENT_SQL[domain]).bind(q, q, like, limit, offset).all();
+  const rows = (result.results ?? []).map((row) => ({ ...row, hidden: Boolean(row.hidden) }));
+  return json(rows);
+}
+
+async function moderateContent(env, payload) {
+  const domain = String(payload.domain ?? payload.p_domain ?? "").trim();
+  if (!CONTENT_DOMAINS.has(domain)) return json({ error: "invalid_domain" }, 400);
+  const id = parseId(payload.id ?? payload.p_content_id);
+  if (!id) return json({ error: "invalid_id" }, 400);
+  const hidden = parseHidden(payload.hidden ?? payload.p_hidden);
+  if (hidden === null) return json({ error: "invalid_hidden" }, 400);
+  const now = canonicalUtc();
+
+  if (domain === "comments") {
+    const local = await env.DB.prepare("SELECT id FROM comments WHERE id = ?").bind(id).first();
+    if (local) {
+      await env.DB.prepare("UPDATE comments SET deleted_at = ? WHERE id = ?").bind(hidden ? now : null, id).run();
+    } else {
+      const shadow = await env.DB.prepare(
+        "SELECT source_id FROM community_comments_shadow WHERE source_id = ? AND source_system = 'supabase'",
+      ).bind(id).first();
+      if (!shadow) return json({ error: "not_found" }, 404);
+      if (hidden) {
+        await env.DB.prepare(
+          `INSERT INTO comment_hidden_overlay (source_system, source_id, owner_id, created_at)
+           VALUES ('supabase', ?, 'admin', ?)
+           ON CONFLICT(source_system, source_id) DO NOTHING`,
+        ).bind(id, now).run();
+      } else {
+        await env.DB.prepare(
+          "DELETE FROM comment_hidden_overlay WHERE source_system = 'supabase' AND source_id = ?",
+        ).bind(id).run();
+      }
+    }
+  } else if (domain === "posts" || domain === "post_comments" || domain === "plans") {
+    const kind = domain === "posts" ? "post" : domain === "plans" ? "plan" : "post_comment";
+    const exists = domain === "posts"
+      ? await env.DB.prepare(
+        "SELECT id FROM community_posts WHERE id = ? UNION ALL SELECT id FROM posts_snapshot WHERE id = ? LIMIT 1",
+      ).bind(id, id).first()
+      : domain === "plans"
+        ? await env.DB.prepare(
+          "SELECT id FROM plans WHERE id = ? UNION ALL SELECT id FROM plans_snapshot WHERE id = ? LIMIT 1",
+        ).bind(id, id).first()
+        : await env.DB.prepare(
+          `SELECT id FROM post_comments WHERE id = ?
+           UNION ALL SELECT id FROM post_comments_snapshot WHERE id = ? LIMIT 1`,
+        ).bind(id, id).first();
+    if (!exists) return json({ error: "not_found" }, 404);
+    if (hidden) {
+      await env.DB.prepare(
+        `INSERT INTO content_deletions (kind, id, author_id, created_at)
+         VALUES (?, ?, 'admin', ?)
+         ON CONFLICT(kind, id) DO NOTHING`,
+      ).bind(kind, id, now).run();
+    } else {
+      await env.DB.prepare("DELETE FROM content_deletions WHERE kind = ? AND id = ?").bind(kind, id).run();
+    }
+  } else {
+    const result = await env.DB.prepare("UPDATE shared_plan_comments SET hidden = ? WHERE id = ?")
+      .bind(hidden ? 1 : 0, id)
+      .run();
+    if (Number(result?.meta?.changes ?? 0) === 0) return json({ error: "not_found" }, 404);
+  }
+
+  await audit(env, hidden ? "hide" : "restore", domain, id, "", now);
+  return json({ ok: true, domain, id, hidden });
+}
+
+async function dispatch(env, action, payload) {
+  switch (action) {
+    case "check":
+      return json(true);
+    case "users":
+      return listUsers(env, payload);
+    case "user-detail":
+      return userDetail(env, payload);
+    case "bans":
+      return listBans(env);
+    case "ban":
+      return banUser(env, payload);
+    case "unban":
+      return unban(env, payload);
+    case "stats":
+      return stats(env);
+    case "content":
+      return listContent(env, payload);
+    case "content-moderate":
+      return moderateContent(env, payload);
+    default:
+      return json({ error: "not_found" }, 404);
+  }
+}
+
+/**
+ * 管理员接口总入口。`action` 是 `/api/v1/admin/<action>` 的最后一段。
+ */
+export async function adminConsole(request, env, action) {
+  if (request.method !== "POST") {
+    return json({ error: "method_not_allowed" }, 405, { Allow: "POST" });
+  }
+  if (typeof action !== "string" || !ACTIONS.has(action)) {
+    return json({ error: "not_found" }, 404);
+  }
+  if (!hasD1(env)) return json({ error: "service_unavailable" }, 503);
+
+  const parsed = await readJsonBody(request);
+  if (parsed.tooLarge) return json({ error: "payload_too_large" }, 413);
+  if (parsed.invalid) return json({ error: "invalid_json" }, 400);
+  const payload = parsed.value ?? {};
+
+  let ipDigest;
+  try {
+    ipDigest = await ipKey(request);
+  } catch {
+    return json({ error: "service_unavailable" }, 503);
+  }
+
+  try {
+    const withinBudget = await hitThrottle(env, "admin_api", ipDigest, API_LIMIT_PER_MINUTE);
+    if (!withinBudget) return json({ error: "rate_limited" }, 429, { "Retry-After": String(WINDOW_SECONDS) });
+  } catch {
+    return json({ error: "service_unavailable" }, 503);
+  }
+
+  const hashes = await loadCredentialHashes(env);
+  if (hashes.length === 0) return json({ error: "admin_not_configured" }, 503);
+
+  const token = tokenFromRequest(request, payload);
+  const allowed = await verifyAdminToken(token, hashes);
+  if (!allowed) {
+    let overLimit = false;
+    try {
+      overLimit = !(await hitThrottle(env, "admin_auth_fail", ipDigest, AUTH_FAIL_LIMIT_PER_MINUTE));
+    } catch {
+      overLimit = false;
+    }
+    return overLimit
+      ? json({ error: "rate_limited" }, 429, { "Retry-After": String(WINDOW_SECONDS) })
+      : json({ error: "unauthorized" }, 401);
+  }
+
+  try {
+    return await dispatch(env, action, payload);
+  } catch {
+    return json({ error: "internal_error" }, 500);
+  }
+}

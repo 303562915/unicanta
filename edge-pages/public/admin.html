@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
+<meta name="referrer" content="no-referrer">
+<title>UniCanta 运营面板</title>
+<style>
+  :root{
+    --bg:#f4f5f7; --card:#fff; --line:#e3e5e8; --text:#1f2329; --muted:#8a8f98;
+    --accent:#2f6fed; --accent-2:#eaf1ff; --danger:#e5484d; --danger-2:#fdecec;
+    --ok:#18a058; --warn:#f0a020;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    background:var(--bg);color:var(--text);font-size:14px;line-height:1.5}
+  .wrap{max-width:920px;margin:0 auto;padding:16px}
+  h1{font-size:20px;margin:0}
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+  .muted{color:var(--muted)}
+  .btn{border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:8px;
+    padding:7px 12px;font-size:13px;cursor:pointer}
+  .btn:hover{border-color:var(--accent)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn.danger{background:var(--danger);border-color:var(--danger);color:#fff}
+  .btn.ghost{background:transparent}
+  .btn.sm{padding:4px 9px;font-size:12px}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  input,select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:14px;
+    background:#fff;color:var(--text)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+  .tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+  .tab{padding:7px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);
+    cursor:pointer;font-size:14px}
+  .tab.active{background:var(--accent);border-color:var(--accent);color:#fff}
+  .row{display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .row:last-child{border-bottom:none}
+  .grow{flex:1;min-width:0}
+  .badge{display:inline-block;padding:1px 7px;border-radius:6px;font-size:11px;font-weight:600}
+  .badge.removed,.badge.banned{background:var(--danger-2);color:var(--danger)}
+  .badge.live{background:var(--accent-2);color:var(--accent)}
+  .msg-body{white-space:pre-wrap;word-break:break-word;color:#3a3f47}
+  .toolbar{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;color:var(--muted);word-break:break-all}
+  .login{max-width:380px;margin:12vh auto 0}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1f2329;color:#fff;
+    padding:9px 16px;border-radius:8px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:99}
+  .toast.show{opacity:1}
+  .empty{text-align:center;color:var(--muted);padding:28px 0}
+  .kv{font-size:13px;margin:3px 0}
+  .kv b{color:#3a3f47;font-weight:600}
+  .note{font-size:12px;color:var(--muted);background:#fafbfc;border:1px dashed var(--line);border-radius:8px;padding:8px 10px;margin-top:8px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  td,th{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left}
+  th{color:var(--muted);font-weight:600}
+  a{color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="loginView" class="login card" style="display:none">
+    <h1 style="margin-bottom:6px">UniCanta 运营面板</h1>
+    <p class="muted" style="margin-top:0">输入管理 token 进入（边缘版）</p>
+    <input id="tokenInput" type="password" placeholder="管理 token" autocomplete="off">
+    <div style="height:10px"></div>
+    <button class="btn primary" style="width:100%" id="loginBtn">进入</button>
+    <p class="muted" id="loginErr" style="margin-bottom:0;color:var(--danger)"></p>
+  </div>
+
+  <div id="appView" style="display:none">
+    <header>
+      <h1>UniCanta 运营面板</h1>
+      <div style="display:flex;gap:8px">
+        <button class="btn ghost" id="refreshBtn">刷新</button>
+        <button class="btn" id="logoutBtn">退出</button>
+      </div>
+    </header>
+
+    <div class="tabs">
+      <div class="tab active" data-tab="overview">概览</div>
+      <div class="tab" data-tab="users">用户</div>
+      <div class="tab" data-tab="bans">封禁</div>
+      <div class="tab" data-tab="content">内容审核</div>
+    </div>
+
+    <div id="tab-overview">
+      <div class="card">
+        <div id="statsBox"><div class="empty">加载中…</div></div>
+        <div class="note">
+          边缘版覆盖：用户搜索/详情、封禁/解封、内容审核（评论/帖子/回帖/方案/分享方案评论）、统计。<br>
+          未覆盖：群列表、群消息查看、撤/恢复群消息（聊天域未迁入 D1）；用户详情不显示 token/设备键明文（D1 只存 HMAC 指纹与设备键前 16 位）。
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-users" style="display:none">
+      <div class="toolbar">
+        <input id="userSearch" placeholder="搜索名字 / #id" style="flex:1">
+        <button class="btn primary" id="searchUsersBtn">搜索</button>
+      </div>
+      <div id="usersList"></div>
+      <div id="userDetail"></div>
+    </div>
+
+    <div id="tab-bans" style="display:none">
+      <div id="bansList"></div>
+    </div>
+
+    <div id="tab-content" style="display:none">
+      <div class="toolbar">
+        <select id="contentDomain" style="width:auto;min-width:180px">
+          <option value="comments">评论</option>
+          <option value="posts">帖子</option>
+          <option value="post_comments">帖子回帖</option>
+          <option value="plans">方案</option>
+          <option value="shared_plan_comments">分享方案评论</option>
+        </select>
+        <input id="contentSearch" placeholder="搜索正文 / 作者 / id" style="flex:1">
+        <button class="btn primary" id="loadContentBtn">搜索</button>
+      </div>
+      <div id="contentList"></div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const API = '/api/v1/admin/';
+const TOKEN_KEY = 'canta_admin_token_v2';
+let token = sessionStorage.getItem(TOKEN_KEY) || '';
+let currentTab = 'overview';
+
+const $ = id => document.getElementById(id);
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2200); }
+function esc(s){ return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function fmtTime(iso){ if(!iso) return ''; try{ return new Date(iso).toLocaleString('zh-CN',{hour12:false}); }catch(e){ return iso; } }
+function clearToken(){ token=''; sessionStorage.removeItem(TOKEN_KEY); }
+
+async function post(action, args){
+  const res = await fetch(API + action, {
+    method:'POST',
+    headers: Object.assign({'Content-Type':'application/json'}, token ? {'X-Admin-Token': token} : {}),
+    body: JSON.stringify(args || {}),
+    cache: 'no-store',
+    credentials: 'omit'
+  });
+  if(res.status === 401){ clearToken(); showLogin(); throw new Error('登录已失效'); }
+  const text = await res.text();
+  let data = null;
+  try{ data = text ? JSON.parse(text) : null; }catch(e){ throw new Error('响应格式错误'); }
+  if(!res.ok){
+    const code = data && data.error ? data.error : ('HTTP ' + res.status);
+    throw new Error(code === 'rate_limited' ? '请求过于频繁，请稍后再试' : code);
+  }
+  return data;
+}
+
+async function doLogin(){
+  const t = $('tokenInput').value.trim();
+  $('loginErr').textContent = '';
+  if(!t){ $('loginErr').textContent = '请输入 token'; return; }
+  const old = token; token = '';
+  try{
+    const res = await fetch(API + 'check', {
+      method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({token:t}),
+      cache:'no-store', credentials:'omit'
+    });
+    if(res.ok && (await res.json()) === true){
+      token = t; sessionStorage.setItem(TOKEN_KEY, t); showApp();
+    } else {
+      token = old;
+      $('loginErr').textContent = res.status === 429 ? '请求过于频繁，请稍后再试' : (res.status === 503 ? '管理员凭据尚未配置' : 'token 无效');
+    }
+  }catch(e){ token = old; $('loginErr').textContent = '网络错误'; }
+}
+
+function showLogin(){ $('loginView').style.display='block'; $('appView').style.display='none'; }
+function showApp(){ $('loginView').style.display='none'; $('appView').style.display='block'; switchTab('overview'); }
+
+function switchTab(tab){
+  currentTab = tab;
+  document.querySelectorAll('.tab').forEach(el => el.classList.toggle('active', el.dataset.tab===tab));
+  ['overview','users','bans','content'].forEach(name => { $('tab-'+name).style.display = name===tab ? 'block':'none'; });
+  if(tab==='overview') loadStats();
+  if(tab==='users') searchUsers();
+  if(tab==='bans') loadBans();
+  if(tab==='content') loadContent();
+}
+
+async function loadStats(){
+  const box = $('statsBox');
+  box.innerHTML = '<div class="empty">加载中…</div>';
+  try{
+    const s = await post('stats', {});
+    const rows = Object.entries(s.tables || {}).map(([k,v]) =>
+      `<tr><td>${esc(k)}</td><td>${v === null ? '<span class="muted">不可用</span>' : esc(v)}</td></tr>`).join('');
+    box.innerHTML = `<div class="muted" style="margin-bottom:8px">统计上限每表 ${esc(s.cap)} 行 · ${esc(fmtTime(s.generated_at))}</div>
+      <table><thead><tr><th>表</th><th>行数</th></tr></thead><tbody>${rows}</tbody></table>`;
+  }catch(e){ box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+
+async function searchUsers(){
+  const q = $('userSearch').value.trim();
+  const box = $('usersList'); $('userDetail').innerHTML='';
+  box.innerHTML = '<div class="empty">加载中…</div>';
+  try{
+    const users = await post('users', { p_search: q, p_limit: 50, p_offset: 0 });
+    if(!users.length){ box.innerHTML = '<div class="empty">没有匹配用户</div>'; return; }
+    box.innerHTML = '';
+    users.forEach(u => {
+      const row = document.createElement('div'); row.className='row';
+      const banned = u.banned ? '<span class="badge banned">已封</span>' : '';
+      row.innerHTML = `
+        <div class="grow">
+          <div><b>#${esc(u.id)}</b> ${esc(u.name)} ${banned} <span class="muted">· ${esc(u.model||'')} ${esc(u.codename||'')}</span></div>
+          <div class="mono">上次在线 ${esc(fmtTime(u.last_seen_at))} · ${esc(u.ip_region||'')}</div>
+        </div>
+        <button class="btn sm" data-uid="${esc(u.id)}">详情</button>`;
+      row.querySelector('button').addEventListener('click', ()=>showUserDetail(u.id));
+      box.appendChild(row);
+    });
+  }catch(e){ box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+
+async function showUserDetail(uid){
+  const box = $('userDetail');
+  try{
+    const u = await post('user-detail', { p_user_id: uid });
+    if(!u || !u.id){ box.innerHTML = '<div class="empty">未找到用户</div>'; return; }
+    const keys = (u.device_keys||[]).map(k=>`<div class="mono">${esc(k)}</div>`).join('');
+    const creds = (u.credentials||[]).map(c=>`<div class="mono">${esc(c.kind)} · ${esc(c.fingerprint_short)}…</div>`).join('');
+    const banned = u.banned ? '<span class="badge banned">已封</span>' : '';
+    box.innerHTML = `<div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h1 style="font-size:16px">#${esc(u.id)} ${esc(u.name)} ${banned}</h1>
+        <button class="btn danger sm" id="banUserBtn" data-uid="${esc(u.id)}" data-name="${esc(u.name||u.id)}">封号</button>
+      </div>
+      <div class="kv"><b>机型</b> ${esc(u.model||'')} ${esc(u.codename||'')} ${esc(u.rom||'')}</div>
+      <div class="kv"><b>地区</b> ${esc(u.ip_region||'')}</div>
+      <div class="kv"><b>注册</b> ${esc(fmtTime(u.created_at))} · <b>在线</b> ${esc(fmtTime(u.last_seen_at))}</div>
+      <div class="kv"><b>设备键前 16 位</b> ${keys||'<span class="muted">无</span>'}</div>
+      <div class="kv"><b>凭据指纹前缀</b> ${creds||'<span class="muted">无</span>'}</div>
+      <div class="kv"><b>签名</b> ${esc(u.bio||'')}</div>
+      <div class="kv"><b>所在群</b> <span class="muted">聊天域未迁入 D1</span></div>
+    </div>`;
+    $('banUserBtn').addEventListener('click', async ()=>{
+      const btn = $('banUserBtn');
+      if(!confirm(`封掉 ${btn.dataset.name}（#${btn.dataset.uid}）？会拉黑用户与 D1 已记录的 token/设备指纹。`)) return;
+      const reason = prompt('封禁原因（可空）','');
+      try{ const r = await post('ban', { p_user_id: btn.dataset.uid, p_reason: reason||'' }); toast(r.banned?'已封号':(r.reason||'未封')); showUserDetail(btn.dataset.uid); }
+      catch(err){ toast(err.message); }
+    });
+  }catch(e){ box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+
+async function loadBans(){
+  const box = $('bansList');
+  box.innerHTML = '<div class="empty">加载中…</div>';
+  try{
+    const bans = await post('bans', {});
+    if(!bans.length){ box.innerHTML = '<div class="empty">暂无封禁</div>'; return; }
+    box.innerHTML = '';
+    bans.forEach(b => {
+      const row = document.createElement('div'); row.className='row';
+      const who = (b.name || b.user_id) ? `${esc(b.name||'')} <span class="mono">#${esc(b.user_id||'')}</span>` : '<span class="muted">(身份未记录)</span>';
+      const detail = b.kind === 'user'
+        ? '<span class="badge removed">用户封禁</span>'
+        : `<span class="badge removed">${b.kind === 'device' ? '设备指纹' : 'token 指纹'} · ${esc(b.fingerprint_short)}…</span>`;
+      row.innerHTML = `
+        <div class="grow">
+          <div><b>${who}</b> ${detail} <span class="muted">· ${esc(fmtTime(b.created_at))}</span> ${b.reason?`<span class="badge removed">${esc(b.reason)}</span>`:''}</div>
+        </div>
+        <button class="btn sm" data-unban="${esc(b.id)}">解封</button>`;
+      row.querySelector('button').addEventListener('click', async ()=>{
+        if(!confirm('解封这一条？')) return;
+        try{ await post('unban', { p_ban_id: b.id }); toast('已解封'); loadBans(); }
+        catch(err){ toast(err.message); }
+      });
+      box.appendChild(row);
+    });
+  }catch(e){ box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+
+const DOMAIN_LABEL = { comments:'评论', posts:'帖子', post_comments:'帖子回帖', plans:'方案', shared_plan_comments:'分享方案评论' };
+
+async function loadContent(){
+  const domain = $('contentDomain').value;
+  const q = $('contentSearch').value.trim();
+  const box = $('contentList');
+  box.innerHTML = '<div class="empty">加载中…</div>';
+  try{
+    const items = await post('content', { domain, q, limit: 50, offset: 0 });
+    if(!items.length){ box.innerHTML = '<div class="empty">没有内容</div>'; return; }
+    box.innerHTML = '';
+    items.forEach(c => {
+      const row = document.createElement('div'); row.className='row';
+      const hidden = c.hidden ? '<span class="badge removed">已隐藏</span>' : '<span class="badge live">正常</span>';
+      const title = c.title ? `<b>${esc(c.title)}</b>` : '';
+      const context = c.target ? `target=${esc(c.target)}` : (c.post_id ? `post=${esc(c.post_id)}` : (c.plan_id ? `plan=${esc(c.plan_id)}` : ''));
+      const body = esc(String(c.body || '').slice(0, 500));
+      row.innerHTML = `
+        <div class="grow">
+          <div>${title} ${hidden} <span class="mono">${esc(c.source)} #${esc(c.id)}</span> <span class="muted">· ${esc(DOMAIN_LABEL[domain]||domain)} · ${esc(fmtTime(c.created_at))}</span></div>
+          <div class="muted">${esc(c.author||'')} ${context}</div>
+          <div class="msg-body">${body}</div>
+        </div>
+        <button class="btn sm ${c.hidden?'':'danger'}" data-id="${esc(c.id)}" data-hidden="${c.hidden?'false':'true'}">${c.hidden?'恢复':'隐藏'}</button>`;
+      row.querySelector('button').addEventListener('click', async (ev)=>{
+        const btn = ev.currentTarget;
+        if(!confirm(`${btn.dataset.hidden==='true'?'隐藏':'恢复'}这条内容？`)) return;
+        try{
+          await post('content-moderate', { domain, id: btn.dataset.id, hidden: btn.dataset.hidden === 'true' });
+          toast('已更新'); loadContent();
+        }catch(err){ toast(err.message); }
+      });
+      box.appendChild(row);
+    });
+  }catch(e){ box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+
+$('loginBtn').addEventListener('click', doLogin);
+$('tokenInput').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
+$('logoutBtn').addEventListener('click', ()=>{ clearToken(); showLogin(); });
+$('refreshBtn').addEventListener('click', ()=>{
+  if(currentTab==='overview') loadStats();
+  if(currentTab==='users') searchUsers();
+  if(currentTab==='bans') loadBans();
+  if(currentTab==='content') loadContent();
+});
+$('searchUsersBtn').addEventListener('click', searchUsers);
+$('userSearch').addEventListener('keydown', e => { if(e.key==='Enter') searchUsers(); });
+$('loadContentBtn').addEventListener('click', loadContent);
+$('contentSearch').addEventListener('keydown', e => { if(e.key==='Enter') loadContent(); });
+$('contentDomain').addEventListener('change', loadContent);
+document.querySelectorAll('.tab').forEach(el => el.addEventListener('click', ()=>switchTab(el.dataset.tab)));
+
+(async function init(){
+  const saved = sessionStorage.getItem(TOKEN_KEY) || '';
+  if(saved){
+    try{
+      const res = await fetch(API + 'check', {
+        method:'POST',
+        headers:{'Content-Type':'application/json','X-Admin-Token':saved},
+        body:'{}', cache:'no-store', credentials:'omit'
+      });
+      if(res.ok && (await res.json()) === true){ token = saved; showApp(); return; }
+    }catch(e){}
+  }
+  clearToken();
+  showLogin();
+})();
+</script>
+</body>
+</html>

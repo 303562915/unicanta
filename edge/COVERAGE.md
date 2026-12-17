@@ -27,6 +27,11 @@
 `admin_*`（10 个）、`purge_*`（5 个）、`healthz`、`canta_user_name_max`。
 这些是控制台手工操作与保留期清理，跑在数据库侧，没有客户端调用。
 
+> 2026-12：`admin_*` 中的 `admin_check / admin_users / admin_user_detail / admin_bans / admin_ban /
+> admin_unban` 已由边缘版 `/api/v1/admin/*` 覆盖（D1 版，见 `edge/ADMIN.md`）；`admin_groups /
+> admin_messages / admin_remove_message` 属于聊天域，仍未迁。`purge_* / healthz / canta_user_name_max`
+> 仍属运维，不在边缘。
+
 ## 3. 已迁：写（58 条路由）
 
 | 域 | 路由 | 迁移 |
