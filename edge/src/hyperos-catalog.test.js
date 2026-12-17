@@ -27,7 +27,7 @@ function fakeD1() {
           if (sql.startsWith("INSERT INTO hyperos_releases")) rows.releases.push({ id: params[0], releaseType: params[1], week: params[2], title: params[3], updateVersion: params[4], releaseDate: params[5], region: params[6], branchName: params[7], android: params[8], recovery: params[9], fastboot: params[10], sourceUrl: params[11] });
           if (sql.startsWith("INSERT INTO hyperos_release_devices")) rows.releaseDevices.push({ release_id: params[0], codename: params[1], deviceName: params[2], android: params[3], recovery: params[4], fastboot: params[5] });
           if (sql.startsWith("INSERT INTO hyperos_devices")) {
-            const row = { codename: params[0], deviceName: params[1], brand: params[2], sourceUrl: params[3] };
+            const row = { codename: params[0], deviceName: params[1], brand: params[2], series: params[3], supports: params[4], android: params[5], regions: params[6], sourceUrl: params[7] };
             const existingIndex = rows.devices.findIndex((device) => device.codename === row.codename);
             if (existingIndex < 0) rows.devices.push(row);
             else rows.devices[existingIndex] = row;
@@ -46,7 +46,7 @@ function fakeD1() {
 }
 
 const deviceIndex = [
-  { device: "cupid", codename: "cupid", name: { zh: "小米 12", en: "Xiaomi 12" }, brand: ["Xiaomi"] },
+  { device: "cupid", codename: "cupid", name: { zh: "小米 12", en: "Xiaomi 12" }, brand: ["Xiaomi"], series: ["Xiaomi 12"], supports: ["HyperOS 3"], android: ["16"], regions: ["cn", "global"] },
   { device: "warsaw", codename: "warsaw", name: { zh: "REDMI K90 至尊版", en: "REDMI K90 Ultra" }, brand: ["REDMI"] },
   { device: "warsaw_k100", codename: "warsaw", name: { zh: "REDMI K100", en: "REDMI K100" }, brand: ["REDMI"] },
 ];
@@ -77,7 +77,9 @@ describe("HyperOS D1 catalog", () => {
     expect(DB.statements.filter((sql) => sql.startsWith("INSERT INTO hyperos_releases")).length).toBe(4);
     expect(DB.rows.releases.find((row) => row.releaseType === "stable")).toMatchObject({ updateVersion: "OS4.0.1.0.XMCCNXM", android: "16", recovery: "cupid.zip" });
     expect(DB.rows.releaseDevices.some((row) => row.codename === "cupid" && row.android === "16" && row.recovery === "recovery.zip")).toBe(true);
-    expect(DB.rows.devices.find((row) => row.codename === "cupid")).toMatchObject({ brand: "Xiaomi" });
+    expect(DB.rows.devices.find((row) => row.codename === "cupid")).toMatchObject({ brand: "Xiaomi", series: '["Xiaomi 12"]', supports: '["HyperOS 3"]', android: '["16"]', regions: '["cn","global"]' });
+     const deviceResponse = await readHyperosCatalog(new Request("https://edge.test/api/v1/hyperos-catalog?type=devices"), { DB });
+     expect((await deviceResponse.json()).items.find((row) => row.codename === "cupid")).toMatchObject({ series: ["Xiaomi 12"], supports: ["HyperOS 3"], android: ["16"], regions: ["cn", "global"] });
     expect(DB.rows.devices.find((row) => row.codename === "warsaw")).toMatchObject({ deviceName: "REDMI K100" });
     expect(DB.statements.filter((sql) => sql.startsWith("INSERT INTO hyperos_releases")).length).toBeGreaterThan(0);
     const repeated = await refreshHyperosCatalog({ DB }, { fetchImpl: vi.fn() });
@@ -100,7 +102,7 @@ describe("HyperOS D1 catalog", () => {
     const DB = fakeD1();
     DB.rows.meta = { loaded_at: "2026-12-16T00:00:00Z", release_count: 1, device_count: 1, last_error: "" };
     DB.rows.releases.push({ id: "fixture", releaseType: "stable", title: "Fixture", updateVersion: "OS4", releaseDate: "2026-12-16", region: "cn", branchName: "", android: "", recovery: "", fastboot: "", sourceUrl: "https://example.test" });
-    DB.rows.devices.push({ codename: "cupid", deviceName: "小米 12", brand: "Xiaomi", sourceUrl: "https://example.test" });
+    DB.rows.devices.push({ codename: "cupid", deviceName: "小米 12", brand: "Xiaomi", series: '["Xiaomi 12"]', supports: '["HyperOS 3"]', android: '["16"]', regions: '["cn","global"]', sourceUrl: "https://example.test" });
     const response = await readHyperosCatalog(new Request("https://edge.test/api/v1/hyperos-catalog?type=devices&q=cupid"), { DB });
     expect(response.status).toBe(200);
     expect((await response.json()).items).toHaveLength(1);
@@ -111,7 +113,7 @@ describe("HyperOS D1 catalog", () => {
     const DB = fakeD1();
     DB.rows.meta = { loaded_at: "2026-12-16T00:00:00Z", release_count: 1, device_count: 1, last_error: "" };
     DB.rows.releases.push({ id: "fixture", releaseType: "stable", title: "Fixture", updateVersion: "OS4", releaseDate: "2026-12-16", region: "cn", branchName: "", android: "", recovery: "", fastboot: "", sourceUrl: "https://example.test" });
-    DB.rows.devices.push({ codename: "cupid", deviceName: "小米 12", brand: "Xiaomi", sourceUrl: "https://example.test" });
+    DB.rows.devices.push({ codename: "cupid", deviceName: "小米 12", brand: "Xiaomi", series: '["Xiaomi 12"]', supports: '["HyperOS 3"]', android: '["16"]', regions: '["cn","global"]', sourceUrl: "https://example.test" });
     const response = await worker.fetch(new Request("https://edge.test/api/v1/hyperos-catalog?type=devices"), { DB });
     expect(response.status).toBe(200);
     expect((await response.json()).items).toHaveLength(1);

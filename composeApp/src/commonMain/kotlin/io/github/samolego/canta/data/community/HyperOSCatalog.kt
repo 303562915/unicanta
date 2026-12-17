@@ -39,6 +39,10 @@ data class HyperOSDevice(
     val deviceName: String,
     val brand: String,
     val sourceUrl: String,
+    val series: List<String> = emptyList(),
+    val supports: List<String> = emptyList(),
+    val android: List<String> = emptyList(),
+    val regions: List<String> = emptyList(),
 )
 
 /** Read-only projection of the Hub dataset synced to the Cloudflare D1 binding. */
