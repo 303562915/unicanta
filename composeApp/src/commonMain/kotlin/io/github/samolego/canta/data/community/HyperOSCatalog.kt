@@ -5,10 +5,12 @@ import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 
 @Serializable
 data class HyperOSReleaseDevice(
@@ -40,31 +42,47 @@ data class HyperOSDevice(
     val sourceUrl: String,
 )
 
-@Serializable
-data class HyperOSCatalogResponse<T>(val loadedAt: String, val items: List<T>)
-
 /** Read-only projection of the Hub dataset synced to the Cloudflare D1 binding. */
 class HyperOSCatalogStore(
     private val client: HttpClient,
     private val baseUrl: String = EDGE_API_BASE_URL,
 ) {
-    suspend fun releases(): List<HyperOSRelease>? = read("type=releases", "hyperos.releases", HyperOSRelease.serializer())
-    suspend fun devices(): List<HyperOSDevice>? = read("type=devices", "hyperos.devices", HyperOSDevice.serializer())
-
-    private suspend fun <T> read(query: String, cacheKey: String, itemSerializer: KSerializer<T>): List<T>? {
-        val cached: List<T>? = ScreenCache.get<List<T>>(cacheKey)
-        val answer: List<T>? = runCatching {
+    suspend fun releases(): List<HyperOSRelease>? {
+        val cached = ScreenCache.get<List<HyperOSRelease>>("hyperos.releases")
+        val fetched = runCatching {
             withTimeoutOrNull(12_000L) {
-                val response = client.get("${baseUrl.trimEnd('/')}/api/v1/hyperos-catalog?$query")
+                val response = client.get("${baseUrl.trimEnd('/')}/api/v1/hyperos-catalog?type=releases")
                 if (response.status.value !in 200..299) return@withTimeoutOrNull null
-                val decoded: HyperOSCatalogResponse<T> = Json { ignoreUnknownKeys = true }.decodeFromString(
-                    HyperOSCatalogResponse.serializer(itemSerializer),
-                    response.bodyAsText(),
-                )
-                decoded.items
+                val items = Json.parseToJsonElement(extractItems(response.bodyAsText()))
+                Json { ignoreUnknownKeys = true }.decodeFromJsonElement(
+                    ListSerializer(HyperOSRelease.serializer()),
+                    items,
+                ) as? List<HyperOSRelease>
             }
-        }.getOrNull() as? List<T>
-        if (answer != null) ScreenCache.put(cacheKey, answer)
-        return if (answer != null) answer else cached
+        }.getOrNull()
+        if (fetched != null) ScreenCache.put("hyperos.releases", fetched)
+        return fetched ?: cached
+    }
+
+    suspend fun devices(): List<HyperOSDevice>? {
+        val cached = ScreenCache.get<List<HyperOSDevice>>("hyperos.devices")
+        val fetched = runCatching {
+            withTimeoutOrNull(12_000L) {
+                val response = client.get("${baseUrl.trimEnd('/')}/api/v1/hyperos-catalog?type=devices")
+                if (response.status.value !in 200..299) return@withTimeoutOrNull null
+                val items = Json.parseToJsonElement(extractItems(response.bodyAsText()))
+                Json { ignoreUnknownKeys = true }.decodeFromJsonElement(
+                    ListSerializer(HyperOSDevice.serializer()),
+                    items,
+                ) as? List<HyperOSDevice>
+            }
+        }.getOrNull()
+        if (fetched != null) ScreenCache.put("hyperos.devices", fetched)
+        return fetched ?: cached
+    }
+
+    private fun extractItems(body: String): String {
+        val root = Json.parseToJsonElement(body).jsonObject
+        return root["items"]?.jsonArray?.toString() ?: "[]"
     }
 }

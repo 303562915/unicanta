@@ -54,7 +54,11 @@ import org.jetbrains.compose.resources.stringResource
 import kotlinx.coroutines.launch
 
 @Composable
-fun HyperOSCatalogScreen(store: HyperOSCatalogStore, onNavigateBack: () -> Unit) {
+fun HyperOSCatalogScreen(
+    store: HyperOSCatalogStore,
+    onNavigateBack: () -> Unit,
+    key: Any? = null,
+) {
     var tab by remember { mutableIntStateOf(0) }
     var releases by remember { mutableStateOf<List<HyperOSRelease>>(emptyList()) }
     var devices by remember { mutableStateOf<List<HyperOSDevice>>(emptyList()) }
@@ -73,7 +77,7 @@ fun HyperOSCatalogScreen(store: HyperOSCatalogStore, onNavigateBack: () -> Unit)
             loading = false
         }
     }
-    LaunchedEffect(store) { refresh() }
+    LaunchedEffect(store, key) { refresh() }
 
     Scaffold(
         topBar = {
