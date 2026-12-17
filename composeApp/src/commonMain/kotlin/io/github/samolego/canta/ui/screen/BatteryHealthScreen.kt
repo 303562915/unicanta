@@ -740,20 +740,24 @@ private fun BatteryReportDetail(row: BatteryHistoryRow, onNavigateBack: () -> Un
                     stringResource(Res.string.battery_detail_screen),
                     row.screen_vendor.ifBlank { notReported },
                     secondary = row.screen_size,
+                    glyph = FlGlyphs.display,
                 )
                 DetailRow(
                     stringResource(Res.string.battery_detail_memory),
                     hardwareLabel(row.memory_size_gb, row.memory_vendor).ifBlank { notReported },
+                    glyph = FlGlyphs.memory,
                 )
                 DetailRow(
                     stringResource(Res.string.battery_detail_storage),
                     row.storage_size_gb.takeIf { it > 0 }?.let { "${it}GB" } ?: notReported,
                     secondary = listOf(row.storage_vendor, row.storage_model).filter { it.isNotBlank() }.joinToString("，"),
+                    glyph = FlGlyphs.dns,
                 )
                 DetailRow(
                     stringResource(Res.string.battery_detail_wear),
                     row.storage_health_a.takeIf { it.isNotBlank() }?.let { "A $it" } ?: wearEstimateNote,
                     secondary = row.storage_health_b.takeIf { it.isNotBlank() }?.let { "B $it" }.orEmpty(),
+                    glyph = FlGlyphs.battery,
                 )
             }
 
@@ -808,12 +812,17 @@ private fun CapacityColumn(label: String, value: Int, design: Int, modifier: Mod
 }
 
 @Composable
-private fun DetailRow(label: String, value: String, secondary: String = "") {
+private fun DetailRow(label: String, value: String, secondary: String = "", glyph: FlGlyph = FlGlyphs.proxies) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 13.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        FlGlyphIcon(
+            glyph = glyph,
+            modifier = Modifier.size(20.dp),
+            color = MaterialTheme.colorScheme.primary,
+        )
         Text(text = label, modifier = Modifier.weight(0.8f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
         Column(modifier = Modifier.weight(1.2f), horizontalAlignment = Alignment.End) {
             Text(
