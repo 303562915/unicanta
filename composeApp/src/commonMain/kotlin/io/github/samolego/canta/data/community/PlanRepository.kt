@@ -4168,7 +4168,7 @@ class PlanRepository(
      */
     suspend fun uploadCommentImage(bytes: ByteArray): String? {
         if (bytes.isEmpty()) return null
-        val id = "comment/${currentTimeMillis()}-${Random.nextInt(1, Int.MAX_VALUE)}.jpg"
+        val id = "${ImageBed.COMMENT_FOLDER}/${currentTimeMillis()}-${Random.nextInt(1, Int.MAX_VALUE)}.jpg"
         val boundary = ImageBed.newBoundary()
         val body = ImageBed.multipartBody(
             boundary = boundary,
@@ -6055,7 +6055,12 @@ class PlanRepository(
             val edgeId = edgeWrite.postJson("/api/v1/airport-comments", edgePayload, proof)
                 ?.let { text -> runCatching { json.parseToJsonElement(text).jsonPrimitive.longOrNull }.getOrNull() }
                 ?.takeIf { it > 0L }
-            if (edgeId != null) return edgeId
+            if (edgeId != null) {
+                // 刚发的评论只在 D1 本地行里；不清内存/磁盘缓存，重读还是旧列表，界面上就像没发出去。
+                commentEdgeRead.invalidate(COMMENT_KIND_AIRPORT, airportId.toString())
+                dropSnapshotCaches()
+                return edgeId
+            }
         }
         val payload = buildJsonObject {
             put("p_target", airportId.toString())
@@ -6068,7 +6073,12 @@ class PlanRepository(
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
         rpc("airport_comment_add", payload)?.let { text ->
-            return runCatching { json.parseToJsonElement(text).jsonPrimitive.longOrNull }.getOrNull()
+            val id = runCatching { json.parseToJsonElement(text).jsonPrimitive.longOrNull }.getOrNull()
+            if (id != null) {
+                commentEdgeRead.invalidate(COMMENT_KIND_AIRPORT, airportId.toString())
+                dropSnapshotCaches()
+            }
+            return id
         }
         if (!functionMissing) return null
         // 后端还没有机场专用的写函数：走通用的那条，kind 由这里写死，机场页面因此照样能发。

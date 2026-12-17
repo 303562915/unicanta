@@ -64,6 +64,9 @@ object ImageBed {
      */
     const val CHAT_FOLDER = "$ROOT/群聊"
 
+    /** 评论区图片的目录：独立放在 `unicanta/评论` 下面，和头像、群聊图分开。 */
+    const val COMMENT_FOLDER = "$ROOT/评论"
+
     /**
      * 群头像的目录。
      *
