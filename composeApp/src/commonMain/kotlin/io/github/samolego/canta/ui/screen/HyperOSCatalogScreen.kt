@@ -216,7 +216,7 @@ private fun CatalogContent(
 @Composable
 private fun DeviceCatalog(
     devices: List<HyperOSDevice>,
-    brandFilter: Int,
+    brandFilter: String,
     seriesFilter: String,
     onBrandSelect: (String) -> Unit,
     onSeriesSelect: (String) -> Unit,
