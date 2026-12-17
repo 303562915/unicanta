@@ -27,7 +27,7 @@ function fakeD1() {
           if (sql.startsWith("INSERT INTO hyperos_releases")) rows.releases.push({ id: params[0], releaseType: params[1], week: params[2], title: params[3], updateVersion: params[4], releaseDate: params[5], region: params[6], branchName: params[7], android: params[8], recovery: params[9], fastboot: params[10], sourceUrl: params[11] });
           if (sql.startsWith("INSERT INTO hyperos_release_devices")) rows.releaseDevices.push({ release_id: params[0], codename: params[1], deviceName: params[2], android: params[3], recovery: params[4], fastboot: params[5] });
           if (sql.startsWith("INSERT INTO hyperos_devices")) rows.devices.push({ codename: params[0], deviceName: params[1], brand: params[2], sourceUrl: params[3] });
-          if (sql.includes("INSERT INTO hyperos_catalog_metadata")) rows.meta = { loaded_at: params[0], release_count: 2, device_count: 1, last_error: sql.includes("last_error='failed'") ? "failed" : "" };
+          if (sql.includes("INSERT INTO hyperos_catalog_metadata")) rows.meta = { loaded_at: params[0], release_count: 2, device_count: 1, last_error: sql.includes("last_error=excluded.last_error") ? String(params[3] || "") : "" };
         },
       };
     },
@@ -75,7 +75,7 @@ describe("HyperOS D1 catalog", () => {
     const result = await refreshHyperosCatalog({ DB }, { fetchImpl: async () => new Response("", { status: 503 }) });
     expect(result).toMatchObject({ ok: false, error: "source_http_503" });
     expect(DB.rows.releases).toEqual([{ id: "kept" }]);
-    expect(DB.rows.meta.last_error).toBe("failed");
+    expect(DB.rows.meta.last_error).toBe("failed: source_http_503");
     expect((await readHyperosCatalog(new Request("https://edge.test/api/v1/hyperos-catalog"), { DB })).status).toBe(200);
   });
 
