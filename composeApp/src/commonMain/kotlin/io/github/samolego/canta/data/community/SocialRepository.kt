@@ -724,10 +724,10 @@ class SocialRepository(
             put("p_viewer", viewer)
         }.toString()
         // 先试边缘（`POST /api/v1/user-profile` 收同一份 `p_owner` / `p_viewer`）：回一行，键与
-        // `user_profile` 相同，所以下面这段解析一行都不改。两处差异按「读不到就降级」处理，
-        // **不改模型字段的类型**：`codename` 只有本人那份才有、`has_password` 只在「真」时出现
-        // （发本人的是自己的 `false`），`android_id` / `device_key` / `ip_region` 边缘一律不下发
-        // —— 它们本来就走 [textOf] / [flagOf] 的缺省值。
+        // `user_profile` 相同，所以下面这段解析一行都不改。**不改模型字段的类型**：`codename`
+        // 只有本人那份才有、`has_password` 只在「真」时出现（发本人的是自己的 `false`）；
+        // `android_id` / `device_key`（设备键前 16 位）边缘主页按旧 `user_profile` 公开口径
+        // 返回，缺省仍由 [textOf] 兜底成空串。
         val edgeText = if (EDGE_WRITE_ENABLED) {
             edgeWrite.postJson("/api/v1/user-profile", body, callerToken())?.also { markAnswered() }
         } else {

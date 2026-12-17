@@ -21,6 +21,8 @@ export const DEVICE_META_MAX = Object.freeze({
   model: 80,
   codename: 80,
   brand: 80,
+  androidId: 64,
+  deviceKeyShort: 16,
 });
 
 const UPSERT_DEVICE_META_SQL = `
@@ -38,6 +40,17 @@ const UPSERT_DEVICE_META_SQL = `
      OR (excluded.rom_build <> '' AND excluded.rom_build <> identity_device_meta.rom_build)
      OR (excluded.ip_region <> '' AND excluded.ip_region <> identity_device_meta.ip_region)
      OR (excluded.market_name <> '' AND excluded.market_name <> identity_device_meta.market_name)
+`;
+
+const UPSERT_PUBLIC_DEVICE_SQL = `
+  INSERT INTO identity_public_device (user_id, android_id, device_key_short, updated_at)
+  VALUES (?, ?, ?, ?)
+  ON CONFLICT(user_id) DO UPDATE SET
+    android_id = CASE WHEN excluded.android_id <> '' THEN excluded.android_id ELSE identity_public_device.android_id END,
+    device_key_short = CASE WHEN excluded.device_key_short <> '' THEN excluded.device_key_short ELSE identity_public_device.device_key_short END,
+    updated_at = excluded.updated_at
+  WHERE (excluded.android_id <> '' AND excluded.android_id <> identity_public_device.android_id)
+     OR (excluded.device_key_short <> '' AND excluded.device_key_short <> identity_public_device.device_key_short)
 `;
 
 const MARKET_BY_MODEL_SQL = `
@@ -109,6 +122,10 @@ export function normalizeDeviceMeta(payload) {
     romVersion: pickVersion(payload),
     romBuild: pickText(payload, ["rom_build", "romBuild", "p_rom_build"], DEVICE_META_MAX.romBuild),
     marketName: pickText(payload, ["market_name", "marketName", "p_market_name"], DEVICE_META_MAX.marketName),
+    androidId: pickText(payload, ["android_id", "androidId", "p_android_id"], DEVICE_META_MAX.androidId),
+    // 旧 user_profile 公开的就是设备键哈希的前 16 位；完整 device_key 仍只用于指纹。
+    deviceKeyShort: pickText(payload, ["deviceKey", "device_key", "p_device_key"], 128)
+      .slice(0, DEVICE_META_MAX.deviceKeyShort),
   };
 }
 
@@ -177,7 +194,30 @@ export async function upsertDeviceMeta(env, userId, meta, now = Date.now()) {
 }
 
 /**
- * 写入口共用的同步函数：客户端字段 + Cloudflare 属地 + 可解析的市场名 → identity_device_meta。
+ * 公开设备投影（0059）：只写主页显示用的 ANDROID_ID 与设备键前 16 位。
+ * 字段缺省时保留旧值；没有任何可写值或表还没迁移时返回 false，不影响登录主路径。
+ */
+export async function upsertPublicDevice(env, userId, meta, now = Date.now()) {
+  if (!hasD1(env)) return false;
+  const id = String(userId ?? "");
+  if (!/^[0-9]{1,20}$/.test(id)) return false;
+  const androidId = cleanText(meta?.androidId, DEVICE_META_MAX.androidId);
+  const deviceKeyShort = cleanText(meta?.deviceKeyShort, DEVICE_META_MAX.deviceKeyShort);
+  if (androidId === "" && deviceKeyShort === "") return false;
+  try {
+    await env.DB.prepare(UPSERT_PUBLIC_DEVICE_SQL)
+      .bind(id, androidId, deviceKeyShort, canonicalUtc(now))
+      .run();
+    return true;
+  } catch {
+    // 0059 未应用 / 表不可用：主页这两格退回空值，不拖垮设备元数据与身份写。
+    return false;
+  }
+}
+
+/**
+ * 写入口共用的同步函数：客户端字段 + Cloudflare 属地 + 可解析的市场名 → identity_device_meta，
+ * 同时把主页公开的 android_id / 设备键前 16 位写入 identity_public_device（0059）。
  * 返回 `{ written, values }`，方便调用方只做 best-effort 处理。
  */
 export async function syncIdentityDeviceMeta(env, userId, payload, request, now = Date.now()) {
@@ -192,7 +232,10 @@ export async function syncIdentityDeviceMeta(env, userId, payload, request, now 
     romBuild: meta.romBuild,
     ipRegion,
     marketName,
+    androidId: meta.androidId,
+    deviceKeyShort: meta.deviceKeyShort,
   };
-  const written = await upsertDeviceMeta(env, userId, values, now);
-  return { written, values };
+  const metaWritten = await upsertDeviceMeta(env, userId, values, now);
+  const publicWritten = await upsertPublicDevice(env, userId, values, now);
+  return { written: metaWritten || publicWritten, values };
 }

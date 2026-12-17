@@ -52,6 +52,10 @@ const PUBLIC_BIND_KEYS = new Set([
   "romVersion",
   "romBuild",
   "marketName",
+  // 主页公开的 ANDROID_ID（旧 user_profile 同口径）；只随公开 bind 接收。
+  "android_id",
+  "androidId",
+  "p_android_id",
 ]);
 
 const KIND_LENGTHS = new Map([

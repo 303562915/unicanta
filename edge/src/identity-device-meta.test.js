@@ -11,6 +11,7 @@ import {
 class FakeD1 {
   constructor({ failWrite = false } = {}) {
     this.deviceMeta = new Map();
+    this.publicDevice = new Map();
     this.planMarketNames = new Map();
     this.sql = [];
     this.failWrite = failWrite;
@@ -34,6 +35,23 @@ class FakeD1 {
       },
       async run() {
         db.sql.push({ sql, args });
+        if (sql.includes("INSERT INTO identity_public_device")) {
+          if (db.failWrite) throw new Error("no such table: identity_public_device");
+          const [userId, androidId, deviceKeyShort, updatedAt] = args;
+          const previous = db.publicDevice.get(userId) ?? {
+            android_id: "", device_key_short: "", updated_at: "",
+          };
+          const changed = (androidId !== "" && androidId !== previous.android_id)
+            || (deviceKeyShort !== "" && deviceKeyShort !== previous.device_key_short);
+          if (changed) {
+            db.publicDevice.set(userId, {
+              android_id: androidId !== "" ? androidId : previous.android_id,
+              device_key_short: deviceKeyShort !== "" ? deviceKeyShort : previous.device_key_short,
+              updated_at: updatedAt,
+            });
+          }
+          return { success: true, meta: { changes: changed ? 1 : 0 } };
+        }
         if (!sql.includes("INSERT INTO identity_device_meta")) return { success: true, meta: { changes: 0 } };
         if (db.failWrite) throw new Error("no such table: identity_device_meta");
         const [userId, rom, romVersion, romBuild, ipRegion, marketName, updatedAt] = args;
@@ -87,6 +105,8 @@ describe("normalizeDeviceMeta", () => {
       romVersion: 8,
       romBuild: "UP1A.231005.007",
       marketName: "Galaxy Z Fold8",
+      androidId: "",
+      deviceKeyShort: "",
     });
 
     const aliases = normalizeDeviceMeta({
@@ -97,9 +117,12 @@ describe("normalizeDeviceMeta", () => {
       p_rom_version: "3",
       p_rom_build: "RB",
       p_market_name: "MN",
+      p_android_id: "0123456789abcdef",
+      deviceKey: "abcdef0123456789-rest",
     });
     expect(aliases).toEqual({
       model: "M", codename: "C", brand: "B", rom: "R", romVersion: 3, romBuild: "RB", marketName: "MN",
+      androidId: "0123456789abcdef", deviceKeyShort: "abcdef0123456789",
     });
 
     const badVersion = normalizeDeviceMeta({ rom_version: -1 });
@@ -166,6 +189,22 @@ describe("syncIdentityDeviceMeta", () => {
       ip_region: "JP",
       market_name: "Redmi Note 12 Turbo",
     });
+
+    // 主页公开设备：ANDROID_ID 与设备键前 16 位，后报覆盖、缺省不清空、完整键不落表。
+    await syncIdentityDeviceMeta(env, userId, {
+      android_id: "0123456789abcdef",
+      deviceKey: "fedcba9876543210-rest-of-key",
+    }, { headers: new Headers() }, 1_700_000_120_000);
+    expect(db.publicDevice.get(userId)).toMatchObject({
+      android_id: "0123456789abcdef",
+      device_key_short: "fedcba9876543210",
+    });
+    await syncIdentityDeviceMeta(env, userId, { rom: "hyperos" }, { headers: new Headers() }, 1_700_000_180_000);
+    expect(db.publicDevice.get(userId)).toMatchObject({
+      android_id: "0123456789abcdef",
+      device_key_short: "fedcba9876543210",
+    });
+    expect(JSON.stringify([...db.publicDevice.values()])).not.toContain("rest-of-key");
   });
 
   it("resolves market_name from existing plans only when the client did not send one", async () => {
@@ -194,7 +233,10 @@ describe("syncIdentityDeviceMeta", () => {
     expect(await upsertDeviceMeta(env, "not-a-user", { rom: "hyperos" })).toBe(false);
     expect(await syncIdentityDeviceMeta(env, "10003", {}, { headers: new Headers() })).toEqual({
       written: false,
-      values: { rom: "", romVersion: 0, romBuild: "", ipRegion: "", marketName: "" },
+      values: {
+        rom: "", romVersion: 0, romBuild: "", ipRegion: "", marketName: "",
+        androidId: "", deviceKeyShort: "",
+      },
     });
     expect(db.sql).toHaveLength(0);
   });

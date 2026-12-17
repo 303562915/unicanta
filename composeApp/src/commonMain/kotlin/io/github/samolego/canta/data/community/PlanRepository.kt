@@ -2776,7 +2776,7 @@ class PlanRepository(
         // 身份先问 Cloudflare（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `identity_bind` 现在整体 402，
         // 新装机拿不到号码就等于「能看不能写」。边缘答不上来（超时 / 非 2xx / 解析不动）才走下面那条。
         if (EDGE_WRITE_ENABLED) {
-            identifyViaEdge(token, deviceKey, profile)?.let { return it }
+            identifyViaEdge(token, deviceKey, profile, androidId)?.let { return it }
         }
         val body = buildJsonObject {
             put("p_token", token)
@@ -2826,11 +2826,19 @@ class PlanRepository(
      * 这正是 `SettingsViewModel` 里「后端没这个标记」那一支的输入——它会按身份号去图床探一次头像，
      * 有就补上直链，不会把设过头像的人误锁掉。
      */
-    private suspend fun identifyViaEdge(token: String, deviceKey: String, profile: DeviceProfile?): UserProfile? {
+    private suspend fun identifyViaEdge(
+        token: String,
+        deviceKey: String,
+        profile: DeviceProfile?,
+        androidId: String = "",
+    ): UserProfile? {
         val body = buildJsonObject {
             put("token", token)
             // 空串不发：边缘把缺省当成「没有设备键」，发空串只会让它多判一次。
             if (deviceKey.isNotEmpty()) put("deviceKey", deviceKey)
+            // 主页显示那台手机的 ANDROID_ID（旧 user_profile 公开字段），空/unknown 保留旧值。
+            androidId.trim().takeIf { it.isNotEmpty() && !it.equals("unknown", ignoreCase = true) }
+                ?.let { put("android_id", it) }
             // 0045 设备 / 属地元数据的持续同步：只发真实读到的字段；没读到/unknown 不发，
             // 边缘按「这次不知道」保留已有值。
             profile?.let { p ->

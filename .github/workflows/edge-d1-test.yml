@@ -177,6 +177,7 @@ jobs:
                            'post_likes','content_deletions','content_edits',
                            'identity_recovery_code','identity_recovery_attempt',
                            'identity_recovery_code_legacy',
+                           'identity_public_device',
                            -- 0027 诊断遥测。
                            'crash_reports','tweak_reports','operation_failures',
                            'telemetry_challenges','telemetry_events',
@@ -284,6 +285,7 @@ jobs:
               "identity_recovery_code",
               "identity_recovery_attempt",
               "identity_recovery_code_legacy",
+              "identity_public_device",
               "crash_reports",
               "tweak_reports",
               "operation_failures",

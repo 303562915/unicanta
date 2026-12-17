@@ -40,6 +40,7 @@ class FakeD1 {
     this.extras = new Map(); // user_id -> {bio, has_avatar, avatar_at, updated_at}
     this.devices = new Map(); // user_id -> {model, codename}
     this.deviceMeta = new Map(); // user_id -> {rom, rom_version, rom_build, ip_region, market_name}
+    this.publicDevice = new Map(); // user_id -> {android_id, device_key_short}
     this.failDeviceMeta = false;
     this.follows = [];
     this.throttle = new Map();
@@ -159,7 +160,11 @@ class FakeD1 {
       const row = this.principals.get(args[0]);
       return { rows: row ? [row] : [], changes: 0 };
     }
-    // ---- 设备 / 属地元数据（0045）----
+    // ---- 设备 / 属地元数据（0045）与公开设备（0059）----
+    if (sql.includes("FROM identity_public_device")) {
+      const row = this.publicDevice.get(args[0]);
+      return { rows: row ? [row] : [], changes: 0 };
+    }
     if (sql.includes("FROM identity_device_meta")) {
       if (this.failDeviceMeta) throw new Error("no such table: identity_device_meta");
       const row = this.deviceMeta.get(args[0]);
@@ -318,6 +323,10 @@ async function seeded(overrides = {}) {
     rom_build: "OS3.0.1.0.WOCCNXM",
     ip_region: "广东",
     market_name: "Xiaomi 17 Pro",
+  });
+  db.publicDevice.set(ALICE, {
+    android_id: "a1b2c3d4e5f60708",
+    device_key_short: "0123456789abcdef",
   });
   return db;
 }
@@ -512,7 +521,7 @@ describe("profile-write / profile_mark_avatar", () => {
 });
 
 describe("profile-write / user_profile 可见性", () => {
-  it("别人看到的比本人少：没有 codename / has_password / android_id / device_key", async () => {
+  it("别人看到的比本人少：没有 codename / has_password / token，但保留旧主页公开的 android_id / device_key 前 16 位", async () => {
     const db = await seeded();
     await send(db, "/api/v1/profile-bio", { method: "POST", token: ALICE_TOKEN, body: { p_bio: "公开签名" } });
     await send(db, "/api/v1/profile-avatar", { method: "POST", token: ALICE_TOKEN, body: {} });
@@ -520,9 +529,11 @@ describe("profile-write / user_profile 可见性", () => {
     const asOther = await send(db, `/api/v1/user-profile?owner=${ALICE}`, { token: BOB_TOKEN });
     expect(asOther.status).toBe(200);
     expect(asOther.body.self).toBe(false);
-    for (const key of ["codename", "has_password", "android_id", "device_key", "token"]) {
+    for (const key of ["codename", "has_password", "token"]) {
       expect(asOther.body).not.toHaveProperty(key);
     }
+    expect(asOther.body.android_id).toBe("a1b2c3d4e5f60708");
+    expect(asOther.body.device_key).toBe("0123456789abcdef");
     // 公开的东西都在：名字、签名、头像、计数、称号。
     expect(asOther.body.name).toBe("Alice");
     expect(asOther.body.bio).toBe("公开签名");
@@ -537,7 +548,7 @@ describe("profile-write / user_profile 可见性", () => {
     expect(asSelf.body.codename).toBe("aston");
   });
 
-  it("设备 / 属地字段公开返回（含 market_name），隐私红线键仍然不在", async () => {
+  it("设备 / 属地字段公开返回（含 market_name），android_id / device_key 前 16 位对外，token 不在", async () => {
     const db = await seeded();
     const result = await send(db, `/api/v1/user-profile?owner=${ALICE}`, { token: BOB_TOKEN });
     expect(result.status).toBe(200);
@@ -547,11 +558,10 @@ describe("profile-write / user_profile 可见性", () => {
     expect(result.body.rom_version).toBe(3);
     expect(result.body.rom_build).toBe("OS3.0.1.0.WOCCNXM");
     expect(result.body.ip_region).toBe("广东");
-    for (const key of ["android_id", "device_key", "token"]) {
-      expect(result.body).not.toHaveProperty(key);
-    }
-    expect(result.text).not.toContain("android_id");
-    expect(result.text).not.toContain("device_key");
+    expect(result.body.android_id).toBe("a1b2c3d4e5f60708");
+    expect(result.body.device_key).toBe("0123456789abcdef");
+    expect(result.body).not.toHaveProperty("token");
+    expect(result.text).not.toContain(ALICE_TOKEN);
   });
 
   it("0045 未应用（表读失败）时主页照常 200，设备 / 属地回空值", async () => {
@@ -749,7 +759,7 @@ describe("profile-write / 可见性计数（P1-6）", () => {
 });
 
 describe("profile-write / 隐私红线", () => {
-  it("七条路的回包里都没有 token / 指纹 / device_key", async () => {
+  it("七条路的回包里都没有 token / 指纹", async () => {
     const db = await seeded();
     await send(db, "/api/v1/profile-bio", { method: "POST", token: ALICE_TOKEN, body: { p_bio: "签名" } });
     await send(db, "/api/v1/profile-avatar", { method: "POST", token: ALICE_TOKEN, body: {} });
@@ -767,8 +777,6 @@ describe("profile-write / 隐私红线", () => {
       expect(text).not.toContain(ALICE_TOKEN);
       expect(text).not.toContain(BOB_TOKEN);
       expect(text).not.toContain(ALICE_FP);
-      expect(text).not.toContain("device_key");
-      expect(text).not.toContain("android_id");
     }
   });
 
@@ -839,7 +847,6 @@ describe("profile-write / has_password（0026）", () => {
     for (const text of [mine.text, theirs.text]) {
       expect(text).not.toContain(ALICE_TOKEN);
       expect(text).not.toContain("code_fingerprint");
-      expect(text).not.toContain("device_key");
     }
   });
 

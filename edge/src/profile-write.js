@@ -21,10 +21,10 @@
 //
 // ---------------------------------------------------------------- 隐私口径（本轮验收重点）
 //
-// 原文 `user_profile` 把 `android_id`（ANDROID_ID）与 `device_key`（设备键前 16 位）**发给所有人**，
-// 还公开 `has_password`。前两样在边缘一律不下发，一条分支都不给：
-//   * `android_id` / `device_key` 是设备指纹，0011 的「硬红线」是「token / device_key / 指纹一个字节
-//     都不许出现在任何响应里」，这里没有例外，本人也没有；
+// 旧 `user_profile` 把 `android_id`（ANDROID_ID）与 `device_key`（设备键前 16 位）**发给所有人**，
+// 还公开 `has_password`。按产品确认，主页重新显示前两格（与旧接口同口径，存 0059 的
+// `identity_public_device`）；完整 `device_key` / token / 指纹仍一个字节都不下发：
+//   * 只公开 `android_id` 与设备键哈希前 16 位，不能反推完整设备键或登录凭据；
 //   * `has_password` 从 0026 起有了数据面（`identity_recovery_code` 里有没有这个人），所以它不再
 //     恒缺席：真的设过就带 `true`，没设过只在本人档案里带 `false`（别人的档案不带这个键）。
 //     早先「干脆不回」是因为 D1 根本没有恢复码表 —— 答 false 等于对设过的人说假话。
@@ -116,10 +116,14 @@ const MAX_BANNED_IDENTITIES = 2000;
 const PRINCIPAL_SELECT_SQL = `SELECT display_name, created_at FROM identity_principal WHERE user_id = ?`;
 const DEVICE_SELECT_SQL = `SELECT model, codename FROM identity_profile WHERE user_id = ?`;
 // 0045：设备 / 属地元数据（rom / rom_version / rom_build / ip_region / market_name）。
-// 这张表只有公开可展示字段；android_id / device_key / token / 指纹一个都不在。
+// token / 指纹不在这张表；主页公开的 ANDROID_ID 与设备键前 16 位另存 0059 的
+// identity_public_device（旧 user_profile 本来就把这两格发给所有人）。
 const DEVICE_META_SELECT_SQL = `
   SELECT rom, rom_version, rom_build, ip_region, market_name
     FROM identity_device_meta WHERE user_id = ?
+`;
+const PUBLIC_DEVICE_SELECT_SQL = `
+  SELECT android_id, device_key_short FROM identity_public_device WHERE user_id = ?
 `;
 const EXTRA_SELECT_SQL = `SELECT bio, has_avatar FROM identity_profile_extra WHERE user_id = ?`;
 
@@ -592,9 +596,9 @@ async function profileGet(request, env) {
 /**
  * 一行主页。差异只有一处：`self` 为真时多 `codename` 与 `self` 标记（见文件头隐私口径）。
  *
- * **不下发** `android_id` / `device_key`：这两个是设备指纹（硬红线），任何人的任何一次请求都不带。
- * 公开的设备 / 属地字段（与旧 `user_profile` 公开口径一致）：`model`、`market_name`、`rom`、
- * `rom_version`、`rom_build`、`ip_region`；数据来自 `identity_device_meta`（0045，缺表时按空串答）。
+ * 公开字段（与旧 `user_profile` 口径一致）：`model`、`market_name`、`rom`、`rom_version`、
+ * `rom_build`、`ip_region`，以及 `android_id` / `device_key`（设备键前 16 位，来自 0059 的
+ * `identity_public_device`；缺表或没记录时回空串）。完整 device_key、token、指纹仍不下发。
  * `ip_region` 只到省/州一级，原 RPC 也是对所有人公开的。
  *
  * `has_password` = 「这个人设过恢复码没有」（`identity_recovery_code` 里有没有他，0026）。
@@ -602,7 +606,7 @@ async function profileGet(request, env) {
  * 没设过 → 只在本人档案里显式带 `false`，别人的档案干脆不带这个键（读不到 = false）。
  * 为什么别人那份不带 false：既有口径是「别人的主页不给这一项」，不带键既不放宽也不说假话。
  */
-function publicProfileBody({ owner, name, createdAt, bio, hasAvatar, counts, edges, titles, device, deviceMeta, self, hasPassword }) {
+function publicProfileBody({ owner, name, createdAt, bio, hasAvatar, counts, edges, titles, device, deviceMeta, publicDevice, self, hasPassword }) {
   const body = {
     owner,
     name,
@@ -626,6 +630,10 @@ function publicProfileBody({ owner, name, createdAt, bio, hasAvatar, counts, edg
     rom_version: Math.max(0, Number(deviceMeta?.rom_version ?? 0) || 0),
     rom_build: String(deviceMeta?.rom_build ?? ""),
     ip_region: String(deviceMeta?.ip_region ?? ""),
+    // 旧 user_profile 公开过的两格：ANDROID_ID 与设备键前 16 位（老客户端没有前者时的兜底）。
+    // 完整 device_key / token / 指纹仍不在这里。0059 未迁移或没有记录时回空串。
+    android_id: String(publicDevice?.android_id ?? ""),
+    device_key: String(publicDevice?.device_key_short ?? ""),
     self,
   };
   if (self) body.codename = String(device?.codename ?? "");
@@ -707,6 +715,14 @@ async function userProfile(request, env) {
     deviceMeta = null;
   }
 
+  // 公开的 ANDROID_ID / 设备键前 16 位（0059）；表缺失或查询失败时回空串。
+  let publicDevice = null;
+  try {
+    publicDevice = await env.DB.prepare(PUBLIC_DEVICE_SELECT_SQL).bind(who).first();
+  } catch {
+    publicDevice = null;
+  }
+
   // 「设过恢复码没有」。同样单独跑：0026 还没应用时退化成「没设过」（不带这个键），
   // 一次漏跑的迁移不该让整页主页 503。
   let hasPassword = false;
@@ -738,6 +754,7 @@ async function userProfile(request, env) {
     titles,
     device,
     deviceMeta,
+    publicDevice,
     self: isSelf,
     hasPassword,
   }), 200);
