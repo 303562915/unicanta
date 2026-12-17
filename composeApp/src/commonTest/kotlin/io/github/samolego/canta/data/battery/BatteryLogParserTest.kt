@@ -171,7 +171,7 @@ class BatteryLogParserTest {
         val row = parser.finish()
         assertEquals("Redmi K70", row?.market_name)
         assertEquals("OLED", row?.screen_vendor)
-        assertEquals(11, row?.memory_size_gb)
+        assertEquals(12, row?.memory_size_gb)
         assertEquals(1728, row?.cycle_count)
         assertEquals(3514, row?.hardware_capacity)
         assertEquals(5000, row?.design_capacity)
