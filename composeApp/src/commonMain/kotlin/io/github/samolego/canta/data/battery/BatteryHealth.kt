@@ -37,6 +37,16 @@ data class BatteryRecord(
     val design_capacity: Int,
     val cycle_count: Int,
     val hardware_capacity: Int,
+    val market_name: String = "",
+    val screen_vendor: String = "",
+    val screen_size: String = "",
+    val memory_size_gb: Int = 0,
+    val memory_vendor: String = "",
+    val storage_size_gb: Int = 0,
+    val storage_vendor: String = "",
+    val storage_model: String = "",
+    val storage_health_a: String = "",
+    val storage_health_b: String = "",
 ) {
     /**
      * 参考项目 visualizer 的「当前容量」：已学习容量三项 + 硬件满充容量的平均（不含预估）。
@@ -63,6 +73,16 @@ fun BatteryRecord.toHistoryRow(): BatteryHistoryRow = BatteryHistoryRow(
     design_capacity = design_capacity,
     cycle_count = cycle_count,
     hardware_capacity = hardware_capacity,
+    market_name = market_name,
+    screen_vendor = screen_vendor,
+    screen_size = screen_size,
+    memory_size_gb = memory_size_gb,
+    memory_vendor = memory_vendor,
+    storage_size_gb = storage_size_gb,
+    storage_vendor = storage_vendor,
+    storage_model = storage_model,
+    storage_health_a = storage_health_a,
+    storage_health_b = storage_health_b,
 )
 
 /** 服务器返回的一条历史记录（比上传多 id / created_at / updated_at）。 */
@@ -80,6 +100,16 @@ data class BatteryHistoryRow(
     val design_capacity: Int = 0,
     val cycle_count: Int = 0,
     val hardware_capacity: Int = 0,
+    val market_name: String = "",
+    val screen_vendor: String = "",
+    val screen_size: String = "",
+    val memory_size_gb: Int = 0,
+    val memory_vendor: String = "",
+    val storage_size_gb: Int = 0,
+    val storage_vendor: String = "",
+    val storage_model: String = "",
+    val storage_health_a: String = "",
+    val storage_health_b: String = "",
     val created_at: String = "",
     val updated_at: String = "",
 ) {
@@ -259,6 +289,47 @@ private const val CAP_ESTIMATED = "Estimated battery capacity"
 private const val CAP_LAST_LEARNED = "Last learned battery capacity"
 private const val CAP_MIN_LEARNED = "Min learned battery capacity"
 private const val CAP_MAX_LEARNED = "Max learned battery capacity"
+private val STORAGE_SIZE_PATTERN = Regex("(?i)\\b(\\d{2,4})\\s*(GB|GiB)\\b")
+private val SCREEN_SIZE_PATTERN = Regex("(?i)(\\d(?:\\.\\d+)?)\\s*(?:inches|inch|英寸|\\\")")
+private val BRACKET_PROPERTY_PATTERN = Regex("^\\s*\\[([^]]+)]\\s*:\\s*\\[(.*?)]")
+private val WEAR_A_PATTERN = Regex("(?i)(?:^|[ ,，])A\\s*([0-9.]+\\s*%\\s*(?:[~–—-]\\s*[0-9.]+\\s*%)?)")
+private val WEAR_B_PATTERN = Regex("(?i)(?:^|[ ,，])B\\s*([0-9.]+\\s*%\\s*(?:[~–—-]\\s*[0-9.]+\\s*%)?)")
+
+/** First matching colon-delimited key/value property from bugreport text. */
+private fun propertyValue(line: String): String? = line.substringAfter(':', "").trim().takeIf { it.isNotEmpty() }
+
+private fun memoryVendorOf(value: String): String {
+    val upper = value.uppercase()
+    return when {
+        "MICRON" in upper -> "Micron"
+        "SAMSUNG" in upper && "CSOT" in upper -> "Samsung (CSOT)"
+        "SAMSUNG" in upper -> "Samsung"
+        "SK HYNIX" in upper || "HYNIX" in upper -> "SK hynix"
+        "KINGSTON" in upper -> "Kingston"
+        "YMTC" in upper -> "YMTC"
+        "KIOXIA" in upper || "TOSHIBA" in upper -> "Kioxia"
+        "SANDISK" in upper || Regex("\\bWD\\b").containsMatchIn(upper) -> "Western Digital"
+        else -> ""
+    }
+}
+
+/**
+ * Hardware metadata that Xiaomi's health mini-program shows beside battery measurements.
+ * Values not present in a dump stay blank/zero; no device inventory is queried outside the file.
+ */
+@Serializable
+data class BatteryDeviceDetails(
+    val marketName: String = "",
+    val screenVendor: String = "",
+    val screenSize: String = "",
+    val memorySizeGb: Int = 0,
+    val memoryVendor: String = "",
+    val storageSizeGb: Int = 0,
+    val storageVendor: String = "",
+    val storageModel: String = "",
+    val storageHealthA: String = "",
+    val storageHealthB: String = "",
+)
 
 /**
  * 逐行喂入 bugreport 文本，结束时产出 [BatteryRecord]；字段口径逐条照抄参考项目
@@ -273,6 +344,18 @@ class BatteryLogParser {
     private var designCapacity: Int? = null
     private var hardwareCapacity: Int? = null
     private var cycleCount: Int? = null
+    private var marketName = ""
+    private var screenVendor = ""
+    private var screenSize = ""
+    private var memorySizeGb = 0
+    private var memoryVendor = ""
+    private var storageSizeGb = 0
+    private var storageVendor = ""
+    private var storageModel = ""
+    private var storageHealthA = ""
+    private var storageHealthB = ""
+    private val seenHardwareKeys = mutableSetOf<String>()
+    private var lastHardwareSection = ""
     private var inHealthBlock = false
     private var healthBlockClosed = false
 
@@ -293,10 +376,29 @@ class BatteryLogParser {
             }
         }
 
-        if (line.trim() == HEALTH_SERVICE_START) {
-            inHealthBlock = true
+        if (line.trimStart().startsWith("DUMP OF SERVICE ")) {
+            seenHardwareKeys.clear()
+            if (line.trim() == HEALTH_SERVICE_START) {
+                lastHardwareSection = "battery"
+                inHealthBlock = true
+                return
+            }
+            val section = line.trim().removePrefix("DUMP OF SERVICE ").substringBefore(':').lowercase()
+            lastHardwareSection = when {
+                section.contains("display") || section.contains("screen") -> "display"
+                section.contains("meminfo") || section.contains("memory") -> "memory"
+                section.contains("storage") || section.contains("ufs") || section.contains("vold") -> "storage"
+                else -> ""
+            }
+            inHealthBlock = false
             return
         }
+        if (line.isBlank()) {
+            lastHardwareSection = ""
+            seenHardwareKeys.clear()
+            return
+        }
+        readHardwareField(line)
         if (inHealthBlock) {
             if (line.trimStart().startsWith(HEALTH_INFO_START)) {
                 inHealthBlock = false
@@ -312,6 +414,59 @@ class BatteryLogParser {
                 FULL_CHARGE_LINE.find(line)?.let { match ->
                     match.groupValues[1].toLongOrNull()?.let { hardwareCapacity = (it / 1000L).toInt() }
                 }
+            }
+        }
+    }
+
+    /** Parse only bounded, first-seen hardware values from the user-selected bugreport. */
+    private fun readHardwareField(line: String) {
+        val bracket = BRACKET_PROPERTY_PATTERN.find(line)
+        val key = bracket?.groupValues?.getOrNull(1)?.trim()?.lowercase()
+            ?: line.substringBefore(':', "").trim().lowercase()
+        if (key.isEmpty() || key in seenHardwareKeys) return
+        val value = bracket?.groupValues?.getOrNull(2)?.trim()?.takeIf { it.isNotEmpty() }
+            ?: propertyValue(line)
+            ?: return
+        seenHardwareKeys += key
+
+        when {
+            key in setOf("ro.product.marketname", "market name", "device name") && lastHardwareSection.isNotBlank() -> marketName = value.take(80)
+            lastHardwareSection == "display" && (
+                key.contains("display") || key.contains("panel") || key.contains("screen") ||
+                    key.contains("vendor") || key.contains("panelinfo")
+            ) -> {
+                val size = SCREEN_SIZE_PATTERN.find(value)?.groupValues?.getOrNull(1)
+                val vendor = listOf("Samsung (CSOT)", "Samsung", "CSOT", "Tianma", "BOE", "Visionox", "Everdisplay")
+                    .firstOrNull { value.contains(it, ignoreCase = true) }
+                if (vendor != null) screenVendor = vendor
+                if (size != null) screenSize = "$size inch"
+            }
+            lastHardwareSection == "display" && key in setOf("screen size", "screen diagonal", "diagonal size") -> {
+                val size = SCREEN_SIZE_PATTERN.find(value)?.groupValues?.getOrNull(1)
+                screenSize = size?.let { "$it inch" } ?: value.take(40)
+            }
+            lastHardwareSection == "memory" && (
+                key.contains("memory") || key.contains("ram") || key.contains("ddr") ||
+                    key.contains("vendor") || key.contains("manufacturer")
+            ) -> {
+                val size = STORAGE_SIZE_PATTERN.find(value)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                val vendor = memoryVendorOf(value)
+                if (size != null && memorySizeGb == 0) memorySizeGb = size
+                if (vendor.isNotBlank() && memoryVendor.isBlank()) memoryVendor = vendor.take(40)
+            }
+            lastHardwareSection == "storage" && (
+                key.contains("storage") || key.contains("ufs") || key.contains("flash") ||
+                    key.contains("block") || key.contains("vendor") || key.contains("model")
+            ) -> {
+                val size = STORAGE_SIZE_PATTERN.find(value)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                if (size != null && storageSizeGb == 0) storageSizeGb = size
+                val vendor = memoryVendorOf(value)
+                if (vendor.isNotBlank() && storageVendor.isBlank()) storageVendor = vendor
+                if ((key.contains("model") || key.contains("device") || storageModel.isBlank()) && value.length <= 100) {
+                    storageModel = value.take(100)
+                }
+                if (storageHealthA.isBlank()) storageHealthA = WEAR_A_PATTERN.find(value)?.groupValues?.getOrNull(1).orEmpty()
+                if (storageHealthB.isBlank()) storageHealthB = WEAR_B_PATTERN.find(value)?.groupValues?.getOrNull(1).orEmpty()
             }
         }
     }
@@ -358,6 +513,16 @@ class BatteryLogParser {
             design_capacity = design,
             cycle_count = cycles,
             hardware_capacity = hardware,
+            market_name = marketName,
+            screen_vendor = screenVendor,
+            screen_size = screenSize,
+            memory_size_gb = memorySizeGb,
+            memory_vendor = memoryVendor,
+            storage_size_gb = storageSizeGb,
+            storage_vendor = storageVendor,
+            storage_model = storageModel,
+            storage_health_a = storageHealthA,
+            storage_health_b = storageHealthB,
         )
     }
 }

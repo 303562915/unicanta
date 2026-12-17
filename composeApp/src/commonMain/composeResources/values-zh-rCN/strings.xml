@@ -1562,7 +1562,23 @@
     <string name="share_sent">已分享</string>
     <string name="share_send_failed">没发出去：%1$s</string>
     <string name="share_empty">还没有人分享过方案</string>
-    <string name="share_mine_empty">你还没有分享过应用推荐。点右上角「分享方案」，从这台手机的应用里选一份。</string>
+    <string name="share_mine_empty">还没有自己的应用集，点右下角 + 创建一份。</string>
+    <string name="share_tab_all_sets">全部应用集</string>
+    <string name="share_tab_my_sets">我的应用集</string>
+    <string name="share_manage_edit">编辑</string>
+    <string name="share_manage_share">分享</string>
+    <string name="share_manage_delete">删除</string>
+    <string name="share_manage_saved">应用集已保存</string>
+    <string name="share_manage_deleted">应用集已删除</string>
+    <string name="share_manage_failed">操作失败：%1$s</string>
+    <string name="share_visibility">是否公开</string>
+    <string name="share_cover">封面图片</string>
+    <string name="share_cover_choose">选择图片</string>
+    <string name="share_add_app">添加应用</string>
+    <string name="share_add_link">添加外链</string>
+    <string name="share_save_collection">保存应用集</string>
+    <string name="share_delete_confirm">删除「%1$s」？此操作会移除这份应用集及其评论和点赞。</string>
+    <string name="share_link_prompt">复制这个应用集链接</string>
     <string name="share_load_error">分享方案拉不到：%1$s</string>
     <string name="share_recommend">推荐</string>
     <string name="share_recommended_n">%1$d 人推荐</string>
@@ -3709,4 +3725,10 @@
     <string name="battery_notes_title">说明</string>
     <string name="battery_note_capacity">容量单位为 mAh，数据来自系统日志里的电池健康信息。</string>
     <string name="battery_note_health">电池健康度 =（上次 / 最小 / 最大学习容量 + 满充容量）的平均值 ÷ 设计容量，可能超过 100%。</string>
-    <string name="battery_note_ranking">排名只统计同机型、循环次数相差 10% 以内的报告。</string></resources>
+    <string name="battery_note_ranking">排名只统计同机型、循环次数相差 10% 以内的报告。</string>
+    <string name="battery_detail_screen">屏幕</string>
+    <string name="battery_detail_memory">内存</string>
+    <string name="battery_detail_storage">存储</string>
+    <string name="battery_detail_wear">存储耗损</string>
+    <string name="battery_detail_not_reported">此日志未提供</string>
+    <string name="battery_detail_wear_estimate">此日志未提供存储耗损估算值。</string></resources>

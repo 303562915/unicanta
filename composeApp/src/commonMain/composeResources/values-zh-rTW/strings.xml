@@ -539,6 +539,22 @@
     <string name="onboarding_welcome_title">歡迎使用 UniCanta</string>
     <string name="privacy_policy">隱私政策</string>
     <string name="share_package_data">分享匿名解除安裝資料</string>
+    <string name="share_mine_empty">尚無自己的應用集，點右下角 + 建立一份。</string>
+    <string name="share_tab_all_sets">全部應用集</string>
+    <string name="share_tab_my_sets">我的應用集</string>
+    <string name="share_manage_edit">編輯</string>
+    <string name="share_manage_share">分享</string>
+    <string name="share_manage_delete">刪除</string>
+    <string name="share_manage_saved">應用集已儲存</string>
+    <string name="share_manage_deleted">應用集已刪除</string>
+    <string name="share_manage_failed">操作失敗：%1$s</string>
+    <string name="share_visibility">是否公開</string>
+    <string name="share_cover">封面圖片</string>
+    <string name="share_cover_choose">選擇圖片</string>
+    <string name="share_add_app">新增應用</string>
+    <string name="share_add_link">新增外部連結</string>
+    <string name="share_save_collection">儲存應用集</string>
+    <string name="share_delete_confirm">刪除「%1$s」？這會一併移除評論和點讚。</string>
     <string name="share_package_data_confirm_title">分享匿名解除安裝資料？</string>
     <string name="share_package_data_description">分享你卸掉了哪些系統包、手機品牌和系統版本，就能拿到社群安全評分。不含任何 ID。</string>
     <string name="show_whats_sent">看看會發什麼</string>
@@ -3499,4 +3515,10 @@
     <string name="battery_note_capacity">容量單位為 mAh，資料來自系統日誌裡的電池健康資訊。</string>
     <string name="battery_note_health">電池健康度 =（上次 / 最小 / 最大學習容量 + 滿充容量）的平均值 ÷ 設計容量，可能超過 100%。</string>
     <string name="battery_note_ranking">排名只統計同機型、循環次數相差 10% 以內的報告。</string>
+    <string name="battery_detail_screen">螢幕</string>
+    <string name="battery_detail_memory">記憶體</string>
+    <string name="battery_detail_storage">儲存</string>
+    <string name="battery_detail_wear">儲存耗損</string>
+    <string name="battery_detail_not_reported">此日誌未提供</string>
+    <string name="battery_detail_wear_estimate">此日誌未提供儲存耗損估算值。</string>
 </resources>

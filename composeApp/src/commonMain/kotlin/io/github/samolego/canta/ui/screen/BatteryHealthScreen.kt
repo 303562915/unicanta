@@ -53,7 +53,6 @@ import io.github.samolego.canta.generated.resources.battery_design
 import io.github.samolego.canta.generated.resources.battery_detail_brand
 import io.github.samolego.canta.generated.resources.battery_detail_model
 import io.github.samolego.canta.generated.resources.battery_detail_system
-import io.github.samolego.canta.generated.resources.battery_detail_title
 import io.github.samolego.canta.generated.resources.battery_estimated
 import io.github.samolego.canta.generated.resources.battery_hardware
 import io.github.samolego.canta.generated.resources.battery_health
@@ -80,6 +79,12 @@ import io.github.samolego.canta.generated.resources.battery_rank_position
 import io.github.samolego.canta.generated.resources.battery_rank_recent
 import io.github.samolego.canta.generated.resources.battery_read_failed
 import io.github.samolego.canta.generated.resources.battery_report_title
+import io.github.samolego.canta.generated.resources.battery_detail_screen
+import io.github.samolego.canta.generated.resources.battery_detail_memory
+import io.github.samolego.canta.generated.resources.battery_detail_storage
+import io.github.samolego.canta.generated.resources.battery_detail_wear
+import io.github.samolego.canta.generated.resources.battery_detail_not_reported
+import io.github.samolego.canta.generated.resources.battery_detail_wear_estimate
 import io.github.samolego.canta.generated.resources.battery_retry
 import io.github.samolego.canta.generated.resources.battery_tab_ranking
 import io.github.samolego.canta.generated.resources.battery_tab_reports
@@ -549,6 +554,8 @@ private fun RankingTab(
 @Composable
 private fun BatteryReportDetail(row: BatteryHistoryRow, onNavigateBack: () -> Unit) {
     val design = row.design_capacity
+    val notReported = stringResource(Res.string.battery_detail_not_reported)
+    val wearEstimateNote = stringResource(Res.string.battery_detail_wear_estimate)
     Scaffold(
         topBar = {
             ScreenTopBar(
@@ -722,6 +729,25 @@ private fun BatteryReportDetail(row: BatteryHistoryRow, onNavigateBack: () -> Un
                 DetailRow(stringResource(Res.string.battery_detail_system), row.system_version)
                 DetailRow(stringResource(Res.string.battery_health), formatPercent(row.healthPercent))
                 DetailRow(stringResource(Res.string.battery_log_time), formatEpoch(row.log_capture_time))
+                DetailRow(
+                    stringResource(Res.string.battery_detail_screen),
+                    row.screen_vendor.ifBlank { notReported },
+                    secondary = row.screen_size,
+                )
+                DetailRow(
+                    stringResource(Res.string.battery_detail_memory),
+                    hardwareLabel(row.memory_size_gb, row.memory_vendor).ifBlank { notReported },
+                )
+                DetailRow(
+                    stringResource(Res.string.battery_detail_storage),
+                    row.storage_size_gb.takeIf { it > 0 }?.let { "${it}GB" } ?: notReported,
+                    secondary = listOf(row.storage_vendor, row.storage_model).filter { it.isNotBlank() }.joinToString("，"),
+                )
+                DetailRow(
+                    stringResource(Res.string.battery_detail_wear),
+                    row.storage_health_a.takeIf { it.isNotBlank() }?.let { "A $it" } ?: wearEstimateNote,
+                    secondary = row.storage_health_b.takeIf { it.isNotBlank() }?.let { "B $it" }.orEmpty(),
+                )
             }
 
             Column(
@@ -775,21 +801,32 @@ private fun CapacityColumn(label: String, value: Int, design: Int, modifier: Mod
 }
 
 @Composable
-private fun DetailRow(label: String, value: String) {
+private fun DetailRow(label: String, value: String, secondary: String = "") {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 13.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(text = label, modifier = Modifier.weight(0.8f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-        Text(
-            text = value,
-            modifier = Modifier.weight(1.2f),
-            style = MaterialTheme.typography.bodyLarge,
-            textAlign = TextAlign.End,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Column(modifier = Modifier.weight(1.2f), horizontalAlignment = Alignment.End) {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.End,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (secondary.isNotBlank()) {
+                Text(
+                    text = secondary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.End,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }
 
@@ -802,8 +839,11 @@ private fun groupReports(rows: List<BatteryHistoryRow>): List<Pair<String, List<
         }
         .sortedByDescending { it.second.firstOrNull()?.log_capture_time ?: 0L }
 
-private fun modelLabel(row: BatteryHistoryRow): String =
-    listOf(row.phone_brand.trim(), row.nickname.trim()).filter { it.isNotEmpty() }.joinToString(" ")
+private fun modelLabel(row: BatteryHistoryRow): String {
+    val model = row.market_name.trim().ifBlank { row.nickname.trim() }
+    return listOf(row.phone_brand.trim(), model).filter { it.isNotEmpty() }.joinToString(" ")
+}
+
 
 /** 上传记录的时间戳：界面统一按北京时间显示（与 `BeijingTime` 一致）。 */
 @OptIn(ExperimentalTime::class)
@@ -825,3 +865,8 @@ private fun formatPercent(value: Double): String {
 
 private fun percentOf(value: Int, design: Int): String =
     if (design > 0) formatPercent(value * 100.0 / design) else ""
+
+private fun hardwareLabel(sizeGb: Int, vendor: String): String = buildList {
+    if (sizeGb > 0) add("${sizeGb}GB")
+    if (vendor.isNotBlank()) add(vendor)
+}.joinToString("，")

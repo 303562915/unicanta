@@ -1627,7 +1627,23 @@
     <string name="share_sent">Shared</string>
     <string name="share_send_failed">Not sent: %1$s</string>
     <string name="share_empty">No one has shared a plan yet</string>
-    <string name="share_mine_empty">You haven't shared any app picks yet. Tap Share and choose apps from this phone.</string>
+    <string name="share_mine_empty">No app sets yet. Tap + to create one.</string>
+    <string name="share_tab_all_sets">All app sets</string>
+    <string name="share_tab_my_sets">My app sets</string>
+    <string name="share_manage_edit">Edit</string>
+    <string name="share_manage_share">Share</string>
+    <string name="share_manage_delete">Delete</string>
+    <string name="share_manage_saved">App set saved</string>
+    <string name="share_manage_deleted">App set deleted</string>
+    <string name="share_manage_failed">Action failed: %1$s</string>
+    <string name="share_visibility">Public</string>
+    <string name="share_cover">Cover image</string>
+    <string name="share_cover_choose">Choose image</string>
+    <string name="share_add_app">Add apps</string>
+    <string name="share_add_link">Add external link</string>
+    <string name="share_save_collection">Save app set</string>
+    <string name="share_delete_confirm">Delete “%1$s”? This also removes its comments and likes.</string>
+    <string name="share_link_prompt">Copy this app-set link</string>
     <string name="share_load_error">Couldn't load shared plans: %1$s</string>
     <string name="share_recommend">Recommend</string>
     <string name="share_recommended_n">%1$d recommendations</string>
@@ -3798,4 +3814,10 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="battery_note_capacity">Capacities are in mAh and come from the battery health section of the system log.</string>
     <string name="battery_note_health">Battery health = average of last / min / max learned capacity and full-charge capacity ÷ design capacity. It can exceed 100%.</string>
     <string name="battery_note_ranking">Ranking counts reports with the same model and a cycle count within 10%.</string>
+    <string name="battery_detail_screen">Screen</string>
+    <string name="battery_detail_memory">Memory</string>
+    <string name="battery_detail_storage">Storage</string>
+    <string name="battery_detail_wear">Wear</string>
+    <string name="battery_detail_not_reported">Not reported in this log</string>
+    <string name="battery_detail_wear_estimate">Storage wear estimate is unavailable in this log.</string>
 </resources>
