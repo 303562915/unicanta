@@ -47,6 +47,12 @@ import {
 // 纯 JS bcrypt（bcryptjs 3.0.2，已去掉 Node `crypto` 回退），只用于校验 0051 导入的历史
 // `$2a$` 记录；Workers / Pages 无需 nodejs_compat 即可打包。
 import { compareSync } from "./vendor/bcryptjs.js";
+// 旧码表冻结上限：迁移 0070 的触发器、导入脚本与本文件的扫描上限共用同一个数字。
+import {
+  LEGACY_BCRYPT_MAX_COST,
+  LEGACY_BCRYPT_MIN_COST,
+  LEGACY_RECOVERY_MAX_ROWS,
+} from "./legacy-recovery-import.js";
 
 const SET_PATH = "/api/v1/identity-code";
 const RECOVER_PATH = "/api/v1/identity-code/recover";
@@ -97,13 +103,23 @@ export const CODE_TOUCH_SQL = `
 `;
 
 /**
- * 0051：历史 bcrypt 恢复码扫描的上限。
+ * 0051：历史 bcrypt 恢复码扫描上限（= 旧码表冻结上限，migrations/0070 的触发器与导入脚本同数）。
  *
- * 每次最多比较这么多行（当前线上 89 行）。表超过上限时旧码路径显式拒绝（503），
- * 新码路径不受影响；这样表再大也不会把一次请求的 CPU 拖成无界。
+ * 2026-12-17 只读核对：D1 86 行 / 81 个身份，Supabase 源表 90 行（全部 `$2a$06$`，源表写路径
+ * 已随数据面 402 停摆）。96 给源表补全留 6 行余量；表本身由 0070 触发器 + 导入脚本钉死不再增长。
+ * 单次请求最多比较 96 行，真遇到超限（数据损坏 / 触发器被绕过）仍显式 503，不把 CPU 拖成无界。
  * 一个身份有多条旧码时也受同一上限约束。
  */
-const MAX_LEGACY_SCAN_ROWS = 128;
+const MAX_LEGACY_SCAN_ROWS = LEGACY_RECOVERY_MAX_ROWS;
+/** 单次旧码扫描的墙钟预算：真实 86–96 行在 Node 实测约 1.5–2s（cost 06，随机器负载波动），留 5s 上限兜底。 */
+const LEGACY_SCAN_BUDGET_MS = 5000;
+/**
+ * 旧码扫描的额外配额（只影响「新指纹查不到、需要跑 bcrypt」的那一段）。
+ * 原有 `identity_code_recover` 20 次/分/IP 与 5 次失败/15 分钟锁定不变；这里再加一层更紧的
+ * IP 预算（8 次/分）与 token 身份预算（10 次/分），新码命中不会走到这里。
+ */
+const LEGACY_IP_QUOTA = 8;
+const LEGACY_IDENTITY_QUOTA = 10;
 /** 旧恢复码输入上限：兼容 Supabase 无长度上限的历史码；新码设置仍受 200 上限约束。 */
 const MAX_RECOVER_CODE_LENGTH = 4096;
 
@@ -119,6 +135,9 @@ const LEGACY_ROWS_FOR_USER_SQL = `
 `;
 const TOKEN_USER_SQL = `
   SELECT user_id FROM identity_credential_fingerprint WHERE fingerprint = ? AND kind = 'token'
+`;
+const DEVICE_USER_SQL = `
+  SELECT user_id FROM identity_credential_fingerprint WHERE fingerprint = ? AND kind = 'device_key'
 `;
 // 旧码校验成功 → 事务里删掉这个身份的全部旧 bcrypt 行，再 upsert 0026 的新指纹行。
 // `WHERE code_fingerprint = excluded.code_fingerprint` 是并发保护：如果同时有新码设置写入了
@@ -250,12 +269,28 @@ function normalizeCode(value) {
 }
 
 /**
+ * bcrypt（Blowfish key schedule 只吃前 72 字节）的有效前缀。两个候选前缀相同就只会算出同一个
+ * 结果：超长口令尾部空白那种 `trimmed` / `raw` 只比一次，省一半 CPU。
+ */
+function sameBcryptPrefix(left, right) {
+  if (left === right) return true;
+  const a = new TextEncoder().encode(left).slice(0, 72);
+  const b = new TextEncoder().encode(right).slice(0, 72);
+  if (a.length !== b.length) return false;
+  for (let index = 0; index < a.length; index += 1) {
+    if (a[index] !== b[index]) return false;
+  }
+  return true;
+}
+
+/**
  * 历史码的输入规范化（recover 专用）：
  *   * 最小 8 位与新码一致；
  *   * 上限放宽到 MAX_RECOVER_CODE_LENGTH：旧 Supabase 函数只 `btrim`、没有长度上限，而 bcrypt
  *     只使用前 72 字节；新码设置仍走严格的 8..200 上限，不放宽新码语义；
  *   * 除了 trim 后的值，再保留一份原始输入作为 legacy 校验候选 —— Supabase 的 `btrim` 只去
- *     空格，tab/换行等边缘空白可能属于旧码本身；新指纹查询只用 trim 后的值。
+ *     空格，tab/换行等边缘空白可能属于旧码本身；新指纹查询只用 trim 后的值；
+ *   * 两个候选的 bcrypt 有效前缀相同时只比一次。
  */
 function normalizeRecoverCode(value) {
   if (typeof value !== "string") return { invalid: true };
@@ -263,10 +298,23 @@ function normalizeRecoverCode(value) {
   if (trimmed.length < CODE_MIN_LENGTH) return { tooShort: true };
   if (trimmed.length > MAX_RECOVER_CODE_LENGTH) return { tooLong: true };
   const candidates = [trimmed];
-  if (value !== trimmed && value.length >= CODE_MIN_LENGTH && value.length <= MAX_RECOVER_CODE_LENGTH) {
+  if (
+    value !== trimmed &&
+    value.length >= CODE_MIN_LENGTH &&
+    value.length <= MAX_RECOVER_CODE_LENGTH &&
+    !sameBcryptPrefix(value, trimmed)
+  ) {
     candidates.push(value);
   }
   return { value: trimmed, candidates };
+}
+
+/** 旧码表只接受导入时的合法 cost；超范围的行不做 bcrypt（也不计入扫描上限）。 */
+function isAffordableLegacyHash(codeHash) {
+  if (typeof codeHash !== "string" || codeHash.length !== 60) return false;
+  if (!/^\$2[aby]\$/.test(codeHash)) return false;
+  const cost = Number(codeHash.slice(4, 6));
+  return Number.isInteger(cost) && cost >= LEGACY_BCRYPT_MIN_COST && cost <= LEGACY_BCRYPT_MAX_COST;
 }
 
 /**
@@ -276,22 +324,28 @@ function normalizeRecoverCode(value) {
  *   * `{ status: "match", owner }` —— 命中；
  *   * `{ status: "miss" }` —— 没命中；
  *   * `{ status: "unavailable" }` —— 0051 表不存在 / 查询失败（按没命中处理，不拖垮 0026）；
- *   * `{ status: "overflow" }` —— 表（或该用户的旧行）超过 MAX_LEGACY_SCAN_ROWS，拒绝旧码路径。
+ *   * `{ status: "overflow" }` —— 表（或该用户的旧行）超过 MAX_LEGACY_SCAN_ROWS、或超出墙钟预算，
+ *     拒绝旧码路径（不记失败、不消费任何行）。
  *
- * 有 token 时先把它当前绑定的 user_id 的旧行扫一遍（常见于旧设备本身仍绑在旧号上）；
- * 主恢复场景是「新设备 token 绑在派生影子号上」，影子号没有旧行，所以随后仍要扫全局表。
- * 全局扫描按 created_at 倒序 `LIMIT MAX+1`，一次请求最多比较 MAX_LEGACY_SCAN_ROWS 行，
- * 表再大也不会无界消耗 CPU。明文只在这个请求的内存里交给 bcrypt，不落库 / 日志 / 回包。
+ * 收窄顺序：
+ *   1. 请求带 token 时，按 token 当前绑定的 user_id 查旧行；
+ *   2. 请求带 device_key 时，按设备键指纹绑定的 user_id 再查一次 —— 换机 / 新 token 绑在派生影子号
+ *      上、但设备键仍指向旧身份时，这里就能命中，不必做全局扫描；
+ *   3. 前两步都没命中才全局扫描。全局按 created_at 倒序 `LIMIT MAX+1`，一次请求最多比较 MAX 行，
+ *      表再大也不会无界消耗 CPU。明文只在这个请求的内存里交给 bcrypt，不落库 / 日志 / 回包。
  */
-async function scanLegacy(env, candidates, { tokenFingerprint = null } = {}) {
+async function scanLegacy(env, candidates, { tokenFingerprint = null, deviceFingerprint = null } = {}) {
   const checked = new Set();
   let checks = 0;
+  const deadline = Date.now() + LEGACY_SCAN_BUDGET_MS;
 
   const tryRows = (rows) => {
     for (const row of rows) {
       if (typeof row?.code_hash !== "string" || typeof row?.user_id !== "string") continue;
       if (checked.has(row.code_hash)) continue;
-      if (checks >= MAX_LEGACY_SCAN_ROWS) return undefined;
+      if (!isAffordableLegacyHash(row.code_hash)) continue;
+      if (checks >= MAX_LEGACY_SCAN_ROWS) return {};
+      if (Date.now() > deadline) return { timedOut: true };
       checked.add(row.code_hash);
       checks += 1;
       for (const candidate of candidates) {
@@ -301,35 +355,44 @@ async function scanLegacy(env, candidates, { tokenFingerprint = null } = {}) {
         } catch {
           matches = false;
         }
-        if (matches) return row;
+        if (matches) return { row };
       }
     }
-    return undefined;
+    return {};
   };
 
-  // 1) 带 token 时先按 token 当前归属收窄（仅当该 user 有旧行；命中即返回）。
-  if (tokenFingerprint) {
-    let tokenUserId = null;
+  // 1) token / 设备键各自当前归属；同一个 user 只查一次。
+  const correlatedUsers = [];
+  const hints = [
+    [tokenFingerprint, TOKEN_USER_SQL],
+    [deviceFingerprint, DEVICE_USER_SQL],
+  ];
+  for (const [fingerprint, sql] of hints) {
+    if (!fingerprint) continue;
     try {
-      const row = await env.DB.prepare(TOKEN_USER_SQL).bind(tokenFingerprint).first();
-      tokenUserId = row?.user_id ?? null;
-    } catch {
-      tokenUserId = null;
-    }
-    if (tokenUserId) {
-      let rows;
-      try {
-        const result = await env.DB.prepare(LEGACY_ROWS_FOR_USER_SQL)
-          .bind(tokenUserId, MAX_LEGACY_SCAN_ROWS + 1)
-          .all();
-        rows = result?.results ?? [];
-      } catch {
-        return { status: "unavailable" };
+      const row = await env.DB.prepare(sql).bind(fingerprint).first();
+      const userId = row?.user_id;
+      if (userId !== undefined && userId !== null && !correlatedUsers.includes(String(userId))) {
+        correlatedUsers.push(String(userId));
       }
-      if (rows.length > MAX_LEGACY_SCAN_ROWS) return { status: "overflow" };
-      const hit = tryRows(rows);
-      if (hit) return { status: "match", owner: hit };
+    } catch {
+      // 提示查不到不拖垮旧码路径；下面仍会走全局有界扫描。
     }
+  }
+  for (const userId of correlatedUsers) {
+    let rows;
+    try {
+      const result = await env.DB.prepare(LEGACY_ROWS_FOR_USER_SQL)
+        .bind(userId, MAX_LEGACY_SCAN_ROWS + 1)
+        .all();
+      rows = result?.results ?? [];
+    } catch {
+      return { status: "unavailable" };
+    }
+    if (rows.length > MAX_LEGACY_SCAN_ROWS) return { status: "overflow" };
+    const hit = tryRows(rows);
+    if (hit.timedOut) return { status: "overflow" };
+    if (hit.row) return { status: "match", owner: hit.row };
   }
 
   // 2) 全局有界扫描。表超过上限 → 拒绝旧码路径（不记失败、不消费任何行）。
@@ -344,7 +407,8 @@ async function scanLegacy(env, candidates, { tokenFingerprint = null } = {}) {
   }
   if (rows.length > MAX_LEGACY_SCAN_ROWS) return { status: "overflow" };
   const hit = tryRows(rows);
-  if (hit) return { status: "match", owner: hit };
+  if (hit.timedOut) return { status: "overflow" };
+  if (hit.row) return { status: "match", owner: hit.row };
   return { status: "miss" };
 }
 
@@ -385,21 +449,43 @@ async function parseRequest(request, env, bucket) {
   return { payload };
 }
 
-/**
- * IP 预算。表坏了 / 缺席一律放行：这条口是「换机能找回身份」的唯一路径，一次漏跑的迁移不该变成
- * 全员认不回（与 `identity.js` 的 `publicThrottle` 同一个取舍）。
- */
-async function throttle(env, bucket, request) {
-  const max = QUOTA.get(bucket) ?? 0;
+async function bumpThrottle(env, bucket, key, max) {
   const windowStart = Math.floor(Date.now() / 1000 / WINDOW_SECONDS) * WINDOW_SECONDS;
   try {
-    const row = await env.DB.prepare(THROTTLE_SQL).bind(bucket, `ip:${clientIp(request)}`, windowStart).first();
+    const row = await env.DB.prepare(THROTTLE_SQL).bind(bucket, key, windowStart).first();
     const count = Number(row?.count ?? 0);
     if (count <= max) return 0;
     return Math.max(1, windowStart + WINDOW_SECONDS - Math.floor(Date.now() / 1000));
   } catch {
     return 0;
   }
+}
+
+/**
+ * IP 预算。表坏了 / 缺席一律放行：这条口是「换机能找回身份」的唯一路径，一次漏跑的迁移不该变成
+ * 全员认不回（与 `identity.js` 的 `publicThrottle` 同一个取舍）。
+ */
+async function throttle(env, bucket, request) {
+  return bumpThrottle(env, bucket, `ip:${clientIp(request)}`, QUOTA.get(bucket) ?? 0);
+}
+
+/**
+ * 旧码扫描的额外限速：只在「新指纹查不到、接下来真要跑 bcrypt」时调用。
+ * 新码命中在调用前就返回，所以新码恢复不消耗这里的预算，也不受 legacy 表大小影响。
+ * 表坏了同样放行（不让限速故障变成认不回身份）。
+ */
+async function legacyThrottle(env, request, tokenFingerprint) {
+  const byIp = await bumpThrottle(env, "identity_code_legacy_ip", `ip:${clientIp(request)}`, LEGACY_IP_QUOTA);
+  if (byIp > 0) return byIp;
+  if (tokenFingerprint) {
+    return bumpThrottle(
+      env,
+      "identity_code_legacy_identity",
+      tokenFingerprint.slice(0, SUBJECT_HEX_LENGTH),
+      LEGACY_IDENTITY_QUOTA,
+    );
+  }
+  return 0;
 }
 
 /** 请求头优先、body 兜底。返回明文 token（只在这个请求的内存里）。 */
@@ -612,8 +698,18 @@ async function codeRecover(request, env) {
     let owner = await env.DB.prepare(CODE_OWNER_SQL).bind(codeFingerprint).first();
     if (!owner) {
       // 新指纹查不到 → 再认历史 bcrypt（0051）。只有旧用户会走到这里，新码路径零变化。
+      // 旧码扫描另加更紧的 IP / token 身份预算（新码命中已在上面返回，不消耗这份预算）。
+      const legacyRetry = await legacyThrottle(env, request, tokenFingerprint);
+      if (legacyRetry > 0) {
+        return reply(
+          { error: "rate_limited", retryAfter: legacyRetry },
+          429,
+          { "Retry-After": String(legacyRetry) },
+        );
+      }
       // 扫描有上限（MAX_LEGACY_SCAN_ROWS）：表太大时直接拒绝旧码路径，不记失败、不消费任何行。
-      const legacy = await scanLegacy(env, code.candidates, { tokenFingerprint });
+      // 带 token / device_key 时先按它们指向的 user_id 收窄，再到全局有界扫描。
+      const legacy = await scanLegacy(env, code.candidates, { tokenFingerprint, deviceFingerprint });
       if (legacy.status === "overflow") return reply({ error: "recovery_unavailable" }, 503);
       if (legacy.status === "match") {
         const legacyUserId = String(legacy.owner.user_id);

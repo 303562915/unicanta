@@ -18,7 +18,10 @@ import {
   LEGACY_CODE_UPGRADE_SQL,
   LEGACY_DELETE_USER_SQL,
 } from "./identity-code.js";
-import { LEGACY_IMPORT_UPSERT_SQL } from "./legacy-recovery-import.js";
+import {
+  LEGACY_IMPORT_UPSERT_SQL,
+  LEGACY_RECOVERY_MAX_ROWS,
+} from "./legacy-recovery-import.js";
 
 const MIGRATIONS = resolve(dirname(fileURLToPath(import.meta.url)), "..", "migrations");
 const readMigration = (name) => readFileSync(resolve(MIGRATIONS, name), "utf8");
@@ -27,6 +30,7 @@ function freshDb() {
   const db = new DatabaseSync(":memory:");
   db.exec(readMigration("0026_recovery_code.sql"));
   db.exec(readMigration("0051_legacy_recovery_code.sql"));
+  db.exec(readMigration("0070_legacy_recovery_freeze.sql"));
   return db;
 }
 
@@ -48,6 +52,43 @@ const readCode = (db) =>
   db.prepare("SELECT code_fingerprint, created_at, updated_at, use_count FROM identity_recovery_code WHERE user_id = ?").get(USER);
 
 describe("0051 SQL semantics (real SQLite)", () => {
+  it("0070 冻结上限：满 96 行后拒绝新增，但允许更新已有行、删除后补回", () => {
+    const db = freshDb();
+    const insert = db.prepare(
+      "INSERT INTO identity_recovery_code_legacy (code_hash, user_id, created_at, last_used_at) VALUES (?, ?, ?, NULL)",
+    );
+    const hashes = [];
+    for (let index = 0; index < LEGACY_RECOVERY_MAX_ROWS; index += 1) {
+      const hash = "$2a$06$" + String(index).padStart(53, "0");
+      hashes.push(hash);
+      insert.run(hash, USER, T0);
+    }
+    expect(db.prepare("SELECT count(*) AS n FROM identity_recovery_code_legacy").get().n).toBe(
+      LEGACY_RECOVERY_MAX_ROWS,
+    );
+
+    // 第 97 个新 code_hash 被触发器拒绝。
+    const extra = "$2a$06$" + "z".repeat(53);
+    expect(() => insert.run(extra, USER, T0)).toThrow(/frozen|cap 96/);
+    expect(db.prepare("SELECT count(*) AS n FROM identity_recovery_code_legacy").get().n).toBe(
+      LEGACY_RECOVERY_MAX_ROWS,
+    );
+
+    // 已有行在满表时仍可 UPDATE（幂等导入 upsert / last_used_at 更新不被误伤）。
+    expect(
+      db.prepare("UPDATE identity_recovery_code_legacy SET last_used_at = ? WHERE code_hash = ?").run(T2, hashes[0])
+        .changes,
+    ).toBe(1);
+    expect(
+      db.prepare(LEGACY_IMPORT_UPSERT_SQL).run(hashes[0], USER, T0, T2).changes,
+    ).toBe(0);
+
+    // 删一行后可以补回一行，总数仍不超过上限。
+    expect(db.prepare(LEGACY_DELETE_USER_SQL).run(USER).changes).toBe(LEGACY_RECOVERY_MAX_ROWS);
+    expect(db.prepare("SELECT count(*) AS n FROM identity_recovery_code_legacy").get().n).toBe(0);
+    expect(() => insert.run(extra, USER, T0)).not.toThrow();
+  });
+
   it("0051 迁移可重放（IF NOT EXISTS）且表/索引存在", () => {
     const db = freshDb();
     expect(() => db.exec(readMigration("0051_legacy_recovery_code.sql"))).not.toThrow();
@@ -56,6 +97,11 @@ describe("0051 SQL semantics (real SQLite)", () => {
       .all()
       .map((row) => row.name);
     expect(tables).toEqual(["identity_recovery_code", "identity_recovery_code_legacy"]);
+    expect(() => db.exec(readMigration("0070_legacy_recovery_freeze.sql"))).not.toThrow();
+    const trigger = db
+      .prepare("SELECT name FROM sqlite_master WHERE type='trigger' AND name='identity_recovery_code_legacy_cap'")
+      .get();
+    expect(trigger?.name).toBe("identity_recovery_code_legacy_cap");
     const idx = db
       .prepare("SELECT name FROM sqlite_master WHERE type='index' AND name='identity_recovery_code_legacy_user_idx'")
       .get();

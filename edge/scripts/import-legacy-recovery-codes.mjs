@@ -30,7 +30,12 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { hmacFingerprint } from "../src/identity.js";
-import { LEGACY_IMPORT_UPSERT_SQL } from "../src/legacy-recovery-import.js";
+import {
+  LEGACY_BCRYPT_MAX_COST,
+  LEGACY_BCRYPT_MIN_COST,
+  LEGACY_IMPORT_UPSERT_SQL,
+  LEGACY_RECOVERY_MAX_ROWS,
+} from "../src/legacy-recovery-import.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, "../..");
@@ -118,6 +123,11 @@ const USER_ID_SHAPE = /^\d{1,20}$/;
 const sourceRows = await supabaseQuery(
   "select code_hash, token, created_at, last_used_at from private.identity_codes order by created_at",
 );
+if (sourceRows.length > LEGACY_RECOVERY_MAX_ROWS) {
+  throw new Error(
+    `legacy import refused: source has ${sourceRows.length} rows, cap is ${LEGACY_RECOVERY_MAX_ROWS}`,
+  );
+}
 const distinctTokens = new Set(sourceRows.map((row) => String(row.token ?? "")));
 console.log(`source legacy rows: ${sourceRows.length}, distinct tokens: ${distinctTokens.size}`);
 
@@ -145,7 +155,13 @@ let skipped = 0;
 for (const row of sourceRows) {
   const codeHash = String(row.code_hash ?? "");
   const token = String(row.token ?? "");
-  if (!BCRYPT_SHAPE.test(codeHash)) {
+  const cost = Number(codeHash.slice(4, 6));
+  if (
+    !BCRYPT_SHAPE.test(codeHash) ||
+    !Number.isInteger(cost) ||
+    cost < LEGACY_BCRYPT_MIN_COST ||
+    cost > LEGACY_BCRYPT_MAX_COST
+  ) {
     skipped += 1;
     continue;
   }
@@ -162,6 +178,23 @@ for (const row of sourceRows) {
   rows.push({ codeHash, userId, createdAt, lastUsedAt: canonicalStamp(row.last_used_at) });
 }
 console.log(`mappable rows: ${rows.length}, skipped: ${skipped}`);
+if (rows.length > LEGACY_RECOVERY_MAX_ROWS) {
+  throw new Error(
+    `legacy import refused: ${rows.length} mappable rows exceed cap ${LEGACY_RECOVERY_MAX_ROWS}`,
+  );
+}
+
+// 旧码表只允许一次导入：非空表再跑会把已消费（升级后删除）的旧行重新灌回来，让老口令复活。
+// 表已冻结（迁移 0070 触发器是最后一道底线），所以写路径在非空表上直接拒绝；--dry-run / --verify 只读不受限。
+if (mode === "import") {
+  const before = await d1Query(`SELECT count(*) AS legacy_rows FROM identity_recovery_code_legacy`);
+  const existingLegacyRows = Number(before.results?.[0]?.legacy_rows ?? 0);
+  if (existingLegacyRows > 0) {
+    throw new Error(
+      `legacy import is frozen: table already has ${existingLegacyRows} rows; only --dry-run / --verify`,
+    );
+  }
+}
 
 let changes = 0;
 if (mode === "import") {
