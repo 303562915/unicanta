@@ -361,6 +361,7 @@ fun RecommendationsScreen(
      * 第三格「应用集」的数据层。null 时仍画空态（老后端 / 桌面测试）。
      */
     shareStore: SharedPlanStore? = null,
+    pickShareImage: suspend () -> ByteArray? = { null },
     /** 分享时写进去的机型与 ROM：读的人好判断能不能照抄。 */
     shareModel: String = "",
     shareRom: String = "",
@@ -785,7 +786,8 @@ fun RecommendationsScreen(
                     SharePlanSection(
                         store = store,
                         platform = platform,
-                        pickImage = { platform.pickImage() },
+                        pickImage = pickShareImage,
+                        uploadCover = uploadShareCover,
                         author = author,
                         authorId = authorId,
                         model = shareModel,

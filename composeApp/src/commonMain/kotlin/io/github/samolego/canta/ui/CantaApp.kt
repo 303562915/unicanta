@@ -1731,6 +1731,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     setupGate = setupGate,
                     // 第三格「分享方案」：撮在这条底栏上（目录 / 投票 / 分享三格一件事）。
                     shareStore = sharedPlanStore,
+                    pickShareImage = { platform.pickImage() },
                     shareModel = recommendModel,
                     shareRom = recommendRom,
                     loadApps = { handler.loadApps() },

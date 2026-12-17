@@ -24,7 +24,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.PhotoLibrary
-import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -72,9 +72,10 @@ import io.github.samolego.canta.generated.resources.share_manage_failed
 import io.github.samolego.canta.generated.resources.share_manage_saved
 import io.github.samolego.canta.generated.resources.share_save_collection
 import io.github.samolego.canta.generated.resources.share_visibility
-import io.github.samolego.canta.generated.resources.share_apps_n
+import io.github.samolego.canta.generated.resources.share_apps_count
+import io.github.samolego.canta.generated.resources.share_manage_edit
+import io.github.samolego.canta.generated.resources.share_manage_create
 import io.github.samolego.canta.generated.resources.share_picker_search
-import io.github.samolego.canta.generated.resources.share_picked_n
 import io.github.samolego.canta.generated.resources.share_pick_apps
 import io.github.samolego.canta.ui.component.PostImageCache
 import io.github.samolego.canta.ui.component.ScreenTopBar
@@ -249,7 +250,7 @@ fun SharedPlanEditScreen(
                                 }
                             }
                         }, enabled = apps.isNotEmpty()) {
-                            Icon(Icons.Default.AutoAwesome, null)
+                            Icon(Icons.Default.PhotoCamera, null)
                             Text(stringResource(Res.string.share_cover_generate))
                         }
                     }
@@ -315,7 +316,7 @@ fun SharedPlanEditScreen(
                     ) {
                         SharedPlanAppIcon(SharedPlanApp(packageName = app.packageName, name = app.name, icon = icons[app.packageName]?.let { store.iconPayloadForEditor(it) }.orEmpty()), app.name, 36.dp)
                         Text(app.name, modifier = Modifier.weight(1f).padding(start = 10.dp))
-                        Icon(Icons.Default.AutoAwesome, null, tint = MaterialTheme.colorScheme.primary)
+                        Icon(Icons.Default.PhotoCamera, null, tint = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
@@ -402,7 +403,7 @@ private fun generatedCoverBytes(
             val rr = (r * a + ((bg shr 16) and 255) * (255 - a)) / 255
             val gg = (g * a + ((bg shr 8) and 255) * (255 - a)) / 255
             val bb = (b * a + (bg and 255) * (255 - a)) / 255
-            pixels[(top + y) * width + left + x] = (0xFF shl 24) or (rr shl 16) or (gg shl 8) or bb
+            pixels[(top + y) * width + left + x] = (0xFF shl 24) or ((rr and 255) shl 16) or ((gg and 255) shl 8) or (bb and 255)
         }
     }
     return encodePngRgba(width, height, pixels)

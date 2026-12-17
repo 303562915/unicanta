@@ -96,7 +96,7 @@ export async function refreshHyperosCatalog(env = {}, options = {}) {
   try {
     const previous = await db.prepare("SELECT loaded_at, last_error FROM hyperos_catalog_metadata WHERE source = 'miuier.com'").first();
     const loadedAt = Date.parse(previous?.loaded_at || "");
-    if (Number.isFinite(loadedAt) && previous?.last_error !== "failed" && Date.now() - loadedAt < MIN_REFRESH_INTERVAL_MS) {
+    if (Number.isFinite(loadedAt) && !String(previous?.last_error || "").startsWith("failed:") && Date.now() - loadedAt < MIN_REFRESH_INTERVAL_MS) {
       return { ok: true, skipped: true, reason: "interval_guard", loadedAt: previous.loaded_at };
     }
     const [deviceIndex, devIndex, romIndex, releaseIndex] = await Promise.all([
@@ -176,7 +176,7 @@ export async function refreshHyperosCatalog(env = {}, options = {}) {
       const previous = await db.prepare("SELECT release_count, device_count FROM hyperos_catalog_metadata WHERE source = 'miuier.com'").first().catch(() => null);
       const releaseCount = Math.max(1, Number(previous?.release_count) || 0);
       const deviceCount = Math.max(1, Number(previous?.device_count) || 0);
-      await db.batch([db.prepare("INSERT INTO hyperos_catalog_metadata (source,loaded_at,release_count,device_count,last_error) VALUES ('miuier.com',?,?,?,?) ON CONFLICT(source) DO UPDATE SET last_error='failed'").bind(new Date().toISOString(), releaseCount, deviceCount, message)]).catch(() => {});
+      await db.batch([db.prepare("INSERT INTO hyperos_catalog_metadata (source,loaded_at,release_count,device_count,last_error) VALUES ('miuier.com',?,?,?,?) ON CONFLICT(source) DO UPDATE SET last_error=excluded.last_error").bind(new Date().toISOString(), releaseCount, deviceCount, `failed: ${message}`)]).catch(() => {});
     }
     return { ok: false, error: message };
   }

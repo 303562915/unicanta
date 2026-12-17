@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.align
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.filled.Add
@@ -146,6 +146,8 @@ fun SharePlanSection(
     onManagePlan: (Long) -> Unit = {},
     onDeletePlan: suspend (Long) -> Boolean = { false },
     onCreatePlan: () -> Unit = {},
+    uploadCover: suspend (String, ByteArray) -> String? = { _, _ -> null },
+    pickImage: suspend () -> ByteArray? = { null },
     mineOnly: Boolean = false,
     onMineOnlyChange: (Boolean) -> Unit = {},
     onSharePlan: (SharedPlan) -> Unit = {},
@@ -184,7 +186,6 @@ fun SharePlanSection(
     }
 
     Box(modifier = modifier.fillMaxSize()) {
-        val fabModifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 22.dp)
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 18.dp),
@@ -266,7 +267,7 @@ fun SharePlanSection(
         }
         FloatingActionButton(
             onClick = onCreatePlan,
-            modifier = fabModifier,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 22.dp),
             containerColor = MaterialTheme.colorScheme.primaryContainer,
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         ) {
@@ -397,19 +398,17 @@ private fun SharedPlanCard(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
-                if (plan.summary.isNotBlank()) {
+                val description = plan.summary.ifBlank { plan.model.ifBlank { plan.rom } }
+                if (description.isNotBlank()) {
                     Text("|", color = scheme.outline)
                     Text(
-                        text = plan.summary,
+                        text = description,
                         style = MaterialTheme.typography.bodyMedium,
                         color = scheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                } else if (plan.model.isNotBlank()) {
-                    Text("|", color = scheme.outline)
-                    Text(plan.model, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
