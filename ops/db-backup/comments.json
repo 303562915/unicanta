@@ -6528,18 +6528,6 @@
   "target": "com.android.virtualization.terminal"
  },
  {
-  "author": "富兰克林",
-  "author_id": "178238754908469",
-  "body": "本人实测卸载后确实会有异常发热情况，且王者荣耀易锁帧或帧率明显不稳定等情况。不卸载又会在后台自动运行并更新，只能隔一段时间去查看卸载更新",
-  "created_at": "2026-12-16T10:15:36.149000Z",
-  "device_model": "Xiaomi 13 Ultra",
-  "id": 1797416136149442,
-  "kind": "app",
-  "parent_id": null,
-  "system_name": "HyperOS 4.0.2",
-  "target": "com.miui.analytics"
- },
- {
   "author": "冷眼旁观",
   "author_id": "175297728572867",
   "body": "在澎湃4中所有都不能停用？为什么",
@@ -6937,7 +6925,7 @@
  },
  {
   "author": "小白",
-  "author_id": "125630902884207",
+  "author_id": "24837",
   "body": "系统和智能应用可根据个人的需求选择。",
   "created_at": "2026-12-17T05:59:40.116000Z",
   "device_model": "HONOR 100 Pro",
@@ -6949,7 +6937,7 @@
  },
  {
   "author": "小白",
-  "author_id": "125630902884207",
+  "author_id": "24837",
   "body": "系统和智能应用可根据个人的需求选择。",
   "created_at": "2026-12-17T05:59:45.192000Z",
   "device_model": "HONOR 100 Pro",
@@ -6973,7 +6961,7 @@
  },
  {
   "author": "Kate",
-  "author_id": "184893801484596",
+  "author_id": "24886",
   "body": "不要删除，重启无法链接网络数据，只能电脑安装回来和换主板",
   "created_at": "2026-12-17T06:39:46.243000Z",
   "device_model": "真我GT Neo6",
@@ -7117,7 +7105,7 @@
  },
  {
   "author": "网瘾大叔",
-  "author_id": "14201325549211",
+  "author_id": "24984",
   "body": "已停用，一切正常",
   "created_at": "2026-12-17T08:34:43.342000Z",
   "device_model": "Redmi K70",
@@ -7141,7 +7129,7 @@
  },
  {
   "author": "Kate",
-  "author_id": "184893801484596",
+  "author_id": "24886",
   "body": "[666]",
   "created_at": "2026-12-17T09:51:05.845000Z",
   "device_model": "真我GT Neo6",
@@ -7150,6 +7138,102 @@
   "parent_id": null,
   "system_name": "realme UI 7.0",
   "target": "https://github.com/Cyletix/CyIME"
+ },
+ {
+  "author": "Yanxin",
+  "author_id": "25260",
+  "body": "我都没有车，直接删掉不考虑。",
+  "created_at": "2026-12-17T10:37:37.843000Z",
+  "device_model": "Xiaomi 15",
+  "id": 1797503857843831,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.5",
+  "target": "com.miui.carlink"
+ },
+ {
+  "author": "xxw",
+  "author_id": "24908",
+  "body": "为啥隔几天就连不上平板了",
+  "created_at": "2026-12-17T10:51:05.793000Z",
+  "device_model": "Xiaomi 18 Pro Max",
+  "id": 1797504665793902,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.36",
+  "target": "com.xiaomi.mi_connect_service"
+ },
+ {
+  "author": "Yanxin",
+  "author_id": "25260",
+  "body": "删了之后是不是就不能喊小爱同学来唤醒了",
+  "created_at": "2026-12-17T11:53:23.649000Z",
+  "device_model": "Xiaomi 15",
+  "id": 1797508403649521,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.5",
+  "target": "com.miui.voicetrigger"
+ },
+ {
+  "author": "土豆炒鸡蛋",
+  "author_id": "5539339761339",
+  "body": "亲测可以卸载",
+  "created_at": "2026-12-17T12:16:14.197000Z",
+  "device_model": "荣耀Magic7",
+  "id": 1797509774197698,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "MagicOS 9.0.0",
+  "target": "com.hihonor.regservice"
+ },
+ {
+  "author": "新手上线",
+  "author_id": "29652665672910",
+  "body": "哦，不会用[表面呲牙]",
+  "created_at": "2026-12-17T12:44:58.814000Z",
+  "device_model": "REDMI Turbo 5 Max",
+  "id": 1797511498814318,
+  "kind": "recommend",
+  "parent_id": 1797408814012899,
+  "system_name": "HyperOS 4.0.5",
+  "target": "https://github.com/303562915/v3ray"
+ },
+ {
+  "author": "奶龙",
+  "author_id": "242595943734610",
+  "body": "停用也是一样效果，而且浏览器不会卡几秒",
+  "created_at": "2026-12-17T12:59:49.352000Z",
+  "device_model": "Xiaomi 18",
+  "id": 1797512389352216,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.6",
+  "target": "com.miui.systemAdSolution"
+ },
+ {
+  "author": "ipnpn",
+  "author_id": "140292143392238",
+  "body": "删了以后苹果耳机就不能在软件层面细调调降噪模式等功能了，正常使用可以的",
+  "created_at": "2026-12-17T13:40:26.203000Z",
+  "device_model": "REDMI K90",
+  "id": 1797514826203610,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.7",
+  "target": "com.xiaomi.bluetooth"
+ },
+ {
+  "author": "阿牛哥",
+  "author_id": "16007",
+  "body": "很好用的第三方B站应用",
+  "created_at": "2026-12-17T13:55:44.049000Z",
+  "device_model": "REDMI K100 Pro Max",
+  "id": 1797515744049984,
+  "kind": "recommend",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.9",
+  "target": "https://github.com/bggRGjQaUbCoE/PiliPlus"
  },
  {
   "author": "ChihayaAnon",
@@ -7594,6 +7678,18 @@
   "parent_id": 351,
   "system_name": "HyperOS 4.0.4",
   "target": "com.miui.systemAdSolution"
+ },
+ {
+  "author": "systemhelper",
+  "author_id": "",
+  "body": "OS4删除无影响",
+  "created_at": "2026-12-17T11:52:21.527786Z",
+  "device_model": "Xiaomi 14",
+  "id": 1832,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.2",
+  "target": "com.xiaomi.market"
  },
  {
   "author": "#11052",

@@ -684,6 +684,42 @@
   "pkg": "com.oplus.synergy"
  },
  {
+  "agrees": 0,
+  "applied": false,
+  "author": "Yanxin",
+  "author_id": "25260",
+  "body": "它是谷歌在每一代Android系统中埋下的一个隐藏“小彩蛋”，纯粹是为了展示系统的趣味性，没有任何实际的系统功能。比如早期版本里可以调出太空船小游戏，或者让你给系统吉祥物换装。",
+  "created_at": "2026-12-17T10:51:02.973000Z",
+  "disagrees": 0,
+  "id": 1797504662973676,
+  "note": "",
+  "pkg": "com.android.egg"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "Yanxin",
+  "author_id": "25260",
+  "body": "小米闻声（com.miui.accessibility）\n \n这是澎湃OS/MIUI自带的无障碍听力辅助工具，属于系统附加功能组件，不参与系统底层核心运行。\n \n核心作用\n \n- 面向听障人群的辅助功能：支持面对面实时语音转文字字幕、文字转语音播报，实现无障碍交流；\n​\n- 附带环境音识别提醒（门铃、敲门声、烟雾警报等）、通话实时转写、录音转文字等实用功能。",
+  "created_at": "2026-12-17T10:55:26.091000Z",
+  "disagrees": 0,
+  "id": 1797504926091470,
+  "note": "",
+  "pkg": "com.miui.accessibility"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.coloros.lockassistant （显示名称：Assistant）\n \n类型：OPPO / realme / 一加 ColorOS 系统预装后台组件，渠道管控锁助手（串货锁相关服务）\n​\n作用\n​\n1. 负责设备渠道、区域校验，就是大家常说的串货锁管控组件；拨号暗码  *#*#39326#*#*  可以调出渠道解锁页面，用来处理跨区域销售机型的锁机制\n​\n2. 后台联网校验设备销售区域策略，一旦触发管控限制，设备部分功能会被锁；\n​\n3. ≠ 屏幕锁屏、不等于小艺/小爱语音助手，很多人容易混淆。\n​\n风险等级：极高，强烈不建议冻结/卸载\n​\n如果你的机器本身是跨区串货机：一旦这个组件失效，很容易直接触发渠道锁，导致设备被限制；\n​\n就算国行正规机器，尝试禁用该包，很多 ColorOS 版本会拒绝执行 disable-user，或者后续系统更新、重启出现校验报错；\n​\n虽然基础通话WiFi短期不一定直接崩溃，但属于厂商设备安全管控组件，一旦出问题后果比较严重。",
+  "created_at": "2026-12-17T15:46:26.320000Z",
+  "disagrees": 0,
+  "id": 1797522386320164,
+  "note": "",
+  "pkg": "com.coloros.lockassistant"
+ },
+ {
   "agrees": 1,
   "applied": false,
   "author": "老虎哥",
