@@ -428,6 +428,7 @@ fun SharePlanSection(
             authorId = authorId,
             pickImage = pickImage,
         )
+    }
 }
 
 /**

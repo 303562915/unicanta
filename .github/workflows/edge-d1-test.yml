@@ -186,7 +186,9 @@ jobs:
                            -- 0029 分享方案。
                            'shared_plans','shared_plan_votes',
                            -- 0031 赞助墙投影旧账的按住记录（视图 sponsor_entries_visible 靠它滤行）。
-                           'sponsor_hidden_overlay');
+                           'sponsor_hidden_overlay',
+                           -- 0063 Hub HyperOS release/device D1 catalog.
+                           'hyperos_releases','hyperos_release_devices','hyperos_devices','hyperos_catalog_metadata');
           " > "$RUNNER_TEMP/schema.json"
           npx wrangler d1 execute "$EDGE_DB_NAME" --local --config "$WRANGLER_CI" --json --command '
             SELECT count(*) AS n FROM comment_readiness_metadata;
@@ -295,6 +297,11 @@ jobs:
               "shared_plans",
               "shared_plan_votes",
               "sponsor_hidden_overlay",
+              "hyperos_releases",
+              "hyperos_release_devices",
+              "hyperos_release_devices_codename_idx",
+              "hyperos_devices",
+              "hyperos_catalog_metadata",
             ];
             const present = new Set(rows(`${process.env.RUNNER_TEMP}/schema.json`).map((row) => row.name));
             const missing = required.filter((name) => !present.has(name));

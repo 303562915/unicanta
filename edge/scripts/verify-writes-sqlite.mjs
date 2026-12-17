@@ -5,7 +5,7 @@
 // **不证明 SQL 语法、约束、类型、视图能不能查**。而线上 D1 是人工逐条打 API、没有事务，
 // 这类错误在 CI 里是绿、上线才炸。这个脚本把 FakeD1 换成真引擎，一次跑完全链路：
 //
-//   迁移(0001..0015) → 身份 bind/resolve → 评论增删赞 → 四类投票 → 帖子域 → 遥测
+//   迁移全量 → 身份 bind/resolve → 评论增删赞 → 四类投票 → 帖子域 → 遥测
 //   → 级别修正 → 缺包/印章/方案提交 → 读回去（`0015` 的并集视图）
 //
 // 用法：node edge/scripts/verify-writes-sqlite.mjs
@@ -169,6 +169,8 @@ async function main() {
   const db = new SqliteD1();
   const count = applyMigrations(db);
   check(`迁移可全量应用（${count} 份）`, true);
+  const catalogObjects = db.rawAll("SELECT name FROM sqlite_schema WHERE name IN ('hyperos_releases','hyperos_release_devices','hyperos_devices','hyperos_catalog_metadata')").map((row) => row.name).sort();
+  check("HyperOS D1 migration creates all catalog tables", catalogObjects.join(",") === "hyperos_catalog_metadata,hyperos_devices,hyperos_release_devices,hyperos_releases", catalogObjects.join(","));
   // 再放一遍：除了 0004 之外都必须幂等。
   let replayOk = 0;
   let replayed = 0;

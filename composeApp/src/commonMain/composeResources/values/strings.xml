@@ -3837,5 +3837,8 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="hyperos_catalog_pushed_devices">Devices: %1$s</string>
     <string name="hyperos_catalog_recovery">Recovery: %1$s</string>
     <string name="hyperos_catalog_device_line">%1$s · %2$s</string>
+    <string name="hyperos_catalog_stable">Stable</string>
+    <string name="hyperos_catalog_beta">Beta</string>
+    <string name="hyperos_catalog_dev">Developer preview</string>
     <string name="mine_hyperos_catalog">HyperOS updates</string>
 </resources>

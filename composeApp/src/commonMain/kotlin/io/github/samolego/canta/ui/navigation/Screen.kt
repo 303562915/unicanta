@@ -116,6 +116,9 @@ sealed class Screen(val route: String) {
     /** Open-source apps worth installing; the cards only link out to their project pages. */
     data object Recommendations : Screen("recommend")
 
+    /** 澎湃 OS 版本公告与设备/代号目录，数据由 Cloudflare D1 定期同步。 */
+    data object HyperOSCatalog : Screen("hyperos-catalog")
+
     /**
      * 一个推荐条目的整页：图标、作者、许可证、介绍、这台手机还装着的那些被替换的包，以及下面
      * 那条能回话的评论线程。

@@ -25,6 +25,7 @@ import { telemetryExtraWrite } from "./telemetry-extra.js";
 import { telemetryWrite } from "./telemetry-write.js";
 import { readTitles } from "./title-read.js";
 import { voteWrite } from "./vote-write.js";
+import { readHyperosCatalog, refreshHyperosCatalog } from "./hyperos-catalog.js";
 
 const HEALTH_HEADERS = {
   "Cache-Control": "public, max-age=30, s-maxage=60",
@@ -420,6 +421,7 @@ export default {
     }
 
     if (url.pathname === "/api/v1/package-scores") return readPackageScores(request, env);
+    if (url.pathname === "/api/v1/hyperos-catalog") return readHyperosCatalog(request, env);
     if (url.pathname === "/api/v1/airport-tags") {
       const tags = await readAirportTags(request, env);
       if (tags) return tags;
@@ -483,11 +485,12 @@ export default {
   // closing is the correct answer rather than an outage.
   async scheduled(controller, env, ctx) {
     const task = (async () => {
+      const catalogRefresh = await refreshHyperosCatalog(env).catch(() => ({ ok: false, error: "refresh_crashed" }));
       const sync = await runCommentSync(env).catch(() => ({ skipped: false, error: "sync_crashed" }));
       const reconcile = await reconcileComments(env).catch(() => ({ skipped: false, error: "reconcile_crashed" }));
       const sourceDown = Boolean(sync?.error) || sync?.skipped === true;
       const renewal = sourceDown ? await renewReadiness(env).catch(() => ({ renewed: false, reason: "renew_crashed" })) : null;
-      return renewal ? { sync, reconcile, renewal } : { sync, reconcile };
+      return renewal ? { hyperosCatalog: catalogRefresh, sync, reconcile, renewal } : { hyperosCatalog: catalogRefresh, sync, reconcile };
     })();
 
     if (ctx && typeof ctx.waitUntil === "function") {

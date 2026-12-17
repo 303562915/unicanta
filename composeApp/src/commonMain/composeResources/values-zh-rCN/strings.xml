@@ -3749,5 +3749,8 @@
     <string name="hyperos_catalog_pushed_devices">推送机型：%1$s</string>
     <string name="hyperos_catalog_recovery">Recovery：%1$s</string>
     <string name="hyperos_catalog_device_line">%1$s · %2$s</string>
+    <string name="hyperos_catalog_stable">正式版</string>
+    <string name="hyperos_catalog_beta">Beta 内测</string>
+    <string name="hyperos_catalog_dev">开发版</string>
     <string name="mine_hyperos_catalog">澎湃 OS 更新</string>
 </resources>
