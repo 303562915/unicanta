@@ -7,7 +7,6 @@ import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.decodeFromString
 
 @Serializable
 data class HyperOSReleaseDevice(
