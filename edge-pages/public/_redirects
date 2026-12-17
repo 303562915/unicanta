@@ -1,1 +1,1 @@
-/admin /admin.html 302
+# Pages 会把 /admin.html 自动 308 到 /admin；这里不再反向跳回 /admin.html（否则形成循环）。
