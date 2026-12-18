@@ -1,6 +1,6 @@
 {
   "about": "Removal-level corrections for the package list, published here so a fix reaches every phone within a week without a release. Same shape as the bundled files/bloat_overrides.json: packages -> {removal, notes{lang}, source, issue}. source=maintainer means we wrote it after confirming on real hardware; source=community means it came in through the level-correction issue form and bloat-corrections.yml checked it. The app lays this file over the bundled table, so an entry here wins.",
-  "version": 32,
+  "version": 33,
   "updated": "2026-12-18",
   "packages": {
     "com.qualcomm.location": {
@@ -595,6 +595,78 @@
       "notes": {
         "zh": "找机位：不拍美美照，没啥用（Xiaomi 13 Ultra · HyperOS 4.0.2 · Android 17；社区上报 by #25464）",
         "en": "找机位：不拍美美照，没啥用（Xiaomi 13 Ultra · HyperOS 4.0.2 · Android 17；社区上报 by #25464）"
+      }
+    },
+    "com.oplus.overlay.comms": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.oplus.overlay.comms：什么用也没有，但是他真正在你后台跑你流量，3KB 足够偷走一些用户极少的数据了。（OPPO Find X6 Pro · ColorOS 17.0.0 · Android 17；社区上报 by 4E235-5F8AF）",
+        "en": "com.oplus.overlay.comms：什么用也没有，但是他真正在你后台跑你流量，3KB 足够偷走一些用户极少的数据了。（OPPO Find X6 Pro · ColorOS 17.0.0 · Android 17；社区上报 by 4E235-5F8AF）"
+      }
+    },
+    "com.oplus.nearcomm": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "OplusNearComm：偷跑流量，几 KB够偷走很多用户信息了（OPPO Find X6 Pro · ColorOS 17.0.0 · Android 17；社区上报 by 4E235-5F8AF）",
+        "en": "OplusNearComm：偷跑流量，几 KB够偷走很多用户信息了（OPPO Find X6 Pro · ColorOS 17.0.0 · Android 17；社区上报 by 4E235-5F8AF）"
+      }
+    },
+    "com.zui.desktoplauncher": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "Work 桌面：没有人上传（TB321FU · Android · Android 14；社区上报 by #26070）",
+        "en": "Work 桌面：没有人上传（TB321FU · Android · Android 14；社区上报 by #26070）"
+      }
+    },
+    "com.lenovo.screensplit": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "分屏选择页：没有被收录（TB321FU · Android · Android 14；社区上报 by #26070）",
+        "en": "分屏选择页：没有被收录（TB321FU · Android · Android 14；社区上报 by #26070）"
+      }
+    },
+    "com.lenovo.menu_assistant.hd": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "天禧AI：没有被收录（TB321FU · Android · Android 14；社区上报 by #26070）",
+        "en": "天禧AI：没有被收录（TB321FU · Android · Android 14；社区上报 by #26070）"
+      }
+    },
+    "com.mojang.minecraftpe": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.mojang.minecraftpe：I want to delete it but it isn't deleting（Pixel 7 · Android · Android 17；社区上报 by #26131）",
+        "en": "com.mojang.minecraftpe：I want to delete it but it isn't deleting（Pixel 7 · Android · Android 17；社区上报 by #26131）"
+      }
+    },
+    "com.baidu.input_oppo": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "百度输入法定制版：有其他输入法的情况下可以卸载（一加 Ace 5 至尊版 · ColorOS 17.0.0 · Android 17；社区上报 by #26543）",
+        "en": "百度输入法定制版：有其他输入法的情况下可以卸载（一加 Ace 5 至尊版 · ColorOS 17.0.0 · Android 17；社区上报 by #26543）"
+      }
+    },
+    "com.android.ncm.overlay.common": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.android.ncm.overlay.common：可卸载，不卡（Xiaomi 18 · HyperOS 4.0.6 · Android 17；社区上报 by 安静的大吼）",
+        "en": "com.android.ncm.overlay.common：可卸载，不卡（Xiaomi 18 · HyperOS 4.0.6 · Android 17；社区上报 by 安静的大吼）"
       }
     }
   }
