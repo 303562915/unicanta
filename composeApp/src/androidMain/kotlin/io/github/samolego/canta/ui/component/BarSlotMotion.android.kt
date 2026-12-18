@@ -31,6 +31,8 @@ internal actual fun BarSlotMotionEffect(state: BarSlotMotionState, onWake: () ->
             var gravityY = 0f
             var gravityZ = 0f
             var gravityInitialized = false
+            var referenceGravityX = 0f
+            var referenceGravityY = 0f
             var filteredX = 0f
             var filteredY = 0f
             val listener = object : SensorEventListener {
@@ -39,14 +41,18 @@ internal actual fun BarSlotMotionEffect(state: BarSlotMotionState, onWake: () ->
                         gravityX = event.values[0]
                         gravityY = event.values[1]
                         gravityZ = event.values[2]
+                        referenceGravityX = gravityX
+                        referenceGravityY = gravityY
                         gravityInitialized = true
                     }
                     val alpha = 0.82f
                     gravityX = alpha * gravityX + (1f - alpha) * event.values[0]
                     gravityY = alpha * gravityY + (1f - alpha) * event.values[1]
                     gravityZ = alpha * gravityZ + (1f - alpha) * event.values[2]
-                    val tiltX = (-gravityX / SensorManager.GRAVITY_EARTH).coerceIn(-1f, 1f)
-                    val tiltY = (gravityY / SensorManager.GRAVITY_EARTH).coerceIn(-1f, 1f)
+                    // Treat the phone pose at subscription start as the tray's level reference,
+                    // so normal portrait-hold gravity does not constantly pull balls upward/downward.
+                    val tiltX = (-(gravityX - referenceGravityX) / SensorManager.GRAVITY_EARTH).coerceIn(-1f, 1f)
+                    val tiltY = ((gravityY - referenceGravityY) / SensorManager.GRAVITY_EARTH).coerceIn(-2f, 2f)
                     filteredX = filteredX * 0.68f + tiltX * 0.32f
                     filteredY = filteredY * 0.68f + tiltY * 0.32f
                     val shakeX = event.values[0] - gravityX

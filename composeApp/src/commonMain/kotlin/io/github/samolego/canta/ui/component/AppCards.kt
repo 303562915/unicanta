@@ -4,6 +4,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -56,6 +57,7 @@ import androidx.compose.ui.zIndex
 import kotlin.math.abs
 import kotlin.math.atan
 import kotlin.math.pow
+import kotlin.math.sin
 import kotlin.math.sqrt
 import org.jetbrains.compose.resources.stringResource
 import io.github.samolego.canta.generated.resources.Res
@@ -553,9 +555,7 @@ fun AppBarSlotsCard(
     LaunchedEffect(order, rowWidthPx, motionState, motionWake) {
         var lastFrame = 0L
         var lastShakeVersion = motionState.shakeVersion
-        var appliedTiltX = 0f
-        var appliedTiltY = 0f
-        var quietFrames = 0
+        var accumulator = 0f
         while (true) {
             val tiltQuiet = abs(motionState.tiltX) + abs(motionState.tiltY) < 0.08f
             val restingStep = if (rowWidthPx.floatValue > 0f && order.isNotEmpty()) {
@@ -571,106 +571,164 @@ fun AppBarSlotsCard(
             }
             val slowBodies = physics.values.all { abs(it.vx) + abs(it.vy) < 4f }
             val shakeQuiet = motionState.shakeMagnitude < 0.12f
-            if (slowBodies && shakeQuiet) quietFrames++ else quietFrames = 0
-            val maySleep = shakeQuiet && motionState.shakePulse < 0.01f &&
-                ((tiltQuiet && settledHome) || (!tiltQuiet && quietFrames >= 12))
+            // Keep integrating while any tilt is held: a steady incline must keep pulling the balls downhill.
+            val maySleep = slowBodies && shakeQuiet && motionState.shakePulse < 0.01f && tiltQuiet && settledHome
             if (maySleep && motionState.shakeVersion == lastShakeVersion) {
                 motionWake.receive()
-                quietFrames = 0
                 lastFrame = 0L
             }
             val frame = withFrameNanos { it }
-            val dt = if (lastFrame == 0L) 1f / 60f else ((frame - lastFrame) / 1_000_000_000f).coerceIn(0f, 0.032f)
+            val dt = if (lastFrame == 0L) 1f / 60f else ((frame - lastFrame) / 1_000_000_000f).coerceIn(0f, 0.05f)
             lastFrame = frame
-            appliedTiltX = if (abs(motionState.tiltX) + abs(motionState.tiltY) < 0.08f) 0f else motionState.tiltX
-            appliedTiltY = if (abs(motionState.tiltX) + abs(motionState.tiltY) < 0.08f) 0f else motionState.tiltY
+            val fixedStep = 1f / 240f
+            val maxSubSteps = 8
+            accumulator = (accumulator + dt).coerceAtMost(fixedStep * maxSubSteps)
+            val subStepCount = (accumulator / fixedStep).toInt().coerceAtMost(maxSubSteps)
+            accumulator -= subStepCount * fixedStep
             val ids = order.toList()
+            if (ids.isEmpty()) continue
+
             val stepDp = if (rowWidthPx.floatValue > 0f) rowWidthPx.floatValue / ids.size / density else 52f
-            val minDistance = minOf(36f, stepDp)
+            val radius = minOf(19f, stepDp * 0.42f)
+            val diameter = radius * 2f
             val anchors = ids.indices.map { (it - (ids.lastIndex / 2f)) * stepDp }
+            val tiltX = motionState.tiltX
+            val tiltY = motionState.tiltY
+            val tiltMagnitude = abs(tiltX) + abs(tiltY)
             val shakeX = motionState.shakeAccelerationX
             val shakeY = motionState.shakeAccelerationY
             val shakeZ = motionState.shakeAccelerationZ
+            val shakeQuietNow = motionState.shakeMagnitude < 0.12f
+            val magnetActive = shakeQuietNow && tiltMagnitude < 0.08f
+            val gravityX = (tiltX * 1500f - shakeX * 140f).coerceIn(-2600f, 2600f)
+            // Down-screen gravity keeps a visible pile at the tray floor while the device is moving;
+            // relative pitch adds/removes the component as the handset tips.
+            val gravityY = (900f + tiltY * 1500f - shakeY * 140f - shakeZ * 120f).coerceIn(-3000f, 3000f)
+            val halfWidth = stepDp * ids.size / 2f
+            val minX = -halfWidth + radius
+            val maxX = halfWidth - radius
+            val minY = -78f
+            val maxY = 0f
+
             ids.forEachIndexed { index, id ->
                 val body = physics.getOrPut(id) { SlotPhysics() }
                 val anchorX = anchors[index]
                 if (!body.initialized) {
                     body.x = anchorX
+                    body.y = 0f
                     body.anchorX = anchorX
                     body.initialized = true
                 } else if (body.anchorX != anchorX) {
                     body.x += anchorX - body.anchorX
                     body.anchorX = anchorX
                 }
-                val tiltMagnitude = abs(appliedTiltX) + abs(appliedTiltY)
-                val horizontalGravity = (appliedTiltX * 1900f + shakeX * 80f).coerceIn(-2400f, 2400f)
-                val verticalGravity = (appliedTiltY * 1100f + shakeY * 70f + shakeZ * 35f).coerceIn(-1800f, 1800f)
-                val shakeActive = abs(shakeX) + abs(shakeY) + abs(shakeZ) > 0.3f || motionState.shakePulse > 0.08f
-                body.vx += horizontalGravity * dt
-                body.vy += verticalGravity * dt
-                val magnetStrength = if (shakeActive || tiltMagnitude > 0.08f) 0f else 18f
-                if (magnetStrength > 0f) body.vx += (anchorX - body.x) * magnetStrength * dt
-                body.vy += -body.y * (if (shakeActive) 0.8f else 10f) * dt
-                val damping = when {
-                    shakeActive -> 0.997f
-                    tiltMagnitude > 0.08f -> 0.994f
-                    else -> 0.88f
-                }
-                val frameDamping = damping.pow(dt * 60f)
-                body.vx *= frameDamping
-                body.vy *= frameDamping
-                val maxCenterX = (stepDp * ids.size / 2f - minDistance / 2f).coerceAtLeast(0f)
-                body.x = (body.x + body.vx * dt).coerceIn(-maxCenterX, maxCenterX)
-                body.y = (body.y + body.vy * dt).coerceIn(-50f, 6f)
-                val atLeftWall = body.x <= -maxCenterX + 0.01f
-                val atRightWall = body.x >= maxCenterX - 0.01f
-                if (atLeftWall && body.vx < 0f) body.vx = if (horizontalGravity < 0f) 0f else -body.vx * 0.68f
-                if (atRightWall && body.vx > 0f) body.vx = if (horizontalGravity > 0f) 0f else -body.vx * 0.68f
-                if (body.y <= -50f && body.vy < 0f) body.vy = if (verticalGravity < 0f) 0f else -body.vy * 0.42f
-                if (body.y >= 6f && body.vy > 0f) body.vy = if (verticalGravity > 0f) 0f else -body.vy * 0.42f
             }
-            repeat(3) {
-                for (i in 0 until ids.lastIndex) {
-                    for (j in i + 1 until ids.size) {
-                        val left = physics.getValue(ids[i])
-                        val right = physics.getValue(ids[j])
-                        val dx = right.x - left.x
-                        val dy = right.y - left.y
-                        val distance = sqrt(dx * dx + dy * dy).coerceAtLeast(0.001f)
-                        if (distance < minDistance) {
-                            val nx = dx / distance
-                            val ny = dy / distance
-                            val overlap = minDistance - distance
-                            left.x -= nx * overlap * 0.5f
-                            left.y -= ny * overlap * 0.5f
-                            right.x += nx * overlap * 0.5f
-                            right.y += ny * overlap * 0.5f
-                            val relativeNormalSpeed = (right.vx - left.vx) * nx + (right.vy - left.vy) * ny
-                            if (relativeNormalSpeed < 0f) {
-                                val impulse = -(1f + 0.56f) * relativeNormalSpeed * 0.5f
-                                left.vx -= impulse * nx
-                                left.vy -= impulse * ny
-                                right.vx += impulse * nx
-                                right.vy += impulse * ny
+
+            repeat(subStepCount) {
+                val subDt = fixedStep
+                ids.forEach { id ->
+                    val body = physics.getValue(id)
+                    // At rest the slot magnets act as wells. Once tilted or shaken, phone-frame gravity
+                    // and inertial acceleration take over and the icons move as free rigid bodies.
+                    val springStrength = if (magnetActive) 28f else 0f
+                    // A shake also rotates the tray a little: its angular acceleration creates
+                    // opposite vertical impulses on opposite sides instead of moving every ball as a strip.
+                    val shakeTorque = shakeX * 8f + shakeZ * 28f
+                    val normalizedSide = (body.x / halfWidth.coerceAtLeast(1f)).coerceIn(-1f, 1f)
+                    val accelerationX = if (magnetActive) {
+                        (body.anchorX - body.x) * springStrength
+                    } else {
+                        gravityX - shakeTorque * (body.y / 48f)
+                    }
+                    val accelerationY = if (magnetActive) {
+                        -body.y * springStrength
+                    } else {
+                        gravityY - shakeTorque * normalizedSide
+                    }
+                    body.vx += accelerationX * subDt
+                    body.vy += accelerationY * subDt
+                    // Critical-like damping while magnetic forces return each icon to its slot;
+                    // preserve the looser air drag while the icons are free to collide.
+                    val dampingRate = if (magnetActive) 7.5f else 0.48f
+                    val damping = kotlin.math.exp((-dampingRate * subDt).toDouble()).toFloat()
+                    body.vx *= damping
+                    body.vy *= damping
+                    body.x += body.vx * subDt
+                    body.y += body.vy * subDt
+                }
+
+                // Sequential circle contacts with restitution and Coulomb-like tangent friction,
+                // following the fixed-step / iterative contact-solver pattern used by Box2D and Matter.js.
+                repeat(6) {
+                    for (i in 0 until ids.lastIndex) {
+                        for (j in i + 1 until ids.size) {
+                            val left = physics.getValue(ids[i])
+                            val right = physics.getValue(ids[j])
+                            val dx = right.x - left.x
+                            val dy = right.y - left.y
+                            val distanceSquared = dx * dx + dy * dy
+                            if (distanceSquared < diameter * diameter) {
+                                val distance = sqrt(distanceSquared)
+                                val angle = (i * ids.size + j + 1) * 2.3999631f
+                                val nx = if (distance > 0.001f) dx / distance else kotlin.math.cos(angle)
+                                val ny = if (distance > 0.001f) dy / distance else sin(angle)
+                                val overlap = diameter - distance
+                                val correction = (overlap - 0.02f).coerceAtLeast(0f) * 0.82f
+                                left.x -= nx * correction * 0.5f
+                                left.y -= ny * correction * 0.5f
+                                right.x += nx * correction * 0.5f
+                                right.y += ny * correction * 0.5f
+
+                                val relativeNormalSpeed = (right.vx - left.vx) * nx + (right.vy - left.vy) * ny
+                                if (relativeNormalSpeed < 0f) {
+                                    val normalImpulse = -(1f + 0.52f) * relativeNormalSpeed * 0.5f
+                                    left.vx -= normalImpulse * nx
+                                    left.vy -= normalImpulse * ny
+                                    right.vx += normalImpulse * nx
+                                    right.vy += normalImpulse * ny
+
+                                    // Coulomb friction is bounded by this contact's normal impulse;
+                                    // do not apply a fresh percentage drag on every solver iteration.
+                                    val tx = -ny
+                                    val ty = nx
+                                    val tangentSpeed = (right.vx - left.vx) * tx + (right.vy - left.vy) * ty
+                                    val maxFrictionImpulse = normalImpulse * 0.18f
+                                    val frictionImpulse = (-tangentSpeed * 0.5f).coerceIn(-maxFrictionImpulse, maxFrictionImpulse)
+                                    left.vx -= frictionImpulse * tx
+                                    left.vy -= frictionImpulse * ty
+                                    right.vx += frictionImpulse * tx
+                                    right.vy += frictionImpulse * ty
+                                }
                             }
-                            val tx = -ny
-                            val ty = nx
-                            val relativeTangentSpeed = (right.vx - left.vx) * tx + (right.vy - left.vy) * ty
-                            val frictionImpulse = (relativeTangentSpeed * 0.18f).coerceIn(-24f, 24f)
-                            left.vx += frictionImpulse * tx
-                            left.vy += frictionImpulse * ty
-                            right.vx -= frictionImpulse * tx
-                            right.vy -= frictionImpulse * ty
+                        }
+                    }
+
+                    // Resolve the four tray walls after each contact pass so coincident balls cannot
+                    // all be clamped onto the same edge and remain overlapped.
+                    ids.forEach { id ->
+                        val body = physics.getValue(id)
+                        if (body.x < minX) {
+                            body.x = minX
+                            if (body.vx < 0f) body.vx = -body.vx * 0.42f
+                            body.vy *= 0.96f
+                        } else if (body.x > maxX) {
+                            body.x = maxX
+                            if (body.vx > 0f) body.vx = -body.vx * 0.42f
+                            body.vy *= 0.96f
+                        }
+                        if (body.y < minY) {
+                            body.y = minY
+                            if (body.vy < 0f) body.vy = -body.vy * 0.42f
+                            body.vx *= 0.96f
+                        } else if (body.y > maxY) {
+                            body.y = maxY
+                            if (body.vy > 0f) body.vy = -body.vy * 0.42f
+                            body.vx *= 0.96f
                         }
                     }
                 }
             }
-            val maxCenterX = (stepDp * ids.size / 2f - minDistance / 2f).coerceAtLeast(0f)
-            ids.forEach { id ->
-                val body = physics.getValue(id)
-                body.x = body.x.coerceIn(-maxCenterX, maxCenterX)
-                body.y = body.y.coerceIn(-50f, 6f)
-            }
+
             val physicalOrder = if (!currentDragActive.value) visualOrder.sortedBy { physics[it]?.x ?: 0f } else visualOrder.toList()
             if (physicalOrder != visualOrder) {
                 visualOrder.clear()
@@ -690,11 +748,14 @@ fun AppBarSlotsCard(
             .background(FlSurfaceLevel.Card.colorOf(scheme))
             .padding(horizontal = 10.dp, vertical = 11.dp),
     ) {
-        // 给图标一段真正可见的“瓶身”空间，球可以在槽位上方相互越位滚动。
+        // 给图标一段可见的“瓶身”空间，让球能向上滚；描边/底线把上方活动区和槽位区分开。
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(112.dp)
+                .height(140.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(scheme.surfaceContainerLow.copy(alpha = 0.5f))
+                .border(1.dp, scheme.outlineVariant.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
                 .onSizeChanged { rowWidthPx.floatValue = it.width.toFloat() },
             contentAlignment = Alignment.BottomCenter,
         ) {
