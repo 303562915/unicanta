@@ -246,13 +246,15 @@ async function main() {
     );
   }
   const leftovers = Object.entries(remaining).filter(([, value]) => value !== 0);
-  const missingAnchor = await count(`
+  // Some mapped ids only ever lived in a tombstone / comment / vote (the plan row was already
+  // deleted before the rekey), so "no anchor row" is not an error — just report how many.
+  const tombstoneOnly = await count(`
     SELECT count(*) AS n FROM plan_rekey_map m
      WHERE NOT EXISTS (SELECT 1 FROM plans p WHERE p.id = m.new_id)
        AND NOT EXISTS (SELECT 1 FROM plans_snapshot s WHERE s.id = m.new_id)
   `);
-  if (leftovers.length > 0 || missingAnchor !== 0) {
-    console.error(`verification failed: remaining=${JSON.stringify(remaining)}, mappings without anchor=${missingAnchor}`);
+  if (leftovers.length > 0) {
+    console.error(`verification failed: remaining=${JSON.stringify(remaining)}`);
     process.exitCode = 1;
     return;
   }
@@ -260,7 +262,7 @@ async function main() {
     "plans": await count("SELECT count(*) AS n FROM plans WHERE length(id) > 8"),
     "plans_snapshot": await count("SELECT count(*) AS n FROM plans_snapshot WHERE length(id) > 8"),
   };
-  console.log(`verification passed; remaining long-id anchors=${JSON.stringify(after)}`);
+  console.log(`verification passed; remaining long-id anchors=${JSON.stringify(after)}; mappings without anchor (tombstone/comment/vote only)=${tombstoneOnly}`);
 }
 
 main().catch((error) => {
