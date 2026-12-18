@@ -510,7 +510,7 @@
   "updated_at": "2026-12-17T06:01:48.746560Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-17T16:32:59.045000Z",
   "author": "你是路人",
@@ -527,7 +527,7 @@
   "updated_at": "2026-12-17T22:12:12.560967Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-18T03:51:36.049000Z",
   "author": "摩托罗拉moto X30Pro MYUI 7.0",
@@ -541,10 +541,10 @@
   "published": true,
   "published_at": "2026-12-18T05:32:47.531815Z",
   "removal": "Recommended",
-  "updated_at": "2026-12-18T05:32:47.531815Z"
+  "updated_at": "2026-12-18T03:51:36.049000Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-18T03:58:57.160000Z",
   "author": "摩托罗拉moto X30Pro MYUI 7.0",
@@ -558,7 +558,24 @@
   "published": true,
   "published_at": "2026-12-18T05:32:47.531815Z",
   "removal": "Advanced",
-  "updated_at": "2026-12-18T05:32:47.531815Z"
+  "updated_at": "2026-12-18T03:58:57.160000Z"
+ },
+ {
+  "agrees": 1,
+  "applied": true,
+  "applied_at": "2026-12-18T09:18:46.997000Z",
+  "author": "#25464",
+  "author_id": "25464",
+  "created_at": "2026-12-18T09:18:46.997000Z",
+  "disagrees": 0,
+  "id": 1797585526997692,
+  "name": "找机位",
+  "notes": "不拍美美照，没啥用",
+  "pkg": "com.xiaomi.bestphotos",
+  "published": true,
+  "published_at": "2026-12-18T12:56:24.104205Z",
+  "removal": "Recommended",
+  "updated_at": "2026-12-18T12:56:24.104205Z"
  },
  {
   "agrees": 1,

@@ -28,7 +28,7 @@
   "created_at": "2026-11-28T07:14:36.499013Z",
   "id": 11,
   "kind": "ai",
-  "name": "西瓜",
+  "name": "格纹紫",
   "owner": "10148",
   "token_count": 3000
  },
@@ -118,6 +118,17 @@
   "kind": "money",
   "name": "probe",
   "owner": "25659",
+  "token_count": 0
+ },
+ {
+  "amount_exact": 2.88,
+  "amount_yuan": 2,
+  "anonymous": false,
+  "created_at": "2026-12-18T03:15:41.561000Z",
+  "id": 1797563741561999,
+  "kind": "money",
+  "name": "#25679",
+  "owner": "25679",
   "token_count": 0
  },
  {

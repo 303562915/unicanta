@@ -71,6 +71,29 @@
  {
   "agrees": 16,
   "approved": true,
+  "author": "",
+  "author_id": "10003",
+  "created_at": "2026-11-26T09:24:40.825292Z",
+  "detail": {
+   "devices": "",
+   "note": "",
+   "price": "¥1.5 / 月付",
+   "protocols": "hysteria2,vless",
+   "speed": "",
+   "traffic": "100GB套餐"
+  },
+  "disagrees": 0,
+  "id": 8,
+  "kind": "airport",
+  "name": "赔钱机场",
+  "rating_count": 7,
+  "stars": 4.29,
+  "summary": "",
+  "url": "https://xn--mes358aby2apfg.com/"
+ },
+ {
+  "agrees": 16,
+  "approved": true,
   "author": "#12767",
   "author_id": "12767",
   "created_at": "2026-11-25T09:17:03.781474Z",
@@ -98,21 +121,21 @@
   "author_id": "10003",
   "created_at": "2026-11-26T09:24:40.825292Z",
   "detail": {
-   "devices": "",
+   "devices": "10 台",
    "note": "",
-   "price": "¥1.5 / 月付",
-   "protocols": "hysteria2,vless",
+   "price": "¥4 / 月付",
+   "protocols": "vless",
    "speed": "",
-   "traffic": "100GB套餐"
+   "traffic": "512GB/月"
   },
   "disagrees": 0,
-  "id": 8,
+  "id": 32,
   "kind": "airport",
-  "name": "赔钱机场",
-  "rating_count": 7,
-  "stars": 4.29,
+  "name": "吹雪云",
+  "rating_count": 0,
+  "stars": 0,
   "summary": "",
-  "url": "https://xn--mes358aby2apfg.com/"
+  "url": "https://xn--9kqs1lo79d.com/"
  },
  {
   "agrees": 15,
@@ -159,29 +182,6 @@
   "stars": 4,
   "summary": "",
   "url": "https://ph.xn--7xv510d.xyz/"
- },
- {
-  "agrees": 14,
-  "approved": true,
-  "author": "",
-  "author_id": "10003",
-  "created_at": "2026-11-26T09:24:40.825292Z",
-  "detail": {
-   "devices": "10 台",
-   "note": "",
-   "price": "¥4 / 月付",
-   "protocols": "vless",
-   "speed": "",
-   "traffic": "512GB/月"
-  },
-  "disagrees": 0,
-  "id": 32,
-  "kind": "airport",
-  "name": "吹雪云",
-  "rating_count": 0,
-  "stars": 0,
-  "summary": "",
-  "url": "https://xn--9kqs1lo79d.com/"
  },
  {
   "agrees": 14,
@@ -276,7 +276,7 @@
   "url": "https://xnyun.wiki/"
  },
  {
-  "agrees": 17,
+  "agrees": 18,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -289,7 +289,7 @@
    "speed": "20000 Mbps",
    "traffic": "200GB/月"
   },
-  "disagrees": 9,
+  "disagrees": 11,
   "id": 37,
   "kind": "airport",
   "name": "极速机场",
@@ -437,6 +437,29 @@
   "url": "https://x1.ttcttc.net/#/register"
  },
  {
+  "agrees": 3,
+  "approved": true,
+  "author": "",
+  "author_id": "10003",
+  "created_at": "2026-11-26T09:24:40.825292Z",
+  "detail": {
+   "devices": "",
+   "note": "",
+   "price": "¥52 / 季付",
+   "protocols": "shadowsocks",
+   "speed": "",
+   "traffic": "50GB/月"
+  },
+  "disagrees": 0,
+  "id": 11,
+  "kind": "airport",
+  "name": "XSUS",
+  "rating_count": 1,
+  "stars": 3,
+  "summary": "",
+  "url": "https://xsus.cloud/"
+ },
+ {
   "agrees": 4,
   "approved": false,
   "author": "！？棒打今日橙？！",
@@ -550,29 +573,6 @@
   "stars": 5,
   "summary": "稳定快速量大，香港台湾英美国等线路、19到39半年、☑提供Vmess Trojan SS 多种协议供客户选择 含ipv6节点且支持修改host进行免流",
   "url": "https://yes.xn--mesv7f5toqlp.xyz/register?code=n58tl0Q8"
- },
- {
-  "agrees": 2,
-  "approved": true,
-  "author": "",
-  "author_id": "10003",
-  "created_at": "2026-11-26T09:24:40.825292Z",
-  "detail": {
-   "devices": "",
-   "note": "",
-   "price": "¥52 / 季付",
-   "protocols": "shadowsocks",
-   "speed": "",
-   "traffic": "50GB/月"
-  },
-  "disagrees": 0,
-  "id": 11,
-  "kind": "airport",
-  "name": "XSUS",
-  "rating_count": 1,
-  "stars": 3,
-  "summary": "",
-  "url": "https://xsus.cloud/"
  },
  {
   "agrees": 2,
@@ -1127,6 +1127,29 @@
   "url": "https://paopao.dog/"
  },
  {
+  "agrees": 1,
+  "approved": true,
+  "author": "",
+  "author_id": "10003",
+  "created_at": "2026-11-26T09:24:40.825292Z",
+  "detail": {
+   "devices": "",
+   "note": "",
+   "price": "¥13.8 / 月付",
+   "protocols": "hysteria2",
+   "speed": "",
+   "traffic": "100GB套餐"
+  },
+  "disagrees": 1,
+  "id": 49,
+  "kind": "airport",
+  "name": "Best",
+  "rating_count": 0,
+  "stars": 0,
+  "summary": "",
+  "url": "https://inside.vp1.best:8443/"
+ },
+ {
   "agrees": 0,
   "approved": true,
   "author": "",
@@ -1639,29 +1662,6 @@
   "author_id": "10003",
   "created_at": "2026-11-26T09:24:40.825292Z",
   "detail": {
-   "devices": "",
-   "note": "",
-   "price": "¥13.8 / 月付",
-   "protocols": "hysteria2",
-   "speed": "",
-   "traffic": "100GB套餐"
-  },
-  "disagrees": 1,
-  "id": 49,
-  "kind": "airport",
-  "name": "Best",
-  "rating_count": 0,
-  "stars": 0,
-  "summary": "",
-  "url": "https://inside.vp1.best:8443/"
- },
- {
-  "agrees": 0,
-  "approved": true,
-  "author": "",
-  "author_id": "10003",
-  "created_at": "2026-11-26T09:24:40.825292Z",
-  "detail": {
    "devices": "5 台",
    "note": "",
    "price": "¥188 / 年付",
@@ -1677,29 +1677,6 @@
   "stars": 0,
   "summary": "",
   "url": "https://www.bbxy01.com/"
- },
- {
-  "agrees": 0,
-  "approved": true,
-  "author": "",
-  "author_id": "10003",
-  "created_at": "2026-11-26T09:24:40.825292Z",
-  "detail": {
-   "devices": "",
-   "note": "",
-   "price": "≈ ¥4 / 月付",
-   "protocols": "hysteria2,vless",
-   "speed": "1000Mbps",
-   "traffic": "100GB/月"
-  },
-  "disagrees": 1,
-  "id": 9,
-  "kind": "airport",
-  "name": "Mitce",
-  "rating_count": 0,
-  "stars": 0,
-  "summary": "",
-  "url": "https://mitce.io/"
  },
  {
   "agrees": 0,
@@ -1792,6 +1769,29 @@
   "stars": 0,
   "summary": "",
   "url": "https://my.yue.to/"
+ },
+ {
+  "agrees": 0,
+  "approved": true,
+  "author": "",
+  "author_id": "10003",
+  "created_at": "2026-11-26T09:24:40.825292Z",
+  "detail": {
+   "devices": "",
+   "note": "",
+   "price": "≈ ¥4 / 月付",
+   "protocols": "hysteria2,vless",
+   "speed": "1000Mbps",
+   "traffic": "100GB/月"
+  },
+  "disagrees": 3,
+  "id": 9,
+  "kind": "airport",
+  "name": "Mitce",
+  "rating_count": 0,
+  "stars": 0,
+  "summary": "",
+  "url": "https://mitce.io/"
  },
  {
   "agrees": 10,

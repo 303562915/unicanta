@@ -801,7 +801,7 @@
   "choice": "Unsafe",
   "dimension": "level",
   "pkg": "com.google.android.ext.services",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Unsafe",
@@ -1329,6 +1329,18 @@
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.oplus.atlas",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.oplus.customize.coreapp",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.oplus.customize.coreapp",
   "votes": 1
  },
  {
