@@ -1356,6 +1356,7 @@
     <string name="posts_tool_code_block">代码块</string>
     <string name="posts_tool_divider">分隔线</string>
     <string name="posts_tool_table">表格</string>
+    <string name="posts_tool_card">卡片</string>
     <string name="posts_tool_clear">清空正文</string>
     <string name="store_daily_login">每日登录 +%1$d 积分</string>
     <string name="store_err_shelf">货架没拉到，检查一下网络或代理。</string>

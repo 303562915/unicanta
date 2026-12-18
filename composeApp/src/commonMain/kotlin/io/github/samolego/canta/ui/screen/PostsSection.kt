@@ -255,6 +255,8 @@ import io.github.samolego.canta.data.community.PostReadStore
 import io.github.samolego.canta.data.community.PostStore
 import io.github.samolego.canta.data.imagebed.ImageBed
 import io.github.samolego.canta.data.community.PostThread
+import io.github.samolego.canta.data.recommend.CommunityAirport
+import io.github.samolego.canta.data.recommend.Recommendations
 import io.github.samolego.canta.data.rank.WeeklyRankRepository
 import io.github.samolego.canta.ui.component.AuthorLabel
 import io.github.samolego.canta.ui.component.AnonymousDot
@@ -489,6 +491,7 @@ import io.github.samolego.canta.generated.resources.posts_tool_ordered_list
 import io.github.samolego.canta.generated.resources.posts_tool_quote
 import io.github.samolego.canta.generated.resources.posts_tool_strikethrough
 import io.github.samolego.canta.generated.resources.posts_tool_table
+import io.github.samolego.canta.generated.resources.posts_tool_card
 import io.github.samolego.canta.generated.resources.posts_quote_head
 import io.github.samolego.canta.generated.resources.posts_save_a11y
 import io.github.samolego.canta.generated.resources.posts_unsave_a11y
@@ -926,6 +929,13 @@ private val TOOL_LIST = EditorTool(Res.string.posts_tool_list, Icons.AutoMirrore
 private val TOOL_QUOTE = EditorTool(Res.string.posts_tool_quote, Icons.Rounded.FormatQuote, ToolGroup.Insert, "> 引用")
 private val TOOL_CODE = EditorTool(Res.string.posts_tool_code, Icons.Rounded.Code, ToolGroup.Format, "`代码`")
 private val TOOL_IMAGE_PLACEHOLDER = EditorTool(Res.string.posts_tool_image, Icons.Rounded.Image, ToolGroup.Insert, "![说明](https://)")
+private val TOOL_CARD = EditorTool(
+    Res.string.posts_tool_card,
+    Icons.Rounded.Link,
+    ToolGroup.Insert,
+    "",
+    EditorToolAction.Card,
+)
 
 private val EDITOR_TOOLS = listOf(
     TOOL_BOLD,
@@ -940,6 +950,7 @@ private val EDITOR_TOOLS = listOf(
     EditorTool(Res.string.posts_tool_ordered_list, Icons.Rounded.FormatListNumbered, ToolGroup.Format, "1. 一项"),
     EditorTool(Res.string.posts_tool_code_block, Icons.Rounded.DataObject, ToolGroup.Insert, "\n```\n代码\n```"),
     EditorTool(Res.string.posts_tool_divider, Icons.Rounded.HorizontalRule, ToolGroup.Insert, "\n---\n"),
+    TOOL_CARD,
     EditorTool(
         Res.string.posts_tool_table,
         Icons.Rounded.TableChart,
@@ -950,7 +961,7 @@ private val EDITOR_TOOLS = listOf(
 )
 
 /** 工具栏一项点下去干什么：[Insert] 往游标处插 [EditorTool.snippet]，[Clear] 清空正文。 */
-private enum class EditorToolAction { Insert, Clear }
+private enum class EditorToolAction { Insert, Clear, Card }
 
 /**
  * 分组标题的行顺序：跟着 [ToolGroup] 的枚举顺序走，不在别处再写一份字面量列表。
@@ -1464,6 +1475,8 @@ internal fun PostsScreen(
      */
     positions: PostPositionStore? = null,
     loadPlans: (suspend () -> List<CommunityPlan>)? = null,
+    /** 卡片插入器使用的机场目录；null 时卡片选择器只显示方案和软件。 */
+    loadAirports: (suspend () -> List<CommunityAirport>)? = null,
     /**
      * 周榜的数据层：卡片上那前三名与「抓取于…」都读它盘上那一份，不发请求（见 [WeeklyRankRepository]）。
      * null 时卡片不画。
@@ -1645,6 +1658,38 @@ internal fun PostsScreen(
     }
     var draftPromptOpen by remember { mutableStateOf(false) }
     var draftToDelete by remember { mutableStateOf<PostDraft?>(null) }
+    var cardPickerOpen by remember { mutableStateOf(false) }
+    var cardChoices by remember { mutableStateOf<List<CardChoice>>(emptyList()) }
+    var cardLoading by remember { mutableStateOf(false) }
+    LaunchedEffect(cardPickerOpen) {
+        if (!cardPickerOpen) return@LaunchedEffect
+        cardLoading = true
+        val plans = runCatching { loadPlans?.invoke() }.getOrNull().orEmpty()
+        val apps = runCatching { Recommendations.bundled().apps }.getOrNull().orEmpty()
+        val airports = runCatching { loadAirports?.invoke() }.getOrNull().orEmpty()
+        cardChoices = buildList {
+            plans.forEach { plan ->
+                add(
+                    CardChoice(
+                        section = "方案",
+                        title = plan.title,
+                        subtitle = plan.deviceLabel,
+                        url = "https://303562915.github.io/unicanta/#share/${plan.id}",
+                    ),
+                )
+            }
+            apps.forEach { app ->
+                if (app.url.isNotBlank()) {
+                    add(CardChoice("软件", app.name, app.summary, app.url))
+                }
+            }
+            airports.forEach { airport ->
+                val url = airport.url.ifBlank { "https://303562915.github.io/unicanta/#airport/${airport.id}" }
+                add(CardChoice("机场", airport.name, airport.summary, url))
+            }
+        }
+        cardLoading = false
+    }
 
     // ---- 编辑器 ----
     // 独立那一页（`Screen.PostEditor`）进来就是编辑态；「帖子」自己那一页从列表起步。
@@ -3108,6 +3153,7 @@ internal fun PostsScreen(
                         }
                     }
                 },
+                onInsertCard = { cardPickerOpen = true },
                 modifier = Modifier.padding(padding),
             )
 
@@ -3239,7 +3285,9 @@ internal fun PostsScreen(
             onPick = { plan ->
                 // 与正文里那排 Markdown 模板同一条路：插在光标处，不是往末尾追加。
                 // 前面空一行（光标不在行尾时补）是为了让分享码自成一段——它是一整块引用。
-                val share = ShareCode.message(plan.id, plan.title, plan.deviceLabel)
+                val shareUrl = "https://303562915.github.io/unicanta/#share/${plan.id}"
+                val shareTitle = plan.title.trim().replace('\n', ' ')
+                val share = if (shareTitle.isBlank()) shareUrl else "$shareTitle\n$shareUrl"
                 val at = body.selection.min
                 val head = body.text.take(at)
                 val glue = if (head.isEmpty() || head.endsWith("\n\n")) {
@@ -3257,6 +3305,74 @@ internal fun PostsScreen(
                 sharePickerOpen = false
             },
         )
+    }
+
+    if (cardPickerOpen) {
+        CantaDialog(
+            onDismissRequest = { cardPickerOpen = false },
+            title = stringResource(Res.string.posts_tool_card),
+            buttons = {
+                TextButton(onClick = { cardPickerOpen = false }) {
+                    Text(stringResource(Res.string.cancel))
+                }
+            },
+        ) {
+            if (cardLoading) {
+                Box(modifier = Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+                ) {
+                    var lastSection: String? = null
+                    cardChoices.forEach { choice ->
+                        if (choice.section != lastSection) {
+                            lastSection = choice.section
+                            Text(
+                                text = choice.section,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = scheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 10.dp, bottom = 4.dp),
+                            )
+                        }
+                        Column(
+                            modifier = Modifier.fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable {
+                                    val title = choice.title.trim().replace('\n', ' ')
+                                    val card = if (title.isBlank()) choice.url else "$title\n${choice.url}"
+                                    val at = body.selection.min
+                                    val head = body.text.take(at)
+                                    val glue = when {
+                                        head.isEmpty() || head.endsWith("\n\n") -> ""
+                                        head.endsWith("\n") -> "\n"
+                                        else -> "\n\n"
+                                    }
+                                    val next = body.text.replaceRange(at, at, glue + card)
+                                    if (next.length <= POST_BODY_LIMIT) {
+                                        val caret = at + glue.length + card.length
+                                        body = body.copy(text = next, selection = TextRange(caret, caret))
+                                    }
+                                    cardPickerOpen = false
+                                }
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                        ) {
+                            Text(choice.title.ifBlank { choice.url }, style = MaterialTheme.typography.bodyMedium)
+                            if (choice.subtitle.isNotBlank()) {
+                                Text(
+                                    text = choice.subtitle,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = scheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     confirmTarget?.let { target ->
@@ -9971,6 +10087,7 @@ private fun PostEditorPane(
     /** 「标签」面板点「完成」：整份新列表一起写回（见 [ComposerPickerSheet]）。 */
     onTagsApply: (List<String>) -> Unit,
     onInsertShare: (() -> Unit)? = null,
+    onInsertCard: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val txtTagTooMany = stringResource(Res.string.posts_tag_too_many)
@@ -10042,6 +10159,10 @@ private fun PostEditorPane(
                     onBodyChange(TextFieldValue("", selection = TextRange(0)))
                     composerWorkbenchState.close()
                 }
+            }
+            EditorToolAction.Card -> {
+                composerWorkbenchState.close()
+                onInsertCard?.invoke()
             }
         }
     }
@@ -10788,7 +10909,7 @@ private fun EditorToolsPanel(
         // FluxDo composer_tools_panel.dart:191：系统字号缩放也参与列数和行高计算。
         val fontScale = LocalDensity.current.fontScale
         val minColumnWidth = maxOf(80f, 56f * fontScale + 24f)
-        val columns = ((maxWidth.value / minColumnWidth).toInt()).coerceIn(2, 6)
+        val columns = ((maxWidth.value / minColumnWidth).toInt()).coerceIn(4, 6)
         val gridWidth = maxWidth - TOOLS_GRID_INSET * 2
         val columnWidth = gridWidth / columns
         // 分组标题与格子**左对齐到同一条线**：格子居中在 columnWidth 里，标题的左边距就得多
@@ -11580,6 +11701,13 @@ private fun draftClock(updatedAt: Long): String {
 /** 标签的分隔符：中文逗号、英文逗号、顿号、分号、空格、换行都算。 */
 private fun isTagSeparator(ch: Char): Boolean =
     ch == ',' || ch == '，' || ch == '、' || ch == ';' || ch == '；' || ch == ' ' || ch == '\n'
+
+private data class CardChoice(
+    val section: String,
+    val title: String,
+    val subtitle: String,
+    val url: String,
+)
 
 /** Captured image insertion location, tied to one compose editor session. */
 private data class ImageInsertAnchor(

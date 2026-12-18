@@ -2141,6 +2141,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                         }
                         if (mine.isNotEmpty()) mine else communityRepository.plansAll(limit = 50).orEmpty()
                     },
+                    loadAirports = { communityRepository.airports(postsOwner) },
                     // 列表顶上那张「GitHub AI 开源周榜」卡片：数据现拉 GitHub，点开是榜单详情。
                     weeklyRank = deps.weeklyRank,
                     onOpenWeeklyRank = { navController.navigate(Screen.WeeklyRank.route) },
@@ -2184,6 +2185,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                         val mine = if (draftsOwner.isNotBlank()) communityRepository.plansByOwner(draftsOwner) else emptyList()
                         if (mine.isNotEmpty()) mine else communityRepository.plansAll(limit = 50).orEmpty()
                     },
+                    loadAirports = { communityRepository.airports(draftsOwner) },
                     weeklyRank = deps.weeklyRank,
                     onOpenWeeklyRank = null,
                     setupGate = setupGate,
@@ -2229,6 +2231,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                         }
                         if (mine.isNotEmpty()) mine else communityRepository.plansAll(limit = 50).orEmpty()
                     },
+                    loadAirports = { communityRepository.airports(editorOwner) },
                     weeklyRank = deps.weeklyRank,
                     onOpenWeeklyRank = null,
                     setupGate = setupGate,
@@ -2279,6 +2282,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                         }
                         if (mine.isNotEmpty()) mine else communityRepository.plansAll(limit = 50).orEmpty()
                     },
+                    loadAirports = { communityRepository.airports(detailOwner) },
                     weeklyRank = deps.weeklyRank,
                     onOpenWeeklyRank = null,
                     setupGate = setupGate,

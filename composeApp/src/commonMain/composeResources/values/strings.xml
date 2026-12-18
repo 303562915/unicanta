@@ -1421,6 +1421,7 @@
     <string name="posts_tool_code_block">Code block</string>
     <string name="posts_tool_divider">Divider</string>
     <string name="posts_tool_table">Table</string>
+    <string name="posts_tool_card">Card</string>
     <string name="posts_tool_clear">Clear body</string>
     <string name="store_daily_login">Daily login +%1$d points</string>
     <string name="store_err_shelf">Couldn't load the shelf — check the network or proxy.</string>
