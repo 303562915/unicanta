@@ -574,13 +574,14 @@ describe("edge worker starter", () => {
     expect(text).not.toContain("fixture-secret-token");
   });
 
-  it("fails closed when only env readiness is set or D1 metadata is absent", async () => {
+  it("serves D1 comments even when legacy readiness metadata is absent", async () => {
     const db = new FakeReadD1([], null);
     const response = await request("/api/v1/comments?kind=plan&target=42", "GET", {}, { DB: db });
-    expect(response.status).toBe(503);
-    expect(await response.json()).toEqual({ error: "not_ready" });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ items: [], nextBefore: null });
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");
-    expect(db.calls.some((call) => call.sql.includes("ORDER BY"))).toBe(false);
+    expect(db.calls.some((call) => call.sql.includes("ORDER BY"))).toBe(true);
+    expect(db.calls.some((call) => call.sql.includes("comment_readiness_metadata"))).toBe(false);
   });
 
   it.each([
@@ -589,12 +590,12 @@ describe("edge worker starter", () => {
     ["baseline incomplete", { ...readyMetadata(), baseline_complete: 0 }],
     ["outbox not caught up", { ...readyMetadata(), outbox_caught_up: 0 }],
     ["reconciliation stale", { ...readyMetadata(), last_reconciled_at: "2020-01-01T00:00:00.000000Z" }],
-  ])("fails closed when readiness metadata is unsafe (%s)", async (_name, readiness) => {
+  ])("serves D1 comments regardless of legacy readiness metadata (%s)", async (_name, readiness) => {
     const db = new FakeReadD1([], readiness);
     const response = await request("/api/v1/comments?kind=plan&target=42", "GET", {}, { DB: db });
-    expect(response.status).toBe(503);
+    expect(response.status).toBe(200);
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");
-    expect(db.calls.some((call) => call.sql.includes("ORDER BY"))).toBe(false);
+    expect(db.calls.some((call) => call.sql.includes("ORDER BY"))).toBe(true);
   });
 
   it("validates query allowlist, duplicate keys, kind, target, limit, and cursor", async () => {

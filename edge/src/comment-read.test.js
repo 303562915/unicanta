@@ -253,13 +253,16 @@ describe("comment read over comments_visible", () => {
     expect(body).toEqual({ items: [], nextBefore: null });
   });
 
-  it("still fails closed with not_ready when readiness metadata is unsafe", async () => {
+  it("serves D1 comments even when the legacy readiness metadata is absent or unsafe", async () => {
     for (const readiness of [null, { ...readyMetadata(), outbox_caught_up: 0 }, { ...readyMetadata(), unexplained_diffs: 1 }]) {
       const db = new FakeViewD1(mixedRows(), readiness);
       const { status, body } = await read(db);
-      expect(status).toBe(503);
-      expect(body).toEqual({ error: "not_ready" });
-      expect(db.calls.some((call) => call.sql.includes("ORDER BY"))).toBe(false);
+      expect(status).toBe(200);
+      expect(body.items.length).toBeGreaterThan(0);
+      expect(body.nextBefore).toBeNull();
+      expect(db.calls.some((call) => call.sql.includes("ORDER BY"))).toBe(true);
+      // D1 是评论的写入权威，读口不再查「Supabase 影子追平没有」的就绪行。
+      expect(db.calls.some((call) => call.sql.includes("comment_readiness_metadata"))).toBe(false);
     }
   });
 });
@@ -520,17 +523,18 @@ describe("comments?author= —— 「我的评论」", () => {
       .toEqual({ items: [], nextBefore: null });
   });
 
-  it("goes through the same readiness gate as the thread read", async () => {
+  it("serves identity reads regardless of the legacy readiness metadata", async () => {
     for (const readiness of [null, { ...readyMetadata(), outbox_caught_up: 0 }, { ...readyMetadata(), unexplained_diffs: 1 }]) {
       const db = await identityDb(identityFixture(), { token: ID_TOKEN, readiness });
       const { status, body } = await callIdentity(db, `author=${ME}`, { token: ID_TOKEN });
-      expect(status).toBe(503);
-      expect(body).toEqual({ error: "not_ready" });
-      expect(db.calls.some((call) => call.sql.includes("me(who, nm)"))).toBe(false);
+      expect(status).toBe(200);
+      expect(Array.isArray(body.items)).toBe(true);
+      expect(db.calls.some((call) => call.sql.includes("me(who, nm)"))).toBe(true);
+      expect(db.calls.some((call) => call.sql.includes("comment_readiness_metadata"))).toBe(false);
     }
     // 同样的未就绪对 `repliesTo` 也一视同仁。
     const db = await identityDb(identityFixture(), { token: ID_TOKEN, readiness: null });
-    expect((await callIdentity(db, `repliesTo=${ME}`, { token: ID_TOKEN })).status).toBe(503);
+    expect((await callIdentity(db, `repliesTo=${ME}`, { token: ID_TOKEN })).status).toBe(200);
   });
 });
 

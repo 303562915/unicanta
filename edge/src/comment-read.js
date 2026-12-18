@@ -534,14 +534,10 @@ export async function readComments(request, env) {
     return jsonResponse({ error: "service_unavailable" }, 503);
   }
 
-  try {
-    // Never trust a deploy-time boolean alone; readiness comes from reconciler metadata in D1.
-    const readiness = await env.DB.prepare(READINESS_SQL).first();
-    if (!validReadiness(readiness)) return jsonResponse({ error: "not_ready" }, 503);
-  } catch {
-    return jsonResponse({ error: "not_ready" }, 503);
-  }
-
+  // 评论的写入权威已经在 D1：`comments`（CF 直写）与导入的影子经 `comments_visible` 并成一条
+  // 时间线。旧的 `comment_readiness_metadata` 闸门量的是「Supabase 影子追上没有」；Supabase 数据面
+  // 402 之后它永远对不上账，读口只能恒 503，客户端被迫回退同样不通的 Supabase（详情页加载被拖慢
+  // 几秒到几十秒）。现在直接读 D1，就绪元数据只留给老对账链路自己用。
   const query = parseQuery(new URL(request.url));
   if (!query) return jsonResponse({ error: "invalid_query" }, 400);
 

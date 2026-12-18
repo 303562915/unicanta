@@ -89,34 +89,16 @@ describe("comment readiness writer", () => {
     expect(stored.unexplained_diffs).toBe(0);
   });
 
-  it("opens the read route once a safe verdict is stored", async () => {
+  it("does not gate the D1 comment read on the legacy readiness verdict", async () => {
     currentDb = new ReadinessD1(null, []);
-    const closed = await worker.fetch(new Request("https://edge.test/api/v1/comments?kind=plan&target=42"), { DB: currentDb });
-    expect(closed.status).toBe(503);
+    const before = await worker.fetch(new Request("https://edge.test/api/v1/comments?kind=plan&target=42"), { DB: currentDb });
+    expect(before.status).toBe(200);
+    expect(before.headers.get("Cache-Control")).toBe("private, no-store");
 
-    await readinessRequest(verdict());
-    const open = await worker.fetch(new Request("https://edge.test/api/v1/comments?kind=plan&target=42"), { DB: currentDb });
-    expect(open.status).toBe(200);
-    expect(open.headers.get("Cache-Control")).toBe("private, no-store");
-  });
-
-  it("keeps the read route closed when the stored verdict is not safe", async () => {
-    currentDb = new ReadinessD1();
-    // 600s lag is recorded truthfully, but the reader only trusts <=120s.
-    await readinessRequest(verdict({ outboxLagSeconds: 600 }));
-    const response = await worker.fetch(new Request("https://edge.test/api/v1/comments?kind=plan&target=42"), { DB: currentDb });
-
-    expect(response.status).toBe(503);
-    expect(await response.json()).toEqual({ error: "not_ready" });
-  });
-
-  it("can close the read route again by recording a gap", async () => {
-    currentDb = new ReadinessD1();
-    await readinessRequest(verdict());
+    // 写一条不安全的 verdict，读口仍然从 D1 供数：评论的写入权威已经是 D1，不再等 Supabase 对账。
     await readinessRequest(verdict({ outboxCaughtUp: false, unexplainedDiffs: 3 }));
-
-    const response = await worker.fetch(new Request("https://edge.test/api/v1/comments?kind=plan&target=42"), { DB: currentDb });
-    expect(response.status).toBe(503);
+    const after = await worker.fetch(new Request("https://edge.test/api/v1/comments?kind=plan&target=42"), { DB: currentDb });
+    expect(after.status).toBe(200);
   });
 
   it("refuses a wrong or short secret without writing", async () => {
