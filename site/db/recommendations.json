@@ -720,6 +720,21 @@
   "url": "https://github.com/bikram-agarwal/ObtainX"
  },
  {
+  "agrees": 8,
+  "applied": false,
+  "author": "基米氖",
+  "author_id": "17198",
+  "category": "system",
+  "created_at": "2026-12-08T15:23:38.377021Z",
+  "disagrees": 0,
+  "icon": "https://303562915.github.io/unicanta/icons/shizuku-next.png",
+  "id": 57,
+  "license": "",
+  "name": "Shizuku-Next",
+  "summary": "功能比原版更多，但不繁杂，即使是想跟原版那样激活直接用也是可以的，界面一目了然，设置什么的可以一键备份方便换机。",
+  "url": "https://github.com/rushiranpise/Shizuku-Next"
+ },
+ {
   "agrees": 7,
   "applied": false,
   "author": "muzu",
@@ -748,21 +763,6 @@
   "name": "breezy-weather",
   "summary": "Breezy Weather 是一款功能丰富的免费开源 Material 3 Expressive 天气应用，拥有经过深思熟虑的可视化，支持来自 50 多个天气来源的预报、观测、现播、空气质量、花粉、警报。",
   "url": "https://github.com/breezy-weather/breezy-weather"
- },
- {
-  "agrees": 7,
-  "applied": false,
-  "author": "基米氖",
-  "author_id": "17198",
-  "category": "system",
-  "created_at": "2026-12-08T15:23:38.377021Z",
-  "disagrees": 0,
-  "icon": "https://303562915.github.io/unicanta/icons/shizuku-next.png",
-  "id": 57,
-  "license": "",
-  "name": "Shizuku-Next",
-  "summary": "功能比原版更多，但不繁杂，即使是想跟原版那样激活直接用也是可以的，界面一目了然，设置什么的可以一键备份方便换机。",
-  "url": "https://github.com/rushiranpise/Shizuku-Next"
  },
  {
   "agrees": 6,
