@@ -34,7 +34,7 @@ import io.github.samolego.canta.ui.screen.formatDownloadSpeed
 import org.jetbrains.compose.resources.stringResource
 
 /** The height of the bar's content, below the status bar. */
-val FlTopBarHeight: Dp = 72.dp
+val FlTopBarHeight: Dp = 56.dp
 
 /**
  * The height of the bar on pages that float it over their own content: slimmer, so the page's
