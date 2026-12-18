@@ -65,9 +65,16 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CLOUDFLARE_D1_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || 'b26f72da84a182f2702ae1e1b175c467' }}
           DRY_RUN: ${{ inputs.dry_run }}
+          FOXMAIL_USER: ${{ secrets.FOXMAIL_USER }}
+          FOXMAIL_AUTH_CODE: ${{ secrets.FOXMAIL_AUTH_CODE }}
         working-directory: edge-pages
         run: |
           set -euo pipefail
+          if [ "$DRY_RUN" != "true" ]; then
+            # 客户端真正请求的是 Pages 项目；它的环境变量与同名 Worker 分开存。
+            printf '%s' "$FOXMAIL_USER" | npx --yes wrangler@4 pages secret put FOXMAIL_USER --project-name unicanta-edge
+            printf '%s' "$FOXMAIL_AUTH_CODE" | npx --yes wrangler@4 pages secret put FOXMAIL_AUTH_CODE --project-name unicanta-edge
+          fi
           ACCT="${CLOUDFLARE_ACCOUNT_ID}"
           AUTH="Authorization: Bearer ${CLOUDFLARE_API_TOKEN:?no Cloudflare token in this repo}"
 
