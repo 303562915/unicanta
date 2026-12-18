@@ -9954,107 +9954,109 @@ private fun PostEditorPane(
     Column(modifier = modifier.fillMaxSize().imePadding()) {
         BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
             Box(modifier = Modifier.fillMaxSize()) {
-                Column(
-                    modifier = Modifier.fillMaxSize()
-                        .padding(bottom = with(LocalDensity.current) { composerWorkbenchState.footerHeightPx.toDp() } + 46.dp)
-                        .padding(horizontal = 16.dp),
-                ) {
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        OutlinedTextField(
-                            value = title,
-                            onValueChange = onTitleChange,
-                            modifier = Modifier.fillMaxWidth(),
-                            placeholder = {
-                                Text(
-                                    text = stringResource(Res.string.posts_editor_title_hint),
-                                    style = MaterialTheme.typography.headlineSmall.copy(fontSize = 24.sp, lineHeight = 30.sp),
-                                    color = scheme.onSurfaceVariant.copy(alpha = 0.5f),
-                                    fontWeight = FontWeight.Normal,
-                                )
-                            },
-                            textStyle = MaterialTheme.typography.headlineSmall.copy(
-                                fontSize = 24.sp,
-                                lineHeight = 30.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                letterSpacing = 0.sp,
-                            ),
-                            colors = plainField,
-                            singleLine = false,
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                        )
-                        if (!titleMinimumMet) {
-                            Text(
-                                text = titleMinWarning,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = scheme.error,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.align(Alignment.BottomEnd),
-                                textAlign = TextAlign.End,
-                                maxLines = 1,
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(12.dp))
-                    if (previewing) {
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth()
-                                .padding(top = 4.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(FlSurfaceLevel.Page.raised.colorOf(scheme))
-                                .verticalScroll(rememberScrollState())
-                                .padding(10.dp),
-                        ) {
-                            if (body.text.isBlank()) {
-                                Text(
-                                    text = stringResource(Res.string.posts_no_body),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = scheme.onSurfaceVariant,
-                                )
-                            } else {
-                                MiniMarkdown(
-                                    text = body.text,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    baseStyle = MaterialTheme.typography.bodyMedium,
-                                    color = scheme.onSurface,
-                                )
-                            }
-                        }
-                    } else {
-                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                            OutlinedTextField(
-                                value = body,
-                                onValueChange = onBodyChange,
-                                modifier = Modifier.fillMaxWidth().fillMaxHeight(),
-                                placeholder = {
-                                    Text(
-                                        text = stringResource(Res.string.posts_editor_body_hint),
-                                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 24.sp),
-                                        color = scheme.onSurfaceVariant.copy(alpha = 0.5f),
-                                    )
-                                },
-                                textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 24.sp),
-                                colors = plainField,
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
-                            )
-                            if (!bodyMinimumMet) {
-                                Text(
-                                    text = bodyMinWarning,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = scheme.error,
-                                    fontWeight = FontWeight.SemiBold,
-                                    textAlign = TextAlign.End,
-                                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 8.dp),
-                                )
-                            }
-                        }
-                    }
-                }
                 PostComposerWorkbench(
                     controller = composerWorkbenchState,
                     modifier = Modifier.fillMaxSize(),
+                    editor = {
+                        Column(
+                            modifier = Modifier.fillMaxSize()
+                                .padding(bottom = with(LocalDensity.current) { composerWorkbenchState.footerHeightPx.toDp() } + 46.dp)
+                                .padding(horizontal = 16.dp),
+                        ) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                OutlinedTextField(
+                                    value = title,
+                                    onValueChange = onTitleChange,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    placeholder = {
+                                        Text(
+                                            text = stringResource(Res.string.posts_editor_title_hint),
+                                            style = MaterialTheme.typography.headlineSmall.copy(fontSize = 24.sp, lineHeight = 30.sp),
+                                            color = scheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                            fontWeight = FontWeight.Normal,
+                                        )
+                                    },
+                                    textStyle = MaterialTheme.typography.headlineSmall.copy(
+                                        fontSize = 24.sp,
+                                        lineHeight = 30.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        letterSpacing = 0.sp,
+                                    ),
+                                    colors = plainField,
+                                    singleLine = false,
+                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                                )
+                                if (!titleMinimumMet) {
+                                    Text(
+                                        text = titleMinWarning,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = scheme.error,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.align(Alignment.BottomEnd),
+                                        textAlign = TextAlign.End,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(12.dp))
+                            if (previewing) {
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxWidth()
+                                        .padding(top = 4.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(FlSurfaceLevel.Page.raised.colorOf(scheme))
+                                        .verticalScroll(rememberScrollState())
+                                        .padding(10.dp),
+                                ) {
+                                    if (body.text.isBlank()) {
+                                        Text(
+                                            text = stringResource(Res.string.posts_no_body),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = scheme.onSurfaceVariant,
+                                        )
+                                    } else {
+                                        MiniMarkdown(
+                                            text = body.text,
+                                            modifier = Modifier.fillMaxWidth(),
+                                            baseStyle = MaterialTheme.typography.bodyMedium,
+                                            color = scheme.onSurface,
+                                        )
+                                    }
+                                }
+                            } else {
+                                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                                    OutlinedTextField(
+                                        value = body,
+                                        onValueChange = onBodyChange,
+                                        modifier = Modifier.fillMaxWidth().fillMaxHeight(),
+                                        placeholder = {
+                                            Text(
+                                                text = stringResource(Res.string.posts_editor_body_hint),
+                                                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 24.sp),
+                                                color = scheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                            )
+                                        },
+                                        textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 24.sp),
+                                        colors = plainField,
+                                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
+                                    )
+                                    if (!bodyMinimumMet) {
+                                        Text(
+                                            text = bodyMinWarning,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = scheme.error,
+                                            fontWeight = FontWeight.SemiBold,
+                                            textAlign = TextAlign.End,
+                                            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 8.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    },
                     footer = {
                         Column(modifier = Modifier.navigationBarsPadding()) {
                             Row(
