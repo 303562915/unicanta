@@ -2,7 +2,6 @@ package io.github.samolego.canta.ui.screen
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
@@ -38,7 +37,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -62,7 +60,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.data.app.AppInfo
 import io.github.samolego.canta.data.community.SharedPlan
@@ -70,22 +67,8 @@ import io.github.samolego.canta.data.community.SharedPlanApp
 import io.github.samolego.canta.data.community.SharedPlanStore
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.cancel
-import io.github.samolego.canta.generated.resources.share_app_installed
 import io.github.samolego.canta.generated.resources.share_apps_count
 import io.github.samolego.canta.generated.resources.share_comment_failed
-import io.github.samolego.canta.generated.resources.share_comment_hint
-import io.github.samolego.canta.generated.resources.share_comment_send
-import io.github.samolego.canta.generated.resources.share_comments_empty
-import io.github.samolego.canta.generated.resources.share_created_at
-import io.github.samolego.canta.generated.resources.share_created_by
-import io.github.samolego.canta.generated.resources.share_detail_title
-import io.github.samolego.canta.generated.resources.share_download
-import io.github.samolego.canta.generated.resources.share_liked_mine
-import io.github.samolego.canta.generated.resources.share_liked_n
-import io.github.samolego.canta.generated.resources.share_likes_empty
-import io.github.samolego.canta.generated.resources.share_tab_apps
-import io.github.samolego.canta.generated.resources.share_tab_comments
-import io.github.samolego.canta.generated.resources.share_tab_likes
 import io.github.samolego.canta.generated.resources.share_tab_all_sets
 import io.github.samolego.canta.generated.resources.share_tab_my_sets
 import io.github.samolego.canta.generated.resources.share_manage_deleted
@@ -93,8 +76,6 @@ import io.github.samolego.canta.generated.resources.share_manage_delete
 import io.github.samolego.canta.generated.resources.share_delete_confirm
 import io.github.samolego.canta.generated.resources.share_manage_edit
 import io.github.samolego.canta.generated.resources.share_manage_share
-import io.github.samolego.canta.generated.resources.share_visibility
-import io.github.samolego.canta.generated.resources.share_manage_failed
 import io.github.samolego.canta.generated.resources.share_empty
 import io.github.samolego.canta.generated.resources.share_mine_empty
 import io.github.samolego.canta.generated.resources.share_action
@@ -103,10 +84,10 @@ import io.github.samolego.canta.generated.resources.share_icon_fallback
 import io.github.samolego.canta.generated.resources.share_load_error
 import io.github.samolego.canta.generated.resources.share_my_plan
 import io.github.samolego.canta.generated.resources.share_recommend
-import io.github.samolego.canta.generated.resources.share_recommended_n
 import io.github.samolego.canta.generated.resources.share_sender_none
 import io.github.samolego.canta.generated.resources.share_send_failed
 import io.github.samolego.canta.ui.component.shortStamp
+import io.github.samolego.canta.ui.component.PostImageCache
 import io.github.samolego.canta.ui.component.UserAvatar
 import io.github.samolego.canta.ui.component.personAvatarUrl
 import io.github.samolego.canta.ui.fl.FlGlyphIcon
@@ -192,19 +173,16 @@ fun SharePlanSection(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
             ) {
                 ShareSetTab(
                     label = stringResource(Res.string.share_tab_all_sets),
-                    glyph = FlGlyphs.appsList,
                     selected = !mineOnly,
                     onClick = { onMineOnlyChange(false) },
                     modifier = Modifier.weight(1f),
                 )
                 ShareSetTab(
                     label = stringResource(Res.string.share_tab_my_sets),
-                    glyph = FlGlyphs.profiles,
                     selected = mineOnly,
                     onClick = { onMineOnlyChange(true) },
                     modifier = Modifier.weight(1f),
@@ -344,31 +322,33 @@ fun SharePlanSection(
 @Composable
 private fun ShareSetTab(
     label: String,
-    glyph: io.github.samolego.canta.ui.fl.FlGlyph,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
-    Row(
+    Column(
         modifier = modifier
             .height(42.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (selected) Color(0xFF0879F9) else Color.Transparent)
-            .clickable(role = Role.Tab, onClick = onClick)
-            .padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
+            .clickable(role = Role.Tab, onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Bottom,
     ) {
-        FlGlyphIcon(glyph = glyph, size = 16.dp, tint = if (selected) Color.White else scheme.onSurfaceVariant)
-        Spacer(Modifier.width(8.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = if (selected) Color.White else scheme.onSurface,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            color = if (selected) scheme.primary else scheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(7.dp))
+        Box(
+            modifier = Modifier
+                .width(28.dp)
+                .height(2.dp)
+                .clip(RoundedCornerShape(1.dp))
+                .background(if (selected) scheme.primary else Color.Transparent),
         )
     }
 }
@@ -390,110 +370,139 @@ private fun SharedPlanCard(
 ) {
     val scheme = MaterialTheme.colorScheme
     var menuOpen by remember(plan.id) { mutableStateOf(false) }
+    var coverBitmap by remember(plan.id, plan.coverImage) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(plan.id, plan.coverImage) {
+        val address = plan.coverImage
+        coverBitmap = if (address.startsWith("http://") || address.startsWith("https://")) {
+            PostImageCache.load(address)
+        } else {
+            null
+        }
+    }
     Surface(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).clickable(onClick = onOpen),
-        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onOpen),
+        shape = RoundedCornerShape(16.dp),
         color = scheme.surfaceContainerLow,
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(9.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(
-                    modifier = Modifier.width(84.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                Box(
+                    modifier = Modifier
+                        .size(82.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(scheme.surfaceContainerHigh),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    SharePlanIconCollage(plan.apps.take(4), fallback, cell = 41.dp)
+                    if (coverBitmap != null) {
+                        Image(
+                            bitmap = coverBitmap!!,
+                            contentDescription = null,
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop,
+                        )
+                    } else {
+                        SharePlanIconCollage(plan.apps.take(4), fallback, cell = 30.dp)
+                    }
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = plan.title,
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = scheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(Res.string.share_apps_count, plan.appCount),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(scheme.secondaryContainer)
+                                .padding(horizontal = 7.dp, vertical = 3.dp),
+                            style = FlText.footnote,
+                            fontWeight = FontWeight.Medium,
+                            color = scheme.onSecondaryContainer,
+                            maxLines = 1,
+                        )
+                        if (canManage) {
+                            Box {
+                                IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(30.dp)) {
+                                    Icon(Icons.Filled.MoreVert, contentDescription = null, tint = scheme.onSurfaceVariant)
+                                }
+                                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                    DropdownMenuItem(text = { Text(stringResource(Res.string.share_manage_edit)) }, leadingIcon = { Icon(Icons.Filled.Edit, null) }, onClick = { menuOpen = false; onManage() })
+                                    DropdownMenuItem(text = { Text(stringResource(Res.string.share_manage_share)) }, leadingIcon = { Icon(Icons.Filled.Share, null) }, onClick = { menuOpen = false; onShare() })
+                                    DropdownMenuItem(text = { Text(stringResource(Res.string.share_manage_delete)) }, leadingIcon = { Icon(Icons.Filled.Delete, null, tint = scheme.error) }, onClick = { menuOpen = false; onDelete() })
+                                }
+                            }
+                        }
+                    }
+                    val authorName = if (plan.authorId.isNotBlank() && plan.authorId == viewerId) myPlanLabel
+                        else plan.author.ifBlank { stringResource(Res.string.share_sender_none) }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        UserAvatar(
+                            name = authorName,
+                            url = personAvatarUrl(plan.authorId),
+                            size = 20.dp,
+                            background = scheme.surfaceContainerHigh,
+                            letterColor = scheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = authorName,
+                            style = FlText.footnote,
+                            color = scheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                     val description = plan.summary.ifBlank { plan.model.ifBlank { plan.rom } }
                     if (description.isNotBlank()) {
                         Text(
                             text = description,
-                            style = MaterialTheme.typography.bodySmall,
+                            style = FlText.footnote,
                             color = scheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
                 }
-                Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = plan.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = scheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    val authorName = if (plan.authorId.isNotBlank() && plan.authorId == viewerId) myPlanLabel
-                        else plan.author.ifBlank { stringResource(Res.string.share_sender_none) }
-                    Text(
-                        text = authorName,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = scheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Spacer(Modifier.width(8.dp))
-                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = plan.appCount.toString(),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = scheme.primary,
-                    )
-                    Text(stringResource(Res.string.share_apps_count, plan.appCount), style = FlText.footnote, color = scheme.onSurfaceVariant)
-                }
-                if (canManage) {
-                    Box {
-                        IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Filled.MoreVert, contentDescription = null, tint = scheme.onSurfaceVariant)
-                        }
-                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                            DropdownMenuItem(text = { Text(stringResource(Res.string.share_manage_edit)) }, leadingIcon = { Icon(Icons.Filled.Edit, null) }, onClick = { menuOpen = false; onManage() })
-                            DropdownMenuItem(text = { Text(stringResource(Res.string.share_manage_share)) }, leadingIcon = { Icon(Icons.Filled.Share, null) }, onClick = { menuOpen = false; onShare() })
-                            DropdownMenuItem(text = { Text(stringResource(Res.string.share_manage_delete)) }, leadingIcon = { Icon(Icons.Filled.Delete, null, tint = scheme.error) }, onClick = { menuOpen = false; onDelete() })
-                        }
-                    }
-                }
             }
-            HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.45f))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text(
-                        text = if (plan.createdAt.isBlank()) "" else shortStamp(plan.createdAt),
-                        style = FlText.footnote,
-                        color = scheme.onSurfaceVariant,
-                    )
-                }
+                Text(
+                    text = if (plan.createdAt.isBlank()) "" else shortStamp(plan.createdAt),
+                    style = FlText.footnote,
+                    color = scheme.onSurfaceVariant,
+                )
                 Spacer(Modifier.weight(1f))
                 Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (plan.mine) scheme.primaryContainer else scheme.surfaceContainerHigh)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (plan.mine) scheme.primaryContainer else Color.Transparent)
                         .clickable(enabled = canVote && !plan.mine && !voting, onClick = onVote)
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                        .padding(horizontal = 7.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    if (voting) CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
-                    else Icon(Icons.Filled.ThumbUp, contentDescription = stringResource(Res.string.share_recommend), modifier = Modifier.size(15.dp), tint = if (plan.mine) scheme.onPrimaryContainer else scheme.onSurfaceVariant)
+                    if (voting) CircularProgressIndicator(modifier = Modifier.size(13.dp), strokeWidth = 2.dp)
+                    else Icon(Icons.Filled.ThumbUp, contentDescription = stringResource(Res.string.share_recommend), modifier = Modifier.size(14.dp), tint = if (plan.mine) scheme.onPrimaryContainer else scheme.onSurfaceVariant)
                     Text(plan.recommends.toString(), style = FlText.footnote, color = if (plan.mine) scheme.onPrimaryContainer else scheme.onSurface)
                 }
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(5.dp))
                 Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(scheme.surfaceContainerHigh)
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                        .clip(RoundedCornerShape(8.dp))
+                        .padding(horizontal = 7.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    FlGlyphIcon(glyph = FlGlyphs.reply, size = 15.dp, tint = scheme.onSurfaceVariant)
+                    FlGlyphIcon(glyph = FlGlyphs.reply, size = 14.dp, tint = scheme.onSurfaceVariant)
                     Text(plan.comments.toString(), style = FlText.footnote, color = scheme.onSurface)
                 }
             }

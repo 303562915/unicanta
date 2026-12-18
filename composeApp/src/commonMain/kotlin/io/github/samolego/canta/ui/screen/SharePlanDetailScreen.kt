@@ -2,7 +2,6 @@ package io.github.samolego.canta.ui.screen
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.Image
@@ -38,7 +36,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -317,7 +314,7 @@ fun SharedPlanDetailScreen(
             else -> LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(padding),
                 contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 item(key = "detail-head") {
                     SharedPlanHeader(
@@ -441,7 +438,7 @@ fun SharedPlanDetailScreen(
     }
 }
 
-/** 顶上那张大卡：拼图 + 标题 + 创建者/时间/数量 + 点赞与评论两颗胶囊。 */
+/** 详情页主卡：较大的封面与右侧信息并排，摘要和互动计数各自成组。 */
 @Composable
 private fun SharedPlanHeader(
     plan: SharedPlan,
@@ -454,10 +451,11 @@ private fun SharedPlanHeader(
     onOpenComments: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val cardShape = RoundedCornerShape(22.dp)
+    val coverShape = RoundedCornerShape(18.dp)
     val authorName = plan.author.ifBlank { stringResource(Res.string.share_sender_none) }
-    // 标题后面跟机型（装机清单这种东西，机型就是它的一半信息）；机型空就退 ROM。
+    // 标题后展示机型；缺少机型时回退 ROM。
     val suffix = plan.model.ifBlank { plan.rom }
-    // 「创建 … · 更新 …」：参考设计两个时间并列。`updated_at` 是这一轮新加的字段，老数据没有就只显示创建。
     val createdText = if (plan.createdAt.isNotBlank()) {
         stringResource(Res.string.share_created_at, shortStamp(plan.createdAt))
     } else {
@@ -469,71 +467,98 @@ private fun SharedPlanHeader(
         ""
     }
     val stampText = listOf(createdText, updatedText).filter { it.isNotBlank() }.joinToString(" · ")
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .clip(cardShape)
             .background(scheme.surfaceContainerLow)
+            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.65f), cardShape)
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(verticalAlignment = Alignment.Top) {
+        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             if (coverBitmap != null) {
                 Image(
                     bitmap = coverBitmap,
                     contentDescription = null,
-                    modifier = Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)),
+                    modifier = Modifier.size(72.dp).clip(coverShape),
                     contentScale = ContentScale.Crop,
                 )
             } else {
-                SharePlanIconCollage(
-                    apps = plan.apps.take(9),
-                    fallback = stringResource(Res.string.share_icon_fallback),
-                    cell = 30.dp,
-                )
+                Box(
+                    modifier = Modifier
+                        .size(72.dp)
+                        .clip(coverShape)
+                        .background(scheme.surfaceContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    SharePlanIconCollage(
+                        apps = plan.apps.take(9),
+                        fallback = stringResource(Res.string.share_icon_fallback),
+                        cell = if (plan.apps.size <= 4) 42.dp else 28.dp,
+                    )
+                }
             }
-            Spacer(Modifier.size(14.dp))
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 Text(
                     text = if (suffix.isBlank()) plan.title else plan.title + " · " + suffix,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = stringResource(Res.string.share_created_by, authorName),
                     style = FlText.footnote,
                     color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 if (stampText.isNotBlank()) {
                     Text(
                         text = stampText,
-                        style = FlText.footnote,
+                        style = FlText.caption2,
                         color = scheme.outline,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Text(
                     text = stringResource(Res.string.share_apps_n, plan.appCount),
                     style = FlText.footnote,
+                    fontWeight = FontWeight.Medium,
                     color = scheme.onSurfaceVariant,
                 )
             }
         }
+
         if (plan.summary.isNotBlank()) {
             Text(
                 text = plan.summary,
                 style = MaterialTheme.typography.bodySmall,
-                color = scheme.onSurface,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(scheme.surfaceContainer.copy(alpha = 0.7f))
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
             )
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            // 点赞：拇指 + 数字，整颗可点。一个人一份清单只算一票（后端主键管住），点第二下不变两票。
+
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // 一人一份清单只算一票，后端主键负责去重。
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(percent = 50))
+                    .background(scheme.surfaceContainer)
                     .clickable(enabled = canVote && !busy, onClick = onVote)
-                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                    .padding(horizontal = 11.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 if (busy) {
                     CircularProgressIndicator(modifier = Modifier.size(15.dp), strokeWidth = 2.dp)
@@ -548,16 +573,18 @@ private fun SharedPlanHeader(
                 Text(
                     text = plan.recommends.toString(),
                     style = FlText.footnote,
+                    fontWeight = FontWeight.Medium,
                     color = if (plan.mine) scheme.primary else scheme.onSurfaceVariant,
                 )
             }
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(percent = 50))
+                    .background(scheme.surfaceContainer)
                     .clickable(onClick = onOpenComments)
-                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                    .padding(horizontal = 11.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 FlGlyphIcon(
                     glyph = FlGlyphs.reply,
@@ -567,6 +594,7 @@ private fun SharedPlanHeader(
                 Text(
                     text = commentCount.toString(),
                     style = FlText.footnote,
+                    fontWeight = FontWeight.Medium,
                     color = scheme.onSurfaceVariant,
                 )
             }
@@ -590,25 +618,27 @@ private fun SharedPlanTabs(
         stringResource(Res.string.share_tab_likes, likes),
     )
     Row(
-        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(20.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         labels.forEachIndexed { index, label ->
             val active = index == selected
             Column(
-                modifier = Modifier.clickable { onSelect(index) },
-                horizontalAlignment = Alignment.Start,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.weight(1f).clickable { onSelect(index) }.padding(vertical = 5.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 Text(
                     text = label,
                     style = FlText.subheadline,
                     fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (active) scheme.onSurface else scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Box(
                     modifier = Modifier
-                        .width(18.dp)
+                        .width(20.dp)
                         .height(2.dp)
                         .clip(RoundedCornerShape(2.dp))
                         .background(if (active) scheme.primary else Color.Transparent),
@@ -618,57 +648,33 @@ private fun SharedPlanTabs(
     }
 }
 
-/** 清单里的一行：图标 + 名字 + 版本 + 包名，右边一颗「下载」。 */
+/** 清单里的一行：名称与版本、包名、来源，右边保留下载入口。 */
 @Composable
 private fun SharedPlanAppRow(app: SharedPlanApp, onOpen: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = scheme.surfaceContainerLow,
+    val sourceLabel = installerLabel(app.source)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 6.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SharedPlanAppIcon(app = app, fallback = app.label, size = 40.dp)
-            Spacer(Modifier.size(10.dp))
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = app.label,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    if (app.version.isNotBlank()) {
-                        Spacer(Modifier.size(6.dp))
-                        Text(
-                            text = app.version,
-                            style = FlText.caption2,
-                            color = scheme.outline,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
+        SharedPlanAppIcon(app = app, fallback = app.label, size = 38.dp)
+        Spacer(Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = app.packageName,
-                    style = FlText.caption2,
-                    color = scheme.outline,
+                    text = app.label,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
-                if (app.note.isNotBlank()) {
-                    Text(app.note, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                }
-                // 来源：安装器包名 → 人认得的名字。参考设计每一行都有一行「来源 xxx」。
-                val sourceLabel = installerLabel(app.source)
-                if (sourceLabel.isNotBlank()) {
+                if (app.version.isNotBlank()) {
+                    Spacer(Modifier.width(6.dp))
                     Text(
-                        text = stringResource(Res.string.share_source, sourceLabel),
+                        text = app.version,
                         style = FlText.caption2,
                         color = scheme.outline,
                         maxLines = 1,
@@ -676,15 +682,40 @@ private fun SharedPlanAppRow(app: SharedPlanApp, onOpen: () -> Unit) {
                     )
                 }
             }
-            Spacer(Modifier.size(8.dp))
-            OutlinedButton(
-                onClick = onOpen,
-                shape = RoundedCornerShape(percent = 50),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
-                modifier = Modifier.height(32.dp),
-            ) {
-                Text(text = stringResource(Res.string.share_download), style = FlText.footnote)
+            Text(
+                text = app.packageName,
+                style = FlText.caption2,
+                color = scheme.outline,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (sourceLabel.isNotBlank()) {
+                Text(
+                    text = stringResource(Res.string.share_source, sourceLabel),
+                    style = FlText.caption2,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
+            if (app.note.isNotBlank()) {
+                Text(
+                    text = app.note,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Spacer(Modifier.width(8.dp))
+        OutlinedButton(
+            onClick = onOpen,
+            shape = RoundedCornerShape(percent = 50),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+            modifier = Modifier.height(32.dp),
+        ) {
+            Text(text = stringResource(Res.string.share_download), style = FlText.footnote)
         }
     }
 }

@@ -145,36 +145,38 @@ fun SharedPlanEditScreen(
             )
         },
         bottomBar = {
-            Button(
-                onClick = {
-                    if (title.isBlank()) return@Button
-                    saving = true
-                    error = null
-                    scope.launch {
-                        if (coverBytes != null) {
-                            uploadingCover = true
-                            val uploaded = uploadCover(coverBytes!!)
-                            uploadingCover = false
-                            if (uploaded == null) {
-                                saving = false
-                                error = failedText.replace("%1\$s", store.lastError.orEmpty())
-                                return@launch
+            Column(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow)) {
+                Button(
+                    onClick = {
+                        if (title.isBlank()) return@Button
+                        saving = true
+                        error = null
+                        scope.launch {
+                            if (coverBytes != null) {
+                                uploadingCover = true
+                                val uploaded = uploadCover(coverBytes!!)
+                                uploadingCover = false
+                                if (uploaded == null) {
+                                    saving = false
+                                    error = failedText.replace("%1\$s", store.lastError.orEmpty())
+                                    return@launch
+                                }
+                                cover = uploaded
                             }
-                            cover = uploaded
+                            val ok = onSavePlan(plan, title.trim(), summary.trim(), if (visible) "public" else "private", cover, apps)
+                            saving = false
+                            if (ok) {
+                                platform.showMessage(savedText)
+                                onBack()
+                            } else error = failedText.replace("%1\$s", store.lastError.orEmpty())
                         }
-                        val ok = onSavePlan(plan, title.trim(), summary.trim(), if (visible) "public" else "private", cover, apps)
-                        saving = false
-                        if (ok) {
-                            platform.showMessage(savedText)
-                            onBack()
-                        } else error = failedText.replace("%1\$s", store.lastError.orEmpty())
-                    }
-                },
-                enabled = !saving && !uploadingCover && title.isNotBlank() && (apps.isNotEmpty() || !isNew),
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-            ) {
-                if (saving || uploadingCover) CircularProgressIndicator()
-                else Text(stringResource(Res.string.share_save_collection))
+                    },
+                    enabled = !saving && !uploadingCover && title.isNotBlank() && (apps.isNotEmpty() || !isNew),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                ) {
+                    if (saving || uploadingCover) CircularProgressIndicator()
+                    else Text(stringResource(Res.string.share_save_collection))
+                }
             }
         },
     ) { padding ->
@@ -184,117 +186,137 @@ fun SharedPlanEditScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(key = "collection-fields") {
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it.take(60) },
-                    placeholder = { Text(stringResource(Res.string.share_field_title)) },
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                    singleLine = true,
-                )
-                Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = summary,
-                    onValueChange = { summary = it.take(300) },
-                    placeholder = { Text(stringResource(Res.string.share_field_summary)) },
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                    minLines = 3,
-                )
+                Column(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    OutlinedTextField(
+                        value = title,
+                        onValueChange = { title = it.take(60) },
+                        placeholder = { Text(stringResource(Res.string.share_field_title)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                    )
+                    OutlinedTextField(
+                        value = summary,
+                        onValueChange = { summary = it.take(300) },
+                        placeholder = { Text(stringResource(Res.string.share_field_summary)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 3,
+                    )
+                }
             }
             item(key = "collection-cover") {
-                Text(stringResource(Res.string.share_cover), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier.size(140.dp).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        when {
-                            coverBitmap != null -> Image(coverBitmap!!, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                            coverBytes != null -> {
-                                val preview = remember(coverBytes) { runCatching { coverBytes!!.decodeToImageBitmap() }.getOrNull() }
-                                if (preview != null) Image(preview, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                                else Icon(Icons.Default.PhotoLibrary, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(stringResource(Res.string.share_cover), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier.size(112.dp).clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            when {
+                                coverBitmap != null -> Image(coverBitmap!!, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                coverBytes != null -> {
+                                    val preview = remember(coverBytes) { runCatching { coverBytes!!.decodeToImageBitmap() }.getOrNull() }
+                                    if (preview != null) Image(preview, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                    else Icon(Icons.Default.PhotoLibrary, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                else -> Icon(Icons.Default.PhotoLibrary, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            else -> Icon(Icons.Default.PhotoLibrary, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                    }
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = {
-                            scope.launch {
-                                val bytes = pickImage() ?: return@launch
-                                val compressed = withContext(Dispatchers.Default) { platform.compressImage(bytes, 2 * 1024 * 1024) }
-                                if (compressed == null) error = failedText.replace("%1\$s", "image compression failed")
-                                else { coverBytes = compressed; error = null }
-                            }
-                        }) {
-                            Icon(Icons.Default.PhotoLibrary, null)
-                            Spacer(Modifier.height(0.dp))
-                            Text(stringResource(Res.string.share_cover_choose))
-                        }
-                        TextButton(onClick = {
-                            val generated = generatedCoverBytes(apps, deviceApps, icons)
-                            if (generated == null) {
-                                error = coverGenerateError
-                            } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = {
                                 scope.launch {
-                                    val compressed = withContext(Dispatchers.Default) {
-                                        platform.compressImage(generated, 2 * 1024 * 1024)
-                                    }
-                                    if (compressed == null) {
-                                        error = failedText.replace("%1\$s", "cover compression failed")
-                                    } else {
-                                        coverBytes = compressed
-                                        error = null
-                                        platform.showMessage(coverGeneratedText)
+                                    val bytes = pickImage() ?: return@launch
+                                    val compressed = withContext(Dispatchers.Default) { platform.compressImage(bytes, 2 * 1024 * 1024) }
+                                    if (compressed == null) error = failedText.replace("%1\$s", "image compression failed")
+                                    else { coverBytes = compressed; error = null }
+                                }
+                            }) {
+                                Icon(Icons.Default.PhotoLibrary, null)
+                                Spacer(Modifier.height(0.dp))
+                                Text(stringResource(Res.string.share_cover_choose))
+                            }
+                            TextButton(onClick = {
+                                val generated = generatedCoverBytes(apps, deviceApps, icons)
+                                if (generated == null) {
+                                    error = coverGenerateError
+                                } else {
+                                    scope.launch {
+                                        val compressed = withContext(Dispatchers.Default) {
+                                            platform.compressImage(generated, 2 * 1024 * 1024)
+                                        }
+                                        if (compressed == null) {
+                                            error = failedText.replace("%1\$s", "cover compression failed")
+                                        } else {
+                                            coverBytes = compressed
+                                            error = null
+                                            platform.showMessage(coverGeneratedText)
+                                        }
                                     }
                                 }
+                            }, enabled = apps.isNotEmpty()) {
+                                Icon(Icons.Default.PhotoCamera, null)
+                                Text(stringResource(Res.string.share_cover_generate))
                             }
-                        }, enabled = apps.isNotEmpty()) {
-                            Icon(Icons.Default.PhotoCamera, null)
-                            Text(stringResource(Res.string.share_cover_generate))
                         }
                     }
+                    if (cover.isNotBlank()) Text(cover, style = MaterialTheme.typography.bodySmall, maxLines = 1)
                 }
-                if (cover.isNotBlank()) Text(cover, style = MaterialTheme.typography.bodySmall, maxLines = 1)
             }
             item(key = "collection-visibility") {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow).padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text(stringResource(Res.string.share_visibility), modifier = Modifier.weight(1f))
                     Switch(checked = visible, onCheckedChange = { visible = it })
                 }
             }
             item(key = "collection-apps-heading") {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(Res.string.share_pick_apps), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
-                    TextButton(onClick = {
-                        if (!loading) scope.launch {
-                            loading = true
-                            deviceApps = runCatching { loadApps() }.getOrDefault(emptyList()).filter { !it.isUninstalled }
-                            icons = runCatching { loadIcons() }.getOrDefault(emptyMap())
-                            deviceApps = deviceApps.map { app -> app.copy(icon = icons[app.packageName] ?: app.icon) }
-                            loading = false
-                            adding = true
-                            query = ""
+                Column(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(Res.string.share_pick_apps), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                            Text(stringResource(Res.string.share_apps_count, apps.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                    }) {
-                        Icon(Icons.Default.Add, null)
-                        Text(stringResource(Res.string.share_add_app))
+                        TextButton(onClick = {
+                            if (!loading) scope.launch {
+                                loading = true
+                                deviceApps = runCatching { loadApps() }.getOrDefault(emptyList()).filter { !it.isUninstalled }
+                                icons = runCatching { loadIcons() }.getOrDefault(emptyMap())
+                                deviceApps = deviceApps.map { app -> app.copy(icon = icons[app.packageName] ?: app.icon) }
+                                loading = false
+                                adding = true
+                                query = ""
+                            }
+                        }) {
+                            Icon(Icons.Default.Add, null)
+                            Text(stringResource(Res.string.share_add_app))
+                        }
+                        IconButton(onClick = { linkOpen = !linkOpen }) { Icon(Icons.Default.Link, contentDescription = stringResource(Res.string.share_add_link)) }
                     }
-                    IconButton(onClick = { linkOpen = !linkOpen }) { Icon(Icons.Default.Link, contentDescription = stringResource(Res.string.share_add_link)) }
+                    if (adding) {
+                        OutlinedTextField(
+                            value = query,
+                            onValueChange = { query = it },
+                            label = { Text(stringResource(Res.string.share_picker_search)) },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                        )
+                    }
+                    if (loading) CircularProgressIndicator()
                 }
-                if (adding) {
-                    OutlinedTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        label = { Text(stringResource(Res.string.share_picker_search)) },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                    )
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(Res.string.share_apps_count, apps.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                if (loading) CircularProgressIndicator()
             }
             if (adding) {
                 itemsIndexed(
@@ -316,12 +338,17 @@ fun SharedPlanEditScreen(
                     ) {
                         SharedPlanAppIcon(SharedPlanApp(packageName = app.packageName, name = app.name, icon = icons[app.packageName]?.let { store.iconPayloadForEditor(it) }.orEmpty()), app.name, 36.dp)
                         Text(app.name, modifier = Modifier.weight(1f).padding(start = 10.dp))
-                        Icon(Icons.Default.PhotoCamera, null, tint = MaterialTheme.colorScheme.primary)
+                        Icon(Icons.Default.Add, null, tint = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
             if (linkOpen) item(key = "add-link") {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow).padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     OutlinedTextField(value = link, onValueChange = { link = it }, modifier = Modifier.weight(1f), placeholder = { Text("https://example.com/app") }, singleLine = true)
                     Button(onClick = {
                         val url = link.trim()
@@ -337,18 +364,16 @@ fun SharedPlanEditScreen(
             }
             itemsIndexed(apps, key = { index, app -> "edit-${app.packageName}-$index" }) { index, app ->
                 Column(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow).padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        SharedPlanAppIcon(app, app.label, 48.dp)
+                        SharedPlanAppIcon(app, app.label, 44.dp)
                         Column(Modifier.weight(1f).padding(start = 10.dp)) {
                             Text(app.label, style = MaterialTheme.typography.titleMedium)
-                            if (app.version.isNotBlank()) Text(app.version, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (app.version.isNotBlank()) Text(app.version, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        IconButton(onClick = { move(index, -1) }, enabled = index > 0) { Icon(Icons.Default.ArrowUpward, null) }
-                        IconButton(onClick = { move(index, 1) }, enabled = index < apps.lastIndex) { Icon(Icons.Default.ArrowDownward, null) }
-                        IconButton(onClick = { apps = apps.filterIndexed { i, _ -> i != index } }) { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error) }
                     }
                     OutlinedTextField(
                         value = app.note,
@@ -358,7 +383,12 @@ fun SharedPlanEditScreen(
                         minLines = 2,
                         maxLines = 4,
                     )
-                    Text("${app.note.length}/500", style = MaterialTheme.typography.bodySmall, modifier = Modifier.align(Alignment.End))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${app.note.length}/500", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                        IconButton(onClick = { move(index, -1) }, enabled = index > 0) { Icon(Icons.Default.ArrowUpward, null) }
+                        IconButton(onClick = { move(index, 1) }, enabled = index < apps.lastIndex) { Icon(Icons.Default.ArrowDownward, null) }
+                        IconButton(onClick = { apps = apps.filterIndexed { i, _ -> i != index } }) { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error) }
+                    }
                 }
             }
             error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
