@@ -44,7 +44,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-private val IndexBarTouchWidth = 24.dp
+private val IndexBarTouchWidth = 16.dp
 private val IndexBarEndPadding = 4.dp
 private val IndexBarVerticalPadding = 8.dp
 private val IndexBarMinThumb = 44.dp
@@ -76,7 +76,7 @@ fun ListScrollIndexBar(
     if (totalItems <= minimumItems) return
     val scheme = MaterialTheme.colorScheme
     var holding by remember { mutableStateOf(false) }
-    var jumpJob by remember { mutableStateOf<Job?>(null) }
+    val jumpJob = remember { arrayOfNulls<Job>(1) }
     val scope = rememberCoroutineScope()
 
     val scrolling = listState.isScrollInProgress
@@ -103,7 +103,11 @@ fun ListScrollIndexBar(
             } else {
                 val first = visible.first().index.coerceIn(0, lastIndex)
                 val last = visible.last().index.coerceIn(first, lastIndex)
-                val fraction = if (lastIndex <= 0) 0f else first.toFloat() / lastIndex.toFloat()
+                // The list bottoms out at first = total - visible, so measure progress against
+                // that instead of total - 1: otherwise the thumb stops short of the track end
+                // and snaps back up after a drag to the bottom.
+                val maxFirst = (totalItems - visible.size).coerceAtLeast(1)
+                val fraction = first.toFloat() / maxFirst.toFloat()
                 val viewport = (visible.size.toFloat() / totalItems.toFloat()).coerceIn(0.08f, 0.45f)
                 IndexBarPosition(first, last, fraction.coerceIn(0f, 1f), viewport)
             }
@@ -158,10 +162,11 @@ fun ListScrollIndexBar(
                         val span = (size.height - top * 2).coerceAtLeast(1f)
                         fun jump(y: Float) {
                             val fraction = ((y - top) / span).coerceIn(0f, 1f)
-                            val target = (fraction * (totalItems - 1)).roundToInt()
-                                .coerceIn(0, totalItems - 1)
-                            jumpJob?.cancel()
-                            jumpJob = scope.launch { listState.scrollToItem(target) }
+                            val visibleCount = listState.layoutInfo.visibleItemsInfo.size.coerceAtLeast(1)
+                            val maxFirst = (totalItems - visibleCount).coerceAtLeast(0)
+                            val target = (fraction * maxFirst).roundToInt().coerceIn(0, maxFirst)
+                            jumpJob[0]?.cancel()
+                            jumpJob[0] = scope.launch { listState.scrollToItem(target) }
                         }
                         holding = true
                         down.consume()
@@ -185,7 +190,7 @@ fun ListScrollIndexBar(
             visible = labelVisible,
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .offset(x = -(IndexBarTouchWidth - 6.dp), y = labelTop),
+                .offset(x = -(IndexBarTouchWidth - 2.dp), y = labelTop),
             enter = fadeIn() + slideInHorizontally { it / 4 },
             exit = fadeOut() + slideOutHorizontally { it / 4 },
         ) {
