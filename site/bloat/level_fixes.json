@@ -1,6 +1,6 @@
 {
   "about": "Removal-level corrections for the package list, published here so a fix reaches every phone within a week without a release. Same shape as the bundled files/bloat_overrides.json: packages -> {removal, notes{lang}, source, issue}. source=maintainer means we wrote it after confirming on real hardware; source=community means it came in through the level-correction issue form and bloat-corrections.yml checked it. The app lays this file over the bundled table, so an entry here wins.",
-  "version": 31,
+  "version": 32,
   "updated": "2026-12-18",
   "packages": {
     "com.qualcomm.location": {
@@ -586,6 +586,15 @@
       "notes": {
         "zh": "com.android.server.telecom.auto_generated_rro_vendor__：com.android.server.telecom.auto_generated_rro_vendor__ \n \n类型：vendor分区编译自动生成静态RRO资源叠加包\n \n目标主体： com.android.server.telecom （安卓Telecom电话通话路由核心服务，通话业务本体，核心白名单严禁冻结）\n✅ 当前包仅仅是资源层Overlay，没有通话业务代码，编译阶段自动生成，用来给Telecom加载厂商vendor分区专属资源参数\n\n✅ 作用\n \nTelecom是安卓通话总调度服务，管理蜂窝通话、VoLTE、VoWiFi、蓝牙通话、第三方VOIP通话路由。\n这个vendor侧RRO为Telecom提供芯片厂商（高通）相关通话资源配置，只覆盖资源值，不改动通话业务逻辑（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
         "en": "com.android.server.telecom.auto_generated_rro_vendor__：com.android.server.telecom.auto_generated_rro_vendor__ \n \n类型：vendor分区编译自动生成静态RRO资源叠加包\n \n目标主体： com.android.server.telecom （安卓Telecom电话通话路由核心服务，通话业务本体，核心白名单严禁冻结）\n✅ 当前包仅仅是资源层Overlay，没有通话业务代码，编译阶段自动生成，用来给Telecom加载厂商vendor分区专属资源参数\n\n✅ 作用\n \nTelecom是安卓通话总调度服务，管理蜂窝通话、VoLTE、VoWiFi、蓝牙通话、第三方VOIP通话路由。\n这个vendor侧RRO为Telecom提供芯片厂商（高通）相关通话资源配置，只覆盖资源值，不改动通话业务逻辑（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.xiaomi.bestphotos": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "找机位：不拍美美照，没啥用（Xiaomi 13 Ultra · HyperOS 4.0.2 · Android 17；社区上报 by #25464）",
+        "en": "找机位：不拍美美照，没啥用（Xiaomi 13 Ultra · HyperOS 4.0.2 · Android 17；社区上报 by #25464）"
       }
     }
   }
