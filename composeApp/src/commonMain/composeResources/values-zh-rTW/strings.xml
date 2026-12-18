@@ -745,11 +745,11 @@
     <string name="recommend_uninstall_hint">這臺手機還裝著這些，點開就能處理：</string>
     <string name="recommend_uninstall_short">去解除安裝</string>
     <string name="recommend_detail_title">推薦詳情</string>
-    <string name="recommend_detail_rank_label">目前排名</string>
     <string name="recommend_detail_loading">正在讀取…</string>
     <string name="recommend_detail_missing">這條推薦沒找到。可能已經從列表裡下掉了。</string>
     <string name="recommend_detail_back">返回列表</string>
     <string name="recommend_apk_download">下載並安裝</string>
+    <string name="recommend_apk_download_short">下載</string>
     <string name="recommend_apk_update_to">更新到 %1$s</string>
     <string name="recommend_apk_looking">查詢中…</string>
     <string name="recommend_apk_none">這個倉庫沒有可直接安裝的 APK 附件</string>

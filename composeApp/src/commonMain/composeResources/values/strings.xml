@@ -814,12 +814,12 @@
     <string name="recommend_uninstall_short">Remove</string>
     <string name="recommend_detail_title">Recommendation</string>
     <string name="recommend_detail_rank">Category pick</string>
-    <string name="recommend_detail_rank_label">Current rank</string>
     <string name="recommend_detail_rank_value">No. %1$d · %2$d apps</string>
     <string name="recommend_detail_loading">Reading the entry…</string>
     <string name="recommend_detail_missing">This entry is not on the list any more.</string>
     <string name="recommend_detail_back">Back to the list</string>
     <string name="recommend_apk_download">Download and install</string>
+    <string name="recommend_apk_download_short">Download</string>
     <string name="recommend_apk_update_to">Update to %1$s</string>
     <string name="recommend_apk_looking">Looking it up…</string>
     <string name="recommend_apk_none">This repository has no APK attached that can be installed directly.</string>

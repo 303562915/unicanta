@@ -753,12 +753,12 @@
     <string name="recommend_uninstall_short">去卸载</string>
     <string name="recommend_detail_title">推荐详情</string>
     <string name="recommend_detail_rank">分类推荐</string>
-    <string name="recommend_detail_rank_label">当前排名</string>
     <string name="recommend_detail_rank_value">No.%1$d · 共 %2$d 款</string>
     <string name="recommend_detail_loading">正在读取…</string>
     <string name="recommend_detail_missing">这条推荐没找到。可能已经从列表里下掉了。</string>
     <string name="recommend_detail_back">返回列表</string>
     <string name="recommend_apk_download">下载并安装</string>
+    <string name="recommend_apk_download_short">下载</string>
     <string name="recommend_apk_update_to">更新到 %1$s</string>
     <string name="recommend_apk_looking">查询中…</string>
     <string name="recommend_apk_none">这个仓库没有可直接安装的 APK 附件</string>
