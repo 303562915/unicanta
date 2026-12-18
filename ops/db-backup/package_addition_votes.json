@@ -147,25 +147,25 @@
   "addition_id": 1797410398889582,
   "agree": true,
   "created_at": "2026-12-16T08:39:58.889000Z",
-  "voter": "68443608494802"
+  "voter": "25754"
  },
  {
   "addition_id": 1797424037151656,
   "agree": true,
   "created_at": "2026-12-16T12:27:17.151000Z",
-  "voter": "268528618428212"
+  "voter": "26122"
  },
  {
   "addition_id": 1797435691168324,
   "agree": true,
   "created_at": "2026-12-16T15:41:31.168000Z",
-  "voter": "73947132014045"
+  "voter": "25798"
  },
  {
   "addition_id": 1797453313228525,
   "agree": true,
   "created_at": "2026-12-16T20:35:13.228000Z",
-  "voter": "217477870847873"
+  "voter": "26460"
  },
  {
   "addition_id": 1797471046010392,
@@ -177,7 +177,19 @@
   "addition_id": 1797525179045389,
   "agree": true,
   "created_at": "2026-12-17T16:32:59.045000Z",
-  "voter": "6691708997924"
+  "voter": "27050"
+ },
+ {
+  "addition_id": 1797565896049007,
+  "agree": true,
+  "created_at": "2026-12-18T03:51:36.049000Z",
+  "voter": "21833"
+ },
+ {
+  "addition_id": 1797566337160677,
+  "agree": true,
+  "created_at": "2026-12-18T03:58:57.160000Z",
+  "voter": "21833"
  },
  {
   "addition_id": 2,
