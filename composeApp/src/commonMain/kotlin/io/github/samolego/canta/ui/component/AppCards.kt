@@ -599,7 +599,7 @@ fun AppBarSlotsCard(
             val shakeY = motionState.shakeAccelerationY
             val shakeZ = motionState.shakeAccelerationZ
             val shakeQuietNow = motionState.shakeMagnitude < 0.12f
-            val magnetActive = shakeQuietNow && tiltMagnitude < 0.08f
+            val magnetActive = shakeQuietNow && motionState.shakePulse < 0.01f && tiltMagnitude < 0.08f
             val gravityX = (tiltX * 1500f - shakeX * 140f).coerceIn(-2600f, 2600f)
             // Down-screen gravity keeps a visible pile at the tray floor while the device is moving;
             // relative pitch adds/removes the component as the handset tips.
