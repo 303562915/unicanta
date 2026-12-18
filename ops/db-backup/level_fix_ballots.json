@@ -1332,6 +1332,12 @@
   "votes": 1
  },
  {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.oplus.bttestmode",
+  "votes": 1
+ },
+ {
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.oplus.customize.coreapp",

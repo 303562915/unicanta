@@ -436,8 +436,8 @@
   "name": "com.oplus.overlay.comms",
   "notes": "什么用也没有，但是他真正在你后台跑你流量，3KB 足够偷走一些用户极少的数据了。",
   "pkg": "com.oplus.overlay.comms",
-  "published": false,
-  "published_at": null,
+  "published": true,
+  "published_at": "2026-12-18T22:07:39.386344Z",
   "removal": "Recommended",
   "updated_at": "2026-12-18T13:03:10.882695Z"
  },
@@ -453,8 +453,8 @@
   "name": "OplusNearComm",
   "notes": "偷跑流量，几 KB够偷走很多用户信息了",
   "pkg": "com.oplus.nearcomm",
-  "published": false,
-  "published_at": null,
+  "published": true,
+  "published_at": "2026-12-18T22:07:39.386344Z",
   "removal": "Recommended",
   "updated_at": "2026-12-18T13:05:59.397479Z"
  },
@@ -470,8 +470,8 @@
   "name": "Work 桌面",
   "notes": "没有人上传",
   "pkg": "com.zui.desktoplauncher",
-  "published": false,
-  "published_at": null,
+  "published": true,
+  "published_at": "2026-12-18T22:07:39.386344Z",
   "removal": "Expert",
   "updated_at": "2026-12-18T14:01:23.913580Z"
  },
@@ -487,8 +487,8 @@
   "name": "分屏选择页",
   "notes": "没有被收录",
   "pkg": "com.lenovo.screensplit",
-  "published": false,
-  "published_at": null,
+  "published": true,
+  "published_at": "2026-12-18T22:07:39.386344Z",
   "removal": "Expert",
   "updated_at": "2026-12-18T14:04:51.316200Z"
  },
@@ -504,10 +504,27 @@
   "name": "天禧AI",
   "notes": "没有被收录",
   "pkg": "com.lenovo.menu_assistant.hd",
-  "published": false,
-  "published_at": null,
+  "published": true,
+  "published_at": "2026-12-18T22:07:39.386344Z",
   "removal": "Expert",
   "updated_at": "2026-12-18T14:06:00.710087Z"
+ },
+ {
+  "agrees": 1,
+  "applied": true,
+  "applied_at": "2026-12-18T15:35:59.882977Z",
+  "author": "#26131",
+  "author_id": "26131",
+  "created_at": "2026-12-18T15:35:59.882977Z",
+  "disagrees": 0,
+  "id": 129,
+  "name": "com.mojang.minecraftpe",
+  "notes": "I want to delete it but it isn't deleting",
+  "pkg": "com.mojang.minecraftpe",
+  "published": true,
+  "published_at": "2026-12-18T22:07:39.386344Z",
+  "removal": "Recommended",
+  "updated_at": "2026-12-18T15:35:59.882977Z"
  },
  {
   "agrees": 2,
@@ -674,10 +691,10 @@
   "name": "百度输入法定制版",
   "notes": "有其他输入法的情况下可以卸载",
   "pkg": "com.baidu.input_oppo",
-  "published": false,
-  "published_at": null,
+  "published": true,
+  "published_at": "2026-12-18T22:07:39.386344Z",
   "removal": "Recommended",
-  "updated_at": "2026-12-18T16:07:03.046000Z"
+  "updated_at": "2026-12-18T22:07:39.386344Z"
  },
  {
   "agrees": 1,
@@ -691,10 +708,10 @@
   "name": "com.android.ncm.overlay.common",
   "notes": "可卸载，不卡",
   "pkg": "com.android.ncm.overlay.common",
-  "published": false,
-  "published_at": null,
+  "published": true,
+  "published_at": "2026-12-18T22:07:39.386344Z",
   "removal": "Advanced",
-  "updated_at": "2026-12-18T16:22:10.734000Z"
+  "updated_at": "2026-12-18T22:07:39.386344Z"
  },
  {
   "agrees": 1,

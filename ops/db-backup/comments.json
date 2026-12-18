@@ -7560,6 +7560,30 @@
   "target": "com.miui.misound"
  },
  {
+  "author": "流星雨",
+  "author_id": "13140",
+  "body": "确实刷抖音时，老是自己启动在后台运行，看着，着实不顺眼已经卸载完毕。",
+  "created_at": "2026-12-18T18:57:39.251000Z",
+  "device_model": "REDMI Turbo 4 Pro",
+  "id": 1797620259251250,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.4",
+  "target": "com.miui.misound"
+ },
+ {
+  "author": "流星雨",
+  "author_id": "13140",
+  "body": "已经卸载了。",
+  "created_at": "2026-12-18T20:43:20.260000Z",
+  "device_model": "REDMI Turbo 4 Pro",
+  "id": 1797626600260190,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.4",
+  "target": "com.os.callservice"
+ },
+ {
   "author": "ChihayaAnon",
   "author_id": "24590",
   "body": "就是搁你手机里面跑个Linux系统 不会玩的可以删掉了 会玩的去用Termux了（",
@@ -8266,6 +8290,18 @@
   "parent_id": null,
   "system_name": "HyperOS 4.0.2",
   "target": "com.xiaomi.mirror"
+ },
+ {
+  "author": "AF32",
+  "author_id": "",
+  "body": "删了记得自己按个温控",
+  "created_at": "2026-12-18T20:41:09.014604Z",
+  "device_model": "Xiaomi 15S Pro",
+  "id": 1857,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.5",
+  "target": "com.xiaomi.joyose"
  },
  {
   "author": "开发者",

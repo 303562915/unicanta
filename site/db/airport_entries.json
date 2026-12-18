@@ -23,7 +23,7 @@
   "url": "https://NXUBVW.快车.com"
  },
  {
-  "agrees": 20,
+  "agrees": 21,
   "approved": true,
   "author": "运营方",
   "author_id": "10003",
@@ -46,7 +46,7 @@
   "url": "https://xn--9kqz23b19z.com/"
  },
  {
-  "agrees": 17,
+  "agrees": 18,
   "approved": true,
   "author": "#12767",
   "author_id": "12767",
@@ -289,7 +289,7 @@
    "speed": "20000 Mbps",
    "traffic": "200GB/月"
   },
-  "disagrees": 11,
+  "disagrees": 12,
   "id": 37,
   "kind": "airport",
   "name": "极速机场",
@@ -1656,6 +1656,29 @@
   "url": "https://www.bbxy01.com/"
  },
  {
+  "agrees": 2,
+  "approved": true,
+  "author": "",
+  "author_id": "10003",
+  "created_at": "2026-11-26T09:24:40.825292Z",
+  "detail": {
+   "devices": "",
+   "note": "",
+   "price": "≈ ¥4 / 月付",
+   "protocols": "hysteria2,vless",
+   "speed": "1000Mbps",
+   "traffic": "100GB/月"
+  },
+  "disagrees": 3,
+  "id": 9,
+  "kind": "airport",
+  "name": "Mitce",
+  "rating_count": 0,
+  "stars": 0,
+  "summary": "",
+  "url": "https://mitce.io/"
+ },
+ {
   "agrees": 3,
   "approved": true,
   "author": "",
@@ -1769,29 +1792,6 @@
   "stars": 0,
   "summary": "",
   "url": "https://my.yue.to/"
- },
- {
-  "agrees": 1,
-  "approved": true,
-  "author": "",
-  "author_id": "10003",
-  "created_at": "2026-11-26T09:24:40.825292Z",
-  "detail": {
-   "devices": "",
-   "note": "",
-   "price": "≈ ¥4 / 月付",
-   "protocols": "hysteria2,vless",
-   "speed": "1000Mbps",
-   "traffic": "100GB/月"
-  },
-  "disagrees": 3,
-  "id": 9,
-  "kind": "airport",
-  "name": "Mitce",
-  "rating_count": 0,
-  "stars": 0,
-  "summary": "",
-  "url": "https://mitce.io/"
  },
  {
   "agrees": 10,
