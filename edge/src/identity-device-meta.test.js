@@ -13,6 +13,7 @@ class FakeD1 {
     this.deviceMeta = new Map();
     this.publicDevice = new Map();
     this.planMarketNames = new Map();
+    this.deviceNames = new Map(); // 0076：小写 model -> 营销名
     this.sql = [];
     this.failWrite = failWrite;
   }
@@ -27,6 +28,10 @@ class FakeD1 {
       },
       async first() {
         db.sql.push({ sql, args });
+        if (sql.includes("FROM device_names")) {
+          const marketName = db.deviceNames.get(String(args[0]).toLowerCase());
+          return marketName ? { market_name: marketName } : null;
+        }
         if (sql.includes("trim(market_name)")) {
           const marketName = db.planMarketNames.get(String(args[0]).toLowerCase());
           return marketName ? { market_name: marketName } : null;
@@ -252,5 +257,12 @@ describe("syncIdentityDeviceMeta", () => {
     db.planMarketNames.set("marble", "Redmi Note 12 Turbo");
     expect(await resolveMarketName(envOf(db), "", "marble")).toBe("Redmi Note 12 Turbo");
     expect(await resolveMarketName(envOf(db), "missing", "")).toBe("");
+  });
+
+  it("falls back to device_names when no plan row names the model (0076)", async () => {
+    const db = new FakeD1();
+    db.deviceNames.set("sm-f7660", "Galaxy Z Flip7");
+    expect(await resolveMarketName(envOf(db), "SM-F7660", "")).toBe("Galaxy Z Flip7");
+    expect(db.sql.some((entry) => entry.sql.includes("FROM device_names"))).toBe(true);
   });
 });

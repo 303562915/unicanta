@@ -513,6 +513,28 @@ async function main() {
     const legacyLocal = db.rawOne("select id from plans where id = ?", legacyId);
     check("更新投影老方案不把它搬进本机 plans 表", legacyLocal === null || legacyLocal === undefined,
       JSON.stringify(legacyLocal));
+
+    // 0076：market_name 为空时按 model 回退 device_names（本机分支 + 投影分支都验）。
+    db.exec(`INSERT INTO plans
+        (id, brand, model, market_name, codename, rom, rom_version, rom_build, sdk, title, note,
+         packages_json, reboot_verified, rebooted_at, reporter, owner, is_test, proof_level,
+         submit_ip, created_at, updated_at)
+        VALUES ('880002', 'samsung', 'SM-F7660', '', 'b7s', 'oneui', 16, '', 36, 'flip7', '',
+         '[]', 1, '2026-12-16T00:00:00.000000Z', '${userId}', '${userId}', 0, 'self-reported', '',
+         '2026-12-16T00:00:00.000000Z', '2026-12-16T00:00:00.000000Z')`);
+    const namedLocal = db.rawOne("SELECT market_name FROM plans_visible WHERE id = '880002'");
+    check("plans_visible 本机分支空 market_name 回退 device_names", namedLocal?.market_name === "Galaxy Z Flip7",
+      JSON.stringify(namedLocal));
+    db.exec(`INSERT INTO plans_snapshot
+        (id, source_id_order, title, note, brand, model, codename, rom, rom_version, rom_build,
+         sdk, market_name, packages_json, owner, owner_name, created_at, rebooted_at, is_test,
+         votes, comments, snapshot_generation)
+        VALUES ('880003', '${"8".repeat(122)}880003', 'snapshot motorola', '', 'Motorola', 'XT2241-1',
+         'eqs', 'stock', 15, '', 35, '', '[]', '${userId}', '', '2026-12-16T00:00:00.000000Z',
+         '2026-12-16T00:00:00.000000Z', 0, 0, 0, 'fixture')`);
+    const namedSnapshot = db.rawOne("SELECT market_name FROM plans_visible WHERE id = '880003'");
+    check("plans_visible 投影分支空 market_name 回退 device_names", namedSnapshot?.market_name === "moto X30 Pro",
+      JSON.stringify(namedSnapshot));
   }
 
   // ---------- 账号资料（0017） ----------

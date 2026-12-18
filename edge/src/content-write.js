@@ -207,6 +207,8 @@ const NONCE_CONSUME_SQL = `
 `;
 
 const PLAN_OWNER_SQL = `SELECT owner FROM plans WHERE id = ?`;
+// 0076：上传没带营销名时按零售编号补名（model 存小写，绑定前也转小写）。
+const DEVICE_NAME_SQL = `SELECT market_name FROM device_names WHERE model = ? LIMIT 1`;
 // 更新投影里的旧方案（只在 `plans_snapshot` 里有行）时：读并集视图的当前行，合并成覆盖写进
 // `content_edits`，由 `plans_visible` 的 coalesce 盖回投影值。
 const PLAN_VISIBLE_ROW_SQL = `
@@ -406,6 +408,22 @@ async function firstOrNull(env, sql, params) {
 function newLocalId(now = Date.now()) {
   const random = crypto.getRandomValues(new Uint32Array(1))[0] % 1000;
   return String(now * 1000 + random);
+}
+
+/**
+ * 方案上传没带营销名时，按零售编号查 device_names（0076）。
+ * 查不到、空名或表还没迁上来 → null，调用方保留上传者的原值。
+ */
+async function lookupDeviceName(env, model) {
+  const key = typeof model === "string" ? model.trim().toLowerCase() : "";
+  if (key === "") return null;
+  try {
+    const row = await env.DB.prepare(DEVICE_NAME_SQL).bind(key).first();
+    const name = typeof row?.market_name === "string" ? row.market_name.trim().slice(0, MAX_MARKET_NAME_LENGTH) : "";
+    return name === "" ? null : name;
+  } catch {
+    return null;
+  }
 }
 
 /** 64 位小写 hex：与 PG 那两个去横线 uuid 拼起来的长度一致。 */
@@ -957,13 +975,17 @@ async function submitPlan(env, identity, parsed, request, now) {
   const owner = identity.userId;
   const reporter = parsed.reporter ?? owner;
   const packagesJson = JSON.stringify(parsed.packages);
+  // 没带营销名（三星这类没有系统属性的机型）→ 按 model 查 device_names 补；查不到保留原值。
+  const marketName = typeof parsed.marketName === "string" && parsed.marketName.trim() !== ""
+    ? parsed.marketName
+    : ((await lookupDeviceName(env, parsed.model)) ?? parsed.marketName);
 
   if (parsed.planId) {
     const row = await env.DB.prepare(PLAN_OWNER_SQL).bind(parsed.planId).first();
     if (row) {
       if (String(row.owner) !== String(owner)) return reply({ error: "forbidden" }, 403);
       await env.DB.prepare(PLAN_UPDATE_SQL).bind(
-        parsed.brand, parsed.model, parsed.marketName, parsed.codename, parsed.rom,
+        parsed.brand, parsed.model, marketName, parsed.codename, parsed.rom,
         parsed.romVersion, parsed.romBuild, parsed.sdk, parsed.title, parsed.note,
         packagesJson, parsed.bootAt, parsed.reporter,
         parsed.isTest === null ? null : (parsed.isTest ? 1 : 0),
@@ -986,7 +1008,7 @@ async function submitPlan(env, identity, parsed, request, now) {
       note: pick(parsed.note, visible.note),
       brand: pick(parsed.brand, visible.brand),
       model: pick(parsed.model, visible.model),
-      market_name: pick(parsed.marketName, visible.market_name),
+      market_name: pick(marketName, visible.market_name),
       codename: pick(parsed.codename, visible.codename),
       rom: pick(parsed.rom, visible.rom),
       rom_version: pick(parsed.romVersion, visible.rom_version),
@@ -1009,7 +1031,7 @@ async function submitPlan(env, identity, parsed, request, now) {
     try {
       const result = await env.DB.prepare(PLAN_INSERT_SQL).bind(
         id, parsed.brand ?? "unknown", parsed.model ?? "unknown",
-        parsed.marketName ?? "", parsed.codename ?? "", parsed.rom ?? "unknown",
+        marketName ?? "", parsed.codename ?? "", parsed.rom ?? "unknown",
         parsed.romVersion ?? 0, parsed.romBuild ?? "", parsed.sdk ?? 0,
         parsed.title ?? "Untitled", parsed.note ?? "", packagesJson, parsed.bootAt,
         reporter, owner, parsed.isTest === true ? 1 : 0, proofLevel, ip.slice(0, MAX_IP_LENGTH),

@@ -3,7 +3,8 @@
 // 字段来源（只收真实值，不编造）：
 //   * `rom` / `rom_version` / `rom_build` / `market_name`：客户端 `identity-bind` / `user-login`
 //     上报的 DeviceProfile 字段；`market_name` 没带时，按 `model` / `codename` 从 D1 已有的
-//     `plans` / `plans_snapshot` 行里查（对应 Supabase `private.social_market_name` 的本地口径）。
+//     `plans` / `plans_snapshot` 行里查，仍没有就查 `device_names`（0076）映射表
+//     （对应 Supabase `private.social_market_name` 的本地口径）。
 //   * `ip_region`：只取 Cloudflare 在 Worker 请求上给出的真实地区（`request.cf.region`，没有就
 //     退到 `request.cf.country` / `CF-IPCountry` 头）；都没有就空着，不按 IP 猜。
 //
@@ -76,6 +77,9 @@ const MARKET_BY_CODENAME_SQL = `
   ORDER BY ord
   LIMIT 1
 `;
+
+// 0076：方案行里都没有名字时，按零售编号查共享映射表（model 存小写）。
+const MARKET_BY_DEVICE_NAME_SQL = `SELECT market_name FROM device_names WHERE model = ? LIMIT 1`;
 
 function hasD1(env) {
   return Boolean(env) && typeof env.DB?.prepare === "function" && typeof env.DB?.batch === "function";
@@ -154,6 +158,9 @@ export async function resolveMarketName(env, model, codename) {
       const row = await env.DB.prepare(MARKET_BY_MODEL_SQL).bind(model, model).first();
       const found = cleanText(row?.market_name, DEVICE_META_MAX.marketName);
       if (found !== "") return found;
+      const named = await env.DB.prepare(MARKET_BY_DEVICE_NAME_SQL).bind(model.trim().toLowerCase()).first();
+      const fromTable = cleanText(named?.market_name, DEVICE_META_MAX.marketName);
+      if (fromTable !== "") return fromTable;
     }
     if (codename !== "") {
       const row = await env.DB.prepare(MARKET_BY_CODENAME_SQL).bind(codename, codename).first();

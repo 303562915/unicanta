@@ -40,6 +40,7 @@ class FakeD1 {
     this.edits = new Map();
     this.planVotes = new Map();
     this.planComments = new Map();
+    this.deviceNames = new Map(); // 0076：小写 model -> 营销名
   }
 
   prepare(sql) {
@@ -307,6 +308,10 @@ class FakeD1 {
     }
 
     // ------------------------------------------------ 方案
+    if (sql.includes("FROM device_names")) {
+      const name = this.deviceNames.get(String(args[0] ?? "").trim().toLowerCase());
+      return { rows: name ? [{ market_name: name }] : [], changes: 0 };
+    }
     // 「同一台机器的同一个系统版本」已经传过的那一条（不带 `p_id` 时的替换支）。
     if (sql.includes("SELECT id FROM plans")) {
       const [owner, model, rom, romVersion, romBuild] = args;
@@ -907,6 +912,74 @@ describe("content write — 上传方案", () => {
     expect(limited.status).toBe(429);
     expect((await limited.json()).error).toBe("rate_limited");
     expect(db.plans.size).toBe(5);
+  });
+
+  it("fills market_name from device_names when the upload carries none (0076)", async () => {
+    const db = new FakeD1();
+    db.deviceNames.set("sm-f7660", "Galaxy Z Flip7");
+
+    const response = await call(db, PLANS, {
+      body: planBody({ plan: { model: "SM-F7660", market_name: undefined, codename: "b7s" } }),
+    });
+
+    expect(response.status).toBe(200);
+    const id = await response.text();
+    expect(db.plans.get(id).market_name).toBe("Galaxy Z Flip7");
+  });
+
+  it("prefers the market name the uploader sent over the mapping table", async () => {
+    const db = new FakeD1();
+    db.deviceNames.set("sm-f7660", "Galaxy Z Flip7");
+
+    const response = await call(db, PLANS, {
+      body: planBody({ plan: { model: "SM-F7660", market_name: "上传者自己写的名字", codename: "b7s" } }),
+    });
+
+    const id = await response.text();
+    expect(db.plans.get(id).market_name).toBe("上传者自己写的名字");
+  });
+
+  it("fills a missing market_name when updating an existing local plan", async () => {
+    const db = new FakeD1();
+    db.deviceNames.set("sm-f9710", "Galaxy Z Fold8");
+    const id = db.seedPlan({ owner: USER_ID });
+
+    const response = await call(db, PLANS, {
+      body: planBody({ top: { p_id: Number(id) }, plan: { market_name: "", title: "新标题" } }),
+    });
+
+    expect(await response.text()).toBe(id);
+    expect(db.plans.get(id).market_name).toBe("Galaxy Z Fold8");
+  });
+
+  it("fills market_name through content_edits when updating a snapshot-only plan", async () => {
+    const db = new FakeD1();
+    db.deviceNames.set("sm-f9710", "Galaxy Z Fold8");
+    const id = "42";
+    db.plansSnapshot.set(id, {
+      id, owner: USER_ID, title: "投影里的老方案", note: "老说明", packages_json: "[\"a\"]",
+      brand: "samsung", model: "SM-F9710", market_name: "", codename: "f97",
+      rom: "oneui", rom_version: 16, rom_build: "16.0.3", sdk: 36, rebooted_at: utcMicros(Date.now()), is_test: 0,
+    });
+
+    const response = await call(db, PLANS, {
+      body: planBody({ top: { p_id: Number(id) }, plan: { market_name: undefined, title: "更新后的标题" } }),
+    });
+
+    expect(await response.text()).toBe(id);
+    const payload = JSON.parse(db.edits.get(`plan\u0000${id}`).payload_json);
+    expect(payload.market_name).toBe("Galaxy Z Fold8");
+  });
+
+  it("leaves market_name empty when neither the upload nor device_names has a name", async () => {
+    const db = new FakeD1();
+
+    const response = await call(db, PLANS, {
+      body: planBody({ plan: { model: "NO-SUCH-MODEL", market_name: undefined } }),
+    });
+
+    const id = await response.text();
+    expect(db.plans.get(id).market_name).toBe("");
   });
 });
 
