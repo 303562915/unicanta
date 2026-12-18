@@ -12,6 +12,7 @@ import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
 /**
  * 写窗口移除 + 写后缓存失效的回归：
@@ -122,13 +123,13 @@ class WriteAfterEdgeReadTest {
     // ---------------------------------------------------------------- 回帖详情回落
 
     @Test
-    fun postDetailFallbackRefreshesCommentsFromEdgeAfterWriteWithWarmCache() = runBlocking {
+    fun postDetailRefreshesCommentsFromEdgeAfterWriteWithWarmCache() = runBlocking {
         invalidateSnapshotCache(POSTS_SNAPSHOT_CACHE_KEY)
         invalidateSnapshotCache(POST_COMMENTS_SNAPSHOT_CACHE_KEY)
         invalidateSnapshotCache(POST_BOOSTS_SNAPSHOT_CACHE_KEY)
         var commentWritten = false
         var commentGetCalls = 0
-        var commentAddRpcCalls = 0
+        var rpcCalls = 0
         val engine = MockEngine { request ->
             val path = request.url.encodedPath
             when {
@@ -137,8 +138,14 @@ class WriteAfterEdgeReadTest {
                     respond("""{"id":900,"comments":1}""", HttpStatusCode.OK, jsonHeaders)
                 }
 
-                // 帖子投影不可用，详情页回落到 post_get；回帖投影随后仍必须先读边缘。
-                path == "/api/v1/posts" -> respondError(HttpStatusCode.ServiceUnavailable)
+                path == "/api/v1/posts" ->
+                    respond(
+                        """{"items":[{"id":"42","title":"t","body":"b","excerpt":"b","author":"tester",""" +
+                            """"author_id":"1","created_at":"2026-12-17T00:00:00Z","comments":0,"likes":0}],""" +
+                            """"nextBefore":null}""",
+                        HttpStatusCode.OK,
+                        jsonHeaders,
+                    )
 
                 path == "/api/v1/post-comments" -> {
                     commentGetCalls++
@@ -154,20 +161,10 @@ class WriteAfterEdgeReadTest {
                 path == "/api/v1/post-boosts" ->
                     respond("""{"items":[]}""", HttpStatusCode.OK, jsonHeaders)
 
-                path == "/post_get" ->
-                    respond(
-                        """{"post":{"id":42,"title":"t","body":"b","author":"tester",""" +
-                            """"author_id":"1","created_at":"2026-12-17T00:00:00Z"},"comments":[]}""",
-                        HttpStatusCode.OK,
-                        jsonHeaders,
-                    )
-
-                path == "/post_comment_add" -> {
-                    commentAddRpcCalls++
+                else -> {
+                    rpcCalls++
                     respondError(HttpStatusCode.PaymentRequired)
                 }
-
-                else -> respondError(HttpStatusCode.PaymentRequired)
             }
         }
         val store = PostStore(CommunityRpc(HttpClient(engine), baseUrl = "https://rpc.test/"))
@@ -180,7 +177,32 @@ class WriteAfterEdgeReadTest {
         val thread = assertNotNull(store.get(42))
         assertEquals(listOf(900L), thread.comments.map { it.id }, "回帖写后应看到本机新行")
         assertEquals(2, commentGetCalls, "回帖成功后必须重新请求 D1，而不是命中写前缓存")
-        assertEquals(0, commentAddRpcCalls, "回帖成功后读回帖仍应走边缘快照并看到本机新行")
+        assertEquals(0, rpcCalls, "帖子域只走 CF 边缘，不回落到 Supabase")
+        invalidateSnapshotCache(POSTS_SNAPSHOT_CACHE_KEY)
+        invalidateSnapshotCache(POST_COMMENTS_SNAPSHOT_CACHE_KEY)
+        invalidateSnapshotCache(POST_BOOSTS_SNAPSHOT_CACHE_KEY)
+    }
+
+    @Test
+    fun postDetailDoesNotFallBackToSupabaseWhenEdgeUnavailable() = runBlocking {
+        invalidateSnapshotCache(POSTS_SNAPSHOT_CACHE_KEY)
+        invalidateSnapshotCache(POST_COMMENTS_SNAPSHOT_CACHE_KEY)
+        invalidateSnapshotCache(POST_BOOSTS_SNAPSHOT_CACHE_KEY)
+        var rpcCalls = 0
+        val engine = MockEngine { request ->
+            val path = request.url.encodedPath
+            if (path == "/api/v1/posts" || path == "/api/v1/post-comments" || path == "/api/v1/post-boosts") {
+                respondError(HttpStatusCode.ServiceUnavailable)
+            } else {
+                rpcCalls++
+                respondError(HttpStatusCode.PaymentRequired)
+            }
+        }
+        val store = PostStore(CommunityRpc(HttpClient(engine), baseUrl = "https://rpc.test/"))
+
+        assertNull(store.get(42), "边缘没答就是没拿到，不再回落 post_get")
+        assertNull(store.list(), "边缘没答就是没拿到，不再回落 posts_list")
+        assertEquals(0, rpcCalls, "帖子域不应调用任何 Supabase RPC")
         invalidateSnapshotCache(POSTS_SNAPSHOT_CACHE_KEY)
         invalidateSnapshotCache(POST_COMMENTS_SNAPSHOT_CACHE_KEY)
         invalidateSnapshotCache(POST_BOOSTS_SNAPSHOT_CACHE_KEY)

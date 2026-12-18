@@ -170,15 +170,7 @@ class PostStore(
     val reason: String?
         get() = lastError ?: rpc.lastError
 
-    /**
-     * 这台后端上到底有没有 `post_boosts_for`：`null` = 还没问过。
-     *
-     * 记它是因为详情每打开一次就多打一个 RPC。老后端上没有那个函数时，不记就等于每次进详情
-     * 都白打一个必失败的请求；`false` 之后整段跳过，`true` 之后照常拉（新后端不受影响）。
-     */
-    private var boostsSupported: Boolean? = null
-
-    // -------------------------------------------------- 写路径的 Cloudflare 备胎
+    // -------------------------------------------------- 写路径走 Cloudflare 边缘
 
     /**
      * 写路径的边缘通道（见 [EdgeWrite] / [EDGE_WRITE_ENABLED]）。
@@ -266,6 +258,9 @@ class PostStore(
             combine = { older, newer -> mergeById(older, newer) { it.id.toString() } },
             token = { rpc.token() },
             viewer = { viewerKey() },
+            // 帖子域只读 CF 边缘的并集视图（投影 ∪ 本机写行），不回落 Supabase：
+            // 快照的 12 小时新鲜度门槛会把刚写进 D1 的帖子挡掉，这里直接取边缘当前那份。
+            maxAgeSeconds = Long.MAX_VALUE,
         )
     }
 
@@ -282,6 +277,9 @@ class PostStore(
             combine = { older, newer -> mergeById(older, newer) { it.id.toString() } },
             token = { rpc.token() },
             viewer = { viewerKey() },
+            // 帖子域只读 CF 边缘的并集视图（投影 ∪ 本机写行），不回落 Supabase：
+            // 快照的 12 小时新鲜度门槛会把刚写进 D1 的帖子挡掉，这里直接取边缘当前那份。
+            maxAgeSeconds = Long.MAX_VALUE,
         )
     }
 
@@ -298,6 +296,9 @@ class PostStore(
             combine = { older, newer -> mergeById(older, newer) { it.id.toString() } },
             token = { rpc.token() },
             viewer = { viewerKey() },
+            // 帖子域只读 CF 边缘的并集视图（投影 ∪ 本机写行），不回落 Supabase：
+            // 快照的 12 小时新鲜度门槛会把刚写进 D1 的帖子挡掉，这里直接取边缘当前那份。
+            maxAgeSeconds = Long.MAX_VALUE,
         )
     }
 
@@ -426,18 +427,24 @@ class PostStore(
      * 2xx 之外的任何答复（400 / 503 / 超时 / 连不上 / 解析不动）一律答 null：调用方据此回落到
      * `posts_list` / `post_get`，不会把「没拿到」当成「这里没有帖子」。
      */
-    private suspend fun postSnapshotPage(limit: Int, before: Long? = null, author: String? = null): List<CommunityPost>? {
+    /** 边缘帖子接口的一页（带游标）：[before] 是上一页回答里的 `nextBefore`，为空就是最新那一页。 */
+    private data class PostSnapshotEdgePage(val rows: List<CommunityPost>, val nextBefore: String?)
+
+    /**
+     * 边缘帖子接口的一页：非 2xx / 超时 / 解析不动一律 null —— 调用方据此知道「这一趟没拿到」。
+     * 不回落 Supabase（那边数据面 402），边缘拿不到就是这一趟没拿到。
+     */
+    private suspend fun postSnapshotEdgePage(limit: Int, before: String? = null, author: String? = null): PostSnapshotEdgePage? {
         if (!POSTS_SNAPSHOT_READ_ENABLED) return null
         val base = COMMUNITY_SNAPSHOT_BASE_URL.trim().trimEnd('/')
         if (base.isEmpty()) return null
         val proof = rpc.token()
         val text: String? = try {
-            // 超时（TimeoutCancellationException）由 withTimeoutOrNull 自己收掉，这里拿到 null。
             withTimeoutOrNull(POST_SNAPSHOT_PAGE_TIMEOUT_MS) {
                 val response = rpc.httpClient.get("$base/api/v1/posts") {
                     // 用 `parameter()` 让 Ktor 自己编码；边缘对不认识的参数回 400。
                     parameter("limit", limit.coerceIn(1, SNAPSHOT_ROWS_PER_PAGE))
-                    if (before != null) parameter("before", before.toString())
+                    if (!before.isNullOrBlank()) parameter("before", before)
                     if (!author.isNullOrBlank()) parameter("author", author)
                     // 带 token 时边缘才按查看者补 `mine_like`（含导入的旧赞）。
                     if (proof.isNotEmpty()) {
@@ -454,7 +461,33 @@ class PostStore(
             // 连不上、被挡、读正文出错：都算「这次没拿到」。
             null
         }
-        return text?.let(::decodePostSnapshotPage)
+        if (text == null) return null
+        val rows = decodePostSnapshotPage(text) ?: return null
+        val next = runCatching {
+            json.parseToJsonElement(text).jsonObject["nextBefore"]?.jsonPrimitive?.contentOrNull
+        }.getOrNull()
+        return PostSnapshotEdgePage(rows, next)
+    }
+
+    private suspend fun postSnapshotPage(limit: Int, before: Long? = null, author: String? = null): List<CommunityPost>? =
+        postSnapshotEdgePage(limit, before?.toString(), author)?.rows
+
+    /**
+     * 按游标往前翻，凑齐前 [total] 行（边缘每页最多 [SNAPSHOT_ROWS_PER_PAGE] 行）。
+     * 任何一页没拿到就整体答 null，不拿半截列表冒充完整页。
+     */
+    private suspend fun postSnapshotRowsUpTo(total: Int, author: String? = null): List<CommunityPost>? {
+        if (total <= 0) return emptyList()
+        val collected = mutableListOf<CommunityPost>()
+        var before: String? = null
+        while (collected.size < total) {
+            val page = postSnapshotEdgePage(limit = SNAPSHOT_ROWS_PER_PAGE, before = before, author = author) ?: return null
+            collected += page.rows
+            val next = page.nextBefore
+            if (next.isNullOrBlank() || next == before) break
+            before = next
+        }
+        return collected.take(total)
     }
 
     /**
@@ -468,8 +501,8 @@ class PostStore(
      * null = 这一层没答上来（开关关着 / 边缘 4xx、5xx / 超时 / 连不上 / 这一页解析不动）。
      * 边缘 200 + 空页是成功答案：返回空列表，不再回落本机过滤 / Supabase。
      *
-     * [offset] 与 [list] 同一个口径：页号而不是游标，所以一次要 `offset + limit` 行再切掉前面那些
-     * ——边缘的 `limit` 上限是 [SNAPSHOT_ROWS_PER_PAGE]，越界就不发这一趟（答 null）。
+     * [offset] 与 [list] 同一个口径：页号而不是游标，所以一次要 `offset + limit` 行再切掉前面那些；
+     * 超过边缘单页 100 行时按 `nextBefore` 游标接着翻（[postSnapshotRowsUpTo]）。
      */
     suspend fun mine(author: String, offset: Int = 0, limit: Int = 20): List<CommunityPost>? {
         if (author.isBlank()) return null
@@ -477,8 +510,8 @@ class PostStore(
         // 直接答 null，让调用方退回本机过滤，而不是打一趟注定 400 的请求。
         if (!DECIMAL_ID.matches(author)) return null
         val size = limit.coerceIn(1, 50)
-        if (offset < 0 || offset + size > SNAPSHOT_ROWS_PER_PAGE) return null
-        val rows = postSnapshotPage(limit = offset + size, author = author) ?: return null
+        if (offset < 0) return null
+        val rows = postSnapshotRowsUpTo(offset + size, author = author) ?: return null
         return rows.map(::withMyVotes).sortedWith(postPageOrder).drop(offset).take(size)
     }
 
@@ -503,128 +536,50 @@ class PostStore(
     // ---------------------------------------------------------------- 读
 
     /**
-     * 帖子列表：置顶在前、其余按时间倒序。[offset] 翻页，[limit] 后端夹在 1..50。
+     * 帖子列表：置顶在前、其余按时间倒序。[offset] 翻页，[limit] 最多 50。
      *
-     * null 表示这一次没拿到（网络没通，或后端还没这个函数）：页面据此说"还没拉到"，而不是
-     * "一条都没有"——空的数组才是"一条都没有"。
+     * 只读 CF 边缘的并集视图（投影 ∪ 本机写行）：不再回落 Supabase 的 `posts_list`
+     * （那边数据面 402，且没有本机刚写进 D1 的行）。
+     *
+     * null 表示这一次边缘没拿到：页面据此说"还没拉到"，而不是"一条都没有"——空的数组才是
+     * "一条都没有"。
      */
     suspend fun list(offset: Int = 0, limit: Int = 20): List<CommunityPost>? {
         lastError = null
-        // 公开快照快源（开关 [POSTS_SNAPSHOT_READ_ENABLED] 打开）：本机 ScreenCache → CF 刷新 →
-        // 都拿不到才走原来的 `posts_list`。
-        //
-        // 第一页：整份读（一页 100 行，投影现在是 10 行，一趟就完）。
-        // 翻页：见下面那一段，按游标取一页再切。
-        // 拿不到 ≠ 没有帖子：`postSnapshotRows()` 只有在超时、非 200、太旧、解析不动（且没有可用的
-        // 非空本机缓存）时才答 null；边缘 200 空列表是成功答案，直接返回空列表、不再回落 Supabase。
-        //
-        // **不再看写窗口**。这一条以前是「刚发完帖的 90 秒里绕开投影」：
-        // 直接问 `posts_list`（Supabase），而那边数据面整体 402 ——
-        // 于是「发完帖回列表」是一片空白。而现在的写路径落在**同一张 D1**：`posts_visible` 是
-        // 投影 ∪ 本机写行的并集视图，刚发的那条本来就在里面。绕开它只剩坏处，所以这里根本不看
-        // 那个窗口。
-        if (POSTS_SNAPSHOT_READ_ENABLED && offset <= 0) {
-            val rows = postSnapshotRows()
-            if (rows != null) {
-                // 排序照 `posts_list` 的 `order by pinned desc, created_at desc`：投影只按 id 倒序发，
-                // 置顶帖不会自己浮上来。`created_at` 在投影里是定宽 UTC（`...Z`），字典序即时间序。
-                // 先叠本机记忆再排序：两格观察者状态不参与排序，但这样一律只走一遍列表。
-                val page = rows.map(::withMyVotes).sortedWith(postPageOrder).take(limit.coerceIn(1, 50))
-                // 快照路径不发 rpc：不主动清掉上一次的失败痕迹，页面会拿旧理由把这份列表判成
-                // 「没读到」（与 `PlanRepository.markAnswered()` 同一个理由）。
-                rpc.clearFailure()
-                lastError = null
-                return page
-            }
-        }
-        // 翻页也先问边缘（`posts_list` 那边整体 402，不接这一条就永远是「翻不动」）：
-        // `offset` 是页号而不是游标，所以这一趟一次要 `offset + limit` 行再切掉前 `offset` 行
-        // —— 等价于沿着 `before` 游标把前几页走一遍，但只花一次请求。边缘的 `limit` 上限是 100，
-        // 越过就不发这一趟，直接回 `posts_list`。排序用与第一页同一个比较器，置顶帖不会因为
-        // 翻页换位置。
-        //
-        // 与第一页同一条规矩：**不看写窗口** —— 翻的也是那个并集视图，本机刚写的行一样在里面。
+        if (offset < 0) return null
         val size = limit.coerceIn(1, 50)
-        if (POSTS_SNAPSHOT_READ_ENABLED && offset > 0 && offset + size <= SNAPSHOT_ROWS_PER_PAGE) {
-            val rows = postSnapshotPage(limit = offset + size)
-            if (rows != null) {
-                val page = rows.map(::withMyVotes).sortedWith(postPageOrder).drop(offset).take(size)
-                rpc.clearFailure()
-                lastError = null
-                return page
-            }
-        }
-        val proof = rpc.token()
-        val payload = buildJsonObject {
-            put("p_offset", offset.coerceAtLeast(0))
-            put("p_limit", limit.coerceIn(1, 50))
-            if (proof.isNotEmpty()) put("p_token", proof)
-        }.toString()
-        val text = rpc.post("posts_list", payload) ?: return null
-        return runCatching {
-            json.parseToJsonElement(text).jsonArray.map(::parsePost)
-        }.getOrNull()
+        // 第一页走整份读（本机 ScreenCache → CF 刷新）；翻页按游标往前凑够 offset + size 行。
+        // `posts_visible` 是投影 ∪ 本机写行的并集视图，刚发的那条立刻就在里面，不看写窗口。
+        // 排序照 `posts_list` 的 `order by pinned desc, created_at desc`：置顶在前，其余按时间倒序。
+        val rows = if (offset == 0) {
+            postSnapshotRows()
+        } else {
+            postSnapshotRowsUpTo(offset + size)
+        } ?: return null
+        val page = rows.map(::withMyVotes).sortedWith(postPageOrder).drop(offset).take(size)
+        // 快照路径不发 rpc：不主动清掉上一次的失败痕迹，页面会拿旧理由把这份列表判成
+        // 「没读到」（与 `PlanRepository.markAnswered()` 同一个理由）。
+        rpc.clearFailure()
+        lastError = null
+        return page
     }
 
     /**
      * 一条帖子的详情：[PostThread.post] 带正文全文，[PostThread.comments] 是回帖。
-     * 帖子不在了（或后端还没这个函数）返回 null。
+     * 帖子不在了 / 边缘没拿到返回 null。
      *
-     * 顺序：**先边缘投影，拿不到再 `post_get`**。`post_get` 那条路走 Supabase，而数据面整体 402
-     * ——不先试边缘，详情页就永远是「打不开这条帖子」。三份（帖子行 / 回帖 / boost）都从投影那一份
-     * 并集视图里取（本机刚写的行立刻在里面），所以这一支**不看写窗口**：
-     * 写窗口只会把「刚发完帖立刻点进去 / 刚回完帖再看」变成 402。
+     * 只走 CF 边缘：帖子行 / 回帖 / boost 三份都从 `*_visible` 并集视图里取（本机刚写的行立刻在里面），
+     * 不再回落 Supabase 的 `post_get` / `post_boosts_for`（那边数据面 402）。
      */
     suspend fun get(id: Long): PostThread? {
         if (id <= 0L) return null
         lastError = null
-        postFromSnapshot(id)?.let { post ->
-            return PostThread(
-                post = post,
-                comments = commentsFromSnapshot(id).orEmpty(),
-                boosts = boostsFromSnapshot(id).orEmpty(),
-            )
-        }
-        val proof = rpc.token()
-        val payload = buildJsonObject {
-            put("p_id", id)
-            if (proof.isNotEmpty()) put("p_token", proof)
-        }.toString()
-        val text = rpc.post("post_get", payload) ?: return null
-        return runCatching {
-            val answer = json.parseToJsonElement(text).jsonObject
-            val post = answer["post"]?.jsonObject?.let(::parsePost) ?: return@runCatching null
-            // 后端顺手带回来的那一份（`post_get` 的 `comments`），快照拿不到时就用它。
-            val liveComments = answer["comments"]?.jsonArray?.map(::parseComment).orEmpty()
-            // 回帖域：本机 ScreenCache → CF 刷新 → 上面那份。走到这一行说明投影那一支没给东西
-            // （没开开关 / 没读到），才轮到后端这份；边缘成功空列表会直接交出空列表。
-            val comments = commentsFromSnapshot(id) ?: liveComments
-            // Boost 单独拉一次：它挂在另一张表上，塞进 `post_get` 就得改那个已经在线上跑的
-            // 函数（返回结构一变，老客户端全得跟着动）。这里多一次很小的请求，换的是
-            // "详情页只有一个函数可能坏"。
-            //
-            // **失败一次之后就不再试**（[boostsSupported]）：老后端上没有 `post_boosts_for`
-            // 时，这段会让每次进详情都白打一个必失败的请求 —— AGENTS 15.3 的方向是降请求量。
-            // 只有"确实拿到了 JSON 数组"才算支持；网络断（`rpc.post` 返回 null）不改判定，
-            // 下次照旧试。
-            val snapshotBoosts = boostsFromSnapshot(id)
-            val boosts = if (snapshotBoosts != null) {
-                snapshotBoosts
-            } else if (boostsSupported == false) {
-                emptyList()
-            } else {
-                val attempt = runCatching {
-                    rpc.post(
-                        "post_boosts_for",
-                        buildJsonObject { put("p_post_id", id) }.toString(),
-                    )?.let { body -> json.parseToJsonElement(body).jsonArray.map(::parseBoost) }
-                }
-                attempt.getOrNull()?.let { boostsSupported = true }
-                if (attempt.isFailure) boostsSupported = false
-                attempt.getOrNull().orEmpty()
-            }
-            PostThread(post = post, comments = comments, boosts = boosts)
-        }.getOrNull()
+        val post = postFromSnapshot(id) ?: return null
+        return PostThread(
+            post = post,
+            comments = commentsFromSnapshot(id).orEmpty(),
+            boosts = boostsFromSnapshot(id).orEmpty(),
+        )
     }
 
     // ---------------------------------------------------------------- 写
@@ -656,15 +611,12 @@ class PostStore(
             putJsonArray("p_tags") { tags.forEach { tag -> add(JsonPrimitive(tag)) } }
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        // 先试边缘（`POST /api/v1/posts` **不带 `p_id`** 就是发帖，回 `{id}`）：Supabase 那条
-        // `post_add` 整体 402，不接这一条就一帖都发不出去。形状照 [like]：2xx 就用它的正文，
-        // 其余（4xx / 5xx / 超时 / 连不上）答 null，于是下一行原样还是那句 `rpc.post`。
-        val edgeText = if (EDGE_WRITE_ENABLED) {
-            edgeWrite.postJson("/api/v1/posts", payload, proof)
-        } else {
-            null
+        // 只走 CF 边缘（`POST /api/v1/posts` **不带 `p_id`** 就是发帖，回 `{id}`）：
+        // 不再回落 Supabase 的 `post_add`（数据面 402）。拿不到边缘就这一趟失败。
+        val text = edgeWrite.postJson("/api/v1/posts", payload, proof) ?: run {
+            lastError = EDGE_UNAVAILABLE_MESSAGE
+            return null
         }
-        val text = edgeText ?: rpc.post("post_add", payload) ?: return null
         val answer = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return null
         answer["error"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let { lastError = it }
         val newId = answer["id"]?.jsonPrimitive?.longOrNull ?: return null
@@ -707,15 +659,13 @@ class PostStore(
             // 见上面注释：只在真有引用时发这个键，老后端才不会被一个陌生参数绊倒。
             if (replyToId > 0L) put("p_reply_to_id", replyToId)
         }.toString()
-        // 先试边缘（`POST /api/v1/post-comments`，回 `{id, comments, reply_to_id, reply_to_author}`
-        // 与 `post_comment_add` 同形）：Supabase 那条 402，回帖现在只能从这一条出去。业务拒绝
-        // （帖子不在了 / 锁了 / 空回帖）是 200 + `{ok:false,error}`，下面那段解析同一条都认。
-        val edgeText = if (EDGE_WRITE_ENABLED) {
-            edgeWrite.postJson("/api/v1/post-comments", payload, proof)
-        } else {
-            null
+        // 只走 CF 边缘（`POST /api/v1/post-comments`，回 `{id, comments, reply_to_id, reply_to_author}`）：
+        // 不再回落 Supabase 的 `post_comment_add`（数据面 402）。业务拒绝（帖子不在了 / 锁了 / 空回帖）
+        // 是 200 + `{ok:false,error}`，下面那段解析同一条都认。
+        val text = edgeWrite.postJson("/api/v1/post-comments", payload, proof) ?: run {
+            lastError = EDGE_UNAVAILABLE_MESSAGE
+            return null
         }
-        val text = edgeText ?: rpc.post("post_comment_add", payload) ?: return null
         val answer = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return null
         answer["error"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let { lastError = it }
         if (answer["ok"]?.jsonPrimitive?.booleanOrNull == false) return null
@@ -739,14 +689,12 @@ class PostStore(
             put("p_like", like)
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        // 先试边缘（`POST /api/v1/post-likes`，回 `{likes, mine_like}` 与 RPC 同形）：Supabase 那条
-        // 整体 402。业务拒绝（帖子不在了）是 200 + `{ok:false,error}`，下面那段解析同一条都认。
-        val edgeText = if (EDGE_WRITE_ENABLED) {
-            edgeWrite.postJson("/api/v1/post-likes", payload, proof)
-        } else {
-            null
+        // 只走 CF 边缘（`POST /api/v1/post-likes`，回 `{likes, mine_like}`）：不再回落 Supabase 的
+        // `post_like`（数据面 402）。业务拒绝（帖子不在了）是 200 + `{ok:false,error}`，下面那段解析同一条都认。
+        val text = edgeWrite.postJson("/api/v1/post-likes", payload, proof) ?: run {
+            lastError = EDGE_UNAVAILABLE_MESSAGE
+            return null
         }
-        val text = edgeText ?: rpc.post("post_like", payload) ?: return null
         val answer = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return null
         answer["error"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let { lastError = it }
         if (answer["ok"]?.jsonPrimitive?.booleanOrNull == false) return null
@@ -776,14 +724,12 @@ class PostStore(
             put("p_author", author)
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        // 先试边缘（`POST /api/v1/post-boosts`，回 `{ok:true}` / `{ok:false,reason}` 与 RPC 同形，
-        // 下面那串 `reason` 映射一个字都不用改）：Supabase 那条 `post_boost_add` 402。
-        val edgeText = if (EDGE_WRITE_ENABLED) {
-            edgeWrite.postJson("/api/v1/post-boosts", payload, proof)
-        } else {
-            null
+        // 只走 CF 边缘（`POST /api/v1/post-boosts`，回 `{ok:true}` / `{ok:false,reason}`）：
+        // 不再回落 Supabase 的 `post_boost_add`（数据面 402），下面那串 `reason` 映射原样沿用。
+        val text = edgeWrite.postJson("/api/v1/post-boosts", payload, proof) ?: run {
+            lastError = EDGE_UNAVAILABLE_MESSAGE
+            return false
         }
-        val text = edgeText ?: rpc.post("post_boost_add", payload) ?: return false
         val answer = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return false
         answer["error"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let { lastError = it }
         when (answer["reason"]?.jsonPrimitive?.contentOrNull) {
@@ -822,28 +768,17 @@ class PostStore(
             put("p_boost_id", boostId)
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        // 先试边缘（`POST /api/v1/post-boost-deletes`，回 `{ok:true}`）。撤别人的那条是 403 + 一句话：
-        // [edgeWroteOwnContent] 已经把那句写进 [lastError] 并落定，这里不再退回 Supabase（那边 402，
-        // 只会把「只能撤掉自己发的 boost」吞掉）。与 [delete] / [deleteComment] 同一套形状。
-        if (EDGE_WRITE_ENABLED) {
-            val edgeOk = edgeWroteOwnContent("/api/v1/post-boost-deletes", payload, proof)
-            if (edgeOk != null) {
-                // 撤掉的这条立刻从 `post_boosts_visible` 消失；作废旧缓存，下一次读去 D1。
-                if (edgeOk) invalidateBoostSnapshot()
-                return edgeOk
-            }
+        // 只走 CF 边缘（`POST /api/v1/post-boost-deletes`，回 `{ok:true}`）。撤别人的那条是 403 + 一句话：
+        // [edgeWroteOwnContent] 已经把那句写进 [lastError] 并落定。不再回落 Supabase 的
+        // `post_boost_delete`（数据面 402）。与 [delete] / [deleteComment] 同一套形状。
+        val edgeOk = edgeWroteOwnContent("/api/v1/post-boost-deletes", payload, proof)
+        if (edgeOk == null) {
+            lastError = EDGE_UNAVAILABLE_MESSAGE
+            return false
         }
-        val text = rpc.post("post_boost_delete", payload) ?: return false
-        val answer = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return false
-        answer["error"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let { lastError = it }
-        when (answer["reason"]?.jsonPrimitive?.contentOrNull) {
-            "not_found" -> lastError = "这条 boost 已经不在了"
-            "forbidden" -> lastError = "只能撤掉自己发的 boost"
-            "no_identity" -> lastError = "认不出身份，撤不了这条 boost"
-        }
-        val ok = answer["ok"]?.jsonPrimitive?.booleanOrNull == true
-        if (ok) invalidateBoostSnapshot()
-        return ok
+        // 撤掉的这条立刻从 `post_boosts_visible` 消失；作废旧缓存，下一次读去 D1。
+        if (edgeOk) invalidateBoostSnapshot()
+        return edgeOk
     }
 
     /**
@@ -858,22 +793,16 @@ class PostStore(
             put("p_id", id)
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        // 先试边缘（`POST /api/v1/post-deletes`，回 `{ok:true}`）。越权是 403 + 一句话：
-        // [edgeWroteOwnContent] 已经把那句写进 [lastError] 并落定，这里不再退回 Supabase。
-        if (EDGE_WRITE_ENABLED) {
-            val edgeOk = edgeWroteOwnContent("/api/v1/post-deletes", payload, proof)
-            if (edgeOk != null) {
-                // 删掉的那条立刻从 `posts_visible` 消失（本机行硬删 + 投影行有墓碑），写后作废旧缓存。
-                if (edgeOk) invalidatePostSnapshot()
-                return edgeOk
-            }
+        // 只走 CF 边缘（`POST /api/v1/post-deletes`，回 `{ok:true}`）。越权是 403 + 一句话：
+        // [edgeWroteOwnContent] 已经把那句写进 [lastError] 并落定。不再回落 Supabase 的 `post_delete`。
+        val edgeOk = edgeWroteOwnContent("/api/v1/post-deletes", payload, proof)
+        if (edgeOk == null) {
+            lastError = EDGE_UNAVAILABLE_MESSAGE
+            return false
         }
-        val text = rpc.post("post_delete", payload) ?: return false
-        val answer = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return false
-        answer["error"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let { lastError = it }
-        val ok = answer["ok"]?.jsonPrimitive?.booleanOrNull == true
-        if (ok) invalidatePostSnapshot()
-        return ok
+        // 删掉的那条立刻从 `posts_visible` 消失（本机行硬删 + 投影行有墓碑），写后作废旧缓存。
+        if (edgeOk) invalidatePostSnapshot()
+        return edgeOk
     }
 
     /**
@@ -887,27 +816,18 @@ class PostStore(
             put("p_id", id)
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        // 先试边缘（`POST /api/v1/post-comment-deletes`），与 [delete] 同一套：403 只报不退回。
-        if (EDGE_WRITE_ENABLED) {
-            val edgeOk = edgeWroteOwnContent("/api/v1/post-comment-deletes", payload, proof)
-            if (edgeOk != null) {
-                // 删掉的这一楼立刻从 `post_comments_visible` 消失；作废回帖与帖子计数缓存。
-                if (edgeOk) {
-                    invalidateCommentSnapshot()
-                    invalidatePostSnapshot()
-                }
-                return edgeOk
-            }
+        // 只走 CF 边缘（`POST /api/v1/post-comment-deletes`），与 [delete] 同一套：403 只报、不回落 Supabase。
+        val edgeOk = edgeWroteOwnContent("/api/v1/post-comment-deletes", payload, proof)
+        if (edgeOk == null) {
+            lastError = EDGE_UNAVAILABLE_MESSAGE
+            return false
         }
-        val text = rpc.post("post_comment_delete", payload) ?: return false
-        val answer = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return false
-        answer["error"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let { lastError = it }
-        val ok = answer["ok"]?.jsonPrimitive?.booleanOrNull == true
-        if (ok) {
+        // 删掉的这一楼立刻从 `post_comments_visible` 消失；作废回帖与帖子计数缓存。
+        if (edgeOk) {
             invalidateCommentSnapshot()
             invalidatePostSnapshot()
         }
-        return ok
+        return edgeOk
     }
 
     /**
@@ -944,92 +864,17 @@ class PostStore(
             putJsonArray("p_tags") { tags.forEach { tag -> add(JsonPrimitive(tag)) } }
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        // 先试边缘（`POST /api/v1/posts` **带 `p_id`** 就是改帖，回 `{ok:true,id}`）：同一个路径、
-        // 同一组字段，body 一个字不用改。越权 403 = `只有作者本人能改`，只报不退回（见
+        // 只走 CF 边缘（`POST /api/v1/posts` **带 `p_id`** 就是改帖，回 `{ok:true,id}`）：同一个路径、
+        // 同一组字段。越权 403 = `只有作者本人能改`，只报、不回落 Supabase 的 `post_update`（见
         // [edgeWroteOwnContent]）；锁住的帖是 200 + `{ok:false,error:"这条帖子已经锁了，改不了"}`。
-        if (EDGE_WRITE_ENABLED) {
-            val edgeOk = edgeWroteOwnContent("/api/v1/posts", payload, proof)
-            if (edgeOk != null) {
-                // 改过的标题/正文立刻反映在 `posts_visible` 里（本机行 UPDATE / 投影行走覆盖表）。
-                if (edgeOk) invalidatePostSnapshot()
-                return edgeOk
-            }
+        val edgeOk = edgeWroteOwnContent("/api/v1/posts", payload, proof)
+        if (edgeOk == null) {
+            lastError = EDGE_UNAVAILABLE_MESSAGE
+            return false
         }
-        val text = rpc.post("post_update", payload) ?: return false
-        val answer = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return false
-        answer["error"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let { lastError = it }
-        val ok = answer["ok"]?.jsonPrimitive?.booleanOrNull == true
-        if (ok) invalidatePostSnapshot()
-        return ok
-    }
-
-    // ---------------------------------------------------------------- 解析
-
-    /** 一行帖子：字段缺了就退回默认值，老回答仍然画得出来。 */
-    private fun parsePost(element: JsonElement): CommunityPost {
-        val o = element.jsonObject
-        val id = o["id"]?.jsonPrimitive?.longOrNull ?: 0L
-        // 观察者状态那两格单独取成可空的：**后端发了就以它为准**（那是真值），只有这一趟压根没发
-        // （老部署、或者这一条不在回答里）才落到本机记忆上。写成 `== true` 会把「缺格」与
-        // 「false」压成同一个值，那就没法知道该不该回落了。
-        val answeredMineLike = o["mine_like"]?.jsonPrimitive?.booleanOrNull
-        val answeredMine = o["mine"]?.jsonPrimitive?.booleanOrNull
-        return CommunityPost(
-            id = id,
-            title = o["title"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-            excerpt = o["excerpt"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-            body = o["body"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-            author = o["author"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-            authorId = o["author_id"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-            createdAt = o["created_at"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-            pinned = o["pinned"]?.jsonPrimitive?.booleanOrNull == true,
-            locked = o["locked"]?.jsonPrimitive?.booleanOrNull == true,
-            comments = o["comments"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
-            likes = o["likes"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
-            mineLike = answeredMineLike ?: MyPostVotes.postLiked(id),
-            mine = answeredMine ?: MyPostVotes.postMine(id),
-            category = o["category"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-            // 分类色：Discourse 那边每个分类自带一格 `#RRGGBB`。老部署不返回这个键，
-            // 读不到就落空串，页面退回按名字哈希的兜底色（见 `categoryColorOf`）。
-            categoryColor = o["category_color"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-            // 后端发的是 `to_jsonb(tags)`，也就是 JSON 数组。老部署没有这个键、或者哪天形状变了，
-            // 都退回空表：`as? JsonArray` 不抛，整条列表也就不会因为一个字段变 null。
-            tags = (o["tags"] as? JsonArray)
-                ?.mapNotNull { element -> (element as? JsonPrimitive)?.contentOrNull }
-                ?.filter { it.isNotBlank() }
-                .orEmpty(),
-        )
-    }
-
-    /** 一行回帖。 */
-    private fun parseComment(element: JsonElement): PostComment {
-        val o = element.jsonObject
-        return PostComment(
-            id = o["id"]?.jsonPrimitive?.longOrNull ?: 0L,
-            body = o["body"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-            author = o["author"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-            authorId = o["author_id"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-            createdAt = o["created_at"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-            // 引用关系：老后端的回答里没有这两个键，`?.` 一路落空 → 0L / ""，按"不是回复"画。
-            // `reply_to_id` 后端发的是 null（没引用）或数字，`longOrNull` 都接得住，null 也退回 0L。
-            replyToId = o["reply_to_id"]?.jsonPrimitive?.longOrNull ?: 0L,
-            // 名字是后端从被引用的那一楼抄下来的（见 `20261127200000_post_reply_to.sql`），
-            // 客户端不用再自己去列表里查一遍。
-            replyToAuthor = o["reply_to_author"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-        )
-    }
-
-    /** 一条 boost。字段缺了就退回默认值，理由同 [parseComment]。 */
-    private fun parseBoost(element: JsonElement): PostBoost {
-        val o = element.jsonObject
-        return PostBoost(
-            id = o["id"]?.jsonPrimitive?.longOrNull ?: 0L,
-            postId = o["post_id"]?.jsonPrimitive?.longOrNull ?: 0L,
-            author = o["author"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-            authorId = o["author_id"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-            body = o["body"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-            createdAt = o["created_at"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-        )
+        // 改过的标题/正文立刻反映在 `posts_visible` 里（本机行 UPDATE / 投影行走覆盖表）。
+        if (edgeOk) invalidatePostSnapshot()
+        return edgeOk
     }
 
     // ---------------------------------------------------------------- 快照解析
@@ -1047,7 +892,7 @@ class PostStore(
      *    [ScreenCache]，把观察者状态写进缓存，换号之后就会读成上一个人的。
      *  - `category_color`：投影里没有，`posts_list` 也不发；空串 → 页面按分类名哈希取兜底色。
      *
-     * `tags` 边缘已经 `JSON.parse(tags_json)` 成真数组；形状不对就退回空表（与 [parsePost] 同一把尺子）。
+     * `tags` 边缘已经 `JSON.parse(tags_json)` 成真数组；形状不对就退回空表。
      * 没有 id 的行既不能按 id 合并也不能翻页，直接跳过；`items: []` 是合法的空页，返回空列表
      * （200 成功空结果，区别于解析失败）。
      */
@@ -1153,7 +998,9 @@ private val DECIMAL_ID = Regex("^[1-9][0-9]{0,19}$")
  * 一次「按游标取一页帖子投影」最多等这么久（`GET /api/v1/posts`）。
  *
  * 与 `PublicSnapshotAdapter` 里的单页超时同值（6 秒），但**另立一份**：那个是文件私有常量，而这一条
- * 只在详情页与翻页时各打一次请求。它比 Supabase 的 30 秒短得多：边缘是候选快源，等不到就回落
- * `post_get` / `posts_list`，用户最多晚一点看到，不会卡在「打不开」上。
+ * 只在详情页与翻页时各打一次请求。帖子域不再回落 Supabase：等不到/非 2xx 就当这一趟没拿到。
  */
 private const val POST_SNAPSHOT_PAGE_TIMEOUT_MS = 6_000L
+
+/** 边缘写请求没拿到 2xx 时给用户的理由（帖子域不再回落 Supabase）。 */
+private const val EDGE_UNAVAILABLE_MESSAGE = "社区服务暂时没响应，稍后再试"

@@ -164,8 +164,8 @@ export const DOMAINS = [
     ],
     // `plans_all` 是 App 自己读的那个 security-definer 投影：`owner_name` 与票/评论计数从这里来，
     // 也让 `canta_users`（身份表）完全不进这条 SQL。它不带 `codename`，于是唯一的公开内容列按 id
-    // 从 `public.plans` 补回来。它上限 500 行，所以结果 `>= limit` 是硬错误而不是悄悄截断。
-    sourceLimit: 500,
+    // 从 `public.plans` 补回来。上限与 `plans_all` 函数的 2000 对齐，达到上限即硬错误，不会悄悄截断。
+    sourceLimit: 2000,
     sourceSql: `
       select f.id, f.title, f.note, f.brand, f.model, p.codename, f.rom, f.rom_version,
              coalesce(f.rom_build, '') as rom_build, f.sdk,
@@ -174,7 +174,7 @@ export const DOMAINS = [
              f.is_test, f.votes, f.comments,
              ${utc("f.created_at")} as created_at,
              coalesce(${utc("f.rebooted_at")}, '') as rebooted_at
-        from public.plans_all(500) f
+        from public.plans_all(2000) f
         join public.plans p on p.id = f.id
        order by f.id`,
     map: (r) => ({
