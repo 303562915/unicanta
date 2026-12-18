@@ -360,42 +360,14 @@ fun InteractionsScreen(
         // 有缓存的那一趟不点 loading：上一次画出来的内容还在屏幕上，转圈会把它盖住。
         if (cached == null) loading = true
         loadError = null
-        var freshInbox = repository.inboxPage(owner, token, offset = 0, perSource = INTERACTION_PER_SOURCE)
-        // 两次调用共用一个 `lastError` / `lastFailureWasNetwork`，所以页这一句的成败**当场**记下来：
-        // 计数那一句成功会把两个字段都清掉，等两次都跑完再看，一次失败的取页就被当成了"后端回了空页"。
-        // 网络那一种失败只置 `lastFailureWasNetwork`（`lastError` 是 null），所以两个字段都要看。
-        val pageFailed = repository.lastError != null || repository.lastFailureWasNetwork
-        val pageError = repository.lastError
-        val freshSummary = repository.inboxSummary(owner, token, seenAt) ?: InboxSummary.EMPTY
-        if (!pageFailed && freshSummary.total > 0) {
-            // 边缘投影可能落后于摘要；有未读时并查 Supabase RPC 并按时间重排，
-            // 避免最新一条被旧页盖住或合并后沉到底部。
-            val rpcInbox = repository.inboxPage(
-                owner,
-                token,
-                offset = 0,
-                perSource = INTERACTION_PER_SOURCE,
-                forceRpc = true,
-            )
-            if (rpcInbox.items.isNotEmpty()) {
-                freshInbox = Page(
-                    items = (freshInbox.items + rpcInbox.items)
-                        .distinctBy { "${it.kind}-${it.id}-${it.createdAt}" }
-                        .sortedByDescending { it.createdAt },
-                    hasMore = freshInbox.hasMore || rpcInbox.hasMore,
-                )
+        try {
+            val freshInbox = repository.inboxPage(owner, token, offset = 0, perSource = INTERACTION_PER_SOURCE)
+            val freshSummary = repository.inboxSummary(owner, token, seenAt)
+            if (freshInbox == null || freshSummary == null) {
+                // 不覆盖屏幕上已有的一页，只把失败原因摆出来。
+                loadError = networkError
+                return@LaunchedEffect
             }
-        }
-        // 后端没这个函数、或者手机没连上，都不能读成「没人理你」：把原因摆出来。
-        //
-        // 而且失败时**不覆盖**屏幕上那一份：`inboxPage` 拉挂了给的也是空页，照着它画就等于因为
-        // 一次断网把刚才还在的消息清空，人还得再进一次页面才可能看到它们回来。
-        val failure = when {
-            !pageFailed -> pageError
-            pageError != null -> pageError
-            else -> networkError
-        }
-        if (failure == null) {
             summary = freshSummary
             inbox = freshInbox
             // 游标跟着画出来的那一页走：缓存里记的就是「屏幕上这一页取到哪儿」。
@@ -403,9 +375,9 @@ fun InteractionsScreen(
             // 这一趟真拿到手了：下面那个 effect 才允许把红点熄灭。
             freshLoaded = true
             commitCache()
+        } finally {
+            loading = false
         }
-        loadError = failure
-        loading = false
     }
 
     // 滚到底才问下一页：用 [loadingMore] 挡一下，免得一次快滑排出十个一样的请求；按 key 合并，
@@ -420,23 +392,20 @@ fun InteractionsScreen(
                     offset = inboxOffset,
                     perSource = INTERACTION_PER_SOURCE,
                 )
-                val failure = interactionErrorOf(
-                    repository.lastError,
-                    repository.lastFailureWasNetwork,
-                    networkError,
-                    reasonTemplate,
-                )
                 // 翻页失败不并进列表：空页会把 hasMore 改成 false，从此这一栏再不会往下问。
-                if (failure == null) {
+                if (next != null) {
                     inbox = Page(
                         items = (inbox.items + next.items)
-                            .distinctBy { "${it.kind}-${it.id}-${it.createdAt}" },
+                            .distinctBy { "${it.kind}-${it.id}-${it.createdAt}" }
+                            .sortedByDescending { it.createdAt },
                         hasMore = next.hasMore,
                     )
                     inboxOffset += INTERACTION_PER_SOURCE
                     commitCache()
+                    loadError = null
+                } else {
+                    loadError = networkError
                 }
-                loadError = failure
                 loadingMore = false
             }
         }
