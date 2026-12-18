@@ -3350,7 +3350,7 @@ internal fun PostsScreen(
                             Text(
                                 text = choice.section,
                                 style = MaterialTheme.typography.labelMedium,
-                                color = scheme.onSurfaceVariant,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(top = 10.dp, bottom = 4.dp),
                             )
                         }
@@ -3381,7 +3381,7 @@ internal fun PostsScreen(
                                 Text(
                                     text = choice.subtitle,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = scheme.onSurfaceVariant,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
