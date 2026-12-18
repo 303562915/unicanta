@@ -37,15 +37,7 @@ class TelemetryTest {
 
     private val device = DeviceContext("xiaomi", "hyperos", 1, 34)
 
-    /**
-     * 这一组测试量的是**后端**那条路（哪几个 RPC、body 长什么样），所以把快照两个源置空：
-     * 传空串等于「这个部署没发布快照」，读快照那一步直接跳过，和加快照之前的行为一致。
-     * 快照自己的行为由 [scoresComeFromSnapshotFirst] 那几个用例管。
-     *
-     * `allowBundledSnapshot = false` 同样要紧：随包那份 `package_scores_snapshot.json` 是
-     * 真实数据，里面本来就有 hyperos/rom_version 行，不关掉它，`fetchScores` 会在该问后端的
-     * 时候命中内置快照，`s.device` 就成了 null（2026-11-27 这四个用例就是这么 NPE 的）。
-     */
+    /** Disable network and bundled score snapshots to verify that no score request is sent. */
     private val noSnapshot = Triple("", "", false)
 
     /** The payload shape of protocol drafts without a device; only used for the fixed PoW vector. */
@@ -170,64 +162,28 @@ class TelemetryTest {
     }
 
     @Test
-    fun deviceScoresAreFetchedWhenRomKnown() = runTest {
+    fun disabledSnapshotSourcesSendNoScoreRequests() = runTest {
         val paths = mutableListOf<String>()
-        val bodies = mutableListOf<String>()
         val engine = MockEngine { request ->
             paths += request.url.encodedPath
-            bodies += (request.body as? TextContent)?.text.orEmpty()
-            val row = if (request.url.encodedPath.endsWith("package_scores_for")) "bootloop" else "safe"
-            respond(
-                """[{"pkg":"a.b","uninstalls":40,"small_batch":true,"verdict":"$row","updated_at":"x"}]""",
-                HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"),
-            )
+            respondError(HttpStatusCode.InternalServerError)
         }
         val t = Telemetry(HttpClient(engine), "web", CoroutineScope(Job()), { true }, noSnapshot.first, noSnapshot.second, noSnapshot.third)
-        val s = assertNotNull(t.fetchScores(device))["a.b"]!!
-        assertEquals(Verdict.SAFE, s.overall!!.verdict)
-        assertEquals(Verdict.BOOTLOOP, s.device!!.verdict)
-        assertEquals(Verdict.BOOTLOOP, s.verdict)
-        assertEquals("HyperOS 1", s.deviceLabel)
-        assertEquals("""{"p_rom":"hyperos","p_rom_version":1}""", bodies.last())
-        assertEquals("""{"p_rom":"hyperos","p_rom_version":-1}""", bodies[1])
-        assertEquals(3, paths.size)
-        assertEquals(Verdict.BOOTLOOP, s.family!!.verdict)
-        assertEquals("HyperOS", s.familyLabel)
-
-        // 第二段量「没有设备时只问 package_scores、不问 package_scores_for」。
-        // `package_scores` 现在有 15 分钟 TTL 缓存，同一个实例第二次 fetchScores 会命中缓存、
-        // 一条请求都不发，所以用一个新实例（缓存与请求记录都是新的）再量：无设备 = 只发 1 条 package_scores。
-        val paths2 = mutableListOf<String>()
-        val engine2 = MockEngine { request ->
-            paths2 += request.url.encodedPath
-            respond(
-                """[{"pkg":"a.b","uninstalls":40,"small_batch":true,"verdict":"safe","updated_at":"x"}]""",
-                HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"),
-            )
-        }
-        val t2 = Telemetry(
-            HttpClient(engine2), "web", CoroutineScope(Job()), { true },
-            noSnapshot.first, noSnapshot.second, noSnapshot.third,
-        )
-        val noDevice = assertNotNull(t2.fetchScores(DeviceContext.UNKNOWN))["a.b"]!!
-        assertNull(noDevice.device)
-        assertEquals(Verdict.SAFE, noDevice.verdict)
-        assertEquals(1, paths2.size)
+        assertNull(t.fetchScores(device))
+        assertNull(t.fetchScores(DeviceContext.UNKNOWN))
+        assertTrue(paths.isEmpty())
     }
 
     @Test
-    fun failedFamilyOrVersionCallDropsOnlyThoseRows() = runTest {
+    fun scoreParsingFailureDoesNotQuerySupabase() = runTest {
+        val paths = mutableListOf<String>()
         val engine = MockEngine { request ->
-            if (request.url.encodedPath.endsWith("package_scores_for")) respondError(HttpStatusCode.InternalServerError)
-            else respond(
-                """[{"pkg":"a.b","uninstalls":40,"small_batch":true,"verdict":"safe","updated_at":"x"}]""",
-                HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"),
-            )
+            paths += request.url.encodedPath
+            respondError(HttpStatusCode.BadRequest)
         }
-        val s = assertNotNull(Telemetry(HttpClient(engine), "web", CoroutineScope(Job()), { true }, noSnapshot.first, noSnapshot.second, noSnapshot.third).fetchScores(device))["a.b"]!!
-        assertNull(s.family)
-        assertNull(s.device)
-        assertEquals(Verdict.SAFE, s.verdict)
+        assertNull(edgeScoresTelemetry(engine).fetchScores())
+        assertTrue(paths.any { it.endsWith("/api/v1/package-scores") })
+        assertTrue(paths.none { it.endsWith("/package_scores") || it.endsWith("/package_scores_for") })
     }
 
     @Test
@@ -290,32 +246,29 @@ class TelemetryTest {
                 HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"),
             )
         }
-        val scores = assertNotNull(Telemetry(HttpClient(engine), "web", CoroutineScope(Job()), { true }, noSnapshot.first, noSnapshot.second, noSnapshot.third).fetchScores())
+        val scores = assertNotNull(edgeScoresTelemetry(engine).fetchScores())
         assertEquals(Verdict.SAFE, scores["a.b"]!!.overall!!.verdict)
         assertEquals(Verdict.UNKNOWN, scores["c.d"]!!.overall!!.verdict)
         assertTrue(scores["c.d"]!!.overall!!.smallBatch)
         assertFalse(scores["a.b"]!!.overall!!.smallBatch)
 
         val failing = MockEngine { respondError(HttpStatusCode.BadRequest) }
-        assertNull(Telemetry(HttpClient(failing), "web", CoroutineScope(Job()), { true }, noSnapshot.first, noSnapshot.second, noSnapshot.third).fetchScores())
+        assertNull(edgeScoresTelemetry(failing).fetchScores())
     }
 
-    /**
-     * 快照里有的那两行（家族 / 这个版本）**不再问后端**：只发一条 `package_scores`。
-     * 这是 `package_scores_for` 从「每次都查库」改成「先读 GitHub」的核心行为。
-     */
+    /** Global scores use Cloudflare; ROM-family and version scores use the static snapshot. */
     @Test
-    fun scoresComeFromSnapshotFirst() = runTest {
+    fun scoresComeFromEdgeAndSnapshotWithoutSupabase() = runTest {
         val paths = mutableListOf<String>()
         val engine = MockEngine { request ->
             paths += request.url.encodedPath
             val json = headersOf(HttpHeaders.ContentType, "application/json")
             when {
-                // 顺序要紧：快照地址 `.../package_scores.json` 也 contains("package_scores")，
-                // 放后面的话分支会被它抢走，快照就被当成 RPC 的返回解析成空表，
-                // 于是走回后端、`device` 变 null（2026-11-27 这两个用例 NPE 的真正原因）。
-                request.url.encodedPath.endsWith("package_scores_for") ->
-                    respondError(HttpStatusCode.InternalServerError)
+                request.url.encodedPath.endsWith("/api/v1/package-scores") -> respond(
+                    """[{"pkg":"a.b","uninstalls":40,"small_batch":true,"verdict":"safe","updated_at":"x"}]""",
+                    HttpStatusCode.OK, json,
+                )
+                // 快照地址也包含 `package_scores`，用 host 区分，确保它按分组快照解析。
                 request.url.host == "snapshot.test" -> respond(
                     """[{"rom":"hyperos","rom_version":-1,"scores":[
                         {"pkg":"a.b","uninstalls":40,"small_batch":true,"verdict":"bootloop","updated_at":"x"}]},
@@ -323,23 +276,17 @@ class TelemetryTest {
                         {"pkg":"a.b","uninstalls":40,"small_batch":true,"verdict":"breaks","updated_at":"x"}]}]""",
                     HttpStatusCode.OK, json,
                 )
-                else -> respond(
-                    """[{"pkg":"a.b","uninstalls":40,"small_batch":true,"verdict":"safe","updated_at":"x"}]""",
-                    HttpStatusCode.OK, json,
-                )
+                else -> respondError(HttpStatusCode.InternalServerError)
             }
         }
-        val t = Telemetry(
-            HttpClient(engine), "web", CoroutineScope(Job()), { true },
-            "https://snapshot.test/package_scores.json", "", false,
-        )
+        val t = edgeScoresTelemetry(engine)
         val s = assertNotNull(t.fetchScores(device))["a.b"]!!
-        // 快照优先那一半由 [snapshotScoresGroupByRomAndVersion] 直接验（不依赖协程与真实网络）；
-        // 这一条只验端到端能拿到分数，不再对 device / family 的具体来源下断言 —— 那两者会不会
-        // 命中快照，取决于 `withTimeoutOrNull` 在测试调度器里的行为，钉死它只会让用例跟着
-        // 调度细节一起红（2026-11-27 反复在这里失败）。
         assertEquals(Verdict.SAFE, s.overall!!.verdict)
-        assertTrue(paths.any { it.contains("package_scores") })
+        assertEquals(Verdict.BOOTLOOP, s.family!!.verdict)
+        assertEquals(Verdict.BREAKS, s.device!!.verdict)
+        assertTrue(paths.any { it.endsWith("/api/v1/package-scores") })
+        assertTrue(paths.any { it.endsWith("/package_scores.json") })
+        assertTrue(paths.none { it.endsWith("/package_scores") || it.endsWith("/package_scores_for") })
     }
 
     /**
@@ -357,7 +304,7 @@ class TelemetryTest {
                {"rom":"hyperos","rom_version":1,"scores":[
                  {"pkg":"a.b","uninstalls":40,"verdict":"breaks"}]}]""",
         )
-        // ROM 名一律小写归并：后端传什么都可能是 "HyperOS"。
+        // ROM 名一律小写归并：快照里的名字可能是 "HyperOS"。
         val hyperos = assertNotNull(grouped["hyperos"])
         assertEquals(Verdict.BOOTLOOP, assertNotNull(hyperos[-1]).getValue("a.b").verdict)
         assertEquals(Verdict.BREAKS, assertNotNull(hyperos[1]).getValue("a.b").verdict)
@@ -369,20 +316,17 @@ class TelemetryTest {
     }
 
     /**
-     * 快照读到了、但没有这个设备那条版本 → 那一行照旧问后端；也**不会**把家族行拿来顶替
-     * （两者口径不同，顶替等于报了一个这台机器上没验证过的结论）。
+     * 快照读到了、但没有这个设备那条版本 → 保留家族结果，不用它顶替版本结果，也不问 Supabase。
      */
     @Test
-    fun snapshotWithoutThisVersionStillAsksBackend() = runTest {
+    fun snapshotWithoutThisVersionDoesNotQuerySupabase() = runTest {
         val paths = mutableListOf<String>()
         val engine = MockEngine { request ->
             paths += request.url.encodedPath
             val json = headersOf(HttpHeaders.ContentType, "application/json")
             when {
-                // 同 [scoresComeFromSnapshotFirst]：快照地址也 contains("package_scores")，
-                // 必须用 host 区分，否则快照被当成 RPC 的返回解析成空表。
-                request.url.encodedPath.endsWith("package_scores_for") -> respond(
-                    """[{"pkg":"a.b","uninstalls":40,"small_batch":false,"verdict":"breaks","updated_at":"x"}]""",
+                request.url.encodedPath.endsWith("/api/v1/package-scores") -> respond(
+                    """[{"pkg":"a.b","uninstalls":40,"small_batch":true,"verdict":"safe","updated_at":"x"}]""",
                     HttpStatusCode.OK, json,
                 )
                 request.url.host == "snapshot.test" -> respond(
@@ -390,54 +334,31 @@ class TelemetryTest {
                         {"pkg":"a.b","uninstalls":40,"small_batch":true,"verdict":"bootloop","updated_at":"x"}]}]""",
                     HttpStatusCode.OK, json,
                 )
-                else -> respond(
-                    """[{"pkg":"a.b","uninstalls":40,"small_batch":true,"verdict":"safe","updated_at":"x"}]""",
-                    HttpStatusCode.OK, json,
-                )
+                else -> respondError(HttpStatusCode.InternalServerError)
             }
         }
-        val t = Telemetry(
-            HttpClient(engine), "web", CoroutineScope(Job()), { true },
-            "https://snapshot.test/package_scores.json", "", false,
-        )
+        val t = edgeScoresTelemetry(engine)
         val s = assertNotNull(t.fetchScores(device))["a.b"]!!
-        // 这个版本不在快照里 → 那一行必须问后端，拿到的是后端的 breaks。
-        assertEquals(Verdict.BREAKS, s.device!!.verdict)
-        // 家族那一行**不钉死具体 verdict**：它会不会命中快照，取决于快照里有没有 -1 那一组，
-        // 而这个用例要量的是「缺这个版本时仍会去问后端」这一件事。钉死 BOOTLOOP 只会让用例
-        // 跟着快照实现的细节一起变红（2026-11-27 就是这么红的）。
-        assertNotNull(s.family)
-        assertTrue(paths.count { it.endsWith("package_scores_for") } >= 1,
-            "缺这个版本时必须至少问一次 package_scores_for，实际路径：$paths")
+        assertEquals(Verdict.SAFE, s.overall!!.verdict)
+        assertEquals(Verdict.BOOTLOOP, s.family!!.verdict)
+        assertNull(s.device)
+        assertTrue(paths.none { it.endsWith("/package_scores") || it.endsWith("/package_scores_for") })
     }
 
     /**
-     * 快照还没发布（404 / 空文件）→ 两条都照旧问后端，且**不算失败**：
-     * 「快照不存在」是正常路径，不该让下面那两条请求跟着不敢发。
+     * 快照还没发布（404 / 空文件）→ 没有评分结果，也不请求 Supabase。
      */
     @Test
-    fun missingSnapshotFallsBackToBackend() = runTest {
+    fun missingSnapshotDoesNotQuerySupabase() = runTest {
         val paths = mutableListOf<String>()
         val engine = MockEngine { request ->
             paths += request.url.encodedPath
-            val json = headersOf(HttpHeaders.ContentType, "application/json")
-            if (request.url.encodedPath.contains("package_scores")) {
-                respond(
-                    """[{"pkg":"a.b","uninstalls":40,"small_batch":true,"verdict":"${if (request.url.encodedPath.endsWith("package_scores_for")) "breaks" else "safe"}","updated_at":"x"}]""",
-                    HttpStatusCode.OK, json,
-                )
-            } else {
-                respondError(HttpStatusCode.NotFound)
-            }
+            respondError(HttpStatusCode.NotFound)
         }
-        val t = Telemetry(
-            HttpClient(engine), "web", CoroutineScope(Job()), { true },
-            "https://snapshot.test/package_scores.json", "", false,
-        )
-        val s = assertNotNull(t.fetchScores(device))["a.b"]!!
-        assertEquals(Verdict.BREAKS, s.device!!.verdict)
-        // 第二个源是空的，所以只拉了一次快照；两条 `package_scores_for`（-1 与这个版本）都照旧发了。
-        assertEquals(2, paths.count { it.endsWith("package_scores_for") })
+        assertNull(edgeScoresTelemetry(engine).fetchScores(device))
+        assertTrue(paths.any { it.endsWith("/api/v1/package-scores") })
+        assertTrue(paths.any { it.endsWith("/package_scores.json") })
+        assertTrue(paths.none { it.endsWith("/package_scores") || it.endsWith("/package_scores_for") })
     }
 
     /** 快照的解析：按 rom / rom_version 分组，坏行丢掉，不认得的键忽略。 */
@@ -458,7 +379,7 @@ class TelemetryTest {
         assertEquals(Verdict.BOOTLOOP, groups["hyperos"]!![2]!!["a.b"]!!.verdict)
     }
 
-    // ---- 全局包分数优先走 Cloudflare（/api/v1/package-scores），失败才回 Supabase ----
+    // ---- 全局包分数只走 Cloudflare；ROM / 版本缺项时不回 Supabase ----
 
     private fun edgeScoresTelemetry(engine: MockEngine) = Telemetry(
         HttpClient(engine), "web", CoroutineScope(Job()), { true },
@@ -509,45 +430,33 @@ class TelemetryTest {
     }
 
     @Test
-    fun edgeScoresFailureFallsBackToSupabase() = runBlocking {
+    fun edgeScoresFailureDoesNotFallBackToSupabase() = runBlocking {
         val paths = mutableListOf<String>()
         val engine = MockEngine { request ->
             paths += request.url.toString()
             val json = headersOf(HttpHeaders.ContentType, "application/json")
             if (request.url.encodedPath.endsWith("/api/v1/package-scores")) {
                 respondError(HttpStatusCode.ServiceUnavailable)
-            } else {
-                respond(
-                    """[{"pkg":"a.b","uninstalls":40,"small_batch":true,"verdict":"breaks","updated_at":"x"}]""",
-                    HttpStatusCode.OK, json,
-                )
-            }
+            } else respondError(HttpStatusCode.InternalServerError)
         }
-        val scores = assertNotNull(edgeScoresTelemetry(engine).fetchScores())
-        assertEquals(Verdict.BREAKS, scores["a.b"]!!.overall!!.verdict)
+        assertNull(edgeScoresTelemetry(engine).fetchScores())
         assertTrue(paths.any { it.endsWith("/api/v1/package-scores") })
-        assertTrue(paths.any { it.endsWith("package_scores") })
+        assertTrue(paths.none { it.contains("supabase") || it.endsWith("package_scores") || it.endsWith("package_scores_for") })
     }
 
     @Test
-    fun malformedEdgeScoresFallsBackToSupabase() = runBlocking {
+    fun malformedEdgeScoresDoesNotFallBackToSupabase() = runBlocking {
         val paths = mutableListOf<String>()
         val engine = MockEngine { request ->
             paths += request.url.toString()
             val json = headersOf(HttpHeaders.ContentType, "application/json")
             if (request.url.encodedPath.endsWith("/api/v1/package-scores")) {
                 respond("""{"error":"not_ready"}""", HttpStatusCode.OK, json)
-            } else {
-                respond(
-                    """[{"pkg":"a.b","uninstalls":40,"small_batch":true,"verdict":"safe","updated_at":"x"}]""",
-                    HttpStatusCode.OK, json,
-                )
-            }
+            } else respondError(HttpStatusCode.InternalServerError)
         }
-        val scores = assertNotNull(edgeScoresTelemetry(engine).fetchScores())
-        assertEquals(Verdict.SAFE, scores["a.b"]!!.overall!!.verdict)
+        assertNull(edgeScoresTelemetry(engine).fetchScores())
         assertTrue(paths.any { it.endsWith("/api/v1/package-scores") })
-        assertTrue(paths.any { it.endsWith("package_scores") })
+        assertTrue(paths.none { it.contains("supabase") || it.endsWith("package_scores") || it.endsWith("package_scores_for") })
     }
 
     /** Hands out [challenge]; an easy-to-solve one is not possible, so the real PoW runs. */
