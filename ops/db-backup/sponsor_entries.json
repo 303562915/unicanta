@@ -429,6 +429,17 @@
   "token_count": 0
  },
  {
+  "amount_exact": 10.0,
+  "amount_yuan": 10,
+  "anonymous": false,
+  "created_at": "2026-12-18T04:31:32.783629Z",
+  "id": 72,
+  "kind": "money",
+  "name": "AGAIN",
+  "owner": "",
+  "token_count": 0
+ },
+ {
   "amount_exact": 0.0,
   "amount_yuan": 0,
   "anonymous": false,

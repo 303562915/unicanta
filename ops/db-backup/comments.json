@@ -7296,6 +7296,78 @@
   "target": "com.vivo.magazine"
  },
  {
+  "author": "Again",
+  "author_id": "27270",
+  "body": "我的停用没影响",
+  "created_at": "2026-12-18T04:30:58.715000Z",
+  "device_model": "REDMI K100",
+  "id": 1797568258715983,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.3",
+  "target": "com.miui.guardprovider"
+ },
+ {
+  "author": "Again",
+  "author_id": "27270",
+  "body": "我的删除没影响",
+  "created_at": "2026-12-18T04:35:52.504000Z",
+  "device_model": "REDMI K100",
+  "id": 1797568552504690,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.3",
+  "target": "com.xiaomi.aon"
+ },
+ {
+  "author": "山西布政司",
+  "author_id": "16411",
+  "body": "有什么用啊😦",
+  "created_at": "2026-12-18T05:03:37.712000Z",
+  "device_model": "Redmi K70E",
+  "id": 1797570217712278,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.305",
+  "target": "com.xiaomi.location.fused"
+ },
+ {
+  "author": "山西布政司",
+  "author_id": "16411",
+  "body": "有什么用",
+  "created_at": "2026-12-18T05:03:57.400000Z",
+  "device_model": "Redmi K70E",
+  "id": 1797570237400745,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.305",
+  "target": "com.xiaomi.location.fused"
+ },
+ {
+  "author": "张信",
+  "author_id": "24657",
+  "body": "为什么删除不了",
+  "created_at": "2026-12-18T05:04:22.856000Z",
+  "device_model": "真我GT5",
+  "id": 1797570262856181,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "realme UI 7.0",
+  "target": "com.heytap.cloud"
+ },
+ {
+  "author": "山西布政司",
+  "author_id": "16411",
+  "body": "什么龟龟",
+  "created_at": "2026-12-18T05:07:28.279000Z",
+  "device_model": "Redmi K70E",
+  "id": 1797570448279008,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.305",
+  "target": "com.mediatek.duraspeed"
+ },
+ {
   "author": "ChihayaAnon",
   "author_id": "24590",
   "body": "就是搁你手机里面跑个Linux系统 不会玩的可以删掉了 会玩的去用Termux了（",

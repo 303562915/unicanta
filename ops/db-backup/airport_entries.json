@@ -23,7 +23,7 @@
   "url": "https://xn--4gqx1hgtfdmt.com/"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -128,7 +128,7 @@
    "speed": "",
    "traffic": "1GB/月"
   },
-  "disagrees": 3,
+  "disagrees": 4,
   "id": 15,
   "kind": "airport",
   "name": "八戒机场",
@@ -887,7 +887,7 @@
    "speed": "",
    "traffic": "500GB/月"
   },
-  "disagrees": 13,
+  "disagrees": 14,
   "id": 48,
   "kind": "airport",
   "name": "一元机场",
@@ -1472,7 +1472,7 @@
   "url": "https://yes.xn--mesv7f5toqlp.xyz/register?code=n58tl0Q8"
  },
  {
-  "agrees": 14,
+  "agrees": 15,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -1738,7 +1738,7 @@
    "speed": "1000Mbps",
    "traffic": "100GB/月"
   },
-  "disagrees": 0,
+  "disagrees": 1,
   "id": 9,
   "kind": "airport",
   "name": "Mitce",
