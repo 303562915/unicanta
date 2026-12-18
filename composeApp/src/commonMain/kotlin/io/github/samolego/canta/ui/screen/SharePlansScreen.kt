@@ -192,11 +192,8 @@ fun SharePlanSection(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 ShareSetTab(
                     label = stringResource(Res.string.share_tab_all_sets),
@@ -353,23 +350,23 @@ private fun ShareSetTab(
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val foreground = if (selected) scheme.onPrimary else scheme.onSurfaceVariant
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(11.dp))
-            .background(if (selected) scheme.primary else Color.Transparent)
+            .height(42.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (selected) Color(0xFF0879F9) else Color.Transparent)
             .clickable(role = Role.Tab, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 9.dp),
-        horizontalArrangement = Arrangement.Center,
+            .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
     ) {
-        FlGlyphIcon(glyph = glyph, size = 16.dp, tint = foreground)
+        FlGlyphIcon(glyph = glyph, size = 16.dp, tint = if (selected) Color.White else scheme.onSurfaceVariant)
         Spacer(Modifier.width(8.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            color = foreground,
+            fontWeight = FontWeight.SemiBold,
+            color = if (selected) Color.White else scheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -403,12 +400,29 @@ private fun SharedPlanCard(
             verticalArrangement = Arrangement.spacedBy(9.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                SharePlanIconCollage(plan.apps.take(4), fallback, cell = 40.dp)
+                Column(
+                    modifier = Modifier.width(84.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    SharePlanIconCollage(plan.apps.take(4), fallback, cell = 41.dp)
+                    val description = plan.summary.ifBlank { plan.model.ifBlank { plan.rom } }
+                    if (description.isNotBlank()) {
+                        Text(
+                            text = description,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
                 Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         text = plan.title,
-                        style = MaterialTheme.typography.titleSmall,
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = scheme.onSurface,
                         maxLines = 1,
@@ -418,7 +432,7 @@ private fun SharedPlanCard(
                         else plan.author.ifBlank { stringResource(Res.string.share_sender_none) }
                     Text(
                         text = authorName,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = scheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -446,17 +460,6 @@ private fun SharedPlanCard(
                         }
                     }
                 }
-            }
-            val description = plan.summary.ifBlank { plan.model.ifBlank { plan.rom } }
-            if (description.isNotBlank()) {
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(start = 52.dp, end = 8.dp),
-                )
             }
             HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.45f))
             Row(verticalAlignment = Alignment.CenterVertically) {
