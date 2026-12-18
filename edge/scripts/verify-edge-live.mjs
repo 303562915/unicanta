@@ -576,6 +576,10 @@ function cleanupStatements(userId) {
     `delete from sponsor_entries where name like '${PROBE}%' or note like '${PROBE}%' or anonymous = 1 and amount_yuan = 8;`,
     `delete from package_additions where pkg like '${PROBE}%' or pkg = 'com.probe.canta.missing';`,
     `delete from plans where title like '${PROBE}%';`,
+    // 众筹探针（`__probe crowd`）：以前不在清理清单里，每次写侧验收都会留在线上列表。
+    `delete from crowd_airport_pledges where crowd_id in (select id from crowd_airports where name like '${PROBE}%');`,
+    `delete from crowd_airports where name like '${PROBE}%';`,
+    `delete from crowd_airports_snapshot where name like '${PROBE}%';`,
     // 印章验收用合成包名（以前用 com.aistra.hail，每次探针都投一票，攒满门槛把「广告」真盖到了 Hail 上）。
     `delete from package_stamp_votes where pkg = 'com.probe.canta.stamp' and voter = '${userId}';`,
     `delete from package_stamps where pkg = 'com.probe.canta.stamp';`,
