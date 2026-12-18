@@ -45,7 +45,7 @@ internal data class DockBallPose(
 
 internal data class DockPhysicsSnapshot(
     val balls: List<DockBallPose>,
-    /** The configured/persisted target order; physics never changes slot ownership. */
+    /** The current magnetic slot order; updated once the balls settle after motion. */
     val slotOrder: List<String>,
     val magnetActive: Boolean,
     val settled: Boolean,
@@ -54,8 +54,8 @@ internal data class DockPhysicsSnapshot(
 /**
  * Deterministic circle-body world for the settings Dock. Positions are dp, x is right and y is up.
  * Integration is fixed at 1/240 s; contacts use sequential impulses and static tray walls.
- * Bodies always retain their configured target IDs. When quiet, an elevated shuttle path swaps
- * adjacent out-of-order bodies through a real vacancy, then every body is attracted to its own slot.
+ * When motion stops, the physical left-to-right order becomes the magnetic slot order and the
+ * bodies are pulled into those slots. Motion can be disabled to keep the configured order static.
  */
 internal class DockPhysicsWorld(
     private val radius: Float = BALL_RADIUS_DP,
@@ -74,19 +74,9 @@ internal class DockPhysicsWorld(
         var spin = 0f
     }
 
-    private enum class RestoreStage { LIFT, SLIDE, TRANSFER, LOWER }
-
-    private data class RestoreSwap(
-        val liftedId: String,
-        val shiftedId: String,
-        val leftX: Float,
-        val rightX: Float,
-        var stage: RestoreStage = RestoreStage.LIFT,
-    )
-
     private val bodies = linkedMapOf<String, Body>()
     private val seeds = initialSeeds.associateBy { it.id }
-    /** Immutable ownership order, replaced only if configure receives a different slot list. */
+    /** Current slot order; a completed motion session may replace it with the settled physical order. */
     private var order = emptyList<String>()
     private var widthDp = 1f
     /** The tray floor is y=0; valid circle centers are [radius, ceilingY-radius]. */
@@ -95,10 +85,7 @@ internal class DockPhysicsWorld(
     private var quietSeconds = 0f
     private var magnetic = false
     private var settledSeconds = 0f
-    private var restoreSwap: RestoreSwap? = null
-    /** Temporary path layout only; this list never replaces configured slot ownership. */
-    private var routeOrder = emptyList<String>()
-    private var arranging = false
+    private var settledOrderCommitted = false
 
     /** The solver minimum width is exposed so rendering and hitboxes use identical coordinates. */
     fun requiredWidth(slotCount: Int): Float = if (slotCount <= 0) 0f else
@@ -109,7 +96,6 @@ internal class DockPhysicsWorld(
         val ids = slotIds.distinct()
         if (ids.isEmpty()) return
 
-        // Preserve enough height for a body to pass above a neighbor during the original-slot shuttle.
         val requiredHeight = MIN_PLAY_HEIGHT_DP
         val nextWidth = max(width, requiredWidth(ids.size))
         val nextCeiling = max(playHeight, requiredHeight)
@@ -139,19 +125,40 @@ internal class DockPhysicsWorld(
         }
         bodies.keys.retainAll(ids.toSet())
         if (previousOrder != ids || dimensionsChanged) {
-            // Recompute route anchors from the new geometry without changing body positions.
-            restoreSwap = null
-            routeOrder = leftToRightOrder(ids)
-            arranging = magnetic
+            // Recompute anchors without teleporting any body.
+            settledOrderCommitted = false
             settledSeconds = 0f
         }
         updateAnchorTargets()
     }
 
     /** Advances by render time; elapsed time is consumed only in fixed-size physics steps. */
-    fun advance(frameSeconds: Float, motion: DockMotionFrame): DockPhysicsSnapshot {
+    fun advance(
+        frameSeconds: Float,
+        motion: DockMotionFrame,
+        motionEnabled: Boolean = true,
+    ): DockPhysicsSnapshot {
         if (bodies.isEmpty()) return snapshot()
         val dt = frameSeconds.coerceIn(0f, MAX_FRAME_SECONDS)
+        if (!motionEnabled) {
+            magnetic = false
+            quietSeconds = 0f
+            settledSeconds = 0f
+            accumulator = 0.0
+            settledOrderCommitted = false
+            order.forEachIndexed { index, id ->
+                val body = bodies[id] ?: return@forEachIndexed
+                body.x = anchorX(index, order.size, widthDp / order.size)
+                body.y = radius
+                body.vx = 0f
+                body.vy = 0f
+                body.spin = 0f
+                body.angle = 0f
+                body.targetX = body.x
+                body.targetY = radius
+            }
+            return snapshot()
+        }
         // Gravity remains absolute for force integration; rest is defined relative to the pose
         // captured when sensors subscribed, so portrait-held and table-flat devices both settle.
         val quiet = abs(motion.relativeTiltX) < TILT_QUIET && abs(motion.relativeTiltY) < TILT_QUIET &&
@@ -163,8 +170,7 @@ internal class DockPhysicsWorld(
             // Release magnetic forces immediately on any meaningful motion; ownership stays fixed.
             quietSeconds = 0f
             magnetic = false
-            restoreSwap = null
-            arranging = false
+            settledOrderCommitted = false
             settledSeconds = 0f
         }
 
@@ -174,23 +180,20 @@ internal class DockPhysicsWorld(
             if (quiet) quietSeconds += FIXED_STEP
             if (!magnetic && quietSeconds >= MAGNET_SETTLE_DELAY) {
                 magnetic = true
-                routeOrder = leftToRightOrder(order)
-                arranging = true
+                if (!settledOrderCommitted) {
+                    // Once movement has settled, the sphere centers define the new saved slot order.
+                    // Magnetic wells then spread balls within that order, preserving the visible pileup.
+                    val physicalOrder = leftToRightOrder(order)
+                    if (physicalOrder != order) {
+                        order = physicalOrder
+                        updateAnchorTargets()
+                    }
+                    settledOrderCommitted = true
+                }
                 settledSeconds = 0f
             }
-            if (magnetic && !arranging && restoreSwap == null) startNextRestoreSwap()
             simulateStep(FIXED_STEP, motion)
-            if (magnetic) {
-                if (arranging && routeOrder.withIndex().all { (index, id) ->
-                        val body = bodies[id] ?: return@all false
-                        atTarget(body, anchorX(index, order.size, widthDp / order.size), radius)
-                    }
-                ) {
-                    arranging = false
-                }
-                advanceRestoreStage()
-            }
-            if (magnetic && !arranging && restoreSwap == null && isSettled()) {
+            if (magnetic && isSettled()) {
                 settledSeconds += FIXED_STEP
             } else {
                 settledSeconds = 0f
@@ -231,7 +234,7 @@ internal class DockPhysicsWorld(
         val alpha = motion.angularAccelerationZ
         val omegaSquared = omega * omega
 
-        if (magnetic) prepareMagneticTargets()
+        if (magnetic) updateAnchorTargets()
         bodies.values.forEach { body ->
             // Rotating-tray acceleration: -alpha×r - omega×(omega×r) - 2omega×v.
             val rx = body.x
@@ -265,107 +268,6 @@ internal class DockPhysicsWorld(
             resolveCircleContacts()
             resolveWallContacts()
         }
-    }
-
-    /** Bodies not in the active swap are damped in place; route targets change only by force. */
-    private fun prepareMagneticTargets() {
-        bodies.values.forEach { body ->
-            body.targetX = body.x
-            body.targetY = body.y
-        }
-        if (arranging) {
-            routeOrder.forEachIndexed { index, id ->
-                val body = bodies[id] ?: return@forEachIndexed
-                body.targetX = anchorX(index, order.size, widthDp / order.size)
-                body.targetY = radius
-            }
-            return
-        }
-        val swap = restoreSwap
-        if (swap == null) {
-            updateAnchorTargets()
-            return
-        }
-        val lifted = bodies[swap.liftedId] ?: return
-        val shifted = bodies[swap.shiftedId] ?: return
-        val upperY = ceilingY - radius
-        when (swap.stage) {
-            RestoreStage.LIFT -> {
-                lifted.targetX = swap.leftX
-                lifted.targetY = upperY
-            }
-            RestoreStage.SLIDE -> {
-                lifted.targetX = swap.leftX
-                lifted.targetY = upperY
-                shifted.targetX = swap.leftX
-                shifted.targetY = radius
-            }
-            RestoreStage.TRANSFER -> {
-                lifted.targetX = swap.rightX
-                lifted.targetY = upperY
-                shifted.targetX = swap.leftX
-                shifted.targetY = radius
-            }
-            RestoreStage.LOWER -> {
-                lifted.targetX = swap.rightX
-                lifted.targetY = radius
-                shifted.targetX = swap.leftX
-                shifted.targetY = radius
-            }
-        }
-    }
-
-    private fun startNextRestoreSwap() {
-        if (!magnetic || restoreSwap != null || order.size < 2) return
-        val targetRank = order.withIndex().associate { it.value to it.index }
-        val physical = leftToRightOrder(order)
-        val pair = physical.zipWithNext().firstOrNull { (left, right) ->
-            (targetRank[left] ?: Int.MAX_VALUE) > (targetRank[right] ?: Int.MAX_VALUE)
-        } ?: return
-        val left = bodies[pair.first] ?: return
-        val right = bodies[pair.second] ?: return
-        // Leave a diameter-wide horizontal gap before raising either body. This prevents
-        // a three-or-more-ball contact chain from pinning the shuttle's lift stage.
-        val pairX = (left.x + right.x) * 0.5f
-        val halfGap = min(radius + ROUTE_CLEARANCE, (right.x - left.x) * 0.5f)
-        restoreSwap = RestoreSwap(
-            liftedId = left.id,
-            shiftedId = right.id,
-            leftX = pairX - halfGap,
-            rightX = pairX + halfGap,
-        )
-    }
-
-    private fun advanceRestoreStage() {
-        val swap = restoreSwap ?: return
-        val lifted = bodies[swap.liftedId] ?: return
-        val shifted = bodies[swap.shiftedId] ?: return
-        val upperY = ceilingY - radius
-        when (swap.stage) {
-            RestoreStage.LIFT -> if (atTarget(lifted, swap.leftX, upperY)) {
-                swap.stage = RestoreStage.SLIDE
-            }
-            RestoreStage.SLIDE -> if (atTarget(shifted, swap.leftX, radius)) {
-                swap.stage = RestoreStage.TRANSFER
-            }
-            RestoreStage.TRANSFER -> if (atTarget(lifted, swap.rightX, upperY)) {
-                swap.stage = RestoreStage.LOWER
-            }
-            RestoreStage.LOWER -> if (atTarget(lifted, swap.rightX, radius) &&
-                atTarget(shifted, swap.leftX, radius)
-            ) {
-                restoreSwap = null
-                updateAnchorTargets()
-            }
-        }
-    }
-
-    private fun atTarget(body: Body, x: Float, y: Float): Boolean {
-        val dx = body.x - x
-        val dy = body.y - y
-        return dx * dx + dy * dy <= ROUTE_DISTANCE_SQUARED &&
-            body.vx * body.vx + body.vy * body.vy <= ROUTE_SPEED_SQUARED &&
-            abs(body.spin) <= ROUTE_SPIN
     }
 
     private fun resolveCircleContacts() {
@@ -526,7 +428,8 @@ internal class DockPhysicsWorld(
     companion object {
         const val BALL_RADIUS_DP = 18f
         const val DEFAULT_PLAY_HEIGHT_DP = 76f
-        const val MIN_PLAY_HEIGHT_DP = BALL_RADIUS_DP * 4f + 4f
+        const val MIN_PLAY_HEIGHT_DP = BALL_RADIUS_DP * 2f
+        private const val ROUTE_CLEARANCE = 4f
         private const val FIXED_STEP = 1f / 240f
         private const val FIXED_STEP_SECONDS = 1.0 / 240.0
         private const val TIME_EPSILON = 1e-9
@@ -563,10 +466,6 @@ internal class DockPhysicsWorld(
         private const val SETTLED_SPEED_SQUARED = 6f
         private const val SETTLED_DISTANCE_SQUARED = 2.25f
         private const val SETTLED_SPIN = 0.08f
-        private const val ROUTE_DISTANCE_SQUARED = 4f
-        private const val ROUTE_CLEARANCE = 4f
-        private const val ROUTE_SPEED_SQUARED = 9f
-        private const val ROUTE_SPIN = 0.12f
         private const val PI2 = 6.2831855f
     }
 }

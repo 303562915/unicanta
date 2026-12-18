@@ -580,6 +580,8 @@ data class AppSettingsProto(
      * 里配额提示那一段（`quotaHiddenToday`）。
      */
     @ProtoNumber(89) val quotaNoticeHiddenDay: String = "",
+    /** Motion-driven balls in the settings Dock are opt-in; existing and new installs stay still. */
+    @ProtoNumber(92) val dockBallMotionEnabled: Boolean = false,
 )
 
 /**

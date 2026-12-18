@@ -61,6 +61,8 @@ import io.github.samolego.canta.generated.resources.language_system
 import io.github.samolego.canta.generated.resources.privilege_state_not_authorized
 import io.github.samolego.canta.generated.resources.require_auth_setting
 import io.github.samolego.canta.generated.resources.require_auth_setting_desc
+import io.github.samolego.canta.generated.resources.dock_ball_motion_title
+import io.github.samolego.canta.generated.resources.dock_ball_motion_desc
 import io.github.samolego.canta.generated.resources.settings
 import io.github.samolego.canta.generated.resources.settings_group_theme
 import io.github.samolego.canta.generated.resources.settings_group_language
@@ -157,6 +159,7 @@ fun SettingsScreen(
     val showTweaksTab by settingsViewModel.showTweaksTab.collectAsStateWithLifecycle()
     val showPostsTab by settingsViewModel.showPostsTab.collectAsStateWithLifecycle()
     val bottomBarOrder by settingsViewModel.bottomBarOrder.collectAsStateWithLifecycle()
+    val dockBallMotionEnabled by settingsViewModel.dockBallMotionEnabled.collectAsStateWithLifecycle()
     // 商城那一格不再有开关：它从底栏挪到了这一页（见下面的「商城」那一行），
     // 存着的 `showStoreTab` 因此没有读者，字段留着不动。
     val themeAccent by settingsViewModel.themeAccent.collectAsStateWithLifecycle()
@@ -283,6 +286,14 @@ fun SettingsScreen(
                 onTogglePosts = settingsViewModel::saveShowPostsTab,
                 savedOrder = bottomBarOrder,
                 onOrderChange = settingsViewModel::saveBottomBarOrder,
+                motionEnabled = dockBallMotionEnabled,
+            )
+            AppToggleCard(
+                glyph = FlGlyphs.dashboard,
+                title = stringResource(Res.string.dock_ball_motion_title),
+                subtitle = stringResource(Res.string.dock_ball_motion_desc),
+                checked = dockBallMotionEnabled,
+                onCheckedChange = settingsViewModel::saveDockBallMotionEnabled,
             )
             Spacer(Modifier.height(AppCardRowGap))
 

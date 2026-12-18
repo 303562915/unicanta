@@ -473,6 +473,7 @@ fun AppBarSlotsCard(
     onTogglePosts: (Boolean) -> Unit,
     savedOrder: String = "",
     onOrderChange: (String) -> Unit = {},
+    motionEnabled: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     val density = LocalDensity.current.density
@@ -519,14 +520,18 @@ fun AppBarSlotsCard(
             motionWake.trySend(Unit)
         }
     }
-    BarSlotMotionEffect(motionState) { motionWake.trySend(Unit) }
+    if (motionEnabled) {
+        BarSlotMotionEffect(motionState) { motionWake.trySend(Unit) }
+    } else {
+        LaunchedEffect(Unit) { motionState.reset() }
+    }
     LaunchedEffect(order, motionWake) {
         snapshotFlow { order.toList() }.collect { motionWake.trySend(Unit) }
     }
     LaunchedEffect(rowWidthPx, motionWake) {
         snapshotFlow { rowWidthPx.floatValue }.collect { motionWake.trySend(Unit) }
     }
-    LaunchedEffect(world, density, motionState, motionWake) {
+    LaunchedEffect(world, density, motionState, motionWake, motionEnabled) {
         var lastFrame = 0L
         var sleeping = false
         while (true) {
@@ -547,10 +552,16 @@ fun AppBarSlotsCard(
                 sleeping = false
                 continue
             }
-            val snapshot = world.advance(dt, motionState.frame())
+            val snapshot = world.advance(dt, motionState.frame(), motionEnabled = motionEnabled)
             poses = snapshot.balls.associateBy { it.id }
+            if (motionEnabled && snapshot.slotOrder != order) {
+                order.clear()
+                order.addAll(snapshot.slotOrder)
+                currentOrderChange(snapshot.slotOrder.joinToString("|"))
+                world.configure(snapshot.slotOrder, widthDp, DockPhysicsWorld.DEFAULT_PLAY_HEIGHT_DP)
+            }
             motionState.decayShakePulse(dt)
-            sleeping = snapshot.settled
+            sleeping = !motionEnabled || snapshot.settled
         }
     }
     val haptics = LocalHapticFeedback.current

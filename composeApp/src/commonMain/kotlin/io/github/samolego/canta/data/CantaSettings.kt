@@ -212,6 +212,8 @@ class CantaSettings(storage: AppBlobStorage) {
     /** 底栏要不要给机场页（推荐 / 投票 / 众筹）留一格。 */
     val showAirportTabFlow = field { it.showAirportTab }
     val bottomBarOrderFlow = field { it.bottomBarOrder }
+    /** Physics-driven ball motion in the settings Dock; defaults off. */
+    val dockBallMotionEnabledFlow = field { it.dockBallMotionEnabled }
     /** Which arrangement the recommendations page was left in: false grid, true list. */
     val recommendationsListModeFlow = field { it.recommendationsListMode }
     /** Whether the safety page shows the picture of this phone; see [AppSettingsProto.showDevicePhoto]. */
@@ -469,6 +471,7 @@ class CantaSettings(storage: AppBlobStorage) {
     suspend fun setShowStoreTab(show: Boolean) = update { it.copy(showStoreTab = show) }
     suspend fun setShowAirportTab(show: Boolean) = update { it.copy(showAirportTab = show) }
     suspend fun setBottomBarOrder(order: String) = update { it.copy(bottomBarOrder = order) }
+    suspend fun setDockBallMotionEnabled(enabled: Boolean) = update { it.copy(dockBallMotionEnabled = enabled) }
     suspend fun setRecommendationsListMode(list: Boolean) = update { it.copy(recommendationsListMode = list) }
     suspend fun setShowDevicePhoto(show: Boolean) = update { it.copy(showDevicePhoto = show) }
 

@@ -100,6 +100,44 @@ class DockPhysicsTest {
     }
 
     @Test
+    fun disabledMotionKeepsBallsStillDespitePhoneMovement() {
+        val ids = listOf("a", "b")
+        val world = DockPhysicsWorld(
+            initialSeeds = listOf(
+                DockBallSeed("a", x = -80f, y = 48f, velocityX = 25f, velocityY = -10f),
+                DockBallSeed("b", x = 75f, y = 42f, velocityX = -12f, velocityY = 8f),
+            ),
+        )
+        world.configure(ids, width = 200f, playHeight = 76f)
+        val vigorousShake = DockMotionFrame(
+            gravityX = 1f,
+            gravityY = -1f,
+            linearAccelerationX = 2f,
+            linearAccelerationY = -2f,
+            angularVelocityZ = 4f,
+            angularAccelerationZ = 30f,
+            relativeTiltX = 1f,
+            relativeTiltY = 1f,
+            linearShakeMagnitude = 2f,
+            shakePulse = 1f,
+        )
+
+        repeat(20) {
+            val snapshot = world.advance(1f / 60f, vigorousShake, motionEnabled = false)
+            assertEquals(ids, snapshot.slotOrder)
+        }
+
+        val byId = world.poses().associateBy { it.id }
+        assertEquals(ids, world.currentSlotOrder())
+        ids.forEachIndexed { index, id ->
+            val ball = byId.getValue(id)
+            assertTrue(ball.velocityX == 0f && ball.velocityY == 0f && ball.angle == 0f)
+            assertTrue(abs(ball.x - ((index - 0.5f) * 100f)) < 0.01f)
+            assertTrue(abs(ball.y - DockPhysicsWorld.BALL_RADIUS_DP) < 0.01f)
+        }
+    }
+
+    @Test
     fun fixedShakeProducesVerticalSpreadAndPhysicalReorderingWithoutChangingSlotOwnership() {
         val ids = (0 until 6).map { "app$it" }
         val initial = ids.mapIndexed { index, id ->
@@ -155,7 +193,7 @@ class DockPhysicsTest {
     }
 
     @Test
-    fun shuffledAndReverseSeedsReturnEveryIdToItsOriginalSlotWithoutOverlap() {
+    fun shuffledAndReverseSeedsSettleInDistinctMagneticSlots() {
         val ids = (0 until 6).map { "app$it" }
         val seeds = listOf(
             reversedSeed(ids),
@@ -163,7 +201,7 @@ class DockPhysicsTest {
         )
         seeds.forEach { initial ->
             val world = DockPhysicsWorld(initialSeeds = initial)
-            // Even a constrained caller receives enough route height for a non-overlapping shuttle.
+            // The solver clamps a too-small height to its two-diameter floor.
             world.configure(ids, width = 300f, playHeight = 40f)
             val resting = magneticRestMotion()
             var snapshot = world.advance(0f, resting)
@@ -173,13 +211,16 @@ class DockPhysicsTest {
 
             assertTrue(snapshot.settled, "balls did not settle back to their configured anchors")
             assertTrue(snapshot.magnetActive)
-            assertEquals(ids, snapshot.slotOrder, "slot ownership must never follow physical x order")
+            val settledOrder = world.currentSlotOrder()
+            assertTrue(settledOrder != ids, "a completed shake captures the new settled order")
+            assertEquals(world.leftToRightOrder(ids), settledOrder)
             val byId = snapshot.balls.associateBy { it.id }
-            ids.forEachIndexed { index, id ->
+            ids.forEach { id ->
+                val index = settledOrder.indexOf(id)
                 val expectedX = (index - ((ids.size - 1) / 2f)) * (300f / ids.size)
                 val ball = byId.getValue(id)
-                assertTrue(abs(ball.x - expectedX) < 1.6f, "$id should return to its own x anchor")
-                assertTrue(abs(ball.y - DockPhysicsWorld.BALL_RADIUS_DP) < 1.6f, "$id should return to floor y")
+                assertTrue(abs(ball.x - expectedX) < 1.6f, "$id should return to its magnetic slot x")
+                assertTrue(abs(ball.y - DockPhysicsWorld.BALL_RADIUS_DP) < 1.6f, "$id should return to the slot floor")
             }
             for (i in snapshot.balls.indices) {
                 for (j in i + 1 until snapshot.balls.size) {
