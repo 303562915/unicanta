@@ -10128,6 +10128,15 @@ private fun PostEditorPane(
     var categorySheetOpen by remember { mutableStateOf(false) }
     var tagSheetOpen by remember { mutableStateOf(false) }
     var emojiPanelOpen by remember { mutableStateOf(false) }
+    var bodyFocused by remember { mutableStateOf(false) }
+    LaunchedEffect(composerWorkbenchState.isExpanded) {
+        if (composerWorkbenchState.isExpanded) {
+            keyboardController?.hide()
+        } else if (bodyFocused && !emojiPanelOpen) {
+            bodyFocusRequester.requestFocus()
+            keyboardController?.show()
+        }
+    }
     /**
      * 标签面板里**草稿式的选择**：确认才写回外面的 [tags]。
      *
@@ -10277,7 +10286,9 @@ private fun PostEditorPane(
                                     OutlinedTextField(
                                         value = body,
                                         onValueChange = onBodyChange,
-                                        modifier = Modifier.fillMaxWidth().fillMaxHeight().focusRequester(bodyFocusRequester),
+                                        modifier = Modifier.fillMaxWidth().fillMaxHeight()
+                                            .focusRequester(bodyFocusRequester)
+                                            .onFocusChanged { bodyFocused = it.isFocused },
                                         placeholder = {
                                             Text(
                                                 text = stringResource(Res.string.posts_editor_body_hint),
