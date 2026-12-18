@@ -2,14 +2,14 @@
   "_about": "已上榜推荐应用的最新版 APK 镜像清单：图床一份（unicanta/apps/<owner>__<repo>/latest.apk）。超过上限的条目记在 skipped 里，客户端据此显示「国内源暂不可用」。由 .github/workflows/app-mirror.yml 生成。",
   "apps": [
     {
-      "asset": "CyIME-1.16.12-arm64-v8a.apk",
+      "asset": "CyIME-1.16.13-arm64-v8a.apk",
       "name": "CyIME输入法",
       "package": "com.cyletix.cyime",
       "repo": "Cyletix/CyIME",
-      "sha256": "3085989dfe986fe4d5db075d7f99bdedeecb9ec8ec234eabf889c9cab0a435c6",
-      "size": 84773902,
-      "source": "https://github.com/Cyletix/CyIME/releases/download/1.16.12/CyIME-1.16.12-arm64-v8a.apk",
-      "tag": "1.16.12",
+      "sha256": "af99426f96f5d467ba5ea06cd52ce0781200bdaaec512fe2030dc7c46632e695",
+      "size": 77559464,
+      "source": "https://github.com/Cyletix/CyIME/releases/download/1.16.13/CyIME-1.16.13-arm64-v8a.apk",
+      "tag": "1.16.13",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/Cyletix__CyIME/latest.apk"
     },
     {
@@ -325,5 +325,5 @@
       "repo": "whyorean/AuroraStore"
     }
   ],
-  "updated_at": "2026-12-18T05:22:09Z"
+  "updated_at": "2026-12-18T12:45:16Z"
 }
