@@ -7464,6 +7464,102 @@
   "target": "com.vivo.daemonService"
  },
  {
+  "author": "橙",
+  "author_id": "26543",
+  "body": "我是卸载了ColorOS自带的天气软件，换了第三方天气软件，然后看见这个天气服务就一块卸载了，当时似乎不是用unicanta卸载的，好像系统自带的应用管理就可以卸载，并没有什么严重后果",
+  "created_at": "2026-12-18T16:17:19.187000Z",
+  "device_model": "一加 Ace 5 至尊版",
+  "id": 1797610639187378,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "ColorOS 17.0.0",
+  "target": "com.coloros.weather.service"
+ },
+ {
+  "author": "橙",
+  "author_id": "26543",
+  "body": "唯一一个破坏的功能就是锁屏小组件不能显示气温了",
+  "created_at": "2026-12-18T16:18:47.796000Z",
+  "device_model": "一加 Ace 5 至尊版",
+  "id": 1797610727796402,
+  "kind": "app",
+  "parent_id": 1797610639187378,
+  "system_name": "ColorOS 17.0.0",
+  "target": "com.coloros.weather.service"
+ },
+ {
+  "author": "奶龙",
+  "author_id": "25665",
+  "body": "保留一个小爱输入法就行了",
+  "created_at": "2026-12-18T16:36:57.750000Z",
+  "device_model": "Xiaomi 18",
+  "id": 1797611817750298,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.6",
+  "target": "com.sohu.inputmethod.sogou.xiaomi"
+ },
+ {
+  "author": "兴趣使然",
+  "author_id": "25990",
+  "body": "我没有删除这个，但是游戏里也没有弹幕通知了 怎么回事？",
+  "created_at": "2026-12-18T17:08:39.226000Z",
+  "device_model": "REDMI Turbo 5 Max",
+  "id": 1797613719226490,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.5",
+  "target": "com.xiaomi.barrage"
+ },
+ {
+  "author": "山西布政司",
+  "author_id": "16411",
+  "body": "我删了，好像没发现什么异常",
+  "created_at": "2026-12-18T17:24:49.995000Z",
+  "device_model": "Redmi K70E",
+  "id": 1797614689995884,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.305",
+  "target": "com.android.adservices.api"
+ },
+ {
+  "author": "山西布政司",
+  "author_id": "16411",
+  "body": "这可是好东西啊，人手必备❗",
+  "created_at": "2026-12-18T17:26:00.892000Z",
+  "device_model": "Redmi K70E",
+  "id": 1797614760892085,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.305",
+  "target": "com.miui.systemAdSolution"
+ },
+ {
+  "author": "半盏清茶",
+  "author_id": "15017",
+  "body": "已经卸载了，没啥影响，正常使用。",
+  "created_at": "2026-12-18T18:33:04.493000Z",
+  "device_model": "Xiaomi 17 Max",
+  "id": 1797618784493546,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.310",
+  "target": "com.miui.misound"
+ },
+ {
+  "author": "一蓑烟雨",
+  "author_id": "13507",
+  "body": "每次刷抖音时，它老是自己启动在后台运行，看着实在不顺眼，就给它卸载了，重启后，使用中没有什么影响。",
+  "created_at": "2026-12-18T18:47:03.849000Z",
+  "device_model": "REDMI K100 Pro Max",
+  "id": 1797619623849464,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.306",
+  "target": "com.miui.misound"
+ },
+ {
   "author": "ChihayaAnon",
   "author_id": "24590",
   "body": "就是搁你手机里面跑个Linux系统 不会玩的可以删掉了 会玩的去用Termux了（",
@@ -8158,6 +8254,18 @@
   "parent_id": null,
   "system_name": "MIUI 130",
   "target": "com.miui.securitycore"
+ },
+ {
+  "author": "QQQ",
+  "author_id": "",
+  "body": "删了以后互联部分不可用",
+  "created_at": "2026-12-18T14:06:17.193317Z",
+  "device_model": "Xiaomi MIX Fold 4",
+  "id": 1856,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.2",
+  "target": "com.xiaomi.mirror"
  },
  {
   "author": "开发者",
