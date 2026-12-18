@@ -497,6 +497,9 @@ fun PlanDetailScreen(
         // 请求成功就按回答画，哪怕回答是「这个方案不在了」（那是真的被删了，缓存不该一直把它画着）；
         // 只有失败时才保留缓存里那一份——一次断网不该让屏幕上写着「方案不存在」，而它刚才还在。
         if (planOk) plan = freshPlan
+        // 方案到手就先撤掉「正在读取方案…」：排行和评论（CF 评论读 503 时会回退 Supabase，很慢）
+        // 不该把整页按在加载态；页面已经拿到方案，剩下两段回来再各自更新。
+        loading = false
         // The viewer is sent with the read, not only with the tap: `liked` is a per-identity answer,
         // and without it every heart on the thread comes back empty and a like looks forgotten.
         val freshComments = repository.comments(planId, owner)
