@@ -161,8 +161,6 @@ fun MineScreen(
     onOpenAirports: () -> Unit = {},
     /** 打开澎湃 OS 版本公告与机型目录。 */
     onOpenHyperOSCatalog: () -> Unit = {},
-    /** 打开澎湃更新邮件提醒：绑定邮箱、查看已关注机型。 */
-    onOpenHyperOSNotify: () -> Unit = {},
     /** 自己设的头像直链；空串就是没设过（卡片画首字母圆，见 `UserAvatar`）。 */
     avatarUrl: String = "",
     /** 打开收藏页：方案与帖子两栏，都只在本机（见 `FavoritesScreen`）。 */
@@ -323,11 +321,6 @@ fun MineScreen(
                     glyph = FlGlyphs.appsList,
                     title = stringResource(Res.string.mine_hyperos_catalog),
                     onClick = onOpenHyperOSCatalog,
-                )
-                AppLinkGroupRow(
-                    glyph = FlGlyphs.requests,
-                    title = "澎湃更新邮件提醒",
-                    onClick = onOpenHyperOSNotify,
                     divider = false,
                 )
             }

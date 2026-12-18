@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,14 +24,20 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
@@ -81,7 +88,7 @@ private val CatalogTabs = listOf("新版本", "时间表", "新评论", "新公�
 private val AnnouncementFilters = listOf("发版公告", "小米公告", "玩转澎湃", "公众号文章")
 private val BrandFilters = listOf("收藏", "小米", "红米", "POCO")
 private val SeriesFilters = listOf("全部", "数字", "MIX", "Civi", "平板", "其他")
-private val BottomDestinations = listOf("动态", "机型")
+private val BottomDestinations = listOf("动态", "机型", "订阅")
 private const val HYPEROS_UPDATES_TAB = 1
 private const val HYPEROS_NOTICES_TAB = 3
 
@@ -90,7 +97,6 @@ fun HyperOSCatalogScreen(
     store: HyperOSCatalogStore,
     repository: PlanRepository,
     onNavigateBack: () -> Unit,
-    onOpenEmailBinding: () -> Unit,
     key: Any? = null,
 ) {
     var tab by remember { mutableIntStateOf(0) }
@@ -152,7 +158,8 @@ fun HyperOSCatalogScreen(
         if (adding && subscription.email.isBlank()) {
             subscription = updated
             ScreenCache.put(HYPEROS_SUBSCRIPTION_KEY, updated)
-            onOpenEmailBinding()
+            selectedDevice = null
+            pageMode = "订阅"
         } else {
             persistSubscription(updated)
         }
@@ -186,18 +193,27 @@ fun HyperOSCatalogScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 BottomDestinations.forEachIndexed { index, label ->
-                    val selected = (index == 0 && pageMode == "内容" && tab == HYPEROS_UPDATES_TAB) || (index == 1 && pageMode == "机型")
-                    Text(
-                        label,
-                        modifier = Modifier.clickable {
-                            when (index) {
-                                0 -> { pageMode = "内容"; tab = HYPEROS_UPDATES_TAB }
-                                else -> pageMode = "机型"
+                    val selected = (index == 0 && pageMode == "内容" && tab == HYPEROS_UPDATES_TAB) || (index == 1 && pageMode == "机型") || (index == 2 && pageMode == "订阅")
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent)
+                            .clickable {
+                                when (index) {
+                                    0 -> { pageMode = "内容"; tab = HYPEROS_UPDATES_TAB }
+                                    1 -> pageMode = "机型"
+                                    else -> pageMode = "订阅"
+                                }
                             }
-                        }.padding(horizontal = 18.dp, vertical = 5.dp),
-                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.titleSmall,
-                    )
+                            .padding(horizontal = 18.dp, vertical = 7.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            label,
+                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                    }
                 }
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
@@ -225,6 +241,14 @@ fun HyperOSCatalogScreen(
                     onOpenDetail = { selectedDevice = it },
                     repository = repository,
                     loading = loading && !loaded,
+                )
+                pageMode == "订阅" -> HyperOSEmailBindingPanel(
+                    subscription = subscription,
+                    store = store,
+                    onSubscriptionChange = { updated ->
+                        subscription = updated
+                        ScreenCache.put(HYPEROS_SUBSCRIPTION_KEY, updated)
+                    },
                 )
                 else -> CatalogContent(
                     tab = tab,
@@ -364,16 +388,18 @@ private fun HyperOSDeviceDetail(
                         Text(device.deviceName, style = MaterialTheme.typography.headlineSmall, color = Color.White)
                         Text("${device.brand} · ${device.codename}", style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.85f))
                         Text("机型数量：1", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
-                        Text(
-                            if (followed) "已关注" else "关注",
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(Color.White.copy(alpha = 0.18f))
-                                .clickable(onClick = onFollowToggle)
-                                .padding(horizontal = 14.dp, vertical = 5.dp),
-                            color = Color.White,
-                            style = MaterialTheme.typography.labelLarge,
-                        )
+                        Button(
+                            onClick = onFollowToggle,
+                            shape = RoundedCornerShape(50),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color.White,
+                                contentColor = MaterialTheme.colorScheme.primary,
+                            ),
+                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp),
+                            modifier = Modifier.height(36.dp),
+                        ) {
+                            Text(if (followed) "已关注" else "关注", style = MaterialTheme.typography.labelLarge)
+                        }
                     }
                 }
             }
@@ -477,6 +503,99 @@ private fun localDeviceImage(deviceName: String): DrawableResource? {
         "k90 max" in name -> Res.drawable.hyperos_device_k90max
         "k90" in name -> Res.drawable.hyperos_device_k90ultra
         else -> null
+    }
+}
+
+@Composable
+private fun HyperOSEmailBindingPanel(
+    subscription: HyperOSEmailSubscription,
+    store: HyperOSCatalogStore,
+    onSubscriptionChange: (HyperOSEmailSubscription) -> Unit,
+) {
+    var email by remember { mutableStateOf(subscription.email) }
+    var status by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    fun validEmail(value: String): Boolean =
+        value.contains("@") && value.substringAfter("@").contains(".")
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text("邮箱更新提醒", style = MaterialTheme.typography.headlineSmall)
+        Text(
+            "绑定邮箱后，关注的机型有新版本时会发邮件通知；没有新版本不会发送。",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 1.dp,
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    value = email,
+                    onValueChange = { email = it.trim(); status = "" },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("邮箱地址") },
+                    placeholder = { Text("name@example.com") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                )
+                Button(
+                    onClick = {
+                        val trimmed = email.trim()
+                        if (!validEmail(trimmed)) {
+                            status = "邮箱格式不正确"
+                        } else {
+                            val updated = subscription.copy(email = trimmed, enabled = true)
+                            onSubscriptionChange(updated)
+                            busy = true
+                            status = "正在保存…"
+                            scope.launch {
+                                val ok = store.saveSubscription(trimmed, updated.deviceCodenames.toList(), true)
+                                busy = false
+                                status = if (ok) "已保存，关注机型有新版本时会发邮件通知。" else "保存失败，请稍后重试。"
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(50),
+                    enabled = !busy,
+                ) { Text("保存邮箱", style = MaterialTheme.typography.titleSmall) }
+                OutlinedButton(
+                    onClick = {
+                        val trimmed = email.trim()
+                        if (!validEmail(trimmed)) {
+                            status = "邮箱格式不正确"
+                        } else {
+                            busy = true
+                            status = "正在发送测试邮件…"
+                            scope.launch {
+                                val ok = store.sendTestEmail(trimmed)
+                                busy = false
+                                status = if (ok) "测试邮件已发送，请查看收件箱。" else "测试邮件发送失败，请检查邮箱地址或稍后重试。"
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(50),
+                    enabled = !busy,
+                ) { Text("发送测试邮件", style = MaterialTheme.typography.titleSmall) }
+                if (status.isNotBlank()) {
+                    Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        Text(
+            "已关注机型：${if (subscription.deviceCodenames.isEmpty()) "暂无（在机型详情页点「关注」添加）" else subscription.deviceCodenames.joinToString("、")}",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

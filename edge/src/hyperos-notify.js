@@ -94,6 +94,23 @@ export async function hyperosSubscription(request, env = {}) {
   if (!email || email.length > 254 || !EMAIL_RE.test(email)) {
     return json({ error: "invalid_email" }, 400);
   }
+  if (payload?.test === true) {
+    try {
+      const { sendSmtpMail } = await import("./smtp.js");
+      await sendSmtpMail(env, {
+        to: email,
+        subject: "澎湃OS更新提醒 · 测试邮件",
+        text: "这是一封来自 UniCanta 的测试邮件。\r\n\r\n你的邮箱可以正常接收澎湃OS更新提醒；关注的机型有新版本时才会再发邮件。",
+      });
+      return json({ ok: true, test: true });
+    } catch (error) {
+      return json({
+        ok: false,
+        error: "test_email_failed",
+        message: String(error?.message || error).slice(0, 160),
+      }, 502);
+    }
+  }
   const rawCodenames = Array.isArray(payload?.codenames) ? payload.codenames : [];
   const codenames = [...new Set(rawCodenames.map((item) => String(item ?? "").trim().slice(0, 100)).filter(Boolean))].slice(0, 200);
   const enabled = payload?.enabled === false ? 0 : 1;

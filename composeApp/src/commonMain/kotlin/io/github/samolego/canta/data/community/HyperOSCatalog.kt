@@ -76,8 +76,22 @@ class HyperOSCatalogStore(
         val body = json.encodeToString(
             HyperOSSubscriptionRequest(email = email.trim(), codenames = codenames, enabled = enabled),
         )
+        return postSubscription(token, body)
+    }
+
+    /** 让 Worker 立刻给这个邮箱发一封测试邮件。 */
+    suspend fun sendTestEmail(email: String): Boolean {
+        val token = runCatching { identityToken() }.getOrDefault("").trim()
+        if (token.isBlank()) return false
+        val body = json.encodeToString(
+            HyperOSSubscriptionRequest(email = email.trim(), codenames = emptyList(), enabled = false, test = true),
+        )
+        return postSubscription(token, body)
+    }
+
+    private suspend fun postSubscription(token: String, body: String): Boolean {
         return runCatching {
-            withTimeoutOrNull(12_000L) {
+            withTimeoutOrNull(20_000L) {
                 val response = client.post("${baseUrl.trimEnd('/')}/api/v1/hyperos-subscription") {
                     header(HttpHeaders.Authorization, "Bearer $token")
                     header(HttpHeaders.ContentType, ContentType.Application.Json.toString())
@@ -137,4 +151,5 @@ internal data class HyperOSSubscriptionRequest(
     val email: String,
     val codenames: List<String>,
     val enabled: Boolean = true,
+    val test: Boolean = false,
 )
