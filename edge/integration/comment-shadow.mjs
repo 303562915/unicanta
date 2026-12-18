@@ -5,7 +5,8 @@
 // D1 binding, and the version/tombstone rules actually behave on a real database. This script
 // talks to a locally running Worker (`wrangler dev --local`) so those rules run against real
 // SQLite/D1 statements. D1 membership is asserted separately by the workflow through
-// `wrangler d1 execute`, because the read route is deliberately closed until readiness exists.
+// `wrangler d1 execute`; the read route serves D1 comments_visible directly (no legacy
+// Supabase-shadow readiness gate).
 //
 // Nothing here reaches Cloudflare: no account, no token, no remote database.
 
@@ -88,15 +89,15 @@ async function main() {
   const health = await fetch(`${baseUrl}/health`);
   check("health responds 200", health.status === 200, health.status);
 
-  // The read route must stay closed until a reconciler writes readiness metadata.
-  const closed = await fetch(`${baseUrl}/api/v1/comments?kind=plan&target=42`);
-  const closedBody = await closed.json().catch(() => ({}));
-  check("read route is 503 before readiness exists", closed.status === 503, closed.status);
-  check("read route reports not_ready", closedBody.error === "not_ready", JSON.stringify(closedBody));
+  // D1 是评论的写入权威：读口不依赖旧的就绪元数据，空库直接答 200 + 空列表。
+  const before = await fetch(`${baseUrl}/api/v1/comments?kind=plan&target=42`);
+  const beforeBody = await before.json().catch(() => ({}));
+  check("read route answers 200 without legacy readiness metadata", before.status === 200, before.status);
+  check("empty D1 answers an empty page", Array.isArray(beforeBody.items) && beforeBody.items.length === 0, JSON.stringify(beforeBody));
   check(
     "read route is private and uncached",
-    closed.headers.get("Cache-Control") === "private, no-store",
-    closed.headers.get("Cache-Control"),
+    before.headers.get("Cache-Control") === "private, no-store",
+    before.headers.get("Cache-Control"),
   );
 
   // No secret, short secret, wrong secret: all must be rejected before any D1 work.
