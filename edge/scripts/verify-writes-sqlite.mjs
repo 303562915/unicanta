@@ -478,6 +478,10 @@ async function main() {
     check("plan-submits 落库", submit.status === 200 && planId !== null, `id=${planId}`);
     const planVisible = planId ? db.rawAll("select id from plans_visible where id = ?", planId) : [];
     check("plans_visible 能查到本机提交的方案", planVisible.length === 1);
+    const seqAfter = db.rawOne("select next_value from plan_id_seq where singleton = 1");
+    check("新方案取短号并推进 plan_id_seq（0077）",
+      planId !== null && planId.length <= 8 && Number(seqAfter?.next_value) === Number(planId) + 1,
+      `id=${planId} next=${seqAfter?.next_value}`);
     const replay = await send(env, "/api/v1/plan-submits", { method: "POST", token: TOKEN, body: { p_plan: planBody, p_nonce: nonce } });
     check("重放 nonce 被拒", replay.status >= 400 || replay.json === null, `status=${replay.status}`);
 

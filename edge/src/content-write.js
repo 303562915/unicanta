@@ -207,6 +207,8 @@ const NONCE_CONSUME_SQL = `
 `;
 
 const PLAN_OWNER_SQL = `SELECT owner FROM plans WHERE id = ?`;
+// 0077：新建方案取短号（单条 UPDATE ... RETURNING，D1 上原子）。
+const PLAN_ID_NEXT_SQL = `UPDATE plan_id_seq SET next_value = next_value + 1 WHERE singleton = 1 RETURNING next_value - 1 AS id`;
 // 0076：上传没带营销名时按零售编号补名（model 存小写，绑定前也转小写）。
 const DEVICE_NAME_SQL = `SELECT market_name FROM device_names WHERE model = ? LIMIT 1`;
 // 更新投影里的旧方案（只在 `plans_snapshot` 里有行）时：读并集视图的当前行，合并成覆盖写进
@@ -408,6 +410,21 @@ async function firstOrNull(env, sql, params) {
 function newLocalId(now = Date.now()) {
   const random = crypto.getRandomValues(new Uint32Array(1))[0] % 1000;
   return String(now * 1000 + random);
+}
+
+/**
+ * 新建方案取号：优先 plan_id_seq 的顺序短号（0077）；序列表还没迁上来（旧库 / 测试替身）时回退
+ * 16 位的 newLocalId，不让缺表把上传挂掉。
+ */
+async function nextPlanId(env, now) {
+  try {
+    const row = await env.DB.prepare(PLAN_ID_NEXT_SQL).first();
+    const id = Number(row?.id);
+    if (Number.isSafeInteger(id) && id > 0) return String(id);
+  } catch {
+    // 表还没迁上来：退回本机时间号。
+  }
+  return newLocalId(now);
 }
 
 /**
@@ -1027,7 +1044,7 @@ async function submitPlan(env, identity, parsed, request, now) {
 
   // 不带 `p_id` = 新建一条。同一个机型 / 系统版本可以有多套方案（上传时由用户选择新建还是更新）。
   for (let attempt = 0; attempt < ID_ATTEMPTS; attempt += 1) {
-    const id = newLocalId(now);
+    const id = await nextPlanId(env, now);
     try {
       const result = await env.DB.prepare(PLAN_INSERT_SQL).bind(
         id, parsed.brand ?? "unknown", parsed.model ?? "unknown",

@@ -41,6 +41,7 @@ class FakeD1 {
     this.planVotes = new Map();
     this.planComments = new Map();
     this.deviceNames = new Map(); // 0076：小写 model -> 营销名
+    this.planSeq = null; // 0077：非 null 时模拟 plan_id_seq 的下一个可分配短号
   }
 
   prepare(sql) {
@@ -308,6 +309,12 @@ class FakeD1 {
     }
 
     // ------------------------------------------------ 方案
+    if (sql.includes("UPDATE plan_id_seq")) {
+      if (this.planSeq === null) return { rows: [], changes: 0 };
+      const id = this.planSeq;
+      this.planSeq += 1;
+      return { rows: [{ id }], changes: 1 };
+    }
     if (sql.includes("FROM device_names")) {
       const name = this.deviceNames.get(String(args[0] ?? "").trim().toLowerCase());
       return { rows: name ? [{ market_name: name }] : [], changes: 0 };
@@ -980,6 +987,23 @@ describe("content write — 上传方案", () => {
 
     const id = await response.text();
     expect(db.plans.get(id).market_name).toBe("");
+  });
+
+  it("allocates short plan ids from plan_id_seq when the sequence exists (0077)", async () => {
+    const db = new FakeD1();
+    db.planSeq = 1301;
+
+    const first = await call(db, PLANS, { body: planBody({ plan: { title: "短号一", rom_build: "16.0.1" } }) });
+    const firstId = await first.text();
+    const second = await call(db, PLANS, { body: planBody({ plan: { title: "短号二", rom_build: "16.0.2" } }) });
+    const secondId = await second.text();
+
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    expect(firstId).toBe("1301");
+    expect(secondId).toBe("1302");
+    expect(db.plans.has("1301")).toBe(true);
+    expect(db.plans.has("1302")).toBe(true);
   });
 });
 
