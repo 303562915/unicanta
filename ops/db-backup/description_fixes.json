@@ -720,6 +720,18 @@
   "pkg": "com.coloros.lockassistant"
  },
  {
+  "agrees": 0,
+  "applied": false,
+  "author": "摩托罗拉moto X30Pro MYUI 7.0",
+  "author_id": "21833",
+  "body": "com.motorola.hiddenmenuapp \n \n显示名称：HiddenMenu（摩托罗拉原厂工程/诊断菜单程序，CQATest对应的主包）\n​\n类型：摩托罗拉原厂签名系统诊断App（工厂维修、硬件检测工具）\n​\n作用\n就是大家所说的 CQATest，拨号输入暗码  *#*#2486#*#*  唤起工程测试菜单\n✅ 功能：检测屏幕、触摸、传感器、喇叭、麦克风、相机、蓝牙、WiFi等硬件，维修人员、出厂质检用来判断硬件好坏\n✅ 普通用户日常不会主动打开，无桌面图标，只能通过拨号代码调出\n​\n风险等级：低\n​\n基础通话、网络、App日常运行完全不受影响；平时不启动的时候不会耗电占用资源\n​\n冻结后果：工程菜单CQATest直接打不开，硬件自检功能失效；如果你不需要硬件检测，日常使用无感",
+  "created_at": "2026-12-17T22:35:25.368000Z",
+  "disagrees": 0,
+  "id": 1797546925368662,
+  "note": "",
+  "pkg": "com.motorola.hiddenmenuapp"
+ },
+ {
   "agrees": 1,
   "applied": false,
   "author": "老虎哥",

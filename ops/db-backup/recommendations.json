@@ -30,7 +30,7 @@
   "url": "https://github.com/LSPosed/LSPosed"
  },
  {
-  "agree": 26,
+  "agree": 27,
   "applied": false,
   "author": "开发者",
   "author_id": "official",
@@ -120,7 +120,7 @@
   "url": "https://github.com/termux/termux-app"
  },
  {
-  "agree": 29,
+  "agree": 30,
   "applied": false,
   "author": "开发者",
   "author_id": "official",
@@ -165,7 +165,7 @@
   "url": "https://github.com/rddmwmddr/android-ad-cleaner"
  },
  {
-  "agree": 2,
+  "agree": 3,
   "applied": false,
   "author": "菜豪貓貓",
   "author_id": "24955",
@@ -270,7 +270,7 @@
   "url": "https://github.com/localsend/localsend"
  },
  {
-  "agree": 22,
+  "agree": 23,
   "applied": false,
   "author": "开发者",
   "author_id": "official",
@@ -330,7 +330,7 @@
   "url": "https://github.com/troikoss/Pensum"
  },
  {
-  "agree": 5,
+  "agree": 6,
   "applied": false,
   "author": "#12149",
   "author_id": "12149",
@@ -390,13 +390,13 @@
   "url": "https://github.com/NeoApplications/Neo-Store"
  },
  {
-  "agree": 10,
+  "agree": 11,
   "applied": false,
   "author": "阿方",
   "author_id": "10543",
   "category": "privacy",
   "created_at": "2026-11-27T04:18:43.946806Z",
-  "disagree": 1,
+  "disagree": 2,
   "icon": "https://303562915.github.io/unicanta/icons/gkd.png",
   "id": 30,
   "license": "",
@@ -420,7 +420,7 @@
   "url": "https://github.com/Cyletix/CyIME"
  },
  {
-  "agree": 8,
+  "agree": 10,
   "applied": false,
   "author": "Algernon",
   "author_id": "14979",
@@ -540,7 +540,7 @@
   "url": "https://github.com/TrackerControl/tracker-control-android"
  },
  {
-  "agree": 34,
+  "agree": 36,
   "applied": false,
   "author": "开发者",
   "author_id": "10003",
@@ -615,7 +615,7 @@
   "url": "https://github.com/303562915/unicanta"
  },
  {
-  "agree": 14,
+  "agree": 16,
   "applied": false,
   "author": "Algernon",
   "author_id": "14979",
@@ -630,7 +630,7 @@
   "url": "https://github.com/thejaustin/ShizukuPlus"
  },
  {
-  "agree": 15,
+  "agree": 16,
   "applied": false,
   "author": "muzu",
   "author_id": "17228",
@@ -675,7 +675,7 @@
   "url": "https://github.com/NLick47/hakimi"
  },
  {
-  "agree": 23,
+  "agree": 25,
   "applied": false,
   "author": "muzu",
   "author_id": "17228",
@@ -735,13 +735,13 @@
   "url": "https://github.com/Cyletix/CyIME"
  },
  {
-  "agree": 6,
+  "agree": 7,
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
   "category": "connect",
   "created_at": "2026-12-01T07:55:53.820903Z",
-  "disagree": 0,
+  "disagree": 1,
   "icon": "https://303562915.github.io/unicanta/icons/breezy-weather.png",
   "id": 51,
   "license": "",
@@ -780,7 +780,7 @@
   "url": "https://github.com/303562915/v3ray"
  },
  {
-  "agree": 13,
+  "agree": 14,
   "applied": false,
   "author": "kk",
   "author_id": "14458",

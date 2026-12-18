@@ -6158,18 +6158,6 @@
  {
   "author": "elias",
   "author_id": "10003",
-  "body": "测试",
-  "created_at": "2026-12-16T02:18:13.107000Z",
-  "device_model": "Redmi K70",
-  "id": 1797387493107089,
-  "kind": "plan",
-  "parent_id": null,
-  "system_name": "HyperOS 4.0.2",
-  "target": "428"
- },
- {
-  "author": "elias",
-  "author_id": "10003",
   "body": "测",
   "created_at": "2026-12-16T02:18:42.419000Z",
   "device_model": "Redmi K70",
@@ -7213,7 +7201,7 @@
  },
  {
   "author": "ipnpn",
-  "author_id": "140292143392238",
+  "author_id": "25304",
   "body": "删了以后苹果耳机就不能在软件层面细调调降噪模式等功能了，正常使用可以的",
   "created_at": "2026-12-17T13:40:26.203000Z",
   "device_model": "REDMI K90",
@@ -7740,6 +7728,54 @@
   "target": "com.xiaomi.market"
  },
  {
+  "author": "systemhelper",
+  "author_id": "",
+  "body": "冬天删了打游戏会特别舒服，天气热了再装回去",
+  "created_at": "2026-12-17T12:14:25.337559Z",
+  "device_model": "Xiaomi 14",
+  "id": 1836,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.2",
+  "target": "com.xiaomi.joyose"
+ },
+ {
+  "author": "景德镇倒影的菲菲",
+  "author_id": "",
+  "body": "我系统是miui13，删完没卡米和发热，至于异常掉电，没总软件实测不知道",
+  "created_at": "2026-12-17T12:22:24.486334Z",
+  "device_model": "Redmi Note 11T Pro",
+  "id": 1837,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "MIUI 130",
+  "target": "com.miui.analytics"
+ },
+ {
+  "author": "春",
+  "author_id": "",
+  "body": "很好用，不限速，最低12.83一个月，很实惠，用了很久很稳定",
+  "created_at": "2026-12-17T13:29:23.695550Z",
+  "device_model": "荣耀Magic8 Pro",
+  "id": 1838,
+  "kind": "airport",
+  "parent_id": null,
+  "system_name": "MagicOS 11.0.0",
+  "target": "11"
+ },
+ {
+  "author": "山西布政司",
+  "author_id": "",
+  "body": "不确定不敢动",
+  "created_at": "2026-12-17T19:33:19.773073Z",
+  "device_model": "Redmi K70E",
+  "id": 1839,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.305",
+  "target": "com.miui.wmsvc"
+ },
+ {
   "author": "#11052",
   "author_id": "11052",
   "body": "删除会导致负一屏失效的，小部件只能查看不能点击。",
@@ -7750,6 +7786,30 @@
   "parent_id": null,
   "system_name": "HyperOS 4",
   "target": "com.android.quicksearchbox"
+ },
+ {
+  "author": "猴子不会翻跟斗",
+  "author_id": "",
+  "body": "如果用小爱，不要删除！！！功耗很大！",
+  "created_at": "2026-12-17T20:00:44.356730Z",
+  "device_model": "Xiaomi 15",
+  "id": 1840,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.5",
+  "target": "com.xiaomi.aicr"
+ },
+ {
+  "author": "我纸有你",
+  "author_id": "",
+  "body": "c17的截屏依赖，删除系统无法截屏",
+  "created_at": "2026-12-18T00:02:57.988706Z",
+  "device_model": "一加 13T",
+  "id": 1841,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "ColorOS 17.0.0",
+  "target": "com.oplus.customize.coreapp"
  },
  {
   "author": "开发者",
