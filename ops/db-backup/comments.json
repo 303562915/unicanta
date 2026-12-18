@@ -7800,6 +7800,18 @@
   "target": "com.xiaomi.aicr"
  },
  {
+  "author": "我纸有你",
+  "author_id": "",
+  "body": "c17的截屏依赖，删除系统无法截屏",
+  "created_at": "2026-12-18T00:02:57.988706Z",
+  "device_model": "一加 13T",
+  "id": 1841,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "ColorOS 17.0.0",
+  "target": "com.oplus.customize.coreapp"
+ },
+ {
   "author": "开发者",
   "author_id": "10003",
   "body": "阿里嘎多",

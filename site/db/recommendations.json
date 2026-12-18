@@ -525,7 +525,7 @@
   "url": "https://github.com/ImranR98/Obtainium"
  },
  {
-  "agrees": 29,
+  "agrees": 30,
   "applied": false,
   "author": "开发者",
   "author_id": "official",
@@ -587,21 +587,6 @@
  {
   "agrees": 16,
   "applied": false,
-  "author": "muzu",
-  "author_id": "17228",
-  "category": "video",
-  "created_at": "2026-11-30T06:56:03.574290Z",
-  "disagrees": 0,
-  "icon": "https://303562915.github.io/unicanta/icons/bilipai.png",
-  "id": 45,
-  "license": "",
-  "name": "BiliPai",
-  "summary": "原生、纯净、可扩展 —— 重新定义你的 B 站体验",
-  "url": "https://github.com/jay3-yy/BiliPai"
- },
- {
-  "agrees": 15,
-  "applied": false,
   "author": "Algernon",
   "author_id": "14979",
   "category": "system",
@@ -613,6 +598,21 @@
   "name": "Shizuku+",
   "summary": "Android17+建议下载标记为：🚀 This is a major release. 的预发布版本。\n\nShizukuPlus (Shizuku+) 是 Shizuku 的增强版，构建于 thedjchi/Shizuku 之上，带来易用性改进、向后移植的优化，以及独占的 Plus API。",
   "url": "https://github.com/thejaustin/ShizukuPlus"
+ },
+ {
+  "agrees": 16,
+  "applied": false,
+  "author": "muzu",
+  "author_id": "17228",
+  "category": "video",
+  "created_at": "2026-11-30T06:56:03.574290Z",
+  "disagrees": 0,
+  "icon": "https://303562915.github.io/unicanta/icons/bilipai.png",
+  "id": 45,
+  "license": "",
+  "name": "BiliPai",
+  "summary": "原生、纯净、可扩展 —— 重新定义你的 B 站体验",
+  "url": "https://github.com/jay3-yy/BiliPai"
  },
  {
   "agrees": 15,
@@ -660,7 +660,7 @@
   "url": "https://github.com/wxxsfxyzm/InstallerX-Revived"
  },
  {
-  "agrees": 10,
+  "agrees": 11,
   "applied": false,
   "author": "阿方",
   "author_id": "10543",
@@ -677,21 +677,6 @@
  {
   "agrees": 10,
   "applied": false,
-  "author": "陈琛琛",
-  "author_id": "17704",
-  "category": "vpn",
-  "created_at": "2026-12-01T03:01:47.977059Z",
-  "disagrees": 2,
-  "icon": "https://303562915.github.io/unicanta/icons/sukisu-nova.png",
-  "id": 49,
-  "license": "GPL-3.0",
-  "name": "SukiSU Nova",
-  "summary": "相较于原版KernelSU，这个分支内置了Zygisk，更清晰的root授权列表，SukiSU Nova 额外增加了 KPM 内核模块、内置 susfs 隐藏工具及更丰富的主题定制",
-  "url": "https://github.com/SukiSU-Nova/SukiSU-Nova"
- },
- {
-  "agrees": 9,
-  "applied": false,
   "author": "Algernon",
   "author_id": "14979",
   "category": "dev",
@@ -703,6 +688,21 @@
   "name": "Sky ADB",
   "summary": "Android 上的 adb 助手，可以很方便的管理安卓手机、平板、电视和盒子。支持AI控制。\n(替代甲壳虫ADB)",
   "url": "https://github.com/sky22333/skyadb"
+ },
+ {
+  "agrees": 10,
+  "applied": false,
+  "author": "陈琛琛",
+  "author_id": "17704",
+  "category": "vpn",
+  "created_at": "2026-12-01T03:01:47.977059Z",
+  "disagrees": 2,
+  "icon": "https://303562915.github.io/unicanta/icons/sukisu-nova.png",
+  "id": 49,
+  "license": "GPL-3.0",
+  "name": "SukiSU Nova",
+  "summary": "相较于原版KernelSU，这个分支内置了Zygisk，更清晰的root授权列表，SukiSU Nova 额外增加了 KPM 内核模块、内置 susfs 隐藏工具及更丰富的主题定制",
+  "url": "https://github.com/SukiSU-Nova/SukiSU-Nova"
  },
  {
   "agrees": 8,
@@ -825,6 +825,21 @@
   "url": "https://github.com/NLick47/hakimi"
  },
  {
+  "agrees": 3,
+  "applied": false,
+  "author": "菜豪貓貓",
+  "author_id": "24955",
+  "category": "tools",
+  "created_at": "2026-12-17T08:45:34.116000Z",
+  "disagrees": 0,
+  "icon": "https://303562915.github.io/unicanta/icons/piliplus.png",
+  "id": 1797497134116496,
+  "license": "",
+  "name": "PiliPlus",
+  "summary": "第三方Bilibili客户端",
+  "url": "https://github.com/bggRGjQaUbCoE/PiliPlus"
+ },
+ {
   "agrees": 2,
   "applied": false,
   "author": "基米氖",
@@ -853,21 +868,6 @@
   "name": "MineAPP",
   "summary": "本机一键完成归档冻结、后台限制、性能调优与 AOT 预编译",
   "url": "https://github.com/henry-97/MineApp"
- },
- {
-  "agrees": 2,
-  "applied": false,
-  "author": "菜豪貓貓",
-  "author_id": "24955",
-  "category": "tools",
-  "created_at": "2026-12-17T08:45:34.116000Z",
-  "disagrees": 0,
-  "icon": "https://303562915.github.io/unicanta/icons/piliplus.png",
-  "id": 1797497134116496,
-  "license": "",
-  "name": "PiliPlus",
-  "summary": "第三方Bilibili客户端",
-  "url": "https://github.com/bggRGjQaUbCoE/PiliPlus"
  },
  {
   "agrees": 1,
