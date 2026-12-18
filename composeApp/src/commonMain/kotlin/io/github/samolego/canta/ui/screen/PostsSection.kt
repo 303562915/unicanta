@@ -1476,7 +1476,7 @@ internal fun PostsScreen(
     positions: PostPositionStore? = null,
     loadPlans: (suspend () -> List<CommunityPlan>)? = null,
     /** 卡片插入器使用的机场目录；null 时卡片选择器只显示方案和软件。 */
-    loadAirports: (suspend () -> List<CommunityAirport>)? = null,
+    loadAirports: (suspend () -> List<CommunityAirport>?)? = null,
     /**
      * 周榜的数据层：卡片上那前三名与「抓取于…」都读它盘上那一份，不发请求（见 [WeeklyRankRepository]）。
      * null 时卡片不画。
@@ -1664,9 +1664,27 @@ internal fun PostsScreen(
     LaunchedEffect(cardPickerOpen) {
         if (!cardPickerOpen) return@LaunchedEffect
         cardLoading = true
-        val plans = runCatching { loadPlans?.invoke() }.getOrNull().orEmpty()
-        val apps = runCatching { Recommendations.bundled().apps }.getOrNull().orEmpty()
-        val airports = runCatching { loadAirports?.invoke() }.getOrNull().orEmpty()
+        val plans = try {
+            loadPlans?.invoke().orEmpty()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            emptyList()
+        }
+        val apps = try {
+            Recommendations.bundled().apps
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            emptyList()
+        }
+        val airports = try {
+            loadAirports?.invoke().orEmpty()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            emptyList()
+        }
         cardChoices = buildList {
             plans.forEach { plan ->
                 add(
