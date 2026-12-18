@@ -526,7 +526,7 @@ internal class DockPhysicsWorld(
     companion object {
         const val BALL_RADIUS_DP = 18f
         const val DEFAULT_PLAY_HEIGHT_DP = 76f
-        const val MIN_PLAY_HEIGHT_DP = BALL_RADIUS_DP * 2f + ROUTE_CLEARANCE + BALL_RADIUS_DP * 2f
+        const val MIN_PLAY_HEIGHT_DP = BALL_RADIUS_DP * 4f + 4f
         private const val FIXED_STEP = 1f / 240f
         private const val FIXED_STEP_SECONDS = 1.0 / 240.0
         private const val TIME_EPSILON = 1e-9
