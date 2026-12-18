@@ -1064,3 +1064,13 @@ select public.ban_status('<token>', '<device_key>');
 - 是否存在未解决的问题。
 
 **最终目标：持续增加功能，而不是每次更新都牺牲之前已经完成的功能。**
+
+---
+
+## 19. 澎湃 OS 更新监控与邮件提醒
+
+- 监控地址（澎湃版本列表，Cron 直接 GET 即可）：`https://unicanta-edge.pages.dev/api/v1/hyperos-catalog?type=releases`
+- 机型目录（含 codename）：`https://unicanta-edge.pages.dev/api/v1/hyperos-catalog?type=devices`
+- 机型图片：Hub 按 codename 提供 `https://api.miuier.com/images/<codename>.png`（封面/详情优先用这个）；`site/db/device_images.json` 与本地裁图只作兜底。
+- 邮件提醒：Worker 的 5 分钟定时任务在刷新目录后检查关注机型，有新版本才通过 QQ 邮箱 SMTP（`smtp.qq.com:465`）发邮件；SMTP 凭据只存 GitHub secrets（`FOXMAIL_USER` / `FOXMAIL_AUTH_CODE`）并同步为 Worker secret，绝不写进仓库或日志。
+- 订阅数据表：`hyperos_subscriptions`（迁移 `edge/migrations/0076_hyperos_notifications.sql`），接口 `GET/POST /api/v1/hyperos-subscription`（按客户端身份 token 归属，Header `Authorization: Bearer <token>`）。

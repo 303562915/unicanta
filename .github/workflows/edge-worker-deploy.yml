@@ -56,10 +56,15 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CLOUDFLARE_D1_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || 'b26f72da84a182f2702ae1e1b175c467' }}
+          FOXMAIL_USER: ${{ secrets.FOXMAIL_USER }}
+          FOXMAIL_AUTH_CODE: ${{ secrets.FOXMAIL_AUTH_CODE }}
         run: |
           if [ "${{ inputs.dry_run }}" = "true" ]; then
             npx wrangler deploy --dry-run
           else
+            # 澎湃更新邮件提醒：QQ 邮箱 SMTP 账号与授权码只存在 Worker secret，不进仓库。
+            printf '%s' "$FOXMAIL_USER" | npx wrangler secret put FOXMAIL_USER
+            printf '%s' "$FOXMAIL_AUTH_CODE" | npx wrangler secret put FOXMAIL_AUTH_CODE
             npx wrangler deploy
           fi
 

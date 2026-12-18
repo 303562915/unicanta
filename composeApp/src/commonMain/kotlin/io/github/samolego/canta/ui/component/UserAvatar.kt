@@ -319,12 +319,16 @@ internal object AvatarLoader {
      */
     private const val IMAGE_BED_HOST = "cloudflare-imgbed-erh.pages.dev"
 
+    /** Hub 机型渲染图的源站（`https://api.miuier.com/images/<codename>.png`）。 */
+    private const val HUB_IMAGE_HOST = "api.miuier.com"
+
     /** [url] 是不是我们自己那台图床上的地址。 */
     private fun isOwnImageBed(url: String): Boolean {
         val rest = url.trim().removePrefix("https://").removePrefix("http://")
         val host = rest.substringBefore('/').substringBefore('?')
         return host.equals(IMAGE_BED_HOST, ignoreCase = true) ||
-            host.equals("www.$IMAGE_BED_HOST", ignoreCase = true)
+            host.equals("www.$IMAGE_BED_HOST", ignoreCase = true) ||
+            host.equals(HUB_IMAGE_HOST, ignoreCase = true)
     }
 
     /** 说清楚是谁在要这张图；图床不挑，但请求里有个像样的 UA 总比拼一个空串好查。 */

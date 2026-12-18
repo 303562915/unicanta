@@ -158,6 +158,7 @@ import io.github.samolego.canta.ui.screen.AirportDetailScreen
 import io.github.samolego.canta.ui.screen.AirportHubScreen
 import io.github.samolego.canta.ui.screen.BatteryHealthScreen
 import io.github.samolego.canta.ui.screen.HyperOSCatalogScreen
+import io.github.samolego.canta.ui.screen.HyperOSNotifyScreen
 import io.github.samolego.canta.ui.screen.AirportTabState
 import io.github.samolego.canta.ui.screen.AppDetailScreen
 import io.github.samolego.canta.ui.screen.AudioWhitelistScreen
@@ -470,7 +471,9 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
     val sharedPlanStore = remember {
         SharedPlanStore(CommunityRpc(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) }))
     }
-    val hyperOSCatalogStore = remember { HyperOSCatalogStore(deps.httpClient) }
+    val hyperOSCatalogStore = remember {
+        HyperOSCatalogStore(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) })
+    }
     // 电池健康：解析结果上传与历史记录，走边缘 `/api/v1/battery-reports`，身份是同一个 token。
     val batteryHealthStore = remember {
         BatteryHealthStore(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) })
@@ -2447,6 +2450,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onOpenHyperOSCatalog = {
                         navController.navigate(Screen.HyperOSCatalog.route) { launchSingleTop = true }
                     },
+                    onOpenHyperOSNotify = {
+                        navController.navigate(Screen.HyperOSNotify.route) { launchSingleTop = true }
+                    },
                     onOpenTelemetryGuide = {
                         if (!platform.openTelemetryCleaner()) navController.navigate(Screen.TelemetryGuide.route)
                     },
@@ -2477,6 +2483,15 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 HyperOSCatalogScreen(
                     store = hyperOSCatalogStore,
                     repository = communityRepository,
+                    onNavigateBack = { navController.navigateUp() },
+                    onOpenEmailBinding = {
+                        navController.navigate(Screen.HyperOSNotify.route) { launchSingleTop = true }
+                    },
+                )
+            }
+            backPreviewComposable(route = Screen.HyperOSNotify.route) {
+                HyperOSNotifyScreen(
+                    store = hyperOSCatalogStore,
                     onNavigateBack = { navController.navigateUp() },
                 )
             }

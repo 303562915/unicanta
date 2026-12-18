@@ -2,7 +2,10 @@ package io.github.samolego.canta.data.community
 
 import kotlinx.serialization.Serializable
 
-/** Local notification preferences; this build does not register or email them to a server. */
+/** ScreenCache key：邮箱 + 关注机型（本机持久化，也是发给服务端的同一份偏好）。 */
+const val HYPEROS_SUBSCRIPTION_KEY = "hyperos.email_subscription"
+
+/** 本机与 Worker 共用的更新提醒偏好。 */
 @Serializable
 data class HyperOSEmailSubscription(
     val email: String = "",

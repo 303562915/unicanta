@@ -119,6 +119,9 @@ sealed class Screen(val route: String) {
     /** 澎湃 OS 版本公告与设备/代号目录，数据由 Cloudflare D1 定期同步。 */
     data object HyperOSCatalog : Screen("hyperos-catalog")
 
+    /** 澎湃更新邮件提醒：绑定邮箱与管理已关注机型。 */
+    data object HyperOSNotify : Screen("hyperos-notify")
+
     /**
      * 一个推荐条目的整页：图标、作者、许可证、介绍、这台手机还装着的那些被替换的包，以及下面
      * 那条能回话的评论线程。

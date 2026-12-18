@@ -3,13 +3,26 @@ package io.github.samolego.canta.data.community
 import io.github.samolego.canta.data.cache.ScreenCache
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.isSuccess
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+
+/** Hub 的机型渲染图：按 codename 直接拼 `https://api.miuier.com/images/<codename>.png`。 */
+const val HYPEROS_HUB_IMAGE_BASE_URL = "https://api.miuier.com/images"
+
+fun hyperOSDeviceImageUrl(codename: String): String =
+    "$HYPEROS_HUB_IMAGE_BASE_URL/${codename.trim()}.png"
 
 @Serializable
 data class HyperOSReleaseDevice(
@@ -49,7 +62,36 @@ data class HyperOSDevice(
 class HyperOSCatalogStore(
     private val client: HttpClient,
     private val baseUrl: String = EDGE_API_BASE_URL,
+    private val identityToken: suspend () -> String = { "" },
 ) {
+    private val json = Json { ignoreUnknownKeys = true }
+
+    /**
+     * 保存「邮箱 + 关注机型」到边缘 Worker（`/api/v1/hyperos-subscription`，按身份 token 归属）。
+     * 失败返回 false，页面只提示保存失败，不影响本机偏好。
+     */
+    suspend fun saveSubscription(email: String, codenames: List<String>, enabled: Boolean = true): Boolean {
+        val token = runCatching { identityToken() }.getOrDefault("").trim()
+        if (token.isBlank()) return false
+        val body = json.encodeToString(
+            HyperOSSubscriptionRequest(email = email.trim(), codenames = codenames, enabled = enabled),
+        )
+        return runCatching {
+            withTimeoutOrNull(12_000L) {
+                val response = client.post("${baseUrl.trimEnd('/')}/api/v1/hyperos-subscription") {
+                    header(HttpHeaders.Authorization, "Bearer $token")
+                    header(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+                    setBody(body)
+                }
+                if (response.status.isSuccess()) {
+                    true
+                } else {
+                    null
+                }
+            }
+        }.getOrNull() ?: false
+    }
+
     suspend fun releases(): List<HyperOSRelease>? {
         val cached = ScreenCache.get<List<HyperOSRelease>>("hyperos.releases")
         val fetched: List<HyperOSRelease>? = runCatching {
@@ -89,3 +131,10 @@ class HyperOSCatalogStore(
         return root["items"]?.jsonArray?.toString() ?: "[]"
     }
 }
+
+@Serializable
+internal data class HyperOSSubscriptionRequest(
+    val email: String,
+    val codenames: List<String>,
+    val enabled: Boolean = true,
+)
