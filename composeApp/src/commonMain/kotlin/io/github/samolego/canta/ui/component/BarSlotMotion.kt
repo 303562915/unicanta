@@ -2,73 +2,105 @@ package io.github.samolego.canta.ui.component
 
 import androidx.compose.runtime.Composable
 import kotlin.math.abs
+import kotlin.math.sqrt
 
-/** Latest sensor sample, kept outside Compose state so SENSOR_DELAY_GAME does not recompose the UI. */
+/** Latest sensor values live outside Compose snapshot state; only physics poses are frame state. */
 internal class BarSlotMotionState {
-    @Volatile
-    var tiltX: Float = 0f
-        private set
-
-    @Volatile
-    var tiltY: Float = 0f
-        private set
-
-    @Volatile
-    var shakePulse: Float = 0f
-        private set
-
-    @Volatile
-    var shakeAccelerationX: Float = 0f
-        private set
-
-    @Volatile
-    var shakeAccelerationY: Float = 0f
-        private set
-
-    @Volatile
-    var shakeAccelerationZ: Float = 0f
-        private set
-
-    @Volatile
-    var shakeMagnitude: Float = 0f
-        private set
-
-    @Volatile
-    var shakeVersion: Int = 0
-        private set
+    @Volatile private var gravityX = 0f
+    @Volatile private var gravityY = 0f
+    @Volatile private var linearX = 0f
+    @Volatile private var linearY = 0f
+    @Volatile private var angularVelocityZ = 0f
+    @Volatile private var angularAccelerationZ = 0f
+    @Volatile private var relativeTiltX = 0f
+    @Volatile private var relativeTiltY = 0f
+    @Volatile private var shakePulse = 0f
+    @Volatile private var shakeMagnitude = 0f
 
     private var previousShake = 0f
-    private var notifiedTiltX = 0f
-    private var notifiedTiltY = 0f
+    private var notifiedGravityX = 0f
+    private var notifiedGravityY = 0f
 
-    /** Updates the latest sample and returns true only when the sleeping physics loop should wake. */
-    fun update(x: Float, y: Float, shakeX: Float, shakeY: Float, shakeZ: Float, shake: Float): Boolean {
-        tiltX = x
-        tiltY = y
-        val significantTilt = abs(x - notifiedTiltX) >= 0.025f || abs(y - notifiedTiltY) >= 0.025f
-        if (significantTilt) {
-            notifiedTiltX = x
-            notifiedTiltY = y
+    /** Gravity and linear acceleration are normalized to g in the tray frame (x right, y up). */
+    fun updateAcceleration(
+        gravityX: Float,
+        gravityY: Float,
+        linearX: Float,
+        linearY: Float,
+        linearZ: Float,
+        relativeTiltX: Float,
+        relativeTiltY: Float,
+    ): Boolean {
+        this.gravityX = gravityX
+        this.gravityY = gravityY
+        this.linearX = linearX
+        this.linearY = linearY
+        this.relativeTiltX = relativeTiltX
+        this.relativeTiltY = relativeTiltY
+
+        val magnitude = sqrt(linearX * linearX + linearY * linearY + linearZ * linearZ)
+        shakeMagnitude = magnitude
+        val significantGravity = abs(gravityX - notifiedGravityX) >= 0.02f ||
+            abs(gravityY - notifiedGravityY) >= 0.02f
+        if (significantGravity) {
+            notifiedGravityX = gravityX
+            notifiedGravityY = gravityY
         }
-        val shakeMagnitude = kotlin.math.sqrt(shakeX * shakeX + shakeY * shakeY + shakeZ * shakeZ)
-        this.shakeMagnitude = shakeMagnitude
-        shakeAccelerationX = shakeX
-        shakeAccelerationY = shakeY
-        shakeAccelerationZ = shakeZ
-        val crossedShakeThreshold = shake > 0.24f && previousShake <= 0.24f
-        if (crossedShakeThreshold) {
-            shakePulse = maxOf(shakePulse, shake.coerceIn(0f, 1f))
-            shakeVersion++
-        }
-        previousShake = shake
-        return significantTilt || crossedShakeThreshold || shakeMagnitude > 0.08f
+        val shakeEdge = magnitude > SHAKE_EDGE_G && previousShake <= SHAKE_EDGE_G
+        if (shakeEdge) shakePulse = maxOf(shakePulse, (magnitude / 1.6f).coerceIn(0f, 1f))
+        previousShake = magnitude
+        return significantGravity || shakeEdge || magnitude > SHAKE_WAKE_G
     }
 
+    /** Angular velocity and acceleration are sensor-derived radians/second and radians/second². */
+    fun updateRotation(omegaZ: Float, alphaZ: Float): Boolean {
+        angularVelocityZ = omegaZ
+        angularAccelerationZ = alphaZ
+        return abs(omegaZ) > GYRO_WAKE_RAD || abs(alphaZ) > ANGULAR_WAKE_RAD
+    }
+
+    fun frame(): DockMotionFrame = DockMotionFrame(
+        gravityX = gravityX,
+        gravityY = gravityY,
+        linearAccelerationX = linearX,
+        linearAccelerationY = linearY,
+        angularVelocityZ = angularVelocityZ,
+        angularAccelerationZ = angularAccelerationZ,
+        relativeTiltX = relativeTiltX,
+        relativeTiltY = relativeTiltY,
+        linearShakeMagnitude = shakeMagnitude,
+        shakePulse = shakePulse,
+    )
+
     fun decayShakePulse(deltaSeconds: Float) {
-        shakePulse = (shakePulse - deltaSeconds * 1.2f).coerceAtLeast(0f)
+        shakePulse = (shakePulse - deltaSeconds * SHAKE_PULSE_DECAY).coerceAtLeast(0f)
+    }
+
+    fun reset() {
+        gravityX = 0f
+        gravityY = 0f
+        linearX = 0f
+        linearY = 0f
+        angularVelocityZ = 0f
+        angularAccelerationZ = 0f
+        relativeTiltX = 0f
+        relativeTiltY = 0f
+        shakePulse = 0f
+        shakeMagnitude = 0f
+        previousShake = 0f
+        notifiedGravityX = 0f
+        notifiedGravityY = 0f
+    }
+
+    private companion object {
+        const val SHAKE_EDGE_G = 0.35f
+        const val SHAKE_WAKE_G = 0.08f
+        const val GYRO_WAKE_RAD = 0.18f
+        const val ANGULAR_WAKE_RAD = 2f
+        const val SHAKE_PULSE_DECAY = 1.2f
     }
 }
 
-/** Reports normalized device tilt (-1..1) and brief shake impulses. */
+/** Lifecycle-bound Android sensor bridge; other targets intentionally remain inert. */
 @Composable
 internal expect fun BarSlotMotionEffect(state: BarSlotMotionState, onWake: () -> Unit)

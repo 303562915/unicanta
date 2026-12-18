@@ -1,10 +1,8 @@
 package io.github.samolego.canta.ui.component
 
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -15,9 +13,11 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.layout.onSizeChanged
@@ -32,7 +32,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -46,7 +45,6 @@ import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.flow.collect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -54,11 +52,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import kotlin.math.abs
-import kotlin.math.atan
-import kotlin.math.pow
-import kotlin.math.sin
-import kotlin.math.sqrt
 import org.jetbrains.compose.resources.stringResource
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.tab_home
@@ -449,15 +442,6 @@ private data class BarSlot(
     val onToggle: (() -> Unit)?,
 )
 
-private class SlotPhysics {
-    var x by mutableFloatStateOf(0f)
-    var y by mutableFloatStateOf(0f)
-    var vx = 0f
-    var vy = 0f
-    var anchorX = 0f
-    var initialized = false
-}
-
 /** Stable slot keys shared by the settings preview and the actual navigation bar. */
 object AppBarSlotOrder {
     val defaults = listOf("home", "plans", "tweaks", "posts", "messages", "settings")
@@ -516,14 +500,12 @@ fun AppBarSlotsCard(
     val order = remember {
         mutableStateListOf(*AppBarSlotOrder.merge(savedOrder).toTypedArray())
     }
-    val visualOrder = remember {
-        mutableStateListOf(*AppBarSlotOrder.merge(savedOrder).toTypedArray())
-    }
     val slotsById = remember(preview) { preview.associateBy { it.id } }
     val currentOrderChange by rememberUpdatedState(onOrderChange)
     val motionState = remember { BarSlotMotionState() }
     val motionWake = remember { Channel<Unit>(Channel.CONFLATED) }
-    val physics = remember { mutableStateMapOf<String, SlotPhysics>() }
+    val world = remember { DockPhysicsWorld() }
+    var poses by remember { mutableStateOf<Map<String, DockBallPose>>(emptyMap()) }
     val rowWidthPx = remember { mutableFloatStateOf(0f) }
     var draggingLabel by remember { mutableStateOf<String?>(null) }
     val currentDragActive = rememberUpdatedState(draggingLabel != null)
@@ -533,236 +515,66 @@ fun AppBarSlotsCard(
         if (order != litFirst) {
             order.clear()
             order.addAll(litFirst)
-            visualOrder.clear()
-            visualOrder.addAll(litFirst)
             currentOrderChange(litFirst.joinToString("|"))
             motionWake.trySend(Unit)
         }
     }
     BarSlotMotionEffect(motionState) { motionWake.trySend(Unit) }
     LaunchedEffect(order, motionWake) {
-        snapshotFlow { order.toList() }.collect { savedOrderNow ->
-            if (visualOrder != savedOrderNow) {
-                visualOrder.clear()
-                visualOrder.addAll(savedOrderNow)
-            }
-            motionWake.trySend(Unit)
-        }
+        snapshotFlow { order.toList() }.collect { motionWake.trySend(Unit) }
     }
     LaunchedEffect(rowWidthPx, motionWake) {
         snapshotFlow { rowWidthPx.floatValue }.collect { motionWake.trySend(Unit) }
     }
-    LaunchedEffect(order, rowWidthPx, motionState, motionWake) {
+    LaunchedEffect(world, density, motionState, motionWake) {
         var lastFrame = 0L
-        var lastShakeVersion = motionState.shakeVersion
-        var accumulator = 0f
+        var sleeping = false
         while (true) {
-            val tiltQuiet = abs(motionState.tiltX) + abs(motionState.tiltY) < 0.08f
-            val restingStep = if (rowWidthPx.floatValue > 0f && order.isNotEmpty()) {
-                rowWidthPx.floatValue / order.size / density
-            } else {
-                52f
-            }
-            val restCenters = order.mapIndexed { index, _ -> (index - (order.lastIndex / 2f)) * restingStep }
-            val settledHome = physics.all { (id, body) ->
-                val index = order.indexOf(id)
-                val homeX = restCenters.getOrNull(index) ?: body.anchorX
-                abs(body.x - homeX) < 1f && abs(body.y) < 1f
-            }
-            val slowBodies = physics.values.all { abs(it.vx) + abs(it.vy) < 4f }
-            val shakeQuiet = motionState.shakeMagnitude < 0.12f
-            // Keep integrating while any tilt is held: a steady incline must keep pulling the balls downhill.
-            val maySleep = slowBodies && shakeQuiet && motionState.shakePulse < 0.01f && tiltQuiet && settledHome
-            if (maySleep && motionState.shakeVersion == lastShakeVersion) {
+            if (sleeping) {
                 motionWake.receive()
+                sleeping = false
                 lastFrame = 0L
             }
             val frame = withFrameNanos { it }
-            val dt = if (lastFrame == 0L) 1f / 60f else ((frame - lastFrame) / 1_000_000_000f).coerceIn(0f, 0.05f)
+            val dt = if (lastFrame == 0L) 1f / 60f else
+                ((frame - lastFrame) / 1_000_000_000f).coerceIn(0f, 0.05f)
             lastFrame = frame
-            val fixedStep = 1f / 240f
-            val maxSubSteps = 8
-            accumulator = (accumulator + dt).coerceAtMost(fixedStep * maxSubSteps)
-            val subStepCount = (accumulator / fixedStep).toInt().coerceAtMost(maxSubSteps)
-            accumulator -= subStepCount * fixedStep
-            val ids = order.toList()
-            if (ids.isEmpty()) continue
-
-            val stepDp = if (rowWidthPx.floatValue > 0f) rowWidthPx.floatValue / ids.size / density else 52f
-            val radius = minOf(19f, stepDp * 0.42f)
-            val diameter = radius * 2f
-            val anchors = ids.indices.map { (it - (ids.lastIndex / 2f)) * stepDp }
-            val tiltX = motionState.tiltX
-            val tiltY = motionState.tiltY
-            val tiltMagnitude = abs(tiltX) + abs(tiltY)
-            val shakeX = motionState.shakeAccelerationX
-            val shakeY = motionState.shakeAccelerationY
-            val shakeZ = motionState.shakeAccelerationZ
-            val shakeQuietNow = motionState.shakeMagnitude < 0.12f
-            val magnetActive = shakeQuietNow && motionState.shakePulse < 0.01f && tiltMagnitude < 0.08f
-            val gravityX = (tiltX * 1500f - shakeX * 140f).coerceIn(-2600f, 2600f)
-            // Down-screen gravity keeps a visible pile at the tray floor while the device is moving;
-            // relative pitch adds/removes the component as the handset tips.
-            val gravityY = (900f + tiltY * 1500f - shakeY * 140f - shakeZ * 120f).coerceIn(-3000f, 3000f)
-            val halfWidth = stepDp * ids.size / 2f
-            val minX = -halfWidth + radius
-            val maxX = halfWidth - radius
-            val minY = -78f
-            val maxY = 0f
-
-            ids.forEachIndexed { index, id ->
-                val body = physics.getOrPut(id) { SlotPhysics() }
-                val anchorX = anchors[index]
-                if (!body.initialized) {
-                    body.x = anchorX
-                    body.y = 0f
-                    body.anchorX = anchorX
-                    body.initialized = true
-                } else if (body.anchorX != anchorX) {
-                    body.x += anchorX - body.anchorX
-                    body.anchorX = anchorX
-                }
+            val measuredWidthDp = rowWidthPx.floatValue / density
+            if (measuredWidthDp <= 0f) continue
+            val widthDp = maxOf(measuredWidthDp, world.requiredWidth(order.size))
+            world.configure(order.toList(), widthDp, DockPhysicsWorld.DEFAULT_PLAY_HEIGHT_DP)
+            if (currentDragActive.value) {
+                sleeping = false
+                continue
             }
-
-            repeat(subStepCount) {
-                val subDt = fixedStep
-                ids.forEach { id ->
-                    val body = physics.getValue(id)
-                    // At rest the slot magnets act as wells. Once tilted or shaken, phone-frame gravity
-                    // and inertial acceleration take over and the icons move as free rigid bodies.
-                    val springStrength = if (magnetActive) 28f else 0f
-                    // A shake also rotates the tray a little: its angular acceleration creates
-                    // opposite vertical impulses on opposite sides instead of moving every ball as a strip.
-                    val shakeTorque = shakeX * 8f + shakeZ * 28f
-                    val normalizedSide = (body.x / halfWidth.coerceAtLeast(1f)).coerceIn(-1f, 1f)
-                    val accelerationX = if (magnetActive) {
-                        (body.anchorX - body.x) * springStrength
-                    } else {
-                        gravityX - shakeTorque * (body.y / 48f)
-                    }
-                    val accelerationY = if (magnetActive) {
-                        -body.y * springStrength
-                    } else {
-                        gravityY - shakeTorque * normalizedSide
-                    }
-                    body.vx += accelerationX * subDt
-                    body.vy += accelerationY * subDt
-                    // Critical-like damping while magnetic forces return each icon to its slot;
-                    // preserve the looser air drag while the icons are free to collide.
-                    val dampingRate = if (magnetActive) 7.5f else 0.48f
-                    val damping = kotlin.math.exp((-dampingRate * subDt).toDouble()).toFloat()
-                    body.vx *= damping
-                    body.vy *= damping
-                    body.x += body.vx * subDt
-                    body.y += body.vy * subDt
-                }
-
-                // Sequential circle contacts with restitution and Coulomb-like tangent friction,
-                // following the fixed-step / iterative contact-solver pattern used by Box2D and Matter.js.
-                repeat(6) {
-                    for (i in 0 until ids.lastIndex) {
-                        for (j in i + 1 until ids.size) {
-                            val left = physics.getValue(ids[i])
-                            val right = physics.getValue(ids[j])
-                            val dx = right.x - left.x
-                            val dy = right.y - left.y
-                            val distanceSquared = dx * dx + dy * dy
-                            if (distanceSquared < diameter * diameter) {
-                                val distance = sqrt(distanceSquared)
-                                val angle = (i * ids.size + j + 1) * 2.3999631f
-                                val nx = if (distance > 0.001f) dx / distance else kotlin.math.cos(angle)
-                                val ny = if (distance > 0.001f) dy / distance else sin(angle)
-                                val overlap = diameter - distance
-                                val correction = (overlap - 0.02f).coerceAtLeast(0f) * 0.82f
-                                left.x -= nx * correction * 0.5f
-                                left.y -= ny * correction * 0.5f
-                                right.x += nx * correction * 0.5f
-                                right.y += ny * correction * 0.5f
-
-                                val relativeNormalSpeed = (right.vx - left.vx) * nx + (right.vy - left.vy) * ny
-                                if (relativeNormalSpeed < 0f) {
-                                    val normalImpulse = -(1f + 0.52f) * relativeNormalSpeed * 0.5f
-                                    left.vx -= normalImpulse * nx
-                                    left.vy -= normalImpulse * ny
-                                    right.vx += normalImpulse * nx
-                                    right.vy += normalImpulse * ny
-
-                                    // Coulomb friction is bounded by this contact's normal impulse;
-                                    // do not apply a fresh percentage drag on every solver iteration.
-                                    val tx = -ny
-                                    val ty = nx
-                                    val tangentSpeed = (right.vx - left.vx) * tx + (right.vy - left.vy) * ty
-                                    val maxFrictionImpulse = normalImpulse * 0.18f
-                                    val frictionImpulse = (-tangentSpeed * 0.5f).coerceIn(-maxFrictionImpulse, maxFrictionImpulse)
-                                    left.vx -= frictionImpulse * tx
-                                    left.vy -= frictionImpulse * ty
-                                    right.vx += frictionImpulse * tx
-                                    right.vy += frictionImpulse * ty
-                                }
-                            }
-                        }
-                    }
-
-                    // Resolve the four tray walls after each contact pass so coincident balls cannot
-                    // all be clamped onto the same edge and remain overlapped.
-                    ids.forEach { id ->
-                        val body = physics.getValue(id)
-                        if (body.x < minX) {
-                            body.x = minX
-                            if (body.vx < 0f) body.vx = -body.vx * 0.42f
-                            body.vy *= 0.96f
-                        } else if (body.x > maxX) {
-                            body.x = maxX
-                            if (body.vx > 0f) body.vx = -body.vx * 0.42f
-                            body.vy *= 0.96f
-                        }
-                        if (body.y < minY) {
-                            body.y = minY
-                            if (body.vy < 0f) body.vy = -body.vy * 0.42f
-                            body.vx *= 0.96f
-                        } else if (body.y > maxY) {
-                            body.y = maxY
-                            if (body.vy > 0f) body.vy = -body.vy * 0.42f
-                            body.vx *= 0.96f
-                        }
-                    }
-                }
-            }
-
-            val physicalOrder = if (!currentDragActive.value) visualOrder.sortedBy { physics[it]?.x ?: 0f } else visualOrder.toList()
-            if (physicalOrder != visualOrder) {
-                visualOrder.clear()
-                visualOrder.addAll(physicalOrder)
-            }
+            val snapshot = world.advance(dt, motionState.frame())
+            poses = snapshot.balls.associateBy { it.id }
             motionState.decayShakePulse(dt)
-            lastShakeVersion = motionState.shakeVersion
+            sleeping = snapshot.settled
         }
     }
     val haptics = LocalHapticFeedback.current
-    val displayed = visualOrder.mapNotNull { slotsById[it] }
+    val displayed = order.mapNotNull { slotsById[it] }
+    val measuredRowWidthDp = rowWidthPx.floatValue / density
+    val worldWidthDp = maxOf(measuredRowWidthDp, world.requiredWidth(order.size))
+    val worldWidth = worldWidthDp.dp
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = AppCardInset, vertical = AppCardRowInset)
-            .clip(RoundedCornerShape(AppCardCorner))
-            .background(FlSurfaceLevel.Card.colorOf(scheme))
-            .padding(horizontal = 10.dp, vertical = 11.dp),
+            .padding(horizontal = AppCardInset, vertical = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // 给图标一段可见的“瓶身”空间，让球能向上滚；描边/底线把上方活动区和槽位区分开。
+        // Small, unclipped playfield. Circles move as bodies here; labels stay in their own row below.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(140.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(scheme.surfaceContainerLow.copy(alpha = 0.5f))
-                .border(1.dp, scheme.outlineVariant.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+                .height(76.dp)
                 .onSizeChanged { rowWidthPx.floatValue = it.width.toFloat() },
             contentAlignment = Alignment.BottomCenter,
         ) {
+            Box(modifier = Modifier.requiredWidth(worldWidth).height(76.dp), contentAlignment = Alignment.BottomCenter) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .animateContentSize(spring(dampingRatio = 0.82f, stiffness = 380f)),
+                modifier = Modifier.requiredWidth(worldWidth).height(DockPhysicsWorld.DEFAULT_PLAY_HEIGHT_DP.dp),
                 verticalAlignment = Alignment.Bottom,
             ) {
                 displayed.forEachIndexed { index, slot ->
@@ -777,18 +589,16 @@ fun AppBarSlotsCard(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
+                                .fillMaxHeight()
                                 .zIndex(if (dragging) 1f else 0f)
                                 .graphicsLayer {
-                                    scaleX = lift
-                                    scaleY = lift
-                                    val body = physics[id]
+                                    val body = poses[id]
                                     val visualAnchorPx = (index - (displayed.lastIndex / 2f)) * size.width
-                                    translationX = (body?.x ?: 0f) * density - visualAnchorPx
-                                    translationY = (body?.y ?: 0f) * density
-                                    rotationZ = atan((body?.vx ?: 0f) / 180f) * 10f
-                                }
-                                .pointerInput(id, slot.lit) {
-                                    detectTapGestures(onTap = { slot.onToggle?.invoke() })
+                                    // Each circle starts bottom-aligned at center y=18dp. Only its physical
+                                    // center is translated; no clipping or size animation surrounds this row.
+                                    translationX = (body?.x?.times(density) ?: visualAnchorPx) - visualAnchorPx
+                                    translationY = -((body?.y ?: DockPhysicsWorld.BALL_RADIUS_DP) -
+                                        DockPhysicsWorld.BALL_RADIUS_DP) * density
                                 }
                                 .pointerInput(id) {
                                     var dragX = 0f
@@ -796,16 +606,19 @@ fun AppBarSlotsCard(
                                     detectDragGesturesAfterLongPress(
                                         onDragStart = {
                                             dragX = 0f
-                                            if (visualOrder != order) {
-                                                visualOrder.clear()
-                                                visualOrder.addAll(order)
-                                            }
                                             currentIndex = order.indexOf(id)
                                             draggingLabel = id
+                                            motionWake.trySend(Unit)
                                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                         },
-                                        onDragEnd = { draggingLabel = null },
-                                        onDragCancel = { draggingLabel = null },
+                                        onDragEnd = {
+                                            draggingLabel = null
+                                            motionWake.trySend(Unit)
+                                        },
+                                        onDragCancel = {
+                                            draggingLabel = null
+                                            motionWake.trySend(Unit)
+                                        },
                                         onDrag = { change, amount ->
                                             change.consume()
                                             dragX += amount.x
@@ -837,65 +650,58 @@ fun AppBarSlotsCard(
                                         },
                                     )
                                 },
+                                contentAlignment = Alignment.BottomCenter,
                         ) {
-                            BarSlotChip(
-                                slot,
-                                Modifier.fillMaxWidth(),
-                                onClick = null,
-                                dragging = dragging,
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .graphicsLayer {
+                                        scaleX = lift
+                                        scaleY = lift
+                                        rotationZ = -(poses[id]?.angle ?: 0f) * 57.29578f
+                                    }
+                                    .clip(CircleShape)
+                                    .background(if (slot.lit) scheme.primary else scheme.surfaceContainerHighest)
+                                    .pointerInput(id, slot.lit) {
+                                        detectTapGestures(onTap = { slot.onToggle?.invoke() })
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                FlGlyphIcon(
+                                    glyph = slot.glyph,
+                                    size = 18.dp,
+                                    tint = if (slot.lit) scheme.onPrimary else scheme.onSurfaceVariant,
+                                    fill = if (slot.lit) 1f else 0f,
+                                )
+                            }
                         }
                     }
                 }
             }
+            }
         }
-    }
-}
-
-@Composable
-private fun BarSlotChip(
-    slot: BarSlot,
-    modifier: Modifier = Modifier,
-    onClick: (() -> Unit)? = slot.onToggle,
-    dragging: Boolean = false,
-) {
-    val scheme = MaterialTheme.colorScheme
-    val lit = slot.lit
-    val toggle = onClick
-    val pressScale by animateFloatAsState(
-        targetValue = if (dragging) 1.12f else if (lit) 1.04f else 1f,
-        animationSpec = spring(dampingRatio = 0.62f, stiffness = 420f),
-        label = "bar-slot-press",
-    )
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .then(if (toggle != null) Modifier.clickable(onClick = toggle) else Modifier)
-            .padding(vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(5.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .scale(pressScale)
-                .clip(RoundedCornerShape(percent = 50))
-                .background(if (lit) scheme.primary else scheme.surfaceContainerHighest),
-            contentAlignment = Alignment.Center,
-        ) {
-            FlGlyphIcon(
-                glyph = slot.glyph,
-                size = 18.dp,
-                tint = if (lit) scheme.onPrimary else scheme.onSurfaceVariant,
-                fill = if (lit) 1f else 0f,
-            )
+        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Row(
+                modifier = Modifier.requiredWidth(worldWidth).padding(top = 3.dp),
+                horizontalArrangement = Arrangement.spacedBy(0.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                displayed.forEach { slot ->
+                    Box(
+                        modifier = Modifier.weight(1f)
+                            .then(if (slot.onToggle != null) Modifier.clickable { slot.onToggle.invoke() } else Modifier),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = slot.label,
+                            style = FlText.caption2,
+                            color = if (slot.lit) scheme.onSurface else scheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
         }
-        Text(
-            text = slot.label,
-            style = FlText.caption2,
-            color = if (lit) scheme.onSurface else scheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }
