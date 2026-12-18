@@ -243,7 +243,7 @@ async function updateColumn(table, column, type) {
     : `(SELECT m.new_id FROM identity_rekey_map m WHERE m.old_id = ${t}.${c})`;
   const oldValue = isInteger ? "CAST(old_id AS INTEGER)" : "old_id";
   return run(
-    `UPDATE ${t} SET ${c} = ${expression} WHERE ${c} IN (SELECT ${oldValue} FROM identity_rekey_map)`,
+    `UPDATE OR REPLACE ${t} SET ${c} = ${expression} WHERE ${c} IN (SELECT ${oldValue} FROM identity_rekey_map)`,
   );
 }
 
