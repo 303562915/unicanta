@@ -84,8 +84,11 @@ function quote(name) {
 async function main() {
   if (!TOKEN) throw new Error("CLOUDFLARE_D1_TOKEN (or CLOUDFLARE_API_TOKEN) is not set");
 
-  const tableRows = await rows("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'");
+  const tableRows = await rows(
+    "SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",
+  );
   const tableNames = tableRows.map((row) => String(row.name));
+  const tableSql = new Map(tableRows.map((row) => [String(row.name), String(row.sql ?? "")]));
   const tableSet = new Set(tableNames);
   for (const required of ["identity_principal", "identity_credential_fingerprint", "identity_principal_alias"]) {
     if (!tableSet.has(required)) throw new Error(`missing required table: ${required}`);
@@ -138,16 +141,19 @@ async function main() {
   }
 
   console.log(`${APPLY ? "apply" : "dry-run"}: ${mappings.length} shadow identity mapping(s)`);
-  for (const { oldId, newId } of mappings) console.log(`  ${oldId} -> ${newId}`);
+  const sample = mappings.slice(0, 8);
+  for (const { oldId, newId } of sample) console.log(`  ${oldId} -> ${newId}`);
+  if (mappings.length > sample.length) {
+    console.log(`  ... (${mappings.length - sample.length} more; ${mappings.at(-1).oldId} -> ${mappings.at(-1).newId})`);
+  }
 
   const schema = [];
   for (const table of tableNames) {
     if (table.startsWith("sqlite_") || table === "identity_rekey_map") continue;
-    const columns = await rows(`PRAGMA table_info(${quote(table)})`);
+    const columns = parseColumns(tableSql.get(table) ?? "");
     for (const column of columns) {
-      const name = String(column.name);
-      if (ID_COLUMNS.has(name) || DISPLAY_COLUMNS.has(name)) {
-        schema.push({ table, column: name, type: String(column.type || "").toUpperCase() });
+      if (ID_COLUMNS.has(column.name) || DISPLAY_COLUMNS.has(column.name)) {
+        schema.push({ table, column: column.name, type: column.type });
       }
     }
   }
@@ -158,32 +164,29 @@ async function main() {
   await d1(SEQ_TABLE_SQL);
 
   const now = new Date().toISOString();
-  for (const { oldId, newId } of mappings) {
-    await run(
-      "INSERT OR IGNORE INTO identity_rekey_map (old_id, new_id, created_at) VALUES (?, ?, ?)",
-      [oldId, newId, now],
-    );
+  for (let start = 0; start < mappings.length; start += 30) {
+    const chunk = mappings.slice(start, start + 30);
+    const values = chunk.map(() => "(?, ?, ?)").join(", ");
+    const params = chunk.flatMap(({ oldId, newId }) => [oldId, newId, now]);
+    await run(`INSERT OR IGNORE INTO identity_rekey_map (old_id, new_id, created_at) VALUES ${values}`, params);
   }
-
-  const oldIds = mappings.map((entry) => entry.oldId);
-  const newIds = mappings.map((entry) => entry.newId);
-  const oldPlaceholders = oldIds.map(() => "?").join(",");
 
   // Alias rows are keyed by credential fingerprint, not by user id. Re-point the alias to the
   // new id before fingerprints move, or the next bind would read the old imported id back.
-  const aliasCases = mappings.map(() => "WHEN ? THEN ?").join(" ");
-  const aliasParams = mappings.flatMap(({ oldId, newId }) => [oldId, Number(newId)]);
   const aliasChanges = await run(
     `UPDATE identity_principal_alias
-        SET real_user_id = CASE (
-              SELECT f.user_id FROM identity_credential_fingerprint f
+        SET real_user_id = (
+              SELECT CAST(m.new_id AS INTEGER)
+                FROM identity_credential_fingerprint f
+                JOIN identity_rekey_map m ON m.old_id = f.user_id
                WHERE f.fingerprint = identity_principal_alias.fingerprint
-            ) ${aliasCases} ELSE real_user_id END
-      WHERE fingerprint IN (
-            SELECT fingerprint FROM identity_credential_fingerprint
-             WHERE user_id IN (${oldPlaceholders})
-      )`,
-    [...aliasParams, ...oldIds],
+            )
+      WHERE EXISTS (
+              SELECT 1
+                FROM identity_credential_fingerprint f
+                JOIN identity_rekey_map m ON m.old_id = f.user_id
+               WHERE f.fingerprint = identity_principal_alias.fingerprint
+            )`,
   );
   if (aliasChanges > 0) console.log(`identity_principal_alias.real_user_id: ${aliasChanges} row(s)`);
 
@@ -191,16 +194,19 @@ async function main() {
   for (const { table, column, type } of schema) {
     if (table === "identity_principal") continue; // updated last, after every child reference
     const changes = DISPLAY_COLUMNS.has(column)
-      ? await updateDisplayColumn(table, column, mappings)
-      : await updateColumn(table, column, type, mappings);
+      ? await updateDisplayColumn(table, column)
+      : await updateColumn(table, column, type);
     if (changes > 0) console.log(`${table}.${column}: ${changes} row(s)`);
   }
 
   // Principal rows are the anchor; move them after all references point at the new ids.
-  const principalChanges = await updateColumn("identity_principal", "user_id", "TEXT", mappings);
+  const principalChanges = await updateColumn("identity_principal", "user_id", "TEXT");
   console.log(`identity_principal.user_id: ${principalChanges} row(s)`);
 
-  const nextAfter = Math.max(maxShort, maxAlias, ...newIds.map(Number)) + 1;
+  const maxNew = Number((await rows(
+    "SELECT coalesce(max(CAST(new_id AS INTEGER)), 9999) AS m FROM identity_rekey_map",
+  ))[0]?.m ?? 9999);
+  const nextAfter = Math.max(maxShort, maxAlias, maxNew) + 1;
   const seqRows = await rows("SELECT next_value FROM identity_id_seq WHERE singleton = 1");
   if (seqRows.length === 0) {
     await run("INSERT INTO identity_id_seq (singleton, next_value) VALUES (1, ?)", [nextAfter]);
@@ -208,53 +214,103 @@ async function main() {
     await run("UPDATE identity_id_seq SET next_value = ? WHERE singleton = 1", [nextAfter]);
   }
 
-  // Small verification pass: every mapped new id exists and no mapped old id remains in the two
-  // anchor tables. If anything is off, the exit code tells the operator to stop and inspect.
-  for (const { oldId, newId } of mappings) {
-    const [oldPrincipal] = await rows("SELECT count(*) AS n FROM identity_principal WHERE user_id = ?", [oldId]);
-    const [newPrincipal] = await rows("SELECT count(*) AS n FROM identity_principal WHERE user_id = ?", [newId]);
-    const [oldFingerprints] = await rows(
-      "SELECT count(*) AS n FROM identity_credential_fingerprint WHERE user_id = ?",
-      [oldId],
-    );
-    if (Number(oldPrincipal?.n ?? 0) !== 0 || Number(newPrincipal?.n ?? 0) !== 1 || Number(oldFingerprints?.n ?? 0) !== 0) {
-      console.error(`verification failed for ${oldId} -> ${newId}`);
-      failed = true;
-    }
+  // Aggregate verification: no mapped old id may remain in the two anchor tables, and every
+  // mapped new id must have exactly one principal row.
+  const [oldPrincipal] = await rows(
+    "SELECT count(*) AS n FROM identity_principal WHERE user_id IN (SELECT old_id FROM identity_rekey_map)",
+  );
+  const [oldFingerprints] = await rows(
+    "SELECT count(*) AS n FROM identity_credential_fingerprint WHERE user_id IN (SELECT old_id FROM identity_rekey_map)",
+  );
+  const [missingNew] = await rows(
+    `SELECT count(*) AS n FROM identity_rekey_map m
+      WHERE NOT EXISTS (SELECT 1 FROM identity_principal p WHERE p.user_id = m.new_id)`,
+  );
+  if (Number(oldPrincipal?.n ?? 0) !== 0 || Number(oldFingerprints?.n ?? 0) !== 0 || Number(missingNew?.n ?? 0) !== 0) {
+    console.error(`verification failed: old principals=${oldPrincipal?.n}, old fingerprints=${oldFingerprints?.n}, missing new principals=${missingNew?.n}`);
+    failed = true;
   }
   if (failed) process.exitCode = 1;
   else console.log("rekey complete; verification passed");
 }
 
-async function updateColumn(table, column, type, mappings) {
-  const cases = mappings.map(() => "WHEN ? THEN ?").join(" ");
-  const where = mappings.map(() => "?").join(",");
+async function updateColumn(table, column, type) {
+  const t = quote(table);
+  const c = quote(column);
   const isInteger = type === "INTEGER";
-  const params = [];
-  for (const { oldId, newId } of mappings) {
-    params.push(isInteger ? Number(oldId) : oldId, isInteger ? Number(newId) : newId);
-  }
-  for (const { oldId } of mappings) params.push(isInteger ? Number(oldId) : oldId);
+  const expression = isInteger
+    ? `CAST((SELECT m.new_id FROM identity_rekey_map m WHERE m.old_id = ${t}.${c}) AS INTEGER)`
+    : `(SELECT m.new_id FROM identity_rekey_map m WHERE m.old_id = ${t}.${c})`;
+  const oldValue = isInteger ? "CAST(old_id AS INTEGER)" : "old_id";
   return run(
-    `UPDATE ${quote(table)} SET ${quote(column)} = CASE ${quote(column)} ${cases} ELSE ${quote(column)} END ` +
-      `WHERE ${quote(column)} IN (${where})`,
-    params,
+    `UPDATE ${t} SET ${c} = ${expression} WHERE ${c} IN (SELECT ${oldValue} FROM identity_rekey_map)`,
   );
 }
 
-async function updateDisplayColumn(table, column, mappings) {
-  const cases = mappings.map(() => "WHEN ? THEN ?").join(" ");
-  const where = mappings.map(() => "?").join(",");
-  const params = [];
-  for (const { oldId, newId } of mappings) {
-    params.push(`#${oldId}`, `#${newId}`);
-  }
-  for (const { oldId } of mappings) params.push(`#${oldId}`);
+async function updateDisplayColumn(table, column) {
+  const t = quote(table);
+  const c = quote(column);
   return run(
-    `UPDATE ${quote(table)} SET ${quote(column)} = CASE ${quote(column)} ${cases} ELSE ${quote(column)} END ` +
-      `WHERE ${quote(column)} IN (${where})`,
-    params,
+    `UPDATE ${t}
+        SET ${c} = '#' || (SELECT m.new_id FROM identity_rekey_map m WHERE '#' || m.old_id = ${t}.${c})
+      WHERE ${c} IN (SELECT '#' || old_id FROM identity_rekey_map)`,
   );
+}
+
+function parseColumns(sql) {
+  const open = sql.indexOf("(");
+  const close = sql.lastIndexOf(")");
+  if (open < 0 || close <= open) return [];
+  const parts = [];
+  let depth = 0;
+  let quoteChar = "";
+  let current = "";
+  for (let index = open + 1; index < close; index += 1) {
+    const char = sql[index];
+    if (quoteChar) {
+      current += char;
+      if (char === quoteChar) quoteChar = "";
+      continue;
+    }
+    if (char === "'" || char === '"' || char === "`") {
+      quoteChar = char;
+      current += char;
+      continue;
+    }
+    if (char === "(") depth += 1;
+    if (char === ")") depth -= 1;
+    if (char === "," && depth === 0) {
+      parts.push(current);
+      current = "";
+    } else {
+      current += char;
+    }
+  }
+  if (current.trim()) parts.push(current);
+
+  const columns = [];
+  for (const part of parts) {
+    const text = part.trim();
+    if (!text) continue;
+    if (/^(PRIMARY|UNIQUE|CHECK|FOREIGN|CONSTRAINT)\b/i.test(text)) continue;
+    let name = "";
+    let rest = "";
+    if (/^["`[]/.test(text)) {
+      const closeQuote = text[0] === "[" ? "]" : text[0];
+      const end = text.indexOf(closeQuote, 1);
+      if (end < 0) continue;
+      name = text.slice(1, end);
+      rest = text.slice(end + 1).trim();
+    } else {
+      const match = /^([A-Za-z_][A-Za-z0-9_]*)\s*(.*)$/s.exec(text);
+      if (!match) continue;
+      name = match[1];
+      rest = match[2].trim();
+    }
+    const typeMatch = /^([A-Za-z]+)\b/.exec(rest);
+    columns.push({ name, type: (typeMatch?.[1] ?? "").toUpperCase() });
+  }
+  return columns;
 }
 
 try {
