@@ -5,7 +5,7 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -232,6 +232,7 @@ fun rememberPostComposerWorkbenchState(): PostComposerWorkbenchState {
 internal fun PostComposerWorkbench(
     controller: PostComposerWorkbenchState,
     modifier: Modifier = Modifier,
+    editor: @Composable () -> Unit,
     footer: @Composable () -> Unit,
     tools: @Composable () -> Unit,
 ) {
@@ -248,15 +249,21 @@ internal fun PostComposerWorkbench(
                     true
                 } else false
             }
-            .pointerInput(controller.isPresenting, workbenchOrigin, islandBounds) {
-                if (controller.isPresenting) {
-                    detectTapGestures { localPosition ->
-                        val outside = islandBounds?.contains(localPosition + workbenchOrigin) != true
-                        if (outside) controller.close()
+            .pointerInput(controller) {
+                // Observe on the common ancestor: a full-screen sibling pointer target hides
+                // the TextFields from hit testing even while the drawer is collapsed.
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    if (controller.isPresenting &&
+                        islandBounds?.contains(down.position + workbenchOrigin) == false
+                    ) {
+                        controller.close()
                     }
+                    // Do not consume: the same down/up must reach TextField for focus and IME.
                 }
             },
     ) {
+        editor()
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val footerHeight = with(density) { controller.footerHeightPx.toDp() }
             val handleHeight = 16.dp
