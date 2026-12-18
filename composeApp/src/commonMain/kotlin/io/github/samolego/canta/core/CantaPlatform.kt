@@ -468,6 +468,9 @@ interface CantaPlatform {
      */
     suspend fun pickImage(): ByteArray? = null
 
+    /** Pick multiple images when the platform picker supports it; default keeps older platforms single-select. */
+    suspend fun pickImages(): List<ByteArray> = pickImage()?.let { listOf(it) }.orEmpty()
+
     /** Newest accessible photos first. Call from the attachment panel; Android may request access. */
     suspend fun recentChatPhotos(): List<RecentChatPhoto> = emptyList()
 

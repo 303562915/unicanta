@@ -20,6 +20,7 @@ package io.github.samolego.canta.ui.screen
 // ───────────────────────────────────────────────────────────────
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.animateColorAsState
@@ -36,12 +37,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -105,7 +110,9 @@ import androidx.compose.material.icons.rounded.FormatItalic
 import androidx.compose.material.icons.rounded.FormatListNumbered
 import androidx.compose.material.icons.rounded.FormatQuote
 import androidx.compose.material.icons.rounded.FormatStrikethrough
-import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 // 参与者名单面板（[ParticipantsSheet]）标题那颗头像组图标。**必须显式 import**：
 // `Icons.Rounded.*` 是扩展属性，漏了就只是一句 `Unresolved reference: Group`，
 // 编译器不会提示"你少了一个图标"（本仓在这类事上红过四次）。
@@ -114,7 +121,6 @@ import androidx.compose.material.icons.rounded.HorizontalRule
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material.icons.rounded.Title
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.outlined.FavoriteBorder
 // 举报：楼层「更多」菜单里那一项与举报面板的标题都用它（Rounded 集，必须单独 import，
@@ -171,6 +177,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.pointer.pointerInput
@@ -240,6 +247,7 @@ import io.github.samolego.canta.data.community.PostDraftStore
 import io.github.samolego.canta.data.community.PostPositionStore
 import io.github.samolego.canta.data.community.PostReadStore
 import io.github.samolego.canta.data.community.PostStore
+import io.github.samolego.canta.data.imagebed.ImageBed
 import io.github.samolego.canta.data.community.PostThread
 import io.github.samolego.canta.data.rank.WeeklyRankRepository
 import io.github.samolego.canta.ui.component.AuthorLabel
@@ -299,6 +307,7 @@ import io.github.samolego.canta.generated.resources.posts_draft_deleted
 import io.github.samolego.canta.generated.resources.posts_edit_failed
 import io.github.samolego.canta.generated.resources.posts_edit_failed_hint
 import io.github.samolego.canta.generated.resources.posts_editor_no_title
+import io.github.samolego.canta.generated.resources.posts_editor_title_too_short
 import io.github.samolego.canta.generated.resources.posts_editor_no_topic
 import io.github.samolego.canta.generated.resources.posts_editor_offline
 import io.github.samolego.canta.generated.resources.posts_editor_too_short
@@ -389,6 +398,10 @@ import io.github.samolego.canta.generated.resources.posts_drafts_banner
 import io.github.samolego.canta.generated.resources.posts_drafts_recent
 import io.github.samolego.canta.generated.resources.posts_editor_add_tag
 import io.github.samolego.canta.generated.resources.posts_editor_body_hint
+import io.github.samolego.canta.generated.resources.posts_editor_body_min_count
+import io.github.samolego.canta.generated.resources.posts_editor_image_hint
+import io.github.samolego.canta.generated.resources.ct_image_upload_failed
+import io.github.samolego.canta.generated.resources.posts_editor_title_count_min
 import io.github.samolego.canta.generated.resources.posts_editor_share_plan
 import io.github.samolego.canta.generated.resources.posts_editor_tag_count
 import io.github.samolego.canta.generated.resources.posts_editor_tag_hint
@@ -487,8 +500,11 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
@@ -526,6 +542,7 @@ private const val POSTS_CACHE_KEY = "screen:posts"
 
 /** 标题、正文的上限，与后端 `community_posts` 的约束同一个数。 */
 private const val POST_TITLE_LIMIT = 120
+private const val POST_TITLE_MIN = 6
 private const val POST_BODY_LIMIT = 8000
 
 /** 发帖正文下限：文字要 > 100 字符，挡住一句式水帖（与后端 `post_add` 的闸同一个数）。 */
@@ -875,12 +892,10 @@ private class EditorTool(
 )
 
 /**
- * 工具栏的顺序照 discourse/fluxdo 的编辑器。头七项就是原来那七颗，**snippet 与顺序一字未改**
- * （粗体、斜体、标题、列表、引用、代码、链接）：常驻那一排照旧直接点，行为不变。
+ * Markdown 编辑器动作注册表。常驻工具顺序由 [PINNED_TOOLS] 明确控制；扩展面板按分组展示其余动作。
  *
- * 后面六项是 fluxdo `editor_tools.dart` 里本仓做得到的纯文本 Markdown：删除线、有序列表、
- * 行内代码之外的代码块、分隔线、表格骨架。图片/附件/上传全没放——本仓没有上传通道，
- * 点了只能弹一句"做不到"，那种按钮比没有更糟。
+ * 本仓暂未接图片上传，所以 Fluxdo 的 image 项使用图片 Markdown 模板并提示替换 URL；其余是本地
+ * 可执行的 Markdown 格式、表格/分隔线模板和清空正文动作。
  *
  * 图标一律走 `Icons.Rounded.*`（Material Symbols Rounded，与 fluxdo 同一套）：
  * （全是 `Icons.Rounded.*`：同一套 Material Symbols，笔画粗细一致，16dp 下也不会糊。
@@ -888,16 +903,26 @@ private class EditorTool(
  * codeBlock / horizontalRule / table` 是本仓新补的，FlClash 原版没有写作工具；
  * `code / link` 用的是它原有的那两个。
  */
+private val TOOL_BOLD = EditorTool(Res.string.posts_tool_bold, Icons.Rounded.FormatBold, ToolGroup.Format, "**粗体**")
+private val TOOL_ITALIC = EditorTool(Res.string.posts_tool_italic, Icons.Rounded.FormatItalic, ToolGroup.Format, "*斜体*")
+private val TOOL_HEADING = EditorTool(Res.string.posts_tool_heading, Icons.Rounded.Title, ToolGroup.Format, "## 小标题")
+private val TOOL_LINK = EditorTool(Res.string.posts_tool_link, Icons.Rounded.Link, ToolGroup.Insert, "[文字](https://)")
+private val TOOL_LIST = EditorTool(Res.string.posts_tool_list, Icons.AutoMirrored.Rounded.FormatListBulleted, ToolGroup.Format, "- 一项")
+private val TOOL_QUOTE = EditorTool(Res.string.posts_tool_quote, Icons.Rounded.FormatQuote, ToolGroup.Insert, "> 引用")
+private val TOOL_CODE = EditorTool(Res.string.posts_tool_code, Icons.Rounded.Code, ToolGroup.Insert, "`代码`")
+private val TOOL_IMAGE_PLACEHOLDER = EditorTool(Res.string.posts_tool_image, Icons.Rounded.Image, ToolGroup.Insert, "![说明](https://)")
+
 private val EDITOR_TOOLS = listOf(
-    EditorTool(Res.string.posts_tool_bold, Icons.Rounded.FormatBold, ToolGroup.Format, "**粗体**"),
-    EditorTool(Res.string.posts_tool_italic, Icons.Rounded.FormatItalic, ToolGroup.Format, "*斜体*"),
+    TOOL_BOLD,
+    TOOL_ITALIC,
+    TOOL_HEADING,
+    TOOL_IMAGE_PLACEHOLDER,
+    TOOL_LINK,
+    TOOL_LIST,
+    TOOL_QUOTE,
+    TOOL_CODE,
     EditorTool(Res.string.posts_tool_strikethrough, Icons.Rounded.FormatStrikethrough, ToolGroup.Format, "~~删除线~~"),
-    EditorTool(Res.string.posts_tool_heading, Icons.Rounded.Title, ToolGroup.Format, "## 小标题"),
     EditorTool(Res.string.posts_tool_ordered_list, Icons.Rounded.FormatListNumbered, ToolGroup.Format, "1. 一项"),
-    EditorTool(Res.string.posts_tool_list, Icons.AutoMirrored.Rounded.FormatListBulleted, ToolGroup.Format, "- 一项"),
-    EditorTool(Res.string.posts_tool_link, Icons.Rounded.Link, ToolGroup.Insert, "[文字](https://)"),
-    EditorTool(Res.string.posts_tool_quote, Icons.Rounded.FormatQuote, ToolGroup.Insert, "> 引用"),
-    EditorTool(Res.string.posts_tool_code, Icons.Rounded.Code, ToolGroup.Insert, "`代码`"),
     EditorTool(Res.string.posts_tool_code_block, Icons.Rounded.DataObject, ToolGroup.Insert, "\n```\n代码\n```"),
     EditorTool(Res.string.posts_tool_divider, Icons.Rounded.HorizontalRule, ToolGroup.Insert, "\n---\n"),
     EditorTool(
@@ -919,22 +944,25 @@ private enum class EditorToolAction { Insert, Clear }
 private val TOOL_GROUPS: List<ToolGroup> = ToolGroup.entries
 
 /**
- * 常驻排里那几颗（fluxdo `composer_tool_style.dart` 的固定按钮表）。
- *
- * 就是原来那七颗、原来那个顺序：粗体、斜体、标题、列表、引用、代码、链接。用 `take(7)`
- * 从 `EDITOR_TOOLS` 里切而不是另抄一份 `listOf(...)` —— 常驻排与面板是同一份表的两个视图，
- * 抄两份就会出现"面板里改了 snippet、下面那排没改"这种对不上的事。
+ * 常驻工具按 Fluxdo 手机版截图优先序明确列出。Fluxdo 默认图像按钮依赖上传服务，
+ * 本仓无上传通道，图片槽替换为 Markdown 图片语法模板；删除线/有序列表留在扩展面板。
  */
-private val PINNED_TOOLS: List<EditorTool> = EDITOR_TOOLS.take(7)
+private val PINNED_TOOLS: List<EditorTool> = listOf(
+    TOOL_BOLD,
+    TOOL_ITALIC,
+    TOOL_HEADING,
+    TOOL_IMAGE_PLACEHOLDER,
+    TOOL_LINK,
+    TOOL_LIST,
+    TOOL_QUOTE,
+)
 
 /**
- * 面板里各组的工具：从 [EDITOR_TOOLS] 里按 [EditorTool.group] 切出来。
- *
- * 与 [PINNED_TOOLS] 一样"切"而不是"抄"：一颗工具的分组改一处，面板和常驻排一起跟着动。
- * 放在顶层 `private val` 而不是面板里每次重组都 `filter` 一遍——这些都是常量。
+ * 面板各组只包含非常驻工具；常驻工具在面板顶部按 FluxDo 固定序重复显示。
+ * 分组列表由 [EDITOR_TOOLS] 按 [EditorTool.group] 派生，避免每次重组过滤。
  */
 private val TOOLS_BY_GROUP: Map<ToolGroup, List<EditorTool>> =
-    TOOL_GROUPS.associateWith { group -> EDITOR_TOOLS.filter { it.group == group } }
+    TOOL_GROUPS.associateWith { group -> EDITOR_TOOLS.filter { it.group == group && it !in PINNED_TOOLS } }
 
 /** 置顶标记的颜色：与「认同」同一个绿，页面上一眼是"被挑出来的那条"。 */
 private val PostPinned = Color(0xFF2FA84F)
@@ -1457,6 +1485,8 @@ internal fun PostsScreen(
      * 写完了留在原地会是一个空的编辑器。为 null 时是原来的页内切换，什么都不用做。
      */
     onEditorClosed: (() -> Unit)? = null,
+    /** 图片上传至帖子正文可直接引用的图床，返回 Markdown 使用的公开直链。 */
+    uploadPostImage: suspend (ByteArray) -> String? = { null },
     /**
      * 「创建话题」/ FAB 的「写新帖」要去的去处；null 时退回页内切换（老行为）。
      *
@@ -1492,6 +1522,8 @@ internal fun PostsScreen(
     onOpenThread: ((CommunityPost) -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
+    val txtPostImageFailed = stringResource(Res.string.ct_image_upload_failed)
+    val txtPostImageInserted = stringResource(Res.string.posts_editor_image_hint)
     /** 草稿挂在能认出来的身份上：身份码有了就用它，没有才退回署名。 */
     // 下面这些提示都在点击回调 / 协程里赋值，那里读不了 stringResource，先在这里取好。
     val txtErrLoad = stringResource(Res.string.posts_err_load)
@@ -1505,6 +1537,7 @@ internal fun PostsScreen(
     val txtSavedDraft = stringResource(Res.string.posts_saved_draft)
     val txtEditorOffline = stringResource(Res.string.posts_editor_offline)
     val txtNoTitle = stringResource(Res.string.posts_editor_no_title)
+    val txtTitleTooShort = stringResource(Res.string.posts_editor_title_too_short, POST_TITLE_MIN)
     val txtNoTopic = stringResource(Res.string.posts_editor_no_topic)
     val txtTooShort = stringResource(Res.string.posts_editor_too_short)
     val txtSavedEdit = stringResource(Res.string.posts_saved_edit)
@@ -1647,6 +1680,82 @@ internal fun PostsScreen(
      * 落盘与发文时一律取 `body.text`（草稿存储仍是 `String`，见 [PostDraft]）。
      */
     var body by remember { mutableStateOf(TextFieldValue("")) }
+    val latestPostBodyState = rememberUpdatedState(body)
+    var imageInsertAnchor by remember { mutableStateOf<ImageInsertAnchor?>(null) }
+    var postImageUploading by remember { mutableStateOf(false) }
+    val pickPostImage: () -> Unit = pick@{
+        if (postImageUploading) return@pick
+        val sessionEditorId = editorId
+        val sessionEditingPostId = editingPostId
+        scope.launch {
+            postImageUploading = true
+            imageInsertAnchor = latestPostBodyState.value.let { current ->
+                ImageInsertAnchor(
+                    range = current.selection,
+                    text = current.text,
+                    editorId = sessionEditorId,
+                    editingPostId = sessionEditingPostId,
+                )
+            }
+            fun sameEditor(): Boolean = composing &&
+                editorId == sessionEditorId && editingPostId == sessionEditingPostId
+            try {
+                val images = platform.pickImages()
+                if (images.isEmpty() || !sameEditor()) return@launch
+                for (bytes in images) {
+                    if (!sameEditor()) return@launch
+                    val ready = if (bytes.size <= ImageBed.MAX_BYTES && ImageBed.isWebReadable(bytes)) {
+                        bytes
+                    } else {
+                        withContext(Dispatchers.Default) { platform.compressImage(bytes, ImageBed.MAX_BYTES) }
+                    } ?: run {
+                        platform.showMessage(txtPostImageFailed)
+                        return@launch
+                    }
+                    val url = uploadPostImage(ready)
+                    if (url.isNullOrBlank() || !sameEditor()) {
+                        platform.showMessage(txtPostImageFailed)
+                        return@launch
+                    }
+                    val currentBody = latestPostBodyState.value
+                    val anchor = imageInsertAnchor?.takeIf {
+                        it.editorId == sessionEditorId && it.editingPostId == sessionEditingPostId
+                    } ?: ImageInsertAnchor(
+                        range = currentBody.selection,
+                        text = currentBody.text,
+                        editorId = sessionEditorId,
+                        editingPostId = sessionEditingPostId,
+                    )
+                    val anchoredBody = currentBody.copy(
+                        selection = remapTextRange(anchor.text, currentBody.text, anchor.range),
+                    )
+                    val imageMarkdown = "\n![图片]($url)\n"
+                    val nextBody = insertMarkdown(
+                        anchoredBody,
+                        imageMarkdown,
+                        POST_BODY_LIMIT,
+                        focusRangeOverride = imageMarkdown.length to imageMarkdown.length,
+                    )
+                    if (nextBody.text == anchoredBody.text && nextBody.selection == anchoredBody.selection) {
+                        platform.showMessage(txtPostImageFailed)
+                        return@launch
+                    }
+                    body = nextBody
+                    imageInsertAnchor = anchor.copy(range = nextBody.selection, text = nextBody.text)
+                }
+                platform.showMessage(txtPostImageInserted)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                platform.showMessage(txtPostImageFailed)
+            } finally {
+                postImageUploading = false
+                if (editorId == sessionEditorId && editingPostId == sessionEditingPostId) {
+                    imageInsertAnchor = null
+                }
+            }
+        }
+    }
     /** 分类：空串表示没选。候选见 [POST_CATEGORIES]，后端原样存。 */
     var category by remember { mutableStateOf("") }
     /** 已经成形的标签（chip）。 */
@@ -2045,6 +2154,10 @@ internal fun PostsScreen(
         val cleanTitle = title.trim()
         if (cleanTitle.isEmpty()) {
             editorError = txtNoTitle
+            return@pub
+        }
+        if (cleanTitle.length < POST_TITLE_MIN) {
+            editorError = txtTitleTooShort
             return@pub
         }
         // 话题是发帖的必填项：列表里"这帖属于哪一类"要靠它区分，允许空发就会出现
@@ -2842,16 +2955,31 @@ internal fun PostsScreen(
 
             composing -> PostEditorPane(
                 title = title,
+                bodyMinWarning = stringResource(
+                    Res.string.posts_editor_body_min_count,
+                    "${body.text.trim().length} / ${POST_BODY_MIN + 1}",
+                ),
+                titleMinWarning = stringResource(
+                    Res.string.posts_editor_title_count_min,
+                    title.trim().length,
+                    POST_TITLE_MIN,
+                ),
+                titleMinimumMet = title.trim().length >= POST_TITLE_MIN,
+                bodyMinimumMet = body.text.trim().length > POST_BODY_MIN,
+                onPickPostImage = pickPostImage,
                 body = body,
                 category = category,
                 tags = tags,
                 tagInput = tagInput,
                 error = editorError,
                 previewing = previewing,
-                onTitleChange = { title = it.take(POST_TITLE_LIMIT) },
+                onTitleChange = {
+                    title = it.take(POST_TITLE_LIMIT)
+                },
                 // 截断时要同时收 游标 的范围，否则超长那一刻 selection 会落在文本外面，
                 // Compose 1.7+ 会直接抛 IndexOutOfBounds。
                 onBodyChange = { next ->
+                    val previousBody = body
                     body = if (next.text.length <= POST_BODY_LIMIT) {
                         next
                     } else {
@@ -2879,6 +3007,14 @@ internal fun PostsScreen(
                                 next.selection.end.coerceIn(0, kept.length),
                             ),
                             composition = composition,
+                        )
+                    }
+                    imageInsertAnchor?.takeIf {
+                        it.editorId == editorId && it.editingPostId == editingPostId && previousBody.text != body.text
+                    }?.let { anchor ->
+                        imageInsertAnchor = anchor.copy(
+                            range = remapTextRange(previousBody.text, body.text, anchor.range),
+                            text = body.text,
                         )
                     }
                 },
@@ -9714,6 +9850,11 @@ private fun PublishCircleButton(busy: Boolean, enabled: Boolean, onClick: () -> 
 @Composable
 private fun PostEditorPane(
     title: String,
+    bodyMinWarning: String,
+    titleMinWarning: String,
+    titleMinimumMet: Boolean,
+    bodyMinimumMet: Boolean,
+    onPickPostImage: () -> Unit,
     /** 正文带游标：工具栏那几颗 Markdown 按钮要插在"正在写的地方"，见 [insertMarkdown]。 */
     body: TextFieldValue,
     category: String,
@@ -9733,6 +9874,7 @@ private fun PostEditorPane(
 ) {
     val txtTagTooMany = stringResource(Res.string.posts_tag_too_many)
     val txtTagTooLong = stringResource(Res.string.posts_tag_too_long)
+    val composerWorkbenchState = rememberPostComposerWorkbenchState()
     val scheme = MaterialTheme.colorScheme
     // 分类与标签都**点开一个底部面板**（[ComposerPickerSheet]），照 fluxdo
     // `topic_editor_helpers.dart:653-683` 的 `showAppBottomSheet`：
@@ -9763,8 +9905,7 @@ private fun PostEditorPane(
      * 而这句话说的是"你刚敲的这一个没进去"，摆在那格输入框下面才是它该在的位置。
      */
     var pendingTagError by remember { mutableStateOf<String?>(null) }
-    // 面板开没开。与上面两个一样放在这一层：它只影响这一屏的排版。
-    var toolsPanelOpen by remember { mutableStateOf(false) }
+    // FluxDo 的工具岛状态由独立的 ComposerWorkbench 移植组件维护。
     // 点了面板里的一格之后统一走这里：
     //   - `Insert`：照旧走 [insertMarkdown]（插在游标处 / 包住选中那一段）；
     //   - `Clear`：**真的清空正文**（不是"插一段空模板"），游标回到开头；
@@ -9779,17 +9920,22 @@ private fun PostEditorPane(
             // 照旧走 [insertMarkdown]：插在游标处 / 包住选中那一段。状态没变时它返回同一个
             // 对象，等于什么都不做 —— 那种情况不关面板，让人看得见"这一下没插进去"。
             EditorToolAction.Insert -> {
-                val next = insertMarkdown(body, tool.snippet, POST_BODY_LIMIT)
-                if (next !== body) {
-                    onBodyChange(next)
-                    toolsPanelOpen = false
+                if (tool === TOOL_IMAGE_PLACEHOLDER) {
+                    composerWorkbenchState.close()
+                    onPickPostImage()
+                } else {
+                    val next = insertMarkdown(body, tool.snippet, POST_BODY_LIMIT)
+                    if (next !== body) {
+                        onBodyChange(next)
+                        composerWorkbenchState.close()
+                    }
                 }
             }
             // 正文本来就是空的：没有"清空"可言，面板也不关（同上，别让人以为点了没反应）。
             EditorToolAction.Clear -> {
                 if (body.text.isNotEmpty()) {
                     onBodyChange(TextFieldValue("", selection = TextRange(0)))
-                    toolsPanelOpen = false
+                    composerWorkbenchState.close()
                 }
             }
         }
@@ -9803,229 +9949,166 @@ private fun PostEditorPane(
         unfocusedContainerColor = Color.Transparent,
     )
 
-    // 外层吃 IME：正文靠 `weight(1f)` 撑满，键盘一弹可用的高度就变少，
-// 不在这一层垫 inset，正文会被键盘压到只剩一行。底部属性条那层就**不再**垫，避免垫两次。
+    // 写作区与工具岛共用 FluxDo 的 Stack 结构：正文铺满画布，工具岛在底部覆盖其下缘。
     Column(modifier = modifier.fillMaxSize().imePadding()) {
-        // 布局照 fluxdo `create_topic_page.dart`：**标题区固定高、正文 `expands: true` 撑满**
-        // 剩下所有高度（`markdown_editor.dart:917` —— `expands` 为真时 `minLines` 是 null，
-        // 正文自己滚动，不是整页滚动）。
-        //
-        // 上一版是「整页 `verticalScroll` + 正文 `minLines = 14`」：正文只有 14 行高，
-        // 再往下写就整页滚，标题跟着滚出屏幕 —— 写到第三屏时看不见"我给这条帖起了什么名"。
-        Column(
-            modifier = Modifier
-                // 这一层的 `weight(1f)` 是必需的：它里面的正文也在用 `weight(1f)`，
-                // 而 `weight` 只在父级**高度有界**时才有意义。这层不给 weight 的话，
-                // 它在父 Column 里是 wrap 高度（无界），正文的 weight 就退化成"按内容量"，
-                // 正文框只剩一行高 —— 正好和"撑满"这个目标相反。
-                .weight(1f)
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-        ) {
-            // 顶上那行「已自动保存 · HH:mm」/「还没存过草稿」**搬进顶栏的「更多」菜单**了
-            // （见 [ComposerDraftMenuRow]）：它原来是常显的一行小字，占掉 10 + 13 + 6 = 29dp，
-            // 也就是正文区少一整行多的可用高度。fluxdo 的草稿状态本来就不在顶栏常显
-            // （`composer_draft_status.dart:69` 的 `height => 48`，那是 `PopupMenuItem` 的高度），
-            // 只在「更多」里出现。这里把那 29dp 还给正文，第一步的 10dp 留白也一起还了。
-            Spacer(modifier = Modifier.height(6.dp))
-
-            // 标题：24sp / w600 / letterSpacing 0，提示文字压到 50% 透明度。
-            // 字号照 fluxdo `create_topic_page.dart:1127-1130`（`headlineSmall` 基底 24sp + w600）。
-            // 注意本仓的 `headlineSmall` 被 FlTypography 压到 17sp（那是 FlClash 的二级页标题），
-            // 所以这里必须显式给 24 —— 直接写 `typography.headlineSmall.copy(w600)` 会是 17sp。
-            val titleCounterHeight = with(LocalDensity.current) {
-                MaterialTheme.typography.labelSmall.lineHeight.toDp()
-            }
-            Box(modifier = Modifier.fillMaxWidth()) {
-            OutlinedTextField(
-                value = title,
-                onValueChange = onTitleChange,
-                modifier = Modifier.fillMaxWidth().padding(bottom = titleCounterHeight),
-                placeholder = {
-                    Text(
-                        text = stringResource(Res.string.posts_editor_title_hint),
-                        style = MaterialTheme.typography.headlineSmall.copy(
-                            fontSize = 24.sp,
-                            lineHeight = 30.sp,
-                        ),
-                        color = scheme.onSurfaceVariant.copy(alpha = 0.5f),
-                        fontWeight = FontWeight.Normal,
-                    )
-                },
-                textStyle = MaterialTheme.typography.headlineSmall.copy(
-                    fontSize = 24.sp,
-                    lineHeight = 30.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.sp,
-                ),
-                colors = plainField,
-                singleLine = false,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-            )
-            // 字数角标：右下角，小字灰，不占一行。
-            Text(
-                text = "${title.length}/$POST_TITLE_LIMIT",
-                style = MaterialTheme.typography.labelSmall,
-                color = scheme.outline,
-                modifier = Modifier.align(Alignment.BottomEnd),
-                textAlign = TextAlign.End,
-            )
-            }
-            Spacer(modifier = Modifier.height(12.dp))
-
-            /*
-             * 属性条：**第一个是话题，后面才是标签**。
-             *
-             * 为什么必须摆在标题下面第一行：发帖时"这帖属于哪一类"决定它出现在列表哪一栏，
-             * 是比标签、比分享方案都更靠前的一项。上一版把这条属性条整行弄丢了，编辑器里
-             * 根本没有打开话题面板的入口 —— 于是发出去的帖子 `category` 全是空串，
-             * 列表里一片分不出类别（历史上那批老帖就是这么来的）。
-             *
-             * 话题没选时胶囊写「选择话题（必选）」并吃强调色：这是必填项，不是可选装饰。
-             */
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                ComposerPill(
-                    text = if (category.isBlank()) {
-                        stringResource(Res.string.posts_editor_topic_required)
-                    } else {
-                        category
-                    },
-                    accent = category.isBlank(),
-                    onClick = { categorySheetOpen = true },
-                    dropdown = true,
-                )
-                ComposerPill(
-                    text = if (tags.isEmpty()) {
-                        stringResource(Res.string.posts_editor_add_tag)
-                    } else {
-                        stringResource(Res.string.posts_editor_tag_count, tags.size)
-                    },
-                    accent = false,
-                    onClick = { tagSheetOpen = true },
-                )
-                onInsertShare?.let { insert ->
-                    ComposerPill(
-                        text = stringResource(Res.string.posts_editor_share_plan),
-                        accent = false,
-                        onClick = insert,
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            if (previewing) {
-                // 预览也吃满同一块高度：切过去时页面不跳、不缩，只是同一块区域换了内容。
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .padding(top = 4.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(FlSurfaceLevel.Page.raised.colorOf(scheme))
-                        .verticalScroll(rememberScrollState())
-                        .padding(10.dp),
+        BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                Column(
+                    modifier = Modifier.fillMaxSize()
+                        .padding(bottom = with(LocalDensity.current) { composerWorkbenchState.footerHeightPx.toDp() } + 46.dp)
+                        .padding(horizontal = 16.dp),
                 ) {
-                    if (body.text.isBlank()) {
-                        Text(
-                            text = stringResource(Res.string.posts_no_body),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = scheme.onSurfaceVariant,
-                        )
-                    } else {
-                        // `fillMaxWidth` 不能省：`MiniMarkdown` 内部是一个 `Column`，在
-                        // `verticalScroll` 的 Box 里不给宽度就会按内容 intrinsic 量，长段落不换行。
-                        MiniMarkdown(
-                            text = body.text,
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        OutlinedTextField(
+                            value = title,
+                            onValueChange = onTitleChange,
                             modifier = Modifier.fillMaxWidth(),
-                            baseStyle = MaterialTheme.typography.bodyMedium,
-                            color = scheme.onSurface,
+                            placeholder = {
+                                Text(
+                                    text = stringResource(Res.string.posts_editor_title_hint),
+                                    style = MaterialTheme.typography.headlineSmall.copy(fontSize = 24.sp, lineHeight = 30.sp),
+                                    color = scheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                    fontWeight = FontWeight.Normal,
+                                )
+                            },
+                            textStyle = MaterialTheme.typography.headlineSmall.copy(
+                                fontSize = 24.sp,
+                                lineHeight = 30.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 0.sp,
+                            ),
+                            colors = plainField,
+                            singleLine = false,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                         )
+                        if (!titleMinimumMet) {
+                            Text(
+                                text = titleMinWarning,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = scheme.error,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.align(Alignment.BottomEnd),
+                                textAlign = TextAlign.End,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                    if (previewing) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .padding(top = 4.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(FlSurfaceLevel.Page.raised.colorOf(scheme))
+                                .verticalScroll(rememberScrollState())
+                                .padding(10.dp),
+                        ) {
+                            if (body.text.isBlank()) {
+                                Text(
+                                    text = stringResource(Res.string.posts_no_body),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = scheme.onSurfaceVariant,
+                                )
+                            } else {
+                                MiniMarkdown(
+                                    text = body.text,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    baseStyle = MaterialTheme.typography.bodyMedium,
+                                    color = scheme.onSurface,
+                                )
+                            }
+                        }
+                    } else {
+                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                            OutlinedTextField(
+                                value = body,
+                                onValueChange = onBodyChange,
+                                modifier = Modifier.fillMaxWidth().fillMaxHeight(),
+                                placeholder = {
+                                    Text(
+                                        text = stringResource(Res.string.posts_editor_body_hint),
+                                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 24.sp),
+                                        color = scheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                    )
+                                },
+                                textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 24.sp),
+                                colors = plainField,
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
+                            )
+                            if (!bodyMinimumMet) {
+                                Text(
+                                    text = bodyMinWarning,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = scheme.error,
+                                    fontWeight = FontWeight.SemiBold,
+                                    textAlign = TextAlign.End,
+                                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 8.dp),
+                                )
+                            }
+                        }
                     }
                 }
-            } else {
-                OutlinedTextField(
-                    value = body,
-                    onValueChange = onBodyChange,
-                    // `weight(1f)` 就是源码里的 `expands: true`：正文占满标题与底栏之间的
-                    // 全部高度，超出的部分自己在框内滚，**不再有 `minLines` 下限**
-                    //（`markdown_editor.dart:917`：`minLines = expands ? null : 5`）。
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-                    placeholder = {
-                        Text(
-                            text = stringResource(Res.string.posts_editor_body_hint),
-                            style = MaterialTheme.typography.bodyLarge.copy(
-                                fontSize = 16.sp,
-                                lineHeight = 24.sp,
-                            ),
-                            color = scheme.onSurfaceVariant.copy(alpha = 0.5f),
-                        )
+                PostComposerWorkbench(
+                    controller = composerWorkbenchState,
+                    modifier = Modifier.fillMaxSize(),
+                    footer = {
+                        Column(modifier = Modifier.navigationBarsPadding()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Box(modifier = Modifier.weight(if (onInsertShare == null) 1.1f else 1f)) {
+                                    ComposerPill(
+                                        text = if (category.isBlank()) stringResource(Res.string.posts_editor_topic_required) else category,
+                                        accent = category.isBlank(),
+                                        onClick = { categorySheetOpen = true },
+                                        dropdown = true,
+                                    )
+                                }
+                                Box(modifier = Modifier.weight(1f)) {
+                                    ComposerPill(
+                                        text = if (tags.isEmpty()) stringResource(Res.string.posts_editor_add_tag)
+                                        else stringResource(Res.string.posts_editor_tag_count, tags.size),
+                                        accent = false,
+                                        onClick = { tagSheetOpen = true },
+                                    )
+                                }
+                                onInsertShare?.let { insert ->
+                                    Box(modifier = Modifier.weight(1f)) {
+                                        ComposerPill(
+                                            text = stringResource(Res.string.posts_editor_share_plan),
+                                            accent = false,
+                                            onClick = insert,
+                                        )
+                                    }
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                EditorPinnedToolRow(onTool = applyTool)
+                                Spacer(modifier = Modifier.weight(1f))
+                                EditorMoreToolsButton(expanded = composerWorkbenchState.isExpanded) {
+                                    composerWorkbenchState.toggle()
+                                }
+                            }
+                        }
                     },
-                    // 16sp / 24sp 行高：fluxdo `markdown_editor.dart` 不显式指定，
-                    // 走 `TextField` 默认的 `bodyLarge`（16/24）。本仓的 bodyLarge 被
-                    // FlTypography 改成 17/22，所以要显式收回来。
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(
-                        fontSize = 16.sp,
-                        lineHeight = 24.sp,
-                    ),
-                    colors = plainField,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
+                    tools = {
+                        Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                            EditorToolsPanel(
+                                pinnedTools = PINNED_TOOLS,
+                                onTool = applyTool,
+                                modifier = Modifier.padding(horizontal = 6.dp),
+                            )
+                        }
+                    },
                 )
-            }
-
-            // 展开的工具面板在工具栏**上方**长出来（fluxdo 的「浮岛展开」）：它只有几行，
-            // 长在工具栏下面会先顶到 IME 那条线上，键盘一弹就被压没了。
-            // 它是**兄弟节点**而不是套在工具栏 `Row` 里：`Row` 是横排，塞进去会跑到右边去；
-            // 横向内缩 6dp 与下面那排的工具按钮左边对齐；纵向用 expand/collapse，时长照
-            // `composer_workbench.dart`（展开 280ms / 收起 200ms）。
-            AnimatedVisibility(
-                visible = toolsPanelOpen,
-                enter = expandVertically(
-                    animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
-                ),
-                // Compose 的 `ExitTransition` 工厂里没有 `collapseVertically`：收起就是
-                // `shrinkVertically`，方向与上面的 `expandVertically`（默认从 `Alignment.Top` 长）
-                // 对齐——`shrinkVertically` 的 `shrinkTowards` 默认也是 `Alignment.Top`，往顶部收回。
-                // 同仓 `SettingsScreen.kt` / `component/Dropdown.kt` / `component/CommentThread.kt`
-                // 都用这个名字，这里照现有写法只传时长与缓动。
-                exit = shrinkVertically(
-                    animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
-                ),
-            ) {
-                EditorToolsPanel(
-                    pinnedTools = PINNED_TOOLS,
-                    onTool = { tool -> applyTool(tool) },
-                    modifier = Modifier.padding(horizontal = 6.dp),
-                )
-            }
-
-            // 工具栏：图标 16dp、触控 48dp。常驻那 7 颗**不再横滚**（原来的 `horizontalScroll` 去掉）：
-            // 常驻 7 颗 + 「更多工具」= 8 × 48dp = 384dp，360dp 的窄屏上比可用宽度（348dp）
-            // 还宽一点，而横滚会把最右端那颗「更多工具」滑出可视区 —— 面板就永远点不开了。
-            // 所以这一排固定不滚，7 颗的实际尺寸由 [EditorPinnedToolRow] 按可用宽度算
-            // （≥40dp，装得下就是 48dp）；「更多工具」那颗始终 48dp——它是唯一的面板入口。
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                // 常驻那几颗：每颗 48dp（fluxdo 的固定尺寸）。7 × 48 = 336dp，加上右端
-                // 那颗 48dp 的「更多工具」共 384dp——比 360dp 的窄屏多 24dp，所以交给
-                // `EditorPinnedToolRow` 去量一次可用宽度、按需把这 7 颗一起收到 ≥40dp。
-                EditorPinnedToolRow(onTool = { tool -> applyTool(tool) })
-                // 「更多工具」贴着**最右端**：它不属于常驻那组，得和右边对齐，
-                // 所以中间垫一个 `weight(1f)` 的 Spacer 把它推过去。
-                Spacer(modifier = Modifier.weight(1f))
-                EditorMoreToolsButton(expanded = toolsPanelOpen) {
-                    toolsPanelOpen = !toolsPanelOpen
-                }
             }
         }
     }
@@ -10467,8 +10550,7 @@ private fun EditorPinnedToolRow(onTool: (EditorTool) -> Unit) {
  * 「更多工具」那一颗：常驻排最右端，展开/收起上面那块 [EditorToolsPanel]。
  *
  * 位置照 fluxdo `composer_tool_style.dart:16-18` 的 `IconButton`：**48dp 见方**、图标 16dp。
- * 展开时换成 [Icons.Rounded.Close] 并铺 `secondaryContainer` 底色 —— fluxdo 用底色的变化告诉人
- * "现在这排上面那块是我开出来的"；只换图标的话，点完会以为按钮变成了别的东西。
+ * 展开时用上箭头并铺 `secondaryContainer` 底色，复现 Fluxdo 的折叠提示与激活态。
  * 动画 150ms，与 fluxdo 那个切换同一个时长。
  */
 @Composable
@@ -10492,15 +10574,15 @@ private fun EditorMoreToolsButton(expanded: Boolean, onClick: () -> Unit) {
             .clickable(
                 role = Role.Button,
                 onClickLabel = if (expanded) {
-            stringResource(Res.string.posts_less_tools)
-        } else {
-            stringResource(Res.string.posts_more_tools)
-        },
+                    stringResource(Res.string.posts_less_tools)
+                } else {
+                    stringResource(Res.string.posts_more_tools)
+                },
                 onClick = onClick,
             ),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(if (expanded) Icons.Rounded.Close else Icons.Rounded.GridView, null, Modifier.size(16.dp), tint = if (expanded) scheme.onSecondaryContainer else scheme.onSurfaceVariant)
+        Icon(if (expanded) Icons.Rounded.ExpandMore else Icons.Rounded.ExpandLess, null, Modifier.size(16.dp), tint = if (expanded) scheme.onSecondaryContainer else scheme.onSurfaceVariant)
     }
 }
 
@@ -10543,10 +10625,10 @@ private fun EditorToolsPanel(
 ) {
     val scheme = MaterialTheme.colorScheme
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-        // fluxdo：`(maxWidth / max(80, 56 + 24)).floor().clamp(2, 6)`。
-        // 本仓没有 `scale()`：它就是"系统字号缩放"，而 56 与 24 这两档在 16sp 基准下已经够宽，
-        // 所以直接取 56 + 24 = 80 —— 与公式里那个下限 `max(80, …)` 是同一个数。
-        val columns = ((maxWidth.value / 80f).toInt()).coerceIn(2, 6)
+        // FluxDo composer_tools_panel.dart:191：系统字号缩放也参与列数和行高计算。
+        val fontScale = LocalDensity.current.fontScale
+        val minColumnWidth = maxOf(80f, 56f * fontScale + 24f)
+        val columns = ((maxWidth.value / minColumnWidth).toInt()).coerceIn(2, 6)
         val gridWidth = maxWidth - TOOLS_GRID_INSET * 2
         val columnWidth = gridWidth / columns
         // 分组标题与格子**左对齐到同一条线**：格子居中在 columnWidth 里，标题的左边距就得多
@@ -10555,9 +10637,23 @@ private fun EditorToolsPanel(
         val headingInset = TOOLS_GRID_INSET + ((columnWidth - TOOL_TILE) * 0.5f).coerceAtLeast(0.dp)
 
         Column(modifier = Modifier.fillMaxWidth()) {
-            // 顶部 4dp / 底部 8dp：面板是"贴在工具栏上方"的，两头的留白不对齐的话，
-            // 展开的一瞬间看起来像是工具栏被往下挤了。
             Spacer(modifier = Modifier.height(4.dp))
+            // FluxDo 展开面板第一行重复展示常驻工具，保持与底栏顺序一致。
+            FlowRow(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = TOOLS_GRID_INSET),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                PINNED_TOOLS.forEach { tool ->
+                    Box(modifier = Modifier.width(columnWidth).height(84.dp), contentAlignment = Alignment.Center) {
+                        ToolCellBody(
+                            icon = tool.icon,
+                            label = stringResource(tool.labelRes),
+                            pinned = false,
+                            onClick = { onTool(tool) },
+                        )
+                    }
+                }
+            }
             TOOL_GROUPS.forEach { group ->
                 val tools = TOOLS_BY_GROUP[group].orEmpty()
                 if (tools.isEmpty()) return@forEach
@@ -10585,7 +10681,7 @@ private fun EditorToolsPanel(
                             ToolCellBody(
                                 icon = tool.icon,
                                 label = stringResource(tool.labelRes),
-                                pinned = pinnedTools.any { it === tool },
+                                pinned = false,
                                 onClick = { onTool(tool) },
                             )
                         }
@@ -11284,6 +11380,36 @@ private fun draftClock(updatedAt: Long): String {
 private fun isTagSeparator(ch: Char): Boolean =
     ch == ',' || ch == '，' || ch == '、' || ch == ';' || ch == '；' || ch == ' ' || ch == '\n'
 
+/** Captured image insertion location, tied to one compose editor session. */
+private data class ImageInsertAnchor(
+    val range: TextRange,
+    val text: String,
+    val editorId: String,
+    val editingPostId: Long,
+)
+
+/** Map a captured insertion range through edits made while an image picker/upload is open. */
+private fun remapTextRange(anchor: String, current: String, range: TextRange): TextRange {
+    val start = range.min.coerceIn(0, anchor.length)
+    val end = range.max.coerceIn(start, anchor.length)
+    var prefix = 0
+    while (prefix < anchor.length && prefix < current.length && anchor[prefix] == current[prefix]) prefix++
+    var suffix = 0
+    while (
+        suffix < anchor.length - prefix &&
+        suffix < current.length - prefix &&
+        anchor[anchor.length - 1 - suffix] == current[current.length - 1 - suffix]
+    ) suffix++
+    val oldMiddleEnd = anchor.length - suffix
+    val newMiddleEnd = current.length - suffix
+    fun map(position: Int): Int = when {
+        position <= prefix -> position
+        position >= oldMiddleEnd -> (position + current.length - anchor.length).coerceIn(0, current.length)
+        else -> newMiddleEnd.coerceIn(prefix, current.length)
+    }
+    return TextRange(map(start), map(end))
+}
+
 /**
  * 把一段 Markdown 模板插进正文：有选中就**包住选中那一段**，没有就插在光标处。
  *
@@ -11303,6 +11429,7 @@ private fun insertMarkdown(
     value: TextFieldValue,
     template: String,
     limit: Int,
+    focusRangeOverride: Pair<Int, Int>? = null,
 ): TextFieldValue {
     val text = value.text
     val start = value.selection.min
@@ -11341,7 +11468,7 @@ private fun insertMarkdown(
     if (next.length > limit) return value
     // 链接模板选中"文字"两个字：那是要替换的占位符，选中它就能直接打字覆盖，
     // 不用先手动删掉。
-    val focus = focusRangeFor(template)
+    val focus = focusRangeOverride ?: focusRangeFor(template)
     return value.copy(
         text = next,
         selection = TextRange(start + prefix.length + focus.first, start + prefix.length + focus.second),

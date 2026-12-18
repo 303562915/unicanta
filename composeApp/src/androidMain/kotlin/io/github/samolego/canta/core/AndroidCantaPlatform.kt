@@ -265,6 +265,8 @@ class AndroidCantaPlatform(
     /** 相册挑选器：在 [attachActivity] 里注册，注册之后才能 launch。 */
     private var imagePicker: ActivityResultLauncher<PickVisualMediaRequest>? = null
     private var pendingImage: CompletableDeferred<Uri?>? = null
+    private var multipleImagePicker: ActivityResultLauncher<PickVisualMediaRequest>? = null
+    private var pendingImages: CompletableDeferred<List<Uri>?>? = null
 
     private var chatPhotoPermissionLauncher: ActivityResultLauncher<Array<String>>? = null
     private var pendingChatPhotoPermission: CompletableDeferred<Unit>? = null
@@ -395,6 +397,11 @@ class AndroidCantaPlatform(
             pendingImage = null
             waiting?.complete(uri)
         }
+        multipleImagePicker = activity.registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(10)) { uris ->
+            val waiting = pendingImages
+            pendingImages = null
+            waiting?.complete(uris)
+        }
         chatPhotoPermissionLauncher = activity.registerForActivityResult(
             ActivityResultContracts.RequestMultiplePermissions(),
         ) {
@@ -497,6 +504,9 @@ class AndroidCantaPlatform(
         imagePicker = null
         pendingImage?.complete(null)
         pendingImage = null
+        multipleImagePicker = null
+        pendingImages?.complete(null)
+        pendingImages = null
         chatPhotoPermissionLauncher = null
         pendingChatPhotoPermission?.complete(Unit)
         pendingChatPhotoPermission = null
@@ -666,6 +676,40 @@ class AndroidCantaPlatform(
      * 用户取消、超时（三分钟）或者当前没有活动可以挂选择器，都回答 null——调用方把 null 当成
      * "没有图片"，不弹错误：取消不是失败。
      */
+    override suspend fun pickImages(): List<ByteArray> {
+        val uris = withContext(Dispatchers.Main.immediate) {
+            val launcher = multipleImagePicker ?: return@withContext emptyList()
+            if (pendingImages != null || pendingImage != null || pendingChatPhotoPermission != null) return@withContext emptyList()
+            val waiting = CompletableDeferred<List<Uri>?>()
+            pendingImages = waiting
+            try {
+                launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            } catch (_: ActivityNotFoundException) {
+                if (pendingImages === waiting) pendingImages = null
+                return@withContext emptyList()
+            } catch (_: IllegalStateException) {
+                if (pendingImages === waiting) pendingImages = null
+                return@withContext emptyList()
+            } catch (_: SecurityException) {
+                if (pendingImages === waiting) pendingImages = null
+                return@withContext emptyList()
+            }
+            try {
+                waiting.await().orEmpty()
+            } catch (cancelled: CancellationException) {
+                // Keep the launcher slot reserved until its callback arrives, otherwise a late result
+                // from this picker could be delivered to a newer request.
+                waiting.cancel(cancelled)
+                throw cancelled
+            }
+        }
+        val images = mutableListOf<ByteArray>()
+        for (uri in uris) {
+            readImageUri(uri)?.let(images::add)
+        }
+        return images
+    }
+
     override suspend fun pickImage(): ByteArray? {
         val uri = withContext(Dispatchers.Main.immediate) {
             val launcher = imagePicker ?: return@withContext null

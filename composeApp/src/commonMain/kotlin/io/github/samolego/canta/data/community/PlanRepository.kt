@@ -4236,7 +4236,13 @@ class PlanRepository(
      */
     suspend fun uploadCommentImage(bytes: ByteArray): String? {
         if (bytes.isEmpty()) return null
-        val id = "${ImageBed.COMMENT_FOLDER}/${currentTimeMillis()}-${Random.nextInt(1, Int.MAX_VALUE)}.jpg"
+        val extension = when (ImageBed.contentTypeOf(bytes)) {
+            "image/png" -> "png"
+            "image/gif" -> "gif"
+            "image/webp" -> "webp"
+            else -> "jpg"
+        }
+        val id = "${ImageBed.COMMENT_FOLDER}/${currentTimeMillis()}-${Random.nextInt(1, Int.MAX_VALUE)}.$extension"
         val boundary = ImageBed.newBoundary()
         val body = ImageBed.multipartBody(
             boundary = boundary,
@@ -4247,7 +4253,7 @@ class PlanRepository(
                 "overwrite" to "0",
             ),
             fileName = ImageBed.fileNameOf(id),
-            contentType = "image/jpeg",
+            contentType = ImageBed.contentTypeOf(bytes),
             bytes = bytes,
         )
         return withTimeoutOrNull(120_000L) {

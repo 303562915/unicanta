@@ -2123,6 +2123,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     platform = platform,
                     store = postStore,
                     drafts = deps.postDrafts,
+                    uploadPostImage = { bytes -> communityRepository.uploadCommentImage(bytes) },
                     reads = deps.postReads,
                     // 详情页"上次读到哪儿"的本机记录（见 [PostPositionStore]）：
                     // 与已读痕迹同一个注入口径，三处 PostsScreen（列表 / 详情 / 编辑器）都传。
@@ -2173,6 +2174,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     platform = platform,
                     store = postStore,
                     drafts = deps.postDrafts,
+                    uploadPostImage = { bytes -> communityRepository.uploadCommentImage(bytes) },
                     reads = deps.postReads,
                     // 详情页"上次读到哪儿"的本机记录（见 [PostPositionStore]）：
                     // 与已读痕迹同一个注入口径，三处 PostsScreen（列表 / 详情 / 编辑器）都传。
@@ -2221,6 +2223,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     platform = platform,
                     store = postStore,
                     drafts = deps.postDrafts,
+                    uploadPostImage = { bytes -> communityRepository.uploadCommentImage(bytes) },
                     reads = deps.postReads,
                     // 详情页"上次读到哪儿"的本机记录（见 [PostPositionStore]）：
                     // 与已读痕迹同一个注入口径，三处 PostsScreen（列表 / 详情 / 编辑器）都传。
