@@ -150,6 +150,7 @@ import io.github.samolego.canta.ui.component.dismissInputOnTap
 import io.github.samolego.canta.ui.component.DeviceHero
 import io.github.samolego.canta.ui.component.LikeBurstOverlay
 import io.github.samolego.canta.ui.component.LikeBurstState
+import io.github.samolego.canta.ui.component.ListScrollIndexBar
 import io.github.samolego.canta.ui.component.NameTag
 import io.github.samolego.canta.ui.component.PlanScope
 import io.github.samolego.canta.ui.component.PlanScopeBar
@@ -1743,38 +1744,45 @@ private fun PlansTab(
                     modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 2.dp),
                 )
             }
-            LazyColumn(
-                state = plansListState,
-                modifier = Modifier.fillMaxSize(),
-                // The floating button and the dock hang over the foot of the list: the last card
-                // has to be able to scroll clear of both.
-                contentPadding = PaddingValues(
-                    start = 12.dp,
-                    end = 12.dp,
-                    top = 6.dp,
-                    bottom = DOCK_CLEARANCE + 56.dp,
-                ),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                itemsIndexed(shown, key = { _, plan -> plan.id }) { index, plan ->
-                    PlanCard(
-                        plan = plan,
-                        mine = owner.isNotEmpty() && plan.owner == owner,
-                        // A plan for another model is still readable, but the card has to say so: the
-                        // selection it applies is this phone's, not the one it was proven on.
-                        foreign = !plan.matches(profile),
-                        // The position *is* the recommendation: the badge on the left says who the
-                        // community trusts most, exactly like the package ranking does.
-                        rank = index + 1,
-                        liked = plan.id in liked,
-                        saved = plan.id in savedIds,
-                        onOpen = { onOpenPlan(plan.id) },
-                        onVote = { onVote(plan) },
-                        onDelete = { onDelete(plan) },
-                        onEdit = { onEdit(plan) },
-                        onToggleSave = { onToggleSave(plan) },
-                    )
+            Box(modifier = Modifier.fillMaxSize()) {
+                LazyColumn(
+                    state = plansListState,
+                    modifier = Modifier.fillMaxSize(),
+                    // The floating button and the dock hang over the foot of the list: the last card
+                    // has to be able to scroll clear of both.
+                    contentPadding = PaddingValues(
+                        start = 12.dp,
+                        end = 12.dp,
+                        top = 6.dp,
+                        bottom = DOCK_CLEARANCE + 56.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    itemsIndexed(shown, key = { _, plan -> plan.id }) { index, plan ->
+                        PlanCard(
+                            plan = plan,
+                            mine = owner.isNotEmpty() && plan.owner == owner,
+                            // A plan for another model is still readable, but the card has to say so: the
+                            // selection it applies is this phone's, not the one it was proven on.
+                            foreign = !plan.matches(profile),
+                            // The position *is* the recommendation: the badge on the left says who the
+                            // community trusts most, exactly like the package ranking does.
+                            rank = index + 1,
+                            liked = plan.id in liked,
+                            saved = plan.id in savedIds,
+                            onOpen = { onOpenPlan(plan.id) },
+                            onVote = { onVote(plan) },
+                            onDelete = { onDelete(plan) },
+                            onEdit = { onEdit(plan) },
+                            onToggleSave = { onToggleSave(plan) },
+                        )
+                    }
                 }
+                ListScrollIndexBar(
+                    listState = plansListState,
+                    totalItems = shown.size,
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
         }
         }
