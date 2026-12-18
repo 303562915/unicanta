@@ -13,11 +13,11 @@
 //       原文还回 `token` / `device_key`，这里**故意不回**（见 banStatus 的注释）。
 //
 // 明文 token / device_key 不进 D1、不进日志、不回包：0005 / 0021 的指纹表是凭据唯一的落点，这里复用
-// `identity.js` 的 `hmacFingerprint` / `deriveUserId` / `resolveIdentity` / `bannedFingerprint`，一个字节都不改它。
+// `identity.js` 的 `hmacFingerprint` / `allocateUserId` / `resolveIdentity` / `bannedFingerprint`，一个字节都不改它。
 
 import {
+  allocateUserId,
   bannedFingerprint,
-  deriveUserId,
   hmacFingerprint,
   identityConfigured,
   resolveIdentity,
@@ -190,7 +190,7 @@ function normalizePayload(payload) {
 
 /**
  * 身份号：已绑定的直接用；没绑定就按 `identity.js` 里 bind 的「无 deviceKey」那条路算出来
- * （0008 的别名优先，否则派生号）。原函数是「首见建号」，所以这里也算而不是直接拒 ——
+ * （0008 的别名优先，否则短号分配；分配表未应用时回退派生号）。原函数是「首见建号」，所以这里也算而不是直接拒 ——
  * 新装机第一次打开社区页走的就是 `signIn`，拒了它这台机器就永远拿不到号。
  * 返回 `{ userId, fingerprint, derived }`，`userId` 为空串表示撞号等无法继续的情况。
  */
@@ -205,12 +205,12 @@ async function candidateIdentity(request, env) {
     const alias = await env.DB.prepare(ALIAS_SELECT_SQL).bind(fingerprint).first();
     realUserId = alias?.real_user_id ?? null;
   } catch {
-    // 0008 还没应用：等价于「没有别名」，一律用派生号。
+    // 0008 还没应用：等价于「没有别名」，走短号分配（分配表也缺失时回退派生号）。
     realUserId = null;
   }
   const derived = realUserId === null;
   return {
-    userId: derived ? deriveUserId(fingerprint) : String(realUserId),
+    userId: derived ? await allocateUserId(env, fingerprint) : String(realUserId),
     fingerprint,
     derived,
   };

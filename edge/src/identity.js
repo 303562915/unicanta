@@ -111,6 +111,14 @@ const ALIAS_SELECT_SQL = `
 const ALIAS_BY_USER_SQL = `
   SELECT 1 AS present FROM identity_principal_alias WHERE real_user_id = ? LIMIT 1
 `;
+// 新身份的短号分配：单行计数器原子自增，返回自增前的值。迁移 0075 建表并把起点放在
+// 现有短号 / Supabase 真号最大值之后；表还没应用时 allocateUserId 退回旧派生号，保持兼容。
+const ALLOCATE_USER_ID_SQL = `
+  UPDATE identity_id_seq
+     SET next_value = next_value + 1
+   WHERE singleton = 1
+  RETURNING next_value - 1 AS user_id
+`;
 // `identity_ban` is the ban list; keyed by user id, so it is only answerable once the resolved id is
 // the real one (alias hit) or a shadow id that was banned explicitly.
 const BAN_SELECT_SQL = `
@@ -223,6 +231,23 @@ export function deriveUserId(fingerprint) {
   // "0" is not a user id anywhere in this system (Supabase starts at 10000), and the STRICT CHECK
   // wants at least one digit. The odds are 2^-48; this is just so the row is always representable.
   return (value === 0n ? 1n : value).toString(10);
+}
+
+/**
+ * Allocate a short sequential user id for a new CF-side identity.
+ *
+ * `identity_id_seq` is created by migration 0075. If it is not present yet (older D1 or the
+ * FakeD1 doubles in unit tests), fall back to the deterministic derived id so the existing shadow
+ * rows remain addressable. Production has the table, so new accounts get the next short number.
+ */
+export async function allocateUserId(env, fingerprint = "") {
+  try {
+    const row = await env.DB.prepare(ALLOCATE_USER_ID_SQL).first();
+    if (row && row.user_id !== undefined && row.user_id !== null) return String(row.user_id);
+  } catch {
+    // Table not applied yet: keep the old fallback.
+  }
+  return typeof fingerprint === "string" ? deriveUserId(fingerprint) : "";
 }
 
 function credentialFromRequest(request) {
@@ -593,23 +618,8 @@ async function bindHandler(request, env, { allowHeaderCredential }) {
       return replyJson({ error: "banned" }, 403);
     }
 
-    // The alias lookup runs first: an imported person has to keep the id the rest of the data
-    // (comments, plans, bans) is keyed by, or a cutover would split them into two accounts.
-    //
-    // A missing alias table (0008 not applied yet) is treated as "nothing is aliased", not as an
-    // error: while Supabase answers 402 this bind is the only way a phone gets an identity, and a
-    // 503 here would mean no identity at all. The answer then says `derived: true`, and the next
-    // import plus these same calls turn it into the real id.
-    let realUserId = null;
-    try {
-      const alias = await env.DB.prepare(ALIAS_SELECT_SQL).bind(tokenFingerprint).first();
-      realUserId = alias?.real_user_id ?? null;
-    } catch {
-      realUserId = null;
-    }
-    const derived = realUserId === null;
-    const userId = derived ? deriveUserId(tokenFingerprint) : String(realUserId);
-
+    // The device key already bound wins before we allocate anything: a returning install must not
+    // consume a fresh short id just to be told who it already is.
     if (deviceFingerprint) {
       const existing = await env.DB.prepare(FINGERPRINT_SELECT_SQL).bind(deviceFingerprint).first();
       if (existing?.kind === "device_key") {
@@ -631,7 +641,37 @@ async function bindHandler(request, env, { allowHeaderCredential }) {
           tokenAdopted,
         );
       }
+    }
 
+    // A known token keeps its existing principal. Only a genuinely new token gets a new number.
+    const existingToken = await env.DB.prepare(FINGERPRINT_SELECT_SQL).bind(tokenFingerprint).first();
+    let realUserId = null;
+    if (!existingToken) {
+      // Imported people have an alias to their original Supabase `canta_users.id`; keep that id
+      // so comments/plans/bans split by a cutover cannot land on two accounts.
+      try {
+        const alias = await env.DB.prepare(ALIAS_SELECT_SQL).bind(tokenFingerprint).first();
+        realUserId = alias?.real_user_id ?? null;
+      } catch {
+        realUserId = null;
+      }
+    }
+
+    let userId;
+    let derived;
+    if (existingToken?.kind === "token") {
+      userId = String(existingToken.user_id);
+      derived = !(await aliasPresent(env, userId));
+    } else if (realUserId !== null) {
+      userId = String(realUserId);
+      derived = false;
+    } else {
+      userId = await allocateUserId(env, tokenFingerprint);
+      derived = true;
+    }
+    if (!userId) return replyJson({ error: "bind_failed" }, 503);
+
+    if (deviceFingerprint) {
       // Fresh device key. Claim it with this token's identity, then re-read: if another install won
       // the insert, its identity is the answer and this token's fingerprint is never written (the
       // loser must not leave a token resolving to a ghost user).
@@ -646,10 +686,14 @@ async function bindHandler(request, env, { allowHeaderCredential }) {
       }
     }
 
-    // Fail closed on a derived-id collision: the same numeric id already holds a different token.
-    const owner = await env.DB.prepare(TOKEN_OWNER_SQL).bind(userId).first();
-    if (owner && owner.fingerprint !== tokenFingerprint) {
-      return replyJson({ error: "identity_conflict" }, 409);
+    // Fail closed on a derived/allocated-id collision: the same numeric id already holds a
+    // different token. A token that already resolved above is not a collision — one principal
+    // may legitimately own more than one token fingerprint.
+    if (!existingToken) {
+      const owner = await env.DB.prepare(TOKEN_OWNER_SQL).bind(userId).first();
+      if (owner && owner.fingerprint !== tokenFingerprint) {
+        return replyJson({ error: "identity_conflict" }, 409);
+      }
     }
 
     // A ban is enforced before the write: a banned device must not get a fresh principal or a fresh

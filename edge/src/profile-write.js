@@ -34,10 +34,10 @@
 // （`identity_profile.codename`，设备诊断用；原文从不下发 codename）。
 //
 // 明文 token / device_key 不进 D1、不进日志、不回包：凭据唯一的落点仍是 0005 / 0021 的指纹表，
-// 这里只调 `identity.js` 的 `resolveIdentity` / `hmacFingerprint` / `deriveUserId`，一个字节都不改它。
+// 这里只调 `identity.js` 的 `resolveIdentity` / `hmacFingerprint` / `allocateUserId`，一个字节都不改它。
 
 import {
-  deriveUserId,
+  allocateUserId,
   hmacFingerprint,
   identityConfigured,
   resolveIdentity,
@@ -223,7 +223,7 @@ const FOLLOWING_SQL = `
 `;
 
 // `profile_get` 的「首见建号」：与 account-write.js 里 `candidateIdentity` / `createIdentity` 同一套
-// 写法（0008 别名优先，否则派生号；主键撞号就拒），一个号在不同入口必须是同一个号。
+// 写法（0008 别名优先，否则短号分配；分配表缺失时回退派生号；主键撞号就拒），一个号在不同入口必须是同一个号。
 const ALIAS_SELECT_SQL = `SELECT real_user_id FROM identity_principal_alias WHERE fingerprint = ?`;
 const TOKEN_OWNER_SQL = `
   SELECT fingerprint FROM identity_credential_fingerprint
@@ -511,10 +511,10 @@ async function ensureIdentity(request, env) {
     const alias = await env.DB.prepare(ALIAS_SELECT_SQL).bind(fingerprint).first();
     realId = alias?.real_user_id ?? null;
   } catch {
-    // 0008 还没应用：等价于「没有别名」，一律用派生号。
+    // 0008 还没应用：等价于「没有别名」，走短号分配（分配表也缺失时回退派生号）。
     realId = null;
   }
-  const userId = realId !== null ? String(realId) : deriveUserId(fingerprint);
+  const userId = realId !== null ? String(realId) : await allocateUserId(env, fingerprint);
 
   const existing = await env.DB.prepare(TOKEN_OWNER_SQL).bind(userId).first();
   if (existing && existing.fingerprint !== fingerprint) return { conflict: true };
