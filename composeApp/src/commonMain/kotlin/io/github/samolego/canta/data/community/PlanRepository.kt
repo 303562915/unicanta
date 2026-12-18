@@ -4198,36 +4198,22 @@ class PlanRepository(
      * number it guessed, so two devices watching the same comment cannot drift apart. Null when the
      * heart did not reach the backend, in which case the page keeps what it already showed.
      *
-     * [voter] is the identity number, the same one the comment was written under; a backend that
-     * predates the hearts has no `comment_like` and simply answers nothing.
+     * [voter] is the identity number, the same one the comment was written under.
      */
     suspend fun likeComment(id: Long, voter: String, liked: Boolean): CommentLikes? {
         if (id <= 0L || voter.isEmpty()) return null
         val proof = callerToken()
-        // 先试边缘（`POST /api/v1/comments/like`）：返回体 `{"likes":3,"liked":true}` 与
-        // `comment_like` 那一段**同一形状**，所以还是走 [parseCommentLikes]，调用方拿到的
-        // [CommentLikes] 语义不变（服务端现在的计数 + 状态）。拿不到 / 解析不动就回 Supabase。
-        if (EDGE_WRITE_ENABLED) {
-            val edgePayload = buildJsonObject {
-                put("p_id", id.toString())
-                put("p_liked", liked)
-            }.toString()
-            edgeWrite.postJson("/api/v1/comments/like", edgePayload, proof)
-                ?.let(::parseCommentLikes)
-                ?.let { likes ->
-                    // 点赞状态进了边缘线程读的 liked（内存缓存按 viewer 分键），旧列表要作废；
-                    // 只有 id 没有 kind/target，整份丢，下次读多问一趟。
-                    commentEdgeRead.invalidateAll()
-                    return likes
-                }
-        }
-        val body = buildJsonObject {
-            put("p_id", id)
-            put("p_voter", voter)
+        if (proof.isEmpty()) return null
+        val edgePayload = buildJsonObject {
+            put("p_id", id.toString())
             put("p_liked", liked)
-            if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        return rpc("comment_like", body)?.let(::parseCommentLikes)?.also { commentEdgeRead.invalidateAll() }
+        val result = edgeWrite.postJson("/api/v1/comments/like", edgePayload, proof)
+            ?.let(::parseCommentLikes)
+            ?: return null
+        commentEdgeRead.invalidateAll()
+        servedSinceCount = emptyMap()
+        return result
     }
 
     /**
@@ -4545,60 +4531,36 @@ class PlanRepository(
         null
     }
 
-    /**
-     * One page of the whole feed: replies, comments under my plans, hearts on my comments, and
-     * endorsements of my plans, merged and ordered by the backend.
-     *
-     * [perSource] rows are taken from each of the four at [offset], so the feed grows by asking for
-     * the next offset — one request per scroll, and the same rows whatever happened in between.
-     * A backend that predates `inbox_page` answers nothing, and the page falls back to the two
-     * list readers it does have; that is why [fallback] exists rather than the page failing.
-     */
+    /** 互动列表与未读摘要只读 CF。null 表示这次没取到，成功的空数组才表示没有互动。 */
     suspend fun inboxPage(
         owner: String,
         token: String = "",
         offset: Int = 0,
         perSource: Int = INBOX_PAGE_SIZE / 2,
-        forceRpc: Boolean = false,
-    ): Page<InboxItem> {
-        if (owner.isEmpty() && token.isEmpty()) return Page.EMPTY
-        val body = buildJsonObject {
-            put("p_owner", owner)
-            put("p_token", token)
-            put("p_per_source", perSource)
-            put("p_offset", offset)
-        }.toString()
-        // 边缘先手（`GET /api/v1/inbox`）：同一份参数 —— 每类一窗 + 每类偏移，与 `inbox_page` 逐字
-        // 对应；回来的也是逐键相同的**裸数组**，所以下面这段解析一行都不用改。
-        //
-        //  * `kind` 显式给四个（见 [INBOX_EDGE_KINDS]）：不能让帖子域那两栏混进来。
-        //  * `limit` 不传：边缘按 `per_source × 类数` 自己算这一页的上限，那正是 [pageHasMore] 的
-        //    口径；传一个死数字反而可能把某一类截掉，让它以为「到底了」。
-        //  * 越界的窗口（`per_source` > 50、`offset` > 1000）边缘是 400，那就干脆不发。
-        //
-        // 拿不到（401 / 400 / 超时 / 连不上）就是 null，下面那一行照旧是今天那句 `rpc`。
-        val edgeFits = perSource in 1..INBOX_EDGE_MAX_PER_SOURCE &&
-            offset in 0..INBOX_EDGE_MAX_OFFSET
-        val edgeText = if (edgeFits && !forceRpc) {
-            edgeGet(
-                path = "/api/v1/inbox",
-                query = listOf(
-                    "kind" to INBOX_EDGE_KINDS,
-                    "per_source" to perSource.toString(),
-                    "offset" to offset.toString(),
-                ),
-                token = token,
-            )
-        } else {
-            null
+    ): Page<InboxItem>? {
+        if (owner.isEmpty() && token.isEmpty()) return null
+        if (perSource !in 1..INBOX_EDGE_MAX_PER_SOURCE || offset !in 0..INBOX_EDGE_MAX_OFFSET) return null
+        val proof = token.trim().ifEmpty { callerToken() }
+        if (proof.isEmpty()) return null
+        val text = edgeGet(
+            path = "/api/v1/inbox",
+            query = listOf(
+                "kind" to INBOX_EDGE_KINDS,
+                "per_source" to perSource.toString(),
+                "offset" to offset.toString(),
+            ),
+            token = proof,
+        ) ?: return null
+        val parsed = runCatching { json.parseToJsonElement(text) }.getOrNull() ?: return null
+        val pageObject = parsed as? JsonObject
+        val itemsElement = if (parsed is JsonArray) parsed else pageObject?.get("items") as? JsonArray
+        if (itemsElement == null) return null
+        val sourceCounts = pageObject?.get("source_counts") as? JsonObject
+        val sourceCountsValid = sourceCounts != null && InboxKind.entries.all { kind ->
+            sourceCounts[kind.wire]?.jsonPrimitive?.intOrNull?.let { it >= 0 } == true
         }
-        // 边缘成功也要清掉上一次留下的失败痕迹：调用方（`InteractionsScreen` 首屏）拿
-        // [lastError] / [lastFailureWasNetwork] 判这一趟成不成，残留值会把一份刚拿到手的页
-        // 判成「没读到」，屏幕上就停在旧内容上。
-        if (edgeText != null) markAnswered()
-        val text = edgeText ?: rpc("inbox_page", body) ?: return Page.EMPTY
         val items = runCatching {
-            json.parseToJsonElement(text).jsonArray.mapNotNull { element ->
+            itemsElement.map { element ->
                 val o = element.jsonObject
                 val src = o["src"]?.jsonPrimitive?.contentOrNull.orEmpty()
                 // A heart says "小张 等 3 人赞了你的评论": the name the voter uses today is what it
@@ -4621,15 +4583,19 @@ class PlanRepository(
                     ref = o["ref"]?.jsonPrimitive?.longOrNull ?: 0L,
                 )
             }
-        }.getOrElse { emptyList() }
-        // What was just handed over is what has been seen: remember the newest row of each kind, so
-        // that the count that follows this page can move exactly those tabs' read positions.
+        }.getOrNull() ?: return null
+        markAnswered()
         if (owner != servedOwner) {
             servedSinceCount = emptyMap()
             servedOwner = owner
         }
         servedSinceCount = mergeNewest(servedSinceCount, items.newestPerKind())
-        return Page(items, hasMore = pageHasMore(items, perSource))
+        val hasMore = if (sourceCountsValid) {
+            sourceCounts!!.values.any { it.jsonPrimitive.intOrNull?.let { count -> count >= perSource } == true }
+        } else {
+            items.groupingBy { it.kind }.eachCount().values.any { it >= perSource }
+        }
+        return Page(items.sortedByDescending { it.createdAt }, hasMore = hasMore)
     }
 
     // ---------------------------------------------------------------- corrected descriptions
@@ -5925,13 +5891,9 @@ class PlanRepository(
         // 与 [airports] 同一套顺序与同一套「拿不到就退原路」：快照给不出任何一条时照旧问后端。
         // 写后仍优先读边缘：`crowd_airports_visible` 已把本机写入并集进来，写窗口不再绕开投影。
         if (CROWD_AIRPORT_SNAPSHOT_READ_ENABLED) {
+            // 众筹列表以 CF/D1 为准：每次都先问边缘，5 分钟缓存只在边缘不可用时兜底。
+            // 以前这里会直接返回本机缓存，后台清理了探针/示例后客户端仍会继续显示旧的。
             // 出口同样先过 [overlayMyCrowdVotes]：投影里没有「认没认过、是不是我发起的」。
-            if (snapshotFresh(crowdSnapshotReadAt)) {
-                edgeCrowdAirportSnapshot.cached()?.let { cached ->
-                    markAnswered()
-                    return overlayMyCrowdVotes(viewer, cached)
-                }
-            }
             when (val edge = edgeCrowdAirportSnapshot.refreshResult(limit = SNAPSHOT_PAGE_LIMIT)) {
                 is SnapshotRefreshResult.Success -> {
                     // 边缘整轮成功（包括空列表）就是答案，不再回落后端 / 离线快照链。
@@ -6513,65 +6475,22 @@ class PlanRepository(
      */
     suspend fun inboxSummary(owner: String, token: String = "", seenAt: String = ""): InboxSummary? {
         if (owner.isEmpty() && token.isEmpty()) return null
+        markAnswered()
+        val proof = token.trim().ifEmpty { callerToken() }
+        if (proof.isEmpty()) return null
         val held = InboxCursors.decode(seenAt)
-        val served = servedSinceCount
-        // 边缘先手（`GET /api/v1/inbox-summary`）：一条请求答四栏，键名与 `inbox_summary_kinds`
-        // 逐字相同，所以 `parseKindSummary` 一行不用改。
-        //
-        // 游标按栏传（`seen_reply` / `seen_plan_comment` / …），两条规矩：
-        //  * **必须补成 27 位**（[canonicalEdgeStamp]）：边缘是定长正则，本机存的旧值可能是 24 位的
-        //    `toISOString()`，那样会 400 而不是「从头算」。
-        //  * **空游标不能发**：边缘把空串判成 `invalid_query` 400；而「这一栏没读过」的正确表达就是
-        //    不带这个参数（原文空串的含义也是「从头算」）。
         val edgeCursors = InboxKind.entries.mapNotNull { kind ->
-            canonicalEdgeStamp(held[kind])?.let { kind.wire to it }
+            canonicalEdgeStamp(held[kind])?.let { "seen_${kind.wire}" to it }
         }
-        val edgeSummary = edgeGet(
+        val text = edgeGet(
             path = "/api/v1/inbox-summary",
             query = edgeCursors,
-            token = token,
-        )
-        if (edgeSummary != null) {
-            parseKindSummary(edgeSummary, held, served)?.let { (summary, _) ->
-                // 与 `inboxPage` 同一个理由：成功要把残留的失败痕迹清掉。
-                markAnswered()
-                return summary
-            }
-        }
-        val body = buildJsonObject {
-            put("p_owner", owner)
-            put("p_token", token)
-            put("p_seen_reply", held[InboxKind.REPLY])
-            put("p_seen_plan_comment", held[InboxKind.PLAN_COMMENT])
-            put("p_seen_comment_heart", held[InboxKind.COMMENT_HEART])
-            put("p_seen_plan_heart", held[InboxKind.PLAN_HEART])
-        }.toString()
-        rpc("inbox_summary_kinds", body)?.let { text ->
-            // 只要摘要。游标（读到哪儿了）不再回写后端 —— 那是本机的事，见上面 inboxSummary 的注释。
-            // 之前这里紧跟着一次 `inbox_seen_mark`，让「查未读」和「写游标」变成 1:1 配对，
-            // 24 小时 40,932 次，全砸在同一台 426 MB 的实例上。
-            val (summary, _) = parseKindSummary(text, held, served) ?: return null
-            return summary
-        }
-        if (!functionMissing) return null
-        // A deployment that predates the per-tab cursors has one function, one cursor. Asking it with
-        // the newest of the four is the closest thing to what that deployment used to do: it counted
-        // from the last instant this install had read to, and all four tabs went quiet at once.
-        val legacy = buildJsonObject {
-            put("p_owner", owner)
-            put("p_token", token)
-            put("p_seen_at", held.latest)
-        }.toString()
-        // 边缘先手（**同一份回答**，不是第二趟请求）：旧部署这条只有一个水位，正好对上边缘那条
-        // 路由的 `?seen=`，而上面那次边缘读已经答过一份了 —— 它回的键包含 `parseSummary` 要的全部，
-        // 四栏一起算成同一个位置，与旧部署同义。再发一遍同样的请求，只会在边缘不通时多等一个超时。
-        val edgeLegacy = edgeSummary?.let { text -> parseSummary(text) }
-        if (edgeLegacy != null) {
-            markAnswered()
-            return edgeLegacy
-        }
-        val legacyText = rpc("inbox_summary", legacy) ?: return null
-        return parseSummary(legacyText)
+            token = proof,
+        ) ?: return null
+        val served = if (servedOwner == owner) servedSinceCount else emptyMap()
+        val summary = parseKindSummary(text, held, served)?.first ?: return null
+        markAnswered()
+        return summary
     }
 
     /** One answer of `inbox_summary_kinds`, with the positions the four tabs now stand at. */
@@ -6581,6 +6500,9 @@ class PlanRepository(
         served: Map<InboxKind, String>,
     ): Pair<InboxSummary, InboxCursors>? = runCatching {
         val o = json.parseToJsonElement(text).jsonObject
+        require(listOf("replies", "plan_comments", "comment_hearts", "plan_hearts").all {
+            o[it]?.jsonPrimitive?.intOrNull?.let { count -> count >= 0 } == true
+        })
         val counts = mapOf(
             InboxKind.REPLY to (o["replies"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0),
             InboxKind.PLAN_COMMENT to (o["plan_comments"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0),
