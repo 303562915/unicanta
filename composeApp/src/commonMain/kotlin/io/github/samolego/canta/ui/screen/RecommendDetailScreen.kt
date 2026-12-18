@@ -147,17 +147,15 @@ import io.github.samolego.canta.generated.resources.recommend_apk_channel_dev
 import io.github.samolego.canta.generated.resources.recommend_apk_channel_empty
 import io.github.samolego.canta.generated.resources.recommend_apk_channel_stable
 import io.github.samolego.canta.generated.resources.recommend_apk_check_hint
-import io.github.samolego.canta.generated.resources.recommend_apk_dev_note
 import io.github.samolego.canta.generated.resources.recommend_apk_download_dev
 import io.github.samolego.canta.generated.resources.recommend_apk_download_stable
 import io.github.samolego.canta.generated.resources.recommend_apk_no_latest_check
-import io.github.samolego.canta.generated.resources.recommend_apk_stable_note
 import io.github.samolego.canta.generated.resources.recommend_apk_updated_at
 import io.github.samolego.canta.generated.resources.recommend_apk_version_assets
 import io.github.samolego.canta.generated.resources.recommend_apk_version_prerelease
 import io.github.samolego.canta.generated.resources.recommend_apk_version_stable
-import io.github.samolego.canta.generated.resources.recommend_apk_versions_collapse
 import io.github.samolego.canta.generated.resources.recommend_apk_versions_history
+import io.github.samolego.canta.generated.resources.recommend_apk_versions_collapse
 import io.github.samolego.canta.generated.resources.recommend_apk_versions_title
 import io.github.samolego.canta.generated.resources.recommend_by
 import io.github.samolego.canta.generated.resources.recommend_close
@@ -167,8 +165,7 @@ import io.github.samolego.canta.generated.resources.recommend_detail_back
 import io.github.samolego.canta.generated.resources.recommend_detail_loading
 import io.github.samolego.canta.generated.resources.recommend_detail_missing
 import io.github.samolego.canta.generated.resources.recommend_detail_title
-import io.github.samolego.canta.generated.resources.recommend_detail_rank
-import io.github.samolego.canta.generated.resources.recommend_detail_rank_value
+import io.github.samolego.canta.generated.resources.recommend_detail_rank_label
 import io.github.samolego.canta.generated.resources.recommend_open_browser
 import io.github.samolego.canta.generated.resources.common_more
 import io.github.samolego.canta.generated.resources.rd_agree
@@ -1309,12 +1306,27 @@ fun RecommendDetailScreen(
                                 )
                                 RecommendApkBox(
                                     entry = loaded,
+                                    onShowHistory = {
+                                        tabTouched = true
+                                        tab = DetailTab.VERSIONS
+                                        // 已加载时复用当前列表，避免 launchVersionPick 把 VersionPick 清空。
+                                        if (apk.flow !is ApkFlow.VersionPick) {
+                                            launchVersionPick(
+                                                apk = apk,
+                                                repository = repository,
+                                                entry = loaded,
+                                                platform = platform,
+                                                noneLabel = noneLabel,
+                                                noVersionsLabel = noVersionsLabel,
+                                                offlineLabel = offlineLabel,
+                                            )
+                                        }
+                                    },
                                     platform = platform,
                                     repository = repository,
                                     apk = apk,
                                     quickDownload = quickDownload,
                                     mirror = mirror,
-                                    latestTag = apk.latest,
                                     openFailedLabel = openFailedLabel,
                                 )
                             }
@@ -1720,15 +1732,32 @@ private fun RecommendHero(
                         )
                     }
                 }
-                if (rank != null) {
-                    val rankText = stringResource(Res.string.recommend_detail_rank) + " " +
-                        stringResource(Res.string.recommend_detail_rank_value, rank.position, rank.total)
-                    Text(
-                        text = rankText,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = scheme.primary,
-                    )
+            }
+            if (rank != null) {
+                // 排名独立成右侧徽章，扫一眼就能看到，不再挤在作者与分类信息里。
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = scheme.secondaryContainer,
+                    tonalElevation = 1.dp,
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            text = "No.${rank.position}",
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = scheme.primary,
+                            maxLines = 1,
+                        )
+                        Text(
+                            text = stringResource(Res.string.recommend_detail_rank_label),
+                            fontSize = 10.sp,
+                            color = scheme.onSecondaryContainer.copy(alpha = 0.72f),
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }
@@ -2261,6 +2290,7 @@ private fun launchVersionPick(
 @Composable
 private fun RecommendApkBox(
     entry: DetailEntry,
+    onShowHistory: () -> Unit,
     platform: CantaPlatform,
     repository: PlanRepository?,
     apk: ApkSlot,
@@ -2268,8 +2298,6 @@ private fun RecommendApkBox(
     quickDownload: (ApkChannel) -> Unit,
     /** 这一条应用的国内镜像；null = 清单里没有或还没读到（镜像在页面那一层加载）。 */
     mirror: MirrorApp?,
-    /** 这条项目最新正式版的 tag，走图床时按它比。 */
-    latestTag: String?,
     /** 「打开」没打开时那一句（回调不在组合里，调不了 `stringResource`）。 */
     openFailedLabel: String,
 ) {
@@ -2308,8 +2336,8 @@ private fun RecommendApkBox(
     var checking by remember { mutableStateOf(false) }
     /** 本机那一份的版本说法；null = 本机没装（或不知道装的是谁）。 */
     val mine = localInstalled?.let { versionText(it.versionName, it.versionCode) }
-    /** 比得出来：本机装的就是这个最新版（任一边取不到数字版本时返回 null，不下结论）。 */
-    val upToDate: Boolean? = if (localInstalled != null && latestTag != null) {
+    /** true = 远端有更新；false = 本机已是最新；null = 版本号不足以比较。 */
+    val hasUpdate: Boolean? = if (localInstalled != null && latestTag != null) {
         newerThan(latestTag, localInstalled.versionName)
     } else {
         null
@@ -2328,9 +2356,10 @@ private fun RecommendApkBox(
         else -> "v$latestTag · $updatedLabel"
     }
     val bannerTitle = when {
-        localInstalled != null && latestTag != null -> when (upToDate) {
-            true -> stringResource(Res.string.about_up_to_date)
-            false -> stringResource(Res.string.recommend_apk_update_to, latestTag)
+        localInstalled != null && latestTag != null -> when (hasUpdate) {
+            // newerThan() 的 true 表示远端有更新，false 才是本机已经跟上。
+            true -> stringResource(Res.string.recommend_apk_update_to, latestTag)
+            false -> stringResource(Res.string.about_up_to_date)
             else -> stringResource(Res.string.recommend_apk_installed, mine.orEmpty())
         }
         localInstalled != null -> stringResource(Res.string.recommend_apk_installed, mine.orEmpty())
@@ -2343,8 +2372,8 @@ private fun RecommendApkBox(
     } else {
         null
     }
-    // 已是最新时标题与副标题说的是同一版：不再重复一遍「本机已装 vX」。
-    val installedLine = if (mine != null && upToDate != true) {
+    // 已确认是最新时标题与副标题说的是同一版：不再重复一遍「本机已装 vX」；有更新或暂时比不出来时保留本机版本。
+    val installedLine = if (mine != null && hasUpdate != false) {
         stringResource(Res.string.recommend_apk_installed, mine)
     } else {
         null
@@ -2361,7 +2390,8 @@ private fun RecommendApkBox(
         installedLine,
     ).joinToString(" · ")
     /** 绿勾只在"确实比过、而且就是最新"时亮；没查过 / 比不出来都保持中性灰。 */
-    val bannerOk = upToDate == true
+    val bannerOk = hasUpdate == false
+    val bannerHasUpdate = hasUpdate == true
     /** 「检查更新」：人明确点的时候，没装过也去问一次这个项目现在的最新正式版。 */
     val checkLatestUpdate: () -> Unit = check@{
         if (checking) return@check
@@ -2390,98 +2420,144 @@ private fun RecommendApkBox(
                 latestTag == null || newerThan(latestTag, mine) != true
             }
 
-    // 一个下载区只保留一颗主按钮：上面选通道，下面按同一个通道下载。
-    // 这样稳定版 / 开发版仍可直达，又不会像两张并排大卡那样把页面压成一片蓝。
+    // 默认进入稳定版；菜单用于切换发布通道，历史版本入口仍复用下方既有版本列表。
     var selectedChannel by remember(entry.url) { mutableStateOf(ApkChannel.STABLE) }
+    var versionMenuOpen by remember(entry.url) { mutableStateOf(false) }
     val stableSelected = selectedChannel == ApkChannel.STABLE
-    val selectedChannelNote = stringResource(
-        if (stableSelected) Res.string.recommend_apk_stable_note else Res.string.recommend_apk_dev_note
-    )
     val selectedActionLabel = when {
         !stableSelected -> stringResource(Res.string.recommend_apk_download_dev)
         openInstead -> stringResource(Res.string.recommend_apk_open)
-        upToDate == false -> stringResource(Res.string.recommend_apk_update_to, latestTag.orEmpty())
+        hasUpdate == true -> stringResource(Res.string.recommend_apk_update_to, latestTag.orEmpty())
         else -> stringResource(Res.string.recommend_apk_download_stable)
     }
 
     Column(modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
-        // 版本横幅：左边一枚状态圆标（确实是最新才亮绿），中间两行（状态 / 最新版号 + 发布时间），
-        // 右边「检查更新」。它只回答"本机是不是最新"，不动下载——下载在下面那张版本卡上。
+        // 检查状态卡保持紧凑；下载与版本选择按应用商店的并排胶囊操作呈现。
         VersionBanner(
             title = bannerTitle,
             subtitle = bannerSubtitle,
             ok = bannerOk,
+            updateAvailable = bannerHasUpdate,
             checking = checking,
             onCheck = checkLatestUpdate,
         )
 
-        // 一张版本卡：通道选择收成同一行，说明跟随选中项，主按钮只留一颗。
-        Surface(
+        // 参考应用商店：下载是主动作，版本通道是相邻的次按钮，点击后以菜单切换。
+        Row(
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-            shape = RoundedCornerShape(16.dp),
-            color = scheme.primaryContainer,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.padding(12.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DownloadChannelOption(
-                        modifier = Modifier.weight(1f),
-                        selected = stableSelected,
-                        title = stringResource(Res.string.recommend_apk_channel_stable),
-                        enabled = !busy,
-                        onClick = { selectedChannel = ApkChannel.STABLE },
-                        icon = { ShieldCheckGlyph(size = 18.dp, tint = if (stableSelected) scheme.onPrimary else scheme.primary) },
-                    )
-                    DownloadChannelOption(
-                        modifier = Modifier.weight(1f),
-                        selected = !stableSelected,
-                        title = stringResource(Res.string.recommend_apk_channel_dev),
-                        enabled = !busy,
-                        onClick = { selectedChannel = ApkChannel.DEVELOPMENT },
-                        icon = { FlaskGlyph(size = 18.dp, tint = if (!stableSelected) scheme.onPrimary else scheme.primary) },
-                    )
-                }
-                Text(
-                    text = selectedChannelNote,
-                    fontSize = 11.sp,
-                    lineHeight = 15.sp,
-                    color = scheme.onPrimaryContainer.copy(alpha = 0.72f),
-                    modifier = Modifier.padding(top = 8.dp),
+            Button(
+                onClick = {
+                    if (stableSelected && openInstead) {
+                        val pkg = localInstalled?.packageName
+                        if (pkg != null && !platform.launchApp(pkg)) platform.showMessage(openFailedLabel)
+                    } else {
+                        quickDownload(selectedChannel)
+                    }
+                },
+                enabled = !busy,
+                modifier = Modifier.weight(1.55f).height(48.dp),
+                shape = RoundedCornerShape(24.dp),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Download,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
                 )
-                Button(
-                    onClick = {
-                        if (stableSelected && openInstead) {
-                            val pkg = localInstalled?.packageName
-                            if (pkg != null && !platform.launchApp(pkg)) {
-                                platform.showMessage(openFailedLabel)
-                            }
-                        } else {
-                            quickDownload(selectedChannel)
-                        }
-                    },
-                    enabled = !busy,
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                    shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = selectedActionLabel,
+                    fontSize = 14.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            Box(
+                modifier = Modifier.weight(1f).height(48.dp),
+            ) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(24.dp))
+                        .clickable(enabled = !busy) { versionMenuOpen = true },
+                    shape = RoundedCornerShape(24.dp),
+                    color = if (versionMenuOpen) scheme.primary else scheme.secondaryContainer,
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Download,
-                        contentDescription = null,
-                        modifier = Modifier.size(15.dp),
+                    Row(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(
+                                if (stableSelected) Res.string.recommend_apk_channel_stable
+                                else Res.string.recommend_apk_channel_dev,
+                            ),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (versionMenuOpen) scheme.onPrimary else scheme.onSecondaryContainer,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(modifier = Modifier.width(7.dp))
+                        FlGlyphIcon(
+                            glyph = FlGlyphs.chevronDown,
+                            size = 16.dp,
+                            tint = if (versionMenuOpen) scheme.onPrimary else scheme.onSecondaryContainer,
+                        )
+                    }
+                }
+                DropdownMenu(
+                    expanded = versionMenuOpen,
+                    onDismissRequest = { versionMenuOpen = false },
+                ) {
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = stringResource(Res.string.recommend_apk_channel_stable),
+                                fontWeight = if (stableSelected) FontWeight.SemiBold else FontWeight.Normal,
+                            )
+                        },
+                        leadingIcon = { ShieldCheckGlyph(size = 18.dp, tint = scheme.primary) },
+                        onClick = {
+                            selectedChannel = ApkChannel.STABLE
+                            versionMenuOpen = false
+                        },
+                        enabled = !busy,
                     )
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Text(
-                        text = selectedActionLabel,
-                        fontSize = 13.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = stringResource(Res.string.recommend_apk_channel_dev),
+                                fontWeight = if (!stableSelected) FontWeight.SemiBold else FontWeight.Normal,
+                            )
+                        },
+                        leadingIcon = { FlaskGlyph(size = 18.dp, tint = scheme.primary) },
+                        onClick = {
+                            selectedChannel = ApkChannel.DEVELOPMENT
+                            versionMenuOpen = false
+                        },
+                        enabled = !busy,
+                    )
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 12.dp))
+                    DropdownMenuItem(
+                        text = { Text(stringResource(Res.string.recommend_apk_versions_history)) },
+                        leadingIcon = {
+                            FlGlyphIcon(glyph = FlGlyphs.archive, size = 18.dp, tint = scheme.onSurfaceVariant)
+                        },
+                        onClick = {
+                            versionMenuOpen = false
+                            onShowHistory()
+                        },
+                        enabled = !busy,
                     )
                 }
             }
         }
-
-        // 版本列表（ReleasePicker / 安装包选择 / 确认下载）已整体移到下面 tab 行那格「历史版本」里，
-        // 见 [RecommendVersionsBox]：下载区只留横幅、一张版本卡和进度状态。
-
         // 走图床时只挂一个小标签（`图床 · 12.3 MiB`），没有镜像就什么都不写——"国内源暂无"那类
         // 提示对使用者没有动作价值。真正选源的判断在 [downloadUrlsFor] 里，日志页「路线」能查。
         val mirrorTag = (flow as? ApkFlow.VersionPick)?.release?.tag ?: latestTag
@@ -2540,16 +2616,16 @@ private fun RecommendApkBox(
 /**
  * 版本横幅：一枚状态圆标 + 两行字 + 一颗「检查更新」。
  *
- * 为什么单独成一块：它只回答"本机是不是最新"，动作只有一个"再查一次"；下载/安装属于下面两张
- * 通道卡。把"查状态"和"下东西"分开，是应用商店详情页最核心的一条排版规则。
+ * 状态条集中显示本机版本判断与检查入口；下载和通道选择紧邻其下，主次一眼可分。
  *
- * [ok] 为 true 时圆标是绿的、勾也亮；其余情况保持中性灰——"没查过"不该长得像"已是最新"。
+ * [ok] 为 true 时显示已最新勾标；[updateAvailable] 为 true 时以主色提示有新版；未检查状态保持中性灰。
  */
 @Composable
 private fun VersionBanner(
     title: String,
     subtitle: String,
     ok: Boolean,
+    updateAvailable: Boolean,
     checking: Boolean,
     onCheck: () -> Unit,
 ) {
@@ -2559,27 +2635,36 @@ private fun VersionBanner(
     val onOk = if (LocalFlColorScheme.current.isDark) FlPalette.darkOnSuccess else FlPalette.lightOnSuccess
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = scheme.primaryContainer,
+        shape = RoundedCornerShape(14.dp),
+        color = scheme.secondaryContainer,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                .padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // 已是最新：绿底白勾的圆标；还没查到 / 比不出来：容器色底上的信息点。
+            // 检测结果三态区分：已最新用绿勾、有新版用主色提示、未检查保持信息态。
+            val statusColor = when {
+                ok -> okColor
+                updateAvailable -> scheme.primary
+                else -> scheme.onSurfaceVariant.copy(alpha = 0.12f)
+            }
             Box(
                 modifier = Modifier
                     .size(30.dp)
                     .clip(CircleShape)
-                    .background(if (ok) okColor else scheme.onPrimaryContainer.copy(alpha = 0.10f)),
+                    .background(statusColor),
                 contentAlignment = Alignment.Center,
             ) {
                 FlGlyphIcon(
-                    glyph = if (ok) FlGlyphs.check else FlGlyphs.info,
+                    glyph = when {
+                        ok -> FlGlyphs.check
+                        updateAvailable -> FlGlyphs.arrowUpward
+                        else -> FlGlyphs.info
+                    },
                     size = 18.dp,
-                    tint = if (ok) onOk else scheme.onPrimaryContainer,
+                    tint = if (ok) onOk else if (updateAvailable) scheme.onPrimary else scheme.onSurfaceVariant,
                 )
             }
             Spacer(modifier = Modifier.width(10.dp))
@@ -2588,7 +2673,7 @@ private fun VersionBanner(
                     text = title,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = scheme.onPrimaryContainer,
+                    color = scheme.onSecondaryContainer,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -2596,7 +2681,7 @@ private fun VersionBanner(
                     Text(
                         text = subtitle,
                         fontSize = 11.sp,
-                        color = scheme.onPrimaryContainer.copy(alpha = 0.72f),
+                        color = scheme.onSecondaryContainer.copy(alpha = 0.72f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 1.dp),
@@ -2624,41 +2709,6 @@ private fun VersionBanner(
     }
 }
 
-/**
- * 版本下载卡里的通道选项：图标 + 名称。稳定版 / 开发版不再各占一张大卡，
- * 选中态只负责切换下面那颗主按钮的通道。
- */
-@Composable
-private fun DownloadChannelOption(
-    modifier: Modifier,
-    selected: Boolean,
-    title: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    icon: @Composable () -> Unit,
-) {
-    val scheme = MaterialTheme.colorScheme
-    Row(
-        modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (selected) scheme.primary else scheme.surface.copy(alpha = 0.65f))
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
-    ) {
-        icon()
-        Spacer(modifier = Modifier.width(5.dp))
-        Text(
-            text = title,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = if (selected) scheme.onPrimary else scheme.onPrimaryContainer,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
 
 /**
  * 「历史版本」那一格的内容：版本列表 → 安装包选择 → 确认下载。
