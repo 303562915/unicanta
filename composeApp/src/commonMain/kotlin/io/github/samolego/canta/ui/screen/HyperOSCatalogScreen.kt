@@ -207,8 +207,8 @@ fun HyperOSCatalogScreen(
                     repository = repository,
                     loading = loading && !loaded,
                 )
-                "讨论" -> EmptyCatalogMessage("暂无讨论内容")
-                "订阅" -> HyperOSEmailSubscriptionPanel(
+                pageMode == "讨论" -> EmptyCatalogMessage("暂无讨论内容")
+                pageMode == "订阅" -> HyperOSEmailSubscriptionPanel(
                     devices = devices,
                     subscription = subscription,
                     onSubscriptionChange = { updated ->
