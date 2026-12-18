@@ -1074,3 +1074,35 @@ select public.ban_status('<token>', '<device_key>');
 - 机型图片：Hub 按 codename 提供 `https://api.miuier.com/images/<codename>.png`（封面/详情优先用这个）；`site/db/device_images.json` 与本地裁图只作兜底。
 - 邮件提醒：Worker 的 5 分钟定时任务在刷新目录后检查关注机型，有新版本才通过 QQ 邮箱 SMTP（`smtp.qq.com:465`）发邮件；SMTP 凭据只存 GitHub secrets（`FOXMAIL_USER` / `FOXMAIL_AUTH_CODE`）并同步为 Worker secret，绝不写进仓库或日志。
 - 订阅数据表：`hyperos_subscriptions`（迁移 `edge/migrations/0076_hyperos_notifications.sql`），接口 `GET/POST /api/v1/hyperos-subscription`（按客户端身份 token 归属，Header `Authorization: Bearer <token>`）。
+
+---
+
+## 20. 赞助码回流、赞助申报与审核上榜（2026-12-18 落地）
+
+### 20.1 客户端行为
+
+- 入口在关于页的赞助榜卡片「我也赞助」弹窗：显示微信/支付宝收款码。
+- **只监听回调，不提示、不自动打开微信**：用户截图后自己切去微信扫码；截图回调仅静默标记（Android 14+ 的 `Activity.ScreenCaptureCallback`，权限 `DETECT_SCREEN_CAPTURE`，仅弹窗可见时注册）。不要加「已检测到截图」toast，也不要加「打开微信扫码」按钮或 `openSponsorWechat`。
+- 用户从微信/其他应用回到本应用（弹窗仍开着）时弹出「是否已完成赞助」；确认后填写金额、榜单显示名称（可留空）、是否匿名，提交进入待核对。
+- **ID 自动获取**：表单不传 ID；`SponsorStore.submitClaim` 只传 `amount` / `name` / `anonymous` 并带身份 token，后端用 `resolveIdentity` 取 `identity.userId` 写入 `sponsor_claims.owner`。榜单显示名称留空时，公开榜回退显示 `#<owner>`。
+- 待核对记录不写入公开榜；只有管理员审核通过才写 `sponsor_entries`。
+
+### 20.2 关键文件与接口
+
+- 客户端：`composeApp/.../ui/screen/AboutScreen.kt`（`SponsorHowToDialog` / `SponsorReturnDialog` / `SponsorClaimDialog`）、`composeApp/.../data/community/SponsorStore.kt` 的 `submitClaim`、`core/CantaPlatform.kt`、`androidMain/.../AndroidCantaPlatform.kt`、`androidApp/.../MainActivity.kt`（`onPause` / `onResume` 回流回调）。
+- 边缘写口：`edge/src/sponsor-claims.js`；路由 `/api/v1/sponsor-claims`（提交）与 `/api/v1/sponsor-claims/mine`（我的申报）；Pages 函数文件必须同时存在：`edge-pages/functions/api/v1/sponsor-claims.js`、`edge-pages/functions/api/v1/sponsor-claims/mine.js`。
+- 管理后台：`edge/src/admin-console.js` 的 `sponsor-claims` / `sponsor-claim-review` 两个 action；页面 `edge-pages/public/admin.html` 的「赞助审核」页签。核对通过时填确认金额、到账时间，写入 `sponsor_entries`（`source='admin'`，`created_at` 用到账时间）；驳回只改 `sponsor_claims.status`。
+- 数据表：`sponsor_claims`（迁移 `edge/migrations/0076_sponsor_claims.sql`）；公开榜仍读 `sponsor_entries` / `sponsor_entries_visible`。
+
+### 20.3 生产数据怎么改 / 怎么查
+
+- 本机没有 Cloudflare 凭据；`cloudflare-d1-ops.yml` 的 `query` 只读，生产写数据走 `edge/migrations/*.sql` 提交后由 `edge-d1-migrate.yml` 应用（或管理后台审核）。
+- 查询示例（GitHub Actions 手动 dispatch `cloudflare-d1-ops.yml`，database id `3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b`）：
+  `SELECT id, owner, claimed_amount, status, confirmed_amount, payment_time, sponsor_entry_id FROM sponsor_claims WHERE claimed_amount = 0.01 ORDER BY created_at DESC LIMIT 10`。
+- 本地边缘测试：`cd edge && npx vitest run src/sponsor-claims.test.js src/admin-console.test.js src/index.test.js`。
+
+### 20.4 已清理的 0.01 测试记录
+
+- 测试申报：`id = 1797581058377105`、`owner = 10003`、`claimed_amount = 0.01`、`anonymous = 1`。
+- 曾用 `edge/migrations/0079_sponsor_test_display.sql` 临时通过并上墙；随后用 `edge/migrations/0080_delete_sponsor_test.sql` 从 `sponsor_entries` 和 `sponsor_claims` 精确删除。
+- 已核验：D1 中该 id 的 `sponsor_entries` 与 `sponsor_claims` 计数均为 0，公开接口 `/api/v1/sponsor-entries` 不再包含该 id。以后用户提到「0.01 赞助测试」就是这条已删除的测试，不要再恢复。
