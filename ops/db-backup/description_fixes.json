@@ -684,7 +684,7 @@
   "pkg": "com.oplus.synergy"
  },
  {
-  "agrees": 0,
+  "agrees": 1,
   "applied": false,
   "author": "Yanxin",
   "author_id": "25260",
@@ -924,7 +924,7 @@
   "pkg": "com.oplus.apprecover"
  },
  {
-  "agrees": 2,
+  "agrees": 3,
   "applied": false,
   "author": "好心人",
   "author_id": "34666828700721",

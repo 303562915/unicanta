@@ -128,7 +128,7 @@
    "speed": "",
    "traffic": "1GB/月"
   },
-  "disagrees": 4,
+  "disagrees": 5,
   "id": 15,
   "kind": "airport",
   "name": "八戒机场",
@@ -887,7 +887,7 @@
    "speed": "",
    "traffic": "500GB/月"
   },
-  "disagrees": 15,
+  "disagrees": 17,
   "id": 48,
   "kind": "airport",
   "name": "一元机场",
@@ -1564,7 +1564,7 @@
   "url": "https://matcha.fo/register?invite=0HWS7SCT"
  },
  {
-  "agrees": 19,
+  "agrees": 20,
   "approved": true,
   "author": "运营方",
   "author_id": "10003",
@@ -1725,7 +1725,7 @@
   "url": "https://4uhlhl.alinode.top/index.php/"
  },
  {
-  "agrees": 0,
+  "agrees": 1,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -1794,7 +1794,7 @@
   "url": "https://ph.xn--7xv510d.xyz/"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "approved": false,
   "author": "yyyds",
   "author_id": "24834",
@@ -1811,7 +1811,7 @@
   "id": 92,
   "kind": "airport",
   "name": "飞鸟云",
-  "rating_count": 1,
+  "rating_count": 2,
   "stars": 4,
   "summary": "15元400G流量包（不限使用时间， 流量用完为止)",
   "url": "https://asfgasv.462345.xyz/#/register?code=PHTDj2rF"

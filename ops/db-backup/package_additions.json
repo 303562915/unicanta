@@ -425,6 +425,91 @@
   "updated_at": "2026-12-17T04:01:23.221648Z"
  },
  {
+  "agrees": 1,
+  "applied": true,
+  "applied_at": "2026-12-18T13:03:10.882695Z",
+  "author": "4E235-5F8AF",
+  "author_id": "4e2355f8afbc0754b0ce9ed46c9d38fc",
+  "created_at": "2026-12-18T13:03:10.882695Z",
+  "disagrees": 0,
+  "id": 124,
+  "name": "com.oplus.overlay.comms",
+  "notes": "什么用也没有，但是他真正在你后台跑你流量，3KB 足够偷走一些用户极少的数据了。",
+  "pkg": "com.oplus.overlay.comms",
+  "published": false,
+  "published_at": null,
+  "removal": "Recommended",
+  "updated_at": "2026-12-18T13:03:10.882695Z"
+ },
+ {
+  "agrees": 1,
+  "applied": true,
+  "applied_at": "2026-12-18T13:05:59.397479Z",
+  "author": "4E235-5F8AF",
+  "author_id": "4e2355f8afbc0754b0ce9ed46c9d38fc",
+  "created_at": "2026-12-18T13:05:59.397479Z",
+  "disagrees": 0,
+  "id": 125,
+  "name": "OplusNearComm",
+  "notes": "偷跑流量，几 KB够偷走很多用户信息了",
+  "pkg": "com.oplus.nearcomm",
+  "published": false,
+  "published_at": null,
+  "removal": "Recommended",
+  "updated_at": "2026-12-18T13:05:59.397479Z"
+ },
+ {
+  "agrees": 1,
+  "applied": true,
+  "applied_at": "2026-12-18T14:01:23.913580Z",
+  "author": "#26070",
+  "author_id": "26070",
+  "created_at": "2026-12-18T14:01:23.913580Z",
+  "disagrees": 0,
+  "id": 126,
+  "name": "Work 桌面",
+  "notes": "没有人上传",
+  "pkg": "com.zui.desktoplauncher",
+  "published": false,
+  "published_at": null,
+  "removal": "Expert",
+  "updated_at": "2026-12-18T14:01:23.913580Z"
+ },
+ {
+  "agrees": 1,
+  "applied": true,
+  "applied_at": "2026-12-18T14:04:51.316200Z",
+  "author": "#26070",
+  "author_id": "26070",
+  "created_at": "2026-12-18T14:04:51.316200Z",
+  "disagrees": 0,
+  "id": 127,
+  "name": "分屏选择页",
+  "notes": "没有被收录",
+  "pkg": "com.lenovo.screensplit",
+  "published": false,
+  "published_at": null,
+  "removal": "Expert",
+  "updated_at": "2026-12-18T14:04:51.316200Z"
+ },
+ {
+  "agrees": 1,
+  "applied": true,
+  "applied_at": "2026-12-18T14:06:00.710087Z",
+  "author": "#26070",
+  "author_id": "26070",
+  "created_at": "2026-12-18T14:06:00.710087Z",
+  "disagrees": 0,
+  "id": 128,
+  "name": "天禧AI",
+  "notes": "没有被收录",
+  "pkg": "com.lenovo.menu_assistant.hd",
+  "published": false,
+  "published_at": null,
+  "removal": "Expert",
+  "updated_at": "2026-12-18T14:06:00.710087Z"
+ },
+ {
   "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-16T08:39:58.889000Z",
@@ -541,7 +626,7 @@
   "published": true,
   "published_at": "2026-12-18T05:32:47.531815Z",
   "removal": "Recommended",
-  "updated_at": "2026-12-18T03:51:36.049000Z"
+  "updated_at": "2026-12-18T05:32:47.531815Z"
  },
  {
   "agrees": 2,
@@ -558,10 +643,10 @@
   "published": true,
   "published_at": "2026-12-18T05:32:47.531815Z",
   "removal": "Advanced",
-  "updated_at": "2026-12-18T03:58:57.160000Z"
+  "updated_at": "2026-12-18T05:32:47.531815Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-18T09:18:46.997000Z",
   "author": "#25464",
@@ -575,7 +660,7 @@
   "published": true,
   "published_at": "2026-12-18T12:56:24.104205Z",
   "removal": "Recommended",
-  "updated_at": "2026-12-18T12:56:24.104205Z"
+  "updated_at": "2026-12-18T09:18:46.997000Z"
  },
  {
   "agrees": 1,

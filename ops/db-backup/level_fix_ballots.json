@@ -363,7 +363,7 @@
   "choice": "unknown",
   "dimension": "level",
   "pkg": "com.android.providers.media.module",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "bootloop",
