@@ -79,6 +79,16 @@ class MainActivity : FragmentActivity() {
         app.platform.takeInviteIntent(intent)
     }
 
+    override fun onResume() {
+        super.onResume()
+        app.platform.reportSponsorActivityResumed()
+    }
+
+    override fun onPause() {
+        app.platform.reportSponsorActivityPaused()
+        super.onPause()
+    }
+
     override fun onDestroy() {
         super.onDestroy()
         app.platform.detachActivity(this)

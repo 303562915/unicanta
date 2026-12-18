@@ -4,6 +4,7 @@
 // 控制台整体不可用。这里在 D1（`env.DB`）上重建管理操作：
 //
 //   check / users / user-detail / bans / ban / unban / stats / content / content-moderate
+//   sponsor-claims / sponsor-claim-review
 //
 // 鉴权：每次请求都验管理员 token。token 只以 `SHA-256(token)` 的形式参与比较：
 //   * 候选摘要来自 `env.ADMIN_TOKEN_SHA256`（逗号/空白分隔的 64 位小写 hex）与 D1 `admin_credential`
@@ -52,6 +53,8 @@ const ACTIONS = new Set([
   "stats",
   "content",
   "content-moderate",
+  "sponsor-claims",
+  "sponsor-claim-review",
 ]);
 
 const CONTENT_DOMAINS = new Set(["comments", "posts", "post_comments", "plans", "shared_plan_comments"]);
@@ -171,6 +174,40 @@ const FP_BANS_SQL = `
 const AUDIT_SQL = `
   INSERT INTO admin_audit_log (action, domain, target_id, detail, created_at)
   VALUES (?, ?, ?, ?, ?)
+`;
+
+const SPONSOR_CLAIMS_LIST_SQL = `
+  SELECT id, owner, claimed_amount, name, anonymous, created_at, status,
+         confirmed_amount, payment_time, reviewed_at, reviewer, sponsor_entry_id
+    FROM sponsor_claims
+   WHERE (? = '' OR status = ?)
+   ORDER BY created_at DESC
+   LIMIT ?
+`;
+const SPONSOR_CLAIM_GET_SQL = `
+  SELECT id, owner, claimed_amount, name, anonymous, created_at, status,
+         confirmed_amount, payment_time, reviewed_at, reviewer, sponsor_entry_id
+    FROM sponsor_claims
+   WHERE id = ?
+`;
+const SPONSOR_CLAIM_INSERT_ENTRY_SQL = `
+  INSERT INTO sponsor_entries (
+    id, owner, name, amount_yuan, token_count, kind, note, anonymous, hidden, source, created_at
+  )
+  SELECT ?, owner, name, ?, 0, 'money', ?, anonymous, 0, 'admin', ?
+    FROM sponsor_claims
+   WHERE id = ? AND status = 'pending'
+`;
+const SPONSOR_CLAIM_APPROVE_SQL = `
+  UPDATE sponsor_claims
+     SET status = 'approved', confirmed_amount = ?, payment_time = ?, reviewed_at = ?,
+         reviewer = ?, sponsor_entry_id = ?
+   WHERE id = ? AND status = 'pending'
+`;
+const SPONSOR_CLAIM_REJECT_SQL = `
+  UPDATE sponsor_claims
+     SET status = 'rejected', reviewed_at = ?, reviewer = ?
+   WHERE id = ? AND status = 'pending'
 `;
 
 const CONTENT_SQL = {
@@ -676,6 +713,84 @@ async function moderateContent(env, payload) {
   return json({ ok: true, domain, id, hidden });
 }
 
+function canonicalPaymentTime(value) {
+  if (typeof value !== "string" && typeof value !== "number") return null;
+  const ms = typeof value === "number" ? value : Date.parse(value);
+  if (!Number.isFinite(ms)) return null;
+  return canonicalUtc(ms);
+}
+
+function newSponsorEntryId() {
+  const random = crypto.getRandomValues(new Uint32Array(1))[0] % 1000;
+  return String(Date.now() * 1000 + random);
+}
+
+async function listSponsorClaims(env, payload) {
+  const raw = String(payload.status ?? "pending").trim().toLowerCase();
+  const status = raw === "all" ? "" : raw;
+  if (!["", "pending", "approved", "rejected"].includes(status)) {
+    return json({ error: "invalid_status" }, 400);
+  }
+  const result = await env.DB.prepare(SPONSOR_CLAIMS_LIST_SQL)
+    .bind(status, status, MAX_LIMIT)
+    .all();
+  return json(result.results ?? []);
+}
+
+async function reviewSponsorClaim(env, payload) {
+  const id = parseId(payload.id ?? payload.p_claim_id);
+  if (!id) return json({ error: "invalid_id" }, 400);
+  const decision = String(payload.action ?? payload.decision ?? "").trim().toLowerCase();
+  if (decision !== "approve" && decision !== "reject") {
+    return json({ error: "invalid_action" }, 400);
+  }
+  const claim = await env.DB.prepare(SPONSOR_CLAIM_GET_SQL).bind(id).first();
+  if (!claim) return json({ error: "not_found" }, 404);
+  if (claim.status !== "pending") return json({ error: "already_reviewed", status: claim.status }, 409);
+
+  const now = canonicalUtc();
+  const reviewer = "admin";
+
+  if (decision === "reject") {
+    const result = await env.DB.prepare(SPONSOR_CLAIM_REJECT_SQL)
+      .bind(now, reviewer, id)
+      .run();
+    if (Number(result?.meta?.changes ?? 0) !== 1) {
+      return json({ error: "already_reviewed" }, 409);
+    }
+    await audit(env, "sponsor-claim-reject", "sponsors", id, "", now);
+    return json({ ok: true, status: "rejected", id });
+  }
+
+  const amount = Number(payload.confirmed_amount ?? payload.amount ?? claim.claimed_amount);
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 100000) {
+    return json({ error: "invalid_amount" }, 400);
+  }
+  const confirmed = Math.round(amount * 100) / 100;
+  const paymentTime = canonicalPaymentTime(payload.payment_time ?? payload.paid_at);
+  if (!paymentTime) return json({ error: "invalid_payment_time" }, 400);
+
+  const entryId = newSponsorEntryId();
+  const results = await env.DB.batch([
+    env.DB.prepare(SPONSOR_CLAIM_INSERT_ENTRY_SQL)
+      .bind(entryId, confirmed, "verified sponsorship", paymentTime, id),
+    env.DB.prepare(SPONSOR_CLAIM_APPROVE_SQL)
+      .bind(confirmed, paymentTime, now, reviewer, entryId, id),
+  ]);
+  if (Number(results[0]?.meta?.changes ?? 0) !== 1) {
+    return json({ error: "already_reviewed" }, 409);
+  }
+  await audit(
+    env,
+    "sponsor-claim-approve",
+    "sponsors",
+    id,
+    `amount=${confirmed} time=${paymentTime}`,
+    now,
+  );
+  return json({ ok: true, status: "approved", id: Number(entryId) });
+}
+
 async function dispatch(env, action, payload) {
   switch (action) {
     case "check":
@@ -696,6 +811,10 @@ async function dispatch(env, action, payload) {
       return listContent(env, payload);
     case "content-moderate":
       return moderateContent(env, payload);
+    case "sponsor-claims":
+      return listSponsorClaims(env, payload);
+    case "sponsor-claim-review":
+      return reviewSponsorClaim(env, payload);
     default:
       return json({ error: "not_found" }, 404);
   }

@@ -82,6 +82,7 @@
       <div class="tab" data-tab="users">用户</div>
       <div class="tab" data-tab="bans">封禁</div>
       <div class="tab" data-tab="content">内容审核</div>
+      <div class="tab" data-tab="sponsors">赞助审核</div>
     </div>
 
     <div id="tab-overview">
@@ -120,6 +121,22 @@
         <button class="btn primary" id="loadContentBtn">搜索</button>
       </div>
       <div id="contentList"></div>
+    </div>
+
+    <div id="tab-sponsors" style="display:none">
+      <div class="card">
+        <div class="toolbar">
+          <select id="sponsorStatus" style="width:auto;min-width:150px">
+            <option value="pending">待核对</option>
+            <option value="approved">已通过</option>
+            <option value="rejected">已驳回</option>
+            <option value="all">全部</option>
+          </select>
+          <button class="btn primary" id="loadSponsorsBtn">刷新</button>
+        </div>
+        <div class="note">用户申报后先进入待核对；核对实际到账金额和时间后再通过，通过才会写入赞助榜。</div>
+        <div id="sponsorList"></div>
+      </div>
     </div>
   </div>
 </div>
@@ -181,11 +198,12 @@ function showApp(){ $('loginView').style.display='none'; $('appView').style.disp
 function switchTab(tab){
   currentTab = tab;
   document.querySelectorAll('.tab').forEach(el => el.classList.toggle('active', el.dataset.tab===tab));
-  ['overview','users','bans','content'].forEach(name => { $('tab-'+name).style.display = name===tab ? 'block':'none'; });
+  ['overview','users','bans','content','sponsors'].forEach(name => { $('tab-'+name).style.display = name===tab ? 'block':'none'; });
   if(tab==='overview') loadStats();
   if(tab==='users') searchUsers();
   if(tab==='bans') loadBans();
   if(tab==='content') loadContent();
+  if(tab==='sponsors') loadSponsorClaims();
 }
 
 async function loadStats(){
@@ -319,6 +337,76 @@ async function loadContent(){
   }catch(e){ box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
 }
 
+function localDateTimeValue(date){
+  const pad = n => String(n).padStart(2,'0');
+  return `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+async function loadSponsorClaims(){
+  const box = $('sponsorList');
+  box.innerHTML = '<div class="empty">加载中…</div>';
+  try{
+    const rows = await post('sponsor-claims', { status: $('sponsorStatus').value });
+    if(!rows.length){ box.innerHTML = '<div class="empty">没有赞助申报</div>'; return; }
+    box.innerHTML = '';
+    rows.forEach(c => {
+      const row = document.createElement('div'); row.className = 'row';
+      const badge = c.status === 'pending'
+        ? '<span class="badge live">待核对</span>'
+        : (c.status === 'approved'
+          ? '<span class="badge live">已通过</span>'
+          : '<span class="badge removed">已驳回</span>');
+      const pending = c.status === 'pending';
+      row.innerHTML = `
+        <div class="grow">
+          <div><b>#${esc(c.id)}</b> ${badge} <span class="muted">· 申报 ${esc(fmtTime(c.created_at))}</span></div>
+          <div class="kv"><b>用户</b> #${esc(c.owner)} ${esc(c.name || '')} ${c.anonymous ? '<span class="badge">匿名</span>' : ''}</div>
+          <div class="kv"><b>申报金额</b> ¥${esc(c.claimed_amount)}${c.confirmed_amount != null ? ` · <b>确认金额</b> ¥${esc(c.confirmed_amount)}` : ''}</div>
+          ${c.payment_time ? `<div class="kv"><b>到账时间</b> ${esc(fmtTime(c.payment_time))}</div>` : ''}
+          ${pending ? `
+            <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+              <input type="number" step="0.01" min="0.01" class="claim-amount" value="${esc(c.claimed_amount)}" style="width:120px" title="确认到账金额">
+              <input type="datetime-local" class="claim-time" style="width:220px" title="到账时间">
+              <button class="btn primary sm claim-approve">核对通过并上榜</button>
+              <button class="btn danger sm claim-reject">驳回</button>
+            </div>` : ''}
+        </div>`;
+      if(pending){
+        const timeInput = row.querySelector('.claim-time');
+        timeInput.value = localDateTimeValue(new Date());
+        row.querySelector('.claim-approve').addEventListener('click', async (ev) => {
+          const btn = ev.currentTarget;
+          const amount = Number(row.querySelector('.claim-amount').value);
+          if(!Number.isFinite(amount) || amount <= 0){ toast('请输入正确的到账金额'); return; }
+          if(!timeInput.value){ toast('请填写到账时间'); return; }
+          btn.disabled = true;
+          try{
+            await post('sponsor-claim-review', {
+              id: c.id,
+              action: 'approve',
+              confirmed_amount: amount,
+              payment_time: new Date(timeInput.value).toISOString()
+            });
+            toast('已通过并更新赞助榜');
+            loadSponsorClaims();
+          }catch(err){ toast(err.message); btn.disabled = false; }
+        });
+        row.querySelector('.claim-reject').addEventListener('click', async (ev) => {
+          if(!confirm('驳回这条赞助申报？')) return;
+          const btn = ev.currentTarget;
+          btn.disabled = true;
+          try{
+            await post('sponsor-claim-review', { id: c.id, action: 'reject' });
+            toast('已驳回');
+            loadSponsorClaims();
+          }catch(err){ toast(err.message); btn.disabled = false; }
+        });
+      }
+      box.appendChild(row);
+    });
+  }catch(e){ box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+
 $('loginBtn').addEventListener('click', doLogin);
 $('tokenInput').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
 $('logoutBtn').addEventListener('click', ()=>{ clearToken(); showLogin(); });
@@ -327,12 +415,15 @@ $('refreshBtn').addEventListener('click', ()=>{
   if(currentTab==='users') searchUsers();
   if(currentTab==='bans') loadBans();
   if(currentTab==='content') loadContent();
+  if(currentTab==='sponsors') loadSponsorClaims();
 });
 $('searchUsersBtn').addEventListener('click', searchUsers);
 $('userSearch').addEventListener('keydown', e => { if(e.key==='Enter') searchUsers(); });
 $('loadContentBtn').addEventListener('click', loadContent);
 $('contentSearch').addEventListener('keydown', e => { if(e.key==='Enter') loadContent(); });
 $('contentDomain').addEventListener('change', loadContent);
+$('loadSponsorsBtn').addEventListener('click', loadSponsorClaims);
+$('sponsorStatus').addEventListener('change', loadSponsorClaims);
 document.querySelectorAll('.tab').forEach(el => el.addEventListener('click', ()=>switchTab(el.dataset.tab)));
 
 (async function init(){

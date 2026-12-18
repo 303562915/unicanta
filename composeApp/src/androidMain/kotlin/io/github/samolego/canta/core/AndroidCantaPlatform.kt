@@ -1,6 +1,7 @@
 package io.github.samolego.canta.core
 
 import android.Manifest
+import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipDescription
@@ -334,6 +335,57 @@ class AndroidCantaPlatform(
 
     private val inviteCodeFlow = MutableSharedFlow<String>(extraBufferCapacity = 4)
 
+    private val sponsorScreenshotFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 2)
+    private val sponsorReturnFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 2)
+    @Volatile
+    private var sponsorCodeVisible = false
+    @Volatile
+    private var sponsorLeftForeground = false
+    private var screenshotCallback: Activity.ScreenCaptureCallback? = null
+
+    override val sponsorCodeScreenshots: Flow<Unit> = sponsorScreenshotFlow
+    override val sponsorAppReturns: Flow<Unit> = sponsorReturnFlow
+
+    override fun armSponsorReturn() {
+        sponsorLeftForeground = false
+    }
+
+    override fun reportSponsorActivityPaused() {
+        if (sponsorCodeVisible) sponsorLeftForeground = true
+    }
+
+    override fun reportSponsorActivityResumed() {
+        if (sponsorCodeVisible && sponsorLeftForeground) {
+            sponsorLeftForeground = false
+            sponsorReturnFlow.tryEmit(Unit)
+        }
+    }
+
+    override fun reportSponsorCodeScreenshot() {
+        if (sponsorCodeVisible) sponsorScreenshotFlow.tryEmit(Unit)
+    }
+
+    override fun setSponsorCodeVisible(visible: Boolean) {
+        sponsorCodeVisible = visible
+        val activity = biometricActivity ?: return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return
+        if (visible && screenshotCallback == null) {
+            val callback = Activity.ScreenCaptureCallback {
+                reportSponsorCodeScreenshot()
+            }
+            runCatching {
+                activity.registerScreenCaptureCallback(activity.mainExecutor, callback)
+                screenshotCallback = callback
+            }.onFailure { LogUtils.w(TAG, "赞助码截图检测未启用：${it.message}") }
+        } else if (!visible) {
+            screenshotCallback?.let { callback ->
+                runCatching { activity.unregisterScreenCaptureCallback(callback) }
+                screenshotCallback = null
+            }
+        }
+    }
+
+
     /** Attach the activity (from `onCreate`); used for biometric prompts and the photo picker. */
     fun attachActivity(activity: FragmentActivity) {
         biometricActivity = activity
@@ -434,6 +486,12 @@ class AndroidCantaPlatform(
     /** Detach the activity when it is destroyed. */
     fun detachActivity(activity: FragmentActivity) {
         if (biometricActivity !== activity) return
+        screenshotCallback?.let { callback ->
+            runCatching { activity.unregisterScreenCaptureCallback(callback) }
+        }
+        screenshotCallback = null
+        sponsorCodeVisible = false
+        sponsorLeftForeground = false
         biometricActivity = null
         // 活动没了，挂着的挑选器也就没用了：再点图片会重新进 attachActivity 注册。
         imagePicker = null

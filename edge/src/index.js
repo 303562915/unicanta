@@ -17,6 +17,7 @@ import { levelfixWrite } from "./levelfix-write.js";
 import { pointsWrite } from "./points-write.js";
 import { profileWrite } from "./profile-write.js";
 import { postWrite } from "./post-write.js";
+import { sponsorClaims } from "./sponsor-claims.js";
 import { readPackageScores, readSnapshot } from "./snapshot-read.js";
 import { readSponsorOwner } from "./sponsor-read.js";
 import { sharedPlanWrite } from "./shared-plan-write.js";
@@ -92,6 +93,7 @@ function domainOfPath(pathname) {
     || pathname === "/api/v1/sponsor-entries"
     || pathname === "/api/v1/sponsor-entries/mine" || pathname === "/api/v1/sponsor-entries/hide"
   ) return "posts";
+  if (pathname === "/api/v1/sponsor-claims" || pathname === "/api/v1/sponsor-claims/mine") return "posts";
   if (
     pathname === "/api/v1/package-additions"
     || pathname === "/api/v1/stamps"
@@ -277,6 +279,11 @@ export default {
     ) {
       const written = await voteWrite(request, env);
       if (written) return written;
+    }
+
+    if (url.pathname === "/api/v1/sponsor-claims" || url.pathname === "/api/v1/sponsor-claims/mine") {
+      const claims = await sponsorClaims(request, env);
+      if (claims) return claims;
     }
 
     // 帖子域写侧（0011）：D1 是权威写入点。POST 归这里；GET/HEAD 返回 null（不接管），

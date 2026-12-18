@@ -335,6 +335,23 @@ class SponsorStore(private val rpc: CommunityRpc) {
         return result
     }
 
+    /** 用户申报一笔扫码赞助；记录留在待核对队列，不直接进入公开赞助榜。 */
+    suspend fun submitClaim(amountYuan: Double, name: String = "", anonymous: Boolean = false): Long? {
+        if (!amountYuan.isFinite() || amountYuan <= 0.0 || amountYuan > 100_000.0) return null
+        val proof = rpc.token()
+        if (proof.isBlank()) return null
+        val body = buildJsonObject {
+            put("amount", amountYuan)
+            put("name", name.trim().take(40))
+            put("anonymous", anonymous)
+        }.toString()
+        val response = edgeWrite.postJson("/api/v1/sponsor-claims", body, proof) ?: return null
+        return runCatching {
+            json.parseToJsonElement(response).jsonObject["id"]?.jsonPrimitive?.longOrNull
+                ?.takeIf { it > 0L }
+        }.getOrNull()
+    }
+
     /** 把一笔从榜上摘掉（只能摘自己的）。true = 摘掉了。 */
     suspend fun hide(id: Long): Boolean {
         if (id <= 0L) return false

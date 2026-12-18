@@ -21,19 +21,24 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,9 +46,22 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.samolego.canta.generated.resources.about_sponsor_anonymous
+import io.github.samolego.canta.generated.resources.about_sponsor_amount
+import io.github.samolego.canta.generated.resources.about_sponsor_claim_failed
+import io.github.samolego.canta.generated.resources.about_sponsor_claim_title
+import io.github.samolego.canta.generated.resources.about_sponsor_claimed
+import io.github.samolego.canta.generated.resources.about_sponsor_name
+import io.github.samolego.canta.generated.resources.about_sponsor_return_prompt
+import io.github.samolego.canta.generated.resources.about_sponsor_submit
+import io.github.samolego.canta.generated.resources.about_sponsor_yes
+import io.github.samolego.canta.generated.resources.about_sponsor_not_now
 import io.github.samolego.canta.APP_NAME
 import io.github.samolego.canta.BuildInfo
 import io.github.samolego.canta.core.CantaPlatform
@@ -139,7 +157,8 @@ import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.ui.update.UpdateCenter
 import io.github.samolego.canta.ui.update.downloadSourceLabel
 import io.github.samolego.canta.ui.viewmodel.SettingsViewModel
-import org.jetbrains.compose.resources.getString
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -947,6 +966,8 @@ private fun SponsorWallCard(
     var reloadKey by remember(store) { mutableIntStateOf(0) }
     /** 「我也赞助」那张小窗开着没有。 */
     var showHowTo by remember { mutableStateOf(false) }
+    var showClaimPrompt by remember { mutableStateOf(false) }
+    var showClaimForm by remember { mutableStateOf(false) }
     // 复制群号之后那句提示：和本文件上面 `qqGroupCopied` 同一个道理——`stringResource` 是
     // @Composable，只能在组合里读，不能在点击的 lambda 里现读（那里不是可组合上下文）。
     val groupCopied = stringResource(Res.string.about_qq_group_copied)
@@ -1096,12 +1117,33 @@ private fun SponsorWallCard(
 
     if (showHowTo) {
         SponsorHowToDialog(
+            platform = platform,
             onDismiss = { showHowTo = false },
+            onReturnedFromWechat = {
+                showHowTo = false
+                showClaimPrompt = true
+            },
             onCopyGroup = {
-                // 复制群号比"打开 QQ"稳：没装 QQ 的人至少拿到了数字。
                 platform.copyToClipboard(QQ_GROUP)
                 platform.showMessage(groupCopied)
             },
+        )
+    }
+    if (showClaimPrompt) {
+        SponsorReturnDialog(
+            onDismiss = { showClaimPrompt = false },
+            onSubmit = {
+                showClaimPrompt = false
+                showClaimForm = true
+            },
+        )
+    }
+    if (showClaimForm) {
+        SponsorClaimDialog(
+            store = store,
+            platform = platform,
+            onDismiss = { showClaimForm = false },
+            onSubmitted = { showClaimForm = false },
         )
     }
 }
@@ -1109,18 +1151,36 @@ private fun SponsorWallCard(
 /**
  * 「我也赞助」那张小窗：一张收款小程序码，加一句"token 赞助请联系群主"。
  *
- * 这里**只给方式，不记账**：钱和码都在群主那边收，榜由维护者补录，客户端没有提交通道——
- * 谁都能往榜上插一行"我赞助了一万"的话，这张榜就没有意义了。
+ * 这里只展示收款码并触发截图/微信回流；用户申报先进入待核对，管理员确认到账后才写入赞助榜。
  *
  * 码是从一张金底图片里裁出来的（`drawable/sponsor_miniapp_code.png`）：原图一整块版面只有中间
  * 那个码有用，四周的金色是背景，所以素材只留码本身（400×400 加 8px 白边）。
  */
 @Composable
 private fun SponsorHowToDialog(
+    platform: CantaPlatform,
     onDismiss: () -> Unit,
+    onReturnedFromWechat: () -> Unit,
     onCopyGroup: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+
+    DisposableEffect(platform) {
+        platform.setSponsorCodeVisible(true)
+        onDispose { platform.setSponsorCodeVisible(false) }
+    }
+    LaunchedEffect(platform) {
+        launch {
+            platform.sponsorCodeScreenshots.collect {
+                platform.armSponsorReturn()
+            }
+        }
+        launch {
+            platform.sponsorAppReturns.collect {
+                onReturnedFromWechat()
+            }
+        }
+    }
     CantaDialog(
         onDismissRequest = onDismiss,
         title = stringResource(Res.string.about_sponsors_add),
@@ -1180,6 +1240,91 @@ private fun SponsorHowToDialog(
             style = FlText.caption2,
             color = scheme.onSurfaceVariant,
         )
+    }
+}
+
+@Composable
+private fun SponsorReturnDialog(
+    onDismiss: () -> Unit,
+    onSubmit: () -> Unit,
+) {
+    CantaDialog(
+        onDismissRequest = onDismiss,
+        title = stringResource(Res.string.about_sponsor_claim_title),
+        buttons = {
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.about_sponsor_not_now)) }
+            TextButton(onClick = onSubmit) { Text(stringResource(Res.string.about_sponsor_yes)) }
+        },
+    ) {
+        Text(stringResource(Res.string.about_sponsor_return_prompt), style = FlText.body)
+    }
+}
+
+@Composable
+private fun SponsorClaimDialog(
+    store: SponsorStore?,
+    platform: CantaPlatform,
+    onDismiss: () -> Unit,
+    onSubmitted: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var amount by remember { mutableStateOf("") }
+    var name by remember { mutableStateOf("") }
+    var anonymous by remember { mutableStateOf(false) }
+    var sending by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    val claimedMessage = stringResource(Res.string.about_sponsor_claimed)
+    val amountValue = amount.trim().replace(',', '.').toDoubleOrNull()
+    val valid = amountValue != null && amountValue > 0.0 && amountValue <= 100_000.0
+    CantaDialog(
+        onDismissRequest = { if (!sending) onDismiss() },
+        title = stringResource(Res.string.about_sponsor_claim_title),
+        widthFraction = WIDE_DIALOG_WIDTH,
+        buttons = {
+            TextButton(onClick = onDismiss, enabled = !sending) { Text(stringResource(Res.string.about_sponsors_close)) }
+            Button(
+                enabled = valid && !sending && store != null,
+                onClick = {
+                    val amountToSend = amountValue ?: return@Button
+                    sending = true
+                    failed = false
+                    scope.launch {
+                        val id = store?.submitClaim(amountToSend, name, anonymous)
+                        sending = false
+                        if (id != null) {
+                            platform.showMessage(claimedMessage)
+                            onSubmitted()
+                        } else {
+                            failed = true
+                        }
+                    }
+                },
+            ) { Text(stringResource(Res.string.about_sponsor_submit)) }
+        },
+    ) {
+        OutlinedTextField(
+            value = amount,
+            onValueChange = { amount = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(12) },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text(stringResource(Res.string.about_sponsor_amount)) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = name,
+            onValueChange = { name = it.take(40) },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text(stringResource(Res.string.about_sponsor_name)) },
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = anonymous, onCheckedChange = { anonymous = it })
+            Text(stringResource(Res.string.about_sponsor_anonymous), style = FlText.caption1)
+        }
+        if (failed) {
+            Text(stringResource(Res.string.about_sponsor_claim_failed), style = FlText.caption2, color = MaterialTheme.colorScheme.error)
+        }
     }
 }
 

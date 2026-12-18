@@ -613,6 +613,16 @@
     <string name="about_sponsors_howto_money">Scan in WeChat, any amount</string>
     <string name="about_sponsors_howto_token">Token sponsorship: contact the group owner (QQ group %1$s)</string>
     <string name="about_sponsors_howto_note">Goes to servers and tokens</string>
+    <string name="about_sponsor_claim_title">Confirm sponsorship</string>
+    <string name="about_sponsor_return_prompt">Did you complete the sponsorship? Your entry stays pending until the payment amount and time are checked.</string>
+    <string name="about_sponsor_yes">Yes, enter amount</string>
+    <string name="about_sponsor_not_now">Not now</string>
+    <string name="about_sponsor_amount">Amount (CNY)</string>
+    <string name="about_sponsor_name">Name on the board (optional)</string>
+    <string name="about_sponsor_anonymous">Show anonymously</string>
+    <string name="about_sponsor_submit">Submit for review</string>
+    <string name="about_sponsor_claimed">Submitted. The board updates after payment review.</string>
+    <string name="about_sponsor_claim_failed">Submission failed. Check the network and retry.</string>
     <string name="about_source_repo">Source code</string>
     <string name="about_latest_download">Latest download</string>
     <string name="about_download_mirror">Mirror</string>

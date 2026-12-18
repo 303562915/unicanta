@@ -568,4 +568,27 @@ interface CantaPlatform {
      */
     val groupInviteCodes: Flow<String>
         get() = emptyFlow()
+
+    /** Screenshots taken while the sponsor QR dialog is visible; Android 14+ supplies this event. */
+    val sponsorCodeScreenshots: Flow<Unit>
+        get() = emptyFlow()
+
+    /** Restrict screenshot prompts to the interval in which the sponsor QR dialog is on screen. */
+    fun setSponsorCodeVisible(visible: Boolean) = Unit
+
+    /** Called by the Android activity's system screenshot callback. */
+    fun reportSponsorCodeScreenshot() = Unit
+
+    /** A screenshot or explicit WeChat launch arms this one-shot foreground-return event. */
+    fun armSponsorReturn() = Unit
+
+    /** Called by the Android activity when it leaves the foreground with sponsor codes on screen. */
+    fun reportSponsorActivityPaused() = Unit
+
+    /** Called by the Android activity whenever it returns to the foreground. */
+    fun reportSponsorActivityResumed() = Unit
+
+    /** One-shot foreground return while the sponsor QR dialog is open. */
+    val sponsorAppReturns: Flow<Unit>
+        get() = emptyFlow()
 }
