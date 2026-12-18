@@ -1,5 +1,6 @@
 package io.github.samolego.canta.ui.screen
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -14,6 +15,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,13 +26,19 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,6 +52,9 @@ import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.data.community.PlanSavedStore
 import io.github.samolego.canta.data.community.PostReadStore
 import io.github.samolego.canta.data.community.PostStore
+import io.github.samolego.canta.data.community.SharedPlan
+import io.github.samolego.canta.data.community.SharedPlanSavedStore
+import io.github.samolego.canta.ui.component.PostImageCache
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.FlText
@@ -50,8 +62,10 @@ import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.fv_more_plans
 import io.github.samolego.canta.generated.resources.fv_more_posts
+import io.github.samolego.canta.generated.resources.fv_more_shared_plans
 import io.github.samolego.canta.generated.resources.fv_no_plans
 import io.github.samolego.canta.generated.resources.fv_no_posts
+import io.github.samolego.canta.generated.resources.fv_no_shared_plans
 import io.github.samolego.canta.generated.resources.fv_plans_failed
 import io.github.samolego.canta.generated.resources.fv_plans_loading
 import io.github.samolego.canta.generated.resources.fv_post_counts
@@ -60,10 +74,17 @@ import io.github.samolego.canta.generated.resources.fv_posts
 import io.github.samolego.canta.generated.resources.fv_posts_failed
 import io.github.samolego.canta.generated.resources.fv_posts_loading
 import io.github.samolego.canta.generated.resources.fv_posts_offline
+import io.github.samolego.canta.generated.resources.fv_shared_plans_failed
+import io.github.samolego.canta.generated.resources.fv_shared_plans_loading
+import io.github.samolego.canta.generated.resources.fv_shared_plans_offline
+import io.github.samolego.canta.generated.resources.share_apps_count
+import io.github.samolego.canta.generated.resources.share_icon_fallback
 import io.github.samolego.canta.generated.resources.fv_tab_plans
 import io.github.samolego.canta.generated.resources.fv_tab_plans_n
 import io.github.samolego.canta.generated.resources.fv_tab_posts
 import io.github.samolego.canta.generated.resources.fv_tab_posts_n
+import io.github.samolego.canta.generated.resources.fv_tab_shared_plans
+import io.github.samolego.canta.generated.resources.fv_tab_shared_plans_n
 import io.github.samolego.canta.generated.resources.fv_title
 import io.github.samolego.canta.generated.resources.fv_unsave_a11y
 import io.github.samolego.canta.generated.resources.fv_untitled
@@ -73,13 +94,10 @@ import org.jetbrains.compose.resources.stringResource
 private const val FavoritesPage = 20
 
 /**
- * 收藏页：两栏——「方案」与「帖子」。
+ * 收藏页：三栏——「方案」「帖子」与「分享集」。
  *
- * 分开两栏而不是混排，是因为两者的条目本来就长得不一样（方案卡有票数与包数，帖子卡有标题与回复数），
- * 混在一起读不出秩序；两栏各一张卡，靠卡上的「方案」/「帖子」标签一眼分清。
- *
- * 收藏**只在本机**（[PlanSavedStore] / [PostReadStore]），这一页只拿着编号去后端把内容问回来：
- * 被作者删掉的方案、被删掉的帖子在这里自然不出现，读不到的那几条也不会画成一条死行。
+ * 三种内容仍分栏显示，避免将不同形态的社区条目混排。分享集收藏编号只在本机保存，正文通过可选
+ * loader 按 ID 拉取，不新增后端收藏 schema。
  */
 @Composable
 fun FavoritesScreen(
@@ -91,15 +109,34 @@ fun FavoritesScreen(
     onOpenPlan: (Long) -> Unit,
     onOpenPost: (Long) -> Unit,
     onNavigateBack: () -> Unit,
+    /** 分享集收藏 store；lead 会负责在 CantaApp 中构造并接线。 */
+    savedSharedPlans: SharedPlanSavedStore? = null,
+    /** 按本机收藏 ID 加载分享集；返回 null 表示加载失败，成功结果按收藏 ID 顺序显示。 */
+    loadSharedPlans: (suspend (List<Long>) -> List<SharedPlan>?)? = null,
+    onOpenSharedPlan: (Long) -> Unit = {},
+
 ) {
     val scheme = MaterialTheme.colorScheme
-    var tab by remember { mutableIntStateOf(0) }
+    val sharedSavedStore = savedSharedPlans
+    var tab by rememberSaveable { mutableIntStateOf(0) }
     var planIds by remember { mutableStateOf(savedPlans.savedIds()) }
     var postIds by remember { mutableStateOf(postReads.savedIds()) }
+    var sharedPlanIds by remember(savedSharedPlans) { mutableStateOf(savedSharedPlans?.savedIds().orEmpty()) }
     var planRows by remember { mutableStateOf<List<CommunityPlan>>(emptyList()) }
     var postRows by remember { mutableStateOf<List<CommunityPost>>(emptyList()) }
+    var sharedPlanRows by remember { mutableStateOf<List<SharedPlan>>(emptyList()) }
     var planLoading by remember { mutableStateOf(true) }
     var postLoading by remember { mutableStateOf(true) }
+    var sharedPlansLoading by remember(savedSharedPlans) {
+        mutableStateOf(savedSharedPlans != null && loadSharedPlans != null && savedSharedPlans.savedIds().isNotEmpty())
+    }
+    var sharedPlansFailed by remember { mutableStateOf(false) }
+    var sharedPlansReload by remember { mutableIntStateOf(0) }
+    var firstResume by remember { mutableStateOf(true) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        sharedPlanIds = savedSharedPlans?.savedIds().orEmpty()
+        if (firstResume) firstResume = false else sharedPlansReload++
+    }
 
     // 方案：编号变了就重问这一批（收藏 / 取消收藏都走这里）。
     LaunchedEffect(planIds) {
@@ -123,6 +160,24 @@ fun FavoritesScreen(
             postLoading = false
         }
     }
+    val currentSharedPlansLoader by rememberUpdatedState(loadSharedPlans)
+    val visibleSharedPlanRows = sharedPlanRows.filter { it.id in sharedPlanIds }
+    LaunchedEffect(sharedPlanIds, savedSharedPlans, sharedPlansReload) {
+        val loader = currentSharedPlansLoader
+        if (sharedSavedStore == null || loader == null || sharedPlanIds.isEmpty()) {
+            sharedPlanRows = emptyList()
+            sharedPlansFailed = false
+            sharedPlansLoading = false
+        } else {
+            sharedPlansLoading = true
+            val loaded = runCatching { loader(sharedPlanIds.take(FavoritesPage)) }.getOrNull()
+            sharedPlansFailed = loaded == null
+            sharedPlanRows = loaded.orEmpty()
+                .filter { it.id in sharedPlanIds }
+                .sortedBy { sharedPlanIds.indexOf(it.id) }
+            sharedPlansLoading = false
+        }
+    }
 
     var notice by remember { mutableStateOf<String?>(null) }
 
@@ -143,27 +198,28 @@ fun FavoritesScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 14.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 FavoritesPill(
-                    label = if (planIds.isEmpty()) {
-                    stringResource(Res.string.fv_tab_plans)
-                } else {
-                    stringResource(Res.string.fv_tab_plans_n, planIds.size)
-                },
+                    label = if (planIds.isEmpty()) stringResource(Res.string.fv_tab_plans)
+                    else stringResource(Res.string.fv_tab_plans_n, planIds.size),
                     selected = tab == 0,
                     onClick = { tab = 0 },
                 )
                 FavoritesPill(
-                    label = if (postIds.isEmpty()) {
-                    stringResource(Res.string.fv_tab_posts)
-                } else {
-                    stringResource(Res.string.fv_tab_posts_n, postIds.size)
-                },
+                    label = if (postIds.isEmpty()) stringResource(Res.string.fv_tab_posts)
+                    else stringResource(Res.string.fv_tab_posts_n, postIds.size),
                     selected = tab == 1,
                     onClick = { tab = 1 },
+                )
+                FavoritesPill(
+                    label = if (sharedPlanIds.isEmpty()) stringResource(Res.string.fv_tab_shared_plans)
+                    else stringResource(Res.string.fv_tab_shared_plans_n, sharedPlanIds.size),
+                    selected = tab == 2,
+                    onClick = { tab = 2 },
                 )
             }
             notice?.let { line ->
@@ -218,7 +274,7 @@ fun FavoritesScreen(
                         }
                     }
                 }
-                else -> LazyColumn(
+                1 -> LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -263,6 +319,55 @@ fun FavoritesScreen(
                         }
                     }
                 }
+                else -> LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    when {
+                        sharedSavedStore == null -> item("shared-plans-offline") {
+                            FavoritesEmpty(stringResource(Res.string.fv_shared_plans_offline))
+                        }
+                        sharedPlanIds.isEmpty() -> item("shared-plans-empty") {
+                            FavoritesEmpty(stringResource(Res.string.fv_no_shared_plans))
+                        }
+                        currentSharedPlansLoader == null -> item("shared-plans-offline") {
+                            FavoritesEmpty(stringResource(Res.string.fv_shared_plans_offline))
+                        }
+                        visibleSharedPlanRows.isEmpty() && sharedPlansLoading -> item("shared-plans-loading") {
+                            FavoritesEmpty(stringResource(Res.string.fv_shared_plans_loading))
+                        }
+                        visibleSharedPlanRows.isEmpty() && sharedPlansFailed -> item("shared-plans-failed") {
+                            FavoritesEmpty(stringResource(Res.string.fv_shared_plans_failed))
+                        }
+                        visibleSharedPlanRows.isEmpty() -> item("shared-plans-unreadable") {
+                            FavoritesEmpty(stringResource(Res.string.fv_shared_plans_failed))
+                        }
+                        else -> {
+                            items(visibleSharedPlanRows, key = { plan -> "fav-shared-plan-${plan.id}" }) { plan ->
+                                FavoriteSharedPlanCard(
+                                    plan = plan,
+                                    onOpen = { onOpenSharedPlan(plan.id) },
+                                    onToggleSave = {
+                                        sharedSavedStore?.toggleSaved(plan.id)
+                                        sharedPlanIds = sharedSavedStore?.savedIds().orEmpty()
+                                    },
+                                )
+                            }
+                            if (sharedPlanIds.size > sharedPlanRows.size) {
+                                item("shared-plans-more") {
+                                    FavoritesEmpty(
+                                        stringResource(
+                                            Res.string.fv_more_shared_plans,
+                                            sharedPlanIds.size - sharedPlanRows.size,
+                                            FavoritesPage,
+                                        ),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -298,6 +403,98 @@ private fun FavoritesEmpty(text: String) {
             style = FlText.footnote,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+/** 分享集收藏卡：封面优先使用已有分享封面，否则复用应用图标拼图。 */
+@Composable
+private fun FavoriteSharedPlanCard(
+    plan: SharedPlan,
+    onOpen: () -> Unit,
+    onToggleSave: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    var coverBitmap by remember(plan.id, plan.coverImage) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(plan.id, plan.coverImage) {
+        val address = plan.coverImage
+        coverBitmap = if (address.startsWith("http://") || address.startsWith("https://")) {
+            PostImageCache.load(address)
+        } else {
+            null
+        }
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(FlSurfaceLevel.Page.raised.colorOf(scheme))
+            .clickable(onClick = onOpen)
+            .padding(start = 10.dp, top = 10.dp, end = 8.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(68.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(scheme.surfaceContainerHigh),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (coverBitmap != null) {
+                Image(
+                    bitmap = coverBitmap!!,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                )
+            } else {
+                SharePlanIconCollage(
+                    apps = plan.apps.take(4),
+                    fallback = stringResource(Res.string.share_icon_fallback),
+                    cell = 27.dp,
+                )
+            }
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = plan.title.ifBlank { stringResource(Res.string.fv_untitled) },
+                style = FlText.footnote.copy(fontWeight = FontWeight.SemiBold),
+                color = scheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = plan.summary.ifBlank { plan.model.ifBlank { plan.rom } },
+                style = FlText.caption2,
+                color = scheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = buildString {
+                    append(stringResource(Res.string.share_apps_count, plan.appCount))
+                    if (plan.author.isNotBlank()) append(" · @${plan.author}")
+                },
+                style = FlText.caption2,
+                color = scheme.outline,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Box(
+            modifier = Modifier
+                .size(32.dp)
+                .clip(RoundedCornerShape(percent = 50))
+                .clickable(onClick = onToggleSave),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Star,
+                contentDescription = stringResource(Res.string.fv_unsave_a11y),
+                modifier = Modifier.size(18.dp),
+                tint = scheme.primary,
+            )
+        }
     }
 }
 

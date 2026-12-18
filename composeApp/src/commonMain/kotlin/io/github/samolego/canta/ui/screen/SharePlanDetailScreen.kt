@@ -26,6 +26,8 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -61,6 +63,11 @@ import io.github.samolego.canta.data.community.SharedPlan
 import io.github.samolego.canta.data.community.SharedPlanApp
 import io.github.samolego.canta.data.community.SharedPlanComment
 import io.github.samolego.canta.data.community.SharedPlanStore
+import io.github.samolego.canta.data.community.SharedPlanSavedStore
+import io.github.samolego.canta.data.community.SharedPlanVoter
+import io.github.samolego.canta.generated.resources.share_voters_load_error
+import io.github.samolego.canta.generated.resources.share_save_a11y
+import io.github.samolego.canta.generated.resources.fv_unsave_a11y
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.share_app_installed
 import io.github.samolego.canta.generated.resources.share_apps_n
@@ -74,12 +81,10 @@ import io.github.samolego.canta.generated.resources.share_comments_load_error
 import io.github.samolego.canta.generated.resources.share_created_at
 import io.github.samolego.canta.generated.resources.share_created_by
 import io.github.samolego.canta.generated.resources.share_detail_title
-import io.github.samolego.canta.generated.resources.share_follow
 import io.github.samolego.canta.generated.resources.share_manage_edit
 import io.github.samolego.canta.generated.resources.share_manage_share
 import io.github.samolego.canta.generated.resources.share_manage_delete
 import io.github.samolego.canta.generated.resources.share_delete_confirm
-import io.github.samolego.canta.generated.resources.share_following
 import io.github.samolego.canta.generated.resources.share_source
 import io.github.samolego.canta.generated.resources.share_updated_at
 import io.github.samolego.canta.generated.resources.share_download
@@ -144,6 +149,7 @@ fun SharedPlanDetailScreen(
     onManagePlan: (Long) -> Unit = {},
     onDeletePlan: suspend (Long) -> Boolean = { false },
     onSharePlan: (SharedPlan) -> Unit = {},
+    savedPlans: SharedPlanSavedStore? = null,
 ) {
     val scope = rememberCoroutineScope()
     val scheme = MaterialTheme.colorScheme
@@ -165,12 +171,14 @@ fun SharedPlanDetailScreen(
     var commentsLoaded by remember(planId) { mutableStateOf(false) }
     // 拉评论失败的原因：失败时不能显示成「还没有评论」，那是把没拿到说成没有。
     var commentsError by remember(planId) { mutableStateOf<String?>(null) }
+    var voters by remember(planId) { mutableStateOf<List<SharedPlanVoter>>(emptyList()) }
+    var votersLoaded by remember(planId) { mutableStateOf(false) }
+    var votersError by remember(planId) { mutableStateOf<String?>(null) }
     var draft by remember(planId) { mutableStateOf("") }
     var sending by remember(planId) { mutableStateOf(false) }
-    // 分享者身份号（关注按钮的目标）与「我关注了没有」：null = 还不知道 / 不适用，按钮不出现。
-    var followTarget by remember(planId) { mutableStateOf("") }
-    var following by remember(planId) { mutableStateOf<Boolean?>(null) }
-    var followBusy by remember(planId) { mutableStateOf(false) }
+    // 本机收藏状态：收藏只写入 [SharedPlanSavedStore]，不改分享者关注关系。
+    var saved by remember(planId, savedPlans) { mutableStateOf(savedPlans?.isSaved(planId) == true) }
+    var saveBusy by remember(planId) { mutableStateOf(false) }
     var manageMenu by remember(planId) { mutableStateOf(false) }
     var pendingDelete by remember(planId) { mutableStateOf(false) }
 
@@ -182,28 +190,30 @@ fun SharedPlanDetailScreen(
         loading = false
     }
 
-    // 关注的是**分享者**（`/api/v1/follow` 的 p_target 是身份号）：自己分享的那份没有可关注对象，
-    // 身份读不出来时也不显示按钮 —— 显示一个点了没反应的「关注」比没有更糟。
+    // 已上传的封面异步读取；没有封面时详情退回应用图标拼图。
     var coverBitmap by remember(planId) { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(plan?.coverImage) {
         val address = plan?.coverImage.orEmpty()
         coverBitmap = if (address.startsWith("http://") || address.startsWith("https://")) PostImageCache.load(address) else null
     }
 
-    LaunchedEffect(planId, voter, plan?.authorId) {
-        val target = plan?.authorId.orEmpty()
-        followTarget = if (target.isEmpty() || voter.isEmpty() || target == voter) "" else target
-        if (followTarget.isEmpty()) {
-            following = null
-            return@LaunchedEffect
-        }
-        following = store.followingIds(voter)?.contains(followTarget)
-    }
-
     // 评论按需拉：先看「应用」那一栏的人不必多等一次往返；点开「评论」或刚发完一条才读。
     LaunchedEffect(planId, tab, reloads) {
+        if (tab != TAB_LIKES) return@LaunchedEffect
+        val loaded = store.voters(planId)
+        if (loaded != null) {
+            voters = loaded
+            votersLoaded = true
+            votersError = null
+        } else {
+            votersError = store.lastError ?: ""
+            votersLoaded = false
+        }
+    }
+
+    LaunchedEffect(planId, tab, reloads) {
         if (tab != TAB_COMMENTS) return@LaunchedEffect
-        val loaded = store.comments(planId)
+        val loaded = store.comments(planId, allowRpcFallback = plan?.visibility == "public")
         if (loaded != null) {
             comments = loaded
             commentsLoaded = true
@@ -254,37 +264,26 @@ fun SharedPlanDetailScreen(
                             }
                         }
                     }
-                    if (followTarget.isNotBlank()) {
-                        val on = following == true
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(percent = 50))
-                                .background(if (on) scheme.surfaceContainerHigh else scheme.primary)
-                                .clickable(enabled = !followBusy) {
-                                    followBusy = true
-                                    scope.launch {
-                                        val next = !on
-                                        val ok = store.setFollow(followTarget, next)
-                                        followBusy = false
-                                        if (ok) {
-                                            following = next
-                                        } else {
-                                            platform.showMessage(txtFailed.replace("%1\$s", store.lastError ?: ""))
-                                        }
-                                    }
+                    if (savedPlans != null) {
+                        IconButton(
+                            onClick = {
+                                if (!saveBusy) {
+                                    saveBusy = true
+                                    saved = savedPlans.toggleSaved(planId)
+                                    saveBusy = false
                                 }
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                            },
+                            enabled = !saveBusy,
                         ) {
-                            if (followBusy) {
-                                CircularProgressIndicator(modifier = Modifier.size(13.dp), strokeWidth = 2.dp)
+                            if (saveBusy) {
+                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                             } else {
-                                Text(
-                                    text = stringResource(
-                                        if (on) Res.string.share_following else Res.string.share_follow,
+                                Icon(
+                                    imageVector = if (saved) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                                    contentDescription = stringResource(
+                                        if (saved) Res.string.fv_unsave_a11y else Res.string.share_save_a11y,
                                     ),
-                                    style = FlText.footnote,
-                                    color = if (on) scheme.onSurfaceVariant else scheme.onPrimary,
+                                    tint = if (saved) scheme.primary else scheme.onSurfaceVariant,
                                 )
                             }
                         }
@@ -327,7 +326,7 @@ fun SharedPlanDetailScreen(
                             if (!voting) {
                                 voting = true
                                 scope.launch {
-                                    val fresh = store.vote(current.id, voter)
+                                    val fresh = store.vote(current.id, voter, allowRpcFallback = current.visibility == "public")
                                     voting = false
                                     if (fresh == null) {
                                         platform.showMessage(txtFailed.replace("%1\$s", store.lastError ?: ""))
@@ -394,7 +393,12 @@ fun SharedPlanDetailScreen(
                                     if (body.isNotEmpty() && !sending) {
                                         sending = true
                                         scope.launch {
-                                            val count = store.addComment(planId, body, current.model)
+                                            val count = store.addComment(
+                                                planId,
+                                                body,
+                                                current.model,
+                                                allowRpcFallback = current.visibility == "public",
+                                            )
                                             sending = false
                                             if (count == null) {
                                                 platform.showMessage(
@@ -414,13 +418,16 @@ fun SharedPlanDetailScreen(
                     else -> item(key = "detail-likes") {
                         SharedPlanLikes(
                             plan = current,
+                            voters = voters,
+                            votersLoaded = votersLoaded,
+                            votersError = votersError,
                             canVote = voter.isNotEmpty() && !current.mine,
                             busy = voting,
                             onVote = {
                                 if (!voting) {
                                     voting = true
                                     scope.launch {
-                                        val fresh = store.vote(current.id, voter)
+                                        val fresh = store.vote(current.id, voter, allowRpcFallback = current.visibility == "public")
                                         voting = false
                                         if (fresh == null) {
                                             platform.showMessage(txtFailed.replace("%1\$s", store.lastError ?: ""))
@@ -835,6 +842,9 @@ private fun SharedPlanCommentBox(
 @Composable
 private fun SharedPlanLikes(
     plan: SharedPlan,
+    voters: List<SharedPlanVoter>,
+    votersLoaded: Boolean,
+    votersError: String?,
     canVote: Boolean,
     busy: Boolean,
     onVote: () -> Unit,
@@ -852,11 +862,7 @@ private fun SharedPlanLikes(
             tint = if (plan.mine) scheme.primary else scheme.onSurfaceVariant,
         )
         Text(
-            text = if (plan.recommends == 0) {
-                stringResource(Res.string.share_likes_empty)
-            } else {
-                stringResource(Res.string.share_liked_n, plan.recommends)
-            },
+            text = stringResource(Res.string.share_liked_n, plan.recommends),
             style = FlText.subheadline,
             color = scheme.onSurface,
         )
@@ -872,6 +878,38 @@ private fun SharedPlanLikes(
                     CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
                 } else {
                     Text(text = stringResource(Res.string.share_recommend), style = FlText.footnote)
+                }
+            }
+        }
+        when {
+            votersError != null -> Text(
+                text = stringResource(Res.string.share_voters_load_error),
+                style = FlText.footnote,
+                color = scheme.error,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            )
+            votersLoaded && voters.isEmpty() -> Text(
+                text = stringResource(Res.string.share_likes_empty),
+                style = FlText.footnote,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            )
+            votersLoaded -> Column(
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                        voters.forEach { voter ->
+                    val id = voter.userId.trim()
+                    val label = voter.displayName.trim().ifBlank {
+                        if (id.isBlank()) stringResource(Res.string.share_sender_none)
+                        else "${stringResource(Res.string.share_sender_none)} · #$id"
+                    }
+                    Text(
+                        text = label,
+                        style = FlText.subheadline,
+                        color = scheme.onSurface,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp),
+                    )
                 }
             }
         }

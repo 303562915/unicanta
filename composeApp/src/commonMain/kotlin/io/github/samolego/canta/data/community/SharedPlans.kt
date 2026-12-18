@@ -202,6 +202,13 @@ data class SharedPlan(
     val appCount: Int get() = apps.size
 }
 
+/** 一名推荐人：仅公开身份号与显示名，空名由界面以匿名和 ID 回退。 */
+@Serializable
+data class SharedPlanVoter(
+    @SerialName("user_id") val userId: String = "",
+    @SerialName("display_name") val displayName: String = "",
+)
+
 /**
  * 一份清单下面的一条评论。
  *
@@ -591,7 +598,36 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
         return ok
     }
 
-    suspend fun vote(id: Long, voter: String): Int? {
+    /** 404 not_found 始终终止回退；其它 Edge 失败仅在调用方明确标记公开资源时才回退 RPC。 */
+    private suspend fun postSharedPlanWithFallback(
+        path: String,
+        rpcName: String,
+        payload: String,
+        token: String,
+        allowRpcFallback: Boolean = false,
+    ): String? {
+        val edge = if (EDGE_WRITE_ENABLED) edgeWrite.postJsonResponse(path, payload, token) else null
+        if (edge != null) {
+            if (edge.statusCode in 200..299 && edge.body.isNotBlank()) {
+                rpc.clearFailure()
+                return edge.body
+            }
+            val isPrivateNotFound = edge.statusCode == 404 && runCatching {
+                json.parseToJsonElement(edge.body).jsonObject["error"]?.jsonPrimitive?.contentOrNull == "not_found"
+            }.getOrDefault(false)
+            if (isPrivateNotFound) {
+                rpc.clearFailure()
+                return null
+            }
+        }
+        return if (allowRpcFallback) rpc.post(rpcName, payload) else null
+    }
+
+    suspend fun vote(
+        id: Long,
+        voter: String,
+        allowRpcFallback: Boolean = false,
+    ): Int? {
         if (id <= 0L) return null
         val token = rpc.token()
         val body = buildJsonObject {
@@ -599,31 +635,57 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
             put("p_voter", voter)
             if (token.isNotEmpty()) put("p_token", token)
         }.toString()
-        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：原 `shared_plan_vote` 这阵子整体 402，票写不进去。
-        // **200 + 字面量 `null` 是「方案不存在」**，不是没打通：拿到正文就不再回退，如实答 null。
-        val text = (if (EDGE_WRITE_ENABLED) edgeWrite.postJson("/api/v1/shared-plans/vote", body, token) else null)
-            ?: rpc.post("shared_plan_vote", body)
-            ?: return null
+        // Edge 不可用时仅公开清单允许回退到 RPC；私有计划由调用方保持 fail-closed。
+        // **200 + 字面量 `null` 是「方案不存在」**，拿到正文就不再回退，如实答 null。
+        val text = postSharedPlanWithFallback(
+            path = "/api/v1/shared-plans/vote",
+            rpcName = "shared_plan_vote",
+            payload = body,
+            token = token,
+            allowRpcFallback = allowRpcFallback,
+        ) ?: return null
         return runCatching {
             json.parseToJsonElement(text).jsonObject["recommends"]?.jsonPrimitive?.longOrNull?.toInt()
         }.getOrNull()
     }
 
     /**
+     * 推荐人名单，按投票时间升序。D1 是该名单的唯一数据源；不存在对应的旧 RPC，不回退到虚构端点。
+     * 公开清单匿名可读；私有清单由请求头中的 owner token 控制，只返回身份号与显示名。
+     * null = 未读到，emptyList = 已读到且尚无人推荐。
+     */
+    suspend fun voters(planId: Long): List<SharedPlanVoter>? {
+        if (planId <= 0L || !EDGE_WRITE_ENABLED) return null
+        val body = buildJsonObject { put("p_id", planId) }.toString()
+        val text = edgeWrite.postJson("/api/v1/shared-plans/voters", body, rpc.token()) ?: return null
+        if (text.trim() == "null") return null
+        return runCatching {
+            json.decodeFromString(ListSerializer(SharedPlanVoter.serializer()), text)
+        }.getOrNull()?.also { rpc.clearFailure() }
+    }
+
+    /**
      * 读清单 [planId] 下的评论（新的在前，顺序由后端定）；清单不存在、或这次没拿到，都答 null。
      *
-     * 读口不要身份：评论列表对谁都一样，`token` 只是照 [list] 那样带上（边缘用它认机器，读并不需要）。
+     * 公开清单评论匿名可读；私有清单评论由边缘按请求头 owner token 控制。`token` 只放请求头，不进正文。
      * 正文里字面量 `null` 表示「这份清单已经不在了」，与「网络没通」都是 null —— 调用方按
      * [lastError] 区分要不要说一句。
      */
-    suspend fun comments(planId: Long): List<SharedPlanComment>? {
+    suspend fun comments(
+        planId: Long,
+        allowRpcFallback: Boolean = false,
+    ): List<SharedPlanComment>? {
         if (planId <= 0L) return null
         val token = rpc.token()
         val body = buildJsonObject { put("p_id", planId) }.toString()
-        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：与 `list` 同一个套路，边缘不通就回 Supabase RPC。
-        val text = (if (EDGE_WRITE_ENABLED) edgeWrite.postJson("/api/v1/shared-plans/comments", body, token) else null)
-            ?: rpc.post("shared_plan_comments", body)
-            ?: return null
+        // 私有清单始终 fail-closed；公开清单在边缘不可用时按原约定回 Supabase。
+        val text = postSharedPlanWithFallback(
+            path = "/api/v1/shared-plans/comments",
+            rpcName = "shared_plan_comments",
+            payload = body,
+            token = token,
+            allowRpcFallback = allowRpcFallback,
+        ) ?: return null
         if (text.trim() == "null") return null
         return runCatching {
             json.decodeFromString(ListSerializer(SharedPlanComment.serializer()), text)
@@ -636,7 +698,12 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
      *
      * [model] 是发评论那台机器的机型，后端会自己截断；调用方不知道就留空，不影响写入。
      */
-    suspend fun addComment(planId: Long, body: String, model: String = ""): Int? {
+    suspend fun addComment(
+        planId: Long,
+        body: String,
+        model: String = "",
+        allowRpcFallback: Boolean = false,
+    ): Int? {
         if (planId <= 0L) return null
         val token = rpc.token()
         // 形参叫 `body`（调用方按名字传），所以这里的正文变量不能再叫 body，免得遮蔽。
@@ -645,11 +712,14 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
             put("p_body", body)
             put("p_model", model)
         }.toString()
-        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：原 `shared_plan_comment` 这阵子整体 402，一贴也发不出去。
-        // **200 + 字面量 `null` 是业务拒绝**（清单不存在 / 正文空），不是没打通：拿到正文就不再回退。
-        val text = (if (EDGE_WRITE_ENABLED) edgeWrite.postJson("/api/v1/shared-plans/comment", payload, token) else null)
-            ?: rpc.post("shared_plan_comment", payload)
-            ?: return null
+        // 私有清单始终 fail-closed；仅公开清单的 Edge 失败可按调用方设置回退 RPC。
+        val text = postSharedPlanWithFallback(
+            path = "/api/v1/shared-plans/comment",
+            rpcName = "shared_plan_comment",
+            payload = payload,
+            token = token,
+            allowRpcFallback = allowRpcFallback,
+        ) ?: return null
         if (text.trim() == "null") return null
         return runCatching {
             json.parseToJsonElement(text).jsonObject["comments"]?.jsonPrimitive?.longOrNull?.toInt()

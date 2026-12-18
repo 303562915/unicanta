@@ -275,6 +275,7 @@ describe("总闸覆盖面", () => {
     "/api/v1/shared-plans",
     "/api/v1/shared-plans/add",
     "/api/v1/shared-plans/vote",
+    "/api/v1/shared-plans/voters",
     "/api/v1/shared-plans/update",
     "/api/v1/shared-plans/delete",
     "/api/v1/deletion-sync",

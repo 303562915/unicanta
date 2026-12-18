@@ -54,6 +54,8 @@ private const val EDGE_WRITE_TIMEOUT_MS = 10_000L
  * 鉴权只认请求头里的 token（`Authorization: Bearer` / `X-Canta-Token`，两个都发，谁先被读到都行）；
  * token 为空就不带鉴权头——那种调用后端必然 401，正好落回 Supabase 那趟。
  */
+internal data class EdgeWriteResponse(val statusCode: Int, val body: String)
+
 internal class EdgeWrite(
     private val client: HttpClient,
     baseUrl: String,
@@ -64,6 +66,10 @@ internal class EdgeWrite(
     /** `POST` 一段 JSON 正文；2xx 答正文，其余（4xx / 5xx / 超时 / 网络错）一律答 null。 */
     suspend fun postJson(path: String, body: String, token: String = ""): String? =
         send(path, body, token, remove = false)
+
+    /** 与 [postJson] 同样发送 POST，但保留业务响应状态；传输失败、超时、空地址仍为 null。 */
+    suspend fun postJsonResponse(path: String, body: String, token: String = ""): EdgeWriteResponse? =
+        sendResponse(path, body, token)
 
     /** 同 [postJson]，动词换成 `DELETE`：边缘的删评论把 id 放在正文里。 */
     suspend fun deleteJson(path: String, body: String, token: String = ""): String? =
@@ -104,6 +110,25 @@ internal class EdgeWrite(
             null
         }
         return text?.takeIf { it.isNotBlank() }
+    }
+
+    private suspend fun sendResponse(path: String, body: String, token: String): EdgeWriteResponse? {
+        if (base.isEmpty()) return null
+        return try {
+            withTimeoutOrNull(EDGE_WRITE_TIMEOUT_MS) {
+                val response = client.post("$base$path") {
+                    edgeHeaders(token)
+                    setBody(body)
+                }
+                val text = response.bodyAsText()
+                if (response.status.isSuccess()) BackendHealth.reportReachable()
+                EdgeWriteResponse(response.status.value, text)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
     }
 }
 

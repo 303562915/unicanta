@@ -589,6 +589,15 @@
     <string name="share_apps_n">%1$d 個應用</string>
     <string name="share_pick_apps">應用列表</string>
     <string name="share_save_collection">儲存推薦分享集</string>
+    <string name="fv_shared_plans_offline">此版本尚未接入分享集收藏</string>
+    <string name="fv_shared_plans_loading">正在讀取已收藏的分享集…</string>
+    <string name="fv_shared_plans_failed">收藏的分享集暫時讀取失敗，請檢查網路後重試</string>
+    <string name="fv_no_shared_plans">尚無收藏的分享集，點分享集詳情右上角的星星收藏</string>
+    <string name="fv_more_shared_plans">還有 %1$d 份已收藏分享集；此頁一次顯示 %2$d 份</string>
+    <string name="fv_tab_shared_plans">分享集</string>
+    <string name="fv_tab_shared_plans_n">分享集 %1$d</string>
+    <string name="share_voters_load_error">推薦名單載入失敗</string>
+    <string name="share_save_a11y">收藏這份分享集</string>
     <string name="recommend_tab_share">推薦分享集</string>
     <string name="share_title">推薦分享集</string>
     <string name="share_action">推薦分享集</string>

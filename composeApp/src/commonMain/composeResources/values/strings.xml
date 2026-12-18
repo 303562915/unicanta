@@ -1697,6 +1697,8 @@
     <string name="share_liked_n">%1$d people recommend this</string>
     <string name="share_liked_mine">You recommend this collection</string>
     <string name="share_likes_empty">No likes yet</string>
+    <string name="share_voters_load_error">Couldn't load recommendations</string>
+    <string name="share_save_a11y">Save this shared set</string>
     <string name="share_download">Get</string>
     <string name="share_app_installed">Already installed</string>
     <string name="rec_vote_offline">Community backend unreachable — the vote wasn't sent.</string>
@@ -2656,6 +2658,13 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="fv_tab_plans_n">Plans %1$d</string>
     <string name="fv_tab_posts">Posts</string>
     <string name="fv_tab_posts_n">Posts %1$d</string>
+    <string name="fv_tab_shared_plans">Shared sets</string>
+    <string name="fv_tab_shared_plans_n">Shared sets %1$d</string>
+    <string name="fv_no_shared_plans">No saved shared sets yet: tap the star on a shared set detail</string>
+    <string name="fv_shared_plans_offline">Shared sets aren't connected on this build yet</string>
+    <string name="fv_shared_plans_loading">Reading saved shared sets…</string>
+    <string name="fv_shared_plans_failed">Can't read saved shared sets right now: check the network and come back</string>
+    <string name="fv_more_shared_plans">%1$d more saved shared sets aren't on this screen: this page only loads the latest %2$d.</string>
     <string name="fv_no_plans">No saved plans yet: tap the star on a plan card</string>
     <string name="fv_plans_loading">Reading saved plans…</string>
     <string name="fv_plans_failed">Can't read saved plans right now: check the network and come back</string>

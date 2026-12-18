@@ -121,6 +121,7 @@ function domainOfPath(pathname) {
   // 0029 + 0035：分享方案与它下面的评论。评论读写归同一个域：关掉 `sharedplans` 就该一起关掉。
   if (pathname === "/api/v1/shared-plans" || pathname === "/api/v1/shared-plans/add"
     || pathname === "/api/v1/shared-plans/vote"
+    || pathname === "/api/v1/shared-plans/voters"
     || pathname === "/api/v1/shared-plans/comments"
     || pathname === "/api/v1/shared-plans/comment"
     || pathname === "/api/v1/shared-plans/update"
@@ -384,6 +385,7 @@ export default {
       url.pathname === "/api/v1/shared-plans"
       || url.pathname === "/api/v1/shared-plans/add"
       || url.pathname === "/api/v1/shared-plans/vote"
+      || url.pathname === "/api/v1/shared-plans/voters"
       || url.pathname === "/api/v1/shared-plans/comments"
       || url.pathname === "/api/v1/shared-plans/comment"
     ) {

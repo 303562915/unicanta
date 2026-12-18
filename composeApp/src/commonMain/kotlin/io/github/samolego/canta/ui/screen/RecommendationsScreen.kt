@@ -40,11 +40,14 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.HowToVote
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.filled.ViewList
 import androidx.compose.material.icons.Icons
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -352,7 +355,7 @@ fun RecommendationsScreen(
     onOpenApp: (String) -> Unit = {},
     /** 条目被点开：`source` 是 `app` / `suggestion`，`key` 是那一条的 id。 */
     onOpenDetail: (String, String) -> Unit = { _, _ -> },
-    /** 自上次看过投票那一格以来，新进精选的条目数：那个点就画在投票标签上。 */
+    /** 自上次看过投票页以来，新进精选的条目数，红点显示在顶栏投票按钮上。 */
     newApplied: Int = 0,
     onVoteQueueSeen: (String) -> Unit = {},
     /** 名字与头像设过了没有：没设过提交键灰掉（见 [IdentitySetup]）。 */
@@ -437,8 +440,8 @@ fun RecommendationsScreen(
         }
     }
 
-    // 四格也能左右滑：点标签换一格，手指左右滑也换。`tabs` 只管手势，`tab` 仍然是"现在看的是哪一格"——
-    // 顶栏那个版式按钮、投票那一格的点、以及各分支的判断都还读 `tab`，滑动只负责把它改掉。
+    // 保留三页的左右滑动与原页码：投票改从顶栏进入，底栏只显示目录 / 分享。
+    // `tab` 仍表示 Pager 页码，不用两项底栏的位置当页码，避免分享从 TAB_SHARE=2 错跳到投票。
     val tabs = rememberPagerState(initialPage = tab, pageCount = { 3 })
     // 两个方向必须分开写，否则会互相打断：以前是 `currentPage` 一变就写回 `tab`，而 `tab` 一变又
     // `animateScrollToPage`——翻页动画走到一半，`currentPage` 先跳到目标页，写回 `tab`，于是又起一次
@@ -660,11 +663,21 @@ fun RecommendationsScreen(
                                 )
                             }
                         }
+                        IconButton(
+                            onClick = { tab = if (tab == TAB_VOTE) TAB_LIST else TAB_VOTE },
+                        ) {
+                            BadgedBox(badge = {
+                                if (tab != TAB_VOTE && newApplied > 0) Badge()
+                            }) {
+                                Icon(
+                                    imageVector = if (tab == TAB_VOTE) Icons.Default.ViewList else Icons.Default.HowToVote,
+                                    contentDescription = if (tab == TAB_VOTE) listTabLabel else voteTabLabel,
+                                )
+                            }
+                        }
                     },
                 )
-                // 两块当一个控制：应用目录、社区投票。机场那一整块（推荐 / 投票 / 众筹）在
-                // 设置页进去的独立页里（[AirportHubScreen]），不再挤在这条控件上。
-                // 目录 / 投票由底部胶囊栏切换，顶部留给搜索与版式操作。
+                // 投票入口移到顶栏最右侧；投票页同一位置快速返回目录，外层返回仍交给路由。
                 // 搜索框：点顶栏那颗搜索图标才展开；再点 X 或上滑收起。
                 if (tab == TAB_LIST && searchExpanded) {
                     Box(
@@ -899,24 +912,16 @@ fun RecommendationsScreen(
             ) {
                 FloatingPillBar(
                     items = listOf(
-                        BottomBarItem("list", FlGlyphs.appsList, listTabLabel, tab == TAB_LIST),
-                        BottomBarItem(
-                            "vote",
-                            FlGlyphs.star,
-                            voteTabLabel,
-                            tab == TAB_VOTE,
-                            dot = newApplied > 0,
-                        ),
-                        // 第三格「分享」：别人晒的一整套软件清单，自己也能晒一份。它和上面两格
-                        // 读的是同一件事（哪些应用值得装），所以留在这条底栏上，不占主底栏。
+                        // 投票属于目录这一组，底栏只保留目录 / 分享两格。
+                        BottomBarItem("list", FlGlyphs.appsList, listTabLabel, tab != TAB_SHARE),
                         BottomBarItem("share", FlGlyphs.upload, shareTabLabel, tab == TAB_SHARE),
                     ),
                     onSelect = { key ->
-                        tab = when (key) {
-                            "vote" -> TAB_VOTE
-                            "share" -> TAB_SHARE
-                            else -> TAB_LIST
-                        }
+                        tab = if (key == "share") TAB_SHARE else TAB_LIST
+                    },
+                    // 投票页仍选中目录组，双击该格（或触发无障碍重选）也可回目录。
+                    onReselect = { key ->
+                        if (key == "list" && tab == TAB_VOTE) tab = TAB_LIST
                     },
                 )
             }

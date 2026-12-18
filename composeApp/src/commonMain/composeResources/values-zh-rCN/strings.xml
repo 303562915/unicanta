@@ -1632,6 +1632,8 @@
     <string name="share_liked_n">%1$d 人推荐</string>
     <string name="share_liked_mine">你推荐了这份应用集</string>
     <string name="share_likes_empty">还没有人点赞</string>
+    <string name="share_voters_load_error">推荐名单加载失败</string>
+    <string name="share_save_a11y">收藏这个分享集</string>
     <string name="share_download">下载</string>
     <string name="share_app_installed">已经装了</string>
     <string name="rec_vote_offline">社区后端没连上，投票没发出去。</string>
@@ -2592,6 +2594,13 @@
     <string name="fv_tab_plans_n">方案 %1$d</string>
     <string name="fv_tab_posts">帖子</string>
     <string name="fv_tab_posts_n">帖子 %1$d</string>
+    <string name="fv_tab_shared_plans">分享集</string>
+    <string name="fv_tab_shared_plans_n">分享集 %1$d</string>
+    <string name="fv_no_shared_plans">还没有收藏的分享集：在分享集详情页点一下星标</string>
+    <string name="fv_shared_plans_offline">此版本还没有接入分享集收藏</string>
+    <string name="fv_shared_plans_loading">正在读收藏的分享集…</string>
+    <string name="fv_shared_plans_failed">收藏的分享集暂时读不到：检查一下网络再试</string>
+    <string name="fv_more_shared_plans">还有 %1$d 条收藏的分享集没在这一屏：这一页只读最近 %2$d 条。</string>
     <string name="fv_no_plans">还没有收藏的方案：在方案卡右上点一下星</string>
     <string name="fv_plans_loading">正在读收藏的方案…</string>
     <string name="fv_plans_failed">收藏的方案暂时读不到：检查一下网络再来</string>

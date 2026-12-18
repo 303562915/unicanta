@@ -1846,6 +1846,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 SharedPlanDetailScreen(
                     planId = sharedPlanId,
                     store = sharedPlanStore,
+                    savedPlans = deps.savedSharedPlans,
                     platform = platform,
                     author = planAuthor,
                     authorId = planIdentity,
@@ -2967,6 +2968,12 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     posts = postStore,
                     savedPlans = deps.savedPlans,
                     postReads = deps.postReads,
+                    savedSharedPlans = deps.savedSharedPlans,
+                    loadSharedPlans = { ids ->
+                        val identity = DeviceIdentity.current(deps.settings)
+                        sharedPlanStore.list(identity.owner.ifEmpty { identity.token })?.filter { it.id in ids }
+                    },
+                    onOpenSharedPlan = { id -> navController.navigate(Screen.SharedPlan.routeFor(id)) },
                     onOpenPlan = { id -> navController.navigate(Screen.PlanDetail.routeFor(id)) },
                     onOpenPost = { id -> navController.navigate(Screen.PostDetail.of(id)) },
                     onNavigateBack = { navController.navigateUp() },

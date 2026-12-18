@@ -21,6 +21,7 @@ const OTHER_FINGERPRINT = await hmacFingerprint(SECRET, "token", OTHER_TOKEN);
 const LIST_PATH = "/api/v1/shared-plans";
 const ADD_PATH = "/api/v1/shared-plans/add";
 const VOTE_PATH = "/api/v1/shared-plans/vote";
+const VOTERS_PATH = "/api/v1/shared-plans/voters";
 // 复数读、单数写，两个不同路径。
 const COMMENTS_PATH = "/api/v1/shared-plans/comments";
 const COMMENT_PATH = "/api/v1/shared-plans/comment";
@@ -58,6 +59,10 @@ class FakeD1 {
     this.votes = new Map();
     this.comments = new Map();
     this.settings = new Map();
+    this.principals = new Map([
+      [USER_ID, { display_name: "当前用户" }],
+      [OTHER_ID, { display_name: "另一位用户" }],
+    ]);
     this.throttle = new Map();
   }
 
@@ -183,6 +188,26 @@ class FakeD1 {
         return String(left.created_at) < String(right.created_at) ? 1 : -1;
       });
       return { rows: visibleRows.slice(0, 60), changes: 0 };
+    }
+    if (sql.includes("FROM shared_plans AS s")) {
+      const row = this.plans.get(String(args[0]));
+      if (!row) return { rows: [], changes: 0 };
+      const settings = this.settings.get(row.id) ?? { visibility: "public" };
+      return { rows: [{ author_id: row.author_id, visibility: settings.visibility }], changes: 0 };
+    }
+    if (sql.includes("FROM shared_plan_votes v")) {
+      const rows = [...this.votes.values()]
+        .filter((vote) => vote.plan_id === String(args[0]))
+        .map((vote) => ({
+          user_id: vote.voter,
+          display_name: this.principals.get(vote.voter)?.display_name ?? "",
+          created_at: vote.created_at ?? "",
+        }));
+      rows.sort((left, right) => {
+        if (left.created_at !== right.created_at) return left.created_at.localeCompare(right.created_at);
+        return left.user_id.localeCompare(right.user_id);
+      });
+      return { rows, changes: 0 };
     }
     if (sql.includes("SELECT author_id FROM shared_plans WHERE id = ?")) {
       const row = this.plans.get(String(args[0])) ?? (this.lastInsertedId === String(args[0]) ? { author_id: USER_ID } : null);
@@ -653,6 +678,21 @@ describe("shared-plan-write vote (shared_plan_vote)", () => {
     expect(result.json).toEqual({ recommends: 1 });
   });
 
+  it("allows the private-list owner to vote but rejects anonymous and other identities", async () => {
+    const env = makeEnv(new FakeD1());
+    env.DB.seed({ id: "17", authorId: USER_ID });
+    env.DB.settings.set("17", { visibility: "private", cover_image: "" });
+    const anonymous = await call(env, VOTE_PATH, { body: { p_id: 17 } });
+    expect(anonymous.status).toBe(404);
+    expect(anonymous.json).toEqual({ error: "not_found" });
+    const other = await call(env, VOTE_PATH, { token: OTHER_TOKEN, body: { p_id: 17 } });
+    expect(other.status).toBe(404);
+    expect(other.json).toEqual({ error: "not_found" });
+    const owner = await call(env, VOTE_PATH, { token: TOKEN, body: { p_id: 17 } });
+    expect(owner.status).toBe(200);
+    expect(owner.json).toEqual({ recommends: 1 });
+  });
+
   it("adds a second machine's vote", async () => {
     const env = makeEnv(new FakeD1());
     env.DB.seed({ id: "9" });
@@ -677,6 +717,53 @@ describe("shared-plan-write vote (shared_plan_vote)", () => {
     }
     const limited = await call(env, VOTE_PATH, { token: TOKEN, body: { p_id: 11 } });
     expect(limited.status).toBe(429);
+  });
+});
+
+describe("shared-plan-write voters (shared-plans/voters)", () => {
+  it("returns only user IDs and D1 display names for a public plan without a token", async () => {
+    const env = makeEnv(new FakeD1());
+    env.DB.seed({ id: "15" });
+    env.DB.votes.set("vote-1", { plan_id: "15", voter: USER_ID, created_at: utcMicros(1) });
+    env.DB.votes.set("vote-2", { plan_id: "15", voter: OTHER_ID, created_at: utcMicros(2) });
+    env.DB.principals.set("10010", { display_name: "", token: TOKEN, fingerprint: FINGERPRINT });
+    env.DB.votes.set("vote-3", { plan_id: "15", voter: "10010", created_at: utcMicros(3) });
+
+    const result = await call(env, VOTERS_PATH, { body: { p_id: 15, p_token: TOKEN } });
+    expect(result.status).toBe(200);
+    expect(result.json).toEqual([
+      { user_id: USER_ID, display_name: "当前用户" },
+      { user_id: OTHER_ID, display_name: "另一位用户" },
+      { user_id: "10010", display_name: "" },
+    ]);
+    expect(result.json.every((row) => Object.keys(row).sort().join(",") === "display_name,user_id")).toBe(true);
+    expect(result.text).not.toContain(TOKEN);
+    expect(result.text).not.toContain(FINGERPRINT);
+  });
+
+  it("allows anonymous reads of public plans and hides private rosters from non-owners", async () => {
+    const env = makeEnv(new FakeD1());
+    env.DB.seed({ id: "16", authorId: USER_ID });
+    env.DB.settings.set("16", { visibility: "private", cover_image: "" });
+    env.DB.votes.set(`16\\u0000${OTHER_ID}`, { plan_id: "16", voter: OTHER_ID });
+
+    const anonymous = await call(env, VOTERS_PATH, { body: { p_id: 16 } });
+    expect(anonymous.status).toBe(404);
+    const other = await call(env, VOTERS_PATH, { token: OTHER_TOKEN, body: { p_id: 16 } });
+    expect(other.status).toBe(404);
+    const owner = await call(env, VOTERS_PATH, { token: TOKEN, body: { p_id: 16 } });
+    expect(owner.status).toBe(200);
+    expect(owner.json).toEqual([{ user_id: OTHER_ID, display_name: "另一位用户" }]);
+  });
+
+  it("returns null for a missing plan and validates its id", async () => {
+    const env = makeEnv(new FakeD1());
+    const missing = await call(env, VOTERS_PATH, { body: { p_id: 404 } });
+    expect(missing.status).toBe(200);
+    expect(missing.text).toBe("null");
+    const invalid = await call(env, VOTERS_PATH, { body: { p_id: "1 OR 1=1" } });
+    expect(invalid.status).toBe(400);
+    expect(invalid.json).toMatchObject({ error: "invalid_body", field: "id" });
   });
 });
 
@@ -888,6 +975,23 @@ describe("shared-plan-write comments read (/shared-plans/comments)", () => {
     );
   });
 
+  it("allows only the owner token to read comments on a private plan", async () => {
+    const env = makeEnv(new FakeD1());
+    env.DB.seed({ id: "33", authorId: USER_ID });
+    env.DB.settings.set("33", { visibility: "private", cover_image: "" });
+    env.DB.seedComment({ id: "72", planId: "33", body: "私有评论" });
+
+    const anonymous = await call(env, COMMENTS_PATH, { body: { p_id: 33 } });
+    expect(anonymous.status).toBe(404);
+    expect(anonymous.json).toEqual({ error: "not_found" });
+    const other = await call(env, COMMENTS_PATH, { token: OTHER_TOKEN, body: { p_id: 33 } });
+    expect(other.status).toBe(404);
+    expect(other.json).toEqual({ error: "not_found" });
+    const owner = await call(env, COMMENTS_PATH, { token: TOKEN, body: { p_id: 33 } });
+    expect(owner.status).toBe(200);
+    expect(owner.json.map((comment) => comment.body)).toEqual(["私有评论"]);
+  });
+
   it("answers JSON null when the plan does not exist, like the original", async () => {
     const env = makeEnv(new FakeD1());
     const result = await call(env, COMMENTS_PATH, { token: TOKEN, body: { p_id: 404 } });
@@ -949,6 +1053,22 @@ describe("shared-plan-write comment (/shared-plans/comment)", () => {
     expect(missing.status).toBe(200);
     expect(missing.text).toBe("null");
     expect(env.DB.comments.size).toBe(0);
+  });
+
+  it("allows only the private-list owner to write a comment", async () => {
+    const env = makeEnv(new FakeD1());
+    env.DB.seed({ id: "49", authorId: USER_ID });
+    env.DB.settings.set("49", { visibility: "private", cover_image: "" });
+    const anonymous = await call(env, COMMENT_PATH, { body: { p_id: 49, p_body: "匿名" } });
+    expect(anonymous.status).toBe(404);
+    expect(anonymous.json).toEqual({ error: "not_found" });
+    const other = await call(env, COMMENT_PATH, { token: OTHER_TOKEN, body: { p_id: 49, p_body: "他人" } });
+    expect(other.status).toBe(404);
+    expect(other.json).toEqual({ error: "not_found" });
+    const owner = await call(env, COMMENT_PATH, { token: TOKEN, body: { p_id: 49, p_body: "作者" } });
+    expect(owner.status).toBe(200);
+    expect(owner.json.comments).toBe(1);
+    expect(env.DB.comments.size).toBe(1);
   });
 
   it("answers 400 when the body is absurdly long instead of silently truncating", async () => {

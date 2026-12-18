@@ -5,11 +5,12 @@
 // 身份只认请求头里的 token（`Authorization: Bearer` / `X-Canta-Token`），`identity_ban` 命中就 403，
 // 限速走 0007 的 `write_throttle`（principal + IP 双 key 各记一次）。`identity.js` 只 import，不改。
 //
-// 五条路由（都是 POST；GET/HEAD 返回 null，把「这条路径上的读」让回去）：
+// 八条路由（都是 POST；GET/HEAD 返回 null，把「这条路径上的读」让回去）：
 //   POST /api/v1/shared-plans           ← `shared_plans`（读整张榜；客户端本来就是 POST + 正文）
 //   POST /api/v1/shared-plans/add       ← `shared_plan_add`（发布一份清单）
 //   POST /api/v1/shared-plans/vote      ← `shared_plan_vote`（投一票「推荐」）
-//   POST /api/v1/shared-plans/comments  ← 读一份清单的评论（匿名可读，按时间升序）
+//   POST /api/v1/shared-plans/voters    ← 读一份清单的推荐人（公开清单匿名可读，私有清单仅 owner token）
+//   POST /api/v1/shared-plans/comments  ← 读评论（公开清单匿名可读；私有清单仅 owner token，按时间升序）
 //   POST /api/v1/shared-plans/comment   ← 发一条评论（要身份）
 //
 // 原文：`server/supabase/migrations/20261215160000_shared_plans.sql`。字段、截断口径、排序、
@@ -45,6 +46,7 @@ const ADD_PATH = "/api/v1/shared-plans/add";
 const UPDATE_PATH = "/api/v1/shared-plans/update";
 const DELETE_PATH = "/api/v1/shared-plans/delete";
 const VOTE_PATH = "/api/v1/shared-plans/vote";
+const VOTERS_PATH = "/api/v1/shared-plans/voters";
 // 注意这两条是**两个不同字符串**：复数（`comments`）是读，单数（`comment`）是写。
 const COMMENTS_PATH = "/api/v1/shared-plans/comments";
 const COMMENT_PATH = "/api/v1/shared-plans/comment";
@@ -58,6 +60,7 @@ const ROUTES = new Map([
   [UPDATE_PATH, { action: "update", bucket: "shared_plan_update", identityRequired: true }],
   [DELETE_PATH, { action: "delete", bucket: "shared_plan_delete", identityRequired: true }],
   [VOTE_PATH, { action: "vote", bucket: "shared_plan_vote", identityRequired: true }],
+  [VOTERS_PATH, { action: "voters", bucket: "shared_plans_voters", identityRequired: false }],
   [COMMENTS_PATH, { action: "comments", bucket: "shared_plans_comments", identityRequired: false }],
   [COMMENT_PATH, { action: "comment", bucket: "shared_plan_comment", identityRequired: true }],
 ]);
@@ -68,6 +71,7 @@ const QUOTA = new Map([
   ["shared_plans", 20],
   ["shared_plan_add", 5],
   ["shared_plan_vote", 30],
+  ["shared_plans_voters", 20],
   ["shared_plans_comments", 20],
   ["shared_plan_comment", 20],
   ["shared_plan_update", 5],
@@ -173,6 +177,19 @@ const LIST_SQL = `
 `;
 
 const PLAN_EXISTS_SQL = `SELECT 1 AS one FROM shared_plans WHERE id = ?`;
+const VOTER_PLAN_SQL = `
+  SELECT s.author_id AS author_id,
+         coalesce((SELECT visibility FROM shared_plan_settings x WHERE x.plan_id = s.id), 'public') AS visibility
+    FROM shared_plans AS s
+   WHERE s.id = ?
+`;
+const VOTER_LIST_SQL = `
+  SELECT v.voter AS user_id, coalesce(p.display_name, '') AS display_name
+    FROM shared_plan_votes v
+    LEFT JOIN identity_principal p ON p.user_id = v.voter
+   WHERE v.plan_id = ?
+   ORDER BY v.created_at ASC, v.voter ASC
+`;
 const PLAN_INSERT_SQL = `
   INSERT INTO shared_plans (
     id, title, summary, apps_json, author, author_id, model, rom, created_at, updated_at, origin
@@ -458,6 +475,13 @@ function parseCommentsPayload(payload) {
   return { value: { id } };
 }
 
+/** 读推荐人名单：只认清单 id；身份信息不接受客户端自报。 */
+function parseVotersPayload(payload) {
+  const id = parseId(payload.id);
+  if (!id) return { field: "id" };
+  return { value: { id } };
+}
+
 /**
  * 发评论的入参：清单 id + 正文 + 机型。
  *
@@ -528,6 +552,7 @@ function parseCommentPayload(payload) {
 const PARSERS = {
   add: parseAddPayload,
   vote: parseVotePayload,
+  voters: parseVotersPayload,
   comments: parseCommentsPayload,
   comment: parseCommentPayload,
   update: parseUpdatePayload,
@@ -624,8 +649,13 @@ async function addPlan(env, identity, parsed, now) {
  * 的入口；原文同样**不禁止投自己**（没有 `author_id <> voter` 那道闸），所以自己给自己投会算一票。
  */
 async function votePlan(env, identity, parsed, now) {
-  const target = await env.DB.prepare(PLAN_EXISTS_SQL).bind(parsed.id).first();
+  const target = await env.DB.prepare(VOTER_PLAN_SQL).bind(parsed.id).first();
   if (!target) return literalReply("null");
+  if (String(target.visibility ?? "public") !== "public"
+      && (!identity || String(target.author_id ?? "") !== identity.userId)) {
+    return reply({ error: "not_found" }, 404);
+  }
+  if (!identity) return reply({ error: "identity_required" }, 401);
 
   await env.DB.prepare(VOTE_INSERT_SQL)
     .bind(parsed.id, identity.userId, canonicalUtc(now)).run();
@@ -640,12 +670,35 @@ async function votePlan(env, identity, parsed, now) {
  * 清单不存在回 null 是照原文那套「目标不存在就是 SQL null」的口径 —— 顺带挡住「拿一个瞎编的 id
  * 反复扫表」：那种请求连评论表都不碰。
  */
-async function listComments(env, parsed) {
-  const target = await env.DB.prepare(PLAN_EXISTS_SQL).bind(parsed.id).first();
+async function listComments(env, identity, parsed) {
+  const target = await env.DB.prepare(VOTER_PLAN_SQL).bind(parsed.id).first();
   if (!target) return literalReply("null");
+  if (String(target.visibility ?? "public") !== "public"
+      && (!identity || String(target.author_id ?? "") !== identity.userId)) {
+    return reply({ error: "not_found" }, 404);
+  }
   const result = await env.DB.prepare(COMMENT_LIST_SQL).bind(parsed.id).all();
   const rows = result?.results ?? [];
   return reply(rows.map(commentJson), 200);
+}
+
+/**
+ * 读推荐人：公开清单按评论读口匿名可查；私有清单仅通过请求头解析出的 owner identity 可查。
+ * 回包仅含 user_id 与 display_name（空名保持空，由客户端明确用「匿名 · #ID」回退），绝不序列化凭据表。
+ */
+async function listVoters(env, identity, parsed) {
+  const target = await env.DB.prepare(VOTER_PLAN_SQL).bind(parsed.id).first();
+  if (!target) return literalReply("null");
+  if (String(target.visibility ?? "public") !== "public"
+      && (!identity || String(target.author_id ?? "") !== identity.userId)) {
+    return reply({ error: "not_found" }, 404);
+  }
+  const result = await env.DB.prepare(VOTER_LIST_SQL).bind(parsed.id).all();
+  const rows = result?.results ?? [];
+  return reply(rows.filter(Boolean).map((row) => ({
+    user_id: String(row.user_id ?? ""),
+    display_name: String(row.display_name ?? ""),
+  })), 200);
 }
 
 /**
@@ -683,10 +736,14 @@ async function deletePlan(env, identity, parsed) {
 }
 
 async function addComment(env, identity, parsed, now) {
-  if (parsed.body === "") return literalReply("null");
-
-  const target = await env.DB.prepare(PLAN_EXISTS_SQL).bind(parsed.id).first();
+  const target = await env.DB.prepare(VOTER_PLAN_SQL).bind(parsed.id).first();
   if (!target) return literalReply("null");
+  if (String(target.visibility ?? "public") !== "public"
+      && (!identity || String(target.author_id ?? "") !== identity.userId)) {
+    return reply({ error: "not_found" }, 404);
+  }
+  if (!identity) return reply({ error: "identity_required" }, 401);
+  if (parsed.body === "") return literalReply("null");
 
   const stamp = canonicalUtc(now);
   for (let attempt = 0; attempt < ID_ATTEMPTS; attempt += 1) {
@@ -741,7 +798,11 @@ export async function sharedPlanWrite(request, env) {
   } catch {
     return reply({ error: "identity_not_configured" }, 503);
   }
-  if (!identity && route.identityRequired) return reply({ error: "identity_required" }, 401);
+  // Vote/comment handlers defer the anonymous check until after private-resource visibility is known,
+  // so private resources return the same not_found for anonymous and non-owner callers.
+  if (!identity && route.identityRequired && route.action !== "vote" && route.action !== "comment") {
+    return reply({ error: "identity_required" }, 401);
+  }
 
   // 带了 token 才判得了封禁；匿名读没有身份可判，也判不出什么。
   if (identity) {
@@ -774,11 +835,12 @@ export async function sharedPlanWrite(request, env) {
     if (route.action === "update") return await updatePlan(env, identity, validated.value, now);
     if (route.action === "delete") return await deletePlan(env, identity, validated.value);
     if (route.action === "vote") return await votePlan(env, identity, validated.value, now);
-    if (route.action === "comments") return await listComments(env, validated.value);
+    if (route.action === "voters") return await listVoters(env, identity, validated.value);
+    if (route.action === "comments") return await listComments(env, identity, validated.value);
     return await addComment(env, identity, validated.value, now);
   } catch {
     // 读口失败说「服务不可用」，写口才说「写失败」：读侧那句话别让用户以为自己在发布。
-    const reading = route.action === "list" || route.action === "comments";
+    const reading = route.action === "list" || route.action === "comments" || route.action === "voters";
     return reply({ error: reading ? "service_unavailable" : "write_failed" }, 503);
   }
 }

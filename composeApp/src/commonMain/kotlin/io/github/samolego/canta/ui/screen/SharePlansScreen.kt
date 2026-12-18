@@ -266,7 +266,7 @@ fun SharePlanSection(
                             if (votingId == 0L) {
                                 votingId = plan.id
                                 scope.launch {
-                                    val fresh = store.vote(plan.id, voter)
+                                    val fresh = store.vote(plan.id, voter, allowRpcFallback = plan.visibility == "public")
                                     votingId = 0L
                                     if (fresh == null) platform.showMessage(txtFailed.replace("%1\$s", store.lastError.orEmpty()))
                                     else reloads++
