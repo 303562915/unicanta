@@ -467,6 +467,7 @@ import io.github.samolego.canta.generated.resources.posts_tool_group_editing
 import io.github.samolego.canta.generated.resources.posts_tool_group_format
 import io.github.samolego.canta.generated.resources.posts_tool_group_insert
 import io.github.samolego.canta.generated.resources.posts_tool_heading
+import io.github.samolego.canta.generated.resources.posts_tool_image
 import io.github.samolego.canta.generated.resources.posts_tool_italic
 import io.github.samolego.canta.generated.resources.posts_tool_link
 import io.github.samolego.canta.generated.resources.posts_tool_list
