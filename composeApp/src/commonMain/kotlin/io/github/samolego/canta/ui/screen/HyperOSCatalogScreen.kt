@@ -132,6 +132,8 @@ fun HyperOSCatalogScreen(
     var favoriteCodenames by remember { mutableStateOf(favoriteDeviceCodenames) }
     var subscription by remember { mutableStateOf(ScreenCache.get<HyperOSEmailSubscription>(HYPEROS_SUBSCRIPTION_KEY) ?: HyperOSEmailSubscription()) }
     var monitorStatus by remember { mutableStateOf("") }
+    var selectedDevice by remember { mutableStateOf<HyperOSDevice?>(null) }
+    var selectedRelease by remember { mutableStateOf<HyperOSRelease?>(null) }
     val clipboard = LocalClipboardManager.current
     val visibleDevices = remember(devices, brandFilter, seriesFilter, favoriteCodenames) {
         devices.filter { device ->
@@ -180,8 +182,10 @@ fun HyperOSCatalogScreen(
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            when (pageMode) {
-                "机型" -> DeviceCatalog(
+            when {
+                selectedDevice != null -> HyperOSDeviceDetail(device = selectedDevice!!, latest = latestReleaseByCodename[selectedDevice!!.codename], onBack = { selectedDevice = null })
+                selectedRelease != null -> HyperOSReleaseDetail(release = selectedRelease!!, onBack = { selectedRelease = null })
+                pageMode == "机型" -> DeviceCatalog(
                     devices = visibleDevices,
                     latestReleaseByCodename = latestReleaseByCodename,
                     brandFilter = brandFilter,
@@ -193,6 +197,7 @@ fun HyperOSCatalogScreen(
                         favoriteCodenames = if (codename in favoriteCodenames) favoriteCodenames - codename else favoriteCodenames + codename
                         ScreenCache.put(HYPEROS_FAVORITES_KEY, favoriteCodenames)
                     },
+                    onOpenDetail = { selectedDevice = it },
                     loading = loading && !loaded,
                 )
                 "讨论" -> EmptyCatalogMessage("暂无讨论内容")
@@ -226,6 +231,7 @@ fun HyperOSCatalogScreen(
                     onReleaseTypeSelect = { releaseType = releaseTypeValue(it) },
                     announcementFilter = announcementFilter,
                     onAnnouncementFilterSelect = { announcementFilter = AnnouncementFilters.indexOf(it).coerceAtLeast(0) },
+                    onOpenReleaseDetail = { selectedRelease = it },
                 )
             }
         }
@@ -243,6 +249,7 @@ private fun CatalogContent(
     onReleaseTypeSelect: (String) -> Unit,
     announcementFilter: Int,
     onAnnouncementFilterSelect: (String) -> Unit,
+    onOpenReleaseDetail: (HyperOSRelease) -> Unit,
 ) {
             TabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.surface) {
                 CatalogTabs.forEachIndexed { index, title ->
@@ -261,7 +268,7 @@ private fun CatalogContent(
                         selected = releaseTypeLabel(releaseType),
                         onSelect = onReleaseTypeSelect,
                     )
-                    if (tab == 0) ReleaseList(releases, loading) else ReleaseTimeline(releases, loading)
+                    if (tab == 0) ReleaseList(releases, loading, onOpenDetail = { onOpenReleaseDetail(it) }) else ReleaseTimeline(releases, loading, onOpenDetail = { onOpenReleaseDetail(it) })
                 }
                 HYPEROS_NOTICES_TAB -> {
                     FilterRow(
@@ -284,6 +291,7 @@ private fun DeviceCatalog(
     onSeriesSelect: (String) -> Unit,
     favoriteCodenames: Set<String>,
     onFavoriteToggle: (String) -> Unit,
+    onOpenDetail: (HyperOSDevice) -> Unit,
     loading: Boolean,
 ) {
     Column(Modifier.fillMaxSize()) {
@@ -297,7 +305,7 @@ private fun DeviceCatalog(
             LazyColumn(modifier = Modifier.fillMaxSize()) {
                 items(devices, key = { "device-${it.codename}" }) { device ->
                     val latest = latestReleaseByCodename[device.codename]
-                    DeviceRow(device = device, latestRelease = latest, favorite = device.codename in favoriteCodenames, onFavoriteToggle = { onFavoriteToggle(device.codename) })
+                    DeviceRow(device = device, latestRelease = latest, favorite = device.codename in favoriteCodenames, onFavoriteToggle = { onFavoriteToggle(device.codename) }, onOpenDetail = { onOpenDetail(device) })
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
                 }
             }
@@ -306,9 +314,9 @@ private fun DeviceCatalog(
 }
 
 @Composable
-private fun DeviceRow(device: HyperOSDevice, latestRelease: HyperOSRelease?, favorite: Boolean, onFavoriteToggle: () -> Unit) {
+private fun DeviceRow(device: HyperOSDevice, latestRelease: HyperOSRelease?, favorite: Boolean, onFavoriteToggle: () -> Unit, onOpenDetail: () -> Unit = {}) {
     Row(
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 14.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).clickable(onClick = onOpenDetail).padding(horizontal = 14.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -328,6 +336,75 @@ private fun DeviceRow(device: HyperOSDevice, latestRelease: HyperOSRelease?, fav
         }
         Text(if (favorite) "★" else "☆", Modifier.clickable(onClick = onFavoriteToggle).padding(horizontal = 2.dp), color = if (favorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.headlineSmall)
     }
+}
+
+@Composable
+private fun HyperOSDeviceDetail(device: HyperOSDevice, latest: HyperOSRelease?, onBack: () -> Unit) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("‹", Modifier.clickable(onClick = onBack).padding(horizontal = 8.dp), style = MaterialTheme.typography.headlineMedium)
+            Text("机型详情", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+        }
+        LazyColumn(Modifier.fillMaxSize()) {
+            item {
+                Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primary).padding(20.dp), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    DeviceArtwork(device)
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(device.deviceName, style = MaterialTheme.typography.headlineSmall, color = Color.White)
+                        Text("${device.brand} · ${device.codename}", style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.85f))
+                        Text("机型数量：1", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
+                    }
+                }
+            }
+            item { DetailSectionTitle("系统支持") }
+            item { DetailLine("支持版本", device.supports.ifEmpty { listOf("以官方推送为准") }.joinToString("、")) }
+            item { DetailLine("Android", device.android.ifEmpty { listOf("—") }.joinToString("、")) }
+            item { DetailLine("地区", device.regions.ifEmpty { listOf("—") }.joinToString("、")) }
+            item { DetailSectionTitle("最新推送") }
+            item { DetailLine("发布日期", latest?.releaseDate.orEmpty().ifBlank { "暂无记录" }) }
+            item { DetailLine("版本", latest?.updateVersion.orEmpty().ifBlank { "暂无记录" }) }
+            item { DetailLine("类型", latest?.releaseType?.let(::releaseTypeLabel).orEmpty().ifBlank { "暂无记录" }) }
+            item { DetailLine("说明", latest?.description.orEmpty().ifBlank { "暂无详细说明" }) }
+        }
+    }
+}
+
+@Composable
+private fun HyperOSReleaseDetail(release: HyperOSRelease, onBack: () -> Unit) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("‹", Modifier.clickable(onClick = onBack).padding(horizontal = 8.dp), style = MaterialTheme.typography.headlineMedium)
+            Text("版本详情", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+        }
+        LazyColumn(Modifier.fillMaxSize()) {
+            item {
+                Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primary).padding(22.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(release.updateVersion, style = MaterialTheme.typography.headlineSmall, color = Color.White)
+                    Text(release.title, style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.9f))
+                    Text("${releaseTypeLabel(release.releaseType)} · ${release.releaseDate.ifBlank { "日期未知" }}", style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.85f))
+                }
+            }
+            item { DetailSectionTitle("推送机型") }
+            items(release.devices, key = { "detail-${it.codename}" }) { row -> DetailLine(row.deviceName, "${row.codename} · Android ${row.android.ifBlank { "—" }}") }
+            item { DetailSectionTitle("更新说明") }
+            item { DetailLine("内容", release.description.ifBlank { "暂无详细更新说明" }) }
+            item { DetailLine("官方来源", release.sourceUrl) }
+        }
+    }
+}
+
+@Composable
+private fun DetailSectionTitle(text: String) {
+    Text(text, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), style = MaterialTheme.typography.titleMedium)
+}
+
+@Composable
+private fun DetailLine(title: String, value: String) {
+    Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 20.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.width(92.dp))
+        Text(value, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+    }
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
 }
 
 @Composable
@@ -443,15 +520,15 @@ private fun deviceSeries(device: HyperOSDevice): String {
 }
 
 @Composable
-private fun ReleaseList(releases: List<HyperOSRelease>, loading: Boolean) {
+private fun ReleaseList(releases: List<HyperOSRelease>, loading: Boolean, onOpenDetail: (HyperOSRelease) -> Unit = {}) {
     if (releases.isEmpty()) EmptyCatalogState(loading)
     else LazyColumn(modifier = Modifier.fillMaxSize(), state = rememberLazyListState()) {
-        items(releases, key = { it.id }) { release -> ReleaseRow(release) }
+        items(releases, key = { it.id }) { release -> ReleaseRow(release, onOpenDetail = { onOpenDetail(release) }) }
     }
 }
 
 @Composable
-private fun ReleaseTimeline(releases: List<HyperOSRelease>, loading: Boolean) {
+private fun ReleaseTimeline(releases: List<HyperOSRelease>, loading: Boolean, onOpenDetail: (HyperOSRelease) -> Unit = {}) {
     if (releases.isEmpty()) {
         EmptyCatalogState(loading)
         return
@@ -462,14 +539,14 @@ private fun ReleaseTimeline(releases: List<HyperOSRelease>, loading: Boolean) {
             item(key = "date-$date") {
                 Text(date, Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), style = MaterialTheme.typography.titleMedium)
             }
-            items(rows, key = { "timeline-${it.id}" }) { release -> ReleaseRow(release) }
+            items(rows, key = { "timeline-${it.id}" }) { release -> ReleaseRow(release, onOpenDetail = { onOpenDetail(release) }) }
         }
     }
 }
 
 @Composable
-private fun ReleaseRow(release: HyperOSRelease) {
-    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 26.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+private fun ReleaseRow(release: HyperOSRelease, onOpenDetail: () -> Unit = {}) {
+    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).clickable(onClick = onOpenDetail).padding(horizontal = 26.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(release.title, style = MaterialTheme.typography.titleMedium)
         val typeLabel = when (release.releaseType) {
             "stable" -> Res.string.hyperos_catalog_stable
