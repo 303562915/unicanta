@@ -571,12 +571,16 @@ jobs:
             const raw = fs.readFileSync(`${process.env.RUNNER_TEMP}/snapshots.json`, "utf8");
             const rows = JSON.parse(raw.slice(raw.indexOf("["))).flatMap((entry) => entry.results || []);
             const row = rows[0] || {};
-            const nonZero = Object.entries(row).filter(([, value]) => Number(value) !== 0);
+            // 0068 seeds the sponsor wall with the AGAIN donation (sponsor_entries_snapshot + its
+            // manifest row); every other snapshot table must still start empty so the read routes
+            // stay closed. A seed migration is allowed to leave rows only in those two places.
+            const allowedSeed = new Set(["sponsor_entries", "manifest"]);
+            const nonZero = Object.entries(row).filter(([key, value]) => !allowedSeed.has(key) && Number(value) !== 0);
             if (nonZero.length) {
               console.error(`snapshot tables must start empty, got ${JSON.stringify(row)}`);
               process.exit(1);
             }
-            console.log("snapshot tables and manifest start empty, read routes stay closed");
+            console.log("snapshot tables start empty (0068 sponsor seed only), read routes stay closed");
           '
           expect_rejection "non-numeric snapshot id" "
             INSERT INTO plans_snapshot (id, source_id_order, title, note, brand, model, codename, rom,
