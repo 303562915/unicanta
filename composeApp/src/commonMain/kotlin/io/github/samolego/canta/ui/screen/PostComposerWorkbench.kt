@@ -234,6 +234,7 @@ internal fun PostComposerWorkbench(
     modifier: Modifier = Modifier,
     editor: @Composable () -> Unit,
     footer: @Composable () -> Unit,
+    auxiliaryPanel: @Composable () -> Unit = {},
     tools: @Composable () -> Unit,
 ) {
     val density = LocalDensity.current
@@ -369,6 +370,18 @@ internal fun PostComposerWorkbench(
                             .onSizeChanged { controller.onFooterMeasured(it.height) },
                     ) {
                         footer()
+                    }
+                }
+            }
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val panelHeight = minOf(280.dp, (maxHeight - totalHeight - 10.dp).coerceAtLeast(0.dp))
+                if (panelHeight > 0.dp) {
+                    Box(
+                        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                            .padding(bottom = totalHeight + 10.dp)
+                            .height(panelHeight),
+                    ) {
+                        auxiliaryPanel()
                     }
                 }
             }

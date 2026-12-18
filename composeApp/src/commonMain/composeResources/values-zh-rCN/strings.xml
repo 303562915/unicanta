@@ -970,6 +970,11 @@
     <string name="posts_new">创建话题</string>
     <string name="posts_drafts">我的草稿</string>
     <string name="posts_drafts_count">我的草稿 (%1$d)</string>
+    <string name="posts_draft_continue_prompt_title">继续最近的草稿？</string>
+    <string name="posts_draft_continue_prompt_body">有一篇已保存的草稿。继续编辑，还是新建话题？</string>
+    <string name="posts_draft_continue_latest">继续草稿</string>
+    <string name="posts_draft_start_new">新建话题</string>
+    <string name="posts_draft_delete_confirm">确定删除这篇草稿？</string>
     <string name="posts_fab_open">发帖</string>
     <string name="posts_fab_close">收起</string>
     <string name="posts_search_in_thread">帖内搜索</string>

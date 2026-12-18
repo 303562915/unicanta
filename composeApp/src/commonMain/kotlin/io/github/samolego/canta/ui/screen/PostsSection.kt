@@ -123,6 +123,7 @@ import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material.icons.rounded.Title
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.EmojiEmotions
 // 举报：楼层「更多」菜单里那一项与举报面板的标题都用它（Rounded 集，必须单独 import，
 // 这仓库漏过一次 import 直接 `Unresolved reference`）。
 import androidx.compose.material.icons.rounded.Flag
@@ -150,6 +151,7 @@ import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
@@ -180,6 +182,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -193,6 +197,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -253,6 +259,8 @@ import io.github.samolego.canta.data.rank.WeeklyRankRepository
 import io.github.samolego.canta.ui.component.AuthorLabel
 import io.github.samolego.canta.ui.component.AnonymousDot
 import io.github.samolego.canta.ui.component.CantaDialog
+import io.github.samolego.canta.ui.component.EmotionPicker
+import io.github.samolego.canta.ui.component.rememberEmotionPick
 import io.github.samolego.canta.ui.component.LikeBurstOverlay
 import io.github.samolego.canta.ui.component.MiniMarkdown
 import io.github.samolego.canta.ui.component.PostAvatar
@@ -283,8 +291,14 @@ import io.github.samolego.canta.generated.resources.posts_search
 import io.github.samolego.canta.generated.resources.posts_new
 import io.github.samolego.canta.generated.resources.posts_drafts
 import io.github.samolego.canta.generated.resources.posts_drafts_count
+import io.github.samolego.canta.generated.resources.posts_draft_continue_prompt_title
+import io.github.samolego.canta.generated.resources.posts_draft_continue_prompt_body
+import io.github.samolego.canta.generated.resources.posts_draft_continue_latest
+import io.github.samolego.canta.generated.resources.posts_draft_start_new
+import io.github.samolego.canta.generated.resources.posts_draft_delete_confirm
 import io.github.samolego.canta.generated.resources.posts_fab_open
 import io.github.samolego.canta.generated.resources.posts_fab_close
+import io.github.samolego.canta.generated.resources.ep_all
 import io.github.samolego.canta.generated.resources.posts_search_in_thread
 import io.github.samolego.canta.generated.resources.posts_edit
 import io.github.samolego.canta.generated.resources.posts_search_hint
@@ -910,7 +924,7 @@ private val TOOL_HEADING = EditorTool(Res.string.posts_tool_heading, Icons.Round
 private val TOOL_LINK = EditorTool(Res.string.posts_tool_link, Icons.Rounded.Link, ToolGroup.Insert, "[文字](https://)")
 private val TOOL_LIST = EditorTool(Res.string.posts_tool_list, Icons.AutoMirrored.Rounded.FormatListBulleted, ToolGroup.Format, "- 一项")
 private val TOOL_QUOTE = EditorTool(Res.string.posts_tool_quote, Icons.Rounded.FormatQuote, ToolGroup.Insert, "> 引用")
-private val TOOL_CODE = EditorTool(Res.string.posts_tool_code, Icons.Rounded.Code, ToolGroup.Insert, "`代码`")
+private val TOOL_CODE = EditorTool(Res.string.posts_tool_code, Icons.Rounded.Code, ToolGroup.Format, "`代码`")
 private val TOOL_IMAGE_PLACEHOLDER = EditorTool(Res.string.posts_tool_image, Icons.Rounded.Image, ToolGroup.Insert, "![说明](https://)")
 
 private val EDITOR_TOOLS = listOf(
@@ -1479,6 +1493,10 @@ internal fun PostsScreen(
      * 所以两条路不会写出两种行为。
      */
     openEditorOnEnter: Boolean = false,
+    /** 草稿列表选中后传给独立编辑路由的本地草稿 id。 */
+    initialDraftId: String = "",
+    /** 显示独立草稿列表而不是论坛列表。 */
+    draftsOnly: Boolean = false,
     /**
      * 编辑态结束（取消或发成功）时回调。
      *
@@ -1495,6 +1513,7 @@ internal fun PostsScreen(
      * 那一页不挂底栏。带参数的是「从某条草稿继续写」，null 是写新的。
      */
     onOpenCompose: ((PostDraft?) -> Unit)? = null,
+    onOpenDrafts: (() -> Unit)? = null,
     /**
      * 一进来就打开这条帖子的详情，而不是先画列表。
      *
@@ -1618,9 +1637,14 @@ internal fun PostsScreen(
     var query by remember { mutableStateOf("") }
 
     /** 盘上这个身份的草稿，最近改过的在前。首帧同步读一次（`read()` 是同步的）。 */
-    var draftList by remember(who) {
+    var draftList by remember(who, drafts) {
         mutableStateOf(if (drafts != null) drafts.drafts(who) else emptyList())
     }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        draftList = drafts?.drafts(who).orEmpty()
+    }
+    var draftPromptOpen by remember { mutableStateOf(false) }
+    var draftToDelete by remember { mutableStateOf<PostDraft?>(null) }
 
     // ---- 编辑器 ----
     // 独立那一页（`Screen.PostEditor`）进来就是编辑态；「帖子」自己那一页从列表起步。
@@ -1663,6 +1687,7 @@ internal fun PostsScreen(
     }
     /** 正在编辑的那篇草稿的本地 id；空串表示没在编辑。 */
     var editorId by remember { mutableStateOf("") }
+    var initialDraftRestored by remember { mutableStateOf(initialDraftId.isBlank()) }
     /**
      * 正在**改**的那条已发布帖子的 id；0 表示这次是新建。
      *
@@ -1765,6 +1790,22 @@ internal fun PostsScreen(
     var tagInput by remember { mutableStateOf("") }
     /** 最后一次自动保存的时刻（epoch 毫秒）；0 表示这次还没存过。 */
     var savedAt by remember { mutableStateOf(0L) }
+    LaunchedEffect(openEditorOnEnter, initialDraftId, draftList, drafts, who) {
+        if (!openEditorOnEnter || initialDraftRestored || initialDraftId.isBlank()) return@LaunchedEffect
+        if (who.isBlank()) return@LaunchedEffect
+        draftList = drafts?.drafts(who).orEmpty()
+        val draft = draftList.firstOrNull { it.id == initialDraftId }
+        if (draft != null) {
+            editorId = draft.id
+            title = draft.title
+            body = TextFieldValue(draft.body)
+            category = draft.category
+            tags = draft.tags
+            savedAt = draft.updatedAt
+        }
+        composing = true
+        initialDraftRestored = true
+    }
     /**
      * 目录面板开着没有（[PostTocSheet]，入口在详情顶栏的「更多」菜单里）。
      *
@@ -2093,6 +2134,14 @@ internal fun PostsScreen(
         val navigate = onOpenCompose
         if (navigate != null) navigate(draft) else openEditor(draft)
     }
+    val startNewCompose: () -> Unit = {
+        val latest = draftList.firstOrNull()
+        if (latest == null) {
+            startCompose(null)
+        } else {
+            draftPromptOpen = true
+        }
+    }
 
     /** 取消：有内容就存成草稿并说一声；空的一次什么都不留。改帖时一律不存草稿。 */
     val cancelEditor: () -> Unit = cancel@{
@@ -2108,7 +2157,8 @@ internal fun PostsScreen(
         val draftStore = drafts
         val hasText = title.isNotBlank() || body.text.isNotBlank()
         if (!hasText) {
-            draftStore?.delete(who, editorId)
+            val existingDraft = draftStore?.drafts(who)?.any { it.id == editorId } == true
+            if (editorId.isNotBlank() && !existingDraft) draftStore?.delete(who, editorId)
             draftList = draftStore?.drafts(who).orEmpty()
             composing = false
             editorId = ""
@@ -2663,6 +2713,11 @@ internal fun PostsScreen(
         containerColor = if (composing && openId <= 0L) MaterialTheme.colorScheme.surface else postsPageColor(),
         topBar = {
             when {
+                draftsOnly -> ScreenTopBar(
+                    title = stringResource(Res.string.posts_drafts),
+                    onNavigateBack = onNavigateBack,
+                )
+
                 openId > 0L -> ScreenTopBar(
                     title = if (showThreadTitle) thread?.post?.title.orEmpty() else "",
                     onNavigateBack = closeThread,
@@ -2854,7 +2909,7 @@ internal fun PostsScreen(
         floatingActionButton = {
             // 右下角创作入口：只在列表形态出现（详情/编辑器各有自己的动作）。
             // 底栏在我们这层 Scaffold 之外，所以自己垫 96：和列表的 contentPadding 同一个数。
-            if (openId <= 0L && !composing) {
+            if (openId <= 0L && !composing && !draftsOnly) {
                 Box(modifier = Modifier.padding(bottom = 96.dp)) {
                     PostsFab(
                         open = fabOpen,
@@ -2863,11 +2918,11 @@ internal fun PostsScreen(
                         onToggle = { fabOpen = !fabOpen },
                         onNewPost = {
                             fabOpen = false
-                            startCompose(null)
+                            startNewCompose()
                         },
                         onDrafts = {
                             fabOpen = false
-                            draftList.firstOrNull()?.let { startCompose(it) }
+                            if (onOpenDrafts != null) onOpenDrafts() else draftList.firstOrNull()?.let { startCompose(it) }
                         },
                     )
                 }
@@ -2875,6 +2930,12 @@ internal fun PostsScreen(
         },
     ) { padding ->
         when {
+            draftsOnly -> PostDraftsPane(
+                drafts = draftList,
+                onOpen = { draft -> startCompose(draft) },
+                onDelete = { draftToDelete = it },
+                modifier = Modifier.padding(padding),
+            )
             openId > 0L -> PostThreadPane(
                 listState = threadListState,
                 post = thread?.post,
@@ -3099,15 +3160,15 @@ internal fun PostsScreen(
                 onLoadMore = loadMore,
                 onOpen = startThread,
                 onOpenDraft = { startCompose(it) },
-                onDeleteDraft = { discardDraft(it) },
-                onWrite = { startCompose(null) },
+                onDeleteDraft = { draftToDelete = it },
+                onWrite = { startNewCompose() },
                 modifier = Modifier.padding(padding).nestedScroll(headerScroll),
             )
         }
     }
 
         // 分类侧栏（☰）。只在列表形态存在：详情与编辑器各有自己的顶栏与返回。
-        if (openId <= 0L && !composing) {
+        if (openId <= 0L && !composing && !draftsOnly) {
             PostCategoryDrawer(
                 open = drawerOpen,
                 categories = drawerCategories,
@@ -3128,6 +3189,45 @@ internal fun PostsScreen(
                 },
             )
         }
+    }
+
+    if (draftPromptOpen) {
+        val latest = draftList.firstOrNull()
+        CantaDialog(
+            onDismissRequest = { draftPromptOpen = false },
+            title = stringResource(Res.string.posts_draft_continue_prompt_title),
+            buttons = {
+                TextButton(onClick = { draftPromptOpen = false; startCompose(null) }) {
+                    Text(stringResource(Res.string.posts_draft_start_new))
+                }
+                TextButton(onClick = {
+                    draftPromptOpen = false
+                    latest?.let(startCompose)
+                }) {
+                    Text(stringResource(Res.string.posts_draft_continue_latest))
+                }
+            },
+        ) {
+            Text(stringResource(Res.string.posts_draft_continue_prompt_body))
+        }
+    }
+
+    draftToDelete?.let { draft ->
+        CantaDialog(
+            onDismissRequest = { draftToDelete = null },
+            title = stringResource(Res.string.posts_draft_delete_confirm),
+            buttons = {
+                TextButton(onClick = { draftToDelete = null }) {
+                    Text(stringResource(Res.string.cancel))
+                }
+                TextButton(onClick = {
+                    draftToDelete = null
+                    discardDraft(draft)
+                }) {
+                    Text(stringResource(Res.string.delete))
+                }
+            },
+        ) { Text(draft.title.ifBlank { stringResource(Res.string.posts_draft_untitled) }) }
     }
 
     if (sharePickerOpen) {
@@ -9876,6 +9976,9 @@ private fun PostEditorPane(
     val txtTagTooMany = stringResource(Res.string.posts_tag_too_many)
     val txtTagTooLong = stringResource(Res.string.posts_tag_too_long)
     val composerWorkbenchState = rememberPostComposerWorkbenchState()
+    val bodyFocusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     val scheme = MaterialTheme.colorScheme
     // 分类与标签都**点开一个底部面板**（[ComposerPickerSheet]），照 fluxdo
     // `topic_editor_helpers.dart:653-683` 的 `showAppBottomSheet`：
@@ -9889,6 +9992,7 @@ private fun PostEditorPane(
     // 页面级状态里已经有十几个了，再塞几个会让"编辑器状态"那段更难读。
     var categorySheetOpen by remember { mutableStateOf(false) }
     var tagSheetOpen by remember { mutableStateOf(false) }
+    var emojiPanelOpen by remember { mutableStateOf(false) }
     /**
      * 标签面板里**草稿式的选择**：确认才写回外面的 [tags]。
      *
@@ -9960,7 +10064,10 @@ private fun PostEditorPane(
                     editor = {
                         Column(
                             modifier = Modifier.fillMaxSize()
-                                .padding(bottom = with(LocalDensity.current) { composerWorkbenchState.footerHeightPx.toDp() } + 46.dp)
+                                .padding(
+                                    bottom = with(LocalDensity.current) { composerWorkbenchState.footerHeightPx.toDp() } +
+                                        (if (emojiPanelOpen) 336.dp else 46.dp),
+                                )
                                 .padding(horizontal = 16.dp),
                         ) {
                             Spacer(modifier = Modifier.height(6.dp))
@@ -10031,7 +10138,7 @@ private fun PostEditorPane(
                                     OutlinedTextField(
                                         value = body,
                                         onValueChange = onBodyChange,
-                                        modifier = Modifier.fillMaxWidth().fillMaxHeight(),
+                                        modifier = Modifier.fillMaxWidth().fillMaxHeight().focusRequester(bodyFocusRequester),
                                         placeholder = {
                                             Text(
                                                 text = stringResource(Res.string.posts_editor_body_hint),
@@ -10094,12 +10201,62 @@ private fun PostEditorPane(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
+                                IconButton(
+                                    onClick = {
+                                        if (emojiPanelOpen) {
+                                            emojiPanelOpen = false
+                                            bodyFocusRequester.requestFocus()
+                                            keyboardController?.show()
+                                        } else {
+                                            emojiPanelOpen = true
+                                            focusManager.clearFocus(force = true)
+                                            keyboardController?.hide()
+                                        }
+                                    },
+                                    modifier = Modifier.size(48.dp),
+                                ) {
+                                    Icon(Icons.Outlined.EmojiEmotions, contentDescription = stringResource(Res.string.ep_all))
+                                }
                                 EditorPinnedToolRow(onTool = applyTool)
                                 Spacer(modifier = Modifier.weight(1f))
                                 EditorMoreToolsButton(expanded = composerWorkbenchState.isExpanded) {
                                     composerWorkbenchState.toggle()
                                 }
                             }
+                        }
+                    },
+                    auxiliaryPanel = {
+                        if (emojiPanelOpen) {
+                            EmotionPicker(
+                                onPick = { emotion ->
+                                    rememberEmotionPick(emotion.name)
+                                    val start = body.selection.min
+                                    val end = body.selection.max
+                                    val nextText = body.text.replaceRange(start, end, emotion.token)
+                                    if (nextText.length <= POST_BODY_LIMIT) {
+                                        val caret = start + emotion.token.length
+                                        onBodyChange(body.copy(text = nextText, selection = TextRange(caret)))
+                                    }
+                                },
+                                onDelete = {
+                                    val hasSelection = !body.selection.collapsed
+                                    val end = body.selection.max
+                                    if (hasSelection || end > 0) {
+                                        val start = if (hasSelection) body.selection.min else end - 1
+                                        onBodyChange(body.copy(
+                                            text = body.text.removeRange(start, end),
+                                            selection = TextRange(start),
+                                        ))
+                                    }
+                                },
+                                onKeyboard = {
+                                    emojiPanelOpen = false
+                                    bodyFocusRequester.requestFocus()
+                                    keyboardController?.show()
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                panelHeight = 280.dp,
+                            )
                         }
                     },
                     tools = {
@@ -10651,7 +10808,7 @@ private fun EditorToolsPanel(
                         ToolCellBody(
                             icon = tool.icon,
                             label = stringResource(tool.labelRes),
-                            pinned = false,
+                            pinned = true,
                             onClick = { onTool(tool) },
                         )
                     }
@@ -10680,7 +10837,7 @@ private fun EditorToolsPanel(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     tools.forEach { tool ->
-                        Box(modifier = Modifier.width(columnWidth)) {
+                        Box(modifier = Modifier.width(columnWidth).height(84.dp), contentAlignment = Alignment.Center) {
                             ToolCellBody(
                                 icon = tool.icon,
                                 label = stringResource(tool.labelRes),
@@ -11023,6 +11180,47 @@ private fun DraftRow(
             )
         }
         TextButton(onClick = onDelete) { Text(stringResource(Res.string.delete)) }
+    }
+}
+
+/** 独立草稿页：沿用列表页的草稿行，选择后进入编辑路由继续写。 */
+@Composable
+private fun PostDraftsPane(
+    drafts: List<PostDraft>,
+    onOpen: (PostDraft) -> Unit,
+    onDelete: (PostDraft) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    if (drafts.isEmpty()) {
+        Box(modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+            Text(
+                text = stringResource(Res.string.posts_draft_empty),
+                style = MaterialTheme.typography.bodyMedium,
+                color = scheme.onSurfaceVariant,
+            )
+        }
+        return
+    }
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 96.dp),
+    ) {
+        item(key = "drafts-count") {
+            Text(
+                text = stringResource(Res.string.posts_drafts_count, drafts.size),
+                style = MaterialTheme.typography.labelMedium,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 6.dp),
+            )
+        }
+        items(drafts, key = { it.id }) { draft ->
+            DraftRow(
+                draft = draft,
+                onClick = { onOpen(draft) },
+                onDelete = { onDelete(draft) },
+            )
+        }
     }
 }
 

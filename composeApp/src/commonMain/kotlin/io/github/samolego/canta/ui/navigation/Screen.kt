@@ -207,7 +207,11 @@ sealed class Screen(val route: String) {
      *
      * 草稿仍然只在 [Posts] 那一份（`deps.postDrafts`），这里不另存。
      */
-    data object PostEditor : Screen("posts/new")
+    data object PostEditor : Screen("posts/new?draftId={draftId}") {
+        fun routeFor(draftId: String = ""): String = "posts/new?draftId=$draftId"
+    }
+    /** 草稿列表：选择后通过 `PostEditor.routeFor(draftId)` 恢复本地草稿。 */
+    data object PostDrafts : Screen("posts/drafts")
 
     /**
      * 读一条帖子：从 [Posts] 里单独开出来的一页，**不挂底栏**。

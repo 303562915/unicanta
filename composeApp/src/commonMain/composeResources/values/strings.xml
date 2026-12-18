@@ -1035,6 +1035,11 @@
     <string name="posts_new">New post</string>
     <string name="posts_drafts">My drafts</string>
     <string name="posts_drafts_count">My drafts (%1$d)</string>
+    <string name="posts_draft_continue_prompt_title">Continue your latest draft?</string>
+    <string name="posts_draft_continue_prompt_body">You have a saved draft. Continue writing it, or start a new topic?</string>
+    <string name="posts_draft_continue_latest">Continue draft</string>
+    <string name="posts_draft_start_new">New topic</string>
+    <string name="posts_draft_delete_confirm">Delete this draft?</string>
     <string name="posts_fab_open">New post</string>
     <string name="posts_fab_close">Close</string>
     <string name="posts_search_in_thread">Search in post</string>

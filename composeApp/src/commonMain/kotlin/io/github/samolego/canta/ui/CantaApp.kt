@@ -2148,16 +2148,55 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     // 名字/头像没设完：帖子能写能存草稿，但发不出去（按钮灰掉 + 说一句为什么）。
                     setupGate = setupGate,
                     // 「创建话题」不再在列表页里原地换 pane：交给独立路由，那一页不挂底栏。
-                    // 新页进来时自己会开一条新的编辑器（openEditorOnEnter）；从草稿继续写
-                    // 那条路仍留在本页（草稿行点一下就是页内打开，不必为它多一层返回栈）。
-                    onOpenCompose = { _ -> navController.navigate(Screen.PostEditor.route) },
+                    // 草稿 id 随独立编辑路由参数传递，再从同一 PostDraftStore 恢复。
+                    onOpenCompose = { draft ->
+                        navController.navigate(Screen.PostEditor.routeFor(draft?.id.orEmpty())) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onOpenDrafts = { navController.navigate(Screen.PostDrafts.route) },
                     // 点一条帖子也不在列表页里原地换 pane：交给独立路由 `posts/detail/{id}`，
                     // 那一页不挂底栏（它不在 BOTTOM_BAR_ROUTES 里）。读帖时底下那排 Tab
                     // 与这条帖子无关，fluxdo 的 TopicDetailPage 同样是独立全屏页。
                     onOpenThread = { post -> navController.navigate(Screen.PostDetail.of(post.id)) },
                 )
             }
-            backPreviewComposable(route = Screen.PostEditor.route) {
+            backPreviewComposable(route = Screen.PostDrafts.route) {
+                var draftsAuthor by remember { mutableStateOf("") }
+                var draftsIdentity by remember { mutableStateOf("") }
+                var draftsOwner by remember { mutableStateOf("") }
+                LaunchedEffect(Unit) {
+                    draftsAuthor = DeviceIdentity.displayName(deps.settings)
+                    val identity = DeviceIdentity.current(deps.settings)
+                    draftsOwner = identity.owner
+                    draftsIdentity = identity.owner.ifEmpty { identity.token }
+                }
+                PostsScreen(
+                    platform = platform,
+                    store = postStore,
+                    drafts = deps.postDrafts,
+                    uploadPostImage = { bytes -> communityRepository.uploadCommentImage(bytes) },
+                    reads = deps.postReads,
+                    positions = deps.postPositions,
+                    author = draftsAuthor,
+                    authorId = draftsIdentity,
+                    loadPlans = {
+                        val mine = if (draftsOwner.isNotBlank()) communityRepository.plansByOwner(draftsOwner) else emptyList()
+                        if (mine.isNotEmpty()) mine else communityRepository.plansAll(limit = 50).orEmpty()
+                    },
+                    weeklyRank = deps.weeklyRank,
+                    onOpenWeeklyRank = null,
+                    setupGate = setupGate,
+                    draftsOnly = true,
+                    onNavigateBack = { navController.popBackStack() },
+                    onOpenCompose = { draft -> navController.navigate(Screen.PostEditor.routeFor(draft?.id.orEmpty())) },
+                    onOpenDrafts = null,
+                )
+            }
+            backPreviewComposable(route = Screen.PostEditor.route) { entry ->
+                val editorDraftId = entry.arguments?.let { args ->
+                    runCatching { args.read { if (contains("draftId")) getString("draftId") else null } }.getOrNull()
+                }.orEmpty()
                 // 写新话题：**独立一页，不挂底栏**（见 BOTTOM_BAR_ROUTES —— 它不在那张表里）。
                 // 编辑器、草稿、发布仍走 PostsScreen 那一份实现，这里只改变「起步停在哪一格」：
                 // openEditorOnEnter 让它一进来就是编辑态，onEditorClosed 在取消/发布成功后
@@ -2194,6 +2233,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onOpenWeeklyRank = null,
                     setupGate = setupGate,
                     openEditorOnEnter = true,
+                    initialDraftId = editorDraftId,
                     onEditorClosed = { navController.popBackStack() },
                 )
             }
@@ -2248,7 +2288,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     // 相关帖子/别的帖子里点开另一条：在本页导航到新的详情，而不是页内切换，
                     // 否则人按返回会直接回到列表，中间那条帖子的位置就丢了。
                     onOpenThread = { post -> navController.navigate(Screen.PostDetail.of(post.id)) },
-                    onOpenCompose = { _ -> navController.navigate(Screen.PostEditor.route) },
+                    onOpenCompose = { draft -> navController.navigate(Screen.PostEditor.routeFor(draft?.id.orEmpty())) }
                 )
             }
             backPreviewComposable(route = Screen.WeeklyRank.route) {
