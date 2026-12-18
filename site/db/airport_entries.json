@@ -667,6 +667,29 @@
   "url": "https://waterwheel.cloud/#/register?code=456agaDP"
  },
  {
+  "agrees": 1,
+  "approved": false,
+  "author": "yyyds",
+  "author_id": "24834",
+  "created_at": "2026-12-17T08:52:53.788333Z",
+  "detail": {
+   "devices": "",
+   "note": "",
+   "price": "",
+   "protocols": "",
+   "speed": "",
+   "traffic": ""
+  },
+  "disagrees": 0,
+  "id": 92,
+  "kind": "airport",
+  "name": "飞鸟云",
+  "rating_count": 1,
+  "stars": 4,
+  "summary": "15元400G流量包（不限使用时间， 流量用完为止)",
+  "url": "https://asfgasv.462345.xyz/#/register?code=PHTDj2rF"
+ },
+ {
   "agrees": 2,
   "approved": true,
   "author": "",
@@ -1518,29 +1541,6 @@
   "url": "https://sunbear.lol/register?code=r59z2WeL"
  },
  {
-  "agrees": 0,
-  "approved": false,
-  "author": "yyyds",
-  "author_id": "24834",
-  "created_at": "2026-12-17T08:52:53.788333Z",
-  "detail": {
-   "devices": "",
-   "note": "",
-   "price": "",
-   "protocols": "",
-   "speed": "",
-   "traffic": ""
-  },
-  "disagrees": 0,
-  "id": 92,
-  "kind": "airport",
-  "name": "飞鸟云",
-  "rating_count": 0,
-  "stars": 0,
-  "summary": "15元400G流量包（不限使用时间， 流量用完为止)",
-  "url": "https://asfgasv.462345.xyz/#/register?code=PHTDj2rF"
- },
- {
   "agrees": 4,
   "approved": true,
   "author": "",
@@ -1807,7 +1807,7 @@
    "speed": "",
    "traffic": "500GB/月"
   },
-  "disagrees": 14,
+  "disagrees": 15,
   "id": 48,
   "kind": "airport",
   "name": "一元机场",

@@ -149,8 +149,8 @@
  {
   "no_votes": 0,
   "pkg": "com.aistra.hail",
-  "total_votes": 28,
-  "unknown_votes": 28,
+  "total_votes": 29,
+  "unknown_votes": 29,
   "yes_votes": 0
  },
  {
@@ -947,8 +947,8 @@
  {
   "no_votes": 2,
   "pkg": "com.android.privatespace",
-  "total_votes": 28,
-  "unknown_votes": 5,
+  "total_votes": 29,
+  "unknown_votes": 6,
   "yes_votes": 21
  },
  {
@@ -3012,9 +3012,9 @@
  {
   "no_votes": 0,
   "pkg": "com.hihonor.quickengine",
-  "total_votes": 5,
+  "total_votes": 6,
   "unknown_votes": 1,
-  "yes_votes": 4
+  "yes_votes": 5
  },
  {
   "no_votes": 0,
@@ -4272,9 +4272,9 @@
  {
   "no_votes": 41,
   "pkg": "com.mobiletools.systemhelper",
-  "total_votes": 462,
-  "unknown_votes": 38,
-  "yes_votes": 383
+  "total_votes": 464,
+  "unknown_votes": 39,
+  "yes_votes": 384
  },
  {
   "no_votes": 0,
@@ -5362,9 +5362,9 @@
   "yes_votes": 0
  },
  {
-  "no_votes": 10,
+  "no_votes": 11,
   "pkg": "com.oplus.olc",
-  "total_votes": 29,
+  "total_votes": 30,
   "unknown_votes": 5,
   "yes_votes": 14
  },
@@ -6876,8 +6876,8 @@
  {
   "no_votes": 1,
   "pkg": "com.xiaomi.ab",
-  "total_votes": 32,
-  "unknown_votes": 2,
+  "total_votes": 33,
+  "unknown_votes": 3,
   "yes_votes": 29
  },
  {

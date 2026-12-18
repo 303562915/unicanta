@@ -6561,7 +6561,7 @@
   "kind": "plan",
   "parent_id": null,
   "system_name": "HyperOS 4.0.7",
-  "target": "1797387119588983"
+  "target": "1231"
  },
  {
   "author": "昔涟我爱你",
@@ -6897,7 +6897,7 @@
   "kind": "plan",
   "parent_id": null,
   "system_name": "HyperOS 4.0.4",
-  "target": "1797481893336654"
+  "target": "1258"
  },
  {
   "author": "小柒",
@@ -6921,7 +6921,7 @@
   "kind": "plan",
   "parent_id": null,
   "system_name": "MagicOS 11.0.0",
-  "target": "1797407007114938"
+  "target": "1242"
  },
  {
   "author": "小白",
@@ -6933,7 +6933,7 @@
   "kind": "plan",
   "parent_id": null,
   "system_name": "MagicOS 11.0.0",
-  "target": "1797407007114938"
+  "target": "1242"
  },
  {
   "author": "V_v",
@@ -7366,6 +7366,18 @@
   "parent_id": null,
   "system_name": "HyperOS 3.0.305",
   "target": "com.mediatek.duraspeed"
+ },
+ {
+  "author": "w",
+  "author_id": "11273",
+  "body": "没有汽车，能不能删",
+  "created_at": "2026-12-18T06:19:06.036000Z",
+  "device_model": "Redmi K70",
+  "id": 1797574746036732,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.2",
+  "target": "com.xiaomi.digitalkey"
  },
  {
   "author": "ChihayaAnon",
@@ -7906,6 +7918,42 @@
   "parent_id": null,
   "system_name": "ColorOS 17.0.0",
   "target": "com.oplus.customize.coreapp"
+ },
+ {
+  "author": "SouquraTomado",
+  "author_id": "",
+  "body": "好的好的，感谢bro指路",
+  "created_at": "2026-12-18T02:51:22.112279Z",
+  "device_model": "Redmi K60",
+  "id": 1843,
+  "kind": "app",
+  "parent_id": 1502,
+  "system_name": "HyperOS 3.0.5",
+  "target": "com.miui.misound"
+ },
+ {
+  "author": "小黑紫",
+  "author_id": "",
+  "body": "K90PM还能改吗？",
+  "created_at": "2026-12-18T04:35:40.256923Z",
+  "device_model": "REDMI K90 Pro Max",
+  "id": 1844,
+  "kind": "app",
+  "parent_id": 1797,
+  "system_name": "HyperOS 3.0.303",
+  "target": "com.xiaomi.mtb"
+ },
+ {
+  "author": "用户",
+  "author_id": "",
+  "body": "跑路了，别用",
+  "created_at": "2026-12-18T04:50:55.950864Z",
+  "device_model": "Xiaomi Pad 7S Pro 12.5",
+  "id": 1845,
+  "kind": "airport",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.6",
+  "target": "9"
  },
  {
   "author": "开发者",

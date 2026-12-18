@@ -887,7 +887,7 @@
    "speed": "",
    "traffic": "500GB/月"
   },
-  "disagrees": 14,
+  "disagrees": 15,
   "id": 48,
   "kind": "airport",
   "name": "一元机场",
@@ -1794,7 +1794,7 @@
   "url": "https://ph.xn--7xv510d.xyz/"
  },
  {
-  "agrees": 0,
+  "agrees": 1,
   "approved": false,
   "author": "yyyds",
   "author_id": "24834",
@@ -1811,8 +1811,8 @@
   "id": 92,
   "kind": "airport",
   "name": "飞鸟云",
-  "rating_count": 0,
-  "stars": null,
+  "rating_count": 1,
+  "stars": 4,
   "summary": "15元400G流量包（不限使用时间， 流量用完为止)",
   "url": "https://asfgasv.462345.xyz/#/register?code=PHTDj2rF"
  }
