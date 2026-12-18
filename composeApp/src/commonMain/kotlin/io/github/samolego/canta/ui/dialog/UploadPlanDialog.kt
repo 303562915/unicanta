@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -61,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import io.github.samolego.canta.data.app.AppInfo
+import io.github.samolego.canta.data.community.CommunityPlan
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.cancel
 import io.github.samolego.canta.generated.resources.plan_upload_candidate_count
@@ -89,6 +91,9 @@ import io.github.samolego.canta.generated.resources.plan_upload_state_ready
 import io.github.samolego.canta.generated.resources.plan_upload_state_ready_body
 import io.github.samolego.canta.generated.resources.plan_upload_still_installed
 import io.github.samolego.canta.generated.resources.plan_upload_submit
+import io.github.samolego.canta.generated.resources.plan_upload_target_hint
+import io.github.samolego.canta.generated.resources.plan_upload_target_label
+import io.github.samolego.canta.generated.resources.plan_upload_target_new
 import io.github.samolego.canta.ui.component.AppIconImage
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.colorOf
@@ -293,7 +298,7 @@ fun UploadPlanDialog(
     profile: DeviceProfile?,
     verified: Set<String>,
     onDismiss: () -> Unit,
-    onSubmit: (title: String, note: String, packages: List<String>) -> Unit,
+    onSubmit: (title: String, note: String, packages: List<String>, planId: Long) -> Unit,
     publishing: Boolean = false,
     reachable: Boolean? = null,
     checking: Boolean = false,
@@ -302,11 +307,16 @@ fun UploadPlanDialog(
     // 编辑已有方案时的预填：名字和备注直接带进来，包列表由调用方放进 preselected。
     initialTitle: String = "",
     initialNote: String = "",
+    /** 这台机器上自己已有的方案：上传时可选择更新其中一条，或新建一条（允许多套）。 */
+    existingPlans: List<CommunityPlan> = emptyList(),
+    initialPlanId: Long = 0L,
 ) {
     var title by rememberSaveable(initialTitle) { mutableStateOf(initialTitle) }
     var note by rememberSaveable(initialNote) { mutableStateOf(initialNote) }
     // Order is kept as given: the plan's package list is what the uploader ticked, in list order.
     var selected by remember { mutableStateOf(preselected.toList()) }
+    // 0 = 新建；>0 = 更新这条已有方案。
+    var targetPlanId by rememberSaveable(initialPlanId) { mutableStateOf(initialPlanId) }
     // 点分类胶囊时自动写进名字里的内容（名字 + 本机型号），用户手动改过名字就以手动的为准。
     var autoNamed by remember { mutableStateOf("") }
 
@@ -327,6 +337,28 @@ fun UploadPlanDialog(
     // Nothing goes up on a phone that cannot reach the backend: the button stays dead until the
     // preflight answered yes, and the card above says what to do when it answered no.
     val mayPublish = title.isNotBlank() && provenSelection.isNotEmpty() && !publishing && reachable == true
+
+    // 选「新建方案」= 0；选某条已有方案 = 更新它（预填它的名字、说明与包列表）。
+    val pickTarget: (CommunityPlan?) -> Unit = { plan ->
+        val previous = existingPlans.firstOrNull { it.id == targetPlanId }
+        if (plan == null) {
+            targetPlanId = 0L
+            selected = candidates.filter { it.packageName in verified }.map { it.packageName }
+            if (previous != null) {
+                if (title == previous.title.take(40)) title = ""
+                if (note == previous.note.take(200)) note = ""
+                autoNamed = ""
+            }
+        } else {
+            targetPlanId = plan.id
+            title = plan.title.take(40)
+            note = plan.note.take(200)
+            autoNamed = ""
+            selected = candidates
+                .filter { it.packageName in plan.packages && it.packageName in verified }
+                .map { it.packageName }
+        }
+    }
 
     // 一键清单，按此刻可勾的包算：计数就是「点一下会勾上几个」，不点空的无名之选。每次重组
     // 直接重算而不是 remember：这张表跟着上面那几个 TextButton 一起变，缓存一个旧计数只会多一处
@@ -428,6 +460,40 @@ fun UploadPlanDialog(
                         }
                         item("state") { StateCard(gate = gate, awaiting = candidates.size - uploadable.size) }
                         item("device") { DeviceCard(profile = profile, totalCount = candidates.size) }
+                        if (existingPlans.isNotEmpty()) {
+                            item("target") {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(
+                                        text = stringResource(Res.string.plan_upload_target_label),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        item("new") {
+                                            TargetChip(
+                                                label = stringResource(Res.string.plan_upload_target_new),
+                                                selected = targetPlanId == 0L,
+                                                onClick = { pickTarget(null) },
+                                            )
+                                        }
+                                        items(existingPlans, key = { it.id }) { plan ->
+                                            TargetChip(
+                                                label = plan.title.ifBlank { "#${plan.id}" },
+                                                selected = targetPlanId == plan.id,
+                                                onClick = { pickTarget(plan) },
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = stringResource(Res.string.plan_upload_target_hint),
+                                        fontSize = 10.sp,
+                                        lineHeight = 14.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
                         item("pick") {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
@@ -614,7 +680,7 @@ fun UploadPlanDialog(
                             Text(stringResource(Res.string.cancel))
                         }
                         Button(
-                            onClick = { onSubmit(title.trim(), note.trim(), provenSelection) },
+                            onClick = { onSubmit(title.trim(), note.trim(), provenSelection, targetPlanId) },
                             enabled = mayPublish,
                         ) {
                             if (publishing) {
@@ -751,6 +817,26 @@ private fun StateCard(gate: GateState, awaiting: Int) {
             }
         }
     }
+}
+
+/** 「新建方案 / 更新已有方案」那一排的胶囊。 */
+@Composable
+private fun TargetChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Text(
+        text = label,
+        fontSize = 11.sp,
+        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+        color = if (selected) colors.onPrimary else colors.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier
+            .widthIn(max = 200.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (selected) colors.primary else colors.surfaceContainerHigh)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+    )
 }
 
 /**

@@ -671,6 +671,9 @@
     <string name="plan_upload_name_label">方案名称</string>
     <string name="plan_upload_note_label">说明（可选）</string>
     <string name="plan_upload_device_label">上传机型</string>
+    <string name="plan_upload_target_label">上传方式</string>
+    <string name="plan_upload_target_new">新建方案</string>
+    <string name="plan_upload_target_hint">选「新建方案」另存一套；或选下面已有的方案，更新原方案（票数和评论保留）。</string>
     <string name="plan_upload_publishing">上传中…</string>
     <string name="plan_upload_ok">已上传</string>
     <string name="plan_upload_fail">上传失败，检查网络后重试</string>

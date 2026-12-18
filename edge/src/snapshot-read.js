@@ -150,7 +150,10 @@ async function rememberStale(request, response) {
 }
 
 async function unavailable(request) {
-  if (request && cacheAvailable()) {
+  // 带凭据的读连降级副本也不用：staleKey 存的是匿名时代那份公共快照，可能早于刚上传/改完的
+  // 方案；而且它的响应头是 public，绝不能把这份旧公共副本回给带身份的请求。
+  const credentialed = Boolean(request) && credentialOf(request).length > 0;
+  if (request && !credentialed && cacheAvailable()) {
     try {
       const hit = await caches.default.match(staleKey(request));
       if (hit) {
@@ -170,6 +173,16 @@ async function unavailable(request) {
     } catch {
       // 读缓存失败就当没有。
     }
+  }
+  if (credentialed) {
+    return new Response(JSON.stringify({ error: "not_ready" }), {
+      status: 503,
+      headers: {
+        ...PRIVATE_HEADERS,
+        "Content-Type": "application/json; charset=utf-8",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
   }
   return missing();
 }
@@ -577,11 +590,14 @@ export async function readSnapshot(request, env, kind) {
 
   // 只有声明了 `mineColumn` / `mine` 的路由才认身份；别的路由连请求头都不看，行为与以前逐字相同。
   const viewer = (route.mineColumn || route.mine) ? await viewerOf(request, env) : null;
+  // 带了凭据的请求一律不走公共缓存：哪怕 token 此刻没认出来，也不能把别人（或几分钟前）的
+  // 公共快照回给它。刚上传 / 刚改完的方案，上传者下一次读必须看到新内容，而不是 300 秒的旧缓存。
+  const credentialed = credentialOf(request).length > 0;
 
   try {
     // 先看这个 colo 有没有几分钟前那份：命中就完全不碰 D1（`count(*)` 与翻页都不跑）。
     // 带身份的那一份不读也不写这份缓存（见 `PRIVATE_HEADERS`）：同一 URL 下别人的答案会被当成他的。
-    if (request.method === "GET" && viewer === null) {
+    if (request.method === "GET" && viewer === null && !credentialed) {
       const hit = await cacheGet(request);
       if (hit) return hit;
     }
@@ -770,12 +786,12 @@ export async function readSnapshot(request, env, kind) {
         headers: {
           ...SNAPSHOT_HEADERS,
           ...generatedHeaders(manifest),
-          ...(viewer !== null ? PRIVATE_HEADERS : {}),
+          ...(viewer !== null || credentialed ? PRIVATE_HEADERS : {}),
         },
       },
     );
     // 带身份的那一份不落任何缓存：留底那份是给「下次读不出来」用的**公共**副本。
-    if (viewer === null) {
+    if (viewer === null && !credentialed) {
       // 留一份长命的给「下一次读不出来」用（见 `unavailable`）。HEAD 不占这份缓存。
       await rememberStale(request, response);
       // 再留一份短的给正常的重复请求：这一份才是把 D1 读量压下去的那层。

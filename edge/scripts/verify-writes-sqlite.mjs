@@ -480,6 +480,39 @@ async function main() {
     check("plans_visible 能查到本机提交的方案", planVisible.length === 1);
     const replay = await send(env, "/api/v1/plan-submits", { method: "POST", token: TOKEN, body: { p_plan: planBody, p_nonce: nonce } });
     check("重放 nonce 被拒", replay.status >= 400 || replay.json === null, `status=${replay.status}`);
+
+    // 0075：迁移前留在 plans_snapshot 里的老方案也能带 p_id 更新 —— 写 content_edits 覆盖，
+    // 不搬进本机 plans，票数与评论保留。
+    const legacyId = "880001";
+    db.exec(`INSERT INTO plans_snapshot
+        (id, source_id_order, title, note, brand, model, codename, rom, rom_version, rom_build,
+         sdk, market_name, packages_json, owner, owner_name, created_at, rebooted_at, is_test,
+         votes, comments, snapshot_generation)
+        VALUES ('${legacyId}', '${"8".repeat(122)}${legacyId}', 'snapshot old title', 'old note',
+         'Probe', 'Probe', 'probe', 'probe', 1, 'probe', 34, 'Probe', '["com.old.pkg"]',
+         '${userId}', '', '2026-12-16T00:00:00.000000Z', '2026-12-16T00:00:00.000000Z', 0,
+         7, 3, 'fixture')`);
+    const legacyUpdate = await send(env, "/api/v1/plan-submits", {
+      method: "POST",
+      token: TOKEN,
+      body: { p_plan: { ...planBody, title: "snapshot updated title", packages: ["com.new.pkg"] }, p_id: Number(legacyId) },
+    });
+    check("更新 plans_snapshot 里的老方案回同一个 id",
+      legacyUpdate.status === 200 && String(legacyUpdate.json) === legacyId,
+      `status=${legacyUpdate.status} body=${JSON.stringify(legacyUpdate.json)}`);
+    const legacyVisible = db.rawOne(
+      "select title, packages_json, votes, comments, owner from plans_visible where id = ?", legacyId);
+    check("plans_visible 投影分支读到 content_edits 覆盖后的标题与包列表",
+      legacyVisible?.title === "snapshot updated title"
+        && legacyVisible?.packages_json === '["com.new.pkg"]',
+      JSON.stringify(legacyVisible));
+    check("更新投影老方案不丢票数 / 评论 / 归属",
+      Number(legacyVisible?.votes) === 7 && Number(legacyVisible?.comments) === 3
+        && String(legacyVisible?.owner) === String(userId),
+      JSON.stringify(legacyVisible));
+    const legacyLocal = db.rawOne("select id from plans where id = ?", legacyId);
+    check("更新投影老方案不把它搬进本机 plans 表", legacyLocal === null || legacyLocal === undefined,
+      JSON.stringify(legacyLocal));
   }
 
   // ---------- 账号资料（0017） ----------

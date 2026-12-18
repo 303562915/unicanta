@@ -92,6 +92,37 @@ class FakeD1 {
     }
 
     // ------------------------------------------------ 0025：自己方案的改 / 删
+    // 更新投影老方案前读 `plans_visible` 整行（0075）。
+    if (sql.includes("FROM plans_visible WHERE id = ?")) {
+      const id = args[0];
+      if (this.tombstones.has(`plan\u0000${id}`)) return { rows: [], changes: 0 };
+      const local = this.plans.get(id);
+      const snapshot = this.plansSnapshot.get(id);
+      const row = local ?? snapshot;
+      if (!row) return { rows: [], changes: 0 };
+      const override = this.edits.get(`plan\u0000${id}`);
+      const patch = override ? JSON.parse(override.payload_json) : {};
+      const pick = (key, fallback) => (patch[key] === undefined || patch[key] === null ? fallback : patch[key]);
+      return {
+        rows: [{
+          owner: row.owner,
+          title: pick("title", row.title),
+          note: pick("note", row.note),
+          brand: pick("brand", row.brand ?? ""),
+          model: pick("model", row.model ?? ""),
+          market_name: pick("market_name", row.market_name ?? ""),
+          codename: pick("codename", row.codename ?? ""),
+          rom: pick("rom", row.rom ?? ""),
+          rom_version: pick("rom_version", row.rom_version ?? 0),
+          rom_build: pick("rom_build", row.rom_build ?? ""),
+          sdk: pick("sdk", row.sdk ?? 0),
+          packages_json: pick("packages_json", row.packages_json ?? "[]"),
+          rebooted_at: pick("rebooted_at", row.rebooted_at ?? ""),
+          is_test: pick("is_test", row.is_test ?? 0),
+        }],
+        changes: 0,
+      };
+    }
     // 必须排在下面「UPDATE plans SET」那一支之前：`plan_set_note` 改的也是 plans.note。
     if (sql.includes("FROM plans_visible AS v")) {
       const id = args[0];
@@ -793,7 +824,7 @@ describe("content write — 上传方案", () => {
     expect(db.plans.get(id)).toMatchObject({ title: "新标题", owner: USER_ID });
   });
 
-  it("replaces the plan of the same build instead of adding a second row", async () => {
+  it("creates a second plan for the same build when no id is given", async () => {
     const db = new FakeD1();
     const first = await call(db, PLANS, { body: planBody() });
     const firstId = await first.text();
@@ -803,14 +834,16 @@ describe("content write — 上传方案", () => {
     });
 
     expect(again.status).toBe(200);
-    // 同一个 id = 原地更新：票数与评论都留在原来那条上。
-    expect(await again.text()).toBe(firstId);
-    expect(db.plans.size).toBe(1);
-    expect(db.plans.get(firstId)).toMatchObject({ title: "第二次精简", owner: USER_ID });
-    expect(JSON.parse(db.plans.get(firstId).packages_json)).toHaveLength(1);
+    // 不带 `p_id` = 新建：同一台机器同一版本可以有多套方案，不再吞进旧行。
+    const secondId = await again.text();
+    expect(secondId).not.toBe(firstId);
+    expect(db.plans.size).toBe(2);
+    expect(db.plans.get(secondId)).toMatchObject({ title: "第二次精简", owner: USER_ID });
+    expect(JSON.parse(db.plans.get(secondId).packages_json)).toHaveLength(1);
+    expect(db.plans.get(firstId).title).toBe("精简后的方案");
   });
 
-  it("keeps one row per build, so a different build is still a second plan", async () => {
+  it("keeps a different build as its own plan too", async () => {
     const db = new FakeD1();
     const first = await call(db, PLANS, { body: planBody() });
     const firstId = await first.text();
@@ -819,6 +852,30 @@ describe("content write — 上传方案", () => {
     expect(other.status).toBe(200);
     expect(await other.text()).not.toBe(firstId);
     expect(db.plans.size).toBe(2);
+  });
+
+  it("updates a snapshot-only plan through content_edits without losing its identity", async () => {
+    const db = new FakeD1();
+    const id = "42";
+    db.plansSnapshot.set(id, {
+      id, owner: USER_ID, title: "投影里的老方案", note: "老说明", packages_json: "[\"a\"]",
+      brand: "samsung", model: "SM-F9710", market_name: "", codename: "f97",
+      rom: "oneui", rom_version: 16, rom_build: "16.0.3", sdk: 36, rebooted_at: utcMicros(Date.now()), is_test: 0,
+    });
+
+    const response = await call(db, PLANS, {
+      body: planBody({ top: { p_id: Number(id) }, plan: { title: "更新后的标题", packages: ["com.new.pkg"] } }),
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe(id);
+    expect(db.plans.size).toBe(0); // 投影里的行不搬进本机表，票数基线不受影响
+    const override = db.edits.get(`plan\u0000${id}`);
+    expect(override).toBeTruthy();
+    const payload = JSON.parse(override.payload_json);
+    expect(payload.title).toBe("更新后的标题");
+    expect(payload.packages_json).toBe(JSON.stringify(["com.new.pkg"]));
+    expect(payload.owner).toBeUndefined();
   });
 
   it("refuses to update somebody else's plan, and says so when it is gone", async () => {

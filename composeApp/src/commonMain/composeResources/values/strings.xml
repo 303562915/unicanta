@@ -732,6 +732,9 @@
     <string name="plan_upload_name_label">Plan name</string>
     <string name="plan_upload_note_label">Notes (optional)</string>
     <string name="plan_upload_device_label">Device</string>
+    <string name="plan_upload_target_label">Upload target</string>
+    <string name="plan_upload_target_new">New plan</string>
+    <string name="plan_upload_target_hint">Create a new plan, or pick an existing one below to update it in place.</string>
     <string name="plan_upload_publishing">Uploading…</string>
     <string name="plan_upload_ok">Uploaded</string>
     <string name="plan_upload_fail">Upload failed — check the connection and retry</string>

@@ -907,6 +907,15 @@ class PlanRepository(
     /** [snapshotCache] 是什么时候填的；配合 [SNAPSHOT_CACHE_TTL_MS] 判过期。 */
     private var snapshotCachedAt: Long = 0L
 
+    /**
+     * 边缘整表方案快照上一次成功刷新的时间。
+     *
+     * `plansAll` 以前只要盘上有缓存就永远直接返回，别人新传的方案、自己刚改的内容可能一直停在
+     * 旧计数（群里「还停留在 117 个方案」「新上传的没同步」）。现在按 [SNAPSHOT_CACHE_TTL_MS]
+     * 过期重拉；自己写过方案时 [dropSnapshotCaches] 会把它清零，下一次读必然重新刷新。
+     */
+    private var planSnapshotReadAt: Long = 0L
+
     /** Last successful network read time for plans.json (image bed / Pages / GitHub raw). */
     val plansSnapshotSyncedAt: Long
         get() = snapshotCachedAt
@@ -1026,6 +1035,7 @@ class PlanRepository(
     private fun dropSnapshotCaches() {
         snapshotCache = null
         snapshotCachedAt = 0L
+        planSnapshotReadAt = 0L
         suggestionCache = null
         suggestionCachedAt = 0L
         // 边缘方案快照是本机落盘的那份按 viewer 分格的缓存：三份路由实例（整表 / 我的 / 按机型）
@@ -1848,12 +1858,17 @@ class PlanRepository(
         // 边缘整表快照优先：带 token 读时每行带 `my_vote`，方案列表的旧逐人票
         // 才能在「全部机型」范围也点亮；不可用再退离线静态快照（图床 → Pages → GitHub raw）。
         if (PLAN_SNAPSHOT_READ_ENABLED) {
-            edgeSnapshot.cached()?.let { cached ->
-                markAnswered()
-                return cached.take(limit)
+            val cachedFresh = planSnapshotReadAt != 0L &&
+                currentTimeMillis() - planSnapshotReadAt < SNAPSHOT_CACHE_TTL_MS
+            if (cachedFresh) {
+                edgeSnapshot.cached()?.let { cached ->
+                    markAnswered()
+                    return cached.take(limit)
+                }
             }
             when (val edge = edgeSnapshot.refreshResult(limit = SNAPSHOT_ROWS_PER_PAGE)) {
                 is SnapshotRefreshResult.Success -> {
+                    planSnapshotReadAt = currentTimeMillis()
                     markAnswered()
                     return edge.rows.take(limit)
                 }
@@ -3549,7 +3564,10 @@ class PlanRepository(
             readCache = { seg -> ScreenCache.get(snapshotCacheKeyForSegment(PLAN_SNAPSHOT_CACHE_KEY, seg)) },
             writeCache = { seg, plans -> ScreenCache.put(snapshotCacheKeyForSegment(PLAN_SNAPSHOT_CACHE_KEY, seg), plans) },
             decodePage = ::decodePlanSnapshotPage,
-            combine = { older, newer -> mergeById(older, newer) { it.id.toString() } },
+            // 整表刷新是翻完所有页拿到的完整按服务端顺序排列的结果：整份替换，保留服务端排序。
+            // 以前用 mergeById 把旧缓存排在前面、新行追加到尾巴，带 limit 的调用（plansAll /
+            // plansForPackage）会把新方案截掉，看起来就是「刚上传的没同步」。
+            combine = { _, newer -> newer },
             token = { callerToken() },
             viewer = { viewerKey() },
         )

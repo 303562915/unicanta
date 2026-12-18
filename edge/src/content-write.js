@@ -207,18 +207,14 @@ const NONCE_CONSUME_SQL = `
 `;
 
 const PLAN_OWNER_SQL = `SELECT owner FROM plans WHERE id = ?`;
-// 「这台机器、这个系统版本」已经传过的那一条（不带 `p_id` 时用）：同一个人、同一机型、
-// 同一 ROM、同一版本号、同一 build 只该有一条 —— 票数与评论都挂在原来那条上，
-// 再插一条等于把同一个版本的排名拆成两半。
-const PLAN_SAME_BUILD_SQL = `
-SELECT id FROM plans
- WHERE owner = ?1
-   AND lower(model) = lower(?2)
-   AND lower(rom) = lower(?3)
-   AND rom_version = ?4
-   AND lower(rom_build) = lower(?5)
- ORDER BY length(id) DESC, id DESC
- LIMIT 1`;
+// 更新投影里的旧方案（只在 `plans_snapshot` 里有行）时：读并集视图的当前行，合并成覆盖写进
+// `content_edits`，由 `plans_visible` 的 coalesce 盖回投影值。
+const PLAN_VISIBLE_ROW_SQL = `
+SELECT owner, title, note, brand, model, market_name, codename, rom, rom_version, rom_build,
+       sdk, packages_json, rebooted_at, is_test
+  FROM plans_visible WHERE id = ?`;
+// 不带 `p_id` 一律新建：同一个机型、同一个系统版本下允许多套方案（用户可在上传时选更新哪条，
+// 或者另存一条新的）。不再按同 build 自动合并，避免把用户新传的一套方案吞进旧行。
 const PLAN_INSERT_SQL = `
   INSERT INTO plans (
     id, brand, model, market_name, codename, rom, rom_version, rom_build, sdk, title, note,
@@ -267,7 +263,7 @@ const PLAN_TOMBSTONE_SQL = `
 const PLAN_NOTE_EDIT_SQL = `
   INSERT INTO content_edits (kind, id, payload_json, author_id, updated_at) VALUES ('plan', ?, ?, ?, ?)
   ON CONFLICT(kind, id) DO UPDATE SET
-    payload_json = excluded.payload_json,
+    payload_json = json_patch(content_edits.payload_json, excluded.payload_json),
     author_id = excluded.author_id,
     updated_at = excluded.updated_at
 `;
@@ -964,38 +960,50 @@ async function submitPlan(env, identity, parsed, request, now) {
 
   if (parsed.planId) {
     const row = await env.DB.prepare(PLAN_OWNER_SQL).bind(parsed.planId).first();
-    if (!row) return reply({ error: "not_found" }, 404);
-    if (String(row.owner) !== String(owner)) return reply({ error: "forbidden" }, 403);
+    if (row) {
+      if (String(row.owner) !== String(owner)) return reply({ error: "forbidden" }, 403);
+      await env.DB.prepare(PLAN_UPDATE_SQL).bind(
+        parsed.brand, parsed.model, parsed.marketName, parsed.codename, parsed.rom,
+        parsed.romVersion, parsed.romBuild, parsed.sdk, parsed.title, parsed.note,
+        packagesJson, parsed.bootAt, parsed.reporter,
+        parsed.isTest === null ? null : (parsed.isTest ? 1 : 0),
+        proofLevel, ip.slice(0, MAX_IP_LENGTH), stamp,
+        parsed.planId, owner,
+      ).run();
+      return literalReply(parsed.planId);
+    }
 
-    await env.DB.prepare(PLAN_UPDATE_SQL).bind(
-      parsed.brand, parsed.model, parsed.marketName, parsed.codename, parsed.rom,
-      parsed.romVersion, parsed.romBuild, parsed.sdk, parsed.title, parsed.note,
-      packagesJson, parsed.bootAt, parsed.reporter,
-      parsed.isTest === null ? null : (parsed.isTest ? 1 : 0),
-      proofLevel, ip.slice(0, MAX_IP_LENGTH), stamp,
-      parsed.planId, owner,
-    ).run();
+    // 本机 `plans` 没有这一行：可能是迁移前留在 `plans_snapshot` 里的老方案（桥接前提交的）。
+    // 老方案删不得也搬不得（票数与评论在快照那边），改写成 `content_edits` 覆盖；视图会把
+    // 覆盖值盖到投影行上，下一次读立刻能看到新内容，票数/评论不受影响。
+    const visible = await env.DB.prepare(PLAN_VISIBLE_ROW_SQL).bind(parsed.planId).first();
+    if (!visible) return reply({ error: "not_found" }, 404);
+    if (String(visible.owner) !== String(owner)) return reply({ error: "forbidden" }, 403);
+
+    const pick = (value, fallback) => (value === null || value === undefined ? fallback : value);
+    const merged = {
+      title: pick(parsed.title, visible.title),
+      note: pick(parsed.note, visible.note),
+      brand: pick(parsed.brand, visible.brand),
+      model: pick(parsed.model, visible.model),
+      market_name: pick(parsed.marketName, visible.market_name),
+      codename: pick(parsed.codename, visible.codename),
+      rom: pick(parsed.rom, visible.rom),
+      rom_version: pick(parsed.romVersion, visible.rom_version),
+      rom_build: pick(parsed.romBuild, visible.rom_build),
+      sdk: pick(parsed.sdk, visible.sdk),
+      packages_json: packagesJson,
+      rebooted_at: parsed.bootAt,
+      is_test: pick(parsed.isTest === null ? null : (parsed.isTest ? 1 : 0), visible.is_test),
+      updated_at: stamp,
+    };
+    await env.DB.prepare(PLAN_NOTE_EDIT_SQL)
+      .bind(parsed.planId, JSON.stringify(merged), owner, stamp)
+      .run();
     return literalReply(parsed.planId);
   }
 
-  // 不带 `p_id` 时先看「同一台机器的同一个系统版本」是不是已经有一条：命中就原地更新，
-  // 不再插一条新的。客户端新版本会自己带 `p_id`（见 `ownPlansForBuild`），这一支是给
-  // 老客户端 / 别的入口兜底的 —— 否则同一个版本在列表里会并列两份，票数也各算各的。
-  const sameBuild = await env.DB.prepare(PLAN_SAME_BUILD_SQL)
-    .bind(owner, parsed.model ?? "", parsed.rom ?? "", parsed.romVersion ?? 0, parsed.romBuild ?? "")
-    .first();
-  if (sameBuild) {
-    await env.DB.prepare(PLAN_UPDATE_SQL).bind(
-      parsed.brand, parsed.model, parsed.marketName, parsed.codename, parsed.rom,
-      parsed.romVersion, parsed.romBuild, parsed.sdk, parsed.title, parsed.note,
-      packagesJson, parsed.bootAt, parsed.reporter,
-      parsed.isTest === null ? null : (parsed.isTest ? 1 : 0),
-      proofLevel, ip.slice(0, MAX_IP_LENGTH), stamp,
-      String(sameBuild.id), owner,
-    ).run();
-    return literalReply(String(sameBuild.id));
-  }
-
+  // 不带 `p_id` = 新建一条。同一个机型 / 系统版本可以有多套方案（上传时由用户选择新建还是更新）。
   for (let attempt = 0; attempt < ID_ATTEMPTS; attempt += 1) {
     const id = newLocalId(now);
     try {

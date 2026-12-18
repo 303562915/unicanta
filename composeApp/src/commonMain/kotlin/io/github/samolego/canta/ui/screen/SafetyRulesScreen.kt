@@ -236,6 +236,8 @@ private data class UploadRequest(
     val planId: Long = 0L,
     val prefillTitle: String = "",
     val prefillNote: String = "",
+    /** 这台机器上自己已有的方案：上传弹窗里用来选择「更新哪条」或「新建一条」。 */
+    val existingPlans: List<CommunityPlan> = emptyList(),
 )
 
 /**
@@ -814,7 +816,7 @@ fun SafetyRulesScreen(
             notice = Notice(noProfileHint, error = true)
             return
         }
-        fun show(plan: CommunityPlan?) {
+        fun show(plan: CommunityPlan?, existing: List<CommunityPlan>) {
             upload = UploadRequest(
                 candidates = candidates,
                 // Nothing is ticked by default except what passed the boot check: an unverified
@@ -824,6 +826,7 @@ fun SafetyRulesScreen(
                 planId = plan?.id ?: 0L,
                 prefillTitle = plan?.title.orEmpty(),
                 prefillNote = plan?.note.orEmpty(),
+                existingPlans = existing,
             )
             // The sheet opens straight away — a probe must not make the button feel dead — and the
             // reachability check runs beside it, so a phone with no route to the backend is told
@@ -832,15 +835,15 @@ fun SafetyRulesScreen(
             checkReach()
         }
         if (editing == null && owner.isNotEmpty()) {
-            // 新建：先看自己是不是已经传过这个系统版本，有就直接进「更新」（预填原方案、提交覆盖），
-            // 不再堆一条同机同版本的重复方案。尺子是**同一个 build**（版本号 + build 都对上）：
-            // 只看主版本号的话，4.0.2 与 4.0.8 的主版本都是 4，会捡到另一条的标题来预填。
+            // 先列出本机自己已有的方案，交给弹窗让用户选「新建」还是「更新哪一条」。
+            // 不再自动挑第一条去覆盖：同一个机型/系统版本要能同时保留多套方案。
             scope.launch {
-                show(repo.ownPlansForBuild(p, owner).firstOrNull())
+                val own = repo.ownPlansForBuild(p, owner)
+                show(null, own)
             }
             return
         }
-        show(editing)
+        show(editing, listOfNotNull(editing))
     }
     // 点一下投出去，再点一下撤回——与方案详情页那一颗心同一套行为（`plan_vote` / `plan_unvote`）。
     // 两边失败都把 `liked` 退回原样：界面上的「已赞」必须和后端那一行对得上，
@@ -1173,8 +1176,10 @@ fun SafetyRulesScreen(
             onRecheck = checkReach,
             // 「最精简」那一格按本机规则挑包：规则还没读到时它是灰的，不会凭空勾一堆。
             rules = rules,
+            existingPlans = request.existingPlans,
+            initialPlanId = request.planId,
             onDismiss = { if (!uploading) upload = null },
-            onSubmit = { title, note, packages ->
+            onSubmit = { title, note, packages, targetPlanId ->
                 val target = profile
                 // The sheet only hands over packages that passed the boot check, so the upload is
                 // a verified one by construction: there is no second way in any more.
@@ -1191,31 +1196,9 @@ fun SafetyRulesScreen(
                             notice = Notice(getString(Res.string.plan_upload_offline), error = true)
                             return@launch
                         }
-                        // Uploading the same set again is a retry, not a second plan: the earlier
-                        // copy is removed first, so the list keeps one row per package set. Editing
-                        // (planId > 0) skips this — it updates the row in place, and deleting it
-                        // first would throw away its votes and comments.
-                        // 同一个系统版本再传一次 = **更新那一条**：票数与评论留在原地，列表里也不会
-                        // 出现两份「同一台机器、同一个版本」。同版本的其它旧行（以前建出来的）
-                        // 一并删掉 ——「这个版本只留一条」就是这一段存在的全部理由。
-                        //
-                        // 只有「没有同版本的行」时才退回旧的两条规矩：同包列表的重传删掉旧那条，
-                        // 其余情况新建。编辑（`planId > 0`）一律跳过，它本来就在原地改。
-                        var submitTo = request.planId
-                        if (submitTo <= 0L) {
-                            val own = repo.ownPlansForBuild(target, owner)
-                            val keep = own.firstOrNull()
-                            if (keep != null) {
-                                submitTo = keep.id
-                                own.drop(1).forEach { stale ->
-                                    if (repo.delete(stale.id, owner, identity.token)) {
-                                        invalidateOwnerPlanCaches(owner)
-                                    }
-                                }
-                            } else {
-                                repo.deleteOwnDuplicates(target, owner, identity.token, packages)
-                            }
-                        }
+                        // 上传方式由用户在弹窗里明确选择：0 = 新建一条（同机型/同版本允许多套），
+                        // >0 = 原地更新选中的那条（票数与评论保留）。不再自动合并或删除旧方案。
+                        val submitTo = targetPlanId
                         val id = repo.submit(
                             profile = target,
                             title = title,
@@ -1228,7 +1211,39 @@ fun SafetyRulesScreen(
                         )
                         uploading = false
                         upload = null
+                        var written: CommunityPlan? = null
                         if (id != null) {
+                            // 先本机落一条（立即显示，不等网络刷新）：旧列表里可能有缓存或
+                            // 边缘返回的旧快照，这一次写入的结果必须当场出现在「我的方案」里。
+                            val nowIso = Clock.System.now().toString()
+                            val existing = plans.firstOrNull { it.id == id }
+                                ?: request.existingPlans.firstOrNull { it.id == id }
+                                ?: request.existingPlans.firstOrNull { it.id == submitTo }
+                            val local = CommunityPlan(
+                                id = id,
+                                title = title,
+                                note = note,
+                                packages = packages,
+                                votes = existing?.votes ?: 0,
+                                comments = existing?.comments ?: 0,
+                                createdAt = existing?.createdAt ?: nowIso,
+                                rebootedAt = nowIso,
+                                owner = owner,
+                                isTest = false,
+                                uploader = existing?.uploader.orEmpty(),
+                                brand = target.brand,
+                                model = target.model,
+                                marketName = target.marketName,
+                                rom = target.rom,
+                                romVersion = target.romVersion,
+                                romBuild = target.romBuild,
+                                sdk = target.sdk,
+                                myVote = existing?.myVote,
+                            )
+                            written = local
+                            plans = (listOf(local) + plans.filterNot { it.id == id }).withoutDuplicates()
+                            persistPlans(plans)
+                            invalidateOwnerPlanCaches(owner)
                             notice = Notice(getString(Res.string.plan_upload_ok_detail))
                             // 结果用 toast 讲，再响一声——顶部那行小字太容易漏看。
                             platform.showMessage(getString(Res.string.plan_upload_ok))
@@ -1259,8 +1274,16 @@ fun SafetyRulesScreen(
                             // 否则刚传完一刷就少掉别的版本那几条。
                             val refreshed = repo.plansForOwnModel(target)?.withoutDuplicates()
                             if (refreshed != null) {
-                                plans = refreshed
-                                if (refreshed.isNotEmpty()) persistPlans(refreshed)
+                                val local = written
+                                // 刷新结果里已经有这条就用服务端那一行（作者名、票数、评论、myVote 都更新）；
+                                // 只有刷新结果没带上它（旧缓存 / 边缘还没反映）时才用本机刚拼的那条兜底。
+                                val next = if (local != null && refreshed.none { it.id == local.id }) {
+                                    (listOf(local) + refreshed).withoutDuplicates()
+                                } else {
+                                    refreshed
+                                }
+                                plans = next
+                                if (next.isNotEmpty()) persistPlans(next)
                             }
                         } else {
                             // 只写设置：列表清空与"加载中"由 `LaunchedEffect(planScope)` 负责。

@@ -117,14 +117,11 @@ class PlanCache(private val storage: AppBlobStorage) {
 }
 
 /**
- * Drops plans that say the same thing twice: the same uploader and the same package set.
- *
- * Uploading twice (retrying after a load that looked empty) used to leave two identical rows in
- * the list, because the backend stores every submit as a new plan.
+ * Drops repeated rows with the same plan id (e.g. the same id served from both a cached page and
+ * the Json source). 不再按「同一上传者 + 同一包集合」去重：现在同一机型 / 系统版本允许保留多套
+ * 方案，两个 id 各自不同、包集合恰好相同的方案都是用户明确保存的，不能被列表私自隐藏。
  */
 fun List<CommunityPlan>.withoutDuplicates(): List<CommunityPlan> {
-    val seen = mutableSetOf<String>()
-    return filter { plan ->
-        seen.add(plan.owner + "#" + plan.packages.sorted().joinToString(","))
-    }
+    val seen = mutableSetOf<Long>()
+    return filter { seen.add(it.id) }
 }

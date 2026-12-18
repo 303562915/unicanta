@@ -1069,3 +1069,36 @@ describe("stale fallback when D1 is unreadable", () => {
   });
 });
 
+describe("credentialed reads never reuse the shared colo cache", () => {
+  it("bypasses a cached anonymous response and is itself private/no-store", async () => {
+    const store = new Map();
+    globalThis.caches = {
+      default: {
+        async match(req) { return store.get(String(req.url)) ?? undefined; },
+        async put(req, res) { store.set(String(req.url), res); },
+      },
+    };
+    try {
+      // 先以匿名身份把这份列表缓存起来（上传 / 改之前的旧内容）。
+      const anonymous = await request("/api/v1/plans?limit=2", "GET", new FakeD1());
+      expect(anonymous.status).toBe(200);
+      expect(anonymous.headers.get("Cache-Control")).toMatch(/^public/);
+
+      // 带凭据的读：哪怕 token 没认出来（此处的 env 没有身份密钥），也必须绕过公共缓存、
+      // 并且这份响应不能被写回公共缓存。
+      const db = new FakeD1();
+      const credentialed = await worker.fetch(
+        new Request("https://edge.test/api/v1/plans?limit=2", {
+          headers: { Authorization: "Bearer probe-token" },
+        }),
+        { DB: db },
+      );
+      expect(credentialed.status).toBe(200);
+      expect(credentialed.headers.get("Cache-Control")).toBe("private, no-store");
+      expect(db.calls.some((call) => call.sql.includes("snapshot_metadata"))).toBe(true);
+    } finally {
+      delete globalThis.caches;
+    }
+  });
+});
+
