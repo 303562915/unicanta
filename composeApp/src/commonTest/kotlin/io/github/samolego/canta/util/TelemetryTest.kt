@@ -175,7 +175,7 @@ class TelemetryTest {
     }
 
     @Test
-    fun scoreParsingFailureDoesNotQuerySupabase() = runTest {
+    fun scoreParsingFailureDoesNotQuerySupabase() = runBlocking {
         val paths = mutableListOf<String>()
         val engine = MockEngine { request ->
             paths += request.url.encodedPath
@@ -238,7 +238,7 @@ class TelemetryTest {
     }
 
     @Test
-    fun scoresParse() = runTest {
+    fun scoresParse() = runBlocking {
         val engine = MockEngine {
             respond(
                 """[{"pkg":"a.b","uninstalls":12,"small_batch":false,"verdict":"safe","updated_at":"x"},
@@ -258,7 +258,7 @@ class TelemetryTest {
 
     /** Global scores use Cloudflare; ROM-family and version scores use the static snapshot. */
     @Test
-    fun scoresComeFromEdgeAndSnapshotWithoutSupabase() = runTest {
+    fun scoresComeFromEdgeAndSnapshotWithoutSupabase() = runBlocking {
         val paths = mutableListOf<String>()
         val engine = MockEngine { request ->
             paths += request.url.encodedPath
@@ -319,7 +319,7 @@ class TelemetryTest {
      * 快照读到了、但没有这个设备那条版本 → 保留家族结果，不用它顶替版本结果，也不问 Supabase。
      */
     @Test
-    fun snapshotWithoutThisVersionDoesNotQuerySupabase() = runTest {
+    fun snapshotWithoutThisVersionDoesNotQuerySupabase() = runBlocking {
         val paths = mutableListOf<String>()
         val engine = MockEngine { request ->
             paths += request.url.encodedPath
@@ -349,7 +349,7 @@ class TelemetryTest {
      * 快照还没发布（404 / 空文件）→ 没有评分结果，也不请求 Supabase。
      */
     @Test
-    fun missingSnapshotDoesNotQuerySupabase() = runTest {
+    fun missingSnapshotDoesNotQuerySupabase() = runBlocking {
         val paths = mutableListOf<String>()
         val engine = MockEngine { request ->
             paths += request.url.encodedPath
