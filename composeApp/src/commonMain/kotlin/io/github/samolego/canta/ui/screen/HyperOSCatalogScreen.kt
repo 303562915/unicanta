@@ -47,15 +47,19 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.data.cache.ScreenCache
 import io.github.samolego.canta.data.community.HyperOSCatalogStore
 import io.github.samolego.canta.data.community.HyperOSDevice
 import io.github.samolego.canta.data.community.HyperOSRelease
 import io.github.samolego.canta.data.community.HyperOSEmailSubscription
+import io.github.samolego.canta.data.community.PlanRepository
+import io.github.samolego.canta.ui.component.AvatarLoader
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.hyperos_device_k100
 import io.github.samolego.canta.generated.resources.hyperos_device_k100pro
@@ -72,6 +76,7 @@ import io.github.samolego.canta.generated.resources.hyperos_catalog_title
 import io.github.samolego.canta.generated.resources.hyperos_catalog_week
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -88,6 +93,7 @@ private const val HYPEROS_NOTICES_TAB = 3
 @Composable
 fun HyperOSCatalogScreen(
     store: HyperOSCatalogStore,
+    repository: PlanRepository,
     onNavigateBack: () -> Unit,
     key: Any? = null,
 ) {
@@ -183,7 +189,7 @@ fun HyperOSCatalogScreen(
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             when {
-                selectedDevice != null -> HyperOSDeviceDetail(device = selectedDevice!!, latest = latestReleaseByCodename[selectedDevice!!.codename], onBack = { selectedDevice = null })
+                selectedDevice != null -> HyperOSDeviceDetail(device = selectedDevice!!, latest = latestReleaseByCodename[selectedDevice!!.codename], repository = repository, onBack = { selectedDevice = null })
                 selectedRelease != null -> HyperOSReleaseDetail(release = selectedRelease!!, onBack = { selectedRelease = null })
                 pageMode == "机型" -> DeviceCatalog(
                     devices = visibleDevices,
@@ -198,6 +204,7 @@ fun HyperOSCatalogScreen(
                         ScreenCache.put(HYPEROS_FAVORITES_KEY, favoriteCodenames)
                     },
                     onOpenDetail = { selectedDevice = it },
+                    repository = repository,
                     loading = loading && !loaded,
                 )
                 "讨论" -> EmptyCatalogMessage("暂无讨论内容")
@@ -292,6 +299,7 @@ private fun DeviceCatalog(
     favoriteCodenames: Set<String>,
     onFavoriteToggle: (String) -> Unit,
     onOpenDetail: (HyperOSDevice) -> Unit,
+    repository: PlanRepository,
     loading: Boolean,
 ) {
     Column(Modifier.fillMaxSize()) {
@@ -305,7 +313,7 @@ private fun DeviceCatalog(
             LazyColumn(modifier = Modifier.fillMaxSize()) {
                 items(devices, key = { "device-${it.codename}" }) { device ->
                     val latest = latestReleaseByCodename[device.codename]
-                    DeviceRow(device = device, latestRelease = latest, favorite = device.codename in favoriteCodenames, onFavoriteToggle = { onFavoriteToggle(device.codename) }, onOpenDetail = { onOpenDetail(device) })
+                    DeviceRow(device = device, latestRelease = latest, favorite = device.codename in favoriteCodenames, repository = repository, onFavoriteToggle = { onFavoriteToggle(device.codename) }, onOpenDetail = { onOpenDetail(device) })
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
                 }
             }
@@ -314,13 +322,13 @@ private fun DeviceCatalog(
 }
 
 @Composable
-private fun DeviceRow(device: HyperOSDevice, latestRelease: HyperOSRelease?, favorite: Boolean, onFavoriteToggle: () -> Unit, onOpenDetail: () -> Unit = {}) {
+private fun DeviceRow(device: HyperOSDevice, latestRelease: HyperOSRelease?, favorite: Boolean, repository: PlanRepository, onFavoriteToggle: () -> Unit, onOpenDetail: () -> Unit = {}) {
     Row(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).clickable(onClick = onOpenDetail).padding(horizontal = 14.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        DeviceArtwork(device = device)
+        DeviceArtwork(device.deviceName, repository, width = 60.dp, height = 80.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(device.deviceName, style = MaterialTheme.typography.titleMedium, maxLines = 1, modifier = Modifier.weight(1f))
@@ -339,7 +347,7 @@ private fun DeviceRow(device: HyperOSDevice, latestRelease: HyperOSRelease?, fav
 }
 
 @Composable
-private fun HyperOSDeviceDetail(device: HyperOSDevice, latest: HyperOSRelease?, onBack: () -> Unit) {
+private fun HyperOSDeviceDetail(device: HyperOSDevice, latest: HyperOSRelease?, repository: PlanRepository, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("‹", Modifier.clickable(onClick = onBack).padding(horizontal = 8.dp), style = MaterialTheme.typography.headlineMedium)
@@ -348,7 +356,7 @@ private fun HyperOSDeviceDetail(device: HyperOSDevice, latest: HyperOSRelease?, 
         LazyColumn(Modifier.fillMaxSize()) {
             item {
                 Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primary).padding(20.dp), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    DeviceArtwork(device)
+                    DeviceArtwork(device.deviceName, repository, width = 96.dp, height = 128.dp)
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(device.deviceName, style = MaterialTheme.typography.headlineSmall, color = Color.White)
                         Text("${device.brand} · ${device.codename}", style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.85f))
@@ -408,32 +416,50 @@ private fun DetailLine(title: String, value: String) {
 }
 
 @Composable
-private fun DeviceArtwork(device: HyperOSDevice) {
-    val name = device.deviceName.lowercase()
-    val image = when {
+private fun DeviceArtwork(deviceName: String, repository: PlanRepository, width: Dp = 82.dp, height: Dp = 108.dp) {
+    val localImage = localDeviceImage(deviceName)
+    var remotePhoto by remember(deviceName) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(deviceName, localImage) {
+        if (localImage == null) {
+            val url = repository.deviceImageByName(deviceName)?.image?.takeIf { it.isNotBlank() }
+            remotePhoto = url?.let { AvatarLoader.load(it) }
+        }
+    }
+    val shape = RoundedCornerShape(12.dp)
+    val photoModifier = Modifier.size(width = width, height = height)
+    when {
+        localImage != null -> Image(
+            painter = painterResource(localImage),
+            contentDescription = deviceName,
+            modifier = photoModifier.clip(shape),
+            contentScale = ContentScale.Crop,
+        )
+        remotePhoto != null -> Image(
+            bitmap = remotePhoto!!,
+            contentDescription = deviceName,
+            modifier = photoModifier.clip(shape),
+            contentScale = ContentScale.Fit,
+        )
+        else -> Box(
+            photoModifier.background(MaterialTheme.colorScheme.surfaceVariant, shape)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(deviceName.take(2), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** 用户截图里裁出的 5 张 Redmi K 系列渲染图；其余机型走 device_images.json。 */
+private fun localDeviceImage(deviceName: String): DrawableResource? {
+    val name = deviceName.lowercase()
+    return when {
         "k100 pro max" in name -> Res.drawable.hyperos_device_k100promax
         "k100 pro" in name -> Res.drawable.hyperos_device_k100pro
         "k100" in name -> Res.drawable.hyperos_device_k100
         "k90 max" in name -> Res.drawable.hyperos_device_k90max
         "k90" in name -> Res.drawable.hyperos_device_k90ultra
         else -> null
-    }
-    val shape = RoundedCornerShape(12.dp)
-    if (image != null) {
-        Image(
-            painter = painterResource(image),
-            contentDescription = device.deviceName,
-            modifier = Modifier.size(width = 82.dp, height = 108.dp).clip(shape),
-            contentScale = ContentScale.Crop,
-        )
-    } else {
-        Box(
-            Modifier.size(width = 82.dp, height = 108.dp).background(MaterialTheme.colorScheme.surfaceVariant, shape)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(device.deviceName.take(2), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
     }
 }
 

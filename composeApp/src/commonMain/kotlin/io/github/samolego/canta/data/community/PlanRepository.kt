@@ -60,6 +60,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -329,11 +330,16 @@ const val GITHUB_DEVICE_IMAGES_URL =
 @Serializable
 data class DeviceImage(
     val model: String,
+    @SerialName("market_name")
     val marketName: String = "",
+    /** `device_images.json` 里归一化后的别名（多为中文营销名）。 */
+    @SerialName("matched_alias")
+    val matchedAlias: String = "",
     /**
      * 酷安原始 https 图。`image.coolapk.com` 的 https 对 png/jpg 会被腾讯 EdgeOne 拦成 567 错误页
      * （webp 不受影响），所以客户端实际加载走 [image]，这里只留作溯源。
      */
+    @SerialName("coolapk_logo")
     val coolapkLogo: String = "",
     /** 图床直链（`unicanta/机型/<model>.<ext>`），客户端实际加载的图。 */
     val image: String = "",
@@ -1157,23 +1163,50 @@ class PlanRepository(
     suspend fun deviceImage(model: String): DeviceImage? {
         val key = model.trim().lowercase()
         if (key.isBlank()) return null
+        return deviceImages()?.get(key)
+    }
+
+    /**
+     * 按营销名查机型图：`device_images.json` 按零售编号存，HyperOS 目录只有设备名
+     * （`小米 13`、`REDMI K90 Pro Max`、多别名用 `/` 分隔）。归一化后在 `model` /
+     * `market_name` / `matched_alias` 上比较，查不到返回 null。
+     */
+    suspend fun deviceImageByName(name: String): DeviceImage? {
+        val wanted = name.split('/', '|')
+            .map { normalizeDeviceImageName(it) }
+            .filter { it.isNotBlank() }
+            .toSet()
+        if (wanted.isEmpty()) return null
+        return deviceImages()?.values?.firstOrNull { image ->
+            listOf(image.model, image.marketName, image.matchedAlias).any { value ->
+                val key = normalizeDeviceImageName(value)
+                key.isNotBlank() && key in wanted
+            }
+        }
+    }
+
+    private fun normalizeDeviceImageName(value: String): String = buildString {
+        value.lowercase().forEach { ch -> if (ch.isLetterOrDigit()) append(ch) }
+    }
+
+    /** 读一次清单并在内存里保留（图床 → Pages → raw，失败退避）。 */
+    private suspend fun deviceImages(): Map<String, DeviceImage>? {
         deviceImagesCache?.let {
-            if (currentTimeMillis() - deviceImagesCachedAt < SNAPSHOT_CACHE_TTL_MS) return it[key]
+            if (currentTimeMillis() - deviceImagesCachedAt < SNAPSHOT_CACHE_TTL_MS) return it
         }
         return deviceImagesLock.withLock {
             deviceImagesCache?.let {
-                if (currentTimeMillis() - deviceImagesCachedAt < SNAPSHOT_CACHE_TTL_MS) return@withLock it[key]
+                if (currentTimeMillis() - deviceImagesCachedAt < SNAPSHOT_CACHE_TTL_MS) return@withLock it
             }
             // 刚失败过就别再去网上试（退避窗口内退回上一份缓存，没有就是 null）。
             if (deviceImagesFailedAt != 0L && currentTimeMillis() - deviceImagesFailedAt < SNAPSHOT_RETRY_BACKOFF_MS) {
-                return@withLock deviceImagesCache?.get(key)
+                return@withLock deviceImagesCache
             }
             val sources = listOf(
                 Triple(BED_DEVICE_IMAGES_URL, SNAPSHOT_BED_TIMEOUT_MS, "图床"),
                 Triple(PAGES_DEVICE_IMAGES_URL, SNAPSHOT_TIMEOUT_MS, "Pages"),
                 Triple(GITHUB_DEVICE_IMAGES_URL, SNAPSHOT_TIMEOUT_MS, "GitHub raw"),
             )
-            var map: Map<String, DeviceImage>? = null
             for ((url, timeoutMs, route) in sources) {
                 if (url.isBlank()) continue
                 val text = try {
@@ -1190,15 +1223,15 @@ class PlanRepository(
                 val images = runCatching { json.decodeFromString<DeviceImagesPayload>(text) }
                     .getOrNull()?.images.orEmpty()
                 if (images.isEmpty()) continue
-                map = images.associateBy { it.model.trim().lowercase() }
+                val map = images.associateBy { it.model.trim().lowercase() }
                 LogUtils.i(LogUtils.ROUTE_TAG, "机型图片 · $route（${images.size} 台）")
                 deviceImagesCache = map
                 deviceImagesCachedAt = currentTimeMillis()
                 deviceImagesFailedAt = 0L
-                return@withLock map[key]
+                return@withLock map
             }
             deviceImagesFailedAt = currentTimeMillis()
-            deviceImagesCache?.get(key)
+            deviceImagesCache
         }
     }
 

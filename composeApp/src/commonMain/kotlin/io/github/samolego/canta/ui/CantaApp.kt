@@ -2476,6 +2476,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
             backPreviewComposable(route = Screen.HyperOSCatalog.route) {
                 HyperOSCatalogScreen(
                     store = hyperOSCatalogStore,
+                    repository = communityRepository,
                     onNavigateBack = { navController.navigateUp() },
                 )
             }
