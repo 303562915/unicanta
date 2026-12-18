@@ -3,6 +3,7 @@ package io.github.samolego.canta.ui.screen
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -100,8 +101,9 @@ import io.github.samolego.canta.generated.resources.inter_err_network
 import io.github.samolego.canta.generated.resources.inter_err_reason
 import io.github.samolego.canta.generated.resources.inter_follow_back
 import io.github.samolego.canta.generated.resources.inter_followed
-import io.github.samolego.canta.generated.resources.inter_followed_day
+import io.github.samolego.canta.generated.resources.inter_followed_date
 import io.github.samolego.canta.generated.resources.inter_followed_recent
+import io.github.samolego.canta.generated.resources.inter_mutual
 import io.github.samolego.canta.generated.resources.inter_hint
 import io.github.samolego.canta.generated.resources.inter_kind_generic
 import io.github.samolego.canta.generated.resources.inter_kind_heart
@@ -225,6 +227,7 @@ fun InteractionsScreen(
     /** 这台设备签评论用的名字：只是「我的评论」那一行的头像首字。 */
     author: String = "",
     seenAt: String = "",
+    unreadCount: Int = 0,
     /**
      * 这一趟看到了什么：最新的一条评论 id，和四条已读位置编码后的字符串
      * （[io.github.samolego.canta.data.community.InboxCursors.encode]）。
@@ -357,19 +360,38 @@ fun InteractionsScreen(
         // 有缓存的那一趟不点 loading：上一次画出来的内容还在屏幕上，转圈会把它盖住。
         if (cached == null) loading = true
         loadError = null
-        val freshInbox = repository.inboxPage(owner, token, offset = 0, perSource = INTERACTION_PER_SOURCE)
+        var freshInbox = repository.inboxPage(owner, token, offset = 0, perSource = INTERACTION_PER_SOURCE)
         // 两次调用共用一个 `lastError` / `lastFailureWasNetwork`，所以页这一句的成败**当场**记下来：
         // 计数那一句成功会把两个字段都清掉，等两次都跑完再看，一次失败的取页就被当成了"后端回了空页"。
         // 网络那一种失败只置 `lastFailureWasNetwork`（`lastError` 是 null），所以两个字段都要看。
         val pageFailed = repository.lastError != null || repository.lastFailureWasNetwork
         val pageError = repository.lastError
         val freshSummary = repository.inboxSummary(owner, token, seenAt) ?: InboxSummary.EMPTY
+        if (!pageFailed && freshSummary.total > 0) {
+            // 边缘投影可能落后于摘要；有未读时并查 Supabase RPC 并按时间重排，
+            // 避免最新一条被旧页盖住或合并后沉到底部。
+            val rpcInbox = repository.inboxPage(
+                owner,
+                token,
+                offset = 0,
+                perSource = INTERACTION_PER_SOURCE,
+                forceRpc = true,
+            )
+            if (rpcInbox.items.isNotEmpty()) {
+                freshInbox = Page(
+                    items = (freshInbox.items + rpcInbox.items)
+                        .distinctBy { "${it.kind}-${it.id}-${it.createdAt}" }
+                        .sortedByDescending { it.createdAt },
+                    hasMore = freshInbox.hasMore || rpcInbox.hasMore,
+                )
+            }
+        }
         // 后端没这个函数、或者手机没连上，都不能读成「没人理你」：把原因摆出来。
         //
         // 而且失败时**不覆盖**屏幕上那一份：`inboxPage` 拉挂了给的也是空页，照着它画就等于因为
         // 一次断网把刚才还在的消息清空，人还得再进一次页面才可能看到它们回来。
         val failure = when {
-            !pageFailed -> repository.lastError
+            !pageFailed -> pageError
             pageError != null -> pageError
             else -> networkError
         }
@@ -433,24 +455,36 @@ fun InteractionsScreen(
     //
     // 页面本来就是空的（列表里一条都没画）而计数说还有新的：那就是这一页没有任何可看的东西，
     // 把四栏一起推到当前最新位置，别让一个永远点不出内容的红点挂着。
-    LaunchedEffect(section, messages, inbox, summary, freshLoaded) {
+    LaunchedEffect(section, messages, inbox, summary, freshLoaded, seenAt) {
         if (!freshLoaded ||
             section != InteractionSection.MESSAGES ||
             messages == InteractionMessages.MINE
         ) {
             return@LaunchedEffect
         }
-        if (inbox.items.isEmpty() && summary.total <= 0) return@LaunchedEffect
-        var cursors = InboxCursors.decode(summary.checkedAt)
-        inbox.items.newestPerKind().forEach { (kind, at) -> cursors = cursors.with(kind, at) }
-        if (inbox.items.isEmpty()) {
-            val newest = cursors.latest
-            if (newest.isNotEmpty()) cursors = InboxCursors.of(newest)
+        val filter = messages.filter ?: return@LaunchedEffect
+        val visibleRows = inbox.items.matching(filter)
+        val checked = InboxCursors.decode(summary.checkedAt)
+        val before = InboxCursors.decode(seenAt)
+        val served = visibleRows.newestPerKind()
+        var cursors = before
+        filter.kinds().forEach { kind ->
+            val unread = when (kind) {
+                InboxKind.REPLY -> summary.replies
+                InboxKind.PLAN_COMMENT -> summary.planComments
+                InboxKind.COMMENT_HEART -> summary.commentHearts
+                InboxKind.PLAN_HEART -> summary.planHearts
+            }
+            val seenThrough = served[kind].orEmpty().ifBlank {
+                if (unread == 0) checked[kind] else ""
+            }
+            if (seenThrough.isNotEmpty()) cursors = cursors.with(kind, seenThrough)
         }
-        onInboxSeen(
-            maxOf(newestInboxCommentId(inbox.items), summary.newestCommentId),
-            cursors.encode(),
-        )
+        if (cursors == before) return@LaunchedEffect
+        val newestComment = if (filter == InboxFilter.HEART) 0L else {
+            maxOf(newestInboxCommentId(visibleRows), summary.newestCommentId)
+        }
+        onInboxSeen(newestComment, cursors.encode())
     }
 
     // 关注列表：每次切到这一栏都重新问一次，别人刚关注你那一眼就该在。
@@ -622,7 +656,11 @@ fun InteractionsScreen(
                 section = section,
                 messages = messages,
                 mineCount = if (mineLoaded) mine.items.size else null,
-                onSelectMessages = { messages = it },
+                unreadCount = unreadCount,
+                onSelectMessages = {
+                    messages = it
+                    section = InteractionSection.MESSAGES
+                },
                 onToggleSection = {
                     section = if (section == InteractionSection.MESSAGES) {
                         InteractionSection.FOLLOWERS
@@ -676,6 +714,7 @@ fun InteractionsScreen(
                                 FollowerRow(
                                     person = person,
                                     busy = followBusy == person.id,
+                                    onOpenProfile = { if (person.id.isNotEmpty()) onOpenProfile(person.id) },
                                     onToggleFollow = { toggleFollow(person) },
                                 )
                             }
@@ -805,6 +844,7 @@ private fun InteractionsTopBar(
     section: InteractionSection,
     messages: InteractionMessages,
     mineCount: Int?,
+    unreadCount: Int,
     onSelectMessages: (InteractionMessages) -> Unit,
     onToggleSection: () -> Unit,
     onNavigateBack: () -> Unit,
@@ -812,25 +852,21 @@ private fun InteractionsTopBar(
     val colors = MaterialTheme.colorScheme
     var expanded by remember { mutableStateOf(false) }
     val inMessages = section != InteractionSection.FOLLOWERS
-    // 左边那一栏的名字：消息段是选中的分类，关注段就是「新关注我的」。
-    val title = if (inMessages) stringResource(messages.labelRes) else FOLLOWERS_LABEL
-    // 紧挨着的另一个入口。
-    val other = if (inMessages) FOLLOWERS_LABEL else stringResource(Res.string.inter_tab_all)
+    val messagesTitle = stringResource(Res.string.inter_tab_all)
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.statusBars),
     ) {
-        // 参考图的排法是「返回（最左）· 标题（整条顶栏的正中，带下拉）· 另一栏（最右）」。
-        // 不是把标题和另一栏拼成一对再居中（那样标题偏左、另一栏跑到中间），也不是两头各贴一个边
-        // （那样标题紧挨着返回箭头，中间空一大片）——标题按整条栏居中，另一栏才真正靠右。
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(FlTopBarHeight),
         ) {
-            // 左：返回
-            Box(modifier = Modifier.align(Alignment.CenterStart).padding(start = 6.dp)) {
+            Row(
+                modifier = Modifier.align(Alignment.CenterStart).padding(start = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 FlBarButton(
                     glyph = FlGlyphs.chevronBack,
                     contentDescription = stringResource(Res.string.inter_back),
@@ -838,36 +874,52 @@ private fun InteractionsTopBar(
                     iconSize = 20.dp,
                     filled = false,
                 )
+                if (unreadCount > 0) {
+                    Box(
+                        modifier = Modifier
+                            .padding(start = 2.dp)
+                            .size(20.dp)
+                            .clip(CircleShape)
+                            .background(colors.surfaceContainerHighest),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = if (unreadCount > 99) "99+" else unreadCount.toString(),
+                            fontSize = 10.sp,
+                            color = colors.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                    }
+                }
             }
-            // 中：标题 + 分类菜单的锚点，落在屏幕正中
-            Box(modifier = Modifier.align(Alignment.Center)) {
+            Row(
+                modifier = Modifier.align(Alignment.Center),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box {
                     Row(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .then(
-                                if (inMessages) Modifier.clickable { expanded = true } else Modifier,
-                            )
-                            .padding(horizontal = 4.dp, vertical = 3.dp),
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable {
+                                if (inMessages) expanded = true else onToggleSection()
+                            }
+                            .padding(horizontal = 4.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = title,
-                            style = FlText.headline,
-                            color = colors.onSurface,
+                            text = messagesTitle,
+                            style = if (inMessages) FlText.headline else FlText.subheadline,
+                            color = if (inMessages) colors.onSurface else colors.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            // 下划线画在标题自己的 bounds 上，宽度跟着字走，而不是跟着整条栏。
-                            modifier = Modifier.titleUnderline(colors.primary),
+                            modifier = if (inMessages) Modifier.titleUnderline(colors.primary) else Modifier,
                         )
-                        // 关注那一栏没有分类，就不画箭头，免得点上去以为还有菜单。
-                        if (inMessages) {
-                            Spacer(Modifier.width(3.dp))
-                            FlGlyphIcon(
-                                glyph = FlGlyphs.chevronDown,
-                                size = 13.dp,
-                                tint = colors.onSurfaceVariant,
-                            )
-                        }
+                        Spacer(Modifier.width(3.dp))
+                        FlGlyphIcon(
+                            glyph = FlGlyphs.chevronDown,
+                            size = 13.dp,
+                            tint = colors.onSurfaceVariant,
+                        )
                     }
                     DropdownMenu(
                         expanded = expanded,
@@ -877,12 +929,6 @@ private fun InteractionsTopBar(
                         InteractionMessages.entries.forEach { option ->
                             val selected = option == messages
                             val tint = if (selected) colors.primary else colors.onSurfaceVariant
-                            // 选中项的勾：自己画在 trailingIcon 里，没选中就什么都不放。
-                            val trailing: (@Composable () -> Unit)? = if (selected) {
-                                { FlGlyphIcon(glyph = FlGlyphs.check, size = 14.dp, tint = tint) }
-                            } else {
-                                null
-                            }
                             DropdownMenuItem(
                                 text = {
                                     Text(
@@ -901,7 +947,6 @@ private fun InteractionsTopBar(
                                     onSelectMessages(option)
                                 },
                                 leadingIcon = {
-                                    // 只有「赞与收藏」用 Material 的心形，FlGlyph 里没有真·心形图标。
                                     if (option == InteractionMessages.HEART) {
                                         Icon(
                                             imageVector = Icons.Default.Favorite,
@@ -913,26 +958,29 @@ private fun InteractionsTopBar(
                                         FlGlyphIcon(glyph = menuGlyphOf(option), size = 16.dp, tint = tint)
                                     }
                                 },
-                                trailingIcon = trailing,
+                                trailingIcon = if (selected) {
+                                    { FlGlyphIcon(glyph = FlGlyphs.check, size = 14.dp, tint = tint) }
+                                } else {
+                                    null
+                                },
                             )
                         }
                     }
                 }
-            // 右：另一栏。靠右，但和标题一样各留一段边距，不贴屏幕边缘。
-            Box(modifier = Modifier.align(Alignment.CenterEnd).padding(end = 16.dp)) {
+                Spacer(Modifier.width(12.dp))
                 Text(
-                    text = other,
-                    style = FlText.subheadline,
-                    color = colors.onSurfaceVariant,
+                    text = FOLLOWERS_LABEL,
+                    style = if (inMessages) FlText.subheadline else FlText.headline,
+                    color = if (inMessages) colors.onSurfaceVariant else colors.onSurface,
                     maxLines = 1,
                     modifier = Modifier
                         .clip(RoundedCornerShape(percent = 50))
                         .clickable(onClick = onToggleSection)
-                        .padding(horizontal = 6.dp, vertical = 6.dp),
+                        .padding(horizontal = 4.dp, vertical = 5.dp)
+                        .then(if (!inMessages) Modifier.titleUnderline(colors.primary) else Modifier),
                 )
             }
         }
-        // 顶栏下面那条发丝线：参考图里标题区和列表之间有一条线，列表从线下开始。
         HorizontalDivider(
             thickness = 0.5.dp,
             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
@@ -1195,50 +1243,81 @@ private fun InteractionPill(
     }
 }
 
-/** 谁刚关注了我：头像、名字、时间（有就原样，没有就说「最近」），右边是回关 / 已关注。 */
+/** 谁刚关注了我：头像、名字与关注日期；右侧回关按钮贴近抖音列表样式。 */
 @Composable
-private fun FollowerRow(person: SocialPerson, busy: Boolean, onToggleFollow: () -> Unit) {
+private fun FollowerRow(
+    person: SocialPerson,
+    busy: Boolean,
+    onOpenProfile: () -> Unit,
+    onToggleFollow: () -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
-    // 和消息那一栏同一套：通栏一行 + 发丝线，不做卡片。
+    val dayKey = BeijingTime.dayKey(person.since)
+    val followedText = if (dayKey.isBlank()) {
+        stringResource(Res.string.inter_followed_recent)
+    } else {
+        val month = dayKey.substring(5, 7).toIntOrNull() ?: 0
+        val day = dayKey.substring(8, 10).toIntOrNull() ?: 0
+        if (month == 0 || day == 0) {
+            stringResource(Res.string.inter_followed_recent)
+        } else {
+            stringResource(Res.string.inter_followed_date, month, day)
+        }
+    }
     Column(modifier = Modifier.fillMaxWidth().background(colors.surface)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .clickable(onClick = onOpenProfile)
+                .padding(horizontal = 16.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-        InteractionAvatar(name = person.label, owner = person.id, size = 40.dp)
-        Spacer(Modifier.width(10.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = person.label,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = colors.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            InteractionAvatar(
+                name = person.label,
+                owner = person.id,
+                size = 48.dp,
             )
-            Text(
-                text = if (person.since.isBlank()) {
-                    stringResource(Res.string.inter_followed_recent)
-                } else {
-                    // 后端给的是 `2026-11-22T13:09:33.5Z`：只留日期，整串贴上去读不懂也太长。
-                    // 日期按**北京时间**：`2026-11-22T13:09:33.5Z` 在 UTC 里是 22 号，在北京也是 22 号；
-                    // 但凌晨那几个小时会跨天，所以按北京日期取，而不是切 UTC 串的前 10 个字符。
-                    val day = BeijingTime.dayKey(person.since).ifEmpty { person.since.substringBefore('T') }
-                    stringResource(Res.string.inter_followed_day, day)
-                },
-                fontSize = 10.sp,
-                color = colors.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 2.dp),
-            )
-        }
-        Spacer(Modifier.width(8.dp))
-        InteractionFollowButton(followed = person.iFollow, enabled = !busy, onClick = onToggleFollow)
-        Spacer(Modifier.width(2.dp))
-        FlGlyphIcon(glyph = FlGlyphs.chevronForward, size = 13.dp, tint = colors.outline)
+            Spacer(Modifier.width(12.dp))
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = person.label,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (person.iFollow && person.followsMe) {
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            text = stringResource(Res.string.inter_mutual),
+                            fontSize = 9.sp,
+                            color = colors.onSurfaceVariant,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(colors.surfaceContainerHighest)
+                                .padding(horizontal = 5.dp, vertical = 2.dp),
+                            maxLines = 1,
+                        )
+                    }
+                }
+                Text(
+                    text = followedText,
+                    fontSize = 11.sp,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+            InteractionFollowButton(followed = person.iFollow, enabled = !busy, onClick = onToggleFollow)
+            Spacer(Modifier.width(14.dp))
+            FlGlyphIcon(glyph = FlGlyphs.chevronForward, size = 16.dp, tint = colors.outline)
         }
         InteractionDivider()
     }
@@ -1250,10 +1329,11 @@ private fun InteractionFollowButton(followed: Boolean, enabled: Boolean, onClick
     val colors = MaterialTheme.colorScheme
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(percent = 50))
+            .clip(RoundedCornerShape(5.dp))
             .background(if (followed) colors.surfaceContainerHighest else UnreadRed)
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 5.dp),
+            .width(76.dp)
+            .height(28.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(

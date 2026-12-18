@@ -1687,9 +1687,11 @@
     <string name="inter_like">赞</string>
     <string name="inter_comment_a11y">评论</string>
     <string name="inter_followed">已关注</string>
+    <string name="inter_mutual">互相关注</string>
     <string name="inter_follow_back">回关</string>
     <string name="inter_followed_recent">最近关注了你</string>
     <string name="inter_followed_day">%1$s 关注了你</string>
+    <string name="inter_followed_date">%1$d月%2$d日 关注了你</string>
     <string name="inter_kind_reply">回复了你</string>
     <string name="inter_kind_plan_comment">评论了你的方案</string>
     <string name="inter_kind_like_many">等 %1$d 人赞了你的评论</string>
@@ -1703,7 +1705,7 @@
     <string name="inter_menu_all">全部消息</string>
     <string name="inter_tab_reply">回复我的</string>
     <string name="inter_tab_plan_comment">方案评论</string>
-    <string name="inter_tab_heart">赞与收藏</string>
+    <string name="inter_tab_heart">点赞</string>
     <string name="inter_tab_mine">我的评论</string>
     <string name="up_sponsor_unavailable">这个版本还打不开赞助明细</string>
     <string name="up_sponsor_failed">没拉到赞助记录，检查网络或代理后再试</string>

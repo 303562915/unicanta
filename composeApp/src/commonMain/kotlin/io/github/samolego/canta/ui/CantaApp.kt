@@ -3086,6 +3086,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     token = interactionsIdentity.token,
                     author = interactionsName,
                     seenAt = inboxSeenAt,
+                    unreadCount = unreadReplies,
                     onInboxSeen = { newest, cursors ->
                         // The same closing of the loop the bar does: reading a row is what moves
                         // the cursor the count is taken from.
@@ -3097,9 +3098,8 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                             val moved = deps.notes.markInboxSeen(cursors)
                             deps.notes.markRepliesSeen(newest)
                             inboxSeenAt = deps.notes.inboxSeenAt.value
-                            // 四栏齐平时当场清零；没齐平（还有没露过面的消息）时不清，交给下面
-                            // 那个跟着 `inboxSeenAt` 跑一次的计数给准确数字。
-                            if (moved) unreadReplies = 0
+                            // 游标有移动时立刻重数：回复与赞等摘要共用同一个总角标，不能只清全栏读完的情形。
+                            if (moved) countTick++
                         }
                     },
                     onOpenPlanComment = { id, commentId ->

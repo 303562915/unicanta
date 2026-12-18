@@ -4553,6 +4553,7 @@ class PlanRepository(
         token: String = "",
         offset: Int = 0,
         perSource: Int = INBOX_PAGE_SIZE / 2,
+        forceRpc: Boolean = false,
     ): Page<InboxItem> {
         if (owner.isEmpty() && token.isEmpty()) return Page.EMPTY
         val body = buildJsonObject {
@@ -4572,7 +4573,7 @@ class PlanRepository(
         // 拿不到（401 / 400 / 超时 / 连不上）就是 null，下面那一行照旧是今天那句 `rpc`。
         val edgeFits = perSource in 1..INBOX_EDGE_MAX_PER_SOURCE &&
             offset in 0..INBOX_EDGE_MAX_OFFSET
-        val edgeText = if (edgeFits) {
+        val edgeText = if (edgeFits && !forceRpc) {
             edgeGet(
                 path = "/api/v1/inbox",
                 query = listOf(
