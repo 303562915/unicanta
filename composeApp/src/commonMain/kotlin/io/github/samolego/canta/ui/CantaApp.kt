@@ -1251,7 +1251,11 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     // `inboxSeenAt` 也在这里：读完互动消息、游标往前推之后要**立刻**重算一次。
     // 只挂在当前页面和那一拍上时，人从互动页退回来看到的还是读之前那个数——要等三分钟那一拍
     // 或者再切一次页才消失，这正是「点进去返回了，红点还挂着」。
-    LaunchedEffect(currentRoute, countTick, inboxSeenAt, inboxSummaryRetry) {
+    // 重新装过应用 / 刚换新 token 时 `identify()` 还在跑：`identityUserId` 从 0 变成真号的那一刻
+    // 必须再算一次。否则这一趟 `inboxSummary()` 带的 token 还没登记，边缘回 401，而 effect 的键
+    // 里没有它 —— 消息页就一直挂着「CF inbox refresh failed」直到三分钟那一拍。
+    val identityUserId by settingsViewModel.identityUserId.collectAsStateWithLifecycle()
+    LaunchedEffect(currentRoute, countTick, inboxSeenAt, inboxSummaryRetry, identityUserId) {
         // The three pages that carry the count: the app list (top bar bell), the messages page
         // (its own row and the bar entry) and the interactions list. Anywhere else the number is
         // not on screen, so counting there would be a call for nothing.
@@ -4220,4 +4224,5 @@ private fun noticeBody(
         else -> text
     }
 }
+
 
