@@ -552,7 +552,7 @@
   "pkg": "com.xiaomi.aiasst.service"
  },
  {
-  "agrees": 5,
+  "agrees": 7,
   "applied": false,
   "author": "Algernon",
   "author_id": "14979",
@@ -744,6 +744,18 @@
   "pkg": "com.google.android.projection.gearhead"
  },
  {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.android.cameraextensions \n \n名称：CameraExtensionsProxy 相机扩展代理服务（AOSP原生框架服务）\n\n✅ 作用\n \n1. 系统标准相机扩展代理，作为App和厂商相机算法库之间中间层\n​\n2. 对外暴露标准安卓相机扩展接口：夜景、HDR、人像虚化、美颜等扩展拍照能力，供第三方基于CameraX的App调用厂商相机特效\n​\n3. 只负责API转发，相机底层基础预览、普通拍照功能并不依赖这个组件\n​\n4. 无独立用户界面，后台系统服务\n \n⚠️ 风险等级：谨慎，优先保留\n \n✅ 冻结不会直接导致基础相机完全无法打开，普通拍照预览大概率还可以正常工作\n❌ 冻结后果：\n所有调用安卓标准CameraX/Camera2扩展API的应用，将无法调用夜景、人像虚化这类厂商相机特效；部分第三方相机App高级拍照功能失效\n\n✅ 精简建议\n \n✅ 如果你很少使用第三方相机App调用夜景人像特效，可以考虑观察测试；\n✅ 稳妥精简方案：直接保留不动，相机相关组件收益低，一旦出问题排查麻烦",
+  "created_at": "2026-12-19T11:37:29.968000Z",
+  "disagrees": 0,
+  "id": 1797680249968068,
+  "note": "",
+  "pkg": "com.android.cameraextensions"
+ },
+ {
   "agrees": 1,
   "applied": false,
   "author": "老虎哥",
@@ -924,7 +936,7 @@
   "pkg": "com.oplus.apprecover"
  },
  {
-  "agrees": 4,
+  "agrees": 6,
   "applied": false,
   "author": "好心人",
   "author_id": "34666828700721",

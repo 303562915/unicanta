@@ -185,6 +185,22 @@
  },
  {
   "agrees": 0,
+  "approved": false,
+  "author": "bohn-RY",
+  "author_id": "28388",
+  "created_at": "2026-12-19T14:12:19.551000Z",
+  "detail": {},
+  "disagrees": 0,
+  "id": 1797689539551019,
+  "kind": "airport",
+  "name": "追云加速",
+  "rating_count": 0,
+  "stars": null,
+  "summary": "感觉还可以，价格稍高",
+  "url": "https://click.bzdqsmmzhnszhd520.top:456/#/register?code=cwT67tfK"
+ },
+ {
+  "agrees": 0,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -667,7 +683,7 @@
   "url": "https://ikuuu.org/"
  },
  {
-  "agrees": 18,
+  "agrees": 20,
   "approved": true,
   "author": "#12767",
   "author_id": "12767",
@@ -680,7 +696,7 @@
    "speed": "",
    "traffic": ""
   },
-  "disagrees": 1,
+  "disagrees": 2,
   "id": 4,
   "kind": "airport",
   "name": "魔戒",
@@ -874,7 +890,7 @@
   "url": "https://paopao.dog/"
  },
  {
-  "agrees": 10,
+  "agrees": 12,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -887,12 +903,12 @@
    "speed": "",
    "traffic": "500GB/月"
   },
-  "disagrees": 18,
+  "disagrees": 19,
   "id": 48,
   "kind": "airport",
   "name": "一元机场",
-  "rating_count": 7,
-  "stars": 2.71,
+  "rating_count": 9,
+  "stars": 3.23,
   "summary": "",
   "url": "https://xn--4gq62f52gdss.ink/"
  },
@@ -1472,7 +1488,7 @@
   "url": "https://yes.xn--mesv7f5toqlp.xyz/register?code=n58tl0Q8"
  },
  {
-  "agrees": 17,
+  "agrees": 24,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -1492,7 +1508,7 @@
   "rating_count": 7,
   "stars": 4.29,
   "summary": "",
-  "url": "https://xn--mes358aby2apfg.com/register?code=JEq76N5S&cover=sfw"
+  "url": "https://xn--mes358aby2apfg.com/"
  },
  {
   "agrees": 0,
@@ -1692,7 +1708,7 @@
    "speed": "",
    "traffic": ""
   },
-  "disagrees": 1,
+  "disagrees": 2,
   "id": 88,
   "kind": "airport",
   "name": "飞喵云",
@@ -1702,7 +1718,7 @@
   "url": "https://feimiaoyun.xyz/"
  },
  {
-  "agrees": 14,
+  "agrees": 16,
   "approved": true,
   "author": "运营方",
   "author_id": "10003",
@@ -1794,7 +1810,7 @@
   "url": "https://ph.xn--7xv510d.xyz/"
  },
  {
-  "agrees": 2,
+  "agrees": 4,
   "approved": false,
   "author": "yyyds",
   "author_id": "24834",
@@ -1811,7 +1827,7 @@
   "id": 92,
   "kind": "airport",
   "name": "飞鸟云",
-  "rating_count": 2,
+  "rating_count": 4,
   "stars": 4,
   "summary": "15元400G流量包（不限使用时间， 流量用完为止)",
   "url": "https://asfgasv.462345.xyz/#/register?code=PHTDj2rF"
