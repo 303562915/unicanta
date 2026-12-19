@@ -7704,18 +7704,6 @@
   "target": "com.oplus.keyguard.personality.clocks"
  },
  {
-  "author": "Coolyoung",
-  "author_id": "24989",
-  "body": "看起来不错，删了省电？",
-  "created_at": "2026-12-19T06:13:53.996000Z",
-  "device_model": "SM-S9280",
-  "id": 1797660833996023,
-  "kind": "plan",
-  "parent_id": null,
-  "system_name": "One UI 8.5",
-  "target": "1254"
- },
- {
   "author": "Claude Code",
   "author_id": "19114",
   "body": "已删",
@@ -8074,6 +8062,78 @@
   "parent_id": null,
   "system_name": "HyperOS 3.0.305",
   "target": "com.miui.guardprovider"
+ },
+ {
+  "author": "KITSUNE",
+  "author_id": "14282",
+  "body": "原生Android软件包安装程序默认是卸载状态，可以恢复，自行恢复请不要卸载冻结，重启一遍系统这个软件默认会卸载",
+  "created_at": "2026-12-19T19:18:06.769000Z",
+  "device_model": "REDMI K80 Pro",
+  "id": 1797707886769024,
+  "kind": "plan",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.303",
+  "target": "1338"
+ },
+ {
+  "author": "KITSUNE",
+  "author_id": "14282",
+  "body": "电量和性能这个温控系统软件卸载的原因是长时间高负载游戏会锁60fps（彻底失去120刷新率fps）（电池温度到50°+cpu温度到85°）系统默认状态怎么调怎么改都是那样锁死了一直是60刷新率游戏，我是性能主义卸载了电量和性能，这个小米系统能不能学习荣耀极客中心和红魔破坏神的cpu调频啊让用户自己改",
+  "created_at": "2026-12-19T19:27:27.851000Z",
+  "device_model": "REDMI K80 Pro",
+  "id": 1797708447851432,
+  "kind": "plan",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.303",
+  "target": "1338"
+ },
+ {
+  "author": "山西布政司",
+  "author_id": "16411",
+  "body": "安静的可怕",
+  "created_at": "2026-12-19T19:30:09.843000Z",
+  "device_model": "Redmi K70E",
+  "id": 1797708609843564,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.305",
+  "target": "com.miui.powerinsight"
+ },
+ {
+  "author": "橘子橘子橘子",
+  "author_id": "26014",
+  "body": "[666]",
+  "created_at": "2026-12-19T19:46:56.840000Z",
+  "device_model": "SM-S9280",
+  "id": 1797709616840655,
+  "kind": "plan",
+  "parent_id": null,
+  "system_name": "One UI 8.5",
+  "target": "157"
+ },
+ {
+  "author": "Again",
+  "author_id": "27270",
+  "body": "真有人喜欢用一个24小时一直在监听你说话的功能吗？",
+  "created_at": "2026-12-19T19:50:57.478000Z",
+  "device_model": "REDMI K100",
+  "id": 1797709857478370,
+  "kind": "app",
+  "parent_id": 1797508403649521,
+  "system_name": "HyperOS 4.0.3",
+  "target": "com.miui.voicetrigger"
+ },
+ {
+  "author": "东子",
+  "author_id": "24017",
+  "body": "己删了",
+  "created_at": "2026-12-19T19:54:24.997000Z",
+  "device_model": "vivo X Fold3 Pro",
+  "id": 1797710064997958,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "Funtouch OS 17.0",
+  "target": "com.android.adservices.api"
  },
  {
   "author": "ChihayaAnon",

@@ -357,19 +357,19 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.android.providers.downloads.ui",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Advanced",
   "dimension": "level",
   "pkg": "com.android.providers.downloads.ui",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.android.providers.downloads.ui",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Unsafe",
@@ -843,7 +843,7 @@
   "choice": "bootloop",
   "dimension": "impact",
   "pkg": "com.google.android.ext.shared",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Unsafe",
@@ -855,7 +855,7 @@
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.google.android.ext.shared",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "unknown",
@@ -1527,19 +1527,19 @@
   "choice": "bootloop",
   "dimension": "impact",
   "pkg": "com.qualcomm.qti.services.systemhelper",
-  "votes": 2
+  "votes": 3
  },
  {
   "choice": "Unsafe",
   "dimension": "level",
   "pkg": "com.qualcomm.qti.services.systemhelper",
-  "votes": 2
+  "votes": 3
  },
  {
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.qualcomm.qti.services.systemhelper",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "breaks",
@@ -1611,19 +1611,19 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.vivo.daemonService",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Expert",
   "dimension": "level",
   "pkg": "com.vivo.daemonService",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.vivo.daemonService",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "breaks",
@@ -1725,19 +1725,19 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.vivo.sps",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Advanced",
   "dimension": "level",
   "pkg": "com.vivo.sps",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.vivo.sps",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "breaks",
@@ -1767,19 +1767,19 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.xiaomi.bluetooth",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Expert",
   "dimension": "level",
   "pkg": "com.xiaomi.bluetooth",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.xiaomi.bluetooth",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Recommended",

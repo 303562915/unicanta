@@ -269,7 +269,7 @@
   "url": "https://v2.nanoport.xyz/"
  },
  {
-  "agrees": 2,
+  "agrees": 4,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -1488,7 +1488,7 @@
   "url": "https://yes.xn--mesv7f5toqlp.xyz/register?code=n58tl0Q8"
  },
  {
-  "agrees": 24,
+  "agrees": 26,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -1505,13 +1505,13 @@
   "id": 8,
   "kind": "airport",
   "name": "赔钱机场",
-  "rating_count": 7,
-  "stars": 4.29,
+  "rating_count": 9,
+  "stars": 4.45,
   "summary": "",
   "url": "https://xn--mes358aby2apfg.com/"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "approved": false,
   "author": "阿方",
   "author_id": "10543",

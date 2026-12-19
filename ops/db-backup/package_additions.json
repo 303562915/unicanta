@@ -813,7 +813,7 @@
   "published": true,
   "published_at": "2026-12-19T12:25:57.167334Z",
   "removal": "Recommended",
-  "updated_at": "2026-12-19T06:40:08.802000Z"
+  "updated_at": "2026-12-19T12:25:57.167334Z"
  },
  {
   "agrees": 2,
@@ -830,7 +830,7 @@
   "published": true,
   "published_at": "2026-12-19T12:25:57.167334Z",
   "removal": "Recommended",
-  "updated_at": "2026-12-19T07:35:47.900000Z"
+  "updated_at": "2026-12-19T12:25:57.167334Z"
  },
  {
   "agrees": 2,
@@ -847,7 +847,7 @@
   "published": true,
   "published_at": "2026-12-19T12:25:57.167334Z",
   "removal": "Recommended",
-  "updated_at": "2026-12-19T07:40:33.558000Z"
+  "updated_at": "2026-12-19T12:25:57.167334Z"
  },
  {
   "agrees": 2,
@@ -864,7 +864,7 @@
   "published": true,
   "published_at": "2026-12-19T12:25:57.167334Z",
   "removal": "Recommended",
-  "updated_at": "2026-12-19T11:32:40.919000Z"
+  "updated_at": "2026-12-19T12:25:57.167334Z"
  },
  {
   "agrees": 2,
@@ -881,7 +881,7 @@
   "published": true,
   "published_at": "2026-12-19T12:25:57.167334Z",
   "removal": "Expert",
-  "updated_at": "2026-12-19T11:45:03.050000Z"
+  "updated_at": "2026-12-19T12:25:57.167334Z"
  },
  {
   "agrees": 2,
@@ -898,10 +898,10 @@
   "published": true,
   "published_at": "2026-12-19T12:25:57.167334Z",
   "removal": "Expert",
-  "updated_at": "2026-12-19T11:49:46.362000Z"
+  "updated_at": "2026-12-19T12:25:57.167334Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-19T11:52:20.879000Z",
   "author": "真我GTNeo3 realme UI 5.0",
@@ -918,7 +918,7 @@
   "updated_at": "2026-12-19T12:25:57.167334Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-19T11:55:09.273000Z",
   "author": "真我GTNeo3 realme UI 5.0",
@@ -935,7 +935,7 @@
   "updated_at": "2026-12-19T12:25:57.167334Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-19T11:59:18.310000Z",
   "author": "真我GTNeo3 realme UI 5.0",
@@ -952,7 +952,7 @@
   "updated_at": "2026-12-19T12:25:57.167334Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-19T12:01:53.742000Z",
   "author": "真我GTNeo3 realme UI 5.0",
@@ -969,7 +969,7 @@
   "updated_at": "2026-12-19T12:25:57.167334Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-19T13:01:18.751000Z",
   "author": "小米15 HyperOS 4.0.5.0",
@@ -980,13 +980,13 @@
   "name": "com.android.server.telecomui",
   "notes": "✅ 作用\n \n1. 来电、呼出相关弹窗界面，呼叫确认对话框\n​\n2. 通话相关设置页面、通话拦截、通话快速回复UI\n​\n3. App唤起拨号时使用的通话界面组件",
   "pkg": "com.android.server.telecomui",
-  "published": false,
-  "published_at": null,
+  "published": true,
+  "published_at": "2026-12-19T21:26:51.243868Z",
   "removal": "Recommended",
   "updated_at": "2026-12-19T13:19:48.002000Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-19T13:03:23.413000Z",
   "author": "小米15 HyperOS 4.0.5.0",
@@ -997,13 +997,13 @@
   "name": "com.android.thememanager.customthemeconfig.config.overlay",
   "notes": "com.android.thememanager.customthemeconfig.config.overlay \n \n📦 类型\n \n主题管理器自定义主题配置 RRO 资源叠加包\n \n✅ 纯资源Overlay，没有业务执行代码，只给主题管理器提供配置资源覆盖\n目标主体： com.android.thememanager  主题管理程序\n\n✅ 作用\n \n专门用于主题管理器自定义主题相关参数资源配置：\n \n主题模块自定义主题相关文字、默认参数、UI资源\n​\n控制主题功能里定制主题相关配置项加载\n \n仅仅是主题功能配套资源补丁，不参与通话、网络、存储底层逻辑",
   "pkg": "com.android.thememanager.customthemeconfig.config.overlay",
-  "published": false,
-  "published_at": null,
+  "published": true,
+  "published_at": "2026-12-19T21:26:51.243868Z",
   "removal": "Recommended",
   "updated_at": "2026-12-19T13:03:23.413000Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-19T13:04:25.018000Z",
   "author": "小米15 HyperOS 4.0.5.0",
@@ -1014,13 +1014,13 @@
   "name": "com.android.wifi.resources.overlay.spf",
   "notes": "✅ 作用\n \n给系统WiFi模块加载厂商/项目定制的WiFi配置资源：WiFi相关参数、设置页面文字、默认功能开关资源，用来适配本机硬件对应的WiFi参数配置\n \n⚠️ 风险等级：高谨慎，建议直接保留不动\n \n✅ overlay只是资源补丁，理论上关闭不会直接导致WiFi彻底打不开\n❌ 潜在风险：\nWiFi相关自定义配置失效，有可能出现WiFi参数异常、WiFi设置页面文字显示错乱；部分机型会出现WiFi功能异常、WiFi扫描/连接相关小问题。WiFi相关资源包一旦出问题排查麻烦，并且精简收益很小",
   "pkg": "com.android.wifi.resources.overlay.spf",
-  "published": false,
-  "published_at": null,
+  "published": true,
+  "published_at": "2026-12-19T21:26:51.243868Z",
   "removal": "Expert",
   "updated_at": "2026-12-19T13:04:25.018000Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-19T13:05:25.955000Z",
   "author": "小米15 HyperOS 4.0.5.0",
@@ -1031,13 +1031,13 @@
   "name": "com.gms.android.ncm.overlay.common",
   "notes": "✅ 作用\n \n属于网络模块资源覆盖包，针对网络配置（USB NCM网络共享相关参数）资源补丁，为网络栈模块提供厂商预设资源参数，和热点 / USB网络共享配置相关资源层\n \n仅资源层面，不会自己实现网络共享功能，业务本体还是 networkstack.tethering\n \n⚠️ 风险等级：高谨慎，建议保留\n \n✅ 关闭不会直接手机变砖\n❌ 潜在后果：\nUSB NCM（USB网络共享）相关配置资源异常，有可能导致USB网络共享功能参数加载出错；如果你经常使用USB共享网络，就会受影响",
   "pkg": "com.gms.android.ncm.overlay.common",
-  "published": false,
-  "published_at": null,
+  "published": true,
+  "published_at": "2026-12-19T21:26:51.243868Z",
   "removal": "Expert",
   "updated_at": "2026-12-19T13:05:25.955000Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-19T13:06:39.511000Z",
   "author": "小米15 HyperOS 4.0.5.0",
@@ -1048,13 +1048,13 @@
   "name": "com.google.android.wifi.resources.overlay.spf",
   "notes": "✅ 作用\n \n为安卓Mainline WiFi模块提供项目定制资源：WiFi设置界面文字、部分默认配置参数，属于WiFi配套资源补丁\n \n⚠️ 风险等级：高谨慎，优先保留不动\n \n✅ 单纯关闭overlay一般不会直接WiFi彻底无法开启\n❌ 潜在风险：\nWiFi相关自定义参数加载失效，有可能出现WiFi设置页面文字错乱，少数机型引发WiFi扫描、WiFi配置相关异常；网络类资源包故障排查麻烦，精简收益很低",
   "pkg": "com.google.android.wifi.resources.overlay.spf",
-  "published": false,
-  "published_at": null,
+  "published": true,
+  "published_at": "2026-12-19T21:26:51.243868Z",
   "removal": "Expert",
   "updated_at": "2026-12-19T13:06:39.511000Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-19T13:08:34.872000Z",
   "author": "小米15 HyperOS 4.0.5.0",
@@ -1065,13 +1065,13 @@
   "name": "com.google.android.wifi.resources.overlay.target",
   "notes": "✅ 作用\n \nOEM出厂预置WiFi资源覆盖层，为Mainline WiFi模块加载机型对应的WiFi默认配置参数、设置文字资源，属于WiFi基础配置补丁\n \n⚠️ 风险等级：高谨慎，建议直接保留不动\n \n✅ 单纯关闭overlay一般不会直接导致WiFi彻底打不开\n❌ 潜在风险：\nWiFi厂商预置配置失效，有可能出现WiFi参数异常、WiFi设置页面文字错乱，部分机型WiFi扫描、WiFi高级功能出现异常。WiFi相关资源包一旦出问题排查麻烦，精简收益极低",
   "pkg": "com.google.android.wifi.resources.overlay.target",
-  "published": false,
-  "published_at": null,
+  "published": true,
+  "published_at": "2026-12-19T21:26:51.243868Z",
   "removal": "Advanced",
   "updated_at": "2026-12-19T13:08:34.872000Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-19T13:09:28.030000Z",
   "author": "小米15 HyperOS 4.0.5.0",
@@ -1082,13 +1082,13 @@
   "name": "com.newcall.overlay.miui",
   "notes": "✅ 作用\n \n针对NewCall新版通话模块：\n \n- 加载MIUI定制通话界面资源、通话页面文字、通话相关参数配置\n​\n- 适配小米自带拨号新版通话界面样式，属于通话UI配套资源补丁\n \n⚠️ 风险等级：极高，通话相关Overlay，加入白名单，禁止关闭\n \n❌ 如果强行关闭overlay：\n通话相关资源加载失败，来电界面、通话弹窗UI异常，严重情况下拨号/通话界面闪退、电话功能报错。通话类资源包一旦损坏直接影响手机电话基础功能，风险大，精简收益为0",
   "pkg": "com.newcall.overlay.miui",
-  "published": false,
-  "published_at": null,
+  "published": true,
+  "published_at": "2026-12-19T21:26:51.243868Z",
   "removal": "Expert",
   "updated_at": "2026-12-19T13:09:28.030000Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-19T13:10:27.519000Z",
   "author": "小米15 HyperOS 4.0.5.0",
@@ -1099,13 +1099,13 @@
   "name": "Factory Test",
   "notes": "✅ 作用\n \n专门给工厂产线使用：指纹传感器出厂校准、硬件检测、指纹芯片功能质检。\n普通用户日常使用手机完全不会调用此程序，仅工厂生产阶段用来验证指纹硬件是否正常。\n \n⚠️ 风险等级：低风险，放入观察清单\n \n✅ 冻结之后，正常指纹解锁、指纹录入大概率可以继续使用，日常指纹认证功能不受影响\n❌ 冻结后果：\n一旦以后需要进入指纹工厂调试、产线级硬件自检相关功能就无法调用；普通用户几乎不会触发这个场景",
   "pkg": "com.qualcomm.qti.biometrics.fingerprint.qfsfactorytest",
-  "published": false,
-  "published_at": null,
+  "published": true,
+  "published_at": "2026-12-19T21:26:51.243868Z",
   "removal": "Advanced",
   "updated_at": "2026-12-19T13:10:27.519000Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-19T13:12:00.904000Z",
   "author": "小米15 HyperOS 4.0.5.0",
@@ -1116,13 +1116,13 @@
   "name": "XR Wifi Service",
   "notes": "✅ 作用\n \nXPAN（Expanded Personal Area Network）相关：\n专门用于支持带Wi‑Fi链路的新一代穿戴音频设备（例如支持XPAN的无线耳机）：\n \n1. 管理耳机在蓝牙与Wi‑Fi之间自动切换链路，远距离播放无损音频\n​\n2. 负责附近Wi‑Fi设备发现、Wi‑Fi音频链路后台管理\n \n⚠️ 普通手机日常WiFi上网本身不依赖这个服务，它不是手机主WiFi连接驱动，是专门面向XR/音频配件的专属WiFi功能服务\n \n⚠️ 风险等级：低风险，放入观察清单\n \n✅ 冻结后：手机普通WiFi上网、WiFi热点完全不受影响\n❌ 冻结后果：\nXPAN（Wi‑Fi链路耳机）相关功能失效，如果你拥有支持XPAN的耳机，耳机无法使用Wi‑Fi无损音频、远距离WiFi链路播放，只能回退蓝牙模式；\n如果你根本没有XPAN配件，冻结之后几乎无感",
   "pkg": "com.qualcomm.qti.xrwifi",
-  "published": false,
-  "published_at": null,
+  "published": true,
+  "published_at": "2026-12-19T21:26:51.243868Z",
   "removal": "Advanced",
   "updated_at": "2026-12-19T13:12:00.904000Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-19T14:07:53.904000Z",
   "author": "iqoo z7x",
@@ -1133,10 +1133,27 @@
   "name": "TamServer",
   "notes": "iqoo相机用到这个app,删除后照片只有预览的清晰度，大小200多k,跟拍照有关，不能卸载",
   "pkg": "com.vivo.tam",
-  "published": false,
-  "published_at": null,
+  "published": true,
+  "published_at": "2026-12-19T21:26:51.243868Z",
   "removal": "Recommended",
   "updated_at": "2026-12-19T14:07:53.904000Z"
+ },
+ {
+  "agrees": 2,
+  "applied": true,
+  "applied_at": "2026-12-19T18:56:50.140000Z",
+  "author": "c.bfbfb",
+  "author_id": "28500",
+  "created_at": "2026-12-19T18:56:50.140000Z",
+  "disagrees": 0,
+  "id": 1797706610140687,
+  "name": "健康使用设备",
+  "notes": "他是否可以被删掉",
+  "pkg": "com.vivo.familycare.local",
+  "published": true,
+  "published_at": "2026-12-19T21:26:51.243868Z",
+  "removal": "Recommended",
+  "updated_at": "2026-12-19T18:57:22.981000Z"
  },
  {
   "agrees": 1,

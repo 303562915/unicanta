@@ -756,6 +756,30 @@
   "pkg": "com.android.cameraextensions"
  },
  {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.android.cts.priv.ctsshim \n \n📦 名称\n \nCTS Private Shim，安卓CTS兼容性测试私有占位APK\n \nCTS = Android Compatibility Test Suite，谷歌设备兼容性测试套件\n \n✅ 作用\n \n仅用于谷歌CTS认证测试的私有接口兼容占位程序\n \n普通用户日常正常使用手机完全不会调用这个程序\n​\n不属于手机正常功能运行必须的业务服务，只是为了设备出厂过谷歌兼容性测试预留占位组件\n \n⚠️ 风险等级：低风险，可以放入观察清单测试冻结\n \n✅ 冻结不会影响通话、上网、相机、指纹等手机基础日常功能\n❌ 冻结后果：\n仅当你以后跑CTS兼容性测试的时候会报错；普通用户几乎感受不到任何变化",
+  "created_at": "2026-12-19T18:43:02.372000Z",
+  "disagrees": 0,
+  "id": 1797705782372541,
+  "note": "",
+  "pkg": "com.android.cts.priv.ctsshim"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "vendor.mediatek.iwlanservice \n \n📦 名称\n \n联发科平台 IWLAN Service（Wi‑Fi Calling / VoWiFi，无线局域网通话后台服务），vendor层底层系统后台组件，联发科芯片机型专属，无用户界面\n \nIWLAN = WLAN Calling，也就是我们常说的VoWiFi，WiFi通话\n \n✅ 作用\n \n1. VoWiFi（WiFi通话）底层支撑服务：在WiFi网络下实现语音通话，当手机蜂窝信号差的时候，可以切换WiFi进行通话\n​\n2. 属于基带/IMS配套服务，负责WiFi通话链路相关管控\n​\n3. 普通手机蜂窝4G/5G通话本身不依赖这个服务，仅WiFi通话功能依赖\n \n⚠️ 风险等级：高谨慎\n \n✅ 冻结之后，手机普通移动蜂窝通话、移动数据上网、基础WiFi上网功能不受影响\n❌ 冻结后果：\nVoWiFi（WiFi通话）功能直接失效，无法使用WiFi打电话",
+  "created_at": "2026-12-19T18:46:21.753000Z",
+  "disagrees": 0,
+  "id": 1797705981753576,
+  "note": "",
+  "pkg": "vendor.mediatek.iwlanservice"
+ },
+ {
   "agrees": 1,
   "applied": false,
   "author": "老虎哥",
@@ -1212,7 +1236,7 @@
   "pkg": "com.vivo.aiengine"
  },
  {
-  "agrees": 16,
+  "agrees": 17,
   "applied": false,
   "author": "#10239",
   "author_id": "10239",
