@@ -31,7 +31,7 @@
  },
  {
   "agree": 27,
-  "applied": false,
+  "applied": true,
   "author": "开发者",
   "author_id": "official",
   "category": "system",
@@ -91,7 +91,7 @@
  },
  {
   "agree": 31,
-  "applied": false,
+  "applied": true,
   "author": "开发者",
   "author_id": "official",
   "category": "store",
@@ -120,8 +120,8 @@
   "url": "https://github.com/termux/termux-app"
  },
  {
-  "agree": 32,
-  "applied": false,
+  "agree": 33,
+  "applied": true,
   "author": "开发者",
   "author_id": "official",
   "category": "dev",
@@ -135,7 +135,7 @@
   "url": "https://github.com/ReVanced/revanced-manager"
  },
  {
-  "agree": 2,
+  "agree": 3,
   "applied": false,
   "author": "nebula",
   "author_id": "20858",
@@ -150,7 +150,7 @@
   "url": "https://github.com/henry-97/MineApp"
  },
  {
-  "agree": 2,
+  "agree": 3,
   "applied": false,
   "author": "nebula",
   "author_id": "20858",
@@ -165,8 +165,8 @@
   "url": "https://github.com/rddmwmddr/android-ad-cleaner"
  },
  {
-  "agree": 5,
-  "applied": false,
+  "agree": 7,
+  "applied": true,
   "author": "菜豪貓貓",
   "author_id": "24955",
   "category": "tools",
@@ -180,8 +180,8 @@
   "url": "https://github.com/bggRGjQaUbCoE/PiliPlus"
  },
  {
-  "agree": 36,
-  "applied": false,
+  "agree": 37,
+  "applied": true,
   "author": "开发者",
   "author_id": "official",
   "category": "store",
@@ -226,7 +226,7 @@
  },
  {
   "agree": 35,
-  "applied": false,
+  "applied": true,
   "author": "开发者",
   "author_id": "official",
   "category": "files",
@@ -271,7 +271,7 @@
  },
  {
   "agree": 23,
-  "applied": false,
+  "applied": true,
   "author": "开发者",
   "author_id": "official",
   "category": "privacy",
@@ -331,7 +331,7 @@
  },
  {
   "agree": 8,
-  "applied": false,
+  "applied": true,
   "author": "#12149",
   "author_id": "12149",
   "category": "system",
@@ -361,7 +361,7 @@
  },
  {
   "agree": 8,
-  "applied": false,
+  "applied": true,
   "author": "我是你爹",
   "author_id": "10362",
   "category": "store",
@@ -391,7 +391,7 @@
  },
  {
   "agree": 12,
-  "applied": false,
+  "applied": true,
   "author": "阿方",
   "author_id": "10543",
   "category": "privacy",
@@ -421,7 +421,7 @@
  },
  {
   "agree": 12,
-  "applied": false,
+  "applied": true,
   "author": "Algernon",
   "author_id": "14979",
   "category": "dev",
@@ -436,7 +436,7 @@
  },
  {
   "agree": 5,
-  "applied": false,
+  "applied": true,
   "author": "Algernon",
   "author_id": "14979",
   "category": "connect",
@@ -451,7 +451,7 @@
  },
  {
   "agree": 3,
-  "applied": false,
+  "applied": true,
   "author": "Algernon",
   "author_id": "14979",
   "category": "audio",
@@ -540,8 +540,8 @@
   "url": "https://github.com/TrackerControl/tracker-control-android"
  },
  {
-  "agree": 37,
-  "applied": false,
+  "agree": 40,
+  "applied": true,
   "author": "开发者",
   "author_id": "10003",
   "category": "privacy",
@@ -616,7 +616,7 @@
  },
  {
   "agree": 17,
-  "applied": false,
+  "applied": true,
   "author": "Algernon",
   "author_id": "14979",
   "category": "system",
@@ -631,7 +631,7 @@
  },
  {
   "agree": 17,
-  "applied": false,
+  "applied": true,
   "author": "muzu",
   "author_id": "17228",
   "category": "video",
@@ -646,7 +646,7 @@
  },
  {
   "agree": 7,
-  "applied": false,
+  "applied": true,
   "author": "muzu",
   "author_id": "17228",
   "category": "vpn",
@@ -661,7 +661,7 @@
  },
  {
   "agree": 3,
-  "applied": false,
+  "applied": true,
   "author": "muzu",
   "author_id": "17228",
   "category": "video",
@@ -675,8 +675,8 @@
   "url": "https://github.com/NLick47/hakimi"
  },
  {
-  "agree": 29,
-  "applied": false,
+  "agree": 31,
+  "applied": true,
   "author": "muzu",
   "author_id": "17228",
   "category": "dev",
@@ -691,7 +691,7 @@
  },
  {
   "agree": 13,
-  "applied": false,
+  "applied": true,
   "author": "陈琛琛",
   "author_id": "17704",
   "category": "vpn",
@@ -721,7 +721,7 @@
  },
  {
   "agree": 16,
-  "applied": false,
+  "applied": true,
   "author": "基米氖",
   "author_id": "17198",
   "category": "input",
@@ -736,7 +736,7 @@
  },
  {
   "agree": 7,
-  "applied": false,
+  "applied": true,
   "author": "基米氖",
   "author_id": "17198",
   "category": "connect",
@@ -751,7 +751,7 @@
  },
  {
   "agree": 12,
-  "applied": false,
+  "applied": true,
   "author": "基米氖",
   "author_id": "17198",
   "category": "dev",
@@ -780,8 +780,8 @@
   "url": "https://github.com/303562915/v3ray"
  },
  {
-  "agree": 15,
-  "applied": false,
+  "agree": 16,
+  "applied": true,
   "author": "kk",
   "author_id": "14458",
   "category": "store",
@@ -825,8 +825,8 @@
   "url": "https://github.com/venera-app/venera"
  },
  {
-  "agree": 11,
-  "applied": false,
+  "agree": 13,
+  "applied": true,
   "author": "基米氖",
   "author_id": "17198",
   "category": "system",
@@ -841,7 +841,7 @@
  },
  {
   "agree": 35,
-  "applied": false,
+  "applied": true,
   "author": "文澜枫",
   "author_id": "10483",
   "category": "media",

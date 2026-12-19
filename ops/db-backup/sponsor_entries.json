@@ -143,6 +143,72 @@
   "token_count": 0
  },
  {
+  "amount_exact": 0.0,
+  "amount_yuan": 0,
+  "anonymous": false,
+  "created_at": "2026-12-19T04:51:20.000000Z",
+  "id": 1797655880802001,
+  "kind": "ai",
+  "name": "admin",
+  "owner": "12209",
+  "token_count": 3000
+ },
+ {
+  "amount_exact": 0.0,
+  "amount_yuan": 0,
+  "anonymous": false,
+  "created_at": "2026-12-19T04:51:20.000000Z",
+  "id": 1797655880802001,
+  "kind": "ai",
+  "name": "admin",
+  "owner": "12209",
+  "token_count": 3000
+ },
+ {
+  "amount_exact": 0.0,
+  "amount_yuan": 0,
+  "anonymous": false,
+  "created_at": "2026-12-19T04:51:20.000000Z",
+  "id": 1797655880802002,
+  "kind": "ai",
+  "name": "#20520",
+  "owner": "20520",
+  "token_count": 3000
+ },
+ {
+  "amount_exact": 0.0,
+  "amount_yuan": 0,
+  "anonymous": false,
+  "created_at": "2026-12-19T04:51:20.000000Z",
+  "id": 1797655880802002,
+  "kind": "ai",
+  "name": "",
+  "owner": "20520",
+  "token_count": 3000
+ },
+ {
+  "amount_exact": 0.0,
+  "amount_yuan": 0,
+  "anonymous": false,
+  "created_at": "2026-12-19T04:51:20.000000Z",
+  "id": 1797655880802003,
+  "kind": "ai",
+  "name": "#12734",
+  "owner": "12734",
+  "token_count": 3000
+ },
+ {
+  "amount_exact": 0.0,
+  "amount_yuan": 0,
+  "anonymous": false,
+  "created_at": "2026-12-19T04:51:20.000000Z",
+  "id": 1797655880802003,
+  "kind": "ai",
+  "name": "",
+  "owner": "12734",
+  "token_count": 3000
+ },
+ {
   "amount_exact": 1.0,
   "amount_yuan": 1,
   "anonymous": false,
@@ -449,6 +515,39 @@
   "name": "AGAIN",
   "owner": "",
   "token_count": 0
+ },
+ {
+  "amount_exact": 0.0,
+  "amount_yuan": 0,
+  "anonymous": false,
+  "created_at": "2026-12-19T04:52:21.534248Z",
+  "id": 73,
+  "kind": "ai",
+  "name": "admin",
+  "owner": "12209",
+  "token_count": 3000
+ },
+ {
+  "amount_exact": 0.0,
+  "amount_yuan": 0,
+  "anonymous": false,
+  "created_at": "2026-12-19T04:52:21.534248Z",
+  "id": 74,
+  "kind": "ai",
+  "name": "#20520",
+  "owner": "20520",
+  "token_count": 3000
+ },
+ {
+  "amount_exact": 0.0,
+  "amount_yuan": 0,
+  "anonymous": false,
+  "created_at": "2026-12-19T04:52:21.534248Z",
+  "id": 75,
+  "kind": "ai",
+  "name": "#12734",
+  "owner": "12734",
+  "token_count": 3000
  },
  {
   "amount_exact": 0.0,

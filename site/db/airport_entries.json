@@ -23,6 +23,29 @@
   "url": "https://NXUBVW.快车.com"
  },
  {
+  "agrees": 20,
+  "approved": true,
+  "author": "",
+  "author_id": "10003",
+  "created_at": "2026-11-26T09:24:40.825292Z",
+  "detail": {
+   "devices": "",
+   "note": "",
+   "price": "¥1.5 / 月付",
+   "protocols": "hysteria2,vless",
+   "speed": "",
+   "traffic": "100GB套餐"
+  },
+  "disagrees": 0,
+  "id": 8,
+  "kind": "airport",
+  "name": "赔钱机场",
+  "rating_count": 7,
+  "stars": 4.29,
+  "summary": "",
+  "url": "https://xn--mes358aby2apfg.com/"
+ },
+ {
   "agrees": 21,
   "approved": true,
   "author": "运营方",
@@ -46,30 +69,7 @@
   "url": "https://xn--9kqz23b19z.com/"
  },
  {
-  "agrees": 17,
-  "approved": true,
-  "author": "",
-  "author_id": "10003",
-  "created_at": "2026-11-26T09:24:40.825292Z",
-  "detail": {
-   "devices": "",
-   "note": "",
-   "price": "¥1.5 / 月付",
-   "protocols": "hysteria2,vless",
-   "speed": "",
-   "traffic": "100GB套餐"
-  },
-  "disagrees": 0,
-  "id": 8,
-  "kind": "airport",
-  "name": "赔钱机场",
-  "rating_count": 7,
-  "stars": 4.29,
-  "summary": "",
-  "url": "https://xn--mes358aby2apfg.com/"
- },
- {
-  "agrees": 18,
+  "agrees": 19,
   "approved": true,
   "author": "#12767",
   "author_id": "12767",
@@ -82,7 +82,7 @@
    "speed": "",
    "traffic": ""
   },
-  "disagrees": 1,
+  "disagrees": 2,
   "id": 4,
   "kind": "airport",
   "name": "魔戒",
@@ -90,6 +90,29 @@
   "stars": 4.25,
   "summary": "不限时间，按流量计费的。这是推广链接，介意的把后面推荐码删了",
   "url": "https://mojie.app/"
+ },
+ {
+  "agrees": 16,
+  "approved": true,
+  "author": "运营方",
+  "author_id": "10003",
+  "created_at": "2026-12-16T10:58:07.350967Z",
+  "detail": {
+   "devices": "",
+   "note": "",
+   "price": "",
+   "protocols": "",
+   "speed": "",
+   "traffic": ""
+  },
+  "disagrees": 0,
+  "id": 89,
+  "kind": "airport",
+  "name": "特朗普云",
+  "rating_count": 0,
+  "stars": 0,
+  "summary": "",
+  "url": "https://4uhlhl.alinode.top/index.php/"
  },
  {
   "agrees": 17,
@@ -105,7 +128,7 @@
    "speed": "",
    "traffic": ""
   },
-  "disagrees": 1,
+  "disagrees": 2,
   "id": 88,
   "kind": "airport",
   "name": "飞喵云",
@@ -182,29 +205,6 @@
   "stars": 0,
   "summary": "",
   "url": "https://xn--9kqs1lo79d.com/"
- },
- {
-  "agrees": 14,
-  "approved": true,
-  "author": "运营方",
-  "author_id": "10003",
-  "created_at": "2026-12-16T10:58:07.350967Z",
-  "detail": {
-   "devices": "",
-   "note": "",
-   "price": "",
-   "protocols": "",
-   "speed": "",
-   "traffic": ""
-  },
-  "disagrees": 0,
-  "id": 89,
-  "kind": "airport",
-  "name": "特朗普云",
-  "rating_count": 0,
-  "stars": 0,
-  "summary": "",
-  "url": "https://4uhlhl.alinode.top/index.php/"
  },
  {
   "agrees": 13,
@@ -438,6 +438,29 @@
  },
  {
   "agrees": 3,
+  "approved": false,
+  "author": "yyyds",
+  "author_id": "24834",
+  "created_at": "2026-12-17T08:52:53.788333Z",
+  "detail": {
+   "devices": "",
+   "note": "",
+   "price": "",
+   "protocols": "",
+   "speed": "",
+   "traffic": ""
+  },
+  "disagrees": 0,
+  "id": 92,
+  "kind": "airport",
+  "name": "飞鸟云",
+  "rating_count": 3,
+  "stars": 4,
+  "summary": "15元400G流量包（不限使用时间， 流量用完为止)",
+  "url": "https://asfgasv.462345.xyz/#/register?code=PHTDj2rF"
+ },
+ {
+  "agrees": 3,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -573,29 +596,6 @@
   "stars": 5,
   "summary": "稳定快速量大，香港台湾英美国等线路、19到39半年、☑提供Vmess Trojan SS 多种协议供客户选择 含ipv6节点且支持修改host进行免流",
   "url": "https://yes.xn--mesv7f5toqlp.xyz/register?code=n58tl0Q8"
- },
- {
-  "agrees": 2,
-  "approved": false,
-  "author": "yyyds",
-  "author_id": "24834",
-  "created_at": "2026-12-17T08:52:53.788333Z",
-  "detail": {
-   "devices": "",
-   "note": "",
-   "price": "",
-   "protocols": "",
-   "speed": "",
-   "traffic": ""
-  },
-  "disagrees": 0,
-  "id": 92,
-  "kind": "airport",
-  "name": "飞鸟云",
-  "rating_count": 2,
-  "stars": 4,
-  "summary": "15元400G流量包（不限使用时间， 流量用完为止)",
-  "url": "https://asfgasv.462345.xyz/#/register?code=PHTDj2rF"
  },
  {
   "agrees": 2,
@@ -1807,7 +1807,7 @@
    "speed": "",
    "traffic": "500GB/月"
   },
-  "disagrees": 18,
+  "disagrees": 19,
   "id": 48,
   "kind": "airport",
   "name": "一元机场",

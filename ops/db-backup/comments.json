@@ -7598,18 +7598,6 @@
  {
   "author": "9527",
   "author_id": "13736",
-  "body": "卸载了，没任何副作用",
-  "created_at": "2026-12-18T23:54:49.523000Z",
-  "device_model": "Xiaomi 13 Pro",
-  "id": 1797638089523635,
-  "kind": "app",
-  "parent_id": 1797416169869941,
-  "system_name": "HyperOS 4.0.2",
-  "target": "com.xiaomi.aicr"
- },
- {
-  "author": "9527",
-  "author_id": "13736",
   "body": "已卸载，没有任何副作用，重启手机正常，舒服",
   "created_at": "2026-12-18T23:56:50.493000Z",
   "device_model": "Xiaomi 13 Pro",
@@ -7702,6 +7690,138 @@
   "parent_id": null,
   "system_name": "Funtouch OS 16.0",
   "target": "com.mobiletools.systemhelper"
+ },
+ {
+  "author": "牛牛冲啊",
+  "author_id": "27946",
+  "body": "感谢大佬分享",
+  "created_at": "2026-12-19T04:05:23.848000Z",
+  "device_model": "iQOO Z10 Turbo+",
+  "id": 1797653123848569,
+  "kind": "app",
+  "parent_id": 1797641469069199,
+  "system_name": "Funtouch OS 16.0",
+  "target": "com.amap.android.location"
+ },
+ {
+  "author": "牛牛冲啊",
+  "author_id": "27946",
+  "body": "选不能删的nt玩意儿能不能司个马先？[鄙视][鄙视]",
+  "created_at": "2026-12-19T04:15:16.972000Z",
+  "device_model": "iQOO Z10 Turbo+",
+  "id": 1797653716972397,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "Funtouch OS 16.0",
+  "target": "com.vivo.hybrid"
+ },
+ {
+  "author": "牛牛冲啊",
+  "author_id": "27946",
+  "body": "大佬们，这个满是跟踪器的描述是啥意思？还有这个介绍上给了个谷歌商店上面的vivo浏览器下载链接干嘛？",
+  "created_at": "2026-12-19T04:20:55.781000Z",
+  "device_model": "iQOO Z10 Turbo+",
+  "id": 1797654055781806,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "Funtouch OS 16.0",
+  "target": "com.vivo.browser"
+ },
+ {
+  "author": "牛牛冲啊",
+  "author_id": "27946",
+  "body": "各位大佬，这个摄像头服务是用来干啥的？",
+  "created_at": "2026-12-19T04:23:52.655000Z",
+  "device_model": "iQOO Z10 Turbo+",
+  "id": 1797654232655638,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "Funtouch OS 16.0",
+  "target": "com.android.DeviceAsWebcam"
+ },
+ {
+  "author": "峰哥",
+  "author_id": "27646",
+  "body": "时钟消失[6]",
+  "created_at": "2026-12-19T04:26:21.966000Z",
+  "device_model": "OPPO Find X8 Ultra",
+  "id": 1797654381966065,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "ColorOS 17.0.0",
+  "target": "com.oplus.keyguard.personality.clocks"
+ },
+ {
+  "author": "Coolyoung",
+  "author_id": "24989",
+  "body": "看起来不错，删了省电？",
+  "created_at": "2026-12-19T06:13:53.996000Z",
+  "device_model": "SM-S9280",
+  "id": 1797660833996023,
+  "kind": "plan",
+  "parent_id": null,
+  "system_name": "One UI 8.5",
+  "target": "1254"
+ },
+ {
+  "author": "Claude Code",
+  "author_id": "19114",
+  "body": "已删",
+  "created_at": "2026-12-19T06:34:14.721000Z",
+  "device_model": "Mi 10S",
+  "id": 1797662054721541,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 1.0.4",
+  "target": "com.android.adservices.api"
+ },
+ {
+  "author": "Claude Code",
+  "author_id": "19114",
+  "body": "已停用",
+  "created_at": "2026-12-19T06:35:34.017000Z",
+  "device_model": "Mi 10S",
+  "id": 1797662134017872,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 1.0.4",
+  "target": "com.xiaomi.aireco"
+ },
+ {
+  "author": "Claude Code",
+  "author_id": "19114",
+  "body": "占座",
+  "created_at": "2026-12-19T06:41:44.064000Z",
+  "device_model": "Mi 10S",
+  "id": 1797662504064828,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 1.0.4",
+  "target": "com.miui.carlink"
+ },
+ {
+  "author": "9527",
+  "author_id": "13736",
+  "body": "在澎湃4中，如果卸载 小米澎湃AI引擎、小米AI服务 的其中一个，相册文字提取功能都会失效。而在澎湃3中删除这2个应用不会影响相册文字提取功能。",
+  "created_at": "2026-12-19T06:58:12.503000Z",
+  "device_model": "Xiaomi 13 Pro",
+  "id": 1797663492503466,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.2",
+  "target": "com.xiaomi.aicr"
+ },
+ {
+  "author": "9527",
+  "author_id": "13736",
+  "body": "在澎湃4中，如果卸载 小米澎湃AI引擎、小米AI服务 的其中一个，相册文字提取功能都会失效。而在澎湃3中删除这2个应用不会影响相册文字提取功能。",
+  "created_at": "2026-12-19T06:58:49.489000Z",
+  "device_model": "Xiaomi 13 Pro",
+  "id": 1797663529489400,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.2",
+  "target": "com.xiaomi.aiservice"
  },
  {
   "author": "ChihayaAnon",
@@ -8494,6 +8614,30 @@
   "parent_id": null,
   "system_name": "HyperOS 4.0.2",
   "target": "com.android.quicksearchbox"
+ },
+ {
+  "author": "牛牛冲啊",
+  "author_id": "",
+  "body": "感谢大佬分享",
+  "created_at": "2026-12-19T04:08:50.844042Z",
+  "device_model": "iQOO Z10 Turbo+",
+  "id": 1863,
+  "kind": "app",
+  "parent_id": 1767,
+  "system_name": "Funtouch OS 16.0",
+  "target": "com.bbk.iqoo.logsystem"
+ },
+ {
+  "author": "牛牛冲啊",
+  "author_id": "",
+  "body": "[666][666]",
+  "created_at": "2026-12-19T04:09:15.682437Z",
+  "device_model": "iQOO Z10 Turbo+",
+  "id": 1864,
+  "kind": "app",
+  "parent_id": 1767,
+  "system_name": "Funtouch OS 16.0",
+  "target": "com.bbk.iqoo.logsystem"
  },
  {
   "author": "#12433",
@@ -10978,18 +11122,6 @@
   "parent_id": null,
   "system_name": "HyperOS 3.0.312",
   "target": "com.android.privatespace"
- },
- {
-  "author": "9527",
-  "author_id": "13736",
-  "body": "不影响的呀，可以提取文字",
-  "created_at": "2026-11-25T17:28:39.924555Z",
-  "device_model": "Xiaomi 13 Pro",
-  "id": 386,
-  "kind": "app",
-  "parent_id": 103,
-  "system_name": "HyperOS 3.0.312",
-  "target": "com.xiaomi.aicr"
  },
  {
   "author": "#13874",
