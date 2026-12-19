@@ -22,7 +22,9 @@ class HyperOSCatalogUiLogicTest {
     @Test
     fun sampleScreenshotOrderIsLatestGenerationFirstAndKeepsProMaxBeforePro() {
         val order = listOf("小米 17T Pro", "小米 18 Fold", "小米 18 Pro", "小米 18 Pro Max", "小米 18")
+            .map(::device)
             .sortedWith(hyperOSDeviceOrder())
+            .map { it.deviceName }
         assertEquals(listOf("小米 18", "小米 18 Pro Max", "小米 18 Pro", "小米 18 Fold", "小米 17T Pro"), order)
     }
 

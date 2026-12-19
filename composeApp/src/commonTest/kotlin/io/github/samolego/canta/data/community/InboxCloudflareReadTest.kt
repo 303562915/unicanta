@@ -67,7 +67,7 @@ class InboxCloudflareReadTest {
             pageQueries.single(),
         )
         assertEquals(listOf("GET://$edgeHost/api/v1/inbox"), requests)
-        assertEquals(listOf("Bearer $fixtureToken" to fixtureToken), authHeaders)
+        assertEquals(listOf<Pair<String?, String?>>("Bearer $fixtureToken" to fixtureToken), authHeaders)
     }
 
     @Test
@@ -88,7 +88,7 @@ class InboxCloudflareReadTest {
 
         assertTrue(assertNotNull(repository.inboxPage("owner", fixtureToken)).items.isEmpty())
         assertEquals(0, identityCalls)
-        assertEquals(listOf("Bearer $fixtureToken" to fixtureToken), authHeaders)
+        assertEquals(listOf<Pair<String?, String?>>("Bearer $fixtureToken" to fixtureToken), authHeaders)
     }
 
     @Test
@@ -183,7 +183,7 @@ class InboxCloudflareReadTest {
         )
         assertEquals(2, identityCalls)
         assertEquals(
-            listOf("Bearer $fixtureToken" to fixtureToken, "Bearer $fixtureToken" to fixtureToken),
+            listOf<Pair<String?, String?>>("Bearer $fixtureToken" to fixtureToken, "Bearer $fixtureToken" to fixtureToken),
             authHeaders,
         )
         assertTrue(unexpectedRequests.isEmpty(), "summary reads should only call the Cloudflare endpoint")
