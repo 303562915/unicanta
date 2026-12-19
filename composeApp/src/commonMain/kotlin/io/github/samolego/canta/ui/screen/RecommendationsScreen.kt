@@ -32,6 +32,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.HowToVote
@@ -232,8 +233,11 @@ private const val TAB_LIST = 0
 /** The second half: the community's queue — the form that files one, and the votes it collects. */
 private const val TAB_VOTE = 1
 
-/** 第三格：分享方案——别人整套留着用的是什么，自己也能晒一份。 */
+/** 第三格：分享集——别人整套留着用的是什么。 */
 private const val TAB_SHARE = 2
+
+/** 第四格：我的分享集。 */
+private const val TAB_MINE = 3
 
 /**
  * 社区条目被包成目录卡片（[SuggestedApp.asPinned]）时 id 的前缀。
@@ -406,10 +410,8 @@ fun RecommendationsScreen(
      * 「全部」在横条**第一个**，与下面按分类分的组标题对得上。
      */
     var categoryPick by rememberSaveable { mutableStateOf("") }
-    /** Which half is showing. The list is what the bar leads here for, so it opens first. */
+    /** Which bottom-bar page is showing; the catalog opens first. */
     var tab by rememberSaveable { mutableIntStateOf(TAB_LIST) }
-    /** 应用集区域：全部公开清单 / 当前身份自己分享的清单。 */
-    var mySharedPlans by rememberSaveable { mutableStateOf(false) }
 
     // 搜索框放在分段控件（TAB）下面，**默认收起**；点顶栏那颗搜索图标才展开并聚焦，再点一下
     // （输入框空着时那颗 X）收起。往上滑（内容往下滚）且没在输入时也自动收起。
@@ -434,9 +436,8 @@ fun RecommendationsScreen(
         }
     }
 
-    // 保留三页的左右滑动与原页码：投票改从顶栏进入，底栏只显示目录 / 分享。
-    // `tab` 仍表示 Pager 页码，不用两项底栏的位置当页码，避免分享从 TAB_SHARE=2 错跳到投票。
-    val tabs = rememberPagerState(initialPage = tab, pageCount = { 3 })
+    // 四个一级页面可以左右滑动：应用推荐 / 应用投票 / 分享集 / 我的分享集。
+    val tabs = rememberPagerState(initialPage = tab, pageCount = { 4 })
     // 两个方向必须分开写，否则会互相打断：以前是 `currentPage` 一变就写回 `tab`，而 `tab` 一变又
     // `animateScrollToPage`——翻页动画走到一半，`currentPage` 先跳到目标页，写回 `tab`，于是又起一次
     // 动画去同一个地方，前一次被取消。手指离开时动画已经没人推了，页面就停在两张中间。
@@ -644,6 +645,7 @@ fun RecommendationsScreen(
     val listTabLabel = stringResource(Res.string.recommend_tab_list)
     val voteTabLabel = stringResource(Res.string.recommend_tab_vote)
     val shareTabLabel = stringResource(Res.string.recommend_tab_share)
+    val myShareTabLabel = stringResource(Res.string.share_tab_my_sets)
 
     val (dock, dockScroll) = rememberDockVisibility()
     LaunchedEffect(tab) { dock.show() }
@@ -675,15 +677,18 @@ fun RecommendationsScreen(
                                 )
                             }
                         }
-                        IconButton(
-                            onClick = { tab = if (tab == TAB_VOTE) TAB_LIST else TAB_VOTE },
-                        ) {
-                            BadgedBox(badge = {
-                                if (tab != TAB_VOTE && newApplied > 0) Badge()
-                            }) {
+                        if (tab == TAB_VOTE) {
+                            IconButton(onClick = openSuggest) {
                                 Icon(
-                                    imageVector = if (tab == TAB_VOTE) Icons.Default.ViewList else Icons.Default.HowToVote,
-                                    contentDescription = if (tab == TAB_VOTE) listTabLabel else voteTabLabel,
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = stringResource(Res.string.rec_suggest),
+                                )
+                            }
+                        } else if (tab == TAB_SHARE || tab == TAB_MINE) {
+                            IconButton(onClick = onCreateSharedPlan) {
+                                Icon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = stringResource(Res.string.share_action),
                                 )
                             }
                         }
@@ -779,7 +784,6 @@ fun RecommendationsScreen(
                     state = voteQueueState,
                     contentPadding = PaddingValues(bottom = BarRoom),
                 ) {
-                    item(key = "suggest-new") { SuggestEntryRow(onClick = openSuggest, inset = 16.dp) }
                     if (queue.isNotEmpty()) {
                         item(key = "community-head") {
                             SectionHeader(label = stringResource(Res.string.rec_section_community), count = queue.size, inset = 16.dp)
@@ -808,10 +812,10 @@ fun RecommendationsScreen(
                     }
                     item(key = "community-foot") { CommunityFoot(inset = 16.dp) }
                 }
-            } else if (shown == TAB_SHARE) {
-                // 第三格：分享方案。清单与表单都在 [SharePlanSection] 里（含从下往上滑出来的
-                // 那份表单），这一页只把身份、机型与"本机装了哪些"传下去。
+            } else if (shown == TAB_SHARE || shown == TAB_MINE) {
+                // 第三 / 四格：全部分享集与我的分享集拆成两个一级页面，共用同一份列表加载。
                 val store = shareStore
+                val mineOnly = shown == TAB_MINE
                 if (store == null) {
                     Column(modifier = Modifier.fillMaxSize().padding(padding)) {
                         CommunityHint(text = stringResource(Res.string.share_empty), inset = 16.dp)
@@ -833,9 +837,11 @@ fun RecommendationsScreen(
                         onManagePlan = onManageSharedPlan,
                         onDeletePlan = onDeleteSharedPlan,
                         onCreatePlan = onCreateSharedPlan,
-                        mineOnly = mySharedPlans,
-                        onMineOnlyChange = { mySharedPlans = it },
+                        mineOnly = mineOnly,
+                        onMineOnlyChange = {},
                         onSharePlan = onSharePlan,
+                        showModeTabs = false,
+                        showAddButton = false,
                         modifier = Modifier.padding(padding),
                     )
                 }
@@ -909,17 +915,20 @@ fun RecommendationsScreen(
             ) {
                 FloatingPillBar(
                     items = listOf(
-                        // 投票属于目录这一组，底栏只保留目录 / 分享两格。
-                        BottomBarItem("list", FlGlyphs.appsList, listTabLabel, tab != TAB_SHARE),
+                        BottomBarItem("list", FlGlyphs.appsList, listTabLabel, tab == TAB_LIST),
+                        BottomBarItem("vote", FlGlyphs.star, voteTabLabel, tab == TAB_VOTE),
                         BottomBarItem("share", FlGlyphs.upload, shareTabLabel, tab == TAB_SHARE),
+                        BottomBarItem("mine", FlGlyphs.profiles, myShareTabLabel, tab == TAB_MINE),
                     ),
                     onSelect = { key ->
-                        tab = if (key == "share") TAB_SHARE else TAB_LIST
+                        tab = when (key) {
+                            "vote" -> TAB_VOTE
+                            "share" -> TAB_SHARE
+                            "mine" -> TAB_MINE
+                            else -> TAB_LIST
+                        }
                     },
-                    // 投票页仍选中目录组，双击该格（或触发无障碍重选）也可回目录。
-                    onReselect = { key ->
-                        if (key == "list" && tab == TAB_VOTE) tab = TAB_LIST
-                    },
+                    onReselect = {},
                 )
             }
         }
@@ -1534,7 +1543,7 @@ private fun RecommendationCard(
                 }
                 app.latestVersion?.takeIf { it.isNotBlank() }?.let { version ->
                     Text(
-                        text = version,
+                        text = version.removePrefix("v").removePrefix("V"),
                         style = MaterialTheme.typography.bodySmall,
                         color = scheme.onSurfaceVariant,
                         maxLines = 1,
@@ -1543,18 +1552,20 @@ private fun RecommendationCard(
                 }
             }
             if (canDownload) {
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(6.dp))
                 OutlinedButton(
                     onClick = onDownload,
-                    modifier = Modifier.height(40.dp),
-                    shape = RoundedCornerShape(24.dp),
+                    modifier = Modifier.height(32.dp),
+                    shape = RoundedCornerShape(10.dp),
                     border = androidx.compose.foundation.BorderStroke(1.dp, scheme.outline),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                 ) {
                     Text(
                         text = stringResource(Res.string.recommend_apk_download_short),
                         color = scheme.primary,
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 12.sp,
                         maxLines = 1,
                     )
                 }

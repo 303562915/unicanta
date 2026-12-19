@@ -1572,7 +1572,7 @@
     <string name="rec_submitted">已提交，等大家投票</string>
     <string name="rec_submit_failed">没发出去：检查一下网络再试</string>
     <string name="rec_submit_duplicate">%1$s 已经在推荐列表里了，不用重复提交</string>
-    <string name="recommend_tab_share">推荐分享集</string>
+    <string name="recommend_tab_share">分享集</string>
     <string name="share_title">推荐分享集</string>
     <string name="share_action">推荐分享集</string>
     <string name="share_search_hint">搜索推荐分享集或软件</string>
@@ -1590,7 +1590,7 @@
     <string name="share_empty">还没有人分享推荐集</string>
     <string name="share_mine_empty">还没有自己的推荐分享集，点右下角 + 创建一份。</string>
     <string name="share_tab_all_sets">全部推荐分享集</string>
-    <string name="share_tab_my_sets">我的推荐分享集</string>
+    <string name="share_tab_my_sets">我的分享集</string>
     <string name="share_manage_edit">编辑</string>
     <string name="share_manage_create">创建</string>
     <string name="share_manage_share">分享</string>

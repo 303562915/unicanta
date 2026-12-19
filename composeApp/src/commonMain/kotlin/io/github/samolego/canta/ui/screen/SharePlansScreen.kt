@@ -134,6 +134,10 @@ fun SharePlanSection(
     mineOnly: Boolean = false,
     onMineOnlyChange: (Boolean) -> Unit = {},
     onSharePlan: (SharedPlan) -> Unit = {},
+    /** 推荐页把「全部 / 我的」拆成了两个独立底栏页面后，内嵌切换条不再重复显示。 */
+    showModeTabs: Boolean = true,
+    /** 推荐页把新建按钮放到顶栏右上角后，底部浮动加号不再重复显示。 */
+    showAddButton: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
@@ -170,23 +174,25 @@ fun SharePlanSection(
 
     Box(modifier = modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-            ) {
-                ShareSetTab(
-                    label = stringResource(Res.string.share_tab_all_sets),
-                    selected = !mineOnly,
-                    onClick = { onMineOnlyChange(false) },
-                    modifier = Modifier.weight(1f),
-                )
-                ShareSetTab(
-                    label = stringResource(Res.string.share_tab_my_sets),
-                    selected = mineOnly,
-                    onClick = { onMineOnlyChange(true) },
-                    modifier = Modifier.weight(1f),
-                )
+            if (showModeTabs) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                ) {
+                    ShareSetTab(
+                        label = stringResource(Res.string.share_tab_all_sets),
+                        selected = !mineOnly,
+                        onClick = { onMineOnlyChange(false) },
+                        modifier = Modifier.weight(1f),
+                    )
+                    ShareSetTab(
+                        label = stringResource(Res.string.share_tab_my_sets),
+                        selected = mineOnly,
+                        onClick = { onMineOnlyChange(true) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
             LazyColumn(
                 modifier = Modifier.weight(1f),
@@ -277,13 +283,15 @@ fun SharePlanSection(
                 }
             }
         }
-        FloatingActionButton(
-            onClick = onCreatePlan,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 22.dp),
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        ) {
-            Icon(Icons.Filled.Add, contentDescription = stringResource(Res.string.share_action))
+        if (showAddButton) {
+            FloatingActionButton(
+                onClick = onCreatePlan,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 22.dp),
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            ) {
+                Icon(Icons.Filled.Add, contentDescription = stringResource(Res.string.share_action))
+            }
         }
     }
 

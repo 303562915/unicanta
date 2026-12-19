@@ -565,7 +565,7 @@
     <string name="hyperos_catalog_dev">開發版</string>
     <string name="share_mine_empty">尚無自己的推薦分享集，點右下角 + 建立一份。</string>
     <string name="share_tab_all_sets">全部推薦分享集</string>
-    <string name="share_tab_my_sets">我的推薦分享集</string>
+    <string name="share_tab_my_sets">我的分享集</string>
     <string name="share_manage_edit">編輯</string>
     <string name="share_manage_create">建立</string>
     <string name="share_manage_share">分享</string>
@@ -599,7 +599,7 @@
     <string name="fv_tab_shared_plans_n">分享集 %1$d</string>
     <string name="share_voters_load_error">推薦名單載入失敗</string>
     <string name="share_save_a11y">收藏這份分享集</string>
-    <string name="recommend_tab_share">推薦分享集</string>
+    <string name="recommend_tab_share">分享集</string>
     <string name="share_title">推薦分享集</string>
     <string name="share_action">推薦分享集</string>
     <string name="share_share_mine">建立推薦分享集</string>
