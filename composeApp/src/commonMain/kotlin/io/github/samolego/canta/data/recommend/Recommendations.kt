@@ -69,12 +69,6 @@ data class RecommendedApp(
      * 打「开源」标。默认 true：新条目几乎都是开源的，闭源的要显式写 `"openSource": false`。
      */
     val openSource: Boolean = true,
-    /** 服务端同步的最新 GitHub release tag；非 GitHub 项目或尚未查询到时为空。 */
-    val latestVersion: String? = null,
-    /** 最新 tag 是否预发布版。 */
-    val latestPrerelease: Boolean = false,
-    /** 此应用的累计下载数；仅统计本应用完成的 APK 下载，未知时为空。 */
-    val downloadCount: Long? = null,
 ) {
     /** What to draw in the tile: the catalog's mark, or the first character of the name. */
     val tileMark: String
@@ -105,15 +99,6 @@ data class RecommendedApp(
     fun installedReplacements(installed: Set<String>): List<String> =
         replacesPackages.filter { it in installed }
 }
-
-/** Fresh server metadata for one app; values stay nullable when no trustworthy source exists. */
-@Serializable
-data class RecommendAppMetadata(
-    val project: String,
-    @SerialName("latest_version") val latestVersion: String? = null,
-    val prerelease: Boolean = false,
-    @SerialName("download_count") val downloadCount: Long = 0L,
-)
 
 @Serializable
 data class RecommendedAppSet(
@@ -170,9 +155,9 @@ class Recommendations(private val set: RecommendedAppSet) {
         val CATEGORIES = listOf(
             // 科学上网排第一：这是最常被找的一组，放在最前面进页面就能看到。
             "vpn",
-            "ai", "root", "system", "store", "privacy", "files", "tools",
+            "ai", "root", "system", "store", "privacy", "files",
             "browser", "input", "office", "dev", "connect",
-            "video", "audio", "media", "reading",
+            "video", "audio", "reading",
         )
 
         /** 有网时从 D1 接口拿到的目录；进程内留 5 分钟，避免每进一次页面都打网络。 */
