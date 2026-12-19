@@ -154,15 +154,15 @@ private const val SCORES_SNAPSHOT_BED_TIMEOUT_MS = 6_000L
 /**
  * 快照读失败之后多久之内不再重试。
  *
- * 两轮各 15 秒超时，断网时一次刷新就是 30 秒；失败后停 60 秒，期间直接问后端。
+ * 两轮各 15 秒超时，断网时一次刷新就是 30 秒；失败后停 60 秒，期间使用随包快照。
+ * 某个 ROM / 版本在快照里仍没有数据时就留空，不再为它单独请求 Supabase。
  */
 private const val SCORES_SNAPSHOT_RETRY_BACKOFF_MS = 60_000L
 
 /**
  * `package_scores`（全量，不分 ROM）读成功一次的复用窗口。
  *
- * 那是 1549 个包的聚合计数，所有人拿到同一份、变化很慢，却每次进应用列表都整包重拉
- * （264 KB × 每天几千次 = 出站大头）。15 分钟内复用同一份，业务上无感，出站降一个量级。
+ * 那是几千个包的聚合计数，所有人拿到同一份、变化很慢。15 分钟内复用同一份，避免重复下载。
  */
 private const val OVERALL_SCORES_TTL_MS = 15 * 60_000L
 
@@ -381,11 +381,11 @@ private const val EDGE_TELEMETRY_EVENTS_URL: String = EDGE_API_BASE_URL + "/api/
 
 /**
  * 全局包分数（`package_scores()`）的 Cloudflare 读口：D1 的 `package_scores_snapshot` 投影，
- * GET 返回与 Supabase RPC 同形的扁平行数组。读不到（超时/非 2xx/坏 JSON）才回落 Supabase。
+ * GET 返回与旧 Supabase RPC 同形的扁平行数组。读不到时不再回落 Supabase；ROM 分组数据仍从快照读。
  */
 private const val EDGE_PACKAGE_SCORES_URL: String = EDGE_API_BASE_URL + "/api/v1/package-scores"
 
-/** 全局包分数边缘快照的超时；等不到就回 Supabase，不能把进应用列表卡住。 */
+/** 全局包分数边缘快照的超时；等不到就省略全局分数，不能把进应用列表卡住。 */
 private const val EDGE_PACKAGE_SCORES_TIMEOUT_MS = 8_000L
 
 /**
@@ -404,13 +404,11 @@ class Telemetry(
     private val scope: CoroutineScope,
     private val isEnabled: suspend () -> Boolean,
     /**
-     * 包分数快照的两个源（Pages 优先）。**两个都传空串＝这一趟完全不读快照**，直接问后端：
-     * 量「后端那条路」的测试、以及「某个部署还没发布快照」，走的都是这条。
+     * 包分数快照的两个源（Pages 优先）。**两个都传空串＝这一趟完全不读快照**；
+     * 这主要供测试隔离快照路径使用，不会因此改走 Supabase。
      *
      * 注意「完全不读」包括**随包内置那一份**：它也是一个快照源（`BUNDLED_SCORES_PATH`），
-     * 里面同样有 hyperos/rom_version 行。只关网络源而不关它，快照仍然会命中，`fetchScores`
-     * 就不再问 `package_scores_for` —— 这正是 2026-11-27 那四个 `TelemetryTest` 用例
-     * NPE 的原因（`s.device` 变成 null）。
+     * 里面同样有 ROM / 版本行。测试要隔离快照行为时，必须同时关闭内置源。
      */
     private val scoresSnapshotUrl: String = SCORES_SNAPSHOT_URL,
     private val scoresSnapshotMirrorUrl: String = SCORES_SNAPSHOT_MIRROR_URL,
@@ -419,8 +417,7 @@ class Telemetry(
      *
      * 默认要：断网时它比什么都没有强。但**两个网络源都传空串时必须自动关掉** ——
      * 那是「这一趟完全不读快照」的约定（见 [scoresSnapshotUrl] 的注释），而内置那份里
-     * 真的有 `hyperos` 行：不关它，`fetchScores` 就会在本该问后端的时候命中快照，
-     * 用例量到的东西全变（`TelemetryTest` 那四个 NPE 就是这么来的）。
+     * 真的有 ROM 行：测试不关它时也可能命中快照，所以隔离网络快照测试要显式传 `false`。
      *
      * 所以默认值不是写死的 `true`，而是由两个源推导；显式传值时以传进来的为准。
      */
@@ -440,12 +437,10 @@ class Telemetry(
     /**
      * 全局包分数的 Cloudflare 读口（[EDGE_PACKAGE_SCORES_URL]）。
      *
-     * 空串或三个网络快照源都空 = 「这一趟完全不读快照」，直接问 Supabase：
-     * 现有测试用两个空串量后端路径时，不该凭空多打一条 edge 请求。
+     * 空串或三个网络快照源都空 = 「这一趟完全不读快照」，因此不发 edge 请求；
+     * 评分读取路径没有 Supabase 回退。
      */
-    private val overallScoresEdgeUrl: String =
-        if (scoresSnapshotBedUrl.isBlank() && scoresSnapshotUrl.isBlank() && scoresSnapshotMirrorUrl.isBlank()) ""
-        else EDGE_PACKAGE_SCORES_URL,
+    private val overallScoresEdgeUrl: String = EDGE_PACKAGE_SCORES_URL,
 ) {
     /**
      * 这一趟要不要读随包内置的那份分数快照。
@@ -459,7 +454,10 @@ class Telemetry(
                 scoresSnapshotUrl.isNotBlank() || scoresSnapshotMirrorUrl.isNotBlank())
 
     /** 是否尝试 edge 全局包分数：与快照源同一道「这趟读不读快照」的闸。 */
-    private val readEdgeOverallScores: Boolean = overallScoresEdgeUrl.isNotBlank()
+    private val readEdgeOverallScores: Boolean =
+        overallScoresEdgeUrl.isNotBlank() &&
+            (scoresSnapshotBedUrl.isNotBlank() ||
+                scoresSnapshotUrl.isNotBlank() || scoresSnapshotMirrorUrl.isNotBlank())
     private companion object {
         const val TAG = "Telemetry"
     }
@@ -901,65 +899,71 @@ class Telemetry(
     )
 
     /**
-     * Community scores by package name, or null if the overall ones couldn't be
-     * fetched. With a known ROM in [device] the scores for the ROM family and
-     * for its version are fetched too; if either fails, those rows are left out.
+     * Community scores by package name. Global scores come from Cloudflare; ROM-family and
+     * version scores come from GitHub / image-host snapshots, then the bundled snapshot.
+     * Missing rows stay absent; score reads never fall back to Supabase.
      */
     suspend fun fetchScores(device: DeviceContext? = null): Map<String, CommunityScore>? {
-        val overall = cachedOverallScores() ?: return null
+        val overall = cachedOverallScores()
         val known = device != null && device.hasRom
-        // **先在 GitHub 快照里本地筛**，筛不出来才问后端。方向与 PlanRepository.plansAll() 一样：
-        // `package_scores_for` 实测 377,695 个数据块，而它要回答的问题只是「这个 ROM 上这个包安不安全」。
-        // 那个函数不带身份（同一个 ROM 上所有人看到同一份），所以适合快照；快照里 rom 与
-        // rom_version 都在，本地过滤一次网络往返都不用。
-        //
-        // 快照还没发布过（仓库里没这个文件）、或者两个源都读不到，就退回 `rpc`——那是**正常路径**，
-        // 不是错误：这一趟是「内容来源」，失败不该让下面那两条请求跟着不敢发。
+        // ROM / 版本分数只从图床、GitHub 和随包快照读取。快照缺行就留空，不再按设备逐台
+        // 请求 `package_scores_for`；该 RPC 不带身份，整份答案已有快照。
         val snapshot = if (known) deviceScoresFromSnapshot(device!!) else SnapshotScores.Empty
-        suspend fun forRom(version: Int) = if (snapshot.has(version)) {
+        fun forRom(version: Int) = if (snapshot.has(version)) {
             snapshot.of(version)
         } else {
-            fetchRows(
-                "package_scores_for", """{"p_rom":"${device!!.rom}","p_rom_version":$version}""",
-            ).orEmpty()
+            emptyMap()
         }
         val family = if (known) forRom(-1) else emptyMap()
         val forDevice = if (known) forRom(device!!.romVersion) else emptyMap()
         val label = device?.romLabel().orEmpty()
         val familyLabel = if (known) romName(device!!.rom) else ""
         val rom = if (known) device!!.rom else null
-        return (overall.keys + family.keys + forDevice.keys).associateWith {
-            CommunityScore(overall[it], forDevice[it], label, family[it], rom, familyLabel, device?.romVersion ?: 0)
+        val packages = overall?.keys.orEmpty() + family.keys + forDevice.keys
+        if (packages.isEmpty() && overall == null) return null
+        return packages.associateWith {
+            CommunityScore(overall?.get(it), forDevice[it], label, family[it], rom, familyLabel, device?.romVersion ?: 0)
         }
     }
 
     /**
-     * `package_scores` 全量结果，[OVERALL_SCORES_TTL_MS] 内复用上一次读到的。
+     * Cloudflare 的全局包分数，[OVERALL_SCORES_TTL_MS] 内复用上一次结果。
      *
      * 这份数据不分设备、所有人一样，比 [deviceScoresFromSnapshot] 那份更适合缓存：后者按 ROM 分组，
-     * 这里则是一整张表。失败仍返回 null（调用方照旧当「没拿到分数」处理），不拿过期缓存兜底——
-     * 保持和旧行为一致的失败语义，避免页面在断网时把旧分数当新数据画。
+     * 这里则是一整张表。失败返回 null，并在 TTL 内记住失败，避免反复打边缘端点；不拿过期缓存兜底，
+     * 也不回落到 Supabase。
      */
     private suspend fun cachedOverallScores(): Map<String, PackageScore>? {
         val cached = overallScores
-        if (cached != null && currentTimeMillis() - overallScoresAt < OVERALL_SCORES_TTL_MS) return cached
+        val now = currentTimeMillis()
+        if (now - overallScoresAt < OVERALL_SCORES_TTL_MS) {
+            if (cached != null) return cached
+            if (overallScoresUnavailable) return null
+        }
         return overallScoresLock.withLock {
             // 等锁期间可能已有别的调用拉完并写入缓存。
             val fresh = overallScores
-            if (fresh != null && currentTimeMillis() - overallScoresAt < OVERALL_SCORES_TTL_MS) {
-                return@withLock fresh
+            val checkedAt = currentTimeMillis()
+            if (checkedAt - overallScoresAt < OVERALL_SCORES_TTL_MS) {
+                if (fresh != null) return@withLock fresh
+                if (overallScoresUnavailable) return@withLock null
             }
-            // 先走 Cloudflare 的 D1 投影；拿不到（超时/非 2xx/坏 JSON）才回落 Supabase。
-            // 用显式结果区分「成功空表」与「没拿到」：空 Map 也是成功，不能触发回退。
-            // 这里的失败只属于这一趟，不碰 deviceScoresFromSnapshot 的 snapshotFailedAt 退避。
-            val fetched = when (val edge = fetchOverallScoresFromEdge()) {
-                is OverallScoresEdgeResult.Success -> edge.scores
-                OverallScoresEdgeResult.Unavailable ->
-                    fetchRows("package_scores", "{}") ?: return@withLock null
+            // 全局表只读 Cloudflare。成功的空数组也是有效结果；失败则缓存失败状态，ROM 分组
+            // 仍可由 fetchScores 从静态快照提供，不再请求 Supabase 的 `package_scores`。
+            when (val edge = fetchOverallScoresFromEdge()) {
+                is OverallScoresEdgeResult.Success -> {
+                    overallScores = edge.scores
+                    overallScoresUnavailable = false
+                    overallScoresAt = currentTimeMillis()
+                    edge.scores
+                }
+                OverallScoresEdgeResult.Unavailable -> {
+                    overallScores = null
+                    overallScoresUnavailable = true
+                    overallScoresAt = currentTimeMillis()
+                    null
+                }
             }
-            overallScores = fetched
-            overallScoresAt = currentTimeMillis()
-            fetched
         }
     }
 
@@ -991,7 +995,7 @@ class Telemetry(
         }
     }
 
-    /** 全局包分数的拉取锁：并发调用只打 fetch 一次，且失败不会覆盖已缓存/新拉到的结果。 */
+    /** 全局包分数的拉取锁：并发调用只打一次边缘请求，并缓存成功或失败结果。 */
     private val overallScoresLock = Mutex()
 
     /** 快照读成功过一次就记着：内容是所有人一样的，整个会话不必再拉一遍几百 KB。 */
@@ -1002,9 +1006,13 @@ class Telemetry(
     @Volatile
     private var overallScores: Map<String, PackageScore>? = null
 
-    /** 上次读到 [overallScores] 的时间戳，配合 [OVERALL_SCORES_TTL_MS] 判过期。 */
+    /** 全局分数上次成功或失败的时间戳，配合 [OVERALL_SCORES_TTL_MS] 判缓存是否过期。 */
     @Volatile
     private var overallScoresAt: Long = 0L
+
+    /** 边缘端点不可用时也做负缓存，避免列表重复打开时持续重试。 */
+    @Volatile
+    private var overallScoresUnavailable: Boolean = false
 
     /** 上一次「三个源都读不到」的时间；失败后 [SCORES_SNAPSHOT_RETRY_BACKOFF_MS] 内不再去网上试。 */
     @Volatile
@@ -1027,13 +1035,12 @@ class Telemetry(
     /**
      * 这个设备的 ROM 那几组行，依次从图床、GitHub Pages、GitHub raw、APK 内置取。
      *
-     * 失败不出声：这里不是一次业务请求，读不到就是「这边没有，去问后端」。
+     * 失败不出声：读不到就是「这边没有」，不再向后端逐台查询。
      */
     private suspend fun deviceScoresFromSnapshot(device: DeviceContext): SnapshotScores {
         val rom = device.rom.lowercase()
         // 两个网络源都是空串 ⇒ 调用方明确说了「这一趟不读快照」，那内置那份也算快照，一起跳过。
-        // 不这么判的话，传了两个空串仍然会命中随包文件，`fetchScores` 就不再问
-        // `package_scores_for`（见构造参数上那段注释）。
+        // 不这么判的话，传了两个空串仍然会命中随包文件，测试就无法隔离快照读取。
         if (scoresSnapshotBedUrl.isBlank() && scoresSnapshotUrl.isBlank() &&
             scoresSnapshotMirrorUrl.isBlank()
         ) {
@@ -1087,8 +1094,7 @@ class Telemetry(
                 parseScoresRows(Res.readBytes(BUNDLED_SCORES_PATH).decodeToString())
             }.getOrDefault(emptyList())
             if (bundled.isEmpty()) return@withLock SnapshotScores.Empty
-            // 内置那份是扁平行，按 rom / rom_version 现分组；某个版本没行就不算「有」，
-            // 那一问照常去问后端。
+            // 内置那份是扁平行，按 rom / rom_version 现分组；某个版本没行就保持为空。
             val grouped = bundled.groupBy { it.rom.lowercase() }.mapValues { (_, rows) ->
                 rows.groupBy { it.romVersion }.mapValues { (_, ofVersion) ->
                     ofVersion.associate { it.score.pkg to it.score }
@@ -1102,27 +1108,10 @@ class Telemetry(
     private fun inSnapshotBackoff(): Boolean =
         snapshotFailedAt != 0L && currentTimeMillis() - snapshotFailedAt < SCORES_SNAPSHOT_RETRY_BACKOFF_MS
 
-    private suspend fun fetchRows(function: String, body: String): Map<String, PackageScore>? = try {
-        val response = client.post(TelemetryConfig.BASE_URL + function) {
-            rpcHeaders()
-            setBody(body)
-        }
-        if (!response.status.isSuccess()) {
-            LogUtils.w(TAG, "Fetching $function failed: ${response.status}")
-            null
-        } else {
-            parseScores(response.bodyAsText())
-        }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        LogUtils.w(TAG, "Fetching $function failed: $e")
-        null
-    }
 }
 
 /**
- * RPC（`package_scores` / `package_scores_for`）的一行数组 → 包名到分数的表。
+ * Cloudflare / 快照扁平行数组 → 包名到分数的表。
  *
  * 用显式 `map {}` 再 `toMap()`，不靠 `associateBy(...).mapValues { }` 的类型推断：
  * 后者在 Kotlin 里会因为 `associateBy` 的第二个类型参数被推断成 `Map<String, SnapshotScoreRow>`

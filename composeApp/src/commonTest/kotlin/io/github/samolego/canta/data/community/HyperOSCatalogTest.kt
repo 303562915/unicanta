@@ -95,7 +95,7 @@ class HyperOSCatalogTest {
                 respond("{}", HttpStatusCode.ServiceUnavailable, jsonHeaders)
             } else {
                 respond(
-                    """{"items":[{"codename":"umi","deviceName":"小米 10","brand":"Xiaomi","sourceUrl":"edge"}]}""",
+                    """{"items":[{"codename":"umi","deviceName":"小米 10","brand":"Xiaomi","sourceUrl":"edge","regions":["cn"],"supports":["OS"]}]}""",
                     HttpStatusCode.OK,
                     jsonHeaders,
                 )
