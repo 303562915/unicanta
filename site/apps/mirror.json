@@ -255,6 +255,17 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/localsend__localsend/latest.apk"
     },
     {
+      "asset": "KeePassDX-4.6.2-libre.apk",
+      "name": "KeePassDX",
+      "package": "com.kunzisoft.keepass.libre",
+      "repo": "Kunzisoft/KeePassDX",
+      "sha256": "cd63cd41cb9aabc35099bdfa19b1f89c54839227e037e7251ef32609513fa4af",
+      "size": 16359011,
+      "source": "https://github.com/Kunzisoft/KeePassDX/releases/download/4.6.2/KeePassDX-4.6.2-libre.apk",
+      "tag": "4.6.2",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/Kunzisoft__KeePassDX/latest.apk"
+    },
+    {
       "asset": "KernelSU_v3.3.2_32767-release.apk",
       "name": "KernelSU",
       "package": "me.weishu.kernelsu",
@@ -288,13 +299,277 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/RikkaApps__Shizuku/latest.apk"
     },
     {
-      "asset": "v3ray_2.4.4.474_arm64-v8a.apk",
+      "asset": "app-release.apk",
+      "name": "Droid-ify",
+      "package": "com.looker.droidify",
+      "repo": "Droid-ify/client",
+      "sha256": "3e7934ff9b811c2f77794793381241095a02bac2d163bf922cb5a5a0ed25ca82",
+      "size": 5997579,
+      "source": "https://github.com/Droid-ify/client/releases/download/v0.7.8/app-release.apk",
+      "tag": "v0.7.8",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/Droid-ify__client/latest.apk"
+    },
+    {
+      "asset": "app-release-universal.apk",
+      "name": "Material Files",
+      "package": "me.zhanghai.android.files",
+      "repo": "zhanghai/MaterialFiles",
+      "sha256": "f2e7f028fbddf51d7ee90ace27a1ae4b247511e12514d1def6c9e52435feac40",
+      "size": 13747821,
+      "source": "https://github.com/zhanghai/MaterialFiles/releases/download/v1.7.5/app-release-universal.apk",
+      "tag": "v1.7.5",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/zhanghai__MaterialFiles/latest.apk"
+    },
+    {
+      "asset": "MD3Music-6.5.0-tv-arm64-v8a.apk",
+      "name": "MD3Music",
+      "package": "com.md3music.md3music.tv",
+      "repo": "zzyoxml/md3Music",
+      "sha256": "97e88938d4e9700aa885bc911c9cd3f87935439e0047015324af22ba2497593e",
+      "size": 18907733,
+      "source": "https://github.com/zzyoxml/md3Music/releases/download/v6.5.0/MD3Music-6.5.0-tv-arm64-v8a.apk",
+      "tag": "v6.5.0",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/zzyoxml__md3Music/latest.apk"
+    },
+    {
+      "asset": "revanced-manager-2.6.0.apk",
+      "name": "ReVanced Manager",
+      "package": "app.revanced.manager.flutter",
+      "repo": "ReVanced/revanced-manager",
+      "sha256": "cba4c461553ea74eb25a7b2e1842419c7f4f40adc619b10d518c114204b7e846",
+      "size": 46860298,
+      "source": "https://github.com/ReVanced/revanced-manager/releases/download/v2.6.0/revanced-manager-2.6.0.apk",
+      "tag": "v2.6.0",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/ReVanced__revanced-manager/latest.apk"
+    },
+    {
+      "asset": "app-arm64-v8a-fdroid-release.apk",
+      "name": "Obtainium",
+      "package": "dev.imranr.obtainium.fdroid",
+      "repo": "ImranR98/Obtainium",
+      "sha256": "a4259bc2b4c105e925e3d7104efea77f07e68a714fd601baecfc511644be7e26",
+      "size": 34351790,
+      "source": "https://github.com/ImranR98/Obtainium/releases/download/v1.7.6/app-arm64-v8a-fdroid-release.apk",
+      "tag": "v1.7.6",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/ImranR98__Obtainium/latest.apk"
+    },
+    {
+      "asset": "YunX_release_1.3.1.apk",
+      "name": "云析",
+      "package": "com.yunx.app",
+      "repo": "CYQawa/YunX",
+      "sha256": "5b729d97e3e038dcc1607c0be0594e2a932db1de52799f02b3bdf059c778a253",
+      "size": 6364017,
+      "source": "https://github.com/CYQawa/YunX/releases/download/v1.3.1/YunX_release_1.3.1.apk",
+      "tag": "v1.3.1",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/CYQawa__YunX/latest.apk"
+    },
+    {
+      "asset": "AppManager_v4.1.1.apk",
+      "name": "App Manager",
+      "package": "io.github.muntashirakon.AppManager",
+      "repo": "MuntashirAkon/AppManager",
+      "sha256": "2540d6d9352acd8b04d6210140630a380abb1bc46ad4745c89ad97603dee3c40",
+      "size": 28270163,
+      "source": "https://github.com/MuntashirAkon/AppManager/releases/download/v4.1.1/AppManager_v4.1.1.apk",
+      "tag": "v4.1.1",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/MuntashirAkon__AppManager/latest.apk"
+    },
+    {
+      "asset": "Shizuku+-Drop-In-v13.6.0.r2551.apk",
+      "name": "Shizuku+",
+      "package": "moe.shizuku.privileged.api",
+      "repo": "thejaustin/ShizukuPlus",
+      "sha256": "ff76210230104cf449c00af19f78793e0d7454131aeacc483e6aba47eef5a0bb",
+      "size": 8420046,
+      "source": "https://github.com/thejaustin/ShizukuPlus/releases/download/v13.6.0.r2551/Shizuku%2B-Drop-In-v13.6.0.r2551.apk",
+      "tag": "v13.6.0.r2551",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/thejaustin__ShizukuPlus/latest.apk"
+    },
+    {
+      "asset": "BiliPai-0.14.6.apk",
+      "name": "BiliPai",
+      "package": "com.android.purebilibili",
+      "repo": "jay3-yy/BiliPai",
+      "sha256": "e720f9dc0b7c2f62ac3fcc788eb244867a95e34fee67a887bca48f7fa9b29240",
+      "size": 33477051,
+      "source": "https://github.com/jay3-yy/BiliPai/releases/download/v0.14.6/BiliPai-0.14.6.apk",
+      "tag": "v0.14.6",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/jay3-yy__BiliPai/latest.apk"
+    },
+    {
+      "asset": "CyIME-1.16.13-arm64-v8a.apk",
+      "name": "CyIME",
+      "package": "com.cyletix.cyime",
+      "repo": "Cyletix/CyIME",
+      "sha256": "af99426f96f5d467ba5ea06cd52ce0781200bdaaec512fe2030dc7c46632e695",
+      "size": 77559464,
+      "source": "https://github.com/Cyletix/CyIME/releases/download/1.16.13/CyIME-1.16.13-arm64-v8a.apk",
+      "tag": "1.16.13",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/Cyletix__CyIME/latest.apk"
+    },
+    {
+      "asset": "Komi-Store-1.9.4.apk",
+      "name": "Komi Store",
+      "package": "zed.rainxch.githubstore",
+      "repo": "komi-store/komi-store",
+      "sha256": "98d859045d149f0d589942a32dcd465c6b1b9cc71347f050ef5c6e6decef3ac0",
+      "size": 44754752,
+      "source": "https://github.com/komi-store/komi-store/releases/download/v1.9.4/Komi-Store-1.9.4.apk",
+      "tag": "v1.9.4",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/komi-store__komi-store/latest.apk"
+    },
+    {
+      "asset": "SukiSU_Nova_v3.0.0_35000-arm64-v8a-release.apk",
+      "name": "SukiSU Nova",
+      "package": "com.sukisu.nova",
+      "repo": "SukiSU-Nova/SukiSU-Nova",
+      "sha256": "1202adb835a64d8b3df703da7884a2966f8728c131cffb29fb5f48d31d81ac85",
+      "size": 12016450,
+      "source": "https://github.com/SukiSU-Nova/SukiSU-Nova/releases/download/v3.0.0/SukiSU_Nova_v3.0.0_35000-arm64-v8a-release.apk",
+      "tag": "v3.0.0",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/SukiSU-Nova__SukiSU-Nova/latest.apk"
+    },
+    {
+      "asset": "shizuku-next.apk",
+      "name": "Shizuku-Next",
+      "package": "moe.shizuku.privileged.api",
+      "repo": "rushiranpise/Shizuku-Next",
+      "sha256": "6f1d61bbf6db91e48edc69220c6d2b877a92d4c8efb08f3dc8ef5242c769336b",
+      "size": 7682750,
+      "source": "https://github.com/rushiranpise/Shizuku-Next/releases/download/v14.0.46-next/shizuku-next.apk",
+      "tag": "v14.0.46-next",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/rushiranpise__Shizuku-Next/latest.apk"
+    },
+    {
+      "asset": "GKD-XA-v1.6.1.apk",
+      "name": "GKD-XA",
+      "package": "li.songe.gkdx",
+      "repo": "84593320z/GKD-XA",
+      "sha256": "d0a4341bc3e9178dfbf2f68ff62200457369dd90c85b5bac14cc7b3ffe278148",
+      "size": 4976924,
+      "source": "https://github.com/84593320z/GKD-XA/releases/download/v1.6.1/GKD-XA-v1.6.1.apk",
+      "tag": "v1.6.1",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/84593320z__GKD-XA/latest.apk"
+    },
+    {
+      "asset": "app-release.apk",
+      "name": "Sky ADB",
+      "package": "com.sky22333.skyadb",
+      "repo": "sky22333/skyadb",
+      "sha256": "7bfd2f5d3d2fff9fe3670c64417724da355e99d70a409732a749eadfee5c4381",
+      "size": 11487173,
+      "source": "https://github.com/sky22333/skyadb/releases/download/v1.2.4/app-release.apk",
+      "tag": "v1.2.4",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/sky22333__skyadb/latest.apk"
+    },
+    {
+      "asset": "InstallerX-Revived-online-26.09.apk",
+      "name": "InstallerX-Revived",
+      "package": "com.rosan.installer.x.revived",
+      "repo": "wxxsfxyzm/InstallerX-Revived",
+      "sha256": "fe7ac4737885a0426042222e27ed0a637e481e72c742ebe09142fd51448ae85b",
+      "size": 6058248,
+      "source": "https://github.com/wxxsfxyzm/InstallerX-Revived/releases/download/26.09/InstallerX-Revived-online-26.09.apk",
+      "tag": "26.09",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/wxxsfxyzm__InstallerX-Revived/latest.apk"
+    },
+    {
+      "asset": "app-release-sign.apk",
+      "name": "ShizuCoreFetch",
+      "package": "xyz.siwane.shizucorefetch",
+      "repo": "elhizazi1/ShizuCoreFetch",
+      "sha256": "2f64c35b699ce388e04274e5625245292d21905b258c1b8f542f26f417eb911a",
+      "size": 5554260,
+      "source": "https://github.com/elhizazi1/ShizuCoreFetch/releases/download/2.5.1/app-release-sign.apk",
+      "tag": "2.5.1",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/elhizazi1__ShizuCoreFetch/latest.apk"
+    },
+    {
+      "asset": "ObtainX-v2.36.0-arm64-v8a.apk",
+      "name": "ObtainX",
+      "package": "dev.bikram.obtainx",
+      "repo": "bikram-agarwal/ObtainX",
+      "sha256": "96b1d85f3582ebee9c430bdc0ce647a8ced5df128e9d8b43a507f37e3f9145ed",
+      "size": 27264381,
+      "source": "https://github.com/bikram-agarwal/ObtainX/releases/download/v2.36.0/ObtainX-v2.36.0-arm64-v8a.apk",
+      "tag": "v2.36.0",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/bikram-agarwal__ObtainX/latest.apk"
+    },
+    {
+      "asset": "FlClash-0.9.6-android-arm64.apk",
+      "name": "FlClash",
+      "package": "com.follow.clash",
+      "repo": "concord-net/FlClash",
+      "sha256": "016b7f7d947672f3771e5f753cc9da41f345422a82f40df326c806e0fa7401c1",
+      "size": 49437143,
+      "source": "https://github.com/concord-net/FlClash/releases/download/v0.9.6/FlClash-0.9.6-android-arm64.apk",
+      "tag": "v0.9.6",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/concord-net__FlClash/latest.apk"
+    },
+    {
+      "asset": "breezy-weather-arm64-v8a-v6.2.3_standard.apk",
+      "name": "breezy-weather",
+      "package": "org.breezyweather",
+      "repo": "breezy-weather/breezy-weather",
+      "sha256": "3487aa8388eb344e3c95df59cf10729357c4bf6d8a4be8b98b7219df1a3994fb",
+      "size": 15850727,
+      "source": "https://github.com/breezy-weather/breezy-weather/releases/download/v6.2.3/breezy-weather-arm64-v8a-v6.2.3_standard.apk",
+      "tag": "v6.2.3",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/breezy-weather__breezy-weather/latest.apk"
+    },
+    {
+      "asset": "PiliPlus_android_2.2.1-217fb54f5+5655_arm64-v8a.apk",
+      "name": "PiliPlus",
+      "package": "com.example.piliplus",
+      "repo": "bggRGjQaUbCoE/PiliPlus",
+      "sha256": "50565b721390f28c1b4977de2ea5b7e8319098a0873f4c7392e037dc51e39e37",
+      "size": 25335911,
+      "source": "https://github.com/bggRGjQaUbCoE/PiliPlus/releases/download/2.2.1/PiliPlus_android_2.2.1-217fb54f5%2B5655_arm64-v8a.apk",
+      "tag": "2.2.1",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/bggRGjQaUbCoE__PiliPlus/latest.apk"
+    },
+    {
+      "asset": "rustdesk-1.5.5-aarch64-signed.apk",
+      "name": "RustDesk",
+      "package": "com.carriez.flutter_hbb",
+      "repo": "rustdesk/rustdesk",
+      "sha256": "44070174170b24618cb8539355173fa2e5bb158835a408a751ac52c58baea67f",
+      "size": 29335738,
+      "source": "https://github.com/rustdesk/rustdesk/releases/download/1.5.5/rustdesk-1.5.5-aarch64-signed.apk",
+      "tag": "1.5.5",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/rustdesk__rustdesk/latest.apk"
+    },
+    {
+      "asset": "Mulin_2.9.1-326_arm64-v8a_release.apk",
+      "name": "Muse",
+      "package": "io.zer0.muse",
+      "repo": "Zer0Qing/Muse",
+      "sha256": "4c950cdc4364fb4cb6e13e230faedd2987ad0bfa4a2ad341f8cc05b8db3766ac",
+      "size": 82559679,
+      "source": "https://github.com/Zer0Qing/Mulin/releases/download/v2.9.1/Mulin_2.9.1-326_arm64-v8a_release.apk",
+      "tag": "v2.9.1",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/Zer0Qing__Muse/latest.apk"
+    },
+    {
+      "asset": "hakimi-3.6.2-armv7.apk",
+      "name": "哈基米",
+      "package": "com.hakimi.probe",
+      "repo": "NLick47/hakimi",
+      "sha256": "8b52965186ede1cef3422c11fed6d48d051684bdbb2fa229c3e2ac7352d916f9",
+      "size": 2514782,
+      "source": "https://github.com/NLick47/hakimi/releases/download/release-2026.12.11/hakimi-3.6.2-armv7.apk",
+      "tag": "release-2026.12.11",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/NLick47__hakimi/latest.apk"
+    },
+    {
+      "asset": "v3ray_2.4.4.477_arm64-v8a.apk",
       "name": "v3ray",
       "package": "com.v2ray.ang",
       "repo": "303562915/v3ray",
-      "sha256": "8b0756ba52d50815ac5fc5a18c451ad0fd423d30102f75e334008f8e646282dd",
-      "size": 25918699,
-      "source": "https://github.com/303562915/v3ray/releases/download/dev/v3ray_2.4.4.474_arm64-v8a.apk",
+      "sha256": "460c79e4030eb482c793f24e5ff3cadfdeef598530316e517b558aba3e125fd0",
+      "size": 25919195,
+      "source": "https://github.com/303562915/v3ray/releases/download/dev/v3ray_2.4.4.477_arm64-v8a.apk",
       "tag": "dev",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/303562915__v3ray/latest.apk"
     },
@@ -323,7 +598,11 @@
     {
       "reason": "no_release",
       "repo": "whyorean/AuroraStore"
+    },
+    {
+      "reason": "no_release",
+      "repo": "PeterCxy/Shelter"
     }
   ],
-  "updated_at": "2026-12-19T12:03:53Z"
+  "updated_at": "2026-12-19T17:08:39Z"
 }
