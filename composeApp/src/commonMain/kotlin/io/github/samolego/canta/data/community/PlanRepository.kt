@@ -1506,13 +1506,13 @@ class PlanRepository(
     /**
      * Whether the community backend answers at all.
      *
-     * Uploading needs the request to leave the phone, and on many networks that only happens
-     * through a VPN or a proxy. Any answer proves reachability — the REST root answering "not
-     * found" is still a host that answered — so the check is about the route, not about the call.
+     * 探的是上传方案真正会走的 CF 边缘（`GET [EDGE_API_BASE_URL]/api/v1/upload-challenge`，不带凭据，
+     * 边缘只答 405、不签发 nonce）：以前探的是 Supabase 的 REST 根，Supabase 整体 402 或连不上时，
+     * 明明 CF 能收的提交也被预检拦在按钮上。Any answer proves reachability — a 405 is still a host
+     * that answered — so the check is about the route, not about the call.
      */
     suspend fun isReachable(): Boolean =
-        answers { client.head(baseUrl) { header("apikey", apiKey) } } ||
-            answers { client.get(baseUrl) { header("apikey", apiKey) } }
+        answers { client.get(EDGE_API_BASE_URL + "/api/v1/upload-challenge") }
     // 这里不写 BackendHealth：调用它的人自己知道该怎么处理这个答案。
     // 主界面的确认探测要连着两次失败才置位，页面上的上传预检只把结果画在自己的提示条里——
     // 谁都不是"这一次失败就等于断网"。
