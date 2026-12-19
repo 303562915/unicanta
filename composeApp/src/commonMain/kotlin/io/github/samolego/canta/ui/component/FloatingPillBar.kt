@@ -182,6 +182,13 @@ fun FloatingPillBar(
         fontSize = LabelSize,
         lineHeight = LabelLine,
     )
+    val hasLensGlass = glassEnabled && floating && backdrop != null && lensSeeThrough
+    val tabsBackdrop = if (hasLensGlass) rememberLayerBackdrop() else null
+    val lensBackdrop = if (hasLensGlass && backdrop != null && tabsBackdrop != null) {
+        rememberCombinedBackdrop(backdrop, tabsBackdrop)
+    } else {
+        backdrop
+    }
 
     LaunchedEffect(selectedIndex, lensIndex) {
         if (pressedIndex == null) lensIndex.animateTo(selectedIndex.toFloat(), IndexSpring)
@@ -318,6 +325,7 @@ fun FloatingPillBar(
                             .graphicsLayer {
                                 scaleX = scaleXValue
                                 scaleY = scaleYValue
+                                alpha = if (hasLensGlass) 1f - pressProgress else 1f
                             }
                             .drawBehind {
                                 val radius = if (floating) {
@@ -351,6 +359,89 @@ fun FloatingPillBar(
                                 },
                             )
                         }
+                    }
+
+                    if (hasLensGlass && backdrop != null && tabsBackdrop != null) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(vertical = BarPadding)
+                                .clearAndSetSemantics {}
+                                .alpha(0f)
+                                .layerBackdrop(tabsBackdrop)
+                                .drawBackdrop(
+                                    backdrop = backdrop,
+                                    shape = { RoundedCornerShape(percent = 50) },
+                                    effects = {
+                                        vibrancy()
+                                        blur(8.dp.toPx())
+                                        lens(
+                                            24.dp.toPx() * pressProgress,
+                                            24.dp.toPx() * pressProgress,
+                                        )
+                                    },
+                                    highlight = { Highlight.Default.copy(alpha = pressProgress) },
+                                    onDrawSurface = { drawRect(barColor) },
+                                )
+                                .graphicsLayer { colorFilter = ColorFilter.tint(colors.primary) }
+                                .padding(horizontal = BarPadding),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            items.forEach { item ->
+                                DockEntry(
+                                    item = item,
+                                    tinted = true,
+                                    scale = if (glass == FlGlass.Extreme) {
+                                        lerp(1f, 1.2f, pressProgress)
+                                    } else {
+                                        1f
+                                    },
+                                    labelStyle = labelStyle,
+                                    onActivate = {},
+                                )
+                            }
+                        }
+                    }
+
+                    if (hasLensGlass && lensBackdrop != null && pressProgress > 0.001f) {
+                        Box(
+                            modifier = Modifier
+                                .padding(horizontal = BarPadding)
+                                .offset { IntOffset((lensPosition * tabWidthPx).roundToInt(), 0) }
+                                .size(tabWidth, SelectedHeight)
+                                .drawBackdrop(
+                                    backdrop = lensBackdrop,
+                                    shape = { lensShape },
+                                    effects = {
+                                        lens(
+                                            10.dp.toPx() * pressProgress,
+                                            14.dp.toPx() * pressProgress,
+                                            chromaticAberration = true,
+                                        )
+                                    },
+                                    highlight = { Highlight.Default.copy(alpha = pressProgress) },
+                                    shadow = { Shadow(alpha = pressProgress) },
+                                    innerShadow = {
+                                        InnerShadow(
+                                            radius = 8.dp * pressProgress,
+                                            alpha = pressProgress,
+                                        )
+                                    },
+                                    layerBlock = {
+                                        scaleX = scaleXValue
+                                        scaleY = scaleYValue
+                                    },
+                                    onDrawSurface = {
+                                        val restingTint = if (dark) {
+                                            Color.White.copy(alpha = 0.10f)
+                                        } else {
+                                            Color.Black.copy(alpha = 0.10f)
+                                        }
+                                        drawRect(restingTint, alpha = 1f - pressProgress)
+                                        drawRect(Color.Black.copy(alpha = 0.03f * pressProgress))
+                                    },
+                                ),
+                        )
                     }
 
                 }
