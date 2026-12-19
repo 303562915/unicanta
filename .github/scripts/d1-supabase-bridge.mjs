@@ -803,11 +803,24 @@ function buildActionSql(a, d) {
     if (a.parent) {
       const pv = /^[0-9]+$/.test(String(a.parent.value)) ? String(a.parent.value) : sqlLit(String(a.parent.value));
       head = `insert into public.${a.table} (${cols})${override} select ${vals.join(", ")} where exists (select 1 from public.${a.parent.table} p where p.id = ${pv})`;
+    } else if (a.table === "community_comments" && a.data.parent_id) {
+      // 回复的父评论可能已在 D1 软删并从 Supabase 删掉（FK 是 ON DELETE CASCADE）。D1 读侧仍展示
+      // 未删的回复，所以父行不在时按根评论落库（parent_id = null），不撞 community_comments_parent_id_fkey。
+      const pv = reqId(a.data.parent_id, "parent_id");
+      const pi = a.cols.findIndex(([c]) => c === "parent_id");
+      if (pi < 0) throw new Error("missing_parent_id_col");
+      vals[pi] = `case when exists (select 1 from public.community_comments p where p.id = ${pv}) then ${pv} else null end`;
+      head = `insert into public.${a.table} (${cols})${override} values (${vals.join(", ")})`;
     } else {
       head = `insert into public.${a.table} (${cols})${override} values (${vals.join(", ")})`;
     }
     out.push(`${head} on conflict (${conflict}) ${upd};`);
   } else if (a.op === "delete") {
+    if (a.table === "community_comments" && a.pk?.id && a.domain !== "content_deletions") {
+      // 删父评论前先把回复提成根评论：Supabase 的 parent_id 外键是 ON DELETE CASCADE，
+      // 直接删会把 D1 里还在的回复一起带走（老客户端看不到），ledger 却仍记着它们已 upsert。
+      out.push(`update public.community_comments set parent_id = null where parent_id = ${pkValue("id", a.pk.id)};`);
+    }
     out.push(`delete from public.${a.table} where ${pkCondition(a.pk)};`);
     for (const s of a.extraSql || []) out.push(s);
   } else {
