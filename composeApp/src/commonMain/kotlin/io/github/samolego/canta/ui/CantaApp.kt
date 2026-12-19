@@ -2178,6 +2178,10 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     // 与这条帖子无关，fluxdo 的 TopicDetailPage 同样是独立全屏页。
                     onOpenThread = { post -> navController.navigate(Screen.PostDetail.of(post.id)) },
                     onOpenPlan = { id -> navController.navigate(Screen.PlanDetail.routeFor(id)) },
+                    onOpenRecommend = { source, key ->
+                        navController.navigate(Screen.RecommendDetail.routeFor(source, key)) { launchSingleTop = true }
+                    },
+                    onOpenAirport = { id -> navController.navigate(Screen.AirportDetail.routeFor(id)) },
                 )
             }
             backPreviewComposable(route = Screen.PostDrafts.route) {
@@ -2215,6 +2219,10 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onOpenCompose = { draft -> navController.navigate(Screen.PostEditor.routeFor(draft?.id.orEmpty())) },
                     onOpenDrafts = null,
                     onOpenPlan = { id -> navController.navigate(Screen.PlanDetail.routeFor(id)) },
+                    onOpenRecommend = { source, key ->
+                        navController.navigate(Screen.RecommendDetail.routeFor(source, key)) { launchSingleTop = true }
+                    },
+                    onOpenAirport = { id -> navController.navigate(Screen.AirportDetail.routeFor(id)) },
                 )
             }
             backPreviewComposable(route = Screen.PostEditor.route) { entry ->
@@ -2264,6 +2272,10 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     initialDraftId = editorDraftId,
                     onEditorClosed = { navController.popBackStack() },
                     onOpenPlan = { id -> navController.navigate(Screen.PlanDetail.routeFor(id)) },
+                    onOpenRecommend = { source, key ->
+                        navController.navigate(Screen.RecommendDetail.routeFor(source, key)) { launchSingleTop = true }
+                    },
+                    onOpenAirport = { id -> navController.navigate(Screen.AirportDetail.routeFor(id)) },
                 )
             }
             backPreviewComposable(route = Screen.PostDetail.route) { entry ->
@@ -2323,6 +2335,10 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onOpenThread = { post -> navController.navigate(Screen.PostDetail.of(post.id)) },
                     onOpenCompose = { draft -> navController.navigate(Screen.PostEditor.routeFor(draft?.id.orEmpty())) },
                     onOpenPlan = { id -> navController.navigate(Screen.PlanDetail.routeFor(id)) },
+                    onOpenRecommend = { source, key ->
+                        navController.navigate(Screen.RecommendDetail.routeFor(source, key)) { launchSingleTop = true }
+                    },
+                    onOpenAirport = { id -> navController.navigate(Screen.AirportDetail.routeFor(id)) },
                 )
             }
             backPreviewComposable(route = Screen.WeeklyRank.route) {

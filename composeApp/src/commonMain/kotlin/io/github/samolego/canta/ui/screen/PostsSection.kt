@@ -263,6 +263,11 @@ import io.github.samolego.canta.data.recommend.Recommendations
 import io.github.samolego.canta.data.rank.WeeklyRankRepository
 import io.github.samolego.canta.ui.component.AuthorLabel
 import io.github.samolego.canta.ui.component.AnonymousDot
+import io.github.samolego.canta.ui.component.CommunityCardTarget
+import io.github.samolego.canta.ui.component.communityAirportUri
+import io.github.samolego.canta.ui.component.communityAppUri
+import io.github.samolego.canta.ui.component.communityCardTargetOf
+import io.github.samolego.canta.ui.component.communityPlanUri
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.EmotionPicker
 import io.github.samolego.canta.ui.component.rememberEmotionPick
@@ -1558,17 +1563,25 @@ internal fun PostsScreen(
     onOpenThread: ((CommunityPost) -> Unit)? = null,
     /** 帖子正文中的社区方案链接打开应用内详情。 */
     onOpenPlan: ((Long) -> Unit)? = null,
+    /** 帖子正文里的推荐软件卡片；[source] 是 app / suggestion。 */
+    onOpenRecommend: ((String, String) -> Unit)? = null,
+    /** 帖子正文里的机场卡片。 */
+    onOpenAirport: ((Long) -> Unit)? = null,
     /** 身份初始化完成后才读写草稿；防止署名短暂成为错误的草稿 owner。 */
     identityReady: Boolean = authorId.isNotBlank(),
 ) {
     val scope = rememberCoroutineScope()
     val defaultUriHandler = LocalUriHandler.current
-    val postUriHandler = remember(defaultUriHandler, onOpenPlan) {
+    val postUriHandler = remember(defaultUriHandler, onOpenPlan, onOpenRecommend, onOpenAirport) {
         object : UriHandler {
             override fun openUri(uri: String) {
-                val planId = communityPlanIdFromShareUrl(uri)
-                if (planId != null && onOpenPlan != null) onOpenPlan(planId)
-                else defaultUriHandler.openUri(uri)
+                when (val target = communityCardTargetOf(uri)) {
+                    is CommunityCardTarget.Plan ->
+                        if (onOpenPlan != null) onOpenPlan(target.id) else defaultUriHandler.openUri(uri)
+                    is CommunityCardTarget.App -> onOpenRecommend?.invoke(target.source, target.key)
+                    is CommunityCardTarget.Airport -> onOpenAirport?.invoke(target.id)
+                    null -> defaultUriHandler.openUri(uri)
+                }
             }
         }
     }
@@ -1709,18 +1722,22 @@ internal fun PostsScreen(
                         section = "方案",
                         title = plan.title,
                         subtitle = plan.deviceLabel,
-                        url = "https://303562915.github.io/unicanta/#share/${plan.id}",
+                        url = communityPlanUri(plan.id),
                     ),
                 )
             }
             apps.forEach { app ->
-                if (app.url.isNotBlank()) {
-                    add(CardChoice("软件", app.name, app.summary, app.url))
+                if (app.id.isNotBlank()) {
+                    val communityId = app.id.removePrefix(COMMUNITY_ID_PREFIX)
+                    val source = if (communityId != app.id) RECOMMEND_SOURCE_SUGGESTION else RECOMMEND_SOURCE_APP
+                    val key = if (source == RECOMMEND_SOURCE_SUGGESTION) communityId else app.id
+                    add(CardChoice("软件", app.name, app.summary, communityAppUri(source, key)))
                 }
             }
             airports.forEach { airport ->
-                val url = airport.url.ifBlank { "https://303562915.github.io/unicanta/#airport/${airport.id}" }
-                add(CardChoice("机场", airport.name, airport.summary, url))
+                if (airport.id > 0L) {
+                    add(CardChoice("机场", airport.name, airport.summary, communityAirportUri(airport.id)))
+                }
             }
         }
         cardLoading = false
@@ -3373,9 +3390,8 @@ internal fun PostsScreen(
             error = shareError,
             onDismiss = { sharePickerOpen = false },
             onPick = { plan ->
-                // 与正文里那排 Markdown 模板同一条路：插在光标处，不是往末尾追加。
-                // 前面空一行（光标不在行尾时补）是为了让分享码自成一段——它是一整块引用。
-                val shareUrl = "https://303562915.github.io/unicanta/#share/${plan.id}"
+                // 卡片用内部方案 URI（只带方案 id），渲染时显示为方案卡片并直接在应用内打开。
+                val shareUrl = communityPlanUri(plan.id)
                 val shareTitle = plan.title.trim().replace('\n', ' ')
                 val share = if (shareTitle.isBlank()) shareUrl else "$shareTitle\n$shareUrl"
                 val at = body.selection.min

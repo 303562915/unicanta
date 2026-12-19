@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Reply
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.PlayCircle
@@ -373,6 +374,8 @@ private fun MiniMarkdownContent(
                 // 见 [LinkPreviewCard]。视频那一支在它上面，所以 `.mp4` 永远走视频卡。
                 is MdBlock.LinkCard -> LinkPreviewCard(block.url)
 
+                is MdBlock.CommunityCard -> CommunityCardView(block.uri, block.target, block.title)
+
                 // 上下 12dp 写在 [blockMargins] 里，这里不再套 `padding(vertical = …)`：外边距由
                 // 渲染层统一折叠，块里再留一份就等于相加。参考的 `hr { margin: 1.5em 0 }`
                 // （`export_utils.dart:663-668`）@15px 是 22.5dp；本仓取 12 是本表里唯一一处不照抄
@@ -565,6 +568,7 @@ private fun blockMargins(block: MdBlock): BlockMargins = when (block) {
     is MdBlock.Table -> BlockMargins(BlockMargin, BlockMargin)
     is MdBlock.Video -> BlockMargins(BlockMargin, BlockMargin)
     is MdBlock.LinkCard -> BlockMargins(BlockMargin, BlockMargin)
+    is MdBlock.CommunityCard -> BlockMargins(BlockMargin, BlockMargin)
     // 图片总是以 [MdUnit.Images] 的身份进来（单张也是），这一支只为让 when 穷尽。
     is MdBlock.Image -> BlockMargins(BlockMargin, BlockMargin)
     MdBlock.Rule -> BlockMargins(RuleMargin, RuleMargin)
@@ -2014,6 +2018,77 @@ private fun LinkPreviewCard(url: String) {
     }
 }
 
+/** 帖子里的方案 / 软件 / 机场卡片：显示标题和内部跳转入口，不再把外链域名露出来。 */
+@Composable
+private fun CommunityCardView(uri: String, target: CommunityCardTarget, title: String) {
+    val uriHandler = LocalUriHandler.current
+    val scheme = MaterialTheme.colorScheme
+    val mark = when (target) {
+        is CommunityCardTarget.Plan -> "方"
+        is CommunityCardTarget.App -> "软"
+        is CommunityCardTarget.Airport -> "机"
+    }
+    val label = when (target) {
+        is CommunityCardTarget.Plan -> "方案 #${target.id}"
+        is CommunityCardTarget.App -> "软件"
+        is CommunityCardTarget.Airport -> "机场 #${target.id}"
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp, bottom = 8.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(scheme.surfaceContainerHighest.copy(alpha = 0.5f))
+            .border(1.dp, scheme.outlineVariant, RoundedCornerShape(8.dp))
+            .clickable { uriHandler.openUri(uri) }
+            .heightIn(min = 56.dp)
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .background(scheme.primaryContainer.copy(alpha = 0.5f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = mark,
+                style = MaterialTheme.typography.titleMedium,
+                color = scheme.primary,
+                maxLines = 1,
+            )
+        }
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 10.dp, end = 8.dp),
+        ) {
+            Text(
+                text = title.ifBlank { label },
+                style = MaterialTheme.typography.labelMedium,
+                color = scheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = scheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
+        Icon(
+            imageVector = Icons.Rounded.ChevronRight,
+            contentDescription = null,
+            tint = scheme.onSurfaceVariant,
+            modifier = Modifier.size(16.dp),
+        )
+    }
+}
+
 // ---------------------------------------------------------------------------
 // 块级解析
 // ---------------------------------------------------------------------------
@@ -2048,6 +2123,12 @@ private sealed interface MdBlock {
      * 链接卡只有一行文字），而且"哪一种先判"是显示优先级的一部分，见 [linkCardOf]。
      */
     class LinkCard(val url: String) : MdBlock
+    /** 社区卡片：标题行 + 内部目标；只在应用内打开，不显示外链域名。 */
+    class CommunityCard(
+        val uri: String,
+        val target: CommunityCardTarget,
+        val title: String,
+    ) : MdBlock
     object Rule : MdBlock
     object Gap : MdBlock
 }
@@ -2117,6 +2198,22 @@ private fun parseBlocks(text: String): List<MdBlock> {
         val video = videoLinkOf(trimmed)
         if (video != null) {
             blocks += MdBlock.Video(video)
+            i++
+            continue
+        }
+        // 社区卡片（方案 / 软件 / 机场）：整行内部 URI；上一行若只是标题，就一起收进卡片里。
+        val communityTarget = communityCardTargetOf(trimmed)
+        if (communityTarget != null) {
+            val previousIndex = if (blocks.lastOrNull() === MdBlock.Gap) blocks.lastIndex - 1 else blocks.lastIndex
+            val previous = blocks.getOrNull(previousIndex)
+            val title = if (previous is MdBlock.Paragraph && !previous.text.contains('\n')) {
+                if (blocks.lastOrNull() === MdBlock.Gap) blocks.removeAt(blocks.lastIndex)
+                blocks.removeAt(blocks.lastIndex)
+                previous.text
+            } else {
+                ""
+            }
+            blocks += MdBlock.CommunityCard(trimmed, communityTarget, title)
             i++
             continue
         }
@@ -2194,7 +2291,8 @@ private fun startsBlock(trimmed: String): Boolean =
         videoLinkOf(trimmed) != null ||
         // 整行链接也要能自己起一块，否则它会被上面的段落循环当成"上一段的续行"吞掉，
         // 于是"整行一个地址"变成段落里的一句可点文字，链接卡永远出不来。
-        linkCardOf(trimmed) != null
+        linkCardOf(trimmed) != null ||
+        communityCardTargetOf(trimmed) != null
 
 /**
  * 带上下标的版本：段落循环用它。
