@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
@@ -220,8 +221,7 @@ fun FloatingPillBar(
                 ),
         ) {
             val barLayerBlock: GraphicsLayerScope.() -> Unit = {
-                val side = maxOf(size.width, size.height)
-                val growth = if (side > 0f) minOf(0.25f, 16f / side) else 0f
+                val growth = if (size.width > 0f) 16.dp.toPx() / size.width else 0f
                 val scale = 1f + pressProgress * growth
                 scaleX = scale
                 scaleY = scale
@@ -251,8 +251,15 @@ fun FloatingPillBar(
                                 clip = false,
                             )
                             .graphicsLayer(barLayerBlock)
+                            .clip(shape)
                             .background(barColor, shape)
-                            .border(1.dp, Color.White.copy(alpha = if (dark) 0.10f else 0.55f), shape)
+                            .then(
+                                if (glassEnabled) {
+                                    Modifier.border(1.dp, Color.White.copy(alpha = if (dark) 0.10f else 0.55f), shape)
+                                } else {
+                                    Modifier
+                                },
+                            )
                     },
                 )
 
@@ -268,8 +275,10 @@ fun FloatingPillBar(
                                 val down = awaitFirstDown(requireUnconsumed = false)
                                 val usable = (size.width - padPx * 2f).coerceAtLeast(1f)
                                 val tabWidth = usable / currentItems.size.coerceAtLeast(1)
-                                fun indexAt(x: Float): Int =
-                                    ((x - padPx) / tabWidth).roundToInt().coerceIn(0, lastIndex)
+                                fun indexAt(x: Float): Int {
+                                    val raw = ((x - padPx) / tabWidth).toInt()
+                                    return raw.coerceIn(0, lastIndex)
+                                }
 
                                 val startIndex = indexAt(down.position.x)
                                 pressedIndex = startIndex
@@ -300,7 +309,7 @@ fun FloatingPillBar(
                                         dragging = true
                                     }
                                     if (dragging) {
-                                        val position = ((change.position.x - padPx) / tabWidth)
+                                        val position = (((change.position.x - padPx) / tabWidth) - 0.5f)
                                             .coerceIn(0f, lastIndex.toFloat())
                                         scope.launch { lensIndex.snapTo(position) }
                                         val next = position.roundToInt().coerceIn(0, lastIndex)
@@ -329,11 +338,15 @@ fun FloatingPillBar(
                                     if (finalIndex != currentSelected) {
                                         lastTapAt = 0L
                                         currentOnSelect(item.key)
-                                    } else if (releasedAt - lastTapAt in 1..viewConfiguration.doubleTapTimeoutMillis) {
+                                    } else if (!dragging &&
+                                        releasedAt - lastTapAt in 1..viewConfiguration.doubleTapTimeoutMillis
+                                    ) {
                                         lastTapAt = 0L
                                         currentOnReselect(item.key)
-                                    } else {
+                                    } else if (!dragging) {
                                         lastTapAt = releasedAt
+                                    } else {
+                                        lastTapAt = 0L
                                     }
                                 }
                             }
@@ -357,7 +370,7 @@ fun FloatingPillBar(
                                 }
                             }
                             .drawBehind {
-                                if (!glassEnabled) {
+                                if (!glassEnabled || !lensSeeThrough) {
                                     drawRoundRect(
                                         color = colors.secondaryContainer,
                                         cornerRadius = CornerRadius(minOf(size.width, size.height) / 3f),
