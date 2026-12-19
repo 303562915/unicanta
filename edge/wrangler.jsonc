@@ -12,6 +12,17 @@
       "migrations_dir": "migrations"
     }
   ],
+  // 聊天实时：每个会话一个 ChatRoom（src/chat-room.js）。`idFromName("chat:"+会话号)` 让同一个群
+  // 的所有连接落到同一个实例上，写侧发完消息往它打一下就能广播出去。Pages 那边通过
+  // `script_name = "unicanta-edge"` 绑同一个命名空间（见 edge-pages/wrangler.toml）。
+  "durable_objects": {
+    "bindings": [
+      { "name": "CHAT_ROOM", "class_name": "ChatRoom" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1-chat-room", "new_classes": ["ChatRoom"] }
+  ],
   "vars": { "READINESS_RENEW_WHEN_SOURCE_DOWN": "true", "CHAT_ENABLED": "false" },
   "triggers": {
     // 原来是 `*/2`：一天 720 轮。2026-12-15 实测把 D1 免费额度的「每日读取行数」(5,000,000)

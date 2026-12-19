@@ -14,6 +14,7 @@ import { runCommentSync } from "./comment-sync.js";
 import { reconcileComments } from "./comment-reconcile.js";
 import { readInbox } from "./inbox-read.js";
 import { handleChat } from "./chat-route.js";
+import { handleChatSocket } from "./chat-room.js";
 import { readLevelFixHistory } from "./levelfix-history.js";
 import { levelfixWrite } from "./levelfix-write.js";
 import { pointsWrite } from "./points-write.js";
@@ -440,6 +441,11 @@ export default {
 
     // 聊天读口（0089）：`conversations_for` / `conversation_detail` / `messages_*` / `conversation_live`。
     // 一条 POST 按 body 里的 `fn` 分发 —— 与客户端 `rpc(name, payload)` 一一对应，切流只换地址。
+    if (url.pathname === "/api/v1/chat/socket") {
+      const socket = await handleChatSocket(request, env);
+      if (socket) return socket;
+    }
+
     if (url.pathname === "/api/v1/chat") {
       const chat = await handleChat(request, env);
       if (chat) return chat;
@@ -548,4 +554,6 @@ export default {
   },
 };
 
+// Durable Object：每个会话一个 ChatRoom（见 chat-room.js）。
+export { ChatRoom } from "./chat-room.js";
 

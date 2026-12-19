@@ -82,6 +82,8 @@ import io.github.samolego.canta.data.community.CdkStore
 import io.github.samolego.canta.data.community.ChatLiveSource
 import io.github.samolego.canta.data.community.ChatMessage
 import io.github.samolego.canta.data.community.ChatRealtimeHub
+import io.github.samolego.canta.data.community.ChatEdgeLiveSource
+import io.github.samolego.canta.data.community.ChatLiveBridge
 import io.github.samolego.canta.data.community.ChatUnread
 import io.github.samolego.canta.data.community.CommunityRpc
 import io.github.samolego.canta.data.community.HyperOSCatalogStore
@@ -480,9 +482,13 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
     // 网页版没有 websocket 引擎，构造得出来但连不上，聊天页会退回轮询（见 ChatScreen.liveSource）。
     val chatLive: ChatLiveSource? = remember {
         runCatching {
-            ChatRealtimeHub(
-                restUrl = TelemetryConfig.BASE_URL,
-                apiKey = TelemetryConfig.PUBLISHABLE_KEY,
+            // 先试边缘（Durable Object 广播）；闸还没开时边缘回 503，Bridge 会自动退回 Supabase Realtime。
+            ChatLiveBridge(
+                edge = ChatEdgeLiveSource(token = { DeviceIdentity.ensure(deps.settings) }),
+                supabase = ChatRealtimeHub(
+                    restUrl = TelemetryConfig.BASE_URL,
+                    apiKey = TelemetryConfig.PUBLISHABLE_KEY,
+                ),
             )
         }.getOrNull()
     }
@@ -4197,3 +4203,4 @@ private fun noticeBody(
         else -> text
     }
 }
+

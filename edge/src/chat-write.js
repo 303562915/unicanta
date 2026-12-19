@@ -24,6 +24,8 @@
 //
 // 返回的错误形状照 `CommunityRpc` 的约定：4xx 正文带 `message`，客户端直接把那句话显示出来。
 
+import { notifyChatRoom } from "./chat-room.js";
+
 /** 原文 `left(btrim(coalesce(p_body,'')), 4000)`。 */
 const MAX_BODY_LENGTH = 4000;
 /** 原文 `left(btrim(coalesce(p_path,'')), 400)`，空或超长直接拒。 */
@@ -124,13 +126,15 @@ async function conversationRow(env, conversationId) {
 }
 
 /** 发完一条消息之后的三处联动：会话活跃时间、自己的已读时间。原文三句 update 合成一条批量。 */
-async function touchAfterSend(env, conversationId, me, at) {
+async function touchAfterSend(env, conversationId, me, at, messageId) {
   await env.DB.batch([
     env.DB.prepare("UPDATE conversations SET last_message_at = ?1 WHERE id = ?2").bind(at, conversationId),
     env.DB.prepare(
       "UPDATE conversation_members SET last_read_at = ?1 WHERE conversation_id = ?2 AND member = ?3",
     ).bind(at, conversationId, me),
   ]);
+  // 实时：告诉这条会话的 DO「有新消息了」；广播失败不影响发送结果（客户端还有轮询）。
+  await notifyChatRoom(env, conversationId, { type: "message", conversation_id: conversationId, id: messageId });
 }
 
 /**
@@ -198,7 +202,7 @@ async function messageSend(env, me, displayName, payload, now) {
      VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, 'text', ?7, ?8)`,
   ).bind(id, conversationId, me, displayName, body, at, JSON.stringify(mentions), replyTo).run();
 
-  await touchAfterSend(env, conversationId, me, at);
+  await touchAfterSend(env, conversationId, me, at, id);
 
   return jsonResponse({ id, created_at: at, mentions, reply_to: replyTo }, 200);
 }
@@ -229,7 +233,7 @@ async function messageSendImage(env, me, displayName, payload, now) {
      VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, 'image', '[]', NULL)`,
   ).bind(id, conversationId, me, displayName, raw.slice(0, MAX_IMAGE_PATH_LENGTH), at).run();
 
-  await touchAfterSend(env, conversationId, me, at);
+  await touchAfterSend(env, conversationId, me, at, id);
   return jsonResponse({ id, created_at: at }, 200);
 }
 
@@ -266,7 +270,7 @@ async function messageSendShare(env, me, displayName, payload, now) {
      VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, 'share', '[]', NULL)`,
   ).bind(id, conversationId, me, displayName, body, at).run();
 
-  await touchAfterSend(env, conversationId, me, at);
+  await touchAfterSend(env, conversationId, me, at, id);
   return jsonResponse({ id, created_at: at }, 200);
 }
 
@@ -294,7 +298,7 @@ async function messageSendCard(env, me, displayName, payload, now) {
      VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, 'card', '[]', NULL)`,
   ).bind(id, conversationId, me, displayName, body, at).run();
 
-  await touchAfterSend(env, conversationId, me, at);
+  await touchAfterSend(env, conversationId, me, at, id);
   return jsonResponse({ id, created_at: at }, 200);
 }
 
@@ -328,7 +332,7 @@ async function messageForward(env, me, displayName, payload, now) {
      VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, ?7, '[]', NULL)`,
   ).bind(id, conversationId, me, displayName, String(source.body ?? "").slice(0, MAX_BODY_LENGTH), at, kind).run();
 
-  await touchAfterSend(env, conversationId, me, at);
+  await touchAfterSend(env, conversationId, me, at, id);
   return jsonResponse({ id, created_at: at }, 200);
 }
 
@@ -527,4 +531,5 @@ export async function writeChatPayload(payload, env, me, displayName) {
 
   return conversationClearHistory(env, me, payload, now);
 }
+
 
