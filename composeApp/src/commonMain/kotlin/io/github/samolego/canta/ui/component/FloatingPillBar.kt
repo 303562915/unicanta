@@ -57,6 +57,8 @@ import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.RectangleShape
@@ -134,7 +136,7 @@ data class BottomBarItem(
 // NavigationDock): 62 dp bar, 4 dp inner padding, 21 dp side margin, 86 dp
 // maximum slot, an 8 dp band above the bar for its drop shadow, a 28 dp glyph
 // over a 10 sp label, and a lens that overhangs its slot by the inner padding.
-private val BarHeight = 62.dp
+private val BarHeight = 64.dp
 private val BarPadding = 4.dp
 private val EdgeMargin = 21.dp
 private val ShadowRoom = 8.dp
@@ -180,8 +182,10 @@ private const val Overdrag = 0.35f
 // 快速滑动松手时，lens 惯性投影时长（秒），FlClash 用 100 ms。
 private const val FlingProjection = 0.1f
 // FlClash's springs, converted from their durations and bounces.
-private val LiftSpring = spring<Float>(dampingRatio = 1f, stiffness = 632f)
-private val PressSpring = spring<Float>(dampingRatio = 0.593f, stiffness = 311f)
+private val LiftSpring = spring<Float>(dampingRatio = 1f, stiffness = 1000f, visibilityThreshold = 0.001f)
+private const val LensPressedScale = 78f / 56f
+private val LensScaleXSpring = spring<Float>(dampingRatio = 0.6f, stiffness = 250f, visibilityThreshold = 0.001f)
+private val LensScaleYSpring = spring<Float>(dampingRatio = 0.7f, stiffness = 250f, visibilityThreshold = 0.001f)
 // FlClash 的果冻参数（软、明显回弹）现在由帧循环每帧按镜头的速度与减速写值，
 // 与参考实现的 `_jelly = 100 / 0.4` 同一套，不再需要 Compose 的 spring 规格。
 // 拖动中镜头的跟随：参考实现的 `_followSpring = 1024 / 0.9`。以前照搬到 `Animatable` 上，
@@ -458,7 +462,8 @@ fun FloatingPillBar(
     val pullSpring = remember { DockSpring(0f) }
     val lens = remember { Animatable(selectedIndex.toFloat()) }
     val lift = remember { Animatable(0f) }
-    val swell = remember { Animatable(0f) }
+    val lensScaleX = remember { Animatable(1f) }
+    val lensScaleY = remember { Animatable(1f) }
     val jelly = remember { Animatable(0f) }
     var pressedIndex by remember { mutableStateOf<Int?>(null) }
     // 触摸光晕：按下时在手指出扩散一圈柔光（prism_ui 的 `_glow` / `_glowSpread`）。
@@ -553,6 +558,18 @@ fun FloatingPillBar(
         }
         // 在组合阶段读一次：`graphicsLayer` 的 block 里读 State 不会让图层更新。
         val pull = pullSpring.value
+        val barLift = lift.value
+        // 参考实现把整条的按压/拖动变换放在 drawBackdrop 的 layerBlock 里：
+        // 画面和内容缩放，但采样的背景不跟着缩放（见 Interactive Glass Bottom Bar 文档）。
+        val barLayerBlock: GraphicsLayerScope.() -> Unit = {
+            val side = maxOf(size.width, size.height)
+            val growth = if (side > 0f) minOf(0.25f, 16f / side) else 0f
+            val scale = 1f + barLift * growth
+            val pullRatio = if (size.width > 0f) abs(pull) / size.width else 0f
+            scaleX = scale * (1f + pullRatio * PullStretch)
+            scaleY = scale
+            translationX = pull
+        }
         val barFrameModifier = Modifier
             .padding(
                 // 停靠形态贴满两侧、贴着投影那点空当也不要：它本来就是"落在屏幕底下的一整条"。
@@ -564,19 +581,7 @@ fun FloatingPillBar(
             .height(barHeight + insetInBar)
             .then(if (cap.isSpecified) Modifier.widthIn(max = cap) else Modifier)
             .fillMaxWidth()
-            // A press swells the bar the way FlClash's ElasticPress does: it
-            // only paints, layout and hit testing still see the resting size.
-            .graphicsLayer {
-                val side = maxOf(size.width, size.height)
-                val growth = if (side > 0f) minOf(0.25f, 16f / side) else 0f
-                val scale = 1f + swell.value * growth
-                // 拖出两端时跟着手指走：整条沿拖动方向拉长（prism_ui 的 `_pullStretch = 0.5`），
-                // 松手后 pull 归零、弹簧把它收回去。
-                val pullRatio = if (size.width > 0f) abs(pull) / size.width else 0f
-                scaleX = scale * (1f + pullRatio * PullStretch)
-                scaleY = scale
-                translationX = pull
-            }
+            .then(if (useReferenceSurface) Modifier else Modifier.graphicsLayer(barLayerBlock))
         Box(
             modifier = barFrameModifier
                 .shadow(
@@ -603,8 +608,7 @@ fun FloatingPillBar(
                                 blur(GlassBlurStandard.toPx())
                                 lens(GlassLensStandard.toPx(), GlassLensStandard.toPx())
                             },
-                            highlight = { Highlight.Default },
-                            shadow = { Shadow.Default },
+                            layerBlock = barLayerBlock,
                             onDrawSurface = { drawRect(barGlassColor) },
                         )
                     } else {
@@ -680,7 +684,8 @@ fun FloatingPillBar(
                                     glow.animateTo(1f, GlowIn)
                                 }
                                 if (!plainSelection) {
-                                    scope.launch { swell.animateTo(1f, PressSpring) }
+                                    scope.launch { lensScaleX.animateTo(LensPressedScale, LensScaleXSpring) }
+                                    scope.launch { lensScaleY.animateTo(LensPressedScale, LensScaleYSpring) }
                                     scope.launch { lift.animateTo(1f, lensLiftSpring) }
                                 }
 
@@ -768,19 +773,15 @@ fun FloatingPillBar(
                                     }
                                     else -> pressed
                                 }
-                                if (!plainSelection) scope.launch { swell.animateTo(0f, PressSpring) }
+                                if (!plainSelection) {
+                                    scope.launch { lensScaleX.animateTo(1f, LensScaleXSpring) }
+                                    scope.launch { lensScaleY.animateTo(1f, LensScaleYSpring) }
+                                    scope.launch { lift.animateTo(0f, lensLiftSpring) }
+                                }
                                 scope.launch {
                                     // 取消时回当前选中项，与 prism_ui 的 `_selectedIndex` 一致。
                                     val target = (released ?: currentSelected).toFloat()
                                     moveLens(target)
-                                    // 参考实现：抬到顶才落下——落位与抬起是同时进行的，不是先滑完再抬
-                                    // （`_liftSnap = 0.975`）。普通选中没有"抬起来"这件事，整段跳过。
-                                    if (!plainSelection) {
-                                        if (lift.value < 0.975f) {
-                                            lift.animateTo(1f, lensLiftSpring)
-                                        }
-                                        lift.animateTo(0f, lensLiftSpring)
-                                    }
                                 }
                                 if (committed && released != null &&
                                     released in currentItems.indices
@@ -812,6 +813,8 @@ fun FloatingPillBar(
                         layout = layout,
                         labelWidths = dockLabelWidths,
                         lens = lens,
+                        lensScaleX = lensScaleX.value,
+                        lensScaleY = lensScaleY.value,
                         lift = lift,
                         jelly = jelly,
                         glass = glass,
@@ -850,6 +853,8 @@ private fun BoxScope.DockContents(
     layout: DockLayout,
     labelWidths: List<Float>,
     lens: Animatable<Float, AnimationVector1D>,
+    lensScaleX: Float,
+    lensScaleY: Float,
     lift: Animatable<Float, AnimationVector1D>,
     jelly: Animatable<Float, AnimationVector1D>,
     glass: FlGlass,
@@ -947,7 +952,6 @@ private fun BoxScope.DockContents(
         val areaWidth = constraints.maxWidth.toFloat()
         val areaHeight = constraints.maxHeight.toFloat()
         val stretch = jellyValue
-        val pressScale = 1f + (78f / 56f - 1f) * liftValue.coerceIn(0f, 1f)
         // Keep the layout box at the resting tab size. The reference scales the glass
         // layer around its center, so both top and bottom halves expand equally.
         val lensWidth = layout.lensAt(lensPosition) * (1f + stretch)
@@ -1048,9 +1052,8 @@ private fun BoxScope.DockContents(
                         return@drawBehind
                     }
                     val stretch = jelly.value
-                    val fallbackPress = 1f + (78f / 56f - 1f) * lift.value.coerceIn(0f, 1f)
-                    val width = layout.lensAt(lens.value) * (1f + stretch) * fallbackPress
-                    val height = size.height * (1f - stretch * JellyAspect) * fallbackPress
+                    val width = layout.lensAt(lens.value) * (1f + stretch) * lensScaleX
+                    val height = size.height * (1f - stretch * JellyAspect) * lensScaleY
                     // 同上面 lensLeft：位置不夹，出界交给 clipToBounds。
                     val left = layout.centerAt(lens.value) - width / 2f
                     val top = (size.height - height) / 2f
@@ -1132,7 +1135,8 @@ private fun BoxScope.DockContents(
                         highlight = { Highlight.Default.copy(alpha = liftValue) },
                         shadow = null,
                         onDrawSurface = { drawRect(barGlassColor) },
-                    ),
+                    )
+                    .graphicsLayer { colorFilter = ColorFilter.tint(scheme.primary) },
             ) {
                 entries(if (glass == FlGlass.Extreme) liftValue else 0f, true)
             }
@@ -1150,8 +1154,8 @@ private fun BoxScope.DockContents(
                         backdrop = lensBackdrop,
                         shape = { RoundedCornerShape(percent = lensRadiusPercent) },
                         layerBlock = {
-                            scaleX = pressScale
-                            scaleY = pressScale
+                            scaleX = lensScaleX
+                            scaleY = lensScaleY
                         },
                         effects = {
                             lens(

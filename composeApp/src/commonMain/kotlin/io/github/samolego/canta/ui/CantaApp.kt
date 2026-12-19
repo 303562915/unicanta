@@ -3743,10 +3743,10 @@ private fun todayDateKey(): String =
 /**
  * 停靠底栏给页面让出的高度。
  *
- * 必须与 `FloatingPillBar` 里的 `BarHeight`（62dp）一致：那一头还要加上 `BarPadding` 与
+ * 必须与 `FloatingPillBar` 里的 `BarHeight`（64dp）一致：那一头还要加上 `BarPadding` 与
  * 系统导航栏的 inset，这边只让出条身——宁可多留两三个 dp，也不能少留导致内容被压住。
  */
-private val DOCKED_BAR_HEIGHT = 62.dp
+private val DOCKED_BAR_HEIGHT = 64.dp
 
 /** Routes that show the floating bar. Onboarding deliberately has none. */
 // Every destination the bar itself leads to, so tapping an entry never lands on a page without it.
