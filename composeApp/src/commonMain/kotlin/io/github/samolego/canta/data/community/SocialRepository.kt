@@ -2008,6 +2008,20 @@ class SocialRepository(
     // ------------------------------------------------------------------ 传输
 
     private suspend fun call(name: String, body: String): Call {
+        // 聊天域先试边缘（`POST /api/v1/chat`，body 里带 `fn`）。边缘那侧还有一道服务端闸
+        // `CHAT_ENABLED`：没开时回 503，这里就落回下面的 Supabase —— 发版与切流因此解耦。
+        // 4xx 是业务拒绝（空正文、不在会话里、限流），照原样交给调用方，不回 Supabase 再试一次：
+        // 那样会把一次「你不在这个会话里」变成一次无谓的往返，还可能让同一件事被两边各拒一遍。
+        if (CHAT_EDGE_ENABLED && isChatEdgeFunction(name)) {
+            val edge = edgeWrite.postJsonResponse("/api/v1/chat", chatEdgeBody(name, body), callerToken())
+            if (edge != null) {
+                if (edge.statusCode in 200..299) return Call.Ok(edge.body)
+                if (edge.statusCode == 400 || edge.statusCode == 403 || edge.statusCode == 413 || edge.statusCode == 429) {
+                    return Call.Refused(chatEdgeMessage(edge.body, "HTTP ${edge.statusCode}"))
+                }
+            }
+            // 401（边缘还没认到这台机器的身份）/ 5xx（含闸没开的 503）/ 超时：走下面原来的路。
+        }
         val answered = try {
             withTimeoutOrNull(RPC_TIMEOUT_MS) {
                 val response = client.post(baseUrl + name) {

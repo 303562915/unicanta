@@ -8,3 +8,9 @@ pages_build_output_dir = "public"
 binding = "DB"
 database_name = "unicanta-edge"
 database_id = "3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b"
+
+# 聊天切流闸：`false` 时 `/api/v1/chat` 回 503，客户端落回 Supabase。等所有在线客户端都带上
+# 路由（`ChatEdge.kt`）之后改成 `true` 并部署，就是切流那一刻。Worker 那份（`edge/wrangler.jsonc`）
+# 有同名变量，两处要一起翻。
+[vars]
+CHAT_ENABLED = "false"

@@ -29,6 +29,12 @@ function normalizePayload(raw) {
 
 export async function handleChat(request, env) {
   if (!hasD1(env)) return null;
+  // 切流闸：`CHAT_ENABLED` 不是 `"true"` 就回 503，客户端见到 5xx 会落回 Supabase。
+  // 聊天是两边都能写的域，旧客户端还在往 Supabase 写的时候不能先让新客户端往 D1 写 ——
+  // 同一个群会在两边各长一半。所以闸默认关着，等所有在线客户端都带上路由再翻。
+  if (env?.CHAT_ENABLED !== "true") {
+    return fail(503, "chat_disabled", "聊天边缘口还没开");
+  }
   if (request.method !== "POST") {
     return fail(405, "method_not_allowed", "聊天接口只接受 POST");
   }
