@@ -23,7 +23,7 @@
   "migrations": [
     { "tag": "v1-chat-room-sqlite", "new_sqlite_classes": ["ChatRoom"] }
   ],
-  "vars": { "READINESS_RENEW_WHEN_SOURCE_DOWN": "true", "CHAT_ENABLED": "false" },
+  "vars": { "READINESS_RENEW_WHEN_SOURCE_DOWN": "true", "CHAT_ENABLED": "true" },
   "triggers": {
     // 原来是 `*/2`：一天 720 轮。2026-12-15 实测把 D1 免费额度的「每日读取行数」(5,000,000)
     // 烧穿了 —— 那一刻起所有端点都 fail-closed（`/api/v1/plans` 直接 503 not_ready），
@@ -42,5 +42,6 @@
     "enabled": true
   }
 }
+
 
 

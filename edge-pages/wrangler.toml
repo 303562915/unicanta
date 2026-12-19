@@ -13,7 +13,7 @@ database_id = "3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b"
 # 路由（`ChatEdge.kt`）之后改成 `true` 并部署，就是切流那一刻。Worker 那份（`edge/wrangler.jsonc`）
 # 有同名变量，两处要一起翻。
 [vars]
-CHAT_ENABLED = "false"
+CHAT_ENABLED = "true"
 
 # 聊天实时：绑定 Worker 里的 ChatRoom（Pages 不能自己定义 Durable Object，只能绑别的 Worker 的）。
 # `script_name` 必须是 Worker 的脚本名（`unicanta-edge`），与 edge/wrangler.jsonc 的 name 一致。
@@ -21,3 +21,4 @@ CHAT_ENABLED = "false"
 name = "CHAT_ROOM"
 class_name = "ChatRoom"
 script_name = "unicanta-edge"
+
