@@ -149,18 +149,7 @@ fun FloatingPillBar(
     val lensShape: Shape = if (floating) RoundedCornerShape(percent = 50) else RoundedCornerShape(14.dp)
 
     val glassEnabled = glass != FlGlass.None
-    val hasBarGlass = glassEnabled && floating && backdrop != null
-    val hasLensGlass = hasBarGlass && lensSeeThrough
-    val neutral = if (dark) Color(0xFF121212) else Color(0xFFFAFAFA)
-    val barColor = when {
-        !glassEnabled -> FlSurfaceLevel.floatingOf(colors).colorOf(colors).let { color ->
-            if (barAlpha != null) color.copy(alpha = barAlpha) else color
-        }
-        !floating -> neutral.copy(alpha = barAlpha ?: 0.94f)
-        hasBarGlass -> neutral.copy(alpha = (barAlpha ?: 0.40f).coerceAtMost(GlassTintCeiling))
-        else -> neutral.copy(alpha = barAlpha ?: 0.86f)
-    }
-    val accent = colors.primary
+    val barColor = FlSurfaceLevel.floatingOf(colors).colorOf(colors).copy(alpha = 1f)
 
     val density = LocalDensity.current
     val systemBottom = WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()
@@ -194,14 +183,6 @@ fun FloatingPillBar(
         lineHeight = LabelLine,
     )
 
-    // The hidden row is recorded independently, just like LiquidBottomTabs' tabsBackdrop.
-    val tabsBackdrop = if (hasLensGlass) rememberLayerBackdrop() else null
-    val lensBackdrop = if (hasLensGlass && backdrop != null && tabsBackdrop != null) {
-        rememberCombinedBackdrop(backdrop, tabsBackdrop)
-    } else {
-        backdrop
-    }
-
     LaunchedEffect(selectedIndex, lensIndex) {
         if (pressedIndex == null) lensIndex.animateTo(selectedIndex.toFloat(), IndexSpring)
     }
@@ -227,38 +208,14 @@ fun FloatingPillBar(
             val barModifier = Modifier
                 .fillMaxWidth()
                 .height(BarHeight + insetInBar)
-                .then(
-                    if (hasBarGlass && backdrop != null) {
-                        Modifier.drawBackdrop(
-                            backdrop = backdrop,
-                            shape = { shape },
-                            effects = {
-                                vibrancy()
-                                blur(8.dp.toPx())
-                                lens(24.dp.toPx(), 24.dp.toPx())
-                            },
-                            layerBlock = barLayerBlock,
-                            onDrawSurface = { drawRect(barColor) },
-                        )
-                    } else {
-                        Modifier
-                            .shadow(
-                                elevation = if (floating && glassEnabled) 10.dp else 0.dp,
-                                shape = shape,
-                                clip = false,
-                            )
-                            .graphicsLayer(barLayerBlock)
-                            .clip(shape)
-                            .background(barColor, shape)
-                            .then(
-                                if (glassEnabled) {
-                                    Modifier.border(1.dp, Color.White.copy(alpha = if (dark) 0.10f else 0.55f), shape)
-                                } else {
-                                    Modifier
-                                },
-                            )
-                    },
+                .shadow(
+                    elevation = if (floating) 10.dp else 0.dp,
+                    shape = shape,
+                    clip = false,
                 )
+                .graphicsLayer(barLayerBlock)
+                .background(barColor, shape)
+                .border(1.dp, colors.outlineVariant.copy(alpha = 0.45f), shape)
 
             Box(modifier = barModifier) {
                 BoxWithConstraints(
@@ -353,26 +310,27 @@ fun FloatingPillBar(
                     val tabWidth = (maxWidth - BarPadding * 2) / items.size.toFloat()
                     val tabWidthPx = with(density) { tabWidth.toPx() }
 
-                    // Upstream LiquidBottomTabs has no opaque resting platter. Only the
-                    // non-glass fallback needs a solid selection block.
-                    if (!hasLensGlass) {
-                        Box(
-                            modifier = Modifier
-                                .padding(horizontal = BarPadding)
-                                .offset { IntOffset((lensPosition * tabWidthPx).roundToInt(), 0) }
-                                .size(tabWidth, SelectedHeight)
-                                .graphicsLayer {
-                                    scaleX = scaleXValue
-                                    scaleY = scaleYValue
+                    Box(
+                        modifier = Modifier
+                            .padding(horizontal = BarPadding)
+                            .offset { IntOffset((lensPosition * tabWidthPx).roundToInt(), 0) }
+                            .size(tabWidth, SelectedHeight)
+                            .graphicsLayer {
+                                scaleX = scaleXValue
+                                scaleY = scaleYValue
+                            }
+                            .drawBehind {
+                                val radius = if (floating) {
+                                    minOf(size.width, size.height) / 2f
+                                } else {
+                                    14.dp.toPx()
                                 }
-                                .drawBehind {
-                                    drawRoundRect(
-                                        color = colors.secondaryContainer,
-                                        cornerRadius = CornerRadius(minOf(size.width, size.height) / 3f),
-                                    )
-                                },
-                        )
-                    }
+                                drawRoundRect(
+                                    color = colors.primary.copy(alpha = 0.30f),
+                                    cornerRadius = CornerRadius(radius),
+                                )
+                            },
+                    )
 
                     Row(
                         modifier = Modifier
@@ -395,88 +353,6 @@ fun FloatingPillBar(
                         }
                     }
 
-                    if (hasLensGlass && backdrop != null && tabsBackdrop != null) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(vertical = BarPadding)
-                                .clearAndSetSemantics {}
-                                .alpha(0f)
-                                .layerBackdrop(tabsBackdrop)
-                                .drawBackdrop(
-                                    backdrop = backdrop,
-                                    shape = { RoundedCornerShape(percent = 50) },
-                                    effects = {
-                                        vibrancy()
-                                        blur(8.dp.toPx())
-                                        lens(
-                                            24.dp.toPx() * pressProgress,
-                                            24.dp.toPx() * pressProgress,
-                                        )
-                                    },
-                                    highlight = { Highlight.Default.copy(alpha = pressProgress) },
-                                    onDrawSurface = { drawRect(barColor) },
-                                )
-                                .graphicsLayer { colorFilter = ColorFilter.tint(accent) }
-                                .padding(horizontal = BarPadding),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            items.forEach { item ->
-                                DockEntry(
-                                    item = item,
-                                    tinted = true,
-                                    scale = if (glass == FlGlass.Extreme) {
-                                        lerp(1f, 1.2f, pressProgress)
-                                    } else {
-                                        1f
-                                    },
-                                    labelStyle = labelStyle,
-                                    onActivate = {},
-                                )
-                            }
-                        }
-                    }
-
-                    if (hasLensGlass && lensBackdrop != null) {
-                        Box(
-                            modifier = Modifier
-                                .padding(horizontal = BarPadding)
-                                .offset { IntOffset((lensPosition * tabWidthPx).roundToInt(), 0) }
-                                .size(tabWidth, SelectedHeight)
-                                .drawBackdrop(
-                                    backdrop = lensBackdrop,
-                                    shape = { lensShape },
-                                    effects = {
-                                        lens(
-                                            10.dp.toPx() * pressProgress,
-                                            14.dp.toPx() * pressProgress,
-                                            chromaticAberration = true,
-                                        )
-                                    },
-                                    highlight = { Highlight.Default.copy(alpha = pressProgress) },
-                                    shadow = { Shadow(alpha = pressProgress) },
-                                    innerShadow = {
-                                        InnerShadow(
-                                            radius = 8.dp * pressProgress,
-                                            alpha = pressProgress,
-                                        )
-                                    },
-                                    layerBlock = {
-                                        scaleX = scaleXValue
-                                        scaleY = scaleYValue
-                                    },
-                                    onDrawSurface = {
-                                        val restingTint = if (dark) {
-                                            Color.White.copy(alpha = 0.10f)
-                                        } else {
-                                            Color.Black.copy(alpha = 0.10f)
-                                        }
-                                        drawRect(restingTint, alpha = 1f - pressProgress)
-                                        drawRect(Color.Black.copy(alpha = 0.03f * pressProgress))
-                                    },
-                                ),
-                        )
-                    }
                 }
             }
         }
