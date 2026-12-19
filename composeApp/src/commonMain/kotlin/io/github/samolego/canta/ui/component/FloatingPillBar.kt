@@ -375,10 +375,12 @@ fun FloatingPillBar(
                                     effects = {
                                         vibrancy()
                                         blur(8.dp.toPx())
-                                        lens(
-                                            24.dp.toPx() * pressProgress,
-                                            24.dp.toPx() * pressProgress,
-                                        )
+                                        if (glass == FlGlass.Extreme) {
+                                            lens(
+                                                24.dp.toPx() * pressProgress,
+                                                24.dp.toPx() * pressProgress,
+                                            )
+                                        }
                                     },
                                     highlight = { Highlight.Default.copy(alpha = pressProgress) },
                                     onDrawSurface = { drawRect(barColor) },
@@ -413,11 +415,13 @@ fun FloatingPillBar(
                                     backdrop = lensBackdrop,
                                     shape = { lensShape },
                                     effects = {
-                                        lens(
-                                            10.dp.toPx() * pressProgress,
-                                            14.dp.toPx() * pressProgress,
-                                            chromaticAberration = true,
-                                        )
+                                        if (glass == FlGlass.Extreme) {
+                                            lens(
+                                                10.dp.toPx() * pressProgress,
+                                                14.dp.toPx() * pressProgress,
+                                                chromaticAberration = true,
+                                            )
+                                        }
                                     },
                                     highlight = { Highlight.Default.copy(alpha = pressProgress) },
                                     shadow = { Shadow(alpha = pressProgress) },
