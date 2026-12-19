@@ -140,6 +140,7 @@ import io.github.samolego.canta.generated.resources.share_tab_my_sets
 import io.github.samolego.canta.generated.resources.recommend_tab_vote
 import io.github.samolego.canta.generated.resources.recommend_title
 import io.github.samolego.canta.generated.resources.recommend_apk_version_prerelease
+import io.github.samolego.canta.generated.resources.recommend_apk_download_short
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.cancel
 import io.github.samolego.canta.generated.resources.rec_agree
