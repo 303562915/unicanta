@@ -381,7 +381,7 @@ describe("admin console — 内容审核与统计", () => {
     expect(res.json.cap).toBe(10000);
     expect(res.json.tables.users).toBe(1);
     expect(res.json.tables.bans).toBe(0);
-    expect(res.json.uncovered).toEqual(["admin_groups", "admin_messages", "admin_remove_message"]);
+    expect(res.json.uncovered).toEqual([]);
   });
 });
 

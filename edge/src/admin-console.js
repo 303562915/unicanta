@@ -57,7 +57,7 @@ const ACTIONS = new Set([
   "sponsor-claim-review",
 ]);
 
-const CONTENT_DOMAINS = new Set(["comments", "posts", "post_comments", "plans", "shared_plan_comments"]);
+const CONTENT_DOMAINS = new Set(["comments", "posts", "post_comments", "plans", "shared_plan_comments", "groups", "messages"]);
 
 // ---------------------------------------------------------------- D1 SQL
 
@@ -303,6 +303,22 @@ const CONTENT_SQL = {
       FROM shared_plan_comments
      WHERE ? = '' OR id = ? OR (body || ' ' || author) LIKE ? ESCAPE '\\'
      ORDER BY created_at DESC, id DESC
+     LIMIT ? OFFSET ?
+  `,
+  groups: `
+    SELECT id, kind, title, created_by AS author, created_at, last_message_at, 0 AS hidden
+      FROM conversations
+     WHERE ? = '' OR CAST(id AS TEXT) = ? OR (title || ' ' || kind || ' ' || coalesce(created_by, '')) LIKE ? ESCAPE '\\'
+     ORDER BY last_message_at DESC, id DESC
+     LIMIT ? OFFSET ?
+  `,
+  messages: `
+    SELECT m.id, m.conversation_id, coalesce(c.title, '') AS conversation_title,
+           m.sender AS author, m.sender_name, m.body, m.kind, m.created_at, m.removed AS hidden
+      FROM messages m
+      LEFT JOIN conversations c ON c.id = m.conversation_id
+     WHERE ? = '' OR CAST(m.id AS TEXT) = ? OR (m.body || ' ' || coalesce(m.sender_name, '') || ' ' || m.sender) LIKE ? ESCAPE '\\'
+     ORDER BY m.id DESC
      LIMIT ? OFFSET ?
   `,
 };
@@ -632,7 +648,7 @@ async function stats(env) {
     generated_at: new Date().toISOString(),
     cap: STATS_CAP,
     tables,
-    uncovered: ["admin_groups", "admin_messages", "admin_remove_message"],
+    uncovered: [],
   });
 }
 
@@ -702,6 +718,15 @@ async function moderateContent(env, payload) {
     } else {
       await env.DB.prepare("DELETE FROM content_deletions WHERE kind = ? AND id = ?").bind(kind, id).run();
     }
+  } else if (domain === "messages") {
+    // 聊天消息的「隐藏」就是原文 `message_delete` 的撤回：把 removed 置 1。只动这一列，
+    // 不删行 —— 客户端的 message_hidden 掩码与回执消息都按 id 引用它。
+    const row = await env.DB.prepare("SELECT id FROM messages WHERE id = ?").bind(id).first();
+    if (!row) return json({ error: "not_found" }, 404);
+    await env.DB.prepare("UPDATE messages SET removed = ? WHERE id = ?").bind(hidden ? 1 : 0, id).run();
+  } else if (domain === "groups") {
+    // 群本身没有「隐藏」这个动作：群管理是改名/公告/踢人那一套，不在内容审核这条路里。
+    return json({ error: "not_moderatable" }, 400);
   } else {
     const result = await env.DB.prepare("UPDATE shared_plan_comments SET hidden = ? WHERE id = ?")
       .bind(hidden ? 1 : 0, id)
@@ -874,3 +899,4 @@ export async function adminConsole(request, env, action) {
     return json({ error: "internal_error" }, 500);
   }
 }
+

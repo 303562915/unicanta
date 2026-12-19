@@ -116,6 +116,8 @@
           <option value="post_comments">帖子回帖</option>
           <option value="plans">方案</option>
           <option value="shared_plan_comments">分享方案评论</option>
+            <option value="groups">群聊</option>
+            <option value="messages">聊天消息</option>
         </select>
         <input id="contentSearch" placeholder="搜索正文 / 作者 / id" style="flex:1">
         <button class="btn primary" id="loadContentBtn">搜索</button>
@@ -300,7 +302,7 @@ async function loadBans(){
   }catch(e){ box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
 }
 
-const DOMAIN_LABEL = { comments:'评论', posts:'帖子', post_comments:'帖子回帖', plans:'方案', shared_plan_comments:'分享方案评论' };
+const DOMAIN_LABEL = { comments:'评论', posts:'帖子', post_comments:'帖子回帖', plans:'方案', shared_plan_comments:'分享方案评论', groups:'群聊', messages:'聊天消息' };
 
 async function loadContent(){
   const domain = $('contentDomain').value;
@@ -444,3 +446,4 @@ document.querySelectorAll('.tab').forEach(el => el.addEventListener('click', ()=
 </script>
 </body>
 </html>
+
