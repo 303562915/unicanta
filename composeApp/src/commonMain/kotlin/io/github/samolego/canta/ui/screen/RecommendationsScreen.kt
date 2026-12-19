@@ -136,6 +136,7 @@ import io.github.samolego.canta.generated.resources.recommend_empty
 import io.github.samolego.canta.generated.resources.recommend_featured
 import io.github.samolego.canta.generated.resources.recommend_tab_list
 import io.github.samolego.canta.generated.resources.recommend_tab_share
+import io.github.samolego.canta.generated.resources.share_action
 import io.github.samolego.canta.generated.resources.share_tab_all_sets
 import io.github.samolego.canta.generated.resources.share_tab_my_sets
 import io.github.samolego.canta.generated.resources.recommend_tab_vote
