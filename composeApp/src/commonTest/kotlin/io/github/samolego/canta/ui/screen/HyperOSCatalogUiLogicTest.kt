@@ -31,7 +31,7 @@ class HyperOSCatalogUiLogicTest {
     @Test
     fun firmwareFileNamesBecomeOfficialDownloadLinks() {
         assertEquals(
-            "https://bigota.d.miui.com/OS4.0.5.0.XOZCNXM/uke-ota_full-OS4.0.5.0.XOZCNXM-user-17.0-47f71185a5.zip",
+            "https://cdnorg.d.miui.com/OS4.0.5.0.XOZCNXM/uke-ota_full-OS4.0.5.0.XOZCNXM-user-17.0-47f71185a5.zip",
             hyperOSDownloadUrl("OS4.0.5.0.XOZCNXM", "uke-ota_full-OS4.0.5.0.XOZCNXM-user-17.0-47f71185a5.zip"),
         )
         assertEquals("https://example.test/fastboot.tgz", hyperOSDownloadUrl("OS4", "https://example.test/fastboot.tgz"))

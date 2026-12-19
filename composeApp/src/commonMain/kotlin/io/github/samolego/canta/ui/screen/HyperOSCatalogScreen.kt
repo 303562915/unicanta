@@ -28,7 +28,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.withStyle
@@ -448,6 +450,7 @@ private fun HyperOSDeviceDetail(
 @Composable
 private fun HyperOSReleaseDetail(release: HyperOSRelease) {
     val uri = LocalUriHandler.current
+    val clipboard = LocalClipboardManager.current
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(catalogSurface()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -474,8 +477,8 @@ private fun HyperOSReleaseDetail(release: HyperOSRelease) {
                     val deviceName = device.deviceName.ifBlank { device.codename }
                     val recoveryUrl = hyperOSDownloadUrl(release.updateVersion, device.recovery)
                     val fastbootUrl = hyperOSDownloadUrl(release.updateVersion, device.fastboot)
-                    DetailLine("卡刷包", recoveryUrl?.let { "$deviceName · ${device.recovery.trim()}" } ?: "$deviceName · 源站未提供", link = recoveryUrl)
-                    DetailLine("线刷包", fastbootUrl?.let { "$deviceName · ${device.fastboot.trim()}" } ?: "$deviceName · 源站未提供", link = fastbootUrl)
+                    DetailLine("卡刷包", recoveryUrl?.let { "$deviceName · ${device.recovery.trim()}" } ?: "$deviceName · 源站未提供", link = recoveryUrl, onCopy = recoveryUrl?.let { url -> { clipboard.setText(AnnotatedString(url)) } })
+                    DetailLine("线刷包", fastbootUrl?.let { "$deviceName · ${device.fastboot.trim()}" } ?: "$deviceName · 源站未提供", link = fastbootUrl, onCopy = fastbootUrl?.let { url -> { clipboard.setText(AnnotatedString(url)) } })
                 }
                 OutlinedButton(onClick = { uri.openUri(release.sourceUrl) }, shape = RoundedCornerShape(9.dp), modifier = Modifier.fillMaxWidth()) { Text("查看源数据", color = CatalogBlue) }
             }
@@ -484,9 +487,14 @@ private fun HyperOSReleaseDetail(release: HyperOSRelease) {
 }
 
 @Composable
-private fun DetailLine(title: String, value: String, link: String? = null) {
+private fun DetailLine(title: String, value: String, link: String? = null, onCopy: (() -> Unit)? = null) {
     val uri = LocalUriHandler.current
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    var copied by remember(link) { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(title, fontSize = 13.sp, color = catalogMuted(), modifier = Modifier.width(66.dp))
         if (link != null) {
             Text(
@@ -495,6 +503,20 @@ private fun DetailLine(title: String, value: String, link: String? = null) {
                 color = CatalogBlue,
                 modifier = Modifier.weight(1f).clickable { uri.openUri(link) },
             )
+            if (onCopy != null) {
+                Text(
+                    if (copied) "已复制" else "复制",
+                    fontSize = 12.sp,
+                    color = if (copied) CatalogGreen else CatalogBlue,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            onCopy()
+                            copied = true
+                        }
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                )
+            }
         } else {
             Text(value.ifBlank { "未提供" }, fontSize = 13.sp, color = catalogText(), modifier = Modifier.weight(1f))
         }
@@ -502,7 +524,7 @@ private fun DetailLine(title: String, value: String, link: String? = null) {
 }
 
 /**
- * 小米官方 CDN 的固件地址：`https://bigota.d.miui.com/<版本号>/<文件名>`。
+ * 小米官方 CDN 的固件地址：`https://cdnorg.d.miui.com/<版本号>/<文件名>`。
  * 源站已经给完整链接时原样使用；文件名为空时返回 null（页面显示「源站未提供」）。
  */
 internal fun hyperOSDownloadUrl(version: String, file: String): String? {
@@ -511,7 +533,7 @@ internal fun hyperOSDownloadUrl(version: String, file: String): String? {
     if (name.startsWith("http://", ignoreCase = true) || name.startsWith("https://", ignoreCase = true)) return name
     val build = version.trim()
     if (build.isBlank()) return null
-    return "https://bigota.d.miui.com/$build/$name"
+    return "https://cdnorg.d.miui.com/$build/$name"
 }
 
 @Composable
