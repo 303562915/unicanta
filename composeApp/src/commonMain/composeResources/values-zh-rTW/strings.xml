@@ -877,7 +877,7 @@
     <string name="theme_liquid_glass">液態玻璃</string>
     <string name="theme_glass_none">關閉</string>
     <string name="theme_glass_standard">標準</string>
-    <string name="theme_glass_v3ray">極致</string>
+    <string name="theme_glass_extreme">極致</string>
     <string name="theme_font">字體</string>
     <string name="theme_font_system">系統</string>
     <string name="theme_font_serif">襯線</string>
@@ -899,11 +899,8 @@
     <string name="theme_custom_saturation">飽和度</string>
     <string name="theme_custom_lightness">明度</string>
     <string name="theme_custom_hex">十六進位</string>
-    <string name="theme_nav_opacity">底欄不透明度</string>
-    <string name="theme_nav_opacity_auto">跟隨液態玻璃</string>
-    <string name="theme_nav_opacity_hint">只改底欄本身，覆蓋液態玻璃那三檔的固定值；選中的那一塊仍是實色。</string>
     <string name="theme_lens_see_through">看穿</string>
-    <string name="theme_lens_see_through_desc">選中膠囊採樣背後的頁面內容、邊緣折射放大。預設開啟；關閉時退成一塊跟隨底欄不透明度的實色。</string>
+    <string name="theme_lens_see_through_desc">選中膠囊採樣背後的頁面內容、邊緣折射放大。預設開啟；關閉時顯示為實色塊。</string>
     <string name="tab_airport">機場</string>
     <string name="tab_posts">貼文</string>
     <string name="tab_messages">訊息</string>

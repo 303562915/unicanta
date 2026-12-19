@@ -245,7 +245,7 @@ class CantaSettings(storage: AppBlobStorage) {
     val tabAnimationFlow: Flow<Int> = field { it.tabAnimation }
     /** 二级页进/退的动画：0 淡入淡出，1 滑动，2 卡片式返回；见 [AppSettingsProto.backAnimation]. */
     val backAnimationFlow: Flow<Int> = field { it.backAnimation }
-    /** 底栏液态玻璃：0 标准，1 关闭，4 V3ray 特效；旧值 2/3 读取时回退为标准。 */
+    /** 底栏液态玻璃：0 极致（默认），1 关闭，2 标准；其他旧值读取为标准。 */
     val liquidGlassFlow: Flow<Int> = field { it.liquidGlass }
     /** 界面字体族名，空串跟系统；见 [AppSettingsProto.fontFamily]. */
     val fontFamilyFlow: Flow<String> = field { it.fontFamily }
@@ -259,9 +259,7 @@ class CantaSettings(storage: AppBlobStorage) {
     val customAccentFlow: Flow<Int> = field { it.customAccent }
     /** 主题色跟随系统（Android 12+ 动态取色）；见 [AppSettingsProto.followSystemAccent]。 */
     val followSystemAccentFlow: Flow<Boolean> = field { it.followSystemAccent }
-    /** 底栏不透明度百分比（20–100）；0 = 跟液态玻璃那一档走。见 [AppSettingsProto.navBarOpacity]。 */
-    val navBarOpacityFlow: Flow<Int> = field { it.navBarOpacity }
-    /** 选中胶囊「看穿」开关：开 = 镜头采样背后页面并折射；关 = 跟随 [AppSettingsProto.navBarOpacity]。 */
+    /** 选中胶囊「看穿」开关：开 = 镜头采样背后页面并折射；关 = 显示实色块。 */
     val lensSeeThroughFlow: Flow<Boolean> = field { it.lensSeeThrough }
     /**
      * 点赞提示音开着没有（出厂关）。开关在主题页；见 [AppSettingsProto.likeSound]。
@@ -564,8 +562,14 @@ class CantaSettings(storage: AppBlobStorage) {
     suspend fun setTabAnimation(value: Int) = update { it.copy(tabAnimation = value.coerceIn(0, 1)) }
     /** 二级页进/退动画：0 淡入，1 滑动，2 卡片；见 [AppSettingsProto.backAnimation]。 */
     suspend fun setBackAnimation(value: Int) = update { it.copy(backAnimation = value.coerceIn(0, 2)) }
-    /** 液态玻璃：0 标准，1 关，2 超强；见 [AppSettingsProto.liquidGlass]。 */
-    suspend fun setLiquidGlass(value: Int) = update { it.copy(liquidGlass = value.coerceIn(0, 4)) }
+    /** 液态玻璃：只写入 0 极致、1 关闭、2 标准；见 [AppSettingsProto.liquidGlass]。 */
+    suspend fun setLiquidGlass(value: Int) = update {
+        it.copy(liquidGlass = when (value) {
+            1 -> 1
+            2 -> 2
+            else -> 0
+        })
+    }
     /** 界面字体族名，空串跟系统；这一层不校验，界面那边只给四个选项。 */
     suspend fun setFontFamily(name: String) = update { it.copy(fontFamily = name.trim().lowercase()) }
     /** 自定义字号倍数（85–130）；见 [AppSettingsProto.textScalePercent]。 */
@@ -581,7 +585,7 @@ class CantaSettings(storage: AppBlobStorage) {
     }
     /** 主题色跟随系统；关掉时回到上一支存着的色（预设或自定义）。 */
     suspend fun setFollowSystemAccent(on: Boolean) = update { it.copy(followSystemAccent = on) }
-    /** 底栏不透明度百分比（20–100）；0 = 跟液态玻璃那一档走。 */
+    /** @deprecated 主题页已移除此设置；保留旧值写入接口以兼容现有调用。 */
     suspend fun setNavBarOpacity(percent: Int) = update {
         it.copy(navBarOpacity = if (percent <= 0) 0 else percent.coerceIn(20, 100))
     }

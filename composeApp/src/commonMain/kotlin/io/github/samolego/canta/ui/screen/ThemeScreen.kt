@@ -60,9 +60,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.samolego.canta.generated.resources.theme_nav_opacity_hint
-import io.github.samolego.canta.generated.resources.theme_nav_opacity_auto
-import io.github.samolego.canta.generated.resources.theme_nav_opacity
 import io.github.samolego.canta.generated.resources.theme_lens_see_through
 import io.github.samolego.canta.generated.resources.theme_lens_see_through_desc
 import io.github.samolego.canta.generated.resources.Res
@@ -84,7 +81,7 @@ import io.github.samolego.canta.generated.resources.theme_font_serif
 import io.github.samolego.canta.generated.resources.theme_font_system
 import io.github.samolego.canta.generated.resources.theme_glass_none
 import io.github.samolego.canta.generated.resources.theme_glass_standard
-import io.github.samolego.canta.generated.resources.theme_glass_v3ray
+import io.github.samolego.canta.generated.resources.theme_glass_extreme
 import io.github.samolego.canta.generated.resources.theme_color_style
 import io.github.samolego.canta.generated.resources.theme_style_content
 import io.github.samolego.canta.generated.resources.theme_style_monochrome
@@ -197,7 +194,6 @@ fun ThemeScreen(
     val colorStyle by settingsViewModel.colorStyle.collectAsStateWithLifecycle()
     val customAccent by settingsViewModel.customAccent.collectAsStateWithLifecycle()
     val followSystemAccent by settingsViewModel.followSystemAccent.collectAsStateWithLifecycle()
-    val navBarOpacity by settingsViewModel.navBarOpacity.collectAsStateWithLifecycle()
     val lensSeeThrough by settingsViewModel.lensSeeThrough.collectAsStateWithLifecycle()
     val likeSoundOn by settingsViewModel.likeSound.collectAsStateWithLifecycle()
     // 主题色现在有三种来源（预设 / 自定义 / 跟随系统），这里按当前设置解出"是哪一类、哪一支"；
@@ -398,28 +394,17 @@ fun ThemeScreen(
                             thumb = { GlassThumb(FlGlass.Standard) },
                         ),
                         LookChoice(
-                            key = "v3ray",
-                            label = stringResource(Res.string.theme_glass_v3ray),
-                            selected = FlGlass.ofStored(liquidGlass) == FlGlass.V3Ray,
-                            onClick = { settingsViewModel.saveLiquidGlass(FlGlass.V3Ray.stored) },
-                            thumb = { GlassThumb(FlGlass.V3Ray) },
+                            key = "extreme",
+                            label = stringResource(Res.string.theme_glass_extreme),
+                            selected = FlGlass.ofStored(liquidGlass) == FlGlass.Extreme,
+                            onClick = { settingsViewModel.saveLiquidGlass(FlGlass.Extreme.stored) },
+                            thumb = { GlassThumb(FlGlass.Extreme) },
                         ),
                     ),
                 )
             }
 
-            // 底栏不透明度：玻璃三档之外再给一根连续的杆。悬浮与停靠两种形态对"透"的
-            // 感受完全不同（见 `AppSettingsProto.navBarOpacity` 的注释），一个固定值满足不了。
-            Spacer(modifier = Modifier.height(ThemeGroupGap))
-            SettingsGroup(title = stringResource(Res.string.theme_nav_opacity), glyph = FlGlyphs.droplet) {
-                NavBarOpacityChoices(
-                    percent = navBarOpacity,
-                    onChange = { settingsViewModel.saveNavBarOpacity(it) },
-                )
-            }
-
-            // 选中胶囊「看穿」：出厂开。开着采样背后的页面做折射；关着退成跟着上面那根
-            // 不透明度走的实色块（见 AppSettingsProto.lensSeeThrough）。
+            // 选中胶囊「看穿」：出厂开。开着采样背后的页面做折射；关着显示为实色块。
             Spacer(modifier = Modifier.height(ThemeGroupGap))
             SettingsGroup {
                 SwitchSettingsItem(
@@ -1005,9 +990,7 @@ private fun TabThumb(accent: FlAccent, style: FlColorStyle, slide: Boolean) {
 }
 
 /**
- * 液态玻璃那一组：同一条底栏画在四道竖纹上，透不透一眼就看出来。
- *
- * 缩略图不画真玻璃（那要真的模糊），画的是"底下那四道竖纹还能看见多少"——这就是三档的差别。
+ * 液态玻璃档位缩略图：关闭档是不透的底栏，标准与极致共用玻璃底色，极致只放大内部图形。
  */
 @Composable
 private fun GlassThumb(glass: FlGlass) {
@@ -1027,32 +1010,44 @@ private fun GlassThumb(glass: FlGlass) {
         }
         val barTop = size.height * 0.3f
         val barHeight = size.height * 0.34f
-        val alpha = when (glass) {
-            FlGlass.None -> 1f
-            FlGlass.Standard -> 0.576f
-            FlGlass.Ultra -> 0.72f
-            FlGlass.Maximum -> 0.58f
-            FlGlass.V3Ray -> 0.576f
-        }
+        val barLeft = size.width * 0.08f
+        val barSize = Size(size.width * 0.84f, barHeight)
+        val barCorner = CornerRadius(barHeight / 2f)
+        val glassAlpha = if (glass == FlGlass.None) 1f else 0.40f
         drawRoundRect(
-            color = scheme.surfaceContainerHighest.copy(alpha = alpha),
-            topLeft = Offset(size.width * 0.08f, barTop),
-            size = Size(size.width * 0.84f, barHeight),
-            cornerRadius = CornerRadius(barHeight / 2f),
+            color = scheme.surfaceContainerHighest.copy(alpha = glassAlpha),
+            topLeft = Offset(barLeft, barTop),
+            size = barSize,
+            cornerRadius = barCorner,
         )
         if (glass != FlGlass.None) {
             drawRoundRect(
-                color = Color.White.copy(alpha = when (glass) {
-                    FlGlass.None -> 0f
-                    FlGlass.Standard -> 0.55f
-                    FlGlass.Ultra -> 0.75f
-                    FlGlass.Maximum -> 0.95f
-                    FlGlass.V3Ray -> 0.70f
-                }),
-                topLeft = Offset(size.width * 0.08f, barTop),
-                size = Size(size.width * 0.84f, barHeight),
-                cornerRadius = CornerRadius(barHeight / 2f),
+                color = Color.White.copy(alpha = 0.55f),
+                topLeft = Offset(barLeft, barTop),
+                size = barSize,
+                cornerRadius = barCorner,
                 style = Stroke(width = 1.4f),
+            )
+        }
+
+        // 三个图标与下方文字短线，模拟底栏内部；极致档围绕各自中心放大 1.2 倍。
+        val contentScale = if (glass == FlGlass.Extreme) 1.2f else 1f
+        val iconY = barTop + barHeight * 0.34f
+        val iconRadius = barHeight * 0.115f * contentScale
+        val labelWidth = barHeight * 0.32f * contentScale
+        val labelHeight = barHeight * 0.09f * contentScale
+        listOf(0.30f, 0.50f, 0.70f).forEach { fraction ->
+            val centerX = barLeft + barSize.width * fraction
+            drawCircle(
+                color = scheme.primary,
+                radius = iconRadius,
+                center = Offset(centerX, iconY),
+            )
+            drawRoundRect(
+                color = scheme.onSurfaceVariant.copy(alpha = 0.85f),
+                topLeft = Offset(centerX - labelWidth / 2f, iconY + iconRadius * 1.7f),
+                size = Size(labelWidth, labelHeight),
+                cornerRadius = CornerRadius(labelHeight / 2f),
             )
         }
     }
@@ -1160,49 +1155,6 @@ private fun TextScaleChoices(
     }
 }
 
-/**
- * 底栏不透明度：一根 0–100 的滑块，0 显示成「跟随液态玻璃」。
- *
- * 拖动时只改本地值、松手才写设置（理由同字号那一组：拖一次会写几十次文件）。
- */
-@Composable
-private fun NavBarOpacityChoices(percent: Int, onChange: (Int) -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    var draft by remember { mutableStateOf<Float?>(null) }
-    val current = draft ?: percent.toFloat()
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = ThemeRowInset, vertical = 6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = if (percent == 0) {
-                    stringResource(Res.string.theme_nav_opacity_auto)
-                } else {
-                    // 百分号在代码里拼：资源里写 %1$d%% 屏幕会是 "40%%"（见 AGENTS 12.2）。
-                    "${percent}%"
-                },
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = scheme.primary,
-            )
-        }
-        Text(
-            text = stringResource(Res.string.theme_nav_opacity_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = scheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 2.dp),
-        )
-        Slider(
-            value = current,
-            onValueChange = { if (percent != 0 || it >= 20f) draft = it },
-            onValueChangeFinished = {
-                val value = draft
-                draft = null
-                if (value != null) onChange(value.toInt())
-            },
-            valueRange = 0f..100f,
-            steps = 19,
-        )
-    }
-}
 /**
  * 色板：第一格「跟随系统」，中间十二支预设，最后一格「自定义」。
  *

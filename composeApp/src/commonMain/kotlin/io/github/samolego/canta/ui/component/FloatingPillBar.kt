@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
@@ -142,16 +143,9 @@ private val IconSize = 28.dp
 private val LabelSize = 10.sp
 private val LabelLine = 14.5.sp
 private val LabelGap = 2.dp
-private val V3RayLabelLine = 12.sp
-private val V3RayLabelGap = 1.dp
-private val V3RayContentLift = 1.dp
 private val LabelInset = 2.dp
 private const val MaxItemExtent = 86f
 private const val WidestPhone = 440f
-private const val TitleRoom = 12f
-private const val MinCell = 54f
-private const val CrowdedOverlap = 8.25f
-private const val MinFourLens = 94f
 // The lens never shrinks below what still holds a glyph and a little air:
 // 28 dp icon + 2×2 dp label inset + 8 dp breathing room. FlClash caps its
 // dock at five destinations, so its 84 dp floor would overlap neighbours on
@@ -161,21 +155,19 @@ private const val MinLensWidth = 60f
 private const val FullWidthCount = 5
 private const val MinLabelScale = 0.9f
 
-// Lens motion: 8 dp of growth on every side while it is lifted, and a stretch
-// along the travel that reaches 20 % at three slots per second.
-private const val LensGrowth = 8f
+// Lens motion stretches along the travel, reaching 20 % at three slots per second.
 private const val JellyStretch = 0.2f
 private const val JellySpeed = 3f
 private const val JellySquash = 0.15f
 private const val JellyBrake = 25f
 private const val JellyAspect = 1.4f
-// FlClash 的 `_lensMagnify`：抬起时镜头按住的这一格，内容整体放大 16%。
-private const val LensMagnify = 0.16f
+// AndroidLiquidGlass' LiquidBottomTabs scales the tab content to 1.2 while pressed.
+private const val LensMagnify = 0.20f
 // 拖出两端时整条按拖动方向拉伸的比例（prism_ui 的 `_pullStretch`）。
 private const val PullStretch = 0.5f
 // 整条能跟着指针走多远：prism_ui 的 `_pullLimit = 7 / 32`，乘条高约 13 dp。
 private const val PullLimit = 7f / 32f
-// 整条被拉出去的那一段的跟随弹簧：v3ray 的 `_trackSpring`（2000 / 1，无回弹），交给帧循环
+// Out-of-bounds pull follows a continuously integrated spring.
 // 连续积分。以前每次指针事件重开一次 `animateTo`，重开等于把速度清零，拖到两端时整条会滞后、
 // 回抽——那正是"按住往左右拖"时手感的差别所在。
 private const val PullTrackStiffness = 2000f
@@ -189,10 +181,7 @@ private const val Overdrag = 0.35f
 // 快速滑动松手时，lens 惯性投影时长（秒），FlClash 用 100 ms。
 private const val FlingProjection = 0.1f
 // FlClash's springs, converted from their durations and bounces.
-// V3Ray 档的抬起沿用参考实现的 420 / 1；其它档保留各自原来的抬起弹簧。
 private val LiftSpring = spring<Float>(dampingRatio = 1f, stiffness = 632f)
-// The V3Ray lens uses the same lift spring constants as its reference bar.
-private val V3RayLiftSpring = spring<Float>(dampingRatio = 1f, stiffness = 420f)
 private val PressSpring = spring<Float>(dampingRatio = 0.593f, stiffness = 311f)
 // FlClash 的果冻参数（软、明显回弹）现在由帧循环每帧按镜头的速度与减速写值，
 // 与参考实现的 `_jelly = 100 / 0.4` 同一套，不再需要 Compose 的 spring 规格。
@@ -200,11 +189,9 @@ private val PressSpring = spring<Float>(dampingRatio = 0.593f, stiffness = 311f)
 // 每个 move 事件都要取消并重开一次弹簧，速度被反复清零，镜头在手指附近冲过头再被拉回（抽风），
 // 所以那一版改成了 `snapTo` 一帧到位——硬跟手，但丢掉了参考那点弹性。现在镜头由 [DockSpring]
 // 逐帧积分（见文件里的帧循环）：改目标不打断运动、松手保留手指给的速度，两者都有了。
-// FlClash 的旧档用定时渐变；V3Ray 档用参考实现的 4000 / 160 弹簧。
+// Reference bar touch light: quick reveal and soft release.
 private val GlowIn = tween<Float>(durationMillis = 100)
 private val GlowOut = tween<Float>(durationMillis = 500)
-private val V3RayGlowInSpring = spring<Float>(dampingRatio = 1f, stiffness = 4000f)
-private val V3RayGlowOutSpring = spring<Float>(dampingRatio = 1f, stiffness = 160f)
 
 /** A pill: the bar and its lens both round to half their shortest side. */
 private val Stadium: Shape = RoundedCornerShape(percent = 50)
@@ -213,13 +200,6 @@ private val Stadium: Shape = RoundedCornerShape(percent = 50)
 // crisp pressed lens, a small inner shadow, and a cool/neutral glass tint.
 private val GlassBlurStandard = 8.dp
 private val GlassLensStandard = 24.dp
-private val GlassBlurUltra = 8.dp
-private val GlassLensUltra = 24.dp
-private val GlassBlurMaximum = 12.dp
-private val GlassLensMaximum = 30.dp
-// V3Ray keeps its original, heavier glass parameters.
-private val V3RayGlassBlur = 16.dp
-private val V3RayGlassLens = 36.dp
 
 /** 有模糊层时，底色最多占这么多：再高就把底下的模糊盖死了。 */
 private const val GlassTintCeiling = 0.80f
@@ -278,14 +258,6 @@ private data class DockLayout(
     }
 }
 
-private data class DockSpread(
-    val rest: Float,
-    val reach: Float,
-    val most: Float,
-    val loose: Float,
-    val slack: Float,
-)
-
 private fun evenDockLayout(span: Float, count: Int, lens: Float, pad: Float): DockLayout {
     if (count <= 1) {
         return DockLayout(
@@ -316,83 +288,6 @@ private fun dockLayout(span: Float, count: Int, pad: Float, minLens: Float): Doc
         inset = (lens - closed) / 2f,
         cells = List(count) { closed },
         lenses = List(count) { lens },
-    )
-}
-
-/**
- * V3Ray's title-aware 4/5-destination layout: cells fit the labels first,
- * while resting lenses overlap by the same measured amounts as the reference.
- */
-private fun v3RayDockLayout(
-    span: Float,
-    titleWidths: List<Float>,
-    pad: Float,
-    density: Float,
-): DockLayout {
-    val count = titleWidths.size
-    if (count <= 3) {
-        val lens = (span + pad * 2f * (count - 1)) / count.coerceAtLeast(1)
-        return evenDockLayout(span, count, lens, pad)
-    }
-
-    val titleRoom = TitleRoom * density
-    val minCell = MinCell * density
-    val widest = titleWidths.maxOrNull() ?: 0f
-    val rooms = titleWidths.map { maxOf(minCell, it + titleRoom) }
-    val shortTitles = widest + titleRoom <= minCell
-    val spread = if (count == 4) {
-        DockSpread(
-            (if (shortTitles) 40f / 3f else 28f / 3f) * density,
-            40f * density,
-            22f * density,
-            28f * density,
-            82f * density,
-        )
-    } else {
-        DockSpread(8.25f * density, 34f * density, 20f * density, 22f * density, 78f * density)
-    }
-
-    fun titled(overlap: Float): DockLayout {
-        val room = (span - overlap).coerceAtLeast(0f)
-        val total = rooms.sum()
-        val cells = if (total <= room || total == 0f) {
-            rooms.map { it * room / total.coerceAtLeast(1f) }
-        } else {
-            val floor = minOf(
-                room / rooms.size,
-                (IconSize.value + LabelInset.value * 2f) * density,
-            )
-            val sorted = rooms.sortedDescending()
-            var cut = 0f
-            var taken = 0f
-            for (number in 1..sorted.size) {
-                taken += sorted[number - 1]
-                cut = (taken - (room - (sorted.size - number) * floor)) / number
-                if (number == sorted.size || sorted[number] - cut <= floor) break
-            }
-            rooms.map { maxOf(it - cut, floor) }
-        }
-        return DockLayout(
-            inset = overlap / 2f,
-            cells = cells,
-            lenses = cells.map { it + overlap },
-        )
-    }
-
-    if (span < rooms.sum() + spread.slack) return titled(CrowdedOverlap * density)
-
-    val lens = maxOf(
-        (span + spread.rest * (count - 1)) / count,
-        widest + spread.reach,
-    )
-    if ((lens * count - span) / (count - 1) > spread.most) {
-        return titled(spread.loose)
-    }
-    return evenDockLayout(
-        span,
-        count,
-        if (count == 4 && shortTitles) maxOf(lens, MinFourLens * density) else lens,
-        pad,
     )
 }
 
@@ -466,20 +361,13 @@ fun FloatingPillBar(
      */
     style: FlNavBarStyle = FlNavBarStyle.Floating,
     /**
-     * 液态玻璃强度（主题页「液态玻璃」）。[FlGlass.None] 退回不透明实底；
-     * [FlGlass.Ultra] 对齐 v3ray 的加强档，[FlGlass.Maximum] 对齐其最强档参数方向。
+     * 液态玻璃档位：[FlGlass.None] 关闭，[FlGlass.Standard] 标准（无内容放大），
+     * [FlGlass.Extreme] 极致（按参考库放大选中格内部图标与文字）。
      */
     glass: FlGlass = FlGlass.Standard,
     /**
-     * 底栏自己的不透明度（0.20–1.0）；`null` 就是跟 [glass] 那一档走。
-     *
-     * 影响悬浮 / 停靠两种形态的**底**；选中块在「看穿」关着时也跟着它走，
-     * 「看穿」开着（出厂）时选中块是一片真玻璃、不跟它走。
-     */
-    barAlpha: Float? = null,
-    /**
-     * 选中胶囊（镜头）能不能「看穿」到背后的页面。开着（出厂，主题页开关）时镜头采样背后的
-     * 页面做折射；关着时退成一块跟着 [barAlpha] 走的实色，不采样背后、也不做镜头折射。
+     * 选中胶囊（镜头）能不能「看穿」到背后的页面。开着时采样背后的页面并折射；
+     * 关着时退成主题色实底，不采样背后，也不做镜头折射。
      */
     lensSeeThrough: Boolean = true,
     modifier: Modifier = Modifier,
@@ -500,13 +388,10 @@ fun FloatingPillBar(
 
     // 停靠（FlClash 的「停靠」那一档）只改外形：贴满、方角、不投影。
     val floating = style == FlNavBarStyle.Floating
-    // 只有玻璃关闭时才退回静态选中块。V3Ray 无论悬浮还是停靠都保留参考实现的
-    // 按下抬起、镜头滑到目标、松手回弹落下这套选择动画。
     val plainSelection = glass == FlGlass.None
     val barShape: Shape = if (floating) Stadium else RectangleShape
-    // Standard / Ultra / Maximum follow AndroidLiquidGlass' LiquidBottomTabs glass treatment.
-    // V3Ray stays on its colorControls + pressed-lens path for backwards compatibility.
-    val referenceGlass = glass != FlGlass.None && glass != FlGlass.V3Ray
+    // Both glass presets use AndroidLiquidGlass' LiquidBottomTabs treatment.
+    val referenceGlass = glass != FlGlass.None
     val useReferenceSurface = referenceGlass && floating && backdrop != null
 
     // Liquid-glass treatment: the dock drops to a translucent film and picks up a
@@ -517,52 +402,29 @@ fun FloatingPillBar(
     // 有 backdrop（能真模糊）时底色必须压得低：0.55 这种alpha会把模糊层盖成一整块实色，
     // 看着跟关掉玻璃没区别——这就是"液态玻璃不出来"最常见的样子。滑杆也一起封顶，
     // 调到 100% 时仍然留 20% 给背后的内容。
-    val glassTint = when (glass) {
-        FlGlass.None -> 1f
-        FlGlass.Standard -> 0.40f
-        FlGlass.Ultra -> 0.34f
-        FlGlass.Maximum -> 0.28f
-        FlGlass.V3Ray -> if (dark) 0.48f else 0.576f
+    // LiquidBottomTabs: neutral container surface at 40% over the blurred page.
+    val barBaseColor = if (referenceGlass) {
+        if (dark) Color(0xFF121212) else Color(0xFFFAFAFA)
+    } else {
+        barColor
     }
-    // V3ray's standard pane is neutral milk in light mode and a seven-tone lift of the
-    // surface-container in dark mode. The other presets retain UniCanta's own surface tint.
-    val v3rayBarColor = remember(colors.surfaceContainer, dark) {
-        if (dark) {
-            colors.surfaceContainer.atTone(colors.surfaceContainer.toneOf() + 7f)
-        } else {
-            Color(0xFFF4F4F4)
-        }
-    }
-    val barBaseColor = if (glass == FlGlass.V3Ray && floating) v3rayBarColor else barColor
     val barGlassColor = barBaseColor.copy(
         alpha = when {
             glass == FlGlass.None -> 1f
-            // 停靠不走背后那层模糊（见下面 drawBackdrop 的条件）：没有模糊就不能这么透，
-            // 否则页面内容原样透上来，整条看着像一块没画完的区域。默认压到接近实底。
-            !floating -> barAlpha ?: 0.94f
-            barAlpha != null && backdrop == null -> barAlpha
-            barAlpha != null -> barAlpha.coerceAtMost(GlassTintCeiling)
-            else -> glassTint
+            !floating -> 0.94f
+            else -> 0.40f
         },
     )
-    // Static sheen/rim used when the platform has no backdrop to sample.
-    val barHighlight = when (glass) {
-        FlGlass.None -> Color.Transparent
-        FlGlass.Standard -> Color.White.copy(alpha = if (dark) 0.06f else 0.10f)
-        FlGlass.Ultra -> Color.White.copy(alpha = if (dark) 0.10f else 0.16f)
-        FlGlass.Maximum -> Color.White.copy(alpha = if (dark) 0.12f else 0.20f)
-        FlGlass.V3Ray -> Color.Transparent
+    // Fallback sheen/rim when no backdrop layer is available.
+    val barHighlight = if (referenceGlass) {
+        Color.White.copy(alpha = if (dark) 0.10f else 0.16f)
+    } else {
+        Color.Transparent
     }
-    val barEdgeColor = when (glass) {
-        FlGlass.None -> Color.Transparent
-        FlGlass.Standard -> Color.White.copy(alpha = if (dark) 0.18f else 0.55f)
-        FlGlass.Ultra -> Color.White.copy(alpha = if (dark) 0.28f else 0.75f)
-        FlGlass.Maximum -> Color.White.copy(alpha = if (dark) 0.34f else 0.85f)
-        FlGlass.V3Ray -> if (dark || !floating) {
-            Color.Transparent
-        } else {
-            Color.Black.copy(alpha = 0.105f)
-        }
+    val barEdgeColor = if (referenceGlass) {
+        Color.White.copy(alpha = if (dark) 0.30f else 0.65f)
+    } else {
+        Color.Transparent
     }
 
     val density = LocalDensity.current
@@ -579,7 +441,7 @@ fun FloatingPillBar(
     val dockLabelStyle = TextStyle(
         fontWeight = FontWeight.Medium,
         fontSize = LabelSize,
-        lineHeight = if (glass == FlGlass.V3Ray) V3RayLabelLine else LabelLine,
+        lineHeight = LabelLine,
     )
     val dockLabelWidths = remember(items.map { it.label }, dockLabelStyle, dockTextMeasurer) {
         items.map { item ->
@@ -615,7 +477,7 @@ fun FloatingPillBar(
     val currentOnReselect by rememberUpdatedState(onReselect)
     // 上一次「点的是当前这一格」的释放时刻（指针事件的 uptimeMillis）。0 表示没有待配对的点击。
     val lastReselectAt = remember { longArrayOf(0L) }
-    val lensLiftSpring = if (glass == FlGlass.V3Ray) V3RayLiftSpring else LiftSpring
+    val lensLiftSpring = LiftSpring
 
     // 参考实现的 `_wake`：弹簧都停下时帧循环 park 在这里，改一次目标就唤醒一次，
     // 不用 16ms 轮询（按下的第一帧也不会被吞掉）。
@@ -640,7 +502,7 @@ fun FloatingPillBar(
         wake.trySend(Unit)
     }
 
-    // v3ray 的做法：每个轴一个连续积分的弹簧，改目标不打断运动、松手保留手指给的速度。
+    // Each axis uses a continuously integrated spring, so changing a target preserves velocity.
     // 镜头、越界拉伸和果冻都由这一个循环推进；都静止时 park 在 [wake] 上，不向帧钟要帧。
     LaunchedEffect(dockLens, pullSpring) {
         var lastFrame = 0L
@@ -718,30 +580,6 @@ fun FloatingPillBar(
             }
         Box(
             modifier = barFrameModifier
-                // V3ray uses a second, tight shadow below the broad shadow. This pass
-                // wraps the clipped glass surface, so it stays visible just outside the pill.
-                .then(
-                    if (floating && glass == FlGlass.V3Ray && backdrop != null) {
-                        Modifier.drawBackdrop(
-                            backdrop = backdrop,
-                            shape = { barShape },
-                            effects = {},
-                            onDrawBackdrop = {},
-                            shadow = {
-                                Shadow(
-                                    radius = 3.dp,
-                                    offset = DpOffset(0.dp, 1.dp),
-                                    color = Color.Black,
-                                    alpha = if (dark) 0.12f else 0.04f,
-                                )
-                            },
-                        )
-                    } else {
-                        Modifier
-                    }
-                )
-                // Reference glass lets drawBackdrop draw its own highlight and shadow.
-                // V3Ray keeps the Material elevation fallback it had before.
                 .shadow(
                     elevation = if (floating && glass != FlGlass.None && backdrop == null) {
                         10.dp
@@ -753,7 +591,7 @@ fun FloatingPillBar(
                     ambientColor = shadowColor.copy(alpha = if (dark) 0.30f else 0.10f),
                     spotColor = shadowColor.copy(alpha = if (dark) 0.40f else 0.16f),
                 )
-                .then(if (useReferenceSurface) Modifier else Modifier.clip(barShape))
+                .then(if (referenceGlass) Modifier else Modifier.clip(barShape))
                 // AndroidLiquidGlass LiquidBottomTabs: vibrancy + light blur + 24dp body lens
                 // over a 40% translucent surface.
                 .then(
@@ -762,52 +600,16 @@ fun FloatingPillBar(
                             backdrop = backdrop,
                             shape = { barShape },
                             effects = {
-                                if (glass == FlGlass.V3Ray) {
-                                    colorControls(saturation = if (dark) 1.925f else 2.1f)
-                                } else {
-                                    vibrancy()
-                                }
-                                when (glass) {
-                                    FlGlass.Standard -> {
-                                        blur(GlassBlurStandard.toPx())
-                                        lens(GlassLensStandard.toPx(), GlassLensStandard.toPx())
-                                    }
-                                    FlGlass.Ultra -> {
-                                        blur(GlassBlurUltra.toPx())
-                                        lens(GlassLensUltra.toPx(), GlassLensUltra.toPx())
-                                    }
-                                    FlGlass.Maximum -> {
-                                        blur(GlassBlurMaximum.toPx())
-                                        lens(GlassLensMaximum.toPx(), GlassLensMaximum.toPx())
-                                    }
-                                    FlGlass.V3Ray -> {
-                                        blur(V3RayGlassBlur.toPx())
-                                        lens(V3RayGlassLens.toPx(), V3RayGlassLens.toPx())
-                                    }
-                                    FlGlass.None -> Unit
-                                }
+                                vibrancy()
+                                blur(GlassBlurStandard.toPx())
+                                lens(GlassLensStandard.toPx(), GlassLensStandard.toPx())
                             },
-                            highlight = if (glass == FlGlass.V3Ray) {
-                                null
-                            } else {
-                                { Highlight.Default }
-                            },
-                            shadow = if (glass == FlGlass.V3Ray) {
-                                {
-                                    Shadow(
-                                        radius = 24.dp,
-                                        offset = DpOffset(0.dp, 8.dp),
-                                        color = Color.Black,
-                                        alpha = if (dark) 0.24f else 0.08f,
-                                    )
-                                }
-                            } else {
-                                { Shadow.Default }
-                            },
+                            highlight = { Highlight.Default },
+                            shadow = { Shadow.Default },
                             onDrawSurface = { drawRect(barGlassColor) },
                         )
                     } else {
-                        Modifier.background(barGlassColor)
+                        Modifier.background(barGlassColor, barShape)
                     }
                 )
                 .then(
@@ -829,16 +631,10 @@ fun FloatingPillBar(
                     }
                 )
                 .then(
-                    when {
-                        glass == FlGlass.V3Ray && floating && !dark -> Modifier.border(
-                            BorderStroke(0.67.dp, Color.Black.copy(alpha = 0.105f)),
-                            barShape,
-                        )
-                        !useReferenceSurface && glass != FlGlass.None -> Modifier.border(
-                            BorderStroke(1.dp, barEdgeColor),
-                            barShape,
-                        )
-                        else -> Modifier
+                    if (!useReferenceSurface && glass != FlGlass.None) {
+                        Modifier.border(BorderStroke(1.dp, barEdgeColor), barShape)
+                    } else {
+                        Modifier
                     }
                 ),
         ) {
@@ -857,11 +653,7 @@ fun FloatingPillBar(
                     minLens,
                     glass,
                 ) {
-                    if (glass == FlGlass.V3Ray) {
-                        v3RayDockLayout(span, dockLabelWidths, pad, density.density)
-                    } else {
-                        dockLayout(span, items.size, pad, minLens)
-                    }
+                    dockLayout(span, items.size, pad, minLens)
                 }
                 val lastIndex = items.size - 1
 
@@ -886,11 +678,7 @@ fun FloatingPillBar(
                                 glowAt = down.position - Offset(inner, inner)
                                 scope.launch {
                                     glowSpread.snapTo(0f)
-                                    if (glass == FlGlass.V3Ray) {
-                                        glow.animateTo(1f, V3RayGlowInSpring)
-                                    } else {
-                                        glow.animateTo(1f, GlowIn)
-                                    }
+                                    glow.animateTo(1f, GlowIn)
                                 }
                                 if (!plainSelection) {
                                     scope.launch { swell.animateTo(1f, PressSpring) }
@@ -961,20 +749,8 @@ fun FloatingPillBar(
                                 // 松手后整条的拉伸自己归零（参考实现的 `_release`，弹簧跟着收回去）。
                                 pullTo(0f)
                                 // 松手：光淡掉、同时往外散一圈（`_glowOutSpring`）。
-                                scope.launch {
-                                    if (glass == FlGlass.V3Ray) {
-                                        glow.animateTo(0f, V3RayGlowOutSpring)
-                                    } else {
-                                        glow.animateTo(0f, GlowOut)
-                                    }
-                                }
-                                scope.launch {
-                                    if (glass == FlGlass.V3Ray) {
-                                        glowSpread.animateTo(1f, V3RayGlowOutSpring)
-                                    } else {
-                                        glowSpread.animateTo(1f, GlowOut)
-                                    }
-                                }
+                                scope.launch { glow.animateTo(0f, GlowOut) }
+                                scope.launch { glowSpread.animateTo(1f, GlowOut) }
                                 val pressed = pressedIndex
                                 pressedIndex = null
                                 // 快速滑动松手：lens 带着惯性落到相邻项（最多一个），
@@ -1043,7 +819,6 @@ fun FloatingPillBar(
                         backdrop = backdrop,
                         barGlassColor = barGlassColor,
                         lensSeeThrough = lensSeeThrough,
-                        barAlpha = barAlpha,
                         glow = glowValue,
                         glowSpread = glowSpreadValue,
                         glowAt = glowAt,
@@ -1081,12 +856,9 @@ private fun BoxScope.DockContents(
     glass: FlGlass,
     /** 背后那一层的句柄：选中块自己也是一片玻璃，要有它才能在边缘做折射（见下面的玻璃层）。 */
     backdrop: LayerBackdrop?,
-    /** The pane tint copied into V3ray's hidden row layer before its lifted lens samples it. */
     barGlassColor: Color,
-    /** 看穿开关：开着才让镜头采样背后并折射；关着退成跟随 [barAlpha] 的实色块。 */
+    /** 看穿开关：开着才让镜头采样背后并折射；关着退成主题色实色块。 */
     lensSeeThrough: Boolean,
-    /** 底栏自己的不透明度；镜头在「看穿」关着时跟随它。 */
-    barAlpha: Float?,
     /** 触摸光晕的亮度（0..1，平方后当强度）、扩散（0..1）和落点。 */
     glow: Float,
     glowSpread: Float,
@@ -1101,78 +873,47 @@ private fun BoxScope.DockContents(
     val scheme = MaterialTheme.colorScheme
     val dark = scheme.isDark
     val glowClipShape = barShape
-    // V3ray's lifted lens samples both the page and a private, tinted copy of the tab row.
+    // The lifted lens samples both the page and a private, tinted copy of the tab row.
     // Keep a copy of the tab row in its own backdrop so the selected glass lens can refract
     // both the page and the glyphs, as in AndroidLiquidGlass' LiquidBottomTabs.
     val liquidTabLens = glass != FlGlass.None && floating && backdrop != null && lensSeeThrough
-    val referenceLens = liquidTabLens && glass != FlGlass.V3Ray
+    val referenceLens = liquidTabLens
     val tabsBackdrop = if (liquidTabLens) rememberLayerBackdrop() else null
     val lensBackdrop = if (backdrop != null && tabsBackdrop != null) {
         rememberCombinedBackdrop(backdrop, tabsBackdrop)
     } else {
         backdrop
     }
-    // FlClash 档位保留各自 platter 透明度；V3Ray 档改用参考实现的次色 tone 90/4 选中底。
-    // 关掉玻璃时选中块退回 Material 那种"实心指示块"：不再是"比底栏更亮的一层玻璃"，
-    // 而是一块和底色明确不同色的实色——这样"关掉"在屏幕上是看得见的变化，而不是只是少了点光。
-    //
-    // 玻璃开着时这块底是「主题色相的浅调」，不是 surface 那个近白色（FlClash 的 `_Lens` 用
-    // secondary 的 HCT tone 90/4 + 85% 不透明度）。以前这里直接用近白的 surface 色再刷一层
-    // 95% 白高光，玻璃底栏上就成了一颗跟着手指走的白色长圆——正是群里反馈的那块。
     val platter = if (dark) {
         Color(0xFF141922)
     } else {
         Color(0xFFF4F6FC)
     }
-    val v3raySelectionColor = remember(scheme.secondary, dark) {
-        scheme.secondary.atTone(if (dark) 4f else 90f)
+    val lensGlass = if (glass == FlGlass.None) {
+        scheme.secondaryContainer
+    } else {
+        platter.copy(alpha = if (dark) 0.78f else 0.92f)
     }
-    val v3rayPlatter = v3raySelectionColor.copy(alpha = 0.85f)
-    val lensGlass = when (glass) {
-        FlGlass.None -> scheme.secondaryContainer
-        FlGlass.Standard -> platter.copy(alpha = if (dark) 0.78f else 0.92f)
-        FlGlass.Ultra -> platter.copy(alpha = if (dark) 0.58f else 0.74f)
-        FlGlass.Maximum -> platter.copy(alpha = if (dark) 0.48f else 0.64f)
-        // Match V3ray's secondary-hue platter (tone 90 light / tone 4 dark, at 85 %).
-        FlGlass.V3Ray -> v3rayPlatter
-    }
-    val lensHighlight = when (glass) {
-        FlGlass.None -> Color.Transparent
-        FlGlass.Standard -> Color.White.copy(alpha = if (dark) 0.14f else 0.22f)
-        FlGlass.Ultra -> Color.White.copy(alpha = if (dark) 0.18f else 0.28f)
-        FlGlass.Maximum -> Color.White.copy(alpha = if (dark) 0.22f else 0.32f)
-        // V3ray draws a restrained rim on the lifted glass, not a white gradient over the idle pill.
-        FlGlass.V3Ray -> Color.Transparent
-    }
-    // 玻璃关掉时不描边：一圈亮边本身就会让方块看起来像块玻璃。
-    // 开着时也只留一道很浅的光边（浅色下用白而不是灰），重了就会读成一个"框"。
-    val lensEdge = when {
-        glass == FlGlass.None || glass == FlGlass.V3Ray -> Color.Transparent
-        dark -> Color.White.copy(alpha = if (glass == FlGlass.Maximum) 0.34f else 0.28f)
-        else -> Color(0xFF9AA0AE).copy(alpha = if (glass == FlGlass.Maximum) 0.95f else 0.85f)
-    }
-    // FlClash 的镜头投影只在抬起时有（0.055*lift）；常驻状态压到很轻。
-    val lensShadow = if (glass == FlGlass.V3Ray) {
+    val lensHighlight = if (glass == FlGlass.None) {
         Color.Transparent
     } else {
-        Color.Black.copy(alpha = if (dark) 0.22f else 0.10f)
+        Color.White.copy(alpha = if (dark) 0.16f else 0.95f)
     }
-    // 普通选中那块底：在可组合作用域里取一次，`drawBehind` 里不能再调 MaterialTheme。
-    val plainSelectedFill = if (glass == FlGlass.V3Ray) {
-        v3raySelectionColor
-    } else {
-        scheme.secondaryContainer
+    val lensEdge = when {
+        glass == FlGlass.None -> Color.Transparent
+        dark -> Color.White.copy(alpha = 0.28f)
+        else -> Color(0xFF9AA0AE).copy(alpha = 0.85f)
     }
+    val lensShadow = Color.Black.copy(alpha = if (dark) 0.22f else 0.10f)
+    val plainSelectedFill = scheme.secondaryContainer
     val labelStyle = TextStyle(
         fontWeight = FontWeight.Medium,
         fontSize = LabelSize,
-        lineHeight = if (glass == FlGlass.V3Ray) V3RayLabelLine else LabelLine,
+        lineHeight = LabelLine,
     )
     val labelInset = LabelInset.value * density.density
-    val labelGap = if (glass == FlGlass.V3Ray) V3RayLabelGap else LabelGap
-    val growth = (LensGrowth * 2f).dp.value * density.density
-    // V3Ray measures each title against its own adaptive cell, then scales all
-    // labels together so the row keeps one consistent typographic size.
+    val labelGap = LabelGap
+    // Scale labels together so the row keeps one consistent typographic size.
     var scale = 1f
     for (index in items.indices) {
         val room = (layout.cells.getOrElse(index) { 0f } - labelInset * 2f).coerceAtLeast(0f)
@@ -1189,13 +930,8 @@ private fun BoxScope.DockContents(
     // 只有确实拿得到 backdrop 时，抬起才把 platter 淡掉交给真玻璃层。没有 backdrop 的
     // 停靠场景仍保留可见的选中底，避免按一下整颗镜头直接消失。
     val glassLensLayer = glass != FlGlass.None && floating && backdrop != null && lensSeeThrough
-    val lensAlpha = if (glassLensLayer && !plainSelection) {
-        lensGlass.alpha
-    } else {
-        barAlpha ?: lensGlass.alpha
-    }
+    val lensAlpha = lensGlass.alpha
     // 参考实现里 platter 是 `alpha = 1 - lift`：按住时跟着抬起淡掉，把位置交给玻璃透镜。
-    // 以前 V3Ray 这一档让它恒亮（所以按住时底下那块浅色一直没消失，玻璃顶不上去）。
     val liftFade = if (glassLensLayer && !plainSelection) {
         1f - liftValue.coerceIn(0f, 1f)
     } else {
@@ -1203,30 +939,26 @@ private fun BoxScope.DockContents(
     }
     // 静止时就是那块淡色 platter；有真玻璃可接手时，抬起后才把它淡掉。
     val lensFill = lensGlass.copy(alpha = lensAlpha * liftFade)
-    val lensRadiusPercent = if (glass == FlGlass.V3Ray || floating) 50 else 34
+    val lensRadiusPercent = if (floating) 50 else 34
     // FlClash 的 `lensed = glass && _lifted`：抬起时内容要拆成两遍画——镜头外那一份原尺寸、
     // 镜头里那一份放大 `_lensMagnify` 且单独折射（`_LensContent`）。
-    // V3Ray's touch magnification is independent of backdrop sampling / see-through:
-    // the content must still scale when the glass shader is unavailable or disabled.
     val lensed = glassLensLayer && liftValue > 0.001f && !plainSelection
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(BarPadding)) {
         val areaWidth = constraints.maxWidth.toFloat()
         val areaHeight = constraints.maxHeight.toFloat()
         val stretch = jellyValue
-        val grow = growth * liftValue
-        val lensWidth = ((layout.lensAt(lensPosition) + grow) * (1f + stretch))
-            .coerceAtMost(areaWidth)
-        val lensHeight = ((areaHeight + grow) * (1f - stretch * JellyAspect))
-            .coerceAtMost(areaHeight)
+        val pressScale = 1f + (78f / 56f - 1f) * liftValue.coerceIn(0f, 1f)
+        val lensWidth = layout.lensAt(lensPosition) * (1f + stretch) * pressScale
+        val lensHeight = areaHeight * (1f - stretch * JellyAspect) * pressScale
         // 位置不再夹在绘制区内：prism_ui 的 `lensRect` 只按 `centerAt(position)` 算，
         // 到两端（以及抬起膨胀 8dp）时允许露出条外，由下面那层 `clipToBounds` 裁掉。
         // 以前这里 coerceIn 住，镜头在两端会先钉住不动而整条还在被拉——两截速度不一样，
         // 看起来就是"抖"。
         val lensLeft = layout.centerAt(lensPosition) - lensWidth / 2f
-        val lensTop = ((areaHeight - lensHeight) / 2f).coerceAtLeast(0f)
-        // V3Ray 的 lens 始终是 AppShape.full（完整胶囊），停靠模式也不改成方圆块。
-        val lensCorner = if (glass == FlGlass.V3Ray || floating) {
+        val lensTop = (areaHeight - lensHeight) / 2f
+        // Floating selection stays a full capsule; docked style uses a softer corner.
+        val lensCorner = if (floating) {
             minOf(lensWidth, lensHeight) / 2f
         } else {
             minOf(lensWidth, lensHeight) / 3f
@@ -1245,26 +977,24 @@ private fun BoxScope.DockContents(
                     BarEntry(
                         item = item,
                         selected = index == selectedIndex,
-                        // V3Ray 抬起时按镜头轮廓局部着色，静止时仍给当前选中项完整主题色；
-                        // 其余预设保留原来的整格选中/按下着色。
-                        tinted = inLens || if (glass == FlGlass.V3Ray) {
-                            !lensed && index == selectedIndex
+                        tinted = inLens || index == tintedIndex,
+                        liftValue = if (!referenceLens && glass == FlGlass.Extreme && index == tintedIndex) {
+                            liftValue
                         } else {
-                            index == tintedIndex
+                            boost
                         },
-                        liftValue = boost,
                         textStyle = textStyle,
                         labelGap = labelGap,
                         onClick = { onSelect(index) },
                         modifier = Modifier
                             .width(with(density) { layout.cells[index].toDp() })
                             .fillMaxHeight()
-                            .padding(bottom = if (glass == FlGlass.V3Ray) V3RayContentLift else 0.dp),
+                            .padding(bottom = 0.dp),
                     )
                 }
             }
         }
-        // V3ray paints the touch light over the bar tint but below the platter,
+        // Paint the touch light over the bar tint but below the platter,
         // destination row and lifted lens, so the glow never washes out the glyphs.
         if (glowAt.isSpecified && glow > 0.001f) {
             Box(
@@ -1305,9 +1035,6 @@ private fun BoxScope.DockContents(
             Box(
                 modifier = Modifier
                 .fillMaxSize()
-                // V3Ray pull/lens is clipped by its dock surface; retaining a second bounds clip
-                // here would cut off the reference lens growth at the left and right ends.
-                .then(if (glass == FlGlass.V3Ray) Modifier else Modifier.clipToBounds())
                 .drawBehind {
                     if (plainSelection) {
                         // 普通选中：一块贴住槽位的圆角底，尺寸只跟槽位走（不跟手指、不跟速度）。
@@ -1324,18 +1051,14 @@ private fun BoxScope.DockContents(
                         return@drawBehind
                     }
                     val stretch = jelly.value
-                    val grow = growth * lift.value
-                    // 宽度不超过绘制区，位置夹在绘制区内：lens 是一格的高亮，不是一块盖住
-                    // 整条底栏的板子。
-                    val width = ((layout.lensAt(lens.value) + grow) * (1f + stretch))
-                        .let { if (glass == FlGlass.V3Ray) it else it.coerceAtMost(size.width) }
-                    val height = ((size.height + grow) * (1f - stretch * JellyAspect))
-                        .let { if (glass == FlGlass.V3Ray) it else it.coerceAtMost(size.height) }
+                    val fallbackPress = 1f + (78f / 56f - 1f) * lift.value.coerceIn(0f, 1f)
+                    val width = layout.lensAt(lens.value) * (1f + stretch) * fallbackPress
+                    val height = size.height * (1f - stretch * JellyAspect) * fallbackPress
                     // 同上面 lensLeft：位置不夹，出界交给 clipToBounds。
                     val left = layout.centerAt(lens.value) - width / 2f
-                    val top = ((size.height - height) / 2f).coerceAtLeast(0f)
-                    // V3Ray 参考实现里镜头始终是完整胶囊；其他样式仍保留停靠态的较小圆角。
-                    val radius = if (glass == FlGlass.V3Ray || floating) {
+                    val top = (size.height - height) / 2f
+                    // Floating lens stays a full capsule; docked style keeps a smaller radius.
+                    val radius = if (floating) {
                         minOf(width, height) / 2f
                     } else {
                         minOf(width, height) / 3f
@@ -1402,46 +1125,19 @@ private fun BoxScope.DockContents(
                         backdrop = backdrop,
                         shape = { Stadium },
                         effects = {
-                            if (glass == FlGlass.V3Ray) {
-                                colorControls(saturation = if (dark) 1.925f else 2.1f)
-                                blur(V3RayGlassBlur.toPx())
-                                lens(
-                                    V3RayGlassLens.toPx() * liftValue,
-                                    V3RayGlassLens.toPx() * liftValue,
-                                )
-                            } else {
-                                vibrancy()
-                                when (glass) {
-                                    FlGlass.Ultra -> {
-                                        blur(GlassBlurUltra.toPx())
-                                        lens(
-                                            GlassLensUltra.toPx() * liftValue,
-                                            GlassLensUltra.toPx() * liftValue,
-                                        )
-                                    }
-                                    FlGlass.Maximum -> {
-                                        blur(GlassBlurMaximum.toPx())
-                                        lens(
-                                            GlassLensMaximum.toPx() * liftValue,
-                                            GlassLensMaximum.toPx() * liftValue,
-                                        )
-                                    }
-                                    else -> {
-                                        blur(GlassBlurStandard.toPx())
-                                        lens(
-                                            GlassLensStandard.toPx() * liftValue,
-                                            GlassLensStandard.toPx() * liftValue,
-                                        )
-                                    }
-                                }
-                            }
+                            vibrancy()
+                            blur(GlassBlurStandard.toPx())
+                            lens(
+                                GlassLensStandard.toPx() * liftValue,
+                                GlassLensStandard.toPx() * liftValue,
+                            )
                         },
                         highlight = { Highlight.Default.copy(alpha = liftValue) },
                         shadow = null,
                         onDrawSurface = { drawRect(barGlassColor) },
                     ),
             ) {
-                entries(liftValue, true)
+                entries(if (glass == FlGlass.Extreme) liftValue else 0f, true)
             }
         }
         if ((lensed || referenceLens) && lensSeeThrough && lensBackdrop != null) {
@@ -1449,7 +1145,7 @@ private fun BoxScope.DockContents(
             Box(
                 modifier = Modifier
                     .offset { IntOffset(lensLeft.roundToInt(), lensTop.roundToInt()) }
-                    .size(
+                    .requiredSize(
                         with(density) { lensWidth.toDp() },
                         with(density) { lensHeight.toDp() },
                     )
@@ -1457,94 +1153,30 @@ private fun BoxScope.DockContents(
                         backdrop = lensBackdrop,
                         shape = { RoundedCornerShape(percent = lensRadiusPercent) },
                         effects = {
-                            if (glass == FlGlass.V3Ray) {
-                                lens(
-                                    6.dp.toPx() * glassProgress,
-                                    6.dp.toPx() * glassProgress,
-                                )
-                            } else {
-                                lens(
-                                    10.dp.toPx() * glassProgress,
-                                    14.dp.toPx() * glassProgress,
-                                    chromaticAberration = true,
-                                )
-                            }
+                            lens(
+                                10.dp.toPx() * glassProgress,
+                                14.dp.toPx() * glassProgress,
+                                chromaticAberration = true,
+                            )
                         },
-                        highlight = if (glass == FlGlass.V3Ray) {
-                            {
-                                Highlight(
-                                    width = 1.1.dp,
-                                    blurRadius = 0.55.dp,
-                                    alpha = glassProgress * 0.6f,
-                                )
-                            }
-                        } else {
-                            { Highlight.Default.copy(alpha = glassProgress) }
-                        },
-                        shadow = if (glass == FlGlass.V3Ray) {
-                            {
-                                Shadow(
-                                    radius = 5.dp,
-                                    offset = DpOffset(0.dp, 8.dp),
-                                    alpha = glassProgress * (if (dark) 0.165f else 0.055f),
-                                    color = Color.Black,
-                                )
-                            }
-                        } else {
-                            { Shadow(alpha = glassProgress) }
-                        },
-                        innerShadow = if (glass == FlGlass.V3Ray) {
-                            null
-                        } else {
-                            {
-                                InnerShadow(
-                                    radius = 8.dp * glassProgress,
-                                    alpha = glassProgress,
-                                )
-                            }
+                        highlight = { Highlight.Default.copy(alpha = glassProgress) },
+                        shadow = { Shadow(alpha = glassProgress) },
+                        innerShadow = {
+                            InnerShadow(
+                                radius = 8.dp * glassProgress,
+                                alpha = glassProgress,
+                            )
                         },
                         onDrawSurface = {
-                            if (glass == FlGlass.V3Ray) {
-                                drawRect(lensGlass.copy(alpha = 0.14f * glassProgress))
+                            val restingTint = if (dark) {
+                                Color.White.copy(alpha = 0.10f)
                             } else {
-                                val restingTint = if (dark) {
-                                    Color.White.copy(alpha = 0.10f)
-                                } else {
-                                    Color.Black.copy(alpha = 0.10f)
-                                }
-                                drawRect(restingTint, alpha = 1f - glassProgress)
-                                drawRect(Color.Black.copy(alpha = 0.03f * glassProgress))
+                                Color.Black.copy(alpha = 0.10f)
                             }
+                            drawRect(restingTint, alpha = 1f - glassProgress)
+                            drawRect(Color.Black.copy(alpha = 0.03f * glassProgress))
                         },
                     )
-                    .then(
-                        if (glass == FlGlass.V3Ray) {
-                            Modifier.drawWithContent {
-                                drawContent()
-                                // 光边和最上面那道高光压在玻璃之上，不然会被它的底色盖掉。
-                                val radius = size.minDimension / 2f
-                                if (lensHighlight != Color.Transparent) {
-                                    drawRoundRect(
-                                        brush = Brush.verticalGradient(
-                                            0f to lensHighlight.copy(alpha = lensHighlight.alpha * glassProgress),
-                                            1f to Color.Transparent,
-                                        ),
-                                        size = Size(size.width, size.height * 0.40f),
-                                        cornerRadius = CornerRadius(radius),
-                                    )
-                                }
-                                if (lensEdge != Color.Transparent) {
-                                    drawRoundRect(
-                                        color = lensEdge.copy(alpha = lensEdge.alpha * glassProgress),
-                                        cornerRadius = CornerRadius(radius),
-                                        style = Stroke(width = 1.dp.toPx()),
-                                    )
-                                }
-                            }
-                        } else {
-                            Modifier
-                        }
-                    ),
             )
         }
         // 图标与文字。FlClash 档抬起时拆成两份画（`_LensContent`）：镜头外那份原尺寸，镜头里那份
@@ -1552,39 +1184,11 @@ private fun BoxScope.DockContents(
         // [inLens] 是 FlClash `_RenderLensTint` 的 `inside` 副本：放大与染色都属于"落在镜头里的
         // 内容"，不是"按住的那一格"——镜头边压到的邻格同样放大、同样染成主题色，边缘才会鼓起来。
         //
-        // V3Ray 档不拆：参考实现的**可见行永远原尺寸**，放大只发生在被镜头采样的那层隐形副本里
+        // The visible row stays at its normal size; only the hidden row is magnified by the lens.
         // （见上面的 `tabsBackdrop` 段）。以前两样都做，按住时等于"图标自己变大"再叠一次"透镜放大"，
         // 比参考粗一圈，正是"按住的手感不一样"里最直观的一条。
         if (!referenceLens) {
-            if (lensed && glass != FlGlass.V3Ray) {
-                Box(
-                    modifier = Modifier.fillMaxSize().drawWithContent {
-                        // `clipPath` 的 block receiver 是 DrawScope，而 `drawContent()` 只在
-                        // ContentDrawScope 上：先把"画内容"这一步记下来再交给裁剪。
-                        val content = this
-                        val lensDraw: DrawScope.() -> Unit = { content.drawContent() }
-                        clipPath(lensPath, ClipOp.Difference) { lensDraw() }
-                    },
-                ) {
-                    entries(0f, false)
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        // 这份是画出来的第二遍（镜头里那份），不该再报一遍语义：读屏只听外面那一份。
-                        .clearAndSetSemantics {}
-                        .drawWithContent {
-                            // 镜头里那一份：放大之后由这条轮廓裁住，边缘正好压在玻璃上。
-                            val content = this
-                            val lensDraw: DrawScope.() -> Unit = { content.drawContent() }
-                            clipPath(lensPath) { lensDraw() }
-                        },
-                ) {
-                    entries(liftValue, true)
-                }
-            } else {
-                entries(0f, false)
-            }
+            entries(0f, false)
         }
 
     }
@@ -1670,53 +1274,4 @@ private fun BarEntry(
             overflow = TextOverflow.Ellipsis,
         )
     }
-}
-
-
-/** Re-tone a colour in Lab while keeping its hue and chroma, matching V3ray's HCT-tone choices. */
-private fun Color.atTone(tone: Float): Color {
-    val (_, a, b) = toLab()
-    return fromLab(tone.coerceIn(0f, 100f), a, b)
-}
-
-private fun Color.toneOf(): Float = toLab().first.coerceIn(0f, 100f)
-
-private fun Color.toLab(): Triple<Float, Float, Float> {
-    fun linear(channel: Float): Float =
-        if (channel <= 0.04045f) channel / 12.92f else ((channel + 0.055f) / 1.055f).pow(2.4f)
-    fun cbrt(value: Float): Float = sign(value) * abs(value).pow(1f / 3f)
-    fun f(value: Float): Float =
-        if (value > 0.008856f) cbrt(value) else (903.2963f * value + 16f) / 116f
-
-    val r = linear(red)
-    val g = linear(green)
-    val bl = linear(blue)
-    val x = (0.4124564f * r + 0.3575761f * g + 0.1804375f * bl) / 0.95047f
-    val y = 0.2126729f * r + 0.7151522f * g + 0.0721750f * bl
-    val z = (0.0193339f * r + 0.1191920f * g + 0.9503041f * bl) / 1.08883f
-    val fx = f(x)
-    val fy = f(y)
-    val fz = f(z)
-    return Triple(116f * fy - 16f, 500f * (fx - fy), 200f * (fy - fz))
-}
-
-private fun fromLab(l: Float, a: Float, b: Float): Color {
-    val fy = (l + 16f) / 116f
-    val fx = fy + a / 500f
-    val fz = fy - b / 200f
-    fun inverse(value: Float): Float =
-        if (value * value * value > 0.008856f) value * value * value
-        else (116f * value - 16f) / 903.2963f
-    fun srgb(channel: Float): Float {
-        val value = channel.coerceIn(0f, 1f)
-        return if (value <= 0.0031308f) 12.92f * value else 1.055f * value.pow(1f / 2.4f) - 0.055f
-    }
-
-    val x = inverse(fx) * 0.95047f
-    val y = inverse(fy)
-    val z = inverse(fz) * 1.08883f
-    val r = 3.2404542f * x - 1.5371385f * y - 0.4985314f * z
-    val g = -0.9692660f * x + 1.8760108f * y + 0.0415560f * z
-    val bl = 0.0556434f * x - 0.2040259f * y + 1.0572252f * z
-    return Color(srgb(r), srgb(g), srgb(bl))
 }

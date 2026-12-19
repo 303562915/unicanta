@@ -203,7 +203,6 @@ fun FrozenPoolScreen(
     // 底部底栏跟主底栏同一套外观：停靠/悬浮、液态玻璃、不透明度都从设置读。
     val dockedNavBar by settingsViewModel.dockedNavBar.collectAsStateWithLifecycle()
     val liquidGlass by settingsViewModel.liquidGlass.collectAsStateWithLifecycle()
-    val navBarOpacity by settingsViewModel.navBarOpacity.collectAsStateWithLifecycle()
     var tagTarget by remember { mutableStateOf<String?>(null) }
 
     /**
@@ -756,7 +755,6 @@ fun FrozenPoolScreen(
             onSelect = { key -> tab = if (key == "apps") 1 else 0 },
             style = if (dockedNavBar) FlNavBarStyle.Docked else FlNavBarStyle.Floating,
             glass = FlGlass.ofStored(liquidGlass),
-            barAlpha = if (navBarOpacity > 0) navBarOpacity / 100f else null,
         )
     }
 

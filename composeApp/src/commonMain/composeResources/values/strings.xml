@@ -954,7 +954,7 @@
     <string name="theme_liquid_glass">Liquid glass</string>
     <string name="theme_glass_none">Off</string>
     <string name="theme_glass_standard">Standard</string>
-    <string name="theme_glass_v3ray">V3ray</string>
+    <string name="theme_glass_extreme">Extreme</string>
     <string name="theme_font">Font</string>
     <string name="theme_font_system">System</string>
     <string name="theme_font_serif">Serif</string>
@@ -981,11 +981,8 @@
     <string name="common_reset">Reset</string>
     <string name="logs_route_filter">Routes</string>
     <string name="logs_route_filter_empty">No route lines yet. Open the plans, recommendations, app scores or airports once, and the line showing which source answered (image bed → Pages → raw → bundled) shows up here.</string>
-    <string name="theme_nav_opacity">Bar opacity</string>
-    <string name="theme_nav_opacity_auto">Follow liquid glass</string>
-    <string name="theme_nav_opacity_hint">Overrides the three glass levels for the bar only; the selected block stays solid.</string>
     <string name="theme_lens_see_through">See through</string>
-    <string name="theme_lens_see_through_desc">The selected lens samples the page behind it with a refracting edge. On by default; when off it stays a solid block that follows the bar opacity.</string>
+    <string name="theme_lens_see_through_desc">The selected lens samples the page behind it with a refracting edge. On by default; when off it appears as a solid block.</string>
     <string name="tab_airport">Airport</string>
     <string name="tab_posts">Posts</string>
     <string name="tab_messages">Messages</string>

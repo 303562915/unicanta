@@ -110,22 +110,17 @@ enum class FlNavBarStyle(val stored: Int) {
     }
 }
 
-/**
- * 底栏液态玻璃样式。Ultra / Maximum 保留作旧版本设置值兼容，设置页不再提供这两档。
- */
+/** Bottom-bar liquid-glass tier. Legacy and unrecognized values fall back to Standard. */
 enum class FlGlass(val stored: Int) {
-    Standard(0),
     None(1),
-    Ultra(2),
-    Maximum(3),
-    V3Ray(4);
+    Standard(2),
+    Extreme(0);
 
     companion object {
         fun ofStored(value: Int): FlGlass = when (value) {
-            // Older installs may have persisted either removed tier. Fall back to the standard
-            // appearance so every stored preference still maps to a visible selection.
-            Ultra.stored, Maximum.stored -> Standard
-            else -> entries.firstOrNull { it.stored == value } ?: Standard
+            Extreme.stored -> Extreme
+            None.stored -> None
+            else -> Standard
         }
     }
 }
