@@ -1,7 +1,11 @@
-// `POST /api/v1/chat` 的统一入口：方法、身份、请求体各判一次，然后按 `fn` 交给读侧或写侧。
+// `POST /api/v1/chat` 的统一入口：方法、身份、请求体各判一次，然后按 `fn` 交给读侧 / 写侧 / 群管理。
 //
 // 为什么要有这一层：请求体只能读一次（`request.text()` 第二次会抛 "body already used"），
 // 所以「读侧尝试 → 写侧尝试」这种串联不能各自去解 body。谁都想解，就得有人先解一次再分发。
+//
+// 参数名：客户端 `SocialRepository.rpc(name, payload)` 发的是 Supabase 的 `p_owner` / `p_conversation` /
+// `p_body` / `p_mentions` 这一套名字。切流时客户端只换地址、不换参数，所以入口这里把 `p_` 前缀
+// 拆掉复制一份 —— 模块里统一用短名（`conversation` / `body` / `mentions`），两种写法都认。
 //
 // 身份口径（与原文的差异写在 chat-read.js / chat-write.js 表头，这里只重复最要紧的一条）：
 // 原文 22 个聊天函数都收 `p_token text default ''`，认不出 token 就退回自报的 `p_owner`。
@@ -10,8 +14,18 @@
 import { resolveIdentity } from "./identity.js";
 import { readChatPayload, chatRequestHelpers } from "./chat-read.js";
 import { writeChatPayload } from "./chat-write.js";
+import { groupChatPayload } from "./chat-group.js";
 
-const { MAX_BODY_BYTES, hasD1, readBody, normalizeOwner, fail } = chatRequestHelpers;
+const { hasD1, readBody, normalizeOwner, fail } = chatRequestHelpers;
+
+/** `p_conversation` → `conversation`，短名原样保留。`p_token` 也照做，但没人会去读它。 */
+function normalizePayload(raw) {
+  const out = { ...raw };
+  for (const [key, value] of Object.entries(raw)) {
+    if (key.startsWith("p_")) out[key.slice(2)] = value;
+  }
+  return out;
+}
 
 export async function handleChat(request, env) {
   if (!hasD1(env)) return null;
@@ -27,7 +41,7 @@ export async function handleChat(request, env) {
   if (body.error === "payload_too_large") return fail(413, "payload_too_large", "请求体太大");
   if (body.error) return fail(400, "invalid_body", "请求体不是 JSON 对象");
 
-  const payload = body.value;
+  const payload = normalizePayload(body.value);
 
   // `owner` 只用来核对，不用来定身份。
   const claimed = normalizeOwner(payload.owner);
@@ -35,10 +49,15 @@ export async function handleChat(request, env) {
     return fail(403, "identity_mismatch", "请求里的身份与登录身份不一致");
   }
 
-  // 先写后读：写口的 fn 是有限的十三个，读侧不认识就会返回 null，顺序不影响正确性，
-  // 但写口更少、判得更快。两边都返回 null 才是真的不认识。
+  // 三侧依次判：写口（13 个）→ 群管理（13 个）→ 读口（8 个）。都不是才是不认识。
+  // 顺序不影响正确性（三张表互不重叠），写侧更少、判得更快，所以放前面。
+  const ip = request.headers.get("cf-connecting-ip") ?? "";
+
   const written = await writeChatPayload(payload, env, me, identity.displayName ?? "");
   if (written) return written;
+
+  const grouped = await groupChatPayload(payload, env, me, ip);
+  if (grouped) return grouped;
 
   const read = await readChatPayload(payload, env, me);
   if (read) return read;
@@ -46,6 +65,3 @@ export async function handleChat(request, env) {
   const fn = typeof payload.fn === "string" ? payload.fn : "";
   return fail(400, "unknown_function", `不认识的聊天接口：${fn.slice(0, 40)}`);
 }
-
-/** 请求体上限公开给 Pages 那一层做同样的判断。 */
-export const CHAT_MAX_BODY_BYTES = MAX_BODY_BYTES;
