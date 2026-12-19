@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Button
@@ -72,6 +73,7 @@ import io.github.samolego.canta.core.InstalledApp
 import io.github.samolego.canta.core.RememberedApk
 import io.github.samolego.canta.core.UpdateDownload
 import io.github.samolego.canta.core.UpdateDownloadFailure
+import io.github.samolego.canta.data.cache.ScreenCache
 import io.github.samolego.canta.data.community.COMMENT_KIND_RECOMMEND
 import io.github.samolego.canta.data.community.FIRST_REPLY_BATCH
 import io.github.samolego.canta.data.community.NEXT_REPLY_BATCH
@@ -84,6 +86,7 @@ import io.github.samolego.canta.data.community.threads
 import io.github.samolego.canta.data.community.updatedComment
 import io.github.samolego.canta.data.recommend.ApkChannel
 import io.github.samolego.canta.data.recommend.AppMirror
+import io.github.samolego.canta.data.recommend.GithubApk
 import io.github.samolego.canta.data.recommend.GithubAsset
 import io.github.samolego.canta.data.recommend.GithubRelease
 import io.github.samolego.canta.data.recommend.MirrorApp
@@ -95,6 +98,8 @@ import io.github.samolego.canta.data.recommend.githubOwnerOf
 import io.github.samolego.canta.data.recommend.githubProjectUrl
 import io.github.samolego.canta.data.recommend.githubRepoOf
 import io.github.samolego.canta.data.recommend.mirrorSizeLabel
+import io.github.samolego.canta.data.recommend.recommendProjectKey
+import kotlinx.serialization.Serializable
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.about_check_update
 import io.github.samolego.canta.generated.resources.about_up_to_date
@@ -150,6 +155,11 @@ import io.github.samolego.canta.generated.resources.recommend_apk_download_dev
 import io.github.samolego.canta.generated.resources.recommend_apk_download_short
 import io.github.samolego.canta.generated.resources.recommend_apk_no_latest_check
 import io.github.samolego.canta.generated.resources.recommend_apk_updated_at
+import io.github.samolego.canta.generated.resources.recommend_rank_current
+import io.github.samolego.canta.generated.resources.recommend_rank_empty
+import io.github.samolego.canta.generated.resources.recommend_rank_title
+import io.github.samolego.canta.generated.resources.share_follow
+import io.github.samolego.canta.generated.resources.share_following
 import io.github.samolego.canta.generated.resources.recommend_apk_version_assets
 import io.github.samolego.canta.generated.resources.recommend_apk_version_prerelease
 import io.github.samolego.canta.generated.resources.recommend_apk_version_stable
@@ -271,6 +281,9 @@ private val HeroTileSize = 58.dp
  * 没有"能替换哪些包"，目录那条没有票数。页面只认这一份小的，两个来源各写一个转换，
  * 免得详情页里到处 `when (source)`。
  */
+@Serializable
+private data class FollowedApps(val ids: Set<String> = emptySet())
+
 private data class DetailEntry(
     val name: String,
     val author: String,
@@ -453,6 +466,13 @@ fun RecommendDetailScreen(
      */
     val apk = remember(source, key) { ApkSlot(scope) }
     var autoDownloadStarted by remember(source, key, autoDownload) { mutableStateOf(false) }
+    val followCacheKey = "recommend:followed:$me"
+    var followedApps by remember(followCacheKey) {
+        mutableStateOf(ScreenCache.get<FollowedApps>(followCacheKey)?.ids.orEmpty())
+    }
+    var categoryRank by remember(source, key) { mutableStateOf<Int?>(null) }
+    var categoryRankItems by remember(source, key) { mutableStateOf<List<Pair<String, Long>>>(emptyList()) }
+    var showRanking by remember(source, key) { mutableStateOf(false) }
 
     // 评论：与方案详情页同一套——线程、排序、展开、回复、删除、点赞、底部发表框。
     var comments by remember(source, key, me) { mutableStateOf<List<PlanComment>>(emptyList()) }
@@ -534,6 +554,26 @@ fun RecommendDetailScreen(
         loading = false
     }
 
+    LaunchedEffect(entry?.url, entry?.category, repository) {
+        val current = entry ?: return@LaunchedEffect
+        val repo = repository ?: return@LaunchedEffect
+        val peers = Recommendations.load().apps.filter { it.category == current.category }
+        if (peers.size <= 1) {
+            categoryRank = null
+            categoryRankItems = emptyList()
+            return@LaunchedEffect
+        }
+        val metadata = repo.recommendAppMetadata(peers.map { it.url }) ?: return@LaunchedEffect
+        val ranked = peers
+            .map { app -> app to (metadata[recommendProjectKey(app.url)]?.downloadCount ?: 0L) }
+            .sortedWith(compareByDescending<Pair<RecommendedApp, Long>> { it.second }.thenBy { it.first.name })
+        val currentKey = recommendProjectKey(current.url)
+        categoryRank = ranked.indexOfFirst { recommendProjectKey(it.first.url) == currentKey }
+            .takeIf { it >= 0 }
+            ?.plus(1)
+        categoryRankItems = ranked.take(10).map { it.first.name to it.second }
+    }
+
     val target = remember(entry) { entry?.let { recommendCommentTarget(it.url) }.orEmpty() }
 
     LaunchedEffect(target, me, reloadKey) {
@@ -567,7 +607,7 @@ fun RecommendDetailScreen(
      */
     LaunchedEffect(tab, entry?.url, entry?.openSource) {
         val loaded = entry ?: return@LaunchedEffect
-        if (tab != DetailTab.LOGS || !loaded.openSource || logs != null || logsLoading) return@LaunchedEffect
+        if (tab != DetailTab.LOGS || githubProjectUrl(loaded.url) == null || logs != null || logsLoading) return@LaunchedEffect
         // 不是 GitHub 项目（目录里那两条 F-Droid 的包页）：本来就没有 release，别去发一趟注定
         // 失败的请求，也别把"没拉到"写成网络问题。
         if (githubProjectUrl(loaded.url) == null) {
@@ -1167,7 +1207,7 @@ fun RecommendDetailScreen(
                      * 判据是 [sameVersionAs]；第二次点击跳过这一步真的装（`reinstalling`），不会被这个分支拦住第二遍。
                      */
                     LaunchedEffect(autoDownload, loaded.url, quickDownload, autoDownloadStarted) {
-                        if (autoDownload && !autoDownloadStarted && loaded.openSource && githubProjectUrl(loaded.url) != null) {
+                        if (autoDownload && !autoDownloadStarted && githubProjectUrl(loaded.url) != null) {
                             autoDownloadStarted = true
                             quickDownload(ApkChannel.STABLE)
                         }
@@ -1281,10 +1321,22 @@ fun RecommendDetailScreen(
                                 canVote = me.isNotEmpty() && onVoteSuggestion != null,
                                 voting = voting,
                                 onVote = voted,
+                                rank = categoryRank,
+                                followed = loaded.url in followedApps,
+                                onToggleFollow = {
+                                    val next = if (loaded.url in followedApps) {
+                                        followedApps - loaded.url
+                                    } else {
+                                        followedApps + loaded.url
+                                    }
+                                    followedApps = next
+                                    ScreenCache.put(followCacheKey, FollowedApps(next))
+                                },
+                                onShowRanking = { showRanking = true },
                             )
                             // 下载区：版本横幅 + 稳定版 / 开发版通道选择。版本列表**不在这里**——
                             // 它在下面 tab 行那格「历史版本」里，和更新日志 / 评论 / 应用信息同一层。
-                            if (loaded.openSource && githubProjectUrl(loaded.url) != null) {
+                            if (githubProjectUrl(loaded.url) != null) {
                                 HorizontalDivider(
                                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
                                     modifier = Modifier.padding(top = 10.dp),
@@ -1308,7 +1360,7 @@ fun RecommendDetailScreen(
                             DetailTabRow(
                                 // 版本列表摊开时，高亮的是「历史版本」那一格，而不是原来那个内容 tab。
                                 selected = if (pickingVersions) DetailTab.VERSIONS else tab,
-                                available = if (loaded.openSource && githubProjectUrl(loaded.url) != null) {
+                                available = if (githubProjectUrl(loaded.url) != null) {
                                     DetailTab.entries
                                 } else {
                                     // 闭源条目没有可下载的版本列表：那一格不画，免得点了弹一句「没有版本」。
@@ -1602,6 +1654,46 @@ fun RecommendDetailScreen(
             ),
         )
     }
+
+    if (showRanking) {
+        AlertDialog(
+            onDismissRequest = { showRanking = false },
+            title = { Text(stringResource(Res.string.recommend_rank_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (categoryRankItems.isEmpty()) {
+                        Text(stringResource(Res.string.recommend_rank_empty), fontSize = 13.sp)
+                    } else {
+                        categoryRankItems.forEachIndexed { index, item ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "${index + 1}. ${item.first}",
+                                    fontSize = 13.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    text = "↓ ${item.second.coerceAtLeast(0)}",
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(start = 8.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showRanking = false }) {
+                    Text(stringResource(Res.string.recommend_close))
+                }
+            },
+        )
+    }
 }
 
 /** 一行安静的话，居中摆在空的页面上；加载态与"没找到"共用。 */
@@ -1639,6 +1731,11 @@ private fun RecommendHero(
     voting: Boolean = false,
     onVote: (Boolean) -> Unit = {},
     telemetry: PackageTelemetry? = null,
+    /** 同类应用按下载量算出的当前排名；null = 还没算出来。 */
+    rank: Int? = null,
+    followed: Boolean = false,
+    onToggleFollow: () -> Unit = {},
+    onShowRanking: () -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     val suggestion = entry.suggestion
@@ -1673,7 +1770,10 @@ private fun RecommendHero(
                         color = scheme.onSurfaceVariant,
                     )
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
                         color = scheme.secondaryContainer,
@@ -1696,6 +1796,38 @@ private fun RecommendHero(
                                 .clip(RoundedCornerShape(percent = 50))
                                 .background(SuggestAgree)
                                 .padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
+                    }
+                    Spacer(modifier = Modifier.weight(1f))
+                    if (rank != null) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = scheme.primaryContainer,
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.recommend_rank_current, rank),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = scheme.onPrimaryContainer,
+                                modifier = Modifier
+                                    .clickable(role = Role.Button, onClick = onShowRanking)
+                                    .padding(horizontal = 6.dp, vertical = 3.dp),
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (followed) scheme.tertiaryContainer else scheme.secondaryContainer,
+                    ) {
+                        Text(
+                            text = stringResource(
+                                if (followed) Res.string.share_following else Res.string.share_follow,
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (followed) scheme.onTertiaryContainer else scheme.onSecondaryContainer,
+                            modifier = Modifier
+                                .clickable(role = Role.Button, onClick = onToggleFollow)
+                                .padding(horizontal = 7.dp, vertical = 3.dp),
                         )
                     }
                 }
@@ -1766,7 +1898,7 @@ private fun RecommendHero(
 
         // 开源条目不再写「下面的下载按钮会…」那一段提示：上面的版本卡已经把"从 GitHub 取最新包"说清了，
         // 多一段小字只是把下载区往下推。闭源条目仍然留一句说明，否则页面上没有任何"为什么不能下载"。
-        if (!entry.openSource) {
+        if (githubProjectUrl(entry.url) == null) {
             Text(
                 text = stringResource(Res.string.recommend_closed_hint),
                 style = MaterialTheme.typography.bodySmall,
@@ -2272,37 +2404,50 @@ private fun RecommendApkBox(
     val localRemembered = apk.remembered
     val latestTag = apk.latest
     val latestPublished = apk.latestPublished
+    var selectedChannel by remember(entry.url) { mutableStateOf(ApkChannel.STABLE) }
+    var channelApk by remember(entry.url) { mutableStateOf<Map<ApkChannel, GithubApk>>(emptyMap()) }
+    LaunchedEffect(entry.url, selectedChannel, repository) {
+        val channel = selectedChannel
+        if (channel == ApkChannel.DEVELOPMENT && channelApk[channel] == null) {
+            repository?.githubApk(entry.url, channel, platform.supportedAbis())?.let { found ->
+                channelApk = channelApk + (channel to found)
+            }
+        }
+    }
+    val selectedApk = channelApk[selectedChannel]
+    val selectedTag = selectedApk?.tag ?: if (selectedChannel == ApkChannel.STABLE) latestTag else null
+    val selectedPublished = selectedApk?.publishedAt ?: if (selectedChannel == ApkChannel.STABLE) latestPublished else ""
     var checking by remember { mutableStateOf(false) }
     /** 本机那一份的版本说法；null = 本机没装（或不知道装的是谁）。 */
     val mine = localInstalled?.let { versionText(it.versionName, it.versionCode) }
     /** true = 远端有更新；false = 本机已是最新；null = 版本号不足以比较。 */
-    val hasUpdate: Boolean? = if (localInstalled != null && latestTag != null) {
-        newerThan(latestTag, localInstalled.versionName)
+    val hasUpdate: Boolean? = if (localInstalled != null && selectedTag != null) {
+        newerThan(selectedTag, localInstalled.versionName)
     } else {
         null
     }
     /** 最新版那一行：`v2.10.5 · 更新于 11-28 16:00`；还没查过就直说没查过。 */
     // 这几句先在组合里取出来：`buildString` / `buildList` 的 lambda 不是组合上下文，里面调不了
     // `stringResource`（Compose 资源的那几个读取函数都是 @Composable）。
-    val updatedLabel = if (latestTag != null && latestPublished.isNotBlank()) {
-        stringResource(Res.string.recommend_apk_updated_at, shortStamp(latestPublished))
+    val updatedLabel = if (selectedTag != null && selectedPublished.isNotBlank()) {
+        stringResource(Res.string.recommend_apk_updated_at, shortStamp(selectedPublished))
     } else {
         ""
     }
     val latestLine = when {
-        latestTag == null -> stringResource(Res.string.recommend_apk_no_latest_check)
-        updatedLabel.isBlank() -> "v$latestTag"
-        else -> "v$latestTag · $updatedLabel"
+        selectedTag == null -> stringResource(Res.string.recommend_apk_no_latest_check)
+        updatedLabel.isBlank() -> "v$selectedTag"
+        else -> "v$selectedTag · $updatedLabel"
     }
     val bannerTitle = when {
-        localInstalled != null && latestTag != null -> when (hasUpdate) {
+        localInstalled != null && selectedTag != null -> when (hasUpdate) {
             // newerThan() 的 true 表示远端有更新，false 才是本机已经跟上。
-            true -> stringResource(Res.string.recommend_apk_update_to, latestTag)
+            true -> stringResource(Res.string.recommend_apk_update_to, selectedTag)
             false -> stringResource(Res.string.about_up_to_date)
             else -> stringResource(Res.string.recommend_apk_installed, mine.orEmpty())
         }
         localInstalled != null -> stringResource(Res.string.recommend_apk_installed, mine.orEmpty())
-        latestTag != null -> stringResource(Res.string.recommend_apk_latest, latestTag)
+        selectedTag != null -> stringResource(Res.string.recommend_apk_latest, selectedTag)
         else -> stringResource(Res.string.recommend_apk_no_latest_check)
     }
     /** 副标题的两段补充：上次在这里装过什么 / 本机现在装的是哪一版。 */
@@ -2319,7 +2464,7 @@ private fun RecommendApkBox(
     }
     /** 副标题第一段：本机装着时把「vX · 更新于 …」整句摆出来；没装时标题已经写了 vX，只留日期。 */
     val latestSubLine = when {
-        latestTag == null -> stringResource(Res.string.recommend_apk_check_hint)
+        selectedTag == null -> stringResource(Res.string.recommend_apk_check_hint)
         localInstalled == null -> updatedLabel.ifBlank { stringResource(Res.string.recommend_apk_check_hint) }
         else -> latestLine
     }
@@ -2353,18 +2498,18 @@ private fun RecommendApkBox(
         flow !is ApkFlow.VersionPick &&
             localInstalled?.packageName?.isNotBlank() == true &&
             localInstalled.versionName.let { mine ->
-                latestTag == null || newerThan(latestTag, mine) != true
+                selectedTag == null || newerThan(selectedTag, mine) != true
             }
 
-    // 默认进入稳定版；菜单用于切换发布通道，历史版本入口仍复用下方既有版本列表。
-    var selectedChannel by remember(entry.url) { mutableStateOf(ApkChannel.STABLE) }
     var versionMenuOpen by remember(entry.url) { mutableStateOf(false) }
     val stableSelected = selectedChannel == ApkChannel.STABLE
     val selectedActionLabel = when {
-        !stableSelected -> stringResource(Res.string.recommend_apk_download_dev)
+        !stableSelected -> stringResource(Res.string.recommend_apk_download_dev) +
+            selectedTag?.let { " $it" }.orEmpty()
         openInstead -> stringResource(Res.string.recommend_apk_open)
-        hasUpdate == true -> stringResource(Res.string.recommend_apk_update_to, latestTag.orEmpty())
-        else -> stringResource(Res.string.recommend_apk_download_short)
+        hasUpdate == true -> stringResource(Res.string.recommend_apk_update_to, selectedTag.orEmpty())
+        else -> stringResource(Res.string.recommend_apk_download_short) +
+            selectedTag?.let { " $it" }.orEmpty()
     }
 
     Column(modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
@@ -2485,7 +2630,7 @@ private fun RecommendApkBox(
         }
         // 走图床时只挂一个小标签（`图床 · 12.3 MiB`），没有镜像就什么都不写——"国内源暂无"那类
         // 提示对使用者没有动作价值。真正选源的判断在 [downloadUrlsFor] 里，日志页「路线」能查。
-        val mirrorTag = (flow as? ApkFlow.VersionPick)?.release?.tag ?: latestTag
+        val mirrorTag = (flow as? ApkFlow.VersionPick)?.release?.tag ?: selectedTag
         val mirrorHit = mirror?.takeIf { it.tag == mirrorTag && it.url.isNotBlank() }
         if (mirrorHit != null) {
             Text(
@@ -2526,15 +2671,6 @@ private fun RecommendApkBox(
             if (!platform.launchApp(pkg)) platform.showMessage(openFailedLabel)
         })
 
-        // 选中的资产是给哪个架构的：认得出才说，认不出（空串）就不说——那会是句没信息量的话。
-        if (apk.foundAbi.isNotBlank()) {
-            Text(
-                text = stringResource(Res.string.recommend_apk_for_abi, apk.foundAbi),
-                fontSize = 11.sp,
-                color = scheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 6.dp),
-            )
-        }
     }
 }
 
@@ -2699,26 +2835,7 @@ private fun RecommendVersionsBox(
                 },
             )
 
-            // 「本机架构」单独一行：它是"这些包里哪个能装"的上下文，不是某一条资产的属性。
-            // 认不出（桌面 / 网页取不到 abi）就不画这一行。
-            if (deviceAbi != null) {
-                val selectedAbi = apk.foundAbi
-                val deviceLine = if (selectedAbi.isBlank()) {
-                    stringResource(Res.string.recommend_apk_device_abi, deviceAbi)
-                } else {
-                    stringResource(Res.string.recommend_apk_device_abi, deviceAbi) +
-                        " · " + stringResource(Res.string.recommend_apk_asset_selected, selectedAbi)
-                }
-                Text(
-                    text = deviceLine,
-                    fontSize = 11.sp,
-                    color = scheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
-            }
-
-            // 选中那一版的资产摊在这里（不是弹窗）：默认选中第一条，点整行换选中的那一条，
-            // 按「确认下载」才真的开始下载。
+            // 选中那一版自动使用数据层按本机优先排好的第一条 APK，不再让用户挑架构包。
             val release = picking.release
             if (release != null) {
                 if (release.assets.isEmpty()) {
@@ -2729,31 +2846,8 @@ private fun RecommendVersionsBox(
                         color = scheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 10.dp),
                     )
-                } else {
-                    ApkAssetPicker(
-                        tag = release.tag,
-                        prerelease = isDevRelease(release),
-                        assets = release.assets,
-                        selected = picking.selectedAsset,
-                        // 展开状态存在 [ApkSlot] 里（滚走不丢），这里只传进去和回写。
-                        showAll = apk.showAllAssets,
-                        onToggleShowAll = { apk.showAllAssets = !apk.showAllAssets },
-                        onSelect = { index ->
-                            val asset = release.assets.getOrNull(index)
-                            if (asset != null) {
-                                // 选中项存在状态里而不是这块 UI 的 `remember`：滚到评论区时这里会
-                                // 离开组合，回来还得看到刚才选的是哪一条（与 [ApkSlot] 同一个理由）。
-                                apk.flow = picking.copy(selectedAsset = index)
-                                // 上面那行"本机架构 · 将下载 X 包"跟着选中的资产走：选错了架构要当场看得出来。
-                                apk.foundAbi = asset.abi
-                                // **每条资产的缓存命中与否都不一样**（文件名里带资产名）：换一条就重算
-                                // 一次。这也是唯一该在这里做 IO 的时刻——点一下换一条，不是每次重组。
-                                apk.cachedPath = cachedPathOfFor(platform, release.tag, asset)
-                            }
-                        },
-                    )
                 }
-                // release notes 里的图：资产列表**下面**最多 3 张缩略图，点开去浏览器看原图。
+                // release notes 里的图：最多 3 张缩略图，点开去浏览器看原图。
                 if (release.imageUrls.isNotEmpty()) {
                     ReleaseNotesImages(
                         urls = release.imageUrls,

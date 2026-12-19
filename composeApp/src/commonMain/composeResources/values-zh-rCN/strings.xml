@@ -744,6 +744,9 @@
     <string name="recommend_switch_grid">切换成网格排列</string>
     <string name="recommend_switch_list">切换成列表排列</string>
     <string name="recommend_tab_list">应用推荐</string>
+    <string name="recommend_rank_current">当前排名 No.%1$d</string>
+    <string name="recommend_rank_title">排行榜</string>
+    <string name="recommend_rank_empty">暂无排行数据</string>
     <string name="recommend_tab_vote">应用投票</string>
     <string name="recommend_tab_airport">机场推荐</string>
     <string name="recommend_tab_airport_vote">机场投票</string>

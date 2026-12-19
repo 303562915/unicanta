@@ -1499,7 +1499,7 @@ private fun RecommendationCard(
     val accent = remember(app.accent, app.id) { accentOf(app.accent, app.id) }
     val scheme = MaterialTheme.colorScheme
     val category = categoryLabel(app.category)
-    val canDownload = app.openSource && githubProjectUrl(app.url) != null
+    val canDownload = githubProjectUrl(app.url) != null
 
     Card(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp),

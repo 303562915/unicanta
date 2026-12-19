@@ -805,6 +805,9 @@
     <string name="recommend_switch_grid">Switch to grid layout</string>
     <string name="recommend_switch_list">Switch to list layout</string>
     <string name="recommend_tab_list">Apps</string>
+    <string name="recommend_rank_current">Rank No.%1$d</string>
+    <string name="recommend_rank_title">Ranking</string>
+    <string name="recommend_rank_empty">No ranking data yet</string>
     <string name="recommend_tab_vote">App votes</string>
     <string name="recommend_tab_airport">Airport picks</string>
     <string name="recommend_tab_airport_vote">Ranking</string>
