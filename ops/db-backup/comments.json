@@ -8856,6 +8856,54 @@
   "target": "11"
  },
  {
+  "author": "灭建国",
+  "author_id": "",
+  "body": "注意，OPPO系的机子删这个会卡开机哦",
+  "created_at": "2026-12-19T14:48:43.857741Z",
+  "device_model": "一加 13",
+  "id": 1870,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "ColorOS 17.0.0",
+  "target": "com.android.packageinstaller"
+ },
+ {
+  "author": "A喵桑",
+  "author_id": "",
+  "body": "我也是",
+  "created_at": "2026-12-19T15:32:50.981597Z",
+  "device_model": "Xiaomi 13",
+  "id": 1871,
+  "kind": "app",
+  "parent_id": 843,
+  "system_name": "HyperOS 4.0.2",
+  "target": "com.android.packageinstaller"
+ },
+ {
+  "author": "A喵桑",
+  "author_id": "",
+  "body": "+1",
+  "created_at": "2026-12-19T15:33:38.676915Z",
+  "device_model": "Xiaomi 13",
+  "id": 1872,
+  "kind": "app",
+  "parent_id": 843,
+  "system_name": "HyperOS 4.0.2",
+  "target": "com.android.packageinstaller"
+ },
+ {
+  "author": "akasc",
+  "author_id": "",
+  "body": "打开 bt2020 要这个",
+  "created_at": "2026-12-19T15:44:37.544440Z",
+  "device_model": "REDMI K100 Pro Max",
+  "id": 1873,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.9",
+  "target": "com.qualcomm.qti.qcolor"
+ },
+ {
   "author": "诗和远方",
   "author_id": "12233",
   "body": "毒瘤",

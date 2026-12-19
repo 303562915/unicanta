@@ -806,6 +806,29 @@
  },
  {
   "agrees": 1,
+  "approved": false,
+  "author": "阿方",
+  "author_id": "10543",
+  "created_at": "2026-12-06T00:53:39.476613Z",
+  "detail": {
+   "devices": "",
+   "note": "",
+   "price": "",
+   "protocols": "",
+   "speed": "",
+   "traffic": ""
+  },
+  "disagrees": 0,
+  "id": 80,
+  "kind": "airport",
+  "name": "超实惠机场",
+  "rating_count": 0,
+  "stars": 0,
+  "summary": "月付：15元400G/月，21元600G/月(赠送100TB独家EMBY)，27元900G/月(赠送100TB独家EMBY)\n季付：38元250G/月(赠送100TB独家EMBY)\n年付：63元160G/月，207元600G/月(赠送100TB独家EMBY)\n不限时：51元666G，90元1200G",
+  "url": "https://cshjc.net/register?code=rwE0b1zi"
+ },
+ {
+  "agrees": 1,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -1470,29 +1493,6 @@
   "stars": 0,
   "summary": "免费不限流，不用注册，有广告",
   "url": "https://v2vpn.app/"
- },
- {
-  "agrees": 0,
-  "approved": false,
-  "author": "阿方",
-  "author_id": "10543",
-  "created_at": "2026-12-06T00:53:39.476613Z",
-  "detail": {
-   "devices": "",
-   "note": "",
-   "price": "",
-   "protocols": "",
-   "speed": "",
-   "traffic": ""
-  },
-  "disagrees": 0,
-  "id": 80,
-  "kind": "airport",
-  "name": "超实惠机场",
-  "rating_count": 0,
-  "stars": 0,
-  "summary": "月付：15元400G/月，21元600G/月(赠送100TB独家EMBY)，27元900G/月(赠送100TB独家EMBY)\n季付：38元250G/月(赠送100TB独家EMBY)\n年付：63元160G/月，207元600G/月(赠送100TB独家EMBY)\n不限时：51元666G，90元1200G",
-  "url": "https://cshjc.net/register?code=rwE0b1zi"
  },
  {
   "agrees": 0,
