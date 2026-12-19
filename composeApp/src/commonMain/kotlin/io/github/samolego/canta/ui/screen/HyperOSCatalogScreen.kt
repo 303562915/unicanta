@@ -76,6 +76,8 @@ private val BrandLaunchOrder = listOf("小米 18", "小米 17", "小米 15", "�
 @Composable private fun catalogText() = if (isSystemInDarkTheme()) Color(0xFFEEEEF0) else Color(0xFF191919)
 @Composable private fun catalogMuted() = if (isSystemInDarkTheme()) Color(0xFFADB0B7) else Color(0xFF6F6F6F)
 
+private fun deviceLaunchDate(device: HyperOSDevice): String = "—"
+
 /** The catalogue has its own visual hierarchy, shared by the four destinations and detail views. */
 @Composable
 fun HyperOSCatalogScreen(
