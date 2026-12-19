@@ -822,7 +822,7 @@ fun InteractionsScreen(
 }
 
 /**
- * 顶栏：左边返回（旁边挂未读数），中间两栏并排居中，右边留一块等宽的空白把中间压正。
+ * 顶栏：左边返回（旁边挂未读数），两栏在屏幕中段对称内收，避开左侧控件并保持视觉居中。
  *
  * 参考图（抖音 / 汽水音乐的通知页）里，「互动消息 ⌃」和「新关注我的」是**紧挨着居中**的一对：
  * 当前那一栏是深色加粗、下面一条短下划线（点它弹分类菜单），另一栏是浅灰、点它换栏。返回箭头旁边
@@ -848,83 +848,88 @@ private fun InteractionsTopBar(
         modifier = Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars),
     ) {
         Box(modifier = Modifier.fillMaxWidth().height(FlTopBarHeight)) {
-            // 几何中心严格是屏幕左半的中心：x = width / 4。
-            Box(
+            // 左侧返回键和未读数占用空间；双栏整体略向中间收，标签中心避开左侧徽标。
+            Row(
                 modifier = Modifier
-                    .fillMaxWidth(0.5f)
+                    .fillMaxWidth(0.78f)
                     .height(FlTopBarHeight)
-                    .align(Alignment.CenterStart)
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable { if (inMessages) expanded = true else onToggleSection() },
-                contentAlignment = Alignment.Center,
+                    .align(Alignment.Center),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(FlTopBarHeight)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { if (inMessages) expanded = true else onToggleSection() },
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        text = messagesTitle,
-                        style = if (inMessages) FlText.headline else FlText.subheadline,
-                        color = if (inMessages) colors.onSurface else colors.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = if (inMessages) Modifier.titleUnderline(colors.primary) else Modifier,
-                    )
-                    Spacer(Modifier.width(3.dp))
-                    FlGlyphIcon(glyph = FlGlyphs.chevronDown, size = 13.dp, tint = colors.onSurfaceVariant)
-                }
-                DropdownMenu(
-                    expanded = expanded,
-                    onDismissRequest = { expanded = false },
-                    modifier = Modifier.width(196.dp),
-                ) {
-                    InteractionMessages.entries.forEach { option ->
-                        val selected = option == messages
-                        val tint = if (selected) colors.primary else colors.onSurfaceVariant
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    text = if (option == InteractionMessages.MINE && mineCount != null) {
-                                        stringResource(option.menuLabelRes) + " · $mineCount"
-                                    } else stringResource(option.menuLabelRes),
-                                    fontSize = 13.sp,
-                                    color = if (selected) colors.primary else colors.onSurface,
-                                    maxLines = 1,
-                                )
-                            },
-                            onClick = { expanded = false; onSelectMessages(option) },
-                            leadingIcon = {
-                                if (option == InteractionMessages.HEART) {
-                                    Icon(Icons.Default.Favorite, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
-                                } else {
-                                    FlGlyphIcon(glyph = menuGlyphOf(option), size = 16.dp, tint = tint)
-                                }
-                            },
-                            trailingIcon = if (selected) {
-                                { FlGlyphIcon(glyph = FlGlyphs.check, size = 14.dp, tint = tint) }
-                            } else null,
+                    Row(
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = messagesTitle,
+                            style = if (inMessages) FlText.headline else FlText.subheadline,
+                            color = if (inMessages) colors.onSurface else colors.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = if (inMessages) Modifier.titleUnderline(colors.primary) else Modifier,
                         )
+                        Spacer(Modifier.width(3.dp))
+                        FlGlyphIcon(glyph = FlGlyphs.chevronDown, size = 13.dp, tint = colors.onSurfaceVariant)
+                    }
+                    DropdownMenu(
+                        expanded = expanded,
+                        onDismissRequest = { expanded = false },
+                        modifier = Modifier.width(196.dp),
+                    ) {
+                        InteractionMessages.entries.forEach { option ->
+                            val selected = option == messages
+                            val tint = if (selected) colors.primary else colors.onSurfaceVariant
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = if (option == InteractionMessages.MINE && mineCount != null) {
+                                            stringResource(option.menuLabelRes) + " · $mineCount"
+                                        } else stringResource(option.menuLabelRes),
+                                        fontSize = 13.sp,
+                                        color = if (selected) colors.primary else colors.onSurface,
+                                        maxLines = 1,
+                                    )
+                                },
+                                onClick = { expanded = false; onSelectMessages(option) },
+                                leadingIcon = {
+                                    if (option == InteractionMessages.HEART) {
+                                        Icon(Icons.Default.Favorite, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
+                                    } else {
+                                        FlGlyphIcon(glyph = menuGlyphOf(option), size = 16.dp, tint = tint)
+                                    }
+                                },
+                                trailingIcon = if (selected) {
+                                    { FlGlyphIcon(glyph = FlGlyphs.check, size = 14.dp, tint = tint) }
+                                } else null,
+                            )
+                        }
                     }
                 }
-            }
-            // 几何中心严格是屏幕右半的中心：x = 3 * width / 4。
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(0.5f)
-                    .height(FlTopBarHeight)
-                    .align(Alignment.CenterEnd)
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable { if (inMessages) onToggleSection() },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = FOLLOWERS_LABEL,
-                    style = if (inMessages) FlText.subheadline else FlText.headline,
-                    color = if (inMessages) colors.onSurfaceVariant else colors.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = if (!inMessages) Modifier.titleUnderline(colors.primary) else Modifier,
-                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(FlTopBarHeight)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { if (inMessages) onToggleSection() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = FOLLOWERS_LABEL,
+                        style = if (inMessages) FlText.subheadline else FlText.headline,
+                        color = if (inMessages) colors.onSurfaceVariant else colors.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = if (!inMessages) Modifier.titleUnderline(colors.primary) else Modifier,
+                    )
+                }
             }
             // 返回按钮叠在左半区上方，不改变两个标签的几何中心。
             Row(
