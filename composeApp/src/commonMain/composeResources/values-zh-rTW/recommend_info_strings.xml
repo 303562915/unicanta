@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rd_info_readme">專案介紹</string>
+    <string name="rd_info_homepage">專案首頁</string>
+    <string name="rd_info_language">開發語言</string>
+    <string name="rd_info_stars">Star 數</string>
+    <string name="rd_info_updated">最近更新</string>
+    <string name="rd_info_topics">標籤</string>
+</resources>

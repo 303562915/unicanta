@@ -195,7 +195,13 @@ import io.github.samolego.canta.generated.resources.rd_image_failed
 import io.github.samolego.canta.generated.resources.rd_info_app
 import io.github.samolego.canta.generated.resources.rd_info_author
 import io.github.samolego.canta.generated.resources.rd_info_category
+import io.github.samolego.canta.generated.resources.rd_info_homepage
+import io.github.samolego.canta.generated.resources.rd_info_language
 import io.github.samolego.canta.generated.resources.rd_info_license
+import io.github.samolego.canta.generated.resources.rd_info_readme
+import io.github.samolego.canta.generated.resources.rd_info_stars
+import io.github.samolego.canta.generated.resources.rd_info_topics
+import io.github.samolego.canta.generated.resources.rd_info_updated
 import io.github.samolego.canta.generated.resources.rd_install_abi
 import io.github.samolego.canta.generated.resources.rd_install_blocked
 import io.github.samolego.canta.generated.resources.rd_install_blocked_short
@@ -321,6 +327,18 @@ private data class DetailEntry(
      * 数据算出来的。目录条目不投票，所以这里没有第二套字段。
      */
     val suggestion: SuggestedApp? = null,
+    /** README 摘出来的项目介绍；空串 = 没有（社区条目、未抓到的条目都是空）。 */
+    val readmeSummary: String = "",
+    /** 仓库主页；空串 = 没有。 */
+    val homepage: String = "",
+    /** 主要开发语言；空串 = 未知。 */
+    val language: String = "",
+    /** GitHub Star 数；null = 未知。 */
+    val stars: Int? = null,
+    /** 仓库 topics / 标签。 */
+    val topics: List<String> = emptyList(),
+    /** 仓库最近一次 push 的日期（YYYY-MM-DD）；空串 = 未知。 */
+    val repoUpdatedAt: String = "",
 )
 
 /** 目录条目 → 详情页那一份。 */
@@ -339,6 +357,12 @@ private fun detailOf(app: RecommendedApp): DetailEntry = DetailEntry(
     packageName = app.packageName,
     // 闭源的条目不谈下载 / 更新（见 [DetailEntry.openSource]）。
     openSource = app.openSource,
+    readmeSummary = app.readmeSummary,
+    homepage = app.homepage,
+    language = app.language,
+    stars = app.stars,
+    topics = app.topics,
+    repoUpdatedAt = app.repoUpdatedAt,
 )
 
 /** 社区条目 → 详情页那一份。 */
@@ -1356,10 +1380,11 @@ fun RecommendDetailScreen(
                         // 下载区下面那几格：历史版本 / 更新日志 / 评论 / 应用信息。同一页内切换，不跳路由，
                         // 也不重建上面那块下载 / 版本的状态（它们都在页面这一层，见 [ApkSlot]）。
                         item(key = "tabs") {
-                            val pickingVersions = apk.flow is ApkFlow.VersionPick
                             DetailTabRow(
-                                // 版本列表摊开时，高亮的是「历史版本」那一格，而不是原来那个内容 tab。
-                                selected = if (pickingVersions) DetailTab.VERSIONS else tab,
+                                // 高亮只跟 `tab` 走，和下面 `when (tab)` 的内容同源；以前用
+                                // `apk.flow is VersionPick` 判，切到别的 tab 时 flow 没收起，
+                                // 下划线会停在「历史版本」上——点哪个都不对位。
+                                selected = tab,
                                 available = if (githubProjectUrl(loaded.url) != null) {
                                     DetailTab.entries
                                 } else {
@@ -1387,6 +1412,11 @@ fun RecommendDetailScreen(
                                         }
                                     } else {
                                         tabTouched = true
+                                        // 离开「历史版本」时把版本流程收起（含还在查的 Looking）：
+                                        // 否则回来时点这一格会被当成"再点一次收起"，直接跳去评论。
+                                        if (apk.flow is ApkFlow.VersionPick || apk.flow is ApkFlow.Looking) {
+                                            apk.flow = ApkFlow.Idle
+                                        }
                                         tab = pickedTab
                                     }
                                 },
@@ -1575,40 +1605,99 @@ fun RecommendDetailScreen(
 
                         if (tab == DetailTab.INFO) {
                             item(key = "info") {
-                                AppInfoSection(
-                                    lines = listOf(
-                                        InfoLine(stringResource(Res.string.rd_info_app), loaded.name),
-                                        InfoLine(stringResource(Res.string.rd_info_author), loaded.author),
-                                        InfoLine(stringResource(Res.string.rd_info_category), categoryLabel(loaded.category)),
-                                        InfoLine(
-                    stringResource(Res.string.rd_info_license),
-                    loaded.license.ifBlank { stringResource(Res.string.rd_unmarked) },
-                ),
-                                        InfoLine(
-                                            label = stringResource(Res.string.rd_package),
-                                            value = loaded.packageName.ifBlank {
-                                                apk.remembered?.packageName.orEmpty()
-                                            },
-                                        ),
-                                        InfoLine(
-                                            label = stringResource(Res.string.rd_local_state),
-                                            value = apk.installed?.let {
-                                                stringResource(Res.string.rd_installed, versionText(it.versionName, it.versionCode))
-                                            } ?: stringResource(Res.string.rd_not_installed),
-                                        ),
-                                        // 最新版号只在"本机装着这个包"时才自动查过一次（见 [ApkSlot.refresh]）；
-                                        // 没查过就如实说没查，不写一个假版本号。
-                                        InfoLine(
-                                            label = stringResource(Res.string.rd_latest),
-                                            value = apk.latest ?: stringResource(Res.string.rd_latest_unknown),
-                                        ),
-                                        InfoLine(
-                                            label = stringResource(Res.string.rd_repo),
-                                            value = loaded.url,
-                                            onClick = { platform.openUrl(loaded.url) },
-                                        ),
-                                    ),
-                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    if (loaded.readmeSummary.isNotBlank()) {
+                                        AppInfoTextCard(
+                                            title = stringResource(Res.string.rd_info_readme),
+                                            body = loaded.readmeSummary,
+                                        )
+                                    }
+                                    AppInfoSection(
+                                        lines = buildList {
+                                            add(InfoLine(stringResource(Res.string.rd_info_app), loaded.name))
+                                            add(InfoLine(stringResource(Res.string.rd_info_author), loaded.author))
+                                            add(InfoLine(stringResource(Res.string.rd_info_category), categoryLabel(loaded.category)))
+                                            add(
+                                                InfoLine(
+                                                    stringResource(Res.string.rd_info_license),
+                                                    loaded.license.ifBlank { stringResource(Res.string.rd_unmarked) },
+                                                ),
+                                            )
+                                            add(
+                                                InfoLine(
+                                                    label = stringResource(Res.string.rd_package),
+                                                    value = loaded.packageName.ifBlank {
+                                                        apk.remembered?.packageName.orEmpty()
+                                                    },
+                                                ),
+                                            )
+                                            add(
+                                                InfoLine(
+                                                    label = stringResource(Res.string.rd_local_state),
+                                                    value = apk.installed?.let {
+                                                        stringResource(Res.string.rd_installed, versionText(it.versionName, it.versionCode))
+                                                    } ?: stringResource(Res.string.rd_not_installed),
+                                                ),
+                                            )
+                                            // 最新版号只在"本机装着这个包"时才自动查过一次（见 [ApkSlot.refresh]）；
+                                            // 没查过就如实说没查，不写一个假版本号。
+                                            add(
+                                                InfoLine(
+                                                    label = stringResource(Res.string.rd_latest),
+                                                    value = apk.latest ?: stringResource(Res.string.rd_latest_unknown),
+                                                ),
+                                            )
+                                            add(
+                                                InfoLine(
+                                                    label = stringResource(Res.string.rd_repo),
+                                                    value = loaded.url,
+                                                    onClick = { platform.openUrl(loaded.url) },
+                                                ),
+                                            )
+                                            if (loaded.homepage.isNotBlank()) {
+                                                add(
+                                                    InfoLine(
+                                                        label = stringResource(Res.string.rd_info_homepage),
+                                                        value = loaded.homepage,
+                                                        onClick = { platform.openUrl(loaded.homepage) },
+                                                    ),
+                                                )
+                                            }
+                                            if (loaded.language.isNotBlank()) {
+                                                add(
+                                                    InfoLine(
+                                                        label = stringResource(Res.string.rd_info_language),
+                                                        value = loaded.language,
+                                                    ),
+                                                )
+                                            }
+                                            loaded.stars?.let { stars ->
+                                                add(
+                                                    InfoLine(
+                                                        label = stringResource(Res.string.rd_info_stars),
+                                                        value = stars.toString(),
+                                                    ),
+                                                )
+                                            }
+                                            if (loaded.repoUpdatedAt.isNotBlank()) {
+                                                add(
+                                                    InfoLine(
+                                                        label = stringResource(Res.string.rd_info_updated),
+                                                        value = loaded.repoUpdatedAt,
+                                                    ),
+                                                )
+                                            }
+                                            if (loaded.topics.isNotEmpty()) {
+                                                add(
+                                                    InfoLine(
+                                                        label = stringResource(Res.string.rd_info_topics),
+                                                        value = loaded.topics.joinToString(" · "),
+                                                    ),
+                                                )
+                                            }
+                                        },
+                                    )
+                                }
                             }
                         }
                     }
@@ -1839,6 +1928,23 @@ private fun RecommendHero(
                 text = entry.summary,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(top = 12.dp),
+            )
+        }
+
+        // 补全后的项目元信息：一行小字（开发语言 · Star 数 · 最近更新），一个都没有就整行不画。
+        val metaParts = buildList {
+            entry.language.takeIf { it.isNotBlank() }?.let { add(it) }
+            entry.stars?.let { add("★ $it") }
+            entry.repoUpdatedAt.takeIf { it.isNotBlank() }?.let {
+                add(stringResource(Res.string.rd_info_updated) + " " + it)
+            }
+        }
+        if (metaParts.isNotEmpty()) {
+            Text(
+                text = metaParts.joinToString(" · "),
+                style = MaterialTheme.typography.labelSmall,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp),
             )
         }
 
@@ -2300,6 +2406,8 @@ private fun launchVersionPick(
         // 版本列表：abi 一起交给数据层，让它标出哪些资产适配这台机器（空表 = 认不出，不挑）。
         // null 与空表是两件事：null = 这次没查到（网络 / 限流），空表 = 查到了但一个版本都没有。
         val releases = repository.githubReleases(entry.url, platform.supportedAbis())
+        // 查的期间用户切到别的 tab 了：这一趟结果作废，别把 flow 写回 VersionPick。
+        if (apk.flow !is ApkFlow.Looking) return@launch
         if (releases == null) {
             apk.flow = ApkFlow.Failed(repository.lastError ?: noneLabel)
             return@launch

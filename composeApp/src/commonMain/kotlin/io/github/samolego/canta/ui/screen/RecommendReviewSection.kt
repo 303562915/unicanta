@@ -328,6 +328,37 @@ internal fun AppInfoSection(lines: List<InfoLine>) {
 }
 
 /**
+ * 「应用信息」上方那段项目介绍：标题 + README 摘出来的纯文本（可能带换行和「•」要点）。
+ * 没有 README 的条目（社区条目 / 抓取失败）不画这张卡，见调用点。
+ */
+@Composable
+internal fun AppInfoTextCard(title: String, body: String) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = scheme.surfaceContainerLow,
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                text = title,
+                fontSize = 11.sp,
+                color = scheme.onSurfaceVariant,
+            )
+            Text(
+                text = body,
+                fontSize = 12.sp,
+                lineHeight = 18.sp,
+                color = scheme.onSurface,
+            )
+        }
+    }
+}
+
+/**
  * 输入栏上面那一行星级：五颗可点的星 + 一句"已经选了几星"。
  *
  * TODO(comment-rating)：后端 `comment_add` 还没有 `p_rating`，所以这颗星**现在只留在本机**，

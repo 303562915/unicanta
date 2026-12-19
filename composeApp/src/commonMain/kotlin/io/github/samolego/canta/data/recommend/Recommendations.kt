@@ -76,6 +76,21 @@ data class RecommendedApp(
     val latestPrerelease: Boolean = false,
     /** 此应用的累计下载数；仅统计本应用完成的 APK 下载，未知时为空。 */
     val downloadCount: Long? = null,
+    /**
+     * README 里抽出来的项目介绍（纯文本，最多几百字，可能含换行与「•」要点）；空串 = 还没有。
+     * 由 `tools/enrich-recommend-readmes.py` 从 GitHub README 生成，经 D1 目录下发。
+     */
+    val readmeSummary: String = "",
+    /** 仓库主页（GitHub 仓库设置里的 homepage）；空串 = 没有。 */
+    val homepage: String = "",
+    /** 主要开发语言（GitHub 识别）；空串 = 未知。 */
+    val language: String = "",
+    /** GitHub Star 数；null = 未知。 */
+    val stars: Int? = null,
+    /** 仓库 topics / 标签；空表 = 没有。 */
+    val topics: List<String> = emptyList(),
+    /** 仓库最近一次 push 的日期（YYYY-MM-DD）；空串 = 未知。 */
+    val repoUpdatedAt: String = "",
 ) {
     /** What to draw in the tile: the catalog's mark, or the first character of the name. */
     val tileMark: String
