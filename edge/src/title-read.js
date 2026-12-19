@@ -372,6 +372,34 @@ async function loadGrants(env, owner, now) {
   }
 }
 
+/**
+ * `private.titles_of(p_owner)` 的等价物，给**别的模块**用（聊天消息里的 `sender_titles` 就是它）。
+ *
+ * 单独导出一个函数而不是让调用方自己拼：`titlesOfBody` 只吃计数，而计数是四条 SQL（边界值、
+ * 本地计数、影子增量、手工授予）叠出来的，复述一遍迟早和 `/api/v1/titles?shape=compact` 走岔。
+ *
+ * 沿用同一套「读不出来不算错」的取舍：任何一条读失败都退回「这一项 0」，返回空数组而不是抛错
+ * —— 聊天页少挂一枚称号不是错误，整页 500 才是。空 owner 直接空数组，一条语句都不发。
+ */
+export async function titlesOfOwner(env, owner, now = canonicalUtcNow()) {
+  const who = normalizeOwner(owner);
+  if (!who || !hasD1(env)) return [];
+  try {
+    let counts = await loadCounts(env, who, now);
+    const shadow = await loadShadowCounts(env, who);
+    counts = {
+      ...counts,
+      comments: counts.comments + shadow.comments,
+      targets: counts.targets + shadow.targets,
+    };
+    const manual = await loadGrants(env, who, now);
+    if (manual.length > 0) counts = { ...counts, staff: counts.staff || manual.includes(STAFF_TITLE) };
+    return titlesOfBody(counts);
+  } catch {
+    return [];
+  }
+}
+
 // ---------------------------------------------------------------------------------------------
 // 请求
 // ---------------------------------------------------------------------------------------------
