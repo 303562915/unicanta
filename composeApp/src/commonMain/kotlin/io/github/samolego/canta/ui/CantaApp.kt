@@ -2533,6 +2533,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     postStore = postStore,
                     onOpenPost = { id -> navController.navigate(Screen.PostDetail.of(id)) },
                     onNavigateBack = { navController.navigateUp() },
+                    dockedNavBar = dockedNavBar,
+                    liquidGlass = liquidGlass,
+                    lensSeeThrough = lensSeeThrough,
                 )
             }
             backPreviewComposable(route = Screen.BatteryHealth.route) {
