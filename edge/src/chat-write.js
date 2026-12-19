@@ -25,6 +25,7 @@
 // 返回的错误形状照 `CommunityRpc` 的约定：4xx 正文带 `message`，客户端直接把那句话显示出来。
 
 import { notifyChatRoom } from "./chat-room.js";
+import { aiPoll, mentionsAi, queueAiJob } from "./chat-ai.js";
 
 /** 原文 `left(btrim(coalesce(p_body,'')), 4000)`。 */
 const MAX_BODY_LENGTH = 4000;
@@ -44,6 +45,7 @@ const MAX_TITLE_LENGTH = 120;
 const WRITE_FUNCTIONS = new Set([
   "message_send",
   "message_send_image",
+  "ai_poll",
   "message_send_share",
   "message_send_card",
   "message_forward",
@@ -203,6 +205,13 @@ async function messageSend(env, me, displayName, payload, now) {
   ).bind(id, conversationId, me, displayName, body, at, JSON.stringify(mentions), replyTo).run();
 
   await touchAfterSend(env, conversationId, me, at, id);
+
+  // @群聊AI：入队回执 + 让 DO 调模型；失败只记日志，不影响这条消息本身。
+  if (mentionsAi(body)) {
+    await queueAiJob(env, conversationId, me, body).catch((error) => {
+      console.warn(JSON.stringify({ task: "chat_ai_queue", ok: false, error: String(error?.message || error).slice(0, 200) }));
+    });
+  }
 
   return jsonResponse({ id, created_at: at, mentions, reply_to: replyTo }, 200);
 }
@@ -513,6 +522,7 @@ export async function writeChatPayload(payload, env, me, displayName) {
   if (!WRITE_FUNCTIONS.has(fn)) return null;
 
   const now = Date.now();
+  if (fn === "ai_poll") return jsonResponse(await aiPoll(env, me, toId(payload.conversation) ?? 0), 200);
   if (fn === "message_send") return messageSend(env, me, displayName, payload, now);
   if (fn === "message_send_image") return messageSendImage(env, me, displayName, payload, now);
   if (fn === "message_send_share") return messageSendShare(env, me, displayName, payload, now);
@@ -531,5 +541,6 @@ export async function writeChatPayload(payload, env, me, displayName) {
 
   return conversationClearHistory(env, me, payload, now);
 }
+
 
 

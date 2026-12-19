@@ -26,6 +26,12 @@ function jsonResponse(value, status) {
   });
 }
 
+/** 27 位规范 UTC，与 0089 的 CHECK 同一形状。 */
+function canonicalUtc(ms) {
+  const iso = new Date(ms).toISOString();
+  return `${iso.slice(0, 19)}${iso.slice(19, 23)}000Z`;
+}
+
 export class ChatRoom {
   constructor(ctx, env) {
     this.ctx = ctx;
@@ -47,6 +53,23 @@ export class ChatRoom {
       return new Response("ok", { status: 200 });
     }
 
+    // 群 AI：写侧入队之后让这条会话的 DO 去调模型。立刻回 200，模型调用在 waitUntil 里跑。
+    if (url.pathname === "/ai-run") {
+      let payload = null;
+      try {
+        payload = await request.json();
+      } catch {
+        payload = null;
+      }
+      if (payload && typeof payload === "object") {
+        const run = this.#runAi(payload).catch((error) => {
+          console.warn(JSON.stringify({ task: "chat_ai_run", ok: false, error: String(error?.message || error).slice(0, 200) }));
+        });
+        if (typeof this.ctx.waitUntil === "function") this.ctx.waitUntil(run);
+      }
+      return new Response("ok", { status: 200 });
+    }
+
     // 握手：只接 WebSocket，别的动词一律 426（Upgrade Required）。
     if ((request.headers.get("Upgrade") ?? "").toLowerCase() !== "websocket") {
       return jsonResponse({ error: "upgrade_required" }, 426);
@@ -65,6 +88,65 @@ export class ChatRoom {
     }
 
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  /**
+   * 群 AI 的一次模型调用。答案写回 `ack_message_id` 那条回执，再广播一次让客户端重拉。
+   * 模型没配 / 调用失败 / 答空，都把回执改成一句实话、任务标 failed —— 客户端 poll 到就会刷新。
+   */
+  async #runAi(payload) {
+    const env = this.env;
+    const ackId = Number(payload?.ackId);
+    const conversationId = Number(payload?.conversationId);
+    const question = String(payload?.question ?? "").slice(0, 1000);
+    if (!Number.isSafeInteger(ackId) || ackId <= 0 || !Number.isSafeInteger(conversationId)) return;
+
+    const finish = async (text, outcome) => {
+      const at = canonicalUtc(Date.now());
+      try {
+        await env.DB.batch([
+          env.DB.prepare("UPDATE messages SET body = ?1 WHERE id = ?2 AND sender = 'ai' AND removed = 0").bind(text, ackId),
+          env.DB.prepare("UPDATE chat_ai_jobs SET outcome = ?1, finished_at = ?2 WHERE ack_message_id = ?3").bind(outcome, at, ackId),
+        ]);
+      } catch (error) {
+        console.warn(JSON.stringify({ task: "chat_ai_finish", ok: false, error: String(error?.message || error).slice(0, 200) }));
+      }
+      this.#broadcast(JSON.stringify({ type: "message", conversation_id: conversationId, id: ackId }));
+    };
+
+    try {
+      const base = String(env?.LLM_BASE_URL ?? "").trim().replace(/\/+$/, "");
+      const key = String(env?.LLM_API_KEY ?? "").trim();
+      const model = String(env?.LLM_MODEL ?? "").trim();
+      if (!base || !key || !model) {
+        await finish("群聊AI 还没配置模型（Worker 缺 LLM_API_KEY / LLM_BASE_URL / LLM_MODEL）。", "failed");
+        return;
+      }
+
+      const response = await fetch(`${base}/chat/completions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+        body: JSON.stringify({
+          model,
+          temperature: 0.6,
+          max_tokens: 600,
+          messages: [
+            { role: "system", content: "你是 UniCanta 群聊里的 AI 助手「群聊AI」。用简洁的中文回答群友的问题，不要编造没见过的信息。" },
+            { role: "user", content: question },
+          ],
+        }),
+        signal: AbortSignal.timeout(30_000),
+      });
+      const data = await response.json().catch(() => null);
+      const answer = String(data?.choices?.[0]?.message?.content ?? "").trim();
+      if (!response.ok || answer === "") {
+        await finish("这会儿没连上模型，没分析出来。再 @ 我一次试试。", "failed");
+        return;
+      }
+      await finish(answer.slice(0, 2000), "answered");
+    } catch {
+      await finish("这会儿没连上模型，没分析出来。再 @ 我一次试试。", "failed");
+    }
   }
 
   /** 广播给这条会话里所有的 WebSocket；单条发送失败不影响其他人。 */
@@ -128,6 +210,24 @@ export async function notifyChatRoom(env, conversationId, payload) {
     });
   } catch {
     // 广播失败只意味着这次没有「立刻到」，客户端下次轮询照样能看到消息。
+  }
+}
+
+/**
+ * 让会话的 DO 去跑一次群 AI 调用（`/ai-run`）。DO 立刻回 200，模型在它的 waitUntil 里跑；
+ * 模型密钥来自 Worker secret，Pages 那侧不用再配一份。
+ */
+export async function notifyChatAiRun(env, conversationId, payload) {
+  const namespace = env?.CHAT_ROOM;
+  if (!namespace || typeof namespace.idFromName !== "function") return;
+  try {
+    const id = namespace.idFromName(`chat:${conversationId}`);
+    await namespace.get(id).fetch("https://chat-room/ai-run", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    // DO 不可达：任务停在 pending，回执保持「正在分析…」；客户端 poll 拿不到结果，不影响其他消息。
   }
 }
 

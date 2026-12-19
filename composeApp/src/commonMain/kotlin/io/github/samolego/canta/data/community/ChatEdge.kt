@@ -29,7 +29,7 @@ private val CHAT_EDGE_FUNCTIONS: Set<String> = setOf(
     "message_send", "message_send_image", "message_send_share", "message_send_card",
     "message_forward", "message_delete", "message_hide", "message_pin", "message_read",
     "conversation_typing", "conversation_pin", "conversation_mute", "conversation_fold",
-    "conversation_set_nickname", "conversation_clear_history",
+    "conversation_set_nickname", "conversation_clear_history", "ai_poll",
     // 群管理
     "dm_open", "group_create", "group_add_members", "group_kick_member", "group_rename",
     "group_set_announcement", "group_set_intro", "group_set_avatar", "group_set_allow_image",
