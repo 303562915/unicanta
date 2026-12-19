@@ -82,6 +82,20 @@
   "superseded_at": null
  },
  {
+  "agrees": 0,
+  "applied": false,
+  "applied_at": null,
+  "author": "akasc",
+  "author_id": "22502",
+  "created_at": "2026-12-19T16:10:23.755000Z",
+  "disagrees": 0,
+  "id": 1797696623755777,
+  "notes": {},
+  "pkg": "com.qualcomm.qti.services.systemhelper",
+  "removal": "Unsafe",
+  "superseded_at": null
+ },
+ {
   "agrees": 1,
   "applied": false,
   "applied_at": null,

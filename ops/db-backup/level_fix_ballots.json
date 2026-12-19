@@ -354,6 +354,24 @@
   "votes": 2
  },
  {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.android.providers.downloads.ui",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.android.providers.downloads.ui",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.providers.downloads.ui",
+  "votes": 1
+ },
+ {
   "choice": "Unsafe",
   "dimension": "level",
   "pkg": "com.android.providers.media.module",
@@ -1500,14 +1518,26 @@
   "votes": 1
  },
  {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.qualcomm.qti.qcolor",
+  "votes": 1
+ },
+ {
   "choice": "bootloop",
   "dimension": "impact",
   "pkg": "com.qualcomm.qti.services.systemhelper",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Unsafe",
   "dimension": "level",
+  "pkg": "com.qualcomm.qti.services.systemhelper",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
   "pkg": "com.qualcomm.qti.services.systemhelper",
   "votes": 1
  },
@@ -1575,6 +1605,24 @@
   "choice": "Advanced",
   "dimension": "level",
   "pkg": "com.vivo.abe",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.vivo.daemonService",
+  "votes": 1
+ },
+ {
+  "choice": "Expert",
+  "dimension": "level",
+  "pkg": "com.vivo.daemonService",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.vivo.daemonService",
   "votes": 1
  },
  {
@@ -1671,6 +1719,24 @@
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.vivo.pushservice",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.vivo.sps",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.vivo.sps",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.vivo.sps",
   "votes": 1
  },
  {
