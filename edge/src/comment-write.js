@@ -78,11 +78,31 @@ const COMMENT_HIDE_OVERLAY_SQL = `
 `;
 const LIKE_INSERT_SQL = `
   INSERT INTO comment_likes (comment_id, voter, created_at) VALUES (?, ?, ?)
-  ON CONFLICT(comment_id, voter) DO NOTHING
+  ON CONFLICT(comment_id, voter) DO UPDATE SET created_at = excluded.created_at
 `;
 const LIKE_DELETE_SQL = `DELETE FROM comment_likes WHERE comment_id = ? AND voter = ?`;
-const LIKE_COUNT_SQL = `SELECT count(*) AS likes FROM comment_likes WHERE comment_id = ?`;
-const LIKE_MINE_SQL = `SELECT 1 AS one FROM comment_likes WHERE comment_id = ? AND voter = ?`;
+const LIKE_UNLIKE_MARK_SQL = `
+  INSERT INTO comment_likes_hidden (comment_id, voter, hidden_at)
+  SELECT ?, ?, ? WHERE EXISTS (
+    SELECT 1 FROM comment_likes_snapshot s WHERE s.comment_id = ? AND s.voter = ?
+  )
+  ON CONFLICT(comment_id, voter) DO UPDATE SET hidden_at = excluded.hidden_at
+`;
+const LIKE_CLEAR_MARK_SQL = `DELETE FROM comment_likes_hidden WHERE comment_id = ? AND voter = ?`;
+const LIKE_COUNT_SQL = `SELECT count(*) AS likes FROM (
+  SELECT s.comment_id, s.voter FROM comment_likes_snapshot s
+   WHERE s.comment_id = ?
+     AND NOT EXISTS (SELECT 1 FROM comment_likes l WHERE l.comment_id = s.comment_id AND l.voter = s.voter)
+     AND NOT EXISTS (SELECT 1 FROM comment_likes_hidden h WHERE h.comment_id = s.comment_id AND h.voter = s.voter)
+  UNION ALL
+  SELECT l.comment_id, l.voter FROM comment_likes l
+   WHERE l.comment_id = ?
+     AND NOT EXISTS (SELECT 1 FROM comment_likes_hidden h WHERE h.comment_id = l.comment_id AND h.voter = l.voter)
+)`;
+const LIKE_MINE_SQL = `SELECT 1 AS one WHERE
+  EXISTS (SELECT 1 FROM comment_likes l WHERE l.comment_id = ? AND l.voter = ?)
+  OR (EXISTS (SELECT 1 FROM comment_likes_snapshot s WHERE s.comment_id = ? AND s.voter = ?)
+      AND NOT EXISTS (SELECT 1 FROM comment_likes_hidden h WHERE h.comment_id = ? AND h.voter = ?))`;
 
 function reply(value, status, headers = {}) {
   return new Response(value === null ? null : JSON.stringify(value), {
@@ -373,13 +393,18 @@ async function likeComment(env, identity, parsed, now) {
 
   try {
     if (parsed.liked) {
-      // 主键 (comment_id, voter) 就是幂等的全部：第二次点赞 changes=0，计数不会翻倍。
-      await env.DB.prepare(LIKE_INSERT_SQL).bind(parsed.id, identity.userId, canonicalUtc(now)).run();
+      await env.DB.batch([
+        env.DB.prepare(LIKE_INSERT_SQL).bind(parsed.id, identity.userId, canonicalUtc(now)),
+        env.DB.prepare(LIKE_CLEAR_MARK_SQL).bind(parsed.id, identity.userId),
+      ]);
     } else {
-      await env.DB.prepare(LIKE_DELETE_SQL).bind(parsed.id, identity.userId).run();
+      await env.DB.batch([
+        env.DB.prepare(LIKE_DELETE_SQL).bind(parsed.id, identity.userId),
+        env.DB.prepare(LIKE_UNLIKE_MARK_SQL).bind(parsed.id, identity.userId, canonicalUtc(now), parsed.id, identity.userId),
+      ]);
     }
-    const total = await env.DB.prepare(LIKE_COUNT_SQL).bind(parsed.id).first();
-    const mine = await env.DB.prepare(LIKE_MINE_SQL).bind(parsed.id, identity.userId).first();
+    const total = await env.DB.prepare(LIKE_COUNT_SQL).bind(parsed.id, parsed.id).first();
+    const mine = await env.DB.prepare(LIKE_MINE_SQL).bind(parsed.id, identity.userId, parsed.id, identity.userId, parsed.id, identity.userId).first();
     return reply({ likes: Number(total?.likes ?? 0), liked: Boolean(mine) }, 200);
   } catch {
     return reply({ error: "write_failed" }, 503);

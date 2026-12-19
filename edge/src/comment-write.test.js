@@ -147,14 +147,20 @@ class FakeD1 {
         changes: 0,
       };
     }
+    if (sql.includes("INSERT INTO comment_likes_hidden")) {
+      const [commentId, voter] = args;
+      return { rows: [], changes: 1 };
+    }
+    if (sql.includes("DELETE FROM comment_likes_hidden")) {
+      return { rows: [], changes: 1 };
+    }
     if (sql.includes("INSERT INTO comment_likes")) {
       const [commentId, voter] = args;
       const key = `${commentId}\u0000${voter}`;
-      if (this.likes.has(key)) return { rows: [], changes: 0 };
       this.likes.set(key, { comment_id: commentId, voter });
       return { rows: [], changes: 1 };
     }
-    if (sql.includes("DELETE FROM comment_likes")) {
+    if (sql.includes("DELETE FROM comment_likes WHERE")) {
       const [commentId, voter] = args;
       return { rows: [], changes: this.likes.delete(`${commentId}\u0000${voter}`) ? 1 : 0 };
     }
@@ -166,6 +172,10 @@ class FakeD1 {
     if (sql.includes("SELECT 1 AS one")) {
       const [commentId, voter] = args;
       return { rows: this.likes.has(`${commentId}\u0000${voter}`) ? [{ one: 1 }] : [], changes: 0 };
+    }
+    if (sql.includes("INSERT INTO comment_likes_hidden")) {
+      const [commentId, voter] = args;
+      return { rows: [], changes: 1 };
     }
     return { rows: [], changes: 0 };
   }

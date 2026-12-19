@@ -96,7 +96,7 @@ import io.github.samolego.canta.data.community.SocialRepository
 import io.github.samolego.canta.data.community.Conversation
 import io.github.samolego.canta.data.community.SponsorStore
 import io.github.samolego.canta.data.community.TitleStore
-import io.github.samolego.canta.data.community.unreadSince
+import io.github.samolego.canta.data.community.InboxSummary
 import io.github.samolego.canta.data.SavedChat
 import io.github.samolego.canta.data.history.OperationKind
 import io.github.samolego.canta.data.history.RestoreMode
@@ -1190,7 +1190,10 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     //
     // A backend older than that function still answers `comments_replies_to`, so the fallback counts
     // one page of replies and keeps the dot's old meaning instead of never lighting up.
-    var unreadReplies by remember { mutableIntStateOf(0) }
+    var inboxSummary by remember { mutableStateOf<InboxSummary?>(null) }
+    var inboxSummaryError by remember { mutableStateOf(false) }
+    var inboxSummaryRetry by remember { mutableIntStateOf(0) }
+    val unreadReplies = inboxSummary?.total ?: 0
     // Unread direct messages and group messages, counted apart from the news above: the bar entry
     // wears one number for both, the way a chat app's messages tab does, and the page itself splits
     // them again.
@@ -1209,11 +1212,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     var chatsCountedAt by remember { mutableStateOf(0L) }
     // 上一次那一趟计数是在哪个页面上跑的：切页之后不能因为「十秒内」就沿用上一页那份。
     var chatsCountedOn by remember { mutableStateOf<String?>(null) }
-    var lastSeenReplyId by remember { mutableStateOf(0L) }
     var inboxSeenAt by remember { mutableStateOf("") }
     LaunchedEffect(Unit) {
         deps.notes.ensureReady()
-        lastSeenReplyId = deps.notes.lastSeenReplyId.value
         inboxSeenAt = deps.notes.inboxSeenAt.value
     }
     // Counting again when the app comes back is what keeps the dot honest: replies arriving while
@@ -1243,7 +1244,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     // `inboxSeenAt` 也在这里：读完互动消息、游标往前推之后要**立刻**重算一次。
     // 只挂在当前页面和那一拍上时，人从互动页退回来看到的还是读之前那个数——要等三分钟那一拍
     // 或者再切一次页才消失，这正是「点进去返回了，红点还挂着」。
-    LaunchedEffect(currentRoute, countTick, inboxSeenAt) {
+    LaunchedEffect(currentRoute, countTick, inboxSeenAt, inboxSummaryRetry) {
         // The three pages that carry the count: the app list (top bar bell), the messages page
         // (its own row and the bar entry) and the interactions list. Anywhere else the number is
         // not on screen, so counting there would be a call for nothing.
@@ -1257,22 +1258,12 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
         deps.notes.ensureReady()
         val identity = DeviceIdentity.current(deps.settings)
         val owner = identity.owner.ifEmpty { identity.token }
-        val seen = deps.notes.lastSeenReplyId.value
-        lastSeenReplyId = seen
         val seenAt = deps.notes.inboxSeenAt.value
         inboxSeenAt = seenAt
-        unreadReplies = if (owner.isEmpty()) {
-            0
-        } else {
-            // Four counts in one cheap call, all of them "since the inbox was last opened": the
-            // cursor is the instant the backend stamped on that visit, so nothing here depends on
-            // the phone's clock, and a list that has been read counts 0. The fallback keeps the old
-            // meaning on a deployment that predates the cursor: one page of replies, never the whole
-            // history.
-            communityRepository.inboxSummary(owner, identity.token, seenAt)?.total
-                ?: communityRepository.repliesToMe(owner, identity.token, offset = 0)
-                    .unreadSince(seen).size
-        }
+        inboxSummaryError = false
+        val freshSummary = if (owner.isEmpty()) null else communityRepository.inboxSummary(owner, identity.token, seenAt)
+        inboxSummary = freshSummary
+        inboxSummaryError = freshSummary == null
         // The chats are their own count on the backend, and they are read on the same three pages:
         // one more call, where the summary above is already being asked for.
         if (owner.isEmpty()) {
@@ -3104,16 +3095,14 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 }
                 MessagesScreen(
                     repository = socialRepository,
-                    planRepository = communityRepository,
                     owner = messagesIdentity.owner.ifEmpty { messagesIdentity.token },
                     userName = messagesName,
-                    token = messagesIdentity.token,
-                    // 这一页自己也按游标算一次互动条数（那一行的副标题），拿的是同一份已读位置：
-                    // 读完互动消息退回来，这里的数要跟着变 0，而不是一直报历史总数。
-                    seenAt = inboxSeenAt,
                     // The same count the bar and the top bar carry: the page repeats it on the
                     // interactions row, and none of it is a second source of truth.
                     inboxUnread = unreadReplies,
+                    inboxSummary = inboxSummary,
+                    inboxSummaryError = inboxSummaryError,
+                    onRetryInboxSummary = { inboxSummaryRetry++ },
                     inboxPreview = "",
                     onOpenInteractions = {
                         navController.navigate(Screen.Interactions.route) { launchSingleTop = true }
@@ -3193,19 +3182,11 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     author = interactionsName,
                     seenAt = inboxSeenAt,
                     unreadCount = unreadReplies,
-                    onInboxSeen = { newest, cursors ->
-                        // The same closing of the loop the bar does: reading a row is what moves
-                        // the cursor the count is taken from.
-                        //
-                        // `cursors` 是四条已读位置编码后的字符串（`InboxCursors.encode`），里面已经
-                        // 并进了这一趟真画在屏幕上的行（见 `InteractionsScreen`）——不是后端那一个
-                        // `checked_at`，所以"看完了但计数没往前推"的两种情况也能落盘。
+                    onInboxSeen = { _, cursors ->
                         coroutineScope.launch {
-                            val moved = deps.notes.markInboxSeen(cursors)
-                            deps.notes.markRepliesSeen(newest)
+                            deps.notes.markInboxSeen(cursors)
                             inboxSeenAt = deps.notes.inboxSeenAt.value
-                            // 游标有移动时立刻重数：回复与赞等摘要共用同一个总角标，不能只清全栏读完的情形。
-                            if (moved) countTick++
+                            countTick++
                         }
                     },
                     onOpenPlanComment = { id, commentId ->

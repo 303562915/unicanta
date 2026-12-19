@@ -51,13 +51,10 @@ export const CLIENT_KINDS = Object.freeze(["reply", "plan_comment", "comment_hea
 
 const PAGE_KEYS = new Set(["kind", "before", "limit", "offset", "per_source", "meta"]);
 const SUMMARY_KEYS = new Set([
-  "seen",
   "seen_reply",
   "seen_plan_comment",
   "seen_comment_heart",
   "seen_plan_heart",
-  "seen_post_reply",
-  "seen_post_boost",
 ]);
 
 const DEFAULT_LIMIT = 30;
@@ -70,6 +67,8 @@ const MAX_BODY_FIELD = 2000;
 const MAX_SEEN_BODY_BYTES = 4096;
 
 /** 摘要里每类对应的键：客户端读前四个，多出来的键它不管（`parseKindSummary` 只挑认识的）。 */
+const InboxKindKeys = Object.freeze(CLIENT_KINDS.slice(0, 4));
+
 const SUMMARY_KEY = Object.freeze({
   reply: "replies",
   plan_comment: "plan_comments",
@@ -165,7 +164,7 @@ function text(value, maximum) {
 const CTX_PAGE = "ctx(who, nm, cur) AS (VALUES (?, ?, ?))";
 
 const CTX_SUMMARY =
-  "ctx(who, nm, cur_reply, cur_plan_comment, cur_heart, cur_plan_heart, cur_post_reply, cur_post_boost) AS (VALUES (?, ?, ?, ?, ?, ?, ?, ?))";
+  "ctx(who, nm, cur_reply, cur_plan_comment, cur_comment_heart, cur_plan_heart, cur_post_reply, cur_post_boost) AS (VALUES (?, ?, ?, ?, ?, ?, ?, ?))";
 
 /**
  * 我写的评论：本地权威行按 `author_id`；上游影子行**优先也按 `author_id`**（0022 才补上这一列），
@@ -186,6 +185,44 @@ const MINE = `mine(id, kind, target, body) AS (
          s.author_id = (SELECT who FROM ctx)
          OR ((SELECT nm FROM ctx) <> '' AND s.author_id = '' AND s.author = (SELECT nm FROM ctx))
        )
+  )`;
+
+// Supabase-era hearts are refreshed into comment_likes_snapshot; current CF writes stay in
+// comment_likes. Local rows override the same voter key, and an inactive local tombstone suppresses
+// the snapshot row after an unlike.
+const EFFECTIVE_COMMENT_LIKES = `effective_comment_likes(comment_id, voter, created_at) AS (
+    SELECT s.comment_id, s.voter, s.created_at
+      FROM comment_likes_snapshot s
+     WHERE NOT EXISTS (
+       SELECT 1 FROM comment_likes l
+        WHERE l.comment_id = s.comment_id AND l.voter = s.voter
+     )
+       AND NOT EXISTS (
+       SELECT 1 FROM comment_likes_hidden h
+        WHERE h.comment_id = s.comment_id AND h.voter = s.voter AND h.hidden_at >= s.created_at
+     )
+    UNION ALL
+    SELECT l.comment_id, l.voter, l.created_at
+      FROM comment_likes l
+     WHERE NOT EXISTS (
+       SELECT 1 FROM comment_likes_hidden h
+        WHERE h.comment_id = l.comment_id AND h.voter = l.voter AND h.hidden_at >= l.created_at
+     )
+  )`;
+
+/** 方案认同的「有效票」：本地 plan_votes 覆盖快照同键（本地取消 active=0 也压住快照），
+ *  其余来自 Supabase 的快照行让旧客户端写的票也能进 inbox。 */
+const EFFECTIVE_PLAN_VOTES = `effective_plan_votes(plan_id, voter, created_at) AS (
+    SELECT s.plan_id, s.voter, s.created_at
+      FROM plan_votes_snapshot s
+     WHERE NOT EXISTS (
+       SELECT 1 FROM plan_votes v
+        WHERE v.plan_id = s.plan_id AND v.voter = s.voter
+     )
+    UNION ALL
+    SELECT v.plan_id, v.voter, v.created_at
+      FROM plan_votes v
+     WHERE v.active = 1
   )`;
 
 /** 我传的方案：本地提交在 `plans`，上游投影在 `plans_snapshot`，统一走 `plans_visible`（滤墓碑）。 */
@@ -294,17 +331,17 @@ export const INBOX_SQL = Object.freeze({
      ORDER BY k.created_at DESC, ${numericKey("k.src_id")} DESC
      LIMIT ? OFFSET ?`,
 
-  comment_heart: `WITH ${CTX_PAGE}, ${MINE},
+  comment_heart: `WITH ${CTX_PAGE}, ${MINE}, ${EFFECTIVE_COMMENT_LIKES},
     folded AS (
       SELECT l.comment_id AS src_id, count(*) AS likes, max(l.created_at) AS last_at
-        FROM comment_likes l JOIN mine m ON m.id = l.comment_id
+        FROM effective_comment_likes l JOIN mine m ON m.id = l.comment_id
        WHERE l.voter <> (SELECT who FROM ctx)
        GROUP BY l.comment_id
     )
     /* inbox-kind:comment_heart */
     SELECT f.src_id AS src_id, coalesce(m.kind, 'plan') AS kind, coalesce(m.target, '') AS target,
            coalesce(m.body, '') AS body, '' AS parent_body, f.last_at AS created_at,
-           (SELECT l2.voter FROM comment_likes l2
+           (SELECT l2.voter FROM effective_comment_likes l2
              WHERE l2.comment_id = f.src_id AND l2.voter <> (SELECT who FROM ctx)
              ORDER BY l2.created_at DESC LIMIT 1) AS actor,
            '' AS author_name, '' AS title,
@@ -314,19 +351,19 @@ export const INBOX_SQL = Object.freeze({
      ORDER BY f.last_at DESC, ${numericKey("f.src_id")} DESC
      LIMIT ? OFFSET ?`,
 
-  plan_heart: `WITH ${CTX_PAGE}, ${MYPLAN},
+  plan_heart: `WITH ${CTX_PAGE}, ${MYPLAN}, ${EFFECTIVE_PLAN_VOTES},
     folded AS (
       SELECT v.plan_id AS src_id, count(*) AS likes, max(v.created_at) AS last_at
-        FROM myplan p CROSS JOIN plan_votes v
-       WHERE v.plan_id = p.id AND v.active = 1 AND v.voter <> (SELECT who FROM ctx)
+        FROM myplan p CROSS JOIN effective_plan_votes v
+       WHERE v.plan_id = p.id AND v.voter <> (SELECT who FROM ctx)
        GROUP BY v.plan_id
     )
     /* inbox-kind:plan_heart */
     SELECT f.src_id AS src_id, 'plan' AS kind, f.src_id AS target,
            substr(coalesce(p.note, ''), 1, 200) AS body, '' AS parent_body,
            f.last_at AS created_at,
-           (SELECT v2.voter FROM plan_votes v2
-             WHERE v2.plan_id = f.src_id AND v2.active = 1 AND v2.voter <> (SELECT who FROM ctx)
+           (SELECT v2.voter FROM effective_plan_votes v2
+             WHERE v2.plan_id = f.src_id AND v2.voter <> (SELECT who FROM ctx)
              ORDER BY v2.created_at DESC LIMIT 1) AS actor,
            '' AS author_name, coalesce(p.title, '') AS title,
            f.likes AS likes
@@ -373,7 +410,7 @@ export function pageParams({ who, name = "", cursor = null, limit = DEFAULT_LIMI
  * 为什么一条：六类共用 `mine` / `myplan` / `mypost` 三个 CTE，拆成六次就要把这三份 WHERE
  * 各跑一遍；红点是每次进消息中心都要算的东西，不该是六趟。
  */
-export const SUMMARY_SQL = `WITH ${CTX_SUMMARY}, ${MINE}, ${MYPLAN}, ${MYPOST},
+export const SUMMARY_SQL = `WITH ${CTX_SUMMARY}, ${MINE}, ${MYPLAN}, ${MYPOST}, ${EFFECTIVE_COMMENT_LIKES}, ${EFFECTIVE_PLAN_VOTES},
   c_reply AS (
     SELECT coalesce(sum(CASE WHEN k.created_at > coalesce((SELECT cur_reply FROM ctx), '') THEN 1 ELSE 0 END), 0) AS unread,
            count(*) AS total, ${NEWEST_KEY("k")} AS newest
@@ -385,10 +422,10 @@ export const SUMMARY_SQL = `WITH ${CTX_SUMMARY}, ${MINE}, ${MYPLAN}, ${MYPOST},
       FROM ${PLAN_KIDS} AS k
   ),
   c_comment_heart AS (
-    SELECT coalesce(sum(CASE WHEN g.last_at > coalesce((SELECT cur_heart FROM ctx), '') THEN 1 ELSE 0 END), 0) AS unread,
+    SELECT coalesce(sum(CASE WHEN g.last_at > coalesce((SELECT cur_comment_heart FROM ctx), '') THEN 1 ELSE 0 END), 0) AS unread,
            count(*) AS total
       FROM (SELECT l.comment_id AS src_id, max(l.created_at) AS last_at
-              FROM comment_likes l JOIN mine m ON m.id = l.comment_id
+              FROM effective_comment_likes l JOIN mine m ON m.id = l.comment_id
              WHERE l.voter <> (SELECT who FROM ctx)
              GROUP BY l.comment_id) AS g
   ),
@@ -396,19 +433,15 @@ export const SUMMARY_SQL = `WITH ${CTX_SUMMARY}, ${MINE}, ${MYPLAN}, ${MYPOST},
     SELECT coalesce(sum(CASE WHEN g.last_at > coalesce((SELECT cur_plan_heart FROM ctx), '') THEN 1 ELSE 0 END), 0) AS unread,
            count(*) AS total
       FROM (SELECT v.plan_id AS src_id, max(v.created_at) AS last_at
-              FROM myplan p CROSS JOIN plan_votes v
-             WHERE v.plan_id = p.id AND v.active = 1 AND v.voter <> (SELECT who FROM ctx)
+              FROM myplan p CROSS JOIN effective_plan_votes v
+             WHERE v.plan_id = p.id AND v.voter <> (SELECT who FROM ctx)
              GROUP BY v.plan_id) AS g
   ),
   c_post_reply AS (
-    SELECT coalesce(sum(CASE WHEN k.created_at > coalesce((SELECT cur_post_reply FROM ctx), '') THEN 1 ELSE 0 END), 0) AS unread,
-           count(*) AS total, ${NEWEST_KEY("k")} AS newest
-      FROM ${POST_KIDS} AS k
+    SELECT 0 AS unread, count(*) AS total, NULL AS newest FROM ${POST_KIDS} AS k
   ),
   c_post_boost AS (
-    SELECT coalesce(sum(CASE WHEN k.created_at > coalesce((SELECT cur_post_boost FROM ctx), '') THEN 1 ELSE 0 END), 0) AS unread,
-           count(*) AS total
-      FROM ${POST_BOOSTS} AS k
+    SELECT 0 AS unread, count(*) AS total FROM ${POST_BOOSTS} AS k
   )
   SELECT
     (SELECT unread FROM c_reply)       AS reply_unread,
@@ -421,10 +454,11 @@ export const SUMMARY_SQL = `WITH ${CTX_SUMMARY}, ${MINE}, ${MYPLAN}, ${MYPOST},
     (SELECT total  FROM c_comment_heart)        AS comment_heart_total,
     (SELECT unread FROM c_plan_heart)   AS plan_heart_unread,
     (SELECT total  FROM c_plan_heart)   AS plan_heart_total,
-    (SELECT unread FROM c_post_reply)  AS post_reply_unread,
-    (SELECT total  FROM c_post_reply)  AS post_reply_total,
-    (SELECT unread FROM c_post_boost)   AS post_boost_unread,
-    (SELECT total  FROM c_post_boost)   AS post_boost_total`;
+    (SELECT unread FROM c_post_reply) AS post_reply_unread,
+    (SELECT total FROM c_post_reply) AS post_reply_total,
+    (SELECT unread FROM c_post_boost) AS post_boost_unread,
+    (SELECT total FROM c_post_boost) AS post_boost_total`;
+
 
 /** 摘要的绑定顺序：ctx(who, nm, 六个游标)。游标传 null = 从头算。 */
 export function summaryParams({ who, name = "", cursors = {} }) {
@@ -659,20 +693,10 @@ function parseSummaryQuery(url) {
   const values = new Map();
   for (const [key, value] of url.searchParams) {
     if (!SUMMARY_KEYS.has(key) || values.has(key)) return null;
-    values.set(key, value);
-  }
-  const cursors = {};
-  for (const [key, value] of values) {
     if (!isCanonicalStamp(value)) return null;
-    if (key === "seen") {
-      for (const kind of INBOX_KINDS) cursors[kind] = laterStamp(cursors[kind], value);
-    } else {
-      const kind = key.slice("seen_".length);
-      if (!INBOX_KINDS.includes(kind)) return null;
-      cursors[kind] = value;
-    }
+    values.set(key.slice("seen_".length), value);
   }
-  return { cursors };
+  return { cursors: Object.fromEntries(values) };
 }
 
 // ---------------------------------------------------------------- 身份
@@ -747,20 +771,12 @@ async function readSummary(request, env) {
   const auth = await whoAmI(request, env);
   if (!auth.you) return jsonResponse({ error: auth.error }, auth.status);
 
-  const query = parseSummaryQuery(new URL(request.url));
+  const parsedUrl = new URL(request.url);
+  const query = parseSummaryQuery(parsedUrl);
   if (!query) return jsonResponse({ error: "invalid_query" }, 400);
 
   const { userId, displayName } = auth.you;
-  const stored = await env.DB.prepare(SEEN_SQL).bind(userId).first();
-  const watermark = laterStamp(stored?.seen_at, null);
-
-  // 每类的游标：请求里给的那一栏与库里存的水位取晚的。库里只存一个水位（0018 刻意的），
-  // 所以「换台手机」拿到的是同一份；分类游标只有客户端自己会发。
-  const cursors = {};
-  for (const kind of INBOX_KINDS) {
-    cursors[kind] = laterStamp(query.cursors[kind], watermark);
-  }
-
+  const cursors = Object.fromEntries(InboxKindKeys.map((kind) => [kind, query.cursors[kind] ?? null]));
   const row = await env.DB.prepare(SUMMARY_SQL).bind(...summaryParams({
     who: userId,
     name: displayName,
@@ -773,25 +789,24 @@ async function readSummary(request, env) {
     counts[kind] = smallInt(row?.[`${kind}_total`]);
     unread[kind] = smallInt(row?.[`${kind}_unread`]);
   }
-  const total = INBOX_KINDS.reduce((sum, kind) => sum + unread[kind], 0);
+  const total = InboxKindKeys.reduce((sum, kind) => sum + unread[kind], 0);
   const newest = [unpadKey(row?.reply_newest), unpadKey(row?.plan_comment_newest)]
     .filter((value) => value !== "")
     .map(Number)
     .filter((value) => Number.isFinite(value));
-
   const body = {
     total,
+    replies: unread.reply,
+    plan_comments: unread.plan_comment,
+    comment_hearts: unread.comment_heart,
+    plan_hearts: unread.plan_heart,
     counts,
     unread,
     newest_comment_id: newest.length ? Math.max(...newest) : 0,
     checked_at: canonicalUtcNow(),
-    // 客户端拿 `seen` 逐栏覆盖自己的游标；库里只有一个水位，就给六栏同一个值。
-    seen: watermark ? Object.fromEntries(INBOX_KINDS.map((kind) => [kind, watermark])) : {},
-    seen_at: watermark ?? "",
+    seen: Object.fromEntries(Object.entries(query.cursors)),
+    seen_at: "",
   };
-  // 客户端读 `replies` / `plan_comments` / `comment_hearts` / `plan_hearts`（`parseKindSummary`），
-  // 含义是「这一栏还有多少条没读」—— 与 Supabase 的 `inbox_summary_kinds` 逐字一致。
-  for (const kind of INBOX_KINDS) body[SUMMARY_KEY[kind]] = unread[kind];
   return jsonResponse(body, 200);
 }
 

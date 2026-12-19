@@ -139,6 +139,9 @@ jobs:
           npx wrangler d1 execute "$EDGE_DB_NAME" --local --config "$WRANGLER_CI" --json --command "
             SELECT name FROM sqlite_schema
              WHERE name IN ('comment_events_processed','community_comments_shadow','comment_readiness_metadata',
+                           'comment_likes_snapshot','comment_likes_hidden',
+                           'comment_likes_snapshot_comment_idx','comment_likes_local_comment_idx',
+                           'plan_votes_snapshot','plan_votes_snapshot_plan_idx',
                            'comment_shadow_thread_idx','comment_shadow_parent_idx',
                            'plans_snapshot','recommendations_snapshot','airport_entries_snapshot',
                            'crowd_airports_snapshot','snapshot_metadata','plans_snapshot_model_idx',
@@ -230,6 +233,12 @@ jobs:
               // 0007..0015：写侧权威表 + 并集视图。缺任何一个都不该绿。
               "comments",
               "comment_likes",
+              "comment_likes_snapshot",
+              "comment_likes_hidden",
+              "comment_likes_snapshot_comment_idx",
+              "comment_likes_local_comment_idx",
+              "plan_votes_snapshot",
+              "plan_votes_snapshot_plan_idx",
               "write_throttle",
               "comment_local_writes",
               "comments_visible",

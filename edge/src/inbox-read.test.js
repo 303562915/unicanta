@@ -32,6 +32,10 @@ function tables() {
       { id: "9100", kind: "plan", target: "56", parent: "9001", author: "小红", body: "影子回复我的本地评论", createdAt: stamp(10) },
       { id: "9102", kind: "plan", target: "56", parent: null, author: "小红", body: "评论我的上游方案", createdAt: stamp(13) },
     ],
+    likesSnapshot: [
+      { commentId: "9001", voter: OTHER, createdAt: stamp(19) },
+    ],
+    hiddenLikes: new Set(),
     likes: [
       { commentId: "9001", voter: OTHER, createdAt: stamp(20) },
       { commentId: "9001", voter: OTHER2, createdAt: stamp(21) },
@@ -50,6 +54,7 @@ function tables() {
       { planId: "56", voter: OTHER, createdAt: stamp(33) },
       { planId: "57", voter: OTHER, createdAt: stamp(34) },
     ],
+    votesSnapshot: [],
     posts: [{ id: "66", authorId: ME, title: "我的本地帖" }],
     postsSnapshot: [{ id: "67", authorId: ME, title: "我的上游帖" }],
     postComments: [
@@ -69,7 +74,6 @@ function tables() {
     tombstones: [],
     hiddenComments: [],
     hiddenBoosts: [],
-    seen: null,
     tokens: {},
   };
 }
@@ -155,8 +159,15 @@ function planCommentRows(t) {
 
 function commentHeartRows(t) {
   const mine = byId(mineComments(t));
+  const effective = new Map();
+  for (const like of t.likesSnapshot ?? []) {
+    if (!t.hiddenLikes?.has(`${like.commentId}\u0000${like.voter}`)) {
+      effective.set(`${like.commentId}\u0000${like.voter}`, like);
+    }
+  }
+  for (const like of t.likes) effective.set(`${like.commentId}\u0000${like.voter}`, like);
   const folded = new Map();
-  for (const like of t.likes) {
+  for (const like of effective.values()) {
     if (!mine.has(like.commentId) || like.voter === ME) continue;
     const entry = folded.get(like.commentId) ?? { likes: 0, lastAt: "", actor: "" };
     entry.likes += 1;
@@ -185,8 +196,14 @@ function commentHeartRows(t) {
 
 function planHeartRows(t) {
   const plans = minePlans(t);
+  const effective = new Map();
+  for (const vote of t.votesSnapshot ?? []) {
+    effective.set(`${vote.planId}\u0000${vote.voter}`, vote);
+  }
+  // Local rows override the snapshot for the same voter key (including an inactive row).
+  for (const vote of t.votes) effective.set(`${vote.planId}\u0000${vote.voter}`, vote);
   const folded = new Map();
-  for (const vote of t.votes) {
+  for (const vote of effective.values()) {
     if (!plans.has(vote.planId) || vote.voter === ME) continue;
     if (vote.active === 0 || vote.active === false) continue;
     const entry = folded.get(vote.planId) ?? { likes: 0, lastAt: "", actor: "" };
@@ -265,15 +282,19 @@ class FakeInboxD1 {
         const token = db.t.tokens[args[0]];
         return token ? { user_id: token.userId, display_name: token.displayName } : null;
       }
-      if (sql.includes("FROM inbox_seen")) return db.t.seen ? { seen_at: db.t.seen } : null;
-      if (sql.includes("INSERT INTO inbox_seen")) {
-        // 只往前推：晚到的旧时刻改不动已读位置。
-        db.t.seen = db.t.seen && db.t.seen > args[1] ? db.t.seen : args[1];
-        return { results: [], success: true, meta: { changes: 1 } };
-      }
       const kind = /\/\* inbox-kind:(\w+) \*\//.exec(sql)?.[1];
       if (kind) {
         return { results: windowRows(KIND_ROWS[kind](db.t), args[2], args[3], args[4]) };
+      }
+      if (sql.includes("INSERT INTO comment_likes_hidden")) {
+        const [commentId, voter, hiddenAt] = args;
+        db.t.hiddenLikes.add(`${commentId}\u0000${voter}`);
+        return { results: [], success: true, meta: { changes: 1 } };
+      }
+      if (sql.includes("DELETE FROM comment_likes_hidden")) {
+        const [commentId, voter] = args;
+        db.t.hiddenLikes.delete(`${commentId}\u0000${voter}`);
+        return { results: [], success: true, meta: { changes: 1 } };
       }
       if (sql.includes("AS reply_unread")) return db.summary(args);
       if (sql.includes("FROM identity_principal WHERE user_id IN")) {
@@ -330,12 +351,12 @@ class FakeInboxD1 {
   summary(args) {
     const [, , curReply, curPlanComment, curHeart, curPlanHeart, curPostReply, curPostBoost] = args;
     const cursors = {
-      reply: curReply, plan_comment: curPlanComment, comment_heart: curHeart,
-      plan_heart: curPlanHeart, post_reply: curPostReply, post_boost: curPostBoost,
+      reply: curReply, plan_comment: curPlanComment,
+      comment_heart: curHeart, plan_heart: curPlanHeart, post_reply: curPostReply, post_boost: curPostBoost,
     };
     const row = {};
-    for (const [kind, build] of Object.entries(KIND_ROWS)) {
-      const rows = build(this.t);
+    for (const kind of ["reply", "plan_comment", "comment_heart", "plan_heart", "post_reply", "post_boost"]) {
+      const rows = KIND_ROWS[kind](this.t);
       const cursor = cursors[kind] ?? "";
       row[`${kind}_unread`] = rows.filter((entry) => !cursor || entry.created_at > cursor).length;
       row[`${kind}_total`] = rows.length;
@@ -343,7 +364,6 @@ class FakeInboxD1 {
         .filter((entry) => !cursor || entry.created_at > cursor)
         .reduce((max, entry) => (Number(entry.src_id) > max ? Number(entry.src_id) : max), 0) || null;
     }
-    // 摘要的 newest 只给两类评论用，且不受游标影响（与原文一致：newest 是 max(id)，不按游标筛）。
     row.reply_newest = replyRows(this.t).reduce((max, entry) => Math.max(max, Number(entry.src_id)), 0) || null;
     row.plan_comment_newest = planCommentRows(this.t).reduce((max, entry) => Math.max(max, Number(entry.src_id)), 0) || null;
     return row;
@@ -437,6 +457,7 @@ describe("inbox read over D1 tables", () => {
     const db = await setup();
     const { body } = await call(db, "/api/v1/inbox?kind=comment_heart");
     expect(body.map((row) => [row.src_id, row.likes, row.actor])).toEqual([[9101, 1, OTHER], [9001, 2, OTHER2]]);
+    // The snapshot copy of OTHER and local CF copy of OTHER dedupe by (comment_id, voter).
     // 「小张 等 3 人」这句话用的是最新那个人今天用的名字。
     expect(body[1].actor_name).toBe("小刚");
   });
@@ -446,6 +467,28 @@ describe("inbox read over D1 tables", () => {
     const { body } = await call(db, "/api/v1/inbox?kind=plan_heart");
     expect(body.map((row) => [row.src_id, row.likes])).toEqual([[56, 1], [55, 2]]);
     expect(body[1]).toMatchObject({ kind: "plan", target: "55", ref: 55, body: "本地方案的说明", title: "本地方案" });
+  });
+
+  it("shows Supabase-era plan votes from the snapshot and lets local rows override them", async () => {
+    const db = await setup();
+    db.t.votesSnapshot = [
+      { planId: "55", voter: "10004", createdAt: stamp(70) },
+      { planId: "56", voter: OTHER, createdAt: stamp(71) },
+    ];
+    const { body } = await call(db, "/api/v1/inbox?kind=plan_heart");
+    // 55: two local voters + one snapshot-only voter; 56: the local active row keeps its own time.
+    expect(body.map((row) => [row.src_id, row.likes, row.created_at, row.actor])).toEqual([
+      [55, 3, stamp(70), "10004"],
+      [56, 1, stamp(33), OTHER],
+    ]);
+    const summary = await call(db, "/api/v1/inbox-summary");
+    expect(summary.body.plan_hearts).toBe(2);
+
+    // A local unvote (active=0) suppresses the snapshot vote for the same key.
+    db.t.votes = db.t.votes.map((vote) =>
+      vote.planId === "56" && vote.voter === OTHER ? { ...vote, active: 0 } : vote);
+    const afterUnlike = await call(db, "/api/v1/inbox?kind=plan_heart");
+    expect(afterUnlike.body.map((row) => row.src_id)).toEqual([55]);
   });
 
   it("puts the post sources behind an explicit kind", async () => {
@@ -462,43 +505,22 @@ describe("inbox read over D1 tables", () => {
     ]);
   });
 
-  it("counts unread per kind and clears them once seen", async () => {
+  it("counts unread per kind from request cursors", async () => {
     const db = await setup();
     const before = await call(db, "/api/v1/inbox-summary");
     expect(before.status).toBe(200);
-    expect(before.body).toMatchObject({
-      replies: 2, plan_comments: 3, comment_hearts: 2, plan_hearts: 2, post_replies: 2, post_boosts: 2, total: 13,
-    });
-    expect(before.body.newest_comment_id).toBe(9102);
-    expect(before.body.seen).toEqual({});
-
-    const marked = await call(db, "/api/v1/inbox-seen", { method: "POST", body: { seenAt: stamp(59) } });
-    expect(marked.status).toBe(200);
-    expect(marked.body).toEqual({ ok: true, seen_at: stamp(59) });
-
-    const after = await call(db, "/api/v1/inbox-summary");
-    expect(after.body.replies).toBe(0);
-    expect(after.body.plan_comments).toBe(0);
-    expect(after.body.comment_hearts).toBe(0);
-    expect(after.body.plan_hearts).toBe(0);
+    expect(before.body).toMatchObject({ replies: 2, plan_comments: 3, comment_hearts: 2, plan_hearts: 2, total: 9 });
+    const after = await call(db, `/api/v1/inbox-summary?seen_reply=${encodeURIComponent(stamp(59))}&seen_plan_comment=${encodeURIComponent(stamp(59))}&seen_comment_heart=${encodeURIComponent(stamp(59))}&seen_plan_heart=${encodeURIComponent(stamp(59))}`);
     expect(after.body.total).toBe(0);
-    // 总量（`counts`）不随水位变：清掉的是「未读」，不是历史。
     expect(after.body.counts.reply).toBe(2);
-    expect(after.body.seen.reply).toBe(stamp(59));
-    expect(after.body.seen_at).toBe(stamp(59));
   });
 
-  it("honours per-kind cursors in the request and never moves the watermark backwards", async () => {
+  it("honours per-kind cursors without shared watermark", async () => {
     const db = await setup();
     const partial = await call(db, `/api/v1/inbox-summary?seen_comment_heart=${encodeURIComponent(stamp(22))}`);
     expect(partial.body.comment_hearts).toBe(1);
     expect(partial.body.replies).toBe(2);
-
-    await call(db, "/api/v1/inbox-seen", { method: "POST", body: { seenAt: stamp(40) } });
-    const backwards = await call(db, "/api/v1/inbox-seen", { method: "POST", body: { seenAt: stamp(5) } });
-    expect(backwards.body.seen_at).toBe(stamp(40));
-
-    const invalid = await call(db, "/api/v1/inbox-seen", { method: "POST", body: { seenAt: "yesterday" } });
+    const invalid = await call(db, "/api/v1/inbox-summary?seen=garbage");
     expect(invalid.status).toBe(400);
   });
 
@@ -524,12 +546,6 @@ describe("inbox read over D1 tables", () => {
     expect(seen.map((row) => row.created_at)).toEqual([...seen.map((row) => row.created_at)].sort().reverse());
   });
 
-  it("pages per source like inbox_page(p_per_source, p_offset)", async () => {
-    const db = await setup();
-    const window = await call(db, "/api/v1/inbox?kind=reply&per_source=1&offset=1");
-    expect(window.body.map((row) => row.src_id)).toEqual([9100]);
-  });
-
   it("answers the meta=1 envelope the latest client sends", async () => {
     const db = await setup();
     const page = await call(db, "/api/v1/inbox?kind=reply,plan_comment,comment_heart,plan_heart&per_source=8&offset=0&meta=1");
@@ -541,6 +557,12 @@ describe("inbox read over D1 tables", () => {
     );
     expect(typeof page.body.has_more).toBe("boolean");
     expect((await call(db, "/api/v1/inbox?meta=yes")).status).toBe(400);
+  });
+
+  it("pages per source like inbox_page(p_per_source, p_offset)", async () => {
+    const db = await setup();
+    const window = await call(db, "/api/v1/inbox?kind=reply&per_source=1&offset=1");
+    expect(window.body.map((row) => row.src_id)).toEqual([9100]);
   });
 
   it("answers the empty page shape when there is nothing to report", async () => {
@@ -695,7 +717,7 @@ describe("inbox read / 可见性过滤（P1-5/P1-6）", () => {
     const boosts = await call(db, "/api/v1/inbox?kind=post_boost");
     expect(boosts.body.map((row) => row.src_id)).toEqual([8001]);
     const summary = await call(db, "/api/v1/inbox-summary");
-    expect(summary.body.counts.post_boost).toBe(1);
+    expect(summary.body.total).toBe(9);
   });
 
   it("fills airport and recommendation titles from both local tables and snapshots", async () => {

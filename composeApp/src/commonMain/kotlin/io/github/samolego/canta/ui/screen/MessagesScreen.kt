@@ -41,6 +41,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -88,7 +89,6 @@ import io.github.samolego.canta.data.community.InboxSummary
 import io.github.samolego.canta.data.community.MessageHit
 import io.github.samolego.canta.data.community.OfficialGroupEntry
 import io.github.samolego.canta.data.community.OfficialGroups
-import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.data.community.SocialPerson
 import io.github.samolego.canta.data.community.SocialRepository
 
@@ -173,6 +173,7 @@ import io.github.samolego.canta.generated.resources.msg_inbox_empty
 import io.github.samolego.canta.generated.resources.msg_inbox_plan_comments
 import io.github.samolego.canta.generated.resources.msg_inbox_plan_hearts
 import io.github.samolego.canta.generated.resources.msg_inbox_replies
+import io.github.samolego.canta.generated.resources.refresh
 import io.github.samolego.canta.generated.resources.msg_preview_app
 import io.github.samolego.canta.generated.resources.msg_preview_card
 import io.github.samolego.canta.generated.resources.msg_preview_deletion
@@ -370,19 +371,12 @@ private object MessagesPanelState {
 @Composable
 fun MessagesScreen(
     repository: SocialRepository,
-    planRepository: PlanRepository,
     owner: String,
     userName: String,
-    token: String,
-    /**
-     * 本机四条已读游标（[io.github.samolego.canta.data.community.InboxCursors.encode] 的编码）。
-     *
-     * 这一页自己也要算一次「有多少条新互动」画在那一行的副标题上——不传的话它只能按"从没读过"
-     * 去问后端，于是**读完之后副标题还挂着历史总数**，红点也被这一份读数撑着。上层（`CantaApp`）
-     * 手上就有这一个值，直接递进来。
-     */
-    seenAt: String = "",
     inboxUnread: Int,
+    inboxSummary: InboxSummary? = null,
+    inboxSummaryError: Boolean = false,
+    onRetryInboxSummary: () -> Unit = {},
     inboxPreview: String,
     onOpenInteractions: () -> Unit,
     /**
@@ -496,7 +490,7 @@ fun MessagesScreen(
     var contactsCacheStale by remember(owner) { mutableStateOf(false) }
     // 刚数回来的互动总数：这一版的副标题和红点都按调用方传进来的值画（见下面两行入口），
     // 这个数先留着，页面拿到它才算把「有多少条新互动」问过一遍。
-    var summary by remember { mutableStateOf(cached?.summary ?: InboxSummary.EMPTY) }
+    val summary = inboxSummary ?: InboxSummary.EMPTY
     var loadError by remember { mutableStateOf<String?>(null) }
     // 已经拉过几次：定时刷新不能把 loading 又点亮一遍，否则每半分钟整页闪一下骨架。
     var reloads by remember { mutableIntStateOf(0) }
@@ -592,7 +586,7 @@ fun MessagesScreen(
     // `seenAt` 也在 key 里：从互动消息页读完之后游标会往前推，这一页要立刻按新游标重算一次
     // （那一行副标题上的条数就是这一趟算出来的）。不带上它，这趟不会重跑，人退回来看到的是
     // 读之前那份"还有 3 条回复"，得等三十秒轮询或者切一次页才消失。
-    LaunchedEffect(owner, reloads, seenAt) {
+    LaunchedEffect(owner, reloads) {
         // 这一趟带不带增量起点：只有轮询那一支会放值，读完就清。放值和 reloads++ 之间没有别的
         // 挂起点，所以不会有一趟"捡到别人的 since"这种情况。
         val since = pollSince.value
@@ -621,7 +615,6 @@ fun MessagesScreen(
                 ConversationCache.get(owner)?.let { snapshot ->
                     conversations = sortedConversations(snapshot.conversations)
                     followers = snapshot.followers
-                    summary = snapshot.summary
                 }
                 loading = conversations.isEmpty()
             }
@@ -660,8 +653,7 @@ fun MessagesScreen(
                 // 底栏「消息」那个数字按这一份列表重算。下拉刷新、从聊天页回来、每 30 秒那一拍都
                 // 走这里，所以底栏不必再自己去拉一份全量列表。
                 ChatUnread.from(conversations)
-                // `summary` 先留上一份（内存没有时是 [InboxSummary.EMPTY]），等第三句回来再顶上，
-                // 别在这里凭空写一个 0——那会让「有多少条新互动」先闪一下 0。
+                // 互动摘要来自 CantaApp 的 CF 查询，与联系人缓存分开更新。
                 ConversationCache.put(owner, conversations, followers, summary)
             } else {
                 // 这一趟没新东西（没网 / 后端忙 / 回了一句空）：手上这份**原样留着**，缓存也不动。
@@ -684,11 +676,7 @@ fun MessagesScreen(
                 followers = peopleResult.people
                 ConversationCache.putFollowers(owner, followers)
             }
-            // 带上本机的已读游标：读完之后这一句才回答 0，副标题也不会一直挂着历史总数。
-            val counted = planRepository.inboxSummary(owner, token, seenAt) ?: InboxSummary.EMPTY
-            if (!chatsFailed) {
-                summary = counted
-            }
+            // 互动摘要由上层统一刷新，副标题和底栏共用同一份结果。
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
@@ -1270,7 +1258,13 @@ fun MessagesScreen(
                                     glyph = FlGlyphs.send,
                                     circle = UnreadRed,
                                     title = stringResource(Res.string.msg_interactions),
-                                    subtitle = inboxPreview.ifBlank { inboxLine(summary) },
+                                    subtitle = inboxPreview.ifBlank {
+                                        when {
+                                            inboxSummaryError -> stringResource(Res.string.msg_backend_no_messages, "CF inbox refresh failed")
+                                            inboxSummary != null -> inboxLine(inboxSummary ?: InboxSummary.EMPTY)
+                                            else -> stringResource(Res.string.msg_inbox_empty)
+                                        }
+                                    },
                                     unread = inboxUnread,
                                     // 有未读时这一行**不消失**：删了它，等于把"有人回复我"这件事藏起来。
                                     // 置顶 / 免打扰照旧生效（那两件事跟未读无关）。菜单见下面的 `inboxMenu`。
@@ -1279,6 +1273,24 @@ fun MessagesScreen(
                                     onClick = onOpenInteractions,
                                     menu = inboxMenu,
                                 )
+                            }
+                        }
+                        if (inboxSummaryError) {
+                            item(key = "inbox-summary-error") {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = stringResource(Res.string.msg_backend_no_messages, "CF inbox refresh failed"),
+                                        fontSize = 10.sp,
+                                        color = scheme.error,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    TextButton(onClick = onRetryInboxSummary) {
+                                        Text(stringResource(Res.string.refresh), fontSize = 11.sp)
+                                    }
+                                }
                             }
                         }
                         loadError?.let { reason ->
