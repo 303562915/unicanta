@@ -9,10 +9,14 @@ class BatchLimitedD1 {
   async batch(statements) {
     if (statements.length > MAX_D1_BATCH) throw new Error(`D1 batch cannot contain more than ${MAX_D1_BATCH} statements`);
     this.batchSizes.push(statements.length);
-    const run = this.db.transaction(() => {
+    this.db.exec("BEGIN");
+    try {
       for (const statement of statements) this.db.prepare(statement.sql).run(...statement.params);
-    });
-    run();
+      this.db.exec("COMMIT");
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
     return [];
   }
 }
