@@ -224,7 +224,11 @@ describe("public snapshot read routes", () => {
     const db = new FakeD1();
     const response = await request(`${path}?limit=2`, "GET", db);
     expect(response.status).toBe(200);
-    expect(response.headers.get("Cache-Control")).toContain("max-age=60");
+    if (path === "/api/v1/sponsor-entries") {
+      expect(response.headers.get("Cache-Control")).toBe("no-store");
+    } else {
+      expect(response.headers.get("Cache-Control")).toContain("max-age=60");
+    }
     const body = await response.json();
     expect(body.items[0]).toMatchObject(expected);
     expect(body.nextBefore).toBeTruthy();
@@ -273,6 +277,37 @@ describe("public snapshot read routes", () => {
       if (cursor === null) break;
     }
     expect(seen).toEqual(expectedIds);
+  });
+
+  it("never caches the sponsor wall so an approved entry shows up immediately", async () => {
+    const store = new Map();
+    const puts = [];
+    let matches = 0;
+    globalThis.caches = {
+      default: {
+        async match(req) {
+          matches += 1;
+          return store.get(String(req.url));
+        },
+        async put(req, res) {
+          puts.push(String(req.url));
+          store.set(String(req.url), res);
+        },
+      },
+    };
+    try {
+      const first = await request("/api/v1/sponsor-entries?limit=2", "GET", new FakeD1());
+      expect(first.status).toBe(200);
+      expect(first.headers.get("Cache-Control")).toBe("no-store");
+      expect(first.headers.get("X-Snapshot-Stale")).toBeNull();
+
+      const second = await request("/api/v1/sponsor-entries?limit=2", "GET", new FakeD1());
+      expect(second.status).toBe(200);
+      expect(matches).toBe(0);
+      expect(puts).toEqual([]);
+    } finally {
+      delete globalThis.caches;
+    }
   });
 
   it("allows an exact empty snapshot and fails closed on missing/mismatched metadata", async () => {

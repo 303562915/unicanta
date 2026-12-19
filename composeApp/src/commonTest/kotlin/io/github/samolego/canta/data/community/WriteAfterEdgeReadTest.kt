@@ -75,6 +75,36 @@ class WriteAfterEdgeReadTest {
         invalidateSnapshotCache(SPONSOR_SNAPSHOT_CACHE_KEY)
     }
 
+    @Test
+    fun sponsorWallRefreshesOnEveryReadWithoutLocalWrite() = runBlocking {
+        invalidateSnapshotCache(SPONSOR_SNAPSHOT_CACHE_KEY)
+        var getCalls = 0
+        val engine = MockEngine { request ->
+            val path = request.url.encodedPath
+            if (path == "/api/v1/sponsor-entries") {
+                getCalls++
+                val first = """{"id":7,"owner":"1","name":"tester","amount_yuan":5,"amount_exact":5.0,""" +
+                    """"token_count":1,"kind":"money","anonymous":0,"created_at":"2026-12-17T00:00:00Z"}"""
+                val added = """{"id":8,"owner":"28311","name":"蔡徐坤打野","amount_yuan":10,"amount_exact":10.0,""" +
+                    """"token_count":0,"kind":"money","anonymous":0,"created_at":"2026-12-19T12:51:39.142Z"}"""
+                val rows = if (getCalls >= 2) "$first,$added" else first
+                respond("""{"items":[$rows]}""", HttpStatusCode.OK, jsonHeaders)
+            } else {
+                respondError(HttpStatusCode.PaymentRequired)
+            }
+        }
+        val store = SponsorStore(CommunityRpc(HttpClient(engine), baseUrl = "https://rpc.test/"))
+
+        assertEquals(listOf("tester"), assertNotNull(store.wall()).entries.map { it.name })
+        assertEquals(1, getCalls)
+
+        // 没有任何本机写入：后台审核通过的新条目，下一次读榜也必须立刻看到。
+        val refreshed = assertNotNull(store.wall())
+        assertEquals(listOf("蔡徐坤打野", "tester"), refreshed.entries.map { it.name })
+        assertEquals(2, getCalls, "赞助榜不应命中 5 分钟进程内缓存")
+        invalidateSnapshotCache(SPONSOR_SNAPSHOT_CACHE_KEY)
+    }
+
     // ---------------------------------------------------------------- 帖子列表
 
     @Test

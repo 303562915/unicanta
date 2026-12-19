@@ -25,6 +25,14 @@ const SNAPSHOT_HEADERS = {
 // 会被当成他的票发回去。所以这一支同时换头（no-store）并跳过 `cacheGet` / `cachePut` / `rememberStale`。
 const PRIVATE_HEADERS = { "Cache-Control": "private, no-store" };
 
+// 赞助墙这类「后台审核完就要立刻看到」的实时数据：不吃 colo 的 5 分钟缓存，
+// 响应标成 no-store，让 CDN / 客户端也直接向源站要最新一份。
+const NO_STORE_HEADERS = {
+  "Cache-Control": "no-store",
+  "Content-Type": "application/json; charset=utf-8",
+  "X-Content-Type-Options": "nosniff",
+};
+
 function json(value, status = 200) {
   return new Response(JSON.stringify(value), { status, headers: SNAPSHOT_HEADERS });
 }
@@ -380,6 +388,8 @@ const ROUTES = {
     select: `id,owner,name,amount_yuan,amount_exact,token_count,kind,anonymous,created_at`,
     orderBy: "source_id_order DESC",
     params: SPONSOR_PARAMS,
+    // 审核通过后要立刻看到：不读也不写 colo 缓存，响应 no-store。
+    cache: false,
   },
   // Packages people reported as missing from the catalogue, with the agree/disagree tally folded in.
   packageAdditions: {
@@ -578,6 +588,8 @@ export async function readSnapshot(request, env, kind) {
   }
   const route = ROUTES[kind];
   if (!route || !env.DB?.prepare) return unavailable(request);
+  const cacheable = route.cache !== false;
+  const responseHeaders = cacheable ? SNAPSHOT_HEADERS : NO_STORE_HEADERS;
 
   const url = new URL(request.url);
   const limit = parseLimit(url);
@@ -597,17 +609,21 @@ export async function readSnapshot(request, env, kind) {
   try {
     // 先看这个 colo 有没有几分钟前那份：命中就完全不碰 D1（`count(*)` 与翻页都不跑）。
     // 带身份的那一份不读也不写这份缓存（见 `PRIVATE_HEADERS`）：同一 URL 下别人的答案会被当成他的。
-    if (request.method === "GET" && viewer === null && !credentialed) {
+    if (request.method === "GET" && viewer === null && !credentialed && cacheable) {
       const hit = await cacheGet(request);
       if (hit) return hit;
     }
 
     // 清单只核投影表：`row_count` 是「这一代灌进来多少行」，本地写入不进那个数。
     const manifest = await readyManifest(env.DB, route.domain, route.table);
-    if (!manifest) return unavailable(request);
+    if (!manifest) {
+      return cacheable
+        ? unavailable(request)
+        : new Response(JSON.stringify({ error: "not_ready" }), { status: 503, headers: NO_STORE_HEADERS });
+    }
     // HEAD answers the same readiness question with no body; it never scans the snapshot itself.
     if (request.method === "HEAD") {
-      return new Response(null, { status: 200, headers: { ...SNAPSHOT_HEADERS, ...generatedHeaders(manifest) } });
+      return new Response(null, { status: 200, headers: { ...responseHeaders, ...generatedHeaders(manifest) } });
     }
     const filters = [];
     const binds = [];
@@ -784,14 +800,14 @@ export async function readSnapshot(request, env, kind) {
       {
         status: 200,
         headers: {
-          ...SNAPSHOT_HEADERS,
+          ...responseHeaders,
           ...generatedHeaders(manifest),
           ...(viewer !== null || credentialed ? PRIVATE_HEADERS : {}),
         },
       },
     );
     // 带身份的那一份不落任何缓存：留底那份是给「下次读不出来」用的**公共**副本。
-    if (viewer === null && !credentialed) {
+    if (cacheable && viewer === null && !credentialed) {
       // 留一份长命的给「下一次读不出来」用（见 `unavailable`）。HEAD 不占这份缓存。
       await rememberStale(request, response);
       // 再留一份短的给正常的重复请求：这一份才是把 D1 读量压下去的那层。
@@ -799,7 +815,10 @@ export async function readSnapshot(request, env, kind) {
     }
     return response;
   } catch {
-    return unavailable(request);
+    // 非缓存路由不能退回可能过期的留底副本：读不到就诚实地报 503。
+    return cacheable
+      ? unavailable(request)
+      : new Response(JSON.stringify({ error: "not_ready" }), { status: 503, headers: NO_STORE_HEADERS });
   }
 }
 

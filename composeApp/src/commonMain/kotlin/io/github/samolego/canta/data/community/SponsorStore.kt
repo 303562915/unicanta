@@ -1,7 +1,6 @@
 package io.github.samolego.canta.data.community
 
 import io.github.samolego.canta.data.cache.ScreenCache
-import io.github.samolego.canta.util.currentTimeMillis
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.booleanOrNull
@@ -131,12 +130,8 @@ class SponsorStore(private val rpc: CommunityRpc) {
 
     // -------------------------------------------------- 公开快照（读）
 
-    /** 上一次**从 CF 真读到**赞助墙的时刻，配合 [SNAPSHOT_READ_FRESH_MS] 判要不要再刷一次。 */
-    private var sponsorSnapshotReadAt: Long = 0L
-
-    /** 赞助域写成功后作废本机有效标记与落盘快照缓存，下一次读必须重新问 D1。 */
+    /** 赞助域写成功后作废落盘快照缓存，下一次读必须重新问 D1。 */
     private fun invalidateSponsorSnapshot() {
-        sponsorSnapshotReadAt = 0L
         ScreenCache.remove(SPONSOR_SNAPSHOT_CACHE_KEY)
     }
 
@@ -160,20 +155,14 @@ class SponsorStore(private val rpc: CommunityRpc) {
     }
 
     /**
-     * 榜的快照：本机那份（刚读过才直接用）→ CF 刷新 → 刷新失败才退回本机那份（非空）。
+     * 榜的快照：每次先向 CF 要最新一份，刷新失败才退回本机那份（非空）。
      *
-     * 边缘整轮成功（包括 200 空列表）会返回对应列表（可能为空），不再被当成 miss；
-     * 只有刷新失败且没有可用的非空本机缓存时才答 null，让调用方继续问后端。
+     * 不再有「刚读过就 5 分钟不再请求」的冷却：后台审核通过一条申报后，客户端下次展开
+     * 榜单必须立刻看到它；旧缓存只作为网络失败时的兜底。
      */
     private suspend fun sponsorSnapshotRows(): List<SponsorEntry>? {
-        if (snapshotReadIsFresh(sponsorSnapshotReadAt)) {
-            edgeSponsorSnapshot.cached()?.let { return it }
-        }
         when (val edge = edgeSponsorSnapshot.refreshResult(limit = SNAPSHOT_ROWS_PER_PAGE)) {
-            is SnapshotRefreshResult.Success -> {
-                sponsorSnapshotReadAt = currentTimeMillis()
-                return edge.rows
-            }
+            is SnapshotRefreshResult.Success -> return edge.rows
             SnapshotRefreshResult.Unavailable -> Unit
         }
         return edgeSponsorSnapshot.cached()?.takeIf { it.isNotEmpty() }
