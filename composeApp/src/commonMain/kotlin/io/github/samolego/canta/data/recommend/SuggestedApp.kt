@@ -51,6 +51,12 @@ data class SuggestedApp(
      * false = 旧边缘 / 公开静态快照缺这一格，客户端继续按本机记忆叠加。
      */
     val mineKnown: Boolean = false,
+    /** 由推荐目录统计接口补充的真实最新 release tag。 */
+    val latestVersion: String? = null,
+    /** 最新 tag 是否预发布版。 */
+    val latestPrerelease: Boolean = false,
+    /** 本应用完成下载的累计计数。 */
+    val downloadCount: Long? = null,
 ) {
     val votes: Int get() = agrees + disagrees
 

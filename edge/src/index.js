@@ -22,6 +22,7 @@ import { readPackageScores, readSnapshot } from "./snapshot-read.js";
 import { readSponsorOwner } from "./sponsor-read.js";
 import { sharedPlanWrite } from "./shared-plan-write.js";
 import { submitWrite } from "./submit-write.js";
+import { recommendAppMeta } from "./recommend-app-meta.js";
 import { telemetryExtraWrite } from "./telemetry-extra.js";
 import { telemetryWrite } from "./telemetry-write.js";
 import { readTitles } from "./title-read.js";
@@ -112,8 +113,9 @@ function domainOfPath(pathname) {
     || pathname === "/api/v1/profile-bio"
     || pathname === "/api/v1/follow"
   ) return "account";
-  // 0023 的两个提交口。它们同时也是快照读路径，但总闸只拦非 GET，所以读不受影响。
-  if (pathname === "/api/v1/recommendations" || pathname === "/api/v1/description-fixes") return "submit";
+  // 0023 的两个提交口与推荐下载元数据写口归 submit；总闸只拦非 GET。
+  if (pathname === "/api/v1/recommendations" || pathname === "/api/v1/description-fixes"
+    || pathname === "/api/v1/recommend-app-meta") return "submit";
   // 0025：改/删自己的内容。
   if (pathname === "/api/v1/post-likes" || pathname === "/api/v1/post-deletes"
     || pathname === "/api/v1/post-comment-deletes"
@@ -149,7 +151,7 @@ function jsonResponse(body, status, headers) {
 }
 
 export default {
-  async fetch(request, env = {}) {
+  async fetch(request, env = {}, ctx = null) {
     const url = new URL(request.url);
 
     if (url.pathname === "/internal/v1/comment-events") {
@@ -286,6 +288,11 @@ export default {
     if (url.pathname === "/api/v1/sponsor-claims" || url.pathname === "/api/v1/sponsor-claims/mine") {
       const claims = await sponsorClaims(request, env);
       if (claims) return claims;
+    }
+
+    if (url.pathname === "/api/v1/recommend-app-meta") {
+      const response = await recommendAppMeta(request, env, { ctx });
+      return response;
     }
 
     // 帖子域写侧（0011）：D1 是权威写入点。POST 归这里；GET/HEAD 返回 null（不接管），

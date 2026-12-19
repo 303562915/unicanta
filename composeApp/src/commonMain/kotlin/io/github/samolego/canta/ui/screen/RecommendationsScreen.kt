@@ -43,6 +43,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -109,6 +110,7 @@ import io.github.samolego.canta.data.recommend.githubOwnerOf
 import io.github.samolego.canta.data.recommend.githubProjectUrl
 import io.github.samolego.canta.data.recommend.recommendProjectKey
 import io.github.samolego.canta.data.recommend.Recommendations
+import io.github.samolego.canta.data.recommend.RecommendAppMetadata
 import io.github.samolego.canta.data.recommend.RecommendedApp
 import io.github.samolego.canta.data.recommend.SuggestedApp
 import io.github.samolego.canta.generated.resources.recommend_cat_ai
@@ -124,6 +126,8 @@ import io.github.samolego.canta.generated.resources.recommend_cat_reading
 import io.github.samolego.canta.generated.resources.recommend_cat_root
 import io.github.samolego.canta.generated.resources.recommend_cat_store
 import io.github.samolego.canta.generated.resources.recommend_cat_system
+import io.github.samolego.canta.generated.resources.recommend_cat_tools
+import io.github.samolego.canta.generated.resources.recommend_cat_media
 import io.github.samolego.canta.generated.resources.recommend_cat_video
 import io.github.samolego.canta.generated.resources.recommend_cat_vpn
 import io.github.samolego.canta.generated.resources.recommend_details
@@ -135,6 +139,7 @@ import io.github.samolego.canta.generated.resources.share_tab_all_sets
 import io.github.samolego.canta.generated.resources.share_tab_my_sets
 import io.github.samolego.canta.generated.resources.recommend_tab_vote
 import io.github.samolego.canta.generated.resources.recommend_title
+import io.github.samolego.canta.generated.resources.recommend_apk_version_prerelease
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.cancel
 import io.github.samolego.canta.generated.resources.rec_agree
@@ -212,7 +217,7 @@ private val BarRoom = 96.dp
 private val TileSize = 46.dp
 
 /** The tile of a featured app in the horizontal recommendation rail. */
-private val FeaturedTileSize = 58.dp
+private val FeaturedTileSize = 42.dp
 
 /** The tile of one list card: a little smaller than the grid cell, since the row is tighter now. */
 private val CardTileSize = 44.dp
@@ -341,6 +346,8 @@ fun RecommendationsScreen(
     onOpenApp: (String) -> Unit = {},
     /** 条目被点开：`source` 是 `app` / `suggestion`，`key` 是那一条的 id。 */
     onOpenDetail: (String, String) -> Unit = { _, _ -> },
+    /** 普通列表行的下载按钮：调用方进入详情并自动开始稳定版下载。 */
+    onDownloadApp: (String, String) -> Unit = onOpenDetail,
     /** 自上次看过投票页以来，新进精选的条目数，红点显示在顶栏投票按钮上。 */
     newApplied: Int = 0,
     onVoteQueueSeen: (String) -> Unit = {},
@@ -387,7 +394,9 @@ fun RecommendationsScreen(
     val cacheOwner = authorId.ifEmpty { author }
     val cacheKey = recommendationsCacheKey(cacheOwner)
     val cached = remember(cacheKey) { ScreenCache.get<RecommendationsSnapshot>(cacheKey) }
-    // 首帧先取内存 / 磁盘缓存（启动时预热，见 `Recommendations.warmUp`），随后 load 会优先走远端 D1。
+    // 打包目录是本地资源，不经过缓存：读一次就有，冷启动也不会慢。
+    // 首帧先取**进程里已经解好的那份**（启动时预热，见 `Recommendations.warmUp`）：以前初值是 null，
+    // 每次都先空一屏，用户第一下滑的就是一条空列表——只有 overscroll 的"一点点"。
     var catalog by remember(cacheKey) { mutableStateOf(Recommendations.peek()) }
     /** What the search box holds; empty shows the whole catalog, categories and all. */
     var query by rememberSaveable { mutableStateOf("") }
@@ -531,6 +540,35 @@ fun RecommendationsScreen(
     // 搜索沿用原有行为：搜索整个目录，不受当前分类筛选限制。
     val found = remember(loaded, query) { loaded?.search(query).orEmpty() }
     val searching = query.isNotBlank()
+    val metadataRows = if (searching) found.filterNot { it.featured } else regularApps
+    val metadataWindowStart = ((listColumnState.firstVisibleItemIndex - 2).coerceAtLeast(0) / 24) * 24
+    val metadataTargets = remember(searching, metadataRows, metadataWindowStart) {
+        metadataRows.drop(metadataWindowStart).take(30).map { it.url }.distinct()
+    }
+    val metadataWindowKey = remember(metadataTargets) { metadataTargets.joinToString("|") }
+    var appMetadata by remember { mutableStateOf<Map<String, RecommendAppMetadata>>(emptyMap()) }
+    var retriedMetadataWindows by remember { mutableStateOf(setOf<String>()) }
+    LaunchedEffect(metadataTargets, repository, metadataWindowKey) {
+        val repo = repository ?: return@LaunchedEffect
+        if (metadataTargets.isEmpty()) return@LaunchedEffect
+        repo.recommendAppMetadata(metadataTargets)?.let { fresh ->
+            appMetadata = appMetadata + fresh
+        }
+        if (metadataWindowKey !in retriedMetadataWindows) {
+            kotlinx.coroutines.delay(8_000L)
+            retriedMetadataWindows = retriedMetadataWindows + metadataWindowKey
+            repo.recommendAppMetadata(metadataTargets)?.let { fresh ->
+                appMetadata = appMetadata + fresh
+            }
+        }
+    }
+    val displayFeatured = remember(featuredApps, appMetadata) {
+        featuredApps.map { app -> app.withRecommendMetadata(appMetadata[recommendProjectKey(app.url)]) }
+    }
+    val displayRegular = remember(regularApps, found, searching, appMetadata) {
+        (if (searching) found.filterNot { it.featured } else regularApps)
+            .map { app -> app.withRecommendMetadata(appMetadata[recommendProjectKey(app.url)]) }
+    }
     val canVote = authorId.isNotEmpty() || author.isNotEmpty()
 
     val submit: (String, String, String, String, String) -> Unit = submit@{ name, url, summary, category, license ->
@@ -704,6 +742,14 @@ fun RecommendationsScreen(
         val openSuggestion: (SuggestedApp) -> Unit = { app ->
             onOpenDetail(RECOMMEND_SOURCE_SUGGESTION, app.id.toString())
         }
+        val downloadApp: (RecommendedApp) -> Unit = { app ->
+            val communityId = app.id.removePrefix(COMMUNITY_ID_PREFIX)
+            if (communityId != app.id) {
+                onDownloadApp(RECOMMEND_SOURCE_SUGGESTION, communityId)
+            } else {
+                onDownloadApp(RECOMMEND_SOURCE_APP, app.id)
+            }
+        }
 
         // 每一格各占一页：内容自己纵向滚，横向这一档留给翻页。`padding` 由各分支自己带，
         // 所以这里不再叠一层，否则翻页时左右两页的留白会对不齐。
@@ -816,28 +862,40 @@ fun RecommendationsScreen(
                                 NoHits(query = query, inset = 16.dp, onClear = { query = "" })
                             }
                         } else {
-                            val foundFeatured = found.filter { it.featured }
-                            val foundRegular = found.filterNot { it.featured }
+                            val foundFeatured = found.filter { it.featured }.map { app ->
+                                app.withRecommendMetadata(appMetadata[recommendProjectKey(app.url)])
+                            }
+                            val foundRegular = found.filterNot { it.featured }.map { app ->
+                                app.withRecommendMetadata(appMetadata[recommendProjectKey(app.url)])
+                            }
                             if (foundFeatured.isNotEmpty()) {
                                 item(key = "search-featured") {
                                     FeaturedRail(apps = foundFeatured, onClick = openDetails)
                                 }
                             }
                             items(foundRegular, key = { "hit-${it.id}" }) { app ->
-                                RecommendationCard(app = app, onClick = { openDetails(app) })
+                                RecommendationCard(
+                                    app = app,
+                                    onClick = { openDetails(app) },
+                                    onDownload = { downloadApp(app) },
+                                )
                             }
                         }
                     } else {
-                        if (featuredApps.isNotEmpty()) {
+                        if (displayFeatured.isNotEmpty()) {
                             item(key = "featured") {
                                 FeaturedRail(
-                                    apps = featuredApps,
+                                    apps = displayFeatured,
                                     onClick = openDetails,
                                 )
                             }
                         }
-                        items(regularApps, key = { it.id }) { app ->
-                            RecommendationCard(app = app, onClick = { openDetails(app) })
+                        items(displayRegular, key = { it.id }) { app ->
+                            RecommendationCard(
+                                app = app,
+                                onClick = { openDetails(app) },
+                                onDownload = { downloadApp(app) },
+                            )
                         }
                     }
                 }
@@ -885,6 +943,15 @@ fun RecommendationsScreen(
  * the list are two views of one page, and an entry the queue marks as accepted has to look the same
  * once it is under the pinned heading. The id is prefixed so it cannot collide with a shipped one.
  */
+private fun RecommendedApp.withRecommendMetadata(metadata: RecommendAppMetadata?): RecommendedApp {
+    val communityCount = downloadCount
+    return copy(
+        latestVersion = metadata?.latestVersion ?: latestVersion,
+        latestPrerelease = metadata?.prerelease ?: latestPrerelease,
+        downloadCount = communityCount?.takeIf { it > 0L } ?: metadata?.downloadCount ?: communityCount,
+    )
+}
+
 private fun SuggestedApp.asPinned(): RecommendedApp = RecommendedApp(
     id = "$COMMUNITY_ID_PREFIX$id",
     name = name,
@@ -896,6 +963,9 @@ private fun SuggestedApp.asPinned(): RecommendedApp = RecommendedApp(
     icon = icon,
     mark = tileMark,
     featured = true,
+    latestVersion = latestVersion,
+    latestPrerelease = latestPrerelease,
+    downloadCount = downloadCount,
 )
 
 /**
@@ -1360,7 +1430,7 @@ private fun FeaturedAppCard(
     val scheme = MaterialTheme.colorScheme
     Column(
         modifier = Modifier
-            .width(92.dp)
+            .width(82.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(scheme.surfaceContainerLow)
             .clickable(
@@ -1401,53 +1471,91 @@ private fun FeaturedAppCard(
 private fun RecommendationCard(
     app: RecommendedApp,
     onClick: () -> Unit,
+    onDownload: () -> Unit,
 ) {
     val accent = remember(app.accent, app.id) { accentOf(app.accent, app.id) }
-    val license = app.license.trim()
+    val scheme = MaterialTheme.colorScheme
+    val category = categoryLabel(app.category)
+    val canDownload = app.openSource && githubProjectUrl(app.url) != null
 
     Card(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        colors = CardDefaults.cardColors(containerColor = scheme.surfaceContainerLow),
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(
-                    onClickLabel = stringResource(Res.string.recommend_details, app.name),
-                    role = Role.Button,
-                    onClick = onClick,
-                )
-                .padding(horizontal = 12.dp, vertical = 9.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             AppTile(
                 mark = app.tileMark,
                 accent = accent,
-                size = CardTileSize,
-                corner = 13.dp,
+                size = 46.dp,
+                corner = 12.dp,
                 icon = app.icon.ifEmpty { null },
             )
-            Spacer(modifier = Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(
+                modifier = Modifier.weight(1f).clickable(
+                    onClickLabel = stringResource(Res.string.recommend_details, app.name),
+                    role = Role.Button,
+                    onClick = onClick,
+                ),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = app.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = app.name,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 2,
+                        text = category,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
                     )
-                    if (license.isNotEmpty()) {
+                    app.downloadCount?.let { count ->
                         Spacer(modifier = Modifier.width(6.dp))
+                        Text("↓ ${count.coerceAtLeast(0)}", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1)
+                    }
+                    if (app.latestPrerelease) {
+                        Spacer(modifier = Modifier.width(5.dp))
                         Text(
-                            text = license,
+                            text = stringResource(Res.string.recommend_apk_version_prerelease),
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = scheme.onSurfaceVariant,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                         )
                     }
+                }
+                app.latestVersion?.takeIf { it.isNotBlank() }?.let { version ->
+                    Text(
+                        text = version,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            if (canDownload) {
+                Spacer(modifier = Modifier.width(8.dp))
+                OutlinedButton(
+                    onClick = onDownload,
+                    modifier = Modifier.height(40.dp),
+                    shape = RoundedCornerShape(24.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, scheme.outline),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.recommend_apk_download_short),
+                        color = scheme.primary,
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                    )
                 }
             }
         }
@@ -1837,6 +1945,8 @@ internal fun accentOf(accent: String, id: String): Color {
 @Composable
 internal fun categoryLabel(key: String): String = when (key) {
     "system" -> stringResource(Res.string.recommend_cat_system)
+    "tools" -> stringResource(Res.string.recommend_cat_tools)
+    "media" -> stringResource(Res.string.recommend_cat_media)
     "ai" -> stringResource(Res.string.recommend_cat_ai)
     "root" -> stringResource(Res.string.recommend_cat_root)
     "store" -> stringResource(Res.string.recommend_cat_store)

@@ -252,6 +252,7 @@ import kotlin.time.ExperimentalTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import io.github.samolego.canta.data.preset.generateUuid
 import org.jetbrains.compose.resources.stringResource
 
 /** 来源之一：内置目录里的条目，`key` 是它的字符串 id（`cyime` 这种）。 */
@@ -411,6 +412,8 @@ fun RecommendDetailScreen(
      * 0 表示普通打开。评论目标（项目地址）不变——锚点只影响排序与落点。
      */
     focusCommentId: Long = 0L,
+    /** 从推荐列表点「下载」进入时，详情首帧自动开始默认稳定版下载。 */
+    autoDownload: Boolean = false,
 ) {
     // 这句在 LazyColumn 的 DSL 里用，那里读不了 stringResource。
     val officialTag = stringResource(Res.string.rd_official)
@@ -449,6 +452,7 @@ fun RecommendDetailScreen(
      * 下载会因为"往下滚了一下"而静默停掉。放在页面这一层，滚到哪它都继续跑，回来还能看到进度。
      */
     val apk = remember(source, key) { ApkSlot(scope) }
+    var autoDownloadStarted by remember(source, key, autoDownload) { mutableStateOf(false) }
 
     // 评论：与方案详情页同一套——线程、排序、展开、回复、删除、点赞、底部发表框。
     var comments by remember(source, key, me) { mutableStateOf<List<PlanComment>>(emptyList()) }
@@ -924,6 +928,7 @@ fun RecommendDetailScreen(
                         downloadUrls: List<String>,
                         abi: String,
                         cachedPath: String? = null,
+                        countNetworkDownload: Boolean = false,
                     ) {
                         // 选中的这一份是给哪个架构的：下载区那行小字照它说，换了资产就跟着换（空串 = 认不出，不画）。
                         apk.foundAbi = abi
@@ -989,6 +994,11 @@ fun RecommendDetailScreen(
                                 when (download) {
                                     is UpdateDownload.Done -> {
                                         landed = download.path
+                                        if (countNetworkDownload) {
+                                            scope.launch {
+                                                repository?.recordRecommendAppDownload(loaded.url, generateUuid())
+                                            }
+                                        }
                                         break
                                     }
                                     is UpdateDownload.Failed -> lastFailure = download.failure
@@ -1142,6 +1152,7 @@ fun RecommendDetailScreen(
                                 downloadUrls = downloadUrlsFor(found.tag, found.downloadUrl),
                                 abi = found.abi,
                                 cachedPath = cached,
+                                countNetworkDownload = true,
                             )
                         }
                     }
@@ -1155,6 +1166,13 @@ fun RecommendDetailScreen(
                      * 本机已经是所选版本时**先不下**：只在按钮下面摆一句"再点一次是重装"（[ApkSlot.sameVersionNotice]），
                      * 判据是 [sameVersionAs]；第二次点击跳过这一步真的装（`reinstalling`），不会被这个分支拦住第二遍。
                      */
+                    LaunchedEffect(autoDownload, loaded.url, quickDownload, autoDownloadStarted) {
+                        if (autoDownload && !autoDownloadStarted && loaded.openSource && githubProjectUrl(loaded.url) != null) {
+                            autoDownloadStarted = true
+                            quickDownload(ApkChannel.STABLE)
+                        }
+                    }
+
                     val confirm: () -> Unit = confirm@{
                         val picked = apk.flow as? ApkFlow.VersionPick ?: return@confirm
                         if (busy) return@confirm
@@ -1214,6 +1232,7 @@ fun RecommendDetailScreen(
                                 downloadUrls = downloadUrlsFor(release.tag, asset.downloadUrl),
                                 abi = asset.abi,
                                 cachedPath = cached,
+                                countNetworkDownload = true,
                             )
                         }
                     }

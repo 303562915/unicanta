@@ -26,6 +26,7 @@ import io.github.samolego.canta.data.recommend.PointOrder
 import io.github.samolego.canta.data.recommend.PointRedeemResult
 import io.github.samolego.canta.data.recommend.PointShelf
 import io.github.samolego.canta.data.recommend.PointsAccount
+import io.github.samolego.canta.data.recommend.RecommendAppMetadata
 import io.github.samolego.canta.data.recommend.ReleasePick
 import io.github.samolego.canta.data.recommend.SuggestedApp
 import io.github.samolego.canta.data.recommend.SuggestedAppVote
@@ -36,6 +37,7 @@ import io.github.samolego.canta.data.recommend.parseNewestWithApk
 import io.github.samolego.canta.data.recommend.parseReleaseAtom
 import io.github.samolego.canta.data.recommend.parseReleaseList
 import io.github.samolego.canta.data.recommend.parseReleases
+import io.github.samolego.canta.data.recommend.recommendProjectKey
 import io.github.samolego.canta.data.recommend.releasePickFromAssets
 import io.github.samolego.canta.data.recommend.sortGithubAssets
 import io.github.samolego.canta.util.DeviceProfile
@@ -454,6 +456,11 @@ private const val BUNDLED_SNAPSHOT_PATH = "files/plans_snapshot.json"
 
 /** 随包带的推荐条目快照；与 [BUNDLED_SNAPSHOT_PATH] 同样的用途和生成方式。 */
 private const val BUNDLED_SUGGESTIONS_PATH = "files/recommendations_snapshot.json"
+
+/** 推荐应用元数据接口：匿名批量读 / 带 token 记录下载事件。 */
+private const val RECOMMEND_APP_META_PATH = "/api/v1/recommend-app-meta"
+private const val RECOMMEND_APP_META_BATCH_SIZE = 30
+private const val RECOMMEND_APP_META_CACHE_TTL_MS = 60_000L
 
 /** One community plan: a set of packages someone removed and confirmed by a reboot. */
 @Serializable
@@ -4548,6 +4555,7 @@ class PlanRepository(
                 "kind" to INBOX_EDGE_KINDS,
                 "per_source" to perSource.toString(),
                 "offset" to offset.toString(),
+                "meta" to "1",
             ),
             token = proof,
         ) ?: return null
@@ -5115,6 +5123,130 @@ class PlanRepository(
             needed = o["needed"]?.jsonPrimitive?.longOrNull?.toInt() ?: SuggestedApp.VOTES_NEEDED,
             shareNeeded = o["share"]?.jsonPrimitive?.doubleOrNull?.toFloat() ?: SuggestedApp.SHARE_NEEDED,
         )
+    }
+
+    // --------------------------------------------- recommend app metadata (version / downloads)
+
+    /** 推荐应用元数据的内存缓存；按规范化项目地址分开计时，失败时旧值原样保留。 */
+    private val recommendMetadataLock = Mutex()
+    private val recommendMetadataCache = mutableMapOf<String, RecommendAppMetadata>()
+    private val recommendMetadataCachedAt = mutableMapOf<String, Long>()
+
+    /**
+     * 匿名批量读取推荐应用的版本/下载计数元数据（`GET /api/v1/recommend-app-meta`）。
+     *
+     * [projectUrls] 先经 [recommendProjectKey] 规范化并去重；超过 30 个会自动拆批。60 秒内的
+     * 缓存直接返回；网络失败或缺项不会清掉旧值。null 只表示"这次没拿到，也没有任何旧缓存"。
+     */
+    suspend fun recommendAppMetadata(projectUrls: List<String>): Map<String, RecommendAppMetadata>? {
+        val requested = projectUrls.asSequence()
+            .map(::recommendProjectKey)
+            .filter { it.isNotBlank() }
+            .distinct()
+            .toList()
+        if (requested.isEmpty()) return emptyMap()
+
+        val now = currentTimeMillis()
+        val stale = mutableListOf<String>()
+        recommendMetadataLock.withLock {
+            for (key in requested) {
+                val cached = recommendMetadataCache[key]
+                val cachedAt = recommendMetadataCachedAt[key] ?: 0L
+                if (cached == null || now - cachedAt >= RECOMMEND_APP_META_CACHE_TTL_MS) {
+                    stale += key
+                }
+            }
+        }
+        if (stale.isEmpty()) {
+            return recommendMetadataLock.withLock { cachedRecommendMetadata(requested) }
+        }
+
+        var fetchedAny = false
+        for (chunk in stale.chunked(RECOMMEND_APP_META_BATCH_SIZE)) {
+            val text = edgeGet(
+                path = RECOMMEND_APP_META_PATH,
+                query = listOf("projects" to chunk.joinToString(",")),
+                token = "",
+            ) ?: continue
+            val fresh = parseRecommendAppMetadata(text) ?: continue
+            fetchedAny = true
+            val stamp = currentTimeMillis()
+            recommendMetadataLock.withLock {
+                for ((key, metadata) in fresh) {
+                    recommendMetadataCache[key] = metadata
+                    recommendMetadataCachedAt[key] = stamp
+                }
+            }
+        }
+        return recommendMetadataLock.withLock {
+            val cached = cachedRecommendMetadata(requested)
+            if (!fetchedAny && cached.isEmpty()) null else cached
+        }
+    }
+
+    private fun cachedRecommendMetadata(projectKeys: List<String>): Map<String, RecommendAppMetadata> =
+        projectKeys.mapNotNull { key ->
+            recommendMetadataCache[key]?.let { key to it }
+        }.toMap()
+
+    /**
+     * 记录一次 APK 下载事件（`POST /api/v1/recommend-app-meta`，带 callerToken 鉴权）。
+     * 服务端返回新的 `download_count`；成功时同步更新已经缓存的那一项计数。
+     */
+    suspend fun recordRecommendAppDownload(projectUrl: String, eventId: String): Long? {
+        val project = recommendProjectKey(projectUrl)
+        if (project.isBlank() || eventId.isBlank()) return null
+        val token = callerToken()
+        if (token.isEmpty()) return null
+        val payload = buildJsonObject {
+            put("project", project)
+            put("event_id", eventId)
+        }.toString()
+        val text = edgeWrite.postJson(RECOMMEND_APP_META_PATH, payload, token) ?: return null
+        val count = runCatching {
+            when (val root = json.parseToJsonElement(text)) {
+                is JsonPrimitive -> root.longOrNull
+                is JsonObject -> (root["download_count"] as? JsonPrimitive)?.longOrNull
+                    ?: (root["downloadCount"] as? JsonPrimitive)?.longOrNull
+                else -> null
+            }
+        }.getOrNull() ?: return null
+        recommendMetadataLock.withLock {
+            val existing = recommendMetadataCache[project]
+            recommendMetadataCache[project] = if (existing != null) {
+                recommendMetadataCachedAt[project] = currentTimeMillis()
+                existing.copy(downloadCount = count)
+            } else {
+                // 还没有版本信息时只记下刚确认的计数；缺少时间戳，下次读仍会补拉完整元数据。
+                RecommendAppMetadata(project = project, downloadCount = count)
+            }
+        }
+        return count
+    }
+
+    private fun parseRecommendAppMetadata(text: String): Map<String, RecommendAppMetadata>? {
+        val root = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return null
+        val projects = root["projects"] as? JsonObject ?: return null
+        val parsed = mutableMapOf<String, RecommendAppMetadata>()
+        for ((rawKey, value) in projects) {
+            val entry = value as? JsonObject ?: continue
+            val key = recommendProjectKey(rawKey)
+            if (key.isBlank()) continue
+            val project = (entry["project"] as? JsonPrimitive)?.contentOrNull?.trim()
+                ?.takeIf { it.isNotEmpty() } ?: key
+            val latestVersion = ((entry["latest_version"] ?: entry["latestVersion"]) as? JsonPrimitive)
+                ?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
+            val prerelease = (entry["prerelease"] as? JsonPrimitive)?.booleanOrNull ?: false
+            val downloadCount = ((entry["download_count"] ?: entry["downloadCount"]) as? JsonPrimitive)
+                ?.longOrNull ?: 0L
+            parsed[key] = RecommendAppMetadata(
+                project = project,
+                latestVersion = latestVersion,
+                prerelease = prerelease,
+                downloadCount = downloadCount,
+            )
+        }
+        return parsed
     }
 
     // ---------------------------------------------------------------- 推荐条目的 GitHub 直装包

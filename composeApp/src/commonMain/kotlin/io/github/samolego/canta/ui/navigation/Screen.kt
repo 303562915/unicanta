@@ -132,9 +132,10 @@ sealed class Screen(val route: String) {
      * `app`（内置目录条目的字符串 id）和 `suggestion`（社区条目的数字 id）两个值——两边的 id
      * 可能撞名（一个是 `cyime`，一个是 `7`），所以来源必须一起带。
      */
-    data object RecommendDetail : Screen("recommend/{source}/{key}") {
+    data object RecommendDetail : Screen("recommend/{source}/{key}?download={download}") {
         /** 具体路由：`recommend/app/cyime`、`recommend/suggestion/7`。 */
-        fun routeFor(source: String, key: String) = "recommend/$source/$key"
+        fun routeFor(source: String, key: String, download: Boolean = false) =
+            "recommend/$source/$key?download=$download"
     }
 
     /**

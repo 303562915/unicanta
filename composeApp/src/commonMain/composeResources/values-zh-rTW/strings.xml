@@ -704,6 +704,8 @@
     <string name="recommend_open">在瀏覽器裡開啟 %1$s</string>
     <string name="recommend_empty">推薦列表暫時是空的。</string>
     <string name="recommend_cat_system">系統與效能</string>
+    <string name="recommend_cat_tools">實用工具</string>
+    <string name="recommend_cat_media">媒體</string>
     <string name="recommend_cat_store">商店與更新</string>
     <string name="recommend_cat_privacy">隱私與安全</string>
     <string name="recommend_cat_files">檔案與傳輸</string>

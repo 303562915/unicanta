@@ -1715,6 +1715,11 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                             launchSingleTop = true
                         }
                     },
+                    onDownloadApp = { source, key ->
+                        navController.navigate(Screen.RecommendDetail.routeFor(source, key, download = true)) {
+                            launchSingleTop = true
+                        }
+                    },
                     // 机场那一整块（推荐 / 投票 / 众筹）已经搬到设置页进去的独立页，
                     // 这一页不再画它，所以这里也没有 onOpenAirport。
                     // 新上榜的条数：那一个点画在投票那一格上（页内）。底栏不再有推荐那一格，
@@ -1865,6 +1870,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 val detailKey = args?.let { a ->
                     runCatching { a.read { if (contains("key")) getString("key") else null } }.getOrNull()
                 }.orEmpty()
+                val autoDownload = args?.let { a ->
+                    runCatching { a.read { if (contains("download")) getString("download")?.toBoolean() else null } }.getOrNull()
+                } ?: false
                 // 身份与推荐页那一份取法完全相同：署名 + 身份号（评论、点赞、删除都按它算）+
                 // 证明身份号的 token（删除自己写的评论要它）。
                 var detailAuthor by remember { mutableStateOf("") }
@@ -1914,6 +1922,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     },
                     setupGate = setupGate,
                     telemetry = deps.packageTelemetry,
+                    autoDownload = autoDownload,
                 )
             }
             backPreviewComposable(route = Screen.RecommendComment.route) { entry ->

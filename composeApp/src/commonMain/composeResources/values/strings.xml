@@ -770,6 +770,8 @@
     <string name="recommend_open">Open %1$s in the browser</string>
     <string name="recommend_empty">The recommendation list is empty right now.</string>
     <string name="recommend_cat_system">System and performance</string>
+    <string name="recommend_cat_tools">Utilities</string>
+    <string name="recommend_cat_media">Media</string>
     <string name="recommend_cat_store">Stores and updates</string>
     <string name="recommend_cat_privacy">Privacy and security</string>
     <string name="recommend_cat_files">Files and transfer</string>
