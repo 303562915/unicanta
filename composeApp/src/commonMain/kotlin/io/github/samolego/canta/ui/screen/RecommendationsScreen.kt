@@ -418,8 +418,9 @@ fun RecommendationsScreen(
      * 「全部」在横条**第一个**，与下面按分类分的组标题对得上。
      */
     var categoryPick by rememberSaveable { mutableStateOf("") }
-    /** Which bottom-bar page is showing; the catalog opens first. */
-    var tab by rememberSaveable { mutableIntStateOf(TAB_LIST) }
+    /** PagerState is the single source of truth for all four destinations. */
+    val tabs = rememberPagerState(initialPage = TAB_LIST, pageCount = { 4 })
+    val selectedTab = tabs.settledPage
 
     // 搜索框放在分段控件（TAB）下面，**默认收起**；点顶栏那颗搜索图标才展开并聚焦，再点一下
     // （输入框空着时那颗 X）收起。往上滑（内容往下滚）且没在输入时也自动收起。
@@ -432,10 +433,10 @@ fun RecommendationsScreen(
     LaunchedEffect(searchExpanded) {
         if (!searchExpanded) searchFocusHeld = false
     }
-    val headerScroll = remember(tab) {
+    val headerScroll = remember(selectedTab) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (tab != TAB_LIST) return Offset.Zero
+                if (selectedTab != TAB_LIST) return Offset.Zero
                 if (!searchExpanded || query.isNotBlank()) return Offset.Zero
                 // 手指上滑（available.y < 0）：收起搜索框，把那一行让回给内容。
                 if (available.y < 0f) searchExpanded = false
@@ -444,23 +445,14 @@ fun RecommendationsScreen(
         }
     }
 
-    // 四个一级页面可以左右滑动：应用推荐 / 应用投票 / 分享集 / 我的分享集。
-    val tabs = rememberPagerState(initialPage = tab, pageCount = { 4 })
-    // 两个方向必须分开写，否则会互相打断：以前是 `currentPage` 一变就写回 `tab`，而 `tab` 一变又
-    // `animateScrollToPage`——翻页动画走到一半，`currentPage` 先跳到目标页，写回 `tab`，于是又起一次
-    // 动画去同一个地方，前一次被取消。手指离开时动画已经没人推了，页面就停在两张中间。
-    //
-    // 现在：**只有停稳之后**才把页码写回 `tab`（滚动过程中 `isScrollInProgress` 为真，一律不理）。
+    // PagerState owns the selected page; tab taps animate the pager directly and swipe gestures
+    // update every dependent control from the settled page, so indicator and displayed content agree.
     LaunchedEffect(tabs) {
-        snapshotFlow { tabs.currentPage to tabs.isScrollInProgress }.collect { (shown, scrolling) ->
-            if (!scrolling && shown != tab) tab = shown
+        snapshotFlow { tabs.currentPage to tabs.isScrollInProgress }.collect { (page, scrolling) ->
+            if (!scrolling && page == TAB_LIST && searchExpanded && query.isBlank()) {
+                searchExpanded = false
+            }
         }
-    }
-    // 反向：`tab` 被改（点标签）就翻过去，**不再看 `isScrollInProgress`**。加那道门会漏掉一种情况：
-    // 惯性还在滑的时候点标签，程序跳过不翻页，紧接着上面那条写回把 `tab` 改回落稳的那一页——
-    // 用户看到的是"点了没反应，标签自己弹回去"。这条路径不会成环：写回只在停稳时发生。
-    LaunchedEffect(tab, tabs) {
-        if (tabs.currentPage != tab) tabs.animateScrollToPage(tab)
     }
     // One scroll position per half, kept here rather than inside the tab: rebuilt on every switch,
     // a list would come back to its top and lose the row the reader was on.
@@ -521,8 +513,8 @@ fun RecommendationsScreen(
     // nothing about votes — so this waits for the vote half and for the queue to have arrived.
     // 打开投票那一格就算看过：写回的是「此刻与我有关的、上榜的 id 列表」，不是票数。队列空的
     // 时候也写：看过的那一刻一条有关的都没有上榜，本身是一个状态。
-    LaunchedEffect(tab, suggested, cacheOwner) {
-        if (tab == TAB_VOTE) onVoteQueueSeen(appliedQueueFingerprint(suggested, cacheOwner))
+    LaunchedEffect(selectedTab, suggested, cacheOwner) {
+        if (selectedTab == TAB_VOTE) onVoteQueueSeen(appliedQueueFingerprint(suggested, cacheOwner))
     }
     // 目录条目与已上榜的社区条目合并后按分类筛选；精选条目会进入上方横滑推荐栏。
     val byCategory = remember(loaded, suggested) {
@@ -657,7 +649,7 @@ fun RecommendationsScreen(
 
     val (dock, dockScroll) = rememberDockVisibility()
     val dockBackdrop = rememberLayerBackdrop()
-    LaunchedEffect(tab) { dock.show() }
+    LaunchedEffect(selectedTab) { dock.show() }
 
     Scaffold(
         topBar = {
@@ -668,7 +660,7 @@ fun RecommendationsScreen(
                     onNavigateBack = onNavigateBack,
                     title = stringResource(Res.string.recommend_title),
                     actions = {
-                        if (tab == TAB_LIST) {
+                        if (selectedTab == TAB_LIST) {
                             IconButton(
                                 onClick = {
                                     // 再点一下就是收起：这颗搜索图标是"显示 / 收起"同一个开关。
@@ -686,14 +678,14 @@ fun RecommendationsScreen(
                                 )
                             }
                         }
-                        if (tab == TAB_VOTE) {
+                        if (selectedTab == TAB_VOTE) {
                             IconButton(onClick = openSuggest) {
                                 Icon(
                                     imageVector = Icons.Default.Add,
                                     contentDescription = stringResource(Res.string.rec_suggest),
                                 )
                             }
-                        } else if (tab == TAB_SHARE || tab == TAB_MINE) {
+                        } else if (selectedTab == TAB_SHARE || selectedTab == TAB_MINE) {
                             IconButton(onClick = onCreateSharedPlan) {
                                 Icon(
                                     imageVector = Icons.Default.Add,
@@ -705,7 +697,7 @@ fun RecommendationsScreen(
                 )
                 // 投票入口移到顶栏最右侧；投票页同一位置快速返回目录，外层返回仍交给路由。
                 // 搜索框：点顶栏那颗搜索图标才展开；再点 X 或上滑收起。
-                if (tab == TAB_LIST && searchExpanded) {
+                if (selectedTab == TAB_LIST && searchExpanded) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -928,20 +920,22 @@ fun RecommendationsScreen(
             ) {
                 FloatingPillBar(
                     items = listOf(
-                        BottomBarItem("list", FlGlyphs.appsList, listTabLabel, tab == TAB_LIST),
-                        BottomBarItem("vote", FlGlyphs.star, voteTabLabel, tab == TAB_VOTE),
-                        BottomBarItem("share", FlGlyphs.upload, shareTabLabel, tab == TAB_SHARE),
-                        BottomBarItem("mine", FlGlyphs.profiles, myShareTabLabel, tab == TAB_MINE),
+                        BottomBarItem("list", FlGlyphs.appsList, listTabLabel, selectedTab == TAB_LIST),
+                        BottomBarItem("vote", FlGlyphs.star, voteTabLabel, selectedTab == TAB_VOTE),
+                        BottomBarItem("share", FlGlyphs.upload, shareTabLabel, selectedTab == TAB_SHARE),
+                        BottomBarItem("mine", FlGlyphs.profiles, myShareTabLabel, selectedTab == TAB_MINE),
                     ),
                     onSelect = { key ->
-                        tab = when (key) {
+                        val page = when (key) {
                             "vote" -> TAB_VOTE
                             "share" -> TAB_SHARE
                             "mine" -> TAB_MINE
                             else -> TAB_LIST
                         }
+                        scope.launch { tabs.animateScrollToPage(page) }
                     },
                     onReselect = {},
+                    equalItemWidths = true,
                     style = if (dockedNavBar) FlNavBarStyle.Docked else FlNavBarStyle.Floating,
                     glass = FlGlass.ofStored(liquidGlass),
                     lensSeeThrough = lensSeeThrough,

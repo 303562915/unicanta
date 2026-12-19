@@ -373,6 +373,10 @@ fun FloatingPillBar(
      * 关着时退成主题色实底，不采样背后，也不做镜头折射。
      */
     lensSeeThrough: Boolean = true,
+    /** Optional alpha override retained for existing secondary-page callers. */
+    barAlpha: Float? = null,
+    /** Equal-width destinations for compact multi-page hubs. */
+    equalItemWidths: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     if (items.isEmpty()) {
@@ -413,8 +417,10 @@ fun FloatingPillBar(
     }
     val barGlassColor = barBaseColor.copy(
         alpha = when {
-            glass == FlGlass.None -> 1f
-            !floating -> 0.94f
+            glass == FlGlass.None -> barAlpha ?: 1f
+            !floating -> barAlpha ?: 0.94f
+            barAlpha != null && backdrop == null -> barAlpha
+            barAlpha != null -> barAlpha.coerceAtMost(GlassTintCeiling)
             else -> 0.40f
         },
     )
@@ -655,8 +661,13 @@ fun FloatingPillBar(
                     pad,
                     minLens,
                     glass,
+                    equalItemWidths,
                 ) {
-                    dockLayout(span, items.size, pad, minLens)
+                    if (equalItemWidths) {
+                        evenDockLayout(span, items.size, span / items.size.coerceAtLeast(1), pad)
+                    } else {
+                        dockLayout(span, items.size, pad, minLens)
+                    }
                 }
                 val lastIndex = items.size - 1
 

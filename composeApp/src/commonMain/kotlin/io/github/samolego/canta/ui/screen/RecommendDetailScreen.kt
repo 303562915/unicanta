@@ -2406,17 +2406,31 @@ private fun RecommendApkBox(
     val latestPublished = apk.latestPublished
     var selectedChannel by remember(entry.url) { mutableStateOf(ApkChannel.STABLE) }
     var channelApk by remember(entry.url) { mutableStateOf<Map<ApkChannel, GithubApk>>(emptyMap()) }
-    LaunchedEffect(entry.url, selectedChannel, repository) {
-        val channel = selectedChannel
-        if (channel == ApkChannel.DEVELOPMENT && channelApk[channel] == null) {
-            repository?.githubApk(entry.url, channel, platform.supportedAbis())?.let { found ->
-                channelApk = channelApk + (channel to found)
+    var channelRetry by remember(entry.url) { mutableIntStateOf(0) }
+    var channelLoading by remember(entry.url) { mutableStateOf(false) }
+    var channelError by remember(entry.url) { mutableStateOf<String?>(null) }
+    LaunchedEffect(entry.url, selectedChannel, repository, channelRetry) {
+        if (selectedChannel != ApkChannel.DEVELOPMENT || channelApk[selectedChannel] != null) return@LaunchedEffect
+        channelLoading = true
+        channelError = null
+        try {
+            val repo = repository
+            if (repo == null) {
+                channelError = offlineLabel
+                return@LaunchedEffect
             }
+            val found = repo.githubApk(entry.url, selectedChannel, platform.supportedAbis())
+            if (found != null) channelApk = channelApk + (selectedChannel to found)
+            else channelError = repo.lastError ?: offlineLabel
+        } finally {
+            channelLoading = false
         }
     }
     val selectedApk = channelApk[selectedChannel]
     val selectedTag = selectedApk?.tag ?: if (selectedChannel == ApkChannel.STABLE) latestTag else null
     val selectedPublished = selectedApk?.publishedAt ?: if (selectedChannel == ApkChannel.STABLE) latestPublished else ""
+    val selectedChannelLoading = selectedChannel == ApkChannel.DEVELOPMENT && channelLoading
+    val selectedChannelError = if (selectedChannel == ApkChannel.DEVELOPMENT && !channelLoading && selectedApk == null) channelError else null
     var checking by remember { mutableStateOf(false) }
     /** 本机那一份的版本说法；null = 本机没装（或不知道装的是谁）。 */
     val mine = localInstalled?.let { versionText(it.versionName, it.versionCode) }
@@ -2440,6 +2454,8 @@ private fun RecommendApkBox(
         else -> "v$selectedTag · $updatedLabel"
     }
     val bannerTitle = when {
+        selectedChannelLoading -> stringResource(Res.string.recommend_apk_looking)
+        selectedChannelError != null -> selectedChannelError
         localInstalled != null && selectedTag != null -> when (hasUpdate) {
             // newerThan() 的 true 表示远端有更新，false 才是本机已经跟上。
             true -> stringResource(Res.string.recommend_apk_update_to, selectedTag)
@@ -2464,6 +2480,8 @@ private fun RecommendApkBox(
     }
     /** 副标题第一段：本机装着时把「vX · 更新于 …」整句摆出来；没装时标题已经写了 vX，只留日期。 */
     val latestSubLine = when {
+        selectedChannelLoading -> stringResource(Res.string.recommend_apk_looking)
+        selectedChannelError != null -> selectedChannelError
         selectedTag == null -> stringResource(Res.string.recommend_apk_check_hint)
         localInstalled == null -> updatedLabel.ifBlank { stringResource(Res.string.recommend_apk_check_hint) }
         else -> latestLine
@@ -2504,6 +2522,8 @@ private fun RecommendApkBox(
     var versionMenuOpen by remember(entry.url) { mutableStateOf(false) }
     val stableSelected = selectedChannel == ApkChannel.STABLE
     val selectedActionLabel = when {
+        selectedChannelLoading -> stringResource(Res.string.recommend_apk_looking)
+        selectedChannelError != null -> stringResource(Res.string.recommend_apk_download_short)
         !stableSelected -> stringResource(Res.string.recommend_apk_download_dev) +
             selectedTag?.let { " $it" }.orEmpty()
         openInstead -> stringResource(Res.string.recommend_apk_open)
@@ -2521,10 +2541,10 @@ private fun RecommendApkBox(
             onCheck = checkLatestUpdate,
         )
 
-        // 参考图比例：下载主按钮约六成宽，版本选择约四成宽，二者使用大圆角胶囊。
+        // 紧凑的下载与版本通道操作。
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Button(
@@ -2532,13 +2552,15 @@ private fun RecommendApkBox(
                     if (stableSelected && openInstead) {
                         val pkg = localInstalled?.packageName
                         if (pkg != null && !platform.launchApp(pkg)) platform.showMessage(openFailedLabel)
+                    } else if (selectedChannelError != null) {
+                        channelRetry++
                     } else {
                         quickDownload(selectedChannel)
                     }
                 },
-                enabled = !busy,
-                modifier = Modifier.weight(1.55f).height(56.dp),
-                shape = RoundedCornerShape(28.dp),
+                enabled = !busy && !selectedChannelLoading,
+                modifier = Modifier.weight(1.25f).height(42.dp),
+                shape = RoundedCornerShape(12.dp),
                 colors = androidx.compose.material3.ButtonDefaults.buttonColors(
                     containerColor = scheme.primary,
                     contentColor = scheme.onPrimary,
@@ -2548,25 +2570,25 @@ private fun RecommendApkBox(
                 Icon(
                     imageVector = Icons.Default.Download,
                     contentDescription = null,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(17.dp),
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = selectedActionLabel,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
 
-            Box(modifier = Modifier.weight(1f).height(56.dp)) {
+            Box(modifier = Modifier.weight(1f).height(42.dp)) {
                 Surface(
                     modifier = Modifier
                         .fillMaxSize()
-                        .clip(RoundedCornerShape(28.dp))
+                        .clip(RoundedCornerShape(12.dp))
                         .clickable(enabled = !busy) { versionMenuOpen = true },
-                    shape = RoundedCornerShape(28.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = if (versionMenuOpen) scheme.primary else scheme.secondaryContainer,
                 ) {
                     Row(
@@ -2578,9 +2600,9 @@ private fun RecommendApkBox(
                             text = stringResource(
                                 if (stableSelected) Res.string.recommend_apk_channel_stable
                                 else Res.string.recommend_apk_channel_dev,
-                            ),
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            ) + selectedTag?.let { " $it" }.orEmpty(),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
                             color = if (versionMenuOpen) scheme.onPrimary else scheme.onSecondaryContainer,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
