@@ -210,6 +210,21 @@ const EFFECTIVE_COMMENT_LIKES = `effective_comment_likes(comment_id, voter, crea
      )
   )`;
 
+/** 方案认同的「有效票」：本地 plan_votes 覆盖快照同键（本地取消 active=0 也压住快照），
+ *  其余来自 Supabase 的快照行让旧客户端写的票也能进 inbox。 */
+const EFFECTIVE_PLAN_VOTES = `effective_plan_votes(plan_id, voter, created_at) AS (
+    SELECT s.plan_id, s.voter, s.created_at
+      FROM plan_votes_snapshot s
+     WHERE NOT EXISTS (
+       SELECT 1 FROM plan_votes v
+        WHERE v.plan_id = s.plan_id AND v.voter = s.voter
+     )
+    UNION ALL
+    SELECT v.plan_id, v.voter, v.created_at
+      FROM plan_votes v
+     WHERE v.active = 1
+  )`;
+
 /** 我传的方案：本地提交在 `plans`，上游投影在 `plans_snapshot`，统一走 `plans_visible`（滤墓碑）。 */
 const MYPLAN = `myplan(id, title, note) AS (
     SELECT id, max(title) AS title, max(note) AS note
@@ -336,19 +351,19 @@ export const INBOX_SQL = Object.freeze({
      ORDER BY f.last_at DESC, ${numericKey("f.src_id")} DESC
      LIMIT ? OFFSET ?`,
 
-  plan_heart: `WITH ${CTX_PAGE}, ${MYPLAN},
+  plan_heart: `WITH ${CTX_PAGE}, ${MYPLAN}, ${EFFECTIVE_PLAN_VOTES},
     folded AS (
       SELECT v.plan_id AS src_id, count(*) AS likes, max(v.created_at) AS last_at
-        FROM myplan p CROSS JOIN plan_votes v
-       WHERE v.plan_id = p.id AND v.active = 1 AND v.voter <> (SELECT who FROM ctx)
+        FROM myplan p CROSS JOIN effective_plan_votes v
+       WHERE v.plan_id = p.id AND v.voter <> (SELECT who FROM ctx)
        GROUP BY v.plan_id
     )
     /* inbox-kind:plan_heart */
     SELECT f.src_id AS src_id, 'plan' AS kind, f.src_id AS target,
            substr(coalesce(p.note, ''), 1, 200) AS body, '' AS parent_body,
            f.last_at AS created_at,
-           (SELECT v2.voter FROM plan_votes v2
-             WHERE v2.plan_id = f.src_id AND v2.active = 1 AND v2.voter <> (SELECT who FROM ctx)
+           (SELECT v2.voter FROM effective_plan_votes v2
+             WHERE v2.plan_id = f.src_id AND v2.voter <> (SELECT who FROM ctx)
              ORDER BY v2.created_at DESC LIMIT 1) AS actor,
            '' AS author_name, coalesce(p.title, '') AS title,
            f.likes AS likes
@@ -395,7 +410,7 @@ export function pageParams({ who, name = "", cursor = null, limit = DEFAULT_LIMI
  * 为什么一条：六类共用 `mine` / `myplan` / `mypost` 三个 CTE，拆成六次就要把这三份 WHERE
  * 各跑一遍；红点是每次进消息中心都要算的东西，不该是六趟。
  */
-export const SUMMARY_SQL = `WITH ${CTX_SUMMARY}, ${MINE}, ${MYPLAN}, ${MYPOST}, ${EFFECTIVE_COMMENT_LIKES},
+export const SUMMARY_SQL = `WITH ${CTX_SUMMARY}, ${MINE}, ${MYPLAN}, ${MYPOST}, ${EFFECTIVE_COMMENT_LIKES}, ${EFFECTIVE_PLAN_VOTES},
   c_reply AS (
     SELECT coalesce(sum(CASE WHEN k.created_at > coalesce((SELECT cur_reply FROM ctx), '') THEN 1 ELSE 0 END), 0) AS unread,
            count(*) AS total, ${NEWEST_KEY("k")} AS newest
@@ -418,8 +433,8 @@ export const SUMMARY_SQL = `WITH ${CTX_SUMMARY}, ${MINE}, ${MYPLAN}, ${MYPOST}, 
     SELECT coalesce(sum(CASE WHEN g.last_at > coalesce((SELECT cur_plan_heart FROM ctx), '') THEN 1 ELSE 0 END), 0) AS unread,
            count(*) AS total
       FROM (SELECT v.plan_id AS src_id, max(v.created_at) AS last_at
-              FROM myplan p CROSS JOIN plan_votes v
-             WHERE v.plan_id = p.id AND v.active = 1 AND v.voter <> (SELECT who FROM ctx)
+              FROM myplan p CROSS JOIN effective_plan_votes v
+             WHERE v.plan_id = p.id AND v.voter <> (SELECT who FROM ctx)
              GROUP BY v.plan_id) AS g
   ),
   c_post_reply AS (

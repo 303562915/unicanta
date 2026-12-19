@@ -35,7 +35,6 @@ function tables() {
     likesSnapshot: [
       { commentId: "9001", voter: OTHER, createdAt: stamp(19) },
     ],
-    likesSnapshot: [{ commentId: "9001", voter: OTHER, createdAt: stamp(19) }],
     hiddenLikes: new Set(),
     likes: [
       { commentId: "9001", voter: OTHER, createdAt: stamp(20) },
@@ -55,6 +54,7 @@ function tables() {
       { planId: "56", voter: OTHER, createdAt: stamp(33) },
       { planId: "57", voter: OTHER, createdAt: stamp(34) },
     ],
+    votesSnapshot: [],
     posts: [{ id: "66", authorId: ME, title: "我的本地帖" }],
     postsSnapshot: [{ id: "67", authorId: ME, title: "我的上游帖" }],
     postComments: [
@@ -196,8 +196,14 @@ function commentHeartRows(t) {
 
 function planHeartRows(t) {
   const plans = minePlans(t);
+  const effective = new Map();
+  for (const vote of t.votesSnapshot ?? []) {
+    effective.set(`${vote.planId}\u0000${vote.voter}`, vote);
+  }
+  // Local rows override the snapshot for the same voter key (including an inactive row).
+  for (const vote of t.votes) effective.set(`${vote.planId}\u0000${vote.voter}`, vote);
   const folded = new Map();
-  for (const vote of t.votes) {
+  for (const vote of effective.values()) {
     if (!plans.has(vote.planId) || vote.voter === ME) continue;
     if (vote.active === 0 || vote.active === false) continue;
     const entry = folded.get(vote.planId) ?? { likes: 0, lastAt: "", actor: "" };
@@ -463,6 +469,28 @@ describe("inbox read over D1 tables", () => {
     expect(body[1]).toMatchObject({ kind: "plan", target: "55", ref: 55, body: "本地方案的说明", title: "本地方案" });
   });
 
+  it("shows Supabase-era plan votes from the snapshot and lets local rows override them", async () => {
+    const db = await setup();
+    db.t.votesSnapshot = [
+      { planId: "55", voter: "10004", createdAt: stamp(70) },
+      { planId: "56", voter: OTHER, createdAt: stamp(71) },
+    ];
+    const { body } = await call(db, "/api/v1/inbox?kind=plan_heart");
+    // 55: two local voters + one snapshot-only voter; 56: the local active row keeps its own time.
+    expect(body.map((row) => [row.src_id, row.likes, row.created_at, row.actor])).toEqual([
+      [55, 3, stamp(70), "10004"],
+      [56, 1, stamp(33), OTHER],
+    ]);
+    const summary = await call(db, "/api/v1/inbox-summary");
+    expect(summary.body.plan_hearts).toBe(2);
+
+    // A local unvote (active=0) suppresses the snapshot vote for the same key.
+    db.t.votes = db.t.votes.map((vote) =>
+      vote.planId === "56" && vote.voter === OTHER ? { ...vote, active: 0 } : vote);
+    const afterUnlike = await call(db, "/api/v1/inbox?kind=plan_heart");
+    expect(afterUnlike.body.map((row) => row.src_id)).toEqual([55]);
+  });
+
   it("puts the post sources behind an explicit kind", async () => {
     const db = await setup();
     const byDefault = await call(db, "/api/v1/inbox");
@@ -516,6 +544,19 @@ describe("inbox read over D1 tables", () => {
     // 默认四类一共 2 + 3 + 2 + 2 = 9 行，翻完要不重不漏。
     expect(ids).toHaveLength(9);
     expect(seen.map((row) => row.created_at)).toEqual([...seen.map((row) => row.created_at)].sort().reverse());
+  });
+
+  it("answers the meta=1 envelope the latest client sends", async () => {
+    const db = await setup();
+    const page = await call(db, "/api/v1/inbox?kind=reply,plan_comment,comment_heart,plan_heart&per_source=8&offset=0&meta=1");
+    expect(page.status).toBe(200);
+    expect(Array.isArray(page.body.items)).toBe(true);
+    expect(page.body.items.length).toBeGreaterThan(0);
+    expect(Object.keys(page.body.source_counts).sort()).toEqual(
+      ["comment_heart", "plan_comment", "plan_heart", "reply"],
+    );
+    expect(typeof page.body.has_more).toBe("boolean");
+    expect((await call(db, "/api/v1/inbox?meta=yes")).status).toBe(400);
   });
 
   it("pages per source like inbox_page(p_per_source, p_offset)", async () => {
