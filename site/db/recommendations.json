@@ -450,7 +450,7 @@
   "url": "https://github.com/303562915/v3ray"
  },
  {
-  "agrees": 36,
+  "agrees": 37,
   "applied": false,
   "author": "开发者",
   "author_id": "10003",
@@ -510,6 +510,21 @@
   "url": "https://github.com/zzyoxml/md3Music"
  },
  {
+  "agrees": 32,
+  "applied": false,
+  "author": "开发者",
+  "author_id": "official",
+  "category": "dev",
+  "created_at": "2026-11-23T12:33:40.366141Z",
+  "disagrees": 3,
+  "icon": "https://303562915.github.io/unicanta/icons/revanced-manager.png",
+  "id": 17,
+  "license": "GPL-3.0",
+  "name": "ReVanced Manager",
+  "summary": "给常用应用打补丁去广告、加后台播放，自己打自己装。",
+  "url": "https://github.com/ReVanced/revanced-manager"
+ },
+ {
   "agrees": 31,
   "applied": false,
   "author": "开发者",
@@ -523,21 +538,6 @@
   "name": "Obtainium",
   "summary": "直接从 GitHub Release 安装和更新应用，绕开应用商店。",
   "url": "https://github.com/ImranR98/Obtainium"
- },
- {
-  "agrees": 31,
-  "applied": false,
-  "author": "开发者",
-  "author_id": "official",
-  "category": "dev",
-  "created_at": "2026-11-23T12:33:40.366141Z",
-  "disagrees": 3,
-  "icon": "https://303562915.github.io/unicanta/icons/revanced-manager.png",
-  "id": 17,
-  "license": "GPL-3.0",
-  "name": "ReVanced Manager",
-  "summary": "给常用应用打补丁去广告、加后台播放，自己打自己装。",
-  "url": "https://github.com/ReVanced/revanced-manager"
  },
  {
   "agrees": 29,
@@ -630,7 +630,7 @@
   "url": "https://github.com/Cyletix/CyIME"
  },
  {
-  "agrees": 14,
+  "agrees": 15,
   "applied": false,
   "author": "kk",
   "author_id": "14458",
@@ -900,7 +900,7 @@
   "url": "https://github.com/henry-97/MineApp"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": false,
   "author": "nebula",
   "author_id": "20858",
