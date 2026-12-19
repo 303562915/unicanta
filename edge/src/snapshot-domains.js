@@ -462,8 +462,6 @@ export const DOMAINS = [
       select l.comment_id::text as comment_id, l.voter::text as voter,
              ${utc("l.created_at")} as created_at
         from public.comment_likes l
-        join public.community_comments c on c.id = l.comment_id
-       where c.deleted_at is null
        order by l.comment_id, l.voter`,
     map: (r) => ({
       comment_id: text(r.comment_id),
