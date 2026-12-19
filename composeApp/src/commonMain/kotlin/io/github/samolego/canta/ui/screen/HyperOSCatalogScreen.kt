@@ -64,6 +64,16 @@ import io.github.samolego.canta.data.community.HyperOSEmailSubscription
 import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.data.community.hyperOSDeviceImageUrl
 import io.github.samolego.canta.ui.component.AvatarLoader
+import io.github.samolego.canta.ui.component.BottomBarItem
+import io.github.samolego.canta.ui.component.CollapsingBottomBar
+import io.github.samolego.canta.ui.component.FloatingPillBar
+import io.github.samolego.canta.ui.component.dockScroll
+import io.github.samolego.canta.ui.component.rememberDockVisibility
+import io.github.samolego.canta.ui.fl.FlGlass
+import io.github.samolego.canta.ui.fl.FlGlyphs
+import io.github.samolego.canta.ui.fl.FlNavBarStyle
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.hyperos_device_k100
 import io.github.samolego.canta.generated.resources.hyperos_device_k100pro
@@ -98,6 +108,9 @@ fun HyperOSCatalogScreen(
     repository: PlanRepository,
     onNavigateBack: () -> Unit,
     key: Any? = null,
+    dockedNavBar: Boolean = false,
+    liquidGlass: Int = 0,
+    lensSeeThrough: Boolean = true,
 ) {
     var tab by remember { mutableIntStateOf(0) }
     var releaseType by remember { mutableStateOf("全部") }
@@ -173,8 +186,12 @@ fun HyperOSCatalogScreen(
         }.sortedBy { it.deviceName }
     }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+    val dockBackdrop = rememberLayerBackdrop()
+    val (dock, dockScroll) = rememberDockVisibility()
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize().layerBackdrop(dockBackdrop).dockScroll(dockScroll),
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
         topBar = {
             ScreenTopBar(
                 onNavigateBack = onNavigateBack,
@@ -185,38 +202,6 @@ fun HyperOSCatalogScreen(
                     }
                 },
             )
-        },
-        bottomBar = {
-            Row(
-                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(vertical = 10.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                BottomDestinations.forEachIndexed { index, label ->
-                    val selected = (index == 0 && pageMode == "内容" && tab == HYPEROS_UPDATES_TAB) || (index == 1 && pageMode == "机型") || (index == 2 && pageMode == "订阅")
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent)
-                            .clickable {
-                                when (index) {
-                                    0 -> { pageMode = "内容"; tab = HYPEROS_UPDATES_TAB }
-                                    1 -> pageMode = "机型"
-                                    else -> pageMode = "订阅"
-                                }
-                            }
-                            .padding(horizontal = 18.dp, vertical = 7.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            label,
-                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.titleSmall,
-                        )
-                    }
-                }
-            }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
@@ -263,6 +248,30 @@ fun HyperOSCatalogScreen(
                     onOpenReleaseDetail = { selectedRelease = it },
                 )
             }
+        }
+        }
+        CollapsingBottomBar(
+            visible = if (dockedNavBar) true else dock.visible,
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            FloatingPillBar(
+                items = listOf(
+                    BottomBarItem("updates", FlGlyphs.requests, BottomDestinations[0], pageMode == "内容"),
+                    BottomBarItem("devices", FlGlyphs.display, BottomDestinations[1], pageMode == "机型"),
+                    BottomBarItem("subscribe", FlGlyphs.send, BottomDestinations[2], pageMode == "订阅"),
+                ),
+                onSelect = { key ->
+                    when (key) {
+                        "updates" -> { pageMode = "内容"; tab = HYPEROS_UPDATES_TAB }
+                        "devices" -> pageMode = "机型"
+                        else -> pageMode = "订阅"
+                    }
+                },
+                style = if (dockedNavBar) FlNavBarStyle.Docked else FlNavBarStyle.Floating,
+                glass = FlGlass.ofStored(liquidGlass),
+                lensSeeThrough = lensSeeThrough,
+                backdrop = dockBackdrop,
+            )
         }
     }
 }
@@ -331,7 +340,7 @@ private fun DeviceCatalog(
         } else if (devices.isEmpty()) {
             EmptyCatalogMessage("该品牌暂无机型数据")
         } else {
-            LazyColumn(modifier = Modifier.fillMaxSize()) {
+            LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
                 items(devices, key = { "device-${it.codename}" }) { device ->
                     val latest = latestReleaseByCodename[device.codename]
                     DeviceRow(device = device, latestRelease = latest, repository = repository, onOpenDetail = { onOpenDetail(device) })
@@ -380,7 +389,7 @@ private fun HyperOSDeviceDetail(
             Text("‹", Modifier.clickable(onClick = onBack).padding(horizontal = 8.dp), style = MaterialTheme.typography.headlineMedium)
             Text("机型详情", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
         }
-        LazyColumn(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
             item {
                 Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primary).padding(20.dp), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
                     DeviceArtwork(device, repository, width = 96.dp, height = 128.dp)
@@ -423,7 +432,7 @@ private fun HyperOSReleaseDetail(release: HyperOSRelease, onBack: () -> Unit) {
             Text("‹", Modifier.clickable(onClick = onBack).padding(horizontal = 8.dp), style = MaterialTheme.typography.headlineMedium)
             Text("版本详情", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
         }
-        LazyColumn(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
             item {
                 Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primary).padding(22.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(release.updateVersion, style = MaterialTheme.typography.headlineSmall, color = Color.White)
@@ -521,7 +530,7 @@ private fun HyperOSEmailBindingPanel(
         value.contains("@") && value.substringAfter("@").contains(".")
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 116.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text("邮箱更新提醒", style = MaterialTheme.typography.headlineSmall)
@@ -623,7 +632,11 @@ private fun deviceSeries(device: HyperOSDevice): String {
 @Composable
 private fun ReleaseList(releases: List<HyperOSRelease>, loading: Boolean, onOpenDetail: (HyperOSRelease) -> Unit = {}) {
     if (releases.isEmpty()) EmptyCatalogState(loading)
-    else LazyColumn(modifier = Modifier.fillMaxSize(), state = rememberLazyListState()) {
+    else LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        state = rememberLazyListState(),
+        contentPadding = PaddingValues(bottom = 96.dp),
+    ) {
         items(releases, key = { it.id }) { release -> ReleaseRow(release, onOpenDetail = { onOpenDetail(release) }) }
     }
 }
@@ -635,7 +648,7 @@ private fun ReleaseTimeline(releases: List<HyperOSRelease>, loading: Boolean, on
         return
     }
     val grouped = releases.groupBy { it.releaseDate.ifBlank { "日期未知" } }.toSortedMap(compareByDescending { it })
-    LazyColumn(modifier = Modifier.fillMaxSize()) {
+    LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
         grouped.forEach { (date, rows) ->
             item(key = "date-$date") {
                 Text(date, Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), style = MaterialTheme.typography.titleMedium)

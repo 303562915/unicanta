@@ -1754,6 +1754,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onDeleteSharedPlan = { id -> sharedPlanStore.delete(id) },
                     onCreateSharedPlan = { navController.navigate(Screen.SharedPlanCreate.route) },
                     onSharePlan = { plan -> platform.openUrl("https://303562915.github.io/unicanta/#share/${plan.id}") },
+                    dockedNavBar = dockedNavBar,
+                    liquidGlass = liquidGlass,
+                    lensSeeThrough = lensSeeThrough,
                 )
             }
             backPreviewComposable(route = Screen.SharedPlanCreate.route) {
@@ -2114,6 +2117,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                         }
                     },
                     setupGate = setupGate,
+                    dockedNavBar = dockedNavBar,
+                    liquidGlass = liquidGlass,
+                    lensSeeThrough = lensSeeThrough,
                 )
             }
             backPreviewComposable(route = Screen.Posts.route) {
@@ -2352,6 +2358,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     setupGate = setupGate,
                     // 从设置页那一行进来的二级页：顶栏要能回去。
                     onNavigateBack = { navController.navigateUp() },
+                    dockedNavBar = dockedNavBar,
+                    liquidGlass = liquidGlass,
+                    lensSeeThrough = lensSeeThrough,
                 )
             }
             backPreviewComposable(route = Screen.Logs.route) {
@@ -2552,6 +2561,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     store = hyperOSCatalogStore,
                     repository = communityRepository,
                     onNavigateBack = { navController.navigateUp() },
+                    dockedNavBar = dockedNavBar,
+                    liquidGlass = liquidGlass,
+                    lensSeeThrough = lensSeeThrough,
                 )
             }
             backPreviewComposable(route = Screen.BatteryHealth.route) {

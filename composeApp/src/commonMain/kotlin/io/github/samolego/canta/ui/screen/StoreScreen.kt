@@ -57,7 +57,11 @@ import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
 import io.github.samolego.canta.ui.component.dockScroll
 import io.github.samolego.canta.ui.component.rememberDockVisibility
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import io.github.samolego.canta.ui.fl.FlGlass
 import io.github.samolego.canta.ui.fl.FlGlyphs
+import io.github.samolego.canta.ui.fl.FlNavBarStyle
 import io.github.samolego.canta.ui.fl.FlSegment
 import io.github.samolego.canta.ui.fl.FlSegmentedControl
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
@@ -194,6 +198,9 @@ internal fun StoreScreen(
      * 否则进来之后只能靠系统返回键出去。
      */
     onNavigateBack: (() -> Unit)? = null,
+    dockedNavBar: Boolean = false,
+    liquidGlass: Int = 0,
+    lensSeeThrough: Boolean = true,
 ) {
     val scope = rememberCoroutineScope()
     val who = remember(authorId, author) { authorId.ifEmpty { author } }
@@ -202,6 +209,7 @@ internal fun StoreScreen(
     ScrollToTopEffect(listState)
     // 底部胶囊栏随滚动收起/展开：往下滑藏起来，往上滑出来（与主底栏同一套）。
     val (dock, dockScroll) = rememberDockVisibility()
+    val dockBackdrop = rememberLayerBackdrop()
 
     // 钱包只有一份，而且只从边缘那一趟来（`CdkStore.account()`）：余额、签到状态、奖励值都读它。
     // 以前这三处各走各的（`pointsAccount` / `pointShelf` / `points_check_in` 都是 Supabase 那条整体
@@ -365,7 +373,7 @@ internal fun StoreScreen(
         // 会让"点进来"先空白转一圈、数据回来才出现，读起来像页面加载了两遍。
         Box(modifier = modifier.fillMaxSize().padding(padding).dockScroll(dockScroll)) {
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().layerBackdrop(dockBackdrop),
                 state = listState,
                 contentPadding = PaddingValues(bottom = 96.dp),
             ) {
@@ -522,7 +530,7 @@ internal fun StoreScreen(
             }
 
             CollapsingBottomBar(
-                visible = dock.visible,
+                visible = if (dockedNavBar) true else dock.visible,
                 modifier = Modifier.align(Alignment.BottomCenter),
             ) {
                 FloatingPillBar(
@@ -534,6 +542,10 @@ internal fun StoreScreen(
                     onSelect = { key -> tab = when (key) { "redeemed" -> 1; "mine" -> 2; else -> 0 } },
                     // 双击当前这一格 → 回顶部（与主底栏同一套手势）。
                     onReselect = { scope.launch { listState.scrollToItem(0) } },
+                    style = if (dockedNavBar) FlNavBarStyle.Docked else FlNavBarStyle.Floating,
+                    glass = FlGlass.ofStored(liquidGlass),
+                    lensSeeThrough = lensSeeThrough,
+                    backdrop = dockBackdrop,
                 )
             }
         }

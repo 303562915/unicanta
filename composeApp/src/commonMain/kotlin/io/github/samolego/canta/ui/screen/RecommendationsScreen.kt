@@ -201,9 +201,13 @@ import io.github.samolego.canta.ui.component.rememberOpenedFresh
 import io.github.samolego.canta.ui.component.rememberRememberedListState
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.ScrollToTopEffect
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import io.github.samolego.canta.ui.fl.colorOf
+import io.github.samolego.canta.ui.fl.FlGlass
 import io.github.samolego.canta.ui.fl.FlGlyphIcon
 import io.github.samolego.canta.ui.fl.FlGlyphs
+import io.github.samolego.canta.ui.fl.FlNavBarStyle
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.util.IdentitySetup
 import kotlinx.coroutines.launch
@@ -383,6 +387,9 @@ fun RecommendationsScreen(
     /** 新建一份推荐分享集。 */
     onCreateSharedPlan: () -> Unit = {},
     onSharePlan: (SharedPlan) -> Unit = {},
+    dockedNavBar: Boolean = false,
+    liquidGlass: Int = 0,
+    lensSeeThrough: Boolean = true,
 ) {
     val scope = rememberCoroutineScope()
     // 下面这些提示在协程 / 回调里赋值，那里读不了 stringResource，先在这里取好。
@@ -649,6 +656,7 @@ fun RecommendationsScreen(
     val myShareTabLabel = stringResource(Res.string.share_tab_my_sets)
 
     val (dock, dockScroll) = rememberDockVisibility()
+    val dockBackdrop = rememberLayerBackdrop()
     LaunchedEffect(tab) { dock.show() }
 
     Scaffold(
@@ -765,7 +773,7 @@ fun RecommendationsScreen(
         ) {
             HorizontalPager(
                 state = tabs,
-                modifier = Modifier.fillMaxSize().nestedScroll(headerScroll),
+                modifier = Modifier.fillMaxSize().layerBackdrop(dockBackdrop).nestedScroll(headerScroll),
             ) { shown ->
             if (shown == TAB_VOTE) {
                 // 已上榜的从投票队列里移走：票已经够了、决定已经下了，再在这里列一次只是在请人
@@ -911,7 +919,7 @@ fun RecommendationsScreen(
             }
 
             CollapsingBottomBar(
-                visible = dock.visible,
+                visible = if (dockedNavBar) true else dock.visible,
                 modifier = Modifier.align(Alignment.BottomCenter),
             ) {
                 FloatingPillBar(
@@ -930,6 +938,10 @@ fun RecommendationsScreen(
                         }
                     },
                     onReselect = {},
+                    style = if (dockedNavBar) FlNavBarStyle.Docked else FlNavBarStyle.Floating,
+                    glass = FlGlass.ofStored(liquidGlass),
+                    lensSeeThrough = lensSeeThrough,
+                    backdrop = dockBackdrop,
                 )
             }
         }
