@@ -42,6 +42,7 @@ const GROUP_FUNCTIONS = new Set([
   "group_set_avatar",
   "group_set_allow_image",
   "conversation_leave",
+  "conversation_hide",
   "group_invite_create",
   "group_invite_join",
   "chat_purge_images",
@@ -449,6 +450,8 @@ export async function groupChatPayload(payload, env, me, ip = "") {
   }
 
   if (fn === "conversation_leave") return conversationLeave(env, me, payload);
+  // 原文 `conversation_hide` 与 `conversation_leave` 函数体逐字相同：删掉自己那行成员，最后一人走了连会话一起删。
+  if (fn === "conversation_hide") return conversationLeave(env, me, payload);
   if (fn === "group_invite_create") return groupInviteCreate(env, me, payload);
   if (fn === "group_invite_join") return groupInviteJoin(env, me, payload);
 

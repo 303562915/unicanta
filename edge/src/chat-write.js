@@ -42,6 +42,8 @@ const MAX_TITLE_LENGTH = 120;
 const WRITE_FUNCTIONS = new Set([
   "message_send",
   "message_send_image",
+  "message_send_share",
+  "message_send_card",
   "message_forward",
   "message_delete",
   "message_hide",
@@ -226,6 +228,71 @@ async function messageSendImage(env, me, displayName, payload, now) {
     `INSERT INTO messages (id, conversation_id, sender, sender_name, body, created_at, removed, kind, mentions_json, reply_to)
      VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, 'image', '[]', NULL)`,
   ).bind(id, conversationId, me, displayName, raw.slice(0, MAX_IMAGE_PATH_LENGTH), at).run();
+
+  await touchAfterSend(env, conversationId, me, at);
+  return jsonResponse({ id, created_at: at }, 200);
+}
+
+// ---------------------------------------------------------------------------------------------
+// message_send_share / message_send_card —— 分享卡片与名片
+// ---------------------------------------------------------------------------------------------
+
+/** 原文 `k not in ('app','plan','recommend','deletion')` 直接 return null。 */
+const SHARE_KINDS = new Set(["app", "plan", "recommend", "deletion"]);
+
+async function messageSendShare(env, me, displayName, payload, now) {
+  const kind = String(payload.kind ?? "").trim().toLowerCase();
+  const target = String(payload.target ?? "").trim().slice(0, 400);
+  const conversationId = toId(payload.conversation);
+
+  // 别的值不是「再支持一种卡片」，是调用方写错了，直接拒绝而不是存个画不出来的东西。
+  if (!SHARE_KINDS.has(kind)) return jsonResponse(null, 200);
+
+  if (target === "" || conversationId === null) return refusal("分享目标为空", "target");
+  const member = await memberRow(env, conversationId, me);
+  if (!member) return refusal("你不在这个会话里", "conversation");
+
+  const body = JSON.stringify({
+    k: kind,
+    t: target,
+    n: String(payload.title ?? "").slice(0, 80),
+    d: String(payload.note ?? "").slice(0, 120),
+  });
+
+  const id = await allocateId(env, "next_message");
+  const at = canonicalUtc(now);
+  await env.DB.prepare(
+    `INSERT INTO messages (id, conversation_id, sender, sender_name, body, created_at, removed, kind, mentions_json, reply_to)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, 'share', '[]', NULL)`,
+  ).bind(id, conversationId, me, displayName, body, at).run();
+
+  await touchAfterSend(env, conversationId, me, at);
+  return jsonResponse({ id, created_at: at }, 200);
+}
+
+async function messageSendCard(env, me, displayName, payload, now) {
+  const target = String(payload.target ?? "").trim().slice(0, 40);
+  const conversationId = toId(payload.conversation);
+
+  if (target === "" || conversationId === null) return jsonResponse(null, 200);
+
+  // 名片上必须有个人。号码是公开的，谁都能写一串进来，那样这张卡点开只会是个空主页。
+  const person = await env.DB.prepare(
+    "SELECT display_name FROM identity_principal WHERE user_id = ?1 LIMIT 1",
+  ).bind(target).first();
+  if (!person) return jsonResponse(null, 200);
+  const who = String(person.display_name ?? "").trim() || target;
+
+  const member = await memberRow(env, conversationId, me);
+  if (!member) return refusal("你不在这个会话里", "conversation");
+
+  const body = JSON.stringify({ o: target, n: who.slice(0, 60) });
+  const id = await allocateId(env, "next_message");
+  const at = canonicalUtc(now);
+  await env.DB.prepare(
+    `INSERT INTO messages (id, conversation_id, sender, sender_name, body, created_at, removed, kind, mentions_json, reply_to)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, 'card', '[]', NULL)`,
+  ).bind(id, conversationId, me, displayName, body, at).run();
 
   await touchAfterSend(env, conversationId, me, at);
   return jsonResponse({ id, created_at: at }, 200);
@@ -444,6 +511,8 @@ export async function writeChatPayload(payload, env, me, displayName) {
   const now = Date.now();
   if (fn === "message_send") return messageSend(env, me, displayName, payload, now);
   if (fn === "message_send_image") return messageSendImage(env, me, displayName, payload, now);
+  if (fn === "message_send_share") return messageSendShare(env, me, displayName, payload, now);
+  if (fn === "message_send_card") return messageSendCard(env, me, displayName, payload, now);
   if (fn === "message_forward") return messageForward(env, me, displayName, payload, now);
   if (fn === "message_delete") return messageDelete(env, me, payload, now);
   if (fn === "message_hide") return messageHide(env, me, payload, now);
