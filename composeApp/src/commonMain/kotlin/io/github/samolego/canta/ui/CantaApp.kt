@@ -2122,11 +2122,13 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 var postsAuthor by remember { mutableStateOf("") }
                 var postsIdentity by remember { mutableStateOf("") }
                 var postsOwner by remember { mutableStateOf("") }
+                var postsIdentityReady by remember { mutableStateOf(false) }
                 LaunchedEffect(Unit) {
                     postsAuthor = DeviceIdentity.displayName(deps.settings)
                     val identity = DeviceIdentity.current(deps.settings)
                     postsOwner = identity.owner
                     postsIdentity = identity.owner.ifEmpty { identity.token }
+                    postsIdentityReady = true
                 }
                 PostsScreen(
                     platform = platform,
@@ -2139,6 +2141,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     positions = deps.postPositions,
                     author = postsAuthor,
                     authorId = postsIdentity,
+                    identityReady = postsIdentityReady,
                     // 「分享方案」那一格：先列自己传过的方案，一份都没有才把最近的一批端上来，
                     // 免得一个刚装上的人点开只看到"还没有可分享的方案"。
                     loadPlans = {
@@ -2168,17 +2171,20 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     // 那一页不挂底栏（它不在 BOTTOM_BAR_ROUTES 里）。读帖时底下那排 Tab
                     // 与这条帖子无关，fluxdo 的 TopicDetailPage 同样是独立全屏页。
                     onOpenThread = { post -> navController.navigate(Screen.PostDetail.of(post.id)) },
+                    onOpenPlan = { id -> navController.navigate(Screen.PlanDetail.routeFor(id)) },
                 )
             }
             backPreviewComposable(route = Screen.PostDrafts.route) {
                 var draftsAuthor by remember { mutableStateOf("") }
                 var draftsIdentity by remember { mutableStateOf("") }
                 var draftsOwner by remember { mutableStateOf("") }
+                var draftsIdentityReady by remember { mutableStateOf(false) }
                 LaunchedEffect(Unit) {
                     draftsAuthor = DeviceIdentity.displayName(deps.settings)
                     val identity = DeviceIdentity.current(deps.settings)
                     draftsOwner = identity.owner
                     draftsIdentity = identity.owner.ifEmpty { identity.token }
+                    draftsIdentityReady = true
                 }
                 PostsScreen(
                     platform = platform,
@@ -2189,6 +2195,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     positions = deps.postPositions,
                     author = draftsAuthor,
                     authorId = draftsIdentity,
+                    identityReady = draftsIdentityReady,
                     loadPlans = {
                         val mine = if (draftsOwner.isNotBlank()) communityRepository.plansByOwner(draftsOwner) else emptyList()
                         if (mine.isNotEmpty()) mine else communityRepository.plansAll(limit = 50).orEmpty()
@@ -2201,6 +2208,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onNavigateBack = { navController.popBackStack() },
                     onOpenCompose = { draft -> navController.navigate(Screen.PostEditor.routeFor(draft?.id.orEmpty())) },
                     onOpenDrafts = null,
+                    onOpenPlan = { id -> navController.navigate(Screen.PlanDetail.routeFor(id)) },
                 )
             }
             backPreviewComposable(route = Screen.PostEditor.route) { entry ->
@@ -2214,11 +2222,13 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 var editorAuthor by remember { mutableStateOf("") }
                 var editorIdentity by remember { mutableStateOf("") }
                 var editorOwner by remember { mutableStateOf("") }
+                var editorIdentityReady by remember { mutableStateOf(false) }
                 LaunchedEffect(Unit) {
                     editorAuthor = DeviceIdentity.displayName(deps.settings)
                     val identity = DeviceIdentity.current(deps.settings)
                     editorOwner = identity.owner
                     editorIdentity = identity.owner.ifEmpty { identity.token }
+                    editorIdentityReady = true
                 }
                 PostsScreen(
                     platform = platform,
@@ -2231,6 +2241,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     positions = deps.postPositions,
                     author = editorAuthor,
                     authorId = editorIdentity,
+                    identityReady = editorIdentityReady,
                     loadPlans = {
                         val mine = if (editorOwner.isNotBlank()) {
                             communityRepository.plansByOwner(editorOwner)
@@ -2246,6 +2257,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     openEditorOnEnter = true,
                     initialDraftId = editorDraftId,
                     onEditorClosed = { navController.popBackStack() },
+                    onOpenPlan = { id -> navController.navigate(Screen.PlanDetail.routeFor(id)) },
                 )
             }
             backPreviewComposable(route = Screen.PostDetail.route) { entry ->
@@ -2265,11 +2277,13 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 var detailAuthor by remember { mutableStateOf("") }
                 var detailIdentity by remember { mutableStateOf("") }
                 var detailOwner by remember { mutableStateOf("") }
+                var detailIdentityReady by remember { mutableStateOf(false) }
                 LaunchedEffect(detailPostId) {
                     detailAuthor = DeviceIdentity.displayName(deps.settings)
                     val identity = DeviceIdentity.current(deps.settings)
                     detailOwner = identity.owner
                     detailIdentity = identity.owner.ifEmpty { identity.token }
+                    detailIdentityReady = true
                 }
                 PostsScreen(
                     platform = platform,
@@ -2282,6 +2296,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     positions = deps.postPositions,
                     author = detailAuthor,
                     authorId = detailIdentity,
+                    identityReady = detailIdentityReady,
                     loadPlans = {
                         val mine = if (detailOwner.isNotBlank()) {
                             communityRepository.plansByOwner(detailOwner)
@@ -2300,7 +2315,8 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     // 相关帖子/别的帖子里点开另一条：在本页导航到新的详情，而不是页内切换，
                     // 否则人按返回会直接回到列表，中间那条帖子的位置就丢了。
                     onOpenThread = { post -> navController.navigate(Screen.PostDetail.of(post.id)) },
-                    onOpenCompose = { draft -> navController.navigate(Screen.PostEditor.routeFor(draft?.id.orEmpty())) }
+                    onOpenCompose = { draft -> navController.navigate(Screen.PostEditor.routeFor(draft?.id.orEmpty())) },
+                    onOpenPlan = { id -> navController.navigate(Screen.PlanDetail.routeFor(id)) },
                 )
             }
             backPreviewComposable(route = Screen.WeeklyRank.route) {

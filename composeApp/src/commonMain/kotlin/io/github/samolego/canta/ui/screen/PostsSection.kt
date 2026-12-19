@@ -169,6 +169,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 // `State` 用来接 `visibleFloorId`：那是 `derivedStateOf` 算出来的"当前视口楼层"，
 // 目录面板读它做高亮。
@@ -184,6 +185,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -1553,8 +1556,22 @@ internal fun PostsScreen(
      * 那一页不挂底栏。
      */
     onOpenThread: ((CommunityPost) -> Unit)? = null,
+    /** 帖子正文中的社区方案链接打开应用内详情。 */
+    onOpenPlan: ((Long) -> Unit)? = null,
+    /** 身份初始化完成后才读写草稿；防止署名短暂成为错误的草稿 owner。 */
+    identityReady: Boolean = authorId.isNotBlank(),
 ) {
     val scope = rememberCoroutineScope()
+    val defaultUriHandler = LocalUriHandler.current
+    val postUriHandler = remember(defaultUriHandler, onOpenPlan) {
+        object : UriHandler {
+            override fun openUri(uri: String) {
+                val planId = communityPlanIdFromShareUrl(uri)
+                if (planId != null && onOpenPlan != null) onOpenPlan(planId)
+                else defaultUriHandler.openUri(uri)
+            }
+        }
+    }
     val txtPostImageFailed = stringResource(Res.string.ct_image_upload_failed)
     val txtPostImageInserted = stringResource(Res.string.posts_editor_image_hint)
     /** 草稿挂在能认出来的身份上：身份码有了就用它，没有才退回署名。 */
@@ -1749,8 +1766,8 @@ internal fun PostsScreen(
             .collect { atTop -> if (atTop) headerOffset = 0f }
     }
     /** 正在编辑的那篇草稿的本地 id；空串表示没在编辑。 */
-    var editorId by remember { mutableStateOf("") }
-    var initialDraftRestored by remember { mutableStateOf(initialDraftId.isBlank()) }
+    var editorId by remember { mutableStateOf(initialDraftId) }
+    var initialDraftRestored by remember { mutableStateOf(!openEditorOnEnter) }
     /**
      * 正在**改**的那条已发布帖子的 id；0 表示这次是新建。
      *
@@ -1853,9 +1870,9 @@ internal fun PostsScreen(
     var tagInput by remember { mutableStateOf("") }
     /** 最后一次自动保存的时刻（epoch 毫秒）；0 表示这次还没存过。 */
     var savedAt by remember { mutableStateOf(0L) }
-    LaunchedEffect(openEditorOnEnter, initialDraftId, draftList, drafts, who) {
-        if (!openEditorOnEnter || initialDraftRestored || initialDraftId.isBlank()) return@LaunchedEffect
-        if (who.isBlank()) return@LaunchedEffect
+    LaunchedEffect(openEditorOnEnter, initialDraftId, draftList, drafts, who, identityReady) {
+        if (!openEditorOnEnter || initialDraftRestored) return@LaunchedEffect
+        if (!identityReady || who.isBlank()) return@LaunchedEffect
         draftList = drafts?.drafts(who).orEmpty()
         val draft = draftList.firstOrNull { it.id == initialDraftId }
         if (draft != null) {
@@ -1865,6 +1882,9 @@ internal fun PostsScreen(
             category = draft.category
             tags = draft.tags
             savedAt = draft.updatedAt
+        } else {
+            editorId = currentTimeMillis().toString()
+            savedAt = 0L
         }
         composing = true
         initialDraftRestored = true
@@ -2103,30 +2123,81 @@ internal fun PostsScreen(
      * 键里用 `body.text` 而不是 `body` 本身：`TextFieldValue` 每次**光标移动**都会变成新实例，
      * 直接进键就等于"点一下正文也重新计时并写一次盘"——手没动，草稿却被反复覆盖。
      */
-    LaunchedEffect(composing, editorId, editingPostId, title, body.text, category, tags, tagInput) {
+    LaunchedEffect(composing, editorId, editingPostId, title, body.text, category, tags, tagInput, who, identityReady) {
         if (!composing) return@LaunchedEffect
         // 改帖不存草稿：改的是线上那条，写盘只会留下一条"看起来像新帖、其实是旧内容"的草稿，
         // 下次点「草稿」进来还以为自己在起草一篇新的。
         if (editingPostId > 0L) return@LaunchedEffect
         val draftStore = drafts ?: return@LaunchedEffect
         val id = editorId
-        if (id.isEmpty() || who.isEmpty()) return@LaunchedEffect
-        if (title.isBlank() && body.text.isBlank()) return@LaunchedEffect
+        if (id.isEmpty() || who.isEmpty() || !identityReady) return@LaunchedEffect
         delay(AUTOSAVE_DELAY_MS)
-        if (!composing || editorId != id) return@LaunchedEffect
-        val stamp = currentTimeMillis()
-        draftStore.save(
-            who,
-            PostDraft(
-                id = id,
-                title = title,
-                body = body.text,
-                category = category,
-                tags = tagsWithPending(tags, tagInput),
-                updatedAt = stamp,
-            ),
+        if (!composing || editorId != id || who.isEmpty() || !identityReady) return@LaunchedEffect
+        if (title.isBlank() && body.text.isBlank()) {
+            draftStore.delete(who, id)
+            savedAt = 0L
+        } else {
+            val stamp = currentTimeMillis()
+            draftStore.save(
+                who,
+                PostDraft(
+                    id = id,
+                    title = title,
+                    body = body.text,
+                    category = category,
+                    tags = tagsWithPending(tags, tagInput),
+                    updatedAt = stamp,
+                ),
+            )
+            savedAt = stamp
+        }
+        draftList = draftStore.drafts(who)
+    }
+    val pendingDraftOnDispose = if (
+        composing && editingPostId <= 0L && identityReady && editorId.isNotBlank() && who.isNotBlank() &&
+        (title.isNotBlank() || body.text.isNotBlank())
+    ) {
+        who to PostDraft(
+            id = editorId,
+            title = title,
+            body = body.text,
+            category = category,
+            tags = tagsWithPending(tags, tagInput),
+            updatedAt = currentTimeMillis(),
         )
-        savedAt = stamp
+    } else {
+        null
+    }
+    val latestDraftOnDispose = rememberUpdatedState(pendingDraftOnDispose)
+    DisposableEffect(drafts) {
+        onDispose {
+            latestDraftOnDispose.value?.let { (owner, draft) -> drafts?.save(owner, draft) }
+        }
+    }
+    // App enters background before the debounce fires: flush the active new-post draft now.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        if (!composing || editingPostId > 0L || editorId.isBlank() || who.isBlank() || !identityReady) {
+            return@LifecycleEventEffect
+        }
+        val draftStore = drafts ?: return@LifecycleEventEffect
+        if (title.isBlank() && body.text.isBlank()) {
+            draftStore.delete(who, editorId)
+            savedAt = 0L
+        } else {
+            val stamp = currentTimeMillis()
+            draftStore.save(
+                who,
+                PostDraft(
+                    id = editorId,
+                    title = title,
+                    body = body.text,
+                    category = category,
+                    tags = tagsWithPending(tags, tagInput),
+                    updatedAt = stamp,
+                ),
+            )
+            savedAt = stamp
+        }
         draftList = draftStore.drafts(who)
     }
 
@@ -2220,9 +2291,9 @@ internal fun PostsScreen(
         val draftStore = drafts
         val hasText = title.isNotBlank() || body.text.isNotBlank()
         if (!hasText) {
-            val existingDraft = draftStore?.drafts(who)?.any { it.id == editorId } == true
-            if (editorId.isNotBlank() && !existingDraft) draftStore?.delete(who, editorId)
+            if (editorId.isNotBlank()) draftStore?.delete(who, editorId)
             draftList = draftStore?.drafts(who).orEmpty()
+            savedAt = 0L
             composing = false
             editorId = ""
             // 独立那一页（`Screen.PostEditor`）存在的理由就是写；取消了就回去，
@@ -2772,6 +2843,7 @@ internal fun PostsScreen(
         derivedStateOf { threadListState.firstVisibleItemIndex > 0 }
     }
     Box(modifier = Modifier.fillMaxSize()) {
+    CompositionLocalProvider(LocalUriHandler provides postUriHandler) {
     Scaffold(
         containerColor = if (composing && openId <= 0L) MaterialTheme.colorScheme.surface else postsPageColor(),
         topBar = {
@@ -3399,6 +3471,7 @@ internal fun PostsScreen(
             onDismiss = { confirmTarget = null },
             onConfirm = { remove(target) },
         )
+    }
     }
 }
 
@@ -11736,6 +11809,17 @@ private data class CardChoice(
     val title: String,
     val subtitle: String,
     val url: String,
+)
+
+/** Resolve the legacy share URL used in community posts to its in-app plan id. */
+internal fun communityPlanIdFromShareUrl(uri: String): Long? {
+    val match = COMMUNITY_PLAN_SHARE_URL.matchEntire(uri) ?: return null
+    return match.groupValues[1].toLongOrNull()
+}
+
+private val COMMUNITY_PLAN_SHARE_URL = Regex(
+    "^https://303562915\\.github\\.io/unicanta/#share/([1-9][0-9]*)$",
+    RegexOption.IGNORE_CASE,
 )
 
 /** Captured image insertion location, tied to one compose editor session. */
