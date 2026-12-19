@@ -28,6 +28,17 @@ class HyperOSCatalogUiLogicTest {
         assertEquals(listOf("小米 18", "小米 18 Pro Max", "小米 18 Pro", "小米 18 Fold", "小米 17T Pro"), order)
     }
 
+    @Test
+    fun firmwareFileNamesBecomeOfficialDownloadLinks() {
+        assertEquals(
+            "https://bigota.d.miui.com/OS4.0.5.0.XOZCNXM/uke-ota_full-OS4.0.5.0.XOZCNXM-user-17.0-47f71185a5.zip",
+            hyperOSDownloadUrl("OS4.0.5.0.XOZCNXM", "uke-ota_full-OS4.0.5.0.XOZCNXM-user-17.0-47f71185a5.zip"),
+        )
+        assertEquals("https://example.test/fastboot.tgz", hyperOSDownloadUrl("OS4", "https://example.test/fastboot.tgz"))
+        assertEquals(null, hyperOSDownloadUrl("OS4", "  "))
+        assertEquals(null, hyperOSDownloadUrl("", "a.zip"))
+    }
+
     private fun device(name: String) = HyperOSDevice(
         codename = name.lowercase().replace(" ", "_"),
         deviceName = name,

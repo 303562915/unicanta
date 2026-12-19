@@ -87,6 +87,7 @@ import io.github.samolego.canta.data.community.ChatLiveBridge
 import io.github.samolego.canta.data.community.ChatUnread
 import io.github.samolego.canta.data.community.CommunityRpc
 import io.github.samolego.canta.data.community.HyperOSCatalogStore
+import io.github.samolego.canta.data.community.HyperOSReviewStore
 import io.github.samolego.canta.data.community.LevelFixRepository
 import io.github.samolego.canta.data.community.OfficialGroups
 import io.github.samolego.canta.data.community.PlanRepository
@@ -2533,10 +2534,17 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 )
             }
             backPreviewComposable(route = Screen.HyperOSCatalog.route) {
+                val hyperOSReviewStore = remember {
+                    HyperOSReviewStore(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) })
+                }
+                var hyperOSProfile by remember { mutableStateOf<DeviceProfile?>(null) }
+                LaunchedEffect(Unit) { hyperOSProfile = runCatching { handler.deviceProfile() }.getOrNull() }
                 HyperOSCatalogScreen(
                     store = hyperOSCatalogStore,
                     repository = communityRepository,
                     postStore = postStore,
+                    reviewStore = hyperOSReviewStore,
+                    profile = hyperOSProfile,
                     onOpenPost = { id -> navController.navigate(Screen.PostDetail.of(id)) },
                     onNavigateBack = { navController.navigateUp() },
                     dockedNavBar = dockedNavBar,

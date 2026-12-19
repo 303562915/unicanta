@@ -18,6 +18,8 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -45,6 +47,8 @@ import io.github.samolego.canta.generated.resources.hyperos_device_k90max
 import io.github.samolego.canta.generated.resources.hyperos_device_k90ultra
 import io.github.samolego.canta.ui.component.AvatarLoader
 import io.github.samolego.canta.ui.component.cachedAvatar
+import io.github.samolego.canta.ui.component.relativeStampText
+import io.github.samolego.canta.util.DeviceProfile
 import io.github.samolego.canta.ui.component.BottomBarItem
 import io.github.samolego.canta.ui.component.CollapsingBottomBar
 import io.github.samolego.canta.ui.component.FloatingPillBar
@@ -59,6 +63,7 @@ import io.github.samolego.canta.ui.fl.FlGlyphs
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 
@@ -84,12 +89,14 @@ fun HyperOSCatalogScreen(
     store: HyperOSCatalogStore,
     repository: PlanRepository,
     postStore: PostStore,
+    reviewStore: HyperOSReviewStore,
     onOpenPost: (Long) -> Unit,
     onNavigateBack: () -> Unit,
     key: Any? = null,
     dockedNavBar: Boolean = false,
     liquidGlass: Int = 0,
     lensSeeThrough: Boolean = true,
+    profile: DeviceProfile? = null,
 ) {
     var destination by remember { mutableIntStateOf(2) }
     var tab by remember { mutableIntStateOf(0) }
@@ -219,7 +226,7 @@ fun HyperOSCatalogScreen(
                     onFollowToggle = { toggleFollow(selectedDevice!!) }, onOpenRelease = { selectedRelease = it }, status = actionStatus,
                 )
                 selectedSchedule != null -> ReleaseList(releases.filter { scheduleKey(it) == selectedSchedule }, false, onOpenDetail = { selectedRelease = it })
-                destination == 0 -> HyperOSCommunity(postStore, true, onOpenPost)
+                destination == 0 -> HyperOSReviewsPanel(reviewStore, devices, releases, profile)
                 destination == 1 -> {
                     CatalogTabBar(CatalogTabsForUpdates, CatalogTabsForUpdates[tab], { tab = CatalogTabsForUpdates.indexOf(it) })
                     if (loadError && !loading) Text("部分数据加载失败，显示已缓存内容 · 点击右上角刷新", Modifier.padding(horizontal = 14.dp, vertical = 5.dp), fontSize = 11.sp, color = catalogMuted())
@@ -464,8 +471,11 @@ private fun HyperOSReleaseDetail(release: HyperOSRelease) {
                 Text("版本说明", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = catalogText())
                 Text(release.description.ifBlank { "源站未提供这条固件的更新日志。可查看源数据及固件包信息。" }, fontSize = 14.sp, lineHeight = 22.sp, color = catalogMuted())
                 release.devices.distinctBy { it.codename }.forEach { device ->
-                    if(device.recovery.isNotBlank()) DetailLine("Recovery", device.recovery)
-                    if(device.fastboot.isNotBlank()) DetailLine("Fastboot", device.fastboot)
+                    val deviceName = device.deviceName.ifBlank { device.codename }
+                    val recoveryUrl = hyperOSDownloadUrl(release.updateVersion, device.recovery)
+                    val fastbootUrl = hyperOSDownloadUrl(release.updateVersion, device.fastboot)
+                    DetailLine("卡刷包", recoveryUrl?.let { "$deviceName · ${device.recovery.trim()}" } ?: "$deviceName · 源站未提供", link = recoveryUrl)
+                    DetailLine("线刷包", fastbootUrl?.let { "$deviceName · ${device.fastboot.trim()}" } ?: "$deviceName · 源站未提供", link = fastbootUrl)
                 }
                 OutlinedButton(onClick = { uri.openUri(release.sourceUrl) }, shape = RoundedCornerShape(9.dp), modifier = Modifier.fillMaxWidth()) { Text("查看源数据", color = CatalogBlue) }
             }
@@ -474,11 +484,34 @@ private fun HyperOSReleaseDetail(release: HyperOSRelease) {
 }
 
 @Composable
-private fun DetailLine(title: String, value: String) {
+private fun DetailLine(title: String, value: String, link: String? = null) {
+    val uri = LocalUriHandler.current
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(title, fontSize = 13.sp, color = catalogMuted(), modifier = Modifier.width(66.dp))
-        Text(value.ifBlank { "未提供" }, fontSize = 13.sp, color = catalogText(), modifier = Modifier.weight(1f))
+        if (link != null) {
+            Text(
+                value,
+                fontSize = 13.sp,
+                color = CatalogBlue,
+                modifier = Modifier.weight(1f).clickable { uri.openUri(link) },
+            )
+        } else {
+            Text(value.ifBlank { "未提供" }, fontSize = 13.sp, color = catalogText(), modifier = Modifier.weight(1f))
+        }
     }
+}
+
+/**
+ * 小米官方 CDN 的固件地址：`https://bigota.d.miui.com/<版本号>/<文件名>`。
+ * 源站已经给完整链接时原样使用；文件名为空时返回 null（页面显示「源站未提供」）。
+ */
+internal fun hyperOSDownloadUrl(version: String, file: String): String? {
+    val name = file.trim()
+    if (name.isBlank()) return null
+    if (name.startsWith("http://", ignoreCase = true) || name.startsWith("https://", ignoreCase = true)) return name
+    val build = version.trim()
+    if (build.isBlank()) return null
+    return "https://bigota.d.miui.com/$build/$name"
 }
 
 @Composable
@@ -797,4 +830,232 @@ private fun HyperOSEmailBindingPanel(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+}
+
+private data class ReviewTarget(val key: String, val name: String, val subtitle: String = "")
+
+/**
+ * 澎湃更新「讨论」：按机型 / 系统版本看评价、写评价。
+ * 数据来自 `/api/v1/hyperos-reviews`（D1），不展示社区帖子。
+ */
+@Composable
+private fun HyperOSReviewsPanel(
+    store: HyperOSReviewStore,
+    devices: List<HyperOSDevice>,
+    releases: List<HyperOSRelease>,
+    profile: DeviceProfile?,
+) {
+    var kind by remember { mutableStateOf("机型评价") }
+    val type = if (kind == "系统评价") "system" else "device"
+    var summaries by remember { mutableStateOf<List<HyperOSReviewSummary>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var loadError by remember { mutableStateOf(false) }
+    var refreshKey by remember { mutableIntStateOf(0) }
+    var selectedKey by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(store, type, refreshKey) {
+        loading = true
+        loadError = false
+        val fetched = store.list(type)
+        if (fetched == null) loadError = true else summaries = fetched
+        loading = false
+    }
+
+    val byKey = remember(summaries) { summaries.associateBy { it.targetKey } }
+    val targets = remember(kind, devices, releases, byKey) {
+        if (type == "device") {
+            devices.map { ReviewTarget(it.codename, it.deviceName, it.brand) }
+        } else {
+            releases.filter { isHyperOSMainlandRelease(it.region, it.updateVersion) }
+                .distinctBy { it.updateVersion }
+                .map { ReviewTarget(it.updateVersion, it.updateVersion, it.title) }
+        }.sortedWith(compareByDescending<ReviewTarget> { byKey[it.key]?.count ?: 0 }.thenBy { it.name })
+    }
+    val selected = selectedKey?.let { key ->
+        targets.firstOrNull { it.key == key } ?: byKey[key]?.let { ReviewTarget(it.targetKey, it.targetName) }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        FilterRow(listOf("机型评价", "系统评价"), kind) { kind = it; selectedKey = null }
+        when {
+            selected != null -> HyperOSReviewDetail(
+                store = store,
+                target = selected,
+                type = type,
+                summary = byKey[selected.key],
+                profile = profile,
+                onBack = { selectedKey = null },
+                onChanged = { refreshKey++ },
+            )
+            loading && summaries.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = CatalogBlue)
+            }
+            targets.isEmpty() -> EmptyCatalogState(false)
+            else -> LazyColumn(
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (loadError) item {
+                    Text("评价加载失败，显示已缓存内容 · 点击右上角刷新", fontSize = 11.sp, color = catalogMuted())
+                }
+                items(targets, key = { it.key }) { target ->
+                    ReviewTargetRow(target, byKey[target.key]) { selectedKey = target.key }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReviewTargetRow(target: ReviewTarget, summary: HyperOSReviewSummary?, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(catalogSurface())
+            .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(target.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = catalogText(), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (target.subtitle.isNotBlank()) {
+                Text(target.subtitle, fontSize = 11.sp, color = catalogMuted(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (summary != null && summary.count > 0) {
+                Text("★ ${formatReviewRating(summary.rating)} · ${summary.count} 人评价", fontSize = 12.sp, color = CatalogBlue)
+            } else {
+                Text("暂无评价 · 点此写第一条", fontSize = 12.sp, color = catalogMuted())
+            }
+        }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = catalogMuted().copy(alpha = .6f), modifier = Modifier.size(18.dp))
+    }
+}
+
+@Composable
+private fun HyperOSReviewDetail(
+    store: HyperOSReviewStore,
+    target: ReviewTarget,
+    type: String,
+    summary: HyperOSReviewSummary?,
+    profile: DeviceProfile?,
+    onBack: () -> Unit,
+    onChanged: () -> Unit,
+) {
+    var rating by remember(target.key) { mutableStateOf(0) }
+    var body by remember(target.key) { mutableStateOf("") }
+    var submitting by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    val reviews = summary?.reviews.orEmpty()
+
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回评价列表", tint = catalogText(), modifier = Modifier.size(22.dp))
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(target.name, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = catalogText(), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        if (summary != null && summary.count > 0) "★ ${formatReviewRating(summary.rating)} · ${summary.count} 人评价" else "暂无评价",
+                        fontSize = 12.sp,
+                        color = catalogMuted(),
+                    )
+                }
+            }
+        }
+        item {
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(catalogSurface()).padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text("写评价", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = catalogText())
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    (1..5).forEach { star ->
+                        IconButton(onClick = { rating = star }, modifier = Modifier.size(40.dp)) {
+                            Icon(
+                                if (star <= rating) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                                contentDescription = "$star 星",
+                                tint = if (star <= rating) CatalogBlue else catalogMuted(),
+                                modifier = Modifier.size(28.dp),
+                            )
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = body,
+                    onValueChange = { if (it.length <= 500) body = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("说说这台手机 / 这个版本的实际体验…", fontSize = 13.sp) },
+                    minLines = 3,
+                    maxLines = 5,
+                    shape = RoundedCornerShape(10.dp),
+                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(status, Modifier.weight(1f), fontSize = 12.sp, color = catalogMuted())
+                    Button(
+                        onClick = {
+                            if (rating !in 1..5) {
+                                status = "请先选择星级"
+                            } else {
+                                submitting = true
+                                status = "正在发布…"
+                                scope.launch {
+                                    val ok = store.submit(
+                                        targetType = type,
+                                        targetKey = target.key,
+                                        targetName = target.name,
+                                        rating = rating,
+                                        body = body.trim(),
+                                        deviceModel = profile?.displayModel.orEmpty(),
+                                        systemName = profile?.systemLabel().orEmpty(),
+                                    )
+                                    submitting = false
+                                    if (ok) {
+                                        rating = 0
+                                        body = ""
+                                        status = "已发布，可在下方看到你的评价"
+                                        onChanged()
+                                    } else {
+                                        status = "发布失败，请稍后重试"
+                                    }
+                                }
+                            }
+                        },
+                        enabled = !submitting,
+                        shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.buttonColors(containerColor = CatalogBlue, contentColor = Color.White),
+                    ) { Text("发布评价", fontSize = 13.sp) }
+                }
+            }
+        }
+        if (reviews.isEmpty()) {
+            item { Text("还没有人评价，来写第一条吧。", Modifier.padding(12.dp), fontSize = 13.sp, color = catalogMuted()) }
+        }
+        items(reviews, key = { it.id }) { review -> HyperOSReviewRow(review) }
+    }
+}
+
+@Composable
+private fun HyperOSReviewRow(review: HyperOSReview) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(catalogSurface()).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(review.authorName.ifBlank { "匿名用户" }, Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = catalogText())
+            Text("★ ${review.rating}", fontSize = 12.sp, color = CatalogBlue)
+        }
+        val meta = listOf(review.deviceModel, review.systemName).filter(String::isNotBlank).joinToString(" · ")
+        if (meta.isNotBlank()) Text(meta, fontSize = 11.sp, color = catalogMuted())
+        if (review.body.isNotBlank()) Text(review.body, fontSize = 14.sp, lineHeight = 20.sp, color = catalogText())
+        if (review.createdAt.isNotBlank()) Text(relativeStampText(review.createdAt), fontSize = 11.sp, color = catalogMuted())
+    }
+}
+
+private fun formatReviewRating(value: Double): String {
+    val tenths = (value * 10).roundToInt()
+    return if (tenths % 10 == 0) "${tenths / 10}" else "${tenths / 10}.${tenths % 10}"
 }

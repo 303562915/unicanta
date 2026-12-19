@@ -33,6 +33,7 @@ import { voteWrite } from "./vote-write.js";
 import { readHyperosCatalog, refreshHyperosCatalog } from "./hyperos-catalog.js";
 import { readRecommendedApps } from "./recommended-apps.js";
 import { hyperosSubscription, notifyHyperosSubscribers } from "./hyperos-notify.js";
+import { hyperosReviews } from "./hyperos-reviews.js";
 
 const HEALTH_HEADERS = {
   "Cache-Control": "public, max-age=30, s-maxage=60",
@@ -140,6 +141,7 @@ function domainOfPath(pathname) {
   if (pathname.startsWith("/api/v1/point")) return "points";
   if (pathname === "/api/v1/battery-reports" || pathname === "/api/v1/battery-ranking") return "battery";
   // 0089：聊天读口。单独一个域：关掉聊天不该连带关掉社区，聊天出问题也不该让推荐页白屏。
+  if (pathname === "/api/v1/hyperos-reviews") return "hyperos";
   if (pathname === "/api/v1/chat") return "chat";
   return null;
 }
@@ -462,6 +464,7 @@ export default {
     if (url.pathname === "/api/v1/package-scores") return readPackageScores(request, env);
     if (url.pathname === "/api/v1/hyperos-subscription") return hyperosSubscription(request, env);
     if (url.pathname === "/api/v1/hyperos-catalog") return readHyperosCatalog(request, env);
+    if (url.pathname === "/api/v1/hyperos-reviews") return hyperosReviews(request, env);
     if (url.pathname === "/api/v1/recommended-apps") return readRecommendedApps(request, env);
     if (url.pathname === "/api/v1/airport-tags") {
       const tags = await readAirportTags(request, env);
