@@ -565,7 +565,7 @@
     <string name="hyperos_catalog_dev">開發版</string>
     <string name="share_mine_empty">尚無自己的推薦分享集，點右下角 + 建立一份。</string>
     <string name="share_tab_all_sets">全部推薦分享集</string>
-    <string name="share_tab_my_sets">我的分享集</string>
+    <string name="share_tab_my_sets">我的推薦分享集</string>
     <string name="share_manage_edit">編輯</string>
     <string name="share_manage_create">建立</string>
     <string name="share_manage_share">分享</string>
@@ -599,7 +599,7 @@
     <string name="fv_tab_shared_plans_n">分享集 %1$d</string>
     <string name="share_voters_load_error">推薦名單載入失敗</string>
     <string name="share_save_a11y">收藏這份分享集</string>
-    <string name="recommend_tab_share">分享集</string>
+    <string name="recommend_tab_share">推薦分享集</string>
     <string name="share_title">推薦分享集</string>
     <string name="share_action">推薦分享集</string>
     <string name="share_share_mine">建立推薦分享集</string>
@@ -737,9 +737,6 @@
     <string name="recommend_switch_grid">切換成網格排列</string>
     <string name="recommend_switch_list">切換成列表排列</string>
     <string name="recommend_tab_list">應用推薦</string>
-    <string name="recommend_rank_current">目前排名 No.%1$d</string>
-    <string name="recommend_rank_title">排行榜</string>
-    <string name="recommend_rank_empty">暫無排行資料</string>
     <string name="recommend_tab_vote">應用投票</string>
     <string name="recommend_tab_airport">機場推薦</string>
     <string name="recommend_tab_airport_vote">機場投票</string>
@@ -882,7 +879,7 @@
     <string name="theme_liquid_glass">液態玻璃</string>
     <string name="theme_glass_none">關閉</string>
     <string name="theme_glass_standard">標準</string>
-    <string name="theme_glass_extreme">極致</string>
+    <string name="theme_glass_v3ray">極致</string>
     <string name="theme_font">字體</string>
     <string name="theme_font_system">系統</string>
     <string name="theme_font_serif">襯線</string>
@@ -904,8 +901,11 @@
     <string name="theme_custom_saturation">飽和度</string>
     <string name="theme_custom_lightness">明度</string>
     <string name="theme_custom_hex">十六進位</string>
+    <string name="theme_nav_opacity">底欄不透明度</string>
+    <string name="theme_nav_opacity_auto">跟隨液態玻璃</string>
+    <string name="theme_nav_opacity_hint">只改底欄本身，覆蓋液態玻璃那三檔的固定值；選中的那一塊仍是實色。</string>
     <string name="theme_lens_see_through">看穿</string>
-    <string name="theme_lens_see_through_desc">選中膠囊採樣背後的頁面內容、邊緣折射放大。預設開啟；關閉時顯示為實色塊。</string>
+    <string name="theme_lens_see_through_desc">選中膠囊採樣背後的頁面內容、邊緣折射放大。預設開啟；關閉時退成一塊跟隨底欄不透明度的實色。</string>
     <string name="tab_airport">機場</string>
     <string name="tab_posts">貼文</string>
     <string name="tab_messages">訊息</string>

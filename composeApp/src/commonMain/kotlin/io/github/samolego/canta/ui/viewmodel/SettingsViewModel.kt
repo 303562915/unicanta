@@ -218,7 +218,7 @@ class SettingsViewModel(
     val tabAnimation = settingsStore.tabAnimationFlow.state(0)
     /** 二级页进/退动画：0 淡入，1 滑动，2 卡片式返回。 */
     val backAnimation = settingsStore.backAnimationFlow.state(0)
-    /** 液态玻璃：0 极致（默认），1 关闭，2 标准；旧值兼容映射见 FlGlass.ofStored。 */
+    /** 液态玻璃：0 标准，1 关，2 超强。 */
     val liquidGlass = settingsStore.liquidGlassFlow.state(0)
     /** 界面字体族名，空串跟系统。 */
     val fontFamily = settingsStore.fontFamilyFlow.state("")
@@ -231,6 +231,8 @@ class SettingsViewModel(
     val customAccent = settingsStore.customAccentFlow.state(0)
     /** 主题色是否跟随系统动态取色。 */
     val followSystemAccent = settingsStore.followSystemAccentFlow.state(false)
+    /** 底栏不透明度百分比（20–100）；0 = 跟液态玻璃那一档走。 */
+    val navBarOpacity = settingsStore.navBarOpacityFlow.state(0)
     /** 选中胶囊「看穿」开关；出厂开，开关在主题页。 */
     val lensSeeThrough = settingsStore.lensSeeThroughFlow.state(true)
     /** 点赞提示音开着没有；出厂关，开关在主题页。 */

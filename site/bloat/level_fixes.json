@@ -1,7 +1,7 @@
 {
   "about": "Removal-level corrections for the package list, published here so a fix reaches every phone within a week without a release. Same shape as the bundled files/bloat_overrides.json: packages -> {removal, notes{lang}, source, issue}. source=maintainer means we wrote it after confirming on real hardware; source=community means it came in through the level-correction issue form and bloat-corrections.yml checked it. The app lays this file over the bundled table, so an entry here wins.",
-  "version": 34,
-  "updated": "2026-12-19",
+  "version": 33,
+  "updated": "2026-12-18",
   "packages": {
     "com.qualcomm.location": {
       "removal": "Expert",
@@ -667,42 +667,6 @@
       "notes": {
         "zh": "com.android.ncm.overlay.common：可卸载，不卡（Xiaomi 18 · HyperOS 4.0.6 · Android 17；社区上报 by 安静的大吼）",
         "en": "com.android.ncm.overlay.common：可卸载，不卡（Xiaomi 18 · HyperOS 4.0.6 · Android 17；社区上报 by 安静的大吼）"
-      }
-    },
-    "vivo.app.adaptiveui.plugin": {
-      "removal": "Recommended",
-      "source": "community",
-      "issue": 0,
-      "notes": {
-        "zh": "AdaptiveUiPlugin：分析一下（vivo S60 · Funtouch OS 16.0 · Android 16；社区上报 by #27828）",
-        "en": "AdaptiveUiPlugin：分析一下（vivo S60 · Funtouch OS 16.0 · Android 16；社区上报 by #27828）"
-      }
-    },
-    "com.vivo.livewallpaper.behaviormountain": {
-      "removal": "Recommended",
-      "source": "community",
-      "issue": 0,
-      "notes": {
-        "zh": "登峰造極：有什么用？（vivo S60 · Funtouch OS 16.0 · Android 16；社区上报 by #27828）",
-        "en": "登峰造極：有什么用？（vivo S60 · Funtouch OS 16.0 · Android 16；社区上报 by #27828）"
-      }
-    },
-    "com.vivo.connbase.deviceaccessory": {
-      "removal": "Recommended",
-      "source": "community",
-      "issue": 0,
-      "notes": {
-        "zh": "vivo 快联：vivo 自家的快传原件，要两台vivo手机相互串联才能用。（vivo S15 Pro · Funtouch OS 14.1 · Android 14；社区上报 by #27755）",
-        "en": "vivo 快联：vivo 自家的快传原件，要两台vivo手机相互串联才能用。（vivo S15 Pro · Funtouch OS 14.1 · Android 14；社区上报 by #27755）"
-      }
-    },
-    "com.arlosoft.macrodroid": {
-      "removal": "Recommended",
-      "source": "community",
-      "issue": 0,
-      "notes": {
-        "zh": "MacroDroid：admin role even though it's deactivated（HUAWEI nova 5T · EMUI 12.0.0 · Android 10；社区上报 by #27943）",
-        "en": "MacroDroid：admin role even though it's deactivated（HUAWEI nova 5T · EMUI 12.0.0 · Android 10；社区上报 by #27943）"
       }
     }
   }

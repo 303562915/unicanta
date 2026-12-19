@@ -1745,9 +1745,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onDeleteSharedPlan = { id -> sharedPlanStore.delete(id) },
                     onCreateSharedPlan = { navController.navigate(Screen.SharedPlanCreate.route) },
                     onSharePlan = { plan -> platform.openUrl("https://303562915.github.io/unicanta/#share/${plan.id}") },
-                    dockedNavBar = dockedNavBar,
-                    liquidGlass = liquidGlass,
-                    lensSeeThrough = lensSeeThrough,
                 )
             }
             backPreviewComposable(route = Screen.SharedPlanCreate.route) {
@@ -2108,9 +2105,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                         }
                     },
                     setupGate = setupGate,
-                    dockedNavBar = dockedNavBar,
-                    liquidGlass = liquidGlass,
-                    lensSeeThrough = lensSeeThrough,
                 )
             }
             backPreviewComposable(route = Screen.Posts.route) {
@@ -2119,13 +2113,11 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 var postsAuthor by remember { mutableStateOf("") }
                 var postsIdentity by remember { mutableStateOf("") }
                 var postsOwner by remember { mutableStateOf("") }
-                var postsIdentityReady by remember { mutableStateOf(false) }
                 LaunchedEffect(Unit) {
                     postsAuthor = DeviceIdentity.displayName(deps.settings)
                     val identity = DeviceIdentity.current(deps.settings)
                     postsOwner = identity.owner
                     postsIdentity = identity.owner.ifEmpty { identity.token }
-                    postsIdentityReady = true
                 }
                 PostsScreen(
                     platform = platform,
@@ -2138,7 +2130,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     positions = deps.postPositions,
                     author = postsAuthor,
                     authorId = postsIdentity,
-                    identityReady = postsIdentityReady,
                     // 「分享方案」那一格：先列自己传过的方案，一份都没有才把最近的一批端上来，
                     // 免得一个刚装上的人点开只看到"还没有可分享的方案"。
                     loadPlans = {
@@ -2169,23 +2160,17 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     // 与这条帖子无关，fluxdo 的 TopicDetailPage 同样是独立全屏页。
                     onOpenThread = { post -> navController.navigate(Screen.PostDetail.of(post.id)) },
                     onOpenPlan = { id -> navController.navigate(Screen.PlanDetail.routeFor(id)) },
-                    onOpenRecommend = { source, key ->
-                        navController.navigate(Screen.RecommendDetail.routeFor(source, key)) { launchSingleTop = true }
-                    },
-                    onOpenAirport = { id -> navController.navigate(Screen.AirportDetail.routeFor(id)) },
                 )
             }
             backPreviewComposable(route = Screen.PostDrafts.route) {
                 var draftsAuthor by remember { mutableStateOf("") }
                 var draftsIdentity by remember { mutableStateOf("") }
                 var draftsOwner by remember { mutableStateOf("") }
-                var draftsIdentityReady by remember { mutableStateOf(false) }
                 LaunchedEffect(Unit) {
                     draftsAuthor = DeviceIdentity.displayName(deps.settings)
                     val identity = DeviceIdentity.current(deps.settings)
                     draftsOwner = identity.owner
                     draftsIdentity = identity.owner.ifEmpty { identity.token }
-                    draftsIdentityReady = true
                 }
                 PostsScreen(
                     platform = platform,
@@ -2196,7 +2181,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     positions = deps.postPositions,
                     author = draftsAuthor,
                     authorId = draftsIdentity,
-                    identityReady = draftsIdentityReady,
                     loadPlans = {
                         val mine = if (draftsOwner.isNotBlank()) communityRepository.plansByOwner(draftsOwner) else emptyList()
                         if (mine.isNotEmpty()) mine else communityRepository.plansAll(limit = 50).orEmpty()
@@ -2210,10 +2194,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onOpenCompose = { draft -> navController.navigate(Screen.PostEditor.routeFor(draft?.id.orEmpty())) },
                     onOpenDrafts = null,
                     onOpenPlan = { id -> navController.navigate(Screen.PlanDetail.routeFor(id)) },
-                    onOpenRecommend = { source, key ->
-                        navController.navigate(Screen.RecommendDetail.routeFor(source, key)) { launchSingleTop = true }
-                    },
-                    onOpenAirport = { id -> navController.navigate(Screen.AirportDetail.routeFor(id)) },
                 )
             }
             backPreviewComposable(route = Screen.PostEditor.route) { entry ->
@@ -2227,13 +2207,11 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 var editorAuthor by remember { mutableStateOf("") }
                 var editorIdentity by remember { mutableStateOf("") }
                 var editorOwner by remember { mutableStateOf("") }
-                var editorIdentityReady by remember { mutableStateOf(false) }
                 LaunchedEffect(Unit) {
                     editorAuthor = DeviceIdentity.displayName(deps.settings)
                     val identity = DeviceIdentity.current(deps.settings)
                     editorOwner = identity.owner
                     editorIdentity = identity.owner.ifEmpty { identity.token }
-                    editorIdentityReady = true
                 }
                 PostsScreen(
                     platform = platform,
@@ -2246,7 +2224,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     positions = deps.postPositions,
                     author = editorAuthor,
                     authorId = editorIdentity,
-                    identityReady = editorIdentityReady,
                     loadPlans = {
                         val mine = if (editorOwner.isNotBlank()) {
                             communityRepository.plansByOwner(editorOwner)
@@ -2263,10 +2240,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     initialDraftId = editorDraftId,
                     onEditorClosed = { navController.popBackStack() },
                     onOpenPlan = { id -> navController.navigate(Screen.PlanDetail.routeFor(id)) },
-                    onOpenRecommend = { source, key ->
-                        navController.navigate(Screen.RecommendDetail.routeFor(source, key)) { launchSingleTop = true }
-                    },
-                    onOpenAirport = { id -> navController.navigate(Screen.AirportDetail.routeFor(id)) },
                 )
             }
             backPreviewComposable(route = Screen.PostDetail.route) { entry ->
@@ -2286,13 +2259,11 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 var detailAuthor by remember { mutableStateOf("") }
                 var detailIdentity by remember { mutableStateOf("") }
                 var detailOwner by remember { mutableStateOf("") }
-                var detailIdentityReady by remember { mutableStateOf(false) }
                 LaunchedEffect(detailPostId) {
                     detailAuthor = DeviceIdentity.displayName(deps.settings)
                     val identity = DeviceIdentity.current(deps.settings)
                     detailOwner = identity.owner
                     detailIdentity = identity.owner.ifEmpty { identity.token }
-                    detailIdentityReady = true
                 }
                 PostsScreen(
                     platform = platform,
@@ -2305,7 +2276,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     positions = deps.postPositions,
                     author = detailAuthor,
                     authorId = detailIdentity,
-                    identityReady = detailIdentityReady,
                     loadPlans = {
                         val mine = if (detailOwner.isNotBlank()) {
                             communityRepository.plansByOwner(detailOwner)
@@ -2326,10 +2296,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onOpenThread = { post -> navController.navigate(Screen.PostDetail.of(post.id)) },
                     onOpenCompose = { draft -> navController.navigate(Screen.PostEditor.routeFor(draft?.id.orEmpty())) },
                     onOpenPlan = { id -> navController.navigate(Screen.PlanDetail.routeFor(id)) },
-                    onOpenRecommend = { source, key ->
-                        navController.navigate(Screen.RecommendDetail.routeFor(source, key)) { launchSingleTop = true }
-                    },
-                    onOpenAirport = { id -> navController.navigate(Screen.AirportDetail.routeFor(id)) },
                 )
             }
             backPreviewComposable(route = Screen.WeeklyRank.route) {
@@ -2365,9 +2331,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     setupGate = setupGate,
                     // 从设置页那一行进来的二级页：顶栏要能回去。
                     onNavigateBack = { navController.navigateUp() },
-                    dockedNavBar = dockedNavBar,
-                    liquidGlass = liquidGlass,
-                    lensSeeThrough = lensSeeThrough,
                 )
             }
             backPreviewComposable(route = Screen.Logs.route) {
@@ -2567,10 +2530,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 HyperOSCatalogScreen(
                     store = hyperOSCatalogStore,
                     repository = communityRepository,
+                    postStore = postStore,
+                    onOpenPost = { id -> navController.navigate(Screen.PostDetail.of(id)) },
                     onNavigateBack = { navController.navigateUp() },
-                    dockedNavBar = dockedNavBar,
-                    liquidGlass = liquidGlass,
-                    lensSeeThrough = lensSeeThrough,
                 )
             }
             backPreviewComposable(route = Screen.BatteryHealth.route) {
@@ -3578,7 +3540,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     // 主题页那两格：底栏形态（悬浮 / 停靠）与液态玻璃强度。
                     style = if (dockedNavBar) FlNavBarStyle.Docked else FlNavBarStyle.Floating,
                     glass = FlGlass.ofStored(liquidGlass),
-                    // 选中胶囊「看穿」：关着时显示主题色实底。
+                    // 选中胶囊「看穿」：出厂开；关着时退成主题色实底。
                     lensSeeThrough = lensSeeThrough,
                     // 底下的页面层，玻璃就是靠它才真的"透"出模糊的内容。
                     backdrop = dockBackdrop,
@@ -3740,10 +3702,10 @@ private fun todayDateKey(): String =
 /**
  * 停靠底栏给页面让出的高度。
  *
- * 必须与 `FloatingPillBar` 里的 `BarHeight`（64dp）一致：那一头还要加上 `BarPadding` 与
+ * 必须与 `FloatingPillBar` 里的 `BarHeight`（62dp）一致：那一头还要加上 `BarPadding` 与
  * 系统导航栏的 inset，这边只让出条身——宁可多留两三个 dp，也不能少留导致内容被压住。
  */
-private val DOCKED_BAR_HEIGHT = 64.dp
+private val DOCKED_BAR_HEIGHT = 62.dp
 
 /** Routes that show the floating bar. Onboarding deliberately has none. */
 // Every destination the bar itself leads to, so tapping an entry never lands on a page without it.

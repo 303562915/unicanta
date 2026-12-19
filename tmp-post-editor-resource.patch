@@ -1,0 +1,12 @@
+diff --git a/composeApp/src/commonMain/composeResources/values/strings.xml b/composeApp/src/commonMain/composeResources/values/strings.xml
+--- a/composeApp/src/commonMain/composeResources/values/strings.xml
++++ b/composeApp/src/commonMain/composeResources/values/strings.xml
+@@ -1248 +1248 @@
+-    <string name="posts_editor_image_hint">Markdown image syntax inserted; replace the image URL</string>
++    <string name="posts_editor_image_hint">Image uploaded and inserted into the post</string>
+diff --git a/composeApp/src/commonMain/composeResources/values-zh-rCN/strings.xml b/composeApp/src/commonMain/composeResources/values-zh-rCN/strings.xml
+--- a/composeApp/src/commonMain/composeResources/values-zh-rCN/strings.xml
++++ b/composeApp/src/commonMain/composeResources/values-zh-rCN/strings.xml
+@@ -1183 +1183 @@
+-    <string name="posts_editor_image_hint">图片 Markdown 语法已插入，请替换图片地址</string>
++    <string name="posts_editor_image_hint">图片已上传并插入正文</string>

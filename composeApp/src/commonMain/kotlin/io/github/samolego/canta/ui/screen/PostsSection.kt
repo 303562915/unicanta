@@ -169,7 +169,6 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 // `State` 用来接 `visibleFloorId`：那是 `derivedStateOf` 算出来的"当前视口楼层"，
 // 目录面板读它做高亮。
@@ -263,11 +262,6 @@ import io.github.samolego.canta.data.recommend.Recommendations
 import io.github.samolego.canta.data.rank.WeeklyRankRepository
 import io.github.samolego.canta.ui.component.AuthorLabel
 import io.github.samolego.canta.ui.component.AnonymousDot
-import io.github.samolego.canta.ui.component.CommunityCardTarget
-import io.github.samolego.canta.ui.component.communityAirportUri
-import io.github.samolego.canta.ui.component.communityAppUri
-import io.github.samolego.canta.ui.component.communityCardTargetOf
-import io.github.samolego.canta.ui.component.communityPlanUri
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.EmotionPicker
 import io.github.samolego.canta.ui.component.rememberEmotionPick
@@ -1561,26 +1555,19 @@ internal fun PostsScreen(
      * 那一页不挂底栏。
      */
     onOpenThread: ((CommunityPost) -> Unit)? = null,
-    /** 帖子正文中的社区方案链接打开应用内详情。 */
+    /** 正文里的 Canta 方案分享链接打开应用内方案详情；其它链接仍交给系统 URI handler。 */
     onOpenPlan: ((Long) -> Unit)? = null,
-    /** 帖子正文里的推荐软件卡片；[source] 是 app / suggestion。 */
-    onOpenRecommend: ((String, String) -> Unit)? = null,
-    /** 帖子正文里的机场卡片。 */
-    onOpenAirport: ((Long) -> Unit)? = null,
-    /** 身份初始化完成后才读写草稿；防止署名短暂成为错误的草稿 owner。 */
-    identityReady: Boolean = authorId.isNotBlank(),
 ) {
     val scope = rememberCoroutineScope()
     val defaultUriHandler = LocalUriHandler.current
-    val postUriHandler = remember(defaultUriHandler, onOpenPlan, onOpenRecommend, onOpenAirport) {
+    val postUriHandler = remember(defaultUriHandler, onOpenPlan) {
         object : UriHandler {
             override fun openUri(uri: String) {
-                when (val target = communityCardTargetOf(uri)) {
-                    is CommunityCardTarget.Plan ->
-                        if (onOpenPlan != null) onOpenPlan(target.id) else defaultUriHandler.openUri(uri)
-                    is CommunityCardTarget.App -> onOpenRecommend?.invoke(target.source, target.key)
-                    is CommunityCardTarget.Airport -> onOpenAirport?.invoke(target.id)
-                    null -> defaultUriHandler.openUri(uri)
+                val planId = communityPlanIdFromShareUrl(uri)
+                if (planId != null && onOpenPlan != null) {
+                    onOpenPlan(planId)
+                } else {
+                    defaultUriHandler.openUri(uri)
                 }
             }
         }
@@ -1722,22 +1709,18 @@ internal fun PostsScreen(
                         section = "方案",
                         title = plan.title,
                         subtitle = plan.deviceLabel,
-                        url = communityPlanUri(plan.id),
+                        url = "https://303562915.github.io/unicanta/#share/${plan.id}",
                     ),
                 )
             }
             apps.forEach { app ->
-                if (app.id.isNotBlank()) {
-                    val communityId = app.id.removePrefix(COMMUNITY_ID_PREFIX)
-                    val source = if (communityId != app.id) RECOMMEND_SOURCE_SUGGESTION else RECOMMEND_SOURCE_APP
-                    val key = if (source == RECOMMEND_SOURCE_SUGGESTION) communityId else app.id
-                    add(CardChoice("软件", app.name, app.summary, communityAppUri(source, key)))
+                if (app.url.isNotBlank()) {
+                    add(CardChoice("软件", app.name, app.summary, app.url))
                 }
             }
             airports.forEach { airport ->
-                if (airport.id > 0L) {
-                    add(CardChoice("机场", airport.name, airport.summary, communityAirportUri(airport.id)))
-                }
+                val url = airport.url.ifBlank { "https://303562915.github.io/unicanta/#airport/${airport.id}" }
+                add(CardChoice("机场", airport.name, airport.summary, url))
             }
         }
         cardLoading = false
@@ -1745,7 +1728,7 @@ internal fun PostsScreen(
 
     // ---- 编辑器 ----
     // 独立那一页（`Screen.PostEditor`）进来就是编辑态；「帖子」自己那一页从列表起步。
-    var composing by remember { mutableStateOf(openEditorOnEnter) }
+    var composing by remember { mutableStateOf(openEditorOnEnter && initialDraftId.isBlank()) }
     /** 预览开关：和「写」「改文字」一样放在整页状态里，顶栏那个按钮要读它。 */
     var previewing by remember { mutableStateOf(false) }
     /** 上一次拉列表时见过的最大帖子 id：用来算「有几个新的或更新的话题」。 */
@@ -1783,8 +1766,8 @@ internal fun PostsScreen(
             .collect { atTop -> if (atTop) headerOffset = 0f }
     }
     /** 正在编辑的那篇草稿的本地 id；空串表示没在编辑。 */
-    var editorId by remember { mutableStateOf(initialDraftId) }
-    var initialDraftRestored by remember { mutableStateOf(!openEditorOnEnter) }
+    var editorId by remember { mutableStateOf("") }
+    var initialDraftRestored by remember { mutableStateOf(false) }
     /**
      * 正在**改**的那条已发布帖子的 id；0 表示这次是新建。
      *
@@ -1887,11 +1870,12 @@ internal fun PostsScreen(
     var tagInput by remember { mutableStateOf("") }
     /** 最后一次自动保存的时刻（epoch 毫秒）；0 表示这次还没存过。 */
     var savedAt by remember { mutableStateOf(0L) }
-    LaunchedEffect(openEditorOnEnter, initialDraftId, draftList, drafts, who, identityReady) {
+    LaunchedEffect(openEditorOnEnter, initialDraftId, draftList, drafts, who) {
         if (!openEditorOnEnter || initialDraftRestored) return@LaunchedEffect
-        if (!identityReady || who.isBlank()) return@LaunchedEffect
+        if (who.isBlank()) return@LaunchedEffect
         draftList = drafts?.drafts(who).orEmpty()
-        val draft = draftList.firstOrNull { it.id == initialDraftId }
+        val draft = initialDraftId.takeIf { it.isNotBlank() }
+            ?.let { requestedId -> draftList.firstOrNull { it.id == requestedId } }
         if (draft != null) {
             editorId = draft.id
             title = draft.title
@@ -1900,8 +1884,9 @@ internal fun PostsScreen(
             tags = draft.tags
             savedAt = draft.updatedAt
         } else {
-            editorId = currentTimeMillis().toString()
-            savedAt = 0L
+            // 新建编辑器路由的 draftId 为空；身份加载后生成本地 id。
+            // 保留身份加载期间已经输入的标题与正文，不覆盖用户现场输入。
+            if (editorId.isBlank()) editorId = currentTimeMillis().toString()
         }
         composing = true
         initialDraftRestored = true
@@ -2140,17 +2125,18 @@ internal fun PostsScreen(
      * 键里用 `body.text` 而不是 `body` 本身：`TextFieldValue` 每次**光标移动**都会变成新实例，
      * 直接进键就等于"点一下正文也重新计时并写一次盘"——手没动，草稿却被反复覆盖。
      */
-    LaunchedEffect(composing, editorId, editingPostId, title, body.text, category, tags, tagInput, who, identityReady) {
+    LaunchedEffect(composing, editorId, editingPostId, title, body.text, category, tags, tagInput, who) {
         if (!composing) return@LaunchedEffect
         // 改帖不存草稿：改的是线上那条，写盘只会留下一条"看起来像新帖、其实是旧内容"的草稿，
         // 下次点「草稿」进来还以为自己在起草一篇新的。
         if (editingPostId > 0L) return@LaunchedEffect
         val draftStore = drafts ?: return@LaunchedEffect
         val id = editorId
-        if (id.isEmpty() || who.isEmpty() || !identityReady) return@LaunchedEffect
+        if (id.isEmpty() || who.isEmpty()) return@LaunchedEffect
         delay(AUTOSAVE_DELAY_MS)
-        if (!composing || editorId != id || who.isEmpty() || !identityReady) return@LaunchedEffect
-        if (title.isBlank() && body.text.isBlank()) {
+        if (!composing || editorId != id || who.isEmpty()) return@LaunchedEffect
+        val hasText = title.isNotBlank() || body.text.isNotBlank()
+        if (!hasText) {
             draftStore.delete(who, id)
             savedAt = 0L
         } else {
@@ -2170,30 +2156,9 @@ internal fun PostsScreen(
         }
         draftList = draftStore.drafts(who)
     }
-    val pendingDraftOnDispose = if (
-        composing && editingPostId <= 0L && identityReady && editorId.isNotBlank() && who.isNotBlank() &&
-        (title.isNotBlank() || body.text.isNotBlank())
-    ) {
-        who to PostDraft(
-            id = editorId,
-            title = title,
-            body = body.text,
-            category = category,
-            tags = tagsWithPending(tags, tagInput),
-            updatedAt = currentTimeMillis(),
-        )
-    } else {
-        null
-    }
-    val latestDraftOnDispose = rememberUpdatedState(pendingDraftOnDispose)
-    DisposableEffect(drafts) {
-        onDispose {
-            latestDraftOnDispose.value?.let { (owner, draft) -> drafts?.save(owner, draft) }
-        }
-    }
-    // App enters background before the debounce fires: flush the active new-post draft now.
+    // 系统退到后台时补存一份，防止用户输入后还没等满 700ms 就离开应用。
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        if (!composing || editingPostId > 0L || editorId.isBlank() || who.isBlank() || !identityReady) {
+        if (!composing || editingPostId > 0L || editorId.isBlank() || who.isBlank()) {
             return@LifecycleEventEffect
         }
         val draftStore = drafts ?: return@LifecycleEventEffect
@@ -2217,7 +2182,6 @@ internal fun PostsScreen(
         }
         draftList = draftStore.drafts(who)
     }
-
     /**
      * 打开编辑器：[draft] 为 null 就是一篇新的（本地新 id，空标题空正文、没选分类、没标签）。
      *
@@ -2343,34 +2307,44 @@ internal fun PostsScreen(
      */
     val publish: () -> Unit = pub@{
         val current = store
-        // 名字/头像没设完：帖子也是发言，按钮已经是灰的，这里挡住回车那条路。
+        // 校验没过的那句话既写进编辑器里的错误条，也弹一句 toast：
+        // 只写 editorError 是不行的（面板重构后错误条没人渲染），点发送就等于没反应。
+        fun reject(message: String) {
+            editorError = message
+            platform.showMessage(message)
+        }
+        // 没拿到可写的身份 / 名字头像没设完：帖子也是发言，这里把原因说出来。
+        if (!canWrite) {
+            reject(setupGate.refusal.ifBlank { txtEditorOffline })
+            return@pub
+        }
         if (!setupGate.ready) {
-            editorError = setupGate.refusal
+            reject(setupGate.refusal)
             return@pub
         }
         if (current == null) {
-            editorError = txtEditorOffline
+            reject(txtEditorOffline)
             return@pub
         }
         if (posting) return@pub
         val cleanTitle = title.trim()
         if (cleanTitle.isEmpty()) {
-            editorError = txtNoTitle
+            reject(txtNoTitle)
             return@pub
         }
         if (cleanTitle.length < POST_TITLE_MIN) {
-            editorError = txtTitleTooShort
+            reject(txtTitleTooShort)
             return@pub
         }
         // 话题是发帖的必填项：列表里"这帖属于哪一类"要靠它区分，允许空发就会出现
         // 一片分不出类别的帖子（历史上的老帖就是这么来的）。
         if (category.isBlank()) {
-            editorError = txtNoTopic
+            reject(txtNoTopic)
             return@pub
         }
         // 反水帖：正文（文字部分）要 > 100 字符，短了直接挡在本地（后端 post_add 也有同一道闸）。
         if (body.text.trim().length <= POST_BODY_MIN) {
-            editorError = txtTooShort
+            reject(txtTooShort)
             return@pub
         }
         val draftId = editorId
@@ -2391,7 +2365,7 @@ internal fun PostsScreen(
                     return@launch
                 }
                 if (!done) {
-                    editorError = current.reason ?: txtEditFailedHint
+                    reject(current.reason ?: txtEditFailedHint)
                     return@launch
                 }
                 // 改完回详情那条帖子：人刚编辑过它，接着要看的是它自己的样子，不是列表。
@@ -2412,7 +2386,7 @@ internal fun PostsScreen(
             val id = current.add(cleanTitle, body.text, author, category, finalTags)
             posting = false
             if (id == null) {
-                editorError = current.reason ?: txtPublishFailedHint
+                reject(current.reason ?: txtPublishFailedHint)
                 return@launch
             }
             composing = false
@@ -2972,9 +2946,9 @@ internal fun PostsScreen(
                         // 改帖时这颗按钮的含义是"保存修改"，仍然是同一个位置、同一个形状。
                         PublishCircleButton(
                             busy = posting,
-                            // 话题是必填：没选话题时这颗按钮直接灰着（与"没设名字"同一档），
-                            // 而不是让人点一下再被对话框挡回来。
-                            enabled = canWrite && !posting && setupGate.ready && category.isNotBlank(),
+                            // 只有"正在发"才灰：没选话题、标题正文不达标也允许点，
+                            // 点下去由 publish 把缺什么说清楚（原来没选话题按钮直接禁用，点了像没反应）。
+                            enabled = !posting,
                             onClick = publish,
                         )
                         // 「更多」：草稿状态的**唯一**去处（见 [ComposerDraftMenuButton]）。
@@ -3188,11 +3162,13 @@ internal fun PostsScreen(
                 error = editorError,
                 previewing = previewing,
                 onTitleChange = {
+                    editorError = null
                     title = it.take(POST_TITLE_LIMIT)
                 },
                 // 截断时要同时收 游标 的范围，否则超长那一刻 selection 会落在文本外面，
                 // Compose 1.7+ 会直接抛 IndexOutOfBounds。
                 onBodyChange = { next ->
+                    editorError = null
                     val previousBody = body
                     body = if (next.text.length <= POST_BODY_LIMIT) {
                         next
@@ -3232,7 +3208,7 @@ internal fun PostsScreen(
                         )
                     }
                 },
-                onCategoryChange = { category = it },
+                onCategoryChange = { category = it; editorError = null },
                 onTagInputChange = onTagInputChange,
                 onRemoveTag = { tag -> tags = tags - tag },
                 // 标签面板点「完成」：**整份列表**一起写回。
@@ -3390,8 +3366,9 @@ internal fun PostsScreen(
             error = shareError,
             onDismiss = { sharePickerOpen = false },
             onPick = { plan ->
-                // 卡片用内部方案 URI（只带方案 id），渲染时显示为方案卡片并直接在应用内打开。
-                val shareUrl = communityPlanUri(plan.id)
+                // 与正文里那排 Markdown 模板同一条路：插在光标处，不是往末尾追加。
+                // 前面空一行（光标不在行尾时补）是为了让分享码自成一段——它是一整块引用。
+                val shareUrl = "https://303562915.github.io/unicanta/#share/${plan.id}"
                 val shareTitle = plan.title.trim().replace('\n', ' ')
                 val share = if (shareTitle.isBlank()) shareUrl else "$shareTitle\n$shareUrl"
                 val at = body.selection.min
@@ -10405,6 +10382,18 @@ private fun PostEditorPane(
                     },
                     footer = {
                         Column(modifier = Modifier.navigationBarsPadding()) {
+                            // 校验失败的原因（没选话题 / 标题太短 / 正文太短 / 后端拒了）：
+                            // 摆在话题与工具栏上方，点完发送不用等 toast 消失也能看见。
+                            if (error != null) {
+                                Text(
+                                    text = error,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = scheme.error,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                                )
+                            }
                             Row(
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -11827,15 +11816,15 @@ private data class CardChoice(
     val url: String,
 )
 
-/** Resolve the legacy share URL used in community posts to its in-app plan id. */
+/** 从帖子里的站点分享链接取方案详情 id；其它网页地址继续交给默认 URI handler。 */
 internal fun communityPlanIdFromShareUrl(uri: String): Long? {
     val match = COMMUNITY_PLAN_SHARE_URL.matchEntire(uri) ?: return null
     return match.groupValues[1].toLongOrNull()
 }
 
 private val COMMUNITY_PLAN_SHARE_URL = Regex(
-    "^https://303562915\\.github\\.io/unicanta/#share/([1-9][0-9]*)$",
-    RegexOption.IGNORE_CASE,
+    pattern = "^https://303562915\\.github\\.io/unicanta/#share/([1-9][0-9]*)$",
+    option = RegexOption.IGNORE_CASE,
 )
 
 /** Captured image insertion location, tied to one compose editor session. */

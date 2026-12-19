@@ -12,6 +12,8 @@
 
 **每次触发 GitHub Actions（GA）后都必须派子智能体监控**，包括推送、手动触发和修复后再次触发。异常要排查并修复，修完再次触发 GA，再由子智能体验证；确认成功才算完成。具体流程见第 3.1 节。
 
+> **先分辨是「改代码/版本」还是「只改数据库数据」**：只改数据（补录赞助、刷票、改行等，不涉及任何代码或 schema 文件）→ 直接写库并回读确认即可，**不要**提交、推送、触发或监控 GA；只有改代码、改 schema（DDL）、升版本/发版时才走上面的 commit → push → GA → 子智能体监控流程。
+
 **绝对不做：**
 
 - 不跑 `./gradlew` / `gradle` / `sh gradlew`，任何 task 都不跑（包括 `--version`、`tasks`、`help`、`test`、`assemble*`）。
@@ -35,12 +37,12 @@
 
 ## 1. 仓库与身份
 
-| 项 | 值 |
-|---|---|
-| 本地路径 | 当前检出：`G:\trae\respositories\unicanta`（历史笔记里的 `/sdcard/Aaaa/unicanta/Canta` 是另一台设备，不要照抄） |
-| 远程 | `origin` → `https://github.com/303562915/unicanta.git`（**canonical**，2026-11-22 用 `gh api` 核过）。若 `git remote -v` 显示 `Canta.git`，那是旧名，GitHub 目前会重定向，但别依赖它：`git remote set-url origin https://github.com/303562915/unicanta.git` 改回来 |
-| 默认分支 | `master` |
-| 构建身份 | `gh` 已登录 `303562915`（scopes: repo, workflow, read:org, gist） |
+| 项    | 值                                                                                                                                                                                                                                  |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 本地路径 | 当前检出：`G:\trae\respositories\unicanta`                                                                                                                                                                                              |
+| 远程   | `origin` → `https://github.com/303562915/unicanta.git`（**canonical**，2026-11-22 用 `gh api` 核过）。若 `git remote -v` 显示 `Canta.git`，那是旧名，GitHub 目前会重定向，但别依赖它：`git remote set-url origin https://github.com/303562915/unicanta.git` 改回来 |
+| 默认分支 | `master`                                                                                                                                                                                                                           |
+| 构建身份 | `gh` 已登录 `303562915`（scopes: repo, workflow, read:org, gist）                                                                                                                                                                       |
 
 Gradle 模块：`:composeApp`（共享 UI/逻辑）、`:androidApp`、`:desktopApp`、`:webApp`（wasmJs）、`:packages`、`:helper`、`:hiddenApiStubs`。
 版本号在 `gradle.properties`（当前 `version_code=239` / `version_name=4.3.0`）；发版前以文件为准，别抄这里的数字。
@@ -267,7 +269,7 @@ gh run download <run-id> -n app-debug -D artifacts
 
 | `V3 改成 v3ray`（含义已更新） | **推翻了 2026-12-04 那条**：推荐页那条 `https://github.com/303562915/v3ray` 的显示名要写 `v3ray`（小写，跟仓库名一致），不是 `V3`。`recommended_apps.json` 的 `name` = `v3ray`、`mark` = `v3`；数据库 `recommend_suggestions` 里那条（id 53）也一起改成了 `v3ray` | 2026-12-15 | 用户原话：「再把v3改成v3ray图标也要更新一下」。同句还要求换图标：v3ray 仓库 2026-12-11 换成了新鸟形 logo（`mipmap-xxxhdpi/ic_launcher*.png` 与 `fastlane/.../icon.png`），旧的 `ic_launcher-web.png` 还是 2023 年 v2rayNG 那张，别再拿它当图标源 |
 | `分享方案` / `分享 方案 哪些软件 可以在数据库收入`（含义已更新） | **推荐页自己那条胶囊底栏的第三格**（不是主底栏！）：`RecommendationsScreen` 里 `TAB_SHARE = 2`，第一格目录、第二格投票、第三格分享。用户把自己这台手机**留着用**的软件勾成一份清单，存进 `public.shared_plans`（jsonb 清单 + 推荐票），别人能看、能点「推荐」。**不是**「方案」那一页（`plans` = 要卸掉什么）。表单是**从下往上滑的 ModalBottomSheet**，同一页「推荐一个应用」的表单也改成了底表 | 2026-12-15 | 第一版错放在主底栏（`Screen.Share` + `BarKey.SHARE`）被用户纠正，原话：「分享根本不是在这里，在软件推荐页面那个底栏啊，然后弹窗也是上弹出那种」。落地：`data/community/SharedPlans.kt`（模型 + Store，走 `CommunityRpc`）、`ui/screen/SharePlansScreen.kt`（`SharePlanSection` + `SharePlanSheet`）、迁移 `server/supabase/migrations/20261215160000_shared_plans.sql`（已手工推：`shared_plans` / `shared_plan_add` / `shared_plan_vote`）。主底栏与设置页槽位已还原 |
-| `Stellar` / `APPMarket` | 推荐目录 `id=stellar` 那条：仓库是 `HSSkyBoy/AppMarket`（开源多源应用商店，COUI 风格），卡片名用 **AppMarket**，`aliases` 里有 `APPMarket` / `Stellar` / `应用市场`。用户原话是「叫 APPMarket」 | 2026-12-15 | 用户原话：「我看那个 Stellar 就不对 它那个图标应该是一个应用软件下载的软件市场，叫 APPMarket」。图标：该仓库只有矢量 launcher（`ic_launcher_background/foreground.xml`，橙色渐变 + 袋子 + 安卓头），没有 PNG，已用 `backups/icon-audit/render_vector.py` 栅格化成 512 |
+| `Stellar`（含义已更新，2026-12-19 拆分） | 推荐目录拆成两条：**Stellar** = `roro2239/Stellar`（基于 Shizuku 的深度定制特权 API 框架，`id=stellar`、包名 `roro.stellar.manager`）；**AppMarket** = `HSSkyBoy/AppMarket`（多源应用商店，`id=appmarket`）。旧条目把 Stellar 当成 AppMarket 的别名，已解除并在 `aliases` 中删掉 `Stellar`。客户端现在优先读 D1 的 `recommended_apps_catalog`（`/api/v1/recommended-apps`）并落盘缓存，随包 `recommended_apps.json` 只保留作种子与测试数据。 | 2026-12-19 | 用户原话：「为什么有appmarket app market不是另一个软件吗」「那你不得改吗」「优先肯定找cf数据库的」「当有网络的时候，他就去从数据库里面拿，当没有网络的时候，我们从已经缓存的里面去加载」。两条现在已在 D1 种子与客户端远端目录中分离。 |
 | `雹` / `冰雹` | 冻结工具 **Hail**（`com.aistra.hail`，推荐目录 `id=hail`、分类 `system`）：用户按中文昵称叫它「雹」。「是不是没有雹这个软件的推荐」= 查 Hail 在不在推荐目录里 | 2026-12-05 | 用户原话：「帮我查一下是不是没有雹这个软件的推荐帮我加一下」。旁证：`ops/db-backup/comments.json` 里有用户写「我雹冻结」= 用 Hail 冻结。条目本来就在（系统分类第 4 条），缺的是**搜得到**：已给条目加 `aliases: ["雹","冰雹"]`，并让 `RecommendedApp.matches` 一并匹配 `aliases` |
 | `啾咪`（语音转写误写） | 推荐软件 **揪咪**（`ybblab/Jiumi`，推荐条目 id=28）：显示名统一为「揪咪」 | 2026-12-17 | 用户原话：「推荐软件的，啾咪错了名字是揪咪」 |
 
@@ -1096,7 +1098,8 @@ select public.ban_status('<token>', '<device_key>');
 
 ### 20.3 生产数据怎么改 / 怎么查
 
-- 本机没有 Cloudflare 凭据；`cloudflare-d1-ops.yml` 的 `query` 只读，生产写数据走 `edge/migrations/*.sql` 提交后由 `edge-d1-migrate.yml` 应用（或管理后台审核）。
+- **只改数据库数据不归属本节流程**（先看第 0 节）：补录赞助、刷票、改行这类纯数据操作直接写库并回读，不提交、不推送、不触发/监控 GA。
+- 本机没有 Cloudflare 凭据；`cloudflare-d1-ops.yml` 的 `query` 只读，schema 迁移走 `edge/migrations/*.sql` 提交后由 `edge-d1-migrate.yml` 应用（或管理后台审核）；纯数据补录直接写库（D1 API / 管理后台），不要为数据补录提交迁移文件或推送。
 - 查询示例（GitHub Actions 手动 dispatch `cloudflare-d1-ops.yml`，database id `3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b`）：
   `SELECT id, owner, claimed_amount, status, confirmed_amount, payment_time, sponsor_entry_id FROM sponsor_claims WHERE claimed_amount = 0.01 ORDER BY created_at DESC LIMIT 10`。
 - 本地边缘测试：`cd edge && npx vitest run src/sponsor-claims.test.js src/admin-console.test.js src/index.test.js`。

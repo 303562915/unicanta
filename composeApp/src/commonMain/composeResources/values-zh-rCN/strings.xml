@@ -744,9 +744,6 @@
     <string name="recommend_switch_grid">切换成网格排列</string>
     <string name="recommend_switch_list">切换成列表排列</string>
     <string name="recommend_tab_list">应用推荐</string>
-    <string name="recommend_rank_current">当前排名 No.%1$d</string>
-    <string name="recommend_rank_title">排行榜</string>
-    <string name="recommend_rank_empty">暂无排行数据</string>
     <string name="recommend_tab_vote">应用投票</string>
     <string name="recommend_tab_airport">机场推荐</string>
     <string name="recommend_tab_airport_vote">机场投票</string>
@@ -899,7 +896,7 @@
     <string name="theme_liquid_glass">液态玻璃</string>
     <string name="theme_glass_none">关闭</string>
     <string name="theme_glass_standard">标准</string>
-    <string name="theme_glass_extreme">极致</string>
+    <string name="theme_glass_v3ray">极致</string>
     <string name="theme_font">字体</string>
     <string name="theme_font_system">系统</string>
     <string name="theme_font_serif">衬线</string>
@@ -921,8 +918,11 @@
     <string name="theme_custom_saturation">饱和度</string>
     <string name="theme_custom_lightness">明度</string>
     <string name="theme_custom_hex">十六进制</string>
+    <string name="theme_nav_opacity">底栏不透明度</string>
+    <string name="theme_nav_opacity_auto">跟随液态玻璃</string>
+    <string name="theme_nav_opacity_hint">只改底栏本身，覆盖液态玻璃那三档的固定值；选中的那一块仍然是实色。</string>
     <string name="theme_lens_see_through">看穿</string>
-    <string name="theme_lens_see_through_desc">选中胶囊采样背后的页面内容、边缘折射放大。默认开启；关闭时显示为实色块。</string>
+    <string name="theme_lens_see_through_desc">选中胶囊采样背后的页面内容、边缘折射放大。默认开启；关闭时退成一块跟随底栏不透明度的实色。</string>
     <string name="tab_airport">机场</string>
     <string name="tab_posts">帖子</string>
     <string name="tab_messages">消息</string>
@@ -1575,7 +1575,7 @@
     <string name="rec_submitted">已提交，等大家投票</string>
     <string name="rec_submit_failed">没发出去：检查一下网络再试</string>
     <string name="rec_submit_duplicate">%1$s 已经在推荐列表里了，不用重复提交</string>
-    <string name="recommend_tab_share">分享集</string>
+    <string name="recommend_tab_share">推荐分享集</string>
     <string name="share_title">推荐分享集</string>
     <string name="share_action">推荐分享集</string>
     <string name="share_search_hint">搜索推荐分享集或软件</string>
@@ -1593,7 +1593,7 @@
     <string name="share_empty">还没有人分享推荐集</string>
     <string name="share_mine_empty">还没有自己的推荐分享集，点右下角 + 创建一份。</string>
     <string name="share_tab_all_sets">全部推荐分享集</string>
-    <string name="share_tab_my_sets">我的分享集</string>
+    <string name="share_tab_my_sets">我的推荐分享集</string>
     <string name="share_manage_edit">编辑</string>
     <string name="share_manage_create">创建</string>
     <string name="share_manage_share">分享</string>

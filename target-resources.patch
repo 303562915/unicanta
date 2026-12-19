@@ -1,0 +1,55 @@
+diff --git a/composeApp/src/commonMain/composeResources/values/strings.xml b/composeApp/src/commonMain/composeResources/values/strings.xml
+--- a/composeApp/src/commonMain/composeResources/values/strings.xml
++++ b/composeApp/src/commonMain/composeResources/values/strings.xml
+@@ -1699,2 +1699,4 @@
+     <string name="share_likes_empty">No likes yet</string>
++    <string name="share_voters_load_error">Couldn't load recommendations</string>
++    <string name="share_save_a11y">Save this shared set</string>
+     <string name="share_download">Get</string>
+@@ -2658,2 +2660,9 @@ Handed to the system installer — allow it on the screen that pops up.</string>
+     <string name="fv_tab_posts_n">Posts %1$d</string>
++    <string name="fv_tab_shared_plans">Shared sets</string>
++    <string name="fv_tab_shared_plans_n">Shared sets %1$d</string>
++    <string name="fv_no_shared_plans">No saved shared sets yet: tap the star on a shared set detail</string>
++    <string name="fv_shared_plans_offline">Shared sets aren't connected on this build yet</string>
++    <string name="fv_shared_plans_loading">Reading saved shared sets…</string>
++    <string name="fv_shared_plans_failed">Can't read saved shared sets right now: check the network and come back</string>
++    <string name="fv_more_shared_plans">%1$d more saved shared sets aren't on this screen: this page only loads the latest %2$d.</string>
+     <string name="fv_no_plans">No saved plans yet: tap the star on a plan card</string>
+diff --git a/composeApp/src/commonMain/composeResources/values-zh-rCN/strings.xml b/composeApp/src/commonMain/composeResources/values-zh-rCN/strings.xml
+--- a/composeApp/src/commonMain/composeResources/values-zh-rCN/strings.xml
++++ b/composeApp/src/commonMain/composeResources/values-zh-rCN/strings.xml
+@@ -1634,2 +1634,4 @@
+     <string name="share_likes_empty">还没有人点赞</string>
++    <string name="share_voters_load_error">推荐名单加载失败</string>
++    <string name="share_save_a11y">收藏这个分享集</string>
+     <string name="share_download">下载</string>
+@@ -2594,2 +2596,9 @@
+     <string name="fv_tab_posts_n">帖子 %1$d</string>
++    <string name="fv_tab_shared_plans">分享集</string>
++    <string name="fv_tab_shared_plans_n">分享集 %1$d</string>
++    <string name="fv_no_shared_plans">还没有收藏的分享集：在分享集详情页点一下星标</string>
++    <string name="fv_shared_plans_offline">此版本还没有接入分享集收藏</string>
++    <string name="fv_shared_plans_loading">正在读收藏的分享集…</string>
++    <string name="fv_shared_plans_failed">收藏的分享集暂时读不到：检查一下网络再试</string>
++    <string name="fv_more_shared_plans">还有 %1$d 条收藏的分享集没在这一屏：这一页只读最近 %2$d 条。</string>
+     <string name="fv_no_plans">还没有收藏的方案：在方案卡右上点一下星</string>
+diff --git a/composeApp/src/commonMain/composeResources/values-zh-rTW/strings.xml b/composeApp/src/commonMain/composeResources/values-zh-rTW/strings.xml
+--- a/composeApp/src/commonMain/composeResources/values-zh-rTW/strings.xml
++++ b/composeApp/src/commonMain/composeResources/values-zh-rTW/strings.xml
+@@ -591,2 +591,11 @@
+     <string name="share_save_collection">儲存推薦分享集</string>
++    <string name="fv_shared_plans_offline">此版本尚未接入分享集收藏</string>
++    <string name="fv_shared_plans_loading">正在讀取已收藏的分享集…</string>
++    <string name="fv_shared_plans_failed">收藏的分享集暫時讀取失敗，請檢查網路後重試</string>
++    <string name="fv_no_shared_plans">尚無收藏的分享集，點分享集詳情右上角的星星收藏</string>
++    <string name="fv_more_shared_plans">還有 %1$d 份已收藏分享集；此頁一次顯示 %2$d 份</string>
++    <string name="fv_tab_shared_plans">分享集</string>
++    <string name="fv_tab_shared_plans_n">分享集 %1$d</string>
++    <string name="share_voters_load_error">推薦名單載入失敗</string>
++    <string name="share_save_a11y">收藏這份分享集</string>
+     <string name="recommend_tab_share">推薦分享集</string>
+@@ -738,2 +747,3 @@
+     <string name="recommend_detail_title">推薦詳情</string>
++    <string name="recommend_detail_rank_label">目前排名</string>
+     <string name="recommend_detail_loading">正在讀取…</string>

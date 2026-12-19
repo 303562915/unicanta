@@ -1,4 +1,5 @@
 import { applyCommentEvents } from "./comment-events.js";
+import { readAiDeletionContext } from "./ai-deletion-context.js";
 import { identityBind, identityBindPublic, identityResolve, identityResolvePublic } from "./identity.js";
 import { identityCodeWrite } from "./identity-code.js";
 import { accountWrite } from "./account-write.js";
@@ -156,6 +157,10 @@ function jsonResponse(body, status, headers) {
 export default {
   async fetch(request, env = {}, ctx = null) {
     const url = new URL(request.url);
+
+    if (url.pathname === "/internal/v1/ai-deletion-context") {
+      return readAiDeletionContext(request, env);
+    }
 
     if (url.pathname === "/internal/v1/comment-events") {
       return applyCommentEvents(request, env);
@@ -432,6 +437,7 @@ export default {
       const sponsor = await readSponsorOwner(request, env);
       if (sponsor) return sponsor;
     }
+
     // 聊天读口（0089）：`conversations_for` / `conversation_detail` / `messages_*` / `conversation_live`。
     // 一条 POST 按 body 里的 `fn` 分发 —— 与客户端 `rpc(name, payload)` 一一对应，切流只换地址。
     if (url.pathname === "/api/v1/chat") {
@@ -541,3 +547,5 @@ export default {
     });
   },
 };
+
+

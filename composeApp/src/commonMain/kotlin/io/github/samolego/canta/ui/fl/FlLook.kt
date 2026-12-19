@@ -110,17 +110,20 @@ enum class FlNavBarStyle(val stored: Int) {
     }
 }
 
-/** Bottom-bar liquid-glass tier. Legacy and unrecognized values fall back to Standard. */
+/** 底栏液态玻璃档位：关闭、标准（无选中放大）与极致（参考库动态放大）。 */
 enum class FlGlass(val stored: Int) {
-    None(1),
     Standard(2),
+    None(1),
     Extreme(0);
 
     companion object {
         fun ofStored(value: Int): FlGlass = when (value) {
-            Extreme.stored -> Extreme
-            None.stored -> None
-            else -> Standard
+            // 0 was the old Standard (now Extreme); 4 was V3Ray (also Extreme).
+            // The retired Ultra/Maximum values now select the non-zoom Standard mode.
+            0, 4 -> Extreme
+            2, 3 -> Standard
+            1 -> None
+            else -> Extreme
         }
     }
 }

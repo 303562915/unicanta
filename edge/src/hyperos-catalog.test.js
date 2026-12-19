@@ -5,6 +5,7 @@ import { readHyperosCatalog, refreshHyperosCatalog } from "./hyperos-catalog.js"
 function fakeD1() {
   const statements = [];
   const rows = { releases: [], devices: [], releaseDevices: [], meta: null };
+  let failNextBatch = false;
   return {
     rows, statements,
     prepare(sql) {
@@ -24,24 +25,36 @@ function fakeD1() {
           if (sql.startsWith("DELETE FROM hyperos_releases")) rows.releases = [];
           if (sql.startsWith("DELETE FROM hyperos_devices")) rows.devices = [];
           if (sql.startsWith("DELETE FROM hyperos_release_devices")) rows.releaseDevices = [];
-          if (sql.startsWith("INSERT INTO hyperos_releases")) rows.releases.push({ id: params[0], releaseType: params[1], week: params[2], title: params[3], updateVersion: params[4], releaseDate: params[5], region: params[6], branchName: params[7], android: params[8], recovery: params[9], fastboot: params[10], sourceUrl: params[11] });
-          if (sql.startsWith("INSERT INTO hyperos_release_devices")) rows.releaseDevices.push({ release_id: params[0], codename: params[1], deviceName: params[2], android: params[3], recovery: params[4], fastboot: params[5] });
-          if (sql.startsWith("INSERT INTO hyperos_devices")) {
-            const row = { codename: params[0], deviceName: params[1], brand: params[2], series: params[3], supports: params[4], android: params[5], regions: params[6], sourceUrl: params[7] };
-            const existingIndex = rows.devices.findIndex((device) => device.codename === row.codename);
-            if (existingIndex < 0) rows.devices.push(row);
-            else rows.devices[existingIndex] = row;
+          if (sql.includes("INSERT INTO hyperos_releases")) rows.releases.push(...JSON.parse(params[0]).map((row) => ({
+            id: row.id, releaseType: row.release_type, week: row.week, title: row.title, updateVersion: row.update_version,
+            releaseDate: row.release_date, region: row.region, branchName: row.branch_name, android: row.android,
+            recovery: row.recovery, fastboot: row.fastboot, sourceUrl: row.source_url,
+          })));
+          if (sql.includes("INSERT INTO hyperos_release_devices")) rows.releaseDevices.push(...JSON.parse(params[0]).map((row) => ({
+            release_id: row.release_id, codename: row.codename, deviceName: row.device_name, android: row.android,
+            recovery: row.recovery, fastboot: row.fastboot,
+          })));
+          if (sql.includes("INSERT INTO hyperos_devices")) rows.devices.push(...JSON.parse(params[0]).map((row) => ({
+            codename: row.codename, deviceName: row.device_name, brand: row.brand, series: row.series,
+            supports: row.supports, android: row.android, regions: row.regions, sourceUrl: row.source_url,
+          })));
+          if (sql.includes("INSERT INTO hyperos_catalog_metadata")) {
+            if (sql.includes("last_error=excluded.last_error")) {
+              rows.meta = { ...(rows.meta || {}), loaded_at: rows.meta?.loaded_at || params[0], last_error: String(params[3] || "") };
+            } else {
+              rows.meta = { loaded_at: params[0], release_count: params[1], device_count: params[2], last_error: "" };
+            }
           }
-          if (sql.includes("INSERT INTO hyperos_catalog_metadata")) rows.meta = { loaded_at: params[0], release_count: 2, device_count: 1, last_error: sql.includes("last_error=excluded.last_error") ? String(params[3] || "") : "" };
         },
       };
     },
     async batch(items) {
       if (items.length > 100) throw new Error("D1 batch limit exceeded");
-      statements.push(...items.map((item) => item.sql));
+      if (failNextBatch) { failNextBatch = false; throw new Error("simulated_atomic_batch_failure"); }
       for (const item of items) item._exec();
       return [];
     },
+    failNextBatch() { failNextBatch = true; },
   };
 }
 
@@ -72,15 +85,19 @@ describe("HyperOS D1 catalog", () => {
   it("reads Hub device and stable/dev release JSON and populates D1", async () => {
     const DB = fakeD1();
     const result = await refreshHyperosCatalog({ DB }, { fetchImpl: fixtureFetch() });
-    expect(result).toMatchObject({ ok: true, deviceCount: 2, releaseCount: 2 });
+    expect(result).toMatchObject({ ok: true, deviceCount: 3, releaseCount: 2 });
     expect(DB.rows.releases.find((row) => row.releaseType === "dev")).toMatchObject({ updateVersion: "OS4.0.1.DEV", week: "700", id: "dev:cn:700" });
-    expect(DB.statements.filter((sql) => sql.startsWith("INSERT INTO hyperos_releases")).length).toBe(4);
+    expect(DB.statements.filter((sql) => sql.startsWith("INSERT INTO hyperos_releases")).length).toBe(1);
+    expect(DB.statements.filter((sql) => sql.startsWith("INSERT INTO hyperos_release_devices")).length).toBe(1);
+    expect(DB.statements.filter((sql) => sql.startsWith("INSERT INTO hyperos_devices")).length).toBe(1);
+    expect(DB.statements.length).toBe(7);
     expect(DB.rows.releases.find((row) => row.releaseType === "stable")).toMatchObject({ updateVersion: "OS4.0.1.0.XMCCNXM", android: "16", recovery: "cupid.zip" });
     expect(DB.rows.releaseDevices.some((row) => row.codename === "cupid" && row.android === "16" && row.recovery === "recovery.zip")).toBe(true);
     expect(DB.rows.devices.find((row) => row.codename === "cupid")).toMatchObject({ brand: "Xiaomi", series: '["小米系列","Xiaomi Series","xiaomi"]', supports: '["HyperOS 3"]', android: '["16"]', regions: '["cn","global"]' });
      const deviceResponse = await readHyperosCatalog(new Request("https://edge.test/api/v1/hyperos-catalog?type=devices"), { DB });
      expect((await deviceResponse.json()).items.find((row) => row.codename === "cupid")).toMatchObject({ series: ["小米系列", "Xiaomi Series", "xiaomi"], supports: ["HyperOS 3"], android: ["16"], regions: ["cn", "global"] });
-    expect(DB.rows.devices.find((row) => row.codename === "warsaw")).toMatchObject({ deviceName: "REDMI K100" });
+    expect(DB.rows.devices.find((row) => row.codename === "warsaw")).toMatchObject({ deviceName: "REDMI K90 至尊版" });
+    expect(DB.rows.devices.find((row) => row.codename === "warsaw_k100")).toMatchObject({ deviceName: "REDMI K100" });
     expect(DB.statements.filter((sql) => sql.startsWith("INSERT INTO hyperos_releases")).length).toBeGreaterThan(0);
     const repeated = await refreshHyperosCatalog({ DB }, { fetchImpl: vi.fn() });
     expect(repeated).toMatchObject({ ok: true, skipped: true, reason: "interval_guard" });
@@ -95,7 +112,69 @@ describe("HyperOS D1 catalog", () => {
     expect(result).toMatchObject({ ok: false, error: "source_http_503" });
     expect(DB.rows.releases).toEqual([{ id: "kept" }]);
     expect(DB.rows.meta.last_error).toBe("failed: source_http_503");
+    expect(DB.rows.meta.loaded_at).toBe("2026-12-16T00:00:00Z");
     expect((await readHyperosCatalog(new Request("https://edge.test/api/v1/hyperos-catalog"), { DB })).status).toBe(200);
+  });
+
+  it("keeps the previous snapshot when any requested OS ROM catalog fails", async () => {
+    const DB = fakeD1();
+    const oldRelease = { id: "kept-release" };
+    DB.rows.releases.push(oldRelease);
+    DB.rows.devices.push({ codename: "kept-device", deviceName: "Kept device" });
+    DB.rows.meta = { loaded_at: "2026-12-16T00:00:00Z", release_count: 1, device_count: 1, last_error: "" };
+    const baseFetch = fixtureFetch();
+    const fetchImpl = vi.fn(async (url) => {
+      const value = String(url);
+      if (value === "https://api.miuier.com/api/v3/roms/index.json") return Response.json([{ os: "OS4" }, { os: "OS3" }]);
+      if (value.endsWith("/roms/OS3.json")) return new Response("", { status: 503 });
+      return baseFetch(url);
+    });
+
+    const result = await refreshHyperosCatalog({ DB }, { fetchImpl });
+
+    expect(result).toMatchObject({ ok: false, error: "source_http_503" });
+    expect(DB.rows.releases).toEqual([oldRelease]);
+    expect(DB.rows.devices.map((row) => row.codename)).toEqual(["kept-device"]);
+    expect(DB.rows.meta).toMatchObject({ loaded_at: "2026-12-16T00:00:00Z", last_error: "failed: source_http_503" });
+  });
+
+  it("keeps the previous snapshot when any requested developer week fails", async () => {
+    const DB = fakeD1();
+    const oldRelease = { id: "kept-release" };
+    DB.rows.releases.push(oldRelease);
+    DB.rows.devices.push({ codename: "kept-device", deviceName: "Kept device" });
+    DB.rows.meta = { loaded_at: "2026-12-16T00:00:00Z", release_count: 1, device_count: 1, last_error: "" };
+    const baseFetch = fixtureFetch();
+    const fetchImpl = vi.fn(async (url) => String(url).endsWith("/dev/cn/700.json")
+      ? new Response("", { status: 503 })
+      : baseFetch(url));
+
+    const result = await refreshHyperosCatalog({ DB }, { fetchImpl });
+
+    expect(result).toMatchObject({ ok: false, error: "source_http_503" });
+    expect(DB.rows.releases).toEqual([oldRelease]);
+    expect(DB.rows.devices.map((row) => row.codename)).toEqual(["kept-device"]);
+    expect(DB.rows.meta).toMatchObject({ loaded_at: "2026-12-16T00:00:00Z", last_error: "failed: source_http_503" });
+  });
+
+  it("keeps the prior snapshot and loaded_at when the atomic replacement batch fails", async () => {
+    const DB = fakeD1();
+    const oldRelease = { id: "kept-release", releaseType: "stable", title: "Kept", updateVersion: "OS3.CNXM", releaseDate: "2026-12-16", region: "cn", branchName: "", android: "", recovery: "", fastboot: "", sourceUrl: "fixture" };
+    const oldDevice = { codename: "kept-device", deviceName: "Kept device", brand: "Xiaomi", series: "[]", supports: '["OS3"]', android: "[]", regions: '["cn"]', sourceUrl: "fixture" };
+    const oldRelation = { release_id: "kept-release", codename: "kept-device", deviceName: "Kept device", android: "", recovery: "", fastboot: "" };
+    DB.rows.releases.push(oldRelease);
+    DB.rows.devices.push(oldDevice);
+    DB.rows.releaseDevices.push(oldRelation);
+    DB.rows.meta = { loaded_at: "2026-12-16T00:00:00Z", release_count: 1, device_count: 1, last_error: "" };
+    DB.failNextBatch();
+
+    const result = await refreshHyperosCatalog({ DB }, { fetchImpl: fixtureFetch() });
+
+    expect(result).toMatchObject({ ok: false, error: "simulated_atomic_batch_failure" });
+    expect(DB.rows.releases).toEqual([oldRelease]);
+    expect(DB.rows.devices).toEqual([oldDevice]);
+    expect(DB.rows.releaseDevices).toEqual([oldRelation]);
+    expect(DB.rows.meta).toMatchObject({ loaded_at: "2026-12-16T00:00:00Z", last_error: "failed: simulated_atomic_batch_failure" });
   });
 
   it("serves D1 data with filtering and rejects unknown query keys", async () => {

@@ -9,7 +9,11 @@ import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
+import io.ktor.http.Url
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -17,12 +21,49 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.serializer
 
-/** Hub 的机型渲染图：按 codename 直接拼 `https://api.miuier.com/images/<codename>.png`。 */
+/** Hub 的渲染图与机型 JSON 共用唯一 slug；零售别名不一定等于硬件 codename。 */
 const val HYPEROS_HUB_IMAGE_BASE_URL = "https://api.miuier.com/images"
 
 fun hyperOSDeviceImageUrl(codename: String): String =
-    "$HYPEROS_HUB_IMAGE_BASE_URL/${codename.trim()}.png"
+    "$HYPEROS_HUB_IMAGE_BASE_URL/${codename.trim().lowercase()}.png"
+
+fun hyperOSDeviceImageUrl(device: HyperOSDevice): String =
+    hyperOSDeviceImageUrl(hyperOSHubDeviceSlug(device))
+
+internal fun hyperOSHubDeviceSlug(device: HyperOSDevice): String {
+    val sourceSlug = runCatching {
+        val url = Url(device.sourceUrl)
+        if (url.protocol.name == "https" && url.host.equals("api.miuier.com", ignoreCase = true)) {
+            Regex("^/api/v3/devices/([A-Za-z0-9_-]+)\\.json$")
+                .matchEntire(url.encodedPath)?.groupValues?.get(1)?.lowercase()
+        } else null
+    }.getOrNull()
+    val codename = device.codename.trim().lowercase()
+    // Older cached rows used the shared hardware codename even for the K100 retail alias.
+    return when {
+        codename == "warsaw" && device.deviceName.contains("K100", ignoreCase = true) && (sourceSlug == null || sourceSlug == "warsaw") -> "warsaw_k100"
+        else -> sourceSlug ?: codename
+    }
+}
+
+internal fun isHyperOSMainlandRelease(region: String, version: String): Boolean =
+    region.trim().equals("cn", ignoreCase = true) || version.trim().endsWith("CNXM", ignoreCase = true)
+
+internal fun isHyperOSMainlandDevice(device: HyperOSDevice): Boolean =
+    device.regions.any { it.trim().equals("cn", ignoreCase = true) } && device.supports.any {
+        it.trim().startsWith("OS", ignoreCase = true) || it.trim().startsWith("HyperOS", ignoreCase = true)
+    }
+
+private const val HUB_API_BASE_URL = "https://api.miuier.com/api/v3"
+private const val HUB_DEVICES_INDEX_URL = "$HUB_API_BASE_URL/index.json"
+private const val HUB_ROMS_INDEX_URL = "$HUB_API_BASE_URL/roms/index.json"
+private const val HUB_ROMS_BASE_URL = "$HUB_API_BASE_URL/roms"
+private const val HYPEROS_HUB_TIMEOUT_MS = 12_000L
+private const val HYPEROS_HUB_CONCURRENCY = 3
+private const val HYPEROS_SUMMARY_OS_LIMIT = 4
+private val HYPEROS_OS_FILE = Regex("^OS[1-4]$")
 
 @Serializable
 data class HyperOSReleaseDevice(
@@ -41,6 +82,8 @@ data class HyperOSRelease(
     val updateVersion: String,
     val releaseType: String = "stable",
     val releaseDate: String = "",
+    val region: String = "",
+    val branchName: String = "",
     val description: String = "",
     val sourceUrl: String,
     val devices: List<HyperOSReleaseDevice> = emptyList(),
@@ -57,6 +100,102 @@ data class HyperOSDevice(
     val android: List<String> = emptyList(),
     val regions: List<String> = emptyList(),
 )
+
+@Serializable
+private data class HubIndexDevice(
+    val device: String = "",
+    val codename: String = "",
+    val name: HubLocalizedName = HubLocalizedName(),
+    val brand: List<String> = emptyList(),
+    val series: List<HubSeries> = emptyList(),
+    val supports: List<String> = emptyList(),
+    val android: List<String> = emptyList(),
+    val regions: List<String> = emptyList(),
+)
+
+@Serializable
+private data class HubLocalizedName(val zh: String = "", val en: String = "")
+
+@Serializable
+private data class HubSeries(
+    val brand: String = "",
+    val zh: String = "",
+    val en: String = "",
+)
+
+@Serializable
+private data class HubRomIndexEntry(
+    val os: String = "",
+)
+
+@Serializable
+private data class HubRomRow(
+    val os: String = "",
+    val bigver: String = "",
+    val device: String = "",
+    val name: HubLocalizedName = HubLocalizedName(),
+    val version: String = "",
+    val android: String = "",
+    val region: String = "",
+    val branchName: HubLocalizedName = HubLocalizedName(),
+    val release: String = "",
+    val aspatch: String = "",
+    val recovery: String = "",
+    val fastboot: String = "",
+)
+
+private data class SummaryCandidate(
+    val osKey: String,
+    val deviceKey: String,
+    val release: HyperOSRelease,
+)
+
+private fun HubIndexDevice.toHyperOSDevice(): HyperOSDevice? {
+    val codename = device.trim().ifBlank { this.codename.trim() }
+    if (codename.isBlank()) return null
+    val name = name.zh.ifBlank { name.en }.ifBlank { codename }
+    return HyperOSDevice(
+        codename = codename,
+        deviceName = name,
+        brand = brand.joinToString("/"),
+        sourceUrl = "$HUB_API_BASE_URL/devices/${codename}.json",
+        series = series.flatMap { listOf(it.zh, it.en, it.brand) }.filter(String::isNotBlank).distinct(),
+        supports = supports,
+        android = android,
+        regions = regions,
+    )
+}
+
+private fun HubRomRow.toSummary(): SummaryCandidate {
+    val mainland = isHyperOSMainlandRelease(region, version)
+    val releaseRegion = if (mainland) "cn" else region
+    val channelName = branchName.zh.ifBlank { branchName.en }
+    val releaseType = when {
+        channelName.contains("Beta", ignoreCase = true) || channelName.contains("测试") || version.contains("BETA", ignoreCase = true) -> "beta"
+        channelName.contains("开发") || channelName.contains("Dev", ignoreCase = true) || version.endsWith("DEV", ignoreCase = true) -> "dev"
+        else -> "stable"
+    }
+    val description = listOf(
+        channelName,
+        region.uppercase().takeIf(String::isNotBlank),
+        "Android $android".takeIf { android.isNotBlank() },
+        "安全补丁 $aspatch".takeIf { aspatch.isNotBlank() },
+    ).filterNotNull().filter(String::isNotBlank).distinct().joinToString(" · ")
+    val sourceUrl = "$HUB_ROMS_BASE_URL/${os}.json"
+    val summary = HyperOSRelease(
+        id = "summary:$os:$device:$releaseRegion:$channelName:$version",
+        title = listOf(name.zh.ifBlank { name.en }, bigver).filter(String::isNotBlank).joinToString(" · "),
+        updateVersion = version,
+        releaseType = releaseType,
+        releaseDate = release,
+        region = releaseRegion,
+        branchName = channelName,
+        description = description,
+        sourceUrl = sourceUrl,
+        devices = listOf(HyperOSReleaseDevice(device, name.zh.ifBlank { name.en }, android, recovery, fastboot)),
+    )
+    return SummaryCandidate(os, device, summary)
+}
 
 /** Read-only projection of the Hub dataset synced to the Cloudflare D1 binding. */
 class HyperOSCatalogStore(
@@ -108,37 +247,122 @@ class HyperOSCatalogStore(
 
     suspend fun releases(): List<HyperOSRelease>? {
         val cached = ScreenCache.get<List<HyperOSRelease>>("hyperos.releases")
-        val fetched: List<HyperOSRelease>? = runCatching {
-            withTimeoutOrNull(12_000L) {
-                val response = client.get("${baseUrl.trimEnd('/')}/api/v1/hyperos-catalog?type=releases")
-                if (response.status.value !in 200..299) return@withTimeoutOrNull null
-                val items = Json.parseToJsonElement(extractItems(response.bodyAsText()))
-                Json { ignoreUnknownKeys = true }.decodeFromJsonElement(
-                    kotlinx.serialization.builtins.ListSerializer(HyperOSRelease.serializer()),
-                    items,
-                ).let { it as? List<HyperOSRelease> }
-            }
-        }.getOrNull()
+        val fetched = fetchEdgeList<HyperOSRelease>("releases")
         if (fetched != null) ScreenCache.put("hyperos.releases", fetched)
         return fetched ?: cached
     }
 
+    /** Loads one device's firmware only when its detail page asks for it. */
+    suspend fun firmware(device: HyperOSDevice): List<HyperOSRelease>? {
+        val hub = loadHyperOSFirmware(client, device)
+        if (hub != null) return hub
+        val slug = hyperOSHubDeviceSlug(device)
+        return releases()
+            ?.filter { release -> isHyperOSMainlandRelease(release.region, release.updateVersion) }
+            ?.filter { release ->
+                release.devices.any { row ->
+                    val rowDevice = device.copy(codename = row.codename, deviceName = row.deviceName, sourceUrl = "")
+                    hyperOSHubDeviceSlug(rowDevice) == slug ||
+                        (slug == "warsaw_k100" && row.codename.equals("warsaw", ignoreCase = true) &&
+                            row.deviceName.contains("K100", ignoreCase = true))
+                }
+            }
+            ?.sortedWith(
+                compareBy<HyperOSRelease> {
+                    when (it.releaseType.lowercase()) {
+                        "stable" -> 0
+                        "beta" -> 1
+                        "dev" -> 2
+                        else -> 3
+                    }
+                }.thenByDescending { it.releaseDate }.thenByDescending { it.updateVersion },
+            )
+    }
+
+    /**
+     * Reads the first four HyperOS ROM files (OS4..OS1) and keeps one newest Mainland row
+     * per device/channel within each OS generation. This is intentionally independent of
+     * the bounded D1 projection, so older devices such as Mi 10 remain discoverable.
+     */
+    suspend fun catalogSummaries(forceRefresh: Boolean = false): List<HyperOSRelease>? {
+        val cached = ScreenCache.get<List<HyperOSRelease>>("hyperos.catalog.summaries")
+            ?.filter { isHyperOSMainlandRelease(it.region, it.updateVersion) }
+        if (!forceRefresh && !cached.isNullOrEmpty()) return cached
+        if (forceRefresh) ScreenCache.remove("hyperos.catalog.summaries")
+        val fetched = runCatching {
+            val index = fetchHub<List<HubRomIndexEntry>>(HUB_ROMS_INDEX_URL) ?: return@runCatching null
+            val osFiles = index.asSequence().map { it.os.trim() }
+                .filter { it.matches(HYPEROS_OS_FILE) }
+                .take(HYPEROS_SUMMARY_OS_LIMIT)
+                .toList()
+            if (osFiles.isEmpty()) return@runCatching null
+            val osRows = osFiles.chunked(HYPEROS_HUB_CONCURRENCY).flatMap { chunk ->
+                coroutineScope {
+                    chunk.map { os ->
+                        async { fetchHub<List<HubRomRow>>("$HUB_ROMS_BASE_URL/$os.json") }
+                    }.awaitAll()
+                }
+            }
+            if (osRows.any { it == null }) return@runCatching null
+            val rows = osRows.filterNotNull().flatten()
+            rows.asSequence()
+                .filter { it.os.matches(HYPEROS_OS_FILE) && it.device.isNotBlank() && it.version.isNotBlank() }
+                .filter { isHyperOSMainlandRelease(it.region, it.version) }
+                .map { it.toSummary() }
+                .groupBy { "${it.osKey}|${it.deviceKey}|${it.release.region}|${it.release.branchName}" }
+                .values
+                .mapNotNull { candidates -> candidates.maxWithOrNull(compareBy<SummaryCandidate> { it.release.releaseDate }.thenBy { it.release.updateVersion })?.release }
+                .sortedWith(compareByDescending<HyperOSRelease> { it.releaseDate }.thenBy { it.updateVersion })
+        }.getOrNull()
+        if (fetched != null && fetched.isNotEmpty()) ScreenCache.put("hyperos.catalog.summaries", fetched)
+        val result = fetched?.takeIf { it.isNotEmpty() }
+            ?: releases()?.filter { isHyperOSMainlandRelease(it.region, it.updateVersion) }?.takeIf { it.isNotEmpty() }
+            ?: cached?.takeIf { it.isNotEmpty() }
+        // A forced refresh removes the old disk entry before fetching; persist the stale fallback again
+        // so a transient upstream failure does not erase the offline snapshot after process restart.
+        if (forceRefresh && !result.isNullOrEmpty()) ScreenCache.put("hyperos.catalog.summaries", result)
+        return result
+    }
+
     suspend fun devices(): List<HyperOSDevice>? {
         val cached = ScreenCache.get<List<HyperOSDevice>>("hyperos.devices")
-        val fetched: List<HyperOSDevice>? = runCatching {
-            withTimeoutOrNull(12_000L) {
-                val response = client.get("${baseUrl.trimEnd('/')}/api/v1/hyperos-catalog?type=devices")
-                if (response.status.value !in 200..299) return@withTimeoutOrNull null
-                val items = Json.parseToJsonElement(extractItems(response.bodyAsText()))
-                Json { ignoreUnknownKeys = true }.decodeFromJsonElement(
-                    kotlinx.serialization.builtins.ListSerializer(HyperOSDevice.serializer()),
-                    items,
-                ).let { it as? List<HyperOSDevice> }
-            }
+            ?.filter { isHyperOSMainlandDevice(it) }
+        val hubDevices = runCatching {
+            fetchHub<List<HubIndexDevice>>(HUB_DEVICES_INDEX_URL)
+                ?.mapNotNull { it.toHyperOSDevice() }
+                ?.filter { isHyperOSMainlandDevice(it) }
+                ?.distinctBy { it.codename to it.deviceName }
+                ?.takeIf { it.isNotEmpty() }
         }.getOrNull()
-        if (fetched != null) ScreenCache.put("hyperos.devices", fetched)
-        return fetched ?: cached
+        if (hubDevices != null) {
+            ScreenCache.put("hyperos.devices", hubDevices)
+            return hubDevices
+        }
+        val edgeDevices = fetchEdgeList<HyperOSDevice>("devices")
+            ?.filter { isHyperOSMainlandDevice(it) }
+        if (edgeDevices != null && edgeDevices.isNotEmpty()) ScreenCache.put("hyperos.devices", edgeDevices)
+        return edgeDevices?.takeIf { it.isNotEmpty() } ?: cached?.takeIf { it.isNotEmpty() }
     }
+
+    private suspend inline fun <reified T> fetchHub(url: String): T? = runCatching {
+        withTimeoutOrNull(HYPEROS_HUB_TIMEOUT_MS) {
+            val response = client.get(url)
+            if (!response.status.isSuccess()) return@withTimeoutOrNull null
+            json.decodeFromString<T>(response.bodyAsText())
+        }
+    }.getOrNull()
+
+    private suspend inline fun <reified T> fetchEdgeList(type: String): List<T>? = runCatching {
+        withTimeoutOrNull(HYPEROS_HUB_TIMEOUT_MS) {
+            val response = client.get("${baseUrl.trimEnd('/')}/api/v1/hyperos-catalog?type=$type")
+            if (!response.status.isSuccess()) return@withTimeoutOrNull null
+            val items = Json.parseToJsonElement(extractItems(response.bodyAsText()))
+            json.decodeFromJsonElement(
+                kotlinx.serialization.builtins.ListSerializer(serializer<T>()),
+                items,
+            )
+        }
+    }.getOrNull()
 
     private fun extractItems(body: String): String {
         val root = Json.parseToJsonElement(body).jsonObject

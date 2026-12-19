@@ -451,7 +451,7 @@ data class AppSettingsProto(
     /** Settings page bottom-bar destination order, stored as destination keys separated by commas. */
     @ProtoNumber(91) val bottomBarOrder: String = "",
     /**
-     * 底栏液态玻璃：0 极致（默认），1 关闭，2 标准；旧值 3/4 与其他未知值读取为标准。
+     * 底栏液态玻璃：0 标准（出厂），1 关闭，4 V3ray 特效；旧值 2/3 读取时回退为标准。
      * 只影响底栏和它那个选中胶囊，别的卡片不跟着变。
      */
     @ProtoNumber(70) val liquidGlass: Int = 0,
@@ -496,11 +496,17 @@ data class AppSettingsProto(
      * 对一下，命中就直接停在封禁页，一个请求都不必发。
      */
     @ProtoNumber(77) val banRecord: String = "",
-    /** @deprecated 主题页已移除此设置；字段号 78 保留以兼容旧存档解码。 */
+    /**
+     * 底栏自己的不透明度（20–100 的百分比）。**0 = 跟「液态玻璃」那一档走**（出厂）。
+     *
+     * 为什么要单独一格：玻璃三档只给了三个固定值，而「停靠」与「悬浮」两种形态对透明度的
+     * 感受完全不同——悬浮胶囊飘在内容上，太透看不清图标；停靠贴着底边一条，透一点反而更轻。
+     * 所以在三档之上再给一根连续可调的杆；调过的值只在这台手机上生效。
+     */
     @ProtoNumber(78) val navBarOpacity: Int = 0,
     /**
      * 选中胶囊（镜头）能不能「看穿」到背后的页面：开着（出厂）时镜头采样背后的页面做折射
-     * （放大镜），关着时显示为实色，不采样背后。
+     * （放大镜），关着时退成一块跟着 [navBarOpacity] 走的实色，不采样背后。
      */
     @ProtoNumber(88) val lensSeeThrough: Boolean = true,
     /**

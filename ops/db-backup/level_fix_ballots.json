@@ -363,7 +363,7 @@
   "choice": "unknown",
   "dimension": "level",
   "pkg": "com.android.providers.media.module",
-  "votes": 3
+  "votes": 2
  },
  {
   "choice": "bootloop",
@@ -381,24 +381,6 @@
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.android.providers.settings",
-  "votes": 1
- },
- {
-  "choice": "breaks",
-  "dimension": "impact",
-  "pkg": "com.android.quicksearchbox",
-  "votes": 1
- },
- {
-  "choice": "Advanced",
-  "dimension": "level",
-  "pkg": "com.android.quicksearchbox",
-  "votes": 1
- },
- {
-  "choice": "yes",
-  "dimension": "system",
-  "pkg": "com.android.quicksearchbox",
   "votes": 1
  },
  {
@@ -1378,18 +1360,6 @@
   "dimension": "level",
   "pkg": "com.oplus.deepthinker",
   "votes": 1
- },
- {
-  "choice": "breaks",
-  "dimension": "impact",
-  "pkg": "com.oplus.keyguard.personality.clocks",
-  "votes": 2
- },
- {
-  "choice": "Expert",
-  "dimension": "level",
-  "pkg": "com.oplus.keyguard.personality.clocks",
-  "votes": 2
  },
  {
   "choice": "Advanced",

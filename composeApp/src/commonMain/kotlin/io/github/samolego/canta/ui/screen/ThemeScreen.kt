@@ -404,7 +404,8 @@ fun ThemeScreen(
                 )
             }
 
-            // 选中胶囊「看穿」：出厂开。开着采样背后的页面做折射；关着显示为实色块。
+            // 选中胶囊「看穿」：出厂开。开着采样背后的页面做折射；关着退成跟着上面那根
+            // 不透明度走的实色块（见 AppSettingsProto.lensSeeThrough）。
             Spacer(modifier = Modifier.height(ThemeGroupGap))
             SettingsGroup {
                 SwitchSettingsItem(
@@ -990,7 +991,9 @@ private fun TabThumb(accent: FlAccent, style: FlColorStyle, slide: Boolean) {
 }
 
 /**
- * 液态玻璃档位缩略图：关闭档是不透的底栏，标准与极致共用玻璃底色，极致只放大内部图形。
+ * 液态玻璃那一组：同一条底栏画在四道竖纹上，透不透一眼就看出来。
+ *
+ * 缩略图不画真玻璃（那要真的模糊），画的是"底下那四道竖纹还能看见多少"——这就是三档的差别。
  */
 @Composable
 private fun GlassThumb(glass: FlGlass) {
@@ -1010,44 +1013,28 @@ private fun GlassThumb(glass: FlGlass) {
         }
         val barTop = size.height * 0.3f
         val barHeight = size.height * 0.34f
-        val barLeft = size.width * 0.08f
-        val barSize = Size(size.width * 0.84f, barHeight)
-        val barCorner = CornerRadius(barHeight / 2f)
-        val glassAlpha = if (glass == FlGlass.None) 1f else 0.40f
+        val alpha = when (glass) {
+            FlGlass.None -> 1f
+            FlGlass.Standard -> 0.40f
+            FlGlass.Extreme -> 0.40f
+        }
         drawRoundRect(
-            color = scheme.surfaceContainerHighest.copy(alpha = glassAlpha),
-            topLeft = Offset(barLeft, barTop),
-            size = barSize,
-            cornerRadius = barCorner,
+            color = scheme.surfaceContainerHighest.copy(alpha = alpha),
+            topLeft = Offset(size.width * 0.08f, barTop),
+            size = Size(size.width * 0.84f, barHeight),
+            cornerRadius = CornerRadius(barHeight / 2f),
         )
         if (glass != FlGlass.None) {
             drawRoundRect(
-                color = Color.White.copy(alpha = 0.55f),
-                topLeft = Offset(barLeft, barTop),
-                size = barSize,
-                cornerRadius = barCorner,
+                color = Color.White.copy(alpha = when (glass) {
+                    FlGlass.None -> 0f
+                    FlGlass.Standard -> 0.35f
+                    FlGlass.Extreme -> 0.35f
+                }),
+                topLeft = Offset(size.width * 0.08f, barTop),
+                size = Size(size.width * 0.84f, barHeight),
+                cornerRadius = CornerRadius(barHeight / 2f),
                 style = Stroke(width = 1.4f),
-            )
-        }
-
-        // 三个图标与下方文字短线，模拟底栏内部；极致档围绕各自中心放大 1.2 倍。
-        val contentScale = if (glass == FlGlass.Extreme) 1.2f else 1f
-        val iconY = barTop + barHeight * 0.34f
-        val iconRadius = barHeight * 0.115f * contentScale
-        val labelWidth = barHeight * 0.32f * contentScale
-        val labelHeight = barHeight * 0.09f * contentScale
-        listOf(0.30f, 0.50f, 0.70f).forEach { fraction ->
-            val centerX = barLeft + barSize.width * fraction
-            drawCircle(
-                color = scheme.primary,
-                radius = iconRadius,
-                center = Offset(centerX, iconY),
-            )
-            drawRoundRect(
-                color = scheme.onSurfaceVariant.copy(alpha = 0.85f),
-                topLeft = Offset(centerX - labelWidth / 2f, iconY + iconRadius * 1.7f),
-                size = Size(labelWidth, labelHeight),
-                cornerRadius = CornerRadius(labelHeight / 2f),
             )
         }
     }
@@ -1154,7 +1141,6 @@ private fun TextScaleChoices(
         }
     }
 }
-
 /**
  * 色板：第一格「跟随系统」，中间十二支预设，最后一格「自定义」。
  *

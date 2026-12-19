@@ -15,6 +15,7 @@ const TOKEN = "fixture-management-pat-with-more-than-32-characters";
 const FIXTURES = {
   plans: { id: 35, title: "再一次精简", note: "", brand: "Xiaomi", model: "23013RK75C", codename: "marble", rom: "HyperOS", rom_version: 1, rom_build: "1.0.2", sdk: 34, market_name: "Redmi Note 12 Turbo", packages: ["com.a", "com.b"], owner: "10003", owner_name: "开发者", created_at: "2026-12-15T00:00:00.000000Z", rebooted_at: "", is_test: 0, votes: 3, comments: 1 },
   recommendations: { id: 53, name: "v3ray", url: "https://github.com/303562915/v3ray", category: "vpn", summary: "s", license: "MIT", author: "a", author_id: "1", icon: "https://x/y.png", applied: true, created_at: "2026-12-01T00:00:00.000000Z", updated_at: "2026-12-02T00:00:00.000001Z", agrees: 2, disagrees: 0 },
+  comment_likes: { comment_id: "35", voter: "10009", created_at: "2026-12-01T00:00:00.000000Z" },
   airport_entries: { id: 7, name: "机场", url: "https://x", summary: "s", kind: "dedicated", author: "a", author_id: "2", created_at: "2026-11-11T00:00:00.000000Z", approved: true, agrees: 5, disagrees: 1, stars: 4.25, rating_count: 4, detail_json: "{\"price\":1}", has_subscription: 1 },
   crowd_airports: { id: 1, name: "众筹", url: "https://x", summary: "s", share: "1/2", author: "a", author_id: "3", target: 100, status: "open", created_at: "2026-10-01T00:00:00.000000Z", updated_at: "2026-10-02T00:00:00.000000Z", period: "2026-12", total_price: 12.5, details: "d", group_id: null, joined: 2 },
   package_votes: { pkg: "com.example.应用", yes_votes: 3, no_votes: 1, unknown_votes: 0, total_votes: 4 },
@@ -24,8 +25,6 @@ const FIXTURES = {
   posts: { id: 3, title: "t", body: "b", author: "a", author_id: "6", pinned: true, locked: false, category: "chat", tags_json: "[\"x\"]", created_at: "2026-06-01T00:00:00.000000Z", updated_at: "2026-06-02T00:00:00.000000Z", comments: 1, likes: 2 },
   post_comments: { id: 4, post_id: 3, body: "c", author: "a", author_id: "7", reply_to_id: null, reply_to_author: "", created_at: "2026-05-01T00:00:00.000000Z" },
   post_boosts: { id: 5, post_id: 3, body: "顶", author: "a", author_id: "8", created_at: "2026-05-02T00:00:00.000000Z" },
-  comment_likes: { comment_id: "9001", voter: "10002", created_at: "2026-12-10T00:00:00.000000Z" },
-  plan_votes: { plan_id: "56", voter: "10002", created_at: "2026-12-10T00:00:00.000000Z" },
   sponsor_entries: { id: 6, owner: "10003", name: "", amount_yuan: 10, amount_exact: 10.5, token_count: 2, kind: "money", anonymous: true, created_at: "2026-04-01T00:00:00.000000Z" },
   package_additions: { id: 12, pkg: "com.d", name: "n", removal: "r", notes: "", author: "a", author_id: "9", applied: false, published: true, applied_at: null, published_at: "2026-03-01T00:00:00.000000Z", agrees: 1, disagrees: 1, created_at: "2026-03-01T00:00:00.000000Z", updated_at: "2026-03-02T00:00:00.000000Z" },
   package_scores: { pkg: "com.example.应用", uninstalls: 40, small_batch: true, verdict: "safe", updated_at: "2026-03-02T00:00:00.000000Z", main_rom: "coloros" },
@@ -61,6 +60,8 @@ const TABLE_DELETE = /^DELETE FROM (\w+) WHERE/;
 
 function fakeD1(seed = {}, options = {}) {
   const tables = new Map(DOMAINS.map((domain) => [domain.table, (seed[domain.domain] ?? []).map((row) => ({ ...row }))]));
+  // New migrations are additive; the fake starts every projection table, including comment_likes_snapshot.
+
   const manifest = new Map();
   const writes = [];
 
@@ -193,14 +194,14 @@ function envWith(db) {
 // ---------------------------------------------------------------------------------------------
 
 describe("snapshot refresh in the Worker", () => {
-  it("正常一轮：17 个域都写进去，然后才推进 loaded_at", async () => {
+  it("正常一轮：16 个域都写进去，然后才推进 loaded_at", async () => {
     const db = fakeD1();
     const source = fakeSupabase();
     const result = await refreshSnapshots(envWith(db), { fetchImpl: source.impl });
 
     expect(result.ok, JSON.stringify(result)).toBe(true);
     expect(result.failed).toBe(0);
-    expect(result.domains).toHaveLength(17);
+    expect(result.domains).toHaveLength(16);
     expect(result.generation).toMatch(/^sync-\d{8}T\d{6}Z$/);
     expect(result.loadedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
 
@@ -213,8 +214,8 @@ describe("snapshot refresh in the Worker", () => {
       expect(entry.durationMs).toBeGreaterThanOrEqual(0);
     }
 
-    // 清单：17 行，且只有这一处写入 loaded_at
-    expect(db.manifest.size).toBe(17);
+    // 清单：16 行，且只有这一处写入 loaded_at
+    expect(db.manifest.size).toBe(16);
     for (const domain of DOMAINS) {
       const meta = db.manifest.get(domain.domain);
       expect(meta, `${domain.domain} 缺清单行`).toBeTruthy();
@@ -245,7 +246,7 @@ describe("snapshot refresh in the Worker", () => {
     expect(entry.ok).toBe(false);
     expect(entry.error).toMatch(/源返回 0 行/);
     expect(entry.fallback).toBe(false);
-    // 其它域都不许写：规划阶段就整轮作废
+    // 其它 12 个域都不许写：规划阶段就整轮作废
     expect(db.manifest.size).toBe(0);
     expect(db.writes).toEqual([]);
     expect(db.tables.get(posts.table)).toHaveLength(1);
@@ -347,13 +348,13 @@ describe("snapshot refresh in the Worker", () => {
     expect(result.error).toBeNull();
   });
 
-  it("17 个域都被尝试，顺序与 DOMAINS 一致", async () => {
+  it("16 个域都被尝试，顺序与 DOMAINS 一致", async () => {
     const db = fakeD1();
     const source = fakeSupabase();
     const result = await refreshSnapshots(envWith(db), { fetchImpl: source.impl });
     const remoteDomains = DOMAINS.filter((domain) => domain.source !== "d1");
 
-    expect(source.calls).toHaveLength(15);
+    expect(source.calls).toHaveLength(14);
     expect(source.calls.map((call) => call.domain)).toEqual(remoteDomains.map((domain) => domain.domain));
     expect(source.calls.some((call) => call.domain === "package_scores")).toBe(false);
     expect(source.calls.some((call) => call.domain === "package_scores_rom")).toBe(false);
@@ -479,7 +480,7 @@ describe("snapshot refresh in the Worker", () => {
     expect(db.writes.filter((write) => write.table === posts.table)).toEqual([]);
 
     // 清单仍推进，该域 row_count 与 D1 一致。
-    expect(db.manifest.size).toBe(17);
+    expect(db.manifest.size).toBe(16);
     expect(db.manifest.get("posts")).toMatchObject({
       row_count: 1,
       loaded_at: result.loadedAt,
@@ -580,7 +581,7 @@ describe("snapshot refresh in the Worker", () => {
       expect(db.manifest.get(domain.domain).generation, domain.domain).toBe(result.generation);
     }
     const localWrites = db.writes.slice(writesBefore);
-    expect(localWrites.filter((write) => write.kind === "manifest")).toHaveLength(17);
+    expect(localWrites.filter((write) => write.kind === "manifest")).toHaveLength(16);
     expect(localWrites.filter((write) => write.kind !== "manifest")).toEqual([]);
   });
 
@@ -602,7 +603,6 @@ describe("snapshot refresh in the Worker", () => {
     const entry = result.domains.find((candidate) => candidate.domain === "posts");
     expect(entry).toMatchObject({ ok: true, fallback: true, inserted: 0, updated: 0, deleted: 0 });
     expect(entry.fallbackReason).toMatch(/stale_fallback=force/);
-    expect(result.fallbackDomains).toHaveLength(15);
+    expect(result.fallbackDomains).toHaveLength(14);
   });
 });
-

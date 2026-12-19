@@ -473,26 +473,6 @@ export const DOMAINS = [
     }),
   },
   {
-    domain: "plan_votes",
-    table: "plan_votes_snapshot",
-    key: ["plan_id", "voter"],
-    columns: ["plan_id", "voter", "created_at", "source_id_order", "snapshot_generation"],
-    sourceLimit: 50_000,
-    // Votes written by older clients land in Supabase; this baseline lets the CF-only inbox see
-    // them. Local plan_votes rows override the same voter key, and inactive local rows suppress it.
-    sourceSql: `
-      select v.plan_id::text as plan_id, v.voter::text as voter,
-             ${utc("v.created_at")} as created_at
-        from public.plan_votes v
-       order by v.plan_id, v.voter`,
-    map: (r) => ({
-      plan_id: text(r.plan_id),
-      voter: text(r.voter),
-      created_at: text(r.created_at),
-      source_id_order: hashOrder(`plan_votes\u0000${text(r.plan_id)}\u0000${text(r.voter)}`),
-    }),
-  },
-  {
     domain: "posts",
     table: "posts_snapshot",
     key: ["id"],

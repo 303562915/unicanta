@@ -5,6 +5,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -63,6 +65,8 @@ class PostDraftStore(private val storage: AppBlobStorage) {
      * 空表，而不是把异常抛到界面上去 —— 丢草稿可惜，崩一次更糟。
      */
     private var loaded: Blob? = null
+    private var writeRevision: Long = 0L
+    private val writeMutex = Mutex()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -123,9 +127,14 @@ class PostDraftStore(private val storage: AppBlobStorage) {
             drafts = drafts.sortedByDescending { it.updatedAt }.take(PostDraftLimit),
         )
         loaded = next
+        val revision = ++writeRevision
         scope.launch {
-            runCatching {
-                storage.write(json.encodeToString(Blob.serializer(), next).encodeToByteArray())
+            writeMutex.withLock {
+                // Several autosaves can queue before IO starts; persist only the newest snapshot.
+                if (revision != writeRevision) return@withLock
+                runCatching {
+                    storage.write(json.encodeToString(Blob.serializer(), next).encodeToByteArray())
+                }
             }
         }
     }

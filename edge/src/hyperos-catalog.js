@@ -50,11 +50,11 @@ function deviceRows(devices) {
   const unique = new Map();
   for (const device of Array.isArray(devices) ? devices : []) {
     if (!device || typeof device !== "object") continue;
-    const codename = String(device.codename || device.device || "").trim();
+    // `device` is the unique Hub JSON slug. `codename` may intentionally be shared by retail aliases
+    // (notably `warsaw` / `warsaw_k100`), so key D1 rows by the slug to keep both models visible.
+    const codename = String(device.device || device.codename || "").trim();
     if (!codename) continue;
     const brand = Array.isArray(device.brand) ? device.brand.join("/") : String(device.brand || "");
-    // Hub aliases may share a codename (e.g. warsaw / warsaw_k100). D1 stores one canonical
-    // row per codename, and choosing the later alias keeps the current retail name discoverable.
     unique.set(codename.slice(0, 100), { codename: codename.slice(0, 100),
       deviceName: device.name?.zh || device.name?.en || codename, brand,
       series: normalizeSeries(device.series),
@@ -64,6 +64,10 @@ function deviceRows(devices) {
       sourceUrl: `${HUB_API}/devices/${encodeURIComponent(codename)}.json` });
   }
   return [...unique.values()];
+}
+
+function isMainlandRelease(row) {
+  return String(row.region || "").trim().toLowerCase() === "cn" || /CNXM$/i.test(String(row.updateVersion || "").trim());
 }
 
 function releaseRows(index, devicesByCodename, detailByWeek) {
@@ -142,8 +146,9 @@ export async function refreshHyperosCatalog(env = {}, options = {}) {
     if (weeks.length === 0) throw new Error("source_payload_empty_or_unrecognized");
     const latestWeek = String(devIndex?.latest ?? weeks[0]?.week ?? "");
     const osCatalogs = await Promise.all((romIndex.filter((item) => /^OS/.test(item?.os || "")).slice(0, 2)).map(async (item) => {
-      try { return [item.os, await fetchJson(`${HUB_API}/roms/${encodeURIComponent(item.os)}.json`, fetchImpl)]; }
-      catch { return [item.os, []]; }
+      const entries = await fetchJson(`${HUB_API}/roms/${encodeURIComponent(item.os)}.json`, fetchImpl);
+      if (!Array.isArray(entries)) throw new Error(`source_payload_invalid:${item.os}`);
+      return [item.os, entries];
     }));
     const stableRows = osCatalogs.flatMap(([os, entries]) => entries.map((entry) => ({
 
@@ -155,15 +160,16 @@ export async function refreshHyperosCatalog(env = {}, options = {}) {
       sourceUrl: `${HUB_API}/roms/${encodeURIComponent(os)}.json`,
       devices: [{ codename: entry.device || "", deviceName: entry.name?.zh || entry.name?.en || entry.device || "",
         android: entry.android || "", recovery: entry.recovery || "", fastboot: entry.fastboot || "" }],
-    })).sort((a, b) => b.releaseDate.localeCompare(a.releaseDate)).slice(0, MAX_ROM_ROWS));
+    })).sort((a, b) => Number(isMainlandRelease(b)) - Number(isMainlandRelease(a)) || b.releaseDate.localeCompare(a.releaseDate)).slice(0, MAX_ROM_ROWS));
     const details = await Promise.all(weeks.map(async (week) => {
       const id = String(week?.week ?? "");
       const region = String(week?.region || "cn");
-      if (!id) return null;
-      try { return [id, await fetchJson(`${HUB_API}/dev/${encodeURIComponent(region)}/${encodeURIComponent(id)}.json`, fetchImpl)]; }
-      catch { return null; }
+      if (!id) throw new Error("source_payload_missing_week");
+      const detail = await fetchJson(`${HUB_API}/dev/${encodeURIComponent(region)}/${encodeURIComponent(id)}.json`, fetchImpl);
+      if (!detail || typeof detail !== "object") throw new Error(`source_payload_invalid_week:${id}`);
+      return [id, detail];
     }));
-    const detailByWeek = new Map(details.filter(Boolean));
+    const detailByWeek = new Map(details);
     const releaseList = [...stableRows, ...releaseRows(devIndex, devicesByCodename, detailByWeek)];
     // 最新周详情失败时只保留最近已抓取的公告，避免用不完整结果清空 D1。
     if (!detailByWeek.has(latestWeek)) throw new Error("latest_release_detail_unavailable");
@@ -183,40 +189,51 @@ export async function refreshHyperosCatalog(env = {}, options = {}) {
     if (releaseIndex.totalRoms > 0 && stableRows.length === 0) throw new Error("stable_release_catalog_unavailable");
     if (!releaseRowsToWrite.some((row) => row.releaseType === "stable")) throw new Error("stable_release_catalog_empty");
 
-    const releaseStatements = releaseRowsToWrite.map((row) => db.prepare("INSERT INTO hyperos_releases (id,release_type,week,title,update_version,release_date,region,branch_name,android,recovery,fastboot,source_url,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
-      .bind(row.id, row.releaseType, row.week, row.title, row.updateVersion, row.releaseDate, row.region || "", row.branchName || "", row.android || "", row.recovery || "", row.fastboot || "", row.sourceUrl, now));
-    const relationStatements = releaseRowsToWrite.flatMap((row) => (row.devices || []).map((device) => db.prepare("INSERT INTO hyperos_release_devices (release_id,codename,device_name,android,recovery,fastboot) VALUES (?,?,?,?,?,?)")
-      .bind(row.id, device.codename, device.deviceName, device.android, device.recovery, device.fastboot)));
-    const deviceStatements = devices.map((row) => db.prepare("INSERT INTO hyperos_devices (codename,device_name,brand,series,supports,android,regions,source_url,updated_at) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(codename) DO UPDATE SET device_name=excluded.device_name,brand=excluded.brand,series=excluded.series,supports=excluded.supports,android=excluded.android,regions=excluded.regions,source_url=excluded.source_url,updated_at=excluded.updated_at")
-      .bind(row.codename, row.deviceName, row.brand, JSON.stringify(row.series), JSON.stringify(row.supports), JSON.stringify(row.android), JSON.stringify(row.regions), row.sourceUrl, now));
-    const totalStatements = releaseStatements.length + relationStatements.length + deviceStatements.length + 4;
+    const relationRows = releaseRowsToWrite.flatMap((row) => (row.devices || []).map((device) => ({
+      release_id: row.id, codename: device.codename, device_name: device.deviceName,
+      android: device.android || "", recovery: device.recovery || "", fastboot: device.fastboot || "",
+    })));
+    const totalStatements = releaseRowsToWrite.length + relationRows.length + devices.length + 4;
     if (totalStatements > 900) throw new Error("catalog_batch_limit_exceeded");
-    // A single D1 batch makes the catalog replacement atomic: readers see either the old generation or the complete new one.
-    const deleteStatements = [
+    const releaseJson = JSON.stringify(releaseRowsToWrite.map((row) => ({
+      id: row.id, release_type: row.releaseType, week: row.week || "", title: row.title,
+      update_version: row.updateVersion, release_date: row.releaseDate || "", region: row.region || "",
+      branch_name: row.branchName || "", android: row.android || "", recovery: row.recovery || "",
+      fastboot: row.fastboot || "", source_url: row.sourceUrl, updated_at: now,
+    })));
+    const relationJson = JSON.stringify(relationRows);
+    const deviceJson = JSON.stringify(devices.map((row) => ({
+      codename: row.codename, device_name: row.deviceName, brand: row.brand,
+      series: JSON.stringify(row.series), supports: JSON.stringify(row.supports),
+      android: JSON.stringify(row.android), regions: JSON.stringify(row.regions),
+      source_url: row.sourceUrl, updated_at: now,
+    })));
+    const statements = [
       db.prepare("DELETE FROM hyperos_release_devices"),
       db.prepare("DELETE FROM hyperos_releases"),
       db.prepare("DELETE FROM hyperos_devices"),
-    ];
-    await db.batch(deleteStatements);
-    const insertStatements = [
-      ...releaseStatements,
-      ...relationStatements,
-      ...deviceStatements,
+      db.prepare(`INSERT INTO hyperos_releases (id,release_type,week,title,update_version,release_date,region,branch_name,android,recovery,fastboot,source_url,updated_at)
+        SELECT json_extract(value,'$.id'),json_extract(value,'$.release_type'),json_extract(value,'$.week'),json_extract(value,'$.title'),json_extract(value,'$.update_version'),json_extract(value,'$.release_date'),json_extract(value,'$.region'),json_extract(value,'$.branch_name'),json_extract(value,'$.android'),json_extract(value,'$.recovery'),json_extract(value,'$.fastboot'),json_extract(value,'$.source_url'),json_extract(value,'$.updated_at') FROM json_each(?)`).bind(releaseJson),
+      db.prepare(`INSERT INTO hyperos_release_devices (release_id,codename,device_name,android,recovery,fastboot)
+        SELECT json_extract(value,'$.release_id'),json_extract(value,'$.codename'),json_extract(value,'$.device_name'),json_extract(value,'$.android'),json_extract(value,'$.recovery'),json_extract(value,'$.fastboot') FROM json_each(?)`).bind(relationJson),
+      db.prepare(`INSERT INTO hyperos_devices (codename,device_name,brand,series,supports,android,regions,source_url,updated_at)
+        SELECT json_extract(value,'$.codename'),json_extract(value,'$.device_name'),json_extract(value,'$.brand'),json_extract(value,'$.series'),json_extract(value,'$.supports'),json_extract(value,'$.android'),json_extract(value,'$.regions'),json_extract(value,'$.source_url'),json_extract(value,'$.updated_at') FROM json_each(?)`).bind(deviceJson),
       db.prepare(`INSERT INTO hyperos_catalog_metadata (source,loaded_at,release_count,device_count,last_error) VALUES ('miuier.com',?,?,?,'') ON CONFLICT(source) DO UPDATE SET loaded_at=excluded.loaded_at,release_count=excluded.release_count,device_count=excluded.device_count,last_error=''`)
         .bind(now, releaseRowsToWrite.length, devices.length),
     ];
-    for (let offset = 0; offset < insertStatements.length; offset += 80) {
-      await db.batch(insertStatements.slice(offset, offset + 80));
-    }
+    if (statements.length > 100) throw new Error("catalog_batch_limit_exceeded");
+    // D1 batch commits deletes, FK parent/child inserts and metadata atomically.
+    await db.batch(statements);
     return { ok: true, loadedAt: now, releaseCount: releaseRowsToWrite.length, deviceCount: devices.length };
   } catch (error) {
     const message = String(error?.message || error).slice(0, 240);
     console.warn(JSON.stringify({ task: "hyperos_catalog_refresh", ok: false, error: message }));
     if (db?.prepare && db?.batch) {
-      const previous = await db.prepare("SELECT release_count, device_count FROM hyperos_catalog_metadata WHERE source = 'miuier.com'").first().catch(() => null);
-      const releaseCount = Math.max(1, Number(previous?.release_count) || 0);
-      const deviceCount = Math.max(1, Number(previous?.device_count) || 0);
-      await db.batch([db.prepare("INSERT INTO hyperos_catalog_metadata (source,loaded_at,release_count,device_count,last_error) VALUES ('miuier.com',?,?,?,?) ON CONFLICT(source) DO UPDATE SET last_error=excluded.last_error").bind(new Date().toISOString(), releaseCount, deviceCount, `failed: ${message}`)]).catch(() => {});
+      const previous = await db.prepare("SELECT loaded_at, release_count, device_count FROM hyperos_catalog_metadata WHERE source = 'miuier.com'").first().catch(() => null);
+      const loadedAt = previous?.loaded_at || new Date().toISOString();
+      const releaseCount = Math.max(0, Number(previous?.release_count) || 0);
+      const deviceCount = Math.max(0, Number(previous?.device_count) || 0);
+      await db.batch([db.prepare("INSERT INTO hyperos_catalog_metadata (source,loaded_at,release_count,device_count,last_error) VALUES ('miuier.com',?,?,?,?) ON CONFLICT(source) DO UPDATE SET last_error=excluded.last_error").bind(loadedAt, releaseCount, deviceCount, `failed: ${message}`)]).catch(() => {});
     }
     return { ok: false, error: message };
   }

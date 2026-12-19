@@ -898,7 +898,7 @@ private fun SharedPlanLikes(
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                        voters.forEach { voter ->
+                voters.forEach { voter ->
                     val id = voter.userId.trim()
                     val label = voter.displayName.trim().ifBlank {
                         if (id.isBlank()) stringResource(Res.string.share_sender_none)

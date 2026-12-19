@@ -35,12 +35,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import io.github.samolego.canta.ui.fl.FlGlyphs
-import io.github.samolego.canta.ui.fl.FlGlass
-import io.github.samolego.canta.ui.fl.FlNavBarStyle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.data.recommend.CommunityAirport
@@ -94,9 +90,6 @@ fun AirportHubScreen(
      * 先不发请求（见 [AirportRankTab] / [AirportCrowdTab] 的同名参数）。
      */
     identityReady: Boolean = true,
-    dockedNavBar: Boolean = false,
-    liquidGlass: Int = 0,
-    lensSeeThrough: Boolean = true,
 ) {
     /** 0 排行 / 1 众筹。存着它，从这里进详情再回来还停在原来那一格。 */
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -125,7 +118,6 @@ fun AirportHubScreen(
         } else {
             stringResource(Res.string.ah_rank)
         }
-    val dockBackdrop = rememberLayerBackdrop()
 
     Scaffold(
         topBar = {
@@ -170,8 +162,7 @@ fun AirportHubScreen(
         val (dock, dockScroll) = rememberDockVisibility()
         // 换一格就把底栏放回来：上一格划到底藏起来的状态不该带到新的一格里。
         LaunchedEffect(tab) { dock.show() }
-        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
-            Box(modifier = Modifier.fillMaxSize().layerBackdrop(dockBackdrop).dockScroll(dockScroll)) {
+        Box(modifier = Modifier.fillMaxSize().padding(padding).dockScroll(dockScroll)) {
             when (tab) {
                 // 一张榜：所有机场，认同一票就是点赞，带价格 / 流量 / 周期筛选（见 [AirportRankTab]）。
                 0 -> AirportRankTab(
@@ -201,10 +192,9 @@ fun AirportHubScreen(
                     identityReady = identityReady,
                 )
             }
-            }
 
             CollapsingBottomBar(
-                visible = if (dockedNavBar) true else dock.visible,
+                visible = dock.visible,
                 modifier = Modifier.align(Alignment.BottomCenter),
             ) {
                 FloatingPillBar(
@@ -213,10 +203,6 @@ fun AirportHubScreen(
                         BottomBarItem("crowd", FlGlyphs.send, stringResource(Res.string.ah_crowd), tab == 1),
                     ),
                     onSelect = { key -> tab = if (key == "crowd") 1 else 0 },
-                    style = if (dockedNavBar) FlNavBarStyle.Docked else FlNavBarStyle.Floating,
-                    glass = FlGlass.ofStored(liquidGlass),
-                    lensSeeThrough = lensSeeThrough,
-                    backdrop = dockBackdrop,
                 )
             }
         }

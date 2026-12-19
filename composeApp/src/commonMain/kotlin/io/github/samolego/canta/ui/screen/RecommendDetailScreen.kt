@@ -2406,31 +2406,18 @@ private fun RecommendApkBox(
     val latestPublished = apk.latestPublished
     var selectedChannel by remember(entry.url) { mutableStateOf(ApkChannel.STABLE) }
     var channelApk by remember(entry.url) { mutableStateOf<Map<ApkChannel, GithubApk>>(emptyMap()) }
-    var channelRetry by remember(entry.url) { mutableIntStateOf(0) }
-    var channelLoading by remember(entry.url) { mutableStateOf(false) }
-    var channelError by remember(entry.url) { mutableStateOf<String?>(null) }
-    LaunchedEffect(entry.url, selectedChannel, repository, channelRetry) {
-        if (selectedChannel != ApkChannel.DEVELOPMENT || channelApk[selectedChannel] != null) return@LaunchedEffect
-        channelLoading = true
-        channelError = null
-        try {
-            val repo = repository
-            if (repo == null) {
-                channelError = offlineLabel
-                return@LaunchedEffect
+    LaunchedEffect(entry.url, selectedChannel, repository) {
+        val channel = selectedChannel
+        if (channel == ApkChannel.DEVELOPMENT && channelApk[channel] == null) {
+            repository?.githubApk(entry.url, channel, platform.supportedAbis())?.let { found ->
+                channelApk = channelApk + (channel to found)
             }
-            val found = repo.githubApk(entry.url, selectedChannel, platform.supportedAbis())
-            if (found != null) channelApk = channelApk + (selectedChannel to found)
-            else channelError = repo.lastError ?: offlineLabel
-        } finally {
-            channelLoading = false
         }
     }
     val selectedApk = channelApk[selectedChannel]
     val selectedTag = selectedApk?.tag ?: if (selectedChannel == ApkChannel.STABLE) latestTag else null
     val selectedPublished = selectedApk?.publishedAt ?: if (selectedChannel == ApkChannel.STABLE) latestPublished else ""
-    val selectedChannelLoading = selectedChannel == ApkChannel.DEVELOPMENT && channelLoading
-    val selectedChannelError = if (selectedChannel == ApkChannel.DEVELOPMENT && !channelLoading && selectedApk == null) channelError else null
+    val selectedChannelLoading = selectedChannel == ApkChannel.DEVELOPMENT && selectedApk == null
     var checking by remember { mutableStateOf(false) }
     /** 本机那一份的版本说法；null = 本机没装（或不知道装的是谁）。 */
     val mine = localInstalled?.let { versionText(it.versionName, it.versionCode) }
@@ -2455,7 +2442,6 @@ private fun RecommendApkBox(
     }
     val bannerTitle = when {
         selectedChannelLoading -> stringResource(Res.string.recommend_apk_looking)
-        selectedChannelError != null -> selectedChannelError
         localInstalled != null && selectedTag != null -> when (hasUpdate) {
             // newerThan() 的 true 表示远端有更新，false 才是本机已经跟上。
             true -> stringResource(Res.string.recommend_apk_update_to, selectedTag)
@@ -2481,7 +2467,6 @@ private fun RecommendApkBox(
     /** 副标题第一段：本机装着时把「vX · 更新于 …」整句摆出来；没装时标题已经写了 vX，只留日期。 */
     val latestSubLine = when {
         selectedChannelLoading -> stringResource(Res.string.recommend_apk_looking)
-        selectedChannelError != null -> selectedChannelError
         selectedTag == null -> stringResource(Res.string.recommend_apk_check_hint)
         localInstalled == null -> updatedLabel.ifBlank { stringResource(Res.string.recommend_apk_check_hint) }
         else -> latestLine
@@ -2523,7 +2508,6 @@ private fun RecommendApkBox(
     val stableSelected = selectedChannel == ApkChannel.STABLE
     val selectedActionLabel = when {
         selectedChannelLoading -> stringResource(Res.string.recommend_apk_looking)
-        selectedChannelError != null -> stringResource(Res.string.recommend_apk_download_short)
         !stableSelected -> stringResource(Res.string.recommend_apk_download_dev) +
             selectedTag?.let { " $it" }.orEmpty()
         openInstead -> stringResource(Res.string.recommend_apk_open)
@@ -2541,7 +2525,7 @@ private fun RecommendApkBox(
             onCheck = checkLatestUpdate,
         )
 
-        // 紧凑的下载与版本通道操作。
+        // 详情页操作保持紧凑：下载与通道选择同高的小圆角按钮，不再铺满成两颗大胶囊。
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -2552,8 +2536,6 @@ private fun RecommendApkBox(
                     if (stableSelected && openInstead) {
                         val pkg = localInstalled?.packageName
                         if (pkg != null && !platform.launchApp(pkg)) platform.showMessage(openFailedLabel)
-                    } else if (selectedChannelError != null) {
-                        channelRetry++
                     } else {
                         quickDownload(selectedChannel)
                     }

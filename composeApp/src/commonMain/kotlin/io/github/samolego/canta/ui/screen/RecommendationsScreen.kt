@@ -201,13 +201,9 @@ import io.github.samolego.canta.ui.component.rememberOpenedFresh
 import io.github.samolego.canta.ui.component.rememberRememberedListState
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.ScrollToTopEffect
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import io.github.samolego.canta.ui.fl.colorOf
-import io.github.samolego.canta.ui.fl.FlGlass
 import io.github.samolego.canta.ui.fl.FlGlyphIcon
 import io.github.samolego.canta.ui.fl.FlGlyphs
-import io.github.samolego.canta.ui.fl.FlNavBarStyle
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.util.IdentitySetup
 import kotlinx.coroutines.launch
@@ -387,9 +383,6 @@ fun RecommendationsScreen(
     /** 新建一份推荐分享集。 */
     onCreateSharedPlan: () -> Unit = {},
     onSharePlan: (SharedPlan) -> Unit = {},
-    dockedNavBar: Boolean = false,
-    liquidGlass: Int = 0,
-    lensSeeThrough: Boolean = true,
 ) {
     val scope = rememberCoroutineScope()
     // 下面这些提示在协程 / 回调里赋值，那里读不了 stringResource，先在这里取好。
@@ -418,9 +411,9 @@ fun RecommendationsScreen(
      * 「全部」在横条**第一个**，与下面按分类分的组标题对得上。
      */
     var categoryPick by rememberSaveable { mutableStateOf("") }
-    /** PagerState is the single source of truth for all four destinations. */
+    /** Which bottom-bar page is showing; the catalog opens first. */
     val tabs = rememberPagerState(initialPage = TAB_LIST, pageCount = { 4 })
-    val selectedTab = tabs.settledPage
+    val selectedTab = tabs.currentPage
 
     // 搜索框放在分段控件（TAB）下面，**默认收起**；点顶栏那颗搜索图标才展开并聚焦，再点一下
     // （输入框空着时那颗 X）收起。往上滑（内容往下滚）且没在输入时也自动收起。
@@ -445,8 +438,8 @@ fun RecommendationsScreen(
         }
     }
 
-    // PagerState owns the selected page; tab taps animate the pager directly and swipe gestures
-    // update every dependent control from the settled page, so indicator and displayed content agree.
+    // 四个页面共用 PagerState 作为唯一选中状态。底栏点击直接驱动 pager；左右滑动时
+    // 底栏选中态跟随 currentPage，避免 tab state 与 pager state 分别更新而出现错页。
     LaunchedEffect(tabs) {
         snapshotFlow { tabs.currentPage to tabs.isScrollInProgress }.collect { (page, scrolling) ->
             if (!scrolling && page == TAB_LIST && searchExpanded && query.isBlank()) {
@@ -648,7 +641,6 @@ fun RecommendationsScreen(
     val myShareTabLabel = stringResource(Res.string.share_tab_my_sets)
 
     val (dock, dockScroll) = rememberDockVisibility()
-    val dockBackdrop = rememberLayerBackdrop()
     LaunchedEffect(selectedTab) { dock.show() }
 
     Scaffold(
@@ -750,15 +742,11 @@ fun RecommendationsScreen(
             onOpenDetail(RECOMMEND_SOURCE_SUGGESTION, app.id.toString())
         }
         val downloadApp: (RecommendedApp) -> Unit = { app ->
-            if (githubProjectUrl(app.url) == null) {
-                platform.openUrl(app.url)
+            val communityId = app.id.removePrefix(COMMUNITY_ID_PREFIX)
+            if (communityId != app.id) {
+                onDownloadApp(RECOMMEND_SOURCE_SUGGESTION, communityId)
             } else {
-                val communityId = app.id.removePrefix(COMMUNITY_ID_PREFIX)
-                if (communityId != app.id) {
-                    onDownloadApp(RECOMMEND_SOURCE_SUGGESTION, communityId)
-                } else {
-                    onDownloadApp(RECOMMEND_SOURCE_APP, app.id)
-                }
+                onDownloadApp(RECOMMEND_SOURCE_APP, app.id)
             }
         }
 
@@ -769,7 +757,7 @@ fun RecommendationsScreen(
         ) {
             HorizontalPager(
                 state = tabs,
-                modifier = Modifier.fillMaxSize().layerBackdrop(dockBackdrop).nestedScroll(headerScroll),
+                modifier = Modifier.fillMaxSize().nestedScroll(headerScroll),
             ) { shown ->
             if (shown == TAB_VOTE) {
                 // 已上榜的从投票队列里移走：票已经够了、决定已经下了，再在这里列一次只是在请人
@@ -915,7 +903,7 @@ fun RecommendationsScreen(
             }
 
             CollapsingBottomBar(
-                visible = if (dockedNavBar) true else dock.visible,
+                visible = dock.visible,
                 modifier = Modifier.align(Alignment.BottomCenter),
             ) {
                 FloatingPillBar(
@@ -932,14 +920,12 @@ fun RecommendationsScreen(
                             "mine" -> TAB_MINE
                             else -> TAB_LIST
                         }
-                        scope.launch { tabs.animateScrollToPage(page) }
+                        if (page != tabs.currentPage) {
+                            scope.launch { tabs.animateScrollToPage(page) }
+                        }
                     },
                     onReselect = {},
                     equalItemWidths = true,
-                    style = if (dockedNavBar) FlNavBarStyle.Docked else FlNavBarStyle.Floating,
-                    glass = FlGlass.ofStored(liquidGlass),
-                    lensSeeThrough = lensSeeThrough,
-                    backdrop = dockBackdrop,
                 )
             }
         }
@@ -1497,7 +1483,7 @@ private fun RecommendationCard(
     val accent = remember(app.accent, app.id) { accentOf(app.accent, app.id) }
     val scheme = MaterialTheme.colorScheme
     val category = categoryLabel(app.category)
-    val canDownload = app.url.isNotBlank()
+    val canDownload = githubProjectUrl(app.url) != null
 
     Card(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp),

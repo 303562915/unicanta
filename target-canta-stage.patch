@@ -1,0 +1,28 @@
+diff --git a/composeApp/src/commonMain/kotlin/io/github/samolego/canta/ui/CantaApp.kt b/composeApp/src/commonMain/kotlin/io/github/samolego/canta/ui/CantaApp.kt
+--- a/composeApp/src/commonMain/kotlin/io/github/samolego/canta/ui/CantaApp.kt
++++ b/composeApp/src/commonMain/kotlin/io/github/samolego/canta/ui/CantaApp.kt
+@@ -1848,6 +1848,7 @@
+                 SharedPlanDetailScreen(
+                     planId = sharedPlanId,
+                     store = sharedPlanStore,
++                    savedPlans = deps.savedSharedPlans,
+                     platform = platform,
+                     author = planAuthor,
+                     authorId = planIdentity,
+@@ -2962,11 +2963,16 @@
+             }
+             backPreviewComposable(route = Screen.Favorites.route) {
+                 FavoritesScreen(
+                     repository = communityRepository,
+                     posts = postStore,
+                     savedPlans = deps.savedPlans,
+                     postReads = deps.postReads,
++                    savedSharedPlans = deps.savedSharedPlans,
++                    loadSharedPlans = { ids ->
++                        val identity = DeviceIdentity.current(deps.settings)
++                        sharedPlanStore.list(identity.owner.ifEmpty { identity.token })?.filter { it.id in ids }
++                    },
++                    onOpenSharedPlan = { id -> navController.navigate(Screen.SharedPlan.routeFor(id)) },
+                     onOpenPlan = { id -> navController.navigate(Screen.PlanDetail.routeFor(id)) },
+                     onOpenPost = { id -> navController.navigate(Screen.PostDetail.of(id)) },
+                     onNavigateBack = { navController.navigateUp() },

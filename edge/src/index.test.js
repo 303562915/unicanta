@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import worker from "./index.js";
 
 const SYNC_SECRET = "fixture-sync-secret-with-more-than-32-characters";
+const AI_CONTEXT_TOKEN = "fixture-ai-context-token-with-more-than-32-characters";
 const VALID_UPSERT = {
   eventId: "evt-1",
   eventType: "comment.upsert",
@@ -654,6 +655,34 @@ describe("edge worker starter", () => {
     expect((await fourth.json()).items.map((item) => item.id)).toEqual(["8"]);
     expect(db.calls.find((call) => call.sql.includes("ORDER BY"))?.sql).toContain("ORDER BY created_at_order DESC, source_id_order DESC");
     expect(db.calls.find((call) => call.sql.includes("created_at_order <"))?.sql).toContain("created_at_order < ? OR (created_at_order = ? AND source_id_order < ?)");
+  });
+
+  it("routes private AI deletion-context requests through the dedicated token gate", async () => {
+    const body = { requester: "10", sharedOwners: [] };
+    const unauthenticated = await worker.fetch(new Request("https://edge.test/internal/v1/ai-deletion-context", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-AI-Context-Token": AI_CONTEXT_TOKEN },
+      body: JSON.stringify(body),
+    }), { AI_CONTEXT_TOKEN: "wrong-service-token-but-long-enough-123456" });
+    expect(unauthenticated.status).toBe(401);
+
+    const authorized = await worker.fetch(new Request("https://edge.test/internal/v1/ai-deletion-context", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-AI-Context-Token": AI_CONTEXT_TOKEN },
+      body: JSON.stringify(body),
+    }), { AI_CONTEXT_TOKEN, DB: { prepare() { return { bind() { return { all: async () => ({ results: [] }) }; } }; } } });
+    expect(authorized.status).toBe(200);
+    expect(await authorized.json()).toEqual({ records: [] });
+  });
+
+  it("does not expose the AI context route without its dedicated secret", async () => {
+    const response = await worker.fetch(new Request("https://edge.test/internal/v1/ai-deletion-context", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-AI-Context-Token": AI_CONTEXT_TOKEN },
+      body: JSON.stringify({ requester: "10", sharedOwners: [] }),
+    }), { SYNC_SECRET: AI_CONTEXT_TOKEN, DB: new FakeReadD1([]) });
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({ error: "unauthorized" });
   });
 
   it("does not treat a prefixed path as the health endpoint", async () => {

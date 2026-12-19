@@ -387,7 +387,6 @@ class AndroidCantaPlatform(
         }
     }
 
-
     /** Attach the activity (from `onCreate`); used for biometric prompts and the photo picker. */
     fun attachActivity(activity: FragmentActivity) {
         biometricActivity = activity

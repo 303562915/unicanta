@@ -805,9 +805,6 @@
     <string name="recommend_switch_grid">Switch to grid layout</string>
     <string name="recommend_switch_list">Switch to list layout</string>
     <string name="recommend_tab_list">Apps</string>
-    <string name="recommend_rank_current">Rank No.%1$d</string>
-    <string name="recommend_rank_title">Ranking</string>
-    <string name="recommend_rank_empty">No ranking data yet</string>
     <string name="recommend_tab_vote">App votes</string>
     <string name="recommend_tab_airport">Airport picks</string>
     <string name="recommend_tab_airport_vote">Ranking</string>
@@ -986,8 +983,11 @@
     <string name="common_reset">Reset</string>
     <string name="logs_route_filter">Routes</string>
     <string name="logs_route_filter_empty">No route lines yet. Open the plans, recommendations, app scores or airports once, and the line showing which source answered (image bed → Pages → raw → bundled) shows up here.</string>
+    <string name="theme_nav_opacity">Bar opacity</string>
+    <string name="theme_nav_opacity_auto">Follow liquid glass</string>
+    <string name="theme_nav_opacity_hint">Overrides the three glass levels for the bar only; the selected block stays solid.</string>
     <string name="theme_lens_see_through">See through</string>
-    <string name="theme_lens_see_through_desc">The selected lens samples the page behind it with a refracting edge. On by default; when off it appears as a solid block.</string>
+    <string name="theme_lens_see_through_desc">The selected lens samples the page behind it with a refracting edge. On by default; when off it stays a solid block that follows the bar opacity.</string>
     <string name="tab_airport">Airport</string>
     <string name="tab_posts">Posts</string>
     <string name="tab_messages">Messages</string>
@@ -1640,7 +1640,7 @@
     <string name="rec_submitted">Submitted — waiting for votes</string>
     <string name="rec_submit_failed">Not sent: check the network and retry</string>
     <string name="rec_submit_duplicate">%1$s is already recommended — no need to file it again</string>
-    <string name="recommend_tab_share">Share sets</string>
+    <string name="recommend_tab_share">Shared picks</string>
     <string name="share_title">Shared picks</string>
     <string name="share_action">New collection</string>
     <string name="share_search_hint">Search shared picks or apps</string>
@@ -1658,7 +1658,7 @@
     <string name="share_empty">No shared picks yet</string>
     <string name="share_mine_empty">No shared picks yet. Tap + to create one.</string>
     <string name="share_tab_all_sets">All shared picks</string>
-    <string name="share_tab_my_sets">My share sets</string>
+    <string name="share_tab_my_sets">My shared picks</string>
     <string name="share_manage_edit">Edit</string>
     <string name="share_manage_create">Create</string>
     <string name="share_manage_share">Share</string>
@@ -3891,3 +3891,4 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="hyperos_catalog_dev">Developer preview</string>
     <string name="mine_hyperos_catalog">HyperOS updates</string>
 </resources>
+

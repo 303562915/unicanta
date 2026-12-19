@@ -1,0 +1,21 @@
+diff --git a/composeApp/src/commonMain/kotlin/io/github/samolego/canta/ui/CantaApp.kt b/composeApp/src/commonMain/kotlin/io/github/samolego/canta/ui/CantaApp.kt
+--- a/composeApp/src/commonMain/kotlin/io/github/samolego/canta/ui/CantaApp.kt
++++ b/composeApp/src/commonMain/kotlin/io/github/samolego/canta/ui/CantaApp.kt
+@@ -1842,3 +1842,4 @@
+                     planId = sharedPlanId,
+                     store = sharedPlanStore,
++                    savedPlans = deps.savedSharedPlans,
+                     platform = platform,
+@@ -2961,6 +2962,11 @@
+                     posts = postStore,
+                     savedPlans = deps.savedPlans,
+                     postReads = deps.postReads,
++                    savedSharedPlans = deps.savedSharedPlans,
++                    loadSharedPlans = { ids ->
++                        val identity = DeviceIdentity.current(deps.settings)
++                        sharedPlanStore.list(identity.owner.ifEmpty { identity.token })?.filter { it.id in ids }
++                    },
++                    onOpenSharedPlan = { id -> navController.navigate(Screen.SharedPlan.routeFor(id)) },
+                     onOpenPlan = { id -> navController.navigate(Screen.PlanDetail.routeFor(id)) },
+                     onOpenPost = { id -> navController.navigate(Screen.PostDetail.of(id)) },
+                     onNavigateBack = { navController.navigateUp() },

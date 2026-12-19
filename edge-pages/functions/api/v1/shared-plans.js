@@ -1,4 +1,4 @@
-// Cloudflare Pages Function: `/api/v1/shared-plans` —— 分享方案列表（允许匿名，`mine` 恒 false）。
+// Cloudflare Pages Function: share-plan read/write endpoints routed to the D1 worker module.
 import { sharedPlanWrite } from "../../../../edge/src/shared-plan-write.js";
 
 export async function onRequest(context) {
