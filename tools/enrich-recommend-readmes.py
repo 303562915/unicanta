@@ -53,7 +53,9 @@ FEATURE_HEADING = re.compile(
 )
 SKIP_HEADING = re.compile(
     r"(install|安装|download|下载|build|编译|license|许可|贡献|contribut|thanks|致谢|sponsor|赞助|"
-    r"star|统计|screenshot|截图|changelog|更新日志|faq|常见问题|disclaimer|免责声明)",
+    r"star|统计|screenshot|截图|changelog|更新日志|faq|常见问题|disclaimer|免责声明|"
+    r"setup|prerequisite|requirement|compatibility|gradle|android studio|开发环境|兼容|前置条件|"
+    r"dependenc|third-party|第三方)",
     re.I,
 )
 LANG_SWITCH = re.compile(r"^(\[?[A-Za-z\u4e00-\u9fff ]+\]?\s*[|·/]\s*){1,3}\[?[A-Za-z\u4e00-\u9fff ]+\]?$")
@@ -77,12 +79,16 @@ def _strip_inline(s: str) -> str:
     s = re.sub(r"<br\s*/?>", " ", s, flags=re.I)
     s = re.sub(r"<[^>]+>", " ", s)
     s = re.sub(r"!\[[^\]]*\]\([^)]*\)", " ", s)
+    s = re.sub(r"!\[[^\]]*\]\[[^\]]*\]", " ", s)
     s = re.sub(r"\[!\[[^\]]*\]\([^)]*\)\]\([^)]*\)", " ", s)
+    s = re.sub(r"\[!\[[^\]]*\]\[[^\]]*\]\]\[[^\]]*\]", " ", s)
     s = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", s)
+    s = re.sub(r"\[([^\]]+)\]\[[^\]]*\]", r"\1", s)
     s = re.sub(r"`([^`]*)`", r"\1", s)
     s = re.sub(r"\*\*([^*]+)\*\*", r"\1", s)
     s = re.sub(r"__([^_]+)__", r"\1", s)
     s = re.sub(r"(?<!\*)\*([^*\s][^*]*)\*(?!\*)", r"\1", s)
+    s = re.sub(r"(?<![\w])_([^_\s][^_]*)_(?![\w])", r"\1", s)
     s = re.sub(r"~~([^~]+)~~", r"\1", s)
     s = html.unescape(s)
     s = s.replace("\u00a0", " ")
@@ -98,11 +104,20 @@ def _is_noise(text: str) -> bool:
     low = text.lower()
     if re.fullmatch(r"https?://\S+", low):
         return True
-    if "shields.io" in low or "badge" in low and len(text) < 30:
+    if "shields.io" in low:
         return True
-    if LANG_SWITCH.match(text) and len(text) < 40:
+    if LANG_SWITCH.match(text) and len(text) < 60:
         return True
     if low in ("table of contents", "目录", "contents", "readme"):
+        return True
+    # 导航行：用 • / · 串起来的短链接（Homepage • Discord • GitHub …）。
+    parts = [p.strip() for p in re.split(r"[•·]", text) if p.strip()]
+    if len(parts) >= 3 and all(len(p) <= 24 for p in parts):
+        return True
+    # 残留的引用式链接定义 / 徽章。
+    if text.startswith("[") and "]:" in text:
+        return True
+    if "![[" in text:
         return True
     return False
 
@@ -130,31 +145,53 @@ def parse_readme(markdown: str) -> str:
     md = re.sub(r"<img[^>]*>", " ", md, flags=re.I)
 
     blocks = []
-    current_heading = ""
+    para = []
+    in_quote = False
+
+    def flush_para():
+        if para:
+            text = _strip_inline(" ".join(para))
+            if not _is_noise(text):
+                blocks.append(("p", text))
+            para.clear()
+
     for raw in md.split("\n"):
         line = raw.rstrip()
         if not line.strip():
+            flush_para()
+            in_quote = False
+            continue
+        if in_quote:
+            # 引用块的后续行（没有 > 前缀）也一起跳过。
+            continue
+        if line.lstrip().startswith(">"):
+            # 引用块（警告 / 注记）不算项目介绍。
+            flush_para()
+            in_quote = True
             continue
         if re.fullmatch(r"\s*([-*_]\s*){3,}", line):
+            flush_para()
             continue
         if line.lstrip().startswith("|"):
+            flush_para()
+            continue
+        if re.match(r"^\s{0,3}\[[^\]]+\]:\s*\S+", line):
+            flush_para()
             continue
         m = re.match(r"^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$", line)
         if m:
-            current_heading = _strip_inline(m.group(2))
-            blocks.append(("h", current_heading))
+            flush_para()
+            blocks.append(("h", _strip_inline(m.group(2))))
             continue
-        m = re.match(r"^\s{0,3}([-*+]|\d+[.)])\s+(.*)$", line)
+        m = re.match(r"^\s*(?:[-*+]|\d+[.)])\s+(.*)$", line)
         if m:
-            item = _strip_inline(m.group(2))
+            flush_para()
+            item = _strip_inline(m.group(1))
             if not _is_noise(item):
                 blocks.append(("li", item))
             continue
-        if line.lstrip().startswith(">"):
-            line = line.lstrip()[1:]
-        text = _strip_inline(line)
-        if not _is_noise(text):
-            blocks.append(("p", text))
+        para.append(line.strip())
+    flush_para()
 
     # 开头几段：取第一个标题（通常是项目名）下面的段落，直到下一个标题；
     # 那一节为空时再退到全文前几段。语言切换行 / 徽章已在上面的过滤里去掉。
@@ -322,9 +359,7 @@ def enrich_one(app: dict, fetcher: Fetcher):
     branch = meta.get("default_branch") or "main"
     readme = fetcher.readme(owner, name, branch)
     summary = parse_readme(readme)
-    fields = {}
-    if summary:
-        fields["readmeSummary"] = summary
+    fields = {"readmeSummary": summary}
     homepage = (meta.get("homepage") or "").strip()
     if homepage.startswith("http://") or homepage.startswith("https://"):
         if homepage.rstrip("/").lower() != f"https://github.com/{owner}/{name}".lower():
@@ -403,6 +438,12 @@ def main() -> int:
         fields = results.get(app.get("id"))
         if not fields:
             continue
+        # 本轮没解析出介绍（README 只有安装/构建说明之类）：把上一轮留下的介绍清掉，
+        # 别让旧摘要继续挂在条目上。
+        if fields.get("readmeSummary") == "":
+            if app.pop("readmeSummary", None) is not None:
+                changed += 1
+            fields.pop("readmeSummary", None)
         before = {k: app.get(k) for k in fields}
         if before != fields:
             changed += 1
