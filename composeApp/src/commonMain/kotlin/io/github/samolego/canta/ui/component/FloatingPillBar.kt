@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
@@ -949,12 +948,10 @@ private fun BoxScope.DockContents(
         val areaHeight = constraints.maxHeight.toFloat()
         val stretch = jellyValue
         val pressScale = 1f + (78f / 56f - 1f) * liftValue.coerceIn(0f, 1f)
-        val lensWidth = layout.lensAt(lensPosition) * (1f + stretch) * pressScale
-        val lensHeight = areaHeight * (1f - stretch * JellyAspect) * pressScale
-        // 位置不再夹在绘制区内：prism_ui 的 `lensRect` 只按 `centerAt(position)` 算，
-        // 到两端（以及抬起膨胀 8dp）时允许露出条外，由下面那层 `clipToBounds` 裁掉。
-        // 以前这里 coerceIn 住，镜头在两端会先钉住不动而整条还在被拉——两截速度不一样，
-        // 看起来就是"抖"。
+        // Keep the layout box at the resting tab size. The reference scales the glass
+        // layer around its center, so both top and bottom halves expand equally.
+        val lensWidth = layout.lensAt(lensPosition) * (1f + stretch)
+        val lensHeight = areaHeight * (1f - stretch * JellyAspect)
         val lensLeft = layout.centerAt(lensPosition) - lensWidth / 2f
         val lensTop = (areaHeight - lensHeight) / 2f
         // Floating selection stays a full capsule; docked style uses a softer corner.
@@ -1145,13 +1142,17 @@ private fun BoxScope.DockContents(
             Box(
                 modifier = Modifier
                     .offset { IntOffset(lensLeft.roundToInt(), lensTop.roundToInt()) }
-                    .requiredSize(
+                    .size(
                         with(density) { lensWidth.toDp() },
                         with(density) { lensHeight.toDp() },
                     )
                     .drawBackdrop(
                         backdrop = lensBackdrop,
                         shape = { RoundedCornerShape(percent = lensRadiusPercent) },
+                        layerBlock = {
+                            scaleX = pressScale
+                            scaleY = pressScale
+                        },
                         effects = {
                             lens(
                                 10.dp.toPx() * glassProgress,
