@@ -13,8 +13,10 @@
 //   * 没有 ai_queue 的那套频控（每会话 6/小时、每人 4/小时、每人 8/天、每会话 20/天）：先在 DO 里
 //     串行、每条提问一次调用；频控等量上来再补。
 //   * 没有「先调 Worker 取删除记录上下文」那一步（`ai-deletion-context`）；prompt 里只有提问本身。
-//   * 模型没配（Worker 没设 LLM_API_KEY）时**不入队也不发回执**：宁可让 @群聊AI 变成一条普通消息，
-//     也不要先贴一句「收到」然后永远没有下文。
+// 注意：`LLM_API_KEY` 只放在 **Worker secret** 里（模型由会话的 DO 调，DO 在 Worker 上跑）。
+// Pages 那份环境里没有这个变量，所以入队这里**不能**拿它当闸 —— 之前那样写过一次，
+// 结果客户端一句「群聊AI 正在思考…」挂在那里、D1 里一条任务都没有：Pages 侧 `LLM_API_KEY`
+// 是 undefined，`queueAiJob` 直接 return null 了。闸挪到 DO 里（没配就写一句失败的实话）。
 
 import { notifyChatRoom, notifyChatAiRun } from "./chat-room.js";
 
@@ -38,9 +40,6 @@ export function mentionsAi(body) {
  * 只在「群 + 模型已配置」时生效；其余情况返回 null，调用方当没这回事。
  */
 export async function queueAiJob(env, conversationId, askedBy, question) {
-  const apiKey = String(env?.LLM_API_KEY ?? "").trim();
-  if (apiKey === "") return null;
-
   const conversation = await env.DB.prepare(
     "SELECT kind FROM conversations WHERE id = ?1 LIMIT 1",
   ).bind(conversationId).first();
@@ -93,3 +92,4 @@ export async function aiPoll(env, me, conversationId) {
 
   return Number(result?.meta?.changes ?? 0) || 0;
 }
+
