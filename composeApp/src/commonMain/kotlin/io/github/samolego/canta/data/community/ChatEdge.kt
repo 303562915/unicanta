@@ -1,5 +1,12 @@
 package io.github.samolego.canta.data.community
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+
 /**
  * 聊天域走不走 Cloudflare（`POST /api/v1/chat`，按 body 里的 `fn` 分发）。
  *
