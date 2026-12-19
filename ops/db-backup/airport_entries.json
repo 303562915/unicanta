@@ -496,7 +496,7 @@
    "speed": "",
    "traffic": "512GB/月"
   },
-  "disagrees": 0,
+  "disagrees": 1,
   "id": 32,
   "kind": "airport",
   "name": "吹雪云",
@@ -680,7 +680,7 @@
    "speed": "",
    "traffic": ""
   },
-  "disagrees": 0,
+  "disagrees": 1,
   "id": 4,
   "kind": "airport",
   "name": "魔戒",
@@ -887,7 +887,7 @@
    "speed": "",
    "traffic": "500GB/月"
   },
-  "disagrees": 17,
+  "disagrees": 18,
   "id": 48,
   "kind": "airport",
   "name": "一元机场",
@@ -1472,7 +1472,7 @@
   "url": "https://yes.xn--mesv7f5toqlp.xyz/register?code=n58tl0Q8"
  },
  {
-  "agrees": 16,
+  "agrees": 17,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -1692,7 +1692,7 @@
    "speed": "",
    "traffic": ""
   },
-  "disagrees": 0,
+  "disagrees": 1,
   "id": 88,
   "kind": "airport",
   "name": "飞喵云",

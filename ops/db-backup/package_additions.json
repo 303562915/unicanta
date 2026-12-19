@@ -677,10 +677,10 @@
   "published": true,
   "published_at": "2026-12-18T12:56:24.104205Z",
   "removal": "Recommended",
-  "updated_at": "2026-12-18T09:18:46.997000Z"
+  "updated_at": "2026-12-18T12:56:24.104205Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-18T16:07:03.046000Z",
   "author": "#26543",
@@ -697,7 +697,7 @@
   "updated_at": "2026-12-18T22:07:39.386344Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-18T16:22:10.734000Z",
   "author": "安静的大吼",
@@ -712,6 +712,40 @@
   "published_at": "2026-12-18T22:07:39.386344Z",
   "removal": "Advanced",
   "updated_at": "2026-12-18T22:07:39.386344Z"
+ },
+ {
+  "agrees": 2,
+  "applied": true,
+  "applied_at": "2026-12-18T23:35:18.356000Z",
+  "author": "#27828",
+  "author_id": "27828",
+  "created_at": "2026-12-18T23:35:18.356000Z",
+  "disagrees": 0,
+  "id": 1797636918356721,
+  "name": "AdaptiveUiPlugin",
+  "notes": "分析一下",
+  "pkg": "vivo.app.adaptiveui.plugin",
+  "published": false,
+  "published_at": null,
+  "removal": "Recommended",
+  "updated_at": "2026-12-18T23:35:18.356000Z"
+ },
+ {
+  "agrees": 2,
+  "applied": true,
+  "applied_at": "2026-12-19T00:12:27.527000Z",
+  "author": "#27828",
+  "author_id": "27828",
+  "created_at": "2026-12-19T00:12:27.527000Z",
+  "disagrees": 0,
+  "id": 1797639147527651,
+  "name": "登峰造極",
+  "notes": "有什么用？",
+  "pkg": "com.vivo.livewallpaper.behaviormountain",
+  "published": false,
+  "published_at": null,
+  "removal": "Recommended",
+  "updated_at": "2026-12-19T00:12:27.527000Z"
  },
  {
   "agrees": 1,

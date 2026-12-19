@@ -7584,6 +7584,102 @@
   "target": "com.os.callservice"
  },
  {
+  "author": "kon",
+  "author_id": "11966",
+  "body": "更新澎湃4.0之后发现这个软件被自动卸载了,应该是系统默认的,多次重启都没问题",
+  "created_at": "2026-12-18T23:33:08.621000Z",
+  "device_model": "Xiaomi 13 Ultra",
+  "id": 1797636788621755,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.2",
+  "target": "com.android.privatespace"
+ },
+ {
+  "author": "9527",
+  "author_id": "13736",
+  "body": "卸载了，没任何副作用",
+  "created_at": "2026-12-18T23:54:49.523000Z",
+  "device_model": "Xiaomi 13 Pro",
+  "id": 1797638089523635,
+  "kind": "app",
+  "parent_id": 1797416169869941,
+  "system_name": "HyperOS 4.0.2",
+  "target": "com.xiaomi.aicr"
+ },
+ {
+  "author": "9527",
+  "author_id": "13736",
+  "body": "已卸载，没有任何副作用，重启手机正常，舒服",
+  "created_at": "2026-12-18T23:56:50.493000Z",
+  "device_model": "Xiaomi 13 Pro",
+  "id": 1797638210493352,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.2",
+  "target": "com.miui.guardprovider"
+ },
+ {
+  "author": "9527",
+  "author_id": "13736",
+  "body": "这个删还是不删？",
+  "created_at": "2026-12-19T00:27:40.346000Z",
+  "device_model": "Xiaomi 13 Pro",
+  "id": 1797640060346728,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.2",
+  "target": "com.xiaomi.mtb"
+ },
+ {
+  "author": "iqoo z7x",
+  "author_id": "25912",
+  "body": "iqoo用unicanta内置遥测组件清理，开启dhizuku增强可以卸载，系统通知设备管理员已删除阅图锁屏，单纯用shizuku加unicanta不行",
+  "created_at": "2026-12-19T00:45:39.498000Z",
+  "device_model": "iQOO Z7x",
+  "id": 1797641139498243,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "Funtouch OS 13.5",
+  "target": "com.vivo.magazine"
+ },
+ {
+  "author": "iqoo z7x",
+  "author_id": "25912",
+  "body": "iqoo手机上的删除后一点不影响app定位跟导航app定位，定位速度跟没删除以前一模一样",
+  "created_at": "2026-12-19T00:51:09.069000Z",
+  "device_model": "iQOO Z7x",
+  "id": 1797641469069199,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "Funtouch OS 13.5",
+  "target": "com.amap.android.location"
+ },
+ {
+  "author": "iqoo z7x",
+  "author_id": "25912",
+  "body": "全面屏手势操作不需要这个，就是底部主页菜单返回三个按键",
+  "created_at": "2026-12-19T00:59:16.541000Z",
+  "device_model": "iQOO Z7x",
+  "id": 1797641956541588,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "Funtouch OS 13.5",
+  "target": "com.android.internal.systemui.navbar.threebutton"
+ },
+ {
+  "author": "iqoo z7x",
+  "author_id": "25912",
+  "body": "没任何用，国产系统地震警报是通过内置的天气应用推送的，附带推送极端天气警报",
+  "created_at": "2026-12-19T01:00:12.634000Z",
+  "device_model": "iQOO Z7x",
+  "id": 1797642012634469,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "Funtouch OS 13.5",
+  "target": "com.android.emergency"
+ },
+ {
   "author": "ChihayaAnon",
   "author_id": "24590",
   "body": "就是搁你手机里面跑个Linux系统 不会玩的可以删掉了 会玩的去用Termux了（",
@@ -8304,6 +8400,30 @@
   "target": "com.xiaomi.joyose"
  },
  {
+  "author": "9527",
+  "author_id": "",
+  "body": "不影响的",
+  "created_at": "2026-12-19T00:29:46.661304Z",
+  "device_model": "Xiaomi 13 Pro",
+  "id": 1858,
+  "kind": "app",
+  "parent_id": 1019,
+  "system_name": "HyperOS 4.0.2",
+  "target": "com.miui.personalassistant"
+ },
+ {
+  "author": "iqoo z7x",
+  "author_id": "",
+  "body": "安装dhizuku,在遥测组件清理开启dhizuku增强，在设置里最下边一项添加这个包名就能正常卸载，用的是dhizuku的设备管理员权限，只能从当前用户卸载，分身用户还是有，不开启分身的话卸载后不会在手机上运行",
+  "created_at": "2026-12-19T00:53:24.233360Z",
+  "device_model": "iQOO Z7x",
+  "id": 1859,
+  "kind": "app",
+  "parent_id": 1767,
+  "system_name": "Funtouch OS 13.5",
+  "target": "com.bbk.iqoo.logsystem"
+ },
+ {
   "author": "开发者",
   "author_id": "10003",
   "body": "阿里嘎多",
@@ -8314,6 +8434,18 @@
   "parent_id": 122,
   "system_name": "HyperOS 3",
   "target": "7"
+ },
+ {
+  "author": "mix",
+  "author_id": "",
+  "body": "3d",
+  "created_at": "2026-12-19T01:30:47.690525Z",
+  "device_model": "一加 Ace 5",
+  "id": 1860,
+  "kind": "app",
+  "parent_id": 494,
+  "system_name": "ColorOS 15.0.0",
+  "target": "com.android.adservices.api"
  },
  {
   "author": "#12433",
