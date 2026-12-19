@@ -509,6 +509,8 @@ private fun ReleaseTimeline(releases: List<HyperOSRelease>, devices: List<HyperO
             }
         }
     }
+    }
+    }
 }
 
 @Composable

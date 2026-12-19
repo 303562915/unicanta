@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <resources>
+    <string name="recommend_rank_current">Rank No.%1$d</string>
+    <string name="recommend_rank_title">Ranking</string>
+    <string name="recommend_rank_empty">No ranking data yet</string>
     <string name="cancel">Cancel</string>
     <string name="ok">OK</string>
     <string
