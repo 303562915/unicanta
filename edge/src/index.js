@@ -27,6 +27,7 @@ import { telemetryWrite } from "./telemetry-write.js";
 import { readTitles } from "./title-read.js";
 import { voteWrite } from "./vote-write.js";
 import { readHyperosCatalog, refreshHyperosCatalog } from "./hyperos-catalog.js";
+import { readRecommendedApps } from "./recommended-apps.js";
 import { hyperosSubscription, notifyHyperosSubscribers } from "./hyperos-notify.js";
 
 const HEALTH_HEADERS = {
@@ -433,6 +434,7 @@ export default {
     if (url.pathname === "/api/v1/package-scores") return readPackageScores(request, env);
     if (url.pathname === "/api/v1/hyperos-subscription") return hyperosSubscription(request, env);
     if (url.pathname === "/api/v1/hyperos-catalog") return readHyperosCatalog(request, env);
+    if (url.pathname === "/api/v1/recommended-apps") return readRecommendedApps(request, env);
     if (url.pathname === "/api/v1/airport-tags") {
       const tags = await readAirportTags(request, env);
       if (tags) return tags;

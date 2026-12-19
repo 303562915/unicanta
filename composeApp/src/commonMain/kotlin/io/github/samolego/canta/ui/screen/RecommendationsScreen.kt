@@ -271,9 +271,8 @@ private data class RecommendationsSnapshot(
     /**
      * 只存社区队列。
      *
-     * 打包目录（[Recommendations]）**不进来**：它是随包发出去的静态资源，`Recommendations.bundled()`
-     * 读一次就有，存进缓存既没有收益，还要求那个类本身可序列化——它带着非数据的内部集合，
-     * 为了缓存去改它的形状不划算。
+     * 推荐目录（[Recommendations]）**不进来**：它有自己独立的磁盘缓存和远端 D1 拉取逻辑，
+     * 和这一份社区队列缓存分开，互不覆盖。
      */
     val suggested: List<SuggestedApp>,
 )
@@ -388,9 +387,7 @@ fun RecommendationsScreen(
     val cacheOwner = authorId.ifEmpty { author }
     val cacheKey = recommendationsCacheKey(cacheOwner)
     val cached = remember(cacheKey) { ScreenCache.get<RecommendationsSnapshot>(cacheKey) }
-    // 打包目录是本地资源，不经过缓存：读一次就有，冷启动也不会慢。
-    // 首帧先取**进程里已经解好的那份**（启动时预热，见 `Recommendations.warmUp`）：以前初值是 null，
-    // 每次都先空一屏，用户第一下滑的就是一条空列表——只有 overscroll 的"一点点"。
+    // 首帧先取内存 / 磁盘缓存（启动时预热，见 `Recommendations.warmUp`），随后 load 会优先走远端 D1。
     var catalog by remember(cacheKey) { mutableStateOf(Recommendations.peek()) }
     /** What the search box holds; empty shows the whole catalog, categories and all. */
     var query by rememberSaveable { mutableStateOf("") }
@@ -471,10 +468,9 @@ fun RecommendationsScreen(
     var submitting by remember { mutableStateOf(false) }
     var submitError by remember { mutableStateOf<String?>(null) }
 
-    // 有缓存就不必再读一遍打包资源（重读也是一样的内容）；key 里带 [cacheKey]，是因为换身份时
-    // 上面的 state 会跟着键重建，那时不重跑这个 effect 就会永远停在转圈上。
+    // 首帧先用内存 / 磁盘缓存，随后统一走远端 D1 优先的 load。
     LaunchedEffect(cacheKey) {
-        if (catalog == null) catalog = Recommendations.bundled()
+        catalog = Recommendations.load()
     }
 
     LaunchedEffect(repository, cacheOwner, suggestReloads) {

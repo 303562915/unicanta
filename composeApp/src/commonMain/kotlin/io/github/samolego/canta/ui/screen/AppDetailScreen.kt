@@ -721,7 +721,7 @@ fun AppDetailScreen(
     }
 
     LaunchedEffect(packageName) {
-        recommendations = Recommendations.bundled()
+        recommendations = Recommendations.load()
     }
 
     /** Where this page's unsent comment is kept; see [AppNoteStore.draftOf]. */

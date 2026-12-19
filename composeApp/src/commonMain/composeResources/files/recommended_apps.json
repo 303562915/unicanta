@@ -46,6 +46,19 @@
       "summary": "把 adb / root 的权限借给普通应用。装上并授权之后，Canta、Hail、App Manager 这类工具才有活干。"
     },
     {
+      "id": "stellar",
+      "packageName": "roro.stellar.manager",
+      "name": "Stellar",
+      "author": "RORO2239",
+      "category": "system",
+      "license": "MPL-2.0",
+      "mark": "S",
+      "accent": "#171717",
+      "url": "https://github.com/roro2239/Stellar",
+      "icon": "files/recommend_icons/stellar.webp",
+      "summary": "基于 Shizuku 深度定制的特权 API 框架，增强权限管理与服务启动能力，并兼容 Shizuku API。"
+    },
+    {
       "id": "dhizuku",
       "packageName": "com.iamr0s.dhizuku",
       "name": "Dhizuku",
@@ -162,7 +175,7 @@
       "summary": "不登录也能从 Google Play 下载和更新应用，可以只装某一个应用，而不动整个账号。"
     },
     {
-      "id": "stellar",
+      "id": "appmarket",
       "name": "AppMarket",
       "author": "HSSkyBoy",
       "category": "store",
@@ -171,10 +184,9 @@
       "accent": "#FF7A23",
       "featured": true,
       "url": "https://github.com/HSSkyBoy/AppMarket",
-      "icon": "files/recommend_icons/stellar.png",
+      "icon": "files/recommend_icons/appmarket.png",
       "aliases": [
         "APPMarket",
-        "Stellar",
         "应用市场"
       ],
       "replacesPackages": [

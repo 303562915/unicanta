@@ -1672,7 +1672,7 @@ internal fun PostsScreen(
             emptyList()
         }
         val apps = try {
-            Recommendations.bundled().apps
+            Recommendations.load().apps
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {

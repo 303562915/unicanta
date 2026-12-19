@@ -498,7 +498,7 @@ fun RecommendDetailScreen(
         val communityKey = key.removePrefix(COMMUNITY_ID_PREFIX)
         val found = when {
             source == RECOMMEND_SOURCE_APP && communityKey == key ->
-                Recommendations.bundled().apps.firstOrNull { it.id == key }?.let(::detailOf)
+                Recommendations.load().apps.firstOrNull { it.id == key }?.let(::detailOf)
 
             else -> {
                 val repo = repository

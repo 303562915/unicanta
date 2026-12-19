@@ -1,11 +1,18 @@
 package io.github.samolego.canta.data.recommend
 
-import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.data.AppBlobStorage
+import io.github.samolego.canta.data.community.COMMUNITY_SNAPSHOT_BASE_URL
+import io.github.samolego.canta.util.currentTimeMillis
+import io.ktor.client.HttpClient
+import io.ktor.client.request.get
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.isSuccess
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -62,6 +69,12 @@ data class RecommendedApp(
      * 打「开源」标。默认 true：新条目几乎都是开源的，闭源的要显式写 `"openSource": false`。
      */
     val openSource: Boolean = true,
+    /** 服务端同步的最新 GitHub release tag；非 GitHub 项目或尚未查询到时为空。 */
+    val latestVersion: String? = null,
+    /** 最新 tag 是否预发布版。 */
+    val latestPrerelease: Boolean = false,
+    /** 此应用的累计下载数；仅统计本应用完成的 APK 下载，未知时为空。 */
+    val downloadCount: Long? = null,
 ) {
     /** What to draw in the tile: the catalog's mark, or the first character of the name. */
     val tileMark: String
@@ -92,6 +105,15 @@ data class RecommendedApp(
     fun installedReplacements(installed: Set<String>): List<String> =
         replacesPackages.filter { it in installed }
 }
+
+/** Fresh server metadata for one app; values stay nullable when no trustworthy source exists. */
+@Serializable
+data class RecommendAppMetadata(
+    val project: String,
+    @SerialName("latest_version") val latestVersion: String? = null,
+    val prerelease: Boolean = false,
+    @SerialName("download_count") val downloadCount: Long = 0L,
+)
 
 @Serializable
 data class RecommendedAppSet(
@@ -144,57 +166,103 @@ class Recommendations(private val set: RecommendedAppSet) {
     }
 
     companion object {
-        const val RESOURCE_PATH = "files/recommended_apps.json"
-
         /** The category groups, in display order. */
         val CATEGORIES = listOf(
             // 科学上网排第一：这是最常被找的一组，放在最前面进页面就能看到。
             "vpn",
-            "ai", "root", "system", "store", "privacy", "files",
+            "ai", "root", "system", "store", "privacy", "files", "tools",
             "browser", "input", "office", "dev", "connect",
-            "video", "audio", "reading",
+            "video", "audio", "media", "reading",
         )
 
-        /**
-         * 解好的一份留在进程里。
-         *
-         * 这份目录是打包资源、编译时就固定，可它以前**每进一次页面**都要 `readBytes` + 解码一遍：
-         * 解码落在首帧之后那条路径上（`RecommendationsScreen` 的 `LaunchedEffect`），主线程被占住的
-         * 那一下正好是用户第一次滑动的时候——表现就是"第一下划不动，只动一点点"。
-         */
-        private var bundledCache: Recommendations? = null
+        /** 有网时从 D1 接口拿到的目录；进程内留 5 分钟，避免每进一次页面都打网络。 */
+        private var cached: Recommendations? = null
+        private var cachedAt: Long = 0L
 
-        /** 后台预热用；同一份不重复解。 */
+        /** 后台预热用；同一份不重复解 / 不重复拉。 */
         private var warming = false
+        private var storage: AppBlobStorage? = null
+        private const val REMOTE_URL = "$COMMUNITY_SNAPSHOT_BASE_URL/api/v1/recommended-apps"
+        private const val ONLINE_TIMEOUT_MS = 5_000L
+        private const val CACHE_TTL_MS = 5 * 60_000L
+        private val json = Json { ignoreUnknownKeys = true }
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        private val onlineClient: HttpClient by lazy { HttpClient() }
 
-        /** The bundled catalog; an unreadable file leaves the page empty rather than crashing. */
-        suspend fun bundled(): Recommendations {
-            bundledCache?.let { return it }
-            // 读文件 + 解析离开主线程（原因见 [bundledCache]）。
-            val loaded = withContext(Dispatchers.Default) {
-                runCatching {
-                    Recommendations(Res.readBytes(RESOURCE_PATH).decodeToString())
-                }.getOrDefault(Recommendations(RecommendedAppSet()))
+        /**
+         * 有网时读 D1 的推荐目录并落盘缓存，断网时用磁盘上最后一次成功的缓存。
+         * 没有网络也没有缓存（首次安装）时返回空目录，不再读取随包的 JSON。
+         */
+        suspend fun load(): Recommendations {
+            cached?.let { if (currentTimeMillis() - cachedAt < CACHE_TTL_MS) return it }
+            fetchOnline()?.let { return it }
+            val fallback = diskCached()
+            if (fallback != null) {
+                cached = fallback
+                cachedAt = currentTimeMillis()
+                return fallback
             }
-            if (loaded.apps.isNotEmpty()) bundledCache = loaded
-            return loaded
+            return Recommendations(RecommendedAppSet())
+        }
+
+        /** 网络优先读取；成功就写内存、落盘并返回，失败返回 null。 */
+        private suspend fun fetchOnline(): Recommendations? {
+            val text = try {
+                withTimeoutOrNull(ONLINE_TIMEOUT_MS) {
+                    val response = onlineClient.get(REMOTE_URL)
+                    if (response.status.isSuccess()) response.bodyAsText() else null
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                null
+            }
+            val fresh = text?.let(::parse) ?: return null
+            cached = fresh
+            cachedAt = currentTimeMillis()
+            persist(fresh)
+            return fresh
+        }
+
+        private fun parse(text: String): Recommendations? =
+            runCatching { Recommendations(json.decodeFromString(RecommendedAppSet.serializer(), text)) }
+                .getOrNull()
+                ?.takeIf { it.apps.isNotEmpty() }
+
+        private fun diskCached(): Recommendations? {
+            val bytes = runCatching { storage?.read() }.getOrNull() ?: return null
+            if (bytes.isEmpty()) return null
+            return runCatching { parse(bytes.decodeToString()) }.getOrNull()
+        }
+
+        private suspend fun persist(catalog: Recommendations) {
+            val sink = storage ?: return
+            val text = runCatching {
+                json.encodeToString(RecommendedAppSet.serializer(), catalog.set)
+            }.getOrNull() ?: return
+            runCatching { sink.write(text.encodeToByteArray()) }
         }
 
         /**
-         * 首帧用：已经在进程里解出来的那份，没有就 `null`（调用方再走 [bundled]）。
+         * 首帧用：内存里的或盘上的缓存，同步返回，不等网络。
          *
-         * 页面首帧读它，第二次进这一页就不用先空一屏——见 `RecommendationsScreen` 的 `catalog` 初值。
+         * 页面首帧读它，随后 [load] 会优先用远端结果替换。
          */
-        fun peek(): Recommendations? = bundledCache
+        fun peek(): Recommendations? = cached ?: diskCached()
 
-        /** App 启动时调一次：目录在后台解好，玩家点进推荐页的那一刻首帧就有内容。 */
+        /** 接上落盘；App 启动时调一次（见 `CantaAppDependencies`）。 */
+        fun bind(storage: AppBlobStorage) {
+            this.storage = storage
+            if (cached == null) cached = diskCached()
+        }
+
+        /** App 启动时调一次：后台先拉远端 / 读缓存，进入推荐页时首帧就有内容。 */
         fun warmUp() {
-            if (bundledCache != null || warming) return
+            if (warming) return
             warming = true
             scope.launch {
                 try {
-                    bundled()
+                    load()
                 } finally {
                     warming = false
                 }

@@ -160,6 +160,9 @@ object StoredData {
     /** 各页面快照落盘的那一份（见 [ScreenCache]）：冷启动时先画上次那一屏。 */
     const val SCREEN_CACHE = "screen_cache.json"
 
+    /** 推荐目录的本地缓存：有网从 D1 接口刷新，没网直接加载上一次那份。 */
+    const val RECOMMENDATIONS_CATALOG = "recommendations_catalog.json"
+
     /**
      * 机场价目目录的落盘那份（`site/airports/catalog.json` 的原文）。
      *
@@ -223,8 +226,8 @@ fun cantaAppDependencies(
     )
     // 各页面快照也落一份：不接这一步，冷启动时它们还是空的，进来又要等网络。
     ScreenCache.bind(storage(StoredData.SCREEN_CACHE))
-    // 推荐目录（随包那份）在后台先解出来：它是编译时就固定的一份，可页面首帧以前总是空的，
-    // 用户第一下滑的是一条空列表（只有一点点 overscroll）。见 `Recommendations.warmUp`。
+    // 推荐目录：远端 D1 优先、本地缓存兜底；启动时后台先拉一遍，页面首帧不至于空着。
+    Recommendations.bind(storage(StoredData.RECOMMENDATIONS_CATALOG))
     Recommendations.warmUp()
     // 机场价目目录同理：先用盘上那份把价目画出来，新的目录在后台换（见 AirportCatalog.load）。
     AirportCatalog.bind(storage(StoredData.AIRPORT_CATALOG))
