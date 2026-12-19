@@ -35,6 +35,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import io.github.samolego.canta.ui.fl.FlGlyphs
+import io.github.samolego.canta.ui.fl.FlGlass
+import io.github.samolego.canta.ui.fl.FlNavBarStyle
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.core.CantaPlatform
@@ -90,6 +94,9 @@ fun AirportHubScreen(
      * 先不发请求（见 [AirportRankTab] / [AirportCrowdTab] 的同名参数）。
      */
     identityReady: Boolean = true,
+    dockedNavBar: Boolean = false,
+    liquidGlass: Int = 0,
+    lensSeeThrough: Boolean = true,
 ) {
     /** 0 排行 / 1 众筹。存着它，从这里进详情再回来还停在原来那一格。 */
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -119,6 +126,7 @@ fun AirportHubScreen(
             stringResource(Res.string.ah_rank)
         }
 
+    val dockBackdrop = rememberLayerBackdrop()
     Scaffold(
         topBar = {
             Column {
@@ -162,7 +170,7 @@ fun AirportHubScreen(
         val (dock, dockScroll) = rememberDockVisibility()
         // 换一格就把底栏放回来：上一格划到底藏起来的状态不该带到新的一格里。
         LaunchedEffect(tab) { dock.show() }
-        Box(modifier = Modifier.fillMaxSize().padding(padding).dockScroll(dockScroll)) {
+        Box(modifier = Modifier.fillMaxSize().padding(padding).layerBackdrop(dockBackdrop).dockScroll(dockScroll)) {
             when (tab) {
                 // 一张榜：所有机场，认同一票就是点赞，带价格 / 流量 / 周期筛选（见 [AirportRankTab]）。
                 0 -> AirportRankTab(
@@ -194,7 +202,7 @@ fun AirportHubScreen(
             }
 
             CollapsingBottomBar(
-                visible = dock.visible,
+                visible = if (dockedNavBar) true else dock.visible,
                 modifier = Modifier.align(Alignment.BottomCenter),
             ) {
                 FloatingPillBar(
@@ -203,6 +211,10 @@ fun AirportHubScreen(
                         BottomBarItem("crowd", FlGlyphs.send, stringResource(Res.string.ah_crowd), tab == 1),
                     ),
                     onSelect = { key -> tab = if (key == "crowd") 1 else 0 },
+                    style = if (dockedNavBar) FlNavBarStyle.Docked else FlNavBarStyle.Floating,
+                    glass = FlGlass.ofStored(liquidGlass),
+                    lensSeeThrough = lensSeeThrough,
+                    backdrop = dockBackdrop,
                 )
             }
         }
