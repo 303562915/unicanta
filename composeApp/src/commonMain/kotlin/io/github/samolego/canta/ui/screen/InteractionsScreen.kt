@@ -272,7 +272,7 @@ fun InteractionsScreen(
         if (cacheKey.isEmpty()) null else ScreenCache.get<InteractionsSnapshot>(cacheKey)
     }
     // 互动列表必须以本次 CF 响应为准；缓存只保留给关注/我的评论等离线辅助，避免旧通知冒充最新通知。
-    var inbox by remember(cacheKey) { mutableStateOf(Page.EMPTY) }
+    var inbox by remember(cacheKey) { mutableStateOf<Page<InboxItem>>(Page.EMPTY) }
     var inboxOffset by remember(cacheKey) { mutableIntStateOf(0) }
     var summary by remember(cacheKey) { mutableStateOf(InboxSummary.EMPTY) }
     var loading by remember(cacheKey) { mutableStateOf(true) }
