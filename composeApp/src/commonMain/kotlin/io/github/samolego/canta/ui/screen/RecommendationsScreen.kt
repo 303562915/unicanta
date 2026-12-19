@@ -758,11 +758,15 @@ fun RecommendationsScreen(
             onOpenDetail(RECOMMEND_SOURCE_SUGGESTION, app.id.toString())
         }
         val downloadApp: (RecommendedApp) -> Unit = { app ->
-            val communityId = app.id.removePrefix(COMMUNITY_ID_PREFIX)
-            if (communityId != app.id) {
-                onDownloadApp(RECOMMEND_SOURCE_SUGGESTION, communityId)
+            if (githubProjectUrl(app.url) == null) {
+                platform.openUrl(app.url)
             } else {
-                onDownloadApp(RECOMMEND_SOURCE_APP, app.id)
+                val communityId = app.id.removePrefix(COMMUNITY_ID_PREFIX)
+                if (communityId != app.id) {
+                    onDownloadApp(RECOMMEND_SOURCE_SUGGESTION, communityId)
+                } else {
+                    onDownloadApp(RECOMMEND_SOURCE_APP, app.id)
+                }
             }
         }
 
@@ -1499,7 +1503,7 @@ private fun RecommendationCard(
     val accent = remember(app.accent, app.id) { accentOf(app.accent, app.id) }
     val scheme = MaterialTheme.colorScheme
     val category = categoryLabel(app.category)
-    val canDownload = githubProjectUrl(app.url) != null
+    val canDownload = app.url.isNotBlank()
 
     Card(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp),
