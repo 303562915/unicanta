@@ -1,6 +1,6 @@
 {
-  "version": 18,
-  "updated": "2026-12-16",
+  "version": 19,
+  "updated": "2026-12-19",
   "apps": [
     {
       "id": "via",
@@ -1000,6 +1000,19 @@
       "url": "https://github.com/DSH-APP/DSHA",
       "icon": "files/recommend_icons/dsha.png",
       "summary": "免 Root、免 Termux 的 DeepSeek Harness 安卓启动器：APK 内置 Ubuntu 24.04、Node.js、pnpm 和 DSH，装完就能在手机上跑完整环境，支持 proot / proroot 与 Web UI；Android 11+、arm64。"
+    },
+    {
+      "id": "bunnylock",
+      "packageName": "dev.ririxi.bunnylock",
+      "name": "bunnylock",
+      "author": "ririxi",
+      "category": "system",
+      "license": "GPL-3.0",
+      "mark": "BL",
+      "accent": "#15803D",
+      "url": "https://github.com/btsearch/bunnylock",
+      "icon": "https://303562915.github.io/unicanta/icons/bunnylock.png",
+      "summary": "基于 Root 或 Shizuku 的蜂窝网络锁定工具：锁定 2G/3G/4G/5G 频段、强制 4G/5G 等网络制式，按 EARFCN/ARFCN/PCI 锁小区，还可切换 5G SA/NSA、锁定运营商并调整 VoLTE、Wi-Fi 通话与载波聚合；支持高通、联发科、展锐和 Tensor 等平台，直接改底层 Modem 设置，误锁可能暂时失去信号。"
     }
   ]
 }
