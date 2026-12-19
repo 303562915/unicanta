@@ -1,7 +1,7 @@
 {
   "about": "Removal-level corrections for the package list, published here so a fix reaches every phone within a week without a release. Same shape as the bundled files/bloat_overrides.json: packages -> {removal, notes{lang}, source, issue}. source=maintainer means we wrote it after confirming on real hardware; source=community means it came in through the level-correction issue form and bloat-corrections.yml checked it. The app lays this file over the bundled table, so an entry here wins.",
-  "version": 33,
-  "updated": "2026-12-18",
+  "version": 34,
+  "updated": "2026-12-19",
   "packages": {
     "com.qualcomm.location": {
       "removal": "Expert",
@@ -667,6 +667,105 @@
       "notes": {
         "zh": "com.android.ncm.overlay.common：可卸载，不卡（Xiaomi 18 · HyperOS 4.0.6 · Android 17；社区上报 by 安静的大吼）",
         "en": "com.android.ncm.overlay.common：可卸载，不卡（Xiaomi 18 · HyperOS 4.0.6 · Android 17；社区上报 by 安静的大吼）"
+      }
+    },
+    "com.qualcomm.qti.gpudrivers.art.api37": {
+      "removal": "Unsafe",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "Adreno Graphics Drivers：可能是GPU驱动？（Xiaomi 18 · HyperOS 4.0.6 · Android 17；社区上报 by #26293）",
+        "en": "Adreno Graphics Drivers：可能是GPU驱动？（Xiaomi 18 · HyperOS 4.0.6 · Android 17；社区上报 by #26293）"
+      }
+    },
+    "com.larus.nova": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "豆包：大豆沙…………（Mi 10S · HyperOS 1.0.4 · Android 13；社区上报 by Claude Code）",
+        "en": "豆包：大豆沙…………（Mi 10S · HyperOS 1.0.4 · Android 13；社区上报 by Claude Code）"
+      }
+    },
+    "com.hihonor.desktop.explorer": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "投屏服务：投屏不用的可删（荣耀X60 GT · MagicOS 10.0.0 · Android 16；社区上报 by #28058）",
+        "en": "投屏服务：投屏不用的可删（荣耀X60 GT · MagicOS 10.0.0 · Android 16；社区上报 by #28058）"
+      }
+    },
+    "com.kaixinkan.ugc.video.atom": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "关注中心：不知道啊（vivo X300 · Funtouch OS 17.0 · Android 17；社区上报 by #27924）",
+        "en": "关注中心：不知道啊（vivo X300 · Funtouch OS 17.0 · Android 17；社区上报 by #27924）"
+      }
+    },
+    "com.android.oemextensions": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "Camera Extensions Service：com.android.oemextensions \n \n名称：OEM扩展服务（Camera Extensions Service，相机扩展服务），OPPO / realme /一加（Oplus）机型专属系统后台组件\n \n✅ 作用\n \nColorOS原厂相机扩展底层服务：\n \n1. 负责相机厂商专属算法扩展：夜景、HDR、人像、AI拍照等相机厂商定制功能底层支撑\n​\n2. 为系统相机提供OEM专属能力接口，部分机型也联动图像硬件加速\n​\n3. 后台常驻服务，没有独立用户界面\n\n⚠️ 风险等级：极高，核心保留白名单，严禁冻结\n \n如果冻结之后：\n \n1. 系统相机大概率直接报错、无法启动，或者大量AI拍照特效直接失效\n​\n2. 部分机型相机预览黑屏、拍照闪退\n​\n3. 使用平台签名，属于厂商深度绑定的系统组件，很多机型无法直接disable-user（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "Camera Extensions Service：com.android.oemextensions \n \n名称：OEM扩展服务（Camera Extensions Service，相机扩展服务），OPPO / realme /一加（Oplus）机型专属系统后台组件\n \n✅ 作用\n \nColorOS原厂相机扩展底层服务：\n \n1. 负责相机厂商专属算法扩展：夜景、HDR、人像、AI拍照等相机厂商定制功能底层支撑\n​\n2. 为系统相机提供OEM专属能力接口，部分机型也联动图像硬件加速\n​\n3. 后台常驻服务，没有独立用户界面\n\n⚠️ 风险等级：极高，核心保留白名单，严禁冻结\n \n如果冻结之后：\n \n1. 系统相机大概率直接报错、无法启动，或者大量AI拍照特效直接失效\n​\n2. 部分机型相机预览黑屏、拍照闪退\n​\n3. 使用平台签名，属于厂商深度绑定的系统组件，很多机型无法直接disable-user（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      }
+    },
+    "com.android.carrierconfig.oplus.overlay": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.android.carrierconfig.oplus.overlay：com.android.carrierconfig.oplus.overlay \n \n类型：Oplus（OPPO / realme /一加）运营商配置 RRO 叠加包\n \nCarrierConfig 是安卓原生运营商配置服务本体；当前包是欧加厂商专属overlay，用来向CarrierConfig注入厂商定制电信参数\n \n✅ 作用\n \n为手机加载厂商适配的运营商相关配置：VoLTE、VoWiFi、APN、彩信、漫游、各运营商专属网络参数，属于电话/移动通信相关资源层补丁，没有独立业务代码，仅覆盖运营商配置资源\n\n⚠️ 风险等级：极高，核心保留白名单，不要禁用\n \n❌ 关闭后潜在故障：\n \n1. 运营商配置加载异常，有可能 VoLTE / IMS 高清通话失效\n​\n2. APN、移动数据、彩信相关参数出错，出现上网异常\n​\n3. 国行双卡手机对运营商配置依赖更高，很容易出现SIM相关功能异常（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "com.android.carrierconfig.oplus.overlay：com.android.carrierconfig.oplus.overlay \n \n类型：Oplus（OPPO / realme /一加）运营商配置 RRO 叠加包\n \nCarrierConfig 是安卓原生运营商配置服务本体；当前包是欧加厂商专属overlay，用来向CarrierConfig注入厂商定制电信参数\n \n✅ 作用\n \n为手机加载厂商适配的运营商相关配置：VoLTE、VoWiFi、APN、彩信、漫游、各运营商专属网络参数，属于电话/移动通信相关资源层补丁，没有独立业务代码，仅覆盖运营商配置资源\n\n⚠️ 风险等级：极高，核心保留白名单，不要禁用\n \n❌ 关闭后潜在故障：\n \n1. 运营商配置加载异常，有可能 VoLTE / IMS 高清通话失效\n​\n2. APN、移动数据、彩信相关参数出错，出现上网异常\n​\n3. 国行双卡手机对运营商配置依赖更高，很容易出现SIM相关功能异常（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      }
+    },
+    "com.android.carrierconfig.overlay": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.android.carrierconfig.overlay：com.android.carrierconfig.overlay \n \n- 类型：安卓原生 CarrierConfig 的通用RRO运营商配置资源叠加包\n \nCarrierConfig（ com.android.carrierconfig ）是安卓原生运营商配置主服务，负责加载SIM卡对应的运营商参数\n\n✅ 作用\n \n仅资源层面覆盖，提供通用运营商配置资源：APN、VoLTE、VoWiFi、彩信、漫游、运营商功能开关等基础参数资源，不含业务执行代码，只是配置资源补丁\n\n⚠️ 风险等级：极高，核心通信白名单，禁止关闭\n \n❌ 一旦关闭overlay，运营商配置资源加载异常，可能引发：\n \n1. APN配置异常 → 移动数据无法正常联网\n​\n2. VoLTE高清通话、VoWiFi功能失效\n​\n3. 彩信接收发送异常、双卡参数错乱（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "com.android.carrierconfig.overlay：com.android.carrierconfig.overlay \n \n- 类型：安卓原生 CarrierConfig 的通用RRO运营商配置资源叠加包\n \nCarrierConfig（ com.android.carrierconfig ）是安卓原生运营商配置主服务，负责加载SIM卡对应的运营商参数\n\n✅ 作用\n \n仅资源层面覆盖，提供通用运营商配置资源：APN、VoLTE、VoWiFi、彩信、漫游、运营商功能开关等基础参数资源，不含业务执行代码，只是配置资源补丁\n\n⚠️ 风险等级：极高，核心通信白名单，禁止关闭\n \n❌ 一旦关闭overlay，运营商配置资源加载异常，可能引发：\n \n1. APN配置异常 → 移动数据无法正常联网\n​\n2. VoLTE高清通话、VoWiFi功能失效\n​\n3. 彩信接收发送异常、双卡参数错乱（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      }
+    },
+    "com.android.carrierconfig.overlay.product.platform": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.android.carrierconfig.overlay.product.platform：com.android.carrierconfig.overlay.product.platform \n \n类型：CarrierConfig 运营商配置，product层级平台RRO资源叠加包\n \nCarrierConfig主服务本体： com.android.carrierconfig ，负责SIM运营商参数加载；本包仅资源覆盖层，没有运行代码\n \n✅ 作用\n \n在product平台层级注入运营商相关配置资源：APN、VoLTE高清通话、VoWiFi、彩信、漫游、运营商功能开关等平台基础参数。\n属于运营商配置体系里面多层overlay中的一环，和前面两个carrierconfig overlay属于同一系列通信资源包。（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "com.android.carrierconfig.overlay.product.platform：com.android.carrierconfig.overlay.product.platform \n \n类型：CarrierConfig 运营商配置，product层级平台RRO资源叠加包\n \nCarrierConfig主服务本体： com.android.carrierconfig ，负责SIM运营商参数加载；本包仅资源覆盖层，没有运行代码\n \n✅ 作用\n \n在product平台层级注入运营商相关配置资源：APN、VoLTE高清通话、VoWiFi、彩信、漫游、运营商功能开关等平台基础参数。\n属于运营商配置体系里面多层overlay中的一环，和前面两个carrierconfig overlay属于同一系列通信资源包。（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      }
+    },
+    "com.android.networkstack.tethering": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "Tethering：com.android.networkstack.tethering \n \n名称：安卓 NetworkStack 子模块 · 网络共享（热点/USB共享网络）服务，属于安卓Mainline网络栈组件\n \n✅ 作用\n \n负责手机网络共享相关底层逻辑：\n \n1. 个人热点（WiFi热点）：开启手机热点，把移动数据共享给其他设备\n​\n2. USB网络共享：USB插电脑，把手机流量通过USB线共享给电脑上网\n​\n3. 包含网络NAT转发、DHCP地址分配、防火墙规则等 tethering 底层功能\n\n⚠️ 风险等级：中风险，放入观察清单\n \n✅ 冻结不会破坏基础通话、普通移动数据上网，日常单纯用手机本身上网不受影响\n❌ 冻结后果：\nWiFi个人热点、USB网络共享功能直接失效，无法开启热点分享流量（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "Tethering：com.android.networkstack.tethering \n \n名称：安卓 NetworkStack 子模块 · 网络共享（热点/USB共享网络）服务，属于安卓Mainline网络栈组件\n \n✅ 作用\n \n负责手机网络共享相关底层逻辑：\n \n1. 个人热点（WiFi热点）：开启手机热点，把移动数据共享给其他设备\n​\n2. USB网络共享：USB插电脑，把手机流量通过USB线共享给电脑上网\n​\n3. 包含网络NAT转发、DHCP地址分配、防火墙规则等 tethering 底层功能\n\n⚠️ 风险等级：中风险，放入观察清单\n \n✅ 冻结不会破坏基础通话、普通移动数据上网，日常单纯用手机本身上网不受影响\n❌ 冻结后果：\nWiFi个人热点、USB网络共享功能直接失效，无法开启热点分享流量（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      }
+    },
+    "com.oplus.framework.rro.realme": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.oplus.framework.rro.realme：com.oplus.framework.rro.realme \n \n📦 类型\n \nrealme（真我）专属系统框架RRO资源叠加包，纯资源Overlay，不存在可执行业务代码，仅用来替换系统框架资源\n \n✅ 作用\n \n属于Oplus框架资源覆盖，专门给真我机型加载realme UI专属框架资源：\n \n系统层面文字资源、颜色、部分图标、UI参数\n​\n用来区分realme和OPPO两套不同的系统界面资源\n\n⚠️ 风险等级：低风险，不建议关闭\n \n✅ 关闭不会造成通话、上网、拍照、文件读写这类核心功能损坏\n❌ 关闭后可能现象：\n系统框架UI变回原生安卓风格，部分真我专属界面文字、配色、控件显示异常，出现UI错乱小bug\n\n✅ 精简建议\n \n只是界面美化资源包，精简收益极低，一旦出现UI问题排查麻烦，优先直接保留（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "com.oplus.framework.rro.realme：com.oplus.framework.rro.realme \n \n📦 类型\n \nrealme（真我）专属系统框架RRO资源叠加包，纯资源Overlay，不存在可执行业务代码，仅用来替换系统框架资源\n \n✅ 作用\n \n属于Oplus框架资源覆盖，专门给真我机型加载realme UI专属框架资源：\n \n系统层面文字资源、颜色、部分图标、UI参数\n​\n用来区分realme和OPPO两套不同的系统界面资源\n\n⚠️ 风险等级：低风险，不建议关闭\n \n✅ 关闭不会造成通话、上网、拍照、文件读写这类核心功能损坏\n❌ 关闭后可能现象：\n系统框架UI变回原生安卓风格，部分真我专属界面文字、配色、控件显示异常，出现UI错乱小bug\n\n✅ 精简建议\n \n只是界面美化资源包，精简收益极低，一旦出现UI问题排查麻烦，优先直接保留（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      }
+    },
+    "com.android.connectivity.resources.overlay.oplus": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.android.connectivity.resources.overlay.oplus：com.android.connectivity.resources.overlay.oplus \n \n📦 类型\n \nOplus（realme / OPPO / 一加）连接模块资源RRO叠加包\n \n✅ 纯资源Overlay，没有业务执行代码，只为Connectivity（网络连接Mainline模块）注入厂商适配资源\n主体业务是安卓NetworkStack连接服务，这个包仅仅是厂商配套资源补丁\n \n✅ 作用\n \n为系统网络连接组件提供Oplus厂商专属资源适配：WiFi、蓝牙、移动网络相关设置页面文字、参数资源、提示文本、UI相关配置，属于网络连接配套资源层（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "com.android.connectivity.resources.overlay.oplus：com.android.connectivity.resources.overlay.oplus \n \n📦 类型\n \nOplus（realme / OPPO / 一加）连接模块资源RRO叠加包\n \n✅ 纯资源Overlay，没有业务执行代码，只为Connectivity（网络连接Mainline模块）注入厂商适配资源\n主体业务是安卓NetworkStack连接服务，这个包仅仅是厂商配套资源补丁\n \n✅ 作用\n \n为系统网络连接组件提供Oplus厂商专属资源适配：WiFi、蓝牙、移动网络相关设置页面文字、参数资源、提示文本、UI相关配置，属于网络连接配套资源层（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
       }
     }
   }
