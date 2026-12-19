@@ -697,7 +697,7 @@
     <string name="tweaks_restore_running">正在恢復 %1$d / %2$d…</string>
     <string name="tweaks_restore_done">已裝回 %1$d 個，失敗 %2$d 個。</string>
     <string name="recommend_title">應用推薦</string>
-    <string name="recommend_featured">本站推薦</string>
+    <string name="recommend_featured">推薦應用</string>
     <string name="recommend_closed_source">閉源</string>
     <string name="recommend_by">作者 %1$s</string>
     <string name="recommend_open">在瀏覽器裡開啟 %1$s</string>

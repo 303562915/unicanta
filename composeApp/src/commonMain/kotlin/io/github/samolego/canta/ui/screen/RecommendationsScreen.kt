@@ -22,11 +22,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.items as gridItems
-import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -39,7 +34,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.HowToVote
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ThumbDown
@@ -134,8 +128,7 @@ import io.github.samolego.canta.generated.resources.recommend_cat_video
 import io.github.samolego.canta.generated.resources.recommend_cat_vpn
 import io.github.samolego.canta.generated.resources.recommend_details
 import io.github.samolego.canta.generated.resources.recommend_empty
-import io.github.samolego.canta.generated.resources.recommend_switch_grid
-import io.github.samolego.canta.generated.resources.recommend_switch_list
+import io.github.samolego.canta.generated.resources.recommend_featured
 import io.github.samolego.canta.generated.resources.recommend_tab_list
 import io.github.samolego.canta.generated.resources.recommend_tab_share
 import io.github.samolego.canta.generated.resources.share_tab_all_sets
@@ -197,7 +190,6 @@ import io.github.samolego.canta.ui.component.PostImageCache
 import io.github.samolego.canta.ui.component.dockScroll
 import io.github.samolego.canta.ui.component.rememberDockVisibility
 import io.github.samolego.canta.ui.component.rememberOpenedFresh
-import io.github.samolego.canta.ui.component.rememberRememberedGridState
 import io.github.samolego.canta.ui.component.rememberRememberedListState
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.ScrollToTopEffect
@@ -219,17 +211,14 @@ private val BarRoom = 96.dp
 /** The tile that stands in for an app icon: the catalog carries no images. */
 private val TileSize = 46.dp
 
-/** The tile of a grid cell, which has no room for a summary under it. */
-private val CellTileSize = 56.dp
+/** The tile of a featured app in the horizontal recommendation rail. */
+private val FeaturedTileSize = 58.dp
 
 /** The tile of one list card: a little smaller than the grid cell, since the row is tighter now. */
 private val CardTileSize = 44.dp
 
 /** The tile of a proposed app's row, which has to stay one line tall. */
 private val RowTileSize = 30.dp
-
-/** Narrowest cell the grid will lay out, which settles on four columns on a phone. */
-private val MinCellWidth = 76.dp
 
 /** The first half of the page: everything the catalog lists, pinned entries and categories alike. */
 private const val TAB_LIST = 0
@@ -299,13 +288,10 @@ private fun recommendationsCacheKey(owner: String): String = "screen:recommendat
  * The recommendations page, in two halves kept apart on purpose, because they answer two different
  * questions: what is worth installing, and what other people want added to that.
  *
- * The first half is the list: a wall of icons by default — a name under each tile, four to a row,
- * the way an app store shows them — and the toolbar button switches it to one card per app with the
- * summary spelled out. The author is not printed under the name: a tap opens the page where the
- * whole entry is, and a name written twice on two lines reads as a bug, not as credit. The
- * arrangement is a stored setting, not a per-visit whim: coming back shows what was chosen. Which of
- * an entry's replacement packages this phone still has is settled on that page rather than here —
- * see [RecommendDetailScreen].
+ * The first half keeps featured recommendations in a horizontal rail and the remaining apps in a
+ * vertical card list. The category chips at the top filter both; descriptions stay on the detail
+ * page rather than taking space in the catalog. Which of an entry's replacement packages this phone
+ * still has is settled on that page rather than here — see [RecommendDetailScreen].
  *
  * The second half is the community's queue: anybody may put an app up, provided it is open source
  * and lives on GitHub, and the votes decide whether it joins the list — forty-five votes in all, of
@@ -329,7 +315,6 @@ private fun recommendationsCacheKey(owner: String): String = "screen:recommendat
  * @param repository the community backend, for the second half; null leaves it out.
  * @param author the name this install's submissions are signed with.
  * @param authorId the identity number behind [author]: what "mine" and one vote per identity key on.
- * @param asGrid false for the one-card-per-app arrangement of the first half.
  * @param onOpenApp opens the app detail page of a package, which is where the removal controls are;
  *   nothing is uninstalled from this page itself.
  * @param onOpenDetail 条目被点开：参数是「来源 + id」（`app` / `suggestion`，见
@@ -350,7 +335,9 @@ fun RecommendationsScreen(
     /** 兑换中心（码池）：机场那一块里的「发布一批码 / 兑换 / 我的码」。 */
     author: String = "",
     authorId: String = "",
+    /** Legacy preference value retained for callers; the catalog now uses its mixed fixed layout. */
     asGrid: Boolean = true,
+    /** Legacy callback retained for callers; layout is fixed to featured rail + vertical list. */
     onToggleLayout: () -> Unit = {},
     onOpenApp: (String) -> Unit = {},
     /** 条目被点开：`source` 是 `app` / `suggestion`，`key` 是那一条的 id。 */
@@ -462,18 +449,15 @@ fun RecommendationsScreen(
     // One scroll position per half, kept here rather than inside the tab: rebuilt on every switch,
     // a list would come back to its top and lose the row the reader was on.
     //
-    // 位置还落盘（见 [rememberRememberedGridState] / [rememberRememberedListState]）：从详情页返回
-    // 也停在原来那一行，不是从顶部重新看一遍。
+    // 列表位置落盘（见 [rememberRememberedListState]）：从详情页返回也停在原来那一行。
     //
     // 但**这一屏是新打开的时候不读回来**：进来先看到第一个分类的第一条，而不是上一次停在哪就落在哪
     // （哪怕是几天前、甚至搜索过滤时留下的行号）。辨别见 [rememberOpenedFresh]。
     val freshOpen = rememberOpenedFresh("recommend")
-    val listGridState = rememberRememberedGridState("recommend:grid", restore = !freshOpen)
     val listColumnState = rememberRememberedListState("recommend:list", restore = !freshOpen)
     val voteQueueState = rememberRememberedListState("recommend:votes", restore = !freshOpen)
     // 底栏双击当前那一格时整页回顶部：这一页已经不在底栏里，但这个信号对所有页面都一样，
     // 从别的地方发出来（比如首页双击）时也照样生效。
-    ScrollToTopEffect(listGridState)
     ScrollToTopEffect(listColumnState)
     ScrollToTopEffect(voteQueueState)
 
@@ -525,8 +509,7 @@ fun RecommendationsScreen(
     LaunchedEffect(tab, suggested, cacheOwner) {
         if (tab == TAB_VOTE) onVoteQueueSeen(appliedQueueFingerprint(suggested, cacheOwner))
     }
-    // 目录条目 + 上榜的社区条目一起按分类归组：**没有单独的「本站推荐」组**，推荐的条目留在
-    // 自己的分类里，只在介绍文字的颜色上不同（见 [AppGridCell] / [RecommendationCard]）。
+    // 目录条目与已上榜的社区条目合并后按分类筛选；精选条目会进入上方横滑推荐栏。
     val byCategory = remember(loaded, suggested) {
         val shipped = loaded?.apps.orEmpty()
         val pinned = suggested.filter { it.applied }.map { it.asPinned() }
@@ -543,13 +526,15 @@ fun RecommendationsScreen(
     val groups = remember(allGroups, categoryPick) {
         if (categoryPick.isEmpty()) allGroups else allGroups.filter { it.first == categoryPick }
     }
-    // While a search is running the category headings go away: a result is a result wherever it is
-    // filed, and a heading with one row under it is noise. 搜索**不按分类过滤**：默认停在第一个
-    // 分类上，要是连搜索也只看这一类，"搜 via 搜不到"就成了一个说不清的问题。
-    val found = remember(loaded, query) { loaded?.search(query).orEmpty() }
-    val searching = query.isNotBlank()
     /** 每个分类有几个条目：分类横条上的数字从这一份来，不另算一遍。 */
     val categoryCounts = remember(allGroups) { allGroups.associate { (key, apps) -> key to apps.size } }
+    // 顶部分类筛选决定下面两种排列里实际展示的条目；分类标题和数量不再重复插入列表。
+    val visibleApps = remember(groups) { groups.flatMap { it.second } }
+    val featuredApps = remember(visibleApps) { visibleApps.filter { it.featured } }
+    val regularApps = remember(visibleApps) { visibleApps.filterNot { it.featured } }
+    // 搜索沿用原有行为：搜索整个目录，不受当前分类筛选限制。
+    val found = remember(loaded, query) { loaded?.search(query).orEmpty() }
+    val searching = query.isNotBlank()
     val canVote = authorId.isNotEmpty() || author.isNotEmpty()
 
     val submit: (String, String, String, String, String) -> Unit = submit@{ name, url, summary, category, license ->
@@ -652,14 +637,6 @@ fun RecommendationsScreen(
                                 Icon(
                                     imageVector = Icons.Default.Search,
                                     contentDescription = stringResource(Res.string.rec_search_apps),
-                                )
-                            }
-                            IconButton(onClick = onToggleLayout) {
-                                Icon(
-                                    imageVector = if (asGrid) Icons.Default.ViewList else Icons.Default.GridView,
-                                    contentDescription = stringResource(
-                                        if (asGrid) Res.string.recommend_switch_list else Res.string.recommend_switch_grid,
-                                    ),
                                 )
                             }
                         }
@@ -819,51 +796,6 @@ fun RecommendationsScreen(
                         modifier = Modifier.padding(padding),
                     )
                 }
-            } else if (asGrid) {
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = MinCellWidth),
-                    modifier = Modifier.fillMaxSize().padding(padding),
-                    state = listGridState,
-                    contentPadding = PaddingValues(start = 10.dp, end = 10.dp, bottom = BarRoom),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    item(key = "categories", span = { GridItemSpan(maxLineSpan) }) {
-                        CategoryRail(
-                            selected = categoryPick,
-                            counts = categoryCounts,
-                            onSelect = { categoryPick = it },
-                        )
-                    }
-
-                    if (!searching && loaded.apps.isEmpty()) {
-                        item(key = "empty", span = { GridItemSpan(maxLineSpan) }) { EmptyNote() }
-                    }
-
-                    if (searching) {
-                        if (found.isEmpty()) {
-                            item(key = "no-hits", span = { GridItemSpan(maxLineSpan) }) {
-                                NoHits(query = query, onClear = { query = "" })
-                            }
-                        }
-                        gridItems(found, key = { "hit-${it.id}" }) { app ->
-                            AppGridCell(app = app, onClick = { openDetails(app) })
-                        }
-                    } else {
-                        groups.forEach { (category, apps) ->
-                            // 上面那颗分类 chip 已经写着"现在看的是哪一类"，这里只在「全部」时
-                            // 才需要分组标题；不然同一句话会出现两次。
-                            if (categoryPick.isEmpty()) {
-                                item(key = "head-$category", span = { GridItemSpan(maxLineSpan) }) {
-                                    SectionHeader(label = categoryLabel(category), count = apps.size)
-                                }
-                            }
-                            gridItems(apps, key = { it.id }) { app ->
-                                AppGridCell(app = app, onClick = { openDetails(app) })
-                            }
-                        }
-                    }
-                }
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize().padding(padding),
@@ -878,28 +810,38 @@ fun RecommendationsScreen(
                         )
                     }
 
-                    if (!searching && loaded.apps.isEmpty()) {
+                    if (!searching && visibleApps.isEmpty()) {
                         item(key = "empty") { EmptyNote() }
                     }
 
                     if (searching) {
                         if (found.isEmpty()) {
-                            item(key = "no-hits") { NoHits(query = query, inset = 16.dp, onClear = { query = "" }) }
-                        }
-                        items(found, key = { "hit-${it.id}" }) { app ->
-                            RecommendationCard(app = app, onClick = { openDetails(app) })
-                        }
-                    } else {
-                        groups.forEach { (category, apps) ->
-                            // 同上一处：选着某一类时不再重复画它的标题，「全部」时才分组。
-                            if (categoryPick.isEmpty()) {
-                                item(key = "head-$category") {
-                                    SectionHeader(label = categoryLabel(category), count = apps.size, inset = 16.dp)
+                            item(key = "no-hits") {
+                                NoHits(query = query, inset = 16.dp, onClear = { query = "" })
+                            }
+                        } else {
+                            val foundFeatured = found.filter { it.featured }
+                            val foundRegular = found.filterNot { it.featured }
+                            if (foundFeatured.isNotEmpty()) {
+                                item(key = "search-featured") {
+                                    FeaturedRail(apps = foundFeatured, onClick = openDetails)
                                 }
                             }
-                            items(apps, key = { it.id }) { app ->
+                            items(foundRegular, key = { "hit-${it.id}" }) { app ->
                                 RecommendationCard(app = app, onClick = { openDetails(app) })
                             }
+                        }
+                    } else {
+                        if (featuredApps.isNotEmpty()) {
+                            item(key = "featured") {
+                                FeaturedRail(
+                                    apps = featuredApps,
+                                    onClick = openDetails,
+                                )
+                            }
+                        }
+                        items(regularApps, key = { it.id }) { app ->
+                            RecommendationCard(app = app, onClick = { openDetails(app) })
                         }
                     }
                 }
@@ -1222,57 +1164,6 @@ internal fun CompactVote(
 }
 
 /**
- * One app as a tile: the icon stand-in and its name, nothing else. The author is not repeated under
- * it — a tap opens the page where the whole entry is, author and licence included, and a name
- * written twice on two lines reads as a bug rather than as credit.
- *
- * 站内推荐不再给图标加外圈颜色（用户要求去掉）：这一格只靠位置和分组说话，开源的条目由
- * 图标右上角那枚「开源」小标认出来。
- */
-@Composable
-private fun AppGridCell(
-    app: RecommendedApp,
-    onClick: () -> Unit,
-) {
-    val accent = remember(app.accent, app.id) { accentOf(app.accent, app.id) }
-    Column(
-        modifier = Modifier
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(
-                onClickLabel = stringResource(Res.string.recommend_details, app.name),
-                role = Role.Button,
-                onClick = onClick,
-            )
-            .padding(vertical = 8.dp, horizontal = 2.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(5.dp),
-    ) {
-        AppTile(
-            mark = app.tileMark,
-            accent = accent,
-            size = CellTileSize,
-            corner = 16.dp,
-            icon = app.icon.ifEmpty { null },
-        )
-        Text(
-            text = app.name,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Medium,
-            // 推荐（featured）的条目就用这一种颜色认出来：它们和别的条目同在一个分类里，
-            // 不再单独占一个「本站推荐」组。
-            color = if (app.featured) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurface
-            },
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-/**
  * The catalogue's category rail: one horizontally scrolling row of chips above the list, with a
  * small round chevron pinned at its right end that flips it into a wrapping grid so every category
  * is visible at once.
@@ -1439,12 +1330,76 @@ internal fun CategoryChip(
     }
 }
 
+/** The featured recommendations shown in the reference design: a compact horizontal rail. */
+@Composable
+private fun FeaturedRail(
+    apps: List<RecommendedApp>,
+    onClick: (RecommendedApp) -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp)) {
+        Text(
+            text = stringResource(Res.string.recommend_featured),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+        )
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            items(apps, key = { "featured-${it.id}" }) { app ->
+                FeaturedAppCard(app = app, onClick = { onClick(app) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun FeaturedAppCard(
+    app: RecommendedApp,
+    onClick: () -> Unit,
+) {
+    val accent = remember(app.accent, app.id) { accentOf(app.accent, app.id) }
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        modifier = Modifier
+            .width(92.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(scheme.surfaceContainerLow)
+            .clickable(
+                onClickLabel = stringResource(Res.string.recommend_details, app.name),
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .padding(horizontal = 4.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        AppTile(
+            mark = app.tileMark,
+            accent = accent,
+            size = FeaturedTileSize,
+            corner = 16.dp,
+            icon = app.icon.ifEmpty { null },
+        )
+        Text(
+            text = app.name,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
 /**
- * One app as a row: tile, name with its licence on the same line, and one sentence about it.
+ * One app as a row: tile, name with its licence on the same line, and no description.
  *
- * 收紧过（用户要求）：许可证跟在名字后面，不再单独占一行；名字最多两行、介绍一行，超了截断；
- * 右侧那个外链图标去掉了——整张卡点下去就是进详情页，不需要再画一个"点这里"的符号。
- * 站内推荐也不再加外框颜色：分组标题已经说明了它是什么。
+ * 许可证跟在名字后面；目录页只保留图标、名称和许可证，不显示介绍文案。点卡片进入详情查看完整信息。
+ * 右侧外链图标省略：整张卡点击后进入详情页。
  */
 @Composable
 private fun RecommendationCard(
@@ -1497,20 +1452,6 @@ private fun RecommendationCard(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                }
-                if (app.summary.isNotBlank()) {
-                    Text(
-                        text = app.summary,
-                        style = MaterialTheme.typography.bodySmall,
-                        // 推荐（featured）的那几条：介绍文字用主题色分开，和同分类里的其它条目一眼可辨。
-                        color = if (app.featured) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
                 }
             }
         }
