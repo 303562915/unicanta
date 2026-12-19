@@ -42,14 +42,11 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.util.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -356,60 +353,26 @@ fun FloatingPillBar(
                     val tabWidth = (maxWidth - BarPadding * 2) / items.size.toFloat()
                     val tabWidthPx = with(density) { tabWidth.toPx() }
 
-                    // Resting platter / pressed solid fallback.
-                    Box(
-                        modifier = Modifier
-                            .padding(horizontal = BarPadding)
-                            .offset { IntOffset((lensPosition * tabWidthPx).roundToInt(), 0) }
-                            .size(tabWidth, SelectedHeight)
-                            .graphicsLayer {
-                                scaleX = scaleXValue
-                                scaleY = scaleYValue
-                                if (graphicsEnabled(glass)) {
-                                    alpha = if (hasLensGlass) 1f - pressProgress else 1f
+                    // Upstream LiquidBottomTabs has no opaque resting platter. Only the
+                    // non-glass fallback needs a solid selection block.
+                    if (!hasLensGlass) {
+                        Box(
+                            modifier = Modifier
+                                .padding(horizontal = BarPadding)
+                                .offset { IntOffset((lensPosition * tabWidthPx).roundToInt(), 0) }
+                                .size(tabWidth, SelectedHeight)
+                                .graphicsLayer {
+                                    scaleX = scaleXValue
+                                    scaleY = scaleYValue
                                 }
-                            }
-                            .drawBehind {
-                                if (!glassEnabled || !lensSeeThrough) {
+                                .drawBehind {
                                     drawRoundRect(
                                         color = colors.secondaryContainer,
                                         cornerRadius = CornerRadius(minOf(size.width, size.height) / 3f),
                                     )
-                                    return@drawBehind
-                                }
-                                val radius = if (floating) {
-                                    minOf(size.width, size.height) / 2f
-                                } else {
-                                    14.dp.toPx()
-                                }
-                                val corner = CornerRadius(radius)
-                                drawRoundRect(
-                                    color = Color.Black.copy(alpha = if (dark) 0.22f else 0.10f),
-                                    topLeft = Offset(0f, 2.dp.toPx()),
-                                    size = size,
-                                    cornerRadius = corner,
-                                )
-                                drawRoundRect(
-                                    color = if (dark) Color(0xFF141922).copy(alpha = 0.78f)
-                                    else Color(0xFFF4F6FC).copy(alpha = 0.92f),
-                                    cornerRadius = corner,
-                                )
-                                drawRoundRect(
-                                    brush = Brush.verticalGradient(
-                                        0f to Color.White.copy(alpha = if (dark) 0.16f else 0.95f),
-                                        1f to Color.Transparent,
-                                    ),
-                                    size = Size(size.width, size.height * 0.40f),
-                                    cornerRadius = corner,
-                                )
-                                drawRoundRect(
-                                    color = if (dark) Color.White.copy(alpha = 0.28f)
-                                    else Color(0xFF9AA0AE).copy(alpha = 0.85f),
-                                    cornerRadius = corner,
-                                    style = Stroke(width = 1.dp.toPx()),
-                                )
-                            },
-                    )
+                                },
+                        )
+                    }
 
                     Row(
                         modifier = Modifier
@@ -474,7 +437,7 @@ fun FloatingPillBar(
                         }
                     }
 
-                    if (hasLensGlass && lensBackdrop != null && pressProgress > 0.001f) {
+                    if (hasLensGlass && lensBackdrop != null) {
                         Box(
                             modifier = Modifier
                                 .padding(horizontal = BarPadding)
@@ -519,8 +482,6 @@ fun FloatingPillBar(
         }
     }
 }
-
-private fun graphicsEnabled(glass: FlGlass): Boolean = glass != FlGlass.None
 
 @Composable
 private fun RowScope.DockEntry(
