@@ -1,0 +1,53 @@
+[
+ {
+  "author": "示例",
+  "author_id": "10003",
+  "created_at": "2026-12-17T14:00:00.000000Z",
+  "details": "示例：凑够 10 人一起买月付，人均约 9.9 元；加入后等凑够人数开团。",
+  "group_id": 104,
+  "id": 1797480000000001,
+  "joined": 7,
+  "name": "飞喵云",
+  "period": "month",
+  "share": "¥9.9 / 人 / 月",
+  "status": "open",
+  "summary": "示例众筹：飞喵云月付合买，凑够 10 人一起开团。",
+  "target": 10,
+  "total_price": 99,
+  "url": "https://feimiaoyun.xyz/#/register?code=d6BwB4fz"
+ },
+ {
+  "author": "示例",
+  "author_id": "10003",
+  "created_at": "2026-12-17T14:00:00.000000Z",
+  "details": "示例：凑够 10 人一起买月付，人均约 2 元。",
+  "group_id": null,
+  "id": 1797480000000002,
+  "joined": 2,
+  "name": "良心云",
+  "period": "month",
+  "share": "¥2 / 人 / 月",
+  "status": "open",
+  "summary": "示例众筹：良心云月付合买，凑够 10 人一起开团。",
+  "target": 10,
+  "total_price": 20,
+  "url": "https://xn--9kqz23b19z.com/#/register?code=cf3kbbma"
+ },
+ {
+  "author": "示例",
+  "author_id": "10003",
+  "created_at": "2026-12-17T14:00:00.000000Z",
+  "details": "示例：凑够 5 人一起买月付，人均约 2 元。",
+  "group_id": 101,
+  "id": 1797480000000003,
+  "joined": 6,
+  "name": "吹雪云",
+  "period": "month",
+  "share": "¥2 / 人 / 月",
+  "status": "funded",
+  "summary": "示例众筹：吹雪云月付合买，凑够 5 人一起开团。",
+  "target": 5,
+  "total_price": 10,
+  "url": "https://xn--9kqs1lo79d.com/#/register?code=CwChUeoB"
+ }
+]
