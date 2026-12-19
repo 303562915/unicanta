@@ -12,7 +12,7 @@ import { writeReadiness, renewReadiness } from "./comment-readiness.js";
 import { runCommentSync } from "./comment-sync.js";
 import { reconcileComments } from "./comment-reconcile.js";
 import { readInbox } from "./inbox-read.js";
-import { readChat } from "./chat-read.js";
+import { handleChat } from "./chat-route.js";
 import { readLevelFixHistory } from "./levelfix-history.js";
 import { levelfixWrite } from "./levelfix-write.js";
 import { pointsWrite } from "./points-write.js";
@@ -435,7 +435,7 @@ export default {
     // 聊天读口（0089）：`conversations_for` / `conversation_detail` / `messages_*` / `conversation_live`。
     // 一条 POST 按 body 里的 `fn` 分发 —— 与客户端 `rpc(name, payload)` 一一对应，切流只换地址。
     if (url.pathname === "/api/v1/chat") {
-      const chat = await readChat(request, env);
+      const chat = await handleChat(request, env);
       if (chat) return chat;
     }
 

@@ -516,31 +516,15 @@ async function readBody(request) {
   }
 }
 
-export async function readChat(request, env) {
-  if (!hasD1(env)) return null;
-  if (request.method !== "POST") {
-    return fail(405, "method_not_allowed", "聊天读口只接受 POST");
-  }
-
-  const identity = await resolveIdentity(request, env);
-  if (!identity) return fail(401, "identity_required", "没认出身份，登录一下再来");
-  const me = identity.userId;
-
-  const body = await readBody(request);
-  if (body.error === "payload_too_large") return fail(413, "payload_too_large", "请求体太大");
-  if (body.error) return fail(400, "invalid_body", "请求体不是 JSON 对象");
-
-  const payload = body.value;
-  const fn = typeof payload.fn === "string" ? payload.fn : "";
-  if (!READ_FUNCTIONS.has(fn)) {
-    return fail(400, "unknown_function", `不认识的聊天读口：${fn.slice(0, 40)}`);
-  }
-
-  // `owner` 只用来核对，不用来定身份：原文那是普通参数，谁都能冒充谁，边缘不保留那个口子。
-  const claimed = normalizeOwner(payload.owner);
-  if (claimed !== "" && claimed !== me) {
-    return fail(403, "identity_mismatch", "请求里的身份与登录身份不一致");
-  }
+/**
+ * 读口分发。`me` 是入口已经校验过的身份号。
+ *
+ * 返回 `null` 表示「这个 fn 不是读口」，交给写侧继续判 —— 两侧共用一个入口，
+ * 这样请求体只被读一次（`request.text()` 第二次调用会抛 "body already used"）。
+ */
+export async function readChatPayload(payload, env, me) {
+  const fn = typeof payload?.fn === "string" ? payload.fn : "";
+  if (!READ_FUNCTIONS.has(fn)) return null;
 
   try {
     if (fn === "conversations_for") {
@@ -607,4 +591,48 @@ export async function readChat(request, env) {
     return fail(503, "read_failed", "读聊天数据失败，稍后再试");
   }
 }
+
+/**
+ * 单模块入口：`POST /api/v1/chat` 的完整处理（方法、身份、请求体、分发）。
+ *
+ * 正式路由走 `chat-route.js`（它在读侧之外还要判写侧）；这个函数留在模块里，是给
+ * 只关心读口的调用方与探针用的，两边共用同一份 `readChatPayload`，不会走岔。
+ */
+export async function readChat(request, env) {
+  if (!hasD1(env)) return null;
+  if (request.method !== "POST") {
+    return fail(405, "method_not_allowed", "聊天读口只接受 POST");
+  }
+
+  const identity = await resolveIdentity(request, env);
+  if (!identity) return fail(401, "identity_required", "没认出身份，登录一下再来");
+  const me = identity.userId;
+
+  const body = await readBody(request);
+  if (body.error === "payload_too_large") return fail(413, "payload_too_large", "请求体太大");
+  if (body.error) return fail(400, "invalid_body", "请求体不是 JSON 对象");
+
+  const payload = body.value;
+
+  // `owner` 只用来核对，不用来定身份：原文那是普通参数，谁都能冒充谁，边缘不保留那个口子。
+  const claimed = normalizeOwner(payload.owner);
+  if (claimed !== "" && claimed !== me) {
+    return fail(403, "identity_mismatch", "请求里的身份与登录身份不一致");
+  }
+
+  const answered = await readChatPayload(payload, env, me);
+  if (answered) return answered;
+
+  const fn = typeof payload.fn === "string" ? payload.fn : "";
+  return fail(400, "unknown_function", `不认识的聊天读口：${fn.slice(0, 40)}`);
+}
+
+/** 入口（`chat-route.js`）要用的两个小工具，避免它再抄一遍同样的校验。 */
+export const chatRequestHelpers = {
+  MAX_BODY_BYTES,
+  hasD1,
+  readBody,
+  normalizeOwner,
+  fail,
+};
 
