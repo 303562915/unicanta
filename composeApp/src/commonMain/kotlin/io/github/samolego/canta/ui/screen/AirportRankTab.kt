@@ -285,22 +285,22 @@ val txtUntitled = stringResource(Res.string.ar_untitled)
             .sortedWith(
                 when (filters.sort) {
                     "price" -> compareBy<RankEntry> { it.monthCny ?: Double.MAX_VALUE }
-                        .thenByDescending { it.votes }
+                        .thenByDescending { it.agrees }
                     "traffic" -> compareByDescending<RankEntry> { it.trafficGb ?: 0 }
-                        .thenByDescending { it.votes }
+                        .thenByDescending { it.agrees }
                     "name" -> compareBy { it.name.lowercase() }
                     "tag" -> {
                         val tag = filters.tag
                         if (tag.isEmpty()) {
-                            compareByDescending<RankEntry> { it.votes }
+                            compareByDescending<RankEntry> { it.agrees }
                                 .thenBy { it.monthCny ?: Double.MAX_VALUE }
                         } else {
                             compareByDescending<RankEntry> { it.tagVotes[tag] ?: 0 }
-                                .thenByDescending { it.votes }
+                                .thenByDescending { it.agrees }
                                 .thenBy { it.monthCny ?: Double.MAX_VALUE }
                         }
                     }
-                    else -> compareByDescending<RankEntry> { it.votes }
+                    else -> compareByDescending<RankEntry> { it.agrees }
                         .thenBy { it.monthCny ?: Double.MAX_VALUE }
                 },
             )
@@ -459,7 +459,8 @@ private data class RankEntry(val community: CommunityAirport?, val catalog: Cata
     /** 「机场」不再单独标（目录里只有这一类）；自建这种少数派才画一枚小标。 */
     val kindLabel: String? get() = community?.kindLabel?.takeIf { it != "机场" }
 
-    val votes: Int get() = community?.votes ?: 0
+    /** 点赞数（只算认同票）：排序用这个，不把踩的票加进来。 */
+    val agrees: Int get() = community?.agrees ?: 0
     val tagVotes: Map<String, Int> get() = community?.tagVotes.orEmpty()
 
     /** 社区那一行小字（星级、票数）；没有社区条目就是空串。 */
