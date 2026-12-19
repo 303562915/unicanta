@@ -21,7 +21,7 @@
     ]
   },
   "migrations": [
-    { "tag": "v1-chat-room", "new_classes": ["ChatRoom"] }
+    { "tag": "v1-chat-room-sqlite", "new_sqlite_classes": ["ChatRoom"] }
   ],
   "vars": { "READINESS_RENEW_WHEN_SOURCE_DOWN": "true", "CHAT_ENABLED": "false" },
   "triggers": {
@@ -42,4 +42,5 @@
     "enabled": true
   }
 }
+
 
