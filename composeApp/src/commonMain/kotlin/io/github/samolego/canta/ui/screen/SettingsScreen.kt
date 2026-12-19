@@ -61,8 +61,6 @@ import io.github.samolego.canta.generated.resources.language_system
 import io.github.samolego.canta.generated.resources.privilege_state_not_authorized
 import io.github.samolego.canta.generated.resources.require_auth_setting
 import io.github.samolego.canta.generated.resources.require_auth_setting_desc
-import io.github.samolego.canta.generated.resources.dock_ball_motion_title
-import io.github.samolego.canta.generated.resources.dock_ball_motion_desc
 import io.github.samolego.canta.generated.resources.settings
 import io.github.samolego.canta.generated.resources.settings_group_theme
 import io.github.samolego.canta.generated.resources.settings_group_language
@@ -287,13 +285,7 @@ fun SettingsScreen(
                 savedOrder = bottomBarOrder,
                 onOrderChange = settingsViewModel::saveBottomBarOrder,
                 motionEnabled = dockBallMotionEnabled,
-            )
-            AppToggleCard(
-                glyph = FlGlyphs.dashboard,
-                title = stringResource(Res.string.dock_ball_motion_title),
-                subtitle = stringResource(Res.string.dock_ball_motion_desc),
-                checked = dockBallMotionEnabled,
-                onCheckedChange = settingsViewModel::saveDockBallMotionEnabled,
+                onMotionEnabledChange = settingsViewModel::saveDockBallMotionEnabled,
             )
             Spacer(Modifier.height(AppCardRowGap))
 

@@ -1,5 +1,7 @@
 package io.github.samolego.canta.ui.component
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -16,10 +18,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -49,11 +53,15 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import org.jetbrains.compose.resources.stringResource
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.dock_ball_motion_title
 import io.github.samolego.canta.generated.resources.tab_home
 import io.github.samolego.canta.generated.resources.tab_messages
 import io.github.samolego.canta.generated.resources.tab_mine
@@ -474,6 +482,7 @@ fun AppBarSlotsCard(
     savedOrder: String = "",
     onOrderChange: (String) -> Unit = {},
     motionEnabled: Boolean = false,
+    onMotionEnabledChange: (Boolean) -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     val density = LocalDensity.current.density
@@ -690,6 +699,14 @@ fun AppBarSlotsCard(
                 }
             }
             }
+            DockMotionSwitch(
+                checked = motionEnabled,
+                onCheckedChange = onMotionEnabledChange,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 2.dp, end = 2.dp)
+                    .zIndex(2f),
+            )
         }
         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Row(
@@ -713,6 +730,53 @@ fun AppBarSlotsCard(
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * Compact corner switch for the Dock's opt-in ball motion. It overlays the playfield corner so
+ * it adds no row; only the visual pill is small while the touch area stays comfortable.
+ */
+@Composable
+private fun DockMotionSwitch(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val trackColor by animateColorAsState(
+        targetValue = if (checked) scheme.primary else scheme.outlineVariant.copy(alpha = 0.65f),
+        label = "dock-motion-track",
+    )
+    val thumbOffset by animateDpAsState(
+        targetValue = if (checked) 14.dp else 0.dp,
+        label = "dock-motion-thumb",
+    )
+    val description = stringResource(Res.string.dock_ball_motion_title)
+    Box(
+        modifier = modifier
+            .size(width = 44.dp, height = 32.dp)
+            .clip(RoundedCornerShape(50))
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(width = 34.dp, height = 20.dp)
+                .clip(RoundedCornerShape(50))
+                .background(trackColor)
+                .padding(3.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Box(
+                modifier = Modifier
+                    .offset(x = thumbOffset)
+                    .size(14.dp)
+                    .clip(CircleShape)
+                    .background(scheme.surface),
+            )
         }
     }
 }
