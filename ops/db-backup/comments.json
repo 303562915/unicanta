@@ -7680,6 +7680,30 @@
   "target": "com.android.emergency"
  },
  {
+  "author": "MyTuoTou",
+  "author_id": "27908",
+  "body": "怎么删除？",
+  "created_at": "2026-12-19T02:23:43.877000Z",
+  "device_model": "Xiaomi 15",
+  "id": 1797647023877771,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.5",
+  "target": "com.sohu.inputmethod.sogou.xiaomi"
+ },
+ {
+  "author": "牛牛冲啊",
+  "author_id": "27946",
+  "body": "那些选择不能删的煞笔到底是什么情况？[6]",
+  "created_at": "2026-12-19T03:47:56.810000Z",
+  "device_model": "iQOO Z10 Turbo+",
+  "id": 1797652076810442,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "Funtouch OS 16.0",
+  "target": "com.mobiletools.systemhelper"
+ },
+ {
   "author": "ChihayaAnon",
   "author_id": "24590",
   "body": "就是搁你手机里面跑个Linux系统 不会玩的可以删掉了 会玩的去用Termux了（",
@@ -8446,6 +8470,30 @@
   "parent_id": 494,
   "system_name": "ColorOS 15.0.0",
   "target": "com.android.adservices.api"
+ },
+ {
+  "author": "9527",
+  "author_id": "",
+  "body": "保护“小米服务框架”这个应用的，不建议卸载！",
+  "created_at": "2026-12-19T02:58:42.391475Z",
+  "device_model": "Xiaomi 13 Pro",
+  "id": 1861,
+  "kind": "app",
+  "parent_id": 918,
+  "system_name": "HyperOS 4.0.2",
+  "target": "com.xiaomi.xmsfkeeper"
+ },
+ {
+  "author": "杏仁酥",
+  "author_id": "",
+  "body": "千万别删 删了给我负一屏干没了 重下回来也不行 试了各种方法都搞不回来",
+  "created_at": "2026-12-19T03:09:51.690359Z",
+  "device_model": "Redmi K70",
+  "id": 1862,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.2",
+  "target": "com.android.quicksearchbox"
  },
  {
   "author": "#12433",

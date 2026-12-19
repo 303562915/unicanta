@@ -222,6 +222,18 @@
   "voter": "27828"
  },
  {
+  "addition_id": 1797651806555253,
+  "agree": true,
+  "created_at": "2026-12-19T03:43:26.555000Z",
+  "voter": "27755"
+ },
+ {
+  "addition_id": 1797652197334584,
+  "agree": true,
+  "created_at": "2026-12-19T03:49:57.334000Z",
+  "voter": "27943"
+ },
+ {
   "addition_id": 2,
   "agree": true,
   "created_at": "2026-11-30T00:18:42.315133Z",
