@@ -87,7 +87,10 @@ import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlText
 import io.github.samolego.canta.ui.fl.FlTopBarHeight
 import io.github.samolego.canta.util.BeijingTime
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.samolego.canta.generated.resources.cancel
 import io.github.samolego.canta.generated.resources.delete
 import io.github.samolego.canta.generated.resources.inter_back
@@ -134,6 +137,7 @@ import io.github.samolego.canta.generated.resources.inter_tab_heart
 import io.github.samolego.canta.generated.resources.inter_tab_mine
 import io.github.samolego.canta.generated.resources.inter_tab_plan_comment
 import io.github.samolego.canta.generated.resources.inter_tab_reply
+import io.github.samolego.canta.generated.resources.refresh
 import io.github.samolego.canta.generated.resources.Res
 
 /** 一页互动消息从每个来源各取多少行。 */
@@ -267,15 +271,24 @@ fun InteractionsScreen(
     val cached = remember(cacheKey) {
         if (cacheKey.isEmpty()) null else ScreenCache.get<InteractionsSnapshot>(cacheKey)
     }
-    var inbox by remember(cacheKey) {
-        mutableStateOf(cached?.let { Page(it.inbox, it.inboxHasMore) } ?: Page.EMPTY)
+    // 互动列表必须以本次 CF 响应为准；缓存只保留给关注/我的评论等离线辅助，避免旧通知冒充最新通知。
+    var inbox by remember(cacheKey) { mutableStateOf(Page.EMPTY) }
+    var inboxOffset by remember(cacheKey) { mutableIntStateOf(0) }
+    var summary by remember(cacheKey) { mutableStateOf(InboxSummary.EMPTY) }
+    var loading by remember(cacheKey) { mutableStateOf(true) }
+    var reloadTick by remember(cacheKey) { mutableIntStateOf(0) }
+    var inForeground by remember { mutableStateOf(true) }
+    LaunchedEffect(owner, token) {
+        while (true) {
+            delay(60_000L)
+            if (inForeground) reloadTick++
+        }
     }
-    // 每个来源读到哪儿：一页从同一个 offset 各取 [INTERACTION_PER_SOURCE] 行，所以 offset 按
-    // 这个窗口往前推，而不是按回来多少行数——某一路只回了三行，不该把别路的七行一起往前拖。
-    var inboxOffset by remember(cacheKey) { mutableIntStateOf(cached?.inboxOffset ?: 0) }
-    var summary by remember(cacheKey) { mutableStateOf(cached?.summary ?: InboxSummary.EMPTY) }
-    // 有缓存就不摆骨架：这一趟刷新只是把新的一版顶上去。
-    var loading by remember(cacheKey) { mutableStateOf(cached == null) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        inForeground = true
+        reloadTick++
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { inForeground = false }
     /**
      * 这一趟是否已经从后端拉到过首屏。
      *
@@ -356,24 +369,27 @@ fun InteractionsScreen(
     // 已读不及时」。
     //
     // 反过来先取页：这一趟真画出来的行先记进送达记录，紧接着的计数才把它们算成本次看过。
-    LaunchedEffect(owner, token) {
-        // 有缓存的那一趟不点 loading：上一次画出来的内容还在屏幕上，转圈会把它盖住。
-        if (cached == null) loading = true
+    // 每次进入 / 回前台刷新都先清空旧通知，再以 CF 返回的这一页替换它。
+    LaunchedEffect(owner, token, reloadTick) {
+        if (owner.isEmpty() && token.isEmpty()) return@LaunchedEffect
+        loading = true
+        freshLoaded = false
         loadError = null
+        inbox = Page.EMPTY
+        inboxOffset = 0
+        summary = InboxSummary.EMPTY
         try {
             val freshInbox = repository.inboxPage(owner, token, offset = 0, perSource = INTERACTION_PER_SOURCE)
             val freshSummary = repository.inboxSummary(owner, token, seenAt)
             if (freshInbox == null || freshSummary == null) {
-                // 不覆盖屏幕上已有的一页，只把失败原因摆出来。
                 loadError = networkError
                 return@LaunchedEffect
             }
             summary = freshSummary
             inbox = freshInbox
-            // 游标跟着画出来的那一页走：缓存里记的就是「屏幕上这一页取到哪儿」。
             inboxOffset = INTERACTION_PER_SOURCE
-            // 这一趟真拿到手了：下面那个 effect 才允许把红点熄灭。
             freshLoaded = true
+            loadError = null
             commitCache()
         } finally {
             loading = false
@@ -741,9 +757,15 @@ fun InteractionsScreen(
             } else {
                 Column(modifier = Modifier.fillMaxSize()) {
                     // 「后端没回答」和「真的没人理你」长得一样，所以原因要摆在列表顶上。
-                    loadError?.let { reason -> InteractionErrorLine(reason) }
+                    loadError?.let { reason ->
+                        InteractionErrorLine(reason)
+                        TextButton(onClick = { reloadTick++ }) {
+                            Text(stringResource(Res.string.refresh))
+                        }
+                    }
                     when {
                         loading -> Text("…", fontSize = 12.sp, modifier = Modifier.padding(14.dp))
+                        loadError != null -> Unit
 
                         visibleInbox.isEmpty() -> InteractionEmptyNotice(
                             title = if (messages == InteractionMessages.ALL_MESSAGES) {
@@ -823,18 +845,90 @@ private fun InteractionsTopBar(
     val inMessages = section != InteractionSection.FOLLOWERS
     val messagesTitle = stringResource(Res.string.inter_tab_all)
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.statusBars),
+        modifier = Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(FlTopBarHeight),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        Box(modifier = Modifier.fillMaxWidth().height(FlTopBarHeight)) {
+            // 几何中心严格是屏幕左半的中心：x = width / 4。
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.5f)
+                    .height(FlTopBarHeight)
+                    .align(Alignment.CenterStart)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable { if (inMessages) expanded = true else onToggleSection() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = messagesTitle,
+                        style = if (inMessages) FlText.headline else FlText.subheadline,
+                        color = if (inMessages) colors.onSurface else colors.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = if (inMessages) Modifier.titleUnderline(colors.primary) else Modifier,
+                    )
+                    Spacer(Modifier.width(3.dp))
+                    FlGlyphIcon(glyph = FlGlyphs.chevronDown, size = 13.dp, tint = colors.onSurfaceVariant)
+                }
+                DropdownMenu(
+                    expanded = expanded,
+                    onDismissRequest = { expanded = false },
+                    modifier = Modifier.width(196.dp),
+                ) {
+                    InteractionMessages.entries.forEach { option ->
+                        val selected = option == messages
+                        val tint = if (selected) colors.primary else colors.onSurfaceVariant
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = if (option == InteractionMessages.MINE && mineCount != null) {
+                                        stringResource(option.menuLabelRes) + " · $mineCount"
+                                    } else stringResource(option.menuLabelRes),
+                                    fontSize = 13.sp,
+                                    color = if (selected) colors.primary else colors.onSurface,
+                                    maxLines = 1,
+                                )
+                            },
+                            onClick = { expanded = false; onSelectMessages(option) },
+                            leadingIcon = {
+                                if (option == InteractionMessages.HEART) {
+                                    Icon(Icons.Default.Favorite, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
+                                } else {
+                                    FlGlyphIcon(glyph = menuGlyphOf(option), size = 16.dp, tint = tint)
+                                }
+                            },
+                            trailingIcon = if (selected) {
+                                { FlGlyphIcon(glyph = FlGlyphs.check, size = 14.dp, tint = tint) }
+                            } else null,
+                        )
+                    }
+                }
+            }
+            // 几何中心严格是屏幕右半的中心：x = 3 * width / 4。
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.5f)
+                    .height(FlTopBarHeight)
+                    .align(Alignment.CenterEnd)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable { if (inMessages) onToggleSection() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = FOLLOWERS_LABEL,
+                    style = if (inMessages) FlText.subheadline else FlText.headline,
+                    color = if (inMessages) colors.onSurfaceVariant else colors.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = if (!inMessages) Modifier.titleUnderline(colors.primary) else Modifier,
+                )
+            }
+            // 返回按钮叠在左半区上方，不改变两个标签的几何中心。
             Row(
-                modifier = Modifier.padding(start = 6.dp),
+                modifier = Modifier.align(Alignment.CenterStart).padding(start = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 FlBarButton(
@@ -846,10 +940,7 @@ private fun InteractionsTopBar(
                 )
                 if (unreadCount > 0) {
                     Box(
-                        modifier = Modifier
-                            .padding(start = 2.dp)
-                            .size(20.dp)
-                            .clip(CircleShape)
+                        modifier = Modifier.padding(start = 2.dp).size(20.dp).clip(CircleShape)
                             .background(colors.surfaceContainerHighest),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -862,116 +953,8 @@ private fun InteractionsTopBar(
                     }
                 }
             }
-            // 返回键之外的宽度由两个标签平分，避免两个标签缩在屏幕正中。
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(FlTopBarHeight),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(FlTopBarHeight),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box {
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable {
-                                    if (inMessages) expanded = true else onToggleSection()
-                                }
-                                .padding(horizontal = 4.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = messagesTitle,
-                                style = if (inMessages) FlText.headline else FlText.subheadline,
-                                color = if (inMessages) colors.onSurface else colors.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = if (inMessages) Modifier.titleUnderline(colors.primary) else Modifier,
-                            )
-                            Spacer(Modifier.width(3.dp))
-                            FlGlyphIcon(
-                                glyph = FlGlyphs.chevronDown,
-                                size = 13.dp,
-                                tint = colors.onSurfaceVariant,
-                            )
-                        }
-                        DropdownMenu(
-                            expanded = expanded,
-                            onDismissRequest = { expanded = false },
-                            modifier = Modifier.width(196.dp),
-                        ) {
-                            InteractionMessages.entries.forEach { option ->
-                                val selected = option == messages
-                                val tint = if (selected) colors.primary else colors.onSurfaceVariant
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = if (option == InteractionMessages.MINE && mineCount != null) {
-                                                stringResource(option.menuLabelRes) + " · $mineCount"
-                                            } else {
-                                                stringResource(option.menuLabelRes)
-                                            },
-                                            fontSize = 13.sp,
-                                            color = if (selected) colors.primary else colors.onSurface,
-                                            maxLines = 1,
-                                        )
-                                    },
-                                    onClick = {
-                                        expanded = false
-                                        onSelectMessages(option)
-                                    },
-                                    leadingIcon = {
-                                        if (option == InteractionMessages.HEART) {
-                                            Icon(
-                                                imageVector = Icons.Default.Favorite,
-                                                contentDescription = null,
-                                                tint = tint,
-                                                modifier = Modifier.size(16.dp),
-                                            )
-                                        } else {
-                                            FlGlyphIcon(glyph = menuGlyphOf(option), size = 16.dp, tint = tint)
-                                        }
-                                    },
-                                    trailingIcon = if (selected) {
-                                        { FlGlyphIcon(glyph = FlGlyphs.check, size = 14.dp, tint = tint) }
-                                    } else {
-                                        null
-                                    },
-                                )
-                            }
-                        }
-                    }
-                }
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(FlTopBarHeight),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = FOLLOWERS_LABEL,
-                        style = if (inMessages) FlText.subheadline else FlText.headline,
-                        color = if (inMessages) colors.onSurfaceVariant else colors.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(percent = 50))
-                            .clickable(onClick = onToggleSection)
-                            .padding(horizontal = 4.dp, vertical = 5.dp)
-                            .then(if (!inMessages) Modifier.titleUnderline(colors.primary) else Modifier),
-                    )
-                }
-            }
         }
-        HorizontalDivider(
-            thickness = 0.5.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-        )
+        HorizontalDivider(thickness = 0.5.dp, color = colors.outlineVariant.copy(alpha = 0.6f))
     }
 }
 
