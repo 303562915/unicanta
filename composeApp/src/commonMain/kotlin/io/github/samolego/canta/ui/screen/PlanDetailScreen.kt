@@ -272,6 +272,26 @@ private fun planDetailCacheKey(planId: Long, viewer: String, token: String): Str
     else "screen:plandetail:$planId:${commentCacheViewerSegment(viewer)}"
 
 /**
+ * 从「我的方案」等列表点进详情时，列表里已经拿到的那一条方案。
+ *
+ * 先给详情页垫上首帧，网络回来再替换；只留最近几条，不把整份列表常驻内存。
+ */
+internal object PlanDetailPrefill {
+    private val pending = LinkedHashMap<Long, CommunityPlan>()
+
+    fun put(plan: CommunityPlan) {
+        pending.remove(plan.id)
+        pending[plan.id] = plan
+        while (pending.size > 8) {
+            val oldest = pending.keys.firstOrNull() ?: break
+            pending.remove(oldest)
+        }
+    }
+
+    fun take(planId: Long): CommunityPlan? = pending.remove(planId)
+}
+
+/**
  * One community plan, opened from the plans list — or from a share code somebody pasted.
  *
  * The page answers the question the list only hints at: *does removing these packages work on a
@@ -342,12 +362,15 @@ fun PlanDetailScreen(
         commentsCacheKey?.let { ScreenCache.get<List<PlanComment>>(it) }
     }
     val cached = remember(cacheKey) { cacheKey?.let { ScreenCache.get<PlanDetailSnapshot>(it) } }
+    // 从列表点进来时列表里已经有这一条（[PlanDetailPrefill]）：先把它铺上，不用先等网络。
+    val prefilled = remember(planId) { PlanDetailPrefill.take(planId) }
+    val initialPlan = cached?.plan ?: prefilled
     val initialComments = cached?.comments?.takeIf { it.isNotEmpty() } ?: cachedComments.orEmpty()
-    var plan by remember(planId) { mutableStateOf(cached?.plan) }
+    var plan by remember(planId) { mutableStateOf(initialPlan) }
     var ranking by remember(planId) { mutableStateOf(cached?.ranking.orEmpty()) }
     var comments by remember(planId, owner) { mutableStateOf(initialComments) }
-    // 有缓存就不挂 loading 骨架：那一屏刚才还在，再转一圈只会让人以为页面没进来。
-    var loading by remember(planId) { mutableStateOf(cached == null) }
+    // 有缓存/预填就不挂 loading 骨架：那一屏刚才还在，再转一圈只会让人以为页面没进来。
+    var loading by remember(planId) { mutableStateOf(initialPlan == null) }
     var draft by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
     var submitFailed by remember { mutableStateOf(false) }
@@ -478,21 +501,25 @@ fun PlanDetailScreen(
     }
 
     LaunchedEffect(planId, profile, owner) {
-        // 有缓存就先把缓存画着，只有真的什么都没有时才挂上 loading。
+        // 第一帧身份还是空串（PlanDetailRoute 在 LaunchedEffect 里读本地身份）：先等它读出来，
+        // 否则会以空 owner 发一轮 planById + 匿名评论，key 一变又取消重来，白等一次网络往返。
+        if (owner.isEmpty()) return@LaunchedEffect
+        // 有缓存/预填就先把它们画着，只有真的什么都没有时才挂上 loading。
         if (plan == null) loading = true
-        val all = repository.plansFor(profile)
-        // `lastError` / `lastFailureWasNetwork` 每调一次就被重写，所以每调完一个立刻读一遍。
-        val plansOk = repository.lastError == null && !repository.lastFailureWasNetwork
-        // 排行只在真拿到列表时才换：`plansFor` 在 profile 还没读到（或平台没有）时直接返回空，
-        // 那不是「这台机器没有排行」，照着它换就把缓存里的名次抹成一排「—」。
-        if (plansOk && all.isNotEmpty()) ranking = rankPackages(all).keyed()
-        // Opened from a comment or a share code: the plan may belong to another model, or be one
-        // this phone's list does not carry. Ask for that one plan by id before calling it missing.
-        var freshPlan = all.firstOrNull { it.id == planId }
-        var planOk = plansOk
+        // 详情页只缺这一条方案：先单条读（边缘一条，命中就回来），不要为了排行先等全量快照。
+        // 全量快照要翻页、过期时还要走图床/Pages/GitHub 几个 15 秒源，之前就是把整页按在加载态。
+        var freshPlan = repository.planById(planId)
+        var planOk = repository.lastError == null && !repository.lastFailureWasNetwork
+        var all: List<CommunityPlan>? = null
         if (freshPlan == null) {
-            freshPlan = repository.planById(planId)
-            planOk = repository.lastError == null && !repository.lastFailureWasNetwork
+            // 单条没拿到（老后端没有单条路由、边缘缺行等）：退回按机型列表里找这一条。
+            all = repository.plansFor(profile)
+            val plansOk = repository.lastError == null && !repository.lastFailureWasNetwork
+            // 排行只在真拿到列表时才换：`plansFor` 在 profile 还没读到（或平台没有）时直接返回空，
+            // 那不是「这台机器没有排行」，照着它换就把缓存里的名次抹成一排「—」。
+            if (plansOk && all.isNotEmpty()) ranking = rankPackages(all).keyed()
+            freshPlan = all.firstOrNull { it.id == planId }
+            planOk = plansOk
         }
         // 请求成功就按回答画，哪怕回答是「这个方案不在了」（那是真的被删了，缓存不该一直把它画着）；
         // 只有失败时才保留缓存里那一份——一次断网不该让屏幕上写着「方案不存在」，而它刚才还在。
@@ -515,6 +542,22 @@ fun PlanDetailScreen(
             // 是比转圈更错的信息。没缓存时评论为空，这一句正好由评论区下面那行说出来。
             loadError = repository.lastError
         }
+        // 排行只决定包列表的先后，放到最后、不挡方案和评论：之前它在最前面同步等全量快照，
+        // 用户看到的就是点进来一直「正在读取方案…」。
+        if (all == null && freshPlan != null) {
+            val loaded = repository.plansFor(profile)
+            val plansOk = repository.lastError == null && !repository.lastFailureWasNetwork
+            if (plansOk && loaded.isNotEmpty()) ranking = rankPackages(loaded).keyed()
+        }
+        // 别的机型验证过这套包没有：只影响头部的覆盖文案，放到最后，别和方案 / 评论抢网络。
+        val coveragePackages = (if (planOk) freshPlan else plan)?.packages.orEmpty()
+        if (coveragePackages.isEmpty()) {
+            coverage = emptyList()
+        } else {
+            val freshCoverage = repository.deviceCoverage(coveragePackages)
+            // 失败时保留缓存里那一份：把「还有另外两台验证过」抹成「没有别的机型」是凭空的结论。
+            if (repository.lastError == null && !repository.lastFailureWasNetwork) coverage = freshCoverage
+        }
         loading = false
     }
 
@@ -535,20 +578,6 @@ fun PlanDetailScreen(
             comments = fresh
             commentsCacheKey?.let { ScreenCache.put(it, fresh) }
         }
-    }
-
-    // Asked once the plan is known, because the question is about its package set. A backend that
-    // predates the call answers null and the list stays empty: the page then says what it always
-    // said, the uploader's own device.
-    LaunchedEffect(plan?.packages) {
-        val packages = plan?.packages.orEmpty()
-        if (packages.isEmpty()) {
-            coverage = emptyList()
-            return@LaunchedEffect
-        }
-        val fresh = repository.deviceCoverage(packages)
-        // 失败时保留缓存里那一份：把「还有另外两台验证过」抹成「没有别的机型」是凭空的结论。
-        if (repository.lastError == null && !repository.lastFailureWasNetwork) coverage = fresh
     }
 
     val sendComment: () -> Unit = {

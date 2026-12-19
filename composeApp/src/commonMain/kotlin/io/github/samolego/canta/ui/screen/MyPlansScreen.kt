@@ -72,6 +72,7 @@ import io.github.samolego.canta.ui.fl.FlBarButton
 import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.util.DeviceProfile
 import io.github.samolego.canta.util.currentTimeMillis
+import io.github.samolego.canta.util.romLabelOf
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import io.github.samolego.canta.generated.resources.Res
@@ -362,7 +363,11 @@ fun MyPlansScreen(
                         items(myPlans, key = { plan -> "plan-${plan.id}" }) { plan ->
                             MyPlanRow(
                                 plan = plan,
-                                onOpen = { onOpenPlan(plan.id) },
+                                onOpen = {
+                                    // 列表里已经拿到这条方案：先交给详情页垫首帧，网络回来再刷新。
+                                    PlanDetailPrefill.put(plan)
+                                    onOpenPlan(plan.id)
+                                },
                                 onDelete = { pendingDelete = plan },
                             )
                         }
@@ -408,6 +413,19 @@ private fun MyPlanRow(plan: CommunityPlan, onOpen: () -> Unit, onDelete: () -> U
                     // 不做成序号是因为删掉一条之后序号会跳，而 id 永远指同一条。
                     PlanIdBadge(plan.id)
                     // 删除按钮从标题行挪走了：右滑这条卡片才露出来，见 [SwipeToDeleteRow]。
+                }
+                // 系统版本：同机型不同版本的安全包集合不一样，点开前就要能分清这份方案是给哪一版的。
+                val romLabel = romLabelOf(plan.rom, plan.romVersion, plan.romBuild)
+                if (romLabel.isNotBlank()) {
+                    Text(
+                        text = romLabel,
+                        fontSize = 11.sp,
+                        lineHeight = 14.sp,
+                        color = colors.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
                 }
                 // 备注是上传时自己写的，比下面那行数字更能说明「这份方案是干嘛的」。
                 if (plan.note.isNotEmpty()) {
