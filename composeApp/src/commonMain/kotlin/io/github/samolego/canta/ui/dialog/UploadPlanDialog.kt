@@ -840,9 +840,8 @@ private fun TargetChip(label: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 /**
- * The connection line: the backend is not reachable from every network — carrier data and campus
- * Wi-Fi often need a VPN or a proxy for it — so the sheet asks before the upload does. Three
- * answers, three texts: still asking, answered, and nothing came back.
+ * The connection line: the community server is not reachable from every network, so the sheet asks
+ * before the upload does. Three answers, three texts: still asking, answered, and nothing came back.
  */
 @Composable
 private fun NetCard(reachable: Boolean?, checking: Boolean, onRecheck: () -> Unit) {

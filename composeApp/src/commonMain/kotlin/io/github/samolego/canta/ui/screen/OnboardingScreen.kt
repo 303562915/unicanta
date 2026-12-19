@@ -111,7 +111,8 @@ import io.github.samolego.canta.generated.resources.onboarding_ip_title
 import io.github.samolego.canta.generated.resources.onboarding_never_sent
 import io.github.samolego.canta.generated.resources.onboarding_never_sent_title
 import io.github.samolego.canta.generated.resources.onboarding_next
-import io.github.samolego.canta.generated.resources.onboarding_network_enable
+import io.github.samolego.canta.generated.resources.onboarding_network_cf_checking
+import io.github.samolego.canta.generated.resources.onboarding_network_recheck
 import io.github.samolego.canta.generated.resources.onboarding_network_vpn_on
 import io.github.samolego.canta.generated.resources.onboarding_opt_out_note
 import io.github.samolego.canta.generated.resources.onboarding_origin_step1_body
@@ -217,18 +218,20 @@ private const val PAGE_COUNT = 4
  * we built". Only the parts that change a decision stay — the upstream gap, the four things this
  * fork adds, and the repository link.
  *
- * Page four is the checklist: privilege (Stellar / Shizuku, or Dhizuku) and the network (the
- * backend sits in Tokyo), drawn as one connected graph. **It never gates anything** — every node is
- * a hint, the missing packages are downloaded straight from the image bed (no GitHub detour), and
- * "start" is always enabled: local rules, the app list and removal work without either.
+ * Page four is the checklist: privilege (Stellar / Shizuku, or Dhizuku) and whether the community
+ * edge (Cloudflare) is reachable, drawn as one connected graph. **It never gates anything** — every
+ * node is a hint, the missing packages are downloaded straight from the image bed (no GitHub detour),
+ * and "start" is always enabled: local rules, the app list and removal work without either.
  *
  * @param handler the platform's package handler, asked for [PrivilegeStatus].
+ * @param checkReachable 探测社区服务（Cloudflare 边缘）是否可达；不看系统 VPN 网卡。
  * @param onFinish called with whether the user chose to contribute.
  */
 @Composable
 fun OnboardingScreen(
     platform: CantaPlatform,
     handler: CantaHandler,
+    checkReachable: suspend () -> Boolean,
     closeApp: () -> Unit,
     onFinish: (contribute: Boolean) -> Unit,
 ) {
@@ -266,6 +269,7 @@ fun OnboardingScreen(
                 else -> SetupPage(
                     platform = platform,
                     handler = handler,
+                    checkReachable = checkReachable,
                     onBack = { page = PAGE_STORY },
                     onDone = { onFinish(contribute) },
                 )
@@ -640,8 +644,8 @@ private val NODE_HEIGHT = 30.dp
  * is required to get in:
  *
  *  * a privileged route — Stellar **or** Shizuku (same API, pick either), or Dhizuku (freeze only);
- *  * a working route to the backend — the database is in Tokyo, so without a proxy the community
- *    data reads as if the server were down.
+ *  * a reachable community edge (Cloudflare) — 正常网络直连即可，不再查系统 VPN 网卡；聊天服务仍
+ *    在日本。
  *
  * The graph draws those as connected nodes rather than prose, so "either one" and "this one only
  * freezes" are visible at a glance. Missing runtimes are downloaded from the image bed directly:
@@ -651,21 +655,32 @@ private val NODE_HEIGHT = 30.dp
 private fun SetupPage(
     platform: CantaPlatform,
     handler: CantaHandler,
+    checkReachable: suspend () -> Boolean,
     onBack: () -> Unit,
     onDone: () -> Unit,
 ) {
     // Re-read on resume: every step happens in another app, and the user comes straight back.
     var status by remember { mutableStateOf(handler.privilegeStatus) }
     var authorized by remember { mutableStateOf(handler.isAuthorized) }
-    var vpn by remember { mutableStateOf(platform.isVpnActive()) }
+    // null = 正在探测 CF 边缘；true / false = 这一趟的结论。不再用系统 VPN 网卡猜连通性。
+    var network by remember { mutableStateOf<Boolean?>(null) }
+    var checkingNetwork by remember { mutableStateOf(false) }
     val kind = handler.privilegeKind
-    val canDetectVpn = platform.supportsVpnDetection()
     val scope = rememberCoroutineScope()
+
+    fun checkNetwork() {
+        if (checkingNetwork) return
+        checkingNetwork = true
+        scope.launch {
+            network = checkReachable()
+            checkingNetwork = false
+        }
+    }
 
     fun refresh() {
         status = handler.privilegeStatus
         authorized = handler.isAuthorized
-        vpn = platform.isVpnActive()
+        checkNetwork()
     }
 
     LifecycleResumeEffect(handler) {
@@ -683,11 +698,12 @@ private fun SetupPage(
     val runtimeThere = rooted ||
         (kind == PrivilegeKind.SHIZUKU && status != PrivilegeStatus.NOT_AVAILABLE)
     val dhizukuThere = kind == PrivilegeKind.DHIZUKU
-    // "No VPN transport" is not "offline": a plain HTTP proxy, a split-tunnel client or a corporate
-    // network all reach the backend without a VPN interface. So the graph only ever *confirms*
-    // (green when a VPN is up) and otherwise stays informational — whether the data really loads is
-    // answered by the first request, not by a network capability check.
-    val networkState = if (canDetectVpn && vpn) GraphState.OK else GraphState.INFO
+    // 只认 CF 边缘答没答话：不看有没有 VPN 网卡（分流、公司网络、普通宽带都能直连）。
+    val networkState = when (network) {
+        true -> GraphState.OK
+        false -> GraphState.MISSING
+        null -> GraphState.INFO
+    }
 
     val message = when {
         // Dhizuku grants a narrower thing than a shell, so "this phone is ready" would overpromise:
@@ -799,7 +815,7 @@ private fun SetupPage(
                     0.75f,
                     0.88f,
                     0.28f,
-                    GraphState.INFO,
+                    networkState,
                 ),
             ),
             edges = listOf(
@@ -878,22 +894,21 @@ private fun SetupPage(
         Spacer(Modifier.height(14.dp))
         Text(
             text = stringResource(
-                if (canDetectVpn && vpn) {
-                    Res.string.onboarding_network_vpn_on
-                } else {
-                    // Not "you are offline": that sentence is only true after a request failed.
-                    Res.string.onboarding_setup_vpn_hint
+                when {
+                    checkingNetwork || network == null -> Res.string.onboarding_network_cf_checking
+                    network == true -> Res.string.onboarding_network_vpn_on
+                    else -> Res.string.onboarding_setup_vpn_hint
                 },
             ),
             style = FlText.footnote,
-            color = if (canDetectVpn && vpn) GreenOk else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (network == true) GreenOk else MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OnboardingButton(
-                onClick = { platform.openProxySettings() },
+                onClick = { checkNetwork() },
                 primary = true,
-                label = stringResource(Res.string.onboarding_network_enable),
+                label = stringResource(Res.string.onboarding_network_recheck),
             )
             OnboardingButton(
                 onClick = { platform.openNetworkSettings() },

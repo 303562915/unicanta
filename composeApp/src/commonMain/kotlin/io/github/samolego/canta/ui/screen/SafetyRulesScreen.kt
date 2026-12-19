@@ -1187,10 +1187,10 @@ fun SafetyRulesScreen(
                 if (target != null && packages.isNotEmpty()) {
                     scope.launch {
                         uploading = true
-                        // Preflight: the backend is not reachable from every network (many carriers
-                        // and campus Wi-Fis need a VPN or a proxy for it), so the upload is not
-                        // attempted blind. Checking first turns a silent failure into a line that
-                        // says what to do about it.
+                        // Preflight: only checks that the community server (Cloudflare edge) is
+                        // reachable — a normal network is enough — so the upload is not attempted
+                        // blind. Checking first turns a silent failure into a line that says what
+                        // to do about it.
                         if (!repo.isReachable()) {
                             uploading = false
                             upload = null

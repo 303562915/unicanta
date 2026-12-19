@@ -115,7 +115,6 @@ import io.github.samolego.canta.generated.resources.tab_posts
 import io.github.samolego.canta.generated.resources.tab_rules
 import io.github.samolego.canta.generated.resources.tab_tweaks
 import io.github.samolego.canta.generated.resources.vpn_notice_never
-import io.github.samolego.canta.generated.resources.vpn_notice_open
 import io.github.samolego.canta.generated.resources.vpn_notice_switch_network
 import io.github.samolego.canta.generated.resources.vpn_notice_text
 import io.github.samolego.canta.generated.resources.quota_notice_dismiss
@@ -1588,6 +1587,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 OnboardingScreen(
                     platform = platform,
                     handler = handler,
+                    checkReachable = { communityRepository.isReachable() },
                     closeApp = closeApp,
                     onFinish = { contribute ->
                         settingsViewModel.completeOnboarding(contribute)
@@ -3561,12 +3561,8 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
         if (vpnNoticeVisible) {
             VpnNoticeCard(
                 text = stringResource(Res.string.vpn_notice_text),
-                openLabel = stringResource(Res.string.vpn_notice_open),
                 switchLabel = stringResource(Res.string.vpn_notice_switch_network),
                 neverLabel = stringResource(Res.string.vpn_notice_never),
-                onOpenProxy = {
-                    if (platform.openProxySettings()) vpnNoticeDismissed = true
-                },
                 onSwitchNetwork = {
                     if (platform.openNetworkSettings()) vpnNoticeDismissed = true
                 },
@@ -3608,18 +3604,16 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
 }
 
 /**
- * 连不上后端时的提示：一句说清现在发生了什么，和三个真正有用的动作——开代理、换网络、别再提醒。
+ * 连不上社区服务时的提示：一句说清现在发生了什么，和两个真正有用的动作——换网络、别再提醒。
  *
  * 它故意不是对话框：它浮在页面上，断网时应用列表照样能用，这也正是"不开也能用"的意思。
- * 触发条件是**请求真的没答上来**，不是"没看到 VPN 网卡"，所以它出现时说的就是事实。
+ * 触发条件是**请求真的没答上来**，不是看有没有 VPN 网卡，所以它出现时说的就是事实。
  */
 @Composable
 private fun VpnNoticeCard(
     text: String,
-    openLabel: String,
     switchLabel: String,
     neverLabel: String,
-    onOpenProxy: () -> Unit,
     onSwitchNetwork: () -> Unit,
     onNeverShow: () -> Unit,
     modifier: Modifier = Modifier,
@@ -3639,16 +3633,6 @@ private fun VpnNoticeCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TextButton(onClick = onOpenProxy) {
-                    Text(
-                        text = openLabel,
-                        style = FlText.caption1,
-                        fontWeight = FontWeight.SemiBold,
-                        color = scheme.primary,
-                    )
-                }
-                // 另一个同样常见的解法：不是代理的问题，是 Wi-Fi 本身不通（校园网、酒店网、
-                // 家里路由器），这时要动的是流量/Wi-Fi 开关，不是 VPN 客户端。
                 TextButton(onClick = onSwitchNetwork) {
                     Text(
                         text = switchLabel,
