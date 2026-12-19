@@ -49,7 +49,7 @@ export const INBOX_KINDS = Object.freeze([
  */
 export const CLIENT_KINDS = Object.freeze(["reply", "plan_comment", "comment_heart", "plan_heart"]);
 
-const PAGE_KEYS = new Set(["kind", "before", "limit", "offset", "per_source"]);
+const PAGE_KEYS = new Set(["kind", "before", "limit", "offset", "per_source", "meta"]);
 const SUMMARY_KEYS = new Set([
   "seen",
   "seen_reply",
@@ -650,7 +650,9 @@ function parsePageQuery(url) {
   // 按类取窗时上限跟着每类窗口走，否则 4×10 行的页会被 30 行的默认闸削掉一截，
   // 而客户端的 `hasMore` 是「某一类填满了它的窗口」—— 截断会让它以为到底了。
   const effectiveLimit = limit ?? (values.has("per_source") ? perSource * kinds.length : DEFAULT_LIMIT);
-  return { kinds, limit: Math.min(effectiveLimit, MAX_LIMIT), perSource, offset, cursor };
+  const meta = values.get("meta") === "1";
+  if (values.has("meta") && !meta) return null;
+  return { kinds, limit: Math.min(effectiveLimit, MAX_LIMIT), perSource, offset, cursor, meta };
 }
 
 function parseSummaryQuery(url) {
@@ -729,9 +731,15 @@ async function readPage(request, env) {
     return result.results.map((row) => shapeRow(src, row));
   }));
 
+  const sourceCounts = Object.fromEntries(windows.map((rows, index) => [query.kinds[index], rows.length]));
   const items = windows.flat().sort(compareRows).slice(0, query.limit);
   await enrich(env, items);
-  return jsonResponse(items, 200);
+  if (!query.meta) return jsonResponse(items, 200);
+  return jsonResponse({
+    items,
+    source_counts: sourceCounts,
+    has_more: query.kinds.some((kind) => sourceCounts[kind] >= query.perSource),
+  }, 200);
 }
 
 async function readSummary(request, env) {

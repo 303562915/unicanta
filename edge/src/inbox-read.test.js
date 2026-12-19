@@ -530,6 +530,19 @@ describe("inbox read over D1 tables", () => {
     expect(window.body.map((row) => row.src_id)).toEqual([9100]);
   });
 
+  it("answers the meta=1 envelope the latest client sends", async () => {
+    const db = await setup();
+    const page = await call(db, "/api/v1/inbox?kind=reply,plan_comment,comment_heart,plan_heart&per_source=8&offset=0&meta=1");
+    expect(page.status).toBe(200);
+    expect(Array.isArray(page.body.items)).toBe(true);
+    expect(page.body.items.length).toBeGreaterThan(0);
+    expect(Object.keys(page.body.source_counts).sort()).toEqual(
+      ["comment_heart", "plan_comment", "plan_heart", "reply"],
+    );
+    expect(typeof page.body.has_more).toBe("boolean");
+    expect((await call(db, "/api/v1/inbox?meta=yes")).status).toBe(400);
+  });
+
   it("answers the empty page shape when there is nothing to report", async () => {
     const empty = await setup();
     empty.t.comments = [];
