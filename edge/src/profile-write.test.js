@@ -43,6 +43,8 @@ class FakeD1 {
     this.publicDevice = new Map(); // user_id -> {android_id, device_key_short}
     this.failDeviceMeta = false;
     this.follows = [];
+    this.followsSnapshot = [];
+    this.hiddenFollows = new Map();
     this.throttle = new Map();
     this.bans = new Map(banned.map((id) => [id, { user_id: id }]));
     this.plans = [];
@@ -62,6 +64,23 @@ class FakeD1 {
       created_at: "2026-12-01T00:00:00.000Z",
       last_seen_at: "2026-12-01T00:00:00.000Z",
     });
+  }
+
+  /** Same UNION as the `identity_follow_effective` view: local rows override snapshot keys;
+   *  a hidden tombstone (at/after the row's created_at) suppresses the snapshot row. */
+  effectiveFollows() {
+    const key = (row) => `${row.follower}\u0000${row.followee}`;
+    const local = new Set(this.follows.map(key));
+    const snapshot = this.followsSnapshot.filter((row) => {
+      if (local.has(key(row))) return false;
+      const hidden = this.hiddenFollows.get(key(row));
+      return !(hidden && hidden >= row.created_at);
+    });
+    const localVisible = this.follows.filter((row) => {
+      const hidden = this.hiddenFollows.get(key(row));
+      return !(hidden && hidden >= row.created_at);
+    });
+    return [...snapshot, ...localVisible];
   }
 
   prepare(sql) {
@@ -199,6 +218,16 @@ class FakeD1 {
     }
 
     // ---- 关注 ----
+    if (sql.includes("INSERT INTO identity_follow_hidden")) {
+      const [follower, followee, hiddenAt] = args;
+      this.hiddenFollows.set(`${follower}\u0000${followee}`, hiddenAt);
+      return { rows: [], changes: 1 };
+    }
+    if (sql.includes("DELETE FROM identity_follow_hidden")) {
+      const [follower, followee] = args;
+      this.hiddenFollows.delete(`${follower}\u0000${followee}`);
+      return { rows: [], changes: 1 };
+    }
     if (sql.includes("INSERT INTO identity_follow")) {
       const [follower, followee, createdAt] = args;
       if (follower === followee) throw new Error("CHECK constraint failed: identity_follow");
@@ -216,39 +245,40 @@ class FakeD1 {
     }
     if (sql.includes("SELECT 1 AS hit")) {
       const [follower, followee] = args;
-      const hit = this.follows.some((row) => row.follower === follower && row.followee === followee);
+      const hit = this.effectiveFollows().some((row) => row.follower === follower && row.followee === followee);
       return { rows: hit ? [{ hit: 1 }] : [], changes: 0 };
     }
     if (sql.includes("count(*) AS n FROM identity_follow")) {
-      const n = this.follows.filter((row) => row.followee === args[0]).length;
+      const n = this.effectiveFollows().filter((row) => row.followee === args[0]).length;
       return { rows: [{ n }], changes: 0 };
     }
     // 两条关注边（EDGE_SQL）。必须排在两张列表 SQL 之前判：它们也含 `EXISTS (...)`。
-    if (sql.includes("AS i_follow") && sql.includes("AS follows_me") && !sql.includes("FROM identity_follow f")) {
+    if (sql.includes("AS i_follow") && sql.includes("AS follows_me") && !sql.includes("FROM identity_follow_effective f")) {
       const [viewer, owner, owner2, viewer2] = args;
-      const edge = (a, b) => (this.follows.some((row) => row.follower === a && row.followee === b) ? 1 : 0);
+      const rows = this.effectiveFollows();
+      const edge = (a, b) => (rows.some((row) => row.follower === a && row.followee === b) ? 1 : 0);
       return { rows: [{ i_follow: edge(viewer, owner), follows_me: edge(owner2, viewer2) }], changes: 0 };
     }
-    if (sql.includes("FROM identity_follow f") && sql.includes("f.follower AS owner")) {
+    if (sql.includes("FROM identity_follow_effective f") && sql.includes("f.follower AS owner")) {
       const owner = args[0];
-      const rows = this.follows
+      const rows = this.effectiveFollows()
         .filter((row) => row.followee === owner)
         .map((row) => ({
           owner: row.follower,
           name: this.principals.get(row.follower)?.display_name ?? "",
-          i_follow: this.follows.some((b) => b.follower === row.followee && b.followee === row.follower) ? 1 : 0,
+          i_follow: this.effectiveFollows().some((b) => b.follower === row.followee && b.followee === row.follower) ? 1 : 0,
           created_at: row.created_at,
         }));
       return { rows, changes: 0 };
     }
-    if (sql.includes("FROM identity_follow f") && sql.includes("f.followee AS owner")) {
+    if (sql.includes("FROM identity_follow_effective f") && sql.includes("f.followee AS owner")) {
       const owner = args[0];
-      const rows = this.follows
+      const rows = this.effectiveFollows()
         .filter((row) => row.follower === owner)
         .map((row) => ({
           owner: row.followee,
           name: this.principals.get(row.followee)?.display_name ?? "",
-          follows_me: this.follows.some((b) => b.follower === row.followee && b.followee === row.follower) ? 1 : 0,
+          follows_me: this.effectiveFollows().some((b) => b.follower === row.followee && b.followee === row.follower) ? 1 : 0,
           created_at: row.created_at,
         }));
       return { rows, changes: 0 };
@@ -277,8 +307,8 @@ class FakeD1 {
           plans,
           votes,
           comments,
-          followers: this.follows.filter((row) => row.followee === who).length,
-          following: this.follows.filter((row) => row.follower === who).length,
+          followers: this.effectiveFollows().filter((row) => row.followee === who).length,
+          following: this.effectiveFollows().filter((row) => row.follower === who).length,
         }],
         changes: 0,
       };
@@ -623,6 +653,30 @@ describe("profile-write / follow_set", () => {
     const off = await send(db, "/api/v1/follow", { method: "POST", token: ALICE_TOKEN, body: { p_target: BOB, p_follow: false } });
     expect(off.body).toEqual({ following: false, followers: 0 });
     expect(db.follows.length).toBe(0);
+  });
+
+  it("旧端写在 Supabase 的关注从快照进来；CF 取关留墓碑压住快照；再关注恢复", async () => {
+    const db = await seeded();
+    db.followsSnapshot.push({
+      follower: ALICE, followee: BOB, created_at: "2026-12-10T00:00:00.000000Z",
+    });
+
+    const before = await send(db, `/api/v1/user-profile?owner=${BOB}`, { token: ALICE_TOKEN });
+    expect(before.body.followers).toBe(1);
+    expect(before.body.i_follow).toBe(true);
+
+    const off = await send(db, "/api/v1/follow", { method: "POST", token: ALICE_TOKEN, body: { p_target: BOB, p_follow: false } });
+    expect(off.body).toEqual({ following: false, followers: 0 });
+    expect(db.follows.length).toBe(0);
+    const afterOff = await send(db, `/api/v1/user-profile?owner=${BOB}`, { token: ALICE_TOKEN });
+    expect(afterOff.body.followers).toBe(0);
+    expect(afterOff.body.i_follow).toBe(false);
+
+    const on = await send(db, "/api/v1/follow", { method: "POST", token: ALICE_TOKEN, body: { p_target: BOB } });
+    expect(on.body).toEqual({ following: true, followers: 1 });
+    const afterOn = await send(db, `/api/v1/user-profile?owner=${BOB}`, { token: ALICE_TOKEN });
+    expect(afterOn.body.followers).toBe(1);
+    expect(afterOn.body.i_follow).toBe(true);
   });
 
   it("关注自己：不写行、回 following=false + 现有粉丝数", async () => {

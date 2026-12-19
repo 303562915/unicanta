@@ -491,6 +491,26 @@ export const DOMAINS = [
     }),
   },
   {
+    domain: "follows",
+    table: "follows_snapshot",
+    key: ["follower", "followee"],
+    columns: ["follower", "followee", "created_at", "source_id_order", "snapshot_generation"],
+    sourceLimit: 50_000,
+    // Follows written by older clients land in Supabase; CF-only follower reads union this
+    // snapshot with the local identity_follow table and its unfollow tombstones.
+    sourceSql: `
+      select f.follower::text as follower, f.followee::text as followee,
+             ${utc("f.created_at")} as created_at
+        from public.follows f
+       order by f.follower, f.followee`,
+    map: (r) => ({
+      follower: text(r.follower),
+      followee: text(r.followee),
+      created_at: text(r.created_at),
+      source_id_order: hashOrder(`follows\u0000${text(r.follower)}\u0000${text(r.followee)}`),
+    }),
+  },
+  {
     domain: "posts",
     table: "posts_snapshot",
     key: ["id"],

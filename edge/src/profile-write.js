@@ -151,8 +151,14 @@ const FOLLOW_INSERT_SQL = `
   ON CONFLICT(follower, followee) DO NOTHING
 `;
 const FOLLOW_DELETE_SQL = `DELETE FROM identity_follow WHERE follower = ? AND followee = ?`;
-const FOLLOW_STATE_SQL = `SELECT 1 AS hit FROM identity_follow WHERE follower = ? AND followee = ?`;
-const FANS_COUNT_SQL = `SELECT count(*) AS n FROM identity_follow WHERE followee = ?`;
+const FOLLOW_HIDE_SQL = `
+  INSERT INTO identity_follow_hidden (follower, followee, hidden_at)
+  VALUES (?, ?, ?)
+  ON CONFLICT(follower, followee) DO UPDATE SET hidden_at = excluded.hidden_at
+`;
+const FOLLOW_UNHIDE_SQL = `DELETE FROM identity_follow_hidden WHERE follower = ? AND followee = ?`;
+const FOLLOW_STATE_SQL = `SELECT 1 AS hit FROM identity_follow_effective WHERE follower = ? AND followee = ?`;
+const FANS_COUNT_SQL = `SELECT count(*) AS n FROM identity_follow_effective WHERE followee = ?`;
 
 // 四项计数一次取完（都是等值收窄，没有一条整表扫）。口径与原函数对的不是同一张表，逐项说明：
 //   plans   原文 `plans where owner = who`；本侧走 `plans_visible`（本地 ∪ 投影，已滤掉
@@ -166,8 +172,8 @@ const COUNTS_SQL = `
     (SELECT count(*) FROM plans_visible WHERE owner = ?) AS plans,
     (SELECT coalesce(sum(votes), 0) FROM plans_visible WHERE owner = ?) AS votes,
     (SELECT count(*) FROM comments WHERE author_id = ? AND deleted_at IS NULL) AS comments,
-    (SELECT count(*) FROM identity_follow WHERE followee = ?) AS followers,
-    (SELECT count(*) FROM identity_follow WHERE follower = ?) AS following
+    (SELECT count(*) FROM identity_follow_effective WHERE followee = ?) AS followers,
+    (SELECT count(*) FROM identity_follow_effective WHERE follower = ?) AS following
 `;
 
 // 影子评论里「本地 `comments` 没有的那部分」。读不出来只该少算（退回只数本地行的老口径），
@@ -191,8 +197,8 @@ const RECOVERY_CODE_EXISTS_SQL = `
 // 两条关注边。`i_follow` = viewer 关注了 owner；`follows_me` = owner 关注了 viewer。
 const EDGE_SQL = `
   SELECT
-    EXISTS (SELECT 1 FROM identity_follow WHERE follower = ? AND followee = ?) AS i_follow,
-    EXISTS (SELECT 1 FROM identity_follow WHERE follower = ? AND followee = ?) AS follows_me
+    EXISTS (SELECT 1 FROM identity_follow_effective WHERE follower = ? AND followee = ?) AS i_follow,
+    EXISTS (SELECT 1 FROM identity_follow_effective WHERE follower = ? AND followee = ?) AS follows_me
 `;
 
 // 粉丝页 / 关注页。`i_follow` / `follows_me` 是**相对 owner** 的回关边（原文口径：`f.followee` 与
@@ -200,10 +206,10 @@ const EDGE_SQL = `
 const FOLLOWERS_SQL = `
   SELECT f.follower AS owner,
          coalesce(p.display_name, '') AS name,
-         EXISTS (SELECT 1 FROM identity_follow b
+         EXISTS (SELECT 1 FROM identity_follow_effective b
                   WHERE b.follower = f.followee AND b.followee = f.follower) AS i_follow,
          f.created_at AS created_at
-    FROM identity_follow f
+    FROM identity_follow_effective f
     LEFT JOIN identity_principal p ON p.user_id = f.follower
    WHERE f.followee = ?
    ORDER BY f.created_at DESC, f.follower DESC
@@ -212,10 +218,10 @@ const FOLLOWERS_SQL = `
 const FOLLOWING_SQL = `
   SELECT f.followee AS owner,
          coalesce(p.display_name, '') AS name,
-         EXISTS (SELECT 1 FROM identity_follow b
+         EXISTS (SELECT 1 FROM identity_follow_effective b
                   WHERE b.follower = f.followee AND b.followee = f.follower) AS follows_me,
          f.created_at AS created_at
-    FROM identity_follow f
+    FROM identity_follow_effective f
     LEFT JOIN identity_principal p ON p.user_id = f.followee
    WHERE f.follower = ?
    ORDER BY f.created_at DESC, f.followee DESC
@@ -885,8 +891,10 @@ async function followSet(request, env) {
   try {
     if (follow.value) {
       await env.DB.prepare(FOLLOW_INSERT_SQL).bind(actor, target.value, canonicalUtc(now)).run();
+      await env.DB.prepare(FOLLOW_UNHIDE_SQL).bind(actor, target.value).run();
     } else {
       await env.DB.prepare(FOLLOW_DELETE_SQL).bind(actor, target.value).run();
+      await env.DB.prepare(FOLLOW_HIDE_SQL).bind(actor, target.value, canonicalUtc(now)).run();
     }
   } catch {
     return reply({ error: "write_failed" }, 503);
