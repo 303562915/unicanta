@@ -1025,15 +1025,10 @@ private fun BoxScope.DockContents(
                 },
             )
         }
-        // Reference layout: the visible tab row sits below the selected lens overlay, which
-        // samples a tinted copy of this row through the combined backdrop.
-        if (referenceLens) {
-            entries(0f, false)
-        }
-        // The lens: a stadium that rests over the selected slot, overhanging it
-        // by the bar's inner padding, and grows and stretches while pressed.
-        if (!referenceLens) {
-            Box(
+        // The selected platter sits behind both the visible row and the pressed glass lens.
+        // At rest it is the raised white/neutral capsule; while pressed it fades out and the
+        // reference glass lens takes over.
+        Box(
                 modifier = Modifier
                 .fillMaxSize()
                 .drawBehind {
@@ -1104,7 +1099,6 @@ private fun BoxScope.DockContents(
                     }
                 },
             )
-        }
         // 选中块的那一片玻璃：跟整条底栏一样采样背后的页面，边缘按镜头半径弯折。这就是
         // FlClash 长按时胶囊边缘"放大"的那一手（prism_ui 的 `_GlassLens` +
         // `LiquidGlassStyle.lens`，镜头里的内容另有 `_lensMagnify = 0.16` 的放大）。
@@ -1141,7 +1135,7 @@ private fun BoxScope.DockContents(
                 entries(if (glass == FlGlass.Extreme) liftValue else 0f, true)
             }
         }
-        if ((lensed || referenceLens) && lensSeeThrough && lensBackdrop != null) {
+        if (lensed && lensSeeThrough && lensBackdrop != null) {
             val glassProgress = liftValue
             Box(
                 modifier = Modifier
@@ -1192,9 +1186,7 @@ private fun BoxScope.DockContents(
         // The visible row stays at its normal size; only the hidden row is magnified by the lens.
         // （见上面的 `tabsBackdrop` 段）。以前两样都做，按住时等于"图标自己变大"再叠一次"透镜放大"，
         // 比参考粗一圈，正是"按住的手感不一样"里最直观的一条。
-        if (!referenceLens) {
-            entries(0f, false)
-        }
+        entries(0f, false)
 
     }
 }
