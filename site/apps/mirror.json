@@ -387,14 +387,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/thejaustin__ShizukuPlus/latest.apk"
     },
     {
-      "asset": "BiliPai-0.14.6.apk",
+      "asset": "BiliPai-0.14.8.apk",
       "name": "BiliPai",
       "package": "com.android.purebilibili",
       "repo": "jay3-yy/BiliPai",
-      "sha256": "e720f9dc0b7c2f62ac3fcc788eb244867a95e34fee67a887bca48f7fa9b29240",
-      "size": 33477051,
-      "source": "https://github.com/jay3-yy/BiliPai/releases/download/v0.14.6/BiliPai-0.14.6.apk",
-      "tag": "v0.14.6",
+      "sha256": "ee7c291f077bef05379f160a61dfe72423844863289092f5a0b4c4b27512f6ae",
+      "size": 33634932,
+      "source": "https://github.com/jay3-yy/BiliPai/releases/download/v0.14.8/BiliPai-0.14.8.apk",
+      "tag": "v0.14.8",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/jay3-yy__BiliPai/latest.apk"
     },
     {
@@ -475,6 +475,17 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/wxxsfxyzm__InstallerX-Revived/latest.apk"
     },
     {
+      "asset": "PiliPlus_android_2.2.1-217fb54f5+5655_arm64-v8a.apk",
+      "name": "PiliPlus",
+      "package": "com.example.piliplus",
+      "repo": "bggRGjQaUbCoE/PiliPlus",
+      "sha256": "50565b721390f28c1b4977de2ea5b7e8319098a0873f4c7392e037dc51e39e37",
+      "size": 25335911,
+      "source": "https://github.com/bggRGjQaUbCoE/PiliPlus/releases/download/2.2.1/PiliPlus_android_2.2.1-217fb54f5%2B5655_arm64-v8a.apk",
+      "tag": "2.2.1",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/bggRGjQaUbCoE__PiliPlus/latest.apk"
+    },
+    {
       "asset": "app-release-sign.apk",
       "name": "ShizuCoreFetch",
       "package": "xyz.siwane.shizucorefetch",
@@ -519,17 +530,6 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/breezy-weather__breezy-weather/latest.apk"
     },
     {
-      "asset": "PiliPlus_android_2.2.1-217fb54f5+5655_arm64-v8a.apk",
-      "name": "PiliPlus",
-      "package": "com.example.piliplus",
-      "repo": "bggRGjQaUbCoE/PiliPlus",
-      "sha256": "50565b721390f28c1b4977de2ea5b7e8319098a0873f4c7392e037dc51e39e37",
-      "size": 25335911,
-      "source": "https://github.com/bggRGjQaUbCoE/PiliPlus/releases/download/2.2.1/PiliPlus_android_2.2.1-217fb54f5%2B5655_arm64-v8a.apk",
-      "tag": "2.2.1",
-      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/bggRGjQaUbCoE__PiliPlus/latest.apk"
-    },
-    {
       "asset": "rustdesk-1.5.5-aarch64-signed.apk",
       "name": "RustDesk",
       "package": "com.carriez.flutter_hbb",
@@ -563,13 +563,13 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/NLick47__hakimi/latest.apk"
     },
     {
-      "asset": "v3ray_2.4.4.481_arm64-v8a.apk",
+      "asset": "v3ray_2.4.4.482_arm64-v8a.apk",
       "name": "v3ray",
       "package": "com.v2ray.ang",
       "repo": "303562915/v3ray",
-      "sha256": "baf08487a4ba86d2ac0b9b605da315bcc49b776362a55d1f182054578aa19389",
-      "size": 26242585,
-      "source": "https://github.com/303562915/v3ray/releases/download/dev/v3ray_2.4.4.481_arm64-v8a.apk",
+      "sha256": "753259e3d3408bba99ca80574562678f74a2b56e84dfcbb137ee3a0acfad7eee",
+      "size": 26242889,
+      "source": "https://github.com/303562915/v3ray/releases/download/dev/v3ray_2.4.4.482_arm64-v8a.apk",
       "tag": "dev",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/303562915__v3ray/latest.apk"
     },
@@ -604,5 +604,5 @@
       "repo": "PeterCxy/Shelter"
     }
   ],
-  "updated_at": "2026-12-20T12:17:57Z"
+  "updated_at": "2026-12-20T17:26:26Z"
 }
