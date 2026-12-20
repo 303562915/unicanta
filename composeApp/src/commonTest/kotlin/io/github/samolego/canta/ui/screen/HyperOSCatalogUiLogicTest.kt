@@ -40,6 +40,20 @@ class HyperOSCatalogUiLogicTest {
     }
 
     @Test
+    fun releaseStatusUsesOriginalChannelLabels() {
+        assertEquals("公开", releaseStatusForTest(release("stable", "2026-12-18", "中国大陆正式版", "OS4")))
+        assertEquals("Beta", releaseStatusForTest(release("beta", "2026-12-18", "中国大陆Beta", "OS4")))
+        assertEquals("内测", releaseStatusForTest(release("dev", "2026-12-18", "中国大陆开发版", "OS4DEV")))
+    }
+
+    @Test
+    fun releaseStatusLabelsMatchOriginalFourLineCards() {
+        assertEquals("公开", releaseStatusLabel(release("stable", "2026-12-18", "中国大陆正式版", "OS4")))
+        assertEquals("Beta", releaseStatusLabel(release("beta", "2026-12-18", "中国大陆Beta", "OS4")))
+        assertEquals("内测", releaseStatusLabel(release("dev", "2026-12-18", "中国大陆开发版", "OS4DEV")))
+    }
+
+    @Test
     fun releasesGroupBySourceDateAndKeepStableBeforeBeta() {
         val stable = release("stable", "2026-12-18", "中国大陆正式版", "OS4.0.1.0.XMCCNXM")
         val beta = release("beta", "2026-12-18", "中国大陆Beta", "OS4.0.100.1.XBMCNXM")
@@ -64,6 +78,13 @@ class HyperOSCatalogUiLogicTest {
         assertEquals("https://example.test/fastboot.tgz", hyperOSDownloadUrl("OS4", "https://example.test/fastboot.tgz"))
         assertEquals(null, hyperOSDownloadUrl("OS4", "  "))
         assertEquals(null, hyperOSDownloadUrl("", "a.zip"))
+    }
+
+    private fun releaseStatusForTest(release: HyperOSRelease): String = when {
+        release.branchName.contains("正式版") -> "公开"
+        release.branchName.contains("Beta", ignoreCase = true) || release.branchName.contains("测试") -> "Beta"
+        release.branchName.contains("开发") || release.branchName.contains("Dev", ignoreCase = true) || release.updateVersion.endsWith("DEV", true) -> "内测"
+        else -> "版本"
     }
 
     private fun release(id: String, date: String, branch: String, version: String) = HyperOSRelease(

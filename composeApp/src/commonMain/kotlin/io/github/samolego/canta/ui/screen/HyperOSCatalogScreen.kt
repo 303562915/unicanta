@@ -19,6 +19,8 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.NotificationsNone
+import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.*
@@ -240,7 +242,7 @@ fun HyperOSCatalogScreen(
                     followed = selectedDevice!!.codename in subscription.deviceCodenames,
                     onFollowToggle = { toggleFollow(selectedDevice!!) }, onOpenRelease = { selectedRelease = it }, status = actionStatus,
                 )
-                selectedSchedule != null -> ReleaseList(releases.filter { scheduleKey(it) == selectedSchedule }, false, onOpenDetail = { selectedRelease = it })
+                selectedSchedule != null -> ReleaseList(releases.filter { scheduleKey(it) == selectedSchedule }, false, repository, devices, onOpenDetail = { selectedRelease = it })
                 destination == 0 -> HyperOSReviewsPanel(reviewStore, devices, releases, profile)
                 destination == 1 -> {
                     CatalogTabBar(CatalogTabsForUpdates, CatalogTabsForUpdates[tab], { tab = CatalogTabsForUpdates.indexOf(it) })
@@ -248,11 +250,11 @@ fun HyperOSCatalogScreen(
                     when(tab) {
                         0 -> {
                             FilterRow(MainReleaseFilters, channel) { channel = it }
-                            ReleaseList(visibleReleases, loading && releases.isEmpty(), onOpenDetail = { selectedRelease = it })
+                            ReleaseList(visibleReleases, loading && releases.isEmpty(), repository, devices, onOpenDetail = { selectedRelease = it })
                         }
                         1 -> ReleaseTimeline(releases, devices, loading && releases.isEmpty()) { selectedSchedule = it }
                         2 -> HyperOSCommunity(postStore, false, onOpenPost)
-                        else -> AnnouncementList(announcements) { selectedRelease = it }
+                        else -> AnnouncementList(announcements, repository) { selectedRelease = it }
                     }
                 }
                 destination == 2 -> DeviceCatalog(
@@ -409,7 +411,7 @@ private fun DeviceRow(device: HyperOSDevice, latestRelease: HyperOSRelease?, rep
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(device.deviceName, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = catalogText(), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(device.codename.substringAfter('_', missingDelimiterValue = device.codename), fontSize = 11.sp, color = catalogMuted(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("(${device.codename.substringAfter('_', missingDelimiterValue = device.codename)})", fontSize = 11.sp, color = catalogMuted(), maxLines = 1, overflow = TextOverflow.Ellipsis)
             val versionText = latestRelease?.updateVersion?.takeIf { it.isNotBlank() }
             if (versionText != null) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -476,7 +478,7 @@ private fun HyperOSDeviceDetail(
         item { FilterRow(listOf("全部", "正式版", "Beta版", "开发版"), channel) { channel = it } }
         if (loading) item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = CatalogBlue) } }
         else if (shown.isEmpty()) item { Text(if(firmware == null) "固件加载失败，请返回重试" else "该机型暂无此渠道的澎湃OS固件", Modifier.padding(16.dp), color = catalogMuted()) }
-        items(shown, key = { it.id }) { release -> ReleaseRow(release, divider = false) { onOpenRelease(release) } }
+        items(shown, key = { it.id }) { release -> ReleaseRow(release, repository, isNew = false, divider = false, onOpenDetail = onOpenRelease) }
     }
 }
 
@@ -625,9 +627,10 @@ private fun releaseDateLabel(date: String): String {
 }
 
 @Composable
-private fun ReleaseList(releases: List<HyperOSRelease>, loading: Boolean, onOpenDetail: (HyperOSRelease) -> Unit) {
+private fun ReleaseList(releases: List<HyperOSRelease>, loading: Boolean, repository: PlanRepository, devices: List<HyperOSDevice>, onOpenDetail: (HyperOSRelease) -> Unit) {
     if (releases.isEmpty()) { EmptyCatalogState(loading); return }
     val groups = remember(releases) { groupHyperOSReleasesByDate(releases) }
+    val newestReleaseId = remember(releases) { releases.maxByOrNull { it.releaseDate + it.updateVersion }?.id.orEmpty() }
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 100.dp),
@@ -649,7 +652,13 @@ private fun ReleaseList(releases: List<HyperOSRelease>, loading: Boolean, onOpen
                         .border(1.dp, catalogMuted().copy(alpha = .10f), RoundedCornerShape(13.dp)),
                 ) {
                     group.releases.forEachIndexed { index, release ->
-                        ReleaseRow(release, divider = index != group.releases.lastIndex) { onOpenDetail(release) }
+                        ReleaseRow(
+                            release = release,
+                            repository = repository,
+                            isNew = release.updateVersion == newestVersion,
+                            divider = index != group.releases.lastIndex,
+                            onOpenDetail = onOpenDetail,
+                        )
                     }
                 }
             }
@@ -657,59 +666,99 @@ private fun ReleaseList(releases: List<HyperOSRelease>, loading: Boolean, onOpen
     }
 }
 
-private fun releaseStatusLabel(release: HyperOSRelease): String = when {
-    release.branchName.contains("正式版") -> "正式"
+internal fun releaseStatusLabel(release: HyperOSRelease): String = when {
+    release.branchName.contains("正式版") -> "公开"
     release.branchName.contains("Beta", ignoreCase = true) || release.branchName.contains("测试") -> "Beta"
-    release.branchName.contains("开发") || release.branchName.contains("Dev", ignoreCase = true) || release.updateVersion.endsWith("DEV", true) -> "开发"
+    release.branchName.contains("开发") || release.branchName.contains("Dev", ignoreCase = true) || release.updateVersion.endsWith("DEV", true) -> "内测"
     else -> "版本"
 }
 
+@OptIn(ExperimentalTime::class)
 @Composable
-private fun ReleaseRow(release: HyperOSRelease, divider: Boolean, onOpenDetail: () -> Unit) {
+private fun ReleaseRow(
+    release: HyperOSRelease,
+    repository: PlanRepository,
+    isNew: Boolean,
+    divider: Boolean,
+    onOpenDetail: (HyperOSRelease) -> Unit,
+) {
     val status = releaseStatusLabel(release)
     val statusColor = when (status) {
-        "正式" -> CatalogGreen
-        "Beta" -> Color(0xFFD47A22)
-        "开发" -> CatalogBlue
+        "公开" -> CatalogGreen
+        "Beta" -> Color(0xFFE27878)
+        "内测" -> Color(0xFFE7A444)
         else -> catalogMuted()
     }
-    Column(
-        Modifier.fillMaxWidth().clickable(onClick = onOpenDetail).padding(horizontal = 13.dp, vertical = 11.dp),
-        verticalArrangement = Arrangement.spacedBy(5.dp),
+    val devices = release.devices.distinctBy { it.codename }
+    val deviceText = devices.joinToString("、") { it.deviceName.ifBlank { it.codename } }
+    val codenameText = devices.map { it.codename }.distinct().joinToString("、")
+    val daysSinceRelease = release.releaseDate.toHyperOSDate()?.let { date ->
+        val now = Clock.System.now().toLocalDateTime(BeijingTime.zone).date
+        (now.toEpochDays() - date.toEpochDays()).toInt().coerceAtLeast(0)
+    }
+    val dayText = when {
+        daysSinceRelease == null -> release.branchName.ifBlank { releaseTypeLabel(release.releaseType) }
+        status == "内测" -> "今天是内测的第 ${daysSinceRelease + 1} 天"
+        status == "公开" -> "公开发布 · 第 ${daysSinceRelease + 1} 天"
+        else -> release.branchName.ifBlank { releaseTypeLabel(release.releaseType) }
+    }
+    Row(
+        Modifier.fillMaxWidth().clickable { onOpenDetail(release) }.padding(horizontal = 13.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        // Firmware rows use a compact device preview on the left, matching the original four-line card.
+        val previewDevice = devices.firstOrNull()?.let { device ->
+            HyperOSDevice(device.codename, device.deviceName, "", "", supports = listOf("OS"), regions = listOf("cn"))
+        }
+        if (previewDevice != null) {
+            DeviceArtwork(previewDevice, repository, 42.dp, 52.dp)
+        } else {
+            Icon(Icons.Default.PhoneAndroid, null, tint = catalogMuted(), modifier = Modifier.size(42.dp).padding(top = 4.dp))
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    status,
+                    Modifier.clip(RoundedCornerShape(5.dp)).background(statusColor.copy(alpha = .13f)).padding(horizontal = 7.dp, vertical = 3.dp),
+                    color = statusColor,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(release.updateVersion, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = catalogText(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (isNew) Text("new", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE76B72), fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
+            }
             Text(
-                status,
-                Modifier.clip(RoundedCornerShape(5.dp)).background(statusColor.copy(alpha = .12f)).padding(horizontal = 7.dp, vertical = 3.dp),
-                color = statusColor,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.SemiBold,
+                buildString {
+                    append(deviceText.ifBlank { release.title })
+                    if (codenameText.isNotBlank()) append("  ($codenameText)")
+                },
+                fontSize = 12.sp,
+                color = catalogMuted(),
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            Text(release.updateVersion, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = catalogText(), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.weight(1f))
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = catalogMuted().copy(alpha = .55f), modifier = Modifier.size(18.dp))
-        }
-        val devices = release.devices.distinctBy { it.codename }
-        val deviceText = devices.joinToString("、") { it.deviceName.ifBlank { it.codename } }
-        val codenameText = devices.map { it.codename }.distinct().joinToString("、")
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("▣", color = catalogMuted(), fontSize = 12.sp)
-            Text(deviceText.ifBlank { release.title }, fontSize = 12.sp, color = catalogMuted(), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (codenameText.isNotBlank()) {
-                Text("($codenameText)", fontSize = 10.sp, color = catalogMuted(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(Icons.Default.NotificationsNone, null, tint = catalogMuted(), modifier = Modifier.size(15.dp))
+                Text(dayText, fontSize = 11.sp, color = catalogMuted(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("♧", fontSize = 12.sp, color = catalogMuted())
+                Text(
+                    if (release.releaseDate.isBlank()) "来源日期未知" else "来源日期 ${release.releaseDate}",
+                    fontSize = 10.sp,
+                    color = catalogMuted(),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("♧", color = catalogMuted(), fontSize = 12.sp)
-            Text(release.branchName.ifBlank { releaseTypeLabel(release.releaseType) }, fontSize = 11.sp, color = catalogMuted(), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (release.releaseDate.isNotBlank()) {
-                Text("· 来源日期 ${release.releaseDate}", fontSize = 10.sp, color = catalogMuted())
-            }
-        }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = catalogMuted().copy(alpha = .55f), modifier = Modifier.size(18.dp).padding(top = 16.dp))
     }
     if (divider) HorizontalDivider(color = catalogMuted().copy(alpha = .10f), thickness = 1.dp)
 }
+
+private fun String.toHyperOSDate(): LocalDate? = runCatching { LocalDate.parse(trim()) }.getOrNull()
 
 private fun scheduleKey(release: HyperOSRelease): String {
     val version = Regex("OS([0-9]+[.][0-9]+)").find(release.updateVersion)?.groupValues?.get(1) ?: "其他"
@@ -748,14 +797,14 @@ private fun ReleaseTimeline(releases: List<HyperOSRelease>, devices: List<HyperO
 }
 
 @Composable
-private fun AnnouncementList(announcements: List<HyperOSRelease>, onOpen: (HyperOSRelease) -> Unit) {
+private fun AnnouncementList(announcements: List<HyperOSRelease>, repository: PlanRepository, onOpen: (HyperOSRelease) -> Unit) {
     var filter by remember { mutableStateOf("发版公告") }
     val uri = LocalUriHandler.current
     FilterRow(listOf("发版公告", "小米公告", "玩转澎湃", "公众号文章"), filter) { filter = it }
     if(filter == "发版公告") {
         Column(Modifier.fillMaxSize()) {
             Text("MiROMS Hub · 开发版历史公告", Modifier.padding(horizontal = 14.dp, vertical = 10.dp), fontSize = 11.sp, color = catalogMuted())
-            ReleaseList(announcements, false, onOpen)
+            ReleaseList(announcements, false, repository, devices, onOpen)
         }
     } else {
         Column(Modifier.padding(16.dp).clip(RoundedCornerShape(10.dp)).background(catalogSurface()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -903,7 +952,7 @@ private fun localDeviceImage(deviceName: String): DrawableResource? {
         "k100 pro" in name -> Res.drawable.hyperos_device_k100pro
         "k100" in name -> Res.drawable.hyperos_device_k100
         "k90 max" in name -> Res.drawable.hyperos_device_k90max
-        "k90" in name -> Res.drawable.hyperos_device_k90ultra
+        "k90 至尊" in name || "k90 ultra" in name -> Res.drawable.hyperos_device_k90ultra
         else -> null
     }
 }
