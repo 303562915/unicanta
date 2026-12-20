@@ -1077,19 +1077,19 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.miui.hybrid",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Recommended",
   "dimension": "level",
   "pkg": "com.miui.hybrid",
-  "votes": 3
+  "votes": 4
  },
  {
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.miui.hybrid",
-  "votes": 3
+  "votes": 4
  },
  {
   "choice": "Recommended",
@@ -1125,19 +1125,19 @@
   "choice": "bootloop",
   "dimension": "impact",
   "pkg": "com.miui.packageinstaller",
-  "votes": 2
+  "votes": 3
  },
  {
   "choice": "Unsafe",
   "dimension": "level",
   "pkg": "com.miui.packageinstaller",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.miui.packageinstaller",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "breaks",
@@ -1185,6 +1185,12 @@
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.miui.rom",
+  "votes": 1
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.miui.securitycenter",
   "votes": 1
  },
  {
@@ -1323,19 +1329,19 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.mobiletools.systemhelper",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Recommended",
   "dimension": "level",
   "pkg": "com.mobiletools.systemhelper",
-  "votes": 5
+  "votes": 6
  },
  {
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.mobiletools.systemhelper",
-  "votes": 5
+  "votes": 6
  },
  {
   "choice": "breaks",
@@ -1436,6 +1442,12 @@
  {
   "choice": "breaks",
   "dimension": "impact",
+  "pkg": "com.oplus.olc",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
   "pkg": "com.oplus.olc",
   "votes": 1
  },

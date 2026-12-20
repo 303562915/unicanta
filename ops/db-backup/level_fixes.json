@@ -102,6 +102,23 @@
   "superseded_at": null
  },
  {
+  "agrees": 0,
+  "applied": false,
+  "applied_at": null,
+  "author": "未知用户001",
+  "author_id": "25867",
+  "created_at": "2026-12-20T02:35:42.563000Z",
+  "disagrees": 0,
+  "id": 1797734142563129,
+  "notes": {
+   "en": "纯日志记录软件，如果有下载那个遥感权限监测的，谨慎删除这个，这个和风驰内核有关，打游戏删除这个可能会导致调度异常或者是配置错误",
+   "zh": "纯日志记录软件，如果有下载那个遥感权限监测的，谨慎删除这个，这个和风驰内核有关，打游戏删除这个可能会导致调度异常或者是配置错误"
+  },
+  "pkg": "com.oplus.olc",
+  "removal": "Unsafe",
+  "superseded_at": null
+ },
+ {
   "agrees": 1,
   "applied": false,
   "applied_at": null,

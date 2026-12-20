@@ -8208,6 +8208,90 @@
   "target": "com.miui.systemAdSolution"
  },
  {
+  "author": "gggggao",
+  "author_id": "28686",
+  "body": "用来接收紧急广播的，不建议删，占不了什么资源",
+  "created_at": "2026-12-20T02:38:30.884000Z",
+  "device_model": "Xiaomi 15 Pro",
+  "id": 1797734310884404,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.5",
+  "target": "com.qualcomm.qti.xrcb"
+ },
+ {
+  "author": "gggggao",
+  "author_id": "28686",
+  "body": "不建议删，不影响使用",
+  "created_at": "2026-12-20T02:52:03.091000Z",
+  "device_model": "Xiaomi 15 Pro",
+  "id": 1797735123091786,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.5",
+  "target": "com.android.cellbroadcastreceiver"
+ },
+ {
+  "author": "gggggao",
+  "author_id": "28686",
+  "body": "现阶段不如小米版搜狗、讯飞等输入法，不想用的大大方方删",
+  "created_at": "2026-12-20T02:57:00.353000Z",
+  "device_model": "Xiaomi 15 Pro",
+  "id": 1797735420353131,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.5",
+  "target": "com.xiaomi.type"
+ },
+ {
+  "author": "gggggao",
+  "author_id": "28686",
+  "body": "这不是毒瘤，这是病毒",
+  "created_at": "2026-12-20T02:59:44.231000Z",
+  "device_model": "Xiaomi 15 Pro",
+  "id": 1797735584231473,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.5",
+  "target": "com.mobiletools.systemhelper"
+ },
+ {
+  "author": "gggggao",
+  "author_id": "28686",
+  "body": "影响功耗的情况下，冻结和删除没有区别",
+  "created_at": "2026-12-20T03:10:21.964000Z",
+  "device_model": "Xiaomi 15 Pro",
+  "id": 1797736221964881,
+  "kind": "app",
+  "parent_id": 1797477826509796,
+  "system_name": "HyperOS 4.0.5",
+  "target": "com.miui.analytics"
+ },
+ {
+  "author": "rin",
+  "author_id": "25766",
+  "body": "澎湃os，开发者选项，“启用系统优化”关闭，删除包1会好像会卡米",
+  "created_at": "2026-12-20T03:51:29.868000Z",
+  "device_model": "REDMI K80",
+  "id": 1797738689868960,
+  "kind": "plan",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.5",
+  "target": "1285"
+ },
+ {
+  "author": "yan",
+  "author_id": "25780",
+  "body": "可以下载",
+  "created_at": "2026-12-20T03:59:31.585000Z",
+  "device_model": "Xiaomi 17",
+  "id": 1797739171585429,
+  "kind": "recommend",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.8",
+  "target": "https://github.com/qianyumeng0228/scene-shizukux/releases"
+ },
+ {
   "author": "ChihayaAnon",
   "author_id": "24590",
   "body": "就是搁你手机里面跑个Linux系统 不会玩的可以删掉了 会玩的去用Termux了（",
@@ -9226,6 +9310,18 @@
   "parent_id": null,
   "system_name": "Funtouch OS 17",
   "target": "com.android.stk"
+ },
+ {
+  "author": "x23幻彩版精简",
+  "author_id": "",
+  "body": "安装dhizuku后把unicanta工作模式设置成dhizuku授权就可以卸载，shizuku模式卸载不掉，提示用户受限，系统管理员可以卸载这个系统升级",
+  "created_at": "2026-12-20T01:56:46.177474Z",
+  "device_model": "vivo X23 幻彩版",
+  "id": 1880,
+  "kind": "app",
+  "parent_id": 1719,
+  "system_name": "Funtouch OS 11.0",
+  "target": "com.bbk.updater"
  },
  {
   "author": "#12425",

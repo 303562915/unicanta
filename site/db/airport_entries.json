@@ -1,6 +1,6 @@
 [
  {
-  "agrees": 27,
+  "agrees": 31,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -17,10 +17,10 @@
   "id": 8,
   "kind": "airport",
   "name": "赔钱机场",
-  "rating_count": 10,
-  "stars": 4.5,
+  "rating_count": 11,
+  "stars": 4.54,
   "summary": "",
-  "url": "https://xn--mes358aby2apfg.com/"
+  "url": "https://xn--mes358aby2apfg.com/register?code=JEq76N5S&cover=sfw"
  },
  {
   "agrees": 22,
@@ -46,7 +46,7 @@
   "url": "https://NXUBVW.快车.com"
  },
  {
-  "agrees": 21,
+  "agrees": 22,
   "approved": true,
   "author": "运营方",
   "author_id": "10003",
@@ -276,29 +276,6 @@
   "url": "https://xnyun.wiki/"
  },
  {
-  "agrees": 18,
-  "approved": true,
-  "author": "",
-  "author_id": "10003",
-  "created_at": "2026-11-26T09:24:40.825292Z",
-  "detail": {
-   "devices": "10 台",
-   "note": "",
-   "price": "¥12 / 年付",
-   "protocols": "shadowsocks",
-   "speed": "20000 Mbps",
-   "traffic": "200GB/月"
-  },
-  "disagrees": 13,
-  "id": 37,
-  "kind": "airport",
-  "name": "极速机场",
-  "rating_count": 10,
-  "stars": 3.3,
-  "summary": "",
-  "url": "https://xn--mes358acgm99l.com/#/register?code=i8TaG24Q"
- },
- {
   "agrees": 4,
   "approved": false,
   "author": "林清源",
@@ -343,6 +320,29 @@
   "stars": 4,
   "summary": "15元400G流量包（不限使用时间， 流量用完为止)",
   "url": "https://asfgasv.462345.xyz/#/register?code=PHTDj2rF"
+ },
+ {
+  "agrees": 18,
+  "approved": true,
+  "author": "",
+  "author_id": "10003",
+  "created_at": "2026-11-26T09:24:40.825292Z",
+  "detail": {
+   "devices": "10 台",
+   "note": "",
+   "price": "¥12 / 年付",
+   "protocols": "shadowsocks",
+   "speed": "20000 Mbps",
+   "traffic": "200GB/月"
+  },
+  "disagrees": 14,
+  "id": 37,
+  "kind": "airport",
+  "name": "极速机场",
+  "rating_count": 10,
+  "stars": 3.3,
+  "summary": "",
+  "url": "https://xn--mes358acgm99l.com/#/register?code=i8TaG24Q"
  },
  {
   "agrees": 4,
@@ -1823,7 +1823,7 @@
    "speed": "",
    "traffic": "500GB/月"
   },
-  "disagrees": 20,
+  "disagrees": 21,
   "id": 48,
   "kind": "airport",
   "name": "一元机场",
