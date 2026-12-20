@@ -2551,9 +2551,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     profile = hyperOSProfile,
                     onOpenPost = { id -> navController.navigate(Screen.PostDetail.of(id)) },
                     onNavigateBack = { navController.navigateUp() },
-                    dockedNavBar = dockedNavBar,
-                    liquidGlass = liquidGlass,
-                    lensSeeThrough = lensSeeThrough,
                 )
             }
             backPreviewComposable(route = Screen.BatteryHealth.route) {
@@ -4215,5 +4212,4 @@ private fun noticeBody(
         else -> text
     }
 }
-
 
