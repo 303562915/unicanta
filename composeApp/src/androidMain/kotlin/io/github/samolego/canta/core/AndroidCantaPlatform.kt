@@ -1255,7 +1255,12 @@ class AndroidCantaPlatform(
         val intent = Intent(Intent.ACTION_VIEW, url.toUri()).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        context.startActivity(intent)
+        // 设备上没有能处理 VIEW 的浏览器（或浏览器被禁用）时 startActivity 会抛
+        // ActivityNotFoundException；原来直接冒到主线程就是闪退（crash_reports 里
+        // 图片链接与项目主页链接都踩过）。打不开就提示一句，页面本身继续用。
+        runCatching { context.startActivity(intent) }.onFailure {
+            showMessage("没有可用的应用打开这个链接")
+        }
     }
 
     /**
