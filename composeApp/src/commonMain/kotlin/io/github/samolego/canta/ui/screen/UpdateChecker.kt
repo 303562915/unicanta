@@ -21,6 +21,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import io.github.samolego.canta.BuildInfo
+import io.github.samolego.canta.data.recommend.githubProxyUrl
 import io.github.samolego.canta.util.LogUtils
 import kotlin.time.TimeSource
 
@@ -613,8 +614,13 @@ internal fun isNewerVersion(remote: String, local: String): Boolean {
  */
 internal fun UpdateRelease.downloadRoutes(): List<DownloadRoute> = buildList {
     mirrorUrl.takeIf { it.isNotBlank() }?.let { add(DownloadRoute(it, DownloadSource.MIRROR)) }
-    fileUrl.takeIf { it.isNotBlank() }?.let { add(DownloadRoute(it, DownloadSource.GITHUB)) }
-    add(DownloadRoute(apkUrl(tag, buildNumber), DownloadSource.GITHUB))
+    fileUrl.takeIf { it.isNotBlank() }?.let { url ->
+        githubProxyUrl(url)?.let { add(DownloadRoute(it, DownloadSource.GITHUB)) }
+        add(DownloadRoute(url, DownloadSource.GITHUB))
+    }
+    val github = apkUrl(tag, buildNumber)
+    githubProxyUrl(github)?.let { add(DownloadRoute(it, DownloadSource.GITHUB)) }
+    add(DownloadRoute(github, DownloadSource.GITHUB))
 }.distinctBy { it.url }
 
 /**

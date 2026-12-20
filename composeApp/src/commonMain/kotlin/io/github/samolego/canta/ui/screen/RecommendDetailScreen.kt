@@ -95,6 +95,7 @@ import io.github.samolego.canta.data.recommend.Recommendations
 import io.github.samolego.canta.data.recommend.SuggestedApp
 import io.github.samolego.canta.data.recommend.SuggestedAppVote
 import io.github.samolego.canta.data.recommend.githubOwnerOf
+import io.github.samolego.canta.data.recommend.githubProxyUrl
 import io.github.samolego.canta.data.recommend.githubProjectUrl
 import io.github.samolego.canta.data.recommend.githubRepoOf
 import io.github.samolego.canta.data.recommend.mirrorSizeLabel
@@ -934,11 +935,15 @@ fun RecommendDetailScreen(
                      * 只看 tag 不看资产名——镜像固定传 `latest.apk`，两边名字本来就不一样。
                      */
                     fun downloadUrlsFor(tag: String, githubUrl: String): List<String> {
-                        val hit = mirror ?: return listOf(githubUrl)
-                        if (hit.tag != tag || hit.url.isBlank()) return listOf(githubUrl)
-                        // 清单里 url 万一填的就是 GitHub 地址：别把同一个地址试两遍。
-                        if (hit.url == githubUrl) return listOf(githubUrl)
-                        return listOf(hit.url, githubUrl)
+                        val routes = mutableListOf<String>()
+                        val hit = mirror
+                        if (hit != null && hit.tag == tag && hit.url.isNotBlank() && hit.url != githubUrl) {
+                            routes.add(hit.url)
+                        }
+                        // gh-proxy 排在自建图床之后、GitHub 原址之前：图床没有或 tag 对不上时也有加速源。
+                        githubProxyUrl(githubUrl)?.let(routes::add)
+                        routes.add(githubUrl)
+                        return routes.distinct()
                     }
                     /** 下载 / 安装的文案：协程 / suspend 函数里读不了 `stringResource`，先在组合里取好。 */
                     val stageLabels = mapOf(

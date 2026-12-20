@@ -31,6 +31,7 @@ import io.github.samolego.canta.data.recommend.ReleasePick
 import io.github.samolego.canta.data.recommend.SuggestedApp
 import io.github.samolego.canta.data.recommend.SuggestedAppVote
 import io.github.samolego.canta.data.recommend.githubOwnerOf
+import io.github.samolego.canta.data.recommend.githubProxyUrl
 import io.github.samolego.canta.data.recommend.githubRepoOf
 import io.github.samolego.canta.data.recommend.parseExpandedAssets
 import io.github.samolego.canta.data.recommend.parseNewestWithApk
@@ -5482,16 +5483,27 @@ class PlanRepository(
      * `else -> "GitHub 回了 HTTP $status"` 分支（见 [githubApk] / [githubReleases]），屏幕上就是
      * 「GitHub 回了 HTTP 301」——那时才需要在这里补一次 `Location` 重试（最多 3 跳）。
      */
-    private suspend fun fetchGithub(url: String): Pair<Int, String>? = runCatching {
-        withTimeoutOrNull(RELEASES_TIMEOUT_MS) {
-            val response = client.get(url) {
-                // 没有 User-Agent 的匿名请求会被 GitHub 直接 403。
-                header(HttpHeaders.UserAgent, GITHUB_USER_AGENT)
-                header(HttpHeaders.Accept, "application/vnd.github+json")
-            }
-            response.status.value to response.bodyAsText()
+    private suspend fun fetchGithub(url: String): Pair<Int, String>? {
+        // 先走 gh-proxy 加速（它的 API 资源池帮匿名请求避开 60 次/小时的限流），不通或非 2xx 再
+        // 直连 GitHub 原地址兜底；两条都不通返回 null。
+        var last: Pair<Int, String>? = null
+        for (target in listOfNotNull(githubProxyUrl(url), url).distinct()) {
+            val answer = runCatching {
+                withTimeoutOrNull(RELEASES_TIMEOUT_MS) {
+                    val response = client.get(target) {
+                        // 没有 User-Agent 的匿名请求会被 GitHub 直接 403。
+                        header(HttpHeaders.UserAgent, GITHUB_USER_AGENT)
+                        header(HttpHeaders.Accept, "application/vnd.github+json")
+                    }
+                    response.status.value to response.bodyAsText()
+                }
+            }.getOrNull()
+            if (answer == null) continue
+            if (answer.first in 200..299) return answer
+            last = answer
         }
-    }.getOrNull()
+        return last
+    }
 
     // ---------------------------------------------------------------- GitHub 网页通道（限流兜底）
 
@@ -5502,15 +5514,21 @@ class PlanRepository(
      * User-Agent 换成浏览器式的（[GITHUB_WEB_USER_AGENT]）。**这一趟不消耗匿名 API 额度**——
      * 额度那本账只记 `api.github.com`，网页是普通 HTTP 请求。
      */
-    private suspend fun fetchWebText(url: String): String? = runCatching {
-        withTimeoutOrNull(RELEASES_TIMEOUT_MS) {
-            val response = client.get(url) {
-                header(HttpHeaders.UserAgent, GITHUB_WEB_USER_AGENT)
-                header(HttpHeaders.Accept, "text/html,application/xhtml+xml,application/atom+xml")
-            }
-            if (response.status.value in 200..299) response.bodyAsText() else null
+    private suspend fun fetchWebText(url: String): String? {
+        for (target in listOfNotNull(githubProxyUrl(url), url).distinct()) {
+            val body = runCatching {
+                withTimeoutOrNull(RELEASES_TIMEOUT_MS) {
+                    val response = client.get(target) {
+                        header(HttpHeaders.UserAgent, GITHUB_WEB_USER_AGENT)
+                        header(HttpHeaders.Accept, "text/html,application/xhtml+xml,application/atom+xml")
+                    }
+                    if (response.status.value in 200..299) response.bodyAsText() else null
+                }
+            }.getOrNull()
+            if (body != null) return body
         }
-    }.getOrNull()
+        return null
+    }
 
     /** 这个仓库的 tag 列表（来自 `releases.atom`，新在前）；null = 连网页都没答上。 */
     private suspend fun webAtom(owner: String, repo: String): List<AtomRelease>? =
