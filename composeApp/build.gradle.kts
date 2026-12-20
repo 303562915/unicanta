@@ -299,6 +299,9 @@ kotlin {
                 api(compose.foundation)
                 api(compose.material3)
                 api(compose.ui)
+                // 系统返回键拦截（HyperOS 页的页内子页先用 BackHandler 退一层）。
+                // compose.ui 的元数据把它标成可选依赖，这里显式引一次。
+                implementation("org.jetbrains.compose.ui:ui-backhandler:1.12.2")
                 implementation(compose.materialIconsExtended)
                 implementation(compose.components.resources)
                 // 底栏的液态玻璃：半透明底下面垫一层对页面的高斯模糊。api 是因为
