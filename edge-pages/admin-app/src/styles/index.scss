@@ -1,0 +1,11 @@
+@use "./reset.scss";
+@use "./theme-vars.scss";
+@use "./variable.scss";
+
+:root { --el-color-primary: #2992ff; --el-color-primary-rgb: 41,146,255; --el-color-primary-light-9: #ecf5ff; --el-color-primary-light-8: #d9ecff; --el-color-primary-light-7: #c6e2ff; --el-color-primary-light-5: #a0cfff; --el-color-primary-light-3: #79bbff; --el-color-primary-light-1: #3fa0ff; --el-color-primary-dark-2: #2474cc; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Inter, "PingFang SC", "Microsoft YaHei", sans-serif; background: var(--el-bg-color-page); color: var(--el-text-color-primary); }
+#app { height: 100%; }
+.el-main { min-width: 0; }
+.koi-icon { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; cursor: pointer; color: var(--el-header-text-color); border-radius: 8px; }
+.koi-icon:hover { color: var(--el-color-primary); background: var(--el-header-icon-hover-bg-color); }

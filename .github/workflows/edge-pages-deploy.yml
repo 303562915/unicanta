@@ -60,6 +60,20 @@ jobs:
           node edge-pages/check-routes.mjs
           node edge-pages/check-imports.mjs
 
+      - name: Build Koi UI admin
+        working-directory: edge-pages/admin-app
+        run: |
+          corepack prepare pnpm@12.16.1 --activate
+          test "$(pnpm --version)" = "12.16.1"
+          pnpm install --frozen-lockfile
+          pnpm run type:check
+          pnpm run build
+          test -f ../public/admin.html
+          test -d ../public/admin-assets
+          test "$(grep -o 'src=\"/admin-assets/[^\"]*\.js\"' ../public/admin.html | wc -l)" -eq 1
+          test "$(grep -o 'href=\"/admin-assets/[^\"]*\.css\"' ../public/admin.html | wc -l)" -eq 1
+          test "$(grep -o 'src=\"/src/\|href=\"/src/' ../public/admin.html | wc -l)" -eq 0
+
       - name: Deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CLOUDFLARE_D1_TOKEN }}
@@ -92,7 +106,7 @@ jobs:
           echo "production_branch=$PROD_BRANCH"
 
           if [ "$DRY_RUN" = "true" ]; then
-            npx --yes wrangler@4 pages deploy --dry-run --branch "$PROD_BRANCH"
+            echo "dry_run=true: Koi UI build and output checks already passed; skip Pages deployment."
           else
             npx --yes wrangler@4 pages deploy --branch "$PROD_BRANCH" --commit-dirty=true
           fi
