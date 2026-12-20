@@ -1,5 +1,6 @@
 package io.github.samolego.canta.ui.screen
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,7 +24,9 @@ import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -86,6 +89,8 @@ private val BrandLaunchOrder = listOf("小米 18", "小米 17", "小米 15", "�
 private fun deviceLaunchDate(device: HyperOSDevice): String = "—"
 
 /** The catalogue has its own visual hierarchy, shared by the four destinations and detail views. */
+@OptIn(ExperimentalComposeUiApi::class)
+@Suppress("DEPRECATION")
 @Composable
 fun HyperOSCatalogScreen(
     store: HyperOSCatalogStore,
@@ -144,7 +149,15 @@ fun HyperOSCatalogScreen(
             } finally { loading = false }
         }
     }
-    LaunchedEffect(store, key) { refresh(force = true) }
+    LaunchedEffect(store, key) {
+        refresh(force = true)
+        // 邮箱与关注机型存在服务端；下次打开页面时回填，本机缓存读不到也能恢复。
+        val remote = store.subscription()
+        if (remote != null && (remote.email.isNotBlank() || remote.deviceCodenames.isNotEmpty())) {
+            subscription = remote
+            ScreenCache.put(HYPEROS_SUBSCRIPTION_KEY, remote)
+        }
+    }
 
     // Choose the newest Mainland build (including Beta), not an arbitrary international variant.
     val latest = remember(releases) {
@@ -200,6 +213,8 @@ fun HyperOSCatalogScreen(
             else -> onNavigateBack()
         }
     }
+    // 机型详情 / 版本详情 / 时间表都在本页内部，系统返回先退这些子页，别直接弹回「我的」。
+    BackHandler(enabled = selectedRelease != null || selectedDevice != null || selectedSchedule != null || destination != 2) { back() }
 
     val dockBackdrop = rememberLayerBackdrop()
     val (dock, dockScroll) = rememberDockVisibility()
@@ -311,34 +326,39 @@ private fun CatalogTabBar(values: List<String>, selected: String, onSelect: (Str
 }
 
 @Composable
-private fun CatalogFilterCapsule(label: String, selected: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(50)
+private fun FilterChip(label: String, active: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(8.dp)
     Box(
-        Modifier.heightIn(min = 48.dp).clip(shape)
-            .background(if (selected) CatalogBlue.copy(alpha = if (isSystemInDarkTheme()) .24f else .12f) else catalogSurface())
-            .border(1.dp, if (selected) CatalogBlue.copy(alpha = .36f) else catalogMuted().copy(alpha = .16f), shape)
+        Modifier.heightIn(min = 34.dp).clip(shape)
+            .background(if (active) CatalogBlue.copy(alpha = if (isSystemInDarkTheme()) .22f else .10f) else catalogSurface())
+            .border(1.dp, if (active) CatalogBlue.copy(alpha = .28f) else catalogMuted().copy(alpha = .14f), shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 11.dp, vertical = 6.dp),
+            .padding(horizontal = 12.dp, vertical = 5.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, fontSize = 12.sp, color = if (selected) CatalogBlue else catalogText(), maxLines = 1)
+        Text(
+            label,
+            fontSize = 13.sp,
+            fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
+            color = if (active) CatalogBlue else catalogText(),
+            maxLines = 1,
+        )
     }
+}
+
+@Composable
+private fun CatalogFilterCapsule(label: String, selected: Boolean, onClick: () -> Unit) {
+    FilterChip(label, active = selected, onClick = onClick)
 }
 
 @Composable
 private fun FilterRow(values: List<String>, selected: String, onSelect: (String) -> Unit) {
     Row(
-        Modifier.padding(horizontal = 10.dp, vertical = 1.dp).fillMaxWidth().horizontalScroll(rememberScrollState()),
+        Modifier.padding(horizontal = 10.dp, vertical = 2.dp).fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         values.forEach { value ->
-            val active = value == selected
-            Box(Modifier.widthIn(min = 72.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp))
-                .background(if(active) CatalogBlue.copy(alpha = .13f) else catalogSurface())
-                .border(1.dp, if(active) CatalogBlue.copy(alpha = .2f) else catalogMuted().copy(alpha = .1f), RoundedCornerShape(8.dp))
-                .clickable { onSelect(value) }.padding(vertical = 9.dp, horizontal = 8.dp), contentAlignment = Alignment.Center) {
-                Text(value, fontSize = 14.sp, color = if(active) CatalogBlue else catalogText(), maxLines = 1)
-            }
+            FilterChip(value, active = value == selected) { onSelect(value) }
         }
     }
 }
@@ -378,29 +398,48 @@ private fun DeviceCatalog(
 
 @Composable
 private fun DeviceRow(device: HyperOSDevice, latestRelease: HyperOSRelease?, repository: PlanRepository, launchDate: String, onOpenDetail: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(catalogSurface()).clickable(onClick = onOpenDetail)
-        .padding(horizontal = 10.dp, vertical = 9.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        DeviceArtwork(device, repository, 52.dp, 68.dp)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text(device.deviceName, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = catalogText(), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(device.codename.substringAfter('_', missingDelimiterValue = device.codename), fontSize = 11.sp, color = catalogMuted(), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Text("${latestRelease?.releaseDate?.ifBlank { "暂无推送" } ?: "暂无推送"} · ${latestRelease?.updateVersion ?: "暂无版本"}", fontSize = 12.sp, color = CatalogBlue, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                val supported = device.supports.filter { it.startsWith("OS") || it.startsWith("HyperOS", ignoreCase = true) }.sortedBy { it.removePrefix("HyperOS").removePrefix("OS").toDoubleOrNull() ?: 0.0 }
-                if (supported.isEmpty()) {
-                    Text("暂无升级计划", fontSize = 12.sp, color = catalogMuted())
-                } else {
-                    Icon(Icons.Default.Check, null, tint = CatalogGreen, modifier = Modifier.size(14.dp))
-                    Text("升级计划", fontSize = 11.sp, color = catalogMuted())
-                    supported.takeLast(3).forEach { version ->
-                        Text(version, fontSize = 11.sp, color = catalogMuted(), modifier = Modifier.padding(start = 3.dp))
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        Modifier.fillMaxWidth().clip(shape).background(catalogSurface())
+            .border(1.dp, catalogMuted().copy(alpha = .10f), shape)
+            .clickable(onClick = onOpenDetail)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(56.dp, 72.dp).clip(RoundedCornerShape(10.dp)).background(catalogBackground()),
+            contentAlignment = Alignment.Center,
+        ) {
+            DeviceArtwork(device, repository, 50.dp, 66.dp)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(device.deviceName, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = catalogText(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(device.codename.substringAfter('_', missingDelimiterValue = device.codename), fontSize = 11.sp, color = catalogMuted(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val versionText = latestRelease?.updateVersion?.takeIf { it.isNotBlank() }
+            if (versionText != null) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(Modifier.clip(RoundedCornerShape(5.dp)).background(CatalogBlue.copy(alpha = .10f)).padding(horizontal = 6.dp, vertical = 2.dp)) {
+                        Text(versionText, fontSize = 11.sp, color = CatalogBlue, maxLines = 1)
                     }
+                    val date = latestRelease.releaseDate
+                    if (date.isNotBlank()) Text(date, fontSize = 11.sp, color = catalogMuted(), maxLines = 1)
+                }
+            } else {
+                Text("暂无推送", fontSize = 11.sp, color = catalogMuted())
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                val supported = device.supports.filter { it.startsWith("OS") || it.startsWith("HyperOS", ignoreCase = true) }
+                    .sortedBy { it.removePrefix("HyperOS").removePrefix("OS").toDoubleOrNull() ?: 0.0 }
+                if (supported.isEmpty()) {
+                    Text("暂无升级计划", fontSize = 11.sp, color = catalogMuted())
+                } else {
+                    Icon(Icons.Default.Check, null, tint = CatalogGreen, modifier = Modifier.size(13.dp))
+                    Text("支持 ${supported.takeLast(3).joinToString(" · ")}", fontSize = 11.sp, color = catalogMuted(), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = catalogMuted().copy(alpha = .6f), modifier = Modifier.size(18.dp))
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = catalogMuted().copy(alpha = .55f), modifier = Modifier.size(18.dp))
     }
 }
 
@@ -767,7 +806,8 @@ private fun HyperOSEmailBindingPanel(
     store: HyperOSCatalogStore,
     onSubscriptionChange: (HyperOSEmailSubscription) -> Unit,
 ) {
-    var email by remember { mutableStateOf(subscription.email) }
+    // 服务端读回的邮箱到达后要把输入框一起刷新；只按首次组合时的值 remember 会一直空着。
+    var email by remember(subscription.email) { mutableStateOf(subscription.email) }
     var status by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -776,81 +816,96 @@ private fun HyperOSEmailBindingPanel(
         value.contains("@") && value.substringAfter("@").contains(".")
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text("邮箱更新提醒", style = MaterialTheme.typography.headlineSmall)
-        Text(
-            "绑定邮箱后，关注的机型有新版本时会发邮件通知；没有新版本不会发送。",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 1.dp,
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("邮箱更新提醒", fontSize = 19.sp, fontWeight = FontWeight.SemiBold, color = catalogText())
+            Text(
+                "绑定邮箱后，关注的机型有新版本时会发邮件通知；没有新版本不会发送。",
+                fontSize = 13.sp,
+                lineHeight = 20.sp,
+                color = catalogMuted(),
+            )
+        }
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(catalogSurface())
+                .border(1.dp, catalogMuted().copy(alpha = .10f), RoundedCornerShape(14.dp)).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
-                    value = email,
-                    onValueChange = { email = it.trim(); status = "" },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("邮箱地址") },
-                    placeholder = { Text("name@example.com") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                )
-                Button(
-                    onClick = {
-                        val trimmed = email.trim()
-                        if (!validEmail(trimmed)) {
-                            status = "邮箱格式不正确"
-                        } else {
-                            val updated = subscription.copy(email = trimmed, enabled = true)
-                            onSubscriptionChange(updated)
-                            busy = true
-                            status = "正在保存…"
-                            scope.launch {
-                                val ok = store.saveSubscription(trimmed, updated.deviceCodenames.toList(), true)
-                                busy = false
-                                status = if (ok) "已保存，关注机型有新版本时会发邮件通知。" else "保存失败，请稍后重试。"
-                            }
+            OutlinedTextField(
+                value = email,
+                onValueChange = { email = it.trim(); status = "" },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("邮箱地址") },
+                placeholder = { Text("name@example.com") },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = CatalogBlue,
+                    unfocusedBorderColor = catalogMuted().copy(alpha = .25f),
+                ),
+            )
+            Button(
+                onClick = {
+                    val trimmed = email.trim()
+                    if (!validEmail(trimmed)) {
+                        status = "邮箱格式不正确"
+                    } else {
+                        val updated = subscription.copy(email = trimmed, enabled = true)
+                        onSubscriptionChange(updated)
+                        busy = true
+                        status = "正在保存…"
+                        scope.launch {
+                            val ok = store.saveSubscription(trimmed, updated.deviceCodenames.toList(), true)
+                            busy = false
+                            status = if (ok) "已保存，关注机型有新版本时会发邮件通知。" else "保存失败，请稍后重试。"
                         }
-                    },
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                    shape = RoundedCornerShape(50),
-                    enabled = !busy,
-                ) { Text("保存邮箱", style = MaterialTheme.typography.titleSmall) }
-                OutlinedButton(
-                    onClick = {
-                        val trimmed = email.trim()
-                        if (!validEmail(trimmed)) {
-                            status = "邮箱格式不正确"
-                        } else {
-                            busy = true
-                            status = "正在发送测试邮件…"
-                            scope.launch {
-                                val ok = store.sendTestEmail(trimmed)
-                                busy = false
-                                status = if (ok) "测试邮件已发送，请查看收件箱。" else "测试邮件发送失败，请检查邮箱地址或稍后重试。"
-                            }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().height(44.dp),
+                shape = RoundedCornerShape(12.dp),
+                enabled = !busy,
+                colors = ButtonDefaults.buttonColors(containerColor = CatalogBlue, contentColor = Color.White),
+            ) { Text("保存邮箱", fontSize = 14.sp, fontWeight = FontWeight.Medium) }
+            OutlinedButton(
+                onClick = {
+                    val trimmed = email.trim()
+                    if (!validEmail(trimmed)) {
+                        status = "邮箱格式不正确"
+                    } else {
+                        busy = true
+                        status = "正在发送测试邮件…"
+                        scope.launch {
+                            val ok = store.sendTestEmail(trimmed)
+                            busy = false
+                            status = if (ok) "测试邮件已发送，请查看收件箱。" else "测试邮件发送失败，请检查邮箱地址或稍后重试。"
                         }
-                    },
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                    shape = RoundedCornerShape(50),
-                    enabled = !busy,
-                ) { Text("发送测试邮件", style = MaterialTheme.typography.titleSmall) }
-                if (status.isNotBlank()) {
-                    Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().height(44.dp),
+                shape = RoundedCornerShape(12.dp),
+                enabled = !busy,
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = CatalogBlue),
+                border = BorderStroke(1.dp, catalogMuted().copy(alpha = .25f)),
+            ) { Text("发送测试邮件", fontSize = 14.sp) }
+            if (status.isNotBlank()) {
+                Text(status, fontSize = 12.sp, color = catalogMuted())
             }
         }
-        Text(
-            "已关注机型：${if (subscription.deviceCodenames.isEmpty()) "暂无（在机型详情页点「关注」添加）" else subscription.deviceCodenames.joinToString("、")}",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(catalogSurface())
+                .border(1.dp, catalogMuted().copy(alpha = .10f), RoundedCornerShape(14.dp)).padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text("已关注机型", fontSize = 12.sp, color = catalogMuted())
+            Text(
+                if (subscription.deviceCodenames.isEmpty()) "暂无（在机型详情页点「关注」添加）" else subscription.deviceCodenames.joinToString("、"),
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                color = catalogText(),
+            )
+        }
     }
 }
 
@@ -860,6 +915,8 @@ private data class ReviewTarget(val key: String, val name: String, val subtitle:
  * 澎湃更新「讨论」：按机型 / 系统版本看评价、写评价。
  * 数据来自 `/api/v1/hyperos-reviews`（D1），不展示社区帖子。
  */
+@OptIn(ExperimentalComposeUiApi::class)
+@Suppress("DEPRECATION")
 @Composable
 private fun HyperOSReviewsPanel(
     store: HyperOSReviewStore,
@@ -896,6 +953,8 @@ private fun HyperOSReviewsPanel(
     val selected = selectedKey?.let { key ->
         targets.firstOrNull { it.key == key } ?: byKey[key]?.let { ReviewTarget(it.targetKey, it.targetName) }
     }
+    // 评价详情也是本页子页：系统返回先回评价列表。
+    BackHandler(enabled = selectedKey != null) { selectedKey = null }
 
     Column(Modifier.fillMaxSize()) {
         FilterRow(listOf("机型评价", "系统评价"), kind) { kind = it; selectedKey = null }
@@ -915,7 +974,7 @@ private fun HyperOSReviewsPanel(
             targets.isEmpty() -> EmptyCatalogState(false)
             else -> LazyColumn(
                 Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (loadError) item {
@@ -931,23 +990,33 @@ private fun HyperOSReviewsPanel(
 
 @Composable
 private fun ReviewTargetRow(target: ReviewTarget, summary: HyperOSReviewSummary?, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(catalogSurface())
+        Modifier.fillMaxWidth().clip(shape).background(catalogSurface())
+            .border(1.dp, catalogMuted().copy(alpha = .10f), shape)
             .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(target.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = catalogText(), maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (target.subtitle.isNotBlank()) {
                 Text(target.subtitle, fontSize = 11.sp, color = catalogMuted(), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (summary != null && summary.count > 0) {
-                Text("★ ${formatReviewRating(summary.rating)} · ${summary.count} 人评价", fontSize = 12.sp, color = CatalogBlue)
-            } else {
-                Text("暂无评价 · 点此写第一条", fontSize = 12.sp, color = catalogMuted())
+            if (summary == null || summary.count == 0) {
+                Text("暂无评价 · 来写第一条", fontSize = 12.sp, color = catalogMuted())
             }
         }
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = catalogMuted().copy(alpha = .6f), modifier = Modifier.size(18.dp))
+        if (summary != null && summary.count > 0) {
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Icon(Icons.Rounded.Star, null, tint = CatalogBlue, modifier = Modifier.size(15.dp))
+                    Text(formatReviewRating(summary.rating), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = catalogText())
+                }
+                Text("${summary.count} 人评价", fontSize = 11.sp, color = catalogMuted())
+            }
+        }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = catalogMuted().copy(alpha = .55f), modifier = Modifier.size(18.dp))
     }
 }
 
@@ -974,14 +1043,36 @@ private fun HyperOSReviewDetail(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回评价列表", tint = catalogText(), modifier = Modifier.size(22.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                IconButton(onClick = onBack, modifier = Modifier.size(36.dp)) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回评价列表", tint = catalogText(), modifier = Modifier.size(20.dp))
                 }
                 Column(Modifier.weight(1f)) {
                     Text(target.name, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = catalogText(), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (target.subtitle.isNotBlank()) {
+                        Text(target.subtitle, fontSize = 11.sp, color = catalogMuted(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+        item {
+            val shape = RoundedCornerShape(16.dp)
+            Row(
+                Modifier.fillMaxWidth().clip(shape).background(catalogSurface())
+                    .border(1.dp, catalogMuted().copy(alpha = .10f), shape).padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Text(
+                    if (summary != null && summary.count > 0) formatReviewRating(summary.rating) else "—",
+                    fontSize = 32.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = CatalogBlue,
+                )
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    StarRow(rating = summary?.rating ?: 0.0)
                     Text(
-                        if (summary != null && summary.count > 0) "★ ${formatReviewRating(summary.rating)} · ${summary.count} 人评价" else "暂无评价",
+                        if (summary != null && summary.count > 0) "${summary.count} 人评价" else "暂无评价，来写第一条",
                         fontSize = 12.sp,
                         color = catalogMuted(),
                     )
@@ -989,8 +1080,10 @@ private fun HyperOSReviewDetail(
             }
         }
         item {
+            val shape = RoundedCornerShape(16.dp)
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(catalogSurface()).padding(14.dp),
+                Modifier.fillMaxWidth().clip(shape).background(catalogSurface())
+                    .border(1.dp, catalogMuted().copy(alpha = .10f), shape).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text("写评价", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = catalogText())
@@ -1000,10 +1093,13 @@ private fun HyperOSReviewDetail(
                             Icon(
                                 if (star <= rating) Icons.Rounded.Star else Icons.Rounded.StarBorder,
                                 contentDescription = "$star 星",
-                                tint = if (star <= rating) CatalogBlue else catalogMuted(),
-                                modifier = Modifier.size(28.dp),
+                                tint = if (star <= rating) CatalogBlue else catalogMuted().copy(alpha = .55f),
+                                modifier = Modifier.size(30.dp),
                             )
                         }
+                    }
+                    if (rating > 0) {
+                        Text(ratingLabel(rating), fontSize = 12.sp, color = CatalogBlue, modifier = Modifier.padding(start = 6.dp))
                     }
                 }
                 OutlinedTextField(
@@ -1013,7 +1109,13 @@ private fun HyperOSReviewDetail(
                     placeholder = { Text("说说这台手机 / 这个版本的实际体验…", fontSize = 13.sp) },
                     minLines = 3,
                     maxLines = 5,
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = CatalogBlue,
+                        unfocusedBorderColor = catalogMuted().copy(alpha = .25f),
+                        focusedContainerColor = catalogBackground(),
+                        unfocusedContainerColor = catalogBackground(),
+                    ),
                 )
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(status, Modifier.weight(1f), fontSize = 12.sp, color = catalogMuted())
@@ -1047,33 +1149,82 @@ private fun HyperOSReviewDetail(
                             }
                         },
                         enabled = !submitting,
-                        shape = RoundedCornerShape(50),
+                        shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = CatalogBlue, contentColor = Color.White),
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
                     ) { Text("发布评价", fontSize = 13.sp) }
                 }
             }
         }
         if (reviews.isEmpty()) {
             item { Text("还没有人评价，来写第一条吧。", Modifier.padding(12.dp), fontSize = 13.sp, color = catalogMuted()) }
+        } else {
+            item {
+                Text(
+                    "全部评价 · ${summary?.count ?: reviews.size}",
+                    Modifier.padding(start = 4.dp, top = 4.dp),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = catalogText(),
+                )
+            }
         }
         items(reviews, key = { it.id }) { review -> HyperOSReviewRow(review) }
     }
 }
 
 @Composable
-private fun HyperOSReviewRow(review: HyperOSReview) {
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(catalogSurface()).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(review.authorName.ifBlank { "匿名用户" }, Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = catalogText())
-            Text("★ ${review.rating}", fontSize = 12.sp, color = CatalogBlue)
+private fun StarRow(rating: Double) {
+    val filled = rating.roundToInt().coerceIn(0, 5)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+        (1..5).forEach { index ->
+            Icon(
+                if (index <= filled) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                contentDescription = null,
+                tint = if (index <= filled) CatalogBlue else catalogMuted().copy(alpha = .45f),
+                modifier = Modifier.size(16.dp),
+            )
         }
-        val meta = listOf(review.deviceModel, review.systemName).filter(String::isNotBlank).joinToString(" · ")
-        if (meta.isNotBlank()) Text(meta, fontSize = 11.sp, color = catalogMuted())
-        if (review.body.isNotBlank()) Text(review.body, fontSize = 14.sp, lineHeight = 20.sp, color = catalogText())
-        if (review.createdAt.isNotBlank()) Text(relativeStampText(review.createdAt), fontSize = 11.sp, color = catalogMuted())
+    }
+}
+
+private fun ratingLabel(rating: Int): String = when (rating) {
+    1 -> "很差"
+    2 -> "较差"
+    3 -> "一般"
+    4 -> "不错"
+    5 -> "很好"
+    else -> ""
+}
+
+@Composable
+private fun HyperOSReviewRow(review: HyperOSReview) {
+    val shape = RoundedCornerShape(14.dp)
+    Column(
+        Modifier.fillMaxWidth().clip(shape).background(catalogSurface())
+            .border(1.dp, catalogMuted().copy(alpha = .10f), shape).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            Box(
+                Modifier.size(32.dp).clip(RoundedCornerShape(50)).background(CatalogBlue.copy(alpha = .12f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(review.authorName.trim().take(1).ifBlank { "匿" }, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = CatalogBlue)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(review.authorName.ifBlank { "匿名用户" }, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = catalogText())
+                val meta = listOf(review.deviceModel, review.systemName).filter(String::isNotBlank).joinToString(" · ")
+                if (meta.isNotBlank()) Text(meta, fontSize = 11.sp, color = catalogMuted(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            StarRow(rating = review.rating.toDouble())
+        }
+        if (review.body.isNotBlank()) {
+            Text(review.body, fontSize = 14.sp, lineHeight = 21.sp, color = catalogText())
+        }
+        if (review.createdAt.isNotBlank()) {
+            Text(relativeStampText(review.createdAt), fontSize = 11.sp, color = catalogMuted())
+        }
     }
 }
 

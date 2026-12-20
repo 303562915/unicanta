@@ -108,6 +108,27 @@ class HyperOSCatalogTest {
         assertEquals(listOf("umi"), devices.map { it.codename })
     }
 
+    @Test
+    fun subscriptionLoadsSavedEmailAndFollowedDevices() = runBlocking {
+        var seenAuth = ""
+        val client = HttpClient(MockEngine { request ->
+            seenAuth = request.headers[HttpHeaders.Authorization].orEmpty()
+            respond(
+                """{"subscription":{"email":"canta@example.com","codenames":["houji","aurora"],"enabled":true}}""",
+                HttpStatusCode.OK,
+                jsonHeaders,
+            )
+        })
+        val store = HyperOSCatalogStore(client, baseUrl = "https://edge.test", identityToken = { "fixture-token-123" })
+
+        val subscription = store.subscription()
+
+        assertEquals("canta@example.com", subscription?.email)
+        assertEquals(setOf("houji", "aurora"), subscription?.deviceCodenames)
+        assertEquals(true, subscription?.enabled)
+        assertEquals("Bearer fixture-token-123", seenAuth)
+    }
+
     private suspend fun trackedBody(active: IntArray, maxActive: IntArray, body: String): String {
         active[0]++
         maxActive[0] = maxOf(maxActive[0], active[0])

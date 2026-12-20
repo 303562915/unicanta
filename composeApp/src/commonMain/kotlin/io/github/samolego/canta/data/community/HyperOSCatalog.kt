@@ -18,9 +18,12 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.serializer
 
 /** Hub 的渲染图与机型 JSON 共用唯一 slug；零售别名不一定等于硬件 codename。 */
@@ -226,6 +229,31 @@ class HyperOSCatalogStore(
             HyperOSSubscriptionRequest(email = email.trim(), codenames = emptyList(), enabled = false, test = true),
         )
         return postSubscription(token, body)
+    }
+
+    /**
+     * 读取服务端按身份保存的「邮箱 + 关注机型」，进页面时回填输入框与关注状态。
+     * 读不到（离线 / 未绑定身份 / 接口失败）返回 null，调用方保留本机缓存。
+     */
+    suspend fun subscription(): HyperOSEmailSubscription? {
+        val token = runCatching { identityToken() }.getOrDefault("").trim()
+        if (token.isBlank()) return null
+        return runCatching {
+            withTimeoutOrNull(20_000L) {
+                val response = client.get("${baseUrl.trimEnd('/')}/api/v1/hyperos-subscription") {
+                    header(HttpHeaders.Authorization, "Bearer $token")
+                }
+                if (!response.status.isSuccess()) return@withTimeoutOrNull null
+                val subscription = Json.parseToJsonElement(response.bodyAsText()).jsonObject["subscription"]?.jsonObject
+                    ?: return@withTimeoutOrNull null
+                val codenames = subscription["codenames"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull }.orEmpty()
+                HyperOSEmailSubscription(
+                    email = subscription["email"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    deviceCodenames = codenames.toSet(),
+                    enabled = subscription["enabled"]?.jsonPrimitive?.booleanOrNull ?: false,
+                )
+            }
+        }.getOrNull()
     }
 
     private suspend fun postSubscription(token: String, body: String): Boolean {
