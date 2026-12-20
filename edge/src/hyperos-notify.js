@@ -1,4 +1,4 @@
-import { resolveIdentity } from "./identity.js";
+import { identityBindPublic, resolveIdentity } from "./identity.js";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -28,6 +28,33 @@ function parseMap(value) {
     return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
   } catch {
     return {};
+  }
+}
+
+async function ensureIdentity(request, env) {
+  try {
+    const identity = await resolveIdentity(request, env);
+    if (identity?.userId) return identity;
+  } catch {
+    // A token that has not been bound yet is registered below.
+  }
+  const token = request.headers.get("Authorization")?.replace(/^Bearer\s+/i, "").trim()
+    || request.headers.get("X-Canta-Token")?.trim()
+    || "";
+  if (token.length < 8) return null;
+  try {
+    const bindRequest = new Request(request.url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ token }),
+    });
+    const response = await identityBindPublic(bindRequest, env);
+    if (!response.ok) return null;
+    const body = await response.json();
+    const userId = String(body?.userId || "").trim();
+    return userId ? { userId, displayName: String(body?.displayName || "") } : null;
+  } catch {
+    return null;
   }
 }
 
@@ -81,12 +108,7 @@ export async function hyperosSubscription(request, env = {}) {
   if (!env.DB?.prepare) return json({ error: "not_ready" }, 503);
   if (!env.IDENTITY_HMAC_SECRET) return json({ error: "identity_unavailable" }, 503);
 
-  let identity = null;
-  try {
-    identity = await resolveIdentity(request, env);
-  } catch {
-    return json({ error: "identity_unavailable" }, 503);
-  }
+  const identity = await ensureIdentity(request, env);
   if (!identity?.userId) return json({ error: "unauthorized" }, 401);
 
   const existing = await subscriptionRow(env, identity.userId);
