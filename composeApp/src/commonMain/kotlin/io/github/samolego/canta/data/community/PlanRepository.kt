@@ -4626,7 +4626,7 @@ class PlanRepository(
     suspend fun descriptionFixes(packageName: String, viewer: String = ""): List<DescriptionFix>? {
         if (packageName.isEmpty()) return emptyList()
         if (DESCRIPTION_FIX_SNAPSHOT_READ_ENABLED) {
-            descriptionFixesFromEdge(packageName)?.let { return it }
+            descriptionFixesFromEdge(packageName)?.let { return it.distinctBy { fix -> fix.id } }
         }
         val body = buildJsonObject {
             put("p_pkg", packageName)
@@ -4634,7 +4634,7 @@ class PlanRepository(
         }.toString()
         val text = rpc("description_fixes_for", body) ?: return null
         return runCatching {
-            json.parseToJsonElement(text).jsonArray.map(::parseDescriptionFix)
+            json.parseToJsonElement(text).jsonArray.map(::parseDescriptionFix).distinctBy { fix -> fix.id }
         }.getOrNull()
     }
 

@@ -159,9 +159,11 @@ object ScreenCache {
     internal fun scheduleFlush() {
         val target = storage ?: return
         flushJob?.cancel()
+        // 快照必须在调用线程（通常是 Compose 主线程）先拍好：落盘协程跑在 Dispatchers.IO，
+        // 让它在后台直接 texts.toMap() 会与主线程的 put/remove 并发改同一个 LinkedHashMap。
+        val snapshot = texts.toMap()
         flushJob = scope.launch {
             delay(FlushDelayMillis)
-            val snapshot = texts.toMap()
             runCatching {
                 target.write(json.encodeToString(Blob.serializer(), Blob(snapshot)).encodeToByteArray())
             }
