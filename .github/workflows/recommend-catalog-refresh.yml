@@ -1,0 +1,74 @@
+name: 🔄 Refresh recommended catalog
+
+# 定时刷新推荐目录里的 README 摘要与仓库元数据（stars / language / homepage / topics / 最近更新）。
+# 抓取默认走 gh-proxy 前缀（tools/enrich-recommend-readmes.py），拿不到才回退直连 api.github.com。
+# 有变化就把 recommended_apps.json 提交回 master，并把同一份 payload 写进 D1 的
+# recommended_apps_catalog（客户端线上读的就是这一行）。
+on:
+  schedule:
+    - cron: "37 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: recommend-catalog-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python deps
+        run: python -m pip install --quiet requests
+
+      - name: Refresh README summary and repository metadata
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python tools/enrich-recommend-readmes.py --workers 6
+
+      - name: Commit catalog if changed
+        id: commit
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add composeApp/src/commonMain/composeResources/files/recommended_apps.json
+          if git diff --cached --quiet; then
+            echo "catalog unchanged"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git commit -m "chore(recommend): refresh README metadata"
+          pushed=false
+          for i in 1 2 3; do
+            if git pull --rebase --autostash origin master && git push origin HEAD:master; then
+              echo "pushed on attempt $i"
+              pushed=true
+              break
+            fi
+            echo "::warning::push attempt $i failed, retrying"
+            sleep 5
+          done
+          if [ "$pushed" != "true" ]; then
+            echo "::error::could not push refreshed catalog after 3 attempts"
+            exit 1
+          fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Sync catalog to D1
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          CLOUDFLARE_D1_TOKEN: ${{ secrets.CLOUDFLARE_D1_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+        run: python tools/push-recommend-catalog.py
