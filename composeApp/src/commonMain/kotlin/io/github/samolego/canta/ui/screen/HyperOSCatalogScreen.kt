@@ -17,6 +17,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Android
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.NotificationsNone
@@ -415,12 +419,12 @@ internal fun isRecentHyperOSRelease(release: HyperOSRelease?, today: LocalDate =
 private fun DeviceRow(device: HyperOSDevice, latestRelease: HyperOSRelease?, repository: PlanRepository, onOpenDetail: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(catalogSurface())
-            .clickable(onClick = onOpenDetail).padding(horizontal = 12.dp, vertical = 9.dp),
+            .clickable(onClick = onOpenDetail).padding(horizontal = 12.dp, vertical = 7.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        DeviceArtwork(device, repository, 55.dp, 76.dp)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        DeviceArtwork(device, repository, 55.dp, 64.dp)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text(
                 buildAnnotatedString {
                     append(device.deviceName)
@@ -428,17 +432,17 @@ private fun DeviceRow(device: HyperOSDevice, latestRelease: HyperOSRelease?, rep
                         append(" (${device.codename})")
                     }
                 },
-                fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = catalogText(),
+                fontSize = 16.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, color = catalogText(),
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            Text("发布日期：${deviceLaunchDate(device)}", fontSize = 11.sp, color = catalogMuted())
+            Text("发布日期：${deviceLaunchDate(device)}", fontSize = 11.sp, lineHeight = 13.sp, color = catalogMuted())
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     "最新版本：${latestRelease?.updateVersion?.takeIf(String::isNotBlank) ?: "暂无推送"}",
-                    Modifier.weight(1f, fill = false), fontSize = 11.sp, color = catalogMuted(),
+                    Modifier.weight(1f, fill = false), fontSize = 11.sp, lineHeight = 13.sp, color = catalogMuted(),
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
-                if (isRecentHyperOSRelease(latestRelease)) Text("new", fontSize = 10.sp, color = Color(0xFFE34E54))
+                if (isRecentHyperOSRelease(latestRelease)) Text("new", fontSize = 10.sp, lineHeight = 12.sp, color = Color(0xFFE34E54))
             }
             val supported = device.supports.filter { it.startsWith("OS") || it.startsWith("HyperOS", ignoreCase = true) }
                 .sortedBy { it.removePrefix("HyperOS").removePrefix("OS").toDoubleOrNull() ?: 0.0 }
@@ -451,7 +455,7 @@ private fun DeviceRow(device: HyperOSDevice, latestRelease: HyperOSRelease?, rep
                         append("$version ")
                     }
                 },
-                fontSize = 11.sp, color = catalogMuted(), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                fontSize = 11.sp, lineHeight = 13.sp, color = catalogMuted(), maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -520,21 +524,30 @@ private fun HyperOSDeviceDetail(
                     Modifier.fillMaxWidth().background(Color(0xFF25262B)).padding(horizontal = 12.dp, vertical = 9.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text("机型代号：${device.codename}", fontSize = 12.sp, color = Color.White)
-                    Text("机型数量：$modelCount", fontSize = 12.sp, color = Color.White)
+                    Text("机型代号：${device.codename}", fontSize = 12.sp, lineHeight = 14.sp, color = Color.White)
+                    Text("机型数量：$modelCount", fontSize = 12.sp, lineHeight = 14.sp, color = Color.White)
                 }
                 Row(
                     Modifier.fillMaxWidth().background(CatalogBlue).padding(horizontal = 14.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    DeviceArtwork(device, repository, 72.dp, 98.dp)
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text(device.deviceName, fontSize = 19.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-                        Text("发布日期：${deviceLaunchDate(device)}", fontSize = 12.sp, color = Color.White.copy(alpha = .85f))
-                        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            Text("源资料 ↗", Modifier.clickable { uri.openUri(device.sourceUrl) }, fontSize = 12.sp, color = Color.White)
-                            Text("系统 ›", Modifier.clickable { showSystem = true }, fontSize = 12.sp, color = Color.White)
-                            Text(if (followed) "已关注" else "＋关注", Modifier.clickable(onClick = onFollowToggle), fontSize = 12.sp, color = Color.White)
+                    DeviceArtwork(device, repository, 72.dp, 84.dp)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(device.deviceName, fontSize = 19.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                        Text("发布日期：${deviceLaunchDate(device)}", fontSize = 12.sp, lineHeight = 14.sp, color = Color.White.copy(alpha = .85f))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(Modifier.clickable { uri.openUri(device.sourceUrl) }.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Icon(Icons.Default.Info, null, Modifier.size(13.dp), tint = Color.White)
+                                Text("源资料", fontSize = 12.sp, lineHeight = 14.sp, color = Color.White)
+                            }
+                            Row(Modifier.clickable { showSystem = true }.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Icon(Icons.Default.Settings, null, Modifier.size(13.dp), tint = Color.White)
+                                Text("系统", fontSize = 12.sp, lineHeight = 14.sp, color = Color.White)
+                            }
+                            Row(Modifier.clickable(onClick = onFollowToggle).padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Icon(if (followed) Icons.Rounded.Star else Icons.Rounded.StarBorder, null, Modifier.size(13.dp), tint = Color.White)
+                                Text(if (followed) "已关注" else "关注", fontSize = 12.sp, lineHeight = 14.sp, color = Color.White)
+                            }
                         }
                         if (status.isNotBlank()) Text(status, fontSize = 11.sp, color = Color.White)
                     }
@@ -597,10 +610,10 @@ private fun FirmwareRow(release: HyperOSRelease, onOpen: (HyperOSRelease) -> Uni
     val packages = firmwarePackages(release)
     val android = release.devices.map { it.android }.filter(String::isNotBlank).distinct().joinToString("/")
     Row(
-        Modifier.fillMaxWidth().clickable { onOpen(release) }.padding(horizontal = 12.dp, vertical = 11.dp),
+        Modifier.fillMaxWidth().clickable { onOpen(release) }.padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 val status = releaseStatusLabel(release)
                 val statusColor = when (status) {
@@ -608,15 +621,18 @@ private fun FirmwareRow(release: HyperOSRelease, onOpen: (HyperOSRelease) -> Uni
                     "Beta" -> Color(0xFFE27878)
                     else -> catalogMuted()
                 }
-                Text(status, Modifier.clip(RoundedCornerShape(3.dp)).background(statusColor.copy(alpha = .13f)).padding(horizontal = 5.dp, vertical = 2.dp), fontSize = 10.sp, color = statusColor)
-                Text(release.updateVersion, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = catalogText(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(status, Modifier.clip(RoundedCornerShape(3.dp)).background(statusColor.copy(alpha = .13f)).padding(horizontal = 5.dp, vertical = 2.dp), fontSize = 10.sp, lineHeight = 12.sp, color = statusColor)
+                Text(release.updateVersion, fontSize = 14.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium, color = catalogText(), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     Icon(Icons.Default.DateRange, null, Modifier.size(12.dp), tint = catalogMuted())
-                    Text(firmwareDateLabel(release.releaseDate), fontSize = 10.sp, color = catalogMuted())
+                    Text(firmwareDateLabel(release.releaseDate), fontSize = 10.sp, lineHeight = 12.sp, color = catalogMuted())
                 }
-                Text("Android ${android.ifBlank { "未知" }}", fontSize = 10.sp, color = catalogMuted(), maxLines = 1)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Icon(Icons.Default.Android, "Android", Modifier.size(12.dp), tint = catalogMuted())
+                    Text(android.ifBlank { "未知" }, fontSize = 10.sp, lineHeight = 12.sp, color = catalogMuted(), maxLines = 1)
+                }
                 FirmwarePackageLabel("卡刷包", packages.recovery)
                 FirmwarePackageLabel("线刷包", packages.fastboot)
             }
@@ -628,8 +644,12 @@ private fun FirmwareRow(release: HyperOSRelease, onOpen: (HyperOSRelease) -> Uni
 @Composable
 private fun FirmwarePackageLabel(label: String, available: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(if (available) "✓" else "✗", fontSize = 11.sp, color = if (available) CatalogGreen else catalogMuted())
-        Text(label, fontSize = 10.sp, color = catalogMuted())
+        Icon(
+            if (available) Icons.Default.Check else Icons.Default.Close,
+            if (available) "源站提供$label" else "源站未提供$label",
+            Modifier.size(12.dp), tint = if (available) CatalogGreen else catalogMuted(),
+        )
+        Text(label, fontSize = 10.sp, lineHeight = 12.sp, color = catalogMuted())
     }
 }
 
@@ -1088,12 +1108,13 @@ private fun DeviceArtwork(device: HyperOSDevice, repository: PlanRepository, wid
             modifier = photoModifier.clip(shape),
             contentScale = ContentScale.Crop,
         )
-        else -> Box(
-            photoModifier.background(MaterialTheme.colorScheme.surfaceVariant, shape)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(deviceName.take(2), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        else -> Box(photoModifier, contentAlignment = Alignment.Center) {
+            Icon(
+                Icons.Default.PhoneAndroid,
+                "$deviceName（暂无机型图片）",
+                Modifier.fillMaxSize(.65f),
+                tint = catalogMuted().copy(alpha = .6f),
+            )
         }
     }
 }
