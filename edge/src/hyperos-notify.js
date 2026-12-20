@@ -31,6 +31,26 @@ function parseMap(value) {
   }
 }
 
+async function subscriptionRow(env, userId) {
+  try {
+    return await env.DB.prepare(
+      `SELECT s.email, s.codenames, s.enabled, s.notified,
+              coalesce(t.weekly_progress, 1) AS weekly_progress,
+              coalesce(t.rom_announcements, 1) AS rom_announcements,
+              coalesce(t.hyperos_guides, 1) AS hyperos_guides
+         FROM hyperos_subscriptions s
+         LEFT JOIN hyperos_subscription_topics t ON t.user_id = s.user_id
+        WHERE s.user_id = ?`,
+    ).bind(userId).first();
+  } catch {
+    // Older edge deployments may have the base subscription table before the topic table.
+    // Keep machine subscriptions writable while the next migration catches up.
+    return env.DB.prepare(
+      "SELECT email, codenames, enabled, notified FROM hyperos_subscriptions WHERE user_id = ?",
+    ).bind(userId).first();
+  }
+}
+
 async function latestByCodename(env, codenames) {
   const result = new Map();
   if (!codenames.length) return result;
@@ -69,15 +89,7 @@ export async function hyperosSubscription(request, env = {}) {
   }
   if (!identity?.userId) return json({ error: "unauthorized" }, 401);
 
-  const existing = await env.DB.prepare(
-    `SELECT s.email, s.codenames, s.enabled, s.notified,
-            coalesce(t.weekly_progress, 1) AS weekly_progress,
-            coalesce(t.rom_announcements, 1) AS rom_announcements,
-            coalesce(t.hyperos_guides, 1) AS hyperos_guides
-       FROM hyperos_subscriptions s
-       LEFT JOIN hyperos_subscription_topics t ON t.user_id = s.user_id
-      WHERE s.user_id = ?`,
-  ).bind(identity.userId).first();
+  const existing = await subscriptionRow(env, identity.userId);
 
   if (request.method === "GET") {
     return json({
@@ -147,13 +159,17 @@ export async function hyperosSubscription(request, env = {}) {
      ON CONFLICT(user_id) DO UPDATE SET email=excluded.email, codenames=excluded.codenames,
        enabled=excluded.enabled, notified=excluded.notified, updated_at=excluded.updated_at`,
   ).bind(identity.userId, email, JSON.stringify(codenames), enabled, JSON.stringify(notified), now).run();
-  await env.DB.prepare(
-    `INSERT INTO hyperos_subscription_topics (user_id, weekly_progress, rom_announcements, hyperos_guides, updated_at)
+  try {
+    await env.DB.prepare(
+      `INSERT INTO hyperos_subscription_topics (user_id, weekly_progress, rom_announcements, hyperos_guides, updated_at)
      VALUES (?,?,?,?,?)
      ON CONFLICT(user_id) DO UPDATE SET weekly_progress=excluded.weekly_progress,
        rom_announcements=excluded.rom_announcements, hyperos_guides=excluded.hyperos_guides,
        updated_at=excluded.updated_at`,
-  ).bind(identity.userId, weeklyProgress, romAnnouncements, hyperosGuides, now).run();
+    ).bind(identity.userId, weeklyProgress, romAnnouncements, hyperosGuides, now).run();
+  } catch {
+    // Topic preferences are additive; a lagging deployment must not reject machine follows.
+  }
 
   return json({ subscription: {
     email, codenames, enabled: Boolean(enabled),
