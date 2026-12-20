@@ -222,6 +222,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.semantics.Role
 // 列表卡片的「有未读」：圆点是 `drawBehind` 画的、没有节点，读屏要靠 stateDescription 才知道
 // （与 `PostImage.kt:194-195` 补 `onClick` 标签同一条理由）。
@@ -232,6 +233,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 // 回复胶囊的草稿文案要两种颜色（「草稿」强调色 + 摘要 onSurface），
 // 一个 `Text` 里分段上色只能走 `buildAnnotatedString`。
@@ -264,8 +266,12 @@ import io.github.samolego.canta.ui.component.AuthorLabel
 import io.github.samolego.canta.ui.component.AnonymousDot
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.EmotionPicker
+import io.github.samolego.canta.ui.component.EmotionFieldTransformation
+import io.github.samolego.canta.ui.component.emotionFieldDisplayOf
+import io.github.samolego.canta.ui.component.emotionOf
 import io.github.samolego.canta.ui.component.rememberEmotionPick
 import io.github.samolego.canta.ui.component.LikeBurstOverlay
+import io.github.samolego.canta.ui.component.MarkdownEmotionText
 import io.github.samolego.canta.ui.component.MiniMarkdown
 import io.github.samolego.canta.ui.component.PostAvatar
 import io.github.samolego.canta.ui.component.ScrollToTopEffect
@@ -287,6 +293,7 @@ import io.github.samolego.canta.util.ShareCode
 import io.github.samolego.canta.util.currentTimeMillis
 import io.github.samolego.canta.util.rememberLikeSound
 import io.github.samolego.canta.generated.resources.Res
+import org.jetbrains.compose.resources.painterResource
 import io.github.samolego.canta.generated.resources.posts_sort_latest
 import io.github.samolego.canta.generated.resources.posts_sort_hot
 import io.github.samolego.canta.generated.resources.posts_sort_saved
@@ -2939,9 +2946,33 @@ internal fun PostsScreen(
                         if (editingPostId > 0L) Res.string.posts_edit else Res.string.posts_new,
                     ),
                     onNavigateBack = cancelEditor,
+                    filledBackButton = true,
+                    customTitleContent = {
+                        Row(
+                            modifier = Modifier
+                                .align(Alignment.CenterStart)
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                .padding(start = 16.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(if (editingPostId > 0L) Res.string.posts_edit else Res.string.posts_new),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Icon(
+                                imageVector = Icons.Rounded.ExpandMore,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    },
                     actions = {
-                        // 顺序照 fluxdo 的 `ComposerPageGrid`（`composer_page_chrome.dart:27-47`）：
-                        // 文档动作（预览）在前、提交在后、中间留 8dp（[FlTopBar] 的 `ActionGap`）。
+                        // 顺序照 Linux.do 编辑器：预览、更多、发送。动作按钮固定尺寸，窄屏不会互相挤压。
                         //
                         // 预览是**一颗 44dp 的圆图标按钮**（`ComposerActionButton` 的
                         // `BoxConstraints.tightFor(44, 44)` + 图标 21dp），不是文字按钮：
@@ -2951,18 +2982,15 @@ internal fun PostsScreen(
                         // 本仓**没有**富文本模式，所以 fluxdo 那另一颗 rich↔source
                         // （`ComposerModeButton`）不做：做了也只有一颗死键。
                         ComposerPreviewButton(previewing = previewing) { previewing = !previewing }
+                        ComposerDraftMenuButton(savedAt = savedAt)
                         // 圆形纸飞机发送（fluxdo 的 ComposerSubmitButton：40dp 正圆，图标 21dp）。
-                        // 改帖时这颗按钮的含义是"保存修改"，仍然是同一个位置、同一个形状。
                         PublishCircleButton(
                             busy = posting,
                             // 只有"正在发"才灰：没选话题、标题正文不达标也允许点，
-                            // 点下去由 publish 把缺什么说清楚（原来没选话题按钮直接禁用，点了像没反应）。
+                            // 点下去由 publish 把缺什么说清楚。
                             enabled = !posting,
                             onClick = publish,
                         )
-                        // 「更多」：草稿状态的**唯一**去处（见 [ComposerDraftMenuButton]）。
-                        // 放在最右端 —— 它是次要入口，右手拇指扫过顶栏时不会误碰。
-                        ComposerDraftMenuButton(savedAt = savedAt)
                     },
                 )
 
@@ -4128,14 +4156,15 @@ private fun PostCard(
                         Icon(Icons.Rounded.Lock, null, Modifier.size(13.dp), tint = titleColor.copy(alpha = 0.6f))
                         Spacer(modifier = Modifier.width(4.dp))
                     }
-                    Text(
+                    MarkdownEmotionText(
                         text = post.title.ifBlank { stringResource(Res.string.posts_untitled) },
-                        // 标题：**16sp / 行高 22 / 加粗**。比正文大一档，又不像 17sp 那样压住整张卡。
-                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 16.sp, lineHeight = 22.sp),
-                        fontWeight = if (read) FontWeight.SemiBold else FontWeight.Bold,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontSize = 16.sp,
+                            lineHeight = 22.sp,
+                            fontWeight = if (read) FontWeight.SemiBold else FontWeight.Bold,
+                        ),
                         color = titleColor,
                         maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
                     // 未读点**不在这里**：它由卡片自己的 `drawBehind` 画在右上角（零布局影响）。
@@ -10357,23 +10386,65 @@ private fun PostEditorPane(
                                     }
                                 }
                             } else {
+                                val display = remember(body.text) { emotionFieldDisplayOf(body.text) }
+                                val stickers = display.cells.map { painterResource(it.emotion.resource) }
+                                var bodyLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
                                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                                    OutlinedTextField(
+                                    BasicTextField(
                                         value = body,
-                                        onValueChange = onBodyChange,
-                                        modifier = Modifier.fillMaxWidth().fillMaxHeight()
-                                            .focusRequester(bodyFocusRequester)
-                                            .onFocusChanged { bodyFocused = it.isFocused },
-                                        placeholder = {
-                                            Text(
-                                                text = stringResource(Res.string.posts_editor_body_hint),
-                                                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 24.sp),
-                                                color = scheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                        onValueChange = { typed ->
+                                            // 只在光标原本位于正文末尾、且确实少了一个字符时接管退格。
+                                            // 中间选区删除不能被误判成退格，否则会把光标重置到正文末尾。
+                                            val deletedFromEnd = body.selection.collapsed &&
+                                                body.selection.end == body.text.length &&
+                                                typed.text == body.text.dropLast(1)
+                                            val next = if (deletedFromEnd) {
+                                                deleteEmotionAware(body.text)
+                                            } else {
+                                                typed.text
+                                            }
+                                            if (next == typed.text) onBodyChange(typed) else onBodyChange(
+                                                TextFieldValue(next, TextRange(next.length)),
                                             )
                                         },
-                                        textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 24.sp),
-                                        colors = plainField,
+                                        modifier = Modifier.fillMaxWidth().fillMaxHeight()
+                                            .focusRequester(bodyFocusRequester)
+                                            .onFocusChanged { bodyFocused = it.isFocused }
+                                            .drawBehind {
+                                                val layout = bodyLayout ?: return@drawBehind
+                                                display.cells.forEachIndexed { index, cell ->
+                                                    val painter = stickers.getOrNull(index) ?: return@forEachIndexed
+                                                    if (cell.index >= layout.layoutInput.text.length) return@forEachIndexed
+                                                    val box = layout.getBoundingBox(cell.index)
+                                                    val side = minOf(box.width, box.height)
+                                                    if (side <= 0f) return@forEachIndexed
+                                                    translate(box.left + (box.width - side) / 2f, box.top + (box.height - side) / 2f) {
+                                                        with(painter) { draw(size = Size(side, side)) }
+                                                    }
+                                                }
+                                            },
+                                        textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                            fontSize = 16.sp,
+                                            lineHeight = 24.sp,
+                                            color = scheme.onSurface,
+                                        ),
+                                        cursorBrush = SolidColor(scheme.primary),
+                                        visualTransformation = remember(display) { EmotionFieldTransformation(display) },
+                                        onTextLayout = { bodyLayout = it },
+                                        maxLines = Int.MAX_VALUE,
                                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
+                                        decorationBox = { inner ->
+                                            Box(Modifier.fillMaxSize()) {
+                                                if (body.text.isEmpty()) {
+                                                    Text(
+                                                        text = stringResource(Res.string.posts_editor_body_hint),
+                                                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 24.sp),
+                                                        color = scheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                                    )
+                                                }
+                                                inner()
+                                            }
+                                        },
                                     )
                                     if (!bodyMinimumMet) {
                                         Text(
@@ -10446,6 +10517,7 @@ private fun PostEditorPane(
                                             keyboardController?.show()
                                         } else {
                                             emojiPanelOpen = true
+                                            composerWorkbenchState.close()
                                             focusManager.clearFocus(force = true)
                                             keyboardController?.hide()
                                         }
@@ -10454,9 +10526,11 @@ private fun PostEditorPane(
                                 ) {
                                     Icon(Icons.Outlined.EmojiEmotions, contentDescription = stringResource(Res.string.ep_all))
                                 }
-                                EditorPinnedToolRow(onTool = applyTool)
-                                Spacer(modifier = Modifier.weight(1f))
+                                Box(modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
+                                    EditorPinnedToolRow(onTool = applyTool)
+                                }
                                 EditorMoreToolsButton(expanded = composerWorkbenchState.isExpanded) {
+                                    emojiPanelOpen = false
                                     composerWorkbenchState.toggle()
                                 }
                             }
@@ -10479,7 +10553,12 @@ private fun PostEditorPane(
                                     val hasSelection = !body.selection.collapsed
                                     val end = body.selection.max
                                     if (hasSelection || end > 0) {
-                                        val start = if (hasSelection) body.selection.min else end - 1
+                                        val start = if (hasSelection) {
+                                             body.selection.min
+                                         } else {
+                                             // 面板删除与键盘退格保持同一口径：一颗表情是一个整体。
+                                             deleteEmotionAware(body.text.substring(0, end)).length
+                                         }
                                         onBodyChange(body.copy(
                                             text = body.text.removeRange(start, end),
                                             selection = TextRange(start),
@@ -11864,6 +11943,19 @@ private fun remapTextRange(anchor: String, current: String, range: TextRange): T
         else -> newMiddleEnd.coerceIn(prefix, current.length)
     }
     return TextRange(map(start), map(end))
+}
+
+/** 删除光标前的一整颗表情；普通字符按一个 UTF-16 code unit 删除。 */
+private fun deleteEmotionAware(text: String): String {
+    if (text.isEmpty()) return text
+    val close = text.lastIndex
+    if (text[close] == ']') {
+        val open = text.lastIndexOf('[', close)
+        if (open >= 0 && emotionOf(text.substring(open + 1, close)) != null) {
+            return text.removeRange(open, close + 1)
+        }
+    }
+    return text.dropLast(1)
 }
 
 /**

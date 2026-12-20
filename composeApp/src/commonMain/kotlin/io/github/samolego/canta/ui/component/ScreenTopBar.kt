@@ -44,8 +44,12 @@ fun ScreenTopBar(
     titleStyle: TextStyle? = null,
     /** A small decorative glyph beside the page title. */
     titleGlyph: FlGlyph? = null,
+    /** Optional custom title content, used when the page title is a control-like pill. */
+    customTitleContent: (@Composable BoxScope.() -> Unit)? = null,
+    /** Fills the back button circle, used by the composer chrome. */
+    filledBackButton: Boolean = false,
 ) {
-    val titleContent: (@Composable BoxScope.() -> Unit)? = titleGlyph?.let { glyph ->
+    val titleContent: (@Composable BoxScope.() -> Unit)? = customTitleContent ?: titleGlyph?.let { glyph ->
         {
             Row(
                 modifier = Modifier.align(Alignment.Center),
@@ -75,5 +79,6 @@ fun ScreenTopBar(
         height = height,
         titleStyle = titleStyle,
         titleContent = titleContent,
+        filledBackButton = filledBackButton,
     )
 }

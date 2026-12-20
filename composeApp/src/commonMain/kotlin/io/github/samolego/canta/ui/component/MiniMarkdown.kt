@@ -74,6 +74,124 @@ import io.github.samolego.canta.generated.resources.mm_reply_prefix
 import io.github.samolego.canta.generated.resources.mm_video
 import org.jetbrains.compose.resources.stringResource
 import io.github.samolego.canta.generated.resources.Res
+import androidx.compose.foundation.text.appendInlineContent
+
+/** Marker used only while rebuilding an AnnotatedString with inline sticker content. */
+private const val MarkdownEmotionMarker = '\uE000'
+
+private data class MarkdownEmotionized(
+    val text: String,
+    val emotions: List<Emotion>,
+    val placeholders: List<String>,
+)
+
+/** Replace sticker tokens without touching code spans, Markdown links, or bare URLs. */
+private fun emotionizeMarkdown(text: String): MarkdownEmotionized {
+    val output = StringBuilder(text.length)
+    val emotions = mutableListOf<Emotion>()
+    val placeholders = mutableListOf<String>()
+    var index = 0
+    while (index < text.length) {
+        val inline = matchInlineAt(text, index, Color.Unspecified)
+        if (inline != null && (inline.url != null || !inline.deep)) {
+            output.append(text, index, inline.end)
+            index = inline.end
+            continue
+        }
+        // A bare URL is one link token. Do not let a sticker-looking bracket inside it
+        // become an inline image or change the URL target.
+        val urlEnd = bareUrlEnd(text, index)
+        if (urlEnd != null) {
+            output.append(text, index, urlEnd)
+            index = urlEnd
+            continue
+        }
+        if (text[index] == '[') {
+            val close = text.indexOf(']', index + 1)
+            if (close > index + 1) {
+                val emotion = emotionOf(text.substring(index + 1, close))
+                if (emotion != null) {
+                    var placeholder: String
+                    var serial = emotions.size
+                    do {
+                        placeholder = "\uE000canta-emotion-$serial\uE001"
+                        serial++
+                    } while (text.contains(placeholder) || output.contains(placeholder))
+                    output.append(placeholder)
+                    placeholders += placeholder
+                    emotions += emotion
+                    index = close + 1
+                    continue
+                }
+            }
+        }
+        output.append(text[index])
+        index++
+    }
+    return MarkdownEmotionized(output.toString(), emotions, placeholders)
+}
+
+/**
+ * 帖子 Markdown 段落中的 `[表情]` token：Markdown 先完整解析，表情再替换为 inline 图片。
+ * 这样粗体、链接、楼层引用等原有排版仍然保留，代码段和 Markdown 链接里的方括号也不会误替换。
+ */
+@Composable
+internal fun MarkdownEmotionText(
+    text: String,
+    style: TextStyle,
+    color: Color,
+    linkColor: Color,
+    onFloorRef: ((Int) -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    maxLines: Int = Int.MAX_VALUE,
+    textAlign: TextAlign = TextAlign.Start,
+    softWrap: Boolean = true,
+) {
+    val prepared = remember(text) { emotionizeMarkdown(text) }
+    if (prepared.emotions.isEmpty()) {
+        Text(
+            text = markdownInline(text, linkColor, onFloorRef),
+            style = style,
+            color = color,
+            maxLines = maxLines,
+            textAlign = textAlign,
+            softWrap = softWrap,
+            modifier = modifier,
+        )
+        return
+    }
+    val stickerSpans = remember(prepared.emotions) { prepared.emotions.map { EmotionSpan.Sticker(it) } }
+    val document = rememberEmotionDocument(stickerSpans)
+    val rendered = remember(prepared, linkColor, onFloorRef) {
+        markdownInline(prepared.text, linkColor, onFloorRef)
+    }
+    val annotated = remember(rendered, prepared.emotions) {
+        buildAnnotatedString {
+            var cursor = 0
+            prepared.placeholders.forEachIndexed { stickerIndex, placeholder ->
+                val markerStart = rendered.text.indexOf(placeholder, cursor)
+                if (markerStart < 0) return@forEachIndexed
+                if (markerStart > cursor) append(rendered.subSequence(cursor, markerStart))
+                appendInlineContent(
+                    EmotionInlineId(stickerIndex),
+                    prepared.emotions[stickerIndex].token,
+                )
+                cursor = markerStart + placeholder.length
+            }
+            if (cursor < rendered.length) append(rendered.subSequence(cursor))
+        }
+    }
+    Text(
+        text = annotated,
+        inlineContent = document.inline,
+        style = style,
+        color = color,
+        maxLines = maxLines,
+        textAlign = textAlign,
+        softWrap = softWrap,
+        modifier = modifier,
+    )
+}
 
 /**
  * 行内标记：`**粗**` `*斜*` `_斜_` `` `代码` `` `~~删除~~` `[文字](链接)`、**裸地址**
@@ -231,13 +349,13 @@ private fun MiniMarkdownContent(
                     )
                 }
             } else when (val block = unit.head) {
-                is MdBlock.Heading -> Text(
-                    text = markdownInline(block.text, linkColor, onFloorRef),
+                is MdBlock.Heading -> MarkdownEmotionText(
+                    text = block.text,
                     style = headingStyle(block.level, baseStyle),
                     color = color,
-                    // 上下外边距**不在这里**：四档上边距（24/20/18/16，与字号同档）和统一的下 8
-                    // 都写在 [blockMargins] 里，由渲染层按折叠语义与上下邻块取 max。这里若再套一份
-                    // `padding(top = 24)`，折叠值外面还会多出 24dp —— 段-标题就成了 48dp。
+                    linkColor = linkColor,
+                    onFloorRef = onFloorRef,
+                    // 上下外边距由 [blockMargins] 统一处理，标题本身不再叠加 padding。
                 )
 
                 // 段落可能夹着行内图片（`看这张 ![截图](url) 效果`），由 [ParagraphContent]
@@ -271,10 +389,12 @@ private fun MiniMarkdownContent(
                                 textAlign = TextAlign.End,
                                 modifier = Modifier.width(textEm * 2f),
                             )
-                            Text(
-                                text = markdownInline(item, linkColor, onFloorRef),
+                            MarkdownEmotionText(
+                                text = item,
                                 style = baseStyle,
                                 color = color,
+                                linkColor = linkColor,
+                                onFloorRef = onFloorRef,
                                 modifier = Modifier.weight(1f),
                             )
                         }
@@ -296,10 +416,12 @@ private fun MiniMarkdownContent(
                                 textAlign = TextAlign.End,
                                 modifier = Modifier.width(textEm * 2f),
                             )
-                            Text(
-                                text = markdownInline(item.text, linkColor, onFloorRef),
+                            MarkdownEmotionText(
+                                text = item.text,
                                 style = baseStyle,
                                 color = color,
+                                linkColor = linkColor,
+                                onFloorRef = onFloorRef,
                                 modifier = Modifier.weight(1f),
                             )
                         }
@@ -321,10 +443,12 @@ private fun MiniMarkdownContent(
                             quoteDepth = quoteDepth,
                         )
                     } else {
-                        Text(
-                            text = markdownInline(block.text, linkColor, onFloorRef),
+                        MarkdownEmotionText(
+                            text = block.text,
                             style = baseStyle,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            linkColor = linkColor,
+                            onFloorRef = onFloorRef,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .background(
@@ -903,22 +1027,24 @@ private fun ParagraphContent(
     val pieces = remember(text) { splitInlineImages(text) }
     val single = pieces.singleOrNull()
     if (single is ParagraphPiece.Plain) {
-        Text(
-            text = markdownInline(single.text, linkColor, onFloorRef),
+        MarkdownEmotionText(
+            text = single.text,
             style = baseStyle,
             color = color,
-            softWrap = true,
+            linkColor = linkColor,
+            onFloorRef = onFloorRef,
         )
         return
     }
     Column {
         pieces.forEach { piece ->
             when (piece) {
-                is ParagraphPiece.Plain -> Text(
-                    text = markdownInline(piece.text, linkColor, onFloorRef),
+                is ParagraphPiece.Plain -> MarkdownEmotionText(
+                    text = piece.text,
                     style = baseStyle,
                     color = color,
-                    softWrap = true,
+                    linkColor = linkColor,
+                    onFloorRef = onFloorRef,
                 )
                 // 上下留白与整行图片那条对齐（8dp，见 `MiniMarkdownContent` 里图片分组那段：
                 // 参考 `image_grid_builder.dart:53-54` 的 `vertical: 8`）：段内的图不会把上下两行字挤在一起。
@@ -1690,8 +1816,13 @@ private fun MdTable(
                 if (text.isEmpty()) {
                     0
                 } else {
+                    val widthText = emotionizeMarkdown(text).let { prepared ->
+                        prepared.placeholders.fold(prepared.text) { current, placeholder ->
+                            current.replace(placeholder, "□")
+                        }
+                    }
                     measurer.measure(
-                        text = markdownInline(text, linkColor),
+                        text = markdownInline(widthText, linkColor),
                         style = if (entry.second) headerStyle else tableStyle,
                         overflow = TextOverflow.Clip,
                         softWrap = false,
@@ -1781,11 +1912,14 @@ private fun TableRow(
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         cells.forEachIndexed { column, text ->
-            Text(
-                text = markdownInline(text, linkColor, onFloorRef),
+            MarkdownEmotionText(
+                text = text,
                 style = style,
                 color = color,
+                linkColor = linkColor,
+                onFloorRef = onFloorRef,
                 textAlign = (alignments.getOrNull(column) ?: TableAlign.Start).toTextAlign(),
+                softWrap = false,
                 modifier = Modifier
                     .width(widths[column])
                     .then(

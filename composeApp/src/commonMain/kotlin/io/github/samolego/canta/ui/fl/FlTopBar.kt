@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -75,6 +76,8 @@ fun FlTopBar(
      * FlClash's 17sp bold or the 24sp root-page title.
      */
     titleStyle: TextStyle? = null,
+    /** Fills the back button circle for composer-style chrome. */
+    filledBackButton: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     Column(
@@ -98,12 +101,12 @@ fun FlTopBar(
                     contentDescription = "返回",
                     onClick = onBack,
                     iconSize = 22.dp,
-                    filled = false,
+                    filled = filledBackButton,
                 )
                 Spacer(Modifier.width(4.dp))
             }
             Box(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).clipToBounds(),
                 contentAlignment = Alignment.CenterStart,
             ) {
                 if (titleContent != null) {
