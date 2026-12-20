@@ -180,6 +180,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
@@ -2953,6 +2954,7 @@ internal fun PostsScreen(
                                 .align(Alignment.CenterStart)
                                 .clip(RoundedCornerShape(24.dp))
                                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                .widthIn(max = 190.dp)
                                 .padding(start = 16.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -2961,6 +2963,8 @@ internal fun PostsScreen(
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Icon(
@@ -2981,7 +2985,19 @@ internal fun PostsScreen(
                         //
                         // 本仓**没有**富文本模式，所以 fluxdo 那另一颗 rich↔source
                         // （`ComposerModeButton`）不做：做了也只有一颗死键。
-                        ComposerPreviewButton(previewing = previewing) { previewing = !previewing }
+                        ComposerPreviewButton(previewing = previewing) {
+                            if (previewing) {
+                                onPreviewingChange(false)
+                                if (bodyFocused) {
+                                    bodyFocusRequester.requestFocus()
+                                    keyboardController?.show()
+                                }
+                            } else {
+                                focusManager.clearFocus(force = true)
+                                keyboardController?.hide()
+                                onPreviewingChange(true)
+                            }
+                        }
                         ComposerDraftMenuButton(savedAt = savedAt)
                         // 圆形纸飞机发送（fluxdo 的 ComposerSubmitButton：40dp 正圆，图标 21dp）。
                         PublishCircleButton(
@@ -3180,15 +3196,6 @@ internal fun PostsScreen(
 
             composing -> PostEditorPane(
                 title = title,
-                bodyMinWarning = stringResource(
-                    Res.string.posts_editor_body_min_count,
-                    "${body.text.trim().length} / ${POST_BODY_MIN + 1}",
-                ),
-                titleMinWarning = stringResource(
-                    Res.string.posts_editor_title_count_min,
-                    title.trim().length,
-                    POST_TITLE_MIN,
-                ),
                 titleMinimumMet = title.trim().length >= POST_TITLE_MIN,
                 bodyMinimumMet = body.text.trim().length > POST_BODY_MIN,
                 onPickPostImage = pickPostImage,
@@ -3198,6 +3205,9 @@ internal fun PostsScreen(
                 tagInput = tagInput,
                 error = editorError,
                 previewing = previewing,
+                bodyCountLabel = "${body.text.trim().length} / ${POST_BODY_MIN + 1}",
+                titleCountLabel = "${title.trim().length} / $POST_TITLE_MIN",
+                onPreviewingChange = { next -> previewing = next },
                 onTitleChange = {
                     editorError = null
                     title = it.take(POST_TITLE_LIMIT)
@@ -6060,15 +6070,10 @@ private fun ThreadHeader(
                     Icon(Icons.Rounded.Lock, null, Modifier.size(20.dp), tint = scheme.outline)
                     Spacer(modifier = Modifier.width(8.dp))
                 }
-                Text(
+                MarkdownEmotionText(
                     text = post.title.ifBlank { stringResource(Res.string.posts_untitled) },
-                    // **必须显式给字号**：本仓的 `headlineSmall` 被 FlTypography 映射到
-                    // `FlText.headline`（17sp/22，那是 FlClash 二级页标题的档），
-                    // 直接写 `typography.headlineSmall` 点进帖子标题反倒比列表卡片还小一截。
-                    //
-                    // 数值照 `topic_detail_header.dart:103-107`：`titleLarge` + `w600` +
-                    // `height: 1.4` + `letterSpacing: 0.2`。M3 的 `titleLarge` 是 **22sp**，
-                    // 1.4 倍行高 = 30.8 ≈ 31sp。上一版写 24sp / Bold(700)，比参考大两号、重一档。
+                    // **必须显式给字号**：本仓 `headlineSmall` 映射到 17sp；帖子标题按参考的
+                    // `titleLarge` + w600 + 1.4 行高 + 0.2 字距。
                     style = MaterialTheme.typography.titleLarge.copy(
                         fontSize = 22.sp,
                         lineHeight = 31.sp,
@@ -10058,7 +10063,7 @@ private fun ComposerPreviewButton(previewing: Boolean, onClick: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = if (previewing) Icons.Rounded.Edit else Icons.Rounded.Visibility,
+            imageVector = if (previewing) Icons.Rounded.Edit else Icons.Rounded.MenuBook,
             contentDescription = label,
             modifier = Modifier.size(21.dp),
             // 预览中染 primary：一眼看得出"现在看到的是渲染后的样子"，
@@ -10189,8 +10194,8 @@ private fun PublishCircleButton(busy: Boolean, enabled: Boolean, onClick: () -> 
 @Composable
 private fun PostEditorPane(
     title: String,
-    bodyMinWarning: String,
-    titleMinWarning: String,
+    bodyCountLabel: String,
+    titleCountLabel: String,
     titleMinimumMet: Boolean,
     bodyMinimumMet: Boolean,
     onPickPostImage: () -> Unit,
@@ -10201,6 +10206,7 @@ private fun PostEditorPane(
     tagInput: String,
     error: String?,
     previewing: Boolean,
+    onPreviewingChange: (Boolean) -> Unit,
     onTitleChange: (String) -> Unit,
     onBodyChange: (TextFieldValue) -> Unit,
     onCategoryChange: (String) -> Unit,
@@ -10233,6 +10239,18 @@ private fun PostEditorPane(
     var tagSheetOpen by remember { mutableStateOf(false) }
     var emojiPanelOpen by remember { mutableStateOf(false) }
     var bodyFocused by remember { mutableStateOf(false) }
+    BackHandler(enabled = emojiPanelOpen || composerWorkbenchState.isExpanded) {
+        when {
+            emojiPanelOpen -> {
+                emojiPanelOpen = false
+                if (bodyFocused) {
+                    bodyFocusRequester.requestFocus()
+                    keyboardController?.show()
+                }
+            }
+            else -> composerWorkbenchState.close()
+        }
+    }
     LaunchedEffect(composerWorkbenchState.isExpanded) {
         if (composerWorkbenchState.isExpanded) {
             keyboardController?.hide()
@@ -10317,8 +10335,10 @@ private fun PostEditorPane(
                         Column(
                             modifier = Modifier.fillMaxSize()
                                 .padding(
-                                    bottom = with(LocalDensity.current) { composerWorkbenchState.footerHeightPx.toDp() } +
-                                        (if (emojiPanelOpen) 336.dp else 46.dp),
+                                    bottom = with(LocalDensity.current) {
+                                        composerWorkbenchState.footerHeightPx.toDp() +
+                                            if (emojiPanelOpen) 336.dp else 48.dp
+                                    },
                                 )
                                 .padding(horizontal = 16.dp),
                         ) {
@@ -10346,17 +10366,15 @@ private fun PostEditorPane(
                                     singleLine = false,
                                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                                 )
-                                if (!titleMinimumMet) {
-                                    Text(
-                                        text = titleMinWarning,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = scheme.error,
-                                        fontWeight = FontWeight.SemiBold,
-                                        modifier = Modifier.align(Alignment.BottomEnd),
-                                        textAlign = TextAlign.End,
-                                        maxLines = 1,
-                                    )
-                                }
+                                Text(
+                                    text = titleCountLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (titleMinimumMet) scheme.onSurfaceVariant else scheme.error,
+                                    fontWeight = if (titleMinimumMet) FontWeight.Normal else FontWeight.SemiBold,
+                                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 4.dp),
+                                    textAlign = TextAlign.End,
+                                    maxLines = 1,
+                                )
                             }
                             Spacer(modifier = Modifier.height(12.dp))
                             if (previewing) {
@@ -10395,21 +10413,27 @@ private fun PostEditorPane(
                                         onValueChange = { typed ->
                                             // 只在光标原本位于正文末尾、且确实少了一个字符时接管退格。
                                             // 中间选区删除不能被误判成退格，否则会把光标重置到正文末尾。
-                                            val deletedFromEnd = body.selection.collapsed &&
-                                                body.selection.end == body.text.length &&
-                                                typed.text == body.text.dropLast(1)
-                                            val next = if (deletedFromEnd) {
-                                                deleteEmotionAware(body.text)
+                                            val deletedOne = body.selection.collapsed &&
+                                                body.selection.start > 0 &&
+                                                typed.text.length == body.text.length - 1 &&
+                                                typed.text == body.text.removeRange(
+                                                    body.selection.start - 1,
+                                                    body.selection.start,
+                                                )
+                                            val deletion = if (deletedOne) {
+                                                deleteEmotionBefore(body.text, body.selection.start)
                                             } else {
-                                                typed.text
+                                                typed.text to typed.selection.start
                                             }
-                                            if (next == typed.text) onBodyChange(typed) else onBodyChange(
-                                                TextFieldValue(next, TextRange(next.length)),
+                                            if (deletion.first == typed.text) onBodyChange(typed) else onBodyChange(
+                                                TextFieldValue(deletion.first, TextRange(deletion.second)),
                                             )
                                         },
                                         modifier = Modifier.fillMaxWidth().fillMaxHeight()
                                             .focusRequester(bodyFocusRequester)
-                                            .onFocusChanged { bodyFocused = it.isFocused }
+                                            .onFocusChanged {
+                                                bodyFocused = it.isFocused
+                                            }
                                             .drawBehind {
                                                 val layout = bodyLayout ?: return@drawBehind
                                                 display.cells.forEachIndexed { index, cell ->
@@ -10446,16 +10470,14 @@ private fun PostEditorPane(
                                             }
                                         },
                                     )
-                                    if (!bodyMinimumMet) {
-                                        Text(
-                                            text = bodyMinWarning,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = scheme.error,
-                                            fontWeight = FontWeight.SemiBold,
-                                            textAlign = TextAlign.End,
-                                            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 8.dp),
-                                        )
-                                    }
+                                    Text(
+                                        text = bodyCountLabel,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (bodyMinimumMet) scheme.onSurfaceVariant else scheme.error,
+                                        fontWeight = if (bodyMinimumMet) FontWeight.Normal else FontWeight.SemiBold,
+                                        textAlign = TextAlign.End,
+                                        modifier = Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 8.dp),
+                                    )
                                 }
                             }
                         }
@@ -11946,16 +11968,19 @@ private fun remapTextRange(anchor: String, current: String, range: TextRange): T
 }
 
 /** 删除光标前的一整颗表情；普通字符按一个 UTF-16 code unit 删除。 */
-private fun deleteEmotionAware(text: String): String {
-    if (text.isEmpty()) return text
-    val close = text.lastIndex
-    if (text[close] == ']') {
-        val open = text.lastIndexOf('[', close)
-        if (open >= 0 && emotionOf(text.substring(open + 1, close)) != null) {
-            return text.removeRange(open, close + 1)
+private fun deleteEmotionAware(text: String): String = deleteEmotionBefore(text, text.length).first
+
+/** Remove the character before [caret], or the complete sticker token when caret touches one. */
+private fun deleteEmotionBefore(text: String, caret: Int): Pair<String, Int> {
+    val at = caret.coerceIn(0, text.length)
+    if (at <= 0) return text to 0
+    if (text[at - 1] == ']') {
+        val open = text.lastIndexOf('[', at - 1)
+        if (open >= 0 && emotionOf(text.substring(open + 1, at - 1)) != null) {
+            return text.removeRange(open, at) to open
         }
     }
-    return text.dropLast(1)
+    return text.removeRange(at - 1, at) to at - 1
 }
 
 /**
