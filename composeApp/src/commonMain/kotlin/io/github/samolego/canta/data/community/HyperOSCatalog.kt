@@ -54,12 +54,9 @@ internal fun hyperOSHubDeviceSlug(device: HyperOSDevice): String {
 internal fun isHyperOSMainlandRelease(region: String, version: String): Boolean =
     region.trim().equals("cn", ignoreCase = true) || version.trim().endsWith("CNXM", ignoreCase = true)
 
-/** China-mainland retail devices only; global-only rows are intentionally hidden. */
+/** Keep every retail model that has a China-mainland row; overseas variants do not disqualify it. */
 internal fun isHyperOSMainlandDevice(device: HyperOSDevice): Boolean =
     device.regions.any { it.trim().equals("cn", ignoreCase = true) } &&
-        device.regions.none { region ->
-            region.trim().lowercase() in setOf("global", "eea", "in", "id", "ru", "tr", "tw", "jp", "kr", "mx", "lm")
-        } &&
         device.supports.any {
             it.trim().startsWith("OS", ignoreCase = true) || it.trim().startsWith("HyperOS", ignoreCase = true)
         }

@@ -21,13 +21,13 @@ class HyperOSCatalogUiLogicTest {
     }
 
     @Test
-    fun mainlandDeviceFilterExcludesGlobalOnlyAndMultiRegionRows() {
+    fun mainlandDeviceFilterKeepsCnRowsEvenWhenADeviceAlsoHasOverseasVariants() {
         val mainland = device("小米 18", regions = listOf("cn"))
         val globalOnly = device("Xiaomi 18", regions = listOf("global", "eea"))
         val shared = device("REDMI K80", regions = listOf("cn", "global"))
         assertEquals(true, io.github.samolego.canta.data.community.isHyperOSMainlandDevice(mainland))
         assertEquals(false, io.github.samolego.canta.data.community.isHyperOSMainlandDevice(globalOnly))
-        assertEquals(false, io.github.samolego.canta.data.community.isHyperOSMainlandDevice(shared))
+        assertEquals(true, io.github.samolego.canta.data.community.isHyperOSMainlandDevice(shared))
     }
 
     @Test
