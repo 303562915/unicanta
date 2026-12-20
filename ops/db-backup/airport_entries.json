@@ -184,7 +184,7 @@
   "url": "https://immtele.com/"
  },
  {
-  "agrees": 0,
+  "agrees": 1,
   "approved": false,
   "author": "bohn-RY",
   "author_id": "26688",
@@ -194,8 +194,8 @@
   "id": 1797689539551019,
   "kind": "airport",
   "name": "追云加速",
-  "rating_count": 0,
-  "stars": null,
+  "rating_count": 1,
+  "stars": 4,
   "summary": "感觉还可以，价格稍高",
   "url": "https://click.bzdqsmmzhnszhd520.top:456/#/register?code=cwT67tfK"
  },

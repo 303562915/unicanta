@@ -84,16 +84,22 @@
   "votes": 2
  },
  {
+  "choice": "unknown",
+  "dimension": "impact",
+  "pkg": "com.android.browser",
+  "votes": 1
+ },
+ {
   "choice": "Recommended",
   "dimension": "level",
   "pkg": "com.android.browser",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.android.browser",
-  "votes": 2
+  "votes": 3
  },
  {
   "choice": "Recommended",
@@ -1026,6 +1032,24 @@
   "votes": 2
  },
  {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.miui.carlink",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.miui.carlink",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.miui.carlink",
+  "votes": 1
+ },
+ {
   "choice": "unknown",
   "dimension": "impact",
   "pkg": "com.miui.cleanmaster",
@@ -1251,19 +1275,19 @@
   "choice": "unknown",
   "dimension": "impact",
   "pkg": "com.miui.systemAdSolution",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Recommended",
   "dimension": "level",
   "pkg": "com.miui.systemAdSolution",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.miui.systemAdSolution",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "bootloop",
@@ -1754,6 +1778,24 @@
  {
   "choice": "breaks",
   "dimension": "impact",
+  "pkg": "com.xiaomi.aiasst.service",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.xiaomi.aiasst.service",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.xiaomi.aiasst.service",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
   "pkg": "com.xiaomi.aireco",
   "votes": 1
  },
@@ -1786,6 +1828,12 @@
   "dimension": "level",
   "pkg": "com.xiaomi.bluetooth",
   "votes": 2
+ },
+ {
+  "choice": "unknown",
+  "dimension": "level",
+  "pkg": "com.xiaomi.bluetooth",
+  "votes": 1
  },
  {
   "choice": "yes",

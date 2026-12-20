@@ -1167,8 +1167,8 @@
   "name": "高能户外模式",
   "notes": "除了送外卖没啥用",
   "pkg": "com.oplus.riderMode",
-  "published": false,
-  "published_at": null,
+  "published": true,
+  "published_at": "2026-12-20T05:13:48.306324Z",
   "removal": "Recommended",
   "updated_at": "2026-12-20T01:29:42.343000Z"
  },
@@ -1184,10 +1184,10 @@
   "name": "意图执行框架",
   "notes": "AI控制手机。 如:清理内存， 缓存，打开某个APP等。",
   "pkg": "com.oplus.matrix",
-  "published": false,
-  "published_at": null,
+  "published": true,
+  "published_at": "2026-12-20T05:13:48.306324Z",
   "removal": "Recommended",
-  "updated_at": "2026-12-20T03:56:19.360000Z"
+  "updated_at": "2026-12-20T05:13:48.306324Z"
  },
  {
   "agrees": 1,
