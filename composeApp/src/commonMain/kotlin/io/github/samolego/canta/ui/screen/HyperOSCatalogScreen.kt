@@ -825,7 +825,6 @@ private fun ReleaseList(releases: List<HyperOSRelease>, loading: Boolean, reposi
                     group.releases.forEachIndexed { index, release ->
                         ReleaseRow(
                             release = release,
-                            repository = repository,
                             isNew = release.id == newestReleaseId,
                             divider = index != group.releases.lastIndex,
                             onOpenDetail = onOpenDetail,
@@ -851,7 +850,6 @@ internal fun releaseStatusLabel(release: HyperOSRelease): String = when {
 @Composable
 private fun ReleaseRow(
     release: HyperOSRelease,
-    repository: PlanRepository,
     isNew: Boolean,
     divider: Boolean,
     onOpenDetail: (HyperOSRelease) -> Unit,
@@ -877,50 +875,41 @@ private fun ReleaseRow(
         else -> release.branchName.ifBlank { releaseTypeLabel(release.releaseType) }
     }
     Row(
-        Modifier.fillMaxWidth().clickable { onOpenDetail(release) }.padding(horizontal = 13.dp, vertical = 11.dp),
+        Modifier.fillMaxWidth().clickable { onOpenDetail(release) }.padding(horizontal = 13.dp, vertical = 7.dp),
         verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        // Firmware rows use a compact device preview on the left, matching the original four-line card.
-        val previewDevice = devices.firstOrNull()?.let { device ->
-            HyperOSDevice(device.codename, device.deviceName, "", "", supports = listOf("OS"), regions = listOf("cn"))
-        }
-        if (previewDevice != null) {
-            DeviceArtwork(previewDevice, repository, 42.dp, 52.dp)
-        } else {
-            Icon(Icons.Default.PhoneAndroid, null, tint = catalogMuted(), modifier = Modifier.size(42.dp).padding(top = 4.dp))
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     status,
                     Modifier.clip(RoundedCornerShape(5.dp)).background(statusColor.copy(alpha = .13f)).padding(horizontal = 7.dp, vertical = 3.dp),
                     color = statusColor,
-                    fontSize = 10.sp,
+                    fontSize = 10.sp, lineHeight = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
-                Text(release.updateVersion, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = catalogText(), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (isNew) Text("new", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE76B72), fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
+                Text(release.updateVersion, fontSize = 15.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold, color = catalogText(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (isNew) Text("new", fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE76B72), fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
             }
             Text(
                 buildString {
                     append(deviceText.ifBlank { release.title })
                     if (codenameText.isNotBlank()) append("  ($codenameText)")
                 },
-                fontSize = 12.sp,
+                fontSize = 12.sp, lineHeight = 14.sp,
                 color = catalogMuted(),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(Icons.Default.NotificationsNone, null, tint = catalogMuted(), modifier = Modifier.size(15.dp))
-                Text(dayText, fontSize = 11.sp, color = catalogMuted(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(dayText, fontSize = 11.sp, lineHeight = 13.sp, color = catalogMuted(), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("♧", fontSize = 12.sp, color = catalogMuted())
+                Text("♧", fontSize = 12.sp, lineHeight = 14.sp, color = catalogMuted())
                 Text(
                     if (release.releaseDate.isBlank()) "来源日期未知" else "来源日期 ${release.releaseDate}",
-                    fontSize = 10.sp,
+                    fontSize = 10.sp, lineHeight = 12.sp,
                     color = catalogMuted(),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
