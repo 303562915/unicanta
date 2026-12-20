@@ -149,10 +149,10 @@
       "name": "unicanta",
       "package": "io.github.a303562915.unicanta",
       "repo": "303562915/unicanta",
-      "sha256": "33375d2a2126151b852c2ef2aacc1e99444d6a52e4e1148d2bf9bf682e58c5c5",
-      "size": 22958536,
-      "source": "https://github.com/303562915/unicanta/releases/download/v4.3.53/androidApp-release.apk",
-      "tag": "v4.3.53",
+      "sha256": "e54475c30c518cd65cac138a91d8be38ab62039df3a48dacee2274c7d4dce097",
+      "size": 23095463,
+      "source": "https://github.com/303562915/unicanta/releases/download/v4.3.54/androidApp-release.apk",
+      "tag": "v4.3.54",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/303562915__unicanta/latest.apk"
     },
     {
@@ -435,10 +435,10 @@
       "name": "Shizuku-Next",
       "package": "moe.shizuku.privileged.api",
       "repo": "rushiranpise/Shizuku-Next",
-      "sha256": "6f1d61bbf6db91e48edc69220c6d2b877a92d4c8efb08f3dc8ef5242c769336b",
-      "size": 7682750,
-      "source": "https://github.com/rushiranpise/Shizuku-Next/releases/download/v14.0.46-next/shizuku-next.apk",
-      "tag": "v14.0.46-next",
+      "sha256": "4430a6ec863222243968698d2c4b33e92d607e40f2e94ab4e34e2f8bf6ce7196",
+      "size": 7770026,
+      "source": "https://github.com/rushiranpise/Shizuku-Next/releases/download/v14.0.47-next/shizuku-next.apk",
+      "tag": "v14.0.47-next",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/rushiranpise__Shizuku-Next/latest.apk"
     },
     {
@@ -486,14 +486,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/elhizazi1__ShizuCoreFetch/latest.apk"
     },
     {
-      "asset": "ObtainX-v2.36.0-arm64-v8a.apk",
+      "asset": "ObtainX-v2.37.0-arm64-v8a.apk",
       "name": "ObtainX",
       "package": "dev.bikram.obtainx",
       "repo": "bikram-agarwal/ObtainX",
-      "sha256": "96b1d85f3582ebee9c430bdc0ce647a8ced5df128e9d8b43a507f37e3f9145ed",
-      "size": 27264381,
-      "source": "https://github.com/bikram-agarwal/ObtainX/releases/download/v2.36.0/ObtainX-v2.36.0-arm64-v8a.apk",
-      "tag": "v2.36.0",
+      "sha256": "b8c9c87e985e4f4b67140cc094f67ae74c483f204540e79910dd432d2baf649f",
+      "size": 27312942,
+      "source": "https://github.com/bikram-agarwal/ObtainX/releases/download/v2.37.0/ObtainX-v2.37.0-arm64-v8a.apk",
+      "tag": "v2.37.0",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/bikram-agarwal__ObtainX/latest.apk"
     },
     {
@@ -563,13 +563,13 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/NLick47__hakimi/latest.apk"
     },
     {
-      "asset": "v3ray_2.4.4.477_arm64-v8a.apk",
+      "asset": "v3ray_2.4.4.481_arm64-v8a.apk",
       "name": "v3ray",
       "package": "com.v2ray.ang",
       "repo": "303562915/v3ray",
-      "sha256": "460c79e4030eb482c793f24e5ff3cadfdeef598530316e517b558aba3e125fd0",
-      "size": 25919195,
-      "source": "https://github.com/303562915/v3ray/releases/download/dev/v3ray_2.4.4.477_arm64-v8a.apk",
+      "sha256": "baf08487a4ba86d2ac0b9b605da315bcc49b776362a55d1f182054578aa19389",
+      "size": 26242585,
+      "source": "https://github.com/303562915/v3ray/releases/download/dev/v3ray_2.4.4.481_arm64-v8a.apk",
       "tag": "dev",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/303562915__v3ray/latest.apk"
     },
@@ -604,5 +604,5 @@
       "repo": "PeterCxy/Shelter"
     }
   ],
-  "updated_at": "2026-12-19T21:22:47Z"
+  "updated_at": "2026-12-20T05:03:49Z"
 }
