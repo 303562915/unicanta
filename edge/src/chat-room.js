@@ -123,7 +123,13 @@ export class ChatRoom {
         return;
       }
 
-      const response = await fetch(`${base}/chat/completions`, {
+      // Vault 里 `llm_base_url` 存的是**完整地址**（`https://…/v1/chat/completions`），
+      // 原文 `net.http_post(url := base_text)` 直接用它。这里两种写法都认：带全路径就用原样，
+      // 只给到 `/v1` 这种前缀才补 `/chat/completions`。之前无条件拼了一次，拼出
+      // `…/chat/completions/chat/completions`，模型那一趟直接 404。
+      const endpoint = /\/chat\/completions$/i.test(base) ? base : `${base}/chat/completions`;
+
+      const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
         body: JSON.stringify({
