@@ -86,12 +86,12 @@ jobs:
             # 开发版：每次推送都发一版，最近这几条提交就是这次改的东西。
             RANGE="HEAD"
           fi
-          LIST=$(git log --no-merges -n 12 --pretty=format:'%s' ${RANGE:-HEAD} 2>/dev/null \
+          LIST=$(git log --no-merges --invert-grep --grep='^chore(db-backup):' -n 12 --pretty=format:'%s' ${RANGE:-HEAD} 2>/dev/null \
                  | grep -vE '^(chore\(release\)|chore: 发版|Revert "|fix\(ci\)|docs\(agents\)|Merge )' \
                  | head -n 6 || true)
           if [ -z "$LIST" ]; then
             # 过滤完什么都不剩（整段都是发版/CI 提交）：退回未过滤的那几条，空着比不准确更糟。
-            LIST=$(git log --no-merges -n 6 --pretty=format:'%s' ${RANGE:-HEAD} 2>/dev/null \
+            LIST=$(git log --no-merges --invert-grep --grep='^chore(db-backup):' -n 6 --pretty=format:'%s' ${RANGE:-HEAD} 2>/dev/null \
                    | grep -vE '^(chore\(release\)|chore: 发版|Merge )' || true)
           fi
           if [ -z "$LIST" ]; then

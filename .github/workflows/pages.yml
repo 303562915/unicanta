@@ -165,7 +165,8 @@ jobs:
               keep = []
               for line in (text or '').splitlines():
                   s = line.strip()
-                  if not s or s.startswith(BOILER) or re.fullmatch(r'Canta \d+(\.\d+)*', s):
+                  if (not s or s.startswith(BOILER) or re.fullmatch(r'Canta \d+(\.\d+)*', s)
+                          or re.match(r'(?:-\s+)?chore\(db-backup\):', s)):
                       continue
                   keep.append(line.rstrip())
               return '\n'.join(keep).strip()

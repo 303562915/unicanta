@@ -426,7 +426,7 @@ private const val HISTORY_VERSIONS = 4
 private const val HISTORY_NOTES_PER_VERSION = 6
 
 /** 说明里不带信息量的行：发版提交、回滚、CI 修补，读了等于没读。 */
-private val NOISE_NOTES = listOf("chore(release)", "chore: 发版", "Revert ", "fix(ci)", "docs(agents)", "docs: ")
+private val NOISE_NOTES = listOf("chore(db-backup)", "chore(release)", "chore: 发版", "Revert ", "fix(ci)", "docs(agents)", "docs: ")
 
 /** 一条要点最多这么长，超出截断：commit 标题里的括号说明经常比正文还长。 */
 private const val NOTE_MAX_CHARS = 88

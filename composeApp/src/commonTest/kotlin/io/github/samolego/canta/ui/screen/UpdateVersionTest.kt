@@ -2,10 +2,34 @@ package io.github.samolego.canta.ui.screen
 
 import io.github.samolego.canta.BuildInfo
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class UpdateVersionTest {
+
+    @Test
+    fun updateNotesHideCommunitySnapshotsBeforeApplyingLimit() {
+        val notes = """
+            - chore(db-backup): 社区内容快照 plans=550 (abc1234)
+            - fix(airport): 修复机场列表刷新 (def5678)
+            - chore(db-backup): 社区内容快照 comments=1341 (abc2345)
+            - feat(plans): 增加方案分享 (def6789)
+        """.trimIndent()
+
+        assertEquals(
+            listOf("fix(airport): 修复机场列表刷新 (def5678)", "feat(plans): 增加方案分享 (def6789)"),
+            pickUpdateNotes(notes, max = 2),
+        )
+    }
+
+    @Test
+    fun snapshotOnlyUpdateNotesAreEmpty() {
+        assertEquals(
+            emptyList(),
+            pickUpdateNotes("- chore(db-backup): 社区内容快照 plans=550 (abc1234)"),
+        )
+    }
 
     @Test
     fun newerPatchIsAnUpdate() {

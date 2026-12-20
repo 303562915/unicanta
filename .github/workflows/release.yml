@@ -98,7 +98,8 @@ jobs:
             echo "Canta $VERSION_NAME"
             echo ""
             echo "更新内容："
-            git log --no-merges --pretty='- %s (%h)' $RANGE | head -n 100
+            # 自动社区快照不属于应用更新；先过滤，再取最近 100 条。
+            git log --no-merges --invert-grep --grep='^chore(db-backup):' -n 100 --pretty='- %s (%h)' $RANGE
             echo ""
             echo "下载页：https://303562915.github.io/unicanta/"
             echo "包名：io.github.a303562915.unicanta"
