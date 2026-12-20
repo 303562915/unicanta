@@ -140,7 +140,7 @@ internal fun MarkdownEmotionText(
     text: String,
     style: TextStyle,
     color: Color,
-    linkColor: Color,
+    linkColor: Color = MaterialTheme.colorScheme.primary,
     onFloorRef: ((Int) -> Unit)? = null,
     modifier: Modifier = Modifier,
     maxLines: Int = Int.MAX_VALUE,
