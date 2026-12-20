@@ -254,7 +254,7 @@ fun HyperOSCatalogScreen(
                         }
                         1 -> ReleaseTimeline(releases, devices, loading && releases.isEmpty()) { selectedSchedule = it }
                         2 -> HyperOSCommunity(postStore, false, onOpenPost)
-                        else -> AnnouncementList(announcements, repository) { selectedRelease = it }
+                        else -> AnnouncementList(announcements, repository, devices) { selectedRelease = it }
                     }
                 }
                 destination == 2 -> DeviceCatalog(
@@ -655,7 +655,7 @@ private fun ReleaseList(releases: List<HyperOSRelease>, loading: Boolean, reposi
                         ReleaseRow(
                             release = release,
                             repository = repository,
-                            isNew = release.updateVersion == newestVersion,
+                            isNew = release.id == newestReleaseId,
                             divider = index != group.releases.lastIndex,
                             onOpenDetail = onOpenDetail,
                         )
@@ -797,7 +797,7 @@ private fun ReleaseTimeline(releases: List<HyperOSRelease>, devices: List<HyperO
 }
 
 @Composable
-private fun AnnouncementList(announcements: List<HyperOSRelease>, repository: PlanRepository, onOpen: (HyperOSRelease) -> Unit) {
+private fun AnnouncementList(announcements: List<HyperOSRelease>, repository: PlanRepository, devices: List<HyperOSDevice>, onOpen: (HyperOSRelease) -> Unit) {
     var filter by remember { mutableStateOf("发版公告") }
     val uri = LocalUriHandler.current
     FilterRow(listOf("发版公告", "小米公告", "玩转澎湃", "公众号文章"), filter) { filter = it }
