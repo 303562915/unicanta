@@ -1044,7 +1044,7 @@
   "url": "https://ninjanavigation.com/"
  },
  {
-  "agrees": 0,
+  "agrees": 1,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -1057,12 +1057,12 @@
    "speed": "",
    "traffic": "150GB/月"
   },
-  "disagrees": 1,
+  "disagrees": 2,
   "id": 54,
   "kind": "airport",
   "name": "星链机场",
-  "rating_count": 0,
-  "stars": null,
+  "rating_count": 1,
+  "stars": 5,
   "summary": "",
   "url": "https://web.xn--mes995ajya725k.com/"
  },
@@ -1504,7 +1504,7 @@
   "url": "https://yes.xn--mesv7f5toqlp.xyz/register?code=n58tl0Q8"
  },
  {
-  "agrees": 35,
+  "agrees": 37,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -1609,7 +1609,7 @@
    "speed": "1Gbps",
    "traffic": "100GB/月"
   },
-  "disagrees": 4,
+  "disagrees": 5,
   "id": 83,
   "kind": "airport",
   "name": "良心云",
@@ -1688,7 +1688,7 @@
   "url": "https://xnyun.wiki/"
  },
  {
-  "agrees": 14,
+  "agrees": 15,
   "approved": true,
   "author": "运营方",
   "author_id": "10003",
@@ -1751,7 +1751,7 @@
   "id": 89,
   "kind": "airport",
   "name": "特朗普云",
-  "rating_count": 1,
+  "rating_count": 2,
   "stars": 3,
   "summary": "",
   "url": "https://4uhlhl.alinode.top/index.php/"
@@ -1803,7 +1803,7 @@
   "url": "https://goflybit.com/"
  },
  {
-  "agrees": 15,
+  "agrees": 16,
   "approved": true,
   "author": "运营方",
   "author_id": "10003",
