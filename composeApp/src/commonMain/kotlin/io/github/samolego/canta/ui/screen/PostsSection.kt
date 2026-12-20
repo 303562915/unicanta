@@ -2986,19 +2986,7 @@ internal fun PostsScreen(
                         //
                         // 本仓**没有**富文本模式，所以 fluxdo 那另一颗 rich↔source
                         // （`ComposerModeButton`）不做：做了也只有一颗死键。
-                        ComposerPreviewButton(previewing = previewing) {
-                            if (previewing) {
-                                onPreviewingChange(false)
-                                if (bodyFocused) {
-                                    bodyFocusRequester.requestFocus()
-                                    keyboardController?.show()
-                                }
-                            } else {
-                                focusManager.clearFocus(force = true)
-                                keyboardController?.hide()
-                                onPreviewingChange(true)
-                            }
-                        }
+                        ComposerPreviewButton(previewing = previewing) { previewing = !previewing }
                         ComposerDraftMenuButton(savedAt = savedAt)
                         // 圆形纸飞机发送（fluxdo 的 ComposerSubmitButton：40dp 正圆，图标 21dp）。
                         PublishCircleButton(
@@ -3208,7 +3196,6 @@ internal fun PostsScreen(
                 previewing = previewing,
                 bodyCountLabel = "${body.text.trim().length} / ${POST_BODY_MIN + 1}",
                 titleCountLabel = "${title.trim().length} / $POST_TITLE_MIN",
-                onPreviewingChange = { next -> previewing = next },
                 onTitleChange = {
                     editorError = null
                     title = it.take(POST_TITLE_LIMIT)
@@ -10208,7 +10195,6 @@ private fun PostEditorPane(
     tagInput: String,
     error: String?,
     previewing: Boolean,
-    onPreviewingChange: (Boolean) -> Unit,
     onTitleChange: (String) -> Unit,
     onBodyChange: (TextFieldValue) -> Unit,
     onCategoryChange: (String) -> Unit,
