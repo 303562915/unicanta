@@ -1748,7 +1748,10 @@ class AndroidCantaPlatform(
         url: String,
         fileName: String,
         onProgress: (received: Long, total: Long) -> Unit,
-    ): UpdateDownload = updateDownload.withLock { downloadUpdateLocked(url, fileName, onProgress) }
+        partSuffix: String,
+    ): UpdateDownload = updateDownload.withLock {
+        downloadUpdateLocked(url, fileName, onProgress, partSuffix)
+    }
 
     /**
      * 推荐应用的安装包：先试分段并发（见 [downloadSegmented]），这条路不通就安静地退回单流
@@ -1765,14 +1768,15 @@ class AndroidCantaPlatform(
         url: String,
         fileName: String,
         onProgress: (received: Long, total: Long) -> Unit,
+        partSuffix: String,
     ): UpdateDownload {
-        val segmented = downloadSegmented(url, fileName, onProgress)
+        val segmented = downloadSegmented(url, fileName, onProgress, partSuffix)
         if (segmented != null) {
             LogUtils.i(LogUtils.UPDATE_TAG, "分段下载完成：$fileName")
             return segmented
         }
         LogUtils.i(LogUtils.UPDATE_TAG, "分段下载不可用，退回单流：$url")
-        return downloadUpdate(url, fileName, onProgress)
+        return downloadUpdate(url, fileName, onProgress, partSuffix)
     }
 
     /**
@@ -1781,13 +1785,16 @@ class AndroidCantaPlatform(
      *
      * 前置条件只有两条：服务端认 `Range`（探测请求要回 206 并给出总长），以及文件不小于
      * [SEGMENT_MIN_BYTES]。剩下的按顺序做：每段写自己的 `.seg<i>`，全部到齐后按序拼成
-     * `.part`，验一眼是完整 APK 再落到正式文件名——中途失败留下的段文件全部删掉，绝不让
-     * 半个包进入 `pm install`。
+     * `.part`，验一眼是完整 APK 再落到正式文件名——绝不把半个包交给 `pm install`。
+     *
+     * 断点续传：段文件按 [partSuffix] 区分下载源，失败或被杀进程后留在盘上；下一次同一个源
+     * 再进来，每个段从自己已经有的字节（`Range: bytes=<start+have>-`）接着要。
      */
     private suspend fun downloadSegmented(
         url: String,
         fileName: String,
         onProgress: (received: Long, total: Long) -> Unit,
+        partSuffix: String = "",
     ): UpdateDownload? = withContext(Dispatchers.IO) {
         val directory = context.getExternalFilesDir("updates") ?: context.filesDir
         if (!directory.exists() && !directory.mkdirs() && !directory.isDirectory) return@withContext null
@@ -1801,6 +1808,18 @@ class AndroidCantaPlatform(
             }
             target.delete()
             sidecarOf(target).delete()
+        }
+        val stem = if (partSuffix.isEmpty()) fileName else "$fileName.$partSuffix"
+        val partial = File(directory, "$stem.part")
+        // 上次已经拼好的完整包：直接收尾，不再下一遍。
+        if (partial.isFile && isCompleteApk(partial)) {
+            val landed = settle(partial, uniqueUpdateFile(directory, fileName))
+            deleteStaleUpdateApks(directory, landed)
+            deleteSegmentFiles(directory)
+            recordHash(landed)
+            val length = landed.length()
+            onProgress(length, length)
+            return@withContext UpdateDownload.Done(landed.absolutePath, length)
         }
         val client = newDownloadClient()
         var parts: List<File> = emptyList()
@@ -1820,9 +1839,21 @@ class AndroidCantaPlatform(
             if (total < SEGMENT_MIN_BYTES) return@withContext null
 
             val chunk = (total + SEGMENT_COUNT - 1) / SEGMENT_COUNT
-            parts = (0 until SEGMENT_COUNT).map { File(directory, "$fileName.seg$it") }
-            parts.forEach { it.delete() }
-            val received = AtomicLong(0L)
+            parts = (0 until SEGMENT_COUNT).map { File(directory, "$stem.seg$it") }
+            // 断点续传：每个段文件已经有多少字节，就从该段偏移的下一字节继续要；
+            // 超过本段长度的旧内容（文件变了）作废重下。
+            val offsets = LongArray(SEGMENT_COUNT) { index ->
+                val start = index.toLong() * chunk
+                val expected = (minOf(start + chunk - 1, total - 1) - start + 1).coerceAtLeast(0)
+                val have = parts[index].takeIf { it.isFile }?.length() ?: 0L
+                if (have > expected) {
+                    parts[index].delete()
+                    0L
+                } else {
+                    have.coerceAtMost(expected)
+                }
+            }
+            val received = AtomicLong(offsets.sum())
             val reported = AtomicLong(-1L)
             // 四个协程会同时回调：进度写的是界面状态，串起来再报，免得同一帧被写四次。
             val reporter = Any()
@@ -1831,21 +1862,28 @@ class AndroidCantaPlatform(
                 val step = (have * 100) / total
                 if (reported.getAndSet(step) != step) onProgress(have, total)
             }
-            onProgress(0L, total)
+            onProgress(received.get(), total)
             coroutineScope {
                 (0 until SEGMENT_COUNT).map { index ->
                     async(Dispatchers.IO) {
                         val start = index.toLong() * chunk
                         val end = minOf(start + chunk - 1, total - 1)
-                        FileOutputStream(parts[index]).use { out ->
+                        val expected = end - start + 1
+                        val have = offsets[index]
+                        if (have >= expected) return@async
+                        val from = start + have
+                        FileOutputStream(parts[index], true).use { out ->
                             client.prepareGet(url) {
                                 header(HttpHeaders.UserAgent, "Canta-Android")
-                                header(HttpHeaders.Range, "bytes=$start-$end")
+                                header(HttpHeaders.Range, "bytes=$from-$end")
                             }.execute { response ->
-                                if (response.status.value != HTTP_PARTIAL_CONTENT) {
+                                val contentRange = response.headers[HttpHeaders.ContentRange]
+                                if (response.status.value != HTTP_PARTIAL_CONTENT ||
+                                    contentRange?.trim()?.startsWith("bytes $from-", ignoreCase = true) != true
+                                ) {
                                     throw DownloadFailure(
                                         UpdateDownloadFailure.NETWORK,
-                                        "第 $index 段没有得到 206（${response.status.value}）",
+                                        "第 $index 段没有得到 $from- 的 206（${response.status.value}）",
                                     )
                                 }
                                 val body = response.bodyAsChannel()
@@ -1863,8 +1901,14 @@ class AndroidCantaPlatform(
                     }
                 }.awaitAll()
             }
+            // 每段都要正好到齐才拼：少了的段留在盘上，下一次进来继续续传。
+            val allSegmentsComplete = parts.indices.all { index ->
+                val start = index.toLong() * chunk
+                val end = minOf(start + chunk - 1, total - 1)
+                parts[index].isFile && parts[index].length() == end - start + 1
+            }
+            if (!allSegmentsComplete) return@withContext null
             // 段齐了：按序拼成一个 .part，交给下面那套"验完整 → 改名 → 记 hash"。
-            val partial = File(directory, "$fileName.part")
             partial.delete()
             FileOutputStream(partial).use { out ->
                 for (part in parts) {
@@ -1879,16 +1923,16 @@ class AndroidCantaPlatform(
             }
             val landed = settle(partial, uniqueUpdateFile(directory, fileName))
             deleteStaleUpdateApks(directory, landed)
+            deleteSegmentFiles(directory)
             recordHash(landed)
             val length = landed.length()
             onProgress(length, length)
             UpdateDownload.Done(landed.absolutePath, length)
         } catch (e: CancellationException) {
-            parts.forEach { it.delete() }
+            // 已经下好的段留在盘上，下一次进来接着续（与单流 .part 同一条约定）。
             throw e
         } catch (e: Exception) {
-            LogUtils.w(LogUtils.UPDATE_TAG, "分段下载中途失败，退回单流：$url → $e")
-            parts.forEach { it.delete() }
+            LogUtils.w(LogUtils.UPDATE_TAG, "分段下载中途失败，保留已下好的段、退回单流：$url → $e")
             null
         } finally {
             client.close()
@@ -1900,6 +1944,7 @@ class AndroidCantaPlatform(
         url: String,
         fileName: String,
         onProgress: (received: Long, total: Long) -> Unit,
+        partSuffix: String = "",
     ): UpdateDownload = withContext(Dispatchers.IO) {
         val directory = context.getExternalFilesDir("updates") ?: context.filesDir
         if (!directory.exists() && !directory.mkdirs() && !directory.isDirectory) {
@@ -1937,12 +1982,15 @@ class AndroidCantaPlatform(
         }
         // One release, one partial file: a download that gave up is picked up by the next attempt —
         // in this process or after a restart — instead of starting the APK over from byte zero.
-        val partial = File(directory, "$fileName.part")
+        // 同一份文件不同下载源用不同的临时名：换源时不接着上一个源留下的半截续传。
+        val stem = if (partSuffix.isEmpty()) fileName else "$fileName.$partSuffix"
+        val partial = File(directory, "$stem.part")
         // A process killed between the last byte and the rename leaves a whole APK under the
         // partial's name; that is a finished download, not something to fetch again.
         if (partial.isFile && isCompleteApk(partial)) {
             val landed = settle(partial, uniqueUpdateFile(directory, fileName))
             deleteStaleUpdateApks(directory, landed)
+            deleteSegmentFiles(directory)
             recordHash(landed)
             val length = landed.length()
             onProgress(length, length)
@@ -1977,6 +2025,7 @@ class AndroidCantaPlatform(
                         // failed 4.1 download is dead weight once 4.2 is on disk.
                         directory.listFiles { file -> file.name.endsWith(".part") && file != landed }
                             ?.forEach { it.delete() }
+                        deleteSegmentFiles(directory)
                         // So are the whole APKs of releases that were downloaded but never
                         // installed: without this, every release the reader skipped leaves a
                         // ~30 MB corpse behind and the folder grows one file per version.
@@ -2172,6 +2221,15 @@ class AndroidCantaPlatform(
                 LogUtils.i(LogUtils.UPDATE_TAG, "清掉旧的更新包 ${file.name}")
             }
         }
+    }
+
+    /** 删掉分段下载留下的 `.seg*` 临时文件（下载完成或收尾时调用）。 */
+    private fun deleteSegmentFiles(directory: File) {
+        directory.listFiles { file ->
+            file.isFile && file.name.substringAfterLast('.', "").let { tail ->
+                tail.length > 3 && tail.startsWith("seg") && tail.drop(3).all { it.isDigit() }
+            }
+        }?.forEach { it.delete() }
     }
 
     /** Where the SHA-256 of [file] is recorded next to it. */

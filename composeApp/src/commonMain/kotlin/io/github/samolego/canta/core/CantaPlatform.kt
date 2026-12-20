@@ -341,6 +341,11 @@ interface CantaPlatform {
         url: String,
         fileName: String,
         onProgress: (received: Long, total: Long) -> Unit,
+        /**
+         * 临时文件（`.part` / 分段 `.seg*`）名字的后缀。同一个 [fileName] 的不同下载源各用各的
+         * 后缀，换源时就不会拿上一个源留下的半截文件续传。空串 = 沿用 `fileName.part`。
+         */
+        partSuffix: String = "",
     ): UpdateDownload = UpdateDownload.Failed(UpdateDownloadFailure.UNSUPPORTED)
 
     /**
@@ -357,7 +362,9 @@ interface CantaPlatform {
         url: String,
         fileName: String,
         onProgress: (received: Long, total: Long) -> Unit,
-    ): UpdateDownload = downloadUpdate(url, fileName, onProgress)
+        /** 见 [downloadUpdate] 的 `partSuffix`：推荐下载按源区分临时文件名用。 */
+        partSuffix: String = "",
+    ): UpdateDownload = downloadUpdate(url, fileName, onProgress, partSuffix)
 
     /**
      * Installs the APK at [path] over this app through the privileged runtime, i.e. `pm install`
