@@ -572,8 +572,8 @@
   "name": "Duster",
   "notes": "重复照片清理工具",
   "pkg": "com.gsc.photocleaner",
-  "published": false,
-  "published_at": null,
+  "published": true,
+  "published_at": "2026-12-20T21:43:20.954279Z",
   "removal": "Advanced",
   "updated_at": "2026-12-20T11:41:32.484330Z"
  },
