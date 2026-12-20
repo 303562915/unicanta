@@ -1,6 +1,7 @@
 package io.github.samolego.canta.ui.screen
 
 import io.github.samolego.canta.data.community.HyperOSDevice
+import io.github.samolego.canta.data.community.HyperOSRelease
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
