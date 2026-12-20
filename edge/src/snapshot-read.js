@@ -278,6 +278,8 @@ const ROUTES = {
     select: `id,name,url,summary,kind,author,author_id,created_at,approved,has_subscription,agrees,disagrees,stars,rating_count,detail_json`,
     orderBy: "source_id_order DESC",
     params: SNAPSHOT_PARAMS,
+    // 机场邀请链接/价格调整要立刻生效：不吃 colo 的 5 分钟快照缓存，响应也标 no-store。
+    cache: false,
   },
   crowdAirports: {
     domain: "crowd_airports",
