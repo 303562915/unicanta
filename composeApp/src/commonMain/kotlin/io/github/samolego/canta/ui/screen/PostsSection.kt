@@ -203,6 +203,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
@@ -10191,6 +10192,7 @@ private fun PublishCircleButton(busy: Boolean, enabled: Boolean, onClick: () -> 
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun PostEditorPane(
     title: String,
