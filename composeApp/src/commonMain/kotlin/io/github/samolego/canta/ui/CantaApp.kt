@@ -2588,7 +2588,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     platform = platform,
                     store = batteryHealthStore,
                     onNavigateBack = { navController.navigateUp() },
-                    onOpenUpdates = { navController.navigate(Screen.HyperOSCatalog.route) },
                 )
             }
             backPreviewComposable(route = Screen.Titles.route) { entry ->

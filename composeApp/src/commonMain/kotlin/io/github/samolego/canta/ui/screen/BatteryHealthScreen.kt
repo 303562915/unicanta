@@ -24,11 +24,9 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,7 +50,6 @@ import io.github.samolego.canta.data.battery.BatteryLogParser
 import io.github.samolego.canta.data.battery.BatteryRanking
 import io.github.samolego.canta.data.battery.toHistoryRow
 import io.github.samolego.canta.generated.resources.Res
-import io.github.samolego.canta.generated.resources.battery_cancel
 import io.github.samolego.canta.generated.resources.battery_charging_cycles
 import io.github.samolego.canta.generated.resources.battery_close
 import io.github.samolego.canta.generated.resources.battery_cycle_unit
@@ -88,7 +85,6 @@ import io.github.samolego.canta.generated.resources.battery_home_cta
 import io.github.samolego.canta.generated.resources.battery_home_intro
 import io.github.samolego.canta.generated.resources.battery_home_title
 import io.github.samolego.canta.generated.resources.battery_last_learned
-import io.github.samolego.canta.generated.resources.battery_loading
 import io.github.samolego.canta.generated.resources.battery_log_time
 import io.github.samolego.canta.generated.resources.battery_max_learned
 import io.github.samolego.canta.generated.resources.battery_min_learned
@@ -106,19 +102,15 @@ import io.github.samolego.canta.generated.resources.battery_rank_failed
 import io.github.samolego.canta.generated.resources.battery_rank_found
 import io.github.samolego.canta.generated.resources.battery_rank_position
 import io.github.samolego.canta.generated.resources.battery_rank_recent
-import io.github.samolego.canta.generated.resources.battery_rank_unlock_message
-import io.github.samolego.canta.generated.resources.battery_rank_unlock_title
 import io.github.samolego.canta.generated.resources.battery_read_failed
 import io.github.samolego.canta.generated.resources.battery_report_title
 import io.github.samolego.canta.generated.resources.battery_retry
 import io.github.samolego.canta.generated.resources.battery_tab_ranking
 import io.github.samolego.canta.generated.resources.battery_tab_reports
 import io.github.samolego.canta.generated.resources.battery_title
-import io.github.samolego.canta.generated.resources.battery_update
 import io.github.samolego.canta.generated.resources.battery_upload_failed
 import io.github.samolego.canta.generated.resources.battery_uploaded
 import io.github.samolego.canta.generated.resources.battery_uploading
-import io.github.samolego.canta.generated.resources.battery_watch_ad
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.fl.FlGlyph
 import io.github.samolego.canta.ui.fl.FlGlyphs
@@ -140,14 +132,11 @@ fun BatteryHealthScreen(
     platform: CantaPlatform,
     store: BatteryHealthStore,
     onNavigateBack: () -> Unit,
-    onOpenUpdates: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     var page by remember { mutableStateOf(BatteryPage.HOME) }
     var selected by remember { mutableStateOf<BatteryHistoryRow?>(null) }
     var filterBrand by remember { mutableStateOf<String?>(null) }
-    var showHistory by remember { mutableStateOf(false) }
-    var showRankingUnlock by remember { mutableStateOf(false) }
     var parsing by remember { mutableStateOf(false) }
     var uploading by remember { mutableStateOf(false) }
     var history by remember { mutableStateOf<List<BatteryHistoryRow>>(emptyList()) }
@@ -234,21 +223,23 @@ fun BatteryHealthScreen(
     LaunchedEffect(Unit) { refreshHistory() }
     LaunchedEffect(page, refreshTick) { if (page == BatteryPage.RANKING) refreshRanking() }
 
+    fun switchPage(target: BatteryPage) {
+        selected = null
+        filterBrand = null
+        page = target
+    }
+
     val report = selected
     if (report != null) {
         BatteryReportDetail(
             row = report,
-            onNavigateBack = {
-                selected = null
-                filterBrand = null
-                page = BatteryPage.HOME
-            },
+            onNavigateBack = { switchPage(BatteryPage.REPORTS) },
             bottomContent = {
                 BatteryBottomBar(
                     selected = BatteryBarItem.REPORTS,
-                    onUpdate = onOpenUpdates,
-                    onReports = { showHistory = true },
-                    onRanking = { showRankingUnlock = true },
+                    onHealth = { switchPage(BatteryPage.HOME) },
+                    onReports = { switchPage(BatteryPage.REPORTS) },
+                    onRanking = { switchPage(BatteryPage.RANKING) },
                 )
             },
         )
@@ -256,11 +247,6 @@ fun BatteryHealthScreen(
         when (page) {
             BatteryPage.HOME -> BatteryHomeScreen(
                 onNavigateBack = onNavigateBack,
-                onMyReports = {
-                    filterBrand = null
-                    selected = history.firstOrNull()
-                    if (selected == null) page = BatteryPage.REPORTS
-                },
                 onExample = { brand ->
                     filterBrand = brand
                     selected = history.firstOrNull { row -> rowMatchesBrand(row, brand) }
@@ -270,6 +256,8 @@ fun BatteryHealthScreen(
                 onGuide = { page = BatteryPage.GUIDE },
                 onFaq = { page = BatteryPage.FAQ },
                 onMeasure = { measure() },
+                onReports = { switchPage(BatteryPage.REPORTS) },
+                onRanking = { switchPage(BatteryPage.RANKING) },
                 uploading = uploading,
                 parsing = parsing,
             )
@@ -281,9 +269,8 @@ fun BatteryHealthScreen(
                 onBack = { page = BatteryPage.HOME },
                 onMeasure = { measure() },
                 onOpen = { selected = it },
-                onRank = { showRankingUnlock = true },
-                onReports = { showHistory = true },
-                onUpdate = onOpenUpdates,
+                onHealth = { switchPage(BatteryPage.HOME) },
+                onRanking = { switchPage(BatteryPage.RANKING) },
             )
             BatteryPage.RANKING -> RankingPage(
                 ranking = ranking,
@@ -299,8 +286,8 @@ fun BatteryHealthScreen(
                         refreshRanking()
                     }
                 },
-                onUpdate = onOpenUpdates,
-                onReports = { filterBrand = null; page = BatteryPage.REPORTS },
+                onHealth = { switchPage(BatteryPage.HOME) },
+                onReports = { switchPage(BatteryPage.REPORTS) },
             )
             BatteryPage.GUIDE -> BatteryInfoPage(
                 title = stringResource(Res.string.battery_guide_title),
@@ -314,43 +301,21 @@ fun BatteryHealthScreen(
             )
         }
     }
-
-    if (showHistory) {
-        BatteryHistorySheet(
-            history = history,
-            loaded = historyLoaded,
-            failed = historyFailed,
-            onDismiss = { showHistory = false },
-            onOpen = { row -> showHistory = false; selected = row },
-        )
-    }
-    if (showRankingUnlock) {
-        RankingUnlockDialog(
-            onDismiss = { showRankingUnlock = false },
-            onUnlock = {
-                showRankingUnlock = false
-                selected = null
-                rankingLoaded = false
-                rankingFailed = false
-                rankingNoReport = false
-                page = BatteryPage.RANKING
-            },
-        )
-    }
 }
 
 private enum class BatteryPage { HOME, REPORTS, RANKING, GUIDE, FAQ }
-private enum class BatteryBarItem { UPDATE, REPORTS, RANKING }
+private enum class BatteryBarItem { HEALTH, REPORTS, RANKING }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BatteryHomeScreen(
     onNavigateBack: () -> Unit,
-    onMyReports: () -> Unit,
     onExample: (String) -> Unit,
     onGuide: () -> Unit,
     onFaq: () -> Unit,
     onMeasure: () -> Unit,
+    onReports: () -> Unit,
+    onRanking: () -> Unit,
     uploading: Boolean,
     parsing: Boolean,
 ) {
@@ -360,6 +325,14 @@ private fun BatteryHomeScreen(
             ScreenTopBar(
                 title = stringResource(Res.string.battery_title),
                 onNavigateBack = onNavigateBack,
+            )
+        },
+        bottomBar = {
+            BatteryBottomBar(
+                selected = BatteryBarItem.HEALTH,
+                onHealth = { },
+                onReports = onReports,
+                onRanking = onRanking,
             )
         },
     ) { padding ->
@@ -398,7 +371,7 @@ private fun BatteryHomeScreen(
                     ).forEach { (label, brand) ->
                         Text(
                             text = label,
-                            modifier = Modifier.clickable { if (brand == "history") onMyReports() else onExample(brand) }
+                            modifier = Modifier.clickable { if (brand == "history") onReports() else onExample(brand) }
                                 .padding(horizontal = 7.dp, vertical = 6.dp),
                             style = MaterialTheme.typography.titleMedium,
                             color = green,
@@ -487,18 +460,17 @@ private fun BatteryReportScreen(
     onBack: () -> Unit,
     onMeasure: () -> Unit,
     onOpen: (BatteryHistoryRow) -> Unit,
-    onRank: () -> Unit,
-    onReports: () -> Unit,
-    onUpdate: () -> Unit,
+    onHealth: () -> Unit,
+    onRanking: () -> Unit,
 ) {
     Scaffold(
         topBar = { ScreenTopBar(title = stringResource(Res.string.battery_title), onNavigateBack = onBack) },
         bottomBar = {
             BatteryBottomBar(
                 selected = BatteryBarItem.REPORTS,
-                onUpdate = onUpdate,
-                onReports = onReports,
-                onRanking = onRank,
+                onHealth = onHealth,
+                onReports = { },
+                onRanking = onRanking,
             )
         },
     ) { padding ->
@@ -614,13 +586,18 @@ private fun RankingPage(
     onBack: () -> Unit,
     onOpen: (BatteryHistoryRow) -> Unit,
     onRetry: () -> Unit,
-    onUpdate: () -> Unit,
+    onHealth: () -> Unit,
     onReports: () -> Unit,
 ) {
     Scaffold(
         topBar = { ScreenTopBar(title = stringResource(Res.string.battery_tab_ranking), onNavigateBack = onBack) },
         bottomBar = {
-            BatteryBottomBar(BatteryBarItem.RANKING, onUpdate, onReports) { }
+            BatteryBottomBar(
+                selected = BatteryBarItem.RANKING,
+                onHealth = onHealth,
+                onReports = onReports,
+                onRanking = { },
+            )
         },
     ) { padding ->
         RankingTab(
@@ -638,7 +615,7 @@ private fun RankingPage(
 @Composable
 private fun BatteryBottomBar(
     selected: BatteryBarItem,
-    onUpdate: () -> Unit,
+    onHealth: () -> Unit,
     onReports: () -> Unit,
     onRanking: () -> Unit,
 ) {
@@ -648,7 +625,7 @@ private fun BatteryBottomBar(
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BatteryBarItemView(FlGlyphs.refresh, stringResource(Res.string.battery_update), selected == BatteryBarItem.UPDATE, foreground, onUpdate)
+        BatteryBarItemView(FlGlyphs.battery, stringResource(Res.string.battery_title), selected == BatteryBarItem.HEALTH, foreground, onHealth)
         BatteryBarItemView(FlGlyphs.logs, stringResource(Res.string.battery_tab_reports), selected == BatteryBarItem.REPORTS, foreground, onReports)
         BatteryBarItemView(FlGlyphs.lock, stringResource(Res.string.battery_tab_ranking), selected == BatteryBarItem.RANKING, foreground, onRanking)
     }
@@ -666,63 +643,6 @@ private fun BatteryBarItemView(glyph: FlGlyph, label: String, selected: Boolean,
     }
 }
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-@Composable
-private fun BatteryHistorySheet(
-    history: List<BatteryHistoryRow>,
-    loaded: Boolean,
-    failed: Boolean,
-    onDismiss: () -> Unit,
-    onOpen: (BatteryHistoryRow) -> Unit,
-) {
-    val groups = remember(history) { groupReports(history) }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        containerColor = MaterialTheme.colorScheme.surface,
-    ) {
-        Column(
-            Modifier.fillMaxWidth().heightIn(max = 680.dp).verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            groups.forEach { (title, rows) ->
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        title,
-                        modifier = Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Color(0xFFE5F6ED)).padding(vertical = 12.dp),
-                        textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = androidx.compose.ui.graphics.Color(0xFF10B76A),
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    rows.forEach { row -> MiniReportCard(row) { onOpen(row) } }
-                }
-            }
-            if (groups.isEmpty()) {
-                Text(
-                    text = when { failed -> stringResource(Res.string.battery_history_failed); loaded -> stringResource(Res.string.battery_history_empty); else -> stringResource(Res.string.battery_loading) },
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 36.dp),
-                    textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun RankingUnlockDialog(onDismiss: () -> Unit, onUnlock: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.battery_rank_unlock_title), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) },
-        text = { Text(stringResource(Res.string.battery_rank_unlock_message), textAlign = TextAlign.Center) },
-        confirmButton = { TextButton(onClick = onUnlock) { Text(stringResource(Res.string.battery_watch_ad)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.battery_cancel)) } },
-        shape = RoundedCornerShape(22.dp),
-    )
-}
 
 @Composable
 private fun SimpleInfoDialog(title: String, message: String, onDismiss: () -> Unit) {
