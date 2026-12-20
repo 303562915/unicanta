@@ -364,7 +364,7 @@ fun PlanDetailScreen(
     val cached = remember(cacheKey) { cacheKey?.let { ScreenCache.get<PlanDetailSnapshot>(it) } }
     // 从列表点进来时列表里已经有这一条（[PlanDetailPrefill]）：先把它铺上，不用先等网络。
     val prefilled = remember(planId) { PlanDetailPrefill.take(planId) }
-    val initialPlan = cached?.plan ?: prefilled
+    val initialPlan = prefilled ?: cached?.plan
     val initialComments = cached?.comments?.takeIf { it.isNotEmpty() } ?: cachedComments.orEmpty()
     var plan by remember(planId) { mutableStateOf(initialPlan) }
     var ranking by remember(planId) { mutableStateOf(cached?.ranking.orEmpty()) }

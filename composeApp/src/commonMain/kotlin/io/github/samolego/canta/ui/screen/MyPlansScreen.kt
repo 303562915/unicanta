@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
@@ -414,19 +415,6 @@ private fun MyPlanRow(plan: CommunityPlan, onOpen: () -> Unit, onDelete: () -> U
                     PlanIdBadge(plan.id)
                     // 删除按钮从标题行挪走了：右滑这条卡片才露出来，见 [SwipeToDeleteRow]。
                 }
-                // 系统版本：同机型不同版本的安全包集合不一样，点开前就要能分清这份方案是给哪一版的。
-                val romLabel = romLabelOf(plan.rom, plan.romVersion, plan.romBuild)
-                if (romLabel.isNotBlank()) {
-                    Text(
-                        text = romLabel,
-                        fontSize = 11.sp,
-                        lineHeight = 14.sp,
-                        color = colors.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
-                }
                 // 备注是上传时自己写的，比下面那行数字更能说明「这份方案是干嘛的」。
                 if (plan.note.isNotEmpty()) {
                     Text(
@@ -463,6 +451,26 @@ private fun MyPlanRow(plan: CommunityPlan, onOpen: () -> Unit, onDelete: () -> U
                 stringResource(Res.string.mp_stat_comments),
             )
                     StatDot()
+                    // 系统版本放在日期前面，用色块强调：同机型不同版本的安全包集合不一样，
+                    // 点开前就要能分清这份方案是给哪一版的。
+                    val romLabel = romLabelOf(plan.rom, plan.romVersion, plan.romBuild)
+                    if (romLabel.isNotBlank()) {
+                        Text(
+                            text = romLabel,
+                            fontSize = 9.sp,
+                            lineHeight = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .widthIn(max = 96.dp)
+                                .clip(RoundedCornerShape(5.dp))
+                                .background(colors.primary.copy(alpha = 0.14f))
+                                .padding(horizontal = 5.dp, vertical = 1.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                    }
                     Text(
                         text = plan.rebootedAt.take(10),
                         fontSize = 9.sp,
