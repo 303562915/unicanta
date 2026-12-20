@@ -508,14 +508,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/bikram-agarwal__ObtainX/latest.apk"
     },
     {
-      "asset": "FlClash-0.9.6-android-arm64.apk",
+      "asset": "FlClash-0.9.7-android-arm64.apk",
       "name": "FlClash",
       "package": "com.follow.clash",
       "repo": "concord-net/FlClash",
-      "sha256": "016b7f7d947672f3771e5f753cc9da41f345422a82f40df326c806e0fa7401c1",
-      "size": 49437143,
-      "source": "https://github.com/concord-net/FlClash/releases/download/v0.9.6/FlClash-0.9.6-android-arm64.apk",
-      "tag": "v0.9.6",
+      "sha256": "691d481b8d6737070501470db54590cee123d3730170466b35f1615f61a8d5ce",
+      "size": 49893320,
+      "source": "https://github.com/concord-net/FlClash/releases/download/v0.9.7/FlClash-0.9.7-android-arm64.apk",
+      "tag": "v0.9.7",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/concord-net__FlClash/latest.apk"
     },
     {
@@ -604,5 +604,5 @@
       "repo": "PeterCxy/Shelter"
     }
   ],
-  "updated_at": "2026-12-20T17:26:26Z"
+  "updated_at": "2026-12-20T21:41:42Z"
 }
