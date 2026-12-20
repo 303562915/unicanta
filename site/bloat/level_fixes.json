@@ -1,6 +1,6 @@
 {
   "about": "Removal-level corrections for the package list, published here so a fix reaches every phone within a week without a release. Same shape as the bundled files/bloat_overrides.json: packages -> {removal, notes{lang}, source, issue}. source=maintainer means we wrote it after confirming on real hardware; source=community means it came in through the level-correction issue form and bloat-corrections.yml checked it. The app lays this file over the bundled table, so an entry here wins.",
-  "version": 36,
+  "version": 37,
   "updated": "2026-12-20",
   "packages": {
     "com.qualcomm.location": {
@@ -883,6 +883,15 @@
       "notes": {
         "zh": "意图执行框架：AI控制手机。 如:清理内存， 缓存，打开某个APP等。（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）",
         "en": "意图执行框架：AI控制手机。 如:清理内存， 缓存，打开某个APP等。（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）"
+      }
+    },
+    "tv.accedo.studio.paytv.tatasky": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "Tata Play Binge+：tata（Tata Sky Binge Plus · Android · Android 11；社区上报 by #26969）",
+        "en": "Tata Play Binge+：tata（Tata Sky Binge Plus · Android · Android 11；社区上报 by #26969）"
       }
     }
   }
