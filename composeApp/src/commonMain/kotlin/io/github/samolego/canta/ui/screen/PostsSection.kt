@@ -1747,6 +1747,8 @@ internal fun PostsScreen(
     // ---- 编辑器 ----
     // 独立那一页（`Screen.PostEditor`）进来就是编辑态；「帖子」自己那一页从列表起步。
     var composing by remember { mutableStateOf(openEditorOnEnter && initialDraftId.isBlank()) }
+    var editorTopicMenuOpen by remember { mutableStateOf(false) }
+    var editorCategorySheetRequest by remember { mutableIntStateOf(0) }
     /** 预览开关：和「写」「改文字」一样放在整页状态里，顶栏那个按钮要读它。 */
     var previewing by remember { mutableStateOf(false) }
     /** 上一次拉列表时见过的最大帖子 id：用来算「有几个新的或更新的话题」。 */
@@ -2950,12 +2952,15 @@ internal fun PostsScreen(
                     onNavigateBack = cancelEditor,
                     filledBackButton = true,
                     customTitleContent = {
+                        Box(modifier = Modifier.align(Alignment.CenterStart)) {
                         Row(
                             modifier = Modifier
-                                .align(Alignment.CenterStart)
                                 .clip(RoundedCornerShape(24.dp))
                                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                                 .widthIn(max = 190.dp)
+                                .clickable(role = Role.Button, onClickLabel = stringResource(Res.string.posts_editor_topic_required)) {
+                                    editorTopicMenuOpen = true
+                                }
                                 .padding(start = 16.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -2975,6 +2980,28 @@ internal fun PostsScreen(
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
+                        DropdownMenu(
+                            expanded = editorTopicMenuOpen,
+                            onDismissRequest = { editorTopicMenuOpen = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.posts_preview_open)) },
+                                onClick = {
+                                    editorTopicMenuOpen = false
+                                    previewing = !previewing
+                                },
+                                leadingIcon = { Icon(Icons.Rounded.MenuBook, null) },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.posts_editor_topic_required)) },
+                                onClick = {
+                                    editorTopicMenuOpen = false
+                                    editorCategorySheetRequest++
+                                },
+                                leadingIcon = { Icon(Icons.Rounded.Menu, null) },
+                            )
+                        }
+                        }
                     },
                     actions = {
                         // 顺序照 Linux.do 编辑器：预览、更多、发送。动作按钮固定尺寸，窄屏不会互相挤压。
@@ -2986,8 +3013,18 @@ internal fun PostsScreen(
                         //
                         // 本仓**没有**富文本模式，所以 fluxdo 那另一颗 rich↔source
                         // （`ComposerModeButton`）不做：做了也只有一颗死键。
-                        ComposerPreviewButton(previewing = previewing) { previewing = !previewing }
-                        ComposerDraftMenuButton(savedAt = savedAt)
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        ) {
+                            Row(
+                                modifier = Modifier.height(48.dp).padding(horizontal = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                ComposerPreviewButton(previewing = previewing) { previewing = !previewing }
+                                ComposerDraftMenuButton(savedAt = savedAt)
+                            }
+                        }
                         // 圆形纸飞机发送（fluxdo 的 ComposerSubmitButton：40dp 正圆，图标 21dp）。
                         PublishCircleButton(
                             busy = posting,
@@ -3194,8 +3231,16 @@ internal fun PostsScreen(
                 tagInput = tagInput,
                 error = editorError,
                 previewing = previewing,
-                bodyCountLabel = "${body.text.trim().length} / ${POST_BODY_MIN + 1}",
-                titleCountLabel = "${title.trim().length} / $POST_TITLE_MIN",
+                bodyCountLabel = stringResource(
+                    Res.string.posts_editor_body_min_count,
+                    "${body.text.trim().length} / ${POST_BODY_MIN + 1}",
+                ),
+                titleCountLabel = stringResource(
+                    Res.string.posts_editor_title_count_min,
+                    title.trim().length,
+                    POST_TITLE_MIN,
+                ),
+                categorySheetRequest = editorCategorySheetRequest,
                 onTitleChange = {
                     editorError = null
                     title = it.take(POST_TITLE_LIMIT)
@@ -10185,6 +10230,7 @@ private fun PostEditorPane(
     title: String,
     bodyCountLabel: String,
     titleCountLabel: String,
+    categorySheetRequest: Int,
     titleMinimumMet: Boolean,
     bodyMinimumMet: Boolean,
     onPickPostImage: () -> Unit,
@@ -10224,6 +10270,9 @@ private fun PostEditorPane(
     // 几个开合都放在这里（而不是提到 PostsScreen）：它们只影响这一屏的排版，
     // 页面级状态里已经有十几个了，再塞几个会让"编辑器状态"那段更难读。
     var categorySheetOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(categorySheetRequest) {
+        if (categorySheetRequest > 0) categorySheetOpen = true
+    }
     var tagSheetOpen by remember { mutableStateOf(false) }
     var emojiPanelOpen by remember { mutableStateOf(false) }
     var bodyFocused by remember { mutableStateOf(false) }
