@@ -6,4 +6,5 @@
     <string name="rd_info_stars">Star 数</string>
     <string name="rd_info_updated">最近更新</string>
     <string name="rd_info_topics">标签</string>
+    <string name="recommend_apk_cancel">取消</string>
 </resources>

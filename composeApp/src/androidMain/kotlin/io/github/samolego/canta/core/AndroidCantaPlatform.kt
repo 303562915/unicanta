@@ -1780,6 +1780,37 @@ class AndroidCantaPlatform(
     }
 
     /**
+     * 手动取消下载：清掉 [fileName] 这一份包的 `.part` / `.seg*` 临时文件（含 `s$index` 源后缀）。
+     * 正式落地的 APK 与校验文件不动。
+     */
+    override fun discardApkPartial(fileName: String) {
+        val directory = context.getExternalFilesDir("updates") ?: context.filesDir
+        val directPart = "$fileName.part"
+        val directSegPrefix = "$fileName.seg"
+        val sourcePrefix = "$fileName.s"
+        directory.listFiles { file ->
+            if (!file.isFile) return@listFiles false
+            val name = file.name
+            if (name == directPart) return@listFiles true
+            if (name.startsWith(directSegPrefix)) {
+                val tail = name.removePrefix(directSegPrefix)
+                return@listFiles tail.isNotEmpty() && tail.all { it.isDigit() }
+            }
+            if (name.startsWith(sourcePrefix)) {
+                val rest = name.removePrefix(sourcePrefix)
+                val dot = rest.indexOf('.')
+                if (dot <= 0) return@listFiles false
+                val source = rest.substring(0, dot)
+                if (source.isEmpty() || !source.all { it.isDigit() }) return@listFiles false
+                val tail = rest.substring(dot + 1)
+                return@listFiles tail == "part" ||
+                    (tail.startsWith("seg") && tail.length > 3 && tail.drop(3).all { it.isDigit() })
+            }
+            false
+        }?.forEach { it.delete() }
+    }
+
+    /**
      * 4 段并发把 [url] 拉进更新目录，成功回答 [UpdateDownload.Done]，任何一步不对就回答
      * null（调用方退回单流）。**不抛异常、不重试**——这条路是加速器，不是唯一路径。
      *

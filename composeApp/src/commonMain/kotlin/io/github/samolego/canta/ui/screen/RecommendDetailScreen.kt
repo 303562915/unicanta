@@ -116,6 +116,7 @@ import io.github.samolego.canta.generated.resources.recommend_apk_asset_compatib
 import io.github.samolego.canta.generated.resources.recommend_apk_asset_selected
 import io.github.samolego.canta.generated.resources.recommend_apk_assets_hint
 import io.github.samolego.canta.generated.resources.recommend_apk_cached_hint
+import io.github.samolego.canta.generated.resources.recommend_apk_cancel
 import io.github.samolego.canta.generated.resources.recommend_apk_confirm_download
 import io.github.samolego.canta.generated.resources.recommend_apk_device_abi
 import io.github.samolego.canta.generated.resources.recommend_apk_for_abi
@@ -268,6 +269,7 @@ import io.github.samolego.canta.util.UpdateReport
 import kotlin.time.ExperimentalTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import io.github.samolego.canta.data.preset.generateUuid
 import org.jetbrains.compose.resources.stringResource
@@ -1005,6 +1007,8 @@ fun RecommendDetailScreen(
                         // 这里**故意用 GitHub 原址**算名字（不是排在最前的镜像地址）：缓存查询一直按原址算，
                         // 两边必须是同一个输入，否则同一个包会落成两个文件名、缓存永远命中不了。
                         val fileName = apkFileName(tag, assetName, githubUrl)
+                        // 取消下载时按这个名字清临时文件（见 [cancelDownload]）。
+                        apk.fileName = fileName
                         val path: String = if (cachedPath != null) {
                             // 已经下好了：跳过整段下载，直接把它当成"下载完成返回的那个路径"。
                             cachedPath
@@ -1190,7 +1194,7 @@ fun RecommendDetailScreen(
                         apk.cachedPath = null
                         apk.showAllAssets = false
                         apk.flow = ApkFlow.Looking
-                        apk.scope.launch {
+                        apk.job = apk.scope.launch {
                             val found = repo.githubApk(loaded.url, channel, platform.supportedAbis())
                             if (found == null) {
                                 apk.flow = ApkFlow.Failed(repo.lastError ?: noneLabel)
@@ -1300,7 +1304,7 @@ fun RecommendDetailScreen(
                             )
                         }
                         // 下载源就是这一条资产：tag 用所选版本的，文件名 / 地址 / 架构用资产自己的。
-                        apk.scope.launch {
+                        apk.job = apk.scope.launch {
                             downloadAndInstall(
                                 tag = release.tag,
                                 assetName = asset.name,
@@ -1315,6 +1319,29 @@ fun RecommendDetailScreen(
 
                     // 评论两步：分线程 → 排序。线程里的回复永远是时间正序（一段对话从上往下读）。
                     // 不再做"好评 / 差评 / 问题反馈"筛选：后端没有评分与分类字段，筛了也是假的。
+                    /**
+                     * 「取消下载」：停掉当前这一轮下载协程，并把这份包已经下到一半的临时文件
+                     * （`.part` / 分段 `.seg*`，含按源命名的 `s$index` 那几份）删掉；已经下完落地
+                     * 的正式 APK 与缓存不动。
+                     */
+                    val cancelDownload: () -> Unit = cancel@{
+                        if (apk.flow !is ApkFlow.Downloading) return@cancel
+                        val job = apk.job
+                        val fileName = apk.fileName
+                        apk.job = null
+                        apk.fileName = null
+                        apk.flow = ApkFlow.Idle
+                        job?.cancel()
+                        if (fileName != null) {
+                            // 等协程真的停下再删：不然它可能还在往同一个文件里写最后一个缓冲区。
+                            apk.scope.launch {
+                                job?.join()
+                                platform.discardApkPartial(fileName)
+                            }
+                        }
+                        platform.showMessage("已取消下载")
+                    }
+
                     val allThreads = remember(comments) { comments.threads() }
                     val threads = remember(allThreads, sort, focusCommentId) {
                         allThreads.sortedFor(sort).withAnchorFirst(focusCommentId)
@@ -1383,6 +1410,7 @@ fun RecommendDetailScreen(
                                     repository = repository,
                                     apk = apk,
                                     quickDownload = quickDownload,
+                                    onCancelDownload = cancelDownload,
                                     mirror = mirror,
                                     openFailedLabel = openFailedLabel,
                                 )
@@ -2178,6 +2206,12 @@ private class ApkSlot(scope: CoroutineScope) {
     /** 跑这条流程的协程域：页面的那一个，不是盒子自己的。 */
     val scope: CoroutineScope = scope
 
+    /** 当前这一轮下载 / 安装跑的协程；「取消下载」时 cancel 它。 */
+    var job: Job? = null
+
+    /** 这一轮正在下的那份包的落地文件名（取消时按它清临时文件）。 */
+    var fileName: String? = null
+
     /**
      * 这条流程现在的状态。
      *
@@ -2487,6 +2521,8 @@ private fun RecommendApkBox(
     apk: ApkSlot,
     /** 当前选中通道的「点一下装最新」主路径（稳定版 / 开发版各一个）。 */
     quickDownload: (ApkChannel) -> Unit,
+    /** 下载中点「取消」：停掉协程并删掉已下好的临时文件。 */
+    onCancelDownload: () -> Unit,
     /** 这一条应用的国内镜像；null = 清单里没有或还没读到（镜像在页面那一层加载）。 */
     mirror: MirrorApp?,
     /** 「打开」没打开时那一句（回调不在组合里，调不了 `stringResource`）。 */
@@ -2793,7 +2829,7 @@ private fun RecommendApkBox(
             // 打不开就说出来：`launchApp` 返回 false 的意思是"这个应用没有可启动的入口"（纯后台
             // 服务、只给别人用的 Activity 别名），人不知道这件事就会以为装坏了。
             if (!platform.launchApp(pkg)) platform.showMessage(openFailedLabel)
-        })
+        }, onCancel = onCancelDownload)
 
     }
 }
@@ -3574,7 +3610,7 @@ private fun AssetRadio(selected: Boolean) {
  * @param onOpen 装完之后点「打开」：参数是这次装上的包名（[ApkFlow.Done.packageName]）。
  */
 @Composable
-private fun ApkFlowStatus(flow: ApkFlow, onOpen: (String) -> Unit = {}) {
+private fun ApkFlowStatus(flow: ApkFlow, onOpen: (String) -> Unit = {}, onCancel: (() -> Unit)? = null) {
     // 查版本列表的进度写在按钮上（「查询中…」），这一行只在真的有进度 / 结果时才出现；
     // 版本列表摊开时（[ApkFlow.VersionPick]）也一样——那时候屏幕上是那份列表，不是进度。
     if (flow is ApkFlow.Idle || flow is ApkFlow.Looking || flow is ApkFlow.VersionPick) return
@@ -3664,12 +3700,25 @@ private fun ApkFlowStatus(flow: ApkFlow, onOpen: (String) -> Unit = {}) {
             }
         }
     } else {
-        Text(
-            text = text,
-            fontSize = 11.sp,
-            color = color,
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(top = 8.dp),
-        )
+        ) {
+            Text(
+                text = text,
+                fontSize = 11.sp,
+                color = color,
+                modifier = Modifier.weight(1f),
+            )
+            if (flow is ApkFlow.Downloading && onCancel != null) {
+                TextButton(
+                    onClick = onCancel,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                ) {
+                    Text(text = stringResource(Res.string.recommend_apk_cancel), fontSize = 12.sp)
+                }
+            }
+        }
     }
     if (showsBar) {
         Spacer(modifier = Modifier.height(6.dp))

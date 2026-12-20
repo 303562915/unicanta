@@ -367,6 +367,14 @@ interface CantaPlatform {
     ): UpdateDownload = downloadUpdate(url, fileName, onProgress, partSuffix)
 
     /**
+     * 手动「取消下载」之后清掉这一份包的临时下载文件：`.part`、分段 `.seg*`，以及按下载源加过
+     * 后缀（`s$index`）的那几份。已经下完落地的正式包与它的校验文件不动。
+     *
+     * 默认空实现：没有本地下载目录的平台无需处理。
+     */
+    fun discardApkPartial(fileName: String) {}
+
+    /**
      * Installs the APK at [path] over this app through the privileged runtime, i.e. `pm install`
      * as Shizuku's identity. Answers [InstallAttempt.Success] when the APK replaced this app, or
      * the reason it did not — see [InstallAttempt] for why "没装成" is two different outcomes.
