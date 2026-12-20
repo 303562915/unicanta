@@ -3893,13 +3893,9 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="battery_faq_title">FAQ</string>
     <string name="battery_faq_subtitle">Common questions and answers</string>
     <string name="battery_faq_content">Values are extracted from the system log. Different system screens and diagnostic methods may show different results. Battery health below 100% is common; treat the report as a reference.</string>
-    <string name="battery_follow_title">Follow us</string>
-    <string name="battery_follow_subtitle">Scan the QR code for more tips</string>
-    <string name="battery_follow_long_press">Use the system camera or WeChat to scan the QR code for more tips.</string>
     <string name="battery_rank_unlock_title">Unlock battery ranking</string>
     <string name="battery_rank_unlock_message">Watch an ad to view reports for the same model and your ranking. One unlock lasts 30 minutes. Thanks for your support.</string>
     <string name="battery_watch_ad">Watch ad</string>
-    <string name="battery_ad_unavailable">Rewarded ads are not connected in this version.</string>
     <string name="battery_cancel">Cancel</string>
     <string name="battery_close">Close</string>
     <string name="battery_loading">Loading…</string>

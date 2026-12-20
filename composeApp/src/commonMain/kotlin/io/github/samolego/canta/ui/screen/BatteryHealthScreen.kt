@@ -1,12 +1,9 @@
 package io.github.samolego.canta.ui.screen
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
@@ -55,7 +52,6 @@ import io.github.samolego.canta.data.battery.BatteryLogParser
 import io.github.samolego.canta.data.battery.BatteryRanking
 import io.github.samolego.canta.data.battery.toHistoryRow
 import io.github.samolego.canta.generated.resources.Res
-import io.github.samolego.canta.generated.resources.battery_follow_qr
 import io.github.samolego.canta.generated.resources.battery_cancel
 import io.github.samolego.canta.generated.resources.battery_charging_cycles
 import io.github.samolego.canta.generated.resources.battery_close
@@ -69,7 +65,6 @@ import io.github.samolego.canta.generated.resources.battery_detail_not_reported
 import io.github.samolego.canta.generated.resources.battery_detail_screen
 import io.github.samolego.canta.generated.resources.battery_detail_storage
 import io.github.samolego.canta.generated.resources.battery_detail_system
-import io.github.samolego.canta.generated.resources.battery_detail_title
 import io.github.samolego.canta.generated.resources.battery_detail_wear
 import io.github.samolego.canta.generated.resources.battery_detail_wear_estimate
 import io.github.samolego.canta.generated.resources.battery_estimated
@@ -81,9 +76,6 @@ import io.github.samolego.canta.generated.resources.battery_example_xiaomi
 import io.github.samolego.canta.generated.resources.battery_faq_content
 import io.github.samolego.canta.generated.resources.battery_faq_subtitle
 import io.github.samolego.canta.generated.resources.battery_faq_title
-import io.github.samolego.canta.generated.resources.battery_follow_long_press
-import io.github.samolego.canta.generated.resources.battery_follow_subtitle
-import io.github.samolego.canta.generated.resources.battery_follow_title
 import io.github.samolego.canta.generated.resources.battery_guide_content
 import io.github.samolego.canta.generated.resources.battery_guide_subtitle
 import io.github.samolego.canta.generated.resources.battery_guide_title
@@ -136,7 +128,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.toLocalDateTime
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
@@ -173,7 +164,6 @@ fun BatteryHealthScreen(
     val uploaded = stringResource(Res.string.battery_uploaded)
     val uploadFailed = stringResource(Res.string.battery_upload_failed)
     val noIdentity = stringResource(Res.string.battery_no_identity)
-    val followLongPress = stringResource(Res.string.battery_follow_long_press)
 
     suspend fun refreshHistory() {
         val rows = store.history()
@@ -248,7 +238,11 @@ fun BatteryHealthScreen(
     if (report != null) {
         BatteryReportDetail(
             row = report,
-            onNavigateBack = { selected = null },
+            onNavigateBack = {
+                selected = null
+                filterBrand = null
+                page = BatteryPage.HOME
+            },
             bottomContent = {
                 BatteryBottomBar(
                     selected = BatteryBarItem.REPORTS,
@@ -275,7 +269,6 @@ fun BatteryHealthScreen(
                 },
                 onGuide = { page = BatteryPage.GUIDE },
                 onFaq = { page = BatteryPage.FAQ },
-                onFollowLongPress = { platform.showMessage(followLongPress) },
                 onMeasure = { measure() },
                 uploading = uploading,
                 parsing = parsing,
@@ -357,7 +350,6 @@ private fun BatteryHomeScreen(
     onExample: (String) -> Unit,
     onGuide: () -> Unit,
     onFaq: () -> Unit,
-    onFollowLongPress: () -> Unit,
     onMeasure: () -> Unit,
     uploading: Boolean,
     parsing: Boolean,
@@ -446,11 +438,7 @@ private fun BatteryHomeScreen(
                 subtitle = stringResource(Res.string.battery_faq_subtitle),
                 onClick = onFaq,
             )
-            BatteryFollowCard(
-                title = stringResource(Res.string.battery_follow_title),
-                subtitle = stringResource(Res.string.battery_follow_subtitle),
-                onLongPress = onFollowLongPress,
-            )
+
         }
     }
 }
@@ -467,26 +455,6 @@ private fun BatteryInfoPage(title: String, content: String, onBack: () -> Unit) 
             Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Text(content, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-    }
-}
-
-@Composable
-private fun BatteryFollowCard(title: String, subtitle: String, onLongPress: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp)
-            .pointerInput(Unit) { detectTapGestures(onLongPress = { onLongPress() }) },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-            Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Image(
-            painter = painterResource(Res.drawable.battery_follow_qr),
-            contentDescription = subtitle,
-            modifier = Modifier.size(76.dp),
-        )
     }
 }
 

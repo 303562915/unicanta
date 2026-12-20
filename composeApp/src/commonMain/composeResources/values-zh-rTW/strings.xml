@@ -3607,13 +3607,9 @@
     <string name="battery_faq_title">常見問題</string>
     <string name="battery_faq_subtitle">有疑問？先看常見問題</string>
     <string name="battery_faq_content">報告資料直接從系統日誌提取。不同系統介面、售後檢測和日誌演算法可能給出不同結果；健康度低於 100% 很常見。報告僅供參考。</string>
-    <string name="battery_follow_title">關注我們</string>
-    <string name="battery_follow_subtitle">長按二維碼獲取更多技巧</string>
-    <string name="battery_follow_long_press">請使用系統相機或微信掃描二維碼獲取更多技巧。</string>
     <string name="battery_rank_unlock_title">解鎖健康排名</string>
     <string name="battery_rank_unlock_message">觀看廣告，查看同機型的報告以及你的排名，一次解鎖 30 分鐘內有效，感謝你的支持</string>
     <string name="battery_watch_ad">觀看廣告</string>
-    <string name="battery_ad_unavailable">目前版本尚未接入激勵廣告服務。</string>
     <string name="battery_cancel">取消</string>
     <string name="battery_close">關閉</string>
     <string name="battery_loading">正在載入…</string>

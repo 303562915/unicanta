@@ -231,7 +231,7 @@ fun HyperOSCatalogScreen(
                 Row(Modifier.fillMaxWidth().height(58.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回", tint = catalogText(), modifier = Modifier.size(22.dp)) }
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        Text(when { selectedRelease != null -> "版本详情"; selectedDevice != null -> "机型详情"; selectedSchedule != null -> "发版时间表"; else -> "澎湃更新 | 微信小程序" }, fontSize = 19.sp, fontWeight = FontWeight.Medium, color = catalogText(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(when { selectedRelease != null -> "版本详情"; selectedDevice != null -> "机型详情"; selectedSchedule != null -> "发版时间表"; else -> "澎湃更新" }, fontSize = 19.sp, fontWeight = FontWeight.Medium, color = catalogText(), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     IconButton(onClick = { refresh(force = true) }, enabled = !loading) { Icon(Icons.Default.Refresh, "刷新", tint = catalogMuted(), modifier = Modifier.size(23.dp)) }
                 }

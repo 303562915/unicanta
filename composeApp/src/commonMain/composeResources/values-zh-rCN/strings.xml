@@ -3805,13 +3805,9 @@
     <string name="battery_faq_title">常见问题</string>
     <string name="battery_faq_subtitle">有疑问？先看常见问题</string>
     <string name="battery_faq_content">报告数据直接从系统日志提取。不同系统界面、售后检测和日志算法可能给出不同结果；健康度低于 100% 很常见。报告仅供参考。</string>
-    <string name="battery_follow_title">关注我们</string>
-    <string name="battery_follow_subtitle">长按二维码获取更多技巧</string>
-    <string name="battery_follow_long_press">请使用系统相机或微信扫描二维码获取更多技巧。</string>
     <string name="battery_rank_unlock_title">解锁健康排名</string>
     <string name="battery_rank_unlock_message">观看广告，查看同机型的报告以及你的排名，一次解锁 30 分钟内有效，感谢你的支持</string>
     <string name="battery_watch_ad">观看广告</string>
-    <string name="battery_ad_unavailable">当前版本暂未接入激励广告服务。</string>
     <string name="battery_cancel">取消</string>
     <string name="battery_close">关闭</string>
     <string name="battery_loading">正在加载…</string>
