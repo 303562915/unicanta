@@ -59,10 +59,6 @@ import io.github.samolego.canta.ui.component.CollapsingBottomBar
 import io.github.samolego.canta.ui.component.FloatingPillBar
 import io.github.samolego.canta.ui.component.dockScroll
 import io.github.samolego.canta.ui.component.rememberDockVisibility
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import io.github.samolego.canta.ui.fl.FlGlass
-import io.github.samolego.canta.ui.fl.FlNavBarStyle
 import io.github.samolego.canta.ui.fl.FlGlyphIcon
 import io.github.samolego.canta.ui.fl.FlGlyphs
 import kotlinx.coroutines.async
@@ -100,9 +96,6 @@ fun HyperOSCatalogScreen(
     onOpenPost: (Long) -> Unit,
     onNavigateBack: () -> Unit,
     key: Any? = null,
-    dockedNavBar: Boolean = false,
-    liquidGlass: Int = 0,
-    lensSeeThrough: Boolean = true,
     profile: DeviceProfile? = null,
 ) {
     var destination by remember { mutableIntStateOf(2) }
@@ -216,11 +209,10 @@ fun HyperOSCatalogScreen(
     // 机型详情 / 版本详情 / 时间表都在本页内部，系统返回先退这些子页，别直接弹回「我的」。
     BackHandler(enabled = selectedRelease != null || selectedDevice != null || selectedSchedule != null || destination != 2) { back() }
 
-    val dockBackdrop = rememberLayerBackdrop()
     val (dock, dockScroll) = rememberDockVisibility()
     Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
-        modifier = Modifier.fillMaxSize().layerBackdrop(dockBackdrop).dockScroll(dockScroll),
+        modifier = Modifier.fillMaxSize().dockScroll(dockScroll),
         containerColor = catalogBackground(),
         topBar = {
             Column(Modifier.fillMaxWidth().background(catalogBackground()).statusBarsPadding()) {
@@ -234,7 +226,7 @@ fun HyperOSCatalogScreen(
             }
         },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).padding(bottom = 96.dp)) {
+        Column(Modifier.fillMaxSize().padding(padding)) {
             when {
                 selectedRelease != null -> HyperOSReleaseDetail(selectedRelease!!)
                 selectedDevice != null -> HyperOSDeviceDetail(
@@ -276,7 +268,7 @@ fun HyperOSCatalogScreen(
         }
     }
         CollapsingBottomBar(
-            visible = if (dockedNavBar) true else dock.visible,
+            visible = dock.visible,
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
             FloatingPillBar(
@@ -303,10 +295,6 @@ fun HyperOSCatalogScreen(
                     }
                     actionStatus = ""
                 },
-                style = if (dockedNavBar) FlNavBarStyle.Docked else FlNavBarStyle.Floating,
-                glass = FlGlass.ofStored(liquidGlass),
-                lensSeeThrough = lensSeeThrough,
-                backdrop = dockBackdrop,
             )
         }
     }
@@ -388,7 +376,7 @@ private fun DeviceCatalog(
     }
     if (devices.isEmpty()) { EmptyCatalogState(loading); return }
     if(loading) Text("正在同步机型…", Modifier.padding(horizontal = 14.dp, vertical = 4.dp), fontSize = 11.sp, color = catalogMuted())
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 7.dp, bottom = 100.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         items(devices, key = { "${it.codename}:${it.deviceName}" }) { device ->
             val latestRelease = latestReleaseByCodename[device.deviceName] ?: latestReleaseByCodename[device.codename]
             DeviceRow(device, latestRelease, repository, deviceLaunchDate(device)) { onOpenDetail(device) }
@@ -454,7 +442,7 @@ private fun HyperOSDeviceDetail(
     LaunchedEffect(device.codename, device.deviceName, device.sourceUrl) { firmware = store.firmware(device); loading = false }
     val shown = firmware.orEmpty().filter { channel == "全部" || releaseFilterMatches(it, channel) }
     val uri = LocalUriHandler.current
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 100.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(CatalogBlue).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -490,7 +478,7 @@ private fun HyperOSDeviceDetail(
 private fun HyperOSReleaseDetail(release: HyperOSRelease) {
     val uri = LocalUriHandler.current
     val clipboard = LocalClipboardManager.current
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 100.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(catalogSurface()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(release.updateVersion, fontSize = 23.sp, fontWeight = FontWeight.SemiBold, color = catalogText())
@@ -583,7 +571,7 @@ private fun ReleaseBadge(label: String) {
 @Composable
 private fun ReleaseList(releases: List<HyperOSRelease>, loading: Boolean, onOpenDetail: (HyperOSRelease) -> Unit) {
     if(releases.isEmpty()) { EmptyCatalogState(loading); return }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 100.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         items(releases, key = { it.id }) { release -> ReleaseRow(release) { onOpenDetail(release) } }
     }
 }
@@ -623,7 +611,7 @@ private fun ReleaseTimeline(releases: List<HyperOSRelease>, devices: List<HyperO
     Column(Modifier.fillMaxSize()) {
         FilterRow(listOf("全部", "正式版", "Beta版", "开发版"), scheduleChannel) { scheduleChannel = it }
         if(groups.isEmpty()) { EmptyCatalogState(loading); return@Column }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 100.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { Text("按源站已收录固件汇总；未公布的推送计划不计入统计。", fontSize = 11.sp, color = catalogMuted(), modifier = Modifier.padding(4.dp)) }
         items(groups, key = { it.key }) { (key, rows) ->
             val count = rows.flatMap { it.devices }.map { it.codename }.distinct().size
@@ -816,7 +804,7 @@ private fun HyperOSEmailBindingPanel(
         value.contains("@") && value.substringAfter("@").contains(".")
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 100.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -974,7 +962,7 @@ private fun HyperOSReviewsPanel(
             targets.isEmpty() -> EmptyCatalogState(false)
             else -> LazyColumn(
                 Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 100.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (loadError) item {
@@ -1039,7 +1027,7 @@ private fun HyperOSReviewDetail(
 
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(10.dp),
+        contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 100.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
