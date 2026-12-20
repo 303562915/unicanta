@@ -5759,12 +5759,8 @@ class PlanRepository(
         if (AIRPORT_SNAPSHOT_READ_ENABLED) {
             // 这一路拿到的行里没有「我投过什么 / 我打了几星」（投影是匿名公开的），所以每一条出口
             // 都先过 [overlayMyAirportVotes]：本机记过的那几笔贴上去，没记过的保持投影原样。
-            if (snapshotFresh(airportSnapshotReadAt)) {
-                edgeAirportSnapshot.cached()?.let { cached ->
-                    markAnswered()
-                    return overlayMyAirportVotes(viewer, cached)
-                }
-            }
+            // 机场列表以 CF/D1 为准：每次都先问边缘，5 分钟缓存只在边缘不可用时兜底。
+            // 这样邀请链接/价格在后台改完后，用户下次打开就能拿到最新一版，不被旧缓存拖住。
             when (val edge = edgeAirportSnapshot.refreshResult(limit = SNAPSHOT_PAGE_LIMIT)) {
                 is SnapshotRefreshResult.Success -> {
                     // 边缘整轮成功（包括空列表）就是答案，不再回落后端 / 离线快照链。
