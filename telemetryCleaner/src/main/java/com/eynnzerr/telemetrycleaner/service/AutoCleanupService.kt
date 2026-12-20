@@ -184,12 +184,12 @@ class AutoCleanupService : Service() {
             settings.setAutoCleanupStatus(AutoCleanupStatus.STARTING)
             createNotificationChannel()
             try {
-                // Android 10–13 have no special-use foreground service type.
+                // Android 9–13 have no special-use foreground service type.
                 @Suppress("DEPRECATION")
                 val serviceType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                     ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
                 } else {
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_NONE
+                    0
                 }
                 ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(AutoCleanupStatus.STARTING), serviceType)
                 promotedToForeground = true

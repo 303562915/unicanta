@@ -3,11 +3,13 @@ package com.eynnzerr.telemetrycleaner.data
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.os.Build
 import android.os.Process
 import android.os.UserHandle
 import android.os.UserManager
 import androidx.annotation.MainThread
+import androidx.core.graphics.drawable.toBitmap
 import com.eynnzerr.telemetrycleaner.BuildConfig
 import com.eynnzerr.telemetrycleaner.data.packagemanager.DhizukuBridge
 import com.eynnzerr.telemetrycleaner.data.packagemanager.PackageCommands
@@ -19,7 +21,11 @@ import com.eynnzerr.telemetrycleaner.data.packagemanager.toLookupResult
 import com.eynnzerr.telemetrycleaner.data.preferences.AutoCleanupHistoryStore
 import com.eynnzerr.telemetrycleaner.data.preferences.AutoCleanupRemoval
 import com.eynnzerr.telemetrycleaner.data.preferences.CleanerSettings
+import com.eynnzerr.telemetrycleaner.data.preferences.removalKey
+import java.io.File
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.currentCoroutineContext
@@ -31,6 +37,14 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+
+/**
+ * Identity shown before the user adds a verified package to the directory.
+ *
+ * @property entry Exact package name and the application label for this device.
+ * @property icon Application icon for the dialog, or null when its resources are inaccessible.
+ */
+internal data class CustomPackagePreview(val entry: PackageEntry, val icon: Bitmap?)
 
 /**
  * Results of one background check against a fresh package-manager snapshot.
@@ -138,19 +152,47 @@ class CleanerRepository internal constructor(
     suspend fun requestPermission() = sessionManager.requestPermission()
 
     /** Reads active package records for the app's Android user and other visible spaces. */
-    suspend fun scan(): ScanSnapshot = sessionManager.withPackageCommands { commands, _ ->
-        val manager = appContext.packageManager
-        val customEntries = settings.readPreferences().customPackageNames.sorted().map(::customEntry)
-        scanPackages(commands, PackageDirectory.variants.values + customEntries, manager)
+    suspend fun scan(): ScanSnapshot {
+        val (snapshot, customNames) = sessionManager.withPackageCommands { commands, _ ->
+            val manager = appContext.packageManager
+            val names = settings.readPreferences().customPackageNames.sorted()
+            val customEntries = names.map(::customEntry)
+            scanPackages(commands, PackageDirectory.variants.values + customEntries, manager) to names
+        }
+        if (customNames.isEmpty()) return snapshot
+        val customSet = customNames.toSet()
+        return withContext(Dispatchers.IO) {
+            snapshot.copy(
+                packages = snapshot.packages.map { detected ->
+                    val pkg = detected.entry.packageName
+                    if (pkg in customSet && detected.entry.displayName == pkg && detected.systemPath != null) {
+                        val entry = customEntry(pkg, archiveInfo(pkg, detected.systemPath))
+                        if (entry.displayName != pkg) detected.copy(entry = entry) else detected
+                    } else {
+                        detected
+                    }
+                },
+            )
+        }
     }
 
-    /** Verifies whether an exact package name exists in an actionable state on the device. */
-    internal suspend fun lookupPackage(packageName: String): PackageEntry? = sessionManager.withPackageCommands { commands, _ ->
+    /** Checks the exact package and loads its preview only for the interactive add dialog. */
+    internal suspend fun lookupPackage(packageName: String): CustomPackagePreview? {
         require(isExactPackageName(packageName))
-        when (commands.read(packageName).toLookupResult()) {
-            is PackageLookupResult.Found -> PackageDirectory.variants[packageName] ?: customEntry(packageName)
-            PackageLookupResult.Missing -> null
-            PackageLookupResult.Unavailable -> error("Could not verify $packageName")
+        val record = sessionManager.withPackageCommands { commands, _ ->
+            when (val result = commands.read(packageName).toLookupResult()) {
+                is PackageLookupResult.Found -> result.record
+                PackageLookupResult.Missing -> null
+                PackageLookupResult.Unavailable -> error("Could not verify $packageName")
+            }
+        } ?: return null
+        return withContext(Dispatchers.IO) {
+            val info = applicationInfo(packageName) ?: archiveInfo(packageName, record.codePath)
+            val size = (48 * appContext.resources.displayMetrics.density).roundToInt().coerceAtLeast(1)
+            val icon = runCatching {
+                info?.loadIcon(appContext.packageManager)?.toBitmap(size, size)
+            }.getOrNull()
+            CustomPackagePreview(customEntry(packageName, info), icon)
         }
     }
 
@@ -163,21 +205,37 @@ class CleanerRepository internal constructor(
         emitChange = customPackageChangesFlow::emit,
     )
 
-    /** Resolves an optional application label for a package already identified by the privileged service. */
-    private fun customEntry(packageName: String): PackageEntry {
-        val info = try {
-            appContext.packageManager.getApplicationInfo(packageName, PackageManager.MATCH_UNINSTALLED_PACKAGES)
-        } catch (_: PackageManager.NameNotFoundException) {
-            null
-        } catch (_: SecurityException) {
-            null
-        }
-        return customEntry(packageName, info)
+    /** Resolves a package visible to the app, including a retained system copy. */
+    private fun applicationInfo(packageName: String): ApplicationInfo? = try {
+        appContext.packageManager.getApplicationInfo(packageName, PackageManager.MATCH_UNINSTALLED_PACKAGES)
+    } catch (_: PackageManager.NameNotFoundException) {
+        null
+    } catch (_: SecurityException) {
+        null
     }
 
+    /** Reads the verified package's own APK when Android filters it from the app's package queries. */
+    private fun archiveInfo(packageName: String, codePath: String?): ApplicationInfo? = runCatching {
+        val path = File(codePath ?: return@runCatching null)
+        val apk = when {
+            path.isFile -> path
+            path.resolve("base.apk").isFile -> path.resolve("base.apk")
+            else -> path.resolve("${path.name}.apk")
+        }
+        if (!apk.canRead()) return@runCatching null
+        val archive = appContext.packageManager.getPackageArchiveInfo(apk.path, 0) ?: return@runCatching null
+        if (archive.packageName != packageName) return@runCatching null
+        archive.applicationInfo?.apply {
+            sourceDir = apk.path
+            publicSourceDir = apk.path
+        }
+    }.getOrNull()
+
     /** Other Android users' packages may be visible to the privileged service only by name. */
-    private fun customEntry(packageName: String, info: ApplicationInfo?): PackageEntry {
-        val label = info?.loadLabel(appContext.packageManager)?.toString()?.takeIf(String::isNotBlank)
+    private fun customEntry(packageName: String, info: ApplicationInfo? = applicationInfo(packageName)): PackageEntry {
+        val label = runCatching {
+            info?.loadLabel(appContext.packageManager)?.toString()
+        }.getOrNull()?.takeIf(String::isNotBlank)
         return PackageEntry(packageName, label ?: packageName, emptySet())
     }
 
@@ -200,6 +258,8 @@ class CleanerRepository internal constructor(
                     if (action != PackageAction.RESTORE && target.packageName in CriticalSystemPackages.names) {
                         return@map ChangeOutcome(target, false, ChangeFailure.ProtectedSystemPackage)
                     }
+                    val serial = target.userSerialNumber ?: userSerialNumber(target.userId)
+                    var submitted = false
                     val outcome = changePackage(
                         commands = commands,
                         backend = backend,
@@ -209,10 +269,17 @@ class CleanerRepository internal constructor(
                         dhizukuFallbackEnabled = preferences.dhizukuFallbackEnabled,
                         submitDeniedFailure = ChangeFailure.SpaceStateUnverified,
                         canSubmit = {
-                            val expectedSerial = target.userSerialNumber
-                            expectedSerial == null || userSerialNumber(target.userId) == expectedSerial
+                            val allowed = serial == null || userSerialNumber(target.userId) == serial
+                            submitted = submitted || allowed
+                            allowed
                         },
                     )
+                    // An already absent package can return success without submitting a removal.
+                    if (outcome.success && serial != null && (submitted || action != PackageAction.UNINSTALL)) {
+                        withContext(NonCancellable) {
+                            settings.setManuallyRemoved(removalKey(serial, target.packageName), action == PackageAction.UNINSTALL)
+                        }
+                    }
                     val denialLog = outcome.denialLog
                     if (denialLog == null) {
                         outcome
@@ -237,22 +304,43 @@ class CleanerRepository internal constructor(
             if (!initialPreferences.autoCleanupEnabled) {
                 return@withPackageCommands AutoCleanupResult(hasSpaces = false, outcomes = emptyList())
             }
-            val snapshot = scanPackages(commands, PackageDirectory.autoCleanupNames.map(PackageDirectory.variants::getValue))
+            val entries = initialPreferences.removals.map { it.substringAfter(':') }.distinct().mapNotNull { name ->
+                if (name in CriticalSystemPackages.names) return@mapNotNull null
+                PackageDirectory.variants[name]
+                    ?: name.takeIf { it in initialPreferences.customPackageNames }?.let { customEntry(it) }
+            }
+            if (entries.isEmpty()) {
+                val hasSpaces = when (val serials = initialPreferences.selectedUserSerials) {
+                    null -> true
+                    else -> serials.isNotEmpty() &&
+                        initialPreferences.selectedUsers(scanPackages(commands, emptyList())).isNotEmpty()
+                }
+                return@withPackageCommands AutoCleanupResult(hasSpaces, emptyList())
+            }
+            val snapshot = scanPackages(commands, entries)
             val users = snapshot.users.associateBy(AndroidUser::id)
             val spaces = initialPreferences.selectedUsers(snapshot)
             val targets = snapshot.targetsFor(
                 action = PackageAction.UNINSTALL,
                 selectedUserIds = spaces,
                 includeDisabledForUninstall = false,
-            )
+            ).filter { target ->
+                val serial = users.getValue(target.userId).serialNumber ?: return@filter false
+                removalKey(serial, target.packageName) in initialPreferences.removals
+            }
             val hasUnverifiedPackages = snapshot.packages.any { detected ->
-                spaces.any { detected.users[it] == PackageState.UNKNOWN }
+                spaces.any checkSpace@{ id ->
+                    val serial = users.getValue(id).serialNumber ?: return@checkSpace false
+                    removalKey(serial, detected.entry.packageName) in initialPreferences.removals &&
+                        detected.users[id] == PackageState.UNKNOWN
+                }
             }
             var submittedChange = false
             try {
                 val outcomes = targets.map { target ->
                     operationContext.ensureActive()
                     val user = users.getValue(target.userId)
+                    val key = removalKey(requireNotNull(user.serialNumber), target.packageName)
                     var allowedToSubmit: Boolean? = null
                     val outcome = changePackage(
                         commands = commands,
@@ -265,7 +353,7 @@ class CleanerRepository internal constructor(
                         operationContext.ensureActive()
                         val latest = settings.readPreferences()
                         operationContext.ensureActive()
-                        val allowed = latest.autoCleanupEnabled &&
+                        val allowed = latest.autoCleanupEnabled && key in latest.removals &&
                             serial == user.serialNumber && latest.includes(user, snapshot.currentUserId)
                         allowedToSubmit = allowedToSubmit == true || allowed
                         if (allowed) submittedChange = true
@@ -335,11 +423,6 @@ class CleanerRepository internal constructor(
                 submitDeniedFailure = submitDeniedFailure,
                 deleteThroughAppProcess = if (backend == PrivilegeBackend.SHIZUKU) ::uninstallThroughShizuku else null,
                 deleteThroughDhizuku = if (allowDhizukuFallback) dhizukuBridge::uninstall else null,
-                hideThroughDhizuku = if (allowDhizukuFallback) { pkg, uid ->
-                    dhizukuBridge.setApplicationHidden(pkg, uid, hidden = true)
-                } else {
-                    null
-                },
                 unhideThroughDhizuku = if (allowDhizukuUnhide) { pkg, uid ->
                     dhizukuBridge.setApplicationHidden(pkg, uid, hidden = false)
                 } else {

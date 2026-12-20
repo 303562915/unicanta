@@ -1,5 +1,7 @@
 package com.eynnzerr.telemetrycleaner.data
 
+import androidx.annotation.StringRes
+
 /** The user's choice of how to authorize package operations. */
 enum class PrivilegeBackend { SHIZUKU, ROOT }
 
@@ -30,11 +32,13 @@ enum class Carrier { UNICOM, TELECOM, MOBILE }
  * @property packageName The Android package name used for exact lookup.
  * @property displayName The known component name or the device's application label when available.
  * @property carriers The associated carriers, if known and applicable.
+ * @property purpose Localized purpose and observed data use, if documented for this package.
  */
 data class PackageEntry(
     val packageName: String,
     val displayName: String,
     val carriers: Set<Carrier>,
+    @param:StringRes val purpose: Int? = null,
 )
 
 /** Matches Android package identifiers with at least two dot-separated segments. */
@@ -91,7 +95,7 @@ data class ComponentPermission(
  * @property versionCode The version used to guard a mutation against a concurrent update.
  * @property systemPath The active APK code path, including a staged system update if applicable.
  * @property users The observed installation state keyed by user ID.
- * @property hasVerifiedSystemIdentity Whether Android reports a system package with an application-range ID.
+ * @property hasVerifiedSystemIdentity Whether Android reports a system package eligible for background checks.
  * @property hasSystemCopy Whether the package flags indicate a system copy, or null if flags are unavailable.
  * @property permissions Requested permissions, or null if declarations could not be read.
  * @property scanIssues Reasons the scanner could not confirm the state, keyed by user ID.
@@ -289,12 +293,10 @@ sealed interface ChangeFailure {
  * @property success Whether Android reports the requested resulting state.
  * @property failure The structured reason an operation failed or could not be confirmed.
  * @property denialLog Diagnostics from a manual uninstall rejected by the package service.
- * @property hiddenInstead Whether Dhizuku hid the package as a fallback when disabling it was blocked.
  */
 data class ChangeOutcome(
     val target: ChangeTarget,
     val success: Boolean,
     val failure: ChangeFailure? = null,
     val denialLog: String? = null,
-    val hiddenInstead: Boolean = false,
 )

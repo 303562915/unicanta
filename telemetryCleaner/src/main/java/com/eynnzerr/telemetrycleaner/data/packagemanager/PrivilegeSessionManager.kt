@@ -204,18 +204,20 @@ internal class PrivilegeSessionManager(
 
     /** Distinguishes an absent Shizuku installation from a stopped connection. */
     private fun unavailableShizukuStatus(): PrivilegeStatus =
-        try {
-            appContext.packageManager.getApplicationInfo(SHIZUKU_PACKAGE, 0)
-            PrivilegeStatus.STOPPED
-        } catch (_: PackageManager.NameNotFoundException) {
-            PrivilegeStatus.MISSING
-        }
+        if (SHIZUKU_PACKAGES.any(::isPackageInstalled)) PrivilegeStatus.STOPPED else PrivilegeStatus.MISSING
+
+    private fun isPackageInstalled(packageName: String): Boolean = try {
+        appContext.packageManager.getApplicationInfo(packageName, 0)
+        true
+    } catch (_: PackageManager.NameNotFoundException) {
+        false
+    }
 
     private companion object {
         /** Identifies backend connection failures in logcat. */
         const val TAG = "PrivilegeSessionManager"
 
-        const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
+        val SHIZUKU_PACKAGES = listOf("moe.shizuku.privileged.api", "af.shizuku.plus.api")
         const val PERMISSION_REQUEST = 31
     }
 }

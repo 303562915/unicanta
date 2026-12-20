@@ -2,8 +2,10 @@
 
 package com.eynnzerr.telemetrycleaner.ui.cleaner
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -75,6 +77,7 @@ internal data class SummaryStatusKey(
     val connection: PrivilegeConnection,
     val activity: CleanerActivity,
     val installedCount: Int?,
+    val disabledCount: Int = 0,
     val hasIncompleteResults: Boolean,
     val noSpacesSelected: Boolean,
     val hasSnapshot: Boolean,
@@ -106,21 +109,29 @@ internal fun CleanerState.summaryStatusKey(): SummaryStatusKey {
     val hasIncompleteResults = snapshot?.packages?.any { result ->
         selectedUserIds.any { result.hasUnresolvedStatus(it) }
     } == true
-    val installedCount = if (ready && snapshot != null && selectedUserIds.isNotEmpty()) {
+    val scopedReady = ready && snapshot != null && selectedUserIds.isNotEmpty()
+    val installedCount = if (scopedReady) {
         snapshot.packages.count { result ->
-            selectedUserIds.any { userId ->
-                result.users[userId] == PackageState.INSTALLED ||
-                    result.users[userId] == PackageState.DISABLED ||
-                    result.users[userId] == PackageState.HIDDEN
-            }
+            selectedUserIds.any { userId -> result.users[userId] == PackageState.INSTALLED }
         }
     } else {
         null
+    }
+    val disabledCount = if (scopedReady) {
+        snapshot.packages.count { result ->
+            selectedUserIds.none { userId -> result.users[userId] == PackageState.INSTALLED } &&
+                selectedUserIds.any { userId ->
+                    result.users[userId] == PackageState.DISABLED || result.users[userId] == PackageState.HIDDEN
+                }
+        }
+    } else {
+        0
     }
     return SummaryStatusKey(
         connection = connection,
         activity = activity,
         installedCount = installedCount,
+        disabledCount = disabledCount,
         hasIncompleteResults = hasIncompleteResults,
         noSpacesSelected = ready && snapshot != null && selectedUserIds.isEmpty(),
         hasSnapshot = snapshot != null,
@@ -134,7 +145,7 @@ private data class SummaryPresentation(
     val summaryTitle: String,
     val pillText: String,
     val connectionLabel: String,
-    val subtitle: Int?,
+    val subtitle: String?,
     val cardTone: SummaryTone,
     val pillTone: SummaryTone,
     val busy: Boolean,
@@ -174,15 +185,21 @@ private fun summaryPresentation(state: CleanerState): SummaryPresentation {
 
     val subtitle = if (state.activity == CleanerActivity.IDLE) {
         when (status) {
-            PrivilegeStatus.MISSING -> if (isRoot) R.string.root_setup_explanation else R.string.setup_explanation
-            PrivilegeStatus.STOPPED -> if (isRoot) null else R.string.start_explanation
-            PrivilegeStatus.PERMISSION_REQUIRED ->
-                if (isRoot) R.string.root_permission_explanation else R.string.permission_explanation
-            PrivilegeStatus.CONNECTING -> if (isRoot) null else R.string.waiting_for_shizuku
-            PrivilegeStatus.ERROR -> if (isRoot) R.string.root_error_explanation else null
+            PrivilegeStatus.MISSING -> stringResource(if (isRoot) R.string.root_setup_explanation else R.string.setup_explanation)
+            PrivilegeStatus.STOPPED -> if (isRoot) null else stringResource(R.string.start_explanation)
+            PrivilegeStatus.PERMISSION_REQUIRED -> stringResource(
+                if (isRoot) R.string.root_permission_explanation else R.string.permission_explanation,
+            )
+            PrivilegeStatus.CONNECTING -> if (isRoot) null else stringResource(R.string.waiting_for_shizuku)
+            PrivilegeStatus.ERROR -> if (isRoot) stringResource(R.string.root_error_explanation) else null
             PrivilegeStatus.READY -> when {
-                state.snapshot == null && state.error == null -> R.string.scan_ready_description
-                hasIncompleteResults -> R.string.summary_scan_incomplete_description
+                state.snapshot == null && state.error == null -> stringResource(R.string.scan_ready_description)
+                hasIncompleteResults -> stringResource(R.string.summary_scan_incomplete_description)
+                key.disabledCount > 0 -> pluralStringResource(
+                    R.plurals.summary_disabled_components,
+                    key.disabledCount,
+                    key.disabledCount,
+                )
                 else -> null
             }
         }
@@ -324,7 +341,7 @@ internal fun SummaryCard(state: CleanerState, onIntent: (CleanerIntent) -> Unit)
             }
             if (presentation.subtitle != null) {
                 Text(
-                    text = stringResource(presentation.subtitle),
+                    text = presentation.subtitle,
                     style = MaterialTheme.typography.bodyMedium,
                     color = contentColor.copy(alpha = 0.85f),
                 )
@@ -356,7 +373,12 @@ internal fun SummaryCard(state: CleanerState, onIntent: (CleanerIntent) -> Unit)
                             size = ExpressiveButtonSize.SMALL,
                         ) {
                             val launch = context.packageManager.getLaunchIntentForPackage(SHIZUKU_PACKAGE)
-                            context.startActivity(launch ?: Intent(Intent.ACTION_VIEW, Uri.parse(SHIZUKU_SETUP_URL)))
+                                ?: context.packageManager.getLaunchIntentForPackage(SHIZUKU_PLUS_PACKAGE)
+                            try {
+                                context.startActivity(launch ?: Intent(Intent.ACTION_VIEW, Uri.parse(SHIZUKU_SETUP_URL)))
+                            } catch (_: ActivityNotFoundException) {
+                                Toast.makeText(context, R.string.settings_open_link_failed, Toast.LENGTH_SHORT).show()
+                            }
                         }
                         status == PrivilegeStatus.PERMISSION_REQUIRED -> ExpressiveButton(
                             label = R.string.authorize,
@@ -559,4 +581,5 @@ internal fun CleanerError.messageRes(): Int = when (this) {
 }
 
 private const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
+private const val SHIZUKU_PLUS_PACKAGE = "af.shizuku.plus.api"
 private const val SHIZUKU_SETUP_URL = "https://shizuku.rikka.app/guide/setup/"

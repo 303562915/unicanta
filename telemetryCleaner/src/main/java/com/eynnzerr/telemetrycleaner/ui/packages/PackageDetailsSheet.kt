@@ -191,7 +191,9 @@ private fun DetailFields(result: DetectedPackage, users: List<AndroidUser>) {
     val scope = rememberCoroutineScope()
     val copyLabel = stringResource(R.string.copy_package_name)
 
+    val purpose = result.entry.purpose?.let { stringResource(it) }
     val metadataRows = buildList<Pair<Int, String>> {
+        purpose?.let { add(R.string.details_purpose to it) }
         result.versionName?.let { add(R.string.details_version to it) }
         result.systemPath?.let { add(R.string.details_system_path to it) }
     }

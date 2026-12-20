@@ -4,6 +4,7 @@ package com.eynnzerr.telemetrycleaner.ui.packages
 
 import android.text.Annotation
 import android.text.Spanned
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -14,9 +15,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -34,7 +37,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.LinkAnnotation
@@ -45,8 +50,10 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.eynnzerr.telemetrycleaner.R
+import com.eynnzerr.telemetrycleaner.data.CustomPackagePreview
 import com.eynnzerr.telemetrycleaner.data.PackageEntry
 import com.eynnzerr.telemetrycleaner.feature.packages.AddCustomPackageStatus
 import com.eynnzerr.telemetrycleaner.ui.components.PackageInfoCard
@@ -148,51 +155,88 @@ internal fun CustomDirectoryEntry(
     }
 }
 
-/** Prompts for an exact package identifier, explains the risk scope, and verifies device presence before adding. */
+/** Shows the identity returned by the device directly below the checked name. */
+@Composable
+private fun DetectedAppCard(preview: CustomPackagePreview) {
+    PackageInfoCard {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (preview.icon != null) {
+                Image(
+                    bitmap = preview.icon.asImageBitmap(),
+                    contentDescription = null,
+                    modifier = Modifier.size(48.dp),
+                )
+            } else {
+                Icon(
+                    painter = painterResource(R.drawable.ic_settings_directory),
+                    contentDescription = null,
+                    modifier = Modifier.size(48.dp),
+                )
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (preview.entry.displayName != preview.entry.packageName) {
+                    Text(
+                        text = preview.entry.displayName,
+                        style = MaterialTheme.typography.titleMediumEmphasized,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                PackageNameText(preview.entry.packageName)
+            }
+        }
+    }
+}
+
+/** Checks the entered name first and offers Add only after displaying the matching app. */
 @Composable
 internal fun AddCustomPackageDialog(
     input: String,
     status: AddCustomPackageStatus,
     onInputChange: (String) -> Unit,
-    onSubmit: () -> Unit,
+    onCheck: () -> Unit,
+    onAdd: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val verifying = status is AddCustomPackageStatus.Verifying
+    val found = status as? AddCustomPackageStatus.Found
+    val busy = verifying || found?.saving == true
+    val keyboard = LocalSoftwareKeyboardController.current
+    val check = {
+        keyboard?.hide()
+        onCheck()
+    }
     val errorMessage = when (status) {
         AddCustomPackageStatus.Idle,
         AddCustomPackageStatus.Verifying,
+        AddCustomPackageStatus.NotFound,
+        is AddCustomPackageStatus.Found,
         -> null
         AddCustomPackageStatus.InvalidFormat -> stringResource(R.string.custom_package_invalid_format)
         AddCustomPackageStatus.CriticalPackage -> stringResource(R.string.custom_package_critical_protected)
         AddCustomPackageStatus.AlreadyBundled -> stringResource(R.string.custom_package_already_bundled)
         AddCustomPackageStatus.AlreadyAdded -> stringResource(R.string.custom_package_already_added)
         AddCustomPackageStatus.NeedsConnection -> stringResource(R.string.custom_package_needs_connection)
-        is AddCustomPackageStatus.NotFound -> stringResource(R.string.custom_package_not_found, status.packageName)
         AddCustomPackageStatus.LookupFailed -> stringResource(R.string.custom_package_lookup_failed)
-        AddCustomPackageStatus.SaveFailed -> stringResource(R.string.settings_save_failed)
     }
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
         title = { Text(stringResource(R.string.custom_package_add_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f),
-                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                ) {
-                    Text(
-                        text = stringResource(R.string.custom_package_add_warning),
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 OutlinedTextField(
                     value = input,
                     onValueChange = onInputChange,
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = !verifying,
+                    enabled = found?.saving != true,
                     label = { Text(stringResource(R.string.custom_package_input_label)) },
                     placeholder = { Text(stringResource(R.string.custom_package_input_placeholder)) },
                     singleLine = true,
@@ -203,7 +247,7 @@ internal fun AddCustomPackageDialog(
                     ),
                     keyboardActions = KeyboardActions(
                         onDone = {
-                            if (!verifying && input.isNotBlank()) onSubmit()
+                            if (!busy && found == null && input.isNotBlank()) check() else defaultKeyboardAction(ImeAction.Done)
                         },
                     ),
                     isError = errorMessage != null,
@@ -217,22 +261,38 @@ internal fun AddCustomPackageDialog(
                         else -> null
                     },
                 )
+                if (found != null) {
+                    DetectedAppCard(found.preview)
+                } else if (status == AddCustomPackageStatus.NotFound) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f),
+                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.custom_package_not_found),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
             }
         },
         confirmButton = {
             Button(
-                onClick = onSubmit,
-                enabled = !verifying && input.isNotBlank(),
+                onClick = if (found == null) check else onAdd,
+                enabled = !busy && input.isNotBlank(),
                 shapes = ButtonDefaults.shapes(),
             ) {
-                if (verifying) {
+                if (busy) {
                     LoadingIndicator(
                         modifier = Modifier.size(18.dp),
                         color = MaterialTheme.colorScheme.onPrimary,
                     )
                     Spacer(Modifier.width(6.dp))
                 }
-                Text(stringResource(R.string.custom_package_add_confirm))
+                Text(stringResource(if (found == null) R.string.custom_package_check else R.string.custom_package_add_confirm))
             }
         },
         dismissButton = {

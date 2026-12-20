@@ -4,8 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.eynnzerr.telemetrycleaner.data.CleanerRepository
 import com.eynnzerr.telemetrycleaner.data.CriticalSystemPackages
+import com.eynnzerr.telemetrycleaner.data.CustomPackagePreview
 import com.eynnzerr.telemetrycleaner.data.PackageDirectory
-import com.eynnzerr.telemetrycleaner.data.PackageEntry
 import com.eynnzerr.telemetrycleaner.data.PrivilegeBackend
 import com.eynnzerr.telemetrycleaner.data.PrivilegeConnection
 import com.eynnzerr.telemetrycleaner.data.PrivilegeStatus
@@ -35,9 +35,17 @@ internal sealed interface AddCustomPackageStatus {
     data object AlreadyBundled : AddCustomPackageStatus
     data object AlreadyAdded : AddCustomPackageStatus
     data object NeedsConnection : AddCustomPackageStatus
-    data class NotFound(val packageName: String) : AddCustomPackageStatus
+    /** The device has no component matching the exact name. */
+    data object NotFound : AddCustomPackageStatus
     data object LookupFailed : AddCustomPackageStatus
-    data object SaveFailed : AddCustomPackageStatus
+
+    /**
+     * A successful check awaiting explicit confirmation.
+     *
+     * @property preview App identity returned by the most recent check.
+     * @property saving Whether the confirmed addition is being persisted.
+     */
+    data class Found(val preview: CustomPackagePreview, val saving: Boolean = false) : AddCustomPackageStatus
 }
 
 /** Immutable screen state for [com.eynnzerr.telemetrycleaner.ui.packages.PackageDirectoryScreen]. */
@@ -75,7 +83,7 @@ internal fun validateCustomPackageInput(
 /** Owns custom test-package verification, addition, and removal within the component directory. */
 internal class PackageDirectoryViewModel(
     private val connectionFlow: StateFlow<PrivilegeConnection>,
-    private val lookupPackage: suspend (String) -> PackageEntry?,
+    private val lookupPackage: suspend (String) -> CustomPackagePreview?,
     private val setCustomPackage: suspend (String, Boolean) -> Boolean,
     settings: CleanerSettings,
 ) : ViewModel() {
@@ -96,8 +104,8 @@ internal class PackageDirectoryViewModel(
     private val inputFlow = MutableStateFlow("")
     private val statusFlow = MutableStateFlow<AddCustomPackageStatus>(AddCustomPackageStatus.Idle)
 
-    private var verifyJob: Job? = null
-    private var activeRequestId: Long = 0L
+    /** A lookup or confirmed save belonging to the current dialog input. */
+    private var dialogJob: Job? = null
 
     private val customPackageNames = settings.preferences
         .map { it.customPackageNames }
@@ -125,38 +133,32 @@ internal class PackageDirectoryViewModel(
 
     /** Opens a fresh exact-package-name dialog. */
     fun openAddDialog() {
-        activeRequestId += 1
-        verifyJob?.cancel()
-        verifyJob = null
-        inputFlow.value = ""
-        statusFlow.value = AddCustomPackageStatus.Idle
+        resetInput("")
         addDialogOpen.value = true
     }
 
     /** Closes the dialog and cancels any in-flight verification. */
     fun dismissAddDialog() {
-        activeRequestId += 1
-        verifyJob?.cancel()
-        verifyJob = null
         addDialogOpen.value = false
+        resetInput("")
+    }
+
+    /** Discards the previous result before a different name can be confirmed. */
+    private fun resetInput(value: String) {
+        dialogJob?.cancel()
+        dialogJob = null
         statusFlow.value = AddCustomPackageStatus.Idle
-    }
-
-    /** Updates the entered package identifier and clears stale validation errors. */
-    fun onInputChange(value: String) {
-        if (verifyJob != null) {
-            activeRequestId += 1
-            verifyJob?.cancel()
-            verifyJob = null
-        }
         inputFlow.value = value
-        if (statusFlow.value != AddCustomPackageStatus.Idle) {
-            statusFlow.value = AddCustomPackageStatus.Idle
-        }
     }
 
-    /** Validates syntax, verifies device presence via Shizuku/Root, and persists the custom package. */
-    fun submitAdd() {
+    /** Editing a checked name requires a new device lookup. */
+    fun onInputChange(value: String) {
+        if (value != inputFlow.value) resetInput(value)
+    }
+
+    /** Queries the device without changing the directory, including when submitted from the keyboard. */
+    fun checkPackage() {
+        if (!addDialogOpen.value || dialogJob?.isActive == true || statusFlow.value is AddCustomPackageStatus.Found) return
         val packageName = inputFlow.value.trim()
         val current = state.value
         val localError = validateCustomPackageInput(packageName, current.customPackageNames.toSet())
@@ -169,33 +171,34 @@ internal class PackageDirectoryViewModel(
             return
         }
 
-        val requestId = ++activeRequestId
-        verifyJob?.cancel()
         statusFlow.value = AddCustomPackageStatus.Verifying
-        verifyJob = viewModelScope.launch {
-            val found = try {
-                lookupPackage(packageName)
+        dialogJob = viewModelScope.launch {
+            val result = try {
+                lookupPackage(packageName)?.let { AddCustomPackageStatus.Found(it) } ?: AddCustomPackageStatus.NotFound
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                if (isActive && activeRequestId == requestId) {
-                    statusFlow.value = AddCustomPackageStatus.LookupFailed
-                }
-                return@launch
+                AddCustomPackageStatus.LookupFailed
             }
-            if (!isActive || activeRequestId != requestId) return@launch
-            if (found == null) {
-                statusFlow.value = AddCustomPackageStatus.NotFound(packageName)
-                return@launch
-            }
+            if (isActive) statusFlow.value = result
+        }
+    }
+
+    /** Saves only the package displayed in the preview, once the user presses Add. */
+    fun submitAdd() {
+        val found = statusFlow.value as? AddCustomPackageStatus.Found ?: return
+        val packageName = found.preview.entry.packageName
+        if (found.saving || packageName != inputFlow.value.trim()) return
+        statusFlow.value = found.copy(saving = true)
+        dialogJob = viewModelScope.launch {
             val saved = setCustomPackage(packageName, true)
-            if (!isActive || activeRequestId != requestId) return@launch
+            // A committed write can finish after dismissal. Leave any reopened dialog untouched.
+            if (!isActive) return@launch
             if (saved) {
-                addDialogOpen.value = false
-                inputFlow.value = ""
-                statusFlow.value = AddCustomPackageStatus.Idle
+                dismissAddDialog()
             } else {
-                statusFlow.value = AddCustomPackageStatus.SaveFailed
+                statusFlow.value = found
+                eventChannel.send(PackageDirectoryEvent.SaveFailed)
             }
         }
     }

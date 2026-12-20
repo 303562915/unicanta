@@ -30,6 +30,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import androidx.navigationevent.NavigationEvent
+import com.eynnzerr.telemetrycleaner.data.PrivilegeStatus
 import com.eynnzerr.telemetrycleaner.data.preferences.CleanerSettings
 import com.eynnzerr.telemetrycleaner.feature.cleaner.CleanerIntent
 import com.eynnzerr.telemetrycleaner.feature.cleaner.CleanerUiEvent
@@ -43,6 +44,7 @@ import com.eynnzerr.telemetrycleaner.service.AutoCleanupService
 import com.eynnzerr.telemetrycleaner.ui.cleaner.CleanerScreen
 import com.eynnzerr.telemetrycleaner.ui.history.AutoCleanupHistoryScreen
 import com.eynnzerr.telemetrycleaner.ui.packages.PackageDirectoryScreen
+import com.eynnzerr.telemetrycleaner.ui.settings.AccessGuideScreen
 import com.eynnzerr.telemetrycleaner.ui.settings.ReleaseCheckDialog
 import com.eynnzerr.telemetrycleaner.ui.settings.SettingsScreen
 import com.eynnzerr.telemetrycleaner.ui.theme.TelemetryCleanerTheme
@@ -62,6 +64,10 @@ private const val GITHUB_PROJECT_URL = "https://github.com/$GITHUB_REPOSITORY"
 internal sealed interface Destination : NavKey {
     @Serializable
     data object Cleaner : Destination
+
+    /** Opens the guide on the service that needs attention. */
+    @Serializable
+    data class Guide(val dhizuku: Boolean) : Destination
 
     @Serializable
     data object Settings : Destination
@@ -137,6 +143,10 @@ class MainActivity : ComponentActivity() {
                             CleanerScreen(
                                 state = cleanerState.value,
                                 onIntent = cleanerViewModel::dispatch,
+                                onOpenGuide = { dhizuku ->
+                                    cleanerViewModel.dispatch(CleanerIntent.DismissPanel)
+                                    navigateIfAt(Destination.Cleaner, Destination.Guide(dhizuku))
+                                },
                                 onOpenSettings = { navigateIfAt(Destination.Cleaner, Destination.Settings) },
                                 customPackageNames = currentSettings.customPackageNames,
                                 onRemoveCustomPackage = cleanerViewModel::removeCustomPackage,
@@ -146,10 +156,37 @@ class MainActivity : ComponentActivity() {
                                 onRefreshDhizukuStatus = settingsViewModel::refreshDhizukuStatus,
                             )
                         }
+                        entry<Destination.Guide> { guide ->
+                            val current = settingsState.value
+                            val snapshot = cleanerState.value.snapshot
+                            val extraSpaceCount = snapshot?.users?.count { it.id != snapshot.currentUserId } ?: 0
+                            AccessGuideScreen(
+                                startWithDhizuku = guide.dhizuku,
+                                connection = cleanerState.value.connection,
+                                dhizuku = current.dhizukuStatus,
+                                enhanced = current.dhizukuFallbackEnabled == true,
+                                extraSpaceCount = extraSpaceCount,
+                                onAuthorize = { cleanerViewModel.dispatch(CleanerIntent.RequestPermission) },
+                                onAuthorizeDhizuku = settingsViewModel::requestDhizukuPermission,
+                                onEnable = { settingsViewModel.setDhizukuFallbackEnabled(true) },
+                                onRefresh = {
+                                    if (cleanerState.value.connection.status != PrivilegeStatus.READY) {
+                                        cleanerViewModel.dispatch(CleanerIntent.Refresh)
+                                    }
+                                    settingsViewModel.refreshDhizukuStatus()
+                                },
+                                onOpenLink = ::openLink,
+                                onBack = goBack,
+                            )
+                        }
                         entry<Destination.Settings> {
                             val currentSettings = settingsState.value
                             SettingsScreen(
                                 state = cleanerState.value,
+                                onOpenGuide = {
+                                    val openDhizuku = cleanerState.value.connection.status == PrivilegeStatus.READY
+                                    navigateIfAt(Destination.Settings, Destination.Guide(openDhizuku))
+                                },
                                 onSelectBackend = { cleanerViewModel.dispatch(CleanerIntent.SelectBackend(it)) },
                                 dhizukuFallbackEnabled = currentSettings.dhizukuFallbackEnabled,
                                 dhizukuStatus = currentSettings.dhizukuStatus,
@@ -177,7 +214,7 @@ class MainActivity : ComponentActivity() {
                                 onCheckForUpdate = {
                                     settingsViewModel.checkForUpdate(GITHUB_REPOSITORY, BuildConfig.VERSION_NAME)
                                 },
-                                onOpenProject = { openGitHub(GITHUB_PROJECT_URL) },
+                                onOpenProject = { openLink(GITHUB_PROJECT_URL) },
                                 onBack = goBack,
                             )
                             currentSettings.releaseResult?.let { result ->
@@ -186,11 +223,11 @@ class MainActivity : ComponentActivity() {
                                     currentVersion = BuildConfig.VERSION_NAME,
                                     onOpenRelease = { url ->
                                         settingsViewModel.dismissReleaseDialog()
-                                        openGitHub(url)
+                                        openLink(url)
                                     },
                                     onOpenReleases = {
                                         settingsViewModel.dismissReleaseDialog()
-                                        openGitHub("$GITHUB_PROJECT_URL/releases")
+                                        openLink("$GITHUB_PROJECT_URL/releases")
                                     },
                                     onDismiss = settingsViewModel::dismissReleaseDialog,
                                 )
@@ -205,9 +242,10 @@ class MainActivity : ComponentActivity() {
                                 onOpenAddDialog = directoryViewModel::openAddDialog,
                                 onDismissAddDialog = directoryViewModel::dismissAddDialog,
                                 onInputChange = directoryViewModel::onInputChange,
+                                onCheckPackage = directoryViewModel::checkPackage,
                                 onSubmitAdd = directoryViewModel::submitAdd,
                                 onRemoveCustomPackage = directoryViewModel::removeCustomPackage,
-                                onOpenIssues = { openGitHub("$GITHUB_PROJECT_URL/issues") },
+                                onOpenIssues = { openLink("$GITHUB_PROJECT_URL/issues") },
                                 onBack = goBack,
                             )
                         }
@@ -274,8 +312,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Opens an HTTPS GitHub link in the user's browser. */
-    private fun openGitHub(url: String) {
+    /** Opens a project or setup link in the user's browser. */
+    private fun openLink(url: String) {
         try {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         } catch (_: ActivityNotFoundException) {

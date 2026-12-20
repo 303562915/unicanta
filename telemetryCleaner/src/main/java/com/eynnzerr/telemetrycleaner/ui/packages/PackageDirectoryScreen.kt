@@ -34,6 +34,7 @@ internal fun PackageDirectoryScreen(
     onOpenAddDialog: () -> Unit,
     onDismissAddDialog: () -> Unit,
     onInputChange: (String) -> Unit,
+    onCheckPackage: () -> Unit,
     onSubmitAdd: () -> Unit,
     onRemoveCustomPackage: (String) -> Unit,
     onOpenIssues: () -> Unit,
@@ -92,7 +93,8 @@ internal fun PackageDirectoryScreen(
             input = state.input,
             status = state.status,
             onInputChange = onInputChange,
-            onSubmit = onSubmitAdd,
+            onCheck = onCheckPackage,
+            onAdd = onSubmitAdd,
             onDismiss = onDismissAddDialog,
         )
     }
@@ -109,6 +111,7 @@ private fun PackageDirectoryScreenPreview() {
             onOpenAddDialog = {},
             onDismissAddDialog = {},
             onInputChange = {},
+            onCheckPackage = {},
             onSubmitAdd = {},
             onRemoveCustomPackage = {},
             onOpenIssues = {},

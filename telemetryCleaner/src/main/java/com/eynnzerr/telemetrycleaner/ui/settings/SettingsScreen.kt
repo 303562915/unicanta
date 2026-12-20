@@ -55,6 +55,7 @@ internal fun SettingsScreen(
     onCheckForUpdate: () -> Unit,
     onOpenProject: () -> Unit,
     onBack: () -> Unit,
+    onOpenGuide: () -> Unit = {},
 ) {
     LaunchedEffect(Unit) {
         onRefreshDhizukuStatus()
@@ -86,6 +87,7 @@ internal fun SettingsScreen(
                 PrivilegeBackendSettings(
                     state = state,
                     onSelect = onSelectBackend,
+                    onOpenGuide = onOpenGuide,
                     dhizukuFallbackEnabled = dhizukuFallbackEnabled,
                     dhizukuStatus = dhizukuStatus,
                     onDhizukuFallbackChange = onDhizukuFallbackChange,

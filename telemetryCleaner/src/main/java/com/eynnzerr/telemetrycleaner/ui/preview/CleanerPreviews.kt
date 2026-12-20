@@ -256,11 +256,11 @@ internal class CleanerSheetPreviewProvider : PreviewParameterProvider<CleanerSta
                 ),
             ),
         ),
-        "冻结结果 · 已隐藏" to scannedState(samplePackage(shared, PackageState.HIDDEN)).copy(
+        "冻结成功" to scannedState(samplePackage(telecom, PackageState.DISABLED)).copy(
             panel = CleanerPanel.Results(
                 PackageAction.DISABLE,
                 listOf(
-                    ChangeOutcome(ChangeTarget(shared.packageName, owner.id), true, null, hiddenInstead = true),
+                    ChangeOutcome(telecomOwner, true, null),
                 ),
             ),
         ),

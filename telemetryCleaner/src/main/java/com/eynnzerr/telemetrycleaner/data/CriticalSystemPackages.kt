@@ -72,10 +72,11 @@ internal object CriticalSystemPackages {
         "com.samsung.android.dialer",
         "com.samsung.android.incallui",
 
-        // Tool self and privilege/recovery dependencies (6)
+        // Tool self and privilege/recovery dependencies (7)
         "com.android.shell",
         "moe.shizuku.privileged.api",
         "com.rosan.dhizuku",
+        "af.shizuku.plus.api",
         BuildConfig.APPLICATION_ID,
         "io.github.a303562915.unicanta",
         "io.github.a303562915.unicanta.debug",

@@ -102,6 +102,7 @@ import com.eynnzerr.telemetrycleaner.ui.theme.previewColors
 internal fun PrivilegeBackendSettings(
     state: CleanerState,
     onSelect: (PrivilegeBackend) -> Unit,
+    onOpenGuide: () -> Unit,
     dhizukuFallbackEnabled: Boolean?,
     dhizukuStatus: DhizukuStatus,
     onDhizukuFallbackChange: (Boolean) -> Unit,
@@ -113,7 +114,7 @@ internal fun PrivilegeBackendSettings(
     SettingsGroup(stringResource(R.string.settings_privilege_backend)) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = if (showDhizuku) segmentedItemShape(0, 2) else RoundedCornerShape(SegmentedListDefaults.OuterCorner),
+            shape = if (showDhizuku) segmentedItemShape(0, 3) else RoundedCornerShape(SegmentedListDefaults.OuterCorner),
             color = segmentedContainerColor(),
         ) {
             Column(
@@ -185,6 +186,14 @@ internal fun PrivilegeBackendSettings(
                 onRequestPermission = onRequestDhizukuPermission,
                 onRefreshStatus = onRefreshDhizukuStatus,
             )
+            SettingsLink(
+                icon = R.drawable.ic_settings_directory,
+                title = R.string.guide_title,
+                description = R.string.guide_subtitle,
+                index = 2,
+                count = 3,
+                onClick = onOpenGuide,
+            )
         }
     }
 }
@@ -200,7 +209,7 @@ private fun DhizukuEnhancementItem(
 ) {
     val context = LocalContext.current
     val interactionSource = remember { MutableInteractionSource() }
-    val shape = rememberAnimatedSegmentedShape(index = 1, count = 2, interactionSource = interactionSource)
+    val shape = rememberAnimatedSegmentedShape(index = 1, count = 3, interactionSource = interactionSource)
     val checked = enabled == true
     val statusTextRes = if (!checked) {
         R.string.settings_dhizuku_enhancement_description

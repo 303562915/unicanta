@@ -15,8 +15,8 @@ android {
         // Keep the upstream identity in diagnostics/update metadata. This is a library namespace,
         // not the installed UniCanta package; the latter is separately protected from mutations.
         buildConfigField("String", "APPLICATION_ID", "\"com.eynnzerr.telemetrycleaner\"")
-        buildConfigField("String", "VERSION_NAME", "\"1.6\"")
-        buildConfigField("int", "VERSION_CODE", "9")
+        buildConfigField("String", "VERSION_NAME", "\"1.7\"")
+        buildConfigField("int", "VERSION_CODE", "10")
     }
 
     buildFeatures {

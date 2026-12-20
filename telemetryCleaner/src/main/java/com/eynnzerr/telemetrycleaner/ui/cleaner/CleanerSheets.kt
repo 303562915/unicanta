@@ -50,6 +50,7 @@ import com.eynnzerr.telemetrycleaner.R
 import com.eynnzerr.telemetrycleaner.data.ChangeTarget
 import com.eynnzerr.telemetrycleaner.data.DhizukuStatus
 import com.eynnzerr.telemetrycleaner.data.PackageAction
+import com.eynnzerr.telemetrycleaner.data.PrivilegeBackend
 import com.eynnzerr.telemetrycleaner.data.ScanSnapshot
 import com.eynnzerr.telemetrycleaner.feature.cleaner.CleanerIntent
 import com.eynnzerr.telemetrycleaner.feature.cleaner.CleanerPanel
@@ -80,6 +81,7 @@ internal fun CleanerSheetContent(
     dhizukuStatus: DhizukuStatus = DhizukuStatus.MISSING,
     onRequestDhizukuPermission: () -> Unit = {},
     onRefreshDhizukuStatus: () -> Unit = {},
+    onOpenGuide: () -> Unit = {},
 ) {
     val snapshot = state.snapshot
     val dismiss = { onIntent(CleanerIntent.DismissPanel) }
@@ -147,6 +149,12 @@ internal fun CleanerSheetContent(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (state.connection.backend == PrivilegeBackend.SHIZUKU) {
+                ProtectedNotice(
+                    panel.targets, snapshot?.currentUserId, panel.action, dhizukuFallbackEnabled, dhizukuStatus,
+                    onOpen = onOpenGuide,
+                )
+            }
             val targetedUsersByPackage = panel.targets.groupBy(ChangeTarget::packageName) { it.userId }
                 .mapValues { (_, ids) -> ids.toSet() }
             Column(verticalArrangement = Arrangement.spacedBy(SegmentedListDefaults.Gap)) {
@@ -226,8 +234,7 @@ internal fun CleanerSheetContent(
                             stringResource(R.string.uninstalled_result) to StatusTone.PRIMARY
                         }
                         outcome.success && panel.action == PackageAction.DISABLE -> {
-                            val res = if (outcome.hiddenInstead) R.string.status_hidden else R.string.status_disabled
-                            stringResource(res) to StatusTone.SECONDARY
+                            stringResource(R.string.status_disabled) to StatusTone.SECONDARY
                         }
                         outcome.success -> stringResource(R.string.restored_result) to StatusTone.PRIMARY
                         else -> (outcome.failure?.displayMessage() ?: stringResource(R.string.unverified_result)) to StatusTone.ERROR

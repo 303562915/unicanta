@@ -1,6 +1,7 @@
 package com.eynnzerr.telemetrycleaner.data.packagemanager
 
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.SystemClock
 import com.eynnzerr.telemetrycleaner.data.AndroidUser
 import com.eynnzerr.telemetrycleaner.data.ChangeFailure
@@ -9,6 +10,7 @@ import com.eynnzerr.telemetrycleaner.data.ChangeTarget
 import com.eynnzerr.telemetrycleaner.data.ComponentPermission
 import com.eynnzerr.telemetrycleaner.data.DetectedPackage
 import com.eynnzerr.telemetrycleaner.data.PackageAction
+import com.eynnzerr.telemetrycleaner.data.PackageDirectory
 import com.eynnzerr.telemetrycleaner.data.PackageEntry
 import com.eynnzerr.telemetrycleaner.data.PackageScanIssue
 import com.eynnzerr.telemetrycleaner.data.PackageState
@@ -22,7 +24,7 @@ import kotlinx.coroutines.ensureActive
 /**
  * The state of one active package-manager record, excluding old system versions.
  *
- * @property hasVerifiedSystemIdentity Whether the record identifies a system package with an application-range ID.
+ * @property hasVerifiedSystemIdentity Whether the record identifies a system package eligible for background checks.
  * @property hasSystemCopy Whether the package flags indicate a system copy, or null if flags are unavailable.
  * @property enabledSettings The raw Android enabled settings keyed by user ID.
  */
@@ -90,6 +92,8 @@ internal class UserListScanException(val issue: PackageScanIssue) : Exception()
 internal class PackageCommands(
     private val executor: PackageExecutor,
     private val clock: () -> Long = SystemClock::elapsedRealtime,
+    /** Selects version-dependent command options; injectable for host-side tests. */
+    private val sdkInt: Int = Build.VERSION.SDK_INT,
 ) {
     /** Resolves the requested directory entries and their states in each visible Android user. */
     suspend fun scan(callerUser: Int, entries: Collection<PackageEntry>, permissionManager: PackageManager?): ScanSnapshot {
@@ -179,7 +183,7 @@ internal class PackageCommands(
             return read(packageName, permissionManager)
         }
         val block = batchBlocks[packageName] ?: return PackageReading.Missing
-        val batchRecord = parseRecord(block)
+        val batchRecord = parseRecord(packageName, block)
         if (permissionManager == null) {
             return PackageReading.Found(batchRecord)
         }
@@ -297,8 +301,6 @@ internal class PackageCommands(
      * command layer fails. The original system error still describes a failed retry.
      * [deleteThroughDhizuku] retries one uninstall through Dhizuku's Device Owner `PackageInstaller`
      * when shell-UID deletion is blocked.
-     * [hideThroughDhizuku] falls back to `DevicePolicyManager.setApplicationHidden(..., true)` when
-     * `disable-user` is blocked in Shizuku mode.
      * [unhideThroughDhizuku] restores a `HIDDEN` package through Dhizuku.
      * [installExistingThroughDhizuku] retries `RESTORABLE` restoration through DevicePolicyManager
      * when `cmd package install-existing` is blocked.
@@ -314,7 +316,6 @@ internal class PackageCommands(
         submitDeniedFailure: ChangeFailure? = null,
         deleteThroughAppProcess: ((String, Int, Int) -> PackageFallbackResult)? = null,
         deleteThroughDhizuku: ((String, Int, Long, Boolean) -> PackageFallbackResult)? = null,
-        hideThroughDhizuku: ((String, Int) -> PackageFallbackResult)? = null,
         unhideThroughDhizuku: ((String, Int) -> PackageFallbackResult)? = null,
         installExistingThroughDhizuku: ((String, Int) -> PackageFallbackResult)? = null,
         allowShellUnhide: Boolean = false,
@@ -389,7 +390,7 @@ internal class PackageCommands(
             PackageAction.RESTORE -> if (reenable) {
                 listOf("enable", "--user", userId, packageName)
             } else {
-                listOf("install-existing", "--user", userId, "--wait", packageName)
+                restoreExistingCommand(userId, packageName)
             }
         }
         currentCoroutineContext().ensureActive()
@@ -465,26 +466,6 @@ internal class PackageCommands(
             }
         }
 
-        var dhizukuHide: PackageFallbackResult? = null
-        if (!submitDeniedOnRetry && action == PackageAction.DISABLE && hideThroughDhizuku != null) {
-            val currentVersionMatches = record.versionCode != null && afterRequest.versionCode() == record.versionCode
-            if (post == PackageState.INSTALLED &&
-                currentVersionMatches &&
-                afterRequest.enabledFor(target.userId).isExplicitlyEnabled()
-            ) {
-                if (canSubmit()) {
-                    currentCoroutineContext().ensureActive()
-                    dhizukuHide = hideThroughDhizuku(packageName, target.userId)
-                    val updatedAfterHide = read(packageName)
-                    if (readUserState(target, updatedAfterHide) == PackageState.HIDDEN) {
-                        return ChangeOutcome(target, true, null, hiddenInstead = true)
-                    }
-                } else {
-                    submitDeniedOnRetry = true
-                }
-            }
-        }
-
         if (!submitDeniedOnRetry && action == PackageAction.RESTORE && !reenable &&
             installExistingThroughDhizuku != null && post == PackageState.RESTORABLE
         ) {
@@ -505,7 +486,7 @@ internal class PackageCommands(
         val result = attempt.getOrNull()
         val failure = attempt.exceptionOrNull()
         if (failure != null && failure !is SecurityException &&
-            dhizukuUninstall == null && dhizukuHide == null && !submitDeniedOnRetry
+            dhizukuUninstall == null && !submitDeniedOnRetry
         ) {
             throw failure
         }
@@ -659,6 +640,18 @@ internal class PackageCommands(
     private fun ChangeTarget.disableCommand(): List<String> =
         listOf("disable-user", "--user", userId.toString(), packageName)
 
+    /**
+     * Builds an `install-existing` request for a restorable package.
+     *
+     * `--wait` was added in Android 10 (API 29); Android 9 rejects it with
+     * `Error: Unknown option: --wait`, so only pass it on Android 10 and later.
+     */
+    private fun restoreExistingCommand(userId: String, packageName: String): List<String> = buildList {
+        addAll(listOf("install-existing", "--user", userId))
+        if (sdkInt >= Build.VERSION_CODES.Q) add("--wait")
+        add(packageName)
+    }
+
     /** Resolves a target's installation state, including when its whole package record is gone. */
     private fun readUserState(
         target: ChangeTarget,
@@ -700,7 +693,7 @@ internal class PackageCommands(
             if (start >= 0) {
                 if (issue != null) return PackageReading.Unavailable(issue)
                 val block = packages.drop(start + 1).takeWhile { !packageHeader.matches(it) }
-                val record = parseRecord(block)
+                val record = parseRecord(packageName, block)
                 val permissions = permissionManager?.let { readComponentPermissions(packageName, record, block, lines, it) }
                 return PackageReading.Found(record.copy(permissions = permissions))
             }
@@ -715,7 +708,7 @@ internal class PackageCommands(
         }
     }
 
-    private fun parseRecord(lines: List<String>): PackageRecord {
+    private fun parseRecord(packageName: String, lines: List<String>): PackageRecord {
         val fields = lines.map(String::trim)
         val flagFields = fields.filter { it.startsWith("pkgFlags=[") || it.startsWith("flags=[") }
         val flags = flagFields
@@ -762,7 +755,13 @@ internal class PackageCommands(
                 versionCode.find(it)?.groupValues?.get(1)?.toLongOrNull()
             },
             codePath = codePath,
-            hasVerifiedSystemIdentity = isSystem && appId != null && appId >= 10_000,
+            // ColorOS ships OLC under system UID (1000), and several bundled carrier packages
+            // (Huawei/Honor/Motorola) run under phone UID (1001). Keep appId >= 10000 for custom packages.
+            hasVerifiedSystemIdentity = isSystem && appId != null && (
+                appId >= 10_000 ||
+                    (appId == 1000 && packageName == "com.oplus.olc") ||
+                    (appId == 1001 && packageName in PackageDirectory.variants)
+                ),
             hasSystemCopy = isSystem.takeIf { flagFields.isNotEmpty() },
             enabledSettings = enabledSettings,
             hasVerifiedApk = hasVerifiedApk,

@@ -56,7 +56,7 @@ sealed interface CleanerPanel {
             currentUserId: Int?,
             dhizukuFallbackEnabled: Boolean,
         ): Boolean {
-            if (backend != PrivilegeBackend.SHIZUKU || currentUserId == null) return false
+            if (backend != PrivilegeBackend.SHIZUKU || currentUserId == null || action == PackageAction.DISABLE) return false
             return outcomes.any { outcome ->
                 if (outcome.success || outcome.target.userId != currentUserId) return@any false
                 when (outcome.failure) {

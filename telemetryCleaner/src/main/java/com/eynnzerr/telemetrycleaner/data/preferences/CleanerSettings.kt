@@ -26,6 +26,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
+/** Identifies one manual removal even when Android reuses a deleted profile's numeric ID. */
+internal fun removalKey(serial: Long, name: String) = "$serial:$name"
+
 /** Color palettes the user can apply to the app. */
 enum class ThemePalette { SYSTEM, TEAL, BLUE, PURPLE, AMBER, GREEN, CYAN, ROSE, ORANGE, SLATE }
 
@@ -51,6 +54,8 @@ internal data class CleanerPreferences(
     val dhizukuFallbackEnabled: Boolean = false,
     val privilegeBackend: PrivilegeBackend = PrivilegeBackend.SHIZUKU,
     val customPackageNames: Set<String> = emptySet(),
+    /** Stable profile and package pairs removed interactively, even before monitoring is enabled. */
+    val removals: Set<String> = emptySet(),
 ) {
     /** Defaults to the current user only until the user explicitly picks a scope. */
     fun selectedUsers(snapshot: ScanSnapshot): Set<Int> =
@@ -92,6 +97,7 @@ internal class CleanerSettings(
                 } else {
                     PrivilegeBackend.SHIZUKU
                 },
+                removals = saved[MANUAL_REMOVALS].orEmpty(),
                 customPackageNames = saved[CUSTOM_PACKAGES].orEmpty() - PackageDirectory.variants.keys,
             )
         }
@@ -168,6 +174,17 @@ internal class CleanerSettings(
     suspend fun setCustomPackage(packageName: String, included: Boolean): Boolean = save {
         val names = it[CUSTOM_PACKAGES].orEmpty()
         it[CUSTOM_PACKAGES] = if (included) names + packageName else names - packageName
+        if (!included) {
+            it[MANUAL_REMOVALS] = it[MANUAL_REMOVALS].orEmpty()
+                .filterNot { key -> key.substringAfter(':') == packageName }
+                .toSet()
+        }
+    }
+
+    /** Tracks manual uninstalls until the user restores, freezes or stops managing the package. */
+    suspend fun setManuallyRemoved(key: String, removed: Boolean): Boolean = save {
+        val previous = it[MANUAL_REMOVALS].orEmpty()
+        it[MANUAL_REMOVALS] = if (removed) previous + key else previous - key
     }
 
     /** Saves the color palette and reports whether the write succeeded. */
@@ -224,7 +241,10 @@ internal class CleanerSettings(
         /** Serial numbers of explicitly selected spaces. */
         val SELECTED_USER_SERIALS = stringSetPreferencesKey("selected_user_serials")
 
-        /** User-added package names, stored independently from the built-in automatic cleanup list. */
+        /** Pairs of profile serials and package names removed by the user. */
+        val MANUAL_REMOVALS = stringSetPreferencesKey("manual_removals")
+
+        /** User-added packages in the management list. */
         val CUSTOM_PACKAGES = stringSetPreferencesKey("custom_packages")
 
         /** The name of the selected color palette. */

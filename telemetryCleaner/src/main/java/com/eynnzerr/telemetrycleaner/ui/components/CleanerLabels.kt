@@ -82,6 +82,7 @@ internal fun PackageFamily.label(): Int = when (this) {
     PackageFamily.HUAWEI -> R.string.package_family_huawei
     PackageFamily.HONOR -> R.string.package_family_honor
     PackageFamily.FLYME -> R.string.package_family_flyme
+    PackageFamily.MOTOROLA -> R.string.package_family_motorola
     PackageFamily.NUBIA -> R.string.package_family_nubia
 }
 

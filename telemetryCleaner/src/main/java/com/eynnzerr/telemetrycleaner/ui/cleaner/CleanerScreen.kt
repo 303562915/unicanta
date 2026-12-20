@@ -38,6 +38,8 @@ import com.eynnzerr.telemetrycleaner.data.PackageAction
 import com.eynnzerr.telemetrycleaner.data.PackageDirectory
 import com.eynnzerr.telemetrycleaner.data.PackageFamily
 import com.eynnzerr.telemetrycleaner.data.PackageState
+import com.eynnzerr.telemetrycleaner.data.PrivilegeBackend
+import com.eynnzerr.telemetrycleaner.data.PrivilegeStatus
 import com.eynnzerr.telemetrycleaner.feature.cleaner.CleanerIntent
 import com.eynnzerr.telemetrycleaner.feature.cleaner.CleanerState
 import com.eynnzerr.telemetrycleaner.ui.components.CleanerModalSheet
@@ -58,6 +60,7 @@ fun CleanerScreen(
     dhizukuStatus: DhizukuStatus = DhizukuStatus.MISSING,
     onRequestDhizukuPermission: () -> Unit = {},
     onRefreshDhizukuStatus: () -> Unit = {},
+    onOpenGuide: (Boolean) -> Unit = {},
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val listState = rememberLazyListState()
@@ -108,6 +111,12 @@ fun CleanerScreen(
             ) {
                 item(key = "summary") {
                     Box(Modifier.padding(bottom = 10.dp)) { SummaryCard(state, onIntent) }
+                }
+                val shizuku = state.connection.backend == PrivilegeBackend.SHIZUKU
+                if (shizuku && state.connection.status != PrivilegeStatus.READY &&
+                    state.connection.status != PrivilegeStatus.CONNECTING
+                ) {
+                    item(key = "setup") { SetupLink { onOpenGuide(false) } }
                 }
                 state.error?.let { error ->
                     item(key = "error") {
@@ -247,6 +256,7 @@ fun CleanerScreen(
         CleanerModalSheet(onDismiss = { onIntent(CleanerIntent.DismissPanel) }) {
             CleanerSheetContent(
                 panel = panel,
+                onOpenGuide = { onOpenGuide(true) },
                 state = state,
                 onIntent = onIntent,
                 dhizukuFallbackEnabled = dhizukuFallbackEnabled,
