@@ -70,9 +70,13 @@ export async function hyperosSubscription(request, env = {}) {
   if (!identity?.userId) return json({ error: "unauthorized" }, 401);
 
   const existing = await env.DB.prepare(
-    `SELECT email, codenames, enabled, notified,
-            weekly_progress, rom_announcements, hyperos_guides
-       FROM hyperos_subscriptions WHERE user_id = ?`,
+    `SELECT s.email, s.codenames, s.enabled, s.notified,
+            coalesce(t.weekly_progress, 1) AS weekly_progress,
+            coalesce(t.rom_announcements, 1) AS rom_announcements,
+            coalesce(t.hyperos_guides, 1) AS hyperos_guides
+       FROM hyperos_subscriptions s
+       LEFT JOIN hyperos_subscription_topics t ON t.user_id = s.user_id
+      WHERE s.user_id = ?`,
   ).bind(identity.userId).first();
 
   if (request.method === "GET") {
@@ -138,17 +142,18 @@ export async function hyperosSubscription(request, env = {}) {
 
   const now = new Date().toISOString();
   await env.DB.prepare(
-    `INSERT INTO hyperos_subscriptions (
-       user_id, email, codenames, enabled, notified, weekly_progress, rom_announcements, hyperos_guides, updated_at
-     ) VALUES (?,?,?,?,?,?,?,?,?)
+    `INSERT INTO hyperos_subscriptions (user_id, email, codenames, enabled, notified, updated_at)
+     VALUES (?,?,?,?,?,?)
      ON CONFLICT(user_id) DO UPDATE SET email=excluded.email, codenames=excluded.codenames,
-       enabled=excluded.enabled, notified=excluded.notified,
-       weekly_progress=excluded.weekly_progress, rom_announcements=excluded.rom_announcements,
-       hyperos_guides=excluded.hyperos_guides, updated_at=excluded.updated_at`,
-  ).bind(
-    identity.userId, email, JSON.stringify(codenames), enabled, JSON.stringify(notified),
-    weeklyProgress, romAnnouncements, hyperosGuides, now,
-  ).run();
+       enabled=excluded.enabled, notified=excluded.notified, updated_at=excluded.updated_at`,
+  ).bind(identity.userId, email, JSON.stringify(codenames), enabled, JSON.stringify(notified), now).run();
+  await env.DB.prepare(
+    `INSERT INTO hyperos_subscription_topics (user_id, weekly_progress, rom_announcements, hyperos_guides, updated_at)
+     VALUES (?,?,?,?,?)
+     ON CONFLICT(user_id) DO UPDATE SET weekly_progress=excluded.weekly_progress,
+       rom_announcements=excluded.rom_announcements, hyperos_guides=excluded.hyperos_guides,
+       updated_at=excluded.updated_at`,
+  ).bind(identity.userId, weeklyProgress, romAnnouncements, hyperosGuides, now).run();
 
   return json({ subscription: {
     email, codenames, enabled: Boolean(enabled),
@@ -189,7 +194,11 @@ export async function notifyHyperosSubscribers(env = {}, options = {}) {
     return { ok: true, skipped: true, reason: "smtp_not_configured" };
   }
   const rows = await env.DB.prepare(
-    "SELECT user_id, email, codenames, notified FROM hyperos_subscriptions WHERE enabled = 1 AND email <> ''",
+    `SELECT s.user_id, s.email, s.codenames, s.notified,
+            coalesce(t.rom_announcements, 1) AS rom_announcements
+       FROM hyperos_subscriptions s
+       LEFT JOIN hyperos_subscription_topics t ON t.user_id = s.user_id
+      WHERE s.enabled = 1 AND s.email <> ''`,
   ).all();
 
   let sent = 0;
@@ -198,7 +207,7 @@ export async function notifyHyperosSubscribers(env = {}, options = {}) {
   for (const row of rows?.results || []) {
     checked++;
     const codenames = parseList(row.codenames);
-    if (!codenames.length) continue;
+    if (!codenames.length || Number(row.rom_announcements ?? 1) !== 1) continue;
     const notified = parseMap(row.notified);
     const latest = await latestByCodename(env, codenames);
     const changes = [];

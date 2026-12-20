@@ -619,7 +619,7 @@ private fun releaseDateLabel(date: String): String {
     }
     return when (parsed) {
         current -> "今天 $weekday"
-        current.minus(kotlinx.datetime.DatePeriod(days = 1)) -> "昨天 $weekday"
+        current.toEpochDays() - parsed.toEpochDays() == 1L -> "昨天 $weekday"
         else -> "${parsed.monthNumber}月${parsed.dayOfMonth}日 $weekday"
     }
 }
@@ -966,7 +966,7 @@ private fun HyperOSEmailBindingPanel(
                                             else subscription.deviceCodenames - device.codename
                                         update(
                                             subscription.copy(deviceCodenames = codenames, enabled = true),
-                                            if (checked) "已订阅 ${device.name}" else "已取消 ${device.name}",
+                                            if (checked) "已订阅 ${device.deviceName}" else "已取消 ${device.deviceName}",
                                         )
                                     },
                                     divider = index < visible.lastIndex,
