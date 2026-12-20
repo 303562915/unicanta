@@ -1488,6 +1488,8 @@ fun CommentComposer(
     onPickImage: (() -> Unit)? = null,
     onRemoveImage: (String) -> Unit = {},
     imageUploading: Boolean = false,
+    /** false when the host (e.g. ModalBottomSheet) already handles IME and navigation insets. */
+    manageWindowInsets: Boolean = true,
 ) {    val colors = MaterialTheme.colorScheme
     val focusRequester = remember { FocusRequester() }
     val imeController = LocalSoftwareKeyboardController.current
@@ -1516,8 +1518,8 @@ fun CommentComposer(
         // bounded first: an unbounded measure would let every value pass that check, which is the
         // same as not having one.
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val imeBottom = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
-            val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            val imeBottom = if (manageWindowInsets) WindowInsets.ime.asPaddingValues().calculateBottomPadding() else 0.dp
+            val navBottom = if (manageWindowInsets) WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() else 0.dp
             // Read here, in the BoxWithConstraints scope, and carried into the columns below: the
             // panel's share of the room is a fact about this box, and the inner scope cannot reach
             // its receiver.

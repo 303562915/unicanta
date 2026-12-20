@@ -58,6 +58,8 @@ internal fun HyperOSCommunity(
     discussion: Boolean,
     onOpenPost: (Long) -> Unit,
     onBack: (() -> Unit)? = null,
+    heading: String = "UniCanta 社区",
+    commentLabel: String = "公开评论 · 新评论",
 ) {
     var posts by remember(store) { mutableStateOf<List<CommunityPost>>(emptyList()) }
     var comments by remember(store) { mutableStateOf<List<HyperOSCommentRow>>(emptyList()) }
@@ -114,7 +116,7 @@ internal fun HyperOSCommunity(
                 }
             }
             Text(
-                text = "UniCanta 社区",
+                text = heading,
                 modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.titleMedium,
                 color = scheme.onSurface,
@@ -125,7 +127,7 @@ internal fun HyperOSCommunity(
         }
         HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.5f))
         Text(
-            text = if (discussion) "公开帖子 · 讨论" else "公开评论 · 新评论",
+            text = if (discussion) "公开帖子 · 讨论" else commentLabel,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
             style = MaterialTheme.typography.titleSmall,
             color = scheme.onSurfaceVariant,
