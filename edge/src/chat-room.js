@@ -129,28 +129,48 @@ export class ChatRoom {
       // `…/chat/completions/chat/completions`，模型那一趟直接 404。
       const endpoint = /\/chat\/completions$/i.test(base) ? base : `${base}/chat/completions`;
 
+      // 原文对 jiji.cc 那家网关要带 `thinking: {type:"disabled"}`（见
+      // `20261217160000_chat_ai_cf_context.sql` 最后一段）；别的网关不认这个字段就不发。
+      // `stream:false` 是原文写明必须显式给的（默认值在这个网关上不可靠）。
+      const requestBody = {
+        model,
+        temperature: 0.6,
+        max_tokens: 600,
+        stream: false,
+        messages: [
+          { role: "system", content: "你是 UniCanta 群聊里的 AI 助手「群聊AI」。用简洁的中文回答群友的问题，不要编造没见过的信息。" },
+          { role: "user", content: question },
+        ],
+      };
+      if (/jiji\.cc/i.test(endpoint)) requestBody.thinking = { type: "disabled" };
+
       const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-        body: JSON.stringify({
-          model,
-          temperature: 0.6,
-          max_tokens: 600,
-          messages: [
-            { role: "system", content: "你是 UniCanta 群聊里的 AI 助手「群聊AI」。用简洁的中文回答群友的问题，不要编造没见过的信息。" },
-            { role: "user", content: question },
-          ],
-        }),
+        body: JSON.stringify(requestBody),
         signal: AbortSignal.timeout(30_000),
       });
-      const data = await response.json().catch(() => null);
+      const rawText = await response.text();
+      let data = null;
+      try { data = JSON.parse(rawText); } catch { data = null; }
       const answer = String(data?.choices?.[0]?.message?.content ?? "").trim();
       if (!response.ok || answer === "") {
+        console.warn(JSON.stringify({
+          task: "chat_ai_http",
+          status: response.status,
+          snippet: rawText.slice(0, 200),
+          hasAnswer: answer !== "",
+        }));
         await finish("这会儿没连上模型，没分析出来。再 @ 我一次试试。", "failed");
         return;
       }
       await finish(answer.slice(0, 2000), "answered");
-    } catch {
+    } catch (error) {
+      console.warn(JSON.stringify({
+        task: "chat_ai_error",
+        name: String(error?.name ?? "").slice(0, 60),
+        message: String(error?.message ?? error).slice(0, 200),
+      }));
       await finish("这会儿没连上模型，没分析出来。再 @ 我一次试试。", "failed");
     }
   }
