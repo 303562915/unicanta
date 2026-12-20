@@ -617,8 +617,8 @@ private fun releaseDateLabel(date: String): String {
         DayOfWeek.SATURDAY -> "周六"
         DayOfWeek.SUNDAY -> "周日"
     }
-    return when (parsed) {
-        current -> "今天 $weekday"
+    return when {
+        parsed == current -> "今天 $weekday"
         current.toEpochDays() - parsed.toEpochDays() == 1L -> "昨天 $weekday"
         else -> "${parsed.monthNumber}月${parsed.dayOfMonth}日 $weekday"
     }
