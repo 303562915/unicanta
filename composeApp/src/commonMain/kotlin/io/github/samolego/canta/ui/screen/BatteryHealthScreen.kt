@@ -81,6 +81,7 @@ import io.github.samolego.canta.generated.resources.battery_example_xiaomi
 import io.github.samolego.canta.generated.resources.battery_faq_content
 import io.github.samolego.canta.generated.resources.battery_faq_subtitle
 import io.github.samolego.canta.generated.resources.battery_faq_title
+import io.github.samolego.canta.generated.resources.battery_follow_long_press
 import io.github.samolego.canta.generated.resources.battery_follow_subtitle
 import io.github.samolego.canta.generated.resources.battery_follow_title
 import io.github.samolego.canta.generated.resources.battery_guide_content
@@ -335,6 +336,7 @@ fun BatteryHealthScreen(
             onDismiss = { showRankingUnlock = false },
             onUnlock = {
                 showRankingUnlock = false
+                selected = null
                 rankingLoaded = false
                 rankingFailed = false
                 rankingNoReport = false
