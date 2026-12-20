@@ -38,8 +38,8 @@ internal suspend fun loadHyperOSFirmware(client: HttpClient, device: HyperOSDevi
         }
     }.getOrNull()
 
-    if (!fetched.isNullOrEmpty()) ScreenCache.put(cacheKey, fetched)
-    return fetched?.takeIf { it.isNotEmpty() } ?: cached
+    if (fetched != null) ScreenCache.put(cacheKey, fetched)
+    return fetched ?: cached
 }
 
 private fun HubDevice.toFirmwareReleases(device: HyperOSDevice, sourceUrl: String): List<HyperOSRelease> =
@@ -50,7 +50,7 @@ private fun HubDevice.toFirmwareReleases(device: HyperOSDevice, sourceUrl: Strin
             branch.roms.asSequence()
                 // Keep HyperOS firmware, not the older MIUI history which is also present in Hub device files.
                 .filter { it.os.startsWith("OS") && it.bigver.startsWith("HyperOS") }
-                .filter { it.miui.isNotBlank() && (it.recovery.isNotBlank() || it.fastboot.isNotBlank()) }
+                .filter { it.miui.isNotBlank() }
                 .filter { isHyperOSMainlandRelease(branch.region, it.miui) || branch.tags.tag.equals("CNXM", ignoreCase = true) }
                 .map { rom ->
                     val mainland = isHyperOSMainlandRelease(branch.region, rom.miui) || branch.tags.tag.equals("CNXM", ignoreCase = true)
@@ -64,7 +64,7 @@ private fun HubDevice.toFirmwareReleases(device: HyperOSDevice, sourceUrl: Strin
                             else -> 5
                         },
                         release = HyperOSRelease(
-                            id = "${branch.id.ifBlank { branch.tags.branch }}:${rom.miui}",
+                            id = "${branch.id.ifBlank { branch.tags.branch }}:$type:${rom.miui}",
                             title = listOf(branch.name.zh, rom.bigver).filter(String::isNotBlank).joinToString(" · "),
                             updateVersion = rom.miui,
                             releaseType = type,
@@ -92,17 +92,18 @@ private fun HubDevice.toFirmwareReleases(device: HyperOSDevice, sourceUrl: Strin
                     )
                 }
         }
-        .sortedWith(compareBy<FirmwareCandidate> { it.priority }.thenByDescending { it.release.releaseDate })
+        .distinctBy { it.release.id }
+        .sortedWith(compareBy<FirmwareCandidate> { it.priority }.then(Comparator { a, b -> hyperOSReleaseOrder().compare(b.release, a.release) }))
         .map { it.release }
         .toList()
 
 private fun HubBranch.firmwareReleaseType(): String {
     val label = name.zh.ifBlank { name.en }
     return when {
-        label.contains("正式版") || tags.branch.endsWith("O") -> "stable"
         label.contains("Beta", ignoreCase = true) || label.contains("测试") || tags.branch.endsWith("B") -> "beta"
         label.contains("开发") || label.contains("Dev", ignoreCase = true) || tags.branch.contains("Dev", ignoreCase = true) -> "dev"
-        else -> "stable"
+        label.contains("正式版") || label.contains("Stable", true) || tags.branch.endsWith("O") -> "stable"
+        else -> "other"
     }
 }
 

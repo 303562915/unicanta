@@ -90,7 +90,8 @@ private val BrandLaunchOrder = listOf("小米 18", "小米 17", "小米 15", "�
 @Composable private fun catalogText() = if (isSystemInDarkTheme()) Color(0xFFEEEEF0) else Color(0xFF191919)
 @Composable private fun catalogMuted() = if (isSystemInDarkTheme()) Color(0xFFADB0B7) else Color(0xFF6F6F6F)
 
-private fun deviceLaunchDate(device: HyperOSDevice): String = "—"
+// The Hub catalogue has no retail-launch date; never substitute a ROM release date.
+internal fun deviceLaunchDate(device: HyperOSDevice): String = device.launchDate.ifBlank { "未提供" }
 
 /** The catalogue has its own visual hierarchy, shared by the four destinations and detail views. */
 @OptIn(ExperimentalComposeUiApi::class)
@@ -111,7 +112,6 @@ fun HyperOSCatalogScreen(
     var brand by remember { mutableStateOf("小米") }
     var series by remember { mutableStateOf("数字") }
     var channel by remember { mutableStateOf("公开") }
-    var moreSeries by remember { mutableStateOf(false) }
     var releases by remember { mutableStateOf(ScreenCache.get<List<HyperOSRelease>>(D1_SNAPSHOT_CACHE_KEY).orEmpty()) }
     var announcements by remember { mutableStateOf<List<HyperOSRelease>>(emptyList()) }
     var devices by remember { mutableStateOf(ScreenCache.get<List<HyperOSDevice>>("hyperos.devices").orEmpty()) }
@@ -168,16 +168,16 @@ fun HyperOSCatalogScreen(
             .groupBy({ it.first }, { it.second })
             .mapValues { (_, rows) ->
                 val mainland = rows.filter { isHyperOSMainlandRelease(it.region, it.updateVersion) }
-                mainland.maxWithOrNull(compareBy<HyperOSRelease> { it.releaseDate }.thenBy { it.updateVersion })
+                mainland.maxWithOrNull(hyperOSReleaseOrder())
             }
     }
-    val visibleDevices = remember(devices, brand, series, moreSeries, subscription.deviceCodenames) {
+    val visibleDevices = remember(devices, brand, series, subscription.deviceCodenames) {
         devices.filter { device ->
             val domestic = isHyperOSMainlandDevice(device)
             val brandMatches = if (brand == "收藏") device.codename in subscription.deviceCodenames else if(brand == "红米") ("redmi" in device.deviceName.lowercase() || "红米" in device.deviceName || "poco" in device.deviceName.lowercase()) else matchesBrand(device, brand)
             val isPoco = "poco" in device.deviceName.lowercase()
             val seriesMatches = series == "全部" || deviceSeries(device, brand) == series || (series == "POCO" && isPoco)
-            domestic && brandMatches && (!moreSeries || isPoco) && seriesMatches
+            domestic && brandMatches && seriesMatches
         }.sortedWith(hyperOSDeviceOrder())
     }
     val visibleReleases = remember(releases, channel) {
@@ -238,7 +238,8 @@ fun HyperOSCatalogScreen(
             when {
                 selectedRelease != null -> HyperOSReleaseDetail(selectedRelease!!)
                 selectedDevice != null -> HyperOSDeviceDetail(
-                    device = selectedDevice!!, latest = latest[selectedDevice!!.codename], repository = repository, store = store,
+                    device = selectedDevice!!, repository = repository, store = store,
+                    modelCount = devices.count { it.codename == selectedDevice!!.codename }.coerceAtLeast(1),
                     followed = selectedDevice!!.codename in subscription.deviceCodenames,
                     onFollowToggle = { toggleFollow(selectedDevice!!) }, onOpenRelease = { selectedRelease = it }, status = actionStatus,
                 )
@@ -262,10 +263,8 @@ fun HyperOSCatalogScreen(
                     latestReleaseByCodename = latest,
                     brandFilter = brand,
                     seriesFilter = series,
-                    pocoOnly = moreSeries,
-                    onBrandSelect = { value -> brand = value; moreSeries = false; series = when(value) { "小米" -> "数字"; "红米" -> "K系列"; else -> "全部" } },
+                    onBrandSelect = { value -> brand = value; series = when(value) { "小米" -> "数字"; "红米" -> "K系列"; else -> "全部" } },
                     onSeriesSelect = { series = it },
-                    onPocoToggle = { moreSeries = it },
                     onOpenDetail = { selectedDevice = it },
                     repository = repository,
                     loading = loading && devices.isEmpty(),
@@ -362,123 +361,275 @@ private fun FilterRow(values: List<String>, selected: String, onSelect: (String)
 @Composable
 private fun DeviceCatalog(
     devices: List<HyperOSDevice>, latestReleaseByCodename: Map<String, HyperOSRelease?>,
-    brandFilter: String, seriesFilter: String, pocoOnly: Boolean, onBrandSelect: (String) -> Unit, onSeriesSelect: (String) -> Unit,
-    onPocoToggle: (Boolean) -> Unit, onOpenDetail: (HyperOSDevice) -> Unit, repository: PlanRepository, loading: Boolean,
+    brandFilter: String, seriesFilter: String, onBrandSelect: (String) -> Unit, onSeriesSelect: (String) -> Unit,
+    onOpenDetail: (HyperOSDevice) -> Unit, repository: PlanRepository, loading: Boolean,
 ) {
-    CatalogTabBar(BrandFilters, brandFilter, onBrandSelect)
-    val filters = when {
-        brandFilter == "小米" -> listOf("数字", "MIX", "Civi", "平板", "全部")
-        brandFilter == "红米" -> listOf("K系列", "Turbo", "Note", "数字", "平板", "POCO", "全部")
-        else -> listOf("C", "F", "M", "X", "数字", "平板", "全部")
-    }
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 3.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        filters.forEach { value ->
-            CatalogFilterCapsule(value, selected = seriesFilter == value) { onSeriesSelect(value) }
+    Column(Modifier.fillMaxSize()) {
+        CatalogTabBar(BrandFilters, brandFilter, onBrandSelect)
+        val filters = when (brandFilter) {
+            "小米" -> listOf("数字", "MIX", "Civi", "平板")
+            "红米" -> listOf("K系列", "Turbo", "Note", "数字", "平板", "POCO")
+            else -> listOf("全部", "数字", "K系列", "平板")
         }
-        if (brandFilter == "红米") {
-            CatalogFilterCapsule("POCO", selected = pocoOnly) { onPocoToggle(!pocoOnly) }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 3.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            filters.forEach { value ->
+                val active = seriesFilter == value
+                Box(
+                    Modifier.weight(1f).height(30.dp).clip(RoundedCornerShape(5.dp))
+                        .background(if (active) CatalogBlue else catalogSurface())
+                        .clickable { onSeriesSelect(value) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(value, fontSize = 12.sp, color = if (active) Color.White else catalogText(), maxLines = 1)
+                }
+            }
         }
-    }
-    if (devices.isEmpty()) { EmptyCatalogState(loading); return }
-    if(loading) Text("正在同步机型…", Modifier.padding(horizontal = 14.dp, vertical = 4.dp), fontSize = 11.sp, color = catalogMuted())
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 7.dp, bottom = 100.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(devices, key = { "${it.codename}:${it.deviceName}" }) { device ->
-            val latestRelease = latestReleaseByCodename[device.deviceName] ?: latestReleaseByCodename[device.codename]
-            DeviceRow(device, latestRelease, repository, deviceLaunchDate(device)) { onOpenDetail(device) }
+        if (devices.isEmpty()) { EmptyCatalogState(loading); return@Column }
+        if (loading) Text("正在同步机型…", Modifier.padding(horizontal = 14.dp, vertical = 4.dp), fontSize = 11.sp, color = catalogMuted())
+        // Each category owns its scroll state, so switching categories cannot leave the first card clipped.
+        key(brandFilter, seriesFilter) {
+            LazyColumn(
+                Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 5.dp, bottom = 100.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                items(devices, key = { "${it.codename}:${it.deviceName}" }) { device ->
+                    val latestRelease = latestReleaseByCodename[device.deviceName] ?: latestReleaseByCodename[device.codename]
+                    DeviceRow(device, latestRelease, repository) { onOpenDetail(device) }
+                }
+            }
         }
     }
 }
 
+@OptIn(ExperimentalTime::class)
+internal fun isRecentHyperOSRelease(release: HyperOSRelease?, today: LocalDate = Clock.System.now().toLocalDateTime(BeijingTime.zone).date): Boolean {
+    val date = release?.releaseDate?.toHyperOSDate() ?: return false
+    return today.toEpochDays() - date.toEpochDays() in 0L..7L
+}
+
 @Composable
-private fun DeviceRow(device: HyperOSDevice, latestRelease: HyperOSRelease?, repository: PlanRepository, launchDate: String, onOpenDetail: () -> Unit) {
-    val shape = RoundedCornerShape(14.dp)
+private fun DeviceRow(device: HyperOSDevice, latestRelease: HyperOSRelease?, repository: PlanRepository, onOpenDetail: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(shape).background(catalogSurface())
-            .border(1.dp, catalogMuted().copy(alpha = .10f), shape)
-            .clickable(onClick = onOpenDetail)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(catalogSurface())
+            .clickable(onClick = onOpenDetail).padding(horizontal = 12.dp, vertical = 9.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier.size(56.dp, 72.dp).clip(RoundedCornerShape(10.dp)).background(catalogBackground()),
-            contentAlignment = Alignment.Center,
-        ) {
-            DeviceArtwork(device, repository, 50.dp, 66.dp)
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(device.deviceName, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = catalogText(), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("(${device.codename.substringAfter('_', missingDelimiterValue = device.codename)})", fontSize = 11.sp, color = catalogMuted(), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val versionText = latestRelease?.updateVersion?.takeIf { it.isNotBlank() }
-            if (versionText != null) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(Modifier.clip(RoundedCornerShape(5.dp)).background(CatalogBlue.copy(alpha = .10f)).padding(horizontal = 6.dp, vertical = 2.dp)) {
-                        Text(versionText, fontSize = 11.sp, color = CatalogBlue, maxLines = 1)
+        DeviceArtwork(device, repository, 55.dp, 76.dp)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                buildAnnotatedString {
+                    append(device.deviceName)
+                    withStyle(SpanStyle(color = catalogMuted(), fontSize = 11.sp, fontWeight = FontWeight.Normal)) {
+                        append(" (${device.codename})")
                     }
-                    val date = latestRelease.releaseDate
-                    if (date.isNotBlank()) Text(date, fontSize = 11.sp, color = catalogMuted(), maxLines = 1)
-                }
-            } else {
-                Text("暂无推送", fontSize = 11.sp, color = catalogMuted())
+                },
+                fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = catalogText(),
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Text("发布日期：${deviceLaunchDate(device)}", fontSize = 11.sp, color = catalogMuted())
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    "最新版本：${latestRelease?.updateVersion?.takeIf(String::isNotBlank) ?: "暂无推送"}",
+                    Modifier.weight(1f, fill = false), fontSize = 11.sp, color = catalogMuted(),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                if (isRecentHyperOSRelease(latestRelease)) Text("new", fontSize = 10.sp, color = Color(0xFFE34E54))
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                val supported = device.supports.filter { it.startsWith("OS") || it.startsWith("HyperOS", ignoreCase = true) }
-                    .sortedBy { it.removePrefix("HyperOS").removePrefix("OS").toDoubleOrNull() ?: 0.0 }
-                if (supported.isEmpty()) {
-                    Text("暂无升级计划", fontSize = 11.sp, color = catalogMuted())
-                } else {
-                    Icon(Icons.Default.Check, null, tint = CatalogGreen, modifier = Modifier.size(13.dp))
-                    Text("支持 ${supported.takeLast(3).joinToString(" · ")}", fontSize = 11.sp, color = catalogMuted(), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
+            val supported = device.supports.filter { it.startsWith("OS") || it.startsWith("HyperOS", ignoreCase = true) }
+                .sortedBy { it.removePrefix("HyperOS").removePrefix("OS").toDoubleOrNull() ?: 0.0 }
+            Text(
+                buildAnnotatedString {
+                    append("升级计划：")
+                    if (supported.isEmpty()) append("未提供")
+                    supported.forEach { version ->
+                        withStyle(SpanStyle(color = CatalogGreen)) { append("✓") }
+                        append("$version ")
+                    }
+                },
+                fontSize = 11.sp, color = catalogMuted(), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
         }
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = catalogMuted().copy(alpha = .55f), modifier = Modifier.size(18.dp))
     }
 }
 
+internal fun firmwareCategory(release: HyperOSRelease): String = when {
+    isDemoRelease(release) -> "其他版本"
+    release.releaseType.equals("beta", true) ||
+        release.branchName.contains("Beta", true) || release.branchName.contains("测试") ||
+        release.updateVersion.contains("BETA", true) -> "Beta"
+    release.releaseType.equals("dev", true) || release.branchName.contains("开发") ||
+        release.branchName.contains("Dev", true) || release.updateVersion.endsWith("DEV", true) -> "其他版本"
+    release.releaseType.equals("stable", true) || release.branchName.contains("正式版") -> "正式版"
+    else -> "其他版本"
+}
+
+internal data class FirmwarePackages(val recovery: Boolean, val fastboot: Boolean)
+
+internal fun firmwarePackages(release: HyperOSRelease): FirmwarePackages = FirmwarePackages(
+    recovery = release.devices.any { hyperOSDownloadUrl(release.updateVersion, it.recovery) != null },
+    fastboot = release.devices.any { hyperOSDownloadUrl(release.updateVersion, it.fastboot) != null },
+)
+
+internal fun firmwareDateLabel(date: String): String = releaseDateKey(date).takeIf(String::isNotBlank)?.takeLast(5) ?: "未知"
+
 @Composable
 private fun HyperOSDeviceDetail(
-    device: HyperOSDevice, latest: HyperOSRelease?, repository: PlanRepository, store: HyperOSCatalogStore,
+    device: HyperOSDevice, repository: PlanRepository, store: HyperOSCatalogStore, modelCount: Int,
     followed: Boolean, onFollowToggle: () -> Unit, onOpenRelease: (HyperOSRelease) -> Unit, status: String,
 ) {
     var firmware by remember(device.codename, device.deviceName) { mutableStateOf<List<HyperOSRelease>?>(null) }
     var loading by remember(device.codename, device.deviceName) { mutableStateOf(true) }
-    var channel by remember(device.codename, device.deviceName) { mutableStateOf("全部") }
-    LaunchedEffect(device.codename, device.deviceName, device.sourceUrl) { firmware = store.firmware(device); loading = false }
-    val shown = firmware.orEmpty().filter { channel == "全部" || releaseFilterMatches(it, channel) }
+    var channel by remember(device.codename, device.deviceName) { mutableStateOf("正式版") }
+    var showSystem by remember(device.codename) { mutableStateOf(false) }
+    LaunchedEffect(device.codename, device.deviceName, device.sourceUrl) {
+        try { firmware = store.firmware(device) } finally { loading = false }
+    }
+    val categories = listOf("正式版", "Beta", "其他版本")
+    val grouped = remember(firmware) {
+        firmware.orEmpty().distinctBy { it.id }.groupBy(::firmwareCategory)
+            .mapValues { (_, rows) -> rows.sortedWith(hyperOSReleaseOrder().reversed()) }
+    }
+    val shown = grouped[channel].orEmpty()
     val uri = LocalUriHandler.current
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 100.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(CatalogBlue).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    DeviceArtwork(device, repository, 100.dp, 132.dp)
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(device.deviceName, fontSize = 21.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-                        Text("${device.brand} · ${device.codename.substringAfter('_', missingDelimiterValue = device.codename)}", fontSize = 12.sp, color = Color.White.copy(alpha = .82f))
-                        Text("机型数量：1", fontSize = 12.sp, color = Color.White.copy(alpha = .8f))
-                        Button(onClick = onFollowToggle, shape = RoundedCornerShape(8.dp), colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = CatalogBlue), contentPadding = PaddingValues(horizontal = 22.dp, vertical = 8.dp)) { Text(if(followed) "已关注" else "关注") }
+    if (showSystem) {
+        AlertDialog(
+            onDismissRequest = { showSystem = false },
+            title = { Text("系统支持") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("升级计划：${device.supports.joinToString(" / ").ifBlank { "未提供" }}")
+                    Text("Android：${device.android.joinToString(" / ").ifBlank { "未提供" }}")
+                    Text("以下各固件的 Android 版本以条目自身数据为准。")
+                }
+            },
+            confirmButton = { TextButton(onClick = { showSystem = false }) { Text("确定") } },
+        )
+    }
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 100.dp),
+    ) {
+        item(key = "device") {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))) {
+                Row(
+                    Modifier.fillMaxWidth().background(Color(0xFF25262B)).padding(horizontal = 12.dp, vertical = 9.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text("机型代号：${device.codename}", fontSize = 12.sp, color = Color.White)
+                    Text("机型数量：$modelCount", fontSize = 12.sp, color = Color.White)
+                }
+                Row(
+                    Modifier.fillMaxWidth().background(CatalogBlue).padding(horizontal = 14.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    DeviceArtwork(device, repository, 72.dp, 98.dp)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text(device.deviceName, fontSize = 19.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                        Text("发布日期：${deviceLaunchDate(device)}", fontSize = 12.sp, color = Color.White.copy(alpha = .85f))
+                        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Text("源资料 ↗", Modifier.clickable { uri.openUri(device.sourceUrl) }, fontSize = 12.sp, color = Color.White)
+                            Text("系统 ›", Modifier.clickable { showSystem = true }, fontSize = 12.sp, color = Color.White)
+                            Text(if (followed) "已关注" else "＋关注", Modifier.clickable(onClick = onFollowToggle), fontSize = 12.sp, color = Color.White)
+                        }
+                        if (status.isNotBlank()) Text(status, fontSize = 11.sp, color = Color.White)
                     }
                 }
-                if(status.isNotBlank()) Text(status, fontSize = 12.sp, color = Color.White)
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+        item(key = "channels") {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(catalogSurface())) {
+                categories.forEachIndexed { index, label ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable { channel = label }.padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val active = channel == label
+                        Box(
+                            Modifier.size(16.dp).clip(RoundedCornerShape(50))
+                                .border(1.dp, if (active) CatalogBlue else catalogMuted().copy(alpha = .35f), RoundedCornerShape(50)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (active) Box(Modifier.size(8.dp).clip(RoundedCornerShape(50)).background(CatalogBlue))
+                        }
+                        Text(label, Modifier.weight(1f), fontSize = 13.sp, color = catalogText())
+                        Text(if (loading) "…" else grouped[label].orEmpty().size.toString(), fontSize = 12.sp, color = catalogMuted())
+                    }
+                    if (index != categories.lastIndex) HorizontalDivider(color = catalogMuted().copy(alpha = .1f), modifier = Modifier.padding(horizontal = 12.dp))
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+        if (loading) item(key = "loading") {
+            Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = CatalogBlue) }
+        } else if (shown.isEmpty()) item(key = "empty") {
+            Text(if (firmware == null) "固件加载失败，请返回重试" else "该机型暂无此渠道的澎湃OS固件", Modifier.padding(16.dp), color = catalogMuted())
+        }
+        items(shown, key = { "${channel}:${it.id}" }) { release ->
+            val index = shown.indexOf(release)
+            Column(
+                Modifier.fillMaxWidth().clip(
+                    RoundedCornerShape(
+                        topStart = if (index == 0) 8.dp else 0.dp, topEnd = if (index == 0) 8.dp else 0.dp,
+                        bottomStart = if (index == shown.lastIndex) 8.dp else 0.dp, bottomEnd = if (index == shown.lastIndex) 8.dp else 0.dp,
+                    ),
+                ).background(catalogSurface()),
+            ) {
+                FirmwareRow(release, onOpenRelease)
+                if (index != shown.lastIndex) HorizontalDivider(
+                    color = catalogMuted().copy(alpha = .12f), modifier = Modifier.padding(horizontal = 12.dp),
+                )
             }
         }
-        item {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(catalogSurface()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("系统支持", fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = catalogText())
-                DetailLine("支持版本", device.supports.joinToString(" · "))
-                DetailLine("Android", device.android.joinToString(" / "))
-                DetailLine("支持地区", device.regions.joinToString(" / "))
-                Text("查看机型资料 ›", Modifier.clickable { uri.openUri(device.sourceUrl) }, color = CatalogBlue, fontSize = 13.sp)
+        if (!loading && shown.isNotEmpty()) item(key = "package-note") {
+            Text("✓ 源站提供包信息  ·  ✗ 源站未提供（不代表撤包）", Modifier.padding(horizontal = 4.dp, vertical = 8.dp), fontSize = 10.sp, color = catalogMuted())
+        }
+    }
+}
+
+@Composable
+private fun FirmwareRow(release: HyperOSRelease, onOpen: (HyperOSRelease) -> Unit) {
+    val packages = firmwarePackages(release)
+    val android = release.devices.map { it.android }.filter(String::isNotBlank).distinct().joinToString("/")
+    Row(
+        Modifier.fillMaxWidth().clickable { onOpen(release) }.padding(horizontal = 12.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                val status = releaseStatusLabel(release)
+                val statusColor = when (status) {
+                    "公开" -> CatalogGreen
+                    "Beta" -> Color(0xFFE27878)
+                    else -> catalogMuted()
+                }
+                Text(status, Modifier.clip(RoundedCornerShape(3.dp)).background(statusColor.copy(alpha = .13f)).padding(horizontal = 5.dp, vertical = 2.dp), fontSize = 10.sp, color = statusColor)
+                Text(release.updateVersion, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = catalogText(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Icon(Icons.Default.DateRange, null, Modifier.size(12.dp), tint = catalogMuted())
+                    Text(firmwareDateLabel(release.releaseDate), fontSize = 10.sp, color = catalogMuted())
+                }
+                Text("Android ${android.ifBlank { "未知" }}", fontSize = 10.sp, color = catalogMuted(), maxLines = 1)
+                FirmwarePackageLabel("卡刷包", packages.recovery)
+                FirmwarePackageLabel("线刷包", packages.fastboot)
             }
         }
-        item { Text("固件版本", Modifier.padding(start = 4.dp, top = 4.dp), fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = catalogText()) }
-        item { FilterRow(listOf("全部", "正式版", "Beta版", "开发版"), channel) { channel = it } }
-        if (loading) item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = CatalogBlue) } }
-        else if (shown.isEmpty()) item { Text(if(firmware == null) "固件加载失败，请返回重试" else "该机型暂无此渠道的澎湃OS固件", Modifier.padding(16.dp), color = catalogMuted()) }
-        items(shown, key = { it.id }) { release -> ReleaseRow(release, repository, isNew = false, divider = false, onOpenDetail = onOpenRelease) }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "查看固件与下载链接", Modifier.size(17.dp), tint = catalogMuted())
+    }
+}
+
+@Composable
+private fun FirmwarePackageLabel(label: String, available: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(if (available) "✓" else "✗", fontSize = 11.sp, color = if (available) CatalogGreen else catalogMuted())
+        Text(label, fontSize = 10.sp, color = catalogMuted())
     }
 }
 
@@ -492,7 +643,7 @@ private fun HyperOSReleaseDetail(release: HyperOSRelease) {
                 Text(release.updateVersion, fontSize = 23.sp, fontWeight = FontWeight.SemiBold, color = catalogText())
                 Text(release.title, fontSize = 15.sp, color = catalogMuted())
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ReleaseBadge(if(releaseFilterMatches(release, "Beta版")) "Beta" else if(releaseFilterMatches(release, "开发版")) "开发版" else "正式版")
+                    ReleaseBadge(releaseStatusLabel(release))
                     Text(release.releaseDate, color = catalogMuted(), fontSize = 13.sp)
                 }
                 HorizontalDivider(color = catalogMuted().copy(alpha = .12f))
@@ -667,9 +818,12 @@ private fun ReleaseList(releases: List<HyperOSRelease>, loading: Boolean, reposi
 }
 
 internal fun releaseStatusLabel(release: HyperOSRelease): String = when {
-    release.branchName.contains("正式版") -> "公开"
-    release.branchName.contains("Beta", ignoreCase = true) || release.branchName.contains("测试") -> "Beta"
-    release.branchName.contains("开发") || release.branchName.contains("Dev", ignoreCase = true) || release.updateVersion.endsWith("DEV", true) -> "内测"
+    release.releaseType.equals("withdrawn", true) || release.branchName.contains("撤包") -> "撤包"
+    release.releaseType.equals("beta", true) || release.branchName.contains("Beta", true) ||
+        release.branchName.contains("测试") || release.updateVersion.contains("BETA", true) -> "Beta"
+    release.releaseType.equals("dev", true) || release.branchName.contains("开发") ||
+        release.branchName.contains("Dev", true) || release.updateVersion.endsWith("DEV", true) -> "内测"
+    release.branchName.contains("正式版") || release.releaseType.equals("stable", true) -> "公开"
     else -> "版本"
 }
 
@@ -832,7 +986,7 @@ private fun releaseFilterMatches(release: HyperOSRelease, filter: String): Boole
     val demo = isDemoRelease(release)
     return when(filter) {
         "稳定版", "正式版", "公开" -> stable && !beta && !dev
-        "测试版", "Beta" -> beta
+        "测试版", "Beta版", "Beta" -> beta
         "开发版", "内测" -> dev
         "撤包" -> withdrawn
         "全部" -> !demo

@@ -131,6 +131,54 @@ class HyperOSFirmwareTest {
         assertNull(loadHyperOSFirmware(client, device(codename = "uncached-device")))
     }
 
+    @Test
+    fun keepsHistoricalRowsWithoutPackagesAndUsesPerRomAndroid() = runBlocking {
+        val key = "hyperos.firmware.package-history"
+        ScreenCache.remove(key)
+        val client = HttpClient(MockEngine {
+            respond("""{"branches":[
+                {"id":"same","name":{"zh":"中国大陆正式版"},"region":"cn","tags":{"branch":"CnOO"},"roms":[
+                    {"miui":"OS4.0.100.9.CNXM","os":"OS4","bigver":"HyperOS 4","android":"17.0","release":"2026-12-17","recovery":"r.zip"},
+                    {"miui":"OS4.0.100.10.CNXM","os":"OS4","bigver":"HyperOS 4","android":"17.0","release":"2026-12-17","fastboot":"f.tgz"},
+                    {"miui":"OS3.0.1.0.CNXM","os":"OS3","bigver":"HyperOS 3","android":"16.0","release":"2026-10-01"}
+                ]},
+                {"id":"same","name":{"zh":"中国大陆Beta"},"region":"cn","tags":{"branch":"CnOB"},"roms":[
+                    {"miui":"OS4.0.100.10.CNXM","os":"OS4","bigver":"HyperOS 4","android":"17.0","release":"2026-12-17","recovery":"beta.zip"}
+                ]}
+            ]}""", HttpStatusCode.OK, jsonHeaders)
+        })
+        try {
+            val rows = loadHyperOSFirmware(client, device("package-history")).orEmpty()
+            assertEquals(4, rows.size)
+            assertEquals(4, rows.map { it.id }.distinct().size)
+            assertEquals("OS4.0.100.10.CNXM", rows.first().updateVersion)
+            val old = rows.single { it.updateVersion.startsWith("OS3") }
+            assertEquals("16.0", old.devices.single().android)
+            assertEquals("", old.devices.single().recovery)
+            assertEquals("", old.devices.single().fastboot)
+            assertEquals("stable", old.releaseType)
+            assertEquals("beta", rows.last().releaseType)
+        } finally {
+            ScreenCache.remove(key)
+            client.close()
+        }
+    }
+
+    @Test
+    fun successfulEmptyHistoryDoesNotResurrectStaleCache() = runBlocking {
+        val key = "hyperos.firmware.empty-history"
+        ScreenCache.put(key, listOf(HyperOSRelease(
+            id = "old", title = "old", updateVersion = "OS4.CNXM", region = "cn", sourceUrl = "",
+        )))
+        val client = HttpClient(MockEngine { respond("""{"branches":[]}""", HttpStatusCode.OK, jsonHeaders) })
+        try {
+            assertEquals(emptyList(), loadHyperOSFirmware(client, device("empty-history")))
+        } finally {
+            ScreenCache.remove(key)
+            client.close()
+        }
+    }
+
     private fun device(
         codename: String,
         name: String = codename,

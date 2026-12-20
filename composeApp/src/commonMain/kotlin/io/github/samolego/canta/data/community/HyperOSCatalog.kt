@@ -94,6 +94,25 @@ data class HyperOSRelease(
     val devices: List<HyperOSReleaseDevice> = emptyList(),
 )
 
+/** Compare version components numerically (100.10 is newer than 100.9). */
+internal fun compareHyperOSVersions(left: String, right: String): Int {
+    val parts = Regex("\\d+|\\D+")
+    val a = parts.findAll(left.trim()).map { it.value }.toList()
+    val b = parts.findAll(right.trim()).map { it.value }.toList()
+    for (index in 0 until minOf(a.size, b.size)) {
+        val x = a[index].toLongOrNull()
+        val y = b[index].toLongOrNull()
+        val result = if (x != null && y != null) x.compareTo(y) else a[index].compareTo(b[index], ignoreCase = true)
+        if (result != 0) return result
+    }
+    return a.size.compareTo(b.size)
+}
+
+internal fun hyperOSReleaseOrder(): Comparator<HyperOSRelease> = Comparator { left, right ->
+    val date = left.releaseDate.compareTo(right.releaseDate)
+    if (date != 0) date else compareHyperOSVersions(left.updateVersion, right.updateVersion)
+}
+
 @Serializable
 data class HyperOSDevice(
     val codename: String,
@@ -104,6 +123,7 @@ data class HyperOSDevice(
     val supports: List<String> = emptyList(),
     val android: List<String> = emptyList(),
     val regions: List<String> = emptyList(),
+    val launchDate: String = "",
 )
 
 @Serializable
@@ -116,6 +136,7 @@ private data class HubIndexDevice(
     val supports: List<String> = emptyList(),
     val android: List<String> = emptyList(),
     val regions: List<String> = emptyList(),
+    val launchDate: String = "",
 )
 
 @Serializable
@@ -168,6 +189,7 @@ private fun HubIndexDevice.toHyperOSDevice(): HyperOSDevice? {
         supports = supports,
         android = android,
         regions = regions,
+        launchDate = launchDate,
     )
 }
 
@@ -351,7 +373,7 @@ class HyperOSCatalogStore(
                 .map { it.toSummary() }
                 .groupBy { "${it.osKey}|${it.deviceKey}|${it.release.region}|${it.release.branchName}" }
                 .values
-                .mapNotNull { candidates -> candidates.maxWithOrNull(compareBy<SummaryCandidate> { it.release.releaseDate }.thenBy { it.release.updateVersion })?.release }
+                .mapNotNull { candidates -> candidates.maxWithOrNull(Comparator<SummaryCandidate> { a, b -> hyperOSReleaseOrder().compare(a.release, b.release) })?.release }
                 .sortedWith(compareByDescending<HyperOSRelease> { it.releaseDate }.thenBy { it.updateVersion })
         }.getOrNull()
         if (fetched != null && fetched.isNotEmpty()) ScreenCache.put("hyperos.catalog.summaries", fetched)
