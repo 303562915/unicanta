@@ -67,10 +67,10 @@ jobs:
         working-directory: edge-pages/admin-app
         run: |
           corepack prepare pnpm@12.16.1 --activate
-          test "$(pnpm --version)" = "12.16.1"
-          pnpm install --frozen-lockfile
-          pnpm run type:check
-          pnpm run build
+          test "$(corepack pnpm --version)" = "12.16.1"
+          corepack pnpm install --frozen-lockfile
+          corepack pnpm run type:check
+          corepack pnpm run build
           test -f dist/admin.html
           test -d dist/admin-assets
           test "$(grep -o 'src=\"/admin-assets/[^\"]*\.js\"' dist/admin.html | wc -l)" -eq 1
