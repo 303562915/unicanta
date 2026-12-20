@@ -958,7 +958,7 @@ private fun HyperOSEmailBindingPanel(
                         Column {
                             visible.forEachIndexed { index, device ->
                                 SubscriptionToggleRow(
-                                    label = device.name,
+                                    label = device.deviceName,
                                     checked = device.codename in subscription.deviceCodenames,
                                     enabled = email.isNotBlank() && !busy,
                                     onCheckedChange = { checked ->
