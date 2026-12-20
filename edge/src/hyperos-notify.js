@@ -164,23 +164,20 @@ export async function hyperosSubscription(request, env = {}) {
   const previousNotified = parseMap(existing?.notified);
   const notified = {};
   for (const codename of codenames) {
-    if (Object.prototype.hasOwnProperty.call(previousNotified, codename)) {
-      notified[codename] = previousNotified[codename];
-    }
-  }
-  const missing = codenames.filter((codename) => !Object.prototype.hasOwnProperty.call(notified, codename));
-  if (missing.length) {
-    const latest = await latestByCodename(env, missing);
-    for (const codename of missing) notified[codename] = latest.get(codename)?.id || "";
+    if (Object.prototype.hasOwnProperty.call(previousNotified, codename)) notified[codename] = previousNotified[codename];
   }
 
   const now = new Date().toISOString();
-  await env.DB.prepare(
-    `INSERT INTO hyperos_subscriptions (user_id, email, codenames, enabled, notified, updated_at)
-     VALUES (?,?,?,?,?,?)
-     ON CONFLICT(user_id) DO UPDATE SET email=excluded.email, codenames=excluded.codenames,
-       enabled=excluded.enabled, notified=excluded.notified, updated_at=excluded.updated_at`,
-  ).bind(identity.userId, email, JSON.stringify(codenames), enabled, JSON.stringify(notified), now).run();
+  try {
+    await env.DB.prepare(
+      `INSERT INTO hyperos_subscriptions (user_id, email, codenames, enabled, notified, updated_at)
+       VALUES (?,?,?,?,?,?)
+       ON CONFLICT(user_id) DO UPDATE SET email=excluded.email, codenames=excluded.codenames,
+         enabled=excluded.enabled, notified=excluded.notified, updated_at=excluded.updated_at`,
+    ).bind(identity.userId, email, JSON.stringify(codenames), enabled, JSON.stringify(notified), now).run();
+  } catch (error) {
+    return json({ error: "subscription_write_failed", message: String(error?.message || error).slice(0, 160) }, 503);
+  }
   try {
     await env.DB.prepare(
       `INSERT INTO hyperos_subscription_topics (user_id, weekly_progress, rom_announcements, hyperos_guides, updated_at)
