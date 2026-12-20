@@ -1,6 +1,6 @@
 {
   "about": "Removal-level corrections for the package list, published here so a fix reaches every phone within a week without a release. Same shape as the bundled files/bloat_overrides.json: packages -> {removal, notes{lang}, source, issue}. source=maintainer means we wrote it after confirming on real hardware; source=community means it came in through the level-correction issue form and bloat-corrections.yml checked it. The app lays this file over the bundled table, so an entry here wins.",
-  "version": 37,
+  "version": 38,
   "updated": "2026-12-20",
   "packages": {
     "com.qualcomm.location": {
@@ -892,6 +892,15 @@
       "notes": {
         "zh": "Tata Play Binge+：tata（Tata Sky Binge Plus · Android · Android 11；社区上报 by #26969）",
         "en": "Tata Play Binge+：tata（Tata Sky Binge Plus · Android · Android 11；社区上报 by #26969）"
+      }
+    },
+    "com.gsc.photocleaner": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "Duster：重复照片清理工具（Xiaomi 17 · HyperOS 4.0.8 · Android 17；社区上报 by #25012）",
+        "en": "Duster：重复照片清理工具（Xiaomi 17 · HyperOS 4.0.8 · Android 17；社区上报 by #25012）"
       }
     }
   }
