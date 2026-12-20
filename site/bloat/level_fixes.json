@@ -1,7 +1,7 @@
 {
   "about": "Removal-level corrections for the package list, published here so a fix reaches every phone within a week without a release. Same shape as the bundled files/bloat_overrides.json: packages -> {removal, notes{lang}, source, issue}. source=maintainer means we wrote it after confirming on real hardware; source=community means it came in through the level-correction issue form and bloat-corrections.yml checked it. The app lays this file over the bundled table, so an entry here wins.",
-  "version": 35,
-  "updated": "2026-12-19",
+  "version": 36,
+  "updated": "2026-12-20",
   "packages": {
     "com.qualcomm.location": {
       "removal": "Expert",
@@ -865,6 +865,24 @@
       "notes": {
         "zh": "健康使用设备：他是否可以被删掉（iQOO Neo10 · Funtouch OS 15.0 · Android 15；社区上报 by c.bfbfb）",
         "en": "健康使用设备：他是否可以被删掉（iQOO Neo10 · Funtouch OS 15.0 · Android 15；社区上报 by c.bfbfb）"
+      }
+    },
+    "com.oplus.riderMode": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "高能户外模式：除了送外卖没啥用（真我GT7 Pro · ColorOS 17.0.0 · Android 17；社区上报 by #28638）",
+        "en": "高能户外模式：除了送外卖没啥用（真我GT7 Pro · ColorOS 17.0.0 · Android 17；社区上报 by #28638）"
+      }
+    },
+    "com.oplus.matrix": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "意图执行框架：AI控制手机。 如:清理内存， 缓存，打开某个APP等。（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）",
+        "en": "意图执行框架：AI控制手机。 如:清理内存， 缓存，打开某个APP等。（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）"
       }
     }
   }
