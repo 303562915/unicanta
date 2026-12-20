@@ -204,10 +204,6 @@ import io.github.samolego.canta.ui.component.ScrollToTopEffect
 import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.ui.fl.FlGlyphIcon
 import io.github.samolego.canta.ui.fl.FlGlyphs
-import io.github.samolego.canta.ui.fl.FlGlass
-import io.github.samolego.canta.ui.fl.FlNavBarStyle
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.util.IdentitySetup
 import kotlinx.coroutines.launch
@@ -387,9 +383,6 @@ fun RecommendationsScreen(
     /** 新建一份推荐分享集。 */
     onCreateSharedPlan: () -> Unit = {},
     onSharePlan: (SharedPlan) -> Unit = {},
-    dockedNavBar: Boolean = false,
-    liquidGlass: Int = 0,
-    lensSeeThrough: Boolean = true,
 ) {
     val scope = rememberCoroutineScope()
     // 下面这些提示在协程 / 回调里赋值，那里读不了 stringResource，先在这里取好。
@@ -648,7 +641,6 @@ fun RecommendationsScreen(
     val myShareTabLabel = stringResource(Res.string.share_tab_my_sets)
 
     val (dock, dockScroll) = rememberDockVisibility()
-    val dockBackdrop = rememberLayerBackdrop()
     LaunchedEffect(selectedTab) { dock.show() }
 
     Scaffold(
@@ -761,7 +753,7 @@ fun RecommendationsScreen(
         // 每一格各占一页：内容自己纵向滚，横向这一档留给翻页。`padding` 由各分支自己带，
         // 所以这里不再叠一层，否则翻页时左右两页的留白会对不齐。
         Box(
-            modifier = Modifier.fillMaxSize().layerBackdrop(dockBackdrop).dockScroll(dockScroll),
+            modifier = Modifier.fillMaxSize().dockScroll(dockScroll),
         ) {
             HorizontalPager(
                 state = tabs,
@@ -911,7 +903,7 @@ fun RecommendationsScreen(
             }
 
             CollapsingBottomBar(
-                visible = if (dockedNavBar) true else dock.visible,
+                visible = dock.visible,
                 modifier = Modifier.align(Alignment.BottomCenter),
             ) {
                 FloatingPillBar(
@@ -934,10 +926,6 @@ fun RecommendationsScreen(
                     },
                     onReselect = {},
                     equalItemWidths = true,
-                    style = if (dockedNavBar) FlNavBarStyle.Docked else FlNavBarStyle.Floating,
-                    glass = FlGlass.ofStored(liquidGlass),
-                    lensSeeThrough = lensSeeThrough,
-                    backdrop = dockBackdrop,
                 )
             }
         }
