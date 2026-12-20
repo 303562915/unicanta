@@ -11,4 +11,7 @@ data class HyperOSEmailSubscription(
     val email: String = "",
     val deviceCodenames: Set<String> = emptySet(),
     val enabled: Boolean = false,
+    val weeklyProgress: Boolean = true,
+    val romAnnouncements: Boolean = true,
+    val hyperosGuides: Boolean = true,
 )

@@ -29,6 +29,22 @@ class HyperOSCatalogUiLogicTest {
     }
 
     @Test
+    fun releasesGroupBySourceDateAndKeepStableBeforeBeta() {
+        val stable = release("stable", "2026-12-18", "中国大陆正式版", "OS4.0.1.0.XMCCNXM")
+        val beta = release("beta", "2026-12-18", "中国大陆Beta", "OS4.0.100.1.XBMCNXM")
+        val otherDay = release("other", "2026-12-17", "中国大陆正式版", "OS3.0.311.0.WOVCNXM")
+        val groups = groupHyperOSReleasesByDate(listOf(otherDay, beta, stable))
+        assertEquals(listOf("2026-12-18", "2026-12-17"), groups.map { it.key })
+        assertEquals(listOf("stable", "beta"), groups.first().releases.map { it.id })
+    }
+
+    @Test
+    fun invalidReleaseDateGoesToUnknownGroup() {
+        val groups = groupHyperOSReleasesByDate(listOf(release("bad", "", "", "OS4")))
+        assertEquals(listOf(""), groups.map { it.key })
+    }
+
+    @Test
     fun firmwareFileNamesBecomeOfficialDownloadLinks() {
         assertEquals(
             "https://cdnorg.d.miui.com/OS4.0.5.0.XOZCNXM/uke-ota_full-OS4.0.5.0.XOZCNXM-user-17.0-47f71185a5.zip",
@@ -38,6 +54,15 @@ class HyperOSCatalogUiLogicTest {
         assertEquals(null, hyperOSDownloadUrl("OS4", "  "))
         assertEquals(null, hyperOSDownloadUrl("", "a.zip"))
     }
+
+    private fun release(id: String, date: String, branch: String, version: String) = HyperOSRelease(
+        id = id,
+        title = id,
+        updateVersion = version,
+        releaseDate = date,
+        branchName = branch,
+        sourceUrl = "https://example.test/releases.json",
+    )
 
     private fun device(name: String) = HyperOSDevice(
         codename = name.lowercase().replace(" ", "_"),

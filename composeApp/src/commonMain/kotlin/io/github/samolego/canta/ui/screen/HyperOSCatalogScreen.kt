@@ -61,10 +61,16 @@ import io.github.samolego.canta.ui.component.dockScroll
 import io.github.samolego.canta.ui.component.rememberDockVisibility
 import io.github.samolego.canta.ui.fl.FlGlyphIcon
 import io.github.samolego.canta.ui.fl.FlGlyphs
+import io.github.samolego.canta.util.BeijingTime
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 
@@ -72,7 +78,7 @@ private val BrandFilters = listOf("收藏", "小米", "红米")
 private val BottomDestinations = listOf("讨论", "动态", "机型", "订阅")
 private val CatalogTabsForUpdates = listOf("新版本", "时间表", "新评论", "新公告")
 private const val D1_SNAPSHOT_CACHE_KEY = "hyperos.catalog.summaries"
-private val MainReleaseFilters = listOf("全部", "正式版", "Beta版", "开发版")
+private val MainReleaseFilters = listOf("全部", "公开", "内测", "Beta", "撤包")
 private val CatalogBlue = Color(0xFF3455D9)
 private val CatalogGreen = Color(0xFF22BE78)
 private val BrandLaunchOrder = listOf("小米 18", "小米 17", "小米 15", "小米 14", "小米 13", "小米 12", "REDMI K100", "REDMI K90", "REDMI K80", "REDMI Turbo 5", "REDMI Note 15")
@@ -102,7 +108,7 @@ fun HyperOSCatalogScreen(
     var tab by remember { mutableIntStateOf(0) }
     var brand by remember { mutableStateOf("小米") }
     var series by remember { mutableStateOf("数字") }
-    var channel by remember { mutableStateOf("稳定版") }
+    var channel by remember { mutableStateOf("公开") }
     var moreSeries by remember { mutableStateOf(false) }
     var releases by remember { mutableStateOf(ScreenCache.get<List<HyperOSRelease>>(D1_SNAPSHOT_CACHE_KEY).orEmpty()) }
     var announcements by remember { mutableStateOf<List<HyperOSRelease>>(emptyList()) }
@@ -188,7 +194,7 @@ fun HyperOSCatalogScreen(
             actionStatus = "绑定邮箱后保存，即可接收这台机型的更新提醒"
         } else {
             scope.launch {
-                val ok = store.saveSubscription(updated.email, updated.deviceCodenames.toList(), updated.enabled)
+                val ok = store.saveSubscription(updated)
                 if (ok) {
                     subscription = updated
                     ScreenCache.put(HYPEROS_SUBSCRIPTION_KEY, updated)
@@ -262,7 +268,7 @@ fun HyperOSCatalogScreen(
                     repository = repository,
                     loading = loading && devices.isEmpty(),
                 )
-                destination == 3 -> HyperOSEmailBindingPanel(subscription, store) { updated -> subscription = updated; ScreenCache.put(HYPEROS_SUBSCRIPTION_KEY, updated) }
+                destination == 3 -> HyperOSEmailBindingPanel(subscription, devices, store) { updated -> subscription = updated; ScreenCache.put(HYPEROS_SUBSCRIPTION_KEY, updated) }
                 else -> HyperOSCommunity(postStore, true, onOpenPost)
             }
         }
@@ -291,7 +297,7 @@ fun HyperOSCatalogScreen(
                     selectedSchedule = null
                     if (index == 1) {
                         tab = 0
-                        channel = "稳定版"
+                        channel = "公开"
                     }
                     actionStatus = ""
                 },
@@ -302,11 +308,11 @@ fun HyperOSCatalogScreen(
 
 @Composable
 private fun CatalogTabBar(values: List<String>, selected: String, onSelect: (String) -> Unit) {
-    Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(catalogSurface())) {
+    Row(Modifier.padding(horizontal = 10.dp, vertical = 4.dp).heightIn(min = 38.dp).fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(catalogSurface())) {
         values.forEach { value ->
             val active = value == selected
             Column(Modifier.weight(1f).clickable { onSelect(value) }, horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(value, modifier = Modifier.padding(vertical = 12.dp), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = if(active) CatalogBlue else catalogText(), maxLines = 1)
+                Text(value, modifier = Modifier.padding(vertical = 6.dp), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = if(active) CatalogBlue else catalogText(), maxLines = 1)
                 Box(Modifier.width(22.dp).height(3.dp).background(if(active) CatalogBlue else Color.Transparent))
             }
         }
@@ -317,7 +323,7 @@ private fun CatalogTabBar(values: List<String>, selected: String, onSelect: (Str
 private fun FilterChip(label: String, active: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(8.dp)
     Box(
-        Modifier.heightIn(min = 34.dp).clip(shape)
+        Modifier.heightIn(min = 32.dp).clip(shape)
             .background(if (active) CatalogBlue.copy(alpha = if (isSystemInDarkTheme()) .22f else .10f) else catalogSurface())
             .border(1.dp, if (active) CatalogBlue.copy(alpha = .28f) else catalogMuted().copy(alpha = .14f), shape)
             .clickable(onClick = onClick)
@@ -470,7 +476,7 @@ private fun HyperOSDeviceDetail(
         item { FilterRow(listOf("全部", "正式版", "Beta版", "开发版"), channel) { channel = it } }
         if (loading) item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = CatalogBlue) } }
         else if (shown.isEmpty()) item { Text(if(firmware == null) "固件加载失败，请返回重试" else "该机型暂无此渠道的澎湃OS固件", Modifier.padding(16.dp), color = catalogMuted()) }
-        items(shown, key = { it.id }) { release -> ReleaseRow(release) { onOpenRelease(release) } }
+        items(shown, key = { it.id }) { release -> ReleaseRow(release, divider = false) { onOpenRelease(release) } }
     }
 }
 
@@ -568,30 +574,141 @@ private fun ReleaseBadge(label: String) {
     Text(label, Modifier.clip(RoundedCornerShape(4.dp)).background(CatalogBlue.copy(alpha = .1f)).padding(horizontal = 7.dp, vertical = 3.dp), fontSize = 11.sp, color = CatalogBlue)
 }
 
-@Composable
-private fun ReleaseList(releases: List<HyperOSRelease>, loading: Boolean, onOpenDetail: (HyperOSRelease) -> Unit) {
-    if(releases.isEmpty()) { EmptyCatalogState(loading); return }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 100.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        items(releases, key = { it.id }) { release -> ReleaseRow(release) { onOpenDetail(release) } }
+internal data class DatedReleaseGroup(val key: String, val releases: List<HyperOSRelease>)
+
+/** Same-day builds are shown as a single continuous list below a date header. */
+internal fun groupHyperOSReleasesByDate(releases: List<HyperOSRelease>): List<DatedReleaseGroup> =
+    releases.groupBy { releaseDateKey(it.releaseDate) }
+        .entries
+        .sortedByDescending { it.key }
+        .map { (key, rows) ->
+            DatedReleaseGroup(
+                key = key,
+                releases = rows.sortedWith(compareBy<HyperOSRelease> { releaseChannelRank(it) }.thenBy { it.updateVersion }),
+            )
+        }
+
+internal fun releaseDateKey(raw: String): String =
+    runCatching { LocalDate.parse(raw.trim()).toString() }.getOrNull() ?: ""
+
+private fun releaseChannelRank(release: HyperOSRelease): Int {
+    val channel = release.branchName
+    return when {
+        channel.contains("正式版") -> 0
+        channel.contains("Beta", ignoreCase = true) || channel.contains("测试") -> 1
+        channel.contains("开发") || channel.contains("Dev", ignoreCase = true) || release.updateVersion.endsWith("DEV", true) -> 2
+        else -> 3
+    }
+}
+
+private fun isDemoRelease(release: HyperOSRelease): Boolean =
+    release.branchName.contains("演示") || release.branchName.contains("Demo", ignoreCase = true)
+
+@OptIn(ExperimentalTime::class)
+private fun releaseDateLabel(date: String): String {
+    val parsed = runCatching { LocalDate.parse(date) }.getOrNull() ?: return "日期未知"
+    val current = Clock.System.now().toLocalDateTime(BeijingTime.zone).date
+    val weekday = when (parsed.dayOfWeek) {
+        DayOfWeek.MONDAY -> "周一"
+        DayOfWeek.TUESDAY -> "周二"
+        DayOfWeek.WEDNESDAY -> "周三"
+        DayOfWeek.THURSDAY -> "周四"
+        DayOfWeek.FRIDAY -> "周五"
+        DayOfWeek.SATURDAY -> "周六"
+        DayOfWeek.SUNDAY -> "周日"
+    }
+    return when (parsed) {
+        current -> "今天 $weekday"
+        current.minus(kotlinx.datetime.DatePeriod(days = 1)) -> "昨天 $weekday"
+        else -> "${parsed.monthNumber}月${parsed.dayOfMonth}日 $weekday"
     }
 }
 
 @Composable
-private fun ReleaseRow(release: HyperOSRelease, onOpenDetail: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(catalogSurface()).clickable(onClick = onOpenDetail).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(release.title, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = catalogText(), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(release.updateVersion, fontSize = 14.sp, color = CatalogBlue, maxLines = 2)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                ReleaseBadge(if(releaseFilterMatches(release, "Beta版")) "Beta" else if(releaseFilterMatches(release, "开发版")) "开发版" else "正式版")
-                Icon(Icons.Default.DateRange, null, Modifier.size(14.dp), tint = catalogMuted())
-                Text(release.releaseDate, fontSize = 12.sp, color = catalogMuted())
+private fun ReleaseList(releases: List<HyperOSRelease>, loading: Boolean, onOpenDetail: (HyperOSRelease) -> Unit) {
+    if (releases.isEmpty()) { EmptyCatalogState(loading); return }
+    val groups = remember(releases) { groupHyperOSReleasesByDate(releases) }
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 100.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        groups.forEach { group ->
+            item(key = "date:${group.key}") {
+                Text(
+                    if (group.key.isBlank()) "日期未知" else releaseDateLabel(group.key),
+                    Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 7.dp, bottom = 2.dp),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = catalogText(),
+                )
             }
-            val names = release.devices.distinctBy { it.codename }.joinToString("、") { it.deviceName.ifBlank { it.codename } }
-            if(names.isNotBlank()) Text("推送机型：$names", fontSize = 12.sp, color = catalogMuted(), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            item(key = "group:${group.key}") {
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(catalogSurface())
+                        .border(1.dp, catalogMuted().copy(alpha = .10f), RoundedCornerShape(13.dp)),
+                ) {
+                    group.releases.forEachIndexed { index, release ->
+                        ReleaseRow(release, divider = index != group.releases.lastIndex) { onOpenDetail(release) }
+                    }
+                }
+            }
         }
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(22.dp), tint = catalogMuted().copy(alpha = .6f))
     }
+}
+
+private fun releaseStatusLabel(release: HyperOSRelease): String = when {
+    release.branchName.contains("正式版") -> "正式"
+    release.branchName.contains("Beta", ignoreCase = true) || release.branchName.contains("测试") -> "Beta"
+    release.branchName.contains("开发") || release.branchName.contains("Dev", ignoreCase = true) || release.updateVersion.endsWith("DEV", true) -> "开发"
+    else -> "版本"
+}
+
+@Composable
+private fun ReleaseRow(release: HyperOSRelease, divider: Boolean, onOpenDetail: () -> Unit) {
+    val status = releaseStatusLabel(release)
+    val statusColor = when (status) {
+        "正式" -> CatalogGreen
+        "Beta" -> Color(0xFFD47A22)
+        "开发" -> CatalogBlue
+        else -> catalogMuted()
+    }
+    Column(
+        Modifier.fillMaxWidth().clickable(onClick = onOpenDetail).padding(horizontal = 13.dp, vertical = 11.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text(
+                status,
+                Modifier.clip(RoundedCornerShape(5.dp)).background(statusColor.copy(alpha = .12f)).padding(horizontal = 7.dp, vertical = 3.dp),
+                color = statusColor,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+            )
+            Text(release.updateVersion, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = catalogText(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.weight(1f))
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = catalogMuted().copy(alpha = .55f), modifier = Modifier.size(18.dp))
+        }
+        val devices = release.devices.distinctBy { it.codename }
+        val deviceText = devices.joinToString("、") { it.deviceName.ifBlank { it.codename } }
+        val codenameText = devices.map { it.codename }.distinct().joinToString("、")
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("▣", color = catalogMuted(), fontSize = 12.sp)
+            Text(deviceText.ifBlank { release.title }, fontSize = 12.sp, color = catalogMuted(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (codenameText.isNotBlank()) {
+                Text("($codenameText)", fontSize = 10.sp, color = catalogMuted(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("♧", color = catalogMuted(), fontSize = 12.sp)
+            Text(release.branchName.ifBlank { releaseTypeLabel(release.releaseType) }, fontSize = 11.sp, color = catalogMuted(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (release.releaseDate.isNotBlank()) {
+                Text("· 来源日期 ${release.releaseDate}", fontSize = 10.sp, color = catalogMuted())
+            }
+        }
+    }
+    if (divider) HorizontalDivider(color = catalogMuted().copy(alpha = .10f), thickness = 1.dp)
 }
 
 private fun scheduleKey(release: HyperOSRelease): String {
@@ -662,11 +779,15 @@ private fun releaseFilterMatches(release: HyperOSRelease, filter: String): Boole
     val beta = channel.contains("Beta", ignoreCase = true) || channel.contains("测试") || release.updateVersion.contains("BETA", ignoreCase = true)
     val dev = channel.contains("开发") || channel.contains("Dev", ignoreCase = true) || release.updateVersion.endsWith("DEV", ignoreCase = true)
     val stable = channel.contains("正式版") || release.updateVersion.endsWith("CNXM")
+    val withdrawn = channel.contains("撤包") || release.releaseType.equals("withdrawn", ignoreCase = true)
+    val demo = isDemoRelease(release)
     return when(filter) {
-        "稳定版", "正式版" -> stable && !beta && !dev
-        "测试版", "Beta版" -> beta
-        "开发版" -> dev
-        "全部" -> true
+        "稳定版", "正式版", "公开" -> stable && !beta && !dev
+        "测试版", "Beta" -> beta
+        "开发版", "内测" -> dev
+        "撤包" -> withdrawn
+        "全部" -> !demo
+
         else -> false
     }
 }
@@ -791,112 +912,216 @@ private fun localDeviceImage(deviceName: String): DrawableResource? {
 @Composable
 private fun HyperOSEmailBindingPanel(
     subscription: HyperOSEmailSubscription,
+    devices: List<HyperOSDevice>,
     store: HyperOSCatalogStore,
     onSubscriptionChange: (HyperOSEmailSubscription) -> Unit,
 ) {
-    // 服务端读回的邮箱到达后要把输入框一起刷新；只按首次组合时的值 remember 会一直空着。
+    var selectedTab by remember { mutableStateOf("公告订阅") }
+    var series by remember(selectedTab) { mutableStateOf(if (selectedTab == "订阅红米") "K系列" else "数字") }
     var email by remember(subscription.email) { mutableStateOf(subscription.email) }
     var status by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    fun validEmail(value: String): Boolean =
-        value.contains("@") && value.substringAfter("@").contains(".")
-
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 100.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("邮箱更新提醒", fontSize = 19.sp, fontWeight = FontWeight.SemiBold, color = catalogText())
-            Text(
-                "绑定邮箱后，关注的机型有新版本时会发邮件通知；没有新版本不会发送。",
-                fontSize = 13.sp,
-                lineHeight = 20.sp,
-                color = catalogMuted(),
-            )
+    fun update(next: HyperOSEmailSubscription, success: String) {
+        onSubscriptionChange(next)
+        if (!validSubscriptionEmail(next.email)) {
+            status = "已暂存本机，保存邮箱后会同步账号。"
+            return
         }
+        status = "正在保存…"
+        busy = true
+        scope.launch {
+            val ok = store.saveSubscription(next)
+            busy = false
+            status = if (ok) success else "保存失败，当前选择仍保留在本机。"
+        }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        CatalogTabBar(
+            listOf("公告订阅", "订阅小米", "订阅红米"),
+            selectedTab,
+        ) { selectedTab = it; status = "" }
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(catalogSurface())
-                .border(1.dp, catalogMuted().copy(alpha = .10f), RoundedCornerShape(14.dp)).padding(16.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 100.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            OutlinedTextField(
-                value = email,
-                onValueChange = { email = it.trim(); status = "" },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("邮箱地址") },
-                placeholder = { Text("name@example.com") },
-                singleLine = true,
-                shape = RoundedCornerShape(12.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = CatalogBlue,
-                    unfocusedBorderColor = catalogMuted().copy(alpha = .25f),
-                ),
-            )
-            Button(
-                onClick = {
-                    val trimmed = email.trim()
-                    if (!validEmail(trimmed)) {
-                        status = "邮箱格式不正确"
-                    } else {
-                        val updated = subscription.copy(email = trimmed, enabled = true)
-                        onSubscriptionChange(updated)
-                        busy = true
-                        status = "正在保存…"
-                        scope.launch {
-                            val ok = store.saveSubscription(trimmed, updated.deviceCodenames.toList(), true)
-                            busy = false
-                            status = if (ok) "已保存，关注机型有新版本时会发邮件通知。" else "保存失败，请稍后重试。"
+            when (selectedTab) {
+                "订阅小米", "订阅红米" -> {
+                    val redmi = selectedTab == "订阅红米"
+                    val seriesOptions = if (redmi) listOf("K系列", "Turbo", "Note", "数字", "平板") else listOf("数字", "MIX", "Civi", "平板")
+                    val visible = subscriptionDevices(devices, redmi, series)
+                    FilterRow(seriesOptions, series) { series = it }
+                    SubscriptionCard {
+                        Column {
+                            visible.forEachIndexed { index, device ->
+                                SubscriptionToggleRow(
+                                    label = device.name,
+                                    checked = device.codename in subscription.deviceCodenames,
+                                    enabled = email.isNotBlank() && !busy,
+                                    onCheckedChange = { checked ->
+                                        val codenames = if (checked) subscription.deviceCodenames + device.codename
+                                            else subscription.deviceCodenames - device.codename
+                                        update(
+                                            subscription.copy(deviceCodenames = codenames, enabled = true),
+                                            if (checked) "已订阅 ${device.name}" else "已取消 ${device.name}",
+                                        )
+                                    },
+                                    divider = index < visible.lastIndex,
+                                )
+                            }
                         }
                     }
-                },
-                modifier = Modifier.fillMaxWidth().height(44.dp),
-                shape = RoundedCornerShape(12.dp),
-                enabled = !busy,
-                colors = ButtonDefaults.buttonColors(containerColor = CatalogBlue, contentColor = Color.White),
-            ) { Text("保存邮箱", fontSize = 14.sp, fontWeight = FontWeight.Medium) }
-            OutlinedButton(
-                onClick = {
-                    val trimmed = email.trim()
-                    if (!validEmail(trimmed)) {
-                        status = "邮箱格式不正确"
-                    } else {
-                        busy = true
-                        status = "正在发送测试邮件…"
-                        scope.launch {
-                            val ok = store.sendTestEmail(trimmed)
-                            busy = false
-                            status = if (ok) "测试邮件已发送，请查看收件箱。" else "测试邮件发送失败，请检查邮箱地址或稍后重试。"
+                    Text(
+                        if (email.isBlank()) "先在下方保存邮箱，才可以接收机型更新通知。"
+                        else "选中机型有新的国内正式版或 Beta 版本时，更新检查才会向该邮箱发送邮件。",
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp,
+                        color = catalogMuted(),
+                    )
+                }
+                else -> {
+                    SubscriptionCard {
+                        Column {
+                            SubscriptionToggleRow(
+                                label = "小米公告 · 每周进展",
+                                checked = subscription.weeklyProgress,
+                                enabled = !busy,
+                                onCheckedChange = { checked -> update(subscription.copy(weeklyProgress = checked), "小米公告订阅已更新") },
+                                divider = true,
+                            )
+                            SubscriptionToggleRow(
+                                label = "澎湃 OS 发版公告",
+                                checked = subscription.romAnnouncements,
+                                enabled = !busy,
+                                onCheckedChange = { checked -> update(subscription.copy(romAnnouncements = checked), "发版公告订阅已更新") },
+                                divider = true,
+                            )
+                            SubscriptionToggleRow(
+                                label = "玩转澎湃 OS",
+                                checked = subscription.hyperosGuides,
+                                enabled = !busy,
+                                onCheckedChange = { checked -> update(subscription.copy(hyperosGuides = checked), "玩转澎湃订阅已更新") },
+                                divider = false,
+                            )
                         }
                     }
-                },
-                modifier = Modifier.fillMaxWidth().height(44.dp),
-                shape = RoundedCornerShape(12.dp),
-                enabled = !busy,
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = CatalogBlue),
-                border = BorderStroke(1.dp, catalogMuted().copy(alpha = .25f)),
-            ) { Text("发送测试邮件", fontSize = 14.sp) }
-            if (status.isNotBlank()) {
-                Text(status, fontSize = 12.sp, color = catalogMuted())
+                    Text(
+                        "公告订阅开关已保存到账号偏好。只有原服务提供对应公告推送时才会发送；“增加次数”入口未加入。",
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp,
+                        color = catalogMuted(),
+                    )
+                }
             }
-        }
-        Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(catalogSurface())
-                .border(1.dp, catalogMuted().copy(alpha = .10f), RoundedCornerShape(14.dp)).padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text("已关注机型", fontSize = 12.sp, color = catalogMuted())
-            Text(
-                if (subscription.deviceCodenames.isEmpty()) "暂无（在机型详情页点「关注」添加）" else subscription.deviceCodenames.joinToString("、"),
-                fontSize = 14.sp,
-                lineHeight = 20.sp,
-                color = catalogText(),
-            )
+
+            SubscriptionCard {
+                Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                    Text("邮箱提醒", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = catalogText())
+                    OutlinedTextField(
+                        value = email,
+                        onValueChange = { email = it.trim(); status = "" },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("邮箱地址") },
+                        placeholder = { Text("name@example.com") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(11.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = CatalogBlue,
+                            unfocusedBorderColor = catalogMuted().copy(alpha = .25f),
+                        ),
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = {
+                                val trimmed = email.trim()
+                                if (!validSubscriptionEmail(trimmed)) {
+                                    status = "邮箱格式不正确"
+                                } else {
+                                    email = trimmed
+                                    update(subscription.copy(email = trimmed, enabled = true), "邮箱和订阅偏好已保存")
+                                }
+                            },
+                            modifier = Modifier.weight(1f).height(42.dp),
+                            shape = RoundedCornerShape(10.dp),
+                            enabled = !busy,
+                            colors = ButtonDefaults.buttonColors(containerColor = CatalogBlue, contentColor = Color.White),
+                        ) { Text("保存", fontSize = 13.sp) }
+                        OutlinedButton(
+                            onClick = {
+                                val trimmed = email.trim()
+                                if (!validSubscriptionEmail(trimmed)) {
+                                    status = "邮箱格式不正确"
+                                } else {
+                                    busy = true
+                                    status = "正在发送测试邮件…"
+                                    scope.launch {
+                                        val ok = store.sendTestEmail(trimmed)
+                                        busy = false
+                                        status = if (ok) "测试邮件已发送" else "发送失败，请检查邮箱或稍后重试。"
+                                    }
+                                }
+                            },
+                            modifier = Modifier.weight(1f).height(42.dp),
+                            shape = RoundedCornerShape(10.dp),
+                            enabled = !busy,
+                            border = BorderStroke(1.dp, catalogMuted().copy(alpha = .25f)),
+                        ) { Text("测试邮件", fontSize = 13.sp, color = CatalogBlue) }
+                    }
+                    if (status.isNotBlank()) Text(status, fontSize = 12.sp, color = catalogMuted())
+                }
+            }
+            if (selectedTab != "公告订阅") {
+                Text(
+                    "已关注：${if (subscription.deviceCodenames.isEmpty()) "暂无" else subscription.deviceCodenames.joinToString("、")}",
+                    fontSize = 12.sp,
+                    color = catalogMuted(),
+                )
+            }
         }
     }
 }
 
+@Composable
+private fun SubscriptionCard(content: @Composable () -> Unit) {
+    val shape = RoundedCornerShape(13.dp)
+    Column(
+        Modifier.fillMaxWidth().clip(shape).background(catalogSurface())
+            .border(1.dp, catalogMuted().copy(alpha = .10f), shape).padding(horizontal = 13.dp, vertical = 4.dp),
+    ) { content() }
+}
+
+@Composable
+private fun SubscriptionToggleRow(
+    label: String,
+    checked: Boolean,
+    enabled: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    divider: Boolean,
+) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 54.dp).clickable(enabled = enabled) { onCheckedChange(!checked) },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(label, Modifier.weight(1f), fontSize = 14.sp, color = catalogText(), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+    }
+    if (divider) HorizontalDivider(color = catalogMuted().copy(alpha = .08f), thickness = 1.dp)
+}
+
+private fun validSubscriptionEmail(value: String): Boolean =
+    value.contains("@") && value.substringAfter("@").contains(".")
+
+private fun subscriptionDevices(devices: List<HyperOSDevice>, redmi: Boolean, series: String): List<HyperOSDevice> =
+    devices.filter { device ->
+        isHyperOSMainlandDevice(device) &&
+            (if (redmi) ("redmi" in device.deviceName.lowercase() || "红米" in device.deviceName || "poco" in device.deviceName.lowercase())
+            else matchesBrand(device, "小米")) &&
+            (series == "全部" || deviceSeries(device, if (redmi) "红米" else "小米") == series)
+    }.sortedWith(hyperOSDeviceOrder())
 private data class ReviewTarget(val key: String, val name: String, val subtitle: String = "")
 
 /**

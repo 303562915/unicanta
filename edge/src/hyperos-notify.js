@@ -70,7 +70,9 @@ export async function hyperosSubscription(request, env = {}) {
   if (!identity?.userId) return json({ error: "unauthorized" }, 401);
 
   const existing = await env.DB.prepare(
-    "SELECT email, codenames, enabled, notified FROM hyperos_subscriptions WHERE user_id = ?",
+    `SELECT email, codenames, enabled, notified,
+            weekly_progress, rom_announcements, hyperos_guides
+       FROM hyperos_subscriptions WHERE user_id = ?`,
   ).bind(identity.userId).first();
 
   if (request.method === "GET") {
@@ -79,6 +81,9 @@ export async function hyperosSubscription(request, env = {}) {
         email: existing?.email || "",
         codenames: parseList(existing?.codenames),
         enabled: Boolean(existing?.enabled),
+        weeklyProgress: Boolean(existing?.weekly_progress),
+        romAnnouncements: Boolean(existing?.rom_announcements),
+        hyperosGuides: Boolean(existing?.hyperos_guides),
       },
     });
   }
@@ -114,6 +119,9 @@ export async function hyperosSubscription(request, env = {}) {
   const rawCodenames = Array.isArray(payload?.codenames) ? payload.codenames : [];
   const codenames = [...new Set(rawCodenames.map((item) => String(item ?? "").trim().slice(0, 100)).filter(Boolean))].slice(0, 200);
   const enabled = payload?.enabled === false ? 0 : 1;
+  const weeklyProgress = payload?.weeklyProgress === false ? 0 : 1;
+  const romAnnouncements = payload?.romAnnouncements === false ? 0 : 1;
+  const hyperosGuides = payload?.hyperosGuides === false ? 0 : 1;
 
   const previousNotified = parseMap(existing?.notified);
   const notified = {};
@@ -130,13 +138,22 @@ export async function hyperosSubscription(request, env = {}) {
 
   const now = new Date().toISOString();
   await env.DB.prepare(
-    `INSERT INTO hyperos_subscriptions (user_id, email, codenames, enabled, notified, updated_at)
-     VALUES (?,?,?,?,?,?)
+    `INSERT INTO hyperos_subscriptions (
+       user_id, email, codenames, enabled, notified, weekly_progress, rom_announcements, hyperos_guides, updated_at
+     ) VALUES (?,?,?,?,?,?,?,?,?)
      ON CONFLICT(user_id) DO UPDATE SET email=excluded.email, codenames=excluded.codenames,
-       enabled=excluded.enabled, notified=excluded.notified, updated_at=excluded.updated_at`,
-  ).bind(identity.userId, email, JSON.stringify(codenames), enabled, JSON.stringify(notified), now).run();
+       enabled=excluded.enabled, notified=excluded.notified,
+       weekly_progress=excluded.weekly_progress, rom_announcements=excluded.rom_announcements,
+       hyperos_guides=excluded.hyperos_guides, updated_at=excluded.updated_at`,
+  ).bind(
+    identity.userId, email, JSON.stringify(codenames), enabled, JSON.stringify(notified),
+    weeklyProgress, romAnnouncements, hyperosGuides, now,
+  ).run();
 
-  return json({ subscription: { email, codenames, enabled: Boolean(enabled) } });
+  return json({ subscription: {
+    email, codenames, enabled: Boolean(enabled),
+    weeklyProgress: Boolean(weeklyProgress), romAnnouncements: Boolean(romAnnouncements), hyperosGuides: Boolean(hyperosGuides),
+  } });
 }
 
 function buildSubject(changes) {

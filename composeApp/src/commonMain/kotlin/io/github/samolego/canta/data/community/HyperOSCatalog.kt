@@ -212,11 +212,18 @@ class HyperOSCatalogStore(
      * 保存「邮箱 + 关注机型」到边缘 Worker（`/api/v1/hyperos-subscription`，按身份 token 归属）。
      * 失败返回 false，页面只提示保存失败，不影响本机偏好。
      */
-    suspend fun saveSubscription(email: String, codenames: List<String>, enabled: Boolean = true): Boolean {
+    suspend fun saveSubscription(subscription: HyperOSEmailSubscription): Boolean {
         val token = runCatching { identityToken() }.getOrDefault("").trim()
         if (token.isBlank()) return false
         val body = json.encodeToString(
-            HyperOSSubscriptionRequest(email = email.trim(), codenames = codenames, enabled = enabled),
+            HyperOSSubscriptionRequest(
+                email = subscription.email.trim(),
+                codenames = subscription.deviceCodenames.toList(),
+                enabled = subscription.enabled,
+                weeklyProgress = subscription.weeklyProgress,
+                romAnnouncements = subscription.romAnnouncements,
+                hyperosGuides = subscription.hyperosGuides,
+            ),
         )
         return postSubscription(token, body)
     }
@@ -251,6 +258,9 @@ class HyperOSCatalogStore(
                     email = subscription["email"]?.jsonPrimitive?.contentOrNull.orEmpty(),
                     deviceCodenames = codenames.toSet(),
                     enabled = subscription["enabled"]?.jsonPrimitive?.booleanOrNull ?: false,
+                    weeklyProgress = subscription["weeklyProgress"]?.jsonPrimitive?.booleanOrNull ?: true,
+                    romAnnouncements = subscription["romAnnouncements"]?.jsonPrimitive?.booleanOrNull ?: true,
+                    hyperosGuides = subscription["hyperosGuides"]?.jsonPrimitive?.booleanOrNull ?: true,
                 )
             }
         }.getOrNull()
@@ -404,4 +414,7 @@ internal data class HyperOSSubscriptionRequest(
     val codenames: List<String>,
     val enabled: Boolean = true,
     val test: Boolean = false,
+    val weeklyProgress: Boolean = true,
+    val romAnnouncements: Boolean = true,
+    val hyperosGuides: Boolean = true,
 )
