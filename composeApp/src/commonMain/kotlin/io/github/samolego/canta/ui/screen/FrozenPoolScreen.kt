@@ -129,8 +129,6 @@ import io.github.samolego.canta.generated.resources.tab_home
 import io.github.samolego.canta.ui.component.BottomBarItem
 import io.github.samolego.canta.ui.component.FloatingPillBar
 import io.github.samolego.canta.ui.component.ScreenTopBar
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import io.github.samolego.canta.ui.dialog.TagPickerDialog
 import io.github.samolego.canta.ui.fl.FlBarButton
 import io.github.samolego.canta.ui.fl.FlGlass
@@ -205,8 +203,7 @@ fun FrozenPoolScreen(
     // 底部底栏跟主底栏同一套外观：停靠/悬浮、液态玻璃、不透明度都从设置读。
     val dockedNavBar by settingsViewModel.dockedNavBar.collectAsStateWithLifecycle()
     val liquidGlass by settingsViewModel.liquidGlass.collectAsStateWithLifecycle()
-    val lensSeeThrough by settingsViewModel.lensSeeThrough.collectAsStateWithLifecycle()
-    val dockBackdrop = rememberLayerBackdrop()
+    val navBarOpacity by settingsViewModel.navBarOpacity.collectAsStateWithLifecycle()
     var tagTarget by remember { mutableStateOf<String?>(null) }
 
     /**
@@ -298,8 +295,7 @@ fun FrozenPoolScreen(
         if (searchActive) searchFocus.requestFocus()
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        Column(modifier = Modifier.fillMaxSize().layerBackdrop(dockBackdrop)) {
+    Column(modifier = Modifier.fillMaxSize()) {
         ScreenTopBar(
             onNavigateBack = onNavigateBack,
             title = stringResource(Res.string.tab_frozen),
@@ -750,7 +746,6 @@ fun FrozenPoolScreen(
                 }
             }
         }
-    }
 
         // 底部底栏：照 Hail 的底部导航，「首页 / 应用」两格。
         FloatingPillBar(
@@ -761,9 +756,7 @@ fun FrozenPoolScreen(
             onSelect = { key -> tab = if (key == "apps") 1 else 0 },
             style = if (dockedNavBar) FlNavBarStyle.Docked else FlNavBarStyle.Floating,
             glass = FlGlass.ofStored(liquidGlass),
-            lensSeeThrough = lensSeeThrough,
-            backdrop = dockBackdrop,
-            modifier = Modifier.align(Alignment.BottomCenter),
+            barAlpha = if (navBarOpacity > 0) navBarOpacity / 100f else null,
         )
     }
 
