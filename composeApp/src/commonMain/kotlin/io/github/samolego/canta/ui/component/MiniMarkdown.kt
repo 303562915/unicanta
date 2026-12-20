@@ -171,14 +171,14 @@ internal fun MarkdownEmotionText(
             prepared.placeholders.forEachIndexed { stickerIndex, placeholder ->
                 val markerStart = rendered.text.indexOf(placeholder, cursor)
                 if (markerStart < 0) return@forEachIndexed
-                if (markerStart > cursor) append(rendered.subSequence(cursor, markerStart))
+                if (markerStart > cursor) append(rendered.subSequence(cursor until markerStart))
                 appendInlineContent(
                     EmotionInlineId(stickerIndex),
                     prepared.emotions[stickerIndex].token,
                 )
                 cursor = markerStart + placeholder.length
             }
-            if (cursor < rendered.length) append(rendered.subSequence(cursor))
+            if (cursor < rendered.length) append(rendered.subSequence(cursor until rendered.length))
         }
     }
     Text(
