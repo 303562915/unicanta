@@ -1,6 +1,6 @@
 name = "unicanta-edge"
 compatibility_date = "2026-12-14"
-pages_build_output_dir = "public"
+pages_build_output_dir = ".pages-dist"
 
 # Same D1 as the Worker: one projection, two front doors. The read gate lives in the database,
 # so both doors fail closed together.

@@ -26,11 +26,14 @@ on:
     branches: [master]
     paths:
       - "edge-pages/**"
+      - "edge-pages/admin-app/**"
+      - "edge-pages/scripts/**"
       - "edge/src/**"
+      - ".github/workflows/edge-pages-deploy.yml"
   workflow_dispatch:
     inputs:
       dry_run:
-        description: "只打包不发布（wrangler pages deploy --dry-run）"
+        description: "只构建和验收，不发布"
         type: boolean
         default: false
 
@@ -60,7 +63,7 @@ jobs:
           node edge-pages/check-routes.mjs
           node edge-pages/check-imports.mjs
 
-      - name: Build Koi UI admin
+      - name: Build Koi UI admin and assemble Pages output
         working-directory: edge-pages/admin-app
         run: |
           corepack prepare pnpm@12.16.1 --activate
@@ -68,11 +71,21 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm run type:check
           pnpm run build
-          test -f ../public/admin.html
-          test -d ../public/admin-assets
-          test "$(grep -o 'src=\"/admin-assets/[^\"]*\.js\"' ../public/admin.html | wc -l)" -eq 1
-          test "$(grep -o 'href=\"/admin-assets/[^\"]*\.css\"' ../public/admin.html | wc -l)" -eq 1
-          test "$(grep -o 'src=\"/src/\|href=\"/src/' ../public/admin.html | wc -l)" -eq 0
+          test -f dist/admin.html
+          test -d dist/admin-assets
+          test "$(grep -o 'src=\"/admin-assets/[^\"]*\.js\"' dist/admin.html | wc -l)" -eq 1
+          test "$(grep -o 'href=\"/admin-assets/[^\"]*\.css\"' dist/admin.html | wc -l)" -eq 1
+          test "$(grep -o 'src=\"/src/\|href=\"/src/' dist/admin.html | wc -l)" -eq 0
+          node ../scripts/assemble-pages-output.mjs dist ../public ../.pages-dist
+          test -s ../.pages-dist/admin.html
+          test -s ../.pages-dist/index.html
+          test -s ../.pages-dist/_headers
+          test -s ../.pages-dist/_redirects
+
+      - name: Build Pages functions bundle
+        working-directory: edge-pages
+        run: |
+          npx --yes wrangler@4 pages functions build functions --project-directory . --build-output-directory .pages-dist --outdir .wrangler/functions-build
 
       - name: Deploy
         env:
@@ -84,11 +97,13 @@ jobs:
         working-directory: edge-pages
         run: |
           set -euo pipefail
-          if [ "$DRY_RUN" != "true" ]; then
-            # 客户端真正请求的是 Pages 项目；它的环境变量与同名 Worker 分开存。
-            printf '%s' "$FOXMAIL_USER" | npx --yes wrangler@4 pages secret put FOXMAIL_USER --project-name unicanta-edge
-            printf '%s' "$FOXMAIL_AUTH_CODE" | npx --yes wrangler@4 pages secret put FOXMAIL_AUTH_CODE --project-name unicanta-edge
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "dry_run=true: Koi UI build and output checks passed; skip secrets, project lookup, and Pages deployment."
+            exit 0
           fi
+          # 客户端真正请求的是 Pages 项目；它的环境变量与同名 Worker 分开存。
+          printf '%s' "$FOXMAIL_USER" | npx --yes wrangler@4 pages secret put FOXMAIL_USER --project-name unicanta-edge
+          printf '%s' "$FOXMAIL_AUTH_CODE" | npx --yes wrangler@4 pages secret put FOXMAIL_AUTH_CODE --project-name unicanta-edge
           ACCT="${CLOUDFLARE_ACCOUNT_ID}"
           AUTH="Authorization: Bearer ${CLOUDFLARE_API_TOKEN:?no Cloudflare token in this repo}"
 
@@ -105,11 +120,7 @@ jobs:
           fi
           echo "production_branch=$PROD_BRANCH"
 
-          if [ "$DRY_RUN" = "true" ]; then
-            echo "dry_run=true: Koi UI build and output checks already passed; skip Pages deployment."
-          else
-            npx --yes wrangler@4 pages deploy --branch "$PROD_BRANCH" --commit-dirty=true
-          fi
+          npx --yes wrangler@4 pages deploy --branch "$PROD_BRANCH" --commit-dirty=true
 
       - name: Note in summary
         if: always()

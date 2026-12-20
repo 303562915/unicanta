@@ -1,11 +1,57 @@
 @use "./reset.scss";
 @use "./theme-vars.scss";
-@use "./variable.scss";
+@use "./nprogress.scss";
+@use "./element.scss";
+@use "./transition.scss";
 
-:root { --el-color-primary: #2992ff; --el-color-primary-rgb: 41,146,255; --el-color-primary-light-9: #ecf5ff; --el-color-primary-light-8: #d9ecff; --el-color-primary-light-7: #c6e2ff; --el-color-primary-light-5: #a0cfff; --el-color-primary-light-3: #79bbff; --el-color-primary-light-1: #3fa0ff; --el-color-primary-dark-2: #2474cc; }
+:root {
+  --el-color-primary: #2992ff;
+  --el-color-primary-rgb: 41, 146, 255;
+  --el-color-primary-light-9: #ecf5ff;
+  --el-color-primary-light-8: #d9ecff;
+  --el-color-primary-light-7: #c6e2ff;
+  --el-color-primary-light-5: #a0cfff;
+  --el-color-primary-light-3: #79bbff;
+  --el-color-primary-light-1: #3fa0ff;
+  --el-color-primary-dark-2: #2474cc;
+}
+
 * { box-sizing: border-box; }
-body { margin: 0; font-family: Inter, "PingFang SC", "Microsoft YaHei", sans-serif; background: var(--el-bg-color-page); color: var(--el-text-color-primary); }
+html, body { min-height: 100%; }
+body {
+  margin: 0;
+  font-family: "KoiFont", Inter, "Helvetica Neue", "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: var(--el-bg-color-page);
+  color: var(--el-text-color-primary);
+}
 #app { height: 100%; }
-.el-main { min-width: 0; }
-.koi-icon { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; cursor: pointer; color: var(--el-header-text-color); border-radius: 8px; }
-.koi-icon:hover { color: var(--el-color-primary); background: var(--el-header-icon-hover-bg-color); }
+
+/* UniCanta admin content uses the official Koi visual language while keeping its data pages small. */
+.koi-page { min-height: 100%; padding: 22px 24px 30px; }
+.koi-page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+.koi-page-head h2 { margin: 0; color: var(--el-text-color-primary); font-size: 20px; font-weight: 600; }
+.koi-page-head p { margin: 5px 0 0; color: var(--el-text-color-secondary); font-size: 13px; }
+.koi-stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; }
+.koi-stat-card { border: 1px solid var(--el-border-color-light); border-radius: 8px; }
+.koi-stat-card .el-card__body { display: flex; min-height: 118px; flex-direction: column; justify-content: center; }
+.koi-stat-card span, .koi-stat-card small { color: var(--el-text-color-secondary); }
+.koi-stat-card strong { margin: 6px 0; color: var(--el-color-primary); font-size: 28px; font-weight: 600; }
+.koi-panel { margin-bottom: 16px; border: 1px solid var(--el-border-color-light); border-radius: 8px; }
+.koi-panel .el-card__header { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 600; }
+.koi-header-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; }
+.koi-muted { color: var(--el-text-color-secondary); }
+.koi-content-body { max-width: 760px; margin-top: 4px; color: var(--el-text-color-regular); white-space: pre-wrap; word-break: break-word; }
+.koi-login { display: grid; min-height: 100vh; place-items: center; padding: 24px; background: radial-gradient(circle at 15% 12%, var(--el-color-primary-light-9), transparent 34%), var(--el-bg-color-page); }
+.koi-login-card { width: min(430px, 100%); border-radius: 10px; }
+.koi-login-brand { display: flex; align-items: center; gap: 12px; }
+.koi-login-brand strong, .koi-login-brand small { display: block; }
+.koi-login-brand strong { font-size: 18px; }
+.koi-login-brand small { margin-top: 3px; color: var(--el-text-color-secondary); font-size: 12px; }
+.koi-logo-mark { display: grid; width: 42px; height: 42px; place-items: center; color: #fff; background: linear-gradient(135deg, var(--el-color-primary), #64c5ff); border-radius: 10px; font-weight: 700; }
+.koi-login h1 { margin: 26px 0 6px; font-size: 24px; }
+.koi-login p { margin: 0 0 20px; }
+.koi-login-button { width: 100%; }
+.koi-login-meta { display: flex; justify-content: space-between; margin-top: 18px; color: var(--el-text-color-secondary); font-size: 12px; }
+
+@media (max-width: 900px) { .koi-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .koi-page { padding: 16px 12px 22px; } .koi-stat-grid { grid-template-columns: 1fr; } .koi-page-head { align-items: stretch; flex-direction: column; } }

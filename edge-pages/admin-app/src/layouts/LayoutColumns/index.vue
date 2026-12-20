@@ -63,16 +63,6 @@
                 <div class="user-phone">{{ userPhone || "暂无电话" }}</div>
               </div>
             </div>
-            <div class="user-card-menu">
-              <!-- v-if="authStore.buttonList.includes('system:personage:list') || authStore.buttonList.includes('*')" -->
-              <div
-                class="user-menu-item"
-                @click="handleCommand('koiMine')"
-              >
-                <el-icon :size="15"><User /></el-icon>
-                <span>{{ $t("header.personalCenter") }}</span>
-              </div>
-            </div>
             <div class="user-card-footer">
               <el-button icon="SwitchButton" plain @click="handleCommand('logout')">
                 {{ $t("header.logout") }}
@@ -125,12 +115,11 @@ import useAuthStore from "@/stores/modules/auth.ts";
 import { getMenuLanguage } from "@/utils/index.ts";
 import useGlobalStore from "@/stores/modules/global.ts";
 import { HOME_URL, LOGIN_URL } from "@/config/index.ts";
+import logo from "@/assets/images/logo/logo.webp";
 import { koiMsgError } from "@/utils/koi";
-import { koiSessionStorage } from "@/utils/storage.ts";
 import useUserStore from "@/stores/modules/user.ts";
 import useTabsStore from "@/stores/modules/tabs.ts";
 import useKeepAliveStore from "@/stores/modules/keepAlive.ts";
-import { User } from "@element-plus/icons-vue";
 
 const route = useRoute();
 const router = useRouter();
@@ -302,38 +291,24 @@ const toggleFirstColumn = () => {
 };
 
 // 用户姓名
-const userName = ref("于心");
+const userName = ref("管理员");
 // 手机号码
-const userPhone = ref("18888888888");
+const userPhone = ref("UniCanta 管理员");
 // 用户头像
-const avatar = ref("https://pic4.zhimg.com/v2-702a23ebb518199355099df77a3cfe07_1440w.webp");
+const avatar = ref(logo);
 
 /** 退出登录 */
 const handleLayout = () => {
-  // 清除 sessionStorage
-  koiSessionStorage.clear();
-  // 清除用户 token
   userStore.setToken("");
-  // 清除 tabs 数据
   tabsStore.$reset();
-  // 清除 keepAlive 缓存
   keepAliveStore.$reset();
-  // 清除 auth store 数据[重置为初始状态]
   authStore.$reset();
-  // 退出登录，必须使用replace把页面缓存刷掉。
-  window.location.replace(LOGIN_URL);
+  router.replace(LOGIN_URL);
 };
 
 // 下拉折叠
 const handleCommand = (command: string | number) => {
-  switch (command) {
-    case "koiMine":
-      router.push("/system/personage");
-      break;
-    case "logout":
-      handleLayout();
-      break;
-  }
+  if (command === "logout") handleLayout();
 };
 
 /**

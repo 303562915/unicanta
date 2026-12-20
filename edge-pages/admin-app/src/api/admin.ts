@@ -1,5 +1,5 @@
 import axios from "axios";
-import { useAuthStore } from "../stores/auth";
+import useUserStore from "../stores/modules/user";
 const client = axios.create({ baseURL: "/api/v1/admin/", timeout: 15000, headers: { "Content-Type": "application/json" } });
 client.interceptors.request.use((config) => {
   const token = sessionStorage.getItem("canta_admin_token_v2");
@@ -7,7 +7,10 @@ client.interceptors.request.use((config) => {
   return config;
 });
 client.interceptors.response.use((response) => response, (error) => {
-  if (error.response?.status === 401) useAuthStore().logout();
+  if (error.response?.status === 401) {
+    useUserStore().setToken("");
+    if (window.location.hash !== "#/login") window.location.hash = "#/login";
+  }
   const code = error.response?.data?.error || error.message || "请求失败";
   return Promise.reject(new Error(code === "rate_limited" ? "请求过于频繁，请稍后再试" : code));
 });

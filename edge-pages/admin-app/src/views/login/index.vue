@@ -16,9 +16,12 @@
 import { ref } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
-import { useAuthStore } from "../../stores/auth";
+import { adminApi } from "../../api/admin";
+import useUserStore from "../../stores/modules/user.ts";
+import useAuthStore from "../../stores/modules/auth.ts";
 const router = useRouter();
-const auth = useAuthStore();
+const userStore = useUserStore();
+const authStore = useAuthStore();
 const token = ref("");
 const error = ref("");
 const loading = ref(false);
@@ -26,8 +29,17 @@ const submit = async () => {
   error.value = "";
   if (!token.value.trim()) { error.value = "请输入管理员 token"; return; }
   loading.value = true;
-  try { await auth.login(token.value); ElMessage.success("登录成功"); router.replace("/overview"); }
-  catch (e) { error.value = e instanceof Error ? e.message : "登录失败"; }
-  finally { loading.value = false; }
+  try {
+    await adminApi.check(token.value.trim());
+    userStore.setToken(token.value.trim());
+    await authStore.listRouters();
+    await authStore.getLoginUserInfo();
+    ElMessage.success("登录成功");
+    router.replace("/overview");
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : "登录失败";
+  } finally {
+    loading.value = false;
+  }
 };
 </script>

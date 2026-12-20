@@ -111,7 +111,7 @@ function handle401Unauthorized(data: any) {
             setTimeout(() => {
               router.replace(LOGIN_URL).catch(err => {
                 console.error("路由跳转失败:", err);
-                window.location.href = LOGIN_URL;
+                window.location.hash = `#${LOGIN_URL}`;
               });
             }, 0);
           })

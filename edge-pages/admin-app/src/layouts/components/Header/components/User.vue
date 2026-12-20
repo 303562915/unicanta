@@ -18,16 +18,7 @@
           <el-image class="w-36px h-36px rounded-full select-none" :src="avatar"></el-image>
           <div class="user-info">
             <div class="user-name">{{ userName }}</div>
-            <div class="user-phone">{{ userPhone }}</div>
-          </div>
-        </div>
-        <div class="user-card-menu">
-          <div
-            class="user-menu-item"
-            @click="handleCommand('koiMine')"
-          >
-            <el-icon :size="15"><User /></el-icon>
-            <span>{{ $t("header.personalCenter") }}</span>
+            <div class="user-phone">UniCanta 运营后台</div>
           </div>
         </div>
         <div class="user-card-footer">
@@ -42,8 +33,8 @@
 
 <script setup lang="ts">
 import { ref } from "vue";
-import { koiSessionStorage } from "@/utils/storage.ts";
-import { LOGIN_URL } from "@/config";
+import logo from "@/assets/images/logo/logo.webp";
+import { LOGIN_URL } from "@/config/index.ts";
 import { useRouter } from "vue-router";
 import useAuthStore from "@/stores/modules/auth.ts";
 import useUserStore from "@/stores/modules/user.ts";
@@ -57,38 +48,25 @@ const keepAliveStore = useKeepAliveStore();
 const router = useRouter();
 
 // 用户姓名
-const userName = ref("于心");
-// 手机号码
-const userPhone = ref("18888888888");
+const userName = ref("管理员");
 // 用户头像
-const avatar = ref("https://pic4.zhimg.com/v2-702a23ebb518199355099df77a3cfe07_1440w.webp");
+const avatar = ref(logo);
 
 /** 退出登录 */
 const handleLayout = () => {
-  // 清除 sessionStorage
-  koiSessionStorage.clear();
-  // 清除用户 token
+  // 只清除当前管理会话，保留其他页面可能使用的 sessionStorage 项。
   userStore.setToken("");
-  // 清除 tabs 数据
+  // 清除 tabs、keepAlive 与 auth 数据。
   tabsStore.$reset();
-  // 清除 keepAlive 缓存
   keepAliveStore.$reset();
-  // 清除 auth store 数据[重置为初始状态]
   authStore.$reset();
-  // 退出登录，必须使用replace把页面缓存刷掉。
-  window.location.replace(LOGIN_URL);
+  // 使用 hash router 地址留在当前 Pages 入口。
+  router.replace(LOGIN_URL);
 };
 
 // 下拉折叠
 const handleCommand = (command: string | number) => {
-  switch (command) {
-    case "koiMine":
-      router.push("/system/personage");
-      break;
-    case "logout":
-      handleLayout();
-      break;
-  }
+  if (command === "logout") handleLayout();
 };
 </script>
 
