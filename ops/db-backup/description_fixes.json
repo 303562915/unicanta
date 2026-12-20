@@ -780,6 +780,18 @@
   "pkg": "vendor.mediatek.iwlanservice"
  },
  {
+  "agrees": 0,
+  "applied": false,
+  "author": "荣耀Magic9-11.0.0.130",
+  "author_id": "13430",
+  "body": "停用后系统会回退到默认驱动，可能导致游戏帧率下降、掉帧、触控跟手性变差，个别应用甚至出现渲染异常或闪退。",
+  "created_at": "2026-12-20T12:42:09.844000Z",
+  "disagrees": 0,
+  "id": 1797770529844027,
+  "note": "",
+  "pkg": "com.honor.gpudrivers"
+ },
+ {
   "agrees": 1,
   "applied": false,
   "author": "老虎哥",

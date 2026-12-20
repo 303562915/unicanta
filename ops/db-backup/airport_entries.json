@@ -201,6 +201,22 @@
  },
  {
   "agrees": 0,
+  "approved": false,
+  "author": "猪猪侠",
+  "author_id": "26291",
+  "created_at": "2026-12-20T11:28:49.763000Z",
+  "detail": {},
+  "disagrees": 0,
+  "id": 1797766129763807,
+  "kind": "airport",
+  "name": "三毛机场",
+  "rating_count": 0,
+  "stars": null,
+  "summary": "12.99一年月120g（支付需加1元手续费），也可选择19.99一年/月200g的，足够满足日常使用了，白天8k秒开，晚高峰也能稳定1MB以上。",
+  "url": "https://gw-2.smjc2.com/#/register?code=QKlXcNKs"
+ },
+ {
+  "agrees": 0,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -1041,7 +1057,7 @@
    "speed": "",
    "traffic": "150GB/月"
   },
-  "disagrees": 0,
+  "disagrees": 1,
   "id": 54,
   "kind": "airport",
   "name": "星链机场",
@@ -1488,7 +1504,7 @@
   "url": "https://yes.xn--mesv7f5toqlp.xyz/register?code=n58tl0Q8"
  },
  {
-  "agrees": 31,
+  "agrees": 33,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -1593,7 +1609,7 @@
    "speed": "1Gbps",
    "traffic": "100GB/月"
   },
-  "disagrees": 3,
+  "disagrees": 4,
   "id": 83,
   "kind": "airport",
   "name": "良心云",
@@ -1672,7 +1688,7 @@
   "url": "https://xnyun.wiki/"
  },
  {
-  "agrees": 13,
+  "agrees": 14,
   "approved": true,
   "author": "运营方",
   "author_id": "10003",
@@ -1735,8 +1751,8 @@
   "id": 89,
   "kind": "airport",
   "name": "特朗普云",
-  "rating_count": 0,
-  "stars": null,
+  "rating_count": 1,
+  "stars": 3,
   "summary": "",
   "url": "https://4uhlhl.alinode.top/index.php/"
  },
@@ -1787,7 +1803,7 @@
   "url": "https://goflybit.com/"
  },
  {
-  "agrees": 14,
+  "agrees": 15,
   "approved": true,
   "author": "运营方",
   "author_id": "10003",

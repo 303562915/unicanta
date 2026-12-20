@@ -3,7 +3,7 @@
   "choice": "bootloop",
   "dimension": "impact",
   "pkg": "android",
-  "votes": 4
+  "votes": 5
  },
  {
   "choice": "Recommended",
@@ -15,13 +15,13 @@
   "choice": "Unsafe",
   "dimension": "level",
   "pkg": "android",
-  "votes": 2
+  "votes": 3
  },
  {
   "choice": "yes",
   "dimension": "system",
   "pkg": "android",
-  "votes": 4
+  "votes": 5
  },
  {
   "choice": "bootloop",
@@ -273,6 +273,24 @@
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.android.networkstack.overlay.miui",
+  "votes": 1
+ },
+ {
+  "choice": "unknown",
+  "dimension": "impact",
+  "pkg": "com.android.ondevicepersonalization.services",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.android.ondevicepersonalization.services",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.ondevicepersonalization.services",
   "votes": 1
  },
  {
@@ -1328,6 +1346,24 @@
  {
   "choice": "breaks",
   "dimension": "impact",
+  "pkg": "com.miui.tsmclient",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.miui.tsmclient",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.miui.tsmclient",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
   "pkg": "com.miui.voiceassist",
   "votes": 1
  },
@@ -1533,6 +1569,24 @@
   "choice": "no",
   "dimension": "system",
   "pkg": "com.oppo.ctautoregist",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.qti.qcc",
+  "votes": 1
+ },
+ {
+  "choice": "Expert",
+  "dimension": "level",
+  "pkg": "com.qti.qcc",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.qti.qcc",
   "votes": 1
  },
  {

@@ -119,6 +119,68 @@
   "superseded_at": null
  },
  {
+  "agrees": 0,
+  "applied": false,
+  "applied_at": null,
+  "author": "小伙爱玩机。",
+  "author_id": "28839",
+  "created_at": "2026-12-20T07:19:13.877000Z",
+  "disagrees": 0,
+  "id": 1797751153877244,
+  "notes": {},
+  "pkg": "com.android.ondevicepersonalization.services",
+  "removal": "Advanced",
+  "superseded_at": null
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "applied_at": null,
+  "author": "小伙爱玩机。",
+  "author_id": "28839",
+  "created_at": "2026-12-20T07:41:35.606000Z",
+  "disagrees": 0,
+  "id": 1797752495606317,
+  "notes": {},
+  "pkg": "android",
+  "removal": "Unsafe",
+  "superseded_at": null
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "applied_at": null,
+  "author": "Nearly",
+  "author_id": "12261",
+  "created_at": "2026-12-20T08:07:09.328000Z",
+  "disagrees": 0,
+  "id": 1797754029328063,
+  "notes": {
+   "en": "nfc相关",
+   "zh": "nfc相关"
+  },
+  "pkg": "com.miui.tsmclient",
+  "removal": "Advanced",
+  "superseded_at": null
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "applied_at": null,
+  "author": "小伙爱玩机。",
+  "author_id": "28839",
+  "created_at": "2026-12-20T08:08:03.927000Z",
+  "disagrees": 0,
+  "id": 1797754083927229,
+  "notes": {
+   "en": "可能会影响到正常定位组件。",
+   "zh": "可能会影响到正常定位组件。"
+  },
+  "pkg": "com.qti.qcc",
+  "removal": "Expert",
+  "superseded_at": null
+ },
+ {
   "agrees": 1,
   "applied": false,
   "applied_at": null,

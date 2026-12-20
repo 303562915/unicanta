@@ -1,6 +1,6 @@
 [
  {
-  "agrees": 31,
+  "agrees": 33,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -59,7 +59,7 @@
    "speed": "1Gbps",
    "traffic": "100GB/月"
   },
-  "disagrees": 3,
+  "disagrees": 4,
   "id": 83,
   "kind": "airport",
   "name": "良心云",
@@ -109,10 +109,33 @@
   "id": 89,
   "kind": "airport",
   "name": "特朗普云",
-  "rating_count": 0,
-  "stars": 0,
+  "rating_count": 1,
+  "stars": 3,
   "summary": "",
   "url": "https://4uhlhl.alinode.top/index.php/"
+ },
+ {
+  "agrees": 15,
+  "approved": true,
+  "author": "运营方",
+  "author_id": "10003",
+  "created_at": "2026-12-16T10:58:07.350967Z",
+  "detail": {
+   "devices": "",
+   "note": "",
+   "price": "",
+   "protocols": "",
+   "speed": "",
+   "traffic": ""
+  },
+  "disagrees": 0,
+  "id": 91,
+  "kind": "airport",
+  "name": "桃花源",
+  "rating_count": 2,
+  "stars": 4,
+  "summary": "",
+  "url": "https://ph.xn--7xv510d.xyz/"
  },
  {
   "agrees": 17,
@@ -161,29 +184,6 @@
   "url": "https://goflybit.com/"
  },
  {
-  "agrees": 14,
-  "approved": true,
-  "author": "运营方",
-  "author_id": "10003",
-  "created_at": "2026-12-16T10:58:07.350967Z",
-  "detail": {
-   "devices": "",
-   "note": "",
-   "price": "",
-   "protocols": "",
-   "speed": "",
-   "traffic": ""
-  },
-  "disagrees": 0,
-  "id": 91,
-  "kind": "airport",
-  "name": "桃花源",
-  "rating_count": 2,
-  "stars": 4,
-  "summary": "",
-  "url": "https://ph.xn--7xv510d.xyz/"
- },
- {
   "agrees": 15,
   "approved": true,
   "author": "",
@@ -207,7 +207,7 @@
   "url": "https://xn--9kqs1lo79d.com/"
  },
  {
-  "agrees": 13,
+  "agrees": 14,
   "approved": true,
   "author": "运营方",
   "author_id": "10003",
@@ -1264,29 +1264,6 @@
   "author_id": "10003",
   "created_at": "2026-11-26T09:24:40.825292Z",
   "detail": {
-   "devices": "2 台",
-   "note": "",
-   "price": "¥9.9 / 年付",
-   "protocols": "hysteria2,tuic",
-   "speed": "",
-   "traffic": "150GB/月"
-  },
-  "disagrees": 0,
-  "id": 54,
-  "kind": "airport",
-  "name": "星链机场",
-  "rating_count": 0,
-  "stars": 0,
-  "summary": "",
-  "url": "https://web.xn--mes995ajya725k.com/"
- },
- {
-  "agrees": 0,
-  "approved": true,
-  "author": "",
-  "author_id": "10003",
-  "created_at": "2026-11-26T09:24:40.825292Z",
-  "detail": {
    "devices": "不限制",
    "note": "",
    "price": "¥23.8 / 年付",
@@ -1580,6 +1557,22 @@
   "url": "https://sunbear.lol/register?code=r59z2WeL"
  },
  {
+  "agrees": 0,
+  "approved": false,
+  "author": "猪猪侠",
+  "author_id": "26291",
+  "created_at": "2026-12-20T11:28:49.763000Z",
+  "detail": {},
+  "disagrees": 0,
+  "id": 1797766129763807,
+  "kind": "airport",
+  "name": "三毛机场",
+  "rating_count": 0,
+  "stars": 0,
+  "summary": "12.99一年月120g（支付需加1元手续费），也可选择19.99一年/月200g的，足够满足日常使用了，白天8k秒开，晚高峰也能稳定1MB以上。",
+  "url": "https://gw-2.smjc2.com/#/register?code=QKlXcNKs"
+ },
+ {
   "agrees": 4,
   "approved": true,
   "author": "",
@@ -1647,6 +1640,29 @@
   "stars": 0,
   "summary": "",
   "url": "https://maying.co/"
+ },
+ {
+  "agrees": 0,
+  "approved": true,
+  "author": "",
+  "author_id": "10003",
+  "created_at": "2026-11-26T09:24:40.825292Z",
+  "detail": {
+   "devices": "2 台",
+   "note": "",
+   "price": "¥9.9 / 年付",
+   "protocols": "hysteria2,tuic",
+   "speed": "",
+   "traffic": "150GB/月"
+  },
+  "disagrees": 1,
+  "id": 54,
+  "kind": "airport",
+  "name": "星链机场",
+  "rating_count": 0,
+  "stars": 0,
+  "summary": "",
+  "url": "https://web.xn--mes995ajya725k.com/"
  },
  {
   "agrees": 0,
