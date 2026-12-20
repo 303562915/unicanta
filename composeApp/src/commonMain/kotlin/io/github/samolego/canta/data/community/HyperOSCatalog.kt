@@ -54,10 +54,15 @@ internal fun hyperOSHubDeviceSlug(device: HyperOSDevice): String {
 internal fun isHyperOSMainlandRelease(region: String, version: String): Boolean =
     region.trim().equals("cn", ignoreCase = true) || version.trim().endsWith("CNXM", ignoreCase = true)
 
+/** China-mainland retail devices only; global-only rows are intentionally hidden. */
 internal fun isHyperOSMainlandDevice(device: HyperOSDevice): Boolean =
-    device.regions.any { it.trim().equals("cn", ignoreCase = true) } && device.supports.any {
-        it.trim().startsWith("OS", ignoreCase = true) || it.trim().startsWith("HyperOS", ignoreCase = true)
-    }
+    device.regions.any { it.trim().equals("cn", ignoreCase = true) } &&
+        device.regions.none { region ->
+            region.trim().lowercase() in setOf("global", "eea", "in", "id", "ru", "tr", "tw", "jp", "kr", "mx", "lm")
+        } &&
+        device.supports.any {
+            it.trim().startsWith("OS", ignoreCase = true) || it.trim().startsWith("HyperOS", ignoreCase = true)
+        }
 
 private const val HUB_API_BASE_URL = "https://api.miuier.com/api/v3"
 private const val HUB_DEVICES_INDEX_URL = "$HUB_API_BASE_URL/index.json"

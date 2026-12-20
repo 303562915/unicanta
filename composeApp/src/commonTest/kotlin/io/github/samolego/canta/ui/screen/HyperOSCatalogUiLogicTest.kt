@@ -21,6 +21,16 @@ class HyperOSCatalogUiLogicTest {
     }
 
     @Test
+    fun mainlandDeviceFilterExcludesGlobalOnlyAndMultiRegionRows() {
+        val mainland = device("小米 18", regions = listOf("cn"))
+        val globalOnly = device("Xiaomi 18", regions = listOf("global", "eea"))
+        val shared = device("REDMI K80", regions = listOf("cn", "global"))
+        assertEquals(true, io.github.samolego.canta.data.community.isHyperOSMainlandDevice(mainland))
+        assertEquals(false, io.github.samolego.canta.data.community.isHyperOSMainlandDevice(globalOnly))
+        assertEquals(false, io.github.samolego.canta.data.community.isHyperOSMainlandDevice(shared))
+    }
+
+    @Test
     fun sampleScreenshotOrderIsLatestGenerationFirstAndKeepsProMaxBeforePro() {
         val order = listOf("小米 17T Pro", "小米 18 Fold", "小米 18 Pro", "小米 18 Pro Max", "小米 18")
             .map(::device)
@@ -65,10 +75,12 @@ class HyperOSCatalogUiLogicTest {
         sourceUrl = "https://example.test/releases.json",
     )
 
-    private fun device(name: String) = HyperOSDevice(
+    private fun device(name: String, regions: List<String> = listOf("cn")) = HyperOSDevice(
         codename = name.lowercase().replace(" ", "_"),
         deviceName = name,
         brand = "REDMI",
         sourceUrl = "https://example.test/device.json",
+        regions = regions,
+        supports = listOf("OS4"),
     )
 }
