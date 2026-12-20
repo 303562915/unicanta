@@ -237,8 +237,30 @@
   "created_at": "2026-12-20T02:38:07.000000Z",
   "id": 1797734287000001,
   "kind": "ai",
+  "name": "#25679",
+  "owner": "25679",
+  "token_count": 3000
+ },
+ {
+  "amount_exact": 0.0,
+  "amount_yuan": 0,
+  "anonymous": false,
+  "created_at": "2026-12-20T02:38:07.000000Z",
+  "id": 1797734287000001,
+  "kind": "ai",
   "name": "",
   "owner": "25679",
+  "token_count": 3000
+ },
+ {
+  "amount_exact": 0.0,
+  "amount_yuan": 0,
+  "anonymous": false,
+  "created_at": "2026-12-20T02:38:07.000000Z",
+  "id": 1797734287000002,
+  "kind": "ai",
+  "name": "荣耀Magic9-11.0.0.125",
+  "owner": "13430",
   "token_count": 3000
  },
  {

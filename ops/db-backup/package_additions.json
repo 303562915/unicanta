@@ -561,6 +561,23 @@
   "updated_at": "2026-12-20T05:26:33.847441Z"
  },
  {
+  "agrees": 1,
+  "applied": true,
+  "applied_at": "2026-12-20T11:41:32.484330Z",
+  "author": "#25012",
+  "author_id": "25012",
+  "created_at": "2026-12-20T11:41:32.484330Z",
+  "disagrees": 0,
+  "id": 132,
+  "name": "Duster",
+  "notes": "重复照片清理工具",
+  "pkg": "com.gsc.photocleaner",
+  "published": false,
+  "published_at": null,
+  "removal": "Advanced",
+  "updated_at": "2026-12-20T11:41:32.484330Z"
+ },
+ {
   "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-16T08:39:58.889000Z",
@@ -1187,10 +1204,10 @@
   "published": true,
   "published_at": "2026-12-20T05:13:48.306324Z",
   "removal": "Recommended",
-  "updated_at": "2026-12-20T01:29:42.343000Z"
+  "updated_at": "2026-12-20T05:13:48.306324Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-20T03:56:19.360000Z",
   "author": "#18155",
