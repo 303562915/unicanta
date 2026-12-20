@@ -72,6 +72,7 @@ import io.github.samolego.canta.generated.resources.ep_tab_all
 import io.github.samolego.canta.generated.resources.ep_tab_fx
 import io.github.samolego.canta.generated.resources.ep_recent
 import io.github.samolego.canta.generated.resources.ep_send
+import io.github.samolego.canta.generated.resources.chat_switch_keyboard
 import org.jetbrains.compose.resources.stringResource
 import io.github.samolego.canta.generated.resources.Res
 
@@ -765,12 +766,12 @@ fun EmotionPicker(
                         .size(30.dp)
                         .clip(RoundedCornerShape(50))
                         .background(colors.surfaceContainerHighest)
-                        .clickable(onClickLabel = "Keyboard", onClick = onKeyboard),
+                        .clickable(onClickLabel = stringResource(Res.string.chat_switch_keyboard), onClick = onKeyboard),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Keyboard,
-                        contentDescription = "Keyboard",
+                        contentDescription = stringResource(Res.string.chat_switch_keyboard),
                         modifier = Modifier.size(15.dp),
                         tint = colors.onSurfaceVariant,
                     )
