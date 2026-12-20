@@ -277,6 +277,7 @@ import io.github.samolego.canta.ui.component.parseHexColor
 import io.github.samolego.canta.ui.component.readableBrandColor
 import io.github.samolego.canta.ui.component.relativeStampText
 import io.github.samolego.canta.ui.component.rememberLikeBurstState
+import io.github.samolego.canta.ui.component.rememberOpenedFresh
 import io.github.samolego.canta.ui.component.rememberRememberedListState
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.colorOf
@@ -1621,8 +1622,16 @@ internal fun PostsScreen(
     val who = remember(authorId, author) { authorId.ifEmpty { author } }
     val canWrite = authorId.isNotBlank()
     // 双击底栏「帖子」那一格：这一页的列表回顶部。
-    // 位置带记忆（见 [rememberRememberedListState]）：冷启动再进来还停在原来那条帖子。
-    val postListState = rememberRememberedListState("posts")
+    // 新进入列表页从默认顶部开始；从详情返回时恢复。草稿、编辑器、详情各用独立键，
+    // 免得它们的空列表或草稿列表覆盖论坛列表的位置。
+    val postListPage = when {
+        draftsOnly -> "post-drafts"
+        openEditorOnEnter -> "post-editor"
+        openThreadOnEnter > 0L -> "post-detail"
+        else -> "posts"
+    }
+    val freshPostsOpen = rememberOpenedFresh(postListPage)
+    val postListState = rememberRememberedListState(postListPage, restore = !freshPostsOpen)
     ScrollToTopEffect(postListState)
 
     // 这一屏上一次画出来的帖子列表（见 [ScreenCache]）：进来先画它，网络回来再顶上去。
