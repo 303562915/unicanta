@@ -1038,34 +1038,35 @@ fun RecommendDetailScreen(
                                     // 一个源一套临时文件名（.part / .seg*）：换源时不接着上一个源
                                     // 留下的半截文件续传，最终落地名仍是 fileName。
                                     partSuffix = if (index == 0) "" else "s$index",
-                                ) { received, total ->
-                                    val now = currentTimeMillis()
-                                    if (lastBytes < 0L) {
-                                        // 第一次回调只记起点：这一下没有"上一次"，算不出速度。
-                                        lastAt = now
-                                        lastBytes = received
-                                    } else if (now - lastAt >= SPEED_SAMPLE_MS) {
-                                        val delta = received - lastBytes
-                                        if (delta >= 0L) {
-                                            val instant = delta * 1000.0 / (now - lastAt)
-                                            // 第一份有效采样直接当真值，后面的往它上面滑。
-                                            speed = if (speed <= 0.0) {
-                                                instant
-                                            } else {
-                                                speed * (1 - SPEED_ALPHA) + instant * SPEED_ALPHA
+                                    onProgress = { received, total ->
+                                        val now = currentTimeMillis()
+                                        if (lastBytes < 0L) {
+                                            // 第一次回调只记起点：这一下没有"上一次"，算不出速度。
+                                            lastAt = now
+                                            lastBytes = received
+                                        } else if (now - lastAt >= SPEED_SAMPLE_MS) {
+                                            val delta = received - lastBytes
+                                            if (delta >= 0L) {
+                                                val instant = delta * 1000.0 / (now - lastAt)
+                                                // 第一份有效采样直接当真值，后面的往它上面滑。
+                                                speed = if (speed <= 0.0) {
+                                                    instant
+                                                } else {
+                                                    speed * (1 - SPEED_ALPHA) + instant * SPEED_ALPHA
+                                                }
                                             }
+                                            lastAt = now
+                                            lastBytes = received
                                         }
-                                        lastAt = now
-                                        lastBytes = received
-                                    }
-                                    // 总长 <= 0 就是服务器没报长度：这时百分比是 null，画不确定进度条 + 已收字节数。
-                                    apk.flow = ApkFlow.Downloading(
-                                        percent = if (total > 0) ((received * 100) / total).toInt().coerceIn(0, 100) else null,
-                                        received = received,
-                                        total = total,
-                                        speedBytesPerSecond = speed,
-                                    )
-                                }
+                                        // 总长 <= 0 就是服务器没报长度：这时百分比是 null，画不确定进度条 + 已收字节数。
+                                        apk.flow = ApkFlow.Downloading(
+                                            percent = if (total > 0) ((received * 100) / total).toInt().coerceIn(0, 100) else null,
+                                            received = received,
+                                            total = total,
+                                            speedBytesPerSecond = speed,
+                                        )
+                                    },
+                                )
                                 when (download) {
                                     is UpdateDownload.Done -> {
                                         landed = download.path

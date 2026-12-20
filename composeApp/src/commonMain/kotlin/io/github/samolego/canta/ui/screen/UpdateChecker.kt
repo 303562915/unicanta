@@ -669,7 +669,7 @@ internal suspend fun downloadRelease(
         var lastBytes = 0L
         var lastMark = TimeSource.Monotonic.markNow()
         var bytesPerSecond = 0L
-        result = platform.downloadUpdate(url, name) { received, total ->
+        result = platform.downloadUpdate(url, name, onProgress = { received, total ->
             val now = TimeSource.Monotonic.markNow()
             val elapsedMs = lastMark.elapsedNow().inWholeMilliseconds
             // 每 400 ms 量一次：更密只是抖动，更疏就成了一眼看不出在动。
@@ -689,7 +689,7 @@ internal suspend fun downloadRelease(
                     bytesPerSecond = bytesPerSecond,
                 ),
             )
-        }
+        })
         if (result is UpdateDownload.Done) return result
         val failure = (result as? UpdateDownload.Failed)?.failure
         // 磁盘满、没有下载器：换源也一样。
