@@ -1,6 +1,6 @@
 [
  {
-  "agrees": 26,
+  "agrees": 27,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -17,8 +17,8 @@
   "id": 8,
   "kind": "airport",
   "name": "赔钱机场",
-  "rating_count": 9,
-  "stars": 4.45,
+  "rating_count": 10,
+  "stars": 4.5,
   "summary": "",
   "url": "https://xn--mes358aby2apfg.com/"
  },
@@ -289,7 +289,7 @@
    "speed": "20000 Mbps",
    "traffic": "200GB/月"
   },
-  "disagrees": 12,
+  "disagrees": 13,
   "id": 37,
   "kind": "airport",
   "name": "极速机场",
@@ -1823,7 +1823,7 @@
    "speed": "",
    "traffic": "500GB/月"
   },
-  "disagrees": 19,
+  "disagrees": 20,
   "id": 48,
   "kind": "airport",
   "name": "一元机场",

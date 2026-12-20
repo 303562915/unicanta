@@ -913,5 +913,20 @@
   "name": "komikku",
   "summary": "免费开源的漫画app，里面可以下载漫画源插件，可以一键备份收藏的漫画和分组。",
   "url": "https://github.com/komikku-app/komikku"
+ },
+ {
+  "agrees": 1,
+  "applied": false,
+  "author": "压力嘛湿呆",
+  "author_id": "28583",
+  "category": "tools",
+  "created_at": "2026-12-19T23:18:17.153000Z",
+  "disagrees": 0,
+  "icon": "",
+  "id": 1797722297153349,
+  "license": "",
+  "name": "桌面宠物",
+  "summary": "利用无障碍权限来跟你交流的桌面宠物",
+  "url": "https://github.com/danmeyy/DesktopPet"
  }
 ]

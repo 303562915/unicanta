@@ -8136,6 +8136,78 @@
   "target": "com.android.adservices.api"
  },
  {
+  "author": "A喵桑",
+  "author_id": "26782",
+  "body": "这个如果要开小米云服务会员好像要用到",
+  "created_at": "2026-12-20T00:22:58.899000Z",
+  "device_model": "Xiaomi 13",
+  "id": 1797726178899560,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.2",
+  "target": "com.xiaomi.payment"
+ },
+ {
+  "author": "A喵桑",
+  "author_id": "26782",
+  "body": "能远程协助吗",
+  "created_at": "2026-12-20T00:31:02.478000Z",
+  "device_model": "Xiaomi 13",
+  "id": 1797726662478068,
+  "kind": "app",
+  "parent_id": 1797523817859976,
+  "system_name": "HyperOS 4.0.2",
+  "target": "com.miui.greenguard"
+ },
+ {
+  "author": "A喵桑",
+  "author_id": "26782",
+  "body": "已冻结, 未重启手机情况下重新登录小米商城没有问题. 重启情况未试",
+  "created_at": "2026-12-20T00:35:21.002000Z",
+  "device_model": "Xiaomi 13",
+  "id": 1797726921002887,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.2",
+  "target": "com.xiaomi.ab"
+ },
+ {
+  "author": "A喵桑",
+  "author_id": "26782",
+  "body": "占用空间不大,我选择停用就行",
+  "created_at": "2026-12-20T00:36:59.033000Z",
+  "device_model": "Xiaomi 13",
+  "id": 1797727019033387,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.2",
+  "target": "com.xiaomi.minigame"
+ },
+ {
+  "author": "A喵桑",
+  "author_id": "26782",
+  "body": "现在最新版本可以用谷歌和Microsoft插件了,设置切换简洁版还是可以用的",
+  "created_at": "2026-12-20T00:42:29.329000Z",
+  "device_model": "Xiaomi 13",
+  "id": 1797727349329047,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.2",
+  "target": "com.android.browser"
+ },
+ {
+  "author": "A喵桑",
+  "author_id": "26782",
+  "body": "把这个路径里的files文件夹删除, 新建一个文本文件files, 里面随便写几个字, 浏览器开屏就没有广告了, 也不会被硬控/storage/emulated/0/Android/data/com.miui.systemAdSolution/",
+  "created_at": "2026-12-20T00:47:52.591000Z",
+  "device_model": "Xiaomi 13",
+  "id": 1797727672591066,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.2",
+  "target": "com.miui.systemAdSolution"
+ },
+ {
   "author": "ChihayaAnon",
   "author_id": "24590",
   "body": "就是搁你手机里面跑个Linux系统 不会玩的可以删掉了 会玩的去用Termux了（",
@@ -9130,6 +9202,18 @@
   "parent_id": null,
   "system_name": "Funtouch OS 16.0",
   "target": "com.vivo.gamewatch"
+ },
+ {
+  "author": "A喵桑",
+  "author_id": "",
+  "body": "这个应该是原生私密空间吧,估计关掉miui优化就能搜到这个了",
+  "created_at": "2026-12-20T00:44:31.749573Z",
+  "device_model": "Xiaomi 13",
+  "id": 1879,
+  "kind": "app",
+  "parent_id": 364,
+  "system_name": "HyperOS 4.0.2",
+  "target": "com.android.privatespace"
  },
  {
   "author": "诗和远方",
