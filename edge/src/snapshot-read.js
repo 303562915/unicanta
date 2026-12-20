@@ -278,6 +278,9 @@ const ROUTES = {
     select: `id,name,url,summary,kind,author,author_id,created_at,approved,has_subscription,agrees,disagrees,stars,rating_count,detail_json`,
     orderBy: "source_id_order DESC",
     params: SNAPSHOT_PARAMS,
+    // 带 token 时每行多一个 `mine`（true 认同 / false 不认同 / null 没投过或没问到），
+    // 机场页据此点亮「我点过 / 我赞过」的按钮，不再只靠手机本地记忆。
+    mine: { table: "airport_votes", idColumn: "entry_id", whoColumn: "voter", field: "mine", mode: "agree" },
     // 机场邀请链接/价格调整要立刻生效：不吃 colo 的 5 分钟快照缓存，响应也标 no-store。
     cache: false,
   },

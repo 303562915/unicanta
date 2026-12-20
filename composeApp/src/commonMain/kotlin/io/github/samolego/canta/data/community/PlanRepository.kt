@@ -3709,8 +3709,12 @@ class PlanRepository(
             baseUrl = COMMUNITY_SNAPSHOT_BASE_URL,
             route = "/api/v1/airport-entries",
             enabled = { AIRPORT_SNAPSHOT_READ_ENABLED },
-            readCache = { _ -> ScreenCache.get(AIRPORT_SNAPSHOT_CACHE_KEY) },
-            writeCache = { _, rows -> ScreenCache.put(AIRPORT_SNAPSHOT_CACHE_KEY, rows) },
+            // 带身份读：边缘会按 token 把每条机场的 `mine`（认同 / 不认同 / 没投过）补回来，
+            // 这样换设备、清缓存之后打开机场页也能看到自己点过/赞过哪些机场。
+            token = { callerToken() },
+            viewer = { rememberedViewerKey() },
+            readCache = { seg -> ScreenCache.get(snapshotCacheKeyForSegment(AIRPORT_SNAPSHOT_CACHE_KEY, seg)) },
+            writeCache = { seg, rows -> ScreenCache.put(snapshotCacheKeyForSegment(AIRPORT_SNAPSHOT_CACHE_KEY, seg), rows) },
             decodePage = ::decodeAirportSnapshotPage,
             combine = { older, newer -> mergeById(older, newer) { it.id.toString() } },
         )
@@ -3759,6 +3763,7 @@ class PlanRepository(
                 createdAt = row.snapshotText("created_at"),
                 agrees = row.snapshotInt("agrees"),
                 disagrees = row.snapshotInt("disagrees"),
+                mine = row["mine"]?.jsonPrimitive?.booleanOrNull,
                 stars = row.snapshotDouble("stars").toFloat(),
                 ratingCount = row.snapshotInt("rating_count"),
                 approved = row.snapshotBool("approved"),
@@ -5761,7 +5766,8 @@ class PlanRepository(
             // 都先过 [overlayMyAirportVotes]：本机记过的那几笔贴上去，没记过的保持投影原样。
             // 机场列表以 CF/D1 为准：每次都先问边缘，5 分钟缓存只在边缘不可用时兜底。
             // 这样邀请链接/价格在后台改完后，用户下次打开就能拿到最新一版，不被旧缓存拖住。
-            when (val edge = edgeAirportSnapshot.refreshResult(limit = SNAPSHOT_PAGE_LIMIT)) {
+            val viewerOverride = viewer.takeIf { it.isNotBlank() }
+            when (val edge = edgeAirportSnapshot.refreshResult(limit = SNAPSHOT_PAGE_LIMIT, viewerOverride = viewerOverride)) {
                 is SnapshotRefreshResult.Success -> {
                     // 边缘整轮成功（包括空列表）就是答案，不再回落后端 / 离线快照链。
                     airportSnapshotReadAt = currentTimeMillis()
@@ -5771,7 +5777,7 @@ class PlanRepository(
                 SnapshotRefreshResult.Unavailable -> Unit
             }
             // 刷新没成功（这条路不报错，只答 null）仍然退回本机那份：它不是空的，比让这一趟白跑好。
-            edgeAirportSnapshot.cached()?.takeIf { it.isNotEmpty() }?.let { cached ->
+            edgeAirportSnapshot.cached(viewer.takeIf { it.isNotBlank() })?.takeIf { it.isNotEmpty() }?.let { cached ->
                 markAnswered()
                 return overlayMyAirportVotes(viewer, cached)
             }
