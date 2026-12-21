@@ -1890,6 +1890,11 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onManagePlan = { id -> navController.navigate(Screen.SharedPlanEdit.routeFor(id)) },
                     onDeletePlan = { id -> sharedPlanStore.delete(id) },
                     onSharePlan = { plan -> platform.openUrl("https://303562915.github.io/unicanta/#share/${plan.id}") },
+                    onOpenCatalogApp = { source, key ->
+                        navController.navigate(Screen.RecommendDetail.routeFor(source, key)) {
+                            launchSingleTop = true
+                        }
+                    },
                 )
             }
             backPreviewComposable(route = Screen.RecommendDetail.route) { entry ->

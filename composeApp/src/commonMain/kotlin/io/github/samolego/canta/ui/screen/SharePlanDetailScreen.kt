@@ -154,6 +154,7 @@ fun SharedPlanDetailScreen(
     onManagePlan: (Long) -> Unit = {},
     onDeletePlan: suspend (Long) -> Boolean = { false },
     onSharePlan: (SharedPlan) -> Unit = {},
+    onOpenCatalogApp: (String, String) -> Unit = { _, _ -> },
     savedPlans: SharedPlanSavedStore? = null,
 ) {
     val scope = rememberCoroutineScope()
@@ -366,11 +367,15 @@ fun SharedPlanDetailScreen(
                             app = app,
                             catalog = catalog,
                             onOpen = {
-                                // 添加链接/已进目录的开源项目直接打开原链接；没有链接的已安装包再退回安装状态/酷安搜索。
                                 val link = app.url.trim().ifBlank { known?.url.orEmpty().trim() }
                                     .ifBlank { approved?.url.orEmpty().trim() }
                                     .ifBlank { app.packageName.trim() }
                                 when {
+                                    // 已收录的软件先走站内推荐详情页，在那里下载；没收录才去浏览器。
+                                    known != null && known.id.isNotBlank() ->
+                                        onOpenCatalogApp("app", known.id)
+                                    approved != null && approved.id > 0L ->
+                                        onOpenCatalogApp("suggestion", approved.id.toString())
                                     link.startsWith("https://") || link.startsWith("http://") ->
                                         platform.openUrl(link)
                                     platform.installedApp(app.packageName) != null ->
