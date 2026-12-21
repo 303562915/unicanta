@@ -153,7 +153,15 @@ fun FloatingPillBar(
     val lensShape: Shape = if (floating) RoundedCornerShape(percent = 50) else RoundedCornerShape(14.dp)
 
     val glassEnabled = glass != FlGlass.None
-    val barColor = FlSurfaceLevel.floatingOf(colors).colorOf(colors).copy(alpha = 1f)
+    // 没接 backdrop 的二级页也保留主页那种半透明胶囊观感；有 backdrop 的页面仍走真正的模糊玻璃。
+    val glassFallback = glassEnabled && backdrop == null
+    val barColor = FlSurfaceLevel.floatingOf(colors).colorOf(colors).copy(alpha = if (glassFallback) 0.72f else 1f)
+    val resolvedContentWidth = contentWidth ?: when (items.size) {
+        2 -> 220.dp
+        3 -> 300.dp
+        4 -> 340.dp
+        else -> null
+    }
 
     val density = LocalDensity.current
     val systemBottom = WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()
@@ -201,7 +209,7 @@ fun FloatingPillBar(
     Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Box(
             modifier = Modifier
-                .then(if (contentWidth != null) Modifier.width(contentWidth) else Modifier.fillMaxWidth())
+                .then(if (resolvedContentWidth != null) Modifier.width(resolvedContentWidth) else Modifier.fillMaxWidth())
                 .padding(
                     start = if (floating) EdgeMargin else 0.dp,
                     end = if (floating) EdgeMargin else 0.dp,
