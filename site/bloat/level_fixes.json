@@ -1,7 +1,7 @@
 {
   "about": "Removal-level corrections for the package list, published here so a fix reaches every phone within a week without a release. Same shape as the bundled files/bloat_overrides.json: packages -> {removal, notes{lang}, source, issue}. source=maintainer means we wrote it after confirming on real hardware; source=community means it came in through the level-correction issue form and bloat-corrections.yml checked it. The app lays this file over the bundled table, so an entry here wins.",
-  "version": 38,
-  "updated": "2026-12-20",
+  "version": 39,
+  "updated": "2026-12-21",
   "packages": {
     "com.qualcomm.location": {
       "removal": "Expert",
@@ -901,6 +901,33 @@
       "notes": {
         "zh": "Duster：重复照片清理工具（Xiaomi 17 · HyperOS 4.0.8 · Android 17；社区上报 by #25012）",
         "en": "Duster：重复照片清理工具（Xiaomi 17 · HyperOS 4.0.8 · Android 17；社区上报 by #25012）"
+      }
+    },
+    "com.google.android.verifier.overlay": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.google.android.verifier.overlay：it doesn't seem to do anything at all I always kill it（moto g stylus - 2025 · Android · Android 16；社区上报 by #29421）",
+        "en": "com.google.android.verifier.overlay：it doesn't seem to do anything at all I always kill it（moto g stylus - 2025 · Android · Android 16；社区上报 by #29421）"
+      }
+    },
+    "com.google.android.verifier": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "Android Developer Verifier：don't want it too weird does nothing（moto g stylus - 2025 · Android · Android 16；社区上报 by #29421）",
+        "en": "Android Developer Verifier：don't want it too weird does nothing（moto g stylus - 2025 · Android · Android 16；社区上报 by #29421）"
+      }
+    },
+    "com.android.rm.gt.overlay": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.android.rm.gt.overlay：com.android.rm.gt.overlay\n \n包类型：realme GT机型专属 RRO资源叠加包\n \nrm.gt = realme GT，属于针对GT系列机型预置的资源覆盖组件，没有独立运行程序，只修改系统资源、文字、界面参数，不是主功能服务\n \n作用\n \n专门为realme GT机型替换系统框架资源，适配这台机型专属UI、型号相关资源参数，属于机型差异化配置包。（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "com.android.rm.gt.overlay：com.android.rm.gt.overlay\n \n包类型：realme GT机型专属 RRO资源叠加包\n \nrm.gt = realme GT，属于针对GT系列机型预置的资源覆盖组件，没有独立运行程序，只修改系统资源、文字、界面参数，不是主功能服务\n \n作用\n \n专门为realme GT机型替换系统框架资源，适配这台机型专属UI、型号相关资源参数，属于机型差异化配置包。（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
       }
     }
   }
