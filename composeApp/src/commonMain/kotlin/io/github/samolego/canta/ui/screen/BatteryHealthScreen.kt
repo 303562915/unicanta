@@ -39,6 +39,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -305,6 +309,31 @@ fun BatteryHealthScreen(
 
 private enum class BatteryPage { HOME, REPORTS, RANKING, GUIDE, FAQ }
 private enum class BatteryBarItem { HEALTH, REPORTS, RANKING }
+
+private val RankingAccent = Color(0xFF35B37E)
+
+private fun rankingAnnotatedText(text: String): AnnotatedString = buildAnnotatedString {
+    val highlights = listOf(
+        "同机型", "相近循环",
+        "同機型", "相近循環",
+        "same model", "similar cycles",
+    )
+    var cursor = 0
+    while (cursor < text.length) {
+        val match = highlights
+            .mapNotNull { term ->
+                text.indexOf(term, cursor).takeIf { it >= 0 }?.let { it to term }
+            }
+            .minByOrNull { it.first }
+        if (match == null) {
+            append(text.substring(cursor))
+            break
+        }
+        if (match.first > cursor) append(text.substring(cursor, match.first))
+        withStyle(SpanStyle(color = RankingAccent)) { append(match.second) }
+        cursor = match.first + match.second.length
+    }
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -896,7 +925,7 @@ private fun RankingTab(
                     verticalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     Text(
-                        text = stringResource(Res.string.battery_rank_found, ranking.total),
+                        text = rankingAnnotatedText(stringResource(Res.string.battery_rank_found, ranking.total)),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
