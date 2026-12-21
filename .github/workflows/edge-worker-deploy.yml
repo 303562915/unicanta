@@ -58,7 +58,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || 'b26f72da84a182f2702ae1e1b175c467' }}
           FOXMAIL_USER: ${{ secrets.FOXMAIL_USER }}
           FOXMAIL_AUTH_CODE: ${{ secrets.FOXMAIL_AUTH_CODE }}
-          GITHUB_DISPATCH_TOKEN: ${{ secrets.GITHUB_DISPATCH_TOKEN }}
+          GITHUB_DISPATCH_TOKEN: ${{ secrets.WORKER_GH_DISPATCH_TOKEN }}
         run: |
           if [ "${{ inputs.dry_run }}" = "true" ]; then
             npx wrangler deploy --dry-run
