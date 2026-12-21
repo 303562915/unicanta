@@ -140,6 +140,78 @@ private data class HubIndexDevice(
 )
 
 @Serializable
+private data class HyperOSFansDeviceIndex(
+    val mi: HyperOSFansDeviceGroup = HyperOSFansDeviceGroup(),
+    val redmi: HyperOSFansDeviceGroup = HyperOSFansDeviceGroup(),
+)
+
+@Serializable
+private data class HyperOSFansDeviceGroup(
+    val brand: String = "",
+    val devices: List<HyperOSFansDevice> = emptyList(),
+)
+
+@Serializable
+private data class HyperOSFansDevice(
+    val code: String = "",
+    val image: String = "",
+    val name: HubLocalizedName = HubLocalizedName(),
+    val series: HubLocalizedName = HubLocalizedName(),
+    val supports: List<String> = emptyList(),
+    val android: List<String> = emptyList(),
+)
+
+private const val HYPEROS_FANS_DEVICE_INDEX_URL = "https://api.miuier.com/api/v2/devices.json"
+private const val HYPEROS_FANS_DEVICE_PAGE_BASE_URL = "https://hyperos.fans/zh/devices"
+
+/** Keep only China-device-index codenames; a mainland Redmi alias wins over an overseas Xiaomi T-name. */
+internal fun selectHyperOSMainlandModels(
+    devices: List<HyperOSDevice>,
+    mainlandCodenames: Set<String>,
+): List<HyperOSDevice> {
+    val redmiCodes = devices.asSequence()
+        .filter { it.brand.equals("Redmi", ignoreCase = true) }
+        .map { it.codename.lowercase() }
+        .toSet()
+    val retailNames = mapOf(
+        "warsaw" to "REDMI K90 至尊版",
+        "warsaw_k100" to "REDMI K100",
+        "prague" to "REDMI K90 Max",
+        "vermeer" to "Redmi K70",
+        "manet" to "Redmi K70 Pro",
+        "duchamp" to "REDMI K70E",
+        "rothko" to "Redmi K70 至尊版",
+    )
+    return devices.filter { device ->
+        device.codename.lowercase() in mainlandCodenames &&
+            !(device.brand.equals("Xiaomi", ignoreCase = true) && device.codename.lowercase() in redmiCodes)
+    }.map { device ->
+        val codename = device.codename.lowercase()
+        val canonicalName = retailNames[codename] ?: device.deviceName
+        device.copy(
+            deviceName = canonicalName,
+            brand = if (codename in retailNames) "Redmi" else device.brand,
+            series = if (codename in retailNames) listOf("Redmi K系列") else device.series,
+        )
+    }.distinctBy { it.codename.lowercase() to it.deviceName }
+}
+
+private fun HyperOSFansDevice.toHyperOSDevice(brand: String): HyperOSDevice? {
+    val code = code.trim().lowercase()
+    if (code.isBlank()) return null
+    return HyperOSDevice(
+        codename = code,
+        deviceName = name.zh.ifBlank { name.en }.ifBlank { code },
+        brand = brand,
+        sourceUrl = "$HYPEROS_FANS_DEVICE_PAGE_BASE_URL/$code",
+        series = listOf(series.zh, series.en).filter(String::isNotBlank).distinct(),
+        supports = supports,
+        android = android,
+        regions = listOf("cn"),
+    )
+}
+
+@Serializable
 private data class HubLocalizedName(val zh: String = "", val en: String = "")
 
 @Serializable
@@ -387,23 +459,45 @@ class HyperOSCatalogStore(
     }
 
     suspend fun devices(): List<HyperOSDevice>? {
-        val cached = ScreenCache.get<List<HyperOSDevice>>("hyperos.devices")
+        val cached = ScreenCache.get<List<HyperOSDevice>>("hyperos.devices.v2.cn")
             ?.filter { isHyperOSMainlandDevice(it) }
-        val hubDevices = runCatching {
-            fetchHub<List<HubIndexDevice>>(HUB_DEVICES_INDEX_URL)
-                ?.mapNotNull { it.toHyperOSDevice() }
-                ?.filter { isHyperOSMainlandDevice(it) }
-                ?.distinctBy { it.codename to it.deviceName }
-                ?.takeIf { it.isNotEmpty() }
+        val selected = runCatching {
+            // hyperos.fans supplies the official Xiaomi/Redmi retail names and series; the existing
+            // CN ROM index gates every item so overseas-only 14T/K90 variants never enter the UI.
+            val retail = fetchHub<HyperOSFansDeviceIndex>(HYPEROS_FANS_DEVICE_INDEX_URL)
+                ?: return@runCatching null
+            val mainlandRows = fetchHub<List<HubIndexDevice>>(HUB_DEVICES_INDEX_URL)
+                ?: return@runCatching null
+            val mainlandCodes = mainlandRows.asSequence()
+                .filter { row ->
+                    val device = row.toHyperOSDevice() ?: return@filter false
+                    isHyperOSMainlandDevice(device)
+                }
+                .map { it.device.trim().ifBlank { it.codename.trim() }.lowercase() }
+                .toMutableSet()
+            // HyperOS.fans exposes K100 under its own slug; older v3 snapshots only list warsaw.
+            if (mainlandRows.any { it.device.equals("warsaw", true) } &&
+                (retail.mi.devices + retail.redmi.devices).any { it.code.equals("warsaw_k100", true) }
+            ) mainlandCodes += "warsaw_k100"
+            if (mainlandCodes.isEmpty()) return@runCatching null
+            val retailDevices = retail.mi.devices.mapNotNull { it.toHyperOSDevice("Xiaomi") } +
+                retail.redmi.devices.mapNotNull { it.toHyperOSDevice("Redmi") }
+            val retailCodes = retailDevices.map { it.codename.lowercase() }.toSet()
+            // v2 sometimes lags v3 (e.g. 小米 18); keep CN devices absent from v2 with v3 names.
+            val v3OnlyDevices = mainlandRows
+                .filter { row -> row.device.trim().ifBlank { row.codename.trim() }.lowercase() !in retailCodes }
+                .mapNotNull { it.toHyperOSDevice() }
+                .filter(::isHyperOSMainlandDevice)
+            selectHyperOSMainlandModels(
+                devices = retailDevices + v3OnlyDevices,
+                mainlandCodenames = mainlandCodes,
+            ).takeIf { it.isNotEmpty() }
         }.getOrNull()
-        if (hubDevices != null) {
-            ScreenCache.put("hyperos.devices", hubDevices)
-            return hubDevices
+        if (selected != null) {
+            ScreenCache.put("hyperos.devices.v2.cn", selected)
+            return selected
         }
-        val edgeDevices = fetchEdgeList<HyperOSDevice>("devices")
-            ?.filter { isHyperOSMainlandDevice(it) }
-        if (edgeDevices != null && edgeDevices.isNotEmpty()) ScreenCache.put("hyperos.devices", edgeDevices)
-        return edgeDevices?.takeIf { it.isNotEmpty() } ?: cached?.takeIf { it.isNotEmpty() }
+        return cached?.takeIf { it.isNotEmpty() }
     }
 
     private suspend inline fun <reified T> fetchHub(url: String): T? = runCatching {

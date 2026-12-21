@@ -17,6 +17,24 @@ class HyperOSCatalogUiLogicTest {
     }
 
     @Test
+    fun redmiKSeriesOrdersNewestGenerationBeforeK70AndKeepsK70VariantsDistinct() {
+        val rows = listOf("Redmi K70", "REDMI K90 至尊版", "REDMI K100 Pro", "Redmi K70 至尊版")
+            .map(::device)
+            .sortedWith(hyperOSDeviceOrder())
+            .map { it.deviceName }
+        assertEquals(listOf("REDMI K100 Pro", "REDMI K90 至尊版", "Redmi K70", "Redmi K70 至尊版"), rows)
+    }
+
+    @Test
+    fun englishXiaomiNamesSortWithChineseLaunchOrder() {
+        val order = listOf("小米 12", "Xiaomi 17T", "Xiaomi 17T Pro", "小米 18")
+            .map(::device)
+            .sortedWith(hyperOSDeviceOrder())
+            .map { it.deviceName }
+        assertEquals(listOf("小米 18", "Xiaomi 17T Pro", "Xiaomi 17T", "小米 12"), order)
+    }
+
+    @Test
     fun xiaomi12VariantsRemainInNumericFamily() {
         assertEquals("数字", deviceSeries(device("小米 12 Pro"), "小米"))
         assertEquals("数字", deviceSeries(device("小米 12 Lite"), "小米"))

@@ -90,7 +90,11 @@ private const val D1_SNAPSHOT_CACHE_KEY = "hyperos.catalog.summaries"
 private val MainReleaseFilters = listOf("全部", "公开", "内测", "Beta", "撤包")
 private val CatalogBlue = Color(0xFF3455D9)
 private val CatalogGreen = Color(0xFF22BE78)
-private val BrandLaunchOrder = listOf("小米 18", "小米 17", "小米 15", "小米 14", "小米 13", "小米 12", "REDMI K100", "REDMI K90", "REDMI K80", "REDMI Turbo 5", "REDMI Note 15")
+private val BrandLaunchOrder = listOf(
+    "小米 18", "小米 17", "小米 15", "小米 14", "小米 13", "小米 12",
+    "REDMI K100", "REDMI K90", "REDMI K80", "REDMI K70", "REDMI K60", "REDMI K50",
+    "REDMI Turbo 5", "REDMI Turbo 4", "REDMI Note 17", "REDMI Note 15",
+)
 
 @Composable private fun catalogBackground() = if (isSystemInDarkTheme()) Color(0xFF17191D) else Color(0xFFEEEEEE)
 @Composable private fun catalogSurface() = if (isSystemInDarkTheme()) Color(0xFF24272D) else Color.White
@@ -121,7 +125,7 @@ fun HyperOSCatalogScreen(
     var channel by remember { mutableStateOf("公开") }
     var releases by remember { mutableStateOf(ScreenCache.get<List<HyperOSRelease>>(D1_SNAPSHOT_CACHE_KEY).orEmpty()) }
     var announcements by remember { mutableStateOf<List<HyperOSRelease>>(emptyList()) }
-    var devices by remember { mutableStateOf(ScreenCache.get<List<HyperOSDevice>>("hyperos.devices").orEmpty()) }
+    var devices by remember { mutableStateOf(ScreenCache.get<List<HyperOSDevice>>("hyperos.devices.v2.cn").orEmpty()) }
     var loading by remember { mutableStateOf(false) }
     var loadError by remember { mutableStateOf(false) }
     var selectedDevice by remember { mutableStateOf<HyperOSDevice?>(null) }
@@ -179,10 +183,20 @@ fun HyperOSCatalogScreen(
             }
     }
     val visibleDevices = remember(devices, brand, series, subscription.deviceCodenames) {
-        devices.filter { device ->
+        val domesticModels = selectHyperOSMainlandModels(
+            devices,
+            devices.asSequence().filter(::isHyperOSMainlandDevice).map { it.codename.lowercase() }.toSet(),
+        )
+        domesticModels.filter { device ->
             val domestic = isHyperOSMainlandDevice(device)
-            val brandMatches = if (brand == "收藏") device.codename in subscription.deviceCodenames else if(brand == "红米") ("redmi" in device.deviceName.lowercase() || "红米" in device.deviceName || "poco" in device.deviceName.lowercase()) else matchesBrand(device, brand)
-            val isPoco = "poco" in device.deviceName.lowercase()
+            val brandMatches = if (brand == "收藏") {
+                device.codename in subscription.deviceCodenames
+            } else if (brand == "红米") {
+                device.brand.equals("Redmi", ignoreCase = true)
+            } else {
+                matchesBrand(device, brand)
+            }
+            val isPoco = device.brand.equals("POCO", ignoreCase = true)
             val seriesMatches = series == "全部" || deviceSeries(device, brand) == series || (series == "POCO" && isPoco)
             domestic && brandMatches && seriesMatches
         }.sortedWith(hyperOSDeviceOrder())
@@ -375,7 +389,7 @@ private fun DeviceCatalog(
         CatalogTabBar(BrandFilters, brandFilter, onBrandSelect)
         val filters = when (brandFilter) {
             "小米" -> listOf("数字", "MIX", "Civi", "平板")
-            "红米" -> listOf("K系列", "Turbo", "Note", "数字", "平板", "POCO")
+            "红米" -> listOf("K系列", "Turbo", "Note", "数字", "平板")
             else -> listOf("全部", "数字", "K系列", "平板")
         }
         Row(
@@ -1174,9 +1188,15 @@ internal fun hyperOSDeviceOrder(): Comparator<HyperOSDevice> =
         .thenBy { deviceModelSortKey(it.deviceName).variant }
         .thenBy { it.deviceName }
 
-internal fun modelFamilyOrder(name: String): Int = BrandLaunchOrder.indexOfFirst { family ->
-    name.startsWith(family, ignoreCase = true)
-}.let { if (it < 0) BrandLaunchOrder.size else it }
+internal fun modelFamilyOrder(name: String): Int {
+    // v2 names mix Xiaomi/MI/小米; normalize so the same launch order applies.
+    val normalized = name.trim()
+        .replace(Regex("^xiaomi\\s+", RegexOption.IGNORE_CASE), "小米 ")
+        .replace(Regex("^mi\\s+", RegexOption.IGNORE_CASE), "小米 ")
+    return BrandLaunchOrder.indexOfFirst { family ->
+        normalized.startsWith(family, ignoreCase = true)
+    }.let { if (it < 0) BrandLaunchOrder.size else it }
+}
 
 internal data class HyperOSModelSortKey(val generation: Int, val variant: Int)
 
@@ -1187,12 +1207,12 @@ internal fun deviceModelSortKey(deviceName: String): HyperOSModelSortKey {
     val variant = when {
         suffix.isEmpty() -> 0
         suffix.startsWith("pro max") -> 1
-        suffix.startsWith("ultra") || suffix.contains("至尊") -> 1
         suffix.startsWith("pro") -> 2
-        suffix.startsWith("fold") -> 3
-        suffix.startsWith("t pro") -> 4
-        suffix.startsWith("t") -> 5
-        else -> 6
+        suffix.startsWith("ultra") || suffix.contains("至尊") -> 3
+        suffix.startsWith("fold") -> 4
+        suffix.startsWith("t pro") -> 5
+        suffix.startsWith("t") -> 6
+        else -> 7
     }
     return HyperOSModelSortKey(generation, variant)
 }
