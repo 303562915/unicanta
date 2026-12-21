@@ -400,6 +400,85 @@ export async function titlesOfOwner(env, owner, now = canonicalUtcNow()) {
   }
 }
 
+/**
+ * 一批人的称号 —— 给聊天消息行的 `sender_titles` 用。
+ *
+ * 一页 30 条消息可能有十几位发送者；逐个调 `titlesOfOwner` 是 3 条 SQL × 人数，全是串行往返，
+ * 实测一页要 4 秒。这里改成按表各一条 `IN (...)` 查询、并发跑完，再在内存里按人拼回
+ * `titlesOfBody`。口径与 `titlesOfOwner` 逐项一致；任何一条查询失败就退回「那一项 0」。
+ * 返回 Map（owner → 称号数组）；空 owner 不查库。
+ */
+export async function titlesOfOwners(env, owners, now = canonicalUtcNow()) {
+  const list = [...new Set((owners ?? []).map((o) => normalizeOwner(String(o ?? ""))).filter(Boolean))].slice(0, 64);
+  const out = new Map();
+  if (list.length === 0 || !hasD1(env)) return out;
+
+  const ph = list.map((_, index) => `?${index + 1}`).join(",");
+  const safe = async (sql, params) => {
+    try {
+      const result = await env.DB.prepare(sql).bind(...params).all();
+      return Array.isArray(result?.results) ? result.results : [];
+    } catch {
+      return [];
+    }
+  };
+  const overlaySkip = `NOT EXISTS (SELECT 1 FROM comment_hidden_overlay o
+       WHERE o.source_system = 'supabase' AND o.source_id = s.source_id)`;
+
+  const [ceiling, sponsorRows, planRows, commentRows, shadowRows, shadowTargetRows, grantRows] = await Promise.all([
+    founderCeiling(env).catch(() => null),
+    safe(`SELECT owner, count(*) AS n FROM sponsor_entries_visible
+           WHERE anonymous = 0 AND owner IN (${ph}) GROUP BY owner`, list),
+    safe(`SELECT owner, count(*) AS n FROM plans_visible WHERE owner IN (${ph}) GROUP BY owner`, list),
+    safe(`SELECT author_id AS owner, count(*) AS comments,
+                 count(DISTINCT kind || char(31) || target) AS targets
+            FROM comments WHERE deleted_at IS NULL AND author_id IN (${ph})
+           GROUP BY author_id`, list),
+    safe(`SELECT s.author_id AS owner, count(*) AS n FROM community_comments_shadow s
+           WHERE s.author_id IN (${ph}) AND s.deleted_at IS NULL AND ${overlaySkip}
+             AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.id = s.source_id)
+           GROUP BY s.author_id`, list),
+    safe(`SELECT owner, count(*) AS n FROM (
+            SELECT DISTINCT s.author_id AS owner, s.kind, s.target FROM community_comments_shadow s
+             WHERE s.author_id IN (${ph}) AND s.deleted_at IS NULL AND ${overlaySkip}
+               AND NOT EXISTS (SELECT 1 FROM comments c
+                                WHERE c.author_id = s.author_id AND c.deleted_at IS NULL
+                                  AND c.kind = s.kind AND c.target = s.target)
+          ) GROUP BY owner`, list),
+    safe(`SELECT owner, title FROM title_grant
+           WHERE owner IN (${ph}) AND (expires_at IS NULL OR expires_at > ?${list.length + 1})`,
+      [...list, now]),
+  ]);
+
+  const countOf = (rows) => new Map(rows.map((row) => [String(row.owner), Number(row.n ?? 0) || 0]));
+  const sponsors = countOf(sponsorRows);
+  const plans = countOf(planRows);
+  const shadow = countOf(shadowRows);
+  const shadowTargets = countOf(shadowTargetRows);
+  const comments = new Map(commentRows.map((row) => [String(row.owner), row]));
+  const grants = new Map();
+  for (const row of grantRows) {
+    const owner = String(row.owner);
+    if (!grants.has(owner)) grants.set(owner, []);
+    grants.get(owner).push(String(row.title));
+  }
+
+  const ceilingNumber = ceiling !== null && /^[0-9]{1,20}$/.test(String(ceiling)) ? Number(ceiling) : null;
+  for (const owner of list) {
+    const local = comments.get(owner);
+    const counts = {
+      sponsor: sponsors.get(owner) ?? 0,
+      plans: plans.get(owner) ?? 0,
+      comments: (Number(local?.comments ?? 0) || 0) + (shadow.get(owner) ?? 0),
+      targets: (Number(local?.targets ?? 0) || 0) + (shadowTargets.get(owner) ?? 0),
+      staff: (grants.get(owner) ?? []).includes(STAFF_TITLE),
+      founder: ceilingNumber !== null && /^[0-9]{1,20}$/.test(owner) && Number(owner) <= ceilingNumber,
+    };
+    out.set(owner, titlesOfBody(counts));
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------------------------------------
 // 请求
 // ---------------------------------------------------------------------------------------------

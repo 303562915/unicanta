@@ -19,7 +19,7 @@
 // 一次读+一次写。这里先不接限速，靠 Cloudflare 侧的速率规则兜（切流前确认规则已存在）。
 
 import { resolveIdentity } from "./identity.js";
-import { titlesOfOwner } from "./title-read.js";
+import { titlesOfOwners } from "./title-read.js";
 
 export const CHAT_PATH = "/api/v1/chat";
 
@@ -345,24 +345,28 @@ ORDER BY page.id ASC`;
 }
 
 async function messagePage(env, me, conversationId, { direction, bound, limit, offset = 0, boundId = 0 }) {
-  if (!(await isMember(env, conversationId, me))) return [];
+  // 成员校验与这一页的查询并发；不是成员就把结果丢掉（隐私仍由校验挡住）。
   const sql = messagePageSql({ direction, bound, offset });
   const stmt = env.DB.prepare(sql);
-  const result = bound === "none"
-    ? await stmt.bind(me, conversationId, limit).all()
-    : await stmt.bind(me, conversationId, boundId, limit).all();
+  const [member, result] = await Promise.all([
+    isMember(env, conversationId, me),
+    bound === "none"
+      ? stmt.bind(me, conversationId, limit).all()
+      : stmt.bind(me, conversationId, boundId, limit).all(),
+  ]);
+  if (!member) return [];
   const rows = Array.isArray(result?.results) ? result.results : [];
-  const titlesCache = new Map();
-  const now = canonicalUtc(Date.now());
+  // 一页可能有十几位发送者 —— 批量查一次称号（原来逐个串行调 titlesOfOwner，实测一页 4 秒）。
+  const senders = [...new Set(rows.map((row) => String(row.sender ?? "")).filter((sender) => sender !== ""))];
+  const titlesBySender = await titlesOfOwners(env, senders, canonicalUtc(Date.now()));
   const out = [];
   for (const row of rows) {
     const sender = String(row.sender ?? "");
-    if (!titlesCache.has(sender)) titlesCache.set(sender, await titlesOfOwner(env, sender, now));
     out.push({
       id: Number(row.id),
       sender,
       sender_name: displayName(row.sender_display, row.sender_name),
-      sender_titles: titlesCache.get(sender),
+      sender_titles: titlesBySender.get(sender) ?? [],
       body: String(row.body ?? ""),
       removed: Number(row.removed ?? 0) === 1,
       kind: String(row.kind ?? "text"),
@@ -635,4 +639,5 @@ export const chatRequestHelpers = {
   normalizeOwner,
   fail,
 };
+
 
