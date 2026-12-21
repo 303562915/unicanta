@@ -1661,8 +1661,8 @@
     <string name="share_send_failed">Not sent: %1$s</string>
     <string name="share_empty">No shared picks yet</string>
     <string name="share_mine_empty">No shared picks yet. Tap + to create one.</string>
-    <string name="share_tab_all_sets">All shared picks</string>
-    <string name="share_tab_my_sets">My shared picks</string>
+    <string name="share_tab_all_sets">Shared picks</string>
+    <string name="share_tab_my_sets">My shares</string>
     <string name="share_manage_edit">Edit</string>
     <string name="share_manage_create">Create</string>
     <string name="share_manage_share">Share</string>

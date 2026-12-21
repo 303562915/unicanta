@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.data.app.AppInfo
@@ -145,12 +146,11 @@ fun SharedPlanEditScreen(
         catalog = Recommendations.load()
     }
 
-    val availableApps = remember(deviceApps, apps, query, catalog) {
+    val pickerApps = remember(deviceApps, query, catalog) {
         deviceApps
             .filter { candidate ->
-                apps.none { it.packageName == candidate.packageName } &&
-                    (query.isBlank() || candidate.name.contains(query, true) ||
-                        candidate.packageName.contains(query, true))
+                query.isBlank() || candidate.name.contains(query, true) ||
+                    candidate.packageName.contains(query, true)
             }
             // 优先展示推荐目录里已经收录的第三方应用；未收录的排在后面。
             .sortedByDescending { candidate ->
@@ -160,6 +160,7 @@ fun SharedPlanEditScreen(
                 ) != null
             }
     }
+    val pickerRows = remember(pickerApps) { pickerApps.chunked(5) }
 
     LaunchedEffect(cover) {
         coverBitmap = if (cover.startsWith("http://") || cover.startsWith("https://")) PostImageCache.load(cover) else null
@@ -369,39 +370,70 @@ fun SharedPlanEditScreen(
             }
             if (adding) {
                 itemsIndexed(
-                    availableApps,
-                    key = { _, app -> "available-${app.packageName}" },
-                ) { _, app ->
+                    pickerRows,
+                    key = { index, _ -> "picker-row-$index" },
+                ) { _, row ->
                     Row(
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow)
-                            .clickable {
-                                val known = findRecommendedApp(
-                                    SharedPlanApp(packageName = app.packageName, name = app.name),
-                                    catalog,
-                                )
-                                val approved = findApprovedSuggestion(
-                                    SharedPlanApp(packageName = app.packageName, name = app.name),
-                                )
-                                apps = apps + SharedPlanApp(
-                                    packageName = app.packageName,
-                                    name = app.name,
-                                    version = app.versionName + " (" + app.versionCode + ")",
-                                    source = app.installerPackage,
-                                    icon = "",
-                                    url = known?.url ?: approved?.url.orEmpty(),
-                                )
-                            }.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        SharedPlanAppIcon(
-                            SharedPlanApp(packageName = app.packageName, name = app.name),
-                            app.name,
-                            36.dp,
-                            catalog = catalog,
-                            bitmapOverride = icons[app.packageName],
-                        )
-                        Text(app.name, modifier = Modifier.weight(1f).padding(start = 10.dp))
-                        Icon(Icons.Default.Add, null, tint = MaterialTheme.colorScheme.primary)
+                        for (column in 0 until 5) {
+                            val app = row.getOrNull(column)
+                            if (app == null) {
+                                Spacer(Modifier.weight(1f))
+                            } else {
+                                val selected = apps.any { it.packageName == app.packageName }
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(
+                                            if (selected) MaterialTheme.colorScheme.primaryContainer
+                                            else MaterialTheme.colorScheme.surfaceContainerLow,
+                                        )
+                                        .clickable {
+                                            if (selected) {
+                                                apps = apps.filterNot { it.packageName == app.packageName }
+                                            } else {
+                                                val known = findRecommendedApp(
+                                                    SharedPlanApp(packageName = app.packageName, name = app.name),
+                                                    catalog,
+                                                )
+                                                val approved = findApprovedSuggestion(
+                                                    SharedPlanApp(packageName = app.packageName, name = app.name),
+                                                )
+                                                apps = apps + SharedPlanApp(
+                                                    packageName = app.packageName,
+                                                    name = app.name,
+                                                    version = app.versionName + " (" + app.versionCode + ")",
+                                                    source = app.installerPackage,
+                                                    icon = "",
+                                                    url = known?.url ?: approved?.url.orEmpty(),
+                                                )
+                                            }
+                                        }
+                                        .padding(vertical = 6.dp, horizontal = 2.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    SharedPlanAppIcon(
+                                        SharedPlanApp(packageName = app.packageName, name = app.name),
+                                        app.name,
+                                        38.dp,
+                                        catalog = catalog,
+                                        bitmapOverride = icons[app.packageName],
+                                    )
+                                    Text(
+                                        text = app.name,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (selected) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(top = 4.dp, start = 2.dp, end = 2.dp),
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
