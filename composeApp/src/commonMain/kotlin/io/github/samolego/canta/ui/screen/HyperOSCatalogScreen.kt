@@ -103,7 +103,7 @@ private val BrandLaunchOrder = listOf(
 @Composable private fun catalogMuted() = if (isSystemInDarkTheme()) Color(0xFFADB0B7) else Color(0xFF6F6F6F)
 
 // The Hub catalogue has no retail-launch date; never substitute a ROM release date.
-internal fun deviceLaunchDate(device: HyperOSDevice): String = device.launchDate.ifBlank { "未提供" }
+internal fun deviceLaunchDate(device: HyperOSDevice): String = device.launchDate.trim()
 
 /** The catalogue has its own visual hierarchy, shared by the four destinations and detail views. */
 @OptIn(ExperimentalComposeUiApi::class)
@@ -453,7 +453,9 @@ private fun DeviceRow(device: HyperOSDevice, latestRelease: HyperOSRelease?, rep
                 fontSize = 16.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, color = catalogText(),
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            Text("发布日期：${deviceLaunchDate(device)}", fontSize = 11.sp, lineHeight = 13.sp, color = catalogMuted())
+            if (deviceLaunchDate(device).isNotBlank()) {
+                Text("发布日期：${deviceLaunchDate(device)}", fontSize = 11.sp, lineHeight = 13.sp, color = catalogMuted())
+            }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     "最新版本：${latestRelease?.updateVersion?.takeIf(String::isNotBlank) ?: "暂无推送"}",
@@ -552,7 +554,9 @@ private fun HyperOSDeviceDetail(
                     DeviceArtwork(device, repository, 72.dp, 84.dp)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(device.deviceName, fontSize = 19.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-                        Text("发布日期：${deviceLaunchDate(device)}", fontSize = 12.sp, lineHeight = 14.sp, color = Color.White.copy(alpha = .85f))
+                        if (deviceLaunchDate(device).isNotBlank()) {
+                            Text("发布日期：${deviceLaunchDate(device)}", fontSize = 12.sp, lineHeight = 14.sp, color = Color.White.copy(alpha = .85f))
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(Modifier.clickable { uri.openUri(device.sourceUrl) }.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Icon(Icons.Default.Info, null, Modifier.size(13.dp), tint = Color.White)
@@ -1206,14 +1210,15 @@ internal fun deviceModelSortKey(deviceName: String): HyperOSModelSortKey {
     val generation = Regex("[0-9]+").find(name)?.value?.toIntOrNull() ?: -1
     val suffix = name.substringAfter(Regex("[0-9]+").find(name)?.value ?: "", "").trim()
     val variant = when {
-        suffix.isEmpty() -> 0
-        suffix.startsWith("pro max") -> 1
-        suffix.startsWith("pro") -> 2
-        suffix.startsWith("ultra") || suffix.contains("至尊") -> 3
-        suffix.startsWith("fold") -> 4
-        suffix.startsWith("t pro") -> 5
-        suffix.startsWith("t") -> 6
-        else -> 7
+        suffix.startsWith("pro max") -> 0
+        suffix.startsWith("ultra") || suffix.contains("至尊") -> 1
+        suffix.startsWith("max") -> 2
+        suffix.startsWith("pro") -> 3
+        suffix.isEmpty() -> 4
+        suffix.startsWith("fold") -> 5
+        suffix.startsWith("t pro") -> 6
+        suffix.startsWith("t") -> 7
+        else -> 8
     }
     return HyperOSModelSortKey(generation, variant)
 }

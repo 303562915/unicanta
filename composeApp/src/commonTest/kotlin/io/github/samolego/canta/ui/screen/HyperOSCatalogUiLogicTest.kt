@@ -22,7 +22,7 @@ class HyperOSCatalogUiLogicTest {
             .map(::device)
             .sortedWith(hyperOSDeviceOrder())
             .map { it.deviceName }
-        assertEquals(listOf("REDMI K100 Pro", "REDMI K90 至尊版", "Redmi K70", "Redmi K70 至尊版"), rows)
+        assertEquals(listOf("REDMI K100 Pro", "REDMI K90 至尊版", "Redmi K70 至尊版", "Redmi K70"), rows)
     }
 
     @Test
@@ -57,7 +57,7 @@ class HyperOSCatalogUiLogicTest {
             .map(::device)
             .sortedWith(hyperOSDeviceOrder())
             .map { it.deviceName }
-        assertEquals(listOf("小米 18", "小米 18 Pro Max", "小米 18 Pro", "小米 18 Fold", "小米 17T Pro"), order)
+        assertEquals(listOf("小米 18 Pro Max", "小米 18 Pro", "小米 18", "小米 18 Fold", "小米 17T Pro"), order)
     }
 
     @Test
@@ -126,7 +126,7 @@ class HyperOSCatalogUiLogicTest {
 
     @Test
     fun launchDateNeverFallsBackToFirmwareDateAndNewHasBoundedAge() {
-        assertEquals("未提供", deviceLaunchDate(device("小米 18")))
+        assertEquals("", deviceLaunchDate(device("小米 18")))
         assertEquals("2026-09-25", deviceLaunchDate(device("小米 18").copy(launchDate = "2026-09-25")))
         val today = LocalDate.parse("2026-12-20")
         assertEquals(true, isRecentHyperOSRelease(release("recent", "2026-12-17", "", "OS4"), today))
