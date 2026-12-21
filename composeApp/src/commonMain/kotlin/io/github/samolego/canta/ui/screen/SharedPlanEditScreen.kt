@@ -145,6 +145,22 @@ fun SharedPlanEditScreen(
         catalog = Recommendations.load()
     }
 
+    val availableApps = remember(deviceApps, apps, query, catalog) {
+        deviceApps
+            .filter { candidate ->
+                apps.none { it.packageName == candidate.packageName } &&
+                    (query.isBlank() || candidate.name.contains(query, true) ||
+                        candidate.packageName.contains(query, true))
+            }
+            // 优先展示推荐目录里已经收录的第三方应用；未收录的排在后面。
+            .sortedByDescending { candidate ->
+                findRecommendedApp(
+                    SharedPlanApp(packageName = candidate.packageName, name = candidate.name),
+                    catalog,
+                ) != null
+            }
+    }
+
     LaunchedEffect(cover) {
         coverBitmap = if (cover.startsWith("http://") || cover.startsWith("https://")) PostImageCache.load(cover) else null
     }
@@ -352,23 +368,8 @@ fun SharedPlanEditScreen(
                 }
             }
             if (adding) {
-                val available = remember(deviceApps, apps, query, catalog) {
-                    deviceApps
-                        .filter { candidate ->
-                            apps.none { it.packageName == candidate.packageName } &&
-                                (query.isBlank() || candidate.name.contains(query, true) ||
-                                    candidate.packageName.contains(query, true))
-                        }
-                        // 优先展示推荐目录里已经收录的第三方应用；未收录的排在后面。
-                        .sortedByDescending { candidate ->
-                            findRecommendedApp(
-                                SharedPlanApp(packageName = candidate.packageName, name = candidate.name),
-                                catalog,
-                            ) != null
-                        }
-                }
                 itemsIndexed(
-                    available,
+                    availableApps,
                     key = { _, app -> "available-${app.packageName}" },
                 ) { _, app ->
                     Row(
