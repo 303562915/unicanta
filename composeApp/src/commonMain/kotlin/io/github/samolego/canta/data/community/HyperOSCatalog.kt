@@ -491,7 +491,7 @@ class HyperOSCatalogStore(
             selectHyperOSMainlandModels(
                 devices = retailDevices + v3OnlyDevices,
                 mainlandCodenames = mainlandCodes,
-            ).sortedWith(hyperOSDeviceOrder()).takeIf { it.isNotEmpty() }
+            ).takeIf { it.isNotEmpty() }
         }.getOrNull()
         if (selected != null) {
             ScreenCache.put("hyperos.devices.v2.cn", selected)

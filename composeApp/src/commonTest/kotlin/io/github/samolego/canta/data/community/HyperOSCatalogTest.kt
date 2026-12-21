@@ -51,7 +51,7 @@ class HyperOSCatalogTest {
         })
         try {
             val devices = HyperOSCatalogStore(client, baseUrl = "https://edge.test").devices().orEmpty()
-            assertEquals(listOf("REDMI K100", "Redmi K90 至尊版", "Redmi K70", "Redmi K70 至尊版"), devices.map { it.deviceName })
+            assertEquals(setOf("Redmi K70 至尊版", "Redmi K70", "Redmi K90 至尊版", "REDMI K100"), devices.map { it.deviceName }.toSet())
             assertEquals(listOf("Redmi", "Redmi", "Redmi", "Redmi"), devices.map { it.brand })
             assertTrue(devices.none { it.deviceName.contains("14T") || it.deviceName.contains("Ultra") })
             assertTrue(devices.all { isHyperOSMainlandDevice(it) })
