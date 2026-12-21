@@ -313,25 +313,25 @@ private enum class BatteryBarItem { HEALTH, REPORTS, RANKING }
 
 private val RankingAccent = Color(0xFF35B37E)
 
-private fun rankingAnnotatedText(text: String): AnnotatedString = buildAnnotatedString {
-    val highlights = listOf(
+private fun rankingAnnotatedText(text: String, boldTerms: List<String> = emptyList()): AnnotatedString = buildAnnotatedString {
+    val accentTerms = listOf(
         "同机型", "相近循环",
         "同機型", "相近循環",
         "same model", "similar cycles",
     )
     var cursor = 0
     while (cursor < text.length) {
-        val match = highlights
-            .mapNotNull { term ->
-                text.indexOf(term, cursor).takeIf { it >= 0 }?.let { it to term }
-            }
-            .minByOrNull { it.first }
+        val match = (accentTerms.mapNotNull { term ->
+            text.indexOf(term, cursor).takeIf { it >= 0 }?.let { Triple(it, term, SpanStyle(color = RankingAccent)) }
+        } + boldTerms.mapNotNull { term ->
+            text.indexOf(term, cursor).takeIf { it >= 0 }?.let { Triple(it, term, SpanStyle(fontWeight = FontWeight.Bold)) }
+        }).minByOrNull { it.first }
         if (match == null) {
             append(text.substring(cursor))
             break
         }
         if (match.first > cursor) append(text.substring(cursor, match.first))
-        withStyle(SpanStyle(color = RankingAccent)) { append(match.second) }
+        withStyle(match.third) { append(match.second) }
         cursor = match.first + match.second.length
     }
 }
@@ -926,24 +926,39 @@ private fun RankingTab(
                     verticalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     Text(
-                        text = rankingAnnotatedText(stringResource(Res.string.battery_rank_found, ranking.total)),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = stringResource(
-                            Res.string.battery_rank_compare,
-                            formatPercent(ranking.average_health),
-                            formatPercent(ranking.my_health),
+                        text = rankingAnnotatedText(
+                            stringResource(Res.string.battery_rank_found, ranking.total),
+                            boldTerms = listOf(ranking.total.toString()),
                         ),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = stringResource(
-                            Res.string.battery_rank_position,
-                            ranking.rank,
-                            formatPercent(ranking.beat_percent),
+                        text = rankingAnnotatedText(
+                            stringResource(
+                                Res.string.battery_rank_compare,
+                                formatPercent(ranking.average_health),
+                                formatPercent(ranking.my_health),
+                            ),
+                            boldTerms = listOf(
+                                formatPercent(ranking.average_health),
+                                formatPercent(ranking.my_health),
+                            ),
+                        ),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = rankingAnnotatedText(
+                            stringResource(
+                                Res.string.battery_rank_position,
+                                ranking.rank,
+                                formatPercent(ranking.beat_percent),
+                            ),
+                            boldTerms = listOf(
+                                ranking.rank.toString(),
+                                formatPercent(ranking.beat_percent),
+                            ),
                         ),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
