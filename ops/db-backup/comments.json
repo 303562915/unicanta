@@ -9361,7 +9361,7 @@
  },
  {
   "author": "B站非发肥废飞发",
-  "author_id": "29877",
+  "author_id": "27529",
   "body": "删不删取决于你看视频喜欢用啥软件，你是否喜欢本软件。它可能会反复强制成为你的视频的默认播放应用，你改完还会被篡改回来(我不清楚所有系统版本是否都这样)。。     根据实际情况和个人偏好观察，对我来讲是粪坑应用，有它存在一直强制抢默认应用。",
   "created_at": "2026-12-21T11:43:48.063000Z",
   "device_model": "Redmi Note 13 5G",
@@ -9397,7 +9397,7 @@
  },
  {
   "author": "破道之九十九",
-  "author_id": "28757",
+  "author_id": "27426",
   "body": "怎么下载呢",
   "created_at": "2026-12-21T14:20:51.046000Z",
   "device_model": "SM-S9380",
@@ -9445,7 +9445,7 @@
  },
  {
   "author": "破道之九十九",
-  "author_id": "28757",
+  "author_id": "27426",
   "body": "好用吗",
   "created_at": "2026-12-21T14:26:58.949000Z",
   "device_model": "SM-S9380",
@@ -9466,6 +9466,66 @@
   "parent_id": null,
   "system_name": "ColorOS 17.0.0",
   "target": "com.oplus.aiunit"
+ },
+ {
+  "author": "补水啦",
+  "author_id": "30102",
+  "body": "删了真的没有影响吗",
+  "created_at": "2026-12-21T16:11:41.906000Z",
+  "device_model": "Xiaomi 15",
+  "id": 1797869501906301,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.5",
+  "target": "com.miui.guardprovider"
+ },
+ {
+  "author": "唉(◍•﹏•)",
+  "author_id": "24412",
+  "body": "不孬",
+  "created_at": "2026-12-21T17:09:38.714000Z",
+  "device_model": "Redmi K70",
+  "id": 1797872978714367,
+  "kind": "recommend",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.2",
+  "target": "https://github.com/Cyletix/CyIME"
+ },
+ {
+  "author": "k70",
+  "author_id": "29331",
+  "body": "这个3.0.308可以用吗，有没有用过的说下",
+  "created_at": "2026-12-21T18:01:22.399000Z",
+  "device_model": "Redmi K70",
+  "id": 1797876082399246,
+  "kind": "plan",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.308",
+  "target": "1278"
+ },
+ {
+  "author": "一加Ace竞速版",
+  "author_id": "16585",
+  "body": "Olc：OPPO Log Cat 日志抓取，遥测组件，与OneTrace：OnePlus Trace 一加系统跟踪，子系统服务框架等互相唤醒联",
+  "created_at": "2026-12-21T18:32:35.943000Z",
+  "device_model": "一加 Ace 竞速版",
+  "id": 1797877955943735,
+  "kind": "plan",
+  "parent_id": null,
+  "system_name": "ColorOS 13.1.0",
+  "target": "1396"
+ },
+ {
+  "author": "k70",
+  "author_id": "29331",
+  "body": "怎么搞成文本形式",
+  "created_at": "2026-12-21T18:51:35.958000Z",
+  "device_model": "Redmi K70",
+  "id": 1797879095958849,
+  "kind": "app",
+  "parent_id": 1797727672591066,
+  "system_name": "HyperOS 3.0.308",
+  "target": "com.miui.systemAdSolution"
  },
  {
   "author": "ChihayaAnon",

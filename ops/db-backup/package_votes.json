@@ -2,9 +2,9 @@
  {
   "no_votes": 85,
   "pkg": "android",
-  "total_votes": 93,
+  "total_votes": 94,
   "unknown_votes": 3,
-  "yes_votes": 5
+  "yes_votes": 6
  },
  {
   "no_votes": 4,
@@ -1554,9 +1554,9 @@
   "yes_votes": 2
  },
  {
-  "no_votes": 11,
+  "no_votes": 12,
   "pkg": "com.android.thememanager",
-  "total_votes": 20,
+  "total_votes": 21,
   "unknown_votes": 2,
   "yes_votes": 7
  },
@@ -2137,9 +2137,9 @@
  {
   "no_votes": 0,
   "pkg": "com.coloros.operationManual",
-  "total_votes": 13,
+  "total_votes": 14,
   "unknown_votes": 0,
-  "yes_votes": 13
+  "yes_votes": 14
  },
  {
   "no_votes": 0,
@@ -2900,9 +2900,9 @@
  {
   "no_votes": 8,
   "pkg": "com.heytap.browser",
-  "total_votes": 39,
+  "total_votes": 40,
   "unknown_votes": 0,
-  "yes_votes": 31
+  "yes_votes": 32
  },
  {
   "no_votes": 5,
@@ -2991,9 +2991,9 @@
  {
   "no_votes": 0,
   "pkg": "com.heytap.quicksearchbox",
-  "total_votes": 9,
+  "total_votes": 10,
   "unknown_votes": 0,
-  "yes_votes": 9
+  "yes_votes": 10
  },
  {
   "no_votes": 0,
@@ -4426,9 +4426,9 @@
  {
   "no_votes": 22,
   "pkg": "com.miui.contentcatcher",
-  "total_votes": 34,
+  "total_votes": 35,
   "unknown_votes": 2,
-  "yes_votes": 10
+  "yes_votes": 11
  },
  {
   "no_votes": 8,
@@ -4965,9 +4965,9 @@
  {
   "no_votes": 48,
   "pkg": "com.mobiletools.systemhelper",
-  "total_votes": 588,
+  "total_votes": 589,
   "unknown_votes": 47,
-  "yes_votes": 493
+  "yes_votes": 494
  },
  {
   "no_votes": 0,
@@ -5721,8 +5721,8 @@
  {
   "no_votes": 1,
   "pkg": "com.oplus.appdetail",
-  "total_votes": 23,
-  "unknown_votes": 2,
+  "total_votes": 24,
+  "unknown_votes": 3,
   "yes_votes": 20
  },
  {
@@ -6533,8 +6533,8 @@
  {
   "no_votes": 0,
   "pkg": "com.oplus.travelengine",
-  "total_votes": 1,
-  "unknown_votes": 0,
+  "total_votes": 2,
+  "unknown_votes": 1,
   "yes_votes": 1
  },
  {
@@ -6841,9 +6841,9 @@
  {
   "no_votes": 0,
   "pkg": "com.qualcomm.qti.qms.service.trustzoneaccess",
-  "total_votes": 13,
+  "total_votes": 14,
   "unknown_votes": 4,
-  "yes_votes": 9
+  "yes_votes": 10
  },
  {
   "no_votes": 0,
@@ -7064,6 +7064,20 @@
  },
  {
   "no_votes": 0,
+  "pkg": "com.samsung.android.bixbyvision.framework",
+  "total_votes": 1,
+  "unknown_votes": 1,
+  "yes_votes": 0
+ },
+ {
+  "no_votes": 0,
+  "pkg": "com.samsung.android.brightnessbackupservice",
+  "total_votes": 1,
+  "unknown_votes": 1,
+  "yes_votes": 0
+ },
+ {
+  "no_votes": 0,
   "pkg": "com.samsung.android.da.daagent",
   "total_votes": 1,
   "unknown_votes": 0,
@@ -7175,6 +7189,13 @@
   "yes_votes": 2
  },
  {
+  "no_votes": 0,
+  "pkg": "com.samsung.chn.apps.devicemanagement",
+  "total_votes": 1,
+  "unknown_votes": 1,
+  "yes_votes": 0
+ },
+ {
   "no_votes": 2,
   "pkg": "com.samsung.gpuwatchapp",
   "total_votes": 2,
@@ -7247,9 +7268,9 @@
  {
   "no_votes": 4,
   "pkg": "com.sohu.inputmethod.sogou.xiaomi",
-  "total_votes": 74,
+  "total_votes": 75,
   "unknown_votes": 2,
-  "yes_votes": 68
+  "yes_votes": 69
  },
  {
   "no_votes": 3,
@@ -7842,9 +7863,9 @@
  {
   "no_votes": 0,
   "pkg": "com.vivo.safecenter",
-  "total_votes": 9,
+  "total_votes": 10,
   "unknown_votes": 0,
-  "yes_votes": 9
+  "yes_votes": 10
  },
  {
   "no_votes": 0,
@@ -8101,9 +8122,9 @@
  {
   "no_votes": 2,
   "pkg": "com.xiaomi.aiasst.service",
-  "total_votes": 38,
+  "total_votes": 39,
   "unknown_votes": 8,
-  "yes_votes": 28
+  "yes_votes": 29
  },
  {
   "no_votes": 0,
@@ -8122,9 +8143,9 @@
  {
   "no_votes": 5,
   "pkg": "com.xiaomi.aireco",
-  "total_votes": 71,
+  "total_votes": 72,
   "unknown_votes": 12,
-  "yes_votes": 54
+  "yes_votes": 55
  },
  {
   "no_votes": 14,
@@ -8290,9 +8311,9 @@
  {
   "no_votes": 11,
   "pkg": "com.xiaomi.market",
-  "total_votes": 55,
+  "total_votes": 56,
   "unknown_votes": 7,
-  "yes_votes": 37
+  "yes_votes": 38
  },
  {
   "no_votes": 15,
@@ -8472,8 +8493,8 @@
  {
   "no_votes": 1,
   "pkg": "com.xiaomi.ugd",
-  "total_votes": 8,
-  "unknown_votes": 3,
+  "total_votes": 9,
+  "unknown_votes": 4,
   "yes_votes": 4
  },
  {
