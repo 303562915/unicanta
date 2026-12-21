@@ -119,6 +119,9 @@ interface CantaPlatform {
     /** Opens the embedded TelemetryCleaner Android experience when this target supports it. */
     fun openTelemetryCleaner(): Boolean = false
 
+    /** Opens the embedded TelemetryCleaner Dhizuku setup guide when this target supports it. */
+    fun openTelemetryDhizukuGuide(): Boolean = false
+
     /**
      * True when F-Droid put this build in place. Every store re-signs what it ships, so an APK from
      * the GitHub release can never replace an F-Droid install (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`,

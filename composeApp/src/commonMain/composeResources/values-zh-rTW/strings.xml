@@ -249,6 +249,7 @@
     <string name="privilege_state_not_running">未執行</string>
     <string name="privilege_state_none">未檢測到</string>
     <string name="privilege_chooser_title">選擇許可權來源</string>
+    <string name="privilege_chooser_guide_dhizuku">Dhizuku 引導</string>
     <string name="privilege_chooser_root_title">root（Magisk / KernelSU / 自帶 su）</string>
     <string name="privilege_chooser_root_note">Magisk / KernelSU / 自帶 su</string>
     <string name="privilege_chooser_no_root">沒有 su，用不了 root。</string>
@@ -475,8 +476,8 @@
     <string name="onboarding_about_tile_chinese_title">中文優先</string>
     <string name="onboarding_about_tile_rescue_body">救磚訊號單獨計數，一鍵把刪掉的裝回來。</string>
     <string name="onboarding_about_tile_rescue_title">刪錯能救</string>
-    <string name="onboarding_about_tile_root_body">只用 Shizuku 授權，不刷機、不解鎖。</string>
-    <string name="onboarding_about_tile_root_title">免 root</string>
+    <string name="onboarding_about_tile_root_body">可使用裝置上現有的 root 授權，也支援 Stellar / Shizuku 和 Dhizuku；不需要 root 也能使用。</string>
+    <string name="onboarding_about_tile_root_title">三種權限通道</string>
     <string name="onboarding_about_tile_rules_body">品牌 / 機型 / ROM 各有規則，配上社群資料。</string>
     <string name="onboarding_about_tile_rules_title">按機型判斷</string>
     <string name="onboarding_about_title">我們做了什麼</string>
@@ -515,11 +516,14 @@
     <string name="quota_notice_text">社群服務暫時不可用：本月出口流量已用盡，社群功能暫停，預計 17 號流量重置後恢復。應用列表、解除安裝／停用和更新不受影響。</string>
     <string name="quota_notice_dismiss">知道了</string>
     <string name="quota_notice_hide_today">今天不再顯示</string>
-    <string name="onboarding_privilege_title">最後一步：拿到許可權</string>
-    <string name="onboarding_privilege_subtitle">解除安裝系統應用需要一個特權執行時。兩個都行，我們推薦 Stellar。</string>
+    <string name="onboarding_privilege_title">最後一步：取得權限</string>
+    <string name="onboarding_setup_runtime_title">Stellar / Shizuku / root</string>
+    <string name="onboarding_setup_runtime_body">完整 shell 權限可用 Stellar / Shizuku 或 root；Dhizuku 也支援凍結和解除安裝，恢復應用程式需要 Shizuku 或 root。</string>
+    <string name="onboarding_setup_dhizuku_body">透過裝置擁有者權限管理系統應用，支援凍結和解除安裝；恢復應用程式請用 Shizuku 或 root。</string>
+    <string name="onboarding_privilege_subtitle">支援 Stellar / Shizuku、Dhizuku 和 root 三種通道。Dhizuku 可凍結和解除安裝，恢復應用程式需要 Shizuku 或 root。</string>
     <string name="onboarding_privilege_state_active">已拿到許可權，這臺手機可以用了。</string>
     <string name="onboarding_privilege_state_root_active">正在透過 root 工作，這臺手機可以用了。</string>
-    <string name="onboarding_privilege_state_root_pending">有 root，只差你允許 UniCanta 一次。</string>
+    <string name="onboarding_privilege_state_root_pending">偵測到 root；請在超級使用者管理器中允許 UniCanta。</string>
     <string name="onboarding_privilege_state_not_authorized">服務在跑，去裡面允許 UniCanta。</string>
     <string name="onboarding_privilege_state_not_running">已安裝，服務還沒啟動。</string>
     <string name="onboarding_privilege_state_not_available">還沒檢測到特權執行時。</string>
@@ -534,7 +538,7 @@
     <string name="onboarding_privilege_step_install">1 · 安裝 Stellar（或 Shizuku）</string>
     <string name="onboarding_privilege_step_start">2 · 啟動服務（無線除錯或 Root）</string>
     <string name="onboarding_privilege_step_grant">3 · 在那個應用裡允許 UniCanta</string>
-    <string name="onboarding_privilege_note">兩個都沒有也能進，但只能看應用列表，解除安裝按鈕不可用。</string>
+    <string name="onboarding_privilege_note">支援 Stellar / Shizuku、Dhizuku 和 root。Dhizuku 可凍結和解除安裝，恢復應用程式需要 Shizuku 或 root。</string>
     <string name="onboarding_badges_title">認識這些標記</string>
     <string name="onboarding_change_later">之後隨時可以在設定裡改。</string>
     <string name="onboarding_change_title">你的選擇</string>

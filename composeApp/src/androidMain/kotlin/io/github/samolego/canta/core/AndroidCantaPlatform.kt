@@ -1275,6 +1275,17 @@ class AndroidCantaPlatform(
         true
     }.getOrDefault(false)
 
+    /** Opens the embedded app directly on the Dhizuku setup guide. */
+    override fun openTelemetryDhizukuGuide(): Boolean = runCatching {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            showMessage("遥测清理需要 Android 10 或更高版本")
+            false
+        } else {
+            TelemetryCleanerLauncher.openDhizukuGuide(context)
+            true
+        }
+    }.onFailure { showMessage("打开 Dhizuku 引导失败：${it.message ?: "未知错误"}") }.getOrDefault(false)
+
     /** Launches the imported upstream app as a full-screen UniCanta destination. */
     override fun openTelemetryCleaner(): Boolean = runCatching {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {

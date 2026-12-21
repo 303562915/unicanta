@@ -37,6 +37,7 @@ import io.github.samolego.canta.generated.resources.onboarding_privilege_grant
 import io.github.samolego.canta.generated.resources.privilege_chooser_current
 import io.github.samolego.canta.generated.resources.privilege_chooser_dhizuku_note
 import io.github.samolego.canta.generated.resources.privilege_chooser_download
+import io.github.samolego.canta.generated.resources.privilege_chooser_guide_dhizuku
 import io.github.samolego.canta.generated.resources.privilege_chooser_no_root
 import io.github.samolego.canta.generated.resources.privilege_chooser_open_dhizuku
 import io.github.samolego.canta.generated.resources.privilege_chooser_open_manager
@@ -87,6 +88,7 @@ fun PrivilegeChooserDialog(
     onDownload: (PrivilegeKind) -> Unit,
     onRefresh: () -> Unit,
     onSwitch: (PrivilegeKind) -> Unit,
+    onOpenDhizukuGuide: () -> Unit,
 ) {
     CantaDialog(
         onDismissRequest = onDismiss,
@@ -100,6 +102,14 @@ fun PrivilegeChooserDialog(
         },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TextButton(onClick = onOpenDhizukuGuide) {
+                    Text(stringResource(Res.string.privilege_chooser_guide_dhizuku))
+                }
+            }
             choices
                 .filter { it.kind != PrivilegeKind.NONE }
                 .forEach { choice ->

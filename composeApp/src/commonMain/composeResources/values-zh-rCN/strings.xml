@@ -282,6 +282,7 @@
     <string name="privilege_state_not_running">未运行</string>
     <string name="privilege_state_none">未检测到</string>
     <string name="privilege_chooser_title">选择权限来源</string>
+    <string name="privilege_chooser_guide_dhizuku">Dhizuku 引导</string>
     <string name="privilege_chooser_root_title">root（Magisk / KernelSU / 自带 su）</string>
     <string name="privilege_chooser_root_note">Magisk / KernelSU / 自带 su</string>
     <string name="privilege_chooser_no_root">没有 su，用不了 root。</string>
@@ -516,8 +517,8 @@
     <string name="onboarding_about_tile_chinese_title">中文优先</string>
     <string name="onboarding_about_tile_rescue_body">救砖信号单独计数，一键把删掉的装回来。</string>
     <string name="onboarding_about_tile_rescue_title">删错能救</string>
-    <string name="onboarding_about_tile_root_body">只用 Shizuku 授权，不刷机、不解锁。</string>
-    <string name="onboarding_about_tile_root_title">免 root</string>
+    <string name="onboarding_about_tile_root_body">可使用设备已有的 root 授权，也支持 Stellar / Shizuku 和 Dhizuku；不需要 root 才能使用。</string>
+    <string name="onboarding_about_tile_root_title">三种权限通道</string>
     <string name="onboarding_about_tile_rules_body">品牌 / 机型 / ROM 各有规则，配上社区数据。</string>
     <string name="onboarding_about_tile_rules_title">按机型判断</string>
     <string name="onboarding_about_title">我们做了什么</string>
@@ -554,12 +555,12 @@
     <string name="onboarding_setup_legend_ok">已满足</string>
     <string name="onboarding_setup_legend_missing">还缺</string>
     <string name="onboarding_setup_legend_info">说明</string>
-    <string name="onboarding_setup_runtime_title">Stellar / Shizuku</string>
-    <string name="onboarding_setup_runtime_body">同一套 API，二选一就够；已经在用哪个就继续用它。</string>
+    <string name="onboarding_setup_runtime_title">Stellar / Shizuku / root</string>
+    <string name="onboarding_setup_runtime_body">完整 shell 权限可用 Stellar / Shizuku 或 root；Dhizuku 也支持冻结和卸载，恢复应用需切到 Shizuku 或 root。</string>
     <string name="onboarding_setup_download_stellar">下载 Stellar</string>
     <string name="onboarding_setup_download_shizuku">下载 Shizuku</string>
     <string name="onboarding_setup_dhizuku_title">Dhizuku</string>
-    <string name="onboarding_setup_dhizuku_body">走设备所有者：能冻结，也能卸载；要把应用装回来，还得靠 Stellar 或 Shizuku。</string>
+    <string name="onboarding_setup_dhizuku_body">通过设备所有者权限管理系统应用，支持冻结和卸载；恢复应用请用 Shizuku 或 root。</string>
     <string name="onboarding_setup_download">下载安装包</string>
     <string name="onboarding_setup_installed">已安装</string>
     <string name="onboarding_setup_vpn_hint">连不上 Cloudflare：请检查当前网络，然后点「重新检测」。</string>
@@ -581,10 +582,10 @@
     <string name="quota_notice_dismiss">知道了</string>
     <string name="quota_notice_hide_today">今天不再显示</string>
     <string name="onboarding_privilege_title">最后一步：拿到权限</string>
-    <string name="onboarding_privilege_subtitle">卸载系统应用需要一个特权运行时。两个都行，我们推荐 Stellar。</string>
+    <string name="onboarding_privilege_subtitle">支持 Stellar / Shizuku、Dhizuku 和 root 三种通道。Dhizuku 可冻结和卸载，恢复应用需要 Shizuku 或 root。</string>
     <string name="onboarding_privilege_state_active">已拿到权限，这台手机可以用了。</string>
     <string name="onboarding_privilege_state_root_active">正在通过 root 工作，这台手机可以用了。</string>
-    <string name="onboarding_privilege_state_root_pending">有 root，只差你允许 UniCanta 一次。</string>
+    <string name="onboarding_privilege_state_root_pending">检测到 root；请在超级用户管理器中允许 UniCanta。</string>
     <string name="onboarding_privilege_state_not_authorized">服务在跑，去里面允许 UniCanta。</string>
     <string name="onboarding_privilege_state_not_running">已安装，服务还没启动。</string>
     <string name="onboarding_privilege_state_not_available">还没检测到特权运行时。</string>
@@ -599,7 +600,7 @@
     <string name="onboarding_privilege_step_install">1 · 安装 Stellar（或 Shizuku）</string>
     <string name="onboarding_privilege_step_start">2 · 启动服务（无线调试或 Root）</string>
     <string name="onboarding_privilege_step_grant">3 · 在那个应用里允许 UniCanta</string>
-    <string name="onboarding_privilege_note">两个都没有也能进，但只能看应用列表，卸载按钮不可用。</string>
+    <string name="onboarding_privilege_note">支持 Stellar / Shizuku、Dhizuku 和 root。Dhizuku 可冻结和卸载，恢复应用需 Shizuku 或 root。</string>
     <string name="onboarding_badges_title">认识这些标记</string>
     <string name="onboarding_change_later">之后随时可以在设置里改。</string>
     <string name="onboarding_change_title">你的选择</string>

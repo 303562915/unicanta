@@ -2739,6 +2739,12 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                                 appListViewModel.loadApps()
                             }
                         },
+                        onOpenDhizukuGuide = {
+                            showPrivilegeChooser = false
+                            if (!platform.openTelemetryDhizukuGuide()) {
+                                platform.openUrl("https://github.com/iamr0s/Dhizuku/discussions/16")
+                            }
+                        },
                     )
                 }
                 LaunchedEffect(handler.privilegeKind) {

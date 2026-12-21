@@ -243,8 +243,8 @@
     <string name="onboarding_about_tile_chinese_title">Chinese first</string>
     <string name="onboarding_about_tile_rescue_body">Rescues are scored separately, and one tap reinstalls what you removed.</string>
     <string name="onboarding_about_tile_rescue_title">Recoverable</string>
-    <string name="onboarding_about_tile_root_body">Only a Shizuku grant: no flashing, no bootloader unlock.</string>
-    <string name="onboarding_about_tile_root_title">No root</string>
+    <string name="onboarding_about_tile_root_body">Works through an existing root grant, or via Stellar / Shizuku or Dhizuku — no root is required.</string>
+    <string name="onboarding_about_tile_root_title">Three privilege routes</string>
     <string name="onboarding_about_tile_rules_body">Rules per brand / model / ROM, backed by community reports.</string>
     <string name="onboarding_about_tile_rules_title">Per-device rules</string>
     <string name="onboarding_about_title">What we built</string>
@@ -281,12 +281,12 @@
     <string name="onboarding_setup_legend_ok">Ready</string>
     <string name="onboarding_setup_legend_missing">Missing</string>
     <string name="onboarding_setup_legend_info">Info</string>
-    <string name="onboarding_setup_runtime_title">Stellar / Shizuku</string>
-    <string name="onboarding_setup_runtime_body">Same API — either one is enough; keep using whichever you already run.</string>
+    <string name="onboarding_setup_runtime_title">Stellar / Shizuku / root</string>
+    <string name="onboarding_setup_runtime_body">Full-shell access uses Stellar / Shizuku or root. Dhizuku also supports freeze and uninstall; restore with Shizuku or root.</string>
     <string name="onboarding_setup_download_stellar">Download Stellar</string>
     <string name="onboarding_setup_download_shizuku">Download Shizuku</string>
     <string name="onboarding_setup_dhizuku_title">Dhizuku</string>
-    <string name="onboarding_setup_dhizuku_body">Runs on the DeviceOwner role: it can freeze and remove; putting an app back needs Stellar or Shizuku.</string>
+    <string name="onboarding_setup_dhizuku_body">Uses the Device Owner role for system apps. It can freeze and uninstall; restore using Shizuku or root.</string>
     <string name="onboarding_setup_download">Download APK</string>
     <string name="onboarding_setup_installed">Installed</string>
     <string name="onboarding_setup_vpn_hint">Could not reach Cloudflare; check your network connection, then tap Check again.</string>
@@ -308,10 +308,10 @@
     <string name="quota_notice_dismiss">Got it</string>
     <string name="quota_notice_hide_today">Hide for today</string>
     <string name="onboarding_privilege_title">Last step: the privilege</string>
-    <string name="onboarding_privilege_subtitle">Removing system apps needs one privileged runtime. Either one works; we recommend Stellar.</string>
+    <string name="onboarding_privilege_subtitle">Choose a privilege route: Stellar / Shizuku, Dhizuku, or root. Dhizuku handles freeze and uninstall; restoring an app needs Shizuku or root.</string>
     <string name="onboarding_privilege_state_active">Privilege granted — this phone is ready.</string>
     <string name="onboarding_privilege_state_root_active">Working through root — this phone is ready.</string>
-    <string name="onboarding_privilege_state_root_pending">Root is there; allow UniCanta when it asks.</string>
+    <string name="onboarding_privilege_state_root_pending">Root is available; grant UniCanta access in your superuser manager.</string>
     <string name="onboarding_privilege_state_not_authorized">Service is running. Allow UniCanta in it.</string>
     <string name="onboarding_privilege_state_not_running">Installed, service not started.</string>
     <string name="onboarding_privilege_state_not_available">No privileged runtime detected yet.</string>
@@ -326,7 +326,7 @@
     <string name="onboarding_privilege_step_install">1 · Install Stellar (or Shizuku)</string>
     <string name="onboarding_privilege_step_start">2 · Start its service (wireless debugging or root)</string>
     <string name="onboarding_privilege_step_grant">3 · Allow UniCanta in the app</string>
-    <string name="onboarding_privilege_note">Without either one, only the app list works; removing anything is disabled.</string>
+    <string name="onboarding_privilege_note">Stellar / Shizuku, Dhizuku, and root are supported. Dhizuku can freeze and uninstall; restoring needs Shizuku or root.</string>
     <string name="onboarding_badges_title">Your badges</string>
     <string name="onboarding_change_title">Your choice</string>
     <string name="community_title">Community</string>
@@ -502,6 +502,7 @@
     <string name="privilege_state_not_running">Not running</string>
     <string name="privilege_state_none">Not detected</string>
     <string name="privilege_chooser_title">Choose the privilege source</string>
+    <string name="privilege_chooser_guide_dhizuku">Dhizuku setup guide</string>
     <string name="privilege_chooser_root_title">root (Magisk / KernelSU / built-in su)</string>
     <string name="privilege_chooser_root_note">Magisk / KernelSU / built-in su</string>
     <string name="privilege_chooser_no_root">No su here, so root is not an option.</string>

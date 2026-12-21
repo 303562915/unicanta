@@ -20,6 +20,8 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -48,6 +50,7 @@ import com.eynnzerr.telemetrycleaner.ui.settings.AccessGuideScreen
 import com.eynnzerr.telemetrycleaner.ui.settings.ReleaseCheckDialog
 import com.eynnzerr.telemetrycleaner.ui.settings.SettingsScreen
 import com.eynnzerr.telemetrycleaner.ui.theme.TelemetryCleanerTheme
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.koin.android.ext.android.inject
@@ -90,6 +93,7 @@ private fun AnimatedContentTransitionScope<*>.pageSlide(
 
 /** Hosts the navigation display and bridges Android platform capabilities (permissions, service, intents). */
 class MainActivity : ComponentActivity() {
+    private val initialDhizukuGuide = MutableStateFlow(false)
     private val cleanerViewModel: CleanerViewModel by viewModel()
     private val directoryViewModel: PackageDirectoryViewModel by viewModel()
     private val settingsViewModel: SettingsViewModel by viewModel()
@@ -107,6 +111,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        initialDhizukuGuide.value = intent.getBooleanExtra(TelemetryCleanerLauncher.EXTRA_OPEN_DHIZUKU_GUIDE, false)
+        intent.removeExtra(TelemetryCleanerLauncher.EXTRA_OPEN_DHIZUKU_GUIDE)
         observeViewModelEvents()
         enableEdgeToEdge()
         setContent {
@@ -116,7 +122,21 @@ class MainActivity : ComponentActivity() {
             val historyState = historyViewModel.history.collectAsStateWithLifecycle()
 
             TelemetryCleanerTheme(palette = settingsState.value.themePalette) {
+                val openDhizukuGuide by initialDhizukuGuide.collectAsStateWithLifecycle()
                 val backStack = rememberNavBackStack(Destination.Cleaner)
+                LaunchedEffect(openDhizukuGuide) {
+                    if (openDhizukuGuide) {
+                        when (backStack.lastOrNull()) {
+                            Destination.Guide(dhizuku = true) -> Unit
+                            Destination.Settings -> backStack.add(Destination.Guide(dhizuku = true))
+                            else -> {
+                                backStack.add(Destination.Settings)
+                                backStack.add(Destination.Guide(dhizuku = true))
+                            }
+                        }
+                        initialDhizukuGuide.value = false
+                    }
+                }
                 val goBack: () -> Unit = {
                     if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
                 }
@@ -252,6 +272,14 @@ class MainActivity : ComponentActivity() {
                     },
                 )
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.getBooleanExtra(TelemetryCleanerLauncher.EXTRA_OPEN_DHIZUKU_GUIDE, false)) {
+            intent.removeExtra(TelemetryCleanerLauncher.EXTRA_OPEN_DHIZUKU_GUIDE)
+            initialDhizukuGuide.value = true
         }
     }
 
