@@ -224,7 +224,7 @@ describe("public snapshot read routes", () => {
     const db = new FakeD1();
     const response = await request(`${path}?limit=2`, "GET", db);
     expect(response.status).toBe(200);
-    if (path === "/api/v1/sponsor-entries") {
+    if (path === "/api/v1/sponsor-entries" || path === "/api/v1/airport-entries") {
       expect(response.headers.get("Cache-Control")).toBe("no-store");
     } else {
       expect(response.headers.get("Cache-Control")).toContain("max-age=60");
