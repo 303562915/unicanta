@@ -1,6 +1,6 @@
 {
-  "version": 21,
-  "updated": "2026-12-19",
+  "version": 22,
+  "updated": "2026-12-21",
   "apps": [
     {
       "id": "via",
@@ -34,7 +34,7 @@
       "readmeSummary": "星野Scene 是一款专业的安卓性能调度工具，深度适配 高通骁龙 与 联发科天玑 处理器。提供 CPU/GPU 调频、温控管理、帧率监控 等核心功能，让性能尽在掌控。",
       "homepage": "https://github.com/xingyeovo/HoshinoScene-oss",
       "language": "Java",
-      "stars": 5,
+      "stars": 6,
       "repoUpdatedAt": "2026-11-12"
     },
     {
@@ -51,7 +51,7 @@
       "summary": "把 adb / root 的权限借给普通应用。装上并授权之后，Canta、Hail、App Manager 这类工具才有活干。",
       "readmeSummary": "When developing apps that requires root, the most common method is to run some commands in the su shell. For example, there is an app that uses the pm enable/disable command to enable/disable components. This method has very big disadvantages: Shizuku uses a completely different way. See detailed description below.",
       "language": "Kotlin",
-      "stars": 37175,
+      "stars": 37407,
       "repoUpdatedAt": "2025-06-18"
     },
     {
@@ -68,7 +68,7 @@
       "summary": "基于 Shizuku 深度定制的特权 API 框架，增强权限管理与服务启动能力，并兼容 Shizuku API。",
       "readmeSummary": "一个基于 Shizuku 的深度定制分支，让应用通过 ADB 或 Root 权限使用系统级 API\n• rish - 移除 Shizuku 内置的 root shell 工具\n• Sui - 移除了 API 对 Zygisk-Sui 的支持\n• 跟随启动机制 - 应用可跟随 Stellar 服务自动启动\n• 细分权限系统 - 支持多种权限类型的精细化管理\n• 权限回调增强 - 支持一次性授权感知\n• 降权激活 - Root 启动后可降权到 Shell 用户运行，提高安全性",
       "language": "Kotlin",
-      "stars": 2267,
+      "stars": 2292,
       "repoUpdatedAt": "2026-12-10"
     },
     {
@@ -85,8 +85,8 @@
       "summary": "把「设备所有者」（Device Owner）的权限分给普通应用，作用接近 Shizuku，但不需要 root，也不用每次开机重连 ADB：设成设备所有者后就一直有效。",
       "readmeSummary": "A tool for sharing DeviceOwner permissions with other applications. For instructions on how to activate DeviceOwner for Dhizuku, head over to the Github Discussions page to see a detailed guide. App developers who wish to use Dhizuku can utilize the Dhizuku API in order to access DeviceOwner permissions.",
       "language": "Kotlin",
-      "stars": 5179,
-      "repoUpdatedAt": "2026-12-16"
+      "stars": 5222,
+      "repoUpdatedAt": "2026-12-21"
     },
     {
       "id": "canta",
@@ -103,7 +103,7 @@
       "readmeSummary": "Uninstall any\\* app without root! Powered by Shizuku (Android 16 fork).",
       "homepage": "https://samolego.github.io/Canta/",
       "language": "Kotlin",
-      "stars": 8655,
+      "stars": 8708,
       "topics": [
         "android",
         "app-manager",
@@ -131,7 +131,7 @@
       "summary": "冻结 / 挂起 / 隐藏应用，比直接卸载温和得多：后台不再常驻，随时解冻，数据都还在。",
       "readmeSummary": "Hail is a free-as-in-freedom software to freeze Android apps. GitHub Releases",
       "language": "Kotlin",
-      "stars": 7815,
+      "stars": 7848,
       "topics": [
         "android",
         "android-application",
@@ -141,7 +141,7 @@
         "root",
         "shizuku"
       ],
-      "repoUpdatedAt": "2026-12-17"
+      "repoUpdatedAt": "2026-12-19"
     },
     {
       "id": "app-manager",
@@ -158,7 +158,7 @@
       "readmeSummary": "Help translate the app strings and the docs at Hosted Weblate. As of September 2024, App Manager is not accepting any financial support until further notice. But you may still be able to send gifts (e.g., gift cards, subscriptions, food and drink, flowers, or even cash). Please contact the maintainer at muntashirakon [at] riseup [dot] net for further assistance.\n• Fully reproducible, copylefted libre software (GPLv3+)\n• Material 3 with dynamic colours\n• Display as much information as possible in the main page\n• List activities, broadcast receivers, services, providers, app ops, permissions, signature…\n• Launch activities and services\n• Create shortcuts of activities",
       "homepage": "http://muntashir.dev/AppManager/",
       "language": "Java",
-      "stars": 9999,
+      "stars": 10027,
       "topics": [
         "adb",
         "android",
@@ -190,7 +190,7 @@
       "readmeSummary": "The full user guide, installation instructions, advanced options, system integration notes, and FAQ are maintained on the documentation site. Limited support means InstallerX may work, but some features can be unavailable or behave differently because of Android framework, OEM, or authorizer limitations. GitHub Packages requires authentication even for public packages.\n• Package formats: APK, APKS, APKM, XAPK, APK files inside ZIP archives, and batch APK insta…\n• Dialog batch selection: clearing a single-version package row clears its files;\n• Install flows: dialog installation, background notification installation, automatic instal…\n• Authorizers:\n• Root: can perform all privileged operati…",
       "homepage": "https://wxxsfxyzm.github.io/InstallerX-Revived-Website",
       "language": "Kotlin",
-      "stars": 8093,
+      "stars": 8136,
       "topics": [
         "android",
         "apk",
@@ -201,7 +201,7 @@
         "miuix",
         "root"
       ],
-      "repoUpdatedAt": "2026-12-19"
+      "repoUpdatedAt": "2026-12-21"
     },
     {
       "id": "obtainium",
@@ -219,7 +219,7 @@
       "readmeSummary": "Get Android app updates straight from the source. Obtainium allows you to install and update apps directly from their releases pages, and receive notifications when new releases are made available.",
       "homepage": "https://obtainium.imranr.dev",
       "language": "Dart",
-      "stars": 22802,
+      "stars": 22893,
       "topics": [
         "android",
         "apk",
@@ -247,7 +247,7 @@
       "readmeSummary": "Currently source code exists in both GitHub and Codeberg, although GitHub is just a mirror for the Codeberg repo now. Releases will only be created on GitHub until the migration finishes. When is migration considered finished?",
       "homepage": "https://droidify.app/",
       "language": "Kotlin",
-      "stars": 7935,
+      "stars": 7941,
       "topics": [
         "android",
         "android-application",
@@ -273,7 +273,7 @@
       "readmeSummary": "Aurora Store enables you to search and download apps from the official Google Play store. You can check app descriptions, screenshots, updates, reviews, and download the APK directly from Google Play to your device. To use Aurora Store, log in using Google Play account, when you first open and configure Aurora Store. Unlike a traditional app store, Aurora Store does not own, license or distribute any apps.\n• FOSS: Has GPLv3 licence\n• Beautiful design: Built upon latest Material 3 guidelines\n• Account login: You can login with either personal or an anonymous account\n• Device & Locale spoofing: Change your device and/or locale to access geo locked apps\n• Exodus Privacy integration: Instantly…",
       "homepage": "https://auroraoss.com/",
       "language": "Kotlin",
-      "stars": 113,
+      "stars": 115,
       "repoUpdatedAt": "2026-12-17"
     },
     {
@@ -316,7 +316,7 @@
       "summary": "多源的应用商店：F-Droid、IzzyOnDroid 这些源放在同一个界面里，搜索、安装、看更新都不用再装一堆客户端。",
       "readmeSummary": "基于 Kotlin Multiplatform 的现代化跨平台应用商店，支持 Android 与 Desktop (JVM)。采用 COUI（ColorOS 17 设计风格），结合实时材质模糊与流畅物理动效，聚合多家主流应用源。\n• 多源聚合与自由定制：聚合 13 个应用源（含酷安 CoolApk），支持独立为「搜索来源」、「更新来源」、「今日来源」以及「分区来源」指定不同的商店源，各取所长。\n• 游戏 / 应用分区浏览：支持小米官方细分类、TapTap 榜单（热门 / 新品 / 热卖）、华为应用榜与游戏榜、OPPO 服务端动态分类、酷安应用/游戏榜，支持下拉刷新。\n• COUI 17 视觉体系与主题自定义：全面采用 COUI 2.1.0（ColorOS 17 设计语言）组件规范，支持实时材质模糊、莫奈取色（自定义主色 / 调色盘风格 / Mate…\n• 纯客户端增量更新：内置多套差分算法还原引擎，可用时下载补丁包并于本地合成为完整 APK，节省 70%~90% 流量。\n• 全场景安装器支持：支持系统标准 PackageInstaller、Shizuku 免 Root 静默安装、Root 极速静默安装及第三方安装器交接；内置 Shizuku / Roo…\n• 已安装应用管理：支持在本地已安装应用列表中按应用名 / 包名搜索、切换显示系统应用，直达对应来源详情页或一键启动、复制包名与卸载。",
       "language": "Kotlin",
-      "stars": 981,
+      "stars": 1002,
       "repoUpdatedAt": "2026-12-13"
     },
     {
@@ -334,7 +334,7 @@
       "readmeSummary": "Aegis Authenticator is a free, secure and open source 2FA app for Android. It aims to provide a secure authenticator for your online services, while also including some features missing in existing authenticator apps, like proper encryption and backups. Aegis supports HOTP and TOTP, making it compatible with thousands of services.\n• Free and open source\n• Secure\n• The vault is encrypted (AES-256-GCM), and can be unlocked with:\n• Password (scrypt)\n• Biometrics (Android Keystore)\n• Screen capture prevention",
       "homepage": "https://getaegis.app",
       "language": "Java",
-      "stars": 13868,
+      "stars": 13883,
       "topics": [
         "2fa",
         "android",
@@ -362,7 +362,7 @@
       "readmeSummary": "Architecture, code style, and troubleshooting guides live in the docs/ folder.",
       "homepage": "https://bitwarden.com",
       "language": "Kotlin",
-      "stars": 9813,
+      "stars": 9823,
       "topics": [
         "android",
         "bitwarden",
@@ -370,7 +370,7 @@
         "jetpack",
         "kotlin"
       ],
-      "repoUpdatedAt": "2026-12-19"
+      "repoUpdatedAt": "2026-12-21"
     },
     {
       "id": "signal",
@@ -387,7 +387,7 @@
       "readmeSummary": "Signal is a simple, powerful, and secure messenger that uses your phone's data connection (WiFi/4G/5G) to communicate securely. Millions of people use Signal every day for free and instantaneous communication anywhere in the world. Send and receive high-fidelity messages, participate in HD voice/video calls, and explore a growing set of new features that help you stay connected.",
       "homepage": "https://signal.org",
       "language": "Kotlin",
-      "stars": 29823,
+      "stars": 29837,
       "repoUpdatedAt": "2026-12-18"
     },
     {
@@ -405,7 +405,7 @@
       "readmeSummary": "AdAway is an open source ad blocker for Android using the hosts file and local vpn. For more information visit https://adaway.org",
       "homepage": "https://adaway.org",
       "language": "C",
-      "stars": 9758,
+      "stars": 9761,
       "topics": [
         "ad-blocker",
         "android",
@@ -429,7 +429,7 @@
       "summary": "国产系统自带遥测模块的克星：按机型列出 SystemHelper、RegService、小米统计这类采集组件，用 Shizuku 或 root 直接卸掉，卸不动还能退一步冻结，数据也不用整套清空。",
       "readmeSummary": "TelemetryCleaner 可以检测国行 Android 固件预置的运营商组件，查看各空间的安装状态和权限，并管理卸载与恢复。下载： GitHub Releases 您可通过不限于以下方式参与贡献，欢迎 PR：",
       "language": "Kotlin",
-      "stars": 10582,
+      "stars": 10915,
       "repoUpdatedAt": "2026-12-16"
     },
     {
@@ -447,7 +447,7 @@
       "readmeSummary": "An open source Material Design file manager, for Android 5.0+. Help translation on Transifex (Search Android & GNOME translations, Microsoft language resources, MIME type translations)\n• Open source: Lightweight, clean and secure.\n• Material Design: Follows Material Design guidelines, with attention into details.\n• Breadcrumbs: Navigate in the filesystem with ease.\n• Root support: View and manage files with root access.\n• Archive support: View, extract and create common compressed files.\n• NAS support: View and manage files on FTP, SFTP, SMB and WebDAV servers.",
       "homepage": "https://play.google.com/store/apps/details?id=me.zhanghai.android.files",
       "language": "Kotlin",
-      "stars": 9818,
+      "stars": 9839,
       "topics": [
         "android",
         "android-application",
@@ -470,10 +470,10 @@
       "url": "https://github.com/localsend/localsend",
       "icon": "files/recommend_icons/localsend.png",
       "summary": "同一个 Wi-Fi 下的设备互传文件，不经过服务器，手机和电脑都能装。",
-      "readmeSummary": "LocalSend is a free, open-source app that allows you to securely share files and messages with nearby devices over your local network without needing an internet connection.",
+      "readmeSummary": "Screenshots Download It is recommended to download the app either from an app store or from a package manager because the app does not have an auto-update. Windows macOS Linux Android iOS Fire OS Winget App Store Flathub Play Store App Store Amazon Scoop Homebrew Nixpkgs F-Droid Chocolatey DMG Installer Snap APK EXE Installer AUR Portable ZIP TAR DEB AppImage Read more about distribution channels .",
       "homepage": "https://localsend.org",
       "language": "Dart",
-      "stars": 104840,
+      "stars": 105255,
       "topics": [
         "dart",
         "file-sharing",
@@ -496,11 +496,11 @@
       "summary": "设备之间点对点同步文件夹，没有云端：这边改完那边自动对齐，断网也能续传。",
       "readmeSummary": "A wrapper of Syncthing for Android. Head to the \"releases\" section or F-Droid for builds. Please seek help on the forum and/or social media apps first before creating issues on the tracker.",
       "language": "Java",
-      "stars": 3663,
+      "stars": 3681,
       "topics": [
         "file-synchronization"
       ],
-      "repoUpdatedAt": "2026-12-17"
+      "repoUpdatedAt": "2026-12-20"
     },
     {
       "id": "seal",
@@ -516,7 +516,7 @@
       "summary": "基于 yt-dlp 的音视频下载器，贴个链接就能存到本地，支持只下音频和批量任务。",
       "readmeSummary": "Join our Telegram Channel or Matrix Space for discussion, announcements, and releases! Seal is a simple GUI of yt-dlp, based on youtubedl-android Some of the UI designs and codes are borrowed from Read You and Music You\n• Download videos and audio files from video platforms supported by yt-dlp (formerly youtube…\n• Embed metadata and video thumbnail into extracted audio files supported by mutagen.\n• Download all videos in the playlist with one click.\n• Use embedded aria2c as external downloader for all your downloads.\n• Embed subtitles into the downloaded videos.\n• Execute custom yt-dlp commands with templates.",
       "language": "Kotlin",
-      "stars": 31761,
+      "stars": 31837,
       "topics": [
         "android",
         "f-droid",
@@ -543,7 +543,7 @@
       "summary": "批量改图的工具箱：裁切、压缩、滤镜、去背景、OCR、加水印，一个应用全包。",
       "readmeSummary": "ImageToolbox is a versatile image editing tool designed for efficient photo manipulation. It allows users to crop, apply filters, edit EXIF data, erase backgrounds, and even enhance images with AI. Ideal for both photographers and developers, the tool offers a simple interface with powerful capabilities. Check out Image Toolbox Wiki for FAQ and useful info\n• Batch processing\n• Applying filter chains (600+ various filters)\n• [x] Saturation\n• [x] Contrast\n• [x] Brightness\n• [x] Exposure",
       "language": "Kotlin",
-      "stars": 16145,
+      "stars": 16180,
       "topics": [
         "ai",
         "android",
@@ -554,7 +554,7 @@
         "f-droid",
         "filter-image"
       ],
-      "repoUpdatedAt": "2026-12-19"
+      "repoUpdatedAt": "2026-12-21"
     },
     {
       "id": "newpipe",
@@ -571,7 +571,7 @@
       "readmeSummary": "NewPipe A libre lightweight streaming front-end for Android.\n• Watch videos at resolutions up to 4K\n• Listen to audio in the background, only loading the audio stream to save data\n• Popup mode (floating player, aka Picture-in-Picture)\n• Watch live streams\n• Search videos and audios (on YouTube, you can specify the content language as well)\n• Enqueue videos (and optionally save them as local playlists)",
       "homepage": "https://newpipe.net",
       "language": "Java",
-      "stars": 41495,
+      "stars": 41537,
       "topics": [
         "4k",
         "android",
@@ -582,7 +582,7 @@
         "soundcloud",
         "translation"
       ],
-      "repoUpdatedAt": "2026-12-17"
+      "repoUpdatedAt": "2026-12-19"
     },
     {
       "id": "libretube",
@@ -599,7 +599,7 @@
       "readmeSummary": "Readme Design and Banners by XelXen Readme Screenshots by ARBoyGo Readme Emoji is from openmoji Default App Icon by XelXen Boosted Bird by Margot Albert-Heuzey YouTube has an extremely invasive privacy policy which relies on using user data in unethical ways. They store a lot of your personal data - ranging from ideas, music taste, content, political opinions, and much more than you think.",
       "homepage": "https://libretube.dev",
       "language": "Kotlin",
-      "stars": 13207,
+      "stars": 13221,
       "topics": [
         "android",
         "kotlin",
@@ -625,7 +625,7 @@
       "summary": "Tachiyomi 的续作，漫画阅读器：源可以扩展，本地和在线都能看，书架能备份。",
       "readmeSummary": "Thank you to all the people who have contributed!\n• Local reading of content.\n• A configurable reader with multiple viewers, reading directions and other settings.\n• Tracker support: MangaBaka, MyAnimeList, AniList, Kitsu, MangaUpdates, Shikimori, Bangumi,…\n• Categories to organize your library.\n• Light and dark themes.\n• Schedule updating your library for new chapters.",
       "language": "Kotlin",
-      "stars": 26326,
+      "stars": 26392,
       "topics": [
         "android",
         "kotlin",
@@ -636,7 +636,7 @@
         "mangareader",
         "tachiyomi"
       ],
-      "repoUpdatedAt": "2026-12-17"
+      "repoUpdatedAt": "2026-12-21"
     },
     {
       "id": "readyou",
@@ -652,7 +652,7 @@
       "summary": "Material You 风格的 RSS 阅读器，能连 FreshRSS 这类服务端，订阅离线也能读。",
       "readmeSummary": "Read You integrates with some of third-party service APIs to support you in using your existing cloud accounts as data sources. We offer Nightly versions for testing purposes. These versions include the latest features and improvements but may not be as stable as our regular releases. Please note that Nightly builds might have bugs and are not recommended for everyday use.\n• [x] Subscribe to RSS links\n• [x] Import or export OPML files\n• [x] Notification of new articles\n• [x] Article readability optimization\n• [x] Full content parse for original articles\n• [x] Multi-account",
       "language": "Kotlin",
-      "stars": 7798,
+      "stars": 7803,
       "topics": [
         "android",
         "compose",
@@ -679,7 +679,7 @@
       "summary": "只管本地音乐：没有推荐流和广告，扫完库就能按专辑、歌手、文件夹听。",
       "readmeSummary": "Auxio A simple, rational music player for Android. Auxio is a local music player with a fast, reliable UI/UX without the many useless features present in other music players. Built off of modern media playback libraries, Auxio has superior library support and listening quality compared to other apps that use outdated Android functionality. In short, It plays music.\n• Playback based on Media3 ExoPlayer\n• Snappy UI derived from the latest Material Design guidelines\n• Opinionated UX that prioritizes ease of use over edge cases\n• Customizable behavior\n• Support for disc numbers, multiple artists, release types,\n• Advanced artist system that unifies artists and album artists",
       "language": "Kotlin",
-      "stars": 4603,
+      "stars": 4611,
       "topics": [
         "album",
         "android",
@@ -707,14 +707,14 @@
       "readmeSummary": "This is the official repository of AntennaPod, the easy-to-use, flexible and open-source podcast manager for Android.",
       "homepage": "https://antennapod.org",
       "language": "Java",
-      "stars": 8470,
+      "stars": 8476,
       "topics": [
         "android",
         "apps",
         "podcast-manager",
         "podcasting20"
       ],
-      "repoUpdatedAt": "2026-12-19"
+      "repoUpdatedAt": "2026-12-20"
     },
     {
       "id": "vlc",
@@ -730,7 +730,7 @@
       "summary": "什么格式都能放的播放器：本地文件和网络串流都吃，字幕、音轨、倍速、投屏一样不少。",
       "readmeSummary": "This is the official Android port of VLC. VLC on Android plays all the same files as the classical version of VLC, and features a media database for Audio and Video files and stream.",
       "language": "Kotlin",
-      "stars": 4224,
+      "stars": 4226,
       "topics": [
         "android",
         "libvlc",
@@ -769,7 +769,7 @@
       "readmeSummary": "Termux is an Android terminal application and Linux environment. Note that this repository is for the app itself (the user interface and the terminal emulation). For the packages installable inside the app, see termux/termux-packages. Quick how-to about Termux package management is available at Package Management.",
       "homepage": "https://f-droid.org/en/packages/com.termux",
       "language": "Java",
-      "stars": 67389,
+      "stars": 67564,
       "topics": [
         "android",
         "hacktoberfest",
@@ -777,7 +777,7 @@
         "terminal",
         "termux"
       ],
-      "repoUpdatedAt": "2026-12-17"
+      "repoUpdatedAt": "2026-12-19"
     },
     {
       "id": "fcitx5-android",
@@ -794,7 +794,7 @@
       "readmeSummary": "Fcitx5 input method framework and engines ported to Android.\n• Virtual Keyboard (layout not customizable yet)\n• Expandable candidate view\n• Clipboard management (plain text only)\n• Theming (custom color scheme, background image and dynamic color aka monet color after And…\n• Popup preview on key press\n• Long press popup keyboard for convenient symbol input",
       "homepage": "https://fcitx5-android.github.io/",
       "language": "Kotlin",
-      "stars": 6035,
+      "stars": 6045,
       "topics": [
         "android",
         "android-ime",
@@ -821,7 +821,7 @@
       "summary": "开源键盘，默认不联网、不收集输入：滑行输入、多语言、主题都能自己配。",
       "readmeSummary": "HeliBoard is a privacy-conscious and customizable open-source keyboard, based on AOSP / OpenBoard. Does not use internet permission, and thus is 100% offline.",
       "language": "Kotlin",
-      "stars": 6853,
+      "stars": 6874,
       "repoUpdatedAt": "2026-11-15"
     },
     {
@@ -839,8 +839,8 @@
       "readmeSummary": "KDE Connect is a multi-platform app that allows your devices to communicate (eg: your phone and your computer).\n• Shared clipboard: copy and paste between your phone and your computer (or any other device…\n• Notification sync: Read and reply to your Android notifications from the desktop.\n• Share files and URLs instantly from one device to another.\n• Multimedia remote control: Use your phone as a remote for Linux media players.\n• Virtual touchpad: Use your phone screen as your computer's touchpad and keyboard.",
       "homepage": "https://invent.kde.org/network/kdeconnect-android",
       "language": "Kotlin",
-      "stars": 1564,
-      "repoUpdatedAt": "2026-12-19"
+      "stars": 1569,
+      "repoUpdatedAt": "2026-12-21"
     },
     {
       "id": "joplin",
@@ -857,7 +857,7 @@
       "readmeSummary": "Joplin is a free, open source note taking and to-do application, which can handle a large number of notes organised into notebooks. The notes are searchable, can be copied, tagged and modified either from the applications directly or from your own text editor. The notes are in Markdown format.",
       "homepage": "https://joplinapp.org",
       "language": "TypeScript",
-      "stars": 57703,
+      "stars": 57738,
       "topics": [
         "android",
         "dropbox",
@@ -868,7 +868,7 @@
         "joplin",
         "nextcloud"
       ],
-      "repoUpdatedAt": "2026-12-19"
+      "repoUpdatedAt": "2026-12-21"
     },
     {
       "id": "ankidroid",
@@ -884,7 +884,7 @@
       "summary": "间隔重复的记忆卡，和桌面 Anki 共用牌组，背单词、背考点都靠它。",
       "readmeSummary": "An official port of the open source Anki spaced repetition flashcard system to Android. Memorize anything with AnkiDroid!\n• Night mode\n• Whiteboard\n• Progress widget\n• Detailed statistics\n• Syncing with AnkiWeb\n• Write answers (optional)",
       "language": "Kotlin",
-      "stars": 12503,
+      "stars": 12516,
       "topics": [
         "android",
         "anki",
@@ -895,7 +895,7 @@
         "learning",
         "srs"
       ],
-      "repoUpdatedAt": "2026-12-18"
+      "repoUpdatedAt": "2026-12-21"
     },
     {
       "id": "thunderbird",
@@ -912,7 +912,7 @@
       "readmeSummary": "Thunderbird for Android is a powerful, privacy-focused email app. Effortlessly manage multiple email accounts from one app, with a Unified Inbox option for maximum productivity. Built on open-source technology and supported by a dedicated team of developers alongside a global community of volunteers, Thunderbird never treats your private data as a product.",
       "homepage": "https://thunderbird.net/mobile",
       "language": "Kotlin",
-      "stars": 14420,
+      "stars": 14430,
       "topics": [
         "android",
         "communication",
@@ -936,7 +936,7 @@
       "readmeSummary": "Organic Maps is a privacy-first offline maps & GPS app for hiking, cycling, biking, and driving. Absolutely free. No ads. No tracking. Created and maintained by MapsWithMe (MAPS.ME) founders, developed with love by the open-source community. Powered by OpenStreetMap data. Installed by over 6 million users worldwide.\n• Detailed offline maps with places that don't exist on other maps, thanks to OpenStreetMap\n• Cycling routes, hiking trails, and walking paths\n• Contour lines, elevation profiles, peaks, and slopes\n• Turn-by-turn walking, cycling, and car navigation with voice guidance\n• Subway maps and public transport routes\n• Fast offline search on the map",
       "homepage": "https://organicmaps.app",
       "language": "C++",
-      "stars": 16370,
+      "stars": 16393,
       "topics": [
         "android",
         "app",
@@ -947,7 +947,7 @@
         "ios",
         "java"
       ],
-      "repoUpdatedAt": "2026-12-19"
+      "repoUpdatedAt": "2026-12-20"
     },
     {
       "id": "scrcpy",
@@ -963,7 +963,7 @@
       "summary": "在电脑上投屏并操作手机，走 adb 连接，延迟低，鼠标键盘直接可用。",
       "readmeSummary": "pronounced \"screen copy\" This application mirrors Android devices (video and audio) connected via USB or TCP/IP and allows control using the computer's keyboard and mouse. It does not require root access or an app installed on the device. It works on Linux, Windows, and macOS.",
       "language": "C",
-      "stars": 158556,
+      "stars": 158728,
       "topics": [
         "android",
         "c",
@@ -974,7 +974,7 @@
         "recording",
         "screen"
       ],
-      "repoUpdatedAt": "2026-12-18"
+      "repoUpdatedAt": "2026-12-20"
     },
     {
       "id": "connectbot",
@@ -991,7 +991,7 @@
       "readmeSummary": "ConnectBot is a Secure Shell client for Android that lets you connect to remote servers over a cryptographically secure link.",
       "homepage": "https://connectbot.org",
       "language": "Kotlin",
-      "stars": 3685,
+      "stars": 3689,
       "topics": [
         "android",
         "connectbot",
@@ -1000,7 +1000,7 @@
         "ssh-client",
         "ssh2"
       ],
-      "repoUpdatedAt": "2026-12-18"
+      "repoUpdatedAt": "2026-12-20"
     },
     {
       "id": "wifianalyzer",
@@ -1017,14 +1017,14 @@
       "readmeSummary": "This is the official repository of WiFiAnalyzer.\n• Identify nearby Access Points\n• Graph channels signal strength\n• Graph Access Point signal strength over time\n• Analyze Wi-Fi networks to rate channels\n• HT/VHT Detection - 40/80/160/320 MHz (Requires hardware/software support)\n• 2.4 GHz, 5 GHz and 6 GHz Wi-Fi bands (Requires hardware/software support)",
       "homepage": "https://vremsoftwaredevelopment.github.io/WiFiAnalyzer/",
       "language": "Kotlin",
-      "stars": 5197,
+      "stars": 5200,
       "topics": [
         "android",
         "gplv3",
         "wifi-analyzer",
         "wifi-network"
       ],
-      "repoUpdatedAt": "2026-11-08"
+      "repoUpdatedAt": "2026-12-19"
     },
     {
       "id": "cyime",
@@ -1048,7 +1048,7 @@
       "readmeSummary": "CyIME 是 Cyletix 开发的 Android 输入法，基于 Rime 引擎，fork自Xime。中文拼音九键双拼五笔笔画仓颉注音英日西俄法德意越，离线语音手写拍照OCR识别，另有给听障人士用的实时字幕。 我想做出世界上最好用的开源输入法：最好的词库、最好的算法、最好的性能优化、最全面的多模态辅助输入、最好看的主题、音效、震动，最合理的排布，最全面的输入法，以及离线语音手写拍照识别。\n• 全拼 26 键、九键、14 键，词库用雾凇拼音；可下载整句模型（九键、14 键、26 键、双拼都用），长句逐键选词。\n• 双拼：内置小鹤、首道、自然码、智能ABC、拼音加加、微软双拼，可以复制修改或新建自己的方案；每个双拼方案都有 14 键版本，小鹤、首道和自建方案另有九键版本（默认关）。\n• 笔画、仓颉五代、仓颉速成、注音大千键盘随包，五笔 86、五笔 98 在「扩展 › 方案」下载（约 2 MB），都在「语言与方案」里启用。\n• 繁体输出（按台湾用字，默认关）、模糊音（默认关）、生僻字（默认关）、中英混输（默认关）、中文滑行输入（默认关）。\n• 候选可显示拼音或中英释义；26 键能纠正多打、少打的字母，纠错候选不抢第一位。\n• 词库页：自己的短语、导入 TXT／搜狗／QQ／Rime 词库、删掉的候选、查词；带动漫、游戏、编程、数学等分类词库（默认关）。",
       "homepage": "https://cyletix.github.io/CyIME/",
       "language": "Kotlin",
-      "stars": 3375,
+      "stars": 3446,
       "topics": [
         "android-keyboard",
         "chinese-input-method",
@@ -1059,7 +1059,7 @@
         "kotlin",
         "pinyin"
       ],
-      "repoUpdatedAt": "2026-12-18"
+      "repoUpdatedAt": "2026-12-21"
     },
     {
       "id": "vpn-v3ray",
@@ -1075,8 +1075,8 @@
       "summary": "v2rayNG 的二次开发分发版（Xray 内核）：界面重做成 Compose 悬浮底栏 + 首页仪表盘，自带应用内更新与 Shizuku 静默安装；包名与官方版相同，装之前先卸掉官方 v2rayNG。",
       "readmeSummary": "An Android V2Ray client, forked from v2rayNG and distributed from this repository. The core uses Xray core (compatible with v2fly core).",
       "language": "Kotlin",
-      "stars": 3,
-      "repoUpdatedAt": "2026-12-19"
+      "stars": 4,
+      "repoUpdatedAt": "2026-12-21"
     },
     {
       "id": "vpn-v2rayng",
@@ -1092,7 +1092,7 @@
       "readmeSummary": "A V2Ray client for Android, support Xray core and v2fly core",
       "homepage": "https://v2rayng.2dust.link",
       "language": "Kotlin",
-      "stars": 68042,
+      "stars": 68149,
       "topics": [
         "android",
         "proxy",
@@ -1119,7 +1119,7 @@
       "readmeSummary": "A multi-platform proxy client based on the Concord core. Simple to use, open source and ad-free.\n• One app for Android, Windows, macOS and Linux, with x64 and ARM64 builds on the desktop.\n• Concord core with rule routing, proxy groups, latency tests, system proxy and TUN mode.\n• Profiles from a subscription link or a file, with a built-in editor, override scripts, and…\n• Live views of connections, requests, DNS queries and logs.\n• Material You design with Apple-style interaction: dynamic color, light and dark themes, co…\n• Backup and restore through WebDAV or a local file.",
       "homepage": "https://concord-net.github.io/FlClash/",
       "language": "Dart",
-      "stars": 71333,
+      "stars": 71897,
       "topics": [
         "clash",
         "clash-meta",
@@ -1130,7 +1130,7 @@
         "v2ray",
         "vless"
       ],
-      "repoUpdatedAt": "2026-12-17"
+      "repoUpdatedAt": "2026-12-20"
     },
     {
       "id": "vpn-cmfa",
@@ -1145,8 +1145,8 @@
       "summary": "MetaCubeX 官方的 Android Mihomo 客户端，以规则隧道和 Clash 配置为主要工作方式，订阅一点就通。",
       "readmeSummary": "A Graphical user interface of Clash.Meta for Android",
       "language": "Kotlin",
-      "stars": 51759,
-      "repoUpdatedAt": "2026-12-16"
+      "stars": 51899,
+      "repoUpdatedAt": "2026-12-21"
     },
     {
       "id": "vpn-sing-box",
@@ -1162,8 +1162,8 @@
       "readmeSummary": "The universal proxy platform.",
       "homepage": "https://sing-box.sagernet.org/",
       "language": "Go",
-      "stars": 41066,
-      "repoUpdatedAt": "2026-12-19"
+      "stars": 41142,
+      "repoUpdatedAt": "2026-12-21"
     },
     {
       "id": "vpn-bettbox",
@@ -1178,7 +1178,7 @@
       "readmeSummary": "Another Better Network Toolbox — 轻量高效的跨平台 Mihomo 网络分流与 DNS 调试工具 简体中文 / English / Русский / فارسی / 日本語 / 한국어",
       "homepage": "https://t.me/bettbox_chat",
       "language": "Dart",
-      "stars": 6018,
+      "stars": 6077,
       "topics": [
         "bettbox",
         "clash",
@@ -1186,7 +1186,7 @@
         "mihomo",
         "mihomo-client"
       ],
-      "repoUpdatedAt": "2026-12-19"
+      "repoUpdatedAt": "2026-12-21"
     },
     {
       "id": "vpn-hiddify",
@@ -1199,10 +1199,10 @@
       "url": "https://github.com/hiddify/hiddify-app",
       "icon": "files/recommend_icons/hiddify.png",
       "summary": "基于 sing-box 的多端客户端：远程配置、自动选点、TUN 模式、订阅自动更新；源码公开但许可证带非商业限制。",
-      "readmeSummary": "فارسی 🇮🇷 / Русский 🇷🇺 / 简体中文 🇨🇳 / 日本語 🇯🇵 / Português-BR 🇧🇷 / ไทย 🇹🇭 The Hiddify app is a free, open-source and ad-free proxy and VPN client for Android, iOS, Windows, macOS and Linux. It is built on sing-box and works with almost every protocol and subscription format, so you can use it with any proxy panel, including Hiddify Manager.\n• ✈️ One app on every device: Android (phones and Android TV), iOS, Windows, macOS and Linux…\n• 🎁 Free profiles: connect without a server of your own with the built-in free WARP and Psip…\n• 🟡 Many protocols: VLESS, VMess, Trojan, Reality, Shadowsocks, Hysteria2, TUIC, WireGuard,…\n• 🔗 Every subscription format: sing-box, V2Ray (Base64 or plain links), Clash and…",
+      "readmeSummary": "فارسی 🇮🇷 / Русский 🇷🇺 / 简体中文 🇨🇳 / 日本語 🇯🇵 / Português-BR 🇧🇷 / ไทย 🇹🇭 What is the Hiddify app? The Hiddify app is a free, open-source and ad-free proxy and VPN client for Android, iOS, Windows, macOS and Linux . It is built on sing-box and works with almost every protocol and subscription format, so you can use it with any proxy panel, including Hiddify Manager .",
       "homepage": "https://hiddify.com",
       "language": "Dart",
-      "stars": 35202,
+      "stars": 35266,
       "topics": [
         "clash",
         "clashmeta",
@@ -1213,7 +1213,7 @@
         "reality",
         "shadowsocks"
       ],
-      "repoUpdatedAt": "2026-12-19"
+      "repoUpdatedAt": "2026-12-21"
     },
     {
       "id": "vpn-karing",
@@ -1229,8 +1229,8 @@
       "readmeSummary": "Karing - Simple & Powerful proxy utility A singbox GUI based on flutter .\n• Compatible with Clash, V2ray/V2fly, Sing-box, Shadowsocks, Sub, Github Subscriptions.\n• Full clash config supported, Partial clash.meta config supported.\n• A set of routing rules applied to multiple subscription sources automatically selects effi…\n• Supports custom routing rule groups and node groups.\n• Customizes default routing rule groups for novice users - ready to use right out of the bo…\n• Built-in geo-IP, geo-site, ACL, and other rulesets",
       "homepage": "https://karing.app",
       "language": "Dart",
-      "stars": 16696,
-      "repoUpdatedAt": "2026-12-18"
+      "stars": 16731,
+      "repoUpdatedAt": "2026-12-21"
     },
     {
       "id": "vpn-shadowsocks",
@@ -1243,9 +1243,9 @@
       "url": "https://github.com/shadowsocks/shadowsocks-android",
       "icon": "files/recommend_icons/shadowsocks.png",
       "summary": "Shadowsocks 官方 Android 客户端，用 shadowsocks-rust 作内核，系统 VPN 接管流量。",
-      "readmeSummary": "for Android & Chrome OS (beta) for Android TV (beta)",
+      "readmeSummary": "Shadowsocks for Android for Android & Chrome OS ( beta ) for Android TV ( beta ) PREREQUISITES JDK 11+ Android SDK Android NDK Rust with Android targets installed using rustup target add armv7-linux-androideabi aarch64-linux-android i686-linux-android x86_64-linux-android BUILD You can check whether the latest commit builds under UNIX environment by checking Travis status.",
       "language": "Kotlin",
-      "stars": 36898,
+      "stars": 36899,
       "topics": [
         "android",
         "shadowsocks"
@@ -1264,8 +1264,8 @@
       "url": "https://github.com/getsurfboard/surfboard",
       "icon": "files/recommend_icons/surfboard.png",
       "summary": "兼容 Surge 配置的 Android 代理工具，规则分流、策略组与订阅管理是它的主要能力；源码未公开。",
-      "stars": 8784,
-      "repoUpdatedAt": "2026-12-09"
+      "stars": 8790,
+      "repoUpdatedAt": "2026-12-20"
     },
     {
       "id": "vpn-insightbox",
@@ -1293,13 +1293,13 @@
       "readmeSummary": "Clash Mi - 又一款mihomo核心的代理工具 基于 flutter 的 mihomo(clash.meta) 图形用户界面。",
       "homepage": "https://clashmi.app/",
       "language": "Dart",
-      "stars": 11262,
+      "stars": 11288,
       "topics": [
         "clash",
         "clashmi",
         "mihomo"
       ],
-      "repoUpdatedAt": "2026-12-18"
+      "repoUpdatedAt": "2026-12-21"
     },
     {
       "id": "vpn-happ",
@@ -1314,8 +1314,8 @@
       "summary": "基于 Xray-core 的跨平台节点管理客户端，多协议节点、订阅与灵活的规则路由；源码未公开。",
       "readmeSummary": "Happ is a mobile application designed for convenient proxy server management, powered by the robust Xray core. The app features an intuitive interface and a range of useful functions, making it an essential tool for managing connections. Key features of Happ include:",
       "language": "Python",
-      "stars": 2381,
-      "repoUpdatedAt": "2026-12-07"
+      "stars": 2391,
+      "repoUpdatedAt": "2026-12-21"
     },
     {
       "id": "vpn-mconnect",
@@ -1340,7 +1340,7 @@
       "url": "https://github.com/Devi766/Diodos-Android",
       "icon": "files/recommend_icons/diodos.png",
       "summary": "原名 FlyClash Android：Mihomo 客户端，订阅管理、脚本覆写、配置编辑、网络诊断和自定义仪表盘；源码未公开。",
-      "stars": 2017,
+      "stars": 2016,
       "repoUpdatedAt": "2026-12-08"
     },
     {
@@ -1357,7 +1357,7 @@
       "readmeSummary": "Outline makes it easy for anyone to create a VPN server, allowing you to share access to the free and open internet with those in need. We have two core applications: Outline Manager (/server_manager): A graphical user interface for managing Outline servers. It is available for Windows, macOS, and Linux. You can install the manager here. See server_manager/README.md for more information.",
       "homepage": "https://getoutline.org/",
       "language": "TypeScript",
-      "stars": 9306,
+      "stars": 9312,
       "topics": [
         "android",
         "chromeos",
@@ -1395,7 +1395,7 @@
       "summary": "Kotlin / Compose 写的 Android 代理客户端，sing-box / Mihomo / Xray 可切换，订阅、分应用代理都有；早期开发阶段。",
       "readmeSummary": "Android 上的三内核代理客户端（sing-box / mihomo / Xray 一键切换）。UI 采用「航空航天玻璃 + 任务控制台」设计语言（参考 satelite-proxy）：深空底色、玻璃拟态卡片、环境光晕、马卡龙主题色、状态驱动 Hero、遥测仪表网格与底部玻璃 dock。",
       "language": "Kotlin",
-      "stars": 295,
+      "stars": 293,
       "topics": [
         "android",
         "clash",
@@ -1420,7 +1420,7 @@
       "summary": "基于 Mihomo 的开源 Android 客户端，尽量保留原始配置不动，规则分流与策略组管理做得很细。",
       "homepage": "https://yumebox.yumeyuka.moe",
       "language": "C#",
-      "stars": 1068,
+      "stars": 1071,
       "topics": [
         "9-nine-arteisia",
         "9-nine-project",
@@ -1428,7 +1428,7 @@
         "galgame-tool",
         "palette"
       ],
-      "repoUpdatedAt": "2026-12-19"
+      "repoUpdatedAt": "2026-12-20"
     },
     {
       "id": "vpn-anyportal",
@@ -1468,7 +1468,7 @@
       "readmeSummary": "Box for Root 是一个面向 Android Root 环境（Magisk / KernelSU / APatch）的透明代理工具箱模块。 项目深受以下仓库启发并在其基础上持续演进：",
       "homepage": "https://t.me/zero_o0",
       "language": "Shell",
-      "stars": 1653,
+      "stars": 1656,
       "repoUpdatedAt": "2026-08-16"
     },
     {
@@ -1483,9 +1483,9 @@
       "url": "https://github.com/ccch1mneyyy/dsh-Go",
       "icon": "files/recommend_icons/dsh-go.png",
       "summary": "把 DeepSeek Harness 装进口袋的社区非官方移动客户端：Android / iOS / 鸿蒙都能用，内置本机引擎，也能通过 SSH 或远程连接接着用电脑上的 DSH，还能接第三方模型、插件与 MCP。",
-      "readmeSummary": "A community client for DeepSeek Harness and other coding agents, on Android · iOS · HarmonyOS · Windows ( user guide · architecture ). Android arm64 APK (in-app updates) · iOS unsigned IPA · HarmonyOS unsigned HAP · Windows portable x64 zip. DSH and your other agents, in one app",
+      "readmeSummary": "A community client for DeepSeek Harness and other coding agents, on Android · iOS · HarmonyOS · Windows · Linux ( user guide · architecture ). Android arm64 APK (in-app updates) · iOS unsigned IPA · HarmonyOS unsigned HAP · Windows x64 installer & zip · Linux x64 AppImage & tar.gz. DSH and your other agents, in one app",
       "language": "Dart",
-      "stars": 64647,
+      "stars": 67985,
       "topics": [
         "ai-agent",
         "android",
@@ -1496,7 +1496,7 @@
         "dsh",
         "dsh-plugin"
       ],
-      "repoUpdatedAt": "2026-12-19"
+      "repoUpdatedAt": "2026-12-21"
     },
     {
       "id": "rikkahub",
@@ -1513,7 +1513,7 @@
       "readmeSummary": "A native Android LLM chat client that supports switching between different providers for conversations 🤖💬 Click to join our Discord server 👉 【RikkaHub】\n• 🎨 Material 3 Expressive design\n• 📦 Workspace: a proot-based Linux agent environment\n• 📱 Phone Use: let the AI operate your phone\n• 🎬 Media generation (image and video)\n• 🔄 Multiple AI Provider Support: custom API / URL / models (all OpenAI, Google, Anthropic c…\n• 🖥️ Web access for multi-platform use",
       "homepage": "https://rikka-ai.com",
       "language": "Kotlin",
-      "stars": 9650,
+      "stars": 9677,
       "topics": [
         "agent",
         "android",
@@ -1524,7 +1524,7 @@
         "jetpack-compose",
         "llm-ui"
       ],
-      "repoUpdatedAt": "2026-12-18"
+      "repoUpdatedAt": "2026-12-20"
     },
     {
       "id": "kelivo",
@@ -1541,7 +1541,7 @@
       "readmeSummary": "An open-source LLM client for mobile and desktop. Use every major model in one app, give it a workspace to get real work done, and keep your data on your own device.",
       "homepage": "https://kelivo.psycheas.top",
       "language": "Dart",
-      "stars": 5063,
+      "stars": 5118,
       "topics": [
         "ai",
         "android",
@@ -1552,7 +1552,7 @@
         "harmony",
         "harmonyos"
       ],
-      "repoUpdatedAt": "2026-12-15"
+      "repoUpdatedAt": "2026-12-20"
     },
     {
       "id": "pocketpal",
@@ -1568,8 +1568,8 @@
       "summary": "把大模型直接装进手机的开源 AI 助手：下载模型后，离线聊天、语音和工具调用都在本机跑，无账号也不上传对话；只有开启在线搜索等可选功能时才联网。",
       "readmeSummary": "A private AI assistant that runs entirely on your phone. Chat with language models, give them a voice, and let them use tools — all on-device. No account, no cloud, no internet required.\n• 🧠 On-device chat — run GGUF language models (Gemma, Qwen, Phi, Llama, and more) fully offl…\n• 🗣️ Text-to-speech — give your assistant a voice with on-device neural voices (Kokoro, Kitt…\n• 🎙️ Voice input — dictate messages with on-device Whisper speech recognition (whisper.cpp).\n• 🎭 Pals — create personalized assistants with their own model, system prompt, and personali…\n• 🛍️ PalsHub — discover and install community Pals, including premium ones via in-app purcha…\n• ✨ PocketPal Plus — an optional one-time p…",
       "language": "TypeScript",
-      "stars": 10517,
-      "repoUpdatedAt": "2026-12-18"
+      "stars": 10570,
+      "repoUpdatedAt": "2026-12-21"
     },
     {
       "id": "suntuner",
@@ -1583,10 +1583,10 @@
       "url": "https://github.com/washyda/SunTuner",
       "icon": "files/recommend_icons/suntuner.png",
       "summary": "需要 Root 的骁龙旗舰调校工具：冷启动 CDT 降压、CPU 电压与频率锁定压力测试、兼容性诊断和崩溃日志查看；首个验证机型是一加 13（PJZ110），改动 CDT 前先备份。",
-      "readmeSummary": "SunTuner is an Android root app for Qualcomm Snapdragon flagship SoCs (SM8750 / SM8750P / SM8845 / SM8850 / SM8850P) that provides boot-time undervolting via CDT, CPU and system power-rail voltage-plan inspection, frequency-locked stress testing, compatibility diagnostics, and crash-log inspection. The first verified device is the OnePlus 13 (PJZ110, sun).\n• Voltage Plan (CPU & System Power Rails):\n• Reads dual-cluster CPU SCMI voltage plans on compatible kernels with a combined frequency–…\n• Parses read-only chip fuses (QFPROM) and active-slot firmware (xbl / xbl_config) directly…\n• Boot-Time CDT Undervolting & Recovery:\n• Backs up the stock cdt partition, writes Platform Key 7 = 1 with di…",
+      "readmeSummary": "SunTuner is an Android root app for Qualcomm Snapdragon flagship SoCs (SM8750 / SM8750P / SM8845 / SM8850 / SM8850P / SM8950 / SM8950P / SM8975 / SM8975P) that provides boot-time undervolting via CDT, CPU and system power-rail voltage-plan inspection, frequency-locked stress testing, compatibility diagnostics, and crash-log inspection. The first verified device is the OnePlus 13 (PJZ110, sun).\n• Voltage Plan (CPU & System Power Rails):\n• Reads multi-cluster CPU SCMI voltage plans (dual-cluster 6+2 and tri-cluster 3+3+2) on com…\n• Parses read-only chip fuses (QFPROM) and active-slot firmware (xbl / xbl_config, plus vpla…\n• Boot-Time CDT Undervolting & Recovery:\n• Backs up the stock cdt parti…",
       "language": "Kotlin",
-      "stars": 121,
-      "repoUpdatedAt": "2026-12-16"
+      "stars": 129,
+      "repoUpdatedAt": "2026-12-21"
     },
     {
       "id": "magisk",
@@ -1602,7 +1602,7 @@
       "summary": "老牌 Android Root 方案：修补 boot 镜像刷入，支持模块、Zygisk 和按应用授权，社区资料最全；适合想自己管理 root 权限、又需要大量现成模块的用户。",
       "readmeSummary": "Magisk is a suite of open source software for customizing Android, supporting devices higher than Android 7.0. Some highlight features: Only bug reports from Debug builds will be accepted. For installation issues, upload both boot image and install logs. For Magisk issues, upload boot logcat or dmesg. For Magisk app crashes, record and upload the logcat when the crash occurs.",
       "language": "Kotlin",
-      "stars": 64933,
+      "stars": 64980,
       "repoUpdatedAt": "2026-12-17"
     },
     {
@@ -1620,7 +1620,7 @@
       "readmeSummary": "A kernel-based root solution for Android devices.\n• Kernel-based su and root access management.\n• Module system based on metamodules: Pluggable infrastructure for systemless modifications.\n• App Profile: Lock up the root power in a cage.",
       "homepage": "https://kernelsu.org",
       "language": "Kotlin",
-      "stars": 22268,
+      "stars": 22381,
       "topics": [
         "android",
         "kernel",
@@ -1628,7 +1628,7 @@
         "root",
         "su"
       ],
-      "repoUpdatedAt": "2026-12-18"
+      "repoUpdatedAt": "2026-12-21"
     },
     {
       "id": "apatch",
@@ -1644,7 +1644,7 @@
       "summary": "基于 KernelPatch 的内核 Root 方案：支持类 Magisk 的 APM 模块和内核级 KPM 模块，只支持 ARM64 与 3.18–6.12 内核；SuperKey 权限高于 root，务必保管好。",
       "readmeSummary": "The patching of Android kernel and Android system.",
       "language": "Kotlin",
-      "stars": 8378,
+      "stars": 8382,
       "topics": [
         "android",
         "inline-hook",
@@ -1697,7 +1697,7 @@
       "summary": "免 Root、免 Termux 的 DeepSeek Harness 安卓启动器：APK 内置 Ubuntu 24.04、Node.js、pnpm 和 DSH，装完就能在手机上跑完整环境，支持 proot / proroot 与 Web UI；Android 11+、arm64。",
       "readmeSummary": "DeepSeek Harness launcher for Android Run the full deepseek-harness on your phone — no ROOT, no Termux, works out of the box",
       "language": "Java",
-      "stars": 4001,
+      "stars": 4011,
       "topics": [
         "android",
         "coding-agent",
@@ -1724,7 +1724,7 @@
       "summary": "基于 Root 或 Shizuku 的蜂窝网络锁定工具：锁定 2G/3G/4G/5G 频段、强制 4G/5G 等网络制式，按 EARFCN/ARFCN/PCI 锁小区，还可切换 5G SA/NSA、锁定运营商并调整 VoLTE、Wi-Fi 通话与载波聚合；支持高通、联发科、展锐和 Tensor 等平台，直接改底层 Modem 设置，误锁可能暂时失去信号。",
       "readmeSummary": "bunnylock locks bands, RATs and cells on Android phones. It works through root or Shizuku and picks the right way to talk to your phone's modem. Modems are weird, and vendors rarely implement the same controls in the same way. Something working on one phone does not guarantee that it will work on every phone with the same chipset or Android version.\n• lock 2G, 3G, 4G and 5G bands\n• force a RAT, such as 4G only or 5G only\n• lock 4G and 5G cells by EARFCN, ARFCN or PCI\n• choose 5G SA, NSA or both\n• lock to one mobile network\n• turn VoLTE, Wi-Fi calling and carrier aggregation on or off",
       "language": "Kotlin",
-      "stars": 370,
+      "stars": 390,
       "topics": [
         "5g",
         "android",
