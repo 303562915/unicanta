@@ -364,6 +364,15 @@ class PostStore(
         return edgePostBoostSnapshot.cached()?.takeIf { it.isNotEmpty() }
     }
 
+    /** 最近公开回帖：一次快照请求后在本地按时间倒序取前 [limit] 条，避免逐帖详情请求。 */
+    suspend fun recentComments(limit: Int = 50): List<PostComment>? {
+        if (!POST_COMMENTS_SNAPSHOT_READ_ENABLED) return null
+        val rows = commentSnapshotRows() ?: return null
+        return rows.sortedWith(
+            compareByDescending<PostComment> { it.createdAt }.thenByDescending { it.id },
+        ).take(limit.coerceIn(1, SNAPSHOT_ROWS_PER_PAGE))
+    }
+
     /**
      * 一条帖子的回帖，从快照里筛；没开开关 / 没拿到 → null，拿到但这条帖子一行都没有 → 空列表。
      *

@@ -39,12 +39,6 @@ import io.github.samolego.canta.data.community.PostStore
 import io.github.samolego.canta.ui.component.PostAvatar
 import io.github.samolego.canta.ui.component.relativeStampText
 
-/** A real public comment paired with the public post it belongs to. */
-private data class HyperOSCommentRow(
-    val post: CommunityPost,
-    val comment: PostComment,
-)
-
 /**
  * 澎湃 OS 社区内容。`discussion=true` 显示公开帖子，`false` 显示这些帖子的最新公开评论。
  * 点击任意帖子/评论都通过 [onOpenPost] 交给宿主打开原帖详情。
@@ -59,10 +53,9 @@ internal fun HyperOSCommunity(
     onOpenPost: (Long) -> Unit,
     onBack: (() -> Unit)? = null,
     heading: String = "UniCanta 社区",
-    commentLabel: String = "公开评论 · 新评论",
 ) {
     var posts by remember(store) { mutableStateOf<List<CommunityPost>>(emptyList()) }
-    var comments by remember(store) { mutableStateOf<List<HyperOSCommentRow>>(emptyList()) }
+    var comments by remember(store) { mutableStateOf<List<PostComment>>(emptyList()) }
     var loading by remember(store) { mutableStateOf(true) }
     var error by remember(store) { mutableStateOf<String?>(null) }
     var refreshKey by remember(store) { mutableIntStateOf(0) }
@@ -70,34 +63,32 @@ internal fun HyperOSCommunity(
     LaunchedEffect(store, discussion, refreshKey) {
         loading = true
         error = null
-        val fetched = store.list(offset = 0, limit = 50)
-        if (fetched == null) {
-            posts = emptyList()
-            comments = emptyList()
-            error = store.reason ?: "公开社区内容暂时未能加载"
-        } else {
-            val topical = fetched.filter(::isHyperOSCommunityPost)
-            posts = topical
-            comments = if (discussion) {
-                emptyList()
-            } else {
-                val rows = mutableListOf<HyperOSCommentRow>()
-                // Each detail supplies the real public comments and the full post body. Keep
-                // detail reads bounded so the newest-comments tab does not fan out over the feed.
-                topical.take(20).forEach postLoop@{ listedPost ->
-                    val thread = store.get(listedPost.id) ?: return@postLoop
-                    if (!isHyperOSCommunityPost(thread.post)) return@postLoop
-                    thread.comments.forEach { comment ->
-                        rows += HyperOSCommentRow(thread.post, comment)
-                    }
+        try {
+            val (fetched, fetchedComments) = kotlinx.coroutines.coroutineScope {
+                val postsJob = kotlinx.coroutines.async { store.list(offset = 0, limit = 50) }
+                val commentsJob = kotlinx.coroutines.async {
+                    if (discussion) null else store.recentComments(limit = 100)
                 }
-                rows.sortedWith(
-                    compareByDescending<HyperOSCommentRow> { it.comment.createdAt }
-                        .thenByDescending { it.comment.id },
-                ).take(50)
+                postsJob.await() to commentsJob.await()
             }
+            if (fetched == null) {
+                posts = emptyList()
+                comments = emptyList()
+                error = store.reason ?: "公开社区内容暂时未能加载"
+            } else {
+                val topical = fetched.filter(::isHyperOSCommunityPost)
+                posts = topical
+                if (discussion) {
+                    comments = emptyList()
+                } else {
+                    val topicIds = topical.map { it.id }.toSet()
+                    comments = fetchedComments.orEmpty().filter { it.postId in topicIds }.take(50)
+                    if (fetchedComments == null) error = store.reason ?: "公开评论暂时未能加载"
+                }
+            }
+        } finally {
+            loading = false
         }
-        loading = false
     }
 
     val scheme = MaterialTheme.colorScheme
@@ -126,12 +117,6 @@ internal fun HyperOSCommunity(
             }
         }
         HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.5f))
-        Text(
-            text = if (discussion) "公开帖子 · 讨论" else commentLabel,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-            style = MaterialTheme.typography.titleSmall,
-            color = scheme.onSurfaceVariant,
-        )
 
         when {
             loading -> Column(
@@ -161,8 +146,8 @@ internal fun HyperOSCommunity(
                 contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(comments) { row ->
-                    HyperOSCommentCard(row = row, onClick = { onOpenPost(row.post.id) })
+                items(comments, key = { it.id }) { comment ->
+                    HyperOSCommentCard(comment = comment, onClick = { onOpenPost(comment.postId) })
                 }
             }
         }
@@ -202,7 +187,7 @@ private fun HyperOSPostCard(post: CommunityPost, onClick: () -> Unit) {
 }
 
 @Composable
-private fun HyperOSCommentCard(row: HyperOSCommentRow, onClick: () -> Unit) {
+private fun HyperOSCommentCard(comment: PostComment, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
@@ -214,16 +199,15 @@ private fun HyperOSCommentCard(row: HyperOSCommentRow, onClick: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(9.dp),
         ) {
             AuthorLine(
-                name = row.comment.author.ifBlank { "匿名用户" },
-                owner = row.comment.authorId,
-                createdAt = row.comment.createdAt,
+                name = comment.author.ifBlank { "匿名用户" },
+                owner = comment.authorId,
+                createdAt = comment.createdAt,
             )
             Text(
-                text = row.comment.body,
+                text = comment.body,
                 style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
                 color = scheme.onSurface,
             )
-            RelatedInfoBar(post = row.post, prefix = "关联帖子")
         }
     }
 }

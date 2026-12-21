@@ -266,7 +266,7 @@ fun HyperOSCatalogScreen(
                     onFollowToggle = { toggleFollow(selectedDevice!!) }, onOpenRelease = { selectedRelease = it }, status = actionStatus,
                 )
                 selectedSchedule != null -> ReleaseList(releases.filter { scheduleKey(it) == selectedSchedule }, false, repository, devices, onOpenDetail = { selectedRelease = it })
-                destination == 0 -> HyperOSCommunity(postStore, false, onOpenPost, heading = "交流评论", commentLabel = "机型与系统交流 · 点开评论参与讨论")
+                destination == 0 -> HyperOSCommunity(postStore, false, onOpenPost, heading = "交流评论")
                 destination == 1 -> {
                     CatalogTabBar(CatalogTabsForUpdates, CatalogTabsForUpdates[tab], { tab = CatalogTabsForUpdates.indexOf(it) })
                     if (loadError && !loading) Text("部分数据加载失败，显示已缓存内容 · 点击右上角刷新", Modifier.padding(horizontal = 14.dp, vertical = 5.dp), fontSize = 11.sp, color = catalogMuted())
