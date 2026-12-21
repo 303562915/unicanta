@@ -269,7 +269,8 @@ fun SharedPlanEditScreen(
                                     var coverApps = deviceApps
                                     var coverIcons = icons
                                     if (coverApps.isEmpty() || coverIcons.isEmpty()) {
-                                        coverApps = runCatching { loadApps() }.getOrDefault(emptyList()).filter { !it.isUninstalled }
+                                        coverApps = runCatching { loadApps() }.getOrDefault(emptyList())
+                                            .filter { !it.isUninstalled && !it.isSystemApp }
                                         coverIcons = runCatching { loadIcons() }.getOrDefault(emptyMap())
                                         coverApps = coverApps.map { app -> app.copy(icon = coverIcons[app.packageName] ?: app.icon) }
                                         deviceApps = coverApps
@@ -324,7 +325,8 @@ fun SharedPlanEditScreen(
                         TextButton(onClick = {
                             if (!loading) scope.launch {
                                 loading = true
-                                deviceApps = runCatching { loadApps() }.getOrDefault(emptyList()).filter { !it.isUninstalled }
+                                deviceApps = runCatching { loadApps() }.getOrDefault(emptyList())
+                                    .filter { !it.isUninstalled && !it.isSystemApp }
                                 icons = runCatching { loadIcons() }.getOrDefault(emptyMap())
                                 deviceApps = deviceApps.map { app -> app.copy(icon = icons[app.packageName] ?: app.icon) }
                                 loading = false
@@ -350,8 +352,23 @@ fun SharedPlanEditScreen(
                 }
             }
             if (adding) {
+                val available = remember(deviceApps, apps, query, catalog) {
+                    deviceApps
+                        .filter { candidate ->
+                            apps.none { it.packageName == candidate.packageName } &&
+                                (query.isBlank() || candidate.name.contains(query, true) ||
+                                    candidate.packageName.contains(query, true))
+                        }
+                        // 优先展示推荐目录里已经收录的第三方应用；未收录的排在后面。
+                        .sortedByDescending { candidate ->
+                            findRecommendedApp(
+                                SharedPlanApp(packageName = candidate.packageName, name = candidate.name),
+                                catalog,
+                            ) != null
+                        }
+                }
                 itemsIndexed(
-                    deviceApps.filter { candidate -> apps.none { it.packageName == candidate.packageName } && (query.isBlank() || candidate.name.contains(query, true) || candidate.packageName.contains(query, true)) },
+                    available,
                     key = { _, app -> "available-${app.packageName}" },
                 ) { _, app ->
                     Row(
