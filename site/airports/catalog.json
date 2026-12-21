@@ -1,6 +1,6 @@
 {
  "source": "catalog",
- "updatedAt": "2026-12-17T10:06:19.421Z",
+ "updatedAt": "2026-12-21T10:54:25.742Z",
  "count": 73,
  "entries": [
   {
@@ -689,7 +689,7 @@
    "slug": "bitznet",
    "trafficGb": 80,
    "speed": "100 Mbps 峰值",
-   "devices": "不限制",
+   "devices": "1 台",
    "price": 69.99,
    "period": "quarter",
    "icon": "https://303562915.github.io/unicanta/airports/icons/bitznet.png",
@@ -698,7 +698,7 @@
      "name": "核心访问",
      "trafficGb": 400,
      "speed": "500 Mbps 峰值",
-     "devices": "不限制",
+     "devices": "1 台",
      "price": 119.99,
      "period": "quarter"
     },
@@ -706,7 +706,7 @@
      "name": "边缘访问",
      "trafficGb": 80,
      "speed": "100 Mbps 峰值",
-     "devices": "不限制",
+     "devices": "1 台",
      "price": 69.99,
      "period": "quarter"
     },
@@ -714,7 +714,7 @@
      "name": "深度访问",
      "trafficGb": 1000,
      "speed": "800 Mbps 峰值",
-     "devices": "不限制",
+     "devices": "1 台",
      "price": 199.99,
      "period": "quarter"
     }
@@ -2396,7 +2396,11 @@
    "period": "month",
    "icon": "https://303562915.github.io/unicanta/airports/icons/mitce.png",
    "plans": [],
-   "promo": null,
+   "promo": {
+    "discount": 8,
+    "until": null,
+    "note": "平台 2.0 正式上线及账号迁移说明 各位用户大家好，平台 2.0 现已全面上线，请务必留意以下变动： 首次登录需重置密码： 请在登录页点击【重置密码】，设置新密码后即可正常进入。 原套餐已折算余额： 历史套餐已全部折算为当前平台余额，如有"
+   },
    "signupUrl": "https://mitce.io/aff.php?aff=56760"
   },
   {
@@ -2888,7 +2892,7 @@
    "promo": {
     "discount": 5,
     "until": null,
-    "note": "OuO Network 预祝您 11.11 快乐！ 85折 活动时间： UTC+0800 11/05/2026 00:00 - 11/11/2026 23:59 ⚠️ 仅限月/季/半年付"
+    "note": "OuO Network 预祝您圣诞快乐！ 85折 活动时间： UTC+0800 12/21/2026 00:00 - 01/03/2027 23:59 ⚠️ 仅限月/季/半年付"
    },
    "signupUrl": ""
   },

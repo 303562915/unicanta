@@ -33,6 +33,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import io.github.samolego.canta.data.community.CommunityPost
 import io.github.samolego.canta.data.community.PostComment
 import io.github.samolego.canta.data.community.PostStore
@@ -64,9 +66,9 @@ internal fun HyperOSCommunity(
         loading = true
         error = null
         try {
-            val (fetched, fetchedComments) = kotlinx.coroutines.coroutineScope {
-                val postsJob = kotlinx.coroutines.async { store.list(offset = 0, limit = 50) }
-                val commentsJob = kotlinx.coroutines.async {
+            val (fetched, fetchedComments) = coroutineScope {
+                val postsJob = async { store.list(offset = 0, limit = 50) }
+                val commentsJob = async {
                     if (discussion) null else store.recentComments(limit = 100)
                 }
                 postsJob.await() to commentsJob.await()

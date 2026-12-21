@@ -1417,7 +1417,7 @@ fun RecommendDetailScreen(
                             }
                         }
 
-                        // 下载区下面那几格：历史版本 / 更新日志 / 评论 / 应用信息。同一页内切换，不跳路由，
+                        // 下载区下面那几格：历史版本 / 更新日志 / 评论 / 项目介绍 / 应用信息。同一页内切换，不跳路由，
                         // 也不重建上面那块下载 / 版本的状态（它们都在页面这一层，见 [ApkSlot]）。
                         item(key = "tabs") {
                             DetailTabRow(
@@ -1425,11 +1425,19 @@ fun RecommendDetailScreen(
                                 // `apk.flow is VersionPick` 判，切到别的 tab 时 flow 没收起，
                                 // 下划线会停在「历史版本」上——点哪个都不对位。
                                 selected = tab,
-                                available = if (githubProjectUrl(loaded.url) != null) {
-                                    DetailTab.entries
-                                } else {
+                                available = buildList {
+                                    if (githubProjectUrl(loaded.url) != null) add(DetailTab.VERSIONS)
                                     // 闭源条目没有可下载的版本列表：那一格不画，免得点了弹一句「没有版本」。
-                                    listOf(DetailTab.LOGS, DetailTab.COMMENTS, DetailTab.INFO)
+                                    add(DetailTab.LOGS)
+                                    add(DetailTab.COMMENTS)
+                                    // 有 README 摘要或仓库元信息（语言 / Star / 主页 / 标签 / 最近更新）才画这一格。
+                                    if (loaded.readmeSummary.isNotBlank() || loaded.homepage.isNotBlank() ||
+                                        loaded.language.isNotBlank() || loaded.stars != null ||
+                                        loaded.repoUpdatedAt.isNotBlank() || loaded.topics.isNotEmpty()
+                                    ) {
+                                        add(DetailTab.README)
+                                    }
+                                    add(DetailTab.INFO)
                                 },
                                 onSelect = { pickedTab ->
                                     if (pickedTab == DetailTab.VERSIONS) {
@@ -1643,8 +1651,8 @@ fun RecommendDetailScreen(
                             }
                         }
 
-                        if (tab == DetailTab.INFO) {
-                            item(key = "info") {
+                        if (tab == DetailTab.README) {
+                            item(key = "readme") {
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     if (loaded.readmeSummary.isNotBlank()) {
                                         AppInfoTextCard(
@@ -1652,6 +1660,63 @@ fun RecommendDetailScreen(
                                             body = loaded.readmeSummary,
                                         )
                                     }
+                                    if (loaded.homepage.isNotBlank() || loaded.language.isNotBlank() ||
+                                        loaded.stars != null || loaded.repoUpdatedAt.isNotBlank() ||
+                                        loaded.topics.isNotEmpty()
+                                    ) {
+                                        AppInfoSection(
+                                            lines = buildList {
+                                                if (loaded.homepage.isNotBlank()) {
+                                                    add(
+                                                        InfoLine(
+                                                            label = stringResource(Res.string.rd_info_homepage),
+                                                            value = loaded.homepage,
+                                                            onClick = { platform.openUrl(loaded.homepage) },
+                                                        ),
+                                                    )
+                                                }
+                                                if (loaded.language.isNotBlank()) {
+                                                    add(
+                                                        InfoLine(
+                                                            label = stringResource(Res.string.rd_info_language),
+                                                            value = loaded.language,
+                                                        ),
+                                                    )
+                                                }
+                                                loaded.stars?.let { stars ->
+                                                    add(
+                                                        InfoLine(
+                                                            label = stringResource(Res.string.rd_info_stars),
+                                                            value = stars.toString(),
+                                                        ),
+                                                    )
+                                                }
+                                                if (loaded.repoUpdatedAt.isNotBlank()) {
+                                                    add(
+                                                        InfoLine(
+                                                            label = stringResource(Res.string.rd_info_updated),
+                                                            value = loaded.repoUpdatedAt,
+                                                        ),
+                                                    )
+                                                }
+                                                if (loaded.topics.isNotEmpty()) {
+                                                    add(
+                                                        InfoLine(
+                                                            label = stringResource(Res.string.rd_info_topics),
+                                                            value = loaded.topics.joinToString(" · "),
+                                                        ),
+                                                    )
+                                                }
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        if (tab == DetailTab.INFO) {
+                            item(key = "info") {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     AppInfoSection(
                                         lines = buildList {
                                             add(InfoLine(stringResource(Res.string.rd_info_app), loaded.name))
@@ -1694,47 +1759,6 @@ fun RecommendDetailScreen(
                                                     onClick = { platform.openUrl(loaded.url) },
                                                 ),
                                             )
-                                            if (loaded.homepage.isNotBlank()) {
-                                                add(
-                                                    InfoLine(
-                                                        label = stringResource(Res.string.rd_info_homepage),
-                                                        value = loaded.homepage,
-                                                        onClick = { platform.openUrl(loaded.homepage) },
-                                                    ),
-                                                )
-                                            }
-                                            if (loaded.language.isNotBlank()) {
-                                                add(
-                                                    InfoLine(
-                                                        label = stringResource(Res.string.rd_info_language),
-                                                        value = loaded.language,
-                                                    ),
-                                                )
-                                            }
-                                            loaded.stars?.let { stars ->
-                                                add(
-                                                    InfoLine(
-                                                        label = stringResource(Res.string.rd_info_stars),
-                                                        value = stars.toString(),
-                                                    ),
-                                                )
-                                            }
-                                            if (loaded.repoUpdatedAt.isNotBlank()) {
-                                                add(
-                                                    InfoLine(
-                                                        label = stringResource(Res.string.rd_info_updated),
-                                                        value = loaded.repoUpdatedAt,
-                                                    ),
-                                                )
-                                            }
-                                            if (loaded.topics.isNotEmpty()) {
-                                                add(
-                                                    InfoLine(
-                                                        label = stringResource(Res.string.rd_info_topics),
-                                                        value = loaded.topics.joinToString(" · "),
-                                                    ),
-                                                )
-                                            }
                                         },
                                     )
                                 }
