@@ -8689,7 +8689,7 @@
  },
  {
   "author": "虎去不去",
-  "author_id": "29129",
+  "author_id": "27341",
   "body": "怎么付费给你和下载",
   "created_at": "2026-12-20T14:01:13.737000Z",
   "device_model": "MEIZU 20 Pro",
@@ -8998,6 +8998,90 @@
   "parent_id": null,
   "system_name": "HyperOS 4.0.7",
   "target": "1369"
+ },
+ {
+  "author": "king",
+  "author_id": "28107",
+  "body": "我屏蔽这些上报插件后，四天反诈给我来了仨电话",
+  "created_at": "2026-12-21T05:49:28.524000Z",
+  "device_model": "Redmi K60",
+  "id": 1797832168524818,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.5",
+  "target": "com.miui.dmregservice"
+ },
+ {
+  "author": "iqoo z7x",
+  "author_id": "25912",
+  "body": "app加密码得用这个，用不上这个功能的可以放心卸载，开启后可以有效拦截广告乱跳转app的问题，尤其是百度的app广告",
+  "created_at": "2026-12-21T05:59:28.331000Z",
+  "device_model": "iQOO Z7x",
+  "id": 1797832768331524,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "Funtouch OS 13.5",
+  "target": "com.vivo.sdkplugin"
+ },
+ {
+  "author": "iqoo z7x",
+  "author_id": "25912",
+  "body": "iqoo的顶部右侧下滑快捷栏，删除后会变成原生的快捷栏",
+  "created_at": "2026-12-21T06:09:06.673000Z",
+  "device_model": "iQOO Z7x",
+  "id": 1797833346673856,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "Funtouch OS 13.5",
+  "target": "com.vivo.systemuiplugin"
+ },
+ {
+  "author": "lost",
+  "author_id": "10105",
+  "body": "公交卡需要",
+  "created_at": "2026-12-21T06:52:19.013000Z",
+  "device_model": "REDMI K80 Ultra",
+  "id": 1797835939013552,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.3",
+  "target": "com.miui.tsmclient"
+ },
+ {
+  "author": "兴趣使然",
+  "author_id": "25990",
+  "body": "不删 下载更新app还是很方便的",
+  "created_at": "2026-12-21T07:16:36.843000Z",
+  "device_model": "REDMI Turbo 5 Max",
+  "id": 1797837396843310,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.5",
+  "target": "com.xiaomi.market"
+ },
+ {
+  "author": "iqoo z7x",
+  "author_id": "25912",
+  "body": "在iqoo z7x上卸载后收不到短信，lte网络下，重启依然接收不到短信，恢复后重启手机，短信才能正常接收，不能卸载，已测试3次，都是同样的状态，5g网络未测试",
+  "created_at": "2026-12-21T07:28:39.154000Z",
+  "device_model": "iQOO Z7x",
+  "id": 1797838119154630,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "Funtouch OS 13.5",
+  "target": "com.qualcomm.qcrilmsgtunnel"
+ },
+ {
+  "author": "何B仔",
+  "author_id": "25803",
+  "body": "卸载后开定位会不定时重启",
+  "created_at": "2026-12-21T08:34:10.705000Z",
+  "device_model": "REDMI K80 Ultra",
+  "id": 1797842050705503,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 2.0.220",
+  "target": "com.miui.qr"
  },
  {
   "author": "ChihayaAnon",
@@ -10222,6 +10306,18 @@
   "parent_id": null,
   "system_name": "HyperOS 4.0.5",
   "target": "1250"
+ },
+ {
+  "author": "四大爷",
+  "author_id": "",
+  "body": "说明你脑子确实有问题。[表面呲牙]",
+  "created_at": "2026-12-21T08:48:36.172804Z",
+  "device_model": "SM-E5260",
+  "id": 1896,
+  "kind": "app",
+  "parent_id": 1324,
+  "system_name": "One UI 5.1",
+  "target": "com.mobiletools.systemhelper"
  },
  {
   "author": "#12482",

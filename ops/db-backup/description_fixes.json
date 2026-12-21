@@ -794,6 +794,30 @@
  {
   "agrees": 1,
   "applied": false,
+  "author": "🌹🌹🌹",
+  "author_id": "25679",
+  "body": "后台耗电管理",
+  "created_at": "2026-12-21T07:37:50.966000Z",
+  "disagrees": 0,
+  "id": 1797838670966434,
+  "note": "",
+  "pkg": "com.vivo.abe"
+ },
+ {
+  "agrees": 1,
+  "applied": false,
+  "author": "🌹🌹🌹",
+  "author_id": "25679",
+  "body": "充电上限实现，不用充电上限可删",
+  "created_at": "2026-12-21T07:55:14.094000Z",
+  "disagrees": 0,
+  "id": 1797839714094597,
+  "note": "",
+  "pkg": "com.vivo.fuelsummary"
+ },
+ {
+  "agrees": 1,
+  "applied": false,
   "author": "老虎哥",
   "author_id": "16540",
   "body": "这是一款WINDOWS模拟器，仿照windowS 11界面，可以横屏或竖屏。",
@@ -972,7 +996,7 @@
   "pkg": "com.oplus.apprecover"
  },
  {
-  "agrees": 8,
+  "agrees": 9,
   "applied": false,
   "author": "好心人",
   "author_id": "34666828700721",
