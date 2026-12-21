@@ -552,7 +552,7 @@
   "pkg": "com.xiaomi.aiasst.service"
  },
  {
-  "agrees": 8,
+  "agrees": 9,
   "applied": false,
   "author": "Algernon",
   "author_id": "14979",
@@ -564,7 +564,7 @@
   "pkg": "com.miui.greenguard"
  },
  {
-  "agrees": 2,
+  "agrees": 3,
   "applied": false,
   "author": "小米15 HyperOS 4.0.5.0",
   "author_id": "21933",

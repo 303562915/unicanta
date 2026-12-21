@@ -1,6 +1,6 @@
 [
  {
-  "agrees": 37,
+  "agrees": 38,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -46,6 +46,29 @@
   "url": "https://NXUBVW.快车.com"
  },
  {
+  "agrees": 23,
+  "approved": true,
+  "author": "运营方",
+  "author_id": "10003",
+  "created_at": "2026-12-07T02:11:45.505697Z",
+  "detail": {
+   "devices": "8 台",
+   "note": "",
+   "price": "¥2 / 月付",
+   "protocols": "",
+   "speed": "1Gbps",
+   "traffic": "100GB/月"
+  },
+  "disagrees": 5,
+  "id": 83,
+  "kind": "airport",
+  "name": "良心云",
+  "rating_count": 5,
+  "stars": 4.8,
+  "summary": "主打大流量低价套餐，月付 2 元起。",
+  "url": "https://xn--9kqz23b19z.com/"
+ },
+ {
   "agrees": 20,
   "approved": true,
   "author": "#12767",
@@ -67,29 +90,6 @@
   "stars": 4.25,
   "summary": "不限时间，按流量计费的。这是推广链接，介意的把后面推荐码删了",
   "url": "https://mojie.app/"
- },
- {
-  "agrees": 22,
-  "approved": true,
-  "author": "运营方",
-  "author_id": "10003",
-  "created_at": "2026-12-07T02:11:45.505697Z",
-  "detail": {
-   "devices": "8 台",
-   "note": "",
-   "price": "¥2 / 月付",
-   "protocols": "",
-   "speed": "1Gbps",
-   "traffic": "100GB/月"
-  },
-  "disagrees": 5,
-  "id": 83,
-  "kind": "airport",
-  "name": "良心云",
-  "rating_count": 5,
-  "stars": 4.8,
-  "summary": "主打大流量低价套餐，月付 2 元起。",
-  "url": "https://xn--9kqz23b19z.com/"
  },
  {
   "agrees": 16,
@@ -1826,7 +1826,7 @@
   "url": "https://v2.nanoport.xyz/"
  },
  {
-  "agrees": 13,
+  "agrees": 14,
   "approved": true,
   "author": "",
   "author_id": "10003",
