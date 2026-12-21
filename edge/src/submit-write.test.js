@@ -444,7 +444,6 @@ describe("recommendation submissions", () => {
     const db = new FakeD1();
     const refused = [
       "http://github.com/owner/repo",
-      "https://gitlab.com/owner/repo",
       "https://github.com/owner",
       "https://github.com/owner/repo/tree/main",
       "https://github.com/owner/repo/",
@@ -459,10 +458,21 @@ describe("recommendation submissions", () => {
       const response = await call(db, RECOMMEND, { body: { ...recommendation, p_url: url } });
       expect(response.status).toBe(400);
       expect(await response.json()).toEqual({
-        error: "invalid_url", message: "recommendation must link a GitHub project",
+        error: "invalid_url", message: "recommendation must link a GitHub project or https website",
       });
     }
     expect(db.recommendations.size).toBe(0);
+  });
+
+  it("accepts an https website as a recommendation so closed-source apps can enter the same vote queue", async () => {
+    const db = new FakeD1();
+    const response = await call(db, RECOMMEND, {
+      body: { ...recommendation, p_name: "官网应用", p_url: "https://example.com/app" },
+    });
+    expect(response.status).toBe(200);
+    expect([...db.recommendations.values()][0]).toMatchObject({
+      name: "官网应用", url: "https://example.com/app",
+    });
   });
 
   it("stores the submission with the client's own parameter names and answers its id", async () => {

@@ -969,6 +969,8 @@ private fun SuggestedApp.asPinned(): RecommendedApp = RecommendedApp(
     license = license,
     icon = icon,
     mark = tileMark,
+    openSource = url.startsWith("https://github.com/", ignoreCase = true) ||
+        url.startsWith("https://www.github.com/", ignoreCase = true),
     featured = true,
     latestVersion = latestVersion,
     latestPrerelease = latestPrerelease,
@@ -1831,7 +1833,7 @@ private object BundledIcons {
  * 格子退回 [mark] 画的色块——图床不通的时候列表也不会空一格。
  */
 @Composable
-private fun rememberTileIcon(source: String?): ImageBitmap? {
+internal fun rememberTileIcon(source: String?): ImageBitmap? {
     if (source.isNullOrBlank()) return null
     val bitmap by produceState<ImageBitmap?>(initialValue = null, source) {
         value = if (source.startsWith("http", ignoreCase = true)) {

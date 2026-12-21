@@ -1,8 +1,11 @@
 package io.github.samolego.canta.data.community
 
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.toPixelMap
 import io.github.samolego.canta.data.imagebed.ImageBed
+import io.github.samolego.canta.data.recommend.Recommendations
+import io.github.samolego.canta.data.recommend.RecommendedApp
+import io.github.samolego.canta.data.recommend.SuggestedApp
+import io.github.samolego.canta.data.recommend.ApprovedSuggestionsCache
+import io.github.samolego.canta.data.recommend.recommendProjectKey
 import io.github.samolego.canta.util.currentTimeMillis
 import io.github.samolego.canta.data.app.AppInfo
 import io.ktor.client.request.get
@@ -138,9 +141,24 @@ data class SharedPlanApp(
     val source: String = "",
     val url: String = "",
     val note: String = "",
+    /** 用户把它提交到应用库后、投票还没通过时的本地状态；已进目录的条目以目录匹配为准。 */
+    val status: String = "",
 ) {
     /** 界面上怎么叫它：有名字用名字，没有就退回包名。 */
     val label: String get() = name.ifBlank { packageName }
+
+    /** 只接受 http(s) 图标地址；旧的 `icon565:` / `icon64:` 压缩串不再参与展示。 */
+    val remoteIconUrl: String?
+        get() = icon.trim().takeIf { it.startsWith("https://") || it.startsWith("http://") }
+
+    /** 去掉旧压缩图标，保存时把历史数据一并清理掉。 */
+    fun withoutCompressedIcon(): SharedPlanApp =
+        if (icon.startsWith(SHARED_PLAN_ICON_PREFIX) || icon.startsWith(LEGACY_ICON_PREFIX) ||
+            icon.startsWith("RGBA64:64x64:")
+        ) copy(icon = "") else this
+
+    /** 已提交但还没被目录采纳。 */
+    val pendingReview: Boolean get() = status == "pending"
 
     /**
      * 图标解码后的 ARGB 像素（`iconSide`² 个，每像素一个 Int）；没有图标或格式不对时为 null，
@@ -161,6 +179,45 @@ data class SharedPlanApp(
      * 交给 UI 直接用，不必自己判断格式 —— 两种格式的边长不同，只有这里知道该按几个字节一个像素读。
      */
     val decodedIcon: SharedPlanIcon? get() = decodeSharedPlanIcon(icon)
+}
+
+/**
+ * 分享集条目对应的系统推荐目录条目：先按包名，再按项目链接匹配。
+ * 只用来优先拿系统已采集的清晰图标和链接，不把分享集内容强行当成开源推荐。
+ */
+fun findRecommendedApp(app: SharedPlanApp, catalog: Recommendations?): RecommendedApp? {
+    val apps = catalog?.apps ?: return null
+    if (app.packageName.isNotBlank()) {
+        apps.firstOrNull {
+            it.packageName.isNotBlank() && it.packageName.equals(app.packageName, ignoreCase = true)
+        }?.let { return it }
+    }
+    if (app.url.isNotBlank()) {
+        val key = recommendProjectKey(app.url)
+        apps.firstOrNull { it.url.isNotBlank() && recommendProjectKey(it.url) == key }?.let { return it }
+    }
+    // 目录里少数条目没写 packageName，用精确名称兜底（已写包名的条目绝不能被同名应用错配）。
+    if (app.packageName.isNotBlank() && app.name.isNotBlank()) {
+        apps.firstOrNull {
+            it.packageName.isBlank() && it.name.equals(app.name, ignoreCase = true)
+        }?.let { return it }
+    }
+    return null
+}
+
+/**
+ * 分享集条目对应的已上榜社区推荐：投票通过但还没进静态目录时，用它判断「待通过」已转正。
+ */
+fun findApprovedSuggestion(app: SharedPlanApp): SuggestedApp? {
+    val rows = ApprovedSuggestionsCache.current()
+    if (app.url.isNotBlank()) {
+        val key = recommendProjectKey(app.url)
+        rows.firstOrNull { recommendProjectKey(it.url) == key }?.let { return it }
+    }
+    if (app.name.isNotBlank()) {
+        rows.firstOrNull { it.name.equals(app.name, ignoreCase = true) }?.let { return it }
+    }
+    return null
 }
 
 /**
@@ -253,47 +310,6 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
         EdgeWrite(rpc.httpClient, EDGE_API_BASE_URL)
     }
 
-    /**
-     * 把 `AppInfo.icon` 缩成 [SHARED_PLAN_ICON_SIDE]² 的大端 RGB565 像素并 base64。
-     *
-     * 为什么自己定格式而不是 PNG：commonMain 里**没有**图片编码器（只有
-     * `decodeToImageBitmap()` 解码），Android / desktop 各要一套 `expect/actual`；而这份数据只要
-     * 自家客户端读得回来。48×48 RGB565 是 4608 字节，base64 6144 字符——比旧的 64×64 ARGB
-     * （21848 字符）小 3.5 倍，正是「4 个图标只显示 2 个」的解法（见 [SHARED_PLAN_ICON_PREFIX]）。
-     *
-     * 每像素两个字节、**先高后低**：
-     * `hi = ((r shr 3) shl 3) or (g shr 5)`，`lo = ((g and 0x1c) shl 3) or (b shr 3)`。
-     * 也就是 `v = ((r and 0xF8) shl 8) or ((g and 0xFC) shl 3) or (b shr 3)` 的高字节在前。
-     *
-     * 采样是自己做的最近邻缩放：`toPixelMap()` 在 commonMain 可用，`drawImage` 缩放要按平台
-     * 各写一遍，不值当。
-     */
-    fun iconPayloadForEditor(bitmap: ImageBitmap?): String = iconPayload(bitmap)
-
-    @OptIn(ExperimentalEncodingApi::class)
-    private fun iconPayload(bitmap: ImageBitmap?): String {
-        if (bitmap == null) return ""
-        val side = SHARED_PLAN_ICON_SIDE
-        val pixels = bitmap.toPixelMap()
-        val rgb565 = ByteArray(side * side * 2)
-        for (y in 0 until side) {
-            val sy = (y * bitmap.height / side).coerceIn(0, bitmap.height - 1)
-            for (x in 0 until side) {
-                val sx = (x * bitmap.width / side).coerceIn(0, bitmap.width - 1)
-                val color = pixels[sx, sy]
-                val r = (color.red * 255f).toInt().coerceIn(0, 255)
-                val g = (color.green * 255f).toInt().coerceIn(0, 255)
-                val b = (color.blue * 255f).toInt().coerceIn(0, 255)
-                val hi = ((r shr 3) shl 3) or (g shr 5)
-                val lo = ((g and 0x1c) shl 3) or (b shr 3)
-                val i = (y * side + x) * 2
-                rgb565[i] = hi.toByte()
-                rgb565[i + 1] = lo.toByte()
-            }
-        }
-        return "$SHARED_PLAN_ICON_PREFIX$side:${Base64.encode(rgb565)}"
-    }
-
     /** 上一次为什么没成：后端的一句话，或 null（网络没通）。 */
     val lastError: String? get() = rpc.lastError
 
@@ -379,10 +395,7 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
                                 put("version", label.take(40))
                                 // 谁装的（应用商店的包名）：读的人据此判断这一项是不是官方渠道来的。
                                 put("source", app.installerPackage.take(60))
-                                put(
-                                    "icon",
-                                    if (index < SHARED_PLAN_ICON_MAX_APPS) iconPayload(app.icon) else "",
-                                )
+                                put("icon", "")
                             },
                         )
                     }
@@ -422,7 +435,7 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
                         name = app.name,
                         version = app.versionName + " (" + app.versionCode + ")",
                         source = app.installerPackage,
-                        icon = app.icon?.let { bitmap -> iconPayload(bitmap) }.orEmpty(),
+                        icon = "",
                     )
                 },
             )
@@ -448,15 +461,17 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
             put("p_title", title)
             put("p_summary", summary)
             put("p_apps", buildJsonArray {
-                apps.forEachIndexed { index, app ->
+                apps.forEach { app ->
+                    val clean = app.withoutCompressedIcon()
                     add(buildJsonObject {
-                        put("package", app.packageName)
-                        put("name", app.name)
-                        put("version", app.version.take(40))
-                        put("source", app.source.take(60))
-                        put("icon", if (index < SHARED_PLAN_ICON_MAX_APPS) app.icon else "")
-                        if (app.url.isNotBlank()) put("url", app.url)
-                        if (app.note.isNotBlank()) put("note", app.note.take(500))
+                        put("package", clean.packageName)
+                        put("name", clean.name)
+                        put("version", clean.version.take(40))
+                        put("source", clean.source.take(60))
+                        put("icon", clean.icon)
+                        if (clean.url.isNotBlank()) put("url", clean.url)
+                        if (clean.note.isNotBlank()) put("note", clean.note.take(500))
+                        if (clean.status == "pending") put("status", "pending")
                     })
                 }
             })
@@ -477,7 +492,7 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
                 id = id,
                 title = title,
                 summary = summary,
-                apps = apps,
+                apps = apps.map { it.withoutCompressedIcon() },
                 author = author,
                 authorId = authorId,
                 model = model,
@@ -519,14 +534,16 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
             put("p_cover_image", coverImage)
             put("p_apps", buildJsonArray {
                 apps.forEach { app ->
+                    val clean = app.withoutCompressedIcon()
                     add(buildJsonObject {
-                        put("package", app.packageName)
-                        put("name", app.name)
-                        put("version", app.version)
-                        put("source", app.source)
-                        put("icon", app.icon)
-                        if (app.url.isNotBlank()) put("url", app.url)
-                        if (app.note.isNotBlank()) put("note", app.note.take(500))
+                        put("package", clean.packageName)
+                        put("name", clean.name)
+                        put("version", clean.version)
+                        put("source", clean.source)
+                        put("icon", clean.icon)
+                        if (clean.url.isNotBlank()) put("url", clean.url)
+                        if (clean.note.isNotBlank()) put("note", clean.note.take(500))
+                        if (clean.status == "pending") put("status", "pending")
                     })
                 }
             })
@@ -538,7 +555,7 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
                 summary = summary,
                 visibility = visibility,
                 coverImage = coverImage,
-                apps = apps,
+                apps = apps.map { it.withoutCompressedIcon() },
                 updatedAt = currentTimeMillis().toString(),
             ) else it
         }

@@ -1794,6 +1794,21 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                             coverImage = cover,
                         ) != null
                     },
+                    onSubmitRecommendation = { app ->
+                        val identity = DeviceIdentity.current(deps.settings)
+                        val author = DeviceIdentity.displayName(deps.settings)
+                        val link = app.url.trim()
+                        if (link.startsWith("https://")) {
+                            communityRepository.addSuggestedApp(
+                                name = app.name.ifBlank { app.packageName },
+                                url = link,
+                                summary = app.note.take(300).ifBlank { "来自分享集" },
+                                category = "tools",
+                                author = author,
+                                authorId = identity.owner.ifEmpty { identity.token },
+                            ) != null
+                        } else false
+                    },
                 )
             }
             backPreviewComposable(route = Screen.SharedPlanEdit.route) { entry ->
@@ -1833,6 +1848,21 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                                 coverImage = cover,
                                 apps = apps,
                             )
+                        },
+                        onSubmitRecommendation = { app ->
+                            val identity = DeviceIdentity.current(deps.settings)
+                            val author = DeviceIdentity.displayName(deps.settings)
+                            val link = app.url.trim()
+                            if (link.startsWith("https://")) {
+                                communityRepository.addSuggestedApp(
+                                    name = app.name.ifBlank { app.packageName },
+                                    url = link,
+                                    summary = app.note.take(300).ifBlank { "来自分享集" },
+                                    category = "tools",
+                                    author = author,
+                                    authorId = identity.owner.ifEmpty { identity.token },
+                                ) != null
+                            } else false
                         },
                     )
                 }

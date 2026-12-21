@@ -592,6 +592,12 @@
     <string name="share_add_app">新增應用</string>
     <string name="share_add_link">新增外部連結</string>
     <string name="share_app_note">備註（選填）</string>
+    <string name="share_status_pending">待通過</string>
+    <string name="share_status_unlisted">未收錄</string>
+    <string name="share_upload_link_hint">開源連結或網站</string>
+    <string name="share_upload_to_catalog">提交到應用庫</string>
+    <string name="share_upload_success">已提交，等待投票通過</string>
+    <string name="share_upload_failed">提交失敗</string>
     <string name="share_apps_count">%1$d 個應用</string>
     <string name="share_picked_n">已選 %1$d 個</string>
     <string name="share_apps_n">%1$d 個應用</string>

@@ -65,6 +65,9 @@ import io.github.samolego.canta.data.community.SharedPlanComment
 import io.github.samolego.canta.data.community.SharedPlanStore
 import io.github.samolego.canta.data.community.SharedPlanSavedStore
 import io.github.samolego.canta.data.community.SharedPlanVoter
+import io.github.samolego.canta.data.community.findApprovedSuggestion
+import io.github.samolego.canta.data.community.findRecommendedApp
+import io.github.samolego.canta.data.recommend.Recommendations
 import io.github.samolego.canta.generated.resources.share_voters_load_error
 import io.github.samolego.canta.generated.resources.share_save_a11y
 import io.github.samolego.canta.generated.resources.fv_unsave_a11y
@@ -99,6 +102,8 @@ import io.github.samolego.canta.generated.resources.share_sender_none
 import io.github.samolego.canta.generated.resources.share_tab_apps
 import io.github.samolego.canta.generated.resources.share_tab_comments
 import io.github.samolego.canta.generated.resources.share_tab_likes
+import io.github.samolego.canta.generated.resources.share_status_pending
+import io.github.samolego.canta.generated.resources.share_status_unlisted
 import io.github.samolego.canta.ui.component.shortStamp
 import io.github.samolego.canta.ui.component.PostImageCache
 import io.github.samolego.canta.ui.fl.FlGlyphIcon
@@ -160,6 +165,7 @@ fun SharedPlanDetailScreen(
     val txtDeleted = stringResource(Res.string.share_manage_deleted)
 
     var plan by remember(planId) { mutableStateOf<SharedPlan?>(null) }
+    var catalog by remember { mutableStateOf(Recommendations.peek()) }
     var loading by remember(planId) { mutableStateOf(true) }
     var loadError by remember(planId) { mutableStateOf<String?>(null) }
     var reloads by remember(planId) { mutableIntStateOf(0) }
@@ -188,6 +194,10 @@ fun SharedPlanDetailScreen(
         plan = rows?.firstOrNull { it.id == planId }
         loadError = if (rows == null) store.lastError else null
         loading = false
+    }
+
+    LaunchedEffect(Unit) {
+        catalog = Recommendations.load()
     }
 
     // 已上传的封面异步读取；没有封面时详情退回应用图标拼图。
@@ -350,11 +360,16 @@ fun SharedPlanDetailScreen(
                 }
                 when (tab) {
                     TAB_APPS -> items(current.apps, key = { "detail-app-${it.packageName}" }) { app ->
+                        val known = findRecommendedApp(app, catalog)
+                        val approved = findApprovedSuggestion(app)
                         SharedPlanAppRow(
                             app = app,
+                            catalog = catalog,
                             onOpen = {
-                                // 添加链接进来的开源项目直接打开原链接；没有链接的已安装包再退回安装状态/酷安搜索。
-                                val link = app.url.trim().ifBlank { app.packageName.trim() }
+                                // 添加链接/已进目录的开源项目直接打开原链接；没有链接的已安装包再退回安装状态/酷安搜索。
+                                val link = app.url.trim().ifBlank { known?.url.orEmpty().trim() }
+                                    .ifBlank { approved?.url.orEmpty().trim() }
+                                    .ifBlank { app.packageName.trim() }
                                 when {
                                     link.startsWith("https://") || link.startsWith("http://") ->
                                         platform.openUrl(link)
@@ -662,16 +677,18 @@ private fun SharedPlanTabs(
 
 /** 清单里的一行：名称与版本、包名、来源，右边保留下载入口。 */
 @Composable
-private fun SharedPlanAppRow(app: SharedPlanApp, onOpen: () -> Unit) {
+private fun SharedPlanAppRow(app: SharedPlanApp, catalog: Recommendations?, onOpen: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val sourceLabel = installerLabel(app.source)
+    val catalogApp = findRecommendedApp(app, catalog)
+    val approved = findApprovedSuggestion(app)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 6.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SharedPlanAppIcon(app = app, fallback = app.label, size = 38.dp)
+        SharedPlanAppIcon(app = app, fallback = app.label, size = 38.dp, catalog = catalog)
         Spacer(Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -683,6 +700,18 @@ private fun SharedPlanAppRow(app: SharedPlanApp, onOpen: () -> Unit) {
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
+                if (catalogApp == null && approved == null) {
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(
+                            if (app.pendingReview) Res.string.share_status_pending
+                            else Res.string.share_status_unlisted,
+                        ),
+                        style = FlText.caption2,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
                 if (app.version.isNotBlank()) {
                     Spacer(Modifier.width(6.dp))
                     Text(

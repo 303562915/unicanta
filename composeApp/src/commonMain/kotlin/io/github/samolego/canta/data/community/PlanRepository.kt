@@ -30,6 +30,7 @@ import io.github.samolego.canta.data.recommend.RecommendAppMetadata
 import io.github.samolego.canta.data.recommend.ReleasePick
 import io.github.samolego.canta.data.recommend.SuggestedApp
 import io.github.samolego.canta.data.recommend.SuggestedAppVote
+import io.github.samolego.canta.data.recommend.rememberSuggestedApps
 import io.github.samolego.canta.data.recommend.githubOwnerOf
 import io.github.samolego.canta.data.recommend.githubProxyUrl
 import io.github.samolego.canta.data.recommend.githubRepoOf
@@ -4890,7 +4891,7 @@ class PlanRepository(
             if (currentTimeMillis() - suggestionSnapshotReadAt < SNAPSHOT_CACHE_TTL_MS) {
                 edgeSuggestionSnapshot.cached(viewerOverride = cacheViewer)?.let { cached ->
                     markAnswered()
-                    return overlayMyRecommendVotes(viewer, cached)
+                    return rememberSuggestedApps(overlayMyRecommendVotes(viewer, cached))
                 }
             }
             when (val edge = edgeSuggestionSnapshot.refreshResult(limit = SNAPSHOT_PAGE_LIMIT, viewerOverride = cacheViewer)) {
@@ -4898,7 +4899,7 @@ class PlanRepository(
                     // 边缘整轮成功（包括空列表）就是答案，不再回落离线快照 / Supabase。
                     suggestionSnapshotReadAt = currentTimeMillis()
                     markAnswered()
-                    return overlayMyRecommendVotes(viewer, edge.rows)
+                    return rememberSuggestedApps(overlayMyRecommendVotes(viewer, edge.rows))
                 }
                 SnapshotRefreshResult.Unavailable -> Unit
             }
@@ -4914,10 +4915,10 @@ class PlanRepository(
 
         // 后端答了就以它为准：它同时带着内容与 mine，是完整答案——**不**叠本机记录，
         // 别拿本机的旧记忆去盖服务端此刻现算的结果。
-        if (live != null) return live
+        if (live != null) return rememberSuggestedApps(live)
         // 后端没答：用快照的内容，`mine` 由本机记录补（补不到就是 null，按钮不点亮），
         // 条目与票数照旧在。
-        return snapshot?.let { overlayMyRecommendVotes(viewer, it) }
+        return rememberSuggestedApps(snapshot?.let { overlayMyRecommendVotes(viewer, it) })
     }
 
     /**

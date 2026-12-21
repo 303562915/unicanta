@@ -98,6 +98,8 @@ const MAX_COVER_IMAGE_LENGTH = 300000;
 // 旧的 `icon64:`（64×64 ARGB，base64 后约 21.8 KB）现在会被这一道挡掉 —— 老客户端的图标会变空，
 // 但清单本身照常入库，不是拒绝整份清单。
 const MAX_APP_ICON_LENGTH = 7000;
+// 新客户端不再上传压缩像素图：`icon` 可以留空，或只存一条清晰的 http(s) 图标地址。
+const MAX_APP_ICON_URL_LENGTH = 500;
 const MAX_URL_LENGTH = 2048;
 const MAX_APPS = 300;
 // 评论正文上限，与 Supabase `comment_add` 的 `left(btrim(p_body), 200)` 同口径。
@@ -405,9 +407,15 @@ function cleanApps(rawApps) {
     let icon = "";
     const rawIcon = typeof entry.icon === "string" ? entry.icon.trim() : "";
     if (rawIcon !== ""
+        && rawIcon.length <= MAX_APP_ICON_URL_LENGTH
+        && (rawIcon.startsWith("https://") || rawIcon.startsWith("http://"))) {
+      // 新格式只接受清晰图标 URL，不再让客户端内嵌压缩像素。
+      icon = rawIcon;
+    } else if (rawIcon !== ""
         && rawIcon.length <= MAX_APP_ICON_LENGTH
         && rawIcon.length <= budget
         && ICON_PREFIXES.some((prefix) => rawIcon.startsWith(prefix))) {
+      // 老客户端兼容：仍收旧的压缩格式，但新写入不再产生它。
       icon = rawIcon;
       budget -= rawIcon.length;
     }
@@ -419,6 +427,7 @@ function cleanApps(rawApps) {
       icon,
       url: text(entry.url, MAX_URL_LENGTH),
       note: text(entry.note, 500),
+      status: entry.status === "pending" ? "pending" : "",
     });
   }
   return { value: items };

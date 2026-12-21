@@ -1681,6 +1681,12 @@
     <string name="share_add_app">Add apps</string>
     <string name="share_add_link">Add external link</string>
     <string name="share_app_note">Note (optional)</string>
+    <string name="share_status_pending">Pending review</string>
+    <string name="share_status_unlisted">Not in catalog</string>
+    <string name="share_upload_link_hint">Open-source link or website</string>
+    <string name="share_upload_to_catalog">Submit to app catalog</string>
+    <string name="share_upload_success">Submitted, waiting for approval</string>
+    <string name="share_upload_failed">Submit failed</string>
     <string name="share_generated_cover">Generated cover</string>
     <string name="share_save_collection">Save shared picks</string>
     <string name="share_delete_confirm">Delete “%1$s”? This also removes its comments and likes.</string>

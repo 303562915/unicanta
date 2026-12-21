@@ -81,6 +81,22 @@ data class SuggestedApp(
     }
 }
 
+/** 最近一次推荐列表拉到的已上榜社区条目；分享集用它判断「待通过」是否已经转正。 */
+object ApprovedSuggestionsCache {
+    private var rows: List<SuggestedApp> = emptyList()
+
+    fun update(all: List<SuggestedApp>) {
+        rows = all.filter { it.applied }
+    }
+
+    fun current(): List<SuggestedApp> = rows
+}
+
+fun rememberSuggestedApps(rows: List<SuggestedApp>?): List<SuggestedApp>? {
+    if (rows != null) ApprovedSuggestionsCache.update(rows)
+    return rows
+}
+
 /** What the backend answered after one vote: the fresh counts and whether the entry now stands. */
 data class SuggestedAppVote(
     val agrees: Int = 0,

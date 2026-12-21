@@ -1617,6 +1617,12 @@
     <string name="share_add_app">添加应用</string>
     <string name="share_add_link">添加外链</string>
     <string name="share_app_note">备注（选填）</string>
+    <string name="share_status_pending">待通过</string>
+    <string name="share_status_unlisted">未收录</string>
+    <string name="share_upload_link_hint">开源链接或网站</string>
+    <string name="share_upload_to_catalog">提交到应用库</string>
+    <string name="share_upload_success">已提交，等待投票通过</string>
+    <string name="share_upload_failed">提交失败</string>
     <string name="share_save_collection">保存推荐分享集</string>
     <string name="share_delete_confirm">删除「%1$s」？此操作会移除这份应用集及其评论和点赞。</string>
     <string name="share_link_prompt">复制这个应用集链接</string>

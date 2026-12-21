@@ -55,6 +55,9 @@ import io.github.samolego.canta.data.app.AppInfo
 import io.github.samolego.canta.data.community.SharedPlan
 import io.github.samolego.canta.data.community.SharedPlanApp
 import io.github.samolego.canta.data.community.SharedPlanStore
+import io.github.samolego.canta.data.community.findApprovedSuggestion
+import io.github.samolego.canta.data.community.findRecommendedApp
+import io.github.samolego.canta.data.recommend.Recommendations
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.share_add_app
 import io.github.samolego.canta.generated.resources.share_add_link
@@ -77,6 +80,12 @@ import io.github.samolego.canta.generated.resources.share_manage_edit
 import io.github.samolego.canta.generated.resources.share_manage_create
 import io.github.samolego.canta.generated.resources.share_picker_search
 import io.github.samolego.canta.generated.resources.share_pick_apps
+import io.github.samolego.canta.generated.resources.share_status_pending
+import io.github.samolego.canta.generated.resources.share_status_unlisted
+import io.github.samolego.canta.generated.resources.share_upload_failed
+import io.github.samolego.canta.generated.resources.share_upload_link_hint
+import io.github.samolego.canta.generated.resources.share_upload_success
+import io.github.samolego.canta.generated.resources.share_upload_to_catalog
 import io.github.samolego.canta.ui.component.PostImageCache
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import kotlinx.coroutines.Dispatchers
@@ -97,6 +106,7 @@ fun SharedPlanEditScreen(
     uploadCover: suspend (ByteArray) -> String?,
     onBack: () -> Unit,
     onSavePlan: suspend (SharedPlan?, String, String, String, String, List<SharedPlanApp>) -> Boolean,
+    onSubmitRecommendation: suspend (SharedPlanApp) -> Boolean = { false },
 ) {
     val scope = rememberCoroutineScope()
     val isNew = plan == null
@@ -105,7 +115,9 @@ fun SharedPlanEditScreen(
     var summary by remember(key) { mutableStateOf(plan?.summary.orEmpty()) }
     var visible by remember(key) { mutableStateOf(plan?.visibility != "private") }
     var cover by remember(key) { mutableStateOf(plan?.coverImage.orEmpty()) }
-    var apps by remember(key) { mutableStateOf(plan?.apps.orEmpty()) }
+    var apps by remember(key) { mutableStateOf(plan?.apps.orEmpty().map { it.withoutCompressedIcon() }) }
+    var catalog by remember { mutableStateOf(Recommendations.peek()) }
+    var submittingPackage by remember { mutableStateOf<String?>(null) }
     var deviceApps by remember { mutableStateOf<List<AppInfo>>(emptyList()) }
     var icons by remember { mutableStateOf<Map<String, ImageBitmap>>(emptyMap()) }
     var adding by remember { mutableStateOf(false) }
@@ -122,6 +134,16 @@ fun SharedPlanEditScreen(
     val coverGenerateError = stringResource(Res.string.share_cover_generate_error)
     val coverGeneratedText = stringResource(Res.string.share_generated_cover)
     val savedText = stringResource(if (isNew) Res.string.share_manage_created else Res.string.share_manage_saved)
+    val pendingText = stringResource(Res.string.share_status_pending)
+    val unlistedText = stringResource(Res.string.share_status_unlisted)
+    val uploadText = stringResource(Res.string.share_upload_to_catalog)
+    val uploadLinkHint = stringResource(Res.string.share_upload_link_hint)
+    val uploadSuccess = stringResource(Res.string.share_upload_success)
+    val uploadFailed = stringResource(Res.string.share_upload_failed)
+
+    LaunchedEffect(Unit) {
+        catalog = Recommendations.load()
+    }
 
     LaunchedEffect(cover) {
         coverBitmap = if (cover.startsWith("http://") || cover.startsWith("https://")) PostImageCache.load(cover) else null
@@ -243,11 +265,20 @@ fun SharedPlanEditScreen(
                                 Text(stringResource(Res.string.share_cover_choose))
                             }
                             TextButton(onClick = {
-                                val generated = generatedCoverBytes(apps, deviceApps, icons)
-                                if (generated == null) {
-                                    error = coverGenerateError
-                                } else {
-                                    scope.launch {
+                                scope.launch {
+                                    var coverApps = deviceApps
+                                    var coverIcons = icons
+                                    if (coverApps.isEmpty() || coverIcons.isEmpty()) {
+                                        coverApps = runCatching { loadApps() }.getOrDefault(emptyList()).filter { !it.isUninstalled }
+                                        coverIcons = runCatching { loadIcons() }.getOrDefault(emptyMap())
+                                        coverApps = coverApps.map { app -> app.copy(icon = coverIcons[app.packageName] ?: app.icon) }
+                                        deviceApps = coverApps
+                                        icons = coverIcons
+                                    }
+                                    val generated = generatedCoverBytes(apps, coverApps, coverIcons)
+                                    if (generated == null) {
+                                        error = coverGenerateError
+                                    } else {
                                         val compressed = withContext(Dispatchers.Default) {
                                             platform.compressImage(generated, 2 * 1024 * 1024)
                                         }
@@ -326,17 +357,31 @@ fun SharedPlanEditScreen(
                     Row(
                         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow)
                             .clickable {
+                                val known = findRecommendedApp(
+                                    SharedPlanApp(packageName = app.packageName, name = app.name),
+                                    catalog,
+                                )
+                                val approved = findApprovedSuggestion(
+                                    SharedPlanApp(packageName = app.packageName, name = app.name),
+                                )
                                 apps = apps + SharedPlanApp(
                                     packageName = app.packageName,
                                     name = app.name,
                                     version = app.versionName + " (" + app.versionCode + ")",
                                     source = app.installerPackage,
-                                    icon = icons[app.packageName]?.let { store.iconPayloadForEditor(it) }.orEmpty(),
+                                    icon = "",
+                                    url = known?.url ?: approved?.url.orEmpty(),
                                 )
                             }.padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        SharedPlanAppIcon(SharedPlanApp(packageName = app.packageName, name = app.name, icon = icons[app.packageName]?.let { store.iconPayloadForEditor(it) }.orEmpty()), app.name, 36.dp)
+                        SharedPlanAppIcon(
+                            SharedPlanApp(packageName = app.packageName, name = app.name),
+                            app.name,
+                            36.dp,
+                            catalog = catalog,
+                            bitmapOverride = icons[app.packageName],
+                        )
                         Text(app.name, modifier = Modifier.weight(1f).padding(start = 10.dp))
                         Icon(Icons.Default.Add, null, tint = MaterialTheme.colorScheme.primary)
                     }
@@ -369,10 +414,67 @@ fun SharedPlanEditScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        SharedPlanAppIcon(app, app.label, 44.dp)
+                        SharedPlanAppIcon(
+                            app,
+                            app.label,
+                            44.dp,
+                            catalog = catalog,
+                            bitmapOverride = icons[app.packageName]
+                                ?: deviceApps.firstOrNull { it.packageName == app.packageName }?.icon,
+                        )
                         Column(Modifier.weight(1f).padding(start = 10.dp)) {
                             Text(app.label, style = MaterialTheme.typography.titleMedium)
                             if (app.version.isNotBlank()) Text(app.version, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    val catalogApp = findRecommendedApp(app, catalog)
+                    val approved = findApprovedSuggestion(app)
+                    val pending = app.status == "pending"
+                    if (catalogApp == null && approved == null) {
+                        Text(
+                            text = if (pending) pendingText else unlistedText,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        OutlinedTextField(
+                            value = app.url,
+                            onValueChange = { value ->
+                                apps = apps.toMutableList().also {
+                                    it[index] = app.copy(
+                                        url = value.take(2048),
+                                        status = if (value.trim() == app.url.trim()) app.status else "",
+                                    )
+                                }
+                            },
+                            label = { Text(uploadLinkHint) },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                        )
+                        if (!pending) {
+                            TextButton(
+                                onClick = {
+                                    val target = app.copy(url = app.url.trim())
+                                    submittingPackage = app.packageName
+                                    scope.launch {
+                                        val ok = runCatching { onSubmitRecommendation(target) }.getOrDefault(false)
+                                        submittingPackage = null
+                                        if (ok) {
+                                            apps = apps.toMutableList().also { list ->
+                                                val at = list.indexOfFirst {
+                                                    it.packageName == app.packageName && it.name == app.name
+                                                }
+                                                if (at >= 0) {
+                                                    list[at] = list[at].copy(url = target.url, status = "pending")
+                                                }
+                                            }
+                                            platform.showMessage(uploadSuccess)
+                                        } else {
+                                            platform.showMessage(uploadFailed)
+                                        }
+                                    }
+                                },
+                                enabled = submittingPackage == null && app.url.trim().startsWith("https://"),
+                            ) { Text(uploadText) }
                         }
                     }
                     OutlinedTextField(
@@ -414,21 +516,15 @@ private fun generatedCoverBytes(
     chosen.forEachIndexed { index, entry ->
         val bitmap = icons[entry.packageName] ?: deviceApps.firstOrNull { it.packageName == entry.packageName }?.icon
         val iconPixels = bitmap?.toPixelMap()
-        val decodedIcon = entry.decodedIcon
         val left = (index % columns) * cellWidth
         val top = (index / columns) * cellHeight
         for (y in 0 until cellHeight) for (x in 0 until cellWidth) {
-            // 编辑页手里有设备原始图标时优先用原始位图；只有找不到原图才退回清单里的 48px 压缩图标。
+            // 编辑页手里有设备原始图标时优先用原始位图；找不到原图就留底色，不再使用旧的压缩像素图。
             val color = when {
                 bitmap != null && iconPixels != null -> {
                     val sx = (x * bitmap.width / cellWidth).coerceIn(0, bitmap.width - 1)
                     val sy = (y * bitmap.height / cellHeight).coerceIn(0, bitmap.height - 1)
                     iconPixels[sx, sy]
-                }
-                decodedIcon != null -> {
-                    val sx = (x * decodedIcon.side / cellWidth).coerceIn(0, decodedIcon.side - 1)
-                    val sy = (y * decodedIcon.side / cellHeight).coerceIn(0, decodedIcon.side - 1)
-                    Color(decodedIcon.pixels[sy * decodedIcon.side + sx])
                 }
                 else -> Color(0xFFE0E4F0)
             }

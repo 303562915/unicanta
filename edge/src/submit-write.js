@@ -276,9 +276,8 @@ function parseRecommendPayload(payload) {
   const url = text(payload.url, MAX_URL_LENGTH);
   if (name === "" || url === "") return { field: name === "" ? "name" : "url" };
 
-  // 原文 `raise exception 'recommendation must link a GitHub project'`：这是在拒绝一条链接，
-  // 不是在拒绝一个请求体 —— 回 400 + 具体理由，客户端表单能把这句话显示出来。
-  if (!isGithubProject(url)) return { invalidUrl: true };
+  // 开源项目仍要求 GitHub 项目根；闭源/官网允许 https 网站，进入同一投票候选池。
+  if (!isAllowedRecommendUrl(url)) return { invalidUrl: true };
 
   const category = text(payload.category, MAX_CATEGORY_LENGTH).toLowerCase();
   return {
@@ -291,6 +290,17 @@ function parseRecommendPayload(payload) {
       author: text(payload.author, MAX_AUTHOR_LENGTH),
     },
   };
+}
+
+function isAllowedRecommendUrl(url) {
+  if (isGithubProject(url)) return true;
+  let parsed;
+  try { parsed = new URL(url); } catch { return false; }
+  if (parsed.protocol !== "https:" || !parsed.hostname) return false;
+  if (parsed.username || parsed.password) return false;
+  const host = parsed.hostname.toLowerCase();
+  // GitHub 仍只接受项目根，不能把 /tree/main、/releases 之类路径混进候选池。
+  return host !== "github.com" && host !== "www.github.com";
 }
 
 function isGithubProject(url) {
@@ -558,7 +568,7 @@ export async function submitWrite(request, env, options = {}) {
     : parseDescriptionFixPayload(payload);
   if (validated.field) return invalid(validated.field);
   if (validated.invalidUrl) {
-    return reply({ error: "invalid_url", message: "recommendation must link a GitHub project" }, 400);
+    return reply({ error: "invalid_url", message: "recommendation must link a GitHub project or https website" }, 400);
   }
 
   const now = Date.now();

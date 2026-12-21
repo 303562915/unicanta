@@ -51,10 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Paint
-import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,6 +62,9 @@ import io.github.samolego.canta.data.app.AppInfo
 import io.github.samolego.canta.data.community.SharedPlan
 import io.github.samolego.canta.data.community.SharedPlanApp
 import io.github.samolego.canta.data.community.SharedPlanStore
+import io.github.samolego.canta.data.community.findApprovedSuggestion
+import io.github.samolego.canta.data.community.findRecommendedApp
+import io.github.samolego.canta.data.recommend.Recommendations
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.cancel
 import io.github.samolego.canta.generated.resources.share_apps_count
@@ -529,7 +529,9 @@ internal fun SharePlanIconCollage(
     apps: List<SharedPlanApp>,
     fallback: String,
     cell: Dp = 30.dp,
+    catalog: Recommendations? = null,
 ) {
+    val activeCatalog = catalog ?: Recommendations.peek()
     val gap = 2.dp
     val columns = if (apps.size <= 4) 2 else 3
     val rows = if (apps.isEmpty()) 0 else (apps.size + columns - 1) / columns
@@ -546,7 +548,7 @@ internal fun SharePlanIconCollage(
                                 .background(MaterialTheme.colorScheme.surfaceContainer),
                         )
                     } else {
-                        SharedPlanAppIcon(app = app, fallback = fallback, size = cell)
+                        SharedPlanAppIcon(app = app, fallback = fallback, size = cell, catalog = activeCatalog)
                     }
                 }
             }
@@ -554,41 +556,24 @@ internal fun SharePlanIconCollage(
     }
 }
 
-/**
- * 把 [SharedPlanApp.decodedIcon] 的 ARGB 像素画进一张 `side × side` 的 [ImageBitmap]。
- *
- * common 的 `ImageBitmap` 只有 `readPixels` / `toPixelMap`，**没有** `writePixels`（那是 Android 侧
- * 扩展，desktop 编译直接 Unresolved reference），所以走 `Canvas(bitmap)` 逐像素 `drawRect`。
- *
- * 边长由调用方给（新数据 48×48，旧的 `icon64:` 数据 64×64）：写死常量的话旧数据会被画成
- * 半张图。同一行相邻且同色的像素合并成一个 run 再画——应用图标底色大片相同，实际调用数能砍掉
- * 一大半。
- */
-private fun pixelsToIconBitmap(pixels: IntArray, side: Int): ImageBitmap {
-    val bitmap = ImageBitmap(side, side)
-    val canvas = Canvas(bitmap)
-    val paint = Paint()
-    for (y in 0 until side) {
-        var x = 0
-        while (x < side) {
-            val color = pixels[y * side + x]
-            var end = x + 1
-            while (end < side && pixels[y * side + end] == color) end++
-            paint.color = Color(color)
-            canvas.drawRect(x.toFloat(), y.toFloat(), end.toFloat(), y + 1f, paint)
-            x = end
-        }
-    }
-    return bitmap
-}
-
 @Composable
-internal fun SharedPlanAppIcon(app: SharedPlanApp, fallback: String, size: Dp) {
-    val bitmap = remember(app.icon) {
-        runCatching { app.decodedIcon }.getOrNull()?.let { icon ->
-            runCatching { pixelsToIconBitmap(icon.pixels, icon.side) }.getOrNull()
-        }
+internal fun SharedPlanAppIcon(
+    app: SharedPlanApp,
+    fallback: String,
+    size: Dp,
+    catalog: Recommendations? = null,
+    bitmapOverride: ImageBitmap? = null,
+) {
+    val activeCatalog = catalog ?: Recommendations.peek()
+    val catalogApp = remember(app.packageName, app.url, activeCatalog) {
+        findRecommendedApp(app, activeCatalog)
     }
+    val approved = remember(app.url, app.name) { findApprovedSuggestion(app) }
+    val iconSource = catalogApp?.icon?.takeIf { it.isNotBlank() }
+        ?: approved?.icon?.takeIf { it.isNotBlank() }
+        ?: app.remoteIconUrl
+    val loaded = rememberTileIcon(iconSource)
+    val bitmap = bitmapOverride ?: loaded
     Box(
         modifier = Modifier
             .size(size)

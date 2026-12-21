@@ -481,6 +481,22 @@ describe("shared-plan-write add (shared_plan_add)", () => {
     expect(JSON.parse(stored.apps_json)[0].icon).toBe(icon);
   });
 
+  it("stores a clear https icon URL and pending review status without touching the legacy icon budget", async () => {
+    const env = makeEnv(new FakeD1());
+    const icon = "https://303562915.github.io/unicanta/icons/hail.png";
+    await call(env, ADD_PATH, {
+      token: TOKEN,
+      body: addBody({ p_apps: [{
+        package: "com.aistra.hail", name: "Hail", icon,
+        url: "https://github.com/aistra0528/Hail", status: "pending",
+      }] }),
+    });
+    const stored = JSON.parse([...env.DB.plans.values()][0].apps_json)[0];
+    expect(stored.icon).toBe(icon);
+    expect(stored.url).toBe("https://github.com/aistra0528/Hail");
+    expect(stored.status).toBe("pending");
+  });
+
   it("drops an unknown data: prefix and an oversize icon, like the original case", async () => {
     const env = makeEnv(new FakeD1());
     await call(env, ADD_PATH, {
