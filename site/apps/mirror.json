@@ -57,14 +57,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/1zumiii__AppOpsNext/latest.apk"
     },
     {
-      "asset": "jiumi-0.9.3.apk",
+      "asset": "jiumi-0.9.4.apk",
       "name": "揪咪",
       "package": "com.ybblab.jiumi",
       "repo": "ybblab/Jiumi",
-      "sha256": "e878af74c2011a106d5aacd92a643975362b6b34528b67423539de598c8ddeae",
-      "size": 6202988,
-      "source": "https://github.com/ybblab/Jiumi/releases/download/v0.9.3/jiumi-0.9.3.apk",
-      "tag": "v0.9.3",
+      "sha256": "b776a5bca9c7795493cf4f9f3bb8b6bb75f44fc0877c527832ab2f0f90efb316",
+      "size": 6219372,
+      "source": "https://github.com/ybblab/Jiumi/releases/download/v0.9.4/jiumi-0.9.4.apk",
+      "tag": "v0.9.4",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/ybblab__Jiumi/latest.apk"
     },
     {
@@ -149,10 +149,10 @@
       "name": "unicanta",
       "package": "io.github.a303562915.unicanta",
       "repo": "303562915/unicanta",
-      "sha256": "e54475c30c518cd65cac138a91d8be38ab62039df3a48dacee2274c7d4dce097",
-      "size": 23095463,
-      "source": "https://github.com/303562915/unicanta/releases/download/v4.3.54/androidApp-release.apk",
-      "tag": "v4.3.54",
+      "sha256": "6b2688af57769c49f2da0059b0324436fc59bcc4b1e0e589c5ca0712e0567f14",
+      "size": 23249571,
+      "source": "https://github.com/303562915/unicanta/releases/download/v4.3.55/androidApp-release.apk",
+      "tag": "v4.3.55",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/303562915__unicanta/latest.apk"
     },
     {
@@ -420,6 +420,17 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/komi-store__komi-store/latest.apk"
     },
     {
+      "asset": "PiliPlus_android_2.2.1-217fb54f5+5655_arm64-v8a.apk",
+      "name": "PiliPlus",
+      "package": "com.example.piliplus",
+      "repo": "bggRGjQaUbCoE/PiliPlus",
+      "sha256": "50565b721390f28c1b4977de2ea5b7e8319098a0873f4c7392e037dc51e39e37",
+      "size": 25335911,
+      "source": "https://github.com/bggRGjQaUbCoE/PiliPlus/releases/download/2.2.1/PiliPlus_android_2.2.1-217fb54f5%2B5655_arm64-v8a.apk",
+      "tag": "2.2.1",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/bggRGjQaUbCoE__PiliPlus/latest.apk"
+    },
+    {
       "asset": "SukiSU_Nova_v3.0.0_35000-arm64-v8a-release.apk",
       "name": "SukiSU Nova",
       "package": "com.sukisu.nova",
@@ -475,25 +486,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/wxxsfxyzm__InstallerX-Revived/latest.apk"
     },
     {
-      "asset": "PiliPlus_android_2.2.1-217fb54f5+5655_arm64-v8a.apk",
-      "name": "PiliPlus",
-      "package": "com.example.piliplus",
-      "repo": "bggRGjQaUbCoE/PiliPlus",
-      "sha256": "50565b721390f28c1b4977de2ea5b7e8319098a0873f4c7392e037dc51e39e37",
-      "size": 25335911,
-      "source": "https://github.com/bggRGjQaUbCoE/PiliPlus/releases/download/2.2.1/PiliPlus_android_2.2.1-217fb54f5%2B5655_arm64-v8a.apk",
-      "tag": "2.2.1",
-      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/bggRGjQaUbCoE__PiliPlus/latest.apk"
-    },
-    {
       "asset": "app-release-sign.apk",
       "name": "ShizuCoreFetch",
       "package": "xyz.siwane.shizucorefetch",
       "repo": "elhizazi1/ShizuCoreFetch",
-      "sha256": "2f64c35b699ce388e04274e5625245292d21905b258c1b8f542f26f417eb911a",
-      "size": 5554260,
-      "source": "https://github.com/elhizazi1/ShizuCoreFetch/releases/download/2.5.1/app-release-sign.apk",
-      "tag": "2.5.1",
+      "sha256": "9a5782feee19fdad5999b9babdfbf7019354b4261dafefb6ac4360c7a7a72140",
+      "size": 5578892,
+      "source": "https://github.com/elhizazi1/ShizuCoreFetch/releases/download/v2.5.2/app-release-sign.apk",
+      "tag": "v2.5.2",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/elhizazi1__ShizuCoreFetch/latest.apk"
     },
     {
@@ -563,13 +563,13 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/NLick47__hakimi/latest.apk"
     },
     {
-      "asset": "v3ray_2.4.4.482_arm64-v8a.apk",
+      "asset": "v3ray_2.4.4.492_arm64-v8a.apk",
       "name": "v3ray",
       "package": "com.v2ray.ang",
       "repo": "303562915/v3ray",
-      "sha256": "753259e3d3408bba99ca80574562678f74a2b56e84dfcbb137ee3a0acfad7eee",
-      "size": 26242889,
-      "source": "https://github.com/303562915/v3ray/releases/download/dev/v3ray_2.4.4.482_arm64-v8a.apk",
+      "sha256": "97756c4a9eb7512f2f28b464ea68d568a6ea7bfad5a1eceac0dd573eaee342fa",
+      "size": 26261197,
+      "source": "https://github.com/303562915/v3ray/releases/download/dev/v3ray_2.4.4.492_arm64-v8a.apk",
       "tag": "dev",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/303562915__v3ray/latest.apk"
     },
@@ -604,5 +604,5 @@
       "repo": "PeterCxy/Shelter"
     }
   ],
-  "updated_at": "2026-12-20T21:41:42Z"
+  "updated_at": "2026-12-21T05:43:32Z"
 }
