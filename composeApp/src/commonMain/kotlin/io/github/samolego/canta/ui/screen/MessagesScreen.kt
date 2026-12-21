@@ -322,10 +322,10 @@ private val HintCellWidth = 88.dp
 /**
  * 会话长按菜单的宽度。
  *
- * 菜单里最长的一句是「取消免打扰」（五个字），加上左边的图标和内边距，210dp 足够一行放下；
+ * 菜单里最长的一句是「全部标为已读」（六个字），加上左边的图标和内边距，160dp 足够一行放下；
  * 不定宽的话它会跟着每条文字自己变，一列菜单宽窄不一。
  */
-private val ConversationMenuWidth = 210.dp
+private val ConversationMenuWidth = 160.dp
 
 /** 折叠群聊那个圆底的绿：和互动消息的红一样，一个颜色一件事。 */
 private val GroupGreen: Color = Color(0xFF07C160)
