@@ -231,11 +231,11 @@ private fun GlassMenuPanel(
     // 菜单始终走透明玻璃：主题页「液态玻璃」的「关闭」只管底栏，不让菜单退成实色。
     val effectiveGlass = if (glass == FlGlass.None) FlGlass.Standard else glass
     val glassOn = backdrop != null
-    // 照 AndroidLiquidGlass 的 LiquidBottomTabs：浅色 #FAFAFA 0.40 / 深色 #121212 0.40。
+    // 底色 90% 不透明（只留一点透光）：太透会看不清字，这是用户定的档。
     val tint = if (dark) {
-        Color(0xFF121212).copy(alpha = 0.40f)
+        Color(0xFF121212).copy(alpha = 0.90f)
     } else {
-        Color(0xFFFAFAFA).copy(alpha = 0.40f)
+        Color(0xFFFAFAFA).copy(alpha = 0.90f)
     }
     val fallbackColor = colors.surfaceContainer
     val sheen = if (dark) 0.06f else 0.10f
