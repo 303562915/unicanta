@@ -283,6 +283,7 @@
     <string name="privilege_state_none">未检测到</string>
     <string name="privilege_chooser_title">选择权限来源</string>
     <string name="privilege_chooser_guide_dhizuku">Dhizuku 引导</string>
+    <string name="privilege_chooser_guide_dhizuku_note">按步骤激活 Dhizuku、授予 UniCanta 权限；完成后返回这里，当前页面会保留。</string>
     <string name="privilege_chooser_root_title">root（Magisk / KernelSU / 自带 su）</string>
     <string name="privilege_chooser_root_note">Magisk / KernelSU / 自带 su</string>
     <string name="privilege_chooser_no_root">没有 su，用不了 root。</string>

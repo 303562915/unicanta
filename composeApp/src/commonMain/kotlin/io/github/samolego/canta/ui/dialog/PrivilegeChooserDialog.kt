@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,6 +39,7 @@ import io.github.samolego.canta.generated.resources.privilege_chooser_current
 import io.github.samolego.canta.generated.resources.privilege_chooser_dhizuku_note
 import io.github.samolego.canta.generated.resources.privilege_chooser_download
 import io.github.samolego.canta.generated.resources.privilege_chooser_guide_dhizuku
+import io.github.samolego.canta.generated.resources.privilege_chooser_guide_dhizuku_note
 import io.github.samolego.canta.generated.resources.privilege_chooser_no_root
 import io.github.samolego.canta.generated.resources.privilege_chooser_open_dhizuku
 import io.github.samolego.canta.generated.resources.privilege_chooser_open_manager
@@ -102,12 +104,28 @@ fun PrivilegeChooserDialog(
         },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(
+            Surface(
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
             ) {
-                TextButton(onClick = onOpenDhizukuGuide) {
-                    Text(stringResource(Res.string.privilege_chooser_guide_dhizuku))
+                Column(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.privilege_chooser_guide_dhizuku),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = stringResource(Res.string.privilege_chooser_guide_dhizuku_note),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                    FilledTonalButton(onClick = onOpenDhizukuGuide) {
+                        Text(stringResource(Res.string.privilege_chooser_guide_dhizuku))
+                    }
                 }
             }
             choices

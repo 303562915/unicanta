@@ -503,6 +503,7 @@
     <string name="privilege_state_none">Not detected</string>
     <string name="privilege_chooser_title">Choose the privilege source</string>
     <string name="privilege_chooser_guide_dhizuku">Dhizuku setup guide</string>
+    <string name="privilege_chooser_guide_dhizuku_note">Follow the guided steps to activate Dhizuku, grant UniCanta access, and return here without losing your place.</string>
     <string name="privilege_chooser_root_title">root (Magisk / KernelSU / built-in su)</string>
     <string name="privilege_chooser_root_note">Magisk / KernelSU / built-in su</string>
     <string name="privilege_chooser_no_root">No su here, so root is not an option.</string>

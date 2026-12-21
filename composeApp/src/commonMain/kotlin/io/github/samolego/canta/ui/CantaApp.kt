@@ -2785,7 +2785,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                             }
                         },
                         onOpenDhizukuGuide = {
-                            showPrivilegeChooser = false
                             if (!platform.openTelemetryDhizukuGuide()) {
                                 platform.openUrl("https://github.com/iamr0s/Dhizuku/discussions/16")
                             }
