@@ -46,14 +46,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/LibChecker__LibChecker/latest.apk"
     },
     {
-      "asset": "AppOpsNext-v1.7.3.apk",
+      "asset": "AppOpsNext-v1.8.0.apk",
       "name": "AppOpsNext",
       "package": "dev.izumi.appopsnext",
       "repo": "1zumiii/AppOpsNext",
-      "sha256": "05fc359d073544e10dd1e1fbc67b31fb33d43f6b0db55fa8b040d198b34d3e75",
-      "size": 29096573,
-      "source": "https://github.com/1zumiii/AppOpsNext/releases/download/v1.7.3/AppOpsNext-v1.7.3.apk",
-      "tag": "v1.7.3",
+      "sha256": "bdf0bca35c372d1a699157683282c8ec58530db6784eac6aeebed19855fa146e",
+      "size": 29211553,
+      "source": "https://github.com/1zumiii/AppOpsNext/releases/download/v1.8.0/AppOpsNext-v1.8.0.apk",
+      "tag": "v1.8.0",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/1zumiii__AppOpsNext/latest.apk"
     },
     {
@@ -387,14 +387,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/thejaustin__ShizukuPlus/latest.apk"
     },
     {
-      "asset": "BiliPai-0.14.8.apk",
+      "asset": "BiliPai-0.14.9.apk",
       "name": "BiliPai",
       "package": "com.android.purebilibili",
       "repo": "jay3-yy/BiliPai",
-      "sha256": "ee7c291f077bef05379f160a61dfe72423844863289092f5a0b4c4b27512f6ae",
-      "size": 33634932,
-      "source": "https://github.com/jay3-yy/BiliPai/releases/download/v0.14.8/BiliPai-0.14.8.apk",
-      "tag": "v0.14.8",
+      "sha256": "dd02832a54fe121ad867a4be98ceb9bfcb27d7db9af04cd7bafceaeed77a096d",
+      "size": 33690808,
+      "source": "https://github.com/jay3-yy/BiliPai/releases/download/v0.14.9/BiliPai-0.14.9.apk",
+      "tag": "v0.14.9",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/jay3-yy__BiliPai/latest.apk"
     },
     {
@@ -541,14 +541,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/rustdesk__rustdesk/latest.apk"
     },
     {
-      "asset": "Mulin_2.9.1-326_arm64-v8a_release.apk",
+      "asset": "Mulin_2.9.12-334_arm64-v8a_release.apk",
       "name": "Muse",
       "package": "io.zer0.muse",
       "repo": "Zer0Qing/Muse",
-      "sha256": "4c950cdc4364fb4cb6e13e230faedd2987ad0bfa4a2ad341f8cc05b8db3766ac",
-      "size": 82559679,
-      "source": "https://github.com/Zer0Qing/Mulin/releases/download/v2.9.1/Mulin_2.9.1-326_arm64-v8a_release.apk",
-      "tag": "v2.9.1",
+      "sha256": "269c99a766f9495ae47b405dee65c372613fbb812edb2aa68483b5c19aaa48e8",
+      "size": 79119064,
+      "source": "https://github.com/Zer0Qing/Mulin/releases/download/v2.9.12/Mulin_2.9.12-334_arm64-v8a_release.apk",
+      "tag": "v2.9.12",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/Zer0Qing__Muse/latest.apk"
     },
     {
@@ -563,13 +563,13 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/NLick47__hakimi/latest.apk"
     },
     {
-      "asset": "v3ray_2.4.4.492_arm64-v8a.apk",
+      "asset": "v3ray_2.4.4.496_arm64-v8a.apk",
       "name": "v3ray",
       "package": "com.v2ray.ang",
       "repo": "303562915/v3ray",
-      "sha256": "97756c4a9eb7512f2f28b464ea68d568a6ea7bfad5a1eceac0dd573eaee342fa",
-      "size": 26261197,
-      "source": "https://github.com/303562915/v3ray/releases/download/dev/v3ray_2.4.4.492_arm64-v8a.apk",
+      "sha256": "7456cc8243bb32a9364d89809f65263c7e4feff16eea0882f284dd0294fa8e42",
+      "size": 26263753,
+      "source": "https://github.com/303562915/v3ray/releases/download/dev/v3ray_2.4.4.496_arm64-v8a.apk",
       "tag": "dev",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/303562915__v3ray/latest.apk"
     },
@@ -604,5 +604,5 @@
       "repo": "PeterCxy/Shelter"
     }
   ],
-  "updated_at": "2026-12-21T05:43:32Z"
+  "updated_at": "2026-12-21T15:19:28Z"
 }
