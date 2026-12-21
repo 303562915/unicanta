@@ -33,6 +33,7 @@ class FakeD1 {
     this.banned = banned;
     this.throttle = new Map();
     this.recommendations = new Map();
+    this.iconOverlays = new Map();
     this.descriptions = new Map();
     this.recommendVotes = new Map();
     this.fixVotes = new Map();
@@ -154,6 +155,17 @@ class FakeD1 {
         id, name, url, category, summary, license, author, author_id, applied: 0,
         created_at: createdAt, updated_at: updatedAt,
       });
+      return { rows: [], changes: 1 };
+    }
+    if (sql.includes("SELECT 1 AS present FROM recommendation_icon_overlay")) {
+      const id = String(args[0]);
+      return { rows: this.iconOverlays.has(id) ? [{ present: 1 }] : [], changes: 0 };
+    }
+    if (sql.includes("INSERT INTO recommendation_icon_overlay")) {
+      const [id, icon, updatedAt] = args;
+      if (!this.iconOverlays.has(String(id))) {
+        this.iconOverlays.set(String(id), { icon, updated_at: updatedAt });
+      }
       return { rows: [], changes: 1 };
     }
     if (sql.includes("UPDATE recommend_suggestions") && sql.includes("SET name = ?")) {
@@ -302,6 +314,7 @@ function env(db, overrides = {}) {
 
 function call(db, path, {
   method = "POST", token = TOKEN, body, ip = IP, contentType = "application/json", opts = {},
+  resolveIcon,
 } = {}) {
   const headers = {};
   if (contentType !== null) headers["Content-Type"] = contentType;
@@ -312,7 +325,7 @@ function call(db, path, {
     headers,
     body: body === undefined ? undefined : (typeof body === "string" ? body : JSON.stringify(body)),
   });
-  return submitWrite(request, env(db, opts));
+  return submitWrite(request, env(db, opts), resolveIcon ? { resolveIcon } : {});
 }
 
 /** 读侧的请求形状与 `index.test.js` / `snapshot-read.test.js` 一致：只给 DB。 */
@@ -543,6 +556,26 @@ describe("recommendation submissions", () => {
     const mine = await call(db, RECOMMEND, { body: { ...recommendation, p_name: "V3 v2" } });
     expect(mine.status).toBe(200);
     expect((await mine.json()).id).toBe(first.id);
+  });
+
+  it("stores the resolved icon overlay before answering and never blocks upload when resolution fails", async () => {
+    const db = new FakeD1();
+    const icon = "https://raw.githubusercontent.com/owner/repo/abc/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png";
+    const seen = [];
+    const response = await call(db, RECOMMEND, {
+      body: recommendation,
+      resolveIcon: async (url) => { seen.push(url); return icon; },
+    });
+    expect(response.status).toBe(200);
+    const id = String((await response.json()).id);
+    expect(seen).toEqual([GITHUB_URL]);
+    expect(db.iconOverlays.get(id)).toMatchObject({ icon });
+
+    const failed = await call(new FakeD1(), RECOMMEND, {
+      body: recommendation,
+      resolveIcon: async () => { throw new Error("network down"); },
+    });
+    expect(failed.status).toBe(200);
   });
 });
 

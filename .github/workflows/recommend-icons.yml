@@ -4,10 +4,11 @@
 # `icon = ''` 的条目捡出来，自动下载 / 裁方 / 写进 `site/icons/` 并提交 / 回填 Pages 直链（见
 # tools/fetch-recommend-icons.py）。图标不再传图床——图床的 Functions 请求额度只有每天 10 万次，
 # 而图标是不可变静态小图，放 `site/icons/` 由 pages.yml 发布到 gh-pages 是纯静态资产，不占额度。
-# 幂等，只碰没图标的条目、只覆盖自己新写的文件；找不到图（vector-only 那类）就跳过，留给维护者手工补。
+# 幂等，只碰没图标（或还是 GitHub raw 临时地址）的条目；找不到图就跳过、下次再试。
 #
-# 触发：仓库自带的每小时兜底 + 手动 dispatch。要更快（跟上外部 cron 的 5 分钟节奏），在外部
-# cron 里给这个 workflow 也打一次 dispatch（与 db-backup.yml 同一条路）。
+# 触发：仓库自带的每小时兜底 + 手动 dispatch。新推荐上传时 Worker 会先解析常见路径的 GitHub
+# raw 图标直链，这里负责把 raw 地址改写成自托管 Pages 静态图，并补上仓库布局特殊（SVG / 仅 APK）
+# 的条目。
 
 name: 🖼️ Recommend icons
 
@@ -19,6 +20,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: recommend-icons
@@ -30,13 +32,15 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: master
 
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
 
       - name: Install deps
-        run: pip install --quiet requests Pillow
+        run: pip install --quiet requests Pillow resvg-py
 
       - name: Auto-fill recommendation icons
         env:
@@ -47,14 +51,35 @@ jobs:
         run: python tools/fetch-recommend-icons.py
 
       - name: Commit new icons
+        id: commit
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add site/icons
           if git diff --cached --quiet; then
             echo "no new icons, nothing to commit"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           git commit -m "chore(icons): 新上榜条目的图标"
-          # 显式推到 master：schedule/dispatch 触发时 HEAD 是游离的，裸 `git push` 会报 no upstream。
-          git push origin HEAD:master
+          pushed=false
+          for i in 1 2 3; do
+            if git pull --rebase --autostash origin master && git push origin HEAD:master; then
+              echo "pushed on attempt $i"
+              pushed=true
+              break
+            fi
+            git rebase --abort || true
+            sleep 5
+          done
+          if [ "$pushed" != "true" ]; then
+            echo "::error::could not push new icons after 3 attempts"
+            exit 1
+          fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Publish new icons to Pages
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml -R "$GITHUB_REPOSITORY" --ref master

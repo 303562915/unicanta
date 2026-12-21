@@ -99,6 +99,12 @@ const RECOMMEND_UPDATE_SQL = `
      SET name = ?, summary = ?, category = ?, license = ?, author = ?, updated_at = ?
    WHERE id = ?
 `;
+// 上传时先写入 GitHub raw 直链，定时推荐图标工作流随后把它改写成 Pages 静态地址。
+const ICON_OVERLAY_EXISTS_SQL = "SELECT 1 AS present FROM recommendation_icon_overlay WHERE id = ? LIMIT 1";
+const ICON_OVERLAY_INSERT_SQL = `
+  INSERT INTO recommendation_icon_overlay (id, icon, updated_at) VALUES (?, ?, ?)
+  ON CONFLICT(id) DO NOTHING
+`;
 const RECOMMEND_SETTLE_ROWS_SQL = `
   SELECT s.id AS id,
          s.created_at AS created_at,
@@ -371,7 +377,20 @@ function pickWinner(rows, sizeBar) {
  *   * 项目已经有任何一行（别人提的、待审或已上榜）→ **拒绝**，回 `duplicate`；
  *   * 别的身份提别的项目 → 新增。
  */
-async function submitRecommendation(env, identity, parsed, now) {
+async function fillRecommendationIcon(env, id, url, resolveIcon, stamp) {
+  if (typeof resolveIcon !== "function") return;
+  try {
+    const existing = await env.DB.prepare(ICON_OVERLAY_EXISTS_SQL).bind(String(id)).first();
+    if (existing) return;
+    const icon = await resolveIcon(url);
+    if (typeof icon !== "string" || icon.length === 0 || icon.length > 300 || !/^https:\/\//i.test(icon)) return;
+    await env.DB.prepare(ICON_OVERLAY_INSERT_SQL).bind(String(id), icon, stamp).run();
+  } catch {
+    // 图标是附赠项：解析失败不能挡住推荐上传；定时工作流会再补。
+  }
+}
+
+async function submitRecommendation(env, identity, parsed, now, resolveIcon) {
   const stamp = canonicalUtc(now);
   const project = parsed.url.toLowerCase();
 
@@ -389,6 +408,7 @@ async function submitRecommendation(env, identity, parsed, now) {
       stamp, String(existing.id),
     ).run();
     await settleQuietly(() => settleRecommendations(env, project));
+    await fillRecommendationIcon(env, existing.id, parsed.url, resolveIcon, stamp);
     return reply({ id: Number(existing.id) }, 200);
   }
 
@@ -426,6 +446,7 @@ async function submitRecommendation(env, identity, parsed, now) {
   // 原文每次写完都调 `private.recommend_settle(url)`。刚插进去的这一条没有票，结算不会改任何东西，
   // 但同项目若已有本机行（理论上被上面的闸拦住），这一步会把 `applied` 收回到唯一一条上。
   await settleQuietly(() => settleRecommendations(env, project));
+  await fillRecommendationIcon(env, id, parsed.url, resolveIcon, stamp);
   return reply({ id: Number(id) }, 200);
 }
 
@@ -496,7 +517,7 @@ async function settleQuietly(run) {
  * 返回 null 表示「这条请求不归我」：只有这两个路径上的 GET/HEAD 会这样，好让 index.js 把读请求
  * （`recommendations` / `descriptionFixes` 的快照读）照旧交出去 —— 这两条路径本来就是读写同路。
  */
-export async function submitWrite(request, env) {
+export async function submitWrite(request, env, options = {}) {
   const { pathname } = new URL(request.url);
   const route = ROUTES.get(pathname);
   if (!route) return null;
@@ -552,7 +573,9 @@ export async function submitWrite(request, env) {
   }
 
   try {
-    if (route.action === "recommend") return await submitRecommendation(env, identity, validated.value, now);
+    if (route.action === "recommend") {
+      return await submitRecommendation(env, identity, validated.value, now, options.resolveIcon);
+    }
     return await submitDescriptionFix(env, identity, validated.value, now);
   } catch {
     return reply({ error: "write_failed" }, 503);

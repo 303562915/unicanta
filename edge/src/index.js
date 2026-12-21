@@ -25,6 +25,7 @@ import { readPackageScores, readSnapshot } from "./snapshot-read.js";
 import { readSponsorOwner } from "./sponsor-read.js";
 import { sharedPlanWrite } from "./shared-plan-write.js";
 import { submitWrite } from "./submit-write.js";
+import { resolveRecommendationIcon } from "./recommend-icon.js";
 import { recommendAppMeta } from "./recommend-app-meta.js";
 import { telemetryExtraWrite } from "./telemetry-extra.js";
 import { telemetryWrite } from "./telemetry-write.js";
@@ -388,7 +389,7 @@ export default {
     // 提交口（0023）：推荐条目与描述修正的「提交」那一半。这两条路径同时也是快照读，
     // 所以必须排在 snapshotRoutes 之前，且写模块对 GET 返回 null 把读让出去。
     if (url.pathname === "/api/v1/recommendations" || url.pathname === "/api/v1/description-fixes") {
-      const submitted = await submitWrite(request, env);
+      const submitted = await submitWrite(request, env, { resolveIcon: resolveRecommendationIcon });
       if (submitted) return submitted;
     }
 
