@@ -18,20 +18,28 @@ class HyperOSDomesticSelectionTest {
 
     @Test
     fun deviceCatalogKeepsOnlyChinaSupportedHyperOsDevices() = runBlocking {
-        ScreenCache.remove("hyperos.devices")
+        ScreenCache.remove("hyperos.devices.v2.cn")
         val client = HttpClient(MockEngine { request ->
-            if (request.url.toString() == "https://api.miuier.com/api/v3/index.json") {
-                respond(
+            when (request.url.toString()) {
+                "https://api.miuier.com/api/v2/devices.json" -> respond(
+                    """{"mi":{"brand":"Xiaomi","devices":[
+                        {"code":"china-os","name":{"zh":"小米 17"},"series":{"zh":"小米系列"},"supports":["OS4"]},
+                        {"code":"china-miui","name":{"zh":"小米 10"},"series":{"zh":"小米系列"},"supports":["V14"]},
+                        {"code":"global-os","name":{"zh":"Xiaomi 17 Global"},"series":{"zh":"小米系列"},"supports":["OS4"]}
+                    ]},"redmi":{"brand":"Redmi","devices":[]}}""",
+                    HttpStatusCode.OK,
+                    jsonHeaders,
+                )
+                "https://api.miuier.com/api/v3/index.json" -> respond(
                     """[
                         {"device":"china-os","name":{"zh":"小米 17"},"brand":["Xiaomi"],"supports":["OS4"],"regions":["global","cn"]},
-                        {"device":"china-miui","name":{"zh":"小米 10"},"brand":["Xiaomi"],"supports":["V14"] ,"regions":["cn"]},
-                        {"device":"global-os","name":{"zh":"Xiaomi 17 Global"},"brand":["Xiaomi"],"supports":["HyperOS 4"],"regions":["global"]}
+                        {"device":"china-miui","name":{"zh":"小米 10"},"brand":["Xiaomi"],"supports":["V14"],"regions":["cn"]},
+                        {"device":"global-os","name":{"zh":"Xiaomi 17 Global"},"brand":["Xiaomi"],"supports":["OS4"],"regions":["global"]}
                     ]""".trimIndent(),
                     HttpStatusCode.OK,
                     jsonHeaders,
                 )
-            } else {
-                respond("{}", HttpStatusCode.ServiceUnavailable, jsonHeaders)
+                else -> respond("{}", HttpStatusCode.ServiceUnavailable, jsonHeaders)
             }
         })
 
@@ -40,7 +48,7 @@ class HyperOSDomesticSelectionTest {
 
             assertEquals(listOf("china-os"), devices.map { it.codename })
         } finally {
-            ScreenCache.remove("hyperos.devices")
+            ScreenCache.remove("hyperos.devices.v2.cn")
             client.close()
         }
     }

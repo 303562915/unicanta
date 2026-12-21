@@ -1,5 +1,6 @@
 package io.github.samolego.canta.data.community
 
+import io.github.samolego.canta.data.cache.ScreenCache
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -17,30 +18,47 @@ class HyperOSCatalogTest {
     private val jsonHeaders = headersOf(HttpHeaders.ContentType, "application/json")
 
     @Test
-    fun devicesPreferHubIndexAndKeepWarsawAliases() = runBlocking {
+    fun devicesUseHyperOsFansRetailNamesAndOnlyChinaCodenames() = runBlocking {
         val urls = mutableListOf<String>()
         val client = HttpClient(MockEngine { request ->
             val url = request.url.toString()
             urls += url
-            when {
-                url == "https://api.miuier.com/api/v3/index.json" -> respond(
-                    """[
-                        {"device":"warsaw","codename":"warsaw","name":{"zh":"REDMI K90 至尊版"},"brand":["REDMI"],"supports":["OS4"],"android":["17.0"],"regions":["cn"]},
-                        {"device":"warsaw_k100","codename":"warsaw","name":{"zh":"REDMI K100"},"brand":["REDMI"],"supports":["OS4"],"android":["17.0"],"regions":["cn"]}
-                    ]""".trimIndent(),
-                    HttpStatusCode.OK,
-                    jsonHeaders,
+            when (url) {
+                "https://api.miuier.com/api/v2/devices.json" -> respond(
+                    """{"mi":{"brand":"Xiaomi","devices":[
+                        {"code":"rothko","name":{"zh":"小米 14T Pro"},"series":{"zh":"小米系列"},"supports":["OS4"]},
+                        {"code":"degas","name":{"zh":"小米 14T"},"series":{"zh":"小米系列"},"supports":["OS4"]},
+                        {"code":"venice","name":{"zh":"小米 18"},"series":{"zh":"小米系列"},"supports":["OS4"]}
+                    ]},"redmi":{"brand":"Redmi","devices":[
+                        {"code":"rothko","name":{"zh":"Redmi K70 至尊版"},"series":{"zh":"Redmi K系列"},"supports":["OS4"]},
+                        {"code":"vermeer","name":{"zh":"Redmi K70"},"series":{"zh":"Redmi K系列"},"supports":["OS4"]},
+                        {"code":"warsaw","name":{"zh":"Redmi K90 至尊版"},"series":{"zh":"Redmi K系列"},"supports":["OS4"]},
+                        {"code":"warsaw_k100","name":{"zh":"REDMI K100"},"series":{"zh":"Redmi K系列"},"supports":["OS4"]}
+                    ]}}""",
+                    HttpStatusCode.OK, jsonHeaders,
                 )
-                else -> respond("{\"items\":[]}", HttpStatusCode.ServiceUnavailable, jsonHeaders)
+                "https://api.miuier.com/api/v3/index.json" -> respond(
+                    """[
+                        {"device":"rothko","name":{"zh":"小米14T Pro/Redmi K70 Ultra"},"brand":["Xiaomi","Redmi"],"supports":["OS4"],"regions":["cn","global"]},
+                        {"device":"vermeer","name":{"zh":"Redmi K70/POCO F6 Pro"},"brand":["Redmi"],"supports":["OS4"],"regions":["cn","global"]},
+                        {"device":"warsaw","name":{"zh":"Redmi K90 至尊版"},"brand":["Redmi"],"supports":["OS4"],"regions":["cn"]},
+                        {"device":"warsaw_k100","name":{"zh":"REDMI K100"},"brand":["Redmi"],"supports":["OS4"],"regions":["cn"]}
+                    ]""",
+                    HttpStatusCode.OK, jsonHeaders,
+                )
+                else -> respond("{}", HttpStatusCode.ServiceUnavailable, jsonHeaders)
             }
         })
-        val store = HyperOSCatalogStore(client, baseUrl = "https://edge.test")
-
-        val devices = store.devices().orEmpty()
-
-        assertEquals(listOf("warsaw", "warsaw_k100"), devices.map { it.codename })
-        assertEquals("https://api.miuier.com/api/v3/devices/warsaw_k100.json", devices[1].sourceUrl)
-        assertEquals(listOf("https://api.miuier.com/api/v3/index.json"), urls)
+        try {
+            val devices = HyperOSCatalogStore(client, baseUrl = "https://edge.test").devices().orEmpty()
+            assertEquals(listOf("REDMI K100", "Redmi K90 至尊版", "Redmi K70", "Redmi K70 至尊版"), devices.map { it.deviceName })
+            assertEquals(listOf("Redmi", "Redmi", "Redmi", "Redmi"), devices.map { it.brand })
+            assertTrue(devices.none { it.deviceName.contains("14T") || it.deviceName.contains("Ultra") })
+            assertTrue(devices.all { isHyperOSMainlandDevice(it) })
+            assertEquals(setOf("https://api.miuier.com/api/v2/devices.json", "https://api.miuier.com/api/v3/index.json"), urls.toSet())
+        } finally {
+            client.close()
+        }
     }
 
     @Test
@@ -89,23 +107,24 @@ class HyperOSCatalogTest {
     }
 
     @Test
-    fun devicesFallBackToEdgeWhenHubIndexFails() = runBlocking {
-        val client = HttpClient(MockEngine { request ->
-            if (request.url.toString() == "https://api.miuier.com/api/v3/index.json") {
-                respond("{}", HttpStatusCode.ServiceUnavailable, jsonHeaders)
-            } else {
-                respond(
-                    """{"items":[{"codename":"umi","deviceName":"小米 10","brand":"Xiaomi","sourceUrl":"edge","regions":["cn"],"supports":["OS"]}]}""",
-                    HttpStatusCode.OK,
-                    jsonHeaders,
-                )
-            }
-        })
-        val store = HyperOSCatalogStore(client, baseUrl = "https://edge.test")
-
-        val devices = store.devices().orEmpty()
-
-        assertEquals(listOf("umi"), devices.map { it.codename })
+    fun deviceSourceFailureUsesDomesticVersionedCacheAndNeverLegacyGlobalRows() = runBlocking {
+        val cacheKey = "hyperos.devices.v2.cn"
+        val staleLegacyKey = "hyperos.devices"
+        val cached = HyperOSDevice("warsaw", "REDMI K90 至尊版", "Redmi", "fans", supports = listOf("OS4"), regions = listOf("cn"))
+        ScreenCache.put(cacheKey, listOf(cached))
+        ScreenCache.put(staleLegacyKey, listOf(
+            HyperOSDevice("degas", "小米 14T", "Xiaomi", "old-hub", supports = listOf("OS4"), regions = listOf("global")),
+        ))
+        val client = HttpClient(MockEngine { respond("{}", HttpStatusCode.ServiceUnavailable, jsonHeaders) })
+        try {
+            val rows = HyperOSCatalogStore(client, baseUrl = "https://edge.test").devices().orEmpty()
+            assertEquals(listOf("warsaw"), rows.map { it.codename })
+            assertEquals("fans", rows.single().sourceUrl)
+        } finally {
+            ScreenCache.remove(cacheKey)
+            ScreenCache.remove(staleLegacyKey)
+            client.close()
+        }
     }
 
     @Test
