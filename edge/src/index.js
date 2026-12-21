@@ -35,6 +35,7 @@ import { readHyperosCatalog, refreshHyperosCatalog } from "./hyperos-catalog.js"
 import { readRecommendedApps } from "./recommended-apps.js";
 import { hyperosSubscription, notifyHyperosSubscribers } from "./hyperos-notify.js";
 import { hyperosReviews } from "./hyperos-reviews.js";
+import { dispatchBackendWatchdog, shouldDispatchBackendWatchdog } from "./github-cron.js";
 
 const HEALTH_HEADERS = {
   "Cache-Control": "public, max-age=30, s-maxage=60",
@@ -539,9 +540,14 @@ export default {
       const reconcile = await reconcileComments(env).catch(() => ({ skipped: false, error: "reconcile_crashed" }));
       const sourceDown = Boolean(sync?.error) || sync?.skipped === true;
       const renewal = sourceDown ? await renewReadiness(env).catch(() => ({ renewed: false, reason: "renew_crashed" })) : null;
+      const scheduledAt = controller?.scheduledTime ?? Date.now();
+      const watchdog = shouldDispatchBackendWatchdog(scheduledAt)
+        ? await dispatchBackendWatchdog(env).catch(() => ({ ok: false, error: "dispatch_crashed" }))
+        : { skipped: true };
+      console.log(JSON.stringify({ task: "backend_watchdog_dispatch", ...watchdog }));
       return renewal
-        ? { hyperosCatalog: catalogRefresh, hyperosNotify: notify, sync, reconcile, renewal }
-        : { hyperosCatalog: catalogRefresh, hyperosNotify: notify, sync, reconcile };
+        ? { hyperosCatalog: catalogRefresh, hyperosNotify: notify, sync, reconcile, renewal, watchdog }
+        : { hyperosCatalog: catalogRefresh, hyperosNotify: notify, sync, reconcile, watchdog };
     })();
 
     if (ctx && typeof ctx.waitUntil === "function") {

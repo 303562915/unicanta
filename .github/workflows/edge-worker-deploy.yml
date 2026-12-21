@@ -58,6 +58,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || 'b26f72da84a182f2702ae1e1b175c467' }}
           FOXMAIL_USER: ${{ secrets.FOXMAIL_USER }}
           FOXMAIL_AUTH_CODE: ${{ secrets.FOXMAIL_AUTH_CODE }}
+          GITHUB_DISPATCH_TOKEN: ${{ secrets.GITHUB_DISPATCH_TOKEN }}
         run: |
           if [ "${{ inputs.dry_run }}" = "true" ]; then
             npx wrangler deploy --dry-run
@@ -65,6 +66,10 @@ jobs:
             # 澎湃更新邮件提醒：QQ 邮箱 SMTP 账号与授权码只存在 Worker secret，不进仓库。
             printf '%s' "$FOXMAIL_USER" | npx wrangler secret put FOXMAIL_USER
             printf '%s' "$FOXMAIL_AUTH_CODE" | npx wrangler secret put FOXMAIL_AUTH_CODE
+            # Cloudflare Worker cron 触发 backend-watchdog 的 GitHub token；缺失时 Worker 会跳过派发。
+            if [ -n "$GITHUB_DISPATCH_TOKEN" ]; then
+              printf '%s' "$GITHUB_DISPATCH_TOKEN" | npx wrangler secret put GITHUB_DISPATCH_TOKEN
+            fi
             npx wrangler deploy
           fi
 
