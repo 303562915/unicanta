@@ -297,7 +297,7 @@
   "choice": "bootloop",
   "dimension": "impact",
   "pkg": "com.android.packageinstaller",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "unknown",
@@ -321,7 +321,7 @@
   "choice": "Unsafe",
   "dimension": "level",
   "pkg": "com.android.packageinstaller",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "unknown",
@@ -339,7 +339,7 @@
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.android.packageinstaller",
-  "votes": 2
+  "votes": 3
  },
  {
   "choice": "bootloop",
@@ -1011,7 +1011,7 @@
   "choice": "bootloop",
   "dimension": "impact",
   "pkg": "com.mediatek.gbaservice",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Unsafe",
@@ -1893,7 +1893,7 @@
   "choice": "unknown",
   "dimension": "level",
   "pkg": "com.xiaomi.bluetooth",
-  "votes": 3
+  "votes": 4
  },
  {
   "choice": "yes",

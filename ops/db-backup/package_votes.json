@@ -1,8 +1,8 @@
 [
  {
-  "no_votes": 82,
+  "no_votes": 85,
   "pkg": "android",
-  "total_votes": 90,
+  "total_votes": 93,
   "unknown_votes": 3,
   "yes_votes": 5
  },
@@ -42,9 +42,9 @@
   "yes_votes": 2
  },
  {
-  "no_votes": 7,
+  "no_votes": 8,
   "pkg": "android.ext.services",
-  "total_votes": 9,
+  "total_votes": 10,
   "unknown_votes": 2,
   "yes_votes": 0
  },
@@ -198,8 +198,8 @@
  {
   "no_votes": 0,
   "pkg": "com.aistra.hail",
-  "total_votes": 35,
-  "unknown_votes": 35,
+  "total_votes": 36,
+  "unknown_votes": 36,
   "yes_votes": 0
  },
  {
@@ -219,23 +219,23 @@
  {
   "no_votes": 6,
   "pkg": "com.amap.android.location",
-  "total_votes": 9,
+  "total_votes": 10,
   "unknown_votes": 0,
-  "yes_votes": 3
+  "yes_votes": 4
  },
  {
   "no_votes": 0,
   "pkg": "com.android.BBKCrontab",
-  "total_votes": 3,
-  "unknown_votes": 1,
+  "total_votes": 4,
+  "unknown_votes": 2,
   "yes_votes": 2
  },
  {
   "no_votes": 1,
   "pkg": "com.android.DeviceAsWebcam",
-  "total_votes": 7,
+  "total_votes": 8,
   "unknown_votes": 0,
-  "yes_votes": 6
+  "yes_votes": 7
  },
  {
   "no_votes": 0,
@@ -252,11 +252,11 @@
   "yes_votes": 4
  },
  {
-  "no_votes": 57,
+  "no_votes": 58,
   "pkg": "com.android.adservices.api",
-  "total_votes": 232,
-  "unknown_votes": 42,
-  "yes_votes": 133
+  "total_votes": 238,
+  "unknown_votes": 45,
+  "yes_votes": 135
  },
  {
   "no_votes": 0,
@@ -266,25 +266,25 @@
   "yes_votes": 1
  },
  {
-  "no_votes": 6,
+  "no_votes": 7,
   "pkg": "com.android.apps.tag",
-  "total_votes": 14,
+  "total_votes": 15,
   "unknown_votes": 0,
   "yes_votes": 8
  },
  {
   "no_votes": 0,
   "pkg": "com.android.appsearch.aiseal.config",
-  "total_votes": 2,
+  "total_votes": 3,
   "unknown_votes": 0,
-  "yes_votes": 2
+  "yes_votes": 3
  },
  {
   "no_votes": 0,
   "pkg": "com.android.appsearch.apk",
-  "total_votes": 6,
+  "total_votes": 7,
   "unknown_votes": 0,
-  "yes_votes": 6
+  "yes_votes": 7
  },
  {
   "no_votes": 0,
@@ -296,30 +296,30 @@
  {
   "no_votes": 2,
   "pkg": "com.android.backupconfirm",
-  "total_votes": 16,
+  "total_votes": 17,
   "unknown_votes": 5,
-  "yes_votes": 9
+  "yes_votes": 10
  },
  {
   "no_votes": 1,
   "pkg": "com.android.bbklog",
-  "total_votes": 12,
-  "unknown_votes": 3,
+  "total_votes": 13,
+  "unknown_votes": 4,
   "yes_votes": 8
  },
  {
   "no_votes": 1,
   "pkg": "com.android.bbkmusic",
-  "total_votes": 3,
+  "total_votes": 4,
   "unknown_votes": 0,
-  "yes_votes": 2
+  "yes_votes": 3
  },
  {
   "no_votes": 7,
   "pkg": "com.android.bips",
-  "total_votes": 41,
+  "total_votes": 42,
   "unknown_votes": 3,
-  "yes_votes": 31
+  "yes_votes": 32
  },
  {
   "no_votes": 1,
@@ -345,9 +345,9 @@
  {
   "no_votes": 1,
   "pkg": "com.android.bluetoothmidiservice",
-  "total_votes": 16,
+  "total_votes": 17,
   "unknown_votes": 1,
-  "yes_votes": 14
+  "yes_votes": 15
  },
  {
   "no_votes": 0,
@@ -359,9 +359,9 @@
  {
   "no_votes": 1,
   "pkg": "com.android.browser",
-  "total_votes": 90,
-  "unknown_votes": 5,
-  "yes_votes": 84
+  "total_votes": 93,
+  "unknown_votes": 6,
+  "yes_votes": 86
  },
  {
   "no_votes": 0,
@@ -387,9 +387,9 @@
  {
   "no_votes": 0,
   "pkg": "com.android.cameraextensions",
-  "total_votes": 16,
+  "total_votes": 17,
   "unknown_votes": 1,
-  "yes_votes": 15
+  "yes_votes": 16
  },
  {
   "no_votes": 3,
@@ -436,9 +436,9 @@
  {
   "no_votes": 3,
   "pkg": "com.android.carrierdefaultapp",
-  "total_votes": 13,
+  "total_votes": 14,
   "unknown_votes": 2,
-  "yes_votes": 8
+  "yes_votes": 9
  },
  {
   "no_votes": 0,
@@ -450,16 +450,16 @@
  {
   "no_votes": 3,
   "pkg": "com.android.cellbroadcastreceiver",
-  "total_votes": 20,
-  "unknown_votes": 4,
-  "yes_votes": 13
+  "total_votes": 22,
+  "unknown_votes": 5,
+  "yes_votes": 14
  },
  {
   "no_votes": 1,
   "pkg": "com.android.cellbroadcastreceiver.module",
-  "total_votes": 10,
+  "total_votes": 11,
   "unknown_votes": 1,
-  "yes_votes": 8
+  "yes_votes": 9
  },
  {
   "no_votes": 0,
@@ -471,9 +471,9 @@
  {
   "no_votes": 8,
   "pkg": "com.android.cellbroadcastservice",
-  "total_votes": 20,
+  "total_votes": 22,
   "unknown_votes": 0,
-  "yes_votes": 12
+  "yes_votes": 14
  },
  {
   "no_votes": 0,
@@ -555,9 +555,9 @@
  {
   "no_votes": 0,
   "pkg": "com.android.cts.ctsshim",
-  "total_votes": 12,
+  "total_votes": 13,
   "unknown_votes": 2,
-  "yes_votes": 10
+  "yes_votes": 11
  },
  {
   "no_votes": 0,
@@ -574,18 +574,18 @@
   "yes_votes": 3
  },
  {
-  "no_votes": 0,
+  "no_votes": 1,
   "pkg": "com.android.deskclock",
-  "total_votes": 1,
+  "total_votes": 2,
   "unknown_votes": 0,
   "yes_votes": 1
  },
  {
   "no_votes": 2,
   "pkg": "com.android.devicediagnostics",
-  "total_votes": 21,
+  "total_votes": 22,
   "unknown_votes": 4,
-  "yes_votes": 15
+  "yes_votes": 16
  },
  {
   "no_votes": 0,
@@ -611,9 +611,9 @@
  {
   "no_votes": 0,
   "pkg": "com.android.dreams.basic",
-  "total_votes": 13,
+  "total_votes": 14,
   "unknown_votes": 0,
-  "yes_votes": 13
+  "yes_votes": 14
  },
  {
   "no_votes": 0,
@@ -625,9 +625,9 @@
  {
   "no_votes": 4,
   "pkg": "com.android.dynsystem",
-  "total_votes": 25,
+  "total_votes": 27,
   "unknown_votes": 5,
-  "yes_votes": 16
+  "yes_votes": 18
  },
  {
   "no_votes": 9,
@@ -639,8 +639,8 @@
  {
   "no_votes": 0,
   "pkg": "com.android.emergency",
-  "total_votes": 15,
-  "unknown_votes": 1,
+  "total_votes": 16,
+  "unknown_votes": 2,
   "yes_votes": 14
  },
  {
@@ -674,8 +674,8 @@
  {
   "no_votes": 0,
   "pkg": "com.android.federatedcompute.services",
-  "total_votes": 23,
-  "unknown_votes": 0,
+  "total_votes": 24,
+  "unknown_votes": 1,
   "yes_votes": 23
  },
  {
@@ -702,9 +702,9 @@
  {
   "no_votes": 4,
   "pkg": "com.android.healthconnect.controller",
-  "total_votes": 47,
-  "unknown_votes": 4,
-  "yes_votes": 39
+  "total_votes": 50,
+  "unknown_votes": 5,
+  "yes_votes": 41
  },
  {
   "no_votes": 0,
@@ -735,9 +735,9 @@
   "yes_votes": 2
  },
  {
-  "no_votes": 1,
+  "no_votes": 2,
   "pkg": "com.android.imsserviceentitlement",
-  "total_votes": 1,
+  "total_votes": 2,
   "unknown_votes": 0,
   "yes_votes": 0
  },
@@ -777,31 +777,31 @@
   "yes_votes": 2
  },
  {
-  "no_votes": 4,
+  "no_votes": 5,
   "pkg": "com.android.intentresolver",
-  "total_votes": 4,
+  "total_votes": 5,
   "unknown_votes": 0,
   "yes_votes": 0
  },
  {
   "no_votes": 2,
   "pkg": "com.android.internal.display.cutout.emulation.corner",
-  "total_votes": 4,
-  "unknown_votes": 1,
+  "total_votes": 5,
+  "unknown_votes": 2,
   "yes_votes": 1
  },
  {
   "no_votes": 3,
   "pkg": "com.android.internal.display.cutout.emulation.double",
-  "total_votes": 7,
-  "unknown_votes": 3,
+  "total_votes": 8,
+  "unknown_votes": 4,
   "yes_votes": 1
  },
  {
   "no_votes": 0,
   "pkg": "com.android.internal.display.cutout.emulation.hole",
-  "total_votes": 3,
-  "unknown_votes": 1,
+  "total_votes": 4,
+  "unknown_votes": 2,
   "yes_votes": 2
  },
  {
@@ -814,8 +814,8 @@
  {
   "no_votes": 2,
   "pkg": "com.android.internal.display.cutout.emulation.waterfall",
-  "total_votes": 7,
-  "unknown_votes": 1,
+  "total_votes": 8,
+  "unknown_votes": 2,
   "yes_votes": 4
  },
  {
@@ -828,9 +828,9 @@
  {
   "no_votes": 44,
   "pkg": "com.android.internal.systemui.navbar.threebutton",
-  "total_votes": 64,
-  "unknown_votes": 2,
-  "yes_votes": 18
+  "total_votes": 67,
+  "unknown_votes": 3,
+  "yes_votes": 20
  },
  {
   "no_votes": 0,
@@ -884,9 +884,9 @@
  {
   "no_votes": 0,
   "pkg": "com.android.microdroid.empty_payload",
-  "total_votes": 27,
-  "unknown_votes": 2,
-  "yes_votes": 25
+  "total_votes": 29,
+  "unknown_votes": 3,
+  "yes_votes": 26
  },
  {
   "no_votes": 3,
@@ -1001,11 +1001,11 @@
   "yes_votes": 2
  },
  {
-  "no_votes": 1,
+  "no_votes": 3,
   "pkg": "com.android.ondevicepersonalization.services",
-  "total_votes": 43,
-  "unknown_votes": 8,
-  "yes_votes": 34
+  "total_votes": 48,
+  "unknown_votes": 10,
+  "yes_votes": 35
  },
  {
   "no_votes": 9,
@@ -1059,16 +1059,16 @@
  {
   "no_votes": 0,
   "pkg": "com.android.overlay.systemui",
-  "total_votes": 1,
-  "unknown_votes": 1,
+  "total_votes": 2,
+  "unknown_votes": 2,
   "yes_votes": 0
  },
  {
-  "no_votes": 82,
+  "no_votes": 84,
   "pkg": "com.android.packageinstaller",
-  "total_votes": 188,
-  "unknown_votes": 14,
-  "yes_votes": 92
+  "total_votes": 192,
+  "unknown_votes": 15,
+  "yes_votes": 93
  },
  {
   "no_votes": 0,
@@ -1122,9 +1122,9 @@
  {
   "no_votes": 2,
   "pkg": "com.android.printspooler",
-  "total_votes": 28,
+  "total_votes": 29,
   "unknown_votes": 0,
-  "yes_votes": 26
+  "yes_votes": 27
  },
  {
   "no_votes": 6,
@@ -1234,9 +1234,9 @@
  {
   "no_votes": 1,
   "pkg": "com.android.providers.userdictionary",
-  "total_votes": 24,
+  "total_votes": 25,
   "unknown_votes": 1,
-  "yes_votes": 22
+  "yes_votes": 23
  },
  {
   "no_votes": 1,
@@ -1262,8 +1262,8 @@
  {
   "no_votes": 0,
   "pkg": "com.android.remoteprovisioner",
-  "total_votes": 2,
-  "unknown_votes": 2,
+  "total_votes": 3,
+  "unknown_votes": 3,
   "yes_votes": 0
  },
  {
@@ -1283,9 +1283,9 @@
  {
   "no_votes": 3,
   "pkg": "com.android.safetycenter.resources",
-  "total_votes": 16,
+  "total_votes": 18,
   "unknown_votes": 0,
-  "yes_votes": 13
+  "yes_votes": 15
  },
  {
   "no_votes": 0,
@@ -1388,9 +1388,9 @@
  {
   "no_votes": 1,
   "pkg": "com.android.stk",
-  "total_votes": 19,
+  "total_votes": 20,
   "unknown_votes": 1,
-  "yes_votes": 17
+  "yes_votes": 18
  },
  {
   "no_votes": 0,
@@ -1533,10 +1533,10 @@
   "yes_votes": 2
  },
  {
-  "no_votes": 2,
+  "no_votes": 3,
   "pkg": "com.android.theme.font.notoserifsource",
-  "total_votes": 22,
-  "unknown_votes": 0,
+  "total_votes": 24,
+  "unknown_votes": 1,
   "yes_votes": 20
  },
  {
@@ -1554,18 +1554,25 @@
   "yes_votes": 2
  },
  {
-  "no_votes": 9,
+  "no_votes": 11,
   "pkg": "com.android.thememanager",
-  "total_votes": 18,
+  "total_votes": 20,
   "unknown_votes": 2,
   "yes_votes": 7
  },
  {
+  "no_votes": 1,
+  "pkg": "com.android.thememanager.customthemeconfig.config.overlay",
+  "total_votes": 1,
+  "unknown_votes": 0,
+  "yes_votes": 0
+ },
+ {
   "no_votes": 3,
   "pkg": "com.android.traceur",
-  "total_votes": 105,
-  "unknown_votes": 27,
-  "yes_votes": 75
+  "total_votes": 108,
+  "unknown_votes": 28,
+  "yes_votes": 77
  },
  {
   "no_votes": 0,
@@ -1582,9 +1589,9 @@
   "yes_votes": 2
  },
  {
-  "no_votes": 3,
+  "no_votes": 4,
   "pkg": "com.android.updater",
-  "total_votes": 39,
+  "total_votes": 40,
   "unknown_votes": 2,
   "yes_votes": 34
  },
@@ -1605,8 +1612,8 @@
  {
   "no_votes": 12,
   "pkg": "com.android.vending",
-  "total_votes": 39,
-  "unknown_votes": 2,
+  "total_votes": 40,
+  "unknown_votes": 3,
   "yes_votes": 25
  },
  {
@@ -1619,9 +1626,9 @@
  {
   "no_votes": 0,
   "pkg": "com.android.virtualization.terminal",
-  "total_votes": 24,
+  "total_votes": 26,
   "unknown_votes": 2,
-  "yes_votes": 22
+  "yes_votes": 24
  },
  {
   "no_votes": 2,
@@ -1661,9 +1668,9 @@
  {
   "no_votes": 1,
   "pkg": "com.android.wallpaperbackup",
-  "total_votes": 20,
+  "total_votes": 22,
   "unknown_votes": 0,
-  "yes_votes": 19
+  "yes_votes": 21
  },
  {
   "no_votes": 0,
@@ -1773,9 +1780,9 @@
  {
   "no_votes": 0,
   "pkg": "com.baidu.input_vivo",
-  "total_votes": 11,
-  "unknown_votes": 1,
-  "yes_votes": 10
+  "total_votes": 13,
+  "unknown_votes": 2,
+  "yes_votes": 11
  },
  {
   "no_votes": 0,
@@ -1794,8 +1801,8 @@
  {
   "no_votes": 0,
   "pkg": "com.bbk.SuperPowerSave",
-  "total_votes": 2,
-  "unknown_votes": 1,
+  "total_votes": 3,
+  "unknown_votes": 2,
   "yes_votes": 1
  },
  {
@@ -1808,8 +1815,8 @@
  {
   "no_votes": 0,
   "pkg": "com.bbk.appstore",
-  "total_votes": 6,
-  "unknown_votes": 1,
+  "total_votes": 7,
+  "unknown_votes": 2,
   "yes_votes": 5
  },
  {
@@ -1829,15 +1836,22 @@
  {
   "no_votes": 2,
   "pkg": "com.bbk.iqoo.logsystem",
-  "total_votes": 18,
+  "total_votes": 19,
   "unknown_votes": 0,
-  "yes_votes": 16
+  "yes_votes": 17
  },
  {
   "no_votes": 1,
   "pkg": "com.bbk.launcher2",
   "total_votes": 1,
   "unknown_votes": 0,
+  "yes_votes": 0
+ },
+ {
+  "no_votes": 0,
+  "pkg": "com.bbk.photoframewidget",
+  "total_votes": 1,
+  "unknown_votes": 1,
   "yes_votes": 0
  },
  {
@@ -1850,16 +1864,16 @@
  {
   "no_votes": 0,
   "pkg": "com.bbk.theme",
-  "total_votes": 4,
-  "unknown_votes": 1,
+  "total_votes": 5,
+  "unknown_votes": 2,
   "yes_votes": 3
  },
  {
   "no_votes": 3,
   "pkg": "com.bbk.updater",
-  "total_votes": 8,
-  "unknown_votes": 2,
-  "yes_votes": 3
+  "total_votes": 10,
+  "unknown_votes": 3,
+  "yes_votes": 4
  },
  {
   "no_votes": 0,
@@ -1920,16 +1934,16 @@
  {
   "no_votes": 0,
   "pkg": "com.coloros.activation",
-  "total_votes": 8,
+  "total_votes": 9,
   "unknown_votes": 0,
-  "yes_votes": 8
+  "yes_votes": 9
  },
  {
   "no_votes": 5,
   "pkg": "com.coloros.assistantscreen",
-  "total_votes": 16,
+  "total_votes": 18,
   "unknown_votes": 1,
-  "yes_votes": 10
+  "yes_votes": 12
  },
  {
   "no_votes": 0,
@@ -1941,9 +1955,9 @@
  {
   "no_votes": 2,
   "pkg": "com.coloros.bootreg",
-  "total_votes": 6,
+  "total_votes": 7,
   "unknown_votes": 0,
-  "yes_votes": 4
+  "yes_votes": 5
  },
  {
   "no_votes": 0,
@@ -1976,9 +1990,9 @@
  {
   "no_votes": 0,
   "pkg": "com.coloros.digitalwellbeing",
-  "total_votes": 10,
+  "total_votes": 11,
   "unknown_votes": 0,
-  "yes_votes": 10
+  "yes_votes": 11
  },
  {
   "no_votes": 0,
@@ -2011,9 +2025,9 @@
  {
   "no_votes": 0,
   "pkg": "com.coloros.findmyphone",
-  "total_votes": 9,
+  "total_votes": 10,
   "unknown_votes": 0,
-  "yes_votes": 9
+  "yes_votes": 10
  },
  {
   "no_votes": 0,
@@ -2123,9 +2137,9 @@
  {
   "no_votes": 0,
   "pkg": "com.coloros.operationManual",
-  "total_votes": 12,
+  "total_votes": 13,
   "unknown_votes": 0,
-  "yes_votes": 12
+  "yes_votes": 13
  },
  {
   "no_votes": 0,
@@ -2137,9 +2151,9 @@
  {
   "no_votes": 0,
   "pkg": "com.coloros.phonemanager",
-  "total_votes": 19,
-  "unknown_votes": 2,
-  "yes_votes": 17
+  "total_votes": 21,
+  "unknown_votes": 3,
+  "yes_votes": 18
  },
  {
   "no_votes": 0,
@@ -2193,8 +2207,8 @@
  {
   "no_votes": 0,
   "pkg": "com.coloros.securityguard",
-  "total_votes": 14,
-  "unknown_votes": 0,
+  "total_votes": 15,
+  "unknown_votes": 1,
   "yes_votes": 14
  },
  {
@@ -2256,9 +2270,9 @@
  {
   "no_votes": 0,
   "pkg": "com.coolapk.market",
-  "total_votes": 2,
+  "total_votes": 3,
   "unknown_votes": 0,
-  "yes_votes": 2
+  "yes_votes": 3
  },
  {
   "no_votes": 2,
@@ -2403,9 +2417,9 @@
  {
   "no_votes": 0,
   "pkg": "com.gms.android.ncm.overlay.common",
-  "total_votes": 4,
+  "total_votes": 5,
   "unknown_votes": 0,
-  "yes_votes": 4
+  "yes_votes": 5
  },
  {
   "no_votes": 1,
@@ -2438,9 +2452,9 @@
  {
   "no_votes": 2,
   "pkg": "com.google.android.accessibility.switchaccess",
-  "total_votes": 42,
+  "total_votes": 43,
   "unknown_votes": 4,
-  "yes_votes": 36
+  "yes_votes": 37
  },
  {
   "no_votes": 0,
@@ -2611,17 +2625,17 @@
   "yes_votes": 1
  },
  {
-  "no_votes": 2,
+  "no_votes": 3,
   "pkg": "com.google.android.documentsui",
-  "total_votes": 4,
+  "total_votes": 5,
   "unknown_votes": 0,
   "yes_votes": 2
  },
  {
   "no_votes": 3,
   "pkg": "com.google.android.ext.shared",
-  "total_votes": 16,
-  "unknown_votes": 3,
+  "total_votes": 17,
+  "unknown_votes": 4,
   "yes_votes": 10
  },
  {
@@ -2648,16 +2662,16 @@
  {
   "no_votes": 11,
   "pkg": "com.google.android.gms",
-  "total_votes": 41,
-  "unknown_votes": 7,
-  "yes_votes": 23
+  "total_votes": 44,
+  "unknown_votes": 8,
+  "yes_votes": 25
  },
  {
   "no_votes": 3,
   "pkg": "com.google.android.gms.location.history",
-  "total_votes": 35,
+  "total_votes": 36,
   "unknown_votes": 8,
-  "yes_votes": 24
+  "yes_votes": 25
  },
  {
   "no_votes": 0,
@@ -2683,9 +2697,9 @@
  {
   "no_votes": 1,
   "pkg": "com.google.android.gsf",
-  "total_votes": 10,
+  "total_votes": 11,
   "unknown_votes": 0,
-  "yes_votes": 9
+  "yes_votes": 10
  },
  {
   "no_votes": 0,
@@ -2725,9 +2739,9 @@
  {
   "no_votes": 2,
   "pkg": "com.google.android.marvin.talkback",
-  "total_votes": 37,
-  "unknown_votes": 5,
-  "yes_votes": 30
+  "total_votes": 39,
+  "unknown_votes": 6,
+  "yes_votes": 31
  },
  {
   "no_votes": 3,
@@ -2746,8 +2760,8 @@
  {
   "no_votes": 0,
   "pkg": "com.google.android.onetimeinitializer",
-  "total_votes": 6,
-  "unknown_votes": 1,
+  "total_votes": 7,
+  "unknown_votes": 2,
   "yes_votes": 5
  },
  {
@@ -2795,16 +2809,16 @@
  {
   "no_votes": 0,
   "pkg": "com.google.android.printservice.recommendation",
-  "total_votes": 21,
+  "total_votes": 22,
   "unknown_votes": 3,
-  "yes_votes": 18
+  "yes_votes": 19
  },
  {
   "no_votes": 0,
   "pkg": "com.google.android.projection.gearhead",
-  "total_votes": 14,
+  "total_votes": 15,
   "unknown_votes": 2,
-  "yes_votes": 12
+  "yes_votes": 13
  },
  {
   "no_votes": 0,
@@ -2886,21 +2900,21 @@
  {
   "no_votes": 8,
   "pkg": "com.heytap.browser",
-  "total_votes": 38,
+  "total_votes": 39,
   "unknown_votes": 0,
-  "yes_votes": 30
+  "yes_votes": 31
  },
  {
   "no_votes": 5,
   "pkg": "com.heytap.cloud",
-  "total_votes": 11,
+  "total_votes": 12,
   "unknown_votes": 0,
-  "yes_votes": 6
+  "yes_votes": 7
  },
  {
-  "no_votes": 3,
+  "no_votes": 4,
   "pkg": "com.heytap.colorfulengine",
-  "total_votes": 9,
+  "total_votes": 10,
   "unknown_votes": 0,
   "yes_votes": 6
  },
@@ -2914,9 +2928,9 @@
  {
   "no_votes": 0,
   "pkg": "com.heytap.htms",
-  "total_votes": 9,
+  "total_votes": 10,
   "unknown_votes": 0,
-  "yes_votes": 9
+  "yes_votes": 10
  },
  {
   "no_votes": 0,
@@ -2926,9 +2940,9 @@
   "yes_votes": 17
  },
  {
-  "no_votes": 8,
+  "no_votes": 9,
   "pkg": "com.heytap.mcs",
-  "total_votes": 16,
+  "total_votes": 17,
   "unknown_votes": 1,
   "yes_votes": 7
  },
@@ -2949,9 +2963,9 @@
  {
   "no_votes": 0,
   "pkg": "com.heytap.mydevices",
-  "total_votes": 7,
+  "total_votes": 8,
   "unknown_votes": 0,
-  "yes_votes": 7
+  "yes_votes": 8
  },
  {
   "no_votes": 1,
@@ -2970,9 +2984,9 @@
  {
   "no_votes": 2,
   "pkg": "com.heytap.pictorial",
-  "total_votes": 31,
+  "total_votes": 33,
   "unknown_votes": 1,
-  "yes_votes": 28
+  "yes_votes": 30
  },
  {
   "no_votes": 0,
@@ -3033,8 +3047,8 @@
  {
   "no_votes": 1,
   "pkg": "com.hihonor.android.AutoRegSms",
-  "total_votes": 16,
-  "unknown_votes": 1,
+  "total_votes": 17,
+  "unknown_votes": 2,
   "yes_votes": 14
  },
  {
@@ -3985,9 +3999,9 @@
  {
   "no_votes": 0,
   "pkg": "com.kugou.android.lite",
-  "total_votes": 1,
+  "total_votes": 2,
   "unknown_votes": 0,
-  "yes_votes": 1
+  "yes_votes": 2
  },
  {
   "no_votes": 0,
@@ -4167,9 +4181,9 @@
  {
   "no_votes": 0,
   "pkg": "com.mediatek.mdmconfig",
-  "total_votes": 3,
+  "total_votes": 4,
   "unknown_votes": 0,
-  "yes_votes": 3
+  "yes_votes": 4
  },
  {
   "no_votes": 0,
@@ -4200,9 +4214,9 @@
   "yes_votes": 0
  },
  {
-  "no_votes": 1,
+  "no_votes": 2,
   "pkg": "com.mediatek.systemuiresoverlay",
-  "total_votes": 1,
+  "total_votes": 2,
   "unknown_votes": 0,
   "yes_votes": 0
  },
@@ -4244,9 +4258,9 @@
  {
   "no_votes": 3,
   "pkg": "com.mfashiongallery.emag",
-  "total_votes": 8,
+  "total_votes": 9,
   "unknown_votes": 1,
-  "yes_votes": 4
+  "yes_votes": 5
  },
  {
   "no_votes": 0,
@@ -4300,9 +4314,9 @@
  {
   "no_votes": 2,
   "pkg": "com.milink.service",
-  "total_votes": 32,
+  "total_votes": 34,
   "unknown_votes": 2,
-  "yes_votes": 28
+  "yes_votes": 30
  },
  {
   "no_votes": 4,
@@ -4319,10 +4333,10 @@
   "yes_votes": 20
  },
  {
-  "no_votes": 56,
+  "no_votes": 57,
   "pkg": "com.miui.analytics",
-  "total_votes": 237,
-  "unknown_votes": 45,
+  "total_votes": 241,
+  "unknown_votes": 48,
   "yes_votes": 136
  },
  {
@@ -4354,18 +4368,18 @@
   "yes_votes": 8
  },
  {
-  "no_votes": 5,
+  "no_votes": 6,
   "pkg": "com.miui.backup",
-  "total_votes": 23,
+  "total_votes": 24,
   "unknown_votes": 2,
   "yes_votes": 16
  },
  {
-  "no_votes": 4,
+  "no_votes": 5,
   "pkg": "com.miui.bugreport",
-  "total_votes": 26,
+  "total_votes": 28,
   "unknown_votes": 1,
-  "yes_votes": 21
+  "yes_votes": 22
  },
  {
   "no_votes": 5,
@@ -4389,9 +4403,9 @@
   "yes_votes": 1
  },
  {
-  "no_votes": 3,
+  "no_votes": 4,
   "pkg": "com.miui.cloudbackup",
-  "total_votes": 22,
+  "total_votes": 23,
   "unknown_votes": 5,
   "yes_votes": 14
  },
@@ -4405,9 +4419,9 @@
  {
   "no_votes": 10,
   "pkg": "com.miui.cloudservice",
-  "total_votes": 25,
-  "unknown_votes": 0,
-  "yes_votes": 15
+  "total_votes": 27,
+  "unknown_votes": 1,
+  "yes_votes": 16
  },
  {
   "no_votes": 22,
@@ -4417,9 +4431,9 @@
   "yes_votes": 10
  },
  {
-  "no_votes": 7,
+  "no_votes": 8,
   "pkg": "com.miui.contentextension",
-  "total_votes": 24,
+  "total_votes": 25,
   "unknown_votes": 1,
   "yes_votes": 16
  },
@@ -4447,16 +4461,16 @@
  {
   "no_votes": 3,
   "pkg": "com.miui.daemon",
-  "total_votes": 27,
-  "unknown_votes": 7,
+  "total_votes": 30,
+  "unknown_votes": 10,
   "yes_votes": 17
  },
  {
   "no_votes": 0,
   "pkg": "com.miui.dmregservice",
-  "total_votes": 71,
+  "total_votes": 72,
   "unknown_votes": 4,
-  "yes_votes": 67
+  "yes_votes": 68
  },
  {
   "no_votes": 20,
@@ -4489,16 +4503,16 @@
  {
   "no_votes": 7,
   "pkg": "com.miui.greenguard",
-  "total_votes": 61,
-  "unknown_votes": 8,
+  "total_votes": 62,
+  "unknown_votes": 9,
   "yes_votes": 46
  },
  {
   "no_votes": 6,
   "pkg": "com.miui.guardprovider",
-  "total_votes": 43,
+  "total_votes": 44,
   "unknown_votes": 8,
-  "yes_votes": 29
+  "yes_votes": 30
  },
  {
   "no_votes": 11,
@@ -4510,9 +4524,9 @@
  {
   "no_votes": 17,
   "pkg": "com.miui.hybrid",
-  "total_votes": 241,
-  "unknown_votes": 13,
-  "yes_votes": 211
+  "total_votes": 247,
+  "unknown_votes": 14,
+  "yes_votes": 216
  },
  {
   "no_votes": 0,
@@ -4529,18 +4543,18 @@
   "yes_votes": 1
  },
  {
-  "no_votes": 2,
+  "no_votes": 3,
   "pkg": "com.miui.mediaviewer",
-  "total_votes": 6,
+  "total_votes": 8,
   "unknown_votes": 1,
-  "yes_votes": 3
+  "yes_votes": 4
  },
  {
-  "no_votes": 3,
+  "no_votes": 4,
   "pkg": "com.miui.micloudsync",
-  "total_votes": 18,
+  "total_votes": 20,
   "unknown_votes": 2,
-  "yes_votes": 13
+  "yes_votes": 14
  },
  {
   "no_votes": 0,
@@ -4559,9 +4573,9 @@
  {
   "no_votes": 7,
   "pkg": "com.miui.misightservice",
-  "total_votes": 99,
+  "total_votes": 100,
   "unknown_votes": 23,
-  "yes_votes": 69
+  "yes_votes": 70
  },
  {
   "no_votes": 5,
@@ -4606,9 +4620,9 @@
   "yes_votes": 1
  },
  {
-  "no_votes": 1,
+  "no_votes": 2,
   "pkg": "com.miui.newhome",
-  "total_votes": 6,
+  "total_votes": 7,
   "unknown_votes": 2,
   "yes_votes": 3
  },
@@ -4622,8 +4636,8 @@
  {
   "no_votes": 2,
   "pkg": "com.miui.nextpay",
-  "total_votes": 19,
-  "unknown_votes": 6,
+  "total_votes": 20,
+  "unknown_votes": 7,
   "yes_votes": 11
  },
  {
@@ -4648,9 +4662,9 @@
   "yes_votes": 3
  },
  {
-  "no_votes": 28,
+  "no_votes": 30,
   "pkg": "com.miui.packageinstaller",
-  "total_votes": 34,
+  "total_votes": 36,
   "unknown_votes": 3,
   "yes_votes": 3
  },
@@ -4662,11 +4676,11 @@
   "yes_votes": 12
  },
  {
-  "no_votes": 6,
+  "no_votes": 8,
   "pkg": "com.miui.personalassistant",
-  "total_votes": 34,
+  "total_votes": 37,
   "unknown_votes": 2,
-  "yes_votes": 26
+  "yes_votes": 27
  },
  {
   "no_votes": 5,
@@ -4678,9 +4692,9 @@
  {
   "no_votes": 0,
   "pkg": "com.miui.player",
-  "total_votes": 10,
+  "total_votes": 11,
   "unknown_votes": 0,
-  "yes_votes": 10
+  "yes_votes": 11
  },
  {
   "no_votes": 5,
@@ -4706,9 +4720,9 @@
  {
   "no_votes": 0,
   "pkg": "com.miui.qr",
-  "total_votes": 18,
+  "total_votes": 19,
   "unknown_votes": 2,
-  "yes_votes": 16
+  "yes_votes": 17
  },
  {
   "no_votes": 2,
@@ -4718,18 +4732,18 @@
   "yes_votes": 1
  },
  {
-  "no_votes": 7,
+  "no_votes": 8,
   "pkg": "com.miui.securityadd",
-  "total_votes": 27,
+  "total_votes": 28,
   "unknown_votes": 2,
   "yes_votes": 18
  },
  {
   "no_votes": 8,
   "pkg": "com.miui.securitycenter",
-  "total_votes": 12,
+  "total_votes": 13,
   "unknown_votes": 1,
-  "yes_votes": 3
+  "yes_votes": 4
  },
  {
   "no_votes": 3,
@@ -4762,16 +4776,16 @@
  {
   "no_votes": 0,
   "pkg": "com.miui.server.litert",
-  "total_votes": 2,
+  "total_votes": 3,
   "unknown_votes": 0,
-  "yes_votes": 2
+  "yes_votes": 3
  },
  {
   "no_votes": 0,
   "pkg": "com.miui.settings.rro.device.hide.statusbar.overlay",
-  "total_votes": 11,
+  "total_votes": 12,
   "unknown_votes": 0,
-  "yes_votes": 11
+  "yes_votes": 12
  },
  {
   "no_votes": 0,
@@ -4790,9 +4804,9 @@
  {
   "no_votes": 13,
   "pkg": "com.miui.systemAdSolution",
-  "total_votes": 84,
-  "unknown_votes": 12,
-  "yes_votes": 59
+  "total_votes": 87,
+  "unknown_votes": 13,
+  "yes_votes": 61
  },
  {
   "no_votes": 4,
@@ -4818,23 +4832,23 @@
  {
   "no_votes": 2,
   "pkg": "com.miui.touchassistant",
-  "total_votes": 44,
-  "unknown_votes": 7,
+  "total_votes": 45,
+  "unknown_votes": 8,
   "yes_votes": 35
  },
  {
-  "no_votes": 15,
+  "no_votes": 17,
   "pkg": "com.miui.tsmclient",
-  "total_votes": 19,
+  "total_votes": 21,
   "unknown_votes": 0,
   "yes_votes": 4
  },
  {
   "no_votes": 1,
   "pkg": "com.miui.uireporter",
-  "total_votes": 26,
+  "total_votes": 27,
   "unknown_votes": 3,
-  "yes_votes": 22
+  "yes_votes": 23
  },
  {
   "no_votes": 1,
@@ -4895,9 +4909,9 @@
  {
   "no_votes": 2,
   "pkg": "com.miui.vsimcore",
-  "total_votes": 17,
+  "total_votes": 18,
   "unknown_votes": 6,
-  "yes_votes": 9
+  "yes_votes": 10
  },
  {
   "no_votes": 0,
@@ -4930,9 +4944,9 @@
  {
   "no_votes": 2,
   "pkg": "com.miuix.editor",
-  "total_votes": 14,
+  "total_votes": 15,
   "unknown_votes": 3,
-  "yes_votes": 9
+  "yes_votes": 10
  },
  {
   "no_votes": 0,
@@ -4951,9 +4965,9 @@
  {
   "no_votes": 48,
   "pkg": "com.mobiletools.systemhelper",
-  "total_votes": 575,
+  "total_votes": 588,
   "unknown_votes": 47,
-  "yes_votes": 480
+  "yes_votes": 493
  },
  {
   "no_votes": 0,
@@ -5559,6 +5573,13 @@
  },
  {
   "no_votes": 0,
+  "pkg": "com.mumu.store",
+  "total_votes": 1,
+  "unknown_votes": 0,
+  "yes_votes": 1
+ },
+ {
+  "no_votes": 0,
   "pkg": "com.nearme.instant.card",
   "total_votes": 3,
   "unknown_votes": 0,
@@ -5588,9 +5609,16 @@
  {
   "no_votes": 0,
   "pkg": "com.newcall",
-  "total_votes": 15,
+  "total_votes": 16,
   "unknown_votes": 3,
-  "yes_votes": 12
+  "yes_votes": 13
+ },
+ {
+  "no_votes": 2,
+  "pkg": "com.newcall.overlay.miui",
+  "total_votes": 2,
+  "unknown_votes": 0,
+  "yes_votes": 0
  },
  {
   "no_votes": 0,
@@ -5609,9 +5637,9 @@
  {
   "no_votes": 0,
   "pkg": "com.oplus.acc.gac",
-  "total_votes": 6,
+  "total_votes": 7,
   "unknown_votes": 0,
-  "yes_votes": 6
+  "yes_votes": 7
  },
  {
   "no_votes": 3,
@@ -5630,9 +5658,9 @@
  {
   "no_votes": 0,
   "pkg": "com.oplus.aimemory",
-  "total_votes": 4,
+  "total_votes": 5,
   "unknown_votes": 0,
-  "yes_votes": 4
+  "yes_votes": 5
  },
  {
   "no_votes": 0,
@@ -5658,9 +5686,9 @@
  {
   "no_votes": 2,
   "pkg": "com.oplus.aiunit",
-  "total_votes": 8,
+  "total_votes": 10,
   "unknown_votes": 0,
-  "yes_votes": 6
+  "yes_votes": 8
  },
  {
   "no_votes": 0,
@@ -5672,14 +5700,14 @@
  {
   "no_votes": 0,
   "pkg": "com.oplus.aiwriter",
-  "total_votes": 5,
+  "total_votes": 6,
   "unknown_votes": 0,
-  "yes_votes": 5
+  "yes_votes": 6
  },
  {
-  "no_votes": 2,
+  "no_votes": 3,
   "pkg": "com.oplus.aod",
-  "total_votes": 4,
+  "total_votes": 5,
   "unknown_votes": 0,
   "yes_votes": 2
  },
@@ -5693,9 +5721,9 @@
  {
   "no_votes": 1,
   "pkg": "com.oplus.appdetail",
-  "total_votes": 22,
+  "total_votes": 23,
   "unknown_votes": 2,
-  "yes_votes": 19
+  "yes_votes": 20
  },
  {
   "no_votes": 4,
@@ -5707,9 +5735,9 @@
  {
   "no_votes": 0,
   "pkg": "com.oplus.apprecover",
-  "total_votes": 6,
+  "total_votes": 8,
   "unknown_votes": 0,
-  "yes_votes": 6
+  "yes_votes": 8
  },
  {
   "no_votes": 4,
@@ -5721,9 +5749,9 @@
  {
   "no_votes": 5,
   "pkg": "com.oplus.atlas",
-  "total_votes": 5,
+  "total_votes": 6,
   "unknown_votes": 0,
-  "yes_votes": 0
+  "yes_votes": 1
  },
  {
   "no_votes": 3,
@@ -5742,9 +5770,9 @@
  {
   "no_votes": 0,
   "pkg": "com.oplus.beaconlink",
-  "total_votes": 3,
+  "total_votes": 4,
   "unknown_votes": 0,
-  "yes_votes": 3
+  "yes_votes": 4
  },
  {
   "no_votes": 0,
@@ -5759,6 +5787,13 @@
   "total_votes": 5,
   "unknown_votes": 0,
   "yes_votes": 5
+ },
+ {
+  "no_votes": 1,
+  "pkg": "com.oplus.blur",
+  "total_votes": 1,
+  "unknown_votes": 0,
+  "yes_votes": 0
  },
  {
   "no_votes": 4,
@@ -5787,6 +5822,13 @@
   "total_votes": 4,
   "unknown_votes": 0,
   "yes_votes": 4
+ },
+ {
+  "no_votes": 0,
+  "pkg": "com.oplus.cellularqoe",
+  "total_votes": 1,
+  "unknown_votes": 0,
+  "yes_votes": 1
  },
  {
   "no_votes": 0,
@@ -5854,9 +5896,9 @@
  {
   "no_votes": 0,
   "pkg": "com.oplus.dfs",
-  "total_votes": 3,
+  "total_votes": 4,
   "unknown_votes": 0,
-  "yes_votes": 3
+  "yes_votes": 4
  },
  {
   "no_votes": 0,
@@ -5896,9 +5938,9 @@
  {
   "no_votes": 0,
   "pkg": "com.oplus.engineernetwork",
-  "total_votes": 9,
+  "total_votes": 10,
   "unknown_votes": 0,
-  "yes_votes": 9
+  "yes_votes": 10
  },
  {
   "no_votes": 0,
@@ -6006,6 +6048,13 @@
   "yes_votes": 2
  },
  {
+  "no_votes": 0,
+  "pkg": "com.oplus.keyboard",
+  "total_votes": 1,
+  "unknown_votes": 0,
+  "yes_votes": 1
+ },
+ {
   "no_votes": 2,
   "pkg": "com.oplus.keyguard.clock.base",
   "total_votes": 2,
@@ -6013,18 +6062,18 @@
   "yes_votes": 0
  },
  {
-  "no_votes": 4,
+  "no_votes": 5,
   "pkg": "com.oplus.keyguard.personality.clocks",
-  "total_votes": 7,
+  "total_votes": 8,
   "unknown_votes": 0,
   "yes_votes": 3
  },
  {
   "no_votes": 0,
   "pkg": "com.oplus.keyguard.style.widgets",
-  "total_votes": 4,
+  "total_votes": 5,
   "unknown_votes": 0,
-  "yes_votes": 4
+  "yes_votes": 5
  },
  {
   "no_votes": 0,
@@ -6099,9 +6148,9 @@
  {
   "no_votes": 0,
   "pkg": "com.oplus.ndsf",
-  "total_votes": 5,
+  "total_votes": 6,
   "unknown_votes": 0,
-  "yes_votes": 5
+  "yes_votes": 6
  },
  {
   "no_votes": 0,
@@ -6176,16 +6225,16 @@
  {
   "no_votes": 12,
   "pkg": "com.oplus.olc",
-  "total_votes": 36,
+  "total_votes": 37,
   "unknown_votes": 6,
-  "yes_votes": 18
+  "yes_votes": 19
  },
  {
   "no_votes": 0,
   "pkg": "com.oplus.omoji",
-  "total_votes": 8,
+  "total_votes": 9,
   "unknown_votes": 0,
-  "yes_votes": 8
+  "yes_votes": 9
  },
  {
   "no_votes": 0,
@@ -6204,9 +6253,9 @@
  {
   "no_votes": 2,
   "pkg": "com.oplus.ota",
-  "total_votes": 12,
+  "total_votes": 13,
   "unknown_votes": 1,
-  "yes_votes": 9
+  "yes_votes": 10
  },
  {
   "no_votes": 0,
@@ -6218,15 +6267,15 @@
  {
   "no_votes": 1,
   "pkg": "com.oplus.ovoicemanager",
-  "total_votes": 7,
+  "total_votes": 8,
   "unknown_votes": 0,
-  "yes_votes": 6
+  "yes_votes": 7
  },
  {
   "no_votes": 0,
   "pkg": "com.oplus.ovoicemanager.wakeup",
-  "total_votes": 10,
-  "unknown_votes": 1,
+  "total_votes": 11,
+  "unknown_votes": 2,
   "yes_votes": 9
  },
  {
@@ -6244,9 +6293,9 @@
   "yes_votes": 6
  },
  {
-  "no_votes": 3,
+  "no_votes": 4,
   "pkg": "com.oplus.pantanal.ums",
-  "total_votes": 14,
+  "total_votes": 15,
   "unknown_votes": 0,
   "yes_votes": 11
  },
@@ -6267,16 +6316,16 @@
  {
   "no_votes": 0,
   "pkg": "com.oplus.portrait",
-  "total_votes": 2,
+  "total_votes": 3,
   "unknown_votes": 0,
-  "yes_votes": 2
+  "yes_votes": 3
  },
  {
   "no_votes": 0,
   "pkg": "com.oplus.postmanservice",
-  "total_votes": 8,
+  "total_votes": 9,
   "unknown_votes": 0,
-  "yes_votes": 8
+  "yes_votes": 9
  },
  {
   "no_votes": 0,
@@ -6309,9 +6358,9 @@
  {
   "no_votes": 0,
   "pkg": "com.oplus.rom.server",
-  "total_votes": 1,
+  "total_votes": 2,
   "unknown_votes": 0,
-  "yes_votes": 1
+  "yes_votes": 2
  },
  {
   "no_votes": 0,
@@ -6371,6 +6420,13 @@
  },
  {
   "no_votes": 0,
+  "pkg": "com.oplus.sense.netprediction",
+  "total_votes": 1,
+  "unknown_votes": 0,
+  "yes_votes": 1
+ },
+ {
+  "no_votes": 0,
   "pkg": "com.oplus.sense.netscore",
   "total_votes": 1,
   "unknown_votes": 0,
@@ -6400,14 +6456,14 @@
  {
   "no_votes": 0,
   "pkg": "com.oplus.statistics.rom",
-  "total_votes": 16,
+  "total_votes": 17,
   "unknown_votes": 2,
-  "yes_votes": 14
+  "yes_votes": 15
  },
  {
-  "no_votes": 1,
+  "no_votes": 2,
   "pkg": "com.oplus.stdsp",
-  "total_votes": 7,
+  "total_votes": 8,
   "unknown_votes": 0,
   "yes_votes": 6
  },
@@ -6454,9 +6510,9 @@
   "yes_votes": 5
  },
  {
-  "no_votes": 4,
+  "no_votes": 5,
   "pkg": "com.oplus.themestore",
-  "total_votes": 8,
+  "total_votes": 9,
   "unknown_votes": 0,
   "yes_votes": 4
  },
@@ -6491,9 +6547,9 @@
  {
   "no_votes": 0,
   "pkg": "com.oplus.uiengine",
-  "total_votes": 5,
+  "total_votes": 7,
   "unknown_votes": 0,
-  "yes_votes": 5
+  "yes_votes": 7
  },
  {
   "no_votes": 0,
@@ -6533,9 +6589,9 @@
  {
   "no_votes": 0,
   "pkg": "com.oplus.wifibackuprestore",
-  "total_votes": 7,
+  "total_votes": 8,
   "unknown_votes": 0,
-  "yes_votes": 7
+  "yes_votes": 8
  },
  {
   "no_votes": 2,
@@ -6545,18 +6601,18 @@
   "yes_votes": 0
  },
  {
-  "no_votes": 4,
+  "no_votes": 5,
   "pkg": "com.opos.ads",
-  "total_votes": 21,
-  "unknown_votes": 4,
+  "total_votes": 23,
+  "unknown_votes": 5,
   "yes_votes": 13
  },
  {
   "no_votes": 2,
   "pkg": "com.oppo.ctautoregist",
-  "total_votes": 44,
+  "total_votes": 46,
   "unknown_votes": 2,
-  "yes_votes": 40
+  "yes_votes": 42
  },
  {
   "no_votes": 0,
@@ -6596,9 +6652,9 @@
  {
   "no_votes": 0,
   "pkg": "com.qti.dpmserviceapp",
-  "total_votes": 2,
+  "total_votes": 3,
   "unknown_votes": 2,
-  "yes_votes": 0
+  "yes_votes": 1
  },
  {
   "no_votes": 5,
@@ -6610,8 +6666,8 @@
  {
   "no_votes": 7,
   "pkg": "com.qti.qcc",
-  "total_votes": 30,
-  "unknown_votes": 4,
+  "total_votes": 32,
+  "unknown_votes": 6,
   "yes_votes": 19
  },
  {
@@ -6625,8 +6681,8 @@
   "no_votes": 1,
   "pkg": "com.qti.service.colorservice",
   "total_votes": 7,
-  "unknown_votes": 1,
-  "yes_votes": 5
+  "unknown_votes": 0,
+  "yes_votes": 6
  },
  {
   "no_votes": 0,
@@ -6645,16 +6701,16 @@
  {
   "no_votes": 0,
   "pkg": "com.qualcomm.atfwd2",
-  "total_votes": 3,
+  "total_votes": 4,
   "unknown_votes": 0,
-  "yes_votes": 3
+  "yes_votes": 4
  },
  {
   "no_votes": 0,
   "pkg": "com.qualcomm.embms",
-  "total_votes": 1,
+  "total_votes": 2,
   "unknown_votes": 0,
-  "yes_votes": 1
+  "yes_votes": 2
  },
  {
   "no_votes": 0,
@@ -6664,11 +6720,11 @@
   "yes_votes": 10
  },
  {
-  "no_votes": 1,
+  "no_votes": 2,
   "pkg": "com.qualcomm.qcrilmsgtunnel",
   "total_votes": 5,
   "unknown_votes": 3,
-  "yes_votes": 1
+  "yes_votes": 0
  },
  {
   "no_votes": 0,
@@ -6694,8 +6750,8 @@
  {
   "no_votes": 0,
   "pkg": "com.qualcomm.qti.devicestatisticsservice",
-  "total_votes": 5,
-  "unknown_votes": 1,
+  "total_votes": 6,
+  "unknown_votes": 2,
   "yes_votes": 4
  },
  {
@@ -6771,8 +6827,8 @@
  {
   "no_votes": 1,
   "pkg": "com.qualcomm.qti.qms.service.connectionsecurity",
-  "total_votes": 7,
-  "unknown_votes": 1,
+  "total_votes": 8,
+  "unknown_votes": 2,
   "yes_votes": 5
  },
  {
@@ -6785,16 +6841,16 @@
  {
   "no_votes": 0,
   "pkg": "com.qualcomm.qti.qms.service.trustzoneaccess",
-  "total_votes": 12,
-  "unknown_votes": 3,
+  "total_votes": 13,
+  "unknown_votes": 4,
   "yes_votes": 9
  },
  {
   "no_votes": 0,
   "pkg": "com.qualcomm.qti.remoteSimlockAuth",
-  "total_votes": 13,
-  "unknown_votes": 1,
-  "yes_votes": 12
+  "total_votes": 16,
+  "unknown_votes": 2,
+  "yes_votes": 14
  },
  {
   "no_votes": 1,
@@ -6806,16 +6862,16 @@
  {
   "no_votes": 0,
   "pkg": "com.qualcomm.qti.server.qtiwifi",
-  "total_votes": 7,
-  "unknown_votes": 2,
+  "total_votes": 9,
+  "unknown_votes": 4,
   "yes_votes": 5
  },
  {
   "no_votes": 0,
   "pkg": "com.qualcomm.qti.server.wigig.tethering.rro",
-  "total_votes": 5,
+  "total_votes": 6,
   "unknown_votes": 0,
-  "yes_votes": 5
+  "yes_votes": 6
  },
  {
   "no_votes": 25,
@@ -6823,6 +6879,13 @@
   "total_votes": 38,
   "unknown_votes": 5,
   "yes_votes": 8
+ },
+ {
+  "no_votes": 0,
+  "pkg": "com.qualcomm.qti.simcontacts",
+  "total_votes": 1,
+  "unknown_votes": 1,
+  "yes_votes": 0
  },
  {
   "no_votes": 5,
@@ -6846,24 +6909,24 @@
   "yes_votes": 4
  },
  {
-  "no_votes": 2,
+  "no_votes": 4,
   "pkg": "com.qualcomm.qti.workloadclassifier",
-  "total_votes": 8,
+  "total_votes": 10,
   "unknown_votes": 0,
   "yes_votes": 6
  },
  {
-  "no_votes": 2,
+  "no_votes": 3,
   "pkg": "com.qualcomm.qti.xrcb",
-  "total_votes": 10,
+  "total_votes": 11,
   "unknown_votes": 0,
   "yes_votes": 8
  },
  {
   "no_votes": 0,
   "pkg": "com.qualcomm.qti.xrvd.service",
-  "total_votes": 16,
-  "unknown_votes": 0,
+  "total_votes": 17,
+  "unknown_votes": 1,
   "yes_votes": 16
  },
  {
@@ -6888,24 +6951,24 @@
   "yes_votes": 2
  },
  {
-  "no_votes": 0,
+  "no_votes": 1,
   "pkg": "com.qualcomm.timeservice",
-  "total_votes": 4,
+  "total_votes": 5,
   "unknown_votes": 3,
   "yes_votes": 1
  },
  {
   "no_votes": 0,
   "pkg": "com.qualcomm.uimremoteclient",
-  "total_votes": 9,
+  "total_votes": 10,
   "unknown_votes": 2,
-  "yes_votes": 7
+  "yes_votes": 8
  },
  {
   "no_votes": 0,
   "pkg": "com.qualcomm.uimremoteserver",
-  "total_votes": 5,
-  "unknown_votes": 0,
+  "total_votes": 6,
+  "unknown_votes": 1,
   "yes_votes": 5
  },
  {
@@ -6928,6 +6991,13 @@
   "total_votes": 4,
   "unknown_votes": 0,
   "yes_votes": 4
+ },
+ {
+  "no_votes": 0,
+  "pkg": "com.redteamobile.roaming",
+  "total_votes": 1,
+  "unknown_votes": 0,
+  "yes_votes": 1
  },
  {
   "no_votes": 0,
@@ -7028,9 +7098,9 @@
   "yes_votes": 1
  },
  {
-  "no_votes": 1,
+  "no_votes": 2,
   "pkg": "com.samsung.android.minormode",
-  "total_votes": 1,
+  "total_votes": 2,
   "unknown_votes": 0,
   "yes_votes": 0
  },
@@ -7119,6 +7189,13 @@
   "yes_votes": 1
  },
  {
+  "no_votes": 1,
+  "pkg": "com.sec.android.soagent",
+  "total_votes": 1,
+  "unknown_votes": 0,
+  "yes_votes": 0
+ },
+ {
   "no_votes": 0,
   "pkg": "com.sec.clocationservice",
   "total_votes": 1,
@@ -7149,9 +7226,9 @@
  {
   "no_votes": 0,
   "pkg": "com.sohu.inputmethod.sogou.honor",
-  "total_votes": 1,
+  "total_votes": 2,
   "unknown_votes": 0,
-  "yes_votes": 1
+  "yes_votes": 2
  },
  {
   "no_votes": 0,
@@ -7170,23 +7247,23 @@
  {
   "no_votes": 4,
   "pkg": "com.sohu.inputmethod.sogou.xiaomi",
-  "total_votes": 73,
+  "total_votes": 74,
   "unknown_votes": 2,
-  "yes_votes": 67
+  "yes_votes": 68
  },
  {
   "no_votes": 3,
   "pkg": "com.sohu.inputmethod.sogouoem",
-  "total_votes": 11,
+  "total_votes": 12,
   "unknown_votes": 0,
-  "yes_votes": 8
+  "yes_votes": 9
  },
  {
   "no_votes": 0,
   "pkg": "com.ss.android.article.news",
-  "total_votes": 1,
+  "total_votes": 2,
   "unknown_votes": 0,
-  "yes_votes": 1
+  "yes_votes": 2
  },
  {
   "no_votes": 0,
@@ -7268,16 +7345,16 @@
  {
   "no_votes": 0,
   "pkg": "com.vivo.SmartKey",
-  "total_votes": 1,
-  "unknown_votes": 1,
+  "total_votes": 2,
+  "unknown_votes": 2,
   "yes_votes": 0
  },
  {
   "no_votes": 3,
   "pkg": "com.vivo.abe",
-  "total_votes": 6,
-  "unknown_votes": 1,
-  "yes_votes": 2
+  "total_votes": 8,
+  "unknown_votes": 2,
+  "yes_votes": 3
  },
  {
   "no_votes": 0,
@@ -7296,9 +7373,9 @@
  {
   "no_votes": 0,
   "pkg": "com.vivo.agent",
-  "total_votes": 6,
-  "unknown_votes": 1,
-  "yes_votes": 5
+  "total_votes": 8,
+  "unknown_votes": 2,
+  "yes_votes": 6
  },
  {
   "no_votes": 0,
@@ -7308,32 +7385,32 @@
   "yes_votes": 6
  },
  {
-  "no_votes": 0,
+  "no_votes": 1,
   "pkg": "com.vivo.ai.gptagent",
-  "total_votes": 4,
-  "unknown_votes": 2,
-  "yes_votes": 2
+  "total_votes": 5,
+  "unknown_votes": 1,
+  "yes_votes": 3
  },
  {
   "no_votes": 0,
   "pkg": "com.vivo.aiengine",
-  "total_votes": 8,
-  "unknown_votes": 2,
+  "total_votes": 9,
+  "unknown_votes": 3,
   "yes_votes": 6
  },
  {
   "no_votes": 0,
   "pkg": "com.vivo.aiservice",
-  "total_votes": 2,
-  "unknown_votes": 0,
+  "total_votes": 4,
+  "unknown_votes": 2,
   "yes_votes": 2
  },
  {
   "no_votes": 1,
   "pkg": "com.vivo.alphacamera",
-  "total_votes": 6,
+  "total_votes": 7,
   "unknown_votes": 1,
-  "yes_votes": 4
+  "yes_votes": 5
  },
  {
   "no_votes": 0,
@@ -7345,8 +7422,8 @@
  {
   "no_votes": 0,
   "pkg": "com.vivo.assistant",
-  "total_votes": 1,
-  "unknown_votes": 0,
+  "total_votes": 2,
+  "unknown_votes": 1,
   "yes_votes": 1
  },
  {
@@ -7359,9 +7436,9 @@
  {
   "no_votes": 1,
   "pkg": "com.vivo.base.player",
-  "total_votes": 2,
+  "total_votes": 3,
   "unknown_votes": 0,
-  "yes_votes": 1
+  "yes_votes": 2
  },
  {
   "no_votes": 0,
@@ -7373,9 +7450,9 @@
  {
   "no_votes": 2,
   "pkg": "com.vivo.browser",
-  "total_votes": 18,
+  "total_votes": 19,
   "unknown_votes": 1,
-  "yes_votes": 15
+  "yes_votes": 16
  },
  {
   "no_votes": 0,
@@ -7387,9 +7464,9 @@
  {
   "no_votes": 0,
   "pkg": "com.vivo.card",
-  "total_votes": 1,
+  "total_votes": 2,
   "unknown_votes": 0,
-  "yes_votes": 1
+  "yes_votes": 2
  },
  {
   "no_votes": 0,
@@ -7401,9 +7478,9 @@
  {
   "no_votes": 0,
   "pkg": "com.vivo.connbase",
-  "total_votes": 3,
-  "unknown_votes": 0,
-  "yes_votes": 3
+  "total_votes": 5,
+  "unknown_votes": 1,
+  "yes_votes": 4
  },
  {
   "no_votes": 0,
@@ -7422,8 +7499,8 @@
  {
   "no_votes": 3,
   "pkg": "com.vivo.daemonService",
-  "total_votes": 7,
-  "unknown_votes": 1,
+  "total_votes": 8,
+  "unknown_votes": 2,
   "yes_votes": 3
  },
  {
@@ -7443,15 +7520,15 @@
  {
   "no_votes": 4,
   "pkg": "com.vivo.devicereg",
-  "total_votes": 37,
-  "unknown_votes": 2,
-  "yes_votes": 31
+  "total_votes": 39,
+  "unknown_votes": 3,
+  "yes_votes": 32
  },
  {
   "no_votes": 1,
   "pkg": "com.vivo.doubleinstance",
-  "total_votes": 1,
-  "unknown_votes": 0,
+  "total_votes": 2,
+  "unknown_votes": 1,
   "yes_votes": 0
  },
  {
@@ -7460,6 +7537,13 @@
   "total_votes": 1,
   "unknown_votes": 0,
   "yes_votes": 1
+ },
+ {
+  "no_votes": 0,
+  "pkg": "com.vivo.effectengine",
+  "total_votes": 1,
+  "unknown_votes": 1,
+  "yes_votes": 0
  },
  {
   "no_votes": 0,
@@ -7485,16 +7569,16 @@
  {
   "no_votes": 0,
   "pkg": "com.vivo.familycare.local",
-  "total_votes": 4,
-  "unknown_votes": 2,
+  "total_votes": 5,
+  "unknown_votes": 3,
   "yes_votes": 2
  },
  {
   "no_votes": 1,
   "pkg": "com.vivo.favorite",
-  "total_votes": 5,
-  "unknown_votes": 3,
-  "yes_votes": 1
+  "total_votes": 7,
+  "unknown_votes": 4,
+  "yes_votes": 2
  },
  {
   "no_votes": 0,
@@ -7506,8 +7590,8 @@
  {
   "no_votes": 1,
   "pkg": "com.vivo.findphone",
-  "total_votes": 1,
-  "unknown_votes": 0,
+  "total_votes": 2,
+  "unknown_votes": 1,
   "yes_votes": 0
  },
  {
@@ -7518,10 +7602,17 @@
   "yes_votes": 0
  },
  {
-  "no_votes": 1,
+  "no_votes": 2,
   "pkg": "com.vivo.fingerprintui",
-  "total_votes": 1,
+  "total_votes": 2,
   "unknown_votes": 0,
+  "yes_votes": 0
+ },
+ {
+  "no_votes": 0,
+  "pkg": "com.vivo.floatingball",
+  "total_votes": 1,
+  "unknown_votes": 1,
   "yes_votes": 0
  },
  {
@@ -7534,9 +7625,9 @@
  {
   "no_votes": 1,
   "pkg": "com.vivo.gamecube",
-  "total_votes": 4,
+  "total_votes": 5,
   "unknown_votes": 0,
-  "yes_votes": 3
+  "yes_votes": 4
  },
  {
   "no_votes": 0,
@@ -7548,8 +7639,8 @@
  {
   "no_votes": 1,
   "pkg": "com.vivo.gamespace",
-  "total_votes": 5,
-  "unknown_votes": 1,
+  "total_votes": 6,
+  "unknown_votes": 2,
   "yes_votes": 3
  },
  {
@@ -7583,8 +7674,8 @@
  {
   "no_votes": 0,
   "pkg": "com.vivo.hover",
-  "total_votes": 3,
-  "unknown_votes": 0,
+  "total_votes": 4,
+  "unknown_votes": 1,
   "yes_votes": 3
  },
  {
@@ -7609,6 +7700,13 @@
   "yes_votes": 1
  },
  {
+  "no_votes": 0,
+  "pkg": "com.vivo.livewallpaper.boxconfig",
+  "total_votes": 1,
+  "unknown_votes": 1,
+  "yes_votes": 0
+ },
+ {
   "no_votes": 2,
   "pkg": "com.vivo.magazine",
   "total_votes": 18,
@@ -7618,9 +7716,9 @@
  {
   "no_votes": 0,
   "pkg": "com.vivo.motionrecognition",
-  "total_votes": 1,
+  "total_votes": 2,
   "unknown_votes": 0,
-  "yes_votes": 1
+  "yes_votes": 2
  },
  {
   "no_votes": 0,
@@ -7632,8 +7730,8 @@
  {
   "no_votes": 0,
   "pkg": "com.vivo.musicwidgetmix",
-  "total_votes": 5,
-  "unknown_votes": 1,
+  "total_votes": 6,
+  "unknown_votes": 2,
   "yes_votes": 4
  },
  {
@@ -7660,9 +7758,9 @@
  {
   "no_votes": 0,
   "pkg": "com.vivo.nps",
-  "total_votes": 12,
+  "total_votes": 13,
   "unknown_votes": 1,
-  "yes_votes": 11
+  "yes_votes": 12
  },
  {
   "no_votes": 0,
@@ -7673,10 +7771,17 @@
  },
  {
   "no_votes": 0,
-  "pkg": "com.vivo.pay",
+  "pkg": "com.vivo.numbermark",
   "total_votes": 1,
+  "unknown_votes": 1,
+  "yes_votes": 0
+ },
+ {
+  "no_votes": 0,
+  "pkg": "com.vivo.pay",
+  "total_votes": 2,
   "unknown_votes": 0,
-  "yes_votes": 1
+  "yes_votes": 2
  },
  {
   "no_votes": 2,
@@ -7688,9 +7793,9 @@
  {
   "no_votes": 1,
   "pkg": "com.vivo.pem",
-  "total_votes": 4,
+  "total_votes": 5,
   "unknown_votes": 0,
-  "yes_votes": 3
+  "yes_votes": 4
  },
  {
   "no_votes": 1,
@@ -7716,8 +7821,8 @@
  {
   "no_votes": 0,
   "pkg": "com.vivo.pushservice",
-  "total_votes": 4,
-  "unknown_votes": 1,
+  "total_votes": 5,
+  "unknown_votes": 2,
   "yes_votes": 3
  },
  {
@@ -7737,22 +7842,22 @@
  {
   "no_votes": 0,
   "pkg": "com.vivo.safecenter",
-  "total_votes": 8,
+  "total_votes": 9,
   "unknown_votes": 0,
-  "yes_votes": 8
+  "yes_votes": 9
  },
  {
   "no_votes": 0,
   "pkg": "com.vivo.screenagent",
-  "total_votes": 1,
-  "unknown_votes": 1,
+  "total_votes": 2,
+  "unknown_votes": 2,
   "yes_votes": 0
  },
  {
   "no_votes": 0,
   "pkg": "com.vivo.screenreader",
-  "total_votes": 2,
-  "unknown_votes": 1,
+  "total_votes": 3,
+  "unknown_votes": 2,
   "yes_votes": 1
  },
  {
@@ -7772,8 +7877,8 @@
  {
   "no_votes": 0,
   "pkg": "com.vivo.seservice",
-  "total_votes": 1,
-  "unknown_votes": 0,
+  "total_votes": 2,
+  "unknown_votes": 1,
   "yes_votes": 1
  },
  {
@@ -7821,8 +7926,8 @@
  {
   "no_votes": 0,
   "pkg": "com.vivo.suggestion",
-  "total_votes": 1,
-  "unknown_votes": 1,
+  "total_votes": 2,
+  "unknown_votes": 2,
   "yes_votes": 0
  },
  {
@@ -7856,8 +7961,8 @@
  {
   "no_votes": 0,
   "pkg": "com.vivo.vdfs",
-  "total_votes": 1,
-  "unknown_votes": 0,
+  "total_votes": 2,
+  "unknown_votes": 1,
   "yes_votes": 1
  },
  {
@@ -7904,6 +8009,13 @@
  },
  {
   "no_votes": 0,
+  "pkg": "com.vivo.voicerecognition",
+  "total_votes": 1,
+  "unknown_votes": 1,
+  "yes_votes": 0
+ },
+ {
+  "no_votes": 0,
   "pkg": "com.vivo.voicewakeup",
   "total_votes": 2,
   "unknown_votes": 0,
@@ -7939,9 +8051,16 @@
  },
  {
   "no_votes": 0,
-  "pkg": "com.vos.user.vit",
+  "pkg": "com.vos.as.vit",
   "total_votes": 1,
-  "unknown_votes": 0,
+  "unknown_votes": 1,
+  "yes_votes": 0
+ },
+ {
+  "no_votes": 0,
+  "pkg": "com.vos.user.vit",
+  "total_votes": 2,
+  "unknown_votes": 1,
   "yes_votes": 1
  },
  {
@@ -7996,23 +8115,23 @@
  {
   "no_votes": 3,
   "pkg": "com.xiaomi.aicr",
-  "total_votes": 26,
+  "total_votes": 28,
   "unknown_votes": 0,
-  "yes_votes": 23
+  "yes_votes": 25
  },
  {
   "no_votes": 5,
   "pkg": "com.xiaomi.aireco",
-  "total_votes": 70,
+  "total_votes": 71,
   "unknown_votes": 12,
-  "yes_votes": 53
+  "yes_votes": 54
  },
  {
-  "no_votes": 12,
+  "no_votes": 14,
   "pkg": "com.xiaomi.aiservice",
-  "total_votes": 30,
+  "total_votes": 33,
   "unknown_votes": 1,
-  "yes_votes": 17
+  "yes_votes": 18
  },
  {
   "no_votes": 17,
@@ -8036,9 +8155,9 @@
   "yes_votes": 2
  },
  {
-  "no_votes": 1,
+  "no_votes": 2,
   "pkg": "com.xiaomi.barrage",
-  "total_votes": 14,
+  "total_votes": 15,
   "unknown_votes": 0,
   "yes_votes": 13
  },
@@ -8071,10 +8190,10 @@
   "yes_votes": 1
  },
  {
-  "no_votes": 6,
+  "no_votes": 7,
   "pkg": "com.xiaomi.cameramind",
-  "total_votes": 14,
-  "unknown_votes": 2,
+  "total_votes": 16,
+  "unknown_votes": 3,
   "yes_votes": 6
  },
  {
@@ -8094,8 +8213,8 @@
  {
   "no_votes": 3,
   "pkg": "com.xiaomi.digitalkey",
-  "total_votes": 33,
-  "unknown_votes": 8,
+  "total_votes": 34,
+  "unknown_votes": 9,
   "yes_votes": 22
  },
  {
@@ -8115,8 +8234,8 @@
  {
   "no_votes": 4,
   "pkg": "com.xiaomi.gamecenter.sdk.service",
-  "total_votes": 74,
-  "unknown_votes": 3,
+  "total_votes": 75,
+  "unknown_votes": 4,
   "yes_votes": 67
  },
  {
@@ -8141,9 +8260,9 @@
   "yes_votes": 6
  },
  {
-  "no_votes": 11,
+  "no_votes": 12,
   "pkg": "com.xiaomi.joyose",
-  "total_votes": 43,
+  "total_votes": 44,
   "unknown_votes": 6,
   "yes_votes": 26
  },
@@ -8162,16 +8281,16 @@
   "yes_votes": 5
  },
  {
-  "no_votes": 5,
+  "no_votes": 6,
   "pkg": "com.xiaomi.macro",
-  "total_votes": 52,
-  "unknown_votes": 6,
+  "total_votes": 54,
+  "unknown_votes": 7,
   "yes_votes": 41
  },
  {
-  "no_votes": 10,
+  "no_votes": 11,
   "pkg": "com.xiaomi.market",
-  "total_votes": 54,
+  "total_votes": 55,
   "unknown_votes": 7,
   "yes_votes": 37
  },
@@ -8206,9 +8325,9 @@
  {
   "no_votes": 2,
   "pkg": "com.xiaomi.migameservice",
-  "total_votes": 45,
+  "total_votes": 46,
   "unknown_votes": 7,
-  "yes_votes": 36
+  "yes_votes": 37
  },
  {
   "no_votes": 5,
@@ -8246,9 +8365,9 @@
   "yes_votes": 2
  },
  {
-  "no_votes": 13,
+  "no_votes": 14,
   "pkg": "com.xiaomi.mtb",
-  "total_votes": 27,
+  "total_votes": 28,
   "unknown_votes": 2,
   "yes_votes": 12
  },
@@ -8262,9 +8381,9 @@
  {
   "no_votes": 1,
   "pkg": "com.xiaomi.payment",
-  "total_votes": 36,
-  "unknown_votes": 2,
-  "yes_votes": 33
+  "total_votes": 38,
+  "unknown_votes": 3,
+  "yes_votes": 34
  },
  {
   "no_votes": 1,
@@ -8288,11 +8407,11 @@
   "yes_votes": 0
  },
  {
-  "no_votes": 10,
+  "no_votes": 11,
   "pkg": "com.xiaomi.registration",
-  "total_votes": 111,
+  "total_votes": 113,
   "unknown_votes": 16,
-  "yes_votes": 85
+  "yes_votes": 86
  },
  {
   "no_votes": 0,
@@ -8325,9 +8444,9 @@
  {
   "no_votes": 0,
   "pkg": "com.xiaomi.smarthome",
-  "total_votes": 2,
+  "total_votes": 3,
   "unknown_votes": 0,
-  "yes_votes": 2
+  "yes_votes": 3
  },
  {
   "no_votes": 0,
@@ -8339,16 +8458,16 @@
  {
   "no_votes": 5,
   "pkg": "com.xiaomi.trustservice",
-  "total_votes": 17,
+  "total_votes": 18,
   "unknown_votes": 1,
-  "yes_votes": 11
+  "yes_votes": 12
  },
  {
   "no_votes": 3,
   "pkg": "com.xiaomi.type",
-  "total_votes": 38,
+  "total_votes": 39,
   "unknown_votes": 1,
-  "yes_votes": 34
+  "yes_votes": 35
  },
  {
   "no_votes": 1,
@@ -8381,16 +8500,16 @@
  {
   "no_votes": 7,
   "pkg": "com.xiaomi.xmsf",
-  "total_votes": 12,
+  "total_votes": 13,
   "unknown_votes": 1,
-  "yes_votes": 4
+  "yes_votes": 5
  },
  {
   "no_votes": 5,
   "pkg": "com.xiaomi.xmsfkeeper",
-  "total_votes": 25,
+  "total_votes": 26,
   "unknown_votes": 4,
-  "yes_votes": 16
+  "yes_votes": 17
  },
  {
   "no_votes": 0,
@@ -8409,8 +8528,8 @@
  {
   "no_votes": 2,
   "pkg": "com.zhiliaoapp.musically",
-  "total_votes": 4,
-  "unknown_votes": 1,
+  "total_votes": 5,
+  "unknown_votes": 2,
   "yes_votes": 1
  },
  {
@@ -8570,16 +8689,16 @@
  {
   "no_votes": 2,
   "pkg": "oplus",
-  "total_votes": 9,
+  "total_votes": 10,
   "unknown_votes": 1,
-  "yes_votes": 6
+  "yes_votes": 7
  },
  {
   "no_votes": 2,
   "pkg": "oplus.frameworkres.overlay.display.product",
-  "total_votes": 3,
+  "total_votes": 4,
   "unknown_votes": 0,
-  "yes_votes": 1
+  "yes_votes": 2
  },
  {
   "no_votes": 0,
@@ -8596,9 +8715,9 @@
   "yes_votes": 2
  },
  {
-  "no_votes": 14,
+  "no_votes": 15,
   "pkg": "org.ifaa.aidl.manager",
-  "total_votes": 19,
+  "total_votes": 20,
   "unknown_votes": 0,
   "yes_votes": 5
  },
@@ -8647,23 +8766,23 @@
  {
   "no_votes": 0,
   "pkg": "vendor.qti.bluetooth.xpan",
-  "total_votes": 2,
+  "total_votes": 5,
   "unknown_votes": 0,
-  "yes_votes": 2
+  "yes_votes": 5
  },
  {
   "no_votes": 0,
   "pkg": "vendor.qti.bluetooth.xpan.overlay.target",
-  "total_votes": 2,
+  "total_votes": 5,
   "unknown_votes": 0,
-  "yes_votes": 2
+  "yes_votes": 5
  },
  {
   "no_votes": 0,
   "pkg": "vendor.qti.data.ntnsatapp",
-  "total_votes": 6,
+  "total_votes": 10,
   "unknown_votes": 2,
-  "yes_votes": 4
+  "yes_votes": 8
  },
  {
   "no_votes": 0,

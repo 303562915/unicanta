@@ -578,6 +578,23 @@
   "updated_at": "2026-12-20T11:41:32.484330Z"
  },
  {
+  "agrees": 1,
+  "applied": true,
+  "applied_at": "2026-12-21T09:56:11.680208Z",
+  "author": "#27489",
+  "author_id": "27489",
+  "created_at": "2026-12-21T09:56:11.680208Z",
+  "disagrees": 0,
+  "id": 133,
+  "name": "Google play series",
+  "notes": "垃圾，流氓软件",
+  "pkg": "com.google.android.gms",
+  "published": true,
+  "published_at": "2026-12-21T15:40:16.900526Z",
+  "removal": "Recommended",
+  "updated_at": "2026-12-21T09:56:11.680208Z"
+ },
+ {
   "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-16T08:39:58.889000Z",
@@ -1238,7 +1255,7 @@
   "published": true,
   "published_at": "2026-12-21T05:50:06.474692Z",
   "removal": "Recommended",
-  "updated_at": "2026-12-21T00:33:27.142000Z"
+  "updated_at": "2026-12-21T05:50:06.474692Z"
  },
  {
   "agrees": 2,
@@ -1255,10 +1272,10 @@
   "published": true,
   "published_at": "2026-12-21T05:50:06.474692Z",
   "removal": "Recommended",
-  "updated_at": "2026-12-21T00:36:43.025000Z"
+  "updated_at": "2026-12-21T05:50:06.474692Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-21T05:39:30.593000Z",
   "author": "真我GTNeo3 realme UI 5.0",
