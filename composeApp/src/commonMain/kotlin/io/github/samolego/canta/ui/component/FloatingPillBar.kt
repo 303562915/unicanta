@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -63,6 +64,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -138,6 +140,8 @@ fun FloatingPillBar(
     barAlpha: Float? = null,
     /** Every destination already gets an equal width; kept for source compatibility. */
     equalItemWidths: Boolean = false,
+    /** 只有两格时收窄胶囊；null = 维持原来的占满整行。 */
+    contentWidth: Dp? = null,
     modifier: Modifier = Modifier,
 ) {
     if (items.isEmpty()) return
@@ -194,10 +198,10 @@ fun FloatingPillBar(
         if (pressedIndex == null) lensIndex.animateTo(selectedIndex.toFloat(), IndexSpring)
     }
 
-    Box(modifier = modifier.fillMaxWidth()) {
+    Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Box(
             modifier = Modifier
-                .fillMaxWidth()
+                .then(if (contentWidth != null) Modifier.width(contentWidth) else Modifier.fillMaxWidth())
                 .padding(
                     start = if (floating) EdgeMargin else 0.dp,
                     end = if (floating) EdgeMargin else 0.dp,

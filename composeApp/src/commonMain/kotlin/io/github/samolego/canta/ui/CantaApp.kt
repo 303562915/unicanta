@@ -2146,6 +2146,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                         }
                     },
                     setupGate = setupGate,
+                    dockedNavBar = dockedNavBar,
+                    liquidGlass = liquidGlass,
+                    lensSeeThrough = lensSeeThrough,
                 )
             }
             backPreviewComposable(route = Screen.Posts.route) {
