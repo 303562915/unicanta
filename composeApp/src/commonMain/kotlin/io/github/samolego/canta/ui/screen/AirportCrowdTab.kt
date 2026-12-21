@@ -26,7 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
+import io.github.samolego.canta.ui.component.GlassDropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -734,7 +734,7 @@ private fun CrowdComposerSheet(
                     .matchParentSize()
                     .clickable(role = Role.Button) { airportMenuOpen = true },
             )
-            DropdownMenu(
+            GlassDropdownMenu(
                 expanded = airportMenuOpen,
                 onDismissRequest = { airportMenuOpen = false },
                 modifier = Modifier.heightIn(max = 320.dp),

@@ -36,7 +36,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
+import io.github.samolego.canta.ui.component.GlassDropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -329,7 +329,7 @@ fun FrozenPoolScreen(
                             selected = menu,
                             onClick = { menu = !menu },
                         )
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        GlassDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(Res.string.frozen_pool_freeze_all)) },
                                 onClick = {
@@ -394,7 +394,7 @@ fun FrozenPoolScreen(
                             selected = filterMenu,
                             onClick = { filterMenu = !filterMenu },
                         )
-                        DropdownMenu(expanded = filterMenu, onDismissRequest = { filterMenu = false }) {
+                        GlassDropdownMenu(expanded = filterMenu, onDismissRequest = { filterMenu = false }) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(Res.string.frozen_pool_all)) },
                                 onClick = { filterMenu = false; appsFilter = 0 },
@@ -416,7 +416,7 @@ fun FrozenPoolScreen(
                             selected = sortMenu,
                             onClick = { sortMenu = !sortMenu },
                         )
-                        DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+                        GlassDropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(Res.string.sort_name)) },
                                 onClick = { sortMenu = false; appsSort = 0 },
@@ -837,7 +837,7 @@ private fun AppsRow(
             }
             Checkbox(checked = checked, onCheckedChange = null)
         }
-        DropdownMenu(expanded = menuExpanded, onDismissRequest = onMenuDismiss) {
+        GlassDropdownMenu(expanded = menuExpanded, onDismissRequest = onMenuDismiss) {
             DropdownMenuItem(
                 text = { Text(stringResource(Res.string.frozen_pool_details)) },
                 onClick = {
@@ -938,7 +938,7 @@ private fun FrozenTile(
                 color = if (inPool) Color.Unspecified else scheme.onSurfaceVariant,
             )
         }
-        DropdownMenu(expanded = menuExpanded, onDismissRequest = onMenuDismiss) {
+        GlassDropdownMenu(expanded = menuExpanded, onDismissRequest = onMenuDismiss) {
             DropdownMenuItem(
                 text = {
                     Text(

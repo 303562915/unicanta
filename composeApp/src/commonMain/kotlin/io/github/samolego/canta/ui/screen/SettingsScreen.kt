@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
+import io.github.samolego.canta.ui.component.GlassDropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -585,7 +585,7 @@ private fun RowScope.DeviceUserCard(
             )
         }
       }
-      DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+      GlassDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
           users.forEach { user ->
               DropdownMenuItem(
                   text = { Text(user.label()) },

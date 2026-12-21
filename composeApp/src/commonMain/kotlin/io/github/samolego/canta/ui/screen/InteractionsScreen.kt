@@ -28,7 +28,7 @@ import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
+import io.github.samolego.canta.ui.component.GlassDropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -879,7 +879,7 @@ private fun InteractionsTopBar(
                         Spacer(Modifier.width(3.dp))
                         FlGlyphIcon(glyph = FlGlyphs.chevronDown, size = 13.dp, tint = colors.onSurfaceVariant)
                     }
-                    DropdownMenu(
+                    GlassDropdownMenu(
                         expanded = expanded,
                         onDismissRequest = { expanded = false },
                         modifier = Modifier.width(196.dp),

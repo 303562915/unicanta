@@ -29,7 +29,7 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
+import io.github.samolego.canta.ui.component.GlassDropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -1520,7 +1520,7 @@ fun RecommendDetailScreen(
                                             Spacer(modifier = Modifier.width(2.dp))
                                             Text("▾", fontSize = 11.sp, color = scheme.onSurfaceVariant)
                                         }
-                                        DropdownMenu(
+                                        GlassDropdownMenu(
                                             expanded = sortMenuOpen,
                                             onDismissRequest = { sortMenuOpen = false },
                                         ) {
@@ -2753,7 +2753,7 @@ private fun RecommendApkBox(
                         )
                     }
                 }
-                DropdownMenu(
+                GlassDropdownMenu(
                     expanded = versionMenuOpen,
                     onDismissRequest = { versionMenuOpen = false },
                 ) {

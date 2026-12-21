@@ -45,7 +45,7 @@ import androidx.compose.material.icons.filled.PlaylistAddCheck
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.DropdownMenu
+import io.github.samolego.canta.ui.component.GlassDropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -1903,7 +1903,7 @@ private fun VoteBlock(
                     selected = scope == 2,
                     onClick = { onSystemsExpandedChange(true) },
                 )
-                DropdownMenu(
+                GlassDropdownMenu(
                     expanded = systemsExpanded,
                     onDismissRequest = { onSystemsExpandedChange(false) },
                 ) {

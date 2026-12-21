@@ -24,7 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
+import io.github.samolego.canta.ui.component.GlassDropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -805,7 +805,7 @@ private fun UpdateChannelValue(
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.clickable { expanded = true },
         )
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        GlassDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(
                 text = { Text(stringResource(Res.string.update_channel_stable)) },
                 onClick = { expanded = false; onChannelSelected("stable") },
@@ -848,7 +848,7 @@ private fun UpdateChannelCard(
                 style = FlText.subheadline,
                 color = scheme.onSurfaceVariant,
             )
-            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            GlassDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 DropdownMenuItem(
                     text = { Text(stringResource(Res.string.update_channel_stable)) },
                     onClick = {

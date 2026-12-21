@@ -33,6 +33,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -132,6 +133,9 @@ import io.github.samolego.canta.ui.component.BottomBarItem
 import io.github.samolego.canta.ui.component.AppBarSlotOrder
 import io.github.samolego.canta.ui.component.CollapsingBottomBar
 import io.github.samolego.canta.ui.component.FloatingPillBar
+import io.github.samolego.canta.ui.component.GlassMenuHost
+import io.github.samolego.canta.ui.component.GlassMenuHostState
+import io.github.samolego.canta.ui.component.LocalGlassMenuHost
 import io.github.samolego.canta.ui.component.PasswordDialog
 import io.github.samolego.canta.ui.component.ScrollToTop
 import io.github.samolego.canta.ui.component.ThemeToastHost
@@ -1404,6 +1408,8 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     // 底栏玻璃要采样的那一层：页面录进来，胶囊再把这层模一遍垫在下面。没有它，玻璃就只剩
     // 半透明底色——一层"淡淡的灰"，看不出玻璃。
     val dockBackdrop = rememberLayerBackdrop()
+    // 所有下拉 / 长按菜单共用同一个玻璃宿主：菜单在页面层之外、底栏之上画玻璃。
+    val glassMenuHost = remember { GlassMenuHostState() }
 
     // 停靠形态照 FlClash 的做法（`home.dart` 里那一条普通 `NavigationBar`）：它占据屏幕底部
     // 一条、参与布局，页面内容让出这块高度；悬浮胶囊才是盖在内容上的浮层。
@@ -1442,7 +1448,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     val isBackCard = backAnimationStyle == FlBackAnimation.Card
     val previousEntry = navController.previousBackStackEntry
     val canPreviewCardBack = isBackCard && currentEntry != null && previousEntry != null &&
-        !isTabSwitch(currentEntry, previousEntry)
+        !isTabSwitch(currentEntry, previousEntry) && !glassMenuHost.isOpen
 
     PredictiveBackGesture(
         enabled = canPreviewCardBack,
@@ -1450,7 +1456,8 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
         canHandleBack = {
             val current = navController.currentBackStackEntry
             val previous = navController.previousBackStackEntry
-            current != null && previous != null && !isTabSwitch(current, previous)
+            current != null && previous != null && !isTabSwitch(current, previous) &&
+                !glassMenuHost.isOpen
         },
         onPreviewStart = {
             backPreview.foregroundEntry = navController.currentBackStackEntry
@@ -1469,6 +1476,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     }
 
     Box(modifier = Modifier.fillMaxSize().dockScroll(dockScroll).backPreviewBounds(backPreview).clipToBounds()) {
+        CompositionLocalProvider(LocalGlassMenuHost provides glassMenuHost) {
         NavHost(
             navController = navController,
             startDestination = startDestination,
@@ -3551,6 +3559,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 )
             }
         }
+        }
 
         // Read once at launch; shown only after onboarding, never on top of it.
         var crashReport by remember { mutableStateOf(crashReports?.read()) }
@@ -3648,6 +3657,14 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     .align(Alignment.TopCenter)
                     .statusBarsPadding()
                     .padding(horizontal = 12.dp, vertical = 8.dp),
+            )
+        }
+
+        CompositionLocalProvider(LocalGlassMenuHost provides glassMenuHost) {
+            GlassMenuHost(
+                host = glassMenuHost,
+                backdrop = dockBackdrop,
+                glass = FlGlass.ofStored(liquidGlass),
             )
         }
 

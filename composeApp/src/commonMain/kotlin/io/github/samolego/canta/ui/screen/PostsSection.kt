@@ -153,7 +153,7 @@ import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.DropdownMenu
+import io.github.samolego.canta.ui.component.GlassDropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -3033,7 +3033,7 @@ internal fun PostsScreen(
 // 显出一条比正文底色浅的带子）。所以这里传 `surface`，不传 Page。
                             background = postsPageColor(),
                         )
-                        DropdownMenu(
+                        GlassDropdownMenu(
                             expanded = filterMenuOpen,
                             onDismissRequest = { filterMenuOpen = false },
                         ) {
@@ -5395,7 +5395,7 @@ private fun PostThreadPane(
                                 scheme.onSurfaceVariant, onClick = { actionsOpen = true }) {
                                             Icon(Icons.Rounded.MoreHoriz, null, Modifier.size(18.dp))
                                         }
-                                        DropdownMenu(expanded = actionsOpen, onDismissRequest = { actionsOpen = false }) {
+                                        GlassDropdownMenu(expanded = actionsOpen, onDismissRequest = { actionsOpen = false }) {
                                             DropdownMenuItem(text = { Text(stringResource(Res.string.posts_copy_post)) }, onClick = {
                                                 actionsOpen = false
                                                 onCopy()
@@ -6507,7 +6507,7 @@ private fun DetailMoreMenu(
         ) {
             Icon(Icons.Rounded.MoreVert, null, Modifier.size(24.dp), tint = scheme.onSurface)
         }
-        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+        GlassDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             // 第一项固定是「目录」：它是**读类**动作，作者与非作者都用得上，所以放在
             // `canManage` 那个分叉**之前**（编辑/删除只有作者有，复制帖子两边都有）。
             // 图标用 `FormatListBulleted` 而不是 `Icons.Rounded.List`：后者会把 `List`
@@ -6849,7 +6849,7 @@ private fun FloorMoreMenu(
             // 一个在两行高的动作行里、一个在 56dp 的标题栏里。
             Icon(Icons.Rounded.MoreHoriz, null, Modifier.size(18.dp))
         }
-        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+        GlassDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             // 抬头：这一层是谁、是第几楼。不挂 `clickable`，只是给人对一眼。
             Row(
                 modifier = Modifier
@@ -10105,7 +10105,7 @@ private fun ComposerDraftMenuButton(savedAt: Long) {
             label = stringResource(Res.string.common_more),
             onClick = { menuOpen = true },
         )
-        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+        GlassDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             ComposerDraftMenuRow(savedAt = savedAt)
         }
     }

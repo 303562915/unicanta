@@ -53,7 +53,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
+import io.github.samolego.canta.ui.component.GlassDropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -5022,7 +5022,7 @@ private fun ChatBubbleMenu(
     onTranslate: (() -> Unit)? = null,
     onSave: (() -> Unit)? = null,
 ) {
-    DropdownMenu(
+    GlassDropdownMenu(
         expanded = open,
         onDismissRequest = onDismiss,
         modifier = modifier,

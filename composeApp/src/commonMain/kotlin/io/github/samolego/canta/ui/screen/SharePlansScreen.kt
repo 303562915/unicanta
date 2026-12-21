@@ -32,7 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
+import io.github.samolego.canta.ui.component.GlassDropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -444,7 +444,7 @@ private fun SharedPlanCard(
                                 IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(30.dp)) {
                                     Icon(Icons.Filled.MoreVert, contentDescription = null, tint = scheme.onSurfaceVariant)
                                 }
-                                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                GlassDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                                     DropdownMenuItem(text = { Text(stringResource(Res.string.share_manage_edit)) }, leadingIcon = { Icon(Icons.Filled.Edit, null) }, onClick = { menuOpen = false; onManage() })
                                     DropdownMenuItem(text = { Text(stringResource(Res.string.share_manage_share)) }, leadingIcon = { Icon(Icons.Filled.Share, null) }, onClick = { menuOpen = false; onShare() })
                                     DropdownMenuItem(text = { Text(stringResource(Res.string.share_manage_delete)) }, leadingIcon = { Icon(Icons.Filled.Delete, null, tint = scheme.error) }, onClick = { menuOpen = false; onDelete() })

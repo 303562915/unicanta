@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.List
-import androidx.compose.material3.DropdownMenu
+import io.github.samolego.canta.ui.component.GlassDropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -35,7 +35,7 @@ fun MoreOptionsMenu(
         onDismiss: () -> Unit,
 ) {
 
-    DropdownMenu(
+    GlassDropdownMenu(
             expanded = showMenu,
             onDismissRequest = onDismiss,
             modifier = Modifier.width(200.dp)

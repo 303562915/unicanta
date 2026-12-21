@@ -34,7 +34,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
+import io.github.samolego.canta.ui.component.GlassDropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -1584,7 +1584,7 @@ private fun MessagesTopBar(
                         tint = scheme.onSurface,
                     )
                 }
-                DropdownMenu(
+                GlassDropdownMenu(
                     expanded = menuOpen,
                     onDismissRequest = { menuOpen = false },
                     modifier = Modifier.width(ConversationMenuWidth),
@@ -2443,7 +2443,7 @@ private fun MessageEntryRow(
                 UnreadBadge(count = unread)
             }
         }
-        DropdownMenu(
+        GlassDropdownMenu(
             expanded = menuOpen,
             onDismissRequest = { menuOpen = false },
             // 宽度定死：默认宽度跟着内容走，几条长短不一，弹出来会一条比一条窄。
@@ -2657,7 +2657,7 @@ private fun ConversationRow(
                 }
             }
         }
-        DropdownMenu(
+        GlassDropdownMenu(
             expanded = menuOpen,
             onDismissRequest = { menuOpen = false },
             // 宽度定死：默认宽度跟着内容走，五条里长短不一，弹出来会一条比一条窄；窄到放不下

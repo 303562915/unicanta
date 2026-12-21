@@ -31,7 +31,6 @@ import androidx.compose.material.icons.rounded.BrokenImage
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -946,7 +945,7 @@ private fun PostImageActionMenu(
     val clipboard = LocalClipboardManager.current
     val uriHandler = LocalUriHandler.current
     Box(modifier = Modifier.offset { IntOffset(press.x.roundToInt(), press.y.roundToInt()) }) {
-        DropdownMenu(expanded = true, onDismissRequest = onDismiss) {
+        GlassDropdownMenu(expanded = true, onDismissRequest = onDismiss) {
             PostImageMenuRow(icon = Icons.Rounded.ContentCopy, label = stringResource(Res.string.pi_copy_link)) {
                 clipboard.setText(AnnotatedString(url))
                 // 先收菜单再提示：提示条要落在图中间，菜单还开着会被压在下面。

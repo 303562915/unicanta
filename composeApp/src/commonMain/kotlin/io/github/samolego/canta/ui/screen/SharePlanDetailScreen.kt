@@ -34,7 +34,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.DropdownMenu
+import io.github.samolego.canta.ui.component.GlassDropdownMenu
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
@@ -268,7 +268,7 @@ fun SharedPlanDetailScreen(
                     if (plan?.authorId == voter && voter.isNotBlank()) {
                         Box {
                             IconButton(onClick = { manageMenu = true }) { Icon(Icons.Filled.MoreVert, null) }
-                            DropdownMenu(expanded = manageMenu, onDismissRequest = { manageMenu = false }) {
+                            GlassDropdownMenu(expanded = manageMenu, onDismissRequest = { manageMenu = false }) {
                                 DropdownMenuItem(text = { Text(stringResource(Res.string.share_manage_edit)) }, leadingIcon = { Icon(Icons.Filled.Edit, null) }, onClick = { manageMenu = false; onManagePlan(planId) })
                                 DropdownMenuItem(text = { Text(stringResource(Res.string.share_manage_share)) }, leadingIcon = { Icon(Icons.Filled.Share, null) }, onClick = { manageMenu = false; plan?.let(onSharePlan) })
                                 DropdownMenuItem(text = { Text(stringResource(Res.string.share_manage_delete)) }, leadingIcon = { Icon(Icons.Filled.Delete, null, tint = scheme.error) }, onClick = { manageMenu = false; pendingDelete = true })
