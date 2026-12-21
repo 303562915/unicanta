@@ -418,11 +418,18 @@ private fun generatedCoverBytes(
         val left = (index % columns) * cellWidth
         val top = (index / columns) * cellHeight
         for (y in 0 until cellHeight) for (x in 0 until cellWidth) {
-            val sx = (x * (decodedIcon?.side ?: bitmap?.width ?: 1) / cellWidth).coerceIn(0, (decodedIcon?.side ?: bitmap?.width ?: 1) - 1)
-            val sy = (y * (decodedIcon?.side ?: bitmap?.height ?: 1) / cellHeight).coerceIn(0, (decodedIcon?.side ?: bitmap?.height ?: 1) - 1)
+            // 编辑页手里有设备原始图标时优先用原始位图；只有找不到原图才退回清单里的 48px 压缩图标。
             val color = when {
-                decodedIcon != null -> Color(decodedIcon.pixels[sy * decodedIcon.side + sx])
-                iconPixels != null && bitmap != null -> iconPixels[sx, sy]
+                bitmap != null && iconPixels != null -> {
+                    val sx = (x * bitmap.width / cellWidth).coerceIn(0, bitmap.width - 1)
+                    val sy = (y * bitmap.height / cellHeight).coerceIn(0, bitmap.height - 1)
+                    iconPixels[sx, sy]
+                }
+                decodedIcon != null -> {
+                    val sx = (x * decodedIcon.side / cellWidth).coerceIn(0, decodedIcon.side - 1)
+                    val sy = (y * decodedIcon.side / cellHeight).coerceIn(0, decodedIcon.side - 1)
+                    Color(decodedIcon.pixels[sy * decodedIcon.side + sx])
+                }
                 else -> Color(0xFFE0E4F0)
             }
             val a = (color.alpha * 255).toInt().coerceIn(0, 255)

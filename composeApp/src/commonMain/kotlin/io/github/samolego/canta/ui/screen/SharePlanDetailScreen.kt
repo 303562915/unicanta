@@ -353,12 +353,17 @@ fun SharedPlanDetailScreen(
                         SharedPlanAppRow(
                             app = app,
                             onOpen = {
-                                if (platform.installedApp(app.packageName) != null) {
-                                    platform.showMessage(txtInstalled)
-                                } else {
-                                    // 国内没有可用的 Play 链接，退到酷安按包名搜：那是最可能找到这
-                                    // 个包的公开来源，也省得客户端内置一份应用市场清单。
-                                    platform.openUrl("https://www.coolapk.com/search?q=" + app.packageName)
+                                // 添加链接进来的开源项目直接打开原链接；没有链接的已安装包再退回安装状态/酷安搜索。
+                                val link = app.url.trim().ifBlank { app.packageName.trim() }
+                                when {
+                                    link.startsWith("https://") || link.startsWith("http://") ->
+                                        platform.openUrl(link)
+                                    platform.installedApp(app.packageName) != null ->
+                                        platform.showMessage(txtInstalled)
+                                    else ->
+                                        // 国内没有可用的 Play 链接，退到酷安按包名搜：那是最可能找到这
+                                        // 个包的公开来源，也省得客户端内置一份应用市场清单。
+                                        platform.openUrl("https://www.coolapk.com/search?q=" + app.packageName)
                                 }
                             },
                         )
