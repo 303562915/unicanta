@@ -59,6 +59,7 @@ import io.github.samolego.canta.generated.resources.hyperos_device_k90ultra
 import io.github.samolego.canta.ui.component.AvatarLoader
 import io.github.samolego.canta.ui.component.CommentComposer
 import io.github.samolego.canta.ui.component.CommentStarRow
+import io.github.samolego.canta.ui.component.DeviceImageCache
 import io.github.samolego.canta.ui.component.MiniMarkdown
 import io.github.samolego.canta.ui.component.cachedAvatar
 import io.github.samolego.canta.ui.component.relativeStampText
@@ -1227,15 +1228,20 @@ private fun DeviceArtwork(device: HyperOSDevice, repository: PlanRepository, wid
     val hubImageUrl = hyperOSDeviceImageUrl(device)
     val fallbackKey = "hyperos.artwork.fallback.$hubImageUrl"
     val fallbackUrl = remember(hubImageUrl) { ScreenCache.get<String>(fallbackKey) }
-    // 原图字节已由 AvatarLoader 写入 ImageStore；命中磁盘即停止，不再后台重复刷新。
+    // 机型图使用独立的大容量磁盘缓存；命中内存/磁盘即停止，不再请求网络。
+    fun cachedArtwork(url: String): ImageBitmap? =
+        DeviceImageCache.read(url) ?: cachedAvatar(url)
     var remotePhoto by remember(device.codename, deviceName, hubImageUrl) {
-        mutableStateOf(cachedAvatar(hubImageUrl) ?: fallbackUrl?.let(::cachedAvatar))
+        mutableStateOf(cachedArtwork(hubImageUrl) ?: fallbackUrl?.let(::cachedArtwork))
     }
     LaunchedEffect(device.codename, deviceName, hubImageUrl) {
         if (remotePhoto != null || localImage != null) return@LaunchedEffect
         remotePhoto = loadHyperOSArtwork(
             primaryUrl = hubImageUrl, fallbackUrl = fallbackUrl,
-            cached = ::cachedAvatar, download = { AvatarLoader.load(it) },
+            cached = ::cachedArtwork,
+            download = { url ->
+                AvatarLoader.load(url) { key, bytes -> DeviceImageCache.persist(key, bytes) }
+            },
             findFallback = {
                 withTimeoutOrNull(4_000L) { repository.deviceImageByName(deviceName)?.image?.takeIf(String::isNotBlank) }
             },

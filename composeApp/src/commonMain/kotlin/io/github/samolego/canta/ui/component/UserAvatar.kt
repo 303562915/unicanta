@@ -361,14 +361,14 @@ internal object AvatarLoader {
     /** 共享下载用的后台作用域：某个头像滚出屏幕、等待被取消，不该把别人的那一份也掐掉。 */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    suspend fun load(url: String): ImageBitmap? {
+    suspend fun load(url: String, persist: (String, ByteArray) -> Unit = AvatarCache::persist): ImageBitmap? {
         val key = url.trim()
         val bytes = bytesOf(key) ?: return null
         return runCatching { bytes.decodeToImageBitmap() }
             .onSuccess {
                 missing.remove(key)
                 // 下载成功就落盘：冷启动先画照片，不再闪首字（见 [AvatarCache.bind]）。
-                AvatarCache.persist(key, bytes)
+                persist(key, bytes)
             }
             .onFailure { LogUtils.w(AVATAR_TAG, "头像不是图（${bytes.size} 字节）：$key") }
             .getOrNull()

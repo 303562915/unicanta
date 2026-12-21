@@ -32,6 +32,7 @@ import io.github.samolego.canta.data.preset.CantaPresetStore
 import io.github.samolego.canta.data.rank.WeeklyRankRepository
 import io.github.samolego.canta.util.PackageTelemetry
 import io.github.samolego.canta.util.Telemetry
+import io.github.samolego.canta.ui.component.DeviceImageCache
 import io.github.samolego.canta.ui.component.PostImageCache
 import io.github.samolego.canta.ui.component.bindAvatarMissStore
 import io.github.samolego.canta.ui.component.bindAvatarStore
@@ -143,6 +144,8 @@ object StoredData {
     const val PENDING_CHAT_IMAGES = "pending_chat_images.json"
     /** 帖子/推荐图片落盘的那一份：冷启动先画正文图、不等网络（见 [ImageStore]）。 */
     const val POST_IMAGES = "post_images.json"
+    /** HyperOS 机型渲染图独立磁盘缓存，避免被小容量头像缓存挤掉。 */
+    const val HYPEROS_IMAGES = "hyperos_images.json"
 
     /** 帖子草稿：写在本机，发出去成功才删（见 [PostDraftStore]）。 */
     const val POST_DRAFTS = "post_drafts.json"
@@ -211,6 +214,14 @@ fun cantaAppDependencies(
     ChatMessageCache.bind(ChatMessageStore(storage(StoredData.CHAT_MESSAGES)))
     // 头像也落一份：个人头像/群头像都走同一套 URL→字节，冷启动先画照片再谈网络。
     bindAvatarStore(ImageStore(storage(StoredData.AVATARS)))
+    // 机型渲染图单独一份预算：头像 2MB 太小，会把机型图很快挤掉导致反复下载。
+    DeviceImageCache.bind(
+        ImageStore(
+            storage(StoredData.HYPEROS_IMAGES),
+            maxBase64Bytes = 42 * 1024 * 1024,
+            maxEntryBase64Bytes = 4 * 1024 * 1024,
+        ),
+    )
     // 「这个地址 404 了」那一笔也落盘：不接这一步，冷启动进评论页/消息页又要为同一屏几十个没头像的人
     // 各问一次图床（Cloudflare 免费额度，纯白花）。见 AvatarMissStore。
     bindAvatarMissStore(AvatarMissStore(storage(StoredData.AVATAR_MISSES)))
