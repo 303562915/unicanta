@@ -28,6 +28,8 @@ import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.AlertDialog
 import io.github.samolego.canta.ui.component.GlassDropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -802,6 +804,14 @@ fun RecommendDetailScreen(
         }
     }
 
+    // 「关注」：顶栏右上角、两个分享图标的左边那一颗星。逻辑只这一份，点一下切换关注 / 已关注。
+    val toggleFollow: () -> Unit = toggle@{
+        val current = entry ?: return@toggle
+        val next = if (current.url in followedApps) followedApps - current.url else followedApps + current.url
+        followedApps = next
+        ScreenCache.put(followCacheKey, FollowedApps(next))
+    }
+
     Scaffold(
         topBar = {
             val browserUrl = entry?.url.orEmpty()
@@ -809,6 +819,19 @@ fun RecommendDetailScreen(
                 title = entry?.name.orEmpty().ifBlank { stringResource(Res.string.recommend_detail_title) },
                 onNavigateBack = onNavigateBack,
                 actions = {
+                    // 关注：放在右上角分享 / 打开浏览器两个图标的左边（用户要求）。
+                    val current = entry
+                    if (current != null) {
+                        val followed = current.url in followedApps
+                        IconButton(onClick = toggleFollow) {
+                            Icon(
+                                imageVector = if (followed) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                                contentDescription = stringResource(
+                                    if (followed) Res.string.share_following else Res.string.share_follow,
+                                ),
+                            )
+                        }
+                    }
                     // 分享：发给私聊 / 群，或者把链接复制走。后端接上了、条目也读到了才画。
                     if (social != null && entry != null) {
                         IconButton(onClick = { sharing = true }) {
@@ -1385,16 +1408,6 @@ fun RecommendDetailScreen(
                                 voting = voting,
                                 onVote = voted,
                                 rank = categoryRank,
-                                followed = loaded.url in followedApps,
-                                onToggleFollow = {
-                                    val next = if (loaded.url in followedApps) {
-                                        followedApps - loaded.url
-                                    } else {
-                                        followedApps + loaded.url
-                                    }
-                                    followedApps = next
-                                    ScreenCache.put(followCacheKey, FollowedApps(next))
-                                },
                                 onShowRanking = { showRanking = true },
                             )
                             // 下载区：版本横幅 + 稳定版 / 开发版通道选择。版本列表**不在这里**——
@@ -1886,8 +1899,6 @@ private fun RecommendHero(
     telemetry: PackageTelemetry? = null,
     /** 同类应用按下载量算出的当前排名；null = 还没算出来。 */
     rank: Int? = null,
-    followed: Boolean = false,
-    onToggleFollow: () -> Unit = {},
     onShowRanking: () -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -1951,38 +1962,23 @@ private fun RecommendHero(
                                 .padding(horizontal = 6.dp, vertical = 2.dp),
                         )
                     }
-                    Spacer(modifier = Modifier.weight(1f))
-                    if (rank != null) {
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = scheme.primaryContainer,
-                        ) {
-                            Text(
-                                text = stringResource(Res.string.recommend_rank_current, rank),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = scheme.onPrimaryContainer,
-                                modifier = Modifier
-                                    .clickable(role = Role.Button, onClick = onShowRanking)
-                                    .padding(horizontal = 6.dp, vertical = 3.dp),
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(6.dp))
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = if (followed) scheme.tertiaryContainer else scheme.secondaryContainer,
-                    ) {
-                        Text(
-                            text = stringResource(
-                                if (followed) Res.string.share_following else Res.string.share_follow,
-                            ),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (followed) scheme.onTertiaryContainer else scheme.onSecondaryContainer,
-                            modifier = Modifier
-                                .clickable(role = Role.Button, onClick = onToggleFollow)
-                                .padding(horizontal = 7.dp, vertical = 3.dp),
-                        )
-                    }
+                }
+            }
+            // 当前排名：跟图标同一行的最右边（用户要求：在图标右边、整行的最右侧）。
+            if (rank != null) {
+                Spacer(modifier = Modifier.width(6.dp))
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = scheme.primaryContainer,
+                ) {
+                    Text(
+                        text = stringResource(Res.string.recommend_rank_current, rank),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onPrimaryContainer,
+                        modifier = Modifier
+                            .clickable(role = Role.Button, onClick = onShowRanking)
+                            .padding(horizontal = 6.dp, vertical = 3.dp),
+                    )
                 }
             }
         }
