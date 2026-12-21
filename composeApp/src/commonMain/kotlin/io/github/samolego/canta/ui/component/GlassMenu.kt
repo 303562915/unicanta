@@ -68,8 +68,6 @@ import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
 import io.github.samolego.canta.ui.fl.FlGlass
-import io.github.samolego.canta.ui.fl.FlSurfaceLevel
-import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.ui.fl.isDark
 import kotlin.math.roundToInt
 
@@ -79,7 +77,7 @@ import kotlin.math.roundToInt
  * 为什么不是直接给 DropdownMenu 换底色：DropdownMenu 走的是 Popup，另开一个窗口，
  * 看不到、也采不到主窗口底下的页面层，最多只能做成半透明灰底。这里改成在主窗口内
  * 画一层全屏宿主（[GlassMenuHost]），菜单面板用 AndroidLiquidGlass 的 `drawBackdrop`
- * 对页面那一层做模糊 / 增艳 / 折射（标准档只模糊，极致档再加透镜），再叠高光与内阴影。
+ * 对页面那一层做模糊 / 增艳 / 折射（标准档轻折射，极致档再加色散），再叠高光与内阴影。
  *
  * 调用方式与 Material3 的 `DropdownMenu` 一致；锚点仍取「调用处所在的父布局」，
  * 和原来的 Popup 对齐方式相同。没有宿主（预览、独立入口）或调用方在另一个窗口
@@ -230,11 +228,17 @@ private fun GlassMenuPanel(
         runCatching { focusRequester.requestFocus() }
     }
 
-    val glassOn = glass != FlGlass.None && backdrop != null
-    val surface = FlSurfaceLevel.floatingOf(colors).colorOf(colors)
-    val tint = surface.copy(alpha = if (dark) 0.55f else 0.62f)
+    // 菜单始终走透明玻璃：主题页「液态玻璃」的「关闭」只管底栏，不让菜单退成实色。
+    val effectiveGlass = if (glass == FlGlass.None) FlGlass.Standard else glass
+    val glassOn = backdrop != null
+    // 照 AndroidLiquidGlass 的 LiquidBottomTabs：浅色 #FAFAFA 0.40 / 深色 #121212 0.40。
+    val tint = if (dark) {
+        Color(0xFF121212).copy(alpha = 0.40f)
+    } else {
+        Color(0xFFFAFAFA).copy(alpha = 0.40f)
+    }
     val fallbackColor = colors.surfaceContainer
-    val sheen = if (dark) 0.10f else 0.20f
+    val sheen = if (dark) 0.06f else 0.10f
 
     val panelModifier = Modifier
         .then(request.modifier.value)
@@ -261,9 +265,16 @@ private fun GlassMenuPanel(
                     shape = { shape },
                     effects = {
                         vibrancy()
-                        blur((if (glass == FlGlass.Extreme) 10.dp else 14.dp).toPx())
-                        if (glass == FlGlass.Extreme) {
-                            lens(12.dp.toPx(), 20.dp.toPx(), depthEffect = true)
+                        blur(8.dp.toPx())
+                        if (effectiveGlass == FlGlass.Extreme) {
+                            lens(
+                                24.dp.toPx(),
+                                44.dp.toPx(),
+                                depthEffect = true,
+                                chromaticAberration = true,
+                            )
+                        } else {
+                            lens(16.dp.toPx(), 28.dp.toPx(), depthEffect = true)
                         }
                     },
                     highlight = { Highlight.Default },
