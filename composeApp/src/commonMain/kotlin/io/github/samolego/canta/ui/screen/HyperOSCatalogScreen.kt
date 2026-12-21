@@ -123,7 +123,7 @@ fun HyperOSCatalogScreen(
     var tab by remember { mutableIntStateOf(0) }
     var brand by remember { mutableStateOf("小米") }
     var series by remember { mutableStateOf("数字") }
-    var channel by remember { mutableStateOf("公开") }
+    var channel by remember { mutableStateOf("全部") }
     var releases by remember { mutableStateOf(ScreenCache.get<List<HyperOSRelease>>(D1_SNAPSHOT_CACHE_KEY).orEmpty()) }
     var announcements by remember { mutableStateOf<List<HyperOSRelease>>(emptyList()) }
     var devices by remember { mutableStateOf(ScreenCache.get<List<HyperOSDevice>>("hyperos.devices.v2.cn").orEmpty()) }
@@ -320,7 +320,7 @@ fun HyperOSCatalogScreen(
                     selectedSchedule = null
                     if (index == 1) {
                         tab = 0
-                        channel = "公开"
+                        channel = "全部"
                     }
                     actionStatus = ""
                 },
