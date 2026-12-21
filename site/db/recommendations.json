@@ -630,6 +630,21 @@
   "url": "https://github.com/komi-store/komi-store"
  },
  {
+  "agrees": 14,
+  "applied": true,
+  "author": "菜豪貓貓",
+  "author_id": "24955",
+  "category": "tools",
+  "created_at": "2026-12-17T08:45:34.116000Z",
+  "disagrees": 0,
+  "icon": "https://303562915.github.io/unicanta/icons/piliplus.png",
+  "id": 1797497134116496,
+  "license": "",
+  "name": "PiliPlus",
+  "summary": "第三方Bilibili客户端",
+  "url": "https://github.com/bggRGjQaUbCoE/PiliPlus"
+ },
+ {
   "agrees": 13,
   "applied": true,
   "author": "陈琛琛",
@@ -703,21 +718,6 @@
   "name": "InstallerX-Revived",
   "summary": "InstallerX Revived 是一款现代 Android 软件包安装器，也是原 InstallerX 项目的社区维护续作。\n\n它旨在替代功能受限的原生或 OEM 安装器，提供更完整的包格式支持、更清晰的安装界面、可按来源定制的配置文件，以及基于 Shizuku、Root、Dhizuku 或系统包管理器模式的特权工作流。",
   "url": "https://github.com/wxxsfxyzm/InstallerX-Revived"
- },
- {
-  "agrees": 12,
-  "applied": true,
-  "author": "菜豪貓貓",
-  "author_id": "24955",
-  "category": "tools",
-  "created_at": "2026-12-17T08:45:34.116000Z",
-  "disagrees": 0,
-  "icon": "https://303562915.github.io/unicanta/icons/piliplus.png",
-  "id": 1797497134116496,
-  "license": "",
-  "name": "PiliPlus",
-  "summary": "第三方Bilibili客户端",
-  "url": "https://github.com/bggRGjQaUbCoE/PiliPlus"
  },
  {
   "agrees": 8,
@@ -842,6 +842,21 @@
  {
   "agrees": 6,
   "applied": false,
+  "author": "#12149",
+  "author_id": "12149",
+  "category": "office",
+  "created_at": "2026-11-24T14:17:44.147432Z",
+  "disagrees": 2,
+  "icon": "https://303562915.github.io/unicanta/icons/pensum.png",
+  "id": 26,
+  "license": "",
+  "name": "Pensum",
+  "summary": "windows资源管理器样式查看正在运行的应用",
+  "url": "https://github.com/troikoss/Pensum"
+ },
+ {
+  "agrees": 6,
+  "applied": false,
   "author": "基米氖",
   "author_id": "17198",
   "category": "tools",
@@ -872,21 +887,6 @@
  {
   "agrees": 5,
   "applied": false,
-  "author": "#12149",
-  "author_id": "12149",
-  "category": "office",
-  "created_at": "2026-11-24T14:17:44.147432Z",
-  "disagrees": 2,
-  "icon": "https://303562915.github.io/unicanta/icons/pensum.png",
-  "id": 26,
-  "license": "",
-  "name": "Pensum",
-  "summary": "windows资源管理器样式查看正在运行的应用",
-  "url": "https://github.com/troikoss/Pensum"
- },
- {
-  "agrees": 5,
-  "applied": false,
   "author": "nebula",
   "author_id": "20858",
   "category": "system",
@@ -900,7 +900,7 @@
   "url": "https://github.com/rddmwmddr/android-ad-cleaner"
  },
  {
-  "agrees": 4,
+  "agrees": 5,
   "applied": false,
   "author": "压力嘛湿呆",
   "author_id": "28583",
@@ -928,5 +928,65 @@
   "name": "komikku",
   "summary": "免费开源的漫画app，里面可以下载漫画源插件，可以一键备份收藏的漫画和分组。",
   "url": "https://github.com/komikku-app/komikku"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "基米氖",
+  "author_id": "17198",
+  "category": "tools",
+  "created_at": "2026-12-21T02:36:36.140000Z",
+  "disagrees": 0,
+  "icon": "",
+  "id": 1797820596140500,
+  "license": "",
+  "name": "iDroid",
+  "summary": "能在安卓手机上运行ios的app，可以安装砸壳后的ipa。",
+  "url": "https://github.com/tiann/iDroid"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "基米氖",
+  "author_id": "17198",
+  "category": "files",
+  "created_at": "2026-12-21T02:39:56.632000Z",
+  "disagrees": 0,
+  "icon": "https://303562915.github.io/unicanta/icons/aves.png",
+  "id": 1797820796632015,
+  "license": "",
+  "name": "aves",
+  "summary": "这个是开源的图库上下线都特别高，花点时间设置完用着不比系统自带图库差，唯一可惜的是不能编辑图片比如拆切什么的，建议配个image toolbox lite",
+  "url": "https://github.com/deckerst/aves"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "基米氖",
+  "author_id": "17198",
+  "category": "tools",
+  "created_at": "2026-12-21T02:42:05.663000Z",
+  "disagrees": 0,
+  "icon": "",
+  "id": 1797820925663528,
+  "license": "",
+  "name": "AndVM",
+  "summary": "强大的安卓虚拟机能开的rom特别多比aemu那个要稳定不少，aemu动不动就报代码137.",
+  "url": "https://github.com/AndVM-Dev/AndVM"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "基米氖",
+  "author_id": "17198",
+  "category": "files",
+  "created_at": "2026-12-21T02:45:29.691000Z",
+  "disagrees": 0,
+  "icon": "",
+  "id": 1797821129691028,
+  "license": "",
+  "name": "Image Toolbox Lite",
+  "summary": "完善aves所需，aves缺少编辑图片的功能，用这个正好，你问我为什么不推荐image toolbox，而选择这个lite版，因为这个更符合大多数人的简单编辑图片的需求。",
+  "url": "https://github.com/T8RIN/ImageToolboxLite"
  }
 ]

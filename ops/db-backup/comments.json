@@ -8988,6 +8988,18 @@
   "target": "com.miui.analytics"
  },
  {
+  "author": "听音乐",
+  "author_id": "26404",
+  "body": "清爽",
+  "created_at": "2026-12-21T03:24:01.077000Z",
+  "device_model": "REDMI K90",
+  "id": 1797823441077138,
+  "kind": "plan",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.7",
+  "target": "1369"
+ },
+ {
   "author": "ChihayaAnon",
   "author_id": "24590",
   "body": "就是搁你手机里面跑个Linux系统 不会玩的可以删掉了 会玩的去用Termux了（",
@@ -10174,6 +10186,42 @@
   "parent_id": null,
   "system_name": "Funtouch OS 17.0",
   "target": "com.vivo.devicereg"
+ },
+ {
+  "author": "猴子不会翻跟斗",
+  "author_id": "",
+  "body": "可以卸载吗？超级小爱的引擎和主体",
+  "created_at": "2026-12-21T02:42:54.102330Z",
+  "device_model": "Xiaomi 15",
+  "id": 1893,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.5",
+  "target": "com.miui.voiceassist"
+ },
+ {
+  "author": "猴子不会翻跟斗",
+  "author_id": "",
+  "body": "能不能删",
+  "created_at": "2026-12-21T02:43:31.313949Z",
+  "device_model": "Xiaomi 15",
+  "id": 1894,
+  "kind": "app",
+  "parent_id": 1797508403649521,
+  "system_name": "HyperOS 4.0.5",
+  "target": "com.miui.voicetrigger"
+ },
+ {
+  "author": "猴子不会翻跟斗",
+  "author_id": "",
+  "body": "Root 解锁了吗？",
+  "created_at": "2026-12-21T02:47:53.956820Z",
+  "device_model": "Xiaomi 15",
+  "id": 1895,
+  "kind": "plan",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.5",
+  "target": "1250"
  },
  {
   "author": "#12482",

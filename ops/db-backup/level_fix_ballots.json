@@ -1008,6 +1008,12 @@
   "votes": 1
  },
  {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.mediatek.gbaservice",
+  "votes": 1
+ },
+ {
   "choice": "Unsafe",
   "dimension": "level",
   "pkg": "com.mediatek.gbaservice",
