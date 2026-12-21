@@ -31,6 +31,7 @@ import io.github.samolego.canta.ui.component.CommentStarRow
 import io.github.samolego.canta.ui.component.shortStamp
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.recommend_apk_versions_history
+import io.github.samolego.canta.generated.resources.rd_info_readme
 import io.github.samolego.canta.generated.resources.rr_logs_empty
 import io.github.samolego.canta.generated.resources.rr_logs_failed
 import io.github.samolego.canta.generated.resources.rr_logs_loading
@@ -63,6 +64,8 @@ internal enum class DetailTab(val labelRes: StringResource) {
     VERSIONS(Res.string.recommend_apk_versions_history),
     LOGS(Res.string.rr_tab_logs),
     COMMENTS(Res.string.rr_tab_comments),
+    /** README 摘要 + 仓库元信息（语言 / Star / 主页 / 标签 / 最近更新）。 */
+    README(Res.string.rd_info_readme),
     INFO(Res.string.rr_tab_info),
 }
 
