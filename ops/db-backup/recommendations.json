@@ -135,7 +135,7 @@
   "url": "https://github.com/ReVanced/revanced-manager"
  },
  {
-  "agree": 6,
+  "agree": 8,
   "applied": false,
   "author": "nebula",
   "author_id": "20858",
@@ -150,7 +150,7 @@
   "url": "https://github.com/henry-97/MineApp"
  },
  {
-  "agree": 5,
+  "agree": 9,
   "applied": false,
   "author": "nebula",
   "author_id": "20858",
@@ -165,7 +165,7 @@
   "url": "https://github.com/rddmwmddr/android-ad-cleaner"
  },
  {
-  "agree": 15,
+  "agree": 18,
   "applied": true,
   "author": "菜豪貓貓",
   "author_id": "24955",
@@ -180,10 +180,10 @@
   "url": "https://github.com/bggRGjQaUbCoE/PiliPlus"
  },
  {
-  "agree": 6,
+  "agree": 12,
   "applied": false,
   "author": "压力嘛湿呆",
-  "author_id": "28583",
+  "author_id": "27823",
   "category": "tools",
   "created_at": "2026-12-19T23:18:17.153000Z",
   "disagree": 2,
@@ -195,7 +195,7 @@
   "url": "https://github.com/danmeyy/DesktopPet"
  },
  {
-  "agree": 0,
+  "agree": 6,
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
@@ -210,7 +210,7 @@
   "url": "https://github.com/tiann/iDroid"
  },
  {
-  "agree": 0,
+  "agree": 2,
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
@@ -225,7 +225,7 @@
   "url": "https://github.com/deckerst/aves"
  },
  {
-  "agree": 0,
+  "agree": 4,
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
@@ -240,7 +240,7 @@
   "url": "https://github.com/AndVM-Dev/AndVM"
  },
  {
-  "agree": 1,
+  "agree": 3,
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
@@ -345,7 +345,7 @@
   "url": "https://github.com/localsend/localsend"
  },
  {
-  "agree": 23,
+  "agree": 25,
   "applied": true,
   "author": "开发者",
   "author_id": "official",
@@ -390,7 +390,7 @@
   "url": "https://github.com/wxxsfxyzm/InstallerX-Revived"
  },
  {
-  "agree": 6,
+  "agree": 10,
   "applied": false,
   "author": "#12149",
   "author_id": "12149",
@@ -405,8 +405,8 @@
   "url": "https://github.com/troikoss/Pensum"
  },
  {
-  "agree": 8,
-  "applied": true,
+  "agree": 9,
+  "applied": false,
   "author": "#12149",
   "author_id": "12149",
   "category": "system",
@@ -435,8 +435,8 @@
   "url": "https://github.com/ybblab/Jiumi"
  },
  {
-  "agree": 8,
-  "applied": true,
+  "agree": 9,
+  "applied": false,
   "author": "我是你爹",
   "author_id": "10362",
   "category": "store",
@@ -510,8 +510,8 @@
   "url": "https://github.com/sky22333/skyadb"
  },
  {
-  "agree": 5,
-  "applied": true,
+  "agree": 6,
+  "applied": false,
   "author": "Algernon",
   "author_id": "14979",
   "category": "connect",
@@ -526,7 +526,7 @@
  },
  {
   "agree": 3,
-  "applied": true,
+  "applied": false,
   "author": "Algernon",
   "author_id": "14979",
   "category": "audio",
@@ -721,7 +721,7 @@
  },
  {
   "agree": 7,
-  "applied": true,
+  "applied": false,
   "author": "muzu",
   "author_id": "17228",
   "category": "vpn",
@@ -736,7 +736,7 @@
  },
  {
   "agree": 3,
-  "applied": true,
+  "applied": false,
   "author": "muzu",
   "author_id": "17228",
   "category": "video",
@@ -765,8 +765,8 @@
   "url": "https://github.com/CYQawa/YunX"
  },
  {
-  "agree": 13,
-  "applied": true,
+  "agree": 16,
+  "applied": false,
   "author": "陈琛琛",
   "author_id": "17704",
   "category": "vpn",
@@ -796,7 +796,7 @@
  },
  {
   "agree": 16,
-  "applied": true,
+  "applied": false,
   "author": "基米氖",
   "author_id": "17198",
   "category": "input",
@@ -811,7 +811,7 @@
  },
  {
   "agree": 7,
-  "applied": true,
+  "applied": false,
   "author": "基米氖",
   "author_id": "17198",
   "category": "connect",
@@ -826,7 +826,7 @@
  },
  {
   "agree": 12,
-  "applied": true,
+  "applied": false,
   "author": "基米氖",
   "author_id": "17198",
   "category": "dev",
@@ -841,7 +841,7 @@
  },
  {
   "agree": 0,
-  "applied": true,
+  "applied": false,
   "author": "开发者",
   "author_id": "",
   "category": "vpn",
@@ -870,7 +870,7 @@
   "url": "https://github.com/komi-store/komi-store"
  },
  {
-  "agree": 4,
+  "agree": 7,
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
@@ -885,7 +885,7 @@
   "url": "https://github.com/komikku-app/komikku"
  },
  {
-  "agree": 6,
+  "agree": 8,
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
@@ -900,7 +900,7 @@
   "url": "https://github.com/venera-app/venera"
  },
  {
-  "agree": 13,
+  "agree": 15,
   "applied": true,
   "author": "基米氖",
   "author_id": "17198",

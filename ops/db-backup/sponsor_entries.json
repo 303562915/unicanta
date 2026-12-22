@@ -28,7 +28,7 @@
   "created_at": "2026-11-28T07:14:36.499013Z",
   "id": 11,
   "kind": "ai",
-  "name": "佛跳墙",
+  "name": "西瓜太好吃了",
   "owner": "10148",
   "token_count": 3000
  },
@@ -273,6 +273,39 @@
   "name": "",
   "owner": "13430",
   "token_count": 3000
+ },
+ {
+  "amount_exact": 1.88,
+  "amount_yuan": 1,
+  "anonymous": false,
+  "created_at": "2026-12-21T17:12:00.000000Z",
+  "id": 1797902720993596,
+  "kind": "money",
+  "name": "纸客",
+  "owner": "wechat:纸客",
+  "token_count": 0
+ },
+ {
+  "amount_exact": 1.88,
+  "amount_yuan": 1,
+  "anonymous": false,
+  "created_at": "2026-12-21T17:12:00.000000Z",
+  "id": 1797902720993596,
+  "kind": "money",
+  "name": "纸客",
+  "owner": "wechat:纸客",
+  "token_count": 0
+ },
+ {
+  "amount_exact": 10.0,
+  "amount_yuan": 10,
+  "anonymous": true,
+  "created_at": "2026-12-22T13:19:11.854000Z",
+  "id": 1797945553009586,
+  "kind": "money",
+  "name": "",
+  "owner": "10148",
+  "token_count": 0
  },
  {
   "amount_exact": 1.0,
