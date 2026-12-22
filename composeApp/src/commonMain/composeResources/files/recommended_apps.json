@@ -1,5 +1,5 @@
 {
-  "version": 25,
+  "version": 26,
   "updated": "2026-12-22",
   "apps": [
     {
@@ -50,7 +50,7 @@
       "icon": "files/recommend_icons/shizuku.png",
       "summary": "把 adb / root 的权限借给普通应用。装上并授权之后，Canta、Hail、App Manager 这类工具才有活干。",
       "language": "Kotlin",
-      "stars": 37483,
+      "stars": 37494,
       "repoUpdatedAt": "2025-06-18",
       "readmeMarkdown": "# Shizuku\n\n## Background\n\nWhen developing apps that requires root, the most common method is to run some commands in the su shell. For example, there is an app that uses the `pm enable/disable` command to enable/disable components.\n\nThis method has very big disadvantages:\n\n1. **Extremely slow** (Multiple process creation)\n2. Needs to process texts (**Super unreliable**)\n3. The possibility is limited to available commands\n4. Even if ADB has sufficient permissions, the app requires root privileges to run\n\nShizuku uses a completely different way. See detailed description below.\n\n## User guide & Download\n\n## How does Shizuku work?\n\nFirst, we need to talk about how app use system APIs. For example, if the app wants to get installed apps, we all know we should use `PackageManager#getInstalledPackages()`. This is actually an interprocess communication (IPC) process of the app process and system server process, just the Android framework did the inner works for us.\n\nAndroid uses `binder` to do this type of IPC. `Binder` allows the server-side to learn the uid and pid of the client-side, so that the system server can check if the app has the permission to do the operation.\n\nUsually, if there is a \"manager\" (e.g., `PackageManager`) for apps to use, there should be a \"service\" (e.g., `PackageManagerService`) in the system server process. We can simply think if the app holds the `binder` of the \"service\", it can communicate with the \"service\". The app process will receive binders of system services on start.\n\nShizuku guides users to run a process, Shizuku server, with root or ADB first. When the app starts, the `binder` to Shizuku server will also be sent to the app.\n\nThe most important feature Shizuku provides is something like be a middle man to receive requests from the app, sent them to the system server, and send back the results. You can see the `transactRemote` method in `rikka.shizuku.server.ShizukuService` class, and `moe.shizuku.api.ShizukuBinderWrapper` class for the detail.\n\nSo, we reached our goal, to use system APIs with higher permission. And to the app, it is almost identical to the use of system APIs directly.\n\n## Developer guide\n\n### API & sample\n\nhttps://github.com/RikkaApps/Shizuku-API\n\n### Migrating from pre-v11\n\n> Existing applications still works, of course.\n\nhttps://github.com/RikkaApps/Shizuku-API#migration-guide-for-existing-applications-use-shizuku-pre-v11\n\n### Attention\n\n1. ADB permissions are limited\n\n   ADB has limited permissions and different on various system versions. You can see permissions granted to ADB [here](https://github.com/aosp-mirror/platform_frameworks_base/blob/master/packages/Shell/AndroidManifest.xml).\n\n   Before calling the API, you can use `ShizukuService#getUid` to check if Shizuku is running user ADB, or use `ShizukuService#checkPermission` to check if the server has sufficient permissions.\n\n2. Hidden API limitation from Android 9\n\n   As of Android 9, the usage of the hidden APIs is limited for normal apps. Please use other methods (such as ).\n\n3. Android 8.0 & ADB\n\n   At present, the way Shizuku service gets the app process is to combine `IActivityManager#registerProcessObserver` and `IActivityManager#registerUidObserver` (26+) to ensure that the app process will be sent when the app starts. However, on API 26, ADB lacks permissions to use `registerUidObserver`, so if you need to use Shizuku in a process that might not be started by an Activity, it is recommended to trigger the send binder by starting a transparent activity.\n\n4. Direct use of `transactRemote` requires attention\n\n   * The API may be different under different Android versions, please be sure to check it carefully. Also, the `android.app.IActivityManager` has the aidl form in API 26 and later, and `android.app.IActivityManager$Stub` exists only on API 26.\n\n   * `SystemServiceHelper.getTransactionCode` may not get the correct transaction code, such as `android.content.pm.IPackageManager$Stub.TRANSACTION_getInstalledPackages` does not exist on API 25 and there is `android.content.pm.IPackageManager$Stub.TRANSACTION_getInstalledPackages_47` (this situation has been dealt with, but it is not excluded that there may be other circumstances). This problem is not encountered with the `ShizukuBinderWrapper` method.\n\n## Developing Shizuku itself\n\n### Build\n\n- Clone with `git clone --recurse-submodules`\n- Run gradle task `:manager:assembleDebug` or `:manager:assembleRelease`\n\nThe `:manager:assembleDebug` task generates a debuggable server. You can attach a debugger to `shizuku_server` to debug the server. Be aware that, in Android Studio, \"Run/Debug configurations\" - \"Always install with package manager\" should be checked, so that the server will use the latest code.\n\n## License\n\nAll code files in this project are licensed under Apache 2.0\n\nUnder Apache 2.0 section 6, specifically:\n\n* You are **FORBIDDEN** to use `manager/src/main/res/mipmap*/ic_launcher*.png` image files, unless for displaying Shizuku itself.\n\n* You are **FORBIDDEN** to use `Shizuku` as app name or use `moe.shizuku.privileged.api` as application id or declare `moe.shizuku.manager.permission.*` permission."
     },
@@ -67,7 +67,7 @@
       "icon": "files/recommend_icons/stellar.webp",
       "summary": "基于 Shizuku 深度定制的特权 API 框架，增强权限管理与服务启动能力，并兼容 Shizuku API。",
       "language": "Kotlin",
-      "stars": 2297,
+      "stars": 2299,
       "repoUpdatedAt": "2026-12-10",
       "readmeMarkdown": "# Stellar\n一个基于 Shizuku 的深度定制分支，让应用通过 ADB 或 Root 权限使用系统级 API\n\n![GitHub Stars](https://img.shields.io/github/stars/roro2239/Stellar.png?style=flat-square&logo=github&logoColor=white&color=181717&cacheSeconds=0)\n![GitHub Forks](https://img.shields.io/github/forks/roro2239/Stellar.png?style=flat-square&logo=github&logoColor=white&color=181717)\n![GitHub Issues](https://img.shields.io/github/issues/roro2239/Stellar.png?style=flat-square&logo=github&logoColor=white&color=e74c3c)\n![GitHub Release](https://img.shields.io/github/v/release/roro2239/Stellar.png?style=flat-square&logo=github&logoColor=white&color=28a745)\n\n---\n官方交流群组：\n![QQ群](https://img.shields.io/badge/QQ-1群-12B7F5.png?style=flat-square&logo=qq&logoColor=white)\n\nLanguage: [English](README_en.md) | 中文\n\n## 项目简介\n\nStellar 是 [Shizuku](https://github.com/RikkaApps/Shizuku) 的深度定制版本，专为开发者提供更灵活、更强大的特权 API 框架。通过 ADB 无线调试或 Root 权限启动服务后，应用程序可以调用需要系统级权限的 API，而无需应用本身拥有 Root 权限。\n\nTip：我们鼓励贡献者为稳定性高的代码提交 PR，而不是仅将修改保留在自己的 Fork 仓库中。\n## 核心特性\n\nStellar 相比原版 Shizuku 进行了以下核心改进：\n\n### 权限系统增强\n\n- **全新权限架构** - 摒弃单一权限模式，引入精细化的多维度权限管理体系\n- **分级权限控制**：\n  - `stellar` - 核心 API 访问权限，授予基础服务调用能力\n  - `follow_stellar_startup` - 服务伴随启动权限，实现应用与 Stellar 服务的生命周期绑定\n- **智能权限回调** - 增强回调机制，客户端可精准感知授权类型（永久授权/一次性授权）\n- **完整权限管理 API** - 提供全套权限查询、申请、撤销接口，满足复杂业务场景需求\n\n### 启动与服务优化\n\n- **开机启动** - 应用可尝试通过开机广播、无障碍权限和 Root 权限实现开机自启，还可预热以便于无网启动\n- **服务伴随启动** - 应用可注册为 Stellar 服务的伴随进程，实现服务启动时自动唤醒\n- **双进程互守** - 可开启守护进程，Stellar 服务与守护进程相互监测异常关闭并重新启动\n\n### 架构重构\n\n- **服务层重构** - 重新设计核心服务架构，优化模块间通信机制，提升整体性能与响应速度\n- **UserService 重写** - 全面重构用户服务层，优化服务架构设计，提升代码可维护性与扩展性\n- **Shizuku 兼容性修复** - 修复原 Shizuku 遗留的已知问题，增强框架稳定性\n\n### UI/UX 改进\n\nStellar 对用户界面进行了全面重构，带来更现代、更直观的使用体验：\n\n- **全新授权管理界面** - 采用 Material Design 3 设计语言，打造简洁优雅的授权管理中心\n- **授权页面焕新** - 重新设计授权交互流程，操作更加流畅自然\n- **权限可视化展示** - 授权页清晰呈现各项细分权限，用户一目了然\n- **应用列表优化** - 改进已授权应用列表，权限状态一览无余\n- **引导流程升级** - 重新设计启动引导页面，新用户上手更轻松\n\n## 与 Shizuku 的主要区别\n\n### 移除的功能\n- **rish** - 移除 Shizuku 内置的 root shell 工具\n- **Sui** - 移除了 API 对 Zygisk-Sui 的支持\n\n### 新增的功能\n- **跟随启动机制** - 应用可跟随 Stellar 服务自动启动\n- **细分权限系统** - 支持多种权限类型的精细化管理\n- **权限回调增强** - 支持一次性授权感知\n- **降权激活** - Root 启动后可降权到 Shell 用户运行，提高安全性\n- **联发科支持**：修复了原版 v13.6.0 中一个导致 Shizuku 无法在联发科设备上运行的关键漏洞\n- **应用内更新**：可从 Github 获取更新详情并在应用内更新 Stellar\n- **TCP功能**：在连接 WiFi 时启动或预热 Stellar，下次无 WiFi 重启前可免 WiFi 启动\n\n### 重新启用的功能\n\nStellar 重新启用了 Shizuku 最新版本中已标记为弃用的功能：\n\n- **`newProcess()` API** - 直接创建特权进程的方法，Shizuku 已弃用但 Stellar 保留支持\n- **运行时权限授予/撤销** - 通过 `grantRuntimePermission()` 和 `revokeRuntimePermission()` 为其他应用授予或撤销 Android 运行时权限\n\n这些功能在某些场景下仍然非常实用，Stellar 选择继续支持以提供更完整的 API。\n\n### 架构优化\n- 100% Kotlin 代码\n- 精简模块结构\n- 规范化命名\n\n## Shizuku 兼容层\n\nStellar 内置了 Shizuku 兼容层，允许使用 Shizuku API 的应用无需修改代码即可使用 Stellar 服务。\n\n### 工作原理\n\n兼容层通过以下方式实现无缝兼容：\n\n1. **客户端兼容** - `ShizukuProvider` 接收 Stellar 服务发送的 Binder，并通过 `ShizukuCompat` 管理连接状态\n2. **服务端拦截** - `ShizukuServiceIntercept` 实现完整的 `IShizukuService` 接口，将 Shizuku API 调用转发到 Stellar 服务\n3. **权限映射** - 自动将 Shizuku 权限请求映射到 Stellar 的 `shizuku` 权限\n\n### 支持的 API\n\n兼容层支持 Shizuku 的核心 API：\n\n- `pingBinder()` / `getVersion()` / `getUid()` - 服务状态查询\n- `checkSelfPermission()` / `requestPermission()` - 权限管理\n- `newProcess()` - 创建特权进程\n- `addUserService()` / `removeUserService()` - 用户服务管理\n- `transactRemote()` - Binder 事务转发\n\n### 启用/禁用\n\nShizuku 兼容层默认启用。如需禁用，可在 Stellar 管理器的设置页面中关闭「Shizuku 兼容层」开关。\n\n### 注意事项\n\n- 兼容层会自动拒绝来自 Shizuku Manager 的请求，避免冲突\n- 使用 Shizuku API 的应用需要在 `AndroidManifest.xml` 中配置 `ShizukuProvider`\n\n## 降权激活\n\n降权激活功能允许以 Root 权限启动 Stellar 服务后，自动降权到 Shell 用户（uid=2000）运行，提高安全性。\n\n### 启用方式\n\n在 Stellar 管理器的设置页面中，开启「降权激活」开关即可。\n\n### 工作原理\n\n启用降权激活后，启动流程如下：\n\n```\nsu (root) → libchid.so 2000 → libstellar.so --apk=...\n```\n\n1. 使用 Root 权限执行 `libchid.so`\n2. `libchid.so` 将进程身份切换到 uid=2000（Shell 用户）\n3. 以 Shell 身份执行 `libstellar.so` 启动服务\n\n### 注意事项\n\n- 降权激活仅在 Root 启动模式下生效\n- ADB 启动模式本身就是 uid=2000，无需降权\n- 降权后服务将失去 Root 特有的能力（如写入系统属性、访问受保护目录等）\n\n## 快速开始\n\n### 集成 Stellar 到你的应用\n\n查看完整的集成指南和 API 文档：\n\n- **[API 集成指南](INTEGRATION_GUIDE.md)** - 完整的集成步骤、API 参考和代码示例\n- **[从 Shizuku 迁移](INTEGRATION_GUIDE.md#从-shizuku-迁移)** - 详细的迁移步骤和 API 对比\n\n### 基本使用流程\n\n1. 添加 JitPack 依赖：`com.github.roro2239:Stellar-API:latest.release`\n2. 配置 `StellarProvider` 到 AndroidManifest\n3. 初始化 Stellar 并请求权限\n4. 使用 Stellar API 执行特权操作\n\n> 详细步骤请查看 [API 集成指南](INTEGRATION_GUIDE.md)\n\n## 致谢与许可\n\n### 致谢\n\n本项目基于 [Shizuku](https://github.com/RikkaApps/Shizuku)，由 [RikkaApps](https://github.com/RikkaApps) 开发。感谢原作者的杰出工作。\n\n### 许可证\n\n本项目的修改部分采用 [Mozilla Public License 2.0](LICENSE)。\n\n原始 Shizuku 代码保留其 Apache License 2.0 许可证。\n\n| 组件 | 许可证 |\n|------|--------|\n| Stellar 修改部分 | Mozilla Public License 2.0 |\n| [Shizuku](https://github.com/RikkaApps/Shizuku) 原始代码 | Apache License 2.0 |\n\n## 贡献\n\n欢迎提交 Issue 和 Pull Request。在提交代码前，请确保：\n\n- 代码风格符合项目规范（Kotlin）\n- 添加必要的注释和文档\n- 测试通过所有功能\n\n## 联系方式\n\n- GitHub Issues: [提交问题](https://github.com/RORO2239/Stellar/issues)\n- 项目主页: [RORO2239/Stellar](https://github.com/RORO2239/Stellar)\n\n## 相关链接\n\n- [完整 API 文档](INTEGRATION_GUIDE.md)\n- [原版 Shizuku](https://github.com/RikkaApps/Shizuku)"
     },
@@ -84,7 +84,7 @@
       "icon": "files/recommend_icons/dhizuku.png",
       "summary": "把「设备所有者」（Device Owner）的权限分给普通应用，作用接近 Shizuku，但不需要 root，也不用每次开机重连 ADB：设成设备所有者后就一直有效。",
       "language": "Kotlin",
-      "stars": 5245,
+      "stars": 5251,
       "repoUpdatedAt": "2026-12-22",
       "readmeMarkdown": "English | [简体中文](README_zh_rCN.md) | [繁体中文](README_zh_Hant.md) | [日本語](README_ja.md) | [Русский](README_ru.md)\n|-|-|-|-|-|\n\n# Dhizuku\n\n![Downloads](https://img.shields.io/github/downloads/iamr0s/Dhizuku/total.png?label=Downloads)\n![Latest](https://img.shields.io/github/v/release/iamr0s/Dhizuku.png?label=Lastest)\n![License](https://img.shields.io/github/license/iamr0s/Dhizuku.png?label=License)\n\n![](https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png)\n![](https://f-droid.org/badge/get-it-on.png)\n![](https://gitlab.com/IzzyOnDroid/repo/-/raw/master/assets/IzzyOnDroid.png)\n\n| [Terms of Use](TERMS.md) | [Privacy Policy](PRIVACY.md) |\n|-|-|\n\n## Introduction\n\nA tool for sharing DeviceOwner permissions with other applications.\n\n## Activation Tutorial\n\nFor instructions on how to activate DeviceOwner for Dhizuku, head over to the\n[Github Discussions](https://github.com/iamr0s/Dhizuku/discussions/19) page to see a\ndetailed guide.\n\n> [!IMPORTANT]\n> We strongly recommend setting up your device **without any accounts**.\n> If your device is already set up, you may need to remove these prior to enabling Dhizuku.\n> We may not be able to provide support if **any accounts are configured** on the device.\n\n> [!TIP]\n> For Android 12 and later, enabling via Shizuku can help avoid errors that occur due to the presence of an account (**experimental**).\n\n## Supported Versions\n\nAndroid 6.0 ~ 17\n\n## For Developers\n\nApp developers who wish to use Dhizuku can utilize the [Dhizuku API](https://github.com/iamr0s/Dhizuku-API) in order to access DeviceOwner permissions.\n\n## Translations\n\nIf you would like to get involved in translating Dhizuku, head over to [Weblate](https://hosted.weblate.org/engage/dhizuku/).\nIf you notice issues with the existing translations, please provide your input to fix incorrect or inappropriate strings.\n\n[Status](https://hosted.weblate.org/engage/dhizuku/)\n\n## Donations\n\nIf you like this app, please consider [**donating**](DONATE.md)!\n\n## License\n\nDhizuku is licensed under the [**GNU General Public License v3 (GPL-3)**](https://github.com/iamr0s/Dhizuku/blob/main/LICENSE), and will remain open-source in the future."
     },
@@ -102,7 +102,7 @@
       "summary": "靠 Shizuku 免 root 卸载系统预装应用，能按多个用户分别操作，也可以从浏览器里远程管理。",
       "homepage": "https://samolego.github.io/Canta/",
       "language": "Kotlin",
-      "stars": 8736,
+      "stars": 8737,
       "topics": [
         "android",
         "app-manager",
@@ -130,7 +130,7 @@
       ],
       "summary": "冻结 / 挂起 / 隐藏应用，比直接卸载温和得多：后台不再常驻，随时解冻，数据都还在。",
       "language": "Kotlin",
-      "stars": 7858,
+      "stars": 7860,
       "topics": [
         "android",
         "android-application",
@@ -189,7 +189,7 @@
       "summary": "换掉系统自带的安装器：静默安装、声明安装者、装到所有用户空间、允许降级、装完自动删包，各家 ROM 那串「继续安装 / 风险提示」不用再点一遍。原版 2023 年后停更，这一支是继续维护的分支。",
       "homepage": "https://wxxsfxyzm.github.io/InstallerX-Revived-Website",
       "language": "Kotlin",
-      "stars": 8148,
+      "stars": 8153,
       "topics": [
         "android",
         "apk",
@@ -218,7 +218,7 @@
       "summary": "直接从 GitHub、GitLab、F-Droid 这些源头跟踪更新，装完一个版本就不用再回来手动升级。",
       "homepage": "https://obtainium.imranr.dev",
       "language": "Dart",
-      "stars": 22938,
+      "stars": 22947,
       "topics": [
         "android",
         "apk",
@@ -315,9 +315,9 @@
       ],
       "summary": "多源的应用商店：F-Droid、IzzyOnDroid 这些源放在同一个界面里，搜索、安装、看更新都不用再装一堆客户端。",
       "language": "Kotlin",
-      "stars": 1006,
+      "stars": 1008,
       "repoUpdatedAt": "2026-12-13",
-      "readmeMarkdown": "# AppMarket\n\n基于 **Kotlin Multiplatform** 的现代化跨平台应用商店，支持 **Android** 与 **Desktop (JVM)**。采用 **COUI（ColorOS 17 设计风格）**，结合实时材质模糊与流畅物理动效，聚合多家主流应用源。\n\n> 本项目基于原项目二次开发，原版链接：[YXBwbWFya2V0/AppMarket](https://github.com/YXBwbWFya2V0/AppMarket)\n\n![Kotlin](https://img.shields.io/badge/Kotlin-2.5.0-blue.png?logo=kotlin)\n![Compose Multiplatform](https://img.shields.io/badge/Compose%20Multiplatform-1.12.0-blue.png?logo=jetpackcompose)\n![COUI](https://img.shields.io/badge/UI-COUI%202.1.0-0A59F7.png)\n![Platform](https://img.shields.io/badge/Platform-Android%20%7C%20Desktop-green.png)\n![Android Min SDK](https://img.shields.io/badge/Android-9.0%2B%20(API%2028%2B.png)-brightgreen.svg?logo=android)\n![JDK](https://img.shields.io/badge/JDK-21--25-orange.png?logo=openjdk)\n\n---\n\n> [!IMPORTANT]\n>\n> ### 免责与分发来源声明\n>\n> 1. **零中转服务器**：本应用是一个**纯客户端工具**，本项目**不设立、不运营、不持有任何用于存储、托管或分发第三方应用安装包的服务器**。\n> 2. **数据源直连**：应用内展示的所有应用信息、元数据、图标截图、评论以及 APK 安装包 / 增量差分补丁，**全部直接源自对应应用源**。\n> 3. **原包与安全**：客户端不对提供的任何应用进行二次打包、注入或篡改；增量更新（差分补丁）均在用户本地与已安装的原版 APK 完成合成。\n> 4. **版权与合规**：所有应用、图标、商标等的版权均归各自原厂商/开发者所有。用户需自行判断应用的合法性，并遵守应用源的服务条款与版权规范。\n\n---\n\n## 目录\n\n- [AppMarket](#appmarket)\n  - [目录](#目录)\n  - [特性概览](#特性概览)\n  - [支持的应用源](#支持的应用源)\n  - [商店链接识别](#商店链接识别)\n  - [安装方式与安装器](#安装方式与安装器)\n  - [编译与开发](#编译与开发)\n    - [环境要求](#环境要求)\n    - [常用命令](#常用命令)\n      - [Desktop 端](#desktop-端)\n      - [Android 端](#android-端)\n  - [运行要求](#运行要求)\n  - [更新日志](#更新日志)\n  - [开源引用](#开源引用)\n  - [免责声明](#免责声明)\n\n---\n\n## 特性概览\n\n- **多源聚合与自由定制**：聚合 13 个应用源（含酷安 CoolApk），支持独立为「搜索来源」、「更新来源」、「今日来源」以及「分区来源」指定不同的商店源，各取所长。\n- **游戏 / 应用分区浏览**：支持小米官方细分类、TapTap 榜单（热门 / 新品 / 热卖）、华为应用榜与游戏榜、OPPO 服务端动态分类、酷安应用/游戏榜，支持下拉刷新。\n- **COUI 17 视觉体系与主题自定义**：全面采用 COUI 2.1.0（ColorOS 17 设计语言）组件规范，支持实时材质模糊、莫奈取色（自定义主色 / 调色盘风格 / Material 3 2021·2025 规格）、深浅色模式、AMOLED 纯黑、全局页面缩放、桌面端垂直滚动条与设置页顶栏搜索。\n- **纯客户端增量更新**：内置多套差分算法还原引擎，可用时下载补丁包并于本地合成为完整 APK，节省 70%~90% 流量。\n- **全场景安装器支持**：支持系统标准 PackageInstaller、Shizuku 免 Root 静默安装、Root 极速静默安装及第三方安装器交接；内置 **Shizuku / Root 权限不可用时自动回退**（临时切换系统安装器或指定第三方安装器且不覆盖主设置）与**安装器来源归因伪装**。\n- **已安装应用管理**：支持在本地已安装应用列表中按应用名 / 包名搜索、切换显示系统应用，直达对应来源详情页或一键启动、复制包名与卸载。\n- **纯净体验与结果净化**：\n  - **去除推广应用**：自动隐藏搜索结果中的广告推广。\n  - **过滤快应用**：一键隐藏免安装快应用结果。\n  - **过滤预约应用**：过滤尚未上线的预注册应用。\n  - **优化应用名称**：智能裁剪应用名称后携带的营销副标题与推广宣传语。\n- **商店链接识别**：认得各家应用商店的链接（含分享文案中的链接），进入应用时可识别剪贴板并询问是否打开；Android 上可被选为这些链接的打开方式，详见 [商店链接识别](#商店链接识别)。\n- **历史版本与详情页增强**：详情页支持可收合「更新内容（ChangeLog）」卡片与列表后台详情预加载，且全来源详情页均通用接入「历史版本」入口（支持按包名自动匹配豌豆荚海量历史版本库）。\n- **应用内检查更新**：支持启动后台静默检查与「关于」页手动检查 GitHub 最新 Release，提供镜像加速与官方双通道下载。\n- **设备指纹与机型模拟**：内置预设及自定义 `MarketProfile`（机型、Android 版本、SDK、分辨率、区域等），解决特定厂商或生态专属应用不可见问题。\n- **系统生态深度优化**：支持小米 HyperOS 超级岛优化、焦点通知优化等。\n- **多语言**：简体中文、繁体中文（台湾 / 香港）、English，应用内可独立切换语言，不受系统语言限制。\n- **跨平台一致体验**：基于 Compose Multiplatform 打造，同时支持 Android 移动端与桌面端（Windows / macOS / Linux）。\n\n---\n\n## 支持的应用源\n\n| 应用源                     |    标识     | 搜索 / 详情 | 更新检查 | 增量更新 | 历史版本 |  今日精选   | 分区浏览  | 真实评论 | 过滤净化 |\n| :------------------------- | :---------: | :---------: | :------: | :------: | :------: | :---------: | :-------: | :------: | :------: |\n| **小米应用商店** (Xiaomi)  |  `xiaomi`   |     ✅      |    ✅    |    ✅    |    ❌    | ✅ (金米奖) | ✅ (细分类) |    ✅    |    ✅    |\n| **vivo 应用商店** (vivo)   |   `vivo`    |     ✅      |    ✅    |    ✅    |    ❌    | ✅ (极光奖) |    ❌     |    ❌    |    ✅    |\n| **OPPO 软件商店** (OPPO)   |   `oppo`    |     ✅      |    ✅    |    ✅    |    ❌    | ✅ (至美奖) | ✅ (动态大类) |    ✅    |    ✅    |\n| **TapTap**                 |  `taptap`   |     ✅      |    ✅    |    ✅    |    ❌    | ✅ (推荐流) | ✅ (仅游戏榜) |    ❌    |    —     |\n| **华为应用市场** (Huawei)  |  `huawei`   |     ✅      |    ✅    |    ❌    |    ❌    |     ❌      | ✅ (应用/游戏榜) |    ❌    |    ✅    |\n| **荣耀应用市场** (Honor)   |   `honor`   |     ✅      |    ✅    |    ✅    |    ❌    |     ❌      |    ❌     |    ❌    |    ✅    |\n| **三星应用商店** (Samsung) |  `samsung`  |     ✅      |    ✅    |    ❌    |    ❌    |     ❌      |    ❌     |    ❌    |    —     |\n| **豌豆荚** (Wandoujia)     | `wandoujia` |     ✅      |   ✅\\*   |    ❌    |    ✅    |     ❌      |    ❌     |    ❌    |    —     |\n| **7723 游戏盒** (7723)      |   `7723`    |     ✅      |   ✅\\*   |    ❌    |    ❌    |     ❌      |    ❌     |    ❌    |    —     |\n| **F-Droid** (开源镜像源)    |  `fdroid`   |     ✅      |    ✅    |    ❌    |    ❌    |     ❌      |    ❌     |    ❌    |    —     |\n| **应用宝** (Tencent)       |  `tencent`  |     ✅      |    ✅    |    ❌    |    ❌    |     ❌      |    ❌     |    ❌    |    —     |\n| **Google Play** (实验性)   | `googleplay` |     ✅      |    ✅    |    ❌    |    ❌    |     ❌      |    ❌     |    ❌    |    —     |\n| **酷安** (CoolApk)         |  `coolapk`  |     ✅      |    ❌    |    ❌    |    ❌    |     ❌      | ✅ (应用/游戏榜) |    ❌    |    —     |\n\n> _\\* 注：豌豆荚 / 7723 无原生批量更新元数据协议，更新检查时目前转发到小米源处理。_\n> _全来源详情页均提供通用「历史版本」入口（通过豌豆荚按包名匹配历史版本）。_\n> _F-Droid 与应用宝的更新检查在本地或按签名比对，仅推荐签名与本机已装版本一致的更新（F-Droid 会给 APK 重新签名）。_\n> _分区浏览（「游戏」「应用」页）无原生接口的来源会自动回退到小米官方分类。_\n\n### Google Play 与 Aurora 镜像 API\n\nGoogle Play 来源**不登录任何 Google 账号**，而是通过 **Aurora（极光）提供的镜像 API**（[auroraoss.com](https://auroraoss.com)）匿名换取会话令牌，再用该令牌访问 Google Play 的搜索、详情与下载接口：\n\n- 令牌发放服务由 Aurora 运营，本项目与 Aurora、Google 均无关联；应用内「关于」页同样标注了这一点。\n- 该服务不可用或被限制时，Google Play 来源会随之不可用，这是预期行为。\n- 匿名会话无法下载付费应用，也不支持评论、历史版本与分区浏览。\n- 设备资料默认模拟 Pixel 10 Pro（arm64，Android 16）。\n- 该来源为实验性功能，协议部分为独立实现，尚未经过充分的真实环境验证。\n\n### F-Droid 镜像源与自建配置\n\n为了解决国内网络访问官方 F-Droid 缓慢或受限的问题，AppMarket 的 F-Droid 来源**默认使用国内优质镜像源**下载 APK 与中继数据，并在客户端「设置 - 搜索来源 - F-Droid 镜像源」中提供可视化切换：\n\n- **南京大学开源镜像站 (NJU)**：`https://mirror.nju.edu.cn/fdroid/repo`（默认推荐，CDN 加速支持）\n- **清华大学开源软件镜像站 (TUNA)**：`https://mirrors.tuna.tsinghua.edu.cn/fdroid/repo`（权威稳定同步源）\n- **F-Droid 官方源**：`https://f-droid.org/repo`（需可直连官网）\n\n下载的 APK 会按索引中的 SHA-256 校验。\n\n#### 自行增加或修改镜像源\n\n开发者或自建内网 F-Droid 仓库的用户，可以通过修改枚举非常简单地增加或替换镜像源：\n\n1. 打开 [FDroidMirror.kt](domain/src/commonMain/kotlin/top/app/market/domain/model/preference/FDroidMirror.kt)。\n2. 在 `FDroidMirror` 枚举中添加新节点，填入标识 `token`、显示名称 `displayName` 以及仓库路径 `repoBaseUrl`（需以 `/fdroid/repo` 结尾）：\n\n```kotlin\nenum class FDroidMirror(\n    val token: String,\n    val displayName: String,\n    val repoBaseUrl: String,\n) {\n    NJU(\n        token = \"nju\",\n        displayName = \"南京大学镜像源 (NJU)\",\n        repoBaseUrl = \"https://mirror.nju.edu.cn/fdroid/repo\",\n    ),\n    TUNA(\n        token = \"tuna\",\n        displayName = \"清华大学开源软件镜像站 (TUNA)\",\n        repoBaseUrl = \"https://mirrors.tuna.tsinghua.edu.cn/fdroid/repo\",\n    ),\n    OFFICIAL(\n        token = \"official\",\n        displayName = \"F-Droid 官方源\",\n        repoBaseUrl = \"https://f-droid.org/repo\",\n    ),\n    // 示例：自行添加北京外国语大学或自建局域网源\n    BFSU(\n        token = \"bfsu\",\n        displayName = \"北京外国语大学 (BFSU)\",\n        repoBaseUrl = \"https://mirrors.bfsu.edu.cn/fdroid/repo\",\n    );\n}\n```\n\n3. 在 [SettingsScreen.kt](app/shared/src/commonMain/kotlin/top/app/market/ui/screen/SettingsScreen.kt) 对应的字符串资源（或直接引用 `mirror.displayName`）中加入显示，编译后即可在设置界面中选择新源。\n\n---\n\n## 商店链接识别\n\nAppMarket 能解析各家应用商店的应用详情链接，并在应用内打开对应详情页，有三个入口：\n\n- **系统链接**（Android）：在浏览器、聊天软件中点击商店链接，可选择用 AppMarket 打开。\n- **剪贴板识别**：进入应用（窗口获得焦点）时读取剪贴板，识别到商店链接就弹窗询问是否打开；同一链接只询问一次，可在 设置 中关闭「识别剪贴板中的商店链接」。Android 12 及以上读取剪贴板内容时系统会提示，因此仅在剪贴板内容变化时才读取。\n- **分享文案**：剪贴板里的整段文字（如「【微信】快来下载吧！https://app.mi.com/details?id=…」）也会被识别，取第一个可识别的链接。\n- **短链接**：华为应用市场「复制链接」得到的短链接（`url.cloud.huawei.com/xxxx`）会联网展开（跟随 302 跳转）后再识别。只会展开这个已知短链域名，不会去访问剪贴板里的其他网址。\n- **分享**：应用详情页右上角 ⋮ 菜单的「分享」，内容为「应用名 + 统一格式链接」；Android 拉起系统分享面板，桌面端复制到剪贴板。\n\n**统一格式**：`appmarket://details?id=<包名>&source=<来源标识>`，来源标识见上表。华为应用市场本身使用 `appmarket://details?id=`，因此不带 `source` 时按华为处理，两者相容。\n\n### 可识别的链接\n\n包名取自查询参数（`id`、`packageName`、`pkgName`、`pname`、`package`、`pkg` 等，含 `#` 之后的参数）或路径段（如三星 `/detail/<包名>`、豌豆荚 `/apps/<包名>`）。TapTap 只带站内 id 的链接（`/app/`）也可打开。\n\n…"
+      "readmeMarkdown": "# AppMarket\n\n基于 **Kotlin Multiplatform** 的现代化跨平台应用商店，支持 **Android** 与 **Desktop (JVM)**。采用 **COUI（ColorOS 17 设计风格）**，结合实时材质模糊与流畅物理动效，聚合多家主流应用源。\n\n> 本项目基于原项目二次开发，原版链接：[YXBwbWFya2V0/AppMarket](https://github.com/YXBwbWFya2V0/AppMarket)\n\n![Kotlin](https://img.shields.io/badge/Kotlin-2.5.0-blue.png?logo=kotlin)\n![Compose Multiplatform](https://img.shields.io/badge/Compose%20Multiplatform-1.12.0-blue.png?logo=jetpackcompose)\n![COUI](https://img.shields.io/badge/UI-COUI%202.1.0-0A59F7.png)\n![Platform](https://img.shields.io/badge/Platform-Android%20%7C%20Desktop-green.png)\n![Android Min SDK](https://img.shields.io/badge/Android-9.0%2B%20(API%2028%2B.png)-brightgreen.png?logo=android)\n![JDK](https://img.shields.io/badge/JDK-21--25-orange.png?logo=openjdk)\n\n---\n\n> [!IMPORTANT]\n>\n> ### 免责与分发来源声明\n>\n> 1. **零中转服务器**：本应用是一个**纯客户端工具**，本项目**不设立、不运营、不持有任何用于存储、托管或分发第三方应用安装包的服务器**。\n> 2. **数据源直连**：应用内展示的所有应用信息、元数据、图标截图、评论以及 APK 安装包 / 增量差分补丁，**全部直接源自对应应用源**。\n> 3. **原包与安全**：客户端不对提供的任何应用进行二次打包、注入或篡改；增量更新（差分补丁）均在用户本地与已安装的原版 APK 完成合成。\n> 4. **版权与合规**：所有应用、图标、商标等的版权均归各自原厂商/开发者所有。用户需自行判断应用的合法性，并遵守应用源的服务条款与版权规范。\n\n---\n\n## 目录\n\n- [AppMarket](#appmarket)\n  - [目录](#目录)\n  - [特性概览](#特性概览)\n  - [支持的应用源](#支持的应用源)\n  - [商店链接识别](#商店链接识别)\n  - [安装方式与安装器](#安装方式与安装器)\n  - [编译与开发](#编译与开发)\n    - [环境要求](#环境要求)\n    - [常用命令](#常用命令)\n      - [Desktop 端](#desktop-端)\n      - [Android 端](#android-端)\n  - [运行要求](#运行要求)\n  - [更新日志](#更新日志)\n  - [开源引用](#开源引用)\n  - [免责声明](#免责声明)\n\n---\n\n## 特性概览\n\n- **多源聚合与自由定制**：聚合 13 个应用源（含酷安 CoolApk），支持独立为「搜索来源」、「更新来源」、「今日来源」以及「分区来源」指定不同的商店源，各取所长。\n- **游戏 / 应用分区浏览**：支持小米官方细分类、TapTap 榜单（热门 / 新品 / 热卖）、华为应用榜与游戏榜、OPPO 服务端动态分类、酷安应用/游戏榜，支持下拉刷新。\n- **COUI 17 视觉体系与主题自定义**：全面采用 COUI 2.1.0（ColorOS 17 设计语言）组件规范，支持实时材质模糊、莫奈取色（自定义主色 / 调色盘风格 / Material 3 2021·2025 规格）、深浅色模式、AMOLED 纯黑、全局页面缩放、桌面端垂直滚动条与设置页顶栏搜索。\n- **纯客户端增量更新**：内置多套差分算法还原引擎，可用时下载补丁包并于本地合成为完整 APK，节省 70%~90% 流量。\n- **全场景安装器支持**：支持系统标准 PackageInstaller、Shizuku 免 Root 静默安装、Root 极速静默安装及第三方安装器交接；内置 **Shizuku / Root 权限不可用时自动回退**（临时切换系统安装器或指定第三方安装器且不覆盖主设置）与**安装器来源归因伪装**。\n- **已安装应用管理**：支持在本地已安装应用列表中按应用名 / 包名搜索、切换显示系统应用，直达对应来源详情页或一键启动、复制包名与卸载。\n- **纯净体验与结果净化**：\n  - **去除推广应用**：自动隐藏搜索结果中的广告推广。\n  - **过滤快应用**：一键隐藏免安装快应用结果。\n  - **过滤预约应用**：过滤尚未上线的预注册应用。\n  - **优化应用名称**：智能裁剪应用名称后携带的营销副标题与推广宣传语。\n- **商店链接识别**：认得各家应用商店的链接（含分享文案中的链接），进入应用时可识别剪贴板并询问是否打开；Android 上可被选为这些链接的打开方式，详见 [商店链接识别](#商店链接识别)。\n- **历史版本与详情页增强**：详情页支持可收合「更新内容（ChangeLog）」卡片与列表后台详情预加载，且全来源详情页均通用接入「历史版本」入口（支持按包名自动匹配豌豆荚海量历史版本库）。\n- **应用内检查更新**：支持启动后台静默检查与「关于」页手动检查 GitHub 最新 Release，提供镜像加速与官方双通道下载。\n- **设备指纹与机型模拟**：内置预设及自定义 `MarketProfile`（机型、Android 版本、SDK、分辨率、区域等），解决特定厂商或生态专属应用不可见问题。\n- **系统生态深度优化**：支持小米 HyperOS 超级岛优化、焦点通知优化等。\n- **多语言**：简体中文、繁体中文（台湾 / 香港）、English，应用内可独立切换语言，不受系统语言限制。\n- **跨平台一致体验**：基于 Compose Multiplatform 打造，同时支持 Android 移动端与桌面端（Windows / macOS / Linux）。\n\n---\n\n## 支持的应用源\n\n| 应用源                     |    标识     | 搜索 / 详情 | 更新检查 | 增量更新 | 历史版本 |  今日精选   | 分区浏览  | 真实评论 | 过滤净化 |\n| :------------------------- | :---------: | :---------: | :------: | :------: | :------: | :---------: | :-------: | :------: | :------: |\n| **小米应用商店** (Xiaomi)  |  `xiaomi`   |     ✅      |    ✅    |    ✅    |    ❌    | ✅ (金米奖) | ✅ (细分类) |    ✅    |    ✅    |\n| **vivo 应用商店** (vivo)   |   `vivo`    |     ✅      |    ✅    |    ✅    |    ❌    | ✅ (极光奖) |    ❌     |    ❌    |    ✅    |\n| **OPPO 软件商店** (OPPO)   |   `oppo`    |     ✅      |    ✅    |    ✅    |    ❌    | ✅ (至美奖) | ✅ (动态大类) |    ✅    |    ✅    |\n| **TapTap**                 |  `taptap`   |     ✅      |    ✅    |    ✅    |    ❌    | ✅ (推荐流) | ✅ (仅游戏榜) |    ❌    |    —     |\n| **华为应用市场** (Huawei)  |  `huawei`   |     ✅      |    ✅    |    ❌    |    ❌    |     ❌      | ✅ (应用/游戏榜) |    ❌    |    ✅    |\n| **荣耀应用市场** (Honor)   |   `honor`   |     ✅      |    ✅    |    ✅    |    ❌    |     ❌      |    ❌     |    ❌    |    ✅    |\n| **三星应用商店** (Samsung) |  `samsung`  |     ✅      |    ✅    |    ❌    |    ❌    |     ❌      |    ❌     |    ❌    |    —     |\n| **豌豆荚** (Wandoujia)     | `wandoujia` |     ✅      |   ✅\\*   |    ❌    |    ✅    |     ❌      |    ❌     |    ❌    |    —     |\n| **7723 游戏盒** (7723)      |   `7723`    |     ✅      |   ✅\\*   |    ❌    |    ❌    |     ❌      |    ❌     |    ❌    |    —     |\n| **F-Droid** (开源镜像源)    |  `fdroid`   |     ✅      |    ✅    |    ❌    |    ❌    |     ❌      |    ❌     |    ❌    |    —     |\n| **应用宝** (Tencent)       |  `tencent`  |     ✅      |    ✅    |    ❌    |    ❌    |     ❌      |    ❌     |    ❌    |    —     |\n| **Google Play** (实验性)   | `googleplay` |     ✅      |    ✅    |    ❌    |    ❌    |     ❌      |    ❌     |    ❌    |    —     |\n| **酷安** (CoolApk)         |  `coolapk`  |     ✅      |    ❌    |    ❌    |    ❌    |     ❌      | ✅ (应用/游戏榜) |    ❌    |    —     |\n\n> _\\* 注：豌豆荚 / 7723 无原生批量更新元数据协议，更新检查时目前转发到小米源处理。_\n> _全来源详情页均提供通用「历史版本」入口（通过豌豆荚按包名匹配历史版本）。_\n> _F-Droid 与应用宝的更新检查在本地或按签名比对，仅推荐签名与本机已装版本一致的更新（F-Droid 会给 APK 重新签名）。_\n> _分区浏览（「游戏」「应用」页）无原生接口的来源会自动回退到小米官方分类。_\n\n### Google Play 与 Aurora 镜像 API\n\nGoogle Play 来源**不登录任何 Google 账号**，而是通过 **Aurora（极光）提供的镜像 API**（[auroraoss.com](https://auroraoss.com)）匿名换取会话令牌，再用该令牌访问 Google Play 的搜索、详情与下载接口：\n\n- 令牌发放服务由 Aurora 运营，本项目与 Aurora、Google 均无关联；应用内「关于」页同样标注了这一点。\n- 该服务不可用或被限制时，Google Play 来源会随之不可用，这是预期行为。\n- 匿名会话无法下载付费应用，也不支持评论、历史版本与分区浏览。\n- 设备资料默认模拟 Pixel 10 Pro（arm64，Android 16）。\n- 该来源为实验性功能，协议部分为独立实现，尚未经过充分的真实环境验证。\n\n### F-Droid 镜像源与自建配置\n\n为了解决国内网络访问官方 F-Droid 缓慢或受限的问题，AppMarket 的 F-Droid 来源**默认使用国内优质镜像源**下载 APK 与中继数据，并在客户端「设置 - 搜索来源 - F-Droid 镜像源」中提供可视化切换：\n\n- **南京大学开源镜像站 (NJU)**：`https://mirror.nju.edu.cn/fdroid/repo`（默认推荐，CDN 加速支持）\n- **清华大学开源软件镜像站 (TUNA)**：`https://mirrors.tuna.tsinghua.edu.cn/fdroid/repo`（权威稳定同步源）\n- **F-Droid 官方源**：`https://f-droid.org/repo`（需可直连官网）\n\n下载的 APK 会按索引中的 SHA-256 校验。\n\n#### 自行增加或修改镜像源\n\n开发者或自建内网 F-Droid 仓库的用户，可以通过修改枚举非常简单地增加或替换镜像源：\n\n1. 打开 [FDroidMirror.kt](domain/src/commonMain/kotlin/top/app/market/domain/model/preference/FDroidMirror.kt)。\n2. 在 `FDroidMirror` 枚举中添加新节点，填入标识 `token`、显示名称 `displayName` 以及仓库路径 `repoBaseUrl`（需以 `/fdroid/repo` 结尾）：\n\n```kotlin\nenum class FDroidMirror(\n    val token: String,\n    val displayName: String,\n    val repoBaseUrl: String,\n) {\n    NJU(\n        token = \"nju\",\n        displayName = \"南京大学镜像源 (NJU)\",\n        repoBaseUrl = \"https://mirror.nju.edu.cn/fdroid/repo\",\n    ),\n    TUNA(\n        token = \"tuna\",\n        displayName = \"清华大学开源软件镜像站 (TUNA)\",\n        repoBaseUrl = \"https://mirrors.tuna.tsinghua.edu.cn/fdroid/repo\",\n    ),\n    OFFICIAL(\n        token = \"official\",\n        displayName = \"F-Droid 官方源\",\n        repoBaseUrl = \"https://f-droid.org/repo\",\n    ),\n    // 示例：自行添加北京外国语大学或自建局域网源\n    BFSU(\n        token = \"bfsu\",\n        displayName = \"北京外国语大学 (BFSU)\",\n        repoBaseUrl = \"https://mirrors.bfsu.edu.cn/fdroid/repo\",\n    );\n}\n```\n\n3. 在 [SettingsScreen.kt](app/shared/src/commonMain/kotlin/top/app/market/ui/screen/SettingsScreen.kt) 对应的字符串资源（或直接引用 `mirror.displayName`）中加入显示，编译后即可在设置界面中选择新源。\n\n---\n\n## 商店链接识别\n\nAppMarket 能解析各家应用商店的应用详情链接，并在应用内打开对应详情页，有三个入口：\n\n- **系统链接**（Android）：在浏览器、聊天软件中点击商店链接，可选择用 AppMarket 打开。\n- **剪贴板识别**：进入应用（窗口获得焦点）时读取剪贴板，识别到商店链接就弹窗询问是否打开；同一链接只询问一次，可在 设置 中关闭「识别剪贴板中的商店链接」。Android 12 及以上读取剪贴板内容时系统会提示，因此仅在剪贴板内容变化时才读取。\n- **分享文案**：剪贴板里的整段文字（如「【微信】快来下载吧！https://app.mi.com/details?id=…」）也会被识别，取第一个可识别的链接。\n- **短链接**：华为应用市场「复制链接」得到的短链接（`url.cloud.huawei.com/xxxx`）会联网展开（跟随 302 跳转）后再识别。只会展开这个已知短链域名，不会去访问剪贴板里的其他网址。\n- **分享**：应用详情页右上角 ⋮ 菜单的「分享」，内容为「应用名 + 统一格式链接」；Android 拉起系统分享面板，桌面端复制到剪贴板。\n\n**统一格式**：`appmarket://details?id=<包名>&source=<来源标识>`，来源标识见上表。华为应用市场本身使用 `appmarket://details?id=`，因此不带 `source` 时按华为处理，两者相容。\n\n### 可识别的链接\n\n包名取自查询参数（`id`、`packageName`、`pkgName`、`pname`、`package`、`pkg` 等，含 `#` 之后的参数）或路径段（如三星 `/detail/<包名>`、豌豆荚 `/apps/<包名>`）。TapTap 只带站内 id 的链接（`/app/`）也可打开。\n\n…"
     },
     {
       "id": "aegis",
@@ -361,7 +361,7 @@
       "summary": "开源密码管理器，端到端加密，手机、桌面和浏览器扩展共用一套密码库。",
       "homepage": "https://bitwarden.com",
       "language": "Kotlin",
-      "stars": 9825,
+      "stars": 9826,
       "topics": [
         "android",
         "bitwarden",
@@ -386,7 +386,7 @@
       "summary": "端到端加密的聊天和通话，服务端尽量少留元数据，中文界面是完整的。",
       "homepage": "https://signal.org",
       "language": "Kotlin",
-      "stars": 29845,
+      "stars": 29844,
       "repoUpdatedAt": "2026-12-18",
       "readmeMarkdown": "# Signal Android\n\nSignal is a simple, powerful, and secure messenger that uses your phone's data connection (WiFi/4G/5G) to communicate securely.\n\nMillions of people use Signal every day for free and instantaneous communication anywhere in the world. Send and receive high-fidelity messages, participate in HD voice/video calls, and explore a growing set of new features that help you stay connected.\n\nSignal’s advanced privacy-preserving technology is always enabled, so you can focus on sharing the moments that matter with the people who matter to you.\n\nCurrently available on the [Play Store](https://play.google.com/store/apps/details?id=org.thoughtcrime.securesms) and [signal.org](https://signal.org/android/apk/).\n\n![Get it on Google Play](https://play.google.com/intl/en_us/badges/images/generic/en_badge_web_generic.png)\n\nAlso available on [iOS](https://github.com/signalapp/signal-ios) and [Desktop](https://github.com/signalapp/signal-desktop).\n\n## Contributing Bug Reports\nWe use GitHub for bug tracking. Please search the existing issues for your bug and create a new one if the issue is not yet tracked!\n\nhttps://github.com/signalapp/Signal-Android/issues\n\n## Joining the Beta\nWant to live life on the bleeding edge and help out with testing?\n\nYou can subscribe to Signal Android Beta releases here:\nhttps://play.google.com/apps/testing/org.thoughtcrime.securesms\n\nIf you're interested in a life of peace and tranquility, stick with the standard releases.\n\n## Contributing Translations\nInterested in helping translate Signal? Contribute here:\n\nhttps://community.signalusers.org/c/translation-feedback/\n\n## Contributing Code\n\nIf you're new to the Signal codebase, we recommend going through our issues and picking out a simple bug to fix in order to get yourself familiar. Also please have a look at the [CONTRIBUTING.md](https://github.com/signalapp/Signal-Android/blob/main/CONTRIBUTING.md), that might answer some of your questions.\n\nFor larger changes and feature ideas, we ask that you propose it on the [unofficial Community Forum](https://community.signalusers.org) for a high-level discussion with the wider community before implementation.\n\n## Contributing Ideas\nHave something you want to say about Signal projects or want to be part of the conversation? Get involved in the [community forum](https://community.signalusers.org).\n\nHelp\n====\n## Support\nFor troubleshooting and questions, please visit our support center!\n\nhttps://support.signal.org/\n\n## Documentation\nLooking for documentation? Check out the wiki!\n\nhttps://github.com/signalapp/Signal-Android/wiki\n\n# Legal things\n## Cryptography Notice\n\nThis distribution includes cryptographic software. The country in which you currently reside may have restrictions on the import, possession, use, and/or re-export to another country, of encryption software.\nBEFORE using any encryption software, please check your country's laws, regulations and policies concerning the import, possession, or use, and re-export of encryption software, to see if this is permitted.\nSee  for more information.\n\nThe U.S. Government Department of Commerce, Bureau of Industry and Security (BIS), has classified this software as Export Commodity Control Number (ECCN) 5D002.C.1, which includes information security software using or performing cryptographic functions with asymmetric algorithms.\nThe form and manner of this distribution makes it eligible for export under the License Exception ENC Technology Software Unrestricted (TSU) exception (see the BIS Export Administration Regulations, Section 740.13) for both object code and source code.\n\n## License\n\nCopyright 2013 Signal Messenger, LLC\n\nLicensed under the GNU AGPLv3: https://www.gnu.org/licenses/agpl-3.0.html\n\nGoogle Play and the Google Play logo are trademarks of Google LLC."
     },
@@ -428,7 +428,7 @@
       "icon": "files/recommend_icons/telemetry-cleaner.png",
       "summary": "国产系统自带遥测模块的克星：按机型列出 SystemHelper、RegService、小米统计这类采集组件，用 Shizuku 或 root 直接卸掉，卸不动还能退一步冻结，数据也不用整套清空。",
       "language": "Kotlin",
-      "stars": 11013,
+      "stars": 11037,
       "repoUpdatedAt": "2026-12-16",
       "readmeMarkdown": "# 遥测清理 · TelemetryCleaner\n\n> 运营商为终端入网、自注册、网络运维和故障排查，确有在相应场景收集必要数据的实际需求！本项目仅供学习，用于了解 Android 系统包管理机制。\n\nTelemetryCleaner 可以检测国行 Android 固件预置的运营商组件，查看各空间的安装状态和权限，并管理卸载与恢复。下载： [GitHub Releases](https://github.com/Eynnzerr/TelemetryCleaner/releases/latest)\n\n  ![主页展示 Shizuku 连接状态和运营商组件](https://gh-proxy.com/https://raw.githubusercontent.com/Eynnzerr/TelemetryCleaner/main/docs/screenshots/home.png)\n  ![SystemHelper 权限页展示权限声明及主空间的授权状态](https://gh-proxy.com/https://raw.githubusercontent.com/Eynnzerr/TelemetryCleaner/main/docs/screenshots/permissions.png)\n  ![组件检查清单按厂商展示包名](https://gh-proxy.com/https://raw.githubusercontent.com/Eynnzerr/TelemetryCleaner/main/docs/screenshots/catalogue.png)\n\n您可通过不限于以下方式参与贡献，欢迎 PR：\n1. 提供清单未覆盖的厂商+运营商+包名线索，在 README.md 中补充即可；\n2. 提供针对某模块的实测与分析报告，不限制是否为 AI 生成，但需保证真实性。放于 docs 目录中即可；\n3. ~协助实现未支持的免 Root 卸载功能（如**现版本不支持部分 vivo 系的电信/移动组件卸载**）~；\n4. 在 [Discussions](https://github.com/Eynnzerr/TelemetryCleaner/discussions) 或 [Issues](https://github.com/Eynnzerr/TelemetryCleaner/issues) 提供功能反馈、实测体验与改进建议。\n\n## 背景介绍\n\n部分国产厂商在国行固件中预置了 `SystemHelper`、`RegService` 等运营商终端管理组件。这些组件在后台静默定时采集数据，用户无感；没有桌面入口，同时无法以常规手段禁用权限和卸载。\n\nWiSec 2023 的流量测量还在部分国行样机上观察到运营商组件上报数据，其中小米及 ColorOS 样本的中国移动组件上报了已安装软件列表。 [WiSec 2023 实测论文](https://www.scss.tcd.ie/Doug.Leith/pubs/wisecfp034-liu.pdf#page=7)\n\n在作者本人的 OPPO 真机上观测到 SystemHelper 有读取定位、设备和 SIM 标识、已安装应用以及按应用统计网络流量，随后向某云端上传的行为，分析详见 [SystemHelper 代码与权限分析 by AI](docs/reports/oppo-telemetry-components.md)。\n\n## 本项目原理\n\nAndroid 9（API 28）及以上设备可安装本项目。默认使用 Shizuku，已获取 Root 的设备可在首页选择「使用 Root」，也可在设置里切换权限来源。扫描后可选择空间、查看组件权限或批量操作。\n\n- **Shizuku**（[仓库](https://github.com/RikkaApps/Shizuku) · [下载最新 Release](https://github.com/RikkaApps/Shizuku/releases/latest)）· 按 [Shizuku 启动指南](https://shizuku.rikka.app/guide/setup/)通过 ADB 或无线调试启动服务，再回到 App 授权。Android 11 及以上支持无线调试启动。\n- **Dhizuku 增强（可选，配合 Shizuku 使用）**（[仓库](https://github.com/iamr0s/Dhizuku) · [下载最新 Release](https://github.com/iamr0s/Dhizuku/releases/latest)）· 若已安装并激活 Dhizuku（设备所有者 / Device Owner），可在设置页的「权限来源」中开启「Dhizuku 增强」。当 Shizuku（UID 2000）被 ROM 拦截时，主空间（用户 0）将自动回落到 Dhizuku 代理的 `PackageInstaller` / `DevicePolicyManager` 接口继续尝试。 [Dhizuku 桥接实现](app/src/main/java/com/eynnzerr/telemetrycleaner/data/packagemanager/DhizukuBridge.kt)\n- **Root** · 在 Root 管理器里授权 Telemetry Cleaner，回到首页连接 Root。扫描、卸载、恢复和自动清理通过 Root 会话执行，无需安装 Shizuku。\n\nADB 启动的 Shizuku 以 shell 身份代理 Binder 调用。App 直接请求系统包管理服务，避开部分 ROM 对 `pm` 命令行入口的拦截。系统包管理服务仍会执行本机的权限和包状态校验。 [Binder 调用实现](app/src/main/java/com/eynnzerr/telemetrycleaner/data/packagemanager/PackageBinder.kt)\n\n少数 ROM 会在命令层拒绝卸载系统应用，例如返回 `Failure [only root can delete system app for a particular user]`。Shizuku 模式可通过 `app_process` 调用 `IPackageManager.deletePackageAsUser` 再试一次；若开启了「Dhizuku 增强」，在 shell 身份仍被拦截时还会进一步通过 Device Owner 通道尝试（进入 PMS 时身份切换为 `UID 1000` 并携带 `DELETE_SYSTEM_APP`，已在未 Root ColorOS 16/17 的 `com.oplus.olc` 及 vivo/iQOO 的 `com.vivo.devicereg` 真机实测通过，详见 [OLC 保护分析](docs/reports/oplus-olc-protection.md) 与 [机型实测与使用反馈](docs/user-feedback.md)）。App 回读包状态确认结果，失败时结果页保留原始系统错误。 [app_process 兜底实现](app/src/main/java/com/eynnzerr/telemetrycleaner/data/packagemanager/PackageFallback.kt)\n\n卸载按选定空间执行，会清除该空间中的组件数据。恢复使用系统保留的 APK。自动清理默认关闭，开启后按配置的周期检查所选空间，并在此前通过本应用在原空间手动卸载过的系统组件重新安装后再次清理。使用 Root 时，设备重启或 App 进程退出后，需在首页重新连接 Root 才会继续自动清理。\n\n**已知限制：vivo OriginOS 的 `com.vivo.devicereg`、ColorOS 的 `com.oplus.olc` 等受系统保护组件在纯 Shizuku（UID 2000）下会被拦截，无法直接卸载或冻结；需先安装并激活 Dhizuku（设备所有者），再在应用「设置 → 权限来源」中开启「Dhizuku 增强」（仅支持主空间用户 0），或直接使用 Root。上述受保护组件均已通过免 Root Dhizuku 真机实测，未开启增强开关或未完成 Dhizuku 激活会导致回落失败。**\n\n## 内置组件清单\n\n表中的「未验证」指尚无本人在相应厂商设备上的卸载验证。\n\n| 厂商 | 运营商 | 包名 | 卸载验证 |\n| --- | --- | --- | --- |\n| 跨厂商 | 联通 | `com.mobiletools.systemhelper` | 已实测 |\n| OPPO / 一加 / realme | 电信 | `com.oppo.ctautoregist` | 已实测 |\n| OPPO / 一加 / realme | 移动 | `com.coloros.regservice` | 已实测 |\n| 小米 / Redmi / POCO | 电信 | `com.xiaomi.registration` | 已实测 |\n| 小米 / Redmi / POCO | 移动 | `com.miui.dmregservice` | 已实测 |\n| vivo | 移动 / 电信 | `com.vivo.devicereg` | 已实测（需 Dhizuku 增强或 Root） |\n| 华为及旧荣耀 | 电信 / 联通（数据） | `com.huawei.android.UEInfoCheck` | 已实测 |\n| 华为及旧荣耀 | 电信（短信） | `com.huawei.android.AutoRegSms` | 已实测 |\n| 华为 | 移动 | `com.huawei.regservice` | 已实测 |\n| 荣耀 | 电信 / 联通（数据） | `com.hihonor.android.UEInfoCheck` | 已实测 |\n| 荣耀 | 电信（短信） | `com.hihonor.android.AutoRegSms` | 已实测 |\n| 荣耀 | 移动 | `com.hihonor.regservice` | 已实测 |\n| 魅族 / Flyme | 移动 | `com.meizu.regservice` | 已实测 |\n| 摩托罗拉 / 联想 | 移动 / 电信 | `com.motorola.regservice` | 未验证（已拆包核实） |\n| 初代红魔 | 电信 | `cn.nubia.register` | 未验证 |\n\n本人只验证了 SystemHelper 和 OPPO 组件的卸载，小米、华为/荣耀、vivo/iQOO 及三星等由网友验证实测。其他厂商因缺少设备暂未验证，如决定卸载，请自行承担风险。\n\n各厂商社区实测机型与已知问题整理见 [机型实测与使用反馈](docs/user-feedback.md)。欢迎在 [Discussions](https://github.com/Eynnzerr/TelemetryCleaner/discussions) 分享机型实测结果、使用提问或功能讨论；如遇到 Bug 或有未收录的新组件包名线索，请在 [Issues](https://github.com/Eynnzerr/TelemetryCleaner/issues) 提交。反馈时请尽量附上机型、系统版本、包名和实际结果，便于复核。\n\n## WIP\n\n- [ ] 努比亚、国行三星、魅族运营商遥测组件包名收集\n- [ ] 扩充更多组件检测（包括厂商自己的敏感数据收集组件）作为可选项\n- [x] 为受 ROM 保护的组件增加可选的 Dhizuku（设备所有者）免 Root 增强通道\n\n## 致谢\n\n本项目的免 Root 能力依托以下优秀开源项目，感谢作者与维护者的贡献；未安装的用户可直接前往对应 Releases 页面下载：\n\n- **[Shizuku](https://github.com/RikkaApps/Shizuku)**（[下载 Releases](https://github.com/RikkaApps/Shizuku/releases/latest) · [Shizuku-API](https://github.com/RikkaApps/Shizuku-API) · [启动指南](https://shizuku.rikka.app/guide/setup/)）—— 提供免 Root 的 ADB / 无线调试 Binder 代理能力。\n- **[Dhizuku](https://github.com/iamr0s/Dhizuku)**（[下载 Releases](https://github.com/iamr0s/Dhizuku/releases/latest) · [Dhizuku-API](https://github.com/iamr0s/Dhizuku-API)）—— 提供 Device Owner 权限共享能力，用于增强处理受 ROM 保护的主空间组件。"
     },
@@ -446,7 +446,7 @@
       "summary": "Material 风格的文件管理器，能读 root 分区，也支持 SFTP、SMB 和压缩包。",
       "homepage": "https://play.google.com/store/apps/details?id=me.zhanghai.android.files",
       "language": "Kotlin",
-      "stars": 9844,
+      "stars": 9848,
       "topics": [
         "android",
         "android-application",
@@ -472,7 +472,7 @@
       "summary": "同一个 Wi-Fi 下的设备互传文件，不经过服务器，手机和电脑都能装。",
       "homepage": "https://localsend.org",
       "language": "Dart",
-      "stars": 105443,
+      "stars": 105507,
       "topics": [
         "dart",
         "file-sharing",
@@ -495,7 +495,7 @@
       "icon": "files/recommend_icons/syncthing-fork.png",
       "summary": "设备之间点对点同步文件夹，没有云端：这边改完那边自动对齐，断网也能续传。",
       "language": "Java",
-      "stars": 3691,
+      "stars": 3690,
       "topics": [
         "file-synchronization"
       ],
@@ -515,7 +515,7 @@
       "icon": "files/recommend_icons/seal.png",
       "summary": "基于 yt-dlp 的音视频下载器，贴个链接就能存到本地，支持只下音频和批量任务。",
       "language": "Kotlin",
-      "stars": 31864,
+      "stars": 31872,
       "topics": [
         "android",
         "f-droid",
@@ -542,7 +542,7 @@
       "icon": "files/recommend_icons/image-toolbox.png",
       "summary": "批量改图的工具箱：裁切、压缩、滤镜、去背景、OCR、加水印，一个应用全包。",
       "language": "Kotlin",
-      "stars": 16197,
+      "stars": 16199,
       "topics": [
         "ai",
         "android",
@@ -570,7 +570,7 @@
       "summary": "轻量的 YouTube / PeerTube 前端：后台播放、只下音频，不要账号也不推广告。",
       "homepage": "https://newpipe.net",
       "language": "Java",
-      "stars": 41549,
+      "stars": 41551,
       "topics": [
         "4k",
         "android",
@@ -581,7 +581,7 @@
         "soundcloud",
         "translation"
       ],
-      "repoUpdatedAt": "2026-12-21",
+      "repoUpdatedAt": "2026-12-22",
       "readmeMarkdown": "![](https://gh-proxy.com/https://raw.githubusercontent.com/TeamNewPipe/NewPipe/dev/assets/new_pipe_icon_5.png)\nNewPipe\nA libre lightweight streaming front-end for Android.\n\n[](https://f-droid.org/packages/org.schabi.newpipe/)\n\n![](https://img.shields.io/github/release/TeamNewPipe/NewPipe.png)\n![](https://img.shields.io/github/release/TeamNewPipe/NewPipe-nightly.png?labelColor=purple&label=dev%20nightly)\n![](https://img.shields.io/badge/License-GPL%20v3-blue.png)\n[](https://github.com/TeamNewPipe/NewPipe/actions)\n[](https://hosted.weblate.org/engage/newpipe/)\n\n![](https://img.shields.io/badge/IRC%20chat-%23newpipe-brightgreen.png)\n![](https://img.shields.io/badge/Matrix%20chat-%23newpipe-blue.png)\n\n[Screenshots](#screenshots) &bull; [Supported Services](#supported-services) &bull; [Description](#description) &bull; [Features](#features) &bull; [Installation and updates](#installation-and-updates) &bull; [Contribution](#contribution) &bull; [Donate](#donate) &bull; [License](#license)\n[Website](https://newpipe.net) &bull; [Blog](https://newpipe.net/blog/) &bull; [FAQ](https://newpipe.net/FAQ/) &bull; [Press](https://newpipe.net/press/)\n\n*Read this document in other languages: [Deutsch](/doc/README.de.md), [English](/doc/README.md), [Español](/doc/README.es.md), [Français](/doc/README.fr.md), [हिन्दी](/doc/README.hi.md), [Italiano](/doc/README.it.md), [한국어](/doc/README.ko.md), [Português Brasil](/doc/README.pt_BR.md), [Português Portugal](/doc/README.pt_PT.md), [Polski](/doc/README.pl.md), [ਪੰਜਾਬੀ ](/doc/README.pa.md), [日本語](/doc/README.ja.md), [Română](/doc/README.ro.md), [Soomaali](/doc/README.so.md), [Türkçe](/doc/README.tr.md), [正體中文](/doc/README.zh_TW.md), [অসমীয়া](/doc/README.asm.md), [Српски](/doc/README.sr.md), [العربية](/doc/README.ar.md)*\n\n> [!warning]\n> THIS APP IS IN BETA, SO YOU MAY ENCOUNTER BUGS. IF YOU DO, OPEN AN ISSUE IN OUR GITHUB REPOSITORY BY FILLING OUT THE ISSUE TEMPLATE.\n>\n> PUTTING NEWPIPE, OR ANY FORK OF IT, INTO THE GOOGLE PLAY STORE VIOLATES THEIR TERMS AND CONDITIONS.\n>\n> \"NewPipe\" IS A REGISTERED WORD MARK SUBJECT TO [ITS TRADEMARK POLICY](https://newpipe-ev.de/policy/trademark/). INFRINGING APPLICATIONS WILL NOT BE TOLERATED.\n\n## Screenshots\n\n![](https://gh-proxy.com/https://raw.githubusercontent.com/TeamNewPipe/NewPipe/dev/fastlane/metadata/android/en-US/images/phoneScreenshots/00.png)\n![](https://gh-proxy.com/https://raw.githubusercontent.com/TeamNewPipe/NewPipe/dev/fastlane/metadata/android/en-US/images/phoneScreenshots/01.png)\n![](https://gh-proxy.com/https://raw.githubusercontent.com/TeamNewPipe/NewPipe/dev/fastlane/metadata/android/en-US/images/phoneScreenshots/02.png)\n![](https://gh-proxy.com/https://raw.githubusercontent.com/TeamNewPipe/NewPipe/dev/fastlane/metadata/android/en-US/images/phoneScreenshots/03.png)\n![](https://gh-proxy.com/https://raw.githubusercontent.com/TeamNewPipe/NewPipe/dev/fastlane/metadata/android/en-US/images/phoneScreenshots/04.png)\n![](https://gh-proxy.com/https://raw.githubusercontent.com/TeamNewPipe/NewPipe/dev/fastlane/metadata/android/en-US/images/phoneScreenshots/05.png)\n![](https://gh-proxy.com/https://raw.githubusercontent.com/TeamNewPipe/NewPipe/dev/fastlane/metadata/android/en-US/images/phoneScreenshots/06.png)\n![](https://gh-proxy.com/https://raw.githubusercontent.com/TeamNewPipe/NewPipe/dev/fastlane/metadata/android/en-US/images/phoneScreenshots/07.png)\n![](https://gh-proxy.com/https://raw.githubusercontent.com/TeamNewPipe/NewPipe/dev/fastlane/metadata/android/en-US/images/phoneScreenshots/08.png)\n\n![](https://gh-proxy.com/https://raw.githubusercontent.com/TeamNewPipe/NewPipe/dev/fastlane/metadata/android/en-US/images/tenInchScreenshots/09.png)\n![](https://gh-proxy.com/https://raw.githubusercontent.com/TeamNewPipe/NewPipe/dev/fastlane/metadata/android/en-US/images/tenInchScreenshots/10.png)\n\n### Supported Services\n\nNewPipe currently supports these services:\n\n* YouTube ([website](https://www.youtube.com/)) and YouTube Music ([website](https://music.youtube.com/)) ([wiki](https://en.wikipedia.org/wiki/YouTube))\n* PeerTube ([website](https://joinpeertube.org/)) and all its instances (open the website to know what that means!) ([wiki](https://en.wikipedia.org/wiki/PeerTube))\n* Bandcamp ([website](https://bandcamp.com/)) ([wiki](https://en.wikipedia.org/wiki/Bandcamp))\n* SoundCloud ([website](https://soundcloud.com/)) ([wiki](https://en.wikipedia.org/wiki/SoundCloud))\n* media.ccc.de ([website](https://media.ccc.de/)) ([wiki](https://en.wikipedia.org/wiki/Chaos_Computer_Club))\n\nAs you can see, NewPipe supports multiple video and audio services. Though it started off with YouTube, other people have added more services over the years, making NewPipe more and more versatile!\n\nPartially due to circumstance, and partially due to its popularity, YouTube is the best supported out of these services. If you use or are familiar with any of these other services, please help us improve support for them! We're looking for maintainers for SoundCloud and PeerTube.\n\nIf you intend to add a new service, please get in touch with us first! Our [docs](https://teamnewpipe.github.io/documentation/) provide more information on how a new service can be added to the app and to the [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor).\n\n## Description\n\nNewPipe works by fetching the required data from the official API (e.g. PeerTube) of the service you're using. If the official API is restricted (e.g. YouTube) for our purposes, or is proprietary, the app parses the website or uses an internal API instead. This means that you don't need an account on any service to use NewPipe.\n\nAlso, since they are free and open source software, neither the app nor the Extractor use any proprietary libraries or frameworks, such as Google Play Services. This means you can use NewPipe on devices or custom ROMs that do not have Google apps installed.\n\n### Features\n\n* Watch videos at resolutions up to 4K\n* Listen to audio in the background, only loading the audio stream to save data\n* Popup mode (floating player, aka Picture-in-Picture)\n* Watch live streams\n* Show/hide subtitles/closed captions\n* Search videos and audios (on YouTube, you can specify the content language as well)\n* Enqueue videos (and optionally save them as local playlists)\n* Show/hide general information about videos (such as description and tags)\n* Show/hide next/related videos\n* Show/hide comments\n* Search videos, audios, channels, playlists and albums\n* Browse videos and audios within a channel\n* Subscribe to channels (yes, without logging into any account!)\n* Get notifications about new videos from channels you're subscribed to\n* Create and edit channel groups (for easier browsing and management)\n* Browse video feeds generated from your channel groups\n* View and search your watch history\n* Search and watch playlists (these are remote playlists, which means they're fetched from the service you're browsing)\n* Create and edit local playlists (these are created and saved within the app, and have nothing to do with any service)\n* Download videos/audios/subtitles (closed captions)\n* Open in Kodi\n* Watch/Block age-restricted material\n\n…"
     },
     {
@@ -598,7 +598,7 @@
       "summary": "走 Piped 后端的 YouTube 客户端，界面接近原版，可以只看订阅、不登账号。",
       "homepage": "https://libretube.dev",
       "language": "Kotlin",
-      "stars": 13221,
+      "stars": 13222,
       "topics": [
         "android",
         "kotlin",
@@ -624,7 +624,7 @@
       "icon": "files/recommend_icons/mihon.png",
       "summary": "Tachiyomi 的续作，漫画阅读器：源可以扩展，本地和在线都能看，书架能备份。",
       "language": "Kotlin",
-      "stars": 26417,
+      "stars": 26427,
       "topics": [
         "android",
         "kotlin",
@@ -651,7 +651,7 @@
       "icon": "files/recommend_icons/readyou.png",
       "summary": "Material You 风格的 RSS 阅读器，能连 FreshRSS 这类服务端，订阅离线也能读。",
       "language": "Kotlin",
-      "stars": 7801,
+      "stars": 7804,
       "topics": [
         "android",
         "compose",
@@ -678,7 +678,7 @@
       "icon": "files/recommend_icons/auxio.png",
       "summary": "只管本地音乐：没有推荐流和广告，扫完库就能按专辑、歌手、文件夹听。",
       "language": "Kotlin",
-      "stars": 4614,
+      "stars": 4616,
       "topics": [
         "album",
         "android",
@@ -768,7 +768,7 @@
       "summary": "把 Linux 环境搬进手机：apt 装包、跑脚本、ssh 到别的机器，配 Canta 的命令行很顺手。",
       "homepage": "https://f-droid.org/en/packages/com.termux",
       "language": "Java",
-      "stars": 67613,
+      "stars": 67621,
       "topics": [
         "android",
         "hacktoberfest",
@@ -820,7 +820,7 @@
       "icon": "files/recommend_icons/heliboard.png",
       "summary": "开源键盘，默认不联网、不收集输入：滑行输入、多语言、主题都能自己配。",
       "language": "Kotlin",
-      "stars": 6882,
+      "stars": 6884,
       "repoUpdatedAt": "2026-11-15",
       "readmeMarkdown": "# HeliBoard\nHeliBoard is a privacy-conscious and customizable open-source keyboard, based on AOSP / OpenBoard.\nDoes not use internet permission, and thus is 100% offline.\n\n![Get it on F-Droid](https://fdroid.gitlab.io/artwork/badge/get-it-on.png)\n![Get APK from GitHub](https://user-images.githubusercontent.com/663460/26973090-f8fdc986-4d14-11e7-995a-e7c5e79ed925.png)\n![Get it on IzzyOnDroid](https://gitlab.com/IzzyOnDroid/repo/-/raw/master/assets/IzzyOnDroid.png)\n\n## Table of Contents\n\n- [Features](#features)\n- [Contributing](#contributing-)\n   * [Reporting Issues](#reporting-issues)\n   * [Translations](#translations)\n   * [To Community](#to-community)\n   * [Code Contribution](CONTRIBUTING.md)\n- [Links](#links)\n- [License](#license)\n- [Credits](#credits)\n  * [Funding](#funding)\n\n# Features\n\n  Add dictionaries for suggestions and spell check\n  \n    build your own, or get them  [here](https://codeberg.org/Helium314/aosp-dictionaries#dictionaries) (quality may vary)\n    additional dictionaries for emojis or scientific symbols can be used to provide suggestions (similar to \"emoji search\")\n    note that for Korean layouts, suggestions only work using [this dictionary](https://github.com/openboard-team/openboard/commit/83fca9533c03b9fecc009fc632577226bbd6301f), the tools in the dictionary repository are not able to create working dictionaries\n  \n  Customize keyboard themes (style, colors and background image)\n  Emoji search (inline and separate, requires [emoji dictionary](https://codeberg.org/Helium314/aosp-dictionaries))\n  \n    can follow the system's day/night setting on Android 10+ (and on some versions of Android 9)\n    can follow dynamic colors for Android 12+\n  \n  Customize keyboard [layouts](https://github.com/HeliBorg/HeliBoard/blob/main/layouts.md) (only available when disabling use system languages)\n  Customize special layouts, like symbols, number,  or functional key layout\n  Multilingual typing\n  Glide typing (only with closed source library ☹️)\n  \n    library not included in the app, as there is no compatible open source library available\n    can be extracted from GApps packages (\"swypelibs\"), or downloaded [here](https://github.com/erkserkserks/openboard/tree/46fdf2b550035ca69299ce312fa158e7ade36967/app/src/main/jniLibs) (click on the file and then \"raw\" or the tiny download button)\n  \n  Clipboard history\n  One-handed mode\n  Split keyboard\n  Number pad\n  Backup and restore your settings and learned word / history data\n\nFor [FAQ](https://github.com/HeliBorg/HeliBoard/wiki/FAQ), [hidden features](https://github.com/HeliBorg/HeliBoard/wiki/9.-Hidden-features) and more information about the app and features, please visit the [wiki](https://github.com/HeliBorg/HeliBoard/wiki)\n\n# Contributing ❤\n\n## Reporting Issues\n\nWhether you encountered a bug, or want to see a new feature in HeliBoard, you can contribute to the project by opening a new issue [here](https://github.com/HeliBorg/HeliBoard/issues). Your help is always welcome!\n\nBefore opening a new issue, be sure to check the following:\n - **Does the issue already exist?** Make sure a similar issue has not been reported by browsing [existing issues](https://github.com/HeliBorg/HeliBoard/issues?q=). Please search open and closed issues. In case of feature requests you could also check the [FAQ](https://github.com/HeliBorg/HeliBoard/wiki/FAQ) and [hidden features](https://github.com/HeliBorg/HeliBoard/wiki/9.-Hidden-features).\n - **Is the issue still relevant?** Make sure your issue is not already fixed in the latest version of HeliBoard.\n - **Is it a single topic?** If you want to suggest multiple things, open multiple issues.\n - **Did you use the issue template?** It is important to make life of our kind contributors easier by avoiding issues that miss key information to their resolution.\n - **Is it written by a human?** Do not use LLMs or similar to generate issues. Having LLMs help with translation or similar is acceptable, but must be disclosed. See also [AI_USAGE.md](AI_USAGE.md)\nNote that issues that that ignore part of the issue template will likely get treated with very low priority, as often they are needlessly hard to read or understand (e.g. huge screenshots, not providing a proper description, or addressing multiple topics). Blatant violation of the guidelines may result in the issue getting closed.\n\nIf you're interested, you can read the following useful text about effective bug reporting (a bit longer read): https://www.chiark.greenend.org.uk/~sgtatham/bugs.html\n\n## Translations\nTranslations can be added using [Weblate](https://translate.codeberg.org/projects/heliboard/). You will need an account to update translations and add languages. Add the language you want to translate to in Languages -> Manage translated languages in the top menu bar.\nUpdating translations in a PR will not be accepted, as it may cause conflicts with Weblate translations.\n\nSome notes on translations\n* when translating metadata, translating the changelogs is rather useless. It's available as it was requested by translators.\n* the `hidden_features_message` is horrible to translate with Weblate, and serves little benefit as it's just a copy of what's already in the wiki: https://github.com/HeliBorg/HeliBoard/wiki/9.-Hidden-features. It's been made available in the app on user request/contribution.\n\n## To Community\nThere is the [discussions on GitHub](https://github.com/HeliBorg/HeliBoard/discussions), or if you prefer a more open network there is [Lemmy](https://lemmy.world/c/Heliboard).\nYou can share your themes, layouts and dictionaries with other people:\n* Themes can be saved and loaded using the menu on top-right in the _adjust colors_ screen\n  * you can share custom colors in a separate [discussion section](https://github.com/HeliBorg/HeliBoard/discussions/categories/custom-colors)\n  * there are theme collections available at [Star-Trowa/heliboard-themes](https://github.com/Star-Trowa/heliboard-themes) and [PickleHik3/droid-tings](https://github.com/PickleHik3/droid-tings)\n* Custom keyboard layouts are text files whose content you can edit, copy and share\n  * this applies to main keyboard layouts and to special layouts adjustable in advanced settings\n  * see [layouts.md](layouts.md) for details\n  * you can share custom layouts in a separate [discussion section](https://github.com/HeliBorg/HeliBoard/discussions/categories/custom-layout)\n  * [Roccobot's Layout Maker](https://roccobot.github.io/HeliBoard-RLM/) is a browser-based editor for json layout files\n* Creating dictionaries is a little more work\n  * first you will need a wordlist in the format from [here](https://codeberg.org/Helium314/aosp-dictionaries/src/branch/main/wordlists/sample.combined) and in the repository readme\n    * you can load the wordlist dictionary directly in HeliBoard like you would load a dictionary, but other AOSP keyboard forks will likely need the .dict file\n  * then you need to compile the dictionary using [external tools](https://github.com/remi0s/aosp-dictionary-tools)\n    * when you want to add the dictionary to the [repository](https://codeberg.org/Helium314/aosp-dictionaries/), no need to compile to a .dict file\n  * the resulting file (and ideally the wordlist too) can be shared with other users\n  * note that there will not be any further dictionaries added to this app, but you can add dictionaries to the [dictionaries repository](https://codeberg.org/Helium314/aosp-dictionaries)\n\n## Code Contribution\nSee [Contribution Guidelines](CONTRIBUTING.md)\n\n…"
     },
@@ -838,7 +838,7 @@
       "summary": "手机和电脑配对：互传文件、同步剪贴板、拿手机当触控板或媒体遥控器。",
       "homepage": "https://invent.kde.org/network/kdeconnect-android",
       "language": "Kotlin",
-      "stars": 1571,
+      "stars": 1572,
       "repoUpdatedAt": "2026-12-22",
       "readmeMarkdown": "# KDE Connect - Android app\n\nKDE Connect is a multi-platform app that allows your devices to communicate (eg: your phone and your computer).\n\n## (Some) Features\n- **Shared clipboard**: copy and paste between your phone and your computer (or any other device).\n- **Notification sync**: Read and reply to your Android notifications from the desktop.\n- **Share files and URLs** instantly from one device to another.\n- **Multimedia remote control**: Use your phone as a remote for Linux media players.\n- **Virtual touchpad**: Use your phone screen as your computer's touchpad and keyboard.\n\nAll this without wires, over the already existing Wi-Fi network, and using TLS encryption.\n\n## About this app\n\nThis is a native Android port of the KDE Connect Qt app. You will find a more complete readme about KDE Connect [here](https://invent.kde.org/network/kdeconnect-kde/).\n\n## How to install this app\n\nYou can install this app from the [Play Store](https://play.google.com/store/apps/details?id=org.kde.kdeconnect_tp) as well as [F-Droid](https://f-droid.org/repository/browse/?fdid=org.kde.kdeconnect_tp). Note you will also need to install the [desktop app](https://invent.kde.org/network/kdeconnect-kde) for it to work.\n\n## Contributing\n\nA lot of useful information, including how to get started working on KDE Connect and how to connect with the current developers, is on our [KDE Community Wiki page](https://community.kde.org/KDEConnect)\n\nFor bug reporting, please use [KDE's Bugzilla](https://bugs.kde.org). Please do not use the issue tracker in GitLab since we want to keep everything in one place.\n\nTo contribute patches, use [KDE Connect's Gitlab](https://invent.kde.org/network/kdeconnect-android/).\nOn Gitlab (as well as on our [old Phabricator](https://phabricator.kde.org/tag/kde_connect/)) you can find a task list with stuff to do and links to other relevant resources.\nIt is a good idea to also subscribe to the [KDE Connect mailing list](https://mail.kde.org/mailman/listinfo/kdeconnect).\n\nPlease know that all translations for all KDE apps are handled by the [localization team](https://l10n.kde.org/). If you would like to submit a translation, that should be done by working with the proper team for that language.\n\n## License\n[GNU GPL v2](https://www.gnu.org/licenses/gpl-2.0.html) and [GNU GPL v3](https://www.gnu.org/licenses/gpl-3.0.html)\n\nIf you are reading this from GitHub, you should know that this is just a mirror of the [KDE Project repo](https://invent.kde.org/network/kdeconnect-android/)."
     },
@@ -856,7 +856,7 @@
       "summary": "端到端加密的笔记与待办，Markdown 编辑，可以同步到自建服务或自己的网盘。",
       "homepage": "https://joplinapp.org",
       "language": "TypeScript",
-      "stars": 57769,
+      "stars": 57776,
       "topics": [
         "android",
         "dropbox",
@@ -883,7 +883,7 @@
       "icon": "files/recommend_icons/ankidroid.png",
       "summary": "间隔重复的记忆卡，和桌面 Anki 共用牌组，背单词、背考点都靠它。",
       "language": "Kotlin",
-      "stars": 12521,
+      "stars": 12524,
       "topics": [
         "android",
         "anki",
@@ -911,7 +911,7 @@
       "summary": "K-9 Mail 的新名字：多账号邮件客户端，支持 OpenPGP 加密。",
       "homepage": "https://thunderbird.net/mobile",
       "language": "Kotlin",
-      "stars": 14439,
+      "stars": 14440,
       "topics": [
         "android",
         "communication",
@@ -935,7 +935,7 @@
       "summary": "离线地图与导航，数据来自 OpenStreetMap：没网也能导航，不收集位置。",
       "homepage": "https://organicmaps.app",
       "language": "C++",
-      "stars": 16407,
+      "stars": 16411,
       "topics": [
         "android",
         "app",
@@ -962,7 +962,7 @@
       "icon": "files/recommend_icons/scrcpy.png",
       "summary": "在电脑上投屏并操作手机，走 adb 连接，延迟低，鼠标键盘直接可用。",
       "language": "C",
-      "stars": 158797,
+      "stars": 158825,
       "topics": [
         "android",
         "c",
@@ -1047,7 +1047,7 @@
       "summary": "Rime 系的开源中文输入法，26 键 / 九键 / 双拼五笔都支持，词库和皮肤全本地；装它就能把预装的搜狗输入法卸掉。",
       "homepage": "https://cyletix.github.io/CyIME/",
       "language": "Kotlin",
-      "stars": 3474,
+      "stars": 3482,
       "topics": [
         "android-keyboard",
         "chinese-input-method",
@@ -1091,7 +1091,7 @@
       "summary": "面向 Android 的 V2Ray 图形客户端，导入节点就能用，GeoIP / GeoSite 参与路由。",
       "homepage": "https://v2rayng.2dust.link",
       "language": "Kotlin",
-      "stars": 68202,
+      "stars": 68221,
       "topics": [
         "android",
         "proxy",
@@ -1118,7 +1118,7 @@
       "summary": "基于 Mihomo 的开源多平台客户端：订阅导入、WebDAV 同步、TUN 模式，Android 上也能用。",
       "homepage": "https://concord-net.github.io/FlClash/",
       "language": "Dart",
-      "stars": 72121,
+      "stars": 72200,
       "topics": [
         "clash",
         "clash-meta",
@@ -1144,8 +1144,8 @@
       "icon": "files/recommend_icons/cmfa.png",
       "summary": "MetaCubeX 官方的 Android Mihomo 客户端，以规则隧道和 Clash 配置为主要工作方式，订阅一点就通。",
       "language": "Kotlin",
-      "stars": 51953,
-      "repoUpdatedAt": "2026-12-21",
+      "stars": 51981,
+      "repoUpdatedAt": "2026-12-22",
       "readmeMarkdown": "## Clash Meta for Android\n\nA Graphical user interface of [Clash.Meta](https://github.com/MetaCubeX/Clash.Meta) for Android\n\n### Feature\n\nFeature of [Clash.Meta](https://github.com/MetaCubeX/Clash.Meta)\n\n[<img src=\"https://fdroid.gitlab.io/artwork/badge/get-it-on.png\"\n     alt=\"Get it on F-Droid\"\n     height=\"80\">](https://f-droid.org/packages/com.github.metacubex.clash.meta/)\n\n### Requirement\n\n- Android 5.0+ (minimum)\n- Android 7.0+ (recommend)\n- `armeabi-v7a` , `arm64-v8a`, `x86` or `x86_64` Architecture\n\n### Build\n\n1. Update submodules\n\n   ```bash\n   git submodule update --init --recursive\n   ```\n\n2. Install **OpenJDK 11**, **Android SDK**, **CMake** and **Golang**\n\n3. Create `local.properties` in project root with\n\n   ```properties\n   sdk.dir=/path/to/android-sdk\n   ```\n\n4. (Optional) Custom app package name. Add the following configuration to `local.properties`.\n\n   ```properties\n   # config your ownn applicationId, or it will be 'com.github.metacubex.clash'\n   custom.application.id=com.my.compile.clash\n   # remove application id suffix, or the applicaion id will be 'com.github.metacubex.clash.alpha'\n   remove.suffix=true\n\n5. Create `signing.properties` in project root with\n\n   ```properties\n   keystore.path=/path/to/keystore/file\n   keystore.password=\n   key.alias=\n   key.password=\n   ```\n\n6. Build\n\n   ```bash\n   ./gradlew app:assembleAlphaRelease\n   ```\n\n### Automation\n\nAPP package name is `com.github.metacubex.clash.meta`\n\n- Toggle Clash.Meta service status\n  - Send intent to activity `com.github.kr328.clash.ExternalControlActivity` with action `com.github.metacubex.clash.meta.action.TOGGLE_CLASH`\n- Start Clash.Meta service\n  - Send intent to activity `com.github.kr328.clash.ExternalControlActivity` with action `com.github.metacubex.clash.meta.action.START_CLASH`\n- Stop Clash.Meta service\n  - Send intent to activity `com.github.kr328.clash.ExternalControlActivity` with action `com.github.metacubex.clash.meta.action.STOP_CLASH`\n- Import a profile\n  - URL Scheme `clash://install-config?url=<encoded URI>` or `clashmeta://install-config?url=<encoded URI>`\n\n### Contribution and Project Maintenance\n\n#### Meta Kernel\n\n- CMFA uses the kernel from `android-real` branch under `MetaCubeX/Clash.Meta`, which is a merge of the main `Alpha` branch and `android-open`.\n  - If you want to contribute to the kernel, make PRs to `Alpha` branch of the Meta kernel repository.\n  - If you want to contribute Android-specific patches to the kernel, make PRs to  `android-open` branch of the Meta kernel repository.\n\n#### Maintenance\n\n- When `MetaCubeX/Clash.Meta` kernel is updated to a new version, the `Update Dependencies` actions in this repo will be triggered automatically.\n  - It will pull the new version of the meta kernel, update all the golang dependencies, and create a PR without manual intervention.\n  - If there is any compile error in PR, you need to fix it before merging. Alternatively, you may merge the PR directly.\n- Manually triggering `Build Pre-Release` actions will compile and publish a `PreRelease` version.\n- Manually triggering `Build Release` actions will compile, tag and publish a `Release` version.\n  - You must fill the blank `Release Tag` with the tag you want to release in the format of `v1.2.3`.\n  - `versionName` and `versionCode` in `build.gradle.kts` will be automatically bumped to the tag you filled above."
     },
     {
@@ -1161,8 +1161,8 @@
       "summary": "sing-box 官方的通用代理平台与图形客户端：多协议出入站、DNS 和规则路由都在里面。",
       "homepage": "https://sing-box.sagernet.org/",
       "language": "Go",
-      "stars": 41173,
-      "repoUpdatedAt": "2026-12-21",
+      "stars": 41185,
+      "repoUpdatedAt": "2026-12-22",
       "readmeMarkdown": "# sing-box\n\nThe universal proxy platform.\n\n[Packaging status](https://repology.org/project/sing-box/versions)\n\n## Documentation\n\nhttps://sing-box.sagernet.org\n\n## License\n\n```\nCopyright (C) 2022 by nekohasekai <contact-sagernet@sekai.icu>\n\nThis program is free software: you can redistribute it and/or modify\nit under the terms of the GNU General Public License as published by\nthe Free Software Foundation, either version 3 of the License, or\n(at your option) any later version.\n\nThis program is distributed in the hope that it will be useful,\nbut WITHOUT ANY WARRANTY; without even the implied warranty of\nMERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the\nGNU General Public License for more details.\n\nYou should have received a copy of the GNU General Public License\nalong with this program. If not, see <http://www.gnu.org/licenses/>.\n\nIn addition, no derivative work may use the name or imply association\nwith this application without prior consent.\n```"
     },
     {
@@ -1177,7 +1177,7 @@
       "summary": "基于 FlClash 早期版本重构的 Mihomo 客户端，订阅、规则分流、智能启停，Android 上还有休眠控制。",
       "homepage": "https://t.me/bettbox_chat",
       "language": "Dart",
-      "stars": 6093,
+      "stars": 6095,
       "topics": [
         "bettbox",
         "clash",
@@ -1201,7 +1201,7 @@
       "summary": "基于 sing-box 的多端客户端：远程配置、自动选点、TUN 模式、订阅自动更新；源码公开但许可证带非商业限制。",
       "homepage": "https://hiddify.com",
       "language": "Dart",
-      "stars": 35291,
+      "stars": 35299,
       "topics": [
         "clash",
         "clashmeta",
@@ -1228,7 +1228,7 @@
       "summary": "基于 sing-box 的 Flutter 客户端，Clash / V2Ray / sing-box 订阅都能导，带预设与自定义路由；源码不完整。",
       "homepage": "https://karing.app",
       "language": "Dart",
-      "stars": 16741,
+      "stars": 16746,
       "repoUpdatedAt": "2026-12-22",
       "readmeMarkdown": "![Karing](https://gh-proxy.com/https://raw.githubusercontent.com/KaringX/karing/main/README_assets/img/mascot.jpg)\n  \n\n  Karing - Simple & Powerful proxy utility\n  \n\nA [singbox](https://github.com/SagerNet/sing-box) GUI based on [flutter](https://github.com/flutter/flutter).\n\nEnglish | [简体中文](./README_cn.md) | [繁體中文](./README_tw.md) | [日本語](./README_ja.md) | [한국어](./README_ko.md) | [Español](./README_es.md) | [Français](./README_fr.md) | [Deutsch](./README_de.md) | [Italiano](./README_it.md) | [Tiếng Việt](./README_vi.md) | [Türkçe](./README_tr.md) | [Русский](./README_ru.md) | [فارسی](./README_fa.md) | [العربية](./README_ar.md) | [Português](./README_pt.md) | [Português (BR)](./README_pt_BR.md) | [Українська](./README_uk.md) | [Polski](./README_pl.md) | [اردو](./README_ur.md) | [Svenska](./README_sv.md) | [Norsk](./README_no.md) | [Nederlands](./README_nl.md) | [हिन्दी](./README_hi.md) | [Ελληνικά](./README_el.md) | [Dansk](./README_da.md) | [বাংলা](./README_bn.md) | [ไทย](./README_th.md) | [ਪੰਜਾਬੀ](./README_pa.md)\n\n### Note: Karing has not opened any channel related to Karing on any video platform\n\n## Features\n- Compatible with Clash, V2ray/V2fly, Sing-box, Shadowsocks, Sub, Github Subscriptions.\n  - Full `clash` config supported, Partial `clash.meta` config supported.\n\n- A set of routing rules applied to multiple subscription sources automatically selects efficient nodes.\n- Supports custom routing rule groups and node groups.\n  - Customizes default routing rule groups for novice users - ready to use right out of the box.\n  - Built-in geo-IP, geo-site, ACL, and [other rulesets](https://github.com/KaringX/karing-ruleset/)\n\n- Backup and synchronization, synchronizing multiple devices with a single configuration.\n  - Supports iCloud synchronization [IOS/MacOS].\n  - Supports synchronization within the local area network.\n  - Supports WebDAV.\n  - Supports importing/exporting ZIP files.\n\n- Built-in support for [the modified sing-box core](https://github.com/KaringX/sing-box).\n- Introduces a beginner mode for simpler configuration.\n- Plan to support more platforms.\n\n## Promotion\n\nView all promotions\n\n### 推荐机场\n\n[狗狗加速 —— 技术流机场 Doggygo VPN](https://2.x31415926.top/redir.html?url=aHR0cHM6Ly93d3cuZGc2LnRvcC8jL3JlZ2lzdGVyP2NvZGU9bEZINGlpOUQ=&i=3eb&t=1723644053)\n\n- 高性能海外机场，海外团队，无跑路风险\n- 专属链接注册送 3 天，每天 1G 流量 [免费试用](https://2.x31415926.top/redir.html?url=aHR0cHM6Ly93d3cuZGc2LnRvcC8jL3JlZ2lzdGVyP2NvZGU9bEZINGlpOUQ=&i=3eb&t=1723644053)\n- 优惠套餐每月仅需 15.8 元，160G 流量，年付 8 折\n- 全球首家支持`Hysteria2` 协议，集群负载均衡设计，高速专线，极低延迟，无视晚高峰，4K 秒开\n- 解锁流媒体及 ChatGPT\n\n[👉更多机场优惠 每日更新](https://2.x31415926.top/)\n\n### 🤝VPN Providers Collaboration Announcement\n- 👉[Contact information and forms of cooperation](https://karing.app/blog/isp/cooperation#for-vpn-providers-from-other-regions)👈\n\n## System Requirements\n- Windows >= 10 (64-bit only)\n- Android >= 8 (arm64-v8a, armeabi-v7a)\n- Linux (64-bit only, glibc >= 2.38 for current .deb packages)\n- IOS >= 15\n- MacOS >= 12 (Intel, Apple Silicon)\n- TvOS >= 17\n\n## Install\n- **IOS/TvOS AppStore**: (Search Keywords: karing vpn)\n  - https://apps.apple.com/us/app/karing/id6472431552\n- **IOS/TvOS TestFlight**:\n  - https://testflight.apple.com/join/RLU59OsJ\n- **Android**:\n  - [https://karing.app/download](https://karing.app/download)\n  - https://github.com/KaringX/karing/releases/latest\n  - APKPure https://apkpure.com/p/com.nebula.karing\n  - Amazon AppStore https://www.amazon.com/gp/product/B0DJSQDDM8\n- **Windows/Macos/Linux**:\n  - [https://karing.app/download](https://karing.app/download)\n  - https://github.com/KaringX/karing/releases/latest\n  - `brew install karing`\n  - On Linux, if an in-app update fails, dismiss the error and choose **Not Now** to return to Settings.\n  - On Linux Wayland sessions, App prefers XWayland to avoid a black window after reopening; it falls back to Wayland if XWayland is unavailable. Set `GDK_BACKEND=wayland` to override this.\n\n### FAQ\n\n> [FAQ|en](https://karing.app/en/faq/)\n\n## Screenshots\n\n  ![demo1](https://gh-proxy.com/https://raw.githubusercontent.com/KaringX/karing/main/README_assets/demo/home.png)\n  \n  ![demo2](https://gh-proxy.com/https://raw.githubusercontent.com/KaringX/karing/main/README_assets/demo/select_server.png)\n    \n  ![demo3](https://gh-proxy.com/https://raw.githubusercontent.com/KaringX/karing/main/README_assets/demo/connections.png)\n  \n  ![demo4](https://gh-proxy.com/https://raw.githubusercontent.com/KaringX/karing/main/README_assets/demo/setting.png)\n  \n  ![demo5](https://gh-proxy.com/https://raw.githubusercontent.com/KaringX/karing/main/README_assets/demo/routing_group.png)\n  \n  ![demo6](https://gh-proxy.com/https://raw.githubusercontent.com/KaringX/karing/main/README_assets/demo/add_profile_link.png)\n\n## Contributions\n[welcome to report issue!](https://github.com/KaringX/karing/issues)\n\n## Donate\n![donate](https://gh-proxy.com/https://raw.githubusercontent.com/KaringX/karing/main/README_assets/img/donate-usdt.jpg)\n\n## Projects\n### Acknowledgement: Karing was based on or inspired by these projects and so on:\n\n- [flutter](https://flutter.dev/): makes it easy and fast to build beautiful apps for mobile and beyond.\n- [singbox](https://sing-box.sagernet.org/): The universal proxy platform.\n- [Meta-Docs](https://wiki.metacubex.one/config/): Clash.Meta docs\n\n### Karing Team:\n- [Karing](https://karing.app): https://karing.app\n- [Clash Mi](https://clashmi.app/): https://clashmi.app/\n- [sing-poet](https://github.com/KaringX/sing-poet)\n\n## Star History\n\n![Star History Chart](https://star-history.dera.page/svg?repos=KaringX/karing&type=Date)"
     },
@@ -1244,7 +1244,7 @@
       "icon": "files/recommend_icons/shadowsocks.png",
       "summary": "Shadowsocks 官方 Android 客户端，用 shadowsocks-rust 作内核，系统 VPN 接管流量。",
       "language": "Kotlin",
-      "stars": 36899,
+      "stars": 36900,
       "topics": [
         "android",
         "shadowsocks"
@@ -1264,7 +1264,7 @@
       "url": "https://github.com/getsurfboard/surfboard",
       "icon": "files/recommend_icons/surfboard.png",
       "summary": "兼容 Surge 配置的 Android 代理工具，规则分流、策略组与订阅管理是它的主要能力；源码未公开。",
-      "stars": 8788,
+      "stars": 8792,
       "repoUpdatedAt": "2026-12-20",
       "readmeMarkdown": "# Surfboard\n\nhttps://getsurfboard.com/"
     },
@@ -1293,7 +1293,7 @@
       "summary": "Flutter 写的 Mihomo 多端客户端，支持 YAML 配置、订阅导入和内置 Zashboard；源码不完整。",
       "homepage": "https://clashmi.app/",
       "language": "Dart",
-      "stars": 11303,
+      "stars": 11313,
       "topics": [
         "clash",
         "clashmi",
@@ -1422,7 +1422,7 @@
       "summary": "基于 Mihomo 的开源 Android 客户端，尽量保留原始配置不动，规则分流与策略组管理做得很细。",
       "homepage": "https://yumebox.yumeyuka.moe",
       "language": "C#",
-      "stars": 1071,
+      "stars": 1072,
       "topics": [
         "9-nine-arteisia",
         "9-nine-project",
@@ -1487,7 +1487,7 @@
       "icon": "files/recommend_icons/dsh-go.png",
       "summary": "把 DeepSeek Harness 装进口袋的社区非官方移动客户端：Android / iOS / 鸿蒙都能用，内置本机引擎，也能通过 SSH 或远程连接接着用电脑上的 DSH，还能接第三方模型、插件与 MCP。",
       "language": "Dart",
-      "stars": 69218,
+      "stars": 69536,
       "topics": [
         "ai-agent",
         "android",
@@ -1515,7 +1515,7 @@
       "summary": "原生 Android 的多模型 LLM 客户端：OpenAI / Google / Anthropic 兼容渠道随手切，支持 MCP、Skills、联网搜索、图片与视频生成和 proot Linux 工作区，还能让 AI 操作手机。",
       "homepage": "https://rikka-ai.com",
       "language": "Kotlin",
-      "stars": 9698,
+      "stars": 9702,
       "topics": [
         "agent",
         "android",
@@ -1543,7 +1543,7 @@
       "summary": "Flutter 写的跨平台 LLM 客户端：OpenAI、Gemini、Claude、DeepSeek、OpenRouter 等渠道集中在一个 App 里，支持联网、MCP、Skills 和本地 Linux 沙盒工作区；聊天记录留在本机，可用 WebDAV / S3 备份。",
       "homepage": "https://kelivo.psycheas.top",
       "language": "Dart",
-      "stars": 5141,
+      "stars": 5142,
       "topics": [
         "ai",
         "android",
@@ -1570,7 +1570,7 @@
       "icon": "files/recommend_icons/pocketpal.png",
       "summary": "把大模型直接装进手机的开源 AI 助手：下载模型后，离线聊天、语音和工具调用都在本机跑，无账号也不上传对话；只有开启在线搜索等可选功能时才联网。",
       "language": "TypeScript",
-      "stars": 10603,
+      "stars": 10606,
       "repoUpdatedAt": "2026-12-22",
       "readmeMarkdown": "![PocketPal AI logo](https://gh-proxy.com/https://raw.githubusercontent.com/a-ghorbani/pocketpal-ai/main/src/assets/pocketpal-dark-v2.png)\n\n# PocketPal AI\n\n**A private AI assistant that runs entirely on your phone.**\n\nChat with language models, give them a voice, and let them use tools — all on-device. No account, no cloud, no internet required.\n\n[pocketpal.dev](https://pocketpal.dev/) ·\n[Get the app](#get-the-app) ·\n[Leaderboard](https://pocketpal.dev/leaderboard) ·\n[PalsHub](https://palshub.ai/) ·\n[Discussions](https://github.com/a-ghorbani/pocketpal-ai/discussions)\n\n![App Store](https://img.shields.io/badge/App_Store-Download-0D96F6.png?logo=apple&logoColor=white)\n![Google Play](https://img.shields.io/badge/Google_Play-Get_it-414141.png?logo=googleplay&logoColor=white)\n\n![Latest release](https://img.shields.io/github/v/release/a-ghorbani/pocketpal-ai.png?sort=semver)\n![License: MIT](https://img.shields.io/github/license/a-ghorbani/pocketpal-ai.png)\n![Stars](https://img.shields.io/github/stars/a-ghorbani/pocketpal-ai.png)\n![Open issues](https://img.shields.io/github/issues/a-ghorbani/pocketpal-ai.png)\n![Sponsor](https://img.shields.io/github/sponsors/a-ghorbani.png?logo=githubsponsors)\n\n---\n\n## Why PocketPal AI?\n\nMost AI apps are a thin window onto someone else's server — every message you type gets shipped off, logged, and analyzed somewhere you can't see. PocketPal flips that around: **the AI lives on your phone, and your conversations stay on it unless you choose an online feature.**\n\n- **🔒 Private by default** — every prompt, response, and document stays on your device unless you turn on an online feature such as web search or a remote server.\n- **✈️ Works offline** — download a model once and it just works, with no connection and no account. On a plane, on a trail, anywhere.\n- **📱 Runs on hardware you already own** — real language models, voices, and tools, tuned to make the most of your phone's CPU, GPU, and NPU.\n- **🆓 Free and open source** — chat, models, voices and tools are free, with no account. The App Store and Google Play builds offer an optional one-time **PocketPal Plus** purchase for hands-free voice and the local API server; builds from source include it, and so does the APK on GitHub Releases from the release after v1.23.0. MIT-licensed.\n\n> **Privacy note:** Your chats and documents leave your device only through features you turn on: web search and page reading, a remote server, or a system voice your phone runs online. The app's other network use (model and voice downloads, PalsHub and purchases, device-compatibility rules from the jsDelivr CDN at launch, the opt-in benchmark leaderboard, and feedback or reports you submit) never attaches your chats.\n\n## Contents\n\n- [Features](#features)\n- [Get the app](#get-the-app)\n- [How it works](#how-it-works)\n- [Using the app](#using-the-app)\n- [For developers](#for-developers)\n- [Contributing](#contributing)\n- [Roadmap](#roadmap)\n- [Community & support](#community--support)\n- [License](#license)\n\n## Features\n\n- **🧠 On-device chat** — run GGUF language models (Gemma, Qwen, Phi, Llama, and more) fully offline.\n- **🗣️ Text-to-speech** — give your assistant a voice with on-device neural voices (Kokoro, Kitten, Supertonic, and Phonon on supported devices) that synthesize speech on your phone, or your phone's system voices.\n- **🎙️ Voice input** — dictate messages with on-device Whisper speech recognition (whisper.cpp).\n- **🎭 Pals** — create personalized assistants with their own model, system prompt, and personality (Assistant and Roleplay types).\n- **🛍️ [PalsHub](https://palshub.ai/)** — discover and install community Pals, including premium ones via in-app purchase.\n- **✨ PocketPal Plus** — an optional one-time purchase in the App Store and Google Play builds that adds hands-free voice conversation and a local API server ([docs](docs/local-api-server.md)). Builds from source, and the APK on GitHub Releases from the release after v1.23.0, include every Plus feature with no purchase.\n- **🛠️ Talents & tools** — let capable Pals call built-in tools (calculator, date/time, rich HTML rendering, opt-in web search and page reading) inside a tool-use loop.\n- **📥 Hugging Face integration** — search and download GGUF models, including gated ones, directly from the HF Hub with your access token.\n- **📊 Benchmarking** — measure tokens/sec and memory, and optionally compare on the [AI Phone Leaderboard](https://pocketpal.dev/leaderboard).\n- **⚡ Hardware acceleration** — CPU, GPU (Metal on iOS, OpenCL/Adreno on Android), and NPU (Qualcomm Hexagon) inference paths, with graceful fallback.\n- **🌍 Localized** — available in 17 languages, on phones and tablets, including full iPad support.\n\n## Get the app\n\n| Platform | |\n| --- | --- |\n| **iOS / iPadOS** | ![Download on the App Store](https://img.shields.io/badge/App_Store-Download-0D96F6.png?logo=apple&logoColor=white) |\n| **Android** | ![Get it on Google Play](https://img.shields.io/badge/Google_Play-Get_it-414141.png?logo=googleplay&logoColor=white) |\n\n**Three steps to your first chat:**\n\n1. **Install** PocketPal from the App Store or Google Play.\n2. **Download a model** — tap the menu (☰) → **Models**, pick one that fits your phone, and download (or add one from Hugging Face).\n3. **Load it and start chatting** — that's it, you're running AI fully offline.\n\n## How it works\n\nYou don't need to know any of this to use PocketPal — but if you're curious how a phone runs real AI offline, here's the short version.\n\nPocketPal is a four-layer stack, from the silicon up to the chat UI. Each layer has one job, and the dependency direction is strictly top-down — the JS app talks to native bridges, bridges talk to inference engines, engines target hardware backends.\n\n  ![PocketPal AI on-device stack — UI & Tool Use → Bridging → Engine → Hardware](https://gh-proxy.com/https://raw.githubusercontent.com/a-ghorbani/pocketpal-ai/main/assets/images%20and%20logos/stack-diagram-dark.png)\n\n| Layer | What runs here |\n| --- | --- |\n| **UI & Tool Use** | The React Native app (UI via React Native Paper, state via MobX, chat history in WatermelonDB). The **`AgentRunner`** drives each chat turn — streaming tokens, dispatching **Talents** (tools) when the model calls them, and feeding results back for follow-up reasoning. **Pals** are configurable personas; **PalsHub** is the in-app marketplace for sharing and buying them. In **voice mode**, your speech is transcribed, answered as a normal chat turn, and the reply is spoken back. |\n| **Bridging** | Native modules that connect JavaScript to the engines. [`llama.rn`](https://github.com/mybigday/llama.rn) bridges LLM inference over JSI; [`whisper.rn`](https://github.com/mybigday/whisper.rn) bridges speech recognition; [`@pocketpalai/react-native-speech`](https://github.com/a-ghorbani/react-native-speech) and `onnxruntime-react-native` bridge text-to-speech, with the `@pocketpalai/react-native-speech-phonon` add-on for Phonon. |\n| **Engine** | The inference engines. **llama.cpp** runs language models in the quantized **GGUF** format. **whisper.cpp** runs Whisper speech recognition models in the **GGML** format. **ONNX Runtime** runs the Kokoro, Kitten and Supertonic voice models in the **ONNX** format. **Phonon** runs natively in its own Rust runtime: a GGUF model on the CPU on Android, a Core ML model on iOS. |\n| **Hardware** | Where the math actually happens. PocketPal targets **CPU** (universal fallback), **GPU** (Metal on iOS, OpenCL on Qualcomm Adreno for Android), and **NPU** (Qualcomm Hexagon, and the Apple Neural Engine for Phonon on iOS) — falling back gracefully and offloading partial layers when a full backend isn't available. |\n\n## Using the app\n\n📥 Download & load a model\n\n…"
     },
@@ -1604,9 +1604,9 @@
       "icon": "files/recommend_icons/magisk.png",
       "summary": "老牌 Android Root 方案：修补 boot 镜像刷入，支持模块、Zygisk 和按应用授权，社区资料最全；适合想自己管理 root 权限、又需要大量现成模块的用户。",
       "language": "Kotlin",
-      "stars": 65000,
+      "stars": 65005,
       "repoUpdatedAt": "2026-12-17",
-      "readmeMarkdown": "![](https://gh-proxy.com/https://raw.githubusercontent.com/topjohnwu/Magisk/master/docs/images/logo.png)\n\n![Downloads](https://gh-proxy.com/https://img.shields.io/badge/dynamic/json.png?color=green&label=Downloads&query=totalString&url=https%3A%2F%2Fraw.githubusercontent.com%2Ftopjohnwu%2Fmagisk-files%2Fcount%2Fcount.json&cacheSeconds=1800)\n\n#### This is not an officially supported Google product\n\n## Introduction\n\nMagisk is a suite of open source software for customizing Android, supporting devices higher than Android 7.0.\n\nSome highlight features:\n\n- **MagiskSU**: Provide root access for applications\n- **Magisk Modules**: Modify read-only partitions by installing modules\n- **MagiskBoot**: The most complete tool for unpacking and repacking Android boot images\n- **Zygisk**: Run code in every Android applications' processes\n\n## Downloads\n\n[Github](https://github.com/topjohnwu/Magisk/releases) is the only source where you can get official Magisk information and downloads.\n\n## Useful Links\n\n- [Installation Instruction](https://topjohnwu.github.io/Magisk/install.html)\n- [Building and Development](https://topjohnwu.github.io/Magisk/build.html)\n- [Magisk Documentation](https://topjohnwu.github.io/Magisk/)\n- [Zygisk module sample](https://github.com/topjohnwu/zygisk-module-sample)\n\n## Bug Reports\n\n**Only bug reports from Debug builds will be accepted.**\n\nFor installation issues, upload both boot image and install logs.\n\nFor Magisk issues, upload boot logcat or dmesg.\n\nFor Magisk app crashes, record and upload the logcat when the crash occurs.\n\n## Translation Contributions\n\nDefault string resources for the Magisk app are located here:\n\n- `app/core/src/main/res/values/strings.xml`\n\nTranslate each and place them in the respective locations (`[module]/src/main/res/values-[lang]/strings.xml`).\n\n## License\n\n    Magisk, including all git submodules are free software:\n    you can redistribute it and/or modify it under the terms of the\n    GNU General Public License as published by the Free Software Foundation,\n    either version 3 of the License, or (at your option) any later version.\n\n    This program is distributed in the hope that it will be useful,\n    but WITHOUT ANY WARRANTY; without even the implied warranty of\n    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the\n    GNU General Public License for more details.\n\n    You should have received a copy of the GNU General Public License\n    along with this program.  If not, see ."
+      "readmeMarkdown": "![](https://gh-proxy.com/https://raw.githubusercontent.com/topjohnwu/Magisk/master/docs/images/logo.png)\n\n![Downloads](https://gh-proxy.com/https://img.shields.io/badge/dynamic/json?color=green&label=Downloads&query=totalString&url=https%3A%2F%2Fraw.githubusercontent.com%2Ftopjohnwu%2Fmagisk-files%2Fcount%2Fcount.json&cacheSeconds=1800)\n\n#### This is not an officially supported Google product\n\n## Introduction\n\nMagisk is a suite of open source software for customizing Android, supporting devices higher than Android 7.0.\n\nSome highlight features:\n\n- **MagiskSU**: Provide root access for applications\n- **Magisk Modules**: Modify read-only partitions by installing modules\n- **MagiskBoot**: The most complete tool for unpacking and repacking Android boot images\n- **Zygisk**: Run code in every Android applications' processes\n\n## Downloads\n\n[Github](https://github.com/topjohnwu/Magisk/releases) is the only source where you can get official Magisk information and downloads.\n\n## Useful Links\n\n- [Installation Instruction](https://topjohnwu.github.io/Magisk/install.html)\n- [Building and Development](https://topjohnwu.github.io/Magisk/build.html)\n- [Magisk Documentation](https://topjohnwu.github.io/Magisk/)\n- [Zygisk module sample](https://github.com/topjohnwu/zygisk-module-sample)\n\n## Bug Reports\n\n**Only bug reports from Debug builds will be accepted.**\n\nFor installation issues, upload both boot image and install logs.\n\nFor Magisk issues, upload boot logcat or dmesg.\n\nFor Magisk app crashes, record and upload the logcat when the crash occurs.\n\n## Translation Contributions\n\nDefault string resources for the Magisk app are located here:\n\n- `app/core/src/main/res/values/strings.xml`\n\nTranslate each and place them in the respective locations (`[module]/src/main/res/values-[lang]/strings.xml`).\n\n## License\n\n    Magisk, including all git submodules are free software:\n    you can redistribute it and/or modify it under the terms of the\n    GNU General Public License as published by the Free Software Foundation,\n    either version 3 of the License, or (at your option) any later version.\n\n    This program is distributed in the hope that it will be useful,\n    but WITHOUT ANY WARRANTY; without even the implied warranty of\n    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the\n    GNU General Public License for more details.\n\n    You should have received a copy of the GNU General Public License\n    along with this program.  If not, see ."
     },
     {
       "id": "kernelsu",
@@ -1622,7 +1622,7 @@
       "summary": "基于内核的 Root 方案：官方支持 GKI 2.0（内核 5.10+）设备，用 App Profile 按应用配置 root 权限，模块走可插拔的 metamodule 架构；需要设备使用匹配的内核。",
       "homepage": "https://kernelsu.org",
       "language": "Kotlin",
-      "stars": 22418,
+      "stars": 22426,
       "topics": [
         "android",
         "kernel",
@@ -1646,7 +1646,7 @@
       "icon": "files/recommend_icons/apatch.png",
       "summary": "基于 KernelPatch 的内核 Root 方案：支持类 Magisk 的 APM 模块和内核级 KPM 模块，只支持 ARM64 与 3.18–6.12 内核；SuperKey 权限高于 root，务必保管好。",
       "language": "Kotlin",
-      "stars": 8387,
+      "stars": 8388,
       "topics": [
         "android",
         "inline-hook",
@@ -1700,7 +1700,7 @@
       "icon": "files/recommend_icons/dsha.png",
       "summary": "免 Root、免 Termux 的 DeepSeek Harness 安卓启动器：APK 内置 Ubuntu 24.04、Node.js、pnpm 和 DSH，装完就能在手机上跑完整环境，支持 proot / proroot 与 Web UI；Android 11+、arm64。",
       "language": "Java",
-      "stars": 4015,
+      "stars": 4018,
       "topics": [
         "android",
         "coding-agent",
