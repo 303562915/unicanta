@@ -33,11 +33,19 @@ name: 🩺 Backend watchdog
 #   探测超时收紧到 15 秒（对「慢」更敏感），但真相是——它只能尽力而为。
 #   故障真的不能再发生，只能靠实例本身的 IO 基线（见 README/事故记录：Micro 档 500 IOPS）。
 
+# 2026-12-22：停用。
+# 聊天/身份/主要读写都已迁到 Cloudflare D1，Supabase 只剩备份与同步；看门狗每 10 分钟探库、
+# 慢盘时自动重启 Supabase 项目并发钉钉，只剩打扰和消耗。定时触发已删；手动 dispatch 默认不跑，
+# 只有显式传 enable=true 才会执行。GitHub 侧同时 disabled（gh workflow disable backend-watchdog.yml），
+# Worker cron 那一路也在 github-cron.js 里关掉了。
+
 on:
-  schedule:
-    # 每 20 分钟，避开整点（整点是 GitHub 负载最高的时候，最容易被丢）
-    - cron: '7,27,47 * * * *'
   workflow_dispatch:
+    inputs:
+      enable:
+        description: "确认运行看门狗（默认 false，直接跳过）"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -45,6 +53,7 @@ permissions:
 jobs:
   watchdog:
     name: 🩺 db health
+    if: inputs.enable == true
     runs-on: ubuntu-latest
     env:
       TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}

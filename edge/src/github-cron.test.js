@@ -14,28 +14,15 @@ describe("backend watchdog dispatch cron", () => {
     expect(await dispatchBackendWatchdog({}, fetchImpl)).toEqual({
       ok: false,
       skipped: true,
-      error: "token_missing",
+      error: "disabled",
     });
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
-  it("sends an authenticated workflow_dispatch request", async () => {
+  it("stays disabled even when the Worker secret is present", async () => {
     const fetchImpl = vi.fn(async () => new Response(null, { status: 204 }));
     const result = await dispatchBackendWatchdog({ GITHUB_DISPATCH_TOKEN: "fixture-token" }, fetchImpl);
-    expect(result).toEqual({ ok: true, status: 204 });
-    expect(fetchImpl).toHaveBeenCalledOnce();
-    const [url, init] = fetchImpl.mock.calls[0];
-    expect(url).toBe(
-      "https://api.github.com/repos/303562915/unicanta/actions/workflows/backend-watchdog.yml/dispatches",
-    );
-    expect(init.method).toBe("POST");
-    expect(init.headers.Authorization).toBe("Bearer fixture-token");
-    expect(JSON.parse(init.body)).toEqual({ ref: "master" });
-  });
-
-  it("reports non-204 responses without leaking the token", async () => {
-    const fetchImpl = vi.fn(async () => new Response("rate limited", { status: 403 }));
-    const result = await dispatchBackendWatchdog({ GITHUB_DISPATCH_TOKEN: "fixture-token" }, fetchImpl);
-    expect(result).toEqual({ ok: false, status: 403, error: "rate limited" });
+    expect(result).toEqual({ ok: false, skipped: true, error: "disabled" });
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 });
