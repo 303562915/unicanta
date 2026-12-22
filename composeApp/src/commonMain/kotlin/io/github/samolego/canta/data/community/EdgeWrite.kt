@@ -64,8 +64,12 @@ internal class EdgeWrite(
     private val base: String = baseUrl.trim().trimEnd('/')
 
     /** `POST` 一段 JSON 正文；2xx 答正文，其余（4xx / 5xx / 超时 / 网络错）一律答 null。 */
-    suspend fun postJson(path: String, body: String, token: String = ""): String? =
-        send(path, body, token, remove = false)
+    suspend fun postJson(
+        path: String,
+        body: String,
+        token: String = "",
+        timeoutMs: Long = EDGE_WRITE_TIMEOUT_MS,
+    ): String? = send(path, body, token, remove = false, timeoutMs = timeoutMs)
 
     /** 与 [postJson] 同样发送 POST，但保留业务响应状态；传输失败、超时、空地址仍为 null。 */
     suspend fun postJsonResponse(path: String, body: String, token: String = ""): EdgeWriteResponse? =
@@ -75,11 +79,17 @@ internal class EdgeWrite(
     suspend fun deleteJson(path: String, body: String, token: String = ""): String? =
         send(path, body, token, remove = true)
 
-    private suspend fun send(path: String, body: String, token: String, remove: Boolean): String? {
+    private suspend fun send(
+        path: String,
+        body: String,
+        token: String,
+        remove: Boolean,
+        timeoutMs: Long = EDGE_WRITE_TIMEOUT_MS,
+    ): String? {
         if (base.isEmpty()) return null
         val text = try {
             // 超时（TimeoutCancellationException）由 withTimeoutOrNull 自己收掉，这里拿到 null。
-            withTimeoutOrNull(EDGE_WRITE_TIMEOUT_MS) {
+            withTimeoutOrNull(timeoutMs) {
                 val response = if (remove) {
                     client.delete("$base$path") {
                         edgeHeaders(token)

@@ -208,6 +208,7 @@ import io.github.samolego.canta.ui.fl.FlGlyphIcon
 import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.util.IdentitySetup
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.decodeToImageBitmap
@@ -472,6 +473,8 @@ fun RecommendationsScreen(
     var voteRefreshing by remember { mutableStateOf(false) }
     var suggestError by remember { mutableStateOf<String?>(null) }
     var votingId by remember { mutableStateOf(0L) }
+    /** 请求未返回前只覆盖屏幕，不写进 ScreenCache；返回后由服务端结果替换。 */
+    var pendingVotes by remember(cacheKey) { mutableStateOf<Map<Long, SuggestedApp>>(emptyMap()) }
     var composerOpen by remember { mutableStateOf(false) }
     var submitting by remember { mutableStateOf(false) }
     var submitError by remember { mutableStateOf<String?>(null) }
@@ -503,6 +506,10 @@ fun RecommendationsScreen(
     }
 
     val loaded = catalog
+    // 未确认的投票只覆盖屏幕；`suggested` 和磁盘缓存始终保留服务端已确认的那一份。
+    val displayedSuggested = remember(suggested, pendingVotes) {
+        suggested.map { pendingVotes[it.id] ?: it }
+    }
     // 每拿到新的一屏就写回缓存：下次进来先画它，再在后台刷新。写的就是「屏幕上现在这一份」——
     // 队列那趟拉失败时 `suggested` 没被清空，所以一次断网不会把已经看到的队列从缓存里抹掉。
     LaunchedEffect(cacheKey, suggested) {
@@ -519,9 +526,9 @@ fun RecommendationsScreen(
         if (selectedTab == TAB_VOTE) onVoteQueueSeen(appliedQueueFingerprint(suggested, cacheOwner))
     }
     // 目录条目与已上榜的社区条目合并后按分类筛选；精选条目会进入上方横滑推荐栏。
-    val byCategory = remember(loaded, suggested) {
+    val byCategory = remember(loaded, displayedSuggested) {
         val shipped = loaded?.apps.orEmpty()
-        val pinned = suggested.filter { it.applied }.map { it.asPinned() }
+        val pinned = displayedSuggested.filter { it.applied }.map { it.asPinned() }
         // 同一条东西两边都有时只留一条（目录那条）：比较用 [recommendProjectKey]，
         // 大小写、`www.`、末尾斜杠、`.git` 的写法差异不算两条。
         (shipped + pinned)
@@ -624,17 +631,40 @@ fun RecommendationsScreen(
             if (repo == null) {
                 platform.showMessage(txtVoteOffline)
             } else {
+                // 先把这一票画到屏幕上：点赞 / 点踩要立刻变色；网络回来前不写缓存，失败就撤掉。
+                val optimistic = app.optimisticVote(agree)
+                pendingVotes = pendingVotes + (app.id to optimistic)
                 // Lifted out of the coroutine on purpose: two taps that arrive in the same frame
                 // both pass the check above, and the second one would then overwrite the marker
                 // the first is still using.
                 votingId = app.id
                 scope.launch {
-                    val fresh = repo.voteSuggestedApp(app.id, authorId.ifEmpty { author }, agree)
-                    votingId = 0L
-                    if (fresh == null) {
+                    try {
+                        val fresh = repo.voteSuggestedApp(app.id, authorId.ifEmpty { author }, agree)
+                        if (fresh == null) {
+                            platform.showMessage(txtVoteFailed.replace("%1\$s", repo.lastError ?: txtCheckNetwork))
+                        } else {
+                            suggested = suggested.map { current ->
+                                if (current.id == app.id) {
+                                    current.copy(
+                                        agrees = fresh.agrees,
+                                        disagrees = fresh.disagrees,
+                                        applied = fresh.applied,
+                                        mine = agree,
+                                        mineKnown = true,
+                                    )
+                                } else {
+                                    current
+                                }
+                            }
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Throwable) {
                         platform.showMessage(txtVoteFailed.replace("%1\$s", repo.lastError ?: txtCheckNetwork))
-                    } else {
-                        suggestReloads++
+                    } finally {
+                        votingId = 0L
+                        pendingVotes = pendingVotes - app.id
                     }
                 }
             }
@@ -773,9 +803,9 @@ fun RecommendationsScreen(
                 // 对一件定下来的事重投一次。上榜的那条在上面的推荐列表里（featured 组）出现。
                 // 目录里已经收了的项目同样不进来：那一条已经"在列表里了"，再投一次就是重复收录
                 // （FlClash 就是目录一条、社区又提一条）。同一项目在队列里也只留最早的那一条。
-                val queue = remember(suggested, loaded) {
+                val queue = remember(displayedSuggested, loaded) {
                     val listed = loaded?.apps.orEmpty().map { recommendProjectKey(it.url) }.toSet()
-                    suggested.filter { !it.applied }
+                    displayedSuggested.filter { !it.applied }
                         .filter { recommendProjectKey(it.url) !in listed }
                         .distinctBy { recommendProjectKey(it.url) }
                 }
@@ -808,7 +838,7 @@ fun RecommendationsScreen(
                                     onOpen = { openSuggestion(entry) },
                                 )
                             }
-                        } else if (suggested.isNotEmpty()) {
+                        } else if (displayedSuggested.isNotEmpty()) {
                             // 拉到了内容、但每一条都已经上榜：这不是"没人推荐"，说清楚去哪儿看。
                             item(key = "all-applied") {
                                 CommunityHint(text = stringResource(Res.string.rec_all_listed), inset = 16.dp)

@@ -69,6 +69,27 @@ data class SuggestedApp(
     /** Agreeing votes still missing; disagreeing votes never fill this minimum. */
     val missingVotes: Int get() = (needed - agrees).coerceAtLeast(0)
 
+    /**
+     * 点击投票后的即时状态：先把颜色和票数改掉，网络回来后再以服务端数字为准。
+     * 换边时会把旧方向那一票减掉，避免只加不减。
+     */
+    fun optimisticVote(agree: Boolean): SuggestedApp {
+        if (mine == agree) return this
+        var nextAgrees = agrees
+        var nextDisagrees = disagrees
+        when (mine) {
+            true -> nextAgrees = (nextAgrees - 1).coerceAtLeast(0)
+            false -> nextDisagrees = (nextDisagrees - 1).coerceAtLeast(0)
+            null -> Unit
+        }
+        if (agree) nextAgrees += 1 else nextDisagrees += 1
+        return copy(
+            agrees = nextAgrees,
+            disagrees = nextDisagrees,
+            mine = agree,
+        )
+    }
+
     /** The letter drawn in the icon tile, the same stand-in the shipped entries use. */
     val tileMark: String get() = name.trim().take(1).ifBlank { "?" }
 

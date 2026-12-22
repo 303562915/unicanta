@@ -378,6 +378,11 @@ private const val SNAPSHOT_TIMEOUT_MS = 15_000L
 /** 图床那一源单独用一个更短的超时：下一条源是 GitHub，没必要为一个国内直连地址等满 15 秒。 */
 private const val SNAPSHOT_BED_TIMEOUT_MS = 6_000L
 
+/** 推荐页是用户点击进入详情的热路径：CF 快照等 8 秒就够，失败后尽快用静态快照。 */
+private const val RECOMMEND_SNAPSHOT_TOTAL_BUDGET_MS = 8_000L
+private const val RECOMMEND_SNAPSHOT_BED_TIMEOUT_MS = 4_000L
+private const val RECOMMEND_SNAPSHOT_TIMEOUT_MS = 6_000L
+
 /**
  * 公开快照一次要多少行：Pages 那条投影的上限就是 100（要多了直接 400），所以取上限，
  * 剩下靠 `before` 游标由 [PublicSnapshotAdapter.refresh] 翻完。
@@ -1539,7 +1544,7 @@ class PlanRepository(
             } ?: false
         }.getOrDefault(false)
 
-    private suspend fun call(name: String, body: String): Call {
+    private suspend fun call(name: String, body: String, timeoutMs: Long = RPC_TIMEOUT_MS): Call {
         // 取消要原样抛出去，**不能**记成"没答上"。
         //
         // 这里以前是 `runCatching { withTimeoutOrNull(...) }`：页面切走、或者身份从空变成真值时
@@ -1548,7 +1553,7 @@ class PlanRepository(
         // 答案写一句「机场列表没拉到，检查一下网络或代理（下拉再试）」，下一趟请求成功了才换成
         // 列表——这就是「先显示没拉到 / 没有符合条件，再显示」的真正来源：那一次失败是自己取消的。
         val answered = try {
-            withTimeoutOrNull(RPC_TIMEOUT_MS) {
+            withTimeoutOrNull(timeoutMs) {
                 val response = client.post(baseUrl + name) {
                     header("apikey", apiKey)
                     header(HttpHeaders.ContentType, ContentType.Application.Json.toString())
@@ -1577,13 +1582,18 @@ class PlanRepository(
 
     private suspend fun callWithRetry(name: String, body: String): Call = backendCallWithRetry(name, body)
 
-    private suspend fun backendCallWithRetry(name: String, body: String): Call {
+    private suspend fun backendCallWithRetry(
+        name: String,
+        body: String,
+        timeoutMs: Long = RPC_TIMEOUT_MS,
+        retry: Boolean = true,
+    ): Call {
         // 手机到 supa 那一跳最容易断（换基站、切 WiFi、后台被限速）：一次 Unreachable 不该
         // 让整页变成"机场列表没拉到"，隔 700ms 再试一次，第二次仍不通才算真的没通。
-        val first = call(name, body)
-        if (first !is Call.Unreachable) return first
+        val first = call(name, body, timeoutMs)
+        if (!retry || first !is Call.Unreachable) return first
         delay(700)
-        return call(name, body)
+        return call(name, body, timeoutMs)
     }
 
     /** 把 [rpc] / 结果型读方法那三个分支的共享状态更新收在一处，语义保持逐字不变。 */
@@ -1609,6 +1619,13 @@ class PlanRepository(
 
     private suspend fun rpc(name: String, body: String): String? {
         val result = backendCallWithRetry(name, body)
+        recordCall(result)
+        return (result as? Call.Ok)?.text
+    }
+
+    /** 推荐读写的 Supabase 兜底只给一小段时间：它多半已是 402，别让用户等满 30 秒还重试一次。 */
+    private suspend fun rpcShort(name: String, body: String, timeoutMs: Long = 8_000L): String? {
+        val result = backendCallWithRetry(name, body, timeoutMs = timeoutMs, retry = false)
         recordCall(result)
         return (result as? Call.Ok)?.text
     }
@@ -4856,6 +4873,7 @@ class PlanRepository(
             combine = { older, newer -> mergeById(older, newer) { it.id.toString() } },
             token = { callerToken() },
             viewer = { viewerKey() },
+            totalBudgetMs = RECOMMEND_SNAPSHOT_TOTAL_BUDGET_MS,
         )
     }
 
@@ -4958,18 +4976,15 @@ class PlanRepository(
         }
         val snapshot = offlineSuggestions()
         val body = buildJsonObject { put("p_voter", viewer) }.toString()
-        val text = rpc("recommend_suggestions", body)
+        // 快照不带查看者专属的 mine；Supabase 还活着时最多等 4 秒补一次，
+        // 超时就先用快照 + 本机投票记录，别把 30 秒 × 重试都压到详情页首屏上。
+        val text = rpcShort("recommend_suggestions", body, timeoutMs = 4_000L)
         val live = text?.let { answered ->
             runCatching {
                 json.parseToJsonElement(answered).jsonArray.map(::parseSuggestedApp)
             }.getOrNull()
         }
-
-        // 后端答了就以它为准：它同时带着内容与 mine，是完整答案——**不**叠本机记录，
-        // 别拿本机的旧记忆去盖服务端此刻现算的结果。
         if (live != null) return rememberSuggestedApps(live)
-        // 后端没答：用快照的内容，`mine` 由本机记录补（补不到就是 null，按钮不点亮），
-        // 条目与票数照旧在。
         return rememberSuggestedApps(snapshot?.let { overlayMyRecommendVotes(viewer, it) })
     }
 
@@ -4996,9 +5011,9 @@ class PlanRepository(
                 return@withLock bundledSuggestions()
             }
             val sources = listOf(
-                Triple(suggestionBedUrl, SNAPSHOT_BED_TIMEOUT_MS, "图床"),
-                Triple(suggestionMirrorUrl, SNAPSHOT_TIMEOUT_MS, "Pages"),
-                Triple(suggestionUrl, SNAPSHOT_TIMEOUT_MS, "GitHub raw"),
+                Triple(suggestionBedUrl, RECOMMEND_SNAPSHOT_BED_TIMEOUT_MS, "图床"),
+                Triple(suggestionMirrorUrl, RECOMMEND_SNAPSHOT_TIMEOUT_MS, "Pages"),
+                Triple(suggestionUrl, RECOMMEND_SNAPSHOT_TIMEOUT_MS, "GitHub raw"),
             )
             // 失败原因会拼进最后那条 WARNING（见 LogUtils.ROUTE_TAG）。
             val failures = mutableListOf<String>()
@@ -5091,11 +5106,11 @@ class PlanRepository(
         // 先试边缘（`POST /api/v1/recommendations`，回 `{id}`）：Supabase 那条整体 402。
         // 项目地址不是 GitHub 时会 400 + `{error,message}`，那种也算「边缘没给」→ 落回下面那一行。
         val edgeText = if (EDGE_WRITE_ENABLED) {
-            edgeWrite.postJson("/api/v1/recommendations", payload, proof)
+            edgeWrite.postJson("/api/v1/recommendations", payload, proof, timeoutMs = 6_000L)
         } else {
             null
         }
-        val text = edgeText ?: rpc("recommend_suggestion_add", payload) ?: return null
+        val text = edgeText ?: rpcShort("recommend_suggestion_add", payload) ?: return null
         val id = runCatching {
             json.parseToJsonElement(text).jsonObject["id"]?.jsonPrimitive?.longOrNull
         }.getOrNull()
@@ -5125,8 +5140,12 @@ class PlanRepository(
                 put("p_id", id)
                 put("p_agree", agree)
             }.toString()
-            val edgeVote = edgeWrite.postJson("/api/v1/recommendations/vote", edgePayload, proof)
-                ?.let(::parseSuggestedAppVote)
+            val edgeVote = edgeWrite.postJson(
+                "/api/v1/recommendations/vote",
+                edgePayload,
+                proof,
+                timeoutMs = 6_000L,
+            )?.let(::parseSuggestedAppVote)
             if (edgeVote != null) {
                 invalidateRecommendationSnapshot()
                 // 边缘成功也记本机一笔：旧边缘/离线回退时仍能靠本机记录点亮这一票。
@@ -5140,7 +5159,7 @@ class PlanRepository(
             put("p_agree", agree)
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        val text = rpc("recommend_suggestion_vote", payload) ?: return null
+        val text = rpcShort("recommend_suggestion_vote", payload) ?: return null
         // 票数 / applied 变了：作废本机投影缓存，下一次读重新问 D1。
         invalidateRecommendationSnapshot()
         val answer = parseSuggestedAppVote(text) ?: return null

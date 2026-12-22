@@ -80,6 +80,23 @@ class SuggestedAppTest {
     }
 
     @Test
+    fun optimisticVoteChangesSelectionAndCountsImmediately() {
+        val fresh = SuggestedApp(agrees = 2, disagrees = 1)
+        val up = fresh.optimisticVote(true)
+        assertEquals(3, up.agrees)
+        assertEquals(1, up.disagrees)
+        assertEquals(true, up.mine)
+        assertFalse(up.mineKnown)
+
+        val switched = up.optimisticVote(false)
+        assertEquals(2, switched.agrees)
+        assertEquals(2, switched.disagrees)
+        assertEquals(false, switched.mine)
+
+        assertEquals(up, up.optimisticVote(true))
+    }
+
+    @Test
     fun noVotesMeansNoShare() {
         val fresh = SuggestedApp()
         assertEquals(0, fresh.votes)

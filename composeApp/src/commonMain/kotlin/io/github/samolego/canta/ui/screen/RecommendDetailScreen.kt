@@ -568,19 +568,8 @@ fun RecommendDetailScreen(
                         loadError = repo.lastError ?: txtErrRec
                         null
                     } else {
-                        var hit = fresh.firstOrNull { it.id == id }?.let(::detailOf)
-                        // 社区条目（如 unicanta）不在打包目录里，没有预抓好的 README：现场按仓库地址
-                        // 抓一份（先走 gh-proxy），抓到就按 Markdown 渲染；抓不到照旧不画 README 那一格。
-                        val baseHit = hit
-                        if (baseHit != null && baseHit.readmeMarkdown.isEmpty() &&
-                            githubProjectUrl(baseHit.url) != null
-                        ) {
-                            repo.githubReadme(baseHit.url)?.let { raw ->
-                                hit = baseHit.copy(
-                                    readmeMarkdown = normalizeReadmeMarkdown(raw, baseHit.url),
-                                )
-                            }
-                        }
+                        val hit = fresh.firstOrNull { it.id == id }?.let(::detailOf)
+                        // 社区条目的完整 README 交给页面里的后台 effect 去抓；不要在这里挡住详情页首屏。
                         // `suggestedApps` 有离线快照兜底：网络没通时它照样给一份列表。所以"列表里
                         // 没有这一条"并不等于"这一条被下掉了"——先看那一趟是不是失败过，是就说网络/
                         // 代理，别让人以为条目被删了，更别让人以为是自己看错了。
@@ -735,30 +724,62 @@ fun RecommendDetailScreen(
         }
     }
 
-    /** 认同 / 不认同：走调用方接的那个后端调用，回来只改这一条自己的票数。 */
+    /** 认同 / 不认同：点击先变色，网络回来再用服务端数字校准。 */
     val voted: (Boolean) -> Unit = voted@{ agree ->
         val suggestion = entry?.suggestion
         // 目录条目不在投票里，按钮也不会画出来；这里再挡一次只是为了让类型收窄。
         if (suggestion == null) return@voted
         val vote = onVoteSuggestion
         if (vote == null || voting) return@voted
+        val optimistic = suggestion.optimisticVote(agree)
+        entry = entry?.copy(suggestion = optimistic)
+        val restore = {
+            entry = entry?.let { current ->
+                val shown = current.suggestion
+                if (shown != null && shown.id == optimistic.id &&
+                    shown.mine == optimistic.mine &&
+                    shown.agrees == optimistic.agrees &&
+                    shown.disagrees == optimistic.disagrees
+                ) {
+                    current.copy(suggestion = suggestion)
+                } else {
+                    current
+                }
+            }
+        }
         voting = true
         scope.launch {
-            val fresh = vote(suggestion.id, agree)
-            voting = false
-            if (fresh == null) {
+            try {
+                val fresh = vote(suggestion.id, agree)
+                if (fresh == null) {
+                    restore()
+                    platform.showMessage(txtVoteFailed.replace("%1\$s", repository?.lastError ?: txtSendFailedHint))
+                } else {
+                    entry = entry?.let { current ->
+                        val shown = current.suggestion
+                        if (shown != null && shown.id == optimistic.id) {
+                            current.copy(
+                                suggestion = optimistic.copy(
+                                    agrees = fresh.agrees,
+                                    disagrees = fresh.disagrees,
+                                    applied = fresh.applied,
+                                    mine = agree,
+                                    mineKnown = true,
+                                ),
+                            )
+                        } else {
+                            current
+                        }
+                    }
+                }
+            } catch (e: CancellationException) {
+                restore()
+                throw e
+            } catch (_: Throwable) {
+                restore()
                 platform.showMessage(txtVoteFailed.replace("%1\$s", repository?.lastError ?: txtSendFailedHint))
-            } else {
-                // 票数、够不够上榜、"我投过什么"一起换掉：`voteStateOf` 是从这条数据算出来的，
-                // 所以只要换掉它，"还差几票"那半句会跟着更新，不必另算一遍。
-                entry = entry?.copy(
-                    suggestion = suggestion.copy(
-                        agrees = fresh.agrees,
-                        disagrees = fresh.disagrees,
-                        applied = fresh.applied,
-                        mine = agree,
-                    ),
-                )
+            } finally {
+                voting = false
             }
         }
     }
