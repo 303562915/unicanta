@@ -81,6 +81,11 @@ data class RecommendedApp(
      * 由 `tools/enrich-recommend-readmes.py` 从 GitHub README 生成，经 D1 目录下发。
      */
     val readmeSummary: String = "",
+    /**
+     * README 原文（清掉了徽章 / 图片 / HTML，截断到几千字的 Markdown），项目介绍那一格用
+     * `MiniMarkdown` 渲染；空串 = 没有。
+     */
+    val readmeMarkdown: String = "",
     /** 仓库主页（GitHub 仓库设置里的 homepage）；空串 = 没有。 */
     val homepage: String = "",
     /** 主要开发语言（GitHub 识别）；空串 = 未知。 */

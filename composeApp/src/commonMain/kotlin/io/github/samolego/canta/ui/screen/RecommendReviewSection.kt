@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -28,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import io.github.samolego.canta.data.community.CommentThread
 import io.github.samolego.canta.data.recommend.GithubRelease
 import io.github.samolego.canta.ui.component.CommentStarRow
+import io.github.samolego.canta.ui.component.MiniMarkdown
 import io.github.samolego.canta.ui.component.shortStamp
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.recommend_apk_versions_history
@@ -335,7 +337,7 @@ internal fun AppInfoSection(lines: List<InfoLine>) {
  * 没有 README 的条目（社区条目 / 抓取失败）不画这张卡，见调用点。
  */
 @Composable
-internal fun AppInfoTextCard(title: String, body: String) {
+internal fun AppInfoTextCard(title: String, body: String, markdown: Boolean = false) {
     val scheme = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -351,12 +353,21 @@ internal fun AppInfoTextCard(title: String, body: String) {
                 fontSize = 11.sp,
                 color = scheme.onSurfaceVariant,
             )
-            Text(
-                text = body,
-                fontSize = 12.sp,
-                lineHeight = 18.sp,
-                color = scheme.onSurface,
-            )
+            if (markdown) {
+                // README 原文按 Markdown 渲染（标题 / 粗体 / 链接 / 列表 / 代码块 / 表格）。
+                MiniMarkdown(
+                    text = body,
+                    baseStyle = TextStyle(fontSize = 12.sp, lineHeight = 18.sp),
+                    color = scheme.onSurface,
+                )
+            } else {
+                Text(
+                    text = body,
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp,
+                    color = scheme.onSurface,
+                )
+            }
         }
     }
 }

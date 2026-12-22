@@ -28,8 +28,6 @@ import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.AlertDialog
 import io.github.samolego.canta.ui.component.GlassDropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -334,6 +332,8 @@ private data class DetailEntry(
     val suggestion: SuggestedApp? = null,
     /** README 摘出来的项目介绍；空串 = 没有（社区条目、未抓到的条目都是空）。 */
     val readmeSummary: String = "",
+    /** README 原文（Markdown，清掉徽章 / 图片后截断）；空串 = 没有。 */
+    val readmeMarkdown: String = "",
     /** 仓库主页；空串 = 没有。 */
     val homepage: String = "",
     /** 主要开发语言；空串 = 未知。 */
@@ -363,6 +363,7 @@ private fun detailOf(app: RecommendedApp): DetailEntry = DetailEntry(
     // 闭源的条目不谈下载 / 更新（见 [DetailEntry.openSource]）。
     openSource = app.openSource,
     readmeSummary = app.readmeSummary,
+    readmeMarkdown = app.readmeMarkdown,
     homepage = app.homepage,
     language = app.language,
     stars = app.stars,
@@ -819,16 +820,27 @@ fun RecommendDetailScreen(
                 title = entry?.name.orEmpty().ifBlank { stringResource(Res.string.recommend_detail_title) },
                 onNavigateBack = onNavigateBack,
                 actions = {
-                    // 关注：放在右上角分享 / 打开浏览器两个图标的左边（用户要求）。
+                    // 关注：右上角、分享 / 打开浏览器两个图标的左边（用户要求）。用文字按钮
+                    // （「关注」/「已关注」）而不是一颗星星——单看星星有的人不懂这是关注。
                     val current = entry
                     if (current != null) {
                         val followed = current.url in followedApps
-                        IconButton(onClick = toggleFollow) {
-                            Icon(
-                                imageVector = if (followed) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                                contentDescription = stringResource(
+                        TextButton(
+                            onClick = toggleFollow,
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                            modifier = Modifier.align(Alignment.CenterVertically),
+                        ) {
+                            Text(
+                                text = stringResource(
                                     if (followed) Res.string.share_following else Res.string.share_follow,
                                 ),
+                                fontSize = 13.sp,
+                                fontWeight = if (followed) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (followed) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
                             )
                         }
                     }
@@ -1444,9 +1456,10 @@ fun RecommendDetailScreen(
                                     add(DetailTab.LOGS)
                                     add(DetailTab.COMMENTS)
                                     // 有 README 摘要或仓库元信息（语言 / Star / 主页 / 标签 / 最近更新）才画这一格。
-                                    if (loaded.readmeSummary.isNotBlank() || loaded.homepage.isNotBlank() ||
-                                        loaded.language.isNotBlank() || loaded.stars != null ||
-                                        loaded.repoUpdatedAt.isNotBlank() || loaded.topics.isNotEmpty()
+                                    if (loaded.readmeMarkdown.isNotBlank() || loaded.readmeSummary.isNotBlank() ||
+                                        loaded.homepage.isNotBlank() || loaded.language.isNotBlank() ||
+                                        loaded.stars != null || loaded.repoUpdatedAt.isNotBlank() ||
+                                        loaded.topics.isNotEmpty()
                                     ) {
                                         add(DetailTab.README)
                                     }
@@ -1667,10 +1680,13 @@ fun RecommendDetailScreen(
                         if (tab == DetailTab.README) {
                             item(key = "readme") {
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    if (loaded.readmeSummary.isNotBlank()) {
+                                    val readmeText = loaded.readmeMarkdown.ifBlank { loaded.readmeSummary }
+                                    if (readmeText.isNotBlank()) {
                                         AppInfoTextCard(
                                             title = stringResource(Res.string.rd_info_readme),
-                                            body = loaded.readmeSummary,
+                                            body = readmeText,
+                                            // 有 README 原文就按 Markdown 渲染；只有旧摘录时还是纯文本。
+                                            markdown = loaded.readmeMarkdown.isNotBlank(),
                                         )
                                     }
                                     if (loaded.homepage.isNotBlank() || loaded.language.isNotBlank() ||
@@ -1964,10 +1980,11 @@ private fun RecommendHero(
                     }
                 }
             }
-            // 当前排名：跟图标同一行的最右边（用户要求：在图标右边、整行的最右侧）。
+            // 当前排名：跟图标同一行的最右边，垂直居中（用户要求：不偏上也不偏下）。
             if (rank != null) {
                 Spacer(modifier = Modifier.width(6.dp))
                 Surface(
+                    modifier = Modifier.align(Alignment.CenterVertically),
                     shape = RoundedCornerShape(8.dp),
                     color = scheme.primaryContainer,
                 ) {

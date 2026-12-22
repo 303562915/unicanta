@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="rd_info_readme">About this project</string>
+    <string name="rd_info_readme">README</string>
     <string name="rd_info_homepage">Homepage</string>
     <string name="rd_info_language">Language</string>
     <string name="rd_info_stars">GitHub stars</string>

@@ -4,6 +4,7 @@
 每条开源/托管在 GitHub 的推荐条目补上这些字段（客户端 `RecommendedApp` 同名字段，缺省全部可选）：
 
   * `readmeSummary`  README 里抽出来的纯文本介绍（开头几段 + 功能要点，≤ 700 字）
+  * `readmeMarkdown` README 原文（去徽章 / 图片 / HTML，截断到 ≤ 4000 字），客户端用 MiniMarkdown 渲染
   * `homepage`       仓库主页（GitHub 仓库设置里的 homepage；与仓库地址相同则省略）
   * `language`       GitHub 识别的主要开发语言
   * `stars`          GitHub Star 数
@@ -46,6 +47,7 @@ GITHUB_API = "https://api.github.com"
 GITHUB_RAW = "https://raw.githubusercontent.com"
 UA = "unicanta-recommend-readme/1.0"
 README_MAX = 700
+README_MD_MAX = 4000
 
 GITHUB_URL = re.compile(r"^https?://(?:www\.)?github\.com/([^/?#]+)/([^/?#]+)", re.I)
 FEATURE_HEADING = re.compile(
@@ -258,6 +260,43 @@ def parse_readme(markdown: str) -> str:
     return out
 
 
+def clean_readme_markdown(markdown: str, limit: int = README_MD_MAX) -> str:
+    """README 原文 → 客户端能直接渲染的 Markdown：去徽章、图片、HTML，压掉多余空行，按上限截断。"""
+    if not markdown:
+        return ""
+    md = markdown.replace("\r\n", "\n").replace("\r", "\n")
+    md = re.sub(r"^---\n.*?\n---\n", "", md, flags=re.S)
+    md = re.sub(r"<!--.*?-->", "\n", md, flags=re.S)
+    md = re.sub(r"<picture[^>]*>.*?</picture>", "\n", md, flags=re.S | re.I)
+    md = re.sub(r"<img[^>]*>", "", md, flags=re.I)
+    md = re.sub(r"<br\s*/?>", "\n", md, flags=re.I)
+    md = re.sub(
+        r"</?(div|p|details|summary|center|table|tr|td|th|a|span|kbd|sub|sup|b|strong|i|em|code|pre)[^>]*>",
+        "",
+        md,
+        flags=re.I,
+    )
+    lines = []
+    for raw in md.split("\n"):
+        line = raw.rstrip()
+        low = line.lower()
+        # 徽章 / 纯图片行：对介绍没有信息量，渲染出来也是一堆断图。
+        if "shields.io" in low or "badgen.net" in low or "codecov.io" in low:
+            continue
+        if re.fullmatch(r"\s*(?:\[?!\[[^\]]*\]\([^)]*\)(?:\]\([^)]*\))?\s*)+", line):
+            continue
+        lines.append(line)
+    md = "\n".join(lines)
+    md = re.sub(r"\n{3,}", "\n\n", md).strip()
+    if len(md) > limit:
+        cut = md[:limit]
+        idx = cut.rfind("\n\n")
+        if idx > limit * 0.6:
+            cut = cut[:idx]
+        md = cut.rstrip() + "\n\n…"
+    return md
+
+
 class Fetcher:
     def __init__(self, mirror: str, direct: bool, token: str, send_token: bool, timeout: float):
         self.mirror = (mirror or "").rstrip("/") + "/" if mirror else ""
@@ -360,6 +399,7 @@ def enrich_one(app: dict, fetcher: Fetcher):
     readme = fetcher.readme(owner, name, branch)
     summary = parse_readme(readme)
     fields = {"readmeSummary": summary}
+    fields["readmeMarkdown"] = clean_readme_markdown(readme)
     homepage = (meta.get("homepage") or "").strip()
     if homepage.startswith("http://") or homepage.startswith("https://"):
         if homepage.rstrip("/").lower() != f"https://github.com/{owner}/{name}".lower():
@@ -440,10 +480,11 @@ def main() -> int:
             continue
         # 本轮没解析出介绍（README 只有安装/构建说明之类）：把上一轮留下的介绍清掉，
         # 别让旧摘要继续挂在条目上。
-        if fields.get("readmeSummary") == "":
-            if app.pop("readmeSummary", None) is not None:
-                changed += 1
-            fields.pop("readmeSummary", None)
+        for readme_key in ("readmeSummary", "readmeMarkdown"):
+            if fields.get(readme_key) == "":
+                if app.pop(readme_key, None) is not None:
+                    changed += 1
+                fields.pop(readme_key, None)
         before = {k: app.get(k) for k in fields}
         if before != fields:
             changed += 1
