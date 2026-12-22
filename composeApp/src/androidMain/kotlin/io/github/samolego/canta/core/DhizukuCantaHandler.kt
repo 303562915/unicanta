@@ -163,7 +163,7 @@ class DhizukuCantaHandler(
     /** The tools page needs a shell; a device owner is not one. The page hides itself on this flag. */
     override val supportsTweakCommands: Boolean get() = false
 
-    override suspend fun runTweakCommand(script: String): TweakRun =
+    override suspend fun runTweakCommand(script: String, timeoutMs: Long?): TweakRun =
         TweakRun(ok = false, failure = TweakFailure.Unsupported)
 
     /** Raises Dhizuku's approval screen, which is where the grant is given. */

@@ -4,6 +4,8 @@ import android.content.Context
 import io.github.samolego.canta.core.Occupancy
 import io.github.samolego.canta.core.OccupancyProbe
 import io.github.samolego.canta.core.PrivilegeKind
+import io.github.samolego.canta.core.TweakFailure
+import io.github.samolego.canta.core.TweakRun
 import io.github.samolego.canta.core.adb.AdbCantaHandler
 import io.github.samolego.canta.util.LogUtils
 import kotlinx.coroutines.sync.Mutex
@@ -117,6 +119,15 @@ class RootCantaHandler(
         // setup attempt: a list that came back without it would read as "no apps".
         if (!prepare()) return emptyList()
         return super.loadApps()
+    }
+
+    /**
+     * The tool page may be opened before the app list has prepared root. Run the same one-time
+     * setup here so the user gets the root prompt instead of a misleading "no privilege" answer.
+     */
+    override suspend fun runTweakCommand(script: String, timeoutMs: Long?): TweakRun {
+        if (!prepare()) return TweakRun(ok = false, failure = TweakFailure.NoPrivilege)
+        return super.runTweakCommand(script, timeoutMs)
     }
 
     override suspend fun requestAuthorization() {

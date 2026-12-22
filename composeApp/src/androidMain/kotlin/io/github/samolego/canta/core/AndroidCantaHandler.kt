@@ -354,7 +354,8 @@ class AndroidCantaHandler(
 
     override val supportsTweakCommands: Boolean get() = true
 
-    override suspend fun runTweakCommand(script: String): TweakRun = shell.run(script)
+    override suspend fun runTweakCommand(script: String, timeoutMs: Long?): TweakRun =
+        shell.run(script, timeoutMs ?: 30_000L)
 
     override suspend fun requestAuthorization() {
         val deferred = CompletableDeferred<Boolean>()

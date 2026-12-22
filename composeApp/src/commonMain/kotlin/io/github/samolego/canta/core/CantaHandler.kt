@@ -291,10 +291,11 @@ interface CantaHandler {
 
     /**
      * Runs [script] with `sh -c` as the privileged user (shell, or root when Shizuku/Sui runs as
-     * root) and returns what it printed. Only the tools page calls it, with the fixed scripts
-     * shipped in `rom_tweaks.json`; nothing typed by the user ever reaches it.
+     * root) and returns what it printed. Only the tools pages call it, with fixed scripts shipped
+     * in `rom_tweaks.json` or the partition backup module; nothing typed by the user ever reaches it.
+     * [timeoutMs] is an optional per-command ceiling; null keeps the route's default.
      */
-    suspend fun runTweakCommand(script: String): TweakRun =
+    suspend fun runTweakCommand(script: String, timeoutMs: Long? = null): TweakRun =
         TweakRun(ok = false, failure = TweakFailure.Unsupported)
 
     /**

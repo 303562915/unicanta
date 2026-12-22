@@ -304,7 +304,8 @@ class PrivilegeChain(
 
     override val supportsTweakCommands: Boolean get() = active.supportsTweakCommands
 
-    override suspend fun runTweakCommand(script: String): TweakRun = picked().runTweakCommand(script)
+    override suspend fun runTweakCommand(script: String, timeoutMs: Long?): TweakRun =
+        picked().runTweakCommand(script, timeoutMs)
 
     override suspend fun bootId(): String? = picked().bootId()
 

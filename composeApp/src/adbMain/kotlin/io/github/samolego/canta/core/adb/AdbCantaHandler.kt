@@ -130,12 +130,13 @@ abstract class AdbCantaHandler(private val transport: AdbTransport) : CantaHandl
     /** The device shell is already at hand, so the tools page's scripts can run there too. */
     override val supportsTweakCommands: Boolean get() = true
 
-    override suspend fun runTweakCommand(script: String): TweakRun {
+    override suspend fun runTweakCommand(script: String, timeoutMs: Long?): TweakRun {
         if (!isConnected) return TweakRun(ok = false, failure = TweakFailure.NoPrivilege)
         return try {
             // The transports hand the string to the device shell, which runs it with `sh -c`, so
-            // a multi-line script needs no extra quoting here.
-            val result = transport.shell(script)
+            // a multi-line script needs no extra quoting here. The ADB path is unbounded today;
+            // timeoutMs is accepted here so all routes share one handler contract.
+            val result = transport.shell(script, timeoutMs)
             TweakRun(
                 ok = result.exitCode == 0,
                 output = listOf(result.stdout, result.stderr)

@@ -74,6 +74,8 @@ sealed class Screen(val route: String) {
     data object Tweaks : Screen("tweaks")
     /** SIM 国家码与运营商覆盖页，由工具页入口打开。 */
     data object SimCountry : Screen("sim-country")
+    /** 整机分区（字库）备份：root 下读取 by-name，备份到公共存储并生成恢复脚本。 */
+    data object PartitionBackup : Screen("partition-backup")
 
     /**
      * 音频白名单：HyperOS / MIUI 按应用切低频、压音量的那一套。

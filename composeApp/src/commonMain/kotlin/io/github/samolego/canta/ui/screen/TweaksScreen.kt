@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.SimCard
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -58,6 +59,7 @@ import io.github.samolego.canta.core.TweakRun
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.cancel
 import io.github.samolego.canta.generated.resources.got_it
+import io.github.samolego.canta.generated.resources.partition_backup_entry
 import io.github.samolego.canta.generated.resources.tweaks_copied
 import io.github.samolego.canta.generated.resources.sim_entry
 import io.github.samolego.canta.generated.resources.tweaks_copy_command
@@ -147,6 +149,7 @@ fun TweaksScreen(
     onOpenAudioScene: () -> Unit,
     onOpenAudioLowPower: () -> Unit,
     onOpenSimCountry: () -> Unit,
+    onOpenPartitionBackup: () -> Unit,
 ) {
     var profile by remember { mutableStateOf<DeviceProfile?>(null) }
     var tweaks by remember { mutableStateOf<RomTweaks?>(null) }
@@ -239,7 +242,14 @@ fun TweaksScreen(
     ) { padding ->
         LazyColumn(modifier = Modifier.fillMaxSize().padding(padding), state = tweakListState) {
             // 一个厂商一个折叠分组：标题带项数，点开才铺出条目，默认全部收起。
-            // SIM 运营商配置入口与厂商工具分组并列展示。
+            // 备份字库与 SIM 运营商配置入口并列展示，所有机型通用。
+            item(key = "partition-backup") {
+                ToolRow(
+                    icon = Icons.Default.Storage,
+                    title = stringResource(Res.string.partition_backup_entry),
+                    onClick = onOpenPartitionBackup,
+                )
+            }
             item(key = "sim-country") {
                 ToolRow(
                     icon = Icons.Default.SimCard,

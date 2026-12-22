@@ -22,6 +22,9 @@ import java.io.BufferedReader
 import java.io.BufferedWriter
 import java.util.concurrent.atomic.AtomicBoolean
 
+/** Long enough for a slow `pm install`; a prompt nobody answers is cut by the caller. */
+const val ROOT_SHELL_DEFAULT_TIMEOUT_MILLIS = 90_000L
+
 /**
  * One long-lived `su` shell, shared by everything in this process that needs root.
  *
@@ -51,9 +54,7 @@ class RootShellSession {
     private companion object {
         const val TAG = "RootShellSession"
 
-        /** Long enough for a slow `pm install`; a prompt nobody answers is cut by the caller. */
-        const val DEFAULT_TIMEOUT_MILLIS = 90_000L
-
+        const val DEFAULT_TIMEOUT_MILLIS = ROOT_SHELL_DEFAULT_TIMEOUT_MILLIS
         /** Prefix of the line that closes a command's output; the id makes it unique per command. */
         const val MARKER = "__CANTA_ROOT_DONE__"
 

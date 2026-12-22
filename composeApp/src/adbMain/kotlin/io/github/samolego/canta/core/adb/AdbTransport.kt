@@ -24,6 +24,12 @@ interface AdbTransport {
     suspend fun shell(command: String): ShellResult
 
     /**
+     * Runs [command], optional shell timeout. Transports that cannot enforce a timeout may keep
+     * waiting; this lets a handler ask for a longer-lived command without changing wire protocol.
+     */
+    suspend fun shell(command: String, timeoutMs: Long?): ShellResult = shell(command)
+
+    /**
      * Runs [command] and emits its stdout line by line as the device produces
      * it. The flow fails with [ShellCommandException] on a non-zero exit code.
      */
