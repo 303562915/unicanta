@@ -357,6 +357,7 @@ internal fun AppInfoTextCard(title: String, body: String) {
                 text = body,
                 baseStyle = TextStyle(fontSize = 12.sp, lineHeight = 18.sp),
                 color = scheme.onSurface,
+                documentImages = true,
             )
         }
     }

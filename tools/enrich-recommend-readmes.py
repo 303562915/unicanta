@@ -106,7 +106,8 @@ def _abs_asset_url(src: str, owner: str, repo: str, branch: str, mirror: str) ->
     if re.match(r"^https?://", s, re.I):
         if mirror and s.startswith(mirror):
             return s
-        if "raw.githubusercontent.com" in s and mirror:
+        host = (urlparse(s).hostname or "").lower()
+        if mirror and host == "raw.githubusercontent.com":
             return mirror + s
         return s
     if not owner or not repo:
@@ -132,6 +133,10 @@ def _raster_url(src: str, owner: str, repo: str, branch: str, mirror: str) -> st
     url = _abs_asset_url(src, owner, repo, branch, mirror)
     if not url:
         return ""
+    # CodeFactor 的官方徽章只有 SVG；Shields 提供同数据源的 PNG 徽章。
+    codefactor = re.match(r"^https?://(?:www\.)?codefactor\.io/repository/github/([^/]+)/([^/?#]+)/badge(?:\?.*)?$", url, re.I)
+    if codefactor:
+        return f"https://img.shields.io/codefactor/grade/github/{codefactor.group(1)}/{codefactor.group(2)}.png"
     host = urlparse(url).netloc.lower()
     if host == "img.shields.io" or host.endswith(".img.shields.io"):
         base, sep, query = url.partition("?")

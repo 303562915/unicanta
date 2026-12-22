@@ -7,6 +7,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -29,6 +31,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -78,6 +82,9 @@ import androidx.compose.foundation.text.appendInlineContent
 
 /** Marker used only while rebuilding an AnnotatedString with inline sticker content. */
 private const val MarkdownEmotionMarker = '\uE000'
+
+// Only README opts into document images; nested quotes inherit the same layout.
+private val LocalMarkdownDocumentImages = staticCompositionLocalOf { false }
 
 private data class MarkdownEmotionized(
     val text: String,
@@ -255,16 +262,19 @@ fun MiniMarkdown(
     color: Color = MaterialTheme.colorScheme.onSurface,
     /** 正文里的 `#N` 楼层引用被点击时回调；null = 不做成可点的（保持现状）。 */
     onFloorRef: ((Int) -> Unit)? = null,
+    /** README: natural-size badges and uncropped images instead of a square photo gallery. */
+    documentImages: Boolean = false,
 ) {
-    MiniMarkdownContent(
-        text = text,
-        modifier = modifier,
-        baseStyle = baseStyle,
-        color = color,
-        onFloorRef = onFloorRef,
-        // 正文本身在最外层：它是"第 1 层"，里面出现的引用块是第 2 层，见 [QuoteCardMaxDepth]。
-        quoteDepth = 0,
-    )
+    CompositionLocalProvider(LocalMarkdownDocumentImages provides documentImages) {
+        MiniMarkdownContent(
+            text = text,
+            modifier = modifier,
+            baseStyle = baseStyle,
+            color = color,
+            onFloorRef = onFloorRef,
+            quoteDepth = 0,
+        )
+    }
 }
 
 /**
@@ -336,7 +346,19 @@ private fun MiniMarkdownContent(
                 // 与 [blockMargins] 给的 8dp 外边距叠起来是 16dp —— 正好落在参考 1em(15px) 那一档，
                 // 所以不再往上加（"叠加超过 16dp 就把代表值取 0"的规则因此没被触发）。
                 val imagePadding = Modifier.padding(top = 8.dp, bottom = 8.dp)
-                if (unit.blocks.size > 1) {
+                if (LocalMarkdownDocumentImages.current) {
+                    val images = unit.blocks.map { it.url to it.alt }
+                    if (images.size == 1) {
+                        PostImage(
+                            url = images[0].first,
+                            alt = images[0].second,
+                            modifier = imagePadding,
+                            documentImage = true,
+                        )
+                    } else {
+                        DocumentMarkdownImages(images = images, modifier = imagePadding)
+                    }
+                } else if (unit.blocks.size > 1) {
                     // 两张以上交给图片墙：2 列方图、9 张以内全铺开、再多第 9 格显示 +N。
                     PostImageGrid(urls = unit.blocks.map { it.url }, modifier = imagePadding)
                 } else {
@@ -1026,6 +1048,16 @@ private fun ParagraphContent(
 ) {
     val pieces = remember(text) { splitInlineImages(text) }
     val single = pieces.singleOrNull()
+    if (LocalMarkdownDocumentImages.current &&
+        pieces.any { it is ParagraphPiece.Picture } &&
+        pieces.all { it is ParagraphPiece.Picture || (it is ParagraphPiece.Plain && it.text.isBlank()) }
+    ) {
+        DocumentMarkdownImages(
+            images = pieces.filterIsInstance<ParagraphPiece.Picture>().map { it.url to it.alt },
+            modifier = Modifier.padding(vertical = 8.dp),
+        )
+        return
+    }
     if (single is ParagraphPiece.Plain) {
         MarkdownEmotionText(
             text = single.text,
@@ -1053,8 +1085,24 @@ private fun ParagraphContent(
                     url = piece.url,
                     alt = piece.alt,
                     modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
+                    documentImage = LocalMarkdownDocumentImages.current,
                 )
             }
+        }
+    }
+}
+
+/** Keep every document image, at its natural size or scaled down to the available width. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DocumentMarkdownImages(images: List<Pair<String, String>>, modifier: Modifier = Modifier) {
+    FlowRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        images.forEach { (url, alt) ->
+            PostImage(url = url, alt = alt, documentImage = true)
         }
     }
 }

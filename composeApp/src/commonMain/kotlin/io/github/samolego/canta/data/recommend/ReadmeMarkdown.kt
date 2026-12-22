@@ -35,7 +35,8 @@ fun normalizeReadmeMarkdown(markdown: String, repoUrl: String, limit: Int = 8000
             s
         }
         if (abs.startsWith("http://") || abs.startsWith("https://")) {
-            return if (abs.contains("raw.githubusercontent.com")) githubProxyUrl(abs) ?: abs else abs
+            val host = abs.substringAfter("://").substringBefore("/").substringBefore("?").lowercase()
+            return if (host == "raw.githubusercontent.com") githubProxyUrl(abs) ?: abs else abs
         }
         val path = abs.substringBefore('#').substringBefore('?').trimStart('/')
         if (path.isEmpty()) return null
@@ -46,6 +47,10 @@ fun normalizeReadmeMarkdown(markdown: String, repoUrl: String, limit: Int = 8000
     fun raster(src: String): String? {
         val url = absolute(src) ?: return null
         val host = url.substringAfter("://").substringBefore("/").substringBefore("?").lowercase()
+        if (host == "www.codefactor.io" || host == "codefactor.io") {
+            val match = Regex("""^https?://(?:www\.)?codefactor\.io/repository/github/([^/]+)/([^/?#]+)/badge(?:\?.*)?$""", RegexOption.IGNORE_CASE).find(url)
+            if (match != null) return "https://img.shields.io/codefactor/grade/github/${match.groupValues[1]}/${match.groupValues[2]}.png"
+        }
         if (host == "img.shields.io" || host.endsWith(".img.shields.io")) {
             val q = url.indexOf('?')
             val base = if (q >= 0) url.substring(0, q) else url

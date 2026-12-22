@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,12 +17,14 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -100,6 +103,12 @@ import org.jetbrains.compose.resources.stringResource
  */
 private val PostImageGridSpacing = 6.dp
 
+/** Document images keep their exact proportions; post images retain the existing gallery crop. */
+internal fun markdownImageAspectRatio(width: Int, height: Int, documentImage: Boolean): Float {
+    val ratio = if (width > 0 && height > 0) width.toFloat() / height.toFloat() else 16f / 9f
+    return if (documentImage) ratio else ratio.coerceIn(0.5f, 2.5f)
+}
+
 /** 方图墙的圆角。Flutter 那边是 4（`image_grid_builder.dart:184`），按本仓库正文图的 8dp 统一。 */
 private val PostImageGridShape = RoundedCornerShape(8.dp)
 
@@ -152,6 +161,8 @@ fun PostImage(
     url: String,
     modifier: Modifier = Modifier,
     alt: String = "",
+    /** README images use natural dimensions and Fit; post/gallery callers keep the default. */
+    documentImage: Boolean = false,
 ) {
     val address = url.trim()
     var bitmap by remember(address) { mutableStateOf<ImageBitmap?>(null) }
@@ -196,23 +207,29 @@ val txtOpenFailed = stringResource(Res.string.pi_open_failed)
 
     // 外层 Box 只是"让菜单和提示能浮在图上"的容器：`modifier` 从两个分支搬到这里，
     // 所以外框尺寸、内边距与改动前完全一致（图片/灰框仍旧自己 fillMaxWidth + 比例）。
-    Box(modifier = modifier.fillMaxWidth()) {
+    BoxWithConstraints(modifier = if (documentImage) modifier else modifier.fillMaxWidth()) {
         if (loaded != null) {
             // 宽高比按图片自己算，但夹在 0.5..2.5：一张 1:4 的竖版长截图铺满内容宽会把三层楼都推不见，
             // 夹到 1:2 并裁掉两端，既看得清内容又不把这一楼撑爆。
-            val ratio = if (loaded.height > 0) {
-                (loaded.width.toFloat() / loaded.height.toFloat()).coerceIn(0.5f, 2.5f)
-            } else {
-                16f / 9f
-            }
+            val ratio = markdownImageAspectRatio(loaded.width, loaded.height, documentImage)
+            // Treat the bitmap's pixels as CSS pixels (dp), like a browser renders an
+            // intrinsic-size README image: a 163x20 badge stays 163x20dp on a phone too.
+            val imageWidth = loaded.width.dp.coerceAtMost(maxWidth)
             Image(
                 bitmap = loaded,
                 contentDescription = alt.ifBlank { stringResource(Res.string.pi_image) },
-                contentScale = ContentScale.Crop,
+                contentScale = if (documentImage) ContentScale.Fit else ContentScale.Crop,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(ratio)
-                    .clip(shape)
+                    // Natural pixels become dp so small badges are not enlarged; width() clamps to
+                    // the parent's maximum width and the explicit height keeps the entire image.
+                    .then(
+                        if (documentImage) {
+                            Modifier.width(imageWidth).height(imageWidth / ratio)
+                        } else {
+                            Modifier.fillMaxWidth().aspectRatio(ratio)
+                        },
+                    )
+                    .then(if (documentImage) Modifier else Modifier.clip(shape))
                     // 原来的 `clickable(onClickLabel = "查看大图")` 换成了 `detectTapGestures`：
                     // 长按要拿手指坐标去锚菜单，`clickable` 不给坐标。无障碍标签用
                     // `semantics { onClick(label = …) }` 补回来（不然读屏只剩"图片"两个字）。
@@ -230,9 +247,13 @@ val txtOpenFailed = stringResource(Res.string.pi_open_failed)
         } else {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    // 占位固定 16:9：真实尺寸还不知道，先给一个不会太矮的比例。
-                    .aspectRatio(16f / 9f)
+                    .then(
+                        if (documentImage) {
+                            Modifier.size(width = 96.dp, height = if (failed) 48.dp else 24.dp)
+                        } else {
+                            Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+                        },
+                    )
                     .clip(shape)
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                     .then(
