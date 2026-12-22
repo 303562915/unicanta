@@ -99,10 +99,16 @@ data class AppSettingsProto(
      * installs it through Shizuku right after the download. The extra confirmation is the
      * [confirmBeforeInstall] switch, off by default.
      *
-     * Off by default: nobody should be pushed a build without asking. The about page then shows a
-     * "newer build" dot and waits for the user to tap the check / download.
+     * The default follows the update channel: stable on, dev off. A value written by an
+     * explicit toggle is marked with [autoInstallUpdatesChosen] and always wins; see
+     * `CantaSettings.autoInstallUpdatesFlow`.
      */
     @ProtoNumber(21) val autoInstallUpdates: Boolean = false,
+    /**
+     * 用户在「关于」页是否显式拨过「自动下载更新」开关。false = 没拨过，按更新通道取默认值
+     * （稳定版开、开发版关）；true = 以 [autoInstallUpdates] 为准。
+     */
+    @ProtoNumber(93) val autoInstallUpdatesChosen: Boolean = false,
     /**
      * Whether the safety page names this phone and opens on its photograph. Off by default: the
      * model a phone reports is not something every user wants on screen, and the page reads the
