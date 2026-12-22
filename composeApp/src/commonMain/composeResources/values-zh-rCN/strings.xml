@@ -3888,4 +3888,24 @@
     <string name="hyperos_catalog_beta">Beta 内测</string>
     <string name="hyperos_catalog_dev">开发版</string>
     <string name="mine_hyperos_catalog">澎湃 OS 更新</string>
+    <string name="debug_switch_entry">调试开关</string>
+    <string name="debug_switch_title">调试开关</string>
+    <string name="debug_switch_intro">直接写系统设置来切换 USB 调试与无线调试，不走设置页那个倒计时确认。先用 Shizuku 授权一次即可。</string>
+    <string name="debug_switch_auth_needed">还没授权写入系统设置</string>
+    <string name="debug_switch_grant">用 Shizuku 授权</string>
+    <string name="debug_switch_grant_done">已授权</string>
+    <string name="debug_switch_grant_failed">授权失败</string>
+    <string name="debug_switch_blocked">设备策略禁止调试（由管理员管理）</string>
+    <string name="debug_switch_usb">USB 调试</string>
+    <string name="debug_switch_wireless">无线调试</string>
+    <string name="debug_switch_rules_title">按应用自动关调试</string>
+    <string name="debug_switch_rules_desc">打开名单里的应用时自动关掉 USB 调试和无线调试，退出后恢复。需要「使用情况访问」权限。</string>
+    <string name="debug_switch_usage_needed">还没拿到「使用情况访问」权限</string>
+    <string name="debug_switch_usage_open">打开使用情况访问设置</string>
+    <string name="debug_switch_add_app">添加应用</string>
+    <string name="debug_switch_no_apps">名单里还没有应用</string>
+    <string name="debug_switch_pick_title">选择应用</string>
+    <string name="debug_switch_search">搜索应用</string>
+    <string name="debug_switch_remove">移除</string>
+    <string name="debug_switch_unsupported">调试开关只有 Android 版才有</string>
 </resources>

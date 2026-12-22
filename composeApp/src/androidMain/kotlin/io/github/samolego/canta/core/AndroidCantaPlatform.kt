@@ -3438,4 +3438,25 @@ class AndroidCantaPlatform(
         file.writeText(content)
         return file.absolutePath
     }
+
+    // 工具页「调试开关」：Android 直接读写 Global 设置 + 按应用前台监听服务。
+    override val supportsDebugSwitch: Boolean get() = true
+
+    override fun appPackageName(): String = context.packageName
+
+    override fun debugSwitchState(): DebugSwitchState = DebugSwitchManager.state(context)
+
+    override fun setDebugSwitch(usb: Boolean?, wireless: Boolean?): String? =
+        DebugSwitchManager.setSwitch(context, usb, wireless)
+
+    override fun setDebugWatch(rules: List<String>, enabled: Boolean): String? =
+        DebugSwitchManager.setWatch(context, rules, enabled)
+
+    override fun openUsageAccessSettings() {
+        runCatching {
+            context.startActivity(
+                Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+    }
 }

@@ -49,6 +49,15 @@
     <!-- 锁屏自动冻结 Google 服务：前台服务是唯一能在 O+ 上收到 ACTION_SCREEN_OFF 的方式。 -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- 工具页「调试开关」：用 Shizuku 一次性 pm grant 之后直接写 Global 设置（USB / 无线调试），
+         不走设置页的倒计时确认；按应用规则也靠它。 -->
+    <uses-permission
+        android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
+    <!-- 按应用自动关调试：读前台应用要用「使用情况访问」（appops），在这里声明后由 Shizuku 授权。 -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
     <uses-feature android:name="android.software.leanback"
         android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen"
@@ -127,6 +136,15 @@
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="freeze_google_services_after_screen_off" />
+        </service>
+        <!-- 按应用自动关调试：打开名单里的应用时关 USB / 无线调试，离开后恢复。 -->
+        <service
+            android:name="io.github.samolego.canta.core.DebugWatchService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="turn_off_debugging_while_listed_apps_are_foreground" />
         </service>
         <!-- 下拉快捷开关：只冻结 / 解冻「Google 服务」那一组。Android 7 起才有 QS tile。 -->
         <service

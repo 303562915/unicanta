@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.SimCard
@@ -58,6 +59,7 @@ import io.github.samolego.canta.core.TweakFailure
 import io.github.samolego.canta.core.TweakRun
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.cancel
+import io.github.samolego.canta.generated.resources.debug_switch_entry
 import io.github.samolego.canta.generated.resources.got_it
 import io.github.samolego.canta.generated.resources.partition_backup_entry
 import io.github.samolego.canta.generated.resources.tweaks_copied
@@ -150,6 +152,7 @@ fun TweaksScreen(
     onOpenAudioLowPower: () -> Unit,
     onOpenSimCountry: () -> Unit,
     onOpenPartitionBackup: () -> Unit,
+    onOpenDebugSwitch: () -> Unit = {},
 ) {
     var profile by remember { mutableStateOf<DeviceProfile?>(null) }
     var tweaks by remember { mutableStateOf<RomTweaks?>(null) }
@@ -242,7 +245,14 @@ fun TweaksScreen(
     ) { padding ->
         LazyColumn(modifier = Modifier.fillMaxSize().padding(padding), state = tweakListState) {
             // 一个厂商一个折叠分组：标题带项数，点开才铺出条目，默认全部收起。
-            // 备份字库与 SIM 运营商配置入口并列展示，所有机型通用。
+            // 调试开关、备份字库与 SIM 运营商配置入口并列展示，所有机型通用。
+            item(key = "debug-switch") {
+                ToolRow(
+                    icon = Icons.Default.BugReport,
+                    title = stringResource(Res.string.debug_switch_entry),
+                    onClick = onOpenDebugSwitch,
+                )
+            }
             item(key = "partition-backup") {
                 ToolRow(
                     icon = Icons.Default.Storage,

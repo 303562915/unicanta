@@ -649,4 +649,36 @@ interface CantaPlatform {
     /** One-shot foreground return while the sponsor QR dialog is open. */
     val sponsorAppReturns: Flow<Unit>
         get() = emptyFlow()
+
+    // ---------------------------------------------------------------------------------------
+    // 工具页「调试开关」：直接写系统 Global 设置切 USB / 无线调试，并按前台应用自动关。
+    // 只有 Android 有这套东西；其余平台沿用默认实现（不支持），页面据此提示。
+    // ---------------------------------------------------------------------------------------
+
+    /** 这个平台有没有「调试开关」页（Android 为 true）。 */
+    val supportsDebugSwitch: Boolean get() = false
+
+    /** 本应用包名：授权命令（pm grant / appops set）要用。 */
+    fun appPackageName(): String = ""
+
+    /** 读一次调试开关的整份状态。 */
+    fun debugSwitchState(): DebugSwitchState = DebugSwitchState()
+
+    /**
+     * 写 USB / 无线调试开关；传 null 表示这一项不动。
+     *
+     * 成功返回 null，失败返回一句给人看的原因（没授权、被设备策略禁止、系统拒绝写入）。
+     */
+    fun setDebugSwitch(usb: Boolean? = null, wireless: Boolean? = null): String? =
+        "当前平台不支持调试开关"
+
+    /**
+     * 保存按应用自动关调试的名单与总开关，并在 Android 上启动 / 停止前台监听服务。
+     * 成功返回 null，失败返回原因（没授权、没给使用情况访问、名单为空）。
+     */
+    fun setDebugWatch(rules: List<String>, enabled: Boolean): String? =
+        "当前平台不支持按应用关闭调试"
+
+    /** 打开系统的「使用情况访问」授权页。 */
+    fun openUsageAccessSettings() {}
 }

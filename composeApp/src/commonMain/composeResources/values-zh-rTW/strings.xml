@@ -3679,4 +3679,24 @@
     <string name="battery_close">關閉</string>
     <string name="battery_loading">正在載入…</string>
     <string name="battery_update">澎湃更新</string>
+    <string name="debug_switch_entry">偵錯開關</string>
+    <string name="debug_switch_title">偵錯開關</string>
+    <string name="debug_switch_intro">直接寫系統設定來切換 USB 偵錯與無線偵錯，不走設定頁那個倒數確認。先用 Shizuku 授權一次即可。</string>
+    <string name="debug_switch_auth_needed">還沒授權寫入系統設定</string>
+    <string name="debug_switch_grant">用 Shizuku 授權</string>
+    <string name="debug_switch_grant_done">已授權</string>
+    <string name="debug_switch_grant_failed">授權失敗</string>
+    <string name="debug_switch_blocked">裝置原則禁止偵錯（由管理員管理）</string>
+    <string name="debug_switch_usb">USB 偵錯</string>
+    <string name="debug_switch_wireless">無線偵錯</string>
+    <string name="debug_switch_rules_title">依應用程式自動關偵錯</string>
+    <string name="debug_switch_rules_desc">開啟名單裡的應用程式時自動關掉 USB 偵錯和無線偵錯，離開後恢復。需要「使用情形存取」權限。</string>
+    <string name="debug_switch_usage_needed">還沒拿到「使用情形存取」權限</string>
+    <string name="debug_switch_usage_open">開啟使用情形存取設定</string>
+    <string name="debug_switch_add_app">新增應用程式</string>
+    <string name="debug_switch_no_apps">名單裡還沒有應用程式</string>
+    <string name="debug_switch_pick_title">選擇應用程式</string>
+    <string name="debug_switch_search">搜尋應用程式</string>
+    <string name="debug_switch_remove">移除</string>
+    <string name="debug_switch_unsupported">偵錯開關只有 Android 版才有</string>
 </resources>

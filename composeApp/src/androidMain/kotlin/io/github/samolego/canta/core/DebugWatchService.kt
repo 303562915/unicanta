@@ -1,0 +1,338 @@
+package io.github.samolego.canta.core
+
+import android.Manifest
+import android.app.AppOpsManager
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.IBinder
+import android.os.Process
+import android.os.PowerManager
+import android.provider.Settings
+import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+/**
+ * 工具页「调试开关」的状态与读写（照 debugger-kit 的 SystemAccess / DebugController / AppRules 精简而来）。
+ *
+ * 核心思路和 debugger-kit 一样：先用 Shizuku 一次性 `pm grant` 拿到 `WRITE_SECURE_SETTINGS`，
+ * 之后直接写 Global 设置（`adb_enabled` / `adb_wifi_enabled`），不经过设置页那个倒计时确认框。
+ * 按应用规则由前台服务 [DebugWatchService] 盯着前台包名，进了名单就关、离开就恢复。
+ */
+object DebugSwitchManager {
+    const val PREFS = "debug_switch"
+    const val KEY_RULES = "rules"
+    const val KEY_ENABLED = "enabled"
+    const val KEY_HOLD_PKG = "hold_pkg"
+    const val KEY_HOLD_USB = "hold_usb"
+    const val KEY_HOLD_WIFI = "hold_wifi"
+
+    /** 只碰这几个 key，别的系统设置不读不写。 */
+    const val KEY_ADB_ENABLED = Settings.Global.ADB_ENABLED
+    const val KEY_ADB_WIFI_ENABLED = "adb_wifi_enabled"
+    const val KEY_DEV_SETTINGS = Settings.Global.DEVELOPMENT_SETTINGS_ENABLED
+
+    fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    fun hasWrite(context: Context): Boolean =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_SECURE_SETTINGS) ==
+            PackageManager.PERMISSION_GRANTED
+
+    /** 设备策略（MDM）禁止调试时为 true，任何入口都不越过它。 */
+    fun debuggingBlocked(context: Context): Boolean {
+        val um = context.getSystemService(android.os.UserManager::class.java) ?: return false
+        return um.hasUserRestriction(android.os.UserManager.DISALLOW_DEBUGGING_FEATURES)
+    }
+
+    fun globalInt(context: Context, key: String): Int =
+        runCatching { Settings.Global.getInt(context.contentResolver, key, 0) }.getOrDefault(0)
+
+    fun putGlobalInt(context: Context, key: String, value: Int): Boolean =
+        runCatching { Settings.Global.putInt(context.contentResolver, key, value) }.isSuccess
+
+    /** 有没有「使用情况访问」：appops 放行，或者直接持有 PACKAGE_USAGE_STATS。 */
+    fun hasUsageAccess(context: Context): Boolean {
+        val ops = context.getSystemService(AppOpsManager::class.java) ?: return false
+        val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ops.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName)
+        } else {
+            @Suppress("DEPRECATION")
+            ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName)
+        }
+        return mode == AppOpsManager.MODE_ALLOWED ||
+            (mode == AppOpsManager.MODE_DEFAULT &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.PACKAGE_USAGE_STATS) ==
+                PackageManager.PERMISSION_GRANTED)
+    }
+
+    fun state(context: Context): DebugSwitchState {
+        val p = prefs(context)
+        return DebugSwitchState(
+            usb = globalInt(context, KEY_ADB_ENABLED) == 1,
+            wireless = globalInt(context, KEY_ADB_WIFI_ENABLED) == 1,
+            canWrite = hasWrite(context),
+            blocked = debuggingBlocked(context),
+            usageAccess = hasUsageAccess(context),
+            rulesEnabled = p.getBoolean(KEY_ENABLED, false),
+            rules = p.getStringSet(KEY_RULES, emptySet()).orEmpty().sorted(),
+        )
+    }
+
+    /** 切 USB / 无线调试；成功返回 null。 */
+    fun setSwitch(context: Context, usb: Boolean?, wireless: Boolean?): String? {
+        if (debuggingBlocked(context)) return "设备策略禁止调试（由管理员管理）"
+        if (!hasWrite(context)) return "还没授权写入系统设置，先点「用 Shizuku 授权」"
+        if (usb == null && wireless == null) return null
+        // 打开任何一项调试前，先把「开发者选项」总开关拨上（和设置 app 的行为一致）。
+        if ((usb == true || wireless == true) && globalInt(context, KEY_DEV_SETTINGS) != 1) {
+            putGlobalInt(context, KEY_DEV_SETTINGS, 1)
+        }
+        if (usb != null) {
+            putGlobalInt(context, KEY_ADB_ENABLED, if (usb) 1 else 0)
+            if (globalInt(context, KEY_ADB_ENABLED) != (if (usb) 1 else 0)) {
+                return "USB 调试没有切换成功，系统拒绝了写入"
+            }
+        }
+        if (wireless != null) {
+            putGlobalInt(context, KEY_ADB_WIFI_ENABLED, if (wireless) 1 else 0)
+            if (globalInt(context, KEY_ADB_WIFI_ENABLED) != (if (wireless) 1 else 0)) {
+                return "无线调试没有切换成功，系统拒绝了写入"
+            }
+        }
+        return null
+    }
+
+    /** 保存名单与开关；开的时候起前台服务，关的时候立刻把调试恢复并停掉服务。 */
+    fun setWatch(context: Context, rules: List<String>, enabled: Boolean): String? {
+        val clean = rules.map { it.trim() }.filter { it.isNotEmpty() }.distinct().sorted()
+        when {
+            enabled && clean.isEmpty() -> return "先加入至少一个应用"
+            enabled && debuggingBlocked(context) -> return "设备策略禁止调试（由管理员管理）"
+            enabled && !hasWrite(context) -> return "还没授权写入系统设置，先点「用 Shizuku 授权」"
+            enabled && !hasUsageAccess(context) -> return "还没拿到「使用情况访问」权限，先授权"
+        }
+        prefs(context).edit()
+            .putStringSet(KEY_RULES, clean.toSet())
+            .putBoolean(KEY_ENABLED, enabled)
+            .apply()
+        if (enabled) {
+            DebugWatchService.start(context)
+        } else {
+            restoreHeld(context)
+            context.stopService(Intent(context, DebugWatchService::class.java))
+        }
+        return null
+    }
+
+    /**
+     * 把规则关掉的调试恢复回来：只恢复当时被我们关掉的那几项。
+     * 由服务在退出名单应用 3 秒后调用，也在总开关关闭 / 服务销毁时兜底调用。
+     */
+    @Synchronized
+    fun restoreHeld(context: Context) {
+        val p = prefs(context)
+        val pkg = p.getString(KEY_HOLD_PKG, "").orEmpty()
+        if (pkg.isEmpty()) return
+        val usb = p.getBoolean(KEY_HOLD_USB, false)
+        val wifi = p.getBoolean(KEY_HOLD_WIFI, false)
+        if (usb) putGlobalInt(context, KEY_ADB_ENABLED, 1)
+        if (wifi) putGlobalInt(context, KEY_ADB_WIFI_ENABLED, 1)
+        p.edit()
+            .remove(KEY_HOLD_PKG)
+            .putBoolean(KEY_HOLD_USB, false)
+            .putBoolean(KEY_HOLD_WIFI, false)
+            .apply()
+    }
+
+    /** 进了名单应用：关掉当前开着的调试，并记住哪些是我们关的。 */
+    @Synchronized
+    fun holdOff(context: Context, pkg: String) {
+        val p = prefs(context)
+        val usbOn = globalInt(context, KEY_ADB_ENABLED) == 1
+        val wifiOn = globalInt(context, KEY_ADB_WIFI_ENABLED) == 1
+        val heldUsb = p.getBoolean(KEY_HOLD_USB, false) || usbOn
+        val heldWifi = p.getBoolean(KEY_HOLD_WIFI, false) || wifiOn
+        if (usbOn) putGlobalInt(context, KEY_ADB_ENABLED, 0)
+        if (wifiOn) putGlobalInt(context, KEY_ADB_WIFI_ENABLED, 0)
+        if (heldUsb || heldWifi) {
+            p.edit()
+                .putString(KEY_HOLD_PKG, pkg)
+                .putBoolean(KEY_HOLD_USB, heldUsb)
+                .putBoolean(KEY_HOLD_WIFI, heldWifi)
+                .apply()
+        }
+    }
+}
+
+/**
+ * 「按应用自动关调试」的前台服务：每 700 ms 用 [UsageEvents] 读一次前台应用，
+ * 进了名单就把 USB / 无线调试真的关掉（不是伪装），离开 3 秒后恢复。
+ *
+ * 短延时是刻意的：从名单应用切到短信 / 验证码应用再切回来，不该来回拨开关。
+ */
+class DebugWatchService : Service() {
+
+    companion object {
+        const val CHANNEL_ID = "debug-watch"
+        const val NOTIFICATION_ID = 0xCA48
+        const val CHANNEL_NAME = "按应用自动关调试"
+        const val POLL_MS = 700L
+        const val RESTORE_DELAY_MS = 3_000L
+        const val USAGE_RECHECK_MS = 15_000L
+        const val LOOKBACK_MS = 10 * 60_000L
+
+        /** 会短暂盖在名单应用上的系统界面，不算离开。 */
+        val TRANSIENT = setOf(
+            "android",
+            "com.android.systemui",
+            "com.android.permissioncontroller",
+            "com.google.android.permissioncontroller",
+        )
+
+        fun start(context: Context) {
+            val intent = Intent(context, DebugWatchService::class.java)
+            ContextCompat.startForegroundService(context, intent)
+        }
+    }
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var job: Job? = null
+
+    private var foreground: String? = null
+    private var lastEventTs = 0L
+    private var restoreAt = 0L
+    private var usageOk = false
+    private var usageCheckedAt = 0L
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        createChannel()
+        startForegroundCompat()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (job == null) {
+            job = scope.launch {
+                while (isActive) {
+                    val p = DebugSwitchManager.prefs(this@DebugWatchService)
+                    val enabled = p.getBoolean(DebugSwitchManager.KEY_ENABLED, false)
+                    val rules = p.getStringSet(DebugSwitchManager.KEY_RULES, emptySet()).orEmpty()
+                    if (!enabled || rules.isEmpty()) {
+                        DebugSwitchManager.restoreHeld(this@DebugWatchService)
+                        stopSelf()
+                        break
+                    }
+                    runCatching { pollOnce(rules) }
+                    delay(POLL_MS)
+                }
+            }
+        }
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        stopForegroundCompat()
+        super.onDestroy()
+    }
+
+    @Synchronized
+    private fun pollOnce(rules: Set<String>) {
+        if (!DebugSwitchManager.hasWrite(this)) return
+        val power = getSystemService(PowerManager::class.java)
+        // 熄屏时不可能有应用切到前台，省掉 binder 调用。
+        if (power?.isInteractive == false) return
+        val now = System.currentTimeMillis()
+        if (now - usageCheckedAt > USAGE_RECHECK_MS) {
+            usageOk = DebugSwitchManager.hasUsageAccess(this)
+            usageCheckedAt = now
+        }
+        if (!usageOk) return
+        val fg = readForeground(now) ?: foreground
+        if (fg != foreground) {
+            foreground = fg
+            if (fg != null && fg in rules) {
+                restoreAt = 0
+                DebugSwitchManager.holdOff(this, fg)
+            }
+        }
+        val inListed = fg != null && fg in rules
+        val held = DebugSwitchManager.prefs(this)
+            .getString(DebugSwitchManager.KEY_HOLD_PKG, "").orEmpty().isNotEmpty()
+        when {
+            inListed || !held -> restoreAt = 0
+            // 离开名单应用后先等 3 秒，短时间跳到短信 / 验证码再回来不会来回拨。
+            restoreAt == 0L -> restoreAt = now + RESTORE_DELAY_MS
+            now >= restoreAt -> {
+                restoreAt = 0
+                DebugSwitchManager.restoreHeld(this)
+            }
+        }
+    }
+
+    private fun readForeground(now: Long): String? {
+        val usm = getSystemService(UsageStatsManager::class.java) ?: return null
+        val from = if (lastEventTs == 0L) now - LOOKBACK_MS else lastEventTs
+        val events = runCatching { usm.queryEvents(from, now) }.getOrNull() ?: return null
+        val e = UsageEvents.Event()
+        var latest: String? = null
+        while (events.hasNextEvent()) {
+            events.getNextEvent(e)
+            @Suppress("DEPRECATION")
+            if (e.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND && e.packageName !in TRANSIENT) {
+                latest = e.packageName
+            }
+            if (e.timeStamp > lastEventTs) lastEventTs = e.timeStamp
+        }
+        return latest
+    }
+
+    private fun createChannel() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val manager = getSystemService(NotificationManager::class.java) ?: return
+        manager.createNotificationChannel(
+            NotificationChannel(CHANNEL_ID, CHANNEL_NAME, NotificationManager.IMPORTANCE_MIN),
+        )
+    }
+
+    private fun startForegroundCompat() {
+        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_lock_lock)
+            .setContentTitle(CHANNEL_NAME)
+            .setContentText("打开名单里的应用时会自动关闭 USB 调试和无线调试")
+            .setOngoing(true)
+            .setPriority(NotificationCompat.PRIORITY_MIN)
+            .build()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
+    }
+
+    private fun stopForegroundCompat() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+        } else {
+            @Suppress("DEPRECATION")
+            stopForeground(true)
+        }
+    }
+}

@@ -3976,5 +3976,25 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="hyperos_catalog_beta">Beta</string>
     <string name="hyperos_catalog_dev">Developer preview</string>
     <string name="mine_hyperos_catalog">HyperOS updates</string>
+    <string name="debug_switch_entry">Debug switches</string>
+    <string name="debug_switch_title">Debug switches</string>
+    <string name="debug_switch_intro">Writes the system settings directly to toggle USB and wireless debugging, skipping the countdown confirmation in Settings. Needs a one-time grant through Shizuku.</string>
+    <string name="debug_switch_auth_needed">Write access to system settings is not granted yet</string>
+    <string name="debug_switch_grant">Grant with Shizuku</string>
+    <string name="debug_switch_grant_done">Granted</string>
+    <string name="debug_switch_grant_failed">Grant failed</string>
+    <string name="debug_switch_blocked">Debugging is blocked by a device policy (managed by your administrator)</string>
+    <string name="debug_switch_usb">USB debugging</string>
+    <string name="debug_switch_wireless">Wireless debugging</string>
+    <string name="debug_switch_rules_title">Debug off per app</string>
+    <string name="debug_switch_rules_desc">USB and wireless debugging are turned off while a listed app is open and restored after you leave. Needs usage access.</string>
+    <string name="debug_switch_usage_needed">Usage access is not granted yet</string>
+    <string name="debug_switch_usage_open">Open usage access settings</string>
+    <string name="debug_switch_add_app">Add app</string>
+    <string name="debug_switch_no_apps">No apps in the list yet</string>
+    <string name="debug_switch_pick_title">Pick an app</string>
+    <string name="debug_switch_search">Search apps</string>
+    <string name="debug_switch_remove">Remove</string>
+    <string name="debug_switch_unsupported">Debug switches are only available on Android</string>
 </resources>
 
