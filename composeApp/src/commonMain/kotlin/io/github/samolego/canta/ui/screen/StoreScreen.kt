@@ -96,7 +96,6 @@ import io.github.samolego.canta.generated.resources.store_me_bought
 import io.github.samolego.canta.generated.resources.store_me_bought_hint
 import io.github.samolego.canta.generated.resources.store_me_sold
 import io.github.samolego.canta.generated.resources.store_me_sold_hint
-import io.github.samolego.canta.generated.resources.store_me_back
 import io.github.samolego.canta.generated.resources.store_title
 import io.github.samolego.canta.generated.resources.cdk_checkin_button
 import io.github.samolego.canta.generated.resources.store_composer_note
@@ -235,10 +234,8 @@ internal fun StoreScreen(
     var offerComposer by remember { mutableStateOf(false) }
     var offerBusy by remember { mutableStateOf(false) }
     var offerError by remember { mutableStateOf<String?>(null) }
-    // 0 商城商品、1 我的（钱包/签到 + 我买的/我卖的入口）。默认停在商城商品：进商城第一件事是看能换什么。
+    // 0 商城商品、1 我买的、2 我卖的、3 我的（钱包/签到 + 入口）。默认停在商城商品：进商城第一件事是看能换什么。
     var tab by remember { mutableIntStateOf(0) }
-    // 我的 tab 内：0 入口首页、1 我买的、2 我卖的。
-    var minePane by remember { mutableIntStateOf(0) }
     // 共用一条列表状态，所以切过去要回顶部，否则落点还是上一份货架的滚动位置。
     // **首次组合不算切换**：`rememberLazyListState` 是 saveable 的，从别的页退回来时本来就该落在
     // 上次那一格（见 `ScrollToTop`），无条件回顶部等于把恢复出来的位置又抹掉一次。
@@ -248,13 +245,6 @@ internal fun StoreScreen(
         shownTab = tab
         listState.scrollToItem(0)
         // 切过去回顶部后，底栏该露出来，别停在上一 tab 藏起来的状态。
-        dock.show()
-    }
-    var shownMinePane by remember { mutableIntStateOf(minePane) }
-    LaunchedEffect(minePane) {
-        if (minePane == shownMinePane) return@LaunchedEffect
-        shownMinePane = minePane
-        listState.scrollToItem(0)
         dock.show()
     }
     // 货架按「谁挂的」分出一份自己挂的（卖家视角，只在「我发布的」那一栏画）：在 LazyColumn 里
@@ -383,7 +373,7 @@ internal fun StoreScreen(
                 contentPadding = PaddingValues(bottom = 96.dp),
             ) {
                 // 钱包/签到只在最后的「我的」页里：签到入口跟着「我的」走，商城商品页只逛货架。
-                if (tab == 1) {
+                if (tab == 3) {
                     item(key = "wallet") {
                         WalletCard(
                             wallet = wallet,
@@ -397,9 +387,9 @@ internal fun StoreScreen(
                     }
                 }
 
-                // 0 = 商城商品；1 = 我的（首页入口 / 我买的 / 我卖的）。
-                when {
-                    tab == 0 -> {
+                // 0 = 商城商品、1 = 我买的、2 = 我卖的、3 = 我的（钱包/签到 + 入口）。
+                when (tab) {
+                    0 -> {
                         // 货架只画一次：下面 `CdkCenterSection(pane = SHOP)` 那一块画的就是这一批商品
                         // （价格、库存、卖家、兑换键全在 `CdkOfferCard` 上）。余额 / 连签 / 签到在
                         // 「我的」页的 WalletCard 里。
@@ -428,34 +418,7 @@ internal fun StoreScreen(
                         }
                     }
 
-                    minePane == 0 -> {
-                        item(key = "me-bought") {
-                            EntryRow(
-                                title = stringResource(Res.string.store_me_bought),
-                                hint = stringResource(Res.string.store_me_bought_hint),
-                                inset = 16.dp,
-                                onClick = { minePane = 1 },
-                            )
-                        }
-                        item(key = "me-sold") {
-                            EntryRow(
-                                title = stringResource(Res.string.store_me_sold),
-                                hint = stringResource(Res.string.store_me_sold_hint),
-                                inset = 16.dp,
-                                onClick = { minePane = 2 },
-                            )
-                        }
-                    }
-
-                    minePane == 1 -> {
-                        item(key = "me-back") {
-                            TextButton(
-                                onClick = { minePane = 0 },
-                                modifier = Modifier.padding(start = 8.dp, top = 4.dp),
-                            ) {
-                                Text(stringResource(Res.string.store_me_back))
-                            }
-                        }
+                    1 -> {
                         item(key = "orders-head") {
                             StoreSectionHeader(label = stringResource(Res.string.store_section_orders), count = orders.size)
                         }
@@ -500,15 +463,7 @@ internal fun StoreScreen(
                         }
                     }
 
-                    else -> {
-                        item(key = "me-back") {
-                            TextButton(
-                                onClick = { minePane = 0 },
-                                modifier = Modifier.padding(start = 8.dp, top = 4.dp),
-                            ) {
-                                Text(stringResource(Res.string.store_me_back))
-                            }
-                        }
+                    2 -> {
                         item(key = "store-new") {
                             EntryRow(
                                 title = stringResource(Res.string.store_publish_title),
@@ -567,6 +522,32 @@ internal fun StoreScreen(
                             }
                         }
                     }
+
+                    else -> {
+                        item(key = "me-bought") {
+                            EntryRow(
+                                title = stringResource(Res.string.store_me_bought),
+                                hint = stringResource(Res.string.store_me_bought_hint),
+                                inset = 16.dp,
+                                onClick = { tab = 1 },
+                            )
+                        }
+                        item(key = "me-sold") {
+                            EntryRow(
+                                title = stringResource(Res.string.store_me_sold),
+                                hint = stringResource(Res.string.store_me_sold_hint),
+                                inset = 16.dp,
+                                onClick = { tab = 2 },
+                            )
+                        }
+                        item(key = "foot") {
+                            Note(
+                                text = stringResource(Res.string.store_rules) +
+                                    stringResource(Res.string.store_rules_seller),
+                                inset = 16.dp,
+                            )
+                        }
+                    }
                 }
             }
 
@@ -577,16 +558,16 @@ internal fun StoreScreen(
                 FloatingPillBar(
                     items = listOf(
                         BottomBarItem("shop", FlGlyphs.dashboard, stringResource(Res.string.store_tab_offers), tab == 0),
-                        BottomBarItem("me", FlGlyphs.profiles, stringResource(Res.string.store_tab_me), tab == 1),
+                        BottomBarItem("bought", FlGlyphs.key, stringResource(Res.string.store_me_bought), tab == 1),
+                        BottomBarItem("sold", FlGlyphs.upload, stringResource(Res.string.store_me_sold), tab == 2),
+                        BottomBarItem("me", FlGlyphs.profiles, stringResource(Res.string.store_tab_me), tab == 3),
                     ),
                     onSelect = { key ->
-                        if (key == "me") {
-                            if (tab != 1) {
-                                tab = 1
-                                minePane = 0
-                            }
-                        } else {
-                            tab = 0
+                        tab = when (key) {
+                            "bought" -> 1
+                            "sold" -> 2
+                            "me" -> 3
+                            else -> 0
                         }
                     },
                     // 双击当前这一格 → 回顶部（与主底栏同一套手势）。

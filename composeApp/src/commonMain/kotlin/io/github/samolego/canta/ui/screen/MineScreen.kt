@@ -40,11 +40,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.samolego.canta.data.cache.ScreenCache
+import io.github.samolego.canta.data.community.AIRPORT_UNLOCK_REQUIRED
 import io.github.samolego.canta.data.community.CdkStore
 import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.data.community.airportUnlocked
 import io.github.samolego.canta.generated.resources.Res
-import io.github.samolego.canta.generated.resources.mine_airport_locked
 import io.github.samolego.canta.generated.resources.mine_airport_pending
 import io.github.samolego.canta.generated.resources.mine_hyperos_catalog
 import io.github.samolego.canta.generated.resources.ah_title
@@ -161,11 +161,9 @@ fun MineScreen(
      * 打开「机场」整页（推荐 / 投票 / 众筹，见 [AirportHubScreen]）。
      *
      * 与 [onOpenRecommendations] 同一个来历：同样不占底栏了，入口在这一页。未解锁时只画
-     * 「待添加」，点击走 [onAirportLocked] 提示门槛，不会进机场页。
+     * 「待添加」，不画任何提示；点击也不会进机场页。
      */
     onOpenAirports: () -> Unit = {},
-    /** 机场入口还没解锁（商城签到不足 30 分）时点它的提示。 */
-    onAirportLocked: () -> Unit = {},
     /** 商城数据层：只用来读签到累计分，决定机场入口是否解锁。 */
     cdk: CdkStore? = null,
     /** 打开澎湃 OS 版本公告与机型目录。 */
@@ -239,9 +237,13 @@ fun MineScreen(
         }
     }
 
-    // 机场入口默认隐藏（显示「待添加」）：商城签到累计满 30 分（每天 10 分）才解锁。
-    var airportEntryUnlocked by remember(owner) { mutableStateOf(false) }
+    // 机场入口默认隐藏（显示「待添加」）：门槛为 0 时直接放行；以后把门槛调高再读签到累计分。
+    var airportEntryUnlocked by remember(owner) { mutableStateOf(!AIRPORT_UNLOCK_REQUIRED) }
     LaunchedEffect(cdk, owner) {
+        if (!AIRPORT_UNLOCK_REQUIRED) {
+            airportEntryUnlocked = true
+            return@LaunchedEffect
+        }
         val store = cdk ?: return@LaunchedEffect
         if (owner.isEmpty()) return@LaunchedEffect
         airportEntryUnlocked = store.account()?.airportUnlocked() == true
@@ -306,9 +308,8 @@ fun MineScreen(
                     } else {
                         stringResource(Res.string.mine_airport_pending)
                     },
-                    subtitle = if (airportEntryUnlocked) "" else stringResource(Res.string.mine_airport_locked),
                     onClick = {
-                        if (airportEntryUnlocked) onOpenAirports() else onAirportLocked()
+                        if (airportEntryUnlocked) onOpenAirports()
                     },
                 )
             }

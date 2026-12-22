@@ -1024,7 +1024,6 @@
     <string name="mine_favorites">Favorites</string>
     <string name="mine_store">Store</string>
     <string name="mine_airport_pending">To be added</string>
-    <string name="mine_airport_locked">Earn 30 points from store check-ins to unlock (10/day)</string>
     <string name="mine_titles">Titles</string>
     <string name="mine_settings">Settings</string>
     <string name="mine_about">About</string>
@@ -1489,7 +1488,6 @@
     <string name="store_me_bought_hint">Orders and codes I redeemed</string>
     <string name="store_me_sold">Sold</string>
     <string name="store_me_sold_hint">My listings and code pool</string>
-    <string name="store_me_back">← Back to Me</string>
     <string name="store_offer_offline">Community backend unreachable — the listing wasn't sent.</string>
     <string name="store_listed">Listed</string>
     <string name="store_offer_failed">Not sent: check the network and retry</string>

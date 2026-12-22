@@ -28,10 +28,13 @@ private const val CDK_EDGE_TIMEOUT_MS = 10_000L
 /** 后端没在回包里写 `reward` 时的一天签到分（`private.point_checkin_reward()` 目前 10）。 */
 private const val CDK_CHECK_IN_REWARD = 10
 
-/** 机场入口的解锁门槛：累计签到 30 分（每天 10 分，也就是 3 天）。 */
-const val AIRPORT_UNLOCK_CHECKIN_POINTS: Long = 30L
-/** 连续签到天数同样能解锁（老后端没带 `checkin_points` 时按这个兜底）。 */
-const val AIRPORT_UNLOCK_STREAK_DAYS: Int = 3
+/** 机场入口的解锁门槛：累计签到 30 分（每天 10 分，也就是 3 天）。目前先设为 0（不设门槛）。 */
+const val AIRPORT_UNLOCK_CHECKIN_POINTS: Long = 0L
+/** 连续签到天数同样能解锁（老后端没带 `checkin_points` 时按这个兜底）。目前先设为 0。 */
+const val AIRPORT_UNLOCK_STREAK_DAYS: Int = 0
+/** 门槛为 0 时直接放行，连账户接口都不用等（目前就是这样）。 */
+const val AIRPORT_UNLOCK_REQUIRED: Boolean =
+    AIRPORT_UNLOCK_CHECKIN_POINTS > 0L || AIRPORT_UNLOCK_STREAK_DAYS > 0
 
 /**
  * 边缘那八条路由（全部 `POST`、body 与 Supabase 函数同一份 `p_*` 键）。
@@ -125,9 +128,11 @@ data class CdkAccount(
     val checkinPoints: Long = 0L,
 )
 
-/** 机场入口解锁：累计签到 30 分，或连签满 3 天（老后端没有 `checkin_points` 时的兜底）。 */
+/** 机场入口解锁：门槛为 0 时直接放行；否则累计签到 30 分或连签满 3 天。 */
 fun CdkAccount.airportUnlocked(): Boolean =
-    checkinPoints >= AIRPORT_UNLOCK_CHECKIN_POINTS || streak >= AIRPORT_UNLOCK_STREAK_DAYS
+    !AIRPORT_UNLOCK_REQUIRED ||
+        checkinPoints >= AIRPORT_UNLOCK_CHECKIN_POINTS ||
+        streak >= AIRPORT_UNLOCK_STREAK_DAYS
 
 /**
  * 一次签到的结果。

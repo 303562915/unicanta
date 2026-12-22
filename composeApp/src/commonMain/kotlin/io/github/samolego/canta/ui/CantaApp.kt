@@ -107,7 +107,6 @@ import io.github.samolego.canta.data.history.RestoreMode
 import io.github.samolego.canta.data.imagebed.ImageBed
 import io.github.samolego.canta.data.recommend.newAppliedSince
 import io.github.samolego.canta.generated.resources.Res
-import io.github.samolego.canta.generated.resources.mine_airport_locked
 import io.github.samolego.canta.generated.resources.pf_recovery_need
 import io.github.samolego.canta.generated.resources.privilege_root_refused
 import io.github.samolego.canta.generated.resources.privilege_root_opened
@@ -2533,7 +2532,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 // 先空着，读到之后 `MineScreen` 里那个 effect 会自己再问一次。
                 var mineIdentity by remember { mutableStateOf(Identity("")) }
                 LaunchedEffect(Unit) { mineIdentity = DeviceIdentity.current(deps.settings) }
-                val txtAirportLocked = stringResource(Res.string.mine_airport_locked)
                 MineScreen(
                     settingsViewModel = settingsViewModel,
                     onOpenSettings = { navController.navigate(Screen.Settings.route) },
@@ -2563,7 +2561,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onOpenAirports = {
                         navController.navigate(Screen.Airports.route) { launchSingleTop = true }
                     },
-                    onAirportLocked = { platform.showMessage(txtAirportLocked) },
                     cdk = cdkStore,
                     onOpenHyperOSCatalog = {
                         navController.navigate(Screen.HyperOSCatalog.route) { launchSingleTop = true }

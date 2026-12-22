@@ -959,7 +959,6 @@
     <string name="mine_favorites">收藏</string>
     <string name="mine_store">商城</string>
     <string name="mine_airport_pending">待添加</string>
-    <string name="mine_airport_locked">商城签到满 30 积分解锁（每天 10 分）</string>
     <string name="mine_titles">称号</string>
     <string name="mine_settings">设置</string>
     <string name="mine_about">关于</string>
@@ -1424,7 +1423,6 @@
     <string name="store_me_bought_hint">我兑换的订单与我的码</string>
     <string name="store_me_sold">我卖的</string>
     <string name="store_me_sold_hint">我发布的商品与码池</string>
-    <string name="store_me_back">← 返回我的</string>
     <string name="store_offer_offline">社区后端没连上，发布没发出去。</string>
     <string name="store_listed">已上架</string>
     <string name="store_offer_failed">没发出去：检查一下网络再试</string>
