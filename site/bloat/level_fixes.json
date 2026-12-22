@@ -1,7 +1,7 @@
 {
   "about": "Removal-level corrections for the package list, published here so a fix reaches every phone within a week without a release. Same shape as the bundled files/bloat_overrides.json: packages -> {removal, notes{lang}, source, issue}. source=maintainer means we wrote it after confirming on real hardware; source=community means it came in through the level-correction issue form and bloat-corrections.yml checked it. The app lays this file over the bundled table, so an entry here wins.",
-  "version": 39,
-  "updated": "2026-12-21",
+  "version": 40,
+  "updated": "2026-12-22",
   "packages": {
     "com.qualcomm.location": {
       "removal": "Expert",
@@ -928,6 +928,177 @@
       "notes": {
         "zh": "com.android.rm.gt.overlay：com.android.rm.gt.overlay\n \n包类型：realme GT机型专属 RRO资源叠加包\n \nrm.gt = realme GT，属于针对GT系列机型预置的资源覆盖组件，没有独立运行程序，只修改系统资源、文字、界面参数，不是主功能服务\n \n作用\n \n专门为realme GT机型替换系统框架资源，适配这台机型专属UI、型号相关资源参数，属于机型差异化配置包。（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
         "en": "com.android.rm.gt.overlay：com.android.rm.gt.overlay\n \n包类型：realme GT机型专属 RRO资源叠加包\n \nrm.gt = realme GT，属于针对GT系列机型预置的资源覆盖组件，没有独立运行程序，只修改系统资源、文字、界面参数，不是主功能服务\n \n作用\n \n专门为realme GT机型替换系统框架资源，适配这台机型专属UI、型号相关资源参数，属于机型差异化配置包。（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      }
+    },
+    "com.oplus.aiwidgets": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "智慧控件：C16卸载后无任何影响（一加 Ace 5 Pro · ColorOS 16.0.0 · Android 16；社区上报 by #27835）",
+        "en": "智慧控件：C16卸载后无任何影响（一加 Ace 5 Pro · ColorOS 16.0.0 · Android 16；社区上报 by #27835）"
+      }
+    },
+    "com.vivo.systemuiplugin": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "系统界面组件：系统UI以及控制中心，开关机界面（vivo X300 Pro 卫星通信版 · Funtouch OS 17.0 · Android 17；社区上报 by 吊大的男人）",
+        "en": "系统界面组件：系统UI以及控制中心，开关机界面（vivo X300 Pro 卫星通信版 · Funtouch OS 17.0 · Android 17；社区上报 by 吊大的男人）"
+      }
+    },
+    "com.oplus.upgradeguide": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "升级指南：没什么用（一加 12 · ColorOS 16.0.0 · Android 16；社区上报 by #27817）",
+        "en": "升级指南：没什么用（一加 12 · ColorOS 16.0.0 · Android 16；社区上报 by #27817）"
+      }
+    },
+    "com.android.provision.resource.overlay": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.android.provision.resource.overlay：不清楚是啥（Mi 10S · HyperOS 1.0.4 · Android 13；社区上报 by 时钟）",
+        "en": "com.android.provision.resource.overlay：不清楚是啥（Mi 10S · HyperOS 1.0.4 · Android 13；社区上报 by 时钟）"
+      }
+    },
+    "com.android.settings.resource.overlay": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.android.settings.resource.overlay：不清楚是啥（Mi 10S · HyperOS 1.0.4 · Android 13；社区上报 by 时钟）",
+        "en": "com.android.settings.resource.overlay：不清楚是啥（Mi 10S · HyperOS 1.0.4 · Android 13；社区上报 by 时钟）"
+      }
+    },
+    "com.miui.miwallpaper.wallpaperoverlay.config.overlay": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.miui.miwallpaper.wallpaperoverlay.config.overlay：不清楚是啥（Mi 10S · HyperOS 1.0.4 · Android 13；社区上报 by 时钟）",
+        "en": "com.miui.miwallpaper.wallpaperoverlay.config.overlay：不清楚是啥（Mi 10S · HyperOS 1.0.4 · Android 13；社区上报 by 时钟）"
+      }
+    },
+    "com.blackview.qrcode": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "QR Scanner：Stock QR scanner app on Blackview and Oscal devices. Safe to remove if you already use another scanner or camera app（Pad 15 · Android · Android 13；社区上报 by privacydegoogle）",
+        "en": "QR Scanner：Stock QR scanner app on Blackview and Oscal devices. Safe to remove if you already use another scanner or camera app（Pad 15 · Android · Android 13；社区上报 by privacydegoogle）"
+      }
+    },
+    "com.xiaomi.devauth": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "devauth：不清楚是啥（Mi 10S · HyperOS 1.0.4 · Android 13；社区上报 by 时钟）",
+        "en": "devauth：不清楚是啥（Mi 10S · HyperOS 1.0.4 · Android 13；社区上报 by 时钟）"
+      }
+    },
+    "vendor.qti.frameworks.utils": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "FrameworksUtilsApp：暂时未知（一加 Ace 5 Pro · ColorOS 16.0.0 · Android 16；社区上报 by 曹馕坤）",
+        "en": "FrameworksUtilsApp：暂时未知（一加 Ace 5 Pro · ColorOS 16.0.0 · Android 16；社区上报 by 曹馕坤）"
+      }
+    },
+    "com.android.storagemanager.auto_generated_rro_product__": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.android.storagemanager.auto_generated_rro_product__：com.android.storagemanager.auto_generated_rro_product__｜摩托罗拉 X30 Pro（MyUI）\n \n✅ 包类型\n \nProduct分区自动生成 RRO 运行时资源叠加包\n \n✅ 只有UI资源，没有业务代码、没有后台进程，目标程序是  com.android.storagemanager （存储管理器）\n \n📌 作用\n \n仅给摩托罗拉机型的【设置 → 存储页面】提供厂商定制文字、布局资源\n\n⚠️ 风险等级：低风险（摩托罗拉机型通用）\n \n冻结后可能出现：\n \n1. 设置里面存储页面文字/布局变回原生安卓样式，大概率不会直接崩溃\n​\n2. ✅ 内部存储、APP文件访问、通话、WiFi、指纹全部不受影响\n​\n3. 不会造成卡开机（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.android.storagemanager.auto_generated_rro_product__：com.android.storagemanager.auto_generated_rro_product__｜摩托罗拉 X30 Pro（MyUI）\n \n✅ 包类型\n \nProduct分区自动生成 RRO 运行时资源叠加包\n \n✅ 只有UI资源，没有业务代码、没有后台进程，目标程序是  com.android.storagemanager （存储管理器）\n \n📌 作用\n \n仅给摩托罗拉机型的【设置 → 存储页面】提供厂商定制文字、布局资源\n\n⚠️ 风险等级：低风险（摩托罗拉机型通用）\n \n冻结后可能出现：\n \n1. 设置里面存储页面文字/布局变回原生安卓样式，大概率不会直接崩溃\n​\n2. ✅ 内部存储、APP文件访问、通话、WiFi、指纹全部不受影响\n​\n3. 不会造成卡开机（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.android.storagemanager.auto_generated_rro_vendor__": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.android.storagemanager.auto_generated_rro_vendor__：com.android.storagemanager.auto_generated_rro_vendor__｜摩托罗拉 X30 Pro\n \n✅ 包类型\n \nvendor分区自动生成RRO资源叠加包\n \n和刚才 product 分区那一个是同一系列，只是存放分区不同\n✅ 纯资源Overlay，不存在业务执行代码，无后台进程，目标主程序依旧是  com.android.storagemanager （存储管理器）\n \n📌 作用\n \nvendor厂商分区提供的存储管理器资源覆盖：\n \n设置 → 存储页面，厂商定制文字、布局、数值资源\n\n⚠️ 风险等级：低风险\n \n冻结后果：\n \n1. 设置存储页面UI资源变回原生安卓，大概率不会直接崩溃\n​\n2. ✅ APP文件访问、内部存储、通话、WiFi、指纹全部不受影响\n​\n3. 少数静态RRO有可能无法直接disable-user生效（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.android.storagemanager.auto_generated_rro_vendor__：com.android.storagemanager.auto_generated_rro_vendor__｜摩托罗拉 X30 Pro\n \n✅ 包类型\n \nvendor分区自动生成RRO资源叠加包\n \n和刚才 product 分区那一个是同一系列，只是存放分区不同\n✅ 纯资源Overlay，不存在业务执行代码，无后台进程，目标主程序依旧是  com.android.storagemanager （存储管理器）\n \n📌 作用\n \nvendor厂商分区提供的存储管理器资源覆盖：\n \n设置 → 存储页面，厂商定制文字、布局、数值资源\n\n⚠️ 风险等级：低风险\n \n冻结后果：\n \n1. 设置存储页面UI资源变回原生安卓，大概率不会直接崩溃\n​\n2. ✅ APP文件访问、内部存储、通话、WiFi、指纹全部不受影响\n​\n3. 少数静态RRO有可能无法直接disable-user生效（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.android.wifi.resources.overlay.WifiResDualStaApDisablePRC": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.android.wifi.resources.overlay.WifiResDualStaApDisablePRC：com.android.wifi.resources.overlay.WifiResDualStaApDisablePRC｜摩托罗拉 X30 Pro\n \n✅ 包类型\n \nWiFi模块RRO资源叠加包（国行PRC专属WiFi配置Overlay）\n纯资源包，没有可执行代码、无后台进程，目标主程序\n\n📌 作用\n \n为国行机型WiFi子系统提供配置参数，控制 双STA并发 / WiFi热点 相关特性开关，是WiFi底层功能参数配置叠加包，不只是单纯UI文字，属于WiFi功能行为配置包，和前面那种单纯存储页面UI overlay性质不一样（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.android.wifi.resources.overlay.WifiResDualStaApDisablePRC：com.android.wifi.resources.overlay.WifiResDualStaApDisablePRC｜摩托罗拉 X30 Pro\n \n✅ 包类型\n \nWiFi模块RRO资源叠加包（国行PRC专属WiFi配置Overlay）\n纯资源包，没有可执行代码、无后台进程，目标主程序\n\n📌 作用\n \n为国行机型WiFi子系统提供配置参数，控制 双STA并发 / WiFi热点 相关特性开关，是WiFi底层功能参数配置叠加包，不只是单纯UI文字，属于WiFi功能行为配置包，和前面那种单纯存储页面UI overlay性质不一样（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.android.wifi.resources.overlay.WifiResDualStaApDisableROW": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.android.wifi.resources.overlay.WifiResDualStaApDisableROW：com.android.wifi.resources.overlay.WifiResDualStaApDisableROW｜摩托罗拉 X30 Pro\n \n✅ 包类型\n \nWiFi模块RRO功能配置叠加包\n\n📌 作用\n \nROW国际版专属WiFi资源配置包，存放海外机型双WiFi并发、热点相关功能开关参数\n\n⚠️ 风险等级：低风险（对比PRC国行WiFi overlay）\n\n冻结后果：\n \n1. 国行本机本身就不会读取ROW海外WiFi配置，冻结不会影响当前国行WiFi、热点、双STA功能\n​\n2. ✅ 普通WiFi连接、个人热点、蜂窝网络全部不受影响\n​\n3. ⚠️ 潜在隐患：跨地区刷机、切换区域相关场景有可能缺失对应WiFi参数；OTA校验有可能提示预置文件缺失（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.android.wifi.resources.overlay.WifiResDualStaApDisableROW：com.android.wifi.resources.overlay.WifiResDualStaApDisableROW｜摩托罗拉 X30 Pro\n \n✅ 包类型\n \nWiFi模块RRO功能配置叠加包\n\n📌 作用\n \nROW国际版专属WiFi资源配置包，存放海外机型双WiFi并发、热点相关功能开关参数\n\n⚠️ 风险等级：低风险（对比PRC国行WiFi overlay）\n\n冻结后果：\n \n1. 国行本机本身就不会读取ROW海外WiFi配置，冻结不会影响当前国行WiFi、热点、双STA功能\n​\n2. ✅ 普通WiFi连接、个人热点、蜂窝网络全部不受影响\n​\n3. ⚠️ 潜在隐患：跨地区刷机、切换区域相关场景有可能缺失对应WiFi参数；OTA校验有可能提示预置文件缺失（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.android.wifi.resources.overlay.WifiResDualStaApEnablePRC": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.android.wifi.resources.overlay.WifiResDualStaApEnablePRC：com.android.wifi.resources.overlay.WifiResDualStaApEnablePRC｜摩托罗拉 X30 Pro\n \n✅ 包类型\n \nWiFi RRO功能配置叠加包（国行PRC）\n\n📌 作用\n \n为国行机型提供WiFi并发功能参数配置：\n \nDualSta：双STA，同时连接两路WiFi\n​\nAp：热点（SoftAP）\n\n冻结可能后果：\n \n1. WiFi并发相关参数加载异常，双WiFi、STA+热点并发功能失效\n​\n2. 极端场景WiFi开关、热点、WiFi扫描出现隐性异常\n​\n3. WiFi相关OTA校验失败（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.android.wifi.resources.overlay.WifiResDualStaApEnablePRC：com.android.wifi.resources.overlay.WifiResDualStaApEnablePRC｜摩托罗拉 X30 Pro\n \n✅ 包类型\n \nWiFi RRO功能配置叠加包（国行PRC）\n\n📌 作用\n \n为国行机型提供WiFi并发功能参数配置：\n \nDualSta：双STA，同时连接两路WiFi\n​\nAp：热点（SoftAP）\n\n冻结可能后果：\n \n1. WiFi并发相关参数加载异常，双WiFi、STA+热点并发功能失效\n​\n2. 极端场景WiFi开关、热点、WiFi扫描出现隐性异常\n​\n3. WiFi相关OTA校验失败（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.android.wifi.resources.overlay.WifiResDualStaApEnableROW": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.android.wifi.resources.overlay.WifiResDualStaApEnableROW：com.android.wifi.resources.overlay.WifiResDualStaApEnableROW｜摩托罗拉 X30 Pro\n \n✅ 包类型\n \nWiFi RRO功能配置叠加包，ROW = 海外国际版\n \n- EnableROW：海外机型「开启双STA并发+热点并发」WiFi参数配置包\n\n📌 作用\n \n专门存放海外版本WiFi双STA并发、热点并发功能开关参数\n\n⚠️ 风险等级：低风险\n \n冻结影响：\n \n1. ✅ 国行本机WiFi、热点、双WiFi功能不受任何影响，不会破坏日常无线网络\n​\n2. ✅ 通话、蜂窝网络、指纹全部正常\n​\n3. ⚠️ 隐患：后续如果刷海外版固件、切换地区相关场景，缺少这个资源；OTA校验有可能提示预置文件缺失（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.android.wifi.resources.overlay.WifiResDualStaApEnableROW：com.android.wifi.resources.overlay.WifiResDualStaApEnableROW｜摩托罗拉 X30 Pro\n \n✅ 包类型\n \nWiFi RRO功能配置叠加包，ROW = 海外国际版\n \n- EnableROW：海外机型「开启双STA并发+热点并发」WiFi参数配置包\n\n📌 作用\n \n专门存放海外版本WiFi双STA并发、热点并发功能开关参数\n\n⚠️ 风险等级：低风险\n \n冻结影响：\n \n1. ✅ 国行本机WiFi、热点、双WiFi功能不受任何影响，不会破坏日常无线网络\n​\n2. ✅ 通话、蜂窝网络、指纹全部正常\n​\n3. ⚠️ 隐患：后续如果刷海外版固件、切换地区相关场景，缺少这个资源；OTA校验有可能提示预置文件缺失（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.android.wifi.resources.overlay.WifiResOnlyForPrc": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.android.wifi.resources.overlay.WifiResOnlyForPrc：com.android.wifi.resources.overlay.WifiResOnlyForPrc｜摩托罗拉 X30 Pro\n \n✅ 包类型\n \n国行专属WiFi RRO资源叠加包，摩托罗拉原厂预置\n\n📌 作用\n \n专门为国行机型加载中国大陆地区WiFi相关定制参数，适配国内射频规范、WiFi功能限制与特性配置\n\n冻结后果：\n \n1. WiFi相关国行专属参数丢失，WiFi功能行为异常\n​\n2. 有可能出现WiFi扫描、热点、无线连接隐性故障\n​\n3. OTA系统升级校验失败（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.android.wifi.resources.overlay.WifiResOnlyForPrc：com.android.wifi.resources.overlay.WifiResOnlyForPrc｜摩托罗拉 X30 Pro\n \n✅ 包类型\n \n国行专属WiFi RRO资源叠加包，摩托罗拉原厂预置\n\n📌 作用\n \n专门为国行机型加载中国大陆地区WiFi相关定制参数，适配国内射频规范、WiFi功能限制与特性配置\n\n冻结后果：\n \n1. WiFi相关国行专属参数丢失，WiFi功能行为异常\n​\n2. 有可能出现WiFi扫描、热点、无线连接隐性故障\n​\n3. OTA系统升级校验失败（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.actions.overlayprc": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.motorola.actions.overlayprc：com.motorola.actions.overlayprc｜摩托罗拉 X30 Pro\n \n✅ 包类型\n \n国行PRC专属 RRO资源叠加包\n目标主程序： com.motorola.actions （Moto Actions 摩托罗拉手势功能）\n\n📌 作用\n \n为国行机型Moto Actions手势功能提供国行专属文字、页面资源、区域参数\n\n⚠️ 风险等级：中低风险\n \n冻结后果：\n \n1. Moto Actions手势设置页面UI资源异常，部分文字变回原生样式\n​\n2. ✅ 手机通话、WiFi、指纹、基础系统运行不受影响\n​\n3. ⚠️ 手势主功能大概率依旧可以正常工作，但是国行定制资源丢失\n​\n4. ⚠️ OTA升级有可能校验预置文件缺失（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.motorola.actions.overlayprc：com.motorola.actions.overlayprc｜摩托罗拉 X30 Pro\n \n✅ 包类型\n \n国行PRC专属 RRO资源叠加包\n目标主程序： com.motorola.actions （Moto Actions 摩托罗拉手势功能）\n\n📌 作用\n \n为国行机型Moto Actions手势功能提供国行专属文字、页面资源、区域参数\n\n⚠️ 风险等级：中低风险\n \n冻结后果：\n \n1. Moto Actions手势设置页面UI资源异常，部分文字变回原生样式\n​\n2. ✅ 手机通话、WiFi、指纹、基础系统运行不受影响\n​\n3. ⚠️ 手势主功能大概率依旧可以正常工作，但是国行定制资源丢失\n​\n4. ⚠️ OTA升级有可能校验预置文件缺失（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.google.android.carrier.prc.overlay": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.google.android.carrier.prc.overlay：com.google.android.carrier.prc.overlay｜摩托罗拉 X30 Pro\n \n✅ 包类型\n \nRRO运行时资源叠加包，谷歌运营商配置国行PRC专属Overlay\n摩托罗拉出厂预置，纯资源包，没有业务代码，无后台进程\n\n📌 作用\n \n为国行机型谷歌运营商相关模块提供国行资源参数\n\n冻结后果：\n \n1. 如果你本机没有启用GMS谷歌服务，冻结后手机通话、短信、蜂窝网络、WiFi、指纹基本不受影响\n​\n2. 一旦后续启用GMS谷歌相关运营商业务，有可能谷歌运营商相关配置读取异常\n​\n3. ⚠️ 属于系统预置Overlay，冻结有可能OTA校验提示预置文件缺失（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.google.android.carrier.prc.overlay：com.google.android.carrier.prc.overlay｜摩托罗拉 X30 Pro\n \n✅ 包类型\n \nRRO运行时资源叠加包，谷歌运营商配置国行PRC专属Overlay\n摩托罗拉出厂预置，纯资源包，没有业务代码，无后台进程\n\n📌 作用\n \n为国行机型谷歌运营商相关模块提供国行资源参数\n\n冻结后果：\n \n1. 如果你本机没有启用GMS谷歌服务，冻结后手机通话、短信、蜂窝网络、WiFi、指纹基本不受影响\n​\n2. 一旦后续启用GMS谷歌相关运营商业务，有可能谷歌运营商相关配置读取异常\n​\n3. ⚠️ 属于系统预置Overlay，冻结有可能OTA校验提示预置文件缺失（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.google.android.overlay.gmsconfig.china": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.google.android.overlay.gmsconfig.china：com.google.android.overlay.gmsconfig.china｜摩托罗拉 X30 Pro\n \n✅ 包类型\n \nGMS配置 RRO 资源叠加包（国行China版本）\n摩托罗拉平台签名预置Overlay，纯资源包，无业务代码，无后台进程\n\n📌 作用\n \n专门为国行机型提供GMS谷歌服务对应的国内区域配置资源\n\n冻结后果：\n \n1. ✅ 手机通话、短信、WiFi、指纹、支付等原生核心功能完全不受影响\n​\n2. ❌ 如果后续手动开启/安装GMS谷歌服务，谷歌相关配置加载异常，GMS功能报错\n​\n3. ⚠️ OTA升级有可能校验预置文件缺失，升级失败（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.google.android.overlay.gmsconfig.china：com.google.android.overlay.gmsconfig.china｜摩托罗拉 X30 Pro\n \n✅ 包类型\n \nGMS配置 RRO 资源叠加包（国行China版本）\n摩托罗拉平台签名预置Overlay，纯资源包，无业务代码，无后台进程\n\n📌 作用\n \n专门为国行机型提供GMS谷歌服务对应的国内区域配置资源\n\n冻结后果：\n \n1. ✅ 手机通话、短信、WiFi、指纹、支付等原生核心功能完全不受影响\n​\n2. ❌ 如果后续手动开启/安装GMS谷歌服务，谷歌相关配置加载异常，GMS功能报错\n​\n3. ⚠️ OTA升级有可能校验预置文件缺失，升级失败（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
       }
     }
   }
