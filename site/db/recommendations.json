@@ -827,6 +827,21 @@
  {
   "agrees": 7,
   "applied": false,
+  "author": "Algernon",
+  "author_id": "14979",
+  "category": "connect",
+  "created_at": "2026-11-27T08:35:50.104201Z",
+  "disagrees": 0,
+  "icon": "https://303562915.github.io/unicanta/icons/rustdesk.png",
+  "id": 33,
+  "license": "AGPL-3.0 许可证",
+  "name": "RustDesk",
+  "summary": "一款开源远程桌面应用程序，专为自托管设计，作为 TeamViewer 的替代方案。",
+  "url": "https://github.com/rustdesk/rustdesk"
+ },
+ {
+  "agrees": 7,
+  "applied": false,
   "author": "muzu",
   "author_id": "17228",
   "category": "vpn",
@@ -868,21 +883,6 @@
   "name": "komikku",
   "summary": "免费开源的漫画app，里面可以下载漫画源插件，可以一键备份收藏的漫画和分组。",
   "url": "https://github.com/komikku-app/komikku"
- },
- {
-  "agrees": 6,
-  "applied": false,
-  "author": "Algernon",
-  "author_id": "14979",
-  "category": "connect",
-  "created_at": "2026-11-27T08:35:50.104201Z",
-  "disagrees": 0,
-  "icon": "https://303562915.github.io/unicanta/icons/rustdesk.png",
-  "id": 33,
-  "license": "AGPL-3.0 许可证",
-  "name": "RustDesk",
-  "summary": "一款开源远程桌面应用程序，专为自托管设计，作为 TeamViewer 的替代方案。",
-  "url": "https://github.com/rustdesk/rustdesk"
  },
  {
   "agrees": 6,

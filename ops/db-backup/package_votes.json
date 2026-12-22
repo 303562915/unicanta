@@ -534,8 +534,8 @@
  {
   "no_votes": 2,
   "pkg": "com.android.compos.payload",
-  "total_votes": 2,
-  "unknown_votes": 0,
+  "total_votes": 3,
+  "unknown_votes": 1,
   "yes_votes": 0
  },
  {
@@ -1283,14 +1283,14 @@
  {
   "no_votes": 0,
   "pkg": "com.android.proxyhandler",
-  "total_votes": 10,
-  "unknown_votes": 0,
+  "total_votes": 11,
+  "unknown_votes": 1,
   "yes_votes": 10
  },
  {
-  "no_votes": 3,
+  "no_votes": 4,
   "pkg": "com.android.quicksearchbox",
-  "total_votes": 43,
+  "total_votes": 44,
   "unknown_votes": 3,
   "yes_votes": 37
  },
@@ -5026,9 +5026,9 @@
   "yes_votes": 0
  },
  {
-  "no_votes": 6,
+  "no_votes": 7,
   "pkg": "com.miui.voiceassist",
-  "total_votes": 51,
+  "total_votes": 52,
   "unknown_votes": 3,
   "yes_votes": 42
  },
@@ -5119,8 +5119,8 @@
  {
   "no_votes": 51,
   "pkg": "com.mobiletools.systemhelper",
-  "total_votes": 622,
-  "unknown_votes": 50,
+  "total_votes": 623,
+  "unknown_votes": 51,
   "yes_votes": 521
  },
  {
@@ -6918,9 +6918,9 @@
  {
   "no_votes": 0,
   "pkg": "com.qualcomm.qti.confdialer",
-  "total_votes": 2,
+  "total_votes": 3,
   "unknown_votes": 1,
-  "yes_votes": 1
+  "yes_votes": 2
  },
  {
   "no_votes": 0,
@@ -7959,9 +7959,9 @@
   "yes_votes": 0
  },
  {
-  "no_votes": 4,
+  "no_votes": 5,
   "pkg": "com.vivo.devicereg",
-  "total_votes": 41,
+  "total_votes": 42,
   "unknown_votes": 5,
   "yes_votes": 32
  },
@@ -8129,9 +8129,9 @@
  {
   "no_votes": 6,
   "pkg": "com.vivo.hybrid",
-  "total_votes": 38,
+  "total_votes": 39,
   "unknown_votes": 1,
-  "yes_votes": 31
+  "yes_votes": 32
  },
  {
   "no_votes": 0,
@@ -8528,9 +8528,9 @@
  {
   "no_votes": 0,
   "pkg": "com.wapi.wapicertmanage",
-  "total_votes": 5,
+  "total_votes": 6,
   "unknown_votes": 0,
-  "yes_votes": 5
+  "yes_votes": 6
  },
  {
   "no_votes": 3,
@@ -9242,9 +9242,9 @@
  {
   "no_votes": 0,
   "pkg": "vendor.qti.data.ntnsatapp",
-  "total_votes": 14,
+  "total_votes": 15,
   "unknown_votes": 2,
-  "yes_votes": 12
+  "yes_votes": 13
  },
  {
   "no_votes": 0,
