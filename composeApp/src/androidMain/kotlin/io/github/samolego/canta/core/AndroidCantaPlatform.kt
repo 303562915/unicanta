@@ -608,6 +608,7 @@ class AndroidCantaPlatform(
 
     override suspend fun pickFileToCache(mimeTypes: List<String>): String? {
         val launcher = anyFilePicker ?: return null
+        if (pendingAnyFile != null) return null
         val waiting = CompletableDeferred<String?>()
         pendingAnyFile = waiting
         withContext(Dispatchers.Main) { launcher.launch(mimeTypes.toTypedArray()) }
@@ -616,6 +617,16 @@ class AndroidCantaPlatform(
             pendingAnyFile = null
         }
         return path
+    }
+
+    override fun currentUserId(): Int = android.os.Process.myUid() / 100_000
+
+    override fun deleteToolCacheFile(path: String) {
+        runCatching {
+            val dir = File(context.cacheDir, "violet_picked").canonicalFile
+            val file = File(path).canonicalFile
+            if (file.parentFile == dir) file.delete()
+        }
     }
 
     /**

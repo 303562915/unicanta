@@ -698,4 +698,10 @@ interface CantaPlatform {
      * 用于分区镜像写入和模块 zip 刷入（root shell 可读取应用缓存路径）。
      */
     suspend fun pickFileToCache(mimeTypes: List<String> = listOf("*/*")): String? = null
+
+    /** 当前 Android 用户号（主用户为 0）；用于 sensorservice 的 --user 参数。 */
+    fun currentUserId(): Int = 0
+
+    /** 删除 [pickFileToCache] 产生的缓存文件；只允许删应用自己的 violet_picked 目录。 */
+    fun deleteToolCacheFile(path: String) {}
 }

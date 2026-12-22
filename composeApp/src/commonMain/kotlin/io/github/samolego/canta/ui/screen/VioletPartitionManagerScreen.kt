@@ -57,6 +57,7 @@ import io.github.samolego.canta.generated.resources.violet_partition_size
 import io.github.samolego.canta.generated.resources.violet_partition_title
 import io.github.samolego.canta.generated.resources.violet_partition_wipe
 import io.github.samolego.canta.generated.resources.violet_partition_write
+import io.github.samolego.canta.generated.resources.violet_root_required
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -82,6 +83,7 @@ fun VioletPartitionManagerScreen(
     var notice by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val pickFailedText = stringResource(Res.string.violet_partition_pick_failed)
+    val canRoot = rememberVioletRootAccess(handler)
 
     LaunchedEffect(Unit) {
         loading = true
@@ -89,23 +91,28 @@ fun VioletPartitionManagerScreen(
         result = run
         if (run.ok) {
             partitions = VioletTools.parsePartitions(run.output)
-            if (selected == null) selected = partitions.firstOrNull()
         }
         loading = false
     }
 
     fun execute(action: PartitionAction) {
         if (busy) return
+        busy = true
+        notice = null
         scope.launch {
-            busy = true
-            notice = null
-            val run = when (action) {
-                is PartitionAction.Dump -> handler.runTweakCommand(VioletTools.partitionDumpScript(action.entry), 60L * 60L * 1000L)
-                is PartitionAction.Wipe -> handler.runTweakCommand(VioletTools.partitionWipeScript(action.entry), 5L * 60L * 1000L)
-                is PartitionAction.Write -> handler.runTweakCommand(VioletTools.partitionWriteScript(action.entry, action.imagePath), 60L * 60L * 1000L)
+            try {
+                val run = when (action) {
+                    is PartitionAction.Dump -> handler.runTweakCommand(VioletTools.partitionDumpScript(action.entry), 60L * 60L * 1000L)
+                    is PartitionAction.Wipe -> handler.runTweakCommand(VioletTools.partitionWipeScript(action.entry), 5L * 60L * 1000L)
+                    is PartitionAction.Write -> handler.runTweakCommand(VioletTools.partitionWriteScript(action.entry, action.imagePath), 60L * 60L * 1000L)
+                }
+                result = run
+            } finally {
+                if (action is PartitionAction.Write) {
+                    platform.deleteToolCacheFile(action.imagePath)
+                }
+                busy = false
             }
-            result = run
-            busy = false
         }
     }
 
@@ -133,6 +140,13 @@ fun VioletPartitionManagerScreen(
                             CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                             Text(stringResource(Res.string.violet_busy), style = MaterialTheme.typography.bodySmall)
                         }
+                    }
+                    if (!canRoot) {
+                        Text(
+                            text = stringResource(Res.string.violet_root_required),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
                     }
                     notice?.let {
                         Text(text = it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
@@ -177,24 +191,31 @@ fun VioletPartitionManagerScreen(
                         ) {
                             Button(
                                 onClick = { pendingAction = PartitionAction.Dump(entry) },
-                                enabled = !busy && handler.supportsTweakCommands,
+                                enabled = !busy && canRoot && handler.supportsTweakCommands,
                                 modifier = Modifier.weight(1f),
                             ) {
                                 Text(stringResource(Res.string.violet_partition_dump), maxLines = 1)
                             }
                             Button(
                                 onClick = {
-                                    if (busy) return@Button
-                                    scope.launch {
-                                        val path = platform.pickFileToCache(listOf("*/*"))
-                                        if (path == null) {
-                                            notice = pickFailedText
-                                        } else {
-                                            pendingAction = PartitionAction.Write(entry, path)
+                                    if (!busy) {
+                                        busy = true
+                                        notice = null
+                                        scope.launch {
+                                            try {
+                                                val path = platform.pickFileToCache(listOf("*/*"))
+                                                if (path == null) {
+                                                    notice = pickFailedText
+                                                } else {
+                                                    pendingAction = PartitionAction.Write(entry, path)
+                                                }
+                                            } finally {
+                                                busy = false
+                                            }
                                         }
                                     }
                                 },
-                                enabled = !busy && handler.supportsTweakCommands,
+                                enabled = !busy && canRoot && handler.supportsTweakCommands,
                                 modifier = Modifier.weight(1f),
                             ) {
                                 Text(stringResource(Res.string.violet_partition_write), maxLines = 1)
@@ -202,7 +223,7 @@ fun VioletPartitionManagerScreen(
                         }
                         TextButton(
                             onClick = { pendingAction = PartitionAction.Wipe(entry) },
-                            enabled = !busy && handler.supportsTweakCommands,
+                            enabled = !busy && canRoot && handler.supportsTweakCommands,
                         ) {
                             Text(stringResource(Res.string.violet_partition_wipe), color = MaterialTheme.colorScheme.error)
                         }
@@ -271,10 +292,19 @@ fun VioletPartitionManagerScreen(
             is PartitionAction.Wipe -> stringResource(Res.string.violet_partition_confirm_wipe, entry.name)
             is PartitionAction.Write -> stringResource(Res.string.violet_partition_confirm_write, entry.name)
         }
+        val detail = buildString {
+            append(message)
+            append("\n\n")
+            append(entry.path)
+            if (action is PartitionAction.Write) {
+                append("\n")
+                append(action.imagePath.substringAfterLast('/'))
+            }
+        }
         AlertDialog(
             onDismissRequest = { pendingAction = null },
             title = { Text(entry.name) },
-            text = { Text(message) },
+            text = { Text(detail) },
             confirmButton = {
                 TextButton(onClick = {
                     pendingAction = null

@@ -52,6 +52,7 @@ import io.github.samolego.canta.generated.resources.violet_module_pick_failed
 import io.github.samolego.canta.generated.resources.violet_module_picked
 import io.github.samolego.canta.generated.resources.violet_module_reboot
 import io.github.samolego.canta.generated.resources.violet_module_title
+import io.github.samolego.canta.generated.resources.violet_root_required
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -67,6 +68,7 @@ fun VioletModuleManagerScreen(
     var engine by remember { mutableStateOf(ModuleEngine.MAGISK) }
     var picked by remember { mutableStateOf<List<PickedModule>>(emptyList()) }
     var busy by remember { mutableStateOf(false) }
+    var picking by remember { mutableStateOf(false) }
     var busyName by remember { mutableStateOf<String?>(null) }
     var result by remember { mutableStateOf<TweakRun?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
@@ -74,6 +76,7 @@ fun VioletModuleManagerScreen(
     var doneFailed by remember { mutableStateOf<Int?>(null) }
     var askingReboot by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val canRoot = rememberVioletRootAccess(handler)
 
     val pickFailedText = stringResource(Res.string.violet_module_pick_failed)
     val noneText = stringResource(Res.string.violet_module_none)
@@ -132,26 +135,33 @@ fun VioletModuleManagerScreen(
                 ) {
                     Button(
                         onClick = {
-                            if (busy) return@Button
-                            scope.launch {
-                                val path = platform.pickFileToCache(
-                                    listOf("application/zip", "application/octet-stream", "*/*"),
-                                )
-                                if (path == null) {
-                                    notice = pickFailedText
-                                } else {
-                                    picked = picked + PickedModule(path.substringAfterLast('/'), path)
-                                    notice = null
+                            if (!busy && !picking) {
+                                picking = true
+                                notice = null
+                                scope.launch {
+                                    try {
+                                        val path = platform.pickFileToCache(
+                                            listOf("application/zip", "application/octet-stream", "*/*"),
+                                        )
+                                        if (path == null) {
+                                            notice = pickFailedText
+                                        } else {
+                                            picked = picked + PickedModule(path.substringAfterLast('/'), path)
+                                        }
+                                    } finally {
+                                        picking = false
+                                    }
                                 }
                             }
                         },
-                        enabled = !busy,
+                        enabled = !busy && !picking,
                         modifier = Modifier.weight(1f),
                     ) {
                         Text(stringResource(Res.string.violet_module_pick), maxLines = 1)
                     }
                     TextButton(
                         onClick = {
+                            picked.forEach { platform.deleteToolCacheFile(it.path) }
                             picked = emptyList()
                             doneSuccess = null
                             doneFailed = null
@@ -179,7 +189,10 @@ fun VioletModuleManagerScreen(
                             maxLines = 1,
                         )
                         TextButton(
-                            onClick = { picked = picked.filterIndexed { i, _ -> i != index } },
+                            onClick = {
+                                platform.deleteToolCacheFile(module.path)
+                                picked = picked.filterIndexed { i, _ -> i != index }
+                            },
                             enabled = !busy,
                         ) {
                             Text(stringResource(Res.string.violet_cancel))
@@ -188,40 +201,60 @@ fun VioletModuleManagerScreen(
                 }
                 Button(
                     onClick = {
-                        if (busy) return@Button
-                        if (picked.isEmpty()) {
-                            notice = noneText
-                            return@Button
-                        }
-                        scope.launch {
-                            busy = true
-                            notice = null
-                            doneSuccess = null
-                            doneFailed = null
-                            var success = 0
-                            var failed = 0
-                            val log = StringBuilder()
-                            for ((index, module) in picked.withIndex()) {
-                                busyName = module.name
-                                val run = handler.runTweakCommand(
-                                    VioletTools.moduleInstallScript(engine, module.path),
-                                    180_000L,
-                                )
-                                if (run.ok) success++ else failed++
-                                log.append("[${index + 1}/${picked.size}] ${module.name}\n")
-                                log.append(run.output.ifBlank { if (run.ok) "OK" else "FAILED" }).append("\n\n")
+                        if (!busy) {
+                            if (picked.isEmpty()) {
+                                notice = noneText
+                            } else {
+                                busy = true
+                                notice = null
+                                doneSuccess = null
+                                doneFailed = null
+                                val snapshot = picked
+                                scope.launch {
+                                    try {
+                                        var success = 0
+                                        var failed = 0
+                                        val failedPaths = mutableSetOf<String>()
+                                        val log = StringBuilder()
+                                        for ((index, module) in snapshot.withIndex()) {
+                                            busyName = module.name
+                                            val run = handler.runTweakCommand(
+                                                VioletTools.moduleInstallScript(engine, module.path),
+                                                180_000L,
+                                            )
+                                            if (run.ok) {
+                                                success++
+                                                platform.deleteToolCacheFile(module.path)
+                                            } else {
+                                                failed++
+                                                failedPaths += module.path
+                                            }
+                                            log.append("[${index + 1}/${snapshot.size}] ${module.name}\n")
+                                            log.append(run.output.ifBlank { if (run.ok) "OK" else "FAILED" }).append("\n\n")
+                                        }
+                                        picked = snapshot.filter { it.path in failedPaths }
+                                        result = TweakRun(ok = failed == 0, output = log.toString().trim())
+                                        doneSuccess = success
+                                        doneFailed = failed
+                                    } finally {
+                                        busyName = null
+                                        busy = false
+                                    }
+                                }
                             }
-                            result = TweakRun(ok = failed == 0, output = log.toString().trim())
-                            doneSuccess = success
-                            doneFailed = failed
-                            busyName = null
-                            busy = false
                         }
                     },
-                    enabled = !busy && handler.supportsTweakCommands,
+                    enabled = !busy && canRoot && handler.supportsTweakCommands,
                     modifier = Modifier.fillMaxWidth().height(48.dp),
                 ) {
                     Text(stringResource(Res.string.violet_module_install))
+                }
+                if (!canRoot) {
+                    Text(
+                        text = stringResource(Res.string.violet_root_required),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
                 }
                 if (busy) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

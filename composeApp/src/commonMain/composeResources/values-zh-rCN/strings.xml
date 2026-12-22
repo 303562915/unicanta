@@ -3935,11 +3935,11 @@
     <string name="violet_android_id_hint">建议使用 16 位十六进制（0-9a-f）</string>
     <string name="violet_android_id_random">随机生成</string>
     <string name="violet_android_id_backup">备份当前</string>
-    <string name="violet_android_id_restore">恢复备份</string>
+    <string name="violet_android_id_restore">填入备份</string>
     <string name="violet_android_id_apply">应用</string>
     <string name="violet_android_id_backed_up">已备份当前安卓 ID</string>
     <string name="violet_android_id_no_backup">暂无备份的安卓 ID</string>
-    <string name="violet_android_id_invalid">请输入要修改的安卓 ID</string>
+    <string name="violet_android_id_invalid">请输入 16 位十六进制（0-9a-f）的安卓 ID</string>
     <string name="violet_android_id_applied">写入命令已执行；Android 8+ 上可能需重启或对部分应用不生效</string>
     <string name="violet_android_id_note">Android 8+ 的 ANDROID_ID 通常是按应用签名隔离的 SSAID，修改 settings 不保证影响所有应用。</string>
     <string name="violet_device_spoof_title">全局机型伪装</string>
@@ -3968,7 +3968,7 @@
     <string name="violet_sensor_empty">没有找到应用</string>
     <string name="violet_sensor_protected_count">已防护 %1$d 个应用</string>
     <string name="violet_sensor_restore_all">全部恢复</string>
-    <string name="violet_sensor_note">通过 cmd sensorservice 将应用传感器状态设为 idle；需要 Shizuku 或 root，部分机型不支持。该应用其他体感功能也会受影响。</string>
+    <string name="violet_sensor_note">通过 cmd sensorservice 将应用传感器状态设为 idle；需要 Shizuku 或 root，部分机型不支持。该应用其他体感功能也会受影响。重启后需重新打开本页恢复限制。</string>
     <string name="violet_partition_manager_title">分区管理</string>
     <string name="violet_partition_manager_desc">查看分区表，提取、写入或擦除分区（高风险）。</string>
     <string name="violet_partition_title">分区管理</string>
@@ -4002,5 +4002,10 @@
     <string name="violet_module_installing">正在刷入 %1$s…</string>
     <string name="violet_module_done">刷入结束：成功 %1$d，失败 %2$d</string>
     <string name="violet_module_clear">清空列表</string>
+    <string name="violet_selinux_confirm">确认切换 SELinux 模式？</string>
+    <string name="violet_root_required">此功能需要 root 权限（当前通道不是 root）。</string>
+    <string name="violet_spoof_remove">移除伪装模块</string>
+    <string name="violet_spoof_remove_confirm">将删除 /data/adb/modules/unicanta_device_spoof 与 service.d 开机脚本；重启后恢复原机属性。</string>
+    <string name="violet_spoof_removed">已移除伪装模块与开机脚本，重启后恢复原机属性</string>
     <string name="violet_module_note">需要 root；刷入完成后重启生效。模块 zip 会先复制到应用缓存。</string>
 </resources>

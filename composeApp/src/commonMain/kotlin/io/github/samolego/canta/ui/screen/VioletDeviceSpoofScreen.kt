@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -32,6 +33,9 @@ import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.core.TweakRun
 import io.github.samolego.canta.data.violet.VioletTools
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.violet_cancel
+import io.github.samolego.canta.generated.resources.violet_confirm
+import io.github.samolego.canta.generated.resources.violet_root_required
 import io.github.samolego.canta.generated.resources.violet_spoof_applied
 import io.github.samolego.canta.generated.resources.violet_spoof_apply
 import io.github.samolego.canta.generated.resources.violet_spoof_brand
@@ -44,6 +48,9 @@ import io.github.samolego.canta.generated.resources.violet_spoof_manufacturer
 import io.github.samolego.canta.generated.resources.violet_spoof_model
 import io.github.samolego.canta.generated.resources.violet_spoof_no_original
 import io.github.samolego.canta.generated.resources.violet_spoof_note
+import io.github.samolego.canta.generated.resources.violet_spoof_remove
+import io.github.samolego.canta.generated.resources.violet_spoof_remove_confirm
+import io.github.samolego.canta.generated.resources.violet_spoof_removed
 import io.github.samolego.canta.generated.resources.violet_spoof_required
 import io.github.samolego.canta.generated.resources.violet_spoof_save_original
 import io.github.samolego.canta.generated.resources.violet_spoof_saved
@@ -73,12 +80,15 @@ fun VioletDeviceSpoofScreen(
     var busy by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<TweakRun?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
+    var askingRemove by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val canRoot = rememberVioletRootAccess(handler)
 
     val savedText = stringResource(Res.string.violet_spoof_saved)
     val noOriginalText = stringResource(Res.string.violet_spoof_no_original)
     val requiredText = stringResource(Res.string.violet_spoof_required)
     val appliedText = stringResource(Res.string.violet_spoof_applied)
+    val removedText = stringResource(Res.string.violet_spoof_removed)
 
     suspend fun refresh() {
         val run = handler.runTweakCommand(VioletTools.devicePropsScript(), 30_000L)
@@ -245,25 +255,35 @@ fun VioletDeviceSpoofScreen(
                             val script = VioletTools.deviceSpoofScript(brand, manufacturer, model, device, fingerprint)
                             if (script == null) {
                                 notice = requiredText
-                                return@Button
-                            }
-                            scope.launch {
+                            } else if (!busy) {
                                 busy = true
                                 notice = null
-                                val run = handler.runTweakCommand(script, 60_000L)
-                                result = run
-                                if (run.ok) {
-                                    notice = appliedText
-                                    refresh()
+                                scope.launch {
+                                    try {
+                                        val run = handler.runTweakCommand(script, 60_000L)
+                                        result = run
+                                        if (run.ok) {
+                                            notice = appliedText
+                                            refresh()
+                                        }
+                                    } finally {
+                                        busy = false
+                                    }
                                 }
-                                busy = false
                             }
                         },
-                        enabled = !busy && handler.supportsTweakCommands,
+                        enabled = !busy && canRoot && handler.supportsTweakCommands,
                         modifier = Modifier.weight(1f).height(48.dp),
                     ) {
                         Text(stringResource(Res.string.violet_spoof_apply))
                     }
+                }
+                if (!canRoot) {
+                    Text(
+                        text = stringResource(Res.string.violet_root_required),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
                 }
             }
             VioletCard {
@@ -272,7 +292,42 @@ fun VioletDeviceSpoofScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                TextButton(
+                    onClick = { if (!busy) askingRemove = true },
+                    enabled = !busy && canRoot && handler.supportsTweakCommands,
+                ) {
+                    Text(stringResource(Res.string.violet_spoof_remove), color = MaterialTheme.colorScheme.error)
+                }
             }
         }
+    }
+
+    if (askingRemove) {
+        AlertDialog(
+            onDismissRequest = { askingRemove = false },
+            title = { Text(stringResource(Res.string.violet_spoof_remove)) },
+            text = { Text(stringResource(Res.string.violet_spoof_remove_confirm)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    askingRemove = false
+                    if (!busy) {
+                        busy = true
+                        notice = null
+                        scope.launch {
+                            try {
+                                val run = handler.runTweakCommand(VioletTools.removeDeviceSpoofScript(), 30_000L)
+                                result = run
+                                if (run.ok) notice = removedText
+                            } finally {
+                                busy = false
+                            }
+                        }
+                    }
+                }) { Text(stringResource(Res.string.violet_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { askingRemove = false }) { Text(stringResource(Res.string.violet_cancel)) }
+            },
+        )
     }
 }

@@ -10,11 +10,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,6 +33,10 @@ import io.github.samolego.canta.core.TweakRun
 import io.github.samolego.canta.data.violet.VioletTools
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.violet_busy
+import io.github.samolego.canta.generated.resources.violet_cancel
+import io.github.samolego.canta.generated.resources.violet_confirm
+import io.github.samolego.canta.generated.resources.violet_root_required
+import io.github.samolego.canta.generated.resources.violet_selinux_confirm
 import io.github.samolego.canta.generated.resources.violet_selinux_current
 import io.github.samolego.canta.generated.resources.violet_selinux_loading
 import io.github.samolego.canta.generated.resources.violet_selinux_note
@@ -51,7 +57,9 @@ fun VioletSelinuxScreen(
     var loading by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<TweakRun?>(null) }
+    var asking by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val canRoot = rememberVioletRootAccess(handler)
 
     fun loadMode() {
         scope.launch {
@@ -105,17 +113,9 @@ fun VioletSelinuxScreen(
             VioletCard {
                 Button(
                     onClick = {
-                        if (busy) return@Button
-                        val enforce = mode == "permissive"
-                        scope.launch {
-                            busy = true
-                            val run = handler.runTweakCommand(VioletTools.setSelinuxScript(enforce), 30_000L)
-                            result = run
-                            if (run.ok) mode = VioletTools.selinuxMode(run.output) ?: mode
-                            busy = false
-                        }
+                        if (!busy) asking = true
                     },
-                    enabled = !loading && !busy && handler.supportsTweakCommands && (mode == "enforcing" || mode == "permissive"),
+                    enabled = !loading && !busy && canRoot && handler.supportsTweakCommands && (mode == "enforcing" || mode == "permissive"),
                     modifier = Modifier.fillMaxWidth().height(48.dp),
                 ) {
                     Text(
@@ -124,6 +124,13 @@ fun VioletSelinuxScreen(
                             "permissive" -> stringResource(Res.string.violet_selinux_to_enforcing)
                             else -> stringResource(Res.string.violet_selinux_unknown)
                         },
+                    )
+                }
+                if (!canRoot && !loading) {
+                    Text(
+                        text = stringResource(Res.string.violet_root_required),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
                     )
                 }
                 if (busy) {
@@ -142,5 +149,34 @@ fun VioletSelinuxScreen(
                 )
             }
         }
+    }
+
+    if (asking) {
+        val enforce = mode == "permissive"
+        AlertDialog(
+            onDismissRequest = { asking = false },
+            title = { Text(stringResource(Res.string.violet_selinux_title)) },
+            text = { Text(stringResource(Res.string.violet_selinux_confirm)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    asking = false
+                    if (!busy) {
+                        busy = true
+                        scope.launch {
+                            try {
+                                val run = handler.runTweakCommand(VioletTools.setSelinuxScript(enforce), 30_000L)
+                                result = run
+                                if (run.ok) mode = VioletTools.selinuxMode(run.output) ?: mode
+                            } finally {
+                                busy = false
+                            }
+                        }
+                    }
+                }) { Text(stringResource(Res.string.violet_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { asking = false }) { Text(stringResource(Res.string.violet_cancel)) }
+            },
+        )
     }
 }

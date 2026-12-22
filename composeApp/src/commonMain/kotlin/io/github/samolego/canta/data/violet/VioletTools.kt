@@ -47,8 +47,10 @@ object VioletTools {
 
     fun androidIdGetScript(): String = "settings get secure android_id"
 
+    fun isValidAndroidId(id: String): Boolean = id.trim().matches(Regex("(?i)^[0-9a-f]{16}$"))
+
     fun androidIdSetScript(id: String): String =
-        "settings put secure android_id ${shellQuote(id)}"
+        "settings put secure android_id ${shellQuote(id.trim())}"
 
     fun randomAndroidId(): String =
         (1..16).map { "0123456789abcdef"[Random.nextInt(16)] }.joinToString("")
@@ -103,6 +105,9 @@ done
         val resetLines = props.joinToString("\n") { (key, value) ->
             "resetprop ${shellQuote(key)} ${shellQuote(value)}"
         }
+        val resetApplyLines = props.joinToString("\n") { (key, value) ->
+            "resetprop ${shellQuote(key)} ${shellQuote(value)} || { echo 'resetprop 写入失败：$key'; exit 1; }"
+        }
 
         return buildString {
             append("set -u\n")
@@ -113,19 +118,23 @@ done
             append("cat > \"${'$'}MOD/module.prop\" <<'$HEREDOC'\n")
             append("id=$SPOOF_MODULE_ID\nname=UniCanta Device Spoof\nversion=1.0\nversionCode=1\nauthor=UniCanta\ndescription=Global device property spoof managed by UniCanta\n")
             append("$HEREDOC\n")
+            append("[ -s \"${'$'}MOD/module.prop\" ] || { echo '写入 module.prop 失败'; exit 1; }\n")
             append("cat > \"${'$'}MOD/system.prop\" <<'$HEREDOC'\n")
             append(systemProp).append("\n")
             append("$HEREDOC\n")
+            append("[ -s \"${'$'}MOD/system.prop\" ] || { echo '写入 system.prop 失败'; exit 1; }\n")
             append("cat > \"${'$'}MOD/post-fs-data.sh\" <<'$HEREDOC'\n#!/system/bin/sh\n")
             append(resetLines).append("\n")
             append("$HEREDOC\n")
-            append("chmod 0755 \"${'$'}MOD/post-fs-data.sh\"\n")
+            append("[ -s \"${'$'}MOD/post-fs-data.sh\" ] || { echo '写入 post-fs-data.sh 失败'; exit 1; }\n")
+            append("chmod 0755 \"${'$'}MOD/post-fs-data.sh\" || exit 1\n")
             append("cat > \"${'$'}SVC\" <<'$HEREDOC'\n#!/system/bin/sh\n")
             append(resetLines).append("\n")
             append("$HEREDOC\n")
-            append("chmod 0755 \"${'$'}SVC\"\n")
+            append("[ -s \"${'$'}SVC\" ] || { echo '写入 service.d 脚本失败'; exit 1; }\n")
+            append("chmod 0755 \"${'$'}SVC\" || exit 1\n")
             append("if command -v resetprop >/dev/null 2>&1; then\n")
-            append(resetLines).append("\n")
+            append(resetApplyLines).append("\n")
             append("echo '已应用，重启后由模块保持'\n")
             append("else\n")
             append("echo '找不到 resetprop；已写入开机模块，重启后由模块生效'\n")
@@ -133,9 +142,13 @@ done
         }
     }
 
-    /** 当前 Android 用户号：uid / 100000（与 violet_Box 的 SensorCommand 口径一致）。 */
-    fun parseUserId(output: String): Int? =
-        output.trim().toLongOrNull()?.takeIf { it >= 0 }?.let { (it / 100_000L).toInt() }
+    /** 移除本应用写入的设备伪装模块与 service.d 开机脚本；重启后恢复原机属性。 */
+    fun removeDeviceSpoofScript(): String = """
+if [ "${'$'}(id -u)" != 0 ]; then echo '需要 root 权限'; exit 1; fi
+rm -rf /data/adb/modules/$SPOOF_MODULE_ID
+rm -f /data/adb/service.d/99-unicanta-device-spoof.sh
+echo '已移除伪装模块与开机脚本，重启后恢复原机属性'
+"""
 
     fun sensorGuardScript(pkg: String, userId: Int, enable: Boolean): String? {
         if (!pkg.matches(Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)*")) || userId < 0) return null
@@ -179,7 +192,8 @@ done
 if [ "${'$'}(id -u)" != 0 ]; then echo '需要 root 权限'; exit 1; fi
 OUTDIR=/sdcard/Download/UniCanta
 mkdir -p "${'$'}OUTDIR" 2>/dev/null || OUTDIR=/sdcard
-OUT="${'$'}OUTDIR/$safeName.img"
+STAMP=$(date +%Y%m%d-%H%M%S)
+OUT="${'$'}OUTDIR/${safeName}_${'$'}{STAMP}.img"
 dd if=${shellQuote(entry.path)} of="${'$'}OUT" bs=4M conv=fsync || exit 1
 echo "输出：${'$'}OUT"
 """

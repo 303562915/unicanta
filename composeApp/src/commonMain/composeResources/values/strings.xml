@@ -4023,11 +4023,11 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="violet_android_id_hint">16 hex characters (0-9a-f) recommended</string>
     <string name="violet_android_id_random">Random</string>
     <string name="violet_android_id_backup">Back up current</string>
-    <string name="violet_android_id_restore">Restore backup</string>
+    <string name="violet_android_id_restore">Fill backup</string>
     <string name="violet_android_id_apply">Apply</string>
     <string name="violet_android_id_backed_up">Current Android ID backed up</string>
     <string name="violet_android_id_no_backup">No Android ID backup yet</string>
-    <string name="violet_android_id_invalid">Enter an Android ID first</string>
+    <string name="violet_android_id_invalid">Enter a 16-character hex Android ID (0-9a-f)</string>
     <string name="violet_android_id_applied">Write command finished; on Android 8+ a reboot may be needed and some apps may ignore it</string>
     <string name="violet_android_id_note">On Android 8+, ANDROID_ID is usually a per-signing-key SSAID; changing settings is best-effort and may not affect every app.</string>
     <string name="violet_device_spoof_title">Global device spoof</string>
@@ -4056,7 +4056,7 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="violet_sensor_empty">No apps found</string>
     <string name="violet_sensor_protected_count">%1$d apps guarded</string>
     <string name="violet_sensor_restore_all">Restore all</string>
-    <string name="violet_sensor_note">Uses cmd sensorservice to set an app's sensor state to idle; needs Shizuku or root and is unsupported on some ROMs. Other motion features of that app are affected too.</string>
+    <string name="violet_sensor_note">Uses cmd sensorservice to set an app's sensor state to idle; needs Shizuku or root and is unsupported on some ROMs. Other motion features of that app are affected too. After a reboot, reopen this page to reapply the guard.</string>
     <string name="violet_partition_manager_title">Partition manager</string>
     <string name="violet_partition_manager_desc">Inspect partitions and dump, write or wipe them (high risk).</string>
     <string name="violet_partition_title">Partition manager</string>
@@ -4090,6 +4090,11 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="violet_module_installing">Installing %1$s…</string>
     <string name="violet_module_done">Finished: %1$d succeeded, %2$d failed</string>
     <string name="violet_module_clear">Clear list</string>
+    <string name="violet_selinux_confirm">Switch SELinux mode?</string>
+    <string name="violet_root_required">This feature requires root (the current route is not root).</string>
+    <string name="violet_spoof_remove">Remove spoof module</string>
+    <string name="violet_spoof_remove_confirm">Delete /data/adb/modules/unicanta_device_spoof and the service.d boot script? The original properties return after a reboot.</string>
+    <string name="violet_spoof_removed">Spoof module and boot script removed; reboot to restore the original properties</string>
     <string name="violet_module_note">Needs root; reboot after installing. Module zips are copied into the app cache first.</string>
 </resources>
 

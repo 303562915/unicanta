@@ -165,20 +165,23 @@ fun VioletAndroidIdScreen(
                     Button(
                         onClick = {
                             val value = input.trim()
-                            if (value.isEmpty()) {
+                            if (!VioletTools.isValidAndroidId(value)) {
                                 notice = invalidText
-                                return@Button
-                            }
-                            scope.launch {
+                            } else {
                                 busy = true
                                 notice = null
-                                val run = handler.runTweakCommand(VioletTools.androidIdSetScript(value), 30_000L)
-                                result = run
-                                if (run.ok) {
-                                    notice = appliedText
-                                    refresh()
+                                scope.launch {
+                                    try {
+                                        val run = handler.runTweakCommand(VioletTools.androidIdSetScript(value), 30_000L)
+                                        result = run
+                                        if (run.ok) {
+                                            notice = appliedText
+                                            refresh()
+                                        }
+                                    } finally {
+                                        busy = false
+                                    }
                                 }
-                                busy = false
                             }
                         },
                         enabled = !busy && handler.supportsTweakCommands,

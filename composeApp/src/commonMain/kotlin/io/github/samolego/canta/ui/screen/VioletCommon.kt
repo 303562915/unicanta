@@ -16,6 +16,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -23,6 +28,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.samolego.canta.core.CantaHandler
 import io.github.samolego.canta.core.TweakFailure
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.violet_broken
@@ -118,6 +124,17 @@ fun violetFailureMessage(failure: TweakFailure?): String? = when (failure) {
     TweakFailure.Unsupported -> stringResource(Res.string.violet_unsupported)
     TweakFailure.Broken -> stringResource(Res.string.violet_broken)
     null -> null
+}
+
+/** 当前特权 shell 是否真的是 uid 0；Shizuku 普通 shell（uid 2000）会返回 false。 */
+@Composable
+fun rememberVioletRootAccess(handler: CantaHandler): Boolean {
+    var root by remember { mutableStateOf(false) }
+    LaunchedEffect(handler) {
+        val run = handler.runTweakCommand("id -u", 30_000L)
+        root = run.ok && run.output.trim() == "0"
+    }
+    return root
 }
 
 /** 按字节数给出简短可读大小。 */

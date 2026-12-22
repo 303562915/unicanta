@@ -57,7 +57,7 @@ fun VioletSensorGuardScreen(
     var loadError by remember { mutableStateOf<String?>(null) }
     var protected by remember { mutableStateOf(emptySet<String>()) }
     var query by remember { mutableStateOf("") }
-    var userId by remember { mutableStateOf<Int?>(null) }
+    val userId = remember { platform.currentUserId() }
     var busy by remember { mutableStateOf(false) }
     var busyPackage by remember { mutableStateOf<String?>(null) }
     var result by remember { mutableStateOf<TweakRun?>(null) }
@@ -77,18 +77,15 @@ fun VioletSensorGuardScreen(
             .filter { it.isNotEmpty() }
             .toSet()
         protected = stored
-        val uidRun = handler.runTweakCommand("id -u", 30_000L)
-        if (uidRun.ok) userId = VioletTools.parseUserId(uidRun.output)
-        val uid = userId
-        if (uid != null && stored.isNotEmpty()) {
+        if (stored.isNotEmpty()) {
             for (pkg in stored) {
-                val script = VioletTools.sensorGuardScript(pkg, uid, enable = true) ?: continue
+                val script = VioletTools.sensorGuardScript(pkg, userId, enable = true) ?: continue
                 val run = handler.runTweakCommand(script, 30_000L)
                 if (!run.ok) result = run
             }
         }
         val loaded = runCatching { handler.loadApps() }.getOrNull()
-        if (loaded == null) {
+        if (loaded == null || (loaded.isEmpty() && !handler.isAuthorized)) {
             loadError = noPrivilegeText
         } else {
             apps = loaded.filter { !it.isUninstalled }.sortedBy { it.name.lowercase() }
@@ -97,40 +94,47 @@ fun VioletSensorGuardScreen(
     }
 
     fun toggle(pkg: String, enable: Boolean) {
-        val uid = userId
-        if (uid == null || busy || !handler.supportsTweakCommands) return
-        val script = VioletTools.sensorGuardScript(pkg, uid, enable) ?: return
+        if (busy || !handler.supportsTweakCommands) return
+        val script = VioletTools.sensorGuardScript(pkg, userId, enable) ?: return
+        busy = true
+        busyPackage = pkg
         scope.launch {
-            busy = true
-            busyPackage = pkg
-            val run = handler.runTweakCommand(script, 30_000L)
-            result = run
-            if (run.ok) {
-                persist(if (enable) protected + pkg else protected - pkg)
+            try {
+                val run = handler.runTweakCommand(script, 30_000L)
+                result = run
+                if (run.ok) {
+                    persist(if (enable) protected + pkg else protected - pkg)
+                }
+            } finally {
+                busyPackage = null
+                busy = false
             }
-            busyPackage = null
-            busy = false
         }
     }
 
     fun restoreAll() {
-        val uid = userId
-        if (uid == null || busy || protected.isEmpty() || !handler.supportsTweakCommands) return
+        if (busy || protected.isEmpty() || !handler.supportsTweakCommands) return
+        busy = true
+        val snapshot = protected.toList()
         scope.launch {
-            busy = true
-            val remaining = protected.toMutableSet()
-            val log = StringBuilder()
-            for (pkg in protected.toList()) {
-                busyPackage = pkg
-                val script = VioletTools.sensorGuardScript(pkg, uid, enable = false) ?: continue
-                val run = handler.runTweakCommand(script, 30_000L)
-                log.append(pkg).append(": ").append(if (run.ok) "OK" else run.output.ifBlank { "FAILED" }).append('\n')
-                if (run.ok) remaining.remove(pkg)
+            try {
+                val remaining = snapshot.toMutableSet()
+                val log = StringBuilder()
+                for (pkg in snapshot) {
+                    busyPackage = pkg
+                    val script = VioletTools.sensorGuardScript(pkg, userId, enable = false) ?: continue
+                    val run = handler.runTweakCommand(script, 30_000L)
+                    log.append(pkg).append(": ").append(if (run.ok) "OK" else run.output.ifBlank { "FAILED" }).append('\n')
+                    if (run.ok) {
+                        remaining.remove(pkg)
+                        persist(remaining)
+                    }
+                }
+                result = TweakRun(ok = remaining.isEmpty(), output = log.toString().trim())
+            } finally {
+                busyPackage = null
+                busy = false
             }
-            persist(remaining)
-            result = TweakRun(ok = remaining.isEmpty(), output = log.toString().trim())
-            busyPackage = null
-            busy = false
         }
     }
 
@@ -236,7 +240,7 @@ fun VioletSensorGuardScreen(
                     Switch(
                         checked = app.packageName in protected,
                         onCheckedChange = { enable -> toggle(app.packageName, enable) },
-                        enabled = !busy && userId != null && handler.supportsTweakCommands,
+                        enabled = !busy && handler.supportsTweakCommands,
                     )
                 }
             }
