@@ -7,4 +7,7 @@
     <string name="rd_info_updated">最近更新</string>
     <string name="rd_info_topics">标签</string>
     <string name="recommend_apk_cancel">取消</string>
+    <string name="rd_readme_loading">正在加载 README…</string>
+    <string name="rd_readme_failed">README 加载失败</string>
+    <string name="rd_readme_back">返回</string>
 </resources>

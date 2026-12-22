@@ -17,10 +17,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -337,8 +341,16 @@ internal fun AppInfoSection(lines: List<InfoLine>) {
  * 表格 / 图片）。没有 README 的条目（社区条目 / 非 GitHub 条目 / 抓取失败）不画这张卡，见调用点。
  */
 @Composable
-internal fun AppInfoTextCard(title: String, body: String) {
+internal fun AppInfoTextCard(title: String, body: String, onLinkClick: ((String) -> Unit)? = null) {
     val scheme = MaterialTheme.colorScheme
+    val defaultUriHandler = LocalUriHandler.current
+    val readmeUriHandler = remember(defaultUriHandler, onLinkClick) {
+        object : UriHandler {
+            override fun openUri(uri: String) {
+                if (onLinkClick != null) onLinkClick(uri) else defaultUriHandler.openUri(uri)
+            }
+        }
+    }
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
@@ -353,12 +365,15 @@ internal fun AppInfoTextCard(title: String, body: String) {
                 fontSize = 11.sp,
                 color = scheme.onSurfaceVariant,
             )
-            MiniMarkdown(
-                text = body,
-                baseStyle = TextStyle(fontSize = 12.sp, lineHeight = 18.sp),
-                color = scheme.onSurface,
-                documentImages = true,
-            )
+            // README 里的链接由调用方决定去处（同仓库的 .md 在应用内切换，其余交给系统浏览器）。
+            CompositionLocalProvider(LocalUriHandler provides readmeUriHandler) {
+                MiniMarkdown(
+                    text = body,
+                    baseStyle = TextStyle(fontSize = 12.sp, lineHeight = 18.sp),
+                    color = scheme.onSurface,
+                    documentImages = true,
+                )
+            }
         }
     }
 }

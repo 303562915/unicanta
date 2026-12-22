@@ -6,7 +6,7 @@ package io.github.samolego.canta.data.recommend
  * （相对 → raw.githubusercontent.com/HEAD/…，GitHub blob → raw；raw 再套 gh-proxy），
  * HTML `<img>` 转成 Markdown 图片，最后截断到 [limit] 个字符。
  */
-private val HTML_IMG_TAG = Regex("""<img\b[^>]*>""", RegexOption.IGNORE_CASE)
+private val HTML_IMG_TAG = Regex("""(?s)<img\b[^>]*>""", RegexOption.IGNORE_CASE)
 private val HTML_IMG_SRC = Regex("""src\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
 private val HTML_IMG_ALT = Regex("""alt\s*=\s*["']([^"']*)["']""", RegexOption.IGNORE_CASE)
 private val MD_IMAGE = Regex("""!\[([^\]]*)\]\(\s*(<[^>]+>|[^)\s]+)(?:\s+["'][^)]*["'])?\s*\)""")
@@ -18,8 +18,71 @@ private val SVG_HOSTS = listOf(
     "opencollective.com", "localsend.org", "github-stats-extended.vercel.app", "shields.rbtlog.dev",
     "repology.org", "codecov.io", "coveralls.io", "ci.appveyor.com",
 )
+private val MD_LINK = Regex("""(?<!!)\[([^\]]*)\]\(\s*(<[^>]+>|[^)\s]+)(?:\s+["'][^)]*["'])?\s*\)""")
+private val GITHUB_BLOB_LINK = Regex("""^https?://(?:www\.)?github\.com/([^/]+)/([^/]+)/blob/([^/]+)/(.+)$""", RegexOption.IGNORE_CASE)
+private val GITHUB_RAW_LINK = Regex("""^https?://raw\.githubusercontent\.com/([^/]+)/([^/]+)/([^/]+)/(.+)$""", RegexOption.IGNORE_CASE)
 
-fun normalizeReadmeMarkdown(markdown: String, repoUrl: String, limit: Int = 8000): String {
+/** 完整 README 的字符上限：在线抓取时用，远高于目录里那份 8000 字截断稿。 */
+const val README_FULL_LIMIT: Int = 200_000
+
+/**
+ * README 里的相对链接 → GitHub 绝对地址（按仓库根解析，`..` 规整掉）。
+ * 已经带协议 / 锚点 / mailto / data 的返回 null（调用方保持原样）。
+ */
+private fun resolveRepoLink(dest: String, owner: String, repo: String, fileDir: String): String? {
+    val d = dest.trim().trim('<', '>')
+    if (d.isEmpty()) return null
+    val lower = d.lowercase()
+    if (lower.startsWith("http://") || lower.startsWith("https://") || lower.startsWith("mailto:") ||
+        lower.startsWith("#") || lower.startsWith("data:")
+    ) return null
+    val fragment = if ('#' in d) "#" + d.substringAfter('#') else ""
+    val path = d.substringBefore('#').substringBefore('?').trimStart('/')
+    val prefix = if (fileDir.isEmpty()) "" else "$fileDir/"
+    val segments = mutableListOf<String>()
+    for (seg in "/$owner/$repo/blob/HEAD/$prefix$path".split('/')) {
+        when (seg) {
+            "", "." -> Unit
+            ".." -> if (segments.isNotEmpty()) segments.removeAt(segments.lastIndex)
+            else -> segments.add(seg)
+        }
+    }
+    if (segments.size < 3) return null
+    return "https://github.com/" + segments.joinToString("/") + fragment
+}
+
+/**
+ * 同仓库的 Markdown 文件链接（GitHub blob / raw 地址，或已被 [normalizeReadmeMarkdown] 转成
+ * blob 的相对链接）→ 仓库内路径（不含 #anchor）；别的仓库、非 Markdown 文件返回 null。
+ */
+fun githubReadmeFileTarget(repoUrl: String, link: String): String? {
+    val owner = githubOwnerOf(repoUrl)
+    val repo = githubRepoOf(repoUrl)
+    if (owner.isEmpty() || repo.isEmpty()) return null
+    val clean = link.substringBefore('#').substringBefore('?')
+    val blob = GITHUB_BLOB_LINK.find(clean)
+    val raw = if (blob == null) GITHUB_RAW_LINK.find(clean) else null
+    val o: String; val r: String; val path: String
+    if (blob != null) {
+        o = blob.groupValues[1]; r = blob.groupValues[2]; path = blob.groupValues[4]
+    } else if (raw != null) {
+        o = raw.groupValues[1]; r = raw.groupValues[2]; path = raw.groupValues[4]
+    } else {
+        return null
+    }
+    if (!o.equals(owner, ignoreCase = true) || !r.equals(repo, ignoreCase = true)) return null
+    val lower = path.lowercase()
+    if (!lower.endsWith(".md") && !lower.endsWith(".markdown")) return null
+    return path
+}
+
+fun normalizeReadmeMarkdown(
+    markdown: String,
+    repoUrl: String,
+    limit: Int = README_FULL_LIMIT,
+    /** 当前 README 在仓库里的路径（`docs/README.md` 之类）：相对链接按它所在目录解析；空串 = 仓库根。 */
+    filePath: String = "",
+): String {
     if (markdown.isBlank()) return ""
     val owner = githubOwnerOf(repoUrl)
     val repo = githubRepoOf(repoUrl)
@@ -88,6 +151,14 @@ fun normalizeReadmeMarkdown(markdown: String, repoUrl: String, limit: Int = 8000
     md = MD_IMAGE.replace(md) { m ->
         val url = raster(m.groupValues[2]) ?: return@replace ""
         "![${m.groupValues[1]}]($url)"
+    }
+    // 相对链接（README.zh_CN.md / docs/guide.md / LICENSE / ../../releases）转成 GitHub 绝对地址：
+    // MiniMarkdown 只把 http(s) 地址做成可点链接；同仓库的 .md 链接会被 README 页接住在应用内打开。
+    val fileDir = filePath.substringBeforeLast('/', "")
+    md = MD_LINK.replace(md) { m ->
+        val label = m.groupValues[1]
+        val dest = resolveRepoLink(m.groupValues[2], owner, repo, fileDir)
+        if (dest == null) m.value else "[$label]($dest)"
     }
     if (md.length > limit) md = md.take(limit).trimEnd() + "\n\n…"
     return md

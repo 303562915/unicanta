@@ -7,4 +7,7 @@
     <string name="rd_info_updated">Last updated</string>
     <string name="rd_info_topics">Topics</string>
     <string name="recommend_apk_cancel">Cancel</string>
+    <string name="rd_readme_loading">Loading README…</string>
+    <string name="rd_readme_failed">Failed to load README</string>
+    <string name="rd_readme_back">Back</string>
 </resources>

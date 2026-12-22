@@ -3,7 +3,7 @@
 
 每条开源/托管在 GitHub 的推荐条目补上这些字段（客户端 `RecommendedApp` 同名字段，缺省全部可选）：
 
-  * `readmeMarkdown` README 原文（Markdown，图片地址转成可直连的绝对地址 / gh-proxy，≤ 8000 字），客户端用 MiniMarkdown 渲染
+  * `readmeMarkdown` README 原文（Markdown，图片地址转成可直连的绝对地址 / gh-proxy、相对链接转 GitHub 绝对地址，≤ 20000 字），客户端用 MiniMarkdown 渲染
   * `homepage`       仓库主页（GitHub 仓库设置里的 homepage；与仓库地址相同则省略）
   * `language`       GitHub 识别的主要开发语言
   * `stars`          GitHub Star 数
@@ -35,7 +35,7 @@ import re
 import sys
 import time
 from datetime import datetime, timedelta, timezone
-from urllib.parse import quote, urlparse
+from urllib.parse import quote, urljoin, urlparse
 
 import requests
 
@@ -47,7 +47,7 @@ DEFAULT_MIRROR = "https://gh-proxy.com/"
 GITHUB_API = "https://api.github.com"
 GITHUB_RAW = "https://raw.githubusercontent.com"
 UA = "unicanta-recommend-readme/1.0"
-README_MD_MAX = 8000
+README_MD_MAX = 20000
 
 GITHUB_URL = re.compile(r"^https?://(?:www\.)?github\.com/([^/?#]+)/([^/?#]+)", re.I)
 def repo_of(url: str):
@@ -155,6 +155,21 @@ def _raster_url(src: str, owner: str, repo: str, branch: str, mirror: str) -> st
     return url
 
 
+def _abs_link_url(dest: str, owner: str, repo: str, branch: str) -> str:
+    """README 里的相对链接转成 GitHub 绝对地址（相对仓库根解析，`..` 由 urljoin 规整）。"""
+    d = (dest or "").strip().strip("<>")
+    if not d:
+        return ""
+    low = d.lower()
+    if low.startswith(("http://", "https://", "mailto:", "#", "data:")):
+        return d
+    base = f"https://github.com/{owner}/{repo}/blob/{quote(branch, safe='/')}/"
+    try:
+        return urljoin(base, d)
+    except ValueError:
+        return d
+
+
 def _inline_markdown(line: str, owner: str, repo: str, branch: str, mirror: str) -> str:
     """一行普通文本（不在代码块里）：HTML 图 / 链接转 Markdown，图片地址转绝对地址。"""
     def img_tag(m):
@@ -195,6 +210,21 @@ def _inline_markdown(line: str, owner: str, repo: str, branch: str, mirror: str)
         line,
     )
     line = re.sub(r"""!\[([^\]]*)\]\(\s*(<[^>]+>|[^)\s]+)(?:\s+["'][^)]*["'])?\s*\)""", md_image, line)
+
+    def md_link(m):
+        label, dest = m.group(1), m.group(2)
+        url = _abs_link_url(dest, owner, repo, branch)
+        if not url:
+            return m.group(0)
+        return f"[{label}]({url})"
+
+    # 相对链接（语言版本 README.zh_CN.md / docs/xxx.md / LICENSE / ../../releases）转 GitHub 绝对地址，
+    # 客户端只把 http(s) 地址做成可点链接。
+    line = re.sub(
+        r"""(?<!!)\[([^\]]*)\]\(\s*(<[^>]+>|[^)\s]+)(?:\s+["'][^)]*["'])?\s*\)""",
+        md_link,
+        line,
+    )
     line = re.sub(r"<br\s*/?>", "\n", line, flags=re.I)
     line = re.sub(r"</?[a-zA-Z][^>]*>", "", line)
     return line
@@ -220,6 +250,21 @@ def clean_readme_markdown(
         return tag.group(0) if tag else ""
 
     md = re.sub(r"<picture[^>]*>.*?</picture>", picture_block, md, flags=re.S | re.I)
+
+    def img_tag_multiline(m):
+        tag = m.group(0)
+        src = re.search(r"""src\s*=\s*["']([^"']+)["']""", tag, re.I)
+        alt = re.search(r"""alt\s*=\s*["']([^"']*)["']""", tag, re.I)
+        if not src:
+            return ""
+        url = _raster_url(src.group(1), owner, repo, branch, mirror)
+        if not url:
+            return ""
+        return f"![{html.unescape(alt.group(1)) if alt else ''}]({url})"
+
+    # 多行 <img ...>（Aegis / AdAway 的截图是跨行属性）先并成一行 Markdown 图片，
+    # 下面的逐行处理才能把它和包着它的链接一起整理。
+    md = re.sub(r"<img\b[^>]*>", img_tag_multiline, md, flags=re.I | re.S)
     md = _resolve_refs(md)
 
     out = []

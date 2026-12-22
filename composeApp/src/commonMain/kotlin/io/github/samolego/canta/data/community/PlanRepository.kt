@@ -56,6 +56,7 @@ import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
+import io.ktor.http.encodeURLPathPart
 import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
@@ -5555,6 +5556,33 @@ class PlanRepository(
                 }
             }.getOrNull()
             if (!body.isNullOrBlank() && !body.trimStart().startsWith("{")) return body
+        }
+        return null
+    }
+
+    /**
+     * 按仓库内路径抓一个文本文件（README 的其他语言版本、docs 里的 markdown 等）。
+     * 先走 gh-proxy 再直连 raw.githubusercontent.com（HEAD = 默认分支）。
+     */
+    suspend fun githubRawFile(repoUrl: String, path: String): String? {
+        val owner = githubOwnerOf(repoUrl)
+        val repo = githubRepoOf(repoUrl)
+        if (owner.isEmpty() || repo.isEmpty()) return null
+        val clean = path.trim().trimStart('/')
+        if (clean.isEmpty()) return null
+        val encoded = clean.split('/').joinToString("/") { it.encodeURLPathPart() }
+        val raw = "https://raw.githubusercontent.com/$owner/$repo/HEAD/$encoded"
+        for (target in listOfNotNull(githubProxyUrl(raw), raw).distinct()) {
+            val body = runCatching {
+                withTimeoutOrNull(RELEASES_TIMEOUT_MS) {
+                    val response = client.get(target) {
+                        header(HttpHeaders.UserAgent, GITHUB_USER_AGENT)
+                        header(HttpHeaders.Accept, "text/plain, */*")
+                    }
+                    if (response.status.value in 200..299) response.bodyAsText() else null
+                }
+            }.getOrNull()
+            if (!body.isNullOrBlank()) return body
         }
         return null
     }

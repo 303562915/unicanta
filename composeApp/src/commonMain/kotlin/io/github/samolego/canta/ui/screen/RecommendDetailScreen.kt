@@ -98,6 +98,7 @@ import io.github.samolego.canta.data.recommend.githubOwnerOf
 import io.github.samolego.canta.data.recommend.githubProxyUrl
 import io.github.samolego.canta.data.recommend.githubProjectUrl
 import io.github.samolego.canta.data.recommend.githubRepoOf
+import io.github.samolego.canta.data.recommend.githubReadmeFileTarget
 import io.github.samolego.canta.data.recommend.mirrorSizeLabel
 import io.github.samolego.canta.data.recommend.normalizeReadmeMarkdown
 import io.github.samolego.canta.data.recommend.recommendProjectKey
@@ -229,6 +230,9 @@ import io.github.samolego.canta.generated.resources.rd_offline_logs
 import io.github.samolego.canta.generated.resources.rd_offline_rec
 import io.github.samolego.canta.generated.resources.rd_offline_send
 import io.github.samolego.canta.generated.resources.rd_package
+import io.github.samolego.canta.generated.resources.rd_readme_back
+import io.github.samolego.canta.generated.resources.rd_readme_failed
+import io.github.samolego.canta.generated.resources.rd_readme_loading
 import io.github.samolego.canta.generated.resources.rd_repo
 import io.github.samolego.canta.generated.resources.rd_send_failed
 import io.github.samolego.canta.generated.resources.rd_send_failed_hint
@@ -947,11 +951,33 @@ fun RecommendDetailScreen(
                     LaunchedEffect(loaded.url, loaded.name, loaded.packageName) {
                         apk.refresh(platform, repository, loaded, resolvePackageByName)
                     }
+                    // 打开详情时后台抓一份完整 README（目录里那份最多 20000 字、链接还是相对路径）。
+                    // 抓不到就继续用目录里存的；社区条目在列表那一步已经抓过完整版，这里不重复抓。
+                    LaunchedEffect(loaded.url, repository) {
+                        apk.readmeRequest += 1
+                        val token = apk.readmeRequest
+                        apk.readmeMarkdown = null
+                        apk.readmePath = ""
+                        apk.readmeHistory = emptyList()
+                        apk.readmeError = null
+                        val repo = repository ?: return@LaunchedEffect
+                        if (githubProjectUrl(loaded.url) == null) return@LaunchedEffect
+                        if (source != RECOMMEND_SOURCE_APP && loaded.readmeMarkdown.isNotBlank()) return@LaunchedEffect
+                        apk.readmeLoading = true
+                        val raw = repo.githubReadme(loaded.url)
+                        if (apk.readmeRequest != token) return@LaunchedEffect
+                        apk.readmeLoading = false
+                        if (!raw.isNullOrBlank()) {
+                            apk.readmeMarkdown = normalizeReadmeMarkdown(raw, loaded.url)
+                            apk.readmePath = "README.md"
+                        }
+                    }
                     // 「历史版本」那一格要的几句失败文案：点开时由 [launchVersionPick] 用；回调里调不了
                     // `stringResource`，所以先在组合里取好。
                     val noneLabel = stringResource(Res.string.recommend_apk_none)
                     val noVersionsLabel = stringResource(Res.string.recommend_apk_no_versions)
                     val offlineLabel = stringResource(Res.string.rd_apk_offline)
+                    val readmeLoadFailedLabel = stringResource(Res.string.rd_readme_failed)
 
                     // 「下载流程」：版本列表（在 tab 行下面）与下载卡（在上边）共用这一套，不各写一遍。
                     // 镜像、下载 / 安装、确认下载都放在这里，两块 UI 只接回调——所以版本列表能放在
@@ -1474,6 +1500,7 @@ fun RecommendDetailScreen(
                                     add(DetailTab.COMMENTS)
                                     // 有 README 摘要或仓库元信息（语言 / Star / 主页 / 标签 / 最近更新）才画这一格。
                                     if (loaded.readmeMarkdown.isNotBlank() ||
+                                        githubProjectUrl(loaded.url) != null ||
                                         loaded.homepage.isNotBlank() || loaded.language.isNotBlank() ||
                                         loaded.stars != null || loaded.repoUpdatedAt.isNotBlank() ||
                                         loaded.topics.isNotEmpty()
@@ -1696,11 +1723,91 @@ fun RecommendDetailScreen(
 
                         if (tab == DetailTab.README) {
                             item(key = "readme") {
+                                val readmeFallback = remember(loaded.url, loaded.readmeMarkdown) {
+                                    normalizeReadmeMarkdown(loaded.readmeMarkdown, loaded.url)
+                                }
+                                val readmeText = apk.readmeMarkdown ?: readmeFallback
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    if (loaded.readmeMarkdown.isNotBlank()) {
+                                    if (apk.readmeHistory.isNotEmpty()) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            TextButton(
+                                                onClick = {
+                                                    val history = apk.readmeHistory
+                                                    val last = history.lastOrNull()
+                                                    if (last != null) {
+                                                        apk.readmeRequest += 1
+                                                        apk.readmeLoading = false
+                                                        apk.readmeHistory = history.dropLast(1)
+                                                        apk.readmePath = last.first
+                                                        apk.readmeMarkdown = last.second
+                                                        apk.readmeError = null
+                                                    }
+                                                },
+                                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                                            ) {
+                                                Text(stringResource(Res.string.rd_readme_back), fontSize = 12.sp)
+                                            }
+                                            Text(
+                                                text = apk.readmePath,
+                                                fontSize = 11.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
+                                    if (apk.readmeLoading) {
+                                        Text(
+                                            text = stringResource(Res.string.rd_readme_loading),
+                                            fontSize = 11.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    if (readmeText.isNotBlank()) {
                                         AppInfoTextCard(
                                             title = stringResource(Res.string.rd_info_readme),
-                                            body = loaded.readmeMarkdown,
+                                            body = readmeText,
+                                            onLinkClick = { uri ->
+                                                val target = githubReadmeFileTarget(loaded.url, uri)
+                                                val repo = repository
+                                                if (target != null && repo != null) {
+                                                    apk.readmeRequest += 1
+                                                    val token = apk.readmeRequest
+                                                    apk.scope.launch {
+                                                        apk.readmeLoading = true
+                                                        apk.readmeError = null
+                                                        val raw = repo.githubRawFile(loaded.url, target)
+                                                        if (apk.readmeRequest != token) return@launch
+                                                        apk.readmeLoading = false
+                                                        if (raw.isNullOrBlank()) {
+                                                            apk.readmeError = readmeLoadFailedLabel
+                                                        } else {
+                                                            val current = apk.readmeMarkdown ?: loaded.readmeMarkdown
+                                                            if (current.isNotBlank()) {
+                                                                apk.readmeHistory = apk.readmeHistory +
+                                                                    (apk.readmePath.ifBlank { "README.md" } to current)
+                                                            }
+                                                            apk.readmeMarkdown = normalizeReadmeMarkdown(
+                                                                raw, loaded.url, filePath = target,
+                                                            )
+                                                            apk.readmePath = target
+                                                        }
+                                                    }
+                                                } else {
+                                                    platform.openUrl(uri)
+                                                }
+                                            },
+                                        )
+                                    } else if (!apk.readmeLoading && apk.readmeError == null) {
+                                        Text(
+                                            text = stringResource(Res.string.rd_readme_failed),
+                                            fontSize = 12.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    apk.readmeError?.let { error ->
+                                        Text(
+                                            text = error,
+                                            fontSize = 12.sp,
+                                            color = MaterialTheme.colorScheme.error,
                                         )
                                     }
                                     if (loaded.homepage.isNotBlank() || loaded.language.isNotBlank() ||
@@ -2270,6 +2377,24 @@ private class ApkSlot(scope: CoroutineScope) {
      * "选哪一版"整个落进 [ApkFlow.VersionPick]，页面这一层不再另存一份，避免两处说法打架。
      */
     var flow by mutableStateOf<ApkFlow>(ApkFlow.Idle)
+
+    /** 在线抓到的完整 README（当前显示的那份）；null = 还没抓到，先用目录里存的。 */
+    var readmeMarkdown by mutableStateOf<String?>(null)
+
+    /** 当前显示的 README 文件名（README.md / README.zh_CN.md 等）。 */
+    var readmePath by mutableStateOf("")
+
+    /** 切换前的 README（路径 to 原文），「返回」用。 */
+    var readmeHistory by mutableStateOf<List<Pair<String, String>>>(emptyList())
+
+    /** 正在抓完整 README 或切换语言版本。 */
+    var readmeLoading by mutableStateOf(false)
+
+    /** 抓取 README 失败时的提示；null = 没有失败。 */
+    var readmeError by mutableStateOf<String?>(null)
+
+    /** README 请求代号：切语言 / 返回时 +1，迟到的旧请求看到对不上就丢掉结果。 */
+    var readmeRequest by mutableStateOf(0)
 
     /** 这条项目上次在这台手机上装成功时记下的东西；null = 从来没在这里装过。 */
     var remembered by mutableStateOf<RememberedApk?>(null)
