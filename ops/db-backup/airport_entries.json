@@ -92,7 +92,7 @@
   "url": "https://hongxingdl.one/"
  },
  {
-  "agrees": 5,
+  "agrees": 6,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -515,7 +515,7 @@
   "url": "https://sec.webitz.net/"
  },
  {
-  "agrees": 17,
+  "agrees": 18,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -1517,12 +1517,12 @@
    "speed": "",
    "traffic": "100GB套餐"
   },
-  "disagrees": 0,
+  "disagrees": 1,
   "id": 8,
   "kind": "airport",
   "name": "赔钱机场",
-  "rating_count": 16,
-  "stars": 4.37,
+  "rating_count": 17,
+  "stars": 4.24,
   "summary": "",
   "url": "https://xn--mes358aby2apfg.com/register?code=JEq76N5S&cover=sfw"
  },
@@ -1609,7 +1609,7 @@
    "speed": "1Gbps",
    "traffic": "100GB/月"
   },
-  "disagrees": 7,
+  "disagrees": 8,
   "id": 83,
   "kind": "airport",
   "name": "良心云",

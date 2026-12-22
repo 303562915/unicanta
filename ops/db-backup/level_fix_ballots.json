@@ -1131,13 +1131,13 @@
   "choice": "Recommended",
   "dimension": "level",
   "pkg": "com.miui.hybrid",
-  "votes": 6
+  "votes": 7
  },
  {
   "choice": "no",
   "dimension": "system",
   "pkg": "com.miui.hybrid",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "yes",
@@ -1671,13 +1671,13 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.tencent.soter.soterserver",
-  "votes": 6
+  "votes": 7
  },
  {
   "choice": "Advanced",
   "dimension": "level",
   "pkg": "com.tencent.soter.soterserver",
-  "votes": 4
+  "votes": 5
  },
  {
   "choice": "Expert",
@@ -2001,7 +2001,7 @@
   "choice": "Advanced",
   "dimension": "level",
   "pkg": "com.xiaomi.trustservice",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "breaks",
