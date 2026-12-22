@@ -1600,6 +1600,13 @@ class AndroidCantaPlatform(
         }
     }
 
+    override val supportsRootSystemize: Boolean get() = true
+
+    override suspend fun systemizeApp(packageName: String): SystemizeOutcome =
+        AndroidSystemizer.prepare(packageName)
+
+    override suspend fun rebootForSystemize(): SystemizeOutcome = AndroidSystemizer.reboot()
+
     /** 起停锁屏自动冻结 Google 服务的前台服务；设置页那个开关调它。 */
     override fun setGoogleAutoFreeze(enabled: Boolean) {
         val intent = Intent(context, GoogleAutoFreezeService::class.java)

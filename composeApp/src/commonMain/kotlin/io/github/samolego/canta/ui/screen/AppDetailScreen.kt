@@ -46,10 +46,12 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Tune
 import io.github.samolego.canta.ui.component.GlassDropdownMenu
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -79,6 +81,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.samolego.canta.core.PrivilegeKind
+import io.github.samolego.canta.core.SystemizeOutcome
 import io.github.samolego.canta.data.app.AppBadgeInfo
 import io.github.samolego.canta.data.app.AppInfo
 import io.github.samolego.canta.data.app.CapabilityVerdict
@@ -220,6 +223,17 @@ import io.github.samolego.canta.generated.resources.app_votes_needed
 import io.github.samolego.canta.generated.resources.app_votes_loading
 import io.github.samolego.canta.generated.resources.app_votes_load_failed
 import io.github.samolego.canta.generated.resources.app_voting
+import io.github.samolego.canta.generated.resources.systemize_action
+import io.github.samolego.canta.generated.resources.systemize_confirm
+import io.github.samolego.canta.generated.resources.systemize_confirm_body
+import io.github.samolego.canta.generated.resources.systemize_failed_title
+import io.github.samolego.canta.generated.resources.systemize_ready_body
+import io.github.samolego.canta.generated.resources.systemize_ready_title
+import io.github.samolego.canta.generated.resources.systemize_reboot_later
+import io.github.samolego.canta.generated.resources.systemize_reboot_now
+import io.github.samolego.canta.generated.resources.systemize_rebooting
+import io.github.samolego.canta.generated.resources.systemize_running
+import io.github.samolego.canta.generated.resources.systemize_title
 import io.github.samolego.canta.generated.resources.common_more
 import io.github.samolego.canta.generated.resources.plan_send_failed
 import io.github.samolego.canta.generated.resources.plan_send_failed_hint
@@ -535,6 +549,13 @@ fun AppDetailScreen(
     onUninstall: (() -> Unit)? = null,
     /** 已卸载的包直接装回去；null 与 [onUninstall] 同理。 */
     onReinstall: (() -> Unit)? = null,
+    /**
+     * 用 Root 把这个第三方应用写入系统挂载模块；null 表示当前平台/调用点不提供。
+     * 应用不会卸载重装，重启后才会以系统应用方式挂载。
+     */
+    onSystemize: (suspend (String) -> SystemizeOutcome)? = null,
+    /** 系统模块写入成功后安排重启；null 时只让用户自己稍后重启。 */
+    onRebootSystem: (suspend () -> SystemizeOutcome)? = null,
     /**
      * 名字与头像设过了没有——没设过这一页的评论发不出去（见 [IdentitySetup]）。
      *
@@ -1229,6 +1250,8 @@ fun AppDetailScreen(
                     onOpenLevelFixes = { onOpenLevelFixes(packageName) },
                     onUninstall = onUninstall,
                     onReinstall = onReinstall,
+                    onSystemize = onSystemize,
+                    onRebootSystem = onRebootSystem,
                     // 社区盖在这个包上的章（票够了才有）；没盖这一块整块不画。
                     stamp = stamp,
                     // 本机没有这个包（方案里带着别的机型的包）时，说明与级别从总库那条取。
@@ -1518,6 +1541,8 @@ private fun AppHero(
     onUninstall: (() -> Unit)? = null,
     /** 把已卸载的包装回去；null 与 [onUninstall] 同理。 */
     onReinstall: (() -> Unit)? = null,
+    onSystemize: (suspend (String) -> SystemizeOutcome)? = null,
+    onRebootSystem: (suspend () -> SystemizeOutcome)? = null,
     /** 社区盖在这个包上的章；[StampSummary.applied] 为空表示没盖，这一块整块不画。 */
     stamp: StampSummary? = null,
     /** 本机没有这个包时，总库里那一条（说明与级别都从它取）。 */
@@ -1609,6 +1634,16 @@ private fun AppHero(
                     onReinstall = onReinstall,
                 )
             }
+        }
+
+        if (app != null && !app.isSystemApp && !app.isUninstalled && onSystemize != null) {
+            Spacer(Modifier.height(8.dp))
+            SystemizeAppAction(
+                packageName = app.packageName,
+                appName = app.name,
+                onSystemize = onSystemize,
+                onRebootSystem = onRebootSystem,
+            )
         }
 
         // What can stand in for this app, as a card of its own: the tile, the name, and a plain
@@ -2053,6 +2088,135 @@ private fun VoteBlock(
                 color = if (voteError != null) scheme.error else scheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 6.dp),
             )
+        }
+    }
+}
+
+/** 转为系统应用的确认、执行、结果三态；只有 Android Root 入口会走到这里。 */
+private sealed interface SystemizeStep {
+    data object Confirm : SystemizeStep
+    data object Working : SystemizeStep
+    data object Prepared : SystemizeStep
+    data class Failed(val detail: String) : SystemizeStep
+}
+
+/**
+ * 应用详情页里的 Root 系统化入口。
+ *
+ * 真正写模块、复制 APK、处理权限和重启都交给平台层；这里只负责确认与结果展示，
+ * 避免共享 UI 直接拼 shell 命令。入口本身只给已安装的第三方应用显示。
+ */
+@Composable
+private fun SystemizeAppAction(
+    packageName: String,
+    appName: String,
+    onSystemize: suspend (String) -> SystemizeOutcome,
+    onRebootSystem: (suspend () -> SystemizeOutcome)?,
+) {
+    var step by remember(packageName) { mutableStateOf<SystemizeStep?>(null) }
+    var rebooting by remember(packageName) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    OutlinedButton(
+        onClick = { step = SystemizeStep.Confirm },
+        modifier = Modifier.fillMaxWidth(),
+        enabled = step == null && !rebooting,
+    ) {
+        Text(stringResource(Res.string.systemize_action))
+    }
+
+    when (val current = step) {
+        null -> Unit
+        SystemizeStep.Confirm -> CantaDialog(
+            onDismissRequest = { step = null },
+            title = stringResource(Res.string.systemize_title),
+            buttons = {
+                TextButton(onClick = { step = null }) {
+                    Text(stringResource(Res.string.cancel))
+                }
+                TextButton(
+                    onClick = {
+                        step = SystemizeStep.Working
+                        scope.launch {
+                            val result = onSystemize(packageName)
+                            step = if (result.success) {
+                                SystemizeStep.Prepared
+                            } else {
+                                SystemizeStep.Failed(result.detail.ifBlank { "未知错误" })
+                            }
+                        }
+                    },
+                ) {
+                    Text(stringResource(Res.string.systemize_confirm))
+                }
+            },
+        ) {
+            Text(stringResource(Res.string.systemize_confirm_body, appName))
+        }
+        SystemizeStep.Working -> CantaDialog(
+            onDismissRequest = {},
+            title = stringResource(Res.string.systemize_title),
+            dismissible = false,
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(10.dp))
+                Text(stringResource(Res.string.systemize_running))
+            }
+        }
+        SystemizeStep.Prepared -> CantaDialog(
+            onDismissRequest = { if (!rebooting) step = null },
+            title = stringResource(Res.string.systemize_ready_title),
+            dismissible = !rebooting,
+            buttons = {
+                TextButton(
+                    onClick = { step = null },
+                    enabled = !rebooting,
+                ) {
+                    Text(stringResource(Res.string.systemize_reboot_later))
+                }
+                if (onRebootSystem != null) {
+                    TextButton(
+                        onClick = {
+                            rebooting = true
+                            scope.launch {
+                                val result = onRebootSystem()
+                                if (result.success) {
+                                    rebooting = false
+                                    step = null
+                                } else {
+                                    rebooting = false
+                                    step = SystemizeStep.Failed(result.detail.ifBlank { "未知错误" })
+                                }
+                            }
+                        },
+                        enabled = !rebooting,
+                    ) {
+                        Text(
+                            stringResource(
+                                if (rebooting) Res.string.systemize_rebooting
+                                else Res.string.systemize_reboot_now,
+                            ),
+                        )
+                    }
+                }
+            },
+        ) {
+            Text(stringResource(Res.string.systemize_ready_body, appName))
+        }
+        is SystemizeStep.Failed -> CantaDialog(
+            onDismissRequest = { step = null },
+            title = stringResource(Res.string.systemize_failed_title),
+            buttons = {
+                TextButton(onClick = { step = null }) {
+                    Text(stringResource(Res.string.app_got_it))
+                }
+            },
+        ) {
+            Text(current.detail)
         }
     }
 }

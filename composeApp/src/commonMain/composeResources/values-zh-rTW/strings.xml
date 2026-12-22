@@ -1502,6 +1502,17 @@
     <string name="app_android_app">Android 應用</string>
     <string name="app_share_link">分享連結</string>
     <string name="app_system_app">系統應用</string>
+    <string name="systemize_action">轉為系統應用（Root）</string>
+    <string name="systemize_title">轉為系統應用</string>
+    <string name="systemize_confirm_body">將透過 Root 把 %1$s 寫入系統掛載模組，重啟後以系統應用方式掛載。原有應用資料和已授權限保留，不會新增權限。\n\n需要 Magisk、KernelSU 或 APatch；請確保能從 Root 管理器刪除該模組。</string>
+    <string name="systemize_confirm">開始</string>
+    <string name="systemize_running">正在寫入系統模組…</string>
+    <string name="systemize_ready_title">模組已就緒</string>
+    <string name="systemize_ready_body">重啟後 %1$s 將以系統應用方式掛載。應用資料未改動。</string>
+    <string name="systemize_reboot_later">稍後重啟</string>
+    <string name="systemize_reboot_now">立即重啟</string>
+    <string name="systemize_rebooting">正在重啟…</string>
+    <string name="systemize_failed_title">轉為系統應用失敗</string>
     <string name="app_fix_by">社群修正 · 由 %1$s 提出 · %2$d/%3$d 人認同</string>
     <string name="app_fix_by_anon">社群修正 · 由 %1$s 提出 · %2$d/%3$d 人認同</string>
     <string name="app_section_about">應用介紹</string>

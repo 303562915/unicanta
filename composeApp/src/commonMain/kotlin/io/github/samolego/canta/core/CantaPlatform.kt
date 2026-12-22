@@ -85,6 +85,16 @@ data class ApkFileInfo(val packageName: String, val versionName: String, val ver
 /** 系统里装着的一份应用。 */
 data class InstalledApp(val packageName: String, val versionName: String, val versionCode: Long)
 
+/**
+ * Result of a root-only system-app conversion.
+ *
+ * [detail] is shown only when the operation failed; it may be the shell's own diagnostic.
+ */
+data class SystemizeOutcome(
+    val success: Boolean,
+    val detail: String = "",
+)
+
 /** 上次从「推荐详情页」装的那一份：包名、版本名、release tag。 */
 data class RememberedApk(val packageName: String, val versionName: String, val tag: String)
 
@@ -195,6 +205,26 @@ interface CantaPlatform {
 
     /** 把某个应用的 APK 导出到用户选的位置（Android 走 SAF）；非 Android 平台空实现。 */
     fun extractApk(packageName: String) {}
+
+    /**
+     * 当前平台是否提供「用 Root 把第三方应用转为系统应用」。
+     *
+     * 这个能力依赖 Android 的 Root 挂载模块，不是普通文件操作；桌面、网页与测试不显示入口。
+     */
+    val supportsRootSystemize: Boolean get() = false
+
+    /**
+     * 用 Root 把一个已安装的第三方应用写入系统挂载模块，重启后以系统应用方式挂载。
+     *
+     * 应用本身不卸载、不重装，原应用数据与已授权限保留；不会新增权限，也不是把 APK 直接写进
+     * 只读的 `/system`。需要 Magisk、KernelSU 或 APatch 一类提供 `/data/adb/modules` 的 Root 管理器。
+     */
+    suspend fun systemizeApp(packageName: String): SystemizeOutcome =
+        SystemizeOutcome(false, "当前平台不支持用 Root 转为系统应用")
+
+    /** 系统化模块写入后安排重启；成功返回表示重启命令已经发出。 */
+    suspend fun rebootForSystemize(): SystemizeOutcome =
+        SystemizeOutcome(false, "当前平台不支持重启")
 
     /**
      * 剪贴板当前内容的时间戳（毫秒），每次有人复制都会变；拿不到的平台回答 0。
