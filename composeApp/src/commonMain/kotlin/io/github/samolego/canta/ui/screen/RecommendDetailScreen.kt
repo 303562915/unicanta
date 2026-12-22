@@ -99,6 +99,7 @@ import io.github.samolego.canta.data.recommend.githubProxyUrl
 import io.github.samolego.canta.data.recommend.githubProjectUrl
 import io.github.samolego.canta.data.recommend.githubRepoOf
 import io.github.samolego.canta.data.recommend.mirrorSizeLabel
+import io.github.samolego.canta.data.recommend.normalizeReadmeMarkdown
 import io.github.samolego.canta.data.recommend.recommendProjectKey
 import kotlinx.serialization.Serializable
 import io.github.samolego.canta.generated.resources.Res
@@ -330,9 +331,7 @@ private data class DetailEntry(
      * 数据算出来的。目录条目不投票，所以这里没有第二套字段。
      */
     val suggestion: SuggestedApp? = null,
-    /** README 摘出来的项目介绍；空串 = 没有（社区条目、未抓到的条目都是空）。 */
-    val readmeSummary: String = "",
-    /** README 原文（Markdown，清掉徽章 / 图片后截断）；空串 = 没有。 */
+    /** README 原文（Markdown，图片地址已转绝对地址）；空串 = 没有（社区条目、非 GitHub 条目都是空）。 */
     val readmeMarkdown: String = "",
     /** 仓库主页；空串 = 没有。 */
     val homepage: String = "",
@@ -362,7 +361,6 @@ private fun detailOf(app: RecommendedApp): DetailEntry = DetailEntry(
     packageName = app.packageName,
     // 闭源的条目不谈下载 / 更新（见 [DetailEntry.openSource]）。
     openSource = app.openSource,
-    readmeSummary = app.readmeSummary,
     readmeMarkdown = app.readmeMarkdown,
     homepage = app.homepage,
     language = app.language,
@@ -566,12 +564,21 @@ fun RecommendDetailScreen(
                         loadError = repo.lastError ?: txtErrRec
                         null
                     } else {
-                        val hit = fresh.firstOrNull { it.id == id }?.let(::detailOf)
+                        var hit = fresh.firstOrNull { it.id == id }?.let(::detailOf)
+                        // 社区条目（如 unicanta）不在打包目录里，没有预抓好的 README：现场按仓库地址
+                        // 抓一份（先走 gh-proxy），抓到就按 Markdown 渲染；抓不到照旧不画 README 那一格。
+                        if (hit != null && hit.readmeMarkdown.isEmpty() &&
+                            githubProjectUrl(hit.url) != null
+                        ) {
+                            repo.githubReadme(hit.url)?.let { raw ->
+                                hit = hit.copy(readmeMarkdown = normalizeReadmeMarkdown(raw, hit.url))
+                            }
+                        }
                         // `suggestedApps` 有离线快照兜底：网络没通时它照样给一份列表。所以"列表里
                         // 没有这一条"并不等于"这一条被下掉了"——先看那一趟是不是失败过，是就说网络/
                         // 代理，别让人以为条目被删了，更别让人以为是自己看错了。
                         if (hit == null && (repo.lastFailureWasNetwork || repo.lastError != null)) {
-                            loadError = repo.lastError ?: txtErrRec
+                            loadError = repo.lastError ?: txtRecError
                         }
                         hit
                     }
@@ -1456,7 +1463,7 @@ fun RecommendDetailScreen(
                                     add(DetailTab.LOGS)
                                     add(DetailTab.COMMENTS)
                                     // 有 README 摘要或仓库元信息（语言 / Star / 主页 / 标签 / 最近更新）才画这一格。
-                                    if (loaded.readmeMarkdown.isNotBlank() || loaded.readmeSummary.isNotBlank() ||
+                                    if (loaded.readmeMarkdown.isNotBlank() ||
                                         loaded.homepage.isNotBlank() || loaded.language.isNotBlank() ||
                                         loaded.stars != null || loaded.repoUpdatedAt.isNotBlank() ||
                                         loaded.topics.isNotEmpty()
@@ -1680,13 +1687,10 @@ fun RecommendDetailScreen(
                         if (tab == DetailTab.README) {
                             item(key = "readme") {
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    val readmeText = loaded.readmeMarkdown.ifBlank { loaded.readmeSummary }
-                                    if (readmeText.isNotBlank()) {
+                                    if (loaded.readmeMarkdown.isNotBlank()) {
                                         AppInfoTextCard(
                                             title = stringResource(Res.string.rd_info_readme),
-                                            body = readmeText,
-                                            // 有 README 原文就按 Markdown 渲染；只有旧摘录时还是纯文本。
-                                            markdown = loaded.readmeMarkdown.isNotBlank(),
+                                            body = loaded.readmeMarkdown,
                                         )
                                     }
                                     if (loaded.homepage.isNotBlank() || loaded.language.isNotBlank() ||

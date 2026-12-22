@@ -77,13 +77,9 @@ data class RecommendedApp(
     /** 此应用的累计下载数；仅统计本应用完成的 APK 下载，未知时为空。 */
     val downloadCount: Long? = null,
     /**
-     * README 里抽出来的项目介绍（纯文本，最多几百字，可能含换行与「•」要点）；空串 = 还没有。
-     * 由 `tools/enrich-recommend-readmes.py` 从 GitHub README 生成，经 D1 目录下发。
-     */
-    val readmeSummary: String = "",
-    /**
-     * README 原文（清掉了徽章 / 图片 / HTML，截断到几千字的 Markdown），项目介绍那一格用
-     * `MiniMarkdown` 渲染；空串 = 没有。
+     * README 原文（Markdown，图片地址已转成可直连的绝对地址，截断到几千字），README 那一格用
+     * `MiniMarkdown` 渲染；空串 = 没有。由 `tools/enrich-recommend-readmes.py` 从 GitHub README
+     * 生成，经 D1 目录下发。
      */
     val readmeMarkdown: String = "",
     /** 仓库主页（GitHub 仓库设置里的 homepage）；空串 = 没有。 */

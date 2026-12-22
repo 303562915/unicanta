@@ -3,8 +3,7 @@
 
 每条开源/托管在 GitHub 的推荐条目补上这些字段（客户端 `RecommendedApp` 同名字段，缺省全部可选）：
 
-  * `readmeSummary`  README 里抽出来的纯文本介绍（开头几段 + 功能要点，≤ 700 字）
-  * `readmeMarkdown` README 原文（去徽章 / 图片 / HTML，截断到 ≤ 4000 字），客户端用 MiniMarkdown 渲染
+  * `readmeMarkdown` README 原文（Markdown，图片地址转成可直连的绝对地址 / gh-proxy，≤ 8000 字），客户端用 MiniMarkdown 渲染
   * `homepage`       仓库主页（GitHub 仓库设置里的 homepage；与仓库地址相同则省略）
   * `language`       GitHub 识别的主要开发语言
   * `stars`          GitHub Star 数
@@ -30,11 +29,13 @@ import base64
 import concurrent.futures
 import html
 import json
+import posixpath
 import os
 import re
 import sys
 import time
 from datetime import datetime, timedelta, timezone
+from urllib.parse import quote
 
 import requests
 
@@ -46,23 +47,9 @@ DEFAULT_MIRROR = "https://gh-proxy.com/"
 GITHUB_API = "https://api.github.com"
 GITHUB_RAW = "https://raw.githubusercontent.com"
 UA = "unicanta-recommend-readme/1.0"
-README_MAX = 700
-README_MD_MAX = 4000
+README_MD_MAX = 8000
 
 GITHUB_URL = re.compile(r"^https?://(?:www\.)?github\.com/([^/?#]+)/([^/?#]+)", re.I)
-FEATURE_HEADING = re.compile(
-    r"(功能|特性|亮点|特色|优势|features?|highlights?|capabilities|what'?s inside)", re.I
-)
-SKIP_HEADING = re.compile(
-    r"(install|安装|download|下载|build|编译|license|许可|贡献|contribut|thanks|致谢|sponsor|赞助|"
-    r"star|统计|screenshot|截图|changelog|更新日志|faq|常见问题|disclaimer|免责声明|"
-    r"setup|prerequisite|requirement|compatibility|gradle|android studio|开发环境|兼容|前置条件|"
-    r"dependenc|third-party|第三方)",
-    re.I,
-)
-LANG_SWITCH = re.compile(r"^(\[?[A-Za-z\u4e00-\u9fff ]+\]?\s*[|·/]\s*){1,3}\[?[A-Za-z\u4e00-\u9fff ]+\]?$")
-
-
 def repo_of(url: str):
     m = GITHUB_URL.match((url or "").strip())
     if not m:
@@ -77,216 +64,129 @@ def today_shanghai() -> str:
     return datetime.now(timezone(timedelta(hours=8))).date().isoformat()
 
 
-def _strip_inline(s: str) -> str:
-    s = re.sub(r"<br\s*/?>", " ", s, flags=re.I)
-    s = re.sub(r"<[^>]+>", " ", s)
-    s = re.sub(r"!\[[^\]]*\]\([^)]*\)", " ", s)
-    s = re.sub(r"!\[[^\]]*\]\[[^\]]*\]", " ", s)
-    s = re.sub(r"\[!\[[^\]]*\]\([^)]*\)\]\([^)]*\)", " ", s)
-    s = re.sub(r"\[!\[[^\]]*\]\[[^\]]*\]\]\[[^\]]*\]", " ", s)
-    s = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", s)
-    s = re.sub(r"\[([^\]]+)\]\[[^\]]*\]", r"\1", s)
-    s = re.sub(r"`([^`]*)`", r"\1", s)
-    s = re.sub(r"\*\*([^*]+)\*\*", r"\1", s)
-    s = re.sub(r"__([^_]+)__", r"\1", s)
-    s = re.sub(r"(?<!\*)\*([^*\s][^*]*)\*(?!\*)", r"\1", s)
-    s = re.sub(r"(?<![\w])_([^_\s][^_]*)_(?![\w])", r"\1", s)
-    s = re.sub(r"~~([^~]+)~~", r"\1", s)
-    s = html.unescape(s)
-    s = s.replace("\u00a0", " ")
-    s = re.sub(r"\s+", " ", s).strip()
-    return s
+def _resolve_refs(md: str) -> str:
+    """把引用式链接定义 `[id]: url` 展开成行内链接 / 图片，丢掉定义行本身。"""
+    defs: dict[str, str] = {}
+    kept = []
+    for line in md.split("\n"):
+        m = re.match(r"^\s{0,3}\[([^\]]+)\]:\s*(\S+)(?:\s+.*)?$", line)
+        if m and not line.lstrip().startswith("!["):
+            defs[m.group(1).strip().lower()] = m.group(2).strip("<>")
+            continue
+        kept.append(line)
+    out = "\n".join(kept)
+    if not defs:
+        return out
 
+    def img_ref(m):
+        url = defs.get(m.group(2).strip().lower())
+        return f"![{m.group(1)}]({url})" if url else m.group(0)
 
-def _is_noise(text: str) -> bool:
-    if not text or len(text) < 6:
-        return True
-    if re.fullmatch(r"[\W_]+", text):
-        return True
-    low = text.lower()
-    if re.fullmatch(r"https?://\S+", low):
-        return True
-    if "shields.io" in low:
-        return True
-    if LANG_SWITCH.match(text) and len(text) < 60:
-        return True
-    if low in ("table of contents", "目录", "contents", "readme"):
-        return True
-    # 导航行：用 • / · 串起来的短链接（Homepage • Discord • GitHub …）。
-    parts = [p.strip() for p in re.split(r"[•·]", text) if p.strip()]
-    if len(parts) >= 3 and all(len(p) <= 24 for p in parts):
-        return True
-    # 残留的引用式链接定义 / 徽章。
-    if text.startswith("[") and "]:" in text:
-        return True
-    if "![[" in text:
-        return True
-    return False
+    out = re.sub(r"!\[([^\]]*)\]\[([^\]]*)\]", img_ref, out)
 
+    def link_ref(m):
+        url = defs.get(m.group(2).strip().lower())
+        return f"[{m.group(1)}]({url})" if url else m.group(0)
 
-def _cut(text: str, limit: int) -> str:
-    if len(text) <= limit:
-        return text
-    head = text[:limit]
-    for sep in ("。", ". ", "！", "？", "; "):
-        idx = head.rfind(sep)
-        if idx >= limit * 0.6:
-            return head[: idx + len(sep)].rstrip()
-    return head.rstrip() + "…"
-
-
-def parse_readme(markdown: str) -> str:
-    """把 README 的 markdown 压成一段纯文本介绍（开头段落 + 功能要点）。"""
-    if not markdown:
-        return ""
-    md = markdown.replace("\r\n", "\n").replace("\r", "\n")
-    md = re.sub(r"^---\n.*?\n---\n", "", md, flags=re.S)
-    md = re.sub(r"<!--.*?-->", "\n\n", md, flags=re.S)
-    md = re.sub(r"```.*?```", "\n\n", md, flags=re.S)
-    md = re.sub(r"<picture[^>]*>.*?</picture>", "\n\n", md, flags=re.S | re.I)
-    md = re.sub(r"<img[^>]*>", " ", md, flags=re.I)
-
-    blocks = []
-    para = []
-    in_quote = False
-
-    def flush_para():
-        if para:
-            text = _strip_inline(" ".join(para))
-            if not _is_noise(text):
-                blocks.append(("p", text))
-            para.clear()
-
-    for raw in md.split("\n"):
-        line = raw.rstrip()
-        if not line.strip():
-            flush_para()
-            in_quote = False
-            continue
-        if in_quote:
-            # 引用块的后续行（没有 > 前缀）也一起跳过。
-            continue
-        if line.lstrip().startswith(">"):
-            # 引用块（警告 / 注记）不算项目介绍。
-            flush_para()
-            in_quote = True
-            continue
-        if re.fullmatch(r"\s*([-*_]\s*){3,}", line):
-            flush_para()
-            continue
-        if line.lstrip().startswith("|"):
-            flush_para()
-            continue
-        if re.match(r"^\s{0,3}\[[^\]]+\]:\s*\S+", line):
-            flush_para()
-            continue
-        m = re.match(r"^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$", line)
-        if m:
-            flush_para()
-            blocks.append(("h", _strip_inline(m.group(2))))
-            continue
-        m = re.match(r"^\s*(?:[-*+]|\d+[.)])\s+(.*)$", line)
-        if m:
-            flush_para()
-            item = _strip_inline(m.group(1))
-            if not _is_noise(item):
-                blocks.append(("li", item))
-            continue
-        para.append(line.strip())
-    flush_para()
-
-    # 开头几段：取第一个标题（通常是项目名）下面的段落，直到下一个标题；
-    # 那一节为空时再退到全文前几段。语言切换行 / 徽章已在上面的过滤里去掉。
-    intro = []
-    intro_len = 0
-    seen_heading = False
-    current_h = ""
-    for kind, text in blocks:
-        if kind == "h":
-            if seen_heading:
-                break
-            seen_heading = True
-            current_h = text
-            continue
-        if kind == "li":
-            if intro:
-                break
-            continue
-        if SKIP_HEADING.search(current_h) or FEATURE_HEADING.search(current_h):
-            continue
-        if len(text) < 20 or re.search(r"(?i)\benglish\b.*(中文|简体|繁體)|^(language|语言|語言)\s*[:：]", text):
-            continue
-        intro.append(text)
-        intro_len += len(text)
-        if intro_len >= 320 or len(intro) >= 3:
-            break
-    if not intro:
-        current_h = ""
-        for kind, text in blocks:
-            if kind == "h":
-                current_h = text
-                continue
-            if kind != "p" or SKIP_HEADING.search(current_h) or FEATURE_HEADING.search(current_h):
-                continue
-            if len(text) < 20 or re.search(r"(?i)\benglish\b.*(中文|简体|繁體)|^(language|语言|語言)\s*[:：]", text):
-                continue
-            intro.append(text)
-            intro_len += len(text)
-            if intro_len >= 320 or len(intro) >= 3:
-                break
-    description = _cut(" ".join(intro), 420)
-
-    # 功能要点：只认 "Features/功能/特性/亮点" 这类标题后面的列表项；没有这样的标题就不硬凑。
-    features = []
-    in_features = False
-    for kind, text in blocks:
-        if kind == "h":
-            in_features = bool(FEATURE_HEADING.search(text)) and not SKIP_HEADING.search(text)
-            continue
-        if kind == "li" and in_features:
-            if text not in features:
-                features.append(text)
-            if len(features) >= 6:
-                break
-
-    parts = []
-    if description:
-        parts.append(description)
-    if features:
-        parts.append("\n".join("• " + _cut(f, 90) for f in features))
-    out = "\n".join(parts).strip()
-    if len(out) > README_MAX:
-        out = out[: README_MAX - 1].rstrip() + "…"
+    out = re.sub(r"\[([^\]]+)\]\[([^\]]*)\]", link_ref, out)
     return out
 
 
-def clean_readme_markdown(markdown: str, limit: int = README_MD_MAX) -> str:
-    """README 原文 → 客户端能直接渲染的 Markdown：去徽章、图片、HTML，压掉多余空行，按上限截断。"""
+def _abs_asset_url(src: str, owner: str, repo: str, branch: str, mirror: str) -> str:
+    """README 里的图片地址转成客户端能直接打开的绝对地址：相对路径 → raw，GitHub blob → raw。"""
+    s = html.unescape((src or "").strip().strip("'\""))
+    s = s.strip("<>")
+    if not s or s.startswith("data:"):
+        return ""
+    if s.startswith("//"):
+        s = "https:" + s
+    m = re.match(r"^https?://github\.com/([^/]+)/([^/]+)/(?:blob|raw)/([^/]+)/(.+)$", s, re.I)
+    if m:
+        s = f"https://raw.githubusercontent.com/{m.group(1)}/{m.group(2)}/{m.group(3)}/{m.group(4)}"
+    if re.match(r"^https?://", s, re.I):
+        if mirror and s.startswith(mirror):
+            return s
+        if "raw.githubusercontent.com" in s and mirror:
+            return mirror + s
+        return s
+    if not owner or not repo:
+        return ""
+    path = s.split("#")[0].split("?")[0].lstrip("/")
+    path = posixpath.normpath(path)
+    if not path or path == "." or path.startswith(".."):
+        return ""
+    url = f"https://raw.githubusercontent.com/{owner}/{repo}/{quote(branch, safe='/')}/{quote(path)}"
+    return (mirror + url) if mirror else url
+
+
+def _inline_markdown(line: str, owner: str, repo: str, branch: str, mirror: str) -> str:
+    """一行普通文本（不在代码块里）：HTML 图 / 链接转 Markdown，图片地址转绝对地址。"""
+    def img_tag(m):
+        tag = m.group(0)
+        src = re.search(r"""src\s*=\s*["']([^"']+)["']""", tag, re.I)
+        alt = re.search(r"""alt\s*=\s*["']([^"']*)["']""", tag, re.I)
+        if not src:
+            return ""
+        url = _abs_asset_url(src.group(1), owner, repo, branch, mirror)
+        if not url:
+            return ""
+        return f"![{html.unescape(alt.group(1)) if alt else ''}]({url})"
+
+    def anchor_tag(m):
+        inner = re.sub(r"<[^>]+>", "", m.group(2))
+        return f"[{inner}]({m.group(1)})"
+
+    def md_image(m):
+        alt, src = m.group(1), m.group(2)
+        url = _abs_asset_url(src, owner, repo, branch, mirror)
+        if not url:
+            return ""
+        return f"![{alt}]({url})"
+
+    line = re.sub(r"<img\b[^>]*>", img_tag, line, flags=re.I)
+    line = re.sub(r"""<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>(.*?)</a>""", anchor_tag, line, flags=re.I | re.S)
+    line = re.sub(r"""!\[([^\]]*)\]\(\s*(<[^>]+>|[^)\s]+)(?:\s+["'][^)]*["'])?\s*\)""", md_image, line)
+    line = re.sub(r"<br\s*/?>", "\n", line, flags=re.I)
+    line = re.sub(r"</?[a-zA-Z][^>]*>", "", line)
+    return line
+
+
+def clean_readme_markdown(
+    markdown: str,
+    owner: str = "",
+    repo: str = "",
+    branch: str = "main",
+    mirror: str = "",
+    limit: int = README_MD_MAX,
+) -> str:
+    """README 原文 → 客户端能直接渲染的 Markdown（保留图片，相对 / blob 图片地址转绝对地址）。"""
     if not markdown:
         return ""
     md = markdown.replace("\r\n", "\n").replace("\r", "\n")
     md = re.sub(r"^---\n.*?\n---\n", "", md, flags=re.S)
     md = re.sub(r"<!--.*?-->", "\n", md, flags=re.S)
-    md = re.sub(r"<picture[^>]*>.*?</picture>", "\n", md, flags=re.S | re.I)
-    md = re.sub(r"<img[^>]*>", "", md, flags=re.I)
-    md = re.sub(r"<br\s*/?>", "\n", md, flags=re.I)
-    md = re.sub(
-        r"</?(div|p|details|summary|center|table|tr|td|th|a|span|kbd|sub|sup|b|strong|i|em|code|pre)[^>]*>",
-        "",
-        md,
-        flags=re.I,
-    )
-    lines = []
+
+    def picture_block(m):
+        tag = re.search(r"<img\b[^>]*>", m.group(0), re.I)
+        return tag.group(0) if tag else ""
+
+    md = re.sub(r"<picture[^>]*>.*?</picture>", picture_block, md, flags=re.S | re.I)
+    md = _resolve_refs(md)
+
+    out = []
+    in_fence = False
     for raw in md.split("\n"):
         line = raw.rstrip()
-        low = line.lower()
-        # 徽章 / 纯图片行：对介绍没有信息量，渲染出来也是一堆断图。
-        if "shields.io" in low or "badgen.net" in low or "codecov.io" in low:
+        stripped = line.lstrip()
+        if stripped.startswith("```") or stripped.startswith("~~~"):
+            in_fence = not in_fence
+            out.append(line)
             continue
-        if re.fullmatch(r"\s*(?:\[?!\[[^\]]*\]\([^)]*\)(?:\]\([^)]*\))?\s*)+", line):
+        if in_fence:
+            out.append(line)
             continue
-        lines.append(line)
-    md = "\n".join(lines)
+        out.append(_inline_markdown(line, owner, repo, branch, mirror))
+    md = "\n".join(out)
     md = re.sub(r"\n{3,}", "\n\n", md).strip()
     if len(md) > limit:
         cut = md[:limit]
@@ -397,9 +297,15 @@ def enrich_one(app: dict, fetcher: Fetcher):
         return app.get("id"), {}, f"repo meta failed for {owner}/{name}"
     branch = meta.get("default_branch") or "main"
     readme = fetcher.readme(owner, name, branch)
-    summary = parse_readme(readme)
-    fields = {"readmeSummary": summary}
-    fields["readmeMarkdown"] = clean_readme_markdown(readme)
+    fields = {
+        "readmeMarkdown": clean_readme_markdown(
+            readme,
+            owner=owner,
+            repo=name,
+            branch=branch,
+            mirror=fetcher.mirror,
+        )
+    }
     homepage = (meta.get("homepage") or "").strip()
     if homepage.startswith("http://") or homepage.startswith("https://"):
         if homepage.rstrip("/").lower() != f"https://github.com/{owner}/{name}".lower():
@@ -468,23 +374,24 @@ def main() -> int:
             if fields:
                 results[aid] = fields
                 keys = ",".join(fields.keys())
-                print(f"  ok  {aid:<20} {keys}  readme={len(fields.get('readmeSummary', ''))}字")
+                print(f"  ok  {aid:<20} {keys}  readme={len(fields.get('readmeMarkdown', ''))}字")
             else:
                 errors[aid] = err or "no data"
                 print(f"  --  {aid:<20} {errors[aid]}")
 
     changed = 0
     for app in apps:
+        # `readmeSummary` 是早期那只放 700 字纯文本摘要的字段：README 原文渲染之后不再需要。
+        if app.pop("readmeSummary", None) is not None:
+            changed += 1
         fields = results.get(app.get("id"))
         if not fields:
             continue
-        # 本轮没解析出介绍（README 只有安装/构建说明之类）：把上一轮留下的介绍清掉，
-        # 别让旧摘要继续挂在条目上。
-        for readme_key in ("readmeSummary", "readmeMarkdown"):
-            if fields.get(readme_key) == "":
-                if app.pop(readme_key, None) is not None:
-                    changed += 1
-                fields.pop(readme_key, None)
+        # 本轮没抓到 README：把上一轮留下的清掉，别让旧内容继续挂在条目上。
+        if fields.get("readmeMarkdown") == "":
+            if app.pop("readmeMarkdown", None) is not None:
+                changed += 1
+            fields.pop("readmeMarkdown", None)
         before = {k: app.get(k) for k in fields}
         if before != fields:
             changed += 1

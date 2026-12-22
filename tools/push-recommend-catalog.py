@@ -109,7 +109,7 @@ def main() -> int:
         r.raise_for_status()
         live = r.json()
         live_apps = live.get("apps") or []
-        sample = next((a for a in live_apps if a.get("readmeSummary")), None)
+        sample = next((a for a in live_apps if a.get("readmeMarkdown")), None)
         print(f"live: version={live.get('version')} updated={live.get('updated')} apps={len(live_apps)} sampleReadme={bool(sample)}")
         if int(live.get("version") or 0) != version or len(live_apps) != len(apps):
             print("live endpoint still serving an older version (cache may take up to ~5 min)", file=sys.stderr)

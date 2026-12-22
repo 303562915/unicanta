@@ -5484,6 +5484,30 @@ class PlanRepository(
      * `else -> "GitHub 回了 HTTP $status"` 分支（见 [githubApk] / [githubReleases]），屏幕上就是
      * 「GitHub 回了 HTTP 301」——那时才需要在这里补一次 `Location` 重试（最多 3 跳）。
      */
+    /**
+     * 社区条目（不在打包目录里的那些）的 README 原文：按仓库地址现场抓一份。
+     * 先走 gh-proxy 再直连；拿不到或拿回的其实是 JSON（不是纯文本）都回答 null。
+     */
+    suspend fun githubReadme(repoUrl: String): String? {
+        val owner = githubOwnerOf(repoUrl)
+        val repo = githubRepoOf(repoUrl)
+        if (owner.isEmpty() || repo.isEmpty()) return null
+        val api = "https://api.github.com/repos/$owner/$repo/readme"
+        for (target in listOfNotNull(githubProxyUrl(api), api).distinct()) {
+            val body = runCatching {
+                withTimeoutOrNull(RELEASES_TIMEOUT_MS) {
+                    val response = client.get(target) {
+                        header(HttpHeaders.UserAgent, GITHUB_USER_AGENT)
+                        header(HttpHeaders.Accept, "application/vnd.github.raw")
+                    }
+                    if (response.status.value in 200..299) response.bodyAsText() else null
+                }
+            }.getOrNull()
+            if (!body.isNullOrBlank() && !body.trimStart().startsWith("{")) return body
+        }
+        return null
+    }
+
     private suspend fun fetchGithub(url: String): Pair<Int, String>? {
         // 先走 gh-proxy 加速（它的 API 资源池帮匿名请求避开 60 次/小时的限流），不通或非 2xx 再
         // 直连 GitHub 原地址兜底；两条都不通返回 null。

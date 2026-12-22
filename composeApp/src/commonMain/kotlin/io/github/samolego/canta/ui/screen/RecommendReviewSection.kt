@@ -333,11 +333,11 @@ internal fun AppInfoSection(lines: List<InfoLine>) {
 }
 
 /**
- * 「应用信息」上方那段项目介绍：标题 + README 摘出来的纯文本（可能带换行和「•」要点）。
- * 没有 README 的条目（社区条目 / 抓取失败）不画这张卡，见调用点。
+ * README 那一格：标题 + README 原文（按 Markdown 渲染：标题 / 粗体 / 链接 / 列表 / 代码块 /
+ * 表格 / 图片）。没有 README 的条目（社区条目 / 非 GitHub 条目 / 抓取失败）不画这张卡，见调用点。
  */
 @Composable
-internal fun AppInfoTextCard(title: String, body: String, markdown: Boolean = false) {
+internal fun AppInfoTextCard(title: String, body: String) {
     val scheme = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -353,21 +353,11 @@ internal fun AppInfoTextCard(title: String, body: String, markdown: Boolean = fa
                 fontSize = 11.sp,
                 color = scheme.onSurfaceVariant,
             )
-            if (markdown) {
-                // README 原文按 Markdown 渲染（标题 / 粗体 / 链接 / 列表 / 代码块 / 表格）。
-                MiniMarkdown(
-                    text = body,
-                    baseStyle = TextStyle(fontSize = 12.sp, lineHeight = 18.sp),
-                    color = scheme.onSurface,
-                )
-            } else {
-                Text(
-                    text = body,
-                    fontSize = 12.sp,
-                    lineHeight = 18.sp,
-                    color = scheme.onSurface,
-                )
-            }
+            MiniMarkdown(
+                text = body,
+                baseStyle = TextStyle(fontSize = 12.sp, lineHeight = 18.sp),
+                color = scheme.onSurface,
+            )
         }
     }
 }
