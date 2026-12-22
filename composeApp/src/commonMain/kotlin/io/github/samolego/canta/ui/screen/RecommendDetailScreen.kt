@@ -567,11 +567,14 @@ fun RecommendDetailScreen(
                         var hit = fresh.firstOrNull { it.id == id }?.let(::detailOf)
                         // 社区条目（如 unicanta）不在打包目录里，没有预抓好的 README：现场按仓库地址
                         // 抓一份（先走 gh-proxy），抓到就按 Markdown 渲染；抓不到照旧不画 README 那一格。
-                        if (hit != null && hit.readmeMarkdown.isEmpty() &&
-                            githubProjectUrl(hit.url) != null
+                        val baseHit = hit
+                        if (baseHit != null && baseHit.readmeMarkdown.isEmpty() &&
+                            githubProjectUrl(baseHit.url) != null
                         ) {
-                            repo.githubReadme(hit.url)?.let { raw ->
-                                hit = hit.copy(readmeMarkdown = normalizeReadmeMarkdown(raw, hit.url))
+                            repo.githubReadme(baseHit.url)?.let { raw ->
+                                hit = baseHit.copy(
+                                    readmeMarkdown = normalizeReadmeMarkdown(raw, baseHit.url),
+                                )
                             }
                         }
                         // `suggestedApps` 有离线快照兜底：网络没通时它照样给一份列表。所以"列表里
