@@ -121,6 +121,7 @@ function domainOfPath(pathname) {
   ) return "account";
   // 0023 的两个提交口与推荐下载元数据写口归 submit；总闸只拦非 GET。
   if (pathname === "/api/v1/recommendations" || pathname === "/api/v1/description-fixes"
+    || pathname === "/api/v1/description-fix-deletes"
     || pathname === "/api/v1/recommend-app-meta") return "submit";
   // 0025：改/删自己的内容。
   if (pathname === "/api/v1/post-likes" || pathname === "/api/v1/post-deletes"
@@ -389,7 +390,8 @@ export default {
 
     // 提交口（0023）：推荐条目与描述修正的「提交」那一半。这两条路径同时也是快照读，
     // 所以必须排在 snapshotRoutes 之前，且写模块对 GET 返回 null 把读让出去。
-    if (url.pathname === "/api/v1/recommendations" || url.pathname === "/api/v1/description-fixes") {
+    if (url.pathname === "/api/v1/recommendations" || url.pathname === "/api/v1/description-fixes"
+      || url.pathname === "/api/v1/description-fix-deletes") {
       const submitted = await submitWrite(request, env, { resolveIcon: resolveRecommendationIcon });
       if (submitted) return submitted;
     }

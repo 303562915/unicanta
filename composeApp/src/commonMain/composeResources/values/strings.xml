@@ -2259,6 +2259,15 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="df_votable">Others can vote once it's submitted</string>
     <string name="df_update">Update fix</string>
     <string name="df_submit">Submit fix</string>
+    <string name="df_delete">Delete</string>
+    <string name="df_withdraw_edit">Withdraw &amp; edit</string>
+    <string name="df_delete_confirm_title">Delete this fix?</string>
+    <string name="df_delete_confirm_body">The fix and every vote on it will be removed.</string>
+    <string name="df_deleting">Deleting…</string>
+    <string name="df_deleted">Deleted.</string>
+    <string name="df_withdrawn">Withdrawn — edit it and submit again.</string>
+    <string name="df_delete_failed">Not deleted: %1$s</string>
+    <string name="df_withdraw_failed">Not withdrawn: %1$s</string>
     <string name="df_history">Fix history · %1$d</string>
     <string name="df_backend_none">Backend returned no fixes: %1$s</string>
     <string name="df_none">No one has changed this description yet. Write one so the next reader doesn't have to guess.</string>

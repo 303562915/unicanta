@@ -2074,6 +2074,15 @@
     <string name="df_votable">提交後別人可以投票</string>
     <string name="df_update">更新修正</string>
     <string name="df_submit">提交修正</string>
+    <string name="df_delete">刪除</string>
+    <string name="df_withdraw_edit">撤回並編輯</string>
+    <string name="df_delete_confirm_title">刪除這條修正？</string>
+    <string name="df_delete_confirm_body">刪除後，這條修正和它收到的投票會一起移除。</string>
+    <string name="df_deleting">正在刪除…</string>
+    <string name="df_deleted">已刪除。</string>
+    <string name="df_withdrawn">已撤回，修改後可重新提交。</string>
+    <string name="df_delete_failed">沒刪掉：%1$s</string>
+    <string name="df_withdraw_failed">撤回失敗：%1$s</string>
     <string name="df_history">修正歷史 · %1$d</string>
     <string name="df_backend_none">後端沒有回傳修正：%1$s</string>
     <string name="df_none">還沒有人改過這條說明。寫一條，讓下一個人不用對著舊文案猜。</string>

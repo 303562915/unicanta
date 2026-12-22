@@ -4724,6 +4724,57 @@ class PlanRepository(
     }
 
     /**
+     * 撤回 / 删除我提交的一处描述修正（[id] 来自 [descriptionFixes] 的行）。只有作者本人的
+     * token 才能删；别人的 id 会得到 403。成功后本机行的票一起清掉，投影行靠边缘墓碑隐藏，
+     * 下一次读不会再出现。
+     *
+     * 返回 `true` 表示删掉了（重复删同一条也算成功）。失败时 [lastError] 是边缘给的原因，
+     * 例如「只有作者本人能撤回或删除」。
+     */
+    suspend fun deleteDescriptionFix(id: Long): Boolean {
+        if (id <= 0L) return false
+        val proof = callerToken()
+        if (proof.isEmpty()) {
+            lastFailureWasNetwork = false
+            lastError = null
+            return false
+        }
+        val body = buildJsonObject { put("p_id", id) }.toString()
+        if (EDGE_WRITE_ENABLED) {
+            when (val edge = client.edgePostChecked("/api/v1/description-fix-deletes", body, proof)) {
+                is EdgePostResult.Ok -> {
+                    val answer = runCatching { json.parseToJsonElement(edge.text).jsonObject }.getOrNull()
+                    val ok = answer?.get("ok")?.jsonPrimitive?.booleanOrNull
+                    if (ok != null) {
+                        if (ok) {
+                            lastFailureWasNetwork = false
+                            lastError = null
+                            dropSnapshotCaches()
+                        } else {
+                            lastFailureWasNetwork = false
+                            lastError = answer["error"]?.jsonPrimitive?.contentOrNull
+                        }
+                        return ok
+                    }
+                }
+                is EdgePostResult.Refused -> {
+                    lastFailureWasNetwork = false
+                    lastError = edge.error
+                    return false
+                }
+                EdgePostResult.Miss -> {
+                    lastFailureWasNetwork = true
+                    lastError = null
+                    return false
+                }
+            }
+        }
+        lastFailureWasNetwork = true
+        lastError = null
+        return false
+    }
+
+    /**
      * Votes [agree] on rewrite [id] as [voter], and answers the fresh counts.
      *
      * The backend re-settles the package after every vote, so [DescriptionFixVote.applied] can turn

@@ -291,6 +291,16 @@ private fun appDetailCacheKey(packageName: String, viewer: String, token: String
     else "screen:appdetail:$packageName:${commentCacheViewerSegment(viewer)}"
 
 /**
+ * 描述修正被撤回 / 删除后调用：丢掉这一包在应用详情页的内存暖缓存与落盘快照。
+ * 下一次回到详情页会重新拉修正列表，而不是在 60 秒窗口里继续画出已经删掉的那一条。
+ */
+internal fun forgetAppDetailFixes(packageName: String) {
+    if (packageName.isEmpty()) return
+    AppDetailCache.forget(packageName)
+    ScreenCache.removeWithPrefix("screen:appdetail:$packageName:")
+}
+
+/**
  * 详情抽屉那几个读接口的「新鲜期」。
  *
  * 打开详情是这一屏最频繁的动作——点开一个应用、返回、再点下一个，刚才看过的那一页很快又被点回来，
@@ -352,6 +362,12 @@ private object AppDetailCache {
      */
     fun tag(packageName: String, profile: DeviceProfile?, voter: String): String =
         "$packageName|${profile?.model.orEmpty()}|${profile?.rom.orEmpty()}|${profile?.romVersion ?: 0}|$voter"
+
+    /** 某条描述修正被撤回 / 删除后，把这个包的所有详情缓存丢掉，下次进页面重新拉。 */
+    fun forget(packageName: String) {
+        val prefix = "$packageName|"
+        records.keys.filter { it.startsWith(prefix) }.forEach(records::remove)
+    }
 
     /** 这四个查询还新鲜就返回那一条，调用方一个请求都不发；过期或者没记过返回 null。 */
     fun freshDetail(tag: String): AppDetailCacheEntry? =

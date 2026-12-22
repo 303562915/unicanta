@@ -21,6 +21,7 @@ const OTHER_FINGERPRINT = await hmacFingerprint(SECRET, "token", OTHER_TOKEN);
 
 const RECOMMEND = "/api/v1/recommendations";
 const DESCRIPTION = "/api/v1/description-fixes";
+const DESCRIPTION_DELETE = "/api/v1/description-fix-deletes";
 
 const GITHUB_URL = "https://github.com/303562915/v3ray";
 
@@ -35,6 +36,7 @@ class FakeD1 {
     this.recommendations = new Map();
     this.iconOverlays = new Map();
     this.descriptions = new Map();
+    this.fixDeletions = new Map();
     this.recommendVotes = new Map();
     this.fixVotes = new Map();
     // 投影表：`recommendations_snapshot` / `description_fixes_snapshot` 的 seed 行。
@@ -95,20 +97,25 @@ class FakeD1 {
       return [...projected, ...local];
     }
     if (name === "description_fixes_visible") {
-      const local = [...this.descriptions.values()].map((row) => ({
-        id: row.id, source_id_order: order(row.id), pkg: row.pkg, body: row.body, note: row.note,
-        author: row.author, author_id: row.author_id, applied: row.applied,
-        ...FakeD1.tally(this.fixVotes, "fix_id", row.id),
-        created_at: row.created_at, updated_at: row.updated_at, snapshot_generation: "local",
-      }));
-      const projected = this.snapshot.description_fixes_snapshot.map((row) => {
-        const tally = FakeD1.tally(this.fixVotes, "fix_id", row.id);
-        return {
-          ...row,
-          agrees: Number(row.agrees ?? 0) + tally.agrees,
-          disagrees: Number(row.disagrees ?? 0) + tally.disagrees,
-        };
-      });
+      const local = [...this.descriptions.values()]
+        .filter((row) => !this.fixDeletions.has(String(row.id)))
+        .map((row) => ({
+          id: row.id, source_id_order: order(row.id), pkg: row.pkg, body: row.body, note: row.note,
+          author: row.author, author_id: row.author_id, applied: row.applied,
+          ...FakeD1.tally(this.fixVotes, "fix_id", row.id),
+          created_at: row.created_at, updated_at: row.updated_at, snapshot_generation: "local",
+        }));
+      const projected = this.snapshot.description_fixes_snapshot
+        .filter((row) => !this.descriptions.has(String(row.id))
+          && !this.fixDeletions.has(String(row.id)))
+        .map((row) => {
+          const tally = FakeD1.tally(this.fixVotes, "fix_id", row.id);
+          return {
+            ...row,
+            agrees: Number(row.agrees ?? 0) + tally.agrees,
+            disagrees: Number(row.disagrees ?? 0) + tally.disagrees,
+          };
+        });
       return [...projected, ...local];
     }
     return [];
@@ -205,6 +212,43 @@ class FakeD1 {
         && entry.author_id === authorId && entry.applied === 0);
       return { rows: row ? [{ id: row.id }] : [], changes: 0 };
     }
+    if (sql.includes("SELECT v.id AS id, v.pkg AS pkg, v.author_id AS author_id")) {
+      const id = String(args[0]);
+      const row = this.viewRows("description_fixes_visible").find((entry) => String(entry.id) === id);
+      return {
+        rows: row ? [{ id: row.id, pkg: row.pkg, author_id: row.author_id }] : [],
+        changes: 0,
+      };
+    }
+    if (sql.includes("SELECT author_id FROM description_fix_deletions")) {
+      const row = this.fixDeletions.get(String(args[0]));
+      return { rows: row ? [{ author_id: row.author_id }] : [], changes: 0 };
+    }
+    if (sql.includes("DELETE FROM description_fixes WHERE id = ? AND author_id = ?")) {
+      const [id, authorId] = args;
+      const row = this.descriptions.get(String(id));
+      if (!row || row.author_id !== String(authorId)) return { rows: [], changes: 0 };
+      this.descriptions.delete(String(id));
+      return { rows: [], changes: 1 };
+    }
+    if (sql.includes("DELETE FROM description_fix_votes WHERE fix_id = ?")) {
+      const id = String(args[0]);
+      let changes = 0;
+      for (const [key, vote] of this.fixVotes) {
+        if (String(vote.fix_id) === id) {
+          this.fixVotes.delete(key);
+          changes += 1;
+        }
+      }
+      return { rows: [], changes };
+    }
+    if (sql.includes("INSERT OR IGNORE INTO description_fix_deletions")) {
+      const [id, authorId, createdAt] = args;
+      if (!this.fixDeletions.has(String(id))) {
+        this.fixDeletions.set(String(id), { fix_id: String(id), author_id: authorId, created_at: createdAt });
+      }
+      return { rows: [], changes: 1 };
+    }
     if (sql.includes("INSERT INTO description_fixes")) {
       const [id, pkg, body, note, author, author_id, createdAt, updatedAt] = args;
       this.descriptions.set(id, {
@@ -298,9 +342,11 @@ class FakeD1 {
   }
 
   /** 投影种子：一条描述修正。 */
-  seedDescriptionFix({ id = "30", pkg = "pkg.a", body = "published fix", agrees = 4, disagrees = 0 } = {}) {
+  seedDescriptionFix({
+    id = "30", pkg = "pkg.a", body = "published fix", agrees = 4, disagrees = 0, authorId = "10001",
+  } = {}) {
     this.snapshot.description_fixes_snapshot.push({
-      id, source_id_order: order(id), pkg, body, note: "", author: "A", author_id: "10001",
+      id, source_id_order: order(id), pkg, body, note: "", author: "A", author_id: authorId,
       applied: 1, agrees, disagrees,
       created_at: "2026-12-13T00:00:00.000000Z", updated_at: "2026-12-13T00:00:00.000000Z",
       snapshot_generation: "g1",
@@ -656,6 +702,65 @@ describe("description fix submissions", () => {
 
     expect(response.status).toBe(200);
     expect([...db.descriptions.values()][0].body).toHaveLength(4000);
+  });
+});
+
+describe("description fix withdrawals", () => {
+  it("lets the author remove their own pending fix and its votes", async () => {
+    const db = new FakeD1();
+    const written = await (await call(db, DESCRIPTION, { body: descriptionFix })).json();
+    db.fixVotes.set(`${written.id}\u000010009`, {
+      fix_id: String(written.id), voter: OTHER_ID, agree: 1,
+    });
+
+    const response = await call(db, DESCRIPTION_DELETE, { body: { p_id: written.id } });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true });
+    expect(db.descriptions.size).toBe(0);
+    expect(db.fixVotes.size).toBe(0);
+    expect(db.fixDeletions.has(String(written.id))).toBe(true);
+    const readBack = await (await read(db, `${DESCRIPTION}?package=com.aistra.hail`)).json();
+    expect(readBack.items).toEqual([]);
+  });
+
+  it("hides a projected fix behind a tombstone without touching the snapshot", async () => {
+    const db = new FakeD1();
+    db.seedDescriptionFix({ id: "31", pkg: "pkg.a", authorId: USER_ID });
+
+    const response = await call(db, DESCRIPTION_DELETE, { body: { p_id: "31" } });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true });
+    expect(db.snapshot.description_fixes_snapshot).toHaveLength(1);
+    expect(db.fixDeletions.has("31")).toBe(true);
+    const readBack = await (await read(db, `${DESCRIPTION}?package=pkg.a`)).json();
+    expect(readBack.items).toEqual([]);
+  });
+
+  it("refuses to remove somebody else's fix", async () => {
+    const db = new FakeD1();
+    const written = await (await call(db, DESCRIPTION, { body: descriptionFix })).json();
+
+    const response = await call(db, DESCRIPTION_DELETE, {
+      body: { p_id: written.id }, token: OTHER_TOKEN,
+    });
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ ok: false });
+    expect(db.descriptions.has(String(written.id))).toBe(true);
+    expect(db.fixDeletions.size).toBe(0);
+  });
+
+  it("answers success again when the same fix is withdrawn twice", async () => {
+    const db = new FakeD1();
+    const written = await (await call(db, DESCRIPTION, { body: descriptionFix })).json();
+    await call(db, DESCRIPTION_DELETE, { body: { p_id: written.id } });
+
+    const again = await call(db, DESCRIPTION_DELETE, { body: { p_id: written.id } });
+
+    expect(again.status).toBe(200);
+    expect(await again.json()).toEqual({ ok: true });
   });
 });
 

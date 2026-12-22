@@ -2195,6 +2195,15 @@
     <string name="df_votable">提交后别人可以投票</string>
     <string name="df_update">更新修正</string>
     <string name="df_submit">提交修正</string>
+    <string name="df_delete">删除</string>
+    <string name="df_withdraw_edit">撤回并编辑</string>
+    <string name="df_delete_confirm_title">删除这条修正？</string>
+    <string name="df_delete_confirm_body">删除后，这条修正和它收到的投票会一起移除。</string>
+    <string name="df_deleting">正在删除…</string>
+    <string name="df_deleted">已删除。</string>
+    <string name="df_withdrawn">已撤回，修改后可重新提交。</string>
+    <string name="df_delete_failed">没删掉：%1$s</string>
+    <string name="df_withdraw_failed">撤回失败：%1$s</string>
     <string name="df_history">修正历史 · %1$d</string>
     <string name="df_backend_none">后端没有返回修正：%1$s</string>
     <string name="df_none">还没有人改过这条说明。写一条，让下一个人不用对着旧文案猜。</string>

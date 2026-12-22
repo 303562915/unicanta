@@ -886,6 +886,18 @@ async function main() {
     const fixVote = await send(env, "/api/v1/description-fixes/vote", { method: "POST", token: TOKEN, body: { p_id: fixId, p_agree: true } });
     check("给刚提交的修正投票（原先回 null）", fixVote.status === 200 && fixVote.json !== null && Number(fixVote.json?.agrees) >= 1,
       JSON.stringify(fixVote.json ?? null).slice(0, 60));
+
+    const fixWithdraw = await send(env, "/api/v1/description-fix-deletes", {
+      method: "POST", token: TOKEN, body: { p_id: fixId },
+    });
+    check("description-fix-deletes 撤回自己的修正",
+      fixWithdraw.status === 200 && fixWithdraw.json?.ok === true,
+      JSON.stringify(fixWithdraw.json ?? null).slice(0, 80));
+    const fixGone = db.rawAll("select id from description_fixes_visible where id = ?", String(fixId));
+    const fixVotesLeft = db.rawOne("select count(*) as n from description_fix_votes where fix_id = ?", String(fixId));
+    check("撤回后修正与票都读不回",
+      fixGone.length === 0 && Number(fixVotesLeft?.n) === 0,
+      `rows=${fixGone.length} votes=${fixVotesLeft?.n}`);
   }
 
   // ---------- 资料与关注（0024） ----------

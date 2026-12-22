@@ -19,18 +19,22 @@ import { identityConfigured, resolveIdentity } from "./identity.js";
 
 const RECOMMEND_PATH = "/api/v1/recommendations";
 const DESCRIPTION_PATH = "/api/v1/description-fixes";
+// 撤回 / 删除自己提交的描述修正（`description_fix_delete` 的本地版）。
+const DESCRIPTION_DELETE_PATH = "/api/v1/description-fix-deletes";
 
 // 路径 → 动作 + 限速桶。桶名沿用 Supabase 的 `private.throttle_write('<bucket>', max, 60)`；
 // 那两个 add 函数**原文没有限速**（20261123170000 只给 vote 加了），所以额度取提交类的 5/min。
 const ROUTES = new Map([
   [RECOMMEND_PATH, { action: "recommend", bucket: "recommend_suggestion_add" }],
   [DESCRIPTION_PATH, { action: "description", bucket: "description_fix_add" }],
+  [DESCRIPTION_DELETE_PATH, { action: "descriptionDelete", bucket: "description_fix_delete" }],
 ]);
 
 const WINDOW_SECONDS = 60;
 const QUOTA = new Map([
   ["recommend_suggestion_add", 5],
   ["description_fix_add", 5],
+  ["description_fix_delete", 20],
 ]);
 
 // 长度上限逐条照原文的 `left(btrim(...), n)`：超长是**截断**，不是拒绝。唯一的例外是 url——
@@ -57,9 +61,10 @@ const GITHUB_PROJECT = /^https:\/\/(www\.)?github\.com\/[A-Za-z0-9]([A-Za-z0-9-]
 const GITHUB_REPO_SEGMENT = /^https:\/\/(www\.)?github\.com\/[^/]+\/([^/?#]+)/i;
 const GITHUB_DOT_REPO = /^https:\/\/(www\.)?github\.com\/[^/]+\/(\.|\.\.)$/i;
 
-// 上限照 `private.description_fix_votes_needed()` / `private.recommend_votes_needed()`（都是 50）
-// 与两边的 80% 份额。用整数比较，不用 0.8 乘出来比，避免浮点尾巴让边界忽左忽右。
-const NEEDED_VOTES = 50;
+// 推荐条目：至少 10 个赞、且赞成率 ≥ 80%（10:2 通过，10:3 不通过）；
+// 描述修正仍保持 50 个认同、80%。用整数比较，不用浮点，避免边界忽左忽右。
+const RECOMMEND_NEEDED_VOTES = 10;
+const DESCRIPTION_NEEDED_VOTES = 50;
 const SHARE_NUMERATOR = 4;
 const SHARE_DENOMINATOR = 5;
 
@@ -146,6 +151,21 @@ const FIX_SETTLE_ROWS_SQL = `
 const FIX_SETTLE_SQL = `
   UPDATE description_fixes SET applied = CASE WHEN id = ? THEN 1 ELSE 0 END WHERE pkg = ?
 `;
+
+// 撤回 / 删除自己的修正。本机行直接删；投影行删不掉，写一行墓碑，读侧视图两支都按它过滤。
+// 票跟着一起清（原表 FK cascade；D1 这两张表没有外键）。墓碑对本地行也写一份，防止以后回灌
+// 时同一条又出现在投影里。
+const FIX_DELETE_TARGET_SQL = `
+  SELECT v.id AS id, v.pkg AS pkg, v.author_id AS author_id
+    FROM description_fixes_visible v
+   WHERE v.id = ?
+`;
+const FIX_LOCAL_DELETE_SQL = `DELETE FROM description_fixes WHERE id = ? AND author_id = ?`;
+const FIX_VOTES_PURGE_SQL = `DELETE FROM description_fix_votes WHERE fix_id = ?`;
+const FIX_TOMBSTONE_SQL = `
+  INSERT OR IGNORE INTO description_fix_deletions (fix_id, author_id, created_at) VALUES (?, ?, ?)
+`;
+const FIX_TOMBSTONE_OWNER_SQL = `SELECT author_id FROM description_fix_deletions WHERE fix_id = ?`;
 
 // 请求体上限。原文不限（PostgREST 那边才管），这里只防一个几 MB 的正文把一次写放大成一次全表扫描：
 // 4000 字正文按 UTF-8 算最多 12 KB，留出 JSON 转义的余量。
@@ -336,37 +356,48 @@ function parseDescriptionFixPayload(payload) {
   };
 }
 
+/** 撤回 / 删除只要一个修正 id；接受 JSON 数字或十进制字符串，字段名兼容 p_id / id。 */
+function parseDescriptionFixDeletePayload(payload) {
+  const raw = payload.id ?? payload.p_id ?? payload.fix_id;
+  const id = typeof raw === "number" && Number.isSafeInteger(raw) && raw > 0
+    ? String(raw)
+    : typeof raw === "string" && /^[1-9][0-9]{0,19}$/.test(raw.trim())
+      ? raw.trim()
+      : null;
+  if (id === null) return { field: "p_id" };
+  return { value: { id } };
+}
+
 /**
- * 推荐条目的结算（`private.recommend_settle` 的本地版）：门槛是「总票数 ≥ 50 且 80% 同意」。
+ * 推荐条目的结算（`private.recommend_settle` 的本地版）：门槛是「认同票 ≥ 10 且 80% 同意」。
  * 只在本机表上算：本机行的票在 `recommend_votes` 里，投影那一条的票在本机不存在，
  * 硬把它算进来会凭空抬高一整条基线。
  */
-async function settleRecommendations(env, project) {
+export async function settleRecommendations(env, project) {
   const rows = await env.DB.prepare(RECOMMEND_SETTLE_ROWS_SQL).bind(project).all();
-  const winner = pickWinner(rows?.results, "total");
+  const winner = pickWinner(rows?.results, RECOMMEND_NEEDED_VOTES);
   await env.DB.prepare(RECOMMEND_SETTLE_SQL).bind(winner ?? "", project).run();
 }
 
 /** 描述修正的结算（`private.description_fix_settle` 的本地版）：门槛「同意 ≥ 50 且 ≥ 80%」。 */
 async function settleDescriptionFixes(env, pkg) {
   const rows = await env.DB.prepare(FIX_SETTLE_ROWS_SQL).bind(pkg).all();
-  const winner = pickWinner(rows?.results, "agrees");
+  const winner = pickWinner(rows?.results, DESCRIPTION_NEEDED_VOTES);
   await env.DB.prepare(FIX_SETTLE_SQL).bind(winner ?? "", pkg).run();
 }
 
 /**
  * `private.recommend_settle` / `private.description_fix_settle` 的挑选规则：取票数最多的那条，
- * 平票给更早提出的；`sizeBar` 决定门槛算的是「总票数」还是「同意票数」——
- * 推荐看总数（原文 `agrees + disagrees >= needed`），描述修正看同意数（原文 `agrees >= needed`）。
+ * 平票给更早提出的；两者都看「同意票数 ≥ 各自门槛」且赞成率 ≥ 80%。
  */
-function pickWinner(rows, sizeBar) {
+function pickWinner(rows, neededVotes) {
   let winner = null;
   let best = null;
   for (const row of rows ?? []) {
     const agrees = Number(row.agrees ?? 0);
     const disagrees = Number(row.disagrees ?? 0);
     const total = agrees + disagrees;
-    if (sizeBar === "total" ? total < NEEDED_VOTES : agrees < NEEDED_VOTES) continue;
+    if (agrees < neededVotes) continue;
     if (agrees * SHARE_DENOMINATOR < Math.max(total, 1) * SHARE_NUMERATOR) continue;
     const createdAt = String(row.created_at ?? "");
     if (best === null
@@ -512,6 +543,35 @@ async function submitDescriptionFix(env, identity, parsed, now) {
   return reply({ id: Number(id) }, 200);
 }
 
+/**
+ * 撤回 / 删除自己提交的一处描述修正：只有作者本人能操作。
+ *
+ * 本机行硬删，票一起清；投影行（Supabase 时代提的那条）删不掉，写一条墓碑，由
+ * `description_fixes_visible` 两支都滤掉。已采纳的修正也允许作者撤回 —— 撤回后重新结算该包，
+ * 没有别的合格条目就退回官方说明。重复删同一条（例如上一次成功后响应丢了）按成功回答。
+ */
+async function deleteDescriptionFix(env, identity, parsed, now) {
+  const target = await env.DB.prepare(FIX_DELETE_TARGET_SQL).bind(parsed.id).first();
+  if (!target) {
+    const removed = await env.DB.prepare(FIX_TOMBSTONE_OWNER_SQL).bind(parsed.id).first();
+    if (removed && String(removed.author_id ?? "") === String(identity.userId)) {
+      return reply({ ok: true }, 200);
+    }
+    return reply({ ok: false, error: "这条修正已经不在了" }, 200);
+  }
+  if (String(target.author_id ?? "") !== String(identity.userId)) {
+    return reply({ ok: false, error: "只有作者本人能撤回或删除" }, 403);
+  }
+
+  const stamp = canonicalUtc(now);
+  // 墓碑先写：它要的那张表是本功能的新迁移，没打上时这里就会失败，不会先删掉本机行再报 503。
+  await env.DB.prepare(FIX_TOMBSTONE_SQL).bind(parsed.id, identity.userId, stamp).run();
+  await env.DB.prepare(FIX_LOCAL_DELETE_SQL).bind(parsed.id, identity.userId).run();
+  await env.DB.prepare(FIX_VOTES_PURGE_SQL).bind(parsed.id).run();
+  await settleQuietly(() => settleDescriptionFixes(env, String(target.pkg ?? "")));
+  return reply({ ok: true }, 200);
+}
+
 /** 结算是一次附带动作：写不进去就当还没通过，票已经落库，下一次写会重跑。 */
 async function settleQuietly(run) {
   try {
@@ -531,7 +591,14 @@ export async function submitWrite(request, env, options = {}) {
   const { pathname } = new URL(request.url);
   const route = ROUTES.get(pathname);
   if (!route) return null;
-  if (request.method === "GET" || request.method === "HEAD") return null;
+  if (request.method === "GET" || request.method === "HEAD") {
+    // 两条读写同路（recommendations / description-fixes）把 GET 让给快照读侧；
+    // 删除路径没有读侧，GET/HEAD 就照常回 405。
+    if (route.action === "descriptionDelete") {
+      return reply({ error: "method_not_allowed" }, 405, { Allow: "POST" });
+    }
+    return null;
+  }
   if (request.method !== "POST") return reply({ error: "method_not_allowed" }, 405, { Allow: "POST" });
 
   if (!hasD1(env)) return reply({ error: "service_unavailable" }, 503);
@@ -565,7 +632,9 @@ export async function submitWrite(request, env, options = {}) {
 
   const validated = route.action === "recommend"
     ? parseRecommendPayload(payload)
-    : parseDescriptionFixPayload(payload);
+    : route.action === "descriptionDelete"
+      ? parseDescriptionFixDeletePayload(payload)
+      : parseDescriptionFixPayload(payload);
   if (validated.field) return invalid(validated.field);
   if (validated.invalidUrl) {
     return reply({ error: "invalid_url", message: "recommendation must link a GitHub project or https website" }, 400);
@@ -585,6 +654,9 @@ export async function submitWrite(request, env, options = {}) {
   try {
     if (route.action === "recommend") {
       return await submitRecommendation(env, identity, validated.value, now, options.resolveIcon);
+    }
+    if (route.action === "descriptionDelete") {
+      return await deleteDescriptionFix(env, identity, validated.value, now);
     }
     return await submitDescriptionFix(env, identity, validated.value, now);
   } catch {

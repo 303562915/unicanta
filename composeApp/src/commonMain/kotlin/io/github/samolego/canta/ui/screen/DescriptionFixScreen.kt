@@ -16,12 +16,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -56,6 +59,7 @@ import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.util.IdentitySetup
 import kotlinx.coroutines.launch
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.cancel
 import io.github.samolego.canta.generated.resources.df_agree
 import io.github.samolego.canta.generated.resources.df_agreed
 import io.github.samolego.canta.generated.resources.df_agrees
@@ -63,6 +67,12 @@ import io.github.samolego.canta.generated.resources.df_anon
 import io.github.samolego.canta.generated.resources.df_applied
 import io.github.samolego.canta.generated.resources.df_backend_none
 import io.github.samolego.canta.generated.resources.df_check_network
+import io.github.samolego.canta.generated.resources.df_delete
+import io.github.samolego.canta.generated.resources.df_delete_confirm_body
+import io.github.samolego.canta.generated.resources.df_delete_confirm_title
+import io.github.samolego.canta.generated.resources.df_delete_failed
+import io.github.samolego.canta.generated.resources.df_deleted
+import io.github.samolego.canta.generated.resources.df_deleting
 import io.github.samolego.canta.generated.resources.df_disagree
 import io.github.samolego.canta.generated.resources.df_disagreed
 import io.github.samolego.canta.generated.resources.df_disagrees
@@ -94,6 +104,9 @@ import io.github.samolego.canta.generated.resources.df_votable
 import io.github.samolego.canta.generated.resources.df_vote_failed
 import io.github.samolego.canta.generated.resources.df_wait_settle
 import io.github.samolego.canta.generated.resources.df_why
+import io.github.samolego.canta.generated.resources.df_withdraw_edit
+import io.github.samolego.canta.generated.resources.df_withdraw_failed
+import io.github.samolego.canta.generated.resources.df_withdrawn
 import io.github.samolego.canta.generated.resources.df_write
 import org.jetbrains.compose.resources.stringResource
 
@@ -148,6 +161,10 @@ fun DescriptionFixScreen(
     val txtSendFailed = stringResource(Res.string.df_send_failed)
     val txtCheckNetwork = stringResource(Res.string.df_check_network)
     val txtVoteFailed = stringResource(Res.string.df_vote_failed)
+    val txtDeleteFailed = stringResource(Res.string.df_delete_failed)
+    val txtWithdrawFailed = stringResource(Res.string.df_withdraw_failed)
+    val txtDeleted = stringResource(Res.string.df_deleted)
+    val txtWithdrawn = stringResource(Res.string.df_withdrawn)
     val scheme = MaterialTheme.colorScheme
     // 这个应用上一次画出来的那份历史（进程级，见 [ScreenCache]）：有它就先画它，`loading` 直接是
     // false，于是进页面不再先闪一下「…」。每次被导航进来都是新的 Composable，`remember` 跟着一起
@@ -157,6 +174,7 @@ fun DescriptionFixScreen(
     val cached = remember(packageName, repository) {
         if (repository == null) null else ScreenCache.get<DescriptionFixSnapshot>(cacheKey)
     }
+    val listState = rememberLazyListState()
     var fixes by remember(packageName) { mutableStateOf(cached?.fixes.orEmpty()) }
     var loading by remember(packageName) { mutableStateOf(cached == null) }
     var reloads by remember { mutableIntStateOf(0) }
@@ -164,7 +182,10 @@ fun DescriptionFixScreen(
     var note by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
     var votingId by remember { mutableStateOf(0L) }
+    var deletingId by remember { mutableStateOf(0L) }
+    var pendingDelete by remember { mutableStateOf<DescriptionFix?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
+    var info by remember { mutableStateOf<String?>(null) }
     var loadError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(packageName, authorId, reloads) {
@@ -200,6 +221,7 @@ fun DescriptionFixScreen(
         } else if (text.length >= 4 && !sending) {
             scope.launch {
                 sending = true
+                info = null
                 val id = repository?.addDescriptionFix(
                     packageName = packageName,
                     body = text,
@@ -238,6 +260,43 @@ fun DescriptionFixScreen(
         }
     }
 
+    /**
+     * 删掉自己的一条修正；[reedit] 为 true 时同时把原文放回编辑器（撤回并编辑）。
+     * 只在后端确认删掉后才清列表、回填文字：失败时那条修正还在，别让界面先替它消失。
+     */
+    val remove: (DescriptionFix, Boolean) -> Unit = { fix, reedit ->
+        if (fix.id > 0L && deletingId == 0L) {
+            scope.launch {
+                deletingId = fix.id
+                val ok = repository?.deleteDescriptionFix(fix.id) == true
+                if (ok) {
+                    val remaining = fixes.filterNot { it.id == fix.id }
+                    fixes = remaining
+                    if (repository != null) {
+                        ScreenCache.put(cacheKey, DescriptionFixSnapshot(remaining))
+                    }
+                    // 应用详情页首屏有单独的进程暖缓存与落盘快照；删掉后一起作废，返回时才会重拉。
+                    forgetAppDetailFixes(packageName)
+                    notice = null
+                    if (reedit) {
+                        body = fix.body
+                        note = fix.note
+                        info = txtWithdrawn
+                        listState.animateScrollToItem(2)
+                    } else {
+                        info = txtDeleted
+                    }
+                    reloads++
+                } else {
+                    info = null
+                    notice = (if (reedit) txtWithdrawFailed else txtDeleteFailed)
+                        .replace("%1\$s", repository?.lastError ?: txtCheckNetwork)
+                }
+                deletingId = 0L
+            }
+        }
+    }
+
     Scaffold(
         topBar = {
             ScreenTopBar(
@@ -256,6 +315,7 @@ fun DescriptionFixScreen(
         },
     ) { padding ->
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -355,6 +415,7 @@ fun DescriptionFixScreen(
                             text = when {
                                 sending -> stringResource(Res.string.df_sending)
                                 notice != null -> notice.orEmpty()
+                                info != null -> info.orEmpty()
                                 mine != null -> stringResource(Res.string.df_overwrite)
                                 else -> stringResource(Res.string.df_votable)
                             },
@@ -429,12 +490,41 @@ fun DescriptionFixScreen(
                             fix = fix,
                             voting = votingId == fix.id,
                             canVote = authorId.isNotEmpty() || author.isNotEmpty(),
+                            own = authorId.isNotEmpty() && fix.authorId == authorId,
+                            deleting = deletingId == fix.id,
+                            actionsEnabled = deletingId == 0L,
                             onVote = { agree -> vote(fix, agree) },
+                            onDelete = { pendingDelete = fix },
+                            onWithdrawEdit = { remove(fix, true) },
                         )
                     }
                 }
             }
         }
+    }
+
+    pendingDelete?.let { fix ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text(stringResource(Res.string.df_delete_confirm_title)) },
+            text = { Text(stringResource(Res.string.df_delete_confirm_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingDelete = null
+                    remove(fix, false)
+                }) {
+                    Text(
+                        text = stringResource(Res.string.df_delete),
+                        color = scheme.error,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) {
+                    Text(stringResource(Res.string.cancel))
+                }
+            },
+        )
     }
 }
 
@@ -444,7 +534,12 @@ private fun FixCard(
     fix: DescriptionFix,
     voting: Boolean,
     canVote: Boolean,
+    own: Boolean,
+    deleting: Boolean,
+    actionsEnabled: Boolean,
     onVote: (Boolean) -> Unit,
+    onDelete: () -> Unit,
+    onWithdrawEdit: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     Card {
@@ -581,7 +676,55 @@ private fun FixCard(
                 Text(text = "…", style = FlText.caption2, color = scheme.onSurfaceVariant)
             }
         }
+
+        if (own) {
+            Spacer(Modifier.height(6.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (deleting) {
+                    Text(
+                        text = stringResource(Res.string.df_deleting),
+                        style = FlText.caption2,
+                        color = scheme.onSurfaceVariant,
+                    )
+                } else {
+                    FixAction(
+                        label = stringResource(Res.string.df_withdraw_edit),
+                        color = scheme.primary,
+                        enabled = actionsEnabled,
+                        onClick = onWithdrawEdit,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    FixAction(
+                        label = stringResource(Res.string.df_delete),
+                        color = scheme.error,
+                        enabled = actionsEnabled,
+                        onClick = onDelete,
+                    )
+                }
+            }
+        }
     }
+}
+
+/** 自己那条修正上的小动作：撤回并编辑 / 删除。 */
+@Composable
+private fun FixAction(
+    label: String,
+    color: Color,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Text(
+        text = label,
+        style = FlText.caption1.copy(fontWeight = FlText.emphasized),
+        color = if (enabled) color else scheme.onSurfaceVariant.copy(alpha = 0.5f),
+        modifier = Modifier
+            .clip(RoundedCornerShape(percent = 50))
+            .background(FlSurfaceLevel.Page.raised.colorOf(scheme))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+    )
 }
 
 /** One side of a rewrite's vote: filled once this install picked it, raised surface while not. */
