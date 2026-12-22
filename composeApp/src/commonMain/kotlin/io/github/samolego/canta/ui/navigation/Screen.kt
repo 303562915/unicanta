@@ -79,6 +79,15 @@ sealed class Screen(val route: String) {
     /** 整机分区（字库）备份：root 下读取 by-name，备份到公共存储并生成恢复脚本。 */
     data object PartitionBackup : Screen("partition-backup")
 
+    /** 紫罗兰工具箱（从 violet_Box 迁移）：SELinux、传感器防护、ID/机型伪装、分区与模块。 */
+    data object VioletTools : Screen("violet-tools")
+    data object VioletSelinux : Screen("violet/selinux")
+    data object VioletAndroidId : Screen("violet/android-id")
+    data object VioletDeviceSpoof : Screen("violet/device-spoof")
+    data object VioletSensorGuard : Screen("violet/sensor-guard")
+    data object VioletPartitionManager : Screen("violet/partitions")
+    data object VioletModuleManager : Screen("violet/modules")
+
     /**
      * 音频白名单：HyperOS / MIUI 按应用切低频、压音量的那一套。
      *

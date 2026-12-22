@@ -209,6 +209,13 @@ import io.github.samolego.canta.ui.screen.TweaksScreen
 import io.github.samolego.canta.ui.screen.SimCountryScreen
 import io.github.samolego.canta.ui.screen.DebugSwitchScreen
 import io.github.samolego.canta.ui.screen.PartitionBackupScreen
+import io.github.samolego.canta.ui.screen.VioletAndroidIdScreen
+import io.github.samolego.canta.ui.screen.VioletDeviceSpoofScreen
+import io.github.samolego.canta.ui.screen.VioletModuleManagerScreen
+import io.github.samolego.canta.ui.screen.VioletPartitionManagerScreen
+import io.github.samolego.canta.ui.screen.VioletSelinuxScreen
+import io.github.samolego.canta.ui.screen.VioletSensorGuardScreen
+import io.github.samolego.canta.ui.screen.VioletToolsScreen
 import io.github.samolego.canta.ui.screen.TelemetryGuideScreen
 import io.github.samolego.canta.ui.screen.rememberTelemetryPermissionProbe
 import io.github.samolego.canta.ui.screen.TitlesScreen
@@ -1666,6 +1673,59 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onOpenSimCountry = { navController.navigate(Screen.SimCountry.route) },
                     onOpenPartitionBackup = { navController.navigate(Screen.PartitionBackup.route) },
                     onOpenDebugSwitch = { navController.navigate(Screen.DebugSwitch.route) },
+                    onOpenVioletTools = { navController.navigate(Screen.VioletTools.route) },
+                )
+            }
+            backPreviewComposable(route = Screen.VioletTools.route) {
+                VioletToolsScreen(
+                    onNavigateBack = { navController.navigateUp() },
+                    onOpenSelinux = { navController.navigate(Screen.VioletSelinux.route) },
+                    onOpenAndroidId = { navController.navigate(Screen.VioletAndroidId.route) },
+                    onOpenDeviceSpoof = { navController.navigate(Screen.VioletDeviceSpoof.route) },
+                    onOpenSensorGuard = { navController.navigate(Screen.VioletSensorGuard.route) },
+                    onOpenPartitionManager = { navController.navigate(Screen.VioletPartitionManager.route) },
+                    onOpenModuleManager = { navController.navigate(Screen.VioletModuleManager.route) },
+                )
+            }
+            backPreviewComposable(route = Screen.VioletSelinux.route) {
+                VioletSelinuxScreen(
+                    handler = handler,
+                    onNavigateBack = { navController.navigateUp() },
+                )
+            }
+            backPreviewComposable(route = Screen.VioletAndroidId.route) {
+                VioletAndroidIdScreen(
+                    handler = handler,
+                    platform = platform,
+                    onNavigateBack = { navController.navigateUp() },
+                )
+            }
+            backPreviewComposable(route = Screen.VioletDeviceSpoof.route) {
+                VioletDeviceSpoofScreen(
+                    handler = handler,
+                    platform = platform,
+                    onNavigateBack = { navController.navigateUp() },
+                )
+            }
+            backPreviewComposable(route = Screen.VioletSensorGuard.route) {
+                VioletSensorGuardScreen(
+                    handler = handler,
+                    platform = platform,
+                    onNavigateBack = { navController.navigateUp() },
+                )
+            }
+            backPreviewComposable(route = Screen.VioletPartitionManager.route) {
+                VioletPartitionManagerScreen(
+                    handler = handler,
+                    platform = platform,
+                    onNavigateBack = { navController.navigateUp() },
+                )
+            }
+            backPreviewComposable(route = Screen.VioletModuleManager.route) {
+                VioletModuleManagerScreen(
+                    handler = handler,
+                    platform = platform,
+                    onNavigateBack = { navController.navigateUp() },
                 )
             }
             backPreviewComposable(route = Screen.DebugSwitch.route) {

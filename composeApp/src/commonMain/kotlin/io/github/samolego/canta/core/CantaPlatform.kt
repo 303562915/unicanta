@@ -681,4 +681,21 @@ interface CantaPlatform {
 
     /** 打开系统的「使用情况访问」授权页。 */
     fun openUsageAccessSettings() {}
+
+    // ---------------------------------------------------------------------------------------
+    // 紫罗兰工具箱：本地偏好（传感器白名单、原机属性备份等）与任意文件选择（分区写入、模块刷入）。
+    // 桌面 / 网页 / 测试沿用默认实现，页面会显示不支持。
+    // ---------------------------------------------------------------------------------------
+
+    /** 读一条工具箱本地偏好；没有时返回 null。 */
+    fun readToolPref(key: String): String? = null
+
+    /** 写一条工具箱本地偏好；value 为 null 时删除。 */
+    fun writeToolPref(key: String, value: String?) {}
+
+    /**
+     * 让用户挑一个文件并复制到应用缓存，返回本地绝对路径；取消、失败或平台不支持返回 null。
+     * 用于分区镜像写入和模块 zip 刷入（root shell 可读取应用缓存路径）。
+     */
+    suspend fun pickFileToCache(mimeTypes: List<String> = listOf("*/*")): String? = null
 }

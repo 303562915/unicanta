@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.SimCard
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Info
@@ -90,6 +91,7 @@ import io.github.samolego.canta.generated.resources.tw_audio_k100
 import io.github.samolego.canta.generated.resources.tw_audio_k90
 import io.github.samolego.canta.generated.resources.tw_count
 import io.github.samolego.canta.generated.resources.tw_group_xiaomi
+import io.github.samolego.canta.generated.resources.violet_tools_entry
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.ScrollToTopEffect
 import io.github.samolego.canta.ui.component.ScreenTopBar
@@ -153,6 +155,7 @@ fun TweaksScreen(
     onOpenSimCountry: () -> Unit,
     onOpenPartitionBackup: () -> Unit,
     onOpenDebugSwitch: () -> Unit = {},
+    onOpenVioletTools: () -> Unit = {},
 ) {
     var profile by remember { mutableStateOf<DeviceProfile?>(null) }
     var tweaks by remember { mutableStateOf<RomTweaks?>(null) }
@@ -251,6 +254,13 @@ fun TweaksScreen(
                     icon = Icons.Default.BugReport,
                     title = stringResource(Res.string.debug_switch_entry),
                     onClick = onOpenDebugSwitch,
+                )
+            }
+            item(key = "violet-tools") {
+                ToolRow(
+                    icon = Icons.Default.Extension,
+                    title = stringResource(Res.string.violet_tools_entry),
+                    onClick = onOpenVioletTools,
                 )
             }
             item(key = "partition-backup") {

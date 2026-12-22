@@ -293,6 +293,10 @@ class AndroidCantaPlatform(
     /** 正在等哪一次 bugreport 选择结果（拿到的是 Uri，随后再流式解压）。 */
     private var pendingBugreportFile: CompletableDeferred<Uri?>? = null
 
+    /** 紫罗兰工具箱：任意文件选择器（分区镜像 / 模块 zip），选中后复制到应用缓存。 */
+    private var anyFilePicker: ActivityResultLauncher<Array<String>>? = null
+    private var pendingAnyFile: CompletableDeferred<String?>? = null
+
     /** 「保存到」挑选器（导出到用户选的位置用）：同样只能在 [attachActivity] 里注册。 */
     private var saveFileLauncher: ActivityResultLauncher<String>? = null
 
@@ -441,6 +445,33 @@ class AndroidCantaPlatform(
             pendingBugreportFile = null
             waiting?.complete(uri)
         }
+        // 紫罗兰工具箱：任意文件挑一个，复制到应用缓存交给 root shell（分区写入 / 模块刷入）。
+        anyFilePicker = activity.registerForActivityResult(
+            ActivityResultContracts.OpenDocument(),
+        ) { uri ->
+            val waiting = pendingAnyFile
+            pendingAnyFile = null
+            if (uri == null) {
+                waiting?.complete(null)
+            } else {
+                Thread {
+                    val target = runCatching {
+                        val dir = File(context.cacheDir, "violet_picked").apply { mkdirs() }
+                        val raw = displayNameOf(uri).substringAfterLast('/')
+                            .replace(Regex("[^A-Za-z0-9._-]"), "_")
+                            .take(80)
+                            .ifEmpty { "file" }
+                        val out = File(dir, "${System.currentTimeMillis()}_$raw")
+                        val copied = context.contentResolver.openInputStream(uri)?.use { input ->
+                            out.outputStream().use { output -> input.copyTo(output) }
+                            true
+                        } ?: false
+                        if (copied) out.absolutePath else null
+                    }.getOrNull()
+                    waiting?.complete(target)
+                }.start()
+            }
+        }
         // 导出名单 / 恢复脚本：系统的「存储到」界面，用户自己决定放哪里（U 盘、网盘挂载、
         // 随便哪个文件夹），而不是只能落在 Download/Canta 里。
         saveFileLauncher = activity.registerForActivityResult(
@@ -516,6 +547,9 @@ class AndroidCantaPlatform(
         bugreportFilePicker = null
         pendingBugreportFile?.complete(null)
         pendingBugreportFile = null
+        anyFilePicker = null
+        pendingAnyFile?.complete(null)
+        pendingAnyFile = null
         saveFileLauncher = null
         pendingSaveFile = null
         pendingSaveContent = ""
@@ -560,6 +594,28 @@ class AndroidCantaPlatform(
             pendingTextFile = null
         }
         return text
+    }
+
+    override fun readToolPref(key: String): String? =
+        context.getSharedPreferences("unicanta_violet_tools", Context.MODE_PRIVATE)
+            .getString(key, null)
+
+    override fun writeToolPref(key: String, value: String?) {
+        val editor = context.getSharedPreferences("unicanta_violet_tools", Context.MODE_PRIVATE).edit()
+        if (value == null) editor.remove(key) else editor.putString(key, value)
+        editor.apply()
+    }
+
+    override suspend fun pickFileToCache(mimeTypes: List<String>): String? {
+        val launcher = anyFilePicker ?: return null
+        val waiting = CompletableDeferred<String?>()
+        pendingAnyFile = waiting
+        withContext(Dispatchers.Main) { launcher.launch(mimeTypes.toTypedArray()) }
+        val path = withTimeoutOrNull(180_000L) { waiting.await() }
+        if (pendingAnyFile === waiting) {
+            pendingAnyFile = null
+        }
+        return path
     }
 
     /**
