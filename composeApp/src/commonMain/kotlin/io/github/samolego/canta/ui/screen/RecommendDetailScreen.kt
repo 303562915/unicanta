@@ -830,14 +830,18 @@ fun RecommendDetailScreen(
                 title = entry?.name.orEmpty().ifBlank { stringResource(Res.string.recommend_detail_title) },
                 onNavigateBack = onNavigateBack,
                 actions = {
-                    // 关注：右上角、分享 / 打开浏览器两个图标的左边（用户要求）。用文字按钮
-                    // （「关注」/「已关注」）而不是一颗星星——单看星星有的人不懂这是关注。
+                    // 关注：右上角、分享 / 打开浏览器两个图标的左边（用户要求）。带底色的文字小按钮
+                    // （「关注」/「已关注」）——不是一颗星星，也不是只有点击时才看得出是按钮。
                     val current = entry
                     if (current != null) {
                         val followed = current.url in followedApps
-                        TextButton(
-                            onClick = toggleFollow,
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (followed) {
+                                MaterialTheme.colorScheme.tertiaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.secondaryContainer
+                            },
                             modifier = Modifier.align(Alignment.CenterVertically),
                         ) {
                             Text(
@@ -847,10 +851,13 @@ fun RecommendDetailScreen(
                                 fontSize = 13.sp,
                                 fontWeight = if (followed) FontWeight.SemiBold else FontWeight.Normal,
                                 color = if (followed) {
-                                    MaterialTheme.colorScheme.primary
+                                    MaterialTheme.colorScheme.onTertiaryContainer
                                 } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                    MaterialTheme.colorScheme.onSecondaryContainer
                                 },
+                                modifier = Modifier
+                                    .clickable(role = Role.Button, onClick = toggleFollow)
+                                    .padding(horizontal = 9.dp, vertical = 5.dp),
                             )
                         }
                     }

@@ -35,7 +35,7 @@ import re
 import sys
 import time
 from datetime import datetime, timedelta, timezone
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 
 import requests
 
@@ -119,6 +119,37 @@ def _abs_asset_url(src: str, owner: str, repo: str, branch: str, mirror: str) ->
     return (mirror + url) if mirror else url
 
 
+SVG_HOSTS = (
+    "api.star-history.com", "hosted.weblate.org", "trendshift.io", "badgen.net", "app.codacy.com",
+    "opencollective.com", "localsend.org", "github-stats-extended.vercel.app", "shields.rbtlog.dev",
+    "repology.org", "codecov.io", "coveralls.io", "ci.appveyor.com",
+)
+SVG_PATH = re.compile(r"\.svg(?:\?|#|$)", re.I)
+
+
+def _raster_url(src: str, owner: str, repo: str, branch: str, mirror: str) -> str:
+    """客户端只能解码位图：shields.io 换 .png 变体；其余 SVG / 非位图地址丢掉（返回空串）。"""
+    url = _abs_asset_url(src, owner, repo, branch, mirror)
+    if not url:
+        return ""
+    host = urlparse(url).netloc.lower()
+    if host == "img.shields.io" or host.endswith(".img.shields.io"):
+        base, sep, query = url.partition("?")
+        low = base.lower()
+        if low.endswith(".svg"):
+            base = base[:-4] + ".png"
+        elif low.endswith(".json"):
+            return ""
+        elif not low.endswith(".png"):
+            base += ".png"
+        return base + sep + query
+    if SVG_PATH.search(url):
+        return ""
+    if any(host == h or host.endswith("." + h) for h in SVG_HOSTS):
+        return ""
+    return url
+
+
 def _inline_markdown(line: str, owner: str, repo: str, branch: str, mirror: str) -> str:
     """一行普通文本（不在代码块里）：HTML 图 / 链接转 Markdown，图片地址转绝对地址。"""
     def img_tag(m):
@@ -127,7 +158,7 @@ def _inline_markdown(line: str, owner: str, repo: str, branch: str, mirror: str)
         alt = re.search(r"""alt\s*=\s*["']([^"']*)["']""", tag, re.I)
         if not src:
             return ""
-        url = _abs_asset_url(src.group(1), owner, repo, branch, mirror)
+        url = _raster_url(src.group(1), owner, repo, branch, mirror)
         if not url:
             return ""
         return f"![{html.unescape(alt.group(1)) if alt else ''}]({url})"
@@ -136,15 +167,28 @@ def _inline_markdown(line: str, owner: str, repo: str, branch: str, mirror: str)
         inner = re.sub(r"<[^>]+>", "", m.group(2))
         return f"[{inner}]({m.group(1)})"
 
+    def linked_image(m):
+        alt, src, link = m.group(1), m.group(2), m.group(3)
+        url = _raster_url(src, owner, repo, branch, mirror)
+        if url:
+            # MiniMarkdown 不认 [![alt](img)](link) 这种嵌套：把外层链接拆掉，只留图片。
+            return f"![{alt}]({url})"
+        return f"[{alt}]({link})" if alt.strip() else ""
+
     def md_image(m):
         alt, src = m.group(1), m.group(2)
-        url = _abs_asset_url(src, owner, repo, branch, mirror)
+        url = _raster_url(src, owner, repo, branch, mirror)
         if not url:
             return ""
         return f"![{alt}]({url})"
 
     line = re.sub(r"<img\b[^>]*>", img_tag, line, flags=re.I)
     line = re.sub(r"""<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>(.*?)</a>""", anchor_tag, line, flags=re.I | re.S)
+    line = re.sub(
+        r"""\[!\[([^\]]*)\]\(\s*(<[^>]+>|[^)\s]+)(?:\s+["'][^)]*["'])?\s*\)\]\(\s*([^)\s]+)(?:\s+["'][^)]*["'])?\s*\)""",
+        linked_image,
+        line,
+    )
     line = re.sub(r"""!\[([^\]]*)\]\(\s*(<[^>]+>|[^)\s]+)(?:\s+["'][^)]*["'])?\s*\)""", md_image, line)
     line = re.sub(r"<br\s*/?>", "\n", line, flags=re.I)
     line = re.sub(r"</?[a-zA-Z][^>]*>", "", line)
