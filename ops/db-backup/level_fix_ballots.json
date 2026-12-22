@@ -828,6 +828,12 @@
   "votes": 1
  },
  {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.coloros.digitalwellbeing",
+  "votes": 1
+ },
+ {
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.coloros.mapcom.frame",
@@ -999,19 +1005,19 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.huawei.security.privacycenter",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Expert",
   "dimension": "level",
   "pkg": "com.huawei.security.privacycenter",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.huawei.security.privacycenter",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "bootloop",
@@ -1947,7 +1953,7 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.xiaomi.joyose",
-  "votes": 3
+  "votes": 4
  },
  {
   "choice": "Advanced",
