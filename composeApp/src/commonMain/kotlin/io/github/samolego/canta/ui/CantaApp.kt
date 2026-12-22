@@ -4232,6 +4232,12 @@ private fun AppDetailRoute(
         } else {
             null
         },
+        isSystemized = platform.isSystemizedByCanta(packageName),
+        onRevertSystemize = if (platform.supportsRootSystemize) {
+            { pkg -> platform.revertSystemize(pkg) }
+        } else {
+            null
+        },
         onRebootSystem = if (platform.supportsRootSystemize) {
             { platform.rebootForSystemize() }
         } else {

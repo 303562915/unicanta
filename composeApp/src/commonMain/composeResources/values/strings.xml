@@ -1589,7 +1589,14 @@
     <string name="app_android_app">Android app</string>
     <string name="app_share_link">Share link</string>
     <string name="app_system_app">System app</string>
-    <string name="systemize_action">Make system app (root)</string>
+    <string name="systemize_action">Make system app</string>
+    <string name="systemize_revert_action">Revert to user app</string>
+    <string name="systemize_revert_title">Revert to user app</string>
+    <string name="systemize_revert_confirm">Remove module</string>
+    <string name="systemize_revert_confirm_body">UniCanta will remove the system mount module created for %1$s. After reboot it returns to a normal user app. App data and granted permissions stay.\n\nReboot to apply.</string>
+    <string name="systemize_revert_running">Removing the system module…</string>
+    <string name="systemize_revert_ready_title">System module removed</string>
+    <string name="systemize_revert_ready_body">%1$s will return to a normal user app after reboot. App data was not changed.</string>
     <string name="systemize_title">Make system app</string>
     <string name="systemize_confirm_body">UniCanta will use root to mount %1$s as a system app through a root-manager module. Existing app data and granted permissions stay; no new permissions are added.\n\nRequires Magisk, KernelSU, or APatch. Keep a way to remove the module from your root manager. Reboot to apply.</string>
     <string name="systemize_confirm">Start</string>
@@ -1599,7 +1606,7 @@
     <string name="systemize_reboot_later">Later</string>
     <string name="systemize_reboot_now">Reboot now</string>
     <string name="systemize_rebooting">Rebooting…</string>
-    <string name="systemize_failed_title">Couldn't make it a system app</string>
+    <string name="systemize_failed_title">System app operation failed</string>
     <string name="app_fix_by">Community fix · by %1$s · %2$d/%3$d agree</string>
     <string name="app_fix_by_anon">Community fix · by %1$s · %2$d/%3$d agree</string>
     <string name="app_section_about">About</string>

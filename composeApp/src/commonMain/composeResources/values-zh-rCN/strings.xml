@@ -1524,7 +1524,14 @@
     <string name="app_android_app">Android 应用</string>
     <string name="app_share_link">分享链接</string>
     <string name="app_system_app">系统应用</string>
-    <string name="systemize_action">转为系统应用（Root）</string>
+    <string name="systemize_action">转为系统应用</string>
+    <string name="systemize_revert_action">转回普通应用</string>
+    <string name="systemize_revert_title">转回普通应用</string>
+    <string name="systemize_revert_confirm">移除模块</string>
+    <string name="systemize_revert_confirm_body">将移除为 %1$s 创建的系统挂载模块，重启后恢复为普通用户应用。应用数据和已授权限保留。\n\n重启后生效。</string>
+    <string name="systemize_revert_running">正在移除系统模块…</string>
+    <string name="systemize_revert_ready_title">已移除系统模块</string>
+    <string name="systemize_revert_ready_body">重启后 %1$s 将恢复为普通用户应用。应用数据未改动。</string>
     <string name="systemize_title">转为系统应用</string>
     <string name="systemize_confirm_body">将通过 Root 把 %1$s 写入系统挂载模块，重启后以系统应用方式挂载。原有应用数据和已授权限保留，不会新增权限。\n\n需要 Magisk、KernelSU 或 APatch；请确保能从 Root 管理器删除该模块。</string>
     <string name="systemize_confirm">开始</string>
@@ -1534,7 +1541,7 @@
     <string name="systemize_reboot_later">稍后重启</string>
     <string name="systemize_reboot_now">立即重启</string>
     <string name="systemize_rebooting">正在重启…</string>
-    <string name="systemize_failed_title">转为系统应用失败</string>
+    <string name="systemize_failed_title">系统化操作失败</string>
     <string name="app_fix_by">社区修正 · 由 %1$s 提出 · %2$d/%3$d 人认同</string>
     <string name="app_fix_by_anon">社区修正 · 由 %1$s 提出 · %2$d/%3$d 人认同</string>
     <string name="app_section_about">应用介绍</string>

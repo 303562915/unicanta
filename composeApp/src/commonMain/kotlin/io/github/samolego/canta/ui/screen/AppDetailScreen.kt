@@ -232,6 +232,13 @@ import io.github.samolego.canta.generated.resources.systemize_ready_title
 import io.github.samolego.canta.generated.resources.systemize_reboot_later
 import io.github.samolego.canta.generated.resources.systemize_reboot_now
 import io.github.samolego.canta.generated.resources.systemize_rebooting
+import io.github.samolego.canta.generated.resources.systemize_revert_action
+import io.github.samolego.canta.generated.resources.systemize_revert_confirm
+import io.github.samolego.canta.generated.resources.systemize_revert_confirm_body
+import io.github.samolego.canta.generated.resources.systemize_revert_ready_body
+import io.github.samolego.canta.generated.resources.systemize_revert_ready_title
+import io.github.samolego.canta.generated.resources.systemize_revert_running
+import io.github.samolego.canta.generated.resources.systemize_revert_title
 import io.github.samolego.canta.generated.resources.systemize_running
 import io.github.samolego.canta.generated.resources.systemize_title
 import io.github.samolego.canta.generated.resources.common_more
@@ -570,7 +577,11 @@ fun AppDetailScreen(
      * 应用不会卸载重装，重启后才会以系统应用方式挂载。
      */
     onSystemize: (suspend (String) -> SystemizeOutcome)? = null,
-    /** 系统模块写入成功后安排重启；null 时只让用户自己稍后重启。 */
+    /** 当前安装是否由 UniCanta 创建过系统化模块；用来在重启后显示撤销入口。 */
+    isSystemized: Boolean = false,
+    /** 删除 UniCanta 的系统化模块；应用数据不动，重启后恢复为普通用户应用。 */
+    onRevertSystemize: (suspend (String) -> SystemizeOutcome)? = null,
+    /** 系统模块写入或移除成功后安排重启。 */
     onRebootSystem: (suspend () -> SystemizeOutcome)? = null,
     /**
      * 名字与头像设过了没有——没设过这一页的评论发不出去（见 [IdentitySetup]）。
@@ -1267,6 +1278,8 @@ fun AppDetailScreen(
                     onUninstall = onUninstall,
                     onReinstall = onReinstall,
                     onSystemize = onSystemize,
+                    isSystemized = isSystemized,
+                    onRevertSystemize = onRevertSystemize,
                     onRebootSystem = onRebootSystem,
                     // 社区盖在这个包上的章（票够了才有）；没盖这一块整块不画。
                     stamp = stamp,
@@ -1558,6 +1571,8 @@ private fun AppHero(
     /** 把已卸载的包装回去；null 与 [onUninstall] 同理。 */
     onReinstall: (() -> Unit)? = null,
     onSystemize: (suspend (String) -> SystemizeOutcome)? = null,
+    isSystemized: Boolean = false,
+    onRevertSystemize: (suspend (String) -> SystemizeOutcome)? = null,
     onRebootSystem: (suspend () -> SystemizeOutcome)? = null,
     /** 社区盖在这个包上的章；[StampSummary.applied] 为空表示没盖，这一块整块不画。 */
     stamp: StampSummary? = null,
@@ -1652,12 +1667,15 @@ private fun AppHero(
             }
         }
 
-        if (app != null && !app.isSystemApp && !app.isUninstalled && onSystemize != null) {
+        if (app != null && !app.isUninstalled && onSystemize != null) {
             Spacer(Modifier.height(8.dp))
             SystemizeAppAction(
                 packageName = app.packageName,
                 appName = app.name,
+                appIsSystem = app.isSystemApp,
+                initiallySystemized = isSystemized,
                 onSystemize = onSystemize,
+                onRevertSystemize = onRevertSystemize,
                 onRebootSystem = onRebootSystem,
             )
         }
@@ -2108,57 +2126,100 @@ private fun VoteBlock(
     }
 }
 
-/** 转为系统应用的确认、执行、结果三态；只有 Android Root 入口会走到这里。 */
+/** 系统化模块的确认、执行与结果状态。 */
 private sealed interface SystemizeStep {
-    data object Confirm : SystemizeStep
-    data object Working : SystemizeStep
-    data object Prepared : SystemizeStep
+    data object ConfirmConvert : SystemizeStep
+    data object WorkingConvert : SystemizeStep
+    data object Converted : SystemizeStep
+    data object ConfirmRevert : SystemizeStep
+    data object WorkingRevert : SystemizeStep
+    data object Reverted : SystemizeStep
     data class Failed(val detail: String) : SystemizeStep
 }
 
 /**
- * 应用详情页里的 Root 系统化入口。
+ * 应用详情页里的 Root 系统化双按钮。
  *
- * 真正写模块、复制 APK、处理权限和重启都交给平台层；这里只负责确认与结果展示，
- * 避免共享 UI 直接拼 shell 命令。入口本身只给已安装的第三方应用显示。
+ * 转换与撤销共用同一行；平台层负责 Root 模块，界面只负责确认、进度和结果。撤销只移除
+ * UniCanta 建立的模块，原应用及数据仍在 `/data/app`，重启后恢复为普通用户应用。
  */
 @Composable
 private fun SystemizeAppAction(
     packageName: String,
     appName: String,
+    appIsSystem: Boolean,
+    initiallySystemized: Boolean,
     onSystemize: suspend (String) -> SystemizeOutcome,
+    onRevertSystemize: (suspend (String) -> SystemizeOutcome)?,
     onRebootSystem: (suspend () -> SystemizeOutcome)?,
 ) {
+    var managed by remember(packageName, initiallySystemized) { mutableStateOf(initiallySystemized) }
     var step by remember(packageName) { mutableStateOf<SystemizeStep?>(null) }
     var rebooting by remember(packageName) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    OutlinedButton(
-        onClick = { step = SystemizeStep.Confirm },
-        modifier = Modifier.fillMaxWidth(),
-        enabled = step == null && !rebooting,
-    ) {
-        Text(stringResource(Res.string.systemize_action))
+    fun requestReboot() {
+        val reboot = onRebootSystem ?: return
+        rebooting = true
+        scope.launch {
+            val result = reboot()
+            rebooting = false
+            if (result.success) {
+                step = null
+            } else {
+                step = SystemizeStep.Failed(result.detail.ifBlank { "未知错误" })
+            }
+        }
+    }
+
+    // 已预装系统应用不显示这组操作；转换过的包即使重启后成为系统应用，仍保留撤销入口。
+    if (!appIsSystem || managed) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            OutlinedButton(
+                onClick = { step = SystemizeStep.ConfirmConvert },
+                modifier = Modifier.weight(1f),
+                enabled = step == null && !rebooting && !appIsSystem && !managed,
+            ) {
+                Text(
+                    stringResource(Res.string.systemize_action),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            OutlinedButton(
+                onClick = { step = SystemizeStep.ConfirmRevert },
+                modifier = Modifier.weight(1f),
+                enabled = step == null && !rebooting && managed && onRevertSystemize != null,
+            ) {
+                Text(
+                    stringResource(Res.string.systemize_revert_action),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 
     when (val current = step) {
         null -> Unit
-        SystemizeStep.Confirm -> CantaDialog(
+        SystemizeStep.ConfirmConvert -> CantaDialog(
             onDismissRequest = { step = null },
             title = stringResource(Res.string.systemize_title),
             buttons = {
-                TextButton(onClick = { step = null }) {
-                    Text(stringResource(Res.string.cancel))
-                }
+                TextButton(onClick = { step = null }) { Text(stringResource(Res.string.cancel)) }
                 TextButton(
                     onClick = {
-                        step = SystemizeStep.Working
+                        step = SystemizeStep.WorkingConvert
                         scope.launch {
                             val result = onSystemize(packageName)
-                            step = if (result.success) {
-                                SystemizeStep.Prepared
+                            if (result.success) {
+                                managed = true
+                                step = SystemizeStep.Converted
                             } else {
-                                SystemizeStep.Failed(result.detail.ifBlank { "未知错误" })
+                                step = SystemizeStep.Failed(result.detail.ifBlank { "未知错误" })
                             }
                         }
                     },
@@ -2169,60 +2230,55 @@ private fun SystemizeAppAction(
         ) {
             Text(stringResource(Res.string.systemize_confirm_body, appName))
         }
-        SystemizeStep.Working -> CantaDialog(
-            onDismissRequest = {},
+        SystemizeStep.WorkingConvert -> SystemizeWorkingDialog(
             title = stringResource(Res.string.systemize_title),
-            dismissible = false,
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                Spacer(Modifier.width(10.dp))
-                Text(stringResource(Res.string.systemize_running))
-            }
-        }
-        SystemizeStep.Prepared -> CantaDialog(
-            onDismissRequest = { if (!rebooting) step = null },
+            message = stringResource(Res.string.systemize_running),
+        )
+        SystemizeStep.Converted -> SystemizeResultDialog(
             title = stringResource(Res.string.systemize_ready_title),
-            dismissible = !rebooting,
+            message = stringResource(Res.string.systemize_ready_body, appName),
+            rebooting = rebooting,
+            onDismiss = { step = null },
+            onReboot = if (onRebootSystem != null) ::requestReboot else null,
+        )
+        SystemizeStep.ConfirmRevert -> CantaDialog(
+            onDismissRequest = { step = null },
+            title = stringResource(Res.string.systemize_revert_title),
             buttons = {
+                TextButton(onClick = { step = null }) { Text(stringResource(Res.string.cancel)) }
                 TextButton(
-                    onClick = { step = null },
-                    enabled = !rebooting,
-                ) {
-                    Text(stringResource(Res.string.systemize_reboot_later))
-                }
-                if (onRebootSystem != null) {
-                    TextButton(
-                        onClick = {
-                            rebooting = true
-                            scope.launch {
-                                val result = onRebootSystem()
-                                if (result.success) {
-                                    rebooting = false
-                                    step = null
-                                } else {
-                                    rebooting = false
-                                    step = SystemizeStep.Failed(result.detail.ifBlank { "未知错误" })
-                                }
+                    onClick = {
+                        val revert = onRevertSystemize ?: return@TextButton
+                        step = SystemizeStep.WorkingRevert
+                        scope.launch {
+                            val result = revert(packageName)
+                            if (result.success) {
+                                managed = false
+                                step = SystemizeStep.Reverted
+                            } else {
+                                step = SystemizeStep.Failed(result.detail.ifBlank { "未知错误" })
                             }
-                        },
-                        enabled = !rebooting,
-                    ) {
-                        Text(
-                            stringResource(
-                                if (rebooting) Res.string.systemize_rebooting
-                                else Res.string.systemize_reboot_now,
-                            ),
-                        )
-                    }
+                        }
+                    },
+                    enabled = onRevertSystemize != null,
+                ) {
+                    Text(stringResource(Res.string.systemize_revert_confirm))
                 }
             },
         ) {
-            Text(stringResource(Res.string.systemize_ready_body, appName))
+            Text(stringResource(Res.string.systemize_revert_confirm_body, appName))
         }
+        SystemizeStep.WorkingRevert -> SystemizeWorkingDialog(
+            title = stringResource(Res.string.systemize_revert_title),
+            message = stringResource(Res.string.systemize_revert_running),
+        )
+        SystemizeStep.Reverted -> SystemizeResultDialog(
+            title = stringResource(Res.string.systemize_revert_ready_title),
+            message = stringResource(Res.string.systemize_revert_ready_body, appName),
+            rebooting = rebooting,
+            onDismiss = { step = null },
+            onReboot = if (onRebootSystem != null) ::requestReboot else null,
+        )
         is SystemizeStep.Failed -> CantaDialog(
             onDismissRequest = { step = null },
             title = stringResource(Res.string.systemize_failed_title),
@@ -2234,6 +2290,56 @@ private fun SystemizeAppAction(
         ) {
             Text(current.detail)
         }
+    }
+}
+
+@Composable
+private fun SystemizeWorkingDialog(title: String, message: String) {
+    CantaDialog(
+        onDismissRequest = {},
+        title = title,
+        dismissible = false,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+            Spacer(Modifier.width(10.dp))
+            Text(message)
+        }
+    }
+}
+
+@Composable
+private fun SystemizeResultDialog(
+    title: String,
+    message: String,
+    rebooting: Boolean,
+    onDismiss: () -> Unit,
+    onReboot: (() -> Unit)?,
+) {
+    CantaDialog(
+        onDismissRequest = { if (!rebooting) onDismiss() },
+        title = title,
+        dismissible = !rebooting,
+        buttons = {
+            TextButton(onClick = onDismiss, enabled = !rebooting) {
+                Text(stringResource(Res.string.systemize_reboot_later))
+            }
+            if (onReboot != null) {
+                TextButton(onClick = onReboot, enabled = !rebooting) {
+                    Text(
+                        stringResource(
+                            if (rebooting) Res.string.systemize_rebooting
+                            else Res.string.systemize_reboot_now,
+                        ),
+                    )
+                }
+            }
+        },
+    ) {
+        Text(message)
     }
 }
 

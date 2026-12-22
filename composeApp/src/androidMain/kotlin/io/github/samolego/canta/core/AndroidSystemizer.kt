@@ -34,6 +34,25 @@ internal object AndroidSystemizer {
     }
 
     /**
+     * Removes the overlay module created by [prepare], leaving the installed user copy and its data
+     * untouched. The module is moved out of `/data/adb/modules` before deletion so an interrupted
+     * delete cannot leave a half-module for the next boot.
+     */
+    suspend fun revert(packageName: String): SystemizeOutcome {
+        if (!PACKAGE_NAME.matches(packageName)) {
+            return SystemizeOutcome(false, "包名不合法：$packageName")
+        }
+        val moduleId = moduleIdFor(packageName)
+        val result = RootShell.session.run(revertScript(packageName, moduleId), CONVERSION_TIMEOUT_MILLIS)
+        val output = (result.stdout + "\n" + result.stderr).trim().take(1200)
+        return if (result.exitCode == 0) {
+            SystemizeOutcome(true, output)
+        } else {
+            SystemizeOutcome(false, output.ifBlank { "Root 命令退出码 ${result.exitCode}" })
+        }
+    }
+
+    /**
      * Schedules `reboot` outside the root shell's command loop. Reboot kills the shell before it
      * can print the completion marker, so returning from the normal [RootShell] call is not a
      * reliable success signal; daemonising the command first is.
@@ -63,6 +82,55 @@ internal object AndroidSystemizer {
         }.take(32)
         val hash = Integer.toHexString(packageName.hashCode())
         return "$MODULE_PREFIX${safe}_$hash"
+    }
+
+    /**
+     * Revert script. Only deletes a module after checking that its id and app path match the
+     * package being reverted; anything unexpected is left alone for the user to inspect.
+     */
+    private fun revertScript(packageName: String, moduleId: String): String {
+        val template = """
+            set -eu
+            PKG='__PKG__'
+            MODID='__MODID__'
+            MODROOT='__D__MODULES_DIR'
+            MOD="__D__MODROOT/__D__MODID"
+
+            if [ ! -d "__D__MODROOT" ]; then
+                echo "需要 Magisk、KernelSU 或 APatch 的模块目录 __D__MODROOT"
+                exit 11
+            fi
+            if [ "__D__(id -u 2>/dev/null || true)" != "0" ]; then
+                echo '没有获得 Root 权限'
+                exit 12
+            fi
+            if [ ! -e "__D__MOD" ]; then
+                echo '未发现 UniCanta 系统化模块，可能已经移除'
+                exit 0
+            fi
+            if [ -L "__D__MOD" ] || [ ! -f "__D__MOD/module.prop" ] || ! grep -Fqx "id=__MODID__" "__D__MOD/module.prop" || [ ! -f "__D__MOD/system/app/__D__PKG/base.apk" ]; then
+                echo "模块校验失败，未移除：__D__MOD"
+                exit 22
+            fi
+
+            TRASH="/data/adb/.__D__MODID.removed.__D____D__"
+            if [ -e "__D__TRASH" ] || [ -L "__D__TRASH" ]; then
+                echo "移除暂存路径已存在，未处理：__D__TRASH"
+                exit 23
+            fi
+            mv "__D__MOD" "__D__TRASH"
+            if ! rm -rf "__D__TRASH" >/dev/null 2>&1; then
+                echo "系统化模块已移出，但暂存清理失败：__D__TRASH"
+                exit 24
+            fi
+            sync
+            echo "已移除系统化模块；重启后恢复为普通用户应用：__D__PKG"
+        """.trimIndent()
+        return template
+            .replace("__D__MODULES_DIR", MODULES_DIR)
+            .replace("__D__", "$")
+            .replace("__PKG__", packageName)
+            .replace("__MODID__", moduleId)
     }
 
     /**

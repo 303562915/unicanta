@@ -222,7 +222,14 @@ interface CantaPlatform {
     suspend fun systemizeApp(packageName: String): SystemizeOutcome =
         SystemizeOutcome(false, "当前平台不支持用 Root 转为系统应用")
 
-    /** 系统化模块写入后安排重启；成功返回表示重启命令已经发出。 */
+    /** 本机是否记录过由 UniCanta 创建的系统化模块；桌面、网页默认 false。 */
+    fun isSystemizedByCanta(packageName: String): Boolean = false
+
+    /** 移除 UniCanta 为 [packageName] 创建的 Root 系统挂载模块；重启后恢复为普通应用。 */
+    suspend fun revertSystemize(packageName: String): SystemizeOutcome =
+        SystemizeOutcome(false, "当前平台不支持撤销系统化")
+
+    /** 系统化模块写入或移除后安排重启；成功返回表示重启命令已经发出。 */
     suspend fun rebootForSystemize(): SystemizeOutcome =
         SystemizeOutcome(false, "当前平台不支持重启")
 

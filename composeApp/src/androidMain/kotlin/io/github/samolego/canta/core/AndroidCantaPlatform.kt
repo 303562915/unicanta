@@ -1602,8 +1602,27 @@ class AndroidCantaPlatform(
 
     override val supportsRootSystemize: Boolean get() = true
 
+    override fun isSystemizedByCanta(packageName: String): Boolean =
+        context.getSharedPreferences("canta_systemized_apps", Context.MODE_PRIVATE)
+            .getStringSet("packages", emptySet())
+            ?.contains(packageName) == true
+
     override suspend fun systemizeApp(packageName: String): SystemizeOutcome =
-        AndroidSystemizer.prepare(packageName)
+        AndroidSystemizer.prepare(packageName).also { result ->
+            if (result.success) updateSystemizedPackage(packageName, true)
+        }
+
+    override suspend fun revertSystemize(packageName: String): SystemizeOutcome =
+        AndroidSystemizer.revert(packageName).also { result ->
+            if (result.success) updateSystemizedPackage(packageName, false)
+        }
+
+    private fun updateSystemizedPackage(packageName: String, systemized: Boolean) {
+        val preferences = context.getSharedPreferences("canta_systemized_apps", Context.MODE_PRIVATE)
+        val packages = preferences.getStringSet("packages", emptySet()).orEmpty().toMutableSet()
+        if (systemized) packages.add(packageName) else packages.remove(packageName)
+        preferences.edit().putStringSet("packages", packages).apply()
+    }
 
     override suspend fun rebootForSystemize(): SystemizeOutcome = AndroidSystemizer.reboot()
 
