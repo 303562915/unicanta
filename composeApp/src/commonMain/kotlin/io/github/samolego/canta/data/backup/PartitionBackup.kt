@@ -83,6 +83,7 @@ while IFS= read -r NAME; do
     echo "fastboot flash ${'$'}P ${'$'}NAME" >> "${'$'}BASE/002_Restore.bat"
 done < "${'$'}BASE/001_Backup.log"
 echo 'echo Restore commands finished. Reboot according to your device guide.' >> "${'$'}BASE/002_Restore.bat"
+echo 'REM super/system/vendor/mmcblk0/SD* are intentionally omitted; restore them with the full firmware if needed.' >> "${'$'}BASE/002_Restore.bat"
 printf '备份完成：%s 个分区，失败 %s 个。\n目录：%s\n校验：%s\n' "${'$'}OK" "${'$'}FAILED" "${'$'}BASE" "${'$'}SUM"
 cd /sdcard || exit 1
 STAMP=$(date +%Y%m%d-%H%M%S)
@@ -90,7 +91,7 @@ ARCHIVE="/sdcard/PartitionBackup_${'$'}{KERNEL}_${'$'}{STAMP}.tgz"
 if tar -czf "${'$'}ARCHIVE" -C /sdcard 000_Backup; then
     echo "压缩包：${'$'}ARCHIVE"
 else
-    echo '压缩失败；原始镜像仍保留在备份目录'; exit 1
+    echo '压缩失败；原始镜像仍保留在备份目录，不影响已完成的备份'
 fi
 [ "${'$'}FAILED" = 0 ]
 """
