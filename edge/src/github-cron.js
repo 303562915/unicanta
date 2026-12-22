@@ -2,13 +2,10 @@ const BACKEND_WATCHDOG_DISPATCH_URL =
   "https://api.github.com/repos/303562915/unicanta/actions/workflows/backend-watchdog.yml/dispatches";
 
 /**
- * 2026-12-22：看门狗停用。
- *
- * 聊天、身份、主要读写都已经迁到 Cloudflare D1，Supabase 只剩备份与同步；继续让看门狗每 10 分钟
- * 探一次库、慢盘时自动重启项目并发钉钉，只剩打扰和消耗。外部 cron 那份 dispatch 由 GitHub 侧的
- * `gh workflow disable backend-watchdog.yml` 挡住，这里把 Worker cron 这一路也关掉。
+ * 2026-12-22：看门狗保留自愈（探测 + 慢盘自动重启），只是不再发钉钉通知。
+ * 之前一度把派发整个关掉；现在恢复派发，通知步骤已从 backend-watchdog.yml 移除。
  */
-export const BACKEND_WATCHDOG_ENABLED = false;
+export const BACKEND_WATCHDOG_ENABLED = true;
 
 /** Dispatch the backend watchdog at most once per 10 minutes from the existing 5-minute Worker cron. */
 export function shouldDispatchBackendWatchdog(scheduledTime) {

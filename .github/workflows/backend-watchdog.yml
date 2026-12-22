@@ -33,19 +33,16 @@ name: 🩺 Backend watchdog
 #   探测超时收紧到 15 秒（对「慢」更敏感），但真相是——它只能尽力而为。
 #   故障真的不能再发生，只能靠实例本身的 IO 基线（见 README/事故记录：Micro 档 500 IOPS）。
 
-# 2026-12-22：停用。
-# 聊天/身份/主要读写都已迁到 Cloudflare D1，Supabase 只剩备份与同步；看门狗每 10 分钟探库、
-# 慢盘时自动重启 Supabase 项目并发钉钉，只剩打扰和消耗。定时触发已删；手动 dispatch 默认不跑，
-# 只有显式传 enable=true 才会执行。GitHub 侧同时 disabled（gh workflow disable backend-watchdog.yml），
-# Worker cron 那一路也在 github-cron.js 里关掉了。
+# 2026-12-22：只保留自愈（自动重启），不再发钉钉。
+# 聊天/身份/主要读写都已迁到 Cloudflare D1，Supabase 只剩备份与老客户端兼容；库真挂了老客户端就废了，
+# 所以「探测 + 慢盘自动重启」继续开着；但自动重启这件事不再通知人（用户原话：「重启你应该开着吧，
+# 但是不需要通知我」）。两条 Notify DingTalk 步骤与 DING 环境变量已删；定时触发恢复。
 
 on:
+  schedule:
+    # 每 20 分钟，避开整点（整点是 GitHub 负载最高的时候，最容易被丢）
+    - cron: '7,27,47 * * * *'
   workflow_dispatch:
-    inputs:
-      enable:
-        description: "确认运行看门狗（默认 false，直接跳过）"
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -53,11 +50,9 @@ permissions:
 jobs:
   watchdog:
     name: 🩺 db health
-    if: inputs.enable == true
     runs-on: ubuntu-latest
     env:
       TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      DING: ${{ secrets.DINGTALK_WEBHOOK }}
       REF: axuhfogeovtsbxokqccf
     steps:
       - name: Probe database
@@ -218,47 +213,4 @@ jobs:
           echo "recovered=no" >> "$GITHUB_OUTPUT"
           echo "### ❌ 因 checkpoint 变慢重启后仍未恢复" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Notify DingTalk (slow disk restart)
-        if: always() && steps.disk.outputs.critical == 'yes'
-        env:
-          RECOVERED: ${{ steps.restart-disk.outputs.recovered }}
-          TOOK: ${{ steps.restart-disk.outputs.took }}
-          WORST: ${{ steps.disk.outputs.worst }}
-        run: |
-          set -uo pipefail
-          stamp=$(TZ=Asia/Shanghai date '+%Y-%m-%d %H:%M:%S')
-          # 只有「已经做过动作」才发钉钉。发一条只有预警、没有动作的消息对用户毫无价值
-          # （原话：「你通知我，我也没办法解决」）。
-          if [ "${RECOVERED:-}" = "yes" ]; then
-            title="unicanta 后端已自动重启（checkpoint 变慢）"
-            line="- 处理：已自动重启项目，用时 ${TOOK:-?}，服务已恢复"
-          else
-            title="unicanta 后端重启后仍未恢复，需要人工处理"
-            line="- 处理：自动重启后 8 分钟内仍未恢复 —— **这次真的要你看一眼**"
-          fi
-          payload=$(jq -n --arg t "$title" --arg s "$stamp" --arg r "$REF" --arg l "$line" --arg w "${WORST:-?}" \
-            '{msgtype:"markdown",markdown:{title:$t,text:("### "+$t+"\n\n- 时间："+$s+"\n- 项目："+$r+"\n- 触发原因：checkpoint 写盘 "+$w+"s（已进入必挂区间）\n"+$l+"\n\nuni")}}')
-          resp=$(curl -sS -m 20 -X POST "$DING" -H 'Content-Type: application/json' -d "$payload" || echo '{"errcode":"curl-failed"}')
-          echo "钉钉返回：$resp"
-          echo "$resp" | grep -q '"errcode":0' || echo "::warning::钉钉没有接受这条消息（检查机器人关键词/签名）"
-
-      - name: Notify DingTalk
-        if: always() && (steps.probe.outputs.state == 'down' || steps.probe.outputs.state == 'slow')
-        env:
-          RECOVERED: ${{ steps.restart.outputs.recovered }}
-          TOOK: ${{ steps.restart.outputs.took }}
-        run: |
-          set -uo pipefail
-          stamp=$(TZ=Asia/Shanghai date '+%Y-%m-%d %H:%M:%S')
-          if [ "${RECOVERED:-}" = "yes" ]; then
-            title="unicanta 后端故障已自动恢复"
-            line="- 处理：已自动重启项目，用时 ${TOOK:-?}"
-          else
-            title="unicanta 后端不可用，需要人工处理"
-            line="- 处理：自动重启后 8 分钟内仍未恢复"
-          fi
-          payload=$(jq -n --arg t "$title" --arg s "$stamp" --arg r "$REF" --arg l "$line" \
-            '{msgtype:"markdown",markdown:{title:$t,text:("### "+$t+"\n\n- 时间："+$s+"\n- 项目："+$r+"\n"+$l+"\n- 现象：数据库连续 4 次探测失败，或单条 select 1 已慢到 10 秒以上（App 会看到所有社区页面空着）\n\nuni")}}')
-          resp=$(curl -sS -m 20 -X POST "$DING" -H 'Content-Type: application/json' -d "$payload" || echo '{"errcode":"curl-failed"}')
-          echo "钉钉返回：$resp"
-          echo "$resp" | grep -q '"errcode":0' || echo "::warning::钉钉没有接受这条消息（检查机器人关键词/签名）"
+      # 2026-12-22：钉钉通知步骤已移除（用户要求：重启保留，不要通知）。
