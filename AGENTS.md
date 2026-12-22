@@ -4,6 +4,16 @@
 
 用户说不认识的快捷词（如 `ga`）时，见**第 8 节**：先按词表理解，猜错就把词和含义登记进去。
 
+> **数据源路由（先看这里）**：按业务分库，别按关键词往旧迁移里找。
+>
+> | 业务 | 数据源 / 入口 |
+> |---|---|
+> | 赞助申报、审核、上墙、赞助榜明细 | **Cloudflare D1**：`sponsor_claims` / `sponsor_entries`，查询走 `cloudflare-d1-ops.yml` 的 `query`（database id `3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b`），见第 20 节 |
+> | `server/supabase/migrations` 里的 `sponsor_*` | 历史补录/旧实现，不再作为审核与赞助明细的来源 |
+> | Supabase API / 迁移 / 旧表 | 查 `SUPABASE.local.md`，见第 10 节 |
+>
+> 遇到「赞助 / 审核 / 打赏 / 申报」先默认为 CF D1，不要先查 Supabase。
+
 ---
 
 ## 0. 铁律：只改代码，构建全部交给 GitHub Actions
@@ -50,6 +60,8 @@ Gradle 模块：`:composeApp`（共享 UI/逻辑）、`:androidApp`、`:desktopA
 ### Supabase 本地入口
 
 涉及 Supabase API、数据库访问或迁移时，先查阅仓库根目录的 `SUPABASE.local.md`。该文档仅保留在本地，已由 `.gitignore` 排除；其他检出中缺少该文件是正常的。操作所需凭据从环境变量或密钥管理器获取，避免写入文档、源码或日志。
+
+> 赞助业务不在这里：赞助申报、审核、榜单的数据源是 **Cloudflare D1**，见第 20 节。
 
 ---
 
@@ -1079,7 +1091,7 @@ select public.ban_status('<token>', '<device_key>');
 
 ---
 
-## 20. 赞助码回流、赞助申报与审核上榜（2026-12-18 落地）
+## 20. 赞助码回流、赞助申报与审核上榜（2026-12-18 落地，数据源：Cloudflare D1）
 
 ### 20.1 客户端行为
 
@@ -1094,10 +1106,11 @@ select public.ban_status('<token>', '<device_key>');
 - 客户端：`composeApp/.../ui/screen/AboutScreen.kt`（`SponsorHowToDialog` / `SponsorReturnDialog` / `SponsorClaimDialog`）、`composeApp/.../data/community/SponsorStore.kt` 的 `submitClaim`、`core/CantaPlatform.kt`、`androidMain/.../AndroidCantaPlatform.kt`、`androidApp/.../MainActivity.kt`（`onPause` / `onResume` 回流回调）。
 - 边缘写口：`edge/src/sponsor-claims.js`；路由 `/api/v1/sponsor-claims`（提交）与 `/api/v1/sponsor-claims/mine`（我的申报）；Pages 函数文件必须同时存在：`edge-pages/functions/api/v1/sponsor-claims.js`、`edge-pages/functions/api/v1/sponsor-claims/mine.js`。
 - 管理后台：`edge/src/admin-console.js` 的 `sponsor-claims` / `sponsor-claim-review` 两个 action；页面 `edge-pages/public/admin.html` 的「赞助审核」页签。核对通过时填确认金额、到账时间，写入 `sponsor_entries`（`source='admin'`，`created_at` 用到账时间）；驳回只改 `sponsor_claims.status`。
-- 数据表：`sponsor_claims`（迁移 `edge/migrations/0076_sponsor_claims.sql`）；公开榜仍读 `sponsor_entries` / `sponsor_entries_visible`。
+- 数据表（**Cloudflare D1**）：`sponsor_claims`（迁移 `edge/migrations/0076_sponsor_claims.sql`）；公开榜仍读 `sponsor_entries` / `sponsor_entries_visible`。**不要查 Supabase**：`server/supabase/migrations` 里的 `sponsor_*` 是历史补录迁移，不代表现行审核落点。
 
 ### 20.3 生产数据怎么改 / 怎么查
 
+- **先确认库**：赞助申报、审核、上墙只查 **Cloudflare D1**（`sponsor_claims` / `sponsor_entries`）；不要因为 grep 到 `server/supabase/migrations` 里的 `sponsor_*` 就改查 Supabase。
 - **只改数据库数据不归属本节流程**（先看第 0 节）：补录赞助、刷票、改行这类纯数据操作直接写库并回读，不提交、不推送、不触发/监控 GA。
 - 本机没有 Cloudflare 凭据；`cloudflare-d1-ops.yml` 的 `query` 只读，schema 迁移走 `edge/migrations/*.sql` 提交后由 `edge-d1-migrate.yml` 应用（或管理后台审核）；纯数据补录直接写库（D1 API / 管理后台），不要为数据补录提交迁移文件或推送。
 - 查询示例（GitHub Actions 手动 dispatch `cloudflare-d1-ops.yml`，database id `3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b`）：
