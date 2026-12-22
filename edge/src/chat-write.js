@@ -187,12 +187,15 @@ async function messageSend(env, me, displayName, payload, now) {
   if (!member) return refusal("你不在这个会话里", "conversation");
 
   const replyTo = toId(payload.reply_to);
+  // 旧客户端/旧缓存里的消息可能只存在于 Supabase，D1 里没有这个 id（或同 id 是另一个会话的）。
+  // 这种情况把引用丢掉照常发正文，不能因为引用校验把整条消息拒掉；引用只在同一会话里保留，
+  // 读侧 join 因此不会带出别的会话正文。
+  let replyLink = replyTo;
   if (replyTo !== null) {
-    // 引用的那条必须在同一个会话里：不加这条就能靠引用把别的会话的正文带出来读。
     const target = await env.DB.prepare(
-      "SELECT 1 AS ok FROM messages WHERE id = ?1 AND conversation_id = ?2 LIMIT 1",
-    ).bind(replyTo, conversationId).first();
-    if (!target?.ok) return refusal("引用的消息不在这个会话里", "reply_to");
+      "SELECT conversation_id FROM messages WHERE id = ?1 LIMIT 1",
+    ).bind(replyTo).first();
+    if (!target || Number(target.conversation_id) !== conversationId) replyLink = null;
   }
 
   const mentions = await normalizeMentions(env, conversationId, me, payload.mentions);
@@ -202,7 +205,7 @@ async function messageSend(env, me, displayName, payload, now) {
   await env.DB.prepare(
     `INSERT INTO messages (id, conversation_id, sender, sender_name, body, created_at, removed, kind, mentions_json, reply_to)
      VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, 'text', ?7, ?8)`,
-  ).bind(id, conversationId, me, displayName, body, at, JSON.stringify(mentions), replyTo).run();
+  ).bind(id, conversationId, me, displayName, body, at, JSON.stringify(mentions), replyLink).run();
 
   await touchAfterSend(env, conversationId, me, at, id);
 
@@ -213,7 +216,7 @@ async function messageSend(env, me, displayName, payload, now) {
     });
   }
 
-  return jsonResponse({ id, created_at: at, mentions, reply_to: replyTo }, 200);
+  return jsonResponse({ id, created_at: at, mentions, reply_to: replyLink }, 200);
 }
 
 async function messageSendImage(env, me, displayName, payload, now) {
