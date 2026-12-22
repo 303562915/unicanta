@@ -46,8 +46,8 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Tune
 import io.github.samolego.canta.ui.component.GlassDropdownMenu
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme

@@ -234,12 +234,6 @@
   "votes": 1
  },
  {
-  "choice": "Unsafe",
-  "dimension": "level",
-  "pkg": "com.android.launcher",
-  "votes": 1
- },
- {
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.android.managedprovisioning",
@@ -303,7 +297,7 @@
   "choice": "bootloop",
   "dimension": "impact",
   "pkg": "com.android.packageinstaller",
-  "votes": 3
+  "votes": 1
  },
  {
   "choice": "unknown",
@@ -327,7 +321,7 @@
   "choice": "Unsafe",
   "dimension": "level",
   "pkg": "com.android.packageinstaller",
-  "votes": 3
+  "votes": 1
  },
  {
   "choice": "unknown",
@@ -345,7 +339,7 @@
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.android.packageinstaller",
-  "votes": 4
+  "votes": 2
  },
  {
   "choice": "bootloop",
@@ -369,13 +363,13 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.android.providers.downloads",
-  "votes": 3
+  "votes": 2
  },
  {
   "choice": "Advanced",
   "dimension": "level",
   "pkg": "com.android.providers.downloads",
-  "votes": 2
+  "votes": 1
  },
  {
   "choice": "yes",
@@ -1017,7 +1011,7 @@
   "choice": "bootloop",
   "dimension": "impact",
   "pkg": "com.mediatek.gbaservice",
-  "votes": 2
+  "votes": 1
  },
  {
   "choice": "Unsafe",
@@ -1137,13 +1131,7 @@
   "choice": "Recommended",
   "dimension": "level",
   "pkg": "com.miui.hybrid",
-  "votes": 7
- },
- {
-  "choice": "no",
-  "dimension": "system",
-  "pkg": "com.miui.hybrid",
-  "votes": 2
+  "votes": 5
  },
  {
   "choice": "yes",
@@ -1677,13 +1665,13 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.tencent.soter.soterserver",
-  "votes": 7
+  "votes": 5
  },
  {
   "choice": "Advanced",
   "dimension": "level",
   "pkg": "com.tencent.soter.soterserver",
-  "votes": 5
+  "votes": 3
  },
  {
   "choice": "Expert",
@@ -1905,7 +1893,7 @@
   "choice": "unknown",
   "dimension": "level",
   "pkg": "com.xiaomi.bluetooth",
-  "votes": 5
+  "votes": 3
  },
  {
   "choice": "yes",
@@ -1959,7 +1947,7 @@
   "choice": "Advanced",
   "dimension": "level",
   "pkg": "com.xiaomi.mtb",
-  "votes": 2
+  "votes": 1
  },
  {
   "choice": "Recommended",
@@ -2002,12 +1990,6 @@
   "dimension": "impact",
   "pkg": "com.xiaomi.security.onetrack",
   "votes": 1
- },
- {
-  "choice": "Advanced",
-  "dimension": "level",
-  "pkg": "com.xiaomi.trustservice",
-  "votes": 2
  },
  {
   "choice": "breaks",

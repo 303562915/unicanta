@@ -51,7 +51,7 @@ const MAX_NOTE_LENGTH = 300;
 const ID_ATTEMPTS = 3;
 
 // 原文的六个分类；不在其中的一律落到 tools（不是拒绝 —— 句子与票数才是这条的判据）。
-const CATEGORIES = new Set(["system", "store", "privacy", "files", "media", "tools"]);
+const CATEGORIES = new Set(["system", "store", "privacy", "files", "media", "tools", "privilege"]);
 
 // 原文的三条 URL 闸（`~*` 大小写不敏感）：
 //   1. 必须是 https://(www.)github.com/<owner>/<repo> 这一层，不多不少；

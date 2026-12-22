@@ -56,6 +56,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -123,6 +124,7 @@ import io.github.samolego.canta.generated.resources.recommend_cat_files
 import io.github.samolego.canta.generated.resources.recommend_cat_input
 import io.github.samolego.canta.generated.resources.recommend_cat_office
 import io.github.samolego.canta.generated.resources.recommend_cat_privacy
+import io.github.samolego.canta.generated.resources.recommend_cat_privilege
 import io.github.samolego.canta.generated.resources.recommend_cat_reading
 import io.github.samolego.canta.generated.resources.recommend_cat_root
 import io.github.samolego.canta.generated.resources.recommend_cat_store
@@ -304,8 +306,8 @@ private fun recommendationsCacheKey(owner: String): String = "screen:recommendat
  * still has is settled on that page rather than here — see [RecommendDetailScreen].
  *
  * The second half is the community's queue: anybody may put an app up, provided it is open source
- * and lives on GitHub, and the votes decide whether it joins the list — forty-five votes in all, of
- * which eighty per cent have to agree. Those rows are one line tall with the two counts in them, because
+ * and lives on GitHub, and the votes decide whether it joins the list — at least ten upvotes, with
+ * eighty per cent of all votes agreeing. Those rows are one line tall with the two counts in them, because
  * the queue is a list to work through, not a page of essays: the summary and the proposer are in the
  * sheet a tap opens.
  *
@@ -333,6 +335,7 @@ private fun recommendationsCacheKey(owner: String): String = "screen:recommendat
  * @param onVoteQueueSeen the queue as it stood when the vote tab was opened, so the caller can
  *   store it and put out the red dot that said somebody had voted.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RecommendationsScreen(
     platform: CantaPlatform,
@@ -466,6 +469,7 @@ fun RecommendationsScreen(
     // 队列先从缓存摆上：有上一份时这一半立刻有内容，不再等那一趟网络。
     var suggested by remember(cacheKey) { mutableStateOf(cached?.suggested.orEmpty()) }
     var suggestReloads by remember { mutableIntStateOf(0) }
+    var voteRefreshing by remember { mutableStateOf(false) }
     var suggestError by remember { mutableStateOf<String?>(null) }
     var votingId by remember { mutableStateOf(0L) }
     var composerOpen by remember { mutableStateOf(false) }
@@ -478,7 +482,11 @@ fun RecommendationsScreen(
     }
 
     LaunchedEffect(repository, cacheOwner, suggestReloads) {
-        val repo = repository ?: return@LaunchedEffect
+        val repo = repository
+        if (repo == null) {
+            voteRefreshing = false
+            return@LaunchedEffect
+        }
         val fresh = repo.suggestedApps(cacheOwner)
         if (fresh != null) {
             // 就地合并（见 [stableMerge]）：票数没变的那几条沿用旧实例，整屏不重画。
@@ -491,6 +499,7 @@ fun RecommendationsScreen(
             // arrived leaves `lastError` null, which is the case that needs words of its own.
             suggestError = repo.lastError ?: txtErrLoad
         }
+        voteRefreshing = false
     }
 
     val loaded = catalog
@@ -772,38 +781,47 @@ fun RecommendationsScreen(
                 }
                 // The queue on its own page: what others filed, one line each, and the form that adds
                 // one. Nothing of the catalog here — this half is a list to work through.
-                LazyColumn(
+                PullToRefreshBox(
+                    isRefreshing = voteRefreshing,
+                    onRefresh = {
+                        voteRefreshing = true
+                        suggestReloads++
+                    },
                     modifier = Modifier.fillMaxSize().padding(padding),
-                    state = voteQueueState,
-                    contentPadding = PaddingValues(bottom = BarRoom),
                 ) {
-                    if (queue.isNotEmpty()) {
-                        item(key = "community-head") {
-                            SectionHeader(label = stringResource(Res.string.rec_section_community), count = queue.size, inset = 16.dp)
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        state = voteQueueState,
+                        contentPadding = PaddingValues(bottom = BarRoom),
+                    ) {
+                        if (queue.isNotEmpty()) {
+                            item(key = "community-head") {
+                                SectionHeader(label = stringResource(Res.string.rec_section_community), count = queue.size, inset = 16.dp)
+                            }
+                            items(queue, key = { "suggest-${it.id}" }) { entry ->
+                                SuggestedRow(
+                                    app = entry,
+                                    voting = votingId == entry.id,
+                                    canVote = canVote,
+                                    inset = 16.dp,
+                                    onVote = { agree -> vote(entry, agree) },
+                                    onOpen = { openSuggestion(entry) },
+                                )
+                            }
+                        } else if (suggested.isNotEmpty()) {
+                            // 拉到了内容、但每一条都已经上榜：这不是"没人推荐"，说清楚去哪儿看。
+                            item(key = "all-applied") {
+                                CommunityHint(text = stringResource(Res.string.rec_all_listed), inset = 16.dp)
+                            }
+                        } else if (suggestError != null) {
+                            // 委托属性不参与智能转换：先落到局部。
+                            val suggestErrorText = suggestError.orEmpty()
+                            item(key = "suggest-error") {
+                                CommunityHint(text = stringResource(Res.string.rec_load_error, suggestErrorText), inset = 16.dp)
+                            }
                         }
-                        items(queue, key = { "suggest-${it.id}" }) { entry ->
-                            SuggestedRow(
-                                app = entry,
-                                voting = votingId == entry.id,
-                                canVote = canVote,
-                                inset = 16.dp,
-                                onVote = { agree -> vote(entry, agree) },
-                                onOpen = { openSuggestion(entry) },
-                            )
-                        }
-                    } else if (suggested.isNotEmpty()) {
-                        // 拉到了内容、但每一条都已经上榜：这不是"没人推荐"，说清楚去哪儿看。
-                        item(key = "all-applied") {
-                            CommunityHint(text = stringResource(Res.string.rec_all_listed), inset = 16.dp)
-                        }
-                    } else if (suggestError != null) {
-                        // 委托属性不参与智能转换：先落到局部。
-                        val suggestErrorText = suggestError.orEmpty()
-                        item(key = "suggest-error") {
-                            CommunityHint(text = stringResource(Res.string.rec_load_error, suggestErrorText), inset = 16.dp)
-                        }
+                        item(key = "community-foot") { CommunityFoot(inset = 16.dp) }
                     }
-                    item(key = "community-foot") { CommunityFoot(inset = 16.dp) }
                 }
             } else if (shown == TAB_SHARE || shown == TAB_MINE) {
                 // 第三 / 四格：全部分享集与我的分享集拆成两个一级页面，共用同一份列表加载。
@@ -1032,7 +1050,7 @@ private fun CommunityFoot(inset: Dp = 6.dp) {
         text = stringResource(
                 Res.string.rec_rule,
                 SuggestedApp.VOTES_NEEDED,
-                (SuggestedApp.SHARE_NEEDED * 100).toInt(),
+                (SuggestedApp.SHARE_NEEDED * 100).toInt().toString() + "%",
             ),
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1141,12 +1159,12 @@ private fun SuggestedRow(
 /** The one line under a proposed app's name: how far it is from the bar, in the fewest words. */
 @Composable
 internal fun voteStateOf(app: SuggestedApp): String = when {
-    app.applied -> stringResource(Res.string.rec_listed_share, ((app.share ?: 0f) * 100).toInt())
+    app.applied -> stringResource(Res.string.rec_listed_share, ((app.share ?: 0f) * 100).toInt().toString() + "%")
     app.missingVotes > 0 ->
         stringResource(Res.string.rec_missing_votes, app.missingVotes) +
-                (app.share?.let { stringResource(Res.string.rec_share_part, (it * 100).toInt()) } ?: "")
+                (app.share?.let { stringResource(Res.string.rec_share_part, (it * 100).toInt().toString() + "%") } ?: "")
     (app.share ?: 0f) < app.shareNeeded ->
-        stringResource(Res.string.rec_enough_share, ((app.share ?: 0f) * 100).toInt()) +
+        stringResource(Res.string.rec_enough_share, ((app.share ?: 0f) * 100).toInt().toString() + "%") +
             "${(app.shareNeeded * 100).toInt()}%"
     else -> stringResource(Res.string.rec_settled_wait)
 }
@@ -1621,7 +1639,7 @@ private fun SuggestEntryRow(onClick: () -> Unit, inset: Dp = 6.dp) {
 
 /** The category keys, in the order the form lists them; mirrors [Recommendations.CATEGORIES]. */
 private val ComposerCategories = listOf(
-    "vpn", "ai", "root",
+    "vpn", "ai", "root", "privilege",
     "system", "store", "privacy", "files",
     "browser", "input", "office", "dev", "connect",
     "video", "audio", "reading",
@@ -1688,7 +1706,7 @@ private fun SuggestComposerDialog(
             stringResource(
                 Res.string.rec_suggest_rule,
                 SuggestedApp.VOTES_NEEDED,
-                (SuggestedApp.SHARE_NEEDED * 100).toInt(),
+                (SuggestedApp.SHARE_NEEDED * 100).toInt().toString() + "%",
             ),
             style = MaterialTheme.typography.labelSmall,
             color = scheme.onSurfaceVariant,
@@ -1960,6 +1978,7 @@ internal fun categoryLabel(key: String): String = when (key) {
     "media" -> stringResource(Res.string.recommend_cat_media)
     "ai" -> stringResource(Res.string.recommend_cat_ai)
     "root" -> stringResource(Res.string.recommend_cat_root)
+    "privilege" -> stringResource(Res.string.recommend_cat_privilege)
     "store" -> stringResource(Res.string.recommend_cat_store)
     "privacy" -> stringResource(Res.string.recommend_cat_privacy)
     "files" -> stringResource(Res.string.recommend_cat_files)

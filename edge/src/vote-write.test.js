@@ -669,12 +669,24 @@ describe("recommendation votes", () => {
     expect(db.recommendVotes.size).toBe(1);
   });
 
-  it("marks the entry applied once it clears the 50-vote / 80% rule", async () => {
+  it("marks the entry applied at 10 agreeing votes and 80% approval", async () => {
     const db = new FakeD1();
-    db.seedRecommendation("53", { agrees: 49, disagrees: 1 });
+    db.seedRecommendation("53", { agrees: 9, disagrees: 2 });
     const response = await call(db, RECOMMEND, { body: { id: 53, agree: true } });
 
-    expect(await response.json()).toEqual({ agrees: 50, disagrees: 1, applied: true });
+    expect(await response.json()).toEqual({ agrees: 10, disagrees: 2, applied: true });
+  });
+
+  it("keeps the entry pending below 10 agreeing votes or below 80%", async () => {
+    const tooFew = new FakeD1();
+    tooFew.seedRecommendation("54", { agrees: 8, disagrees: 0 });
+    const short = await call(tooFew, RECOMMEND, { body: { id: 54, agree: true } });
+    expect(await short.json()).toEqual({ agrees: 9, disagrees: 0, applied: false });
+
+    const tooManyDisagrees = new FakeD1();
+    tooManyDisagrees.seedRecommendation("55", { agrees: 9, disagrees: 3 });
+    const rejected = await call(tooManyDisagrees, RECOMMEND, { body: { id: 55, agree: true } });
+    expect(await rejected.json()).toEqual({ agrees: 10, disagrees: 3, applied: false });
   });
 
   it("rate limits the 21st vote in the same minute", async () => {

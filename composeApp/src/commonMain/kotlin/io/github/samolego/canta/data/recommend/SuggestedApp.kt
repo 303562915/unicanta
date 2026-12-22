@@ -7,9 +7,9 @@ import kotlinx.serialization.Serializable
  *
  * The shipped catalog is written by the maintainers; this is the other half — anybody can put an
  * app up, as long as it is open source and lives on GitHub, and everybody else votes on whether it
- * belongs. The rule is the one the description corrections use: [needed] votes in all, of which
- * [shareNeeded] have to agree — forty-five votes with thirty-six of them approving is the bar, and
- * thirty-six out of forty-six is not. Until both hold, the entry waits with its counts showing.
+ * belongs. It needs at least [needed] agreeing votes and an agree rate of [shareNeeded]:
+ * ten agrees and two disagrees pass; ten agrees and three disagrees do not.
+ * Until both hold, the entry waits with its counts showing.
  *
  * @param url the GitHub project page, normalized by [githubProjectUrl]; the backend refuses
  *   anything else, because "open source and on GitHub" is the only thing this list promises.
@@ -64,19 +64,19 @@ data class SuggestedApp(
     val share: Float? get() = if (votes == 0) null else agrees.toFloat() / votes
 
     /** True when the counts here are enough for the entry to be shown as part of the page. */
-    val satisfied: Boolean get() = votes >= needed && (share ?: 0f) >= shareNeeded
+    val satisfied: Boolean get() = agrees >= needed && (share ?: 0f) >= shareNeeded
 
-    /** Votes still missing, whatever side they would be cast on; 0 once there are enough of them. */
-    val missingVotes: Int get() = (needed - votes).coerceAtLeast(0)
+    /** Agreeing votes still missing; disagreeing votes never fill this minimum. */
+    val missingVotes: Int get() = (needed - agrees).coerceAtLeast(0)
 
     /** The letter drawn in the icon tile, the same stand-in the shipped entries use. */
     val tileMark: String get() = name.trim().take(1).ifBlank { "?" }
 
     companion object {
-        /** Votes an entry needs, counting both sides, before it can join the page. */
-        const val VOTES_NEEDED = 45
+        /** Minimum agreeing votes before an entry can join the page. */
+        const val VOTES_NEEDED = 10
 
-        /** Share of those votes that has to agree: 36 of 45 clears it, 36 of 46 does not. */
+        /** Agreeing votes divided by all votes, inclusive of the 80% boundary. */
         const val SHARE_NEEDED = 0.8f
     }
 }

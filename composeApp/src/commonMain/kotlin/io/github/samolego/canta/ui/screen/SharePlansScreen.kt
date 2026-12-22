@@ -28,10 +28,12 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import io.github.samolego.canta.ui.component.GlassDropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
@@ -108,6 +110,7 @@ import org.jetbrains.compose.resources.stringResource
  * 与「方案」那一页不是一回事：那边是**要卸掉什么**（`plans`），这边是**留着用什么**
  * （`shared_plans`，见 `20261215160000_shared_plans.sql`）。
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SharePlanSection(
     store: SharedPlanStore,
@@ -146,6 +149,7 @@ fun SharePlanSection(
 
     var plans by remember { mutableStateOf<List<SharedPlan>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
+    var refreshing by remember { mutableStateOf(false) }
     var loadError by remember { mutableStateOf<String?>(null) }
     var reloads by remember { mutableIntStateOf(0) }
     var votingId by remember { mutableStateOf(0L) }
@@ -163,6 +167,7 @@ fun SharePlanSection(
             loadError = store.lastError
         }
         loading = false
+        refreshing = false
     }
 
     val ownPlans = remember(plans, voter, author, mineOnly) {
@@ -194,11 +199,19 @@ fun SharePlanSection(
                     )
                 }
             }
-            LazyColumn(
+            PullToRefreshBox(
+                isRefreshing = refreshing,
+                onRefresh = {
+                    refreshing = true
+                    reloads++
+                },
                 modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 112.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 112.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                 if (loading && plans.isEmpty()) {
                     item(key = "share-loading") {
                         Box(modifier = Modifier.fillMaxWidth().padding(28.dp), contentAlignment = Alignment.Center) {
@@ -280,6 +293,7 @@ fun SharePlanSection(
                             }
                         },
                     )
+                }
                 }
             }
         }

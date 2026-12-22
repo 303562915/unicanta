@@ -42,6 +42,30 @@ describe("recommendation upload icon resolver", () => {
     expect(result).toBeNull();
   });
 
+  it("falls back to an icon/logo image found in the README", async () => {
+    const pinned = "https://raw.githubusercontent.com/owner/repo/abc123/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png";
+    const result = await resolveRecommendationIcon("https://github.com/owner/repo", {
+      fetchImpl: async (url, init) => {
+        if (init.method === "HEAD") {
+          return url.endsWith("ic_launcher_round.png")
+            ? head(200, "image/png", pinned)
+            : head(404, "text/html", url);
+        }
+        if (url.endsWith("/README.md")) {
+          return {
+            ok: true,
+            status: 200,
+            url,
+            headers: new Headers({ "content-type": "text/plain" }),
+            text: async () => '<img src="app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png" alt="App Icon">',
+          };
+        }
+        return head(404, "text/html", url);
+      },
+    });
+    expect(result).toBe(pinned);
+  });
+
   it("returns null on malformed input without issuing requests", async () => {
     let calls = 0;
     const result = await resolveRecommendationIcon("not a url", { fetchImpl: async () => { calls += 1; return null; } });

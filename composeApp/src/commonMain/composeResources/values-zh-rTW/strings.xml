@@ -732,6 +732,7 @@
     <string name="recommend_cat_audio">音樂與播客</string>
     <string name="recommend_cat_reading">閱讀與漫畫</string>
     <string name="recommend_cat_vpn">科學上網</string>
+    <string name="recommend_cat_privilege">特權管理</string>
     <string name="tweaks_run">執行</string>
     <string name="tweaks_running">正在執行：%1$s</string>
     <string name="tweaks_run_done">跑完了。</string>
@@ -1576,14 +1577,14 @@
     <string name="rec_section_community">大家推薦的</string>
     <string name="rec_all_listed">都上榜了，去上面的推薦列表看</string>
     <string name="rec_load_error">社群推薦暫時沒拉到：%1$s</string>
-    <string name="rec_rule">滿 %1$d 票、且認同率到 %2$d%% 就進「精選」；票數掉下去會自動退回。</string>
+    <string name="rec_rule">至少 %1$d 個讚、且認同率達到 %2$s 才能上榜；踩得太多就不通過。</string>
     <string name="rec_listed">已上榜</string>
     <string name="rec_agree">認同</string>
     <string name="rec_disagree">不認同</string>
-    <string name="rec_listed_share">已上榜 · 認同率 %1$d%%</string>
-    <string name="rec_missing_votes">還差 %1$d 票</string>
-    <string name="rec_share_part"> · 認同 %1$d%%</string>
-    <string name="rec_enough_share">票數夠了 · 認同率 %1$d%%，還差 </string>
+    <string name="rec_listed_share">已上榜 · 認同率 %1$s</string>
+    <string name="rec_missing_votes">還差 %1$d 個讚</string>
+    <string name="rec_share_part"> · 認同 %1$s</string>
+    <string name="rec_enough_share">票數夠了 · 認同率 %1$s，還差 </string>
     <string name="rec_settled_wait">已達成條件，等待結算</string>
     <string name="rec_vote_ended">投票結束</string>
     <string name="rec_upvote">讚</string>
@@ -1595,7 +1596,7 @@
     <string name="rec_suggest_sub">只收 GitHub 上的開源專案，提交後由大家投票。</string>
     <string name="rec_submitting">正在提交…</string>
     <string name="rec_submit">提交</string>
-    <string name="rec_suggest_rule">只收 GitHub 上的開源專案。提交後大家投票：滿 %1$d 票、且認同率到 %2$d%% 才進「精選」；票數掉下去也會自動退出。</string>
+    <string name="rec_suggest_rule">只收 GitHub 上的開源專案。提交後大家投票：滿 %1$d 個讚、且認同率達到 %2$s 才進「精選」；票數掉下去也會自動退出。</string>
     <string name="rec_repo_label">GitHub 專案網址</string>
     <string name="rec_repo_invalid">這不像一個 GitHub 專案網址；只有 owner/repo 也行。</string>
     <string name="rec_repo_hint">貼上專案首頁或 owner/repo；仓库下的子頁面會收成專案根。</string>

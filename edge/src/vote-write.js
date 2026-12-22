@@ -15,6 +15,7 @@
 // 拆不回逐个人（见 0010 的表头注释）。
 
 import { identityConfigured, resolveIdentity } from "./identity.js";
+import { settleRecommendations } from "./submit-write.js";
 
 const PLAN_PATH = "/api/v1/plan-votes";
 const PACKAGE_PATH = "/api/v1/package-votes";
@@ -49,9 +50,10 @@ const MAX_CODENAME_LENGTH = 80;
 const MAX_ROM_LENGTH = 60;
 const MAX_BODY_BYTES = 8 * 1024;
 
-// 「50 票、其中 80% 同意」——`private.description_fix_settle` / `private.recommend_settle`
-// 的门槛。用整数比较（agrees*5 >= total*4），不用 0.8 乘出来比，避免浮点尾巴让边界忽左忽右。
-const NEEDED_VOTES = 50;
+// 推荐条目：至少 10 个赞、且赞成率 ≥ 80%（10:2 通过，10:3 不通过）；
+// 描述修正仍保持 50 个认同、80%。用整数比较，不用浮点，避免边界忽左忽右。
+const RECOMMEND_NEEDED_VOTES = 10;
+const DESCRIPTION_NEEDED_VOTES = 50;
 const NEEDED_SHARE_NUMERATOR = 4;
 const NEEDED_SHARE_DENOMINATOR = 5;
 
@@ -75,7 +77,7 @@ const FIX_BASELINE_SQL = `SELECT agrees, disagrees FROM description_fixes_snapsh
 const RECOMMEND_BASELINE_SQL = `SELECT agrees, disagrees FROM recommendations_snapshot WHERE id = ?`;
 // 0023 之后「推荐条目」和「描述修正」都能在边缘**提交**了，所以新条目的 id 只在本地表里、不在投影里。
 // 只查投影的话，用户刚提交完给自己的条目投个票会拿到 `null`（「查不到」）—— 与 0014 那个缺包投票的洞同型。
-const RECOMMEND_LOCAL_SQL = `SELECT id FROM recommend_suggestions WHERE id = ?`;
+const RECOMMEND_LOCAL_SQL = `SELECT id, url FROM recommend_suggestions WHERE id = ?`;
 const FIX_LOCAL_SQL = `SELECT id FROM description_fixes WHERE id = ?`;
 
 // 0050：取消不再删行 —— 旧逐人行带着 baseline_present 标记（它已经计入快照），删掉会让
@@ -402,10 +404,10 @@ function parseAgreePayload(payload) {
   return { value: { id, agree: agree !== false } };
 }
 
-/** `private.description_fix_settle` / `private.recommend_settle` 的门槛：50 票 + 80% 同意。 */
-function settled(agrees, disagrees) {
+/** 推荐条目 10 个认同票 + 80%；描述修正 50 个认同票 + 80%。 */
+function settled(agrees, disagrees, neededVotes) {
   const total = Math.max(agrees + disagrees, 1);
-  return agrees >= NEEDED_VOTES && agrees * NEEDED_SHARE_DENOMINATOR >= total * NEEDED_SHARE_NUMERATOR;
+  return agrees >= neededVotes && agrees * NEEDED_SHARE_DENOMINATOR >= total * NEEDED_SHARE_NUMERATOR;
 }
 
 function systemLabel(rom, romVersion) {
@@ -498,7 +500,7 @@ async function writeDescriptionFixVote(env, identity, parsed, now) {
   const local = await env.DB.prepare(FIX_COUNTS_SQL).bind(parsed.id).first();
   const agrees = baselineAgrees + Number(local?.agrees ?? 0);
   const disagrees = baselineDisagrees + Number(local?.disagrees ?? 0);
-  return reply({ agrees, disagrees, applied: settled(agrees, disagrees) }, 200);
+  return reply({ agrees, disagrees, applied: settled(agrees, disagrees, DESCRIPTION_NEEDED_VOTES) }, 200);
 }
 
 /** 推荐条目票：与描述修正票同构，投影表是 `recommendations_snapshot`。 */
@@ -506,16 +508,15 @@ async function writeRecommendVote(env, identity, parsed, now) {
   const entry = await env.DB.prepare(RECOMMEND_BASELINE_SQL).bind(parsed.id).first();
   const baselineAgrees = Number(entry?.agrees ?? 0);
   const baselineDisagrees = Number(entry?.disagrees ?? 0);
-  if (!entry) {
-    // 同 `writeDescriptionFixVote`：本机刚提交的条目只在本地表里。
-    let localEntry = null;
-    try {
-      localEntry = await env.DB.prepare(RECOMMEND_LOCAL_SQL).bind(parsed.id).first();
-    } catch {
-      localEntry = null;
-    }
-    if (!localEntry) return literalReply("null");
+  // 同 `writeDescriptionFixVote`：本机刚提交的条目只在本地表里；投影行也可能有同 id 的本地行，
+  // 一并查出来，投完票后把本地 `recommend_suggestions.applied` 结算掉，D1 列表不必等桥接回来。
+  let localEntry = null;
+  try {
+    localEntry = await env.DB.prepare(RECOMMEND_LOCAL_SQL).bind(parsed.id).first();
+  } catch {
+    localEntry = null;
   }
+  if (!entry && !localEntry) return literalReply("null");
 
   await env.DB.prepare(RECOMMEND_UPSERT_SQL)
     .bind(parsed.id, identity.userId, parsed.agree ? 1 : 0, canonicalUtc(now)).run();
@@ -523,7 +524,10 @@ async function writeRecommendVote(env, identity, parsed, now) {
   const local = await env.DB.prepare(RECOMMEND_COUNTS_SQL).bind(parsed.id).first();
   const agrees = baselineAgrees + Number(local?.agrees ?? 0);
   const disagrees = baselineDisagrees + Number(local?.disagrees ?? 0);
-  return reply({ agrees, disagrees, applied: settled(agrees, disagrees) }, 200);
+  if (localEntry?.url) {
+    await settleRecommendations(env, String(localEntry.url));
+  }
+  return reply({ agrees, disagrees, applied: settled(agrees, disagrees, RECOMMEND_NEEDED_VOTES) }, 200);
 }
 
 /**

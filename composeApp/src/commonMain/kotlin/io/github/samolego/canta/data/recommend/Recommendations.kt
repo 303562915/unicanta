@@ -187,7 +187,7 @@ class Recommendations(private val set: RecommendedAppSet) {
         val CATEGORIES = listOf(
             // 科学上网排第一：这是最常被找的一组，放在最前面进页面就能看到。
             "vpn",
-            "ai", "root", "system", "store", "privacy", "files", "tools",
+            "ai", "root", "privilege", "system", "store", "privacy", "files", "tools",
             "browser", "input", "office", "dev", "connect",
             "video", "audio", "media", "reading",
         )

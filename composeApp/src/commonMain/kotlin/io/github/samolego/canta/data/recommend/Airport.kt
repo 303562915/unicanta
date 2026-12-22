@@ -77,7 +77,7 @@ data class CommunityAirport(
     val agreeShare: Float? get() = if (votes == 0) null else agrees.toFloat() / votes
 
     /**
-     * 还差几票才够 [AirportBallot.VOTES_NEEDED]，两边一起算——与 [SuggestedApp.missingVotes] 同一口径：
+     * 还差几票才够 [AirportBallot.VOTES_NEEDED]，两边一起算：
      * 门槛说的是"一共投了多少票"，不是"多少票认同"。到了就是 0。
      */
     val missingVotes: Int get() = (AirportBallot.VOTES_NEEDED - votes).coerceAtLeast(0)
@@ -86,7 +86,7 @@ data class CommunityAirport(
      * 这一轮投票结束了没有。
      *
      * 两种来源算结束：后端已经标成 `approved`（见 [approved]，那才是准的），或者这一轮现场就够线
-     * （票数够、认同率也够，与「应用推荐」同一套数字）。结束后再投只会把定下来的结果推来推去，
+     * （票数够、认同率也够，按机场自己的 45 票 / 80% 数字）。结束后再投只会把定下来的结果推来推去，
      * 所以两边的按钮都收起来，换成「投票结束」。
      */
     val ballotSettled: Boolean
@@ -118,17 +118,14 @@ data class CommunityAirport(
 }
 
 /**
- * 机场投票的门槛，与「应用投票」同一套数字（见 [SuggestedApp.VOTES_NEEDED] / [SHARE_NEEDED]）。
- *
- * 为什么两处共用一份：用户看到的应该是"同一个社区，同一把尺子"——应用要 45 票、认同率 80% 才
- * 上榜，机场却另有一套数字，只会让人以为是两个系统在各自计票。哪儿都不用改的时候，直接引常量。
+ * 机场维持原有的 45 票 / 80% 门槛；应用推荐改为至少 10 赞，不联动机场门槛。
  */
 object AirportBallot {
-    /** 门槛票数：两边一起算（与 [SuggestedApp.VOTES_NEEDED] 的注释同一口径，是总票数不是认同票）。 */
-    const val VOTES_NEEDED: Int = SuggestedApp.VOTES_NEEDED
+    /** 门槛票数：维持机场原有口径。 */
+    const val VOTES_NEEDED: Int = 45
 
-    /** 认同率要到多少（含）。 */
-    const val SHARE_NEEDED: Float = SuggestedApp.SHARE_NEEDED
+    /** 认同率要到多少（含）：机场维持 80%。 */
+    const val SHARE_NEEDED: Float = 0.8f
 }
 
 /**

@@ -565,6 +565,16 @@ describe("recommendation submissions", () => {
     expect(stored.author).toHaveLength(60);
   });
 
+  it("keeps the privilege category for community submissions", async () => {
+    const db = new FakeD1();
+    const response = await call(db, RECOMMEND, {
+      body: { ...recommendation, p_category: "privilege" },
+    });
+
+    expect(response.status).toBe(200);
+    expect([...db.recommendations.values()][0].category).toBe("privilege");
+  });
+
   it("accepts the short parameter names too", async () => {
     const db = new FakeD1();
     const response = await call(db, RECOMMEND, {

@@ -1,0 +1,33 @@
+name: 🗂️ Recommend catalog sync
+
+# 推荐目录 JSON 变化后，把它同步进 D1 的 recommended_apps_catalog。
+# 客户端有网时读 D1 的 /api/v1/recommended-apps；只改仓库 JSON 不会让线上目录变化。
+on:
+  push:
+    branches: [master]
+    paths:
+      - composeApp/src/commonMain/composeResources/files/recommended_apps.json
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: recommend-catalog-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install deps
+        run: python -m pip install --quiet requests
+      - name: Push catalog to D1
+        env:
+          CLOUDFLARE_D1_TOKEN: ${{ secrets.CLOUDFLARE_D1_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+        run: python tools/push-recommend-catalog.py

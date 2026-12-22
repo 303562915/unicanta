@@ -4869,8 +4869,8 @@ class PlanRepository(
      *  - `mine`：投影里没有，这里留 `null`（= 「不知道」）。它答的是「这台手机投过什么」，
      *    只有后端按 token 才算得出来；快照这一路的那一格由 [overlayMyRecommendVotes] 用本机记录
      *    （[MySnapshotVotes]）补上，补不到就继续是 `null`，按钮不点亮。
-     *  - `needed` / `share`：投影里没有这两格，用模型自带的常量（45 / 0.8）。这与后端
-     *    `private.recommend_votes_needed()` = 45 一致；门槛哪天变了，要么改 [SuggestedApp] 的常量，
+     *  - `needed` / `share`：投影里没有这两格，用模型自带的常量（10 / 0.8）。这与后端
+     *    `private.recommend_votes_needed()` = 10 一致；门槛哪天变了，要么改 [SuggestedApp] 的常量，
      *    要么让投影把这两格带出来。
      *  - `updated_at`：模型里没有对位字段，丢掉。
      *

@@ -8,7 +8,7 @@ import kotlin.test.assertTrue
 
 /**
  * Guards the two things a proposed app is judged by: the link has to be a GitHub project, and the
- * counts decide whether it joins the page — 40 of 50 yes is in, 40 of 51 is not.
+ * counts decide whether it joins the page — 10 agrees with 2 disagrees is in, 10 with 3 is not.
  */
 class SuggestedAppTest {
 
@@ -47,33 +47,35 @@ class SuggestedAppTest {
     }
 
     @Test
-    fun ruleIsFortyFiveVotesAndEightyPercent() {
-        assertEquals(45, SuggestedApp.VOTES_NEEDED)
+    fun ruleIsTenAgreeingVotesAndEightyPercent() {
+        assertEquals(10, SuggestedApp.VOTES_NEEDED)
         assertEquals(0.8f, SuggestedApp.SHARE_NEEDED)
         // The defaults a row from a backend that names no rule falls back to are the same rule.
-        assertEquals(45, SuggestedApp().needed)
+        assertEquals(10, SuggestedApp().needed)
         assertEquals(0.8f, SuggestedApp().shareNeeded)
     }
 
     @Test
-    fun thirtySixOfFortyFiveIsInButThirtySixOfFortySixIsNot() {
-        // Forty-five votes with thirty-six approving is exactly 80%: it clears with no vote to spare.
-        val passes = SuggestedApp(agrees = 36, disagrees = 9, needed = 45, shareNeeded = 0.8f)
-        assertEquals(45, passes.votes)
-        assertEquals(36, passes.agrees)
+    fun tenAgreesWithTwoDisagreesPassesButThreeDoNot() {
+        // 10/12 = 83.3%: both the minimum agreeing votes and the 80% share clear.
+        val passes = SuggestedApp(agrees = 10, disagrees = 2, needed = 10, shareNeeded = 0.8f)
+        assertEquals(12, passes.votes)
+        assertEquals(10, passes.agrees)
         assertEquals(0, passes.missingVotes)
         assertTrue(passes.satisfied)
 
-        // The same thirty-six approvals among forty-six votes is 78%: the bar has to be missed.
-        val fails = SuggestedApp(agrees = 36, disagrees = 10, needed = 45, shareNeeded = 0.8f)
+        // 10/13 = 76.9%: the same approvals miss the share bar.
+        val fails = SuggestedApp(agrees = 10, disagrees = 3, needed = 10, shareNeeded = 0.8f)
         assertEquals(0, fails.missingVotes)
         assertFalse(fails.satisfied)
 
-        val barely = SuggestedApp(agrees = 45, disagrees = 11, needed = 45, shareNeeded = 0.8f)
-        assertTrue(barely.satisfied)
+        // Exactly 80% is inclusive: 20 agrees / 5 disagrees = 80%.
+        val exact = SuggestedApp(agrees = 20, disagrees = 5, needed = 10, shareNeeded = 0.8f)
+        assertTrue(exact.satisfied)
 
-        val short = SuggestedApp(agrees = 20, disagrees = 10, needed = 45, shareNeeded = 0.8f)
-        assertEquals(15, short.missingVotes)
+        // Nine agrees, even with no disagrees, still misses the minimum agreeing-vote count.
+        val short = SuggestedApp(agrees = 9, disagrees = 0, needed = 10, shareNeeded = 0.8f)
+        assertEquals(1, short.missingVotes)
         assertFalse(short.satisfied)
     }
 
@@ -82,7 +84,7 @@ class SuggestedAppTest {
         val fresh = SuggestedApp()
         assertEquals(0, fresh.votes)
         assertNull(fresh.share)
-        assertEquals(45, fresh.missingVotes)
+        assertEquals(10, fresh.missingVotes)
         assertFalse(fresh.satisfied)
         assertEquals("?", fresh.tileMark)
         assertEquals("O", SuggestedApp(name = "Obtainium").tileMark)

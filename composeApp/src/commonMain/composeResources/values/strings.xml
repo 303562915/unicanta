@@ -791,6 +791,7 @@
     <string name="recommend_cat_vpn">Proxy and VPN</string>
     <string name="recommend_cat_ai">AI tools</string>
     <string name="recommend_cat_root">Root tools</string>
+    <string name="recommend_cat_privilege">Privileged access</string>
     <string name="tweaks_run">Run</string>
     <string name="tweaks_running">Running %1$s…</string>
     <string name="tweaks_run_done">Done.</string>
@@ -1740,14 +1741,14 @@
     <string name="rec_section_community">Community picks</string>
     <string name="rec_all_listed">All listed — see the picks above</string>
     <string name="rec_load_error">Couldn't load community picks: %1$s</string>
-    <string name="rec_rule">%1$d votes and a %2$d%% agree rate gets it into Picks; falling below that removes it again.</string>
+    <string name="rec_rule">At least %1$d upvotes and a %2$s agree rate are needed to get listed.</string>
     <string name="rec_listed">Listed</string>
     <string name="rec_agree">Agree</string>
     <string name="rec_disagree">Disagree</string>
-    <string name="rec_listed_share">Listed · %1$d%% agree</string>
-    <string name="rec_missing_votes">%1$d votes to go</string>
-    <string name="rec_share_part"> · %1$d%% agree</string>
-    <string name="rec_enough_share">Enough votes · %1$d%% agree, still missing </string>
+    <string name="rec_listed_share">Listed · %1$s agree</string>
+    <string name="rec_missing_votes">%1$d upvotes to go</string>
+    <string name="rec_share_part"> · %1$s agree</string>
+    <string name="rec_enough_share">Enough upvotes · %1$s agree, still missing </string>
     <string name="rec_settled_wait">Criteria met — waiting to settle</string>
     <string name="rec_vote_ended">Voting closed</string>
     <string name="rec_upvote">Upvote</string>
@@ -1759,7 +1760,7 @@
     <string name="rec_suggest_sub">GitHub open-source projects only; everyone votes after submission.</string>
     <string name="rec_submitting">Submitting…</string>
     <string name="rec_submit">Submit</string>
-    <string name="rec_suggest_rule">GitHub open-source projects only. After submission everyone votes: %1$d votes and a %2$d%% agree rate get it into Picks; falling below that removes it again.</string>
+    <string name="rec_suggest_rule">GitHub open-source projects only. After submission everyone votes: %1$d upvotes and a %2$s agree rate get it into Picks; falling below that removes it again.</string>
     <string name="rec_repo_label">GitHub project URL</string>
     <string name="rec_repo_invalid">That doesn't look like a GitHub project URL; owner/repo alone works too.</string>
     <string name="rec_repo_hint">Paste the project page or owner/repo; subpages collapse to the repo root.</string>

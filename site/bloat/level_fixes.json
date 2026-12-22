@@ -1,7 +1,7 @@
 {
   "about": "Removal-level corrections for the package list, published here so a fix reaches every phone within a week without a release. Same shape as the bundled files/bloat_overrides.json: packages -> {removal, notes{lang}, source, issue}. source=maintainer means we wrote it after confirming on real hardware; source=community means it came in through the level-correction issue form and bloat-corrections.yml checked it. The app lays this file over the bundled table, so an entry here wins.",
-  "version": 40,
-  "updated": "2026-12-22",
+  "version": 39,
+  "updated": "2026-12-21",
   "packages": {
     "com.qualcomm.location": {
       "removal": "Expert",
@@ -928,114 +928,6 @@
       "notes": {
         "zh": "com.android.rm.gt.overlay：com.android.rm.gt.overlay\n \n包类型：realme GT机型专属 RRO资源叠加包\n \nrm.gt = realme GT，属于针对GT系列机型预置的资源覆盖组件，没有独立运行程序，只修改系统资源、文字、界面参数，不是主功能服务\n \n作用\n \n专门为realme GT机型替换系统框架资源，适配这台机型专属UI、型号相关资源参数，属于机型差异化配置包。（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
         "en": "com.android.rm.gt.overlay：com.android.rm.gt.overlay\n \n包类型：realme GT机型专属 RRO资源叠加包\n \nrm.gt = realme GT，属于针对GT系列机型预置的资源覆盖组件，没有独立运行程序，只修改系统资源、文字、界面参数，不是主功能服务\n \n作用\n \n专门为realme GT机型替换系统框架资源，适配这台机型专属UI、型号相关资源参数，属于机型差异化配置包。（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
-      }
-    },
-    "com.google.android.uwb.resources.overlay.common": {
-      "removal": "Recommended",
-      "source": "community",
-      "issue": 0,
-      "notes": {
-        "zh": "com.google.android.uwb.resources.overlay.common：com.google.android.uwb.resources.overlay.common\n \n✅ 包类型：UWB（超宽带）通用RRO资源叠加包\n \n纯资源Overlay，没有独立应用界面，专门为Google版UWB主模块提供厂商通用配置资源\n \n作用\n \n为  com.google.android.uwb.resources  超宽带模块覆盖参数：\n \nUWB测距相关配置参数\n​\n硬件适配资源、默认参数\n​\n数字车钥匙、设备精准测距功能依赖资源（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）",
-        "en": "com.google.android.uwb.resources.overlay.common：com.google.android.uwb.resources.overlay.common\n \n✅ 包类型：UWB（超宽带）通用RRO资源叠加包\n \n纯资源Overlay，没有独立应用界面，专门为Google版UWB主模块提供厂商通用配置资源\n \n作用\n \n为  com.google.android.uwb.resources  超宽带模块覆盖参数：\n \nUWB测距相关配置参数\n​\n硬件适配资源、默认参数\n​\n数字车钥匙、设备精准测距功能依赖资源（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）"
-      }
-    },
-    "com.xiaomi.apn": {
-      "removal": "Expert",
-      "source": "community",
-      "issue": 0,
-      "notes": {
-        "zh": "com.xiaomi.apn：com.xiaomi.apn\n \n✅ 包类型：小米专属APN运营商接入点配置组件（HyperOS/MIUI）\n \n作用\n \n小米定制APN服务，用来预置国内三大运营商以及海外运营商接入点配置：\n \n出厂自带运营商预设APN模板\n​\n移动数据接入点加载、重置APN功能依赖\n​\n和安卓原生 CarrierConfig 协同完成移动网络参数加载（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）",
-        "en": "com.xiaomi.apn：com.xiaomi.apn\n \n✅ 包类型：小米专属APN运营商接入点配置组件（HyperOS/MIUI）\n \n作用\n \n小米定制APN服务，用来预置国内三大运营商以及海外运营商接入点配置：\n \n出厂自带运营商预设APN模板\n​\n移动数据接入点加载、重置APN功能依赖\n​\n和安卓原生 CarrierConfig 协同完成移动网络参数加载（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）"
-      }
-    },
-    "com.xiaomi.carrierconfig": {
-      "removal": "Advanced",
-      "source": "community",
-      "issue": 0,
-      "notes": {
-        "zh": "com.xiaomi.carrierconfig：com.xiaomi.carrierconfig｜小米15 HyperOS\n \n✅ 包类型：小米OEM运营商配置服务（蜂窝网络核心组件）\n \n小米原生系统自带，和刚才评估的  com.xiaomi.apn  配套协同工作\n \n作用\n \nHyperOS 定制运营商配置管理组件，在安卓原生CarrierConfig基础上追加小米厂商定制逻辑：\n \nSIM卡识别、运营商参数动态加载\n​\nVoLTE、VoWiFi、IMS通话厂商侧配置下发\n​\n双卡机型双SIM运营商参数管理\n​\n和com.xiaomi.apn搭配完成APN、彩信、移动网络整套蜂窝参数初始化\n​\n部分地区漫游网络适配（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）",
-        "en": "com.xiaomi.carrierconfig：com.xiaomi.carrierconfig｜小米15 HyperOS\n \n✅ 包类型：小米OEM运营商配置服务（蜂窝网络核心组件）\n \n小米原生系统自带，和刚才评估的  com.xiaomi.apn  配套协同工作\n \n作用\n \nHyperOS 定制运营商配置管理组件，在安卓原生CarrierConfig基础上追加小米厂商定制逻辑：\n \nSIM卡识别、运营商参数动态加载\n​\nVoLTE、VoWiFi、IMS通话厂商侧配置下发\n​\n双卡机型双SIM运营商参数管理\n​\n和com.xiaomi.apn搭配完成APN、彩信、移动网络整套蜂窝参数初始化\n​\n部分地区漫游网络适配（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）"
-      }
-    },
-    "com.miui.server.litert": {
-      "removal": "Advanced",
-      "source": "community",
-      "issue": 0,
-      "notes": {
-        "zh": "com.miui.server.litert：com.miui.server.litert｜小米15 HyperOS\n \n包类型：小米系统端侧AI推理服务（LiteRT）\n \nLiteRT 是谷歌新一代端侧机器学习推理框架（原TFLite），这个是HyperOS封装的系统服务层，供小米本机AI功能调用\n \n📌 作用\n \n负责系统内NPU/CPU AI模型推理：\n \n相机计算摄影AI处理（AISP）\n​\n系统内AI识别、OCR、智能抠图\n​\n小爱部分端侧AI能力\n​\nHyperOS各种本地智能功能底层运行依赖（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）",
-        "en": "com.miui.server.litert：com.miui.server.litert｜小米15 HyperOS\n \n包类型：小米系统端侧AI推理服务（LiteRT）\n \nLiteRT 是谷歌新一代端侧机器学习推理框架（原TFLite），这个是HyperOS封装的系统服务层，供小米本机AI功能调用\n \n📌 作用\n \n负责系统内NPU/CPU AI模型推理：\n \n相机计算摄影AI处理（AISP）\n​\n系统内AI识别、OCR、智能抠图\n​\n小爱部分端侧AI能力\n​\nHyperOS各种本地智能功能底层运行依赖（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）"
-      }
-    },
-    "vendor.qti.bluetooth.xpan.overlay.target": {
-      "removal": "Advanced",
-      "source": "community",
-      "issue": 0,
-      "notes": {
-        "zh": "vendor.qti.bluetooth.xpan.overlay.target：vendor.qti.bluetooth.xpan.overlay.target｜小米15 HyperOS\n \n包类型：高通蓝牙XPAN RRO资源叠加包\n \nvendor底层静态Overlay资源包，无独立后台程序，只负责XPAN功能参数配置\n \nXPAN（Expanded Personal Area Network）高通扩展个人局域网，骁龙畅听配套技术，耳机在蓝牙与Wi‑Fi之间无缝切换音频链路，用来扩大无线耳机音频传输范围、无损音频传输 \n \n作用\n \n为高通蓝牙模块提供XPAN功能机型专属资源参数：\n \n骁龙畅听耳机XPAN跨蓝牙/WiFi音频切换功能配置\n​\n音频链路相关硬件适配参数（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）",
-        "en": "vendor.qti.bluetooth.xpan.overlay.target：vendor.qti.bluetooth.xpan.overlay.target｜小米15 HyperOS\n \n包类型：高通蓝牙XPAN RRO资源叠加包\n \nvendor底层静态Overlay资源包，无独立后台程序，只负责XPAN功能参数配置\n \nXPAN（Expanded Personal Area Network）高通扩展个人局域网，骁龙畅听配套技术，耳机在蓝牙与Wi‑Fi之间无缝切换音频链路，用来扩大无线耳机音频传输范围、无损音频传输 \n \n作用\n \n为高通蓝牙模块提供XPAN功能机型专属资源参数：\n \n骁龙畅听耳机XPAN跨蓝牙/WiFi音频切换功能配置\n​\n音频链路相关硬件适配参数（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）"
-      }
-    },
-    "vendor.qti.bluetooth.xpan": {
-      "removal": "Recommended",
-      "source": "community",
-      "issue": 0,
-      "notes": {
-        "zh": "vendor.qti.bluetooth.xpan.XpanApplication：vendor.qti.bluetooth.xpan｜小米15 HyperOS\n \n包类型：高通XPAN主服务程序（区别于刚才的overlay资源包）\n \n上一条  vendor.qti.bluetooth.xpan.overlay.target  只是资源配置叠加包，这个才是XPAN后台主服务，vendor分区原生后台进程，没有桌面图标\n \n作用\n \nXPAN（Expanded Personal Area Network，扩展个人局域网）骁龙畅听音频核心服务\n \n负责耳机在蓝牙 ↔ Wi‑Fi之间自动无缝切换音频链路\n​\n支持XPAN耳机高码率无损音频传输，扩大无线耳机音频覆盖范围（跨房间音频不断连）\n​\n需要同时调用蓝牙权限与WiFi状态权限，动态判断当前最优音频通道\n \n普通蓝牙耳机基础蓝牙连接，并不依赖XPAN服务，只有支持XPAN协议的耳机才会调用此功能（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）",
-        "en": "vendor.qti.bluetooth.xpan.XpanApplication：vendor.qti.bluetooth.xpan｜小米15 HyperOS\n \n包类型：高通XPAN主服务程序（区别于刚才的overlay资源包）\n \n上一条  vendor.qti.bluetooth.xpan.overlay.target  只是资源配置叠加包，这个才是XPAN后台主服务，vendor分区原生后台进程，没有桌面图标\n \n作用\n \nXPAN（Expanded Personal Area Network，扩展个人局域网）骁龙畅听音频核心服务\n \n负责耳机在蓝牙 ↔ Wi‑Fi之间自动无缝切换音频链路\n​\n支持XPAN耳机高码率无损音频传输，扩大无线耳机音频覆盖范围（跨房间音频不断连）\n​\n需要同时调用蓝牙权限与WiFi状态权限，动态判断当前最优音频通道\n \n普通蓝牙耳机基础蓝牙连接，并不依赖XPAN服务，只有支持XPAN协议的耳机才会调用此功能（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）"
-      }
-    },
-    "com.os.callservice": {
-      "removal": "Recommended",
-      "source": "community",
-      "issue": 0,
-      "notes": {
-        "zh": "VoipServiceKit：com.os.callservice｜小米15 HyperOS\n \n✅ 包类型：HyperOS VoIP Service Kit（小米类CallKit系统通话服务）\n \nHyperOS原生系统组件，就是澎湃OS网络电话横幅来电服务，没有桌面图标 \n \n作用\n \n专门负责第三方APP网络通话系统级来电横幅：\n \n微信、飞书等支持小米VoIP Kit的APP后台收到音视频通话，直接弹出系统级锁屏来电横幅，不用进入APP内接听\n​\n锁屏直接接听/挂断网络通话、通话胶囊弹窗（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）",
-        "en": "VoipServiceKit：com.os.callservice｜小米15 HyperOS\n \n✅ 包类型：HyperOS VoIP Service Kit（小米类CallKit系统通话服务）\n \nHyperOS原生系统组件，就是澎湃OS网络电话横幅来电服务，没有桌面图标 \n \n作用\n \n专门负责第三方APP网络通话系统级来电横幅：\n \n微信、飞书等支持小米VoIP Kit的APP后台收到音视频通话，直接弹出系统级锁屏来电横幅，不用进入APP内接听\n​\n锁屏直接接听/挂断网络通话、通话胶囊弹窗（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）"
-      }
-    },
-    "com.xiaomi.hypercomm": {
-      "removal": "Advanced",
-      "source": "community",
-      "issue": 0,
-      "notes": {
-        "zh": "HyperComm：com.xiaomi.hypercomm｜小米15 HyperOS\n \n包类型：HyperConnect（跨端智联）底层通信服务\n \nHyperOS原厂平台签名系统后台组件，无桌面图标，属于小米多设备互联的底层通信模块\n \n作用\n \n作为小米跨端智联 HyperConnect 的底层通信基座：\n \n周边小米生态设备发现、组网通信\n​\n跨设备通知同步、跨设备通话、妙享互联底层通信支撑\n​\n和小米互联互通、融合设备中心配套工作\n​\n开机自启动后台服务，负责多设备之间的数据通信通道（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）",
-        "en": "HyperComm：com.xiaomi.hypercomm｜小米15 HyperOS\n \n包类型：HyperConnect（跨端智联）底层通信服务\n \nHyperOS原厂平台签名系统后台组件，无桌面图标，属于小米多设备互联的底层通信模块\n \n作用\n \n作为小米跨端智联 HyperConnect 的底层通信基座：\n \n周边小米生态设备发现、组网通信\n​\n跨设备通知同步、跨设备通话、妙享互联底层通信支撑\n​\n和小米互联互通、融合设备中心配套工作\n​\n开机自启动后台服务，负责多设备之间的数据通信通道（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）"
-      }
-    },
-    "com.xiaomi.continuity.sdkapp": {
-      "removal": "Advanced",
-      "source": "community",
-      "issue": 0,
-      "notes": {
-        "zh": "com.xiaomi.continuity.sdkapp：com.xiaomi.continuity.sdkapp｜小米15 HyperOS\n \n包类型：小米 Continuity（应用接力 / 跨端接续）SDK宿主程序\n \nHyperOS原厂系统组件，属于HyperConnect跨端互联体系里应用接力SDK载体，无桌面图标，后台运行，和刚才评估的  com.xiaomi.hypercomm  同属于小米多设备互联套件 \n \n作用\n \n专门负责应用接力功能：\n \n在小米手机、平板、笔记本之间流转应用，一端打开APP，另一台同账号设备继续接着使用（接力）\n​\n给第三方APP提供跨端接续SDK能力\n​\n属于多设备协同的上层SDK组件（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）",
-        "en": "com.xiaomi.continuity.sdkapp：com.xiaomi.continuity.sdkapp｜小米15 HyperOS\n \n包类型：小米 Continuity（应用接力 / 跨端接续）SDK宿主程序\n \nHyperOS原厂系统组件，属于HyperConnect跨端互联体系里应用接力SDK载体，无桌面图标，后台运行，和刚才评估的  com.xiaomi.hypercomm  同属于小米多设备互联套件 \n \n作用\n \n专门负责应用接力功能：\n \n在小米手机、平板、笔记本之间流转应用，一端打开APP，另一台同账号设备继续接着使用（接力）\n​\n给第三方APP提供跨端接续SDK能力\n​\n属于多设备协同的上层SDK组件（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）"
-      }
-    },
-    "com.oplus.keyguard.style.widgets": {
-      "removal": "Recommended",
-      "source": "community",
-      "issue": 0,
-      "notes": {
-        "zh": "灵感组件：早已删除了（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）",
-        "en": "灵感组件：早已删除了（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）"
-      }
-    },
-    "com.oplus.beaconlink": {
-      "removal": "Recommended",
-      "source": "community",
-      "issue": 0,
-      "notes": {
-        "zh": "无网畅聊：已删除 没什么用的软件（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）",
-        "en": "无网畅聊：已删除 没什么用的软件（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）"
-      }
-    },
-    "com.realme.aiengine": {
-      "removal": "Recommended",
-      "source": "community",
-      "issue": 0,
-      "notes": {
-        "zh": "AiEngine：AI服务（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）",
-        "en": "AiEngine：AI服务（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）"
       }
     }
   }
