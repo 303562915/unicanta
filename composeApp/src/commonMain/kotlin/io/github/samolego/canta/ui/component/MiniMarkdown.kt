@@ -492,7 +492,12 @@ private fun MiniMarkdownContent(
                     }
                 }
 
-                is MdBlock.CodeBlock -> CodeBlock(block.code, block.language, color)
+                is MdBlock.CodeBlock -> CodeBlock(
+                    block.code,
+                    block.language,
+                    color,
+                    wrap = LocalMarkdownDocumentImages.current,
+                )
 
                 // 表格整块自己画（表头底色 + 横向滚动），单元格里的行内标记仍走 [markdownInline]。
                 is MdBlock.Table -> MdTable(
@@ -1270,7 +1275,7 @@ private fun codeBlockLabel(language: String): String {
  * 把它带到别的块上；换了一段代码则回到常态。
  */
 @Composable
-private fun CodeBlock(code: String, language: String, color: Color) {
+private fun CodeBlock(code: String, language: String, color: Color, wrap: Boolean = false) {
     val clipboard = LocalClipboardManager.current
     val scroll = rememberScrollState()
     // 着色结果按 (code, language) 缓存（见 [rememberHighlightedCode]）：滚动和展开/折叠都只是
@@ -1362,10 +1367,11 @@ private fun CodeBlock(code: String, language: String, color: Color) {
             text = highlighted,
             style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
             color = color,
-            // 代码不折行：折过之后缩进全乱，横向滚动比看不懂强。
-            softWrap = false,
+            // 帖子代码不折行：折过之后缩进全乱，横向滚动比看不懂强。
+            // README（文档模式）改成折行：手机窄屏上长行（指纹 / 哈希）不被裁掉。
+            softWrap = wrap,
             modifier = Modifier
-                .horizontalScroll(scroll)
+                .then(if (wrap) Modifier.fillMaxWidth() else Modifier.horizontalScroll(scroll))
                 // 代码区左右/下内边距 8dp：参考在窄屏（≤600px）下把 `pre` 的 `padding: 12px` 收到
                 // `padding: 8px`（`export_utils.dart:753-755` 的 media query），手机就是这条分支。
                 // 上边 2dp 不变 —— 紧挨着 28dp 的语言条，再留 8dp 会让条和代码之间空出一条。
@@ -1959,33 +1965,92 @@ private fun TableRow(
     onFloorRef: ((Int) -> Unit)? = null,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
+        val documentImages = LocalMarkdownDocumentImages.current
         cells.forEachIndexed { column, text ->
-            MarkdownEmotionText(
-                text = text,
-                style = style,
-                color = color,
-                linkColor = linkColor,
-                onFloorRef = onFloorRef,
-                textAlign = (alignments.getOrNull(column) ?: TableAlign.Start).toTextAlign(),
-                softWrap = false,
-                modifier = Modifier
-                    .width(widths[column])
-                    .then(
-                        if (header) {
-                            // 表头底色：surfaceVariant 60%（需求给的数值）。深浅主题下都只是
-                            // "比正文底再深一档"，不用另配一套表格色。
-                            Modifier.background(
-                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                            )
-                        } else {
-                            Modifier
-                        },
+            val align = (alignments.getOrNull(column) ?: TableAlign.Start).toTextAlign()
+            val cellModifier = Modifier
+                .width(widths[column])
+                .then(
+                    if (header) {
+                        // 表头底色：surfaceVariant 60%（需求给的数值）。深浅主题下都只是
+                        // "比正文底再深一档"，不用另配一套表格色。
+                        Modifier.background(
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                        )
+                    } else {
+                        Modifier
+                    },
+                )
+                .padding(
+                    horizontal = TableCellPadding,
+                    vertical = TableCellPaddingVertical,
+                )
+            if (documentImages && splitInlineImages(text).any { it is ParagraphPiece.Picture }) {
+                // README 的截图经常放在表格单元格里（`| <img ...> |`）：按图片渲染，
+                // 否则会原样显示成一串 `![](https://…)` 文字。
+                TableCellMarkdown(
+                    text = text,
+                    style = style,
+                    color = color,
+                    linkColor = linkColor,
+                    onFloorRef = onFloorRef,
+                    align = align,
+                    modifier = cellModifier,
+                )
+            } else {
+                MarkdownEmotionText(
+                    text = text,
+                    style = style,
+                    color = color,
+                    linkColor = linkColor,
+                    onFloorRef = onFloorRef,
+                    textAlign = align,
+                    softWrap = false,
+                    modifier = cellModifier,
+                )
+            }
+        }
+    }
+}
+
+/** README 表格里带图片的单元格：文字照常渲染，图片按文档图片铺在格子里。 */
+@Composable
+private fun TableCellMarkdown(
+    text: String,
+    style: TextStyle,
+    color: Color,
+    linkColor: Color,
+    onFloorRef: ((Int) -> Unit)?,
+    align: TextAlign,
+    modifier: Modifier = Modifier,
+) {
+    val pieces = remember(text) { splitInlineImages(text) }
+    Column(
+        modifier = modifier,
+        horizontalAlignment = when (align) {
+            TextAlign.Center -> Alignment.CenterHorizontally
+            TextAlign.End -> Alignment.End
+            else -> Alignment.Start
+        },
+    ) {
+        pieces.forEach { piece ->
+            when (piece) {
+                is ParagraphPiece.Plain -> if (piece.text.isNotBlank()) {
+                    MarkdownEmotionText(
+                        text = piece.text,
+                        style = style,
+                        color = color,
+                        linkColor = linkColor,
+                        onFloorRef = onFloorRef,
                     )
-                    .padding(
-                        horizontal = TableCellPadding,
-                        vertical = TableCellPaddingVertical,
-                    ),
-            )
+                }
+                is ParagraphPiece.Picture -> PostImage(
+                    url = piece.url,
+                    alt = piece.alt,
+                    modifier = Modifier.padding(vertical = 2.dp),
+                    documentImage = true,
+                )
+            }
         }
     }
 }
