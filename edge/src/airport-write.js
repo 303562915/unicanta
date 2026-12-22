@@ -199,9 +199,9 @@ const SUBSCRIPTION_SEEN_SQL = `
     (SELECT count(*) FROM airport_ratings WHERE entry_id = ? AND voter = ?) AS rated
 `;
 
-const CROWD_LOCAL_SQL = `SELECT id, status, target, group_id FROM crowd_airports WHERE id = ?`;
+const CROWD_LOCAL_SQL = `SELECT id, name, author_id, status, target, group_id FROM crowd_airports WHERE id = ?`;
 const CROWD_SNAPSHOT_SQL = `
-  SELECT id, status, target, "joined" AS joined_count, group_id
+  SELECT id, name, author_id, status, target, "joined" AS joined_count, group_id
     FROM crowd_airports_snapshot WHERE id = ?
 `;
 const CROWD_BY_NAME_SQL = `
@@ -214,13 +214,14 @@ const CROWD_HISTORICAL_SQL = `
    WHERE author_id = ? AND lower(name) = lower(?)
    ORDER BY created_at DESC LIMIT 1
 `;
-// `group_id` 恒为 NULL：合买群是 `conversations`，那一域还没搬到 D1（0016 头注释）。
+// 合买群在 D1 的 `conversations` 里（见下面 createCrowdGroup）；这里存 `group_id`。
 const CROWD_INSERT_SQL = `
   INSERT INTO crowd_airports (
     id, name, url, share, summary, author, author_id, target, status, period, total_price,
     details, group_id, created_at, updated_at
-  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, NULL, ?, ?)
+  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?, ?)
 `;
+const CROWD_SET_GROUP_SQL = `UPDATE crowd_airports SET group_id = ? WHERE id = ?`;
 const CROWD_UPDATE_SQL = `
   UPDATE crowd_airports
      SET url = ?, share = ?, summary = ?, author = ?, target = ?, period = ?,
@@ -818,6 +819,92 @@ async function readSubscription(env, identity, parsed) {
   return reply({ unlocked, subscribe_url: url }, 200);
 }
 
+// ---- 众筹合买群（D1 的 conversations）--------------------------------------------------------
+
+/** 领一个会话号，和 chat-group.js / chat-write.js 同一个 `chat_id_seq` 计数器。 */
+async function allocateChatId(env, column) {
+  const row = await env.DB.prepare(
+    `UPDATE chat_id_seq SET ${column} = ${column} + 1 WHERE singleton = 1 RETURNING ${column} - 1 AS id`,
+  ).first();
+  const id = Number(row?.id);
+  if (!Number.isSafeInteger(id) || id <= 0) throw new Error("chat_id_seq not initialised");
+  return id;
+}
+
+async function principalName(env, owner) {
+  if (!owner) return "";
+  try {
+    const row = await env.DB.prepare(
+      "SELECT display_name FROM identity_principal WHERE user_id = ?1 LIMIT 1",
+    ).bind(owner).first();
+    return String(row?.display_name ?? "");
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * 在 D1 里开一个合买群（`conversations.kind = 'group'`），发起人先入群。
+ *
+ * Supabase 时代 `crowd_airport_add` / `crowd_airport_pledge` 直接写 `conversations`；
+ * 聊天搬过来之后边缘这边原本写死「建不了群，group_id 恒为 null」，于是筹满 / 认筹之后
+ * 客户端拿不到群，或者拿到的旧群（导入的 101）里没有自己 → 进群后发不了消息。
+ * 失败返回 null，众筹本身照常成功。
+ */
+async function createCrowdGroup(env, title, author, at) {
+  try {
+    const id = await allocateChatId(env, "next_conversation");
+    const clean = String(title ?? "").trim().slice(0, 120) || "合买群";
+    const statements = [
+      env.DB.prepare(
+        `INSERT INTO conversations (id, kind, title, created_by, created_at, last_message_at, announcement, invite_code, intro, allow_image, avatar)
+         VALUES (?1, 'group', ?2, ?3, ?4, ?4, '', NULL, '', 0, '')`,
+      ).bind(id, clean, author || "", at),
+    ];
+    if (author) {
+      statements.push(env.DB.prepare(
+        `INSERT INTO conversation_members (conversation_id, member, member_name, joined_at, last_read_at, pinned_at, muted, nickname, folded, typing_at)
+         VALUES (?1, ?2, ?3, ?4, ?4, NULL, 0, '', 0, NULL) ON CONFLICT(conversation_id, member) DO NOTHING`,
+      ).bind(id, author, await principalName(env, author), at));
+    }
+    await env.DB.batch(statements);
+    return id;
+  } catch {
+    return null;
+  }
+}
+
+/** 把人加进合买群；已经在群里就什么都不做。 */
+async function addCrowdMember(env, groupId, member, at) {
+  const id = Number(groupId);
+  if (!Number.isSafeInteger(id) || id <= 0 || !member) return;
+  try {
+    await env.DB.prepare(
+      `INSERT INTO conversation_members (conversation_id, member, member_name, joined_at, last_read_at, pinned_at, muted, nickname, folded, typing_at)
+       VALUES (?1, ?2, ?3, ?4, ?4, NULL, 0, '', 0, NULL) ON CONFLICT(conversation_id, member) DO NOTHING`,
+    ).bind(id, member, await principalName(env, member), at).run();
+  } catch {
+    // 群成员写不进去不影响认筹本身；下次再点认筹还会补。
+  }
+}
+
+/** 只有投影里有的老团：把这一行认领进 `crowd_airports`（group_id 先留空，随后写入）。 */
+async function claimCrowdRow(env, id, at) {
+  try {
+    await env.DB.prepare(
+      `INSERT OR IGNORE INTO crowd_airports (
+         id, name, url, share, summary, author, author_id, target, status, period, total_price,
+         details, group_id, created_at, updated_at
+       )
+       SELECT id, name, url, share, summary, author, author_id, target, status, period, total_price,
+              details, NULL, created_at, ?
+         FROM crowd_airports_snapshot WHERE id = ?`,
+    ).bind(at, id).run();
+  } catch {
+    // 认领失败就只在内存里把群号回给这次认筹的人。
+  }
+}
+
 /** 发起一团众筹：`{id, group_id}` / `null`（名字空）。同一发起人 + 同名是改，不是又挂一团。 */
 async function addCrowd(env, identity, parsed, now) {
   if (parsed.name === "") return literalReply("null");
@@ -830,7 +917,19 @@ async function addCrowd(env, identity, parsed, now) {
       parsed.url, parsed.share, parsed.summary, parsed.author, parsed.target, parsed.period,
       parsed.total, parsed.details, stamp, id,
     ).run();
-    return reply({ id: Number(id), group_id: existing.group_id === null ? null : Number(existing.group_id) });
+    let groupId = existing.group_id === null || existing.group_id === undefined ? null : Number(existing.group_id);
+    if (groupId === null) {
+      // 老团（D1 时代之前 / 还没建群）：改的时候顺手把群补上，发起人进去。
+      groupId = await createCrowdGroup(env, parsed.name, identity.userId, stamp);
+      if (groupId !== null) {
+        try {
+          await env.DB.prepare(CROWD_SET_GROUP_SQL).bind(String(groupId), id).run();
+        } catch {
+          // 群已经建好、发起人也在里面；group_id 没写回的话下次认筹还会再建，不致命。
+        }
+      }
+    }
+    return reply({ id: Number(id), group_id: groupId });
   }
 
   // 投影里同名的老团：同 `addEntry`，认领它的 id，读侧由并集视图盖住投影那条。
@@ -840,13 +939,25 @@ async function addCrowd(env, identity, parsed, now) {
     try {
       const result = await env.DB.prepare(CROWD_INSERT_SQL).bind(
         id, parsed.name, parsed.url, parsed.share, parsed.summary, parsed.author, identity.userId,
-        parsed.target, parsed.period, parsed.total, parsed.details,
+        parsed.target, parsed.period, parsed.total, parsed.details, null,
         normalizeUtc(historical.created_at, stamp), stamp,
       ).run();
       if (Number(result?.meta?.changes ?? 0) === 1) {
-        const groupId = historical.group_id === null || historical.group_id === undefined
+        let groupId = historical.group_id === null || historical.group_id === undefined
           ? null
           : Number(historical.group_id);
+        if (groupId === null) {
+          groupId = await createCrowdGroup(env, parsed.name, identity.userId, stamp);
+          if (groupId !== null) {
+            try {
+              await env.DB.prepare(CROWD_SET_GROUP_SQL).bind(String(groupId), id).run();
+            } catch {
+              // 同上。
+            }
+          }
+        } else {
+          await addCrowdMember(env, groupId, identity.userId, stamp);
+        }
         return reply({ id: Number(id), group_id: groupId });
       }
     } catch {
@@ -859,10 +970,20 @@ async function addCrowd(env, identity, parsed, now) {
     try {
       const result = await env.DB.prepare(CROWD_INSERT_SQL).bind(
         id, parsed.name, parsed.url, parsed.share, parsed.summary, parsed.author, identity.userId,
-        parsed.target, parsed.period, parsed.total, parsed.details, stamp, stamp,
+        parsed.target, parsed.period, parsed.total, parsed.details, null, stamp, stamp,
       ).run();
-      // 本机建不了合买群（`conversations` 不在 D1），`group_id` 恒为 null。
-      if (Number(result?.meta?.changes ?? 0) === 1) return reply({ id: Number(id), group_id: null });
+      if (Number(result?.meta?.changes ?? 0) === 1) {
+        // 发起时就建群、发起人先在里面（与 Supabase 原文 20261130200000 一致）。
+        const groupId = await createCrowdGroup(env, parsed.name, identity.userId, stamp);
+        if (groupId !== null) {
+          try {
+            await env.DB.prepare(CROWD_SET_GROUP_SQL).bind(String(groupId), id).run();
+          } catch {
+            // 同上。
+          }
+        }
+        return reply({ id: Number(id), group_id: groupId });
+      }
     } catch {
       // id 撞了就重试。
     }
@@ -873,6 +994,7 @@ async function addCrowd(env, identity, parsed, now) {
 /**
  * 认筹一团：`{joined, target, status, pledged, group_id}` / `null`（不存在或已关闭）。
  * 同一个身份重复点是**一次**（主键挡着）；凑够人数就把这一团标成 funded。
+ * 认筹成功立刻进合买群（没有群就现建），和 Supabase 原文一致。
  */
 async function addPledge(env, identity, parsed, now) {
   const local = await baselineFirst(env, CROWD_LOCAL_SQL, [parsed.id]);
@@ -905,13 +1027,39 @@ async function addPledge(env, identity, parsed, now) {
     }
   }
 
-  const groupId = local?.group_id ?? base?.group_id ?? null;
+  let groupId = local?.group_id ?? base?.group_id ?? null;
+  if (groupId === null || groupId === undefined) {
+    // 只有投影里有的老团先认领进 crowd_airports，否则群号没地方记，每认筹一次都会再建一个群。
+    if (!local) await claimCrowdRow(env, parsed.id, stamp);
+    const title = String(local?.name ?? base?.name ?? "合买群");
+    const author = String(local?.author_id ?? base?.author_id ?? "");
+    groupId = await createCrowdGroup(env, title, author, stamp);
+    if (groupId !== null) {
+      try {
+        await env.DB.prepare(CROWD_SET_GROUP_SQL).bind(String(groupId), parsed.id).run();
+      } catch {
+        // 同上：群与成员都写好了，只差 crowd_airports.group_id 这一笔。
+      }
+    }
+  }
+  if (groupId !== null && groupId !== undefined) {
+    // 导入的老群（如 101）里只有旧成员：认筹的人现在补进去，否则进群发不了消息。
+    await addCrowdMember(env, groupId, identity.userId, stamp);
+    if (local && (local.group_id === null || local.group_id === undefined)) {
+      try {
+        await env.DB.prepare(CROWD_SET_GROUP_SQL).bind(String(groupId), parsed.id).run();
+      } catch {
+        // 同上。
+      }
+    }
+  }
+
   return reply({
     joined,
     target,
     status,
     pledged: true,
-    group_id: groupId === null ? null : Number(groupId),
+    group_id: groupId === null || groupId === undefined ? null : Number(groupId),
   }, 200);
 }
 

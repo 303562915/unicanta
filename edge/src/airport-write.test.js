@@ -36,6 +36,10 @@ class FakeD1 {
     this.crowds = new Map();
     this.crowdsSnapshot = new Map();
     this.pledges = new Map();
+    this.conversations = new Map();
+    this.conversationMembers = new Map();
+    this.chatSeq = { next_conversation: 1 };
+    this.principals = new Map();
     this.comments = new Map();
     this.audits = new Map();
     this.shadows = new Map();
@@ -93,6 +97,50 @@ class FakeD1 {
       const count = previous && Number(previous.window_start) === Number(windowStart) ? previous.count + 1 : 1;
       this.throttle.set(id, { window_start: Number(windowStart), count });
       return { rows: [{ count }], changes: 1 };
+    }
+    // ---- 聊天：众筹合买群（conversations / conversation_members / chat_id_seq）----
+    if (sql.includes("UPDATE chat_id_seq")) {
+      const id = this.chatSeq.next_conversation;
+      this.chatSeq.next_conversation += 1;
+      return { rows: [{ id }], changes: 1 };
+    }
+    if (sql.includes("INSERT INTO conversations")) {
+      const [id, title, createdBy, at] = args;
+      if (this.conversations.has(String(id))) return { rows: [], changes: 0 };
+      this.conversations.set(String(id), {
+        id: String(id), kind: "group", title, created_by: createdBy, created_at: at, last_message_at: at,
+      });
+      return { rows: [], changes: 1 };
+    }
+    if (sql.includes("INSERT INTO conversation_members")) {
+      const [conversationId, member, memberName, at] = args;
+      const key = `${conversationId}\u0000${member}`;
+      const existing = this.conversationMembers.has(key);
+      if (!existing) {
+        this.conversationMembers.set(key, {
+          conversation_id: String(conversationId), member, member_name: memberName, joined_at: at,
+        });
+      }
+      return { rows: [], changes: existing ? 0 : 1 };
+    }
+    if (sql.includes("SELECT display_name FROM identity_principal")) {
+      const name = this.principals.get(String(args[0])) ?? "";
+      return { rows: name ? [{ display_name: name }] : [], changes: 0 };
+    }
+    if (sql.includes("INSERT OR IGNORE INTO crowd_airports")) {
+      const [, id] = args;
+      const snapshot = this.crowdsSnapshot.get(String(id));
+      if (snapshot && !this.crowds.has(String(id))) {
+        this.crowds.set(String(id), {
+          id: String(id), name: snapshot.name, url: snapshot.url ?? "", share: snapshot.share ?? "",
+          summary: snapshot.summary ?? "", author: snapshot.author ?? "", author_id: snapshot.author_id,
+          target: Number(snapshot.target), status: snapshot.status, period: snapshot.period ?? "",
+          total_price: snapshot.total_price ?? null, details: snapshot.details ?? "",
+          group_id: null, created_at: snapshot.created_at, updated_at: snapshot.updated_at ?? snapshot.created_at,
+        });
+        return { rows: [], changes: 1 };
+      }
+      return { rows: [], changes: 0 };
     }
 
     // ---- 机场条目：投影（历史）----
@@ -218,13 +266,21 @@ class FakeD1 {
     // ---- 众筹 ----
     if (sql.includes("INSERT INTO crowd_airports")) {
       const [id, name, url, share, summary, author, authorId, target, period, totalPrice, details,
-        createdAt, updatedAt] = args;
+        groupId, createdAt, updatedAt] = args;
       if (this.crowds.has(String(id))) return { rows: [], changes: 0 };
       this.crowds.set(String(id), {
         id: String(id), name, url, share, summary, author, author_id: authorId,
         target: Number(target), status: "open", period, total_price: totalPrice, details,
-        group_id: null, created_at: createdAt, updated_at: updatedAt,
+        group_id: groupId === null || groupId === undefined ? null : String(groupId),
+        created_at: createdAt, updated_at: updatedAt,
       });
+      return { rows: [], changes: 1 };
+    }
+    if (sql.includes("UPDATE crowd_airports") && sql.includes("SET group_id")) {
+      const [groupId, id] = args;
+      const row = this.crowds.get(String(id));
+      if (!row) return { rows: [], changes: 0 };
+      row.group_id = groupId === null || groupId === undefined ? null : String(groupId);
       return { rows: [], changes: 1 };
     }
     if (sql.includes("UPDATE crowd_airports") && sql.includes("status = 'funded'")) {
@@ -253,7 +309,12 @@ class FakeD1 {
       }
       const row = this.crowds.get(String(args[0]));
       return {
-        rows: row ? [{ id: row.id, status: row.status, target: row.target, group_id: row.group_id }] : [],
+        rows: row
+          ? [{
+            id: row.id, name: row.name, author_id: row.author_id, status: row.status,
+            target: row.target, group_id: row.group_id,
+          }]
+          : [],
         changes: 0,
       };
     }
@@ -822,12 +883,14 @@ describe("starting a crowd buy", () => {
     expect(response.status).toBe(200);
     const answer = await response.json();
     expect(answer.id).toBeGreaterThan(0);
-    // 本机建不了合买群（conversations 不在 D1），所以群号是 null。
-    expect(answer.group_id).toBeNull();
+    // 发起时就建好合买群（D1 conversations），发起人先在里面。
+    expect(answer.group_id).toBe(1);
     expect(db.crowds.get(String(answer.id))).toMatchObject({
       name: "合买团", share: "18 元 / 人 / 季", target: 4, period: "quarter",
-      total_price: 72.5, details: "15 号开团", status: "open", author_id: USER_ID, group_id: null,
+      total_price: 72.5, details: "15 号开团", status: "open", author_id: USER_ID, group_id: "1",
     });
+    expect(db.conversations.get("1")).toMatchObject({ kind: "group", title: "合买团", created_by: USER_ID });
+    expect(db.conversationMembers.has(`1\u0000${USER_ID}`)).toBe(true);
   });
 
   it("clamps the target into 1..999 and drops an unknown period", async () => {
@@ -894,15 +957,16 @@ describe("pledging to a crowd buy", () => {
     const id = (await (await call(db, CROWDS, { body: { p_name: "两人成团", p_target: 2 } })).json()).id;
 
     const first = await (await call(db, PLEDGES, { body: { p_id: id } })).json();
-    expect(first).toEqual({ joined: 1, target: 2, status: "open", pledged: true, group_id: null });
+    expect(first).toEqual({ joined: 1, target: 2, status: "open", pledged: true, group_id: 1 });
 
     // 同一个人再点一次：还是一票。
     const again = await (await call(db, PLEDGES, { body: { p_id: id } })).json();
     expect(again.joined).toBe(1);
 
     const second = await (await call(db, PLEDGES, { token: OTHER_TOKEN, body: { p_id: id } })).json();
-    expect(second).toEqual({ joined: 2, target: 2, status: "funded", pledged: true, group_id: null });
+    expect(second).toEqual({ joined: 2, target: 2, status: "funded", pledged: true, group_id: 1 });
     expect(db.crowds.get(String(id)).status).toBe("funded");
+    expect(db.conversationMembers.has(`1\u0000${OTHER_ID}`)).toBe(true);
   });
 
   it("deducts imported baseline pledges so legacy pledges are not counted twice (0044)", async () => {
@@ -914,12 +978,12 @@ describe("pledging to a crowd buy", () => {
 
     // 老用户旧认筹已在快照 joined=8 里：重复点不新增、也不能把它推成 funded。
     const again = await (await call(db, PLEDGES, { body: { p_id: 7 } })).json();
-    expect(again).toEqual({ joined: 8, target: 9, status: "open", pledged: true, group_id: null });
+    expect(again).toEqual({ joined: 8, target: 9, status: "open", pledged: true, group_id: 1 });
     expect(db.pledges.get(`7\u0000${USER_ID}`).baseline_present).toBe(1);
 
     // 新身份认筹才是真正的第 9 人。
     const fresh = await (await call(db, PLEDGES, { token: OTHER_TOKEN, body: { p_id: 7 } })).json();
-    expect(fresh).toEqual({ joined: 9, target: 9, status: "funded", pledged: true, group_id: null });
+    expect(fresh).toEqual({ joined: 9, target: 9, status: "funded", pledged: true, group_id: 1 });
   });
 
   it("adds the projection baseline for a crowd that came from Supabase", async () => {
