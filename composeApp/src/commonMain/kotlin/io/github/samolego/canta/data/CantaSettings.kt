@@ -659,7 +659,13 @@ class CantaSettings(storage: AppBlobStorage) {
         }
     }
     suspend fun setUpdateChannel(channel: String) = update {
-        it.copy(updateChannel = if (channel == "dev") "dev" else "stable")
+        val dev = channel == "dev"
+        it.copy(
+            updateChannel = if (dev) "dev" else "stable",
+            // 切换通道就把「自动下载更新」自动拨到该通道的默认值：稳定版开、开发版关。
+            autoInstallUpdates = !dev,
+            autoInstallUpdatesChosen = true,
+        )
     }
 
     /**
