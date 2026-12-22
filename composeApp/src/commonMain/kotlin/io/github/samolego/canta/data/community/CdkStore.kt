@@ -28,6 +28,11 @@ private const val CDK_EDGE_TIMEOUT_MS = 10_000L
 /** 后端没在回包里写 `reward` 时的一天签到分（`private.point_checkin_reward()` 目前 10）。 */
 private const val CDK_CHECK_IN_REWARD = 10
 
+/** 机场入口的解锁门槛：累计签到 30 分（每天 10 分，也就是 3 天）。 */
+const val AIRPORT_UNLOCK_CHECKIN_POINTS: Long = 30L
+/** 连续签到天数同样能解锁（老后端没带 `checkin_points` 时按这个兜底）。 */
+const val AIRPORT_UNLOCK_STREAK_DAYS: Int = 3
+
 /**
  * 边缘那八条路由（全部 `POST`、body 与 Supabase 函数同一份 `p_*` 键）。
  *
@@ -116,7 +121,13 @@ data class CdkAccount(
     val checkedInToday: Boolean,
     val streak: Int,
     val todayPoints: Int,
+    /** 只算签到进账的累计分（`points_ledger.reason = 'check_in'`）；机场入口按它解锁。 */
+    val checkinPoints: Long = 0L,
 )
+
+/** 机场入口解锁：累计签到 30 分，或连签满 3 天（老后端没有 `checkin_points` 时的兜底）。 */
+fun CdkAccount.airportUnlocked(): Boolean =
+    checkinPoints >= AIRPORT_UNLOCK_CHECKIN_POINTS || streak >= AIRPORT_UNLOCK_STREAK_DAYS
 
 /**
  * 一次签到的结果。
@@ -131,6 +142,8 @@ data class CdkCheckIn(
     /** 一天多少分；按钮上的「+N」用它。 */
     val reward: Int,
     val streak: Int,
+    /** 累计签到分（含本次）；老后端没这个键时是 0，由页面用 wallet + awarded 兜底。 */
+    val checkinPoints: Long = 0L,
 )
 
 /**
@@ -218,6 +231,7 @@ class CdkStore(private val rpc: CommunityRpc) {
                 checkedInToday = o["checked_in_today"]?.jsonPrimitive?.booleanOrNull == true,
                 streak = o["streak"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
                 todayPoints = o["today_points"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
+                checkinPoints = o["checkin_points"]?.jsonPrimitive?.longOrNull ?: 0L,
             )
         }
     }
@@ -242,6 +256,7 @@ class CdkStore(private val rpc: CommunityRpc) {
                 already = o["already"]?.jsonPrimitive?.booleanOrNull == true,
                 reward = o["reward"]?.jsonPrimitive?.longOrNull?.toInt() ?: CDK_CHECK_IN_REWARD,
                 streak = o["streak"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
+                checkinPoints = o["checkin_points"]?.jsonPrimitive?.longOrNull ?: 0L,
             )
         }
     }

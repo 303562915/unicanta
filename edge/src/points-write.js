@@ -127,6 +127,11 @@ const WALLET_SQL = `
 `;
 const BALANCE_SQL = `SELECT coalesce(sum(delta), 0) AS balance FROM points_ledger WHERE user_id = ?`;
 const CHECKIN_TODAY_SQL = `SELECT points FROM points_checkins WHERE user_id = ? AND day = ?`;
+// 累计签到分（不看卖东西赚的）：机场入口按这个数解锁（30 分 = 连续/累计签到 3 天）。
+const CHECKIN_TOTAL_SQL = `
+  SELECT coalesce(sum(delta), 0) AS checkin_points
+    FROM points_ledger WHERE user_id = ? AND reason = 'check_in'
+`;
 const CHECKIN_DAYS_SQL = `
   SELECT day FROM points_checkins WHERE user_id = ? AND day <= ?
    ORDER BY day DESC LIMIT ${STREAK_LOOKBACK}
@@ -573,11 +578,13 @@ async function accountView(env, userId, now) {
       checked_in_today: false,
       streak: 0,
       today_points: 0,
+      checkin_points: 0,
     };
   }
 
   const wallet = (await baselineFirst(env, WALLET_SQL, [userId])) ?? {};
   const today = await baselineFirst(env, CHECKIN_TODAY_SQL, [userId, day]);
+  const checkinTotal = (await baselineFirst(env, CHECKIN_TOTAL_SQL, [userId])) ?? {};
 
   // 连签：从今天往回数，日期连续就算一天；断一天就停（原函数的 row_number 窗口是同一个意思）。
   let streak = 0;
@@ -603,6 +610,7 @@ async function accountView(env, userId, now) {
     checked_in_today: Boolean(today),
     streak,
     today_points: Number(today?.points ?? 0),
+    checkin_points: Number(checkinTotal.checkin_points ?? 0),
   };
 }
 
@@ -658,6 +666,7 @@ async function checkIn(env, identity, now) {
     spent: view.spent,
     streak: view.streak,
     today_points: awarded ? CHECKIN_REWARD : view.today_points,
+    checkin_points: view.checkin_points,
   }, 200);
 }
 

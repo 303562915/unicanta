@@ -71,8 +71,8 @@ class FakeD1 {
   }
 
   /** 测试夹具：直接记一笔分，模拟签到 / 卖出 / 管理员发放。 */
-  grant(userId, delta) {
-    this.pushLedger({ user_id: userId, delta, reason: "fixture", ref: "", created_at: utcMicros(Date.now()) });
+  grant(userId, delta, reason = "fixture") {
+    this.pushLedger({ user_id: userId, delta, reason, ref: "", created_at: utcMicros(Date.now()) });
   }
 
   /** 测试夹具：挂一件商品并塞码。 */
@@ -157,6 +157,11 @@ class FakeD1 {
         }],
         changes: 0,
       };
+    }
+    if (sql.includes("AS checkin_points")) {
+      const userId = args[0];
+      const rows = this.ledger.filter((row) => row.user_id === userId && row.reason === "check_in");
+      return { rows: [{ checkin_points: rows.reduce((sum, row) => sum + Number(row.delta), 0) }], changes: 0 };
     }
     if (sql.includes("AS balance FROM points_ledger")) {
       return { rows: [{ balance: this.balanceOf(args[0]) }], changes: 0 };
@@ -478,6 +483,17 @@ describe("points-account", () => {
     expect(result.json.balance).toBe(180);
     expect(result.json.earned).toBe(300);
     expect(result.json.spent).toBe(120);
+    expect(result.json.checkin_points).toBe(0);
+  });
+
+  it("签到累计分只算 check_in 账本，不算卖东西/别的进账", async () => {
+    const db = new FakeD1();
+    db.grant(USER_ID, 30, "check_in");
+    db.grant(USER_ID, 100, "sold");
+    const result = await send(db, "/api/v1/points-account", { body: { p_owner: "", p_token: TOKEN } });
+    expect(result.status).toBe(200);
+    expect(result.json.checkin_points).toBe(30);
+    expect(result.json.earned).toBe(130);
   });
 
   it("连签从今天往回数，断一天就停", async () => {

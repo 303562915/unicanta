@@ -949,6 +949,8 @@
     <string name="mine_plans">我的方案</string>
     <string name="mine_favorites">收藏</string>
     <string name="mine_store">商城</string>
+    <string name="mine_airport_pending">待添加</string>
+    <string name="mine_airport_locked">商城簽到滿 30 積分解鎖（每天 10 分）</string>
     <string name="mine_titles">稱號</string>
     <string name="mine_settings">設定</string>
     <string name="mine_about">關於</string>
@@ -1404,6 +1406,12 @@
     <string name="store_tab_offers">商城商品</string>
     <string name="store_tab_redeemed">我的兌換</string>
     <string name="store_tab_mine">我發佈的</string>
+    <string name="store_tab_me">我的</string>
+    <string name="store_me_bought">我買的</string>
+    <string name="store_me_bought_hint">我兌換的訂單與我的碼</string>
+    <string name="store_me_sold">我賣的</string>
+    <string name="store_me_sold_hint">我發佈的商品與碼池</string>
+    <string name="store_me_back">← 返回我的</string>
     <string name="store_offer_offline">社群後端沒連上，發佈沒發出去。</string>
     <string name="store_listed">已上架</string>
     <string name="store_offer_failed">沒發出去：檢查網路後再試</string>

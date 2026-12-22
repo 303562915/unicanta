@@ -90,9 +90,13 @@ import io.github.samolego.canta.generated.resources.store_rules
 import io.github.samolego.canta.generated.resources.store_rules_seller
 import io.github.samolego.canta.generated.resources.store_section_mine
 import io.github.samolego.canta.generated.resources.store_section_orders
-import io.github.samolego.canta.generated.resources.store_tab_mine
 import io.github.samolego.canta.generated.resources.store_tab_offers
-import io.github.samolego.canta.generated.resources.store_tab_redeemed
+import io.github.samolego.canta.generated.resources.store_tab_me
+import io.github.samolego.canta.generated.resources.store_me_bought
+import io.github.samolego.canta.generated.resources.store_me_bought_hint
+import io.github.samolego.canta.generated.resources.store_me_sold
+import io.github.samolego.canta.generated.resources.store_me_sold_hint
+import io.github.samolego.canta.generated.resources.store_me_back
 import io.github.samolego.canta.generated.resources.store_title
 import io.github.samolego.canta.generated.resources.cdk_checkin_button
 import io.github.samolego.canta.generated.resources.store_composer_note
@@ -231,9 +235,11 @@ internal fun StoreScreen(
     var offerComposer by remember { mutableStateOf(false) }
     var offerBusy by remember { mutableStateOf(false) }
     var offerError by remember { mutableStateOf<String?>(null) }
-    // 0 商城商品、1 我的兑换、2 我发布的。默认停在商城商品：进商城第一件事是看能换什么。
+    // 0 商城商品、1 我的（钱包/签到 + 我买的/我卖的入口）。默认停在商城商品：进商城第一件事是看能换什么。
     var tab by remember { mutableIntStateOf(0) }
-    // 三个 tab 共用一条列表状态，所以切过去要回顶部，否则落点还是上一份货架的滚动位置。
+    // 我的 tab 内：0 入口首页、1 我买的、2 我卖的。
+    var minePane by remember { mutableIntStateOf(0) }
+    // 共用一条列表状态，所以切过去要回顶部，否则落点还是上一份货架的滚动位置。
     // **首次组合不算切换**：`rememberLazyListState` 是 saveable 的，从别的页退回来时本来就该落在
     // 上次那一格（见 `ScrollToTop`），无条件回顶部等于把恢复出来的位置又抹掉一次。
     var shownTab by remember { mutableIntStateOf(tab) }
@@ -242,6 +248,13 @@ internal fun StoreScreen(
         shownTab = tab
         listState.scrollToItem(0)
         // 切过去回顶部后，底栏该露出来，别停在上一 tab 藏起来的状态。
+        dock.show()
+    }
+    var shownMinePane by remember { mutableIntStateOf(minePane) }
+    LaunchedEffect(minePane) {
+        if (minePane == shownMinePane) return@LaunchedEffect
+        shownMinePane = minePane
+        listState.scrollToItem(0)
         dock.show()
     }
     // 货架按「谁挂的」分出一份自己挂的（卖家视角，只在「我发布的」那一栏画）：在 LazyColumn 里
@@ -369,26 +382,27 @@ internal fun StoreScreen(
                 state = listState,
                 contentPadding = PaddingValues(bottom = 96.dp),
             ) {
-                // 钱包在三个 tab 里都是第一块，写一份就够：它读的是同一份状态（余额、今天领没领）。
-                item(key = "wallet") {
-                    WalletCard(
-                        wallet = wallet,
-                        reading = walletReading,
-                        error = walletError,
-                        busy = busyKey == "checkin",
-                        onCheckIn = checkIn,
-                        onRetry = { walletKey++ },
-                        inset = 16.dp,
-                    )
+                // 钱包/签到只在最后的「我的」页里：签到入口跟着「我的」走，商城商品页只逛货架。
+                if (tab == 1) {
+                    item(key = "wallet") {
+                        WalletCard(
+                            wallet = wallet,
+                            reading = walletReading,
+                            error = walletError,
+                            busy = busyKey == "checkin",
+                            onCheckIn = checkIn,
+                            onRetry = { walletKey++ },
+                            inset = 16.dp,
+                        )
+                    }
                 }
 
-                // 0 = 商城商品、1 = 我的兑换、2 = 我发布的。三份内容互斥，各写一组 item。
-                when (tab) {
-                    0 -> {
+                // 0 = 商城商品；1 = 我的（首页入口 / 我买的 / 我卖的）。
+                when {
+                    tab == 0 -> {
                         // 货架只画一次：下面 `CdkCenterSection(pane = SHOP)` 那一块画的就是这一批商品
-                        // （价格、库存、卖家、兑换键全在 `CdkOfferCard` 上）。以前这里还多画了一栏
-                        // 「商城商品」的 `OfferCard` 列表，同一页两遍同一份数据；那时顶部是 402 空的，
-                        // 所以收不到后面那栏时看不出来。余额 / 连签 / 签到都在上面的 `WalletCard` 里。
+                        // （价格、库存、卖家、兑换键全在 `CdkOfferCard` 上）。余额 / 连签 / 签到在
+                        // 「我的」页的 WalletCard 里。
 
                         item(key = "cdk") {
                             // 货架侧：池子里有什么可以换（可兑换的码）。
@@ -399,7 +413,7 @@ internal fun StoreScreen(
                                 authorId = who,
                                 setupGate = setupGate,
                                 pane = CdkPane.SHOP,
-                                // 顶上的 WalletCard 已经有一份钱包：这一块共用它，不再自己读一遍余额。
+                                // 钱包由宿主共用（同一份），这一块不再自己读一遍余额。
                                 wallet = wallet,
                                 onWalletChanged = { walletKey++ },
                             )
@@ -414,7 +428,34 @@ internal fun StoreScreen(
                         }
                     }
 
-                    1 -> {
+                    minePane == 0 -> {
+                        item(key = "me-bought") {
+                            EntryRow(
+                                title = stringResource(Res.string.store_me_bought),
+                                hint = stringResource(Res.string.store_me_bought_hint),
+                                inset = 16.dp,
+                                onClick = { minePane = 1 },
+                            )
+                        }
+                        item(key = "me-sold") {
+                            EntryRow(
+                                title = stringResource(Res.string.store_me_sold),
+                                hint = stringResource(Res.string.store_me_sold_hint),
+                                inset = 16.dp,
+                                onClick = { minePane = 2 },
+                            )
+                        }
+                    }
+
+                    minePane == 1 -> {
+                        item(key = "me-back") {
+                            TextButton(
+                                onClick = { minePane = 0 },
+                                modifier = Modifier.padding(start = 8.dp, top = 4.dp),
+                            ) {
+                                Text(stringResource(Res.string.store_me_back))
+                            }
+                        }
                         item(key = "orders-head") {
                             StoreSectionHeader(label = stringResource(Res.string.store_section_orders), count = orders.size)
                         }
@@ -452,7 +493,7 @@ internal fun StoreScreen(
                                 authorId = who,
                                 setupGate = setupGate,
                                 pane = CdkPane.REDEEMED,
-                                // 三个 tab 用的是同一个 item key，钱包也必须是同一份，否则切 tab 会换个数。
+                                // 钱包是同一份，否则切页会换个数。
                                 wallet = wallet,
                                 onWalletChanged = { walletKey++ },
                             )
@@ -460,6 +501,14 @@ internal fun StoreScreen(
                     }
 
                     else -> {
+                        item(key = "me-back") {
+                            TextButton(
+                                onClick = { minePane = 0 },
+                                modifier = Modifier.padding(start = 8.dp, top = 4.dp),
+                            ) {
+                                Text(stringResource(Res.string.store_me_back))
+                            }
+                        }
                         item(key = "store-new") {
                             EntryRow(
                                 title = stringResource(Res.string.store_publish_title),
@@ -528,10 +577,18 @@ internal fun StoreScreen(
                 FloatingPillBar(
                     items = listOf(
                         BottomBarItem("shop", FlGlyphs.dashboard, stringResource(Res.string.store_tab_offers), tab == 0),
-                        BottomBarItem("redeemed", FlGlyphs.key, stringResource(Res.string.store_tab_redeemed), tab == 1),
-                        BottomBarItem("mine", FlGlyphs.upload, stringResource(Res.string.store_tab_mine), tab == 2),
+                        BottomBarItem("me", FlGlyphs.profiles, stringResource(Res.string.store_tab_me), tab == 1),
                     ),
-                    onSelect = { key -> tab = when (key) { "redeemed" -> 1; "mine" -> 2; else -> 0 } },
+                    onSelect = { key ->
+                        if (key == "me") {
+                            if (tab != 1) {
+                                tab = 1
+                                minePane = 0
+                            }
+                        } else {
+                            tab = 0
+                        }
+                    },
                     // 双击当前这一格 → 回顶部（与主底栏同一套手势）。
                     onReselect = { scope.launch { listState.scrollToItem(0) } },
                 )
@@ -701,15 +758,23 @@ private fun WalletCard(
  * 两个数字打架，恰恰就发生在这种「签完再另外读一遍」的间隙里。`earned` / `spent` 只在没读过钱包
  * 时未知，那时卡片不画「收到/花掉」那半句，不编一个 0 出来。
  */
-private fun mergeCheckIn(wallet: CdkAccount?, claim: CdkCheckIn): CdkAccount = CdkAccount(
-    balance = claim.balance,
-    earned = wallet?.earned ?: 0L,
-    spent = wallet?.spent ?: 0L,
-    reward = claim.reward.takeIf { it > 0 } ?: wallet?.reward ?: 10,
-    checkedInToday = true,
-    streak = claim.streak.takeIf { it > 0 } ?: wallet?.streak ?: 0,
-    todayPoints = claim.awarded.takeIf { it > 0 } ?: wallet?.todayPoints ?: 0,
-)
+private fun mergeCheckIn(wallet: CdkAccount?, claim: CdkCheckIn): CdkAccount {
+    val checkinPoints = when {
+        claim.checkinPoints > 0L -> claim.checkinPoints
+        claim.awarded > 0 -> (wallet?.checkinPoints ?: 0L) + claim.awarded
+        else -> wallet?.checkinPoints ?: 0L
+    }
+    return CdkAccount(
+        balance = claim.balance,
+        earned = wallet?.earned ?: 0L,
+        spent = wallet?.spent ?: 0L,
+        reward = claim.reward.takeIf { it > 0 } ?: wallet?.reward ?: 10,
+        checkedInToday = true,
+        streak = claim.streak.takeIf { it > 0 } ?: wallet?.streak ?: 0,
+        todayPoints = claim.awarded.takeIf { it > 0 } ?: wallet?.todayPoints ?: 0,
+        checkinPoints = checkinPoints,
+    )
+}
 
 /** 一行能点的入口：加号、标题、一句说明。 */
 @Composable
