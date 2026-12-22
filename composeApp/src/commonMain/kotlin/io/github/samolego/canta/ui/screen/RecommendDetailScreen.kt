@@ -581,7 +581,7 @@ fun RecommendDetailScreen(
                         // 没有这一条"并不等于"这一条被下掉了"——先看那一趟是不是失败过，是就说网络/
                         // 代理，别让人以为条目被删了，更别让人以为是自己看错了。
                         if (hit == null && (repo.lastFailureWasNetwork || repo.lastError != null)) {
-                            loadError = repo.lastError ?: txtRecError
+                            loadError = repo.lastError ?: txtErrRec
                         }
                         hit
                     }
