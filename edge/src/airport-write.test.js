@@ -889,7 +889,8 @@ describe("starting a crowd buy", () => {
       name: "合买团", share: "18 元 / 人 / 季", target: 4, period: "quarter",
       total_price: 72.5, details: "15 号开团", status: "open", author_id: USER_ID, group_id: "1",
     });
-    expect(db.conversations.get("1")).toMatchObject({ kind: "group", title: "合买团", created_by: USER_ID });
+    expect(db.conversations.get("1")).toMatchObject({ kind: "group", created_by: USER_ID });
+    expect(db.conversations.get("1").title).toMatch(/^合买团 \d{4}-\d{2}-\d{2}$/);
     expect(db.conversationMembers.has(`1\u0000${USER_ID}`)).toBe(true);
   });
 
@@ -1121,3 +1122,4 @@ describe("commenting on an airport", () => {
     expect(db.comments.size).toBe(20);
   });
 });
+

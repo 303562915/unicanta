@@ -199,13 +199,13 @@ const SUBSCRIPTION_SEEN_SQL = `
     (SELECT count(*) FROM airport_ratings WHERE entry_id = ? AND voter = ?) AS rated
 `;
 
-const CROWD_LOCAL_SQL = `SELECT id, name, author_id, status, target, group_id FROM crowd_airports WHERE id = ?`;
+const CROWD_LOCAL_SQL = `SELECT id, name, author_id, status, target, group_id, created_at FROM crowd_airports WHERE id = ?`;
 const CROWD_SNAPSHOT_SQL = `
-  SELECT id, name, author_id, status, target, "joined" AS joined_count, group_id
+  SELECT id, name, author_id, status, target, "joined" AS joined_count, group_id, created_at
     FROM crowd_airports_snapshot WHERE id = ?
 `;
 const CROWD_BY_NAME_SQL = `
-  SELECT id, group_id FROM crowd_airports
+  SELECT id, group_id, created_at FROM crowd_airports
    WHERE author_id = ? AND lower(name) = lower(?)
    ORDER BY created_at DESC LIMIT 1
 `;
@@ -843,18 +843,27 @@ async function principalName(env, owner) {
   }
 }
 
+/** 北京时间日期 `YYYY-MM-DD`：群标题带上日期，同名众筹隔天也能分开。 */
+function beijingDate(value) {
+  let ms = typeof value === "number" ? value : Date.parse(String(value ?? "").replace(/(\.\d{3})\d+/, "$1"));
+  if (!Number.isFinite(ms)) ms = Date.now();
+  return new Date(ms + 8 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
 /**
  * 在 D1 里开一个合买群（`conversations.kind = 'group'`），发起人先入群。
  *
+ * 群名 = 众筹名字 + 发起日期（北京时间），发起人是哪天开的团一眼看得出来。
  * Supabase 时代 `crowd_airport_add` / `crowd_airport_pledge` 直接写 `conversations`；
  * 聊天搬过来之后边缘这边原本写死「建不了群，group_id 恒为 null」，于是筹满 / 认筹之后
  * 客户端拿不到群，或者拿到的旧群（导入的 101）里没有自己 → 进群后发不了消息。
  * 失败返回 null，众筹本身照常成功。
  */
-async function createCrowdGroup(env, title, author, at) {
+async function createCrowdGroup(env, title, author, at, basisAt = at) {
   try {
     const id = await allocateChatId(env, "next_conversation");
-    const clean = String(title ?? "").trim().slice(0, 120) || "合买群";
+    const name = String(title ?? "").trim() || "合买群";
+    const clean = `${name} ${beijingDate(basisAt)}`.slice(0, 120);
     const statements = [
       env.DB.prepare(
         `INSERT INTO conversations (id, kind, title, created_by, created_at, last_message_at, announcement, invite_code, intro, allow_image, avatar)
@@ -920,7 +929,7 @@ async function addCrowd(env, identity, parsed, now) {
     let groupId = existing.group_id === null || existing.group_id === undefined ? null : Number(existing.group_id);
     if (groupId === null) {
       // 老团（D1 时代之前 / 还没建群）：改的时候顺手把群补上，发起人进去。
-      groupId = await createCrowdGroup(env, parsed.name, identity.userId, stamp);
+      groupId = await createCrowdGroup(env, parsed.name, identity.userId, stamp, existing.created_at ?? stamp);
       if (groupId !== null) {
         try {
           await env.DB.prepare(CROWD_SET_GROUP_SQL).bind(String(groupId), id).run();
@@ -947,7 +956,7 @@ async function addCrowd(env, identity, parsed, now) {
           ? null
           : Number(historical.group_id);
         if (groupId === null) {
-          groupId = await createCrowdGroup(env, parsed.name, identity.userId, stamp);
+          groupId = await createCrowdGroup(env, parsed.name, identity.userId, stamp, historical.created_at ?? stamp);
           if (groupId !== null) {
             try {
               await env.DB.prepare(CROWD_SET_GROUP_SQL).bind(String(groupId), id).run();
@@ -1033,7 +1042,7 @@ async function addPledge(env, identity, parsed, now) {
     if (!local) await claimCrowdRow(env, parsed.id, stamp);
     const title = String(local?.name ?? base?.name ?? "合买群");
     const author = String(local?.author_id ?? base?.author_id ?? "");
-    groupId = await createCrowdGroup(env, title, author, stamp);
+    groupId = await createCrowdGroup(env, title, author, stamp, String(local?.created_at ?? base?.created_at ?? stamp));
     if (groupId !== null) {
       try {
         await env.DB.prepare(CROWD_SET_GROUP_SQL).bind(String(groupId), parsed.id).run();
@@ -1191,3 +1200,4 @@ export async function airportWrite(request, env) {
     return reply({ error: "write_failed" }, 503);
   }
 }
+
