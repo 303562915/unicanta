@@ -101,6 +101,8 @@ class RootTransport(
         granted
     }
 
+    override suspend fun shell(command: String): ShellResult = RootShell.session.run(command)
+
     override suspend fun shell(command: String, timeoutMs: Long?): ShellResult =
         RootShell.session.run(command, timeoutMs ?: ROOT_SHELL_DEFAULT_TIMEOUT_MILLIS)
 
