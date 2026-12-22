@@ -266,6 +266,12 @@ const CONTENT = [
   ["point_offers", "seller_id"], ["point_orders", "buyer"], ["point_orders", "seller_id"],
   ["battery_reports", "user_id"], ["battery_report_device_details", "user_id"],
   ["content_deletions", "author_id"], ["content_edits", "author_id"],
+  // Chat tables are keyed by D1 short ids too. Merging a shadow into its real id must move
+  // chat rows as well, otherwise the old id is deleted while messages/members still point at it
+  // and the group shows those senders without model/ROM/titles.
+  ["conversations", "created_by"], ["conversation_members", "member"], ["messages", "sender"],
+  ["messages", "pinned_by"], ["message_hidden", "owner"], ["group_rename_log", "member"],
+  ["group_avatar_log", "member"], ["chat_ai_jobs", "asked_by"],
 ];
 const contentByTable = new Map();
 for (const [table, col] of CONTENT) {
