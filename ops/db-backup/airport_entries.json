@@ -92,7 +92,7 @@
   "url": "https://hongxingdl.one/"
  },
  {
-  "agrees": 4,
+  "agrees": 5,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -400,7 +400,7 @@
   "url": "https://westdata.org/"
  },
  {
-  "agrees": 3,
+  "agrees": 4,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -515,7 +515,7 @@
   "url": "https://sec.webitz.net/"
  },
  {
-  "agrees": 16,
+  "agrees": 17,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -630,7 +630,7 @@
   "url": "https://9527jichang.top/"
  },
  {
-  "agrees": 19,
+  "agrees": 20,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -1504,7 +1504,7 @@
   "url": "https://yes.xn--mesv7f5toqlp.xyz/register?code=n58tl0Q8"
  },
  {
-  "agrees": 43,
+  "agrees": 46,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -1521,8 +1521,8 @@
   "id": 8,
   "kind": "airport",
   "name": "赔钱机场",
-  "rating_count": 14,
-  "stars": 4.5,
+  "rating_count": 16,
+  "stars": 4.37,
   "summary": "",
   "url": "https://xn--mes358aby2apfg.com/register?code=JEq76N5S&cover=sfw"
  },
@@ -1609,7 +1609,7 @@
    "speed": "1Gbps",
    "traffic": "100GB/月"
   },
-  "disagrees": 5,
+  "disagrees": 7,
   "id": 83,
   "kind": "airport",
   "name": "良心云",
@@ -1816,7 +1816,7 @@
    "speed": "",
    "traffic": ""
   },
-  "disagrees": 1,
+  "disagrees": 2,
   "id": 91,
   "kind": "airport",
   "name": "桃花源",

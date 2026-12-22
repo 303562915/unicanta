@@ -195,7 +195,10 @@
   "created_at": "2026-12-21T16:17:49.850000Z",
   "disagrees": 0,
   "id": 1797869869850499,
-  "notes": {},
+  "notes": {
+   "en": "",
+   "zh": ""
+  },
   "pkg": "com.miui.hybrid",
   "removal": "Recommended",
   "superseded_at": null

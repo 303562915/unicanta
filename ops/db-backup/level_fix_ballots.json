@@ -297,7 +297,7 @@
   "choice": "bootloop",
   "dimension": "impact",
   "pkg": "com.android.packageinstaller",
-  "votes": 2
+  "votes": 3
  },
  {
   "choice": "unknown",
@@ -321,7 +321,7 @@
   "choice": "Unsafe",
   "dimension": "level",
   "pkg": "com.android.packageinstaller",
-  "votes": 2
+  "votes": 3
  },
  {
   "choice": "unknown",
@@ -339,7 +339,7 @@
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.android.packageinstaller",
-  "votes": 3
+  "votes": 4
  },
  {
   "choice": "bootloop",
@@ -1131,7 +1131,13 @@
   "choice": "Recommended",
   "dimension": "level",
   "pkg": "com.miui.hybrid",
-  "votes": 5
+  "votes": 6
+ },
+ {
+  "choice": "no",
+  "dimension": "system",
+  "pkg": "com.miui.hybrid",
+  "votes": 1
  },
  {
   "choice": "yes",
@@ -1665,13 +1671,13 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.tencent.soter.soterserver",
-  "votes": 5
+  "votes": 6
  },
  {
   "choice": "Advanced",
   "dimension": "level",
   "pkg": "com.tencent.soter.soterserver",
-  "votes": 3
+  "votes": 4
  },
  {
   "choice": "Expert",
@@ -1989,6 +1995,12 @@
   "choice": "bootloop",
   "dimension": "impact",
   "pkg": "com.xiaomi.security.onetrack",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.xiaomi.trustservice",
   "votes": 1
  },
  {

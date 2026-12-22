@@ -10800,6 +10800,42 @@
   "target": "12"
  },
  {
+  "author": "吃七八",
+  "author_id": "",
+  "body": "世上还是好人多",
+  "created_at": "2026-12-21T18:13:46.312506Z",
+  "device_model": "SM-S9110",
+  "id": 1901,
+  "kind": "app",
+  "parent_id": 572,
+  "system_name": "One UI 8.5",
+  "target": "android"
+ },
+ {
+  "author": "QQIAN",
+  "author_id": "",
+  "body": "我卸载之后，灵动岛还是能用（但我最讨厌灵动岛了），没有短信验证码的弹窗提醒，就没有其他问题了",
+  "created_at": "2026-12-21T22:53:25.735293Z",
+  "device_model": "Xiaomi 14 Pro",
+  "id": 1902,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.2",
+  "target": "com.xiaomi.xmsf"
+ },
+ {
+  "author": "小透明",
+  "author_id": "",
+  "body": "解决了吗？我也这样了",
+  "created_at": "2026-12-21T23:04:47.286343Z",
+  "device_model": "Xiaomi 13",
+  "id": 1903,
+  "kind": "app",
+  "parent_id": 1862,
+  "system_name": "HyperOS 3.0.310",
+  "target": "com.android.quicksearchbox"
+ },
+ {
   "author": "#12494",
   "author_id": "12494",
   "body": "这个建议冻结，卸不干净",
