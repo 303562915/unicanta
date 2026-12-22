@@ -234,6 +234,12 @@
   "votes": 1
  },
  {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.android.launcher",
+  "votes": 1
+ },
+ {
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.android.managedprovisioning",
@@ -363,13 +369,13 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.android.providers.downloads",
-  "votes": 2
+  "votes": 3
  },
  {
   "choice": "Advanced",
   "dimension": "level",
   "pkg": "com.android.providers.downloads",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "yes",
@@ -1899,7 +1905,7 @@
   "choice": "unknown",
   "dimension": "level",
   "pkg": "com.xiaomi.bluetooth",
-  "votes": 4
+  "votes": 5
  },
  {
   "choice": "yes",
@@ -1953,7 +1959,7 @@
   "choice": "Advanced",
   "dimension": "level",
   "pkg": "com.xiaomi.mtb",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Recommended",

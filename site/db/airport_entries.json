@@ -1,6 +1,6 @@
 [
  {
-  "agrees": 46,
+  "agrees": 48,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -17,8 +17,8 @@
   "id": 8,
   "kind": "airport",
   "name": "赔钱机场",
-  "rating_count": 17,
-  "stars": 4.24,
+  "rating_count": 20,
+  "stars": 4.15,
   "summary": "",
   "url": "https://xn--mes358aby2apfg.com/register?code=JEq76N5S&cover=sfw"
  },
@@ -59,7 +59,7 @@
    "speed": "",
    "traffic": ""
   },
-  "disagrees": 2,
+  "disagrees": 3,
   "id": 4,
   "kind": "airport",
   "name": "魔戒",
@@ -399,29 +399,6 @@
   "detail": {
    "devices": "",
    "note": "",
-   "price": "¥1 / daily",
-   "protocols": "shadowsocks,vmess",
-   "speed": "",
-   "traffic": "30GB套餐"
-  },
-  "disagrees": 0,
-  "id": 39,
-  "kind": "airport",
-  "name": "iKuuu",
-  "rating_count": 1,
-  "stars": 2,
-  "summary": "",
-  "url": "https://ikuuu.org/"
- },
- {
-  "agrees": 4,
-  "approved": true,
-  "author": "",
-  "author_id": "10003",
-  "created_at": "2026-11-26T09:24:40.825292Z",
-  "detail": {
-   "devices": "",
-   "note": "",
    "price": "¥105 / 季付",
    "protocols": "trojan",
    "speed": "",
@@ -484,6 +461,22 @@
  },
  {
   "agrees": 3,
+  "approved": false,
+  "author": "猪猪侠",
+  "author_id": "26291",
+  "created_at": "2026-12-20T11:28:49.763000Z",
+  "detail": {},
+  "disagrees": 0,
+  "id": 1797766129763807,
+  "kind": "airport",
+  "name": "三毛机场",
+  "rating_count": 3,
+  "stars": 4,
+  "summary": "12.99一年月120g（支付需加1元手续费），也可选择19.99一年/月200g的，足够满足日常使用了，白天8k秒开，晚高峰也能稳定1MB以上。",
+  "url": "https://gw-2.smjc2.com/#/register?code=QKlXcNKs"
+ },
+ {
+  "agrees": 3,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -527,6 +520,29 @@
   "stars": 3,
   "summary": "注册立即免费赠送5G流量",
   "url": "https://kky11.com/zh/"
+ },
+ {
+  "agrees": 4,
+  "approved": true,
+  "author": "",
+  "author_id": "10003",
+  "created_at": "2026-11-26T09:24:40.825292Z",
+  "detail": {
+   "devices": "",
+   "note": "",
+   "price": "¥1 / daily",
+   "protocols": "shadowsocks,vmess",
+   "speed": "",
+   "traffic": "30GB套餐"
+  },
+  "disagrees": 1,
+  "id": 39,
+  "kind": "airport",
+  "name": "iKuuu",
+  "rating_count": 1,
+  "stars": 2,
+  "summary": "",
+  "url": "https://ikuuu.org/"
  },
  {
   "agrees": 4,
@@ -635,22 +651,6 @@
   "stars": 4,
   "summary": "感觉还可以，价格稍高",
   "url": "https://click.bzdqsmmzhnszhd520.top:456/#/register?code=cwT67tfK"
- },
- {
-  "agrees": 2,
-  "approved": false,
-  "author": "猪猪侠",
-  "author_id": "26291",
-  "created_at": "2026-12-20T11:28:49.763000Z",
-  "detail": {},
-  "disagrees": 0,
-  "id": 1797766129763807,
-  "kind": "airport",
-  "name": "三毛机场",
-  "rating_count": 2,
-  "stars": 4,
-  "summary": "12.99一年月120g（支付需加1元手续费），也可选择19.99一年/月200g的，足够满足日常使用了，白天8k秒开，晚高峰也能稳定1MB以上。",
-  "url": "https://gw-2.smjc2.com/#/register?code=QKlXcNKs"
  },
  {
   "agrees": 2,
@@ -1525,6 +1525,38 @@
   "stars": 0,
   "summary": "4r30G,6r100G",
   "url": "https://sunbear.lol/register?code=r59z2WeL"
+ },
+ {
+  "agrees": 0,
+  "approved": false,
+  "author": "Ethan040",
+  "author_id": "30749",
+  "created_at": "2026-12-22T08:03:51.392000Z",
+  "detail": {},
+  "disagrees": 0,
+  "id": 1797926631392013,
+  "kind": "airport",
+  "name": "TAG",
+  "rating_count": 0,
+  "stars": 0,
+  "summary": "",
+  "url": "https://tagss.pro/#/auth/ilUihd33"
+ },
+ {
+  "agrees": 0,
+  "approved": false,
+  "author": "Ethan040",
+  "author_id": "30749",
+  "created_at": "2026-12-22T08:06:36.217000Z",
+  "detail": {},
+  "disagrees": 0,
+  "id": 1797926796217430,
+  "kind": "airport",
+  "name": "Wget",
+  "rating_count": 0,
+  "stars": 0,
+  "summary": "",
+  "url": "https://invite.wgetcloud.ltd/auth/register?code=fvSXtd"
  },
  {
   "agrees": 1,

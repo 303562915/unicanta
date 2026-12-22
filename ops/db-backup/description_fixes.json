@@ -948,6 +948,18 @@
   "pkg": "com.miui.misound"
  },
  {
+  "agrees": 0,
+  "applied": false,
+  "author": "吊大的男人",
+  "author_id": "30557",
+  "body": "系统UI以及控制中心，开关机界面",
+  "created_at": "2026-12-22T05:51:03.119000Z",
+  "disagrees": 0,
+  "id": 1797918663119092,
+  "note": "不可卸载不可停用",
+  "pkg": "com.vivo.systemuiplugin"
+ },
+ {
   "agrees": 1,
   "applied": false,
   "author": "老虎哥",
@@ -1128,7 +1140,7 @@
   "pkg": "com.oplus.apprecover"
  },
  {
-  "agrees": 10,
+  "agrees": 11,
   "applied": false,
   "author": "好心人",
   "author_id": "34666828700721",
