@@ -682,6 +682,18 @@ interface CantaPlatform {
     /** 打开系统的「使用情况访问」授权页。 */
     fun openUsageAccessSettings() {}
 
+    /**
+     * 先关掉调试（USB / 无线 / 可选的开发者选项）再启动 [packageName]。
+     *
+     * 银行类应用在启动的头几帧就查调试状态，靠轮询来不及，所以给一个「先关再开」的入口。
+     * 成功返回 null，失败返回原因（没授权、没有启动入口、系统拒绝启动）。
+     */
+    fun launchAppWithDebugOff(packageName: String): String? = "当前平台不支持调试开关"
+
+    /** 保存按应用规则的选项：退出后延时恢复（毫秒，null = 不改）、是否同时关开发者选项（null = 不改）。 */
+    fun setDebugWatchOptions(restoreDelayMs: Long? = null, devOffEnabled: Boolean? = null): String? =
+        "当前平台不支持按应用关闭调试"
+
     // ---------------------------------------------------------------------------------------
     // 紫罗兰工具箱：本地偏好（传感器白名单、原机属性备份等）与任意文件选择（分区写入、模块刷入）。
     // 桌面 / 网页 / 测试沿用默认实现，页面会显示不支持。

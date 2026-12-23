@@ -48,16 +48,20 @@ import io.github.samolego.canta.generated.resources.cancel
 import io.github.samolego.canta.generated.resources.debug_switch_add_app
 import io.github.samolego.canta.generated.resources.debug_switch_auth_needed
 import io.github.samolego.canta.generated.resources.debug_switch_blocked
+import io.github.samolego.canta.generated.resources.debug_switch_delay_seconds
+import io.github.samolego.canta.generated.resources.debug_switch_dev_off
 import io.github.samolego.canta.generated.resources.debug_switch_grant
 import io.github.samolego.canta.generated.resources.debug_switch_grant_done
 import io.github.samolego.canta.generated.resources.debug_switch_grant_failed
 import io.github.samolego.canta.generated.resources.debug_switch_intro
 import io.github.samolego.canta.generated.resources.debug_switch_last_off
+import io.github.samolego.canta.generated.resources.debug_switch_launch
 import io.github.samolego.canta.generated.resources.debug_switch_last_restore
 import io.github.samolego.canta.generated.resources.debug_switch_no_apps
 import io.github.samolego.canta.generated.resources.debug_switch_not_watching
 import io.github.samolego.canta.generated.resources.debug_switch_pick_title
 import io.github.samolego.canta.generated.resources.debug_switch_remove
+import io.github.samolego.canta.generated.resources.debug_switch_restore_delay
 import io.github.samolego.canta.generated.resources.debug_switch_rules_desc
 import io.github.samolego.canta.generated.resources.debug_switch_rules_title
 import io.github.samolego.canta.generated.resources.debug_switch_search
@@ -290,6 +294,54 @@ fun DebugSwitchScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
 
+                    // 开发者选项总开关：银行类应用常查它，不只是 adb_enabled。
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.debug_switch_dev_off),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Switch(
+                            checked = state.devOffEnabled,
+                            onCheckedChange = { on ->
+                                platform.setDebugWatchOptions(devOffEnabled = on)?.let { platform.showMessage(it) }
+                                refresh()
+                            },
+                        )
+                    }
+
+                    // 退出后延时恢复：从名单应用切到短信 / 验证码再回来，别来回拨开关。
+                    Text(
+                        text = stringResource(Res.string.debug_switch_restore_delay),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        listOf(3_000L, 10_000L, 30_000L).forEach { ms ->
+                            val selected = state.restoreDelayMs == ms
+                            TextButton(onClick = {
+                                platform.setDebugWatchOptions(restoreDelayMs = ms)?.let { platform.showMessage(it) }
+                                refresh()
+                            }) {
+                                Text(
+                                    text = stringResource(
+                                        Res.string.debug_switch_delay_seconds,
+                                        (ms / 1000).toInt(),
+                                    ),
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                )
+                            }
+                        }
+                    }
+
                     if (state.rulesEnabled) {
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
@@ -365,6 +417,13 @@ fun DebugSwitchScreen(
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f),
                                 )
+                                TextButton(onClick = {
+                                    // 先关调试再启动：银行类应用启动瞬间就查，靠轮询抢不过它。
+                                    platform.launchAppWithDebugOff(pkg)?.let { platform.showMessage(it) }
+                                    refresh()
+                                }) {
+                                    Text(stringResource(Res.string.debug_switch_launch))
+                                }
                                 TextButton(onClick = {
                                     val next = state.rules - pkg
                                     // 删掉最后一个应用时总开关一起关掉，服务才会停。

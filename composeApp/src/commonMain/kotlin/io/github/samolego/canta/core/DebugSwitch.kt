@@ -14,6 +14,8 @@ package io.github.samolego.canta.core
  * @param lastForeground 监听服务最近一次看到的前台包名。
  * @param lastAction 监听服务最近一次动作：`off:<包名>` 或 `restore`，空串表示还没做过。
  * @param lastError 监听服务最近一次轮询的异常原文，空串表示没出错。
+ * @param restoreDelayMs 离开名单应用后等多久再恢复调试（毫秒）。
+ * @param devOffEnabled 进名单应用时是否连「开发者选项」总开关一起关掉（银行类应用常查它）。
  */
 data class DebugSwitchState(
     val usb: Boolean = false,
@@ -27,4 +29,6 @@ data class DebugSwitchState(
     val lastForeground: String = "",
     val lastAction: String = "",
     val lastError: String = "",
+    val restoreDelayMs: Long = 10_000L,
+    val devOffEnabled: Boolean = true,
 )

@@ -3917,6 +3917,10 @@
     <string name="debug_switch_usage_grant">用 Shizuku 授权使用情况访问</string>
     <string name="debug_switch_last_off">上次动作：打开应用时关掉调试 · </string>
     <string name="debug_switch_last_restore">上次动作：离开应用后恢复调试</string>
+	<string name="debug_switch_dev_off">同时关闭开发者选项</string>
+	<string name="debug_switch_restore_delay">退出后延时恢复</string>
+	<string name="debug_switch_delay_seconds">%1$d 秒</string>
+	<string name="debug_switch_launch">关调试并启动</string>
     <string name="violet_tools_entry">紫罗兰工具箱</string>
     <string name="violet_tools_title">紫罗兰工具箱</string>
     <string name="violet_tools_lead">从 violet_Box 迁移的玩机工具集合；需要 root 或已授权的 Shizuku。</string>

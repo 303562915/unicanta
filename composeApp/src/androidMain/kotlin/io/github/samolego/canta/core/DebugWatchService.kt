@@ -42,10 +42,17 @@ object DebugSwitchManager {
     const val KEY_HOLD_PKG = "hold_pkg"
     const val KEY_HOLD_USB = "hold_usb"
     const val KEY_HOLD_WIFI = "hold_wifi"
+    const val KEY_HOLD_DEV = "hold_dev"
+    const val KEY_RESTORE_DELAY_MS = "restore_delay_ms"
+    const val KEY_DEV_OFF = "dev_off"
     const val KEY_LAST_POLL = "last_poll"
     const val KEY_LAST_FG = "last_fg"
     const val KEY_LAST_ACTION = "last_action"
     const val KEY_LAST_ERROR = "last_error"
+
+    const val DEFAULT_RESTORE_DELAY_MS = 10_000L
+    const val MIN_RESTORE_DELAY_MS = 1_000L
+    const val MAX_RESTORE_DELAY_MS = 120_000L
 
     /** 只碰这几个 key，别的系统设置不读不写。 */
     const val KEY_ADB_ENABLED = Settings.Global.ADB_ENABLED
@@ -102,7 +109,28 @@ object DebugSwitchManager {
             lastForeground = p.getString(KEY_LAST_FG, "").orEmpty(),
             lastAction = p.getString(KEY_LAST_ACTION, "").orEmpty(),
             lastError = p.getString(KEY_LAST_ERROR, "").orEmpty(),
+            restoreDelayMs = restoreDelayMs(context),
+            devOffEnabled = devOffEnabled(context),
         )
+    }
+
+    /** 离开名单应用后等多久再恢复调试（毫秒，限制在 1–120 秒）。 */
+    fun restoreDelayMs(context: Context): Long =
+        prefs(context).getLong(KEY_RESTORE_DELAY_MS, DEFAULT_RESTORE_DELAY_MS)
+            .coerceIn(MIN_RESTORE_DELAY_MS, MAX_RESTORE_DELAY_MS)
+
+    /** 进名单应用时要不要连「开发者选项」总开关一起关掉（默认开，银行类应用常查它）。 */
+    fun devOffEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_DEV_OFF, true)
+
+    /** 保存按应用规则的选项；传 null 表示这一项不改。 */
+    fun setOptions(context: Context, restoreDelayMs: Long?, devOffEnabled: Boolean?): String? {
+        val e = prefs(context).edit()
+        if (restoreDelayMs != null) {
+            e.putLong(KEY_RESTORE_DELAY_MS, restoreDelayMs.coerceIn(MIN_RESTORE_DELAY_MS, MAX_RESTORE_DELAY_MS))
+        }
+        if (devOffEnabled != null) e.putBoolean(KEY_DEV_OFF, devOffEnabled)
+        e.apply()
+        return null
     }
 
     /** 记一笔监听服务最近一次动作，页面直接显示，方便判断规则到底有没有跑。 */
@@ -177,12 +205,16 @@ object DebugSwitchManager {
         if (pkg.isEmpty()) return
         val usb = p.getBoolean(KEY_HOLD_USB, false)
         val wifi = p.getBoolean(KEY_HOLD_WIFI, false)
+        val dev = p.getBoolean(KEY_HOLD_DEV, false)
+        // 开发者选项先开回来，再开 USB / 无线，顺序和系统设置页一致。
+        if (dev) putGlobalInt(context, KEY_DEV_SETTINGS, 1)
         if (usb) putGlobalInt(context, KEY_ADB_ENABLED, 1)
         if (wifi) putGlobalInt(context, KEY_ADB_WIFI_ENABLED, 1)
         p.edit()
             .remove(KEY_HOLD_PKG)
             .putBoolean(KEY_HOLD_USB, false)
             .putBoolean(KEY_HOLD_WIFI, false)
+            .putBoolean(KEY_HOLD_DEV, false)
             .apply()
     }
 
@@ -192,23 +224,67 @@ object DebugSwitchManager {
         val p = prefs(context)
         val usbOn = globalInt(context, KEY_ADB_ENABLED) == 1
         val wifiOn = globalInt(context, KEY_ADB_WIFI_ENABLED) == 1
+        val devOn = globalInt(context, KEY_DEV_SETTINGS) == 1
+        val devOff = devOffEnabled(context) && devOn
         val heldUsb = p.getBoolean(KEY_HOLD_USB, false) || usbOn
         val heldWifi = p.getBoolean(KEY_HOLD_WIFI, false) || wifiOn
+        val heldDev = p.getBoolean(KEY_HOLD_DEV, false) || devOff
+        if (devOff) putGlobalInt(context, KEY_DEV_SETTINGS, 0)
         if (usbOn) putGlobalInt(context, KEY_ADB_ENABLED, 0)
         if (wifiOn) putGlobalInt(context, KEY_ADB_WIFI_ENABLED, 0)
-        if (heldUsb || heldWifi) {
+        if (heldUsb || heldWifi || heldDev) {
             p.edit()
                 .putString(KEY_HOLD_PKG, pkg)
                 .putBoolean(KEY_HOLD_USB, heldUsb)
                 .putBoolean(KEY_HOLD_WIFI, heldWifi)
+                .putBoolean(KEY_HOLD_DEV, heldDev)
                 .apply()
         }
+    }
+
+    /**
+     * 先关调试再启动名单应用。
+     *
+     * 银行类应用在启动的头几帧（Flutter 引擎初始化）就查调试状态，轮询最多晚几百毫秒，抢不过它。
+     * 这里在 startActivity 之前先把调试关掉并记下 hold，退出后仍由服务按时恢复。
+     * 成功返回 null，失败返回原因。
+     */
+    @Synchronized
+    fun launchWithDebugOff(context: Context, pkg: String): String? {
+        if (debuggingBlocked(context)) return "设备策略禁止调试（由管理员管理）"
+        if (!hasWrite(context)) return "还没授权写入系统设置，先点「用 Shizuku 授权」"
+        val intent = context.packageManager.getLaunchIntentForPackage(pkg)
+            ?: return "这个应用没有可启动的入口"
+        val p = prefs(context)
+        val usbOn = globalInt(context, KEY_ADB_ENABLED) == 1
+        val wifiOn = globalInt(context, KEY_ADB_WIFI_ENABLED) == 1
+        val devOn = globalInt(context, KEY_DEV_SETTINGS) == 1
+        val devOff = devOffEnabled(context) && devOn
+        val heldUsb = p.getBoolean(KEY_HOLD_USB, false) || usbOn
+        val heldWifi = p.getBoolean(KEY_HOLD_WIFI, false) || wifiOn
+        val heldDev = p.getBoolean(KEY_HOLD_DEV, false) || devOff
+        if (devOff) putGlobalInt(context, KEY_DEV_SETTINGS, 0)
+        if (usbOn) putGlobalInt(context, KEY_ADB_ENABLED, 0)
+        if (wifiOn) putGlobalInt(context, KEY_ADB_WIFI_ENABLED, 0)
+        if (heldUsb || heldWifi || heldDev) {
+            p.edit()
+                .putString(KEY_HOLD_PKG, pkg)
+                .putBoolean(KEY_HOLD_USB, heldUsb)
+                .putBoolean(KEY_HOLD_WIFI, heldWifi)
+                .putBoolean(KEY_HOLD_DEV, heldDev)
+                .apply()
+        }
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return runCatching {
+            context.startActivity(intent)
+            null
+        }.getOrElse { "启动失败：${it.message ?: it.javaClass.simpleName}" }
     }
 }
 
 /**
- * 「按应用自动关调试」的前台服务：每 700 ms 用 [UsageEvents] 读一次前台应用，
- * 进了名单就把 USB / 无线调试真的关掉（不是伪装），离开 3 秒后恢复。
+ * 「按应用自动关调试」的前台服务：每 400 ms 用 [UsageEvents] 读一次前台应用，
+ * 进了名单就把 USB / 无线调试真的关掉（不是伪装），离开后按设置的延时（默认 10 秒）恢复。
  *
  * 短延时是刻意的：从名单应用切到短信 / 验证码应用再切回来，不该来回拨开关。
  */
@@ -219,8 +295,7 @@ class DebugWatchService : Service() {
         const val CHANNEL_ID = "debug-watch"
         const val NOTIFICATION_ID = 0xCA48
         const val CHANNEL_NAME = "按应用自动关调试"
-        const val POLL_MS = 700L
-        const val RESTORE_DELAY_MS = 3_000L
+        const val POLL_MS = 400L
         const val USAGE_RECHECK_MS = 15_000L
         const val LOOKBACK_MS = 10 * 60_000L
 
@@ -320,8 +395,8 @@ class DebugWatchService : Service() {
             .getString(DebugSwitchManager.KEY_HOLD_PKG, "").orEmpty().isNotEmpty()
         when {
             inListed || !held -> restoreAt = 0
-            // 离开名单应用后先等 3 秒，短时间跳到短信 / 验证码再回来不会来回拨。
-            restoreAt == 0L -> restoreAt = now + RESTORE_DELAY_MS
+            // 离开名单应用后先按设置的延时等一会儿，短时间跳到短信 / 验证码再回来不会来回拨。
+            restoreAt == 0L -> restoreAt = now + DebugSwitchManager.restoreDelayMs(this)
             now >= restoreAt -> {
                 restoreAt = 0
                 DebugSwitchManager.restoreHeld(this)
