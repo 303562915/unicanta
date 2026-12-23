@@ -44,7 +44,6 @@ object DebugSwitchManager {
     const val KEY_HOLD_WIFI = "hold_wifi"
     const val KEY_HOLD_DEV = "hold_dev"
     const val KEY_RESTORE_DELAY_MS = "restore_delay_ms"
-    const val KEY_DEV_OFF = "dev_off"
     const val KEY_KEEP_OFF = "keep_off"
     const val KEY_LAST_POLL = "last_poll"
     const val KEY_LAST_FG = "last_fg"
@@ -124,7 +123,6 @@ object DebugSwitchManager {
             lastAction = p.getString(KEY_LAST_ACTION, "").orEmpty(),
             lastError = p.getString(KEY_LAST_ERROR, "").orEmpty(),
             restoreDelayMs = restoreDelayMs(context),
-            devOffEnabled = devOffEnabled(context),
             keepOff = keepOff(context),
             held = p.getString(KEY_HOLD_PKG, "").orEmpty().isNotEmpty(),
             heldPkg = p.getString(KEY_HOLD_PKG, "").orEmpty(),
@@ -154,21 +152,16 @@ object DebugSwitchManager {
         prefs(context).getLong(KEY_RESTORE_DELAY_MS, DEFAULT_RESTORE_DELAY_MS)
             .coerceIn(MIN_RESTORE_DELAY_MS, MAX_RESTORE_DELAY_MS)
 
-    /** 进名单应用时要不要连「开发者选项」总开关一起关掉（默认开，银行类应用常查它）。 */
-    fun devOffEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_DEV_OFF, true)
-
     /** 保存按应用规则的选项；传 null 表示这一项不改。 */
     fun setOptions(
         context: Context,
         restoreDelayMs: Long?,
-        devOffEnabled: Boolean?,
         keepOff: Boolean?,
     ): String? {
         val e = prefs(context).edit()
         if (restoreDelayMs != null) {
             e.putLong(KEY_RESTORE_DELAY_MS, restoreDelayMs.coerceIn(MIN_RESTORE_DELAY_MS, MAX_RESTORE_DELAY_MS))
         }
-        if (devOffEnabled != null) e.putBoolean(KEY_DEV_OFF, devOffEnabled)
         if (keepOff != null) e.putBoolean(KEY_KEEP_OFF, keepOff)
         e.apply()
         return null
@@ -272,7 +265,7 @@ object DebugSwitchManager {
         val usbOn = globalInt(context, KEY_ADB_ENABLED) == 1
         val wifiOn = globalInt(context, KEY_ADB_WIFI_ENABLED) == 1
         val devOn = globalInt(context, KEY_DEV_SETTINGS) == 1
-        val devOff = devOffEnabled(context) && devOn
+        val devOff = devOn
         val heldUsb = p.getBoolean(KEY_HOLD_USB, false) || usbOn
         val heldWifi = p.getBoolean(KEY_HOLD_WIFI, false) || wifiOn
         val heldDev = p.getBoolean(KEY_HOLD_DEV, false) || devOff
@@ -306,7 +299,8 @@ object DebugSwitchManager {
         val usbOn = globalInt(context, KEY_ADB_ENABLED) == 1
         val wifiOn = globalInt(context, KEY_ADB_WIFI_ENABLED) == 1
         val devOn = globalInt(context, KEY_DEV_SETTINGS) == 1
-        val devOff = devOffEnabled(context) && devOn
+        // 银行类应用只要开发者选项开着就能检测到；进名单应用时连总开关一起关掉。
+        val devOff = devOn
         val heldUsb = p.getBoolean(KEY_HOLD_USB, false) || usbOn
         val heldWifi = p.getBoolean(KEY_HOLD_WIFI, false) || wifiOn
         val heldDev = p.getBoolean(KEY_HOLD_DEV, false) || devOff

@@ -3532,9 +3532,8 @@ class AndroidCantaPlatform(
 
     override fun setDebugWatchOptions(
         restoreDelayMs: Long?,
-        devOffEnabled: Boolean?,
         keepOff: Boolean?,
-    ): String? = DebugSwitchManager.setOptions(context, restoreDelayMs, devOffEnabled, keepOff)
+    ): String? = DebugSwitchManager.setOptions(context, restoreDelayMs, keepOff)
 
     override fun restoreDebugNow() {
         DebugSwitchManager.restoreNow(context)

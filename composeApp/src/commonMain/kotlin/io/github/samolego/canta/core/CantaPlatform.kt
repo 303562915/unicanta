@@ -690,10 +690,9 @@ interface CantaPlatform {
      */
     fun launchAppWithDebugOff(packageName: String): String? = "当前平台不支持调试开关"
 
-    /** 保存按应用规则的选项：退出后延时恢复（毫秒）、是否同时关开发者选项、退出后是否保持关闭；null = 不改。 */
+    /** 保存按应用规则的选项：退出后延时恢复（毫秒）、退出后是否保持关闭；null = 不改。 */
     fun setDebugWatchOptions(
         restoreDelayMs: Long? = null,
-        devOffEnabled: Boolean? = null,
         keepOff: Boolean? = null,
     ): String? = "当前平台不支持按应用关闭调试"
 

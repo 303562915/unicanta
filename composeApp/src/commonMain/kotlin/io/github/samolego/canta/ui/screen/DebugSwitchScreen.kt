@@ -1,9 +1,11 @@
 package io.github.samolego.canta.ui.screen
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -37,6 +40,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.core.CantaHandler
@@ -49,7 +54,6 @@ import io.github.samolego.canta.generated.resources.debug_switch_add_app
 import io.github.samolego.canta.generated.resources.debug_switch_auth_needed
 import io.github.samolego.canta.generated.resources.debug_switch_blocked
 import io.github.samolego.canta.generated.resources.debug_switch_delay_seconds
-import io.github.samolego.canta.generated.resources.debug_switch_dev_off
 import io.github.samolego.canta.generated.resources.debug_switch_grant
 import io.github.samolego.canta.generated.resources.debug_switch_grant_done
 import io.github.samolego.canta.generated.resources.debug_switch_grant_failed
@@ -57,8 +61,9 @@ import io.github.samolego.canta.generated.resources.debug_switch_held
 import io.github.samolego.canta.generated.resources.debug_switch_intro
 import io.github.samolego.canta.generated.resources.debug_switch_keep_off
 import io.github.samolego.canta.generated.resources.debug_switch_last_off
-import io.github.samolego.canta.generated.resources.debug_switch_launch
 import io.github.samolego.canta.generated.resources.debug_switch_last_restore
+import io.github.samolego.canta.generated.resources.debug_switch_launch
+import io.github.samolego.canta.generated.resources.debug_switch_launch_hint
 import io.github.samolego.canta.generated.resources.debug_switch_no_apps
 import io.github.samolego.canta.generated.resources.debug_switch_not_watching
 import io.github.samolego.canta.generated.resources.debug_switch_pick_title
@@ -70,6 +75,7 @@ import io.github.samolego.canta.generated.resources.debug_switch_rules_title
 import io.github.samolego.canta.generated.resources.debug_switch_search
 import io.github.samolego.canta.generated.resources.debug_switch_secure_adb
 import io.github.samolego.canta.generated.resources.debug_switch_secure_adb_hint
+import io.github.samolego.canta.generated.resources.debug_switch_section_system
 import io.github.samolego.canta.generated.resources.debug_switch_title
 import io.github.samolego.canta.generated.resources.debug_switch_unsupported
 import io.github.samolego.canta.generated.resources.debug_switch_usage_grant
@@ -87,11 +93,11 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * 工具页「调试开关」二级页（照 debugger-kit 的核心功能搬过来）：
+ * 工具页「调试开关」二级页。分三块，从上到下：
  *
- *  - 一键切 USB 调试 / 无线调试：直接写 Global 设置，不走设置页那个倒计时确认；
- *  - 用 Shizuku 一次性把 `WRITE_SECURE_SETTINGS` 与「使用情况访问」授给本应用；
- *  - 按应用自动关调试：名单里的应用打开时关掉调试，退出 3 秒后恢复。
+ *  1. 系统调试开关：USB / 无线 / （小米）USB 安装 / USB 调试（安全设置），点一下切换；
+ *  2. 按应用自动关闭：名单里的应用打开时关掉「开发者选项」，退出后按设置延时或手动恢复；
+ *  3. 名单里的每个应用都能「启动」——先关调试、杀旧进程、再打开，银行类应用启动即检测也不会漏。
  *
  * 真正干活的在 Android 侧（DebugSwitchManager / DebugWatchService），这里只画界面、调 CantaPlatform。
  */
@@ -116,7 +122,7 @@ fun DebugSwitchScreen(
         state = platform.debugSwitchState()
     }
 
-    // 页面开着时每秒重读一次：在系统设置里手动改了调试 / 刚授完使用情况访问，回来不用退出重进。
+    // 页面开着时每秒重读一次：在系统设置里手动改了 / 刚授完权限，回来不用退出重进。
     LaunchedEffect(Unit) {
         while (true) {
             state = platform.debugSwitchState()
@@ -208,6 +214,17 @@ fun DebugSwitchScreen(
         }
     }
 
+    /** 名单应用的「启动」：先关调试、杀掉旧进程、再启动，退出后仍按规则恢复。 */
+    fun launchRuleApp(pkg: String) {
+        scope.launch {
+            if (handler.supportsTweakCommands) {
+                handler.runTweakCommand("am force-stop $pkg", 5_000)
+            }
+            platform.launchAppWithDebugOff(pkg)?.let { platform.showMessage(it) }
+            refresh()
+        }
+    }
+
     Scaffold(
         topBar = { ScreenTopBar(onNavigateBack = onNavigateBack, title = title) },
     ) { padding ->
@@ -227,7 +244,7 @@ fun DebugSwitchScreen(
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
                 text = stringResource(Res.string.debug_switch_intro),
@@ -243,121 +260,79 @@ fun DebugSwitchScreen(
                 )
             }
 
-            // 还没授权：引导用 Shizuku 一次性授权（两个权限一起给）。
+            // ① 还没授权：只留一件事——用 Shizuku 授权。
             if (!state.canWrite) {
-                Card(
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
+                SettingCard {
+                    Text(
+                        text = stringResource(Res.string.debug_switch_auth_needed),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Button(onClick = { grant() }, enabled = !busy) {
+                            Text(stringResource(Res.string.debug_switch_grant))
+                        }
+                        if (busy) {
+                            Spacer(modifier = Modifier.size(10.dp))
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp))
+                        }
+                    }
+                    if (authError.isNotEmpty()) {
                         Text(
-                            text = stringResource(Res.string.debug_switch_auth_needed),
-                            style = MaterialTheme.typography.bodyMedium,
+                            text = authError,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(top = 8.dp),
                         )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            TextButton(onClick = { grant() }, enabled = !busy) {
-                                Text(stringResource(Res.string.debug_switch_grant))
-                            }
-                            if (busy) {
-                                Spacer(modifier = Modifier.height(18.dp))
-                                CircularProgressIndicator(modifier = Modifier.size(18.dp))
-                            }
-                        }
-                        if (authError.isNotEmpty()) {
-                            Text(
-                                text = authError,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error,
-                            )
-                        }
                     }
                 }
             }
 
-            // USB / 无线调试两个开关。
+            // ② 系统调试开关。
+            SectionLabel(stringResource(Res.string.debug_switch_section_system))
             Card(
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(14.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
             ) {
-                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
-                    val enabled = state.canWrite && !state.blocked
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = stringResource(Res.string.debug_switch_usb),
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Switch(
-                            checked = state.usb,
-                            onCheckedChange = { on -> toggle(usb = on, wireless = null) },
-                            enabled = enabled,
-                        )
-                    }
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp),
+                ) {
+                    val swEnabled = state.canWrite && !state.blocked
+                    ToggleRow(
+                        title = stringResource(Res.string.debug_switch_usb),
+                        checked = state.usb,
+                        enabled = swEnabled,
+                        onCheckedChange = { on -> toggle(usb = on, wireless = null) },
+                    )
                     HorizontalDivider()
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = stringResource(Res.string.debug_switch_wireless),
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Switch(
-                            checked = state.wireless,
-                            onCheckedChange = { on -> toggle(usb = null, wireless = on) },
-                            enabled = enabled,
-                        )
-                    }
+                    ToggleRow(
+                        title = stringResource(Res.string.debug_switch_wireless),
+                        checked = state.wireless,
+                        enabled = swEnabled,
+                        onCheckedChange = { on -> toggle(usb = null, wireless = on) },
+                    )
                     HorizontalDivider()
-                    // 小米私有开关之一：USB 安装（Global + persist.security.adbinstall）。
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = stringResource(Res.string.debug_switch_usb_install),
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Switch(
-                            checked = state.usbInstall,
-                            onCheckedChange = { on -> toggleUsbInstall(on) },
-                            enabled = enabled,
-                        )
-                    }
+                    ToggleRow(
+                        title = stringResource(Res.string.debug_switch_usb_install),
+                        checked = state.usbInstall,
+                        enabled = swEnabled,
+                        onCheckedChange = { on -> toggleUsbInstall(on) },
+                    )
                     HorizontalDivider()
-                    // 小米私有开关之二：USB 调试（安全设置）——写 persist.security.adbinput。
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = stringResource(Res.string.debug_switch_secure_adb),
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Switch(
-                            checked = state.secureAdb,
-                            onCheckedChange = { on -> toggleSecureAdb(on) },
-                            enabled = !state.blocked && handler.supportsTweakCommands,
-                        )
-                    }
-                    Text(
-                        text = stringResource(Res.string.debug_switch_secure_adb_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(bottom = 8.dp),
+                    ToggleRow(
+                        title = stringResource(Res.string.debug_switch_secure_adb),
+                        subtitle = stringResource(Res.string.debug_switch_secure_adb_hint),
+                        checked = state.secureAdb,
+                        enabled = !state.blocked && handler.supportsTweakCommands,
+                        onCheckedChange = { on -> toggleSecureAdb(on) },
                     )
                 }
             }
 
-            // 按应用自动关调试。
+            // ③ 按应用自动关闭：打开名单应用时关掉开发者选项，离开后恢复。
             Card(
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(14.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
             ) {
                 Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
@@ -365,6 +340,7 @@ fun DebugSwitchScreen(
                         Text(
                             text = stringResource(Res.string.debug_switch_rules_title),
                             style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.weight(1f),
                         )
                         Switch(
@@ -376,110 +352,48 @@ fun DebugSwitchScreen(
                         text = stringResource(Res.string.debug_switch_rules_desc),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-
-                    // 开发者选项总开关：银行类应用常查它，不只是 adb_enabled。
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = stringResource(Res.string.debug_switch_dev_off),
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Switch(
-                            checked = state.devOffEnabled,
-                            onCheckedChange = { on ->
-                                platform.setDebugWatchOptions(devOffEnabled = on)?.let { platform.showMessage(it) }
-                                refresh()
-                            },
-                        )
-                    }
-
-                    // 退出后延时恢复：从名单应用切到短信 / 验证码再回来，别来回拨开关。
-                    Text(
-                        text = stringResource(Res.string.debug_switch_restore_delay),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 2.dp),
                     )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        listOf(3_000L, 10_000L, 30_000L).forEach { ms ->
-                            val selected = state.restoreDelayMs == ms
-                            TextButton(onClick = {
-                                platform.setDebugWatchOptions(restoreDelayMs = ms)?.let { platform.showMessage(it) }
-                                refresh()
-                            }) {
-                                Text(
-                                    text = stringResource(
-                                        Res.string.debug_switch_delay_seconds,
-                                        (ms / 1000).toInt(),
-                                    ),
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                )
-                            }
-                        }
-                    }
 
-                    // 保持关闭：退出名单应用也不自动恢复，银行应用什么时候查都是关的。
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+                    // 还没给使用情况访问：把缺什么、点哪里说清楚。
+                    if (!state.usageAccess) {
                         Text(
-                            text = stringResource(Res.string.debug_switch_keep_off),
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Switch(
-                            checked = state.keepOff,
-                            onCheckedChange = { on ->
-                                platform.setDebugWatchOptions(keepOff = on)?.let { platform.showMessage(it) }
-                                refresh()
-                            },
-                        )
-                    }
-
-                    if (state.held) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = stringResource(Res.string.debug_switch_held, state.heldPkg),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.weight(1f),
-                            )
-                            TextButton(onClick = {
-                                platform.restoreDebugNow()
-                                refresh()
-                            }) {
-                                Text(stringResource(Res.string.debug_switch_restore_now))
-                            }
-                        }
-                    }
-
-                    if (state.rulesEnabled) {
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = if (state.watching) {
-                                stringResource(Res.string.debug_switch_watching) +
-                                    state.lastForeground.ifEmpty { "—" }
-                            } else {
-                                stringResource(Res.string.debug_switch_not_watching)
-                            },
+                            text = stringResource(Res.string.debug_switch_usage_needed),
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (state.watching) {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            } else {
-                                MaterialTheme.colorScheme.error
-                            },
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(top = 10.dp),
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(top = 2.dp),
+                        ) {
+                            Button(onClick = { grantUsage() }, enabled = !busy) {
+                                Text(stringResource(Res.string.debug_switch_usage_grant))
+                            }
+                            TextButton(onClick = { platform.openUsageAccessSettings() }) {
+                                Text(stringResource(Res.string.debug_switch_usage_open))
+                            }
+                        }
+                    }
+
+                    // 运行状态：监听心跳 / 上次动作 / 出错原因，只在开了规则时显示。
+                    if (state.rulesEnabled) {
+                        val statusColor = if (state.watching) {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        } else {
+                            MaterialTheme.colorScheme.error
+                        }
+                        val statusText = if (state.watching) {
+                            stringResource(Res.string.debug_switch_watching) +
+                                state.lastForeground.ifEmpty { "—" }
+                        } else {
+                            stringResource(Res.string.debug_switch_not_watching)
+                        }
+                        Text(
+                            text = statusText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = statusColor,
+                            modifier = Modifier.padding(top = 10.dp),
                         )
                         val actionText = when {
                             state.lastAction.startsWith("off:") ->
@@ -505,29 +419,47 @@ fun DebugSwitchScreen(
                         }
                     }
 
-                    if (!state.usageAccess) {
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = stringResource(Res.string.debug_switch_usage_needed),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                        TextButton(onClick = { grantUsage() }, enabled = !busy) {
-                            Text(stringResource(Res.string.debug_switch_usage_grant))
-                        }
-                        TextButton(onClick = { platform.openUsageAccessSettings() }) {
-                            Text(stringResource(Res.string.debug_switch_usage_open))
+                    // 被我们关掉、还没恢复的调试：醒目提示 + 一键恢复。
+                    if (state.held) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 10.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(MaterialTheme.colorScheme.secondaryContainer)
+                                .padding(start = 12.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.debug_switch_held, state.heldPkg),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(onClick = {
+                                platform.restoreDebugNow()
+                                refresh()
+                            }) {
+                                Text(stringResource(Res.string.debug_switch_restore_now))
+                            }
                         }
                     }
 
+                    // 名单：一行一个应用；「启动」= 先关调试再打开，避免银行应用启动瞬间就检测。
                     if (state.rules.isEmpty()) {
                         Text(
                             text = stringResource(Res.string.debug_switch_no_apps),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 8.dp),
+                            modifier = Modifier.padding(top = 10.dp),
                         )
                     } else {
+                        Text(
+                            text = stringResource(Res.string.debug_switch_launch_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 10.dp),
+                        )
                         state.rules.forEach { pkg ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -535,22 +467,12 @@ fun DebugSwitchScreen(
                             ) {
                                 Text(
                                     text = pkg,
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = MaterialTheme.typography.bodyMedium,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f),
                                 )
-                                TextButton(onClick = {
-                                    // 先关调试、再把旧进程杀掉、最后才启动：银行类应用启动瞬间就查，
-                                    // 残留进程还可能带着上次的检测结果，所以连进程一起换新的。
-                                    scope.launch {
-                                        if (handler.supportsTweakCommands) {
-                                            handler.runTweakCommand("am force-stop $pkg", 5_000)
-                                        }
-                                        platform.launchAppWithDebugOff(pkg)?.let { platform.showMessage(it) }
-                                        refresh()
-                                    }
-                                }) {
+                                TextButton(onClick = { launchRuleApp(pkg) }) {
                                     Text(stringResource(Res.string.debug_switch_launch))
                                 }
                                 TextButton(onClick = {
@@ -564,8 +486,48 @@ fun DebugSwitchScreen(
                         }
                     }
 
-                    TextButton(onClick = { picking = true }) {
+                    TextButton(
+                        onClick = { picking = true },
+                        modifier = Modifier.padding(top = 2.dp),
+                    ) {
                         Text(stringResource(Res.string.debug_switch_add_app))
+                    }
+
+                    HorizontalDivider(modifier = Modifier.padding(top = 6.dp, bottom = 6.dp))
+
+                    // 保持关闭：退出名单应用也不自动恢复，银行应用什么时候查都是关的。
+                    ToggleRow(
+                        title = stringResource(Res.string.debug_switch_keep_off),
+                        checked = state.keepOff,
+                        onCheckedChange = { on ->
+                            platform.setDebugWatchOptions(keepOff = on)?.let { platform.showMessage(it) }
+                            refresh()
+                        },
+                    )
+
+                    if (!state.keepOff) {
+                        Text(
+                            text = stringResource(Res.string.debug_switch_restore_delay),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp, bottom = 6.dp),
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(3_000L, 10_000L, 30_000L).forEach { ms ->
+                                ChoiceChip(
+                                    label = stringResource(
+                                        Res.string.debug_switch_delay_seconds,
+                                        (ms / 1000).toInt(),
+                                    ),
+                                    selected = state.restoreDelayMs == ms,
+                                    onClick = {
+                                        platform.setDebugWatchOptions(restoreDelayMs = ms)
+                                            ?.let { platform.showMessage(it) }
+                                        refresh()
+                                    },
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -583,6 +545,86 @@ fun DebugSwitchScreen(
             },
             onDismiss = { picking = false },
         )
+    }
+}
+
+/** 分区小标题：告诉用户这一块管什么。 */
+@Composable
+private fun SectionLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 4.dp, top = 6.dp),
+    )
+}
+
+/** 一张圆角卡片，内部统一 14dp 边距。 */
+@Composable
+private fun SettingCard(content: @Composable ColumnScope.() -> Unit) {
+    Card(
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(14.dp), content = content)
+    }
+}
+
+/** 一行「标题（+ 可选小字说明） + 开关」；开关在右侧，整行高度够手指点。 */
+@Composable
+private fun ToggleRow(
+    title: String,
+    checked: Boolean,
+    enabled: Boolean = true,
+    subtitle: String? = null,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            if (!subtitle.isNullOrEmpty()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+        }
+        Spacer(modifier = Modifier.size(8.dp))
+        Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+    }
+}
+
+/** 小号选择块：用于「延时恢复」的 3 / 10 / 30 秒，选中项用主题色指出。 */
+@Composable
+private fun ChoiceChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    val background = if (selected) {
+        MaterialTheme.colorScheme.secondaryContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHighest
+    }
+    val foreground = if (selected) {
+        MaterialTheme.colorScheme.onSecondaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(background)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+    ) {
+        Text(text = label, style = MaterialTheme.typography.labelLarge, color = foreground)
     }
 }
 
