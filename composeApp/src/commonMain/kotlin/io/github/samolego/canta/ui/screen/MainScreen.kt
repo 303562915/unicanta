@@ -34,6 +34,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.samolego.canta.core.CantaHandler
 import io.github.samolego.canta.core.DeviceUser
@@ -336,6 +338,22 @@ fun MainScreen(
     // On ROMs that expose com.android.permission.GET_INSTALLED_APPS this pops the system dialog,
     // exactly like FlClash does; everywhere else it falls back to the ROM's settings page.
     val appListAccess = rememberAppListAccess()
+    // 「获取应用列表」权限是在系统设置里拨的：回来时 [rememberAppListAccess] 会在 ON_RESUME
+    // 里重查权限，但应用列表不会自己重扫 —— 横幅照旧挂着、还是原来那几十个包，看着就像
+    // 「开了权限也没用」。权限从没给到给了（granted 翻转）就立刻重扫一次，不用等用户下拉刷新；
+    // 用户先把横幅「知道了」收掉的情况也能覆盖到。
+    var appListAccessGranted by remember { mutableStateOf(appListAccess.granted) }
+    LaunchedEffect(appListAccess.granted) {
+        val granted = appListAccess.granted
+        val becameGranted = granted && !appListAccessGranted
+        appListAccessGranted = granted
+        if (becameGranted) appListViewModel.loadApps()
+    }
+    // 权限检查本身不可靠的 ROM（checkPermission 在开关打开后仍报未授权、或一开始就报已授权）
+    // 走上面那条不会触发：回来时列表还标着受限，就照旧重扫一次，以扫描结果为准。
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (appListViewModel.appListRestricted) appListViewModel.loadApps()
+    }
     var askedThisRun by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(appListAccess.supported, appListAccess.granted) {
         if (appListAccess.needsRequest && !askedThisRun) {
