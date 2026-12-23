@@ -730,9 +730,6 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
                         hyperOSCatalogStore = hyperOSCatalogStore,
                         batteryHealthStore = batteryHealthStore,
                         writtenIdentity = writtenIdentity,
-                        handler = handler,
-                        platform = platform,
-                        appListViewModel = appListViewModel,
                     )
                     // The lock is a cover rather than a replacement. Drawn over the pages, it
                     // keeps their state and their side effects — the telemetry flush on the way
@@ -778,9 +775,6 @@ private fun CantaNavigation(
     hyperOSCatalogStore: HyperOSCatalogStore,
     /** 电池健康页的数据层：构造理由与 [cdkStore] 相同。 */
     batteryHealthStore: BatteryHealthStore,
-    handler: CantaHandler,
-    platform: CantaPlatform,
-    appListViewModel: AppListViewModel,
     /**
      * 预热出来的身份，给「我的头像」兜底用（见那边的 `shownAvatarUrl`）。
      *
