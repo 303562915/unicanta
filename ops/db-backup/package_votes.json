@@ -380,9 +380,9 @@
  {
   "no_votes": 1,
   "pkg": "com.android.browser",
-  "total_votes": 100,
+  "total_votes": 101,
   "unknown_votes": 6,
-  "yes_votes": 93
+  "yes_votes": 94
  },
  {
   "no_votes": 0,
@@ -457,9 +457,9 @@
  {
   "no_votes": 5,
   "pkg": "com.android.carrierdefaultapp",
-  "total_votes": 21,
+  "total_votes": 22,
   "unknown_votes": 2,
-  "yes_votes": 14
+  "yes_votes": 15
  },
  {
   "no_votes": 0,
@@ -849,8 +849,8 @@
  {
   "no_votes": 46,
   "pkg": "com.android.internal.systemui.navbar.threebutton",
-  "total_votes": 73,
-  "unknown_votes": 4,
+  "total_votes": 74,
+  "unknown_votes": 5,
   "yes_votes": 23
  },
  {
@@ -1101,9 +1101,9 @@
  {
   "no_votes": 95,
   "pkg": "com.android.packageinstaller",
-  "total_votes": 217,
+  "total_votes": 219,
   "unknown_votes": 18,
-  "yes_votes": 104
+  "yes_votes": 106
  },
  {
   "no_votes": 0,
@@ -1437,9 +1437,9 @@
  {
   "no_votes": 1,
   "pkg": "com.android.stk",
-  "total_votes": 25,
+  "total_votes": 26,
   "unknown_votes": 3,
-  "yes_votes": 21
+  "yes_votes": 22
  },
  {
   "no_votes": 0,
@@ -1584,9 +1584,9 @@
  {
   "no_votes": 3,
   "pkg": "com.android.theme.font.notoserifsource",
-  "total_votes": 27,
+  "total_votes": 28,
   "unknown_votes": 2,
-  "yes_votes": 22
+  "yes_votes": 23
  },
  {
   "no_votes": 0,
@@ -4767,9 +4767,9 @@
   "yes_votes": 16
  },
  {
-  "no_votes": 22,
+  "no_votes": 23,
   "pkg": "com.miui.contentcatcher",
-  "total_votes": 40,
+  "total_votes": 41,
   "unknown_votes": 4,
   "yes_votes": 14
  },
@@ -4804,9 +4804,9 @@
  {
   "no_votes": 5,
   "pkg": "com.miui.daemon",
-  "total_votes": 40,
+  "total_votes": 41,
   "unknown_votes": 14,
-  "yes_votes": 21
+  "yes_votes": 22
  },
  {
   "no_votes": 0,
@@ -5042,9 +5042,9 @@
  {
   "no_votes": 5,
   "pkg": "com.miui.powerinsight",
-  "total_votes": 18,
+  "total_votes": 19,
   "unknown_votes": 0,
-  "yes_votes": 13
+  "yes_votes": 14
  },
  {
   "no_votes": 0,
@@ -7247,16 +7247,16 @@
  {
   "no_votes": 0,
   "pkg": "com.qualcomm.qti.powersavemode",
-  "total_votes": 7,
+  "total_votes": 8,
   "unknown_votes": 0,
-  "yes_votes": 7
+  "yes_votes": 8
  },
  {
   "no_votes": 4,
   "pkg": "com.qualcomm.qti.qcolor",
-  "total_votes": 12,
+  "total_votes": 13,
   "unknown_votes": 1,
-  "yes_votes": 7
+  "yes_votes": 8
  },
  {
   "no_votes": 2,
@@ -7303,9 +7303,9 @@
  {
   "no_votes": 0,
   "pkg": "com.qualcomm.qti.server.qtiwifi",
-  "total_votes": 10,
+  "total_votes": 11,
   "unknown_votes": 4,
-  "yes_votes": 6
+  "yes_votes": 7
  },
  {
   "no_votes": 0,
@@ -8129,9 +8129,9 @@
  {
   "no_votes": 20,
   "pkg": "com.unionpay.tsmservice.mi",
-  "total_votes": 28,
+  "total_votes": 29,
   "unknown_votes": 2,
-  "yes_votes": 6
+  "yes_votes": 7
  },
  {
   "no_votes": 0,
@@ -9177,11 +9177,11 @@
   "yes_votes": 5
  },
  {
-  "no_votes": 8,
+  "no_votes": 9,
   "pkg": "com.xiaomi.macro",
-  "total_votes": 60,
+  "total_votes": 62,
   "unknown_votes": 7,
-  "yes_votes": 45
+  "yes_votes": 46
  },
  {
   "no_votes": 10,
@@ -9270,9 +9270,9 @@
  {
   "no_votes": 0,
   "pkg": "com.xiaomi.otrpbroker",
-  "total_votes": 10,
+  "total_votes": 11,
   "unknown_votes": 2,
-  "yes_votes": 8
+  "yes_votes": 9
  },
  {
   "no_votes": 3,
@@ -9354,9 +9354,9 @@
  {
   "no_votes": 5,
   "pkg": "com.xiaomi.trustservice",
-  "total_votes": 18,
+  "total_votes": 19,
   "unknown_votes": 1,
-  "yes_votes": 12
+  "yes_votes": 13
  },
  {
   "no_votes": 3,
@@ -9403,9 +9403,9 @@
  {
   "no_votes": 5,
   "pkg": "com.xiaomi.xmsfkeeper",
-  "total_votes": 29,
+  "total_votes": 30,
   "unknown_votes": 4,
-  "yes_votes": 20
+  "yes_votes": 21
  },
  {
   "no_votes": 0,
@@ -9683,9 +9683,9 @@
  {
   "no_votes": 0,
   "pkg": "vendor.qti.data.ntnsatapp",
-  "total_votes": 18,
+  "total_votes": 19,
   "unknown_votes": 2,
-  "yes_votes": 16
+  "yes_votes": 17
  },
  {
   "no_votes": 0,
