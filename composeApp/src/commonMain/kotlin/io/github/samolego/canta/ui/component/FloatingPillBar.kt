@@ -156,11 +156,16 @@ fun FloatingPillBar(
     // 没接 backdrop 的二级页也保留主页那种半透明胶囊观感；有 backdrop 的页面仍走真正的模糊玻璃。
     val glassFallback = glassEnabled && backdrop == null
     val barColor = FlSurfaceLevel.floatingOf(colors).colorOf(colors).copy(alpha = if (glassFallback) 0.72f else 1f)
-    val resolvedContentWidth = contentWidth ?: when (items.size) {
-        2 -> 220.dp
-        3 -> 300.dp
-        4 -> 340.dp
-        else -> null
+    // Fixed-width sizing belongs to the floating capsule; a docked bar must span the screen.
+    val resolvedContentWidth = contentWidth ?: if (floating) {
+        when (items.size) {
+            2 -> 220.dp
+            3 -> 300.dp
+            4 -> 340.dp
+            else -> null
+        }
+    } else {
+        null
     }
 
     val density = LocalDensity.current
