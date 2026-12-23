@@ -2056,7 +2056,7 @@
     <string name="lf_reason_label">依据（选填）</string>
     <string name="lf_optional">可以不填</string>
     <string name="lf_recording">正在记录…</string>
-    <string name="lf_rule">级别票到 %1$d 票、占比到 %2$d%% 才通过（不知道不算票）</string>
+    <string name="lf_rule">有效票满 %1$d 张、最高选项占比达到 %2$d%% 才通过（「不知道」不算票）</string>
     <string name="lf_submit_reason">提交依据</string>
     <string name="lf_propose">提交我的判断</string>
     <string name="lf_propose_submit">提交</string>
@@ -2089,6 +2089,13 @@
     <string name="lf_no">否</string>
     <string name="lf_entry_label">%1$s · %2$s</string>
     <string name="lf_anon">匿名</string>
+    <string name="lf_vote_history">投票历史</string>
+    <string name="lf_fix_history_empty">还没有通过的修正</string>
+    <string name="lf_fix_history_rule">有效票满 %1$d 张、最高选项占比达到 %2$d%% 时修正（「不知道」不算票）</string>
+    <string name="lf_fix_applied_at">通过于 %1$s</string>
+    <string name="lf_fix_history_votes">有效票 %1$d 张 · 该级别占比 %2$d%%</string>
+    <string name="lf_layout_toggle">切换排列方式</string>
+    <string name="lf_no_reason">未填写依据</string>
     <string name="rd_offline_rec">社区后端没连上，这条推荐现在读不到。</string>
     <string name="rd_err_rec">社区推荐拉不到，检查一下网络或代理再刷新。</string>
     <string name="rd_offline_comments">社区后端没连上，评论拉不到。</string>

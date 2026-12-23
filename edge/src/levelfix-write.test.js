@@ -183,16 +183,17 @@ class FakeD1 {
       row.updated_at = updatedAt;
       return { rows: [], changes: 1 };
     }
-    if (sql.includes("UPDATE level_fixes SET impact")) {
+    if (sql.includes("SET impact = coalesce")) {
+      const hasRemoval = sql.includes("removal = ?");
       const [impact, systemApp, updatedAt, pkg, removal] = args;
       let changes = 0;
       for (const row of this.localFixes.values()) {
-        if (row.pkg === pkg && row.removal === removal && row.applied === 1 && row.superseded_at === null) {
-          row.impact = impact;
-          row.system_app = systemApp;
-          row.updated_at = updatedAt;
-          changes += 1;
-        }
+        if (row.pkg !== pkg || row.applied !== 1 || row.superseded_at !== null) continue;
+        if (hasRemoval && row.removal !== removal) continue;
+        if (impact !== null) row.impact = impact;
+        if (systemApp !== null) row.system_app = systemApp;
+        row.updated_at = updatedAt;
+        changes += 1;
       }
       return { rows: [], changes };
     }
@@ -373,7 +374,7 @@ describe("level fix votes", () => {
     const response = await call(db, FIX_VOTE, { body: { p_id: 7, p_voter: OTHER_ID, p_agree: true } });
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ agrees: 4, disagrees: 1, applied: false, needed: 30 });
+    expect(await response.json()).toEqual({ agrees: 4, disagrees: 1, applied: false, needed: 10 });
     // 身份只认请求头：body 里的 p_voter 不进票。
     expect([...db.fixVotes.values()][0]).toMatchObject({ fix_id: "7", voter: USER_ID, agree: 1 });
   });
@@ -384,7 +385,7 @@ describe("level fix votes", () => {
 
     const response = await call(db, FIX_VOTE, { body: { id: 7, agree: false } });
 
-    expect(await response.json()).toEqual({ agrees: 3, disagrees: 1, applied: false, needed: 30 });
+    expect(await response.json()).toEqual({ agrees: 3, disagrees: 1, applied: false, needed: 10 });
   });
 
   it("counts the same side twice as one vote", async () => {
@@ -393,7 +394,7 @@ describe("level fix votes", () => {
     await call(db, FIX_VOTE, { body: { p_id: 7, p_agree: true } });
     const again = await call(db, FIX_VOTE, { body: { p_id: 7, p_agree: true } });
 
-    expect(await again.json()).toEqual({ agrees: 4, disagrees: 0, applied: false, needed: 30 });
+    expect(await again.json()).toEqual({ agrees: 4, disagrees: 0, applied: false, needed: 10 });
     expect(db.fixVotes.size).toBe(1);
   });
 
@@ -403,7 +404,7 @@ describe("level fix votes", () => {
     await call(db, FIX_VOTE, { body: { p_id: 7, p_agree: true } });
     const flipped = await call(db, FIX_VOTE, { body: { p_id: 7, p_agree: false } });
 
-    expect(await flipped.json()).toEqual({ agrees: 3, disagrees: 2, applied: false, needed: 30 });
+    expect(await flipped.json()).toEqual({ agrees: 3, disagrees: 2, applied: false, needed: 10 });
     expect(db.fixVotes.size).toBe(1);
     expect([...db.fixVotes.values()][0].agree).toBe(0);
   });
@@ -417,13 +418,13 @@ describe("level fix votes", () => {
     expect(db.fixVotes.size).toBe(0);
   });
 
-  it("reports applied from the projection and raises needed by 10 per accepted row", async () => {
+  it("reports applied from the projection and keeps the flat 10-vote threshold", async () => {
     const db = new FakeD1();
     db.seedSnapshotFix("7", { pkg: "com.example.app", applied: 1, agrees: 30 });
 
     const response = await call(db, FIX_VOTE, { body: { p_id: 7, p_agree: true } });
 
-    expect(await response.json()).toEqual({ agrees: 31, disagrees: 0, applied: true, needed: 40 });
+    expect(await response.json()).toEqual({ agrees: 31, disagrees: 0, applied: true, needed: 10 });
   });
 
   it("rate limits the 21st vote in the same minute", async () => {
@@ -518,8 +519,8 @@ describe("level fix ballots", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
       pkg: PKG,
-      needed: 30,
-      share: 0.7,
+      needed: 10,
+      share: 0.8,
       applied: false,
       votes: { level: { Expert: 1 }, impact: {}, system: {} },
       mine: { level: "Expert" },
@@ -572,55 +573,122 @@ describe("level fix ballots", () => {
     expect(body.mine).toEqual({ level: "Expert" });
   });
 
-  it("settles the level dimension at 30 votes and carries impact and system app along", async () => {
+  it("settles level at exactly 80% and leaves impact/system untouched below their own bar", async () => {
     const db = new FakeD1();
-    db.seedSnapshotBallots(PKG, { level: { Expert: 29 }, impact: { breaks: 5 }, system: { yes: 4 } });
+    db.seedSnapshotBallots(PKG, { level: { Expert: 7, Advanced: 2 }, impact: { breaks: 5 }, system: { yes: 4 } });
 
     const response = await call(db, BALLOT, {
       body: { p_pkg: PKG, p_dimension: "level", p_choice: "Expert", p_note: "会掉相机" },
     });
 
     const body = await response.json();
+    expect(body.votes.level).toEqual({ Expert: 8, Advanced: 2 });
     expect(body.applied).toBe(true);
-    // 结算后门槛抬高 10（原函数也是跑完 settle 再取 state）。
-    expect(body.needed).toBe(40);
+    expect(body.needed).toBe(10);
     const settled = [...db.localFixes.values()];
     expect(settled).toHaveLength(1);
     expect(settled[0]).toMatchObject({
-      pkg: PKG, removal: "Expert", impact: "breaks", system_app: 1, note: "会掉相机", applied: 1,
+      pkg: PKG, removal: "Expert", impact: null, system_app: null, note: "会掉相机", applied: 1,
     });
   });
 
-  it("does not settle below the 30 vote bar", async () => {
+  it("carries impact and system along only when they pass their own bars", async () => {
     const db = new FakeD1();
-    db.seedSnapshotBallots(PKG, { level: { Expert: 10 } });
+    db.seedSnapshotBallots(PKG, {
+      level: { Expert: 9 },
+      impact: { breaks: 10 },
+      system: { yes: 8, no: 2 },
+    });
+
+    const body = await (await call(db, BALLOT, {
+      body: { p_pkg: PKG, p_dimension: "level", p_choice: "Expert", p_note: "会掉相机" },
+    })).json();
+
+    expect(body.applied).toBe(true);
+    expect(db.localFixes.values().next().value).toMatchObject({
+      pkg: PKG, removal: "Expert", impact: "breaks", system_app: 1, applied: 1,
+    });
+  });
+
+  it("settles level at 16 of 20 (80%)", async () => {
+    const db = new FakeD1();
+    db.seedSnapshotBallots(PKG, { level: { Expert: 15, Advanced: 4 } });
 
     const body = await (await call(db, BALLOT, {
       body: { p_pkg: PKG, p_dimension: "level", p_choice: "Expert" },
     })).json();
 
+    expect(body.applied).toBe(true);
+    expect(body.votes.level).toEqual({ Expert: 16, Advanced: 4 });
+  });
+
+  it("does not settle level below 10 decided votes even when unanimous", async () => {
+    const db = new FakeD1();
+    db.seedSnapshotBallots(PKG, { level: { Expert: 8 } });
+
+    const body = await (await call(db, BALLOT, {
+      body: { p_pkg: PKG, p_dimension: "level", p_choice: "Expert" },
+    })).json();
+
+    expect(body.votes.level).toEqual({ Expert: 9 });
     expect(body.applied).toBe(false);
-    expect(body.needed).toBe(30);
     expect(db.localFixes.size).toBe(0);
   });
 
-  it("does not settle when the winner misses the 70% share", async () => {
+  it("does not settle level at 7 of 10 when the top share misses 80%", async () => {
     const db = new FakeD1();
-    // 30 票 Expert 对 20 票 Advanced：30/(50)=60%，过不了 70%。
-    db.seedSnapshotBallots(PKG, { level: { Advanced: 20 } });
-    for (let index = 0; index < 29; index += 1) {
-      db.ballots.set(`${PKG}${SEP}level${SEP}seed${index}`, {
-        pkg: PKG, dimension: "level", choice: "Expert", voter: `seed${index}`,
-        voter_name: "", note: "", created_at: utcMicros(Date.now()), updated_at: utcMicros(Date.now()),
-      });
-    }
+    db.seedSnapshotBallots(PKG, { level: { Expert: 6, Advanced: 3 } });
 
     const body = await (await call(db, BALLOT, {
       body: { p_pkg: PKG, p_dimension: "level", p_choice: "Expert" },
     })).json();
 
-    expect(body.votes.level).toEqual({ Advanced: 20, Expert: 30 });
+    expect(body.votes.level).toEqual({ Expert: 7, Advanced: 3 });
     expect(body.applied).toBe(false);
+    expect(db.localFixes.size).toBe(0);
+  });
+
+  it("excludes unknown ballots from the 10-vote quorum", async () => {
+    const db = new FakeD1();
+    db.seedSnapshotBallots(PKG, { level: { Expert: 9, unknown: 5 } });
+
+    const body = await (await call(db, BALLOT, {
+      body: { p_pkg: PKG, p_dimension: "level", p_choice: "Expert" },
+    })).json();
+
+    expect(body.votes.level).toEqual({ Expert: 10, unknown: 5 });
+    expect(body.applied).toBe(true);
+  });
+
+  it("settles impact independently at 10 votes without needing level to pass", async () => {
+    const db = new FakeD1();
+    // 本机已挂了一条 applied 行，另有旧的 level 票。
+    db.localFixes.set("100", {
+      id: "100", pkg: PKG, removal: "Expert", impact: null, system_app: null,
+      note: "", author: "", author_id: USER_ID, applied: 1,
+      applied_at: utcMicros(Date.now()), superseded_at: null,
+      created_at: utcMicros(Date.now()), updated_at: utcMicros(Date.now()),
+    });
+    db.seedSnapshotBallots(PKG, { level: { Expert: 4, Advanced: 4 }, impact: { breaks: 9 } });
+
+    const body = await (await call(db, BALLOT, {
+      body: { p_pkg: PKG, p_dimension: "impact", p_choice: "breaks" },
+    })).json();
+
+    expect(body.votes.impact).toEqual({ breaks: 10 });
+    expect(db.localFixes.get("100")).toMatchObject({ impact: "breaks", system_app: null });
+    // impact 过线没有把未过线的级别写进去；applied 仍来自已有的级别行。
+    expect(db.localFixes.size).toBe(1);
+  });
+
+  it("does not create an applied fix when only impact passes", async () => {
+    const db = new FakeD1();
+    db.seedSnapshotBallots(PKG, { level: { Expert: 4, Advanced: 4 }, impact: { breaks: 9 } });
+
+    await call(db, BALLOT, {
+      body: { p_pkg: PKG, p_dimension: "impact", p_choice: "breaks" },
+    });
+
     expect(db.localFixes.size).toBe(0);
   });
 

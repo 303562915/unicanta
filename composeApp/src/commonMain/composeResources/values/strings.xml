@@ -2121,7 +2121,7 @@
     <string name="lf_reason_label">Reason (optional)</string>
     <string name="lf_optional">Optional</string>
     <string name="lf_recording">Recording…</string>
-    <string name="lf_rule">%1$d level votes and a %2$d%% share pass it (Don't know doesn't count)</string>
+    <string name="lf_rule">%1$d decided votes and a %2$d%% top share pass it (Don't know doesn't count)</string>
     <string name="lf_submit_reason">Submit reason</string>
     <string name="lf_propose">Submit my own call</string>
     <string name="lf_propose_submit">Submit</string>
@@ -2154,6 +2154,13 @@
     <string name="lf_no">No</string>
     <string name="lf_entry_label">%1$s · %2$s</string>
     <string name="lf_anon">Anonymous</string>
+    <string name="lf_vote_history">Vote history</string>
+    <string name="lf_fix_history_empty">No accepted fixes yet</string>
+    <string name="lf_fix_history_rule">A fix lands at %1$d decided votes and a %2$d%% top share (Don't know doesn't count)</string>
+    <string name="lf_fix_applied_at">Accepted %1$s</string>
+    <string name="lf_fix_history_votes">%1$d decided votes · %2$d%% for this level</string>
+    <string name="lf_layout_toggle">Switch layout</string>
+    <string name="lf_no_reason">No reason provided</string>
     <string name="rd_offline_rec">Community backend unreachable — this recommendation can't load right now.</string>
     <string name="rd_err_rec">Couldn't load community picks — check the network or proxy and refresh.</string>
     <string name="rd_offline_comments">Community backend unreachable — comments can't load.</string>

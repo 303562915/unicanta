@@ -98,8 +98,7 @@ class LevelFixRepository(private val repository: PlanRepository) {
      *  * `mine`：投影没有投票人（0003 有意不收），所以是 `null` = 「不知道」，按钮不点亮 ——
      *    不是「投了反对」；
      *  * `needed` / `shareNeeded`：投影不算门槛，用 [LevelFix.VOTES_NEEDED] / [LevelFix.SHARE_NEEDED]
-     *    （后端此刻就是 30 与 70%）。包已经通过过几条时真实门槛是 `30 + 10 × 条数`，这里会偏低
-     *    一点，只影响「还差几票」那行字，不影响票数本身；
+     *    （与边缘一致：10 张有效票、最高选项 80%）；不再随已通过条数递增；
      *  * `superseded`：投影给的是时间列 `superseded_at`，非空即「被顶掉了」。
      */
     private fun parseSnapshotLevelFix(row: JsonObject): LevelFix {
@@ -119,6 +118,7 @@ class LevelFixRepository(private val repository: PlanRepository) {
             disagrees = row.snapshotInt("disagrees"),
             mine = row["mine"]?.jsonPrimitive?.booleanOrNull,
             applied = row.snapshotBool("applied"),
+            appliedAt = row.snapshotText("applied_at"),
             superseded = row.snapshotText("superseded_at").isNotEmpty(),
             needed = LevelFix.VOTES_NEEDED,
             shareNeeded = LevelFix.SHARE_NEEDED,
@@ -253,7 +253,7 @@ class LevelFixRepository(private val repository: PlanRepository) {
      * 投影**只给计数**，所以另外三格按下面的口径填，一个都不编造：
      *  * `mine`：空表。公开投影里没有「谁投了哪一档」，页面因此不点亮任何选项 ——
      *    这是「本机没记录」，不是「投了不知道」（后者在票数里能看见）；
-     *  * `needed` / `shareNeeded`：模型默认值（后端此刻就是 30 与 70%）；
+     *  * `needed` / `shareNeeded`：模型默认值（后端此刻就是 10 与 80%）；
      *  * `applied`：从本机刚读到的那份 [cachedLevelFixes] 推（同一页先读 fixes 再读 ballots）——
      *    有 applied 行就是「已经通过」。还没读过 fixes 时是 `false`，只影响那句「已生效」的话。
      */
@@ -592,7 +592,8 @@ class LevelFixRepository(private val repository: PlanRepository) {
     }.getOrNull()
 
     /** 一行 [fixes] 的答复；每个字段都可缺省，老答复照样读得懂。 */
-    private fun parseLevelFix(element: kotlinx.serialization.json.JsonElement): LevelFix {        val o = element.jsonObject
+    private fun parseLevelFix(element: kotlinx.serialization.json.JsonElement): LevelFix {
+        val o = element.jsonObject
         val notes = o["notes"]?.let { notesElement ->
             runCatching {
                 notesElement.jsonObject.mapValues { (_, value) -> value.jsonPrimitive.contentOrNull.orEmpty() }
@@ -609,6 +610,7 @@ class LevelFixRepository(private val repository: PlanRepository) {
             disagrees = o["disagrees"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
             mine = o["mine"]?.jsonPrimitive?.booleanOrNull,
             applied = o["applied"]?.jsonPrimitive?.booleanOrNull == true,
+            appliedAt = o["applied_at"]?.jsonPrimitive?.contentOrNull.orEmpty(),
             superseded = o["superseded"]?.jsonPrimitive?.booleanOrNull == true,
             needed = o["needed"]?.jsonPrimitive?.longOrNull?.toInt() ?: LevelFix.VOTES_NEEDED,
             shareNeeded = o["share"]?.jsonPrimitive?.doubleOrNull?.toFloat() ?: LevelFix.SHARE_NEEDED,

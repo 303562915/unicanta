@@ -77,15 +77,12 @@ const ID_ATTEMPTS = 3;
 // 不是一条提案（原函数的 `removal_text not in (…)` 里同样没有它）。
 const REMOVAL_CHOICES = new Set(["Recommended", "Advanced", "Expert", "Unsafe", "System"]);
 
-// 门槛照 `private.level_fix_needed` / `private.level_fix_share_needed`：30 票起，同包每通过一次
-// +10；认同票要占本维度**已决**票（不含 unknown）的 70%。整数比较，不用 0.7 乘，避免浮点尾巴
-// 让边界忽左忽右。
-const NEEDED_BASE = 30;
-const NEEDED_STEP = 10;
-const SHARE_NUMERATOR = 7;
+// 三个维度统一：至少 10 张已决票（不含 unknown），最高选项占已决票 80% 才更新；
+// 不接受「不知道」稀释分母，也不再因同包已通过过几条而抬高门槛。
+const NEEDED_BASE = 10;
+const SHARE_NUMERATOR = 8;
 const SHARE_DENOMINATOR = 10;
-// 原函数把这个数当 float 交给客户端（`'share', private.level_fix_share_needed()`）。
-const SHARE_VALUE = 0.7;
+const SHARE_VALUE = 0.8;
 
 // 包新增的门槛（20261129235500 起 1 票 = 提交人自己说了算）与 60% 认同率。
 const ADDITION_NEEDED = 1;
@@ -166,8 +163,18 @@ const BALLOT_NOTE_SQL = `
 
 // 结算落到本机的 applied 行（对应 `private.level_fix_ballot_settle` 的三步）。
 const LOCAL_FIX_UPDATE_APPLIED_SQL = `
-  UPDATE level_fixes SET impact = ?, system_app = ?, updated_at = ?
+  UPDATE level_fixes
+     SET impact = coalesce(?, impact),
+         system_app = coalesce(?, system_app),
+         updated_at = ?
    WHERE pkg = ? AND removal = ? AND applied = 1 AND superseded_at IS NULL
+`;
+const LOCAL_FIX_UPDATE_DIMENSIONS_SQL = `
+  UPDATE level_fixes
+     SET impact = coalesce(?, impact),
+         system_app = coalesce(?, system_app),
+         updated_at = ?
+   WHERE pkg = ? AND applied = 1 AND superseded_at IS NULL
 `;
 const LOCAL_FIX_INSERT_SQL = `
   INSERT INTO level_fixes (
@@ -180,12 +187,6 @@ const LOCAL_FIX_SUPERSEDE_SQL = `
    WHERE pkg = ? AND id <> ? AND superseded_at IS NULL
 `;
 
-const SNAPSHOT_APPLIED_COUNT_SQL = `
-  SELECT count(*) AS applied FROM level_fixes_snapshot WHERE pkg = ? AND applied = 1
-`;
-const LOCAL_APPLIED_COUNT_SQL = `
-  SELECT count(*) AS applied FROM level_fixes WHERE pkg = ? AND applied = 1
-`;
 const SNAPSHOT_FIX_APPLIED_SQL = `
   SELECT applied FROM level_fixes_snapshot WHERE pkg = ? AND applied = 1 LIMIT 1
 `;
@@ -462,20 +463,9 @@ function parseProposalPayload(payload) {
   };
 }
 
-/** `private.level_fix_needed(pkg)`：30 + 10 × 这个包已经通过过的条数。 */
-async function neededFor(env, pkg) {
-  let applied = 0;
-  try {
-    const [snapshot, local] = await env.DB.batch([
-      env.DB.prepare(SNAPSHOT_APPLIED_COUNT_SQL).bind(pkg),
-      env.DB.prepare(LOCAL_APPLIED_COUNT_SQL).bind(pkg),
-    ]);
-    applied = Number(snapshot?.results?.[0]?.applied ?? 0) + Number(local?.results?.[0]?.applied ?? 0);
-  } catch {
-    // 门槛读不出来按 30 算：这一格只影响显示，不该让一票写不进去。
-    applied = 0;
-  }
-  return NEEDED_BASE + NEEDED_STEP * applied;
+/** 级别修正的统一门槛：10 张已决票；不再按这个包已通过几条递增。 */
+async function neededFor(_env, _pkg) {
+  return NEEDED_BASE;
 }
 
 /**
@@ -525,31 +515,35 @@ function toObject(merged) {
 }
 
 /**
- * `private.level_fix_ballot_settle` 的本机版：级别档位过门槛就写一条 applied 行（后果 / 系统应用
- * 取票最多的一项跟着带出去），同包其它行作废。
+ * `private.level_fix_ballot_settle` 的本机版：三个维度各自过门槛（≥10 张已决票、最高选项 ≥80%）
+ * 才写入各自字段；等级通过时写一条 applied 行，后果 / 系统应用未过线保持原值。
  *
  * 少了「工作流把它并进 level_fixes.json」那一段——那一步读的是 Supabase，402 之后本来也不通；
  * 这里只负责让 `applied` 这一格说真话。
  */
-async function settleBallots(env, pkg, merged, now) {
-  const level = merged.get("level") ?? new Map();
-  let totalLevel = 0;
-  for (const [choice, votes] of level) {
-    if (choice === UNKNOWN) continue;
-    totalLevel += votes;
+/**
+ * 某一维度是否过门槛：至少 10 张已决票（不含 unknown），且最高选项占已决票 80%。
+ * 各维度独立判断，unknown 既不进分母也不参与结算。
+ */
+function decide(merged, dimension, preferred) {
+  const bucket = merged.get(dimension) ?? new Map();
+  let decided = 0;
+  for (const [choice, votes] of bucket) {
+    if (choice !== UNKNOWN) decided += votes;
   }
-  if (totalLevel <= 0) return;
+  if (decided < NEEDED_BASE) return null;
+  const winner = topChoice(merged, dimension, preferred);
+  if (!winner || !bucket.has(winner)) return null;
+  const votes = Number(bucket.get(winner) ?? 0);
+  if (votes * SHARE_DENOMINATOR < decided * SHARE_NUMERATOR) return null;
+  return winner;
+}
 
-  const needed = await neededFor(env, pkg);
-  const winner = [...level]
-    .filter(([choice]) => choice !== UNKNOWN)
-    .map(([choice, votes]) => ({ choice, votes }))
-    .filter(({ votes }) => votes >= needed && votes * SHARE_DENOMINATOR >= totalLevel * SHARE_NUMERATOR)
-    .sort((left, right) => right.votes - left.votes || (left.choice < right.choice ? -1 : 1))[0];
-  if (!winner) return;
-
-  const impact = topChoice(merged, "impact", "breaks");
-  const system = topChoice(merged, "system", "yes");
+async function settleBallots(env, pkg, merged, now) {
+  const level = decide(merged, "level", null);
+  const impact = decide(merged, "impact", "breaks");
+  const system = decide(merged, "system", "yes");
+  if (!level && !impact && !system) return;
 
   let note = "";
   try {
@@ -562,26 +556,34 @@ async function settleBallots(env, pkg, merged, now) {
   const stamp = canonicalUtc(now);
   const systemApp = system === null ? null : (system === "yes" ? 1 : 0);
   try {
-    const updated = await env.DB.prepare(LOCAL_FIX_UPDATE_APPLIED_SQL)
-      .bind(impact, systemApp, stamp, pkg, winner.choice).run();
-    let rowId = null;
-    if (Number(updated?.meta?.changes ?? 0) === 0) {
-      for (let attempt = 0; attempt < ID_ATTEMPTS; attempt += 1) {
-        const id = newLocalFixId(now);
-        try {
-          const inserted = await env.DB.prepare(LOCAL_FIX_INSERT_SQL)
-            .bind(id, pkg, winner.choice, impact, systemApp, note, stamp, stamp, stamp).run();
-          if (Number(inserted?.meta?.changes ?? 0) === 1) {
-            rowId = id;
-            break;
+    if (level) {
+      // 级别通过才产生/更新本包的 applied 行；后果与系统应用没到各自门槛就保持原值
+      // （用 COALESCE 保留已结算过的值，不拿少数票覆盖，也不把 null 写回去）。
+      const updated = await env.DB.prepare(LOCAL_FIX_UPDATE_APPLIED_SQL)
+        .bind(impact, systemApp, stamp, pkg, level).run();
+      let rowId = null;
+      if (Number(updated?.meta?.changes ?? 0) === 0) {
+        for (let attempt = 0; attempt < ID_ATTEMPTS; attempt += 1) {
+          const id = newLocalFixId(now);
+          try {
+            const inserted = await env.DB.prepare(LOCAL_FIX_INSERT_SQL)
+              .bind(id, pkg, level, impact, systemApp, note, stamp, stamp, stamp).run();
+            if (Number(inserted?.meta?.changes ?? 0) === 1) {
+              rowId = id;
+              break;
+            }
+          } catch {
+            // id 撞了：换个随机尾巴重试。
           }
-        } catch {
-          // id 撞了：换个随机尾巴重试。
         }
       }
-    }
-    if (rowId) {
-      await env.DB.prepare(LOCAL_FIX_SUPERSEDE_SQL).bind(stamp, stamp, pkg, rowId).run();
+      if (rowId) {
+        await env.DB.prepare(LOCAL_FIX_SUPERSEDE_SQL).bind(stamp, stamp, pkg, rowId).run();
+      }
+    } else {
+      // 级别还没过：后果/系统应用到门槛时只更新已经 applied 的那条，不拿它们替代级别结算。
+      await env.DB.prepare(LOCAL_FIX_UPDATE_DIMENSIONS_SQL)
+        .bind(impact, systemApp, stamp, pkg).run();
     }
   } catch {
     // 结算写不进去就当还没通过：票本身已经落库，下一次投票会重跑这一步。

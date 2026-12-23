@@ -7,7 +7,8 @@ import kotlinx.serialization.Serializable
  *
  * 名单是按**包名**定级别的，它不知道某个 ROM 往同一个包里塞了别的东西——荣耀上的
  * `com.qualcomm.location` 就是紧急呼叫定位服务，名单却写着「推荐卸载」。描述修正修的是那行字，
- * 这条修的是**徽标**，而徽标对应的是「全选」之后会不会一键删掉系统服务，所以门槛不一样（见 [needed]）。
+ * 这条修的是**徽标**，徽标对应的是「全选」之后会不会一键删掉系统服务，所以门槛按三维度分别计：
+ * 每个维度至少 10 张有效票、最高选项占已决票 80%（「不知道」不算票）。
  *
  * 与 [DescriptionFix] 一样的约定：`id = 0` 表示后端没给号，字段全可选，老答复仍然读得懂。
  * 区别在 [applied] 的含义——那边是"后端已经让这条生效"，这边是"票够了，等着工作流把它合进
@@ -31,13 +32,15 @@ data class LevelFix(
     val disagrees: Int = 0,
     /** 本机投的哪边：true 认同、false 不认同、null 还没投。 */
     val mine: Boolean? = null,
-    /** 后端已判定通过（⇒ 等着被工作流合并进名单仓库）。 */
+    /** 后端的通过标记（⇒ 等着被工作流合并进名单仓库）。 */
     val applied: Boolean = false,
+    /** 后端判定的通过时间；没有就是空串。 */
+    val appliedAt: String = "",
     /** 同包有更新提案顶上，或者已经合并下发过了。 */
     val superseded: Boolean = false,
-    /** 还需多少认同票才能通过；后端给的数字，不是自己猜的。 */
+    /** 至少多少张有效票（不含「不知道」）；后端给的数字。 */
     val needed: Int = VOTES_NEEDED,
-    /** 认同票要占全部票的比例；后端给的数字。 */
+    /** 最高选项要占有效票的比例；后端给的数字。 */
     val shareNeeded: Float = SHARE_NEEDED,
 ) {
     val votes: Int get() = agrees + disagrees
@@ -45,11 +48,11 @@ data class LevelFix(
     /** 认同占比，没人投时为 null。 */
     val share: Float? get() = if (votes == 0) null else agrees.toFloat() / votes
 
-    /** 票数是否已经够让这条通过。 */
-    val satisfied: Boolean get() = agrees >= needed && (share ?: 0f) >= shareNeeded
+    /** 票数是否已经够让这条通过：有效票门槛 + 认同占比门槛。 */
+    val satisfied: Boolean get() = votes >= needed && (share ?: 0f) >= shareNeeded
 
-    /** 还差几票，够了就是 0。 */
-    val missingVotes: Int get() = (needed - agrees).coerceAtLeast(0)
+    /** 还差几张有效票，够了就是 0。 */
+    val missingVotes: Int get() = (needed - votes).coerceAtLeast(0)
 
     /** 用当前界面语言取理由；没有该语言时退回 [fallback]。 */
     fun note(language: String, fallback: String = "en"): String =
@@ -57,10 +60,10 @@ data class LevelFix(
 
     companion object {
         /** 后端默认门槛；答复里带 `needed` 时以答复为准。 */
-        const val VOTES_NEEDED = 30
+        const val VOTES_NEEDED = 10
 
-        /** 后端默认的认同占比；答复里带 `share` 时以答复为准。 */
-        const val SHARE_NEEDED = 0.70f
+        /** 后端默认的最高选项占比门槛；答复里带 `share` 时以答复为准。 */
+        const val SHARE_NEEDED = 0.80f
     }
 }
 
