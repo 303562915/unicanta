@@ -26,7 +26,7 @@ describe("recommended-apps read", () => {
       { DB: fakeDb({ version: 19, updated: "2026-12-19", payload }) },
     );
     expect(response.status).toBe(200);
-    expect(response.headers.get("Cache-Control")).toContain("public, max-age=60");
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
     expect(await response.json()).toEqual(JSON.parse(payload));
   });
 

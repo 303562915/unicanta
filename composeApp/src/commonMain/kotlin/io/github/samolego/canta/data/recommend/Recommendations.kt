@@ -2,7 +2,6 @@ package io.github.samolego.canta.data.recommend
 
 import io.github.samolego.canta.data.AppBlobStorage
 import io.github.samolego.canta.data.community.COMMUNITY_SNAPSHOT_BASE_URL
-import io.github.samolego.canta.util.currentTimeMillis
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
@@ -192,16 +191,14 @@ class Recommendations(private val set: RecommendedAppSet) {
             "video", "audio", "media", "reading",
         )
 
-        /** 有网时从 D1 接口拿到的目录；进程内留 5 分钟，避免每进一次页面都打网络。 */
+        /** 有网时从 D1 接口拿到的目录；进程内留一份供首帧 [peek] 用，每次 [load] 都重新拉。 */
         private var cached: Recommendations? = null
-        private var cachedAt: Long = 0L
 
         /** 后台预热用；同一份不重复解 / 不重复拉。 */
         private var warming = false
         private var storage: AppBlobStorage? = null
         private const val REMOTE_URL = "$COMMUNITY_SNAPSHOT_BASE_URL/api/v1/recommended-apps"
         private const val ONLINE_TIMEOUT_MS = 5_000L
-        private const val CACHE_TTL_MS = 5 * 60_000L
         private val json = Json { ignoreUnknownKeys = true }
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         private val onlineClient: HttpClient by lazy { HttpClient() }
@@ -211,12 +208,10 @@ class Recommendations(private val set: RecommendedAppSet) {
          * 没有网络也没有缓存（首次安装）时返回空目录，不再读取随包的 JSON。
          */
         suspend fun load(): Recommendations {
-            cached?.let { if (currentTimeMillis() - cachedAt < CACHE_TTL_MS) return it }
             fetchOnline()?.let { return it }
             val fallback = diskCached()
             if (fallback != null) {
                 cached = fallback
-                cachedAt = currentTimeMillis()
                 return fallback
             }
             return Recommendations(RecommendedAppSet())
@@ -236,7 +231,6 @@ class Recommendations(private val set: RecommendedAppSet) {
             }
             val fresh = text?.let(::parse) ?: return null
             cached = fresh
-            cachedAt = currentTimeMillis()
             persist(fresh)
             return fresh
         }

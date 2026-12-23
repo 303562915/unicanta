@@ -268,6 +268,8 @@ const ROUTES = {
     orderBy: "source_id_order DESC",
     params: SNAPSHOT_PARAMS,
     mine: { table: "recommend_votes", idColumn: "suggestion_id", whoColumn: "voter", field: "mine", mode: "agree" },
+    // 推荐条目随时会有新提交 / 新票：不吃 colo 的 5 分钟缓存，响应也标 no-store。
+    cache: false,
   },
   airportEntries: {
     domain: "airport_entries",

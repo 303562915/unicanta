@@ -162,7 +162,7 @@ const val CROWD_AIRPORT_SNAPSHOT_CACHE_KEY: String = "community:snapshot:crowd-a
  *
  * 与另外几个键的区别只有一个：这片投影里的票数与 `applied` **随时在变**（别人也在投），
  * 而它又是静态导入的，所以 [PlanRepository.suggestedApps] 不把「有缓存」当「可以不刷」——
- * 见那边 `suggestionSnapshotReadAt` 的 TTL。
+ * 每次调用都从边缘刷新一次（见那边 `suggestedApps`）。
  */
 const val RECOMMENDATION_SNAPSHOT_CACHE_KEY: String = "community:snapshot:recommendations"
 

@@ -968,20 +968,10 @@ class PlanRepository(
     private var suggestionCachedAt: Long = 0L
 
     /**
-     * [edgeSuggestionSnapshot] 上一次**从 CF 真读到**的时间，0 = 这次运行还没读到过。
-     *
-     * 为什么不「有缓存就一直用」：那片投影是静态导入的，票数、`applied`、新提交的条目都要等下一次
-     * 导入才变；只要缓存命中有内容就返回，这一页就会永远停在第一次读到的那份上。所以只有
-     * [SNAPSHOT_CACHE_TTL_MS] 之内算「刚读过」，过了就重新刷一次（刷不到再走原来的路）。
-     */
-    private var suggestionSnapshotReadAt: Long = 0L
-
-    /**
-     * 推荐域写成功后作废本机有效标记与落盘/内存快照缓存：下一次读必须重新问 D1
+     * 推荐域写成功后作废本机落盘/内存快照缓存：下一次读必须重新问 D1
      * （`recommendations_visible` 已即时并集本机写入）；边缘不可用时仍走原有离线/后端回落。
      */
     private fun invalidateRecommendationSnapshot() {
-        suggestionSnapshotReadAt = 0L
         suggestionCache = null
         suggestionCachedAt = 0L
         invalidateSnapshotCache(RECOMMENDATION_SNAPSHOT_CACHE_KEY)
@@ -4945,9 +4935,9 @@ class PlanRepository(
      * ## 2026-12-15：CF 公开快照排在这一切之前
      *
      * 开关 [RECOMMENDATION_SNAPSHOT_READ_ENABLED]（现在**打开**）之后，先读 Pages 上那份 D1 投影：
-     * 本机 [ScreenCache] 上那份（[SNAPSHOT_CACHE_TTL_MS] 之内算刚读过）→ 没有就刷新一次 →
-     * 仍然没有就照旧走下面「打包 JSON / 三源快照 → rpc」。所以这一路**要么给出非空列表，要么
-     * 立刻退回原来的路**，不会因为快照这一层把页面画空。
+     * 每次调用都刷新一次（不吃本机缓存，新提交要立刻能看到）→ 仍然没有就照旧走下面
+     * 「打包 JSON / 三源快照 → rpc」。所以这一路**要么给出非空列表，要么立刻退回原来的路**，
+     * 不会因为快照这一层把页面画空。
      *
      * 投影里没有 `mine`，所以快照路径上那一格**由本机记录补**（[overlayMyRecommendVotes]，数据在
      * [MySnapshotVotes]）：那是「这台手机投过什么」，不是服务端真值——换设备 / 清数据之后就没了，
@@ -4958,16 +4948,9 @@ class PlanRepository(
         // 只有边缘确定不可用（Unavailable）才落回下面的离线快照 / Supabase。
         if (RECOMMENDATION_SNAPSHOT_READ_ENABLED) {
             val cacheViewer = viewer.ifBlank { null }
-            if (currentTimeMillis() - suggestionSnapshotReadAt < SNAPSHOT_CACHE_TTL_MS) {
-                edgeSuggestionSnapshot.cached(viewerOverride = cacheViewer)?.let { cached ->
-                    markAnswered()
-                    return rememberSuggestedApps(overlayMyRecommendVotes(viewer, cached))
-                }
-            }
             when (val edge = edgeSuggestionSnapshot.refreshResult(limit = SNAPSHOT_PAGE_LIMIT, viewerOverride = cacheViewer)) {
                 is SnapshotRefreshResult.Success -> {
                     // 边缘整轮成功（包括空列表）就是答案，不再回落离线快照 / Supabase。
-                    suggestionSnapshotReadAt = currentTimeMillis()
                     markAnswered()
                     return rememberSuggestedApps(overlayMyRecommendVotes(viewer, edge.rows))
                 }

@@ -1,5 +1,5 @@
 {
-  "version": 31,
+  "version": 32,
   "updated": "2026-12-23",
   "apps": [
     {
@@ -1825,6 +1825,33 @@
       "language": "Kotlin",
       "stars": 146,
       "repoUpdatedAt": "2026-03-13"
+    },
+    {
+      "id": "violetbox",
+      "name": "violet_Box",
+      "author": "Smart-Paocai",
+      "category": "privilege",
+      "license": "GPL-3.0",
+      "mark": "VB",
+      "accent": "#7C3AED",
+      "url": "https://github.com/Smart-Paocai/violet_Box",
+      "icon": "https://303562915.github.io/unicanta/icons/violetbox.png",
+      "summary": "面向 Root / Shizuku 用户的 Android 玩机工具箱：摇一摇广告防护、SELinux 与分区管理、字库备份、模块批量刷入、应用冻结卸载、机型伪装与 Payload 云提取。",
+      "aliases": [
+        "紫罗兰盒子",
+        "VioletBox"
+      ],
+      "homepage": "https://violettool.top/",
+      "language": "Java",
+      "stars": 509,
+      "topics": [
+        "android",
+        "payload",
+        "root",
+        "violetbox",
+        "violettoolbox"
+      ],
+      "repoUpdatedAt": "2026-09-06"
     }
   ]
 }
