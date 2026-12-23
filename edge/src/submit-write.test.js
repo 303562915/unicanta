@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import { hmacFingerprint } from "./identity.js";
 import { readSnapshot } from "./snapshot-read.js";
-import { submitWrite } from "./submit-write.js";
+import { settleDescriptionFixes, submitWrite } from "./submit-write.js";
 
 const SECRET = "fixture-identity-hmac-secret-with-more-than-32-characters";
 const TOKEN = "fixture-token-0123456789";
@@ -712,6 +712,31 @@ describe("description fix submissions", () => {
 
     expect(response.status).toBe(200);
     expect([...db.descriptions.values()][0].body).toHaveLength(4000);
+  });
+});
+
+describe("description fix settlement", () => {
+  it("needs 10 total votes and 80% agreement, so 8/10 passes while 7/10 fails", async () => {
+    const db = new FakeD1();
+    const written = await (await call(db, DESCRIPTION, { body: descriptionFix })).json();
+    const id = String(written.id);
+    const setVotes = (agrees, disagrees) => {
+      db.fixVotes.clear();
+      for (let index = 0; index < agrees; index += 1) {
+        db.fixVotes.set(`${id}\u0000a${index}`, { fix_id: id, voter: `a${index}`, agree: 1 });
+      }
+      for (let index = 0; index < disagrees; index += 1) {
+        db.fixVotes.set(`${id}\u0000d${index}`, { fix_id: id, voter: `d${index}`, agree: 0 });
+      }
+    };
+
+    setVotes(7, 3);
+    await settleDescriptionFixes(env(db), "com.aistra.hail");
+    expect(db.descriptions.get(id).applied).toBe(0);
+
+    setVotes(8, 2);
+    await settleDescriptionFixes(env(db), "com.aistra.hail");
+    expect(db.descriptions.get(id).applied).toBe(1);
   });
 });
 
