@@ -290,7 +290,7 @@ fun DebugSwitchScreen(
             }
 
             // ② 系统调试开关。
-            SectionLabel(stringResource(Res.string.debug_switch_section_system))
+            DebugSectionLabel(stringResource(Res.string.debug_switch_section_system))
             Card(
                 shape = RoundedCornerShape(14.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
@@ -550,7 +550,7 @@ fun DebugSwitchScreen(
 
 /** 分区小标题：告诉用户这一块管什么。 */
 @Composable
-private fun SectionLabel(text: String) {
+private fun DebugSectionLabel(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.labelLarge,
