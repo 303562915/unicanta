@@ -242,12 +242,13 @@ private fun GlassMenuPanel(
 
     val panelModifier = Modifier
         .then(request.modifier.value)
-        // 面板自己吃掉落在空白处的指针，别让下面的遮罩把这一下当成「点外面」。
+        // 面板占据命中区，别让下面的遮罩把空白处当成「点外面」。这里只接收事件、
+        // 不 consume：父节点在 Main 阶段 consume 会让子节点 clickable 在 Final 阶段
+        // 判定为被取消，导致菜单项和分类 chip 点不动（尤其是有轻微滑动时）。
         .pointerInput(Unit) {
             awaitPointerEventScope {
                 while (true) {
-                    val event = awaitPointerEvent()
-                    event.changes.forEach { it.consume() }
+                    awaitPointerEvent()
                 }
             }
         }
