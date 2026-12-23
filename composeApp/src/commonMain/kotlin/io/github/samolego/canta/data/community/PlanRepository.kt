@@ -4924,6 +4924,17 @@ class PlanRepository(
     }
 
     /**
+     * 只读本机磁盘/内存里的推荐条目缓存（不发网络请求），给详情页首帧秒开用。
+     * 需要最新数据时再调 [suggestedApps]。
+     */
+    suspend fun suggestedAppsCached(viewer: String = ""): List<SuggestedApp>? {
+        if (!RECOMMENDATION_SNAPSHOT_READ_ENABLED) return null
+        val cacheViewer = viewer.ifBlank { null }
+        val cached = edgeSuggestionSnapshot.cached(viewerOverride = cacheViewer) ?: return null
+        return overlayMyRecommendVotes(viewer, cached)
+    }
+
+    /**
      * Files an app of this install's own as a recommendation, signed with [author] and owned by
      * [authorId]. The backend keeps one pending entry per identity and project, so filing again is
      * editing what was filed.

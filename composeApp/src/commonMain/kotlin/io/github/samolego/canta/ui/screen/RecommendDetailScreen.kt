@@ -552,45 +552,60 @@ fun RecommendDetailScreen(
         // 「上榜」的那几条就是社区条目包成目录卡片的样子，它不在目录里（见 `openDetails`）。
         // 这里再收一次前缀，是为了返回栈 / 老链接里留下的派生 id 也能打开对的那一条。
         val communityKey = key.removePrefix(COMMUNITY_ID_PREFIX)
-        val found = when {
-            source == RECOMMEND_SOURCE_APP && communityKey == key ->
-                Recommendations.load().apps.firstOrNull { it.id == key }?.let(::detailOf)
+        val catalogEntry = source == RECOMMEND_SOURCE_APP && communityKey == key
+        val repo = repository
+        val id = communityKey.toLongOrNull() ?: 0L
+
+        // 首帧先用本机缓存秒开（目录内存/磁盘缓存、社区条目磁盘缓存），网络刷新放到后面，
+        // 不让一次慢请求把整页卡在「加载中」。
+        val cached = if (catalogEntry) {
+            Recommendations.peek()?.apps?.firstOrNull { it.id == key }?.let(::detailOf)
+        } else {
+            repo?.suggestedAppsCached(me)?.firstOrNull { it.id == id }?.let(::detailOf)
+        }
+        if (cached != null) {
+            entry = cached
+            loading = false
+        }
+
+        // 再向服务器刷新一次：拿到就用新的；失败时保留刚才的缓存，缓存也没有才显示错误。
+        val fresh: DetailEntry? = when {
+            catalogEntry -> Recommendations.load().apps.firstOrNull { it.id == key }?.let(::detailOf)
+
+            repo == null -> {
+                if (entry == null) loadError = txtOfflineRec
+                null
+            }
 
             else -> {
-                val repo = repository
-                val id = communityKey.toLongOrNull() ?: 0L
-                if (repo == null) {
-                    loadError = txtOfflineRec
+                val rows = repo.suggestedApps(me)
+                if (rows == null) {
+                    if (entry == null) loadError = repo.lastError ?: txtErrRec
                     null
                 } else {
-                    val fresh = repo.suggestedApps(me)
-                    if (fresh == null) {
+                    val hit = rows.firstOrNull { it.id == id }?.let(::detailOf)
+                    // 社区条目的完整 README 交给页面里的后台 effect 去抓；不要在这里挡住详情页首屏。
+                    // `suggestedApps` 有离线快照兜底：网络没通时它照样给一份列表。所以"列表里
+                    // 没有这一条"并不等于"这一条被下掉了"——先看那一趟是不是失败过，是就说网络/
+                    // 代理，别让人以为条目被删了，更别让人以为是自己看错了。
+                    if (hit == null && entry == null && (repo.lastFailureWasNetwork || repo.lastError != null)) {
                         loadError = repo.lastError ?: txtErrRec
-                        null
-                    } else {
-                        val hit = fresh.firstOrNull { it.id == id }?.let(::detailOf)
-                        // 社区条目的完整 README 交给页面里的后台 effect 去抓；不要在这里挡住详情页首屏。
-                        // `suggestedApps` 有离线快照兜底：网络没通时它照样给一份列表。所以"列表里
-                        // 没有这一条"并不等于"这一条被下掉了"——先看那一趟是不是失败过，是就说网络/
-                        // 代理，别让人以为条目被删了，更别让人以为是自己看错了。
-                        if (hit == null && (repo.lastFailureWasNetwork || repo.lastError != null)) {
-                            loadError = repo.lastError ?: txtErrRec
-                        }
-                        hit
                     }
+                    hit
                 }
             }
         }
+        if (fresh != null) entry = fresh
         // 请求成功、回答里却没有这一条：`entry` 留空，下面那句"这条推荐没找到"就是它。
         // 失败时上面已经写好了原因，两者不会同时出现。
-        entry = found
         loading = false
     }
 
     LaunchedEffect(entry?.url, entry?.category, repository) {
         val current = entry ?: return@LaunchedEffect
         val repo = repository ?: return@LaunchedEffect
-        val peers = Recommendations.load().apps.filter { it.category == current.category }
+        // 排名只是锦上添花：只读已经加载好的目录缓存，不为它再发一次网络请求。
+        val peers = Recommendations.peek()?.apps?.filter { it.category == current.category } ?: return@LaunchedEffect
         if (peers.size <= 1) {
             categoryRank = null
             categoryRankItems = emptyList()
