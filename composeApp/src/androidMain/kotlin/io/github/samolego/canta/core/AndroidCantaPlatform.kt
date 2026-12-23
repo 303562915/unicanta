@@ -3539,4 +3539,8 @@ class AndroidCantaPlatform(
     override fun restoreDebugNow() {
         DebugSwitchManager.restoreNow(context)
     }
+
+    override fun setUsbInstall(on: Boolean): String? = DebugSwitchManager.setUsbInstall(context, on)
+
+    override fun systemProperty(name: String): String = DebugSwitchManager.systemProperty(name)
 }

@@ -68,12 +68,15 @@ import io.github.samolego.canta.generated.resources.debug_switch_restore_now
 import io.github.samolego.canta.generated.resources.debug_switch_rules_desc
 import io.github.samolego.canta.generated.resources.debug_switch_rules_title
 import io.github.samolego.canta.generated.resources.debug_switch_search
+import io.github.samolego.canta.generated.resources.debug_switch_secure_adb
+import io.github.samolego.canta.generated.resources.debug_switch_secure_adb_hint
 import io.github.samolego.canta.generated.resources.debug_switch_title
 import io.github.samolego.canta.generated.resources.debug_switch_unsupported
 import io.github.samolego.canta.generated.resources.debug_switch_usage_grant
 import io.github.samolego.canta.generated.resources.debug_switch_usage_needed
 import io.github.samolego.canta.generated.resources.debug_switch_usage_open
 import io.github.samolego.canta.generated.resources.debug_switch_usb
+import io.github.samolego.canta.generated.resources.debug_switch_usb_install
 import io.github.samolego.canta.generated.resources.debug_switch_watching
 import io.github.samolego.canta.generated.resources.debug_switch_wireless
 import io.github.samolego.canta.ui.component.ScreenTopBar
@@ -163,6 +166,44 @@ fun DebugSwitchScreen(
             busy = false
             authError = if (run.ok) "" else run.output.trim().ifEmpty { "Shizuku 没有回话" }
             platform.showMessage(if (run.ok) grantDone else grantFailed)
+            refresh()
+        }
+    }
+
+    /**
+     * MIUI / HyperOS「USB 安装」：Global `usb_install_enabled` + 属性 `persist.security.adbinstall` 一起写。
+     * Global 走已授的 WRITE_SECURE_SETTINGS；属性走特权 shell（Shizuku / root），失败只提示不中断。
+     */
+    fun toggleUsbInstall(on: Boolean) {
+        scope.launch {
+            val err = platform.setUsbInstall(on)
+            if (err != null) platform.showMessage(err)
+            if (handler.supportsTweakCommands) {
+                val r = handler.runTweakCommand(
+                    "setprop persist.security.adbinstall ${if (on) 1 else 0}",
+                    10_000,
+                )
+                if (!r.ok) {
+                    platform.showMessage(r.output.trim().ifEmpty { "写 persist.security.adbinstall 失败" })
+                }
+            }
+            refresh()
+        }
+    }
+
+    /**
+     * MIUI / HyperOS「USB 调试（安全设置）」：写属性 `persist.security.adbinput`。
+     * 需要 root 身份的 shell（root 通道，或 Shizuku 以 root 运行）；部分机型重启后才对模拟输入生效。
+     */
+    fun toggleSecureAdb(on: Boolean) {
+        scope.launch {
+            val r = handler.runTweakCommand(
+                "setprop persist.security.adbinput ${if (on) 1 else 0}",
+                10_000,
+            )
+            if (!r.ok) {
+                platform.showMessage(r.output.trim().ifEmpty { "写 persist.security.adbinput 失败（需要 root）" })
+            }
             refresh()
         }
     }
@@ -271,6 +312,46 @@ fun DebugSwitchScreen(
                             enabled = enabled,
                         )
                     }
+                    HorizontalDivider()
+                    // 小米私有开关之一：USB 安装（Global + persist.security.adbinstall）。
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.debug_switch_usb_install),
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Switch(
+                            checked = state.usbInstall,
+                            onCheckedChange = { on -> toggleUsbInstall(on) },
+                            enabled = enabled,
+                        )
+                    }
+                    HorizontalDivider()
+                    // 小米私有开关之二：USB 调试（安全设置）——写 persist.security.adbinput。
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.debug_switch_secure_adb),
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Switch(
+                            checked = state.secureAdb,
+                            onCheckedChange = { on -> toggleSecureAdb(on) },
+                            enabled = !state.blocked && handler.supportsTweakCommands,
+                        )
+                    }
+                    Text(
+                        text = stringResource(Res.string.debug_switch_secure_adb_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
                 }
             }
 

@@ -3708,6 +3708,9 @@
     <string name="debug_switch_no_apps">名單裡還沒有應用程式</string>
     <string name="debug_switch_pick_title">選擇應用程式</string>
     <string name="debug_switch_search">搜尋應用程式</string>
+	<string name="debug_switch_usb_install">USB 安裝</string>
+	<string name="debug_switch_secure_adb">USB 偵錯（安全設定）</string>
+	<string name="debug_switch_secure_adb_hint">寫入 persist.security.adbinput，需要 root 或 root 身分的 Shizuku；部分機型重開機後才生效</string>
     <string name="debug_switch_remove">移除</string>
     <string name="debug_switch_unsupported">偵錯開關只有 Android 版才有</string>
     <string name="debug_switch_watching">監聽中 · 前景：</string>

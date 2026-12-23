@@ -59,6 +59,11 @@ object DebugSwitchManager {
     const val KEY_ADB_ENABLED = Settings.Global.ADB_ENABLED
     const val KEY_ADB_WIFI_ENABLED = "adb_wifi_enabled"
     const val KEY_DEV_SETTINGS = Settings.Global.DEVELOPMENT_SETTINGS_ENABLED
+    /** MIUI / HyperOS：「USB 安装」。 */
+    const val KEY_USB_INSTALL = "usb_install_enabled"
+    /** 小米的安全中心属性：「USB 安装」「USB 调试（安全设置）」。 */
+    const val PROP_ADBINSTALL = "persist.security.adbinstall"
+    const val PROP_ADBINPUT = "persist.security.adbinput"
 
     fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -77,6 +82,14 @@ object DebugSwitchManager {
 
     fun putGlobalInt(context: Context, key: String, value: Int): Boolean =
         runCatching { Settings.Global.putInt(context.contentResolver, key, value) }.isSuccess
+
+    /** 读一个系统属性（getprop）；读不到返回空串。 */
+    fun systemProperty(name: String): String = runCatching {
+        val p = ProcessBuilder("getprop", name).redirectErrorStream(true).start()
+        val out = p.inputStream.bufferedReader().use { it.readText() }.trim()
+        p.waitFor()
+        out
+    }.getOrDefault("")
 
     /** 有没有「使用情况访问」：appops 放行，或者直接持有 PACKAGE_USAGE_STATS。 */
     fun hasUsageAccess(context: Context): Boolean {
@@ -115,7 +128,22 @@ object DebugSwitchManager {
             keepOff = keepOff(context),
             held = p.getString(KEY_HOLD_PKG, "").orEmpty().isNotEmpty(),
             heldPkg = p.getString(KEY_HOLD_PKG, "").orEmpty(),
+            usbInstall = globalInt(context, KEY_USB_INSTALL) == 1 ||
+                systemProperty(PROP_ADBINSTALL) == "1",
+            secureAdb = systemProperty(PROP_ADBINPUT) == "1",
         )
+    }
+
+    /** 切 MIUI 的「USB 安装」开关（Global usb_install_enabled）；成功返回 null。 */
+    fun setUsbInstall(context: Context, on: Boolean): String? {
+        if (debuggingBlocked(context)) return "设备策略禁止调试（由管理员管理）"
+        if (!hasWrite(context)) return "还没授权写入系统设置，先点「用 Shizuku 授权」"
+        val target = if (on) 1 else 0
+        putGlobalInt(context, KEY_USB_INSTALL, target)
+        if (globalInt(context, KEY_USB_INSTALL) != target) {
+            return "USB 安装没有切换成功，系统拒绝了写入"
+        }
+        return null
     }
 
     /** 离开名单应用后是不是保持关闭、等用户手动恢复（默认关）。 */

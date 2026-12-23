@@ -4005,6 +4005,9 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="debug_switch_no_apps">No apps in the list yet</string>
     <string name="debug_switch_pick_title">Pick an app</string>
     <string name="debug_switch_search">Search apps</string>
+	<string name="debug_switch_usb_install">Install via USB</string>
+	<string name="debug_switch_secure_adb">USB debugging (Security settings)</string>
+	<string name="debug_switch_secure_adb_hint">Writes persist.security.adbinput; needs root (or root-mode Shizuku). Some phones apply it after a reboot.</string>
     <string name="debug_switch_remove">Remove</string>
     <string name="debug_switch_unsupported">Debug switches are only available on Android</string>
     <string name="debug_switch_watching">Watching · foreground: </string>

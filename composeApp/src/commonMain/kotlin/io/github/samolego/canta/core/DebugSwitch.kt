@@ -37,4 +37,8 @@ data class DebugSwitchState(
     val keepOff: Boolean = false,
     val held: Boolean = false,
     val heldPkg: String = "",
+    /** MIUI / HyperOS 的「USB 安装」（Global `usb_install_enabled` 或属性 persist.security.adbinstall）。 */
+    val usbInstall: Boolean = false,
+    /** MIUI / HyperOS 的「USB 调试（安全设置）」（属性 persist.security.adbinput）。 */
+    val secureAdb: Boolean = false,
 )

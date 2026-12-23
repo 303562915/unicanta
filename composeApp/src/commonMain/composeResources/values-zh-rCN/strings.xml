@@ -3917,6 +3917,9 @@
     <string name="debug_switch_no_apps">名单里还没有应用</string>
     <string name="debug_switch_pick_title">选择应用</string>
     <string name="debug_switch_search">搜索应用</string>
+	<string name="debug_switch_usb_install">USB 安装</string>
+	<string name="debug_switch_secure_adb">USB 调试（安全设置）</string>
+	<string name="debug_switch_secure_adb_hint">写 persist.security.adbinput，需要 root 或 root 身份的 Shizuku；部分机型重启后才生效</string>
     <string name="debug_switch_remove">移除</string>
     <string name="debug_switch_unsupported">调试开关只有 Android 版才有</string>
     <string name="debug_switch_watching">监听中 · 前台：</string>

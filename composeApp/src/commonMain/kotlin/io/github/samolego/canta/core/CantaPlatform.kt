@@ -700,6 +700,15 @@ interface CantaPlatform {
     /** 立刻把规则关掉的调试恢复回来（「保持关闭」模式下由用户手动点）。 */
     fun restoreDebugNow() {}
 
+    /**
+     * 切 MIUI / HyperOS 的「USB 安装」开关（Global `usb_install_enabled`）。
+     * 成功返回 null，失败返回原因；非小米 ROM 上写这个 key 可能没有效果。
+     */
+    fun setUsbInstall(on: Boolean): String? = "当前平台不支持调试开关"
+
+    /** 读一个系统属性（getprop）；读不到返回空串（桌面 / 网页 / 测试也返回空串）。 */
+    fun systemProperty(name: String): String = ""
+
     // ---------------------------------------------------------------------------------------
     // 紫罗兰工具箱：本地偏好（传感器白名单、原机属性备份等）与任意文件选择（分区写入、模块刷入）。
     // 桌面 / 网页 / 测试沿用默认实现，页面会显示不支持。
