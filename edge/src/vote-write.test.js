@@ -588,12 +588,32 @@ describe("description fix votes", () => {
     expect(db.fixVotes.size).toBe(1);
   });
 
-  it("marks the fix applied once it clears 50 agreeing votes", async () => {
+  it("applies at 8 of 10 total votes and 80% agreement", async () => {
     const db = new FakeD1();
-    db.seedFix("7", { agrees: 49, disagrees: 0 });
+    db.seedFix("7", { agrees: 7, disagrees: 2 });
     const response = await call(db, FIX, { body: { id: 7, agree: true } });
 
-    expect(await response.json()).toEqual({ agrees: 50, disagrees: 0, applied: true });
+    expect(await response.json()).toEqual({ agrees: 8, disagrees: 2, applied: true });
+  });
+
+  it("uses total votes: 7 of 10 fails, while 16 of 20 passes", async () => {
+    const tooFewAgrees = new FakeD1();
+    tooFewAgrees.seedFix("7", { agrees: 6, disagrees: 3 });
+    const short = await call(tooFewAgrees, FIX, { body: { id: 7, agree: true } });
+    expect(await short.json()).toEqual({ agrees: 7, disagrees: 3, applied: false });
+
+    const exactShare = new FakeD1();
+    exactShare.seedFix("8", { agrees: 15, disagrees: 4 });
+    const pass = await call(exactShare, FIX, { body: { id: 8, agree: true } });
+    expect(await pass.json()).toEqual({ agrees: 16, disagrees: 4, applied: true });
+  });
+
+  it("does not pass before 10 total votes even with 100% agreement", async () => {
+    const db = new FakeD1();
+    db.seedFix("7", { agrees: 8, disagrees: 0 });
+    const response = await call(db, FIX, { body: { id: 7, agree: true } });
+
+    expect(await response.json()).toEqual({ agrees: 9, disagrees: 0, applied: false });
   });
 
   it("rate limits the 21st vote in the same minute", async () => {

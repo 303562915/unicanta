@@ -82,6 +82,7 @@ import io.github.samolego.canta.generated.resources.df_fix_by
 import io.github.samolego.canta.generated.resources.df_history
 import io.github.samolego.canta.generated.resources.df_live
 import io.github.samolego.canta.generated.resources.df_missing
+import io.github.samolego.canta.generated.resources.df_mine
 import io.github.samolego.canta.generated.resources.df_no_desc
 import io.github.samolego.canta.generated.resources.df_none
 import io.github.samolego.canta.generated.resources.df_note_label
@@ -567,6 +568,18 @@ private fun FixCard(
                 maxLines = 1,
             )
             Spacer(Modifier.weight(1f))
+            if (own) {
+                Text(
+                    text = stringResource(Res.string.df_mine),
+                    style = FlText.caption2.copy(fontWeight = FlText.emphasized),
+                    color = scheme.primary,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(percent = 50))
+                        .background(scheme.primaryContainer)
+                        .padding(horizontal = 7.dp, vertical = 2.dp),
+                )
+                if (fix.applied) Spacer(Modifier.width(4.dp))
+            }
             if (fix.applied) {
                 Text(
                     text = stringResource(Res.string.df_applied),

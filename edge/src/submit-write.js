@@ -61,10 +61,10 @@ const GITHUB_PROJECT = /^https:\/\/(www\.)?github\.com\/[A-Za-z0-9]([A-Za-z0-9-]
 const GITHUB_REPO_SEGMENT = /^https:\/\/(www\.)?github\.com\/[^/]+\/([^/?#]+)/i;
 const GITHUB_DOT_REPO = /^https:\/\/(www\.)?github\.com\/[^/]+\/(\.|\.\.)$/i;
 
-// 推荐条目：至少 10 个赞、且赞成率 ≥ 80%（10:2 通过，10:3 不通过）；
-// 描述修正仍保持 50 个认同、80%。用整数比较，不用浮点，避免边界忽左忽右。
+// 推荐条目：至少 10 个认同票、且赞成率 ≥ 80%（10:2 通过，10:3 不通过）；
+// 描述修正：总票数至少 10，且认同率 ≥ 80%（8/10、16/20 通过）。用整数比较，不用浮点。
 const RECOMMEND_NEEDED_VOTES = 10;
-const DESCRIPTION_NEEDED_VOTES = 50;
+const DESCRIPTION_NEEDED_VOTES = 10;
 const SHARE_NUMERATOR = 4;
 const SHARE_DENOMINATOR = 5;
 
@@ -379,25 +379,25 @@ export async function settleRecommendations(env, project) {
   await env.DB.prepare(RECOMMEND_SETTLE_SQL).bind(winner ?? "", project).run();
 }
 
-/** 描述修正的结算（`private.description_fix_settle` 的本地版）：门槛「同意 ≥ 50 且 ≥ 80%」。 */
-async function settleDescriptionFixes(env, pkg) {
+/** 描述修正的结算（`private.description_fix_settle` 的本地版）：总票数 ≥ 10 且认同率 ≥ 80%。 */
+export async function settleDescriptionFixes(env, pkg) {
   const rows = await env.DB.prepare(FIX_SETTLE_ROWS_SQL).bind(pkg).all();
-  const winner = pickWinner(rows?.results, DESCRIPTION_NEEDED_VOTES);
+  const winner = pickWinner(rows?.results, DESCRIPTION_NEEDED_VOTES, true);
   await env.DB.prepare(FIX_SETTLE_SQL).bind(winner ?? "", pkg).run();
 }
 
 /**
- * `private.recommend_settle` / `private.description_fix_settle` 的挑选规则：取票数最多的那条，
- * 平票给更早提出的；两者都看「同意票数 ≥ 各自门槛」且赞成率 ≥ 80%。
+ * 推荐与描述修正都取票数最多的合格条目，平票给更早提出的；两者都要求认同率 ≥ 80%。
+ * 推荐的最低数按认同票计，描述修正按总票数计。
  */
-function pickWinner(rows, neededVotes) {
+function pickWinner(rows, neededVotes, byTotal = false) {
   let winner = null;
   let best = null;
   for (const row of rows ?? []) {
     const agrees = Number(row.agrees ?? 0);
     const disagrees = Number(row.disagrees ?? 0);
     const total = agrees + disagrees;
-    if (agrees < neededVotes) continue;
+    if ((byTotal ? total : agrees) < neededVotes) continue;
     if (agrees * SHARE_DENOMINATOR < Math.max(total, 1) * SHARE_NUMERATOR) continue;
     const createdAt = String(row.created_at ?? "");
     if (best === null

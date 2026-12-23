@@ -15,7 +15,7 @@
 // 拆不回逐个人（见 0010 的表头注释）。
 
 import { identityConfigured, resolveIdentity } from "./identity.js";
-import { settleRecommendations } from "./submit-write.js";
+import { settleDescriptionFixes, settleRecommendations } from "./submit-write.js";
 
 const PLAN_PATH = "/api/v1/plan-votes";
 const PACKAGE_PATH = "/api/v1/package-votes";
@@ -50,10 +50,10 @@ const MAX_CODENAME_LENGTH = 80;
 const MAX_ROM_LENGTH = 60;
 const MAX_BODY_BYTES = 8 * 1024;
 
-// 推荐条目：至少 10 个赞、且赞成率 ≥ 80%（10:2 通过，10:3 不通过）；
-// 描述修正仍保持 50 个认同、80%。用整数比较，不用浮点，避免边界忽左忽右。
+// 推荐条目：至少 10 个认同票、且赞成率 ≥ 80%；描述修正：总票数至少 10 且认同率 ≥ 80%。
+// 用整数比较，不用浮点，避免边界忽左忽右。
 const RECOMMEND_NEEDED_VOTES = 10;
-const DESCRIPTION_NEEDED_VOTES = 50;
+const DESCRIPTION_NEEDED_VOTES = 10;
 const NEEDED_SHARE_NUMERATOR = 4;
 const NEEDED_SHARE_DENOMINATOR = 5;
 
@@ -78,7 +78,7 @@ const RECOMMEND_BASELINE_SQL = `SELECT agrees, disagrees FROM recommendations_sn
 // 0023 之后「推荐条目」和「描述修正」都能在边缘**提交**了，所以新条目的 id 只在本地表里、不在投影里。
 // 只查投影的话，用户刚提交完给自己的条目投个票会拿到 `null`（「查不到」）—— 与 0014 那个缺包投票的洞同型。
 const RECOMMEND_LOCAL_SQL = `SELECT id, url FROM recommend_suggestions WHERE id = ?`;
-const FIX_LOCAL_SQL = `SELECT id FROM description_fixes WHERE id = ?`;
+const FIX_LOCAL_SQL = `SELECT id, pkg FROM description_fixes WHERE id = ?`;
 
 // 0050：取消不再删行 —— 旧逐人行带着 baseline_present 标记（它已经计入快照），删掉会让
 // 「快照 − 基线」里的基线一起消失，计数减不掉。置 active = 0 保留标记，票数 = 快照 +
@@ -404,10 +404,17 @@ function parseAgreePayload(payload) {
   return { value: { id, agree: agree !== false } };
 }
 
-/** 推荐条目 10 个认同票 + 80%；描述修正 50 个认同票 + 80%。 */
+/** 推荐条目：认同票达到门槛 + 80%认同率。 */
 function settled(agrees, disagrees, neededVotes) {
   const total = Math.max(agrees + disagrees, 1);
   return agrees >= neededVotes && agrees * NEEDED_SHARE_DENOMINATOR >= total * NEEDED_SHARE_NUMERATOR;
+}
+
+/** 描述修正：总票数达到 10，且认同率至少 80%（8/10、16/20 通过）。 */
+function descriptionSettled(agrees, disagrees) {
+  const total = agrees + disagrees;
+  return total >= DESCRIPTION_NEEDED_VOTES
+    && agrees * NEEDED_SHARE_DENOMINATOR >= total * NEEDED_SHARE_NUMERATOR;
 }
 
 function systemLabel(rom, romVersion) {
@@ -483,16 +490,14 @@ async function writeDescriptionFixVote(env, identity, parsed, now) {
   const fix = await env.DB.prepare(FIX_BASELINE_SQL).bind(parsed.id).first();
   const baselineAgrees = Number(fix?.agrees ?? 0);
   const baselineDisagrees = Number(fix?.disagrees ?? 0);
-  if (!fix) {
-    // 投影里没有 → 可能是 0023 之后**本机刚提交**的那条。本地行没有基线，票数全来自投票表。
-    let localFix = null;
-    try {
-      localFix = await env.DB.prepare(FIX_LOCAL_SQL).bind(parsed.id).first();
-    } catch {
-      localFix = null; // 0023 没应用：等价于查不到
-    }
-    if (!localFix) return literalReply("null");
+  // 本机新提的修正也会在这里投票；保留 pkg，票变动后重算 applied，免得列表一直卡在旧状态。
+  let localFix = null;
+  try {
+    localFix = await env.DB.prepare(FIX_LOCAL_SQL).bind(parsed.id).first();
+  } catch {
+    localFix = null; // 0023 没应用：等价于查不到
   }
+  if (!fix && !localFix) return literalReply("null");
 
   await env.DB.prepare(FIX_UPSERT_SQL)
     .bind(parsed.id, identity.userId, parsed.agree ? 1 : 0, canonicalUtc(now)).run();
@@ -500,7 +505,18 @@ async function writeDescriptionFixVote(env, identity, parsed, now) {
   const local = await env.DB.prepare(FIX_COUNTS_SQL).bind(parsed.id).first();
   const agrees = baselineAgrees + Number(local?.agrees ?? 0);
   const disagrees = baselineDisagrees + Number(local?.disagrees ?? 0);
-  return reply({ agrees, disagrees, applied: settled(agrees, disagrees, DESCRIPTION_NEEDED_VOTES) }, 200);
+  let applied = descriptionSettled(agrees, disagrees);
+  if (localFix?.pkg) {
+    try {
+      await settleDescriptionFixes(env, String(localFix.pkg));
+      const settledRow = await env.DB.prepare("SELECT applied FROM description_fixes WHERE id = ?")
+        .bind(parsed.id).first();
+      applied = Number(settledRow?.applied ?? 0) === 1;
+    } catch {
+      // The vote and counts have already been written; a later write can retry settlement.
+    }
+  }
+  return reply({ agrees, disagrees, applied }, 200);
 }
 
 /** 推荐条目票：与描述修正票同构，投影表是 `recommendations_snapshot`。 */

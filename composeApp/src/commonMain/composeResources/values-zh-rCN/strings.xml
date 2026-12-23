@@ -2219,7 +2219,7 @@
     <string name="df_showing_official">现在显示（官方说明）</string>
     <string name="df_no_desc">这个应用还没有说明，你可以写第一条。</string>
     <string name="df_fix_by">由 %1$s 修正 · %2$d/%3$d 人认同</string>
-    <string name="df_rule">认同满 %1$d 票、且认同率到 %2$d%% 时自动替换上面的说明；票数掉下去也会自动退回官方说明。</string>
+    <string name="df_rule">总票数满 %1$d 票、且认同率达到 %2$d%% 时自动替换上面的说明；票数掉下去也会自动退回官方说明。</string>
     <string name="df_edit_mine">修改我提交的修正</string>
     <string name="df_write">写一条修正</string>
     <string name="df_prompt">%1$s 是做什么的？用你自己的话说一遍。</string>
@@ -2230,6 +2230,7 @@
     <string name="df_update">更新修正</string>
     <string name="df_submit">提交修正</string>
     <string name="df_delete">删除</string>
+    <string name="df_mine">我的</string>
     <string name="df_withdraw_edit">撤回并编辑</string>
     <string name="df_delete_confirm_title">删除这条修正？</string>
     <string name="df_delete_confirm_body">删除后，这条修正和它收到的投票会一起移除。</string>
@@ -2248,7 +2249,7 @@
     <string name="df_agrees">%1$d 人认同</string>
     <string name="df_disagrees">%1$d 人不认同</string>
     <string name="df_live">已在所有页面生效；认同率掉下去会自动退回官方说明。</string>
-    <string name="df_missing">还差 %1$d 票认同</string>
+    <string name="df_missing">还差 %1$d 票</string>
     <string name="df_share_now"> · 现在 %1$d%%</string>
     <string name="df_enough_low_share">票数够了，但认同率只有 %1$d%%，还差 </string>
     <string name="df_wait_settle">已达成条件，等待后端结算</string>

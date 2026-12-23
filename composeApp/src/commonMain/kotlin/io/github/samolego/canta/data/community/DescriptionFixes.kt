@@ -7,8 +7,8 @@ import kotlinx.serialization.Serializable
  *
  * The published line comes from the bloat list and is written for a build that may be two ROMs old;
  * this is the same line as the people who run the app would write it. A rewrite takes effect once
- * [needed] votes agree with it *and* those agreeing votes are [shareNeeded] of all votes — the number
- * on the page says which of the two is still missing.
+ * at least [needed] total votes have been cast and [shareNeeded] of them agree — e.g. 8 of 10 or
+ * 16 of 20 — and the number on the page says which of the two is still missing.
  */
 @Serializable
 data class DescriptionFix(
@@ -31,7 +31,7 @@ data class DescriptionFix(
     val mine: Boolean? = null,
     /** True once the rewrite took effect: the app page shows [body] instead of the published line. */
     val applied: Boolean = false,
-    /** Agreeing votes needed before it can take effect; the backend's number, not a guess. */
+    /** Total votes needed before it can take effect; the backend's number, not a guess. */
     val needed: Int = VOTES_NEEDED,
     /** Share of all votes that has to agree; the backend's number, not a guess. */
     val shareNeeded: Float = SHARE_NEEDED,
@@ -41,20 +41,20 @@ data class DescriptionFix(
     /** Share of the votes that agree, null while nobody voted. */
     val share: Float? get() = if (votes == 0) null else agrees.toFloat() / votes
 
-    /** True when the counts here are enough for the rewrite to stand in. */
-    val satisfied: Boolean get() = agrees >= needed && (share ?: 0f) >= shareNeeded
+    /** True when the total-vote and agree-share bars are both met. */
+    val satisfied: Boolean get() = votes >= needed && (share ?: 0f) >= shareNeeded
 
-    /** Agreeing votes still missing, 0 once there are enough. */
-    val missingVotes: Int get() = (needed - agrees).coerceAtLeast(0)
+    /** Total votes still missing, 0 once there are enough. */
+    val missingVotes: Int get() = (needed - votes).coerceAtLeast(0)
 
     /** Voted again by this install? Then it can change its mind by tapping the other side. */
     val mineKnown: Boolean get() = mine != null
 
     companion object {
-        /** Agreeing votes a rewrite needs before it can replace the published description. */
-        const val VOTES_NEEDED = 50
+        /** Total votes a rewrite needs before it can replace the published description. */
+        const val VOTES_NEEDED = 10
 
-        /** Share of those votes that has to agree. */
+        /** Share of all votes that has to agree (8/10, 16/20); inclusive. */
         const val SHARE_NEEDED = 0.8f
     }
 }

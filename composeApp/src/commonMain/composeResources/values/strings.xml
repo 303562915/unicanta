@@ -2283,7 +2283,7 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="df_showing_official">Showing now (official text)</string>
     <string name="df_no_desc">This app has no description yet — you can write the first one.</string>
     <string name="df_fix_by">Fixed by %1$s · %2$d/%3$d agree</string>
-    <string name="df_rule">Replaces the text above once it has %1$d votes and a %2$d%% agree rate; falling below that switches back to the official text.</string>
+    <string name="df_rule">Replaces the text above once it has %1$d total votes and a %2$d%% agree rate; falling below that switches back to the official text.</string>
     <string name="df_edit_mine">Edit my submission</string>
     <string name="df_write">Write a fix</string>
     <string name="df_prompt">What is %1$s for? Say it in your own words.</string>
@@ -2294,6 +2294,7 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="df_update">Update fix</string>
     <string name="df_submit">Submit fix</string>
     <string name="df_delete">Delete</string>
+    <string name="df_mine">Mine</string>
     <string name="df_withdraw_edit">Withdraw &amp; edit</string>
     <string name="df_delete_confirm_title">Delete this fix?</string>
     <string name="df_delete_confirm_body">The fix and every vote on it will be removed.</string>
@@ -2312,7 +2313,7 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="df_agrees">%1$d agree</string>
     <string name="df_disagrees">%1$d disagree</string>
     <string name="df_live">Live everywhere; if the agree rate drops it switches back to the official text.</string>
-    <string name="df_missing">%1$d more agrees needed</string>
+    <string name="df_missing">%1$d more votes needed</string>
     <string name="df_share_now"> · %1$d%% now</string>
     <string name="df_enough_low_share">Enough votes, but only %1$d%% agree — still missing </string>
     <string name="df_wait_settle">Criteria met — waiting for the backend to settle</string>
