@@ -149,10 +149,10 @@
       "name": "unicanta",
       "package": "io.github.a303562915.unicanta",
       "repo": "303562915/unicanta",
-      "sha256": "f5bd4a7d0cf8858c374fa8cb304c29b428a1ba0c0865e8714acc0ef6428d1b66",
-      "size": 23544695,
-      "source": "https://github.com/303562915/unicanta/releases/download/v4.3.58/androidApp-release.apk",
-      "tag": "v4.3.58",
+      "sha256": "af4f9232dec39e4eb259e2fb490eaefcc7c2618246a231ed78dcb4b91f8aece7",
+      "size": 23546955,
+      "source": "https://github.com/303562915/unicanta/releases/download/v4.3.59/androidApp-release.apk",
+      "tag": "v4.3.59",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/303562915__unicanta/latest.apk"
     },
     {
@@ -409,14 +409,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/thejaustin__ShizukuPlus/latest.apk"
     },
     {
-      "asset": "BiliPai-0.15.0.apk",
+      "asset": "BiliPai-0.15.1.apk",
       "name": "BiliPai",
       "package": "com.android.purebilibili",
       "repo": "jay3-yy/BiliPai",
-      "sha256": "69363511157f6cf64cb7e3fd1513c2de6f2f5b32004d5b01a37737d40463909a",
-      "size": 33716400,
-      "source": "https://github.com/jay3-yy/BiliPai/releases/download/v0.15.0/BiliPai-0.15.0.apk",
-      "tag": "v0.15.0",
+      "sha256": "48bc80e0f3807dfae7a377a426de907994cce1f679c030dfb585bce0c8dc765f",
+      "size": 33752120,
+      "source": "https://github.com/jay3-yy/BiliPai/releases/download/v0.15.1/BiliPai-0.15.1.apk",
+      "tag": "v0.15.1",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/jay3-yy__BiliPai/latest.apk"
     },
     {
@@ -505,5 +505,5 @@
       "repo": "PeterCxy/Shelter"
     }
   ],
-  "updated_at": "2026-12-23T13:51:13Z"
+  "updated_at": "2026-12-23T23:00:34Z"
 }
