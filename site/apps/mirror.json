@@ -149,10 +149,10 @@
       "name": "unicanta",
       "package": "io.github.a303562915.unicanta",
       "repo": "303562915/unicanta",
-      "sha256": "f6f99e3e51126852d2fac6cee0b3018929d52bb84de2b26f58efd606e6690e0c",
-      "size": 23596463,
-      "source": "https://github.com/303562915/unicanta/releases/download/v4.3.57/androidApp-release.apk",
-      "tag": "v4.3.57",
+      "sha256": "f5bd4a7d0cf8858c374fa8cb304c29b428a1ba0c0865e8714acc0ef6428d1b66",
+      "size": 23544695,
+      "source": "https://github.com/303562915/unicanta/releases/download/v4.3.58/androidApp-release.apk",
+      "tag": "v4.3.58",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/303562915__unicanta/latest.apk"
     },
     {
@@ -464,6 +464,17 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/sky22333__skyadb/latest.apk"
     },
     {
+      "asset": "AndroidAdCleaner-0.4.5-android-arm64.apk",
+      "name": "肉呆去广告",
+      "package": "com.ahuamiao.adcleaner",
+      "repo": "rddmwmddr/android-ad-cleaner",
+      "sha256": "4ab45bbd8b71410aeb53f2096167a66cfcd2f88381bebdf4ba40d24b85dd41a6",
+      "size": 52926086,
+      "source": "https://github.com/rddmwmddr/android-ad-cleaner/releases/download/v0.4.5/AndroidAdCleaner-0.4.5-android-arm64.apk",
+      "tag": "v0.4.5",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/rddmwmddr__android-ad-cleaner/latest.apk"
+    },
+    {
       "asset": "stellar-v1.1-release.apk",
       "name": "Stellar",
       "package": "roro.stellar.manager",
@@ -494,5 +505,5 @@
       "repo": "PeterCxy/Shelter"
     }
   ],
-  "updated_at": "2026-12-23T06:03:55Z"
+  "updated_at": "2026-12-23T13:51:13Z"
 }
