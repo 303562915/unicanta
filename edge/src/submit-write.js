@@ -418,20 +418,32 @@ function pickWinner(rows, neededVotes, byTotal = false) {
  *   * 项目已经有任何一行（别人提的、待审或已上榜）→ **拒绝**，回 `duplicate`；
  *   * 别的身份提别的项目 → 新增。
  */
-async function fillRecommendationIcon(env, id, url, resolveIcon, stamp) {
+async function fillRecommendationIcon(env, id, url, resolveIcon, stamp, uploadIcon) {
   if (typeof resolveIcon !== "function") return;
   try {
     const existing = await env.DB.prepare(ICON_OVERLAY_EXISTS_SQL).bind(String(id)).first();
     if (existing) return;
-    const icon = await resolveIcon(url);
-    if (typeof icon !== "string" || icon.length === 0 || icon.length > 300 || !/^https:\/\//i.test(icon)) return;
+    const resolved = await resolveIcon(url);
+    if (typeof resolved !== "string" || resolved.length === 0 || resolved.length > 300 || !/^https:\/\//i.test(resolved)) return;
+    // 先解析出 GitHub raw 直链，再尽量转存到我们的图床（cloudflare-imgbed-erh）；转存失败就用 raw 直链兜底。
+    let icon = resolved;
+    if (typeof uploadIcon === "function") {
+      try {
+        const hosted = await uploadIcon(resolved, url, String(id));
+        if (typeof hosted === "string" && hosted.length > 0 && hosted.length <= 300 && /^https:\/\//i.test(hosted)) {
+          icon = hosted;
+        }
+      } catch {
+        // 图床失败不挡上传，保留 raw 直链。
+      }
+    }
     await env.DB.prepare(ICON_OVERLAY_INSERT_SQL).bind(String(id), icon, stamp).run();
   } catch {
     // 图标是附赠项：解析失败不能挡住推荐上传；定时工作流会再补。
   }
 }
 
-async function submitRecommendation(env, identity, parsed, now, resolveIcon) {
+async function submitRecommendation(env, identity, parsed, now, resolveIcon, uploadIcon) {
   const stamp = canonicalUtc(now);
   const project = parsed.url.toLowerCase();
 
@@ -449,7 +461,7 @@ async function submitRecommendation(env, identity, parsed, now, resolveIcon) {
       stamp, String(existing.id),
     ).run();
     await settleQuietly(() => settleRecommendations(env, project));
-    await fillRecommendationIcon(env, existing.id, parsed.url, resolveIcon, stamp);
+    await fillRecommendationIcon(env, existing.id, parsed.url, resolveIcon, stamp, uploadIcon);
     return reply({ id: Number(existing.id) }, 200);
   }
 
@@ -487,7 +499,7 @@ async function submitRecommendation(env, identity, parsed, now, resolveIcon) {
   // 原文每次写完都调 `private.recommend_settle(url)`。刚插进去的这一条没有票，结算不会改任何东西，
   // 但同项目若已有本机行（理论上被上面的闸拦住），这一步会把 `applied` 收回到唯一一条上。
   await settleQuietly(() => settleRecommendations(env, project));
-  await fillRecommendationIcon(env, id, parsed.url, resolveIcon, stamp);
+  await fillRecommendationIcon(env, id, parsed.url, resolveIcon, stamp, uploadIcon);
   return reply({ id: Number(id) }, 200);
 }
 
@@ -653,7 +665,7 @@ export async function submitWrite(request, env, options = {}) {
 
   try {
     if (route.action === "recommend") {
-      return await submitRecommendation(env, identity, validated.value, now, options.resolveIcon);
+      return await submitRecommendation(env, identity, validated.value, now, options.resolveIcon, options.uploadIcon);
     }
     if (route.action === "descriptionDelete") {
       return await deleteDescriptionFix(env, identity, validated.value, now);

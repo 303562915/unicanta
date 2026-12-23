@@ -249,16 +249,6 @@ const val GITHUB_SNAPSHOT_URL =
     "https://raw.githubusercontent.com/303562915/unicanta/master/site/db/plans.json"
 
 /**
- * 推荐条目快照的两个地址：同一份 `db-backup.yml` 生成，只是文件名换成 `recommendations.json`。
- *
- * 条目内容、赞成/反对数对所有人都一样（`p_voter` 在 SQL 里只影响 `mine`），
- * 所以它和方案列表一样可以从 GitHub 读，见 [suggestedApps]。
- */
-const val PAGES_SUGGESTIONS_URL = "https://303562915.github.io/unicanta/db/recommendations.json"
-const val GITHUB_SUGGESTIONS_URL =
-    "https://raw.githubusercontent.com/303562915/unicanta/master/site/db/recommendations.json"
-
-/**
  * 包的安全分数（`package_scores_for`）快照的两个地址。
  *
  * 那个函数是只读的、**不接受身份参数**：同一个 ROM 上所有人拿到同一份数据，所以整份表适合搬进
@@ -275,7 +265,7 @@ const val GITHUB_SCORES_URL =
  * 同一批快照在**图床**（国内线路）上的地址，目录 `unicanta/db`。
  *
  * 三个渠道的优先级是固定的：**图床 → Pages → GitHub raw**（读的地方见 [offlinePlans] /
- * [offlineSuggestions]，包分数那边见 `Telemetry.deviceScoresFromSnapshot`）。
+ * 包分数那边见 `Telemetry.deviceScoresFromSnapshot`）。
  *
  *   * 图床是自建的 Cloudflare ImageBed，国内直连最快——APK 更新包早就走这条路（`file_bed`），
  *     这几份 JSON 是同一套做法；
@@ -291,9 +281,6 @@ const val BED_DB_BASE_URL = ImageBed.BASE_URL + "/file/" + ImageBed.ROOT + "/db"
 
 /** 方案快照的图床地址（`db-backup.yml` 传的 `site/db/plans.json`）。 */
 const val BED_SNAPSHOT_URL = "$BED_DB_BASE_URL/plans.json"
-
-/** 推荐条目快照的图床地址（`db-backup.yml` 传的 `site/db/recommendations.json`）。 */
-const val BED_SUGGESTIONS_URL = "$BED_DB_BASE_URL/recommendations.json"
 
 /** 包安全分数快照的图床地址（`db-backup.yml` 传的 `site/db/package_scores.json`）。 */
 const val BED_SCORES_URL = "$BED_DB_BASE_URL/package_scores.json"
@@ -380,8 +367,6 @@ private const val SNAPSHOT_BED_TIMEOUT_MS = 6_000L
 
 /** 推荐页是用户点击进入详情的热路径：CF 快照等 8 秒就够，失败后尽快用静态快照。 */
 private const val RECOMMEND_SNAPSHOT_TOTAL_BUDGET_MS = 8_000L
-private const val RECOMMEND_SNAPSHOT_BED_TIMEOUT_MS = 4_000L
-private const val RECOMMEND_SNAPSHOT_TIMEOUT_MS = 6_000L
 
 /**
  * 公开快照一次要多少行：Pages 那条投影的上限就是 100（要多了直接 400），所以取上限，
@@ -900,11 +885,6 @@ class PlanRepository(
     private val persistSnapshot: (suspend (List<CommunityPlan>) -> Unit)? = null,
     /** 读回 [persistSnapshot] 存下的那一份；null 表示没有或读不出来。 */
     private val loadPersisted: (suspend () -> List<CommunityPlan>)? = null,
-    /** 推荐条目快照的 URL（Pages / raw），与方案快照同一套生成方式，只是文件名不同。 */
-    private val suggestionUrl: String = GITHUB_SUGGESTIONS_URL,
-    private val suggestionMirrorUrl: String = PAGES_SUGGESTIONS_URL,
-    /** 推荐条目快照的图床地址：第一渠道，与 [snapshotBedUrl] 同一套规矩。 */
-    private val suggestionBedUrl: String = BED_SUGGESTIONS_URL,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
     /**
@@ -957,16 +937,11 @@ class PlanRepository(
     private val planWrittenRecently: Boolean
         get() = planWrittenAt != 0L && currentTimeMillis() - planWrittenAt < PLAN_WRITE_FRESH_MS
 
-    /** 推荐条目快照读成功一次的缓存；只在服务器读不到时当兜底，有缓存就用、不按时间过期。 */
-    @Volatile
-    private var suggestionCache: List<SuggestedApp>? = null
-
     /**
      * 推荐域写成功后作废本机落盘/内存快照缓存：下一次读必须重新问 D1
-     * （`recommendations_visible` 已即时并集本机写入）；边缘不可用时仍走原有离线/后端回落。
+     * （`recommendations_visible` 已即时并集本机写入）；边缘不可用时仍走磁盘缓存/后端回落。
      */
     private fun invalidateRecommendationSnapshot() {
-        suggestionCache = null
         invalidateSnapshotCache(RECOMMENDATION_SNAPSHOT_CACHE_KEY)
     }
 
@@ -983,25 +958,9 @@ class PlanRepository(
     private var snapshotFailedAt: Long = 0L
 
     /**
-     * 推荐快照上一次「三个源都不通」的时间；与 [snapshotFailedAt] 同一条退避规矩。
-     *
-     * 推荐页是轮询热路径，而这个方法以前**没有**退避：三个源各超时一次（6+15+15 秒），
-     * 断网时每轮刷新都要等满，还会每次刷一条「都不通」的 WARNING。现在失败后 60 秒内直接读随包。
-     */
-    private var suggestionFailedAt: Long = 0L
-
-    /**
-     * 离线链同一时刻只让一个协程去拉。
-     *
-     * 2026-12-02 的真事：启动瞬间两个页面同时要推荐快照，两次请求并发跑——一次很快失败
-     * （连不上），另一次 700 ms 后成功。日志页于是先出现一条「三个源都不通 → 随包内置」的
-     * WARNING，紧接着一条「图床（52 条）」的 INFO，看起来自相矛盾，其实是两个调用各写各的结局，
-     * 顺带把三份文件各请求了两遍。加锁之后第二个调用直接复用第一个的结果。
-     *
-     * 两个锁分开：方案与推荐互不阻塞（推荐页刷不出来不该拖住方案列表）。
+     * 方案快照离线链同一时刻只让一个协程去拉（推荐快照改走 D1 接口后不再需要单独的锁）。
      */
     private val plansSnapshotLock = Mutex()
-    private val suggestionsSnapshotLock = Mutex()
 
     /** 机型图片清单读成功一次的缓存；与 [snapshotCache] 同理（一份十几 KB，别反复拉）。 */
     @Volatile
@@ -1040,7 +999,6 @@ class PlanRepository(
         snapshotCache = null
         snapshotCachedAt = 0L
         planSnapshotReadAt = 0L
-        suggestionCache = null
         // 边缘方案快照是本机落盘的那份按 viewer 分格的缓存：三份路由实例（整表 / 我的 / 按机型）
         // 写后都要作废旧内容，否则刚写的方案或票会被写前缓存盖住。
         invalidateSnapshotCache(PLAN_SNAPSHOT_CACHE_KEY)
@@ -4927,9 +4885,8 @@ class PlanRepository(
      * ## 2026-12-15：CF 公开快照排在这一切之前
      *
      * 开关 [RECOMMENDATION_SNAPSHOT_READ_ENABLED]（现在**打开**）之后，先读 Pages 上那份 D1 投影：
-     * 每次调用都刷新一次（不吃本机缓存，新提交要立刻能看到）→ 仍然没有就照旧走下面
-     * 「打包 JSON / 三源快照 → rpc」。所以这一路**要么给出非空列表，要么立刻退回原来的路**，
-     * 不会因为快照这一层把页面画空。
+     * 每次调用都刷新一次（不吃本机缓存，新提交要立刻能看到）→ 服务器读不到就用本机磁盘缓存，
+     * 再没有才回退 RPC。**不再读随包 JSON，也不读图床/Pages/GitHub raw 上的 recommendations.json。**
      *
      * 投影里没有 `mine`，所以快照路径上那一格**由本机记录补**（[overlayMyRecommendVotes]，数据在
      * [MySnapshotVotes]）：那是「这台手机投过什么」，不是服务端真值——换设备 / 清数据之后就没了，
@@ -4937,7 +4894,7 @@ class PlanRepository(
      */
     suspend fun suggestedApps(viewer: String = ""): List<SuggestedApp>? {
         // 写后仍优先读边缘：D1 投影已把本机写入并集进来，写窗口若绕开它只会去问 402 的 RPC。
-        // 只有边缘确定不可用（Unavailable）才落回下面的离线快照 / Supabase。
+        // 只有边缘确定不可用（Unavailable）才落回磁盘缓存 / Supabase。
         if (RECOMMENDATION_SNAPSHOT_READ_ENABLED) {
             val cacheViewer = viewer.ifBlank { null }
             when (val edge = edgeSuggestionSnapshot.refreshResult(limit = SNAPSHOT_PAGE_LIMIT, viewerOverride = cacheViewer)) {
@@ -4947,7 +4904,7 @@ class PlanRepository(
                     return rememberSuggestedApps(overlayMyRecommendVotes(viewer, edge.rows))
                 }
                 SnapshotRefreshResult.Unavailable -> {
-                    // 服务器读不到：用本机磁盘上最后一次成功的缓存（ScreenCache），没有就继续走旧源。
+                    // 服务器读不到：用本机磁盘上最后一次成功的缓存（ScreenCache），没有就回退 RPC。
                     edgeSuggestionSnapshot.cached(viewerOverride = cacheViewer)?.let { cached ->
                         markAnswered()
                         return rememberSuggestedApps(overlayMyRecommendVotes(viewer, cached))
@@ -4955,10 +4912,7 @@ class PlanRepository(
                 }
             }
         }
-        val snapshot = offlineSuggestions()
         val body = buildJsonObject { put("p_voter", viewer) }.toString()
-        // 快照不带查看者专属的 mine；Supabase 还活着时最多等 4 秒补一次，
-        // 超时就先用快照 + 本机投票记录，别把 30 秒 × 重试都压到详情页首屏上。
         val text = rpcShort("recommend_suggestions", body, timeoutMs = 4_000L)
         val live = text?.let { answered ->
             runCatching {
@@ -4966,73 +4920,7 @@ class PlanRepository(
             }.getOrNull()
         }
         if (live != null) return rememberSuggestedApps(live)
-        return rememberSuggestedApps(snapshot?.let { overlayMyRecommendVotes(viewer, it) })
-    }
-
-    /**
-     * 读推荐条目的快照；读不到就是 null（调用方接着走 rpc）。
-     *
-     * 解析出来是 `SuggestedApp` 但 `mine` 一律留空：快照是全社区共用的一份，
-     * 里面**不该**、也**不能**带上"这台手机投过没"。谁投过由客户端自己的本地状态叠加。
-     */
-    private suspend fun offlineSuggestions(): List<SuggestedApp>? {
-        // 有内存缓存就直接用（不按时间过期）；服务器恢复后由上面的边缘路径刷新。
-        suggestionCache?.let { return it }
-        return suggestionsSnapshotLock.withLock {
-            suggestionCache?.let { return@withLock it }
-            // 刚失败过：60 秒内不再三源全试（推荐页是轮询热路径，断网时每轮都要等满 36 秒）。
-            if (suggestionFailedAt != 0L &&
-                currentTimeMillis() - suggestionFailedAt < SNAPSHOT_RETRY_BACKOFF_MS
-            ) {
-                return@withLock suggestionCache
-            }
-            val sources = listOf(
-                Triple(suggestionBedUrl, RECOMMEND_SNAPSHOT_BED_TIMEOUT_MS, "图床"),
-                Triple(suggestionMirrorUrl, RECOMMEND_SNAPSHOT_TIMEOUT_MS, "Pages"),
-                Triple(suggestionUrl, RECOMMEND_SNAPSHOT_TIMEOUT_MS, "GitHub raw"),
-            )
-            // 失败原因会拼进最后那条 WARNING（见 LogUtils.ROUTE_TAG）。
-            val failures = mutableListOf<String>()
-            for ((url, timeoutMs, route) in sources) {
-                if (url.isBlank()) continue
-                val text = try {
-                    withTimeoutOrNull(timeoutMs) {
-                        val response = client.get(url)
-                        if (response.status.isSuccess()) {
-                            response.bodyAsText()
-                        } else {
-                            failures += "$route=HTTP ${response.status.value}"
-                            null
-                        }
-                    }
-                } catch (e: CancellationException) {
-                    // 同 [offlinePlans]：被取消不是「源不可用」，别记失败、别触发退避。
-                    throw e
-                } catch (e: Throwable) {
-                    failures += "$route=${e::class.simpleName ?: "异常"}"
-                    null
-                }
-                if (text == null) {
-                    if (failures.none { it.startsWith("$route=") }) failures += "$route=超时或连不上"
-                    continue
-                }
-                val rows = runCatching {
-                    json.parseToJsonElement(text).jsonArray.map(::parseSuggestedApp)
-                }.getOrDefault(emptyList())
-                if (rows.isEmpty()) {
-                    failures += "$route=内容为空"
-                    continue
-                }
-                LogUtils.i(LogUtils.ROUTE_TAG, "推荐快照 · $route（${rows.size} 条）")
-                suggestionCache = rows
-                suggestionFailedAt = 0L
-                return@withLock rows
-            }
-            // 网络不通 → 用本机最后一次读到的内存缓存；没有就是 null（不再读随包 JSON）。
-            suggestionFailedAt = currentTimeMillis()
-            LogUtils.w(LogUtils.ROUTE_TAG, "推荐快照 · ${routeFailures(failures)} → 无可用源")
-            suggestionCache
-        }
+        return null
     }
 
     /**
@@ -5067,7 +4955,7 @@ class PlanRepository(
         // 先试边缘（`POST /api/v1/recommendations`，回 `{id}`）：Supabase 那条整体 402。
         // 项目地址不是 GitHub 时会 400 + `{error,message}`，那种也算「边缘没给」→ 落回下面那一行。
         val edgeText = if (EDGE_WRITE_ENABLED) {
-            edgeWrite.postJson("/api/v1/recommendations", payload, proof, timeoutMs = 6_000L)
+            edgeWrite.postJson("/api/v1/recommendations", payload, proof, timeoutMs = 15_000L)
         } else {
             null
         }
@@ -5075,7 +4963,7 @@ class PlanRepository(
         val id = runCatching {
             json.parseToJsonElement(text).jsonObject["id"]?.jsonPrimitive?.longOrNull
         }.getOrNull()
-        // 推荐条目是另外那一份快照（suggestionCache + D1 投影缓存），一起作废。
+        // 推荐条目是另外那一份 D1 投影缓存，一起作废。
         if (id != null) {
             invalidateRecommendationSnapshot()
         }

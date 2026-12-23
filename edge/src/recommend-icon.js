@@ -147,3 +147,82 @@ export async function resolveRecommendationIcon(projectUrl, { fetchImpl = fetch,
     clearTimeout(timer);
   }
 }
+
+// ---------------------------------------------------------------- 上传到我们的图床
+//
+// 协议与客户端 `data/imagebed/ImageBed.kt` 一致：POST multipart 到 /api/upload，字段 uid /
+// folder / fileName / overwrite / file。uid 是公开的上传 token（本来就在 APK 里），不是用户身份。
+// 目录固定 `unicanta/推荐图标`，文件名用 owner-repo 的 slug（与 tools/fetch-recommend-icons.py 同名）。
+const IMAGE_BED_UPLOAD_URL = "https://cloudflare-imgbed-erh.pages.dev/api/upload";
+const IMAGE_BED_TOKEN = "imgbed_a9ca1aaf9b3ada8ef67725bc04122824f1db3123dc4a5b46434f1fad2c24cb20";
+const IMAGE_BED_ICON_FOLDER = "unicanta/推荐图标";
+const MAX_ICON_BYTES = 2 * 1024 * 1024;
+const RASTER_ICON_TYPES = new Set(["image/png", "image/webp", "image/jpeg", "image/jpg"]);
+
+/** owner-repo 的 slug；拿不到 GitHub 项目名时用 rec-<id>。 */
+export function iconSlug(projectUrl, id = "") {
+  const parts = githubProjectParts(projectUrl);
+  const raw = parts ? `${parts[0]}-${parts[1]}` : `rec-${id || "icon"}`;
+  const slug = raw.toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^[-._]+|[-._]+$/g, "");
+  return slug || `rec-${id || "icon"}`;
+}
+
+function iconTypeFromBytes(bytes) {
+  if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return "image/png";
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
+  if (bytes.length >= 12 && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46
+      && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50) return "image/webp";
+  return "";
+}
+
+function extensionOf(type) {
+  if (type === "image/png") return "png";
+  if (type === "image/webp") return "webp";
+  return "jpg";
+}
+
+/**
+ * 把 [iconUrl] 的图标下载下来，上传到我们的图床（`cloudflare-imgbed-erh.pages.dev`），返回图床直链。
+ * 任何一步失败都返回 null（调用方退回 GitHub raw 地址）。
+ */
+export async function uploadRecommendationIcon(iconUrl, projectUrl, id = "", { fetchImpl = fetch, timeoutMs = 6000 } = {}) {
+  if (typeof iconUrl !== "string" || !/^https:\/\//i.test(iconUrl)) return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), Math.max(1, Math.min(timeoutMs, 10000)));
+  try {
+    const response = await fetchImpl(iconUrl, {
+      method: "GET",
+      redirect: "follow",
+      signal: controller.signal,
+      headers: { Accept: "image/png,image/webp,image/jpeg;q=0.9,*/*;q=0.1", "User-Agent": "UniCanta-Recommend-Icon" },
+    });
+    if (!response || !response.ok) return null;
+    const declared = String(response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (bytes.length === 0 || bytes.length > MAX_ICON_BYTES) return null;
+    const type = RASTER_ICON_TYPES.has(declared) ? declared : iconTypeFromBytes(bytes);
+    if (!type) return null;
+    const fileName = `${iconSlug(projectUrl, id)}.${extensionOf(type)}`;
+    const form = new FormData();
+    form.append("uid", IMAGE_BED_TOKEN);
+    form.append("folder", IMAGE_BED_ICON_FOLDER);
+    form.append("fileName", fileName);
+    form.append("overwrite", "1");
+    form.append("file", new Blob([bytes], { type }), fileName);
+    const uploaded = await fetchImpl(IMAGE_BED_UPLOAD_URL, {
+      method: "POST",
+      body: form,
+      signal: controller.signal,
+      headers: { "User-Agent": "UniCanta-Recommend-Icon" },
+    });
+    if (!uploaded || !uploaded.ok) return null;
+    const body = await uploaded.json().catch(() => null);
+    if (!body || Number(body.code ?? 0) !== 0) return null;
+    const url = typeof body.url === "string" ? body.url : "";
+    return /^https:\/\//i.test(url) ? url : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}

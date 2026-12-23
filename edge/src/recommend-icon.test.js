@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { githubProjectParts, resolveRecommendationIcon } from "./recommend-icon.js";
+import { githubProjectParts, iconSlug, resolveRecommendationIcon, uploadRecommendationIcon } from "./recommend-icon.js";
 
 function head(status, type, url) {
   return {
@@ -71,5 +71,52 @@ describe("recommendation upload icon resolver", () => {
     const result = await resolveRecommendationIcon("not a url", { fetchImpl: async () => { calls += 1; return null; } });
     expect(result).toBeNull();
     expect(calls).toBe(0);
+  });
+});
+
+describe("recommendation icon upload to the image bed", () => {
+  const raw = "https://raw.githubusercontent.com/owner/repo/abc/ic_launcher.png";
+  const hosted = "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/推荐图标/owner-repo.png";
+
+  it("downloads the raw icon and posts it as multipart to the image bed", async () => {
+    const calls = [];
+    const result = await uploadRecommendationIcon(raw, "https://github.com/owner/repo", "42", {
+      fetchImpl: async (url, init) => {
+        calls.push({ url, init });
+        if (url === raw) {
+          return {
+            ok: true,
+            status: 200,
+            headers: new Headers({ "content-type": "image/png" }),
+            arrayBuffer: async () => new Uint8Array([0x89, 0x50, 0x4e, 0x47]).buffer,
+          };
+        }
+        return { ok: true, status: 200, json: async () => ({ code: 0, url: hosted }) };
+      },
+    });
+    expect(result).toBe(hosted);
+    expect(iconSlug("https://github.com/owner/repo")).toBe("owner-repo");
+    expect(calls).toHaveLength(2);
+    expect(calls[0].url).toBe(raw);
+    expect(calls[1].url).toBe("https://cloudflare-imgbed-erh.pages.dev/api/upload");
+    expect(calls[1].init.method).toBe("POST");
+    expect(calls[1].init.body).toBeInstanceOf(FormData);
+    expect(calls[1].init.body.get("folder")).toBe("unicanta/推荐图标");
+    expect(calls[1].init.body.get("fileName")).toBe("owner-repo.png");
+    expect(calls[1].init.body.get("overwrite")).toBe("1");
+    expect(calls[1].init.body.get("file")).toBeTruthy();
+  });
+
+  it("returns null when the image bed refuses or the download fails", async () => {
+    const refused = await uploadRecommendationIcon(raw, "https://github.com/owner/repo", "42", {
+      fetchImpl: async (url) => url === raw
+        ? { ok: true, status: 200, headers: new Headers({ "content-type": "image/png" }), arrayBuffer: async () => new Uint8Array([0x89, 0x50, 0x4e, 0x47]).buffer }
+        : { ok: false, status: 500, json: async () => ({ code: 1, msg: "nope" }) },
+    });
+    expect(refused).toBeNull();
+    const missing = await uploadRecommendationIcon(raw, "https://github.com/owner/repo", "42", {
+      fetchImpl: async () => ({ ok: false, status: 404, headers: new Headers() }),
+    });
+    expect(missing).toBeNull();
   });
 });

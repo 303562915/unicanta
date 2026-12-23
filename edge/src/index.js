@@ -25,7 +25,7 @@ import { readPackageScores, readSnapshot } from "./snapshot-read.js";
 import { readSponsorOwner } from "./sponsor-read.js";
 import { sharedPlanWrite } from "./shared-plan-write.js";
 import { submitWrite } from "./submit-write.js";
-import { resolveRecommendationIcon } from "./recommend-icon.js";
+import { resolveRecommendationIcon, uploadRecommendationIcon } from "./recommend-icon.js";
 import { recommendAppMeta } from "./recommend-app-meta.js";
 import { telemetryExtraWrite } from "./telemetry-extra.js";
 import { telemetryWrite } from "./telemetry-write.js";
@@ -392,7 +392,7 @@ export default {
     // 所以必须排在 snapshotRoutes 之前，且写模块对 GET 返回 null 把读让出去。
     if (url.pathname === "/api/v1/recommendations" || url.pathname === "/api/v1/description-fixes"
       || url.pathname === "/api/v1/description-fix-deletes") {
-      const submitted = await submitWrite(request, env, { resolveIcon: resolveRecommendationIcon });
+      const submitted = await submitWrite(request, env, { resolveIcon: resolveRecommendationIcon, uploadIcon: uploadRecommendationIcon });
       if (submitted) return submitted;
     }
 

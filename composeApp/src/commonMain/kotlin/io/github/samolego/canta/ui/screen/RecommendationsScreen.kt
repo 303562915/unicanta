@@ -1801,16 +1801,27 @@ private fun SuggestComposerDialog(
             ) {
                 rowKeys.forEach { key ->
                     val chosen = category == key
-                    Text(
-                        text = categoryLabel(key),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (chosen) Color.White else scheme.onSurface,
+                    Box(
                         modifier = Modifier
+                            .weight(1f)
                             .clip(RoundedCornerShape(percent = 50))
                             .background(if (chosen) scheme.primary else FlSurfaceLevel.Page.raised.colorOf(scheme))
                             .clickable { category = key }
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                    )
+                            .padding(horizontal = 4.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = categoryLabel(key),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (chosen) Color.White else scheme.onSurface,
+                            maxLines = 1,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+                // 最后一行不足 3 个时补占位，保持每格宽度与前面几行一致。
+                repeat(3 - rowKeys.size) {
+                    Spacer(modifier = Modifier.weight(1f))
                 }
             }
         }

@@ -11,16 +11,13 @@
      `mipmap-*/ic_launcher*.png|webp`（不下载整个 APK）；
   5. 已经是 GitHub raw 地址的条目直接把图取回来托管到 Pages。
 
-下载后裁方、压成 256×256 PNG，写进仓库的 `site/icons/<slug>.png`，再把 GitHub Pages 直链写进 D1 的
-`recommendation_icon_overlay`（`recommendations_visible` 会把它叠回 `recommend_suggestions.icon`）。
-
-为什么不再传图床：图床 `cloudflare-imgbed-erh.pages.dev` 是 Cloudflare Pages + Functions，免费档
-每天只有 10 万次 Functions 请求，曾经被同一批图标请求打到 75%。图标是**不可变**的小静态图，放进
-`site/icons/` 就是纯静态资产，由 `pages.yml` 把 `site/` 推到 `gh-pages` 分支、再由 GitHub Pages
-直接吐给客户端，完全不经过 Functions，也不占那 10 万次额度。
+下载后裁方、压成 256×256 PNG，写进仓库的 `site/icons/<slug>.png`，并上传到我们的图床
+`cloudflare-imgbed-erh.pages.dev`（目录 `unicanta/推荐图标`）；D1 的
+`recommendation_icon_overlay` 里写图床直链（`recommendations_visible` 会把它叠回
+`recommend_suggestions.icon`）。图床上传失败时退回 GitHub Pages 直链。
 
 幂等：只处理「没图」或「只是 GitHub raw 临时地址」的条目；`site/icons/<slug>.png` 已存在就直接复用
-（不覆盖维护者挑过的图），只把数据库里的地址补成 Pages 直链。找不到图的条目跳过、下次再试。
+（不覆盖维护者挑过的图），只把数据库里的地址补成图床直链。找不到图的条目跳过、下次再试。
 
 在 GitHub Actions 里跑（见 .github/workflows/recommend-icons.yml，新写出的图标由那一步提交推送，
 `pages.yml` 随后发布）；本机跑时走 HTTPS_PROXY。
@@ -45,6 +42,26 @@ CF_API = "https://api.cloudflare.com/client/v4/accounts/{account}/d1/database/{d
 SITE_BASE = "https://303562915.github.io/unicanta/icons/"
 # 仓库根 = 本文件所在目录（tools/）的上一级；不硬编码任何本机路径。
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# 图床（与客户端 ImageBed.kt 同一套）：地址 / token / 根目录从 ImageBed.kt 读，不另抄一份。
+IMAGE_BED_KT = os.path.join(
+    REPO_ROOT, "composeApp/src/commonMain/kotlin/io/github/samolego/canta/data/imagebed/ImageBed.kt"
+)
+
+
+def _image_bed_const(name: str, default: str = "") -> str:
+    try:
+        with open(IMAGE_BED_KT, encoding="utf-8") as f:
+            text = f.read()
+    except OSError:
+        return default
+    match = re.search(rf'const val {name} = "([^"]*)"', text)
+    return match.group(1) if match else default
+
+
+IMAGE_BED_BASE = _image_bed_const("BASE_URL", "https://cloudflare-imgbed-erh.pages.dev")
+IMAGE_BED_TOKEN = _image_bed_const("TOKEN")
+IMAGE_BED_ROOT = _image_bed_const("ROOT", "unicanta")
+IMAGE_BED_FOLDER = f"{IMAGE_BED_ROOT}/推荐图标"
 ICON_DIR = os.path.join(REPO_ROOT, "site", "icons")
 BUNDLED_CATALOG = os.path.join(
     REPO_ROOT, "ops/recommended_apps.json"
@@ -188,12 +205,40 @@ def bundled_icon_slug(icon: str) -> str:
     return slugify(base, "")
 
 
+def upload_icon_to_image_bed(slug: str, png: bytes) -> str | None:
+    """把 PNG 上传到图床 `unicanta/推荐图标/<slug>.png`（覆盖式），返回图床直链；失败返回 None。"""
+    if not IMAGE_BED_TOKEN or not png:
+        return None
+    name = slug + ".png"
+    try:
+        r = requests.post(
+            IMAGE_BED_BASE + "/api/upload",
+            files={"file": (name, png, "image/png")},
+            data={
+                "uid": IMAGE_BED_TOKEN,
+                "folder": IMAGE_BED_FOLDER,
+                "fileName": name,
+                "overwrite": "1",
+            },
+            timeout=60,
+        )
+        if r.status_code >= 400:
+            return None
+        payload = r.json()
+        url = str(payload.get("url") or "")
+        if payload.get("code") not in (None, 0) or not url.startswith("https://"):
+            return None
+        return url
+    except (requests.RequestException, ValueError):
+        return None
+
+
 def save_icon(slug: str, png: bytes) -> str:
-    """把 PNG 落到 site/icons/<slug>.png，返回它的 Pages 直链。"""
+    """把 PNG 落到 site/icons/<slug>.png，并上传到图床；返回图床直链（失败退回 Pages 直链）。"""
     os.makedirs(ICON_DIR, exist_ok=True)
     with open(icon_path(slug), "wb") as f:
         f.write(png)
-    return icon_url(slug)
+    return upload_icon_to_image_bed(slug, png) or icon_url(slug)
 
 
 def github_get(url: str, **kwargs):
@@ -599,7 +644,13 @@ def main() -> None:
                 continue
             slug, png = resolved
             if png is None:
-                link = icon_url(slug)
+                # 复用的本地文件也传一份到图床，D1 里统一写图床直链；传不上去才退回 Pages 直链。
+                try:
+                    with open(icon_path(slug), "rb") as f:
+                        existing = f.read()
+                except OSError:
+                    existing = b""
+                link = upload_icon_to_image_bed(slug, existing) or icon_url(slug)
                 update_icon(eid, link)
                 print(f"  reuse id={eid} ({name}) -> {link}")
                 continue

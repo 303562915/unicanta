@@ -360,7 +360,7 @@ function env(db, overrides = {}) {
 
 function call(db, path, {
   method = "POST", token = TOKEN, body, ip = IP, contentType = "application/json", opts = {},
-  resolveIcon,
+  resolveIcon, uploadIcon,
 } = {}) {
   const headers = {};
   if (contentType !== null) headers["Content-Type"] = contentType;
@@ -371,7 +371,10 @@ function call(db, path, {
     headers,
     body: body === undefined ? undefined : (typeof body === "string" ? body : JSON.stringify(body)),
   });
-  return submitWrite(request, env(db, opts), resolveIcon ? { resolveIcon } : {});
+  const options = {};
+  if (resolveIcon) options.resolveIcon = resolveIcon;
+  if (uploadIcon) options.uploadIcon = uploadIcon;
+  return submitWrite(request, env(db, opts), options);
 }
 
 /** 读侧的请求形状与 `index.test.js` / `snapshot-read.test.js` 一致：只给 DB。 */
@@ -642,6 +645,32 @@ describe("recommendation submissions", () => {
       resolveIcon: async () => { throw new Error("network down"); },
     });
     expect(failed.status).toBe(200);
+  });
+
+  it("hosts the resolved icon on the image bed and falls back to the raw URL", async () => {
+    const db = new FakeD1();
+    const raw = "https://raw.githubusercontent.com/owner/repo/abc/ic_launcher.png";
+    const hosted = "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/推荐图标/owner-repo.png";
+    const uploaded = [];
+    const response = await call(db, RECOMMEND, {
+      body: recommendation,
+      resolveIcon: async () => raw,
+      uploadIcon: async (icon, url, id) => { uploaded.push({ icon, url, id }); return hosted; },
+    });
+    expect(response.status).toBe(200);
+    const id = String((await response.json()).id);
+    expect(uploaded).toEqual([{ icon: raw, url: GITHUB_URL, id }]);
+    expect(db.iconOverlays.get(id)).toMatchObject({ icon: hosted });
+
+    const fallbackDb = new FakeD1();
+    const fallback = await call(fallbackDb, RECOMMEND, {
+      body: recommendation,
+      resolveIcon: async () => raw,
+      uploadIcon: async () => null,
+    });
+    expect(fallback.status).toBe(200);
+    const fallbackId = String((await fallback.json()).id);
+    expect(fallbackDb.iconOverlays.get(fallbackId)).toMatchObject({ icon: raw });
   });
 });
 
