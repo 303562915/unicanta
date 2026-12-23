@@ -74,13 +74,12 @@ fun LaunchLockScreen(gate: LaunchGate, onUnlock: () -> Unit) {
             .fillMaxSize()
             // Opaque, because this sits on top of the pages rather than in place of them.
             .background(scheme.background)
-            // A cover that lets a tap through to the list underneath is not a lock. Children take
-            // their own taps first; whatever is left is swallowed here instead of reaching the
-            // page below, which is otherwise still composed and still listening.
+            // 这块覆盖层自己占住命中区，下面的页面就不会收到这一下；只观察、不 consume，
+            // 否则输入框 / 按钮上的轻微手指滑动会让子节点在 Final 阶段把点击判为取消。
             .pointerInput(Unit) {
                 awaitPointerEventScope {
                     while (true) {
-                        awaitPointerEvent().changes.forEach { it.consume() }
+                        awaitPointerEvent()
                     }
                 }
             }
