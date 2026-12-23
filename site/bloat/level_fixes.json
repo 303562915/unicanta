@@ -1,7 +1,7 @@
 {
   "about": "Removal-level corrections for the package list, published here so a fix reaches every phone within a week without a release. Same shape as the bundled files/bloat_overrides.json: packages -> {removal, notes{lang}, source, issue}. source=maintainer means we wrote it after confirming on real hardware; source=community means it came in through the level-correction issue form and bloat-corrections.yml checked it. The app lays this file over the bundled table, so an entry here wins.",
-  "version": 40,
-  "updated": "2026-12-22",
+  "version": 41,
+  "updated": "2026-12-23",
   "packages": {
     "com.qualcomm.location": {
       "removal": "Expert",
@@ -1099,6 +1099,24 @@
       "notes": {
         "zh": "com.google.android.overlay.gmsconfig.china：com.google.android.overlay.gmsconfig.china｜摩托罗拉 X30 Pro\n \n✅ 包类型\n \nGMS配置 RRO 资源叠加包（国行China版本）\n摩托罗拉平台签名预置Overlay，纯资源包，无业务代码，无后台进程\n\n📌 作用\n \n专门为国行机型提供GMS谷歌服务对应的国内区域配置资源\n\n冻结后果：\n \n1. ✅ 手机通话、短信、WiFi、指纹、支付等原生核心功能完全不受影响\n​\n2. ❌ 如果后续手动开启/安装GMS谷歌服务，谷歌相关配置加载异常，GMS功能报错\n​\n3. ⚠️ OTA升级有可能校验预置文件缺失，升级失败（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
         "en": "com.google.android.overlay.gmsconfig.china：com.google.android.overlay.gmsconfig.china｜摩托罗拉 X30 Pro\n \n✅ 包类型\n \nGMS配置 RRO 资源叠加包（国行China版本）\n摩托罗拉平台签名预置Overlay，纯资源包，无业务代码，无后台进程\n\n📌 作用\n \n专门为国行机型提供GMS谷歌服务对应的国内区域配置资源\n\n冻结后果：\n \n1. ✅ 手机通话、短信、WiFi、指纹、支付等原生核心功能完全不受影响\n​\n2. ❌ 如果后续手动开启/安装GMS谷歌服务，谷歌相关配置加载异常，GMS功能报错\n​\n3. ⚠️ OTA升级有可能校验预置文件缺失，升级失败（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.oplus.cellularqoe": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "CellularQoe：无用可以删（一加 Ace 5 Pro · ColorOS 16.0.0 · Android 16；社区上报 by 曹馕坤）",
+        "en": "CellularQoe：无用可以删（一加 Ace 5 Pro · ColorOS 16.0.0 · Android 16；社区上报 by 曹馕坤）"
+      }
+    },
+    "com.miui.securitymanager": {
+      "removal": "Unsafe",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "手机管家：卸了bootloop（Redmi K70 Ultra · HyperOS 2.0.208 · Android 15；社区上报 by #27792）",
+        "en": "手机管家：卸了bootloop（Redmi K70 Ultra · HyperOS 2.0.208 · Android 15；社区上报 by #27792）"
       }
     }
   }
