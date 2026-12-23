@@ -363,6 +363,12 @@ KNOWN_ICON_PATHS = (
     "icon.png",
 )
 
+# 少数仓库的图标不在常规位置：直接指定仓库里那张官方 logo / 应用图标文件（owner/repo → 路径）。
+KNOWN_REPO_ICONS = {
+    "baka-su/bakasu": "docs/BakaSU_Clean.svg",
+    "shumameme/memekit": "memekit.ico",
+}
+
 
 def github_tree(owner: str, repo: str, branch: str):
     r = github_get(
@@ -404,6 +410,14 @@ def find_icon(owner: str, repo: str):
     """按常见路径 + 树搜索找仓库里的一张启动图标，返回统一后的 PNG 字节或 None。"""
     branch = default_branch(owner, repo)
     branches = list(dict.fromkeys((branch, "main", "master")))
+    # 少数仓库的图标不在常规位置（仓库自带的 logo / 应用图标文件）。
+    pinned_path = KNOWN_REPO_ICONS.get(f"{owner}/{repo}".lower())
+    if pinned_path:
+        data = _download(_raw(owner, repo, branch, pinned_path))
+        if data:
+            png = image_data(data, pinned_path)
+            if png:
+                return png
     paths = github_tree(owner, repo, branch)
     if not paths:
         for b in branches[1:]:
