@@ -237,7 +237,7 @@
   "choice": "Unsafe",
   "dimension": "level",
   "pkg": "com.android.launcher",
-  "votes": 3
+  "votes": 4
  },
  {
   "choice": "yes",
@@ -927,19 +927,19 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.google.android.webview",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Expert",
   "dimension": "level",
   "pkg": "com.google.android.webview",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.google.android.webview",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "bootloop",
@@ -957,6 +957,30 @@
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.google.android.wifi.resources.overlay.pineapple",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.heytap.browser",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.heytap.browser",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.heytap.pictorial",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.heytap.pictorial",
   "votes": 1
  },
  {
@@ -1041,19 +1065,19 @@
   "choice": "bootloop",
   "dimension": "impact",
   "pkg": "com.mediatek",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Expert",
   "dimension": "level",
   "pkg": "com.mediatek",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.mediatek",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "bootloop",
@@ -1449,7 +1473,7 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.mobiletools.systemhelper",
-  "votes": 4
+  "votes": 6
  },
  {
   "choice": "unknown",
@@ -1827,7 +1851,7 @@
   "choice": "Recommended",
   "dimension": "level",
   "pkg": "com.vivo.magazine",
-  "votes": 2
+  "votes": 3
  },
  {
   "choice": "yes",

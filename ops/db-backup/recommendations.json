@@ -510,7 +510,7 @@
   "url": "https://github.com/wxxsfxyzm/InstallerX-Revived"
  },
  {
-  "agree": 13,
+  "agree": 14,
   "applied": false,
   "author": "#12149",
   "author_id": "12149",
@@ -525,8 +525,8 @@
   "url": "https://github.com/troikoss/Pensum"
  },
  {
-  "agree": 15,
-  "applied": false,
+  "agree": 16,
+  "applied": true,
   "author": "#12149",
   "author_id": "12149",
   "category": "system",
@@ -930,7 +930,7 @@
   "url": "https://github.com/Cyletix/CyIME"
  },
  {
-  "agree": 10,
+  "agree": 11,
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
@@ -1005,7 +1005,7 @@
   "url": "https://github.com/komikku-app/komikku"
  },
  {
-  "agree": 11,
+  "agree": 12,
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
