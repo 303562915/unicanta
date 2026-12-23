@@ -4233,23 +4233,7 @@ private fun AppDetailRoute(
         // 提示因此和列表页是同一套代码，而不是这一页自己另写一遍。
         onUninstall = { mainViewModel.uninstallPackage(packageName) },
         onReinstall = { mainViewModel.reinstallPackage(packageName) },
-        // 只有 Android 的 Root 挂载模块能完成系统化；其他平台不显示这个入口。
-        onSystemize = if (platform.supportsRootSystemize) {
-            { pkg -> platform.systemizeApp(pkg) }
-        } else {
-            null
-        },
-        isSystemized = platform.isSystemizedByCanta(packageName),
-        onRevertSystemize = if (platform.supportsRootSystemize) {
-            { pkg -> platform.revertSystemize(pkg) }
-        } else {
-            null
-        },
-        onRebootSystem = if (platform.supportsRootSystemize) {
-            { platform.rebootForSystemize() }
-        } else {
-            null
-        },
+        // 实验分支：去掉 Root 系统化入口。
         // 名字/头像没设过：这一页收不了评论，发送键灰掉并说一句为什么。
         setupGate = setupGate,
         fallback = appFallback,
