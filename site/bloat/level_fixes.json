@@ -1,6 +1,6 @@
 {
   "about": "Removal-level corrections for the package list, published here so a fix reaches every phone within a week without a release. Same shape as the bundled files/bloat_overrides.json: packages -> {removal, notes{lang}, source, issue}. source=maintainer means we wrote it after confirming on real hardware; source=community means it came in through the level-correction issue form and bloat-corrections.yml checked it. The app lays this file over the bundled table, so an entry here wins.",
-  "version": 41,
+  "version": 42,
   "updated": "2026-12-23",
   "packages": {
     "com.qualcomm.location": {
@@ -1117,6 +1117,60 @@
       "notes": {
         "zh": "手机管家：卸了bootloop（Redmi K70 Ultra · HyperOS 2.0.208 · Android 15；社区上报 by #27792）",
         "en": "手机管家：卸了bootloop（Redmi K70 Ultra · HyperOS 2.0.208 · Android 15；社区上报 by #27792）"
+      }
+    },
+    "com.mediatek.mt6895.gamedriver": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "Arm GPU Game Driver：com.mediatek.mt6895.gamedriver｜真我GT Neo3（天玑8100 MT6895）\n \n一、包属性\n \n全称：MT6895 GPU Game Driver 游戏驱动\n​\n属于联发科平台系统级GPU驱动组件，非Overlay资源包，是可切换的游戏驱动程序\n​\n对应SoC：MT6895（天玑8100）\n\n二、核心作用\n \n1. 提供性能模式Game Driver，替换系统默认通用显卡驱动\n​\n2. 开启GT模式、游戏空间时自动加载，提升Vulkan游戏帧率、降低掉帧\n​\n3. 日常不玩游戏时，系统自动切回默认通用驱动，本包处于闲置状态（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "Arm GPU Game Driver：com.mediatek.mt6895.gamedriver｜真我GT Neo3（天玑8100 MT6895）\n \n一、包属性\n \n全称：MT6895 GPU Game Driver 游戏驱动\n​\n属于联发科平台系统级GPU驱动组件，非Overlay资源包，是可切换的游戏驱动程序\n​\n对应SoC：MT6895（天玑8100）\n\n二、核心作用\n \n1. 提供性能模式Game Driver，替换系统默认通用显卡驱动\n​\n2. 开启GT模式、游戏空间时自动加载，提升Vulkan游戏帧率、降低掉帧\n​\n3. 日常不玩游戏时，系统自动切回默认通用驱动，本包处于闲置状态（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      }
+    },
+    "com.android.systemui.overlay.charging.anim.lisab": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.android.systemui.overlay.charging.anim.lisab：com.android.systemui.overlay.charging.anim.lisab\n \n类型：RRO 资源覆盖包（Overlay），不是 SystemUI 主程序； lisab  一般是机型/配置代号，作用是替换锁屏充电动画资源\n​\n功能：只负责充电时的动画样式、配图资源；不影响充电本身、电量检测、状态栏、解锁、系统 UI 基础运行\n\n风险等级：🟢 低风险，可以冻结测试\n​\n冻结后果：插上充电不会加载这套专属充电动画；大多会回退到默认充电提示（电量图标/简单提示），不会造成充电异常、系统 UI 崩溃（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "com.android.systemui.overlay.charging.anim.lisab：com.android.systemui.overlay.charging.anim.lisab\n \n类型：RRO 资源覆盖包（Overlay），不是 SystemUI 主程序； lisab  一般是机型/配置代号，作用是替换锁屏充电动画资源\n​\n功能：只负责充电时的动画样式、配图资源；不影响充电本身、电量检测、状态栏、解锁、系统 UI 基础运行\n\n风险等级：🟢 低风险，可以冻结测试\n​\n冻结后果：插上充电不会加载这套专属充电动画；大多会回退到默认充电提示（电量图标/简单提示），不会造成充电异常、系统 UI 崩溃（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      }
+    },
+    "com.android.systemui.overlay.fingerprint.anim.xw": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "漩涡：com.android.systemui.overlay.fingerprint.anim.xw\n \n类型：RRO 资源覆盖包（OPPO / realme / 一加）是一套指纹解锁动画资源标识，不是指纹识别底层驱动 \n​\n功能：只负责屏下指纹解锁时的动画特效、图标效果；不影响指纹录入、识别、解锁本身，指纹硬件和校验逻辑在别的组件\n\n风险等级：低风险，可以冻结测试\n​\n冻结后果：这套专属指纹动画不再加载，一般会回退到默认/基础指纹动画；指纹解锁功能正常，不会造成指纹失效、系统 UI 崩溃（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "漩涡：com.android.systemui.overlay.fingerprint.anim.xw\n \n类型：RRO 资源覆盖包（OPPO / realme / 一加）是一套指纹解锁动画资源标识，不是指纹识别底层驱动 \n​\n功能：只负责屏下指纹解锁时的动画特效、图标效果；不影响指纹录入、识别、解锁本身，指纹硬件和校验逻辑在别的组件\n\n风险等级：低风险，可以冻结测试\n​\n冻结后果：这套专属指纹动画不再加载，一般会回退到默认/基础指纹动画；指纹解锁功能正常，不会造成指纹失效、系统 UI 崩溃（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      }
+    },
+    "com.miui.powerinsight.overlay": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.miui.powerinsight.overlay：com.miui.powerinsight.overlay（小米 15 / HyperOS）\n \n类型：RRO 资源叠加包，不是  powerinsight  主服务本身，只负责电量洞察 / 耗电统计页面的布局、文字、图标、配置资源覆盖\n​\n功能：给「电池耗电详情、应用耗电排行、功耗洞察」页面提供机型专属资源；不负责电池供电、充电、电量检测、省电策略底层逻辑，底层在别的服务\n\n冻结后：耗电统计页面可能样式异常、部分文字/图标缺失，严重时耗电详情页打不开；不会直接导致充电异常、电池故障、系统卡米（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）",
+        "en": "com.miui.powerinsight.overlay：com.miui.powerinsight.overlay（小米 15 / HyperOS）\n \n类型：RRO 资源叠加包，不是  powerinsight  主服务本身，只负责电量洞察 / 耗电统计页面的布局、文字、图标、配置资源覆盖\n​\n功能：给「电池耗电详情、应用耗电排行、功耗洞察」页面提供机型专属资源；不负责电池供电、充电、电量检测、省电策略底层逻辑，底层在别的服务\n\n冻结后：耗电统计页面可能样式异常、部分文字/图标缺失，严重时耗电详情页打不开；不会直接导致充电异常、电池故障、系统卡米（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）"
+      }
+    },
+    "com.android.contactspicker": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "联系人选择器：com.android.contactspicker\n \n类型：系统联系人选择器（Android 17 / 新版 HyperOS 等引入） \n​\n功能：新版隐私式联系人选择弹窗。应用不用申请完整联系人权限，弹出这个页面，由你单独挑选某一个联系人，只临时给到选中那一条信息；部分新版应用会自动走这个选择器，也支持工作资料区切换联系人。\n\n冻结后果：目标 API 版本较高的 App 调用联系人选择时弹窗异常、选联系人失败；老的联系人选择 Intent 在新版系统可能被自动路由到这个组件，连带失效。基础拨号、已授权读取联系人的 App 大多不受影响。\n​\n它是系统隐私合规组件，OTA 时也容易触发校验异常。（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）",
+        "en": "联系人选择器：com.android.contactspicker\n \n类型：系统联系人选择器（Android 17 / 新版 HyperOS 等引入） \n​\n功能：新版隐私式联系人选择弹窗。应用不用申请完整联系人权限，弹出这个页面，由你单独挑选某一个联系人，只临时给到选中那一条信息；部分新版应用会自动走这个选择器，也支持工作资料区切换联系人。\n\n冻结后果：目标 API 版本较高的 App 调用联系人选择时弹窗异常、选联系人失败；老的联系人选择 Intent 在新版系统可能被自动路由到这个组件，连带失效。基础拨号、已授权读取联系人的 App 大多不受影响。\n​\n它是系统隐私合规组件，OTA 时也容易触发校验异常。（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）"
+      }
+    },
+    "com.hihonor.yoyoime": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "YOYO 输入法：内测软件（荣耀Magic9 · MagicOS 11.0.0 · Android 17；社区上报 by 山寻）",
+        "en": "YOYO 输入法：内测软件（荣耀Magic9 · MagicOS 11.0.0 · Android 17；社区上报 by 山寻）"
       }
     }
   }
