@@ -385,6 +385,16 @@ private const val CHAT_NOTICE_POLL_MILLIS = 60_000L
  * 十秒内再来沿用上一次：红点晚十秒不算错。
  */
 private const val CHAT_UNREAD_TTL_MILLIS = 10_000L
+
+/**
+ * 互动摘要（消息页「互动消息」那行的副标题和红点）第一次没拉到时，先当成冷启动抖动重试几次。
+ *
+ * 冷启动那几百毫秒里网络栈、DNS、代理、TLS 都可能还没就绪；以前单次失败就把
+ * 「CF inbox refresh failed」挂到消息页上，下一次重算要等切页或三分钟那一拍，
+ * 人看到的就是「刚打开报错，过一会儿自己好了」。隔一会儿再问，都失败才挂错误。
+ */
+private const val INBOX_SUMMARY_ATTEMPTS = 3
+private const val INBOX_SUMMARY_RETRY_GAP_MILLIS = 1_500L
 /**
  * Where the manager behind Stellar/Shizuku comes from. The app points at the fork it recommends,
  * and this is also the fallback for "open the manager": shared code has no way to launch another
@@ -1284,6 +1294,8 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     // 重新装过应用 / 刚换新 token 时 `identify()` 还在跑：`identityUserId` 从 0 变成真号的那一刻
     // 必须再算一次。否则这一趟 `inboxSummary()` 带的 token 还没登记，边缘回 401，而 effect 的键
     // 里没有它 —— 消息页就一直挂着「CF inbox refresh failed」直到三分钟那一拍。
+    // `identity.known` 为假时这一趟干脆不请求：未登记的 token 必然 401，等 identityUserId
+    // 写下来这个 effect 自己会重跑；请求本身也留了重试，冷启动的网络抖动不会立刻变成报错。
     val identityUserId by settingsViewModel.identityUserId.collectAsStateWithLifecycle()
     LaunchedEffect(currentRoute, countTick, inboxSeenAt, inboxSummaryRetry, identityUserId) {
         // The three pages that carry the count: the app list (top bar bell), the messages page
@@ -1298,13 +1310,25 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
         if (!countsHere) return@LaunchedEffect
         deps.notes.ensureReady()
         val identity = DeviceIdentity.current(deps.settings)
-        val owner = identity.owner.ifEmpty { identity.token }
+        if (!identity.known) return@LaunchedEffect
+        val owner = identity.owner
         val seenAt = deps.notes.inboxSeenAt.value
         inboxSeenAt = seenAt
         inboxSummaryError = false
-        val freshSummary = if (owner.isEmpty()) null else communityRepository.inboxSummary(owner, identity.token, seenAt)
-        inboxSummary = freshSummary
-        inboxSummaryError = freshSummary == null
+        var freshSummary: InboxSummary? = null
+        var attempt = 0
+        while (freshSummary == null && attempt < INBOX_SUMMARY_ATTEMPTS) {
+            if (attempt > 0) delay(INBOX_SUMMARY_RETRY_GAP_MILLIS * attempt)
+            freshSummary = communityRepository.inboxSummary(owner, identity.token, seenAt)
+            attempt++
+        }
+        if (freshSummary != null) {
+            inboxSummary = freshSummary
+            inboxSummaryError = false
+        } else {
+            // 拉不到不抹掉上一份摘要（有的话）：一次失败不改已经显示的数字，只把错误挂出来。
+            inboxSummaryError = true
+        }
         // The chats are their own count on the backend, and they are read on the same three pages:
         // one more call, where the summary above is already being asked for.
         if (owner.isEmpty()) {
