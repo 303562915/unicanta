@@ -10116,6 +10116,78 @@
   "target": "com.google.android.uwb.resources.overlay.common"
  },
  {
+  "author": "tulon69",
+  "author_id": "31299",
+  "body": "能删，但重启云控安装，删不掉。",
+  "created_at": "2026-12-22T22:49:18.807000Z",
+  "device_model": "荣耀WIN RT",
+  "id": 1797979758807318,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "MagicOS 11.0.0",
+  "target": "com.hihonor.id"
+ },
+ {
+  "author": "tulon69",
+  "author_id": "31299",
+  "body": "无广告版本，很好用",
+  "created_at": "2026-12-22T23:05:01.346000Z",
+  "device_model": "荣耀WIN RT",
+  "id": 1797980701346000,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "MagicOS 11.0.0",
+  "target": "com.sohu.inputmethod.sogou.honor"
+ },
+ {
+  "author": "流星雨",
+  "author_id": "13140",
+  "body": "已卸载",
+  "created_at": "2026-12-23T00:36:07.987000Z",
+  "device_model": "REDMI Turbo 4 Pro",
+  "id": 1797986167987267,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.4",
+  "target": "com.google.android.uwb.resources.overlay.common"
+ },
+ {
+  "author": "流星雨",
+  "author_id": "13140",
+  "body": "已卸载",
+  "created_at": "2026-12-23T00:36:22.294000Z",
+  "device_model": "REDMI Turbo 4 Pro",
+  "id": 1797986182294113,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.4",
+  "target": "com.android.storagemanager"
+ },
+ {
+  "author": "一蓑烟雨",
+  "author_id": "13507",
+  "body": "就算卸载了，开机也会 自动安装回去。",
+  "created_at": "2026-12-23T00:43:00.733000Z",
+  "device_model": "REDMI K100 Pro Max",
+  "id": 1797986580733431,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.306",
+  "target": "com.google.android.webview"
+ },
+ {
+  "author": "曹馕坤",
+  "author_id": "27835",
+  "body": "可以干",
+  "created_at": "2026-12-23T01:16:55.462000Z",
+  "device_model": "一加 Ace 5 Pro",
+  "id": 1797988615462638,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "ColorOS 16.0.0",
+  "target": "com.android.carrierdefaultapp"
+ },
+ {
   "author": "ChihayaAnon",
   "author_id": "24590",
   "body": "就是搁你手机里面跑个Linux系统 不会玩的可以删掉了 会玩的去用Termux了（",

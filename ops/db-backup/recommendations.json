@@ -195,7 +195,7 @@
   "url": "https://github.com/danmeyy/DesktopPet"
  },
  {
-  "agree": 7,
+  "agree": 8,
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
@@ -225,7 +225,7 @@
   "url": "https://github.com/deckerst/aves"
  },
  {
-  "agree": 4,
+  "agree": 5,
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
@@ -253,6 +253,21 @@
   "name": "Image Toolbox Lite",
   "summary": "完善aves所需，aves缺少编辑图片的功能，用这个正好，你问我为什么不推荐image toolbox，而选择这个lite版，因为这个更符合大多数人的简单编辑图片的需求。",
   "url": "https://github.com/T8RIN/ImageToolboxLite"
+ },
+ {
+  "agree": 0,
+  "applied": false,
+  "author": "🌹🌹🌹",
+  "author_id": "25679",
+  "category": "tools",
+  "created_at": "2026-12-22T23:17:05.873000Z",
+  "disagree": 0,
+  "icon": "",
+  "id": 1797981425873649,
+  "license": "",
+  "name": "BakaSU",
+  "summary": "",
+  "url": "https://github.com/Baka-SU/BakaSU"
  },
  {
   "agree": 37,
@@ -510,7 +525,7 @@
   "url": "https://github.com/sky22333/skyadb"
  },
  {
-  "agree": 8,
+  "agree": 9,
   "applied": false,
   "author": "Algernon",
   "author_id": "14979",
@@ -525,7 +540,7 @@
   "url": "https://github.com/rustdesk/rustdesk"
  },
  {
-  "agree": 5,
+  "agree": 7,
   "applied": false,
   "author": "Algernon",
   "author_id": "14979",

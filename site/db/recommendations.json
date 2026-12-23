@@ -797,6 +797,21 @@
  {
   "agrees": 9,
   "applied": false,
+  "author": "Algernon",
+  "author_id": "14979",
+  "category": "connect",
+  "created_at": "2026-11-27T08:35:50.104201Z",
+  "disagrees": 0,
+  "icon": "https://303562915.github.io/unicanta/icons/rustdesk.png",
+  "id": 33,
+  "license": "AGPL-3.0 许可证",
+  "name": "RustDesk",
+  "summary": "一款开源远程桌面应用程序，专为自托管设计，作为 TeamViewer 的替代方案。",
+  "url": "https://github.com/rustdesk/rustdesk"
+ },
+ {
+  "agrees": 9,
+  "applied": false,
   "author": "nebula",
   "author_id": "20858",
   "category": "system",
@@ -812,21 +827,6 @@
  {
   "agrees": 8,
   "applied": false,
-  "author": "Algernon",
-  "author_id": "14979",
-  "category": "connect",
-  "created_at": "2026-11-27T08:35:50.104201Z",
-  "disagrees": 0,
-  "icon": "https://303562915.github.io/unicanta/icons/rustdesk.png",
-  "id": 33,
-  "license": "AGPL-3.0 许可证",
-  "name": "RustDesk",
-  "summary": "一款开源远程桌面应用程序，专为自托管设计，作为 TeamViewer 的替代方案。",
-  "url": "https://github.com/rustdesk/rustdesk"
- },
- {
-  "agrees": 8,
-  "applied": false,
   "author": "nebula",
   "author_id": "20858",
   "category": "system",
@@ -838,6 +838,36 @@
   "name": "MineAPP",
   "summary": "本机一键完成归档冻结、后台限制、性能调优与 AOT 预编译",
   "url": "https://github.com/henry-97/MineApp"
+ },
+ {
+  "agrees": 8,
+  "applied": false,
+  "author": "基米氖",
+  "author_id": "17198",
+  "category": "tools",
+  "created_at": "2026-12-21T02:36:36.140000Z",
+  "disagrees": 0,
+  "icon": "https://303562915.github.io/unicanta/icons/tiann-idroid.png",
+  "id": 1797820596140500,
+  "license": "",
+  "name": "iDroid",
+  "summary": "能在安卓手机上运行ios的app，可以安装砸壳后的ipa。",
+  "url": "https://github.com/tiann/iDroid"
+ },
+ {
+  "agrees": 7,
+  "applied": false,
+  "author": "Algernon",
+  "author_id": "14979",
+  "category": "audio",
+  "created_at": "2026-11-27T08:43:28.639790Z",
+  "disagrees": 0,
+  "icon": "https://303562915.github.io/unicanta/icons/muse.png",
+  "id": 34,
+  "license": "GPL-3.0 license",
+  "name": "Muse",
+  "summary": "Muse 是跑在你自己手机上的个人 Agent（personal agent）。它常驻在 Android 手机上，模型随你接（预置 40+ 供应商），数据默认不出设备。需要动手时，它直接操作这台手机：读屏、点击、跑命令、读写文件。\n\n四层记忆 + 五个聊天渠道共用同一个人格\n牵挂账本、定时任务、久未联系时主动来找你\n无障碍 / Shizuku / Root 三层通道，200+ 工具，内置终端与虚拟屏\n常驻保活、本地数据库、离线运行时",
+  "url": "https://github.com/Zer0Qing/Muse"
  },
  {
   "agrees": 7,
@@ -885,37 +915,7 @@
   "url": "https://github.com/komikku-app/komikku"
  },
  {
-  "agrees": 7,
-  "applied": false,
-  "author": "基米氖",
-  "author_id": "17198",
-  "category": "tools",
-  "created_at": "2026-12-21T02:36:36.140000Z",
-  "disagrees": 0,
-  "icon": "https://303562915.github.io/unicanta/icons/tiann-idroid.png",
-  "id": 1797820596140500,
-  "license": "",
-  "name": "iDroid",
-  "summary": "能在安卓手机上运行ios的app，可以安装砸壳后的ipa。",
-  "url": "https://github.com/tiann/iDroid"
- },
- {
   "agrees": 5,
-  "applied": false,
-  "author": "Algernon",
-  "author_id": "14979",
-  "category": "audio",
-  "created_at": "2026-11-27T08:43:28.639790Z",
-  "disagrees": 0,
-  "icon": "https://303562915.github.io/unicanta/icons/muse.png",
-  "id": 34,
-  "license": "GPL-3.0 license",
-  "name": "Muse",
-  "summary": "Muse 是跑在你自己手机上的个人 Agent（personal agent）。它常驻在 Android 手机上，模型随你接（预置 40+ 供应商），数据默认不出设备。需要动手时，它直接操作这台手机：读屏、点击、跑命令、读写文件。\n\n四层记忆 + 五个聊天渠道共用同一个人格\n牵挂账本、定时任务、久未联系时主动来找你\n无障碍 / Shizuku / Root 三层通道，200+ 工具，内置终端与虚拟屏\n常驻保活、本地数据库、离线运行时",
-  "url": "https://github.com/Zer0Qing/Muse"
- },
- {
-  "agrees": 4,
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
@@ -988,5 +988,20 @@
   "name": "v3ray",
   "summary": "v2rayNG 的二次开发分发版（Xray 内核）：界面重做成 Compose 悬浮底栏 + 首页仪表盘，自带应用内更新与 Shizuku 静默安装；包名与官方版相同，装之前先卸掉官方 v2rayNG。",
   "url": "https://github.com/303562915/v3ray"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "🌹🌹🌹",
+  "author_id": "25679",
+  "category": "tools",
+  "created_at": "2026-12-22T23:17:05.873000Z",
+  "disagrees": 0,
+  "icon": "",
+  "id": 1797981425873649,
+  "license": "",
+  "name": "BakaSU",
+  "summary": "",
+  "url": "https://github.com/Baka-SU/BakaSU"
  }
 ]
