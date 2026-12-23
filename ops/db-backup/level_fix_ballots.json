@@ -237,7 +237,7 @@
   "choice": "Unsafe",
   "dimension": "level",
   "pkg": "com.android.launcher",
-  "votes": 2
+  "votes": 3
  },
  {
   "choice": "yes",
@@ -1040,6 +1040,24 @@
  {
   "choice": "bootloop",
   "dimension": "impact",
+  "pkg": "com.mediatek",
+  "votes": 1
+ },
+ {
+  "choice": "Expert",
+  "dimension": "level",
+  "pkg": "com.mediatek",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.mediatek",
+  "votes": 1
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
   "pkg": "com.mediatek.gbaservice",
   "votes": 2
  },
@@ -1431,19 +1449,19 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.mobiletools.systemhelper",
-  "votes": 3
+  "votes": 4
  },
  {
   "choice": "unknown",
   "dimension": "impact",
   "pkg": "com.mobiletools.systemhelper",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Recommended",
   "dimension": "level",
   "pkg": "com.mobiletools.systemhelper",
-  "votes": 8
+  "votes": 9
  },
  {
   "choice": "yes",
@@ -1809,7 +1827,7 @@
   "choice": "Recommended",
   "dimension": "level",
   "pkg": "com.vivo.magazine",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "yes",
@@ -1935,7 +1953,7 @@
   "choice": "unknown",
   "dimension": "level",
   "pkg": "com.xiaomi.bluetooth",
-  "votes": 7
+  "votes": 8
  },
  {
   "choice": "yes",

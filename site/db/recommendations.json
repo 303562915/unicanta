@@ -705,7 +705,7 @@
   "url": "https://github.com/rddmwmddr/android-ad-cleaner"
  },
  {
-  "agrees": 17,
+  "agrees": 18,
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
@@ -720,7 +720,7 @@
   "url": "https://github.com/Cyletix/CyIME"
  },
  {
-  "agrees": 13,
+  "agrees": 15,
   "applied": false,
   "author": "#12149",
   "author_id": "12149",
@@ -737,21 +737,6 @@
  {
   "agrees": 13,
   "applied": false,
-  "author": "压力嘛湿呆",
-  "author_id": "27823",
-  "category": "tools",
-  "created_at": "2026-12-19T23:18:17.153000Z",
-  "disagrees": 2,
-  "icon": "https://303562915.github.io/unicanta/icons/desktoppet.png",
-  "id": 1797722297153349,
-  "license": "",
-  "name": "桌面宠物",
-  "summary": "利用无障碍权限来跟你交流的桌面宠物",
-  "url": "https://github.com/danmeyy/DesktopPet"
- },
- {
-  "agrees": 12,
-  "applied": false,
   "author": "#12149",
   "author_id": "12149",
   "category": "office",
@@ -763,6 +748,21 @@
   "name": "Pensum",
   "summary": "windows资源管理器样式查看正在运行的应用",
   "url": "https://github.com/troikoss/Pensum"
+ },
+ {
+  "agrees": 13,
+  "applied": false,
+  "author": "压力嘛湿呆",
+  "author_id": "27823",
+  "category": "tools",
+  "created_at": "2026-12-19T23:18:17.153000Z",
+  "disagrees": 2,
+  "icon": "https://303562915.github.io/unicanta/icons/desktoppet.png",
+  "id": 1797722297153349,
+  "license": "",
+  "name": "桌面宠物",
+  "summary": "利用无障碍权限来跟你交流的桌面宠物",
+  "url": "https://github.com/danmeyy/DesktopPet"
  },
  {
   "agrees": 12,
@@ -814,6 +814,21 @@
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
+  "category": "connect",
+  "created_at": "2026-12-01T07:55:53.820903Z",
+  "disagrees": 1,
+  "icon": "https://303562915.github.io/unicanta/icons/breezy-weather.png",
+  "id": 51,
+  "license": "",
+  "name": "breezy-weather",
+  "summary": "Breezy Weather 是一款功能丰富的免费开源 Material 3 Expressive 天气应用，拥有经过深思熟虑的可视化，支持来自 50 多个天气来源的预报、观测、现播、空气质量、花粉、警报。",
+  "url": "https://github.com/breezy-weather/breezy-weather"
+ },
+ {
+  "agrees": 10,
+  "applied": false,
+  "author": "基米氖",
+  "author_id": "17198",
   "category": "tools",
   "created_at": "2026-12-21T02:36:36.140000Z",
   "disagrees": 0,
@@ -841,21 +856,6 @@
  },
  {
   "agrees": 9,
-  "applied": false,
-  "author": "基米氖",
-  "author_id": "17198",
-  "category": "connect",
-  "created_at": "2026-12-01T07:55:53.820903Z",
-  "disagrees": 1,
-  "icon": "https://303562915.github.io/unicanta/icons/breezy-weather.png",
-  "id": 51,
-  "license": "",
-  "name": "breezy-weather",
-  "summary": "Breezy Weather 是一款功能丰富的免费开源 Material 3 Expressive 天气应用，拥有经过深思熟虑的可视化，支持来自 50 多个天气来源的预报、观测、现播、空气质量、花粉、警报。",
-  "url": "https://github.com/breezy-weather/breezy-weather"
- },
- {
-  "agrees": 8,
   "applied": false,
   "author": "Algernon",
   "author_id": "14979",
@@ -902,6 +902,21 @@
  {
   "agrees": 7,
   "applied": false,
+  "author": "muzu",
+  "author_id": "17228",
+  "category": "video",
+  "created_at": "2026-11-30T07:01:24.762483Z",
+  "disagrees": 4,
+  "icon": "https://303562915.github.io/unicanta/icons/hakimi.png",
+  "id": 47,
+  "license": "",
+  "name": "哈基米",
+  "summary": "以Rust为核心实现的本地TLS代理，用于直连 GitHub、Pixiv、AO3、E-Hentai、Hanime、Steam、Poipiku、Hugging Face 站点，支持Windows/macOS/Android",
+  "url": "https://github.com/NLick47/hakimi"
+ },
+ {
+  "agrees": 7,
+  "applied": false,
   "author": "基米氖",
   "author_id": "17198",
   "category": "tools",
@@ -928,21 +943,6 @@
   "name": "AndVM",
   "summary": "强大的安卓虚拟机能开的rom特别多比aemu那个要稳定不少，aemu动不动就报代码137.",
   "url": "https://github.com/AndVM-Dev/AndVM"
- },
- {
-  "agrees": 5,
-  "applied": false,
-  "author": "muzu",
-  "author_id": "17228",
-  "category": "video",
-  "created_at": "2026-11-30T07:01:24.762483Z",
-  "disagrees": 3,
-  "icon": "https://303562915.github.io/unicanta/icons/hakimi.png",
-  "id": 47,
-  "license": "",
-  "name": "哈基米",
-  "summary": "以Rust为核心实现的本地TLS代理，用于直连 GitHub、Pixiv、AO3、E-Hentai、Hanime、Steam、Poipiku、Hugging Face 站点，支持Windows/macOS/Android",
-  "url": "https://github.com/NLick47/hakimi"
  },
  {
   "agrees": 4,
@@ -973,6 +973,21 @@
   "name": "aves",
   "summary": "这个是开源的图库上下线都特别高，花点时间设置完用着不比系统自带图库差，唯一可惜的是不能编辑图片比如拆切什么的，建议配个image toolbox lite",
   "url": "https://github.com/deckerst/aves"
+ },
+ {
+  "agrees": 2,
+  "applied": false,
+  "author": "开发者",
+  "author_id": "",
+  "category": "vpn",
+  "created_at": "2026-12-04T07:13:31.677985Z",
+  "disagrees": 0,
+  "icon": "https://303562915.github.io/unicanta/icons/v3ray.png",
+  "id": 53,
+  "license": "GPL-3.0",
+  "name": "v3ray",
+  "summary": "v2rayNG 的二次开发分发版（Xray 内核）：界面重做成 Compose 悬浮底栏 + 首页仪表盘，自带应用内更新与 Shizuku 静默安装；包名与官方版相同，装之前先卸掉官方 v2rayNG。",
+  "url": "https://github.com/303562915/v3ray"
  },
  {
   "agrees": 2,
@@ -1018,21 +1033,6 @@
   "name": "komi-store",
   "summary": "",
   "url": "https://github.com/kurikomi-labs/komi-store"
- },
- {
-  "agrees": 1,
-  "applied": false,
-  "author": "开发者",
-  "author_id": "",
-  "category": "vpn",
-  "created_at": "2026-12-04T07:13:31.677985Z",
-  "disagrees": 0,
-  "icon": "https://303562915.github.io/unicanta/icons/v3ray.png",
-  "id": 53,
-  "license": "GPL-3.0",
-  "name": "v3ray",
-  "summary": "v2rayNG 的二次开发分发版（Xray 内核）：界面重做成 Compose 悬浮底栏 + 首页仪表盘，自带应用内更新与 Shizuku 静默安装；包名与官方版相同，装之前先卸掉官方 v2rayNG。",
-  "url": "https://github.com/303562915/v3ray"
  },
  {
   "agrees": 1,
@@ -1087,7 +1087,7 @@
   "category": "privacy",
   "created_at": "2026-12-23T06:52:51.442000Z",
   "disagrees": 0,
-  "icon": "",
+  "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/daoqingjun-sheepskip.png",
   "id": 1798008771442964,
   "license": "",
   "name": "羊跳跳",

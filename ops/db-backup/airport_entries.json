@@ -232,7 +232,7 @@
   "url": "https://tagss.pro/#/auth/ilUihd33"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "approved": false,
   "author": "Ethan040",
   "author_id": "27878",
@@ -242,10 +242,26 @@
   "id": 1797926796217430,
   "kind": "airport",
   "name": "Wget",
-  "rating_count": 1,
+  "rating_count": 2,
   "stars": 4,
   "summary": "",
   "url": "https://invite.wgetcloud.ltd/auth/register?code=fvSXtd"
+ },
+ {
+  "agrees": 0,
+  "approved": false,
+  "author": "yan",
+  "author_id": "25780",
+  "created_at": "2026-12-23T13:56:17.117000Z",
+  "detail": {},
+  "disagrees": 0,
+  "id": 1798034177117518,
+  "kind": "airport",
+  "name": "Nano",
+  "rating_count": 0,
+  "stars": null,
+  "summary": "",
+  "url": "https://47.86.37.162/generate_100（邀请码：ifMTCBYS））"
  },
  {
   "agrees": 0,
@@ -662,7 +678,7 @@
   "url": "https://9527jichang.top/"
  },
  {
-  "agrees": 21,
+  "agrees": 22,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -997,7 +1013,7 @@
    "speed": "",
    "traffic": "200GB/月"
   },
-  "disagrees": 1,
+  "disagrees": 2,
   "id": 50,
   "kind": "airport",
   "name": "顶级机场",
@@ -1536,7 +1552,7 @@
   "url": "https://yes.xn--mesv7f5toqlp.xyz/register?code=n58tl0Q8"
  },
  {
-  "agrees": 55,
+  "agrees": 56,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -1553,8 +1569,8 @@
   "id": 8,
   "kind": "airport",
   "name": "赔钱机场",
-  "rating_count": 27,
-  "stars": 4.23,
+  "rating_count": 28,
+  "stars": 4.25,
   "summary": "",
   "url": "https://xn--mes358aby2apfg.com/register?code=JEq76N5S&cover=sfw"
  },
@@ -1641,7 +1657,7 @@
    "speed": "1Gbps",
    "traffic": "100GB/月"
   },
-  "disagrees": 9,
+  "disagrees": 10,
   "id": 83,
   "kind": "airport",
   "name": "良心云",
@@ -1710,7 +1726,7 @@
    "speed": "",
    "traffic": ""
   },
-  "disagrees": 0,
+  "disagrees": 2,
   "id": 86,
   "kind": "airport",
   "name": "念云",

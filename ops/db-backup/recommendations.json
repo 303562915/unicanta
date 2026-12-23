@@ -352,7 +352,7 @@
   "category": "privacy",
   "created_at": "2026-12-23T06:52:51.442000Z",
   "disagree": 0,
-  "icon": "",
+  "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/daoqingjun-sheepskip.png",
   "id": 1798008771442964,
   "license": "",
   "name": "羊跳跳",
@@ -510,7 +510,7 @@
   "url": "https://github.com/wxxsfxyzm/InstallerX-Revived"
  },
  {
-  "agree": 12,
+  "agree": 13,
   "applied": false,
   "author": "#12149",
   "author_id": "12149",
@@ -525,7 +525,7 @@
   "url": "https://github.com/troikoss/Pensum"
  },
  {
-  "agree": 13,
+  "agree": 15,
   "applied": false,
   "author": "#12149",
   "author_id": "12149",
@@ -645,7 +645,7 @@
   "url": "https://github.com/rustdesk/rustdesk"
  },
  {
-  "agree": 8,
+  "agree": 9,
   "applied": false,
   "author": "Algernon",
   "author_id": "14979",
@@ -855,13 +855,13 @@
   "url": "https://github.com/concord-net/FlClash"
  },
  {
-  "agree": 5,
+  "agree": 7,
   "applied": false,
   "author": "muzu",
   "author_id": "17228",
   "category": "video",
   "created_at": "2026-11-30T07:01:24.762483Z",
-  "disagree": 3,
+  "disagree": 4,
   "icon": "https://303562915.github.io/unicanta/icons/hakimi.png",
   "id": 47,
   "license": "",
@@ -915,7 +915,7 @@
   "url": "https://github.com/NeoApplications/Neo-Backup"
  },
  {
-  "agree": 17,
+  "agree": 18,
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
@@ -930,7 +930,7 @@
   "url": "https://github.com/Cyletix/CyIME"
  },
  {
-  "agree": 9,
+  "agree": 10,
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
@@ -960,7 +960,7 @@
   "url": "https://github.com/wxxsfxyzm/InstallerX-Revived"
  },
  {
-  "agree": 1,
+  "agree": 2,
   "applied": false,
   "author": "开发者",
   "author_id": "",
