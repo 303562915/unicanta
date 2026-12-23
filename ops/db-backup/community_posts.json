@@ -82,7 +82,7 @@
   "comments": 1,
   "created_at": "2026-12-07T05:01:23.041116Z",
   "id": 15,
-  "likes": 10,
+  "likes": 11,
   "locked": false,
   "pinned": false,
   "tags_json": "[\"澎湃os\"]",
@@ -193,6 +193,21 @@
   "tags_json": "[]",
   "title": "无root都删除不了data下的一些文件",
   "updated_at": "2026-12-22T12:48:21.256000Z"
+ },
+ {
+  "author": "AIRCCC",
+  "author_id": "22280",
+  "body": "ai通话没了是卸载了什么吗？澎湃4.0.5，超级小爱的权限都给了，通话里面设置也正常，就是没办法自动接电话，不现显示字幕。在接到电话时点击ai帮我接也没反应。。。。是不是不小心卸载了什么？求各位大佬指点",
+  "category": "求助",
+  "comments": 0,
+  "created_at": "2026-12-23T02:23:21.611000Z",
+  "id": 1797992601611226,
+  "likes": 0,
+  "locked": false,
+  "pinned": false,
+  "tags_json": "[]",
+  "title": "ai通话没了",
+  "updated_at": "2026-12-23T02:23:21.611000Z"
  },
  {
   "author": "大超",
