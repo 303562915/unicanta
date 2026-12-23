@@ -18,6 +18,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import io.github.samolego.canta.util.LogUtils
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -41,6 +42,10 @@ object DebugSwitchManager {
     const val KEY_HOLD_PKG = "hold_pkg"
     const val KEY_HOLD_USB = "hold_usb"
     const val KEY_HOLD_WIFI = "hold_wifi"
+    const val KEY_LAST_POLL = "last_poll"
+    const val KEY_LAST_FG = "last_fg"
+    const val KEY_LAST_ACTION = "last_action"
+    const val KEY_LAST_ERROR = "last_error"
 
     /** 只碰这几个 key，别的系统设置不读不写。 */
     const val KEY_ADB_ENABLED = Settings.Global.ADB_ENABLED
@@ -82,15 +87,32 @@ object DebugSwitchManager {
 
     fun state(context: Context): DebugSwitchState {
         val p = prefs(context)
+        val enabled = p.getBoolean(KEY_ENABLED, false)
+        val lastPoll = p.getLong(KEY_LAST_POLL, 0L)
+        val now = System.currentTimeMillis()
         return DebugSwitchState(
             usb = globalInt(context, KEY_ADB_ENABLED) == 1,
             wireless = globalInt(context, KEY_ADB_WIFI_ENABLED) == 1,
             canWrite = hasWrite(context),
             blocked = debuggingBlocked(context),
             usageAccess = hasUsageAccess(context),
-            rulesEnabled = p.getBoolean(KEY_ENABLED, false),
+            rulesEnabled = enabled,
             rules = p.getStringSet(KEY_RULES, emptySet()).orEmpty().sorted(),
+            watching = enabled && lastPoll > 0L && now - lastPoll < 5_000L,
+            lastForeground = p.getString(KEY_LAST_FG, "").orEmpty(),
+            lastAction = p.getString(KEY_LAST_ACTION, "").orEmpty(),
+            lastError = p.getString(KEY_LAST_ERROR, "").orEmpty(),
         )
+    }
+
+    /** 记一笔监听服务最近一次动作，页面直接显示，方便判断规则到底有没有跑。 */
+    fun noteAction(context: Context, action: String) {
+        prefs(context).edit().putString(KEY_LAST_ACTION, action).apply()
+    }
+
+    /** 记下这一轮轮询出错的原因（截断，免得把整段堆栈塞进 prefs）。 */
+    fun noteError(context: Context, message: String) {
+        prefs(context).edit().putString(KEY_LAST_ERROR, message.take(200)).apply()
     }
 
     /** 切 USB / 无线调试；成功返回 null。 */
@@ -129,6 +151,11 @@ object DebugSwitchManager {
         prefs(context).edit()
             .putStringSet(KEY_RULES, clean.toSet())
             .putBoolean(KEY_ENABLED, enabled)
+            // 换了名单 / 重新打开：清掉上一轮的心跳与动作，页面从「未在监听」开始等新服务报到。
+            .putLong(KEY_LAST_POLL, 0L)
+            .putString(KEY_LAST_FG, "")
+            .putString(KEY_LAST_ACTION, "")
+            .putString(KEY_LAST_ERROR, "")
             .apply()
         if (enabled) {
             DebugWatchService.start(context)
@@ -188,6 +215,7 @@ object DebugSwitchManager {
 class DebugWatchService : Service() {
 
     companion object {
+        const val TAG = "DebugWatch"
         const val CHANNEL_ID = "debug-watch"
         const val NOTIFICATION_ID = 0xCA48
         const val CHANNEL_NAME = "按应用自动关调试"
@@ -239,7 +267,16 @@ class DebugWatchService : Service() {
                         stopSelf()
                         break
                     }
-                    runCatching { pollOnce(rules) }
+                    val result = runCatching { pollOnce(rules) }
+                    result.exceptionOrNull()?.let { err ->
+                        LogUtils.e(TAG, "poll failed: ${err.message}", err)
+                        DebugSwitchManager.noteError(
+                            this@DebugWatchService,
+                            err.message ?: err.javaClass.simpleName,
+                        )
+                    }
+                    // 心跳：页面靠它判断服务是不是还活着（被系统杀掉会停在这里）。
+                    p.edit().putLong(DebugSwitchManager.KEY_LAST_POLL, System.currentTimeMillis()).apply()
                     delay(POLL_MS)
                 }
             }
@@ -268,9 +305,14 @@ class DebugWatchService : Service() {
         val fg = readForeground(now) ?: foreground
         if (fg != foreground) {
             foreground = fg
+            DebugSwitchManager.prefs(this).edit()
+                .putString(DebugSwitchManager.KEY_LAST_FG, fg ?: "")
+                .apply()
             if (fg != null && fg in rules) {
                 restoreAt = 0
                 DebugSwitchManager.holdOff(this, fg)
+                DebugSwitchManager.noteAction(this, "off:$fg")
+                LogUtils.i(TAG, "listed app in foreground, debug off: $fg")
             }
         }
         val inListed = fg != null && fg in rules
@@ -283,13 +325,16 @@ class DebugWatchService : Service() {
             now >= restoreAt -> {
                 restoreAt = 0
                 DebugSwitchManager.restoreHeld(this)
+                DebugSwitchManager.noteAction(this, "restore")
+                LogUtils.i(TAG, "left listed app, debug restored")
             }
         }
     }
 
     private fun readForeground(now: Long): String? {
         val usm = getSystemService(UsageStatsManager::class.java) ?: return null
-        val from = if (lastEventTs == 0L) now - LOOKBACK_MS else lastEventTs
+        val first = lastEventTs == 0L
+        val from = if (first) now - LOOKBACK_MS else lastEventTs
         val events = runCatching { usm.queryEvents(from, now) }.getOrNull() ?: return null
         val e = UsageEvents.Event()
         var latest: String? = null
@@ -301,7 +346,19 @@ class DebugWatchService : Service() {
             }
             if (e.timeStamp > lastEventTs) lastEventTs = e.timeStamp
         }
+        // 刚起服务时有些 ROM 的 queryEvents 给不出最近那一条（应用早就在前台），
+        // 退回按 lastTimeUsed 找最近用过的那个，避免「一开规则就不生效」。
+        if (latest == null && first) return latestByStats(usm, now)
         return latest
+    }
+
+    /** 兜底：按 lastTimeUsed 找最近用过的包。 */
+    private fun latestByStats(usm: UsageStatsManager, now: Long): String? {
+        val stats = runCatching {
+            usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, now - 60_000L, now)
+        }.getOrNull() ?: return null
+        return stats.filter { it.packageName !in TRANSIENT && it.lastTimeUsed > 0L }
+            .maxByOrNull { it.lastTimeUsed }?.packageName
     }
 
     private fun createChannel() {

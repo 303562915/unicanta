@@ -3699,6 +3699,11 @@
     <string name="debug_switch_search">搜尋應用程式</string>
     <string name="debug_switch_remove">移除</string>
     <string name="debug_switch_unsupported">偵錯開關只有 Android 版才有</string>
+    <string name="debug_switch_watching">監聽中 · 前景：</string>
+    <string name="debug_switch_not_watching">監聽服務沒在執行：檢查「使用情形存取」授權，或把 UniCanta 的省電策略設為「無限制」</string>
+    <string name="debug_switch_usage_grant">用 Shizuku 授權使用情形存取</string>
+    <string name="debug_switch_last_off">上次動作：開啟應用程式時關掉偵錯 · </string>
+    <string name="debug_switch_last_restore">上次動作：離開應用程式後恢復偵錯</string>
     <string name="violet_tools_entry">紫羅蘭工具箱</string>
     <string name="violet_tools_title">紫羅蘭工具箱</string>
     <string name="violet_tools_lead">從 violet_Box 遷移的玩機工具集合；需要 root 或已授權的 Shizuku。</string>

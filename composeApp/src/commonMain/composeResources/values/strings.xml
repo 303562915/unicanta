@@ -3996,6 +3996,11 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="debug_switch_search">Search apps</string>
     <string name="debug_switch_remove">Remove</string>
     <string name="debug_switch_unsupported">Debug switches are only available on Android</string>
+    <string name="debug_switch_watching">Watching · foreground: </string>
+    <string name="debug_switch_not_watching">The watch service is not running. Check usage access, or set UniCanta battery policy to Unrestricted.</string>
+    <string name="debug_switch_usage_grant">Grant usage access with Shizuku</string>
+    <string name="debug_switch_last_off">Last action: debug turned off for </string>
+    <string name="debug_switch_last_restore">Last action: debug restored after leaving the app</string>
     <string name="violet_tools_entry">Violet toolbox</string>
     <string name="violet_tools_title">Violet toolbox</string>
     <string name="violet_tools_lead">Modding tools ported from violet_Box; root or an authorized Shizuku runtime is required.</string>

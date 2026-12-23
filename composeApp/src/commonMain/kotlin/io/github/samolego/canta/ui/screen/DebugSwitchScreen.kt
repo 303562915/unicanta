@@ -52,7 +52,10 @@ import io.github.samolego.canta.generated.resources.debug_switch_grant
 import io.github.samolego.canta.generated.resources.debug_switch_grant_done
 import io.github.samolego.canta.generated.resources.debug_switch_grant_failed
 import io.github.samolego.canta.generated.resources.debug_switch_intro
+import io.github.samolego.canta.generated.resources.debug_switch_last_off
+import io.github.samolego.canta.generated.resources.debug_switch_last_restore
 import io.github.samolego.canta.generated.resources.debug_switch_no_apps
+import io.github.samolego.canta.generated.resources.debug_switch_not_watching
 import io.github.samolego.canta.generated.resources.debug_switch_pick_title
 import io.github.samolego.canta.generated.resources.debug_switch_remove
 import io.github.samolego.canta.generated.resources.debug_switch_rules_desc
@@ -60,12 +63,15 @@ import io.github.samolego.canta.generated.resources.debug_switch_rules_title
 import io.github.samolego.canta.generated.resources.debug_switch_search
 import io.github.samolego.canta.generated.resources.debug_switch_title
 import io.github.samolego.canta.generated.resources.debug_switch_unsupported
+import io.github.samolego.canta.generated.resources.debug_switch_usage_grant
 import io.github.samolego.canta.generated.resources.debug_switch_usage_needed
 import io.github.samolego.canta.generated.resources.debug_switch_usage_open
 import io.github.samolego.canta.generated.resources.debug_switch_usb
+import io.github.samolego.canta.generated.resources.debug_switch_watching
 import io.github.samolego.canta.generated.resources.debug_switch_wireless
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
@@ -100,7 +106,13 @@ fun DebugSwitchScreen(
         state = platform.debugSwitchState()
     }
 
-    LaunchedEffect(Unit) { refresh() }
+    // 页面开着时每秒重读一次：在系统设置里手动改了调试 / 刚授完使用情况访问，回来不用退出重进。
+    LaunchedEffect(Unit) {
+        while (true) {
+            state = platform.debugSwitchState()
+            delay(1_000)
+        }
+    }
 
     /** 切 USB / 无线调试：失败把原因弹出来（toast），成功重读状态。 */
     fun toggle(usb: Boolean?, wireless: Boolean?) {
@@ -127,6 +139,20 @@ fun DebugSwitchScreen(
                 append("appops set ").append(pkg).append(" GET_USAGE_STATS allow")
             }
             val run = handler.runTweakCommand(script, 20_000)
+            busy = false
+            authError = if (run.ok) "" else run.output.trim().ifEmpty { "Shizuku 没有回话" }
+            platform.showMessage(if (run.ok) grantDone else grantFailed)
+            refresh()
+        }
+    }
+
+    /** 用 Shizuku 单独补授「使用情况访问」：写权限已经在手、只差这一项时用。 */
+    fun grantUsage() {
+        if (busy) return
+        scope.launch {
+            busy = true
+            val pkg = platform.appPackageName()
+            val run = handler.runTweakCommand("appops set $pkg GET_USAGE_STATS allow", 20_000)
             busy = false
             authError = if (run.ok) "" else run.output.trim().ifEmpty { "Shizuku 没有回话" }
             platform.showMessage(if (run.ok) grantDone else grantFailed)
@@ -264,6 +290,46 @@ fun DebugSwitchScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
 
+                    if (state.rulesEnabled) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = if (state.watching) {
+                                stringResource(Res.string.debug_switch_watching) +
+                                    state.lastForeground.ifEmpty { "—" }
+                            } else {
+                                stringResource(Res.string.debug_switch_not_watching)
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (state.watching) {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            } else {
+                                MaterialTheme.colorScheme.error
+                            },
+                        )
+                        val actionText = when {
+                            state.lastAction.startsWith("off:") ->
+                                stringResource(Res.string.debug_switch_last_off) +
+                                    state.lastAction.removePrefix("off:")
+                            state.lastAction == "restore" ->
+                                stringResource(Res.string.debug_switch_last_restore)
+                            else -> ""
+                        }
+                        if (actionText.isNotEmpty()) {
+                            Text(
+                                text = actionText,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (state.lastError.isNotEmpty()) {
+                            Text(
+                                text = state.lastError,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                    }
+
                     if (!state.usageAccess) {
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
@@ -271,6 +337,9 @@ fun DebugSwitchScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                         )
+                        TextButton(onClick = { grantUsage() }, enabled = !busy) {
+                            Text(stringResource(Res.string.debug_switch_usage_grant))
+                        }
                         TextButton(onClick = { platform.openUsageAccessSettings() }) {
                             Text(stringResource(Res.string.debug_switch_usage_open))
                         }
