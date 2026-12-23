@@ -1434,6 +1434,12 @@
   "votes": 3
  },
  {
+  "choice": "unknown",
+  "dimension": "impact",
+  "pkg": "com.mobiletools.systemhelper",
+  "votes": 1
+ },
+ {
   "choice": "Recommended",
   "dimension": "level",
   "pkg": "com.mobiletools.systemhelper",
@@ -1929,7 +1935,7 @@
   "choice": "unknown",
   "dimension": "level",
   "pkg": "com.xiaomi.bluetooth",
-  "votes": 6
+  "votes": 7
  },
  {
   "choice": "yes",

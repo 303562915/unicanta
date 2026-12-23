@@ -576,6 +576,12 @@
   "voter": "27835"
  },
  {
+  "addition_id": 1798001345025703,
+  "agree": true,
+  "created_at": "2026-12-23T04:49:05.025000Z",
+  "voter": "27792"
+ },
+ {
   "addition_id": 2,
   "agree": true,
   "created_at": "2026-11-30T00:18:42.315133Z",

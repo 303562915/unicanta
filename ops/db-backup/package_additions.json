@@ -1847,10 +1847,27 @@
   "name": "CellularQoe",
   "notes": "无用可以删",
   "pkg": "com.oplus.cellularqoe",
-  "published": false,
-  "published_at": null,
+  "published": true,
+  "published_at": "2026-12-23T06:11:21.790773Z",
   "removal": "Recommended",
-  "updated_at": "2026-12-23T01:38:42.685000Z"
+  "updated_at": "2026-12-23T06:11:21.790773Z"
+ },
+ {
+  "agrees": 1,
+  "applied": true,
+  "applied_at": "2026-12-23T04:49:05.025000Z",
+  "author": "#27792",
+  "author_id": "27792",
+  "created_at": "2026-12-23T04:49:05.025000Z",
+  "disagrees": 0,
+  "id": 1798001345025703,
+  "name": "手机管家",
+  "notes": "卸了bootloop",
+  "pkg": "com.miui.securitymanager",
+  "published": true,
+  "published_at": "2026-12-23T06:11:21.790773Z",
+  "removal": "Unsafe",
+  "updated_at": "2026-12-23T06:11:21.790773Z"
  },
  {
   "agrees": 1,

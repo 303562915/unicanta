@@ -1,6 +1,6 @@
 [
  {
-  "agrees": 54,
+  "agrees": 55,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -17,8 +17,8 @@
   "id": 8,
   "kind": "airport",
   "name": "赔钱机场",
-  "rating_count": 26,
-  "stars": 4.19,
+  "rating_count": 27,
+  "stars": 4.23,
   "summary": "",
   "url": "https://xn--mes358aby2apfg.com/register?code=JEq76N5S&cover=sfw"
  },
@@ -59,7 +59,7 @@
    "speed": "1Gbps",
    "traffic": "100GB/月"
   },
-  "disagrees": 8,
+  "disagrees": 9,
   "id": 83,
   "kind": "airport",
   "name": "良心云",
@@ -659,29 +659,6 @@
   "author_id": "10003",
   "created_at": "2026-11-26T09:24:40.825292Z",
   "detail": {
-   "devices": "10 台",
-   "note": "",
-   "price": "¥15.6 / 年付",
-   "protocols": "hysteria2,vless",
-   "speed": "",
-   "traffic": "200GB/月"
-  },
-  "disagrees": 0,
-  "id": 50,
-  "kind": "airport",
-  "name": "顶级机场",
-  "rating_count": 1,
-  "stars": 1,
-  "summary": "",
-  "url": "https://xn--mes358a9urctx.com/"
- },
- {
-  "agrees": 2,
-  "approved": true,
-  "author": "",
-  "author_id": "10003",
-  "created_at": "2026-11-26T09:24:40.825292Z",
-  "detail": {
    "devices": "5 台",
    "note": "",
    "price": "¥28.8 / 月付",
@@ -766,6 +743,45 @@
   "stars": 0,
   "summary": "月付：15元400G/月，21元600G/月(赠送100TB独家EMBY)，27元900G/月(赠送100TB独家EMBY)\n季付：38元250G/月(赠送100TB独家EMBY)\n年付：63元160G/月，207元600G/月(赠送100TB独家EMBY)\n不限时：51元666G，90元1200G",
   "url": "https://cshjc.net/register?code=rwE0b1zi"
+ },
+ {
+  "agrees": 1,
+  "approved": false,
+  "author": "Ethan040",
+  "author_id": "27878",
+  "created_at": "2026-12-22T08:06:36.217000Z",
+  "detail": {},
+  "disagrees": 0,
+  "id": 1797926796217430,
+  "kind": "airport",
+  "name": "Wget",
+  "rating_count": 1,
+  "stars": 4,
+  "summary": "",
+  "url": "https://invite.wgetcloud.ltd/auth/register?code=fvSXtd"
+ },
+ {
+  "agrees": 2,
+  "approved": true,
+  "author": "",
+  "author_id": "10003",
+  "created_at": "2026-11-26T09:24:40.825292Z",
+  "detail": {
+   "devices": "10 台",
+   "note": "",
+   "price": "¥15.6 / 年付",
+   "protocols": "hysteria2,vless",
+   "speed": "",
+   "traffic": "200GB/月"
+  },
+  "disagrees": 1,
+  "id": 50,
+  "kind": "airport",
+  "name": "顶级机场",
+  "rating_count": 1,
+  "stars": 1,
+  "summary": "",
+  "url": "https://xn--mes358a9urctx.com/"
  },
  {
   "agrees": 1,
@@ -1541,22 +1557,6 @@
   "stars": 0,
   "summary": "",
   "url": "https://tagss.pro/#/auth/ilUihd33"
- },
- {
-  "agrees": 0,
-  "approved": false,
-  "author": "Ethan040",
-  "author_id": "27878",
-  "created_at": "2026-12-22T08:06:36.217000Z",
-  "detail": {},
-  "disagrees": 0,
-  "id": 1797926796217430,
-  "kind": "airport",
-  "name": "Wget",
-  "rating_count": 0,
-  "stars": 0,
-  "summary": "",
-  "url": "https://invite.wgetcloud.ltd/auth/register?code=fvSXtd"
  },
  {
   "agrees": 1,

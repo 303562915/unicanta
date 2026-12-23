@@ -34,5 +34,29 @@
   "summary": "",
   "title": "免root仅adb 常用app",
   "updated_at": "2026-12-21T03:25:02.530000Z"
+ },
+ {
+  "apps_json": "[{\"package\":\"com.zuan.kernelmanager\",\"name\":\"Zuan 内核管理器\",\"version\":\"1.2.0 (12000)\",\"source\":\"com.microsoft.emmx\",\"icon\":\"\",\"url\":\"https://zuanvfx01.github.io/ZKM/\",\"note\":\"\",\"status\":\"\"}]",
+  "author": "Bad_Apple",
+  "author_id": "13874",
+  "created_at": "2026-12-23T05:17:00.948000Z",
+  "id": 1798003020948654,
+  "model": "Xiaomi 15",
+  "rom": "hyperos",
+  "summary": "Zuan 内核管理器（ZKM）是由 Zuan Technologies 开发的一款企业级 Android 内核管理解决方案。ZKM 建立在 Rve Kernel Manager 架构的坚实基础之上，已发展成为面向已获 root 的 Android 设备的全面系统优化平台。",
+  "title": "Zuna内核管理器",
+  "updated_at": "2026-12-23T05:18:06.876000Z"
+ },
+ {
+  "apps_json": "[{\"package\":\"com.abyss.tools\",\"name\":\"深渊工具\",\"version\":\"0.12.116 (285)\",\"source\":\"com.microsoft.emmx\",\"icon\":\"\",\"url\":\"https://github.com/abyss-tool/Abyss-Tools\",\"note\":\"无需root，shizuku授权，管理应用，内置终端，电量伪装，定位伪装，几十个实用工具\",\"status\":\"\"}]",
+  "author": "Bad_Apple",
+  "author_id": "13874",
+  "created_at": "2026-12-23T05:34:37.545000Z",
+  "id": 1798004077545120,
+  "model": "Xiaomi 15",
+  "rom": "hyperos",
+  "summary": "深渊工具是一个 「主壳轻、能力重」 的 Android 超级工具箱框架：把系统级的执行、伪装、隔离、审计能力做成可断言、可回滚的真实功能页，而不是一堆入口卡片。",
+  "title": "深渊工具",
+  "updated_at": "2026-12-23T05:37:56.719000Z"
  }
 ]

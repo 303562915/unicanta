@@ -232,7 +232,7 @@
   "url": "https://tagss.pro/#/auth/ilUihd33"
  },
  {
-  "agrees": 0,
+  "agrees": 1,
   "approved": false,
   "author": "Ethan040",
   "author_id": "27878",
@@ -242,8 +242,8 @@
   "id": 1797926796217430,
   "kind": "airport",
   "name": "Wget",
-  "rating_count": 0,
-  "stars": null,
+  "rating_count": 1,
+  "stars": 4,
   "summary": "",
   "url": "https://invite.wgetcloud.ltd/auth/register?code=fvSXtd"
  },
@@ -997,7 +997,7 @@
    "speed": "",
    "traffic": "200GB/月"
   },
-  "disagrees": 0,
+  "disagrees": 1,
   "id": 50,
   "kind": "airport",
   "name": "顶级机场",
@@ -1536,7 +1536,7 @@
   "url": "https://yes.xn--mesv7f5toqlp.xyz/register?code=n58tl0Q8"
  },
  {
-  "agrees": 54,
+  "agrees": 55,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -1553,8 +1553,8 @@
   "id": 8,
   "kind": "airport",
   "name": "赔钱机场",
-  "rating_count": 26,
-  "stars": 4.19,
+  "rating_count": 27,
+  "stars": 4.23,
   "summary": "",
   "url": "https://xn--mes358aby2apfg.com/register?code=JEq76N5S&cover=sfw"
  },
@@ -1641,7 +1641,7 @@
    "speed": "1Gbps",
    "traffic": "100GB/月"
   },
-  "disagrees": 8,
+  "disagrees": 9,
   "id": 83,
   "kind": "airport",
   "name": "良心云",

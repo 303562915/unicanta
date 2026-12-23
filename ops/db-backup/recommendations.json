@@ -150,8 +150,8 @@
   "url": "https://github.com/henry-97/MineApp"
  },
  {
-  "agree": 9,
-  "applied": false,
+  "agree": 10,
+  "applied": true,
   "author": "nebula",
   "author_id": "20858",
   "category": "system",
@@ -180,7 +180,7 @@
   "url": "https://github.com/bggRGjQaUbCoE/PiliPlus"
  },
  {
-  "agree": 12,
+  "agree": 13,
   "applied": false,
   "author": "压力嘛湿呆",
   "author_id": "27823",
@@ -195,7 +195,7 @@
   "url": "https://github.com/danmeyy/DesktopPet"
  },
  {
-  "agree": 8,
+  "agree": 10,
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
@@ -210,7 +210,7 @@
   "url": "https://github.com/tiann/iDroid"
  },
  {
-  "agree": 2,
+  "agree": 3,
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
@@ -240,7 +240,7 @@
   "url": "https://github.com/AndVM-Dev/AndVM"
  },
  {
-  "agree": 3,
+  "agree": 4,
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
@@ -255,14 +255,14 @@
   "url": "https://github.com/T8RIN/ImageToolboxLite"
  },
  {
-  "agree": 1,
+  "agree": 2,
   "applied": false,
   "author": "🌹🌹🌹",
   "author_id": "25679",
   "category": "tools",
   "created_at": "2026-12-22T23:17:05.873000Z",
   "disagree": 0,
-  "icon": "",
+  "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/baka-su-bakasu.png",
   "id": 1797981425873649,
   "license": "",
   "name": "BakaSU",
@@ -270,7 +270,7 @@
   "url": "https://github.com/Baka-SU/BakaSU"
  },
  {
-  "agree": 0,
+  "agree": 2,
   "applied": false,
   "author": "🌹🌹🌹",
   "author_id": "25679",
@@ -285,19 +285,94 @@
   "url": "https://github.com/fuoins/ZYComic-Android"
  },
  {
-  "agree": 0,
+  "agree": 1,
   "applied": false,
   "author": "🌹🌹🌹",
   "author_id": "25679",
   "category": "tools",
   "created_at": "2026-12-23T03:21:07.783000Z",
   "disagree": 0,
-  "icon": "",
+  "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/ximeiorg-xime.png",
   "id": 1797996067783551,
   "license": "",
-  "name": "输入法",
-  "summary": "",
+  "name": "Xime",
+  "summary": "基于 Rime 的自用安卓输入法，部分功能由本地 AI 模型驱动，支持五笔 / 拼音 / 自定义方案。",
   "url": "https://github.com/ximeiorg/Xime"
+ },
+ {
+  "agree": 1,
+  "applied": false,
+  "author": "elias",
+  "author_id": "10003",
+  "category": "tools",
+  "created_at": "2026-12-23T05:48:33.558000Z",
+  "disagree": 0,
+  "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/shumameme-memekit.png",
+  "id": 1798004913558053,
+  "license": "",
+  "name": "MemeKit",
+  "summary": "",
+  "url": "https://github.com/ShumaMeme/MemeKit"
+ },
+ {
+  "agree": 1,
+  "applied": false,
+  "author": "elias",
+  "author_id": "10003",
+  "category": "tools",
+  "created_at": "2026-12-23T06:24:48.103000Z",
+  "disagree": 0,
+  "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/predidit-kazumi.png",
+  "id": 1798007088103984,
+  "license": "",
+  "name": "Kazumi",
+  "summary": "",
+  "url": "https://github.com/Predidit/Kazumi"
+ },
+ {
+  "agree": 2,
+  "applied": false,
+  "author": "elias",
+  "author_id": "10003",
+  "category": "tools",
+  "created_at": "2026-12-23T06:25:15.604000Z",
+  "disagree": 0,
+  "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/kurikomi-labs-komi-store.png",
+  "id": 1798007115604866,
+  "license": "",
+  "name": "komi-store",
+  "summary": "",
+  "url": "https://github.com/kurikomi-labs/komi-store"
+ },
+ {
+  "agree": 1,
+  "applied": false,
+  "author": "蜡笔小新",
+  "author_id": "26811",
+  "category": "privacy",
+  "created_at": "2026-12-23T06:52:51.442000Z",
+  "disagree": 0,
+  "icon": "",
+  "id": 1798008771442964,
+  "license": "",
+  "name": "羊跳跳",
+  "summary": "羊跳跳是一款借助无障碍服务实现模拟点击的自动化工具，帮助用户点击界面上的指定按钮，减少重复操作，节省用户的时间。兴趣使然，永久开源，免费使用。",
+  "url": "https://github.com/Daoqingjun/SheepSkip"
+ },
+ {
+  "agree": 1,
+  "applied": false,
+  "author": "🌹🌹🌹",
+  "author_id": "25679",
+  "category": "tools",
+  "created_at": "2026-12-23T08:56:57.259000Z",
+  "disagree": 0,
+  "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/jur10n-missav_client.png",
+  "id": 1798016217259139,
+  "license": "",
+  "name": "missav_client",
+  "summary": "",
+  "url": "https://github.com/jur10n/missav_client"
  },
  {
   "agree": 37,
@@ -435,7 +510,7 @@
   "url": "https://github.com/wxxsfxyzm/InstallerX-Revived"
  },
  {
-  "agree": 11,
+  "agree": 12,
   "applied": false,
   "author": "#12149",
   "author_id": "12149",
@@ -450,7 +525,7 @@
   "url": "https://github.com/troikoss/Pensum"
  },
  {
-  "agree": 11,
+  "agree": 13,
   "applied": false,
   "author": "#12149",
   "author_id": "12149",
@@ -570,7 +645,7 @@
   "url": "https://github.com/rustdesk/rustdesk"
  },
  {
-  "agree": 7,
+  "agree": 8,
   "applied": false,
   "author": "Algernon",
   "author_id": "14979",
@@ -765,7 +840,7 @@
   "url": "https://github.com/jay3-yy/BiliPai"
  },
  {
-  "agree": 7,
+  "agree": 8,
   "applied": false,
   "author": "muzu",
   "author_id": "17228",
@@ -780,13 +855,13 @@
   "url": "https://github.com/concord-net/FlClash"
  },
  {
-  "agree": 4,
+  "agree": 5,
   "applied": false,
   "author": "muzu",
   "author_id": "17228",
   "category": "video",
   "created_at": "2026-11-30T07:01:24.762483Z",
-  "disagree": 2,
+  "disagree": 3,
   "icon": "https://303562915.github.io/unicanta/icons/hakimi.png",
   "id": 47,
   "license": "",
@@ -840,7 +915,7 @@
   "url": "https://github.com/NeoApplications/Neo-Backup"
  },
  {
-  "agree": 16,
+  "agree": 17,
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
@@ -855,7 +930,7 @@
   "url": "https://github.com/Cyletix/CyIME"
  },
  {
-  "agree": 7,
+  "agree": 9,
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
@@ -885,7 +960,7 @@
   "url": "https://github.com/wxxsfxyzm/InstallerX-Revived"
  },
  {
-  "agree": 0,
+  "agree": 1,
   "applied": false,
   "author": "开发者",
   "author_id": "",
@@ -930,7 +1005,7 @@
   "url": "https://github.com/komikku-app/komikku"
  },
  {
-  "agree": 10,
+  "agree": 11,
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",

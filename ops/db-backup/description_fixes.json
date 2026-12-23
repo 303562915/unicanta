@@ -1141,7 +1141,7 @@
  },
  {
   "agrees": 29,
-  "applied": false,
+  "applied": true,
   "author": "真我GTNeo3 realme UI 5.0",
   "author_id": "23332",
   "body": "包名：com.oplus.apprecover（Recover system apps / 系统应用找回）\n​\n作用：OPPO / realme / 一加 预置组件，功能是恢复被用户卸载的预置系统 App；对应设置里「恢复卸载的系统应用」入口；部分版本还会在 App 异常损坏、OTA 后触发校验，尝试复原配套预置应用；不是系统底层运行必需服务。\n\n风险等级：低风险，可以测试禁用\n​\n冻结后果：\n设置里“恢复已卸载系统应用”功能失效，无法通过官方这个入口一键装回自带预置 App；App 崩溃、系统本身核心流程、通话、支付、指纹不受影响；如果之后想找回被删掉的系统内置 App，只能靠 adb  pm install-existing  等其他方式；少数版本 OTA 后可能自动恢复该包。\n\n取舍建议：经常卸载内置系统 App、后续有可能需要一键恢复，建议保留；清楚可以用 adb 手动恢复、不需要这个找回入口，可以测试冻结。",
@@ -1176,7 +1176,7 @@
   "pkg": "com.oplus.customize.coreapp"
  },
  {
-  "agrees": 0,
+  "agrees": 1,
   "applied": false,
   "author": "privacydegoogle",
   "author_id": "24507",
@@ -1441,7 +1441,7 @@
  },
  {
   "agrees": 17,
-  "applied": false,
+  "applied": true,
   "author": "#10239",
   "author_id": "10239",
   "body": "SystemHelper是中国联通要求手机厂商内置的终端管理组件，要求在软件管理中不可见并且明文上传以下个人信息至联通服务器\n· 设备标识：IMEI、IMSI、ICCID。\n· 位置信息：精确经纬度、基站参数、Wi-Fi BSSID。\n· 应用画像：已安装应用列表、过去24小时各应用的前台使用时长、启动次数及逐应用流量明细。\n受影响的用户包含所有使用中国运营商的用户，无论是中国移动还是中国电信还是中国广电",
