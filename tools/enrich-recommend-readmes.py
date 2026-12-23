@@ -41,7 +41,7 @@ import requests
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_CATALOG = os.path.join(
-    REPO_ROOT, "composeApp/src/commonMain/composeResources/files/recommended_apps.json"
+    REPO_ROOT, "ops/recommended_apps.json"
 )
 DEFAULT_MIRROR = "https://gh-proxy.com/"
 GITHUB_API = "https://api.github.com"

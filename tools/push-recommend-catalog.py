@@ -25,7 +25,7 @@ import requests
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_CATALOG = os.path.join(
-    REPO_ROOT, "composeApp/src/commonMain/composeResources/files/recommended_apps.json"
+    REPO_ROOT, "ops/recommended_apps.json"
 )
 CF_API = "https://api.cloudflare.com/client/v4/accounts/{account}/d1/database/{db}/query"
 ACCOUNT_ID = os.environ.get("CLOUDFLARE_ACCOUNT_ID") or "b26f72da84a182f2702ae1e1b175c467"

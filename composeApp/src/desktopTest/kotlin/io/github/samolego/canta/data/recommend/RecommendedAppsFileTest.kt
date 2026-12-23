@@ -15,7 +15,7 @@ class RecommendedAppsFileTest {
     // desktopTest runs with the composeApp module as its working directory, the same way
     // StringResourcesTest reads the resources.
     private val catalog: Recommendations by lazy {
-        val file = File("src/commonMain/composeResources/files/recommended_apps.json")
+        val file = File("../ops/recommended_apps.json")
         assertTrue(file.isFile, "catalog not found at ${file.absolutePath}")
         Recommendations(file.readText())
     }

@@ -462,9 +462,6 @@ private const val PLAN_WRITE_FRESH_MS = 90_000L
  */
 private const val BUNDLED_SNAPSHOT_PATH = "files/plans_snapshot.json"
 
-/** 随包带的推荐条目快照；与 [BUNDLED_SNAPSHOT_PATH] 同样的用途和生成方式。 */
-private const val BUNDLED_SUGGESTIONS_PATH = "files/recommendations_snapshot.json"
-
 /** 推荐应用元数据接口：匿名批量读 / 带 token 记录下载事件。 */
 private const val RECOMMEND_APP_META_PATH = "/api/v1/recommend-app-meta"
 private const val RECOMMEND_APP_META_BATCH_SIZE = 30
@@ -960,12 +957,9 @@ class PlanRepository(
     private val planWrittenRecently: Boolean
         get() = planWrittenAt != 0L && currentTimeMillis() - planWrittenAt < PLAN_WRITE_FRESH_MS
 
-    /** 推荐条目快照读成功一次的缓存；与 [snapshotCache] 同样的理由（一份几十 KB，别反复拉）。 */
+    /** 推荐条目快照读成功一次的缓存；只在服务器读不到时当兜底，有缓存就用、不按时间过期。 */
     @Volatile
     private var suggestionCache: List<SuggestedApp>? = null
-
-    /** [suggestionCache] 的填充时间，配合 [SNAPSHOT_CACHE_TTL_MS] 判过期。 */
-    private var suggestionCachedAt: Long = 0L
 
     /**
      * 推荐域写成功后作废本机落盘/内存快照缓存：下一次读必须重新问 D1
@@ -973,7 +967,6 @@ class PlanRepository(
      */
     private fun invalidateRecommendationSnapshot() {
         suggestionCache = null
-        suggestionCachedAt = 0L
         invalidateSnapshotCache(RECOMMENDATION_SNAPSHOT_CACHE_KEY)
     }
 
@@ -1048,7 +1041,6 @@ class PlanRepository(
         snapshotCachedAt = 0L
         planSnapshotReadAt = 0L
         suggestionCache = null
-        suggestionCachedAt = 0L
         // 边缘方案快照是本机落盘的那份按 viewer 分格的缓存：三份路由实例（整表 / 我的 / 按机型）
         // 写后都要作废旧内容，否则刚写的方案或票会被写前缓存盖住。
         invalidateSnapshotCache(PLAN_SNAPSHOT_CACHE_KEY)
@@ -4954,7 +4946,13 @@ class PlanRepository(
                     markAnswered()
                     return rememberSuggestedApps(overlayMyRecommendVotes(viewer, edge.rows))
                 }
-                SnapshotRefreshResult.Unavailable -> Unit
+                SnapshotRefreshResult.Unavailable -> {
+                    // 服务器读不到：用本机磁盘上最后一次成功的缓存（ScreenCache），没有就继续走旧源。
+                    edgeSuggestionSnapshot.cached(viewerOverride = cacheViewer)?.let { cached ->
+                        markAnswered()
+                        return rememberSuggestedApps(overlayMyRecommendVotes(viewer, cached))
+                    }
+                }
             }
         }
         val snapshot = offlineSuggestions()
@@ -4978,20 +4976,15 @@ class PlanRepository(
      * 里面**不该**、也**不能**带上"这台手机投过没"。谁投过由客户端自己的本地状态叠加。
      */
     private suspend fun offlineSuggestions(): List<SuggestedApp>? {
-        // 与 [snapshotCache] 同一条 TTL 规矩：推荐条目也是「别人随时会新提一条」的东西，
-        // 永不过期的缓存会让刚提的条目在自己和别人屏幕上都不出现。
-        suggestionCache?.let {
-            if (currentTimeMillis() - suggestionCachedAt < SNAPSHOT_CACHE_TTL_MS) return it
-        }
+        // 有内存缓存就直接用（不按时间过期）；服务器恢复后由上面的边缘路径刷新。
+        suggestionCache?.let { return it }
         return suggestionsSnapshotLock.withLock {
-            suggestionCache?.let {
-                if (currentTimeMillis() - suggestionCachedAt < SNAPSHOT_CACHE_TTL_MS) return@withLock it
-            }
+            suggestionCache?.let { return@withLock it }
             // 刚失败过：60 秒内不再三源全试（推荐页是轮询热路径，断网时每轮都要等满 36 秒）。
             if (suggestionFailedAt != 0L &&
                 currentTimeMillis() - suggestionFailedAt < SNAPSHOT_RETRY_BACKOFF_MS
             ) {
-                return@withLock bundledSuggestions()
+                return@withLock suggestionCache
             }
             val sources = listOf(
                 Triple(suggestionBedUrl, RECOMMEND_SNAPSHOT_BED_TIMEOUT_MS, "图床"),
@@ -5032,29 +5025,14 @@ class PlanRepository(
                 }
                 LogUtils.i(LogUtils.ROUTE_TAG, "推荐快照 · $route（${rows.size} 条）")
                 suggestionCache = rows
-                suggestionCachedAt = currentTimeMillis()
                 suggestionFailedAt = 0L
                 return@withLock rows
             }
-            // 网络不通 → 随包那份（装机那天的社区）。
+            // 网络不通 → 用本机最后一次读到的内存缓存；没有就是 null（不再读随包 JSON）。
             suggestionFailedAt = currentTimeMillis()
-            LogUtils.w(LogUtils.ROUTE_TAG, "推荐快照 · ${routeFailures(failures)} → 随包内置")
-            bundledSuggestions()
+            LogUtils.w(LogUtils.ROUTE_TAG, "推荐快照 · ${routeFailures(failures)} → 无可用源")
+            suggestionCache
         }
-    }
-
-    /** 随包那份推荐条目；读不出来就是 null（调用方拿不到内容，接着走 rpc）。 */
-    private suspend fun bundledSuggestions(): List<SuggestedApp>? {
-        val bundled = runCatching {
-            json.parseToJsonElement(
-                Res.readBytes(BUNDLED_SUGGESTIONS_PATH).decodeToString(),
-            ).jsonArray.map(::parseSuggestedApp)
-        }.getOrDefault(emptyList())
-        if (bundled.isNotEmpty()) {
-            suggestionCache = bundled
-            return bundled
-        }
-        return null
     }
 
     /**

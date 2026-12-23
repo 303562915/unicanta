@@ -47,7 +47,7 @@ SITE_BASE = "https://303562915.github.io/unicanta/icons/"
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ICON_DIR = os.path.join(REPO_ROOT, "site", "icons")
 BUNDLED_CATALOG = os.path.join(
-    REPO_ROOT, "composeApp/src/commonMain/composeResources/files/recommended_apps.json"
+    REPO_ROOT, "ops/recommended_apps.json"
 )
 RESOURCES_DIR = os.path.join(REPO_ROOT, "composeApp/src/commonMain/composeResources")
 GH_API = "https://api.github.com"

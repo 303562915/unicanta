@@ -6,7 +6,7 @@ on:
   push:
     branches: [master]
     paths:
-      - composeApp/src/commonMain/composeResources/files/recommended_apps.json
+      - ops/recommended_apps.json
   workflow_dispatch:
 
 permissions:

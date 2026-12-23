@@ -109,6 +109,7 @@ import io.github.samolego.canta.data.community.SharedPlan
 import io.github.samolego.canta.data.community.SharedPlanStore
 import io.github.samolego.canta.data.recommend.appliedQueueFingerprint
 import io.github.samolego.canta.data.recommend.githubOwnerOf
+import io.github.samolego.canta.data.recommend.githubRepoOf
 import io.github.samolego.canta.data.recommend.githubProjectUrl
 import io.github.samolego.canta.data.recommend.recommendProjectKey
 import io.github.samolego.canta.data.recommend.Recommendations
@@ -1696,11 +1697,20 @@ private fun SuggestComposerDialog(
     val scheme = MaterialTheme.colorScheme
     var url by remember { mutableStateOf("") }
     var name by remember { mutableStateOf("") }
+    var autoName by remember { mutableStateOf("") }
     var summary by remember { mutableStateOf("") }
     var license by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("tools") }
 
     val normalized = githubProjectUrl(url)
+    // 贴了 GitHub 地址就把仓库名填进名字栏（用户自己改过就不覆盖），免得只写「输入法」这种通称。
+    val repoName = githubRepoOf(normalized.orEmpty())
+    LaunchedEffect(repoName) {
+        if (repoName.isNotEmpty() && (name.isBlank() || name == autoName)) {
+            name = repoName
+            autoName = repoName
+        }
+    }
     val canSend = normalized != null && name.trim().isNotEmpty() && !submitting && setupGate.ready
 
     // 表单从**下面滑上来**，和这一页第三格「分享方案」那张同一个形态：两处都是"填一份东西交上去"，

@@ -741,12 +741,6 @@ jobs:
               f.write('\n')
           print(f'site/db/recommendations.json: {len(recs)} entries')
 
-          recs_bundled = 'composeApp/src/commonMain/composeResources/files/recommendations_snapshot.json'
-          with open(recs_bundled, 'w', encoding='utf-8') as f:
-              json.dump(recs, f, ensure_ascii=False, separators=(',', ':'))
-              f.write('\n')
-          print(f'{recs_bundled}: {len(recs)} entries')
-
           # ---- 包的安全分数（package_scores_for / D1 全局聚合投影）----
           #
           # 这个函数是**只读、不带身份**的：同一个 ROM 上所有人拿到同一份数据，所以适合快照。
