@@ -238,10 +238,10 @@ class BloatRepository(
      * 修正表是 `site/bloat/level_fixes.json` 一张静态文件，跟名单同一个节拍（一周），
      * 所以手机真正联网的次数没有增加：同一次应用列表刷新里，两个请求并排，而不是多出一次数据库。
      */
-    suspend fun refreshCorrections(): Boolean {
+    suspend fun refreshCorrections(force: Boolean = false): Boolean {
         if (!settings.autoUpdateBloatListFlow.first()) return false
         val today = todayKey()
-        if (checkedRecently(settings.correctionsFetchedDayFlow.first(), today, CORRECTIONS_INTERVAL_DAYS)) {
+        if (!force && checkedRecently(settings.correctionsFetchedDayFlow.first(), today, CORRECTIONS_INTERVAL_DAYS)) {
             return false
         }
         return syncRemoteCorrections()
@@ -301,14 +301,14 @@ class BloatRepository(
      *  - 核对不上（离线、限流、代理坏了）→ 返回 null 且**不**记账，下次启动再试；
      *  - 库里那张家里的修正表搭同一次核对跑，失败不影响列表本身的更新。
      */
-    suspend fun refresh(): Map<String, BloatData>? {
+    suspend fun refresh(force: Boolean = false): Map<String, BloatData>? {
         if (!settings.autoUpdateBloatListFlow.first()) {
             LogUtils.i(TAG, "Bloat list auto-update is off; using the local list")
             return null
         }
         val today = todayKey()
         val lastChecked = settings.bloatListCheckedDayFlow.first()
-        if (checkedRecently(lastChecked, today)) {
+        if (!force && checkedRecently(lastChecked, today)) {
             LogUtils.i(TAG, "Bloat list checked $lastChecked; using the local list")
             return null
         }

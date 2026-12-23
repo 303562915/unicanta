@@ -526,6 +526,35 @@ class AppListViewModel(
         }
     }
 
+    /**
+     * 用户在设置里重新打开「名单级别更新」时，立即核对一次名单和分级修正。
+     *
+     * 与 [startBadgeRefresh] 共用同一套「先本地、后台拉取、成功才替换」的流程，只是绕过
+     * 七天间隔；返回 true 表示这次拿到了新内容并已应用到列表。
+     */
+    suspend fun refreshBloatNow(): Boolean {
+        badgeRefreshJob?.cancel()
+        val start = currentTimeMillis()
+        val correctionsChanged = withContext(ioDispatcher) {
+            runCatching { bloatRepository.refreshCorrections(force = true) }.getOrDefault(false)
+        }
+        if (correctionsChanged) {
+            val patched = withContext(ioDispatcher) { bloatRepository.local() }
+            applyBloatData(patched, getString(Res.string.canta_description, UAD_CREDIT))
+        }
+        val fresh = withContext(ioDispatcher) {
+            runCatching { bloatRepository.refresh(force = true) }.getOrNull()
+        }
+        if (fresh != null) {
+            applyBloatData(fresh, getString(Res.string.canta_description, UAD_CREDIT))
+            LogUtils.i(TAG, "Refreshed ${fresh.size} badges in ${currentTimeMillis() - start}ms")
+        } else {
+            LogUtils.i(TAG, "Bloat list unchanged after ${currentTimeMillis() - start}ms")
+        }
+        isLoadingBadges = false
+        return correctionsChanged || fresh != null
+    }
+
     /** Once per app start, after the first successful load, reports uninstalls that survived a reboot. */
     private fun checkSurvivors(loaded: List<AppInfo>) {
         if (survivorsChecked || telemetry == null || loaded.isEmpty()) return

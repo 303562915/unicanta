@@ -107,6 +107,9 @@ import io.github.samolego.canta.data.history.RestoreMode
 import io.github.samolego.canta.data.imagebed.ImageBed
 import io.github.samolego.canta.data.recommend.newAppliedSince
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.bloat_list_refresh_checking
+import io.github.samolego.canta.generated.resources.bloat_list_refresh_updated
+import io.github.samolego.canta.generated.resources.bloat_list_refresh_up_to_date
 import io.github.samolego.canta.generated.resources.pf_recovery_need
 import io.github.samolego.canta.generated.resources.privilege_root_refused
 import io.github.samolego.canta.generated.resources.privilege_root_opened
@@ -524,6 +527,18 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
             showPasswordPrompt = true
         }
     }
+    val handler = deps.handler
+    val platform = deps.platform
+    val appListViewModel: AppListViewModel = viewModel {
+        AppListViewModel(
+            handler,
+            deps.bloatRepository,
+            deps.packageTelemetry,
+            deps.history,
+            deps.settings,
+            deps.appListSnapshot,
+        )
+    }
     val settingsViewModel: SettingsViewModel = viewModel {
         SettingsViewModel(
             deps.settings,
@@ -537,6 +552,16 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
             // 恢复码的那份公共目录副本：读它只为了显示「已设置 / 未设置」，写它是给用户留一份抄得回来的。
             { deps.platform.recoveryCode() },
             { code -> deps.platform.saveRecoveryCode(code) },
+            {
+                platform.showMessage(getString(Res.string.bloat_list_refresh_checking))
+                val updated = appListViewModel.refreshBloatNow()
+                platform.showMessage(
+                    getString(
+                        if (updated) Res.string.bloat_list_refresh_updated
+                        else Res.string.bloat_list_refresh_up_to_date
+                    )
+                )
+            },
         )
     }
     if (showPasswordPrompt) {
@@ -778,9 +803,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     val txtShareCopied = stringResource(Res.string.ca_share_copied)
     val txtSkipped = stringResource(Res.string.ca_skipped)
     val txtCopied = stringResource(Res.string.ca_copied)
-    val handler = deps.handler
-    val platform = deps.platform
-
     // 名字 + 头像设过了没有：没设过就发不了言（评论、方案评论、修正、群聊发言都读这一份）。
     // 在这里读一次，各页共用——每页自己 `collectAsState` 也行，但那样漏接一处就是一个能被发帖的漏洞。
     val setupGate by settingsViewModel.identitySetup.collectAsStateWithLifecycle()
@@ -793,16 +815,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     // 出厂是关的，升级上来的机器里可能是开着的，这里把它对齐一次，之后尊重用户自己的选择。
     LaunchedEffect(Unit) { deps.settings.applyDevicePhotoDefaultOff() }
 
-    val appListViewModel: AppListViewModel = viewModel {
-        AppListViewModel(
-            handler,
-            deps.bloatRepository,
-            deps.packageTelemetry,
-            deps.history,
-            deps.settings,
-            deps.appListSnapshot,
-        )
-    }
     val mainViewModel: MainViewModel = viewModel { MainViewModel(handler, platform, deps.settings, appListViewModel) }
     // User-partitioned operation history follows whichever Android user currently owns the handler.
     LaunchedEffect(handler.privilegeKind) { deps.history.selectUser(handler.selectedUserId) }

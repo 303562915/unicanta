@@ -62,6 +62,8 @@ class SettingsViewModel(
     private val readRecoveryCode: () -> String = { "" },
     /** 把恢复码写进那份副本（后端已经存了哈希，这里只是留一份用户抄得回来的）。 */
     private val writeRecoveryCode: (String) -> Unit = {},
+    /** 打开「名单级别更新」后立即检查一次，并把结果提示给用户。 */
+    private val onAutoUpdateBloatListEnabled: suspend () -> Unit = {},
 ) : ViewModel() {
 
     private fun <T> Flow<T>.state(initial: T): StateFlow<T> =
@@ -503,7 +505,12 @@ class SettingsViewModel(
         if (!enabled) packageTelemetry?.clearPending() ?: setPendingReboot(emptyList())
     }
 
-    fun saveAutoUpdateBloatList(autoUpdate: Boolean) = save { setAutoUpdateBloatList(autoUpdate) }
+    fun saveAutoUpdateBloatList(autoUpdate: Boolean) {
+        viewModelScope.launch {
+            settingsStore.setAutoUpdateBloatList(autoUpdate)
+            if (autoUpdate) onAutoUpdateBloatListEnabled()
+        }
+    }
     fun saveConfirmBeforeUninstall(confirm: Boolean) = save { setConfirmBeforeUninstall(confirm) }
     fun saveBloatListUrl(url: String) = save { setBloatListUrl(url) }
     fun saveCommitsUrl(url: String) = save { setCommitsUrl(url) }

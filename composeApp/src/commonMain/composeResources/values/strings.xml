@@ -202,7 +202,10 @@
     >UniCanta is an open source uninstaller app that uses Shizuku to remove system and user apps. It allows you to debloat your device as you wish, no PC required.\n\nSpecial thanks to %1$s.\nUniCanta would't be the same without their work.</string>
     <string name="search_apps">Search apps</string>
     <string name="auto_update_bloat_list">Auto-update app list</string>
-    <string name="auto_update_bloat_list_description">Checks the list and the level corrections once a week; the local copy is used meanwhile, so nothing waits on the network.</string>
+    <string name="auto_update_bloat_list_description">Checks the list and the level corrections once a week; turning this on checks immediately, and the local copy is used meanwhile so nothing waits on the network.</string>
+    <string name="bloat_list_refresh_checking">Checking the list for updates…</string>
+    <string name="bloat_list_refresh_updated">List updated — latest levels and notes applied</string>
+    <string name="bloat_list_refresh_up_to_date">The list is already up to date</string>
     <string name="settings">Settings</string>
     <string name="confirm_uninstall">Confirm uninstallations</string>
     <string name="app_version">App version: %1$s</string>
