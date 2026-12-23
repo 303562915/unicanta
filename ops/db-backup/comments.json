@@ -11808,6 +11808,18 @@
   "target": "com.google.android.ext.shared"
  },
  {
+  "author": "风休住",
+  "author_id": "",
+  "body": "这玩意儿为什么临时root后都删不掉？",
+  "created_at": "2026-12-23T03:21:54.429712Z",
+  "device_model": "vivo X100s Pro",
+  "id": 1928,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "Funtouch OS 17.0",
+  "target": "com.vivo.cota"
+ },
+ {
   "author": "追马",
   "author_id": "10600",
   "body": "红米 K90 卸载后功耗降低了，不发热了",

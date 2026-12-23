@@ -275,8 +275,8 @@
  {
   "no_votes": 68,
   "pkg": "com.android.adservices.api",
-  "total_votes": 278,
-  "unknown_votes": 56,
+  "total_votes": 279,
+  "unknown_votes": 57,
   "yes_votes": 154
  },
  {
@@ -338,8 +338,8 @@
  {
   "no_votes": 7,
   "pkg": "com.android.bips",
-  "total_votes": 42,
-  "unknown_votes": 3,
+  "total_votes": 43,
+  "unknown_votes": 4,
   "yes_votes": 32
  },
  {
@@ -366,9 +366,9 @@
  {
   "no_votes": 1,
   "pkg": "com.android.bluetoothmidiservice",
-  "total_votes": 19,
+  "total_votes": 20,
   "unknown_votes": 1,
-  "yes_votes": 17
+  "yes_votes": 18
  },
  {
   "no_votes": 0,
@@ -394,9 +394,9 @@
  {
   "no_votes": 0,
   "pkg": "com.android.calllogbackup",
-  "total_votes": 17,
+  "total_votes": 18,
   "unknown_votes": 0,
-  "yes_votes": 17
+  "yes_votes": 18
  },
  {
   "no_votes": 1,
@@ -408,9 +408,9 @@
  {
   "no_votes": 0,
   "pkg": "com.android.cameraextensions",
-  "total_votes": 19,
+  "total_votes": 20,
   "unknown_votes": 3,
-  "yes_votes": 16
+  "yes_votes": 17
  },
  {
   "no_votes": 3,
@@ -527,9 +527,9 @@
  {
   "no_votes": 0,
   "pkg": "com.android.companiondevicemanager.auto_generated_characteristics_rro",
-  "total_votes": 12,
+  "total_votes": 13,
   "unknown_votes": 0,
-  "yes_votes": 12
+  "yes_votes": 13
  },
  {
   "no_votes": 2,
@@ -576,9 +576,9 @@
  {
   "no_votes": 0,
   "pkg": "com.android.cts.ctsshim",
-  "total_votes": 15,
+  "total_votes": 16,
   "unknown_votes": 2,
-  "yes_votes": 13
+  "yes_votes": 14
  },
  {
   "no_votes": 0,
@@ -695,9 +695,9 @@
  {
   "no_votes": 0,
   "pkg": "com.android.federatedcompute.services",
-  "total_votes": 30,
+  "total_votes": 31,
   "unknown_votes": 2,
-  "yes_votes": 28
+  "yes_votes": 29
  },
  {
   "no_votes": 0,
@@ -716,9 +716,9 @@
  {
   "no_votes": 0,
   "pkg": "com.android.health.connect.backuprestore",
-  "total_votes": 12,
+  "total_votes": 13,
   "unknown_votes": 0,
-  "yes_votes": 12
+  "yes_votes": 13
  },
  {
   "no_votes": 6,
@@ -877,9 +877,9 @@
  {
   "no_votes": 0,
   "pkg": "com.android.localtransport",
-  "total_votes": 9,
+  "total_votes": 10,
   "unknown_votes": 2,
-  "yes_votes": 7
+  "yes_votes": 8
  },
  {
   "no_votes": 9,
@@ -1031,9 +1031,9 @@
  {
   "no_votes": 3,
   "pkg": "com.android.ondevicepersonalization.services",
-  "total_votes": 50,
+  "total_votes": 51,
   "unknown_votes": 10,
-  "yes_votes": 37
+  "yes_votes": 38
  },
  {
   "no_votes": 9,
@@ -1073,16 +1073,16 @@
  {
   "no_votes": 0,
   "pkg": "com.android.overlay.gmstelecomm",
-  "total_votes": 8,
+  "total_votes": 9,
   "unknown_votes": 0,
-  "yes_votes": 8
+  "yes_votes": 9
  },
  {
   "no_votes": 0,
   "pkg": "com.android.overlay.gmstelephony",
-  "total_votes": 7,
+  "total_votes": 8,
   "unknown_votes": 0,
-  "yes_votes": 7
+  "yes_votes": 8
  },
  {
   "no_votes": 0,
@@ -1122,9 +1122,9 @@
  {
   "no_votes": 0,
   "pkg": "com.android.phone.auto_generated_characteristics_rro",
-  "total_votes": 13,
+  "total_votes": 14,
   "unknown_votes": 0,
-  "yes_votes": 13
+  "yes_votes": 14
  },
  {
   "no_votes": 2,
@@ -1220,9 +1220,9 @@
  {
   "no_votes": 3,
   "pkg": "com.android.providers.partnerbookmarks",
-  "total_votes": 15,
+  "total_votes": 16,
   "unknown_votes": 2,
-  "yes_votes": 10
+  "yes_votes": 11
  },
  {
   "no_votes": 2,
@@ -1388,16 +1388,16 @@
  {
   "no_votes": 0,
   "pkg": "com.android.settings.overlay.miui",
-  "total_votes": 11,
+  "total_votes": 12,
   "unknown_votes": 1,
-  "yes_votes": 10
+  "yes_votes": 11
  },
  {
   "no_votes": 1,
   "pkg": "com.android.sharedstoragebackup",
-  "total_votes": 16,
+  "total_votes": 17,
   "unknown_votes": 0,
-  "yes_votes": 15
+  "yes_votes": 16
  },
  {
   "no_votes": 8,
@@ -1430,9 +1430,9 @@
  {
   "no_votes": 0,
   "pkg": "com.android.stk.overlay.miui",
-  "total_votes": 6,
+  "total_votes": 7,
   "unknown_votes": 0,
-  "yes_votes": 6
+  "yes_votes": 7
  },
  {
   "no_votes": 2,
@@ -1542,9 +1542,9 @@
  {
   "no_votes": 4,
   "pkg": "com.android.systemui.overlay.miui",
-  "total_votes": 33,
+  "total_votes": 34,
   "unknown_votes": 4,
-  "yes_votes": 25
+  "yes_votes": 26
  },
  {
   "no_votes": 0,
@@ -1605,8 +1605,8 @@
  {
   "no_votes": 5,
   "pkg": "com.android.traceur",
-  "total_votes": 123,
-  "unknown_votes": 33,
+  "total_votes": 124,
+  "unknown_votes": 34,
   "yes_votes": 85
  },
  {
@@ -1647,9 +1647,9 @@
  {
   "no_votes": 14,
   "pkg": "com.android.vending",
-  "total_votes": 42,
+  "total_votes": 43,
   "unknown_votes": 3,
-  "yes_votes": 25
+  "yes_votes": 26
  },
  {
   "no_votes": 2,
@@ -1710,9 +1710,9 @@
  {
   "no_votes": 0,
   "pkg": "com.android.wallpapercropper",
-  "total_votes": 8,
+  "total_votes": 9,
   "unknown_votes": 0,
-  "yes_votes": 8
+  "yes_votes": 9
  },
  {
   "no_votes": 0,
@@ -2669,9 +2669,9 @@
  {
   "no_votes": 0,
   "pkg": "com.google.android.cellbroadcastreceiver.overlay.miui",
-  "total_votes": 10,
+  "total_votes": 11,
   "unknown_votes": 1,
-  "yes_votes": 9
+  "yes_votes": 10
  },
  {
   "no_votes": 0,
@@ -2997,6 +2997,20 @@
  },
  {
   "no_votes": 0,
+  "pkg": "com.google.android.wifi.resources.overlay.spf",
+  "total_votes": 1,
+  "unknown_votes": 0,
+  "yes_votes": 1
+ },
+ {
+  "no_votes": 0,
+  "pkg": "com.google.android.wifi.resources.overlay.target",
+  "total_votes": 1,
+  "unknown_votes": 0,
+  "yes_votes": 1
+ },
+ {
+  "no_votes": 0,
   "pkg": "com.google.android.wifi.resources.xiaomi",
   "total_votes": 8,
   "unknown_votes": 0,
@@ -3033,9 +3047,9 @@
  {
   "no_votes": 11,
   "pkg": "com.heytap.browser",
-  "total_votes": 47,
-  "unknown_votes": 0,
-  "yes_votes": 36
+  "total_votes": 49,
+  "unknown_votes": 1,
+  "yes_votes": 37
  },
  {
   "no_votes": 5,
@@ -4377,9 +4391,9 @@
  {
   "no_votes": 0,
   "pkg": "com.mediatek.mdmconfig",
-  "total_votes": 4,
+  "total_votes": 5,
   "unknown_votes": 0,
-  "yes_votes": 4
+  "yes_votes": 5
  },
  {
   "no_votes": 0,
@@ -4531,9 +4545,9 @@
  {
   "no_votes": 65,
   "pkg": "com.miui.analytics",
-  "total_votes": 270,
+  "total_votes": 271,
   "unknown_votes": 55,
-  "yes_votes": 150
+  "yes_votes": 151
  },
  {
   "no_votes": 5,
@@ -4671,16 +4685,16 @@
  {
   "no_votes": 20,
   "pkg": "com.miui.extraphoto",
-  "total_votes": 32,
+  "total_votes": 33,
   "unknown_votes": 5,
-  "yes_votes": 7
+  "yes_votes": 8
  },
  {
   "no_votes": 2,
   "pkg": "com.miui.face",
-  "total_votes": 3,
+  "total_votes": 4,
   "unknown_votes": 0,
-  "yes_votes": 1
+  "yes_votes": 2
  },
  {
   "no_votes": 0,
@@ -5063,9 +5077,9 @@
  {
   "no_votes": 1,
   "pkg": "com.miui.uireporter",
-  "total_votes": 27,
+  "total_votes": 28,
   "unknown_votes": 3,
-  "yes_votes": 23
+  "yes_votes": 24
  },
  {
   "no_votes": 1,
@@ -5850,6 +5864,13 @@
   "total_votes": 2,
   "unknown_votes": 0,
   "yes_votes": 2
+ },
+ {
+  "no_votes": 0,
+  "pkg": "com.oneplus.brickmode",
+  "total_votes": 1,
+  "unknown_votes": 0,
+  "yes_votes": 1
  },
  {
   "no_votes": 0,
@@ -8178,9 +8199,9 @@
  {
   "no_votes": 1,
   "pkg": "com.vivo.gamecube",
-  "total_votes": 10,
+  "total_votes": 11,
   "unknown_votes": 3,
-  "yes_votes": 6
+  "yes_votes": 7
  },
  {
   "no_votes": 0,
@@ -8255,6 +8276,13 @@
  {
   "no_votes": 0,
   "pkg": "com.vivo.launchercopilot",
+  "total_votes": 1,
+  "unknown_votes": 0,
+  "yes_votes": 1
+ },
+ {
+  "no_votes": 0,
+  "pkg": "com.vivo.livewallpaper.box",
   "total_votes": 1,
   "unknown_votes": 0,
   "yes_votes": 1
@@ -8444,9 +8472,9 @@
  {
   "no_votes": 0,
   "pkg": "com.vivo.seservice",
-  "total_votes": 3,
+  "total_votes": 4,
   "unknown_votes": 2,
-  "yes_votes": 1
+  "yes_votes": 2
  },
  {
   "no_votes": 2,
@@ -8710,9 +8738,9 @@
  {
   "no_votes": 0,
   "pkg": "com.xiaomi.aiasst.vision",
-  "total_votes": 14,
+  "total_votes": 15,
   "unknown_votes": 1,
-  "yes_votes": 13
+  "yes_votes": 14
  },
  {
   "no_votes": 4,
@@ -8724,8 +8752,8 @@
  {
   "no_votes": 7,
   "pkg": "com.xiaomi.aireco",
-  "total_votes": 80,
-  "unknown_votes": 14,
+  "total_votes": 81,
+  "unknown_votes": 15,
   "yes_votes": 59
  },
  {
@@ -8773,9 +8801,9 @@
  {
   "no_votes": 10,
   "pkg": "com.xiaomi.bluetooth",
-  "total_votes": 19,
+  "total_votes": 20,
   "unknown_votes": 1,
-  "yes_votes": 8
+  "yes_votes": 9
  },
  {
   "no_votes": 0,
@@ -8906,8 +8934,8 @@
  {
   "no_votes": 4,
   "pkg": "com.xiaomi.mi_connect_service",
-  "total_votes": 19,
-  "unknown_votes": 1,
+  "total_votes": 20,
+  "unknown_votes": 2,
   "yes_votes": 14
  },
  {
@@ -8934,9 +8962,9 @@
  {
   "no_votes": 6,
   "pkg": "com.xiaomi.minigame",
-  "total_votes": 60,
+  "total_votes": 61,
   "unknown_votes": 1,
-  "yes_votes": 53
+  "yes_votes": 54
  },
  {
   "no_votes": 0,
@@ -8976,9 +9004,9 @@
  {
   "no_votes": 0,
   "pkg": "com.xiaomi.otrpbroker",
-  "total_votes": 8,
+  "total_votes": 9,
   "unknown_votes": 2,
-  "yes_votes": 6
+  "yes_votes": 7
  },
  {
   "no_votes": 3,
@@ -9424,8 +9452,8 @@
  {
   "no_votes": 2,
   "pkg": "vendor.qti.iwlan",
-  "total_votes": 3,
-  "unknown_votes": 0,
+  "total_votes": 4,
+  "unknown_votes": 1,
   "yes_votes": 1
  }
 ]
