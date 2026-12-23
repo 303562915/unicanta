@@ -690,9 +690,15 @@ interface CantaPlatform {
      */
     fun launchAppWithDebugOff(packageName: String): String? = "当前平台不支持调试开关"
 
-    /** 保存按应用规则的选项：退出后延时恢复（毫秒，null = 不改）、是否同时关开发者选项（null = 不改）。 */
-    fun setDebugWatchOptions(restoreDelayMs: Long? = null, devOffEnabled: Boolean? = null): String? =
-        "当前平台不支持按应用关闭调试"
+    /** 保存按应用规则的选项：退出后延时恢复（毫秒）、是否同时关开发者选项、退出后是否保持关闭；null = 不改。 */
+    fun setDebugWatchOptions(
+        restoreDelayMs: Long? = null,
+        devOffEnabled: Boolean? = null,
+        keepOff: Boolean? = null,
+    ): String? = "当前平台不支持按应用关闭调试"
+
+    /** 立刻把规则关掉的调试恢复回来（「保持关闭」模式下由用户手动点）。 */
+    fun restoreDebugNow() {}
 
     // ---------------------------------------------------------------------------------------
     // 紫罗兰工具箱：本地偏好（传感器白名单、原机属性备份等）与任意文件选择（分区写入、模块刷入）。

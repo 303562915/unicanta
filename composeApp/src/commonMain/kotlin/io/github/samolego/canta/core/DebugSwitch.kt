@@ -16,6 +16,9 @@ package io.github.samolego.canta.core
  * @param lastError 监听服务最近一次轮询的异常原文，空串表示没出错。
  * @param restoreDelayMs 离开名单应用后等多久再恢复调试（毫秒）。
  * @param devOffEnabled 进名单应用时是否连「开发者选项」总开关一起关掉（银行类应用常查它）。
+ * @param keepOff 离开名单应用后保持关闭，直到手动点「恢复调试」。
+ * @param held 现在是不是有一份「我们关掉、还没恢复」的调试（[heldPkg] 是当时进的那个应用）。
+ * @param heldPkg 触发这次关闭的应用包名。
  */
 data class DebugSwitchState(
     val usb: Boolean = false,
@@ -31,4 +34,7 @@ data class DebugSwitchState(
     val lastError: String = "",
     val restoreDelayMs: Long = 10_000L,
     val devOffEnabled: Boolean = true,
+    val keepOff: Boolean = false,
+    val held: Boolean = false,
+    val heldPkg: String = "",
 )

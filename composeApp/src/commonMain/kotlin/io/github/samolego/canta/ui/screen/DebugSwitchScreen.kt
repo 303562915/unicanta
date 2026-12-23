@@ -53,7 +53,9 @@ import io.github.samolego.canta.generated.resources.debug_switch_dev_off
 import io.github.samolego.canta.generated.resources.debug_switch_grant
 import io.github.samolego.canta.generated.resources.debug_switch_grant_done
 import io.github.samolego.canta.generated.resources.debug_switch_grant_failed
+import io.github.samolego.canta.generated.resources.debug_switch_held
 import io.github.samolego.canta.generated.resources.debug_switch_intro
+import io.github.samolego.canta.generated.resources.debug_switch_keep_off
 import io.github.samolego.canta.generated.resources.debug_switch_last_off
 import io.github.samolego.canta.generated.resources.debug_switch_launch
 import io.github.samolego.canta.generated.resources.debug_switch_last_restore
@@ -62,6 +64,7 @@ import io.github.samolego.canta.generated.resources.debug_switch_not_watching
 import io.github.samolego.canta.generated.resources.debug_switch_pick_title
 import io.github.samolego.canta.generated.resources.debug_switch_remove
 import io.github.samolego.canta.generated.resources.debug_switch_restore_delay
+import io.github.samolego.canta.generated.resources.debug_switch_restore_now
 import io.github.samolego.canta.generated.resources.debug_switch_rules_desc
 import io.github.samolego.canta.generated.resources.debug_switch_rules_title
 import io.github.samolego.canta.generated.resources.debug_switch_search
@@ -342,6 +345,45 @@ fun DebugSwitchScreen(
                         }
                     }
 
+                    // 保持关闭：退出名单应用也不自动恢复，银行应用什么时候查都是关的。
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.debug_switch_keep_off),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Switch(
+                            checked = state.keepOff,
+                            onCheckedChange = { on ->
+                                platform.setDebugWatchOptions(keepOff = on)?.let { platform.showMessage(it) }
+                                refresh()
+                            },
+                        )
+                    }
+
+                    if (state.held) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.debug_switch_held, state.heldPkg),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(onClick = {
+                                platform.restoreDebugNow()
+                                refresh()
+                            }) {
+                                Text(stringResource(Res.string.debug_switch_restore_now))
+                            }
+                        }
+                    }
+
                     if (state.rulesEnabled) {
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
@@ -418,9 +460,15 @@ fun DebugSwitchScreen(
                                     modifier = Modifier.weight(1f),
                                 )
                                 TextButton(onClick = {
-                                    // 先关调试再启动：银行类应用启动瞬间就查，靠轮询抢不过它。
-                                    platform.launchAppWithDebugOff(pkg)?.let { platform.showMessage(it) }
-                                    refresh()
+                                    // 先关调试、再把旧进程杀掉、最后才启动：银行类应用启动瞬间就查，
+                                    // 残留进程还可能带着上次的检测结果，所以连进程一起换新的。
+                                    scope.launch {
+                                        if (handler.supportsTweakCommands) {
+                                            handler.runTweakCommand("am force-stop $pkg", 5_000)
+                                        }
+                                        platform.launchAppWithDebugOff(pkg)?.let { platform.showMessage(it) }
+                                        refresh()
+                                    }
                                 }) {
                                     Text(stringResource(Res.string.debug_switch_launch))
                                 }

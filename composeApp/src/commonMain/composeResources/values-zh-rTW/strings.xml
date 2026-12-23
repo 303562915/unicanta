@@ -3712,6 +3712,9 @@
 	<string name="debug_switch_restore_delay">離開後延遲恢復</string>
 	<string name="debug_switch_delay_seconds">%1$d 秒</string>
 	<string name="debug_switch_launch">關偵錯並開啟</string>
+	<string name="debug_switch_keep_off">離開後保持關閉（手動恢復）</string>
+	<string name="debug_switch_held">偵錯已為 %1$s 關閉</string>
+	<string name="debug_switch_restore_now">恢復偵錯</string>
     <string name="violet_tools_entry">紫羅蘭工具箱</string>
     <string name="violet_tools_title">紫羅蘭工具箱</string>
     <string name="violet_tools_lead">從 violet_Box 遷移的玩機工具集合；需要 root 或已授權的 Shizuku。</string>

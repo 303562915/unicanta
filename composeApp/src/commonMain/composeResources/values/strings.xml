@@ -4009,6 +4009,9 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
 	<string name="debug_switch_restore_delay">Delay before restoring after leaving the app</string>
 	<string name="debug_switch_delay_seconds">%1$d s</string>
 	<string name="debug_switch_launch">Debug off &amp; open</string>
+	<string name="debug_switch_keep_off">Keep debugging off after leaving (restore manually)</string>
+	<string name="debug_switch_held">Debugging is off for %1$s</string>
+	<string name="debug_switch_restore_now">Restore debugging</string>
     <string name="violet_tools_entry">Violet toolbox</string>
     <string name="violet_tools_title">Violet toolbox</string>
     <string name="violet_tools_lead">Modding tools ported from violet_Box; root or an authorized Shizuku runtime is required.</string>

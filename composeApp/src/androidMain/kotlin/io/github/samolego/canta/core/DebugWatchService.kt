@@ -45,6 +45,7 @@ object DebugSwitchManager {
     const val KEY_HOLD_DEV = "hold_dev"
     const val KEY_RESTORE_DELAY_MS = "restore_delay_ms"
     const val KEY_DEV_OFF = "dev_off"
+    const val KEY_KEEP_OFF = "keep_off"
     const val KEY_LAST_POLL = "last_poll"
     const val KEY_LAST_FG = "last_fg"
     const val KEY_LAST_ACTION = "last_action"
@@ -111,8 +112,14 @@ object DebugSwitchManager {
             lastError = p.getString(KEY_LAST_ERROR, "").orEmpty(),
             restoreDelayMs = restoreDelayMs(context),
             devOffEnabled = devOffEnabled(context),
+            keepOff = keepOff(context),
+            held = p.getString(KEY_HOLD_PKG, "").orEmpty().isNotEmpty(),
+            heldPkg = p.getString(KEY_HOLD_PKG, "").orEmpty(),
         )
     }
+
+    /** 离开名单应用后是不是保持关闭、等用户手动恢复（默认关）。 */
+    fun keepOff(context: Context): Boolean = prefs(context).getBoolean(KEY_KEEP_OFF, false)
 
     /** 离开名单应用后等多久再恢复调试（毫秒，限制在 1–120 秒）。 */
     fun restoreDelayMs(context: Context): Long =
@@ -123,14 +130,26 @@ object DebugSwitchManager {
     fun devOffEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_DEV_OFF, true)
 
     /** 保存按应用规则的选项；传 null 表示这一项不改。 */
-    fun setOptions(context: Context, restoreDelayMs: Long?, devOffEnabled: Boolean?): String? {
+    fun setOptions(
+        context: Context,
+        restoreDelayMs: Long?,
+        devOffEnabled: Boolean?,
+        keepOff: Boolean?,
+    ): String? {
         val e = prefs(context).edit()
         if (restoreDelayMs != null) {
             e.putLong(KEY_RESTORE_DELAY_MS, restoreDelayMs.coerceIn(MIN_RESTORE_DELAY_MS, MAX_RESTORE_DELAY_MS))
         }
         if (devOffEnabled != null) e.putBoolean(KEY_DEV_OFF, devOffEnabled)
+        if (keepOff != null) e.putBoolean(KEY_KEEP_OFF, keepOff)
         e.apply()
         return null
+    }
+
+    /** 手动恢复：把「保持关闭」/延时期间压着的调试立刻放回去。 */
+    fun restoreNow(context: Context) {
+        restoreHeld(context)
+        noteAction(context, "restore")
     }
 
     /** 记一笔监听服务最近一次动作，页面直接显示，方便判断规则到底有没有跑。 */
@@ -395,6 +414,8 @@ class DebugWatchService : Service() {
             .getString(DebugSwitchManager.KEY_HOLD_PKG, "").orEmpty().isNotEmpty()
         when {
             inListed || !held -> restoreAt = 0
+            // 保持关闭：退出名单应用也不恢复，等用户手动点「恢复调试」。
+            DebugSwitchManager.keepOff(this) -> restoreAt = 0
             // 离开名单应用后先按设置的延时等一会儿，短时间跳到短信 / 验证码再回来不会来回拨。
             restoreAt == 0L -> restoreAt = now + DebugSwitchManager.restoreDelayMs(this)
             now >= restoreAt -> {
