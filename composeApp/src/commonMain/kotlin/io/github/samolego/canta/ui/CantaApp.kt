@@ -719,6 +719,9 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
                         socialRepository,
                         settingsViewModel,
                         chatLive,
+                        handler = handler,
+                        platform = platform,
+                        appListViewModel = appListViewModel,
                         cdkStore = cdkStore,
                         postStore = postStore,
                         sponsorStore = sponsorStore,
@@ -751,6 +754,9 @@ private fun CantaNavigation(
     settingsViewModel: SettingsViewModel,
     /** 实时聊天的那条订阅；null 表示这一侧没有（网页版），聊天页会退回轮询。 */
     chatLive: ChatLiveSource?,
+    handler: CantaHandler,
+    platform: CantaPlatform,
+    appListViewModel: AppListViewModel,
     /**
      * CDK 兑换中心与帖子页的两个仓储。
      *
