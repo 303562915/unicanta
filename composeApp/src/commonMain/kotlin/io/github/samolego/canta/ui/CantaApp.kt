@@ -207,7 +207,6 @@ import io.github.samolego.canta.ui.screen.isNewerThanInstalled
 import io.github.samolego.canta.ui.screen.latestReleaseFromPage
 import io.github.samolego.canta.ui.screen.TweaksScreen
 import io.github.samolego.canta.ui.screen.SimCountryScreen
-import io.github.samolego.canta.ui.screen.PartitionBackupScreen
 import io.github.samolego.canta.ui.screen.TelemetryGuideScreen
 import io.github.samolego.canta.ui.screen.rememberTelemetryPermissionProbe
 import io.github.samolego.canta.ui.screen.TitlesScreen
@@ -1663,13 +1662,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onOpenAudioScene = { navController.navigate(Screen.Audio.routeFor("scene")) },
                     onOpenAudioLowPower = { navController.navigate(Screen.Audio.routeFor("lowpower")) },
                     onOpenSimCountry = { navController.navigate(Screen.SimCountry.route) },
-                    onOpenPartitionBackup = { navController.navigate(Screen.PartitionBackup.route) },
-                )
-            }
-            backPreviewComposable(route = Screen.PartitionBackup.route) {
-                PartitionBackupScreen(
-                    handler = handler,
-                    onNavigateBack = { navController.navigateUp() },
                 )
             }
             backPreviewComposable(route = Screen.SimCountry.route) {
