@@ -1954,7 +1954,7 @@
     <string name="lf_reason_label">依據（選填）</string>
     <string name="lf_optional">可以不填</string>
     <string name="lf_recording">正在記錄…</string>
-    <string name="lf_rule">有效票滿 %1$d 張、最高選項佔比達到 %2$d%% 才通過（「不知道」不算票）</string>
+    <string name="lf_rule">有效票滿 %1$d 張、最高選項佔比達到 %2$s 才通過（「不知道」不算票）</string>
     <string name="lf_submit_reason">提交依據</string>
     <string name="lf_history">修正歷史</string>
     <string name="lf_history_empty">還沒有人投過。投完就會出現在這裡（待通過的也在）。</string>
@@ -1982,9 +1982,9 @@
     <string name="lf_anon">匿名</string>
     <string name="lf_vote_history">投票歷史</string>
     <string name="lf_fix_history_empty">還沒有通過的修正</string>
-    <string name="lf_fix_history_rule">有效票滿 %1$d 張、最高選項佔比達到 %2$d%% 時修正（「不知道」不算票）</string>
+    <string name="lf_fix_history_rule">有效票滿 %1$d 張、最高選項佔比達到 %2$s 時修正（「不知道」不算票）</string>
     <string name="lf_fix_applied_at">通過於 %1$s</string>
-    <string name="lf_fix_history_votes">有效票 %1$d 張 · 該級別佔比 %2$d%%</string>
+    <string name="lf_fix_history_votes">有效票 %1$d 張 · 該級別佔比 %2$s</string>
     <string name="lf_layout_toggle">切換排列方式</string>
     <string name="lf_no_reason">未填寫依據</string>
     <string name="rd_offline_rec">社群後端沒連上，這條推薦現在讀不到。</string>

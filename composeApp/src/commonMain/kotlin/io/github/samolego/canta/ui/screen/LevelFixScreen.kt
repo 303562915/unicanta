@@ -672,7 +672,7 @@ fun LevelFixScreen(
                                         text = notice ?: if (votingBallot) {
                                             stringResource(Res.string.lf_recording)
                                         } else {
-                                            stringResource(Res.string.lf_rule, needed, (shareNeeded * 100).toInt())
+                                            stringResource(Res.string.lf_rule, needed, "${(shareNeeded * 100).toInt()}%")
                                         },
                                         style = FlText.caption2,
                                         color = if (notice != null && noticeError) {
@@ -755,7 +755,7 @@ fun LevelFixScreen(
                                         text = proposalNotice ?: if (votingBallot) {
                                             stringResource(Res.string.lf_recording)
                                         } else {
-                                            stringResource(Res.string.lf_rule, needed, (shareNeeded * 100).toInt())
+                                            stringResource(Res.string.lf_rule, needed, "${(shareNeeded * 100).toInt()}%")
                                         },
                                         style = FlText.caption2,
                                         color = if (proposalNotice != null && proposalNoticeError) {
@@ -864,7 +864,7 @@ fun LevelFixScreen(
                             text = stringResource(
                                 Res.string.lf_fix_history_rule,
                                 needed,
-                                (shareNeeded * 100).toInt(),
+                                "${(shareNeeded * 100).toInt()}%",
                             ),
                             style = FlText.caption2,
                             color = scheme.onSurfaceVariant,
@@ -1364,7 +1364,7 @@ private fun FixHistoryRow(fix: LevelFix, ballots: LevelBallots?) {
                 stringResource(
                     Res.string.lf_fix_history_votes,
                     decided,
-                    ballots!!.percent(LevelBallotDimensions.LEVEL, fix.removal),
+                    "${ballots!!.percent(LevelBallotDimensions.LEVEL, fix.removal)}%",
                 )
             } else {
                 stringResource(Res.string.lf_proposal_votes, fix.agrees, fix.disagrees)
