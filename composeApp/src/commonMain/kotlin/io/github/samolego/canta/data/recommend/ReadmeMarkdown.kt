@@ -21,6 +21,66 @@ private val SVG_HOSTS = listOf(
 private val MD_LINK = Regex("""(?<!!)\[([^\]]*)\]\(\s*(<[^>]+>|[^)\s]+)(?:\s+["'][^)]*["'])?\s*\)""")
 private val GITHUB_BLOB_LINK = Regex("""^https?://(?:www\.)?github\.com/([^/]+)/([^/]+)/blob/([^/]+)/(.+)$""", RegexOption.IGNORE_CASE)
 private val GITHUB_RAW_LINK = Regex("""^https?://raw\.githubusercontent\.com/([^/]+)/([^/]+)/([^/]+)/(.+)$""", RegexOption.IGNORE_CASE)
+private val HTML_COMMENT = Regex("""(?s)<!--.*?-->""")
+private val HTML_PICTURE_TAG = Regex("""</?picture\b[^>]*>""", RegexOption.IGNORE_CASE)
+private val HTML_SOURCE_TAG = Regex("""<source\b[^>]*>""", RegexOption.IGNORE_CASE)
+private val HTML_ANCHOR = Regex("""(?is)<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>(.*?)</a>""")
+private val HTML_BR = Regex("""</?br\s*/?>""", RegexOption.IGNORE_CASE)
+private val HTML_AUTOLINK = Regex("""<((?:https?://|mailto:)[^>\s]+)>""", RegexOption.IGNORE_CASE)
+private val HTML_EMAIL_AUTOLINK = Regex("""<([^<>\s]+@[^<>\s]+)>""")
+private val HTML_TAG = Regex("""</?[a-zA-Z][^>]*>""")
+
+/** 只对行内代码（反引号里）之外的部分做 HTML 清理，避免把 `<package.name>` 这类示例吞掉。 */
+private fun transformOutsideInlineCode(line: String, transform: (String) -> String): String {
+    if ('`' !in line) return transform(line)
+    return line.split('`').mapIndexed { index, part ->
+        if (index % 2 == 0) transform(part) else part
+    }.joinToString("`")
+}
+
+/** 代码块（围栏）之外的 HTML 标签转成 Markdown 文本：`<br>` 换行、自动链接还原、其余标签剥掉。 */
+private fun stripHtmlOutsideCodeFences(md: String): String {
+    val lines = md.split('\n')
+    val fenceIdx = lines.indices.filter { i ->
+        val t = lines[i].trimStart()
+        t.startsWith("```") || t.startsWith("~~~")
+    }.toMutableList()
+    // 未闭合的最后一个围栏（README 手误）不算围栏，否则后面整篇都会被当成代码。
+    if (fenceIdx.size % 2 == 1) fenceIdx.removeAt(fenceIdx.lastIndex)
+    val fenceSet = fenceIdx.toSet()
+    var inFence = false
+    val out = ArrayList<String>(lines.size)
+    for (i in lines.indices) {
+        val line = lines[i]
+        if (i in fenceSet) {
+            inFence = !inFence
+            out.add(line)
+            continue
+        }
+        if (inFence) {
+            out.add(line)
+            continue
+        }
+        out.add(
+            transformOutsideInlineCode(line) { part ->
+                var t = HTML_AUTOLINK.replace(part) { m ->
+                    val url = m.groupValues[1]
+                    if (url.startsWith("mailto:", ignoreCase = true)) url.substring(7) else url
+                }
+                t = HTML_EMAIL_AUTOLINK.replace(t) { m -> m.groupValues[1] }
+                t = HTML_BR.replace(t, "\n")
+                t = HTML_TAG.replace(t, "")
+                t.replace("&nbsp;", " ")
+                    .replace("&amp;", "&")
+                    .replace("&lt;", "<")
+                    .replace("&gt;", ">")
+                    .replace("&quot;", "\"")
+                    .replace("&#39;", "'")
+            },
+        )
+    }
+    return out.joinToString("\n")
+}
 
 /** 完整 README 的字符上限：在线抓取时用，远高于目录里那份 8000 字截断稿。 */
 const val README_FULL_LIMIT: Int = 200_000
@@ -133,10 +193,23 @@ fun normalizeReadmeMarkdown(
     }
 
     var md = markdown.replace("\r\n", "\n")
+    md = HTML_COMMENT.replace(md, "")
+    md = HTML_PICTURE_TAG.replace(md, "")
+    md = HTML_SOURCE_TAG.replace(md, "")
     md = HTML_IMG_TAG.replace(md) { m ->
         val src = HTML_IMG_SRC.find(m.value)?.groupValues?.getOrNull(1) ?: return@replace ""
         val alt = HTML_IMG_ALT.find(m.value)?.groupValues?.getOrNull(1).orEmpty()
         raster(src)?.let { "![$alt]($it)" } ?: ""
+    }
+    // `<a href="...">文字</a>` → `[文字](...)`；里面包着图片的随后由 LINKED_IMAGE 拆成单图。
+    md = HTML_ANCHOR.replace(md) { m ->
+        val inner = HTML_TAG.replace(m.groupValues[2], "").trim()
+        val href = m.groupValues[1].trim()
+        when {
+            inner.isEmpty() -> ""
+            href.isEmpty() -> inner
+            else -> "[$inner]($href)"
+        }
     }
     // MiniMarkdown 不认 [![alt](img)](link) 这种嵌套：拆成单独一张图（位图）；SVG 徽章退化成文字链接。
     md = LINKED_IMAGE.replace(md) { m ->
@@ -152,6 +225,8 @@ fun normalizeReadmeMarkdown(
         val url = raster(m.groupValues[2]) ?: return@replace ""
         "![${m.groupValues[1]}]($url)"
     }
+    // 代码块之外的 HTML 标签 / 自动链接 / `<br>` 清理掉：MiniMarkdown 不渲染 HTML，留着就是原文。
+    md = stripHtmlOutsideCodeFences(md)
     // 相对链接（README.zh_CN.md / docs/guide.md / LICENSE / ../../releases）转成 GitHub 绝对地址：
     // MiniMarkdown 只把 http(s) 地址做成可点链接；同仓库的 .md 链接会被 README 页接住在应用内打开。
     val fileDir = filePath.substringBeforeLast('/', "")

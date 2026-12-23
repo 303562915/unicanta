@@ -225,7 +225,15 @@ def _inline_markdown(line: str, owner: str, repo: str, branch: str, mirror: str)
         md_link,
         line,
     )
-    line = re.sub(r"<br\s*/?>", "\n", line, flags=re.I)
+    # `<https://…>` / `<user@host>` 自动链接：先把尖括号去掉，否则会被下面的标签正则整段吞掉。
+    line = re.sub(
+        r"<((?:https?://|mailto:)[^>\s]+)>",
+        lambda m: m.group(1)[7:] if m.group(1).lower().startswith("mailto:") else m.group(1),
+        line,
+        flags=re.I,
+    )
+    line = re.sub(r"<([^<>\s]+@[^<>\s]+)>", r"\1", line)
+    line = re.sub(r"</?br\s*/?>", "\n", line, flags=re.I)
     line = re.sub(r"</?[a-zA-Z][^>]*>", "", line)
     return line
 
@@ -268,11 +276,20 @@ def clean_readme_markdown(
     md = _resolve_refs(md)
 
     out = []
+    lines = md.split("\n")
+    fence_idx = [
+        i for i, raw in enumerate(lines)
+        if raw.lstrip().startswith("```") or raw.lstrip().startswith("~~~")
+    ]
+    # 未闭合的最后一个围栏（README 手误，如 clashmi 少一个 ```）不算围栏，
+    # 否则它后面整篇（包括 `<div>` / `<br>`）都会跳过清理、原样显示成 HTML。
+    if len(fence_idx) % 2 == 1:
+        fence_idx = fence_idx[:-1]
+    fence_set = set(fence_idx)
     in_fence = False
-    for raw in md.split("\n"):
+    for i, raw in enumerate(lines):
         line = raw.rstrip()
-        stripped = line.lstrip()
-        if stripped.startswith("```") or stripped.startswith("~~~"):
+        if i in fence_set:
             in_fence = not in_fence
             out.append(line)
             continue
