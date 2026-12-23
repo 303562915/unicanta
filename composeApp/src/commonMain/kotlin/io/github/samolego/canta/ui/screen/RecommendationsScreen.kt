@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -55,6 +56,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Text
@@ -1712,6 +1714,17 @@ private fun SuggestComposerDialog(
         }
     }
     val canSend = normalized != null && name.trim().isNotEmpty() && !submitting && setupGate.ready
+    val fieldShape = RoundedCornerShape(14.dp)
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = scheme.primary,
+        unfocusedBorderColor = scheme.outlineVariant,
+        disabledBorderColor = scheme.outlineVariant.copy(alpha = 0.5f),
+        focusedContainerColor = scheme.surfaceContainerHigh,
+        unfocusedContainerColor = scheme.surfaceContainerHigh,
+        disabledContainerColor = scheme.surfaceContainerHigh.copy(alpha = 0.5f),
+        cursorColor = scheme.primary,
+    )
+    val chipShape = RoundedCornerShape(12.dp)
 
     // 表单从**下面滑上来**，和这一页第三格「分享方案」那张同一个形态：两处都是"填一份东西交上去"，
     // 一个是居中的弹窗、一个是底表，读起来像两套设计。
@@ -1758,6 +1771,8 @@ private fun SuggestComposerDialog(
             onValueChange = { url = it.take(300) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
+            shape = fieldShape,
+            colors = fieldColors,
             textStyle = MaterialTheme.typography.bodySmall,
             isError = url.isNotBlank() && normalized == null,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
@@ -1781,6 +1796,8 @@ private fun SuggestComposerDialog(
             onValueChange = { name = it.take(60) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
+            shape = fieldShape,
+            colors = fieldColors,
             textStyle = MaterialTheme.typography.bodySmall,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
             label = { Text(stringResource(Res.string.rec_name_label)) },
@@ -1794,33 +1811,42 @@ private fun SuggestComposerDialog(
                 color = scheme.onSurface,
             )
         Spacer(modifier = Modifier.height(6.dp))
-        ComposerCategories.chunked(3).forEach { rowKeys ->
+        ComposerCategories.chunked(4).forEach { rowKeys ->
             Row(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 rowKeys.forEach { key ->
                     val chosen = category == key
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(percent = 50))
-                            .background(if (chosen) scheme.primary else FlSurfaceLevel.Page.raised.colorOf(scheme))
+                            .heightIn(min = 40.dp)
+                            .clip(chipShape)
+                            .background(if (chosen) scheme.primary else scheme.surfaceContainerHigh)
+                            .border(
+                                1.dp,
+                                if (chosen) Color.Transparent else scheme.outlineVariant.copy(alpha = 0.55f),
+                                chipShape,
+                            )
                             .clickable { category = key }
                             .padding(horizontal = 4.dp, vertical = 8.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = categoryLabel(key),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (chosen) Color.White else scheme.onSurface,
+                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp),
+                            fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (chosen) scheme.onPrimary else scheme.onSurface,
                             maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
                             textAlign = TextAlign.Center,
                         )
                     }
                 }
-                // 最后一行不足 3 个时补占位，保持每格宽度与前面几行一致。
-                repeat(3 - rowKeys.size) {
+                // 最后一行不足 4 个时补占位，保持每格宽度与前面几行一致。
+                repeat(4 - rowKeys.size) {
                     Spacer(modifier = Modifier.weight(1f))
                 }
             }
@@ -1833,6 +1859,8 @@ private fun SuggestComposerDialog(
             modifier = Modifier.fillMaxWidth(),
             minLines = 2,
             maxLines = 5,
+            shape = fieldShape,
+            colors = fieldColors,
             textStyle = MaterialTheme.typography.bodySmall,
             label = { Text(stringResource(Res.string.rec_intro_label)) },
             placeholder = { Text(stringResource(Res.string.rec_intro_hint)) },
@@ -1844,6 +1872,8 @@ private fun SuggestComposerDialog(
             onValueChange = { license = it.take(40) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
+            shape = fieldShape,
+            colors = fieldColors,
             textStyle = MaterialTheme.typography.bodySmall,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             label = { Text(stringResource(Res.string.rec_license_label)) },
