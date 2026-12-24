@@ -806,11 +806,13 @@ fun RecommendationsScreen(
                 // 对一件定下来的事重投一次。上榜的那条在上面的推荐列表里（featured 组）出现。
                 // 目录里已经收了的项目同样不进来：那一条已经"在列表里了"，再投一次就是重复收录
                 // （FlClash 就是目录一条、社区又提一条）。同一项目在队列里也只留最早的那一条。
+                // 队列按认同数从多到少；平票沿用后端顺序，避免每次刷新跳动。
                 val queue = remember(displayedSuggested, loaded) {
                     val listed = loaded?.apps.orEmpty().map { recommendProjectKey(it.url) }.toSet()
                     displayedSuggested.filter { !it.applied }
                         .filter { recommendProjectKey(it.url) !in listed }
                         .distinctBy { recommendProjectKey(it.url) }
+                        .sortedByDescending { it.agrees }
                 }
                 // The queue on its own page: what others filed, one line each, and the form that adds
                 // one. Nothing of the catalog here — this half is a list to work through.
