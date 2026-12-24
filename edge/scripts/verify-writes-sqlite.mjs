@@ -167,7 +167,7 @@ async function main() {
   let replayed = 0;
   const dir = MIGRATIONS_DIR;
   for (const name of readdirSync(dir).filter((n) => n.endsWith(".sql")).sort()) {
-    if (["0004_airport_subscription.sql", "0074_hyperos_device_details.sql"].includes(name)) continue;
+    if (["0004_airport_subscription.sql", "0074_hyperos_device_details.sql", "0103_favorite_airports_promo.sql"].includes(name)) continue;
     replayed += 1;
     try {
       for (const s of splitStatements(readFileSync(resolve(dir, name), "utf8"))) db.exec(s);
