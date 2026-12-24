@@ -149,10 +149,10 @@
       "name": "unicanta",
       "package": "io.github.a303562915.unicanta",
       "repo": "303562915/unicanta",
-      "sha256": "af4f9232dec39e4eb259e2fb490eaefcc7c2618246a231ed78dcb4b91f8aece7",
-      "size": 23546955,
-      "source": "https://github.com/303562915/unicanta/releases/download/v4.3.59/androidApp-release.apk",
-      "tag": "v4.3.59",
+      "sha256": "092dd83fab2284f3de5f528f197eb02eac7fe10f8c1b26dcb7f2eaa40ede77f8",
+      "size": 24303131,
+      "source": "https://github.com/303562915/unicanta/releases/download/v4.3.60/androidApp-release.apk",
+      "tag": "v4.3.60",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/303562915__unicanta/latest.apk"
     },
     {
@@ -255,14 +255,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/localsend__localsend/latest.apk"
     },
     {
-      "asset": "KeePassDX-4.6.2-libre.apk",
+      "asset": "KeePassDX-4.6.3-libre.apk",
       "name": "KeePassDX",
       "package": "com.kunzisoft.keepass.libre",
       "repo": "Kunzisoft/KeePassDX",
-      "sha256": "cd63cd41cb9aabc35099bdfa19b1f89c54839227e037e7251ef32609513fa4af",
-      "size": 16359011,
-      "source": "https://github.com/Kunzisoft/KeePassDX/releases/download/4.6.2/KeePassDX-4.6.2-libre.apk",
-      "tag": "4.6.2",
+      "sha256": "a02ebf4d4ce9e7c274979a793133b8037b755a98959933c1aedc7e2b1717cdf5",
+      "size": 16374273,
+      "source": "https://github.com/Kunzisoft/KeePassDX/releases/download/4.6.3/KeePassDX-4.6.3-libre.apk",
+      "tag": "4.6.3",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/Kunzisoft__KeePassDX/latest.apk"
     },
     {
@@ -409,14 +409,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/thejaustin__ShizukuPlus/latest.apk"
     },
     {
-      "asset": "BiliPai-0.15.2.apk",
+      "asset": "BiliPai-0.15.3.apk",
       "name": "BiliPai",
       "package": "com.android.purebilibili",
       "repo": "jay3-yy/BiliPai",
-      "sha256": "2637e13db62333e200dac6fea3d00cb995f9cda2e980f2fa0d6f6e0ccaa2c6d8",
-      "size": 33769924,
-      "source": "https://github.com/jay3-yy/BiliPai/releases/download/v0.15.2/BiliPai-0.15.2.apk",
-      "tag": "v0.15.2",
+      "sha256": "ffe504b8bfac1b9a1726c6e3ed022ae114fdc189e6e66869a7f6afeca504ba59",
+      "size": 33808704,
+      "source": "https://github.com/jay3-yy/BiliPai/releases/download/v0.15.3/BiliPai-0.15.3.apk",
+      "tag": "v0.15.3",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/jay3-yy__BiliPai/latest.apk"
     },
     {
@@ -516,5 +516,5 @@
       "repo": "PeterCxy/Shelter"
     }
   ],
-  "updated_at": "2026-12-24T13:56:02Z"
+  "updated_at": "2026-12-24T22:56:59Z"
 }
