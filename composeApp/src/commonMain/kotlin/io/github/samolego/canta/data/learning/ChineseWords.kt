@@ -1,7 +1,7 @@
 package io.github.samolego.canta.data.learning
 
 /** 300 个基础中文词：每行是词语 | 拼音 | 英文释义或简单中文解释。 */
-internal val chineseWords: List<WordEntry> = buildList {
+internal val chineseWords: List<WordEntry> by lazy { buildList {
     addAll(chineseEntries(WordCategory.NUMBERS, """
         零|ling|零
         一|yi|一
@@ -316,6 +316,7 @@ internal val chineseWords: List<WordEntry> = buildList {
         厕所|ce suo|厕所
         厨房|chu fang|厨房
     """))
+}
 }
 
 private val chineseExampleRows: Map<String, Pair<String, String>> = """

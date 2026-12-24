@@ -1,7 +1,7 @@
 package io.github.samolego.canta.data.learning
 
 /** 300 个基础英语词：每行是词条 | 中文释义 | IPA。 */
-internal val englishWords: List<WordEntry> = buildList {
+internal val englishWords: List<WordEntry> by lazy { buildList {
     addAll(englishEntries(WordCategory.NUMBERS, """
         zero|零|/ˈzɪroʊ/
         one|一|/wʌn/
@@ -316,6 +316,7 @@ internal val englishWords: List<WordEntry> = buildList {
         toilet|厕所|/ˈtɔɪlət/
         kitchen|厨房|/ˈkɪtʃən/
     """))
+}
 }
 
 private val englishExampleRows: Map<String, Pair<String, String>> = """

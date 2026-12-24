@@ -1,7 +1,7 @@
 package io.github.samolego.canta.data.learning
 
 /** 300 个基础德语词：每行是词条 | 中文释义 | 发音提示。 */
-internal val germanWords: List<WordEntry> = buildList {
+internal val germanWords: List<WordEntry> by lazy { buildList {
     addAll(germanEntries(WordCategory.NUMBERS, """
         null|零|null
         eins|一|aints
@@ -316,6 +316,7 @@ internal val germanWords: List<WordEntry> = buildList {
         Toilette|厕所|toh-eh-LET-uh
         Küche|厨房|KUE-khuh
     """))
+}
 }
 
 private val germanExampleRows: Map<String, Pair<String, String>> = """

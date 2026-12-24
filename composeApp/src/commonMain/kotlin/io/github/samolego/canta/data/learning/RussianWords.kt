@@ -1,7 +1,7 @@
 package io.github.samolego.canta.data.learning
 
 /** 300 个基础俄语词：每行是词条 | 中文释义 | 拉丁转写/重音提示。 */
-internal val russianWords: List<WordEntry> = buildList {
+internal val russianWords: List<WordEntry> by lazy { buildList {
     addAll(russianEntries(WordCategory.NUMBERS, """
         ноль|零|nol'
         один|一|odin
@@ -316,6 +316,7 @@ internal val russianWords: List<WordEntry> = buildList {
         жизнь|生活|zhizn'
         время|时间|vremya
     """))
+}
 }
 
 private val russianExampleRows: Map<String, Pair<String, String>> = """
