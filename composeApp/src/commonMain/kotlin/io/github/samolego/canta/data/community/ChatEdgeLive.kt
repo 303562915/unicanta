@@ -156,3 +156,121 @@ class ChatLiveBridge(
         }
     }
 }
+
+/** 消息列表实时通道的事件：只说哪个会话有变化，正文仍由 `conversations_for` 带身份去读。 */
+sealed interface ChatListLiveEvent {
+    /** 服务端确认已加入列表频道。 */
+    object Joined : ChatListLiveEvent
+    /** [conversationId] 有新消息或原地改写，列表该重拉一轮。 */
+    data class Changed(val conversationId: Long) : ChatListLiveEvent
+}
+
+/** 谁在告诉消息列表「哪个会话有新动静」。 */
+fun interface ChatListLiveSource {
+    fun updates(): Flow<ChatListLiveEvent>
+}
+
+/**
+ * 消息列表的实时通道：`wss://<edge>/api/v1/chat/socket?list=1`。
+ *
+ * 一个用户只开一条连接；服务端按 `conversation_members` 过滤，只推他所在会话的
+ * `{type:"message", conversation_id, id}`。没有正文，列表收到后自己增量拉 `conversations_for`。
+ *
+ * 连不上 / 没回 ready / 引擎缺失都只结束 flow，页面照旧靠 60 秒轮询兜底。
+ */
+class ChatEdgeListSource(
+    baseUrl: String = EDGE_API_BASE_URL,
+    private val token: suspend () -> String = { "" },
+) : ChatListLiveSource {
+
+    private val socketBase: String = baseUrl.trim().trimEnd('/')
+        .replaceFirst("https://", "wss://")
+        .replaceFirst("http://", "ws://") + "/api/v1/chat/socket?list=1"
+
+    private val client: HttpClient? by lazy {
+        runCatching {
+            HttpClient {
+                install(WebSockets)
+                install(HttpTimeout) { connectTimeoutMillis = ConnectTimeoutMs }
+            }
+        }.getOrNull()
+    }
+
+    override fun updates(): Flow<ChatListLiveEvent> = channelFlow {
+        val socket = client ?: return@channelFlow
+        var attempt = 0
+        var everJoined = false
+        while (isActive && attempt <= MaxAttempts) {
+            var joined = false
+            val proof = runCatching { token() }.getOrDefault("").trim()
+            runCatching {
+                socket.webSocket(
+                    urlString = socketBase,
+                    request = {
+                        if (proof.isNotEmpty()) {
+                            header(HttpHeaders.Authorization, "Bearer $proof")
+                            header("X-Canta-Token", proof)
+                        }
+                    },
+                ) {
+                    val heart = launch {
+                        while (isActive) {
+                            delay(HeartbeatMs)
+                            if (runCatching { send(Frame.Text("""{"type":"ping"}""")) }.isFailure) break
+                        }
+                    }
+                    val guard = launch {
+                        delay(JoinTimeoutMs)
+                        if (!joined) runCatching { close(CloseReason(CloseReason.Codes.NORMAL, "ready timeout")) }
+                    }
+                    try {
+                        for (frame in incoming) {
+                            val text = (frame as? Frame.Text)?.readText() ?: continue
+                            when (eventTypeOf(text)) {
+                                "ready" -> {
+                                    joined = true
+                                    everJoined = true
+                                    attempt = 0
+                                    this@channelFlow.send(ChatListLiveEvent.Joined)
+                                }
+                                "message" -> {
+                                    val conversationId = conversationIdOf(text)
+                                    if (conversationId != null && conversationId > 0L) {
+                                        this@channelFlow.send(ChatListLiveEvent.Changed(conversationId))
+                                    }
+                                }
+                            }
+                        }
+                    } finally {
+                        heart.cancel()
+                        guard.cancel()
+                    }
+                }
+            }
+            attempt += 1
+            if (!joined && !everJoined && attempt >= 2) break
+            if (everJoined && attempt > MaxAttempts) break
+            delay(backoffMillis(attempt))
+        }
+    }
+
+    private companion object {
+        const val MaxAttempts = 6
+        const val HeartbeatMs = 25_000L
+        const val ConnectTimeoutMs = 10_000L
+        const val JoinTimeoutMs = 10_000L
+
+        fun backoffMillis(attempt: Int): Long {
+            val shift = attempt.coerceAtMost(5)
+            return minOf(30_000L, 1_000L shl shift)
+        }
+
+        fun eventTypeOf(text: String): String =
+            runCatching { Json.parseToJsonElement(text).jsonObject["type"]?.jsonPrimitive?.contentOrNull }
+                .getOrNull().orEmpty()
+
+        fun conversationIdOf(text: String): Long? =
+            runCatching { Json.parseToJsonElement(text).jsonObject["conversation_id"]?.jsonPrimitive?.longOrNull }
+                .getOrNull()
+    }
+}

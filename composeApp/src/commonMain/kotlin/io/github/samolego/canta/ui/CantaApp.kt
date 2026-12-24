@@ -97,6 +97,8 @@ import io.github.samolego.canta.core.PrivilegeKind
 import io.github.samolego.canta.data.community.BackendHealth
 import io.github.samolego.canta.data.community.BannedUsers
 import io.github.samolego.canta.data.community.CdkStore
+import io.github.samolego.canta.data.community.ChatEdgeListSource
+import io.github.samolego.canta.data.community.ChatListLiveSource
 import io.github.samolego.canta.data.community.ChatLiveSource
 import io.github.samolego.canta.data.community.ChatMessage
 import io.github.samolego.canta.data.community.ChatRealtimeHub
@@ -550,6 +552,12 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
             )
         }.getOrNull()
     }
+    // 消息列表的实时通道：一个用户一条全局连接，服务端按会话成员过滤；断线仍由列表轮询兜底。
+    val chatListLive: ChatListLiveSource? = remember {
+        runCatching {
+            ChatEdgeListSource(token = { DeviceIdentity.ensure(deps.settings) })
+        }.getOrNull()
+    }
     // 身份预热：商城、消息、我的方案这些按身份查快照的页面，第一帧就要知道「这是谁」。
     // 不预热的话，`DeviceIdentity.current()` 得等某个页面自己把设置读完，那一帧只能先画加载圈。
     // 只读一次，失败（设置还没落盘）就当没有，各页面自己的读取照旧。
@@ -866,6 +874,7 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
                         socialRepository,
                         settingsViewModel,
                         chatLive,
+                        chatListLive,
                         handler = handler,
                         platform = platform,
                         appListViewModel = appListViewModel,
@@ -901,6 +910,8 @@ private fun CantaNavigation(
     settingsViewModel: SettingsViewModel,
     /** 实时聊天的那条订阅；null 表示这一侧没有（网页版），聊天页会退回轮询。 */
     chatLive: ChatLiveSource?,
+    /** 消息列表的实时通道；null 时列表仍按 60 秒轮询。 */
+    chatListLive: ChatListLiveSource?,
     handler: CantaHandler,
     platform: CantaPlatform,
     appListViewModel: AppListViewModel,
@@ -3531,6 +3542,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 }
                 MessagesScreen(
                     repository = socialRepository,
+                    chatListLive = chatListLive,
                     owner = messagesIdentity.owner.ifEmpty { messagesIdentity.token },
                     userName = messagesName,
                     // The same count the bar and the top bar carry: the page repeats it on the

@@ -80,6 +80,8 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.samolego.canta.data.cache.ScreenCache
+import io.github.samolego.canta.data.community.ChatListLiveEvent
+import io.github.samolego.canta.data.community.ChatListLiveSource
 import io.github.samolego.canta.data.community.ChatMessage
 import io.github.samolego.canta.data.community.ChatMessageCache
 import io.github.samolego.canta.data.community.ChatUnread
@@ -186,6 +188,7 @@ import io.github.samolego.canta.generated.resources.msg_search_rejected
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
@@ -425,6 +428,8 @@ fun MessagesScreen(
     noticesBlocked: Boolean = false,
     /** 点「打开提醒」：申请一次通知权限。 */
     onEnableNotices: () -> Unit = {},
+    /** 消息列表的实时通道：哪条会话有新消息就立刻重拉列表（没有就用 60 秒轮询兜底）。 */
+    chatListLive: ChatListLiveSource? = null,
     onMessage: (String) -> Unit = {},
 ) {
     // 这一页的提示语与菜单名先在这里取好：点击回调不是 composable，读不了 stringResource。
@@ -537,7 +542,34 @@ fun MessagesScreen(
     // `last_message_at` 一动不动，增量拉不到它，红点就会一直挂着。读一次就清，上一次的值不漏到下一趟。
     val pollSince = remember { mutableStateOf<String?>(null) }
 
-    // 没有推送通道，页面在前台的时候只能自己问。60 秒一次（[MessagePollMs]，与 `GroupsScreen`
+    // 实时通道：用户所在会话有消息时，全局列表 DO 会推一条「哪个会话有变化」；收到就增量拉一次
+    // `conversations_for`，列表的预览/未读/排序立刻跟着变，不用等 60 秒轮询或手动下拉。
+    // 连不上就静默结束，下面那条 60 秒轮询继续兜底。
+    val liveReload = remember { Channel<Unit>(Channel.CONFLATED) }
+    LaunchedEffect(chatListLive, owner, inForeground) {
+        val source = chatListLive ?: return@LaunchedEffect
+        if (owner.isEmpty() || !inForeground) return@LaunchedEffect
+        runCatching {
+            source.updates().collect { event ->
+                when (event) {
+                    ChatListLiveEvent.Joined -> Unit
+                    is ChatListLiveEvent.Changed -> liveReload.trySend(Unit)
+                }
+            }
+        }
+    }
+    LaunchedEffect(owner, liveReload) {
+        if (owner.isEmpty()) return@LaunchedEffect
+        for (ignored in liveReload) {
+            // 群里连发几条时合并成一次：等 200ms 再拉，期间再来事件会被 CONFLATED 合并。
+            delay(200)
+            while (loadBusy) delay(100)
+            pollSince.value = sinceOf(conversations)
+            reloads++
+        }
+    }
+
+    // 没有推送通道时，页面在前台的时候只能自己问。60 秒一次（[MessagePollMs]，与 `GroupsScreen`
     // 同档），比"退出再进"快得多，又不至于把每分钟的后端额度吃满（一次刷新是三四个查询）。
     LaunchedEffect(owner) {
         if (owner.isEmpty()) return@LaunchedEffect

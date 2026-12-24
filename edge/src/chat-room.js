@@ -49,7 +49,25 @@ export class ChatRoom {
       } catch {
         payload = null;
       }
-      if (payload && typeof payload === "object") this.#broadcast(JSON.stringify(payload));
+      if (payload && typeof payload === "object") {
+        this.#broadcast(JSON.stringify(payload));
+        // 消息列表那一屏也挂在这条广播上：全局列表 DO 按成员关系只推给在线的人。
+        // 用 waitUntil，不让会话 DO 的这次广播等列表 DO 的 D1 成员查询。
+        const fanout = this.#notifyList(payload).catch(() => {});
+        if (typeof this.ctx.waitUntil === "function") this.ctx.waitUntil(fanout);
+      }
+      return new Response("ok", { status: 200 });
+    }
+
+    // 全局消息列表广播：只由会话 DO 的 #notifyList 调用，按 conversation_members 过滤在线连接。
+    if (url.pathname === "/broadcast-list") {
+      let payload = null;
+      try {
+        payload = await request.json();
+      } catch {
+        payload = null;
+      }
+      if (payload && typeof payload === "object") await this.#broadcastList(payload);
       return new Response("ok", { status: 200 });
     }
 
@@ -80,9 +98,21 @@ export class ChatRoom {
     this.ctx.acceptWebSocket(server);
 
     // 连上就告诉它「频道已经进了」——客户端等的就是这个，才把轮询放慢（对齐 Supabase 的 phx_reply）。
+    const listMode = url.searchParams.get("list") === "1";
+    const userId = String(url.searchParams.get("user") ?? "").trim();
+    if (listMode && userId) {
+      try {
+        // 全局列表 DO 的广播要按成员过滤：每个 socket 自己带上身份。
+        server.serializeAttachment({ userId });
+      } catch {
+        // 附件写不进去只影响列表推送，不影响会话内的实时消息。
+      }
+    }
     const conversationId = Number(url.searchParams.get("conversation") ?? 0) || 0;
     try {
-      server.send(JSON.stringify({ type: "ready", conversation_id: conversationId }));
+      server.send(JSON.stringify(
+        listMode ? { type: "ready", list: true } : { type: "ready", conversation_id: conversationId },
+      ));
     } catch {
       // 刚 accept 就发失败：这条连接已经不可用，交给 close/error 回调收尾。
     }
@@ -112,6 +142,8 @@ export class ChatRoom {
         console.warn(JSON.stringify({ task: "chat_ai_finish", ok: false, error: String(error?.message || error).slice(0, 200) }));
       }
       this.#broadcast(JSON.stringify({ type: "message", conversation_id: conversationId, id: ackId }));
+      const fanout = this.#notifyList({ type: "message", conversation_id: conversationId, id: ackId }).catch(() => {});
+      if (typeof this.ctx.waitUntil === "function") this.ctx.waitUntil(fanout);
     };
 
     try {
@@ -189,6 +221,77 @@ export class ChatRoom {
       } catch {
         // 对端已经断了：不处理，close 回调会把它清掉。
       }
+    }
+  }
+
+  /** 全局消息列表 DO 的广播：只推给这个会话的在线成员，payload 仍只有会话号和消息 id。 */
+  async #broadcastList(payload) {
+    const conversationId = Number(payload?.conversation_id);
+    if (!Number.isSafeInteger(conversationId) || conversationId <= 0) return;
+    let sockets = [];
+    try {
+      sockets = this.ctx.getWebSockets();
+    } catch {
+      return;
+    }
+    const attached = [];
+    const userIds = new Set();
+    for (const socket of sockets) {
+      try {
+        const attachment = socket.deserializeAttachment?.();
+        const userId = String(attachment?.userId ?? "").trim();
+        if (userId !== "") {
+          attached.push([socket, userId]);
+          userIds.add(userId);
+        }
+      } catch {
+        // 没有附件的连接不参与列表推送。
+      }
+    }
+    if (attached.length === 0) return;
+    let members = new Set();
+    try {
+      // 只查在线这几个人的成员关系：官方群几千人，不能每条消息都把整张成员表读一遍。
+      const result = await this.env.DB.prepare(
+        "SELECT member FROM conversation_members WHERE conversation_id = ?1 AND member IN (SELECT value FROM json_each(?2))",
+      ).bind(conversationId, JSON.stringify([...userIds])).all();
+      members = new Set((result?.results ?? []).map((row) => String(row.member)));
+    } catch (error) {
+      console.warn(JSON.stringify({
+        task: "chat_list_members",
+        ok: false,
+        error: String(error?.message || error).slice(0, 200),
+      }));
+      return;
+    }
+    if (members.size === 0) return;
+    const text = JSON.stringify({
+      type: "message",
+      conversation_id: conversationId,
+      id: payload?.id ?? null,
+    });
+    for (const [socket, userId] of attached) {
+      if (!members.has(userId)) continue;
+      try {
+        socket.send(text);
+      } catch {
+        // 对端已经断了：交给 close 回调。
+      }
+    }
+  }
+
+  /** 把会话 DO 的广播转给全局列表 DO（`chat:list`）；失败不影响会话内实时。 */
+  #notifyList(payload) {
+    const namespace = this.env?.CHAT_ROOM;
+    if (!namespace || typeof namespace.idFromName !== "function") return Promise.resolve();
+    try {
+      const id = namespace.idFromName("chat:list");
+      return namespace.get(id).fetch("https://chat-room/broadcast-list", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }).catch(() => {});
+    } catch {
+      return Promise.resolve();
     }
   }
 
@@ -271,22 +374,37 @@ export async function handleChatSocket(request, env) {
   }
 
   const url = new URL(request.url);
-  const rawConversation = String(url.searchParams.get("conversation") ?? "").trim();
-  if (!/^[1-9][0-9]{0,19}$/.test(rawConversation)) return jsonResponse({ error: "invalid_conversation" }, 400);
-  const conversationId = rawConversation;
+  const listMode = url.searchParams.get("list") === "1";
+  let conversationId = "";
+  if (!listMode) {
+    conversationId = String(url.searchParams.get("conversation") ?? "").trim();
+    if (!/^[1-9][0-9]{0,19}$/.test(conversationId)) return jsonResponse({ error: "invalid_conversation" }, 400);
+  }
 
   const identity = await resolveIdentity(request, env);
   if (!identity) return jsonResponse({ error: "identity_required", message: "没认出身份，登录一下再来" }, 401);
 
-  const member = await env.DB.prepare(
-    "SELECT 1 AS ok FROM conversation_members WHERE conversation_id = ?1 AND member = ?2 LIMIT 1",
-  ).bind(conversationId, identity.userId).first();
-  if (!member?.ok) return jsonResponse({ error: "not_a_member" }, 403);
+  if (!listMode) {
+    const member = await env.DB.prepare(
+      "SELECT 1 AS ok FROM conversation_members WHERE conversation_id = ?1 AND member = ?2 LIMIT 1",
+    ).bind(conversationId, identity.userId).first();
+    if (!member?.ok) return jsonResponse({ error: "not_a_member" }, 403);
+  }
 
   const namespace = env?.CHAT_ROOM;
   if (!namespace || typeof namespace.idFromName !== "function") {
     // 绑定没配（比如还没部署带 DO 的那个版本）：告诉客户端走轮询，而不是假装连上了。
     return jsonResponse({ error: "realtime_unavailable" }, 503);
+  }
+
+  if (listMode) {
+    // 消息列表的全局通道：一个用户一条连接，DO 按成员关系只推他所在会话的变化。
+    const id = namespace.idFromName("chat:list");
+    const forwarded = new Request(
+      `https://chat-room/socket?list=1&user=${encodeURIComponent(identity.userId)}`,
+      request,
+    );
+    return namespace.get(id).fetch(forwarded);
   }
 
   const id = namespace.idFromName(`chat:${conversationId}`);
