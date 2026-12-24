@@ -131,6 +131,17 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+        <!-- Opt-in daily reminder for the offline language-learning mode. -->
+        <receiver
+            android:name="io.github.samolego.canta.core.LearningReminderReceiver"
+            android:exported="false" />
+        <receiver
+            android:name="io.github.samolego.canta.core.LearningReminderBootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
         <!-- 延迟冻结：AlarmManager 到点发一条显式广播，这里醒来执行 suspend。 -->
         <receiver
             android:name=".DeferredFreezeReceiver"

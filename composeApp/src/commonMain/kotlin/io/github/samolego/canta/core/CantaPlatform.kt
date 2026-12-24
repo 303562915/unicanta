@@ -622,6 +622,9 @@ interface CantaPlatform {
      */
     val canRequestNotify: Boolean get() = false
 
+    /** Schedules or cancels the opt-in daily offline language-learning reminder. */
+    fun scheduleLearningReminder(enabled: Boolean, time: String) = Unit
+
     /**
      * 用户从通知栏点开的那条消息属于哪个会话；平台没有通知栏的一侧是空流。
      *

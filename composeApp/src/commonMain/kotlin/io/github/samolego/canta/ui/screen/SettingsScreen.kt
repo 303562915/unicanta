@@ -399,7 +399,10 @@ fun SettingsScreen(
                     glyph = FlGlyphs.resources,
                     title = stringResource(Res.string.st_learning_mode),
                     checked = learningModeEnabled,
-                    onCheckedChange = settingsViewModel::saveLearningModeEnabled,
+                    onCheckedChange = { enabled ->
+                        settingsViewModel.saveLearningModeEnabled(enabled)
+                        if (!enabled) platform.scheduleLearningReminder(false, "")
+                    },
                 )
                 AppToggleTile(
                     glyph = FlGlyphs.lock,

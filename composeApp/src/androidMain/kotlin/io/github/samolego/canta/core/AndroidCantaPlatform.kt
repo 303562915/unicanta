@@ -1227,6 +1227,9 @@ class AndroidCantaPlatform(
 
     override fun clearChatNotices() = chatNotifier.clearAll()
 
+    override fun scheduleLearningReminder(enabled: Boolean, time: String) =
+        LearningReminder.schedule(context, enabled, time)
+
     /**
      * 短提示统一走应用内的「美化 toast」（`ThemeToastHost` 那条主题色 snackbar），不再用系统的
      * `android.widget.Toast`：系统那条是灰底白字的"打印"样式，观感跟应用主题脱节，Android 12+

@@ -649,6 +649,7 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
     val launchPattern by settingsViewModel.launchPattern.collectAsStateWithLifecycle()
     val launchPasswordVerifier by settingsViewModel.launchPasswordVerifier.collectAsStateWithLifecycle()
     val learningModeAtLaunch = remember { deps.settings.learningModeEnabledNow }
+    val learningReminderScope = rememberCoroutineScope()
     var learningOriginalUnlocked by remember { mutableStateOf(false) }
     var learningPrivacyGateVisible by remember { mutableStateOf(false) }
     var learningBackgroundedAt by remember { mutableStateOf<Long?>(null) }
@@ -798,6 +799,12 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
                             } else {
                                 learningOriginalUnlocked = true
                             }
+                        },
+                        onReminderChange = { enabled, time ->
+                            if (enabled && platform.canRequestNotify && !platform.canNotify()) {
+                                learningReminderScope.launch { platform.requestNotifyPermission() }
+                            }
+                            platform.scheduleLearningReminder(enabled, time)
                         },
                     )
                     if (learningPrivacyGateVisible) {

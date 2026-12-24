@@ -83,11 +83,15 @@ fun LanguageLearningScreen(
     secretEntryText: String = "UniCanta",
     secretTapCount: Int = 5,
     onSecretEntry: (() -> Unit)? = null,
+    onReminderChange: ((Boolean, String) -> Unit)? = null,
 ) {
     val store = remember(storage) { LanguageLearningStore(storage) }
     val scope = rememberCoroutineScope()
     val voice = rememberTextToSpeechVoice()
     val settings = store.settings
+    LaunchedEffect(settings.reminderEnabled, settings.reminderTime) {
+        onReminderChange?.invoke(settings.reminderEnabled, settings.reminderTime)
+    }
     val languageId = store.progress.selectedLanguageId
     val language = remember(languageId) { LanguageCatalog.byId(languageId) }
     val allItems = remember(language) { LanguageCatalog.allItems(language) }
@@ -1621,7 +1625,7 @@ private fun SettingsContent(
                         }
                     }
                 }
-                Text("当前仅保存提醒偏好；系统通知/定时器尚未接入，不会假装已经发送提醒。", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("开启后由系统在设定时间发送本地提醒；请确保系统已允许 UniCanta 发送通知。", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         Card {
