@@ -269,6 +269,8 @@ data class PointOrder(
     val price: Int = 0,
     /** 卖家的身份码（署名不在这里，订单本来就是给买家的收据）。 */
     val sellerId: String = "",
+    /** 成交时的卖家署名；老缓存没有这一格时为空，头像仍可由 [sellerId] 推出来。 */
+    val seller: String = "",
     val deliverable: String = "",
     val createdAt: String = "",
 )

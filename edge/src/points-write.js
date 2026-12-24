@@ -586,11 +586,12 @@ async function accountView(env, userId, now) {
   const today = await baselineFirst(env, CHECKIN_TODAY_SQL, [userId, day]);
   const checkinTotal = (await baselineFirst(env, CHECKIN_TOTAL_SQL, [userId])) ?? {};
 
-  // 连签：从今天往回数，日期连续就算一天；断一天就停（原函数的 row_number 窗口是同一个意思）。
+  // 连签：今天签过就从今天往回数；今天还没签就从昨天往回数——否则每天首次打开签到页
+  // 会看到「连续 0 天」，签到后才突然跳成已有天数。断一天就停。
   let streak = 0;
   try {
     const rows = await env.DB.prepare(CHECKIN_DAYS_SQL).bind(userId, day).all();
-    let expected = day;
+    let expected = today ? day : previousDay(day);
     for (const row of rows?.results ?? []) {
       if (String(row?.day ?? "") !== expected) break;
       streak += 1;

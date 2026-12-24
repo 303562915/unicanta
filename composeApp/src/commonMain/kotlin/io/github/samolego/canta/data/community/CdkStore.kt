@@ -63,35 +63,6 @@ data class CdkCode(
     val takenAt: String,
 )
 
-/**
- * 货架上的一件商品，只取兑换中心画得出来的那几栏。
- *
- * [seller] 是卖家写的署名（后端 `seller` 那一栏），不是身份码：判断"是不是我挂的"用 [mine]，
- * 别拿名字去比。
- */
-data class CdkOffer(
-    val id: Long,
-    val title: String,
-    val detail: String,
-    val price: Int,
-    val stock: Int,
-    val kind: String,
-    val seller: String,
-    val sold: Int,
-    val mine: Boolean,
-    /** 还有码可兑：没卖完、也没被下架。 */
-    val available: Boolean,
-) {
-    /** 类型的一句话名字，页面上的小标签用它。 */
-    val kindLabel: String
-        get() = when (kind) {
-            "airport" -> "订阅"
-            "invite" -> "邀请码"
-            "account" -> "账号"
-            else -> "其它"
-        }
-}
-
 /** 一次上架的结果：[codes] 是真正入库的码条数，不是粘进去的行数（重复的会并掉）。 */
 data class CdkPublishResult(val id: Long, val codes: Int)
 
@@ -269,17 +240,17 @@ class CdkStore(private val rpc: CommunityRpc) {
     /**
      * 货架：所有在架商品，价格低的在前（后端排好序）。
      *
-     * 列表接口给的是 `sold_out` 与 `mine` 两个布尔，[CdkOffer.available] 由它们和 `active` 算出来——
-     * 页面不需要知道"卖完"是库存为 0 还是被下架。
+     * 返回与 [shelf] 相同的 [PointOffer]，这样商城页只需要一条货架请求，商品卡也能直接拿到
+     * `seller_id` 画发布者头像。
      */
-    suspend fun offers(): List<CdkOffer>? {
+    suspend fun offers(): List<PointOffer>? {
         val proof = rpc.token()
         val body = buildJsonObject {
             put("p_owner", "")
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
         return fetch(OFFERS_PATH, "point_offers", body, proof) { text ->
-            json.parseToJsonElement(text).jsonObject["offers"]?.jsonArray?.map(::parseOffer).orEmpty()
+            json.parseToJsonElement(text).jsonObject["offers"]?.jsonArray?.map(::parseShelfOffer).orEmpty()
         }
     }
 
@@ -377,7 +348,7 @@ class CdkStore(private val rpc: CommunityRpc) {
      *
      * 边缘 `offersView` 的键名与 `point_offers` 逐字相同（`{balance, offers}`），所以这里直接出
      * [PointShelf] —— 页面顶部那几张商品卡、以及本地缓存 `StoreSnapshot`（`@Serializable`）存的
-     * 都是这一套模型；换成 [CdkOffer] 会让已经落盘的旧货架解不出来。
+     * 都是这一套模型。
      *
      * 拿不到（边缘没答、RPC 也还是 402）返回 null，理由留在 [lastError]：页面据此留一句
      * 「货架没读到」，而不是把空列表画成「还没有人挂东西」。
@@ -552,29 +523,9 @@ class CdkStore(private val rpc: CommunityRpc) {
         }
     }
 
-    /** 货架上的一件商品；字段缺了就退回默认值，老回答仍然画得出来（照 `PlanRepository.parsePointOffer` 的写法）。 */
-    private fun parseOffer(element: kotlinx.serialization.json.JsonElement): CdkOffer {
-        val o = element.jsonObject
-        val stock = o["stock"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0
-        val soldOut = o["sold_out"]?.jsonPrimitive?.booleanOrNull == true
-        val active = o["active"]?.jsonPrimitive?.booleanOrNull != false
-        return CdkOffer(
-            id = o["id"]?.jsonPrimitive?.longOrNull ?: 0L,
-            title = o["title"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-            detail = o["detail"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-            price = o["price"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
-            stock = stock,
-            kind = o["kind"]?.jsonPrimitive?.contentOrNull.orEmpty().ifBlank { "other" },
-            seller = o["seller"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-            sold = o["sold"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
-            mine = o["mine"]?.jsonPrimitive?.booleanOrNull == true,
-            available = active && !soldOut && stock > 0,
-        )
-    }
-
     /**
-     * 货架上的一件商品，页面上那一套模型（[PointOffer]）：与 [parseOffer] 读的是同一份 JSON，
-     * 只是把 `active` / `sold_out` 分开留着 —— 商品卡要区分「下架」与「卖完」两种不能按的理由。
+     * 货架上的一件商品，页面上那一套模型（[PointOffer]）：与 [shelf] 读的是同一份 JSON，
+     * `active` / `sold_out` 分开留着 —— 商品卡要区分「下架」与「卖完」两种不能按的理由。
      */
     private fun parseShelfOffer(element: kotlinx.serialization.json.JsonElement): PointOffer {
         val o = element.jsonObject
@@ -607,6 +558,7 @@ class CdkStore(private val rpc: CommunityRpc) {
             title = o["title"]?.jsonPrimitive?.contentOrNull.orEmpty(),
             price = o["price"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
             sellerId = o["seller_id"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+            seller = o["seller"]?.jsonPrimitive?.contentOrNull.orEmpty(),
             deliverable = o["deliverable"]?.jsonPrimitive?.contentOrNull
                 ?: o["code"]?.jsonPrimitive?.contentOrNull.orEmpty(),
             createdAt = o["created_at"]?.jsonPrimitive?.contentOrNull

@@ -44,10 +44,11 @@ import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.data.community.CdkAccount
 import io.github.samolego.canta.data.community.CdkCode
 import io.github.samolego.canta.data.community.CdkLedgerEntry
-import io.github.samolego.canta.data.community.CdkOffer
 import io.github.samolego.canta.data.community.CdkRedeemResult
 import io.github.samolego.canta.data.community.CdkStore
+import io.github.samolego.canta.data.recommend.PointOffer
 import io.github.samolego.canta.ui.component.CantaDialog
+import io.github.samolego.canta.ui.component.PersonAvatar
 import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
 import io.github.samolego.canta.ui.fl.FlSegment
 import io.github.samolego.canta.ui.fl.FlSegmentedControl
@@ -115,6 +116,8 @@ import io.github.samolego.canta.generated.resources.cdk_success_body
 import io.github.samolego.canta.generated.resources.cdk_success_note
 import io.github.samolego.canta.generated.resources.cdk_uploading
 import io.github.samolego.canta.generated.resources.cdk_yours
+import io.github.samolego.canta.generated.resources.store_seller_by
+import io.github.samolego.canta.generated.resources.store_seller_fallback
 import io.github.samolego.canta.generated.resources.chat_got_it
 import org.jetbrains.compose.resources.stringResource
 import io.github.samolego.canta.generated.resources.Res
@@ -174,9 +177,10 @@ internal enum class CdkPane {
  *  6. **积分明细** [CdkLedgerRow]——`ALL` 与 [CdkPane.REDEEMED]，紧跟在「我的码」后面：余额只是
  *     `sum(delta)` 一个数，这一栏给的是那些 delta 本身（签到 +10、兑换 -N、卖出 +N、退回 +N）。
  *
- * 数据拉取**不分侧**：四个接口（余额 / 货架 / 我的码 / 积分明细）照旧一次都拉。商城页两个 tab 里的这一块用
- * 的是同一个 item key（`cdk`），切 tab 时组合被复用、`remember` 与这段 `LaunchedEffect` 都不会重跑；
- * 真按 pane 做条件拉取，切过去的那一侧就只剩一份没拉过的空表。
+ * 数据拉取**不分侧**：余额 / 我的码 / 积分明细一次都拉；货架在商城页由宿主传入（`shelfOffers`），
+ * 不再重复请求 `/point-offers`。商城页两个 tab 里的这一块用的是同一个 item key（`cdk`），切 tab 时
+ * 组合被复用、`remember` 与这段 `LaunchedEffect` 都不会重跑；真按 pane 做条件拉取，切过去的那一侧
+ * 就只剩一份没拉过的空表。
  *
  * 这一块**不带滚动容器**：它按设计是放进父级列表里的一个 item（`RecommendationsAirportTab` 的
  * LazyColumn 或任何 `Column(verticalScroll)`），自带 LazyColumn 会在别人的无限高约束下直接崩。
@@ -207,6 +211,19 @@ internal fun CdkCenterSection(
     wallet: CdkAccount? = null,
     /** 兑换成功之后让宿主把同一份钱包刷一次：余额是同一个数，不能一边扣了另一边还停在旧值。 */
     onWalletChanged: (() -> Unit)? = null,
+    /**
+     * 宿主已经有一份货架（商城页的 `StoreSnapshot`）：给了就不再自己请求 `/point-offers`，
+     * 避免同一屏发两条一样的请求，也保证货架与商城首页始终是同一份数据。
+     */
+    shelfOffers: List<PointOffer>? = null,
+    /** 宿主货架是否正在加载（仅传了 [shelfOffers] 时生效）。 */
+    shelfLoading: Boolean = false,
+    /** 宿主货架读不到时的理由（仅传了 [shelfOffers] 时生效）。 */
+    shelfError: String? = null,
+    /** 上架 / 兑换成功后通知宿主重新拉一次货架。 */
+    onShelfChanged: (() -> Unit)? = null,
+    /** 宿主下拉刷新时递增；变化后重拉我的码与积分明细。 */
+    refreshKey: Int = 0,
 ) {
     val txtOfflineNote = stringResource(Res.string.cdk_offline_note)
     val scope = rememberCoroutineScope()
@@ -233,7 +250,7 @@ internal fun CdkCenterSection(
     /** 一次签到给多少分：按钮上的「+N」用它；后端没写就用 10。 */
     var reward by remember(store) { mutableIntStateOf(10) }
     var checkInBusy by remember { mutableStateOf(false) }
-    var offers by remember(store) { mutableStateOf<List<CdkOffer>>(emptyList()) }
+    var offers by remember(store) { mutableStateOf<List<PointOffer>>(emptyList()) }
     var codes by remember(store) { mutableStateOf<List<CdkCode>>(emptyList()) }
     /** 积分流水（`/api/v1/point-ledger`）：余额下面那一段明细，最近的在前面。 */
     var ledgerEntries by remember(store) { mutableStateOf<List<CdkLedgerEntry>>(emptyList()) }
@@ -250,40 +267,49 @@ internal fun CdkCenterSection(
     var redeemed by remember { mutableStateOf<CdkRedeemResult?>(null) }
     /** 「分够不够」用的那一个数：宿主那份优先，没宿主才用自己读的。null = 不知道（不画成 0）。 */
     val shownBalance: Long? = if (hosted) wallet?.balance else balance
+    val externalShelf = shelfOffers != null
+    val displayOffers = shelfOffers ?: offers
+    val offersLoading = if (externalShelf) shelfLoading else loading
+    val offersError = if (externalShelf) shelfError else error
 
-    LaunchedEffect(store, who, reloadKey) {
-        val s = store
-        if (s == null) {
-            loading = false
-            return@LaunchedEffect
-        }
-        if (offers.isEmpty()) loading = true
-        // 余额与「今天签过没有」一次拿到：`points_account` 两条都在回包里。
-        // 宿主已经有这份钱包时不再发这一趟：同一页发两遍同样的请求，只换来两个可能不同步的数字。
-        if (!hosted) {
-            s.account()?.let { account ->
-                balance = account.balance
-                checkedIn = account.checkedInToday
-                if (account.reward > 0) reward = account.reward
+    LaunchedEffect(store, who, reloadKey, refreshKey) {
+        try {
+            val s = store
+            if (s == null) {
+                loading = false
+                return@LaunchedEffect
             }
+            if (!externalShelf && offers.isEmpty()) loading = true
+            // 余额与「今天签过没有」一次拿到：`points_account` 两条都在回包里。
+            // 宿主已经有这份钱包时不再发这一趟：同一页发两遍同样的请求，只换来两个可能不同步的数字。
+            if (!hosted) {
+                s.account()?.let { account ->
+                    balance = account.balance
+                    checkedIn = account.checkedInToday
+                    if (account.reward > 0) reward = account.reward
+                }
+            }
+            if (!externalShelf) {
+                val shelf = s.offers()
+                if (shelf != null) {
+                    offers = shelf
+                    error = null
+                } else {
+                    error = s.lastError ?: txtErrShelf
+                }
+            }
+            // 码只增不减（后端不会把取走的码收回去），所以这一趟没拉到东西时不要把已经画出来的擦掉。
+            val mine = s.myCodes()
+            if (mine.isNotEmpty()) codes = mine
+            // 积分明细（这一轮新加的读路由）：同一个口径 —— 空表不改已经画出来的那份。
+            val history = s.ledger()
+            if (history.isNotEmpty()) ledgerEntries = history
+        } finally {
+            loading = false
         }
-        val shelf = s.offers()
-        if (shelf != null) {
-            offers = shelf
-            error = null
-        } else {
-            error = s.lastError ?: txtErrShelf
-        }
-        // 码只增不减（后端不会把取走的码收回去），所以这一趟没拉到东西时不要把已经画出来的擦掉。
-        val mine = s.myCodes()
-        if (mine.isNotEmpty()) codes = mine
-        // 积分明细（这一轮新加的读路由）：同一个口径 —— 空表不改已经画出来的那份。
-        val history = s.ledger()
-        if (history.isNotEmpty()) ledgerEntries = history
-        loading = false
     }
 
-    val redeem: (CdkOffer) -> Unit = redeem@{ offer ->
+    val redeem: (PointOffer) -> Unit = redeem@{ offer ->
         val s = store
         if (s == null) {
             platform.showMessage(txtOfflineRedeem)
@@ -302,6 +328,7 @@ internal fun CdkCenterSection(
                     reloadKey++
                     // 余额是同一个数：宿主那张卡也要跟着扣，否则一页两个数字立刻错开。
                     onWalletChanged?.invoke()
+                    onShelfChanged?.invoke()
                 }
             }
         }
@@ -340,8 +367,8 @@ internal fun CdkCenterSection(
 
     // 「我发布的」那一栏：自己挂的（卖家视角，卡上显示「你的」「已兑 N」）。
     // 「商城商品」那一栏：只列别人挂的——自己挂的归发布侧，不在两处重复出现。
-    val mineOffers = offers.filter { it.mine }
-    val shelfOffers = if (pane == CdkPane.SHOP) offers.filter { !it.mine } else offers
+    val mineOffers = displayOffers.filter { it.mine }
+    val visibleOffers = if (pane == CdkPane.SHOP) displayOffers.filter { !it.mine } else displayOffers
 
     Column(
         modifier = modifier.fillMaxWidth().padding(horizontal = CdkInset),
@@ -385,17 +412,17 @@ internal fun CdkCenterSection(
             val emptyNote = if (store == null) {
                 txtOfflineNote
             } else {
-                error ?: stringResource(Res.string.cdk_empty_shelf)
+                offersError ?: stringResource(Res.string.cdk_empty_shelf)
             }
 
-            CdkSectionHeader(label = stringResource(Res.string.cdk_section_offers), count = shelfOffers.size)
+            CdkSectionHeader(label = stringResource(Res.string.cdk_section_offers), count = visibleOffers.size)
 
             when {
-                loading && shelfOffers.isEmpty() -> CdkLoadingRow()
+                offersLoading && visibleOffers.isEmpty() -> CdkLoadingRow()
 
-                shelfOffers.isEmpty() -> CdkNote(text = emptyNote)
+                visibleOffers.isEmpty() -> CdkNote(text = emptyNote)
 
-                else -> shelfOffers.forEach { offer ->
+                else -> visibleOffers.forEach { offer ->
                     CdkOfferCard(
                         offer = offer,
                         balance = shownBalance,
@@ -444,7 +471,7 @@ internal fun CdkCenterSection(
             CdkSectionHeader(label = stringResource(Res.string.cdk_section_mine_offers), count = mineOffers.size)
 
             when {
-                mineOffers.isEmpty() && loading -> CdkLoadingRow()
+                mineOffers.isEmpty() && offersLoading -> CdkLoadingRow()
 
                 // 发布侧不接 error：这里没有"货架没拉到"这回事，免得同一句话在两个 tab 各出现一遍。
                 mineOffers.isEmpty() -> CdkNote(
@@ -503,6 +530,7 @@ internal fun CdkCenterSection(
                         publishNote = txtListedN.replace("%1\$d", result.codes.toString())
                         platform.showMessage(txtListedN.replace("%1\$d", result.codes.toString()))
                         reloadKey++
+                        onShelfChanged?.invoke()
                     }
                 }
             },
@@ -693,7 +721,7 @@ private fun CdkLoadingRow() {
 /** 货架上的一批码：标题、类型、价格、还剩几个、卖家，和兑换按钮。 */
 @Composable
 private fun CdkOfferCard(
-    offer: CdkOffer,
+    offer: PointOffer,
     /** 我的余额；null = 没读到。没读到就只是不标红价格，不按 0 判「分不够」。 */
     balance: Long?,
     busy: Boolean,
@@ -704,6 +732,8 @@ private fun CdkOfferCard(
     val short = balance != null && balance < offer.price
     val shape = RoundedCornerShape(18.dp)
     val accent = if (short && !offer.mine) scheme.error else scheme.primary
+    val sellerName = offer.seller.ifBlank { stringResource(Res.string.store_seller_fallback) }
+    val offerAvailable = offer.active && !offer.soldOut
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -744,7 +774,7 @@ private fun CdkOfferCard(
                         modifier = Modifier
                             .size(6.dp)
                             .clip(CircleShape)
-                            .background(if (offer.available) scheme.primary else scheme.outline),
+                            .background(if (offerAvailable) scheme.primary else scheme.outline),
                     )
                     Spacer(modifier = Modifier.width(5.dp))
                     Text(
@@ -767,7 +797,7 @@ private fun CdkOfferCard(
                     color = scheme.onSurfaceVariant,
                 )
 
-                !offer.available -> Text(
+                !offer.buyable -> Text(
                     text = stringResource(Res.string.cdk_sold_out),
                     style = MaterialTheme.typography.labelSmall,
                     color = scheme.onSurfaceVariant,
@@ -792,14 +822,22 @@ private fun CdkOfferCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                if (offer.seller.isNotBlank()) {
-                    Text(
-                        text = offer.seller,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = scheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                if (offer.seller.isNotBlank() || offer.sellerId.isNotBlank()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        PersonAvatar(
+                            name = sellerName,
+                            owner = offer.sellerId,
+                            size = 22.dp,
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(Res.string.store_seller_by, sellerName),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = scheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
             Spacer(modifier = Modifier.width(8.dp))

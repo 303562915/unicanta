@@ -21,9 +21,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -34,9 +38,11 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.lerp
@@ -57,6 +63,7 @@ import io.github.samolego.canta.ui.component.BottomBarItem
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.CollapsingBottomBar
 import io.github.samolego.canta.ui.component.FloatingPillBar
+import io.github.samolego.canta.ui.component.PersonAvatar
 import io.github.samolego.canta.ui.component.ScrollToTopEffect
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
@@ -103,6 +110,8 @@ import io.github.samolego.canta.generated.resources.store_me_bought_hint
 import io.github.samolego.canta.generated.resources.store_me_sold
 import io.github.samolego.canta.generated.resources.store_me_sold_hint
 import io.github.samolego.canta.generated.resources.store_title
+import io.github.samolego.canta.generated.resources.store_seller_by
+import io.github.samolego.canta.generated.resources.store_seller_fallback
 import io.github.samolego.canta.generated.resources.store_hero_eyebrow
 import io.github.samolego.canta.generated.resources.store_hero_title
 import io.github.samolego.canta.generated.resources.store_hero_hint
@@ -137,6 +146,12 @@ import io.github.samolego.canta.generated.resources.store_wallet_not_checked_in
 import io.github.samolego.canta.generated.resources.store_wallet_retry
 import io.github.samolego.canta.generated.resources.store_wallet_streak
 import io.github.samolego.canta.generated.resources.store_wallet_unavailable
+import io.github.samolego.canta.generated.resources.checkin_title
+import io.github.samolego.canta.generated.resources.checkin_today_pending
+import io.github.samolego.canta.generated.resources.checkin_today_done
+import io.github.samolego.canta.generated.resources.checkin_entry_streak
+import io.github.samolego.canta.generated.resources.checkin_entry_loading
+import io.github.samolego.canta.generated.resources.checkin_unavailable
 import org.jetbrains.compose.resources.stringResource
 
 /** 商品类型：值 → 页面上的名字。 */
@@ -171,17 +186,18 @@ private fun storeCacheKey(who: String): String = "screen:store:$who"
  * 拆成自己的一页，跟 cdk.linux.do 那个站一个思路：上面是余额，下面是能换的东西，兑换完的码
  * 留在自己手里。**机场页只剩投票榜单**。
  *
- * 一页分三个 tab，底部一条胶囊栏（和主底栏同款）：买家逛货架、买家看自己换到的东西、卖家看自己挂的。
+ * 一页分四个 tab，底部一条胶囊栏（和主底栏同款）：买家逛货架、买家看自己换到的东西、卖家看自己挂的、我的钱包。
  * 以前它是顶部两个 tab，而且「我兑换的」埋在「商城商品」长列表最下面，要看自己换过什么得往下翻。
  *
- *  1. **商城商品**——钱包（余额 / 连签 / 签到），下面是 `CdkCenterSection` 的货架：可兑换的码。
+ *  1. **商城商品**——品牌横幅、每日签到入口，下面是 `CdkCenterSection` 的货架：可兑换的码。
  *     **货架只画这一遍**：以前这一栏上面还有一个「商城商品」分区标题 + 一排 `OfferCard`，画的是
  *     同一批商品；那时顶部是 402 空的，所以收不到后面那栏时看不出重复。现在商品列表整体归下面那块。
- *  2. **我的兑换**——钱包、我兑换的（订单 + 交付内容）、CDK 我的码、积分明细。
- *  3. **我发布的**——钱包、发布入口、我挂的商品（卖出去几份、进账多少）、自己发布的 CDK。
+ *  2. **我的兑换**——我兑换的（订单 + 交付内容）、CDK 我的码、积分明细。
+ *  3. **我发布的**——发布入口、我挂的商品（卖出去几份、进账多少）、自己发布的 CDK。
+ *  4. **我的**——钱包（余额 / 连签 / 签到）和买/卖入口；商城首页不再重复显示余额。
  *
- * **钱包三个 tab 都在最上面，状态只有一份**：切 tab 不该把余额和签到重来一遍。这一份也只从一个地方读
- * （`CdkStore.account()`，走边缘），CDK 那一块共用同一个对象，所以整页只有一个余额、一枚签到键。
+ * **钱包状态只有一份**：从 `CdkStore.account()` 读一次，CDK 那一块共用同一个对象，所以整页只有一个余额、
+ * 一枚签到键；独立签到页也复用这一份，不另起数据。
  *
  * 钱本身的来路没变：每天进来领 10 分（后端按天幂等，刷新不会刷分）；谁都能挂一件（订阅、邀请码、
  * 账号），兑换的人扣分、挂的人全额得分；CDK 码池一次贴一批码，兑换时取一个没用过的，取到的码在
@@ -237,10 +253,19 @@ internal fun StoreScreen(
     var orders by remember(who) { mutableStateOf(cached?.orders.orEmpty()) }
     // 有缓存就不挂 loading：那一屏刚才还在，再转一圈只会让人以为页面没进来。
     var loading by remember(who) { mutableStateOf(cached == null) }
+    /** 货架请求是否在飞：首屏有缓存时 loading 为 false，但后台仍在刷新。 */
+    var shelfLoading by remember(who) { mutableStateOf(cached == null) }
     var error by remember { mutableStateOf<String?>(null) }
     var reloadKey by remember { mutableIntStateOf(0) }
+    /** 下拉刷新 / 手动刷新：同时触发钱包、货架、订单与 CDK 明细。 */
+    var refreshing by remember { mutableStateOf(false) }
+    var cdkRefreshKey by remember { mutableIntStateOf(0) }
     /** 正在进行的那一件事：`checkin`（兑换那一件事归 `CdkCenterSection`，它自己有 `busyKey`）。 */
     var busyKey by remember { mutableStateOf<String?>(null) }
+    /** 打开独立签到页；它和商城共用同一份钱包状态，返回后余额/连签不会两处打架。 */
+    var showCheckIn by rememberSaveable { mutableStateOf(false) }
+    /** 晚间签到提醒开关；先保存在商城页状态里，返回商城再进签到页不会重置。 */
+    var checkInReminder by rememberSaveable { mutableStateOf(true) }
     var offerComposer by remember { mutableStateOf(false) }
     var offerBusy by remember { mutableStateOf(false) }
     var offerError by remember { mutableStateOf<String?>(null) }
@@ -307,38 +332,48 @@ internal fun StoreScreen(
         val store = cdk
         if (store == null) {
             loading = false
+            shelfLoading = false
             error = txtOffline
             return@LaunchedEffect
         }
         // 身份还没认出来就先去请求，只会拿一个空 `who` 换回一份空货架，白跑一趟。
-        if (who.isEmpty()) return@LaunchedEffect
-        if (offers.isEmpty()) loading = true
-        // 货架走边缘（`point_offers` 那条整体 402 的 RPC 只在边缘没答时才兜底，见 `CdkStore.shelf`）。
-        // 回包同时带余额：`balance` 与 WalletCard 那份是同一个数（都出自账本求和）。
-        val shelf = store.shelf()
-        if (shelf != null) {
-            balance = shelf.balance
-            // 就地合并：价格、库存没变的商品沿用旧实例，货架不整块重画。
-            val merged = stableMerge(offers, shelf.offers) { it.id }
-            if (merged !== offers) offers = merged
-            error = null
-        } else {
-            // 这一趟挂了要留一句话：空货架照画就成了「还没有人挂东西」，那是假话（与 CDK 那块同一个口径）。
-            error = store.lastError ?: txtErrShelf
+        if (who.isEmpty()) {
+            loading = false
+            shelfLoading = false
+            return@LaunchedEffect
         }
-        // 订单那趟没拿到时是 null：照着画就等于因为一次断网把「我兑换的」清空，缓存里那份也白留了，
-        // 所以只在真答了的时候替换。
-        store.myOrders()?.let { orders = it }
-        loading = false
-        // 存回本地：下次进来先画这一份，再等网络顶上去。
-        // 空货架不写：一次失败/空响应不该把已经看到的商品从本地抹掉。
-        if (who.isNotEmpty() && offers.isNotEmpty()) {
-            ScreenCache.put(storeCacheKey(who), StoreSnapshot(balance, offers, orders))
+        if (offers.isEmpty()) loading = true
+        shelfLoading = true
+        try {
+            // 货架走边缘（`point_offers` 那条整体 402 的 RPC 只在边缘没答时才兜底，见 `CdkStore.shelf`）。
+            // 回包同时带余额：`balance` 与 WalletCard 那份是同一个数（都出自账本求和）。
+            val shelf = store.shelf()
+            if (shelf != null) {
+                balance = shelf.balance
+                // 就地合并：价格、库存没变的商品沿用旧实例，货架不整块重画。
+                val merged = stableMerge(offers, shelf.offers) { it.id }
+                if (merged !== offers) offers = merged
+                error = null
+            } else {
+                // 这一趟挂了要留一句话：空货架照画就成了「还没有人挂东西」，那是假话（与 CDK 那块同一个口径）。
+                error = store.lastError ?: txtErrShelf
+            }
+            // 订单那趟没拿到时是 null：照着画就等于因为一次断网把「我兑换的」清空，缓存里那份也白留了，
+            // 所以只在真答了的时候替换。
+            store.myOrders()?.let { orders = it }
+            // 存回本地：下次进来先画这一份，再等网络顶上去。
+            // 空货架不写：一次失败/空响应不该把已经看到的商品从本地抹掉。
+            if (offers.isNotEmpty()) {
+                ScreenCache.put(storeCacheKey(who), StoreSnapshot(balance, offers, orders))
+            }
+        } finally {
+            loading = false
+            shelfLoading = false
         }
     }
 
-    // 页面上的签到按钮只有 WalletCard 那一枚（三个 tab 都在顶上，位置固定）：签完把回包折进同一份钱包，
-    // 不再拉第二遍——余额不会出现「卡片 20 / 下面 30」那种瞬间。
+    // 钱包卡与独立签到页共用这一枚签到动作：签完把回包折进同一份钱包，不再拉第二遍——
+    // 余额不会出现「卡片 20 / 下面 30」那种瞬间。
     val checkIn: () -> Unit = {
         val store = cdk
         if (store == null) {
@@ -363,10 +398,41 @@ internal fun StoreScreen(
         }
     }
 
+    LaunchedEffect(refreshing, shelfLoading, walletReading) {
+        if (refreshing && !shelfLoading && !walletReading) {
+            refreshing = false
+        }
+    }
+
+    if (showCheckIn) {
+        BackHandler(enabled = true) { showCheckIn = false }
+        DailyCheckInScreen(
+            account = wallet,
+            reading = walletReading,
+            error = walletError,
+            busy = busyKey == "checkin",
+            reminderEnabled = checkInReminder,
+            onReminderChanged = { checkInReminder = it },
+            onCheckIn = checkIn,
+            onRetry = { walletKey++ },
+            onNavigateBack = { showCheckIn = false },
+        )
+        return
+    }
+
     // 兑换键只在下面 `CdkCenterSection(pane = SHOP)` 那张商品卡上（它自己走 `CdkStore.redeem`，
     // 成功后用 `onWalletChanged` 把这一份钱包刷一遍）。这一屏以前自己也有一份兑换入口，是同一批
     // 商品画两遍留下的第二份，已随顶部那一栏一起去掉。
 
+    val refreshAll: () -> Unit = {
+        if (!refreshing) {
+            refreshing = true
+            shelfLoading = true
+            walletKey++
+            reloadKey++
+            cdkRefreshKey++
+        }
+    }
     Scaffold(
         topBar = {
             // 二级页：顶栏给返回箭头（从「我的」进来）。
@@ -376,13 +442,17 @@ internal fun StoreScreen(
         // 不再整页画转圈：点进商城那一刻就该看见这一页（顶栏、钱包、货架标题都在），
         // 数据各块自己在位子上填。以前这里 `if (loading) { Box { CircularProgressIndicator() }; return }`
         // 会让"点进来"先空白转一圈、数据回来才出现，读起来像页面加载了两遍。
-        Box(modifier = modifier.fillMaxSize().padding(padding).dockScroll(dockScroll)) {
+        PullToRefreshBox(
+            isRefreshing = refreshing && (shelfLoading || walletReading),
+            onRefresh = refreshAll,
+            modifier = modifier.fillMaxSize().padding(padding).dockScroll(dockScroll),
+        ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 state = listState,
                 contentPadding = PaddingValues(bottom = 96.dp),
             ) {
-                // 「我的」页保留钱包/签到入口；商城首页在下面单独放一份相同的钱包卡。
+                // 「我的」页保留钱包/签到入口；商城首页不再重复摆一份余额，只留每日签到入口。
                 if (tab == 3) {
                     item(key = "wallet") {
                         WalletCard(
@@ -404,15 +474,12 @@ internal fun StoreScreen(
                             StoreHeroCard(inset = 16.dp)
                         }
 
-                        item(key = "wallet") {
-                            WalletCard(
-                                wallet = wallet,
+                        item(key = "checkin-entry") {
+                            CheckInEntryCard(
+                                account = wallet,
                                 reading = walletReading,
-                                error = walletError,
-                                busy = busyKey == "checkin",
-                                onCheckIn = checkIn,
-                                onRetry = { walletKey++ },
                                 inset = 16.dp,
+                                onClick = { showCheckIn = true },
                             )
                         }
 
@@ -428,6 +495,11 @@ internal fun StoreScreen(
                                 // 钱包由宿主共用（同一份），这一块不再自己读一遍余额。
                                 wallet = wallet,
                                 onWalletChanged = { walletKey++ },
+                                shelfOffers = offers,
+                                shelfLoading = shelfLoading,
+                                shelfError = error,
+                                onShelfChanged = { reloadKey++ },
+                                refreshKey = cdkRefreshKey,
                             )
                         }
 
@@ -481,6 +553,11 @@ internal fun StoreScreen(
                                 // 钱包是同一份，否则切页会换个数。
                                 wallet = wallet,
                                 onWalletChanged = { walletKey++ },
+                                shelfOffers = offers,
+                                shelfLoading = shelfLoading,
+                                shelfError = error,
+                                onShelfChanged = { reloadKey++ },
+                                refreshKey = cdkRefreshKey,
                             )
                         }
                     }
@@ -529,6 +606,11 @@ internal fun StoreScreen(
                                 pane = CdkPane.MINE,
                                 wallet = wallet,
                                 onWalletChanged = { walletKey++ },
+                                shelfOffers = offers,
+                                shelfLoading = shelfLoading,
+                                shelfError = error,
+                                onShelfChanged = { reloadKey++ },
+                                refreshKey = cdkRefreshKey,
                             )
                         }
 
@@ -642,6 +724,77 @@ internal fun StoreScreen(
                 }
             },
             setupGate = setupGate,
+        )
+    }
+}
+
+/** 商城首页的每日签到入口：只放入口与连签状态，不再重复显示「我的积分」余额卡。 */
+@Composable
+private fun CheckInEntryCard(
+    account: CdkAccount?,
+    reading: Boolean,
+    inset: Dp,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val subtitle = when {
+        account != null -> {
+            stringResource(Res.string.checkin_entry_streak, account.streak) +
+                " · " +
+                stringResource(
+                    if (account.checkedInToday) Res.string.checkin_today_done else Res.string.checkin_today_pending,
+                )
+        }
+        reading -> stringResource(Res.string.checkin_entry_loading)
+        else -> stringResource(Res.string.checkin_unavailable)
+    }
+    val shape = RoundedCornerShape(20.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = inset, end = inset, top = 10.dp)
+            .clip(shape)
+            .background(scheme.surfaceContainerLow)
+            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.45f), shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(scheme.secondaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Default.DateRange,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = scheme.primary,
+            )
+        }
+        Spacer(modifier = Modifier.width(11.dp))
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(
+                text = stringResource(Res.string.checkin_title),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = scheme.onSurface,
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = scheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        FlGlyphIcon(
+            glyph = FlGlyphs.chevronForward,
+            size = 16.dp,
+            tint = scheme.onSurfaceVariant,
         )
     }
 }
@@ -1001,6 +1154,7 @@ private fun SellerOfferCard(offer: PointOffer, inset: Dp) {
 @Composable
 private fun OrderCard(order: PointOrder, inset: Dp, onCopy: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    val sellerName = order.seller.ifBlank { stringResource(Res.string.store_seller_fallback) }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -1039,6 +1193,23 @@ private fun OrderCard(order: PointOrder, inset: Dp, onCopy: () -> Unit) {
                     .background(FlSurfaceLevel.Page.raised.colorOf(scheme))
                     .padding(horizontal = 8.dp, vertical = 5.dp),
             )
+        }
+        if (order.seller.isNotBlank() || order.sellerId.isNotBlank()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                PersonAvatar(
+                    name = sellerName,
+                    owner = order.sellerId,
+                    size = 22.dp,
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = stringResource(Res.string.store_seller_by, sellerName),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         TextButton(onClick = onCopy, enabled = order.deliverable.isNotBlank()) {
             Text(stringResource(Res.string.store_copy_content), style = MaterialTheme.typography.labelSmall)

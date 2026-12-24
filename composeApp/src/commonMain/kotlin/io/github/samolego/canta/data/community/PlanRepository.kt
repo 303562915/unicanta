@@ -6528,6 +6528,7 @@ class PlanRepository(
                     title = o["title"]?.jsonPrimitive?.contentOrNull.orEmpty(),
                     price = o["price"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
                     sellerId = o["seller_id"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    seller = o["seller"]?.jsonPrimitive?.contentOrNull.orEmpty(),
                     deliverable = o["deliverable"]?.jsonPrimitive?.contentOrNull.orEmpty(),
                     createdAt = o["created_at"]?.jsonPrimitive?.contentOrNull.orEmpty(),
                 )

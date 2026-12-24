@@ -510,6 +510,18 @@ describe("points-account", () => {
     expect(result.json.today_points).toBe(10);
     expect(result.json.day).toBe(today);
   });
+
+  it("今天还没签时，连签从昨天往回数", async () => {
+    const db = new FakeD1();
+    const today = new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const yesterday = new Date(Date.parse(`${today}T00:00:00Z`) - 86400000).toISOString().slice(0, 10);
+    const beforeYesterday = new Date(Date.parse(`${today}T00:00:00Z`) - 2 * 86400000).toISOString().slice(0, 10);
+    db.checkins.push({ user_id: USER_ID, day: yesterday, points: 10 });
+    db.checkins.push({ user_id: USER_ID, day: beforeYesterday, points: 10 });
+    const result = await send(db, "/api/v1/points-account", { body: { p_token: TOKEN } });
+    expect(result.json.checked_in_today).toBe(false);
+    expect(result.json.streak).toBe(2);
+  });
 });
 
 describe("point-offers 货架", () => {
