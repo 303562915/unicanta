@@ -109,6 +109,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -733,7 +734,13 @@ private fun InAppBrowserScreen(
                                             faviconBase64 = tabs.firstOrNull { it.id == activeTabId }
                                                 ?.faviconBase64.orEmpty(),
                                         )
-                                        if (CredentialStore.get(ctx, host) == candidate) return@post
+                                        val existing = CredentialStore.get(ctx, host)
+                                        if (existing != null &&
+                                            existing.username == candidate.username &&
+                                            existing.password == candidate.password
+                                        ) {
+                                            return@post
+                                        }
                                         pendingLogin = candidate
                                     }
                                 }
@@ -756,8 +763,17 @@ private fun InAppBrowserScreen(
                                 if (url != null && isWebUrl(url)) {
                                     currentUrl = url
                                     if (!addressFocused) address = url
+                                    val urlHost = hostOf(url)
                                     val updated = tabs.map { tab ->
-                                        if (tab.id == activeTabId) tab.copy(url = url) else tab
+                                        if (tab.id == activeTabId) {
+                                            val keepIcon = hostOf(tab.url) == urlHost
+                                            tab.copy(
+                                                url = url,
+                                                faviconBase64 = if (keepIcon) tab.faviconBase64 else "",
+                                            )
+                                        } else {
+                                            tab
+                                        }
                                     }
                                     tabs = updated
                                     BrowserStore.saveTabs(ctx, updated, activeTabId)
@@ -1241,6 +1257,8 @@ private fun BrowserActionSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val pagerState = rememberPagerState(pageCount = { pages.size })
+    val fontScale = LocalDensity.current.fontScale.coerceIn(1f, 2.5f)
+    val pagerHeight = (120.dp + 44.dp * fontScale)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -1256,7 +1274,7 @@ private fun BrowserActionSheet(
                 state = pagerState,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(164.dp),
+                    .height(pagerHeight),
             ) { pageIndex ->
                 Column(modifier = Modifier.fillMaxWidth()) {
                     pages.getOrNull(pageIndex).orEmpty().chunked(4).forEach { rowActions ->
