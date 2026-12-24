@@ -506,7 +506,10 @@ fun SettingsScreen(
                     },
                 ),
                 onClick = {
-                    if (privacyEntryEnabled && unlockConfig.mode != LaunchUnlockMode.Legacy) {
+                    val mustVerifyOldCredential = privacyEntryEnabled ||
+                        unlockConfig.mode == LaunchUnlockMode.Password ||
+                        unlockConfig.mode == LaunchUnlockMode.Pattern
+                    if (mustVerifyOldCredential && unlockConfig.mode != LaunchUnlockMode.Legacy) {
                         unlockForPrivacy = false
                         privacyCredentialAction = { unlockDialogShown = true; privacyDialogShown = false }
                         privacyDialogShown = true

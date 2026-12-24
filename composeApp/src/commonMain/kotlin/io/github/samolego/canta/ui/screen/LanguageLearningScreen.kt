@@ -89,8 +89,13 @@ fun LanguageLearningScreen(
     val scope = rememberCoroutineScope()
     val voice = rememberTextToSpeechVoice()
     val settings = store.settings
+    var reminderSynced by remember { mutableStateOf(false) }
     LaunchedEffect(settings.reminderEnabled, settings.reminderTime) {
-        onReminderChange?.invoke(settings.reminderEnabled, settings.reminderTime)
+        if (reminderSynced) {
+            onReminderChange?.invoke(settings.reminderEnabled, settings.reminderTime)
+        } else {
+            reminderSynced = true
+        }
     }
     val languageId = store.progress.selectedLanguageId
     val language = remember(languageId) { LanguageCatalog.byId(languageId) }

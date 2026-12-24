@@ -2,7 +2,8 @@ package io.github.samolego.canta.util
 
 import android.content.Context
 import android.content.Intent
-import android.speech.tts.TextToSpeechimport java.util.Locale
+import android.speech.tts.TextToSpeech
+import java.util.Locale
 import java.util.UUID
 
 /** Locales exposed by the Android TextToSpeech helper. */
