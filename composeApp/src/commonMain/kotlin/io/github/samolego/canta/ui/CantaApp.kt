@@ -119,6 +119,8 @@ import io.github.samolego.canta.data.community.Conversation
 import io.github.samolego.canta.data.community.SponsorStore
 import io.github.samolego.canta.data.community.TitleStore
 import io.github.samolego.canta.data.community.InboxSummary
+import io.github.samolego.canta.data.community.FAVORITE_APP_MINE_CHECK_INTERVAL_MS
+import io.github.samolego.canta.data.community.refreshFavoriteAppUpdates
 import io.github.samolego.canta.data.community.refreshFavoriteUpdates
 import io.github.samolego.canta.data.SavedChat
 import io.github.samolego.canta.data.history.OperationKind
@@ -1624,6 +1626,31 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     val favoriteRevision by deps.favoriteUpdates.revision.collectAsStateWithLifecycle()
     val favoritesUpdated = remember(favoriteRevision) { deps.favoriteUpdates.hasUpdates() }
     var favoriteCheckedAt by remember { mutableStateOf(0L) }
+    var favoriteAppsCheckedAt by remember { mutableStateOf(0L) }
+    val refreshFavoriteAppsForMine: suspend () -> Unit = {
+        val now = currentTimeMillis()
+        if (favoriteAppsCheckedAt == 0L || now - favoriteAppsCheckedAt >= FAVORITE_APP_MINE_CHECK_INTERVAL_MS) {
+            val identity = DeviceIdentity.current(deps.settings)
+            if (identity.known) {
+                favoriteAppsCheckedAt = now
+                refreshFavoriteAppUpdates(
+                    savedApps = deps.savedApps,
+                    updates = deps.favoriteUpdates,
+                    plans = communityRepository,
+                    viewer = identity.owner.ifEmpty { identity.token },
+                )
+            }
+        }
+    }
+    // “我的”页可见时独立监听收藏应用评论：进入页面立即查，停留期间每三分钟再查；
+    // 从应用详情返回也会立刻启动这一趟，无需先进入收藏页的「应用」栏。
+    LaunchedEffect(currentRoute, countTick) {
+        if (currentRoute != Screen.Mine.route) return@LaunchedEffect
+        while (true) {
+            refreshFavoriteAppsForMine()
+            delay(180_000L)
+        }
+    }
     LaunchedEffect(countTick) {
         val now = currentTimeMillis()
         if (favoriteCheckedAt != 0L && now - favoriteCheckedAt < FAVORITE_UPDATE_CHECK_INTERVAL_MS) {
@@ -3455,7 +3482,11 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     savedApps = deps.savedApps,
                     loadAppCommentCount = { pkg ->
                         val identity = DeviceIdentity.current(deps.settings)
-                        communityRepository.appCommentCount(pkg, identity.owner.ifEmpty { identity.token })
+                        communityRepository.appCommentCount(
+                            pkg,
+                            identity.owner.ifEmpty { identity.token },
+                            fresh = true,
+                        )
                     },
                     lookupApp = { pkg ->
                         appListViewModel.apps.firstOrNull { it.packageName == pkg }
@@ -4764,4 +4795,3 @@ private fun noticeBody(
         else -> text
     }
 }
-

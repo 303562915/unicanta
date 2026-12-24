@@ -7,9 +7,12 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
@@ -39,6 +42,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.OpenInBrowser
@@ -47,6 +51,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -236,6 +241,8 @@ private fun InAppBrowserScreen(
     var menuOpen by remember { mutableStateOf(false) }
     var bookmarks by remember { mutableStateOf(BrowserStore.bookmarks(context)) }
     var history by remember { mutableStateOf(BrowserStore.history(context)) }
+    var pendingLogin by remember { mutableStateOf<BrowserCredential?>(null) }
+    var savedHost by remember { mutableStateOf<String?>(null) }
     val isBookmarked = bookmarks.any { it.url == currentUrl }
 
     fun submitAddress() {
@@ -407,6 +414,19 @@ private fun InAppBrowserScreen(
                             shareUrl(context, currentUrl)
                         },
                     )
+                    val hostForClear = savedHost
+                    if (hostForClear != null) {
+                        DropdownMenuItem(
+                            text = { Text("清除此站登录信息") },
+                            leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
+                            onClick = {
+                                menuOpen = false
+                                CredentialStore.remove(context, hostForClear)
+                                savedHost = null
+                                toast(context, "已清除此站登录信息")
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -448,6 +468,29 @@ private fun InAppBrowserScreen(
                         CookieManager.getInstance().setAcceptCookie(true)
                         CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
 
+                        val browserView = this
+                        // 登录表单提交时，网页钩子把账号密码交回来，由 app 弹窗询问是否保存。
+                        // 取用已存密码走原生 evaluateJavascript，不通过这个桥，避免任意网页脚本读到密码库。
+                        addJavascriptInterface(
+                            object {
+                                @JavascriptInterface
+                                fun onLoginSubmit(username: String?, password: String?) {
+                                    if (password.isNullOrEmpty()) return
+                                    Handler(Looper.getMainLooper()).post {
+                                        val host = hostOf(browserView.url) ?: return@post
+                                        val candidate = BrowserCredential(
+                                            host = host,
+                                            username = username.orEmpty().trim(),
+                                            password = password,
+                                        )
+                                        if (CredentialStore.get(ctx, host) == candidate) return@post
+                                        pendingLogin = candidate
+                                    }
+                                }
+                            },
+                            "UniCantaCredentials",
+                        )
+
                         webViewClient = object : WebViewClient() {
                             override fun shouldOverrideUrlLoading(
                                 view: WebView?,
@@ -480,6 +523,22 @@ private fun InAppBrowserScreen(
                                 history = (listOf(BrowserLink(title, finalUrl)) +
                                     history.filterNot { it.url == finalUrl }).take(HISTORY_LIMIT)
                                 BrowserStore.saveHistory(ctx, history)
+
+                                finished.evaluateJavascript(LOGIN_HOOK_JS, null)
+                                val credential = hostOf(finalUrl)?.let { CredentialStore.get(ctx, it) }
+                                savedHost = credential?.host
+                                if (credential != null) {
+                                    val script = autofillScript(credential)
+                                    finished.evaluateJavascript(script, null)
+                                    // SPA 登录页晚一点才渲染出表单：再补填一次（已填过的字段不覆盖）。
+                                    Handler(Looper.getMainLooper()).postDelayed({
+                                        runCatching {
+                                            if (hostOf(finished.url) == credential.host) {
+                                                finished.evaluateJavascript(script, null)
+                                            }
+                                        }
+                                    }, 1200)
+                                }
                             }
                         }
                         webChromeClient = object : WebChromeClient() {
@@ -537,6 +596,34 @@ private fun InAppBrowserScreen(
                 BrowserPanel.NONE -> Unit
             }
         }
+    }
+
+    pendingLogin?.let { candidate ->
+        AlertDialog(
+            onDismissRequest = { pendingLogin = null },
+            title = { Text("保存登录信息？") },
+            text = {
+                Text(
+                    "把账号和密码加密保存在本机，下次打开这个网站自动填入。\n\n" +
+                        "网站：${candidate.host}\n账号：${candidate.username.ifBlank { "（未识别到）" }}",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val saved = CredentialStore.save(context, candidate)
+                    pendingLogin = null
+                    if (saved) {
+                        savedHost = candidate.host
+                        toast(context, "已保存登录信息")
+                    } else {
+                        toast(context, "保存失败")
+                    }
+                }) { Text("保存") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingLogin = null }) { Text("不保存") }
+            },
+        )
     }
 }
 
@@ -640,3 +727,123 @@ private fun isWebUrl(url: String): Boolean {
     val scheme = runCatching { Uri.parse(url).scheme?.lowercase() }.getOrNull()
     return scheme == "http" || scheme == "https"
 }
+
+/** 取当前网页的 host，去掉 `www.`，与 [CredentialStore] 的键一致。 */
+private fun hostOf(url: String?): String? {
+    if (url.isNullOrBlank()) return null
+    val host = runCatching { Uri.parse(url).host }.getOrNull() ?: return null
+    return host.lowercase().removePrefix("www.").takeIf { it.isNotBlank() }
+}
+
+private fun autofillScript(credential: BrowserCredential): String =
+    AUTOFILL_JS
+        .replace("__UC_USERNAME__", JSONObject.quote(credential.username))
+        .replace("__UC_PASSWORD__", JSONObject.quote(credential.password))
+
+/** 注入到网页里：监听登录表单提交 / 点登录按钮，把账号密码经 JS 桥交回 app。 */
+private const val LOGIN_HOOK_JS = """
+(function () {
+  if (window.__ucLoginHooked) return;
+  window.__ucLoginHooked = true;
+  function notify(scope) {
+    try {
+      if (!scope || !scope.querySelector) return;
+      var pwd = scope.querySelector('input[type=password]');
+      if (!pwd || !pwd.value) return;
+      var username = '';
+      var hinted = '';
+      var inputs = scope.querySelectorAll('input');
+      for (var i = 0; i < inputs.length; i++) {
+        var el = inputs[i];
+        if (el === pwd) break;
+        var type = (el.type || 'text').toLowerCase();
+        if (type !== 'text' && type !== 'email' && type !== 'tel' && type !== 'number') continue;
+        if (el.disabled || !el.value) continue;
+        username = el.value;
+        var hint = ((el.name || '') + ' ' + (el.id || '') + ' ' + (el.placeholder || '') + ' ' +
+            (el.getAttribute('autocomplete') || '')).toLowerCase();
+        if (/user|email|mail|account|login|phone|mobile|tel|账号|帐号|用户名|邮箱|手机/.test(hint)) {
+          hinted = el.value;
+        }
+      }
+      if (hinted) username = hinted;
+      if (window.UniCantaCredentials && window.UniCantaCredentials.onLoginSubmit) {
+        window.UniCantaCredentials.onLoginSubmit(username, pwd.value);
+      }
+    } catch (e) {}
+  }
+  function scopeFor(el) {
+    var form = el && el.closest ? el.closest('form') : null;
+    if (form) return form;
+    var node = el ? el.parentElement : null;
+    for (var depth = 0; node && depth < 6; depth++, node = node.parentElement) {
+      if (node.querySelector && node.querySelector('input[type=password]')) return node;
+    }
+    return document;
+  }
+  document.addEventListener('submit', function (e) {
+    if (e.target && e.target.querySelector) notify(e.target);
+  }, true);
+  document.addEventListener('click', function (e) {
+    var target = e.target;
+    if (!target || !target.closest) return;
+    var button = target.closest('button, input[type=submit], input[type=button], a');
+    if (!button) return;
+    var form = button.form || (button.closest ? button.closest('form') : null);
+    var scope = form || scopeFor(button);
+    if (!scope || !scope.querySelector || !scope.querySelector('input[type=password]')) return;
+    var label = (button.innerText || button.value || button.getAttribute('aria-label') || '').toLowerCase();
+    var type = (button.type || '').toLowerCase();
+    var submit = type === 'submit' || (button.tagName === 'BUTTON' && type !== 'button');
+    if (submit || /登录|登陆|登入|login|log in|sign in|signin/.test(label)) notify(scope);
+  }, true);
+})();
+"""
+
+/**
+ * 打开已保存登录信息的页面时自动填入：只找密码框，用户名取同一表单里密码框之前的文本输入框；
+ * 已有内容的字段不覆盖。
+ */
+private const val AUTOFILL_JS = """
+(function () {
+  var username = __UC_USERNAME__;
+  var password = __UC_PASSWORD__;
+  if (!password) return;
+  function setValue(el, value) {
+    try {
+      var desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+      if (desc && desc.set) { desc.set.call(el, value); } else { el.value = value; }
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    } catch (e) {
+      try { el.value = value; } catch (e2) {}
+    }
+  }
+  var fields = document.querySelectorAll('input[type=password]');
+  for (var i = 0; i < fields.length; i++) {
+    var pwd = fields[i];
+    if (!pwd || pwd.disabled || pwd.readOnly || pwd.value) continue;
+    var scope = pwd.form || (pwd.closest ? pwd.closest('form') : null) || pwd.parentElement || document;
+    var inputs = scope.querySelectorAll('input');
+    var user = null;
+    var hinted = null;
+    for (var j = 0; j < inputs.length; j++) {
+      var el = inputs[j];
+      if (el === pwd) break;
+      var type = (el.type || 'text').toLowerCase();
+      if (type !== 'text' && type !== 'email' && type !== 'tel' && type !== 'number') continue;
+      if (el.disabled || el.value || el.offsetParent === null) continue;
+      user = el;
+      var hint = ((el.name || '') + ' ' + (el.id || '') + ' ' + (el.placeholder || '') + ' ' +
+          (el.getAttribute('autocomplete') || '')).toLowerCase();
+      if (/user|email|mail|account|login|phone|mobile|tel|账号|帐号|用户名|邮箱|手机/.test(hint)) {
+        hinted = el;
+      }
+    }
+    if (hinted) user = hinted;
+    if (user && username) setValue(user, username);
+    setValue(pwd, password);
+    break;
+  }
+})();
+"""
