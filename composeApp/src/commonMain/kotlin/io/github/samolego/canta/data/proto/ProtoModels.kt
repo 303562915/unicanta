@@ -99,14 +99,14 @@ data class AppSettingsProto(
      * installs it through Shizuku right after the download. The extra confirmation is the
      * [confirmBeforeInstall] switch, off by default.
      *
-     * The default follows the update channel: stable on, dev off. A value written by an
+     * The default is on for both channels. A value written by an
      * explicit toggle is marked with [autoInstallUpdatesChosen] and always wins; see
      * `CantaSettings.autoInstallUpdatesFlow`.
      */
     @ProtoNumber(21) val autoInstallUpdates: Boolean = false,
     /**
-     * 用户在「关于」页是否显式拨过「自动下载更新」开关。false = 没拨过，按更新通道取默认值
-     * （稳定版开、开发版关）；true = 以 [autoInstallUpdates] 为准。
+     * 用户在「关于」页是否显式拨过「自动下载更新」开关。false = 没拨过，默认开
+     * （两条通道一致）；true = 以 [autoInstallUpdates] 为准。
      */
     @ProtoNumber(93) val autoInstallUpdatesChosen: Boolean = false,
     /**
@@ -115,7 +115,7 @@ data class AppSettingsProto(
      * same without it — the band, the counters and the page switch stay exactly where they were.
      */
     @ProtoNumber(22) val showDevicePhoto: Boolean = false,
-    /** Update channel: empty defaults to the stable stream; "dev" keeps an explicit dev choice. */
+    /** Update channel: empty defaults to the dev stream; "stable" keeps an explicit stable choice. */
     @ProtoNumber(23) val updateChannel: String = "",
     /**
      * The uninstall batch that was running when the app last stopped, if it was interrupted: the

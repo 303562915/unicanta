@@ -230,18 +230,14 @@ class CantaSettings(storage: AppBlobStorage) {
     /** Whether the safety page shows the picture of this phone; see [AppSettingsProto.showDevicePhoto]. */
     val showDevicePhotoFlow = field { it.showDevicePhoto }
     /**
-     * 「自动下载更新」开关的当前值：稳定版默认开、开发版默认关。
+     * 「自动下载更新」开关的当前值：默认开。
      *
      * 用户拨过开关（[AppSettingsProto.autoInstallUpdatesChosen] = true）就按存的
-     * [AppSettingsProto.autoInstallUpdates] 来；没拨过按更新通道取默认。老数据里 `true`
-     * 只可能是手拨出来的，也当作显式打开。
+     * [AppSettingsProto.autoInstallUpdates] 来；没拨过一律默认开（含开发版通道）。
+     * 老数据里 `true` 只可能是手拨出来的，也当作显式打开。
      */
     val autoInstallUpdatesFlow: Flow<Boolean> = store.state.map { s ->
-        when {
-            s.autoInstallUpdatesChosen -> s.autoInstallUpdates
-            s.autoInstallUpdates -> true
-            else -> s.updateChannel.ifBlank { "stable" } != "dev"
-        }
+        if (s.autoInstallUpdatesChosen) s.autoInstallUpdates else true
     }
     /** Whether a downloaded release is installed at once instead of after a confirmation tap. */
     val confirmBeforeInstallFlow = field { it.confirmBeforeInstall }
@@ -393,10 +389,10 @@ class CantaSettings(storage: AppBlobStorage) {
      */
     val noticeSeenFlow: Flow<Map<Long, String>> = field { decodeNoticeSeen(it.noticeSeen) }
     /**
-     * 新装机默认走稳定版；用户在关于页显式选了开发版仍会存下来并被尊重。
-     * 「自动下载更新」的默认值跟着这条通道走（稳定版开、开发版关），见 [autoInstallUpdatesFlow]。
+     * 新装机默认走开发版（出厂最快通道）；用户在关于页显式选了稳定版仍会存下来并被尊重。
+     * 「自动下载更新」默认开（两条通道一致），见 [autoInstallUpdatesFlow]。
      */
-    val updateChannelFlow = field { it.updateChannel.ifBlank { "stable" } }
+    val updateChannelFlow = field { it.updateChannel.ifBlank { "dev" } }
     /** 关于页最下面那张「最近更新」是否展开；出厂折叠，见 [AppSettingsProto.updateHistoryExpanded]。 */
     val updateHistoryExpandedFlow: Flow<Boolean> = field { it.updateHistoryExpanded }
     /** 关于页「赞助者（贡献值）」是否展开；出厂折叠，与「最近更新」同一个做法。 */
@@ -727,8 +723,8 @@ class CantaSettings(storage: AppBlobStorage) {
         val dev = channel == "dev"
         it.copy(
             updateChannel = if (dev) "dev" else "stable",
-            // 切换通道就把「自动下载更新」自动拨到该通道的默认值：稳定版开、开发版关。
-            autoInstallUpdates = !dev,
+            // 切换通道就把「自动下载更新」自动拨到默认值：两条通道默认都开。
+            autoInstallUpdates = true,
             autoInstallUpdatesChosen = true,
         )
     }

@@ -104,8 +104,8 @@ Gradle 模块：`:composeApp`（共享 UI/逻辑）、`:androidApp`、`:desktopA
 
 **开发版成功发布后清理已合并分支。** 当本次 `development-release.yml` 成功并完成 `dev` 开发版更新后，删除 GitHub 上已合并进 `master` 的远程分支，避免已完成分支长期堆积。只删确认已合并的分支；保留 `master`、未合并分支和仍在使用的分支。该清理是开发版发布后的明确例外：需要等到这次开发版 workflow 结果已知成功后再执行，不要把未成功或尚未完成的发布当作清理条件。
 
-> **客户端默认更新通道 = 稳定版**（`CantaSettings.updateChannelFlow` 的 `ifBlank` 默认值），
-> **「自动下载更新包」跟着通道走：稳定版开、开发版关**（切换通道时自动重设，用户之后可手拨，
+> **客户端默认更新通道 = 开发版**（`CantaSettings.updateChannelFlow` 的 `ifBlank` 默认值），
+> **「自动下载更新包」默认开（两条通道都开）**（切换通道时自动重设为开，用户之后可手拨，
 > 见 `CantaSettings.autoInstallUpdatesFlow` / `setUpdateChannel`）；自动下载安装在两条通道都生效。上面"发版节奏"讲的是**你往哪个通道发**，这里是**客户端默认跟哪个通道**，两者别混。
 
 **稳定版：每个自然日（Asia/Shanghai）最多一个。** 要做发版动作前，先查当天有没有已发布的稳定版：
