@@ -325,8 +325,30 @@
   "created_at": "2026-12-24T12:45:38.956850Z",
   "id": 1798116338941001,
   "kind": "ai",
+  "name": "#20520",
+  "owner": "20520",
+  "token_count": 6000
+ },
+ {
+  "amount_exact": 0.0,
+  "amount_yuan": 0,
+  "anonymous": false,
+  "created_at": "2026-12-24T12:45:38.956850Z",
+  "id": 1798116338941001,
+  "kind": "ai",
   "name": "",
   "owner": "20520",
+  "token_count": 6000
+ },
+ {
+  "amount_exact": 0.0,
+  "amount_yuan": 0,
+  "anonymous": false,
+  "created_at": "2026-12-24T12:45:38.956850Z",
+  "id": 1798116338941002,
+  "kind": "ai",
+  "name": "#24653",
+  "owner": "24653",
   "token_count": 6000
  },
  {
@@ -347,8 +369,30 @@
   "created_at": "2026-12-24T12:50:02.334954Z",
   "id": 1798116602318001,
   "kind": "ai",
+  "name": "#25780",
+  "owner": "25780",
+  "token_count": 3000
+ },
+ {
+  "amount_exact": 0.0,
+  "amount_yuan": 0,
+  "anonymous": false,
+  "created_at": "2026-12-24T12:50:02.334954Z",
+  "id": 1798116602318001,
+  "kind": "ai",
   "name": "",
   "owner": "25780",
+  "token_count": 3000
+ },
+ {
+  "amount_exact": 0.0,
+  "amount_yuan": 0,
+  "anonymous": false,
+  "created_at": "2026-12-24T12:50:02.334954Z",
+  "id": 1798116602318002,
+  "kind": "ai",
+  "name": "阿强",
+  "owner": "27414",
   "token_count": 3000
  },
  {

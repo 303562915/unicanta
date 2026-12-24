@@ -13692,6 +13692,18 @@
   "target": "com.mobiletools.systemhelper"
  },
  {
+  "author": "❤个",
+  "author_id": "",
+  "body": "可以删除之后网络连接设置会变成安卓原生的不会有任何影响",
+  "created_at": "2026-12-24T17:17:48.046092Z",
+  "device_model": "真我GT7",
+  "id": 1940,
+  "kind": "app",
+  "parent_id": 1798106353226172,
+  "system_name": "realme UI 6.0",
+  "target": "com.oplus.wirelesssettings"
+ },
+ {
   "author": "追马",
   "author_id": "10600",
   "body": "没用，现在骚扰电话都是机器人回复说话，魔法攻击你",

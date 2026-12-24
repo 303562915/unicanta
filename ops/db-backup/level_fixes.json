@@ -221,6 +221,20 @@
   "superseded_at": null
  },
  {
+  "agrees": 0,
+  "applied": false,
+  "applied_at": null,
+  "author": "小伙爱玩机。",
+  "author_id": "28839",
+  "created_at": "2026-12-24T17:13:24.946000Z",
+  "disagrees": 0,
+  "id": 1798132404946341,
+  "notes": {},
+  "pkg": "com.unionpay.tsmservice.mi",
+  "removal": "Advanced",
+  "superseded_at": null
+ },
+ {
   "agrees": 1,
   "applied": false,
   "applied_at": null,

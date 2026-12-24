@@ -1296,6 +1296,30 @@
   "pkg": "com.vivo.vibrator4d"
  },
  {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "com.cmccslice.proxyapp（中国移动 5G 切片代理 App）\n \n类型：中国移动 5G 终端网络切片代理组件（CMCC Slice Proxy），属于运营商预置中间件，不是手机基带底层，是应用侧切片路由代理 。\n​\n作用：识别指定 App，自动向 modem 发起 5G 切片通道建立，给支持切片的业务提供低时延/隔离专用数据通道；普通 4G、普通 5G 公网流量不走它；通话、短信基础业务不受它控制。\n\n卸载后果：普通上网、通话、短信基本不受影响；中国移动需要 5G 切片的专属业务（行业/部分定向切片业务）无法自动触发切片通道；没有切片业务需求时感知很小。",
+  "created_at": "2026-12-24T18:11:16.287000Z",
+  "disagrees": 0,
+  "id": 1798135876287917,
+  "note": "",
+  "pkg": "com.cmccslice.proxyapp"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "真我GTNeo3 realme UI 5.0",
+  "author_id": "23332",
+  "body": "包名： oplus\n \n类型：欧加 OEM 平台签名后台组件，无用户界面，属于系统级预装包，不是普通第三方 App；只在部分 OPPO / realme 固件上存在，不是全部机型都带这个短包。\n​\n作用：平台支撑类组件，辅助 OEM 框架、部分校验与安装引导流程，不等于整套 com.oplus 功能集群。\n\n卸载后果：有可能出现安装校验、OEM 框架相关异常。",
+  "created_at": "2026-12-24T18:19:30.638000Z",
+  "disagrees": 0,
+  "id": 1798136370638556,
+  "note": "",
+  "pkg": "oplus"
+ },
+ {
   "agrees": 1,
   "applied": false,
   "author": "老虎哥",
