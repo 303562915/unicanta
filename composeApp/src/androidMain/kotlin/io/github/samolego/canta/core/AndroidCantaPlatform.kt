@@ -1263,6 +1263,53 @@ class AndroidCantaPlatform(
     override fun supportsVpnDetection(): Boolean = true
 
     /**
+     * 真实连接一次站点，量到响应头的耗时。走系统默认网络（VPN 开着就经 VPN），
+     * 所以能用来判断「直连不通」还是「站点本身不通」。
+     */
+    override suspend fun probeUrl(url: String, timeoutMs: Long): SiteProbeResult = withContext(Dispatchers.IO) {
+        val started = System.nanoTime()
+        fun elapsedMs(): Long = ((System.nanoTime() - started) / 1_000_000L).coerceAtLeast(0L)
+        val parsed = runCatching { java.net.URL(url) }.getOrNull()
+        if (parsed == null || (parsed.protocol != "http" && parsed.protocol != "https")) {
+            return@withContext SiteProbeResult(false, reason = SiteProbeReason.INVALID_URL)
+        }
+        val connection = runCatching {
+            parsed.openConnection() as? java.net.HttpURLConnection
+        }.getOrNull() ?: return@withContext SiteProbeResult(false, reason = SiteProbeReason.UNSUPPORTED)
+        val timeout = timeoutMs.coerceIn(1_000L, 30_000L).toInt()
+        try {
+            connection.requestMethod = "GET"
+            connection.connectTimeout = timeout
+            connection.readTimeout = timeout
+            connection.instanceFollowRedirects = true
+            connection.useCaches = false
+            connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) UniCanta Site Probe")
+            connection.setRequestProperty("Accept", "*/*")
+            val code = connection.responseCode
+            val ms = elapsedMs()
+            if (code in 200..399) {
+                SiteProbeResult(true, ms, code, SiteProbeReason.OK)
+            } else {
+                SiteProbeResult(false, ms, code, SiteProbeReason.HTTP_ERROR)
+            }
+        } catch (e: java.net.SocketTimeoutException) {
+            SiteProbeResult(false, elapsedMs(), reason = SiteProbeReason.TIMEOUT)
+        } catch (e: java.net.UnknownHostException) {
+            SiteProbeResult(false, elapsedMs(), reason = SiteProbeReason.DNS)
+        } catch (e: java.net.ConnectException) {
+            SiteProbeResult(false, elapsedMs(), reason = SiteProbeReason.CONNECT)
+        } catch (e: javax.net.ssl.SSLException) {
+            SiteProbeResult(false, elapsedMs(), reason = SiteProbeReason.TLS)
+        } catch (e: java.io.IOException) {
+            SiteProbeResult(false, elapsedMs(), reason = SiteProbeReason.NETWORK)
+        } catch (e: Exception) {
+            SiteProbeResult(false, elapsedMs(), reason = SiteProbeReason.UNKNOWN)
+        } finally {
+            runCatching { connection.disconnect() }
+        }
+    }
+
+    /**
      * True while a VPN, or an app told to route through Android's always-on VPN setting, carries the
      * traffic. Clash-style clients (FlClash, Karing on this phone) describe themselves as VPN apps
      * when they take over routing, so this covers the usual proxy setups without knowing about any

@@ -9,6 +9,8 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -19,7 +21,9 @@ import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -95,6 +99,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -203,6 +208,13 @@ class InAppBrowserActivity : ComponentActivity() {
 
 private enum class BrowserPanel { NONE, BOOKMARKS, HISTORY, CREDENTIALS }
 
+/** 应用内浏览器主文档加载失败的记录（用于区分本机无网 / 需 VPN / 站点自身问题）。 */
+private data class BrowserLoadFailure(
+    val errorCode: Int = 0,
+    val httpStatus: Int = 0,
+    val description: String = "",
+)
+
 private const val HISTORY_LIMIT = 200
 private const val SEARCH_URL = "https://www.bing.com/search?q="
 
@@ -280,6 +292,7 @@ private fun InAppBrowserScreen(
     var panel by remember { mutableStateOf(BrowserPanel.NONE) }
     var sheetOpen by remember { mutableStateOf(false) }
     var canGoForward by remember { mutableStateOf(false) }
+    var loadFailure by remember { mutableStateOf<BrowserLoadFailure?>(null) }
     var bookmarks by remember { mutableStateOf(BrowserStore.bookmarks(context)) }
     var history by remember { mutableStateOf(BrowserStore.history(context)) }
     var pendingLogin by remember { mutableStateOf<BrowserCredential?>(null) }
@@ -557,6 +570,7 @@ private fun InAppBrowserScreen(
                                 }
                                 loading = true
                                 syncHistoryState()
+                                loadFailure = null
                             }
 
                             override fun onPageFinished(view: WebView?, url: String?) {
@@ -598,6 +612,34 @@ private fun InAppBrowserScreen(
                             ) {
                                 // SPA 的 pushState / replaceState / history.back() 只走这里，不触发整页回调。
                                 syncHistoryState()
+                            }
+
+                            override fun onReceivedError(
+                                view: WebView?,
+                                request: WebResourceRequest?,
+                                error: WebResourceError?,
+                            ) {
+                                if (request?.isForMainFrame != true) return
+                                loadFailure = BrowserLoadFailure(
+                                    errorCode = error?.errorCode ?: WebViewClient.ERROR_UNKNOWN,
+                                    description = error?.description?.toString().orEmpty(),
+                                )
+                            }
+
+                            override fun onReceivedHttpError(
+                                view: WebView?,
+                                request: WebResourceRequest?,
+                                errorResponse: WebResourceResponse?,
+                            ) {
+                                if (request?.isForMainFrame != true) return
+                                val response = errorResponse ?: return
+                                val code = response.statusCode
+                                if (code >= 400) {
+                                    loadFailure = BrowserLoadFailure(
+                                        httpStatus = code,
+                                        description = response.reasonPhrase.orEmpty(),
+                                    )
+                                }
                             }
                         }
                         webChromeClient = object : WebChromeClient() {
@@ -676,6 +718,20 @@ private fun InAppBrowserScreen(
                 )
 
                 BrowserPanel.NONE -> Unit
+            }
+
+            if (panel == BrowserPanel.NONE) {
+                loadFailure?.let { failure ->
+                    BrowserLoadErrorPanel(
+                        failure = failure,
+                        context = context,
+                        onRetry = {
+                            loadFailure = null
+                            webView?.reload()
+                        },
+                        onOpenExternal = { openExternally(context, Uri.parse(currentUrl)) },
+                    )
+                }
             }
         }
 
@@ -1202,3 +1258,110 @@ private const val AUTOFILL_JS = """
   }
 })();
 """
+
+/** 主文档加载失败时的诊断页：先分清本机无网 / 站点返回错误 / 直连需 VPN / 已开 VPN 仍不通。 */
+@Composable
+private fun BrowserLoadErrorPanel(
+    failure: BrowserLoadFailure,
+    context: Context,
+    onRetry: () -> Unit,
+    onOpenExternal: () -> Unit,
+) {
+    val online = hasInternet(context)
+    val vpnActive = isVpnActive(context)
+    val title: String
+    val body: String
+    when {
+        !online -> {
+            title = "本机网络不可用"
+            body = "没有检测到可用的 Wi-Fi / 移动数据，先恢复网络再重试。"
+        }
+        failure.httpStatus > 0 -> {
+            title = "站点返回 HTTP ${failure.httpStatus}"
+            body = "已经连到站点，但对方服务器返回错误。多半是机场站点自身或拦截的问题，稍后再试。"
+        }
+        failure.errorCode == WebViewClient.ERROR_FAILED_SSL_HANDSHAKE -> {
+            if (!vpnActive) {
+                title = "直连不通，这个机场需要通过 VPN 打开"
+                body = "直连 HTTPS 握手失败。该机场可能需要通过 VPN/代理访问，请先开启 VPN 再重试；若已开启仍打不开，可能是机场掉线。"
+            } else {
+                title = "已连接 VPN，但 HTTPS 握手失败"
+                body = "检测到 VPN，HTTPS 仍失败。可能是站点证书过期、域名不匹配，或当前节点不通。"
+            }
+        }
+        failure.errorCode == WebViewClient.ERROR_PROXY_AUTHENTICATION -> {
+            title = "代理认证失败"
+            body = "VPN/代理要求认证或配置异常，检查代理设置后重试。"
+        }
+        failure.errorCode == WebViewClient.ERROR_BAD_URL ||
+            failure.errorCode == WebViewClient.ERROR_UNSUPPORTED_SCHEME -> {
+            title = "网址无法打开"
+            body = "站点地址格式不受支持，或链接不是 http/https。"
+        }
+        !vpnActive -> {
+            title = "直连不通，这个机场需要通过 VPN 打开"
+            body = "未检测到 VPN，客户端直连站点失败（${failureReasonText(failure)}）。请先开启 VPN/代理后重试；若已开启仍打不开，可能是机场掉线。"
+        }
+        else -> {
+            title = "已连接 VPN，但站点仍打不开"
+            body = "检测到 VPN，站点仍无法访问（${failureReasonText(failure)}）。更可能是机场掉线、当前节点不通或站点拦截，可以换节点或稍后重试。"
+        }
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .padding(horizontal = 28.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = body,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(16.dp))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(onClick = onRetry) { Text("重试") }
+            TextButton(onClick = onOpenExternal) { Text("用浏览器打开") }
+        }
+    }
+}
+
+private fun failureReasonText(failure: BrowserLoadFailure): String = when {
+    failure.httpStatus > 0 -> "HTTP ${failure.httpStatus}"
+    failure.errorCode == WebViewClient.ERROR_HOST_LOOKUP -> "域名无法解析（DNS）"
+    failure.errorCode == WebViewClient.ERROR_TIMEOUT -> "连接超时"
+    failure.errorCode == WebViewClient.ERROR_CONNECT -> "无法连接到站点"
+    failure.errorCode == WebViewClient.ERROR_FAILED_SSL_HANDSHAKE -> "HTTPS 握手失败"
+    failure.errorCode == WebViewClient.ERROR_PROXY_AUTHENTICATION -> "代理认证失败"
+    failure.errorCode == WebViewClient.ERROR_UNSUPPORTED_SCHEME -> "不支持的地址协议"
+    failure.errorCode == WebViewClient.ERROR_BAD_URL -> "网址格式错误"
+    failure.description.isNotBlank() -> failure.description
+    else -> "加载失败"
+}
+
+private fun isVpnActive(context: Context): Boolean = runCatching {
+    val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+    val caps = cm?.activeNetwork?.let { cm.getNetworkCapabilities(it) }
+    caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+}.getOrDefault(false)
+
+private fun hasInternet(context: Context): Boolean = runCatching {
+    val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        ?: return@runCatching true
+    val caps = cm.activeNetwork?.let { cm.getNetworkCapabilities(it) }
+        ?: return@runCatching false
+    caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+}.getOrDefault(true)

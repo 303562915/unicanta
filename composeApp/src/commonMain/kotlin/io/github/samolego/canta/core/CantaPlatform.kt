@@ -120,6 +120,14 @@ interface CantaPlatform {
     fun openUrl(url: String)
 
     /**
+     * 实测访问 [url] 的延迟/可达性，跟随系统当前网络与 VPN。
+     *
+     * 默认返回「当前平台不支持测速」；Android 用系统网络栈做一次真实连接，别在 UI 线程调用。
+     */
+    suspend fun probeUrl(url: String, timeoutMs: Long = 8_000L): SiteProbeResult =
+        SiteProbeResult(reachable = false, reason = SiteProbeReason.UNSUPPORTED)
+
+    /**
      * 用应用内置浏览器打开 [url]（Android 上是系统 WebView）。没有内置浏览器的平台返回
      * false，调用方回落到 [openUrl]。机场官网走这里：不跳外部浏览器，不会被别人的拦截页挡掉，
      * 登录态（Cookie / localStorage）也留在应用里。

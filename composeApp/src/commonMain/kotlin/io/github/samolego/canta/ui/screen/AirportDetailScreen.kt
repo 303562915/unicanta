@@ -33,6 +33,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,6 +43,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.samolego.canta.core.CantaPlatform
+import io.github.samolego.canta.core.SiteProbeReason
+import io.github.samolego.canta.core.SiteProbeResult
 import io.github.samolego.canta.data.community.CommentOrder
 import io.github.samolego.canta.data.community.COMMENT_KIND_AIRPORT
 import io.github.samolego.canta.data.community.FIRST_REPLY_BATCH
@@ -260,6 +263,28 @@ fun AirportDetailScreen(
      * 按名字对上就用它把空格补上——用户要的"参数直接放到详情里"就是这一步。
      */
     var priceEntry by remember(airportId) { mutableStateOf<CatalogAirport?>(null) }
+
+    // 机场站点测速：和右上角那两个打开按钮共用同一个网址（优先价目里的注册入口）。
+    val siteUrl = priceEntry?.signupUrl?.takeIf { it.isNotBlank() } ?: entry?.url.orEmpty()
+    var probeResult by remember(airportId) { mutableStateOf<SiteProbeResult?>(null) }
+    var probing by remember(airportId) { mutableStateOf(false) }
+    val latestSiteUrl by rememberUpdatedState(siteUrl)
+    LaunchedEffect(siteUrl) {
+        probeResult = null
+        probing = false
+    }
+    val runProbe: () -> Unit = probe@{
+        val target = latestSiteUrl
+        if (target.isBlank() || probing) return@probe
+        probing = true
+        scope.launch {
+            val result = platform.probeUrl(target)
+            if (latestSiteUrl == target) {
+                probeResult = result
+                probing = false
+            }
+        }
+    }
 
     // 评论：与推荐条目、方案详情页同一套。
     var comments by remember(airportId, who) { mutableStateOf<List<PlanComment>>(emptyList()) }
@@ -580,7 +605,6 @@ fun AirportDetailScreen(
                     // 网址就在右上角：想看官网不用先翻到页面底部去找一颗按钮。
                     // 价目里带了注册入口（signupUrl）就优先用它：社区条目的 url 可能是裸官网，
                     // 点进去注册落不到推荐码上；数据库那行被改回去也不影响这里。
-                    val siteUrl = priceEntry?.signupUrl?.takeIf { it.isNotBlank() } ?: entry?.url.orEmpty()
                     if (siteUrl.isNotBlank()) {
                         // 应用内 WebView 打开：不跳外部浏览器，不会被系统浏览器/拦截页挡住；
                         // 平台没有内置浏览器（桌面、网页）就回落到系统浏览器。
@@ -992,7 +1016,12 @@ fun AirportDetailScreen(
                                     style = MaterialTheme.typography.labelSmall,
                                     color = scheme.onSurfaceVariant,
                                 )
-                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                val vpnKnown = platform.supportsVpnDetection()
+                                val vpnActive = vpnKnown && platform.isVpnActive()
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
                                     StarRow(
                                         myStars = loaded.myStars,
                                         enabled = canAct && !busy,
@@ -1006,6 +1035,37 @@ fun AirportDetailScreen(
                                             color = scheme.onSurfaceVariant,
                                         )
                                     }
+                                    Spacer(modifier = Modifier.weight(1f))
+                                    if (siteUrl.isNotBlank()) {
+                                        val failed = probeResult?.let { result ->
+                                            result.reason != SiteProbeReason.OK &&
+                                                result.reason != SiteProbeReason.UNSUPPORTED &&
+                                                result.reason != SiteProbeReason.INVALID_URL
+                                        } == true
+                                        SiteProbeChip(
+                                            label = probeChipLabel(probeResult, probing, vpnKnown, vpnActive),
+                                            success = probeResult?.reachable == true,
+                                            failure = failed,
+                                            enabled = !probing,
+                                            onClick = runProbe,
+                                        )
+                                    }
+                                }
+                                val failedProbe = probeResult?.takeIf { result ->
+                                    !result.reachable &&
+                                        result.reason != SiteProbeReason.UNSUPPORTED &&
+                                        result.reason != SiteProbeReason.INVALID_URL
+                                }
+                                if (failedProbe != null) {
+                                    Text(
+                                        text = probeFailureText(failedProbe, vpnKnown, vpnActive),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (failedProbe.reason == SiteProbeReason.HTTP_ERROR) {
+                                            scheme.onSurfaceVariant
+                                        } else {
+                                            scheme.error
+                                        },
+                                    )
                                 }
                                 Row(
                                     modifier = Modifier
@@ -1240,4 +1300,71 @@ internal fun airportTagsOf(entry: CatalogAirport): List<String> = buildList {
         "once" -> add(stringResource(Res.string.ad_tag_metered))
         "quarter", "half" -> add(stringResource(Res.string.ad_tag_long))
     }
+}
+
+/** 评分行右侧的实测延迟胶囊：点了就发起一次真实连接，显示 ms / 直连不通 / 站点错误。 */
+@Composable
+private fun SiteProbeChip(
+    label: String,
+    success: Boolean,
+    failure: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val background = when {
+        failure -> scheme.error.copy(alpha = 0.12f)
+        success -> scheme.primary.copy(alpha = 0.12f)
+        else -> FlSurfaceLevel.Page.raised.colorOf(scheme)
+    }
+    val foreground = when {
+        failure -> scheme.error
+        success -> scheme.primary
+        else -> scheme.onSurfaceVariant
+    }
+    Text(
+        text = label,
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.SemiBold,
+        color = foreground,
+        modifier = Modifier
+            .clip(RoundedCornerShape(percent = 50))
+            .background(background)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+    )
+}
+
+private fun probeChipLabel(
+    result: SiteProbeResult?,
+    probing: Boolean,
+    vpnKnown: Boolean,
+    vpnActive: Boolean,
+): String = when {
+    probing -> "测速中…"
+    result == null -> "测速"
+    result.reason == SiteProbeReason.UNSUPPORTED -> "测速不可用"
+    result.reachable -> "${result.latencyMs} ms"
+    result.reason == SiteProbeReason.HTTP_ERROR -> "HTTP ${result.httpStatus}"
+    result.reason == SiteProbeReason.INVALID_URL -> "无网址"
+    !vpnKnown -> "不通"
+    !vpnActive -> "直连不通 · 需VPN"
+    else -> "不通"
+}
+
+private fun probeFailureText(
+    result: SiteProbeResult,
+    vpnKnown: Boolean,
+    vpnActive: Boolean,
+): String = when {
+    result.reason == SiteProbeReason.HTTP_ERROR ->
+        "站点有响应，但返回 HTTP ${result.httpStatus}：多半是对方站点或拦截的问题"
+    result.reason == SiteProbeReason.TLS -> if (!vpnActive) {
+        "直连 HTTPS 连接失败：该机场可能需要通过 VPN 打开，请先开启 VPN 再试"
+    } else {
+        "已连接 VPN 仍 HTTPS 握手失败：可能是站点证书或配置问题"
+    }
+    !vpnKnown -> "测速失败：站点打不开，请检查本机网络，或开启 VPN 后再试"
+    !vpnActive -> "直连不通：该机场需要通过 VPN 打开（请先开启 VPN 再试）"
+    else -> "已连接 VPN 仍打不开：可能是机场掉线、当前节点不通或站点拦截"
 }
