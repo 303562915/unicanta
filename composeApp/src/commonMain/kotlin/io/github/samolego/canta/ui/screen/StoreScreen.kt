@@ -41,6 +41,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.draw.clip
@@ -207,6 +208,7 @@ private fun storeCacheKey(who: String): String = "screen:store:$who"
  *   null 时页面只说明、不装作有数据。
  * @param author 署名，[authorId] 为空时当身份用。
  */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun StoreScreen(
     platform: CantaPlatform,
