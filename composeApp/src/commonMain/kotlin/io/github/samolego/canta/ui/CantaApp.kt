@@ -591,6 +591,8 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
             // 恢复码的那份公共目录副本：读它只为了显示「已设置 / 未设置」，写它是给用户留一份抄得回来的。
             { deps.platform.recoveryCode() },
             { code -> deps.platform.saveRecoveryCode(code) },
+            // 更新通道的公共目录副本：清数据后用它把用户之前选的通道读回来。
+            { channel -> deps.platform.saveUpdateChannel(channel) },
             {
                 platform.showMessage(getString(Res.string.bloat_list_refresh_checking))
                 val updated = appListViewModel.refreshBloatNow()

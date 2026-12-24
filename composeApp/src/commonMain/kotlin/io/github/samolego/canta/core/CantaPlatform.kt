@@ -371,6 +371,17 @@ interface CantaPlatform {
     fun saveRecoveryCode(code: String) {}
 
     /**
+     * 用户在关于页选过的更新通道，存在应用私有数据之外的一份副本
+     * （Android 上是 `Download/Canta/canta-update-channel.txt`）。清应用数据之后
+     * 还读得到，于是清数据不会把人从开发版 / 稳定版切到另一条通道。
+     * 返回 `"dev"` 或 `"stable"`，没选过或读不到时返回空串。
+     */
+    fun savedUpdateChannel(): String = ""
+
+    /** 把用户选的更新通道写到应用私有数据之外；写不进去的平台保持空实现。 */
+    fun saveUpdateChannel(channel: String) {}
+
+    /**
      * Downloads [url] into a place the privileged helper can read, reporting the bytes that arrived
      * and the size the server announced.
      *

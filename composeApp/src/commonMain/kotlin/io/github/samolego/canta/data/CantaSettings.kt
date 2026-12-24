@@ -171,7 +171,17 @@ private val DEFAULT_SETTINGS = AppSettingsProto(
  * [storage]; platforms only choose where that is. The URL flows already
  * resolve empty values to the defaults.
  */
-class CantaSettings(storage: AppBlobStorage) {
+class CantaSettings(
+    storage: AppBlobStorage,
+    /**
+     * 用户在关于页选过的更新通道，存在应用私有数据之外的那份
+     * （见 `CantaPlatform.savedUpdateChannel`）。清应用数据后本地存储为空，用它读回来。
+     */
+    externalUpdateChannel: String = "",
+) {
+
+    private val forgotUpdateChannel =
+        externalUpdateChannel.trim().takeIf { it == "dev" || it == "stable" }.orEmpty()
 
     private val store = ProtoBlobStore(
         storage,
@@ -180,8 +190,15 @@ class CantaSettings(storage: AppBlobStorage) {
         "CantaSettings",
         migrate = { settings ->
             val verifier = settings.launchPasswordVerifier
-            if (verifier.isBlank()) settings else {
+            val protected = if (verifier.isBlank()) settings else {
                 settings.copy(launchPasswordVerifier = LaunchPassword.protectVerifier(verifier))
+            }
+            // 清应用数据后本地这一格是空的：把用户之前选过的通道读回来；
+            // 本地已经有值（用户上次显式选过）时以本地为准。
+            if (protected.updateChannel.isBlank() && forgotUpdateChannel.isNotEmpty()) {
+                protected.copy(updateChannel = forgotUpdateChannel)
+            } else {
+                protected
             }
         },
     )
@@ -230,14 +247,18 @@ class CantaSettings(storage: AppBlobStorage) {
     /** Whether the safety page shows the picture of this phone; see [AppSettingsProto.showDevicePhoto]. */
     val showDevicePhotoFlow = field { it.showDevicePhoto }
     /**
-     * 「自动下载更新」开关的当前值：默认开。
+     * 「自动下载更新」开关的当前值：稳定版默认开、开发版默认关。
      *
      * 用户拨过开关（[AppSettingsProto.autoInstallUpdatesChosen] = true）就按存的
-     * [AppSettingsProto.autoInstallUpdates] 来；没拨过一律默认开（含开发版通道）。
-     * 老数据里 `true` 只可能是手拨出来的，也当作显式打开。
+     * [AppSettingsProto.autoInstallUpdates] 来；没拨过按更新通道取默认。老数据里 `true`
+     * 只可能是手拨出来的，也当作显式打开。
      */
     val autoInstallUpdatesFlow: Flow<Boolean> = store.state.map { s ->
-        if (s.autoInstallUpdatesChosen) s.autoInstallUpdates else true
+        when {
+            s.autoInstallUpdatesChosen -> s.autoInstallUpdates
+            s.autoInstallUpdates -> true
+            else -> s.updateChannel.ifBlank { "stable" } != "dev"
+        }
     }
     /** Whether a downloaded release is installed at once instead of after a confirmation tap. */
     val confirmBeforeInstallFlow = field { it.confirmBeforeInstall }
@@ -389,10 +410,12 @@ class CantaSettings(storage: AppBlobStorage) {
      */
     val noticeSeenFlow: Flow<Map<Long, String>> = field { decodeNoticeSeen(it.noticeSeen) }
     /**
-     * 新装机默认走开发版（出厂最快通道）；用户在关于页显式选了稳定版仍会存下来并被尊重。
-     * 「自动下载更新」默认开（两条通道一致），见 [autoInstallUpdatesFlow]。
+     * 新装机默认走稳定版；用户在关于页显式选过更新通道会存下来并被尊重
+     * （包括清应用数据之后：选的通道写在应用私有数据之外，构造时用 [savedUpdateChannel]
+     * 补回本地为空的这一格）。
+     * 「自动下载更新」的默认值跟着这条通道走（稳定版开、开发版关），见 [autoInstallUpdatesFlow]。
      */
-    val updateChannelFlow = field { it.updateChannel.ifBlank { "dev" } }
+    val updateChannelFlow = field { it.updateChannel.ifBlank { "stable" } }
     /** 关于页最下面那张「最近更新」是否展开；出厂折叠，见 [AppSettingsProto.updateHistoryExpanded]。 */
     val updateHistoryExpandedFlow: Flow<Boolean> = field { it.updateHistoryExpanded }
     /** 关于页「赞助者（贡献值）」是否展开；出厂折叠，与「最近更新」同一个做法。 */
@@ -723,8 +746,8 @@ class CantaSettings(storage: AppBlobStorage) {
         val dev = channel == "dev"
         it.copy(
             updateChannel = if (dev) "dev" else "stable",
-            // 切换通道就把「自动下载更新」自动拨到默认值：两条通道默认都开。
-            autoInstallUpdates = true,
+            // 切换通道就把「自动下载更新」自动拨到该通道的默认值：稳定版开、开发版关。
+            autoInstallUpdates = !dev,
             autoInstallUpdatesChosen = true,
         )
     }

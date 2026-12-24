@@ -62,6 +62,11 @@ class SettingsViewModel(
     private val readRecoveryCode: () -> String = { "" },
     /** 把恢复码写进那份副本（后端已经存了哈希，这里只是留一份用户抄得回来的）。 */
     private val writeRecoveryCode: (String) -> Unit = {},
+    /**
+     * 把用户选的更新通道写到应用私有数据之外的一份副本里，清应用数据后还能读回来；
+     * 见 `CantaPlatform.savedUpdateChannel`。
+     */
+    private val writeSavedUpdateChannel: (String) -> Unit = {},
     /** 打开「名单级别更新」后立即检查一次，并把结果提示给用户。 */
     private val onAutoUpdateBloatListEnabled: suspend () -> Unit = {},
 ) : ViewModel() {
@@ -581,7 +586,12 @@ class SettingsViewModel(
     fun clearInstallFailureCount(version: String) = save {
         if (version.isNotBlank()) this.clearInstallFailureCount(version)
     }
-    fun saveUpdateChannel(channel: String) = save { setUpdateChannel(channel) }
+    fun saveUpdateChannel(channel: String) = save {
+        val normalized = if (channel == "dev") "dev" else "stable"
+        setUpdateChannel(normalized)
+        // 写到私有数据之外：清应用数据后还认得出之前选的是哪条通道。
+        runCatching { writeSavedUpdateChannel(normalized) }
+    }
     fun saveThemeAccent(argb: Int) = save { setThemeAccent(argb) }
     fun saveThemeMode(mode: Int) = save { setThemeMode(mode) }
     fun savePureBlackMode(on: Boolean) = save { setPureBlackMode(on) }

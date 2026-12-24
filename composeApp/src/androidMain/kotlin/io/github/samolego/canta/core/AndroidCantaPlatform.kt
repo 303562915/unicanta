@@ -1458,6 +1458,9 @@ class AndroidCantaPlatform(
     /** 恢复码在公共目录里的文件名（明文副本，见 [recoveryCode]）。 */
     private val RECOVERY_CODE_FILE = "canta-recovery.txt"
 
+    /** 更新通道在公共目录里的文件名（见 [savedUpdateChannel] / [saveUpdateChannel]）。 */
+    private val UPDATE_CHANNEL_FILE = "canta-update-channel.txt"
+
     override fun deviceKey(): String = cachedDeviceKey ?: computeDeviceKey().also { cachedDeviceKey = it }
 
     /** 算一次就够：这台机器的键在一次进程里不会变，而 [deviceAnchor] 要碰存储。 */
@@ -1633,6 +1636,62 @@ class AndroidCantaPlatform(
                 resolver.insert(collection, values) ?: return
             }
             resolver.openOutputStream(uri, "wt")?.use { it.write(code.toByteArray()) }
+        }
+    }
+
+    /**
+     * 更新通道在公共目录里的那份副本（`Download/Canta/canta-update-channel.txt`）。
+     *
+     * 清应用数据只清私有存储，这条记录和文件都在，所以用户之前选的是开发版还是稳定版，
+     * 清数据重开之后还是那一条。只接受 `"dev"` / `"stable"`，别的值当没存过。
+     */
+    override fun savedUpdateChannel(): String {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return ""
+        return runCatching {
+            val resolver = context.contentResolver
+            val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            val folder = "${Environment.DIRECTORY_DOWNLOADS}/Canta/"
+            val uri = resolver.query(
+                collection,
+                arrayOf(MediaStore.MediaColumns._ID),
+                "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND ${MediaStore.MediaColumns.RELATIVE_PATH} = ?" +
+                    " AND ${MediaStore.MediaColumns.OWNER_PACKAGE_NAME} = ?",
+                arrayOf(UPDATE_CHANNEL_FILE, folder, context.packageName),
+                null,
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) ContentUris.withAppendedId(collection, cursor.getLong(0)) else null
+            } ?: return ""
+            val value = resolver.openInputStream(uri)?.use { it.readBytes().decodeToString().trim() }.orEmpty()
+            if (value == "dev" || value == "stable") value else ""
+        }.getOrDefault("")
+    }
+
+    override fun saveUpdateChannel(channel: String) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        val value = if (channel == "dev") "dev" else "stable"
+        runCatching {
+            val resolver = context.contentResolver
+            val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            val folder = "${Environment.DIRECTORY_DOWNLOADS}/Canta/"
+            val existing = resolver.query(
+                collection,
+                arrayOf(MediaStore.MediaColumns._ID),
+                "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND ${MediaStore.MediaColumns.RELATIVE_PATH} = ?" +
+                    " AND ${MediaStore.MediaColumns.OWNER_PACKAGE_NAME} = ?",
+                arrayOf(UPDATE_CHANNEL_FILE, folder, context.packageName),
+                null,
+            )?.use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else null }
+            val uri = if (existing != null) {
+                ContentUris.withAppendedId(collection, existing)
+            } else {
+                val values = ContentValues().apply {
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, UPDATE_CHANNEL_FILE)
+                    put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, folder)
+                }
+                resolver.insert(collection, values) ?: return
+            }
+            resolver.openOutputStream(uri, "wt")?.use { it.write(value.toByteArray()) }
         }
     }
 

@@ -219,7 +219,7 @@ fun cantaAppDependencies(
     platformName: String,
     handler: (CantaSettings) -> CantaHandler,
 ): CantaAppDependencies {
-    val settings = CantaSettings(storage(StoredData.SETTINGS))
+    val settings = CantaSettings(storage(StoredData.SETTINGS), platform.savedUpdateChannel())
     val client = HttpClient()
     val cantaHandler = handler(settings)
     // 消息页的会话列表落盘：冷启动那一屏要能先画出来，而不是转几秒等网络。
