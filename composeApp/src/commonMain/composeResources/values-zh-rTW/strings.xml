@@ -157,11 +157,11 @@
     <string name="close">關閉</string>
     <string name="canta_description">Canta 是一個用於卸載應用的開源應用，它可憑藉 Shizuku 刪除系統和用戶應用程序。讓您無需電腦，隨心所欲地爲設備減負。\n\n特別感謝 %1$s。\n沒有他們的協助，Canta 就不會是現在這樣。</string>
     <string name="search_apps">搜尋應用</string>
-    <string name="auto_update_bloat_list">自動更新應用程式清單</string>
-    <string name="auto_update_bloat_list_description">開啟開關會立即檢查一次；每週檢查名單與分級修正，平時使用本機那份，不等網路。</string>
-    <string name="bloat_list_refresh_checking">正在檢查名單更新…</string>
-    <string name="bloat_list_refresh_updated">名單已更新，最新分級與說明已套用</string>
-    <string name="bloat_list_refresh_up_to_date">名單已是最新，目前內容無需更新</string>
+    <string name="auto_update_bloat_list">更新總庫</string>
+    <string name="auto_update_bloat_list_description">開啟開關會立即檢查一次總庫（名單與分級修正）；之後每週檢查一次，平時使用本機那份，不等網路。</string>
+    <string name="bloat_list_refresh_checking">正在檢查總庫更新…</string>
+    <string name="bloat_list_refresh_updated">總庫已更新，最新分級與說明已套用</string>
+    <string name="bloat_list_refresh_up_to_date">總庫已是最新，目前內容無需更新</string>
     <string name="settings">設定</string>
     <string name="confirm_uninstall">確認解除安裝</string>
     <string name="app_version">應用程式版本: %1$s</string>
