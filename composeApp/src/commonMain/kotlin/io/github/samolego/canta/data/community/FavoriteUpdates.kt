@@ -299,6 +299,9 @@ private fun favoriteFingerprint(vararg parts: String): Int {
 /** 收藏更新检查的最小间隔：一次要读方案/帖子整表快照与分享集榜，不宜跟着三分钟一拍就查。 */
 internal const val FAVORITE_UPDATE_CHECK_INTERVAL_MS = 10 * 60_000L
 
+/** “我的”页入口的应用评论检查节流；进收藏详情返回后无需等满十分钟才亮红点。 */
+internal const val FAVORITE_APP_MINE_CHECK_INTERVAL_MS = 30_000L
+
 /** 一趟后台检查最多查几个收藏应用的评论数：每个应用一条请求，不为了红点把几十条全打一遍。 */
 private const val APP_UPDATE_CHECK_LIMIT = 20
 
