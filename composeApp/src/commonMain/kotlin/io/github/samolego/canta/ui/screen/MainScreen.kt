@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
@@ -18,7 +17,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.InstallMobile
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -29,13 +27,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
@@ -48,18 +44,7 @@ import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.data.history.OperationKind
 import io.github.samolego.canta.data.history.OperationLogStore
-import io.github.samolego.canta.data.history.RestoreMode
 import io.github.samolego.canta.generated.resources.Res
-import io.github.samolego.canta.generated.resources.main_guide_done
-import io.github.samolego.canta.generated.resources.main_guide_list_body
-import io.github.samolego.canta.generated.resources.main_guide_list_title
-import io.github.samolego.canta.generated.resources.main_guide_next
-import io.github.samolego.canta.generated.resources.main_guide_search_body
-import io.github.samolego.canta.generated.resources.main_guide_search_title
-import io.github.samolego.canta.generated.resources.main_guide_skip
-import io.github.samolego.canta.generated.resources.main_guide_step
-import io.github.samolego.canta.generated.resources.main_guide_tabs_body
-import io.github.samolego.canta.generated.resources.main_guide_tabs_title
 import io.github.samolego.canta.generated.resources.records_action_disable
 import io.github.samolego.canta.generated.resources.records_action_enable
 import io.github.samolego.canta.generated.resources.reinstall
@@ -71,7 +56,7 @@ import io.github.samolego.canta.ui.component.AppListPermissionBanner
 import io.github.samolego.canta.ui.permission.needsRequest
 import io.github.samolego.canta.ui.permission.rememberAppListAccess
 import io.github.samolego.canta.ui.component.CantaTopBar
-import io.github.samolego.canta.ui.component.CoachMarkOverlay
+import io.github.samolego.canta.ui.component.MainGuideAnchors
 import io.github.samolego.canta.ui.component.dismissInputOnTap
 import io.github.samolego.canta.ui.fl.FlSegment
 import io.github.samolego.canta.ui.fl.FlSegmentedControl
@@ -93,7 +78,6 @@ import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 import io.github.samolego.canta.ui.viewmodel.MainDialog
 import io.github.samolego.canta.ui.viewmodel.MainViewModel
 import io.github.samolego.canta.ui.viewmodel.SettingsViewModel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
@@ -130,6 +114,8 @@ fun MainScreen(
     author: String = "",
     /** 身份号：上报的票记在它名下。 */
     authorId: String = "",
+    /** 首次聚光引导的锚点：由应用根布局持有，列表只负责把各区域位置写进去。 */
+    guideAnchors: MainGuideAnchors? = null,
 ) {
     val txtRestoredBatch = stringResource(Res.string.ms_restored_batch)
     val txtRecordsCleared = stringResource(Res.string.ms_records_cleared)
@@ -160,22 +146,6 @@ fun MainScreen(
     // 「已停用」那一页第一次切进去的说明弹窗：看过一次就不再弹。
     val disabledTabNoticeSeen by settingsViewModel.disabledTabNoticeSeen.collectAsStateWithLifecycle()
     var showDisabledTabNotice by rememberSaveable { mutableStateOf(false) }
-
-    // First-run spotlight tour: dims the whole screen, keeps one area bright and shows a card
-    // next to it. Finishing or skipping writes the flag so it never comes back.
-    val mainGuideSeen by settingsViewModel.mainGuideSeen.collectAsStateWithLifecycle()
-    var guideStep by rememberSaveable { mutableIntStateOf(0) }
-    var guideActive by rememberSaveable { mutableStateOf(false) }
-    var topBarBounds by remember { mutableStateOf<Rect?>(null) }
-    var tabsBounds by remember { mutableStateOf<Rect?>(null) }
-    var listBounds by remember { mutableStateOf<Rect?>(null) }
-    LaunchedEffect(mainGuideSeen) {
-        if (!mainGuideSeen) {
-            // Wait one beat so the first layout has reported the anchors before the overlay opens.
-            delay(700)
-            guideActive = true
-        }
-    }
 
     // Pager state is hoisted to CantaNavigation so a page opened elsewhere knows the tab.
     val currentTab = AppsTab.entries[pagerState.currentPage]
@@ -209,10 +179,9 @@ fun MainScreen(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {
-            Box(Modifier.onGloballyPositioned { topBarBounds = it.boundsInRoot() }) {
+            Box(Modifier.onGloballyPositioned { guideAnchors?.topBar = it.boundsInRoot() }) {
             CantaTopBar(
                 openBadgesInfoDialog = mainViewModel::showBadgesExplanation,
                 navigateToPage = navigateToPage,
@@ -250,7 +219,7 @@ fun MainScreen(
                 .dismissInputOnTap(),
         ) {
             Box(
-                modifier = Modifier.fillMaxWidth().onGloballyPositioned { tabsBounds = it.boundsInRoot() },
+                modifier = Modifier.fillMaxWidth().onGloballyPositioned { guideAnchors?.tabs = it.boundsInRoot() },
             ) {
                 AppsTabs(
                     pagerState = pagerState,
@@ -346,7 +315,7 @@ fun MainScreen(
                     )
                 } else {
                     Box(
-                        modifier = Modifier.fillMaxSize().onGloballyPositioned { listBounds = it.boundsInRoot() },
+                        modifier = Modifier.fillMaxSize().onGloballyPositioned { guideAnchors?.list = it.boundsInRoot() },
                     ) {
                     PullToRefreshBox(
                         isRefreshing = appListViewModel.isLoading,
@@ -377,50 +346,6 @@ fun MainScreen(
                 }
             }
         }
-    }
-
-    if (guideActive && !mainGuideSeen) {
-        val stepAnchor = when (guideStep) {
-            0 -> listBounds
-            1 -> topBarBounds
-            else -> tabsBounds
-        }
-        val stepTitle = stringResource(
-            when (guideStep) {
-                0 -> Res.string.main_guide_list_title
-                1 -> Res.string.main_guide_search_title
-                else -> Res.string.main_guide_tabs_title
-            },
-        )
-        val stepBody = stringResource(
-            when (guideStep) {
-                0 -> Res.string.main_guide_list_body
-                1 -> Res.string.main_guide_search_body
-                else -> Res.string.main_guide_tabs_body
-            },
-        )
-        val lastStep = guideStep >= 2
-        CoachMarkOverlay(
-            anchor = stepAnchor,
-            title = stepTitle,
-            body = stepBody,
-            stepLabel = stringResource(Res.string.main_guide_step, guideStep + 1, 3),
-            nextLabel = stringResource(if (lastStep) Res.string.main_guide_done else Res.string.main_guide_next),
-            skipLabel = stringResource(Res.string.main_guide_skip),
-            onNext = {
-                if (lastStep) {
-                    guideActive = false
-                    settingsViewModel.saveMainGuideSeen(true)
-                } else {
-                    guideStep += 1
-                }
-            },
-            onSkip = {
-                guideActive = false
-                settingsViewModel.saveMainGuideSeen(true)
-            },
-        )
-    }
     }
 
     // On ROMs that expose com.android.permission.GET_INSTALLED_APPS this pops the system dialog,

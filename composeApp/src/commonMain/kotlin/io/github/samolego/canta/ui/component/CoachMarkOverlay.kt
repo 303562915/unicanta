@@ -44,6 +44,16 @@ import io.github.samolego.canta.ui.fl.FlText
 import kotlin.math.roundToInt
 
 /**
+ * Anchors for the first-run tour, filled by the screen that owns each area. The overlay itself
+ * lives at the app root so it can dim everything, including the bottom bar.
+ */
+class MainGuideAnchors {
+    var topBar by mutableStateOf<Rect?>(null)
+    var tabs by mutableStateOf<Rect?>(null)
+    var list by mutableStateOf<Rect?>(null)
+}
+
+/**
  * Coach-mark overlay: dims the whole screen, cuts a spotlight around [anchor] (root coordinates)
  * and shows one tooltip card next to it. Taps on the dimmed area are swallowed; the tooltip's own
  * buttons stay clickable.

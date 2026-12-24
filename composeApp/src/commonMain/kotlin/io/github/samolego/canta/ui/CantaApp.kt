@@ -43,6 +43,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import io.github.samolego.canta.data.app.BackupApp
@@ -60,6 +61,16 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import io.github.samolego.canta.generated.resources.main_guide_done
+import io.github.samolego.canta.generated.resources.main_guide_list_body
+import io.github.samolego.canta.generated.resources.main_guide_list_title
+import io.github.samolego.canta.generated.resources.main_guide_next
+import io.github.samolego.canta.generated.resources.main_guide_search_body
+import io.github.samolego.canta.generated.resources.main_guide_search_title
+import io.github.samolego.canta.generated.resources.main_guide_skip
+import io.github.samolego.canta.generated.resources.main_guide_step
+import io.github.samolego.canta.generated.resources.main_guide_tabs_body
+import io.github.samolego.canta.generated.resources.main_guide_tabs_title
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -136,8 +147,10 @@ import io.github.samolego.canta.ui.dialog.PrivilegeChooserDialog
 import io.github.samolego.canta.ui.dialog.restoreExportMessage
 import io.github.samolego.canta.ui.component.BottomBarItem
 import io.github.samolego.canta.ui.component.AppBarSlotOrder
+import io.github.samolego.canta.ui.component.CoachMarkOverlay
 import io.github.samolego.canta.ui.component.CollapsingBottomBar
 import io.github.samolego.canta.ui.component.FloatingPillBar
+import io.github.samolego.canta.ui.component.MainGuideAnchors
 import io.github.samolego.canta.ui.component.GlassMenuHost
 import io.github.samolego.canta.ui.component.GlassMenuHostState
 import io.github.samolego.canta.ui.component.LocalGlassMenuHost
@@ -1138,6 +1151,21 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     // A page arrives at its top, so the bar is always there until something is scrolled.
     LaunchedEffect(currentRoute) { dock.show() }
 
+    // First-run spotlight tour: lives at the app root so the dim layer also covers the bottom bar.
+    val mainGuideSeen by settingsViewModel.mainGuideSeen.collectAsStateWithLifecycle()
+    val guideAnchors = remember { MainGuideAnchors() }
+    var guideStep by rememberSaveable { mutableIntStateOf(0) }
+    var guideActive by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(mainGuideSeen, currentRoute) {
+        if (!mainGuideSeen && currentRoute == Screen.Main.route) {
+            // Wait one beat so the first layout has reported the anchors before the overlay opens.
+            delay(700)
+            guideActive = true
+        } else if (currentRoute != Screen.Main.route) {
+            guideActive = false
+        }
+    }
+
     // ── 底栏那几页的左右滑动切换 ─────────────────────────────────────────────
     // 顺序照底栏真实的样子排：设置里调过顺序、工具/帖子两格有没有点亮都算进来，跟 [bottomBarItems]
     // 用的是同一份 [AppBarSlotOrder.litFirst]。滑动只认这一份顺序，不另立一套说法。
@@ -1711,6 +1739,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     repository = communityRepository,
                     author = listAuthor,
                     authorId = listIdentity,
+                    guideAnchors = guideAnchors,
                 )
             }
             backPreviewComposable(route = Screen.Rules.route) {
@@ -3823,6 +3852,49 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
             hostState = snackbarHostState,
             modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 88.dp),
         )
+
+        if (guideActive && !mainGuideSeen && currentRoute == Screen.Main.route) {
+            val stepAnchor = when (guideStep) {
+                0 -> guideAnchors.list
+                1 -> guideAnchors.topBar
+                else -> guideAnchors.tabs
+            }
+            val stepTitle = stringResource(
+                when (guideStep) {
+                    0 -> Res.string.main_guide_list_title
+                    1 -> Res.string.main_guide_search_title
+                    else -> Res.string.main_guide_tabs_title
+                },
+            )
+            val stepBody = stringResource(
+                when (guideStep) {
+                    0 -> Res.string.main_guide_list_body
+                    1 -> Res.string.main_guide_search_body
+                    else -> Res.string.main_guide_tabs_body
+                },
+            )
+            val lastStep = guideStep >= 2
+            CoachMarkOverlay(
+                anchor = stepAnchor,
+                title = stepTitle,
+                body = stepBody,
+                stepLabel = stringResource(Res.string.main_guide_step, guideStep + 1, 3),
+                nextLabel = stringResource(if (lastStep) Res.string.main_guide_done else Res.string.main_guide_next),
+                skipLabel = stringResource(Res.string.main_guide_skip),
+                onNext = {
+                    if (lastStep) {
+                        guideActive = false
+                        settingsViewModel.saveMainGuideSeen(true)
+                    } else {
+                        guideStep += 1
+                    }
+                },
+                onSkip = {
+                    guideActive = false
+                    settingsViewModel.saveMainGuideSeen(true)
+                },
+            )
+        }
     }
 }
 
