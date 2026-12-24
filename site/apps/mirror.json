@@ -420,6 +420,17 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/jay3-yy__BiliPai/latest.apk"
     },
     {
+      "asset": "app-release-sign.apk",
+      "name": "ShizuCoreFetch",
+      "package": "xyz.siwane.shizucorefetch",
+      "repo": "elhizazi1/ShizuCoreFetch",
+      "sha256": "9a5782feee19fdad5999b9babdfbf7019354b4261dafefb6ac4360c7a7a72140",
+      "size": 5578892,
+      "source": "https://github.com/elhizazi1/ShizuCoreFetch/releases/download/v2.5.2/app-release-sign.apk",
+      "tag": "v2.5.2",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/elhizazi1__ShizuCoreFetch/latest.apk"
+    },
+    {
       "asset": "Komi-Store-1.9.4.apk",
       "name": "Komi Store",
       "package": "zed.rainxch.githubstore",
@@ -505,5 +516,5 @@
       "repo": "PeterCxy/Shelter"
     }
   ],
-  "updated_at": "2026-12-23T23:00:34Z"
+  "updated_at": "2026-12-24T06:06:15Z"
 }
