@@ -4279,8 +4279,17 @@ private fun AppDetailRoute(
     var appToken by remember { mutableStateOf("") }
     // 本机扫不到这个包时的那条总库条目：方案里带着别的机型才有的包时，点进来仍然要有说明
     // （`com.qti.qcc` 这类高通组件在小米机上就是扫不到的）。
-    val appFallback by produceState<BloatData?>(initialValue = null, packageName) {
+    val detailApp = appListViewModel.apps.firstOrNull { it.packageName == packageName }
+    val appFallback by produceState<BloatData?>(initialValue = null, packageName, detailApp?.bloatData) {
+        val local = runCatching { deps.bloatRepository.local()[packageName] }.getOrNull()
+        if (local != null) {
+            value = local
+            return@produceState
+        }
+        // 本地总库里没有：可能是刚通过上报、还没轮到每周一次核对的新增包；当天补拉一次修正表再读。
+        runCatching { deps.bloatRepository.refreshCorrectionsToday() }
         value = runCatching { deps.bloatRepository.local()[packageName] }.getOrNull()
+            ?: detailApp?.bloatData
     }
     LaunchedEffect(Unit) {
         appProfile = handler.deviceProfile()
@@ -4291,7 +4300,7 @@ private fun AppDetailRoute(
     }
     AppDetailScreen(
         packageName = packageName,
-        app = appListViewModel.apps.firstOrNull { it.packageName == packageName },
+        app = detailApp,
         profile = appProfile,
         notes = deps.notes,
         author = appAuthor,

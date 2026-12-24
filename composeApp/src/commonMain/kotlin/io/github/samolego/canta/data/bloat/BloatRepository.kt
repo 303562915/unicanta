@@ -247,6 +247,21 @@ class BloatRepository(
         return syncRemoteCorrections()
     }
 
+    /**
+     * 详情页发现包不在总库时的一次补拉：当天还没核对过修正表就立刻核对一次
+     * （不受 [CORRECTIONS_INTERVAL_DAYS] 的七天限制）。
+     *
+     * 为什么需要：用户上报并通过的新增包只进 `site/bloat/level_fixes.json`，正常核对按周走；
+     * 刚到期的包要等手机下一次每周核对才“长”出来，这之前详情页仍显示「不在总库」，让人以为
+     * 上报没生效。打开这种包的详情页时按天补一次；成功（含拉到了但没变）会把
+     * `correctionsFetchedDay` 记成今天，同一天不会再发。
+     */
+    suspend fun refreshCorrectionsToday(): Boolean {
+        if (!settings.autoUpdateBloatListFlow.first()) return false
+        if (settings.correctionsFetchedDayFlow.first() == todayKey()) return false
+        return syncRemoteCorrections()
+    }
+
     /** The shipped list, parsed once; empty when this build has none. */
     private var resolvedBundled: Map<String, BloatData>? = null
 

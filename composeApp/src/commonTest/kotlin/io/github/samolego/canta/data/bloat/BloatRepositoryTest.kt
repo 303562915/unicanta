@@ -406,6 +406,35 @@ class BloatRepositoryTest {
         assertEquals(1, refetches)
     }
 
+    /** 详情页发现缺条目时按天补拉一次：七天窗口没到也照发，当天已核对过则不重复发。 */
+    @Test
+    fun correctionsCanBeRefetchedOnDemandOncePerDay() = runTest {
+        val server = Server(sha = "same", list = listJson, fixes = remoteFixes)
+        val settings = settings("same")
+        var fetches = 0
+        val repository = BloatRepository(
+            server.client,
+            MemoryStorage(stampedCache(cachedJson)),
+            settings,
+            overrides = { correctionsBundled() },
+            correctionsUrl = { fetches++; fixesUrl },
+            correctionsCommitsUrl = null,
+            correctionsCache = MemoryStorage(),
+        )
+
+        // 昨天核对过：七天窗口还没到，按周核对不发请求，按天补拉要发一次。
+        settings.setCorrectionsFetchedDay(dayOffset(1))
+        assertEquals(false, repository.refreshCorrections())
+        assertEquals(0, fetches)
+        assertTrue(repository.refreshCorrectionsToday())
+        assertEquals(1, fetches)
+        assertEquals(today(), settings.correctionsFetchedDayFlow.first())
+
+        // 当天已经核对过：补拉不再联网。
+        assertEquals(false, repository.refreshCorrectionsToday())
+        assertEquals(1, fetches)
+    }
+
     /** The day key the repository writes: the phone's own date, `YYYY-MM-DD`. */
     @OptIn(ExperimentalTime::class)
     private fun today(): String =
