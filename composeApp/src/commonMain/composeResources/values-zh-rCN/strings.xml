@@ -1490,6 +1490,13 @@
     <string name="plan_confirm_title">使用前确认</string>
     <string name="plan_confirm_big_title">大批量方案，请先确认</string>
     <string name="plan_no_device">未标注机型与系统版本</string>
+    <string name="plan_guide_title">新手指引 · 给本机挑方案</string>
+    <string name="plan_guide_close">关闭新手指引</string>
+    <string name="plan_guide_compare">这个方案是「%1$s」上的；你的手机是「%2$s」。</string>
+    <string name="plan_guide_step1">回到「方案」页</string>
+    <string name="plan_guide_step2">点顶部的机型胶囊，选「本机」</string>
+    <string name="plan_guide_step3">再选你的系统版本，只看适合本机的方案</string>
+    <string name="plan_guide_open">去看本机方案</string>
     <string name="plan_not_read">未读取到</string>
     <string name="plan_from">方案来自：%1$s</string>
     <string name="plan_device_is">本机：%1$s</string>

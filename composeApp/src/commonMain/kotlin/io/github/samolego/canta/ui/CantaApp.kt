@@ -140,6 +140,8 @@ import io.github.samolego.canta.ui.component.GlassMenuHost
 import io.github.samolego.canta.ui.component.GlassMenuHostState
 import io.github.samolego.canta.ui.component.LocalGlassMenuHost
 import io.github.samolego.canta.ui.component.PasswordDialog
+import io.github.samolego.canta.ui.component.PlanScope
+import io.github.samolego.canta.ui.component.toStoredValue
 import io.github.samolego.canta.ui.component.ScrollToTop
 import io.github.samolego.canta.ui.component.ThemeToastHost
 import io.github.samolego.canta.ui.component.dockScroll
@@ -4183,9 +4185,19 @@ private fun PlanDetailRoute(
                 .toMap()
         }.getOrDefault(emptyMap())
     }
+    val routeScope = rememberCoroutineScope()
     PlanDetailScreen(
         planId = planId,
         libraryNames = libraryNames,
+        onOpenOwnPlans = {
+            // 新手指引的「去看本机方案」：范围切到本机，再回到「方案」页；不在返回栈里就新开一个。
+            routeScope.launch {
+                deps.settings.setPlanScope(PlanScope.ThisPhone.toStoredValue())
+                if (!navController.popBackStack(Screen.Rules.route, inclusive = false)) {
+                    navController.navigate(Screen.Rules.route) { launchSingleTop = true }
+                }
+            }
+        },
         repository = communityRepository,
         profile = planProfile,
         onNavigateBack = { navController.navigateUp() },

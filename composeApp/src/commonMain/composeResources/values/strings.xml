@@ -1555,6 +1555,13 @@
     <string name="plan_confirm_title">Before you use it</string>
     <string name="plan_confirm_big_title">Large plan — double-check first</string>
     <string name="plan_no_device">Device and OS version not recorded</string>
+    <string name="plan_guide_title">New here? Pick a plan for your phone</string>
+    <string name="plan_guide_close">Close guide</string>
+    <string name="plan_guide_compare">This plan was made for %1$s. Your phone is %2$s.</string>
+    <string name="plan_guide_step1">Go back to the Plans tab</string>
+    <string name="plan_guide_step2">Tap the model capsule at the top and choose This phone</string>
+    <string name="plan_guide_step3">Pick your system version to see only plans for your phone</string>
+    <string name="plan_guide_open">Show plans for my phone</string>
     <string name="plan_not_read">Not detected</string>
     <string name="plan_from">Plan from: %1$s</string>
     <string name="plan_device_is">This device: %1$s</string>

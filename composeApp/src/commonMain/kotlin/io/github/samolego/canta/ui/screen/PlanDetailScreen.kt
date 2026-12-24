@@ -1,8 +1,12 @@
 package io.github.samolego.canta.ui.screen
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.text.BasicTextField
@@ -34,6 +38,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlaylistAddCheck
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
@@ -158,6 +163,13 @@ import io.github.samolego.canta.generated.resources.plan_match
 import io.github.samolego.canta.generated.resources.plan_mine_chip
 import io.github.samolego.canta.generated.resources.plan_mismatch
 import io.github.samolego.canta.generated.resources.plan_no_device
+import io.github.samolego.canta.generated.resources.plan_guide_close
+import io.github.samolego.canta.generated.resources.plan_guide_compare
+import io.github.samolego.canta.generated.resources.plan_guide_open
+import io.github.samolego.canta.generated.resources.plan_guide_step1
+import io.github.samolego.canta.generated.resources.plan_guide_step2
+import io.github.samolego.canta.generated.resources.plan_guide_step3
+import io.github.samolego.canta.generated.resources.plan_guide_title
 import io.github.samolego.canta.generated.resources.plan_no_device_upload
 import io.github.samolego.canta.generated.resources.plan_no_profile
 import io.github.samolego.canta.generated.resources.plan_not_read
@@ -222,6 +234,7 @@ import io.github.samolego.canta.util.SafetyStatus
 import io.github.samolego.canta.util.SafetyVerdict
 import io.github.samolego.canta.util.romLabelOf
 import io.github.samolego.canta.util.rememberLikeSound
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.getString
@@ -354,6 +367,8 @@ fun PlanDetailScreen(
     setupGate: IdentitySetup = IdentitySetup.UNSET,
     /** 总库里带名字的条目（包名 → 名字）：本机没装的包拿它当显示名，不再只摆一串包名。 */
     libraryNames: Map<String, String> = emptyMap(),
+    /** 新手指引里的「去看本机方案」：切到本机范围并回到「方案」页；null 时只显示步骤、不带按钮。 */
+    onOpenOwnPlans: (() -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
 
@@ -868,6 +883,7 @@ fun PlanDetailScreen(
                     ranking = ranking,
                     apps = apps,
                     libraryNames = libraryNames,
+                    onOpenOwnPlans = onOpenOwnPlans,
                     rules = rules,
                     profile = profile,
                     coverage = coverage,
@@ -1188,6 +1204,115 @@ private fun PlanUseDialog(
     }
 }
 
+/**
+ * 新手指引：这张方案不是给这台手机（或不是这个系统版本）的。
+ *
+ * 只在「方案机型/系统」与本机对不上时自动出现：先淡入展开，再把三条步骤依次亮出来，
+ * 教读者怎么到「方案」页把机型胶囊切到「本机」、挑自己的系统版本。
+ * 「去看本机方案」由上层切好范围并回到「方案」页；没接就只给步骤。
+ */
+@Composable
+private fun OwnDeviceGuide(
+    plan: CommunityPlan,
+    profile: DeviceProfile,
+    onOpenOwnPlans: (() -> Unit)?,
+    onDismiss: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { shown = true }
+    // 三条步骤依次亮出来：新手指引的「动画」就是让眼睛跟着走一遍。
+    var revealed by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        for (i in 1..3) {
+            delay(600L)
+            revealed = i
+        }
+    }
+    AnimatedVisibility(visible = shown, enter = fadeIn() + expandVertically()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 6.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(colors.primaryContainer)
+                .padding(14.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(Res.string.plan_guide_title),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.onPrimaryContainer,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = onDismiss, modifier = Modifier.size(24.dp)) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = stringResource(Res.string.plan_guide_close),
+                        tint = colors.onPrimaryContainer,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+            Text(
+                text = stringResource(
+                    Res.string.plan_guide_compare,
+                    plan.deviceLabel.ifBlank { stringResource(Res.string.plan_no_device) },
+                    "${profile.displayModel} · ${profile.systemLabel()}",
+                ),
+                fontSize = 11.sp,
+                lineHeight = 15.sp,
+                color = colors.onPrimaryContainer,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+            val steps = listOf(
+                Res.string.plan_guide_step1,
+                Res.string.plan_guide_step2,
+                Res.string.plan_guide_step3,
+            )
+            steps.forEachIndexed { index, text ->
+                AnimatedVisibility(
+                    visible = revealed > index,
+                    enter = fadeIn() + slideInVertically { it / 3 },
+                ) {
+                    Row(modifier = Modifier.padding(top = 6.dp), verticalAlignment = Alignment.Top) {
+                        Text(
+                            text = "${index + 1}.",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.primary,
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(text),
+                            fontSize = 11.sp,
+                            lineHeight = 15.sp,
+                            color = colors.onPrimaryContainer,
+                        )
+                    }
+                }
+            }
+            if (onOpenOwnPlans != null) {
+                AnimatedVisibility(visible = revealed >= 3, enter = fadeIn()) {
+                    Text(
+                        text = stringResource(Res.string.plan_guide_open),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.onPrimary,
+                        modifier = Modifier
+                            .padding(top = 10.dp)
+                            .clip(RoundedCornerShape(percent = 50))
+                            .background(colors.primary)
+                            .clickable(onClick = onOpenOwnPlans)
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
 /** Header, the plan's packages *in this model's ranking*, and the comment thread. */
 @Composable
 private fun PlanDetailContent(
@@ -1195,6 +1320,7 @@ private fun PlanDetailContent(
     ranking: Map<String, PackageRank>,
     apps: List<AppInfo>,
     libraryNames: Map<String, String> = emptyMap(),
+    onOpenOwnPlans: (() -> Unit)? = null,
     rules: SafetyRules?,
     profile: DeviceProfile?,
     /** True when the plan was proven on another model or build: the page says so, and asks first. */
@@ -1357,6 +1483,9 @@ private fun PlanDetailContent(
         if (searchOpen) listState.animateScrollToItem(PACKAGE_FILTER_INDEX)
     }
 
+    // 新手指引关掉之后这次进入不再弹；换一条方案重新来。
+    var guideDismissed by rememberSaveable(planId) { mutableStateOf(false) }
+
     // 上传者已封：整页内容（方案、包清单、评论、投票）一起收起来，只留这一块说明。
     if (uploaderBanned) {
         BannedNotice(
@@ -1375,8 +1504,7 @@ private fun PlanDetailContent(
         contentPadding = PaddingValues(top = topSpace, bottom = 16.dp),
     ) {
         item {
-            PlanHero(
-                plan = plan,
+            PlanHero(                plan = plan,
                 uploaderName = uploaderName,
                 me = me,
                 liked = liked,
@@ -1403,6 +1531,19 @@ private fun PlanDetailContent(
                 danmakuOn = danmakuOn,
                 danmakuStyle = danmakuStyle,
             )
+        }
+
+        // 新手指引：这个方案不是给本机的机型 / 系统版本的 → 自动滑出一张带步骤动画的卡，
+        // 教读者怎么把「方案」页切到本机、挑自己的系统版本。
+        if (profile != null && !guideDismissed && (foreign || !plan.sameBuild(profile))) {
+            item(key = "own-device-guide") {
+                OwnDeviceGuide(
+                    plan = plan,
+                    profile = profile,
+                    onOpenOwnPlans = onOpenOwnPlans,
+                    onDismiss = { guideDismissed = true },
+                )
+            }
         }
 
         item {
