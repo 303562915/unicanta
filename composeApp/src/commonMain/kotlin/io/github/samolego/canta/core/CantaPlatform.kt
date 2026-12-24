@@ -610,6 +610,15 @@ interface CantaPlatform {
      */
     fun clearChatNotices() = Unit
 
+    /** 启动后台消息提醒前台服务（没有该能力的平台默认什么也不做）。 */
+    fun startChatNoticeService(owner: String, token: String) = Unit
+
+    /** 停止后台消息提醒前台服务。 */
+    fun stopChatNoticeService() = Unit
+
+    /** 告诉后台服务 app 现在是不是在前台：前台不弹系统通知，由页面自己显示。 */
+    fun setChatNoticeForeground(visible: Boolean) = Unit
+
     /**
      * 通知权限现在是不是拿到了。没有这一步的平台回答 false，调用方据此不去申请。
      *

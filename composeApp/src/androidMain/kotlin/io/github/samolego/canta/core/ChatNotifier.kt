@@ -97,9 +97,14 @@ internal class ChatNotifier(private val context: Context) {
         NotificationManagerCompat.from(context).notify(conversationId.toInt(), notification)
     }
 
-    /** 通知栏上关于聊天的全收掉；回到前台时用。 */
+    /** 通知栏上关于聊天的全收掉；回到前台时用。只收「消息」渠道，别把后台服务那条常驻通知一起收走。 */
     fun clearAll() {
-        runCatching { NotificationManagerCompat.from(context).cancelAll() }
+        runCatching {
+            val nm = context.getSystemService(NotificationManager::class.java) ?: return
+            for (sbn in nm.activeNotifications) {
+                if (sbn.notification.channelId == CHANNEL_ID) nm.cancel(sbn.tag, sbn.id)
+            }
+        }
     }
 
     /**

@@ -1227,6 +1227,18 @@ class AndroidCantaPlatform(
 
     override fun clearChatNotices() = chatNotifier.clearAll()
 
+    override fun startChatNoticeService(owner: String, token: String) {
+        ChatNoticeService.start(context, owner, token)
+    }
+
+    override fun stopChatNoticeService() {
+        ChatNoticeService.stop(context)
+    }
+
+    override fun setChatNoticeForeground(visible: Boolean) {
+        ChatNoticeService.setAppVisible(visible)
+    }
+
     override fun scheduleLearningReminder(enabled: Boolean, time: String) =
         LearningReminder.schedule(context, enabled, time)
 

@@ -159,6 +159,15 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="freeze_google_services_after_screen_off" />
         </service>
+        <!-- 后台聊天通知：前台服务保活，收到新消息才弹提醒（无 FCM 时的自包含方案）。 -->
+        <service
+            android:name="io.github.samolego.canta.core.ChatNoticeService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="chat_message_notifications" />
+        </service>
         <!-- 按应用自动关调试：打开名单里的应用时关 USB / 无线调试，离开后恢复。 -->
         <service
             android:name="io.github.samolego.canta.core.DebugWatchService"

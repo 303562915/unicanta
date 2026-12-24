@@ -1137,6 +1137,22 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
         if (appVisible) platform.clearChatNotices()
     }
 
+    // 后台消息提醒前台服务：权限有、没静音就启动；退到后台时它继续跑，回前台只更新状态不弹通知。
+    // 前台服务只能在 app 可见时启动（Android 12+ 限制），所以这里只在 appVisible 时 start。
+    LaunchedEffect(appVisible, muteChatNotices) {
+        val enabled = !muteChatNotices && platform.canNotify()
+        platform.setChatNoticeForeground(appVisible)
+        if (!enabled) {
+            platform.stopChatNoticeService()
+            return@LaunchedEffect
+        }
+        if (appVisible) {
+            val identity = DeviceIdentity.current(deps.settings)
+            val owner = identity.owner.ifEmpty { identity.token }
+            if (owner.isNotEmpty()) platform.startChatNoticeService(owner, identity.token)
+        }
+    }
+
     LaunchedEffect(appVisible, muteChatNotices) {
         // 只在后台、且开关是开的时候跑。开关默认就是开的（proto 存的是"静音"）。
         if (appVisible || muteChatNotices) return@LaunchedEffect
@@ -3646,6 +3662,12 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                             // 系统对话框一关就把结论换上来：这条提示是"现在收不到提醒"，权限一给
                             // 就不再成立，该立刻走开，不该等人退出去再进来。
                             noticesAllowed = platform.canNotify()
+                            if (noticesAllowed) {
+                                val owner = messagesIdentity.owner.ifEmpty { messagesIdentity.token }
+                                if (owner.isNotEmpty()) {
+                                    platform.startChatNoticeService(owner, messagesIdentity.token)
+                                }
+                            }
                             // 成功也说一句：说了"打开提醒"，屏幕上得有一句"开了"。
                             platform.showMessage(
                                 if (granted) txtNotifyOn else txtNotifyOff,
