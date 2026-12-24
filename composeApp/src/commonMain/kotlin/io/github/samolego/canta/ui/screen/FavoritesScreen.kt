@@ -47,6 +47,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.samolego.canta.data.app.AppInfo
+import io.github.samolego.canta.data.community.AppSavedStore
 import io.github.samolego.canta.data.community.CommunityPlan
 import io.github.samolego.canta.data.community.CommunityPost
 import io.github.samolego.canta.data.community.FavoriteKind
@@ -57,7 +59,9 @@ import io.github.samolego.canta.data.community.PostReadStore
 import io.github.samolego.canta.data.community.PostStore
 import io.github.samolego.canta.data.community.SharedPlan
 import io.github.samolego.canta.data.community.SharedPlanSavedStore
+import io.github.samolego.canta.data.community.appFavoriteVersion
 import io.github.samolego.canta.data.community.favoriteVersion
+import io.github.samolego.canta.ui.component.AppIconImage
 import io.github.samolego.canta.ui.component.PostImageCache
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.UnreadDot
@@ -65,9 +69,13 @@ import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.FlText
 import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.app_comments_heading
+import io.github.samolego.canta.generated.resources.fv_apps_loading
+import io.github.samolego.canta.generated.resources.fv_more_apps
 import io.github.samolego.canta.generated.resources.fv_more_plans
 import io.github.samolego.canta.generated.resources.fv_more_posts
 import io.github.samolego.canta.generated.resources.fv_more_shared_plans
+import io.github.samolego.canta.generated.resources.fv_no_apps
 import io.github.samolego.canta.generated.resources.fv_no_plans
 import io.github.samolego.canta.generated.resources.fv_no_posts
 import io.github.samolego.canta.generated.resources.fv_no_shared_plans
@@ -84,6 +92,8 @@ import io.github.samolego.canta.generated.resources.fv_shared_plans_loading
 import io.github.samolego.canta.generated.resources.fv_shared_plans_offline
 import io.github.samolego.canta.generated.resources.share_apps_count
 import io.github.samolego.canta.generated.resources.share_icon_fallback
+import io.github.samolego.canta.generated.resources.fv_tab_apps
+import io.github.samolego.canta.generated.resources.fv_tab_apps_n
 import io.github.samolego.canta.generated.resources.fv_tab_plans
 import io.github.samolego.canta.generated.resources.fv_tab_plans_n
 import io.github.samolego.canta.generated.resources.fv_tab_posts
@@ -93,16 +103,24 @@ import io.github.samolego.canta.generated.resources.fv_tab_shared_plans_n
 import io.github.samolego.canta.generated.resources.fv_title
 import io.github.samolego.canta.generated.resources.fv_unsave_a11y
 import io.github.samolego.canta.generated.resources.fv_untitled
+import kotlinx.coroutines.CancellationException
 import org.jetbrains.compose.resources.stringResource
 
 /** 一次从后端问回几条：收藏里可能存着两百条，逐个 RPC 打过去不合适，也打不完。 */
 private const val FavoritesPage = 20
 
+/** 收藏页「应用」栏的一行：包名、本机应用（名称/图标，可能找不到）、评论总数（可能没读到）。 */
+private data class FavoriteAppRow(
+    val packageName: String,
+    val info: AppInfo?,
+    val comments: Int?,
+)
+
 /**
- * 收藏页：三栏——「方案」「帖子」与「分享集」。
+ * 收藏页：四栏——「方案」「帖子」「分享集」与「应用」。
  *
- * 三种内容仍分栏显示，避免将不同形态的社区条目混排。分享集收藏编号只在本机保存，正文通过可选
- * loader 按 ID 拉取，不新增后端收藏 schema。
+ * 四种内容分栏显示，避免将不同形态的社区条目混排。分享集收藏编号与应用收藏都只在本机保存，
+ * 正文/评论数通过 loader 按 ID/包名拉取，不新增后端收藏 schema。
  */
 @Composable
 fun FavoritesScreen(
@@ -113,6 +131,8 @@ fun FavoritesScreen(
     postReads: PostReadStore,
     /** 收藏内容的更新基线：哪几条有新回复/新改动，以及用户看过没有。 */
     favoriteUpdates: FavoriteUpdateStore,
+    /** 收藏的应用包名（见 [AppSavedStore]）。 */
+    savedApps: AppSavedStore,
     onOpenPlan: (Long) -> Unit,
     onOpenPost: (Long) -> Unit,
     onNavigateBack: () -> Unit,
@@ -121,6 +141,12 @@ fun FavoritesScreen(
     /** 按本机收藏 ID 加载分享集；返回 null 表示加载失败，成功结果按收藏 ID 顺序显示。 */
     loadSharedPlans: (suspend (List<Long>) -> List<SharedPlan>?)? = null,
     onOpenSharedPlan: (Long) -> Unit = {},
+    /** 打开一个收藏应用的详情页。 */
+    onOpenApp: (String) -> Unit = {},
+    /** 按包名找本机应用（名称/图标）；找不到时列表退回包名显示。 */
+    lookupApp: (String) -> AppInfo? = { null },
+    /** 读某个应用的评论总数（更新检测用）；null 表示这一趟没读到。 */
+    loadAppCommentCount: (suspend (String) -> Int?)? = null,
 
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -131,8 +157,14 @@ fun FavoritesScreen(
     val updatedPlanIds = remember(updateRevision) { favoriteUpdates.updatedIds(FavoriteKind.PLAN) }
     val updatedPostIds = remember(updateRevision) { favoriteUpdates.updatedIds(FavoriteKind.POST) }
     val updatedSharedPlanIds = remember(updateRevision) { favoriteUpdates.updatedIds(FavoriteKind.SHARED_PLAN) }
+    val updatedAppKeys = remember(updateRevision) { favoriteUpdates.updatedKeys(FavoriteKind.APP) }
     var planIds by remember { mutableStateOf(savedPlans.savedIds()) }
     var postIds by remember { mutableStateOf(postReads.savedIds()) }
+    var appIds by remember { mutableStateOf(savedApps.savedPackages()) }
+    /** 「应用」栏已经按哪一份收藏编号加载过：切走再切回来不重复打一轮评论请求。 */
+    var loadedAppIds by remember { mutableStateOf<List<String>>(emptyList()) }
+    var appRows by remember { mutableStateOf<List<FavoriteAppRow>>(emptyList()) }
+    var appsLoading by remember { mutableStateOf(savedApps.savedPackages().isNotEmpty()) }
     var sharedPlanIds by remember(savedSharedPlans) { mutableStateOf(savedSharedPlans?.savedIds().orEmpty()) }
     var planRows by remember { mutableStateOf<List<CommunityPlan>>(emptyList()) }
     var postRows by remember { mutableStateOf<List<CommunityPost>>(emptyList()) }
@@ -147,6 +179,8 @@ fun FavoritesScreen(
     var firstResume by remember { mutableStateOf(true) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         sharedPlanIds = savedSharedPlans?.savedIds().orEmpty()
+        // 在应用详情页取消收藏再返回：这一栏要跟着去掉那一条。
+        appIds = savedApps.savedPackages()
         if (firstResume) firstResume = false else sharedPlansReload++
     }
 
@@ -187,6 +221,42 @@ fun FavoritesScreen(
     LaunchedEffect(sharedPlanRows) {
         sharedPlanRows.forEach { plan ->
             favoriteUpdates.observe(FavoriteKind.SHARED_PLAN, plan.id, plan.favoriteVersion())
+        }
+    }
+    // 应用的评论数没有整表快照：切到「应用」栏时再把这几个收藏各读一次评论线程；
+    // 读不到的不写基线。已经按同一份收藏编号加载过就不再重打（切走再切回来不重复请求），
+    // 这次没读到的评论数沿用上一次的，不让一行「读不到」把已有数字盖掉。
+    LaunchedEffect(appIds, tab) {
+        if (tab != 3) return@LaunchedEffect
+        if (appIds == loadedAppIds) return@LaunchedEffect
+        if (appIds.isEmpty()) {
+            appRows = emptyList()
+            appsLoading = false
+            loadedAppIds = emptyList()
+            return@LaunchedEffect
+        }
+        appsLoading = appRows.isEmpty()
+        val previous = appRows.associateBy { it.packageName }
+        val rows = appIds.take(FavoritesPage).map { packageName ->
+            val info = lookupApp(packageName)
+            val fresh = loadAppCommentCount?.let { loader ->
+                try {
+                    loader(packageName)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }
+            }
+            FavoriteAppRow(packageName, info, fresh ?: previous[packageName]?.comments)
+        }
+        appRows = rows
+        loadedAppIds = appIds
+        appsLoading = false
+    }
+    LaunchedEffect(appRows) {
+        appRows.forEach { row ->
+            row.comments?.let { favoriteUpdates.observe(FavoriteKind.APP, row.packageName, appFavoriteVersion(it)) }
         }
     }
 
@@ -253,6 +323,13 @@ fun FavoritesScreen(
                     selected = tab == 2,
                     onClick = { tab = 2 },
                     showDot = updatedSharedPlanIds.isNotEmpty(),
+                )
+                FavoritesPill(
+                    label = if (appIds.isEmpty()) stringResource(Res.string.fv_tab_apps)
+                    else stringResource(Res.string.fv_tab_apps_n, appIds.size),
+                    selected = tab == 3,
+                    onClick = { tab = 3 },
+                    showDot = updatedAppKeys.isNotEmpty(),
                 )
             }
             notice?.let { line ->
@@ -370,7 +447,7 @@ fun FavoritesScreen(
                         }
                     }
                 }
-                else -> LazyColumn(
+                2 -> LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -422,6 +499,54 @@ fun FavoritesScreen(
                                         stringResource(
                                             Res.string.fv_more_shared_plans,
                                             sharedPlanIds.size - sharedPlanRows.size,
+                                            FavoritesPage,
+                                        ),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                else -> LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    when {
+                        appIds.isEmpty() -> item("apps-empty") {
+                            FavoritesEmpty(stringResource(Res.string.fv_no_apps))
+                        }
+                        appRows.isEmpty() && appsLoading -> item("apps-loading") {
+                            FavoritesEmpty(stringResource(Res.string.fv_apps_loading))
+                        }
+                        else -> {
+                            items(appRows, key = { row -> "fav-app-${row.packageName}" }) { row ->
+                                FavoriteAppCard(
+                                    row = row,
+                                    updated = row.packageName in updatedAppKeys,
+                                    onOpen = {
+                                        favoriteUpdates.acknowledge(
+                                            FavoriteKind.APP,
+                                            row.packageName,
+                                            row.comments?.let { appFavoriteVersion(it) },
+                                        )
+                                        onOpenApp(row.packageName)
+                                    },
+                                    onToggleSave = {
+                                        val stillSaved = savedApps.toggleSaved(row.packageName)
+                                        if (!stillSaved) {
+                                            favoriteUpdates.forget(FavoriteKind.APP, row.packageName)
+                                        }
+                                        appIds = savedApps.savedPackages()
+                                    },
+                                )
+                            }
+                            if (appIds.size > appRows.size) {
+                                item("apps-more") {
+                                    FavoritesEmpty(
+                                        stringResource(
+                                            Res.string.fv_more_apps,
+                                            appIds.size - appRows.size,
                                             FavoritesPage,
                                         ),
                                     )
@@ -570,6 +695,92 @@ private fun FavoriteSharedPlanCard(
                 imageVector = Icons.Rounded.Star,
                 contentDescription = stringResource(Res.string.fv_unsave_a11y),
                 modifier = Modifier.size(18.dp),
+                tint = scheme.primary,
+            )
+        }
+    }
+}
+
+/** 收藏里的一条应用：图标 + 名称（找不到本机应用时退回包名）+ 评论数 + 取消收藏。 */
+@Composable
+private fun FavoriteAppCard(
+    row: FavoriteAppRow,
+    updated: Boolean,
+    onOpen: () -> Unit,
+    onToggleSave: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(FlSurfaceLevel.Page.raised.colorOf(scheme))
+            .clickable(onClick = onOpen)
+            .padding(start = 12.dp, top = 10.dp, end = 8.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val info = row.info
+        if (info != null) {
+            AppIconImage(info, size = 40.dp)
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(scheme.surfaceContainerHigh),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = row.packageName.take(1).uppercase(),
+                    style = FlText.footnote.copy(fontWeight = FontWeight.SemiBold),
+                    color = scheme.onSurfaceVariant,
+                )
+            }
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = info?.name?.takeIf { it.isNotBlank() } ?: row.packageName,
+                    style = FlText.footnote.copy(fontWeight = FontWeight.SemiBold),
+                    color = scheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (updated) {
+                    Spacer(Modifier.width(6.dp))
+                    UnreadDot(size = 6.dp)
+                }
+            }
+            Text(
+                text = row.packageName,
+                style = FlText.caption2,
+                color = scheme.outline,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            row.comments?.let { count ->
+                Text(
+                    text = stringResource(Res.string.app_comments_heading, count),
+                    style = FlText.caption2,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .size(28.dp)
+                .clip(RoundedCornerShape(percent = 50))
+                .clickable(onClick = onToggleSave),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Star,
+                contentDescription = stringResource(Res.string.fv_unsave_a11y),
+                modifier = Modifier.size(16.dp),
                 tint = scheme.primary,
             )
         }

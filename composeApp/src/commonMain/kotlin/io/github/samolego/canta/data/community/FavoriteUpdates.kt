@@ -13,11 +13,12 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** 收藏内容的三种形态；落盘用 [key] 而不是枚举序号。 */
+/** 收藏内容的四种形态；落盘用 [key] 而不是枚举序号。 */
 enum class FavoriteKind(val key: String) {
     PLAN("plan"),
     POST("post"),
     SHARED_PLAN("sharedPlan"),
+    APP("app"),
 }
 
 /**
@@ -37,6 +38,9 @@ data class FavoriteVersion(
 @Serializable
 private data class Entry(
     val kind: String = "",
+    /** 这一条的标识：方案/帖子/分享集是编号的十进制，应用是包名。 */
+    val key: String = "",
+    /** 旧版本只存了数字编号（key 为空）：读到它时用它补出 key，写回时两者都保留。 */
     val id: Long = 0L,
     val comments: Int = 0,
     val updatedAt: String = "",
@@ -47,8 +51,11 @@ private data class Entry(
 @Serializable
 private data class Blob(val entries: List<Entry> = emptyList())
 
+private fun Entry.sameAs(version: FavoriteVersion): Boolean =
+    comments == version.comments && updatedAt == version.updatedAt && fingerprint == version.fingerprint
+
 /**
- * 「收藏的哪几条有更新、哪几条看过了」——只写本机，和三个收藏 store 一样不进后端。
+ * 「收藏的哪几条有更新、哪几条看过了」——只写本机，和几个收藏 store 一样不进后端。
  *
  * 第一次看到某条收藏只记基线、不亮红点：升级到这个版本时不能让历史收藏全部亮一遍。
  * 之后与基线比较，回复数涨了、内容指纹变了、分享集的 updated_at 变了，就把这一条标成
@@ -80,22 +87,47 @@ class FavoriteUpdateStore(private val storage: AppBlobStorage) {
         val decoded = runCatching {
             storage.read()?.decodeToString()?.let { json.decodeFromString(Blob.serializer(), it) }
         }.getOrNull() ?: Blob()
-        return decoded.also { loaded = it }
+        // 旧版本只写了 id：补出 key，别让升级后的哪些收藏对不上基线。
+        val migrated = if (decoded.entries.any { it.key.isEmpty() && it.id > 0L }) {
+            decoded.copy(
+                entries = decoded.entries.map { entry ->
+                    if (entry.key.isEmpty() && entry.id > 0L) entry.copy(key = entry.id.toString()) else entry
+                },
+            )
+        } else {
+            decoded
+        }
+        return migrated.also { loaded = it }
     }
 
     private fun read(kind: FavoriteKind): List<Entry> =
         blob().entries.filter { it.kind == kind.key }
+
+    private fun newEntry(kind: FavoriteKind, key: String, version: FavoriteVersion): Entry = Entry(
+        kind = kind.key,
+        key = key,
+        id = key.toLongOrNull() ?: 0L,
+        comments = version.comments,
+        updatedAt = version.updatedAt,
+        fingerprint = version.fingerprint,
+    )
 
     /** 有没有任何一条收藏亮着红点。 */
     fun hasUpdates(): Boolean = blob().entries.any { it.updated }
 
     fun updateCount(kind: FavoriteKind): Int = read(kind).count { it.updated }
 
-    fun updatedIds(kind: FavoriteKind): Set<Long> =
-        read(kind).filter { it.updated }.map { it.id }.toSet()
+    /** 有更新的条目标识（数字编号是十进制字符串，应用是包名）。 */
+    fun updatedKeys(kind: FavoriteKind): Set<String> =
+        read(kind).filter { it.updated }.map { it.key }.toSet()
 
-    fun isUpdated(kind: FavoriteKind, id: Long): Boolean =
-        read(kind).any { it.id == id && it.updated }
+    fun updatedIds(kind: FavoriteKind): Set<Long> =
+        updatedKeys(kind).mapNotNull { it.toLongOrNull() }.toSet()
+
+    fun isUpdated(kind: FavoriteKind, key: String): Boolean =
+        read(kind).any { it.key == key && it.updated }
+
+    fun isUpdated(kind: FavoriteKind, id: Long): Boolean = isUpdated(kind, id.toString())
 
     /**
      * 记下这次看到的版本，回答「这一条现在有没有更新」。
@@ -103,22 +135,12 @@ class FavoriteUpdateStore(private val storage: AppBlobStorage) {
      * 没有基线：只建基线，不亮红点；已有基线：回复数增加、内容指纹变化、分享集更新时间变化
      * 任一成立就标成有更新。基线一律推进到这次看到的版本，红点由 [acknowledge] 熄灭。
      */
-    fun observe(kind: FavoriteKind, id: Long, version: FavoriteVersion): Boolean {
-        if (id <= 0L) return false
+    fun observe(kind: FavoriteKind, key: String, version: FavoriteVersion): Boolean {
+        if (key.isBlank()) return false
         val current = blob()
-        val index = current.entries.indexOfFirst { it.kind == kind.key && it.id == id }
+        val index = current.entries.indexOfFirst { it.kind == kind.key && it.key == key }
         if (index < 0) {
-            write(
-                current.copy(
-                    entries = current.entries + Entry(
-                        kind = kind.key,
-                        id = id,
-                        comments = version.comments,
-                        updatedAt = version.updatedAt,
-                        fingerprint = version.fingerprint,
-                    ),
-                ),
-            )
+            write(current.copy(entries = current.entries + newEntry(kind, key, version)))
             return false
         }
         val old = current.entries[index]
@@ -139,6 +161,9 @@ class FavoriteUpdateStore(private val storage: AppBlobStorage) {
         return next.updated
     }
 
+    fun observe(kind: FavoriteKind, id: Long, version: FavoriteVersion): Boolean =
+        observe(kind, id.toString(), version)
+
     /**
      * 用户打开过这一条了：红点熄灭。
      *
@@ -146,23 +171,13 @@ class FavoriteUpdateStore(private val storage: AppBlobStorage) {
      * 这里若拿列表行里的版本再写一遍，慢一拍的行会把基线拉回旧版本、下一次检查又亮红点。
      * [version] 只在根本没有这一条时用来建基线。
      */
-    fun acknowledge(kind: FavoriteKind, id: Long, version: FavoriteVersion? = null) {
-        if (id <= 0L) return
+    fun acknowledge(kind: FavoriteKind, key: String, version: FavoriteVersion? = null) {
+        if (key.isBlank()) return
         val current = blob()
-        val index = current.entries.indexOfFirst { it.kind == kind.key && it.id == id }
+        val index = current.entries.indexOfFirst { it.kind == kind.key && it.key == key }
         if (index < 0) {
             if (version == null) return
-            write(
-                current.copy(
-                    entries = current.entries + Entry(
-                        kind = kind.key,
-                        id = id,
-                        comments = version.comments,
-                        updatedAt = version.updatedAt,
-                        fingerprint = version.fingerprint,
-                    ),
-                ),
-            )
+            write(current.copy(entries = current.entries + newEntry(kind, key, version)))
             return
         }
         val old = current.entries[index]
@@ -174,24 +189,64 @@ class FavoriteUpdateStore(private val storage: AppBlobStorage) {
         )
     }
 
-    /** 取消收藏：这一条的基线与红点一起丢掉。 */
-    fun forget(kind: FavoriteKind, id: Long) {
+    fun acknowledge(kind: FavoriteKind, id: Long, version: FavoriteVersion? = null) =
+        acknowledge(kind, id.toString(), version)
+
+    /**
+     * 「读到并看过」这一条：基线推进到 [version]，红点直接熄灭。
+     *
+     * 页面正开着时用这个（一次写完），不要拆成 observe 再 acknowledge——那样会先写一个
+     * 「有更新」再写「已看」，后台这时撞上来就会看到中间态。计数比基线少时当陈旧，只熄红点、不动基线。
+     */
+    fun see(kind: FavoriteKind, key: String, version: FavoriteVersion) {
+        if (key.isBlank()) return
         val current = blob()
-        val kept = current.entries.filterNot { it.kind == kind.key && it.id == id }
+        val index = current.entries.indexOfFirst { it.kind == kind.key && it.key == key }
+        if (index < 0) {
+            write(current.copy(entries = current.entries + newEntry(kind, key, version)))
+            return
+        }
+        val old = current.entries[index]
+        val next = if (version.comments < old.comments) {
+            old.copy(updated = false)
+        } else {
+            old.copy(
+                comments = version.comments,
+                updatedAt = version.updatedAt,
+                fingerprint = version.fingerprint,
+                updated = false,
+            )
+        }
+        if (next == old) return
+        write(current.copy(entries = current.entries.toMutableList().also { it[index] = next }))
+    }
+
+    fun see(kind: FavoriteKind, id: Long, version: FavoriteVersion) = see(kind, id.toString(), version)
+
+    /** 取消收藏：这一条的基线与红点一起丢掉。 */
+    fun forget(kind: FavoriteKind, key: String) {
+        val current = blob()
+        val kept = current.entries.filterNot { it.kind == kind.key && it.key == key }
         if (kept.size == current.entries.size) return
         write(current.copy(entries = kept))
     }
 
+    fun forget(kind: FavoriteKind, id: Long) = forget(kind, id.toString())
+
     /**
-     * 只留下 [ids] 里那些条目：取消收藏的、后端已经不存在的，都不该继续挂着红点。
+     * 只留下 [keys] 里那些条目：取消收藏的、后端已经不存在的，都不该继续挂着红点。
      * 读列表失败时调用方不该调它——那趟是「不知道」，不是「没有了」。
      */
-    fun retain(kind: FavoriteKind, ids: Set<Long>) {
+    fun retainKeys(kind: FavoriteKind, keys: Set<String>) {
         val current = blob()
-        val kept = current.entries.filter { it.kind != kind.key || it.id in ids }
+        val kept = current.entries.filter { it.kind != kind.key || it.key in keys }
         if (kept.size == current.entries.size) return
         write(current.copy(entries = kept))
     }
+
+    /** 数字编号那一版（方案 / 帖子 / 分享集）；应用用包名调 [retainKeys]。 */
+    fun retain(kind: FavoriteKind, ids: Set<Long>) =
+        retainKeys(kind, ids.map { it.toString() }.toSet())
 
     private fun write(next: Blob) {
         loaded = next
@@ -199,9 +254,6 @@ class FavoriteUpdateStore(private val storage: AppBlobStorage) {
         _revision.value = _revision.value + 1
     }
 }
-
-private fun Entry.sameAs(version: FavoriteVersion): Boolean =
-    comments == version.comments && updatedAt == version.updatedAt && fingerprint == version.fingerprint
 
 /** 方案：评论数 + 标题/备注/要卸的包。票数不算更新。 */
 fun CommunityPlan.favoriteVersion(): FavoriteVersion = FavoriteVersion(
@@ -226,6 +278,9 @@ fun SharedPlan.favoriteVersion(): FavoriteVersion = FavoriteVersion(
     ),
 )
 
+/** 应用：评论数。正文没有可比较的版本，只认「评论变多了」。 */
+fun appFavoriteVersion(comments: Int): FavoriteVersion = FavoriteVersion(comments = comments)
+
 /** FNV-1a（32 位）：只用来判断「内容变没变」，落盘体积小，不需要抗碰撞的密码学哈希。 */
 private fun favoriteFingerprint(vararg parts: String): Int {
     var hash = 0x811c9dc5.toInt()
@@ -244,11 +299,15 @@ private fun favoriteFingerprint(vararg parts: String): Int {
 /** 收藏更新检查的最小间隔：一次要读方案/帖子整表快照与分享集榜，不宜跟着三分钟一拍就查。 */
 internal const val FAVORITE_UPDATE_CHECK_INTERVAL_MS = 10 * 60_000L
 
+/** 一趟后台检查最多查几个收藏应用的评论数：每个应用一条请求，不为了红点把几十条全打一遍。 */
+private const val APP_UPDATE_CHECK_LIMIT = 20
+
 /**
- * 拉一次三条收藏的现况，逐条与 [updates] 的基线比对。
+ * 拉一次收藏的现况，逐条与 [updates] 的基线比对。
  *
  * 走的是现成的公开快照读：方案整表（[PlanRepository.plansAll]）、帖子整表（[PostStore.snapshotByIds]）、
- * 分享集榜（[SharedPlanStore.list]）——不为了每条收藏单独打一次详情。
+ * 分享集榜（[SharedPlanStore.list]）——不为了每条收藏单独打一次详情；应用没有整表评论数，
+ * 最近 [APP_UPDATE_CHECK_LIMIT] 个收藏应用各读一次评论线程。
  * 某一条读失败就跳过它：保留原基线，不误报红点，也不抹掉已经亮着的红点。
  * 返回这一趟有没有至少读到一类，供调用方决定要不要记「刚查过」。
  */
@@ -256,6 +315,7 @@ suspend fun refreshFavoriteUpdates(
     savedPlans: PlanSavedStore,
     postReads: PostReadStore,
     savedSharedPlans: SharedPlanSavedStore,
+    savedApps: AppSavedStore,
     updates: FavoriteUpdateStore,
     plans: PlanRepository,
     posts: PostStore,
@@ -302,6 +362,8 @@ suspend fun refreshFavoriteUpdates(
     )
     if (sharedReached) reachedAny = true
 
+    if (refreshFavoriteApps(savedApps, updates, plans, viewer)) reachedAny = true
+
     return reachedAny
 }
 
@@ -321,17 +383,51 @@ private suspend fun refreshFavoriteKind(
 ): Boolean {
     val ids = savedIds()
     if (ids.isEmpty()) {
-        updates.retain(kind, emptySet())
+        updates.retainKeys(kind, emptySet())
         return false
     }
     val rows = attempt { fetch(ids) }
     if (rows == null) {
-        updates.retain(kind, savedIds().toSet())
+        updates.retainKeys(kind, savedIds().map { it.toString() }.toSet())
         return false
     }
-    val nowSaved = savedIds().toSet()
+    val nowSaved = savedIds()
     nowSaved.forEach { id -> rows[id]?.let { updates.observe(kind, id, it) } }
-    updates.retain(kind, if (pruneMissing) nowSaved.filter { it in rows }.toSet() else nowSaved)
+    val keep = if (pruneMissing) nowSaved.filter { it in rows } else nowSaved
+    updates.retainKeys(kind, keep.map { it.toString() }.toSet())
+    return true
+}
+
+/**
+ * 收藏应用的刷新：逐个读评论数，读到的才写基线（读不到说明这趟没拿到，不能当成 0 条）。
+ * 只查最近 [APP_UPDATE_CHECK_LIMIT] 个；不在这一批里的保留原基线，不按删除处理。
+ */
+private suspend fun refreshFavoriteApps(
+    savedApps: AppSavedStore,
+    updates: FavoriteUpdateStore,
+    plans: PlanRepository,
+    viewer: String,
+): Boolean {
+    val ids = savedApps.savedPackages()
+    if (ids.isEmpty()) {
+        updates.retainKeys(FavoriteKind.APP, emptySet())
+        return false
+    }
+    val counts = mutableMapOf<String, Int>()
+    for (pkg in ids.take(APP_UPDATE_CHECK_LIMIT)) {
+        val count = attempt { plans.appCommentCount(pkg, viewer) } ?: continue
+        counts[pkg] = count
+    }
+    val nowSaved = savedApps.savedPackages()
+    if (counts.isEmpty()) {
+        // 这一趟一条都没读到：只去掉确实取消收藏的，保留其余基线与红点。
+        updates.retainKeys(FavoriteKind.APP, nowSaved.toSet())
+        return false
+    }
+    counts.forEach { (pkg, count) ->
+        if (pkg in nowSaved) updates.observe(FavoriteKind.APP, pkg, appFavoriteVersion(count))
+    }
+    updates.retainKeys(FavoriteKind.APP, nowSaved.toSet())
     return true
 }
 

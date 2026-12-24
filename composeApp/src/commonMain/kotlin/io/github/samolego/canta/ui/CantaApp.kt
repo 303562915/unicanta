@@ -1524,6 +1524,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
             savedPlans = deps.savedPlans,
             postReads = deps.postReads,
             savedSharedPlans = deps.savedSharedPlans,
+            savedApps = deps.savedApps,
             updates = deps.favoriteUpdates,
             plans = communityRepository,
             posts = postStore,
@@ -3335,6 +3336,15 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     postReads = deps.postReads,
                     savedSharedPlans = deps.savedSharedPlans,
                     favoriteUpdates = deps.favoriteUpdates,
+                    savedApps = deps.savedApps,
+                    loadAppCommentCount = { pkg ->
+                        val identity = DeviceIdentity.current(deps.settings)
+                        communityRepository.appCommentCount(pkg, identity.owner.ifEmpty { identity.token })
+                    },
+                    lookupApp = { pkg ->
+                        appListViewModel.apps.firstOrNull { it.packageName == pkg }
+                    },
+                    onOpenApp = { pkg -> navController.navigate(Screen.AppDetail.routeForApp(pkg)) },
                     loadSharedPlans = { ids ->
                         val identity = DeviceIdentity.current(deps.settings)
                         sharedPlanStore.list(identity.owner.ifEmpty { identity.token })?.filter { it.id in ids }
@@ -4522,6 +4532,8 @@ private fun AppDetailRoute(
         app = detailApp,
         profile = appProfile,
         notes = deps.notes,
+        savedApps = deps.savedApps,
+        favoriteUpdates = deps.favoriteUpdates,
         author = appAuthor,
         onOpenUrl = { platform.openUrl(it) },
         // 「推荐替换」那一行：条目本来就从我们自己的目录里取的，先在应用内打开它的详情页

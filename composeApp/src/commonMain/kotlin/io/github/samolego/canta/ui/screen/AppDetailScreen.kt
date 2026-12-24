@@ -44,6 +44,8 @@ import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.PlaylistAddCheck
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.Tune
 import io.github.samolego.canta.ui.component.GlassDropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -93,7 +95,11 @@ import io.github.samolego.canta.data.cache.stableMerge
 import kotlinx.serialization.Serializable
 import io.github.samolego.canta.data.community.AppNoteStore
 import io.github.samolego.canta.data.community.AppReview
+import io.github.samolego.canta.data.community.AppSavedStore
+import io.github.samolego.canta.data.community.FavoriteKind
+import io.github.samolego.canta.data.community.FavoriteUpdateStore
 import io.github.samolego.canta.data.community.COMMENT_KIND_APP
+import io.github.samolego.canta.data.community.appFavoriteVersion
 import io.github.samolego.canta.data.community.commentCacheAllowed
 import io.github.samolego.canta.data.community.commentCacheViewerSegment
 import io.github.samolego.canta.data.community.commentDiskCacheKeyFor
@@ -161,6 +167,8 @@ import io.github.samolego.canta.generated.resources.app_comments_load_failed
 import io.github.samolego.canta.generated.resources.app_comments_heading
 import io.github.samolego.canta.generated.resources.app_comments_note
 import io.github.samolego.canta.generated.resources.app_comments_yours
+import io.github.samolego.canta.generated.resources.app_save_a11y
+import io.github.samolego.canta.generated.resources.app_unsave_a11y
 import io.github.samolego.canta.generated.resources.app_copy_package
 import io.github.samolego.canta.generated.resources.app_delete_comment
 import io.github.samolego.canta.generated.resources.app_delete_comment_body
@@ -517,6 +525,10 @@ fun AppDetailScreen(
     app: AppInfo?,
     profile: DeviceProfile?,
     notes: AppNoteStore,
+    /** 本机收藏的应用包名；null 表示这一处不提供收藏按钮。 */
+    savedApps: AppSavedStore? = null,
+    /** 收藏内容的更新基线（新评论红点）：与收藏列表共用同一份。 */
+    favoriteUpdates: FavoriteUpdateStore? = null,
     author: String,
     onOpenUrl: (String) -> Unit,
     /**
@@ -634,6 +646,8 @@ fun AppDetailScreen(
     // What this install said about the app, and what everybody else said. Both start from the cached
     // screen: the counts beside the buttons are the first thing that reads as "this page is loaded".
     var mine by remember(packageName) { mutableStateOf(cached?.mine) }
+    // 这个应用有没有被本机收藏：星标按钮读它，收藏页「应用」栏读同一份 [AppSavedStore]。
+    var appSaved by remember(packageName, savedApps) { mutableStateOf(savedApps?.isSaved(packageName) == true) }
     var votes by remember(packageName) { mutableStateOf(cached?.votes ?: PackageVotes.EMPTY) }
     var voting by remember { mutableStateOf(false) }
     /**
@@ -1160,6 +1174,14 @@ fun AppDetailScreen(
         }
     }
 
+    // 这一页正开着：把当前评论数记进收藏更新基线，同时算「看过」——从红点引导点进来后，
+    // 这一条的红点要熄灭。只在评论已经读到（或缓存里有）时才记，加载失败时不能当成 0 条。
+    LaunchedEffect(packageName, commentsInitiallyLoaded, comments.size, appSaved) {
+        if (!commentsInitiallyLoaded || appSaved != true) return@LaunchedEffect
+        val updates = favoriteUpdates ?: return@LaunchedEffect
+        updates.see(FavoriteKind.APP, packageName, appFavoriteVersion(comments.size))
+    }
+
     Scaffold(
         // The title bar floats over the content as a transparent layer, like the plan page: what
         // scrolls up under it stays readable through it, and the page's first card starts just
@@ -1441,6 +1463,37 @@ fun AppDetailScreen(
                 onNavigateBack = onNavigateBack,
                 height = FlTopBarCompactHeight,
                 actions = {
+                    // 收藏 / 取消收藏这个应用：收藏后出现在「我的 → 收藏 → 应用」栏里，
+                    // 有新评论时靠收藏更新红点引导回来。
+                    if (savedApps != null) {
+                        IconButton(
+                            onClick = {
+                                val nowSaved = savedApps.toggleSaved(packageName)
+                                appSaved = nowSaved
+                                if (!nowSaved) {
+                                    favoriteUpdates?.forget(FavoriteKind.APP, packageName)
+                                } else if (commentsInitiallyLoaded) {
+                                    favoriteUpdates?.observe(
+                                        FavoriteKind.APP,
+                                        packageName,
+                                        appFavoriteVersion(comments.size),
+                                    )
+                                }
+                            },
+                        ) {
+                            Icon(
+                                imageVector = if (appSaved) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                                contentDescription = stringResource(
+                                    if (appSaved) Res.string.app_unsave_a11y else Res.string.app_save_a11y,
+                                ),
+                                tint = if (appSaved) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                            )
+                        }
+                    }
                     // The glyph plus the count: the number is the reason to open the drawer, and a
                     // bare icon would leave "are there even any plans with this app?" unanswered
                     // until after the tap.

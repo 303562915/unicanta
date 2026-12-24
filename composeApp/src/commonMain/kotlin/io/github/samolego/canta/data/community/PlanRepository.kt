@@ -3891,6 +3891,44 @@ class PlanRepository(
         commentsFor(COMMENT_KIND_APP, packageName, viewer)
 
     /**
+     * 应用评论总数（收藏更新检测用）：读不到返回 null，空线程才是 0。
+     *
+     * 自己按「边缘 → comments_for（带 viewer）→ comments_for（不带 viewer）」读，返回 null 就
+     * 判失败；**不**在调用结束后去看共享的 `lastError`（那一次读里可能已经跑过好几趟 RPC，
+     * 别的并发调用也会改写它，读到的未必属于这一趟）。
+     */
+    suspend fun appCommentCount(packageName: String, viewer: String = ""): Int? {
+        if (packageName.isBlank()) return null
+        if (COMMENT_EDGE_READ_ENABLED) {
+            val proof = callerToken()
+            commentEdgeRead.comments(
+                kind = COMMENT_KIND_APP,
+                target = packageName,
+                limit = COMMENT_EDGE_READ_LIMIT,
+                viewer = viewer,
+                token = proof,
+            )?.let { edge ->
+                markAnswered()
+                return edge.size
+            }
+        }
+        val body = buildJsonObject {
+            put("p_kind", COMMENT_KIND_APP)
+            put("p_target", packageName)
+            put("p_voter", viewer)
+        }.toString()
+        rpc("comments_for", body)?.let { text -> return parseComments(text).size }
+        if (viewer.isNotEmpty()) {
+            val plain = buildJsonObject {
+                put("p_kind", COMMENT_KIND_APP)
+                put("p_target", packageName)
+            }.toString()
+            rpc("comments_for", plain)?.let { text -> return parseComments(text).size }
+        }
+        return null
+    }
+
+    /**
      * 任意 kind 的评论线程（`kind` / `target` 在后端都是自由文本）。
      *
      * 加一种页面不必动库：推荐页的条目就是 `recommend` + 项目地址。机场那条不走这里——它另有

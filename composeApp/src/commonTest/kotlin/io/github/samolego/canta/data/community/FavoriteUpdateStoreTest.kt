@@ -86,6 +86,32 @@ class FavoriteUpdateStoreTest {
     }
 
     @Test
+    fun appPackageNamesUseStringKeysNotNumericIds() {
+        val store = FavoriteUpdateStore(MemoryStorage())
+        store.observe(FavoriteKind.APP, "com.example.app", appFavoriteVersion(2))
+        assertFalse(store.hasUpdates())
+        assertTrue(store.observe(FavoriteKind.APP, "com.example.app", appFavoriteVersion(3)))
+        assertEquals(setOf("com.example.app"), store.updatedKeys(FavoriteKind.APP))
+        assertTrue(store.updatedIds(FavoriteKind.APP).isEmpty())
+        store.acknowledge(FavoriteKind.APP, "com.example.app", appFavoriteVersion(3))
+        assertFalse(store.hasUpdates())
+    }
+
+    @Test
+    fun seeAdvancesTheBaselineAndClearsTheDotInOneStep() {
+        val store = FavoriteUpdateStore(MemoryStorage())
+        store.observe(FavoriteKind.APP, "com.example.app", appFavoriteVersion(2))
+        assertTrue(store.observe(FavoriteKind.APP, "com.example.app", appFavoriteVersion(5)))
+        assertTrue(store.hasUpdates())
+
+        store.see(FavoriteKind.APP, "com.example.app", appFavoriteVersion(5))
+        assertFalse(store.hasUpdates())
+        // 打开页面时已经看到 5 条：下一次检查同样的 5 条不能再亮；涨到 6 条才亮。
+        assertFalse(store.observe(FavoriteKind.APP, "com.example.app", appFavoriteVersion(5)))
+        assertTrue(store.observe(FavoriteKind.APP, "com.example.app", appFavoriteVersion(6)))
+    }
+
+    @Test
     fun forgetAndRetainDropOnlyUnwantedEntries() {
         val store = FavoriteUpdateStore(MemoryStorage())
         store.observe(FavoriteKind.PLAN, 1L, version(comments = 1))
