@@ -10,8 +10,8 @@ name: ✈️ Airport catalog sync
 
 on:
   schedule:
-    # UTC 03:23 → 北京 11:23。避开整点，减少被节流的机会。
-    - cron: '23 3 * * *'
+    # 每小时第 23 分钟运行（UTC），避开整点，减少被节流的机会。
+    - cron: '23 * * * *'
   workflow_dispatch:
     inputs:
       limit:
