@@ -106,8 +106,11 @@ jobs:
           # snapshot 行没有 device 列（0006 故意不投影：那是提交人自由文本），只有本地 0014 行才有；
           # 按 pkg 左连本地表取（同一条上报可能本地先提交、后来上游也收录，id 会不同），
           # 快照来源且仍为空的 device 由下一步从源表只读补齐。
-          # 已下发状态叠了 0042 的 overlay，快照行被工作流标过 published 后不会再出现。
-          SQL="select v.id, v.pkg, v.name, v.removal, v.notes, v.author, coalesce(l.device, '') as device, v.snapshot_generation from package_additions_visible v left join package_additions l on l.pkg = v.pkg where v.applied = 1 and v.published = 0 order by v.applied_at, v.id"
+          # published 的行也一起取：`site/bloat/level_fixes.json` 一旦被后来的提交整份覆盖回旧版本，
+          # 这些条目就会「已标下发、文件里却没有」，而 published=1 让它们永远排不进待下发队列。
+          # 取全量、由 Python 按「文件里有没有」判断，才能把被回退丢掉的条目自动补回来（已发布的行
+          # 不会在下面被重标 published，避免把 published_at 刷成当前时间）。
+          SQL="select v.id, v.pkg, v.name, v.removal, v.notes, v.author, coalesce(l.device, '') as device, v.snapshot_generation, v.published from package_additions_visible v left join package_additions l on l.pkg = v.pkg where v.applied = 1 order by v.applied_at, v.id"
           RESP=$(jq -n --arg sql "$SQL" '{sql:$sql}' | curl -sS --fail-with-body -X POST "$D1_URL" \
             -H "Authorization: Bearer $CLOUDFLARE_D1_TOKEN" \
             -H "Content-Type: application/json" \
@@ -118,7 +121,7 @@ jobs:
           fi
           echo "--- pending additions ---"
           echo "$RESP"
-          ROWS=$(printf '%s' "$RESP" | jq -c '[.result[0].results[]? | {id: .id, pkg: .pkg, name: .name, removal: .removal, notes: .notes, author: .author, device: .device, snapshot_generation: .snapshot_generation}]')
+          ROWS=$(printf '%s' "$RESP" | jq -c '[.result[0].results[]? | {id: .id, pkg: .pkg, name: .name, removal: .removal, notes: .notes, author: .author, device: .device, snapshot_generation: .snapshot_generation, published: .published}]')
           echo "rows=$ROWS" >> "$GITHUB_OUTPUT"
 
       # 快照投影故意不带 device（0006：提交人自由文本，可能含个人信息），所以快照来源的待下发
@@ -302,6 +305,12 @@ jobs:
           #      withOverrides），所以一份文件就够，不需要第二个源、也不需要多一次联网。
           additions = json.loads(os.environ.get('ADDITION_ROWS') or '[]')
           list_data = json.load(open(os.environ['LIST'], encoding='utf-8'))
+
+          def mark_addition(row):
+              # 已经 published 的行不再重标：标已下发那步是 insert or replace，会把 published_at 刷成现在。
+              if row.get('id') and not row.get('published'):
+                  published_addition_ids.append(int(row['id']))
+
           for row in additions:
               pkg = (row.get('pkg') or '').strip()
               removal = (row.get('removal') or '').strip()
@@ -311,8 +320,7 @@ jobs:
               if pkg in list_data:
                   # 名单里已经有这个包了：上报本身没有意义，只把它标成已处理。
                   print(f'skipped (already in the bloat list): {pkg}')
-                  if row.get('id'):
-                      published_addition_ids.append(int(row['id']))
+                  mark_addition(row)
                   continue
               existing = packages.get(pkg)
               if existing:
@@ -320,8 +328,7 @@ jobs:
                   # 真实数据里曾出现 55 条已发布条目仍留在待下发集合（旧运行的 published 标记被跳过），
                   # 这里覆盖会改写 notes（还会因快照没有 device 丢掉设备标签）；只把它标成已处理。
                   print(f'skipped (already in level_fixes.json, keeping existing entry): {pkg}')
-                  if row.get('id'):
-                      published_addition_ids.append(int(row['id']))
+                  mark_addition(row)
                   continue
               name = (row.get('name') or '').strip() or pkg
               why = (row.get('notes') or '').strip()
@@ -345,8 +352,7 @@ jobs:
                   'issue': 0,
                   'notes': {'zh': note, 'en': note},
               }
-              if row.get('id'):
-                  published_addition_ids.append(int(row['id']))
+              mark_addition(row)
               merged_any = True
               print(f'added by report: {pkg} -> {removal}')
 
