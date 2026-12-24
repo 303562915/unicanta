@@ -245,7 +245,7 @@ fun FloatingPillBar(
                                 shape = shape,
                                 shadow = DropShadow(
                                     radius = 24.dp,
-                                    color = colors.shadow,
+                                    color = Color.Black,
                                     offset = DpOffset(0.dp, 8.dp),
                                     alpha = 0.08f * shadowStrength,
                                 ),
@@ -254,7 +254,7 @@ fun FloatingPillBar(
                                 shape = shape,
                                 shadow = DropShadow(
                                     radius = 3.dp,
-                                    color = colors.shadow,
+                                    color = Color.Black,
                                     offset = DpOffset(0.dp, 1.dp),
                                     alpha = 0.04f * shadowStrength,
                                 ),
