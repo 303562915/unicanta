@@ -240,6 +240,7 @@ private const val SEARCH_URL = "https://www.bing.com/search?q="
 internal data class BrowserLink(
     val title: String,
     val url: String,
+    val time: Long = 0L,
 )
 
 /** 一个浏览器标签页（单 WebView 切换 URL，列表持久化到本机）。 */
@@ -311,7 +312,7 @@ internal object BrowserStore {
                     val item = array.optJSONObject(index) ?: continue
                     val url = item.optString("url")
                     if (!isWebUrl(url)) continue
-                    add(BrowserLink(item.optString("title"), url))
+                    add(BrowserLink(item.optString("title"), url, item.optLong("time")))
                 }
             }
         }.getOrDefault(emptyList())
@@ -320,7 +321,12 @@ internal object BrowserStore {
     private fun write(context: Context, key: String, links: List<BrowserLink>) {
         val array = JSONArray()
         links.forEach { link ->
-            array.put(JSONObject().put("title", link.title).put("url", link.url))
+            array.put(
+                JSONObject()
+                    .put("title", link.title)
+                    .put("url", link.url)
+                    .put("time", link.time),
+            )
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
@@ -799,7 +805,7 @@ private fun InAppBrowserScreen(
                                 }
                                 tabs = updatedTabs
                                 BrowserStore.saveTabs(ctx, updatedTabs, activeTabId)
-                                history = (listOf(BrowserLink(title, finalUrl)) +
+                                history = (listOf(BrowserLink(title, finalUrl, System.currentTimeMillis())) +
                                     history.filterNot { it.url == finalUrl }).take(HISTORY_LIMIT)
                                 BrowserStore.saveHistory(ctx, history)
 
@@ -921,6 +927,7 @@ private fun InAppBrowserScreen(
                         BrowserStore.saveHistory(context, history)
                     },
                     onClose = { panel = BrowserPanel.NONE },
+                    groupByDate = true,
                 )
 
                 BrowserPanel.CREDENTIALS -> BrowserCredentialsPanel(
@@ -1351,6 +1358,7 @@ private fun BrowserLinkPanel(
     onDelete: (BrowserLink) -> Unit,
     onClose: () -> Unit,
     onClear: (() -> Unit)? = null,
+    groupByDate: Boolean = false,
 ) {
     Column(
         modifier = Modifier
@@ -1360,15 +1368,20 @@ private fun BrowserLinkPanel(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 4.dp),
+                .padding(horizontal = 4.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onClose) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+            IconButton(onClick = onClose, modifier = Modifier.size(40.dp)) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "返回",
+                    modifier = Modifier.size(20.dp),
+                )
             }
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f),
             )
             if (onClear != null) {
@@ -1383,37 +1396,82 @@ private fun BrowserLinkPanel(
                 )
             }
         } else {
+            val groups = if (groupByDate) {
+                links.groupBy { historyDateLabel(it.time) }.toList()
+            } else {
+                listOf("" to links)
+            }
             LazyColumn(modifier = Modifier.fillMaxSize()) {
-                items(links, key = { it.url }) { link ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onOpen(link) }
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                groups.forEach { (label, groupItems) ->
+                    if (label.isNotEmpty()) {
+                        item(key = "date-$label") {
                             Text(
-                                text = link.title.ifBlank { link.url },
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = link.url,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                style = MaterialTheme.typography.bodySmall,
+                                text = label,
+                                fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 14.dp, top = 8.dp, bottom = 2.dp),
                             )
                         }
-                        IconButton(onClick = { onDelete(link) }) {
-                            Icon(Icons.Filled.Close, contentDescription = "删除")
+                    }
+                    items(groupItems, key = { it.url }) { link ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onOpen(link) }
+                                .padding(horizontal = 14.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            SiteLogo(
+                                host = hostOf(link.url).orEmpty(),
+                                modifier = Modifier.size(26.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = link.title.ifBlank { link.url },
+                                    fontSize = 13.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = link.url,
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            IconButton(
+                                onClick = { onDelete(link) },
+                                modifier = Modifier.size(30.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Close,
+                                    contentDescription = "删除",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
                         }
                     }
                 }
             }
         }
     }
+}
+
+private fun historyDateLabel(time: Long): String {
+    if (time <= 0L) return "更早"
+    val now = java.util.Calendar.getInstance()
+    val then = java.util.Calendar.getInstance().apply { timeInMillis = time }
+    fun sameDay(a: java.util.Calendar, b: java.util.Calendar): Boolean =
+        a.get(java.util.Calendar.YEAR) == b.get(java.util.Calendar.YEAR) &&
+            a.get(java.util.Calendar.DAY_OF_YEAR) == b.get(java.util.Calendar.DAY_OF_YEAR)
+    if (sameDay(now, then)) return "今天"
+    val yesterday = now.clone() as java.util.Calendar
+    yesterday.add(java.util.Calendar.DAY_OF_YEAR, -1)
+    if (sameDay(yesterday, then)) return "昨天"
+    return java.text.SimpleDateFormat("M月d日 E", java.util.Locale.CHINA).format(java.util.Date(time))
 }
 
 @Composable
@@ -1593,8 +1651,9 @@ private fun BrowserCredentialsPanel(
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
             }
             Text(
-                text = "已保存的账号密码",
-                style = MaterialTheme.typography.titleMedium,
+                text = "账号密码",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f),
             )
             IconButton(onClick = onCopyAll, enabled = credentials.isNotEmpty()) {
