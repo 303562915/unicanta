@@ -122,6 +122,8 @@ import io.github.samolego.canta.data.community.SponsorStore
 import io.github.samolego.canta.data.community.TitleStore
 import io.github.samolego.canta.data.community.InboxSummary
 import io.github.samolego.canta.data.community.FAVORITE_APP_MINE_CHECK_INTERVAL_MS
+import io.github.samolego.canta.data.community.FavoriteAppsApi
+import io.github.samolego.canta.data.community.UserEmailStore
 import io.github.samolego.canta.data.community.refreshFavoriteAppUpdates
 import io.github.samolego.canta.data.community.refreshFavoriteUpdates
 import io.github.samolego.canta.data.SavedChat
@@ -295,6 +297,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -1660,6 +1664,24 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     // 基线落盘在 FavoriteUpdateStore，检查失败不动已有红点，第一次看到只建基线不误报。
     val favoriteRevision by deps.favoriteUpdates.revision.collectAsStateWithLifecycle()
     val favoritesUpdated = remember(favoriteRevision) { deps.favoriteUpdates.hasUpdates() }
+    // 账号邮箱（个人资料里绑定）与收藏应用同步：服务端靠这两样发新评论邮件。
+    val userEmailStore = remember {
+        UserEmailStore(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) })
+    }
+    val favoriteAppsApi = remember {
+        FavoriteAppsApi(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) })
+    }
+    val favoriteAppsSyncLock = remember { Mutex() }
+    val syncSavedApps: () -> Unit = {
+        val apps = deps.savedApps.savedPackages()
+        val names = appListViewModel.apps.associate { it.packageName to it.name }
+        coroutineScope.launch {
+            favoriteAppsSyncLock.withLock {
+                favoriteAppsApi.sync(apps.map { pkg -> pkg to names[pkg].orEmpty() })
+            }
+        }
+    }
+    LaunchedEffect(Unit) { syncSavedApps() }
     var favoriteCheckedAt by remember { mutableStateOf(0L) }
     var favoriteAppsCheckedAt by remember { mutableStateOf(0L) }
     val refreshFavoriteAppsForMine: suspend () -> Unit = {
@@ -1704,6 +1726,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
             sharedPlans = sharedPlanStore,
             viewer = identity.owner.ifEmpty { identity.token },
         )
+        syncSavedApps()
     }
 
     // A share code pasted into the clipboard before the app was opened: read it once, then open
@@ -3083,6 +3106,8 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     recoveryCodeSet = recoveryCodeSet,
                     // 设备标识不可用（空/全零/全 F）才劝人设密码：那种机器的身份只靠一份能被删掉的文件。
                     deviceKeyStable = platform.deviceKeyIsStable(),
+                    // 账号邮箱：绑定后澎湃更新与收藏应用新评论提醒共用它。
+                    emailStore = userEmailStore,
                     // 弹窗里给用户看一眼原值：读不读得到，就是他这台机器要不要密码的原因。
                     androidId = deps.platform.androidId(),
                     // 头像上传走图床，那条路在 SocialRepository 上（PlanRepository 没有上传口）。
@@ -3322,6 +3347,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     mainViewModel = mainViewModel,
                     settingsViewModel = settingsViewModel,
                     setupGate = setupGate,
+                    onSavedAppsChanged = syncSavedApps,
                 )
             }
             backPreviewComposable(route = Screen.AppDetail.route) { entry ->
@@ -3346,6 +3372,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     mainViewModel = mainViewModel,
                     settingsViewModel = settingsViewModel,
                     setupGate = setupGate,
+                    onSavedAppsChanged = syncSavedApps,
                 )
             }
             backPreviewComposable(route = Screen.Uploader.route) { entry ->
@@ -3527,6 +3554,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                         appListViewModel.apps.firstOrNull { it.packageName == pkg }
                     },
                     onOpenApp = { pkg -> navController.navigate(Screen.AppDetail.routeForApp(pkg)) },
+                    onSavedAppsChanged = syncSavedApps,
                     loadSharedPlans = { ids ->
                         val identity = DeviceIdentity.current(deps.settings)
                         sharedPlanStore.list(identity.owner.ifEmpty { identity.token })?.filter { it.id in ids }
@@ -4682,6 +4710,8 @@ private fun AppDetailRoute(
     settingsViewModel: SettingsViewModel,
     /** 名字与头像设过了没有：没设过这一页的评论发不出去。 */
     setupGate: IdentitySetup = IdentitySetup.UNSET,
+    /** 收藏 / 取消收藏应用之后同步到服务端（邮件提醒用）。 */
+    onSavedAppsChanged: () -> Unit = {},
 ) {
     val txtCopied = stringResource(Res.string.ca_copied)
     var appProfile by remember { mutableStateOf<DeviceProfile?>(null) }
@@ -4720,6 +4750,7 @@ private fun AppDetailRoute(
         notes = deps.notes,
         savedApps = deps.savedApps,
         favoriteUpdates = deps.favoriteUpdates,
+        onSavedAppsChanged = onSavedAppsChanged,
         author = appAuthor,
         onOpenUrl = { platform.openUrl(it) },
         // 「推荐替换」那一行：条目本来就从我们自己的目录里取的，先在应用内打开它的详情页

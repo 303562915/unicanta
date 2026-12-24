@@ -2866,6 +2866,15 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="pf_image_compress">Couldn't compress this image — pick another</string>
     <string name="pf_avatar_failed">Avatar didn't upload — check the proxy and retry</string>
     <string name="pf_title">My profile</string>
+    <string name="pf_email_label">Email</string>
+    <string name="pf_email_desc">For HyperOS updates and new comments on saved apps</string>
+    <string name="pf_email_unbound">Not bound</string>
+    <string name="pf_email_hint">name@example.com</string>
+    <string name="pf_email_title">Bind email</string>
+    <string name="pf_email_invalid">Invalid email address</string>
+    <string name="pf_email_save_failed">Couldn't save the email — check the network and retry</string>
+    <string name="pf_email_test_sent">Email saved; test message sent</string>
+    <string name="pf_email_test_failed">Email saved, but the test message failed to send</string>
     <string name="pf_name_label">Name</string>
     <string name="pf_bio_label">Bio</string>
     <string name="pf_name_hint_new">Tap here to pick a name instead of %1$s</string>

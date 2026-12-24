@@ -1,6 +1,4 @@
-import { identityBindPublic, resolveIdentity } from "./identity.js";
-
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+import { emailOf, ensureIdentity } from "./user-email.js";
 
 function json(body, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -28,33 +26,6 @@ function parseMap(value) {
     return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
   } catch {
     return {};
-  }
-}
-
-async function ensureIdentity(request, env) {
-  try {
-    const identity = await resolveIdentity(request, env);
-    if (identity?.userId) return identity;
-  } catch {
-    // A token that has not been bound yet is registered below.
-  }
-  const token = request.headers.get("Authorization")?.replace(/^Bearer\s+/i, "").trim()
-    || request.headers.get("X-Canta-Token")?.trim()
-    || "";
-  if (token.length < 8) return null;
-  try {
-    const bindRequest = new Request(request.url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ token }),
-    });
-    const response = await identityBindPublic(bindRequest, env);
-    if (!response.ok) return null;
-    const body = await response.json();
-    const userId = String(body?.userId || "").trim();
-    return userId ? { userId, displayName: String(body?.displayName || "") } : null;
-  } catch {
-    return null;
   }
 }
 
@@ -112,11 +83,14 @@ export async function hyperosSubscription(request, env = {}) {
   if (!identity?.userId) return json({ error: "unauthorized" }, 401);
 
   const existing = await subscriptionRow(env, identity.userId);
+  // 邮箱统一在个人资料里绑定；这里只读账号邮箱，旧的订阅行只做兼容回退。
+  const boundEmail = await emailOf(env, identity.userId);
+  const email = boundEmail || String(existing?.email || "").trim().toLowerCase();
 
   if (request.method === "GET") {
     return json({
       subscription: {
-        email: existing?.email || "",
+        email,
         codenames: parseList(existing?.codenames),
         enabled: Boolean(existing?.enabled),
         weeklyProgress: Boolean(existing?.weekly_progress),
@@ -133,9 +107,9 @@ export async function hyperosSubscription(request, env = {}) {
     return json({ error: "invalid_json" }, 400);
   }
 
-  const email = String(payload?.email ?? "").trim().toLowerCase();
-  if (!email || email.length > 254 || !EMAIL_RE.test(email)) {
-    return json({ error: "invalid_email" }, 400);
+  // 页面不再收邮箱：没绑定账号邮箱就不让订阅/测试，让用户先去个人资料绑定。
+  if (!email) {
+    return json({ error: "email_not_bound" }, 400);
   }
   if (payload?.test === true) {
     try {
@@ -229,11 +203,12 @@ export async function notifyHyperosSubscribers(env = {}, options = {}) {
     return { ok: true, skipped: true, reason: "smtp_not_configured" };
   }
   const rows = await env.DB.prepare(
-    `SELECT s.user_id, s.email, s.codenames, s.notified,
+    `SELECT s.user_id, coalesce(nullif(e.email, ''), s.email) AS email, s.codenames, s.notified,
             coalesce(t.rom_announcements, 1) AS rom_announcements
        FROM hyperos_subscriptions s
+       LEFT JOIN user_emails e ON e.user_id = s.user_id
        LEFT JOIN hyperos_subscription_topics t ON t.user_id = s.user_id
-      WHERE s.enabled = 1 AND s.email <> ''`,
+      WHERE s.enabled = 1 AND coalesce(nullif(e.email, ''), s.email) <> ''`,
   ).all();
 
   let sent = 0;

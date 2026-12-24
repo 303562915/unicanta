@@ -1323,17 +1323,17 @@ private fun HyperOSEmailBindingPanel(
 ) {
     var selectedTab by remember { mutableStateOf("公告订阅") }
     var series by remember(selectedTab) { mutableStateOf(if (selectedTab == "订阅红米") "K系列" else "数字") }
-    var email by remember(subscription.email) { mutableStateOf(subscription.email) }
     var status by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     fun update(next: HyperOSEmailSubscription, success: String) {
-        onSubscriptionChange(next)
-        if (!validSubscriptionEmail(next.email)) {
-            status = "已暂存本机，保存邮箱后会同步账号。"
+        if (next.email.isBlank()) {
+            // 邮箱统一在「我的 → 个人资料」绑定；没绑上就什么都不改，也不假装已订阅。
+            status = "请先在个人资料绑定邮箱后再保存订阅。"
             return
         }
+        onSubscriptionChange(next)
         status = "正在保存…"
         busy = true
         scope.launch {
@@ -1365,7 +1365,7 @@ private fun HyperOSEmailBindingPanel(
                                 SubscriptionToggleRow(
                                     label = device.deviceName,
                                     checked = device.codename in subscription.deviceCodenames,
-                                    enabled = email.isNotBlank() && !busy,
+                                    enabled = subscription.email.isNotBlank() && !busy,
                                     onCheckedChange = { checked ->
                                         val codenames = if (checked) subscription.deviceCodenames + device.codename
                                             else subscription.deviceCodenames - device.codename
@@ -1380,7 +1380,7 @@ private fun HyperOSEmailBindingPanel(
                         }
                     }
                     Text(
-                        if (email.isBlank()) "先在下方保存邮箱，才可以接收机型更新通知。"
+                        if (subscription.email.isBlank()) "先在「我的 → 个人资料」绑定邮箱，才可以接收机型更新通知。"
                         else "选中机型有新的国内正式版或 Beta 版本时，更新检查才会向该邮箱发送邮件。",
                         fontSize = 12.sp,
                         lineHeight = 18.sp,
@@ -1423,61 +1423,21 @@ private fun HyperOSEmailBindingPanel(
             }
 
             SubscriptionCard {
-                Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("邮箱提醒", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = catalogText())
-                    OutlinedTextField(
-                        value = email,
-                        onValueChange = { email = it.trim(); status = "" },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("邮箱地址") },
-                        placeholder = { Text("name@example.com") },
-                        singleLine = true,
-                        shape = RoundedCornerShape(11.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = CatalogBlue,
-                            unfocusedBorderColor = catalogMuted().copy(alpha = .25f),
-                        ),
+                    Text(
+                        if (subscription.email.isNotBlank()) {
+                            "提醒邮箱：${subscription.email}\n在「我的 → 个人资料」里修改绑定邮箱。"
+                        } else {
+                            "尚未绑定邮箱：请到「我的 → 个人资料」绑定邮箱后再订阅。"
+                        },
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp,
+                        color = catalogMuted(),
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            onClick = {
-                                val trimmed = email.trim()
-                                if (!validSubscriptionEmail(trimmed)) {
-                                    status = "邮箱格式不正确"
-                                } else {
-                                    email = trimmed
-                                    update(subscription.copy(email = trimmed, enabled = true), "邮箱和订阅偏好已保存")
-                                }
-                            },
-                            modifier = Modifier.weight(1f).height(42.dp),
-                            shape = RoundedCornerShape(10.dp),
-                            enabled = !busy,
-                            colors = ButtonDefaults.buttonColors(containerColor = CatalogBlue, contentColor = Color.White),
-                        ) { Text("保存", fontSize = 13.sp) }
-                        OutlinedButton(
-                            onClick = {
-                                val trimmed = email.trim()
-                                if (!validSubscriptionEmail(trimmed)) {
-                                    status = "邮箱格式不正确"
-                                } else {
-                                    busy = true
-                                    status = "正在发送测试邮件…"
-                                    scope.launch {
-                                        val ok = store.sendTestEmail(trimmed)
-                                        busy = false
-                                        status = if (ok) "测试邮件已发送" else "发送失败，请检查邮箱或稍后重试。"
-                                    }
-                                }
-                            },
-                            modifier = Modifier.weight(1f).height(42.dp),
-                            shape = RoundedCornerShape(10.dp),
-                            enabled = !busy,
-                            border = BorderStroke(1.dp, catalogMuted().copy(alpha = .25f)),
-                        ) { Text("测试邮件", fontSize = 13.sp, color = CatalogBlue) }
-                    }
-                    if (status.isNotBlank()) Text(status, fontSize = 12.sp, color = catalogMuted())
                 }
             }
+            if (status.isNotBlank()) Text(status, fontSize = 12.sp, color = catalogMuted())
             if (selectedTab != "公告订阅") {
                 Text(
                     "已关注：${if (subscription.deviceCodenames.isEmpty()) "暂无" else subscription.deviceCodenames.joinToString("、")}",

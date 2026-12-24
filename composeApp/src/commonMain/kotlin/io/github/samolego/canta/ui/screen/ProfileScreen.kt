@@ -46,10 +46,12 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.core.ImageCrop
 import io.github.samolego.canta.data.community.SocialRepository
+import io.github.samolego.canta.data.community.UserEmailStore
 import io.github.samolego.canta.data.imagebed.ImageBed
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.cancel
@@ -83,6 +85,15 @@ import io.github.samolego.canta.generated.resources.pf_comments_desc
 import io.github.samolego.canta.generated.resources.pf_device_desc
 import io.github.samolego.canta.generated.resources.pf_device_label
 import io.github.samolego.canta.generated.resources.pf_device_none
+import io.github.samolego.canta.generated.resources.pf_email_desc
+import io.github.samolego.canta.generated.resources.pf_email_hint
+import io.github.samolego.canta.generated.resources.pf_email_invalid
+import io.github.samolego.canta.generated.resources.pf_email_label
+import io.github.samolego.canta.generated.resources.pf_email_save_failed
+import io.github.samolego.canta.generated.resources.pf_email_test_failed
+import io.github.samolego.canta.generated.resources.pf_email_test_sent
+import io.github.samolego.canta.generated.resources.pf_email_title
+import io.github.samolego.canta.generated.resources.pf_email_unbound
 import io.github.samolego.canta.generated.resources.pf_group_left
 import io.github.samolego.canta.generated.resources.pf_id_desc
 import io.github.samolego.canta.generated.resources.pf_id_label
@@ -120,6 +131,9 @@ import io.github.samolego.canta.generated.resources.up_saving
 /** 名字最长到这儿（和原来「我的」页那个对话框同一个数）：再长列表里那一行就该换行了。 */
 private const val MAX_NAME_LENGTH = 24
 
+/** 邮箱格式：与 Worker 端同一套粗判（一个 @、域名里有点、中间没有空白）。 */
+private val EMAIL_PATTERN = Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
+
 /** 中间那个头像的直径。 */
 private val AvatarSize = 96.dp
 
@@ -149,6 +163,8 @@ private val UploadSpinnerSize = 30.dp
 @Composable
 fun ProfileScreen(
     repository: SocialRepository? = null,
+    /** 账号邮箱：在个人资料里绑定，澎湃更新与收藏应用新评论提醒共用。 */
+    emailStore: UserEmailStore? = null,
     /** 这个安装的身份号，纯数字；还没拿到（没登录过）就是空串。 */
     owner: String,
     userName: String,
@@ -192,12 +208,22 @@ fun ProfileScreen(
     val txtAvatarFailed = stringResource(Res.string.pf_avatar_failed)
     val scope = rememberCoroutineScope()
     val defaultName = stringResource(Res.string.profile_default_name)
+    val txtEmailSaveFailed = stringResource(Res.string.pf_email_save_failed)
+    val txtEmailTestSent = stringResource(Res.string.pf_email_test_sent)
+    val txtEmailTestFailed = stringResource(Res.string.pf_email_test_failed)
 
     var uploading by remember { mutableStateOf(false) }
     var hint by remember { mutableStateOf<String?>(null) }
     var showRename by rememberSaveable { mutableStateOf(false) }
     var showRecovery by rememberSaveable { mutableStateOf(false) }
     var showBio by rememberSaveable { mutableStateOf(false) }
+    var showEmail by rememberSaveable { mutableStateOf(false) }
+    var boundEmail by remember { mutableStateOf("") }
+    var emailNotice by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(emailStore) {
+        val store = emailStore ?: return@LaunchedEffect
+        boundEmail = store.email().orEmpty()
+    }
     // 简介从后端读进来（进页时异步拿到）；保存后这里先本地更新，避免再等一次网络。
     var shownBio by remember(bio) { mutableStateOf(bio) }
     // 恢复码那一行的状态字：设过/没设过（口令本身这一页从不显示）。
@@ -263,6 +289,30 @@ fun ProfileScreen(
                 val ok = repository?.setBio(owner.trim(), newBio) ?: false
                 if (ok) shownBio = newBio
                 ok
+            },
+        )
+    }
+
+    if (showEmail) {
+        EmailDialog(
+            current = boundEmail,
+            onDismiss = { showEmail = false },
+            onSave = { value ->
+                showEmail = false
+                val store = emailStore
+                if (store == null) {
+                    emailNotice = txtEmailSaveFailed
+                } else {
+                    scope.launch {
+                        val ok = store.save(value)
+                        if (!ok) {
+                            emailNotice = txtEmailSaveFailed
+                        } else {
+                            boundEmail = value
+                            emailNotice = if (store.sendTest(value)) txtEmailTestSent else txtEmailTestFailed
+                        }
+                    }
+                }
             },
         )
     }
@@ -467,6 +517,34 @@ fun ProfileScreen(
                     trailing = { SettingsChevron() },
                 )
                 SettingsItem(
+                    title = stringResource(Res.string.pf_email_label),
+                    description = stringResource(Res.string.pf_email_desc),
+                    divider = true,
+                    onClick = { showEmail = true },
+                    trailing = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = if (boundEmail.isNotBlank()) {
+                                    boundEmail
+                                } else {
+                                    stringResource(Res.string.pf_email_unbound)
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (boundEmail.isNotBlank()) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.widthIn(max = 150.dp),
+                            )
+                            Spacer(Modifier.width(2.dp))
+                            SettingsChevron()
+                        }
+                    },
+                )
+                SettingsItem(
                     title = stringResource(Res.string.pf_id_label),
                     description = stringResource(Res.string.pf_id_desc),
                     divider = true,
@@ -519,6 +597,17 @@ fun ProfileScreen(
                             modifier = Modifier.widthIn(max = 170.dp),
                         )
                     },
+                )
+            }
+
+            emailNotice?.let { line ->
+                Text(
+                    text = line,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 6.dp),
                 )
             }
 
@@ -657,6 +746,67 @@ private fun RenameDialog(current: String, onDismiss: () -> Unit, onSave: (String
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { save() }),
         )
+    }
+}
+
+/**
+ * 绑定邮箱：输入 + 校验；保存与测试邮件的网络请求由上层 [ProfileScreen] 发起。
+ * 校验失败留在框里提示，不关窗。
+ */
+@Composable
+private fun EmailDialog(current: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    var value by remember { mutableStateOf(current) }
+    var message by remember { mutableStateOf<String?>(null) }
+    val invalid = stringResource(Res.string.pf_email_invalid)
+
+    fun submit() {
+        val trimmed = value.trim()
+        if (!EMAIL_PATTERN.matches(trimmed)) {
+            message = invalid
+        } else {
+            onSave(trimmed)
+        }
+    }
+
+    CantaDialog(
+        onDismissRequest = onDismiss,
+        title = stringResource(Res.string.pf_email_title),
+        buttons = {
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
+            TextButton(onClick = { submit() }) { Text(stringResource(Res.string.save)) }
+        },
+    ) {
+        Column {
+            OutlinedTextField(
+                value = value,
+                onValueChange = {
+                    if (it.length <= 254) {
+                        value = it
+                        message = null
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                textStyle = MaterialTheme.typography.bodyMedium,
+                shape = RoundedCornerShape(10.dp),
+                singleLine = true,
+                placeholder = {
+                    Text(
+                        text = stringResource(Res.string.pf_email_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { submit() }),
+            )
+            message?.let { line ->
+                Text(
+                    text = line,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+        }
     }
 }
 

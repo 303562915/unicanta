@@ -2651,6 +2651,15 @@
     <string name="pf_image_compress">這張圖壓不下來，換一張</string>
     <string name="pf_avatar_failed">頭像沒上傳成，檢查代理後再試</string>
     <string name="pf_title">個人主頁</string>
+    <string name="pf_email_label">郵箱</string>
+    <string name="pf_email_desc">用於接收澎湃更新與收藏應用的新評論提醒</string>
+    <string name="pf_email_unbound">未綁定</string>
+    <string name="pf_email_hint">name@example.com</string>
+    <string name="pf_email_title">綁定郵箱</string>
+    <string name="pf_email_invalid">郵箱格式不正確</string>
+    <string name="pf_email_save_failed">郵箱綁定失敗，請檢查網路後重試</string>
+    <string name="pf_email_test_sent">郵箱已綁定，測試郵件已發送</string>
+    <string name="pf_email_test_failed">郵箱已綁定，但測試郵件發送失敗</string>
     <string name="pf_name_label">名稱</string>
     <string name="pf_name_hint_new">點這裡起個名字，別拿 %1$s 當名字</string>
     <string name="pf_name_hint">別人看到的署名，隨時能改</string>

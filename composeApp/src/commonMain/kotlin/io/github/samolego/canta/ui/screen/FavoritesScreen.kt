@@ -143,6 +143,8 @@ fun FavoritesScreen(
     onOpenSharedPlan: (Long) -> Unit = {},
     /** 打开一个收藏应用的详情页。 */
     onOpenApp: (String) -> Unit = {},
+    /** 取消收藏应用之后调一次：上层把收藏应用同步到服务端（邮件提醒用）。 */
+    onSavedAppsChanged: () -> Unit = {},
     /** 按包名找本机应用（名称/图标）；找不到时列表退回包名显示。 */
     lookupApp: (String) -> AppInfo? = { null },
     /** 读某个应用的评论总数（更新检测用）；null 表示这一趟没读到。 */
@@ -538,6 +540,7 @@ fun FavoritesScreen(
                                             favoriteUpdates.forget(FavoriteKind.APP, row.packageName)
                                         }
                                         appIds = savedApps.savedPackages()
+                                        onSavedAppsChanged()
                                     },
                                 )
                             }

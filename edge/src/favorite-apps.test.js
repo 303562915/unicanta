@@ -1,0 +1,181 @@
+import { describe, expect, it, vi } from "vitest";
+
+const mockIdentity = vi.hoisted(() => ({ userId: "10003" }));
+vi.mock("./user-email.js", () => ({
+  ensureIdentity: async () => ({ userId: mockIdentity.userId, displayName: "" }),
+}));
+
+import { favoriteApps, notifyFavoriteAppComments } from "./favorite-apps.js";
+
+function fakeDb({ counts = {}, favorites = [], emails = [] } = {}) {
+  const state = {
+    counts: { ...counts },
+    favorites: favorites.map((f) => ({ ...f })),
+    emails: emails.map((e) => ({ ...e })),
+  };
+  return {
+    state,
+    prepare(sql) {
+      let args = [];
+      const stmt = {
+        bind(...values) { args = values; return stmt; },
+        async first() { return null; },
+        async all() {
+          if (sql.includes("FROM comments_visible")) {
+            const pkgs = args.map(String);
+            const rows = pkgs
+              .filter((p) => Object.prototype.hasOwnProperty.call(state.counts, p))
+              .map((p) => ({ target: p, n: state.counts[p] }));
+            return { results: rows };
+          }
+          if (sql.includes("SELECT package, name FROM favorite_apps WHERE user_id = ?")) {
+            return {
+              results: state.favorites
+                .filter((f) => f.user_id === args[0])
+                .map((f) => ({ package: f.package, name: f.name })),
+            };
+          }
+          if (sql.includes("SELECT package FROM favorite_apps WHERE user_id = ?")) {
+            return {
+              results: state.favorites
+                .filter((f) => f.user_id === args[0])
+                .map((f) => ({ package: f.package })),
+            };
+          }
+          if (sql.includes("JOIN user_emails e")) {
+            const rows = [];
+            for (const f of state.favorites) {
+              const email = state.emails.find((e) => e.user_id === f.user_id)?.email || "";
+              if (email) rows.push({ ...f, email });
+            }
+            return { results: rows };
+          }
+          return { results: [] };
+        },
+        async run() {
+          if (sql.includes("DELETE FROM favorite_apps")) {
+            state.favorites = state.favorites.filter((f) => !(f.user_id === args[0] && f.package === args[1]));
+            return { success: true, meta: { changes: 1 } };
+          }
+          if (sql.includes("INSERT INTO favorite_apps")) {
+            const [user_id, pkg, name, created_at, updated_at, notified_comments] = args;
+            const existing = state.favorites.find((f) => f.user_id === user_id && f.package === pkg);
+            if (existing) {
+              existing.name = name;
+              existing.updated_at = updated_at;
+            } else {
+              state.favorites.push({ user_id, package: pkg, name, created_at, updated_at, notified_comments });
+            }
+            return { success: true, meta: { changes: 1 } };
+          }
+          if (sql.includes("UPDATE favorite_apps SET notified_comments")) {
+            const [notified, updated_at, user_id, pkg] = args;
+            const row = state.favorites.find((f) => f.user_id === user_id && f.package === pkg);
+            if (row) {
+              row.notified_comments = notified;
+              row.updated_at = updated_at;
+            }
+            return { success: true, meta: { changes: 1 } };
+          }
+          return { success: true, meta: { changes: 0 } };
+        },
+      };
+      return stmt;
+    },
+  };
+}
+
+const envOf = (db) => ({ DB: db, IDENTITY_HMAC_SECRET: "secret" });
+
+describe("favoriteApps", () => {
+  it("new favorites start at the current comment count; existing ones keep their baseline", async () => {
+    const db = fakeDb({
+      counts: { "com.a": 7, "com.b": 2 },
+      favorites: [
+        { user_id: "10003", package: "com.b", name: "B", notified_comments: 1, created_at: "", updated_at: "" },
+      ],
+    });
+    const response = await favoriteApps(
+      new Request("https://edge.test/api/v1/favorite-apps", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ apps: [{ package: "com.a", name: "A" }, { package: "com.b", name: "B" }] }),
+      }),
+      envOf(db),
+    );
+    expect(response.status).toBe(200);
+    expect(db.state.favorites.find((f) => f.package === "com.a").notified_comments).toBe(7);
+    expect(db.state.favorites.find((f) => f.package === "com.b").notified_comments).toBe(1);
+  });
+
+  it("removing a favorite deletes its row", async () => {
+    const db = fakeDb({
+      favorites: [
+        { user_id: "10003", package: "com.a", name: "A", notified_comments: 0 },
+        { user_id: "10003", package: "com.b", name: "B", notified_comments: 0 },
+      ],
+    });
+    const response = await favoriteApps(
+      new Request("https://edge.test/api/v1/favorite-apps", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ apps: [{ package: "com.a", name: "A" }] }),
+      }),
+      envOf(db),
+    );
+    expect(response.status).toBe(200);
+    expect(db.state.favorites.map((f) => f.package)).toEqual(["com.a"]);
+  });
+
+  it("rejects requests without an identity", async () => {
+    mockIdentity.userId = "";
+    try {
+      const db = fakeDb();
+      const response = await favoriteApps(
+        new Request("https://edge.test/api/v1/favorite-apps", { method: "GET" }),
+        envOf(db),
+      );
+      expect(response.status).toBe(401);
+    } finally {
+      mockIdentity.userId = "10003";
+    }
+  });
+});
+
+describe("notifyFavoriteAppComments", () => {
+  it("emails once when comments grow, then stays quiet", async () => {
+    const db = fakeDb({
+      counts: { "com.a": 5 },
+      favorites: [{ user_id: "10003", package: "com.a", name: "App A", notified_comments: 3 }],
+      emails: [{ user_id: "10003", email: "u@example.com" }],
+    });
+    const sent = [];
+    const result = await notifyFavoriteAppComments(envOf(db), {
+      sendMail: async (_env, mail) => { sent.push(mail); },
+    });
+    expect(result).toMatchObject({ ok: true, checked: 1, sent: 1, failed: 0 });
+    expect(sent).toHaveLength(1);
+    expect(sent[0].to).toBe("u@example.com");
+    expect(sent[0].text).toContain("com.a");
+    expect(db.state.favorites[0].notified_comments).toBe(5);
+
+    const again = await notifyFavoriteAppComments(envOf(db), {
+      sendMail: async () => { throw new Error("should not send"); },
+    });
+    expect(again.sent).toBe(0);
+    expect(again.failed).toBe(0);
+  });
+
+  it("keeps the baseline when sending fails so the next run retries", async () => {
+    const db = fakeDb({
+      counts: { "com.a": 9 },
+      favorites: [{ user_id: "10003", package: "com.a", name: "App A", notified_comments: 4 }],
+      emails: [{ user_id: "10003", email: "u@example.com" }],
+    });
+    const failed = await notifyFavoriteAppComments(envOf(db), {
+      sendMail: async () => { throw new Error("smtp down"); },
+    });
+    expect(failed).toMatchObject({ ok: true, sent: 0, failed: 1 });
+    expect(db.state.favorites[0].notified_comments).toBe(4);
+  });
+});

@@ -529,6 +529,8 @@ fun AppDetailScreen(
     savedApps: AppSavedStore? = null,
     /** 收藏内容的更新基线（新评论红点）：与收藏列表共用同一份。 */
     favoriteUpdates: FavoriteUpdateStore? = null,
+    /** 收藏 / 取消收藏之后调一次：上层把收藏应用同步到服务端（邮件提醒用）。 */
+    onSavedAppsChanged: () -> Unit = {},
     author: String,
     onOpenUrl: (String) -> Unit,
     /**
@@ -1479,6 +1481,7 @@ fun AppDetailScreen(
                                         appFavoriteVersion(comments.size),
                                     )
                                 }
+                                onSavedAppsChanged()
                             },
                         ) {
                             Icon(

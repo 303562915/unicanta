@@ -2802,6 +2802,15 @@
     <string name="pf_image_compress">这张图压不下来，换一张</string>
     <string name="pf_avatar_failed">头像没上传成，检查代理后再试</string>
     <string name="pf_title">个人主页</string>
+    <string name="pf_email_label">邮箱</string>
+    <string name="pf_email_desc">用于接收澎湃更新与收藏应用的新评论提醒</string>
+    <string name="pf_email_unbound">未绑定</string>
+    <string name="pf_email_hint">name@example.com</string>
+    <string name="pf_email_title">绑定邮箱</string>
+    <string name="pf_email_invalid">邮箱格式不正确</string>
+    <string name="pf_email_save_failed">邮箱绑定失败，请检查网络后重试</string>
+    <string name="pf_email_test_sent">邮箱已绑定，测试邮件已发送</string>
+    <string name="pf_email_test_failed">邮箱已绑定，但测试邮件发送失败</string>
     <string name="pf_name_label">名字</string>
     <string name="pf_bio_label">个人介绍</string>
     <string name="pf_name_hint_new">点这里起个名字，别拿 %1$s 当名字</string>
