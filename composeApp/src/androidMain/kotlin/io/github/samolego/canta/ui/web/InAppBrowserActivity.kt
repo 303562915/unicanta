@@ -452,8 +452,9 @@ private fun InAppBrowserScreen(
         currentUrl = target.url
         pageTitle = target.title
         address = target.url
-        webView?.loadUrl(target.url)
+        webView?.stopLoading()
         webView?.clearHistory()
+        webView?.loadUrl(target.url)
     }
 
     fun openNewTab() {
@@ -466,8 +467,9 @@ private fun InAppBrowserScreen(
         currentUrl = startUrl
         pageTitle = ""
         address = startUrl
-        webView?.loadUrl(startUrl)
+        webView?.stopLoading()
         webView?.clearHistory()
+        webView?.loadUrl(startUrl)
     }
 
     fun closeTab(id: Long) {
@@ -485,8 +487,9 @@ private fun InAppBrowserScreen(
                 currentUrl = startUrl
                 pageTitle = ""
                 address = startUrl
-                webView?.loadUrl(startUrl)
+                webView?.stopLoading()
                 webView?.clearHistory()
+                webView?.loadUrl(startUrl)
             }
             return
         }
@@ -500,8 +503,9 @@ private fun InAppBrowserScreen(
             currentUrl = next.url
             pageTitle = next.title
             address = next.url
-            webView?.loadUrl(next.url)
+            webView?.stopLoading()
             webView?.clearHistory()
+            webView?.loadUrl(next.url)
         } else {
             persistTabs(remaining, activeTabId)
         }
