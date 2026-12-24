@@ -7,7 +7,9 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -22,8 +24,11 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,8 +38,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -44,11 +52,14 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
@@ -56,14 +67,15 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -78,6 +90,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
@@ -110,6 +123,15 @@ class InAppBrowserActivity : ComponentActivity() {
     private var webView: WebView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // 系统栏透明，靠 Compose 的 statusBarsPadding / navigationBarsPadding 留安全边距；
+        // 否则 Android 15 会强制铺到状态栏底下，顶栏贴着系统图标。
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
+        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+        }
         super.onCreate(savedInstanceState)
         val startUrl = intent.getStringExtra(EXTRA_URL)?.takeIf { isWebUrl(it) }
         if (startUrl == null) {
@@ -245,7 +267,9 @@ private fun InAppBrowserScreen(
     var progress by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(true) }
     var panel by remember { mutableStateOf(BrowserPanel.NONE) }
-    var menuOpen by remember { mutableStateOf(false) }
+    var sheetOpen by remember { mutableStateOf(false) }
+    var canGoBack by remember { mutableStateOf(false) }
+    var canGoForward by remember { mutableStateOf(false) }
     var bookmarks by remember { mutableStateOf(BrowserStore.bookmarks(context)) }
     var history by remember { mutableStateOf(BrowserStore.history(context)) }
     var pendingLogin by remember { mutableStateOf<BrowserCredential?>(null) }
@@ -286,6 +310,27 @@ private fun InAppBrowserScreen(
     fun removeHistory(url: String) {
         history = history.filterNot { it.url == url }
         BrowserStore.saveHistory(context, history)
+    }
+
+    fun syncHistoryState() {
+        canGoBack = webView?.canGoBack() == true
+        canGoForward = webView?.canGoForward() == true
+    }
+
+    fun closePanelOrGoBack() {
+        when {
+            panel != BrowserPanel.NONE -> panel = BrowserPanel.NONE
+            webView?.canGoBack() == true -> {
+                webView?.goBack()
+                syncHistoryState()
+            }
+            else -> onFinish()
+        }
+    }
+
+    fun goHome() {
+        panel = BrowserPanel.NONE
+        webView?.loadUrl(startUrl)
     }
 
     /** 把当前整份账号密码加密后写进云端（失败不抛，只给可选提示）。 */
@@ -333,11 +378,7 @@ private fun InAppBrowserScreen(
     }
 
     BackHandler {
-        when {
-            panel != BrowserPanel.NONE -> panel = BrowserPanel.NONE
-            webView?.canGoBack() == true -> webView?.goBack()
-            else -> onFinish()
-        }
+        closePanelOrGoBack()
     }
 
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -358,24 +399,30 @@ private fun InAppBrowserScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
+        // 顶栏：状态栏下面留出安全区，地址/搜索胶囊 + 刷新，样式照 Via 的极简顶栏。
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 4.dp),
+                .statusBarsPadding()
+                .padding(start = 10.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)
+                .height(44.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            IconButton(onClick = {
-                if (webView?.canGoBack() == true) webView?.goBack() else onFinish()
-            }) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
-            }
             Surface(
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(44.dp)
+                    .border(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f),
+                        shape = RoundedCornerShape(22.dp),
+                    ),
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surface,
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 10.dp),
+                    modifier = Modifier.padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
@@ -384,7 +431,7 @@ private fun InAppBrowserScreen(
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(18.dp),
                     )
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(8.dp))
                     BasicTextField(
                         value = address,
                         onValueChange = { address = it },
@@ -415,87 +462,15 @@ private fun InAppBrowserScreen(
                     )
                 }
             }
-            IconButton(onClick = { webView?.reload() }) {
-                Icon(Icons.Filled.Refresh, contentDescription = "刷新")
-            }
-            Box {
-                IconButton(onClick = { menuOpen = true }) {
-                    Icon(Icons.Filled.MoreVert, contentDescription = "菜单")
-                }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    DropdownMenuItem(
-                        text = { Text(if (isBookmarked) "取消书签" else "添加书签") },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = if (isBookmarked) Icons.Filled.Star else Icons.Filled.StarBorder,
-                                contentDescription = null,
-                            )
-                        },
-                        onClick = {
-                            menuOpen = false
-                            toggleBookmark()
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("书签") },
-                        leadingIcon = { Icon(Icons.Filled.Star, contentDescription = null) },
-                        onClick = {
-                            menuOpen = false
-                            panel = BrowserPanel.BOOKMARKS
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("历史记录") },
-                        leadingIcon = { Icon(Icons.Filled.History, contentDescription = null) },
-                        onClick = {
-                            menuOpen = false
-                            panel = BrowserPanel.HISTORY
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("用浏览器打开") },
-                        leadingIcon = { Icon(Icons.Filled.OpenInBrowser, contentDescription = null) },
-                        onClick = {
-                            menuOpen = false
-                            openExternally(context, Uri.parse(currentUrl))
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("分享链接") },
-                        leadingIcon = { Icon(Icons.Filled.Share, contentDescription = null) },
-                        onClick = {
-                            menuOpen = false
-                            shareUrl(context, currentUrl)
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("已保存的账号密码") },
-                        leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null) },
-                        onClick = {
-                            menuOpen = false
-                            credentials = CredentialStore.all(context)
-                            panel = BrowserPanel.CREDENTIALS
-                        },
-                    )
-                    val hostForClear = savedHost
-                    if (hostForClear != null) {
-                        DropdownMenuItem(
-                            text = { Text("清除此站登录信息") },
-                            leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
-                            onClick = {
-                                menuOpen = false
-                                CredentialStore.remove(context, hostForClear)
-                                savedHost = null
-                                credentials = CredentialStore.all(context)
-                                uploadVault()
-                                toast(context, "已清除此站登录信息")
-                            },
-                        )
-                    }
-                }
+            IconButton(onClick = { webView?.reload() }, modifier = Modifier.size(44.dp)) {
+                Icon(
+                    imageVector = Icons.Filled.Refresh,
+                    contentDescription = "刷新",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp),
+                )
             }
         }
-
         if (loading) {
             FlProgressBar(progress = progress / 100f)
         } else {
@@ -573,12 +548,14 @@ private fun InAppBrowserScreen(
                                     if (!addressFocused) address = url
                                 }
                                 loading = true
+                                syncHistoryState()
                             }
 
                             override fun onPageFinished(view: WebView?, url: String?) {
                                 val finished = view ?: return
                                 loading = false
                                 progress = 100
+                                syncHistoryState()
                                 val finalUrl = finished.url ?: url ?: currentUrl
                                 if (!isWebUrl(finalUrl)) return
                                 currentUrl = finalUrl
@@ -683,6 +660,109 @@ private fun InAppBrowserScreen(
                 BrowserPanel.NONE -> Unit
             }
         }
+
+        // 底部工具条：照 Via 的五键布局（后退 / 前进 / 主页 / 书签 / 菜单）。
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 2.dp,
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .height(54.dp)
+                    .padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceEvenly,
+            ) {
+                IconButton(onClick = { closePanelOrGoBack() }) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "后退",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+                IconButton(
+                    onClick = {
+                        panel = BrowserPanel.NONE
+                        webView?.goForward()
+                        syncHistoryState()
+                    },
+                    enabled = canGoForward && panel == BrowserPanel.NONE,
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = "前进",
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+                IconButton(onClick = { goHome() }) {
+                    Icon(
+                        imageVector = Icons.Filled.Home,
+                        contentDescription = "主页",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+                IconButton(onClick = {
+                    panel = BrowserPanel.BOOKMARKS
+                }) {
+                    Icon(
+                        imageVector = Icons.Filled.Bookmark,
+                        contentDescription = "书签",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+                IconButton(onClick = { sheetOpen = true }) {
+                    Icon(
+                        imageVector = Icons.Filled.Menu,
+                        contentDescription = "菜单",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+            }
+        }
+    }
+
+    if (sheetOpen) {
+        val actions = buildList {
+            add(BrowserSheetAction("书签", Icons.Filled.Star, onClick = { panel = BrowserPanel.BOOKMARKS }))
+            add(BrowserSheetAction("历史", Icons.Filled.History, onClick = { panel = BrowserPanel.HISTORY }))
+            add(BrowserSheetAction("刷新", Icons.Filled.Refresh, onClick = { webView?.reload() }))
+            add(BrowserSheetAction("主页", Icons.Filled.Home, onClick = { goHome() }))
+            add(BrowserSheetAction("账号密码", Icons.Filled.Lock, onClick = {
+                credentials = CredentialStore.all(context)
+                panel = BrowserPanel.CREDENTIALS
+            }))
+            add(BrowserSheetAction(
+                label = if (isBookmarked) "取消书签" else "添加书签",
+                icon = if (isBookmarked) Icons.Filled.Star else Icons.Filled.StarBorder,
+                onClick = { toggleBookmark() },
+            ))
+            add(BrowserSheetAction("用浏览器打开", Icons.Filled.OpenInBrowser, onClick = {
+                openExternally(context, Uri.parse(currentUrl))
+            }))
+            add(BrowserSheetAction("分享", Icons.Filled.Share, onClick = { shareUrl(context, currentUrl) }))
+            val hostToClear = savedHost
+            if (hostToClear != null) {
+                add(BrowserSheetAction("清除登录", Icons.Filled.Delete, onClick = {
+                    CredentialStore.remove(context, hostToClear)
+                    savedHost = null
+                    credentials = CredentialStore.all(context)
+                    uploadVault()
+                    toast(context, "已清除此站登录信息")
+                }))
+            }
+        }
+        BrowserActionSheet(
+            onDismiss = { sheetOpen = false },
+            actions = actions,
+        )
     }
 
     pendingLogin?.let { candidate ->
@@ -713,6 +793,69 @@ private fun InAppBrowserScreen(
                 TextButton(onClick = { pendingLogin = null }) { Text("不保存") }
             },
         )
+    }
+}
+
+private data class BrowserSheetAction(
+    val label: String,
+    val icon: ImageVector,
+    val onClick: () -> Unit,
+)
+
+/** Via 风格的底部功能面板：一行四个图标文字按钮。 */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BrowserActionSheet(
+    onDismiss: () -> Unit,
+    actions: List<BrowserSheetAction>,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp)
+                .padding(top = 4.dp, bottom = 20.dp),
+        ) {
+            actions.chunked(4).forEach { rowActions ->
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    rowActions.forEach { action ->
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable {
+                                    onDismiss()
+                                    action.onClick()
+                                }
+                                .padding(vertical = 14.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Icon(
+                                imageVector = action.icon,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(26.dp),
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = action.label,
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    repeat(4 - rowActions.size) {
+                        Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+        }
     }
 }
 
