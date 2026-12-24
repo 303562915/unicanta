@@ -640,8 +640,8 @@
   "name": "Xperia主屏幕",
   "notes": "不可以删除,会丢失手势,无法上滑返回桌面",
   "pkg": "com.sonymobile.launcher",
-  "published": false,
-  "published_at": null,
+  "published": true,
+  "published_at": "2026-12-24T23:04:31.147900Z",
   "removal": "Recommended",
   "updated_at": "2026-12-24T14:58:43.487133Z"
  },
@@ -2044,7 +2044,7 @@
   "applied": true,
   "applied_at": "2026-12-24T08:53:45.199000Z",
   "author": "九章",
-  "author_id": "32268",
+  "author_id": "28677",
   "created_at": "2026-12-24T08:53:45.199000Z",
   "disagrees": 0,
   "id": 1798102425199630,
@@ -2061,7 +2061,7 @@
   "applied": true,
   "applied_at": "2026-12-24T09:44:15.653000Z",
   "author": "九章",
-  "author_id": "32268",
+  "author_id": "28677",
   "created_at": "2026-12-24T09:44:15.653000Z",
   "disagrees": 0,
   "id": 1798105455653306,
@@ -2105,7 +2105,7 @@
   "published": true,
   "published_at": "2026-12-24T17:49:42.659320Z",
   "removal": "Advanced",
-  "updated_at": "2026-12-24T11:25:03.024000Z"
+  "updated_at": "2026-12-24T17:49:42.659320Z"
  },
  {
   "agrees": 2,
@@ -2122,7 +2122,7 @@
   "published": true,
   "published_at": "2026-12-24T17:49:42.659320Z",
   "removal": "Advanced",
-  "updated_at": "2026-12-24T11:26:12.649000Z"
+  "updated_at": "2026-12-24T17:49:42.659320Z"
  },
  {
   "agrees": 2,
@@ -2139,7 +2139,7 @@
   "published": true,
   "published_at": "2026-12-24T17:49:42.659320Z",
   "removal": "Advanced",
-  "updated_at": "2026-12-24T11:27:26.861000Z"
+  "updated_at": "2026-12-24T17:49:42.659320Z"
  },
  {
   "agrees": 2,
@@ -2156,7 +2156,7 @@
   "published": true,
   "published_at": "2026-12-24T17:49:42.659320Z",
   "removal": "Advanced",
-  "updated_at": "2026-12-24T11:28:07.725000Z"
+  "updated_at": "2026-12-24T17:49:42.659320Z"
  },
  {
   "agrees": 2,
@@ -2173,7 +2173,7 @@
   "published": true,
   "published_at": "2026-12-24T17:49:42.659320Z",
   "removal": "Expert",
-  "updated_at": "2026-12-24T11:29:10.091000Z"
+  "updated_at": "2026-12-24T17:49:42.659320Z"
  },
  {
   "agrees": 2,
@@ -2190,7 +2190,7 @@
   "published": true,
   "published_at": "2026-12-24T17:49:42.659320Z",
   "removal": "Advanced",
-  "updated_at": "2026-12-24T11:30:03.567000Z"
+  "updated_at": "2026-12-24T17:49:42.659320Z"
  },
  {
   "agrees": 2,
@@ -2207,7 +2207,7 @@
   "published": true,
   "published_at": "2026-12-24T17:49:42.659320Z",
   "removal": "Expert",
-  "updated_at": "2026-12-24T11:31:18.303000Z"
+  "updated_at": "2026-12-24T17:49:42.659320Z"
  },
  {
   "agrees": 2,
@@ -2224,7 +2224,7 @@
   "published": true,
   "published_at": "2026-12-24T17:49:42.659320Z",
   "removal": "Expert",
-  "updated_at": "2026-12-24T11:32:06.738000Z"
+  "updated_at": "2026-12-24T17:49:42.659320Z"
  },
  {
   "agrees": 2,
@@ -2241,7 +2241,7 @@
   "published": true,
   "published_at": "2026-12-24T17:49:42.659320Z",
   "removal": "Recommended",
-  "updated_at": "2026-12-24T11:33:53.358000Z"
+  "updated_at": "2026-12-24T17:49:42.659320Z"
  },
  {
   "agrees": 2,
@@ -2258,7 +2258,7 @@
   "published": true,
   "published_at": "2026-12-24T17:49:42.659320Z",
   "removal": "Expert",
-  "updated_at": "2026-12-24T11:35:24.550000Z"
+  "updated_at": "2026-12-24T17:49:42.659320Z"
  },
  {
   "agrees": 2,
@@ -2275,7 +2275,7 @@
   "published": true,
   "published_at": "2026-12-24T17:49:42.659320Z",
   "removal": "Expert",
-  "updated_at": "2026-12-24T11:36:27.541000Z"
+  "updated_at": "2026-12-24T17:49:42.659320Z"
  },
  {
   "agrees": 2,
@@ -2292,7 +2292,7 @@
   "published": true,
   "published_at": "2026-12-24T17:49:42.659320Z",
   "removal": "Advanced",
-  "updated_at": "2026-12-24T11:38:59.855000Z"
+  "updated_at": "2026-12-24T17:49:42.659320Z"
  },
  {
   "agrees": 2,
@@ -2309,7 +2309,7 @@
   "published": true,
   "published_at": "2026-12-24T17:49:42.659320Z",
   "removal": "Expert",
-  "updated_at": "2026-12-24T11:40:44.660000Z"
+  "updated_at": "2026-12-24T17:49:42.659320Z"
  },
  {
   "agrees": 2,
@@ -2326,7 +2326,7 @@
   "published": true,
   "published_at": "2026-12-24T17:49:42.659320Z",
   "removal": "Expert",
-  "updated_at": "2026-12-24T11:42:19.096000Z"
+  "updated_at": "2026-12-24T17:49:42.659320Z"
  },
  {
   "agrees": 2,
@@ -2343,7 +2343,7 @@
   "published": true,
   "published_at": "2026-12-24T17:49:42.659320Z",
   "removal": "Advanced",
-  "updated_at": "2026-12-24T11:43:24.866000Z"
+  "updated_at": "2026-12-24T17:49:42.659320Z"
  },
  {
   "agrees": 2,
@@ -2360,7 +2360,7 @@
   "published": true,
   "published_at": "2026-12-24T17:49:42.659320Z",
   "removal": "Expert",
-  "updated_at": "2026-12-24T11:45:50.402000Z"
+  "updated_at": "2026-12-24T17:49:42.659320Z"
  },
  {
   "agrees": 2,
@@ -2377,7 +2377,7 @@
   "published": true,
   "published_at": "2026-12-24T17:49:42.659320Z",
   "removal": "Advanced",
-  "updated_at": "2026-12-24T11:46:53.200000Z"
+  "updated_at": "2026-12-24T17:49:42.659320Z"
  },
  {
   "agrees": 2,
@@ -2394,7 +2394,7 @@
   "published": true,
   "published_at": "2026-12-24T17:49:42.659320Z",
   "removal": "Advanced",
-  "updated_at": "2026-12-24T11:47:46.707000Z"
+  "updated_at": "2026-12-24T17:49:42.659320Z"
  },
  {
   "agrees": 2,
@@ -2411,7 +2411,7 @@
   "published": true,
   "published_at": "2026-12-24T17:49:42.659320Z",
   "removal": "Advanced",
-  "updated_at": "2026-12-24T11:48:43.220000Z"
+  "updated_at": "2026-12-24T17:49:42.659320Z"
  },
  {
   "agrees": 2,
@@ -2428,7 +2428,517 @@
   "published": true,
   "published_at": "2026-12-24T17:49:42.659320Z",
   "removal": "Expert",
-  "updated_at": "2026-12-24T11:51:20.166000Z"
+  "updated_at": "2026-12-24T17:49:42.659320Z"
+ },
+ {
+  "agrees": 2,
+  "applied": true,
+  "applied_at": "2026-12-24T19:46:08.313000Z",
+  "author": "摩托罗拉moto X30Pro MYUI 7.0",
+  "author_id": "21833",
+  "created_at": "2026-12-24T19:46:08.313000Z",
+  "disagrees": 0,
+  "id": 1798141568313528,
+  "name": "Moto",
+  "notes": "com.motorola.launcher.iconpack.moto\n \n类型：摩托原厂桌面图标资源包（图标包 APK），不是 launcher3 桌面主程序，无系统核心业务逻辑。\n​\n作用：给 Moto 自带启动器提供一套默认 Moto 风格图标素材；原厂桌面开启图标美化/统一图标形状时读取这里资源。\n\n卸载后果：用原厂桌面时，Moto 定制图标失效，变回原生默认图标；桌面基础功能、打开 App、手势、通话、WiFi 全都不受影响；如果已经在用第三方桌面，基本感知不到变化。\n​",
+  "pkg": "com.motorola.launcher.iconpack.moto",
+  "published": true,
+  "published_at": "2026-12-24T23:04:31.147900Z",
+  "removal": "Advanced",
+  "updated_at": "2026-12-24T19:46:08.313000Z"
+ },
+ {
+  "agrees": 2,
+  "applied": true,
+  "applied_at": "2026-12-24T19:49:53.694000Z",
+  "author": "摩托罗拉moto X30Pro MYUI 7.0",
+  "author_id": "21833",
+  "created_at": "2026-12-24T19:49:53.694000Z",
+  "disagrees": 0,
+  "id": 1798141793694799,
+  "name": "智能引擎",
+  "notes": "com.motorola.deviceshield.engine\n \n类型：摩托罗拉 DeviceShield 设备防护引擎主服务（带业务逻辑，不是单纯 overlay 资源包）\n​\n作用：摩托设备安全防护组件，负责设备风险检测、恶意应用扫描、安全校验、设备状态监控、部分防盗/设备保护相关策略执行。\n\n卸载后果：设备安全扫描、应用风险检测功能失效。",
+  "pkg": "com.motorola.deviceshield.engine",
+  "published": true,
+  "published_at": "2026-12-24T23:04:31.147900Z",
+  "removal": "Expert",
+  "updated_at": "2026-12-24T19:49:53.694000Z"
+ },
+ {
+  "agrees": 2,
+  "applied": true,
+  "applied_at": "2026-12-24T19:50:58.459000Z",
+  "author": "摩托罗拉moto X30Pro MYUI 7.0",
+  "author_id": "21833",
+  "created_at": "2026-12-24T19:50:58.459000Z",
+  "disagrees": 0,
+  "id": 1798141858459350,
+  "name": "时钟",
+  "notes": "com.motorola.cn.deskclock\n \n类型：摩托罗拉国行版时钟（桌面时钟/闹钟）定制包，属于 OEM 定制时钟应用，不是原生  com.android.deskclock \n​\n作用：提供国行适配的闹钟、世界时钟、计时器、秒表，国行时区、节假日、闹钟本地化提示等。\n\n卸载后果：摩托定制时钟无法使用；闹钟、计时器失效；原生时钟（如有）有可能顶上，也可能直接没有闹钟入口；通话、WiFi、其他系统功能不受影响。",
+  "pkg": "com.motorola.cn.deskclock",
+  "published": true,
+  "published_at": "2026-12-24T23:04:31.147900Z",
+  "removal": "Recommended",
+  "updated_at": "2026-12-24T19:50:58.459000Z"
+ },
+ {
+  "agrees": 2,
+  "applied": true,
+  "applied_at": "2026-12-24T19:52:16.567000Z",
+  "author": "摩托罗拉moto X30Pro MYUI 7.0",
+  "author_id": "21833",
+  "created_at": "2026-12-24T19:52:16.567000Z",
+  "disagrees": 0,
+  "id": 1798141936567415,
+  "name": "vendor_frameworkres_overlay",
+  "notes": "com.motorola.android.systemui.overlay.cmcc\n \n类型：摩托罗拉 SystemUI 的中国移动（CMCC）运营商 RRO 资源叠加包，无业务代码，只替换状态栏、系统 UI 相关资源。\n​\n作用：给移动定制/渠道版本提供状态栏运营商标识、移动专属图标、文字、布局资源；目标是  com.android.systemui ，不是 SystemUI 主程序本身，也不是通话基带。",
+  "pkg": "com.motorola.android.systemui.overlay.cmcc",
+  "published": true,
+  "published_at": "2026-12-24T23:04:31.147900Z",
+  "removal": "Advanced",
+  "updated_at": "2026-12-24T19:52:16.567000Z"
+ },
+ {
+  "agrees": 2,
+  "applied": true,
+  "applied_at": "2026-12-24T19:53:14.819000Z",
+  "author": "摩托罗拉moto X30Pro MYUI 7.0",
+  "author_id": "21833",
+  "created_at": "2026-12-24T19:53:14.819000Z",
+  "disagrees": 0,
+  "id": 1798141994819441,
+  "name": "vendor_frameworkres_overlay",
+  "notes": "com.motorola.android.systemui.overlay.ctcn\n \n类型：摩托罗拉 SystemUI 的中国电信（CTCN）运营商 RRO 资源叠加包，无业务代码，只覆盖状态栏 UI 资源。\n​\n作用：给电信渠道/定制版本提供电信专属状态栏标识、图标、文字、渠道样式；目标是  com.android.systemui ，不是 SystemUI 主程序，也不是通信基带。",
+  "pkg": "com.motorola.android.systemui.overlay.ctcn",
+  "published": true,
+  "published_at": "2026-12-24T23:04:31.147900Z",
+  "removal": "Advanced",
+  "updated_at": "2026-12-24T19:53:14.819000Z"
+ },
+ {
+  "agrees": 2,
+  "applied": true,
+  "applied_at": "2026-12-24T19:53:50.572000Z",
+  "author": "摩托罗拉moto X30Pro MYUI 7.0",
+  "author_id": "21833",
+  "created_at": "2026-12-24T19:53:50.572000Z",
+  "disagrees": 0,
+  "id": 1798142030572358,
+  "name": "vendor_frameworkres_overlay",
+  "notes": "com.motorola.android.systemui.overlay.cucn\n \n类型：摩托罗拉 SystemUI 的中国联通（CUCN）运营商 RRO 资源叠加包，无业务代码，仅覆盖状态栏 UI 资源。\n​\n作用：联通渠道定制资源，提供联通专属状态栏标识、图标、渠道文字样式；目标  com.android.systemui ，不是 SystemUI 主程序、不是基带通话底层。",
+  "pkg": "com.motorola.android.systemui.overlay.cucn",
+  "published": true,
+  "published_at": "2026-12-24T23:04:31.147900Z",
+  "removal": "Advanced",
+  "updated_at": "2026-12-24T19:53:50.572000Z"
+ },
+ {
+  "agrees": 2,
+  "applied": true,
+  "applied_at": "2026-12-24T19:55:13.089000Z",
+  "author": "摩托罗拉moto X30Pro MYUI 7.0",
+  "author_id": "21833",
+  "created_at": "2026-12-24T19:55:13.089000Z",
+  "disagrees": 0,
+  "id": 1798142113089875,
+  "name": "vendor_frameworkres_overlay",
+  "notes": "com.motorola.android.systemui.overlay.retcn\n \n类型：摩托罗拉中国大陆区域（retcn）SystemUI RRO 资源叠加包，无业务代码，只替换系统界面资源，目标  com.android.systemui \n​\n作用：提供国行区域对应的状态栏、通知、快捷面板等本地化资源、合规提示、国内默认 UI 配置；不是 SystemUI 主程序，不是通信底层。\n\n卸载后果：国行专属状态栏提示、区域适配 UI 资源异常。",
+  "pkg": "com.motorola.android.systemui.overlay.retcn",
+  "published": true,
+  "published_at": "2026-12-24T23:04:31.147900Z",
+  "removal": "Advanced",
+  "updated_at": "2026-12-24T19:55:13.089000Z"
+ },
+ {
+  "agrees": 2,
+  "applied": true,
+  "applied_at": "2026-12-24T19:58:12.186000Z",
+  "author": "摩托罗拉moto X30Pro MYUI 7.0",
+  "author_id": "21833",
+  "created_at": "2026-12-24T19:58:12.186000Z",
+  "disagrees": 0,
+  "id": 1798142292186631,
+  "name": "壁纸",
+  "notes": "com.motorola.wallpaper.cn\n \n类型：摩托国行版壁纸选择器（Wallpaper App），独立 APK，带壁纸预览、挑选功能，不是  com.android.wallpaper  原生壁纸服务。\n​\n作用：国行 Moto 自带壁纸应用，提供摩托原厂静态壁纸、部分动态壁纸、国行壁纸资源库、壁纸设置入口。已经设置好的现有壁纸一般不会立刻消失。\n\n卸载后果：这个 Moto 壁纸挑选界面无法打开，不能再从里面更换摩托自带壁纸；系统原有壁纸、第三方壁纸、桌面、通话、WiFi 不受影响；部分机型还有安卓原生壁纸入口兜底。",
+  "pkg": "com.motorola.wallpaper.cn",
+  "published": true,
+  "published_at": "2026-12-24T23:04:31.147900Z",
+  "removal": "Advanced",
+  "updated_at": "2026-12-24T19:58:12.186000Z"
+ },
+ {
+  "agrees": 2,
+  "applied": true,
+  "applied_at": "2026-12-24T20:02:00.252000Z",
+  "author": "摩托罗拉moto X30Pro MYUI 7.0",
+  "author_id": "21833",
+  "created_at": "2026-12-24T20:02:00.252000Z",
+  "disagrees": 0,
+  "id": 1798142520252596,
+  "name": "com.android.emergency.auto_generated_rro_vendor__",
+  "notes": "com.android.emergency.auto_generated_rro_vendor__\n \n类型：vendor 分区自动生成的紧急信息 RRO 资源叠加包，无业务代码，仅资源，目标是安卓紧急信息组件。\n​\n作用：提供厂商/硬件侧配套的紧急信息界面资源、文案、默认展示配置，比如紧急联系人、急救信息页面样式。\n\n卸载后果：紧急信息页面文字、展示异常。",
+  "pkg": "com.android.emergency.auto_generated_rro_vendor__",
+  "published": true,
+  "published_at": "2026-12-24T23:04:31.147900Z",
+  "removal": "Advanced",
+  "updated_at": "2026-12-24T20:02:00.252000Z"
+ },
+ {
+  "agrees": 2,
+  "applied": true,
+  "applied_at": "2026-12-24T20:04:07.209000Z",
+  "author": "摩托罗拉moto X30Pro MYUI 7.0",
+  "author_id": "21833",
+  "created_at": "2026-12-24T20:04:07.209000Z",
+  "disagrees": 0,
+  "id": 1798142647209602,
+  "name": "com.android.providers.settings.resources.overlay.NfcPrcWalletOverlayProduct",
+  "notes": "com.android.providers.settings.resources.overlay.NfcPrcWalletOverlayProduct\n \n类型：product 分区 RRO 资源叠加包，无业务代码；面向设置资源，标识含义：Prc 国行、Nfc + Wallet 钱包适配\n​\n作用：给设置提供国行 NFC 钱包相关默认资源、开关文案、配置标记（非接触支付、默认钱包相关设置项的展示资源）；不是 NFC 底层驱动、不是钱包主服务、不是 SettingsProvider 数据库本身。\n\n卸载后果：国行 NFC 钱包相关设置条目文字/展示异常。",
+  "pkg": "com.android.providers.settings.resources.overlay.NfcPrcWalletOverlayProduct",
+  "published": true,
+  "published_at": "2026-12-24T23:04:31.147900Z",
+  "removal": "Advanced",
+  "updated_at": "2026-12-24T20:04:07.209000Z"
+ },
+ {
+  "agrees": 2,
+  "applied": true,
+  "applied_at": "2026-12-24T20:07:36.982000Z",
+  "author": "摩托罗拉moto X30Pro MYUI 7.0",
+  "author_id": "21833",
+  "created_at": "2026-12-24T20:07:36.982000Z",
+  "disagrees": 0,
+  "id": 1798142856982255,
+  "name": "青苗",
+  "notes": "com.motorola.launcher.themepack.motocsapling\n \n类型：Moto 桌面配套主题资源包（themepack），属于桌面外观资源 APK，不含系统核心业务逻辑； motocsapling  是主题标识。\n​\n作用：给摩托原厂 Launcher3 提供这套“csapling”主题对应的配色、图标、样式资源；只在应用该主题时加载。\n\n卸载后果：这个主题无法应用/预览",
+  "pkg": "com.motorola.launcher.themepack.motocsapling",
+  "published": true,
+  "published_at": "2026-12-24T23:04:31.147900Z",
+  "removal": "Recommended",
+  "updated_at": "2026-12-24T20:07:36.982000Z"
+ },
+ {
+  "agrees": 2,
+  "applied": true,
+  "applied_at": "2026-12-24T20:08:58.882000Z",
+  "author": "摩托罗拉moto X30Pro MYUI 7.0",
+  "author_id": "21833",
+  "created_at": "2026-12-24T20:08:58.882000Z",
+  "disagrees": 0,
+  "id": 1798142938882828,
+  "name": "露营时光",
+  "notes": "com.motorola.launcher.themepack.campingtime\n \n类型：摩托原厂桌面主题包（Camping time，露营主题）APK，纯外观资源包，无系统核心业务逻辑。\n​\n作用：给 Moto 自带 Launcher3 提供这套「Camping time」主题配套壁纸、配色、图标资源；仅在选中该主题时加载。\n\n卸载后果：无法预览/应用这个露营主题。",
+  "pkg": "com.motorola.launcher.themepack.campingtime",
+  "published": true,
+  "published_at": "2026-12-24T23:04:31.147900Z",
+  "removal": "Recommended",
+  "updated_at": "2026-12-24T20:08:58.882000Z"
+ },
+ {
+  "agrees": 2,
+  "applied": true,
+  "applied_at": "2026-12-24T20:10:19.251000Z",
+  "author": "摩托罗拉moto X30Pro MYUI 7.0",
+  "author_id": "21833",
+  "created_at": "2026-12-24T20:10:19.251000Z",
+  "disagrees": 0,
+  "id": 1798143019251522,
+  "name": "锁屏轮播",
+  "notes": "com.motorola.wallpaperphotoshuffle\n \n类型：摩托罗拉照片随机换壁纸（Photo Shuffle）组件，属于壁纸附加功能服务，不是系统壁纸底层、不是桌面主程序。\n​\n作用：相册照片自动轮换壁纸功能，按周期随机从选定相册抽取图片，自动更换主屏幕/锁屏壁纸。\n\n卸载后果：照片自动随机换壁纸功能失效。",
+  "pkg": "com.motorola.wallpaperphotoshuffle",
+  "published": true,
+  "published_at": "2026-12-24T23:04:31.147900Z",
+  "removal": "Recommended",
+  "updated_at": "2026-12-24T20:10:19.251000Z"
+ },
+ {
+  "agrees": 2,
+  "applied": true,
+  "applied_at": "2026-12-24T20:11:35.609000Z",
+  "author": "摩托罗拉moto X30Pro MYUI 7.0",
+  "author_id": "21833",
+  "created_at": "2026-12-24T20:11:35.609000Z",
+  "disagrees": 0,
+  "id": 1798143095609512,
+  "name": "隔空接听来电",
+  "notes": "com.motorola.airgesture.incall（Air call‑acceptance 隔空接听来电）\n \n类型：摩托罗拉隔空手势接听来电独立组件（带业务逻辑，不是 overlay）\n​\n作用：来电时，通过隔空手势（挥手/手掌靠近）接听、拒接电话，部分机型支持手势免提自动开启；不是电话基带、通话主服务。\n\n卸载后果：隔空手势接电话功能消失；正常点按滑动接听、铃声、通话本身完全不受影响。",
+  "pkg": "com.motorola.airgesture.incall",
+  "published": true,
+  "published_at": "2026-12-24T23:04:31.147900Z",
+  "removal": "Advanced",
+  "updated_at": "2026-12-24T20:11:35.609000Z"
+ },
+ {
+  "agrees": 2,
+  "applied": true,
+  "applied_at": "2026-12-24T20:14:04.936000Z",
+  "author": "摩托罗拉moto X30Pro MYUI 7.0",
+  "author_id": "21833",
+  "created_at": "2026-12-24T20:14:04.936000Z",
+  "disagrees": 0,
+  "id": 1798143244936316,
+  "name": "设备服务",
+  "notes": "com.lenovo.lsf.device\n \n类型：联想 LSF（Lenovo Service Framework）设备服务（后台 OEM 支撑组件，Moto 部分固件搭载）\n​\n作用：联想服务框架的设备侧服务，承载联想账号支撑、厂商推送、设备状态上报、部分 OEM 组件间接口、部分远程/应用校验支撑；不是安卓底层通信核心，但属于 OEM 支撑集群一员。\n\n卸载后果：联想账号登录、联想官方推送、部分依赖 LSF 的 Moto/联想配套功能失效。",
+  "pkg": "com.lenovo.lsf.device",
+  "published": true,
+  "published_at": "2026-12-24T23:04:31.147900Z",
+  "removal": "Advanced",
+  "updated_at": "2026-12-24T20:14:04.936000Z"
+ },
+ {
+  "agrees": 2,
+  "applied": true,
+  "applied_at": "2026-12-24T20:15:36.505000Z",
+  "author": "摩托罗拉moto X30Pro MYUI 7.0",
+  "author_id": "21833",
+  "created_at": "2026-12-24T20:15:36.505000Z",
+  "disagrees": 0,
+  "id": 1798143336505172,
+  "name": "蜜桃",
+  "notes": "com.motorola.launcher.themepack.motoepeach\n \n类型：摩托原厂桌面主题包（themepack APK），纯外观资源包，不带系统核心业务逻辑； epeach  对应蜜桃/桃子主题标识。\n​\n作用：给 Moto 自带 Launcher3 提供这套蜜桃主题的壁纸、配色、图标资源，仅在选中该主题时加载。\n\n卸载后果：无法预览、应用这个蜜桃主题；桌面基础、App 打开、通话、WiFi 不受影响。。",
+  "pkg": "com.motorola.launcher.themepack.motoepeach",
+  "published": true,
+  "published_at": "2026-12-24T23:04:31.147900Z",
+  "removal": "Recommended",
+  "updated_at": "2026-12-24T20:15:36.505000Z"
+ },
+ {
+  "agrees": 2,
+  "applied": true,
+  "applied_at": "2026-12-24T20:16:43.053000Z",
+  "author": "摩托罗拉moto X30Pro MYUI 7.0",
+  "author_id": "21833",
+  "created_at": "2026-12-24T20:16:43.053000Z",
+  "disagrees": 0,
+  "id": 1798143403053307,
+  "name": "蓝鲸",
+  "notes": "com.motorola.launcher.themepack.motoawhale\n \n类型：摩托原厂桌面主题包（Whale 鲸鱼主题）APK，纯外观资源包，无系统核心业务逻辑。\n​\n作用：给 Moto 自带 Launcher3 提供这套鲸鱼主题对应的壁纸、配色、图标资源，仅在选中该主题时加载。\n\n卸载后果：无法预览、应用这个鲸鱼主题；桌面基础、App 打开、通话、WiFi 不受影响。",
+  "pkg": "com.motorola.launcher.themepack.motoawhale",
+  "published": true,
+  "published_at": "2026-12-24T23:04:31.147900Z",
+  "removal": "Recommended",
+  "updated_at": "2026-12-24T20:16:43.053000Z"
+ },
+ {
+  "agrees": 2,
+  "applied": true,
+  "applied_at": "2026-12-24T20:18:30.648000Z",
+  "author": "摩托罗拉moto X30Pro MYUI 7.0",
+  "author_id": "21833",
+  "created_at": "2026-12-24T20:18:30.648000Z",
+  "disagrees": 0,
+  "id": 1798143510648573,
+  "name": "自动调节亮度",
+  "notes": "com.motorola.adaptivebrightness\n \n类型：摩托罗拉自适应亮度定制服务（OEM 增强自动亮度组件，不是安卓原生亮度服务）\n​\n作用：在原生自动亮度基础上，加入摩托的亮度曲线、环境光校准、平滑调光策略，优化自动亮度表现。\n\n卸载后果：摩托定制的自适应调光逻辑失效；部分机型会回退到安卓原生自动亮度。",
+  "pkg": "com.motorola.adaptivebrightness",
+  "published": true,
+  "published_at": "2026-12-24T23:04:31.147900Z",
+  "removal": "Recommended",
+  "updated_at": "2026-12-24T20:18:30.648000Z"
+ },
+ {
+  "agrees": 2,
+  "applied": true,
+  "applied_at": "2026-12-24T20:20:50.342000Z",
+  "author": "摩托罗拉moto X30Pro MYUI 7.0",
+  "author_id": "21833",
+  "created_at": "2026-12-24T20:20:50.342000Z",
+  "disagrees": 0,
+  "id": 1798143650342076,
+  "name": "联想账号",
+  "notes": "com.lenovo.lsf\n \n类型：Lenovo Service Framework 联想服务框架主包（LSF 核心基础组件，区别于之前  com.lenovo.lsf.device  设备子服务、 com.lenovo.lsf.user  联想账号包）\n​\n作用：提供联想 OEM 公共基础能力：Lenovo ID 账号认证、厂商统一推送、设备校验、配套联想/Moto 官方服务之间的接口支撑、部分远程通知与应急更新通道；很多联想自家预装组件依赖它。\n\n卸载后果：联想账号登录、联想推送、依赖 LSF 的配套官方功能直接异常；部分机型会连带部分 Moto 原厂服务报错。",
+  "pkg": "com.lenovo.lsf",
+  "published": true,
+  "published_at": "2026-12-24T23:04:31.147900Z",
+  "removal": "Expert",
+  "updated_at": "2026-12-24T20:20:50.342000Z"
+ },
+ {
+  "agrees": 2,
+  "applied": true,
+  "applied_at": "2026-12-24T20:22:27.727000Z",
+  "author": "摩托罗拉moto X30Pro MYUI 7.0",
+  "author_id": "21833",
+  "created_at": "2026-12-24T20:22:27.727000Z",
+  "disagrees": 0,
+  "id": 1798143747727059,
+  "name": "紫藤",
+  "notes": "com.motorola.launcher.themepack.motobwisteria\n \n类型：摩托原厂桌面主题包（Wisteria，紫藤主题）APK，纯外观资源包，无系统核心业务逻辑。\n​\n作用：给 Moto 自带 Launcher3 提供这套紫藤主题的壁纸、配色、图标资源，只在选中该主题时加载。\n\n卸载后果：无法预览、应用这个紫藤主题；桌面基础、App 打开、通话、WiFi 不受影响。",
+  "pkg": "com.motorola.launcher.themepack.motobwisteria",
+  "published": true,
+  "published_at": "2026-12-24T23:04:31.147900Z",
+  "removal": "Recommended",
+  "updated_at": "2026-12-24T20:22:27.727000Z"
+ },
+ {
+  "agrees": 2,
+  "applied": true,
+  "applied_at": "2026-12-24T20:24:24.886000Z",
+  "author": "摩托罗拉moto X30Pro MYUI 7.0",
+  "author_id": "21833",
+  "created_at": "2026-12-24T20:24:24.886000Z",
+  "disagrees": 0,
+  "id": 1798143864886483,
+  "name": "相机调谐器",
+  "notes": "com.motorola.imagertuning_v（Moto Camera Tuner V）\n \n类型：摩托相机调优组件（Camera Tuner V），无独立界面的后台调参服务，不是相机底层驱动、不是相机 App 本体。\n​\n作用：加载官方图像调校参数，优化色彩、对比度、噪点、锐度、视频画质；所有调用相机的应用都可能受益；也负责接收线上相机调优更新，不用整包升级系统就能更新相机参数。\n\n卸载后果：相机还能打开，但会丢失这套摩托官方图像调校，色彩、降噪、锐化效果变差；部分场景预览/录像观感异常。",
+  "pkg": "com.motorola.imagertuning_v",
+  "published": true,
+  "published_at": "2026-12-24T23:04:31.147900Z",
+  "removal": "Advanced",
+  "updated_at": "2026-12-24T20:24:24.886000Z"
+ },
+ {
+  "agrees": 2,
+  "applied": true,
+  "applied_at": "2026-12-24T20:25:48.141000Z",
+  "author": "摩托罗拉moto X30Pro MYUI 7.0",
+  "author_id": "21833",
+  "created_at": "2026-12-24T20:25:48.141000Z",
+  "disagrees": 0,
+  "id": 1798143948141031,
+  "name": "琥珀",
+  "notes": "com.motorola.launcher.themepack.motofamber\n \n类型：摩托原厂桌面主题包（themepack APK），纯外观资源包，没有系统核心业务逻辑； motofamber  是该主题标识。\n​\n作用：给 Moto 自带 Launcher3 提供这套主题配套壁纸、配色、图标资源，仅选中该主题时才加载。\n\n卸载后果：无法预览和应用这个琥珀主题；桌面基础、App 打开、通话、WiFi 全部不受影响。",
+  "pkg": "com.motorola.launcher.themepack.motofamber",
+  "published": true,
+  "published_at": "2026-12-24T23:04:31.147900Z",
+  "removal": "Recommended",
+  "updated_at": "2026-12-24T20:25:48.141000Z"
+ },
+ {
+  "agrees": 2,
+  "applied": true,
+  "applied_at": "2026-12-24T20:26:52.889000Z",
+  "author": "摩托罗拉moto X30Pro MYUI 7.0",
+  "author_id": "21833",
+  "created_at": "2026-12-24T20:26:52.889000Z",
+  "disagrees": 0,
+  "id": 1798144012889961,
+  "name": "玉竹",
+  "notes": "com.motorola.launcher.themepack.motodbamboo\n \n类型：摩托原厂桌面主题包（竹子主题）APK，纯外观资源包，无系统核心业务逻辑\n​\n作用：给 Moto 自带 Launcher3 提供这套竹子主题的壁纸、配色、图标资源，仅选中该主题时加载\n\n卸载后果：不能预览、应用这个玉竹主题；桌面基础、App 启动、通话、WiFi 不受影响。",
+  "pkg": "com.motorola.launcher.themepack.motodbamboo",
+  "published": true,
+  "published_at": "2026-12-24T23:04:31.147900Z",
+  "removal": "Recommended",
+  "updated_at": "2026-12-24T20:26:52.889000Z"
+ },
+ {
+  "agrees": 2,
+  "applied": true,
+  "applied_at": "2026-12-24T20:28:21.867000Z",
+  "author": "摩托罗拉moto X30Pro MYUI 7.0",
+  "author_id": "21833",
+  "created_at": "2026-12-24T20:28:21.867000Z",
+  "disagrees": 0,
+  "id": 1798144101867136,
+  "name": "我的屏幕",
+  "notes": "com.motorola.myscreen\n \n类型：Moto「My Screen」原厂应用（部分折叠屏/新款 Moto 搭载），属于屏幕个性化、卡片、息屏/显示配套功能 App，不是底层显示驱动。\n​\n作用：承载我的屏幕、智能卡片、息屏小部件、锁屏/外屏自定义内容、显示相关个性化配置（不同固件有差异）\n\n卸载后果：My Screen 对应的卡片、息屏自定义、该 App 内的屏幕个性化功能失效；基础显示、自动亮度、通话、WiFi 不受影响。",
+  "pkg": "com.motorola.myscreen",
+  "published": true,
+  "published_at": "2026-12-24T23:04:31.147900Z",
+  "removal": "Advanced",
+  "updated_at": "2026-12-24T20:28:21.867000Z"
+ },
+ {
+  "agrees": 2,
+  "applied": true,
+  "applied_at": "2026-12-24T20:30:19.555000Z",
+  "author": "摩托罗拉moto X30Pro MYUI 7.0",
+  "author_id": "21833",
+  "created_at": "2026-12-24T20:30:19.555000Z",
+  "disagrees": 0,
+  "id": 1798144219555782,
+  "name": "慧眼识屏 (公测版)",
+  "notes": "com.motorola.smarteye\n \n类型：Moto 智能眼/注视感知配套服务（带业务逻辑，不是单纯 overlay；配套有  com.motorola.smarteye.provider.permission  权限组件），一般负责注视检测、Attentive Display（看着屏幕不熄灭）、抬眼感知、部分人脸辅助交互；不等于人脸解锁核心安全引擎。\n​\n作用：利用前置摄像头人脸检测实现“注视不息屏”、注视唤醒、部分智能显示辅助逻辑；不同固件实现略有差异。\n\n卸载后果：注视感知、看着屏幕保持常亮这类功能失效。",
+  "pkg": "com.motorola.smarteye",
+  "published": true,
+  "published_at": "2026-12-24T23:04:31.147900Z",
+  "removal": "Recommended",
+  "updated_at": "2026-12-24T20:30:19.555000Z"
+ },
+ {
+  "agrees": 2,
+  "applied": true,
+  "applied_at": "2026-12-24T20:32:26.479000Z",
+  "author": "摩托罗拉moto X30Pro MYUI 7.0",
+  "author_id": "21833",
+  "created_at": "2026-12-24T20:32:26.479000Z",
+  "disagrees": 0,
+  "id": 1798144346479512,
+  "name": "急救信息",
+  "notes": "com.motorola.cn.emergency\n \n类型：摩托国行版「紧急信息」独立 App（Emergency information），OEM 定制紧急信息应用，区别于 AOSP 原生  com.android.emergency 、小区广播预警服务。\n​\n作用：录入、展示锁屏可直接查看的急救资料：紧急联系人、血型、过敏病史等；配套国行本地化界面；不等于紧急呼叫底层、地震/无线预警广播；紧急电话拨号本身不受它控制。\n\n卸载后果：无法编辑、查看这套 Moto 国行紧急信息；锁屏紧急信息入口消失；正常拨紧急号码、通话基础功能不受影响；属于安全辅助功能。",
+  "pkg": "com.motorola.cn.emergency",
+  "published": true,
+  "published_at": "2026-12-24T23:04:31.147900Z",
+  "removal": "Advanced",
+  "updated_at": "2026-12-24T20:32:26.479000Z"
+ },
+ {
+  "agrees": 2,
+  "applied": true,
+  "applied_at": "2026-12-24T20:33:50.407000Z",
+  "author": "摩托罗拉moto X30Pro MYUI 7.0",
+  "author_id": "21833",
+  "created_at": "2026-12-24T20:33:50.407000Z",
+  "disagrees": 0,
+  "id": 1798144430407643,
+  "name": "ZhongSong",
+  "notes": "com.android.theme.font.zhongsongsource\n \n类型：摩托罗拉「中宋」字体资源包（字体来源组件），属于主题字体供给包，不是系统底层字体渲染引擎。\n​\n作用：在主题字体列表提供中宋字体，选中后加载这套中宋字形；系统默认字体、文字基础显示不依赖它。\n\n卸载后果：主题里无法选中、切换中宋字体。",
+  "pkg": "com.android.theme.font.zhongsongsource",
+  "published": true,
+  "published_at": "2026-12-24T23:04:31.147900Z",
+  "removal": "Recommended",
+  "updated_at": "2026-12-24T20:33:50.407000Z"
+ },
+ {
+  "agrees": 2,
+  "applied": true,
+  "applied_at": "2026-12-24T20:35:03.146000Z",
+  "author": "摩托罗拉moto X30Pro MYUI 7.0",
+  "author_id": "21833",
+  "created_at": "2026-12-24T20:35:03.146000Z",
+  "disagrees": 0,
+  "id": 1798144503146267,
+  "name": "vendor_frameworkres_overlay",
+  "notes": "com.motorola.android.systemui.overlay.xiaotian\n \n类型：SystemUI RRO 资源叠加包， xiaotian  对应联想小天（AI 助理）配套 UI 资源；无运行业务代码，只覆盖  com.android.systemui  的界面资源。\n​\n作用：给状态栏、快捷面板、弹窗等位置提供小天 AI 助理对应的图标、文案、布局资源（唤醒提示、AI 入口相关显示）；不是小天本体服务，也不是 SystemUI 核心。\n\n卸载后果：小天相关的状态栏/快捷面板 UI 标识、提示样式异常或消失；基础状态栏、通知、通话、WiFi 不受影响。",
+  "pkg": "com.motorola.android.systemui.overlay.xiaotian",
+  "published": true,
+  "published_at": "2026-12-24T23:04:31.147900Z",
+  "removal": "Recommended",
+  "updated_at": "2026-12-24T20:35:03.146000Z"
+ },
+ {
+  "agrees": 2,
+  "applied": true,
+  "applied_at": "2026-12-24T20:37:24.110000Z",
+  "author": "摩托罗拉moto X30Pro MYUI 7.0",
+  "author_id": "21833",
+  "created_at": "2026-12-24T20:37:24.110000Z",
+  "disagrees": 0,
+  "id": 1798144644110598,
+  "name": "RegService",
+  "notes": "com.motorola.regservice\n \n类型：摩托罗拉设备注册/报备后台服务（reg = registration，设备注册上报组件，不是激活向导主程序）\n​\n作用：负责设备信息上报、产品注册、保修/设备台账上报、厂商服务身份登记；部分版本和自动注册  com.motorola.autoregistration  配合；不是通话、基带、系统启动核心。\n\n卸载后果：设备自动向摩托/联想后台注册、保修上报、设备台账相关上报停止；已经正常激活使用的手机，通话、WiFi、指纹、基础系统功能一般不受影响；但部分机型厂商售后查询、设备识别、部分 OEM 云端配套服务异常。",
+  "pkg": "com.motorola.regservice",
+  "published": true,
+  "published_at": "2026-12-24T23:04:31.147900Z",
+  "removal": "Advanced",
+  "updated_at": "2026-12-24T20:37:24.110000Z"
+ },
+ {
+  "agrees": 1,
+  "applied": true,
+  "applied_at": "2026-12-24T23:28:10.488000Z",
+  "author": "#26218",
+  "author_id": "26218",
+  "created_at": "2026-12-24T23:28:10.488000Z",
+  "disagrees": 0,
+  "id": 1798154890488300,
+  "name": "android.frameworkres.overlay",
+  "notes": "总库没有，我用来上传总库，推荐卸载那里，有人懂的麻烦更新一下",
+  "pkg": "android.frameworkres.overlay",
+  "published": false,
+  "published_at": null,
+  "removal": "Recommended",
+  "updated_at": "2026-12-24T23:28:10.488000Z"
  },
  {
   "agrees": 1,

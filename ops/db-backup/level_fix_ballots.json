@@ -1803,19 +1803,19 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.unionpay.tsmservice.mi",
-  "votes": 3
+  "votes": 4
  },
  {
   "choice": "Expert",
   "dimension": "level",
   "pkg": "com.unionpay.tsmservice.mi",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.unionpay.tsmservice.mi",
-  "votes": 3
+  "votes": 4
  },
  {
   "choice": "Advanced",

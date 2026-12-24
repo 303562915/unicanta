@@ -774,6 +774,186 @@
   "voter": "21833"
  },
  {
+  "addition_id": 1798141568313528,
+  "agree": true,
+  "created_at": "2026-12-24T19:46:08.313000Z",
+  "voter": "21833"
+ },
+ {
+  "addition_id": 1798141793694799,
+  "agree": true,
+  "created_at": "2026-12-24T19:49:53.694000Z",
+  "voter": "21833"
+ },
+ {
+  "addition_id": 1798141858459350,
+  "agree": true,
+  "created_at": "2026-12-24T19:50:58.459000Z",
+  "voter": "21833"
+ },
+ {
+  "addition_id": 1798141936567415,
+  "agree": true,
+  "created_at": "2026-12-24T19:52:16.567000Z",
+  "voter": "21833"
+ },
+ {
+  "addition_id": 1798141994819441,
+  "agree": true,
+  "created_at": "2026-12-24T19:53:14.819000Z",
+  "voter": "21833"
+ },
+ {
+  "addition_id": 1798142030572358,
+  "agree": true,
+  "created_at": "2026-12-24T19:53:50.572000Z",
+  "voter": "21833"
+ },
+ {
+  "addition_id": 1798142113089875,
+  "agree": true,
+  "created_at": "2026-12-24T19:55:13.089000Z",
+  "voter": "21833"
+ },
+ {
+  "addition_id": 1798142292186631,
+  "agree": true,
+  "created_at": "2026-12-24T19:58:12.186000Z",
+  "voter": "21833"
+ },
+ {
+  "addition_id": 1798142520252596,
+  "agree": true,
+  "created_at": "2026-12-24T20:02:00.252000Z",
+  "voter": "21833"
+ },
+ {
+  "addition_id": 1798142647209602,
+  "agree": true,
+  "created_at": "2026-12-24T20:04:07.209000Z",
+  "voter": "21833"
+ },
+ {
+  "addition_id": 1798142856982255,
+  "agree": true,
+  "created_at": "2026-12-24T20:07:36.982000Z",
+  "voter": "21833"
+ },
+ {
+  "addition_id": 1798142938882828,
+  "agree": true,
+  "created_at": "2026-12-24T20:08:58.882000Z",
+  "voter": "21833"
+ },
+ {
+  "addition_id": 1798143019251522,
+  "agree": true,
+  "created_at": "2026-12-24T20:10:19.251000Z",
+  "voter": "21833"
+ },
+ {
+  "addition_id": 1798143095609512,
+  "agree": true,
+  "created_at": "2026-12-24T20:11:35.609000Z",
+  "voter": "21833"
+ },
+ {
+  "addition_id": 1798143244936316,
+  "agree": true,
+  "created_at": "2026-12-24T20:14:04.936000Z",
+  "voter": "21833"
+ },
+ {
+  "addition_id": 1798143336505172,
+  "agree": true,
+  "created_at": "2026-12-24T20:15:36.505000Z",
+  "voter": "21833"
+ },
+ {
+  "addition_id": 1798143403053307,
+  "agree": true,
+  "created_at": "2026-12-24T20:16:43.053000Z",
+  "voter": "21833"
+ },
+ {
+  "addition_id": 1798143510648573,
+  "agree": true,
+  "created_at": "2026-12-24T20:18:30.648000Z",
+  "voter": "21833"
+ },
+ {
+  "addition_id": 1798143650342076,
+  "agree": true,
+  "created_at": "2026-12-24T20:20:50.342000Z",
+  "voter": "21833"
+ },
+ {
+  "addition_id": 1798143747727059,
+  "agree": true,
+  "created_at": "2026-12-24T20:22:27.727000Z",
+  "voter": "21833"
+ },
+ {
+  "addition_id": 1798143864886483,
+  "agree": true,
+  "created_at": "2026-12-24T20:24:24.886000Z",
+  "voter": "21833"
+ },
+ {
+  "addition_id": 1798143948141031,
+  "agree": true,
+  "created_at": "2026-12-24T20:25:48.141000Z",
+  "voter": "21833"
+ },
+ {
+  "addition_id": 1798144012889961,
+  "agree": true,
+  "created_at": "2026-12-24T20:26:52.889000Z",
+  "voter": "21833"
+ },
+ {
+  "addition_id": 1798144101867136,
+  "agree": true,
+  "created_at": "2026-12-24T20:28:21.867000Z",
+  "voter": "21833"
+ },
+ {
+  "addition_id": 1798144219555782,
+  "agree": true,
+  "created_at": "2026-12-24T20:30:19.555000Z",
+  "voter": "21833"
+ },
+ {
+  "addition_id": 1798144346479512,
+  "agree": true,
+  "created_at": "2026-12-24T20:32:26.479000Z",
+  "voter": "21833"
+ },
+ {
+  "addition_id": 1798144430407643,
+  "agree": true,
+  "created_at": "2026-12-24T20:33:50.407000Z",
+  "voter": "21833"
+ },
+ {
+  "addition_id": 1798144503146267,
+  "agree": true,
+  "created_at": "2026-12-24T20:35:03.146000Z",
+  "voter": "21833"
+ },
+ {
+  "addition_id": 1798144644110598,
+  "agree": true,
+  "created_at": "2026-12-24T20:37:24.110000Z",
+  "voter": "21833"
+ },
+ {
+  "addition_id": 1798154890488300,
+  "agree": true,
+  "created_at": "2026-12-24T23:28:10.488000Z",
+  "voter": "26218"
+ },
+ {
   "addition_id": 2,
   "agree": true,
   "created_at": "2026-11-30T00:18:42.315133Z",
