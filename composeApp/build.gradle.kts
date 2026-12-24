@@ -336,6 +336,7 @@ kotlin {
             implementation(libs.ktor.client.okhttp)
         }
         androidMain.dependencies {
+            implementation(libs.androidx.activity.compose)
             implementation(project(":telemetryCleaner"))
             implementation(libs.androidx.core.ktx)
             implementation(libs.androidx.biometric)

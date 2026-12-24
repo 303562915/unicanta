@@ -20,7 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
@@ -595,7 +595,7 @@ fun AirportDetailScreen(
                         }
                         IconButton(onClick = { platform.openUrl(siteUrl) }) {
                             Icon(
-                                imageVector = Icons.Filled.OpenInNew,
+                                imageVector = Icons.Filled.OpenInBrowser,
                                 contentDescription = stringResource(Res.string.ad_open_url),
                                 tint = MaterialTheme.colorScheme.primary,
                             )
