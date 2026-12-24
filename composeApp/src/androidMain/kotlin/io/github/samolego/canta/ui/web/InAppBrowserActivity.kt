@@ -2,6 +2,8 @@ package io.github.samolego.canta.ui.web
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -23,6 +25,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -44,6 +47,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Refresh
@@ -66,6 +70,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -84,8 +89,10 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import io.github.samolego.canta.data.community.BrowserVaultCloud
 import io.github.samolego.canta.ui.fl.FlProgressBar
 import io.github.samolego.canta.ui.theme.CantaTheme
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -161,7 +168,7 @@ class InAppBrowserActivity : ComponentActivity() {
     }
 }
 
-private enum class BrowserPanel { NONE, BOOKMARKS, HISTORY }
+private enum class BrowserPanel { NONE, BOOKMARKS, HISTORY, CREDENTIALS }
 
 private const val HISTORY_LIMIT = 200
 private const val SEARCH_URL = "https://www.bing.com/search?q="
@@ -243,6 +250,9 @@ private fun InAppBrowserScreen(
     var history by remember { mutableStateOf(BrowserStore.history(context)) }
     var pendingLogin by remember { mutableStateOf<BrowserCredential?>(null) }
     var savedHost by remember { mutableStateOf<String?>(null) }
+    var credentials by remember { mutableStateOf(CredentialStore.all(context)) }
+    var cloudBusy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val isBookmarked = bookmarks.any { it.url == currentUrl }
 
     fun submitAddress() {
@@ -276,6 +286,50 @@ private fun InAppBrowserScreen(
     fun removeHistory(url: String) {
         history = history.filterNot { it.url == url }
         BrowserStore.saveHistory(context, history)
+    }
+
+    /** 把当前整份账号密码加密后写进云端（失败不抛，只给可选提示）。 */
+    fun uploadVault(notify: Boolean = false) {
+        if (cloudBusy) return
+        val snapshot = credentials
+        if (snapshot.isEmpty()) {
+            if (notify) toast(context, "本机还没有保存账号密码")
+            return
+        }
+        cloudBusy = true
+        scope.launch {
+            val token = BrowserVaultCloud.token()
+            val blob = CloudVaultCrypto.encrypt(CredentialStore.toJson(snapshot), token)
+            val ok = blob != null && BrowserVaultCloud.save(blob)
+            cloudBusy = false
+            if (notify) {
+                toast(
+                    context,
+                    if (ok) "已加密备份到云端" else "云端备份失败：${BrowserVaultCloud.lastError ?: "请检查网络或身份"}",
+                )
+            }
+        }
+    }
+
+    /** 从云端拉回备份，解密后合并进本机（同站点覆盖）。 */
+    fun restoreVault() {
+        if (cloudBusy) return
+        cloudBusy = true
+        scope.launch {
+            val token = BrowserVaultCloud.token()
+            val blob = BrowserVaultCloud.load()
+            val plain = blob?.let { CloudVaultCrypto.decrypt(it, token) }
+            val restored = plain?.let { CredentialStore.fromJson(it) }
+            if (restored == null) {
+                cloudBusy = false
+                toast(context, if (blob == null) "云端还没有备份，或读取失败" else "云端备份无法解密")
+                return@launch
+            }
+            val count = CredentialStore.merge(context, restored)
+            credentials = CredentialStore.all(context)
+            cloudBusy = false
+            toast(context, "已从云端恢复 $count 条账号密码")
+        }
     }
 
     BackHandler {
@@ -414,6 +468,15 @@ private fun InAppBrowserScreen(
                             shareUrl(context, currentUrl)
                         },
                     )
+                    DropdownMenuItem(
+                        text = { Text("已保存的账号密码") },
+                        leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null) },
+                        onClick = {
+                            menuOpen = false
+                            credentials = CredentialStore.all(context)
+                            panel = BrowserPanel.CREDENTIALS
+                        },
+                    )
                     val hostForClear = savedHost
                     if (hostForClear != null) {
                         DropdownMenuItem(
@@ -423,6 +486,8 @@ private fun InAppBrowserScreen(
                                 menuOpen = false
                                 CredentialStore.remove(context, hostForClear)
                                 savedHost = null
+                                credentials = CredentialStore.all(context)
+                                uploadVault()
                                 toast(context, "已清除此站登录信息")
                             },
                         )
@@ -593,6 +658,28 @@ private fun InAppBrowserScreen(
                     onClose = { panel = BrowserPanel.NONE },
                 )
 
+                BrowserPanel.CREDENTIALS -> BrowserCredentialsPanel(
+                    credentials = credentials,
+                    busy = cloudBusy,
+                    onCopy = { credential ->
+                        copyText(context, "账号密码", credentialText(credential))
+                    },
+                    onCopyAll = {
+                        if (credentials.isNotEmpty()) {
+                            copyText(context, "账号密码", credentials.joinToString("\n\n") { credentialText(it) })
+                        }
+                    },
+                    onDelete = { credential ->
+                        CredentialStore.remove(context, credential.host)
+                        if (savedHost == credential.host) savedHost = null
+                        credentials = CredentialStore.all(context)
+                        uploadVault()
+                    },
+                    onBackup = { uploadVault(notify = true) },
+                    onRestore = { restoreVault() },
+                    onClose = { panel = BrowserPanel.NONE },
+                )
+
                 BrowserPanel.NONE -> Unit
             }
         }
@@ -614,6 +701,8 @@ private fun InAppBrowserScreen(
                     pendingLogin = null
                     if (saved) {
                         savedHost = candidate.host
+                        credentials = CredentialStore.all(context)
+                        uploadVault()
                         toast(context, "已保存登录信息")
                     } else {
                         toast(context, "保存失败")
@@ -699,6 +788,113 @@ private fun BrowserLinkPanel(
             }
         }
     }
+}
+
+@Composable
+private fun BrowserCredentialsPanel(
+    credentials: List<BrowserCredential>,
+    busy: Boolean,
+    onCopy: (BrowserCredential) -> Unit,
+    onCopyAll: () -> Unit,
+    onDelete: (BrowserCredential) -> Unit,
+    onBackup: () -> Unit,
+    onRestore: () -> Unit,
+    onClose: () -> Unit,
+) {
+    var revealed by remember { mutableStateOf(setOf<String>()) }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onClose) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+            }
+            Text(
+                text = "已保存的账号密码",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(onClick = onCopyAll, enabled = credentials.isNotEmpty()) { Text("复制全部") }
+            TextButton(onClick = onBackup, enabled = !busy && credentials.isNotEmpty()) {
+                Text(if (busy) "同步中…" else "云备份")
+            }
+            TextButton(onClick = onRestore, enabled = !busy) { Text("从云端恢复") }
+        }
+        if (credentials.isEmpty()) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(
+                    text = "还没有保存过账号密码：在登录页点登录按钮时会询问是否保存",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 24.dp),
+                )
+            }
+        } else {
+            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                items(credentials, key = { it.host }) { credential ->
+                    val shown = credential.host in revealed
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = credential.host,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = credential.username.ifBlank { "（无账号）" },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = if (shown) credential.password else "••••••••",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.clickable {
+                                    revealed = if (shown) revealed - credential.host else revealed + credential.host
+                                },
+                            )
+                        }
+                        TextButton(onClick = { onCopy(credential) }) { Text("复制") }
+                        IconButton(onClick = { onDelete(credential) }) {
+                            Icon(Icons.Filled.Delete, contentDescription = "删除")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun credentialText(credential: BrowserCredential): String =
+    "网站：${credential.host}\n账号：${credential.username}\n密码：${credential.password}"
+
+private fun copyText(context: Context, label: String, text: String) {
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+    clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
+    toast(context, "已复制")
 }
 
 private fun openExternally(context: Context, uri: Uri) {

@@ -4,6 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import org.json.JSONArray
 import org.json.JSONObject
 import java.security.KeyStore
 import javax.crypto.Cipher
@@ -23,7 +24,7 @@ internal data class BrowserCredential(
  *
  * - 按 host 分开存；同一个 host 的登录页才会自动填。
  * - AES-GCM 加密后写进 SharedPreferences，密钥在 Android Keystore 里（不可导出）。
- * - 只在本机，不上传。
+ * - 默认只在本机；用户点「云备份」时整份列表再经 [CloudVaultCrypto] 加密后上传。
  */
 internal object CredentialStore {
     private const val ANDROID_KEYSTORE = "AndroidKeyStore"
@@ -61,6 +62,49 @@ internal object CredentialStore {
         val normalized = normalizeHost(host) ?: return
         prefs(context).edit().remove(normalized).apply()
     }
+
+    /** 本机全部已保存的账号密码，按 host 排序。 */
+    fun all(context: Context): List<BrowserCredential> =
+        prefs(context).all.keys
+            .mapNotNull { get(context, it) }
+            .sortedBy { it.host }
+
+    /** 把从云端恢复出来的条目合并进本机（同 host 覆盖），返回本次写入的条数。 */
+    fun merge(context: Context, incoming: List<BrowserCredential>): Int {
+        var count = 0
+        incoming.forEach { credential ->
+            if (save(context, credential)) count++
+        }
+        return count
+    }
+
+    /** 明文 JSON 数组，供云备份加密前 / 手动复制用。 */
+    fun toJson(credentials: List<BrowserCredential>): String {
+        val array = JSONArray()
+        credentials.forEach { credential ->
+            array.put(
+                JSONObject()
+                    .put("host", credential.host)
+                    .put("username", credential.username)
+                    .put("password", credential.password),
+            )
+        }
+        return array.toString()
+    }
+
+    /** 解析 [toJson] 的产物；格式不对返回 null。 */
+    fun fromJson(raw: String): List<BrowserCredential>? = runCatching {
+        val array = JSONArray(raw)
+        buildList {
+            for (index in 0 until array.length()) {
+                val item = array.optJSONObject(index) ?: continue
+                val host = normalizeHost(item.optString("host")) ?: continue
+                val password = item.optString("password")
+                if (password.isEmpty()) continue
+                add(BrowserCredential(host, item.optString("username"), password))
+            }
+        }
+    }.getOrNull()
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
