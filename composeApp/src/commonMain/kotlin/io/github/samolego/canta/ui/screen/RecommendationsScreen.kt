@@ -206,6 +206,7 @@ import io.github.samolego.canta.ui.component.rememberOpenedFresh
 import io.github.samolego.canta.ui.component.rememberRememberedListState
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.ScrollToTopEffect
+import io.github.samolego.canta.ui.component.bottomStackFold
 import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.ui.fl.FlGlyphIcon
 import io.github.samolego.canta.ui.fl.FlGlyphs
@@ -837,31 +838,43 @@ fun RecommendationsScreen(
                     ) {
                         if (queue.isNotEmpty()) {
                             item(key = "community-head") {
-                                SectionHeader(label = stringResource(Res.string.rec_section_community), count = queue.size, inset = 16.dp)
+                                Box(Modifier.bottomStackFold(voteQueueState, "community-head")) {
+                                    SectionHeader(label = stringResource(Res.string.rec_section_community), count = queue.size, inset = 16.dp)
+                                }
                             }
                             items(queue, key = { "suggest-${it.id}" }) { entry ->
-                                SuggestedRow(
-                                    app = entry,
-                                    voting = votingId == entry.id,
-                                    canVote = canVote,
-                                    inset = 16.dp,
-                                    onVote = { agree -> vote(entry, agree) },
-                                    onOpen = { openSuggestion(entry) },
-                                )
+                                Box(Modifier.bottomStackFold(voteQueueState, "suggest-${entry.id}")) {
+                                    SuggestedRow(
+                                        app = entry,
+                                        voting = votingId == entry.id,
+                                        canVote = canVote,
+                                        inset = 16.dp,
+                                        onVote = { agree -> vote(entry, agree) },
+                                        onOpen = { openSuggestion(entry) },
+                                    )
+                                }
                             }
                         } else if (displayedSuggested.isNotEmpty()) {
                             // 拉到了内容、但每一条都已经上榜：这不是"没人推荐"，说清楚去哪儿看。
                             item(key = "all-applied") {
-                                CommunityHint(text = stringResource(Res.string.rec_all_listed), inset = 16.dp)
+                                Box(Modifier.bottomStackFold(voteQueueState, "all-applied")) {
+                                    CommunityHint(text = stringResource(Res.string.rec_all_listed), inset = 16.dp)
+                                }
                             }
                         } else if (suggestError != null) {
                             // 委托属性不参与智能转换：先落到局部。
                             val suggestErrorText = suggestError.orEmpty()
                             item(key = "suggest-error") {
-                                CommunityHint(text = stringResource(Res.string.rec_load_error, suggestErrorText), inset = 16.dp)
+                                Box(Modifier.bottomStackFold(voteQueueState, "suggest-error")) {
+                                    CommunityHint(text = stringResource(Res.string.rec_load_error, suggestErrorText), inset = 16.dp)
+                                }
                             }
                         }
-                        item(key = "community-foot") { CommunityFoot(inset = 16.dp) }
+                        item(key = "community-foot") {
+                            Box(Modifier.bottomStackFold(voteQueueState, "community-foot")) {
+                                CommunityFoot(inset = 16.dp)
+                            }
+                        }
                     }
                 }
             } else if (shown == TAB_SHARE || shown == TAB_MINE) {
@@ -904,21 +917,27 @@ fun RecommendationsScreen(
                     contentPadding = PaddingValues(bottom = BarRoom),
                 ) {
                     item(key = "categories") {
-                        CategoryRail(
-                            selected = categoryPick,
-                            counts = categoryCounts,
-                            onSelect = { categoryPick = it },
-                        )
+                        Box(Modifier.bottomStackFold(listColumnState, "categories")) {
+                            CategoryRail(
+                                selected = categoryPick,
+                                counts = categoryCounts,
+                                onSelect = { categoryPick = it },
+                            )
+                        }
                     }
 
                     if (!searching && visibleApps.isEmpty()) {
-                        item(key = "empty") { EmptyNote() }
+                        item(key = "empty") {
+                            Box(Modifier.bottomStackFold(listColumnState, "empty")) { EmptyNote() }
+                        }
                     }
 
                     if (searching) {
                         if (found.isEmpty()) {
                             item(key = "no-hits") {
-                                NoHits(query = query, inset = 16.dp, onClear = { query = "" })
+                                Box(Modifier.bottomStackFold(listColumnState, "no-hits")) {
+                                    NoHits(query = query, inset = 16.dp, onClear = { query = "" })
+                                }
                             }
                         } else {
                             val foundFeatured = found.filter { it.featured }.map { app ->
@@ -929,32 +948,40 @@ fun RecommendationsScreen(
                             }
                             if (foundFeatured.isNotEmpty()) {
                                 item(key = "search-featured") {
-                                    FeaturedRail(apps = foundFeatured, onClick = openDetails)
+                                    Box(Modifier.bottomStackFold(listColumnState, "search-featured")) {
+                                        FeaturedRail(apps = foundFeatured, onClick = openDetails)
+                                    }
                                 }
                             }
                             items(foundRegular, key = { "hit-${it.id}" }) { app ->
+                                Box(Modifier.bottomStackFold(listColumnState, "hit-${app.id}")) {
+                                    RecommendationCard(
+                                        app = app,
+                                        onClick = { openDetails(app) },
+                                        onDownload = { downloadApp(app) },
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        if (displayFeatured.isNotEmpty()) {
+                            item(key = "featured") {
+                                Box(Modifier.bottomStackFold(listColumnState, "featured")) {
+                                    FeaturedRail(
+                                        apps = displayFeatured,
+                                        onClick = openDetails,
+                                    )
+                                }
+                            }
+                        }
+                        items(displayRegular, key = { it.id }) { app ->
+                            Box(Modifier.bottomStackFold(listColumnState, app.id)) {
                                 RecommendationCard(
                                     app = app,
                                     onClick = { openDetails(app) },
                                     onDownload = { downloadApp(app) },
                                 )
                             }
-                        }
-                    } else {
-                        if (displayFeatured.isNotEmpty()) {
-                            item(key = "featured") {
-                                FeaturedRail(
-                                    apps = displayFeatured,
-                                    onClick = openDetails,
-                                )
-                            }
-                        }
-                        items(displayRegular, key = { it.id }) { app ->
-                            RecommendationCard(
-                                app = app,
-                                onClick = { openDetails(app) },
-                                onDownload = { downloadApp(app) },
-                            )
                         }
                     }
                 }

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -63,6 +64,7 @@ import io.github.samolego.canta.data.recommend.CatalogAirport
 import io.github.samolego.canta.data.recommend.CrowdAirport
 import io.github.samolego.canta.data.recommend.normalizeAirportName
 import io.github.samolego.canta.ui.component.AppCardInset
+import io.github.samolego.canta.ui.component.bottomStackFold
 import io.github.samolego.canta.ui.fl.FlGlyphIcon
 import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
@@ -150,6 +152,7 @@ internal fun AirportCrowdTab(
     identityReady: Boolean = true,
 ) {
     val scope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
     // 下面这些提示在回调 / 协程里赋值，那里读不了 stringResource，先在这里取好。
     val txtOffline = stringResource(Res.string.ac_offline)
     val txtListFailed = stringResource(Res.string.ac_list_failed)
@@ -283,17 +286,20 @@ internal fun AirportCrowdTab(
             // 没有顶部提示了：状态就在每一行里，动作也在行里（加入 / 进群同一个位置）。
             LazyColumn(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
+                state = listState,
                 contentPadding = PaddingValues(bottom = 96.dp),
             ) {
                 if (entries.isEmpty()) {
                     item(key = "crowd-empty") {
-                        Text(
-                            text = error ?: stringResource(Res.string.ac_empty),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.fillMaxWidth()
-                                .padding(start = 16.dp, end = 16.dp, top = 10.dp),
-                        )
+                        Box(Modifier.bottomStackFold(listState, "crowd-empty")) {
+                            Text(
+                                text = error ?: stringResource(Res.string.ac_empty),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.fillMaxWidth()
+                                    .padding(start = 16.dp, end = 16.dp, top = 10.dp),
+                            )
+                        }
                     }
                 }
 
@@ -307,20 +313,22 @@ internal fun AirportCrowdTab(
                         entry.joinable -> txtJoin
                         else -> null
                     }
-                    CrowdRow(
-                        entry = entry,
-                        onClick = { sheetEntry = entry },
-                        action = action,
-                        busy = pledgingId == entry.id,
-                        icon = iconByName[normalizeAirportName(entry.name)].orEmpty().takeIf { it.isNotBlank() },
-                        onAction = {
-                            when {
-                                joinedGroup != null && (entry.mine || entry.pledged) -> onOpenGroup(joinedGroup)
-                                entry.pledged -> platform.showMessage(txtJoined.replace("%1\$s", entry.name))
-                                else -> pledge(entry)
-                            }
-                        },
-                    )
+                    Box(Modifier.bottomStackFold(listState, "crowd-${entry.id}")) {
+                        CrowdRow(
+                            entry = entry,
+                            onClick = { sheetEntry = entry },
+                            action = action,
+                            busy = pledgingId == entry.id,
+                            icon = iconByName[normalizeAirportName(entry.name)].orEmpty().takeIf { it.isNotBlank() },
+                            onAction = {
+                                when {
+                                    joinedGroup != null && (entry.mine || entry.pledged) -> onOpenGroup(joinedGroup)
+                                    entry.pledged -> platform.showMessage(txtJoined.replace("%1\$s", entry.name))
+                                    else -> pledge(entry)
+                                }
+                            },
+                        )
+                    }
                 }
             }
         }

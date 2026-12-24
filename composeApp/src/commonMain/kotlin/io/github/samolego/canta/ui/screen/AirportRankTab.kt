@@ -51,6 +51,7 @@ import io.github.samolego.canta.data.recommend.AirportListCache
 import io.github.samolego.canta.data.recommend.CatalogAirport
 import io.github.samolego.canta.data.recommend.CommunityAirport
 import io.github.samolego.canta.data.recommend.normalizeAirportName
+import io.github.samolego.canta.ui.component.bottomStackFold
 import io.github.samolego.canta.ui.component.rememberOpenedFresh
 import io.github.samolego.canta.ui.component.rememberRememberedListState
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
@@ -362,38 +363,43 @@ val txtUntitled = stringResource(Res.string.ar_untitled)
                     // 数据还在路上时不能这么说——用户第一眼应当看到"还在拉"，而不是一个结论。
                     if (filtered.isEmpty() && error == null) {
                         val waiting = airports.isEmpty() && catalog == null
-                        item(key = if (waiting) "rank-waiting" else "rank-empty") {
-                            if (waiting) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
-                                    horizontalArrangement = Arrangement.Center,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(18.dp),
-                                        strokeWidth = 2.dp,
+                        val emptyKey = if (waiting) "rank-waiting" else "rank-empty"
+                        item(key = emptyKey) {
+                            Box(Modifier.bottomStackFold(listState, emptyKey)) {
+                                if (waiting) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
+                                        horizontalArrangement = Arrangement.Center,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(18.dp),
+                                            strokeWidth = 2.dp,
+                                        )
+                                    }
+                                } else {
+                                    Text(
+                                        text = stringResource(Res.string.ar_no_match),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.fillMaxWidth()
+                                            .padding(start = 16.dp, end = 16.dp, top = 10.dp),
                                     )
                                 }
-                            } else {
-                                Text(
-                                    text = stringResource(Res.string.ar_no_match),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.fillMaxWidth()
-                                        .padding(start = 16.dp, end = 16.dp, top = 10.dp),
-                                )
                             }
                         }
                     }
 
                     items(filtered, key = { "rank-${it.key}" }) { row ->
-                        RankRow(
-                            row = row,
-                            voting = row.community != null && votingId == row.community.id,
-                            canVote = who.isNotEmpty(),
-                            onOpen = { row.community?.let(onOpenAirport) },
-                            onVote = { agree -> row.community?.let { vote(it, agree) } },
-                        )
+                        Box(Modifier.bottomStackFold(listState, "rank-${row.key}")) {
+                            RankRow(
+                                row = row,
+                                voting = row.community != null && votingId == row.community.id,
+                                canVote = who.isNotEmpty(),
+                                onOpen = { row.community?.let(onOpenAirport) },
+                                onVote = { agree -> row.community?.let { vote(it, agree) } },
+                            )
+                        }
                     }
                 }
             }
