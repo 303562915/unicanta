@@ -3299,7 +3299,7 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="st_detail">Open app details</string>
     <string name="st_show_disabled">Show system-disabled apps</string>
     <string name="st_show_disabled_sub">The Disabled page also lists apps the vendor pre-disabled</string>
-    <string name="st_gate">Elder lock</string>
+    <string name="st_gate">Elder lock (original startup lock)</string>
     <string name="st_records">Backup &amp; restore</string>
     <string name="st_gate_on">%1$s · on</string>
     <string name="st_learning_mode">Language learning</string>
@@ -3307,7 +3307,7 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="st_privacy_entry">Require verification for hidden entry</string>
     <string name="st_privacy_entry_sub">Verify before returning home</string>
     <string name="st_unlock_mode">Verification for returning home</string>
-    <string name="st_unlock_legacy">None (keep birthday lock)</string>
+    <string name="st_unlock_legacy">Not set (hidden text opens home directly)</string>
     <string name="st_unlock_pattern">Fixed nine-grid order</string>
     <string name="st_unlock_password">Local password</string>
     <string name="st_unlock_biometric">Biometric (fingerprint/face/device lock)</string>
@@ -3316,7 +3316,7 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="st_learning_return_guide">How to return to the original UniCanta</string>
     <string name="st_learning_hidden_guide">Tap “%1$s” %2$d times on the study home to trigger the hidden entry. Without verification it opens the original home directly; with verification enabled, confirm the chosen method first.</string>
     <string name="st_learning_privacy_scope_title">What does “Require verification for hidden entry” mean?</string>
-    <string name="st_learning_privacy_scope_body">It only guards returning from the study home to the original UniCanta home and is unrelated to the Airports feature. Choose a nine-grid order, local password, or system biometrics (fingerprint, face, or device lock); everything is verified locally.</string>
+    <string name="st_learning_privacy_scope_body">It only guards returning from the study home to the original UniCanta home and is unrelated to the Airports feature. It is also separate from the “Elder Lock”; that lock still controls the birthday question when starting original UniCanta. Choose a nine-grid order, local password, or system biometrics (fingerprint, face, or device lock); everything is verified locally.</string>
     <string name="st_unlock_pattern_hint">Draw at least 4 cells in a fixed order</string>
     <string name="st_unlock_password_hint">Local password (4+ characters)</string>
     <string name="st_unlock_confirm">Confirm</string>

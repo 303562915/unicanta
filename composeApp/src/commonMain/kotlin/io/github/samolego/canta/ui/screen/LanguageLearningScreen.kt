@@ -339,6 +339,15 @@ fun LanguageLearningScreen(
                     },
                 )
             }
+            if (onSecretEntry != null && !settings.entryGuideSeen) {
+                item {
+                    EntryGuideCard(
+                        entryText = secretEntryText.ifBlank { "UniCanta" },
+                        taps = secretTapCount.coerceIn(1, 20),
+                        onDismiss = { scope.launch { store.dismissEntryGuide() } },
+                    )
+                }
+            }
             if (store.persistenceError != null || storage == null) {
                 item {
                     NoticeCard(
@@ -767,6 +776,36 @@ private fun LanguagePicker(current: LanguageDef, onSelect: (LanguageDef) -> Unit
                     )
                     Text(language.name, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EntryGuideCard(entryText: String, taps: Int, onDismiss: () -> Unit) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text("欢迎使用语言学习模式", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(
+                "这里是 UniCanta 内置的离线语言学习主页，支持英语、日语、韩语、德语、俄语、中文的字母/音节、单词、练习、复习和统计。",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Text(
+                "要回到原来的 UniCanta：连续点击首页上的「$entryText」$taps 次。默认会直接进入原主页；如果开启了隐藏入口验证，会再要求九宫格、密码或生物识别。",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Text(
+                "隐藏入口文字、点击次数和验证方式可在 UniCanta 原版设置页修改。",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
+                Text("知道了，开始学习")
             }
         }
     }

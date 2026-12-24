@@ -61,6 +61,8 @@ data class LearningSettings(
     /** 提醒偏好；系统通知接入前只保存设置。 */
     val reminderEnabled: Boolean = false,
     val reminderTime: String = "20:00",
+    /** Whether the first-run guide explaining the hidden return entry has been dismissed. */
+    val entryGuideSeen: Boolean = false,
 )
 
 @Serializable
@@ -138,6 +140,9 @@ class LanguageLearningStore(
 
     suspend fun updateSettings(transform: (LearningSettings) -> LearningSettings): Boolean =
         update { it.copy(settings = transform(it.settings)) }
+
+    suspend fun dismissEntryGuide(): Boolean =
+        updateSettings { it.copy(entryGuideSeen = true) }
 
     suspend fun toggleFavorite(itemId: String): Boolean = update { state ->
         val p = state.items[itemId] ?: ItemProgress()
