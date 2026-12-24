@@ -46,14 +46,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/LibChecker__LibChecker/latest.apk"
     },
     {
-      "asset": "AppOpsNext-v1.8.0.apk",
+      "asset": "AppOpsNext-v1.8.1.apk",
       "name": "AppOpsNext",
       "package": "dev.izumi.appopsnext",
       "repo": "1zumiii/AppOpsNext",
-      "sha256": "bdf0bca35c372d1a699157683282c8ec58530db6784eac6aeebed19855fa146e",
-      "size": 29211553,
-      "source": "https://github.com/1zumiii/AppOpsNext/releases/download/v1.8.0/AppOpsNext-v1.8.0.apk",
-      "tag": "v1.8.0",
+      "sha256": "42c88fc9f833e5e3fbe1ee3732c8467c95d84dfc5dfcfcda9cc48e62022d216e",
+      "size": 29228669,
+      "source": "https://github.com/1zumiii/AppOpsNext/releases/download/v1.8.1/AppOpsNext-v1.8.1.apk",
+      "tag": "v1.8.1",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/1zumiii__AppOpsNext/latest.apk"
     },
     {
@@ -409,14 +409,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/thejaustin__ShizukuPlus/latest.apk"
     },
     {
-      "asset": "BiliPai-0.15.1.apk",
+      "asset": "BiliPai-0.15.2.apk",
       "name": "BiliPai",
       "package": "com.android.purebilibili",
       "repo": "jay3-yy/BiliPai",
-      "sha256": "48bc80e0f3807dfae7a377a426de907994cce1f679c030dfb585bce0c8dc765f",
-      "size": 33752120,
-      "source": "https://github.com/jay3-yy/BiliPai/releases/download/v0.15.1/BiliPai-0.15.1.apk",
-      "tag": "v0.15.1",
+      "sha256": "2637e13db62333e200dac6fea3d00cb995f9cda2e980f2fa0d6f6e0ccaa2c6d8",
+      "size": 33769924,
+      "source": "https://github.com/jay3-yy/BiliPai/releases/download/v0.15.2/BiliPai-0.15.2.apk",
+      "tag": "v0.15.2",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/jay3-yy__BiliPai/latest.apk"
     },
     {
@@ -424,10 +424,10 @@
       "name": "ShizuCoreFetch",
       "package": "xyz.siwane.shizucorefetch",
       "repo": "elhizazi1/ShizuCoreFetch",
-      "sha256": "9a5782feee19fdad5999b9babdfbf7019354b4261dafefb6ac4360c7a7a72140",
-      "size": 5578892,
-      "source": "https://github.com/elhizazi1/ShizuCoreFetch/releases/download/v2.5.2/app-release-sign.apk",
-      "tag": "v2.5.2",
+      "sha256": "0911a7648c9bd38d696d96c47c7f284c48739438f45ce2fba79a45919493c5f5",
+      "size": 5623948,
+      "source": "https://github.com/elhizazi1/ShizuCoreFetch/releases/download/v2.5.3/app-release-sign.apk",
+      "tag": "v2.5.3",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/elhizazi1__ShizuCoreFetch/latest.apk"
     },
     {
@@ -516,5 +516,5 @@
       "repo": "PeterCxy/Shelter"
     }
   ],
-  "updated_at": "2026-12-24T06:06:15Z"
+  "updated_at": "2026-12-24T13:56:02Z"
 }
