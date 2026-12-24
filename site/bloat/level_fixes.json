@@ -1,6 +1,6 @@
 {
   "about": "Removal-level corrections for the package list, published here so a fix reaches every phone within a week without a release. Same shape as the bundled files/bloat_overrides.json: packages -> {removal, notes{lang}, source, issue}. source=maintainer means we wrote it after confirming on real hardware; source=community means it came in through the level-correction issue form and bloat-corrections.yml checked it. The app lays this file over the bundled table, so an entry here wins.",
-  "version": 45,
+  "version": 46,
   "updated": "2026-12-24",
   "packages": {
     "com.qualcomm.location": {
@@ -1520,6 +1520,206 @@
       "notes": {
         "zh": "新通话：com.newcall（小米 NewCall｜HyperOS 新通话）\n \n类型：小米官方系统应用，新通话组件，区别于原生 Telecom 底层电话服务\n​\n作用：承载小米增强通话能力，包含网络通话、VoIP 来电横幅/锁屏来电、通话辅助、AI 通话、通话胶囊、跨设备通话联动等；运营商普通蜂窝通话底层不依赖它，但新版 HyperOS 很多通话增强体验由它提供。（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）",
         "en": "新通话：com.newcall（小米 NewCall｜HyperOS 新通话）\n \n类型：小米官方系统应用，新通话组件，区别于原生 Telecom 底层电话服务\n​\n作用：承载小米增强通话能力，包含网络通话、VoIP 来电横幅/锁屏来电、通话辅助、AI 通话、通话胶囊、跨设备通话联动等；运营商普通蜂窝通话底层不依赖它，但新版 HyperOS 很多通话增强体验由它提供。（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）"
+      }
+    },
+    "com.motorola.android.coresettingsext.overlay.eqs": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "com.motorola.android.coresettingsext.overlay.eqs",
+      "notes": {
+        "zh": "com.motorola.android.coresettingsext.overlay.eqs：com.motorola.android.coresettingsext.overlay.eqs\n \n类型：摩托罗拉 OEM RRO 资源叠加包，目标是  com.motorola.coresettingsext （摩托罗拉核心设置扩展）\n​\n作用：给这台机型专属注入设置页面的文字、布局、开关默认值、机型专属配置；影响 moto 定制设置项（手势、快捷功能、设备专属选项），不是安卓原生设置框架、不是基带驱动。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.motorola.android.coresettingsext.overlay.eqs：com.motorola.android.coresettingsext.overlay.eqs\n \n类型：摩托罗拉 OEM RRO 资源叠加包，目标是  com.motorola.coresettingsext （摩托罗拉核心设置扩展）\n​\n作用：给这台机型专属注入设置页面的文字、布局、开关默认值、机型专属配置；影响 moto 定制设置项（手势、快捷功能、设备专属选项），不是安卓原生设置框架、不是基带驱动。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.android.coresettingsext.overlay.prc": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "com.motorola.android.coresettingsext.overlay.prc",
+      "notes": {
+        "zh": "com.motorola.android.coresettingsext.overlay.prc：com.motorola.android.coresettingsext.overlay.prc\n \n类型：摩托罗拉国行（PRC）专属 RRO 资源叠加包，目标  com.motorola.coresettingsext ，无业务代码，只替换资源值 。\n​\n作用：给国行版本适配国内专属设置文案、选项、默认开关、本地化提示；比如国内法规提示、本地化特色设置项，不是原生设置框架、通信底层。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.motorola.android.coresettingsext.overlay.prc：com.motorola.android.coresettingsext.overlay.prc\n \n类型：摩托罗拉国行（PRC）专属 RRO 资源叠加包，目标  com.motorola.coresettingsext ，无业务代码，只替换资源值 。\n​\n作用：给国行版本适配国内专属设置文案、选项、默认开关、本地化提示；比如国内法规提示、本地化特色设置项，不是原生设置框架、通信底层。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.android.launcher.overlay.china": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "com.motorola.android.launcher.overlay.china",
+      "notes": {
+        "zh": "com.motorola.android.launcher.overlay.china：com.motorola.android.launcher.overlay.china\n \n类型：摩托罗拉国行版桌面 RRO 资源叠加包，无业务代码，只替换桌面启动器资源\n​\n作用：给国行桌面提供本地化适配：中文文案、国内默认布局、预装应用标记、合规提示、国行专属桌面默认参数；不是桌面主程序（launcher3）本身。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.motorola.android.launcher.overlay.china：com.motorola.android.launcher.overlay.china\n \n类型：摩托罗拉国行版桌面 RRO 资源叠加包，无业务代码，只替换桌面启动器资源\n​\n作用：给国行桌面提供本地化适配：中文文案、国内默认布局、预装应用标记、合规提示、国行专属桌面默认参数；不是桌面主程序（launcher3）本身。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.android.networkstack.overlay.retcn": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "com.motorola.android.networkstack.overlay.retcn",
+      "notes": {
+        "zh": "com.motorola.android.networkstack.overlay.retcn：com.motorola.android.networkstack.overlay.retcn\n \n类型：摩托罗拉国内网络栈 RRO 资源叠加包，无运行代码，仅配置资源\n​\n作用：给  NetworkStack  提供国内适配参数，包含国内网络检测、 captive portal  captive 认证、网络判定、国内运营商相关默认资源。不是网络栈底层主服务。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.motorola.android.networkstack.overlay.retcn：com.motorola.android.networkstack.overlay.retcn\n \n类型：摩托罗拉国内网络栈 RRO 资源叠加包，无运行代码，仅配置资源\n​\n作用：给  NetworkStack  提供国内适配参数，包含国内网络检测、 captive portal  captive 认证、网络判定、国内运营商相关默认资源。不是网络栈底层主服务。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.android.overlay.china": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "name": "com.motorola.android.overlay.china",
+      "notes": {
+        "zh": "com.motorola.android.overlay.china：com.motorola.android.overlay.china\n \n类型：摩托罗拉国行通用 RRO 总类叠加包，无业务代码，集中提供国行本地化资源\n​\n作用：覆盖多个系统模块的国行适配：中文文案、合规提示、区域默认参数、国内法规相关显示资源，不属于单一功能专用 overlay。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.motorola.android.overlay.china：com.motorola.android.overlay.china\n \n类型：摩托罗拉国行通用 RRO 总类叠加包，无业务代码，集中提供国行本地化资源\n​\n作用：覆盖多个系统模块的国行适配：中文文案、合规提示、区域默认参数、国内法规相关显示资源，不属于单一功能专用 overlay。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.android.overlay.galleryconfig": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "com.motorola.android.overlay.galleryconfig",
+      "notes": {
+        "zh": "com.motorola.android.overlay.galleryconfig：com.motorola.android.overlay.galleryconfig\n \n类型：摩托罗拉图库（Gallery）配置 RRO 资源叠加包，体积很小，只有资源、无业务代码。\n​\n作用：给原厂图库提供机型专属资源配置，例如布局、默认开关、提示文案、相册功能标记；不是图库本体，也不是相机、媒体存储底层。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.motorola.android.overlay.galleryconfig：com.motorola.android.overlay.galleryconfig\n \n类型：摩托罗拉图库（Gallery）配置 RRO 资源叠加包，体积很小，只有资源、无业务代码。\n​\n作用：给原厂图库提供机型专属资源配置，例如布局、默认开关、提示文案、相册功能标记；不是图库本体，也不是相机、媒体存储底层。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.android.providers.settings.overlay.china": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "name": "com.motorola.android.providers.settings.overlay.china",
+      "notes": {
+        "zh": "com.motorola.android.providers.settings.overlay.china：com.motorola.android.providers.settings.overlay.china\n \n类型：摩托罗拉国行 SettingsProvider 资源叠加包，无业务代码，只替换资源值，不是 SettingsProvider 存储主服务本身 。\n​\n作用：给设置提供国行本地化资源，例如默认开关文案、区域提示、合规相关显示资源；注意：它只改资源，不是直接修改 settings 数据库里的开关值。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.motorola.android.providers.settings.overlay.china：com.motorola.android.providers.settings.overlay.china\n \n类型：摩托罗拉国行 SettingsProvider 资源叠加包，无业务代码，只替换资源值，不是 SettingsProvider 存储主服务本身 。\n​\n作用：给设置提供国行本地化资源，例如默认开关文案、区域提示、合规相关显示资源；注意：它只改资源，不是直接修改 settings 数据库里的开关值。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.android.providers.settings.overlay.prc": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "name": "com.motorola.android.providers.settings.overlay.prc",
+      "notes": {
+        "zh": "com.motorola.android.providers.settings.overlay.prc：com.motorola.android.providers.settings.overlay.prc\n \n类型：摩托罗拉 PRC（中国大陆区域） SettingsProvider  的 RRO 资源叠加包，无业务代码，只覆盖资源，不是 SettingsProvider 存储主服务本身 。\n​\n作用：给国行设备提供区域专属资源：中文提示、合规文案、国行默认展示资源；只改界面资源，不直接修改设置数据库里的开关值。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.motorola.android.providers.settings.overlay.prc：com.motorola.android.providers.settings.overlay.prc\n \n类型：摩托罗拉 PRC（中国大陆区域） SettingsProvider  的 RRO 资源叠加包，无业务代码，只覆盖资源，不是 SettingsProvider 存储主服务本身 。\n​\n作用：给国行设备提供区域专属资源：中文提示、合规文案、国行默认展示资源；只改界面资源，不直接修改设置数据库里的开关值。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.android.settings.intelligence.overlay.prc": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "com.motorola.android.settings.intelligence.overlay.prc",
+      "notes": {
+        "zh": "com.motorola.android.settings.intelligence.overlay.prc：com.motorola.android.settings.intelligence.overlay.prc\n \n类型：摩托罗拉国行 PRC 区域，设置智能推荐（Settings Intelligence）的 RRO 资源叠加包，无业务代码，只提供资源。\n​\n作用：给设置智能推荐、设置提示、情景化建议提供国行本地化文案、区域适配资源；不是设置主程序，也不是设置推荐逻辑本体。\n\n卸载后果：设置里的智能推荐提示、情景建议文字错乱或国行专属推荐项消失；基础设置功能、开关本身不受影响。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.motorola.android.settings.intelligence.overlay.prc：com.motorola.android.settings.intelligence.overlay.prc\n \n类型：摩托罗拉国行 PRC 区域，设置智能推荐（Settings Intelligence）的 RRO 资源叠加包，无业务代码，只提供资源。\n​\n作用：给设置智能推荐、设置提示、情景化建议提供国行本地化文案、区域适配资源；不是设置主程序，也不是设置推荐逻辑本体。\n\n卸载后果：设置里的智能推荐提示、情景建议文字错乱或国行专属推荐项消失；基础设置功能、开关本身不受影响。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.android.settings.overlay.prc": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "name": "com.motorola.android.settings.overlay.prc",
+      "notes": {
+        "zh": "com.motorola.android.settings.overlay.prc：com.motorola.android.settings.overlay.prc\n \n类型：摩托罗拉国行 PRC 区域设置页面 RRO 资源叠加包，无业务代码，仅覆盖界面资源。\n​\n作用：给系统设置提供国行本地化文案、合规提示、国内专属选项展示资源，不是设置存储核心。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.motorola.android.settings.overlay.prc：com.motorola.android.settings.overlay.prc\n \n类型：摩托罗拉国行 PRC 区域设置页面 RRO 资源叠加包，无业务代码，仅覆盖界面资源。\n​\n作用：给系统设置提供国行本地化文案、合规提示、国内专属选项展示资源，不是设置存储核心。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.cn.prcactivation.auto_generated_rro_product__": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "name": "com.motorola.cn.prcactivation.auto_generated_rro_product__",
+      "notes": {
+        "zh": "com.motorola.cn.prcactivation.auto_generated_rro_product__：com.motorola.cn.prcactivation.auto_generated_rro_product__\n \n类型：自动生成的 product 分区 RRO 资源叠加包，目标是  com.motorola.cn.prcactivation （摩托罗拉国行激活组件），只有资源，没有业务代码。\n​\n作用：给国行激活向导提供产品专属资源：激活页面文案、国行提示、区域默认配置、界面样式；不是激活主逻辑本身，也不是 FRP 锁底层。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.motorola.cn.prcactivation.auto_generated_rro_product__：com.motorola.cn.prcactivation.auto_generated_rro_product__\n \n类型：自动生成的 product 分区 RRO 资源叠加包，目标是  com.motorola.cn.prcactivation （摩托罗拉国行激活组件），只有资源，没有业务代码。\n​\n作用：给国行激活向导提供产品专属资源：激活页面文案、国行提示、区域默认配置、界面样式；不是激活主逻辑本身，也不是 FRP 锁底层。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.coresettingsext.auto_generated_rro_product__": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "com.motorola.coresettingsext.auto_generated_rro_product__",
+      "notes": {
+        "zh": "com.motorola.coresettingsext.auto_generated_rro_product__：com.motorola.coresettingsext.auto_generated_rro_product__\n \n类型：product 分区自动生成的 RRO 资源叠加包，无业务代码，面向  com.motorola.coresettingsext （摩托罗拉核心设置扩展）。\n​\n作用：给机型加载摩托定制设置扩展对应的资源、默认参数、界面文案，承载该机型专属的设置扩展配置。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.motorola.coresettingsext.auto_generated_rro_product__：com.motorola.coresettingsext.auto_generated_rro_product__\n \n类型：product 分区自动生成的 RRO 资源叠加包，无业务代码，面向  com.motorola.coresettingsext （摩托罗拉核心设置扩展）。\n​\n作用：给机型加载摩托定制设置扩展对应的资源、默认参数、界面文案，承载该机型专属的设置扩展配置。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.coresettingsext.auto_generated_rro_vendor__": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "name": "com.motorola.coresettingsext.auto_generated_rro_vendor__",
+      "notes": {
+        "zh": "com.motorola.coresettingsext.auto_generated_rro_vendor__：com.motorola.coresettingsext.auto_generated_rro_vendor__\n \n类型：vendor 分区自动生成的 RRO 资源叠加包，无业务代码，目标  com.motorola.coresettingsext （摩托罗拉核心设置扩展）\n​\n作用：提供机型硬件相关的定制设置扩展资源、默认参数，部分和硬件能力开关联动。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.motorola.coresettingsext.auto_generated_rro_vendor__：com.motorola.coresettingsext.auto_generated_rro_vendor__\n \n类型：vendor 分区自动生成的 RRO 资源叠加包，无业务代码，目标  com.motorola.coresettingsext （摩托罗拉核心设置扩展）\n​\n作用：提供机型硬件相关的定制设置扩展资源、默认参数，部分和硬件能力开关联动。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.deviceguard.overlay": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "name": "com.motorola.deviceguard.overlay",
+      "notes": {
+        "zh": "com.motorola.deviceguard.overlay：com.motorola.deviceguard.overlay\n \n类型：摩托罗拉 DeviceGuard（设备安全防护）的 RRO 资源叠加包，无业务代码，只提供界面、配置资源，不是 DeviceGuard 主服务本身。\n​\n作用：给设备防护组件提供机型对应的提示文案、弹窗资源、默认策略展示配置，涉及设备状态校验、安全提示、防盗相关提示界面。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.motorola.deviceguard.overlay：com.motorola.deviceguard.overlay\n \n类型：摩托罗拉 DeviceGuard（设备安全防护）的 RRO 资源叠加包，无业务代码，只提供界面、配置资源，不是 DeviceGuard 主服务本身。\n​\n作用：给设备防护组件提供机型对应的提示文案、弹窗资源、默认策略展示配置，涉及设备状态校验、安全提示、防盗相关提示界面。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.gesture.overlay.prc": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "com.motorola.gesture.overlay.prc",
+      "notes": {
+        "zh": "com.motorola.gesture.overlay.prc：com.motorola.gesture.overlay.prc\n \n类型：摩托罗拉国行 PRC 手势（Moto Actions）RRO 资源叠加包，无业务代码，只提供资源，不是手势主服务  com.motorola.gesture 。\n​\n作用：给国行手势功能提供本地化文案、提示、默认配置、开关展示资源，例如抬手亮屏、切相机、挥手通知等 Moto 手势对应的界面文字与说明。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.motorola.gesture.overlay.prc：com.motorola.gesture.overlay.prc\n \n类型：摩托罗拉国行 PRC 手势（Moto Actions）RRO 资源叠加包，无业务代码，只提供资源，不是手势主服务  com.motorola.gesture 。\n​\n作用：给国行手势功能提供本地化文案、提示、默认配置、开关展示资源，例如抬手亮屏、切相机、挥手通知等 Moto 手势对应的界面文字与说明。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.launcher3.auto_generated_rro_product__": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "name": "com.motorola.launcher3.auto_generated_rro_product__",
+      "notes": {
+        "zh": "com.motorola.launcher3.auto_generated_rro_product__：com.motorola.launcher3.auto_generated_rro_product__\n \n类型：product 分区自动生成的 RRO 资源叠加包，无业务代码，面向摩托罗拉 Launcher3 桌面。\n​\n作用：提供该机型桌面专属资源，包括图标尺寸、布局、默认页面、机型专属配置值。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.motorola.launcher3.auto_generated_rro_product__：com.motorola.launcher3.auto_generated_rro_product__\n \n类型：product 分区自动生成的 RRO 资源叠加包，无业务代码，面向摩托罗拉 Launcher3 桌面。\n​\n作用：提供该机型桌面专属资源，包括图标尺寸、布局、默认页面、机型专属配置值。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.launcherconfig.overlay.retcn": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "com.motorola.launcherconfig.overlay.retcn",
+      "notes": {
+        "zh": "com.motorola.launcherconfig.overlay.retcn：com.motorola.launcherconfig.overlay.retcn\n \n类型：摩托罗拉中国大陆区域（retcn）桌面配置 RRO 叠加包，体积很小，只有资源、无业务代码，目标  com.motorola.launcherconfig \n​\n作用：给国行桌面加载区域默认配置、桌面策略、本地化资源（默认布局、应用标记、国行专属桌面参数）；不是桌面主程序 Launcher3。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.motorola.launcherconfig.overlay.retcn：com.motorola.launcherconfig.overlay.retcn\n \n类型：摩托罗拉中国大陆区域（retcn）桌面配置 RRO 叠加包，体积很小，只有资源、无业务代码，目标  com.motorola.launcherconfig \n​\n作用：给国行桌面加载区域默认配置、桌面策略、本地化资源（默认布局、应用标记、国行专属桌面参数）；不是桌面主程序 Launcher3。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.android.theme.font.customizesource": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "Customize",
+      "notes": {
+        "zh": "Customize：com.android.theme.font.customizesource\n \n类型：字体自定义来源 RRO / 资源配置组件，无业务运行逻辑，负责字体主题资源加载配置。\n​\n作用：提供自定义字体的资源来源声明，用于主题、字体替换功能读取第三方/自定义字体资源；不是系统默认字体渲染底层。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "Customize：com.android.theme.font.customizesource\n \n类型：字体自定义来源 RRO / 资源配置组件，无业务运行逻辑，负责字体主题资源加载配置。\n​\n作用：提供自定义字体的资源来源声明，用于主题、字体替换功能读取第三方/自定义字体资源；不是系统默认字体渲染底层。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.maxesetting": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "MAXE 系统引擎",
+      "notes": {
+        "zh": "MAXE 系统引擎：com.motorola.maxesetting\n \n类型：摩托罗拉 Max 专属设置扩展组件（多为 moto 大尺寸/旗舰机型的附加设置服务，不是 Android 原生设置）\n​\n作用：承载该机型专属的高级设置项，比如大屏优化、特殊显示、配套硬件功能开关、摩托特色增强设置逻辑；不是  com.android.settings  主设置程序。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "MAXE 系统引擎：com.motorola.maxesetting\n \n类型：摩托罗拉 Max 专属设置扩展组件（多为 moto 大尺寸/旗舰机型的附加设置服务，不是 Android 原生设置）\n​\n作用：承载该机型专属的高级设置项，比如大屏优化、特殊显示、配套硬件功能开关、摩托特色增强设置逻辑；不是  com.android.settings  主设置程序。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.cn.prcactivation": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "name": "激活",
+      "notes": {
+        "zh": "激活：com.motorola.cn.prcactivation\n \n类型：摩托罗拉国行激活向导主 App（Activation），带业务逻辑，不是单纯资源 overlay\n​\n作用：新机/恢复出厂后，负责国行初始化引导、区域校验、设备激活流程、国行账号与合规提示；不等于 Android 原生 FRP 账户锁，但属于首次开机必经流程。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "激活：com.motorola.cn.prcactivation\n \n类型：摩托罗拉国行激活向导主 App（Activation），带业务逻辑，不是单纯资源 overlay\n​\n作用：新机/恢复出厂后，负责国行初始化引导、区域校验、设备激活流程、国行账号与合规提示；不等于 Android 原生 FRP 账户锁，但属于首次开机必经流程。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
       }
     }
   }
