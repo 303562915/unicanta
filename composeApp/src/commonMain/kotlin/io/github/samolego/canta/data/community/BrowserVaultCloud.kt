@@ -1,5 +1,7 @@
 package io.github.samolego.canta.data.community
 
+import io.github.samolego.canta.core.CantaAppDependencies
+import io.github.samolego.canta.util.DeviceIdentity
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
@@ -72,4 +74,17 @@ object BrowserVaultCloud {
             json.parseToJsonElement(answer).jsonObject["ok"]?.jsonPrimitive?.booleanOrNull == true
         }.getOrDefault(false)
     }
+}
+
+/**
+ * 用整份 app 依赖装好云备份通道。逻辑留在 composeApp 里，androidApp 只调这个函数，
+ * 编译期不用碰 Ktor 的 HttpClient 类型。
+ */
+fun installBrowserVault(deps: CantaAppDependencies) {
+    BrowserVaultCloud.install(
+        CommunityRpc(
+            deps.httpClient,
+            identityToken = { DeviceIdentity.ensure(deps.settings) },
+        ),
+    )
 }

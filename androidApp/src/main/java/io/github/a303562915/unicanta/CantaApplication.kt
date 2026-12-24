@@ -6,10 +6,8 @@ import io.github.samolego.canta.core.AndroidCantaPlatform
 import android.os.Build
 import io.github.samolego.canta.BuildInfo
 import io.github.samolego.canta.core.CantaAppDependencies
-import io.github.samolego.canta.data.community.BrowserVaultCloud
-import io.github.samolego.canta.data.community.CommunityRpc
+import io.github.samolego.canta.data.community.installBrowserVault
 import io.github.samolego.canta.provideAndroidDependencies
-import io.github.samolego.canta.util.DeviceIdentity
 import io.github.samolego.canta.util.FileCrashReportStore
 import java.io.File
 
@@ -33,11 +31,6 @@ class CantaApplication : Application() {
         // Force-initialize dependencies (settings/presets load) eagerly.
         dependencies.handler
         // 应用内浏览器账号密码的云备份通道：进程一起来就装好，浏览器 Activity 直接可用。
-        BrowserVaultCloud.install(
-            CommunityRpc(
-                dependencies.httpClient,
-                identityToken = { DeviceIdentity.ensure(dependencies.settings) },
-            ),
-        )
+        installBrowserVault(dependencies)
     }
 }
