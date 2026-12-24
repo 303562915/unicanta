@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.lazy.LazyColumn
@@ -351,12 +352,11 @@ fun SafetyRulesScreen(
 ) {
     var tab by remember { mutableIntStateOf(0) }
     /**
-     * 「卸载排行」已经选中时再点它一下：只列本机有的包，再点一下切回全部。
-     *
-     * 本机没有的包对「删包」没有操作价值，但它们是社区排行的一部分（同机型别人删过），
-     * 所以不默认砍掉，做成这个开关；状态跨重建保留，用户不需要每次回来都再点。
+     * 「卸载排行」默认只看本机有的包：全部机型的排行包太多，渲染/滚动会把页面拖死。
+     * 已经选中「卸载排行」时再点它一下，可在「只看本机」和「全部」之间切换；
+     * 状态跨重建保留，用户不需要每次回来都再点。
      */
-    var localOnly by rememberSaveable { mutableStateOf(false) }
+    var localOnly by rememberSaveable { mutableStateOf(true) }
 
     // 两格也能左右滑：点标签换一格，手指左右滑也换。`tabs` 只管手势，`tab` 仍然是"现在看的是哪一格"——
     // 上面那些 `tab == 0/1` 与「上传本机方案」那个按钮的判断都还读它，滑动只负责把它改掉。
@@ -1114,6 +1114,8 @@ fun SafetyRulesScreen(
                         localOnly = localOnly,
                         onOpenApp = onOpenApp,
                         onRetry = { reloads++ },
+                        onRefresh = { refreshing = true; reloads++ },
+                        isRefreshing = refreshing,
                     )
                 } else {
                     PlansTab(
@@ -1477,6 +1479,10 @@ private fun RankingTab(
     localOnly: Boolean = false,
     onOpenApp: (String) -> Unit,
     onRetry: () -> Unit,
+    /** 下拉刷新：重新拉这一份列表。 */
+    onRefresh: () -> Unit = {},
+    /** 下拉刷新转圈是否还亮着（下拉触发后立起来，列表重新拉到后放下）。 */
+    isRefreshing: Boolean = false,
 ) {
     val ranking = remember(plans) { rankPackages(plans) }
     val byPackage = remember(apps) { apps.associateBy { it.packageName } }
@@ -1519,6 +1525,13 @@ private fun RankingTab(
         if (needle.isNotEmpty()) listState.scrollToItem(0)
     }
 
+    val pullState = rememberPullToRefreshState()
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = onRefresh,
+        state = pullState,
+        modifier = Modifier.fillMaxSize(),
+    ) {
     when {
         loading -> Text(
             "…",
@@ -1560,6 +1573,7 @@ private fun RankingTab(
                 )
             }
         }
+    }
     }
 }
 
@@ -1640,9 +1654,12 @@ private fun RankBadge(position: Int) {
     }
     Box(
         modifier = Modifier
-            .size(22.dp)
+            // 三位数（排行能过 100）以前塞不进 22dp，会被裁掉：按位数给宽度，1–2 位仍是 22dp。
+            .widthIn(min = 22.dp)
+            .height(22.dp)
             .clip(RoundedCornerShape(6.dp))
-            .background(container),
+            .background(container)
+            .padding(horizontal = if (position >= 10) 4.dp else 0.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(

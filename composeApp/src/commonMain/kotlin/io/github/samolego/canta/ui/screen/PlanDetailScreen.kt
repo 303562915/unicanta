@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -2094,7 +2095,9 @@ private fun PackageRankRow(
         // The position is the whole point of the section, so it leads the row.
         Box(
             modifier = Modifier
-                .size(26.dp)
+                // 三位数（方案包数能过 100）以前塞不进 26dp，会被裁掉：按位数给宽度。
+                .widthIn(min = 26.dp)
+                .height(26.dp)
                 .clip(RoundedCornerShape(7.dp))
                 .background(
                     when (rank?.rank) {
@@ -2103,7 +2106,8 @@ private fun PackageRankRow(
                         3 -> colors.secondary
                         else -> colors.surfaceContainerHighest
                     }
-                ),
+                )
+                .padding(horizontal = if ((rank?.rank ?: 0) >= 10) 4.dp else 0.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
