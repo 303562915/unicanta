@@ -8,7 +8,7 @@ package io.github.samolego.canta.data.community
 internal suspend fun <T : Any> loadHyperOSArtwork(
     primaryUrl: String,
     fallbackUrl: String?,
-    cached: (String) -> T?,
+    cached: suspend (String) -> T?,
     download: suspend (String) -> T?,
     findFallback: suspend () -> String?,
     rememberFallback: (String) -> Unit,

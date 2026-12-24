@@ -49,6 +49,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import io.github.samolego.canta.generated.resources.ua_view_avatar
@@ -358,6 +360,9 @@ internal object AvatarLoader {
     /** 上一次 [load] 的结果是不是「服务器明确说没有这张图」。 */
     fun wasMissing(url: String): Boolean = missing[url.trim()] == true
 
+    /** [inFlight] / [missing] 会在多个下载线程之间读写，统一由这把锁保护。 */
+    private val lock = Mutex()
+
     /** 共享下载用的后台作用域：某个头像滚出屏幕、等待被取消，不该把别人的那一份也掐掉。 */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -366,7 +371,7 @@ internal object AvatarLoader {
         val bytes = bytesOf(key) ?: return null
         return runCatching { bytes.decodeToImageBitmap() }
             .onSuccess {
-                missing.remove(key)
+                lock.withLock { missing.remove(key) }
                 // 下载成功就落盘：冷启动先画照片，不再闪首字（见 [AvatarCache.bind]）。
                 persist(key, bytes)
             }
@@ -375,16 +380,26 @@ internal object AvatarLoader {
     }
 
     private suspend fun bytesOf(url: String): ByteArray? {
-        inFlight[url]?.let { return it.await() }
+        val existing = lock.withLock { inFlight[url] }
+        if (existing != null) return existing.await()
         val job = scope.async(start = CoroutineStart.LAZY) {
             val result = fetch(url)
             // 失败也清掉：这个地址下次还能再问。以前只清成功的，一个地址在 `inFlight` 里
             // 留着失败的 Deferred 时，后面的 `await()` 会一直拿到那个 null。
-            inFlight.remove(url)
+            lock.withLock { inFlight.remove(url) }
             result
         }
-        inFlight[url] = job
-        return job.await()
+        val winner = lock.withLock {
+            val already = inFlight[url]
+            if (already == null) {
+                inFlight[url] = job
+                job
+            } else {
+                already
+            }
+        }
+        if (winner !== job) job.cancel()
+        return winner.await()
     }
 
     private suspend fun fetch(url: String): ByteArray? = withTimeoutOrNull(12_000) {
@@ -405,7 +420,7 @@ internal object AvatarLoader {
                 // 3xx（关掉了跟随，所以能看见它）= 图床把这张图指到别处去了，**不是**"这人没头像"，
                 // 更不能记那一笔；5xx / 超时 / 断流 = 这一次没成，同样不记。
                 val code = response.status.value
-                if (code in 400..499) missing[url] = true else missing.remove(url)
+                if (code in 400..499) lock.withLock { missing[url] = true } else lock.withLock { missing.remove(url) }
                 LogUtils.w(AVATAR_TAG, "头像没取到 $code：$url")
                 null
             } else {

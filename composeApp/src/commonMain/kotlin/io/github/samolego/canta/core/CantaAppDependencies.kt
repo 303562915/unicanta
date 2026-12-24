@@ -220,13 +220,10 @@ fun cantaAppDependencies(
     ChatMessageCache.bind(ChatMessageStore(storage(StoredData.CHAT_MESSAGES)))
     // 头像也落一份：个人头像/群头像都走同一套 URL→字节，冷启动先画照片再谈网络。
     bindAvatarStore(ImageStore(storage(StoredData.AVATARS)))
-    // 机型渲染图单独一份预算：头像 2MB 太小，会把机型图很快挤掉导致反复下载。
+    // 机型渲染图分片存：旧的单文件 42MB blob 冷启动解析、每张图重写整份都太慢。
     DeviceImageCache.bind(
-        ImageStore(
-            storage(StoredData.HYPEROS_IMAGES),
-            maxBase64Bytes = 42 * 1024 * 1024,
-            maxEntryBase64Bytes = 4 * 1024 * 1024,
-        ),
+        shardStorage = { name -> storage(name) },
+        legacyStorage = storage(StoredData.HYPEROS_IMAGES),
     )
     // 「这个地址 404 了」那一笔也落盘：不接这一步，冷启动进评论页/消息页又要为同一屏几十个没头像的人
     // 各问一次图床（Cloudflare 免费额度，纯白花）。见 AvatarMissStore。

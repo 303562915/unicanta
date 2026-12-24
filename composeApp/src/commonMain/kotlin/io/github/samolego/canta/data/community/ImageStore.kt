@@ -3,7 +3,9 @@ package io.github.samolego.canta.data.community
 import io.github.samolego.canta.data.AppBlobStorage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -52,6 +54,19 @@ class ImageStore(
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    /** Pending flush; rapid writes collapse into one write of the latest blob. */
+    private var writeJob: Job? = null
+
+    private fun scheduleWrite(blob: Blob) {
+        writeJob?.cancel()
+        writeJob = scope.launch {
+            delay(WRITE_DEBOUNCE_MS)
+            runCatching {
+                storage.write(json.encodeToString(Blob.serializer(), blob).encodeToByteArray())
+            }
+        }
+    }
+
     private fun blob(): Blob {
         loaded?.let { return it }
         val decoded = runCatching {
@@ -76,8 +91,7 @@ class ImageStore(
         val next = blob().entries.filterNot { it.url == key }
         if (next.size == blob().entries.size) return
         loaded = Blob(next)
-        val snapshot = json.encodeToString(Blob.serializer(), loaded!!).encodeToByteArray()
-        scope.launch { runCatching { storage.write(snapshot) } }
+        scheduleWrite(loaded!!)
     }
 
     /** 记下这份字节（后台写盘）。新写的排最前，超预算的从队尾丢：最近看的留下，最旧的先走。 */
@@ -96,14 +110,12 @@ class ImageStore(
             total += entry.data.length
         }
         loaded = Blob(kept)
-        val snapshot = loaded!!
-        scope.launch {
-            runCatching {
-                storage.write(json.encodeToString(Blob.serializer(), snapshot).encodeToByteArray())
-            }
-        }
+        scheduleWrite(loaded!!)
     }
 }
 
 /** 默认整份预算：够消息页首屏 + 最近看过的几页，又不拖慢冷启动首帧。 */
 private const val DEFAULT_MAX_BASE64_BYTES = 2 * 1024 * 1024
+
+/** 一批图片落盘前等这么久，避免每张图都重写整份 blob。 */
+private const val WRITE_DEBOUNCE_MS = 350L

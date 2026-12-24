@@ -35,7 +35,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalUriHandler
@@ -75,8 +74,10 @@ import io.github.samolego.canta.util.BeijingTime
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.toLocalDateTime
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
 import kotlin.time.Clock
@@ -1242,25 +1243,36 @@ private fun DeviceArtwork(device: HyperOSDevice, repository: PlanRepository, wid
     val hubImageUrl = hyperOSDeviceImageUrl(device)
     val fallbackKey = "hyperos.artwork.fallback.$hubImageUrl"
     val fallbackUrl = remember(hubImageUrl) { ScreenCache.get<String>(fallbackKey) }
-    // 机型图使用独立的大容量磁盘缓存；命中内存/磁盘即停止，不再请求网络。
-    fun cachedArtwork(url: String): ImageBitmap? =
-        DeviceImageCache.read(url) ?: cachedAvatar(url)
-    var remotePhoto by remember(device.codename, deviceName, hubImageUrl) {
-        mutableStateOf(cachedArtwork(hubImageUrl) ?: fallbackUrl?.let(::cachedArtwork))
+    // 机型图走分片磁盘缓存：内存命中直接画；读盘、解码、下载、落盘全部放到后台线程。
+    var remotePhoto by remember(device.codename, deviceName, hubImageUrl, fallbackUrl) {
+        mutableStateOf(
+            DeviceImageCache.peek(hubImageUrl)
+                ?: fallbackUrl?.let(DeviceImageCache::peek)
+                ?: cachedAvatar(hubImageUrl),
+        )
     }
-    LaunchedEffect(device.codename, deviceName, hubImageUrl) {
+    LaunchedEffect(device.codename, deviceName, hubImageUrl, fallbackUrl) {
         if (remotePhoto != null || localImage != null) return@LaunchedEffect
-        remotePhoto = loadHyperOSArtwork(
+        val loaded = loadHyperOSArtwork(
             primaryUrl = hubImageUrl, fallbackUrl = fallbackUrl,
-            cached = ::cachedArtwork,
+            cached = { url -> DeviceImageCache.read(url) },
             download = { url ->
-                AvatarLoader.load(url) { key, bytes -> DeviceImageCache.persist(key, bytes) }
+                withContext(Dispatchers.Default) {
+                    val collected = mutableListOf<Pair<String, ByteArray>>()
+                    val image = AvatarLoader.load(url) { key, bytes -> collected += key to bytes }
+                    collected.forEach { (key, bytes) -> DeviceImageCache.persist(key, bytes) }
+                    image
+                }
             },
             findFallback = {
                 withTimeoutOrNull(4_000L) { repository.deviceImageByName(deviceName)?.image?.takeIf(String::isNotBlank) }
             },
             rememberFallback = { ScreenCache.put(fallbackKey, it) },
         )
+        if (loaded != null) {
+            DeviceImageCache.remember(hubImageUrl, loaded)
+            remotePhoto = loaded
+        }
     }
     val shape = RoundedCornerShape(12.dp)
     val photoModifier = Modifier.size(width = width, height = height)
