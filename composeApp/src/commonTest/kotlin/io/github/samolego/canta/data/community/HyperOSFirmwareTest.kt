@@ -179,6 +179,24 @@ class HyperOSFirmwareTest {
         }
     }
 
+    @Test
+    fun cachedSnapshotIsReadableWithoutNetwork() = runBlocking {
+        val key = "hyperos.firmware.cached-only"
+        val row = HyperOSRelease(
+            id = "cached:OS4",
+            title = "cached",
+            updateVersion = "OS4.0.1.0.CNXM",
+            region = "cn",
+            sourceUrl = "",
+        )
+        ScreenCache.put(key, listOf(row))
+        try {
+            assertEquals(listOf(row), cachedHyperOSFirmware(device("cached-only")))
+        } finally {
+            ScreenCache.remove(key)
+        }
+    }
+
     private fun device(
         codename: String,
         name: String = codename,

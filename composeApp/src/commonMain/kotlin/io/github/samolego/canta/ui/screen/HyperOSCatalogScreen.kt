@@ -163,7 +163,9 @@ fun HyperOSCatalogScreen(
         }
     }
     LaunchedEffect(store, key) {
-        refresh(force = true)
+        // Reuse the cached Hub snapshot until it is six hours old; the old code re-downloaded and
+        // re-parsed ~10 MB of ROM files on every entry, which stalled taps on the device tab.
+        refresh(force = isHyperOSCatalogStale())
         // 邮箱与关注机型存在服务端；下次打开页面时回填，本机缓存读不到也能恢复。
         val remote = store.subscription()
         if (remote != null && (remote.email.isNotBlank() || remote.deviceCodenames.isNotEmpty())) {
@@ -506,12 +508,19 @@ private fun HyperOSDeviceDetail(
     device: HyperOSDevice, repository: PlanRepository, store: HyperOSCatalogStore, modelCount: Int,
     followed: Boolean, onFollowToggle: () -> Unit, onOpenRelease: (HyperOSRelease) -> Unit, status: String,
 ) {
-    var firmware by remember(device.codename, device.deviceName) { mutableStateOf<List<HyperOSRelease>?>(null) }
-    var loading by remember(device.codename, device.deviceName) { mutableStateOf(true) }
+    val cachedFirmware = remember(device.codename, device.deviceName, device.sourceUrl) {
+        store.cachedFirmware(device)
+    }
+    var firmware by remember(device.codename, device.deviceName, device.sourceUrl) { mutableStateOf(cachedFirmware) }
+    var loading by remember(device.codename, device.deviceName, device.sourceUrl) { mutableStateOf(cachedFirmware == null) }
     var channel by remember(device.codename, device.deviceName) { mutableStateOf("正式版") }
     var showSystem by remember(device.codename) { mutableStateOf(false) }
     LaunchedEffect(device.codename, device.deviceName, device.sourceUrl) {
-        try { firmware = store.firmware(device) } finally { loading = false }
+        // Paint the cached firmware immediately; the network refresh only replaces it when it returns.
+        try {
+            val refreshed = store.firmware(device)
+            if (refreshed != null) firmware = refreshed
+        } finally { loading = false }
     }
     val categories = listOf("正式版", "Beta", "其他版本")
     val grouped = remember(firmware) {

@@ -128,6 +128,33 @@ class HyperOSCatalogTest {
     }
 
     @Test
+    fun repeatedFirmwareOpenReusesFreshSnapshotWithoutRefetch() = runBlocking {
+        val key = "hyperos.firmware.ttl-device"
+        ScreenCache.remove(key)
+        var requests = 0
+        val client = HttpClient(MockEngine {
+            requests += 1
+            respond("""{"branches":[]}""", HttpStatusCode.OK, jsonHeaders)
+        })
+        try {
+            val store = HyperOSCatalogStore(client, baseUrl = "https://edge.test")
+            val device = HyperOSDevice(
+                codename = "ttl-device",
+                deviceName = "TTL",
+                brand = "Xiaomi",
+                sourceUrl = "https://api.miuier.com/api/v3/devices/ttl-device.json",
+                supports = listOf("OS4"),
+            )
+            store.firmware(device)
+            store.firmware(device)
+            assertEquals(1, requests)
+        } finally {
+            ScreenCache.remove(key)
+            client.close()
+        }
+    }
+
+    @Test
     fun subscriptionLoadsSavedEmailAndFollowedDevices() = runBlocking {
         var seenAuth = ""
         val client = HttpClient(MockEngine { request ->

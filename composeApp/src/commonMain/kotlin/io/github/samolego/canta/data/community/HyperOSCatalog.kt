@@ -1,6 +1,7 @@
 package io.github.samolego.canta.data.community
 
 import io.github.samolego.canta.data.cache.ScreenCache
+import io.github.samolego.canta.util.currentTimeMillis
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -11,9 +12,11 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.Url
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -69,6 +72,18 @@ private const val HYPEROS_HUB_TIMEOUT_MS = 12_000L
 private const val HYPEROS_HUB_CONCURRENCY = 3
 private const val HYPEROS_SUMMARY_OS_LIMIT = 4
 private val HYPEROS_OS_FILE = Regex("^OS[1-4]$")
+private const val HYPEROS_CATALOG_CACHE_KEY = "hyperos.catalog.summaries"
+private const val HYPEROS_CATALOG_FETCHED_AT_KEY = "hyperos.catalog.summaries.at"
+private const val HYPEROS_CATALOG_TTL_MS = 6 * 60 * 60 * 1000L
+private const val HYPEROS_FIRMWARE_TTL_MS = 10 * 60 * 1000L
+
+/** True when the cached Hub summary is missing or older than its automatic refresh window. */
+internal fun isHyperOSCatalogStale(nowMillis: Long = currentTimeMillis()): Boolean {
+    val cached = ScreenCache.get<List<HyperOSRelease>>(HYPEROS_CATALOG_CACHE_KEY)
+    if (cached.isNullOrEmpty()) return true
+    val fetchedAt = ScreenCache.get<Long>(HYPEROS_CATALOG_FETCHED_AT_KEY) ?: return true
+    return nowMillis - fetchedAt >= HYPEROS_CATALOG_TTL_MS
+}
 
 @Serializable
 data class HyperOSReleaseDevice(
@@ -386,12 +401,27 @@ class HyperOSCatalogStore(
         return fetched ?: cached
     }
 
+    /** Last successful firmware refresh per hub slug; repeat taps reuse the snapshot instead of refetching. */
+    private val firmwareRefreshedAt = mutableMapOf<String, Long>()
+
+    /** Reads the cached firmware synchronously so the detail page can paint before the network answers. */
+    fun cachedFirmware(device: HyperOSDevice): List<HyperOSRelease>? = cachedHyperOSFirmware(device)
+
     /** Loads one device's firmware only when its detail page asks for it. */
     suspend fun firmware(device: HyperOSDevice): List<HyperOSRelease>? {
-        val hub = loadHyperOSFirmware(client, device)
-        if (hub != null) return hub
         val slug = hyperOSHubDeviceSlug(device)
-        return releases()
+        val refreshedAt = firmwareRefreshedAt[slug]
+        if (refreshedAt != null && currentTimeMillis() - refreshedAt in 0L until HYPEROS_FIRMWARE_TTL_MS) {
+            cachedHyperOSFirmware(device)?.let { return it }
+        }
+        val hub = fetchHyperOSFirmware(client, device)
+        if (hub != null) {
+            firmwareRefreshedAt[slug] = currentTimeMillis()
+            return hub
+        }
+        val cached = cachedHyperOSFirmware(device)
+        if (cached != null) return cached
+        val fallback = releases()
             ?.filter { release -> isHyperOSMainlandRelease(release.region, release.updateVersion) }
             ?.filter { release ->
                 release.devices.any { row ->
@@ -411,6 +441,8 @@ class HyperOSCatalogStore(
                     }
                 }.thenByDescending { it.releaseDate }.thenByDescending { it.updateVersion },
             )
+        if (fallback != null) firmwareRefreshedAt[slug] = currentTimeMillis()
+        return fallback
     }
 
     /**
@@ -422,39 +454,44 @@ class HyperOSCatalogStore(
         val cached = ScreenCache.get<List<HyperOSRelease>>("hyperos.catalog.summaries")
             ?.filter { isHyperOSMainlandRelease(it.region, it.updateVersion) }
         if (!forceRefresh && !cached.isNullOrEmpty()) return cached
-        if (forceRefresh) ScreenCache.remove("hyperos.catalog.summaries")
-        val fetched = runCatching {
-            val index = fetchHub<List<HubRomIndexEntry>>(HUB_ROMS_INDEX_URL) ?: return@runCatching null
-            val osFiles = index.asSequence().map { it.os.trim() }
-                .filter { it.matches(HYPEROS_OS_FILE) }
-                .take(HYPEROS_SUMMARY_OS_LIMIT)
-                .toList()
-            if (osFiles.isEmpty()) return@runCatching null
-            val osRows = osFiles.chunked(HYPEROS_HUB_CONCURRENCY).flatMap { chunk ->
-                coroutineScope {
-                    chunk.map { os ->
-                        async { fetchHub<List<HubRomRow>>("$HUB_ROMS_BASE_URL/$os.json") }
-                    }.awaitAll()
+        if (forceRefresh) ScreenCache.remove(HYPEROS_CATALOG_CACHE_KEY)
+        val fetched = withContext(Dispatchers.Default) {
+            runCatching {
+                val index = fetchHub<List<HubRomIndexEntry>>(HUB_ROMS_INDEX_URL) ?: return@runCatching null
+                val osFiles = index.asSequence().map { it.os.trim() }
+                    .filter { it.matches(HYPEROS_OS_FILE) }
+                    .take(HYPEROS_SUMMARY_OS_LIMIT)
+                    .toList()
+                if (osFiles.isEmpty()) return@runCatching null
+                val osRows = osFiles.chunked(HYPEROS_HUB_CONCURRENCY).flatMap { chunk ->
+                    coroutineScope {
+                        chunk.map { os ->
+                            async { fetchHub<List<HubRomRow>>("$HUB_ROMS_BASE_URL/$os.json") }
+                        }.awaitAll()
+                    }
                 }
-            }
-            if (osRows.any { it == null }) return@runCatching null
-            val rows = osRows.filterNotNull().flatten()
-            rows.asSequence()
-                .filter { it.os.matches(HYPEROS_OS_FILE) && it.device.isNotBlank() && it.version.isNotBlank() }
-                .filter { isHyperOSMainlandRelease(it.region, it.version) }
-                .map { it.toSummary() }
-                .groupBy { "${it.osKey}|${it.deviceKey}|${it.release.region}|${it.release.branchName}" }
-                .values
-                .mapNotNull { candidates -> candidates.maxWithOrNull(Comparator<SummaryCandidate> { a, b -> hyperOSReleaseOrder().compare(a.release, b.release) })?.release }
-                .sortedWith(compareByDescending<HyperOSRelease> { it.releaseDate }.thenBy { it.updateVersion })
-        }.getOrNull()
-        if (fetched != null && fetched.isNotEmpty()) ScreenCache.put("hyperos.catalog.summaries", fetched)
+                if (osRows.any { it == null }) return@runCatching null
+                val rows = osRows.filterNotNull().flatten()
+                rows.asSequence()
+                    .filter { it.os.matches(HYPEROS_OS_FILE) && it.device.isNotBlank() && it.version.isNotBlank() }
+                    .filter { isHyperOSMainlandRelease(it.region, it.version) }
+                    .map { it.toSummary() }
+                    .groupBy { "${it.osKey}|${it.deviceKey}|${it.release.region}|${it.release.branchName}" }
+                    .values
+                    .mapNotNull { candidates -> candidates.maxWithOrNull(Comparator<SummaryCandidate> { a, b -> hyperOSReleaseOrder().compare(a.release, b.release) })?.release }
+                    .sortedWith(compareByDescending<HyperOSRelease> { it.releaseDate }.thenBy { it.updateVersion })
+            }.getOrNull()
+        }
+        if (fetched != null && fetched.isNotEmpty()) {
+            ScreenCache.put(HYPEROS_CATALOG_CACHE_KEY, fetched)
+            ScreenCache.put(HYPEROS_CATALOG_FETCHED_AT_KEY, currentTimeMillis())
+        }
         val result = fetched?.takeIf { it.isNotEmpty() }
             ?: releases()?.filter { isHyperOSMainlandRelease(it.region, it.updateVersion) }?.takeIf { it.isNotEmpty() }
             ?: cached?.takeIf { it.isNotEmpty() }
         // A forced refresh removes the old disk entry before fetching; persist the stale fallback again
         // so a transient upstream failure does not erase the offline snapshot after process restart.
-        if (forceRefresh && !result.isNullOrEmpty()) ScreenCache.put("hyperos.catalog.summaries", result)
+        if (forceRefresh && !result.isNullOrEmpty()) ScreenCache.put(HYPEROS_CATALOG_CACHE_KEY, result)
         return result
     }
 
@@ -502,21 +539,26 @@ class HyperOSCatalogStore(
 
     private suspend inline fun <reified T> fetchHub(url: String): T? = runCatching {
         withTimeoutOrNull(HYPEROS_HUB_TIMEOUT_MS) {
-            val response = client.get(url)
-            if (!response.status.isSuccess()) return@withTimeoutOrNull null
-            json.decodeFromString<T>(response.bodyAsText())
+            // Hub payloads are multi-megabyte; decode them away from the Compose main thread.
+            withContext(Dispatchers.Default) {
+                val response = client.get(url)
+                if (!response.status.isSuccess()) return@withContext null
+                json.decodeFromString<T>(response.bodyAsText())
+            }
         }
     }.getOrNull()
 
     private suspend inline fun <reified T> fetchEdgeList(type: String): List<T>? = runCatching {
         withTimeoutOrNull(HYPEROS_HUB_TIMEOUT_MS) {
-            val response = client.get("${baseUrl.trimEnd('/')}/api/v1/hyperos-catalog?type=$type")
-            if (!response.status.isSuccess()) return@withTimeoutOrNull null
-            val items = Json.parseToJsonElement(extractItems(response.bodyAsText()))
-            json.decodeFromJsonElement(
-                kotlinx.serialization.builtins.ListSerializer(serializer<T>()),
-                items,
-            )
+            withContext(Dispatchers.Default) {
+                val response = client.get("${baseUrl.trimEnd('/')}/api/v1/hyperos-catalog?type=$type")
+                if (!response.status.isSuccess()) return@withContext null
+                val items = Json.parseToJsonElement(extractItems(response.bodyAsText()))
+                json.decodeFromJsonElement(
+                    kotlinx.serialization.builtins.ListSerializer(serializer<T>()),
+                    items,
+                )
+            }
         }
     }.getOrNull()
 

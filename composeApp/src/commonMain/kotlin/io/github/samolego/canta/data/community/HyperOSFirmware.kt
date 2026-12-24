@@ -5,6 +5,8 @@ import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -14,33 +16,51 @@ private const val HUB_REQUEST_TIMEOUT_MS = 12_000L
 
 private val hubJson = Json { ignoreUnknownKeys = true }
 
-/**
- * Fetches firmware only for the selected device. The keyed snapshot keeps detail navigation offline-friendly
- * and avoids making catalogue-row requests; callers should invoke this when opening a device detail.
- */
-internal suspend fun loadHyperOSFirmware(client: HttpClient, device: HyperOSDevice): List<HyperOSRelease>? {
+private fun hyperOSFirmwareCacheKey(device: HyperOSDevice): String =
+    "hyperos.firmware.${hyperOSHubDeviceSlug(device)}"
+
+/** Reads the firmware snapshot stored for this device without touching the network. */
+internal fun cachedHyperOSFirmware(device: HyperOSDevice): List<HyperOSRelease>? {
     // Hub's supports list uses OS1/OS2… for HyperOS. Older devices exposing only Vxx support
     // have no HyperOS firmware history to fetch; this also keeps pre-Mi 10 rows empty.
     if (device.supports.none { it.startsWith("OS") || it.startsWith("HyperOS", ignoreCase = true) }) return emptyList()
+    return ScreenCache.get<List<HyperOSRelease>>(hyperOSFirmwareCacheKey(device))
+        ?.filter { isHyperOSMainlandRelease(it.region, it.updateVersion) }
+}
+
+/** Downloads and parses one device's firmware file; null means the refresh failed. */
+internal suspend fun fetchHyperOSFirmware(client: HttpClient, device: HyperOSDevice): List<HyperOSRelease>? {
+    if (device.supports.none { it.startsWith("OS") || it.startsWith("HyperOS", ignoreCase = true) }) return emptyList()
 
     val slug = hyperOSHubDeviceSlug(device)
-    val cacheKey = "hyperos.firmware.$slug"
-    val cached = ScreenCache.get<List<HyperOSRelease>>(cacheKey)
-        ?.filter { isHyperOSMainlandRelease(it.region, it.updateVersion) }
+    val cacheKey = hyperOSFirmwareCacheKey(device)
     val sourceUrl = "$HUB_DEVICE_BASE_URL/$slug.json"
 
     val fetched = runCatching {
         withTimeoutOrNull(HUB_REQUEST_TIMEOUT_MS) {
-            val response = client.get(sourceUrl)
-            if (!response.status.isSuccess()) return@withTimeoutOrNull null
-            val hubDevice = hubJson.decodeFromString<HubDevice>(response.bodyAsText())
-            hubDevice.toFirmwareReleases(device, sourceUrl)
+            // These device files can be large; parsing them off the Compose main thread keeps taps responsive.
+            withContext(Dispatchers.Default) {
+                val response = client.get(sourceUrl)
+                if (!response.status.isSuccess()) return@withContext null
+                val hubDevice = hubJson.decodeFromString<HubDevice>(response.bodyAsText())
+                hubDevice.toFirmwareReleases(device, sourceUrl)
+            }
         }
     }.getOrNull()
 
     if (fetched != null) ScreenCache.put(cacheKey, fetched)
-    return fetched ?: cached
+    return fetched
 }
+
+/**
+ * Fetches firmware only for the selected device. The keyed snapshot keeps detail navigation offline-friendly
+ * and avoids making catalogue-row requests; callers should invoke this when opening a device detail.
+ *
+ * Callers that want to paint before the network answers can read [cachedHyperOSFirmware] first and let this
+ * refresh replace it when the response arrives.
+ */
+internal suspend fun loadHyperOSFirmware(client: HttpClient, device: HyperOSDevice): List<HyperOSRelease>? =
+    fetchHyperOSFirmware(client, device) ?: cachedHyperOSFirmware(device)
 
 private fun HubDevice.toFirmwareReleases(device: HyperOSDevice, sourceUrl: String): List<HyperOSRelease> =
     branches.asSequence()
