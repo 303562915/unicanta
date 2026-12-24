@@ -803,9 +803,11 @@ private fun CdkOfferCard(
                     color = scheme.onSurfaceVariant,
                 )
 
-                else -> Button(onClick = onRedeem, enabled = canAct && !busy) {
-                    Text(stringResource(if (busy) Res.string.cdk_loading else Res.string.cdk_redeem))
-                }
+                else -> CdkRedeemButton(
+                    text = stringResource(if (busy) Res.string.cdk_loading else Res.string.cdk_redeem),
+                    enabled = canAct && !busy,
+                    onClick = onRedeem,
+                )
             }
         }
         Row(
@@ -855,6 +857,28 @@ private fun CdkOfferCard(
                 )
             }
         }
+    }
+}
+
+/** 商品卡右侧的小号兑换键：比默认 Material Button 矮一截，避免把商品标题和库存挤窄。 */
+@Composable
+private fun CdkRedeemButton(text: String, enabled: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        modifier = Modifier
+            .height(30.dp)
+            .clip(RoundedCornerShape(percent = 50))
+            .background(if (enabled) scheme.primary else scheme.surfaceContainerHighest)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = if (enabled) scheme.onPrimary else scheme.onSurfaceVariant,
+        )
     }
 }
 

@@ -194,7 +194,7 @@ internal fun DailyCheckInScreen(
                 MilestoneCard(account)
                 ReminderCard(reminderEnabled, onReminderChanged)
                 CalendarCard(account)
-                RulesCard(account.reward)
+                RulesCard()
                 Spacer(modifier = Modifier.height(8.dp))
             }
         }
@@ -405,20 +405,12 @@ private fun ReminderCard(enabled: Boolean, onEnabledChange: (Boolean) -> Unit) {
     val reminderTitle = stringResource(Res.string.checkin_reminder_title)
     CheckInCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(scheme.secondaryContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Default.NotificationsNone,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                    tint = scheme.primary,
-                )
-            }
+            Icon(
+                imageVector = Icons.Default.NotificationsNone,
+                contentDescription = null,
+                modifier = Modifier.size(22.dp),
+                tint = scheme.primary,
+            )
             Spacer(modifier = Modifier.width(12.dp))
             Column(
                 modifier = Modifier.weight(1f),
@@ -492,7 +484,7 @@ private fun CalendarCard(account: CdkAccount) {
                 FlGlyphIcon(
                     glyph = FlGlyphs.chevronBack,
                     size = 18.dp,
-                    tint = scheme.onSurfaceVariant,
+                    tint = scheme.onSurfaceVariant.copy(alpha = 0.55f),
                 )
             }
             Row(
@@ -524,7 +516,7 @@ private fun CalendarCard(account: CdkAccount) {
                 FlGlyphIcon(
                     glyph = FlGlyphs.chevronForward,
                     size = 18.dp,
-                    tint = scheme.onSurfaceVariant,
+                    tint = scheme.onSurfaceVariant.copy(alpha = 0.55f),
                 )
             }
         }
@@ -649,7 +641,7 @@ private fun LegendDot(color: Color, label: String, border: Color? = null) {
 }
 
 @Composable
-private fun RulesCard(reward: Int) {
+private fun RulesCard() {
     val scheme = MaterialTheme.colorScheme
     CheckInCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -669,7 +661,7 @@ private fun RulesCard(reward: Int) {
         }
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = stringResource(Res.string.checkin_rules_body, reward),
+            text = stringResource(Res.string.checkin_rules_body),
             style = MaterialTheme.typography.bodySmall,
             color = scheme.onSurfaceVariant,
             lineHeight = 18.sp,
