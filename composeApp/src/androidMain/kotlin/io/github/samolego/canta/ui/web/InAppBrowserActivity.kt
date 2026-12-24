@@ -1132,7 +1132,7 @@ private fun InAppBrowserScreen(
 
     if (sheetOpen) {
         val firstPage = listOf(
-            BrowserSheetAction("书签与历史", BrowserIcons.Bookmark, onClick = {
+            BrowserSheetAction("书签与历史", BrowserIcons.BookMarked, onClick = {
                 libraryTab = BrowserLinkTab.BOOKMARKS
                 panel = BrowserPanel.LIBRARY
             }),
@@ -1461,8 +1461,8 @@ private fun BrowserLibraryPanel(
             if (selectedTab == BrowserLinkTab.HISTORY) TextButton(onClick = onClearHistory, enabled = history.isNotEmpty()) { Text("清空") }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp).height(42.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BrowserLibraryTab("书签", selectedTab == BrowserLinkTab.BOOKMARKS, { onTabSelected(BrowserLinkTab.BOOKMARKS) }, Modifier.weight(1f))
-            BrowserLibraryTab("历史", selectedTab == BrowserLinkTab.HISTORY, { onTabSelected(BrowserLinkTab.HISTORY) }, Modifier.weight(1f))
+            BrowserLibraryTab(BrowserIcons.Bookmark, "书签", selectedTab == BrowserLinkTab.BOOKMARKS, { onTabSelected(BrowserLinkTab.BOOKMARKS) }, Modifier.weight(1f))
+            BrowserLibraryTab(BrowserIcons.History, "历史", selectedTab == BrowserLinkTab.HISTORY, { onTabSelected(BrowserLinkTab.HISTORY) }, Modifier.weight(1f))
         }
         if (links.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(emptyText, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -1493,15 +1493,24 @@ private fun BrowserLibraryPanel(
 }
 
 @Composable
-private fun BrowserLibraryTab(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun BrowserLibraryTab(
+    icon: ImageVector,
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val contentColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
     Box(
         modifier = modifier.clip(RoundedCornerShape(10.dp)).background(
             if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
         ).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, fontSize = 13.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(16.dp))
+            Text(label, fontSize = 13.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, color = contentColor)
+        }
     }
 }
 
