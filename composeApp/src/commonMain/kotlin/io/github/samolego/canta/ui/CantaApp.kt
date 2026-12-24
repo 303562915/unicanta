@@ -801,10 +801,21 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
                             }
                         },
                         onReminderChange = { enabled, time ->
-                            if (enabled && platform.canRequestNotify && !platform.canNotify()) {
-                                learningReminderScope.launch { platform.requestNotifyPermission() }
+                            if (!enabled) {
+                                platform.scheduleLearningReminder(false, time)
+                            } else if (platform.canRequestNotify && !platform.canNotify()) {
+                                learningReminderScope.launch {
+                                    val granted = platform.requestNotifyPermission()
+                                    if (granted || platform.canNotify()) {
+                                        platform.scheduleLearningReminder(true, time)
+                                    } else {
+                                        platform.scheduleLearningReminder(false, time)
+                                        platform.showMessage("未允许通知权限；请在系统设置中允许 UniCanta 发送提醒。")
+                                    }
+                                }
+                            } else {
+                                platform.scheduleLearningReminder(true, time)
                             }
-                            platform.scheduleLearningReminder(enabled, time)
                         },
                     )
                     if (learningPrivacyGateVisible) {

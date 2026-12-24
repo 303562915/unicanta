@@ -53,9 +53,9 @@ internal object LearningReminder {
 
     fun restore(context: Context) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        if (prefs.getBoolean(KEY_ENABLED, false)) {
-            schedule(context, true, prefs.getString(KEY_TIME, "20:00") ?: "20:00")
-        }
+        val enabled = prefs.getBoolean(KEY_ENABLED, false)
+        val time = prefs.getString(KEY_TIME, "20:00") ?: "20:00"
+        schedule(context, enabled, time)
     }
 
     fun notifyDue(context: Context) {
@@ -120,8 +120,12 @@ class LearningReminderReceiver : BroadcastReceiver() {
 /** Re-arms the daily reminder after a reboot; alarms do not survive process restarts by design. */
 class LearningReminderBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
-        if (intent?.action == Intent.ACTION_BOOT_COMPLETED) {
-            LearningReminder.restore(context)
+        when (intent?.action) {
+            "android.intent.action.BOOT_COMPLETED",
+            "android.intent.action.TIME_SET",
+            "android.intent.action.TIMEZONE_CHANGED",
+            "android.intent.action.DATE_CHANGED",
+            "android.intent.action.MY_PACKAGE_REPLACED" -> LearningReminder.restore(context)
         }
     }
 }

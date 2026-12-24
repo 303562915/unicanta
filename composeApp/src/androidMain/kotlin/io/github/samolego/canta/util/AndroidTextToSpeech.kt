@@ -145,7 +145,7 @@ class AndroidTextToSpeech(
         if (released) return false
         val installIntent = Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)
         return startActivity(installIntent) ||
-            startActivity(Intent("com.android.settings.TTS_SETTINGS"))
+            startActivity(Intent("android.settings.TTS_SETTINGS"))
     }
 
     /** Releases the platform engine; safe to call more than once. */

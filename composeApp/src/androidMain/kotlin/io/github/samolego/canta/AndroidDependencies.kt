@@ -4,6 +4,7 @@ import android.content.Context
 import io.github.samolego.canta.core.AndroidCantaHandler
 import io.github.samolego.canta.core.AndroidCantaPlatform
 import io.github.samolego.canta.core.CantaAppDependencies
+import io.github.samolego.canta.core.LearningReminder
 import io.github.samolego.canta.core.DhizukuCantaHandler
 import io.github.samolego.canta.core.PrivilegeChain
 import io.github.samolego.canta.core.StoredData
@@ -43,7 +44,7 @@ fun provideAndroidDependencies(context: Context, platform: AndroidCantaPlatform)
     // Settings and presets stay where the DataStore-based releases wrote them,
     // so existing data is picked up in place.
     val legacyDataStoreDirectory = File(appContext.filesDir, "datastore")
-    return cantaAppDependencies(
+    val deps = cantaAppDependencies(
         storage = { name ->
             val directory = if (name == StoredData.BLOAT_LIST) appContext.filesDir else legacyDataStoreDirectory
             FileAppStorage(File(directory, name))
@@ -74,4 +75,8 @@ fun provideAndroidDependencies(context: Context, platform: AndroidCantaPlatform)
             )
         },
     )
+    if (deps.settings.learningModeEnabledNow) {
+        LearningReminder.restore(appContext)
+    }
+    return deps
 }
