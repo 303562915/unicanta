@@ -418,7 +418,7 @@ fun LanguageLearningScreen(
                                     chapterTitle = selectedGlyphChapterTitle,
                                     glyph = glyph,
                                     language = language,
-                                    onSpeak = { speakText(glyph.glyph) },
+                                    onSpeak = { speakText(speakableGlyph(language.id, glyph)) },
                                 )
                             }
                         }
@@ -433,14 +433,14 @@ fun LanguageLearningScreen(
                                     selectedGlyphChapterTitle = chapter.title
                                     val itemId = "letter:${language.id}:${chapter.title}:${glyph.glyph}"
                                     scope.launch { store.recordExposure(itemId, language.id) }
-                                    val ok = speakText(glyph.glyph)
+                                    val ok = speakText(speakableGlyph(language.id, glyph))
                                     if (ok) {
                                         notice = "${glyph.glyph}  ·  ${glyph.romanization}" +
                                             if (glyph.pronunciation.isNotBlank() && glyph.pronunciation != glyph.romanization) "  (${glyph.pronunciation})" else ""
                                     }
                                 },
                                 onSpeakChapter = {
-                                    speakSequence(chapter.glyphs.map { it.glyph })
+                                    speakSequence(chapter.glyphs.map { speakableGlyph(language.id, it) })
                                 },
                             )
                         }
@@ -616,6 +616,36 @@ private fun speechLocaleFor(id: String): SpeechLocale = when (id) {
     "zh" -> SpeechLocale.CHINESE_SIMPLIFIED
     else -> SpeechLocale.ENGLISH
 }
+
+/**
+ * Turns a script-table cell into text the installed TTS engine pronounces naturally.
+ * Latin/Cyrillic alphabet rows carry both cases ("A a"); Chinese pinyin cells are mapped to
+ * representative characters because a zh-CN engine otherwise reads Latin letters as English.
+ */
+private fun speakableGlyph(languageId: String, glyph: ScriptGlyph): String {
+    val raw = glyph.glyph.trim()
+    if (raw.isEmpty()) return raw
+    if (languageId == "en" || languageId == "de" || languageId == "ru") {
+        return raw.substringBefore(' ').trim().ifEmpty { raw }
+    }
+    if (languageId != "zh") return raw
+    return chinesePinyinSpeech[raw.lowercase()] ?: raw
+}
+
+private val chinesePinyinSpeech = mapOf(
+    "b" to "玻", "p" to "坡", "m" to "摸", "f" to "佛", "d" to "得", "t" to "特",
+    "n" to "讷", "l" to "勒", "g" to "哥", "k" to "科", "h" to "喝", "j" to "鸡",
+    "q" to "七", "x" to "西", "zh" to "知", "ch" to "吃", "sh" to "诗", "r" to "日",
+    "z" to "资", "c" to "雌", "s" to "思", "y" to "衣", "w" to "乌",
+    "a" to "啊", "o" to "喔", "e" to "鹅", "i" to "衣", "u" to "乌", "ü" to "迂",
+    "ai" to "哀", "ei" to "诶", "ui" to "威", "ao" to "熬", "ou" to "欧", "iu" to "优",
+    "ie" to "耶", "üe" to "约", "er" to "儿", "an" to "安", "en" to "恩", "in" to "因",
+    "un" to "温", "ün" to "晕", "ang" to "昂", "eng" to "鞥", "ing" to "英", "ong" to "东",
+    "zhi" to "知", "shi" to "诗", "ri" to "日", "zi" to "资", "ci" to "雌", "si" to "思",
+    "yi" to "衣", "wu" to "乌", "yu" to "鱼", "ye" to "耶", "yue" to "约", "yuan" to "冤",
+    "yin" to "因", "yun" to "晕", "ying" to "英",
+    "mā" to "妈", "má" to "麻", "mǎ" to "马", "mà" to "骂", "ma" to "吗",
+)
 
 private fun formatDuration(seconds: Long): String {
     val s = seconds.coerceAtLeast(0L)
