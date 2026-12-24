@@ -1,6 +1,7 @@
 package io.github.samolego.canta.ui.screen
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
@@ -34,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -699,54 +702,59 @@ private fun CdkOfferCard(
 ) {
     val scheme = MaterialTheme.colorScheme
     val short = balance != null && balance < offer.price
+    val shape = RoundedCornerShape(18.dp)
+    val accent = if (short && !offer.mine) scheme.error else scheme.primary
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(shape)
             .background(scheme.surfaceContainerLow)
-            .padding(horizontal = 11.dp, vertical = 9.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.45f), shape)
+            .padding(horizontal = 14.dp, vertical = 13.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(scheme.secondaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = offer.kindLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.onSecondaryContainer,
+                    maxLines = 1,
+                    textAlign = TextAlign.Center,
+                )
+            }
+            Spacer(modifier = Modifier.width(11.dp))
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = offer.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = offer.title,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(if (offer.available) scheme.primary else scheme.outline),
                     )
                     Spacer(modifier = Modifier.width(5.dp))
                     Text(
-                        text = offer.kindLabel,
+                        text = buildString {
+                            append(stringResource(Res.string.cdk_offer_stock, offer.stock).trimStart(' ', '·'))
+                            if (offer.sold > 0) append(stringResource(Res.string.cdk_offer_sold, offer.sold))
+                        },
                         style = MaterialTheme.typography.labelSmall,
-                        color = scheme.onSecondaryContainer,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(percent = 50))
-                            .background(scheme.secondaryContainer)
-                            .padding(horizontal = 5.dp, vertical = 1.dp),
-                    )
-                }
-                Text(
-                    text = buildString {
-                        append(stringResource(Res.string.cdk_offer_price, offer.price))
-                        append(stringResource(Res.string.cdk_offer_stock, offer.stock))
-                        if (offer.sold > 0) append(stringResource(Res.string.cdk_offer_sold, offer.sold))
-                        if (offer.seller.isNotBlank()) append(" · ${offer.seller}")
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (short && !offer.mine) scheme.error else scheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (offer.detail.isNotBlank()) {
-                    Text(
-                        text = offer.detail,
-                        style = MaterialTheme.typography.bodySmall,
                         color = scheme.onSurfaceVariant,
-                        maxLines = 2,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -768,6 +776,45 @@ private fun CdkOfferCard(
                 else -> Button(onClick = onRedeem, enabled = canAct && !busy) {
                     Text(stringResource(if (busy) Res.string.cdk_loading else Res.string.cdk_redeem))
                 }
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                if (offer.detail.isNotBlank()) {
+                    Text(
+                        text = offer.detail,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (offer.seller.isNotBlank()) {
+                    Text(
+                        text = offer.seller,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = offer.price.toString(),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = accent,
+                )
+                Text(
+                    text = stringResource(Res.string.cdk_points),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant,
+                )
             }
         }
     }

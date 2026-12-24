@@ -1424,6 +1424,9 @@
     <string name="store_redeem_failed">没换成：%1$s</string>
     <string name="store_redeem_failed_short">没换成</string>
     <string name="store_title">积分商城</string>
+    <string name="store_hero_eyebrow">社区积分交换站</string>
+    <string name="store_hero_title">好物有价，积分有用</string>
+    <string name="store_hero_hint">逛逛大家分享的好物，也把闲置资源挂出来赚积分。</string>
     <string name="store_section_shop">积分商城</string>
     <string name="store_loading_shelf">正在读取货架…</string>
     <string name="store_shelf_empty">还没有人挂东西。你手上多出来的码，可以放上来换积分。</string>
@@ -1456,6 +1459,7 @@
     <string name="store_kind_account">账号</string>
     <string name="store_kind_other">其它</string>
     <string name="store_points">积分</string>
+    <string name="store_wallet_label">我的积分</string>
     <string name="store_wallet_checked_in">今天已领 +%1$d</string>
     <string name="store_wallet_not_checked_in">今天还没领，点右边签到</string>
     <string name="store_wallet_streak"> · 连签 %1$d 天</string>

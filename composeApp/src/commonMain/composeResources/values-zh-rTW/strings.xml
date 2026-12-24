@@ -1418,6 +1418,9 @@
     <string name="store_redeem_failed">沒換成：%1$s</string>
     <string name="store_redeem_failed_short">沒換成</string>
     <string name="store_title">商城</string>
+    <string name="store_hero_eyebrow">社群積分交換站</string>
+    <string name="store_hero_title">好物有價，積分有用</string>
+    <string name="store_hero_hint">逛逛大家分享的好物，也把閒置資源上架賺積分。</string>
     <string name="store_section_shop">積分商城</string>
     <string name="store_loading_shelf">正在讀取貨架…</string>
     <string name="store_shelf_empty">還沒有人掛東西。你手上多出來的碼，可以放上來換積分。</string>
@@ -1450,6 +1453,7 @@
     <string name="store_kind_account">帳號</string>
     <string name="store_kind_other">其他</string>
     <string name="store_points">積分</string>
+    <string name="store_wallet_label">我的積分</string>
     <string name="store_wallet_checked_in">今天已領 +%1$d</string>
     <string name="store_wallet_not_checked_in">今天還沒領，點右邊 +10</string>
     <string name="store_wallet_streak"> · 連簽 %1$d 天</string>

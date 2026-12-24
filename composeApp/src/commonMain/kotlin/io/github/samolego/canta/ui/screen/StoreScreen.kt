@@ -1,6 +1,7 @@
 package io.github.samolego.canta.ui.screen
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,7 +13,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -35,6 +38,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,6 +62,7 @@ import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
 import io.github.samolego.canta.ui.component.dockScroll
 import io.github.samolego.canta.ui.component.rememberDockVisibility
+import io.github.samolego.canta.ui.fl.FlGlyphIcon
 import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlSegment
 import io.github.samolego.canta.ui.fl.FlSegmentedControl
@@ -97,6 +103,9 @@ import io.github.samolego.canta.generated.resources.store_me_bought_hint
 import io.github.samolego.canta.generated.resources.store_me_sold
 import io.github.samolego.canta.generated.resources.store_me_sold_hint
 import io.github.samolego.canta.generated.resources.store_title
+import io.github.samolego.canta.generated.resources.store_hero_eyebrow
+import io.github.samolego.canta.generated.resources.store_hero_title
+import io.github.samolego.canta.generated.resources.store_hero_hint
 import io.github.samolego.canta.generated.resources.cdk_checkin_button
 import io.github.samolego.canta.generated.resources.store_composer_note
 import io.github.samolego.canta.generated.resources.store_copy_content
@@ -122,6 +131,7 @@ import io.github.samolego.canta.generated.resources.store_publish_dialog_title
 import io.github.samolego.canta.generated.resources.store_publishing
 import io.github.samolego.canta.generated.resources.store_wallet_checked_in
 import io.github.samolego.canta.generated.resources.store_wallet_claimed
+import io.github.samolego.canta.generated.resources.store_wallet_label
 import io.github.samolego.canta.generated.resources.store_wallet_flow
 import io.github.samolego.canta.generated.resources.store_wallet_not_checked_in
 import io.github.samolego.canta.generated.resources.store_wallet_retry
@@ -372,7 +382,7 @@ internal fun StoreScreen(
                 state = listState,
                 contentPadding = PaddingValues(bottom = 96.dp),
             ) {
-                // 钱包/签到只在最后的「我的」页里：签到入口跟着「我的」走，商城商品页只逛货架。
+                // 「我的」页保留钱包/签到入口；商城首页在下面单独放一份相同的钱包卡。
                 if (tab == 3) {
                     item(key = "wallet") {
                         WalletCard(
@@ -390,9 +400,21 @@ internal fun StoreScreen(
                 // 0 = 商城商品、1 = 我买的、2 = 我卖的、3 = 我的（钱包/签到 + 入口）。
                 when (tab) {
                     0 -> {
-                        // 货架只画一次：下面 `CdkCenterSection(pane = SHOP)` 那一块画的就是这一批商品
-                        // （价格、库存、卖家、兑换键全在 `CdkOfferCard` 上）。余额 / 连签 / 签到在
-                        // 「我的」页的 WalletCard 里。
+                        item(key = "store-hero") {
+                            StoreHeroCard(inset = 16.dp)
+                        }
+
+                        item(key = "wallet") {
+                            WalletCard(
+                                wallet = wallet,
+                                reading = walletReading,
+                                error = walletError,
+                                busy = busyKey == "checkin",
+                                onCheckIn = checkIn,
+                                onRetry = { walletKey++ },
+                                inset = 16.dp,
+                            )
+                        }
 
                         item(key = "cdk") {
                             // 货架侧：池子里有什么可以换（可兑换的码）。
@@ -624,6 +646,64 @@ internal fun StoreScreen(
     }
 }
 
+/** 商城首页的品牌横幅：让「积分」从普通列表变成有入口感的小店。 */
+@Composable
+private fun StoreHeroCard(inset: Dp) {
+    val scheme = MaterialTheme.colorScheme
+    val endColor = lerp(scheme.primary, scheme.onPrimary, 0.10f)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = inset, end = inset, top = 12.dp, bottom = 2.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(Brush.linearGradient(listOf(scheme.primary, endColor)))
+            .padding(horizontal = 20.dp, vertical = 18.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .offset(x = 20.dp, y = (-25).dp)
+                .size(104.dp)
+                .clip(RoundedCornerShape(percent = 50))
+                .background(scheme.onPrimary.copy(alpha = 0.09f)),
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .offset(x = (-12).dp, y = 19.dp)
+                .size(62.dp)
+                .clip(RoundedCornerShape(percent = 50))
+                .background(scheme.onPrimary.copy(alpha = 0.08f)),
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                FlGlyphIcon(glyph = FlGlyphs.star, size = 15.dp, tint = scheme.onPrimary)
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = stringResource(Res.string.store_hero_eyebrow),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.onPrimary.copy(alpha = 0.86f),
+                )
+            }
+            Text(
+                text = stringResource(Res.string.store_hero_title),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.ExtraBold,
+                color = scheme.onPrimary,
+                lineHeight = MaterialTheme.typography.headlineSmall.lineHeight,
+            )
+            Text(
+                text = stringResource(Res.string.store_hero_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onPrimary.copy(alpha = 0.82f),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
 /**
  * 钱包卡：余额、今天领没领、连签几天，以及"这些分哪来的"。
  *
@@ -649,10 +729,10 @@ private fun WalletCard(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = inset, end = inset, top = 12.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .padding(start = inset, end = inset, top = 10.dp)
+            .clip(RoundedCornerShape(20.dp))
             .background(FlSurfaceLevel.Block.colorOf(scheme))
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 15.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -676,6 +756,12 @@ private fun WalletCard(
                     )
                 }
             } else {
+                Text(
+                    text = stringResource(Res.string.store_wallet_label),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = scheme.onSurfaceVariant,
+                )
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
                         text = acct.balance.toString(),
@@ -806,6 +892,7 @@ private fun EntryRow(
 /** 一个区块的标题。 */
 @Composable
 private fun StoreSectionHeader(label: String, count: Int) {
+    val scheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -813,14 +900,19 @@ private fun StoreSectionHeader(label: String, count: Int) {
         Text(
             text = label,
             style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.Bold,
+            color = scheme.onSurface,
         )
-        Spacer(modifier = Modifier.width(6.dp))
+        Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = count.toString(),
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = FontWeight.SemiBold,
+            color = scheme.onSecondaryContainer,
+            modifier = Modifier
+                .clip(RoundedCornerShape(percent = 50))
+                .background(scheme.secondaryContainer)
+                .padding(horizontal = 7.dp, vertical = 2.dp),
         )
     }
 }
@@ -851,9 +943,10 @@ private fun SellerOfferCard(offer: PointOffer, inset: Dp) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = inset, end = inset, top = 6.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(scheme.surfaceContainerLow)
-            .padding(horizontal = 11.dp, vertical = 9.dp),
+            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
+            .padding(horizontal = 14.dp, vertical = 13.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -912,9 +1005,10 @@ private fun OrderCard(order: PointOrder, inset: Dp, onCopy: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = inset, end = inset, top = 6.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(scheme.surfaceContainerLow)
-            .padding(horizontal = 11.dp, vertical = 9.dp),
+            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
+            .padding(horizontal = 14.dp, vertical = 13.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
