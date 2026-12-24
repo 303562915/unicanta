@@ -531,19 +531,21 @@ fun LanguageLearningScreen(
                             }
                         }
                     } else {
-                        val session = reviewSession
-                        if (session != null) {
-                            QuizCard(
-                                session = session,
-                                language = language,
-                                allItems = allItems,
-                                settings = settings,
-                                voiceReady = voice.ready,
-                                onSpeak = { speakText(it) },
-                                onRecord = { correct -> recordAnswer(session, correct, review = true) },
-                                onNext = { nextQuestion(review = true) },
-                                onQuit = { quitSession(review = true) },
-                            )
+                        item {
+                            val session = reviewSession
+                            if (session != null) {
+                                QuizCard(
+                                    session = session,
+                                    language = language,
+                                    allItems = allItems,
+                                    settings = settings,
+                                    voiceReady = voice.ready,
+                                    onSpeak = { speakText(it) },
+                                    onRecord = { correct -> recordAnswer(session, correct, review = true) },
+                                    onNext = { nextQuestion(review = true) },
+                                    onQuit = { quitSession(review = true) },
+                                )
+                            }
                         }
                     }
                 }

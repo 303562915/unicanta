@@ -27,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -41,6 +42,7 @@ import kotlinx.coroutines.delay
  * through the platform callback; platforms that implement the documented no-op success convention
  * therefore keep their existing behavior.
  */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun LearningPrivacyGate(
     platform: CantaPlatform,

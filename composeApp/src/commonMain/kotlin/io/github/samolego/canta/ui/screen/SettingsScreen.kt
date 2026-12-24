@@ -98,6 +98,7 @@ import io.github.samolego.canta.ui.component.AppCardCorner
 import io.github.samolego.canta.ui.component.AppCardInset
 import io.github.samolego.canta.ui.component.AppCardRowGap
 import io.github.samolego.canta.ui.component.AppCardPair
+import io.github.samolego.canta.ui.component.AppLinkCard
 import io.github.samolego.canta.ui.component.AppLinkTile
 import io.github.samolego.canta.ui.component.AppToggleTile
 import io.github.samolego.canta.ui.component.AppToggleCard
@@ -490,7 +491,7 @@ fun SettingsScreen(
                 )
             }
             Spacer(Modifier.height(2.dp))
-            AppLinkTile(
+            AppLinkCard(
                 glyph = FlGlyphs.lock,
                 title = stringResource(Res.string.st_unlock_mode),
                 subtitle = stringResource(
