@@ -92,3 +92,163 @@ fun launchGateOf(questionId: String, answer: String): LaunchGate? {
 /** True when the eight digits typed on the lock screen answer [expected]. */
 fun answersGate(digits: String, expected: String): Boolean =
     normalizeBirthday(digits) != null && normalizeBirthday(digits) == expected
+
+/** Available local launch-unlock choices. The legacy birthday gate remains the default. */
+enum class LaunchUnlockMode(val wire: String) {
+    Legacy(""),
+    Pattern("pattern"),
+    Password("password"),
+    Biometric("biometric");
+
+    companion object {
+        fun fromWire(value: String): LaunchUnlockMode = entries.firstOrNull { it.wire == value } ?: Legacy
+    }
+}
+
+/** Nine-grid fixed-order pattern helpers. */
+object LaunchPattern {
+    const val MIN_LENGTH = 4
+
+    /** Keeps only valid cells 1..9 and removes duplicates while preserving first-use order. */
+    fun normalize(value: String): String = buildString {
+        val seen = BooleanArray(10)
+        for (ch in value) {
+            val cell = ch - '0'
+            if (cell in 1..9 && !seen[cell]) {
+                seen[cell] = true
+                append(ch)
+            }
+        }
+    }
+
+    fun isValid(value: String): Boolean {
+        val normalized = normalize(value)
+        return normalized == value && normalized.length in MIN_LENGTH..9
+    }
+
+    fun matches(typed: String, stored: String): Boolean = isValid(stored) && normalize(typed) == stored
+
+    /** Canonical order of the fixed 3x3 grid, useful for UI and validation. */
+    val cells: List<Char> = ('1'..'9').toList()
+}
+
+/** Local launch password hashing and verification. */
+object LaunchPassword {
+    const val MIN_LENGTH = 4
+    private const val ITERATIONS = 100_000
+    private const val SALT_BYTES = 16
+    private const val VERSION = "pbkdf2-sha256"
+
+    fun isValid(password: String): Boolean = password.length in MIN_LENGTH..128
+
+    private const val ANDROID_WRAPPER = "keystore-aesgcm-v1"
+    private var protectVerifierImpl: ((String) -> String?)? = null
+    private var unwrapVerifierImpl: ((String) -> String?)? = null
+
+    /** Android installs an AndroidKeyStore-backed protector during dependency attachment. */
+    fun installVerifierProtector(protect: (String) -> String?, unwrap: (String) -> String?) {
+        protectVerifierImpl = protect
+        unwrapVerifierImpl = unwrap
+    }
+
+    /** Returns a verifier safe to persist; already wrapped input is passed through unchanged. */
+    fun protectVerifier(verifier: String): String {
+        if (verifier.startsWith("$ANDROID_WRAPPER\$")) return verifier
+        if (!isLegacyVerifier(verifier)) return verifier
+        return runCatching { protectVerifierImpl?.invoke(verifier) }.getOrNull() ?: verifier
+    }
+
+    /** Returns a self-describing verifier: PBKDF2 on non-Android, Keystore-wrapped PBKDF2 on Android. */
+    fun hash(password: String, salt: ByteArray = randomSalt()): String {
+        require(isValid(password)) { "password must be 4..128 characters" }
+        require(salt.size >= SALT_BYTES) { "salt must be at least 16 bytes" }
+        val legacy = "$VERSION\$$ITERATIONS\$${salt.toHex()}\$${derive(password, salt, ITERATIONS).toHex()}"
+        return protectVerifier(legacy)
+    }
+
+    /** A legacy plain SHA-256 hex string is intentionally rejected. */
+    fun isValidVerifier(verifier: String): Boolean {
+        if (verifier.startsWith("$ANDROID_WRAPPER\$")) {
+            val parts = verifier.split('$')
+            if (parts.size != 3 || parts[0] != ANDROID_WRAPPER) return false
+            val nonce = parts[1].hexToBytesOrNull() ?: return false
+            val ciphertext = parts[2].hexToBytesOrNull() ?: return false
+            if (nonce.size != 12 || ciphertext.size < 16) return false
+            val legacy = runCatching { unwrapVerifierImpl?.invoke(verifier) }.getOrNull() ?: return false
+            return isLegacyVerifier(legacy)
+        }
+        return isLegacyVerifier(verifier)
+    }
+
+    /** Kept as an alias for callers that still use the older name. */
+    fun isValidHash(verifier: String): Boolean = isValidVerifier(verifier)
+
+    fun matches(password: String, verifier: String): Boolean {
+        if (!isValid(password) || !isValidVerifier(verifier)) return false
+        val legacy = if (verifier.startsWith("$ANDROID_WRAPPER\$")) {
+            runCatching { unwrapVerifierImpl?.invoke(verifier) }.getOrNull() ?: return false
+        } else {
+            verifier
+        }
+        if (!isLegacyVerifier(legacy)) return false
+        val parts = legacy.split('$')
+        val salt = parts[2].hexToBytesOrNull() ?: return false
+        val expected = parts[3].hexToBytesOrNull() ?: return false
+        val actual = derive(password, salt, parts[1].toInt())
+        return constantTimeEquals(actual, expected)
+    }
+
+    private fun isLegacyVerifier(verifier: String): Boolean {
+        val parts = verifier.split('$')
+        if (parts.size != 4 || parts[0] != VERSION || parts[1].toIntOrNull() != ITERATIONS) return false
+        val salt = parts[2].hexToBytesOrNull() ?: return false
+        val expected = parts[3].hexToBytesOrNull() ?: return false
+        return salt.size >= SALT_BYTES && expected.size == 32
+    }
+
+    private fun randomSalt(): ByteArray = ByteArray(SALT_BYTES).also { bytes ->
+        platformSecureRandomBytes(bytes)
+    }
+
+    private fun derive(password: String, salt: ByteArray, iterations: Int): ByteArray =
+        platformPasswordDerive(password, salt, iterations)
+
+    private fun ByteArray.toHex(): String = joinToString("") { byte -> ((byte.toInt() and 0xFF).toString(16)).padStart(2, '0') }
+
+    private fun String.hexToBytesOrNull(): ByteArray? {
+        if (length % 2 != 0 || any { it !in '0'..'9' && it !in 'a'..'f' && it !in 'A'..'F' }) return null
+        return ByteArray(length / 2) { i -> substring(i * 2, i * 2 + 2).toInt(16).toByte() }
+    }
+
+    private fun constantTimeEquals(a: ByteArray, b: ByteArray): Boolean {
+        if (a.size != b.size) return false
+        var diff = 0
+        for (i in a.indices) diff = diff or (a[i].toInt() xor b[i].toInt())
+        return diff == 0
+    }
+}
+
+internal expect fun platformPasswordDerive(password: String, salt: ByteArray, iterations: Int): ByteArray
+
+internal expect fun platformSecureRandomBytes(bytes: ByteArray)
+
+/** Usable launch configuration after applying backward-compatible defaults and validation. */
+data class LaunchUnlockConfig(
+    val mode: LaunchUnlockMode,
+    val pattern: String = "",
+    val passwordVerifier: String = "",
+) {
+    val isUsable: Boolean
+        get() = when (mode) {
+            LaunchUnlockMode.Legacy, LaunchUnlockMode.Biometric -> true
+            LaunchUnlockMode.Pattern -> LaunchPattern.isValid(pattern)
+            LaunchUnlockMode.Password -> LaunchPassword.isValidVerifier(passwordVerifier)
+        }
+}
+
+/** Builds a launch config from persisted fields; malformed opt-in values fall back to legacy. */
+fun launchUnlockConfigOf(mode: String, pattern: String, passwordVerifier: String): LaunchUnlockConfig {
+    val selected = LaunchUnlockMode.fromWire(mode.trim().lowercase())
+    val config = LaunchUnlockConfig(selected, LaunchPattern.normalize(pattern), passwordVerifier.trim())
+    return if (config.isUsable) config else LaunchUnlockConfig(LaunchUnlockMode.Legacy)
+}

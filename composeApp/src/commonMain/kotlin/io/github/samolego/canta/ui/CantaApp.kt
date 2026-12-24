@@ -185,7 +185,9 @@ import io.github.samolego.canta.ui.fl.FlNavBarStyle
 import io.github.samolego.canta.ui.fl.FlTabAnimation
 import io.github.samolego.canta.ui.fl.FlThemeMode
 import io.github.samolego.canta.ui.fl.textScaleOf
+import io.github.samolego.canta.ui.lock.LearningPrivacyGate
 import io.github.samolego.canta.ui.lock.launchGateOf
+import io.github.samolego.canta.ui.lock.launchUnlockConfigOf
 import io.github.samolego.canta.ui.navigation.ARG_POST_ID
 import io.github.samolego.canta.ui.navigation.Screen
 import io.github.samolego.canta.ui.screen.AboutScreen
@@ -250,6 +252,7 @@ import io.github.samolego.canta.ui.screen.rememberTelemetryPermissionProbe
 import io.github.samolego.canta.ui.screen.TitlesScreen
 import io.github.samolego.canta.ui.screen.MineScreen
 import io.github.samolego.canta.ui.screen.ProfileScreen
+import io.github.samolego.canta.ui.screen.LanguageLearningScreen
 import io.github.samolego.canta.ui.screen.SettingsScreen
 import io.github.samolego.canta.ui.screen.ThemeScreen
 import io.github.samolego.canta.generated.resources.about_install_cancel
@@ -638,7 +641,51 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
     val lockQuestion by settingsViewModel.launchQuestion.collectAsStateWithLifecycle()
     val lockAnswer by settingsViewModel.launchAnswer.collectAsStateWithLifecycle()
     val unlocked by settingsViewModel.sessionUnlocked.collectAsStateWithLifecycle()
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { settingsViewModel.markSessionLocked() }
+    val privacyEntryEnabled by settingsViewModel.privacyEntryEnabled.collectAsStateWithLifecycle()
+    val hiddenEntryText by settingsViewModel.hiddenEntryText.collectAsStateWithLifecycle()
+    val hiddenEntryTapCount by settingsViewModel.hiddenEntryTapCount.collectAsStateWithLifecycle()
+    val learningRelockDelaySeconds by settingsViewModel.learningRelockDelaySeconds.collectAsStateWithLifecycle()
+    val launchUnlockMode by settingsViewModel.launchUnlockMode.collectAsStateWithLifecycle()
+    val launchPattern by settingsViewModel.launchPattern.collectAsStateWithLifecycle()
+    val launchPasswordVerifier by settingsViewModel.launchPasswordVerifier.collectAsStateWithLifecycle()
+    val learningModeAtLaunch = remember { deps.settings.learningModeEnabledNow }
+    var learningOriginalUnlocked by remember { mutableStateOf(false) }
+    var learningPrivacyGateVisible by remember { mutableStateOf(false) }
+    var learningBackgroundedAt by remember { mutableStateOf<Long?>(null) }
+
+    fun lockLearningSession() {
+        learningOriginalUnlocked = false
+        learningPrivacyGateVisible = false
+        learningBackgroundedAt = null
+    }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        settingsViewModel.markSessionLocked()
+        if (learningModeAtLaunch && learningOriginalUnlocked) {
+            if (learningRelockDelaySeconds <= 0) {
+                lockLearningSession()
+            } else {
+                learningBackgroundedAt = currentTimeMillis()
+            }
+        }
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        val since = learningBackgroundedAt ?: return@LifecycleEventEffect
+        if (learningModeAtLaunch && learningOriginalUnlocked &&
+            currentTimeMillis() - since >= learningRelockDelaySeconds.coerceAtLeast(1) * 1000L
+        ) {
+            lockLearningSession()
+        } else {
+            learningBackgroundedAt = null
+        }
+    }
+    LaunchedEffect(learningBackgroundedAt, learningRelockDelaySeconds) {
+        val since = learningBackgroundedAt ?: return@LaunchedEffect
+        val delayMs = learningRelockDelaySeconds.coerceAtLeast(1) * 1000L
+        val remaining = delayMs - (currentTimeMillis() - since)
+        if (remaining > 0L) delay(remaining)
+        if (learningModeAtLaunch && learningOriginalUnlocked) lockLearningSession()
+    }
 
     // ---------------------------------------------------------------- 封号闸门（离线生效）
     //
@@ -738,6 +785,51 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
                         },
                         onExit = closeApp,
                     )
+                } else if (learningModeAtLaunch && !learningOriginalUnlocked) {
+                    LanguageLearningScreen(
+                        storage = deps.learningStorage,
+                        onNavigateBack = null,
+                        onOpenOriginalHome = null,
+                        secretEntryText = hiddenEntryText.ifBlank { "UniCanta" },
+                        secretTapCount = hiddenEntryTapCount.coerceIn(1, 20),
+                        onSecretEntry = {
+                            if (privacyEntryEnabled) {
+                                learningPrivacyGateVisible = true
+                            } else {
+                                settingsViewModel.markSessionUnlocked()
+                                learningOriginalUnlocked = true
+                            }
+                        },
+                    )
+                    if (learningPrivacyGateVisible) {
+                        val privacyConfig = launchUnlockConfigOf(
+                            launchUnlockMode,
+                            launchPattern,
+                            launchPasswordVerifier,
+                        )
+                        LearningPrivacyGate(
+                            platform = platform,
+                            mode = privacyConfig.mode,
+                            pattern = privacyConfig.pattern,
+                            passwordVerifier = privacyConfig.passwordVerifier,
+                            onCancel = { learningPrivacyGateVisible = false },
+                            onUnlocked = {
+                                settingsViewModel.markSessionUnlocked()
+                                learningPrivacyGateVisible = false
+                                learningBackgroundedAt = null
+                                learningOriginalUnlocked = true
+                            },
+                            onRecover = {
+                                // Device owner authentication succeeded: turn privacy protection off
+                                // so the owner can reconfigure credentials from the normal settings.
+                                settingsViewModel.savePrivacyEntryEnabled(false)
+                                settingsViewModel.markSessionUnlocked()
+                                learningPrivacyGateVisible = false
+                                learningBackgroundedAt = null
+                                learningOriginalUnlocked = true
+                            },
+                        )
+                    }
                 } else if (question != null && answer != null) {
                     // A pair that is not a question this build knows plus a real date — a file
                     // edited by hand, a retired format — is ignored instead of becoming a question

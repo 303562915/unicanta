@@ -253,6 +253,18 @@ class SettingsViewModel(
      */
     val appLanguage = settingsStore.appLanguageFlow.state(settingsStore.appLanguageNow)
 
+    /** Optional language-learning entry; defaults off. */
+    val learningModeEnabled = settingsStore.learningModeEnabledFlow.state(settingsStore.learningModeEnabledNow)
+    /** Optional privacy entry; defaults off. */
+    val privacyEntryEnabled = settingsStore.privacyEntryEnabledFlow.state(settingsStore.privacyEntryEnabledNow)
+    val hiddenEntryText = settingsStore.hiddenEntryTextFlow.state(settingsStore.hiddenEntryTextNow)
+    val hiddenEntryTapCount = settingsStore.hiddenEntryTapCountFlow.state(settingsStore.hiddenEntryTapCountNow)
+    val learningRelockDelaySeconds = settingsStore.learningRelockDelaySecondsFlow.state(settingsStore.learningRelockDelaySecondsNow)
+    /** Launch unlock mode and local verifier fields. */
+    val launchUnlockMode = settingsStore.launchUnlockModeFlow.state(settingsStore.launchUnlockModeNow)
+    val launchPattern = settingsStore.launchPatternFlow.state(settingsStore.launchPatternNow)
+    val launchPasswordVerifier = settingsStore.launchPasswordVerifierFlow.state(settingsStore.launchPasswordVerifierNow)
+
     /** Whether the "no VPN" reminder was turned off for good; off unless the reader said so. */
     val hideVpnNotice = settingsStore.hideVpnNoticeFlow.state(false)
 
@@ -589,6 +601,19 @@ class SettingsViewModel(
 
     /** 选一门界面语言（BCP-47 标签）；空串 = 跟随系统。 */
     fun saveAppLanguage(tag: String) = save { setAppLanguage(tag) }
+    fun saveLearningModeEnabled(enabled: Boolean) = save { setLearningModeEnabled(enabled) }
+    fun savePrivacyEntryEnabled(enabled: Boolean) = save { setPrivacyEntryEnabled(enabled) }
+    fun saveHiddenEntryText(text: String) = save { setHiddenEntryText(text) }
+    fun saveHiddenEntryTapCount(count: Int) = save { setHiddenEntryTapCount(count) }
+    fun saveLearningRelockDelaySeconds(seconds: Int) = save { setLearningRelockDelaySeconds(seconds) }
+    /** Persists an unlock choice; passwordVerifier must come from LaunchPassword.hash. */
+    fun saveLaunchUnlockConfig(mode: String, pattern: String = "", passwordVerifier: String = "") {
+        markSessionUnlocked()
+        save { setLaunchUnlockConfig(mode, pattern, passwordVerifier) }
+    }
+    fun saveLaunchUnlockMode(mode: String) = saveLaunchUnlockConfig(mode)
+    fun saveLaunchPattern(pattern: String) = saveLaunchUnlockConfig("pattern", pattern)
+    fun saveLaunchPasswordVerifier(verifier: String) = saveLaunchUnlockConfig("password", passwordVerifier = verifier)
 
     /** "不再提示" on the proxy reminder: persisted, so the next start does not ask again. */
     fun saveHideVpnNotice(hide: Boolean) = save { setHideVpnNotice(hide) }

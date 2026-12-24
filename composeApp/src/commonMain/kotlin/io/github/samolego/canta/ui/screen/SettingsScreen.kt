@@ -7,8 +7,10 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -19,10 +21,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import io.github.samolego.canta.ui.component.GlassDropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -36,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -58,6 +65,19 @@ import io.github.samolego.canta.generated.resources.settings_group_authorization
 import io.github.samolego.canta.generated.resources.fake_community_scores
 import io.github.samolego.canta.generated.resources.hide_success_dialog
 import io.github.samolego.canta.generated.resources.language_system
+import io.github.samolego.canta.generated.resources.lp_credential_required
+import io.github.samolego.canta.generated.resources.lp_credential_wrong
+import io.github.samolego.canta.generated.resources.lp_confirm
+import io.github.samolego.canta.generated.resources.lp_confirm_change
+import io.github.samolego.canta.generated.resources.lp_confirm_disable
+import io.github.samolego.canta.generated.resources.lp_hidden_entry_tap_count
+import io.github.samolego.canta.generated.resources.lp_hidden_entry_text
+import io.github.samolego.canta.generated.resources.lp_old_password
+import io.github.samolego.canta.generated.resources.lp_relock_delay
+import io.github.samolego.canta.generated.resources.lp_relock_now
+import io.github.samolego.canta.generated.resources.lp_seconds
+import io.github.samolego.canta.generated.resources.lp_tap_count_error
+import io.github.samolego.canta.generated.resources.lp_verify_current
 import io.github.samolego.canta.generated.resources.privilege_state_not_authorized
 import io.github.samolego.canta.generated.resources.require_auth_setting
 import io.github.samolego.canta.generated.resources.require_auth_setting_desc
@@ -96,7 +116,11 @@ import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.FlText
 import io.github.samolego.canta.ui.fl.FlThemeMode
 import io.github.samolego.canta.ui.fl.colorOf
+import io.github.samolego.canta.ui.lock.LaunchPassword
+import io.github.samolego.canta.ui.lock.LaunchPattern
+import io.github.samolego.canta.ui.lock.LaunchUnlockMode
 import io.github.samolego.canta.ui.lock.launchGateOf
+import io.github.samolego.canta.ui.lock.launchUnlockConfigOf
 import io.github.samolego.canta.ui.locale.AppLanguageOptions
 import io.github.samolego.canta.ui.viewmodel.SettingsViewModel
 import org.jetbrains.compose.resources.stringResource
@@ -104,9 +128,24 @@ import io.github.samolego.canta.generated.resources.st_detail
 import io.github.samolego.canta.generated.resources.st_gate
 import io.github.samolego.canta.generated.resources.st_gate_on
 import io.github.samolego.canta.generated.resources.st_images
+import io.github.samolego.canta.generated.resources.st_learning_mode
+import io.github.samolego.canta.generated.resources.st_privacy_entry
 import io.github.samolego.canta.generated.resources.st_records
 import io.github.samolego.canta.generated.resources.st_show_disabled
 import io.github.samolego.canta.generated.resources.st_show_disabled_sub
+import io.github.samolego.canta.generated.resources.st_unlock_biometric
+import io.github.samolego.canta.generated.resources.st_unlock_biometric_ready
+import io.github.samolego.canta.generated.resources.st_unlock_bad_password
+import io.github.samolego.canta.generated.resources.st_unlock_bad_pattern
+import io.github.samolego.canta.generated.resources.st_unlock_confirm
+import io.github.samolego.canta.generated.resources.st_unlock_legacy
+import io.github.samolego.canta.generated.resources.st_unlock_mismatch
+import io.github.samolego.canta.generated.resources.st_unlock_mode
+import io.github.samolego.canta.generated.resources.st_unlock_password
+import io.github.samolego.canta.generated.resources.st_unlock_password_hint
+import io.github.samolego.canta.generated.resources.st_unlock_pattern
+import io.github.samolego.canta.generated.resources.st_unlock_pattern_hint
+import io.github.samolego.canta.generated.resources.st_unlock_save
 
 /**
  * 「设置」页：从「我的」页进来，摆的是那些不常改、但总要能改到的开关。
@@ -166,6 +205,11 @@ fun SettingsScreen(
     val themeMode by settingsViewModel.themeMode.collectAsStateWithLifecycle()
     /** 手动挑的界面语言（BCP-47 标签）；空串 = 跟随系统。 */
     val appLanguage by settingsViewModel.appLanguage.collectAsStateWithLifecycle()
+    val learningModeEnabled by settingsViewModel.learningModeEnabled.collectAsStateWithLifecycle()
+    val privacyEntryEnabled by settingsViewModel.privacyEntryEnabled.collectAsStateWithLifecycle()
+    val hiddenEntryText by settingsViewModel.hiddenEntryText.collectAsStateWithLifecycle()
+    val hiddenEntryTapCount by settingsViewModel.hiddenEntryTapCount.collectAsStateWithLifecycle()
+    val learningRelockDelaySeconds by settingsViewModel.learningRelockDelaySeconds.collectAsStateWithLifecycle()
     val showDevicePhoto by settingsViewModel.showDevicePhoto.collectAsStateWithLifecycle()
     /** 「已停用」那一页要不要也列出系统自动停用的包；出厂关。 */
     val showDisabledApps by settingsViewModel.showDisabledApps.collectAsStateWithLifecycle()
@@ -177,13 +221,37 @@ fun SettingsScreen(
     val activeGate = lockQuestion?.let { question ->
         lockAnswer?.let { answer -> launchGateOf(question, answer) }
     }
+    val unlockMode by settingsViewModel.launchUnlockMode.collectAsStateWithLifecycle()
+    val launchPattern by settingsViewModel.launchPattern.collectAsStateWithLifecycle()
+    val launchPasswordVerifier by settingsViewModel.launchPasswordVerifier.collectAsStateWithLifecycle()
+    val unlockConfig = launchUnlockConfigOf(unlockMode, launchPattern, launchPasswordVerifier)
     var gateDialogShown by remember { mutableStateOf(false) }
+    var unlockDialogShown by remember { mutableStateOf(false) }
+    var privacyDialogShown by remember { mutableStateOf(false) }
+    var privacyCredentialAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var privacyConfirmDisable by remember { mutableStateOf(false) }
+    var privacyChangeConfirm by remember { mutableStateOf(false) }
+    var pendingUnlockSave by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var privacyNotice by remember { mutableStateOf<String?>(null) }
+    var unlockForPrivacy by remember { mutableStateOf(false) }
     var advancedExpanded by rememberSaveable { mutableStateOf(false) }
     /** 语言选择框开着没有。 */
     var languageDialogShown by rememberSaveable { mutableStateOf(false) }
 
     val authRequiredTitle = stringResource(Res.string.require_auth_setting)
     val authRequiredSubtitle = stringResource(Res.string.require_auth_setting_desc)
+    val privacyCredentialRequired = stringResource(Res.string.lp_credential_required)
+    val privacyVerifyTitle = stringResource(Res.string.lp_verify_current)
+    val privacyCredentialWrong = stringResource(Res.string.lp_credential_wrong)
+    val privacyChangeTitle = stringResource(Res.string.lp_confirm_change)
+    val privacyDisableTitle = stringResource(Res.string.lp_confirm_disable)
+    val privacyTapCountError = stringResource(Res.string.lp_tap_count_error)
+    val privacyRelockChoices = listOf(
+        0 to stringResource(Res.string.lp_relock_now),
+        30 to stringResource(Res.string.lp_seconds, 30),
+        60 to stringResource(Res.string.lp_seconds, 60),
+        300 to stringResource(Res.string.lp_seconds, 300),
+    )
     val privilegeSource = stringResource(
         when (privilegeKind) {
             PrivilegeKind.ROOT -> Res.string.settings_privilege_root
@@ -325,6 +393,85 @@ fun SettingsScreen(
                 onCheckedChange = settingsViewModel::saveShowDisabledApps,
             )
             Spacer(Modifier.height(AppCardRowGap))
+            AppCardPair {
+                AppToggleTile(
+                    glyph = FlGlyphs.resources,
+                    title = stringResource(Res.string.st_learning_mode),
+                    checked = learningModeEnabled,
+                    onCheckedChange = settingsViewModel::saveLearningModeEnabled,
+                )
+                AppToggleTile(
+                    glyph = FlGlyphs.lock,
+                    title = stringResource(Res.string.st_privacy_entry),
+                    checked = privacyEntryEnabled,
+                    onCheckedChange = { enabled ->
+                        privacyNotice = null
+                        if (enabled) {
+                            if (!unlockConfig.isUsable || unlockConfig.mode == LaunchUnlockMode.Legacy) {
+                                privacyNotice = privacyCredentialRequired
+                                unlockForPrivacy = true
+                                unlockDialogShown = true
+                            } else {
+                                settingsViewModel.savePrivacyEntryEnabled(true)
+                            }
+                        } else {
+                            if (privacyEntryEnabled && unlockConfig.mode != LaunchUnlockMode.Legacy) {
+                                privacyCredentialAction = { privacyConfirmDisable = true; privacyDialogShown = false }
+                                privacyDialogShown = true
+                            } else {
+                                settingsViewModel.savePrivacyEntryEnabled(false)
+                            }
+                        }
+                    },
+                )
+            }
+            if (privacyNotice != null) {
+                Text(
+                    text = privacyNotice!!,
+                    style = FlText.caption2,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(horizontal = AppCardInset + 2.dp, vertical = 4.dp),
+                )
+            }
+            if (privacyEntryEnabled) {
+                SettingsGroup {
+                    SettingsTextItem(
+                        title = stringResource(Res.string.lp_hidden_entry_text),
+                        storedValue = hiddenEntryText,
+                        onCommit = settingsViewModel::saveHiddenEntryText,
+                        keyboardType = KeyboardType.Text,
+                    )
+                    SettingsTextItem(
+                        title = stringResource(Res.string.lp_hidden_entry_tap_count),
+                        storedValue = hiddenEntryTapCount.toString(),
+                        onCommit = { raw ->
+                            val count = raw.toIntOrNull()
+                            if (count != null && count in 1..20) {
+                                settingsViewModel.saveHiddenEntryTapCount(count)
+                                privacyNotice = null
+                            } else {
+                                privacyNotice = privacyTapCountError
+                            }
+                        },
+                        keyboardType = KeyboardType.Number,
+                    )
+                    Column(modifier = Modifier.padding(horizontal = AppCardInset + 2.dp, vertical = 8.dp)) {
+                        Text(
+                            text = stringResource(Res.string.lp_relock_delay),
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            privacyRelockChoices.forEach { (seconds, label) ->
+                                OutlinedButton(
+                                    onClick = { settingsViewModel.saveLearningRelockDelaySeconds(seconds) },
+                                    enabled = learningRelockDelaySeconds != seconds,
+                                ) { Text(label) }
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(AppCardRowGap))
 
             // 两个"别被人乱动"的入口并排：
             //  - 长辈锁：一道生日挡在开屏前，没设置之前是关着的；
@@ -342,6 +489,29 @@ fun SettingsScreen(
                     onClick = onOpenDeletionList,
                 )
             }
+            Spacer(Modifier.height(2.dp))
+            AppLinkTile(
+                glyph = FlGlyphs.lock,
+                title = stringResource(Res.string.st_unlock_mode),
+                subtitle = stringResource(
+                    when (unlockConfig.mode) {
+                        LaunchUnlockMode.Pattern -> Res.string.st_unlock_pattern
+                        LaunchUnlockMode.Password -> Res.string.st_unlock_password
+                        LaunchUnlockMode.Biometric -> Res.string.st_unlock_biometric
+                        LaunchUnlockMode.Legacy -> Res.string.st_unlock_legacy
+                    },
+                ),
+                onClick = {
+                    if (privacyEntryEnabled && unlockConfig.mode != LaunchUnlockMode.Legacy) {
+                        unlockForPrivacy = false
+                        privacyCredentialAction = { unlockDialogShown = true; privacyDialogShown = false }
+                        privacyDialogShown = true
+                    } else {
+                        unlockForPrivacy = false
+                        unlockDialogShown = true
+                    }
+                },
+            )
             // 生日那道锁设了什么，单独一行说清楚：并排的格子太窄，写不下「已开启 / 未设置」。
             if (activeGate != null) {
                 Spacer(Modifier.height(2.dp))
@@ -441,6 +611,85 @@ fun SettingsScreen(
             )
         }
 
+        if (unlockDialogShown) {
+            LaunchUnlockDialog(
+                currentMode = unlockConfig.mode,
+                currentPattern = unlockConfig.pattern,
+                allowLegacy = !privacyEntryEnabled && !unlockForPrivacy,
+                onSave = { mode, pattern, verifier ->
+                    val save = {
+                        settingsViewModel.saveLaunchUnlockConfig(mode, pattern, verifier)
+                        if (unlockForPrivacy && mode.isNotEmpty()) {
+                            settingsViewModel.savePrivacyEntryEnabled(true)
+                        }
+                        unlockForPrivacy = false
+                        privacyNotice = null
+                    }
+                    unlockDialogShown = false
+                    if (privacyEntryEnabled || unlockForPrivacy) {
+                        pendingUnlockSave = save
+                        privacyChangeConfirm = true
+                    } else {
+                        save()
+                    }
+                },
+                onDismiss = { unlockForPrivacy = false; unlockDialogShown = false },
+            )
+        }
+        if (privacyDialogShown) {
+            PrivacyCredentialDialog(
+                platform = platform,
+                mode = unlockConfig.mode,
+                pattern = unlockConfig.pattern,
+                passwordVerifier = unlockConfig.passwordVerifier,
+                title = privacyVerifyTitle,
+                wrongMessage = privacyCredentialWrong,
+                onVerified = {
+                    val action = privacyCredentialAction
+                    privacyCredentialAction = null
+                    action?.invoke()
+                },
+                onDismiss = { privacyDialogShown = false; privacyCredentialAction = null },
+            )
+        }
+        if (privacyChangeConfirm) {
+            CantaDialog(
+                onDismissRequest = {
+                    privacyChangeConfirm = false
+                    pendingUnlockSave = null
+                    unlockForPrivacy = false
+                },
+                title = privacyChangeTitle,
+                buttons = {
+                    TextButton(onClick = {
+                        privacyChangeConfirm = false
+                        pendingUnlockSave = null
+                        unlockForPrivacy = false
+                    }) { Text(stringResource(Res.string.cancel)) }
+                    TextButton(onClick = {
+                        val save = pendingUnlockSave
+                        privacyChangeConfirm = false
+                        pendingUnlockSave = null
+                        save?.invoke()
+                        unlockForPrivacy = false
+                    }) { Text(stringResource(Res.string.lp_confirm)) }
+                },
+            ) { Text(privacyChangeTitle) }
+        }
+        if (privacyConfirmDisable) {
+            CantaDialog(
+                onDismissRequest = { privacyConfirmDisable = false },
+                title = privacyDisableTitle,
+                buttons = {
+                    TextButton(onClick = { privacyConfirmDisable = false }) { Text(stringResource(Res.string.cancel)) }
+                    TextButton(onClick = {
+                        privacyConfirmDisable = false
+                        settingsViewModel.savePrivacyEntryEnabled(false)
+                    }) { Text(stringResource(Res.string.lp_confirm)) }
+                },
+            ) { Text(privacyDisableTitle) }
+        }
+
         // 挑界面语言：选完立刻写进设置，`CantaTheme` 那一层会按新语言把整页重画一遍。
         if (languageDialogShown) {
             LanguagePickerDialog(
@@ -451,6 +700,275 @@ fun SettingsScreen(
                 },
                 onDismiss = { languageDialogShown = false },
             )
+        }
+    }
+}
+
+/**
+ * 挑界面语言：一门一行，用这门语言自己的写法，当前那门右边一个勾。
+ *
+ * 四十门语言一屏放不下，所以借 [CantaDialog] 的 `scrollable`：标题、清单和取消钮一起滚，
+ * 清单再长也不会被窗口裁掉一半。
+ */
+@Composable
+private fun LaunchUnlockDialog(
+    currentMode: LaunchUnlockMode,
+    currentPattern: String,
+    allowLegacy: Boolean,
+    onSave: (mode: String, pattern: String, verifier: String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var mode by remember { mutableStateOf(currentMode) }
+    var pattern by remember { mutableStateOf(currentPattern) }
+    var patternConfirm by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var passwordConfirm by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    val badPattern = stringResource(Res.string.st_unlock_bad_pattern)
+    val badPassword = stringResource(Res.string.st_unlock_bad_password)
+    val mismatch = stringResource(Res.string.st_unlock_mismatch)
+    val credentialRequired = stringResource(Res.string.lp_credential_required)
+
+    val save = {
+        error = null
+        when (mode) {
+            LaunchUnlockMode.Legacy -> {
+                if (allowLegacy) onSave("", "", "") else error = credentialRequired
+            }
+            LaunchUnlockMode.Biometric -> {
+                onSave(LaunchUnlockMode.Biometric.wire, "", "")
+            }
+            LaunchUnlockMode.Pattern -> {
+                val normalized = LaunchPattern.normalize(pattern)
+                val confirmed = LaunchPattern.normalize(patternConfirm)
+                if (!LaunchPattern.isValid(normalized)) {
+                    error = badPattern
+                } else if (normalized != confirmed) {
+                    error = mismatch
+                } else {
+                    onSave(LaunchUnlockMode.Pattern.wire, normalized, "")
+                }
+            }
+            LaunchUnlockMode.Password -> {
+                if (!LaunchPassword.isValid(password)) {
+                    error = badPassword
+                } else if (password != passwordConfirm) {
+                    error = mismatch
+                } else {
+                    onSave(LaunchUnlockMode.Password.wire, "", LaunchPassword.hash(password))
+                }
+            }
+        }
+    }
+
+    CantaDialog(
+        onDismissRequest = onDismiss,
+        title = stringResource(Res.string.st_unlock_mode),
+        scrollable = true,
+        buttons = {
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
+            TextButton(onClick = save) { Text(stringResource(Res.string.st_unlock_save)) }
+        },
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            listOf(
+                LaunchUnlockMode.Legacy to stringResource(Res.string.st_unlock_legacy),
+                LaunchUnlockMode.Pattern to stringResource(Res.string.st_unlock_pattern),
+                LaunchUnlockMode.Password to stringResource(Res.string.st_unlock_password),
+                LaunchUnlockMode.Biometric to stringResource(Res.string.st_unlock_biometric),
+            ).filter { allowLegacy || it.first != LaunchUnlockMode.Legacy }.forEach { (choice, label) ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { mode = choice; error = null }
+                        .padding(horizontal = 6.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(text = label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    if (mode == choice) {
+                        FlGlyphIcon(glyph = FlGlyphs.check, size = 16.dp, tint = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+            if (mode == LaunchUnlockMode.Pattern) {
+                Text(
+                    text = stringResource(Res.string.st_unlock_pattern_hint),
+                    style = FlText.caption2,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 10.dp, bottom = 4.dp),
+                )
+                OutlinedTextField(
+                    value = pattern,
+                    onValueChange = { pattern = LaunchPattern.normalize(it); error = null },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text(stringResource(Res.string.st_unlock_pattern)) },
+                )
+                OutlinedTextField(
+                    value = patternConfirm,
+                    onValueChange = { patternConfirm = LaunchPattern.normalize(it); error = null },
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                    singleLine = true,
+                    label = { Text(stringResource(Res.string.st_unlock_confirm)) },
+                )
+            }
+            if (mode == LaunchUnlockMode.Password) {
+                Text(
+                    text = stringResource(Res.string.st_unlock_password_hint),
+                    style = FlText.caption2,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 10.dp, bottom = 4.dp),
+                )
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it; error = null },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    label = { Text(stringResource(Res.string.st_unlock_password)) },
+                )
+                OutlinedTextField(
+                    value = passwordConfirm,
+                    onValueChange = { passwordConfirm = it; error = null },
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    label = { Text(stringResource(Res.string.st_unlock_confirm)) },
+                )
+            }
+            if (mode == LaunchUnlockMode.Biometric) {
+                Text(
+                    text = stringResource(Res.string.st_unlock_biometric_ready),
+                    style = FlText.caption2,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 10.dp),
+                )
+            }
+            error?.let {
+                Text(
+                    text = it,
+                    style = FlText.caption2,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PrivacyCredentialDialog(
+    platform: CantaPlatform,
+    mode: LaunchUnlockMode,
+    pattern: String,
+    passwordVerifier: String,
+    title: String,
+    wrongMessage: String,
+    onVerified: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var typed by remember(mode, pattern) { mutableStateOf("") }
+    var password by remember(mode, passwordVerifier) { mutableStateOf("") }
+    var error by remember(mode, pattern, passwordVerifier) { mutableStateOf<String?>(null) }
+    val expectedPattern = remember(pattern) { pattern.takeIf { LaunchPattern.isValid(it) } ?: "" }
+    val badCredential = mode == LaunchUnlockMode.Legacy ||
+        (mode == LaunchUnlockMode.Pattern && !LaunchPattern.isValid(expectedPattern)) ||
+        (mode == LaunchUnlockMode.Password && !LaunchPassword.isValidVerifier(passwordVerifier))
+    val verifyLabel = stringResource(Res.string.st_unlock_save)
+    val biometricLabel = stringResource(Res.string.st_unlock_biometric)
+    val oldPasswordLabel = stringResource(Res.string.lp_old_password)
+
+    CantaDialog(
+        onDismissRequest = onDismiss,
+        title = title,
+        scrollable = true,
+        buttons = {
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
+        },
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (badCredential) {
+                Text(wrongMessage, color = MaterialTheme.colorScheme.error)
+            } else {
+                when (mode) {
+                    LaunchUnlockMode.Pattern -> {
+                        (0..2).forEach { row ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                (1..3).forEach { col ->
+                                    val cell = (row * 3 + col).toString()
+                                    OutlinedButton(
+                                        onClick = {
+                                            val next = typed + cell
+                                            if (!expectedPattern.startsWith(next)) {
+                                                typed = ""
+                                                error = wrongMessage
+                                            } else if (next.length == expectedPattern.length) {
+                                                if (LaunchPattern.matches(next, expectedPattern)) {
+                                                    onVerified()
+                                                } else {
+                                                    typed = ""
+                                                    error = wrongMessage
+                                                }
+                                            } else {
+                                                typed = next
+                                                error = null
+                                            }
+                                        },
+                                        enabled = cell !in typed,
+                                        modifier = Modifier.width(64.dp).height(52.dp),
+                                        contentPadding = PaddingValues(0.dp),
+                                    ) { Text(cell) }
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                        }
+                    }
+                    LaunchUnlockMode.Password -> {
+                        OutlinedTextField(
+                            value = password,
+                            onValueChange = { password = it; error = null },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            label = { Text(oldPasswordLabel) },
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Button(
+                            onClick = {
+                                if (LaunchPassword.matches(password, passwordVerifier)) {
+                                    password = ""
+                                    onVerified()
+                                } else {
+                                    password = ""
+                                    error = wrongMessage
+                                }
+                            },
+                            enabled = password.isNotEmpty(),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text(verifyLabel) }
+                    }
+                    LaunchUnlockMode.Biometric -> {
+                        Button(
+                            onClick = {
+                                platform.requireBiometric(title = title, subtitle = title) { onVerified() }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text(biometricLabel) }
+                    }
+                    LaunchUnlockMode.Legacy -> Text(wrongMessage, color = MaterialTheme.colorScheme.error)
+                }
+            }
+            error?.let {
+                Spacer(Modifier.height(8.dp))
+                Text(it, color = MaterialTheme.colorScheme.error)
+            }
         }
     }
 }

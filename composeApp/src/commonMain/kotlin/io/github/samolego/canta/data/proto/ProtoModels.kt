@@ -592,6 +592,22 @@ data class AppSettingsProto(
     @ProtoNumber(94) val mainGuideSeen: Boolean = false,
     /** Whether the first-run spotlight tour on the plans page has been finished or skipped. */
     @ProtoNumber(95) val planGuideSeen: Boolean = false,
+    /** Whether the optional language-learning entry is visible; off for new and legacy installs. */
+    @ProtoNumber(96) val learningModeEnabled: Boolean = false,
+    /** Whether the privacy entry is shown in the app's entry points; off by default. */
+    @ProtoNumber(97) val privacyEntryEnabled: Boolean = false,
+    /** Launch unlock mode: empty keeps the legacy birthday gate, pattern/password/biometric are opt-in. */
+    @ProtoNumber(98) val launchUnlockMode: String = "",
+    /** Nine-grid unlock pattern, encoded as a unique sequence of cells 1..9. */
+    @ProtoNumber(99) val launchPattern: String = "",
+    /** Salted PBKDF2 verifier for the launch password; never the clear-text password. */
+    @ProtoNumber(100) val launchPasswordVerifier: String = "",
+    /** Hidden learning-entry label; empty falls back to the product name. */
+    @ProtoNumber(101) val hiddenEntryText: String = "",
+    /** Number of consecutive taps needed to reveal the hidden learning entry, clamped to 1..20. */
+    @ProtoNumber(102) val hiddenEntryTapCount: Int = 5,
+    /** Seconds before learning privacy relocks; accepted values are 0, 30, 60, and 300. */
+    @ProtoNumber(103) val learningRelockDelaySeconds: Int = 0,
 )
 
 /**

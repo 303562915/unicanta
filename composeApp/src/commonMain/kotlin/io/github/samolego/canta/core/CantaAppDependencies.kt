@@ -99,11 +99,14 @@ class CantaAppDependencies(
      * 设自己的超时，语义不同。
      */
     val httpClient: HttpClient,
+    /** Local-only language-learning progress; constructed lazily only when the opt-in mode is used. */
+    val learningStorage: AppBlobStorage? = null,
 )
 
 /** Names of the persisted blobs; each platform maps them to a file or storage key. */
 object StoredData {
     const val SETTINGS = "app_settings.pb"
+    const val LEARNING_PROGRESS = "language_learning.json"
     const val PRESETS = "presets.pb"
     const val BLOAT_LIST = "bloat_list.json"
 
@@ -312,5 +315,6 @@ fun cantaAppDependencies(
         appListSnapshot = AppListSnapshotStore(storage(StoredData.APP_LIST_BY_USER)),
         weeklyRank = WeeklyRankRepository(client, storage(StoredData.WEEKLY_RANK)),
         httpClient = client,
+        learningStorage = if (settings.learningModeEnabledNow) storage(StoredData.LEARNING_PROGRESS) else null,
     )
 }

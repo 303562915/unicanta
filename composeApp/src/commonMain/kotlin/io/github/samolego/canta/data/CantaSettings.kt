@@ -5,6 +5,7 @@ import io.github.samolego.canta.data.bloat.DEFAULT_BLOAT_URL
 import io.github.samolego.canta.data.proto.AppSettingsProto
 import io.github.samolego.canta.data.proto.PendingUninstallProto
 import io.github.samolego.canta.data.proto.ProtoBlobStore
+import io.github.samolego.canta.ui.lock.LaunchPassword
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -172,8 +173,18 @@ private val DEFAULT_SETTINGS = AppSettingsProto(
  */
 class CantaSettings(storage: AppBlobStorage) {
 
-    private val store =
-        ProtoBlobStore(storage, AppSettingsProto.serializer(), DEFAULT_SETTINGS, "CantaSettings")
+    private val store = ProtoBlobStore(
+        storage,
+        AppSettingsProto.serializer(),
+        DEFAULT_SETTINGS,
+        "CantaSettings",
+        migrate = { settings ->
+            val verifier = settings.launchPasswordVerifier
+            if (verifier.isBlank()) settings else {
+                settings.copy(launchPasswordVerifier = LaunchPassword.protectVerifier(verifier))
+            }
+        },
+    )
 
     private fun <T> field(read: (AppSettingsProto) -> T): Flow<T> = store.state.map(read)
 
@@ -286,6 +297,34 @@ class CantaSettings(storage: AppBlobStorage) {
      * 否则会先按系统语言画一遍、设置读回来后再整棵树重建一次。
      */
     val appLanguageFlow: Flow<String> = field { it.appLanguage }
+
+    /** Optional language-learning entry visibility; defaults off for backward compatibility. */
+    val learningModeEnabledFlow: Flow<Boolean> = field { it.learningModeEnabled }
+    /** Synchronous snapshot for first-frame entry/gating decisions. */
+    val learningModeEnabledNow: Boolean get() = store.state.value.learningModeEnabled
+    /** Optional privacy entry visibility; defaults off for backward compatibility. */
+    val privacyEntryEnabledFlow: Flow<Boolean> = field { it.privacyEntryEnabled }
+    /** Synchronous snapshot for first-frame entry decisions. */
+    val privacyEntryEnabledNow: Boolean get() = store.state.value.privacyEntryEnabled
+    /** Text shown by the hidden learning entry; blank resolves to UniCanta at the call site. */
+    val hiddenEntryTextFlow: Flow<String> = field { it.hiddenEntryText }
+    val hiddenEntryTextNow: String get() = store.state.value.hiddenEntryText
+    /** Consecutive taps required to reveal the hidden entry; always clamped to 1..20. */
+    val hiddenEntryTapCountFlow: Flow<Int> = field { it.hiddenEntryTapCount.coerceIn(1, 20) }
+    val hiddenEntryTapCountNow: Int get() = store.state.value.hiddenEntryTapCount.coerceIn(1, 20)
+    /** Relock delay in seconds: 0, 30, 60, or 300. */
+    val learningRelockDelaySecondsFlow: Flow<Int> = field { it.learningRelockDelaySeconds.takeIf { value -> value in setOf(0, 30, 60, 300) } ?: 0 }
+    val learningRelockDelaySecondsNow: Int get() = store.state.value.learningRelockDelaySeconds.takeIf { it in setOf(0, 30, 60, 300) } ?: 0
+
+    /** Launch unlock mode: empty=legacy birthday, pattern/password/biometric are opt-in. */
+    val launchUnlockModeFlow: Flow<String> = field { it.launchUnlockMode }
+    val launchUnlockModeNow: String get() = store.state.value.launchUnlockMode
+    /** Nine-grid pattern encoded as cell ids 1..9. */
+    val launchPatternFlow: Flow<String> = field { it.launchPattern }
+    val launchPatternNow: String get() = store.state.value.launchPattern
+    /** Salted PBKDF2 verifier, wrapped by Android Keystore on Android; never a clear-text password. */
+    val launchPasswordVerifierFlow: Flow<String> = field { it.launchPasswordVerifier }
+    val launchPasswordVerifierNow: String get() = store.state.value.launchPasswordVerifier
 
     /** 界面语言的存储值，**同步**读（空串 = 跟随系统）；理由同 [planScopeNow]。 */
     val appLanguageNow: String get() = store.state.value.appLanguage
@@ -613,6 +652,28 @@ class CantaSettings(storage: AppBlobStorage) {
      * 存进来一个这门资源没有的标签，效果是回到默认语言，不是崩溃。
      */
     suspend fun setAppLanguage(tag: String) = update { it.copy(appLanguage = tag.trim()) }
+    /** Optional language-learning entry; defaults off and is local-only. */
+    suspend fun setLearningModeEnabled(enabled: Boolean) = update { it.copy(learningModeEnabled = enabled) }
+    /** Optional privacy entry; defaults off and is local-only. */
+    suspend fun setPrivacyEntryEnabled(enabled: Boolean) = update { it.copy(privacyEntryEnabled = enabled) }
+    suspend fun setHiddenEntryText(text: String) = update { it.copy(hiddenEntryText = text.trim()) }
+    suspend fun setHiddenEntryTapCount(count: Int) = update { it.copy(hiddenEntryTapCount = count.coerceIn(1, 20)) }
+    suspend fun setLearningRelockDelaySeconds(seconds: Int) = update {
+        it.copy(learningRelockDelaySeconds = seconds.takeIf { value -> value in setOf(0, 30, 60, 300) } ?: 0)
+    }
+    /** Stores the selected launch unlock mode and its local verifier payload atomically. */
+    suspend fun setLaunchUnlockConfig(mode: String, pattern: String = "", passwordVerifier: String = "") = update {
+        val normalizedMode = mode.trim().lowercase().takeIf { it in setOf("", "pattern", "password", "biometric") }.orEmpty()
+        it.copy(
+            launchUnlockMode = normalizedMode,
+            launchPattern = if (normalizedMode == "pattern") pattern.filter { ch -> ch in '1'..'9' }.toSet().joinToString("") else "",
+            launchPasswordVerifier = if (normalizedMode == "password") LaunchPassword.protectVerifier(passwordVerifier.trim()) else "",
+        )
+    }
+    /** Stores only a salted verifier, protected by Android Keystore when available. */
+    suspend fun setLaunchPasswordVerifier(verifier: String) = update {
+        it.copy(launchPasswordVerifier = LaunchPassword.protectVerifier(verifier.trim()))
+    }
     /** Remembers that the "no VPN" reminder must never come back; see [AppSettingsProto.hideVpnNotice]. */
     suspend fun setHideVpnNotice(hide: Boolean) = update { it.copy(hideVpnNotice = hide) }
     /**

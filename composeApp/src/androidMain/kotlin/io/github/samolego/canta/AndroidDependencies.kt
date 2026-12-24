@@ -14,6 +14,7 @@ import io.github.samolego.canta.core.root.RootTransport
 import io.github.samolego.canta.core.root.hasSuBinary
 import io.github.samolego.canta.core.sim.SimCarrierEnv
 import io.github.samolego.canta.data.FileAppStorage
+import io.github.samolego.canta.ui.lock.AndroidLaunchPasswordProtector
 import io.github.samolego.canta.util.attachLogSink
 import io.github.samolego.canta.util.reconcilePendingUpdateInstall
 import java.io.File
@@ -25,6 +26,7 @@ import java.io.File
  */
 fun provideAndroidDependencies(context: Context, platform: AndroidCantaPlatform): CantaAppDependencies {
     val appContext = context.applicationContext
+    AndroidLaunchPasswordProtector.attach(appContext)
     // Dhizuku needs the app context before the first status read, which can come from the settings
     // page or from a notification tap, not only from the handler below.
     DhizukuPrivilege.attach(appContext)
