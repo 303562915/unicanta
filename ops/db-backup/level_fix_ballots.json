@@ -1203,7 +1203,7 @@
   "choice": "Recommended",
   "dimension": "level",
   "pkg": "com.miui.hybrid",
-  "votes": 7
+  "votes": 8
  },
  {
   "choice": "no",
@@ -1215,7 +1215,7 @@
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.miui.hybrid",
-  "votes": 5
+  "votes": 6
  },
  {
   "choice": "Recommended",
@@ -1269,7 +1269,7 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.miui.personalassistant",
-  "votes": 2
+  "votes": 3
  },
  {
   "choice": "Recommended",
@@ -1281,7 +1281,7 @@
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.miui.personalassistant",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "breaks",
@@ -1755,7 +1755,7 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.tencent.soter.soterserver",
-  "votes": 7
+  "votes": 9
  },
  {
   "choice": "Advanced",
@@ -1767,7 +1767,7 @@
   "choice": "Expert",
   "dimension": "level",
   "pkg": "com.tencent.soter.soterserver",
-  "votes": 4
+  "votes": 6
  },
  {
   "choice": "Unsafe",
@@ -1791,13 +1791,13 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.unionpay.tsmservice.mi",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.unionpay.tsmservice.mi",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Advanced",
@@ -1995,7 +1995,7 @@
   "choice": "unknown",
   "dimension": "level",
   "pkg": "com.xiaomi.bluetooth",
-  "votes": 8
+  "votes": 10
  },
  {
   "choice": "yes",
@@ -2025,7 +2025,13 @@
   "choice": "Advanced",
   "dimension": "level",
   "pkg": "com.xiaomi.joyose",
-  "votes": 2
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.xiaomi.joyose",
+  "votes": 1
  },
  {
   "choice": "yes",
@@ -2103,7 +2109,7 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "org.ifaa.aidl.manager",
-  "votes": 3
+  "votes": 4
  },
  {
   "choice": "Advanced",
@@ -2127,7 +2133,7 @@
   "choice": "yes",
   "dimension": "system",
   "pkg": "org.ifaa.aidl.manager",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Advanced",

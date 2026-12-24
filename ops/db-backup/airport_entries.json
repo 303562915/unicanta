@@ -248,7 +248,7 @@
   "url": "https://invite.wgetcloud.ltd/auth/register?code=fvSXtd"
  },
  {
-  "agrees": 0,
+  "agrees": 2,
   "approved": false,
   "author": "yan",
   "author_id": "25780",
@@ -258,8 +258,8 @@
   "id": 1798034177117518,
   "kind": "airport",
   "name": "Nano",
-  "rating_count": 0,
-  "stars": null,
+  "rating_count": 2,
+  "stars": 4,
   "summary": "",
   "url": "https://47.86.37.162/generate_100（邀请码：ifMTCBYS））"
  },
@@ -678,7 +678,7 @@
   "url": "https://9527jichang.top/"
  },
  {
-  "agrees": 23,
+  "agrees": 24,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -1299,7 +1299,7 @@
   "url": "https://login.ouonetwork.com/"
  },
  {
-  "agrees": 0,
+  "agrees": 1,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -1552,7 +1552,7 @@
   "url": "https://yes.xn--mesv7f5toqlp.xyz/register?code=n58tl0Q8"
  },
  {
-  "agrees": 61,
+  "agrees": 62,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -1569,8 +1569,8 @@
   "id": 8,
   "kind": "airport",
   "name": "赔钱机场",
-  "rating_count": 31,
-  "stars": 4.33,
+  "rating_count": 32,
+  "stars": 4.34,
   "summary": "",
   "url": "https://xn--mes358aby2apfg.com/register?code=JEq76N5S&cover=sfw"
  },
@@ -1657,7 +1657,7 @@
    "speed": "1Gbps",
    "traffic": "100GB/月"
   },
-  "disagrees": 10,
+  "disagrees": 12,
   "id": 83,
   "kind": "airport",
   "name": "良心云",
@@ -1782,7 +1782,7 @@
   "url": "https://feimiaoyun.xyz/"
  },
  {
-  "agrees": 16,
+  "agrees": 17,
   "approved": true,
   "author": "运营方",
   "author_id": "10003",
@@ -1851,7 +1851,7 @@
   "url": "https://goflybit.com/"
  },
  {
-  "agrees": 16,
+  "agrees": 17,
   "approved": true,
   "author": "运营方",
   "author_id": "10003",
