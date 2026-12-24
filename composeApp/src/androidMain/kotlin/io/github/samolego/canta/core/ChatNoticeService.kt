@@ -41,7 +41,7 @@ import kotlinx.coroutines.launch
  */
 class ChatNoticeService : Service() {
 
-    private companion object {
+    companion object {
         const val TAG = "ChatNotice"
         const val CHANNEL_ID = "chat-service"
         const val CHANNEL_NAME = "后台消息提醒"
