@@ -1025,6 +1025,21 @@
   "author": "elias",
   "author_id": "10003",
   "category": "tools",
+  "created_at": "2026-12-23T05:48:33.558000Z",
+  "disagrees": 0,
+  "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/shumameme-memekit.png",
+  "id": 1798004913558053,
+  "license": "",
+  "name": "MemeKit",
+  "summary": "",
+  "url": "https://github.com/ShumaMeme/MemeKit"
+ },
+ {
+  "agrees": 2,
+  "applied": false,
+  "author": "elias",
+  "author_id": "10003",
+  "category": "tools",
   "created_at": "2026-12-23T06:25:15.604000Z",
   "disagrees": 0,
   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/kurikomi-labs-komi-store.png",
@@ -1048,21 +1063,6 @@
   "name": "Xime",
   "summary": "基于 Rime 的自用安卓输入法，部分功能由本地 AI 模型驱动，支持五笔 / 拼音 / 自定义方案。",
   "url": "https://github.com/ximeiorg/Xime"
- },
- {
-  "agrees": 1,
-  "applied": false,
-  "author": "elias",
-  "author_id": "10003",
-  "category": "tools",
-  "created_at": "2026-12-23T05:48:33.558000Z",
-  "disagrees": 0,
-  "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/shumameme-memekit.png",
-  "id": 1798004913558053,
-  "license": "",
-  "name": "MemeKit",
-  "summary": "",
-  "url": "https://github.com/ShumaMeme/MemeKit"
  },
  {
   "agrees": 1,
