@@ -956,12 +956,16 @@ private fun PrivacyCredentialDialog(
                         ) { Text(verifyLabel) }
                     }
                     LaunchUnlockMode.Biometric -> {
-                        Button(
-                            onClick = {
-                                platform.requireBiometric(title = title, subtitle = title) { onVerified() }
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) { Text(biometricLabel) }
+                        if (platform.supportsSecureBiometricAuthentication) {
+                            Button(
+                                onClick = {
+                                    platform.requireBiometric(title = title, subtitle = title) { onVerified() }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) { Text(biometricLabel) }
+                        } else {
+                            Text(wrongMessage, color = MaterialTheme.colorScheme.error)
+                        }
                     }
                     LaunchUnlockMode.Legacy -> Text(wrongMessage, color = MaterialTheme.colorScheme.error)
                 }

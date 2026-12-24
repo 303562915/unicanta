@@ -2,9 +2,7 @@ package io.github.samolego.canta.util
 
 import android.content.Context
 import android.content.Intent
-import android.provider.Settings
-import android.speech.tts.TextToSpeech
-import java.util.Locale
+import android.speech.tts.TextToSpeechimport java.util.Locale
 import java.util.UUID
 
 /** Locales exposed by the Android TextToSpeech helper. */
@@ -145,7 +143,8 @@ class AndroidTextToSpeech(
     fun openInstallInterface(): Boolean {
         if (released) return false
         val installIntent = Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)
-        return startActivity(installIntent) || startActivity(Intent(Settings.ACTION_TTS_SETTINGS))
+        return startActivity(installIntent) ||
+            startActivity(Intent("com.android.settings.TTS_SETTINGS"))
     }
 
     /** Releases the platform engine; safe to call more than once. */

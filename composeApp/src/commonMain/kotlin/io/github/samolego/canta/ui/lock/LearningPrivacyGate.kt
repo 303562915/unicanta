@@ -83,7 +83,8 @@ fun LearningPrivacyGate(
     }
 
     val expectedPattern = remember(pattern) { pattern.takeIf { LaunchPattern.isValid(it) } ?: "" }
-    val tryPattern: (String) -> Unit = { next ->
+    val tryPattern: (String) -> Unit = patternAttempt@{ next ->
+        if (locked) return@patternAttempt
         typedPattern = next
         message = null
         if (expectedPattern.isEmpty() || !LaunchPattern.isValid(expectedPattern)) {
@@ -91,8 +92,16 @@ fun LearningPrivacyGate(
             message = "凭证未正确配置，请返回设置页配置后再试。"
         } else if (!expectedPattern.startsWith(next)) {
             typedPattern = ""
-            message = "顺序不匹配，请重置后重试。"
+            val failure = LearningPasswordThrottle.recordFailure(currentTimeMillis())
+            passwordFailures = failure.first
+            if (failure.second > 0L) {
+                lockoutUntil = failure.second
+                message = "连续 5 次错误，已锁定 30 秒。"
+            } else {
+                message = "顺序不匹配（${5 - failure.first} 次后锁定）。"
+            }
         } else if (next.length == expectedPattern.length && LaunchPattern.matches(next, expectedPattern)) {
+            LearningPasswordThrottle.reset()
             onUnlocked()
         }
     }
@@ -119,7 +128,7 @@ fun LearningPrivacyGate(
                                 val cell = (row * 3 + col).toString()
                                 OutlinedButton(
                                     onClick = { tryPattern(typedPattern + cell) },
-                                    enabled = cell !in typedPattern,
+                                    enabled = !locked && cell !in typedPattern,
                                     modifier = Modifier.width(76.dp).height(64.dp),
                                     contentPadding = PaddingValues(0.dp),
                                 ) { Text(cell, style = MaterialTheme.typography.titleLarge) }
@@ -127,7 +136,11 @@ fun LearningPrivacyGate(
                         }
                         Spacer(Modifier.height(10.dp))
                     }
-                    Text("已输入：${typedPattern.ifEmpty { "—" }}", style = MaterialTheme.typography.bodyMedium)
+                    Text("已输入 ${typedPattern.length} 格", style = MaterialTheme.typography.bodyMedium)
+                    if (locked) {
+                        val secondsLeft = ((lockoutUntil - now + 999L) / 1_000L).toInt().coerceAtLeast(1)
+                        Text("请等待 $secondsLeft 秒后重试。", color = MaterialTheme.colorScheme.error)
+                    }
                     TextButton(onClick = { typedPattern = ""; message = null }) { Text("重置") }
                 }
                 LaunchUnlockMode.Password -> {
@@ -170,17 +183,26 @@ fun LearningPrivacyGate(
                 LaunchUnlockMode.Biometric -> {
                     Text("使用设备生物识别验证。", style = MaterialTheme.typography.bodyLarge)
                     Spacer(Modifier.height(14.dp))
-                    Button(
-                        onClick = {
-                            platform.requireBiometric(
-                                title = "学习隐私验证",
-                                subtitle = "验证成功后进入学习主页",
-                            ) { onUnlocked() }
-                        },
-                    ) { Text("使用生物识别") }
+                    if (platform.supportsSecureBiometricAuthentication) {
+                        Button(
+                            onClick = {
+                                platform.requireBiometric(
+                                    title = "学习隐私验证",
+                                    subtitle = "验证成功后进入学习主页",
+                                ) { onUnlocked() }
+                            },
+                        ) { Text("使用生物识别") }
+                    } else {
+                        Text(
+                            "当前平台没有可用的系统生物识别验证，请改用密码、九宫格或取消返回。",
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
                 }
             }
-            if (onRecover != null && mode != LaunchUnlockMode.Biometric) {
+            if (onRecover != null && mode != LaunchUnlockMode.Biometric &&
+                platform.supportsSecureBiometricAuthentication
+            ) {
                 Spacer(Modifier.height(10.dp))
                 TextButton(
                     onClick = {

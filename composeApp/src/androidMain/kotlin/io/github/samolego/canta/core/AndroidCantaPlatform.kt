@@ -1393,6 +1393,8 @@ class AndroidCantaPlatform(
         return false
     }
 
+    override val supportsSecureBiometricAuthentication: Boolean = true
+
     override fun requireBiometric(title: String, subtitle: String, onSuccess: () -> Unit) {
         val activity = biometricActivity
         if (activity == null) {

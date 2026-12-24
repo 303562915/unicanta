@@ -796,7 +796,6 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
                             if (privacyEntryEnabled) {
                                 learningPrivacyGateVisible = true
                             } else {
-                                settingsViewModel.markSessionUnlocked()
                                 learningOriginalUnlocked = true
                             }
                         },
@@ -814,7 +813,6 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
                             passwordVerifier = privacyConfig.passwordVerifier,
                             onCancel = { learningPrivacyGateVisible = false },
                             onUnlocked = {
-                                settingsViewModel.markSessionUnlocked()
                                 learningPrivacyGateVisible = false
                                 learningBackgroundedAt = null
                                 learningOriginalUnlocked = true
@@ -823,7 +821,6 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
                                 // Device owner authentication succeeded: turn privacy protection off
                                 // so the owner can reconfigure credentials from the normal settings.
                                 settingsViewModel.savePrivacyEntryEnabled(false)
-                                settingsViewModel.markSessionUnlocked()
                                 learningPrivacyGateVisible = false
                                 learningBackgroundedAt = null
                                 learningOriginalUnlocked = true

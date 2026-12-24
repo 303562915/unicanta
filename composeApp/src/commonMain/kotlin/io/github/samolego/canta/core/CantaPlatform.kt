@@ -198,6 +198,12 @@ interface CantaPlatform {
     }
 
     /**
+     * Whether [requireBiometric] is backed by a real local authentication prompt on this platform.
+     * Desktop/web keep the no-op action-auth convention; privacy gates must fail closed there.
+     */
+    val supportsSecureBiometricAuthentication: Boolean get() = false
+
+    /**
      * Request biometric/device-credential authentication before an action.
      * [title] and [subtitle] are shown by the system prompt; platforms
      * without biometrics should invoke [onSuccess] immediately.
