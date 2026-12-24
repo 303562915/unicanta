@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -170,7 +171,8 @@ val txtUntitled = stringResource(Res.string.ar_untitled)
         }
     }
 
-    LaunchedEffect(Unit) { catalog = AirportCatalog.load() }
+    val catalogUpdates by AirportCatalog.updates.collectAsState()
+    LaunchedEffect(catalogUpdates) { catalog = AirportCatalog.load() }
 
     // 每次拿到新的一屏就写回外层：切到众筹再切回来，列表不重新转圈。
     LaunchedEffect(airports, loading, error, reloadKey, state.reloadKey) {

@@ -644,7 +644,7 @@
     <string name="fv_airports_loading">正在讀取收藏的機場…</string>
     <string name="fv_more_airports">還有 %1$d 個收藏的機場沒在這一屏：這一頁只讀最近 %2$d 個。</string>
     <string name="fv_mail_settings_title">郵件通知設定</string>
-    <string name="fv_mail_settings_empty">選擇哪些收藏有新評論時給你發郵件，預設全部開啟。</string>
+    <string name="fv_mail_settings_empty">選擇哪些收藏有新評論或機場新活動時給你發郵件，預設全部開啟。</string>
     <string name="fv_mail_apps_section">收藏的應用</string>
     <string name="fv_mail_airports_section">收藏的機場</string>
     <string name="fv_mail_icon_a11y">郵件通知設定</string>

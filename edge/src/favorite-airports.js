@@ -2,6 +2,43 @@ import { ensureIdentity } from "./user-email.js";
 
 const MAX_AIRPORTS = 200;
 const COUNT_CHUNK = 50;
+const AIRPORT_CATALOG_URL = "https://303562915.github.io/unicanta/airports/catalog.json";
+
+/** 与客户端 `normalizeAirportName` 同一套：只用于把收藏的机场和目录条目对上。 */
+function normalizeAirportName(name) {
+  let text = String(name || "").toLowerCase().replace(/[ \u3000　（）()]/g, "");
+  const suffixes = ["网络加速器", "加速器", "机场", "vpn", "telecom", "network", "云"];
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const suffix of suffixes) {
+      if (text.length > suffix.length && text.endsWith(suffix)) {
+        text = text.slice(0, -suffix.length);
+        changed = true;
+      }
+    }
+  }
+  return text;
+}
+
+function promoSignature(promo) {
+  if (!promo) return "";
+  return JSON.stringify({
+    discount: promo.discount ?? null,
+    until: String(promo.until ?? ""),
+    note: String(promo.note ?? ""),
+  });
+}
+
+function promoSummary(promo) {
+  if (!promo) return "";
+  const parts = [];
+  if (promo.discount !== null && promo.discount !== undefined && promo.discount !== "") {
+    parts.push(`${promo.discount} 折`);
+  }
+  if (promo.until) parts.push(`截止 ${promo.until}`);
+  return parts.join(" · ");
+}
 
 function json(body, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -113,8 +150,9 @@ export async function favoriteAirports(request, env = {}) {
       await env.DB.prepare(
         `INSERT INTO favorite_airports (user_id, airport_id, name, email_notify, created_at, updated_at, notified_comments)
          VALUES (?,?,?,?,?,?,?)
-         ON CONFLICT(user_id, airport_id) DO UPDATE SET name=excluded.name, email_notify=excluded.email_notify,
-           updated_at=excluded.updated_at`,
+         ON CONFLICT(user_id, airport_id) DO UPDATE SET
+           name=CASE WHEN excluded.name <> '' THEN excluded.name ELSE favorite_airports.name END,
+           email_notify=excluded.email_notify, updated_at=excluded.updated_at`,
       ).bind(userId, id, airport.name, airport.emailNotify, now, now, baseline).run();
     }
   } catch (error) {
@@ -278,6 +316,136 @@ export async function notifyFavoriteAirportComments(env = {}, options = {}) {
       failed++;
       console.warn(JSON.stringify({
         task: "favorite_airport_notify",
+        ok: false,
+        error: String(error?.message || error).slice(0, 200),
+      }));
+    }
+  }
+
+  return { ok: true, checked, sent, failed };
+}
+
+/**
+ * 定时任务：收藏的机场活动变了就给绑定邮箱发邮件。
+ *
+ * 活动来源是 Pages 上同步的 `catalog.json`。`notified_promo` 存上次看到的活动签名：
+ * NULL 表示迁移后还没建基线，第一次只记不发（避免把存量里的旧活动一次性群发）；
+ * 之后签名变化且新活动存在时发信，活动结束则静默更新基线。
+ */
+export async function notifyFavoriteAirportPromos(env = {}, options = {}) {
+  if (!env.DB?.prepare) return { ok: false, skipped: true, reason: "d1_not_configured" };
+  const sendMail = options.sendMail ?? defaultSendMail;
+  if (!options.sendMail && (!env.FOXMAIL_USER || !env.FOXMAIL_AUTH_CODE)) {
+    return { ok: true, skipped: true, reason: "smtp_not_configured" };
+  }
+
+  const rows = await env.DB.prepare(
+    `SELECT f.user_id, f.airport_id, COALESCE(NULLIF(a.name, ''), f.name) AS name,
+            f.notified_promo, e.email
+       FROM favorite_airports f
+       JOIN user_emails e ON e.user_id = f.user_id
+       LEFT JOIN airport_entries_snapshot a ON a.id = f.airport_id
+      WHERE e.email <> '' AND f.email_notify = 1`,
+  ).all();
+  const favorites = rows?.results || [];
+  if (!favorites.length) return { ok: true, checked: 0, sent: 0, failed: 0 };
+
+  const fetchCatalog = options.fetchCatalog ?? ((url) => fetch(url));
+  let entries = null;
+  try {
+    const response = await fetchCatalog(String(env.AIRPORT_CATALOG_URL || AIRPORT_CATALOG_URL));
+    if (response?.ok !== false) {
+      const data = response?.json ? await response.json() : response;
+      if (Array.isArray(data?.entries)) entries = data.entries;
+    }
+  } catch (error) {
+    console.warn(JSON.stringify({
+      task: "favorite_airport_promo_catalog",
+      ok: false,
+      error: String(error?.message || error).slice(0, 200),
+    }));
+  }
+  if (!entries) return { ok: true, skipped: true, reason: "catalog_unavailable" };
+
+  const catalogByKey = new Map();
+  for (const entry of entries) {
+    const key = normalizeAirportName(entry?.name || "");
+    if (key) catalogByKey.set(key, entry);
+  }
+
+  const byUser = new Map();
+  for (const row of favorites) {
+    const userId = String(row.user_id || "");
+    if (!userId) continue;
+    if (!byUser.has(userId)) byUser.set(userId, { email: String(row.email || "").trim(), items: [] });
+    byUser.get(userId).items.push({
+      airportId: String(row.airport_id || ""),
+      name: String(row.name || ""),
+      prev: row.notified_promo == null ? null : String(row.notified_promo),
+    });
+  }
+
+  let checked = 0;
+  let sent = 0;
+  let failed = 0;
+  const updatePromo = async (userId, item, signature, nowIso) => {
+    await env.DB.prepare(
+      `UPDATE favorite_airports SET notified_promo = ?, updated_at = ?
+        WHERE user_id = ? AND airport_id = ?`,
+    ).bind(signature, nowIso, userId, item.airportId).run();
+  };
+
+  for (const [userId, entry] of byUser) {
+    checked++;
+    const mailItems = [];
+    const silentUpdates = [];
+    for (const item of entry.items) {
+      const catalogEntry = catalogByKey.get(normalizeAirportName(item.name));
+      if (!catalogEntry) continue;
+      const promo = catalogEntry.promo ?? null;
+      const signature = promoSignature(promo);
+      if (item.prev == null) {
+        silentUpdates.push({ ...item, signature });
+        continue;
+      }
+      if (signature === item.prev) continue;
+      if (promo) mailItems.push({ ...item, label: catalogEntry.name || item.name, promo });
+      else silentUpdates.push({ ...item, signature });
+    }
+
+    const nowIso = new Date().toISOString();
+    for (const item of silentUpdates) {
+      await updatePromo(userId, item, item.signature, nowIso);
+    }
+    if (!mailItems.length) continue;
+
+    const label = mailItems[0].label || `机场 #${mailItems[0].airportId}`;
+    const subject = mailItems.length === 1
+      ? `UniCanta 收藏的机场有新活动：${label}`
+      : `UniCanta 收藏的 ${mailItems.length} 个机场有新活动`;
+    const lines = ["你收藏的机场有新活动：", ""];
+    for (const item of mailItems) {
+      const name = item.label || `机场 #${item.airportId}`;
+      const summary = promoSummary(item.promo);
+      lines.push(summary ? `- ${name}：${summary}` : `- ${name}`);
+      if (item.promo?.note) lines.push(`  ${item.promo.note}`);
+    }
+    lines.push(
+      "",
+      "打开 UniCanta，在「我的 → 收藏 → 机场」里查看。",
+      "不想再收到提醒：在收藏页右上角的通知设置里关掉，或取消收藏。",
+    );
+
+    try {
+      await sendMail(env, { to: entry.email, subject, text: lines.join("\r\n") });
+      for (const item of mailItems) {
+        await updatePromo(userId, item, promoSignature(item.promo), nowIso);
+      }
+      sent++;
+    } catch (error) {
+      failed++;
+      console.warn(JSON.stringify({
+        task: "favorite_airport_promo_notify",
         ok: false,
         error: String(error?.message || error).slice(0, 200),
       }));

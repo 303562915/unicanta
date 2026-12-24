@@ -2756,7 +2756,7 @@
     <string name="fv_airports_loading">正在读收藏的机场…</string>
     <string name="fv_more_airports">还有 %1$d 个收藏的机场没在这一屏：这一页只读最近 %2$d 个。</string>
     <string name="fv_mail_settings_title">邮件通知设置</string>
-    <string name="fv_mail_settings_empty">选择哪些收藏有新评论时给你发邮件，默认全部开启。</string>
+    <string name="fv_mail_settings_empty">选择哪些收藏有新评论或机场新活动时给你发邮件，默认全部开启。</string>
     <string name="fv_mail_apps_section">收藏的应用</string>
     <string name="fv_mail_airports_section">收藏的机场</string>
     <string name="fv_mail_icon_a11y">邮件通知设置</string>

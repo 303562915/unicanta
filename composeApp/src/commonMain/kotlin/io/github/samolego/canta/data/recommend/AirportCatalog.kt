@@ -28,6 +28,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -273,6 +276,7 @@ data class CatalogPlan(
             //    「下次先用缓存、再异步更新」就是这个意思——本次调用不等网络。
             diskCached()?.let { disk ->
                 cached = disk
+                _updates.value = disk
                 // 磁盘那份**不算新鲜**（cachedAt 不动）：下一次进来还该再刷一次。
                 refreshInBackground()
                 LogUtils.i(LogUtils.ROUTE_TAG, "机场目录 · 磁盘缓存（${disk.entries.size} 家）→ 后台刷新中")
@@ -285,6 +289,7 @@ data class CatalogPlan(
             if (bundledNow.entries.isNotEmpty()) {
                 cached = bundledNow
                 cachedAt = 0L
+                _updates.value = bundledNow
                 refreshInBackground()
                 LogUtils.i(
                     LogUtils.ROUTE_TAG,
@@ -318,6 +323,7 @@ data class CatalogPlan(
                 LogUtils.i(LogUtils.ROUTE_TAG, "机场目录 · $route（${catalog.entries.size} 家）")
                 cached = catalog
                 cachedAt = currentTimeMillis()
+                _updates.value = catalog
                 persist(catalog)
                 return catalog
             }
@@ -389,7 +395,10 @@ data class CatalogPlan(
         fun bind(storage: AppBlobStorage) {
             this.storage = storage
             // 启动这一下同步读一次盘：首帧 `peek()` 直接命中内存，不用在组合里做 IO。
-            if (cached == null) cached = diskCached()
+            if (cached == null) {
+                cached = diskCached()
+                cached?.let { _updates.value = it }
+            }
             // 随包那份也在后台先解出来：第一次装、或者盘上还没有价目时，首帧 `peek()` 就有价目可画，
             // 不必先转一圈再把它读出来（见 `load` 的第 1 步）。
             scope.launch { runCatching { bundled() } }
@@ -399,6 +408,16 @@ data class CatalogPlan(
         private var cached: AirportCatalog? = null
         private var cachedAt: Long = 0L
         private const val CACHE_TTL_MS = 5 * 60_000L
+
+        /**
+         * 最近一次读到/刷新到的目录。
+         *
+         * [load] 在盘上/随包那份存在时会立刻返回旧数据、把网络请求放到后台；以前刷新成功后
+         * 只改 [cached]，已经打开的详情页不会重画，活动就会一直停在旧的那条（用户看到的
+         * 「还是老活动」）。网络刷新成功后推一次这个流，页面据此重新取当前条目即可。
+         */
+        private val _updates = MutableStateFlow<AirportCatalog?>(null)
+        val updates: StateFlow<AirportCatalog?> = _updates.asStateFlow()
 
         /**
          * 随包那份（`files/airports_catalog.json`）解析好之后留在这里。

@@ -9,6 +9,7 @@ import {
   favoriteAirports,
   notifyFavoriteAirportComment,
   notifyFavoriteAirportComments,
+  notifyFavoriteAirportPromos,
 } from "./favorite-airports.js";
 
 function fakeDb({ counts = {}, favorites = [], emails = [] } = {}) {
@@ -80,6 +81,15 @@ function fakeDb({ counts = {}, favorites = [], emails = [] } = {}) {
             const row = state.favorites.find((f) => f.user_id === user_id && f.airport_id === airport_id);
             if (row) {
               row.notified_comments = notified;
+              row.updated_at = updated_at;
+            }
+            return { success: true, meta: { changes: 1 } };
+          }
+          if (sql.includes("UPDATE favorite_airports SET notified_promo")) {
+            const [notified, updated_at, user_id, airport_id] = args;
+            const row = state.favorites.find((f) => f.user_id === user_id && f.airport_id === airport_id);
+            if (row) {
+              row.notified_promo = notified;
               row.updated_at = updated_at;
             }
             return { success: true, meta: { changes: 1 } };
@@ -171,5 +181,44 @@ describe("notifyFavoriteAirportComments", () => {
     });
     expect(second.sent).toBe(0);
     expect(second.failed).toBe(0);
+  });
+});
+
+describe("notifyFavoriteAirportPromos", () => {
+  const catalogOf = (promo) => ({
+    ok: true,
+    json: async () => ({ entries: [{ name: "Line A", slug: "line-a", promo }] }),
+  });
+
+  it("baselines existing favorites, then emails once when the activity changes", async () => {
+    const db = fakeDb({
+      favorites: [{ user_id: "10003", airport_id: "7", name: "Line A 机场", notified_comments: 0 }],
+      emails: [{ user_id: "10003", email: "a@example.com" }],
+    });
+    const sent = [];
+    const first = await notifyFavoriteAirportPromos(envOf(db), {
+      fetchCatalog: async () => catalogOf({ discount: 8, until: "2027年1月1日", note: "八折" }),
+      sendMail: async (_env, mail) => { sent.push(mail); },
+    });
+    expect(first).toMatchObject({ ok: true, checked: 1, sent: 0, failed: 0 });
+    expect(sent).toHaveLength(0);
+    expect(db.state.favorites[0].notified_promo).toContain("8");
+
+    const second = await notifyFavoriteAirportPromos(envOf(db), {
+      fetchCatalog: async () => catalogOf({ discount: 6, until: "2027年1月3日", note: "六折" }),
+      sendMail: async (_env, mail) => { sent.push(mail); },
+    });
+    expect(second).toMatchObject({ ok: true, checked: 1, sent: 1, failed: 0 });
+    expect(sent).toHaveLength(1);
+    expect(sent[0].subject).toContain("Line A");
+    expect(sent[0].text).toContain("6 折");
+    expect(sent[0].text).toContain("截止 2027年1月3日");
+    expect(sent[0].text).toContain("六折");
+
+    const third = await notifyFavoriteAirportPromos(envOf(db), {
+      fetchCatalog: async () => catalogOf({ discount: 6, until: "2027年1月3日", note: "六折" }),
+      sendMail: async () => { throw new Error("should not send"); },
+    });
+    expect(third).toMatchObject({ ok: true, checked: 1, sent: 0, failed: 0 });
   });
 });

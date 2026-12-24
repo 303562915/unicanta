@@ -2820,7 +2820,7 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="fv_airports_loading">Reading saved airports…</string>
     <string name="fv_more_airports">%1$d more saved airports aren't on this screen: this page only loads the latest %2$d.</string>
     <string name="fv_mail_settings_title">Email notifications</string>
-    <string name="fv_mail_settings_empty">Choose which saved items email you when they get new comments. On by default.</string>
+    <string name="fv_mail_settings_empty">Choose which saved items email you about new comments or new airport promotions. On by default.</string>
     <string name="fv_mail_apps_section">Saved apps</string>
     <string name="fv_mail_airports_section">Saved airports</string>
     <string name="fv_mail_icon_a11y">Email notification settings</string>

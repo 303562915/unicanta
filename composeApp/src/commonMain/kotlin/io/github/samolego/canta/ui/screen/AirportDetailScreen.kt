@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -348,7 +349,10 @@ fun AirportDetailScreen(
     }
 
     // 价目：按名字对一条，用来补详情里空着的那几格。读不到就只是没有补充，不当错误。
-    LaunchedEffect(entry?.name) {
+    // 同时盯住目录刷新：load() 在后台拉到新活动后推一次 updates，否则这一页会一直用进页时
+    // 拿到的那份旧目录（活动停在旧的那条）。
+    val catalogUpdates by AirportCatalog.updates.collectAsState()
+    LaunchedEffect(entry?.name, catalogUpdates) {
         val name = entry?.name ?: return@LaunchedEffect
         val wanted = normalizeAirportName(name)
         priceEntry = AirportCatalog.load().entries
