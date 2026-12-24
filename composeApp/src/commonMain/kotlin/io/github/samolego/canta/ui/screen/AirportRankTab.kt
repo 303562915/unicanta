@@ -57,6 +57,7 @@ import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.util.IdentitySetup
 import io.github.samolego.canta.util.currentTimeMillis
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.ar_check_network
@@ -183,18 +184,28 @@ val txtUntitled = stringResource(Res.string.ar_untitled)
         val repo = repository
         if (repo == null) {
             loading = false
+            refreshing = false
             return@LaunchedEffect
         }
         // 身份还没读出来：这一趟先不发（见 `identityReady`）。它一变真值这个 effect 就会重启，
         // 以前那次重启会把第一趟请求取消掉，而取消被当成"没答上"，页面上就闪一句红字。
-        if (!identityReady) return@LaunchedEffect
-        if (state.loadedKey == reloadKey && airports.isNotEmpty()) return@LaunchedEffect
+        if (!identityReady) {
+            refreshing = false
+            return@LaunchedEffect
+        }
+        if (state.loadedKey == reloadKey && airports.isNotEmpty()) {
+            loading = false
+            // 下拉刷新被这里提前返回时必须收掉指示器，不然会一直画着刷新动画。
+            refreshing = false
+            return@LaunchedEffect
+        }
         if (airports.isEmpty()) loading = true
         // 这一趟重新拉：先把上一次留下的红字收起来。留着它，进页面第一眼看到的是
         // 「机场列表没拉到…（下拉再试）」，然后才换成列表——那正是"先说没有 / 没拉到、再显示"。
         error = null
-        val fresh = repo.airports(who)
-        if (fresh != null) {
+        try {
+            val fresh = repo.airports(who)
+            if (fresh != null) {
             airports = fresh
             error = null
             // 只有真拿到才记「这一屏已经是最新的」：失败也写会把这一格钉死在空列表上。
@@ -207,11 +218,19 @@ val txtUntitled = stringResource(Res.string.ar_untitled)
             error = (repo.lastError ?: txtListFailed) + txtPullRetry
             // 这一趟没拿到：把「已经是最新的」和「刚问过」一起归位。否则下一次进这一页会拿
             // 上一次成功的 `loadedKey` 提前返回，屏幕就一直停在空列表 + 这句红字上。
+                state.loadedKey = -1
+                state.loadedAt = 0L
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            error = (repo.lastError ?: e.message ?: txtListFailed) + txtPullRetry
             state.loadedKey = -1
             state.loadedAt = 0L
+        } finally {
+            loading = false
+            refreshing = false
         }
-        loading = false
-        refreshing = false
     }
 
     val vote: (CommunityAirport, Boolean) -> Unit = vote@{ entry, agree ->
