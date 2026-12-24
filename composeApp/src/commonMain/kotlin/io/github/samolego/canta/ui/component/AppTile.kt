@@ -31,7 +31,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -103,6 +106,8 @@ fun AppTile(
      * 的脾气」，用户挑包的时候就能避开注定做不成的那些。
      */
     capability: PackageCapability? = null,
+    /** Reports this tile's checkbox bounds so the first-run tour can spotlight it. */
+    checkboxAnchor: ((Rect) -> Unit)? = null,
 ) {
     Card(
         modifier = modifier,
@@ -234,7 +239,15 @@ fun AppTile(
                 // 一行同时有「点不动」和「选不中」两种状态：unsafe 应用不可动（enabled），
                 // 已选清单里的勾选框不可点（selectable）。两个都得过，少一个都有反例。
                 enabled = enabled && selectable,
-                modifier = Modifier.size(40.dp),
+                modifier = Modifier
+                    .size(40.dp)
+                    .then(
+                        if (checkboxAnchor != null) {
+                            Modifier.onGloballyPositioned { checkboxAnchor(it.boundsInRoot()) }
+                        } else {
+                            Modifier
+                        },
+                    ),
                 colors =
                         CheckboxDefaults.colors(
                             checkedColor = checkedColor,

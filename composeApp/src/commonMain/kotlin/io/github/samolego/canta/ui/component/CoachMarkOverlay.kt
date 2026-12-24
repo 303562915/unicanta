@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -44,19 +46,29 @@ import io.github.samolego.canta.ui.fl.FlText
 import kotlin.math.roundToInt
 
 /**
- * Anchors for the first-run tour, filled by the screen that owns each area. The overlay itself
- * lives at the app root so it can dim everything, including the bottom bar.
+ * Anchors for the first-run tour on the app list, filled by the screen that owns each area.
+ * The overlay itself lives at the app root so it can dim everything, including the bottom bar.
  */
 class MainGuideAnchors {
-    var topBar by mutableStateOf<Rect?>(null)
+    var search by mutableStateOf<Rect?>(null)
+    var checkbox by mutableStateOf<Rect?>(null)
+    var fab by mutableStateOf<Rect?>(null)
     var tabs by mutableStateOf<Rect?>(null)
-    var list by mutableStateOf<Rect?>(null)
+    var onSearchClicked: (() -> Unit)? = null
+}
+
+/** Anchors for the first-run tour on the plans page (device selector + version row). */
+class PlanGuideAnchors {
+    var deviceTitle by mutableStateOf<Rect?>(null)
+    var builds by mutableStateOf<Rect?>(null)
+    var switchRow by mutableStateOf<Rect?>(null)
+    var onDeviceClicked: (() -> Unit)? = null
 }
 
 /**
- * Coach-mark overlay: dims the whole screen, cuts a spotlight around [anchor] (root coordinates)
- * and shows one tooltip card next to it. Taps on the dimmed area are swallowed; the tooltip's own
- * buttons stay clickable.
+ * Coach-mark overlay: dims the whole screen, leaves a small spotlight around [anchor] (root
+ * coordinates) and shows one tooltip card next to it. The spotlight itself stays click-through so
+ * the user can actually tap the highlighted control; the dimmed area swallows taps.
  *
  * [anchor] null means "no spotlight" and the card is centred.
  */
@@ -71,10 +83,12 @@ fun CoachMarkOverlay(
     onNext: () -> Unit,
     onSkip: () -> Unit,
     modifier: Modifier = Modifier,
+    step: Int = 0,
+    total: Int = 0,
 ) {
     val density = LocalDensity.current
     val dim = Color.Black.copy(alpha = 0.62f)
-    val holePad = 6.dp
+    val holePad = 5.dp
     val margin = 16.dp
     val gap = 14.dp
 
@@ -108,22 +122,10 @@ fun CoachMarkOverlay(
             )
         }
 
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            if (hole == null) {
-                drawRect(dim, Offset.Zero, Size(size.width, size.height))
-            } else {
-                // Four rectangles around the hole instead of a BlendMode clear: no offscreen layer
-                // needed, works the same on Android, desktop and wasm.
-                if (hole.top > 0f) drawRect(dim, Offset(0f, 0f), Size(size.width, hole.top))
-                if (hole.bottom < size.height) {
-                    drawRect(dim, Offset(0f, hole.bottom), Size(size.width, size.height - hole.bottom))
-                }
-                if (hole.left > 0f) {
-                    drawRect(dim, Offset(0f, hole.top), Size(hole.left, hole.bottom - hole.top))
-                }
-                if (hole.right < size.width) {
-                    drawRect(dim, Offset(hole.right, hole.top), Size(size.width - hole.right, hole.bottom - hole.top))
-                }
+        if (hole != null) {
+            // Border only: the spotlight itself has no pointer-input layer, so taps land on the
+            // real control underneath.
+            Canvas(modifier = Modifier.fillMaxSize()) {
                 drawRoundRect(
                     color = Color.White.copy(alpha = 0.9f),
                     topLeft = Offset(hole.left, hole.top),
@@ -132,19 +134,23 @@ fun CoachMarkOverlay(
                     style = Stroke(width = 2.dp.toPx()),
                 )
             }
+            // Four clickable dim blocks around the hole: they swallow taps outside the spotlight.
+            DimBlock(0f, 0f, screenW.toFloat(), hole.top, dim)
+            DimBlock(0f, hole.bottom, screenW.toFloat(), screenH - hole.bottom, dim)
+            DimBlock(0f, hole.top, hole.left, hole.bottom - hole.top, dim)
+            DimBlock(hole.right, hole.top, screenW - hole.right, hole.bottom - hole.top, dim)
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(dim)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {},
+                    ),
+            )
         }
-
-        // Swallow taps on the dimmed area so the screen underneath does not react.
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Transparent)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = {},
-                ),
-        )
 
         val cardWidth = (maxWidth - margin * 2).coerceAtMost(340.dp)
         val marginPx = with(density) { margin.toPx() }
@@ -178,12 +184,37 @@ fun CoachMarkOverlay(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Text(
-                    text = stepLabel,
-                    style = FlText.caption2,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = stepLabel,
+                        style = FlText.caption2,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    if (total > 1) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            repeat(total) { index ->
+                                val active = index == step
+                                Box(
+                                    modifier = Modifier
+                                        .size(if (active) 8.dp else 6.dp)
+                                        .background(
+                                            if (active) MaterialTheme.colorScheme.primary
+                                            else MaterialTheme.colorScheme.outlineVariant,
+                                            CircleShape,
+                                        ),
+                                )
+                            }
+                        }
+                    }
+                }
                 Text(
                     text = title,
                     style = FlText.headline,
@@ -207,4 +238,22 @@ fun CoachMarkOverlay(
             }
         }
     }
+}
+
+/** One clickable dim rectangle around the spotlight; the hole region has none, so it passes taps. */
+@Composable
+private fun DimBlock(x: Float, y: Float, w: Float, h: Float, color: Color) {
+    if (w <= 0f || h <= 0f) return
+    val density = LocalDensity.current
+    Box(
+        modifier = Modifier
+            .offset { IntOffset(x.roundToInt(), y.roundToInt()) }
+            .size(width = with(density) { w.toDp() }, height = with(density) { h.toDp() })
+            .background(color)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = {},
+            ),
+    )
 }

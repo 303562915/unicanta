@@ -181,7 +181,6 @@ fun MainScreen(
 
     Scaffold(
         topBar = {
-            Box(Modifier.onGloballyPositioned { guideAnchors?.topBar = it.boundsInRoot() }) {
             CantaTopBar(
                 openBadgesInfoDialog = mainViewModel::showBadgesExplanation,
                 navigateToPage = navigateToPage,
@@ -199,14 +198,15 @@ fun MainScreen(
                 onToggleCapabilityBadges = {
                     settingsViewModel.saveShowCapabilityBadges(!showCapabilityBadges)
                 },
+                guideAnchors = guideAnchors,
             )
-            }
         },
         floatingActionButton = {
             MainFab(
                 visible = selectedAppsType != null && appListViewModel.selectedApps.isNotEmpty(),
                 appsType = selectedAppsType,
                 onClick = { selectedAppsType?.let { mainViewModel.applyToSelected(it) } },
+                guideAnchors = guideAnchors,
             )
         },
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
@@ -314,9 +314,6 @@ fun MainScreen(
                         modifier = Modifier.fillMaxSize(),
                     )
                 } else {
-                    Box(
-                        modifier = Modifier.fillMaxSize().onGloballyPositioned { guideAnchors?.list = it.boundsInRoot() },
-                    ) {
                     PullToRefreshBox(
                         isRefreshing = appListViewModel.isLoading,
                         onRefresh = appListViewModel::loadApps,
@@ -340,8 +337,8 @@ fun MainScreen(
                             authorId = authorId,
                             // 「可卸 / 可停」标记：出厂不画，菜单里打开才画。
                             showCapabilityBadges = showCapabilityBadges,
+                            guideAnchors = guideAnchors,
                         )
-                    }
                     }
                 }
             }
@@ -414,7 +411,11 @@ private fun MainFab(
     visible: Boolean,
     appsType: AppsType?,
     onClick: () -> Unit,
+    guideAnchors: MainGuideAnchors? = null,
 ) {
+    LaunchedEffect(visible) {
+        if (!visible) guideAnchors?.fab = null
+    }
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn() + scaleIn(),
@@ -435,7 +436,9 @@ private fun MainFab(
             shape = RoundedCornerShape(32.dp),
             // Clear of the floating bar: the bar is 62 dp tall, 21 dp off the bottom edge,
             // and a press on the action must not land on it.
-            modifier = Modifier.padding(end = 16.dp, top = 16.dp, bottom = 104.dp),
+            modifier = Modifier
+                .padding(end = 16.dp, top = 16.dp, bottom = 104.dp)
+                .onGloballyPositioned { guideAnchors?.fab = it.boundsInRoot() },
             onClick = onClick,
         ) {
             when (appsType) {

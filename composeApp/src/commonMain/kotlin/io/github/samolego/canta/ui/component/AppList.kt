@@ -127,6 +127,8 @@ fun AppList(
     showCapabilityBadges: Boolean = false,
     /** 这一页的排列方式；默认按名称（与原版 Canta 一致）。 */
     sort: AppSort = AppSort.NAME,
+    /** First-run tour anchors; the list reports the first usable checkbox so it can be spotlighted. */
+    guideAnchors: MainGuideAnchors? = null,
 ) {
     var showAppDialog by remember { mutableStateOf<AppInfo?>(null) }
 
@@ -172,6 +174,17 @@ fun AppList(
             source
                 .filter { app -> visibleOn(appType, app) }
                 .sortedWith(sort.comparator())
+        }
+    }
+
+    // The tour points at the first checkbox the user can actually tick: unsafe packages are
+    // disabled unless the user opted in, and pointing at a greyed-out checkbox would teach the
+    // wrong thing.
+    val guidePackage = remember(appType, appList) {
+        if (appType == AppsType.INSTALLED) {
+            appList.firstOrNull { it.badgeInfo != AppBadgeInfo.UNSAFE }?.packageName
+        } else {
+            null
         }
     }
 
@@ -425,6 +438,11 @@ fun AppList(
                             // 打开那一条（见 [showCapabilityBadges]）。
                             capability = if (appType == AppsType.INSTALLED && showCapabilityBadges) {
                                 capabilityOf(appInfo, deviceRom, privilege)
+                            } else {
+                                null
+                            },
+                            checkboxAnchor = if (guideAnchors != null && appInfo.packageName == guidePackage) {
+                                { rect -> guideAnchors.checkbox = rect }
                             } else {
                                 null
                             },

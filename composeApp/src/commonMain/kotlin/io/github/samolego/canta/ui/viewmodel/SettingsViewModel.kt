@@ -186,6 +186,8 @@ class SettingsViewModel(
 
     /** 主页第一次聚光引导看过没有；完成或跳过后不再弹。 */
     val mainGuideSeen = settingsStore.mainGuideSeenFlow.state(false)
+    /** 方案页第一次聚光引导看过没有；完成或跳过后不再弹。 */
+    val planGuideSeen = settingsStore.planGuideSeenFlow.state(false)
 
     /**
      * 记录页里点一行是进详情页（`true`）还是直接反向操作（`false`，出厂）；
@@ -547,6 +549,8 @@ class SettingsViewModel(
     fun saveDisabledTabNoticeSeen(seen: Boolean) = save { setDisabledTabNoticeSeen(seen) }
 
     fun saveMainGuideSeen(seen: Boolean) = save { setMainGuideSeen(seen) }
+
+    fun savePlanGuideSeen(seen: Boolean) = save { setPlanGuideSeen(seen) }
     /** 记录页里点一行：进详情页（`true`）或直接恢复 / 卸载（`false`，出厂）。 */
     fun saveRecordTapOpensDetail(detail: Boolean) = save { setRecordTapOpensDetail(detail) }
     /** 列表里点一个包：弹小窗（`true`）或直接进详情页（`false`，出厂）。 */

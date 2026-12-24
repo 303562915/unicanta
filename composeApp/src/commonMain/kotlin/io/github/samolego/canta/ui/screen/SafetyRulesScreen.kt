@@ -65,6 +65,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -153,6 +155,7 @@ import io.github.samolego.canta.ui.component.LikeBurstOverlay
 import io.github.samolego.canta.ui.component.LikeBurstState
 import io.github.samolego.canta.ui.component.ListScrollIndexBar
 import io.github.samolego.canta.ui.component.NameTag
+import io.github.samolego.canta.ui.component.PlanGuideAnchors
 import io.github.samolego.canta.ui.component.PlanScope
 import io.github.samolego.canta.ui.component.PlanScopeBar
 import io.github.samolego.canta.data.community.CatalogFailureKind
@@ -350,6 +353,8 @@ fun SafetyRulesScreen(
     /** 上传/删除等结果走 toast（[CantaPlatform.showMessage]）与点赞音，而不是顶部一行小字。 */
     platform: CantaPlatform,
     onNavigateBack: () -> Unit,
+    /** Anchors for the first-run tour on this page (device selector + version row). */
+    guideAnchors: PlanGuideAnchors? = null,
 ) {
     var tab by remember { mutableIntStateOf(0) }
     /**
@@ -956,8 +961,10 @@ fun SafetyRulesScreen(
                 // photo = devicePhoto,
                 // The name is the way to another phone: it is drawn as a capsule that says
                 // "切换", and that capsule — not the whole heading — is what opens the chips.
+                titleModifier = Modifier.onGloballyPositioned { guideAnchors?.deviceTitle = it.boundsInRoot() },
                 onTitleClick = {
                     pickerOpen = true
+                    guideAnchors?.onDeviceClicked?.invoke()
                     // The first tap answers the hint: stop breathing, and remember it across starts.
                     if (!scopeHintSeen) scope.launch { settings.setScopeHintSeen(true) }
                 },
@@ -1001,7 +1008,10 @@ fun SafetyRulesScreen(
                     // 版本行现在只说版本号：机型已经在标题胶囊里选过了。原来挤在这一行右端的
                     // 「全」和搜索，搬到切换控件右边——一行只干一件事，顶栏也就短下来。
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(end = 6.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(end = 6.dp)
+                            .onGloballyPositioned { guideAnchors?.switchRow = it.boundsInRoot() },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         FlSegmentedControl(
@@ -1043,6 +1053,7 @@ fun SafetyRulesScreen(
                     Spacer(Modifier.height(2.dp))
                     PlanScopeBar(
                         scope = resolvedScope,
+                        modifier = Modifier.onGloballyPositioned { guideAnchors?.builds = it.boundsInRoot() },
                         // The builds are capsules of their own: picking one changes the list on the
                         // spot instead of making the reader open the sheet for a value the bar can
                         // already show.

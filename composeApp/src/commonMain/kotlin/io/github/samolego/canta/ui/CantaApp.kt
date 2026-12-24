@@ -61,6 +61,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import io.github.samolego.canta.generated.resources.main_guide_action_body
+import io.github.samolego.canta.generated.resources.main_guide_action_title
 import io.github.samolego.canta.generated.resources.main_guide_done
 import io.github.samolego.canta.generated.resources.main_guide_list_body
 import io.github.samolego.canta.generated.resources.main_guide_list_title
@@ -71,6 +73,10 @@ import io.github.samolego.canta.generated.resources.main_guide_skip
 import io.github.samolego.canta.generated.resources.main_guide_step
 import io.github.samolego.canta.generated.resources.main_guide_tabs_body
 import io.github.samolego.canta.generated.resources.main_guide_tabs_title
+import io.github.samolego.canta.generated.resources.plan_guide_build_body
+import io.github.samolego.canta.generated.resources.plan_guide_build_title
+import io.github.samolego.canta.generated.resources.plan_guide_device_body
+import io.github.samolego.canta.generated.resources.plan_guide_device_title
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -151,6 +157,7 @@ import io.github.samolego.canta.ui.component.CoachMarkOverlay
 import io.github.samolego.canta.ui.component.CollapsingBottomBar
 import io.github.samolego.canta.ui.component.FloatingPillBar
 import io.github.samolego.canta.ui.component.MainGuideAnchors
+import io.github.samolego.canta.ui.component.PlanGuideAnchors
 import io.github.samolego.canta.ui.component.GlassMenuHost
 import io.github.samolego.canta.ui.component.GlassMenuHostState
 import io.github.samolego.canta.ui.component.LocalGlassMenuHost
@@ -1151,11 +1158,27 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     // A page arrives at its top, so the bar is always there until something is scrolled.
     LaunchedEffect(currentRoute) { dock.show() }
 
-    // First-run spotlight tour: lives at the app root so the dim layer also covers the bottom bar.
+    // First-run spotlight tours: both live at the app root so the dim layer covers the bottom bar.
     val mainGuideSeen by settingsViewModel.mainGuideSeen.collectAsStateWithLifecycle()
+    val planGuideSeen by settingsViewModel.planGuideSeen.collectAsStateWithLifecycle()
     val guideAnchors = remember { MainGuideAnchors() }
+    val planAnchors = remember { PlanGuideAnchors() }
     var guideStep by rememberSaveable { mutableIntStateOf(0) }
     var guideActive by rememberSaveable { mutableStateOf(false) }
+    var planGuideStep by rememberSaveable { mutableIntStateOf(0) }
+    var planGuideActive by rememberSaveable { mutableStateOf(false) }
+    var fabDialogSeen by remember { mutableStateOf(false) }
+    var tabPageAtGuide by remember { mutableIntStateOf(-1) }
+    val hasSelection = appListViewModel.selectedApps.isNotEmpty()
+    val currentDialog = mainViewModel.dialog
+    val finishMainGuide = {
+        guideActive = false
+        settingsViewModel.saveMainGuideSeen(true)
+    }
+    val finishPlanGuide = {
+        planGuideActive = false
+        settingsViewModel.savePlanGuideSeen(true)
+    }
     LaunchedEffect(mainGuideSeen, currentRoute) {
         if (!mainGuideSeen && currentRoute == Screen.Main.route) {
             // Wait one beat so the first layout has reported the anchors before the overlay opens.
@@ -1163,6 +1186,49 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
             guideActive = true
         } else if (currentRoute != Screen.Main.route) {
             guideActive = false
+        }
+    }
+    LaunchedEffect(planGuideSeen, currentRoute) {
+        if (!planGuideSeen && currentRoute == Screen.Rules.route) {
+            delay(700)
+            planGuideActive = true
+        } else if (currentRoute != Screen.Rules.route) {
+            planGuideActive = false
+        }
+    }
+    // The tours advance when the user actually uses the highlighted control.
+    guideAnchors.onSearchClicked = {
+        if (guideActive && guideStep == 0) guideStep = 1
+    }
+    planAnchors.onDeviceClicked = {
+        if (planGuideActive && planGuideStep == 0) planGuideStep = 1
+    }
+    LaunchedEffect(guideActive, guideStep, hasSelection) {
+        if (guideActive && guideStep == 1 && hasSelection) guideStep = 2
+    }
+    LaunchedEffect(guideActive, guideStep, currentDialog) {
+        if (guideActive && guideStep == 2) {
+            if (currentDialog != null) {
+                fabDialogSeen = true
+            } else if (fabDialogSeen) {
+                // The confirmation dialog (uninstall / disable) was opened and closed; move on.
+                fabDialogSeen = false
+                guideStep = 3
+            }
+        } else if (guideStep != 2) {
+            fabDialogSeen = false
+        }
+    }
+    LaunchedEffect(guideActive, guideStep, pagerState.currentPage) {
+        if (guideActive && guideStep == 3) {
+            if (tabPageAtGuide < 0) {
+                tabPageAtGuide = pagerState.currentPage
+            } else if (pagerState.currentPage != tabPageAtGuide) {
+                tabPageAtGuide = -1
+                finishMainGuide()
+            }
+        } else if (guideStep != 3) {
+            tabPageAtGuide = -1
         }
     }
 
@@ -1764,6 +1830,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     savedPlans = deps.savedPlans,
                     platform = platform,
                     onNavigateBack = { navController.navigateUp() },
+                    guideAnchors = planAnchors,
                 )
             }
             backPreviewComposable(route = Screen.Tweaks.route) {
@@ -3855,44 +3922,72 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
 
         if (guideActive && !mainGuideSeen && currentRoute == Screen.Main.route) {
             val stepAnchor = when (guideStep) {
-                0 -> guideAnchors.list
-                1 -> guideAnchors.topBar
+                0 -> guideAnchors.search
+                1 -> guideAnchors.checkbox
+                2 -> guideAnchors.fab
                 else -> guideAnchors.tabs
             }
             val stepTitle = stringResource(
                 when (guideStep) {
-                    0 -> Res.string.main_guide_list_title
-                    1 -> Res.string.main_guide_search_title
+                    0 -> Res.string.main_guide_search_title
+                    1 -> Res.string.main_guide_list_title
+                    2 -> Res.string.main_guide_action_title
                     else -> Res.string.main_guide_tabs_title
                 },
             )
             val stepBody = stringResource(
                 when (guideStep) {
-                    0 -> Res.string.main_guide_list_body
-                    1 -> Res.string.main_guide_search_body
+                    0 -> Res.string.main_guide_search_body
+                    1 -> Res.string.main_guide_list_body
+                    2 -> Res.string.main_guide_action_body
                     else -> Res.string.main_guide_tabs_body
                 },
             )
-            val lastStep = guideStep >= 2
+            val lastStep = guideStep >= 3
             CoachMarkOverlay(
                 anchor = stepAnchor,
                 title = stepTitle,
                 body = stepBody,
-                stepLabel = stringResource(Res.string.main_guide_step, guideStep + 1, 3),
+                stepLabel = stringResource(Res.string.main_guide_step, guideStep + 1, 4),
                 nextLabel = stringResource(if (lastStep) Res.string.main_guide_done else Res.string.main_guide_next),
                 skipLabel = stringResource(Res.string.main_guide_skip),
+                step = guideStep,
+                total = 4,
                 onNext = {
-                    if (lastStep) {
-                        guideActive = false
-                        settingsViewModel.saveMainGuideSeen(true)
-                    } else {
-                        guideStep += 1
+                    when {
+                        lastStep -> finishMainGuide()
+                        // Without a selection the FAB never appears; skip that step instead of
+                        // pointing at nothing.
+                        guideStep == 1 && !hasSelection -> guideStep = 3
+                        else -> guideStep += 1
                     }
                 },
-                onSkip = {
-                    guideActive = false
-                    settingsViewModel.saveMainGuideSeen(true)
-                },
+                onSkip = { finishMainGuide() },
+            )
+        }
+
+        if (planGuideActive && !planGuideSeen && currentRoute == Screen.Rules.route) {
+            val lastStep = planGuideStep >= 1
+            val stepAnchor = if (planGuideStep == 0) {
+                planAnchors.deviceTitle
+            } else {
+                planAnchors.builds ?: planAnchors.switchRow
+            }
+            CoachMarkOverlay(
+                anchor = stepAnchor,
+                title = stringResource(
+                    if (planGuideStep == 0) Res.string.plan_guide_device_title else Res.string.plan_guide_build_title,
+                ),
+                body = stringResource(
+                    if (planGuideStep == 0) Res.string.plan_guide_device_body else Res.string.plan_guide_build_body,
+                ),
+                stepLabel = stringResource(Res.string.main_guide_step, planGuideStep + 1, 2),
+                nextLabel = stringResource(if (lastStep) Res.string.main_guide_done else Res.string.main_guide_next),
+                skipLabel = stringResource(Res.string.main_guide_skip),
+                step = planGuideStep,
+                total = 2,
+                onNext = { if (lastStep) finishPlanGuide() else planGuideStep = 1 },
+                onSkip = { finishPlanGuide() },
             )
         }
     }

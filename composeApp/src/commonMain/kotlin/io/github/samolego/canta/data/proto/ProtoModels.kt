@@ -590,6 +590,8 @@ data class AppSettingsProto(
     @ProtoNumber(92) val dockBallMotionEnabled: Boolean = false,
     /** Whether the first-run spotlight tour on the app list has been finished or skipped. */
     @ProtoNumber(94) val mainGuideSeen: Boolean = false,
+    /** Whether the first-run spotlight tour on the plans page has been finished or skipped. */
+    @ProtoNumber(95) val planGuideSeen: Boolean = false,
 )
 
 /**

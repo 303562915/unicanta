@@ -85,6 +85,8 @@ fun DeviceHero(
      * keeps going is a nag — and the caller owns that flag, so it survives leaving the page.
      */
     pulseTitleHint: Boolean = false,
+    /** Extra modifier for the title capsule (the first-run tour attaches its bounds reporter). */
+    titleModifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     val onBand = scheme.onSurface
@@ -146,6 +148,7 @@ fun DeviceHero(
                     // name ("Galaxy Z Fold8") would be the first thing to go under an ellipsis.
                     Row(
                         modifier = Modifier
+                            .then(titleModifier)
                             .heightIn(min = 30.dp)
                             .clip(RoundedCornerShape(percent = 50))
                             .background(capsuleBackground)

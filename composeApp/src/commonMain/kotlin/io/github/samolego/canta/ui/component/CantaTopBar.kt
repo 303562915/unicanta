@@ -17,6 +17,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,6 +56,8 @@ fun CantaTopBar(
     /** 列表行上「可卸 / 可停」那两枚标记开着没有；开关就在右上角那个菜单里。 */
     capabilityBadgesOn: Boolean = false,
     onToggleCapabilityBadges: () -> Unit = {},
+    /** First-run tour anchors; reports the search button so it can be spotlighted. */
+    guideAnchors: MainGuideAnchors? = null,
 ) {
     var showMoreOptionsMenu by remember { mutableStateOf(false) }
     // 初始展开态跟「有没有搜索词」走：离开列表页再回来时，searchQuery 还在（搜索不主动清空），
@@ -90,20 +94,27 @@ fun CantaTopBar(
             }
         },
         actions = {
-            FlBarButton(
-                glyph = if (searchActive) FlGlyphs.close else FlGlyphs.search,
-                contentDescription = stringResource(
-                    if (searchActive) Res.string.clear_search else Res.string.search
-                ),
-                onClick = {
-                    if (searchActive) {
-                        appListViewModel.searchQuery = ""
-                        searchActive = false
-                    } else {
-                        searchActive = true
-                    }
+            Box(
+                modifier = Modifier.onGloballyPositioned {
+                    guideAnchors?.search = it.boundsInRoot()
                 },
-            )
+            ) {
+                FlBarButton(
+                    glyph = if (searchActive) FlGlyphs.close else FlGlyphs.search,
+                    contentDescription = stringResource(
+                        if (searchActive) Res.string.clear_search else Res.string.search
+                    ),
+                    onClick = {
+                        if (searchActive) {
+                            appListViewModel.searchQuery = ""
+                            searchActive = false
+                        } else {
+                            searchActive = true
+                            guideAnchors?.onSearchClicked?.invoke()
+                        }
+                    },
+                )
+            }
             // 筛选按钮：图标反映当前筛法，点一下打开筛选菜单（勾选框 + 分类，默认展开）。
             FilterToggleButton(appListViewModel = appListViewModel, onPickFilter = onPickFilter)
             FlBarButton(
