@@ -49,12 +49,15 @@ fun Modifier.bottomStackFold(
         // 折叠带的上沿：从列表视口底（LazyColumn 自己的高度）往上扣掉底栏和折叠带本身。
         val foldLine = layout.viewportSize.height - barRoomPx - zonePx
 
-        // 最后一项已经露出来时，按「还能往下滚多少」把整摞的折叠量收回去：
-        // 滚到尽头正好完全展开，最后一项不会被永久压扁。
+        // 最后一项已经露出来时，按「离滚动尽头还有多远」把整摞的折叠量收回去：
+        // 滚到尽头正好完全展开，最后一项不会被永久压扁。离尽头越远（列表还没滚到底）折叠越完整；
+        // 注意滚动时「已滚到底」时 remaining 为 0、再往回滚为负，所以取负号才是连续的变化，
+        // 不能直接拿 remaining 正负分档（那会在最后一项刚进可视区时整摞突然弹开）。
         val lastVisible = layout.visibleItemsInfo.lastOrNull()
         val relax = if (lastVisible != null && lastVisible.index == layout.totalItemsCount - 1) {
-            val remaining = (layout.viewportSize.height - barRoomPx) - (lastVisible.offset + lastVisible.size)
-            (remaining / zonePx).coerceIn(0f, 1f)
+            val remaining = (layout.viewportSize.height - layout.afterContentPadding) -
+                (lastVisible.offset + lastVisible.size)
+            (-remaining / zonePx).coerceIn(0f, 1f)
         } else {
             1f
         }
