@@ -32,8 +32,10 @@ import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -599,6 +601,38 @@ private fun InAppBrowserScreen(
         }
     }
 
+    val importPasswords = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val raw = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                    }.getOrNull()
+                }
+                if (raw == null) {
+                    toast(context, "读取文件失败")
+                    return@launch
+                }
+                val parsed = parseGooglePasswordCsv(raw)
+                if (parsed.credentials.isEmpty()) {
+                    toast(context, if (parsed.skipped > 0) "没有找到可导入的网站账号密码" else "文件为空或格式不正确")
+                    return@launch
+                }
+                var imported = 0
+                parsed.credentials.forEach { credential ->
+                    val existing = CredentialStore.get(context, credential.host)
+                    val merged = credential.copy(siteTitle = credential.siteTitle.ifBlank { existing?.siteTitle ?: credential.host })
+                    if (CredentialStore.save(context, merged)) imported++
+                }
+                if (imported > 0) {
+                    credentials = CredentialStore.all(context)
+                    uploadVault()
+                }
+                toast(context, "已导入 $imported 条账号密码" + if (parsed.skipped > 0) "，跳过 ${parsed.skipped} 条" else "")
+            }
+        }
+    }
+
     BackHandler {
         closePanelOrGoBack()
     }
@@ -973,6 +1007,7 @@ private fun InAppBrowserScreen(
                         }
                     },
                     onEdit = { editingCredential = it },
+                    onImport = { importPasswords.launch(arrayOf("*/*")) },
                     onDelete = { credential ->
                         CredentialStore.remove(context, credential.host)
                         if (savedHost == credential.host) savedHost = null
@@ -1668,6 +1703,7 @@ private fun BrowserCredentialsPanel(
     onCopy: (BrowserCredential) -> Unit,
     onCopyAll: () -> Unit,
     onEdit: (BrowserCredential) -> Unit,
+    onImport: () -> Unit,
     onDelete: (BrowserCredential) -> Unit,
     onBackup: () -> Unit,
     onRestore: () -> Unit,
@@ -1693,6 +1729,9 @@ private fun BrowserCredentialsPanel(
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f),
             )
+            IconButton(onClick = onImport, enabled = !busy) {
+                Icon(BrowserIcons.Import, contentDescription = "导入谷歌密码 CSV")
+            }
             IconButton(onClick = onCopyAll, enabled = credentials.isNotEmpty()) {
                 Icon(BrowserIcons.Copy, contentDescription = "复制全部")
             }
@@ -1709,7 +1748,7 @@ private fun BrowserCredentialsPanel(
         if (credentials.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
-                    text = "还没有保存过账号密码：在登录页点登录按钮时会询问是否保存",
+                    text = "还没有保存过账号密码：在登录页点登录按钮时会询问是否保存；也可以点右上角导入 Google 密码 CSV",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 24.dp),
                 )

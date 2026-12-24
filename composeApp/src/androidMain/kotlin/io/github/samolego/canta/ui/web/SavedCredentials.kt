@@ -88,7 +88,11 @@ internal object CredentialStore {
     fun merge(context: Context, incoming: List<BrowserCredential>): Int {
         var count = 0
         incoming.forEach { credential ->
-            if (save(context, credential)) count++
+            val existing = get(context, credential.host)
+            val merged = credential.copy(
+                siteTitle = credential.siteTitle.ifBlank { existing?.siteTitle.orEmpty() },
+            )
+            if (save(context, merged)) count++
         }
         return count
     }
@@ -178,4 +182,115 @@ internal object CredentialStore {
         cipher.init(Cipher.DECRYPT_MODE, secretKey(), GCMParameterSpec(128, iv))
         return String(cipher.doFinal(ciphertext), Charsets.UTF_8)
     }
+}
+
+/** 从 Google 密码管理器导出的 CSV 中解析出的网站账号。 */
+internal data class BrowserCredentialImport(
+    val credentials: List<BrowserCredential>,
+    val skipped: Int,
+)
+
+/**
+ * 解析 Google 密码管理器的 CSV 导出（通常列为 name,url,username,password,note）。
+ * 只接收 http/https 网站记录，跳过 android:// 应用凭据、空密码和无法识别域名的行。
+ */
+internal fun parseGooglePasswordCsv(raw: String): BrowserCredentialImport {
+    val records = parseCsvRecords(raw.removePrefix("\uFEFF"))
+    if (records.isEmpty()) return BrowserCredentialImport(emptyList(), 0)
+    val header = records.first().map { it.trim().lowercase() }
+    val urlIndex = header.indexOfFirst { it == "url" || it == "website" || it == "site" }
+    val passwordIndex = header.indexOfFirst { it == "password" }
+    val hasHeader = urlIndex >= 0 && passwordIndex >= 0
+    val usernameIndex = if (hasHeader) header.indexOfFirst { it == "username" || it == "user" || it == "login" } else 2
+    val nameIndex = if (hasHeader) header.indexOfFirst { it == "name" || it == "title" } else 0
+    val rows = if (hasHeader) records.drop(1) else records
+    var skipped = 0
+    val byHost = LinkedHashMap<String, BrowserCredential>()
+    rows.forEach { row ->
+        if (row.all { it.isBlank() }) return@forEach
+        val url = row.getOrNull(if (hasHeader) urlIndex else 1)?.trim().orEmpty()
+        val password = row.getOrNull(if (hasHeader) passwordIndex else 3).orEmpty()
+        val host = importedWebHost(url)
+        if (host == null || password.isEmpty()) {
+            skipped++
+            return@forEach
+        }
+        val username = row.getOrNull(if (hasHeader) usernameIndex else 2)?.trim().orEmpty()
+        val siteTitle = row.getOrNull(if (hasHeader) nameIndex else 0)?.trim().orEmpty()
+        byHost[host] = BrowserCredential(
+            host = host,
+            username = username,
+            password = password,
+            siteTitle = siteTitle.ifBlank { host },
+        )
+    }
+    return BrowserCredentialImport(byHost.values.toList(), skipped)
+}
+
+private fun importedWebHost(url: String): String? {
+    val uri = runCatching { android.net.Uri.parse(url) }.getOrNull() ?: return null
+    if (uri.scheme?.lowercase() !in setOf("http", "https")) return null
+    return uri.host?.lowercase()?.removePrefix("www.")?.takeIf { it.isNotBlank() }
+}
+
+/** 支持带引号、逗号和换行字段的标准 CSV 解析。 */
+private fun parseCsvRecords(text: String): List<List<String>> {
+    val records = mutableListOf<List<String>>()
+    var row = mutableListOf<String>()
+    val field = StringBuilder()
+    var inQuotes = false
+    var index = 0
+    while (index < text.length) {
+        val char = text[index]
+        if (inQuotes) {
+            if (char == '"') {
+                if (index + 1 < text.length && text[index + 1] == '"') {
+                    field.append('"')
+                    index += 2
+                } else {
+                    inQuotes = false
+                    index++
+                }
+            } else {
+                field.append(char)
+                index++
+            }
+            continue
+        }
+        when (char) {
+            '"' -> {
+                inQuotes = true
+                index++
+            }
+            ',' -> {
+                row.add(field.toString())
+                field.clear()
+                index++
+            }
+            '\r' -> {
+                if (index + 1 < text.length && text[index + 1] == '\n') index++
+                row.add(field.toString())
+                field.clear()
+                records.add(row)
+                row = mutableListOf()
+                index++
+            }
+            '\n' -> {
+                row.add(field.toString())
+                field.clear()
+                records.add(row)
+                row = mutableListOf()
+                index++
+            }
+            else -> {
+                field.append(char)
+                index++
+            }
+        }
+    }
+    if (field.isNotEmpty() || row.isNotEmpty()) {
+        row.add(field.toString())
+        records.add(row)
+    }
+    return records
 }
