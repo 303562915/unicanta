@@ -19,6 +19,7 @@ enum class FavoriteKind(val key: String) {
     POST("post"),
     SHARED_PLAN("sharedPlan"),
     APP("app"),
+    AIRPORT("airport"),
 }
 
 /**
@@ -319,6 +320,7 @@ suspend fun refreshFavoriteUpdates(
     postReads: PostReadStore,
     savedSharedPlans: SharedPlanSavedStore,
     savedApps: AppSavedStore,
+    savedAirports: AirportSavedStore,
     updates: FavoriteUpdateStore,
     plans: PlanRepository,
     posts: PostStore,
@@ -366,6 +368,8 @@ suspend fun refreshFavoriteUpdates(
     if (sharedReached) reachedAny = true
 
     if (refreshFavoriteAppUpdates(savedApps, updates, plans, viewer)) reachedAny = true
+
+    if (refreshFavoriteAirportUpdates(savedAirports, updates, plans, viewer)) reachedAny = true
 
     return reachedAny
 }
@@ -432,6 +436,39 @@ suspend fun refreshFavoriteAppUpdates(
         if (pkg in nowSaved) updates.observe(FavoriteKind.APP, pkg, appFavoriteVersion(count))
     }
     updates.retainKeys(FavoriteKind.APP, nowSaved.toSet())
+    return true
+}
+
+/**
+ * 收藏机场的刷新：逐个读评论数，读到的才写基线（读不到不写，不当成 0 条）。
+ * 只查最近 [APP_UPDATE_CHECK_LIMIT] 个；不在这一批里的保留原基线，不按删除处理。
+ */
+suspend fun refreshFavoriteAirportUpdates(
+    savedAirports: AirportSavedStore,
+    updates: FavoriteUpdateStore,
+    plans: PlanRepository,
+    viewer: String,
+): Boolean {
+    val ids = savedAirports.savedIds()
+    if (ids.isEmpty()) {
+        updates.retainKeys(FavoriteKind.AIRPORT, emptySet())
+        return false
+    }
+    val counts = mutableMapOf<Long, Int>()
+    for (id in ids.take(APP_UPDATE_CHECK_LIMIT)) {
+        // 不用 CommentEdgeRead 的进程缓存：别人新增的评论不会主动失效本机缓存。
+        val count = attempt { plans.airportCommentCount(id, viewer, fresh = true) } ?: continue
+        counts[id] = count
+    }
+    val nowSaved = savedAirports.savedIds()
+    if (counts.isEmpty()) {
+        updates.retainKeys(FavoriteKind.AIRPORT, nowSaved.map { it.toString() }.toSet())
+        return false
+    }
+    counts.forEach { (id, count) ->
+        if (id in nowSaved) updates.observe(FavoriteKind.AIRPORT, id, appFavoriteVersion(count))
+    }
+    updates.retainKeys(FavoriteKind.AIRPORT, nowSaved.map { it.toString() }.toSet())
     return true
 }
 

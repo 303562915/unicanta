@@ -6309,6 +6309,40 @@ class PlanRepository(
     }
 
     /**
+     * 机场评论总数（收藏更新检测用）：读不到返回 null，空线程才是 0。
+     *
+     * 与 [appCommentCount] 同一个思路：自己按「边缘 → airport_comments_for → comments_for」
+     * 读，返回 null 就判失败，不去看调用结束后的共享 lastError。
+     */
+    suspend fun airportCommentCount(airportId: Long, viewer: String = "", fresh: Boolean = false): Int? {
+        if (airportId <= 0L) return null
+        if (COMMENT_EDGE_READ_ENABLED) {
+            val proof = callerToken()
+            commentEdgeRead.comments(
+                kind = COMMENT_KIND_AIRPORT,
+                target = airportId.toString(),
+                limit = COMMENT_EDGE_READ_LIMIT,
+                viewer = viewer,
+                token = proof,
+                fresh = fresh,
+            )?.let { edge ->
+                markAnswered()
+                return edge.size
+            }
+        }
+        rpc("airport_comments_for", buildJsonObject { put("p_id", airportId) }.toString())
+            ?.let { text -> return parseComments(text).size }
+        if (!functionMissing) return null
+        val body = buildJsonObject {
+            put("p_kind", COMMENT_KIND_AIRPORT)
+            put("p_target", airportId.toString())
+            put("p_voter", viewer)
+        }.toString()
+        rpc("comments_for", body)?.let { text -> return parseComments(text).size }
+        return null
+    }
+
+    /**
      * 在一条机场下面发一条评论 / 一条回复，回答它的 id；null 表示后端没接。
      *
      * 身份与其它写函数一致：认出来的身份优先，认不出来才用自报号码；名字空着时后端按 `#编号`

@@ -36,6 +36,7 @@ import { readRecommendedApps } from "./recommended-apps.js";
 import { hyperosSubscription, notifyHyperosSubscribers } from "./hyperos-notify.js";
 import { profileEmail } from "./user-email.js";
 import { favoriteApps, notifyFavoriteAppComments } from "./favorite-apps.js";
+import { favoriteAirports, notifyFavoriteAirportComments } from "./favorite-airports.js";
 import { hyperosReviews } from "./hyperos-reviews.js";
 import { dispatchBackendWatchdog, shouldDispatchBackendWatchdog } from "./github-cron.js";
 
@@ -471,6 +472,7 @@ export default {
     if (url.pathname === "/api/v1/hyperos-subscription") return hyperosSubscription(request, env);
     if (url.pathname === "/api/v1/profile-email") return profileEmail(request, env);
     if (url.pathname === "/api/v1/favorite-apps") return favoriteApps(request, env);
+    if (url.pathname === "/api/v1/favorite-airports") return favoriteAirports(request, env);
     if (url.pathname === "/api/v1/hyperos-catalog") return readHyperosCatalog(request, env);
     if (url.pathname === "/api/v1/hyperos-reviews") return hyperosReviews(request, env);
     if (url.pathname === "/api/v1/recommended-apps") return readRecommendedApps(request, env);
@@ -544,6 +546,8 @@ export default {
       console.log(JSON.stringify({ task: "hyperos_notify", ...notify }));
       const appNotify = await notifyFavoriteAppComments(env).catch(() => ({ ok: false, error: "app_notify_crashed" }));
       console.log(JSON.stringify({ task: "favorite_app_notify", ...appNotify }));
+      const airportNotify = await notifyFavoriteAirportComments(env).catch(() => ({ ok: false, error: "airport_notify_crashed" }));
+      console.log(JSON.stringify({ task: "favorite_airport_notify", ...airportNotify }));
       const sync = await runCommentSync(env).catch(() => ({ skipped: false, error: "sync_crashed" }));
       const reconcile = await reconcileComments(env).catch(() => ({ skipped: false, error: "reconcile_crashed" }));
       const sourceDown = Boolean(sync?.error) || sync?.skipped === true;
@@ -554,8 +558,8 @@ export default {
         : { skipped: true };
       console.log(JSON.stringify({ task: "backend_watchdog_dispatch", ...watchdog }));
       return renewal
-        ? { hyperosCatalog: catalogRefresh, hyperosNotify: notify, favoriteAppNotify: appNotify, sync, reconcile, renewal, watchdog }
-        : { hyperosCatalog: catalogRefresh, hyperosNotify: notify, favoriteAppNotify: appNotify, sync, reconcile, watchdog };
+        ? { hyperosCatalog: catalogRefresh, hyperosNotify: notify, favoriteAppNotify: appNotify, favoriteAirportNotify: airportNotify, sync, reconcile, renewal, watchdog }
+        : { hyperosCatalog: catalogRefresh, hyperosNotify: notify, favoriteAppNotify: appNotify, favoriteAirportNotify: airportNotify, sync, reconcile, watchdog };
     })();
 
     if (ctx && typeof ctx.waitUntil === "function") {

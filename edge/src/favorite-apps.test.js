@@ -56,6 +56,7 @@ function fakeDb({ counts = {}, favorites = [], emails = [] } = {}) {
                 if (f.package !== args[0]) continue;
                 if (String(f.user_id) === String(args[1])) continue;
               }
+              if (sql.includes("f.email_notify = 1") && Number(f.email_notify ?? 1) !== 1) continue;
               rows.push({ ...f, email });
             }
             return { results: rows };
@@ -68,13 +69,14 @@ function fakeDb({ counts = {}, favorites = [], emails = [] } = {}) {
             return { success: true, meta: { changes: 1 } };
           }
           if (sql.includes("INSERT INTO favorite_apps")) {
-            const [user_id, pkg, name, created_at, updated_at, notified_comments] = args;
+            const [user_id, pkg, name, email_notify, created_at, updated_at, notified_comments] = args;
             const existing = state.favorites.find((f) => f.user_id === user_id && f.package === pkg);
             if (existing) {
               existing.name = name;
+              existing.email_notify = email_notify;
               existing.updated_at = updated_at;
             } else {
-              state.favorites.push({ user_id, package: pkg, name, created_at, updated_at, notified_comments });
+              state.favorites.push({ user_id, package: pkg, name, email_notify, created_at, updated_at, notified_comments });
             }
             return { success: true, meta: { changes: 1 } };
           }

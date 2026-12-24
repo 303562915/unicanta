@@ -13,6 +13,7 @@
 
 import { identityConfigured, resolveIdentity } from "./identity.js";
 import { notifyFavoriteAppComment } from "./favorite-apps.js";
+import { notifyFavoriteAirportComment } from "./favorite-airports.js";
 
 const COLLECTION = "/api/v1/comments";
 const LIKE = "/api/v1/comments/like";
@@ -319,16 +320,24 @@ async function addComment(env, identity, parsed, now, ctx = null) {
         env.DB.prepare(AUDIT_INSERT_SQL).bind(id, `${kind}:${target}`, "insert", identity.userId, Math.floor(now / 1000)),
       ]);
       if (Number(results?.[0]?.meta?.changes ?? 0) === 1) {
-        // 应用页的新评论：立刻通知收藏了这个应用的人（不等五分钟的定时任务）。
+        // 应用页 / 机场页的新评论：立刻通知收藏了它的人（不等五分钟的定时任务）。
         // 评论已经落库，通知失败不能把这次写入变成失败；有 waitUntil 就交给它，不拖慢评论返回。
-        if (kind === "app") {
-          const job = notifyFavoriteAppComment(env, {
-            packageName: target,
-            author,
-            body,
-            excludeUserId: identity.userId,
-            now,
-          }).catch(() => ({ ok: false }));
+        if (kind === "app" || kind === "airport") {
+          const job = (kind === "app"
+            ? notifyFavoriteAppComment(env, {
+              packageName: target,
+              author,
+              body,
+              excludeUserId: identity.userId,
+              now,
+            })
+            : notifyFavoriteAirportComment(env, {
+              airportId: target,
+              author,
+              body,
+              excludeUserId: identity.userId,
+              now,
+            })).catch(() => ({ ok: false }));
           if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(job);
           else await job;
         }

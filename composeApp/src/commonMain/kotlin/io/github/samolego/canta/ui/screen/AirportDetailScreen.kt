@@ -21,6 +21,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.OpenInBrowser
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
@@ -46,9 +48,13 @@ import androidx.compose.ui.unit.sp
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.core.SiteProbeReason
 import io.github.samolego.canta.core.SiteProbeResult
+import io.github.samolego.canta.data.community.AirportSavedStore
 import io.github.samolego.canta.data.community.CommentOrder
 import io.github.samolego.canta.data.community.COMMENT_KIND_AIRPORT
+import io.github.samolego.canta.data.community.FavoriteKind
+import io.github.samolego.canta.data.community.FavoriteUpdateStore
 import io.github.samolego.canta.data.community.FIRST_REPLY_BATCH
+import io.github.samolego.canta.data.community.appFavoriteVersion
 import io.github.samolego.canta.data.community.NEXT_REPLY_BATCH
 import io.github.samolego.canta.data.community.PlanComment
 import io.github.samolego.canta.data.community.PlanRepository
@@ -67,6 +73,8 @@ import io.github.samolego.canta.data.recommend.normalizeAirportName
 import io.github.samolego.canta.data.recommend.CatalogAirport
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.ad_open_in_app
+import io.github.samolego.canta.generated.resources.ad_save_a11y
+import io.github.samolego.canta.generated.resources.ad_unsave_a11y
 import io.github.samolego.canta.generated.resources.airport_comment_empty
 import io.github.samolego.canta.generated.resources.airport_detail_intro
 import io.github.samolego.canta.generated.resources.airport_detail_loading
@@ -215,6 +223,12 @@ fun AirportDetailScreen(
      * （见 `PlanRepository.call`），页面上就闪一句「详情没拉到」。
      */
     identityReady: Boolean = true,
+    /** 收藏的机场编号（本机）；null 表示这一处不提供收藏按钮。 */
+    savedAirports: AirportSavedStore? = null,
+    /** 收藏更新基线：有新评论时亮红点，打开详情后熄灭。 */
+    favoriteUpdates: FavoriteUpdateStore? = null,
+    /** 收藏 / 取消收藏之后调一次：上层把收藏同步到服务端（邮件提醒用）。 */
+    onSavedAirportsChanged: () -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
@@ -249,6 +263,8 @@ fun AirportDetailScreen(
         )
     }
     var loading by remember(airportId) { mutableStateOf(entry == null) }
+    // 这个机场有没有被本机收藏：星标按钮读它，收藏页「机场」栏读同一份 [AirportSavedStore]。
+    var airportSaved by remember(airportId, savedAirports) { mutableStateOf(savedAirports?.isSaved(airportId) == true) }
     /** 这一趟没拿到（网络 / 后端）：和"列表里没有这一条"是两件事。 */
     var loadError by remember(airportId) { mutableStateOf<String?>(null) }
     /** 正在进行的那一件事；同一时刻只发一趟。 */
@@ -356,6 +372,13 @@ fun AirportDetailScreen(
             commentsError = null
         }
         commentsLoading = false
+    }
+
+    // 这一页正开着：把当前评论数记进收藏更新基线并算看过——从红点进来后红点熄灭。
+    LaunchedEffect(airportId, commentsLoading, commentsError, comments.size, airportSaved) {
+        if (commentsLoading || commentsError != null || airportSaved != true) return@LaunchedEffect
+        val updates = favoriteUpdates ?: return@LaunchedEffect
+        updates.see(FavoriteKind.AIRPORT, airportId, appFavoriteVersion(comments.size))
     }
 
     val vote: (Boolean) -> Unit = { agree ->
@@ -603,6 +626,30 @@ fun AirportDetailScreen(
                 title = entry?.name.orEmpty().ifBlank { stringResource(Res.string.airport_detail_title) },
                 onNavigateBack = onNavigateBack,
                 actions = {
+                    // 收藏 / 取消收藏这个机场：收藏后出现在「我的 → 收藏 → 机场」栏里，
+                    // 有新评论时靠收藏更新红点和邮件提醒。
+                    if (savedAirports != null) {
+                        IconButton(
+                            onClick = {
+                                val nowSaved = savedAirports.toggleSaved(airportId)
+                                airportSaved = nowSaved
+                                if (!nowSaved) favoriteUpdates?.forget(FavoriteKind.AIRPORT, airportId)
+                                onSavedAirportsChanged()
+                            },
+                        ) {
+                            Icon(
+                                imageVector = if (airportSaved) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                                contentDescription = stringResource(
+                                    if (airportSaved) Res.string.ad_unsave_a11y else Res.string.ad_save_a11y,
+                                ),
+                                tint = if (airportSaved) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                            )
+                        }
+                    }
                     // 网址就在右上角：想看官网不用先翻到页面底部去找一颗按钮。
                     // 价目里带了注册入口（signupUrl）就优先用它：社区条目的 url 可能是裸官网，
                     // 点进去注册落不到推荐码上；数据库那行被改回去也不影响这里。

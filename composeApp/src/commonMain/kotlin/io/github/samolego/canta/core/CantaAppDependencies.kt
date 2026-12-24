@@ -16,6 +16,8 @@ import io.github.samolego.canta.data.recommend.AirportListCache
 import io.github.samolego.canta.data.recommend.Recommendations
 import io.github.samolego.canta.data.community.AppNoteStore
 import io.github.samolego.canta.data.community.AppSavedStore
+import io.github.samolego.canta.data.community.AirportSavedStore
+import io.github.samolego.canta.data.community.FavoriteMailPrefs
 import io.github.samolego.canta.data.community.AvatarMissStore
 import io.github.samolego.canta.data.community.ChatMessageCache
 import io.github.samolego.canta.data.community.ChatMessageStore
@@ -82,6 +84,10 @@ class CantaAppDependencies(
     val favoriteUpdates: FavoriteUpdateStore,
     /** 收藏的应用包名（见 [AppSavedStore]）：同样是本机收藏，红点记录在 [favoriteUpdates]。 */
     val savedApps: AppSavedStore,
+    /** 收藏的机场编号（见 [AirportSavedStore]）：同上，只在本机。 */
+    val savedAirports: AirportSavedStore,
+    /** 收藏项（应用 / 机场）的邮件通知开关（见 [FavoriteMailPrefs]）：只记关掉的，默认全开。 */
+    val favoriteMailPrefs: FavoriteMailPrefs,
     /** 每条帖子详情页上次滚到哪儿（见 [PostPositionStore]）：同样只在本机。 */
     val postPositions: PostPositionStore,
     /** 上次扫出来的包列表：进应用列表页的第一帧先把这张表画出来（见 [AppListSnapshotStore]）。 */
@@ -171,6 +177,12 @@ object StoredData {
 
     /** 收藏的应用包名（见 [AppSavedStore]）：同上，只在本机。 */
     const val SAVED_APPS = "app_saved.json"
+
+    /** 收藏的机场编号（见 [AirportSavedStore]）：同上，只在本机。 */
+    const val SAVED_AIRPORTS = "airport_saved.json"
+
+    /** 收藏项的邮件通知开关（见 [FavoriteMailPrefs]）：同上，只在本机。 */
+    const val FAVORITE_MAIL_PREFS = "favorite_mail_prefs.json"
 
     /** 每条帖子的详情页滚动位置（见 [PostPositionStore]）：同上，只在本机。 */
     const val POST_POSITIONS = "post_positions.json"
@@ -311,6 +323,8 @@ fun cantaAppDependencies(
         savedSharedPlans = SharedPlanSavedStore(storage(StoredData.SHARED_PLAN_SAVED)),
         favoriteUpdates = FavoriteUpdateStore(storage(StoredData.FAVORITE_UPDATES)),
         savedApps = AppSavedStore(storage(StoredData.SAVED_APPS)),
+        savedAirports = AirportSavedStore(storage(StoredData.SAVED_AIRPORTS)),
+        favoriteMailPrefs = FavoriteMailPrefs(storage(StoredData.FAVORITE_MAIL_PREFS)),
         postPositions = PostPositionStore(storage(StoredData.POST_POSITIONS)),
         appListSnapshot = AppListSnapshotStore(storage(StoredData.APP_LIST_BY_USER)),
         weeklyRank = WeeklyRankRepository(client, storage(StoredData.WEEKLY_RANK)),

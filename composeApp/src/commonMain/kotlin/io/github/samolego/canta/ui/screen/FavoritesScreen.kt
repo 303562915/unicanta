@@ -17,15 +17,22 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.runtime.Composable
@@ -48,11 +55,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.samolego.canta.data.app.AppInfo
+import io.github.samolego.canta.data.community.AirportSavedStore
 import io.github.samolego.canta.data.community.AppSavedStore
 import io.github.samolego.canta.data.community.CommunityPlan
 import io.github.samolego.canta.data.community.CommunityPost
 import io.github.samolego.canta.data.community.FavoriteKind
+import io.github.samolego.canta.data.community.FavoriteMailPrefs
 import io.github.samolego.canta.data.community.FavoriteUpdateStore
+import io.github.samolego.canta.data.community.MAIL_PREF_AIRPORT_PREFIX
+import io.github.samolego.canta.data.community.MAIL_PREF_APP_PREFIX
 import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.data.community.PlanSavedStore
 import io.github.samolego.canta.data.community.PostReadStore
@@ -71,10 +82,18 @@ import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.app_comments_heading
 import io.github.samolego.canta.generated.resources.fv_apps_loading
+import io.github.samolego.canta.generated.resources.fv_airports_loading
+import io.github.samolego.canta.generated.resources.fv_mail_airports_section
+import io.github.samolego.canta.generated.resources.fv_mail_apps_section
+import io.github.samolego.canta.generated.resources.fv_mail_icon_a11y
+import io.github.samolego.canta.generated.resources.fv_mail_settings_empty
+import io.github.samolego.canta.generated.resources.fv_mail_settings_title
+import io.github.samolego.canta.generated.resources.fv_more_airports
 import io.github.samolego.canta.generated.resources.fv_more_apps
 import io.github.samolego.canta.generated.resources.fv_more_plans
 import io.github.samolego.canta.generated.resources.fv_more_posts
 import io.github.samolego.canta.generated.resources.fv_more_shared_plans
+import io.github.samolego.canta.generated.resources.fv_no_airports
 import io.github.samolego.canta.generated.resources.fv_no_apps
 import io.github.samolego.canta.generated.resources.fv_no_plans
 import io.github.samolego.canta.generated.resources.fv_no_posts
@@ -92,6 +111,8 @@ import io.github.samolego.canta.generated.resources.fv_shared_plans_loading
 import io.github.samolego.canta.generated.resources.fv_shared_plans_offline
 import io.github.samolego.canta.generated.resources.share_apps_count
 import io.github.samolego.canta.generated.resources.share_icon_fallback
+import io.github.samolego.canta.generated.resources.fv_tab_airports
+import io.github.samolego.canta.generated.resources.fv_tab_airports_n
 import io.github.samolego.canta.generated.resources.fv_tab_apps
 import io.github.samolego.canta.generated.resources.fv_tab_apps_n
 import io.github.samolego.canta.generated.resources.fv_tab_plans
@@ -116,12 +137,20 @@ private data class FavoriteAppRow(
     val comments: Int?,
 )
 
+/** 收藏页「机场」栏的一行：编号、名称、评论总数（可能没读到）。 */
+private data class FavoriteAirportRow(
+    val airportId: Long,
+    val name: String,
+    val comments: Int?,
+)
+
 /**
- * 收藏页：四栏——「方案」「帖子」「分享集」与「应用」。
+ * 收藏页：五栏——「方案」「帖子」「分享集」「应用」与「机场」。
  *
- * 四种内容分栏显示，避免将不同形态的社区条目混排。分享集收藏编号与应用收藏都只在本机保存，
- * 正文/评论数通过 loader 按 ID/包名拉取，不新增后端收藏 schema。
+ * 五种内容分栏显示，避免将不同形态的社区条目混排。分享集 / 应用 / 机场的收藏编号都只在本机保存，
+ * 正文、评论数通过 loader 按 ID / 包名拉取，不新增后端收藏 schema。
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FavoritesScreen(
     repository: PlanRepository,
@@ -133,6 +162,10 @@ fun FavoritesScreen(
     favoriteUpdates: FavoriteUpdateStore,
     /** 收藏的应用包名（见 [AppSavedStore]）。 */
     savedApps: AppSavedStore,
+    /** 收藏的机场编号（见 [AirportSavedStore]）。 */
+    savedAirports: AirportSavedStore,
+    /** 收藏项（应用 / 机场）的邮件通知开关：默认开。 */
+    mailPrefs: FavoriteMailPrefs,
     onOpenPlan: (Long) -> Unit,
     onOpenPost: (Long) -> Unit,
     onNavigateBack: () -> Unit,
@@ -145,10 +178,18 @@ fun FavoritesScreen(
     onOpenApp: (String) -> Unit = {},
     /** 取消收藏应用之后调一次：上层把收藏应用同步到服务端（邮件提醒用）。 */
     onSavedAppsChanged: () -> Unit = {},
+    /** 打开一个收藏的机场详情页。 */
+    onOpenAirport: (Long) -> Unit = {},
+    /** 取消收藏机场之后调一次：上层把收藏机场同步到服务端（邮件提醒用）。 */
+    onSavedAirportsChanged: () -> Unit = {},
     /** 按包名找本机应用（名称/图标）；找不到时列表退回包名显示。 */
     lookupApp: (String) -> AppInfo? = { null },
     /** 读某个应用的评论总数（更新检测用）；null 表示这一趟没读到。 */
     loadAppCommentCount: (suspend (String) -> Int?)? = null,
+    /** 按编号找机场名；找不到时列表退回 #编号。 */
+    lookupAirportName: (Long) -> String? = { null },
+    /** 读某个机场的评论总数（更新检测用）；null 表示这一趟没读到。 */
+    loadAirportCommentCount: (suspend (Long) -> Int?)? = null,
 
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -160,6 +201,7 @@ fun FavoritesScreen(
     val updatedPostIds = remember(updateRevision) { favoriteUpdates.updatedIds(FavoriteKind.POST) }
     val updatedSharedPlanIds = remember(updateRevision) { favoriteUpdates.updatedIds(FavoriteKind.SHARED_PLAN) }
     val updatedAppKeys = remember(updateRevision) { favoriteUpdates.updatedKeys(FavoriteKind.APP) }
+    val updatedAirportIds = remember(updateRevision) { favoriteUpdates.updatedIds(FavoriteKind.AIRPORT) }
     var planIds by remember { mutableStateOf(savedPlans.savedIds()) }
     var postIds by remember { mutableStateOf(postReads.savedIds()) }
     var appIds by remember { mutableStateOf(savedApps.savedPackages()) }
@@ -167,6 +209,11 @@ fun FavoritesScreen(
     var loadedAppIds by remember { mutableStateOf<List<String>>(emptyList()) }
     var appRows by remember { mutableStateOf<List<FavoriteAppRow>>(emptyList()) }
     var appsLoading by remember { mutableStateOf(savedApps.savedPackages().isNotEmpty()) }
+    var airportIds by remember { mutableStateOf(savedAirports.savedIds()) }
+    var loadedAirportIds by remember { mutableStateOf<List<Long>>(emptyList()) }
+    var airportRows by remember { mutableStateOf<List<FavoriteAirportRow>>(emptyList()) }
+    var airportsLoading by remember { mutableStateOf(savedAirports.savedIds().isNotEmpty()) }
+    var showMailSheet by rememberSaveable { mutableStateOf(false) }
     var sharedPlanIds by remember(savedSharedPlans) { mutableStateOf(savedSharedPlans?.savedIds().orEmpty()) }
     var planRows by remember { mutableStateOf<List<CommunityPlan>>(emptyList()) }
     var postRows by remember { mutableStateOf<List<CommunityPost>>(emptyList()) }
@@ -183,6 +230,7 @@ fun FavoritesScreen(
         sharedPlanIds = savedSharedPlans?.savedIds().orEmpty()
         // 在应用详情页取消收藏再返回：这一栏要跟着去掉那一条。
         appIds = savedApps.savedPackages()
+        airportIds = savedAirports.savedIds()
         if (firstResume) firstResume = false else sharedPlansReload++
     }
 
@@ -261,6 +309,40 @@ fun FavoritesScreen(
             row.comments?.let { favoriteUpdates.observe(FavoriteKind.APP, row.packageName, appFavoriteVersion(it)) }
         }
     }
+    // 机场评论数同样没有整表快照：切到「机场」栏时再逐个读一次评论线程，读不到的不写基线。
+    LaunchedEffect(airportIds, tab) {
+        if (tab != 4) return@LaunchedEffect
+        if (airportIds == loadedAirportIds) return@LaunchedEffect
+        if (airportIds.isEmpty()) {
+            airportRows = emptyList()
+            airportsLoading = false
+            loadedAirportIds = emptyList()
+            return@LaunchedEffect
+        }
+        airportsLoading = airportRows.isEmpty()
+        val previous = airportRows.associateBy { it.airportId }
+        val rows = airportIds.take(FavoritesPage).map { id ->
+            val name = lookupAirportName(id)?.takeIf { it.isNotBlank() } ?: "#$id"
+            val fresh = loadAirportCommentCount?.let { loader ->
+                try {
+                    loader(id)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }
+            }
+            FavoriteAirportRow(id, name, fresh ?: previous[id]?.comments)
+        }
+        airportRows = rows
+        loadedAirportIds = airportIds
+        airportsLoading = false
+    }
+    LaunchedEffect(airportRows) {
+        airportRows.forEach { row ->
+            row.comments?.let { favoriteUpdates.observe(FavoriteKind.AIRPORT, row.airportId, appFavoriteVersion(it)) }
+        }
+    }
 
     val currentSharedPlansLoader by rememberUpdatedState(loadSharedPlans)
     val visibleSharedPlanRows = sharedPlanRows.filter { it.id in sharedPlanIds }
@@ -288,6 +370,15 @@ fun FavoritesScreen(
             ScreenTopBar(
                 title = stringResource(Res.string.fv_title),
                 onNavigateBack = onNavigateBack,
+                actions = {
+                    IconButton(onClick = { showMailSheet = true }) {
+                        Icon(
+                            imageVector = Icons.Default.NotificationsNone,
+                            contentDescription = stringResource(Res.string.fv_mail_icon_a11y),
+                            tint = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                },
             )
         },
     ) { padding ->
@@ -332,6 +423,13 @@ fun FavoritesScreen(
                     selected = tab == 3,
                     onClick = { tab = 3 },
                     showDot = updatedAppKeys.isNotEmpty(),
+                )
+                FavoritesPill(
+                    label = if (airportIds.isEmpty()) stringResource(Res.string.fv_tab_airports)
+                    else stringResource(Res.string.fv_tab_airports_n, airportIds.size),
+                    selected = tab == 4,
+                    onClick = { tab = 4 },
+                    showDot = updatedAirportIds.isNotEmpty(),
                 )
             }
             notice?.let { line ->
@@ -509,7 +607,7 @@ fun FavoritesScreen(
                         }
                     }
                 }
-                else -> LazyColumn(
+                3 -> LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -556,6 +654,125 @@ fun FavoritesScreen(
                                 }
                             }
                         }
+                    }
+                }
+                else -> LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    when {
+                        airportIds.isEmpty() -> item("airports-empty") {
+                            FavoritesEmpty(stringResource(Res.string.fv_no_airports))
+                        }
+                        airportRows.isEmpty() && airportsLoading -> item("airports-loading") {
+                            FavoritesEmpty(stringResource(Res.string.fv_airports_loading))
+                        }
+                        else -> {
+                            items(airportRows, key = { row -> "fav-airport-${row.airportId}" }) { row ->
+                                FavoriteAirportCard(
+                                    row = row,
+                                    updated = row.airportId in updatedAirportIds,
+                                    onOpen = {
+                                        favoriteUpdates.acknowledge(
+                                            FavoriteKind.AIRPORT,
+                                            row.airportId,
+                                            row.comments?.let { appFavoriteVersion(it) },
+                                        )
+                                        onOpenAirport(row.airportId)
+                                    },
+                                    onToggleSave = {
+                                        val stillSaved = savedAirports.toggleSaved(row.airportId)
+                                        if (!stillSaved) {
+                                            favoriteUpdates.forget(FavoriteKind.AIRPORT, row.airportId)
+                                        }
+                                        airportIds = savedAirports.savedIds()
+                                        onSavedAirportsChanged()
+                                    },
+                                )
+                            }
+                            if (airportIds.size > airportRows.size) {
+                                item("airports-more") {
+                                    FavoritesEmpty(
+                                        stringResource(
+                                            Res.string.fv_more_airports,
+                                            airportIds.size - airportRows.size,
+                                            FavoritesPage,
+                                        ),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // 右上角铃铛：哪些收藏要通过邮件收新评论提醒（默认全开）；上弹面板，开关直接落盘并重新同步服务端。
+    if (showMailSheet) {
+        ModalBottomSheet(onDismissRequest = { showMailSheet = false }) {
+            var prefsTick by remember { mutableIntStateOf(0) }
+            val appList = savedApps.savedPackages()
+            val airportList = savedAirports.savedIds()
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = stringResource(Res.string.fv_mail_settings_title),
+                    style = FlText.title3,
+                    color = scheme.onSurface,
+                )
+                Text(
+                    text = stringResource(Res.string.fv_mail_settings_empty),
+                    style = FlText.caption2,
+                    color = scheme.onSurfaceVariant,
+                )
+                if (appList.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = stringResource(Res.string.fv_mail_apps_section),
+                        style = FlText.caption1.copy(fontWeight = FontWeight.SemiBold),
+                        color = scheme.onSurfaceVariant,
+                    )
+                    appList.forEach { pkg ->
+                        val key = "$MAIL_PREF_APP_PREFIX$pkg"
+                        val checked = remember(prefsTick, key) { mailPrefs.isEnabled(key) }
+                        MailToggleRow(
+                            label = lookupApp(pkg)?.name?.takeIf { it.isNotBlank() } ?: pkg,
+                            checked = checked,
+                            onCheckedChange = { enabled ->
+                                mailPrefs.setEnabled(key, enabled)
+                                prefsTick++
+                                onSavedAppsChanged()
+                            },
+                        )
+                    }
+                }
+                if (airportList.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = stringResource(Res.string.fv_mail_airports_section),
+                        style = FlText.caption1.copy(fontWeight = FontWeight.SemiBold),
+                        color = scheme.onSurfaceVariant,
+                    )
+                    airportList.forEach { id ->
+                        val key = "$MAIL_PREF_AIRPORT_PREFIX$id"
+                        val checked = remember(prefsTick, key) { mailPrefs.isEnabled(key) }
+                        MailToggleRow(
+                            label = lookupAirportName(id)?.takeIf { it.isNotBlank() } ?: "#$id",
+                            checked = checked,
+                            onCheckedChange = { enabled ->
+                                mailPrefs.setEnabled(key, enabled)
+                                prefsTick++
+                                onSavedAirportsChanged()
+                            },
+                        )
                     }
                 }
             }
@@ -868,5 +1085,92 @@ private fun FavoritePostCard(post: CommunityPost, updated: Boolean, onOpen: () -
                 tint = scheme.primary,
             )
         }
+    }
+}
+
+/** 收藏里的一条机场：名称 + 编号 + 评论数 + 取消收藏。 */
+@Composable
+private fun FavoriteAirportCard(
+    row: FavoriteAirportRow,
+    updated: Boolean,
+    onOpen: () -> Unit,
+    onToggleSave: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(FlSurfaceLevel.Page.raised.colorOf(scheme))
+            .clickable(onClick = onOpen)
+            .padding(start = 12.dp, top = 10.dp, end = 8.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = row.name,
+                    style = FlText.footnote.copy(fontWeight = FontWeight.SemiBold),
+                    color = scheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (updated) {
+                    Spacer(Modifier.width(6.dp))
+                    UnreadDot(size = 6.dp)
+                }
+            }
+            Text(
+                text = "#${row.airportId}",
+                style = FlText.caption2,
+                color = scheme.outline,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            row.comments?.let { count ->
+                Text(
+                    text = stringResource(Res.string.app_comments_heading, count),
+                    style = FlText.caption2,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .size(28.dp)
+                .clip(RoundedCornerShape(percent = 50))
+                .clickable(onClick = onToggleSave),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Star,
+                contentDescription = stringResource(Res.string.fv_unsave_a11y),
+                modifier = Modifier.size(16.dp),
+                tint = scheme.primary,
+            )
+        }
+    }
+}
+
+/** 通知设置面板里的一行：收藏项名字 + 邮件开关。 */
+@Composable
+private fun MailToggleRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = FlText.footnote,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(Modifier.width(8.dp))
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }

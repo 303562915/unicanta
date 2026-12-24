@@ -23,7 +23,11 @@ class FavoriteAppsApi(
     private val baseUrl: String = EDGE_API_BASE_URL,
     private val identityToken: suspend () -> String = { "" },
 ) {
-    suspend fun sync(apps: List<Pair<String, String>>): Boolean {
+    suspend fun sync(
+        apps: List<Pair<String, String>>,
+        /** 每个包是否开启邮件通知（收藏页右上角通知设置里改）；默认开。 */
+        emailEnabled: (String) -> Boolean = { true },
+    ): Boolean {
         val proof = runCatching { identityToken() }.getOrDefault("").trim()
         if (proof.isBlank()) return false
         val body = buildJsonObject {
@@ -32,6 +36,7 @@ class FavoriteAppsApi(
                     add(buildJsonObject {
                         put("package", pkg)
                         put("name", name)
+                        put("emailNotify", emailEnabled(pkg))
                     })
                 }
             }

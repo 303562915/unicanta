@@ -14,7 +14,7 @@ function json(body, status = 200) {
   });
 }
 
-/** 把客户端交来的收藏列表归一成 package → name；空白包名、重复的去掉，最多 200 条。 */
+/** 把客户端交来的收藏列表归一成 package → { name, emailNotify }；空白包名、重复的去掉，最多 200 条。 */
 function parseApps(payload) {
   const raw = Array.isArray(payload?.apps) ? payload.apps : [];
   const apps = new Map();
@@ -22,7 +22,8 @@ function parseApps(payload) {
     const pkg = String(item?.package ?? "").trim().slice(0, 200);
     if (pkg.length < 3) continue;
     const name = String(item?.name ?? "").trim().slice(0, 120);
-    if (!apps.has(pkg)) apps.set(pkg, name);
+    const emailNotify = item?.emailNotify === false ? 0 : 1;
+    if (!apps.has(pkg)) apps.set(pkg, { name, emailNotify });
     if (apps.size >= MAX_APPS) break;
   }
   return apps;
@@ -70,12 +71,13 @@ export async function favoriteApps(request, env = {}) {
   if (request.method === "GET") {
     try {
       const rows = await env.DB.prepare(
-        "SELECT package, name FROM favorite_apps WHERE user_id = ? ORDER BY created_at DESC, package ASC",
+        "SELECT package, name, email_notify FROM favorite_apps WHERE user_id = ? ORDER BY created_at DESC, package ASC",
       ).bind(userId).all();
       return json({
         apps: (rows?.results || []).map((row) => ({
           package: String(row.package || ""),
           name: String(row.name || ""),
+          emailNotify: Number(row.email_notify ?? 1) !== 0,
         })),
       });
     } catch (error) {
@@ -106,13 +108,14 @@ export async function favoriteApps(request, env = {}) {
       await env.DB.prepare("DELETE FROM favorite_apps WHERE user_id = ? AND package = ?")
         .bind(userId, pkg).run();
     }
-    for (const [pkg, name] of apps) {
+    for (const [pkg, app] of apps) {
       const baseline = counts.get(pkg) ?? 0;
       await env.DB.prepare(
-        `INSERT INTO favorite_apps (user_id, package, name, created_at, updated_at, notified_comments)
-         VALUES (?,?,?,?,?,?)
-         ON CONFLICT(user_id, package) DO UPDATE SET name=excluded.name, updated_at=excluded.updated_at`,
-      ).bind(userId, pkg, name, now, now, baseline).run();
+        `INSERT INTO favorite_apps (user_id, package, name, email_notify, created_at, updated_at, notified_comments)
+         VALUES (?,?,?,?,?,?,?)
+         ON CONFLICT(user_id, package) DO UPDATE SET name=excluded.name, email_notify=excluded.email_notify,
+           updated_at=excluded.updated_at`,
+      ).bind(userId, pkg, app.name, app.emailNotify, now, now, baseline).run();
     }
   } catch (error) {
     return json({ error: "favorite_apps_write_failed", message: String(error?.message || error).slice(0, 160) }, 503);
@@ -147,7 +150,7 @@ export async function notifyFavoriteAppComment(env, info, options = {}) {
     `SELECT f.user_id, f.name, e.email
        FROM favorite_apps f
        JOIN user_emails e ON e.user_id = f.user_id
-      WHERE f.package = ? AND e.email <> '' AND f.user_id <> ?`,
+      WHERE f.package = ? AND e.email <> '' AND f.user_id <> ? AND f.email_notify = 1`,
   ).bind(packageName, excludeUserId).all();
   const targets = rows?.results || [];
   if (!targets.length) return { ok: true, checked: 0, sent: 0, failed: 0 };
@@ -244,7 +247,7 @@ export async function notifyFavoriteAppComments(env = {}, options = {}) {
     `SELECT f.user_id, f.package, f.name, f.notified_comments, e.email
        FROM favorite_apps f
        JOIN user_emails e ON e.user_id = f.user_id
-      WHERE e.email <> ''`,
+      WHERE e.email <> '' AND f.email_notify = 1`,
   ).all();
 
   const byUser = new Map();

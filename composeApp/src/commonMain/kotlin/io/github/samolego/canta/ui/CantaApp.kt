@@ -122,8 +122,12 @@ import io.github.samolego.canta.data.community.SponsorStore
 import io.github.samolego.canta.data.community.TitleStore
 import io.github.samolego.canta.data.community.InboxSummary
 import io.github.samolego.canta.data.community.FAVORITE_APP_MINE_CHECK_INTERVAL_MS
+import io.github.samolego.canta.data.community.FavoriteAirportsApi
 import io.github.samolego.canta.data.community.FavoriteAppsApi
+import io.github.samolego.canta.data.community.MAIL_PREF_AIRPORT_PREFIX
+import io.github.samolego.canta.data.community.MAIL_PREF_APP_PREFIX
 import io.github.samolego.canta.data.community.UserEmailStore
+import io.github.samolego.canta.data.community.refreshFavoriteAirportUpdates
 import io.github.samolego.canta.data.community.refreshFavoriteAppUpdates
 import io.github.samolego.canta.data.community.refreshFavoriteUpdates
 import io.github.samolego.canta.data.SavedChat
@@ -1678,6 +1682,8 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     // 跟着 countTick（启动、回前台、每三分钟一拍）跑，但自己限流：一趟要读方案/帖子整表快照
     // 和分享集榜，比只看未读数贵；红点不是聊天消息，晚几分钟不算错。
     // 基线落盘在 FavoriteUpdateStore，检查失败不动已有红点，第一次看到只建基线不误报。
+    // 机场跨页快照要在这里之前：收藏同步要从列表里取机场名。
+    val airportTabState = remember { AirportTabState() }
     val favoriteRevision by deps.favoriteUpdates.revision.collectAsStateWithLifecycle()
     val favoritesUpdated = remember(favoriteRevision) { deps.favoriteUpdates.hasUpdates() }
     // 账号邮箱（个人资料里绑定）与收藏应用同步：服务端靠这两样发新评论邮件。
@@ -1687,17 +1693,41 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     val favoriteAppsApi = remember {
         FavoriteAppsApi(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) })
     }
+    val favoriteAirportsApi = remember {
+        FavoriteAirportsApi(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) })
+    }
     val favoriteAppsSyncLock = remember { Mutex() }
+    val favoriteAirportsSyncLock = remember { Mutex() }
     val syncSavedApps: () -> Unit = {
         val apps = deps.savedApps.savedPackages()
         val names = appListViewModel.apps.associate { it.packageName to it.name }
+        val prefs = deps.favoriteMailPrefs
         coroutineScope.launch {
             favoriteAppsSyncLock.withLock {
-                favoriteAppsApi.sync(apps.map { pkg -> pkg to names[pkg].orEmpty() })
+                favoriteAppsApi.sync(
+                    apps = apps.map { pkg -> pkg to names[pkg].orEmpty() },
+                    emailEnabled = { pkg -> prefs.isEnabled("$MAIL_PREF_APP_PREFIX$pkg") },
+                )
             }
         }
     }
-    LaunchedEffect(Unit) { syncSavedApps() }
+    val syncSavedAirports: () -> Unit = {
+        val ids = deps.savedAirports.savedIds()
+        val names = airportTabState.airports.associate { it.id to it.name }
+        val prefs = deps.favoriteMailPrefs
+        coroutineScope.launch {
+            favoriteAirportsSyncLock.withLock {
+                favoriteAirportsApi.sync(
+                    airports = ids.map { id -> id to names[id].orEmpty() },
+                    emailEnabled = { id -> prefs.isEnabled("$MAIL_PREF_AIRPORT_PREFIX$id") },
+                )
+            }
+        }
+    }
+    LaunchedEffect(Unit) {
+        syncSavedApps()
+        syncSavedAirports()
+    }
     var favoriteCheckedAt by remember { mutableStateOf(0L) }
     var favoriteAppsCheckedAt by remember { mutableStateOf(0L) }
     val refreshFavoriteAppsForMine: suspend () -> Unit = {
@@ -1706,11 +1736,18 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
             val identity = DeviceIdentity.current(deps.settings)
             if (identity.known) {
                 favoriteAppsCheckedAt = now
+                val viewer = identity.owner.ifEmpty { identity.token }
                 refreshFavoriteAppUpdates(
                     savedApps = deps.savedApps,
                     updates = deps.favoriteUpdates,
                     plans = communityRepository,
-                    viewer = identity.owner.ifEmpty { identity.token },
+                    viewer = viewer,
+                )
+                refreshFavoriteAirportUpdates(
+                    savedAirports = deps.savedAirports,
+                    updates = deps.favoriteUpdates,
+                    plans = communityRepository,
+                    viewer = viewer,
                 )
             }
         }
@@ -1736,6 +1773,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
             postReads = deps.postReads,
             savedSharedPlans = deps.savedSharedPlans,
             savedApps = deps.savedApps,
+            savedAirports = deps.savedAirports,
             updates = deps.favoriteUpdates,
             plans = communityRepository,
             posts = postStore,
@@ -1743,6 +1781,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
             viewer = identity.owner.ifEmpty { identity.token },
         )
         syncSavedApps()
+        syncSavedAirports()
     }
 
     // A share code pasted into the clipboard before the app was opened: read it once, then open
@@ -1790,7 +1829,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
 
     // 机场那一块的跨页快照：机场独立页（推荐 / 投票 / 众筹）与机场详情页共用这一个实例。
     // 详情页里投的票、取到的订阅要写回列表那一份，返回时才不是旧票数（见 AirportTabState）。
-    val airportTabState = remember { AirportTabState() }
+    // 声明放在收藏同步之前：同步机场收藏时要从这份列表里取机场名。
 
     // 底栏玻璃要采样的那一层：页面录进来，胶囊再把这层模一遍垫在下面。没有它，玻璃就只剩
     // 半透明底色——一层"淡淡的灰"，看不出玻璃。
@@ -2536,6 +2575,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                         if (owner.isNotEmpty()) navController.navigate(Screen.Uploader.routeFor(owner))
                     },
                     setupGate = setupGate,
+                    savedAirports = deps.savedAirports,
+                    favoriteUpdates = deps.favoriteUpdates,
+                    onSavedAirportsChanged = syncSavedAirports,
                 )
             }
             backPreviewComposable(route = Screen.AirportComment.route) { entry ->
@@ -2580,6 +2622,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     },
                     setupGate = setupGate,
                     focusCommentId = commentId,
+                    savedAirports = deps.savedAirports,
+                    favoriteUpdates = deps.favoriteUpdates,
+                    onSavedAirportsChanged = syncSavedAirports,
                 )
             }
             backPreviewComposable(route = Screen.Airports.route) {
@@ -3558,6 +3603,8 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     savedSharedPlans = deps.savedSharedPlans,
                     favoriteUpdates = deps.favoriteUpdates,
                     savedApps = deps.savedApps,
+                    savedAirports = deps.savedAirports,
+                    mailPrefs = deps.favoriteMailPrefs,
                     loadAppCommentCount = { pkg ->
                         val identity = DeviceIdentity.current(deps.settings)
                         communityRepository.appCommentCount(
@@ -3566,11 +3613,24 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                             fresh = true,
                         )
                     },
+                    loadAirportCommentCount = { id ->
+                        val identity = DeviceIdentity.current(deps.settings)
+                        communityRepository.airportCommentCount(
+                            id,
+                            identity.owner.ifEmpty { identity.token },
+                            fresh = true,
+                        )
+                    },
                     lookupApp = { pkg ->
                         appListViewModel.apps.firstOrNull { it.packageName == pkg }
                     },
+                    lookupAirportName = { id ->
+                        airportTabState.airports.firstOrNull { it.id == id }?.name
+                    },
                     onOpenApp = { pkg -> navController.navigate(Screen.AppDetail.routeForApp(pkg)) },
                     onSavedAppsChanged = syncSavedApps,
+                    onOpenAirport = { id -> navController.navigate(Screen.AirportDetail.routeFor(id)) },
+                    onSavedAirportsChanged = syncSavedAirports,
                     loadSharedPlans = { ids ->
                         val identity = DeviceIdentity.current(deps.settings)
                         sharedPlanStore.list(identity.owner.ifEmpty { identity.token })?.filter { it.id in ids }
