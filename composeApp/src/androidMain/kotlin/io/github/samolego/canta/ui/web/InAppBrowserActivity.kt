@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -32,6 +33,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -57,7 +59,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.History
@@ -82,6 +83,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -92,25 +94,33 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.samolego.canta.data.community.BrowserVaultCloud
 import io.github.samolego.canta.ui.fl.FlProgressBar
 import io.github.samolego.canta.ui.theme.CantaTheme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -206,7 +216,7 @@ class InAppBrowserActivity : ComponentActivity() {
     }
 }
 
-private enum class BrowserPanel { NONE, BOOKMARKS, HISTORY, CREDENTIALS }
+private enum class BrowserPanel { NONE, BOOKMARKS, HISTORY, CREDENTIALS, TABS }
 
 /** 应用内浏览器主文档加载失败的记录（用于区分本机无网 / 需 VPN / 站点自身问题）。 */
 private data class BrowserLoadFailure(
@@ -223,16 +233,57 @@ internal data class BrowserLink(
     val url: String,
 )
 
+/** 一个浏览器标签页（单 WebView 切换 URL，列表持久化到本机）。 */
+internal data class BrowserTab(
+    val id: Long,
+    val url: String,
+    val title: String = "",
+)
+
 /** 书签与历史：本地 SharedPreferences 里的 JSON 数组，不上传服务器。 */
 internal object BrowserStore {
     private const val PREFS = "in_app_browser"
     private const val KEY_BOOKMARKS = "bookmarks"
     private const val KEY_HISTORY = "history"
+    private const val KEY_TABS = "tabs"
+    private const val KEY_ACTIVE_TAB = "active_tab_id"
 
     fun bookmarks(context: Context): List<BrowserLink> = read(context, KEY_BOOKMARKS)
     fun history(context: Context): List<BrowserLink> = read(context, KEY_HISTORY)
     fun saveBookmarks(context: Context, links: List<BrowserLink>) = write(context, KEY_BOOKMARKS, links)
     fun saveHistory(context: Context, links: List<BrowserLink>) = write(context, KEY_HISTORY, links)
+
+    fun tabs(context: Context): List<BrowserTab> {
+        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_TABS, null)
+            ?: return emptyList()
+        return runCatching {
+            val array = JSONArray(raw)
+            buildList {
+                for (index in 0 until array.length()) {
+                    val item = array.optJSONObject(index) ?: continue
+                    val id = item.optLong("id")
+                    val url = item.optString("url")
+                    if (id == 0L || !isWebUrl(url)) continue
+                    add(BrowserTab(id, url, item.optString("title")))
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    fun activeTabId(context: Context): Long =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(KEY_ACTIVE_TAB, 0L)
+
+    fun saveTabs(context: Context, tabs: List<BrowserTab>, activeId: Long) {
+        val array = JSONArray()
+        tabs.forEach { tab ->
+            array.put(JSONObject().put("id", tab.id).put("url", tab.url).put("title", tab.title))
+        }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_TABS, array.toString())
+            .putLong(KEY_ACTIVE_TAB, activeId)
+            .apply()
+    }
 
     private fun read(context: Context, key: String): List<BrowserLink> {
         val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(key, null)
@@ -271,6 +322,19 @@ internal fun resolveBrowserInput(raw: String): String? {
     return if (looksLikeHost) "https://$text" else SEARCH_URL + Uri.encode(text)
 }
 
+/** 恢复上次的标签页；本次要打开的机场站点没有旧标签时新开一个，有就切过去。 */
+private fun initialBrowserTabs(context: Context, startUrl: String): Pair<List<BrowserTab>, Long> {
+    val saved = BrowserStore.tabs(context)
+    if (saved.isEmpty()) {
+        val fresh = BrowserTab(id = 1L, url = startUrl)
+        return listOf(fresh) to fresh.id
+    }
+    val existing = saved.firstOrNull { it.url == startUrl }
+    if (existing != null) return saved to existing.id
+    val fresh = BrowserTab(id = (saved.maxOfOrNull { it.id } ?: 0L) + 1L, url = startUrl)
+    return (saved + fresh) to fresh.id
+}
+
 @SuppressLint("SetJavaScriptEnabled")
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -282,11 +346,17 @@ private fun InAppBrowserScreen(
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
+    val initialTabs = remember { initialBrowserTabs(context, startUrl) }
+    val initialActiveTab = remember {
+        initialTabs.first.firstOrNull { it.id == initialTabs.second } ?: initialTabs.first.first()
+    }
+    var tabs by remember { mutableStateOf(initialTabs.first) }
+    var activeTabId by remember { mutableStateOf(initialTabs.second) }
     var webView by remember { mutableStateOf<WebView?>(null) }
-    var address by remember { mutableStateOf(startUrl) }
+    var address by remember { mutableStateOf(initialActiveTab.url) }
     var addressFocused by remember { mutableStateOf(false) }
-    var currentUrl by remember { mutableStateOf(startUrl) }
-    var pageTitle by remember { mutableStateOf("") }
+    var currentUrl by remember { mutableStateOf(initialActiveTab.url) }
+    var pageTitle by remember { mutableStateOf(initialActiveTab.title) }
     var progress by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(true) }
     var panel by remember { mutableStateOf(BrowserPanel.NONE) }
@@ -360,6 +430,81 @@ private fun InAppBrowserScreen(
         loading = true
         progress = 0
         webView?.reload()
+    }
+
+    fun persistTabs(newTabs: List<BrowserTab>, newActiveId: Long) {
+        tabs = newTabs
+        activeTabId = newActiveId
+        BrowserStore.saveTabs(context, newTabs, newActiveId)
+    }
+
+    fun switchTab(id: Long) {
+        val target = tabs.firstOrNull { it.id == id } ?: return
+        if (target.id == activeTabId) {
+            panel = BrowserPanel.NONE
+            return
+        }
+        persistTabs(tabs, target.id)
+        panel = BrowserPanel.NONE
+        loadFailure = null
+        loading = true
+        progress = 0
+        currentUrl = target.url
+        pageTitle = target.title
+        address = target.url
+        webView?.loadUrl(target.url)
+        webView?.clearHistory()
+    }
+
+    fun openNewTab() {
+        val fresh = BrowserTab((tabs.maxOfOrNull { it.id } ?: 0L) + 1L, startUrl)
+        persistTabs(tabs + fresh, fresh.id)
+        panel = BrowserPanel.NONE
+        loadFailure = null
+        loading = true
+        progress = 0
+        currentUrl = startUrl
+        pageTitle = ""
+        address = startUrl
+        webView?.loadUrl(startUrl)
+        webView?.clearHistory()
+    }
+
+    fun closeTab(id: Long) {
+        val index = tabs.indexOfFirst { it.id == id }
+        if (index < 0) return
+        val remaining = tabs.filterNot { it.id == id }
+        if (remaining.isEmpty()) {
+            val fresh = BrowserTab((tabs.maxOfOrNull { it.id } ?: 0L) + 1L, startUrl)
+            persistTabs(listOf(fresh), fresh.id)
+            if (id == activeTabId) {
+                panel = BrowserPanel.NONE
+                loadFailure = null
+                loading = true
+                progress = 0
+                currentUrl = startUrl
+                pageTitle = ""
+                address = startUrl
+                webView?.loadUrl(startUrl)
+                webView?.clearHistory()
+            }
+            return
+        }
+        if (id == activeTabId) {
+            val next = remaining[index.coerceAtMost(remaining.lastIndex)]
+            persistTabs(remaining, next.id)
+            panel = BrowserPanel.NONE
+            loadFailure = null
+            loading = true
+            progress = 0
+            currentUrl = next.url
+            pageTitle = next.title
+            address = next.url
+            webView?.loadUrl(next.url)
+            webView?.clearHistory()
+        } else {
+            persistTabs(remaining, activeTabId)
+        }
     }
 
     /** 把当前整份账号密码加密后写进云端（失败不抛，只给可选提示）。 */
@@ -542,10 +687,13 @@ private fun InAppBrowserScreen(
                         addJavascriptInterface(
                             object {
                                 @JavascriptInterface
-                                fun onLoginSubmit(username: String?, password: String?) {
+                                fun onLoginSubmit(username: String?, password: String?, hostname: String?) {
                                     if (password.isNullOrEmpty()) return
                                     Handler(Looper.getMainLooper()).post {
-                                        val host = hostOf(browserView.url) ?: return@post
+                                        val host = hostname?.trim()?.lowercase()?.removePrefix("www.")
+                                            ?.takeIf { it.isNotBlank() }
+                                            ?: hostOf(browserView.url)
+                                            ?: return@post
                                         val candidate = BrowserCredential(
                                             host = host,
                                             username = username.orEmpty().trim(),
@@ -574,6 +722,11 @@ private fun InAppBrowserScreen(
                                 if (url != null && isWebUrl(url)) {
                                     currentUrl = url
                                     if (!addressFocused) address = url
+                                    val updated = tabs.map { tab ->
+                                        if (tab.id == activeTabId) tab.copy(url = url) else tab
+                                    }
+                                    tabs = updated
+                                    BrowserStore.saveTabs(ctx, updated, activeTabId)
                                 }
                                 loading = true
                                 syncHistoryState()
@@ -591,6 +744,11 @@ private fun InAppBrowserScreen(
                                 if (!addressFocused) address = finalUrl
                                 val title = finished.title.orEmpty().ifBlank { finalUrl }
                                 pageTitle = title
+                                val updatedTabs = tabs.map { tab ->
+                                    if (tab.id == activeTabId) tab.copy(url = finalUrl, title = title) else tab
+                                }
+                                tabs = updatedTabs
+                                BrowserStore.saveTabs(ctx, updatedTabs, activeTabId)
                                 history = (listOf(BrowserLink(title, finalUrl)) +
                                     history.filterNot { it.url == finalUrl }).take(HISTORY_LIMIT)
                                 BrowserStore.saveHistory(ctx, history)
@@ -619,6 +777,8 @@ private fun InAppBrowserScreen(
                             ) {
                                 // SPA 的 pushState / replaceState / history.back() 只走这里，不触发整页回调。
                                 syncHistoryState()
+                                // 从历史/缓存恢复的页面可能没有重新走 onPageFinished，补一次登录表单钩子（脚本自身幂等）。
+                                view?.evaluateJavascript(LOGIN_HOOK_JS, null)
                             }
 
                             override fun onReceivedError(
@@ -665,7 +825,7 @@ private fun InAppBrowserScreen(
                         webView = this
                         onWebViewCreated(this)
                         if (restoredState == null || restoreState(restoredState) == null) {
-                            loadUrl(startUrl)
+                            loadUrl(initialActiveTab.url)
                         }
                         syncHistoryState()
                     }
@@ -724,6 +884,15 @@ private fun InAppBrowserScreen(
                     onClose = { panel = BrowserPanel.NONE },
                 )
 
+                BrowserPanel.TABS -> BrowserTabsPanel(
+                    tabs = tabs,
+                    activeId = activeTabId,
+                    onSelect = { id -> switchTab(id) },
+                    onCloseTab = { id -> closeTab(id) },
+                    onNewTab = { openNewTab() },
+                    onClosePanel = { panel = BrowserPanel.NONE },
+                )
+
                 BrowserPanel.NONE -> Unit
             }
 
@@ -739,7 +908,7 @@ private fun InAppBrowserScreen(
             }
         }
 
-        // 底部工具条：照 Via 的五键布局（后退 / 前进 / 主页 / 书签 / 菜单）。
+        // 底部工具条：照 Via 的五键布局（后退 / 前进 / 主页 / 标签页数量 / 菜单）。
         Surface(
             modifier = Modifier.fillMaxWidth(),
             color = MaterialTheme.colorScheme.surface,
@@ -783,15 +952,25 @@ private fun InAppBrowserScreen(
                         modifier = Modifier.size(24.dp),
                     )
                 }
-                IconButton(onClick = {
-                    panel = BrowserPanel.BOOKMARKS
-                }) {
-                    Icon(
-                        imageVector = Icons.Filled.Bookmark,
-                        contentDescription = "书签",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(24.dp),
-                    )
+                IconButton(onClick = { panel = BrowserPanel.TABS }) {
+                    Box(
+                        modifier = Modifier
+                            .size(24.dp)
+                            .border(
+                                width = 1.6.dp,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                shape = RoundedCornerShape(5.dp),
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = tabs.size.coerceAtMost(99).toString(),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                        )
+                    }
                 }
                 IconButton(onClick = { sheetOpen = true }) {
                     Icon(
@@ -844,6 +1023,10 @@ private fun InAppBrowserScreen(
     pendingLogin?.let { candidate ->
         AlertDialog(
             onDismissRequest = { pendingLogin = null },
+            properties = DialogProperties(
+                dismissOnBackPress = false,
+                dismissOnClickOutside = false,
+            ),
             title = { Text("保存登录信息？") },
             text = {
                 Text(
@@ -1010,6 +1193,155 @@ private fun BrowserLinkPanel(
 }
 
 @Composable
+private fun BrowserTabsPanel(
+    tabs: List<BrowserTab>,
+    activeId: Long,
+    onSelect: (Long) -> Unit,
+    onCloseTab: (Long) -> Unit,
+    onNewTab: () -> Unit,
+    onClosePanel: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onClosePanel) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+            }
+            Text(
+                text = "标签页",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onNewTab) { Text("新建标签页") }
+        }
+        LazyColumn(modifier = Modifier.fillMaxSize()) {
+            items(tabs, key = { it.id }) { tab ->
+                val active = tab.id == activeId
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onSelect(tab.id) }
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = tab.title.ifBlank { tab.url.ifBlank { "新标签页" } },
+                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (active) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = tab.url,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    if (active) {
+                        Text(
+                            text = "当前",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Spacer(Modifier.width(4.dp))
+                    }
+                    IconButton(onClick = { onCloseTab(tab.id) }) {
+                        Icon(Icons.Filled.Close, contentDescription = "关闭标签页")
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** 账号密码列表里每一项前面的站点图标（favicon），取不到时退回首字母。 */
+@Composable
+private fun SiteLogo(host: String, modifier: Modifier = Modifier) {
+    var icon by remember(host) { mutableStateOf<ImageBitmap?>(FaviconCache.get(host)) }
+    LaunchedEffect(host) {
+        if (icon == null) {
+            icon = withContext(Dispatchers.IO) { loadSiteIcon(host) }
+        }
+    }
+    val shape = RoundedCornerShape(8.dp)
+    val bitmap = icon
+    if (bitmap != null) {
+        Image(
+            bitmap = bitmap,
+            contentDescription = null,
+            modifier = modifier.clip(shape),
+            contentScale = ContentScale.Crop,
+        )
+    } else {
+        Box(
+            modifier = modifier
+                .clip(shape)
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = host.take(1).uppercase().ifBlank { "?" },
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+                fontSize = 16.sp,
+            )
+        }
+    }
+}
+
+private object FaviconCache {
+    private val cache = java.util.concurrent.ConcurrentHashMap<String, ImageBitmap>()
+    fun get(host: String): ImageBitmap? = cache[host]
+    fun put(host: String, icon: ImageBitmap) {
+        cache[host] = icon
+    }
+}
+
+private fun loadSiteIcon(host: String): ImageBitmap? {
+    FaviconCache.get(host)?.let { return it }
+    val candidates = listOf(
+        "https://$host/favicon.ico",
+        "https://www.$host/favicon.ico",
+        "https://icons.duckduckgo.com/ip3/$host.ico",
+        "https://www.google.com/s2/favicons?sz=64&domain=$host",
+    )
+    for (url in candidates) {
+        val bitmap = runCatching {
+            val connection = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+            connection.connectTimeout = 3500
+            connection.readTimeout = 3500
+            connection.instanceFollowRedirects = true
+            connection.setRequestProperty("User-Agent", "Mozilla/5.0")
+            try {
+                if (connection.responseCode !in 200..299) return@runCatching null
+                connection.inputStream.use { BitmapFactory.decodeStream(it) }
+            } finally {
+                connection.disconnect()
+            }
+        }.getOrNull() ?: continue
+        val icon = bitmap.asImageBitmap()
+        FaviconCache.put(host, icon)
+        return icon
+    }
+    return null
+}
+
+@Composable
 private fun BrowserCredentialsPanel(
     credentials: List<BrowserCredential>,
     busy: Boolean,
@@ -1020,7 +1352,6 @@ private fun BrowserCredentialsPanel(
     onRestore: () -> Unit,
     onClose: () -> Unit,
 ) {
-    var revealed by remember { mutableStateOf(setOf<String>()) }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -1065,40 +1396,54 @@ private fun BrowserCredentialsPanel(
         } else {
             LazyColumn(modifier = Modifier.fillMaxSize()) {
                 items(credentials, key = { it.host }) { credential ->
-                    val shown = credential.host in revealed
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalAlignment = Alignment.Top,
                     ) {
+                        SiteLogo(host = credential.host, modifier = Modifier.size(40.dp))
+                        Spacer(Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = credential.host,
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                IconButton(
+                                    onClick = { onDelete(credential) },
+                                    modifier = Modifier.size(32.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Delete,
+                                        contentDescription = "删除",
+                                        tint = MaterialTheme.colorScheme.error.copy(alpha = 0.8f),
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+                            }
                             Text(
-                                text = credential.host,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = credential.username.ifBlank { "（无账号）" },
+                                text = "账号：${credential.username.ifBlank { "（无账号）" }}",
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Text(
-                                text = if (shown) credential.password else "••••••••",
+                                text = "密码：${credential.password}",
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.clickable {
-                                    revealed = if (shown) revealed - credential.host else revealed + credential.host
-                                },
                             )
-                        }
-                        TextButton(onClick = { onCopy(credential) }) { Text("复制") }
-                        IconButton(onClick = { onDelete(credential) }) {
-                            Icon(Icons.Filled.Delete, contentDescription = "删除")
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End,
+                            ) {
+                                TextButton(onClick = { onCopy(credential) }) { Text("复制") }
+                            }
                         }
                     }
                 }
@@ -1183,7 +1528,7 @@ private const val LOGIN_HOOK_JS = """
       }
       if (hinted) username = hinted;
       if (window.UniCantaCredentials && window.UniCantaCredentials.onLoginSubmit) {
-        window.UniCantaCredentials.onLoginSubmit(username, pwd.value);
+        window.UniCantaCredentials.onLoginSubmit(username, pwd.value, window.location.hostname);
       }
     } catch (e) {}
   }
@@ -1202,7 +1547,7 @@ private const val LOGIN_HOOK_JS = """
   document.addEventListener('click', function (e) {
     var target = e.target;
     if (!target || !target.closest) return;
-    var button = target.closest('button, input[type=submit], input[type=button], a');
+    var button = target.closest('button, input[type=submit], input[type=button], a, [role=button]');
     if (!button) return;
     var form = button.form || (button.closest ? button.closest('form') : null);
     var scope = form || scopeFor(button);
@@ -1210,7 +1555,14 @@ private const val LOGIN_HOOK_JS = """
     var label = (button.innerText || button.value || button.getAttribute('aria-label') || '').toLowerCase();
     var type = (button.type || '').toLowerCase();
     var submit = type === 'submit' || (button.tagName === 'BUTTON' && type !== 'button');
-    if (submit || /登录|登陆|登入|login|log in|sign in|signin/.test(label)) notify(scope);
+    if (submit || /登\s*录|登\s*陆|登\s*入|login|log\s*in|sign\s*in|signin/.test(label)) notify(scope);
+  }, true);
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter') return;
+    var el = document.activeElement;
+    if (!el || (el.type || '').toLowerCase() !== 'password') return;
+    var scope = scopeFor(el);
+    if (scope && scope.querySelector && scope.querySelector('input[type=password]')) notify(scope);
   }, true);
 })();
 """
