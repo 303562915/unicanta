@@ -1394,7 +1394,7 @@ private fun probeChipLabel(
     probing -> "测速中"
     result == null -> "测速"
     result.reason == SiteProbeReason.UNSUPPORTED -> "测速不可用"
-    result.reachable -> "${result.latencyMs}ms"
+    result.reachable -> "HTTP ${result.httpStatus} · ${result.latencyMs}ms"
     result.reason == SiteProbeReason.HTTP_ERROR -> "HTTP ${result.httpStatus}"
     result.reason == SiteProbeReason.INVALID_URL -> "无网址"
     !vpnKnown -> "不通"

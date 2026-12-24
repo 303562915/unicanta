@@ -17,6 +17,8 @@ internal data class BrowserCredential(
     val host: String,
     val username: String,
     val password: String,
+    /** WebView 从站点收到的 favicon（48×48 PNG 的 base64），与密码一起本地/云端加密保存。 */
+    val faviconBase64: String = "",
 )
 
 /**
@@ -41,6 +43,7 @@ internal object CredentialStore {
                 host = normalized,
                 username = json.optString("username"),
                 password = json.optString("password"),
+                faviconBase64 = json.optString("favicon"),
             )
         }.getOrNull()
     }
@@ -49,9 +52,15 @@ internal object CredentialStore {
         val normalized = normalizeHost(credential.host) ?: return false
         if (credential.password.isEmpty()) return false
         return runCatching {
+            val existingIcon = get(context, normalized)?.faviconBase64.orEmpty()
+            val saved = credential.copy(
+                host = normalized,
+                faviconBase64 = credential.faviconBase64.ifBlank { existingIcon },
+            )
             val json = JSONObject()
-                .put("username", credential.username)
-                .put("password", credential.password)
+                .put("username", saved.username)
+                .put("password", saved.password)
+                .put("favicon", saved.faviconBase64)
                 .toString()
             prefs(context).edit().putString(normalized, encrypt(json)).apply()
             true
@@ -86,7 +95,8 @@ internal object CredentialStore {
                 JSONObject()
                     .put("host", credential.host)
                     .put("username", credential.username)
-                    .put("password", credential.password),
+                    .put("password", credential.password)
+                    .put("favicon", credential.faviconBase64),
             )
         }
         return array.toString()
@@ -101,7 +111,14 @@ internal object CredentialStore {
                 val host = normalizeHost(item.optString("host")) ?: continue
                 val password = item.optString("password")
                 if (password.isEmpty()) continue
-                add(BrowserCredential(host, item.optString("username"), password))
+                add(
+                    BrowserCredential(
+                        host = host,
+                        username = item.optString("username"),
+                        password = password,
+                        faviconBase64 = item.optString("favicon"),
+                    ),
+                )
             }
         }
     }.getOrNull()
