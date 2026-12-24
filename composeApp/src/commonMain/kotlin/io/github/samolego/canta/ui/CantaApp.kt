@@ -126,6 +126,8 @@ import io.github.samolego.canta.data.history.RestoreMode
 import io.github.samolego.canta.data.imagebed.ImageBed
 import io.github.samolego.canta.data.recommend.newAppliedSince
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.auth_required
+import io.github.samolego.canta.generated.resources.auth_required_description
 import io.github.samolego.canta.generated.resources.bloat_list_refresh_checking
 import io.github.samolego.canta.generated.resources.bloat_list_refresh_updated
 import io.github.samolego.canta.generated.resources.bloat_list_refresh_up_to_date
@@ -2770,6 +2772,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 // 先空着，读到之后 `MineScreen` 里那个 effect 会自己再问一次。
                 var mineIdentity by remember { mutableStateOf(Identity("")) }
                 LaunchedEffect(Unit) { mineIdentity = DeviceIdentity.current(deps.settings) }
+                // 机场页和卸载确认一样：进去之前先过系统身份验证（指纹 / 锁屏凭据）。
+                val airportAuthTitle = stringResource(Res.string.auth_required)
+                val airportAuthSubtitle = stringResource(Res.string.auth_required_description)
                 MineScreen(
                     settingsViewModel = settingsViewModel,
                     onOpenSettings = { navController.navigate(Screen.Settings.route) },
@@ -2797,7 +2802,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                         navController.navigate(Screen.Recommendations.route) { launchSingleTop = true }
                     },
                     onOpenAirports = {
-                        navController.navigate(Screen.Airports.route) { launchSingleTop = true }
+                        platform.requireBiometric(title = airportAuthTitle, subtitle = airportAuthSubtitle) {
+                            navController.navigate(Screen.Airports.route) { launchSingleTop = true }
+                        }
                     },
                     cdk = cdkStore,
                     onOpenHyperOSCatalog = {

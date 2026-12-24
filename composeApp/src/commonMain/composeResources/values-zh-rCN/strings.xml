@@ -981,10 +981,10 @@
     <string name="page_mine">我的</string>
     <string name="mine_plans">我的方案</string>
     <string name="my_recommendations_title">我的应用推荐</string>
-    <string name="mine_favorites">收藏</string>
-    <string name="mine_store">商城</string>
+    <string name="mine_favorites">我的收藏</string>
+    <string name="mine_store">积分商城</string>
     <string name="mine_airport_pending">待添加</string>
-    <string name="mine_titles">称号</string>
+    <string name="mine_titles">我的称号</string>
     <string name="mine_settings">设置</string>
     <string name="mine_about">关于</string>
     <string name="mine_plan_count">%1$d 个</string>
@@ -1423,7 +1423,7 @@
     <string name="store_check_network_retry">检查一下网络再试</string>
     <string name="store_redeem_failed">没换成：%1$s</string>
     <string name="store_redeem_failed_short">没换成</string>
-    <string name="store_title">商城</string>
+    <string name="store_title">积分商城</string>
     <string name="store_section_shop">积分商城</string>
     <string name="store_loading_shelf">正在读取货架…</string>
     <string name="store_shelf_empty">还没有人挂东西。你手上多出来的码，可以放上来换积分。</string>
@@ -2705,7 +2705,7 @@
     <string name="gm_working">处理中…</string>
     <string name="gm_remove">移出</string>
     <string name="gm_kick_body">把「%1$s」移出这个群？移出之后他收不到群消息，历史也留在群里带不走。</string>
-    <string name="fv_title">收藏</string>
+    <string name="fv_title">我的收藏</string>
     <string name="fv_tab_plans">方案</string>
     <string name="fv_tab_plans_n">方案 %1$d</string>
     <string name="fv_tab_posts">帖子</string>
@@ -2831,7 +2831,7 @@
     <string name="pf_comments">评论</string>
     <string name="pf_comments_desc">我在别人的方案和应用下写过的</string>
     <string name="pf_change_avatar">换头像</string>
-    <string name="ts_title">称号</string>
+    <string name="ts_title">我的称号</string>
     <string name="ts_intro">称号挂在名字后面，点名字旁边那枚小标签就能看到它的来历。</string>
     <string name="ts_auto_note">除了「维护者」，其余都是按行为自动算的：赞助、上传方案、写评价。评价一小时最多 10 条；「评价家」还要求评价分散在至少 15 个不同页面，在同一个包下面刷 50 条是拿不到的。</string>
     <string name="ts_earned_n">已获得 %1$d / %2$d 枚</string>

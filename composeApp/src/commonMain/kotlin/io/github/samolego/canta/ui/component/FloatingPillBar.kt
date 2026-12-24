@@ -40,7 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.shadow.Shadow as DropShadow
 import androidx.compose.ui.util.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -65,6 +66,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -229,13 +231,37 @@ fun FloatingPillBar(
                 scaleY = scale
             }
 
+            // FlClash 的 dock 不用系统 elevation，而是两层很淡的模糊阴影叠出来：
+            // 一层大模糊往下落 8dp，一层贴边小模糊落 1dp；亮色 8% / 4%，暗色 ×3。
+            val shadowStrength = if (dark) 3f else 1f
+
             val barModifier = Modifier
                 .fillMaxWidth()
                 .height(BarHeight + insetInBar)
-                .shadow(
-                    elevation = if (floating) 10.dp else 0.dp,
-                    shape = shape,
-                    clip = false,
+                .then(
+                    if (floating) {
+                        Modifier
+                            .dropShadow(
+                                shape = shape,
+                                shadow = DropShadow(
+                                    radius = 24.dp,
+                                    color = colors.shadow,
+                                    offset = DpOffset(0.dp, 8.dp),
+                                    alpha = 0.08f * shadowStrength,
+                                ),
+                            )
+                            .dropShadow(
+                                shape = shape,
+                                shadow = DropShadow(
+                                    radius = 3.dp,
+                                    color = colors.shadow,
+                                    offset = DpOffset(0.dp, 1.dp),
+                                    alpha = 0.04f * shadowStrength,
+                                ),
+                            )
+                    } else {
+                        Modifier
+                    },
                 )
                 .graphicsLayer(barLayerBlock)
                 .background(barColor, shape)
