@@ -126,6 +126,86 @@ async function defaultSendMail(env, mail) {
   return sendSmtpMail(env, mail);
 }
 
+/**
+ * 新评论落库后立刻通知收藏了这个应用的人（不等 5 分钟一拍的定时任务）。
+ *
+ * 只发给收藏了该应用、绑定了邮箱、且不是这条评论作者的人。发送成功的那些人把
+ * `notified_comments` 推进到当前评论总数，避免下一轮定时任务把同一条再发一遍；
+ * 发失败的不动基线，定时任务会补发。
+ * [options.sendMail] 只给测试注入用，生产走 smtp.js。
+ */
+export async function notifyFavoriteAppComment(env, info, options = {}) {
+  const packageName = String(info?.packageName ?? "").trim();
+  if (!env?.DB?.prepare || !packageName) return { ok: false, skipped: true, reason: "d1_not_configured" };
+  const sendMail = options.sendMail ?? defaultSendMail;
+  if (!options.sendMail && (!env.FOXMAIL_USER || !env.FOXMAIL_AUTH_CODE)) {
+    return { ok: true, skipped: true, reason: "smtp_not_configured" };
+  }
+
+  const excludeUserId = String(info?.excludeUserId ?? "");
+  const rows = await env.DB.prepare(
+    `SELECT f.user_id, f.name, e.email
+       FROM favorite_apps f
+       JOIN user_emails e ON e.user_id = f.user_id
+      WHERE f.package = ? AND e.email <> '' AND f.user_id <> ?`,
+  ).bind(packageName, excludeUserId).all();
+  const targets = rows?.results || [];
+  if (!targets.length) return { ok: true, checked: 0, sent: 0, failed: 0 };
+
+  const label = targets.find((row) => String(row.name || "").trim())?.name || packageName;
+  const excerpt = String(info?.body ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
+  const author = String(info?.author ?? "").trim() || "有人";
+  const subject = `UniCanta 收藏应用有新评论：${label}`;
+  const text = [
+    "你收藏的应用有新评论：",
+    "",
+    `${label}（${packageName}）`,
+    `${author}：${excerpt}`,
+    "",
+    "打开 UniCanta，在「我的 → 收藏 → 应用」里查看对应应用的最新评论。",
+    "不想再收到提醒：在该应用详情页取消收藏即可。",
+  ].join("\r\n");
+
+  let sent = 0;
+  let failed = 0;
+  const delivered = [];
+  for (const row of targets) {
+    try {
+      await sendMail(env, { to: String(row.email || "").trim(), subject, text });
+      delivered.push(String(row.user_id || ""));
+      sent++;
+    } catch (error) {
+      failed++;
+      console.warn(JSON.stringify({
+        task: "favorite_app_comment_notify",
+        ok: false,
+        error: String(error?.message || error).slice(0, 200),
+      }));
+    }
+  }
+
+  // 发送成功的人把基线推进到当前总数，防止定时任务补发同一批评论。
+  if (delivered.length) {
+    try {
+      const totalRow = await env.DB.prepare(
+        `SELECT COUNT(*) AS n FROM comments_visible WHERE kind = 'app' AND target = ?`,
+      ).bind(packageName).first();
+      const total = Number(totalRow?.n) || 0;
+      const nowIso = new Date(Number(info?.now) || Date.now()).toISOString();
+      for (const userId of delivered) {
+        await env.DB.prepare(
+          `UPDATE favorite_apps SET notified_comments = ?, updated_at = ?
+            WHERE user_id = ? AND package = ?`,
+        ).bind(total, nowIso, userId, packageName).run();
+      }
+    } catch {
+      // 基线没推进只会让定时任务多补一封，不影响这次已发出去的邮件。
+    }
+  }
+
+  return { ok: true, checked: targets.length, sent, failed };
+}
+
 function buildSubject(changes) {
   const first = changes[0]?.name || changes[0]?.package || "收藏的应用";
   return changes.length === 1

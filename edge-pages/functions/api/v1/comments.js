@@ -7,7 +7,8 @@ import { readComments } from "../../../../edge/src/comment-read.js";
 import { commentWrite } from "../../../../edge/src/comment-write.js";
 
 export async function onRequest(context) {
-  const written = await commentWrite(context.request, context.env);
+  // context 带 waitUntil：应用评论写成功后立刻发邮件通知收藏者，但不拖慢评论返回。
+  const written = await commentWrite(context.request, context.env, context);
   if (written) return written;
   return readComments(context.request, context.env);
 }

@@ -241,12 +241,12 @@ export default {
     }
 
     if (url.pathname === "/api/v1/comments/like") {
-      return commentWrite(request, env);
+      return commentWrite(request, env, ctx);
     }
 
     if (url.pathname === "/api/v1/comments") {
       // 写侧先试；GET/HEAD 返回 null（不接管），读侧照旧走 readiness 闸门 + 游标分页。
-      const written = await commentWrite(request, env);
+      const written = await commentWrite(request, env, ctx);
       if (written) return written;
       return readComments(request, env);
     }

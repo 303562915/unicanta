@@ -12,6 +12,7 @@
 //   POST   /api/v1/comments/like  点赞 / 取消（幂等）
 
 import { identityConfigured, resolveIdentity } from "./identity.js";
+import { notifyFavoriteAppComment } from "./favorite-apps.js";
 
 const COLLECTION = "/api/v1/comments";
 const LIKE = "/api/v1/comments/like";
@@ -295,7 +296,7 @@ function parseLikePayload(payload) {
 /**
  * 新评论：父评论必须同 kind 同 target 且活着；回复的回复挂到线程根（Supabase 也是这么摊平的）。
  */
-async function addComment(env, identity, parsed, now) {
+async function addComment(env, identity, parsed, now, ctx = null) {
   const { kind, target, body, parentId, deviceModel, systemName } = parsed;
   let rootId = null;
   if (parentId) {
@@ -318,6 +319,19 @@ async function addComment(env, identity, parsed, now) {
         env.DB.prepare(AUDIT_INSERT_SQL).bind(id, `${kind}:${target}`, "insert", identity.userId, Math.floor(now / 1000)),
       ]);
       if (Number(results?.[0]?.meta?.changes ?? 0) === 1) {
+        // 应用页的新评论：立刻通知收藏了这个应用的人（不等五分钟的定时任务）。
+        // 评论已经落库，通知失败不能把这次写入变成失败；有 waitUntil 就交给它，不拖慢评论返回。
+        if (kind === "app") {
+          const job = notifyFavoriteAppComment(env, {
+            packageName: target,
+            author,
+            body,
+            excludeUserId: identity.userId,
+            now,
+          }).catch(() => ({ ok: false }));
+          if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(job);
+          else await job;
+        }
         // 与 `public.comment_add` 一样只回一个 id；客户端 longOrNull 拿得到就是成功。
         return scalarReply(id);
       }
@@ -417,7 +431,7 @@ async function likeComment(env, identity, parsed, now) {
  * 返回 null 表示「这条请求不归我」——只有 `GET`/`HEAD /api/v1/comments` 会这样，
  * 好让 index.js 把读请求继续交给 comment-read.js。
  */
-export async function commentWrite(request, env) {
+export async function commentWrite(request, env, ctx = null) {
   const { pathname } = new URL(request.url);
   if (pathname !== COLLECTION && pathname !== LIKE) return null;
   if (pathname === COLLECTION && (request.method === "GET" || request.method === "HEAD")) return null;
@@ -480,7 +494,7 @@ export async function commentWrite(request, env) {
   }
 
   try {
-    if (action === "add") return await addComment(env, identity, validated.value, now);
+    if (action === "add") return await addComment(env, identity, validated.value, now, ctx);
     if (action === "delete") return await deleteComment(env, identity, validated.value, now);
     return await likeComment(env, identity, validated.value, now);
   } catch {

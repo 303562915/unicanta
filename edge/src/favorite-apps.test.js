@@ -5,7 +5,7 @@ vi.mock("./user-email.js", () => ({
   ensureIdentity: async () => ({ userId: mockIdentity.userId, displayName: "" }),
 }));
 
-import { favoriteApps, notifyFavoriteAppComments } from "./favorite-apps.js";
+import { favoriteApps, notifyFavoriteAppComment, notifyFavoriteAppComments } from "./favorite-apps.js";
 
 function fakeDb({ counts = {}, favorites = [], emails = [] } = {}) {
   const state = {
@@ -19,7 +19,12 @@ function fakeDb({ counts = {}, favorites = [], emails = [] } = {}) {
       let args = [];
       const stmt = {
         bind(...values) { args = values; return stmt; },
-        async first() { return null; },
+        async first() {
+          if (sql.includes("FROM comments_visible")) {
+            return { n: state.counts[args[0]] ?? 0 };
+          }
+          return null;
+        },
         async all() {
           if (sql.includes("FROM comments_visible")) {
             const pkgs = args.map(String);
@@ -46,7 +51,12 @@ function fakeDb({ counts = {}, favorites = [], emails = [] } = {}) {
             const rows = [];
             for (const f of state.favorites) {
               const email = state.emails.find((e) => e.user_id === f.user_id)?.email || "";
-              if (email) rows.push({ ...f, email });
+              if (!email) continue;
+              if (sql.includes("WHERE f.package = ?")) {
+                if (f.package !== args[0]) continue;
+                if (String(f.user_id) === String(args[1])) continue;
+              }
+              rows.push({ ...f, email });
             }
             return { results: rows };
           }
@@ -139,6 +149,49 @@ describe("favoriteApps", () => {
     } finally {
       mockIdentity.userId = "10003";
     }
+  });
+});
+
+describe("notifyFavoriteAppComment", () => {
+  it("emails other followers immediately and advances only their baseline", async () => {
+    const db = fakeDb({
+      counts: { "com.a": 4 },
+      favorites: [
+        { user_id: "10003", package: "com.a", name: "App A", notified_comments: 3 },
+        { user_id: "10009", package: "com.a", name: "App A", notified_comments: 3 },
+      ],
+      emails: [
+        { user_id: "10003", email: "a@example.com" },
+        { user_id: "10009", email: "b@example.com" },
+      ],
+    });
+    const sent = [];
+    const result = await notifyFavoriteAppComment(
+      envOf(db),
+      { packageName: "com.a", author: "Bob", body: "卡开机", excludeUserId: "10009", now: 1700000000000 },
+      { sendMail: async (_env, mail) => { sent.push(mail); } },
+    );
+    expect(result).toMatchObject({ ok: true, checked: 1, sent: 1, failed: 0 });
+    expect(sent).toHaveLength(1);
+    expect(sent[0].to).toBe("a@example.com");
+    expect(sent[0].text).toContain("卡开机");
+    expect(db.state.favorites.find((f) => f.user_id === "10003").notified_comments).toBe(4);
+    expect(db.state.favorites.find((f) => f.user_id === "10009").notified_comments).toBe(3);
+  });
+
+  it("leaves the baseline untouched when sending fails so the cron can retry", async () => {
+    const db = fakeDb({
+      counts: { "com.a": 4 },
+      favorites: [{ user_id: "10003", package: "com.a", name: "App A", notified_comments: 3 }],
+      emails: [{ user_id: "10003", email: "a@example.com" }],
+    });
+    const result = await notifyFavoriteAppComment(
+      envOf(db),
+      { packageName: "com.a", author: "Bob", body: "卡开机", excludeUserId: "10009" },
+      { sendMail: async () => { throw new Error("smtp down"); } },
+    );
+    expect(result).toMatchObject({ ok: true, checked: 1, sent: 0, failed: 1 });
+    expect(db.state.favorites[0].notified_comments).toBe(3);
   });
 });
 
