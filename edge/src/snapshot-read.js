@@ -557,18 +557,27 @@ function verdictWire(canRemove) {
  */
 async function myMarksOf(env, spec, ids, viewer) {
   const out = new Map();
+  if (ids.length === 0) return out;
+
+  // active / agree 都是「每行只看自己的一票」：一次 IN 查询取整页，
+  // 不要按每条机场循环查一次 D1（80 行就是 80 个串行查询，首次进机场页会明显变慢）。
+  if (spec.mode === "active" || spec.mode === "agree") {
+    const active = spec.mode === "active";
+    const placeholders = ids.map(() => "?").join(",");
+    const sql = active
+      ? `SELECT ${spec.idColumn} AS id FROM ${spec.table} WHERE ${spec.idColumn} IN (${placeholders}) AND ${spec.whoColumn} = ? AND active = 1`
+      : `SELECT ${spec.idColumn} AS id, agree FROM ${spec.table} WHERE ${spec.idColumn} IN (${placeholders}) AND ${spec.whoColumn} = ?`;
+    const result = await env.DB.prepare(sql).bind(...ids, viewer).all();
+    for (const id of ids) out.set(id, active ? false : null);
+    for (const row of result?.results ?? []) {
+      const id = String(row.id);
+      out.set(id, active ? true : Number(row.agree) === 1);
+    }
+    return out;
+  }
+
   for (const id of ids) {
-    if (spec.mode === "active") {
-      const row = await env.DB.prepare(
-        `SELECT 1 AS one FROM ${spec.table} WHERE ${spec.idColumn} = ? AND ${spec.whoColumn} = ? AND active = 1`,
-      ).bind(id, viewer).first();
-      out.set(id, Boolean(row));
-    } else if (spec.mode === "agree") {
-      const row = await env.DB.prepare(
-        `SELECT agree FROM ${spec.table} WHERE ${spec.idColumn} = ? AND ${spec.whoColumn} = ?`,
-      ).bind(id, viewer).first();
-      out.set(id, row ? Number(row.agree) === 1 : null);
-    } else if (spec.mode === "ballot") {
+    if (spec.mode === "ballot") {
       const result = await env.DB.prepare(
         `SELECT dimension, choice FROM ${spec.table} WHERE ${spec.idColumn} = ? AND ${spec.whoColumn} = ?`,
       ).bind(id, viewer).all();
