@@ -191,7 +191,13 @@ class ChatNoticeService : Service() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = getSystemService(NotificationManager::class.java) ?: return
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, CHANNEL_NAME, NotificationManager.IMPORTANCE_MIN),
+            // 前台服务必须挂一条通知，但用户要的是“有新消息才提示”：这条保活通知放进
+            // IMPORTANCE_NONE 渠道，不进通知栏；新消息提醒走 ChatNotifier 的「消息」渠道。
+            NotificationChannel(CHANNEL_ID, CHANNEL_NAME, NotificationManager.IMPORTANCE_NONE).apply {
+                setShowBadge(false)
+                setSound(null, null)
+                enableVibration(false)
+            },
         )
     }
 
