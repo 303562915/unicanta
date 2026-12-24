@@ -26,6 +26,8 @@ import androidx.compose.foundation.verticalScroll
 import io.github.samolego.canta.ui.component.GlassDropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -129,8 +131,16 @@ import io.github.samolego.canta.generated.resources.st_detail
 import io.github.samolego.canta.generated.resources.st_gate
 import io.github.samolego.canta.generated.resources.st_gate_on
 import io.github.samolego.canta.generated.resources.st_images
+import io.github.samolego.canta.generated.resources.st_learning_info_body
+import io.github.samolego.canta.generated.resources.st_learning_info_title
 import io.github.samolego.canta.generated.resources.st_learning_mode
+import io.github.samolego.canta.generated.resources.st_learning_mode_sub
+import io.github.samolego.canta.generated.resources.st_learning_hidden_guide
+import io.github.samolego.canta.generated.resources.st_learning_return_guide
+import io.github.samolego.canta.generated.resources.st_learning_privacy_scope_title
+import io.github.samolego.canta.generated.resources.st_learning_privacy_scope_body
 import io.github.samolego.canta.generated.resources.st_privacy_entry
+import io.github.samolego.canta.generated.resources.st_privacy_entry_sub
 import io.github.samolego.canta.generated.resources.st_records
 import io.github.samolego.canta.generated.resources.st_show_disabled
 import io.github.samolego.canta.generated.resources.st_show_disabled_sub
@@ -398,6 +408,7 @@ fun SettingsScreen(
                 AppToggleTile(
                     glyph = FlGlyphs.resources,
                     title = stringResource(Res.string.st_learning_mode),
+                    subtitle = stringResource(Res.string.st_learning_mode_sub),
                     checked = learningModeEnabled,
                     onCheckedChange = { enabled ->
                         settingsViewModel.saveLearningModeEnabled(enabled)
@@ -407,6 +418,7 @@ fun SettingsScreen(
                 AppToggleTile(
                     glyph = FlGlyphs.lock,
                     title = stringResource(Res.string.st_privacy_entry),
+                    subtitle = stringResource(Res.string.st_privacy_entry_sub),
                     checked = privacyEntryEnabled,
                     onCheckedChange = { enabled ->
                         privacyNotice = null
@@ -428,6 +440,51 @@ fun SettingsScreen(
                         }
                     },
                 )
+            }
+            if (learningModeEnabled) {
+                Spacer(Modifier.height(2.dp))
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = AppCardInset, vertical = 4.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    ),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.st_learning_info_title),
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        Text(
+                            text = stringResource(Res.string.st_learning_info_body),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Text(
+                            text = stringResource(Res.string.st_learning_return_guide),
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        Text(
+                            text = stringResource(
+                                Res.string.st_learning_hidden_guide,
+                                hiddenEntryText.ifBlank { "UniCanta" },
+                                hiddenEntryTapCount.coerceIn(1, 20),
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Text(
+                            text = stringResource(Res.string.st_learning_privacy_scope_title),
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        Text(
+                            text = stringResource(Res.string.st_learning_privacy_scope_body),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
             }
             if (privacyNotice != null) {
                 Text(
