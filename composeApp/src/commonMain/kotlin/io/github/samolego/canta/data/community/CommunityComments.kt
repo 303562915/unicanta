@@ -2,6 +2,12 @@ package io.github.samolego.canta.data.community
 
 import kotlinx.serialization.Serializable
 
+/** One comment read and whether a backend answered with a usable result. */
+internal data class CommentReadResult(
+    val comments: List<PlanComment>,
+    val answered: Boolean,
+)
+
 /** A comment under a community plan: `target` is the plan id as text. */
 const val COMMENT_KIND_PLAN: String = "plan"
 

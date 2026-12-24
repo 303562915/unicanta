@@ -634,9 +634,12 @@ fun AppDetailScreen(
     val cached = remember(cacheKey, repository) {
         if (repository == null || cacheKey == null) null else ScreenCache.get<AppDetailSnapshot>(cacheKey)
     }
-    val initialComments = cached?.comments?.takeIf { it.isNotEmpty() } ?: cachedComments.orEmpty()
+    val initialComments = cachedComments?.takeIf { it.isNotEmpty() }
+        ?: cached?.comments?.takeIf { it.isNotEmpty() }
+        ?: emptyList()
     var reviews by remember { mutableStateOf<List<AppReview>>(emptyList()) }
     var comments by remember(packageName, voter) { mutableStateOf(initialComments) }
+    var commentsRevision by remember(packageName, voter) { mutableIntStateOf(0) }
     var draft by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
     var submitFailed by remember { mutableStateOf(false) }
@@ -737,12 +740,49 @@ fun AppDetailScreen(
         }
     }
 
+
     // 详情缓存的键。带机型与身份：这两样在首帧之后才异步到位，只按包名分份会让「空机型 + 空身份」
     // 那一趟的结果占住键位（见 [AppDetailCache.tag]）。每次重组按当前值重算，参数变了自然换键。
     //
     // 声明必须在下面的 LaunchedEffect 之前：Kotlin 的局部变量先声明后使用，而这个 composable
     // 里第一个用到它的 effect 在 415 行，原来把它写在 448 行，编译直接报未解析。
     val cacheTag = AppDetailCache.tag(packageName, profile, voter)
+
+    // 与投票、描述修正并行启动；慢接口不再卡住评论区。
+    LaunchedEffect(packageName, voter, repository, cacheTag) {
+        val repo = repository ?: return@LaunchedEffect
+        val revisionAtStart = commentsRevision
+        val freshComments = AppDetailCache.freshComments(cacheTag)
+        if (freshComments != null) {
+            comments = freshComments
+            commentsInitiallyLoaded = true
+            commentsLoading = false
+            commentsLoadFailed = false
+            return@LaunchedEffect
+        }
+
+        commentsLoading = comments.isEmpty()
+        commentsLoadFailed = false
+        val result = repo.appCommentsResult(packageName, voter)
+        if (revisionAtStart != commentsRevision) return@LaunchedEffect
+        if (result.answered) {
+            val merged = stableMerge(comments, result.comments) { it.id }
+            if (merged !== comments) comments = merged
+            commentsInitiallyLoaded = true
+            commentsLoading = false
+            commentsLoadFailed = false
+            AppDetailCache.putComments(cacheTag, merged)
+            if (merged.isEmpty()) {
+                commentsCacheKey?.let(ScreenCache::remove)
+            } else {
+                commentsCacheKey?.let { ScreenCache.put(it, merged) }
+            }
+            saveToCache()
+        } else if (comments.isEmpty()) {
+            commentsLoading = false
+            commentsLoadFailed = true
+        }
+    }
 
     LaunchedEffect(packageName, profile, repository) {
         val repo = repository ?: return@LaunchedEffect
@@ -801,12 +841,10 @@ fun AppDetailScreen(
         notes.setDraft(draftKey, draft)
     }
 
-    LaunchedEffect(packageName, voter) {
+    LaunchedEffect(packageName, voter, repository, cacheTag) {
         // 本机笔记每次都读：它在本地，很快，也跟后端无关，不算「旧数据」。
         reviews = notes.reviewsOf(packageName)
         val repo = repository
-        commentsLoading = repo != null && comments.isEmpty() && cached?.comments == null
-        commentsLoadFailed = false
         voteLoadFailed = false
         if (repo == null) {
             commentsLoading = false
@@ -826,13 +864,10 @@ fun AppDetailScreen(
         // 60 秒内拉过这一页就直接用那一份画，一个请求都不发——这是省掉那几万次调用的地方。
         val warm = AppDetailCache.freshDetail(cacheTag)
         if (warm != null) {
-            commentsLoading = false
-            commentsInitiallyLoaded = warm.comments != null || cached?.comments != null
             votesInitialLoad = false
             voteLoading = false
             voteLoadFailed = false
             warm.votes?.let { votes = it }
-            warm.comments?.let { comments = it }
             warm.fixes?.let { descriptionFixes = it }
             // 缓存里 `mine` 是 null 表示「还没投过」或者「上一次没问着后端」，两种都退回本机笔记，
             // 和下面拉取路径的兜底是同一句。
@@ -843,21 +878,16 @@ fun AppDetailScreen(
         // 调完立刻读一遍。失败的那一块保留屏幕上原来那份（第一次进来时就是缓存），别的照常更新
         // ——一个查询挂了不该把整页换回空白。
         val cachedVotes = AppDetailCache.freshVotes(cacheTag)
-        val cachedComments = AppDetailCache.freshComments(cacheTag)
         cachedVotes?.let { votes = it }
-        cachedComments?.let { comments = it }
         votesInitialLoad = cachedVotes == null && warm?.votes == null && cached?.votes == null
         voteLoading = votesInitialLoad
-        commentsLoading = cachedComments == null && warm?.comments == null && cached?.comments == null
-        commentsInitiallyLoaded = cachedComments != null || warm?.comments != null || cached?.comments != null
         voteLoadFailed = false
-        commentsLoadFailed = false
+
+        // 评论由独立 LaunchedEffect 同时启动，避免被投票统计、我的投票和描述修正串行挡住。
         val fetchedVotes = repo.packageVotes(packageName, profile)
         val votesOk = repo.lastError == null && !repo.lastFailureWasNetwork
         val backendVote = if (voter.isNotEmpty()) repo.myPackageVote(packageName, voter) else null
         val voteOk = repo.lastError == null && !repo.lastFailureWasNetwork
-        val fetchedComments = repo.appComments(packageName, voter)
-        val commentsOk = repo.lastError == null && !repo.lastFailureWasNetwork
         val fetchedFixes = repo.descriptionFixes(packageName, voter)
         val fixesOk = repo.lastError == null && !repo.lastFailureWasNetwork
 
@@ -869,18 +899,6 @@ fun AppDetailScreen(
         } else if (cachedVotes == null && votes == PackageVotes.EMPTY && cached?.votes == null) {
             voteLoadFailed = true
             voteLoading = false
-        }
-        // 就地合并：没变的评论沿用旧实例，评论区不整块重画。
-        if (commentsOk) {
-            val mergedComments = stableMerge(comments, fetchedComments) { it.id }
-            if (mergedComments !== comments) comments = mergedComments
-            commentsInitiallyLoaded = true
-            commentsLoading = false
-            commentsLoadFailed = false
-            AppDetailCache.putComments(cacheTag, mergedComments)
-        } else if (commentsLoading && comments.isEmpty() && cached?.comments.isNullOrEmpty()) {
-            commentsLoading = false
-            commentsLoadFailed = true
         }
         if (fixesOk && fetchedFixes != null) descriptionFixes = fetchedFixes
         // The backend's copy of this install's vote wins over the local one: it is what the counts
@@ -895,7 +913,6 @@ fun AppDetailScreen(
             votes = fetchedVotes.takeIf { votesOk },
             mine = mine,
             mineLoaded = voter.isEmpty() || voteOk,
-            comments = fetchedComments.takeIf { commentsOk },
             fixes = fetchedFixes.takeIf { fixesOk },
         )
         saveToCache()
@@ -1000,10 +1017,14 @@ fun AppDetailScreen(
                     sendError = null
                     draft = ""
                     replyTo = null
+                    commentsRevision++
+                    val revisionAtStart = commentsRevision
                     // 重新拉一遍线程；拉不到就留着刚才那份，别把已经读到的评论清空。
                     repository?.let { repo ->
                         val latest = repo.appComments(packageName, voter)
-                        if (repo.lastError == null && !repo.lastFailureWasNetwork) {
+                        if (revisionAtStart == commentsRevision &&
+                            repo.lastError == null && !repo.lastFailureWasNetwork
+                        ) {
                             comments = latest
                             commentsInitiallyLoaded = true
                             // 刚发出去那条要能马上再看见：缓存里的评论列表比这一份旧，写回去。
@@ -1021,12 +1042,14 @@ fun AppDetailScreen(
         if (comment.id > 0L) {
             val wanted = !comment.liked
             // The page answers the tap at once; the backend's count corrects it when it answers.
+            commentsRevision++
+            val revisionAtStart = commentsRevision
             comments = comments.updatedComment(comment.id) {
                 it.copy(liked = wanted, likes = (it.likes + if (wanted) 1 else -1).coerceAtLeast(0))
             }
             scope.launch {
                 val result = repository?.likeComment(comment.id, voter, wanted)
-                if (result != null) {
+                if (result != null && revisionAtStart == commentsRevision) {
                     comments = comments.updatedComment(comment.id) {
                         it.copy(liked = result.liked, likes = result.likes)
                     }
@@ -1152,10 +1175,14 @@ fun AppDetailScreen(
                     pendingDelete = null
                     scope.launch {
                         repository?.deleteComment(comment.id, voter, token)
+                        commentsRevision++
+                        val revisionAtStart = commentsRevision
                         // 删完重拉；拉不到就保留原样，缓存也不动——屏幕上的东西没变，缓存不该变。
                         repository?.let { repo ->
                             val latest = repo.appComments(packageName, voter)
-                            if (repo.lastError == null && !repo.lastFailureWasNetwork) {
+                            if (revisionAtStart == commentsRevision &&
+                                repo.lastError == null && !repo.lastFailureWasNetwork
+                            ) {
                                 comments = latest
                                 commentsInitiallyLoaded = true
                                 // 删掉的那一条不能靠缓存又冒出来，这一份比缓存里的新。

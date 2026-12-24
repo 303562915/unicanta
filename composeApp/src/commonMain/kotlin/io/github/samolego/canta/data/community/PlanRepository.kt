@@ -1564,11 +1564,14 @@ class PlanRepository(
     }
 
     /** 推荐读写的 Supabase 兜底只给一小段时间：它多半已是 402，别让用户等满 30 秒还重试一次。 */
-    private suspend fun rpcShort(name: String, body: String, timeoutMs: Long = 8_000L): String? {
+    private suspend fun rpcShortCall(name: String, body: String, timeoutMs: Long = 8_000L): Call {
         val result = backendCallWithRetry(name, body, timeoutMs = timeoutMs, retry = false)
         recordCall(result)
-        return (result as? Call.Ok)?.text
+        return result
     }
+
+    private suspend fun rpcShort(name: String, body: String, timeoutMs: Long = 8_000L): String? =
+        (rpcShortCall(name, body, timeoutMs) as? Call.Ok)?.text
 
     /**
      * True when the last call failed only because this deployment does not have the function yet:
@@ -3890,6 +3893,10 @@ class PlanRepository(
     suspend fun appComments(packageName: String, viewer: String = ""): List<PlanComment> =
         commentsFor(COMMENT_KIND_APP, packageName, viewer)
 
+    /** One app-comment read with a result flag independent of other parallel repository calls. */
+    internal suspend fun appCommentsResult(packageName: String, viewer: String = ""): CommentReadResult =
+        commentsForResult(COMMENT_KIND_APP, packageName, viewer, fastFallback = true)
+
     /**
      * 应用评论总数（收藏更新检测用）：读不到返回 null，空线程才是 0。
      *
@@ -3943,8 +3950,16 @@ class PlanRepository(
     suspend fun commentsOf(kind: String, target: String, viewer: String = ""): List<PlanComment> =
         commentsFor(kind, target, viewer)
 
-    private suspend fun commentsFor(kind: String, target: String, viewer: String = ""): List<PlanComment> {
-        if (target.isEmpty()) return emptyList()
+    private suspend fun commentsFor(kind: String, target: String, viewer: String = ""): List<PlanComment> =
+        commentsForResult(kind, target, viewer).comments
+
+    private suspend fun commentsForResult(
+        kind: String,
+        target: String,
+        viewer: String = "",
+        fastFallback: Boolean = false,
+    ): CommentReadResult {
+        if (target.isEmpty()) return CommentReadResult(emptyList(), answered = true)
         // 评论**读**的可选快源：Cloudflare 边缘（见 [CommentEdgeRead]）。默认关闭——
         // [COMMENT_EDGE_READ_ENABLED] 为 false 时这一支一行都不执行，下面 Supabase 的那条路
         // （含两段回退、legacy `plan_comments_for`、[parseComments]）原样跑。
@@ -3978,29 +3993,41 @@ class PlanRepository(
                 }
                 // 边缘带回了 replies 与 liked（liked 按请求头 token 认出的当前查看者算）；
                 // 仍然没有作者身份号（authorId 保持空白，不在读口暴露）。
-                return edge
+                return CommentReadResult(edge, answered = true)
             }
         }
+        suspend fun readRpc(body: String): Call =
+            if (fastFallback) {
+                rpcShortCall("comments_for", body, timeoutMs = 4_000L)
+            } else {
+                backendCallWithRetry("comments_for", body).also(::recordCall)
+            }
+
+        fun Call.isMissingFunction(): Boolean =
+            this is Call.Refused && (reason.contains("PGRST202") || reason.contains("Could not find the function"))
+
         val body = buildJsonObject {
             put("p_kind", kind)
             put("p_target", target)
             put("p_voter", viewer)
         }.toString()
-        rpc("comments_for", body)?.let { text -> return parseComments(text) }
-        // A backend older than the hearts reads `comments_for` with two arguments only. Asking again
-        // without the viewer keeps the thread readable there, unhearted rather than empty.
-        if (viewer.isNotEmpty()) {
+        val first = readRpc(body)
+        if (first is Call.Ok) return CommentReadResult(parseComments(first.text), answered = true)
+        // A backend older than the hearts reads `comments_for` with two arguments only. Retry only
+        // when this call itself proved the function signature was missing.
+        if (viewer.isNotEmpty() && (!fastFallback || first.isMissingFunction())) {
             val plain = buildJsonObject {
                 put("p_kind", kind)
                 put("p_target", target)
             }.toString()
-            rpc("comments_for", plain)?.let { text -> return parseComments(text) }
+            val second = readRpc(plain)
+            if (second is Call.Ok) return CommentReadResult(parseComments(second.text), answered = true)
         }
-        if (kind != COMMENT_KIND_PLAN) return emptyList()
-        val planId = target.toLongOrNull() ?: return emptyList()
+        if (kind != COMMENT_KIND_PLAN) return CommentReadResult(emptyList(), answered = false)
+        val planId = target.toLongOrNull() ?: return CommentReadResult(emptyList(), answered = false)
         val legacy = rpc("plan_comments_for", buildJsonObject { put("p_id", planId) }.toString())
-            ?: return emptyList()
-        return parseComments(legacy)
+            ?: return CommentReadResult(emptyList(), answered = false)
+        return CommentReadResult(parseComments(legacy), answered = true)
     }
 
     private fun parseComments(text: String): List<PlanComment> = runCatching {

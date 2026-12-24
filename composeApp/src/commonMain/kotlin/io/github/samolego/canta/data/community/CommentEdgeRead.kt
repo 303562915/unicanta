@@ -239,10 +239,9 @@ const val COMMENT_EDGE_BASE_URL: String = "https://unicanta-edge.pages.dev"
 /**
  * 一次边缘读最多等这么久。
  *
- * 比 Supabase 的 30 秒短得多：它是**可选的快源**，等不到就回 Supabase 那趟，用户最多晚一点看到
- * 评论；反过来，边缘卡住 30 秒会让一个本来 1 秒就能出评论的页面白等半分钟。
+ * 7 秒没答就快速回退到 Supabase，避免边缘线路不通时评论区长时间挂着加载状态。
  */
-private const val EDGE_READ_TIMEOUT_MS = 20_000L
+private const val EDGE_READ_TIMEOUT_MS = 4_000L
 
 /**
  * 评论磁盘缓存（[ScreenCache]）的键按「kind + target + 变体 + 查看者」分格。
