@@ -66,6 +66,17 @@ class FavoriteUpdateStoreTest {
     }
 
     @Test
+    fun ackWithAnOlderRowVersionDoesNotReopenTheDot() {
+        val store = FavoriteUpdateStore(MemoryStorage())
+        store.observe(FavoriteKind.PLAN, 1L, version(comments = 2, fingerprint = 1))
+        store.observe(FavoriteKind.PLAN, 1L, version(comments = 3, fingerprint = 2))
+        // 收藏页那一行可能是慢一拍的数据：ack 只灭红点，不能把基线拉回旧版本。
+        store.acknowledge(FavoriteKind.PLAN, 1L, version(comments = 2, fingerprint = 1))
+        assertFalse(store.hasUpdates())
+        assertFalse(store.observe(FavoriteKind.PLAN, 1L, version(comments = 3, fingerprint = 2)))
+    }
+
+    @Test
     fun aSlowerSnapshotDoesNotLowerTheBaselineOrFakeAnUpdate() {
         val store = FavoriteUpdateStore(MemoryStorage())
         store.observe(FavoriteKind.POST, 9L, version(comments = 5))

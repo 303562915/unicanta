@@ -122,24 +122,29 @@ class FavoriteUpdateStore(private val storage: AppBlobStorage) {
             return false
         }
         val old = current.entries[index]
+        // 快照慢一拍（评论数比已知的少）：整条当陈旧，原样返回，别把基线倒退。
+        if (version.comments < old.comments) return old.updated
         val changed = version.comments > old.comments ||
             (old.updatedAt.isNotEmpty() && version.updatedAt.isNotEmpty() && version.updatedAt != old.updatedAt) ||
             version.fingerprint != old.fingerprint
         if (!changed && old.sameAs(version)) return old.updated
         val next = old.copy(
-            // 回复数只认涨：边缘快照比详情慢一步时，不能把已经看到的数倒退回去，
-            // 否则下一次追上来又会被当成一次「新回复」。
-            comments = maxOf(old.comments, version.comments),
+            comments = version.comments,
             updatedAt = version.updatedAt,
             fingerprint = version.fingerprint,
             updated = old.updated || changed,
         )
+        if (next == old) return old.updated
         write(current.copy(entries = current.entries.toMutableList().also { it[index] = next }))
         return next.updated
     }
 
     /**
-     * 用户打开过这一条了：红点熄灭，基线对齐到这次看到的版本（没有给版本就用现有基线）。
+     * 用户打开过这一条了：红点熄灭。
+     *
+     * 已经有的基线**不动**：后台检查（或进收藏页那次 observe）早已把它推到最新，
+     * 这里若拿列表行里的版本再写一遍，慢一拍的行会把基线拉回旧版本、下一次检查又亮红点。
+     * [version] 只在根本没有这一条时用来建基线。
      */
     fun acknowledge(kind: FavoriteKind, id: Long, version: FavoriteVersion? = null) {
         if (id <= 0L) return
@@ -161,19 +166,12 @@ class FavoriteUpdateStore(private val storage: AppBlobStorage) {
             return
         }
         val old = current.entries[index]
-        val next = if (version == null) {
-            if (!old.updated) return
-            old.copy(updated = false)
-        } else {
-            old.copy(
-                comments = maxOf(old.comments, version.comments),
-                updatedAt = version.updatedAt,
-                fingerprint = version.fingerprint,
-                updated = false,
-            )
-        }
-        if (next == old) return
-        write(current.copy(entries = current.entries.toMutableList().also { it[index] = next }))
+        if (!old.updated) return
+        write(
+            current.copy(
+                entries = current.entries.toMutableList().also { it[index] = old.copy(updated = false) },
+            ),
+        )
     }
 
     /** 取消收藏：这一条的基线与红点一起丢掉。 */
@@ -266,59 +264,75 @@ suspend fun refreshFavoriteUpdates(
 ): Boolean {
     var reachedAny = false
 
-    val planIds = savedPlans.savedIds()
-    val planRows = if (planIds.isEmpty()) {
-        updates.retain(FavoriteKind.PLAN, emptySet())
-        null
-    } else {
-        attempt { plans.plansAll() }?.associateBy { it.id }
-    }
-    if (planRows != null) {
-        reachedAny = true
-        planIds.forEach { id ->
-            planRows[id]?.let { updates.observe(FavoriteKind.PLAN, id, it.favoriteVersion()) }
-        }
-        updates.retain(FavoriteKind.PLAN, planIds.filter { it in planRows }.toSet())
-    } else if (planIds.isNotEmpty()) {
-        // 这一趟没读到：只去掉已经取消收藏的，保留其余基线。
-        updates.retain(FavoriteKind.PLAN, planIds.toSet())
-    }
+    val plansReached = refreshFavoriteKind(
+        kind = FavoriteKind.PLAN,
+        savedIds = { savedPlans.savedIds() },
+        fetch = { ids ->
+            plans.plansAll()?.let { rows ->
+                val byId = rows.associateBy { it.id }
+                ids.mapNotNull { id -> byId[id]?.let { id to it.favoriteVersion() } }.toMap()
+            }
+        },
+        // 方案整表投影是完整的（上限 2000 远大于现有量）：快照里找不到的就是已经删了。
+        pruneMissing = true,
+        updates = updates,
+    )
+    if (plansReached) reachedAny = true
 
-    val postIds = postReads.savedIds()
-    val postRows = if (postIds.isEmpty()) {
-        updates.retain(FavoriteKind.POST, emptySet())
-        null
-    } else {
-        attempt { posts.snapshotByIds(postIds) }?.associateBy { it.id }
-    }
-    if (postRows != null) {
-        reachedAny = true
-        postIds.forEach { id ->
-            postRows[id]?.let { updates.observe(FavoriteKind.POST, id, it.favoriteVersion()) }
-        }
-        updates.retain(FavoriteKind.POST, postIds.filter { it in postRows }.toSet())
-    } else if (postIds.isNotEmpty()) {
-        updates.retain(FavoriteKind.POST, postIds.toSet())
-    }
+    val postsReached = refreshFavoriteKind(
+        kind = FavoriteKind.POST,
+        savedIds = { postReads.savedIds() },
+        fetch = { ids ->
+            posts.snapshotByIds(ids)?.associate { it.id to it.favoriteVersion() }
+        },
+        // 帖子快照是整表：找不到的就是已经删了。
+        pruneMissing = true,
+        updates = updates,
+    )
+    if (postsReached) reachedAny = true
 
-    val sharedIds = savedSharedPlans.savedIds()
-    val sharedRows = if (sharedIds.isEmpty()) {
-        updates.retain(FavoriteKind.SHARED_PLAN, emptySet())
-        null
-    } else {
-        attempt { sharedPlans.list(viewer) }?.associateBy { it.id }
-    }
-    if (sharedRows != null) {
-        reachedAny = true
-        sharedIds.forEach { id ->
-            sharedRows[id]?.let { updates.observe(FavoriteKind.SHARED_PLAN, id, it.favoriteVersion()) }
-        }
-        updates.retain(FavoriteKind.SHARED_PLAN, sharedIds.filter { it in sharedRows }.toSet())
-    } else if (sharedIds.isNotEmpty()) {
-        updates.retain(FavoriteKind.SHARED_PLAN, sharedIds.toSet())
-    }
+    val sharedReached = refreshFavoriteKind(
+        kind = FavoriteKind.SHARED_PLAN,
+        savedIds = { savedSharedPlans.savedIds() },
+        fetch = { sharedPlans.list(viewer)?.associate { it.id to it.favoriteVersion() } },
+        // 分享集榜只发前 60 条（见 `shared-plan-write.js`）：不在榜里不等于删了，
+        // 不能按「这一趟没看到」清掉收藏的基线和红点。
+        pruneMissing = false,
+        updates = updates,
+    )
+    if (sharedReached) reachedAny = true
 
     return reachedAny
+}
+
+/**
+ * 一类收藏的刷新：先按收藏编号拉现况，再以**请求返回那一刻**的收藏列表为准写基线。
+ *
+ * 网络期间用户可能刚好取消了某一条：不重新读一遍收藏列表，就会把那条又写回基线里。
+ * 拉不到（null）只去掉确实已经取消收藏的，保留其余基线，不误报也不抹掉已有红点。
+ * [pruneMissing] 为真时，列表里没出现的收藏按「已删除」处理；只对完整列表成立。
+ */
+private suspend fun refreshFavoriteKind(
+    kind: FavoriteKind,
+    savedIds: () -> List<Long>,
+    fetch: suspend (List<Long>) -> Map<Long, FavoriteVersion>?,
+    pruneMissing: Boolean,
+    updates: FavoriteUpdateStore,
+): Boolean {
+    val ids = savedIds()
+    if (ids.isEmpty()) {
+        updates.retain(kind, emptySet())
+        return false
+    }
+    val rows = attempt { fetch(ids) }
+    if (rows == null) {
+        updates.retain(kind, savedIds().toSet())
+        return false
+    }
+    val nowSaved = savedIds().toSet()
+    nowSaved.forEach { id -> rows[id]?.let { updates.observe(kind, id, it) } }
+    updates.retain(kind, if (pruneMissing) nowSaved.filter { it in rows }.toSet() else nowSaved)
+    return true
 }
 
 /** 这一次没读到就答 null；协程取消照原样抛出去（不能把取消当网络失败吞掉）。 */
