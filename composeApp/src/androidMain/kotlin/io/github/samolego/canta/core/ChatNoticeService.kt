@@ -43,7 +43,8 @@ class ChatNoticeService : Service() {
 
     companion object {
         const val TAG = "ChatNotice"
-        const val CHANNEL_ID = "chat-service"
+        const val CHANNEL_ID = "chat-service-v2"
+        const val OLD_CHANNEL_ID = "chat-service"
         const val CHANNEL_NAME = "后台消息提醒"
         const val NOTIFICATION_ID = 0xCA49
         const val EXTRA_OWNER = "io.github.samolego.canta.extra.CHAT_OWNER"
@@ -190,6 +191,9 @@ class ChatNoticeService : Service() {
     private fun createChannel() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = getSystemService(NotificationManager::class.java) ?: return
+        // 旧版用 MIN 渠道时已经建过 `chat-service`；Android 不会改已有渠道的 importance，
+        // 所以换一个新 id，并顺手删掉旧渠道，保证升级上来的设备也不再显示常驻通知。
+        runCatching { manager.deleteNotificationChannel(OLD_CHANNEL_ID) }
         manager.createNotificationChannel(
             // 前台服务必须挂一条通知，但用户要的是“有新消息才提示”：这条保活通知放进
             // IMPORTANCE_NONE 渠道，不进通知栏；新消息提醒走 ChatNotifier 的「消息」渠道。
