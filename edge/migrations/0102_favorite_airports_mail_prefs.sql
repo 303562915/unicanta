@@ -1,7 +1,7 @@
--- 0102：收藏机场（新评论邮件提醒）+ 每条收藏的邮件开关（默认开）
+-- 0102：收藏机场（新评论邮件提醒）
 --
--- 幂等说明：迁移由 apply-d1-migrations 记录已应用，不会重复执行；ALTER 只跑一次。
-ALTER TABLE favorite_apps ADD COLUMN email_notify INTEGER NOT NULL DEFAULT 1;
+-- 幂等：全部 IF NOT EXISTS；`favorite_apps.email_notify` 已并入 0101 的建表语句
+-- （SQLite 没有 ADD COLUMN IF NOT EXISTS，单独 ALTER 在重放验证时必然报重复列）。
 
 CREATE TABLE IF NOT EXISTS favorite_airports (
   user_id TEXT NOT NULL,

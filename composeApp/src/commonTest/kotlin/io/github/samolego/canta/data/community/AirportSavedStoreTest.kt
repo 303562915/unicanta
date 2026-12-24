@@ -23,12 +23,12 @@ class AirportSavedStoreTest {
     @Test
     fun mailPrefsDefaultOnAndCanBeMuted() {
         val prefs = FavoriteMailPrefs(MemoryStorage())
-        val key = "$MAIL_PREF_APP_PREFIXcom.example.app"
+        val key = "${MAIL_PREF_APP_PREFIX}com.example.app"
         assertTrue(prefs.isEnabled(key))
         assertTrue(prefs.setEnabled(key, false))
         assertFalse(prefs.isEnabled(key))
         // 别的收藏不受影响。
-        assertTrue(prefs.isEnabled("$MAIL_PREF_AIRPORT_PREFIX7"))
+        assertTrue(prefs.isEnabled("${MAIL_PREF_AIRPORT_PREFIX}7"))
         assertTrue(prefs.setEnabled(key, true))
         assertTrue(prefs.isEnabled(key))
     }

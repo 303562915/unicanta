@@ -19,6 +19,8 @@ CREATE TABLE IF NOT EXISTS favorite_apps (
   updated_at TEXT NOT NULL DEFAULT '',
   -- 上次已通知到的评论总数；新收藏时先写成当前总数，避免刚收藏就收到旧评论的邮件
   notified_comments INTEGER NOT NULL DEFAULT 0,
+  -- 这一条收藏是否接收邮件通知（收藏页右上角通知设置里改；默认开）
+  email_notify INTEGER NOT NULL DEFAULT 1 CHECK (email_notify IN (0,1)),
   PRIMARY KEY (user_id, package)
 ) STRICT;
 
