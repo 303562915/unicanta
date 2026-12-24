@@ -1236,7 +1236,9 @@ class AndroidCantaPlatform(
     }
 
     override fun setChatNoticeForeground(visible: Boolean) {
-        ChatNoticeService.setAppVisible(visible)
+        // 直接写共享属性；伴生对象里再显式写 setAppVisible(Boolean) 会和 Kotlin 属性生成的
+        // JVM setter 撞签名（Platform declaration clash）。
+        ChatNoticeService.appVisible = visible
     }
 
     override fun scheduleLearningReminder(enabled: Boolean, time: String) =

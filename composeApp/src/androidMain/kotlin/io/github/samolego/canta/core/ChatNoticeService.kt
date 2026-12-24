@@ -67,10 +67,6 @@ class ChatNoticeService : Service() {
         fun stop(context: Context) {
             runCatching { context.stopService(Intent(context, ChatNoticeService::class.java)) }
         }
-
-        fun setAppVisible(visible: Boolean) {
-            appVisible = visible
-        }
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
