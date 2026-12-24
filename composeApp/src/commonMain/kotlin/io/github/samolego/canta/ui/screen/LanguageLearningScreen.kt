@@ -178,7 +178,10 @@ fun LanguageLearningScreen(
         val status = voice.setLocale(speechLocale)
         voiceStatus = status
         if (!status.isAvailable) {
-            notice = null
+            notice = when (status) {
+                SpeechLanguageStatus.MISSING_DATA -> "请先安装${language.name}语音数据，点击上方“去安装语音”。"
+                else -> "当前系统语音引擎不支持${language.name}，请在系统语音设置中更换引擎或安装语音数据。"
+            }
             return false
         }
         voice.setRate(if (store.settings.slowSpeech) SpeechRate.SLOW else SpeechRate.NORMAL)
@@ -1510,6 +1513,13 @@ private fun QuizCard(
 ) {
     val q = session.questions[session.index]
     val item = q.item
+    val spokenItem = remember(item.id, language.id) {
+        if (item.kind == ItemKind.Letter) {
+            speakableGlyph(language.id, ScriptGlyph(item.prompt, item.romanization, item.pronunciation))
+        } else {
+            item.prompt
+        }
+    }
     val answer = correctAnswer(item, q.type)
     val options = remember(q.key, language.id) {
         LanguageLearningMath.shuffledChoices(answer, choicePool(item, q.type, allItems), 4)
@@ -1522,7 +1532,7 @@ private fun QuizCard(
         else -> false
     }
     LaunchedEffect(q.key, settings.autoPlay, voiceReady) {
-        if (shouldAutoSpeak) onSpeak(item.prompt)
+        if (shouldAutoSpeak) onSpeak(spokenItem)
     }
     val scheme = MaterialTheme.colorScheme
     StudyCard {
@@ -1543,7 +1553,7 @@ private fun QuizCard(
                 Text("听发音，选择你听到的词", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Button(
-                        onClick = { onSpeak(item.prompt) },
+                        onClick = { onSpeak(spokenItem) },
                         enabled = voiceReady,
                         shape = RoundedCornerShape(50),
                     ) { Text("播放 / 再听一次") }
@@ -1573,7 +1583,7 @@ private fun QuizCard(
             QuestionType.LETTER -> {
                 Text(item.prompt, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Button(onClick = { onSpeak(item.prompt) }, enabled = voiceReady, shape = RoundedCornerShape(50)) { Text("听发音") }
+                    Button(onClick = { onSpeak(spokenItem) }, enabled = voiceReady, shape = RoundedCornerShape(50)) { Text("听发音") }
                     Text("选择读音", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                 }
             }
