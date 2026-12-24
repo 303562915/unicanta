@@ -6,6 +6,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
@@ -38,11 +39,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -122,8 +122,8 @@ import org.json.JSONObject
 class InAppBrowserActivity : ComponentActivity() {
     private var webView: WebView? = null
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        // 系统栏透明，靠 Compose 的 statusBarsPadding / navigationBarsPadding 留安全边距；
+    private fun applyEdgeToEdge() {
+        // 系统栏透明，靠 Compose 的 safeDrawingPadding 留安全边距（状态栏/导航栏/挖孔/键盘）；
         // 否则 Android 15 会强制铺到状态栏底下，顶栏贴着系统图标。
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
@@ -132,6 +132,10 @@ class InAppBrowserActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isNavigationBarContrastEnforced = false
         }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        applyEdgeToEdge()
         super.onCreate(savedInstanceState)
         val startUrl = intent.getStringExtra(EXTRA_URL)?.takeIf { isWebUrl(it) }
         if (startUrl == null) {
@@ -153,6 +157,13 @@ class InAppBrowserActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         webView?.saveState(outState)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // 清单里声明了 uiMode 等 configChanges，系统深浅色切换不重建 Activity，
+        // 这里重新按当前 uiMode 选状态栏/导航栏图标的明暗。
+        applyEdgeToEdge()
     }
 
     override fun onPause() {
@@ -268,7 +279,6 @@ private fun InAppBrowserScreen(
     var loading by remember { mutableStateOf(true) }
     var panel by remember { mutableStateOf(BrowserPanel.NONE) }
     var sheetOpen by remember { mutableStateOf(false) }
-    var canGoBack by remember { mutableStateOf(false) }
     var canGoForward by remember { mutableStateOf(false) }
     var bookmarks by remember { mutableStateOf(BrowserStore.bookmarks(context)) }
     var history by remember { mutableStateOf(BrowserStore.history(context)) }
@@ -313,7 +323,6 @@ private fun InAppBrowserScreen(
     }
 
     fun syncHistoryState() {
-        canGoBack = webView?.canGoBack() == true
         canGoForward = webView?.canGoForward() == true
     }
 
@@ -397,22 +406,21 @@ private fun InAppBrowserScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .background(MaterialTheme.colorScheme.background)
+            .safeDrawingPadding(),
     ) {
         // 顶栏：状态栏下面留出安全区，地址/搜索胶囊 + 刷新，样式照 Via 的极简顶栏。
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(start = 10.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)
-                .height(44.dp),
+                .padding(start = 10.dp, end = 8.dp, top = 6.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Surface(
                 modifier = Modifier
                     .weight(1f)
-                    .height(44.dp)
+                    .heightIn(min = 44.dp)
                     .border(
                         width = 1.dp,
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f),
@@ -582,6 +590,15 @@ private fun InAppBrowserScreen(
                                     }, 1200)
                                 }
                             }
+
+                            override fun doUpdateVisitedHistory(
+                                view: WebView?,
+                                url: String?,
+                                isReload: Boolean,
+                            ) {
+                                // SPA 的 pushState / replaceState / history.back() 只走这里，不触发整页回调。
+                                syncHistoryState()
+                            }
                         }
                         webChromeClient = object : WebChromeClient() {
                             override fun onProgressChanged(view: WebView?, newProgress: Int) {
@@ -601,6 +618,7 @@ private fun InAppBrowserScreen(
                         if (restoredState == null || restoreState(restoredState) == null) {
                             loadUrl(startUrl)
                         }
+                        syncHistoryState()
                     }
                 },
                 update = {},
@@ -670,8 +688,6 @@ private fun InAppBrowserScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .imePadding()
                     .height(54.dp)
                     .padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
