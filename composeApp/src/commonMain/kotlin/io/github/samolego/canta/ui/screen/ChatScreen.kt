@@ -1169,6 +1169,15 @@ fun ChatScreen(
         }
     }
     /**
+     * 这一批列表变化后要把视图钉回最新一条。
+     *
+     * 必须在**改 [messages] 之前**记下来：新 item 插进 reverseLayout 的 index 0 时，LazyColumn
+     * 会按 key 保住上一帧可见的那条，`firstVisibleItemIndex` 当场从 0 变成 1，事后再看 [atBottom]
+     * 已经晚了。改列表的同一帧直接 `scrollToItem(0)` 也会被旧 key 的锚定盖掉，所以交给
+     * 下面那个按尾巴 id 触发的 effect，在新 item 真正进过组合之后再落底。
+     */
+    var stickBottomOnNextListChange by remember(conversationId) { mutableStateOf(false) }
+    /**
      * 基线：这一条及更早的都已经看过了。首屏落底时钉住，之后只前进不后退。
      *
      * 胶囊上的数字**不**看滚动位置。以前那个数是直接取 `firstVisibleItemIndex` 的，于是往上翻
@@ -1345,7 +1354,7 @@ fun ChatScreen(
         // 冷启动（缓存为空）时 [wasAtBottom] 是 false——那一刻列表还没内容，贴底由下面那段
         // 「首屏落底」负责，不在这里抢。尾巴没变就什么都别动：进来之后人可能已经开始往上翻了。
         if (wasAtBottom && messages.lastOrNull()?.id != entryTailId) {
-            listState.scrollToItem(0)
+            stickBottomOnNextListChange = true
             // 补进来的这些当场就算看过：不这样的话紧跟着的 `LaunchedEffect(messages.lastOrNull()?.id)`
             // 会把它们记成「未读」，右下角先亮一下「新消息 N」再被贴底的判定抹掉。
             seenTailId = messages.lastOrNull()?.id
@@ -1425,9 +1434,9 @@ fun ChatScreen(
         }
         if (merged != messages) {
             val wasAtBottom = atBottom
+            if (wasAtBottom) stickBottomOnNextListChange = true
             messages = merged
             if (wasAtBottom) {
-                listState.scrollToItem(0)
                 seenTailId = messages.lastOrNull()?.id
                 unseenNew = emptySet()
                 // 人贴在底部，这几条才真的看见了：这时候才推已读位置。翻着历史时新消息还没
@@ -1456,11 +1465,12 @@ fun ChatScreen(
         if (fresh.isEmpty()) return
         val merged = mergeMessages(fresh, messages)
         if (merged != messages) {
-            // 同 [refreshTailFull]：先读位置、再改列表、最后把贴底的人钉回最新一条。
+            // 同 [refreshTailFull]：先读位置、再改列表；落底交给按尾巴 id 触发的 effect，
+            // 等新 item 进过组合之后再滚，避免被旧 key 的锚定顶回去。
             val wasAtBottom = atBottom
+            if (wasAtBottom) stickBottomOnNextListChange = true
             messages = merged
             if (wasAtBottom) {
-                listState.scrollToItem(0)
                 seenTailId = messages.lastOrNull()?.id
                 unseenNew = emptySet()
                 // 同 [refreshTailFull]：只有贴在底部才推已读；翻历史时一律留给用户滚回来再算。
@@ -1622,13 +1632,13 @@ fun ChatScreen(
      * 首屏不算「新消息」：那时列表还没量出高度，`scrollToItem` 落不到位，交给下面那段「首屏落底」。
      */
     LaunchedEffect(messages.lastOrNull()?.id, pendingSends.size) {
-        // 乐观发送的那一条也算"来了新消息"：它在列表最底部（自己那一格），人不滚下去就看不见，
-        // 那正是这条改动要解决的"按了发送像没反应"。所以本机泡泡一出现就落一次底。
-        //
-        // **不看 atBottom**：发送是人的主动动作，发出去的那条必须立刻顶上来看得见。以前这里带着
-        // `atBottom`，键盘/表情面板把视口挤矮的那一下 firstVisibleItemIndex 已经不是 0，于是
-        // 新发的那颗表情留在输入栏底下——用户看到的就是"发了但没发出去"。
-        if (pendingSends.isNotEmpty()) listState.scrollToItem(0)
+        // 发送/来新消息的那一帧先等新 item 真正进组合、量出高度，再落底；改列表的同一帧调
+        // `scrollToItem(0)` 会被 LazyColumn 的旧 key 锚定顶回去，新气泡就停在输入栏背后。
+        if (pendingSends.isNotEmpty() || stickBottomOnNextListChange) {
+            withFrameNanos { }
+            listState.scrollToItem(0)
+            stickBottomOnNextListChange = false
+        }
         val last = messages.lastOrNull() ?: return@LaunchedEffect
         if (last.id != tailId) {
             tailId = last.id

@@ -70,8 +70,16 @@ private fun koreanTable(raw: String): List<WordEntry> = tableEntries(raw) { cols
 
 private fun kanaRow(chars: String, romanizations: String): List<ScriptGlyph> {
     val readings = romanizations.split('|')
-    require(chars.length == readings.size) { "Kana rows must align: $chars / $romanizations" }
-    return chars.mapIndexed { index, glyph -> ScriptGlyph(glyph = glyph.toString(), romanization = readings[index]) }
+    // Basic/dakuon rows have one code unit per mora; yōon are two code units (き + small ゃ).
+    val glyphSize = when {
+        chars.length == readings.size -> 1
+        chars.length == readings.size * 2 -> 2
+        else -> error("Kana rows must align: $chars / $romanizations")
+    }
+    return readings.mapIndexed { index, reading ->
+        val start = index * glyphSize
+        ScriptGlyph(glyph = chars.substring(start, start + glyphSize), romanization = reading)
+    }
 }
 
 private fun toKatakana(chars: String): String = chars.map { (it.code + 0x60).toChar() }.joinToString("")

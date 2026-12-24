@@ -376,6 +376,8 @@ class CommentEdgeRead(
         limit: Int,
         viewer: String = "",
         token: String = "",
+        /** Skip the process cache for update checks; successful fresh reads still replace it. */
+        fresh: Boolean = false,
     ): List<PlanComment>? {
         if (base.isEmpty() || kind.isEmpty() || target.isEmpty()) return null
         // 边缘对 limit 的接受范围是 1..100：越界的请求必然 400，那就干脆不发。
@@ -387,7 +389,7 @@ class CommentEdgeRead(
             proof.isEmpty() -> "$kind\u0000$target\u0000$COMMENT_CACHE_ANON"
             else -> null
         }
-        if (cacheKey != null) {
+        if (!fresh && cacheKey != null) {
             cache[cacheKey]?.let { hit ->
                 LogUtils.i(LogUtils.ROUTE_TAG, "评论边缘 · $kind/$target 内存缓存 ${hit.size} 条")
                 return hit

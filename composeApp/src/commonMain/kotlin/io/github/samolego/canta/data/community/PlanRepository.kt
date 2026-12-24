@@ -3897,7 +3897,12 @@ class PlanRepository(
      * 判失败；**不**在调用结束后去看共享的 `lastError`（那一次读里可能已经跑过好几趟 RPC，
      * 别的并发调用也会改写它，读到的未必属于这一趟）。
      */
-    suspend fun appCommentCount(packageName: String, viewer: String = ""): Int? {
+    suspend fun appCommentCount(
+        packageName: String,
+        viewer: String = "",
+        /** 收藏更新检查要绕过 CommentEdgeRead 的进程缓存，避免只看第一次打开详情的旧评论数。 */
+        fresh: Boolean = false,
+    ): Int? {
         if (packageName.isBlank()) return null
         if (COMMENT_EDGE_READ_ENABLED) {
             val proof = callerToken()
@@ -3907,6 +3912,7 @@ class PlanRepository(
                 limit = COMMENT_EDGE_READ_LIMIT,
                 viewer = viewer,
                 token = proof,
+                fresh = fresh,
             )?.let { edge ->
                 markAnswered()
                 return edge.size

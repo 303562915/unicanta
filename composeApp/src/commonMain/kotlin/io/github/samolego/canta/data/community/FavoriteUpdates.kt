@@ -362,7 +362,7 @@ suspend fun refreshFavoriteUpdates(
     )
     if (sharedReached) reachedAny = true
 
-    if (refreshFavoriteApps(savedApps, updates, plans, viewer)) reachedAny = true
+    if (refreshFavoriteAppUpdates(savedApps, updates, plans, viewer)) reachedAny = true
 
     return reachedAny
 }
@@ -402,7 +402,7 @@ private suspend fun refreshFavoriteKind(
  * 收藏应用的刷新：逐个读评论数，读到的才写基线（读不到说明这趟没拿到，不能当成 0 条）。
  * 只查最近 [APP_UPDATE_CHECK_LIMIT] 个；不在这一批里的保留原基线，不按删除处理。
  */
-private suspend fun refreshFavoriteApps(
+suspend fun refreshFavoriteAppUpdates(
     savedApps: AppSavedStore,
     updates: FavoriteUpdateStore,
     plans: PlanRepository,
@@ -415,7 +415,8 @@ private suspend fun refreshFavoriteApps(
     }
     val counts = mutableMapOf<String, Int>()
     for (pkg in ids.take(APP_UPDATE_CHECK_LIMIT)) {
-        val count = attempt { plans.appCommentCount(pkg, viewer) } ?: continue
+        // 不用 CommentEdgeRead 的进程缓存：别人新增的评论不会主动失效本机缓存。
+        val count = attempt { plans.appCommentCount(pkg, viewer, fresh = true) } ?: continue
         counts[pkg] = count
     }
     val nowSaved = savedApps.savedPackages()
