@@ -6,11 +6,13 @@ import {
   resolveMarketName,
   syncIdentityDeviceMeta,
   upsertDeviceMeta,
+  upsertIdentityProfile,
 } from "./identity-device-meta.js";
 
 class FakeD1 {
   constructor({ failWrite = false } = {}) {
     this.deviceMeta = new Map();
+    this.profiles = new Map();
     this.publicDevice = new Map();
     this.planMarketNames = new Map();
     this.deviceNames = new Map(); // 0076：小写 model -> 营销名
@@ -52,6 +54,21 @@ class FakeD1 {
             db.publicDevice.set(userId, {
               android_id: androidId !== "" ? androidId : previous.android_id,
               device_key_short: deviceKeyShort !== "" ? deviceKeyShort : previous.device_key_short,
+              updated_at: updatedAt,
+            });
+          }
+          return { success: true, meta: { changes: changed ? 1 : 0 } };
+        }
+        if (sql.includes("INSERT INTO identity_profile")) {
+          if (db.failWrite) throw new Error("no such table: identity_profile");
+          const [userId, model, codename, updatedAt] = args;
+          const previous = db.profiles.get(userId) ?? { model: "", codename: "", updated_at: "" };
+          const changed = (model !== "" && model !== previous.model)
+            || (codename !== "" && codename !== previous.codename);
+          if (changed) {
+            db.profiles.set(userId, {
+              model: model !== "" ? model : previous.model,
+              codename: codename !== "" ? codename : previous.codename,
               updated_at: updatedAt,
             });
           }
@@ -226,6 +243,26 @@ describe("syncIdentityDeviceMeta", () => {
     expect(db.deviceMeta.get("10004").market_name).toBe("Client Market Name");
   });
 
+  it("persists model/codename into identity_profile so the admin users view shows the device", async () => {
+    const db = new FakeD1();
+    const env = envOf(db);
+    await syncIdentityDeviceMeta(env, "10003", { model: "SM-F9710", codename: "b5q" }, { headers: new Headers() });
+    expect(db.profiles.get("10003")).toMatchObject({ model: "SM-F9710", codename: "b5q" });
+    // 后续没带机型 / codename 的 bind 不清空已有值。
+    await syncIdentityDeviceMeta(env, "10003", {}, { headers: new Headers() });
+    expect(db.profiles.get("10003")).toMatchObject({ model: "SM-F9710", codename: "b5q" });
+    // 只带 model 时保留 codename。
+    await syncIdentityDeviceMeta(env, "10003", { model: "SM-NEW" }, { headers: new Headers() });
+    expect(db.profiles.get("10003")).toMatchObject({ model: "SM-NEW", codename: "b5q" });
+  });
+
+  it("skips identity_profile writes for invalid user ids or empty model/codename", async () => {
+    const db = new FakeD1();
+    expect(await upsertIdentityProfile(envOf(db), "not-a-user", { model: "Pixel" })).toBe(false);
+    expect(await upsertIdentityProfile(envOf(db), "10003", {})).toBe(false);
+    expect(db.sql).toHaveLength(0);
+  });
+
   it("does not invent a market_name from the model when no plan row can resolve it", async () => {
     const db = new FakeD1();
     await syncIdentityDeviceMeta(envOf(db), "10003", { model: "SM-UNKNOWN" }, { headers: new Headers() });
@@ -239,6 +276,7 @@ describe("syncIdentityDeviceMeta", () => {
     expect(await syncIdentityDeviceMeta(env, "10003", {}, { headers: new Headers() })).toEqual({
       written: false,
       values: {
+        model: "", codename: "",
         rom: "", romVersion: 0, romBuild: "", ipRegion: "", marketName: "",
         androidId: "", deviceKeyShort: "",
       },

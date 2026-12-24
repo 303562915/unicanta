@@ -43,6 +43,17 @@ const UPSERT_DEVICE_META_SQL = `
      OR (excluded.market_name <> '' AND excluded.market_name <> identity_device_meta.market_name)
 `;
 
+const UPSERT_PROFILE_SQL = `
+  INSERT INTO identity_profile (user_id, model, codename, updated_at)
+  VALUES (?, ?, ?, ?)
+  ON CONFLICT(user_id) DO UPDATE SET
+    model = CASE WHEN excluded.model <> '' THEN excluded.model ELSE identity_profile.model END,
+    codename = CASE WHEN excluded.codename <> '' THEN excluded.codename ELSE identity_profile.codename END,
+    updated_at = excluded.updated_at
+  WHERE (excluded.model <> '' AND excluded.model <> identity_profile.model)
+     OR (excluded.codename <> '' AND excluded.codename <> identity_profile.codename)
+`;
+
 const UPSERT_PUBLIC_DEVICE_SQL = `
   INSERT INTO identity_public_device (user_id, android_id, device_key_short, updated_at)
   VALUES (?, ?, ?, ?)
@@ -201,6 +212,25 @@ export async function upsertDeviceMeta(env, userId, meta, now = Date.now()) {
 }
 
 /**
+ * 身份档案（0017）：`identity_profile.model` / `codename` 才是管理后台「设备」列读的字段。
+ * `identity-bind` 是客户端每次启动都会走的登录路径，所以模型不能再只靠打开社区页的 `user-login` 来写。
+ * 字段缺省时保留旧值，不覆盖、不清空；没有任何可写值时返回 `false` 且不发 SQL。
+ */
+export async function upsertIdentityProfile(env, userId, meta, now = Date.now()) {
+  if (!hasD1(env)) return false;
+  const id = String(userId ?? "");
+  if (!/^[0-9]{1,20}$/.test(id)) return false;
+  const model = cleanText(meta?.model, DEVICE_META_MAX.model);
+  const codename = cleanText(meta?.codename, DEVICE_META_MAX.codename);
+  if (model === "" && codename === "") return false;
+
+  await env.DB.prepare(UPSERT_PROFILE_SQL)
+    .bind(id, model, codename, canonicalUtc(now))
+    .run();
+  return true;
+}
+
+/**
  * 公开设备投影（0059）：只写主页显示用的 ANDROID_ID 与设备键前 16 位。
  * 字段缺省时保留旧值；没有任何可写值或表还没迁移时返回 false，不影响登录主路径。
  */
@@ -224,7 +254,8 @@ export async function upsertPublicDevice(env, userId, meta, now = Date.now()) {
 
 /**
  * 写入口共用的同步函数：客户端字段 + Cloudflare 属地 + 可解析的市场名 → identity_device_meta，
- * 同时把主页公开的 android_id / 设备键前 16 位写入 identity_public_device（0059）。
+ * 同时把 `model` / `codename` 写入 `identity_profile`（管理后台「设备」列读的就是这里），
+ * 把主页公开的 android_id / 设备键前 16 位写入 identity_public_device（0059）。
  * 返回 `{ written, values }`，方便调用方只做 best-effort 处理。
  */
 export async function syncIdentityDeviceMeta(env, userId, payload, request, now = Date.now()) {
@@ -234,6 +265,8 @@ export async function syncIdentityDeviceMeta(env, userId, payload, request, now 
     ? meta.marketName
     : await resolveMarketName(env, meta.model, meta.codename);
   const values = {
+    model: meta.model,
+    codename: meta.codename,
     rom: meta.rom,
     romVersion: meta.romVersion,
     romBuild: meta.romBuild,
@@ -243,6 +276,7 @@ export async function syncIdentityDeviceMeta(env, userId, payload, request, now 
     deviceKeyShort: meta.deviceKeyShort,
   };
   const metaWritten = await upsertDeviceMeta(env, userId, values, now);
+  const profileWritten = await upsertIdentityProfile(env, userId, values, now);
   const publicWritten = await upsertPublicDevice(env, userId, values, now);
-  return { written: metaWritten || publicWritten, values };
+  return { written: metaWritten || profileWritten || publicWritten, values };
 }
