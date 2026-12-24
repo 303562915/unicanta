@@ -370,6 +370,36 @@
   "reply_to_id": null
  },
  {
+  "author": "#32116",
+  "author_id": "32116",
+  "body": "这个是屏幕编辑功能的小组件吧，跟智能助理有关，删了有些功能就不能用，也打不开小组件界面",
+  "created_at": "2026-12-24T03:41:21.550000Z",
+  "id": 1798083681550875,
+  "post_id": 1798031682319507,
+  "reply_to_author": "",
+  "reply_to_id": null
+ },
+ {
+  "author": "SY",
+  "author_id": "30346",
+  "body": "快应用框架问题",
+  "created_at": "2026-12-24T10:18:58.233000Z",
+  "id": 1798107538233797,
+  "post_id": 1798031682319507,
+  "reply_to_author": "",
+  "reply_to_id": null
+ },
+ {
+  "author": "魅儿",
+  "author_id": "26381",
+  "body": "请问不解bl，临时root可以删吗？",
+  "created_at": "2026-12-24T13:53:31.739000Z",
+  "id": 1798120411739436,
+  "post_id": 1797943701256006,
+  "reply_to_author": "",
+  "reply_to_id": null
+ },
+ {
   "author": "Seven",
   "author_id": "13057",
   "body": "你可能是把澎湃AI引擎删了",
@@ -516,6 +546,16 @@
   "created_at": "2026-12-17T12:56:40.184342Z",
   "id": 32,
   "post_id": 8,
+  "reply_to_author": "",
+  "reply_to_id": null
+ },
+ {
+  "author": "达维多维奇",
+  "author_id": "11843",
+  "body": "不删手机没法用",
+  "created_at": "2026-12-24T06:38:28.306135Z",
+  "id": 33,
+  "post_id": 13,
   "reply_to_author": "",
   "reply_to_id": null
  },
