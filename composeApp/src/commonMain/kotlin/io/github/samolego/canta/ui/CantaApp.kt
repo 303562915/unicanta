@@ -1519,6 +1519,30 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     // `identity.known` 为假时这一趟干脆不请求：未登记的 token 必然 401，等 identityUserId
     // 写下来这个 effect 自己会重跑；请求本身也留了重试，冷启动的网络抖动不会立刻变成报错。
     val identityUserId by settingsViewModel.identityUserId.collectAsStateWithLifecycle()
+    // 互动消息的已读游标：账号名下存了一份（D1 `inbox_seen_kinds`），本机也存一份。
+    // 身份确定后对一次账：先把服务端的四栏游标并进本机（只前进），本机更新过位置后再推回服务端
+    // （升级前没同步过的本地游标、别的设备读到的位置靠这一下补齐）。重装 / 清数据后本机是空的，
+    // 靠这一步把历史通知标回已读，而不是从头再亮一遍红点。
+    LaunchedEffect(identityUserId) {
+        if (identityUserId <= 0L) return@LaunchedEffect
+        deps.notes.ensureReady()
+        val identity = DeviceIdentity.current(deps.settings)
+        if (!identity.known) return@LaunchedEffect
+        val owner = identity.owner
+        val remote = communityRepository.inboxSeen(identity.token)
+        // 换了账号（恢复码认回别的号）时把上一个身份的本地游标清掉，再把服务端的并进来；
+        // 同一账号、这次没取到服务端游标就不动本地那份（等下次成功了再对）。
+        val sameOwner = deps.notes.inboxSeenOwner.value.let { it.isEmpty() || it == owner }
+        if (!sameOwner || !remote.isNullOrBlank()) {
+            deps.notes.markInboxSeen(remote.orEmpty(), owner)
+        }
+        val local = deps.notes.inboxSeenAt.value
+        inboxSeenAt = local
+        countTick++
+        if (local.isNotBlank() && local != remote) {
+            communityRepository.inboxSeenMark(identity.token, local)
+        }
+    }
     LaunchedEffect(currentRoute, countTick, inboxSeenAt, inboxSummaryRetry, identityUserId) {
         // The three pages that carry the count: the app list (top bar bell), the messages page
         // (its own row and the bar entry) and the interactions list. Anywhere else the number is
@@ -3632,9 +3656,12 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     unreadCount = unreadReplies,
                     onInboxSeen = { _, cursors ->
                         coroutineScope.launch {
-                            deps.notes.markInboxSeen(cursors)
-                            inboxSeenAt = deps.notes.inboxSeenAt.value
+                            deps.notes.markInboxSeen(cursors, interactionsIdentity.owner)
+                            val seenNow = deps.notes.inboxSeenAt.value
+                            inboxSeenAt = seenNow
                             countTick++
+                            // 读到的新位置同步回账号名下：卸载重装后靠它恢复，不再把历史当新消息。
+                            communityRepository.inboxSeenMark(interactionsIdentity.token, seenNow)
                         }
                     },
                     onOpenPlanComment = { id, commentId ->

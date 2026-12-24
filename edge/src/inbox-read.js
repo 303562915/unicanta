@@ -498,6 +498,63 @@ const SEEN_UPSERT_SQL = `INSERT INTO inbox_seen (user_id, seen_at, updated_at) V
     seen_at = CASE WHEN excluded.seen_at > inbox_seen.seen_at THEN excluded.seen_at ELSE inbox_seen.seen_at END,
     updated_at = excluded.updated_at`;
 
+const SEEN_KINDS_SQL = "SELECT kind, seen_at FROM inbox_seen_kinds WHERE user_id = ?";
+
+const SEEN_KIND_UPSERT_SQL = `INSERT INTO inbox_seen_kinds (user_id, kind, seen_at, updated_at) VALUES (?, ?, ?, ?)
+  ON CONFLICT(user_id, kind) DO UPDATE SET
+    seen_at = CASE WHEN excluded.seen_at > inbox_seen_kinds.seen_at THEN excluded.seen_at ELSE inbox_seen_kinds.seen_at END,
+    updated_at = excluded.updated_at`;
+
+/** 四栏名字，与客户端 `InboxKind` 的 `wire` 一致；多出来的栏没有位置可存。 */
+const SEEN_KINDS = Object.freeze(CLIENT_KINDS.slice(0, 4));
+
+/** 账号名下真的存着的四栏游标；没有行 / 坏值都当「这一栏没读过」。 */
+async function storedKindSeen(env, userId) {
+  const seen = {};
+  try {
+    const result = await env.DB.prepare(SEEN_KINDS_SQL).bind(userId).all();
+    for (const row of Array.isArray(result?.results) ? result.results : []) {
+      const kind = typeof row?.kind === "string" ? row.kind : "";
+      const stamp = row?.seen_at;
+      if (SEEN_KINDS.includes(kind) && isCanonicalStamp(stamp)) seen[kind] = stamp;
+    }
+  } catch {
+    // 0099 这张表还没打上来（部署先于迁移）时退化成只有请求游标，别让整个摘要 503。
+  }
+  // 0018 的整箱水位：只有某一栏还没有自己的行时才拿它兜底，老版本读过的不再重新算未读。
+  if (SEEN_KINDS.some((kind) => !seen[kind])) {
+    try {
+      const legacy = await env.DB.prepare(SEEN_SQL).bind(userId).first();
+      if (isCanonicalStamp(legacy?.seen_at)) {
+        for (const kind of SEEN_KINDS) {
+          if (!seen[kind]) seen[kind] = legacy.seen_at;
+        }
+      }
+    } catch {
+      // 读不到旧水位就当没有；已读位置退一步由本机游标决定。
+    }
+  }
+  return seen;
+}
+
+/** 把四栏里给出的游标逐栏往前推；一条 batch 做完，只写比库里晚的（SQL 里 `CASE` 兜底）。 */
+async function writeKindSeen(env, userId, cursors, now) {
+  const statements = SEEN_KINDS
+    .filter((kind) => isCanonicalStamp(cursors[kind]))
+    .map((kind) => env.DB.prepare(SEEN_KIND_UPSERT_SQL).bind(userId, kind, cursors[kind], now));
+  if (statements.length > 0) await env.DB.batch(statements);
+}
+
+/** 四栏游标里最晚的那个瞬间；一栏都没有就是空串。 */
+function latestSeen(stored) {
+  let latest = "";
+  for (const kind of SEEN_KINDS) {
+    const stamp = stored[kind];
+    if (isCanonicalStamp(stamp) && stamp > latest) latest = stamp;
+  }
+  return latest;
+}
+
 function placeholders(count) {
   return new Array(count).fill("?").join(", ");
 }
@@ -776,7 +833,14 @@ async function readSummary(request, env) {
   if (!query) return jsonResponse({ error: "invalid_query" }, 400);
 
   const { userId, displayName } = auth.you;
-  const cursors = Object.fromEntries(InboxKindKeys.map((kind) => [kind, query.cursors[kind] ?? null]));
+  // 请求带来的游标（客户端本机的）与账号名下存着的游标（重装 / 换设备也还在）取每栏更晚的那个：
+  // 本机领先说明是升级前没同步过的旧本地记录，服务端领先说明这次是重装后从服务端恢复。
+  const stored = await storedKindSeen(env, userId);
+  const effective = {};
+  for (const kind of InboxKindKeys) {
+    effective[kind] = laterStamp(query.cursors[kind] ?? null, stored[kind] ?? null);
+  }
+  const cursors = Object.fromEntries(InboxKindKeys.map((kind) => [kind, effective[kind] ?? null]));
   const row = await env.DB.prepare(SUMMARY_SQL).bind(...summaryParams({
     who: userId,
     name: displayName,
@@ -804,16 +868,26 @@ async function readSummary(request, env) {
     unread,
     newest_comment_id: newest.length ? Math.max(...newest) : 0,
     checked_at: canonicalUtcNow(),
-    seen: Object.fromEntries(Object.entries(query.cursors)),
-    seen_at: "",
+    // 每栏「这次实际是按哪个位置算的」：客户端把 server 这四栏并回本机（只前进）。
+    seen: Object.fromEntries(Object.entries(effective).filter(([, stamp]) => Boolean(stamp))),
+    seen_at: latestSeen(effective),
   };
   return jsonResponse(body, 200);
 }
 
 async function markSeen(request, env) {
-  if (request.method !== "POST") return jsonResponse({ error: "method_not_allowed" }, 405, { Allow: "POST" });
+  if (request.method !== "POST" && request.method !== "GET") {
+    return jsonResponse({ error: "method_not_allowed" }, 405, { Allow: "GET, POST" });
+  }
   const auth = await whoAmI(request, env);
   if (!auth.you) return jsonResponse({ error: auth.error }, auth.status);
+  const { userId } = auth.you;
+
+  // GET：只读账号名下存着的四栏游标。重装 / 换设备后用它把已读位置接回来。
+  if (request.method === "GET") {
+    const stored = await storedKindSeen(env, userId);
+    return jsonResponse({ ok: true, seen: stored, seen_at: latestSeen(stored) }, 200);
+  }
 
   const raw = await request.text();
   if (raw.length > MAX_SEEN_BODY_BYTES) return jsonResponse({ error: "invalid_body" }, 400);
@@ -827,19 +901,37 @@ async function markSeen(request, env) {
     return jsonResponse({ error: "invalid_body" }, 400);
   }
 
-  const supplied = parsed.seenAt ?? parsed.seen_at ?? parsed.before ?? parsed.p_seen_at;
-  if (!isCanonicalStamp(supplied)) return jsonResponse({ error: "invalid_query" }, 400);
-
-  const { userId } = auth.you;
   const now = canonicalUtcNow();
-  // 只往前推：一个晚到的旧时刻改不动已经读过的位置（与 Supabase 的 `greatest` 同一规则）。
-  await env.DB.prepare(SEEN_UPSERT_SQL).bind(userId, supplied, now).run();
-  const stored = await env.DB.prepare(SEEN_SQL).bind(userId).first();
-  return jsonResponse({ ok: true, seen_at: laterStamp(stored?.seen_at, supplied) ?? "" }, 200);
+  const cursors = {};
+  if (parsed.seen !== undefined) {
+    // 新形状：`{ seen: { reply, plan_comment, comment_heart, plan_heart } }`，每栏各自推进。
+    if (parsed.seen === null || typeof parsed.seen !== "object" || Array.isArray(parsed.seen)) {
+      return jsonResponse({ error: "invalid_body" }, 400);
+    }
+    for (const [kind, stamp] of Object.entries(parsed.seen)) {
+      if (!SEEN_KINDS.includes(kind) || !isCanonicalStamp(stamp)) {
+        return jsonResponse({ error: "invalid_query" }, 400);
+      }
+      cursors[kind] = stamp;
+    }
+    if (Object.keys(cursors).length === 0) return jsonResponse({ error: "invalid_query" }, 400);
+  } else {
+    // 老形状：`{ seenAt }` 一个整箱水位，等价于四栏都读到那个瞬间（与旧客户端兼容）。
+    const supplied = parsed.seenAt ?? parsed.seen_at ?? parsed.before ?? parsed.p_seen_at;
+    if (!isCanonicalStamp(supplied)) return jsonResponse({ error: "invalid_query" }, 400);
+    for (const kind of SEEN_KINDS) cursors[kind] = supplied;
+    // 0018 那张单值表也照旧写一份：老客户端读它。
+    await env.DB.prepare(SEEN_UPSERT_SQL).bind(userId, supplied, now).run();
+  }
+
+  // 只往前推：一个晚到的旧时刻改不动已经读过的位置（SQL 里 `CASE` 取较大的那个）。
+  await writeKindSeen(env, userId, cursors, now);
+  const stored = await storedKindSeen(env, userId);
+  return jsonResponse({ ok: true, seen: stored, seen_at: latestSeen(stored) }, 200);
 }
 
 /**
- * `GET /api/v1/inbox`、`GET /api/v1/inbox-summary`、`POST /api/v1/inbox-seen`。
+ * `GET /api/v1/inbox`、`GET /api/v1/inbox-summary`、`GET|POST /api/v1/inbox-seen`。
  *
  * 不认识的路径返回 `null`（与 `commentWrite` / `voteWrite` 同一约定：读侧模块只接管自己那段，
  * 前面的路由继续往下走）。

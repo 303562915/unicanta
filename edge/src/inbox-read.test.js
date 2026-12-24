@@ -75,6 +75,8 @@ function tables() {
     hiddenComments: [],
     hiddenBoosts: [],
     tokens: {},
+    inboxSeen: new Map(),
+    inboxSeenKinds: new Map(),
   };
 }
 
@@ -281,6 +283,32 @@ class FakeInboxD1 {
       if (sql.includes("identity_credential_fingerprint")) {
         const token = db.t.tokens[args[0]];
         return token ? { user_id: token.userId, display_name: token.displayName } : null;
+      }
+      if (sql.includes("FROM inbox_seen_kinds WHERE user_id")) {
+        const userId = String(args[0]);
+        const rows = [];
+        for (const [key, seenAt] of db.t.inboxSeenKinds) {
+          const [owner, kind] = key.split("\u0000");
+          if (owner === userId) rows.push({ kind, seen_at: seenAt });
+        }
+        return { results: rows };
+      }
+      if (sql.includes("SELECT seen_at FROM inbox_seen WHERE user_id")) {
+        const seenAt = db.t.inboxSeen.get(String(args[0]));
+        return seenAt === undefined ? null : { seen_at: seenAt };
+      }
+      if (sql.includes("INSERT INTO inbox_seen_kinds")) {
+        const [userId, kind, seenAt] = args;
+        const key = `${userId}\u0000${kind}`;
+        const old = db.t.inboxSeenKinds.get(key) ?? "";
+        if (seenAt > old) db.t.inboxSeenKinds.set(key, seenAt);
+        return { results: [], success: true, meta: { changes: 1 } };
+      }
+      if (sql.includes("INSERT INTO inbox_seen (")) {
+        const [userId, seenAt] = args;
+        const old = db.t.inboxSeen.get(userId) ?? "";
+        if (seenAt > old) db.t.inboxSeen.set(userId, seenAt);
+        return { results: [], success: true, meta: { changes: 1 } };
       }
       const kind = /\/\* inbox-kind:(\w+) \*\//.exec(sql)?.[1];
       if (kind) {
@@ -522,6 +550,80 @@ describe("inbox read over D1 tables", () => {
     expect(partial.body.replies).toBe(2);
     const invalid = await call(db, "/api/v1/inbox-summary?seen=garbage");
     expect(invalid.status).toBe(400);
+  });
+
+  it("keeps per-kind read cursors per identity and restores them for a fresh install", async () => {
+    const db = await setup();
+    // 新装（本机没游标）时，服务端存着的四栏位置直接参与计数。
+    await call(db, "/api/v1/inbox-seen", { method: "POST", body: { seen: { comment_heart: stamp(22) } } });
+
+    const restored = await call(db, "/api/v1/inbox-seen");
+    expect(restored.status).toBe(200);
+    expect(restored.body.seen).toEqual({ comment_heart: stamp(22) });
+
+    const summary = await call(db, "/api/v1/inbox-summary");
+    expect(summary.status).toBe(200);
+    expect(summary.body.comment_hearts).toBe(1);
+    expect(summary.body.replies).toBe(2);
+    expect(summary.body.seen).toEqual({ comment_heart: stamp(22) });
+    // 请求带本机更新的游标时取更晚的那个；旧游标不会把已读位置拉回去。
+    const later = await call(db, `/api/v1/inbox-summary?seen_reply=${encodeURIComponent(stamp(59))}`);
+    expect(later.body.replies).toBe(0);
+    const earlier = await call(db, `/api/v1/inbox-summary?seen_comment_heart=${encodeURIComponent(stamp(10))}`);
+    expect(earlier.body.comment_hearts).toBe(1);
+  });
+
+  it("moves each kind forward only and keeps the legacy whole-inbox cursor working", async () => {
+    const db = await setup();
+    await call(db, "/api/v1/inbox-seen", { method: "POST", body: { seen: { reply: stamp(59) } } });
+    // 晚到的旧时刻改不动已读位置
+    const stale = await call(db, "/api/v1/inbox-seen", { method: "POST", body: { seen: { reply: stamp(10) } } });
+    expect(stale.body.seen.reply).toBe(stamp(59));
+    expect((await call(db, "/api/v1/inbox-summary")).body.replies).toBe(0);
+
+    // 老形状 { seenAt } 等价于四栏都在那个瞬间读过
+    await call(db, "/api/v1/inbox-seen", { method: "POST", body: { seenAt: stamp(59) } });
+    const all = await call(db, "/api/v1/inbox-summary");
+    expect(all.body.total).toBe(0);
+    expect(all.body.seen).toEqual({
+      reply: stamp(59),
+      plan_comment: stamp(59),
+      comment_heart: stamp(59),
+      plan_heart: stamp(59),
+    });
+  });
+
+  it("falls back to the legacy single watermark and survives the kinds table being absent", async () => {
+    const db = await setup();
+    db.t.inboxSeen.set(ME, stamp(59));
+    const legacyOnly = await call(db, "/api/v1/inbox-summary");
+    expect(legacyOnly.status).toBe(200);
+    expect(legacyOnly.body.total).toBe(0);
+    expect(legacyOnly.body.seen).toEqual({
+      reply: stamp(59),
+      plan_comment: stamp(59),
+      comment_heart: stamp(59),
+      plan_heart: stamp(59),
+    });
+
+    // 0099 还没打上来（部署先于迁移）：摘要仍然 200，用请求游标计数。
+    const missing = new FakeInboxD1();
+    missing.t.tokens = db.t.tokens;
+    const originalPrepare = missing.prepare.bind(missing);
+    missing.prepare = (sql) => {
+      if (sql.includes("inbox_seen_kinds")) throw new Error("no such table: inbox_seen_kinds");
+      return originalPrepare(sql);
+    };
+    const tolerated = await call(missing, "/api/v1/inbox-summary");
+    expect(tolerated.status).toBe(200);
+    expect(tolerated.body.total).toBe(9);
+  });
+
+  it("rejects unknown kinds and non-canonical stamps", async () => {
+    const db = await setup();
+    expect((await call(db, "/api/v1/inbox-seen", { method: "POST", body: { seen: { followers: stamp(1) } } })).status).toBe(400);
+    expect((await call(db, "/api/v1/inbox-seen", { method: "POST", body: { seen: { reply: "garbage" } } })).status).toBe(400);
+    expect((await call(db, "/api/v1/inbox-seen", { method: "POST", body: { seen: {} } })).status).toBe(400);
   });
 
   it("walks the whole feed by cursor without skipping or repeating a row", async () => {

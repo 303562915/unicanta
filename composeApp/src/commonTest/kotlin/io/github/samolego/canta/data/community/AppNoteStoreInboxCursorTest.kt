@@ -132,6 +132,28 @@ class AppNoteStoreInboxCursorTest {
     }
 
     @Test
+    fun aDifferentOwnerStartsFromEmptyAndTheOwnerSurvivesARestart() = runTest {
+        val storage = MemoryStorage()
+        val store = AppNoteStore(storage)
+        store.markInboxSeen(InboxCursors.of(ten).encode(), owner = "10001")
+        assertEquals("10001", store.inboxSeenOwner.value)
+
+        // 换号：上一个身份的已读位置不能留给新账号。
+        store.markInboxSeen("", owner = "10002")
+        assertEquals(InboxCursors.EMPTY, cursors(store))
+        assertEquals("10002", store.inboxSeenOwner.value)
+
+        // 新账号从服务端恢复自己的位置。
+        store.markInboxSeen(InboxCursors.of(nine).encode(), owner = "10002")
+        assertEquals(nine, cursors(store)[InboxKind.REPLY])
+
+        val reopened = AppNoteStore(storage)
+        reopened.ensureReady()
+        assertEquals("10002", reopened.inboxSeenOwner.value)
+        assertEquals(nine, cursors(reopened)[InboxKind.REPLY])
+    }
+
+    @Test
     fun theSingleValueIsKeptAsTheNewestOfTheFour() = runTest {
         val storage = MemoryStorage()
         val store = AppNoteStore(storage)

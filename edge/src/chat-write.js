@@ -10,6 +10,7 @@
 //   message_hide              -> boolean（只对自己生效）
 //   message_pin               -> boolean
 //   message_read              -> boolean
+//   conversations_mark_all_read -> integer（自己的成员行里真的动了几行）
 //   conversation_typing       -> boolean（2 秒内重复调用直接答 true，不写库）
 //   conversation_pin/mute/fold/set_nickname -> boolean
 //   conversation_clear_history-> integer（这次真的新藏了几条）
@@ -53,6 +54,7 @@ const WRITE_FUNCTIONS = new Set([
   "message_hide",
   "message_pin",
   "message_read",
+  "conversations_mark_all_read",
   "conversation_typing",
   "conversation_pin",
   "conversation_mute",
@@ -429,6 +431,21 @@ async function messageRead(env, me, payload, now) {
   return jsonResponse(Number(result?.meta?.changes ?? 0) > 0, 200);
 }
 
+/**
+ * 所有会话的已读位置一起推到现在，返回真的动了几行。
+ *
+ * 与 Supabase 的 `conversations_mark_all_read` 同一语义：只动自己的成员行（`member = me`），
+ * 别人的读位置不受影响。聊天已切到 D1，这条以前漏在边缘之外、客户端会打到 Supabase 的旧库，
+ * 结果本地先清 0、下一次刷新又按 D1 的旧 last_read_at 把未读算回来。
+ */
+async function conversationsMarkAllRead(env, me, payload, now) {
+  const result = await env.DB.prepare(
+    "UPDATE conversation_members SET last_read_at = ?1 WHERE member = ?2",
+  ).bind(canonicalUtc(now), me).run();
+
+  return jsonResponse(Number(result?.meta?.changes ?? 0) || 0, 200);
+}
+
 async function conversationTyping(env, me, payload, now) {
   const conversationId = toId(payload.conversation);
   if (conversationId === null) return jsonResponse(false, 200);
@@ -535,6 +552,7 @@ export async function writeChatPayload(payload, env, me, displayName) {
   if (fn === "message_hide") return messageHide(env, me, payload, now);
   if (fn === "message_pin") return messagePin(env, me, payload, now);
   if (fn === "message_read") return messageRead(env, me, payload, now);
+  if (fn === "conversations_mark_all_read") return conversationsMarkAllRead(env, me, payload, now);
   if (fn === "conversation_typing") return conversationTyping(env, me, payload, now);
   if (fn === "conversation_set_nickname") return conversationSetNickname(env, me, payload);
 

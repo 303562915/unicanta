@@ -71,6 +71,13 @@ private data class AppNotesBlob(
      */
     val inboxSeenAt: String = "",
     /**
+     * 这份游标是谁的：身份号（`canta_users.id`）或没拿到号码前的 token。
+     *
+     * 游标现在也会同步到服务端账号名下；这一格用来识别「换号了没」——换了账号，上一个身份的
+     * 已读位置不能留给新账号，也不该推给新账号的服务端记录。
+     */
+    val inboxSeenOwner: String = "",
+    /**
      * Comments written but not sent, keyed by what they answer ("plan:12", "app:com.a"): leaving
      * the page, or answering a call, must not throw away something half-typed.
      *
@@ -98,6 +105,7 @@ class AppNoteStore(private val storage: AppBlobStorage) {
     private val _lastSeenReplyId = MutableStateFlow(0L)
     private val _inboxSeenCursors = MutableStateFlow(InboxCursors.EMPTY)
     private val _inboxSeenAt = MutableStateFlow("")
+    private val _inboxSeenOwner = MutableStateFlow("")
     private val _commentDrafts = MutableStateFlow<Map<String, String>>(emptyMap())
 
     /** Reviews by package name, newest first. */
@@ -130,6 +138,9 @@ class AppNoteStore(private val storage: AppBlobStorage) {
      */
     val inboxSeenAt: StateFlow<String> = _inboxSeenAt.asStateFlow()
 
+    /** 这份游标属于哪个身份；空串表示旧版本留下的、还没认领（第一次同步时补上）。 */
+    val inboxSeenOwner: StateFlow<String> = _inboxSeenOwner.asStateFlow()
+
     /** Comments written but not sent, by target key; see [draftOf] and [setDraft]. */
     val commentDrafts: StateFlow<Map<String, String>> = _commentDrafts.asStateFlow()
 
@@ -156,6 +167,7 @@ class AppNoteStore(private val storage: AppBlobStorage) {
                     InboxCursors.decode(blob.inboxSeenAt)
                 }
                 _inboxSeenAt.value = _inboxSeenCursors.value.encode()
+                _inboxSeenOwner.value = blob.inboxSeenOwner
                 _commentDrafts.value = blob.commentDrafts
             }
         }
@@ -287,15 +299,35 @@ class AppNoteStore(private val storage: AppBlobStorage) {
      * answers no `checked_at` leaves every position where it was, so this answers false and the dot
      * does not blink.
      */
-    suspend fun markInboxSeen(at: String): Boolean {
+    suspend fun markInboxSeen(at: String, owner: String = ""): Boolean {
         val incoming = InboxCursors.decode(at)
-        if (incoming.isBlank) return false
+        if (incoming.isBlank && owner.isEmpty()) return false
         ensureLoaded()
         return mutex.withLock {
             val before = _inboxSeenCursors.value
             var after = before
+            var nextOwner = _inboxSeenOwner.value
+            if (owner.isNotEmpty()) {
+                when {
+                    // 旧版本留下的游标没记过身份：第一次同步时认领，不丢本地已经读过的位置。
+                    nextOwner.isEmpty() -> nextOwner = owner
+                    // 换号了：上一个身份的已读位置不能留给新账号。
+                    nextOwner != owner -> {
+                        after = InboxCursors.EMPTY
+                        nextOwner = owner
+                    }
+                }
+            }
+            if (incoming.isBlank) {
+                // 只有身份变了（本机游标刚被清掉）时才会走到这里：写一份空的、把 owner 记住。
+                if (after == before && nextOwner == _inboxSeenOwner.value) return@withLock false
+                _inboxSeenOwner.value = nextOwner
+                writeCursors(after)
+                return@withLock after == InboxCursors.of(after.latest)
+            }
             InboxKind.entries.forEach { kind -> after = after.with(kind, incoming[kind]) }
-            if (after == before) return@withLock false
+            if (after == before && nextOwner == _inboxSeenOwner.value) return@withLock false
+            _inboxSeenOwner.value = nextOwner
             writeCursors(after)
             after == InboxCursors.of(after.latest)
         }
@@ -366,6 +398,7 @@ class AppNoteStore(private val storage: AppBlobStorage) {
             }.toMap(),
             // The single-cursor mirror an older build reads: the newest of the four.
             inboxSeenAt = _inboxSeenCursors.value.latest,
+            inboxSeenOwner = _inboxSeenOwner.value,
             commentDrafts = _commentDrafts.value,
         )
         runCatching {

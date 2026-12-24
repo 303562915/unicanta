@@ -37,6 +37,7 @@ class ChatEdgeTest {
         assertTrue(isChatEdgeFunction("messages_for"))
         assertTrue(isChatEdgeFunction("message_send"))
         assertTrue(isChatEdgeFunction("group_invite_join"))
+        assertTrue(isChatEdgeFunction("conversations_mark_all_read"), "mark-all-read must reach the D1 chat endpoint")
         assertFalse(isChatEdgeFunction("followers_of"))
         assertFalse(isChatEdgeFunction(""))
     }

@@ -8,6 +8,7 @@ import io.ktor.client.request.HttpRequestData
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -296,6 +297,63 @@ class InboxCloudflareReadTest {
             assertEquals(listOf("/api/v1/inbox", "/api/v1/inbox-summary"), calls)
             assertTrue(unexpectedRequests.isEmpty(), "CF failures must not trigger RPC or another host")
         }
+    }
+
+    @Test
+    fun inboxSeenRestoresServerCursorsAndMarkSendsOnlyCanonicalKinds() = runBlocking {
+        val requests = mutableListOf<String>()
+        val posted = mutableListOf<String>()
+        val authHeaders = mutableListOf<String>()
+        val engine = MockEngine { request ->
+            requests += "${request.method.value} ${request.url.encodedPath}"
+            authHeaders += request.headers[HttpHeaders.Authorization].orEmpty()
+            if (request.url.host != edgeHost || request.url.encodedPath != "/api/v1/inbox-seen") {
+                respondError(HttpStatusCode.BadRequest)
+            } else if (request.method == HttpMethod.Get) {
+                respond(
+                    """{"ok":true,"seen":{"reply":"$t1","comment_heart":"$t3"},"seen_at":"$t3"}""",
+                    HttpStatusCode.OK,
+                    jsonHeaders,
+                )
+            } else {
+                posted += (request.body as? TextContent)?.text.orEmpty()
+                respond("""{"ok":true}""", HttpStatusCode.OK, jsonHeaders)
+            }
+        }
+        val repository = PlanRepository(
+            client = HttpClient(engine),
+            identityToken = { fixtureToken },
+        )
+
+        val restored = InboxCursors.decode(assertNotNull(repository.inboxSeen(fixtureToken)))
+        assertEquals(t1, restored.reply)
+        assertEquals(t3, restored.commentHeart)
+        assertEquals("", restored.planComment)
+
+        val cursor = InboxCursors.EMPTY.put(InboxKind.REPLY, t4).put(InboxKind.PLAN_COMMENT, t2)
+        assertTrue(repository.inboxSeenMark(fixtureToken, cursor.encode()))
+        assertEquals(listOf("GET /api/v1/inbox-seen", "POST /api/v1/inbox-seen"), requests)
+        assertEquals(listOf("Bearer $fixtureToken", "Bearer $fixtureToken"), authHeaders)
+        assertEquals("""{"seen":{"reply":"$t4","plan_comment":"$t2"}}""", posted.single())
+    }
+
+    @Test
+    fun inboxSeenMarkNormalizesLegacyStampsBeforePosting() = runBlocking {
+        var posted = ""
+        val engine = MockEngine { request ->
+            posted = (request.body as? TextContent)?.text.orEmpty()
+            respond("""{"ok":true}""", HttpStatusCode.OK, jsonHeaders)
+        }
+        val repository = PlanRepository(
+            client = HttpClient(engine),
+            identityToken = { fixtureToken },
+        )
+        val legacy = InboxCursors.EMPTY
+            .put(InboxKind.REPLY, "2026-12-18T08:00:01.000Z")
+            .encode()
+
+        assertTrue(repository.inboxSeenMark(fixtureToken, legacy))
+        assertEquals("""{"seen":{"reply":"2026-12-18T08:00:01.000000Z"}}""", posted)
     }
 
     private fun inboxPageParameters(request: HttpRequestData): Map<String, String> =

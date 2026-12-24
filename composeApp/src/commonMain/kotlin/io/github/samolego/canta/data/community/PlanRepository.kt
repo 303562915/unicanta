@@ -6618,6 +6618,57 @@ class PlanRepository(
     }
 
     /**
+     * 服务端按账号存着的互动已读游标（GET /api/v1/inbox-seen）。
+     *
+     * 卸载重装 / 清应用数据 / 换设备后本机那份游标没了，靠这里把四栏读到的位置接回来，
+     * 历史通知不再重新算成未读。返回编码后的四栏位置；没读过或这次没取到都答 null。
+     */
+    suspend fun inboxSeen(token: String = ""): String? {
+        val proof = token.trim().ifEmpty { callerToken() }
+        if (proof.isEmpty()) return null
+        val text = edgeGet(
+            path = "/api/v1/inbox-seen",
+            query = emptyList(),
+            token = proof,
+        ) ?: return null
+        val seen = runCatching {
+            json.parseToJsonElement(text).jsonObject["seen"] as? JsonObject
+        }.getOrNull() ?: return null
+        val cursors = InboxCursors.ofMap(
+            seen.mapNotNull { (kind, value) ->
+                val stamp = value.jsonPrimitive.contentOrNull.orEmpty()
+                kind.takeIf { stamp.isNotEmpty() }?.let { it to stamp }
+            }.toMap(),
+        )
+        return cursors.encode().takeIf { it.isNotEmpty() }
+    }
+
+    /**
+     * 把本机推进过的四栏游标写回服务端（POST `/api/v1/inbox-seen`）。
+     *
+     * 服务端只往前推（每栏取更晚的），所以重复写不会让位置倒退。写失败答 false，下次推进再写；
+     * 这一步只备份已读位置，失败的后果只是下次重装还会把那些通知算成未读。
+     */
+    suspend fun inboxSeenMark(token: String, seenAt: String): Boolean {
+        val proof = token.trim().ifEmpty { callerToken() }
+        val cursors = InboxCursors.decode(seenAt)
+        if (proof.isEmpty() || cursors.isBlank) return false
+        val seen = buildJsonObject {
+            InboxKind.entries.forEach { kind ->
+                // 边缘只收 27 位规范戳（与 inboxSummary 发送的查询参数同一套归一化）。
+                // 本机旧版本可能存着 24 位毫秒戳：不归一化会被 400 拒掉整单，四栏都写不进去。
+                canonicalEdgeStamp(cursors[kind])?.let { put(kind.wire, it) }
+            }
+        }
+        if (seen.isEmpty()) return false
+        val body = buildJsonObject { put("seen", seen) }.toString()
+        val text = edgeWrite.postJson("/api/v1/inbox-seen", body, proof) ?: return false
+        return runCatching {
+            json.parseToJsonElement(text).jsonObject["ok"]?.jsonPrimitive?.booleanOrNull == true
+        }.getOrDefault(false)
+    }
+
+    /**
      * What is waiting for [owner] since [seenAt]: four counts, the newest comment id and the four
      * read positions this answer moved to, as one cheap call.
      *
@@ -6634,23 +6685,15 @@ class PlanRepository(
      * An older backend has no per-kind function at all, so this falls back to `inbox_summary` there:
      * four counts off one cursor, and all four positions move together — exactly today's behaviour.
      *
-     * ## 「读到哪儿了」只存在本机，不回写后端（2026-11-26 改）
+     * ## 「读到哪儿了」：本机一份 + 账号名下一份（2026-12-24 起）
      *
-     * 以前这里在拿到摘要后**紧接着调一次 `inbox_seen_mark`**，把游标写回服务器，理由是
-     * 「换台手机重装后能接着读」。那个理由是错的：
+     * 以前游标只存在本机、完全不回写：卸载重装或清应用数据后本机那份没了，整段历史通知会被
+     * 重新算成未读。现在边缘的 `inbox_seen_kinds` 按账号存四栏位置，摘要查询按
+     * 「请求带来的 ∪ 服务端存着的」每栏取更晚的算；回写走 [inboxSeenMark]，只在真的读出新位置时
+     * 发生（以及启动时对账一次）。
      *
-     *   1. 服务器该存的是**消息本身**，不是每台设备读到了第几条。存游标把 3,071 个用户 ×
-     *      4 个栏位铺成 12,284 行 / 1.4 MB，每次还要 `on conflict do update` 重写一遍。
-     *   2. 因为它紧跟在每次计数后面，「查未读」和「写游标」变成 1:1：实测 24 小时
-     *      44,941 次 `inbox_summary_kinds` → 40,932 次 `inbox_seen_mark`。
-     *   3. 压的是那台 426 MB 的免费实例 —— 多这一份写，就是 checkpoint 被拖慢的一份料。
-     *
-     * 本地本来就有完整的一份（[io.github.samolego.canta.data.notes.AppNoteStore] 的
-     * `_inboxSeenCursors`，随设置落盘），红点、未读数、四栏各自的游标全都来自那里。
-     * 换手机重装从零开始计红点，这是**正确的**行为：新设备就是没读过。
-     *
-     * **别再把 `inbox_seen_mark` 加回来。** 真要跨设备同步，那是另一个决定，
-     * 得先算它对这台实例的写入成本，而不是顺手跟在每次计数后面。
+     * **摘要查询本身仍然不写**：2026-11-26 那次 24 小时 44,941 次计数 → 40,932 次
+     * `inbox_seen_mark` 的教训是「查未读」不能和「写游标」1:1。别把写回放回这里。
      */
     suspend fun inboxSummary(owner: String, token: String = "", seenAt: String = ""): InboxSummary? {
         if (owner.isEmpty() && token.isEmpty()) return null

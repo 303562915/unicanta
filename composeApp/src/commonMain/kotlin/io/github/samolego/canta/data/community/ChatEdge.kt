@@ -20,7 +20,7 @@ import kotlinx.serialization.json.put
  */
 const val CHAT_EDGE_ENABLED: Boolean = true
 
-/** 边缘 `/api/v1/chat` 上实现的全部聊天函数（读 8 + 写 15 + 群 14）。 */
+/** 边缘 `/api/v1/chat` 上实现的全部聊天函数（读 8 + 写 16 + 群 14）。 */
 private val CHAT_EDGE_FUNCTIONS: Set<String> = setOf(
     // 读
     "conversations_for", "conversation_detail", "conversation_live",
@@ -28,6 +28,7 @@ private val CHAT_EDGE_FUNCTIONS: Set<String> = setOf(
     // 写
     "message_send", "message_send_image", "message_send_share", "message_send_card",
     "message_forward", "message_delete", "message_hide", "message_pin", "message_read",
+    "conversations_mark_all_read",
     "conversation_typing", "conversation_pin", "conversation_mute", "conversation_fold",
     "conversation_set_nickname", "conversation_clear_history", "ai_poll",
     // 群管理
