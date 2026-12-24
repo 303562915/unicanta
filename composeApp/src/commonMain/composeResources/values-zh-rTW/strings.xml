@@ -72,6 +72,16 @@
     <string name="records_cleared_after_reboot">系統已重啟，記錄已清空</string>
     <string name="cannot_uninstall_canta">想動 Canta？沒門！</string>
     <string name="device_authorization_denied">授權被拒絕了。請開啟 Stellar / Shizuku 允許 UniCanta 後再試。</string>
+    <string name="main_guide_step">第 %1$d 步，共 %2$d 步</string>
+    <string name="main_guide_skip">跳過</string>
+    <string name="main_guide_next">下一步</string>
+    <string name="main_guide_done">開始使用</string>
+    <string name="main_guide_list_title">先勾選要處理的應用</string>
+    <string name="main_guide_list_body">點一下應用左側的勾選框。選好後右下角會出現操作按鈕；不確定這個應用是什麼，可以先點開看詳情。</string>
+    <string name="main_guide_search_title">搜尋與篩選</string>
+    <string name="main_guide_search_body">頂部的搜尋框可以搜應用名稱或套件名稱，旁邊的篩選可以按類別縮小列表，更快找到目標。</string>
+    <string name="main_guide_tabs_title">切換應用狀態</string>
+    <string name="main_guide_tabs_body">用上面的標籤在「已安裝 / 記錄 / 未安裝 / 已停用」之間切換。操作過的應用會出現在記錄裡，隨時可以恢復。</string>
     <string name="device_unreachable">無法連線至裝置。請確認裝置已連線並完成授權。</string>
     <string name="app_size">大小：%1$s</string>
     <string name="uninstall">解除安裝</string>

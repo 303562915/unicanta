@@ -50,6 +50,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -632,11 +633,20 @@ private fun SetupPage(
     var denied by remember { mutableStateOf(handler.authorizationPreviouslyDenied) }
     var showAlternatives by remember { mutableStateOf(false) }
     var showNetwork by remember { mutableStateOf(false) }
+    var dhizukuInstalled by remember { mutableStateOf(false) }
     // null = 正在探测 CF 边缘；true / false = 这一趟的结论。不再用系统 VPN 网卡猜连通性。
     var network by remember { mutableStateOf<Boolean?>(null) }
     var checkingNetwork by remember { mutableStateOf(false) }
     val kind = handler.privilegeKind
     val scope = rememberCoroutineScope()
+
+    // Dhizuku is not the active route here, so its own card cannot ask the handler directly:
+    // read the installed state once so the folded "other routes" card does not always say "download".
+    LaunchedEffect(handler) {
+        dhizukuInstalled = handler.privilegeChoices().any {
+            it.kind == PrivilegeKind.DHIZUKU && it.installed
+        }
+    }
 
     fun checkNetwork() {
         if (checkingNetwork) return
@@ -896,7 +906,7 @@ private fun SetupPage(
                     mark = "Dh",
                     title = stringResource(Res.string.onboarding_setup_dhizuku_title),
                     body = Res.string.onboarding_setup_dhizuku_body,
-                    installed = dhizukuThere,
+                    installed = dhizukuInstalled,
                     recommended = false,
                     actions = listOf(
                         stringResource(Res.string.onboarding_setup_download) to { platform.openUrl(DHIZUKU_APK) },

@@ -574,6 +574,16 @@ class PostStore(
     }
 
     /**
+     * 快照里按 id 取一批帖子（收藏更新检测用）：一次整表读后按 id 筛，不为每条收藏单独打详情。
+     * null 表示这一趟快照没拿到；空列表是「拿到了，但这一批一条都不在」。
+     */
+    suspend fun snapshotByIds(ids: Collection<Long>): List<CommunityPost>? {
+        if (ids.isEmpty()) return emptyList()
+        val wanted = ids.toSet()
+        return postSnapshotRows()?.filter { it.id in wanted }?.map(::withMyVotes)
+    }
+
+    /**
      * 一条帖子的详情：[PostThread.post] 带正文全文，[PostThread.comments] 是回帖。
      * 帖子不在了 / 边缘没拿到返回 null。
      *

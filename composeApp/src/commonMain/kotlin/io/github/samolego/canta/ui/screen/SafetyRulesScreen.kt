@@ -159,6 +159,7 @@ import io.github.samolego.canta.data.community.CatalogFailureKind
 import io.github.samolego.canta.ui.component.PlanScopeDialog
 import io.github.samolego.canta.ui.component.ScopeActionIcons
 import io.github.samolego.canta.ui.component.ScrollToTopEffect
+import io.github.samolego.canta.ui.component.UnreadDot
 import io.github.samolego.canta.ui.component.label
 import io.github.samolego.canta.ui.component.memoryKey
 import io.github.samolego.canta.ui.component.rememberLikeBurstState
@@ -1824,6 +1825,8 @@ internal fun PlanCard(
     rank: Int? = null,
     liked: Boolean = false,
     saved: Boolean = false,
+    /** 收藏的这一条自上次看过之后有更新：标题旁点一个小红点。 */
+    updated: Boolean = false,
     onOpen: () -> Unit,
     /** 点赞这一条；null 表示这里不投票（主页、收藏页）。 */
     onVote: (() -> Unit)? = null,
@@ -1878,6 +1881,10 @@ internal fun PlanCard(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
+                    if (updated) {
+                        Spacer(Modifier.width(6.dp))
+                        UnreadDot(size = 6.dp)
+                    }
                     // The test mark goes with the numbers on the right: it qualifies the plan, it is
                     // not part of its name.
                     if (plan.isTest) {

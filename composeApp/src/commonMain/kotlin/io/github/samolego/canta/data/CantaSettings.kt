@@ -403,6 +403,8 @@ class CantaSettings(storage: AppBlobStorage) {
     val selectedFilterFlow = field { it.selectedFilter }
     /** 「已停用」页的说明弹窗看过没有；点过一次就不再弹，见 [AppSettingsProto.disabledTabNoticeSeen]。 */
     val disabledTabNoticeSeenFlow: Flow<Boolean> = field { it.disabledTabNoticeSeen }
+    /** 主页的第一次聚光引导看过没有；完成或跳过之后不再弹。 */
+    val mainGuideSeenFlow: Flow<Boolean> = field { it.mainGuideSeen }
     /** The vote queue as this install last saw it; see [AppSettingsProto.votesSeen]. */
     val votesSeenFlow: Flow<String> = field { it.votesSeen }
     val onboardingVersionFlow = field { it.onboardingVersion }
@@ -738,6 +740,9 @@ class CantaSettings(storage: AppBlobStorage) {
     suspend fun setSelectedFilter(key: String) = update { it.copy(selectedFilter = key) }
     /** 「已停用」页的说明弹窗点过了：以后不再弹；见 [AppSettingsProto.disabledTabNoticeSeen]。 */
     suspend fun setDisabledTabNoticeSeen(seen: Boolean) = update { it.copy(disabledTabNoticeSeen = seen) }
+
+    /** 主页聚光引导看过了：以后不再弹；见 [AppSettingsProto.mainGuideSeen]。 */
+    suspend fun setMainGuideSeen(seen: Boolean) = update { it.copy(mainGuideSeen = seen) }
 
     suspend fun setVotesSeen(fingerprint: String) = update { it.copy(votesSeen = fingerprint) }
     suspend fun setOnboardingVersion(version: Int) = update { it.copy(onboardingVersion = version) }

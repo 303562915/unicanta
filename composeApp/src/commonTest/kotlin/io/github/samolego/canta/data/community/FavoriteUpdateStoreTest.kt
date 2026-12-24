@@ -1,0 +1,97 @@
+package io.github.samolego.canta.data.community
+
+import io.github.samolego.canta.testing.MemoryStorage
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+/**
+ * 收藏更新的判定：第一次只建基线不亮红点；之后新回复 / 新改动才亮；
+ * 用户点开那一条才熄灭；慢一步的快照不能把基线倒回去、也不能误报。
+ */
+class FavoriteUpdateStoreTest {
+
+    private fun version(comments: Int = 0, updatedAt: String = "", fingerprint: Int = 1) =
+        FavoriteVersion(comments = comments, updatedAt = updatedAt, fingerprint = fingerprint)
+
+    @Test
+    fun firstSightOnlyRecordsBaseline() {
+        val store = FavoriteUpdateStore(MemoryStorage())
+        assertFalse(store.observe(FavoriteKind.PLAN, 1L, version(comments = 2)))
+        assertFalse(store.hasUpdates())
+        assertEquals(0, store.updateCount(FavoriteKind.PLAN))
+    }
+
+    @Test
+    fun aNewReplyMarksOnlyThatEntry() {
+        val store = FavoriteUpdateStore(MemoryStorage())
+        store.observe(FavoriteKind.PLAN, 1L, version(comments = 2))
+        store.observe(FavoriteKind.POST, 7L, version(comments = 0))
+        assertTrue(store.observe(FavoriteKind.PLAN, 1L, version(comments = 3)))
+        assertTrue(store.isUpdated(FavoriteKind.PLAN, 1L))
+        assertFalse(store.isUpdated(FavoriteKind.POST, 7L))
+        assertEquals(setOf(1L), store.updatedIds(FavoriteKind.PLAN))
+        assertEquals(1, store.updateCount(FavoriteKind.PLAN))
+        assertTrue(store.hasUpdates())
+    }
+
+    @Test
+    fun contentChangeIsAnUpdateWithoutNewReplies() {
+        val store = FavoriteUpdateStore(MemoryStorage())
+        store.observe(
+            FavoriteKind.SHARED_PLAN,
+            5L,
+            version(comments = 1, updatedAt = "t1", fingerprint = 10),
+        )
+        assertTrue(
+            store.observe(
+                FavoriteKind.SHARED_PLAN,
+                5L,
+                version(comments = 1, updatedAt = "t2", fingerprint = 11),
+            ),
+        )
+        assertTrue(store.isUpdated(FavoriteKind.SHARED_PLAN, 5L))
+    }
+
+    @Test
+    fun ackClearsTheDotAndSameVersionStaysQuiet() {
+        val store = FavoriteUpdateStore(MemoryStorage())
+        store.observe(FavoriteKind.PLAN, 1L, version(comments = 2))
+        store.observe(FavoriteKind.PLAN, 1L, version(comments = 3))
+        store.acknowledge(FavoriteKind.PLAN, 1L, version(comments = 3))
+        assertFalse(store.hasUpdates())
+        assertFalse(store.observe(FavoriteKind.PLAN, 1L, version(comments = 3)))
+        assertTrue(store.observe(FavoriteKind.PLAN, 1L, version(comments = 4)))
+    }
+
+    @Test
+    fun aSlowerSnapshotDoesNotLowerTheBaselineOrFakeAnUpdate() {
+        val store = FavoriteUpdateStore(MemoryStorage())
+        store.observe(FavoriteKind.POST, 9L, version(comments = 5))
+        assertFalse(store.observe(FavoriteKind.POST, 9L, version(comments = 3)))
+        assertFalse(store.observe(FavoriteKind.POST, 9L, version(comments = 5)))
+        assertFalse(store.hasUpdates())
+    }
+
+    @Test
+    fun forgetAndRetainDropOnlyUnwantedEntries() {
+        val store = FavoriteUpdateStore(MemoryStorage())
+        store.observe(FavoriteKind.PLAN, 1L, version(comments = 1))
+        store.observe(FavoriteKind.PLAN, 2L, version(comments = 1))
+        store.observe(FavoriteKind.POST, 1L, version(comments = 1))
+        store.observe(FavoriteKind.PLAN, 1L, version(comments = 2))
+
+        store.forget(FavoriteKind.PLAN, 1L)
+        assertFalse(store.isUpdated(FavoriteKind.PLAN, 1L))
+
+        store.observe(FavoriteKind.PLAN, 2L, version(comments = 2))
+        store.retain(FavoriteKind.PLAN, setOf(2L))
+        assertEquals(setOf(2L), store.updatedIds(FavoriteKind.PLAN))
+
+        store.retain(FavoriteKind.PLAN, emptySet())
+        assertTrue(store.updatedIds(FavoriteKind.PLAN).isEmpty())
+        // 别的形态不受影响（POST 1 那条只建过基线，没亮红点）。
+        assertFalse(store.isUpdated(FavoriteKind.POST, 1L))
+    }
+}

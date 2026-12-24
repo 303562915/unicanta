@@ -109,6 +109,16 @@
     <string name="records_cleared_after_reboot">The system restarted, so the records were cleared</string>
     <string name="cannot_uninstall_canta">Can'ta ouch this!</string>
     <string name="device_authorization_denied">Permission was declined. Open Stellar / Shizuku, allow UniCanta, then try again.</string>
+    <string name="main_guide_step">Step %1$d of %2$d</string>
+    <string name="main_guide_skip">Skip</string>
+    <string name="main_guide_next">Next</string>
+    <string name="main_guide_done">Start</string>
+    <string name="main_guide_list_title">Pick the apps you want to handle</string>
+    <string name="main_guide_list_body">Tap the checkbox on the left of an app. Once something is selected, an action button appears in the bottom-right corner; tap an app to see its details first if you are unsure.</string>
+    <string name="main_guide_search_title">Search and filter</string>
+    <string name="main_guide_search_body">Use the search box at the top for an app name or package name, and the filter to narrow the list by category.</string>
+    <string name="main_guide_tabs_title">Switch app lists</string>
+    <string name="main_guide_tabs_body">Use the tabs to jump between Installed, Records, Uninstalled and Disabled. Anything you have changed shows up under Records and can be restored there.</string>
     <string name="device_unreachable">Failed to reach the device. Check that it is connected and authorized.</string>
     <string name="app_size">Size: %1$s</string>
     <string name="uninstall">Uninstall</string>

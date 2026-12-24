@@ -87,6 +87,7 @@ import io.github.samolego.canta.data.community.ChatEdgeLiveSource
 import io.github.samolego.canta.data.community.ChatLiveBridge
 import io.github.samolego.canta.data.community.ChatUnread
 import io.github.samolego.canta.data.community.CommunityRpc
+import io.github.samolego.canta.data.community.FAVORITE_UPDATE_CHECK_INTERVAL_MS
 import io.github.samolego.canta.data.community.HyperOSCatalogStore
 import io.github.samolego.canta.data.community.HyperOSReviewStore
 import io.github.samolego.canta.data.community.LevelFixRepository
@@ -101,6 +102,7 @@ import io.github.samolego.canta.data.community.Conversation
 import io.github.samolego.canta.data.community.SponsorStore
 import io.github.samolego.canta.data.community.TitleStore
 import io.github.samolego.canta.data.community.InboxSummary
+import io.github.samolego.canta.data.community.refreshFavoriteUpdates
 import io.github.samolego.canta.data.SavedChat
 import io.github.samolego.canta.data.history.OperationKind
 import io.github.samolego.canta.data.history.RestoreMode
@@ -1410,6 +1412,32 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
         }
     }
 
+    // 收藏的内容（方案 / 帖子 / 分享集）有更新时，在「我的 → 收藏」那一行点一个红点。
+    // 跟着 countTick（启动、回前台、每三分钟一拍）跑，但自己限流：一趟要读方案/帖子整表快照
+    // 和分享集榜，比只看未读数贵；红点不是聊天消息，晚几分钟不算错。
+    // 基线落盘在 FavoriteUpdateStore，检查失败不动已有红点，第一次看到只建基线不误报。
+    val favoriteRevision by deps.favoriteUpdates.revision.collectAsStateWithLifecycle()
+    val favoritesUpdated = remember(favoriteRevision) { deps.favoriteUpdates.hasUpdates() }
+    var favoriteCheckedAt by remember { mutableStateOf(0L) }
+    LaunchedEffect(countTick) {
+        val now = currentTimeMillis()
+        if (favoriteCheckedAt != 0L && now - favoriteCheckedAt < FAVORITE_UPDATE_CHECK_INTERVAL_MS) {
+            return@LaunchedEffect
+        }
+        favoriteCheckedAt = now
+        val identity = DeviceIdentity.current(deps.settings)
+        refreshFavoriteUpdates(
+            savedPlans = deps.savedPlans,
+            postReads = deps.postReads,
+            savedSharedPlans = deps.savedSharedPlans,
+            updates = deps.favoriteUpdates,
+            plans = communityRepository,
+            posts = postStore,
+            sharedPlans = sharedPlanStore,
+            viewer = identity.owner.ifEmpty { identity.token },
+        )
+    }
+
     // A share code pasted into the clipboard before the app was opened: read it once, then open
     // that plan as soon as the app itself is on screen (not over onboarding).
     //
@@ -2688,6 +2716,8 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     updateAvailable = updateAvailable,
                     communityRepository = communityRepository,
                     owner = mineIdentity.owner.ifEmpty { mineIdentity.token },
+                    // 收藏页里有内容更新：在「收藏」这一行点一个红点，和「关于」那行的更新点一个道理。
+                    favoritesUpdated = favoritesUpdated,
                     // 收藏页：方案与帖子两栏，都只在本机（见 PlanSavedStore / PostReadStore）。
                     onOpenFavorites = { navController.navigate(Screen.Favorites.route) },
                     // 冻结池：和 Hail 首页一样，池子里与设备上冻着的应用都在那一页，
@@ -3208,6 +3238,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     savedPlans = deps.savedPlans,
                     postReads = deps.postReads,
                     savedSharedPlans = deps.savedSharedPlans,
+                    favoriteUpdates = deps.favoriteUpdates,
                     loadSharedPlans = { ids ->
                         val identity = DeviceIdentity.current(deps.settings)
                         sharedPlanStore.list(identity.owner.ifEmpty { identity.token })?.filter { it.id in ids }

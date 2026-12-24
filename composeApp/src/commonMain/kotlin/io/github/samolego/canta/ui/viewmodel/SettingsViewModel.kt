@@ -184,6 +184,9 @@ class SettingsViewModel(
     /** 「已停用」页的说明弹窗看过没有；看过一次就不再弹，出厂没看过。 */
     val disabledTabNoticeSeen = settingsStore.disabledTabNoticeSeenFlow.state(false)
 
+    /** 主页第一次聚光引导看过没有；完成或跳过后不再弹。 */
+    val mainGuideSeen = settingsStore.mainGuideSeenFlow.state(false)
+
     /**
      * 记录页里点一行是进详情页（`true`）还是直接反向操作（`false`，出厂）；
      * 见 `AppSettingsProto.recordTapOpensDetail`。
@@ -542,6 +545,8 @@ class SettingsViewModel(
     /** 冻结池置顶；见 [CantaSettings.setPoolPinned]。 */
     fun savePoolPinned(packages: List<String>) = save { setPoolPinned(packages) }    /** 「已停用」页的说明弹窗点掉了：以后不再弹。 */
     fun saveDisabledTabNoticeSeen(seen: Boolean) = save { setDisabledTabNoticeSeen(seen) }
+
+    fun saveMainGuideSeen(seen: Boolean) = save { setMainGuideSeen(seen) }
     /** 记录页里点一行：进详情页（`true`）或直接恢复 / 卸载（`false`，出厂）。 */
     fun saveRecordTapOpensDetail(detail: Boolean) = save { setRecordTapOpensDetail(detail) }
     /** 列表里点一个包：弹小窗（`true`）或直接进详情页（`false`，出厂）。 */

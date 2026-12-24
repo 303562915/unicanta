@@ -55,6 +55,25 @@ object ShizukuPermission {
      * main thread only!
      */
     fun requestShizukuPermission(onPermissionResult: (Int) -> Unit) {
+        requestPermissionInternal(onPermissionResult) {}
+    }
+
+    /**
+     * Same as [requestShizukuPermission], plus [onDecision] fires only when the runtime actually
+     * answered a prompt. A synchronous denial caused by missing requirements or a failed binder
+     * call is not a user decision and must not be remembered as "don't ask again".
+     */
+    fun requestShizukuPermissionWithDecision(
+        onPermissionResult: (Int) -> Unit,
+        onDecision: () -> Unit,
+    ) {
+        requestPermissionInternal(onPermissionResult, onDecision)
+    }
+
+    private fun requestPermissionInternal(
+        onPermissionResult: (Int) -> Unit,
+        onDecision: () -> Unit,
+    ) {
         if (!checkRequirements()) {
             LogUtils.i(
                 TAG,
@@ -76,6 +95,7 @@ object ShizukuPermission {
                     Shizuku.removeRequestPermissionResultListener(this)
                     // 用户这次真的点了允许：清掉"被拒"标记，让状态回到最新，否则会一直显示未授权。
                     if (grantResult == PackageManager.PERMISSION_GRANTED) clearDenial()
+                    onDecision()
                     onPermissionResult(grantResult)
                 }
             }

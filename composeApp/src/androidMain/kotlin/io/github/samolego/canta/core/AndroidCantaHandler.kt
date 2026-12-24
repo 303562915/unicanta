@@ -93,9 +93,17 @@ class AndroidCantaHandler(
      * place that can flip a "don't ask again" answer back.
      */
     override val authorizationPreviouslyDenied: Boolean
-        get() = !isAuthorized &&
-            privilegeStatus == PrivilegeStatus.NOT_AUTHORIZED &&
-            authorizationPrefs.getBoolean(KEY_DENIED, false)
+        get() {
+            if (isAuthorized) {
+                // The user allowed it from inside the manager: the old "denied" answer is stale.
+                if (authorizationPrefs.getBoolean(KEY_DENIED, false)) {
+                    authorizationPrefs.edit().putBoolean(KEY_DENIED, false).apply()
+                }
+                return false
+            }
+            return privilegeStatus == PrivilegeStatus.NOT_AUTHORIZED &&
+                authorizationPrefs.getBoolean(KEY_DENIED, false)
+        }
 
     /**
      * Shizuku's binder *right now*; the cached [ShizukuPermission] status lags a runtime that just
@@ -376,17 +384,24 @@ class AndroidCantaHandler(
         shell.run(script, timeoutMs ?: 30_000L)
 
     override suspend fun requestAuthorization() {
-        val promptWasAvailable = privilegeStatus == PrivilegeStatus.NOT_AUTHORIZED
-        val deferred = CompletableDeferred<Boolean>()
+        val deferred = CompletableDeferred<Pair<Boolean, Boolean>>()
         withContext(Dispatchers.Main) {
-            ShizukuPermission.requestShizukuPermission { result ->
-                deferred.complete(result == PackageManager.PERMISSION_GRANTED)
-            }
+            var promptAnswered = false
+            ShizukuPermission.requestShizukuPermissionWithDecision(
+                onPermissionResult = { result ->
+                    deferred.complete(
+                        (result == PackageManager.PERMISSION_GRANTED) to promptAnswered,
+                    )
+                },
+                onDecision = { promptAnswered = true },
+            )
         }
-        val granted = deferred.await()
+        val (granted, promptAnswered) = deferred.await()
         if (granted) {
             authorizationPrefs.edit().putBoolean(KEY_DENIED, false).apply()
-        } else if (promptWasAvailable) {
+        } else if (promptAnswered) {
+            // Only a real answer from the permission prompt counts as a user denial; a closed
+            // manager or a dead binder stays retryable and must not pin the manager-only UI.
             authorizationPrefs.edit().putBoolean(KEY_DENIED, true).apply()
         }
     }

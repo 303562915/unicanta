@@ -39,6 +39,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,14 +49,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.samolego.canta.data.community.CommunityPlan
 import io.github.samolego.canta.data.community.CommunityPost
+import io.github.samolego.canta.data.community.FavoriteKind
+import io.github.samolego.canta.data.community.FavoriteUpdateStore
 import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.data.community.PlanSavedStore
 import io.github.samolego.canta.data.community.PostReadStore
 import io.github.samolego.canta.data.community.PostStore
 import io.github.samolego.canta.data.community.SharedPlan
 import io.github.samolego.canta.data.community.SharedPlanSavedStore
+import io.github.samolego.canta.data.community.favoriteVersion
 import io.github.samolego.canta.ui.component.PostImageCache
 import io.github.samolego.canta.ui.component.ScreenTopBar
+import io.github.samolego.canta.ui.component.UnreadDot
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.FlText
 import io.github.samolego.canta.ui.fl.colorOf
@@ -106,6 +111,8 @@ fun FavoritesScreen(
     posts: PostStore?,
     savedPlans: PlanSavedStore,
     postReads: PostReadStore,
+    /** 收藏内容的更新基线：哪几条有新回复/新改动，以及用户看过没有。 */
+    favoriteUpdates: FavoriteUpdateStore,
     onOpenPlan: (Long) -> Unit,
     onOpenPost: (Long) -> Unit,
     onNavigateBack: () -> Unit,
@@ -119,6 +126,11 @@ fun FavoritesScreen(
     val scheme = MaterialTheme.colorScheme
     val sharedSavedStore = savedSharedPlans
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    // 哪几条有更新：跟着 store 的版本号重算（后台检查、打开条目、取消收藏都会动它）。
+    val updateRevision by favoriteUpdates.revision.collectAsStateWithLifecycle()
+    val updatedPlanIds = remember(updateRevision) { favoriteUpdates.updatedIds(FavoriteKind.PLAN) }
+    val updatedPostIds = remember(updateRevision) { favoriteUpdates.updatedIds(FavoriteKind.POST) }
+    val updatedSharedPlanIds = remember(updateRevision) { favoriteUpdates.updatedIds(FavoriteKind.SHARED_PLAN) }
     var planIds by remember { mutableStateOf(savedPlans.savedIds()) }
     var postIds by remember { mutableStateOf(postReads.savedIds()) }
     var sharedPlanIds by remember(savedSharedPlans) { mutableStateOf(savedSharedPlans?.savedIds().orEmpty()) }
@@ -160,6 +172,24 @@ fun FavoritesScreen(
             postLoading = false
         }
     }
+    // 这几条已经拉到了：把它们记进「收藏更新」这一份，第一条只建基线不亮红点，
+    // 之后的消息/正文变化由这里（或后台检查）与基线比出来。
+    LaunchedEffect(planRows) {
+        planRows.forEach { plan ->
+            favoriteUpdates.observe(FavoriteKind.PLAN, plan.id, plan.favoriteVersion())
+        }
+    }
+    LaunchedEffect(postRows) {
+        postRows.forEach { post ->
+            favoriteUpdates.observe(FavoriteKind.POST, post.id, post.favoriteVersion())
+        }
+    }
+    LaunchedEffect(sharedPlanRows) {
+        sharedPlanRows.forEach { plan ->
+            favoriteUpdates.observe(FavoriteKind.SHARED_PLAN, plan.id, plan.favoriteVersion())
+        }
+    }
+
     val currentSharedPlansLoader by rememberUpdatedState(loadSharedPlans)
     val visibleSharedPlanRows = sharedPlanRows.filter { it.id in sharedPlanIds }
     LaunchedEffect(sharedPlanIds, savedSharedPlans, sharedPlansReload) {
@@ -208,18 +238,21 @@ fun FavoritesScreen(
                     else stringResource(Res.string.fv_tab_plans_n, planIds.size),
                     selected = tab == 0,
                     onClick = { tab = 0 },
+                    showDot = updatedPlanIds.isNotEmpty(),
                 )
                 FavoritesPill(
                     label = if (postIds.isEmpty()) stringResource(Res.string.fv_tab_posts)
                     else stringResource(Res.string.fv_tab_posts_n, postIds.size),
                     selected = tab == 1,
                     onClick = { tab = 1 },
+                    showDot = updatedPostIds.isNotEmpty(),
                 )
                 FavoritesPill(
                     label = if (sharedPlanIds.isEmpty()) stringResource(Res.string.fv_tab_shared_plans)
                     else stringResource(Res.string.fv_tab_shared_plans_n, sharedPlanIds.size),
                     selected = tab == 2,
                     onClick = { tab = 2 },
+                    showDot = updatedSharedPlanIds.isNotEmpty(),
                 )
             }
             notice?.let { line ->
@@ -253,9 +286,18 @@ fun FavoritesScreen(
                                     mine = false,
                                     foreign = false,
                                     saved = true,
-                                    onOpen = { onOpenPlan(plan.id) },
+                                    updated = plan.id in updatedPlanIds,
+                                    onOpen = {
+                                        favoriteUpdates.acknowledge(
+                                            FavoriteKind.PLAN,
+                                            plan.id,
+                                            plan.favoriteVersion(),
+                                        )
+                                        onOpenPlan(plan.id)
+                                    },
                                     onToggleSave = {
-                                        savedPlans.toggleSaved(plan.id)
+                                        val stillSaved = savedPlans.toggleSaved(plan.id)
+                                        if (!stillSaved) favoriteUpdates.forget(FavoriteKind.PLAN, plan.id)
                                         planIds = savedPlans.savedIds()
                                     },
                                 )
@@ -297,9 +339,18 @@ fun FavoritesScreen(
                                 val postUnsaved = stringResource(Res.string.fv_post_unsaved)
                                 FavoritePostCard(
                                     post = post,
-                                    onOpen = { onOpenPost(post.id) },
+                                    updated = post.id in updatedPostIds,
+                                    onOpen = {
+                                        favoriteUpdates.acknowledge(
+                                            FavoriteKind.POST,
+                                            post.id,
+                                            post.favoriteVersion(),
+                                        )
+                                        onOpenPost(post.id)
+                                    },
                                     onToggleSave = {
-                                        postReads.toggleSaved(post.id)
+                                        val stillSaved = postReads.toggleSaved(post.id)
+                                        if (!stillSaved) favoriteUpdates.forget(FavoriteKind.POST, post.id)
                                         postIds = postReads.savedIds()
                                         notice = postUnsaved
                                     },
@@ -347,9 +398,20 @@ fun FavoritesScreen(
                             items(visibleSharedPlanRows, key = { plan -> "fav-shared-plan-${plan.id}" }) { plan ->
                                 FavoriteSharedPlanCard(
                                     plan = plan,
-                                    onOpen = { onOpenSharedPlan(plan.id) },
+                                    updated = plan.id in updatedSharedPlanIds,
+                                    onOpen = {
+                                        favoriteUpdates.acknowledge(
+                                            FavoriteKind.SHARED_PLAN,
+                                            plan.id,
+                                            plan.favoriteVersion(),
+                                        )
+                                        onOpenSharedPlan(plan.id)
+                                    },
                                     onToggleSave = {
-                                        sharedSavedStore?.toggleSaved(plan.id)
+                                        val stillSaved = sharedSavedStore?.toggleSaved(plan.id)
+                                        if (stillSaved == false) {
+                                            favoriteUpdates.forget(FavoriteKind.SHARED_PLAN, plan.id)
+                                        }
                                         sharedPlanIds = sharedSavedStore?.savedIds().orEmpty()
                                     },
                                 )
@@ -373,20 +435,28 @@ fun FavoritesScreen(
     }
 }
 
-/** 一栏的选择：选中填主色，未选中是抬起一层的底色。 */
+/** 一栏的选择：选中填主色，未选中是抬起一层的底色；[showDot] 表示这一栏里有更新。 */
 @Composable
-private fun FavoritesPill(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun FavoritesPill(label: String, selected: Boolean, onClick: () -> Unit, showDot: Boolean = false) {
     val scheme = MaterialTheme.colorScheme
-    Text(
-        text = label,
-        style = FlText.caption1.copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal),
-        color = if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
+    Row(
         modifier = Modifier
             .clip(RoundedCornerShape(percent = 50))
             .background(if (selected) scheme.primary else FlSurfaceLevel.Page.raised.colorOf(scheme))
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 6.dp),
-    )
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = FlText.caption1.copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal),
+            color = if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
+        )
+        if (showDot) {
+            Spacer(Modifier.width(5.dp))
+            UnreadDot(size = 6.dp)
+        }
+    }
 }
 
 /** 空态那一行：整宽一句灰字。 */
@@ -410,6 +480,7 @@ private fun FavoritesEmpty(text: String) {
 @Composable
 private fun FavoriteSharedPlanCard(
     plan: SharedPlan,
+    updated: Boolean,
     onOpen: () -> Unit,
     onToggleSave: () -> Unit,
 ) {
@@ -456,13 +527,20 @@ private fun FavoriteSharedPlanCard(
         }
         Spacer(Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                text = plan.title.ifBlank { stringResource(Res.string.fv_untitled) },
-                style = FlText.footnote.copy(fontWeight = FontWeight.SemiBold),
-                color = scheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = plan.title.ifBlank { stringResource(Res.string.fv_untitled) },
+                    style = FlText.footnote.copy(fontWeight = FontWeight.SemiBold),
+                    color = scheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (updated) {
+                    Spacer(Modifier.width(6.dp))
+                    UnreadDot(size = 6.dp)
+                }
+            }
             Text(
                 text = plan.summary.ifBlank { plan.model.ifBlank { plan.rom } },
                 style = FlText.caption2,
@@ -503,7 +581,7 @@ private fun FavoriteSharedPlanCard(
  * 而这里只需要「标题 + 摘要 + 回复数 + 取消收藏」这几样。
  */
 @Composable
-private fun FavoritePostCard(post: CommunityPost, onOpen: () -> Unit, onToggleSave: () -> Unit) {
+private fun FavoritePostCard(post: CommunityPost, updated: Boolean, onOpen: () -> Unit, onToggleSave: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
@@ -535,6 +613,10 @@ private fun FavoritePostCard(post: CommunityPost, onOpen: () -> Unit, onToggleSa
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
+                if (updated) {
+                    Spacer(Modifier.width(6.dp))
+                    UnreadDot(size = 6.dp)
+                }
             }
             if (post.excerpt.isNotBlank()) {
                 Spacer(Modifier.height(3.dp))

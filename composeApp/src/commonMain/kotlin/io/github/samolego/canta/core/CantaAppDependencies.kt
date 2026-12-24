@@ -20,6 +20,7 @@ import io.github.samolego.canta.data.community.ChatMessageCache
 import io.github.samolego.canta.data.community.ChatMessageStore
 import io.github.samolego.canta.data.community.ConversationCache
 import io.github.samolego.canta.data.community.ConversationStore
+import io.github.samolego.canta.data.community.FavoriteUpdateStore
 import io.github.samolego.canta.data.community.ImageStore
 import io.github.samolego.canta.data.community.PlanCache
 import io.github.samolego.canta.data.community.PlanSavedStore
@@ -76,6 +77,8 @@ class CantaAppDependencies(
     val savedPlans: PlanSavedStore,
     /** 分享集收藏：与方案收藏分开存储，避免两种内容编号相撞。 */
     val savedSharedPlans: SharedPlanSavedStore,
+    /** 收藏内容的更新基线（见 [FavoriteUpdateStore]）：本机的东西，红点靠它点亮。 */
+    val favoriteUpdates: FavoriteUpdateStore,
     /** 每条帖子详情页上次滚到哪儿（见 [PostPositionStore]）：同样只在本机。 */
     val postPositions: PostPositionStore,
     /** 上次扫出来的包列表：进应用列表页的第一帧先把这张表画出来（见 [AppListSnapshotStore]）。 */
@@ -156,6 +159,9 @@ object StoredData {
     /** 收藏的方案编号（见 [PlanSavedStore]）：同上，只在本机。 */
     const val PLAN_SAVED = "plan_saved.json"
     const val SHARED_PLAN_SAVED = "shared_plan_saved.json"
+
+    /** 收藏内容的更新基线与红点（见 [FavoriteUpdateStore]）：同上，只在本机。 */
+    const val FAVORITE_UPDATES = "favorite_updates.json"
 
     /** 每条帖子的详情页滚动位置（见 [PostPositionStore]）：同上，只在本机。 */
     const val POST_POSITIONS = "post_positions.json"
@@ -297,6 +303,7 @@ fun cantaAppDependencies(
         postReads = PostReadStore(storage(StoredData.POST_READS)),
         savedPlans = PlanSavedStore(storage(StoredData.PLAN_SAVED)),
         savedSharedPlans = SharedPlanSavedStore(storage(StoredData.SHARED_PLAN_SAVED)),
+        favoriteUpdates = FavoriteUpdateStore(storage(StoredData.FAVORITE_UPDATES)),
         postPositions = PostPositionStore(storage(StoredData.POST_POSITIONS)),
         appListSnapshot = AppListSnapshotStore(storage(StoredData.APP_LIST_BY_USER)),
         weeklyRank = WeeklyRankRepository(client, storage(StoredData.WEEKLY_RANK)),

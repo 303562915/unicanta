@@ -183,6 +183,8 @@ fun MineScreen(
     onOpenTitles: () -> Unit = {},
     /** 还没打开过的回复数；大于 0 时「我的方案」那行点一个红点，提醒去消息页看。 */
     unreadReplies: Int = 0,
+    /** 收藏的内容有更新：收藏那行点一个红点，引导去收藏页看。 */
+    favoritesUpdated: Boolean = false,
     /** 有新版本：关于入口带同样的红点，和底栏那个一致。 */
     updateAvailable: Boolean = false,
     /** 问方案数用；null 就不显示那一格（不在 Android 上跑单测的预览里是这种）。 */
@@ -331,6 +333,7 @@ fun MineScreen(
                     glyph = FlGlyphs.star,
                     title = stringResource(Res.string.mine_favorites),
                     onClick = onOpenFavorites,
+                    showDot = favoritesUpdated,
                 )
                 AppLinkGroupRow(
                     glyph = FlGlyphs.profiles,
