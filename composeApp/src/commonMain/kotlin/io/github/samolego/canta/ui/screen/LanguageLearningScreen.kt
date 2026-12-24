@@ -70,19 +70,13 @@ import kotlin.random.Random
  * @param storage 平台现有的 [AppBlobStorage] 适配器；不传时完整可学但只在本次会话保留记录，
  * 页面顶部会明确提示不落盘。
  * @param onNavigateBack 顶栏返回。
- * @param onOpenOriginalHome 首页“返回原首页”的回调。
- * @param secretEntryText 隐藏入口语义标签；首页标题“语言学习”本身是可点对象。
- * @param secretTapCount 连续点击标题的次数阈值。
- * @param onSecretEntry 隐藏入口回调；为 null 时完全不显示/不响应入口提示。
+ * @param onDisableLearningMode 关闭语言学习模式并回到原版 UniCanta。
  */
 @Composable
 fun LanguageLearningScreen(
     storage: AppBlobStorage? = null,
     onNavigateBack: (() -> Unit)? = null,
-    onOpenOriginalHome: (() -> Unit)? = null,
-    secretEntryText: String = "UniCanta",
-    secretTapCount: Int = 5,
-    onSecretEntry: (() -> Unit)? = null,
+    onDisableLearningMode: (() -> Unit)? = null,
     onReminderChange: ((Boolean, String) -> Unit)? = null,
 ) {
     val store = remember(storage) { LanguageLearningStore(storage) }
@@ -124,7 +118,6 @@ fun LanguageLearningScreen(
     var reviewSession by remember { mutableStateOf<QuizSession?>(null) }
     var reviewFilter by remember { mutableStateOf(ReviewFilter.DUE) }
     var notice by remember { mutableStateOf<String?>(null) }
-    var secretTaps by remember { mutableIntStateOf(0) }
     var pageActive by remember { mutableStateOf(true) }
     var activeStart by remember { mutableStateOf(currentTimeMillis()) }
 
@@ -307,10 +300,7 @@ fun LanguageLearningScreen(
         bottomBar = {
             BottomNav(
                 tab = tab,
-                onSelect = {
-                    tab = it
-                    secretTaps = 0
-                },
+                onSelect = { tab = it },
             )
         },
     ) { padding ->
@@ -338,15 +328,6 @@ fun LanguageLearningScreen(
                         }
                     },
                 )
-            }
-            if (onSecretEntry != null && !settings.entryGuideSeen) {
-                item {
-                    EntryGuideCard(
-                        entryText = secretEntryText.ifBlank { "UniCanta" },
-                        taps = secretTapCount.coerceIn(1, 20),
-                        onDismiss = { scope.launch { store.dismissEntryGuide() } },
-                    )
-                }
             }
             if (store.persistenceError != null || storage == null) {
                 item {
@@ -379,7 +360,6 @@ fun LanguageLearningScreen(
                 if (tab == 0) {
                     LearningSectionSelector(section = learnSection) {
                         learnSection = it
-                        secretTaps = 0
                     }
                 }
             }
@@ -399,15 +379,6 @@ fun LanguageLearningScreen(
                             onReview = { tab = 2 },
                             onStats = { tab = 1 },
                             onSettings = { tab = 3 },
-                            onOpenOriginalHome = onOpenOriginalHome,
-                            secretText = if (onSecretEntry != null) secretEntryText.ifBlank { "语言学习" } else null,
-                            onSecretTap = {
-                                secretTaps += 1
-                                if (secretTaps >= secretTapCount.coerceAtLeast(1)) {
-                                    secretTaps = 0
-                                    onSecretEntry?.invoke()
-                                }
-                            },
                         )
                     }
                     1 -> {
@@ -601,6 +572,7 @@ fun LanguageLearningScreen(
                             }
                         },
                         onSpeak = { speakText(it) },
+                        onDisableLearningMode = onDisableLearningMode,
                         onClear = {
                             scope.launch {
                                 store.clearProgress()
@@ -782,36 +754,6 @@ private fun LanguagePicker(current: LanguageDef, onSelect: (LanguageDef) -> Unit
 }
 
 @Composable
-private fun EntryGuideCard(entryText: String, taps: Int, onDismiss: () -> Unit) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text("欢迎使用语言学习模式", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text(
-                "这里是 UniCanta 内置的离线语言学习主页，支持英语、日语、韩语、德语、俄语、中文的字母/音节、单词、练习、复习和统计。",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            Text(
-                "要回到原来的 UniCanta：连续点击首页上的「$entryText」$taps 次。默认会直接进入原主页；如果开启了隐藏入口验证，会再要求九宫格、密码或生物识别。",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            Text(
-                "隐藏入口文字、点击次数和验证方式可在 UniCanta 原版设置页修改。",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-                Text("知道了，开始学习")
-            }
-        }
-    }
-}
-
-@Composable
 private fun NoticeCard(text: String, isError: Boolean) {
     Card(
         colors = CardDefaults.cardColors(
@@ -949,19 +891,8 @@ private fun HomeContent(
     onReview: () -> Unit,
     onStats: () -> Unit,
     onSettings: () -> Unit,
-    onOpenOriginalHome: (() -> Unit)?,
-    secretText: String?,
-    onSecretTap: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (secretText != null) {
-            Text(
-                text = secretText,
-                modifier = Modifier.fillMaxWidth().clickable { onSecretTap() }.padding(vertical = 2.dp),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
         Text("学习入口", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         HomeTile("字母 / 假名 / 音节", "${language.scriptLabel} · 点击卡片听发音") { onGrid() }
         HomeTile("单词卡", "${LanguageCatalog.words(language).size} 个常用词，按分类浏览") { onWords() }
@@ -971,9 +902,6 @@ private fun HomeContent(
         HomeTile("学习设置", "每日目标、发音/语速、题量、答案展示") { onSettings() }
         if (favorites > 0) {
             Text("已收藏 $favorites 个单词", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        if (onOpenOriginalHome != null) {
-            HomeTile("返回原首页", "回到 UniCanta 主功能") { onOpenOriginalHome() }
         }
     }
 }
@@ -1606,6 +1534,7 @@ private fun SettingsContent(
     onSpeechRate: (Boolean) -> Unit,
     onOpenInstall: () -> Unit,
     onSpeak: (String) -> Unit,
+    onDisableLearningMode: (() -> Unit)?,
     onClear: () -> Unit,
 ) {
     var confirmClear by remember { mutableStateOf(false) }
@@ -1700,6 +1629,17 @@ private fun SettingsContent(
                     }
                 }
                 Text("开启后由系统在设定时间发送本地提醒；请确保系统已允许 UniCanta 发送通知。", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (onDisableLearningMode != null) {
+            Card {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("模式", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text("关闭后立即回到 UniCanta 原版主页。", style = MaterialTheme.typography.bodySmall)
+                    OutlinedButton(onClick = onDisableLearningMode, modifier = Modifier.fillMaxWidth()) {
+                        Text("关闭语言学习模式")
+                    }
+                }
             }
         }
         Card {
