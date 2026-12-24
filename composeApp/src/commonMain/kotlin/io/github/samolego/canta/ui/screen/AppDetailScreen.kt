@@ -1039,7 +1039,10 @@ fun AppDetailScreen(
 
     LaunchedEffect(packageName, additionsRepo, app, fallback) {
         val repo = additionsRepo ?: return@LaunchedEffect
-        if (app == null || fallback != null) {
+        // 要问的两种情况：本机装着但总库缺一条（上报卡），或本机没装、总库/上报里却没有名字。
+        val wantsAddition = (app != null && fallback == null) ||
+            (app == null && fallback?.name.isNullOrBlank())
+        if (!wantsAddition) {
             addition = null
             return@LaunchedEffect
         }
@@ -1047,6 +1050,13 @@ fun AppDetailScreen(
         additionChecked = true
         addition = repo.state(packageName, voter)
     }
+
+    // 本机装了这个包就用系统给的标签；没装（从聊天/方案里点包名进来）就用总库/社区上报里
+    // 填的名字（如「漩涡」）。两处都没有才退回包名——页面上总得有个东西能当标题。
+    val displayName = app?.name?.takeIf { it.isNotBlank() }
+        ?: fallback?.name?.takeIf { it.isNotBlank() }
+        ?: addition?.name?.takeIf { it.isNotBlank() }
+        ?: packageName
 
     val submitAddition: (String, String, String, String) -> Unit = { pkg, name, removal, notes ->
         val repo = additionsRepo
@@ -1287,6 +1297,7 @@ fun AppDetailScreen(
                     fallback = fallback,
                     // 「这台机器能不能卸 / 能不能停用」要通道：同一台机器换通道，结论不一样。
                     privilege = privilege,
+                    fallbackName = displayName,
                 )
             }
             // 本机有、库里没有：名单缺一条，让看见这个包的人把它补进来（见 PackageLibraryCard）。
@@ -1426,7 +1437,7 @@ fun AppDetailScreen(
             }
             // The floating title bar, drawn last so it sits over the scroll.
             ScreenTopBar(
-                title = app?.name ?: packageName,
+                title = displayName,
                 onNavigateBack = onNavigateBack,
                 height = FlTopBarCompactHeight,
                 actions = {
@@ -1504,7 +1515,7 @@ fun AppDetailScreen(
     }
     // 抖音式底部分享面板：第一排复制 + 发送到会话，第二排占位渠道。
     if (sharing) {
-        val title = app?.name ?: packageName
+        val title = displayName
         val androidAppNote = stringResource(Res.string.app_android_app)
         ShareSheet(
             onDismiss = { sharing = false },
@@ -1578,6 +1589,8 @@ private fun AppHero(
     stamp: StampSummary? = null,
     /** 本机没有这个包时，总库里那一条（说明与级别都从它取）。 */
     fallback: BloatData? = null,
+    /** 本机没装这个包时显示的名字（总库/社区上报里填的，如「漩涡」）；空则退回包名。 */
+    fallbackName: String = "",
     /** 这条链在走的通道：与 [profile] 的 ROM 一起决定「能不能卸 / 能不能停用」。 */
     privilege: PrivilegeKind = PrivilegeKind.NONE,
 ) {
@@ -1623,7 +1636,7 @@ private fun AppHero(
             Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = app?.name ?: packageName,
+                    text = app?.name ?: fallbackName.ifBlank { packageName },
                     style = FlText.title3,
                     color = scheme.onSurface,
                     maxLines = 1,

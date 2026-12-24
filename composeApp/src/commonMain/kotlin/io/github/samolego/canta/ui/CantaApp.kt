@@ -4175,8 +4175,17 @@ private fun PlanDetailRoute(
         planIdentity = DeviceIdentity.current(deps.settings)
         planRules = SafetyRules.bundled()
     }
+    // 本机没装的包只有包名：总库里带名字的那些（用户上报时填的，如「漩涡」）拿来当显示名。
+    val libraryNames by produceState<Map<String, String>>(emptyMap(), planId) {
+        value = runCatching {
+            deps.bloatRepository.local()
+                .mapNotNull { (pkg, data) -> data.name.takeIf { it.isNotBlank() }?.let { pkg to it } }
+                .toMap()
+        }.getOrDefault(emptyMap())
+    }
     PlanDetailScreen(
         planId = planId,
+        libraryNames = libraryNames,
         repository = communityRepository,
         profile = planProfile,
         onNavigateBack = { navController.navigateUp() },

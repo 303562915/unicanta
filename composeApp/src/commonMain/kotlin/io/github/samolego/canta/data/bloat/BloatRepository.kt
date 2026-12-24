@@ -63,6 +63,11 @@ data class BloatData(
      * the upstream text.
      */
     internal val translated: Boolean = false,
+    /**
+     * 总库/修正表给这个包填的人话名字（`level_fixes.json` 条目的 `name`，如「漩涡」）。没有就是空串；
+     * 本机没装这个包时，拿它当标题，不然页面上只能摆一串包名。
+     */
+    internal val name: String = "",
 )
 
 /**

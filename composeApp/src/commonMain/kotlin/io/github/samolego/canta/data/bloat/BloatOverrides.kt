@@ -25,6 +25,8 @@ data class BloatOverrideEntry(
     val source: String = "",
     /** 用户提案所在的那张 issue 的编号；我们自己写的那几条是 0。 */
     val issue: Int = 0,
+    /** 这个包的人话名字（用户上报时填的，如「漩涡」）：本机没装它时，详情页拿它当标题。 */
+    val name: String = "",
 )
 
 /**
@@ -97,13 +99,16 @@ class BloatOverrides(
         }
         val note = entry.notes[language]?.takeIf { it.isNotBlank() }
             ?: entry.notes["en"]?.takeIf { it.isNotBlank() }
+        val name = entry.name.trim()
+        // 名字抄进 BloatData：没有名字的条目保持原样，引用不变、调用方靠 `===` 判断有没有被改过。
+        val named = if (name.isEmpty()) data else data.copy(name = name)
         if (note == null) {
-            return if (badge == data.badgeInfo) data else data.copy(badgeInfo = badge)
+            return if (badge == named.badgeInfo) named else named.copy(badgeInfo = badge)
         }
-        val description = if (data.description.isNullOrBlank()) note else "${data.description}\n\n$note"
+        val description = if (named.description.isNullOrBlank()) note else "${named.description}\n\n$note"
         // The note is our wording, not the list's: the app page has to stop calling the whole
         // description "the upstream text" once one is appended.
-        return data.copy(description = description, badgeInfo = badge, translated = true)
+        return named.copy(description = description, badgeInfo = badge, translated = true)
     }
 
     /**
@@ -127,7 +132,7 @@ class BloatOverrides(
             // 级别和说明都没有的一条画不出任何东西：当作没有这条。
             if (badge == null && note == null) return@forEach
             (built ?: LinkedHashMap<String, BloatData>().also { built = it })[pkg] =
-                BloatData(description = note, badgeInfo = badge, translated = note != null)
+                BloatData(description = note, badgeInfo = badge, translated = note != null, name = entry.name.trim())
         }
         return built ?: emptyMap()
     }

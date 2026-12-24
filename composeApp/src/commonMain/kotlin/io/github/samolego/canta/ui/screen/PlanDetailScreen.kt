@@ -351,6 +351,8 @@ fun PlanDetailScreen(
      * 的评论。上层传 `settingsViewModel.identitySetup`，改完名字当场放开。
      */
     setupGate: IdentitySetup = IdentitySetup.UNSET,
+    /** 总库里带名字的条目（包名 → 名字）：本机没装的包拿它当显示名，不再只摆一串包名。 */
+    libraryNames: Map<String, String> = emptyMap(),
 ) {
     val scope = rememberCoroutineScope()
 
@@ -864,6 +866,7 @@ fun PlanDetailScreen(
                     plan = loaded,
                     ranking = ranking,
                     apps = apps,
+                    libraryNames = libraryNames,
                     rules = rules,
                     profile = profile,
                     coverage = coverage,
@@ -1190,6 +1193,7 @@ private fun PlanDetailContent(
     plan: CommunityPlan,
     ranking: Map<String, PackageRank>,
     apps: List<AppInfo>,
+    libraryNames: Map<String, String> = emptyMap(),
     rules: SafetyRules?,
     profile: DeviceProfile?,
     /** True when the plan was proven on another model or build: the page says so, and asks first. */
@@ -1442,6 +1446,7 @@ private fun PlanDetailContent(
                 pkg = pkg,
                 rank = rank,
                 app = byPackage[pkg],
+                fallbackName = libraryNames[pkg].orEmpty(),
                 verdict = rules?.verdict(pkg, profile),
                 removed = pkg in removedPkgs,
                 onClick = { onOpenApp(pkg) },
@@ -2069,6 +2074,8 @@ private fun PackageRankRow(
     rank: PackageRank?,
     app: AppInfo?,
     verdict: SafetyVerdict?,
+    /** 本机没装这个包时，总库/社区上报里填的名字；空则退回包名。 */
+    fallbackName: String = "",
     /** True when this phone no longer has the package: its package line is painted red. */
     removed: Boolean = false,
     onClick: () -> Unit = {},
@@ -2116,7 +2123,7 @@ private fun PackageRankRow(
         Spacer(Modifier.width(8.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = app?.name ?: pkg,
+                text = app?.name ?: fallbackName.ifBlank { pkg },
                 fontSize = 12.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

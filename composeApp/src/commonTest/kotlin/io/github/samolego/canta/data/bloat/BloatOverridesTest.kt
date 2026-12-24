@@ -97,6 +97,16 @@ class BloatOverridesTest {
         assertEquals(AppBadgeInfo.RECOMMENDED, patched.getValue("com.qualcomm.location").badgeInfo)
     }
 
+    /** 总库条目里的 name：本机没装这个包时拿它当显示名（如「漩涡」）。 */
+    @Test
+    fun theReportedNameIsCarriedIntoTheEntry() {
+        val table = overrides("com.nowhere" to BloatOverrideEntry(removal = "Expert", name = "漩涡"))
+
+        val patched = published.withOverrides(table)
+
+        assertEquals("漩涡", patched.getValue("com.nowhere").name)
+    }
+
     /** With no corrections the map is handed back as-is; the list path stays allocation-free. */
     @Test
     fun anEmptyTableReturnsTheSameMap() {

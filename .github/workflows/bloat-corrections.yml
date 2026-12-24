@@ -21,8 +21,8 @@ name: 🛠️ Bloat corrections
 
 on:
   schedule:
-    # 每天一次：投票通过之后最多一天就落到文件里，手机下一次核对（一周内）取到。
-    - cron: "23 */6 * * *"
+    # 每小时一次：投票通过之后最多一小时就落到文件里，手机下一次核对（或打开详情页时按天补拉）取到。
+    - cron: "23 * * * *"
   issues:
     types: [labeled]
   workflow_dispatch:
@@ -350,6 +350,7 @@ jobs:
                   'removal': removal,
                   'source': 'community',
                   'issue': 0,
+                  'name': name,
                   'notes': {'zh': note, 'en': note},
               }
               mark_addition(row)
