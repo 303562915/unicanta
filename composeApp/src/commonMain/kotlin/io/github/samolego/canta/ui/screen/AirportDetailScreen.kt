@@ -40,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.samolego.canta.core.CantaPlatform
@@ -1327,6 +1328,8 @@ private fun SiteProbeChip(
         style = MaterialTheme.typography.labelSmall,
         fontWeight = FontWeight.SemiBold,
         color = foreground,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
         modifier = Modifier
             .clip(RoundedCornerShape(percent = 50))
             .background(background)
@@ -1341,14 +1344,14 @@ private fun probeChipLabel(
     vpnKnown: Boolean,
     vpnActive: Boolean,
 ): String = when {
-    probing -> "测速中…"
+    probing -> "测速中"
     result == null -> "测速"
     result.reason == SiteProbeReason.UNSUPPORTED -> "测速不可用"
-    result.reachable -> "${result.latencyMs} ms"
+    result.reachable -> "${result.latencyMs}ms"
     result.reason == SiteProbeReason.HTTP_ERROR -> "HTTP ${result.httpStatus}"
     result.reason == SiteProbeReason.INVALID_URL -> "无网址"
     !vpnKnown -> "不通"
-    !vpnActive -> "直连不通 · 需VPN"
+    !vpnActive -> "直连不通"
     else -> "不通"
 }
 

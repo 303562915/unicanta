@@ -355,6 +355,13 @@ private fun InAppBrowserScreen(
         webView?.loadUrl(startUrl)
     }
 
+    fun reloadCurrentPage() {
+        loadFailure = null
+        loading = true
+        progress = 0
+        webView?.reload()
+    }
+
     /** 把当前整份账号密码加密后写进云端（失败不抛，只给可选提示）。 */
     fun uploadVault(notify: Boolean = false) {
         if (cloudBusy) return
@@ -483,7 +490,7 @@ private fun InAppBrowserScreen(
                     )
                 }
             }
-            IconButton(onClick = { webView?.reload() }, modifier = Modifier.size(44.dp)) {
+            IconButton(onClick = { reloadCurrentPage() }, modifier = Modifier.size(44.dp)) {
                 Icon(
                     imageVector = Icons.Filled.Refresh,
                     contentDescription = "刷新",
@@ -725,10 +732,7 @@ private fun InAppBrowserScreen(
                     BrowserLoadErrorPanel(
                         failure = failure,
                         context = context,
-                        onRetry = {
-                            loadFailure = null
-                            webView?.reload()
-                        },
+                        onRetry = { reloadCurrentPage() },
                         onOpenExternal = { openExternally(context, Uri.parse(currentUrl)) },
                     )
                 }
@@ -805,7 +809,7 @@ private fun InAppBrowserScreen(
         val actions = buildList {
             add(BrowserSheetAction("书签", Icons.Filled.Star, onClick = { panel = BrowserPanel.BOOKMARKS }))
             add(BrowserSheetAction("历史", Icons.Filled.History, onClick = { panel = BrowserPanel.HISTORY }))
-            add(BrowserSheetAction("刷新", Icons.Filled.Refresh, onClick = { webView?.reload() }))
+            add(BrowserSheetAction("刷新", Icons.Filled.Refresh, onClick = { reloadCurrentPage() }))
             add(BrowserSheetAction("主页", Icons.Filled.Home, onClick = { goHome() }))
             add(BrowserSheetAction("账号密码", Icons.Filled.Lock, onClick = {
                 credentials = CredentialStore.all(context)
@@ -1363,5 +1367,11 @@ private fun hasInternet(context: Context): Boolean = runCatching {
         ?: return@runCatching true
     val caps = cm.activeNetwork?.let { cm.getNetworkCapabilities(it) }
         ?: return@runCatching false
-    caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
+        // VPN 网络有时不带上层的 VALIDATED 标记，只要求它有 INTERNET 能力。
+        caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    } else {
+        caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    }
 }.getOrDefault(true)
