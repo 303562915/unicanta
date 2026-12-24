@@ -120,6 +120,13 @@ interface CantaPlatform {
     fun openUrl(url: String)
 
     /**
+     * 用应用内置浏览器打开 [url]（Android 上是系统 WebView）。没有内置浏览器的平台返回
+     * false，调用方回落到 [openUrl]。机场官网走这里：不跳外部浏览器，不会被别人的拦截页挡掉，
+     * 登录态（Cookie / localStorage）也留在应用里。
+     */
+    fun openInAppBrowser(url: String): Boolean = false
+
+    /**
      * Brings another app to the front by package name, false when this platform cannot or the app
      * is not there. The privilege managers keep their service in their own app, so "start the
      * service" or "allow Canta" is something only they can do: this is the door to them.

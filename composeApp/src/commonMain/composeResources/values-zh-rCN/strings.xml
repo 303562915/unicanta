@@ -2541,6 +2541,7 @@
     <string name="ad_delete_comment">删除评论</string>
     <string name="ad_delete_body">「%1$s」会被删除，它下面的回复一起去掉。</string>
     <string name="ad_open_url">打开网址</string>
+    <string name="ad_open_in_app">在应用内打开</string>
     <string name="ad_no_rating">还没人评</string>
     <string name="ad_device_limit">设备限制 · %1$s</string>
     <string name="ad_current">当前活动</string>
@@ -2711,6 +2712,13 @@
     <string name="fv_tab_posts_n">帖子 %1$d</string>
     <string name="fv_tab_shared_plans">分享集</string>
     <string name="fv_tab_shared_plans_n">分享集 %1$d</string>
+    <string name="fv_tab_apps">应用</string>
+    <string name="fv_tab_apps_n">应用 %1$d</string>
+    <string name="fv_no_apps">还没有收藏的应用：在应用详情页点一下星标</string>
+    <string name="fv_apps_loading">正在读收藏的应用…</string>
+    <string name="fv_more_apps">还有 %1$d 个收藏的应用没在这一屏：这一页只读最近 %2$d 个。</string>
+    <string name="app_save_a11y">收藏这个应用</string>
+    <string name="app_unsave_a11y">取消收藏这个应用</string>
     <string name="fv_no_shared_plans">还没有收藏的分享集：在分享集详情页点一下星标</string>
     <string name="fv_shared_plans_offline">此版本还没有接入分享集收藏</string>
     <string name="fv_shared_plans_loading">正在读收藏的分享集…</string>

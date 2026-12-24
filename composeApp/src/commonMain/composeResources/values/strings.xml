@@ -2605,6 +2605,7 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="ad_delete_comment">Delete comment</string>
     <string name="ad_delete_body">「%1$s」 will be deleted, along with the replies under it.</string>
     <string name="ad_open_url">Open site</string>
+    <string name="ad_open_in_app">Open in app</string>
     <string name="ad_no_rating">Not rated yet</string>
     <string name="ad_device_limit">Device limit · %1$s</string>
     <string name="ad_current">On offer</string>
@@ -2775,6 +2776,13 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="fv_tab_posts_n">Posts %1$d</string>
     <string name="fv_tab_shared_plans">Shared sets</string>
     <string name="fv_tab_shared_plans_n">Shared sets %1$d</string>
+    <string name="fv_tab_apps">Apps</string>
+    <string name="fv_tab_apps_n">Apps %1$d</string>
+    <string name="fv_no_apps">No saved apps yet: tap the star on an app detail</string>
+    <string name="fv_apps_loading">Reading saved apps…</string>
+    <string name="fv_more_apps">%1$d more saved apps aren't on this screen: this page only loads the latest %2$d.</string>
+    <string name="app_save_a11y">Save this app</string>
+    <string name="app_unsave_a11y">Unsave this app</string>
     <string name="fv_no_shared_plans">No saved shared sets yet: tap the star on a shared set detail</string>
     <string name="fv_shared_plans_offline">Shared sets aren't connected on this build yet</string>
     <string name="fv_shared_plans_loading">Reading saved shared sets…</string>

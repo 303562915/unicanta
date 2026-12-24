@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -61,6 +62,7 @@ import io.github.samolego.canta.data.recommend.money
 import io.github.samolego.canta.data.recommend.normalizeAirportName
 import io.github.samolego.canta.data.recommend.CatalogAirport
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.ad_open_in_app
 import io.github.samolego.canta.generated.resources.airport_comment_empty
 import io.github.samolego.canta.generated.resources.airport_detail_intro
 import io.github.samolego.canta.generated.resources.airport_detail_loading
@@ -580,6 +582,17 @@ fun AirportDetailScreen(
                     // 点进去注册落不到推荐码上；数据库那行被改回去也不影响这里。
                     val siteUrl = priceEntry?.signupUrl?.takeIf { it.isNotBlank() } ?: entry?.url.orEmpty()
                     if (siteUrl.isNotBlank()) {
+                        // 应用内 WebView 打开：不跳外部浏览器，不会被系统浏览器/拦截页挡住；
+                        // 平台没有内置浏览器（桌面、网页）就回落到系统浏览器。
+                        IconButton(onClick = {
+                            if (!platform.openInAppBrowser(siteUrl)) platform.openUrl(siteUrl)
+                        }) {
+                            Icon(
+                                imageVector = Icons.Filled.Language,
+                                contentDescription = stringResource(Res.string.ad_open_in_app),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
                         IconButton(onClick = { platform.openUrl(siteUrl) }) {
                             Icon(
                                 imageVector = Icons.Filled.OpenInNew,

@@ -636,6 +636,13 @@
     <string name="fv_more_shared_plans">還有 %1$d 份已收藏分享集；此頁一次顯示 %2$d 份</string>
     <string name="fv_tab_shared_plans">分享集</string>
     <string name="fv_tab_shared_plans_n">分享集 %1$d</string>
+    <string name="fv_tab_apps">應用</string>
+    <string name="fv_tab_apps_n">應用 %1$d</string>
+    <string name="fv_no_apps">還沒有收藏的應用：在應用詳情頁點一下星標</string>
+    <string name="fv_apps_loading">正在讀取收藏的應用…</string>
+    <string name="fv_more_apps">還有 %1$d 個收藏的應用沒在這一屏：這一頁只讀最近 %2$d 個。</string>
+    <string name="app_save_a11y">收藏這個應用</string>
+    <string name="app_unsave_a11y">取消收藏這個應用</string>
     <string name="share_voters_load_error">推薦名單載入失敗</string>
     <string name="share_save_a11y">收藏這份分享集</string>
     <string name="recommend_tab_share">分享集</string>
@@ -2409,6 +2416,7 @@
     <string name="ad_delete_comment">刪除評論</string>
     <string name="ad_delete_body">「%1$s」會被刪除，它下面的回覆也會一起去掉。</string>
     <string name="ad_open_url">開啟網址</string>
+    <string name="ad_open_in_app">在應用程式內開啟</string>
     <string name="ad_no_rating">還沒人評</string>
     <string name="ad_device_limit">裝置限制 · %1$s</string>
     <string name="ad_current">目前活動</string>

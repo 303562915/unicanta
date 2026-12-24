@@ -42,6 +42,7 @@ import io.github.samolego.canta.core.root.rootMayBeAvailable
 import io.github.samolego.canta.core.shizuku.ShizukuPermission
 import io.github.samolego.canta.core.shizuku.ShizukuShell
 import io.github.samolego.canta.data.imagebed.ImageBed
+import io.github.samolego.canta.ui.web.InAppBrowserActivity
 import io.github.samolego.canta.util.LogUtils
 import io.github.samolego.canta.util.recordPendingUpdateInstall
 import io.github.samolego.canta.util.updatePendingUpdateInstallChannel
@@ -1329,6 +1330,9 @@ class AndroidCantaPlatform(
             showMessage("没有可用的应用打开这个链接")
         }
     }
+
+    /** 机场等官网走应用内 WebView：不跳外部浏览器，也不会被系统浏览器/拦截页挡掉。 */
+    override fun openInAppBrowser(url: String): Boolean = InAppBrowserActivity.open(context, url)
 
     /**
      * Opens the manager's own screen. [android.content.pm.PackageManager.getLaunchIntentForPackage]
