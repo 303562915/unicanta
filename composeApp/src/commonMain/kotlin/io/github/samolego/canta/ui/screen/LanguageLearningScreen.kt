@@ -418,14 +418,14 @@ fun LanguageLearningScreen(
                         }
                         val chapters = if (letterChapter == null) language.chapters
                         else language.chapters.filter { it.title == letterChapter }
-                        item {
-                            val glyph = selectedGlyph
-                            if (glyph != null) {
+                        val selected = selectedGlyph
+                        if (selected != null) {
+                            item {
                                 GlyphDetailCard(
                                     chapterTitle = selectedGlyphChapterTitle,
-                                    glyph = glyph,
+                                    glyph = selected,
                                     language = language,
-                                    onSpeak = { speakText(speakableGlyph(language.id, glyph)) },
+                                    onSpeak = { speakText(speakableGlyph(language.id, selected)) },
                                 )
                             }
                         }
@@ -788,7 +788,7 @@ private fun ChoicePill(
         border = if (selected) null else BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.7f)),
     ) {
         Box(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
