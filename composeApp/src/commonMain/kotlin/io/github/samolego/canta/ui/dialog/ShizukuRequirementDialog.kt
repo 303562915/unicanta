@@ -32,6 +32,9 @@ import io.github.samolego.canta.core.PrivilegeKind
 import io.github.samolego.canta.core.PrivilegeStatus
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.close
+import io.github.samolego.canta.generated.resources.onboarding_privilege_detect
+import io.github.samolego.canta.generated.resources.shizuku_authorization_denied_hint
+import io.github.samolego.canta.core.openRuntimeManager
 import io.github.samolego.canta.generated.resources.dhizuku_open_app
 import io.github.samolego.canta.generated.resources.dhizuku_required
 import io.github.samolego.canta.generated.resources.dhizuku_requirement_description
@@ -105,6 +108,14 @@ internal fun ShizukuRequirementDialogContent(
         ),
         widthFraction = WIDE_DIALOG_WIDTH,
         buttons = {
+            // Every step happens in another app; checking again after coming back is the one
+            // action that is always worth offering.
+            TextButton(onClick = {
+                status = handler.privilegeStatus
+                isAuthorized = handler.isAuthorized
+            }) {
+                Text(stringResource(Res.string.onboarding_privilege_detect))
+            }
             TextButton(onClick = { onClose(false) }) { Text(stringResource(Res.string.close)) }
         },
     ) {
@@ -177,13 +188,32 @@ internal fun ShizukuRequirementDialogContent(
             RequirementItem(
                 text = stringResource(Res.string.start_shizuku_service),
                 isCompleted = status == PrivilegeStatus.ACTIVE || status == PrivilegeStatus.NOT_AUTHORIZED,
-                onActionClick = { platform.openUrl(SHIZUKU_GITHUB_URL) },
+                onActionClick = {
+                    // The service can only be started inside the manager app; the download page is
+                    // the fallback for a phone that has neither Stellar nor Shizuku.
+                    if (!platform.openRuntimeManager()) platform.openUrl(STELLAR_URL)
+                },
             )
             RequirementItem(
                 text = stringResource(Res.string.grant_shizuku_permission_to_canta),
                 isCompleted = isAuthorized,
-                onActionClick = { onClose(true) },
+                onActionClick = {
+                    if (handler.authorizationPreviouslyDenied) {
+                        // A repeated prompt is swallowed after "don't ask again", so send the user
+                        // to the only place that can flip the answer back.
+                        if (!platform.openRuntimeManager()) platform.openUrl(SHIZUKU_GITHUB_URL)
+                    } else {
+                        onClose(true)
+                    }
+                },
             )
+            if (handler.authorizationPreviouslyDenied && !isAuthorized) {
+                Text(
+                    text = stringResource(Res.string.shizuku_authorization_denied_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }

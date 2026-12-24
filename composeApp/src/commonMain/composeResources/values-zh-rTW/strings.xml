@@ -71,6 +71,7 @@
     <string name="records_tap_opens_detail">點記錄開詳情頁</string>
     <string name="records_cleared_after_reboot">系統已重啟，記錄已清空</string>
     <string name="cannot_uninstall_canta">想動 Canta？沒門！</string>
+    <string name="device_authorization_denied">授權被拒絕了。請開啟 Stellar / Shizuku 允許 UniCanta 後再試。</string>
     <string name="device_unreachable">無法連線至裝置。請確認裝置已連線並完成授權。</string>
     <string name="app_size">大小：%1$s</string>
     <string name="uninstall">解除安裝</string>
@@ -429,7 +430,7 @@
     <string name="occupied_device_admin">它在這臺手機上持有裝置管理員許可權，得先解除才能刪</string>
     <string name="occupied_accessibility">它正在提供無障礙服務，卸掉會讓依賴它的功能失效</string>
     <string name="app_list_restricted_title">系統沒有把應用列表交給本應用</string>
-    <string name="app_list_restricted_description">HyperOS / MIUI 用「獲取應用列表」這個許可權擋著，預設是關閉的，應用也沒法自己申請，只能手動開啟；沒開之前你只能看到很少幾個應用。</string>
+    <string name="app_list_restricted_description">HyperOS / MIUI 用「獲取應用列表」這個許可權擋著，預設是關閉的，應用也沒法自己申請，只能手動開啟；沒開之前你只能看到很少幾個應用。這個許可權只用於讀取已安裝應用程式列表。</string>
     <string name="app_list_restricted_grant">去授權</string>
     <string name="app_list_restricted_open_settings">去開啟</string>
     <string name="app_list_restricted_dismiss">知道了</string>
@@ -543,6 +544,11 @@
     <string name="onboarding_privilege_step_start">2 · 啟動服務（無線除錯或 Root）</string>
     <string name="onboarding_privilege_step_grant">3 · 在那個應用裡允許 UniCanta</string>
     <string name="onboarding_privilege_note">支援 Stellar / Shizuku、Dhizuku 和 root。Dhizuku 可凍結和解除安裝，恢復應用程式需要 Shizuku 或 root。</string>
+    <string name="onboarding_privilege_state_denied">上次授權被拒絕了。請在管理器裡允許 UniCanta，再點「重新檢測」。</string>
+    <string name="onboarding_privilege_open_manager">開啟管理器</string>
+    <string name="onboarding_privilege_other">其他授權方式（Dhizuku / root）</string>
+    <string name="onboarding_privilege_network_optional">社群與網路（可選）</string>
+    <string name="shizuku_authorization_denied_hint">上次授權被拒絕了。請開啟 Stellar / Shizuku 允許 UniCanta，再點「重新檢測」。</string>
     <string name="onboarding_badges_title">認識這些標記</string>
     <string name="onboarding_change_later">之後隨時可以在設定裡改。</string>
     <string name="onboarding_change_title">你的選擇</string>
@@ -3701,6 +3707,8 @@
     <string name="debug_switch_title">偵錯開關</string>
     <string name="debug_switch_intro">直接寫系統設定來切換 USB 偵錯與無線偵錯，不走設定頁那個倒數確認。先用 Shizuku 授權一次即可。</string>
     <string name="debug_switch_auth_needed">還沒授權寫入系統設定</string>
+    <string name="debug_switch_adb_hint">也可以在電腦上用 ADB 執行：</string>
+    <string name="debug_switch_adb_copy">複製命令</string>
     <string name="debug_switch_grant">用 Shizuku 授權</string>
     <string name="debug_switch_grant_done">已授權</string>
     <string name="debug_switch_grant_failed">授權失敗</string>

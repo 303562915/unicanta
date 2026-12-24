@@ -104,6 +104,7 @@
     <string name="records_tap_opens_detail">点记录开详情页</string>
     <string name="records_cleared_after_reboot">系统已重启，记录已清空</string>
     <string name="cannot_uninstall_canta">这个可卸不得！</string>
+    <string name="device_authorization_denied">授权被拒绝了。请打开 Stellar / Shizuku 允许 UniCanta 后再试。</string>
     <string name="device_unreachable">连不上设备。请确认它已连接并已授权。</string>
     <string name="app_size">大小：%1$s</string>
     <string name="uninstall">卸载</string>
@@ -470,7 +471,7 @@
     <string name="occupied_device_admin">它在这台手机上持有设备管理员权限，得先解除才能删</string>
     <string name="occupied_accessibility">它正在提供无障碍服务，卸掉会让依赖它的功能失效</string>
     <string name="app_list_restricted_title">系统没有把应用列表交给本应用</string>
-    <string name="app_list_restricted_description">HyperOS / MIUI 用「获取应用列表」这个权限挡着，默认是关闭的，应用也没法自己申请，只能手动打开；没开之前你只能看到很少几个应用。</string>
+    <string name="app_list_restricted_description">HyperOS / MIUI 用「获取应用列表」这个权限挡着，默认是关闭的，应用也没法自己申请，只能手动打开；没开之前你只能看到很少几个应用。这个权限只用于读取已安装应用列表。</string>
     <string name="app_list_restricted_grant">去授权</string>
     <string name="app_list_restricted_open_settings">去打开</string>
     <string name="app_list_restricted_dismiss">知道了</string>
@@ -569,7 +570,12 @@
     <string name="onboarding_setup_installed">已安装</string>
     <string name="onboarding_setup_vpn_hint">连不上 Cloudflare：请检查当前网络，然后点「重新检测」。</string>
     <string name="onboarding_setup_japan_note">社区数据走 Cloudflare 提供，正常网络即可访问；聊天服务仍在日本。</string>
-    <string name="onboarding_setup_note">图里的条件只做提示，现在点开始也能进；缺的那几样之后在设置里也能补。</string>
+    <string name="onboarding_setup_note">这些步骤只做提示，现在点开始也能进；缺的那几样之后在设置里也能补。</string>
+    <string name="onboarding_privilege_state_denied">上次授权被拒绝了。请在管理器里允许 UniCanta，再点「重新检测」。</string>
+    <string name="onboarding_privilege_open_manager">打开管理器</string>
+    <string name="onboarding_privilege_other">其他授权方式（Dhizuku / root）</string>
+    <string name="onboarding_privilege_network_optional">社区与网络（可选）</string>
+    <string name="shizuku_authorization_denied_hint">上次授权被拒绝了。请打开 Stellar / Shizuku 允许 UniCanta，再点「重新检测」。</string>
     <string name="onboarding_network_title">连不上 Cloudflare</string>
     <string name="onboarding_network_requirement">社区数据走 Cloudflare 提供，正常网络即可访问；聊天服务仍在日本。</string>
     <string name="onboarding_network_cf_checking">正在检测 Cloudflare 连通性…</string>
@@ -3910,6 +3916,8 @@
     <string name="debug_switch_title">调试开关</string>
     <string name="debug_switch_intro">直接写系统设置来切换 USB 调试与无线调试，不走设置页那个倒计时确认。先用 Shizuku 授权一次即可。</string>
     <string name="debug_switch_auth_needed">还没授权写入系统设置</string>
+    <string name="debug_switch_adb_hint">也可以在电脑上用 ADB 执行：</string>
+    <string name="debug_switch_adb_copy">复制命令</string>
     <string name="debug_switch_grant">用 Shizuku 授权</string>
     <string name="debug_switch_grant_done">已授权</string>
     <string name="debug_switch_grant_failed">授权失败</string>

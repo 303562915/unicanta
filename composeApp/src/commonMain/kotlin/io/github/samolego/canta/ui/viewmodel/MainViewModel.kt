@@ -18,6 +18,7 @@ import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.auth_required
 import io.github.samolego.canta.generated.resources.auth_required_description
 import io.github.samolego.canta.generated.resources.cannot_uninstall_canta
+import io.github.samolego.canta.generated.resources.device_authorization_denied
 import io.github.samolego.canta.generated.resources.device_unreachable
 import io.github.samolego.canta.generated.resources.occupied_accessibility
 import io.github.samolego.canta.generated.resources.occupied_device_admin
@@ -279,7 +280,13 @@ class MainViewModel(
         if (!proceed || action == null) return
         viewModelScope.launch {
             handler.requestAuthorization()
-            if (handler.isAuthorized) action() else platform.showMessage(getString(Res.string.device_unreachable))
+            if (handler.isAuthorized) {
+                action()
+            } else if (handler.authorizationPreviouslyDenied) {
+                platform.showMessage(getString(Res.string.device_authorization_denied))
+            } else {
+                platform.showMessage(getString(Res.string.device_unreachable))
+            }
         }
     }
 

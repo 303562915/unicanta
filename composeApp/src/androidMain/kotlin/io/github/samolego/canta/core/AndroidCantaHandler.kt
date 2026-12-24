@@ -77,7 +77,25 @@ class AndroidCantaHandler(
          * turns it into the one advice that helps: start the runtime again.
          */
         const val BINDER_GONE = "Shizuku binder haven't been received"
+
+        /** Remembers the last runtime authorization answer across process restarts. */
+        const val AUTH_PREFS = "runtime_authorization"
+        const val KEY_DENIED = "shizuku_denied"
     }
+
+    private val authorizationPrefs by lazy {
+        context.getSharedPreferences(AUTH_PREFS, Context.MODE_PRIVATE)
+    }
+
+    /**
+     * True after a real Shizuku permission prompt answered "deny", so the next press skips a
+     * prompt that would be swallowed and opens the manager instead. The manager itself is the only
+     * place that can flip a "don't ask again" answer back.
+     */
+    override val authorizationPreviouslyDenied: Boolean
+        get() = !isAuthorized &&
+            privilegeStatus == PrivilegeStatus.NOT_AUTHORIZED &&
+            authorizationPrefs.getBoolean(KEY_DENIED, false)
 
     /**
      * Shizuku's binder *right now*; the cached [ShizukuPermission] status lags a runtime that just
@@ -358,13 +376,19 @@ class AndroidCantaHandler(
         shell.run(script, timeoutMs ?: 30_000L)
 
     override suspend fun requestAuthorization() {
+        val promptWasAvailable = privilegeStatus == PrivilegeStatus.NOT_AUTHORIZED
         val deferred = CompletableDeferred<Boolean>()
         withContext(Dispatchers.Main) {
             ShizukuPermission.requestShizukuPermission { result ->
                 deferred.complete(result == PackageManager.PERMISSION_GRANTED)
             }
         }
-        deferred.await()
+        val granted = deferred.await()
+        if (granted) {
+            authorizationPrefs.edit().putBoolean(KEY_DENIED, false).apply()
+        } else if (promptWasAvailable) {
+            authorizationPrefs.edit().putBoolean(KEY_DENIED, true).apply()
+        }
     }
 
     /**

@@ -51,6 +51,8 @@ import io.github.samolego.canta.data.app.AppInfo
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.cancel
 import io.github.samolego.canta.generated.resources.debug_switch_add_app
+import io.github.samolego.canta.generated.resources.debug_switch_adb_copy
+import io.github.samolego.canta.generated.resources.debug_switch_adb_hint
 import io.github.samolego.canta.generated.resources.debug_switch_auth_needed
 import io.github.samolego.canta.generated.resources.debug_switch_blocked
 import io.github.samolego.canta.generated.resources.debug_switch_delay_seconds
@@ -285,6 +287,27 @@ fun DebugSwitchScreen(
                             color = MaterialTheme.colorScheme.error,
                             modifier = Modifier.padding(top = 8.dp),
                         )
+                    }
+                    // 应用内授权走不通时（没有特权路由或上一次没成功），给出电脑上可直接
+                    // 执行的等价命令，不用让新人自己翻用法。
+                    if (authError.isNotEmpty() || !handler.supportsTweakCommands) {
+                        val pkg = platform.appPackageName()
+                        val command = "adb shell pm grant $pkg android.permission.WRITE_SECURE_SETTINGS\n" +
+                            "adb shell appops set $pkg GET_USAGE_STATS allow"
+                        Text(
+                            text = stringResource(Res.string.debug_switch_adb_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 10.dp),
+                        )
+                        Text(
+                            text = command,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                        TextButton(onClick = { platform.copyToClipboard(command) }) {
+                            Text(stringResource(Res.string.debug_switch_adb_copy))
+                        }
                     }
                 }
             }

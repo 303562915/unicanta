@@ -108,6 +108,7 @@
     <string name="records_tap_opens_detail">Tap opens app page</string>
     <string name="records_cleared_after_reboot">The system restarted, so the records were cleared</string>
     <string name="cannot_uninstall_canta">Can'ta ouch this!</string>
+    <string name="device_authorization_denied">Permission was declined. Open Stellar / Shizuku, allow UniCanta, then try again.</string>
     <string name="device_unreachable">Failed to reach the device. Check that it is connected and authorized.</string>
     <string name="app_size">Size: %1$s</string>
     <string name="uninstall">Uninstall</string>
@@ -294,7 +295,12 @@
     <string name="onboarding_setup_installed">Installed</string>
     <string name="onboarding_setup_vpn_hint">Could not reach Cloudflare; check your network connection, then tap Check again.</string>
     <string name="onboarding_setup_japan_note">Community data is served through Cloudflare, so a normal network connection is enough; chat is still hosted in Japan.</string>
-    <string name="onboarding_setup_note">The graph only points things out — start now and fill in the rest from Settings later.</string>
+    <string name="onboarding_setup_note">These steps are hints — start now and fill in the rest from Settings later.</string>
+    <string name="onboarding_privilege_state_denied">The last permission prompt was declined. Allow UniCanta in the manager, then check again.</string>
+    <string name="onboarding_privilege_open_manager">Open manager</string>
+    <string name="onboarding_privilege_other">Other permission routes (Dhizuku / root)</string>
+    <string name="onboarding_privilege_network_optional">Community &amp; network (optional)</string>
+    <string name="shizuku_authorization_denied_hint">The last permission prompt was declined. Open Stellar / Shizuku, allow UniCanta, then check again.</string>
     <string name="onboarding_network_title">Cloudflare is not reachable</string>
     <string name="onboarding_network_requirement">Community data is served through Cloudflare; a normal network connection reaches it. Chat is still hosted in Japan.</string>
     <string name="onboarding_network_cf_checking">Checking Cloudflare connectivity…</string>
@@ -374,7 +380,7 @@
     <string name="occupied_device_admin">it holds device administrator rights here; they have to be released first</string>
     <string name="occupied_accessibility">it is serving accessibility; removing it breaks whatever depends on it</string>
     <string name="app_list_restricted_title">The system hides the app list from Canta</string>
-    <string name="app_list_restricted_description">HyperOS and MIUI keep a "get installed apps" permission for this. It is off by default, cannot be requested by the app, and has to be switched on by hand; until then only a handful of apps are listed.</string>
+    <string name="app_list_restricted_description">HyperOS and MIUI keep a "get installed apps" permission for this. It is off by default, cannot be requested by the app, and has to be switched on by hand; until then only a handful of apps are listed. UniCanta only uses it to list installed apps.</string>
     <string name="app_list_restricted_grant">Grant access</string>
     <string name="app_list_restricted_open_settings">Open the setting</string>
     <string name="app_list_restricted_dismiss">Got it</string>
@@ -3998,6 +4004,8 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="debug_switch_title">Debug switches</string>
     <string name="debug_switch_intro">Writes the system settings directly to toggle USB and wireless debugging, skipping the countdown confirmation in Settings. Needs a one-time grant through Shizuku.</string>
     <string name="debug_switch_auth_needed">Write access to system settings is not granted yet</string>
+    <string name="debug_switch_adb_hint">Or run these on a computer connected over ADB:</string>
+    <string name="debug_switch_adb_copy">Copy commands</string>
     <string name="debug_switch_grant">Grant with Shizuku</string>
     <string name="debug_switch_grant_done">Granted</string>
     <string name="debug_switch_grant_failed">Grant failed</string>

@@ -360,6 +360,15 @@ interface CantaHandler {
     suspend fun requestAuthorization() {}
 
     /**
+     * Whether the last runtime permission prompt was declined and the manager now needs to be
+     * opened to allow the app again. With Shizuku/Stellar, a "don't ask again" answer makes the
+     * next request return immediately without showing a prompt, so the UI must stop offering a
+     * button that can no longer help and open the manager instead.
+     */
+    val authorizationPreviouslyDenied: Boolean
+        get() = false
+
+    /**
      * Asks [kind] for its grant and keeps working through it when the answer is yes.
      *
      * Needed because a handler made of several privileges decides once: a root grant given later,

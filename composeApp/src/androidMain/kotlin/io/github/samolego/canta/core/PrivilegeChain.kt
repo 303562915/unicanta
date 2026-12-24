@@ -108,6 +108,8 @@ class PrivilegeChain(
 
     override val privilegeStatus: PrivilegeStatus get() = active.privilegeStatus
 
+    override val authorizationPreviouslyDenied: Boolean get() = active.authorizationPreviouslyDenied
+
     /**
      * Both routes this phone has, root first, so the settings page can offer the choice instead of
      * showing what the chain happened to pick.
