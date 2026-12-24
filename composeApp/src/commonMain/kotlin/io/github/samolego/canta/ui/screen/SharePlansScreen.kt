@@ -95,6 +95,7 @@ import io.github.samolego.canta.ui.component.personAvatarUrl
 import io.github.samolego.canta.ui.fl.FlGlyphIcon
 import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlText
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -158,16 +159,24 @@ fun SharePlanSection(
     val voter = authorId.ifEmpty { author }
 
     LaunchedEffect(reloads, voter, mineOnly) {
-        loading = true
-        val fresh = store.list(voter)
-        if (fresh != null) {
-            plans = fresh
-            loadError = null
-        } else {
+        try {
+            loading = true
+            val fresh = store.list(voter)
+            if (fresh != null) {
+                plans = fresh
+                loadError = null
+            } else {
+                loadError = store.lastError
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
             loadError = store.lastError
+        } finally {
+            // 刷新失败或请求被切换身份/筛选取消时，也不能让下拉指示器一直转。
+            loading = false
+            refreshing = false
         }
-        loading = false
-        refreshing = false
     }
 
     val ownPlans = remember(plans, voter, author, mineOnly) {
@@ -202,8 +211,10 @@ fun SharePlanSection(
             PullToRefreshBox(
                 isRefreshing = refreshing,
                 onRefresh = {
-                    refreshing = true
-                    reloads++
+                    if (!refreshing) {
+                        refreshing = true
+                        reloads++
+                    }
                 },
                 modifier = Modifier.weight(1f),
             ) {

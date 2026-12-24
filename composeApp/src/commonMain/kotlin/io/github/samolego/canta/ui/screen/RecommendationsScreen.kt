@@ -488,24 +488,28 @@ fun RecommendationsScreen(
     }
 
     LaunchedEffect(repository, cacheOwner, suggestReloads) {
-        val repo = repository
-        if (repo == null) {
+        try {
+            val repo = repository ?: return@LaunchedEffect
+            val fresh = repo.suggestedApps(cacheOwner)
+            if (fresh != null) {
+                // 就地合并（见 [stableMerge]）：票数没变的那几条沿用旧实例，整屏不重画。
+                val merged = stableMerge(suggested, fresh) { it.id }
+                if (merged !== suggested) suggested = merged
+                suggestError = null
+            } else {
+                // A backend without the function is not a failure of the page: it simply has no
+                // proposals, and `lastError` is the function-missing message. A call that never
+                // arrived leaves `lastError` null, which is the case that needs words of its own.
+                suggestError = repo.lastError ?: txtErrLoad
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            suggestError = txtErrLoad
+        } finally {
+            // 无论成功、失败还是刷新途中被取消，都收起下拉刷新指示器。
             voteRefreshing = false
-            return@LaunchedEffect
         }
-        val fresh = repo.suggestedApps(cacheOwner)
-        if (fresh != null) {
-            // 就地合并（见 [stableMerge]）：票数没变的那几条沿用旧实例，整屏不重画。
-            val merged = stableMerge(suggested, fresh) { it.id }
-            if (merged !== suggested) suggested = merged
-            suggestError = null
-        } else {
-            // A backend without the function is not a failure of the page: it simply has no
-            // proposals, and `lastError` is the function-missing message. A call that never
-            // arrived leaves `lastError` null, which is the case that needs words of its own.
-            suggestError = repo.lastError ?: txtErrLoad
-        }
-        voteRefreshing = false
     }
 
     val loaded = catalog
@@ -819,8 +823,10 @@ fun RecommendationsScreen(
                 PullToRefreshBox(
                     isRefreshing = voteRefreshing,
                     onRefresh = {
-                        voteRefreshing = true
-                        suggestReloads++
+                        if (!voteRefreshing) {
+                            voteRefreshing = true
+                            suggestReloads++
+                        }
                     },
                     modifier = Modifier.fillMaxSize().padding(padding),
                 ) {
