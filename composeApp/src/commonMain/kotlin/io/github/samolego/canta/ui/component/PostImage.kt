@@ -80,6 +80,8 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import kotlin.math.roundToInt
@@ -1139,6 +1141,14 @@ internal object PostImageCache {
         expectSuccess = false
     }
 
+    /**
+     * 同时在跑的下载数上限。
+     *
+     * 列表每滚出一行就会 `load` 一次，机场页那种一屏十几个图标的场景如果不限并发，几十个请求
+     * 同时发出去互相抢带宽，每一个都要等很久才回来。压到 6 个，先到的先显示，后面的排队。
+     */
+    private val downloadGate = Semaphore(permits = 6)
+
     fun get(url: String): ImageBitmap? {
         // 命中就把这一格挪到队尾（最近用过），被踢的顺序才是「最久没看的那张」。
         val hit = map.remove(url) ?: return null
@@ -1156,21 +1166,27 @@ internal object PostImageCache {
     suspend fun load(url: String): ImageBitmap? {
         get(url)?.let { return it }
         if (!url.startsWith("http://") && !url.startsWith("https://")) return null
-        store?.read(url)?.let { bytes ->
-            decode(bytes)?.let { return cache(url, it) }
+        // 读盘是同步文件 IO + base64 解码，放 IO 线程：列表滚动时每行都可能在组合里调到这里，
+        // 留在主线程就是一行一行地卡帧。
+        val stored = withContext(Dispatchers.IO) { store?.read(url) }
+        if (stored != null) {
+            decode(stored)?.let { return cache(url, it) }
         }
-        val bytes = runCatching {
-            val response = client.get(url) {
-                header(HttpHeaders.UserAgent, USER_AGENT)
-                // 直链是公开免鉴权的（见 [ImageBed.REFERER]），这一行给将来按来源挡外链铺路。
-                header("Referer", ImageBed.REFERER)
-            }
-            if (!response.status.isSuccess()) null else response.body<ByteArray>()
-        }.getOrNull() ?: return null
+        val bytes = downloadGate.withPermit {
+            runCatching {
+                val response = client.get(url) {
+                    header(HttpHeaders.UserAgent, USER_AGENT)
+                    // 直链是公开免鉴权的（见 [ImageBed.REFERER]），这一行给将来按来源挡外链铺路。
+                    header("Referer", ImageBed.REFERER)
+                }
+                if (!response.status.isSuccess()) null else response.body<ByteArray>()
+            }.getOrNull()
+        } ?: return null
         if (bytes.isEmpty() || bytes.size > MAX_BYTES) return null
         val bitmap = decode(bytes) ?: return null
         cache(url, bitmap)
-        store?.write(url, bytes)
+        // 写盘同样挪出主线程（base64 编码 + 整份 blob 重写）。
+        withContext(Dispatchers.IO) { store?.write(url, bytes) }
         return bitmap
     }
 
