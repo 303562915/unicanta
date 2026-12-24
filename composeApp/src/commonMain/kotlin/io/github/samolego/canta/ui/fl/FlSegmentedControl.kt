@@ -30,7 +30,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -101,6 +104,8 @@ fun FlSegmentedControl(
      * 应用列表用它清空顶栏搜索框。
      */
     onDoubleTap: ((Int) -> Unit)? = null,
+    /** Reports each segment's root bounds by index (used by the first-run guides). */
+    onSegmentBounds: ((Int, Rect) -> Unit)? = null,
 ) {
     if (segments.isEmpty()) return
     val scheme = MaterialTheme.colorScheme
@@ -164,6 +169,15 @@ fun FlSegmentedControl(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxSize()
+                        .then(
+                            if (onSegmentBounds != null) {
+                                Modifier.onGloballyPositioned {
+                                    onSegmentBounds(index, it.boundsInRoot())
+                                }
+                            } else {
+                                Modifier
+                            },
+                        )
                         .semantics(mergeDescendants = true) { this.selected = selected }
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },

@@ -61,6 +61,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import io.github.samolego.canta.generated.resources.dt_body
+import io.github.samolego.canta.generated.resources.dt_ok
+import io.github.samolego.canta.generated.resources.dt_ok_wait
+import io.github.samolego.canta.generated.resources.dt_title
 import io.github.samolego.canta.generated.resources.main_guide_action_body
 import io.github.samolego.canta.generated.resources.main_guide_action_title
 import io.github.samolego.canta.generated.resources.main_guide_done
@@ -1309,12 +1313,16 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     // First-run spotlight tours: both live at the app root so the dim layer covers the bottom bar.
     val mainGuideSeen by settingsViewModel.mainGuideSeen.collectAsStateWithLifecycle()
     val planGuideSeen by settingsViewModel.planGuideSeen.collectAsStateWithLifecycle()
+    val disabledTabSeen by settingsViewModel.disabledTabNoticeSeen.collectAsStateWithLifecycle()
+    val disabledTabIndex = AppsTab.entries.indexOf(AppsTab.DISABLED)
     val guideAnchors = remember { MainGuideAnchors() }
     val planAnchors = remember { PlanGuideAnchors() }
     var guideStep by rememberSaveable { mutableIntStateOf(0) }
     var guideActive by rememberSaveable { mutableStateOf(false) }
     var planGuideStep by rememberSaveable { mutableIntStateOf(0) }
     var planGuideActive by rememberSaveable { mutableStateOf(false) }
+    var disabledGuideActive by remember { mutableStateOf(false) }
+    var disabledGuideSeconds by remember { mutableIntStateOf(3) }
     var fabDialogSeen by remember { mutableStateOf(false) }
     var tabPageAtGuide by remember { mutableIntStateOf(-1) }
     val hasSelection = appListViewModel.selectedApps.isNotEmpty()
@@ -1377,6 +1385,26 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
             }
         } else if (guideStep != 3) {
             tabPageAtGuide = -1
+        }
+    }
+    // 「已停用」页的说明：等用户真的切到那一格再出现，用聚光高亮那一格；不再用弹窗挡住列表。
+    LaunchedEffect(currentRoute, pagerState.currentPage, disabledTabSeen) {
+        if (currentRoute == Screen.Main.route &&
+            pagerState.currentPage == disabledTabIndex &&
+            !disabledTabSeen
+        ) {
+            delay(350)
+            disabledGuideActive = true
+        } else {
+            disabledGuideActive = false
+        }
+    }
+    LaunchedEffect(disabledGuideActive) {
+        if (!disabledGuideActive) return@LaunchedEffect
+        disabledGuideSeconds = 3
+        while (disabledGuideSeconds > 0) {
+            delay(1_000)
+            disabledGuideSeconds -= 1
         }
     }
 
@@ -4294,6 +4322,29 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 total = 2,
                 onNext = { if (lastStep) finishPlanGuide() else planGuideStep = 1 },
                 onSkip = { finishPlanGuide() },
+            )
+        }
+
+        if (disabledGuideActive && !disabledTabSeen && currentRoute == Screen.Main.route) {
+            CoachMarkOverlay(
+                anchor = guideAnchors.disabledTab,
+                title = stringResource(Res.string.dt_title),
+                body = stringResource(Res.string.dt_body),
+                stepLabel = null,
+                nextLabel = if (disabledGuideSeconds > 0) {
+                    stringResource(Res.string.dt_ok_wait, disabledGuideSeconds)
+                } else {
+                    stringResource(Res.string.dt_ok)
+                },
+                skipLabel = null,
+                nextEnabled = disabledGuideSeconds <= 0,
+                onNext = {
+                    if (disabledGuideSeconds <= 0) {
+                        disabledGuideActive = false
+                        settingsViewModel.saveDisabledTabNoticeSeen(true)
+                    }
+                },
+                onSkip = {},
             )
         }
     }

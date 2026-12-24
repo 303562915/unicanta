@@ -63,7 +63,6 @@ import io.github.samolego.canta.ui.fl.FlSegmentedControl
 import io.github.samolego.canta.ui.navigation.Screen
 import io.github.samolego.canta.ui.dialog.AppListPermissionDialog
 import io.github.samolego.canta.ui.dialog.DeviceChooserDialog
-import io.github.samolego.canta.ui.dialog.DisabledTabNoticeDialog
 import io.github.samolego.canta.ui.dialog.ExplainBadgesDialog
 import io.github.samolego.canta.ui.dialog.RestoreSuspectsDialog
 import io.github.samolego.canta.ui.dialog.ShizukuRequirementDialog
@@ -143,9 +142,6 @@ fun MainScreen(
     val recordTapOpensDetail by settingsViewModel.recordTapOpensDetail.collectAsStateWithLifecycle()
     // 列表行上「可卸 / 可停」那两枚标记：出厂关，开关在右上角菜单里（见 CantaTopBar）。
     val showCapabilityBadges by settingsViewModel.showCapabilityBadges.collectAsStateWithLifecycle()
-    // 「已停用」那一页第一次切进去的说明弹窗：看过一次就不再弹。
-    val disabledTabNoticeSeen by settingsViewModel.disabledTabNoticeSeen.collectAsStateWithLifecycle()
-    var showDisabledTabNotice by rememberSaveable { mutableStateOf(false) }
 
     // Pager state is hoisted to CantaNavigation so a page opened elsewhere knows the tab.
     val currentTab = AppsTab.entries[pagerState.currentPage]
@@ -169,15 +165,8 @@ fun MainScreen(
         }
     }
 
-    // 第一次切到「已停用」那一格弹一次说明，等 [DisabledTabNoticeDialog] 的倒计时才能关。
-    // 用 snapshotFlow 而不是看 currentTab：只对「切换」这个动作反应，冷启动停在别处不弹。
-    LaunchedEffect(pagerState, disabledTabNoticeSeen) {
-        snapshotFlow { pagerState.currentPage }.drop(1).collect { page ->
-            if (AppsTab.entries[page] == AppsTab.DISABLED && !disabledTabNoticeSeen) {
-                showDisabledTabNotice = true
-            }
-        }
-    }
+    // 第一次切到「已停用」那一格的说明，现在由应用根层用聚光引导画出（见 CantaApp）：
+    // 不再弹窗挡着列表，只在那一格打高亮，确认按钮仍要读完 3 秒才可点。
 
     Scaffold(
         topBar = {
@@ -225,6 +214,7 @@ fun MainScreen(
                     pagerState = pagerState,
                     // 双击已经选中的那一格：把顶栏搜索框里的字清掉，列表回到不筛的样子。
                     onDoubleTap = { appListViewModel.searchQuery = "" },
+                    guideAnchors = guideAnchors,
                 )
             }
             if (appListViewModel.appListRestricted) {
@@ -395,15 +385,6 @@ fun MainScreen(
         settingsViewModel = settingsViewModel,
         capabilityBadgesOn = showCapabilityBadges,
     )
-
-    if (showDisabledTabNotice) {
-        DisabledTabNoticeDialog(
-            onDismiss = {
-                showDisabledTabNotice = false
-                settingsViewModel.saveDisabledTabNoticeSeen(true)
-            },
-        )
-    }
 }
 
 @Composable
@@ -455,7 +436,11 @@ private fun MainFab(
 }
 
 @Composable
-private fun AppsTabs(pagerState: PagerState, onDoubleTap: () -> Unit) {
+private fun AppsTabs(
+    pagerState: PagerState,
+    onDoubleTap: () -> Unit,
+    guideAnchors: MainGuideAnchors? = null,
+) {
     val coroutineScope = rememberCoroutineScope()
     // A segmented control rather than a tab strip: FlClash switches between two lists
     // this way, and an underline under a filled title reads as Material, not as the app.
@@ -472,6 +457,11 @@ private fun AppsTabs(pagerState: PagerState, onDoubleTap: () -> Unit) {
         position = pagerState.currentPage + pagerState.currentPageOffsetFraction,
         onSelect = { index -> coroutineScope.launch { pagerState.animateScrollToPage(index) } },
         onDoubleTap = { onDoubleTap() },
+        onSegmentBounds = { index, rect ->
+            if (AppsTab.entries.getOrNull(index) == AppsTab.DISABLED) {
+                guideAnchors?.disabledTab = rect
+            }
+        },
     )
 }
 

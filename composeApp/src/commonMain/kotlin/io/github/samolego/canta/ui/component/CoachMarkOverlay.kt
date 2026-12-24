@@ -54,6 +54,7 @@ class MainGuideAnchors {
     var checkbox by mutableStateOf<Rect?>(null)
     var fab by mutableStateOf<Rect?>(null)
     var tabs by mutableStateOf<Rect?>(null)
+    var disabledTab by mutableStateOf<Rect?>(null)
     var onSearchClicked: (() -> Unit)? = null
 }
 
@@ -77,14 +78,15 @@ fun CoachMarkOverlay(
     anchor: Rect?,
     title: String,
     body: String,
-    stepLabel: String,
+    stepLabel: String?,
     nextLabel: String,
-    skipLabel: String,
+    skipLabel: String?,
     onNext: () -> Unit,
     onSkip: () -> Unit,
     modifier: Modifier = Modifier,
     step: Int = 0,
     total: Int = 0,
+    nextEnabled: Boolean = true,
 ) {
     val density = LocalDensity.current
     val dim = Color.Black.copy(alpha = 0.62f)
@@ -190,7 +192,7 @@ fun CoachMarkOverlay(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        text = stepLabel,
+                        text = stepLabel.orEmpty(),
                         style = FlText.caption2,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.primary,
@@ -231,9 +233,11 @@ fun CoachMarkOverlay(
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TextButton(onClick = onSkip) { Text(skipLabel) }
-                    Spacer(Modifier.width(8.dp))
-                    Button(onClick = onNext) { Text(nextLabel) }
+                    if (skipLabel != null) {
+                        TextButton(onClick = onSkip) { Text(skipLabel) }
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Button(onClick = onNext, enabled = nextEnabled) { Text(nextLabel) }
                 }
             }
         }
