@@ -17,6 +17,8 @@ internal data class BrowserCredential(
     val host: String,
     val username: String,
     val password: String,
+    /** 网站页面标题，用于区分只显示域名的登录项。 */
+    val siteTitle: String = "",
     /** WebView 从站点收到的 favicon（48×48 PNG 的 base64），与密码一起本地/云端加密保存。 */
     val faviconBase64: String = "",
 )
@@ -43,6 +45,7 @@ internal object CredentialStore {
                 host = normalized,
                 username = json.optString("username"),
                 password = json.optString("password"),
+                siteTitle = json.optString("siteTitle"),
                 faviconBase64 = json.optString("favicon"),
             )
         }.getOrNull()
@@ -52,14 +55,17 @@ internal object CredentialStore {
         val normalized = normalizeHost(credential.host) ?: return false
         if (credential.password.isEmpty()) return false
         return runCatching {
-            val existingIcon = get(context, normalized)?.faviconBase64.orEmpty()
+            val existing = get(context, normalized)
+            val existingIcon = existing?.faviconBase64.orEmpty()
             val saved = credential.copy(
                 host = normalized,
+                siteTitle = credential.siteTitle,
                 faviconBase64 = credential.faviconBase64.ifBlank { existingIcon },
             )
             val json = JSONObject()
                 .put("username", saved.username)
                 .put("password", saved.password)
+                .put("siteTitle", saved.siteTitle)
                 .put("favicon", saved.faviconBase64)
                 .toString()
             prefs(context).edit().putString(normalized, encrypt(json)).apply()
@@ -96,6 +102,7 @@ internal object CredentialStore {
                     .put("host", credential.host)
                     .put("username", credential.username)
                     .put("password", credential.password)
+                    .put("siteTitle", credential.siteTitle)
                     .put("favicon", credential.faviconBase64),
             )
         }
@@ -116,6 +123,7 @@ internal object CredentialStore {
                         host = host,
                         username = item.optString("username"),
                         password = password,
+                        siteTitle = item.optString("siteTitle"),
                         faviconBase64 = item.optString("favicon"),
                     ),
                 )

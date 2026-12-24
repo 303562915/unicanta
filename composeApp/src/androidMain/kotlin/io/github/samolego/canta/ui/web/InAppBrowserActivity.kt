@@ -60,26 +60,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.CloudUpload
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.OpenInBrowser
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -225,7 +208,8 @@ class InAppBrowserActivity : ComponentActivity() {
     }
 }
 
-private enum class BrowserPanel { NONE, BOOKMARKS, HISTORY, CREDENTIALS }
+private enum class BrowserPanel { NONE, LIBRARY, CREDENTIALS }
+private enum class BrowserLinkTab { BOOKMARKS, HISTORY }
 
 /** 应用内浏览器主文档加载失败的记录（用于区分本机无网 / 需 VPN / 站点自身问题）。 */
 private data class BrowserLoadFailure(
@@ -392,6 +376,8 @@ private fun InAppBrowserScreen(
     var progress by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(true) }
     var panel by remember { mutableStateOf(BrowserPanel.NONE) }
+    var libraryTab by remember { mutableStateOf(BrowserLinkTab.BOOKMARKS) }
+    var editingCredential by remember { mutableStateOf<BrowserCredential?>(null) }
     var sheetOpen by remember { mutableStateOf(false) }
     var tabsSheetOpen by remember { mutableStateOf(false) }
     var canGoForward by remember { mutableStateOf(false) }
@@ -413,6 +399,7 @@ private fun InAppBrowserScreen(
         }
         focusManager.clearFocus()
         panel = BrowserPanel.NONE
+        savedHost = null
         address = target
         webView?.loadUrl(target)
     }
@@ -457,6 +444,7 @@ private fun InAppBrowserScreen(
 
     fun goHome() {
         panel = BrowserPanel.NONE
+        savedHost = null
         webView?.loadUrl(startUrl)
     }
 
@@ -481,6 +469,7 @@ private fun InAppBrowserScreen(
         }
         persistTabs(tabs, target.id)
         panel = BrowserPanel.NONE
+        savedHost = null
         loadFailure = null
         loading = true
         progress = 0
@@ -496,6 +485,7 @@ private fun InAppBrowserScreen(
         val fresh = BrowserTab((tabs.maxOfOrNull { it.id } ?: 0L) + 1L, startUrl)
         persistTabs(tabs + fresh, fresh.id)
         panel = BrowserPanel.NONE
+        savedHost = null
         loadFailure = null
         loading = true
         progress = 0
@@ -516,6 +506,7 @@ private fun InAppBrowserScreen(
             persistTabs(listOf(fresh), fresh.id)
             if (id == activeTabId) {
                 panel = BrowserPanel.NONE
+                savedHost = null
                 loadFailure = null
                 loading = true
                 progress = 0
@@ -532,6 +523,7 @@ private fun InAppBrowserScreen(
             val next = remaining[index.coerceAtMost(remaining.lastIndex)]
             persistTabs(remaining, next.id)
             panel = BrowserPanel.NONE
+            savedHost = null
             loadFailure = null
             loading = true
             progress = 0
@@ -546,24 +538,41 @@ private fun InAppBrowserScreen(
         }
     }
 
-    /** 把当前整份账号密码加密后写进云端（失败不抛，只给可选提示）。 */
+    var vaultDirty by remember { mutableStateOf(false) }
+    var vaultUploading by remember { mutableStateOf(false) }
+
+    /** 把当前整份账号密码加密后写进云端；同步中再次修改会在当前请求结束后补传最新版本。 */
     fun uploadVault(notify: Boolean = false) {
-        if (cloudBusy) return
-        val snapshot = credentials
-        if (snapshot.isEmpty()) {
+        val snapshot = CredentialStore.all(context)
+        if (snapshot.isEmpty() && !vaultUploading) {
             if (notify) toast(context, "本机还没有保存账号密码")
             return
         }
+        vaultDirty = true
+        if (vaultUploading) return
+        vaultUploading = true
         cloudBusy = true
         scope.launch {
-            val token = BrowserVaultCloud.token()
-            val blob = CloudVaultCrypto.encrypt(CredentialStore.toJson(snapshot), token)
-            val ok = blob != null && BrowserVaultCloud.save(blob)
+            var lastSuccess = false
+            var lastError: String? = null
+            do {
+                vaultDirty = false
+                val pending = CredentialStore.all(context)
+                val token = BrowserVaultCloud.token()
+                lastSuccess = if (pending.isEmpty()) {
+                    BrowserVaultCloud.clear()
+                } else {
+                    val blob = CloudVaultCrypto.encrypt(CredentialStore.toJson(pending), token)
+                    blob != null && BrowserVaultCloud.save(blob)
+                }
+                lastError = BrowserVaultCloud.lastError
+            } while (vaultDirty)
+            vaultUploading = false
             cloudBusy = false
             if (notify) {
                 toast(
                     context,
-                    if (ok) "已加密备份到云端" else "云端备份失败：${BrowserVaultCloud.lastError ?: "请检查网络或身份"}",
+                    if (lastSuccess) "已加密备份到云端" else "云端备份失败：${lastError ?: "请检查网络或身份"}",
                 )
             }
         }
@@ -638,7 +647,7 @@ private fun InAppBrowserScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.Search,
+                        imageVector = BrowserIcons.Search,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(18.dp),
@@ -676,7 +685,7 @@ private fun InAppBrowserScreen(
             }
             IconButton(onClick = { reloadCurrentPage() }, modifier = Modifier.size(44.dp)) {
                 Icon(
-                    imageVector = Icons.Filled.Refresh,
+                    imageVector = BrowserIcons.Refresh,
                     contentDescription = "刷新",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(22.dp),
@@ -737,7 +746,8 @@ private fun InAppBrowserScreen(
                                             host = host,
                                             username = username.orEmpty().trim(),
                                             password = password,
-                                            faviconBase64 = tabs.firstOrNull { it.id == activeTabId }
+                                             siteTitle = pageTitle.ifBlank { CredentialStore.get(ctx, host)?.siteTitle.orEmpty() },
+                                             faviconBase64 = tabs.firstOrNull { it.id == activeTabId }
                                                 ?.faviconBase64.orEmpty(),
                                         )
                                         val existing = CredentialStore.get(ctx, host)
@@ -766,7 +776,8 @@ private fun InAppBrowserScreen(
                             }
 
                             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
-                                if (url != null && isWebUrl(url)) {
+                                savedHost = null
+                                if (url != null && isWebUrl(url) && hostOf(url) == hostOf(tabs.firstOrNull { it.id == activeTabId }?.url)) {
                                     currentUrl = url
                                     if (!addressFocused) address = url
                                     val urlHost = hostOf(url)
@@ -796,15 +807,33 @@ private fun InAppBrowserScreen(
                                 syncHistoryState()
                                 val finalUrl = finished.url ?: url ?: currentUrl
                                 if (!isWebUrl(finalUrl)) return
+                                val activeUrl = tabs.firstOrNull { it.id == activeTabId }?.url
+                                if (activeUrl != finalUrl && hostOf(activeUrl) != hostOf(finalUrl)) return
                                 currentUrl = finalUrl
                                 if (!addressFocused) address = finalUrl
-                                val title = finished.title.orEmpty().ifBlank { finalUrl }
+                                val title = finished.title.orEmpty().ifBlank { hostOf(finalUrl).orEmpty() }
                                 pageTitle = title
+                                hostOf(finalUrl)?.let { host ->
+                                    val stored = CredentialStore.get(ctx, host)
+                                    if (stored != null && stored.siteTitle.isBlank() && title.isNotBlank()) {
+                                        if (CredentialStore.save(ctx, stored.copy(siteTitle = title))) {
+                                            credentials = CredentialStore.all(ctx)
+                                            uploadVault()
+                                        }
+                                    }
+                                }
                                 val updatedTabs = tabs.map { tab ->
                                     if (tab.id == activeTabId) tab.copy(url = finalUrl, title = title) else tab
                                 }
                                 tabs = updatedTabs
                                 BrowserStore.saveTabs(ctx, updatedTabs, activeTabId)
+                                val updatedBookmarks = bookmarks.map { bookmark ->
+                                    if (bookmark.url == finalUrl && bookmark.title != title) bookmark.copy(title = title) else bookmark
+                                }
+                                if (updatedBookmarks != bookmarks) {
+                                    bookmarks = updatedBookmarks
+                                    BrowserStore.saveBookmarks(ctx, updatedBookmarks)
+                                }
                                 history = (listOf(BrowserLink(title, finalUrl, System.currentTimeMillis())) +
                                     history.filterNot { it.url == finalUrl }).take(HISTORY_LIMIT)
                                 BrowserStore.saveHistory(ctx, history)
@@ -876,6 +905,7 @@ private fun InAppBrowserScreen(
 
                             override fun onReceivedIcon(view: WebView?, icon: Bitmap?) {
                                 val bitmap = icon ?: return
+                                if (hostOf(view?.url) != hostOf(tabs.firstOrNull { it.id == activeTabId }?.url)) return
                                 val encoded = encodeFavicon(bitmap)
                                 if (encoded.isBlank()) return
                                 val updatedTabs = tabs.map { tab ->
@@ -883,6 +913,18 @@ private fun InAppBrowserScreen(
                                 }
                                 tabs = updatedTabs
                                 BrowserStore.saveTabs(ctx, updatedTabs, activeTabId)
+                                hostOf(view?.url)?.let { host ->
+                                    CredentialStore.get(ctx, host)?.let { saved ->
+                                        val updated = saved.copy(
+                                            siteTitle = saved.siteTitle.ifBlank { pageTitle },
+                                            faviconBase64 = encoded,
+                                        )
+                                        if (updated != saved && CredentialStore.save(ctx, updated)) {
+                                            credentials = CredentialStore.all(ctx)
+                                            uploadVault()
+                                        }
+                                    }
+                                }
                             }
                         }
                         setDownloadListener { downloadUrl, _, _, _, _ ->
@@ -901,33 +943,22 @@ private fun InAppBrowserScreen(
             )
 
             when (panel) {
-                BrowserPanel.BOOKMARKS -> BrowserLinkPanel(
-                    title = "书签",
-                    links = bookmarks,
-                    emptyText = "还没有书签：在菜单里点「添加书签」",
+                BrowserPanel.LIBRARY -> BrowserLibraryPanel(
+                    selectedTab = libraryTab,
+                    bookmarks = bookmarks,
+                    history = history,
+                    onTabSelected = { libraryTab = it },
                     onOpen = { link ->
                         panel = BrowserPanel.NONE
                         webView?.loadUrl(link.url)
                     },
-                    onDelete = { link -> removeBookmark(link.url) },
-                    onClose = { panel = BrowserPanel.NONE },
-                )
-
-                BrowserPanel.HISTORY -> BrowserLinkPanel(
-                    title = "历史记录",
-                    links = history,
-                    emptyText = "还没有浏览记录",
-                    onOpen = { link ->
-                        panel = BrowserPanel.NONE
-                        webView?.loadUrl(link.url)
-                    },
-                    onDelete = { link -> removeHistory(link.url) },
-                    onClear = {
+                    onDeleteBookmark = { link -> removeBookmark(link.url) },
+                    onDeleteHistory = { link -> removeHistory(link.url) },
+                    onClearHistory = {
                         history = emptyList()
                         BrowserStore.saveHistory(context, history)
                     },
                     onClose = { panel = BrowserPanel.NONE },
-                    groupByDate = true,
                 )
 
                 BrowserPanel.CREDENTIALS -> BrowserCredentialsPanel(
@@ -941,6 +972,7 @@ private fun InAppBrowserScreen(
                             copyText(context, "账号密码", credentials.joinToString("\n\n") { credentialText(it) })
                         }
                     },
+                    onEdit = { editingCredential = it },
                     onDelete = { credential ->
                         CredentialStore.remove(context, credential.host)
                         if (savedHost == credential.host) savedHost = null
@@ -1000,7 +1032,7 @@ private fun InAppBrowserScreen(
             ) {
                 IconButton(onClick = { closePanelOrGoBack() }) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        imageVector = BrowserIcons.ArrowLeft,
                         contentDescription = "后退",
                         tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(24.dp),
@@ -1015,14 +1047,14 @@ private fun InAppBrowserScreen(
                     enabled = canGoForward && panel == BrowserPanel.NONE,
                 ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        imageVector = BrowserIcons.ArrowRight,
                         contentDescription = "前进",
                         modifier = Modifier.size(24.dp),
                     )
                 }
                 IconButton(onClick = { goHome() }) {
                     Icon(
-                        imageVector = Icons.Filled.Home,
+                        imageVector = BrowserIcons.Home,
                         contentDescription = "主页",
                         tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(24.dp),
@@ -1053,7 +1085,7 @@ private fun InAppBrowserScreen(
                 }
                 IconButton(onClick = { sheetOpen = true }) {
                     Icon(
-                        imageVector = Icons.Filled.Menu,
+                        imageVector = BrowserIcons.Menu,
                         contentDescription = "菜单",
                         tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(24.dp),
@@ -1065,28 +1097,30 @@ private fun InAppBrowserScreen(
 
     if (sheetOpen) {
         val firstPage = listOf(
-            BrowserSheetAction("书签", Icons.Filled.Star, onClick = { panel = BrowserPanel.BOOKMARKS }),
-            BrowserSheetAction("历史", Icons.Filled.History, onClick = { panel = BrowserPanel.HISTORY }),
-            BrowserSheetAction("刷新", Icons.Filled.Refresh, onClick = { reloadCurrentPage() }),
-            BrowserSheetAction("主页", Icons.Filled.Home, onClick = { goHome() }),
-            BrowserSheetAction("账号密码", Icons.Filled.Lock, onClick = {
+            BrowserSheetAction("书签与历史", BrowserIcons.Bookmark, onClick = {
+                libraryTab = BrowserLinkTab.BOOKMARKS
+                panel = BrowserPanel.LIBRARY
+            }),
+            BrowserSheetAction("刷新", BrowserIcons.Refresh, onClick = { reloadCurrentPage() }),
+            BrowserSheetAction("主页", BrowserIcons.Home, onClick = { goHome() }),
+            BrowserSheetAction("账号密码", BrowserIcons.Lock, onClick = {
                 credentials = CredentialStore.all(context)
                 panel = BrowserPanel.CREDENTIALS
             }),
             BrowserSheetAction(
                 label = if (isBookmarked) "取消书签" else "添加书签",
-                icon = if (isBookmarked) Icons.Filled.Star else Icons.Filled.StarBorder,
+                icon = if (isBookmarked) BrowserIcons.BookmarkCheck else BrowserIcons.Bookmark,
                 onClick = { toggleBookmark() },
             ),
-            BrowserSheetAction("用浏览器打开", Icons.Filled.OpenInBrowser, onClick = {
+            BrowserSheetAction("用浏览器打开", BrowserIcons.External, onClick = {
                 openExternally(context, Uri.parse(currentUrl))
             }),
-            BrowserSheetAction("分享", Icons.Filled.Share, onClick = { shareUrl(context, currentUrl) }),
+            BrowserSheetAction("分享", BrowserIcons.Share, onClick = { shareUrl(context, currentUrl) }),
         )
         val secondPage = buildList {
             val hostToClear = savedHost
             if (hostToClear != null) {
-                add(BrowserSheetAction("清除登录", Icons.Filled.Delete, onClick = {
+                add(BrowserSheetAction("清除登录", BrowserIcons.Trash, onClick = {
                     CredentialStore.remove(context, hostToClear)
                     savedHost = null
                     credentials = CredentialStore.all(context)
@@ -1102,6 +1136,23 @@ private fun InAppBrowserScreen(
         )
     }
 
+    editingCredential?.let { credential ->
+        CredentialEditDialog(
+            credential = credential,
+            onDismiss = { editingCredential = null },
+            onSave = { updated ->
+                if (CredentialStore.save(context, updated)) {
+                    credentials = CredentialStore.all(context)
+                    editingCredential = null
+                    uploadVault()
+                    toast(context, "已更新 ${updated.siteTitle.ifBlank { updated.host }} 的登录信息")
+                } else {
+                    toast(context, "更新失败，请检查密码内容")
+                }
+            },
+        )
+    }
+
     pendingLogin?.let { candidate ->
         AlertDialog(
             onDismissRequest = { pendingLogin = null },
@@ -1109,11 +1160,14 @@ private fun InAppBrowserScreen(
                 dismissOnBackPress = false,
                 dismissOnClickOutside = false,
             ),
-            title = { Text("保存登录信息？") },
+            title = {
+                Text(if (CredentialStore.get(context, candidate.host) == null) "保存登录信息？" else "更新登录信息？")
+            },
             text = {
+                val saved = CredentialStore.get(context, candidate.host)
                 Text(
-                    "把账号和密码加密保存在本机，下次打开这个网站自动填入。\n\n" +
-                        "网站：${candidate.host}\n账号：${candidate.username.ifBlank { "（未识别到）" }}",
+                    (if (saved == null) "把账号和密码加密保存在本机，下次打开这个网站自动填入。" else "检测到此网站已有登录信息，保存后会更新账号或密码。") +
+                        "\n\n网站：${candidate.siteTitle.ifBlank { candidate.host }}\n域名：${candidate.host}\n账号：${candidate.username.ifBlank { "（未识别到）" }}",
                 )
             },
             confirmButton = {
@@ -1220,7 +1274,7 @@ private fun BrowserTabsSheet(
                                 modifier = Modifier.size(34.dp),
                             ) {
                                 Icon(
-                                    imageVector = Icons.Filled.Close,
+                                    imageVector = BrowserIcons.Close,
                                     contentDescription = "关闭标签页",
                                     modifier = Modifier.size(18.dp),
                                 )
@@ -1350,113 +1404,69 @@ private fun BrowserActionSheet(
 }
 
 @Composable
-private fun BrowserLinkPanel(
-    title: String,
-    links: List<BrowserLink>,
-    emptyText: String,
+private fun BrowserLibraryPanel(
+    selectedTab: BrowserLinkTab,
+    bookmarks: List<BrowserLink>,
+    history: List<BrowserLink>,
+    onTabSelected: (BrowserLinkTab) -> Unit,
     onOpen: (BrowserLink) -> Unit,
-    onDelete: (BrowserLink) -> Unit,
+    onDeleteBookmark: (BrowserLink) -> Unit,
+    onDeleteHistory: (BrowserLink) -> Unit,
+    onClearHistory: () -> Unit,
     onClose: () -> Unit,
-    onClear: (() -> Unit)? = null,
-    groupByDate: Boolean = false,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+    val links = if (selectedTab == BrowserLinkTab.BOOKMARKS) bookmarks else history
+    val emptyText = if (selectedTab == BrowserLinkTab.BOOKMARKS) "还没有书签：在菜单里点「添加书签」" else "还没有浏览记录"
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onClose, modifier = Modifier.size(40.dp)) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "返回",
-                    modifier = Modifier.size(20.dp),
-                )
+                Icon(BrowserIcons.ArrowLeft, contentDescription = "返回", modifier = Modifier.size(20.dp))
             }
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f),
-            )
-            if (onClear != null) {
-                TextButton(onClick = onClear) { Text("清空") }
-            }
+            Text("书签与历史", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            if (selectedTab == BrowserLinkTab.HISTORY) TextButton(onClick = onClearHistory, enabled = history.isNotEmpty()) { Text("清空") }
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp).height(42.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            BrowserLibraryTab("书签", selectedTab == BrowserLinkTab.BOOKMARKS, { onTabSelected(BrowserLinkTab.BOOKMARKS) }, Modifier.weight(1f))
+            BrowserLibraryTab("历史", selectedTab == BrowserLinkTab.HISTORY, { onTabSelected(BrowserLinkTab.HISTORY) }, Modifier.weight(1f))
         }
         if (links.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(
-                    text = emptyText,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(emptyText, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         } else {
-            val groups = if (groupByDate) {
-                links.groupBy { historyDateLabel(it.time) }.toList()
-            } else {
-                listOf("" to links)
-            }
-            LazyColumn(modifier = Modifier.fillMaxSize()) {
+            val groups = if (selectedTab == BrowserLinkTab.HISTORY) links.groupBy { historyDateLabel(it.time) }.toList() else listOf("" to links)
+            LazyColumn(Modifier.fillMaxSize()) {
                 groups.forEach { (label, groupItems) ->
-                    if (label.isNotEmpty()) {
-                        item(key = "date-$label") {
-                            Text(
-                                text = label,
-                                fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(start = 14.dp, top = 8.dp, bottom = 2.dp),
-                            )
-                        }
+                    if (label.isNotEmpty()) item(key = "date-$label") {
+                        Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 14.dp, top = 8.dp, bottom = 2.dp))
                     }
-                    items(groupItems, key = { it.url }) { link ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onOpen(link) }
-                                .padding(horizontal = 14.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            SiteLogo(
-                                host = hostOf(link.url).orEmpty(),
-                                modifier = Modifier.size(26.dp),
-                            )
+                    items(groupItems, key = { "${selectedTab.name}-${it.url}" }) { link ->
+                        Row(Modifier.fillMaxWidth().clickable { onOpen(link) }.padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            SiteLogo(hostOf(link.url).orEmpty(), modifier = Modifier.size(26.dp))
                             Spacer(Modifier.width(8.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = link.title.ifBlank { link.url },
-                                    fontSize = 13.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    text = link.url,
-                                    fontSize = 11.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                            Column(Modifier.weight(1f)) {
+                                Text(link.title.ifBlank { link.url }, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(link.url, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            IconButton(
-                                onClick = { onDelete(link) },
-                                modifier = Modifier.size(30.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Close,
-                                    contentDescription = "删除",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(16.dp),
-                                )
+                            IconButton(onClick = { if (selectedTab == BrowserLinkTab.BOOKMARKS) onDeleteBookmark(link) else onDeleteHistory(link) }, modifier = Modifier.size(30.dp)) {
+                                Icon(BrowserIcons.Close, contentDescription = "删除", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
                             }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun BrowserLibraryTab(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier.clip(RoundedCornerShape(10.dp)).background(
+            if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+        ).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, fontSize = 13.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -1495,7 +1505,7 @@ private fun BrowserTabsPanel(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onClosePanel) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                Icon(BrowserIcons.ArrowLeft, contentDescription = "返回")
             }
             Text(
                 text = "标签页",
@@ -1543,7 +1553,7 @@ private fun BrowserTabsPanel(
                         Spacer(Modifier.width(4.dp))
                     }
                     IconButton(onClick = { onCloseTab(tab.id) }) {
-                        Icon(Icons.Filled.Close, contentDescription = "关闭标签页")
+                        Icon(BrowserIcons.Close, contentDescription = "关闭标签页")
                     }
                 }
             }
@@ -1575,14 +1585,14 @@ private fun SiteLogo(host: String, faviconBase64: String = "", modifier: Modifie
         Box(
             modifier = modifier
                 .clip(shape)
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)),
             contentAlignment = Alignment.Center,
         ) {
-            Text(
-                text = host.take(1).uppercase().ifBlank { "?" },
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-                fontSize = 16.sp,
+            Icon(
+                imageVector = BrowserIcons.Globe,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
             )
         }
     }
@@ -1626,11 +1636,38 @@ private fun loadSiteIcon(host: String): ImageBitmap? {
 }
 
 @Composable
+private fun CredentialEditDialog(
+    credential: BrowserCredential,
+    onDismiss: () -> Unit,
+    onSave: (BrowserCredential) -> Unit,
+) {
+    var siteTitle by remember(credential.host) { mutableStateOf(credential.siteTitle) }
+    var username by remember(credential.host) { mutableStateOf(credential.username) }
+    var password by remember(credential.host) { mutableStateOf(credential.password) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("更新登录信息") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(credential.host, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedTextField(value = siteTitle, onValueChange = { siteTitle = it }, label = { Text("网站名称") }, singleLine = true)
+                OutlinedTextField(value = username, onValueChange = { username = it }, label = { Text("账号") }, singleLine = true)
+                OutlinedTextField(value = password, onValueChange = { password = it }, label = { Text("密码") }, singleLine = true)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(credential.copy(siteTitle = siteTitle.trim(), username = username.trim(), password = password)) }, enabled = password.isNotEmpty()) { Text("保存更新") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+@Composable
 private fun BrowserCredentialsPanel(
     credentials: List<BrowserCredential>,
     busy: Boolean,
     onCopy: (BrowserCredential) -> Unit,
     onCopyAll: () -> Unit,
+    onEdit: (BrowserCredential) -> Unit,
     onDelete: (BrowserCredential) -> Unit,
     onBackup: () -> Unit,
     onRestore: () -> Unit,
@@ -1648,7 +1685,7 @@ private fun BrowserCredentialsPanel(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onClose) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                Icon(BrowserIcons.ArrowLeft, contentDescription = "返回")
             }
             Text(
                 text = "账号密码",
@@ -1657,16 +1694,16 @@ private fun BrowserCredentialsPanel(
                 modifier = Modifier.weight(1f),
             )
             IconButton(onClick = onCopyAll, enabled = credentials.isNotEmpty()) {
-                Icon(Icons.Filled.ContentCopy, contentDescription = "复制全部")
+                Icon(BrowserIcons.Copy, contentDescription = "复制全部")
             }
             IconButton(onClick = onBackup, enabled = !busy && credentials.isNotEmpty()) {
                 Icon(
-                    imageVector = Icons.Filled.CloudUpload,
+                    imageVector = BrowserIcons.CloudUpload,
                     contentDescription = if (busy) "同步中" else "上传到云端",
                 )
             }
             IconButton(onClick = onRestore, enabled = !busy) {
-                Icon(Icons.Filled.CloudDownload, contentDescription = "从云端恢复")
+                Icon(BrowserIcons.CloudDownload, contentDescription = "从云端恢复")
             }
         }
         if (credentials.isEmpty()) {
@@ -1695,25 +1732,27 @@ private fun BrowserCredentialsPanel(
                         Column(modifier = Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    text = credential.host,
+                                    text = credential.siteTitle.ifBlank { credential.host },
                                     modifier = Modifier.weight(1f),
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Medium,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
-                                IconButton(
-                                    onClick = { onDelete(credential) },
-                                    modifier = Modifier.size(28.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Close,
-                                        contentDescription = "删除",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(18.dp),
-                                    )
+                                IconButton(onClick = { onEdit(credential) }, modifier = Modifier.size(28.dp)) {
+                                    Icon(BrowserIcons.Pencil, contentDescription = "编辑账号密码", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                                }
+                                IconButton(onClick = { onDelete(credential) }, modifier = Modifier.size(28.dp)) {
+                                    Icon(BrowserIcons.Trash, contentDescription = "删除账号密码", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
                                 }
                             }
+                            Text(
+                                text = credential.host,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                fontSize = 10.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                             Text(
                                 text = "${credential.username.ifBlank { "（无账号）" }}  ·  ${credential.password}",
                                 maxLines = 1,
@@ -1727,7 +1766,7 @@ private fun BrowserCredentialsPanel(
                             modifier = Modifier.size(34.dp),
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.ContentCopy,
+                                imageVector = BrowserIcons.Copy,
                                 contentDescription = "复制",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(19.dp),
