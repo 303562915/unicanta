@@ -1,6 +1,6 @@
 {
   "about": "Removal-level corrections for the package list, published here so a fix reaches every phone within a week without a release. Same shape as the bundled files/bloat_overrides.json: packages -> {removal, notes{lang}, source, issue}. source=maintainer means we wrote it after confirming on real hardware; source=community means it came in through the level-correction issue form and bloat-corrections.yml checked it. The app lays this file over the bundled table, so an entry here wins.",
-  "version": 44,
+  "version": 45,
   "updated": "2026-12-24",
   "packages": {
     "com.qualcomm.location": {
@@ -1461,6 +1461,66 @@
         "en": "AiEngine：AI服务（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）"
       },
       "name": "AiEngine"
+    },
+    "com.oplus.credential": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "通行密钥",
+      "notes": {
+        "zh": "通行密钥：貌似是使用比如tg那些绑定密钥时会用到（真我GT7 Pro · ColorOS 17.0.0 · Android 17；社区上报 by #27312）",
+        "en": "通行密钥：貌似是使用比如tg那些绑定密钥时会用到（真我GT7 Pro · ColorOS 17.0.0 · Android 17；社区上报 by #27312）"
+      }
+    },
+    "com.miui.passwords": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "密码管理",
+      "notes": {
+        "zh": "密码管理：能不能删除（Xiaomi 13 Pro · HyperOS 4.0.2 · Android 17；社区上报 by 天马行空）",
+        "en": "密码管理：能不能删除（Xiaomi 13 Pro · HyperOS 4.0.2 · Android 17；社区上报 by 天马行空）"
+      }
+    },
+    "com.yuemeng.speechsuite": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "语音设置",
+      "notes": {
+        "zh": "语音设置：总库没有（一加 12 · ColorOS 15.0.2 · Android 15；社区上报 by #32236）",
+        "en": "语音设置：总库没有（一加 12 · ColorOS 15.0.2 · Android 15；社区上报 by #32236）"
+      }
+    },
+    "com.oplus.smartmediacontroller": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "声音分轨",
+      "notes": {
+        "zh": "声音分轨：可以删吗（真我GT7 Pro · ColorOS 17.0.0 · Android 17；社区上报 by 九章）",
+        "en": "声音分轨：可以删吗（真我GT7 Pro · ColorOS 17.0.0 · Android 17；社区上报 by 九章）"
+      }
+    },
+    "com.oplus.aiplaymate": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "AI Gaming Coach",
+      "notes": {
+        "zh": "AI Gaming Coach：可以卸载吗（真我GT7 Pro · ColorOS 17.0.0 · Android 17；社区上报 by 九章）",
+        "en": "AI Gaming Coach：可以卸载吗（真我GT7 Pro · ColorOS 17.0.0 · Android 17；社区上报 by 九章）"
+      }
+    },
+    "com.newcall": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "新通话",
+      "notes": {
+        "zh": "新通话：com.newcall（小米 NewCall｜HyperOS 新通话）\n \n类型：小米官方系统应用，新通话组件，区别于原生 Telecom 底层电话服务\n​\n作用：承载小米增强通话能力，包含网络通话、VoIP 来电横幅/锁屏来电、通话辅助、AI 通话、通话胶囊、跨设备通话联动等；运营商普通蜂窝通话底层不依赖它，但新版 HyperOS 很多通话增强体验由它提供。（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）",
+        "en": "新通话：com.newcall（小米 NewCall｜HyperOS 新通话）\n \n类型：小米官方系统应用，新通话组件，区别于原生 Telecom 底层电话服务\n​\n作用：承载小米增强通话能力，包含网络通话、VoIP 来电横幅/锁屏来电、通话辅助、AI 通话、通话胶囊、跨设备通话联动等；运营商普通蜂窝通话底层不依赖它，但新版 HyperOS 很多通话增强体验由它提供。（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）"
+      }
     }
   }
 }
