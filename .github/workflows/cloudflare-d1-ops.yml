@@ -16,7 +16,7 @@ on:
       action:
         description: "动作"
         type: choice
-        options: [list, analytics, workers, query]
+        options: [list, analytics, workers, pages, query]
         default: list
       database_id:
         description: "D1 数据库 id（query 用）"
@@ -96,6 +96,23 @@ jobs:
                      .data.viewer.accounts[0].workersInvocationsAdaptive[]?
                      | "\(.dimensions.date)\t\(.dimensions.scriptName)\trequests=\(.sum.requests)\terrors=\(.sum.errors)\tsubrequests=\(.sum.subrequests)"
                    ' /tmp/workers-analytics.json
+              ;;
+
+            pages)
+              FROM=$(date -u -d "-${DAYS:-3} days" +%F)
+              TO=$(date -u +%F)
+              echo "--- pagesFunctionsInvocations $FROM .. $TO ---"
+              jq -n --arg acct "$ACCT" --arg from "$FROM" --arg to "$TO" '{
+                query: "query($acct:String!,$from:String!,$to:String!){viewer{accounts(filter:{accountTag:$acct}){pagesFunctionsInvocationsAdaptiveGroups(limit:1000,filter:{date_geq:$from,date_leq:$to}){sum{requests errors} dimensions{projectName date}}}}}",
+                variables: {acct:$acct, from:$from, to:$to}
+              }' \
+                | curl -sS -X POST "https://api.cloudflare.com/client/v4/graphql" \
+                    -H "$AUTH" -H "Content-Type: application/json" --data-binary @- \
+                | { tee /tmp/pages-analytics.json | jq -r '.errors[]? | "graphql error: \(.message)"'; } \
+                && jq -r '
+                     .data.viewer.accounts[0].pagesFunctionsInvocationsAdaptiveGroups[]?
+                     | "\(.dimensions.date)\t\(.dimensions.projectName)\trequests=\(.sum.requests)\terrors=\(.sum.errors)"
+                   ' /tmp/pages-analytics.json
               ;;
 
             query)
