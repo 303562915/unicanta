@@ -1,6 +1,6 @@
 {
  "source": "catalog",
- "updatedAt": "2026-12-24T14:47:09.109Z",
+ "updatedAt": "2026-12-25T16:45:41.553Z",
  "count": 73,
  "entries": [
   {
@@ -2101,7 +2101,11 @@
      "period": "once"
     }
    ],
-   "promo": null,
+   "promo": {
+    "discount": null,
+    "until": "2026.12.25",
+    "note": "🎆 🎇 🎆 🎇 🎆 良心云 · 2027元旦礼遇 岁启新章，畅连世界。 值此2027年元旦来临之际，为感谢广大用户一直以来的信任与支持，良心云特别推出元旦限时优惠活动。 以诚意回馈每一份信赖，以品质守护每一次连接，让优质、稳定、流"
+   },
    "signupUrl": "https://xn--9kqz23b19z.com/#/register?code=cf3kbbma"
   },
   {
@@ -2757,7 +2761,11 @@
      "period": "once"
     }
    ],
-   "promo": null,
+   "promo": {
+    "discount": 5,
+    "until": "",
+    "note": "念云 pinned «🎄 念云 · 圣诞有礼，元旦同欢 🎆 叮叮当，叮叮当，圣诞的铃声已经响起，新年的钟声也即将到来！ 在 2026 年的最后一段旅程里，小念为大家准备了两份冬日限定礼物，让这份跨越岁末的快乐，再多一点甜。🎁 ❄️ 圣"
+   },
    "signupUrl": "https://xnyun.wiki/#register?code=D6Cc4RiM"
   },
   {
