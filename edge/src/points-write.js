@@ -185,10 +185,7 @@ const CODES_INSERT_SQL = `
 // 架位 —— 那种架位会让买家点了兑换才知道没货。
 const OFFER_STOCK_SYNC_SQL = `
   UPDATE point_offers
-     SET stock = (
-       SELECT count(*) FROM point_offer_codes c
-        WHERE c.offer_id = ? AND NOT EXISTS (SELECT 1 FROM admin_point_code_voids v WHERE v.code_id = c.id)
-     ), updated_at = ?
+     SET stock = (SELECT count(*) FROM point_offer_codes c WHERE c.offer_id = ? AND NOT EXISTS (SELECT 1 FROM admin_point_code_voids v WHERE v.code_id = c.id)), updated_at = ?
    WHERE id = ?
 `;
 // 一件商品 + 「有没有码池」。`has_pool` 是原函数 `point_offer_redeem` 里那个 `select exists(...)`
