@@ -140,8 +140,8 @@ import io.github.samolego.canta.data.history.RestoreMode
 import io.github.samolego.canta.data.imagebed.ImageBed
 import io.github.samolego.canta.data.recommend.newAppliedSince
 import io.github.samolego.canta.generated.resources.Res
-import io.github.samolego.canta.generated.resources.auth_required
-import io.github.samolego.canta.generated.resources.auth_required_description
+import io.github.samolego.canta.generated.resources.airport_auth_title
+import io.github.samolego.canta.generated.resources.airport_auth_subtitle
 import io.github.samolego.canta.generated.resources.bloat_list_refresh_checking
 import io.github.samolego.canta.generated.resources.bloat_list_refresh_updated
 import io.github.samolego.canta.generated.resources.bloat_list_refresh_up_to_date
@@ -664,6 +664,7 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
     val lockAnswer by settingsViewModel.launchAnswer.collectAsStateWithLifecycle()
     val unlocked by settingsViewModel.sessionUnlocked.collectAsStateWithLifecycle()
     val learningModeEnabled by settingsViewModel.learningModeEnabled.collectAsStateWithLifecycle()
+    val airportAuthEnabled by settingsViewModel.airportAuthEnabled.collectAsStateWithLifecycle()
     val learningModeAtLaunch = remember { deps.settings.learningModeEnabledNow }
     val learningReminderScope = rememberCoroutineScope()
 
@@ -2982,8 +2983,8 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 var mineIdentity by remember { mutableStateOf(Identity("")) }
                 LaunchedEffect(Unit) { mineIdentity = DeviceIdentity.current(deps.settings) }
                 // 机场页和卸载确认一样：进去之前先过系统身份验证（指纹 / 锁屏凭据）。
-                val airportAuthTitle = stringResource(Res.string.auth_required)
-                val airportAuthSubtitle = stringResource(Res.string.auth_required_description)
+                val airportAuthTitle = stringResource(Res.string.airport_auth_title)
+                val airportAuthSubtitle = stringResource(Res.string.airport_auth_subtitle)
                 MineScreen(
                     settingsViewModel = settingsViewModel,
                     onOpenSettings = { navController.navigate(Screen.Settings.route) },
@@ -3011,8 +3012,13 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                         navController.navigate(Screen.Recommendations.route) { launchSingleTop = true }
                     },
                     onOpenAirports = {
-                        platform.requireBiometric(title = airportAuthTitle, subtitle = airportAuthSubtitle) {
+                        val openAirport = {
                             navController.navigate(Screen.Airports.route) { launchSingleTop = true }
+                        }
+                        if (airportAuthEnabled) {
+                            platform.requireBiometric(title = airportAuthTitle, subtitle = airportAuthSubtitle, onSuccess = openAirport)
+                        } else {
+                            openAirport()
                         }
                     },
                     cdk = cdkStore,

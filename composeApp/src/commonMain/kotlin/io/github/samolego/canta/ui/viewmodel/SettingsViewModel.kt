@@ -95,6 +95,8 @@ class SettingsViewModel(
     /** 冻结池置顶（逗号分隔）；见 [CantaSettings.poolPinnedFlow]。 */
     val poolPinned = settingsStore.poolPinnedFlow.state("")
     val authEnabled = settingsStore.authEnabledFlow.state(false)
+    /** 打开机场页面前是否要求指纹/锁屏密码验证；默认开启。 */
+    val airportAuthEnabled = settingsStore.airportAuthEnabledFlow.state(true)
 
     val analyticsEnabled = settingsStore.analyticsEnabledFlow.state(false)
 
@@ -539,6 +541,7 @@ class SettingsViewModel(
     fun saveAllowUnsafeUninstalls(allow: Boolean) = save { setAllowUnsafeUninstalls(allow) }
     fun saveHideSuccessDialog(hide: Boolean) = save { setHideSuccessDialog(hide) }
     fun saveAuthEnabled(enabled: Boolean) = save { setAuthEnabled(enabled) }
+    fun saveAirportAuthEnabled(enabled: Boolean) = save { setAirportAuthEnabled(enabled) }
     fun saveShowTweaksTab(show: Boolean) = save { setShowTweaksTab(show) }
     fun saveShowRecommendTab(show: Boolean) = save { setShowRecommendTab(show) }
     fun saveShowPostsTab(show: Boolean) = save { setShowPostsTab(show) }

@@ -84,7 +84,7 @@ import kotlin.random.Random
  * @param storage 平台现有的 [AppBlobStorage] 适配器；不传时完整可学但只在本次会话保留记录，
  * 页面顶部会明确提示不落盘。
  * @param onNavigateBack 顶栏返回。
- * @param onDisableLearningMode 关闭语言学习模式并回到原版 UniCanta。
+ * @param onDisableLearningMode 关闭伪语言页面并回到原版 UniCanta。
  */
 @Composable
 fun LanguageLearningScreen(
@@ -1941,7 +1941,7 @@ private fun SettingsContent(
                     modifier = Modifier.fillMaxWidth().height(44.dp),
                     shape = RoundedCornerShape(14.dp),
                 ) {
-                    Text("关闭语言学习模式")
+                    Text("关闭伪语言页面")
                 }
             }
         }

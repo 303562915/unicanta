@@ -116,10 +116,12 @@ import io.github.samolego.canta.generated.resources.st_images
 import io.github.samolego.canta.generated.resources.st_learning_info_body
 import io.github.samolego.canta.generated.resources.st_learning_info_title
 import io.github.samolego.canta.generated.resources.st_learning_mode
-import io.github.samolego.canta.generated.resources.st_learning_mode_sub
 import io.github.samolego.canta.generated.resources.st_records
 import io.github.samolego.canta.generated.resources.st_show_disabled
-import io.github.samolego.canta.generated.resources.st_show_disabled_sub
+import io.github.samolego.canta.generated.resources.airport_auth_setting
+import io.github.samolego.canta.generated.resources.airport_auth_setting_desc
+import io.github.samolego.canta.generated.resources.airport_auth_title
+import io.github.samolego.canta.generated.resources.airport_auth_subtitle
 
 /**
  * 「设置」页：从「我的」页进来，摆的是那些不常改、但总要能改到的开关。
@@ -167,6 +169,7 @@ fun SettingsScreen(
     // 存的是「点一下弹小窗」，所以下面那个开关读的是它的反；见 AppSettingsProto.appTapOpensDialog。
     val appTapOpensDialog by settingsViewModel.appTapOpensDialog.collectAsStateWithLifecycle()
     val authEnabled by settingsViewModel.authEnabled.collectAsStateWithLifecycle()
+    val airportAuthEnabled by settingsViewModel.airportAuthEnabled.collectAsStateWithLifecycle()
     val bloatListUrl by settingsViewModel.bloatListUrl.collectAsStateWithLifecycle()
     val commitsUrl by settingsViewModel.commitsUrl.collectAsStateWithLifecycle()
     val showTweaksTab by settingsViewModel.showTweaksTab.collectAsStateWithLifecycle()
@@ -198,6 +201,8 @@ fun SettingsScreen(
 
     val authRequiredTitle = stringResource(Res.string.require_auth_setting)
     val authRequiredSubtitle = stringResource(Res.string.require_auth_setting_desc)
+    val airportAuthTitle = stringResource(Res.string.airport_auth_title)
+    val airportAuthSubtitle = stringResource(Res.string.airport_auth_subtitle)
     val privilegeSource = stringResource(
         when (privilegeKind) {
             PrivilegeKind.ROOT -> Res.string.settings_privilege_root
@@ -328,27 +333,22 @@ fun SettingsScreen(
             }
             Spacer(Modifier.height(AppCardRowGap))
 
-            // 「已停用」那一页的范围：默认只列自己动手停的（出厂），打开后连厂家预设停用的
-            // 预装一起列出来。放在设置页而不是那一页的页首，是因为它是"这个列表怎么读"的偏好，
-            // 不是每次进那一页都要改的东西。
-            AppToggleCard(
-                glyph = FlGlyphs.block,
-                title = stringResource(Res.string.st_show_disabled),
-                subtitle = stringResource(Res.string.st_show_disabled_sub),
-                checked = showDisabledApps,
-                onCheckedChange = settingsViewModel::saveShowDisabledApps,
-            )
-            Spacer(Modifier.height(AppCardRowGap))
-            AppToggleCard(
-                glyph = FlGlyphs.resources,
-                title = stringResource(Res.string.st_learning_mode),
-                subtitle = stringResource(Res.string.st_learning_mode_sub),
-                checked = learningModeEnabled,
-                onCheckedChange = { enabled ->
-                    settingsViewModel.saveLearningModeEnabled(enabled)
-                    if (!enabled) platform.scheduleLearningReminder(false, "")
-                },
-            )
+            // 两格并排：左边「已停用」页范围，右边伪语言页面入口。
+            AppCardPair {
+                AppToggleTile(
+                    title = stringResource(Res.string.st_show_disabled),
+                    checked = showDisabledApps,
+                    onCheckedChange = settingsViewModel::saveShowDisabledApps,
+                )
+                AppToggleTile(
+                    title = stringResource(Res.string.st_learning_mode),
+                    checked = learningModeEnabled,
+                    onCheckedChange = { enabled ->
+                        settingsViewModel.saveLearningModeEnabled(enabled)
+                        if (!enabled) platform.scheduleLearningReminder(false, "")
+                    },
+                )
+            }
             if (learningModeEnabled) {
                 Card(
                     modifier = Modifier
@@ -368,7 +368,7 @@ fun SettingsScreen(
                                 platform.scheduleLearningReminder(false, "")
                             },
                             modifier = Modifier.fillMaxWidth(),
-                        ) { Text("关闭语言学习模式，回到原版 UniCanta") }
+                        ) { Text("关闭伪语言页面，回到原版 UniCanta") }
                     }
                 }
             }
@@ -420,6 +420,18 @@ fun SettingsScreen(
                     onCheckedChange = settingsViewModel::saveHideSuccessDialog,
                 )
             }
+            Spacer(Modifier.height(AppCardRowGap))
+            AppToggleCard(
+                glyph = FlGlyphs.lock,
+                title = stringResource(Res.string.airport_auth_setting),
+                subtitle = stringResource(Res.string.airport_auth_setting_desc),
+                checked = airportAuthEnabled,
+                onCheckedChange = { enabled ->
+                    platform.requireBiometric(title = airportAuthTitle, subtitle = airportAuthSubtitle) {
+                        settingsViewModel.saveAirportAuthEnabled(enabled)
+                    }
+                },
+            )
             Spacer(Modifier.height(AppCardRowGap))
 
             // 高级设置：地址和危险开关收在折叠里，平时看不见，免得一页里全是需要读的句子。

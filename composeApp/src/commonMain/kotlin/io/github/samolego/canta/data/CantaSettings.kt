@@ -229,6 +229,8 @@ class CantaSettings(
     val allowUnsafeUninstallsFlow = field { it.allowUnsafeUninstalls }
     val hideSuccessDialogFlow = field { it.hideSuccessDialog }
     val authEnabledFlow = field { it.authEnabled }
+    /** Whether opening the airport page requires fingerprint/device-credential verification. */
+    val airportAuthEnabledFlow = field { it.airportAuthEnabled }
     val analyticsEnabledFlow = field { it.analyticsEnabled }
     val userNameFlow = field { it.userName }
     val showTweaksTabFlow = field { it.showTweaksTab }
@@ -536,6 +538,8 @@ class CantaSettings(
     suspend fun setAllowUnsafeUninstalls(allow: Boolean) = update { it.copy(allowUnsafeUninstalls = allow) }
     suspend fun setHideSuccessDialog(hide: Boolean) = update { it.copy(hideSuccessDialog = hide) }
     suspend fun setAuthEnabled(enabled: Boolean) = update { it.copy(authEnabled = enabled) }
+    /** Whether opening the airport page requires fingerprint/device-credential verification; default on. */
+    suspend fun setAirportAuthEnabled(enabled: Boolean) = update { it.copy(airportAuthEnabled = enabled) }
     suspend fun setAnalyticsEnabled(enabled: Boolean) = update { it.copy(analyticsEnabled = enabled) }
     suspend fun setUserName(name: String) = update { it.copy(userName = name) }
     suspend fun setShowTweaksTab(show: Boolean) = update { it.copy(showTweaksTab = show) }
