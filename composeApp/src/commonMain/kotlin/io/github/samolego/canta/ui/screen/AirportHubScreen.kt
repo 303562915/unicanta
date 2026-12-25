@@ -80,6 +80,8 @@ fun AirportHubScreen(
     author: String,
     authorId: String,
     state: AirportTabState,
+    /** 导航栈新建机场页时更新；新入口从榜首开始，详情返回则沿用原位置。 */
+    scrollResetKey: String = "",
     /**
      * 返回箭头：这一页从设置页那一行进来，是第二页，不再占底栏，所以调用方会传它。
      * 留成可空是为了让"把它挂回某个一级页面"的那种用法还能不画箭头。
@@ -181,6 +183,7 @@ fun AirportHubScreen(
                     author = author,
                     authorId = authorId,
                     state = state,
+                    scrollResetKey = scrollResetKey,
                     filters = filters,
                     openComposerTick = rankComposerTick,
                     modifier = Modifier.fillMaxSize(),

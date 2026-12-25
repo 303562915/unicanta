@@ -2624,7 +2624,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onSavedAirportsChanged = syncSavedAirports,
                 )
             }
-            backPreviewComposable(route = Screen.Airports.route) {
+            backPreviewComposable(route = Screen.Airports.route) { entry ->
                 // 机场独立页（排行 / 众筹）：从设置页那一行进来，不再占底栏，所以顶栏带返回箭头。
                 // 快照与机场详情页共用同一个实例，详情里投的票 / 取到的订阅回来直接是新的。
                 var hubAuthor by remember { mutableStateOf("") }
@@ -2645,6 +2645,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     author = hubAuthor,
                     authorId = hubIdentity.owner.ifEmpty { hubIdentity.token },
                     state = airportTabState,
+                    scrollResetKey = entry.id,
                     identityReady = hubIdentityReady,
                     onOpenAirport = { airport ->
                         navController.navigate(Screen.AirportDetail.routeFor(airport.id)) {

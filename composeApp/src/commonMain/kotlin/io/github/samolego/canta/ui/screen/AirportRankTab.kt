@@ -102,6 +102,8 @@ internal fun AirportRankTab(
     author: String,
     authorId: String,
     state: AirportTabState,
+    /** 机场页面导航实例的 id；新实例从榜首开始，详情返回沿用原列表位置。 */
+    scrollResetKey: String = "",
     /** 筛选条件：由机场页持有（分类标签 + 右上角那颗按钮），榜单只负责按它过滤。 */
     filters: AirportFilters = AirportFilters(),
     /** 右下角那颗按钮：每加一次就把「分享一个机场」的弹层打开（0 = 不动）。 */
@@ -137,7 +139,8 @@ val txtUntitled = stringResource(Res.string.ar_untitled)
     val who = remember(authorId, author) { authorId.ifEmpty { author } }
     // 新打开这一屏（设置页点进来 / 冷启动后第一次进来）从榜上第一条开始；只有从机场详情返回时
     // 才落回原来那一行（辨别见 [rememberOpenedFresh]）。
-    val listState = rememberRememberedListState("airport-rank", restore = !rememberOpenedFresh("airport-rank"))
+    val scrollPage = "airport-rank:${scrollResetKey.ifEmpty { "default" }}"
+    val listState = rememberRememberedListState(scrollPage, restore = !rememberOpenedFresh(scrollPage))
 
     /** 参考价目：先图床 / Pages 上的最新那份，读不到回随包那份（见 `AirportCatalog.load`）。 */
     // 首帧直接取手上那份（盘上的 / 上次读到的），别等 `LaunchedEffect` 里那趟网络：
