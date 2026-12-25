@@ -355,12 +355,13 @@ internal fun AboutScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = AppCardInset),
+                    .padding(horizontal = AppCardInset)
+                    .height(IntrinsicSize.Min),
                 horizontalArrangement = Arrangement.spacedBy(AppCardRowGap),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 UpdateCard(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
                     state = updateState,
                     // Only while the row has nothing of its own to say: a found release, a download or
                     // an install all speak for themselves, and a dot over them would be a second voice.
@@ -371,7 +372,7 @@ internal fun AboutScreen(
                     },
                 )
                 UpdateChannelCard(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
                     channel = updateChannel,
                     onChannelSelected = { settingsViewModel.saveUpdateChannel(it) },
                 )
@@ -807,18 +808,18 @@ private fun UpdateChannelCard(
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = stringResource(Res.string.update_channel),
-                style = FlText.subheadline,
-                color = scheme.onSurface,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                text = stringResource(if (channel == "dev") Res.string.update_channel_dev else Res.string.update_channel_stable),
-                style = FlText.subheadline,
-                color = scheme.primary,
-            )
-            Spacer(Modifier.width(2.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(Res.string.update_channel),
+                    style = FlText.subheadline.copy(fontWeight = FontWeight.Medium),
+                    color = scheme.onSurface,
+                )
+                Text(
+                    text = stringResource(if (channel == "dev") Res.string.update_channel_dev else Res.string.update_channel_stable),
+                    style = FlText.caption2,
+                    color = scheme.primary,
+                )
+            }
             SettingsChevron()
         }
         GlassDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
