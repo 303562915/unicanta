@@ -51,7 +51,11 @@ jobs:
         with:
           java-version: "21"
           distribution: temurin
-          cache: gradle
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@34200a0beec884c862797c4cb3a7f0a9a0ce5c28 # v6
+        with:
+          cache-provider: basic
 
       - name: Check signing secrets
         env:
@@ -80,12 +84,12 @@ jobs:
             echo "keyPassword=$KEY_PASSWORD"
           } > "$GITHUB_WORKSPACE/key.properties"
 
-      - name: Build signed release APK
+      - name: Build signed development APK
         env:
           CANTA_DEVELOPMENT_BUILD_NUMBER: ${{ github.run_number }}
         run: |
           chmod +x gradlew
-          ./gradlew :androidApp:assembleRelease --stacktrace --no-daemon
+          ./gradlew :androidApp:assembleDev --stacktrace --no-daemon
 
       - name: Prepare APK and checksums
         env:
@@ -93,7 +97,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          cp androidApp/build/outputs/apk/release/*.apk "dist/androidApp-release-${RUN_NUMBER}.apk"
+          cp androidApp/build/outputs/apk/dev/*.apk "dist/androidApp-release-${RUN_NUMBER}.apk"
           cd dist
           sha256sum "androidApp-release-${RUN_NUMBER}.apk" > "SHA256SUMS-${RUN_NUMBER}.txt"
 
@@ -105,7 +109,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: r8-mapping
-          path: androidApp/build/outputs/mapping/release/mapping.txt
+          path: androidApp/build/outputs/mapping/dev/mapping.txt
           if-no-files-found: warn
           retention-days: 14
 

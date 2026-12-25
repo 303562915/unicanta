@@ -47,6 +47,17 @@ android {
             // Installs next to the release app.
             applicationIdSuffix = ".debug"
         }
+        create("dev") {
+            // The rolling development channel is installed over the stable/release APK,
+            // so it must keep the release applicationId and release signing key.
+            initWith(getByName("release"))
+            // Fast CI channel: keep the complete app, but skip R8/resource shrinking.
+            // Stable releases still run the full minified pipeline.
+            isMinifyEnabled = false
+            isShrinkResources = false
+            signingConfig = signingConfigs.findByName("release")
+            matchingFallbacks += listOf("release")
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true

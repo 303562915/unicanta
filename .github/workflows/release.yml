@@ -40,8 +40,12 @@ jobs:
         uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           java-version: "21.x"
-          cache: "gradle"
           distribution: "temurin"
+
+      - name: ⚙️ Setup Gradle
+        uses: gradle/actions/setup-gradle@34200a0beec884c862797c4cb3a7f0a9a0ce5c28 # v6
+        with:
+          cache-provider: basic
 
       - name: 🔧 Make gradlew executable
         run: chmod +x gradlew
