@@ -1,6 +1,6 @@
 {
   "about": "Removal-level corrections for the package list, published here so a fix reaches every phone within a week without a release. Same shape as the bundled files/bloat_overrides.json: packages -> {removal, notes{lang}, source, issue}. source=maintainer means we wrote it after confirming on real hardware; source=community means it came in through the level-correction issue form and bloat-corrections.yml checked it. The app lays this file over the bundled table, so an entry here wins.",
-  "version": 50,
+  "version": 51,
   "updated": "2026-12-25",
   "packages": {
     "com.qualcomm.location": {
@@ -2110,6 +2110,16 @@
       "notes": {
         "zh": "com.miui.settings.rro.common.overlay：com.miui.settings.rro.common.overlay\n \n类型：MIUI 设置通用 RRO 资源叠加包，一般无业务代码，面向「设置」提供公共资源/配置适配\n​\n作用：给系统设置提供通用的图标、文案、默认配置值等资源； common  代表跨机型公共部分，不是某个运营商专属；不是设置主程序  com.android.settings ，也不是底层服务\n\n卸载后果：可能出现设置页面文字/图标异常、部分默认配置回退；基础通话、短信、Wi‑Fi 一般不受影响。（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）",
         "en": "com.miui.settings.rro.common.overlay：com.miui.settings.rro.common.overlay\n \n类型：MIUI 设置通用 RRO 资源叠加包，一般无业务代码，面向「设置」提供公共资源/配置适配\n​\n作用：给系统设置提供通用的图标、文案、默认配置值等资源； common  代表跨机型公共部分，不是某个运营商专属；不是设置主程序  com.android.settings ，也不是底层服务\n\n卸载后果：可能出现设置页面文字/图标异常、部分默认配置回退；基础通话、短信、Wi‑Fi 一般不受影响。（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）"
+      }
+    },
+    "com.oppo.store": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "OPPO 商城",
+      "notes": {
+        "zh": "OPPO 商城：系统自带的软件 我卸载后没什么影响（一加平板 Pro · ColorOS 14.1.0 · Android 14；社区上报 by D10EE-6E870）",
+        "en": "OPPO 商城：系统自带的软件 我卸载后没什么影响（一加平板 Pro · ColorOS 14.1.0 · Android 14；社区上报 by D10EE-6E870）"
       }
     }
   }
