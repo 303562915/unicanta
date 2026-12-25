@@ -495,6 +495,8 @@ class CantaSettings(
 
     /** This install's identity token; empty until the plans page has created one. */
     val identityTokenFlow: Flow<String> = field { it.identityToken }
+    /** 同步读现有 token：首帧和 token 轮换后的重建都要按当前值，不能用空串先画一帧。 */
+    val identityTokenNow: String get() = store.state.value.identityToken
 
     /** The number that token owns on the backend; 0 until the first login. */
     val identityUserIdFlow: Flow<Long> = field { it.identityUserId }

@@ -121,6 +121,12 @@ class SettingsViewModel(
     val identityUserId = settingsStore.identityUserIdFlow.state(0L)
 
     /**
+     * 本机当前 token。实时连接、页面里的身份快照和轮换后的重建都盯着它：
+     * token 换了但号码没换时，只观察号码不会重启连接，WebSocket 会继续按旧 token 认错人。
+     */
+    val identityToken = settingsStore.identityTokenFlow.state(settingsStore.identityTokenNow)
+
+    /**
      * 这台手机设过恢复码没有（公共目录里那份副本在不在）。
      *
      * 只是「有没有」，不是口令本身：口令不进界面、不进设置文件，只有后端那份哈希和用户手里
@@ -426,6 +432,13 @@ class SettingsViewModel(
                 localToken = rotated
                 settingsStore.setIdentityToken(rotated)
                 remote = retried
+            } else {
+                // 换 token 后重绑没成功：保留新 token 但先清掉号码，宁可这一轮不认人，
+                // 也不继续用旧 token 以另一个号发消息；下次启动设备键会重新绑定旧号。
+                settingsStore.setIdentityToken(rotated)
+                settingsStore.setIdentityUserId(0L)
+                runCatching { DeviceIdentity.current(settingsStore) }
+                return
             }
         }
         // 登录成功 = 没被封：把可能留下的旧档案清掉，解封之后下一次启动就正常进页面。
@@ -455,6 +468,8 @@ class SettingsViewModel(
             local.isEmpty() && remote.name.isNotEmpty() -> settingsStore.setUserName(remote.name)
             local.isNotEmpty() && local != remote.name -> repo.setName(token, local)
         }
+        // 让 `DeviceIdentity.remembered()` 也跟上刚写入的 token/号码，页面重建时不再取到启动前的旧快照。
+        runCatching { DeviceIdentity.current(settingsStore) }
     }
 
     /**

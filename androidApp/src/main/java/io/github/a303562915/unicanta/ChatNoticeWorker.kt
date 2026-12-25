@@ -20,6 +20,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
 /**
@@ -54,8 +55,16 @@ class ChatNoticeWorker(
         val conversations = fetchConversations(token) ?: return Result.success()
 
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        // 基线必须按当前 token 的会话单独算：账号修复或 token 轮换后若沿用旧号的基线，
+        // 会把旧号已有的未读当成新消息补弹一遍。
+        val session = runCatching {
+            MessageDigest.getInstance("SHA-256")
+                .digest(token.toByteArray())
+                .joinToString("") { byte -> (byte.toInt() and 0xff).toString(16).padStart(2, '0') }
+        }.getOrElse { token.hashCode().toString() }
         val previous = runCatching {
-            prefs.getString(KEY_BASELINE, null)?.let { JSONObject(it) }
+            if (prefs.getString(KEY_SESSION, null) != session) null
+            else prefs.getString(KEY_BASELINE, null)?.let { JSONObject(it) }
         }.getOrNull()
         val current = JSONObject()
         for (row in conversations) current.put(row.id.toString(), row.unread)
@@ -67,7 +76,10 @@ class ChatNoticeWorker(
                 if (row.unread > before) notify(row)
             }
         }
-        prefs.edit().putString(KEY_BASELINE, current.toString()).apply()
+        prefs.edit()
+            .putString(KEY_SESSION, session)
+            .putString(KEY_BASELINE, current.toString())
+            .apply()
         return Result.success()
     }
 
@@ -168,6 +180,7 @@ class ChatNoticeWorker(
     companion object {
         private const val NAME = "chat_notice_worker"
         private const val PREFS_NAME = "chat_notice_worker"
+        private const val KEY_SESSION = "session"
         private const val KEY_BASELINE = "baseline"
         private const val CHANNEL_ID = "chat"
         private const val CHANNEL_NAME = "消息"

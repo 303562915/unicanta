@@ -41,6 +41,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -550,40 +551,11 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
     val batteryHealthStore = remember {
         BatteryHealthStore(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) })
     }
-    // 实时聊天：服务端在 messages 上挂的 INSERT 触发器往 `chat:<会话号>` 广播一声，这里订阅它。
-    // 网页版没有 websocket 引擎，构造得出来但连不上，聊天页会退回轮询（见 ChatScreen.liveSource）。
-    val chatLive: ChatLiveSource? = remember {
-        runCatching {
-            // 先试边缘（Durable Object 广播）；闸还没开时边缘回 503，Bridge 会自动退回 Supabase Realtime。
-            ChatLiveBridge(
-                edge = ChatEdgeLiveSource(token = { DeviceIdentity.ensure(deps.settings) }),
-                supabase = ChatRealtimeHub(
-                    restUrl = TelemetryConfig.BASE_URL,
-                    apiKey = TelemetryConfig.PUBLISHABLE_KEY,
-                ),
-            )
-        }.getOrNull()
-    }
-    // 消息列表的实时通道：一个用户一条全局连接，服务端按会话成员过滤；断线仍由列表轮询兜底。
-    val chatListLive: ChatListLiveSource? = remember {
-        runCatching {
-            ChatEdgeListSource(token = { DeviceIdentity.ensure(deps.settings) })
-        }.getOrNull()
-    }
-    // 身份预热：商城、消息、我的方案这些按身份查快照的页面，第一帧就要知道「这是谁」。
-    // 不预热的话，`DeviceIdentity.current()` 得等某个页面自己把设置读完，那一帧只能先画加载圈。
-    // 只读一次，失败（设置还没落盘）就当没有，各页面自己的读取照旧。
-    //
-    // `writtenIdentity` 是这份预热的**结果**：下面那张"我的头像"要用它兜底（见 `shownAvatarUrl`），
-    // 而 `LaunchedEffect` 的块里读不到外面要用的值，所以这里存进 state 而不是丢掉。
-    var writtenIdentity by remember { mutableStateOf(Identity("")) }
     // 设备标识不可用（空/全零/全 F）且还没设密码：启动就弹一次密码框。
     // 只弹一次、可关：关掉之后本次运行不再打扰，个人页那条红字（以及那一行）仍然留着。
     val passwordNeededHint = stringResource(Res.string.pf_recovery_need)
     var showPasswordPrompt by remember { mutableStateOf(false) }
     LaunchedEffect(deps) {
-        writtenIdentity = runCatching { DeviceIdentity.current(deps.settings) }
-            .getOrDefault(Identity(""))
         if (!deps.platform.deviceKeyIsStable() && deps.platform.recoveryCode().isBlank()) {
             showPasswordPrompt = true
         }
@@ -626,6 +598,36 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
                 )
             },
         )
+    }
+    // token 是聊天实时连接和页面身份快照的一部分：token 轮换而号码没变时，也必须重建连接和页面，
+    // 否则 WebSocket 会继续按旧 token 收另一个号的广播。
+    val identityToken by settingsViewModel.identityToken.collectAsStateWithLifecycle()
+    val identityUserIdNow by settingsViewModel.identityUserId.collectAsStateWithLifecycle()
+    val writtenIdentity = remember(identityToken, identityUserIdNow) {
+        Identity(identityToken, identityUserIdNow)
+    }
+    LaunchedEffect(identityToken, identityUserIdNow) {
+        runCatching { DeviceIdentity.current(deps.settings) }
+    }
+    // 实时聊天：服务端在 messages 上挂的 INSERT 触发器往 `chat:<会话号>` 广播一声，这里订阅它。
+    // 网页版没有 websocket 引擎，构造得出来但连不上，聊天页会退回轮询（见 ChatScreen.liveSource）。
+    val chatLive: ChatLiveSource? = remember(identityToken) {
+        runCatching {
+            // 先试边缘（Durable Object 广播）；闸还没开时边缘回 503，Bridge 会自动退回 Supabase Realtime。
+            ChatLiveBridge(
+                edge = ChatEdgeLiveSource(token = { DeviceIdentity.ensure(deps.settings) }),
+                supabase = ChatRealtimeHub(
+                    restUrl = TelemetryConfig.BASE_URL,
+                    apiKey = TelemetryConfig.PUBLISHABLE_KEY,
+                ),
+            )
+        }.getOrNull()
+    }
+    // 消息列表的实时通道：一个用户一条全局连接，服务端按会话成员过滤；断线仍由列表轮询兜底。
+    val chatListLive: ChatListLiveSource? = remember(identityToken) {
+        runCatching {
+            ChatEdgeListSource(token = { DeviceIdentity.ensure(deps.settings) })
+        }.getOrNull()
     }
     if (showPasswordPrompt) {
         PasswordDialog(
@@ -806,27 +808,29 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
                     // Composed only once the store has answered: before that there is nothing
                     // worth drawing, and the alternative is a flash of the app list under the
                     // question.
-                    CantaNavigation(
-                        deps,
-                        closeApp,
-                        crashReports,
-                        communityRepository,
-                        socialRepository,
-                        settingsViewModel,
-                        chatLive,
-                        chatListLive,
-                        handler = handler,
-                        platform = platform,
-                        appListViewModel = appListViewModel,
-                        cdkStore = cdkStore,
-                        postStore = postStore,
-                        sponsorStore = sponsorStore,
-                        titleStore = titleStore,
-                        sharedPlanStore = sharedPlanStore,
-                        hyperOSCatalogStore = hyperOSCatalogStore,
-                        batteryHealthStore = batteryHealthStore,
-                        writtenIdentity = writtenIdentity,
-                    )
+                    key(identityToken) {
+                        CantaNavigation(
+                            deps,
+                            closeApp,
+                            crashReports,
+                            communityRepository,
+                            socialRepository,
+                            settingsViewModel,
+                            chatLive,
+                            chatListLive,
+                            handler = handler,
+                            platform = platform,
+                            appListViewModel = appListViewModel,
+                            cdkStore = cdkStore,
+                            postStore = postStore,
+                            sponsorStore = sponsorStore,
+                            titleStore = titleStore,
+                            sharedPlanStore = sharedPlanStore,
+                            hyperOSCatalogStore = hyperOSCatalogStore,
+                            batteryHealthStore = batteryHealthStore,
+                            writtenIdentity = writtenIdentity,
+                        )
+                    }
                     // The lock is a cover rather than a replacement. Drawn over the pages, it
                     // keeps their state and their side effects — the telemetry flush on the way
                     // out, the one look at the update feed — alive; swapping the navigation out and
