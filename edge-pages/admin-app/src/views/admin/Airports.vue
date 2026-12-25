@@ -94,7 +94,7 @@
         </el-table-column>
         <template #empty><el-empty description="没有归档机场" /></template>
       </el-table>
-      <el-pagination v-if="archivedTotal > 0" class="archive-pager" layout="total, prev, pager, next" :total="archivedTotal" :page-size="archiveLimit" :current-page="Math.floor(archiveOffset / archiveLimit) + 1" @current-change="changeArchivePage" />
+      <el-pagination v-if="archiveTotal > 0" class="archive-pager" layout="total, prev, pager, next" :total="archiveTotal" :page-size="archiveLimit" :current-page="Math.floor(archiveOffset / archiveLimit) + 1" @current-change="changeArchivePage" />
     </el-card>
 
     <el-dialog v-model="dialogVisible" :title="editingId ? '编辑机场' : '添加机场'" width="680px" :close-on-click-modal="false">
