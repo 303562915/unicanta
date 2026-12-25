@@ -4177,11 +4177,11 @@
     <string name="violet_spoof_removed">已移除伪装模块与开机脚本，重启后恢复原机属性</string>
     <string name="violet_module_note">需要 root；刷入完成后重启生效。模块 zip 会先复制到应用缓存。</string>
     <!-- 172 号卡 -->
-    <string name="haoka_title">172号卡</string>
+    <string name="haoka_title">流量卡</string>
     <string name="haoka_about_subtitle">低价流量卡 · 在线办理</string>
     <string name="haoka_tab_store">商品</string>
     <string name="haoka_tab_agent">代理商品</string>
-    <string name="haoka_search_hint">搜索商品名称</string>
+    <string name="haoka_search_hint">搜索名称 / 流量 / 标签</string>
     <string name="haoka_province">省份</string>
     <string name="haoka_city">城市</string>
     <string name="haoka_share_link">复制推广链接</string>
@@ -4212,4 +4212,19 @@
     <string name="haoka_link_lookup_failed">店铺接口请求失败，部分商品未能匹配推广链接</string>
     <string name="haoka_detail_title">商品详情</string>
     <string name="haoka_off_shelf_tip">该商品已下架，暂时无法办理</string>
+    <string name="haoka_filter">筛选</string>
+    <string name="haoka_filter_period">优惠时长</string>
+    <string name="haoka_filter_data">流量</string>
+    <string name="haoka_filter_minutes">通话</string>
+    <string name="haoka_filter_any">不限</string>
+    <string name="haoka_reset">重置</string>
+    <string name="haoka_confirm">确定</string>
+    <string name="haoka_select_region">选择地区</string>
+    <string name="haoka_region_hint">按所选地区显示可发货的商品</string>
+    <string name="haoka_region_all">全部地区</string>
+    <string name="haoka_sales">%1$s 人领取</string>
+    <string name="haoka_recommended">推荐</string>
+    <string name="haoka_region_unavailable">地区列表加载失败</string>
+    <string name="haoka_in_sale">在售</string>
+    <string name="haoka_use_location">使用当前定位</string>
 </resources>

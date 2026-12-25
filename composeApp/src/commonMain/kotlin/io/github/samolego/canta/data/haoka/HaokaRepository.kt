@@ -61,6 +61,8 @@ data class HaokaStoreProduct(
     val sales: Long,
     val shareUrl: String,
     val tuiPath: String,
+    /** 平台标记的推荐款（列表里的 zhutui），用户端显示一枚“推荐”角标。 */
+    val recommended: Boolean = false,
 )
 
 data class HaokaStorePage(
@@ -68,6 +70,18 @@ data class HaokaStorePage(
     val total: Int,
     /** 服务端明确说还有下一页，或（总数未知时）本页是满的。 */
     val hasMore: Boolean = false,
+)
+
+/** 地区选择用的省份与城市（ProductEn/GetCitys）。 */
+data class HaokaProvince(
+    val name: String,
+    val cities: List<String>,
+)
+
+/** IP 定位出来的默认省 / 市（ProductEn/GetLocation）。 */
+data class HaokaLocation(
+    val province: String,
+    val city: String,
 )
 
 /**
@@ -130,6 +144,11 @@ class HaokaRepository(
 ) {
     private val shopId = DEFAULT_HAOKA_SHOP_ID
     private val json = Json { ignoreUnknownKeys = true }
+    /** 省份 / 城市列表与 IP 定位在本进程内缓存：切回页面、重试时不用重复请求。 */
+    private var provincesCache: List<HaokaProvince>? = null
+    private var locationCache: HaokaLocation? = null
+    /** 商品主图的内存缓存（最多 60 张、单张不超过 2MB）：列表来回滚动不重复下载。 */
+    private val imageCache = LinkedHashMap<String, ByteArray>()
 
     /**
      * 店铺商品列表（带 promote 链接）。`Province` / `City` 为空时服务端返回 0 条，所以空值统一落成“全部”。
@@ -164,15 +183,15 @@ class HaokaRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            return HaokaResponse(error = e.message?.take(160) ?: "network error")
+            return HaokaResponse(error = e.message?.take(160) ?: "网络连接失败")
         }
-        val body = text ?: return HaokaResponse(error = httpError ?: "timeout")
+        val body = text ?: return HaokaResponse(error = httpError ?: "请求超时")
         return parseStorePage(body, page)
     }
 
     /** 商品详情：给用户看套餐说明、年龄、配送/激活、禁发区域与上下架状态。 */
     suspend fun fetchProductDetail(productIdStr: String): HaokaResponse<HaokaProductDetail> {
-        if (productIdStr.isBlank()) return HaokaResponse(error = "invalid product id")
+        if (productIdStr.isBlank()) return HaokaResponse(error = "商品编号无效")
         var httpError: String? = null
         val text = try {
             withTimeoutOrNull(REQUEST_TIMEOUT_MS) {
@@ -196,16 +215,17 @@ class HaokaRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            return HaokaResponse(error = e.message?.take(160) ?: "network error")
+            return HaokaResponse(error = e.message?.take(160) ?: "网络连接失败")
         }
-        val body = text ?: return HaokaResponse(error = httpError ?: "timeout")
+        val body = text ?: return HaokaResponse(error = httpError ?: "请求超时")
         return parseDetail(body)
     }
 
     /** 商品主图：返回原始字节，解码交给界面层（各端 ImageBitmap 解码方式一致）。 */
     suspend fun fetchImageBytes(url: String): ByteArray? {
         if (url.isBlank()) return null
-        return try {
+        imageCache[url]?.let { return it }
+        val bytes = try {
             withTimeoutOrNull(IMAGE_TIMEOUT_MS) {
                 val response = client.get(url) {
                     header(HttpHeaders.UserAgent, USER_AGENT)
@@ -217,15 +237,92 @@ class HaokaRepository(
         } catch (_: Exception) {
             null
         }
+        if (bytes != null && bytes.size <= 2 * 1024 * 1024) {
+            if (imageCache.size >= 60) {
+                imageCache.keys.firstOrNull()?.let { imageCache.remove(it) }
+            }
+            imageCache[url] = bytes
+        }
+        return bytes
+    }
+
+    /** 地区选择要用的省份 / 城市列表。 */
+    suspend fun fetchProvinces(): HaokaResponse<List<HaokaProvince>> {
+        provincesCache?.let { return HaokaResponse(data = it) }
+        val textResponse = getText("$H5_BASE/api/ProductEn/GetCitys")
+        val body = textResponse.data ?: return HaokaResponse(error = textResponse.error)
+        val root = runCatching { json.parseToJsonElement(body) as? JsonObject }.getOrNull()
+            ?: return HaokaResponse(error = "接口返回数据异常")
+        val code = root.text("code").toIntOrNull()
+        if (code != null && code != 0) {
+            return HaokaResponse(error = root.text("message").ifBlank { "错误码 $code" })
+        }
+        val list = (root["data"] as? JsonArray)
+            ?.mapNotNull { element ->
+                val o = element as? JsonObject ?: return@mapNotNull null
+                val name = o.text("province")
+                if (name.isBlank()) {
+                    null
+                } else {
+                    HaokaProvince(name = name, cities = o.strList("cities"))
+                }
+            }
+            .orEmpty()
+        if (list.isNotEmpty()) provincesCache = list
+        return HaokaResponse(data = list)
+    }
+
+    /** IP 定位：拿不到就返回错误，界面回退到“全部地区”。 */
+    suspend fun fetchLocation(): HaokaResponse<HaokaLocation> {
+        locationCache?.let { return HaokaResponse(data = it) }
+        val textResponse = getText("$H5_BASE/api/ProductEn/GetLocation")
+        val body = textResponse.data ?: return HaokaResponse(error = textResponse.error)
+        val root = runCatching { json.parseToJsonElement(body) as? JsonObject }.getOrNull()
+            ?: return HaokaResponse(error = "接口返回数据异常")
+        val code = root.text("code").toIntOrNull()
+        if (code != null && code != 0) {
+            return HaokaResponse(error = root.text("message").ifBlank { "定位失败" })
+        }
+        val data = root["data"] as? JsonObject
+            ?: return HaokaResponse(error = root.text("message").ifBlank { "定位失败" })
+        val province = data.text("province")
+        if (province.isBlank()) return HaokaResponse(error = "定位失败")
+        val city = data.text("city")
+        val location = HaokaLocation(province = province, city = city.ifBlank { "全部" })
+        locationCache = location
+        return HaokaResponse(data = location)
+    }
+
+    private suspend fun getText(url: String): HaokaResponse<String> {
+        var httpError: String? = null
+        val text = try {
+            withTimeoutOrNull(REQUEST_TIMEOUT_MS) {
+                val response = client.get(url) {
+                    header(HttpHeaders.UserAgent, USER_AGENT)
+                }
+                if (response.status.isSuccess()) {
+                    response.bodyAsText()
+                } else {
+                    httpError = "HTTP ${response.status.value}"
+                    null
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return HaokaResponse(error = e.message?.take(160) ?: "网络连接失败")
+        }
+        val body = text ?: return HaokaResponse(error = httpError ?: "请求超时")
+        return HaokaResponse(data = body)
     }
 
     private fun parseStorePage(text: String, page: Int): HaokaResponse<HaokaStorePage> {
         val root = runCatching { json.parseToJsonElement(text) as? JsonObject }.getOrNull()
-            ?: return HaokaResponse(error = "invalid response")
+            ?: return HaokaResponse(error = "接口返回数据异常")
         val code = root.text("code").toIntOrNull() ?: -1
         if (code != 0) {
             val message = root.text("msg").ifBlank { root.text("message") }
-            return HaokaResponse(error = message.ifBlank { "code $code" })
+            return HaokaResponse(error = message.ifBlank { "错误码 $code" })
         }
         val items = (root["data"] as? JsonArray)
             ?.mapNotNull { (it as? JsonObject)?.let(::toStoreProduct) }
@@ -241,21 +338,21 @@ class HaokaRepository(
 
     private fun parseDetail(text: String): HaokaResponse<HaokaProductDetail> {
         val root = runCatching { json.parseToJsonElement(text) as? JsonObject }.getOrNull()
-            ?: return HaokaResponse(error = "invalid response")
+            ?: return HaokaResponse(error = "接口返回数据异常")
         val code = root.text("code").toIntOrNull()
         if (code != null && code != 0) {
             val message = root.text("message").ifBlank { root.text("msg") }
-            return HaokaResponse(error = message.ifBlank { "code $code" })
+            return HaokaResponse(error = message.ifBlank { "错误码 $code" })
         }
         val data = root["data"] as? JsonObject
         if (data == null) {
             val message = root.text("message").ifBlank { root.text("msg") }
-            return HaokaResponse(error = message.ifBlank { "product unavailable" })
+            return HaokaResponse(error = message.ifBlank { "商品暂不可用" })
         }
         val pud = data["pud"] as? JsonObject
         if (pud == null) {
             val message = data.text("message").ifBlank { root.text("message") }
-            return HaokaResponse(error = message.ifBlank { "product unavailable" })
+            return HaokaResponse(error = message.ifBlank { "商品暂不可用" })
         }
         val pack = data["pack"] as? JsonObject ?: JsonObject(emptyMap())
         val flags = data.text("flags")
@@ -309,6 +406,7 @@ class HaokaRepository(
         sales = o.text("sales").toLongOrNull() ?: 0L,
         shareUrl = o.text("shareUrl"),
         tuiPath = o.text("tuiPath"),
+        recommended = o.text("zhutui").equals("true", ignoreCase = true),
     )
 
     /** 把套餐说明里的简单 HTML 转成纯文本；图片标签直接丢掉。 */

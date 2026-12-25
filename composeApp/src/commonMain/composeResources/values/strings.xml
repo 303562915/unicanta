@@ -4265,11 +4265,11 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="violet_spoof_removed">Spoof module and boot script removed; reboot to restore the original properties</string>
     <string name="violet_module_note">Needs root; reboot after installing. Module zips are copied into the app cache first.</string>
     <!-- 172 号卡 -->
-    <string name="haoka_title">172 SIM Cards</string>
+    <string name="haoka_title">SIM cards</string>
     <string name="haoka_about_subtitle">Low-cost data SIM cards</string>
     <string name="haoka_tab_store">SIM cards</string>
     <string name="haoka_tab_agent">Agent products</string>
-    <string name="haoka_search_hint">Search products</string>
+    <string name="haoka_search_hint">Search name, data, tags</string>
     <string name="haoka_province">Province</string>
     <string name="haoka_city">City</string>
     <string name="haoka_share_link">Copy promo link</string>
@@ -4300,5 +4300,20 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="haoka_link_lookup_failed">The shop API failed; some promotion links could not be matched</string>
     <string name="haoka_detail_title">Product details</string>
     <string name="haoka_off_shelf_tip">This product is delisted and cannot be ordered right now</string>
+    <string name="haoka_filter">Filter</string>
+    <string name="haoka_filter_period">Offer period</string>
+    <string name="haoka_filter_data">Data</string>
+    <string name="haoka_filter_minutes">Minutes</string>
+    <string name="haoka_filter_any">Any</string>
+    <string name="haoka_reset">Reset</string>
+    <string name="haoka_confirm">Apply</string>
+    <string name="haoka_select_region">Choose region</string>
+    <string name="haoka_region_hint">Showing products that can be delivered to this region</string>
+    <string name="haoka_region_all">All regions</string>
+    <string name="haoka_sales">%1$s claimed</string>
+    <string name="haoka_recommended">Featured</string>
+    <string name="haoka_region_unavailable">Could not load regions</string>
+    <string name="haoka_in_sale">On sale</string>
+    <string name="haoka_use_location">Use current location</string>
 </resources>
 
