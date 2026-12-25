@@ -1,6 +1,6 @@
 {
   "about": "Removal-level corrections for the package list, published here so a fix reaches every phone within a week without a release. Same shape as the bundled files/bloat_overrides.json: packages -> {removal, notes{lang}, source, issue}. source=maintainer means we wrote it after confirming on real hardware; source=community means it came in through the level-correction issue form and bloat-corrections.yml checked it. The app lays this file over the bundled table, so an entry here wins.",
-  "version": 48,
+  "version": 49,
   "updated": "2026-12-25",
   "packages": {
     "com.qualcomm.location": {
@@ -2040,6 +2040,16 @@
       "notes": {
         "zh": "私密空间：大概是谷歌原生的私密保险箱之类的，但是现在各厂商都有自己专用的了，推荐删除，无其他影响（真我GT7 Pro · ColorOS 17.0.0 · Android 17；社区上报 by 九章）",
         "en": "私密空间：大概是谷歌原生的私密保险箱之类的，但是现在各厂商都有自己专用的了，推荐删除，无其他影响（真我GT7 Pro · ColorOS 17.0.0 · Android 17；社区上报 by 九章）"
+      }
+    },
+    "com.motorola.cn.setupwizard": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "开机向导",
+      "notes": {
+        "zh": "开机向导：com.motorola.cn.setupwizard\n \n类型：摩托罗拉国行版设置向导（Setup Wizard / OOBE），带业务逻辑，不是 overlay 资源包\n​\n作用：新机首次开机或恢复出厂后，引导完成语言、网络、账号、隐私确认、基础配置等流程；也可能负责“完成设备设置”相关提示。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "开机向导：com.motorola.cn.setupwizard\n \n类型：摩托罗拉国行版设置向导（Setup Wizard / OOBE），带业务逻辑，不是 overlay 资源包\n​\n作用：新机首次开机或恢复出厂后，引导完成语言、网络、账号、隐私确认、基础配置等流程；也可能负责“完成设备设置”相关提示。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
       }
     }
   }
