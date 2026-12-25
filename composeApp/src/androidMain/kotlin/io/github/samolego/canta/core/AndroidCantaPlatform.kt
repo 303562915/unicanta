@@ -2040,15 +2040,27 @@ class AndroidCantaPlatform(
         resolver.openOutputStream(uri, "wt")?.use { it.write(content.toByteArray()) } ?: return null
 
         // Clean up this package's rows and legacy rows whose owner was never backfilled.
-        // Files owned by another app are left alone.
+        // A row without an owner is only removed when its first line matches this export,
+        // so an unrelated file placed in the same folder is left alone.
+        val currentFirstLine = content.lineSequence().firstOrNull().orEmpty().take(256)
         rows.forEach { (id, _, owner) ->
-            if (id != chosen?.first && (owner == context.packageName || owner.isNullOrBlank())) {
-                runCatching {
-                    resolver.delete(ContentUris.withAppendedId(collection, id), null, null)
+            if (id != chosen?.first) {
+                val duplicateUri = ContentUris.withAppendedId(collection, id)
+                val removable = owner == context.packageName ||
+                    (owner.isNullOrBlank() && sameFirstLine(resolver, duplicateUri, currentFirstLine))
+                if (removable) {
+                    runCatching { resolver.delete(duplicateUri, null, null) }
                 }
             }
         }
         return uri
+    }
+
+    private fun sameFirstLine(resolver: ContentResolver, uri: Uri, expected: String): Boolean {
+        if (expected.isEmpty()) return false
+        return runCatching {
+            resolver.openInputStream(uri)?.bufferedReader()?.use { it.readLine() }?.take(256) == expected
+        }.getOrDefault(false)
     }
 
     /** Matches the requested download name and MediaStore's "name (1).ext" duplicates. */
@@ -2185,7 +2197,7 @@ class AndroidCantaPlatform(
         if (partial.isFile && isCompleteApk(partial)) {
             val landed = settle(partial, uniqueUpdateFile(directory, fileName))
             deleteStaleUpdateApks(directory, landed)
-            deleteSegmentFiles(directory)
+            deleteSegmentFiles(directory, fileName)
             recordHash(landed)
             val length = landed.length()
             onProgress(length, length)
@@ -2293,7 +2305,7 @@ class AndroidCantaPlatform(
             }
             val landed = settle(partial, uniqueUpdateFile(directory, fileName))
             deleteStaleUpdateApks(directory, landed)
-            deleteSegmentFiles(directory)
+            deleteSegmentFiles(directory, fileName)
             recordHash(landed)
             val length = landed.length()
             onProgress(length, length)
@@ -2369,7 +2381,7 @@ class AndroidCantaPlatform(
             updateUrlMarker(target).delete()
             val landed = settle(partial, target)
             deleteStaleUpdateApks(directory, landed)
-            deleteSegmentFiles(directory)
+            deleteSegmentFiles(directory, fileName)
             recordHash(landed)
             cacheIdentity?.let { markUpdateIdentity(landed, it) }
             val length = landed.length()
@@ -2406,10 +2418,15 @@ class AndroidCantaPlatform(
                         updateUrlMarker(target).delete()
                         val landed = settle(partial, target)
                         // Partials of older releases are not this download's leftovers to keep: a
-                        // failed 4.1 download is dead weight once 4.2 is on disk.
-                        directory.listFiles { file -> file.name.endsWith(".part") && file != landed }
-                            ?.forEach { it.delete() }
-                        deleteSegmentFiles(directory)
+                        // failed 4.1 download is dead weight once 4.2 is on disk. Only touch
+                        // partials belonging to this file name, never another active download.
+                        val partPrefix = "$fileName."
+                        directory.listFiles { file ->
+                            file.isFile && file.name != landed.name &&
+                                (file.name == "$fileName.part" ||
+                                    (file.name.startsWith(partPrefix) && file.name.endsWith(".part")))
+                        }?.forEach { it.delete() }
+                        deleteSegmentFiles(directory, fileName)
                         // So are the whole APKs of releases that were downloaded but never
                         // installed: without this, every release the reader skipped leaves a
                         // ~30 MB corpse behind and the folder grows one file per version.
@@ -2621,12 +2638,13 @@ class AndroidCantaPlatform(
     private fun updateIdentityMatches(file: File, identity: String): Boolean =
         runCatching { updateUrlMarker(file).readText().trim() == identity }.getOrDefault(false)
 
-    /** 删掉分段下载留下的 `.seg*` 临时文件（下载完成或收尾时调用）。 */
-    private fun deleteSegmentFiles(directory: File) {
+    /** 删掉 [fileName] 分段下载留下的 `.seg*` 临时文件（下载完成或收尾时调用）。 */
+    private fun deleteSegmentFiles(directory: File, fileName: String) {
         directory.listFiles { file ->
-            file.isFile && file.name.substringAfterLast('.', "").let { tail ->
-                tail.length > 3 && tail.startsWith("seg") && tail.drop(3).all { it.isDigit() }
-            }
+            file.isFile && file.name.startsWith("$fileName.") &&
+                file.name.substringAfterLast('.', "").let { tail ->
+                    tail.length > 3 && tail.startsWith("seg") && tail.drop(3).all { it.isDigit() }
+                }
         }?.forEach { it.delete() }
     }
 

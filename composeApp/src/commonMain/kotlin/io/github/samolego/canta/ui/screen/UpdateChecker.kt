@@ -655,7 +655,7 @@ internal suspend fun downloadRelease(
         // Stable and development builds share one cache file. The platform keeps a separate
         // partial per release and source, so switching mirrors never concatenates two responses.
         val name = "canta-update.apk"
-        val partSuffix = "s$index-$safeTag-$buildNumber"
+        val partSuffix = "s$index-$safeTag-$buildNumber-${url.hashCode()}"
         onSource(route.source)
         LogUtils.i(LogUtils.UPDATE_TAG, "下载源 ${index + 1}/${candidates.size}（${route.source}）：$url")
         // 日志页的「路线」筛选看这一行：`更新包 · 国内图床` / `更新包 · GitHub`。
