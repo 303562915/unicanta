@@ -56,8 +56,6 @@
           <template #default="s">
             <el-button link @click="edit(s.row)">编辑</el-button>
             <el-button link type="primary" @click="history(s.row)">历史</el-button>
-            <el-button link type="success" @click="publish(s.row, true)">发布</el-button>
-            <el-button link type="warning" @click="publish(s.row, false)">撤回</el-button>
           </template>
         </el-table-column>
         <template #empty><el-empty :description="error ? '加载失败' : '暂无配置'" /></template>
@@ -156,14 +154,6 @@ async function save() {
     dialog.value = false; ElMessage.success('配置已保存（客户端尚未消费）'); await loadConfigs();
   } catch (e) { ElMessage.error(e instanceof Error ? e.message : '保存失败'); }
   finally { saving.value = false; }
-}
-async function publish(row: AdminRow, next: boolean) {
-  try {
-    await ElMessageBox.confirm(`${next ? '发布' : '撤回'}配置 ${String(row.key)}？（客户端尚未消费）`, '确认配置变更', { type: 'warning' });
-    const r = await adminPost<{ ok: boolean }>('system-config-publish', { key: String(row.key), published: next });
-    if (r.ok !== true) throw new Error('服务端未确认变更');
-    ElMessage.success('配置状态已更新（客户端尚未消费）'); await loadConfigs();
-  } catch (e) { if (e instanceof Error && e.message) ElMessage.error(e.message); }
 }
 async function history(row: AdminRow) {
   historyKey.value = String(row.key); historyOpen.value = true; historyLoading.value = true; historyRows.value = [];

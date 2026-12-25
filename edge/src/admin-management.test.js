@@ -246,6 +246,13 @@ describe("admin management — 推荐、修正与赞助", () => {
     const catalog = await authed(env, "recommend-catalog", {});
     expect(catalog.json.apps.some((app) => app.id === "demo")).toBe(true);
     expect((await authed(env, "recommend-catalog-delete", { id: "demo" })).status).toBe(200);
+    const history = await authed(env, "recommend-catalog-history", {});
+    expect(history.status).toBe(200);
+    expect(history.json.items.length).toBeGreaterThan(0);
+    const first = history.json.items[history.json.items.length - 1];
+    expect((await authed(env, "recommend-catalog-rollback", { version_id: first.id, note: "test rollback" })).status).toBe(200);
+    const rolled = await authed(env, "recommend-catalog", {});
+    expect(rolled.json.apps.some((app) => app.id === "demo")).toBe(true);
 
     env.DB.run(
       `INSERT INTO recommend_suggestions (id, name, url, category, summary, license, author, author_id, applied, created_at, updated_at)

@@ -122,7 +122,7 @@ const READ_ACTIONS = new Set([
   "chat-groups", "chat-group-detail", "chat-group-members", "chat-messages",
   "airport-comments", "airport-review-airports", "airports", "airport-catalog-signups",
   "sponsor-claims", "sponsor-claims-v2", "sponsor-claim-detail", "sponsor-entries", "sponsor-entry-detail",
-  "recommend-catalog", "recommend-suggestions", "recommend-suggestion-detail",
+  "recommend-catalog", "recommend-catalog-history", "recommend-suggestions", "recommend-suggestion-detail",
   "fixes-description", "fixes-level", "fixes-packages", "fixes-level-ballots",
   "points-accounts", "points-ledger", "points-offers", "points-orders", "points-codes", "points-checkins",
   "hyperos-releases", "hyperos-devices", "hyperos-reviews", "hyperos-topics", "hyperos-subscriptions", "hyperos-metadata",
@@ -143,7 +143,7 @@ function allow(action, roles) {
 for (const action of [
   "content-moderate", "shared-plan-moderate", "shared-plan-comment-moderate",
   "chat-group-update", "chat-message-moderate", "chat-member-remove", "chat-member-restore",
-  "recommend-catalog-save", "recommend-catalog-delete", "recommend-suggestion-review",
+  "recommend-catalog-save", "recommend-catalog-delete", "recommend-catalog-rollback", "recommend-suggestion-review",
   "fix-review", "hyperos-review-moderate",
 ]) allow(action, ["content"]);
 

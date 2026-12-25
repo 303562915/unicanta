@@ -11,6 +11,7 @@
               <el-option v-for="v in categories" :key="v" :label="v" :value="v" />
             </el-select>
             <el-button :loading="loading" @click="loadCatalog">刷新目录</el-button>
+            <el-button @click="loadHistory">历史版本</el-button>
             <el-button type="primary" @click="newEntry">新增条目</el-button>
           </div>
         </div>
@@ -46,6 +47,20 @@
       </el-form>
       <template #footer><el-button @click="dialog = false">取消</el-button><el-button type="primary" @click="applyEntry">应用到目录</el-button></template>
     </el-dialog>
+    <el-drawer v-model="historyOpen" title="目录版本历史（客户端在线优先读取的权威配置）" size="min(760px, 94vw)">
+      <el-table v-loading="historyLoading" :data="historyRows" stripe>
+        <el-table-column prop="id" label="版本记录 ID" width="110" />
+        <el-table-column prop="version" label="目录版本" width="100" />
+        <el-table-column prop="apps_count" label="条目数" width="90" />
+        <el-table-column prop="note" label="备注" min-width="180" show-overflow-tooltip />
+        <el-table-column prop="actor" label="操作者" min-width="150" show-overflow-tooltip />
+        <el-table-column prop="created_at" label="时间" min-width="180" />
+        <el-table-column label="操作" width="100" fixed="right">
+          <template #default="s"><el-button link type="warning" @click="rollback(s.row)">回滚</el-button></template>
+        </el-table-column>
+        <template #empty><el-empty description="暂无版本记录" /></template>
+      </el-table>
+    </el-drawer>
   </div>
 </template>
 
@@ -74,6 +89,7 @@ const loading = ref(false), saving = ref(false), error = ref('');
 const note = ref(''), version = ref<number | undefined>(), updated = ref('');
 const apps = ref<AdminRow[]>([]);
 const dialog = ref(false), editing = ref(-1);
+const historyOpen = ref(false), historyLoading = ref(false), historyRows = ref<AdminRow[]>([]);
 const entry = reactive({ id: '', name: '', category: '', url: '', icon: '', summary: '', aliases: '[]', enabled: true });
 const filtered = computed(() => apps.value.filter((x) => (!category.value || x.category === category.value) && (!q.value || JSON.stringify(x).toLowerCase().includes(q.value.toLowerCase()))));
 
@@ -115,6 +131,22 @@ async function remove(row: AdminRow) {
     const r = await adminPost<{ ok: boolean }>('recommend-catalog-delete', { id: row.id as string | number });
     if (r.ok !== true) throw new Error('服务端未确认删除');
     ElMessage.success('目录项已删除'); await loadCatalog();
+  } catch (e) { if (e instanceof Error && e.message) ElMessage.error(e.message); }
+}
+async function loadHistory() {
+  historyOpen.value = true; historyLoading.value = true;
+  try {
+    const r = await adminPost<{ items: AdminRow[] }>('recommend-catalog-history', { limit: 50, offset: 0 });
+    historyRows.value = r.items || [];
+  } catch (e) { ElMessage.error(e instanceof Error ? e.message : '版本历史读取失败'); }
+  finally { historyLoading.value = false; }
+}
+async function rollback(row: AdminRow) {
+  try {
+    await ElMessageBox.confirm(`确认把目录回滚到版本记录 #${String(row.id)}（目录版本 ${String(row.version)}）？会生成新的目录版本并立即对在线客户端生效。`, '回滚目录', { type: 'warning' });
+    const r = await adminPost<{ ok: boolean }>('recommend-catalog-rollback', { version_id: row.id as string | number, note: `rollback to ${String(row.version)}` });
+    if (r.ok !== true) throw new Error('服务端未确认回滚');
+    ElMessage.success('目录已回滚'); await loadCatalog(); await loadHistory();
   } catch (e) { if (e instanceof Error && e.message) ElMessage.error(e.message); }
 }
 onMounted(() => void loadCatalog());

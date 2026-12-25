@@ -80,6 +80,8 @@ export type AdminActionPayloads = {
   "recommend-catalog": { q?: string; category?: string; status?: string };
   "recommend-catalog-save": { payload: { version?: number; updated?: string; apps: AdminRow[] }; note?: string };
   "recommend-catalog-delete": { id: string | number };
+  "recommend-catalog-history": PageRequest;
+  "recommend-catalog-rollback": { version_id: string | number; note?: string };
   "recommend-suggestions": PageRequest & { category?: string };
   "recommend-suggestion-detail": { id: string | number };
   "recommend-suggestion-review": { id: string | number; action: "approve" | "reject" | "merge" | "reopen"; reason?: string; merged_into?: string | number };

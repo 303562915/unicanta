@@ -318,28 +318,45 @@ async function recommendCatalogSave(env, payload, ctx) {
   const payloadText = JSON.stringify(outPayload);
   if (payloadText.length > MAX_CATALOG_JSON) return json({ error: "payload_too_large" }, 413);
 
+  const note = cleanSearch(p.note, 300);
+  const actor = String(ctx?.actor ?? "admin").slice(0, 80);
+  const versionInsert = () => env.DB.prepare(
+    `INSERT INTO recommended_apps_catalog_versions (version, updated, payload, actor, note, created_at)
+     SELECT ?, ?, ?, ?, ?, ?
+      WHERE EXISTS (
+        SELECT 1 FROM recommended_apps_catalog
+         WHERE id = 'current' AND version = ? AND updated = ?
+      )`,
+  ).bind(nextVersion, updated, payloadText, actor, note, updated, nextVersion, updated);
   let result;
   if (existingCatalog) {
-    result = await env.DB.prepare(
-      `UPDATE recommended_apps_catalog
-          SET version = ?, updated = ?, payload = ?, updated_at = ?
-        WHERE id = 'current' AND version = ?`,
-    ).bind(nextVersion, updated, payloadText, updatedAt, existingVersion).run();
+    const results = await env.DB.batch([
+      env.DB.prepare(
+        `UPDATE recommended_apps_catalog
+            SET version = ?, updated = ?, payload = ?, updated_at = ?
+          WHERE id = 'current' AND version = ?`,
+      ).bind(nextVersion, updated, payloadText, updatedAt, existingVersion),
+      versionInsert(),
+    ]);
+    result = results[0];
     if (Number(result?.meta?.changes ?? 0) !== 1) {
       return json({ error: "version_conflict", version: existingVersion }, 409);
     }
   } else {
-    result = await env.DB.prepare(
-      `INSERT INTO recommended_apps_catalog (id, version, updated, payload, updated_at)
-       VALUES ('current', ?, ?, ?, ?)
-       ON CONFLICT(id) DO NOTHING`,
-    ).bind(nextVersion, updated, payloadText, updatedAt).run();
+    const results = await env.DB.batch([
+      env.DB.prepare(
+        `INSERT INTO recommended_apps_catalog (id, version, updated, payload, updated_at)
+         VALUES ('current', ?, ?, ?, ?)
+         ON CONFLICT(id) DO NOTHING`,
+      ).bind(nextVersion, updated, payloadText, updatedAt),
+      versionInsert(),
+    ]);
+    result = results[0];
     if (Number(result?.meta?.changes ?? 0) !== 1) {
       return json({ error: "version_conflict" }, 409);
     }
   }
 
-  const note = cleanSearch(p.note, 300);
   await auditEvent(env, ctx, {
     action: "recommend-catalog-save",
     domain: "recommend",
@@ -380,12 +397,24 @@ async function recommendCatalogDelete(env, payload, ctx) {
   const payloadText = JSON.stringify(outPayload);
   if (payloadText.length > MAX_CATALOG_JSON) return json({ error: "payload_too_large" }, 413);
 
-  const result = await env.DB.prepare(
-    `UPDATE recommended_apps_catalog
-        SET version = ?, updated = ?, payload = ?, updated_at = ?
-      WHERE id = 'current' AND version = ?`,
-  ).bind(nextVersion, updated, payloadText, updatedAt, catalog.version).run();
-  if (Number(result?.meta?.changes ?? 0) !== 1) {
+  const note = `deleted ${id}`.slice(0, 300);
+  const actor = String(ctx?.actor ?? "admin").slice(0, 80);
+  const results = await env.DB.batch([
+    env.DB.prepare(
+      `UPDATE recommended_apps_catalog
+          SET version = ?, updated = ?, payload = ?, updated_at = ?
+        WHERE id = 'current' AND version = ?`,
+    ).bind(nextVersion, updated, payloadText, updatedAt, catalog.version),
+    env.DB.prepare(
+      `INSERT INTO recommended_apps_catalog_versions (version, updated, payload, actor, note, created_at)
+       SELECT ?, ?, ?, ?, ?, ?
+        WHERE EXISTS (
+          SELECT 1 FROM recommended_apps_catalog
+           WHERE id = 'current' AND version = ? AND updated = ?
+        )`,
+    ).bind(nextVersion, updated, payloadText, actor, note, updated, nextVersion, updated),
+  ]);
+  if (Number(results[0]?.meta?.changes ?? 0) !== 1) {
     return json({ error: "version_conflict", version: catalog.version }, 409);
   }
 
@@ -589,10 +618,104 @@ async function recommendSuggestionReview(env, payload, ctx) {
   return json({ ok: true, id, status });
 }
 
+async function recommendCatalogHistory(env, payload) {
+  const paging = readPaging(payload, { defaultLimit: 20, maxLimit: 100 });
+  try {
+    const totalRow = await env.DB.prepare("SELECT count(*) AS total FROM recommended_apps_catalog_versions").first();
+    const result = await env.DB.prepare(
+      `SELECT id, version, updated, payload, actor, note, created_at
+         FROM recommended_apps_catalog_versions
+        ORDER BY id DESC LIMIT ? OFFSET ?`,
+    ).bind(paging.limit, paging.offset).all();
+    const items = (result.results ?? []).map((row) => {
+      const parsed = safeJsonParse(row.payload, null);
+      return {
+        id: row.id,
+        version: Number(row.version ?? 0),
+        updated: row.updated ?? "",
+        actor: row.actor ?? "",
+        note: row.note ?? "",
+        created_at: row.created_at ?? "",
+        apps_count: Array.isArray(parsed?.apps) ? parsed.apps.length : 0,
+      };
+    });
+    return json(paged(items, Number(totalRow?.total ?? 0), paging));
+  } catch {
+    return json({ error: "history_unavailable" }, 503);
+  }
+}
+
+async function recommendCatalogRollback(env, payload, ctx) {
+  const roleError = requireRole(ctx, ["content"]);
+  if (roleError) return roleError;
+  const p = payload ?? {};
+  const versionId = parseId(p.version_id ?? p.id);
+  if (!versionId) return json({ error: "invalid_version_id" }, 400);
+  const note = cleanSearch(p.note, 300);
+  const versionRow = await env.DB.prepare(
+    "SELECT id, version, updated, payload FROM recommended_apps_catalog_versions WHERE id = ?",
+  ).bind(versionId).first();
+  if (!versionRow) return json({ error: "not_found" }, 404);
+  const old = safeJsonParse(versionRow.payload, null);
+  if (!old || typeof old !== "object" || Array.isArray(old) || !Array.isArray(old.apps)) {
+    return json({ error: "invalid_version_payload" }, 400);
+  }
+  const currentRow = await env.DB.prepare(CATALOG_ROW_SQL).first();
+  const currentCatalog = currentRow ? readCatalog(currentRow) : null;
+  const existingVersion = currentCatalog ? currentCatalog.version : 0;
+  const nextVersion = existingVersion + 1;
+  const updated = canonicalUtc();
+  const updatedAt = Date.now();
+  const outPayload = { ...old, version: nextVersion, updated };
+  const payloadText = JSON.stringify(outPayload);
+  if (payloadText.length > MAX_CATALOG_JSON) return json({ error: "payload_too_large" }, 413);
+  const actor = String(ctx?.actor ?? "admin").slice(0, 80);
+  const versionInsert = env.DB.prepare(
+    `INSERT INTO recommended_apps_catalog_versions (version, updated, payload, actor, note, created_at)
+     SELECT ?, ?, ?, ?, ?, ?
+      WHERE EXISTS (
+        SELECT 1 FROM recommended_apps_catalog
+         WHERE id = 'current' AND version = ? AND updated = ?
+      )`,
+  ).bind(nextVersion, updated, payloadText, actor, note || `rollback from version_id=${versionId}`, updated, nextVersion, updated);
+  const results = currentCatalog
+    ? await env.DB.batch([
+      env.DB.prepare(
+        `UPDATE recommended_apps_catalog
+            SET version = ?, updated = ?, payload = ?, updated_at = ?
+          WHERE id = 'current' AND version = ?`,
+      ).bind(nextVersion, updated, payloadText, updatedAt, existingVersion),
+      versionInsert,
+    ])
+    : await env.DB.batch([
+      env.DB.prepare(
+        `INSERT INTO recommended_apps_catalog (id, version, updated, payload, updated_at)
+         VALUES ('current', ?, ?, ?, ?)
+         ON CONFLICT(id) DO NOTHING`,
+      ).bind(nextVersion, updated, payloadText, updatedAt),
+      versionInsert,
+    ]);
+  if (Number(results[0]?.meta?.changes ?? 0) !== 1) {
+    return json({ error: "version_conflict", version: existingVersion }, 409);
+  }
+  await auditEvent(env, ctx, {
+    action: "recommend-catalog-rollback",
+    domain: "recommend",
+    targetId: "current",
+    detail: `version=${nextVersion} rolled_back_from=${versionId}${note ? ` note=${note}` : ""}`,
+    reason: note,
+    before: { version: existingVersion, apps: currentCatalog ? currentCatalog.apps.length : 0 },
+    after: { version: nextVersion, apps: old.apps.length },
+  });
+  return json({ ok: true, version: nextVersion, rolled_back_from: versionId, count: old.apps.length });
+}
+
 export const actions = {
   "recommend-catalog": async (env, payload) => recommendCatalog(env, payload),
   "recommend-catalog-save": async (env, payload, ctx) => recommendCatalogSave(env, payload, ctx),
   "recommend-catalog-delete": async (env, payload, ctx) => recommendCatalogDelete(env, payload, ctx),
+  "recommend-catalog-history": async (env, payload) => recommendCatalogHistory(env, payload),
+  "recommend-catalog-rollback": async (env, payload, ctx) => recommendCatalogRollback(env, payload, ctx),
   "recommend-suggestions": async (env, payload) => recommendSuggestions(env, payload),
   "recommend-suggestion-detail": async (env, payload) => recommendSuggestionDetail(env, payload),
   "recommend-suggestion-review": async (env, payload, ctx) => recommendSuggestionReview(env, payload, ctx),
