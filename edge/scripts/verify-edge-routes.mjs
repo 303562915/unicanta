@@ -20,7 +20,9 @@ function walk(dir) {
 function routeOf(file) {
   // functions/api/v1/comments/like.js -> /api/v1/comments/like
   const relative = file.replace(/\\/g, "/").split("functions/")[1];
-  return "/" + relative.replace(/\.js$/, "").replace(/\/index$/, "");
+  // 动态段（如 admin/[action].js）要填一个真实存在的动作名再探测；直接打字面量 [action]
+  // 会被 admin-console 判为未知动作返回 404，误报成「路由没挂上」。
+  return "/" + relative.replace(/\.js$/, "").replace(/\/index$/, "").replace(/\[action\]/g, "check");
 }
 
 const files = walk("edge-pages/functions").filter((file) => file.endsWith(".js"));
