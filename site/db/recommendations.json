@@ -750,7 +750,7 @@
   "url": "https://github.com/Cyletix/CyIME"
  },
  {
-  "agrees": 18,
+  "agrees": 19,
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
@@ -765,7 +765,7 @@
   "url": "https://github.com/tiann/iDroid"
  },
  {
-  "agrees": 15,
+  "agrees": 16,
   "applied": false,
   "author": "压力嘛湿呆",
   "author_id": "27823",
@@ -780,7 +780,7 @@
   "url": "https://github.com/danmeyy/DesktopPet"
  },
  {
-  "agrees": 14,
+  "agrees": 15,
   "applied": false,
   "author": "#12149",
   "author_id": "12149",
@@ -810,7 +810,7 @@
   "url": "https://github.com/wxxsfxyzm/InstallerX-Revived"
  },
  {
-  "agrees": 12,
+  "agrees": 13,
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
@@ -870,6 +870,21 @@
   "url": "https://github.com/Zer0Qing/Muse"
  },
  {
+  "agrees": 10,
+  "applied": false,
+  "author": "基米氖",
+  "author_id": "17198",
+  "category": "tools",
+  "created_at": "2026-12-07T04:41:42.716247Z",
+  "disagrees": 0,
+  "icon": "https://303562915.github.io/unicanta/icons/komikku.png",
+  "id": 55,
+  "license": "",
+  "name": "komikku",
+  "summary": "免费开源的漫画app，里面可以下载漫画源插件，可以一键备份收藏的漫画和分组。",
+  "url": "https://github.com/komikku-app/komikku"
+ },
+ {
   "agrees": 9,
   "applied": false,
   "author": "Algernon",
@@ -901,21 +916,6 @@
  },
  {
   "agrees": 9,
-  "applied": false,
-  "author": "基米氖",
-  "author_id": "17198",
-  "category": "tools",
-  "created_at": "2026-12-07T04:41:42.716247Z",
-  "disagrees": 0,
-  "icon": "https://303562915.github.io/unicanta/icons/komikku.png",
-  "id": 55,
-  "license": "",
-  "name": "komikku",
-  "summary": "免费开源的漫画app，里面可以下载漫画源插件，可以一键备份收藏的漫画和分组。",
-  "url": "https://github.com/komikku-app/komikku"
- },
- {
-  "agrees": 8,
   "applied": false,
   "author": "elias",
   "author_id": "10003",
@@ -1035,6 +1035,21 @@
   "url": "https://github.com/jur10n/missav_client"
  },
  {
+  "agrees": 4,
+  "applied": false,
+  "author": "elias",
+  "author_id": "10003",
+  "category": "tools",
+  "created_at": "2026-12-23T05:48:33.558000Z",
+  "disagrees": 0,
+  "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/shumameme-memekit.png",
+  "id": 1798004913558053,
+  "license": "",
+  "name": "MemeKit",
+  "summary": "",
+  "url": "https://github.com/ShumaMeme/MemeKit"
+ },
+ {
   "agrees": 3,
   "applied": false,
   "author": "🌹🌹🌹",
@@ -1048,21 +1063,6 @@
   "name": "ZYComic",
   "summary": "禁漫天堂,漫蛙,哔咔picacg三平台聚合漫画软件",
   "url": "https://github.com/fuoins/ZYComic-Android"
- },
- {
-  "agrees": 3,
-  "applied": false,
-  "author": "elias",
-  "author_id": "10003",
-  "category": "tools",
-  "created_at": "2026-12-23T05:48:33.558000Z",
-  "disagrees": 0,
-  "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/shumameme-memekit.png",
-  "id": 1798004913558053,
-  "license": "",
-  "name": "MemeKit",
-  "summary": "",
-  "url": "https://github.com/ShumaMeme/MemeKit"
  },
  {
   "agrees": 2,
@@ -1132,7 +1132,7 @@
   "category": "files",
   "created_at": "2026-12-25T13:44:09.595000Z",
   "disagrees": 0,
-  "icon": "",
+  "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/starshine56-starassistant.png",
   "id": 1798206249595329,
   "license": "",
   "name": "星辰助手",

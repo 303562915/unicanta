@@ -418,6 +418,28 @@
   "token_count": 0
  },
  {
+  "amount_exact": 5.0,
+  "amount_yuan": 5,
+  "anonymous": false,
+  "created_at": "2026-12-25T14:30:09.188191Z",
+  "id": 1798209009141062,
+  "kind": "money",
+  "name": "Nier",
+  "owner": "28338",
+  "token_count": 0
+ },
+ {
+  "amount_exact": 0.0,
+  "amount_yuan": 0,
+  "anonymous": false,
+  "created_at": "2026-12-25T15:25:07.670833Z",
+  "id": 1798212307664001,
+  "kind": "ai",
+  "name": "linux",
+  "owner": "24703",
+  "token_count": 100000000
+ },
+ {
   "amount_exact": 0.0,
   "amount_yuan": 0,
   "anonymous": false,

@@ -646,6 +646,23 @@
   "updated_at": "2026-12-24T14:58:43.487133Z"
  },
  {
+  "agrees": 1,
+  "applied": true,
+  "applied_at": "2026-12-25T12:31:49.149026Z",
+  "author": "D10EE-6E870",
+  "author_id": "d10ee6e87081d4b2478b217e4f6b566a",
+  "created_at": "2026-12-25T12:31:49.149026Z",
+  "disagrees": 0,
+  "id": 137,
+  "name": "OPPO 商城",
+  "notes": "系统自带的软件 我卸载后没什么影响",
+  "pkg": "com.oppo.store",
+  "published": false,
+  "published_at": null,
+  "removal": "Recommended",
+  "updated_at": "2026-12-25T12:31:49.149026Z"
+ },
+ {
   "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-16T08:39:58.889000Z",
@@ -2958,7 +2975,7 @@
   "updated_at": "2026-12-25T03:13:07.271979Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-25T10:28:27.713000Z",
   "author": "摩托罗拉moto X30Pro MYUI 7.0",
@@ -2975,7 +2992,7 @@
   "updated_at": "2026-12-25T10:47:34.551319Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-25T10:54:36.676000Z",
   "author": "#19229",
@@ -2986,13 +3003,13 @@
   "name": "AISeal",
   "notes": "这是什么软件",
   "pkg": "com.oplus.aiseal",
-  "published": false,
-  "published_at": null,
+  "published": true,
+  "published_at": "2026-12-25T17:51:22.320799Z",
   "removal": "Recommended",
   "updated_at": "2026-12-25T10:54:36.676000Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-25T14:37:07.704000Z",
   "author": "#18155",
@@ -3003,13 +3020,13 @@
   "name": "NfcEngineerTest",
   "notes": "com.oplus.nfcengineertest",
   "pkg": "com.oplus.nfcengineertest",
-  "published": false,
-  "published_at": null,
+  "published": true,
+  "published_at": "2026-12-25T17:51:22.320799Z",
   "removal": "Recommended",
   "updated_at": "2026-12-25T14:37:07.704000Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-25T14:40:19.535000Z",
   "author": "#18155",
@@ -3020,13 +3037,13 @@
   "name": "基础应用服务",
   "notes": "com.oplus.rom",
   "pkg": "com.oplus.rom",
-  "published": false,
-  "published_at": null,
+  "published": true,
+  "published_at": "2026-12-25T17:51:22.320799Z",
   "removal": "Recommended",
   "updated_at": "2026-12-25T14:40:19.535000Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-25T14:44:41.012000Z",
   "author": "#18155",
@@ -3037,13 +3054,13 @@
   "name": "通透",
   "notes": "com.android.systemui.overlay.fingerprint.anim.tt",
   "pkg": "com.android.systemui.overlay.fingerprint.anim.tt",
-  "published": false,
-  "published_at": null,
+  "published": true,
+  "published_at": "2026-12-25T17:51:22.320799Z",
   "removal": "Recommended",
   "updated_at": "2026-12-25T14:44:41.012000Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-25T14:50:36.821000Z",
   "author": "#18155",
@@ -3054,13 +3071,13 @@
   "name": "runtime",
   "notes": "com.oplus.sandbox.runtime",
   "pkg": "com.oplus.sandbox.runtime",
-  "published": false,
-  "published_at": null,
+  "published": true,
+  "published_at": "2026-12-25T17:51:22.320799Z",
   "removal": "Recommended",
   "updated_at": "2026-12-25T14:50:36.821000Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-25T15:32:18.076000Z",
   "author": "小米15 HyperOS 4.0.5.0",
@@ -3071,8 +3088,8 @@
   "name": "com.miui.settings.rro.common.overlay",
   "notes": "com.miui.settings.rro.common.overlay\n \n类型：MIUI 设置通用 RRO 资源叠加包，一般无业务代码，面向「设置」提供公共资源/配置适配\n​\n作用：给系统设置提供通用的图标、文案、默认配置值等资源； common  代表跨机型公共部分，不是某个运营商专属；不是设置主程序  com.android.settings ，也不是底层服务\n\n卸载后果：可能出现设置页面文字/图标异常、部分默认配置回退；基础通话、短信、Wi‑Fi 一般不受影响。",
   "pkg": "com.miui.settings.rro.common.overlay",
-  "published": false,
-  "published_at": null,
+  "published": true,
+  "published_at": "2026-12-25T17:51:22.320799Z",
   "removal": "Advanced",
   "updated_at": "2026-12-25T15:32:18.076000Z"
  },

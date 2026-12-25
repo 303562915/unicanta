@@ -162,6 +162,12 @@
   "votes": 1
  },
  {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.android.incallui",
+  "votes": 2
+ },
+ {
   "choice": "Recommended",
   "dimension": "level",
   "pkg": "com.android.inputsettings.overlay.miui",
@@ -1224,6 +1230,12 @@
   "votes": 1
  },
  {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.meizu.telephonyengineermode",
+  "votes": 2
+ },
+ {
   "choice": "unknown",
   "dimension": "impact",
   "pkg": "com.miui.analytics",
@@ -1653,19 +1665,19 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.newcall.overlay.miui",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Advanced",
   "dimension": "level",
   "pkg": "com.newcall.overlay.miui",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.newcall.overlay.miui",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Advanced",
@@ -2103,19 +2115,19 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.vivo.SmartKey",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Advanced",
   "dimension": "level",
   "pkg": "com.vivo.SmartKey",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.vivo.SmartKey",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Advanced",
@@ -2331,6 +2343,18 @@
   "choice": "Unsafe",
   "dimension": "level",
   "pkg": "com.xiaomi.gamecenter.sdk.service",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.xiaomi.gnss.polaris",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.xiaomi.gnss.polaris",
   "votes": 1
  },
  {
