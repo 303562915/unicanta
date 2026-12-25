@@ -1,5 +1,6 @@
 package io.github.samolego.canta.core
 
+import io.github.samolego.canta.BuildInfo
 import io.github.samolego.canta.data.AppBlobStorage
 import io.github.samolego.canta.data.CantaSettings
 import io.github.samolego.canta.data.app.AppListSnapshotStore
@@ -231,7 +232,11 @@ fun cantaAppDependencies(
     platformName: String,
     handler: (CantaSettings) -> CantaHandler,
 ): CantaAppDependencies {
-    val settings = CantaSettings(storage(StoredData.SETTINGS), platform.savedUpdateChannel())
+    val savedUpdateChannel = platform.savedUpdateChannel().ifBlank {
+        // 没有外置副本时，按当前安装包兜底：开发版绝不能因为本地数据被清空就自动跳到稳定通道。
+        if (BuildInfo.DEVELOPMENT_BUILD_NUMBER > 0) "dev" else ""
+    }
+    val settings = CantaSettings(storage(StoredData.SETTINGS), savedUpdateChannel)
     val client = HttpClient()
     val cantaHandler = handler(settings)
     // 消息页的会话列表落盘：冷启动那一屏要能先画出来，而不是转几秒等网络。

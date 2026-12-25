@@ -6,7 +6,9 @@ import io.github.samolego.canta.testing.MemoryStorage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -55,5 +57,31 @@ class SettingsViewModelTest {
         val viewModel = SettingsViewModel(settings)
         settings.setAutoUpdateBloatList(false)
         assertEquals(false, viewModel.autoUpdateBloatList.value)
+    }
+
+    @Test
+    fun externalChannelRestoresAfterPrivateDataIsGone() = runTest {
+        val settings = CantaSettings(MemoryStorage(), externalUpdateChannel = "dev")
+
+        assertEquals("dev", settings.updateChannelFlow.first())
+        assertEquals(false, settings.autoInstallUpdatesFlow.first())
+    }
+
+    @Test
+    fun savingUpdateChannelWritesExternalCopyBeforeCoroutineRuns() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        var external = ""
+        val settings = CantaSettings(MemoryStorage())
+        val viewModel = SettingsViewModel(
+            settings,
+            writeSavedUpdateChannel = { external = it },
+        )
+
+        viewModel.saveUpdateChannel("dev")
+
+        assertEquals("dev", external)
+        advanceUntilIdle()
+        assertEquals("dev", settings.updateChannelFlow.first())
     }
 }

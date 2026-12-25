@@ -71,7 +71,6 @@ import io.github.samolego.canta.data.community.SponsorStore
 import io.github.samolego.canta.data.community.SponsorWall
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.about_check_update
-import io.github.samolego.canta.generated.resources.about_check_update_action
 import io.github.samolego.canta.generated.resources.about_check_update_hint
 import io.github.samolego.canta.generated.resources.about_auto_install
 import io.github.samolego.canta.generated.resources.about_auto_install_retry
@@ -353,18 +352,30 @@ internal fun AboutScreen(
         ) {
             AppHero(onOpenTelemetryGuide = onOpenTelemetryGuide)
 
-            UpdateCard(
-                state = updateState,
-                channel = updateChannel,
-                onChannelSelected = { settingsViewModel.saveUpdateChannel(it) },
-                // Only while the row has nothing of its own to say: a found release, a download or
-                // an install all speak for themselves, and a dot over them would be a second voice.
-                fresh = updateAvailable && updateState == UpdateState.Idle,
-                onCheck = { updateCenter.check(auto = autoInstallUpdates) },
-                onOpenRelease = {
-                    (updateState as? UpdateState.Available)?.let { updateCenter.startDownload(it.release) }
-                },
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = AppCardInset),
+                horizontalArrangement = Arrangement.spacedBy(AppCardRowGap),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                UpdateCard(
+                    modifier = Modifier.weight(1f),
+                    state = updateState,
+                    // Only while the row has nothing of its own to say: a found release, a download or
+                    // an install all speak for themselves, and a dot over them would be a second voice.
+                    fresh = updateAvailable && updateState == UpdateState.Idle,
+                    onCheck = { updateCenter.check(auto = autoInstallUpdates) },
+                    onOpenRelease = {
+                        (updateState as? UpdateState.Available)?.let { updateCenter.startDownload(it.release) }
+                    },
+                )
+                UpdateChannelCard(
+                    modifier = Modifier.weight(1f),
+                    channel = updateChannel,
+                    onChannelSelected = { settingsViewModel.saveUpdateChannel(it) },
+                )
+            }
             // The two ways out of an update that is not arriving. A download in flight can be
             // stopped, and anything that failed can be fetched from the download page in a browser
             // — the same page the check reads, which needs nothing from this app.
@@ -646,8 +657,6 @@ private fun DownloadRouteRow(label: String, url: String, onClick: () -> Unit) {
 @Composable
 private fun UpdateCard(
     state: UpdateState,
-    channel: String?,
-    onChannelSelected: (String) -> Unit,
     onCheck: () -> Unit,
     onOpenRelease: () -> Unit,
     modifier: Modifier = Modifier,
@@ -712,7 +721,7 @@ private fun UpdateCard(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = AppCardInset, vertical = AppCardRowInset)
+            .padding(vertical = AppCardRowInset)
             .clip(RoundedCornerShape(AppCardCorner))
             .background(FlSurfaceLevel.Card.colorOf(scheme))
             // A failure is the one state where a second tap is the obvious next move, so the row
@@ -758,20 +767,9 @@ private fun UpdateCard(
                 FlProgressBar(progress = barProgress)
             }
         }
-        Spacer(Modifier.width(12.dp))
-        UpdateChannelValue(
-            channel = channel,
-            onChannelSelected = onChannelSelected,
-        )
-        Spacer(Modifier.width(12.dp))
         if (openRelease) {
+            Spacer(Modifier.width(8.dp))
             SettingsChevron()
-        } else {
-            Text(
-                text = stringResource(Res.string.about_check_update_action),
-                style = FlText.caption1,
-                color = scheme.primary,
-            )
         }
     }
 }
@@ -793,32 +791,6 @@ private fun UpdateFailure.reason(): String = stringResource(
 
 
 @Composable
-private fun UpdateChannelValue(
-    channel: String?,
-    onChannelSelected: (String) -> Unit,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    Box {
-        Text(
-            text = stringResource(if (channel == "dev") Res.string.update_channel_dev else Res.string.update_channel_stable),
-            style = FlText.caption1,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.clickable { expanded = true },
-        )
-        GlassDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(Res.string.update_channel_stable)) },
-                onClick = { expanded = false; onChannelSelected("stable") },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(Res.string.update_channel_dev)) },
-                onClick = { expanded = false; onChannelSelected("dev") },
-            )
-        }
-    }
-}
-
-@Composable
 private fun UpdateChannelCard(
     channel: String?,
     onChannelSelected: (String) -> Unit,
@@ -826,44 +798,44 @@ private fun UpdateChannelCard(
 ) {
     val scheme = MaterialTheme.colorScheme
     var expanded by remember { mutableStateOf(false) }
-    Row(
+    Box(
         modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = AppCardInset, vertical = AppCardRowInset)
+            .padding(vertical = AppCardRowInset)
             .clip(RoundedCornerShape(AppCardCorner))
             .background(FlSurfaceLevel.Card.colorOf(scheme))
             .clickable(enabled = channel != null) { expanded = true }
             .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = stringResource(Res.string.update_channel),
-            style = FlText.subheadline,
-            color = scheme.onSurface,
-            modifier = Modifier.weight(1f),
-        )
-        Box {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(Res.string.update_channel),
+                style = FlText.subheadline,
+                color = scheme.onSurface,
+                modifier = Modifier.weight(1f),
+            )
             Text(
                 text = stringResource(if (channel == "dev") Res.string.update_channel_dev else Res.string.update_channel_stable),
                 style = FlText.subheadline,
-                color = scheme.onSurfaceVariant,
+                color = scheme.primary,
             )
-            GlassDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(Res.string.update_channel_stable)) },
-                    onClick = {
-                        expanded = false
-                        onChannelSelected("stable")
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(Res.string.update_channel_dev)) },
-                    onClick = {
-                        expanded = false
-                        onChannelSelected("dev")
-                    },
-                )
-            }
+            Spacer(Modifier.width(2.dp))
+            SettingsChevron()
+        }
+        GlassDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(Res.string.update_channel_stable)) },
+                onClick = {
+                    expanded = false
+                    onChannelSelected("stable")
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(Res.string.update_channel_dev)) },
+                onClick = {
+                    expanded = false
+                    onChannelSelected("dev")
+                },
+            )
         }
     }
 }

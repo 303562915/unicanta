@@ -1712,18 +1712,15 @@ class AndroidCantaPlatform(
             val resolver = context.contentResolver
             val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
             val folder = "${Environment.DIRECTORY_DOWNLOADS}/Canta/"
-            val uri = resolver.query(
-                collection,
-                arrayOf(MediaStore.MediaColumns._ID),
-                "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND ${MediaStore.MediaColumns.RELATIVE_PATH} = ?" +
-                    " AND ${MediaStore.MediaColumns.OWNER_PACKAGE_NAME} = ?",
-                arrayOf(UPDATE_CHANNEL_FILE, folder, context.packageName),
-                null,
-            )?.use { cursor ->
-                if (cursor.moveToFirst()) ContentUris.withAppendedId(collection, cursor.getLong(0)) else null
-            } ?: return ""
-            val value = resolver.openInputStream(uri)?.use { it.readBytes().decodeToString().trim() }.orEmpty()
-            if (value == "dev" || value == "stable") value else ""
+            updateChannelUris(resolver, collection, folder)
+                .asSequence()
+                .mapNotNull { uri ->
+                    runCatching {
+                        resolver.openInputStream(uri)?.use { it.readBytes().decodeToString().trim() }
+                    }.getOrNull()
+                }
+                .firstOrNull { it == "dev" || it == "stable" }
+                .orEmpty()
         }.getOrDefault("")
     }
 
@@ -1734,25 +1731,48 @@ class AndroidCantaPlatform(
             val resolver = context.contentResolver
             val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
             val folder = "${Environment.DIRECTORY_DOWNLOADS}/Canta/"
-            val existing = resolver.query(
-                collection,
-                arrayOf(MediaStore.MediaColumns._ID),
-                "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND ${MediaStore.MediaColumns.RELATIVE_PATH} = ?" +
-                    " AND ${MediaStore.MediaColumns.OWNER_PACKAGE_NAME} = ?",
-                arrayOf(UPDATE_CHANNEL_FILE, folder, context.packageName),
-                null,
-            )?.use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else null }
-            val uri = if (existing != null) {
-                ContentUris.withAppendedId(collection, existing)
-            } else {
-                val values = ContentValues().apply {
-                    put(MediaStore.MediaColumns.DISPLAY_NAME, UPDATE_CHANNEL_FILE)
-                    put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")
-                    put(MediaStore.MediaColumns.RELATIVE_PATH, folder)
-                }
-                resolver.insert(collection, values) ?: return
+            val existing = updateChannelUris(resolver, collection, folder).firstOrNull()
+            val wroteExisting = existing != null && runCatching {
+                resolver.openOutputStream(existing, "wt")?.use { output ->
+                    output.write(value.toByteArray())
+                    true
+                } ?: false
+            }.getOrDefault(false)
+            if (wroteExisting) return
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, UPDATE_CHANNEL_FILE)
+                put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")
+                put(MediaStore.MediaColumns.RELATIVE_PATH, folder)
             }
+            val uri = resolver.insert(collection, values) ?: return
             resolver.openOutputStream(uri, "wt")?.use { it.write(value.toByteArray()) }
+        }
+    }
+
+    /**
+     * 公共下载目录里所有同名通道副本，新的在前。
+     *
+     * 不强制按 OWNER_PACKAGE_NAME 过滤：部分 ROM 对旧版本创建、升级或清除数据后的行不回填
+     * owner，严格按 owner 查会一个字都读不到；读文件时再逐个尝试，别的应用的文件自然打不开。
+     */
+    private fun updateChannelUris(
+        resolver: ContentResolver,
+        collection: Uri,
+        folder: String,
+    ): List<Uri> = buildList {
+        resolver.query(
+            collection,
+            arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.RELATIVE_PATH),
+            "${MediaStore.MediaColumns.DISPLAY_NAME} = ?",
+            arrayOf(UPDATE_CHANNEL_FILE),
+            "${MediaStore.MediaColumns.DATE_MODIFIED} DESC",
+        )?.use { cursor ->
+            while (cursor.moveToNext()) {
+                val path = cursor.getString(1)?.trimEnd('/') ?: continue
+                if (path == folder.trimEnd('/')) {
+                    add(ContentUris.withAppendedId(collection, cursor.getLong(0)))
+                }
+            }
         }
     }
 

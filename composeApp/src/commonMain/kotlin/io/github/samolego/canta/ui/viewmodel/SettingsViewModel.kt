@@ -589,11 +589,12 @@ class SettingsViewModel(
     fun clearInstallFailureCount(version: String) = save {
         if (version.isNotBlank()) this.clearInstallFailureCount(version)
     }
-    fun saveUpdateChannel(channel: String) = save {
+    fun saveUpdateChannel(channel: String) {
         val normalized = if (channel == "dev") "dev" else "stable"
-        setUpdateChannel(normalized)
-        // 写到私有数据之外：清应用数据后还认得出之前选的是哪条通道。
+        // 这份副本就是为「清除数据后仍保留选择」准备的，先同步写下去；不能把它放在
+        // viewModelScope 的异步任务里，否则用户紧接着点「清除数据」时，进程可能在写入前就被系统杀掉。
         runCatching { writeSavedUpdateChannel(normalized) }
+        save { setUpdateChannel(normalized) }
     }
     fun saveThemeAccent(argb: Int) = save { setThemeAccent(argb) }
     fun saveThemeMode(mode: Int) = save { setThemeMode(mode) }
