@@ -149,10 +149,10 @@
       "name": "unicanta",
       "package": "io.github.a303562915.unicanta",
       "repo": "303562915/unicanta",
-      "sha256": "092dd83fab2284f3de5f528f197eb02eac7fe10f8c1b26dcb7f2eaa40ede77f8",
-      "size": 24303131,
-      "source": "https://github.com/303562915/unicanta/releases/download/v4.3.60/androidApp-release.apk",
-      "tag": "v4.3.60",
+      "sha256": "f6ae7b162e33df76d440b735acb08cc72ec1ef640e31f53e87f5cc98f5b3ad06",
+      "size": 24267763,
+      "source": "https://github.com/303562915/unicanta/releases/download/v4.3.62/androidApp-release.apk",
+      "tag": "v4.3.62",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/303562915__unicanta/latest.apk"
     },
     {
@@ -387,6 +387,17 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/SukiSU-Nova__SukiSU-Nova/latest.apk"
     },
     {
+      "asset": "breezy-weather-arm64-v8a-v6.2.3_standard.apk",
+      "name": "breezy-weather",
+      "package": "org.breezyweather",
+      "repo": "breezy-weather/breezy-weather",
+      "sha256": "3487aa8388eb344e3c95df59cf10729357c4bf6d8a4be8b98b7219df1a3994fb",
+      "size": 15850727,
+      "source": "https://github.com/breezy-weather/breezy-weather/releases/download/v6.2.3/breezy-weather-arm64-v8a-v6.2.3_standard.apk",
+      "tag": "v6.2.3",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/breezy-weather__breezy-weather/latest.apk"
+    },
+    {
       "asset": "PiliPlus_android_2.2.1-217fb54f5+5655_arm64-v8a.apk",
       "name": "PiliPlus",
       "package": "com.example.piliplus",
@@ -516,5 +527,5 @@
       "repo": "PeterCxy/Shelter"
     }
   ],
-  "updated_at": "2026-12-24T22:56:59Z"
+  "updated_at": "2026-12-25T06:03:19Z"
 }
