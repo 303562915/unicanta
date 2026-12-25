@@ -418,6 +418,12 @@ interface CantaPlatform {
          * 后缀，换源时就不会拿上一个源留下的半截文件续传。空串 = 沿用 `fileName.part`。
          */
         partSuffix: String = "",
+        /**
+         * Identity of the release this download belongs to. Android uses it to decide whether
+         * an already-downloaded update APK may be reused under its single stable file name.
+         * Empty means the implementation may fall back to [url].
+         */
+        cacheKey: String = "",
     ): UpdateDownload = UpdateDownload.Failed(UpdateDownloadFailure.UNSUPPORTED)
 
     /**

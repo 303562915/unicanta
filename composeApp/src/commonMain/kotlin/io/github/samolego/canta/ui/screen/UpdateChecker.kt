@@ -648,15 +648,14 @@ internal suspend fun downloadRelease(
     val candidates = routes.filter { it.url.isNotBlank() }.distinctBy { it.url }
         .ifEmpty { listOf(DownloadRoute(apkUrl(tag, buildNumber), DownloadSource.GITHUB)) }
     var result: UpdateDownload = UpdateDownload.Failed(UpdateDownloadFailure.UNKNOWN)
+    val releaseKey = "canta-update:$tag:$buildNumber"
+    val safeTag = tag.filter { it.isLetterOrDigit() || it == '.' || it == '-' || it == '_' }
     for ((index, route) in candidates.withIndex()) {
         val url = route.url
-        // 一个源一个 partial 名：跨源续传会把别的源那段字节（图床 404 的 HTML、另一份 revision）
-        // 接到已有字节后面，拼出来的既不是 APK，也不是能续传的前缀。
-        val name = if (index == 0) {
-            "canta-$tag-$buildNumber.apk"
-        } else {
-            "canta-$tag-$buildNumber-s$index.apk"
-        }
+        // Stable and development builds share one cache file. The platform keeps a separate
+        // partial per release and source, so switching mirrors never concatenates two responses.
+        val name = "canta-update.apk"
+        val partSuffix = "s$index-$safeTag-$buildNumber"
         onSource(route.source)
         LogUtils.i(LogUtils.UPDATE_TAG, "下载源 ${index + 1}/${candidates.size}（${route.source}）：$url")
         // 日志页的「路线」筛选看这一行：`更新包 · 国内图床` / `更新包 · GitHub`。
@@ -689,7 +688,7 @@ internal suspend fun downloadRelease(
                     bytesPerSecond = bytesPerSecond,
                 ),
             )
-        })
+        }, partSuffix = partSuffix, cacheKey = releaseKey)
         if (result is UpdateDownload.Done) return result
         val failure = (result as? UpdateDownload.Failed)?.failure
         // 磁盘满、没有下载器：换源也一样。

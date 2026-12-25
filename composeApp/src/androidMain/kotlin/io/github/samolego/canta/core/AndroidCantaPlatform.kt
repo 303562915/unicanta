@@ -152,6 +152,12 @@ class AndroidCantaPlatform(
         /** Suffix of the file that records the SHA-256 of a downloaded APK, next to the APK. */
         private const val HASH_SUFFIX = ".sha256"
 
+        /** One on-disk slot for the self-update APK, regardless of release channel or mirror. */
+        private const val UPDATE_APK_FILE = "canta-update.apk"
+
+        /** Sidecar recording which update URL a reused APK was fetched from. */
+        private const val UPDATE_URL_SUFFIX = ".url"
+
         /**
          * How long a root install may take. Generous on purpose: `pm install` of a 30 MB APK on a
          * busy phone can take a while, and cutting it short would kill the shared shell — the next
@@ -1981,19 +1987,40 @@ class AndroidCantaPlatform(
         val resolver = context.contentResolver
         val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         val folder = "${Environment.DIRECTORY_DOWNLOADS}/Canta/"
+        val canonicalFolder = folder.trimEnd('/')
 
-        // Reuse this app's own entry when it is already there, so the file is replaced instead of
-        // piling up as "canta-operations (1).csv", "(2)" and so on.
-        val existing = resolver.query(
+        // Some ROMs store RELATIVE_PATH without the trailing slash, and older exports may have
+        // left several rows with the same display name. Match both spellings, prefer this app's
+        // row, and remove the app's duplicate rows after the write succeeds.
+        val rows = mutableListOf<Pair<Long, String?>>()
+        resolver.query(
             collection,
-            arrayOf(MediaStore.MediaColumns._ID),
-            "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND ${MediaStore.MediaColumns.RELATIVE_PATH} = ?",
-            arrayOf(fileName, folder),
+            arrayOf(
+                MediaStore.MediaColumns._ID,
+                MediaStore.MediaColumns.RELATIVE_PATH,
+                MediaStore.MediaColumns.OWNER_PACKAGE_NAME,
+            ),
+            "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND (" +
+                "${MediaStore.MediaColumns.RELATIVE_PATH} = ? OR " +
+                "${MediaStore.MediaColumns.RELATIVE_PATH} = ?)",
+            arrayOf(fileName, folder, canonicalFolder),
             null,
-        )?.use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else null }
+        )?.use { cursor ->
+            val idColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
+            val pathColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.RELATIVE_PATH)
+            val ownerColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.OWNER_PACKAGE_NAME)
+            while (cursor.moveToNext()) {
+                val path = cursor.getString(pathColumn)?.trimEnd('/')
+                if (path == canonicalFolder) {
+                    rows += cursor.getLong(idColumn) to cursor.getString(ownerColumn)
+                }
+            }
+        }
 
-        val uri = if (existing != null) {
-            ContentUris.withAppendedId(collection, existing)
+        val chosen = rows.firstOrNull { it.second == context.packageName }
+            ?: rows.firstOrNull { it.second.isNullOrBlank() }
+        val uri = if (chosen != null) {
+            ContentUris.withAppendedId(collection, chosen.first)
         } else {
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
@@ -2005,6 +2032,15 @@ class AndroidCantaPlatform(
 
         // "wt" truncates: the file always holds the whole log, never the tail of an older one.
         resolver.openOutputStream(uri, "wt")?.use { it.write(content.toByteArray()) } ?: return null
+
+        // Clean up only rows owned by this package. Files owned by another app are left alone.
+        rows.forEach { (id, owner) ->
+            if (id != chosen?.first && owner == context.packageName) {
+                runCatching {
+                    resolver.delete(ContentUris.withAppendedId(collection, id), null, null)
+                }
+            }
+        }
         return uri
     }
 
@@ -2030,8 +2066,9 @@ class AndroidCantaPlatform(
         fileName: String,
         onProgress: (received: Long, total: Long) -> Unit,
         partSuffix: String,
+        cacheKey: String,
     ): UpdateDownload = updateDownload.withLock {
-        downloadUpdateLocked(url, fileName, onProgress, partSuffix)
+        downloadUpdateLocked(url, fileName, onProgress, partSuffix, cacheKey)
     }
 
     /**
@@ -2257,6 +2294,7 @@ class AndroidCantaPlatform(
         fileName: String,
         onProgress: (received: Long, total: Long) -> Unit,
         partSuffix: String = "",
+        cacheKey: String = "",
     ): UpdateDownload = withContext(Dispatchers.IO) {
         val directory = context.getExternalFilesDir("updates") ?: context.filesDir
         if (!directory.exists() && !directory.mkdirs() && !directory.isDirectory) {
@@ -2278,10 +2316,13 @@ class AndroidCantaPlatform(
             }
         }
         // The first caller may already have fetched this release while the second one waited for
-        // the lock: the bytes are on disk, so there is nothing to download.
+        // the lock: the bytes are on disk, so there is nothing to download. A stable and a
+        // development build share one file name, so the cache key must match as well.
+        val cacheIdentity = if (fileName == UPDATE_APK_FILE) cacheKey.ifBlank { url } else null
         val existing = File(directory, fileName)
         if (existing.isFile) {
-            if (isCompleteApk(existing) && verifyOrRecordHash(existing)) {
+            if (isCompleteApk(existing) && verifyOrRecordHash(existing) &&
+                (cacheIdentity == null || updateIdentityMatches(existing, cacheIdentity))) {
                 deleteStaleUpdateApks(directory, existing)
                 val length = existing.length()
                 onProgress(length, length)
@@ -2291,6 +2332,7 @@ class AndroidCantaPlatform(
             // and be installed by mistake; the partial below is the one that gets resumed.
             existing.delete()
             sidecarOf(existing).delete()
+            updateUrlMarker(existing).delete()
         }
         // One release, one partial file: a download that gave up is picked up by the next attempt —
         // in this process or after a restart — instead of starting the APK over from byte zero.
@@ -2300,10 +2342,15 @@ class AndroidCantaPlatform(
         // A process killed between the last byte and the rename leaves a whole APK under the
         // partial's name; that is a finished download, not something to fetch again.
         if (partial.isFile && isCompleteApk(partial)) {
-            val landed = settle(partial, uniqueUpdateFile(directory, fileName))
+            val target = File(directory, fileName)
+            target.delete()
+            sidecarOf(target).delete()
+            updateUrlMarker(target).delete()
+            val landed = settle(partial, target)
             deleteStaleUpdateApks(directory, landed)
             deleteSegmentFiles(directory)
             recordHash(landed)
+            cacheIdentity?.let { markUpdateIdentity(landed, it) }
             val length = landed.length()
             onProgress(length, length)
             LogUtils.i(LogUtils.UPDATE_TAG, "续传完成：${landed.absolutePath}")
@@ -2332,7 +2379,11 @@ class AndroidCantaPlatform(
                         previousLength = length
                         failure = UpdateDownloadFailure.NETWORK
                     } else if (written > 0L) {
-                        val landed = settle(partial, uniqueUpdateFile(directory, fileName))
+                        val target = File(directory, fileName)
+                        target.delete()
+                        sidecarOf(target).delete()
+                        updateUrlMarker(target).delete()
+                        val landed = settle(partial, target)
                         // Partials of older releases are not this download's leftovers to keep: a
                         // failed 4.1 download is dead weight once 4.2 is on disk.
                         directory.listFiles { file -> file.name.endsWith(".part") && file != landed }
@@ -2343,6 +2394,7 @@ class AndroidCantaPlatform(
                         // ~30 MB corpse behind and the folder grows one file per version.
                         deleteStaleUpdateApks(directory, landed)
                         recordHash(landed)
+                        cacheIdentity?.let { markUpdateIdentity(landed, it) }
                         onProgress(written, written)
                         LogUtils.i(LogUtils.UPDATE_TAG, "下载完成：$written 字节 → ${landed.absolutePath}")
                         return@withContext UpdateDownload.Done(landed.absolutePath, written)
@@ -2525,15 +2577,28 @@ class AndroidCantaPlatform(
      */
     private fun deleteStaleUpdateApks(directory: File, keep: File) {
         val keepHash = sidecarOf(keep).name
+        val keepUrl = updateUrlMarker(keep).name
         directory.listFiles { file ->
-            file.isFile && file != keep && file.name != keepHash &&
-                (file.name.endsWith(".apk") || file.name.endsWith(HASH_SUFFIX))
+            file.isFile && file != keep && file.name != keepHash && file.name != keepUrl &&
+                (file.name.endsWith(".apk") ||
+                    file.name.endsWith(HASH_SUFFIX) ||
+                    file.name.endsWith(UPDATE_URL_SUFFIX))
         }?.forEach { file ->
             if (file.delete()) {
                 LogUtils.i(LogUtils.UPDATE_TAG, "清掉旧的更新包 ${file.name}")
             }
         }
     }
+
+    /** Sidecar recording which release an update APK belongs to. */
+    private fun updateUrlMarker(file: File): File = File(file.parentFile, file.name + UPDATE_URL_SUFFIX)
+
+    private fun markUpdateIdentity(file: File, identity: String) {
+        runCatching { updateUrlMarker(file).writeText(identity) }
+    }
+
+    private fun updateIdentityMatches(file: File, identity: String): Boolean =
+        runCatching { updateUrlMarker(file).readText().trim() == identity }.getOrDefault(false)
 
     /** 删掉分段下载留下的 `.seg*` 临时文件（下载完成或收尾时调用）。 */
     private fun deleteSegmentFiles(directory: File) {
