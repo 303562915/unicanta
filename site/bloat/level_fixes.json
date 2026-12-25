@@ -1,6 +1,6 @@
 {
   "about": "Removal-level corrections for the package list, published here so a fix reaches every phone within a week without a release. Same shape as the bundled files/bloat_overrides.json: packages -> {removal, notes{lang}, source, issue}. source=maintainer means we wrote it after confirming on real hardware; source=community means it came in through the level-correction issue form and bloat-corrections.yml checked it. The app lays this file over the bundled table, so an entry here wins.",
-  "version": 49,
+  "version": 50,
   "updated": "2026-12-25",
   "packages": {
     "com.qualcomm.location": {
@@ -2050,6 +2050,66 @@
       "notes": {
         "zh": "开机向导：com.motorola.cn.setupwizard\n \n类型：摩托罗拉国行版设置向导（Setup Wizard / OOBE），带业务逻辑，不是 overlay 资源包\n​\n作用：新机首次开机或恢复出厂后，引导完成语言、网络、账号、隐私确认、基础配置等流程；也可能负责“完成设备设置”相关提示。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
         "en": "开机向导：com.motorola.cn.setupwizard\n \n类型：摩托罗拉国行版设置向导（Setup Wizard / OOBE），带业务逻辑，不是 overlay 资源包\n​\n作用：新机首次开机或恢复出厂后，引导完成语言、网络、账号、隐私确认、基础配置等流程；也可能负责“完成设备设置”相关提示。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.oplus.aiseal": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "AISeal",
+      "notes": {
+        "zh": "AISeal：这是什么软件（一加 Ace 5 · ColorOS 17.0.0 · Android 17；社区上报 by #19229）",
+        "en": "AISeal：这是什么软件（一加 Ace 5 · ColorOS 17.0.0 · Android 17；社区上报 by #19229）"
+      }
+    },
+    "com.oplus.nfcengineertest": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "NfcEngineerTest",
+      "notes": {
+        "zh": "NfcEngineerTest：com.oplus.nfcengineertest（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）",
+        "en": "NfcEngineerTest：com.oplus.nfcengineertest（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）"
+      }
+    },
+    "com.oplus.rom": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "基础应用服务",
+      "notes": {
+        "zh": "基础应用服务：com.oplus.rom（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）",
+        "en": "基础应用服务：com.oplus.rom（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）"
+      }
+    },
+    "com.android.systemui.overlay.fingerprint.anim.tt": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "通透",
+      "notes": {
+        "zh": "通透：com.android.systemui.overlay.fingerprint.anim.tt（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）",
+        "en": "通透：com.android.systemui.overlay.fingerprint.anim.tt（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）"
+      }
+    },
+    "com.oplus.sandbox.runtime": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "runtime",
+      "notes": {
+        "zh": "runtime：com.oplus.sandbox.runtime（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）",
+        "en": "runtime：com.oplus.sandbox.runtime（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）"
+      }
+    },
+    "com.miui.settings.rro.common.overlay": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "com.miui.settings.rro.common.overlay",
+      "notes": {
+        "zh": "com.miui.settings.rro.common.overlay：com.miui.settings.rro.common.overlay\n \n类型：MIUI 设置通用 RRO 资源叠加包，一般无业务代码，面向「设置」提供公共资源/配置适配\n​\n作用：给系统设置提供通用的图标、文案、默认配置值等资源； common  代表跨机型公共部分，不是某个运营商专属；不是设置主程序  com.android.settings ，也不是底层服务\n\n卸载后果：可能出现设置页面文字/图标异常、部分默认配置回退；基础通话、短信、Wi‑Fi 一般不受影响。（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）",
+        "en": "com.miui.settings.rro.common.overlay：com.miui.settings.rro.common.overlay\n \n类型：MIUI 设置通用 RRO 资源叠加包，一般无业务代码，面向「设置」提供公共资源/配置适配\n​\n作用：给系统设置提供通用的图标、文案、默认配置值等资源； common  代表跨机型公共部分，不是某个运营商专属；不是设置主程序  com.android.settings ，也不是底层服务\n\n卸载后果：可能出现设置页面文字/图标异常、部分默认配置回退；基础通话、短信、Wi‑Fi 一般不受影响。（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）"
       }
     }
   }
