@@ -186,7 +186,7 @@ export function parsePromo(text) {
     .slice(0, 120)
   return {
     discount: discount ? Number(discount[1]) : null,
-    until: until ? until[1].replace(/\s+/g, '') : null,
+    until: until ? until[1].replace(/\s+/g, '') : '',
     note,
   }
 }

@@ -234,7 +234,13 @@ data class CatalogPlan(
     companion object {
         private const val RESOURCE_PATH = "files/airports_catalog.json"
 
-        private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+        private val json = Json {
+            ignoreUnknownKeys = true
+            isLenient = true
+            // 同步脚本历史上会给 promo.until 写 null；它是非空 String，不开启这一项时整份目录
+            // 会直接解析失败（表现为机场页空列表 / 活动一直停在旧缓存）。null 按默认值 "" 处理。
+            coerceInputValues = true
+        }
 
         /**
          * 读随包发的那一份。读不到就给空目录——这一格是"参考价"，读不出来只是没法筛，
