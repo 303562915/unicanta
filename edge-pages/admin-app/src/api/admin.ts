@@ -49,6 +49,19 @@ export type AdminViewSpec = { label: string; action: AdminActionName; defaults?:
 export type AdminActionSpec = { label: string; action: AdminActionName; defaults?: Record<string, unknown>; dangerous?: boolean; readOnly?: boolean; export?: boolean };
 export type AdminActionPayloads = {
   dashboard: { range: "day" | "week" | "month" | "custom"; from?: string; to?: string };
+  "users-v2": PageRequest & { banned?: string; model?: string; codename?: string; rom?: string; region?: string; sort?: string; active_from?: string; active_to?: string };
+  "user-detail-v2": { id: string | number };
+  "user-note-save": { user_id: string | number; note: string; tags?: string[] };
+  "bans-v2": PageRequest & { kind?: string; reason?: string };
+  "ban-v2": { user_id: string | number; kinds?: string[]; reason: string };
+  "unban-v2": { id: string | number; kind?: string; include_fingerprints?: boolean };
+  "airports-v2": PageRequest & { kind?: string; approved?: string; has_subscription?: string; has_invite?: string; source?: string; sort?: string };
+  "airport-detail": { id: string | number };
+  "airport-comments-v2": PageRequest & { airport_id?: string; kind?: string; author?: string; author_id?: string; visibility?: string; source?: string; sort?: string };
+  "airport-comment-detail": { id: string | number };
+  "airport-review-airports-v2": PageRequest & { kind?: string };
+  "airport-comment-visibility-v2": { id: string; visibility: "author_only" | "public" | "hidden"; reason?: string };
+  "airport-comment-history": { id: string };
   "audit-log": PageRequest & { domain?: string; action?: string; actor?: string; target_id?: string; result?: string };
   "audit-detail": { id: string | number }; "audit-stats": { from?: string; to?: string }; "admin-me": Record<string, never>;
   "content-list": PageRequest & { domain: string; source?: string };

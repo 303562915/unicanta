@@ -77,7 +77,7 @@ const columns = computed(() => {
   return keys.filter((key) => !/(^code$|token|device_key|secret|password|stack|raw)/i.test(key)).slice(0, 9);
 });
 const resultColumns = computed(() => resultItems.value[0] ? Object.keys(resultItems.value[0]).filter((key) => !/(^code$|token|secret|password)/i.test(key)) : []);
-function columnLabel(key: string) { return key.replaceAll("_", " "); }
+function columnLabel(key: string) { return key.replace(/_/g, " "); }
 function cell(value: unknown) { if (value == null) return "—"; if (typeof value === "object") return JSON.stringify(value); return String(value); }
 function unwrap(result: unknown): { items: AdminRow[]; total: number | null } {
   if (Array.isArray(result)) return { items: result as AdminRow[], total: result.length };

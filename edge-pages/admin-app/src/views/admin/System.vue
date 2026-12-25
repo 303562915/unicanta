@@ -50,7 +50,7 @@
         <el-table-column prop="key" label="Key" min-width="150" />
         <el-table-column prop="description" label="说明" min-width="180" show-overflow-tooltip />
         <el-table-column label="发布状态" width="100"><template #default="s"><el-tag :type="s.row.published ? 'success' : 'info'">{{ s.row.published ? '已发布' : '草稿' }}</el-tag></template></el-table-column>
-        <el-table-column label="客户端消费" width="110"><template #default="s"><el-tag type="warning">尚未消费</el-tag></template></el-table-column>
+        <el-table-column label="客户端消费" width="110"><template #default><el-tag type="warning">尚未消费</el-tag></template></el-table-column>
         <el-table-column prop="updated_at" label="更新时间" min-width="175"><template #default="s">{{ time(s.row.updated_at) }}</template></el-table-column>
         <el-table-column label="操作" width="260" fixed="right">
           <template #default="s">
