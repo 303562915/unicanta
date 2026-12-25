@@ -62,7 +62,7 @@
               inline-prompt
               active-text="已审"
               inactive-text="待审"
-              @change="(value) => toggleApproved(scope.row, Boolean(value))"
+              @change="onApproveChange(scope.row, $event)"
             />
           </template>
         </el-table-column>
@@ -240,6 +240,10 @@ async function toggleApproved(row: AirportItem, value: boolean) {
     ElMessage.success(value ? "已设为已审核" : "已设为待审核");
     await load();
   });
+}
+
+function onApproveChange(row: AirportItem, value: unknown) {
+  toggleApproved(row, Boolean(value));
 }
 
 async function move(row: AirportItem, delta: number) {
