@@ -204,15 +204,22 @@ async function loadCatalogSignups() {
   return {};
 }
 
+const INVITE_URL_RE = /([?&#](code|aff|invite|invite_code)=|\/i\/|\/r\/)/i;
+function isInviteUrl(value?: string) {
+  return INVITE_URL_RE.test(String(value || ""));
+}
+
 function hasInvite(row: AirportItem) {
-  if (catalogSignups.value[String(row.name || "").trim().toLowerCase()]) return true;
-  return /(code=|aff=|invite=|invite_code=|\/i\/|\/r\/)/i.test(String(row.url || ""));
+  if (isInviteUrl(row.url)) return true;
+  return Boolean(catalogSignups.value[String(row.name || "").trim().toLowerCase()]);
 }
 
 function registerUrl(row: AirportItem) {
+  const own = String(row.url || "").trim();
+  if (own && isInviteUrl(own)) return own;
   const catalog = catalogSignups.value[String(row.name || "").trim().toLowerCase()];
   if (catalog) return catalog;
-  return String(row.url || "");
+  return own;
 }
 
 async function load() {

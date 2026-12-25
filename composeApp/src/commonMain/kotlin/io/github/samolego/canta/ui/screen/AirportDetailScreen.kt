@@ -71,6 +71,7 @@ import io.github.samolego.canta.data.recommend.AirportCatalog
 import io.github.samolego.canta.data.recommend.AirportListCache
 import io.github.samolego.canta.data.recommend.money
 import io.github.samolego.canta.data.recommend.normalizeAirportName
+import io.github.samolego.canta.data.recommend.preferredAirportSignupUrl
 import io.github.samolego.canta.data.recommend.CatalogAirport
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.ad_open_in_app
@@ -282,8 +283,8 @@ fun AirportDetailScreen(
      */
     var priceEntry by remember(airportId) { mutableStateOf<CatalogAirport?>(null) }
 
-    // 机场站点测速：和右上角那两个打开按钮共用同一个网址（优先价目里的注册入口）。
-    val siteUrl = priceEntry?.signupUrl?.takeIf { it.isNotBlank() } ?: entry?.url.orEmpty()
+    // D1 管理端写回的邀请链接优先；裸官网地址才回退到价目目录的注册入口。
+    val siteUrl = preferredAirportSignupUrl(entry?.url, priceEntry?.signupUrl)
     var probeResult by remember(airportId) { mutableStateOf<SiteProbeResult?>(null) }
     var probing by remember(airportId) { mutableStateOf(false) }
     val latestSiteUrl by rememberUpdatedState(siteUrl)
@@ -927,9 +928,8 @@ fun AirportDetailScreen(
             stringResource(Res.string.ad_devices),
             pricedRow.devices.ifBlank { stringResource(Res.string.ad_unmarked) },
         )
-                                    if (pricedRow.signupUrl.isNotBlank()) {
-                                        // 运营方的注册入口：带推荐码的完整链接，点开就是注册页。
-                                        // 这一格不来自抓取（见 CatalogAirport.signupUrl），只在目录条目里写。
+                                    if (siteUrl.isNotBlank()) {
+                                        // 与右上角共用同一套优先级：D1 邀请链接 > 价目 signupUrl > D1 裸官网。
                                         Text(
                                             text = stringResource(Res.string.ad_signup_entry),
                                             style = MaterialTheme.typography.labelSmall,
@@ -939,7 +939,7 @@ fun AirportDetailScreen(
                                                 .clip(RoundedCornerShape(percent = 50))
                                                 .background(scheme.primary.copy(alpha = 0.10f))
                                                 .clickable(role = Role.Button) {
-                                                    platform.openUrl(pricedRow.signupUrl)
+                                                    platform.openUrl(siteUrl)
                                                 }
                                                 .padding(horizontal = 10.dp, vertical = 4.dp),
                                         )

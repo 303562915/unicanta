@@ -483,6 +483,19 @@ internal fun money(value: Double): String {
  * 所以：小写、去掉空格与标点、**再去掉结尾那几个通用词**（机场 / VPN / 加速器 / 云 / 网络 /
  * 网络加速器 / telecom / network）——只用于匹配，显示的名字一个字都不改。
  */
+private val AIRPORT_INVITE_URL = Regex("(?i)([?&#](code|aff|invite|invite_code)=|/i/|/r/)")
+
+/** D1 管理端写回的邀请链接优先；裸官网地址才回退到价目目录的 signupUrl。 */
+internal fun preferredAirportSignupUrl(entryUrl: String?, catalogSignupUrl: String?): String {
+    val entry = entryUrl?.trim().orEmpty()
+    val catalog = catalogSignupUrl?.trim().orEmpty()
+    return when {
+        entry.isNotEmpty() && AIRPORT_INVITE_URL.containsMatchIn(entry) -> entry
+        catalog.isNotEmpty() -> catalog
+        else -> entry
+    }
+}
+
 internal fun normalizeAirportName(name: String): String {
     var text = name.lowercase()
         .replace(" ", "")

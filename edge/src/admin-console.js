@@ -1120,7 +1120,7 @@ async function setAirportVotes(env, payload) {
   return json({ ok: true, id, agrees, disagrees });
 }
 
-async function airportCatalogSignups() {
+async function airportCatalogSignups(env) {
   const urls = [
     "https://raw.githubusercontent.com/303562915/unicanta/master/site/airports/catalog.json",
     "https://cdn.jsdelivr.net/gh/303562915/unicanta@master/site/airports/catalog.json",
@@ -1137,6 +1137,18 @@ async function airportCatalogSignups() {
         const name = String(entry?.name ?? "").trim().toLowerCase();
         const signupUrl = String(entry?.signupUrl ?? "").trim();
         if (name !== "" && signupUrl !== "") map[name] = signupUrl;
+      }
+      // D1 管理端写回的邀请链接是权威源：同名条目只要 D1 url 已是邀请链接，
+      // 目录 signupUrl 就不再作为回退返回，避免后台列表/客户端被旧目录覆盖。
+      try {
+        const rows = await env?.DB?.prepare("SELECT name, url FROM airport_entries_visible").all();
+        for (const row of rows?.results ?? []) {
+          const name = String(row?.name ?? "").trim().toLowerCase();
+          const own = String(row?.url ?? "").trim();
+          if (name && /([?&#](code|aff|invite|invite_code)=|\/i\/|\/r\/)/i.test(own)) delete map[name];
+        }
+      } catch {
+        // 读 D1 失败时保留目录回退，不阻断目录查询。
       }
       if (Object.keys(map).length > 0) return json(map);
     } catch {
@@ -1266,7 +1278,7 @@ async function dispatch(env, action, payload, ctx) {
     case "airport-votes-set":
       return setAirportVotes(env, payload);
     case "airport-catalog-signups":
-      return airportCatalogSignups();
+      return airportCatalogSignups(env);
     case "sponsor-claims":
       return listSponsorClaims(env, payload);
     case "sponsor-claim-review":
