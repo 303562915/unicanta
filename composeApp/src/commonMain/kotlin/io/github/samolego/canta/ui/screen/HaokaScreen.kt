@@ -2,6 +2,7 @@ package io.github.samolego.canta.ui.screen
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -57,6 +58,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -82,10 +84,13 @@ import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.colorOf
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import org.jetbrains.compose.resources.stringResource
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.haoka_all
 import io.github.samolego.canta.generated.resources.haoka_city
 import io.github.samolego.canta.generated.resources.haoka_confirm
 import io.github.samolego.canta.generated.resources.haoka_detail_title
@@ -227,8 +232,6 @@ private fun HaokaStorePane(
     var filter by rememberSaveable(stateSaver = HaokaFilterSaver) {
         mutableStateOf(HaokaStoreFilter())
     }
-    // 首次进入才用 IP 定位覆盖地区；旋屏/重建后保留用户自己选的地区（哪怕选的是“全部”）。
-    var locationChecked by rememberSaveable { mutableStateOf(false) }
     var provinces by remember { mutableStateOf(emptyList<HaokaProvince>()) }
     var provincesLoading by remember { mutableStateOf(true) }
     var provincesError by remember { mutableStateOf("") }
@@ -262,21 +265,6 @@ private fun HaokaStorePane(
             provincesError = result.error.orEmpty()
         }
         provincesLoading = false
-    }
-
-    // 首次进入先按 IP 定位默认地区（拿不到就保持“全部地区”）。
-    // 定位不阻塞首屏：列表先按“全部地区”加载，定位回来且用户还没改过地区时再刷新成本地。
-    LaunchedEffect(Unit) {
-        if (locationChecked) return@LaunchedEffect
-        val location = repository.fetchLocation().data
-        if (location != null &&
-            filter.province == "全部" &&
-            filter.city == "全部" &&
-            filter.title.isBlank()
-        ) {
-            filter = filter.copy(province = location.province, city = location.city)
-        }
-        locationChecked = true
     }
 
     LaunchedEffect(filter, reload, refreshKey) {
@@ -361,6 +349,19 @@ private fun HaokaStorePane(
         }
     }
 
+    // 滑到列表底部附近自动加载下一页：不用手点“加载更多”，一路滑到底就是全部商品。
+    LaunchedEffect(listState) {
+        snapshotFlow {
+            val info = listState.layoutInfo
+            val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: -1
+            info.totalItemsCount > 0 &&
+                lastVisible >= info.totalItemsCount - 3 &&
+                hasMore && !loading && !loadingMore
+        }
+            .distinctUntilChanged()
+            .collect { shouldLoad -> if (shouldLoad) loadMore() }
+    }
+
     val activeFilterCount = listOf(
         filter.priceTime != "优惠时间",
         filter.liuLiang != "可用流量",
@@ -375,7 +376,7 @@ private fun HaokaStorePane(
         if (activeFilterCount > 0) " · $activeFilterCount" else ""
 
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().background(FlSurfaceLevel.Page.colorOf(scheme)),
         state = listState,
         contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -644,7 +645,7 @@ private fun HaokaOperatorRow(
     selected: String,
     onSelect: (String) -> Unit,
 ) {
-    val allLabel = stringResource(Res.string.haoka_filter_any)
+    val allLabel = stringResource(Res.string.haoka_all)
     Row(
         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -712,48 +713,73 @@ private fun HaokaStoreProductCard(
     val scheme = MaterialTheme.colorScheme
     val link = product.promotionLink()
     val salesText = haokaSalesText(product.sales)
+    val chargeAmount = haokaChargeAmount(product.keywords)
+    val ageValue = haokaAgeValue(product.age1, product.age2)
+    val belongValue = haokaBelongValue(product.keywords)
+    val attrs = buildList {
+        if (chargeAmount.isNotBlank()) add("首充" to chargeAmount)
+        if (ageValue.isNotBlank()) add("下单年龄" to ageValue)
+        if (belongValue.isNotBlank()) add("归属地" to belongValue)
+    }
+    val dataParts = buildList {
+        if (haokaHasAmount(product.generalData)) add("${product.generalData}G 通用")
+        if (haokaHasAmount(product.directData)) add("${product.directData}G 定向")
+        if (haokaHasAmount(product.minutes)) add("${product.minutes} 分钟")
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(FlSurfaceLevel.Card.colorOf(scheme))
+            .border(0.5.dp, scheme.outlineVariant.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
             .clickable { onOpenDetail() }
             .padding(14.dp),
     ) {
+        // 标题独占一行，右上角放“推荐”角标——和 172 商品卡片的排布一致。
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Text(
+                text = product.name,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = scheme.onSurface,
+                modifier = Modifier.weight(1f),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (product.recommended) {
+                Spacer(Modifier.width(8.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(percent = 50))
+                        .background(scheme.error)
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.haoka_recommended),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = scheme.onError,
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.Top) {
-            Box(modifier = Modifier.size(100.dp)) {
+            // 商品图整张完整显示（Contain），不再裁掉海报两边的字。
+            Box(modifier = Modifier.size(width = 112.dp, height = 104.dp)) {
                 HaokaRemoteImage(
                     url = product.image,
                     repository = repository,
                     modifier = Modifier.matchParentSize().clip(RoundedCornerShape(12.dp)),
                 )
-                if (product.recommended) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .padding(6.dp)
-                            .clip(RoundedCornerShape(percent = 50))
-                            .background(scheme.error)
-                            .padding(horizontal = 7.dp, vertical = 2.dp),
-                    ) {
-                        Text(
-                            text = stringResource(Res.string.haoka_recommended),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = scheme.onError,
-                        )
-                    }
-                }
             }
             Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = product.name,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
                         text = if (product.nowPrice.isBlank()) "¥--" else "¥${product.nowPrice}",
@@ -767,6 +793,7 @@ private fun HaokaStoreProductCard(
                             text = product.priceUnit,
                             style = MaterialTheme.typography.labelSmall,
                             color = scheme.onSurfaceVariant,
+                            maxLines = 1,
                         )
                     }
                     if (product.oldPrice.isNotBlank() && product.oldPrice != product.nowPrice) {
@@ -776,6 +803,7 @@ private fun HaokaStoreProductCard(
                             style = MaterialTheme.typography.labelSmall,
                             color = scheme.onSurfaceVariant,
                             textDecoration = TextDecoration.LineThrough,
+                            maxLines = 1,
                         )
                     }
                     if (salesText.isNotBlank()) {
@@ -788,67 +816,36 @@ private fun HaokaStoreProductCard(
                         )
                     }
                 }
-                if (product.taocan.isNotBlank()) {
-                    Text(
-                        text = product.taocan,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = scheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                val dataParts = buildList {
-                    if (haokaHasAmount(product.generalData)) add("${product.generalData}G 通用")
-                    if (haokaHasAmount(product.directData)) add("${product.directData}G 定向")
-                    if (haokaHasAmount(product.minutes)) add("${product.minutes} 分钟")
-                }
                 if (dataParts.isNotEmpty()) {
                     Text(
                         text = dataParts.joinToString(" · "),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = scheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = scheme.onSurface,
                     )
                 }
-            }
-        }
-
-        // 首充 / 下单年龄 / 归属地：接口有就画，没有就不臆造。
-        val chargeAmount = haokaChargeAmount(product.keywords)
-        val ageValue = haokaAgeValue(product.age1, product.age2)
-        val belongValue = haokaBelongValue(product.keywords)
-        val attrs = buildList {
-            if (chargeAmount.isNotBlank()) add("首充" to chargeAmount)
-            if (ageValue.isNotBlank()) add("下单年龄" to ageValue)
-            if (belongValue.isNotBlank()) add("归属地" to belongValue)
-        }
-        if (attrs.isNotEmpty()) {
-            Spacer(Modifier.height(10.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(scheme.surfaceContainerLow)
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                attrs.forEach { (label, value) ->
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                if (attrs.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Text(
-                            text = value,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = scheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = scheme.onSurfaceVariant,
-                        )
+                        attrs.forEach { (label, value) ->
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = value,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = scheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = scheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -867,13 +864,14 @@ private fun HaokaStoreProductCard(
         Spacer(Modifier.height(12.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             OutlinedButton(
                 onClick = onOpenDetail,
                 modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                shape = RoundedCornerShape(percent = 50),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
             ) {
                 Text(stringResource(Res.string.haoka_details))
             }
@@ -881,7 +879,8 @@ private fun HaokaStoreProductCard(
                 onClick = onOrder,
                 enabled = !ordering && link.isNotBlank(),
                 modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                shape = RoundedCornerShape(percent = 50),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
             ) {
                 if (ordering) {
                     CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
@@ -1372,7 +1371,7 @@ private fun HaokaRemoteImage(
             Image(
                 bitmap = image,
                 contentDescription = null,
-                contentScale = ContentScale.Crop,
+                contentScale = ContentScale.Fit,
                 modifier = Modifier.matchParentSize(),
             )
         }

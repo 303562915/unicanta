@@ -4227,4 +4227,5 @@
     <string name="haoka_region_unavailable">地区列表加载失败</string>
     <string name="haoka_in_sale">在售</string>
     <string name="haoka_use_location">使用当前定位</string>
+    <string name="haoka_all">全部</string>
 </resources>
