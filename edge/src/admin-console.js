@@ -62,6 +62,7 @@ const ACTIONS = new Set([
   "airport-order",
   "airport-approve",
   "airport-votes-set",
+  "airport-catalog-signups",
   "sponsor-claims",
   "sponsor-claim-review",
 ]);
@@ -1103,6 +1104,32 @@ async function setAirportVotes(env, payload) {
   return json({ ok: true, id, agrees, disagrees });
 }
 
+async function airportCatalogSignups() {
+  const urls = [
+    "https://raw.githubusercontent.com/303562915/unicanta/master/site/airports/catalog.json",
+    "https://cdn.jsdelivr.net/gh/303562915/unicanta@master/site/airports/catalog.json",
+    "https://303562915.github.io/unicanta/airports/catalog.json",
+  ];
+  for (const url of urls) {
+    try {
+      const response = await fetch(url, { cf: { cacheTtl: 300 } });
+      if (!response.ok) continue;
+      const data = await response.json();
+      const entries = Array.isArray(data?.entries) ? data.entries : [];
+      const map = {};
+      for (const entry of entries) {
+        const name = String(entry?.name ?? "").trim().toLowerCase();
+        const signupUrl = String(entry?.signupUrl ?? "").trim();
+        if (name !== "" && signupUrl !== "") map[name] = signupUrl;
+      }
+      if (Object.keys(map).length > 0) return json(map);
+    } catch {
+      // 换下一个源。
+    }
+  }
+  return json({});
+}
+
 function canonicalPaymentTime(value) {
   if (typeof value !== "string" && typeof value !== "number") return null;
   const ms = typeof value === "number" ? value : Date.parse(value);
@@ -1219,6 +1246,8 @@ async function dispatch(env, action, payload) {
       return moderateAirportApproval(env, payload);
     case "airport-votes-set":
       return setAirportVotes(env, payload);
+    case "airport-catalog-signups":
+      return airportCatalogSignups();
     case "sponsor-claims":
       return listSponsorClaims(env, payload);
     case "sponsor-claim-review":

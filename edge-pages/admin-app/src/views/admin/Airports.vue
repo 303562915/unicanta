@@ -178,6 +178,12 @@ async function run(action: () => Promise<void>) {
 }
 
 async function loadCatalogSignups() {
+  try {
+    const fromServer = await adminApi.airportCatalogSignups();
+    if (fromServer && Object.keys(fromServer).length > 0) return fromServer;
+  } catch {
+    // 后台接口失败时再试直接拉目录。
+  }
   for (const url of CATALOG_URLS) {
     try {
       const response = await fetch(url);

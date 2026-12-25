@@ -41,6 +41,7 @@ export const adminApi = {
   saveAirportOrder: (ids: string[]) => post("airport-order", { ids }),
   setAirportApproval: (id: string, approved: boolean) => post("airport-approve", { id, approved }),
   setAirportVotes: (id: string, agrees: number, disagrees: number) => post("airport-votes-set", { id, agrees, disagrees }),
+  airportCatalogSignups: () => post<Record<string, string>>("airport-catalog-signups"),
   sponsors: (status: string) => post<SponsorClaim[]>("sponsor-claims", { status }),
   reviewSponsor: (payload: Record<string, unknown>) => post("sponsor-claim-review", payload)
 };
