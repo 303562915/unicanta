@@ -85,7 +85,6 @@ import io.github.samolego.canta.generated.resources.store_check_network
 import io.github.samolego.canta.generated.resources.store_checkin_awarded
 import io.github.samolego.canta.generated.resources.store_checkin_failed
 import io.github.samolego.canta.generated.resources.store_copied
-import io.github.samolego.canta.generated.resources.store_daily_login
 import io.github.samolego.canta.generated.resources.store_err_shelf
 import io.github.samolego.canta.generated.resources.store_listed
 import io.github.samolego.canta.generated.resources.store_loading_mine
@@ -140,7 +139,6 @@ import io.github.samolego.canta.generated.resources.store_points
 import io.github.samolego.canta.generated.resources.store_publish_dialog_title
 import io.github.samolego.canta.generated.resources.store_publishing
 import io.github.samolego.canta.generated.resources.store_wallet_checked_in
-import io.github.samolego.canta.generated.resources.store_wallet_claimed
 import io.github.samolego.canta.generated.resources.store_wallet_label
 import io.github.samolego.canta.generated.resources.store_wallet_flow
 import io.github.samolego.canta.generated.resources.store_wallet_not_checked_in
@@ -289,7 +287,6 @@ internal fun StoreScreen(
     val mineOffers = remember(offers) { offers.filter { it.mine } }
 
     // 下面这些提示在协程 / 回调里赋值，那里读不了 stringResource，先在这里取好。
-    val txtDailyLogin = stringResource(Res.string.store_daily_login)
     val txtErrShelf = stringResource(Res.string.store_err_shelf)
     val txtOffline = stringResource(Res.string.store_offline)
     val txtNoIdentity = stringResource(Res.string.store_no_identity_checkin)
@@ -300,8 +297,7 @@ internal fun StoreScreen(
     val txtOfferOffline = stringResource(Res.string.store_offer_offline)
     val txtListed = stringResource(Res.string.store_listed)
     val txtOfferFailed = stringResource(Res.string.store_offer_failed)
-    // 余额 / 签到状态 / 奖励值：一趟读完，签到只把回包折进同一份（不再另发一条，也不各读各的）。
-    // 先读后签：已经签过就不再白跑这一趟，后端按天幂等，重复进来只会回答 already。
+    // 余额 / 签到状态 / 奖励值只读一次；用户从「每日签到」页点按钮后，才调用 checkIn 写入。
     LaunchedEffect(cdk, who, walletKey) {
         val store = cdk
         // 没数据层 / 没身份时也别画 0：说清楚是哪一种没读到。
@@ -321,13 +317,6 @@ internal fun StoreScreen(
         wallet = acct ?: wallet
         walletError = if (acct == null) store.lastError ?: txtCheckNetwork else null
         walletReading = false
-        if (acct != null && !acct.checkedInToday) {
-            val claim = store.checkIn() ?: return@LaunchedEffect
-            wallet = mergeCheckIn(acct, claim)
-            if (claim.awarded > 0) {
-                platform.showMessage(txtDailyLogin.replace("%1\$d", claim.awarded.toString()))
-            }
-        }
     }
 
     LaunchedEffect(cdk, who, reloadKey) {
@@ -461,8 +450,7 @@ internal fun StoreScreen(
                             wallet = wallet,
                             reading = walletReading,
                             error = walletError,
-                            busy = busyKey == "checkin",
-                            onCheckIn = checkIn,
+                            onOpenCheckIn = { showCheckIn = true },
                             onRetry = { walletKey++ },
                             inset = 16.dp,
                         )
@@ -872,8 +860,8 @@ private fun WalletCard(
     reading: Boolean,
     /** 读不到时的一句理由（边缘原话优先）。 */
     error: String?,
-    busy: Boolean,
-    onCheckIn: () -> Unit,
+    /** 打开独立签到页；钱包卡本身不再直接写签到，避免和用户手动点击抢跑。 */
+    onOpenCheckIn: () -> Unit,
     /** 读不到时的那枚「重试」：只重读钱包这一趟。 */
     onRetry: () -> Unit,
     inset: Dp,
@@ -960,15 +948,8 @@ private fun WalletCard(
                 TextButton(onClick = onRetry) { Text(stringResource(Res.string.store_wallet_retry)) }
             }
         } else {
-            Button(onClick = onCheckIn, enabled = !busy && !acct.checkedInToday) {
-                Text(
-                    when {
-                        acct.checkedInToday -> stringResource(Res.string.store_wallet_claimed)
-                        busy -> "…"
-                        // 「+N」用钱包里那个数，不写死 10：后端改了奖励这里要跟着变。
-                        else -> stringResource(Res.string.cdk_checkin_button, acct.reward)
-                    },
-                )
+            Button(onClick = onOpenCheckIn) {
+                Text(text = stringResource(Res.string.checkin_title))
             }
         }
     }
