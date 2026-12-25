@@ -664,7 +664,6 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
     val lockAnswer by settingsViewModel.launchAnswer.collectAsStateWithLifecycle()
     val unlocked by settingsViewModel.sessionUnlocked.collectAsStateWithLifecycle()
     val learningModeEnabled by settingsViewModel.learningModeEnabled.collectAsStateWithLifecycle()
-    val airportAuthEnabled by settingsViewModel.airportAuthEnabled.collectAsStateWithLifecycle()
     val learningModeAtLaunch = remember { deps.settings.learningModeEnabledNow }
     val learningReminderScope = rememberCoroutineScope()
 
@@ -882,6 +881,7 @@ private fun CantaNavigation(
     writtenIdentity: Identity,
 ) {
     // 导出恢复脚本的结果提示：拼在协程里，先在这里取好。
+    val airportAuthEnabled by settingsViewModel.airportAuthEnabled.collectAsStateWithLifecycle()
     val txtRxDoneAll = stringResource(Res.string.rx_done_all)
     val txtRxDoneN = stringResource(Res.string.rx_done_n)
     val txtRxDoneEmpty = stringResource(Res.string.rx_done_empty)
