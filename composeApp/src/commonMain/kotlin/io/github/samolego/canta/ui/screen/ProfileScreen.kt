@@ -225,10 +225,17 @@ fun ProfileScreen(
     var emailLoading by remember { mutableStateOf(true) }
     var emailFailed by remember { mutableStateOf(false) }
     var emailReload by remember { mutableStateOf(0) }
-    LaunchedEffect(emailStore, emailReload) {
+    LaunchedEffect(emailStore, owner, emailReload) {
         val store = emailStore
         if (store == null) {
             emailLoading = false
+            emailFailed = false
+            return@LaunchedEffect
+        }
+        // 清数据后先于身份恢复进入这一页：owner 还是空串，这时先别拿临时 token 去问
+        //（那会命中一个没有邮箱的新身份），等 owner 恢复出来这个 effect 会再跑。
+        if (owner.isBlank()) {
+            emailLoading = true
             emailFailed = false
             return@LaunchedEffect
         }

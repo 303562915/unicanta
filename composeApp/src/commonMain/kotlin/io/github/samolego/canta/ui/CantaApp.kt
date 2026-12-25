@@ -3102,7 +3102,10 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 var profileBio by remember { mutableStateOf("") }
                 val myName by settingsViewModel.userName.collectAsStateWithLifecycle()
                 val recoveryCodeSet by settingsViewModel.recoveryCodeSet.collectAsStateWithLifecycle()
-                LaunchedEffect(Unit) {
+                // 清应用数据后 token/身份号是由 DeviceIdentity 的 syncName 异步恢复的；
+                // 只读一次会拿到恢复前的新 token（owner 为空），个人资料里的邮箱也就读空。
+                // 跟着存储里的身份号重读，恢复完成那一刻页面和邮箱都会重新取。
+                LaunchedEffect(identityUserId) {
                     val identity = DeviceIdentity.current(deps.settings)
                     profileIdentity = identity
                     val owner = identity.owner
