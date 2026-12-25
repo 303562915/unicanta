@@ -30,6 +30,7 @@ class FakeD1 {
   statements = [];
   failNextBatch = false;
   deviceMeta = new Map();
+  appVersions = new Map();
   planMarketNames = new Map();
   recoveryUsers = new Set();
 
@@ -157,6 +158,14 @@ class FakeD1 {
   }
 
   apply(sql, args) {
+    if (sql.includes("INSERT INTO identity_app_version")) {
+      const [userId, appVersion, updatedAt] = args;
+      const previous = this.appVersions.get(userId);
+      if (!previous || previous.app_version !== appVersion) {
+        this.appVersions.set(userId, { app_version: appVersion, updated_at: updatedAt });
+      }
+      return;
+    }
     if (sql.includes("INSERT INTO identity_credential_fingerprint")) {
       const [fingerprint, userId, kind, createdAt, lastSeenAt] = args;
       if (!this.fingerprints.has(fingerprint)) {
@@ -782,6 +791,22 @@ describe("public identity routes", () => {
       ip_region: "JP",
       market_name: "Redmi Note 12 Turbo",
     });
+  });
+
+  it("stores app_version on public bind and keeps the last version when omitted", async () => {
+    const db = new PublicD1();
+    const first = await publicBind({ token: TOKEN_A, app_version: "4.3.62" }, configured(db));
+    expect(first.status).toBe(200);
+    const { userId } = await first.json();
+    expect(db.appVersions.get(userId)?.app_version).toBe("4.3.62");
+
+    const second = await publicBind({ token: TOKEN_A }, configured(db));
+    expect(second.status).toBe(200);
+    expect(db.appVersions.get(userId)?.app_version).toBe("4.3.62");
+
+    const third = await publicBind({ token: TOKEN_A, appVersion: "4.3.63" }, configured(db));
+    expect(third.status).toBe(200);
+    expect(db.appVersions.get(userId)?.app_version).toBe("4.3.63");
   });
 
   it("resolves market_name from existing plans and accepts CF country header fallback", async () => {

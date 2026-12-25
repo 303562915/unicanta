@@ -23,6 +23,7 @@
 
 import { mirrorIdentityToSupabase } from "./identity-mirror.js";
 import { syncIdentityDeviceMeta } from "./identity-device-meta.js";
+import { syncIdentityAppVersion } from "./identity-app-version.js";
 
 /** Supabase refuses tokens shorter than 8 (`identity_bind`, `user_login`, `identity_code_set`). */
 export const TOKEN_MIN_LENGTH = 8;
@@ -52,6 +53,9 @@ const PUBLIC_BIND_KEYS = new Set([
   "romVersion",
   "romBuild",
   "marketName",
+  "app_version",
+  "appVersion",
+  "p_app_version",
   // 主页公开的 ANDROID_ID（旧 user_profile 同口径）；只随公开 bind 接收。
   "android_id",
   "androidId",
@@ -668,6 +672,11 @@ async function bindHandler(request, env, { allowHeaderCredential }) {
       await syncIdentityDeviceMeta(env, String(userId), payload, request, now);
     } catch {
       // 元数据是附属投影，不能把一次建号 / 登录变成 503。
+    }
+    try {
+      await syncIdentityAppVersion(env, String(userId), payload, now);
+    } catch {
+      // 版本统计同样不能影响登录。
     }
     // 每次成功的公开 bind 都镜像一次。**试过按「新 token 才镜像」收窄，收不了**，理由记在这里：
     // `derived` 是「这个号是从指纹派生的影子号」——只在边缘建过号的人**每次**都是 true，不是「刚建的号」；
