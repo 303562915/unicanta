@@ -420,14 +420,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/thejaustin__ShizukuPlus/latest.apk"
     },
     {
-      "asset": "BiliPai-0.15.3.apk",
+      "asset": "BiliPai-0.15.4.apk",
       "name": "BiliPai",
       "package": "com.android.purebilibili",
       "repo": "jay3-yy/BiliPai",
-      "sha256": "ffe504b8bfac1b9a1726c6e3ed022ae114fdc189e6e66869a7f6afeca504ba59",
-      "size": 33808704,
-      "source": "https://github.com/jay3-yy/BiliPai/releases/download/v0.15.3/BiliPai-0.15.3.apk",
-      "tag": "v0.15.3",
+      "sha256": "95c703ec7924282ea186b87e77ab6a2d3a43401910ddda3e5f95f9a139e4e6a2",
+      "size": 33875434,
+      "source": "https://github.com/jay3-yy/BiliPai/releases/download/v0.15.4/BiliPai-0.15.4.apk",
+      "tag": "v0.15.4",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/jay3-yy__BiliPai/latest.apk"
     },
     {
@@ -527,5 +527,5 @@
       "repo": "PeterCxy/Shelter"
     }
   ],
-  "updated_at": "2026-12-25T13:48:16Z"
+  "updated_at": "2026-12-25T22:57:52Z"
 }
