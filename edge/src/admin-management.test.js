@@ -1,0 +1,338 @@
+// 后台全量管理扩展（W0–W19 后端动作）集成测试。
+// 用真实 SQLite + 全部 edge/migrations 验证：角色授权、审计、内容/分享/群聊审核、
+// 推荐/修正/赞助、积分幂等与脱敏、HyperOS 隐藏读路径、诊断备注、配置与导出工具。
+import { DatabaseSync } from "node:sqlite";
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createHash } from "node:crypto";
+import { describe, expect, it } from "vitest";
+
+import { adminConsole } from "./admin-console.js";
+import { splitStatements } from "../scripts/sql-statements.mjs";
+import { hyperosReviews } from "./hyperos-reviews.js";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const MIGRATIONS_DIR = resolve(HERE, "..", "migrations");
+const ADMIN_TOKEN = "fixture-admin-token-0123456789";
+const ADMIN_SHA = createHash("sha256").update(ADMIN_TOKEN, "utf8").digest("hex");
+const IP = "203.0.113.9";
+const S = "2026-12-16T00:00:00.000000Z";
+const S24 = "2026-12-16T00:00:00.000Z";
+
+function applyAllMigrations(db) {
+  const files = readdirSync(MIGRATIONS_DIR).filter((name) => name.endsWith(".sql")).sort();
+  for (const name of files) {
+    for (const statement of splitStatements(readFileSync(resolve(MIGRATIONS_DIR, name), "utf8"))) {
+      try {
+        db.exec(statement);
+      } catch (error) {
+        throw new Error(`${name}: ${error.message}`);
+      }
+    }
+  }
+}
+
+class SqliteD1 {
+  constructor() {
+    this.db = new DatabaseSync(":memory:");
+    applyAllMigrations(this.db);
+  }
+
+  prepare(sql) {
+    const db = this.db;
+    let bound = [];
+    const statement = {
+      bind(...values) { bound = values; return statement; },
+      async first() { return db.prepare(sql).get(...bound) ?? null; },
+      async all() { return { results: db.prepare(sql).all(...bound) }; },
+      async run() {
+        const result = db.prepare(sql).run(...bound);
+        return { success: true, meta: { changes: Number(result.changes) } };
+      },
+    };
+    return statement;
+  }
+
+  async batch(statements) {
+    const results = [];
+    this.db.exec("BEGIN");
+    try {
+      for (const statement of statements) results.push(await statement.run());
+      this.db.exec("COMMIT");
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
+    return results;
+  }
+
+  run(sql, ...params) { return this.db.prepare(sql).run(...params); }
+  get(sql, ...params) { return this.db.prepare(sql).get(...params) ?? null; }
+}
+
+function makeEnv(extra = {}) {
+  return { DB: new SqliteD1(), ADMIN_TOKEN_SHA256: ADMIN_SHA, ...extra };
+}
+
+function makeRequest(action, { token, body = {}, method = "POST" } = {}) {
+  const headers = { "Content-Type": "application/json", "CF-Connecting-IP": IP };
+  if (token !== undefined) headers["X-Admin-Token"] = token;
+  return new Request(`https://edge.test/api/v1/admin/${action}`, {
+    method,
+    headers,
+    body: method === "GET" ? undefined : JSON.stringify(body),
+  });
+}
+
+async function api(env, action, options = {}) {
+  const response = await adminConsole(makeRequest(action, options), env, action);
+  const text = await response.text();
+  let json = null;
+  try { json = text ? JSON.parse(text) : null; } catch { json = null; }
+  return { status: response.status, json, text, headers: response.headers };
+}
+
+const authed = (env, action, body = {}, token = ADMIN_TOKEN) => api(env, action, { token, body });
+
+function seedCredential(env, token, role) {
+  const hash = createHash("sha256").update(token, "utf8").digest("hex");
+  env.DB.run("INSERT INTO admin_credential (token_sha256, label, created_at) VALUES (?, ?, ?)", hash, role, S);
+  env.DB.run("INSERT INTO admin_credential_roles (token_sha256, role, updated_at) VALUES (?, ?, ?)", hash, role, S);
+  return hash;
+}
+
+function seedUser(env, id = "10001", name = "Alice") {
+  env.DB.run(
+    "INSERT INTO identity_principal (user_id, display_name, created_at, last_seen_at) VALUES (?, ?, ?, ?)",
+    id, name, S24, S24,
+  );
+  env.DB.run(
+    "INSERT INTO identity_profile (user_id, model, codename, updated_at) VALUES (?, 'Pixel', 'pixel', ?)",
+    id, S,
+  );
+  env.DB.run(
+    "INSERT INTO identity_credential_fingerprint (fingerprint, user_id, kind, created_at, last_seen_at) VALUES (?, ?, 'token', ?, ?)",
+    "a".repeat(64), id, S24, S24,
+  );
+}
+
+describe("admin management — 角色与授权", () => {
+  it("按角色限制写操作，readonly 只读，吊销后 401", async () => {
+    const env = makeEnv();
+    seedUser(env);
+    const readonlyHash = seedCredential(env, "readonly-token-123456", "readonly");
+    const contentHash = seedCredential(env, "content-token-123456", "content");
+    const systemHash = seedCredential(env, "system-token-123456", "system");
+
+    expect((await authed(env, "stats", {}, "readonly-token-123456")).status).toBe(200);
+    expect((await authed(env, "ban-v2", { user_id: "10001", kinds: ["user"], reason: "x" }, "readonly-token-123456")).status).toBe(403);
+    expect((await authed(env, "access-list", {}, "readonly-token-123456")).status).toBe(403);
+
+    expect((await authed(env, "ban-v2", { user_id: "10001", kinds: ["user"], reason: "x" }, "content-token-123456")).status).toBe(403);
+    expect((await authed(env, "access-list", {}, "content-token-123456")).status).toBe(403);
+    expect((await authed(env, "access-list", {}, "system-token-123456")).status).toBe(200);
+    expect((await authed(env, "ban-v2", { user_id: "10001", kinds: ["user"], reason: "x" }, "system-token-123456")).status).toBe(200);
+
+    const created = await authed(env, "access-create", {
+      label: "readonly-2",
+      token_sha256: createHash("sha256").update("another-token-123456", "utf8").digest("hex"),
+      role: "readonly",
+    });
+    expect(created.status).toBe(200);
+    expect(created.text).not.toContain("another-token-123456");
+    const list = await authed(env, "access-list");
+    expect(list.status).toBe(200);
+    expect(list.text).not.toContain(readonlyHash);
+    expect(list.text).not.toContain(contentHash);
+    expect(list.text).not.toContain(systemHash);
+
+    env.DB.run("UPDATE admin_credential SET revoked_at = ? WHERE token_sha256 = ?", S, contentHash);
+    expect((await authed(env, "stats", {}, "content-token-123456")).status).toBe(401);
+  });
+});
+
+describe("admin management — 仪表盘与审计", () => {
+  it("仪表盘读取真实表；写操作写入审计并可查询详情", async () => {
+    const env = makeEnv();
+    seedUser(env);
+    env.DB.run(
+      `INSERT INTO update_reports (received_at, stage, outcome, canta_version, platform, model, rom, rom_version, sdk)
+       VALUES (?, 'check', 'ok', '1', 'android', 'Pixel', '', 0, 34)`,
+      S,
+    );
+    const dash = await authed(env, "dashboard", { range: "week" });
+    expect(dash.status).toBe(200);
+    expect(Array.isArray(dash.json.cards)).toBe(true);
+    expect(dash.json.cards.find((card) => card.key === "users").value).toBe(1);
+    expect(Array.isArray(dash.json.queues)).toBe(true);
+
+    await authed(env, "user-note-save", { user_id: "10001", note: "vip", tags: ["vip"] });
+    const audit = await authed(env, "audit-log", { q: "user-note-save", limit: 10, offset: 0 });
+    expect(audit.status).toBe(200);
+    expect(audit.json.items.length).toBeGreaterThan(0);
+    const id = audit.json.items[0].id;
+    const detail = await authed(env, "audit-detail", { id });
+    expect(detail.status).toBe(200);
+    expect(detail.json).toBeTruthy();
+    expect(detail.text).not.toContain(ADMIN_TOKEN);
+  });
+});
+
+describe("admin management — 内容、分享方案与群聊", () => {
+  it("评论隐藏/恢复、分享方案审核与群聊成员/消息操作闭环", async () => {
+    const env = makeEnv();
+    seedUser(env);
+    env.DB.run(
+      `INSERT INTO comments (id, kind, target, author, author_id, body, created_at, origin)
+       VALUES ('9001', 'plan', '1', 'Alice', '10001', 'hello world', ?, 'local')`, S,
+    );
+    const listed = await authed(env, "content-list", { domain: "comments", q: "hello" });
+    expect(listed.status).toBe(200);
+    expect(listed.json.items[0].id).toBe("9001");
+    expect((await authed(env, "content-moderate", { domain: "comments", id: "9001", hidden: true, reason: "test" })).status).toBe(200);
+    expect(env.DB.get("SELECT deleted_at FROM comments WHERE id = '9001'").deleted_at).toBeTruthy();
+    expect((await authed(env, "content-moderate", { domain: "comments", id: "9001", hidden: false, reason: "ok" })).status).toBe(200);
+
+    env.DB.run(
+      `INSERT INTO shared_plans (id, title, summary, apps_json, author, author_id, created_at, updated_at, origin)
+       VALUES ('9201', 'SP', 'sum', '[{"package":"com.x"}]', 'Alice', '10001', ?, ?, 'local')`, S, S,
+    );
+    env.DB.run(
+      `INSERT INTO shared_plan_comments (id, plan_id, author_id, author, body, created_at, hidden)
+       VALUES ('9301', '9201', '10001', 'Alice', 'nice', ?, 0)`, S,
+    );
+    expect((await authed(env, "shared-plan-moderate", { id: "9201", hidden: true, reason: "test" })).status).toBe(200);
+    const plans = await authed(env, "shared-plans", { status: "hidden" });
+    expect(plans.status).toBe(200);
+    expect(plans.json.items[0].hidden).toBe(true);
+    expect((await authed(env, "shared-plan-comment-moderate", { id: "9301", hidden: true, reason: "test" })).status).toBe(200);
+    expect(env.DB.get("SELECT hidden FROM shared_plan_comments WHERE id = '9301'").hidden).toBe(1);
+
+    env.DB.run(
+      `INSERT INTO conversations (id, kind, title, created_by, created_at, last_message_at, announcement, invite_code, intro, allow_image, avatar)
+       VALUES (1, 'group', 'G', '10001', ?, ?, '', 'inv', '', 0, '')`, S, S,
+    );
+    env.DB.run(
+      `INSERT INTO conversation_members (conversation_id, member, member_name, joined_at, last_read_at)
+       VALUES (1, '10001', 'Alice', ?, ?)`, S, S,
+    );
+    env.DB.run(
+      `INSERT INTO messages (id, conversation_id, sender, sender_name, body, created_at, removed, kind)
+       VALUES (1, 1, '10001', 'Alice', 'hi', ?, 0, 'text')`, S,
+    );
+    expect((await authed(env, "chat-group-update", { id: 1, title: "G2", announcement: "ann", allow_image: true })).status).toBe(200);
+    expect(env.DB.get("SELECT title, announcement FROM conversations WHERE id = 1")).toMatchObject({ title: "G2", announcement: "ann" });
+    expect((await authed(env, "chat-message-moderate", { id: 1, removed: true, reason: "test" })).status).toBe(200);
+    expect(env.DB.get("SELECT removed FROM messages WHERE id = 1").removed).toBe(1);
+    const removed = await authed(env, "chat-member-remove", { conversation_id: 1, member: "10001", reason: "test" });
+    expect(removed.status).toBe(200);
+    expect(env.DB.get("SELECT count(*) AS n FROM conversation_members WHERE conversation_id = 1").n).toBe(0);
+    const restoration = await authed(env, "chat-member-restore", { removal_id: removed.json.removal_id, reason: "ok" });
+    expect(restoration.status).toBe(200);
+    expect(env.DB.get("SELECT count(*) AS n FROM conversation_members WHERE conversation_id = 1").n).toBe(1);
+  });
+});
+
+describe("admin management — 推荐、修正与赞助", () => {
+  it("目录保存/删除、修正审核与赞助审核幂等", async () => {
+    const env = makeEnv();
+    seedUser(env);
+    const saved = await authed(env, "recommend-catalog-save", {
+      payload: { apps: [{ id: "demo", name: "Demo", category: "tools", url: "https://example.com" }] },
+      note: "test",
+    });
+    expect(saved.status).toBe(200);
+    const catalog = await authed(env, "recommend-catalog", {});
+    expect(catalog.json.apps.some((app) => app.id === "demo")).toBe(true);
+    expect((await authed(env, "recommend-catalog-delete", { id: "demo" })).status).toBe(200);
+
+    env.DB.run(
+      `INSERT INTO recommend_suggestions (id, name, url, category, summary, license, author, author_id, applied, created_at, updated_at)
+       VALUES ('9401', 'App', 'https://github.com/a/b', 'tools', '', '', 'Alice', '10001', 0, ?, ?)`, S, S,
+    );
+    expect((await authed(env, "recommend-suggestion-review", { id: "9401", action: "approve", reason: "ok" })).status).toBe(200);
+    expect(env.DB.get("SELECT applied FROM recommend_suggestions WHERE id = '9401'").applied).toBe(1);
+
+    env.DB.run(
+      `INSERT INTO description_fixes (id, pkg, body, note, author, author_id, applied, created_at, updated_at)
+       VALUES ('9501', 'com.x', 'new', '', 'Alice', '10001', 0, ?, ?)`, S, S,
+    );
+    expect((await authed(env, "fix-review", { domain: "description", id: "9501", action: "approve", reason: "ok" })).status).toBe(200);
+    expect(env.DB.get("SELECT applied FROM description_fixes WHERE id = '9501'").applied).toBe(1);
+
+    env.DB.run(
+      `INSERT INTO sponsor_claims (id, owner, claimed_amount, name, anonymous, created_at, status)
+       VALUES ('9801', '10001', 10, 'Alice', 0, ?, 'pending')`, S,
+    );
+    const approved = await authed(env, "sponsor-claim-review-v2", {
+      id: "9801", action: "approve", confirmed_amount: 10, payment_time: "2026-12-16T00:00:00Z", note: "ok",
+    });
+    expect(approved.status).toBe(200);
+    expect(approved.json.status).toBe("approved");
+    const entryCount = env.DB.get("SELECT count(*) AS n FROM sponsor_entries WHERE owner = '10001'").n;
+    expect(entryCount).toBe(1);
+    const again = await authed(env, "sponsor-claim-review-v2", {
+      id: "9801", action: "approve", confirmed_amount: 10, payment_time: "2026-12-16T00:00:00Z",
+    });
+    expect(again.status).toBe(409);
+    expect(env.DB.get("SELECT count(*) AS n FROM sponsor_entries WHERE owner = '10001'").n).toBe(1);
+    expect((await authed(env, "sponsor-claim-reopen", { id: "9801", reason: "fix" })).status).toBe(200);
+    expect(env.DB.get("SELECT status FROM sponsor_claims WHERE id = '9801'").status).toBe("pending");
+  });
+});
+
+describe("admin management — 积分、HyperOS、诊断与工具", () => {
+  it("积分调整幂等、码导入/作废与脱敏；HyperOS 隐藏读路径；诊断备注与导出", async () => {
+    const env = makeEnv();
+    seedUser(env);
+    env.DB.run(
+      `INSERT INTO point_offers (title, detail, price, stock, kind, deliverable, seller, seller_id, active, sold, created_at, updated_at)
+       VALUES ('Offer', '', 10, 0, 'other', '', 'S', '10001', 1, 0, ?, ?)`, S, S,
+    );
+    const imported = await authed(env, "points-codes-import", { offer_id: 1, codes: ["CODE-1", "CODE-2"], reason: "stock" });
+    expect(imported.status).toBe(200);
+    expect(imported.json.inserted).toBe(2);
+    const codes = await authed(env, "points-codes", {});
+    expect(codes.status).toBe(200);
+    expect(codes.text).not.toContain("CODE-1");
+    expect(codes.text).not.toContain("CODE-2");
+    const firstCode = codes.json.items[0];
+    expect((await authed(env, "points-codes-void", { id: firstCode.id, reason: "bad" })).status).toBe(200);
+
+    const adjust = await authed(env, "points-adjust", { user_id: "10001", delta: 50, reason: "grant", idempotency_key: "k1" });
+    expect(adjust.status).toBe(200);
+    const duplicate = await authed(env, "points-adjust", { user_id: "10001", delta: 50, reason: "grant", idempotency_key: "k1" });
+    expect(duplicate.status).toBe(200);
+    expect(duplicate.json.duplicate).toBe(true);
+    expect(env.DB.get("SELECT coalesce(sum(delta),0) AS n FROM points_ledger WHERE user_id = '10001'").n).toBe(50);
+    expect((await authed(env, "points-adjust", { user_id: "10001", delta: -1000, reason: "too much", idempotency_key: "k2" })).status).toBe(400);
+
+    env.DB.run(
+      `INSERT INTO hyperos_reviews (target_type, target_key, target_name, rating, body, author_id, author_name, device_model, system_name, created_at, updated_at)
+       VALUES ('device', 'houji', 'Mi', 5, 'good', '10001', 'Alice', '', '', ?, ?)`, S, S,
+    );
+    expect((await authed(env, "hyperos-review-moderate", { id: 1, hidden: true, reason: "test" })).status).toBe(200);
+    const read = await hyperosReviews(new Request("https://edge.test/api/v1/hyperos-reviews?type=device"), env);
+    expect((await read.json()).items).toHaveLength(0);
+
+    env.DB.run(
+      `INSERT INTO update_reports (received_at, stage, outcome, canta_version, platform, model, rom, rom_version, sdk)
+       VALUES (?, 'check', 'ok', '1', 'android', 'Pixel', '', 0, 34)`, S,
+    );
+    const diag = await authed(env, "diagnostics-list", { domain: "update", limit: 10, offset: 0 });
+    expect(diag.status).toBe(200);
+    expect(diag.json.items.length).toBe(1);
+    expect((await authed(env, "diagnostics-note-save", { domain: "update", id: String(diag.json.items[0].id), status: "resolved", note: "fixed" })).status).toBe(200);
+
+    const quality = await authed(env, "tools-quality", {});
+    expect(quality.status).toBe(200);
+    expect(Array.isArray(quality.json.checks)).toBe(true);
+
+    const exported = await authed(env, "tools-export", { domain: "users", format: "json" });
+    expect(exported.status).toBe(200);
+    expect(exported.headers.get("content-disposition")).toContain("attachment");
+    expect(exported.text).toContain("Alice");
+    expect(exported.text).not.toContain("a".repeat(64));
+  });
+});

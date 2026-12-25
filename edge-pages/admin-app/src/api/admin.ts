@@ -1,47 +1,155 @@
 import axios from "axios";
 import useUserStore from "../stores/modules/user";
+
 const client = axios.create({ baseURL: "/api/v1/admin/", timeout: 15000, headers: { "Content-Type": "application/json" } });
 client.interceptors.request.use((config) => {
   const token = sessionStorage.getItem("canta_admin_token_v2");
   if (token) config.headers["X-Admin-Token"] = token;
   return config;
 });
-client.interceptors.response.use((response) => response, (error) => {
+client.interceptors.response.use((response) => response, async (error) => {
   if (error.response?.status === 401) {
     useUserStore().setToken("");
     if (window.location.hash !== "#/login") window.location.hash = "#/login";
   }
-  const code = error.response?.data?.error || error.message || "请求失败";
+  let code: string = error.response?.data?.error || error.message || "请求失败";
+  const data = error.response?.data;
+  if (data instanceof Blob) {
+    try {
+      const text = await data.text();
+      const parsed = JSON.parse(text) as { error?: string; message?: string };
+      code = parsed.message || parsed.error || code;
+    } catch { /* keep the original axios message */ }
+  }
   return Promise.reject(new Error(code === "rate_limited" ? "请求过于频繁，请稍后再试" : code));
 });
 const post = <T>(action: string, payload: Record<string, unknown> = {}) => client.post<T>(action, payload).then((r) => r.data);
+
 export type Stats = { generated_at: string; cap: number; tables: Record<string, number | null>; uncovered?: string[] };
 export type User = { id: string; name: string; model?: string; codename?: string; ip_region?: string; created_at?: string; last_seen_at?: string; banned?: boolean };
-export type ContentItem = { id: string; title?: string; body?: string; author?: string; source?: string; hidden?: boolean; created_at?: string; post_id?: string; plan_id?: string };
+export type ContentItem = { id: string; title?: string; body?: string; author?: string; author_id?: string; source?: string; hidden?: boolean; created_at?: string; post_id?: string; plan_id?: string; domain?: string; extra?: Record<string, unknown> };
 export type AirportComment = { id: string; source: string; airport_id: string; airport_name?: string; airport_kind?: string; author?: string; author_id?: string; body?: string; created_at?: string; author_only?: boolean; hidden?: boolean };
 export type AirportReviewAirport = { id: string; name: string; kind: string; comment_count: number };
 export type AirportItem = { id: string; name: string; kind: string; url: string; subscribe_url?: string; summary?: string; author?: string; author_id?: string; approved?: boolean; detail_json?: string; has_subscription?: boolean; source?: string; created_at?: string; updated_at?: string; position?: number | null; agrees?: number; disagrees?: number };
-export type SponsorClaim = { id: string; owner?: string; claimed_amount?: number; confirmed_amount?: number; name?: string; anonymous?: boolean; status: string; created_at?: string; payment_time?: string };
+export type SponsorClaim = { id: string; owner?: string; claimed_amount?: number; confirmed_amount?: number; name?: string; anonymous?: boolean; status: string; created_at?: string; payment_time?: string; reviewed_at?: string };
+export type PageRequest = { q?: string; limit?: number; offset?: number; from?: string; to?: string; status?: string };
+export type PageResult<T> = { items: T[]; total: number; limit: number; offset: number; has_more: boolean };
+export type DashboardData = {
+  generated_at: string; range: string | { from: string; to: string };
+  cards: Array<{ key: string; label: string; value: number | string | null; available: boolean; note?: string; capped?: boolean }>;
+  queues: Array<{ key: string; label: string; count: number | null; route: string }>;
+  trend: Array<{ day: string; users: number; posts: number; comments: number; reviews: number }>;
+  recent_audit: AuditRecord[]; sources: Array<Record<string, unknown>>;
+};
+export type AuditRecord = { id: string | number; action: string; domain: string; target_id?: string | number; actor?: string; role?: string; result: string; reason?: string; before_json?: string; after_json?: string; created_at: string };
+export type AdminMe = { role: string; actor: string; hash_short: string };
+export type AdminRow = Record<string, unknown>;
+export type AdminActionName = keyof AdminActionPayloads;
+export type AdminViewSpec = { label: string; action: AdminActionName; defaults?: Record<string, unknown>; detailAction?: AdminActionName; statusOptions?: Array<{ label: string; value: string }> };
+export type AdminActionSpec = { label: string; action: AdminActionName; defaults?: Record<string, unknown>; dangerous?: boolean; readOnly?: boolean; export?: boolean };
+export type AdminActionPayloads = {
+  dashboard: { range: "day" | "week" | "month" | "custom"; from?: string; to?: string };
+  "audit-log": PageRequest & { domain?: string; action?: string; actor?: string; target_id?: string; result?: string };
+  "audit-detail": { id: string | number }; "audit-stats": { from?: string; to?: string }; "admin-me": Record<string, never>;
+  "content-list": PageRequest & { domain: string; source?: string };
+  "content-detail": { domain: string; id: string | number }; "content-context": { domain: string; id: string | number };
+  "content-moderate": { domain: string; id: string | number; hidden: boolean; reason?: string };
+  "shared-plans": PageRequest & { author_id?: string };
+  "shared-plan-detail": { id: string | number }; "shared-plan-comments": PageRequest & { plan_id?: string; domain?: string };
+  "shared-plan-moderate": { id: string | number; hidden: boolean; reason: string };
+  "shared-plan-comment-moderate": { id: string | number; hidden: boolean; reason: string };
+  "chat-groups": PageRequest; "chat-group-detail": { id: string | number };
+  "chat-group-members": PageRequest & { id: string | number }; "chat-messages": PageRequest & { group_id: string | number };
+  "chat-group-update": { id: string | number; title?: string; announcement?: string; allow_image?: boolean; intro?: string };
+  "chat-message-moderate": { id: string | number; removed: boolean; reason: string };
+  "chat-member-remove": { conversation_id: string | number; member: string | number; reason: string };
+  "chat-member-restore": { removal_id: string | number; reason?: string };
+  "recommend-catalog": { q?: string; category?: string; status?: string };
+  "recommend-catalog-save": { payload: { version?: number; updated?: string; apps: AdminRow[] }; note?: string };
+  "recommend-catalog-delete": { id: string | number };
+  "recommend-suggestions": PageRequest & { category?: string };
+  "recommend-suggestion-detail": { id: string | number };
+  "recommend-suggestion-review": { id: string | number; action: "approve" | "reject" | "merge" | "reopen"; reason?: string; merged_into?: string | number };
+  "fixes-description": PageRequest & { pkg?: string }; "fixes-level": PageRequest & { pkg?: string };
+  "fixes-packages": PageRequest & { pkg?: string }; "fixes-level-ballots": PageRequest & { pkg?: string };
+  "fix-review": { domain: "description" | "level" | "package"; id: string | number; action: "approve" | "reject" | "reopen"; reason?: string };
+  "sponsor-claims-v2": PageRequest & { min_amount?: number; max_amount?: number };
+  "sponsor-claim-detail": { id: string | number };
+  "sponsor-claim-review-v2": { id: string | number; action: "approve" | "reject"; confirmed_amount?: number; payment_time?: string; note?: string };
+  "sponsor-claim-reopen": { id: string | number; reason: string };
+  "sponsor-entries": PageRequest & { kind?: string; hidden?: boolean; anonymous?: boolean; min_amount?: number; max_amount?: number };
+  "sponsor-entry-detail": { id: string | number };
+  "sponsor-entry-update": { id: string | number; name?: string; amount_yuan?: number; note?: string; anonymous?: boolean; hidden?: boolean };
+  "points-accounts": PageRequest & { min_balance?: number; max_balance?: number };
+  "points-ledger": PageRequest & { user_id?: string; reason?: string };
+  "points-checkins": PageRequest & { user_id?: string };
+  "points-offers": PageRequest & { active?: boolean; kind?: string; seller_id?: string };
+  "points-offer-save": { id?: string | number; title: string; detail?: string; price: number; stock: number; kind: string; seller?: string; seller_id?: string; active?: boolean };
+  "points-offer-toggle": { id: string | number; active: boolean; reason?: string };
+  "points-orders": PageRequest & { kind?: string; buyer?: string; seller_id?: string };
+  "points-order-update": { id: string | number; status: string; reason: string };
+  "points-codes": PageRequest & { offer_id?: string };
+  "points-codes-import": { offer_id: string | number; codes: string[]; reason?: string };
+  "points-codes-void": { id: string | number; reason: string };
+  "points-adjust": { user_id: string | number; delta: number; reason: string; idempotency_key: string };
+  "hyperos-metadata": Record<string, never>; "hyperos-releases": PageRequest & { release_type?: string; region?: string; codename?: string };
+  "hyperos-devices": PageRequest & { brand?: string }; "hyperos-reviews": PageRequest & { target_type?: string; rating?: number; hidden?: boolean };
+  "hyperos-review-moderate": { id: string | number; hidden: boolean; reason: string };
+  "hyperos-topics": PageRequest & { user_id?: string }; "hyperos-subscriptions": PageRequest & { enabled?: boolean };
+  "diagnostics-list": PageRequest & { domain: string; canta_version?: string; model?: string; stage?: string; outcome?: string; code?: string };
+  "diagnostics-detail": { domain: string; id: string | number }; "diagnostics-summary": { domain?: string; from?: string; to?: string };
+  "diagnostics-note-save": { domain: string; id: string | number; status: string; note: string };
+  "release-info": Record<string, never>; "system-config": PageRequest & { published?: boolean | string };
+  "system-config-history": PageRequest & { key: string };
+  "system-config-save": { key: string; value: unknown; description?: string; note?: string };
+  "system-config-publish": { key: string; published: boolean; note?: string };
+  "system-config-rollback": { key: string; version_id: string | number; note?: string };
+  "config-inventory": Record<string, never>;
+  "access-list": PageRequest; "access-roles": Record<string, never>;
+  "access-create": { label: string; token_sha256: string; role: string };
+  "access-revoke": { token_sha256: string }; "access-role-set": { token_sha256: string; role: string };
+  "tools-export": { domain: string; format: "csv" | "json"; q?: string; status?: string; from?: string; to?: string; content_domain?: string; [key: string]: unknown };
+  "tools-batch-preview": { action: string; items: Array<{ domain: string; id: string | number }> };
+  "tools-batch": { action: string; items: Array<{ domain: string; id: string | number }>; reason: string };
+  "tools-quality": Record<string, never>; "tools-quality-fix": { check: string; dry_run: boolean; reason?: string };
+};
+
+export function adminPost<T>(action: AdminActionName, payload: Record<string, unknown> = {}): Promise<T> {
+  return post<T>(action, payload);
+}
+export async function adminExport(payload: AdminActionPayloads["tools-export"]): Promise<void> {
+  const response = await client.post<Blob>("tools-export", payload, { responseType: "blob" });
+  const url = URL.createObjectURL(response.data);
+  try {
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    const disposition = String(response.headers?.["content-disposition"] || "");
+    const matched = /filename="?([^";]+)"?/i.exec(disposition);
+    anchor.download = matched?.[1] || `unicanta-${payload.domain}-${new Date().toISOString().slice(0, 10)}.${payload.format}`;
+    anchor.click();
+  } finally { URL.revokeObjectURL(url); }
+}
+
 export const adminApi = {
   check: (token: string) => axios.post<boolean>("/api/v1/admin/check", { token }, { headers: { "Content-Type": "application/json" } }).then((r) => { if (r.data !== true) throw new Error("token 无效"); return true; }),
   stats: () => post<Stats>("stats"),
   users: (search = "") => post<User[]>("users", { p_search: search, p_limit: 50, p_offset: 0 }),
   userDetail: (id: string) => post<User & { device_keys?: string[]; credentials?: { kind: string; fingerprint_short: string }[] }>("user-detail", { p_user_id: id }),
-  bans: () => post<any[]>("bans"),
-  ban: (id: string, reason: string) => post("ban", { p_user_id: id, p_reason: reason }),
-  unban: (id: string) => post("unban", { p_ban_id: id }),
+  bans: () => post<AdminRow[]>("bans"),
+  ban: (id: string, reason: string) => post<{ ok: boolean }>("ban", { p_user_id: id, p_reason: reason }),
+  unban: (id: string) => post<{ ok: boolean }>("unban", { p_ban_id: id }),
   content: (domain: string, q = "") => post<ContentItem[]>("content", { domain, q, limit: 50, offset: 0 }),
-  moderate: (domain: string, id: string, hidden: boolean) => post("content-moderate", { domain, id, hidden }),
+  moderate: (domain: string, id: string, hidden: boolean) => post<{ ok: boolean }>("content-moderate", { domain, id, hidden }),
   airportComments: (q = "", airportId = "") => post<AirportComment[]>("airport-comments", { q, airport_id: airportId, limit: 100, offset: 0 }),
   airportReviewAirports: () => post<AirportReviewAirport[]>("airport-review-airports"),
-  setAirportCommentVisibility: (id: string, authorOnly: boolean) => post("airport-comment-visibility", { id, author_only: authorOnly }),
+  setAirportCommentVisibility: (id: string, authorOnly: boolean) => post<{ ok: boolean }>("airport-comment-visibility", { id, author_only: authorOnly }),
   airports: (q = "") => post<AirportItem[]>("airports", { q, limit: 500, offset: 0 }),
   saveAirport: (payload: Record<string, unknown>) => post<{ ok: boolean; id: string; created?: boolean }>("airport-save", payload),
-  copyAirport: (id: string, name?: string) => post("airport-copy", { id, name }),
-  saveAirportOrder: (ids: string[]) => post("airport-order", { ids }),
-  setAirportApproval: (id: string, approved: boolean) => post("airport-approve", { id, approved }),
-  setAirportVotes: (id: string, agrees: number, disagrees: number) => post("airport-votes-set", { id, agrees, disagrees }),
+  copyAirport: (id: string, name?: string) => post<{ ok: boolean }>("airport-copy", { id, name }),
+  saveAirportOrder: (ids: string[]) => post<{ ok: boolean }>("airport-order", { ids }),
+  setAirportApproval: (id: string, approved: boolean) => post<{ ok: boolean }>("airport-approve", { id, approved }),
+  setAirportVotes: (id: string, agrees: number, disagrees: number) => post<{ ok: boolean }>("airport-votes-set", { id, agrees, disagrees }),
   airportCatalogSignups: () => post<Record<string, string>>("airport-catalog-signups"),
   sponsors: (status: string) => post<SponsorClaim[]>("sponsor-claims", { status }),
-  reviewSponsor: (payload: Record<string, unknown>) => post("sponsor-claim-review", payload)
+  reviewSponsor: (payload: Record<string, unknown>) => post<{ ok: boolean }>("sponsor-claim-review", payload)
 };

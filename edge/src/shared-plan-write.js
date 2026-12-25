@@ -174,7 +174,8 @@ const LIST_SQL = `
           coalesce((SELECT cover_image FROM shared_plan_settings x WHERE x.plan_id = s.id), '') AS cover_image,
    CASE WHEN ? = '' THEN 0 WHEN s.author_id = ? THEN 1 ELSE 0 END AS is_owner
     FROM shared_plans s
-    WHERE coalesce((SELECT visibility FROM shared_plan_settings x WHERE x.plan_id = s.id), 'public') = 'public' OR (COALESCE(?, '') <> '' AND s.author_id = ?)
+    WHERE (coalesce((SELECT visibility FROM shared_plan_settings x WHERE x.plan_id = s.id), 'public') = 'public' OR (COALESCE(?, '') <> '' AND s.author_id = ?))
+      AND NOT EXISTS (SELECT 1 FROM admin_shared_plan_moderation m WHERE m.plan_id = s.id AND m.hidden = 1)
    ORDER BY recommends DESC, s.created_at DESC
    LIMIT ${MAX_PLANS}
 `;

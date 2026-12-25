@@ -23,6 +23,10 @@
 //   * 旧 admin_ban 的「硬删 canta_users + 移出群聊」：D1 版保留 principal 以便审计与解封，
 //     封禁靠 identity_ban + identity_ban_fingerprint（identity.js 的 bind/resolve 会拒绝）。
 
+// 后台全量管理扩展：域模块与共享角色/审计工具。
+import { adminModules } from "./admin-modules/index.js";
+import { roleAllowed, roleForHash } from "./admin-core.js";
+
 const MAX_BODY_BYTES = 16 * 1024;
 const MIN_TOKEN_LENGTH = 8;
 const MAX_TOKEN_LENGTH = 512;
@@ -66,6 +70,7 @@ const ACTIONS = new Set([
   "sponsor-claims",
   "sponsor-claim-review",
 ]);
+for (const action of adminModules.keys()) ACTIONS.add(action);
 
 const CONTENT_DOMAINS = new Set(["comments", "posts", "post_comments", "plans", "shared_plan_comments", "groups", "messages"]);
 
@@ -469,11 +474,11 @@ function digestMatches(digest, candidates) {
   return accumulator === 1;
 }
 
-async function readJsonBody(request) {
+async function readJsonBody(request, maxBytes = MAX_BODY_BYTES) {
   const declared = Number(request.headers.get("content-length") || 0);
-  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) return { tooLarge: true };
+  if (Number.isFinite(declared) && declared > maxBytes) return { tooLarge: true };
   const text = await request.text();
-  if (text.length > MAX_BODY_BYTES) return { tooLarge: true };
+  if (text.length > maxBytes) return { tooLarge: true };
   if (text.trim() === "") return { value: {} };
   try {
     const value = JSON.parse(text);
@@ -571,9 +576,20 @@ function parseHidden(value) {
 
 async function audit(env, action, domain, targetId, detail = "", now = canonicalUtc()) {
   try {
-    await env.DB.prepare(AUDIT_SQL)
-      .bind(action, domain, String(targetId).slice(0, 80), String(detail).slice(0, 300), now)
-      .run();
+    const statements = [
+      env.DB.prepare(AUDIT_SQL)
+        .bind(action, domain, String(targetId).slice(0, 80), String(detail).slice(0, 300), now),
+    ];
+    try {
+      statements.push(env.DB.prepare(
+        `INSERT INTO admin_audit_events
+           (action, domain, target_id, actor, role, result, reason, before_json, after_json, created_at)
+         VALUES (?, ?, ?, 'admin', '', 'ok', ?, '', '', ?)`,
+      ).bind(String(action).slice(0, 60), String(domain).slice(0, 40), String(targetId).slice(0, 120), String(detail).slice(0, 300), now));
+    } catch {
+      // 事件表不存在时只写旧审计表。
+    }
+    await env.DB.batch(statements);
   } catch {
     // 审计写入失败不改变已完成的管理动作结果。
   }
@@ -1208,7 +1224,10 @@ async function reviewSponsorClaim(env, payload) {
   return json({ ok: true, status: "approved", id: Number(entryId) });
 }
 
-async function dispatch(env, action, payload) {
+async function dispatch(env, action, payload, ctx) {
+  if (adminModules.has(action)) {
+    return adminModules.get(action)(env, payload, ctx);
+  }
   switch (action) {
     case "check":
       return json(true);
@@ -1269,7 +1288,7 @@ export async function adminConsole(request, env, action) {
   }
   if (!hasD1(env)) return json({ error: "service_unavailable" }, 503);
 
-  const parsed = await readJsonBody(request);
+  const parsed = await readJsonBody(request, action === "recommend-catalog-save" ? 262144 : MAX_BODY_BYTES);
   if (parsed.tooLarge) return json({ error: "payload_too_large" }, 413);
   if (parsed.invalid) return json({ error: "invalid_json" }, 400);
   const payload = parsed.value ?? {};
@@ -1305,8 +1324,25 @@ export async function adminConsole(request, env, action) {
       : json({ error: "unauthorized" }, 401);
   }
 
+  let matchedHash = "";
   try {
-    return await dispatch(env, action, payload);
+    const digest = await sha256Hex(token);
+    matchedHash = hashes.find((hash) => hash === digest) ?? "";
+  } catch {
+    matchedHash = "";
+  }
+  const role = matchedHash ? await roleForHash(env, matchedHash) : "superadmin";
+  const ctx = {
+    role,
+    actor: `admin:${role}:${(matchedHash || "env").slice(0, 8)}`,
+    tokenHash: matchedHash,
+  };
+  if (!roleAllowed(role, action)) {
+    return json({ error: "forbidden" }, 403);
+  }
+
+  try {
+    return await dispatch(env, action, payload, ctx);
   } catch {
     return json({ error: "internal_error" }, 500);
   }

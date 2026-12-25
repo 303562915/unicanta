@@ -185,7 +185,10 @@ const CODES_INSERT_SQL = `
 // 架位 —— 那种架位会让买家点了兑换才知道没货。
 const OFFER_STOCK_SYNC_SQL = `
   UPDATE point_offers
-     SET stock = (SELECT count(*) FROM point_offer_codes WHERE offer_id = ?), updated_at = ?
+     SET stock = (
+       SELECT count(*) FROM point_offer_codes c
+        WHERE c.offer_id = ? AND NOT EXISTS (SELECT 1 FROM admin_point_code_voids v WHERE v.code_id = c.id)
+     ), updated_at = ?
    WHERE id = ?
 `;
 // 一件商品 + 「有没有码池」。`has_pool` 是原函数 `point_offer_redeem` 里那个 `select exists(...)`
@@ -195,7 +198,11 @@ const OFFER_ROW_SQL = `
   SELECT o.id AS id, o.title AS title, o.detail AS detail, o.price AS price, o.kind AS kind,
          o.seller AS seller, o.seller_id AS seller_id, o.active AS active, o.stock AS stock,
          o.deliverable AS deliverable,
-         EXISTS (SELECT 1 FROM point_offer_codes c WHERE c.offer_id = o.id) AS has_pool
+         EXISTS (
+           SELECT 1 FROM point_offer_codes c
+            WHERE c.offer_id = o.id
+              AND NOT EXISTS (SELECT 1 FROM admin_point_code_voids v WHERE v.code_id = c.id)
+         ) AS has_pool
     FROM point_offers o
    WHERE o.id = ?
 `;
@@ -228,6 +235,7 @@ const CODE_CLAIM_SQL = `
      SET claimed_by = ?, claimed_at = ?
    WHERE id = (SELECT id FROM point_offer_codes
                 WHERE offer_id = ? AND claimed_by IS NULL
+                  AND NOT EXISTS (SELECT 1 FROM admin_point_code_voids v WHERE v.code_id = point_offer_codes.id)
                 ORDER BY id LIMIT 1)
   RETURNING id, code
 `;

@@ -6,7 +6,6 @@
         <p>{{ subtitle }}</p>
       </div>
       <el-button
-        v-if="mode !== 'users' && mode !== 'content' && mode !== 'sponsors'"
         round
         :icon="Refresh"
         @click="load"
@@ -289,7 +288,7 @@ import { ElMessage, ElMessageBox } from "element-plus";
 import { Refresh, Search } from "@element-plus/icons-vue";
 import { adminApi, type AirportComment, type AirportReviewAirport, type ContentItem, type SponsorClaim, type Stats, type User } from "../../api/admin";
 const props = defineProps<{ mode: "overview" | "users" | "bans" | "content" | "airport-reviews" | "sponsors" }>();
-const titleMap = { overview: "运营概览", users: "用户管理", bans: "封禁管理", content: "内容审核", "airport-reviews": "机场评价管理", sponsors: "赞助审核" };
+const titleMap = { overview: "运营概览", users: "用户管理", bans: "封禁管理", content: "内容审核", "airport-reviews": "机场评价", sponsors: "赞助审核" };
 const subtitleMap = { overview: "实时查看边缘数据与审核队列", users: "搜索身份、设备摘要与最近在线状态", bans: "管理用户封禁与指纹封禁", content: "统一处理社区内容", "airport-reviews": "审核机场评价，可将极端评论设为仅作者本人可见", sponsors: "核对申报并维护赞助榜" };
 const title = computed(() => titleMap[props.mode]); const subtitle = computed(() => subtitleMap[props.mode]);
 const loading = ref(false); const search = ref(""); const stats = ref<Stats>(); const users = ref<User[]>([]); const detail = ref<any>(); const detailVisible = ref(false); const bans = ref<any[]>([]); const content = ref<ContentItem[]>([]); const airportComments = ref<AirportComment[]>([]); const airportOptions = ref<AirportReviewAirport[]>([]); const airportFilter = ref(""); const sponsors = ref<SponsorClaim[]>([]); const domain = ref("comments"); const sponsorStatus = ref("pending");

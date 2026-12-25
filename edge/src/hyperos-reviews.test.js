@@ -24,6 +24,7 @@ class SqliteD1 {
       CREATE TABLE identity_credential_fingerprint (fingerprint TEXT PRIMARY KEY NOT NULL, user_id TEXT NOT NULL, kind TEXT NOT NULL);
       CREATE TABLE identity_ban (user_id TEXT PRIMARY KEY NOT NULL, reason TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT '');
       CREATE TABLE write_throttle (bucket TEXT NOT NULL, key TEXT NOT NULL, window_start INTEGER NOT NULL, count INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (bucket, key));
+      CREATE TABLE admin_hyperos_review_moderation (review_id INTEGER PRIMARY KEY NOT NULL, hidden INTEGER NOT NULL DEFAULT 0, reason TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL);
     `);
     this.db.exec(MIGRATION);
   }

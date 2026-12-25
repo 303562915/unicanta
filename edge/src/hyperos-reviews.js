@@ -32,6 +32,7 @@ const LIST_SQL = `
          author_id, author_name, device_model, system_name, created_at
     FROM hyperos_reviews
    WHERE target_type = ?
+     AND NOT EXISTS (SELECT 1 FROM admin_hyperos_review_moderation m WHERE m.review_id = hyperos_reviews.id AND m.hidden = 1)
    ORDER BY created_at DESC, id DESC
    LIMIT ?
 `;
