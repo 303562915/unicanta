@@ -42,7 +42,7 @@ jobs:
       - name: ⚙️ Setup Gradle
         uses: gradle/actions/setup-gradle@34200a0beec884c862797c4cb3a7f0a9a0ce5c28 # v6
         with:
-          cache-provider: basic
+          cache-provider: enhanced
 
       - name: 🔧 Make gradlew executable
         run: chmod +x gradlew
@@ -78,7 +78,7 @@ jobs:
       - name: ⚙️ Setup Gradle
         uses: gradle/actions/setup-gradle@34200a0beec884c862797c4cb3a7f0a9a0ce5c28 # v6
         with:
-          cache-provider: basic
+          cache-provider: enhanced
 
       - name: 🔧 Make gradlew executable
         run: chmod +x gradlew
@@ -124,7 +124,7 @@ jobs:
       - name: ⚙️ Setup Gradle
         uses: gradle/actions/setup-gradle@34200a0beec884c862797c4cb3a7f0a9a0ce5c28 # v6
         with:
-          cache-provider: basic
+          cache-provider: enhanced
 
       - name: 🔍 Check whether the keystore secret is configured
         id: keystore
