@@ -2059,7 +2059,9 @@ class AndroidCantaPlatform(
         val extension = if (dot >= 0) fileName.substring(dot) else ""
         val prefix = "$base ("
         if (!name.startsWith(prefix) || !name.endsWith(")$extension")) return false
-        val number = name.substring(prefix.length, name.length - extension.length - 1)
+        val end = name.length - extension.length - 1
+        if (end <= prefix.length) return false
+        val number = name.substring(prefix.length, end)
         return number.isNotEmpty() && number.all { it.isDigit() }
     }
 
