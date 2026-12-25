@@ -279,7 +279,8 @@ const ROUTES = {
     // 清单校验仍然只核投影表（`row_count` 是「这一代从 Supabase 灌进来多少行」）。
     view: "airport_entries_visible",
     select: `id,name,url,summary,kind,author,author_id,created_at,approved,has_subscription,agrees,disagrees,stars,rating_count,detail_json`,
-    orderBy: "source_id_order DESC",
+    // 后台机场管理可以手动调整顺序；没有排过的行沿用原来的 id 倒序排在后面。
+    orderBy: "coalesce((SELECT o.position FROM airport_entry_order o WHERE o.entry_id = id), 999999) ASC, source_id_order DESC",
     params: SNAPSHOT_PARAMS,
     // 带 token 时每行多一个 `mine`（true 认同 / false 不认同 / null 没投过或没问到），
     // 机场页据此点亮「我点过 / 我赞过」的按钮，不再只靠手机本地记忆。
@@ -780,7 +781,9 @@ export async function readSnapshot(request, env, kind) {
       // 0015 还没应用时视图不存在。这个顺序问题是真实存在的：代码先上、迁移在额度恢复后才跑，
       // 而「视图不存在」不该把整个域变成 503 —— 退回投影表即可，只是暂时看不见本机刚写的行。
       if (!route.view) throw error;
-      const fallbackSql = `SELECT ${route.select}, source_id_order FROM ${route.table} ${where} ORDER BY ${route.orderBy} LIMIT ?`;
+      // 0101 之前没有 airport_entry_order 表时退回旧排序，避免机场列表整页 503。
+      const fallbackOrderBy = kind === "airportEntries" ? "source_id_order DESC" : route.orderBy;
+      const fallbackSql = `SELECT ${route.select}, source_id_order FROM ${route.table} ${where} ORDER BY ${fallbackOrderBy} LIMIT ?`;
       result = await env.DB.prepare(fallbackSql).bind(...binds, limit + 1).all();
     }
     if (!result || !Array.isArray(result.results)) return unavailable(request);

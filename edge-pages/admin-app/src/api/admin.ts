@@ -20,6 +20,7 @@ export type User = { id: string; name: string; model?: string; codename?: string
 export type ContentItem = { id: string; title?: string; body?: string; author?: string; source?: string; hidden?: boolean; created_at?: string; post_id?: string; plan_id?: string };
 export type AirportComment = { id: string; source: string; airport_id: string; airport_name?: string; airport_kind?: string; author?: string; author_id?: string; body?: string; created_at?: string; author_only?: boolean; hidden?: boolean };
 export type AirportReviewAirport = { id: string; name: string; kind: string; comment_count: number };
+export type AirportItem = { id: string; name: string; kind: string; url: string; subscribe_url?: string; summary?: string; author?: string; author_id?: string; approved?: boolean; detail_json?: string; has_subscription?: boolean; source?: string; created_at?: string; updated_at?: string; position?: number | null };
 export type SponsorClaim = { id: string; owner?: string; claimed_amount?: number; confirmed_amount?: number; name?: string; anonymous?: boolean; status: string; created_at?: string; payment_time?: string };
 export const adminApi = {
   check: (token: string) => axios.post<boolean>("/api/v1/admin/check", { token }, { headers: { "Content-Type": "application/json" } }).then((r) => { if (r.data !== true) throw new Error("token 无效"); return true; }),
@@ -34,6 +35,10 @@ export const adminApi = {
   airportComments: (q = "", airportId = "") => post<AirportComment[]>("airport-comments", { q, airport_id: airportId, limit: 100, offset: 0 }),
   airportReviewAirports: () => post<AirportReviewAirport[]>("airport-review-airports"),
   setAirportCommentVisibility: (id: string, authorOnly: boolean) => post("airport-comment-visibility", { id, author_only: authorOnly }),
+  airports: (q = "") => post<AirportItem[]>("airports", { q, limit: 500, offset: 0 }),
+  saveAirport: (payload: Record<string, unknown>) => post("airport-save", payload),
+  copyAirport: (id: string, name?: string) => post("airport-copy", { id, name }),
+  saveAirportOrder: (ids: string[]) => post("airport-order", { ids }),
   sponsors: (status: string) => post<SponsorClaim[]>("sponsor-claims", { status }),
   reviewSponsor: (payload: Record<string, unknown>) => post("sponsor-claim-review", payload)
 };

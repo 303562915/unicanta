@@ -56,6 +56,10 @@ const ACTIONS = new Set([
   "airport-comments",
   "airport-comment-visibility",
   "airport-review-airports",
+  "airports",
+  "airport-save",
+  "airport-copy",
+  "airport-order",
   "sponsor-claims",
   "sponsor-claim-review",
 ]);
@@ -373,6 +377,41 @@ const AIRPORT_REVIEW_AIRPORTS_SQL = `
     ) c
    GROUP BY c.airport_id
    ORDER BY name, c.airport_id
+`;
+
+const AIRPORTS_SQL = `
+  SELECT a.id, a.name, a.kind, a.url, a.subscribe_url, a.summary, a.author, a.author_id,
+         a.approved, a.detail_json, a.has_subscription, a.source, a.created_at, a.updated_at,
+         o.position AS position
+    FROM (
+      SELECT e.id AS id, e.name AS name, e.kind AS kind, e.url AS url,
+             e.subscribe_url AS subscribe_url, e.summary AS summary, e.author AS author,
+             e.author_id AS author_id, e.approved AS approved, e.detail_json AS detail_json,
+             CASE WHEN trim(e.subscribe_url) <> '' THEN 1 ELSE 0 END AS has_subscription,
+             'local' AS source, e.created_at AS created_at, e.updated_at AS updated_at
+        FROM airport_entries e
+      UNION ALL
+      SELECT s.id AS id, s.name AS name, s.kind AS kind, s.url AS url,
+             '' AS subscribe_url, s.summary AS summary, s.author AS author,
+             s.author_id AS author_id, s.approved AS approved, s.detail_json AS detail_json,
+             s.has_subscription AS has_subscription, 'snapshot' AS source,
+             s.created_at AS created_at, s.created_at AS updated_at
+        FROM airport_entries_snapshot s
+       WHERE NOT EXISTS (SELECT 1 FROM airport_entries e WHERE e.id = s.id)
+    ) a
+    LEFT JOIN airport_entry_order o ON o.entry_id = a.id
+   WHERE ? = '' OR a.id = ? OR (a.name || ' ' || a.author) LIKE ? ESCAPE '\\'
+   ORDER BY CASE WHEN o.position IS NULL THEN 1 ELSE 0 END, coalesce(o.position, 0) ASC, a.id DESC
+   LIMIT ? OFFSET ?
+`;
+
+const AIRPORT_MANAGE_ROW_SQL = `
+  SELECT id, name, kind, url, subscribe_url, summary, author, author_id, approved, detail_json, created_at, updated_at
+    FROM airport_entries WHERE id = ?
+`;
+const AIRPORT_MANAGE_SNAPSHOT_SQL = `
+  SELECT id, name, kind, url, '' AS subscribe_url, summary, author, author_id, approved, detail_json, created_at
+    FROM airport_entries_snapshot WHERE id = ?
 `;
 
 const STATS_TABLES = [
@@ -851,6 +890,181 @@ async function moderateAirportComment(env, payload) {
   return json({ ok: true, id: raw, author_only: authorOnly });
 }
 
+async function listAirports(env, payload) {
+  const q = cleanSearch(payload.q ?? payload.p_search);
+  const like = `%${escapeLike(q)}%`;
+  const limit = clampInt(payload.limit ?? payload.p_limit, 100, 1, 500);
+  const offset = clampInt(payload.offset ?? payload.p_offset, 0, 0, 10000);
+  const result = await env.DB.prepare(AIRPORTS_SQL).bind(q, q, like, limit, offset).all();
+  return json((result.results ?? []).map((row) => ({
+    ...row,
+    approved: Boolean(row.approved),
+    has_subscription: Boolean(row.has_subscription),
+    position: row.position === null || row.position === undefined ? null : Number(row.position),
+  })));
+}
+
+function newAirportId() {
+  const random = crypto.getRandomValues(new Uint32Array(1))[0] % 1000;
+  return String(Date.now() * 1000 + random);
+}
+
+function canonicalAirportTime(value, fallback) {
+  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/.test(value)
+    ? value
+    : fallback;
+}
+
+function parseAirportInput(payload, existing = null) {
+  const name = String(payload.name ?? existing?.name ?? "").trim().slice(0, 60);
+  if (name === "") return { error: "invalid_name" };
+  const kindRaw = String(payload.kind ?? existing?.kind ?? "airport").trim();
+  if (!["airport", "self", "residential"].includes(kindRaw)) return { error: "invalid_kind" };
+  const url = String(payload.url ?? existing?.url ?? "").trim();
+  if (url.length > 400) return { error: "invalid_url" };
+  if (url !== "" && !/^https?:\/\/\S+$/i.test(url)) return { error: "invalid_url" };
+  const subscribeUrl = String(payload.subscribe_url ?? existing?.subscribe_url ?? "").trim();
+  if (subscribeUrl.length > 600) return { error: "invalid_subscribe_url" };
+  if (subscribeUrl !== "" && !/^(https?:\/\/|ss:\/\/|ssr:\/\/|vmess:\/\/|vless:\/\/|trojan:\/\/|hysteria:\/\/|hysteria2:\/\/|hy2:\/\/|tuic:\/\/)\S+$/i.test(subscribeUrl)) {
+    return { error: "invalid_subscribe_url" };
+  }
+  const summary = String(payload.summary ?? existing?.summary ?? "").trim().slice(0, 400);
+  const author = String(payload.author ?? existing?.author ?? "").trim().slice(0, 60);
+  const authorId = String(payload.author_id ?? existing?.author_id ?? "admin").trim().slice(0, 60) || "admin";
+  const approved = payload.approved === undefined
+    ? Number(existing?.approved ?? 0)
+    : Number(parseHidden(payload.approved) ?? 0);
+  let detail = payload.detail_json ?? payload.detail;
+  if (detail === undefined || detail === null) detail = existing?.detail_json ?? "{}";
+  if (typeof detail !== "string") detail = JSON.stringify(detail);
+  try {
+    const parsed = JSON.parse(detail);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return { error: "invalid_detail_json" };
+    detail = JSON.stringify(parsed);
+  } catch {
+    return { error: "invalid_detail_json" };
+  }
+  return {
+    value: { name, kind: kindRaw, url, subscribeUrl, summary, author, authorId, approved, detail },
+  };
+}
+
+async function saveAirport(env, payload) {
+  const rawId = payload.id ?? payload.p_id;
+  let id = null;
+  if (rawId !== undefined && rawId !== null && String(rawId).trim() !== "") {
+    id = parseId(rawId);
+    if (!id) return json({ error: "invalid_id" }, 400);
+  }
+  let existing = null;
+  let local = null;
+  if (id) {
+    local = await env.DB.prepare(AIRPORT_MANAGE_ROW_SQL).bind(id).first();
+    existing = local ?? await env.DB.prepare(AIRPORT_MANAGE_SNAPSHOT_SQL).bind(id).first();
+    if (!existing) return json({ error: "not_found" }, 404);
+  }
+  const parsed = parseAirportInput(payload, existing);
+  if (parsed.error) return json({ error: parsed.error }, 400);
+  const value = parsed.value;
+  const now = canonicalUtc();
+
+  if (existing) {
+    if (local) {
+      await env.DB.prepare(
+        `UPDATE airport_entries
+            SET name = ?, kind = ?, url = ?, subscribe_url = ?, summary = ?, author = ?,
+                author_id = ?, approved = ?, detail_json = ?, updated_at = ?
+          WHERE id = ?`,
+      ).bind(value.name, value.kind, value.url, value.subscribeUrl, value.summary, value.author,
+        value.authorId, value.approved, value.detail, now, id).run();
+    } else {
+      const createdAt = canonicalAirportTime(existing.created_at, now);
+      await env.DB.prepare(
+        `INSERT INTO airport_entries (
+           id, name, kind, url, subscribe_url, summary, author, author_id, approved, detail_json, created_at, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).bind(id, value.name, value.kind, value.url, value.subscribeUrl, value.summary, value.author,
+        value.authorId, value.approved, value.detail, createdAt, now).run();
+    }
+    await audit(env, "airport-update", "airports", id, value.name, now);
+    return json({ ok: true, id, created: !local });
+  }
+
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const newId = newAirportId();
+    try {
+      const result = await env.DB.prepare(
+        `INSERT INTO airport_entries (
+           id, name, kind, url, subscribe_url, summary, author, author_id, approved, detail_json, created_at, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).bind(newId, value.name, value.kind, value.url, value.subscribeUrl, value.summary, value.author,
+        value.authorId, value.approved, value.detail, now, now).run();
+      if (Number(result?.meta?.changes ?? 0) === 1) {
+        await audit(env, "airport-create", "airports", newId, value.name, now);
+        return json({ ok: true, id: newId, created: true });
+      }
+    } catch {
+      // id 撞了就换一个随机尾巴重试。
+    }
+  }
+  return json({ error: "write_failed" }, 503);
+}
+
+async function copyAirport(env, payload) {
+  const id = parseId(payload.id ?? payload.p_id);
+  if (!id) return json({ error: "invalid_id" }, 400);
+  const local = await env.DB.prepare(AIRPORT_MANAGE_ROW_SQL).bind(id).first();
+  const row = local ?? await env.DB.prepare(AIRPORT_MANAGE_SNAPSHOT_SQL).bind(id).first();
+  if (!row) return json({ error: "not_found" }, 404);
+  const customName = typeof payload.name === "string" ? payload.name.trim() : "";
+  const name = (customName || `${row.name}（副本）`).slice(0, 60);
+  if (name === "") return json({ error: "invalid_name" }, 400);
+  const now = canonicalUtc();
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const newId = newAirportId();
+    try {
+      const result = await env.DB.prepare(
+        `INSERT INTO airport_entries (
+           id, name, kind, url, subscribe_url, summary, author, author_id, approved, detail_json, created_at, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).bind(newId, name, row.kind, row.url, row.subscribe_url ?? "", row.summary, row.author,
+        row.author_id, Number(row.approved ?? 0), row.detail_json ?? "{}", now, now).run();
+      if (Number(result?.meta?.changes ?? 0) === 1) {
+        await audit(env, "airport-copy", "airports", newId, `from=${id}`, now);
+        return json({ ok: true, id: newId });
+      }
+    } catch {
+      // 换随机尾巴重试。
+    }
+  }
+  return json({ error: "write_failed" }, 503);
+}
+
+async function saveAirportOrder(env, payload) {
+  const raw = payload.ids ?? payload.order;
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > 500) {
+    return json({ error: "invalid_order" }, 400);
+  }
+  const ids = [];
+  const seen = new Set();
+  for (const item of raw) {
+    const id = parseId(item);
+    if (!id || seen.has(id)) return json({ error: "invalid_order" }, 400);
+    seen.add(id);
+    ids.push(id);
+  }
+  const now = canonicalUtc();
+  const statements = [env.DB.prepare("DELETE FROM airport_entry_order")];
+  ids.forEach((id, index) => {
+    statements.push(env.DB.prepare(
+      "INSERT INTO airport_entry_order (entry_id, position) VALUES (?, ?)",
+    ).bind(id, index));
+  });
+  await env.DB.batch(statements);
+  await audit(env, "airport-order", "airports", "order", `count=${ids.length}`, now);
+  return json({ ok: true, count: ids.length });
+}
+
 function canonicalPaymentTime(value) {
   if (typeof value !== "string" && typeof value !== "number") return null;
   const ms = typeof value === "number" ? value : Date.parse(value);
@@ -955,6 +1169,14 @@ async function dispatch(env, action, payload) {
       return moderateAirportComment(env, payload);
     case "airport-review-airports":
       return listAirportReviewAirports(env);
+    case "airports":
+      return listAirports(env, payload);
+    case "airport-save":
+      return saveAirport(env, payload);
+    case "airport-copy":
+      return copyAirport(env, payload);
+    case "airport-order":
+      return saveAirportOrder(env, payload);
     case "sponsor-claims":
       return listSponsorClaims(env, payload);
     case "sponsor-claim-review":

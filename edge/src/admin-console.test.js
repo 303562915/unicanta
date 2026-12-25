@@ -23,7 +23,7 @@ const STAMP24 = "2026-12-16T00:00:00.000Z";
 function applyMigrations(db) {
   // 只应用 0069（本套件依赖的最后一版）；后续迁移由其他会话并行添加，形状可能变化。
   const files = readdirSync(MIGRATIONS_DIR)
-    .filter((name) => name.endsWith(".sql") && (name <= "0069_admin_console.sql" || name === "0100_airport_comment_visibility.sql"))
+    .filter((name) => name.endsWith(".sql") && (name <= "0069_admin_console.sql" || name === "0100_airport_comment_visibility.sql" || name === "0101_airport_manage_order.sql"))
     .sort();
   for (const name of files) {
     for (const statement of splitStatements(readFileSync(resolve(MIGRATIONS_DIR, name), "utf8"))) {
@@ -401,6 +401,50 @@ describe("admin console — 内容审核与统计", () => {
     await authed(env, "airport-comment-visibility", { id: "edge:901", author_only: false });
     expect(env.DB.get("SELECT count(*) AS n FROM airport_comment_hidden_overlay").n).toBe(0);
     expect((await authed(env, "airport-comment-visibility", { id: "bad", author_only: true })).status).toBe(400);
+  });
+
+  it("机场管理可新增、编辑、复制并调整顺序", async () => {
+    const env = makeEnv();
+    env.DB.run(
+      `INSERT INTO airport_entries (id, name, kind, url, subscribe_url, summary, author, author_id, approved, detail_json, created_at, updated_at)
+       VALUES ('701', '原机场', 'airport', 'https://a.example', 'https://sub.example', '简介', '管理员', 'admin', 1, '{}', ?, ?)`,
+      STAMP27, STAMP27,
+    );
+    env.DB.run(
+      `INSERT INTO airport_entries_snapshot
+         (id, source_id_order, name, url, summary, kind, author, author_id, created_at, approved,
+          agrees, disagrees, stars, rating_count, detail_json, snapshot_generation, has_subscription)
+       VALUES ('702', ?, '快照机场', '', '', 'self', '作者', '10001', ?, 1, 0, 0, 0, 0, '{}', 'g1', 0)`,
+      "0".repeat(127) + "2", STAMP27,
+    );
+
+    const list = await authed(env, "airports", { q: "", limit: 100 });
+    expect(list.status).toBe(200);
+    expect(list.json.map((item) => item.id)).toEqual(expect.arrayContaining(["701", "702"]));
+
+    const updateSnapshot = await authed(env, "airport-save", {
+      id: "702", name: "快照机场改", kind: "self", url: "https://b.example", subscribe_url: "",
+      summary: "改", author: "作者", author_id: "10001", approved: true, detail_json: "{}",
+    });
+    expect(updateSnapshot.json).toMatchObject({ ok: true, id: "702" });
+    expect(env.DB.get("SELECT name FROM airport_entries WHERE id = '702'").name).toBe("快照机场改");
+
+    const added = await authed(env, "airport-save", {
+      name: "新机场", kind: "airport", url: "https://c.example", subscribe_url: "",
+      summary: "新", author: "管理员", author_id: "admin", approved: false, detail_json: "{}",
+    });
+    expect(added.json.ok).toBe(true);
+    const newId = String(added.json.id);
+
+    const copied = await authed(env, "airport-copy", { id: "701" });
+    expect(copied.json.ok).toBe(true);
+    expect(env.DB.get("SELECT name FROM airport_entries WHERE id = ?", String(copied.json.id)).name).toBe("原机场（副本）");
+
+    const ordered = await authed(env, "airport-order", { ids: ["702", "701", newId] });
+    expect(ordered.json).toMatchObject({ ok: true, count: 3 });
+    const after = await authed(env, "airports", { q: "", limit: 100 });
+    expect(after.json[0].id).toBe("702");
+    expect((await authed(env, "airport-order", { ids: ["bad"] })).status).toBe(400);
   });
 
   it("stats 返回有上限的表计数并标明未覆盖项", async () => {
