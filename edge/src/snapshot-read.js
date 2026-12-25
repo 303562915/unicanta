@@ -559,16 +559,24 @@ async function myMarksOf(env, spec, ids, viewer) {
   const out = new Map();
   if (ids.length === 0) return out;
 
+  // 旧 Supabase 票的 voter 可能存的是当时客户端自报的 token（不一定是现在的 userId）。
+  // 调用方会同时传 userId 与请求头里的 token，这里按任一命中；新票仍是 userId。
+  const viewers = (Array.isArray(viewer) ? viewer : [viewer])
+    .map((value) => (value === null || value === undefined ? "" : String(value)))
+    .filter((value) => value.length > 0);
+  const whoPlaceholders = viewers.map(() => "?").join(",");
+  const placeholders = ids.map(() => "?").join(",");
+  const active = spec.mode === "active";
+
   // active / agree 都是「每行只看自己的一票」：一次 IN 查询取整页，
   // 不要按每条机场循环查一次 D1（80 行就是 80 个串行查询，首次进机场页会明显变慢）。
   if (spec.mode === "active" || spec.mode === "agree") {
-    const active = spec.mode === "active";
-    const placeholders = ids.map(() => "?").join(",");
-    const sql = active
-      ? `SELECT ${spec.idColumn} AS id FROM ${spec.table} WHERE ${spec.idColumn} IN (${placeholders}) AND ${spec.whoColumn} = ? AND active = 1`
-      : `SELECT ${spec.idColumn} AS id, agree FROM ${spec.table} WHERE ${spec.idColumn} IN (${placeholders}) AND ${spec.whoColumn} = ?`;
-    const result = await env.DB.prepare(sql).bind(...ids, viewer).all();
     for (const id of ids) out.set(id, active ? false : null);
+    if (viewers.length === 0) return out;
+    const sql = active
+      ? `SELECT ${spec.idColumn} AS id FROM ${spec.table} WHERE ${spec.idColumn} IN (${placeholders}) AND ${spec.whoColumn} IN (${whoPlaceholders}) AND active = 1`
+      : `SELECT ${spec.idColumn} AS id, agree FROM ${spec.table} WHERE ${spec.idColumn} IN (${placeholders}) AND ${spec.whoColumn} IN (${whoPlaceholders})`;
+    const result = await env.DB.prepare(sql).bind(...ids, ...viewers).all();
     for (const row of result?.results ?? []) {
       const id = String(row.id);
       out.set(id, active ? true : Number(row.agree) === 1);
@@ -579,8 +587,8 @@ async function myMarksOf(env, spec, ids, viewer) {
   for (const id of ids) {
     if (spec.mode === "ballot") {
       const result = await env.DB.prepare(
-        `SELECT dimension, choice FROM ${spec.table} WHERE ${spec.idColumn} = ? AND ${spec.whoColumn} = ?`,
-      ).bind(id, viewer).all();
+        `SELECT dimension, choice FROM ${spec.table} WHERE ${spec.idColumn} = ? AND ${spec.whoColumn} IN (${whoPlaceholders})`,
+      ).bind(id, ...viewers).all();
       const marks = {};
       for (const row of result?.results ?? []) marks[String(row.dimension)] = String(row.choice);
       out.set(id, marks);
@@ -802,7 +810,13 @@ export async function readSnapshot(request, env, kind) {
             .map((item) => item[keyField])
             .filter((id) => typeof id === "string" && id.length > 0),
         )];
-        const mine = await myMarksOf(env, spec, ids, viewer);
+        // 同时带上 userId 与请求里的 token：旧 Supabase 逐人票的 voter 可能是 token 形态。
+        const viewerAliases = [
+          ...new Set(
+            [String(viewer), credentialOf(request) ?? ""].filter((value) => value.length > 0),
+          ),
+        ];
+        const mine = await myMarksOf(env, spec, ids, viewerAliases);
         for (const item of items) {
           const key = item[keyField];
           if (key !== undefined && mine.has(key)) item[spec.field] = mine.get(key);
