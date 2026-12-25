@@ -380,9 +380,17 @@ describe("admin console — 内容审核与统计", () => {
        VALUES ('901', 'airport', '32', 'Alice', '10001', '', '', '太垃圾了', ?, NULL, 'local')`,
       STAMP27,
     );
-    const listed = await authed(env, "airport-comments", { q: "太垃圾了", limit: 50 });
+    const listed = await authed(env, "airport-comments", { q: "太垃圾了", airport_id: "32", limit: 50 });
     expect(listed.status).toBe(200);
     expect(listed.json[0]).toMatchObject({ id: "edge:901", airport_id: "32", author: "Alice", author_only: false });
+
+    const airports = await authed(env, "airport-review-airports", {});
+    expect(airports.status).toBe(200);
+    expect(airports.json.find((item) => item.id === "32").comment_count).toBeGreaterThan(0);
+    const filtered = await authed(env, "airport-comments", { q: "", airport_id: "32", limit: 100 });
+    expect(filtered.json.every((item) => item.airport_id === "32")).toBe(true);
+    expect((await authed(env, "airport-comments", { airport_id: "99999", limit: 100 })).json).toEqual([]);
+    expect((await authed(env, "airport-comments", { airport_id: "bad", limit: 100 })).status).toBe(400);
 
     const hidden = await authed(env, "airport-comment-visibility", { id: "edge:901", author_only: true });
     expect(hidden.json).toMatchObject({ ok: true, author_only: true });

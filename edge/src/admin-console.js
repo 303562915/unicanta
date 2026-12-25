@@ -55,6 +55,7 @@ const ACTIONS = new Set([
   "content-moderate",
   "airport-comments",
   "airport-comment-visibility",
+  "airport-review-airports",
   "sponsor-claims",
   "sponsor-claim-review",
 ]);
@@ -326,7 +327,8 @@ const CONTENT_SQL = {
 };
 
 const AIRPORT_COMMENTS_SQL = `
-  SELECT id, source, airport_id, author, author_id, body, created_at, author_only, hidden
+  SELECT c.id, c.source, c.airport_id, c.author, c.author_id, c.body, c.created_at,
+         c.author_only, c.hidden, coalesce(a.name, '') AS airport_name, coalesce(a.kind, '') AS airport_kind
     FROM (
       SELECT 'edge:' || c.id AS id, 'edge' AS source, c.target AS airport_id,
              c.author AS author, c.author_id AS author_id, c.body AS body, c.created_at AS created_at,
@@ -350,10 +352,27 @@ const AIRPORT_COMMENTS_SQL = `
              ) THEN 1 ELSE 0 END AS hidden
         FROM community_comments_shadow s
        WHERE s.source_system = 'supabase' AND s.kind = 'airport'
-    )
-   WHERE ? = '' OR airport_id = ? OR (coalesce(body, '') || ' ' || coalesce(author, '')) LIKE ? ESCAPE '\\'
-   ORDER BY created_at DESC, id DESC
+    ) c
+    LEFT JOIN airport_entries_visible a ON a.id = c.airport_id
+   WHERE (? = '' OR c.airport_id = ?)
+     AND (? = '' OR c.airport_id = ? OR (coalesce(c.body, '') || ' ' || coalesce(c.author, '')) LIKE ? ESCAPE '\\')
+   ORDER BY c.created_at DESC, c.id DESC
    LIMIT ? OFFSET ?
+`;
+
+const AIRPORT_REVIEW_AIRPORTS_SQL = `
+  SELECT c.airport_id AS id,
+         coalesce((SELECT a.name FROM airport_entries_visible a WHERE a.id = c.airport_id LIMIT 1), '机场 #' || c.airport_id) AS name,
+         coalesce((SELECT a.kind FROM airport_entries_visible a WHERE a.id = c.airport_id LIMIT 1), '') AS kind,
+         count(*) AS comment_count
+    FROM (
+      SELECT target AS airport_id FROM comments WHERE kind = 'airport'
+      UNION ALL
+      SELECT target AS airport_id FROM community_comments_shadow
+       WHERE source_system = 'supabase' AND kind = 'airport'
+    ) c
+   GROUP BY c.airport_id
+   ORDER BY name, c.airport_id
 `;
 
 const STATS_TABLES = [
@@ -773,14 +792,28 @@ async function moderateContent(env, payload) {
 
 async function listAirportComments(env, payload) {
   const q = cleanSearch(payload.q ?? payload.p_search);
+  const airportId = String(payload.airport_id ?? payload.p_airport_id ?? "").trim();
+  if (airportId !== "" && !/^[1-9][0-9]{0,19}$/.test(airportId)) return json({ error: "invalid_airport_id" }, 400);
   const like = `%${escapeLike(q)}%`;
   const limit = clampInt(payload.limit ?? payload.p_limit, 50, 1, CONTENT_LIMIT_MAX);
   const offset = clampInt(payload.offset ?? payload.p_offset, 0, 0, 10000);
-  const result = await env.DB.prepare(AIRPORT_COMMENTS_SQL).bind(q, q, like, limit, offset).all();
+  const result = await env.DB.prepare(AIRPORT_COMMENTS_SQL)
+    .bind(airportId, airportId, q, q, like, limit, offset)
+    .all();
   return json((result.results ?? []).map((row) => ({
     ...row,
     author_only: Boolean(row.author_only),
     hidden: Boolean(row.hidden),
+  })));
+}
+
+async function listAirportReviewAirports(env) {
+  const result = await env.DB.prepare(AIRPORT_REVIEW_AIRPORTS_SQL).all();
+  return json((result.results ?? []).map((row) => ({
+    id: String(row.id ?? ""),
+    name: String(row.name ?? ""),
+    kind: String(row.kind ?? ""),
+    comment_count: Number(row.comment_count ?? 0),
   })));
 }
 
@@ -920,6 +953,8 @@ async function dispatch(env, action, payload) {
       return listAirportComments(env, payload);
     case "airport-comment-visibility":
       return moderateAirportComment(env, payload);
+    case "airport-review-airports":
+      return listAirportReviewAirports(env);
     case "sponsor-claims":
       return listSponsorClaims(env, payload);
     case "sponsor-claim-review":
