@@ -55,19 +55,16 @@
         <el-table-column label="点赞 / 踩" width="110" align="center">
           <template #default="scope">{{ scope.row.agrees ?? 0 }} / {{ scope.row.disagrees ?? 0 }}</template>
         </el-table-column>
-        <el-table-column label="审核" width="130">
+        <el-table-column label="操作" width="340" fixed="right">
           <template #default="scope">
             <el-switch
               :model-value="Boolean(scope.row.approved)"
               inline-prompt
               active-text="已审"
               inactive-text="待审"
+              size="small"
               @change="onApproveChange(scope.row, $event)"
             />
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" width="260" fixed="right">
-          <template #default="scope">
             <el-button v-if="!search" link :disabled="scope.$index === 0" @click="move(scope.row, -1)">上移</el-button>
             <el-button v-if="!search" link :disabled="scope.$index === rows.length - 1" @click="move(scope.row, 1)">下移</el-button>
             <el-button link type="primary" @click="openEdit(scope.row)">编辑</el-button>
@@ -382,6 +379,10 @@ onUnmounted(() => window.removeEventListener("koi-admin-refresh", refreshHandler
 .votes-sep {
   margin: 0 8px;
   color: var(--el-text-color-secondary);
+}
+
+.admin-card :deep(.el-switch) {
+  margin-right: 8px;
 }
 
 :deep(.el-table .cell) {
