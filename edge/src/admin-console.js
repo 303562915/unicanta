@@ -393,7 +393,7 @@ const AIRPORTS_SQL = `
     LEFT JOIN airport_entries e ON e.id = v.id
     LEFT JOIN airport_entry_order o ON o.entry_id = v.id
    WHERE ? = '' OR v.id = ? OR (v.name || ' ' || v.author) LIKE ? ESCAPE '\\'
-   ORDER BY CASE WHEN o.position IS NULL THEN 1 ELSE 0 END, coalesce(o.position, 0) ASC, v.source_id_order DESC
+   ORDER BY v.agrees DESC, CASE WHEN o.position IS NULL THEN 1 ELSE 0 END, coalesce(o.position, 0) ASC, v.source_id_order DESC
    LIMIT ? OFFSET ?
 `;
 

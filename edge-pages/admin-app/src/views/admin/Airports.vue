@@ -52,12 +52,16 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="点赞 / 踩" width="110" align="center">
-          <template #default="scope">{{ scope.row.agrees ?? 0 }} / {{ scope.row.disagrees ?? 0 }}</template>
+        <el-table-column label="点赞" width="80" align="center">
+          <template #default="scope">{{ scope.row.agrees ?? 0 }}</template>
+        </el-table-column>
+        <el-table-column label="踩" width="80" align="center">
+          <template #default="scope">{{ scope.row.disagrees ?? 0 }}</template>
         </el-table-column>
         <el-table-column label="操作" width="340" fixed="right">
           <template #default="scope">
             <el-switch
+              v-if="hasInvite(scope.row)"
               :model-value="Boolean(scope.row.approved)"
               inline-prompt
               active-text="已审"
@@ -65,6 +69,7 @@
               size="small"
               @change="onApproveChange(scope.row, $event)"
             />
+            <el-tag v-else type="info" effect="light" size="small">未审核</el-tag>
             <el-button v-if="!search" link :disabled="scope.$index === 0" @click="move(scope.row, -1)">上移</el-button>
             <el-button v-if="!search" link :disabled="scope.$index === rows.length - 1" @click="move(scope.row, 1)">下移</el-button>
             <el-button link type="primary" @click="openEdit(scope.row)">编辑</el-button>
@@ -199,8 +204,15 @@ async function loadCatalogSignups() {
   return {};
 }
 
+function hasInvite(row: AirportItem) {
+  if (catalogSignups.value[String(row.name || "").trim().toLowerCase()]) return true;
+  return /(code=|aff=|invite=|invite_code=|\/i\/|\/r\/)/i.test(String(row.url || ""));
+}
+
 function registerUrl(row: AirportItem) {
-  return catalogSignups.value[String(row.name || "").trim().toLowerCase()] || row.url || "";
+  const catalog = catalogSignups.value[String(row.name || "").trim().toLowerCase()];
+  if (catalog) return catalog;
+  return hasInvite(row) ? String(row.url || "") : "";
 }
 
 async function load() {

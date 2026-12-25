@@ -23,7 +23,7 @@ const STAMP24 = "2026-12-16T00:00:00.000Z";
 function applyMigrations(db) {
   // 只应用 0069（本套件依赖的最后一版）；后续迁移由其他会话并行添加，形状可能变化。
   const files = readdirSync(MIGRATIONS_DIR)
-    .filter((name) => name.endsWith(".sql") && (name <= "0069_admin_console.sql" || name === "0100_airport_comment_visibility.sql" || name === "0101_airport_manage_order.sql" || name === "0102_airport_approval.sql" || name === "0103_airport_admin_votes.sql" || name === "0104_airport_signup_links.sql"))
+    .filter((name) => name.endsWith(".sql") && (name <= "0069_admin_console.sql" || name === "0100_airport_comment_visibility.sql" || name === "0101_airport_manage_order.sql" || name === "0102_airport_approval.sql" || name === "0103_airport_admin_votes.sql" || name === "0104_airport_signup_links.sql" || name === "0105_airport_no_signup_unapproved.sql"))
     .sort();
   for (const name of files) {
     for (const statement of splitStatements(readFileSync(resolve(MIGRATIONS_DIR, name), "utf8"))) {
@@ -463,7 +463,7 @@ describe("admin console — 内容审核与统计", () => {
     const ordered = await authed(env, "airport-order", { ids: ["702", "701", newId] });
     expect(ordered.json).toMatchObject({ ok: true, count: 3 });
     const after = await authed(env, "airports", { q: "", limit: 100 });
-    expect(after.json[0].id).toBe("702");
+    expect(after.json[0].id).toBe("701");
     expect((await authed(env, "airport-order", { ids: ["bad"] })).status).toBe(400);
   });
 
