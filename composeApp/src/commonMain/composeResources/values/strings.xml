@@ -4316,5 +4316,14 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="haoka_in_sale">On sale</string>
     <string name="haoka_use_location">Use current location</string>
     <string name="haoka_all">All</string>
+    <string name="haoka_changes_title">Products updated</string>
+    <string name="haoka_changes_summary">%1$d newly listed · %2$d delisted</string>
+    <string name="haoka_changes_new_title">Newly listed</string>
+    <string name="haoka_changes_removed_title">Delisted</string>
+    <string name="haoka_changes_note">Compared with the last check on this device</string>
+    <string name="haoka_badge_new">New</string>
+    <string name="haoka_badge_hot">Hot</string>
+    <string name="haoka_badge_activity">Promo</string>
+    <string name="haoka_changes_view">View</string>
 </resources>
 

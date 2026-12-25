@@ -1,5 +1,7 @@
 package io.github.samolego.canta.data.haoka
 
+import io.github.samolego.canta.data.AppBlobStorage
+import io.github.samolego.canta.util.currentTimeMillis
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
@@ -13,6 +15,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -29,6 +32,9 @@ private const val USER_AGENT = "Canta/172haoka"
 private const val PAGE_SIZE = 20
 private const val REQUEST_TIMEOUT_MS = 15_000L
 private const val IMAGE_TIMEOUT_MS = 12_000L
+private const val CATALOG_CHECK_INTERVAL_MS = 10 * 60_000L
+private const val MAX_CATALOG_PAGES = 10
+private const val HOT_COUNT = 6
 
 /** 店铺商品列表这次要带上的筛选条件（默认值与 H5 首页的初始状态一致）。 */
 data class HaokaStoreFilter(
@@ -113,6 +119,29 @@ data class HaokaProductDetail(
     val offMeth: String = "",
 )
 
+/** 快照里的一个在售商品。 */
+@Serializable
+data class HaokaCatalogItem(
+    val id: String,
+    val name: String,
+    val sales: Long = 0L,
+)
+
+/** 与上一次检查相比的变化；[hotIds] 是当前全店销量前几的商品 id。 */
+data class HaokaCatalogChanges(
+    val firstRun: Boolean,
+    val added: List<HaokaCatalogItem>,
+    val removed: List<HaokaCatalogItem>,
+    val hotIds: Set<String>,
+    val checkedAt: Long,
+)
+
+@Serializable
+private data class HaokaCatalogSnapshot(
+    val checkedAt: Long = 0L,
+    val items: List<HaokaCatalogItem> = emptyList(),
+)
+
 /** 简单的返回值包装：成功放 [data]，失败放 [error]（给界面直接展示的文字）。 */
 data class HaokaResponse<T>(
     val data: T? = null,
@@ -141,6 +170,7 @@ fun HaokaStoreProduct.promotionLink(): String = shareUrl.ifBlank {
  */
 class HaokaRepository(
     private val client: HttpClient,
+    private val storage: AppBlobStorage? = null,
 ) {
     private val shopId = DEFAULT_HAOKA_SHOP_ID
     private val json = Json { ignoreUnknownKeys = true }
@@ -314,6 +344,75 @@ class HaokaRepository(
         }
         val body = text ?: return HaokaResponse(error = httpError ?: "请求超时")
         return HaokaResponse(data = body)
+    }
+
+    /**
+     * 对比全店在售清单与“这台设备上一次检查”的快照，找出新上架 / 已下架，并给出销量靠前的商品 id。
+     *
+     * 平台接口不提供上下架时间 / 变动推送，所以这只是本机口径：在检查这一刻与上次快照比，不代表平台何时改的。
+     * 没有 storage、拉取失败或拿到空清单时返回 null（避免把网络失败误报成下架）；[force] 为 true 时忽略 10 分钟节流。
+     */
+    suspend fun checkCatalogChanges(force: Boolean): HaokaCatalogChanges? {
+        val store = storage ?: return null
+        val now = currentTimeMillis()
+        val previous = loadCatalogSnapshot(store)
+        if (!force && previous.checkedAt > 0L && now - previous.checkedAt < CATALOG_CHECK_INTERVAL_MS) {
+            val hotIds = previous.items.sortedByDescending { it.sales }.take(HOT_COUNT).map { it.id }.toSet()
+            return HaokaCatalogChanges(
+                firstRun = false,
+                added = emptyList(),
+                removed = emptyList(),
+                hotIds = hotIds,
+                checkedAt = previous.checkedAt,
+            )
+        }
+        val current = fetchFullCatalog() ?: return null
+        if (current.isEmpty()) return null
+        val firstRun = previous.items.isEmpty()
+        val previousById = previous.items.associateBy { it.id }
+        val currentById = current.associateBy { it.id }
+        val added = if (firstRun) emptyList() else current.filter { it.id !in previousById }
+        val removed = if (firstRun) emptyList() else previous.items.filter { it.id !in currentById }
+        val snapshot = HaokaCatalogSnapshot(checkedAt = now, items = current)
+        try {
+            store.write(json.encodeToString(HaokaCatalogSnapshot.serializer(), snapshot).encodeToByteArray())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // 快照没写进去就下次再对比，本次仍可用内存里的结果。
+        }
+        val hotIds = current.sortedByDescending { it.sales }.take(HOT_COUNT).map { it.id }.toSet()
+        return HaokaCatalogChanges(
+            firstRun = firstRun,
+            added = added,
+            removed = removed,
+            hotIds = hotIds,
+            checkedAt = now,
+        )
+    }
+
+    private fun loadCatalogSnapshot(store: AppBlobStorage): HaokaCatalogSnapshot =
+        runCatching {
+            store.read()?.decodeToString()?.let {
+                json.decodeFromString(HaokaCatalogSnapshot.serializer(), it)
+            }
+        }.getOrNull() ?: HaokaCatalogSnapshot()
+
+    /** 全店在售清单：默认筛选下逐页拉完（最多 10 页）；中途失败返回 null，避免误判下架。 */
+    private suspend fun fetchFullCatalog(): List<HaokaCatalogItem>? {
+        val out = mutableListOf<HaokaCatalogItem>()
+        val seen = mutableSetOf<String>()
+        for (page in 1..MAX_CATALOG_PAGES) {
+            val payload = fetchStoreProducts(HaokaStoreFilter(), page).data ?: return null
+            payload.items.forEach { item ->
+                val id = item.productIdStr.ifBlank { item.productId }
+                if (id.isNotBlank() && seen.add(id)) {
+                    out += HaokaCatalogItem(id = id, name = item.name, sales = item.sales)
+                }
+            }
+            if (!payload.hasMore) break
+        }
+        return out
     }
 
     private fun parseStorePage(text: String, page: Int): HaokaResponse<HaokaStorePage> {

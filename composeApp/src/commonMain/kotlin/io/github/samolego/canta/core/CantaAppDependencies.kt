@@ -221,6 +221,9 @@ object StoredData {
 
     /** 周榜的候选、按天 star 快照与上一屏结果（见 [WeeklyRankRepository]）。 */
     const val WEEKLY_RANK = "weekly_rank.json"
+
+    /** 流量卡全店在售快照：用来对比出新上架 / 已下架（只存商品 id、名称、销量）。 */
+    const val HAOKA_CATALOG = "haoka_catalog.json"
 }
 
 /**
@@ -336,7 +339,7 @@ fun cantaAppDependencies(
         postPositions = PostPositionStore(storage(StoredData.POST_POSITIONS)),
         appListSnapshot = AppListSnapshotStore(storage(StoredData.APP_LIST_BY_USER)),
         weeklyRank = WeeklyRankRepository(client, storage(StoredData.WEEKLY_RANK)),
-        haoka = HaokaRepository(client),
+        haoka = HaokaRepository(client, storage(StoredData.HAOKA_CATALOG)),
         httpClient = client,
         learningStorage = if (settings.learningModeEnabledNow) storage(StoredData.LEARNING_PROGRESS) else null,
     )

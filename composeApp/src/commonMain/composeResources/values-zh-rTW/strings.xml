@@ -3976,4 +3976,13 @@
     <string name="haoka_in_sale">在售</string>
     <string name="haoka_use_location">使用目前定位</string>
     <string name="haoka_all">全部</string>
+    <string name="haoka_changes_title">商品有更新</string>
+    <string name="haoka_changes_summary">新上架 %1$d 款 · 已下架 %2$d 款</string>
+    <string name="haoka_changes_new_title">新上架</string>
+    <string name="haoka_changes_removed_title">已下架</string>
+    <string name="haoka_changes_note">比對的是這台裝置上一次檢查時的在售商品</string>
+    <string name="haoka_badge_new">新上架</string>
+    <string name="haoka_badge_hot">熱銷</string>
+    <string name="haoka_badge_activity">有活動</string>
+    <string name="haoka_changes_view">查看</string>
 </resources>
