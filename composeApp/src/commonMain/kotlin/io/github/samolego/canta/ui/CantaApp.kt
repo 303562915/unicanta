@@ -102,6 +102,7 @@ import io.github.samolego.canta.data.community.BackendHealth
 import io.github.samolego.canta.data.community.BannedUsers
 import io.github.samolego.canta.data.community.CdkStore
 import io.github.samolego.canta.data.community.ChatEdgeListSource
+import io.github.samolego.canta.data.community.ChatListLiveEvent
 import io.github.samolego.canta.data.community.ChatListLiveSource
 import io.github.samolego.canta.data.community.ChatLiveSource
 import io.github.samolego.canta.data.community.ChatMessage
@@ -297,6 +298,7 @@ import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -1080,18 +1082,34 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
         platform.stopChatNoticeService()
     }
 
-    LaunchedEffect(appVisible, muteChatNotices) {
+    LaunchedEffect(appVisible, muteChatNotices, chatListLive) {
         // 只在后台、且开关是开的时候跑。开关默认就是开的（proto 存的是"静音"）。
         if (appVisible || muteChatNotices) return@LaunchedEffect
-        // 弹不出来的设备就别轮询了。权限要人自己去设置里开，而绝大多数人不会去开——
-        // 对他们来说这个循环一分钟一次请求，只换来一个被系统丢掉的 notify，纯属白耗电和流量。
+        // 弹不出来的设备就别轮询了。权限要人自己去设置里开，而绝大多数人不会去开——         // 对他们来说这个循环一分钟一次请求，只换来一个被系统丢掉的 notify，纯属白耗电和流量。
         // 权限是在设置页给的，那一刻 app 可见，回前台会让本 effect 以新的 key 重启，所以
         // 这里只看一次不会漏掉"中途给了权限"的情况。
         if (!platform.canNotify()) return@LaunchedEffect
         // 基线：上一次看到的「每个会话几条未读」。第一圈只记不弹——否则一退到后台就会把此前
         // 积攒的未读一口气补成一屏通知，那不是提醒，是把历史重播一遍。
         var baseline: Map<Long, Int>? = null
-        while (true) {
+        val wake = Channel<Unit>(Channel.CONFLATED)
+        // 进程还活着时，实时通道收到「哪个会话有新消息」就立刻查一次；60 秒只是兜底。
+        launch {
+            runCatching {
+                chatListLive?.updates()?.collect { event ->
+                    if (event is ChatListLiveEvent.Changed) wake.trySend(Unit)
+                }
+            }
+        }
+        launch {
+            while (true) {
+                delay(CHAT_NOTICE_POLL_MILLIS)
+                wake.trySend(Unit)
+            }
+        }
+        // 第一圈先建立基线，不弹通知。
+        wake.trySend(Unit)
+        for (ignored in wake) {
             val identity = DeviceIdentity.current(deps.settings)
             val owner = identity.owner.ifEmpty { identity.token }
             if (owner.isNotEmpty()) {
@@ -1121,7 +1139,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     baseline = conversations.associate { it.id to it.unread }
                 }
             }
-            delay(CHAT_NOTICE_POLL_MILLIS)
         }
     }
 
