@@ -39,7 +39,7 @@ import { favoriteApps, notifyFavoriteAppComments } from "./favorite-apps.js";
 import { favoriteAirports, notifyFavoriteAirportComments, notifyFavoriteAirportPromos } from "./favorite-airports.js";
 import { favoritesSync } from "./favorites.js";
 import { hyperosReviews } from "./hyperos-reviews.js";
-import { dispatchBackendWatchdog, shouldDispatchBackendWatchdog } from "./github-cron.js";
+import { runBackendWatchdog, shouldRunBackendWatchdog } from "./backend-watchdog.js";
 
 const HEALTH_HEADERS = {
   "Cache-Control": "public, max-age=30, s-maxage=60",
@@ -540,7 +540,14 @@ export default {
   // and the measurement simply says "not complete", renewal must not run, because there the gate
   // closing is the correct answer rather than an outage.
   async scheduled(controller, env, ctx) {
+    const scheduledAt = controller?.scheduledTime ?? Date.now();
     const task = (async () => {
+      const watchdogTask = shouldRunBackendWatchdog(scheduledAt)
+        ? runBackendWatchdog(env).catch((error) => ({
+            state: "crashed",
+            error: String(error?.message ?? error).slice(0, 200),
+          }))
+        : Promise.resolve({ skipped: true });
       const catalogRefresh = await refreshHyperosCatalog(env).catch(() => ({ ok: false, error: "refresh_crashed" }));
       // Worker invocation logs are the only durable clue when source/API data drifts.
       console.log(JSON.stringify({ task: "hyperos_catalog_refresh", ...catalogRefresh }));
@@ -556,11 +563,8 @@ export default {
       const reconcile = await reconcileComments(env).catch(() => ({ skipped: false, error: "reconcile_crashed" }));
       const sourceDown = Boolean(sync?.error) || sync?.skipped === true;
       const renewal = sourceDown ? await renewReadiness(env).catch(() => ({ renewed: false, reason: "renew_crashed" })) : null;
-      const scheduledAt = controller?.scheduledTime ?? Date.now();
-      const watchdog = shouldDispatchBackendWatchdog(scheduledAt)
-        ? await dispatchBackendWatchdog(env).catch(() => ({ ok: false, error: "dispatch_crashed" }))
-        : { skipped: true };
-      console.log(JSON.stringify({ task: "backend_watchdog_dispatch", ...watchdog }));
+      const watchdog = await watchdogTask;
+      console.log(JSON.stringify({ task: "backend_watchdog", ...watchdog }));
       return renewal
         ? { hyperosCatalog: catalogRefresh, hyperosNotify: notify, favoriteAppNotify: appNotify, favoriteAirportNotify: airportNotify, favoriteAirportPromoNotify: airportPromoNotify, sync, reconcile, renewal, watchdog }
         : { hyperosCatalog: catalogRefresh, hyperosNotify: notify, favoriteAppNotify: appNotify, favoriteAirportNotify: airportNotify, favoriteAirportPromoNotify: airportPromoNotify, sync, reconcile, watchdog };

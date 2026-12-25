@@ -36,12 +36,11 @@ name: 🩺 Backend watchdog
 # 2026-12-22：只保留自愈（自动重启），不再发钉钉。
 # 聊天/身份/主要读写都已迁到 Cloudflare D1，Supabase 只剩备份与老客户端兼容；库真挂了老客户端就废了，
 # 所以「探测 + 慢盘自动重启」继续开着；但自动重启这件事不再通知人（用户原话：「重启你应该开着吧，
-# 但是不需要通知我」）。两条 Notify DingTalk 步骤与 DING 环境变量已删；定时触发恢复。
+# 但是不需要通知我」）。两条 Notify DingTalk 步骤与 DING 环境变量已删；随后已迁移到 Cloudflare Worker Cron。
 
+# 2026-12-25：已迁移到 Cloudflare Worker Cron（edge/src/backend-watchdog.js）。
+# GitHub Actions 仅保留手动入口，作为故障回退，不再消耗 schedule 运行记录。
 on:
-  schedule:
-    # 每 20 分钟，避开整点（整点是 GitHub 负载最高的时候，最容易被丢）
-    - cron: '7,27,47 * * * *'
   workflow_dispatch:
 
 permissions:
