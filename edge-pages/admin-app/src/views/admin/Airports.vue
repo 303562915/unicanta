@@ -212,7 +212,7 @@ function hasInvite(row: AirportItem) {
 function registerUrl(row: AirportItem) {
   const catalog = catalogSignups.value[String(row.name || "").trim().toLowerCase()];
   if (catalog) return catalog;
-  return hasInvite(row) ? String(row.url || "") : "";
+  return String(row.url || "");
 }
 
 async function load() {
