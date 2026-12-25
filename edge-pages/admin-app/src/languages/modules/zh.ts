@@ -1,11 +1,11 @@
 export default {
   project: {
-    title: "KOI-ADMIN"
+    title: "UniCanta"
   },
   menu: {
     login: {
       auth: "登录",
-      title: "KOI-ADMIN 管理平台",
+      title: "UniCanta 管理平台",
       welcome: "欢迎登录",
       platform: "管理平台",
       description: "或许我们只是差点运气",

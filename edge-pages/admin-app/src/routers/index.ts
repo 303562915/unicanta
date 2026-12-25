@@ -14,7 +14,7 @@ const router = createRouter({
 
 router.beforeEach(async (to) => {
   nprogress.start();
-  document.title = String(to.meta?.title || "UniCanta · Koi Admin");
+  document.title = String(to.meta?.title || "UniCanta 管理后台");
   const userStore = useUserStore();
   const authStore = useAuthStore();
   if (to.path === LOGIN_URL) {

@@ -1,7 +1,7 @@
 <template>
   <div class="koi-login">
     <el-card class="koi-login-card" shadow="always">
-      <div class="koi-login-brand"><div class="koi-logo-mark">UC</div><div><strong>UniCanta</strong><small>Operations Center</small></div></div>
+      <div class="koi-login-brand"><div class="koi-logo-mark"><img :src="logoUrl" alt="UniCanta" /></div><div><strong>UniCanta</strong><small>Operations Center</small></div></div>
       <h1>管理员登录</h1><p class="koi-muted">Koi UI · Edge D1 管理控制台</p>
       <el-form @submit.prevent="submit">
         <el-form-item :error="error"><el-input v-model="token" type="password" show-password size="large" placeholder="管理员 token" autocomplete="off" @keyup.enter="submit" /></el-form-item>
@@ -17,6 +17,7 @@ import { ref } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import { adminApi } from "../../api/admin";
+import logoUrl from "@/assets/images/logo/logo.webp";
 import useUserStore from "../../stores/modules/user.ts";
 import useAuthStore from "../../stores/modules/auth.ts";
 const router = useRouter();
