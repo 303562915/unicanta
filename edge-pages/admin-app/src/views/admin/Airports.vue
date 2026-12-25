@@ -52,11 +52,18 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="状态" width="100">
+        <el-table-column label="点赞 / 踩" width="110" align="center">
+          <template #default="scope">{{ scope.row.agrees ?? 0 }} / {{ scope.row.disagrees ?? 0 }}</template>
+        </el-table-column>
+        <el-table-column label="审核" width="130">
           <template #default="scope">
-            <el-tag :type="scope.row.approved ? 'success' : 'warning'" effect="light">
-              {{ scope.row.approved ? '已通过' : '待审核' }}
-            </el-tag>
+            <el-switch
+              :model-value="Boolean(scope.row.approved)"
+              inline-prompt
+              active-text="已审"
+              inactive-text="待审"
+              @change="(value) => toggleApproved(scope.row, Boolean(value))"
+            />
           </template>
         </el-table-column>
         <el-table-column label="操作" width="260" fixed="right">
@@ -133,7 +140,7 @@ const form = reactive({
   summary: "",
   author: "管理员",
   author_id: "admin",
-  approved: false,
+  approved: true,
   detail_json: "{}",
 });
 
@@ -174,7 +181,7 @@ function openCreate() {
     summary: "",
     author: "管理员",
     author_id: "admin",
-    approved: false,
+    approved: true,
     detail_json: "{}",
   });
   dialogVisible.value = true;
@@ -223,6 +230,14 @@ async function copyRow(row: AirportItem) {
   await run(async () => {
     await adminApi.copyAirport(row.id);
     ElMessage.success("已复制");
+    await load();
+  });
+}
+
+async function toggleApproved(row: AirportItem, value: boolean) {
+  await run(async () => {
+    await adminApi.setAirportApproval(row.id, value);
+    ElMessage.success(value ? "已设为已审核" : "已设为待审核");
     await load();
   });
 }

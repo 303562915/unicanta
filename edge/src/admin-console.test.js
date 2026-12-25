@@ -23,7 +23,7 @@ const STAMP24 = "2026-12-16T00:00:00.000Z";
 function applyMigrations(db) {
   // 只应用 0069（本套件依赖的最后一版）；后续迁移由其他会话并行添加，形状可能变化。
   const files = readdirSync(MIGRATIONS_DIR)
-    .filter((name) => name.endsWith(".sql") && (name <= "0069_admin_console.sql" || name === "0100_airport_comment_visibility.sql" || name === "0101_airport_manage_order.sql"))
+    .filter((name) => name.endsWith(".sql") && (name <= "0069_admin_console.sql" || name === "0100_airport_comment_visibility.sql" || name === "0101_airport_manage_order.sql" || name === "0102_airport_approval.sql"))
     .sort();
   for (const name of files) {
     for (const statement of splitStatements(readFileSync(resolve(MIGRATIONS_DIR, name), "utf8"))) {
@@ -431,10 +431,24 @@ describe("admin console — 内容审核与统计", () => {
 
     const added = await authed(env, "airport-save", {
       name: "新机场", kind: "airport", url: "https://c.example", subscribe_url: "",
-      summary: "新", author: "管理员", author_id: "admin", approved: false, detail_json: "{}",
+      summary: "新", author: "管理员", author_id: "admin", detail_json: "{}",
     });
     expect(added.json.ok).toBe(true);
     const newId = String(added.json.id);
+    expect(env.DB.get("SELECT approved FROM airport_entries WHERE id = ?", newId).approved).toBe(1);
+    expect(env.DB.get("SELECT approved FROM airport_admin_approval WHERE entry_id = ?", newId).approved).toBe(1);
+
+    env.DB.run("INSERT INTO airport_votes (entry_id, voter, agree, created_at) VALUES ('701', 'v1', 1, ?)", STAMP27);
+    env.DB.run("INSERT INTO airport_votes (entry_id, voter, agree, created_at) VALUES ('701', 'v2', 0, ?)", STAMP27);
+    const withVotes = await authed(env, "airports", { q: "", limit: 100 });
+    expect(withVotes.json.find((item) => item.id === "701")).toMatchObject({ agrees: 1, disagrees: 1, approved: true });
+
+    const off = await authed(env, "airport-approve", { id: "701", approved: false });
+    expect(off.json).toMatchObject({ ok: true, id: "701", approved: false });
+    expect((await authed(env, "airports", { q: "", limit: 100 })).json.find((item) => item.id === "701").approved).toBe(false);
+    const on = await authed(env, "airport-approve", { id: "701", approved: true });
+    expect(on.json).toMatchObject({ ok: true, approved: true });
+    expect((await authed(env, "airports", { q: "", limit: 100 })).json.find((item) => item.id === "701").approved).toBe(true);
 
     const copied = await authed(env, "airport-copy", { id: "701" });
     expect(copied.json.ok).toBe(true);

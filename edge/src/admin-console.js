@@ -60,6 +60,7 @@ const ACTIONS = new Set([
   "airport-save",
   "airport-copy",
   "airport-order",
+  "airport-approve",
   "sponsor-claims",
   "sponsor-claim-review",
 ]);
@@ -380,28 +381,17 @@ const AIRPORT_REVIEW_AIRPORTS_SQL = `
 `;
 
 const AIRPORTS_SQL = `
-  SELECT a.id, a.name, a.kind, a.url, a.subscribe_url, a.summary, a.author, a.author_id,
-         a.approved, a.detail_json, a.has_subscription, a.source, a.created_at, a.updated_at,
+  SELECT v.id, v.name, v.kind, v.url, coalesce(e.subscribe_url, '') AS subscribe_url,
+         v.summary, v.author, v.author_id, v.approved, v.detail_json, v.has_subscription,
+         v.agrees, v.disagrees,
+         CASE WHEN e.id IS NOT NULL THEN 'local' ELSE 'snapshot' END AS source,
+         v.created_at, coalesce(e.updated_at, v.created_at) AS updated_at,
          o.position AS position
-    FROM (
-      SELECT e.id AS id, e.name AS name, e.kind AS kind, e.url AS url,
-             e.subscribe_url AS subscribe_url, e.summary AS summary, e.author AS author,
-             e.author_id AS author_id, e.approved AS approved, e.detail_json AS detail_json,
-             CASE WHEN trim(e.subscribe_url) <> '' THEN 1 ELSE 0 END AS has_subscription,
-             'local' AS source, e.created_at AS created_at, e.updated_at AS updated_at
-        FROM airport_entries e
-      UNION ALL
-      SELECT s.id AS id, s.name AS name, s.kind AS kind, s.url AS url,
-             '' AS subscribe_url, s.summary AS summary, s.author AS author,
-             s.author_id AS author_id, s.approved AS approved, s.detail_json AS detail_json,
-             s.has_subscription AS has_subscription, 'snapshot' AS source,
-             s.created_at AS created_at, s.created_at AS updated_at
-        FROM airport_entries_snapshot s
-       WHERE NOT EXISTS (SELECT 1 FROM airport_entries e WHERE e.id = s.id)
-    ) a
-    LEFT JOIN airport_entry_order o ON o.entry_id = a.id
-   WHERE ? = '' OR a.id = ? OR (a.name || ' ' || a.author) LIKE ? ESCAPE '\\'
-   ORDER BY CASE WHEN o.position IS NULL THEN 1 ELSE 0 END, coalesce(o.position, 0) ASC, a.id DESC
+    FROM airport_entries_visible v
+    LEFT JOIN airport_entries e ON e.id = v.id
+    LEFT JOIN airport_entry_order o ON o.entry_id = v.id
+   WHERE ? = '' OR v.id = ? OR (v.name || ' ' || v.author) LIKE ? ESCAPE '\\'
+   ORDER BY CASE WHEN o.position IS NULL THEN 1 ELSE 0 END, coalesce(o.position, 0) ASC, v.source_id_order DESC
    LIMIT ? OFFSET ?
 `;
 
@@ -932,7 +922,7 @@ function parseAirportInput(payload, existing = null) {
   const author = String(payload.author ?? existing?.author ?? "").trim().slice(0, 60);
   const authorId = String(payload.author_id ?? existing?.author_id ?? "admin").trim().slice(0, 60) || "admin";
   const approved = payload.approved === undefined
-    ? Number(existing?.approved ?? 0)
+    ? (existing ? Number(existing.approved ?? 0) : 1)
     : Number(parseHidden(payload.approved) ?? 0);
   let detail = payload.detail_json ?? payload.detail;
   if (detail === undefined || detail === null) detail = existing?.detail_json ?? "{}";
@@ -947,6 +937,14 @@ function parseAirportInput(payload, existing = null) {
   return {
     value: { name, kind: kindRaw, url, subscribeUrl, summary, author, authorId, approved, detail },
   };
+}
+
+async function setAirportApproval(env, id, approved, now) {
+  await env.DB.prepare(
+    `INSERT INTO airport_admin_approval (entry_id, approved, updated_at)
+     VALUES (?, ?, ?)
+     ON CONFLICT(entry_id) DO UPDATE SET approved = excluded.approved, updated_at = excluded.updated_at`,
+  ).bind(id, approved ? 1 : 0, now).run();
 }
 
 async function saveAirport(env, payload) {
@@ -986,6 +984,7 @@ async function saveAirport(env, payload) {
       ).bind(id, value.name, value.kind, value.url, value.subscribeUrl, value.summary, value.author,
         value.authorId, value.approved, value.detail, createdAt, now).run();
     }
+    await setAirportApproval(env, id, value.approved, now);
     await audit(env, "airport-update", "airports", id, value.name, now);
     return json({ ok: true, id, created: !local });
   }
@@ -1000,6 +999,7 @@ async function saveAirport(env, payload) {
       ).bind(newId, value.name, value.kind, value.url, value.subscribeUrl, value.summary, value.author,
         value.authorId, value.approved, value.detail, now, now).run();
       if (Number(result?.meta?.changes ?? 0) === 1) {
+        await setAirportApproval(env, newId, value.approved, now);
         await audit(env, "airport-create", "airports", newId, value.name, now);
         return json({ ok: true, id: newId, created: true });
       }
@@ -1028,8 +1028,9 @@ async function copyAirport(env, payload) {
            id, name, kind, url, subscribe_url, summary, author, author_id, approved, detail_json, created_at, updated_at
          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).bind(newId, name, row.kind, row.url, row.subscribe_url ?? "", row.summary, row.author,
-        row.author_id, Number(row.approved ?? 0), row.detail_json ?? "{}", now, now).run();
+        row.author_id, 1, row.detail_json ?? "{}", now, now).run();
       if (Number(result?.meta?.changes ?? 0) === 1) {
+        await setAirportApproval(env, newId, true, now);
         await audit(env, "airport-copy", "airports", newId, `from=${id}`, now);
         return json({ ok: true, id: newId });
       }
@@ -1063,6 +1064,20 @@ async function saveAirportOrder(env, payload) {
   await env.DB.batch(statements);
   await audit(env, "airport-order", "airports", "order", `count=${ids.length}`, now);
   return json({ ok: true, count: ids.length });
+}
+
+async function moderateAirportApproval(env, payload) {
+  const id = parseId(payload.id ?? payload.p_id);
+  if (!id) return json({ error: "invalid_id" }, 400);
+  const approved = parseHidden(payload.approved ?? payload.p_approved);
+  if (approved === null) return json({ error: "invalid_approved" }, 400);
+  const local = await env.DB.prepare("SELECT id FROM airport_entries WHERE id = ?").bind(id).first();
+  const snapshot = local ? null : await env.DB.prepare("SELECT id FROM airport_entries_snapshot WHERE id = ?").bind(id).first();
+  if (!local && !snapshot) return json({ error: "not_found" }, 404);
+  const now = canonicalUtc();
+  await setAirportApproval(env, id, approved, now);
+  await audit(env, approved ? "airport-approve" : "airport-unapprove", "airports", id, "", now);
+  return json({ ok: true, id, approved });
 }
 
 function canonicalPaymentTime(value) {
@@ -1177,6 +1192,8 @@ async function dispatch(env, action, payload) {
       return copyAirport(env, payload);
     case "airport-order":
       return saveAirportOrder(env, payload);
+    case "airport-approve":
+      return moderateAirportApproval(env, payload);
     case "sponsor-claims":
       return listSponsorClaims(env, payload);
     case "sponsor-claim-review":
