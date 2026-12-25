@@ -1320,6 +1320,18 @@
   "pkg": "oplus"
  },
  {
+  "agrees": 0,
+  "applied": false,
+  "author": "k100promax-骑士的命运",
+  "author_id": "11532",
+  "body": "可以用来编辑相册 查看相册信息",
+  "created_at": "2026-12-25T03:03:50.464000Z",
+  "disagrees": 0,
+  "id": 1798167830464425,
+  "note": "",
+  "pkg": "com.hyper.gallery.plugin"
+ },
+ {
   "agrees": 1,
   "applied": false,
   "author": "老虎哥",

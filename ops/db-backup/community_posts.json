@@ -255,6 +255,36 @@
   "updated_at": "2026-12-23T13:14:42.319000Z"
  },
  {
+  "author": "elias",
+  "author_id": "10003",
+  "body": "手机偷偷采集用户信息， RegService 读取 App 清单、使用时长、流量、ICCID、基站、WiFi 信息，定时上报。\n简单来说，它能看到你每天用了什么软件，用了多长时间，安装了什么软件等等信息。\n还有电信的 CTAutoRegist\n藏在系统里的遥测组件😱 就算不用移动卡，RegService 照样扒你的 App 数据、网络信息，证据已经导出！\n国行 ColorOS 预装采集程序｜RegService 已实锤采集上报，隐私预警⚠️\n#遥测 #RegService\n\n![图片](https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E8%AF%84%E8%AE%BA/1798161936069-1069453850.jpg)\n\n![图片](https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E8%AF%84%E8%AE%BA/1798161938418-1650777854.jpg)\n\n![图片](https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E8%AF%84%E8%AE%BA/1798161940987-2030815325.jpg)\n\n![图片](https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E8%AF%84%E8%AE%BA/1798161942900-1484934444.jpg)\n\n![图片](https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E8%AF%84%E8%AE%BA/1798161945142-1809587788.jpg)\n\n![图片](https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E8%AF%84%E8%AE%BA/1798161948459-1923404551.jpg)\n\n![图片](https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E8%AF%84%E8%AE%BA/1798161951219-2032014954.jpg)\n\n![图片](https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E8%AF%84%E8%AE%BA/1798161954422-662021599.jpg)\n\n![图片](https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E8%AF%84%E8%AE%BA/1798161957218-2142617489.jpg)\n\n![图片](https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E8%AF%84%E8%AE%BA/1798161960186-1246375138.jpg)\n\n遥测诊断 · Redmi K70\nhttps://303562915.github.io/unicanta/#share/1238",
+  "category": "闲聊",
+  "comments": 0,
+  "created_at": "2026-12-25T01:26:28.727000Z",
+  "id": 1798161988727679,
+  "likes": 0,
+  "locked": false,
+  "pinned": false,
+  "tags_json": "[\"逆向\"]",
+  "title": "逆向分析来自抖音",
+  "updated_at": "2026-12-25T01:26:28.727000Z"
+ },
+ {
+  "author": "elias",
+  "author_id": "10003",
+  "body": "手机偷偷采集用户信息， RegService 读取 App 清单、使用时长、流量、ICCID、基站、WiFi 信息，定时上报。\n简单来说，它能看到你每天用了什么软件，用了多长时间，安装了什么软件等等信息。\n还有电信的 CTAutoRegist\n藏在系统里的遥测组件😱 就算不用移动卡，RegService 照样扒你的 App 数据、网络信息，证据已经导出！\n国行 ColorOS 预装采集程序｜RegService 已实锤采集上报，隐私预警⚠️\n#遥测 #RegService\n\n![图片](https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E8%AF%84%E8%AE%BA/1798161936069-1069453850.jpg)\n\n![图片](https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E8%AF%84%E8%AE%BA/1798161938418-1650777854.jpg)\n\n![图片](https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E8%AF%84%E8%AE%BA/1798161940987-2030815325.jpg)\n\n![图片](https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E8%AF%84%E8%AE%BA/1798161942900-1484934444.jpg)\n\n![图片](https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E8%AF%84%E8%AE%BA/1798161945142-1809587788.jpg)\n\n![图片](https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E8%AF%84%E8%AE%BA/1798161948459-1923404551.jpg)\n\n![图片](https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E8%AF%84%E8%AE%BA/1798161951219-2032014954.jpg)\n\n![图片](https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E8%AF%84%E8%AE%BA/1798161954422-662021599.jpg)\n\n![图片](https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E8%AF%84%E8%AE%BA/1798161957218-2142617489.jpg)\n\n![图片](https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E8%AF%84%E8%AE%BA/1798161960186-1246375138.jpg)\n\n遥测诊断 · Redmi K70\nhttps://303562915.github.io/unicanta/#share/1238",
+  "category": "闲聊",
+  "comments": 0,
+  "created_at": "2026-12-25T01:26:28.727000Z",
+  "id": 1798161988727679,
+  "likes": 0,
+  "locked": false,
+  "pinned": false,
+  "tags_json": "[\"逆向\"]",
+  "title": "逆向分析来自抖音",
+  "updated_at": "2026-12-25T01:26:28.727000Z"
+ },
+ {
   "author": "大超",
   "author_id": "10959",
   "body": "",

@@ -180,7 +180,7 @@
   "url": "https://github.com/bggRGjQaUbCoE/PiliPlus"
  },
  {
-  "agree": 13,
+  "agree": 14,
   "applied": false,
   "author": "压力嘛湿呆",
   "author_id": "27823",
@@ -195,7 +195,7 @@
   "url": "https://github.com/danmeyy/DesktopPet"
  },
  {
-  "agree": 13,
+  "agree": 14,
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
@@ -945,8 +945,8 @@
   "url": "https://github.com/Cyletix/CyIME"
  },
  {
-  "agree": 16,
-  "applied": false,
+  "agree": 19,
+  "applied": true,
   "author": "基米氖",
   "author_id": "17198",
   "category": "connect",

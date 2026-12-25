@@ -552,7 +552,19 @@
   "votes": 1
  },
  {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.android.stk",
+  "votes": 1
+ },
+ {
   "choice": "no",
+  "dimension": "system",
+  "pkg": "com.android.stk",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
   "dimension": "system",
   "pkg": "com.android.stk",
   "votes": 1
@@ -840,10 +852,40 @@
   "votes": 1
  },
  {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.coloros.codebook",
+  "votes": 1
+ },
+ {
+  "choice": "Expert",
+  "dimension": "level",
+  "pkg": "com.coloros.codebook",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.coloros.codebook",
+  "votes": 1
+ },
+ {
   "choice": "Recommended",
   "dimension": "level",
   "pkg": "com.coloros.digitalwellbeing",
   "votes": 2
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.coloros.floatassistant",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.coloros.floatassistant",
+  "votes": 1
  },
  {
   "choice": "breaks",
@@ -873,6 +915,36 @@
   "choice": "Advanced",
   "dimension": "level",
   "pkg": "com.coloros.ocs.opencapabilityservice",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.coloros.securityguard",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.coloros.securityguard",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.google.android.accessibility.switchaccess",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.google.android.accessibility.switchaccess",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.google.android.accessibility.switchaccess",
   "votes": 1
  },
  {
@@ -921,19 +993,19 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.google.android.marvin.talkback",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Advanced",
   "dimension": "level",
   "pkg": "com.google.android.marvin.talkback",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.google.android.marvin.talkback",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "breaks",
@@ -984,6 +1056,24 @@
   "votes": 1
  },
  {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.heytap.cloud",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.heytap.cloud",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.heytap.cloud",
+  "votes": 1
+ },
+ {
   "choice": "Recommended",
   "dimension": "level",
   "pkg": "com.heytap.pictorial",
@@ -993,6 +1083,24 @@
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.heytap.pictorial",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.heytap.speechassist",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.heytap.speechassist",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.heytap.speechassist",
   "votes": 1
  },
  {
@@ -1536,6 +1644,66 @@
   "votes": 1
  },
  {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.oplus.aicall",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.oplus.aicall",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.oplus.aimemory",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.oplus.aimemory",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.oplus.aimemory",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.oplus.aiunit",
+  "votes": 2
+ },
+ {
+  "choice": "Expert",
+  "dimension": "level",
+  "pkg": "com.oplus.aiunit",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.oplus.aiunit",
+  "votes": 2
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.oplus.appdetail",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.oplus.appdetail",
+  "votes": 1
+ },
+ {
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.oplus.atlas",
@@ -1587,11 +1755,17 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.oplus.keyguard.personality.clocks",
-  "votes": 2
+  "votes": 4
  },
  {
   "choice": "Expert",
   "dimension": "level",
+  "pkg": "com.oplus.keyguard.personality.clocks",
+  "votes": 4
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
   "pkg": "com.oplus.keyguard.personality.clocks",
   "votes": 2
  },
@@ -1606,6 +1780,24 @@
   "dimension": "level",
   "pkg": "com.oplus.metis",
   "votes": 26
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.oplus.multiapp",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.oplus.multiapp",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.oplus.multiapp",
+  "votes": 1
  },
  {
   "choice": "breaks",
@@ -1632,6 +1824,30 @@
   "votes": 1
  },
  {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.oplus.omoji",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.oplus.omoji",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.oplus.pay",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.oplus.pay",
+  "votes": 1
+ },
+ {
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.oplus.smartengine",
@@ -1641,6 +1857,24 @@
   "choice": "Advanced",
   "dimension": "level",
   "pkg": "com.oplus.smartengine",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.oplus.sos",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.oplus.sos",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.oplus.sos",
   "votes": 1
  },
  {
@@ -1659,6 +1893,24 @@
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.oplus.viewtalk",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.oplus.wifibackuprestore",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.oplus.wifibackuprestore",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.oplus.wifibackuprestore",
   "votes": 1
  },
  {
