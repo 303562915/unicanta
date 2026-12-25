@@ -59,7 +59,7 @@ data class SponsorEntry(
         get() = when {
             amountExact > 0.0 -> "¥${yuanText(amountExact)}"
             amountYuan > 0 -> "¥$amountYuan"
-            tokenCount > 0 -> "$tokenCount token"
+            tokenCount > 0 -> "${tokenCountText(tokenCount)} token"
             else -> "token 赞助"
         }
 
@@ -447,6 +447,18 @@ private val SPONSOR_WALL_ORDER: Comparator<SponsorEntry> =
  * 这边要么跟着改，要么让 `sponsor_wall` 把它一起下发。
  */
 private const val SPONSOR_WALL_MAX = 200
+
+/**
+ * token 数写成页面上的样子：一亿以上折成「亿」（`100000000` → `1亿`、`150000000` → `1.5亿`），
+ * 其余保持原数字。数据库里始终存原始整数，排序与统计照旧。
+ */
+private fun tokenCountText(count: Int): String {
+    if (count < 100_000_000) return count.toString()
+    val tenths = count / 10_000_000
+    val whole = tenths / 10
+    val frac = tenths % 10
+    return if (frac == 0) "${whole}亿" else "$whole.${frac}亿"
+}
 
 /**
  * 金额写成页面上的样子：整数不带小数点（`¥10`），有角有分才补上（`¥8.8`、`¥8.85`）。
