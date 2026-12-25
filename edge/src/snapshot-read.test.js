@@ -286,7 +286,7 @@ describe("public snapshot read routes", () => {
     globalThis.caches = {
       default: {
         async match(req) {
-          matches += 1;
+          if (!String(req.url).includes("/snapshot-manifest/")) matches += 1;
           return store.get(String(req.url));
         },
         async put(req, res) {
@@ -304,7 +304,30 @@ describe("public snapshot read routes", () => {
       const second = await request("/api/v1/sponsor-entries?limit=2", "GET", new FakeD1());
       expect(second.status).toBe(200);
       expect(matches).toBe(0);
-      expect(puts).toEqual([]);
+      expect(puts.filter((url) => !url.includes("/snapshot-manifest/"))).toEqual([]);
+    } finally {
+      delete globalThis.caches;
+    }
+  });
+
+  it("reuses the manifest cache across isolates so a request does not rescan count(*)", async () => {
+    const store = new Map();
+    globalThis.caches = {
+      default: {
+        async match(req) { return store.get(String(req.url)) ?? undefined; },
+        async put(req, res) { store.set(String(req.url), res); },
+      },
+    };
+    try {
+      const firstDb = new FakeD1();
+      const first = await request("/api/v1/plans?limit=2", "GET", firstDb);
+      expect(first.status).toBe(200);
+      expect(firstDb.calls.some((call) => call.sql.includes("snapshot_metadata"))).toBe(true);
+
+      const secondDb = new FakeD1();
+      const second = await request("/api/v1/plans?limit=3", "GET", secondDb);
+      expect(second.status).toBe(200);
+      expect(secondDb.calls.some((call) => call.sql.includes("snapshot_metadata"))).toBe(false);
     } finally {
       delete globalThis.caches;
     }
@@ -1121,6 +1144,7 @@ describe("credentialed reads never reuse the shared colo cache", () => {
 
       // 带凭据的读：哪怕 token 没认出来（此处的 env 没有身份密钥），也必须绕过公共缓存、
       // 并且这份响应不能被写回公共缓存。
+      const before = store.size;
       const db = new FakeD1();
       const credentialed = await worker.fetch(
         new Request("https://edge.test/api/v1/plans?limit=2", {
@@ -1130,7 +1154,7 @@ describe("credentialed reads never reuse the shared colo cache", () => {
       );
       expect(credentialed.status).toBe(200);
       expect(credentialed.headers.get("Cache-Control")).toBe("private, no-store");
-      expect(db.calls.some((call) => call.sql.includes("snapshot_metadata"))).toBe(true);
+      expect(store.size).toBe(before);
     } finally {
       delete globalThis.caches;
     }

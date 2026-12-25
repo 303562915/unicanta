@@ -79,6 +79,7 @@ const STALE_TTL_SECONDS = 6 * 60 * 60;
 // 代价是：万一某次刷新写到一半断掉（表里多几行、清单没更新），最长 30 分钟内仍会按「上次那个结论」放行。
 // 这个窗口比客户端 12 小时的新鲜度预算小得多，而受益是每个 colo 的扫描次数降到 1/30。
 const MANIFEST_TTL_MS = 30 * 60 * 1000;
+const MANIFEST_CACHE_TTL_SECONDS = 30 * 60;
 // 按 D1 绑定分桶：同一个 isolate 里 `env.DB` 是稳定的，测试里每个 FakeD1 各算一份，
 // 不会把上一份的结论串过来。
 const manifestMemo = new WeakMap();
@@ -476,6 +477,43 @@ function cursorOf(row) {
  * Returns the manifest when the projection is trustworthy, or null when it is not. The manifest is
  * handed back (not just a boolean) so the caller can publish how old this copy is.
  */
+function manifestCacheKey(domain, table) {
+  return new Request(
+    `https://unicanta-edge.internal/snapshot-manifest/${encodeURIComponent(domain)}/${encodeURIComponent(table)}`,
+    { method: "GET" },
+  );
+}
+
+async function cachedManifest(domain, table) {
+  if (!cacheAvailable()) return null;
+  try {
+    const hit = await caches.default.match(manifestCacheKey(domain, table));
+    if (!hit) return null;
+    const value = await hit.json();
+    if (value && typeof value.generation === "string" && Number.isInteger(value.row_count)) return value;
+  } catch {
+    // Cache API is an optimization; fall back to D1 when it is unavailable or corrupt.
+  }
+  return null;
+}
+
+async function rememberManifest(domain, table, manifest) {
+  if (!cacheAvailable()) return;
+  try {
+    await caches.default.put(
+      manifestCacheKey(domain, table),
+      new Response(JSON.stringify(manifest), {
+        headers: {
+          "Cache-Control": `public, max-age=${MANIFEST_CACHE_TTL_SECONDS}`,
+          "Content-Type": "application/json; charset=utf-8",
+        },
+      }),
+    );
+  } catch {
+    // Cache API is an optimization; a write failure must not affect the read.
+  }
+}
+
 async function readyManifest(db, domain, table) {
   const now = Date.now();
   let perDb = manifestMemo.get(db);
@@ -486,6 +524,12 @@ async function readyManifest(db, domain, table) {
   const memo = perDb.get(table);
   if (memo && memo.expires > now) return memo.manifest;
 
+  const shared = await cachedManifest(domain, table);
+  if (shared) {
+    perDb.set(table, { manifest: shared, expires: now + MANIFEST_TTL_MS });
+    return shared;
+  }
+
   const manifest = await db.prepare(SNAPSHOT_SQL).bind(domain).first();
   let verified = null;
   if (manifest && typeof manifest.generation === "string" && Number.isInteger(manifest.row_count)) {
@@ -495,8 +539,10 @@ async function readyManifest(db, domain, table) {
   // 一次 count(*) 是整表扫描。原来每个请求都扫一遍：2026-12-15 那 8.3M 行读就是这么来的。
   // 每个 colo 的 isolate 各自记 60 秒：最多一分钟扫一次，请求再多也不放大。
   // 不成立的结果不记：库真出问题时下一请求要能重新判断，而不是被这 60 秒按在 503 上。
-  if (verified) perDb.set(table, { manifest: verified, expires: now + MANIFEST_TTL_MS });
-  else perDb.delete(table);
+  if (verified) {
+    perDb.set(table, { manifest: verified, expires: now + MANIFEST_TTL_MS });
+    await rememberManifest(domain, table, verified);
+  } else perDb.delete(table);
   return verified;
 }
 
