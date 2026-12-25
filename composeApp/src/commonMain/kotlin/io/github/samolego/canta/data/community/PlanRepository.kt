@@ -1566,15 +1566,12 @@ class PlanRepository(
         return (result as? Call.Ok)?.text
     }
 
-    /** 推荐读写的 Supabase 兜底只给一小段时间：它多半已是 402，别让用户等满 30 秒还重试一次。 */
+    /** 短超时的 Supabase 调用（如评论读取），不用于推荐路径。 */
     private suspend fun rpcShortCall(name: String, body: String, timeoutMs: Long = 8_000L): Call {
         val result = backendCallWithRetry(name, body, timeoutMs = timeoutMs, retry = false)
         recordCall(result)
         return result
     }
-
-    private suspend fun rpcShort(name: String, body: String, timeoutMs: Long = 8_000L): String? =
-        (rpcShortCall(name, body, timeoutMs) as? Call.Ok)?.text
 
     /**
      * True when the last call failed only because this deployment does not have the function yet:
@@ -4954,56 +4951,60 @@ class PlanRepository(
      * 但 `mine` **不能**省：页面靠它把「认同 / 不认同」点亮（`RecommendationsScreen` 直接读
      * `app.mine`），而它取决于这台手机投过什么，快照里没有、也不该有。
      *
-     * 所以这里**仍然调一次 rpc** —— 换来的是「内容不用等后端」：快照先给出一份完整的列表，
-     * rpc 回来后只把 `mine` 贴上去。快照读不到时，rpc 的整份结果照旧直接用（老路径不变）。
-     *
-     * **注意**：这不是「省掉一次请求」，而是让这一页在后端慢/挂的时候**仍然有内容**。
-     *
-     * ## 2026-12-15：CF 公开快照排在这一切之前
+     * 现在内容与 `mine` 都由 CF Pages 上的 D1 投影提供；Supabase RPC 只作为旧版本兼容，
+     * 客户端推荐路径不再回退调用它。读不到时保留本机磁盘缓存，缓存也没有才返回空。
      *
      * 开关 [RECOMMENDATION_SNAPSHOT_READ_ENABLED]（现在**打开**）之后，先读 Pages 上那份 D1 投影：
-     * 每次调用都刷新一次（不吃本机缓存，新提交要立刻能看到）→ 服务器读不到就用本机磁盘缓存，
-     * 再没有才回退 RPC。**不再读随包 JSON，也不读图床/Pages/GitHub raw 上的 recommendations.json。**
+     * 每次调用都刷新一次（不吃本机缓存，新提交要立刻能看到）→ 服务器读不到就用本机磁盘缓存。
+     * **不再读随包 JSON，也不读图床/Pages/GitHub raw 上的 recommendations.json。**
      *
      * 投影里没有 `mine`，所以快照路径上那一格**由本机记录补**（[overlayMyRecommendVotes]，数据在
      * [MySnapshotVotes]）：那是「这台手机投过什么」，不是服务端真值——换设备 / 清数据之后就没了，
      * 那时按钮显示成「还没投」，而不是「投了反对」。补不到的行仍然是 `null`。
      */
     suspend fun suggestedApps(viewer: String = ""): List<SuggestedApp>? {
-        // 写后仍优先读边缘：D1 投影已把本机写入并集进来，写窗口若绕开它只会去问 402 的 RPC。
-        // 只有边缘确定不可用（Unavailable）才落回磁盘缓存 / Supabase。
+        // 写后仍优先读边缘：D1 投影已把本机写入并集进来，写窗口若绕开它只会去问旧 RPC。
+        // 只有边缘确定不可用（Unavailable）才落回磁盘缓存。
         if (RECOMMENDATION_SNAPSHOT_READ_ENABLED) {
             val cacheViewer = viewer.ifBlank { null }
             val now = currentTimeMillis()
             val edgeRetryAllowed = edgeSuggestionFailedAt == 0L ||
                 now - edgeSuggestionFailedAt >= RECOMMEND_EDGE_RETRY_BACKOFF_MS
             if (edgeRetryAllowed) {
-                when (val edge = edgeSuggestionSnapshot.refreshResult(limit = SNAPSHOT_PAGE_LIMIT, viewerOverride = cacheViewer)) {
-                    is SnapshotRefreshResult.Success -> {
+                when (val edge = edgeSuggestionSnapshot.refreshDetailed(limit = SNAPSHOT_PAGE_LIMIT, viewerOverride = cacheViewer)) {
+                    is SnapshotRefreshDetailed.Success -> {
                         // 边缘整轮成功（包括空列表）就是答案，不再回落离线快照 / Supabase。
                         edgeSuggestionFailedAt = 0L
                         markAnswered()
                         return rememberSuggestedApps(overlayMyRecommendVotes(viewer, edge.rows))
                     }
-                    SnapshotRefreshResult.Unavailable -> {
+                    SnapshotRefreshDetailed.Busy -> {
+                        // 另一趟刷新正在跑：短暂等它把缓存写出来，避免并发打开详情时直接报空。
+                        val cached = withTimeoutOrNull(3_000L) {
+                            var hit = edgeSuggestionSnapshot.cached(viewerOverride = cacheViewer)
+                            while (hit == null) {
+                                delay(100L)
+                                hit = edgeSuggestionSnapshot.cached(viewerOverride = cacheViewer)
+                            }
+                            hit
+                        }
+                        if (cached != null) {
+                            markAnswered()
+                            return rememberSuggestedApps(overlayMyRecommendVotes(viewer, cached))
+                        }
+                    }
+                    SnapshotRefreshDetailed.Unavailable -> {
                         edgeSuggestionFailedAt = currentTimeMillis()
                     }
                 }
             }
-            // 服务器读不到（或刚失败还在退避）：用本机磁盘上最后一次成功的缓存，没有才回退 RPC。
+            // 服务器读不到（或刚失败还在退避）：用本机磁盘上最后一次成功的缓存。
             edgeSuggestionSnapshot.cached(viewerOverride = cacheViewer)?.let { cached ->
                 markAnswered()
                 return rememberSuggestedApps(overlayMyRecommendVotes(viewer, cached))
             }
         }
-        val body = buildJsonObject { put("p_voter", viewer) }.toString()
-        val text = rpcShort("recommend_suggestions", body, timeoutMs = 4_000L)
-        val live = text?.let { answered ->
-            runCatching {
-                json.parseToJsonElement(answered).jsonArray.map(::parseSuggestedApp)
-            }.getOrNull()
-        }
-        if (live != null) return rememberSuggestedApps(live)
+        // CF/D1 是推荐数据的当前来源；Supabase 只保留旧版本兼容，不再作为客户端回退。
         return null
     }
 
@@ -5047,14 +5048,13 @@ class PlanRepository(
             put("p_author_id", authorId)
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        // 先试边缘（`POST /api/v1/recommendations`，回 `{id}`）：Supabase 那条整体 402。
-        // 项目地址不是 GitHub 时会 400 + `{error,message}`，那种也算「边缘没给」→ 落回下面那一行。
+        // 推荐提交只走当前 CF/D1；Supabase 是旧版本兼容，不再作为客户端回退。
         val edgeText = if (EDGE_WRITE_ENABLED) {
             edgeWrite.postJson("/api/v1/recommendations", payload, proof, timeoutMs = 15_000L)
         } else {
             null
         }
-        val text = edgeText ?: rpcShort("recommend_suggestion_add", payload) ?: return null
+        val text = edgeText ?: return null
         val id = runCatching {
             json.parseToJsonElement(text).jsonObject["id"]?.jsonPrimitive?.longOrNull
         }.getOrNull()
@@ -5074,9 +5074,8 @@ class PlanRepository(
     suspend fun voteSuggestedApp(id: Long, voter: String, agree: Boolean): SuggestedAppVote? {
         if (id <= 0L || voter.isEmpty()) return null
         val proof = callerToken()
-        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `recommend_suggestion_vote` 整体 402。
-        // 回包 `{agrees,disagrees,applied}` 与 RPC 同一形状，共用 [parseSuggestedAppVote]；
-        // 条目不在投影里时边缘回 JSON `null`，解析不出来就落回下面那条 RPC。
+        // 推荐投票只走当前 CF/D1；Supabase 的 `recommend_suggestion_vote` 是旧版本兼容，不再回退。
+        // 回包 `{agrees,disagrees,applied}` 与旧 RPC 同一形状，共用 [parseSuggestedAppVote]。
         // 成功的那一支会作废快照缓存并记一笔本机记录；读路径不再靠写窗口，
         // 边缘投影与 recommendations_visible 已即时包含本机写入。
         if (EDGE_WRITE_ENABLED) {
@@ -5097,21 +5096,7 @@ class PlanRepository(
                 return edgeVote
             }
         }
-        val payload = buildJsonObject {
-            put("p_id", id)
-            put("p_voter", voter)
-            put("p_agree", agree)
-            if (proof.isNotEmpty()) put("p_token", proof)
-        }.toString()
-        val text = rpcShort("recommend_suggestion_vote", payload) ?: return null
-        // 票数 / applied 变了：作废本机投影缓存，下一次读重新问 D1。
-        invalidateRecommendationSnapshot()
-        val answer = parseSuggestedAppVote(text) ?: return null
-        // 挑明了「我投过这一条」：推荐投影里没有 `mine`，投票按钮与红点里「关我事」都靠这笔本机
-        // 记录（[MySnapshotVotes]）。回包解析不动（getOrNull 为 null）就不写：那一票是不是收下了
-        // 没有答案，不猜。
-        MySnapshotVotes.markRecommendVote(voter, id, agree)
-        return answer
+        return null
     }
 
     /** `recommend_suggestion_vote` 与边缘 `/api/v1/recommendations/vote` 是同一个回包，共用一份解析。 */
@@ -5123,29 +5108,6 @@ class PlanRepository(
             applied = o["applied"]?.jsonPrimitive?.booleanOrNull == true,
         )
     }.getOrNull()
-
-    /** One row of [suggestedApps], with every field optional: an old answer stays readable. */
-    private fun parseSuggestedApp(element: kotlinx.serialization.json.JsonElement): SuggestedApp {
-        val o = element.jsonObject
-        return SuggestedApp(
-            id = o["id"]?.jsonPrimitive?.longOrNull ?: 0L,
-            name = o["name"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-            url = o["url"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-            category = o["category"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-            summary = o["summary"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-            license = o["license"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-            icon = o["icon"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-            author = o["author"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-            authorId = o["author_id"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-            createdAt = o["created_at"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-            agrees = o["agrees"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
-            disagrees = o["disagrees"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
-            mine = o["mine"]?.jsonPrimitive?.booleanOrNull,
-            applied = o["applied"]?.jsonPrimitive?.booleanOrNull == true,
-            needed = o["needed"]?.jsonPrimitive?.longOrNull?.toInt() ?: SuggestedApp.VOTES_NEEDED,
-            shareNeeded = o["share"]?.jsonPrimitive?.doubleOrNull?.toFloat() ?: SuggestedApp.SHARE_NEEDED,
-        )
-    }
 
     // --------------------------------------------- recommend app metadata (version / downloads)
 

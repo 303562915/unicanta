@@ -57,6 +57,16 @@ sealed interface SnapshotRefreshResult<out T> {
 }
 
 /**
+ * 和 [SnapshotRefreshResult] 一样，但把「另一个刷新正在进行、这次没抢到锁」单独记为 [Busy]，
+ * 让调用方只对真正的读失败做退避，避免把并发刷新误判成 CF 故障。
+ */
+sealed interface SnapshotRefreshDetailed<out T> {
+    data class Success<T>(val rows: List<T>) : SnapshotRefreshDetailed<T>
+    data object Busy : SnapshotRefreshDetailed<Nothing>
+    data object Unavailable : SnapshotRefreshDetailed<Nothing>
+}
+
+/**
  * Cache-first reader for public CF Pages projection endpoints.
  *
  * Each domain has its own opt-in. [readCache] hands back the last persisted page so a screen can paint
@@ -162,27 +172,39 @@ class PublicSnapshotAdapter<T>(
         limit: Int = 100,
         extraParams: Map<String, String> = emptyMap(),
         viewerOverride: String? = null,
-    ): SnapshotRefreshResult<T> {
-        if (!enabled()) return SnapshotRefreshResult.Unavailable
+    ): SnapshotRefreshResult<T> =
+        when (val result = refreshDetailed(limit, extraParams, viewerOverride)) {
+            is SnapshotRefreshDetailed.Success -> SnapshotRefreshResult.Success(result.rows)
+            SnapshotRefreshDetailed.Busy, SnapshotRefreshDetailed.Unavailable ->
+                SnapshotRefreshResult.Unavailable
+        }
+
+    /** 与 [refreshResult] 同一条读取流程，但保留「并发占用」与「真实失败」的差别。 */
+    suspend fun refreshDetailed(
+        limit: Int = 100,
+        extraParams: Map<String, String> = emptyMap(),
+        viewerOverride: String? = null,
+    ): SnapshotRefreshDetailed<T> {
+        if (!enabled()) return SnapshotRefreshDetailed.Unavailable
         val base = baseUrl.trim().trimEnd('/')
-        if (base.isEmpty() || limit !in 1..100) return SnapshotRefreshResult.Unavailable
+        if (base.isEmpty() || limit !in 1..100) return SnapshotRefreshDetailed.Unavailable
 
         // 凭据与查看者每轮取一次：同一个 refresh 的所有分页都按同一个身份读、写同一格缓存。
         val proof = tokenOrEmpty()
         val segment = segmentFor(viewerOverride, proof)
 
-        // 抢不到就是「这一轮已经有别人在读了」：当成没读到，不排队、不覆盖缓存。
-        if (!refreshLock.tryLock()) return SnapshotRefreshResult.Unavailable
+        // 抢不到就是「这一轮已经有别人在读了」：单独报 Busy，不当成网络失败。
+        if (!refreshLock.tryLock()) return SnapshotRefreshDetailed.Busy
         // `try` 整体要当返回值：块体函数的末尾没有别的 return，写成 `try { return … }` 会被判
         // 「Missing return statement」（2026-12-15 上过 master 一次）。
         return try {
             val rows = withTimeoutOrNull(totalBudgetMs) { fetchAll(base, limit, extraParams, proof, segment) }
-            if (rows == null) SnapshotRefreshResult.Unavailable else SnapshotRefreshResult.Success(rows)
+            if (rows == null) SnapshotRefreshDetailed.Unavailable else SnapshotRefreshDetailed.Success(rows)
         } catch (e: CancellationException) {
             // 调用方取消（离开屏幕 / 换机型）必须照原样抛出去，不能当成「读失败」。
             throw e
         } catch (_: Exception) {
-            SnapshotRefreshResult.Unavailable
+            SnapshotRefreshDetailed.Unavailable
         } finally {
             refreshLock.unlock()
         }

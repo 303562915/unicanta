@@ -15,6 +15,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
@@ -200,6 +202,7 @@ class Recommendations(private val set: RecommendedAppSet) {
         private var cachedAt: Long = 0L
         private var cachedEtag: String? = null
         private var failedAt: Long = 0L
+        private val loadMutex = Mutex()
 
         /** 后台预热用；同一份不重复解 / 不重复拉。 */
         private var warming = false
@@ -216,28 +219,29 @@ class Recommendations(private val set: RecommendedAppSet) {
          * 有网时读 D1 的推荐目录并落盘缓存，断网时用磁盘上最后一次成功的缓存。
          * 没有网络也没有缓存（首次安装）时返回空目录，不再读取随包的 JSON。
          */
-        suspend fun load(force: Boolean = false): Recommendations {
-            if (!force) {
-                cached?.let { if (currentTimeMillis() - cachedAt < CACHE_TTL_MS) return it }
-                if (failedAt != 0L && currentTimeMillis() - failedAt < RETRY_BACKOFF_MS) {
-                    cached?.let { return it }
-                    diskCached()?.let {
-                        cached = it
-                        cachedEtag = null
-                        return it
+        suspend fun load(force: Boolean = false): Recommendations =
+            loadMutex.withLock {
+                if (!force) {
+                    cached?.let { if (currentTimeMillis() - cachedAt < CACHE_TTL_MS) return@withLock it }
+                    if (failedAt != 0L && currentTimeMillis() - failedAt < RETRY_BACKOFF_MS) {
+                        cached?.let { return@withLock it }
+                        diskCached()?.let {
+                            cached = it
+                            cachedEtag = null
+                            return@withLock it
+                        }
+                        return@withLock Recommendations(RecommendedAppSet())
                     }
-                    return Recommendations(RecommendedAppSet())
                 }
+                fetchOnline()?.let { return@withLock it }
+                val fallback = diskCached()
+                if (fallback != null) {
+                    cached = fallback
+                    cachedEtag = null
+                    return@withLock fallback
+                }
+                Recommendations(RecommendedAppSet())
             }
-            fetchOnline()?.let { return it }
-            val fallback = diskCached()
-            if (fallback != null) {
-                cached = fallback
-                cachedEtag = null
-                return fallback
-            }
-            return Recommendations(RecommendedAppSet())
-        }
 
         /** 网络优先读取；成功就写内存、落盘并返回，失败返回 null。 */
         private suspend fun fetchOnline(): Recommendations? {
