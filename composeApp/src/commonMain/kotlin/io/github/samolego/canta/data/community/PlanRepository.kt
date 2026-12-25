@@ -834,6 +834,12 @@ data class UserProfile(
     val name: String = "",
     /** 后端带回来的「是否设过头像」；没这个字段的老后端当没设过。 */
     val hasAvatar: Boolean = false,
+    /**
+     * Cloudflare 设备命中时，当前 token 是否已被挂到返回的身份上。
+     * false 表示 token 还归另一个身份，旧客户端如果直接采用返回的 userId，就会出现「主页是旧号、
+     * 聊天却按 token 的新号发」；null 表示老后端没有这个字段。
+     */
+    val tokenAdopted: Boolean? = null,
 )
 /**
  * Reads and writes the community plans for the caller's own device. Matching is exact on model,
@@ -2908,6 +2914,7 @@ class PlanRepository(
             userId = userId,
             name = (o["displayName"] as? JsonPrimitive)?.contentOrNull.orEmpty(),
             hasAvatar = false,
+            tokenAdopted = (o["tokenAdopted"] as? JsonPrimitive)?.booleanOrNull,
         )
     }
 

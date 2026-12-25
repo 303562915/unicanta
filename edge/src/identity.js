@@ -82,8 +82,19 @@ const FINGERPRINT_MOVE_SQL = `
   UPDATE identity_credential_fingerprint SET user_id = ?, last_seen_at = ?
    WHERE fingerprint = ? AND kind = 'token'
 `;
+const OTHER_CREDENTIAL_SELECT_SQL = `
+  SELECT 1 AS present FROM identity_credential_fingerprint
+   WHERE user_id = ? AND kind = ? LIMIT 1
+`;
+const RECOVERY_SELECT_SQL = `
+  SELECT 1 AS present FROM identity_recovery_code WHERE user_id = ? LIMIT 1
+`;
+const DEVICE_TOKEN_REPAIR_SQL = `
+  UPDATE identity_credential_fingerprint SET user_id = ?, last_seen_at = ?
+   WHERE fingerprint = ? AND kind = 'token' AND user_id = ?
+`;
 const PRINCIPAL_SELECT_SQL = `
-  SELECT user_id, display_name FROM identity_principal WHERE user_id = ?
+  SELECT user_id, display_name, created_at FROM identity_principal WHERE user_id = ?
 `;
 const PRINCIPAL_INSERT_SQL = `
   INSERT INTO identity_principal (user_id, display_name, created_at, last_seen_at)
@@ -400,6 +411,71 @@ export async function adoptToken(env, { fingerprint, userId, now, move = false }
   return Boolean(written) && written.kind === "token" && written.user_id === userId;
 }
 
+/**
+ * 修掉清数据/重装留下的「设备键是旧号，token 却被绑到新号」的裂开状态。
+ *
+ * 只处理能证明是自动建出来的临时号：它比设备号晚建、没有设备键、没有恢复码、名字为空或与设备号
+ * 同名。满足这些条件时把 token 挪回设备号，并把聊天域里挂在临时号上的行一并迁移；临时号本身和
+ * 其他业务数据保留，不做整号删除。锁、恢复码、或名字不同的账号不碰，避免把另一个真实账号抢过来。
+ */
+async function repairDeviceTokenDuplicate(env, { fingerprint, userId, now }) {
+  try {
+    const tokenRow = await env.DB.prepare(FINGERPRINT_SELECT_SQL).bind(fingerprint).first();
+    if (!tokenRow || tokenRow.kind !== "token" || String(tokenRow.user_id) === String(userId)) return false;
+    const duplicateId = String(tokenRow.user_id);
+    const targetId = String(userId);
+    const [duplicate, target] = await Promise.all([
+      env.DB.prepare(PRINCIPAL_SELECT_SQL).bind(duplicateId).first(),
+      env.DB.prepare(PRINCIPAL_SELECT_SQL).bind(targetId).first(),
+    ]);
+    if (!duplicate || !target) return false;
+    if (!(String(duplicate.created_at ?? "") > String(target.created_at ?? ""))) return false;
+    const duplicateName = String(duplicate.display_name ?? "").trim();
+    const targetName = String(target.display_name ?? "").trim();
+    if (duplicateName !== "" && duplicateName !== targetName) return false;
+    if (await env.DB.prepare(OTHER_CREDENTIAL_SELECT_SQL).bind(duplicateId, "device_key").first()) return false;
+    if (await env.DB.prepare(RECOVERY_SELECT_SQL).bind(duplicateId).first()) return false;
+    if (await bannedUserId(env, duplicateId)) return false;
+
+    const quote = (value) => `"${value}"`;
+    const duplicateMention = quote(duplicateId);
+    const targetMention = quote(targetId);
+    const statements = [
+      // 群成员：先复制临时号的状态，再删除临时号的成员行（目标号已有的行保持不动）。
+      env.DB.prepare(
+        `INSERT OR IGNORE INTO conversation_members
+           (conversation_id, member, member_name, joined_at, last_read_at, pinned_at, muted, nickname, folded, typing_at)
+         SELECT conversation_id, ?1, member_name, joined_at, last_read_at, pinned_at, muted, nickname, folded, typing_at
+           FROM conversation_members WHERE member = ?2`,
+      ).bind(targetId, duplicateId),
+      env.DB.prepare("DELETE FROM conversation_members WHERE member = ?1").bind(duplicateId),
+      // 消息作者、置顶人、@ 名单全部改挂到旧号上，历史消息不丢。
+      env.DB.prepare("UPDATE messages SET sender = ?1 WHERE sender = ?2").bind(targetId, duplicateId),
+      env.DB.prepare("UPDATE messages SET pinned_by = ?1 WHERE pinned_by = ?2").bind(targetId, duplicateId),
+      env.DB.prepare(
+        "UPDATE messages SET mentions_json = replace(mentions_json, ?1, ?2) WHERE mentions_json LIKE ?3",
+      ).bind(duplicateMention, targetMention, `%${duplicateMention}%`),
+      env.DB.prepare(
+        `INSERT OR IGNORE INTO message_hidden (message_id, owner, created_at)
+         SELECT message_id, ?1, created_at FROM message_hidden WHERE owner = ?2`,
+      ).bind(targetId, duplicateId),
+      env.DB.prepare("DELETE FROM message_hidden WHERE owner = ?1").bind(duplicateId),
+      env.DB.prepare("UPDATE conversations SET created_by = ?1 WHERE created_by = ?2").bind(targetId, duplicateId),
+      env.DB.prepare("UPDATE group_rename_log SET member = ?1 WHERE member = ?2").bind(targetId, duplicateId),
+      env.DB.prepare("UPDATE group_avatar_log SET member = ?1 WHERE member = ?2").bind(targetId, duplicateId),
+      env.DB.prepare("UPDATE chat_ai_jobs SET asked_by = ?1 WHERE asked_by = ?2").bind(targetId, duplicateId),
+      // 同一批里把 token 指向旧号；D1 batch 原子执行，不会出现「消息搬了、token 还没搬」的中间态。
+      env.DB.prepare(DEVICE_TOKEN_REPAIR_SQL).bind(targetId, now, fingerprint, duplicateId),
+      env.DB.prepare("UPDATE identity_principal SET last_seen_at = ?1 WHERE user_id = ?2").bind(now, targetId),
+    ];
+    await env.DB.batch(statements);
+    const moved = await env.DB.prepare(FINGERPRINT_SELECT_SQL).bind(fingerprint).first();
+    return Boolean(moved) && moved.kind === "token" && String(moved.user_id) === targetId;
+  } catch {
+    return false;
+  }
+}
+
 /** Same order as the comment routes: `CF-Connecting-IP`, then the first `x-forwarded-for` hop. */
 function clientIp(request) {
   const direct = request.headers.get("CF-Connecting-IP");
@@ -630,15 +706,20 @@ async function bindHandler(request, env, { allowHeaderCredential }) {
           userId: existing.user_id,
           now,
         });
+        const tokenRepaired = tokenAdopted || await repairDeviceTokenDuplicate(env, {
+          fingerprint: tokenFingerprint,
+          userId: existing.user_id,
+          now,
+        });
         await touch(env, { fingerprint: deviceFingerprint, userId: existing.user_id, now });
         // Only touch the token row when it really is this principal's: touching someone else's row
         // would be a write on a credential this request does not own.
-        if (tokenAdopted) await touch(env, { fingerprint: tokenFingerprint, userId: existing.user_id, now });
+        if (tokenRepaired) await touch(env, { fingerprint: tokenFingerprint, userId: existing.user_id, now });
         return answer(
           existing.user_id,
           "device",
           !(await aliasPresent(env, existing.user_id)),
-          tokenAdopted,
+          tokenRepaired,
         );
       }
     }

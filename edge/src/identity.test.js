@@ -31,6 +31,7 @@ class FakeD1 {
   failNextBatch = false;
   deviceMeta = new Map();
   planMarketNames = new Map();
+  recoveryUsers = new Set();
 
   prepare(sql) {
     const db = this;
@@ -113,6 +114,18 @@ class FakeD1 {
           }
           return null;
         }
+        if (sql.includes("SELECT 1 AS present FROM identity_credential_fingerprint")) {
+          for (const row of db.fingerprints.values()) {
+            if (row.user_id === args[0] && row.kind === args[1]) return { present: 1 };
+          }
+          return null;
+        }
+        if (sql.includes("SELECT 1 AS present FROM identity_recovery_code")) {
+          return db.recoveryUsers.has(args[0]) ? { present: 1 } : null;
+        }
+        if (sql.includes("SELECT user_id, display_name, created_at FROM identity_principal")) {
+          return db.principals.get(args[0]) ?? null;
+        }
         if (sql.includes("SELECT fingerprint, user_id, kind FROM identity_credential_fingerprint")) {
           return db.fingerprints.get(args[0]) ?? null;
         }
@@ -159,6 +172,15 @@ class FakeD1 {
         this.principals.set(userId, {
           user_id: userId, display_name: displayName, created_at: createdAt, last_seen_at: lastSeenAt,
         });
+      }
+      return;
+    }
+    if (sql.includes("UPDATE identity_credential_fingerprint SET user_id")) {
+      const [userId, lastSeenAt, fingerprint, previousUserId] = args;
+      const row = this.fingerprints.get(fingerprint);
+      if (row && row.kind === "token" && row.user_id === previousUserId) {
+        row.user_id = userId;
+        row.last_seen_at = lastSeenAt;
       }
       return;
     }
@@ -881,6 +903,8 @@ describe("token adoption on a known device", () => {
     const owner = await (await publicBind({ token: TOKEN_A, deviceKey: DEVICE_KEY }, configured(db))).json();
     const other = await (await publicBind({ token: TOKEN_B }, configured(db))).json();
     expect(other.userId).not.toBe(owner.userId);
+    // 这个号有自己的名字，不是当前设备自动产生的空名临时号，必须保留原归属。
+    db.principals.get(other.userId).display_name = "另一个用户";
 
     const response = await publicBind({ token: TOKEN_B, deviceKey: DEVICE_KEY }, configured(db));
     expect(response.status).toBe(200);
@@ -894,6 +918,61 @@ describe("token adoption on a known device", () => {
     const resolved = await identityResolvePublic(publicResolveRequest(TOKEN_B), configured(db));
     expect(resolved.status).toBe(200);
     expect((await resolved.json()).userId).toBe(other.userId);
+  });
+
+  it("repairs a newer token-only duplicate back onto the device account without deleting it", async () => {
+    const db = new AdoptionD1();
+    const owner = await (await publicBind({ token: TOKEN_A, deviceKey: DEVICE_KEY }, configured(db))).json();
+    db.principals.get(owner.userId).created_at = "2026-01-01T00:00:00.000Z";
+    const duplicate = await (await publicBind({ token: TOKEN_B }, configured(db))).json();
+    expect(duplicate.userId).not.toBe(owner.userId);
+
+    const response = await publicBind({ token: TOKEN_B, deviceKey: DEVICE_KEY }, configured(db));
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.userId).toBe(owner.userId);
+    expect(body.via).toBe("device");
+    expect(body.tokenAdopted).toBe(true);
+
+    const tokenFingerprint = await hmacFingerprint(HMAC_SECRET, "token", TOKEN_B);
+    expect(db.fingerprints.get(tokenFingerprint).user_id).toBe(owner.userId);
+    const resolved = await identityResolvePublic(publicResolveRequest(TOKEN_B), configured(db));
+    expect(resolved.status).toBe(200);
+    expect((await resolved.json()).userId).toBe(owner.userId);
+    // 临时号本身留下，历史数据不靠删除来清理。
+    expect(db.principals.has(duplicate.userId)).toBe(true);
+    expect(db.principals.size).toBe(2);
+  });
+
+  it("does not absorb a duplicate that has its own device key", async () => {
+    const db = new AdoptionD1();
+    const owner = await (await publicBind({ token: TOKEN_A, deviceKey: DEVICE_KEY }, configured(db))).json();
+    const other = await (await publicBind({ token: TOKEN_B, deviceKey: OTHER_DEVICE_KEY }, configured(db))).json();
+    db.principals.get(owner.userId).created_at = "2026-01-01T00:00:00.000Z";
+
+    const response = await publicBind({ token: TOKEN_B, deviceKey: DEVICE_KEY }, configured(db));
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.userId).toBe(owner.userId);
+    expect(body.tokenAdopted).toBe(false);
+    const tokenFingerprint = await hmacFingerprint(HMAC_SECRET, "token", TOKEN_B);
+    expect(db.fingerprints.get(tokenFingerprint).user_id).toBe(other.userId);
+  });
+
+  it("does not absorb a token-only duplicate that has a recovery code", async () => {
+    const db = new AdoptionD1();
+    const owner = await (await publicBind({ token: TOKEN_A, deviceKey: DEVICE_KEY }, configured(db))).json();
+    db.principals.get(owner.userId).created_at = "2026-01-01T00:00:00.000Z";
+    const duplicate = await (await publicBind({ token: TOKEN_B }, configured(db))).json();
+    db.recoveryUsers.add(duplicate.userId);
+
+    const response = await publicBind({ token: TOKEN_B, deviceKey: DEVICE_KEY }, configured(db));
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.userId).toBe(owner.userId);
+    expect(body.tokenAdopted).toBe(false);
+    const tokenFingerprint = await hmacFingerprint(HMAC_SECRET, "token", TOKEN_B);
+    expect(db.fingerprints.get(tokenFingerprint).user_id).toBe(duplicate.userId);
   });
 
   it("makes the adopted token resolve to the same user afterwards", async () => {

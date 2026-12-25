@@ -405,17 +405,28 @@ class SettingsViewModel(
      */
     private suspend fun syncName() {
         val repo = repository ?: return
-        val localToken = DeviceIdentity.ensure(settingsStore)
+        var localToken = DeviceIdentity.ensure(settingsStore)
         // Best effort: a read that fails (no helper, no root) leaves the model empty here and the
         // backend keeps whatever an earlier call knew.
         val phone = runCatching { deviceProfile() }.getOrNull()
-        val remote = repo.identify(localToken, deviceKey, phone, privilege(), androidId)
+        var remote = repo.identify(localToken, deviceKey, phone, privilege(), androidId)
         if (remote == null) {
             // 登录被拒最常见的原因就是封号：认出来就记进本机档案（见 `util/BanRecord.kt`），
             // 之后断网启动也会停在封禁页。别的原因（断网、老后端）一律不写——
             // 把"没问到"当成"被封"，等于让断网的人被自己的手机锁在外面。
             rememberBanIfRefused(localToken)
             return
+        }
+        // 设备键命中旧号、但本地 token 还绑在新号上：不把这种裂开状态写进本机。
+        // 换一根本机从未绑定过的 token 再走一次设备命中，让 token 和“我的”页面都落到旧号。
+        if (remote.tokenAdopted == false) {
+            val rotated = DeviceIdentity.newToken()
+            val retried = repo.identify(rotated, deviceKey, phone, privilege(), androidId)
+            if (retried != null && retried.tokenAdopted == true) {
+                localToken = rotated
+                settingsStore.setIdentityToken(rotated)
+                remote = retried
+            }
         }
         // 登录成功 = 没被封：把可能留下的旧档案清掉，解封之后下一次启动就正常进页面。
         if (settingsStore.banRecordFlow.first().isNotEmpty()) settingsStore.setBanRecord("")
