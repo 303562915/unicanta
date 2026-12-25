@@ -697,8 +697,8 @@ async function toolsQuality(env) {
 }
 
 function sponsorEntryId() {
-  const random = crypto.getRandomValues(new Uint32Array(1))[0] % 1000;
-  return String(Date.now() * 1000 + random);
+  const random = crypto.getRandomValues(new Uint32Array(1))[0] % 10_000_000;
+  return `${Date.now()}${String(random).padStart(7, "0")}`;
 }
 
 async function qualityFix(env, payload, ctx) {
@@ -751,21 +751,24 @@ async function qualityFix(env, payload, ctx) {
         const newId = sponsorEntryId();
         const results = await env.DB.batch([
           env.DB.prepare(
-            `UPDATE sponsor_claims SET sponsor_entry_id = ?
-              WHERE id = ? AND status = 'approved'
-                AND (sponsor_entry_id IS NULL OR NOT EXISTS (SELECT 1 FROM sponsor_entries e WHERE e.id = sponsor_claims.sponsor_entry_id))`,
-          ).bind(newId, String(row.id)),
-          env.DB.prepare(
             `INSERT INTO sponsor_entries (id, owner, name, amount_yuan, token_count, kind, note, anonymous, hidden, source, created_at)
              SELECT ?, owner, name, coalesce(confirmed_amount, claimed_amount), 0, 'money', 'verified sponsorship', anonymous, 0, 'admin', coalesce(payment_time, created_at)
-               FROM sponsor_claims WHERE id = ? AND status = 'approved' AND sponsor_entry_id = ?
-                 AND NOT EXISTS (SELECT 1 FROM sponsor_entries WHERE id = ?)`,
-          ).bind(newId, String(row.id), newId, newId),
+               FROM sponsor_claims
+              WHERE id = ? AND status = 'approved'
+                AND (sponsor_entry_id IS NULL OR NOT EXISTS (SELECT 1 FROM sponsor_entries e WHERE e.id = sponsor_claims.sponsor_entry_id))
+                AND NOT EXISTS (SELECT 1 FROM sponsor_entries WHERE id = ?)`,
+          ).bind(newId, String(row.id), newId),
+          env.DB.prepare(
+            `UPDATE sponsor_claims SET sponsor_entry_id = ?
+              WHERE id = ? AND status = 'approved'
+                AND (sponsor_entry_id IS NULL OR NOT EXISTS (SELECT 1 FROM sponsor_entries e WHERE e.id = sponsor_claims.sponsor_entry_id))
+                AND EXISTS (SELECT 1 FROM sponsor_entries e WHERE e.id = ?)`,
+          ).bind(newId, String(row.id), newId),
         ]);
-        const changed = Number(results[0]?.meta?.changes ?? 0) === 1;
-        const inserted = Number(results[1]?.meta?.changes ?? 0) === 1;
-        resultItems.push({ id: String(row.id), ok: changed && inserted,
-          ...(changed && inserted ? { action: "created_and_linked" } : { error: "stale_or_changed" }) });
+        const inserted = Number(results[0]?.meta?.changes ?? 0) === 1;
+        const changed = Number(results[1]?.meta?.changes ?? 0) === 1;
+        resultItems.push({ id: String(row.id), ok: inserted && changed,
+          ...(inserted && changed ? { action: "created_and_linked" } : { error: "stale_or_changed" }) });
       }
     } catch {
       resultItems.push({ id: String(row.id), ok: false, error: "repair_failed" });
