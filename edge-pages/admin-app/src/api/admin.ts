@@ -36,7 +36,7 @@ export const adminApi = {
   airportReviewAirports: () => post<AirportReviewAirport[]>("airport-review-airports"),
   setAirportCommentVisibility: (id: string, authorOnly: boolean) => post("airport-comment-visibility", { id, author_only: authorOnly }),
   airports: (q = "") => post<AirportItem[]>("airports", { q, limit: 500, offset: 0 }),
-  saveAirport: (payload: Record<string, unknown>) => post("airport-save", payload),
+  saveAirport: (payload: Record<string, unknown>) => post<{ ok: boolean; id: string; created?: boolean }>("airport-save", payload),
   copyAirport: (id: string, name?: string) => post("airport-copy", { id, name }),
   saveAirportOrder: (ids: string[]) => post("airport-order", { ids }),
   setAirportApproval: (id: string, approved: boolean) => post("airport-approve", { id, approved }),
