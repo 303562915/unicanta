@@ -1675,17 +1675,50 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
             }
         }
     }
+    var airportFavoritesReady by remember { mutableStateOf(false) }
+    var airportFavoritesRestoredFor by remember { mutableStateOf(0L) }
     val syncSavedAirports: () -> Unit = {
-        val ids = deps.savedAirports.savedIds()
-        val names = airportTabState.airports.associate { it.id to it.name }
-        val prefs = deps.favoriteMailPrefs
-        coroutineScope.launch {
-            favoriteAirportsSyncLock.withLock {
-                favoriteAirportsApi.sync(
-                    airports = ids.map { id -> id to names[id].orEmpty() },
-                    emailEnabled = { id -> prefs.isEnabled("$MAIL_PREF_AIRPORT_PREFIX$id") },
-                )
+        if (airportFavoritesReady) {
+            val ids = deps.savedAirports.savedIds()
+            val names = airportTabState.airports.associate { it.id to it.name }
+            val prefs = deps.favoriteMailPrefs
+            coroutineScope.launch {
+                favoriteAirportsSyncLock.withLock {
+                    favoriteAirportsApi.sync(
+                        airports = ids.map { id -> id to names[id].orEmpty() },
+                        emailEnabled = { id -> prefs.isEnabled("$MAIL_PREF_AIRPORT_PREFIX$id") },
+                    )
+                }
             }
+        }
+    }
+    // 清数据 / 重装后本机收藏文件是空的：先从服务端把同一身份的名单拉回来，成功之前不许
+    // 把空名单 POST 上去（身份可能还是临时的，也会把线上收藏整份替换成空）。
+    LaunchedEffect(identityUserId, countTick) {
+        if (identityUserId <= 0L || airportFavoritesRestoredFor == identityUserId) return@LaunchedEffect
+        airportFavoritesReady = false
+        val localIds = deps.savedAirports.savedIds()
+        val remote = favoriteAirportsApi.load()
+        if (remote != null) {
+            if (localIds.isEmpty() && remote.isNotEmpty()) {
+                // 拉取期间用户可能刚手动收藏了一条，把它和远端名单并起来，别互相覆盖。
+                val currentIds = deps.savedAirports.savedIds()
+                val merged = (currentIds + remote.map { it.first })
+                    .filter { it > 0L }.distinct().take(200)
+                deps.savedAirports.replaceSaved(merged)
+                val prefs = deps.favoriteMailPrefs
+                remote.forEach { (id, emailNotify) ->
+                    prefs.setEnabled("$MAIL_PREF_AIRPORT_PREFIX$id", emailNotify)
+                }
+            }
+            airportFavoritesRestoredFor = identityUserId
+            airportFavoritesReady = true
+            syncSavedAirports()
+        } else if (localIds.isNotEmpty()) {
+            // 远端这一次读不到但本机本来有数据：本机是有效的一份，照常同步。
+            airportFavoritesRestoredFor = identityUserId
+            airportFavoritesReady = true
+            syncSavedAirports()
         }
     }
     LaunchedEffect(Unit) {

@@ -21,6 +21,15 @@ class AirportSavedStoreTest {
     }
 
     @Test
+    fun replaceSavedRestoresCleanIdsInOrder() {
+        val store = AirportSavedStore(MemoryStorage())
+        store.replaceSaved(listOf(9L, 7L, 9L, 0L, -3L))
+        assertEquals(listOf(9L, 7L), store.savedIds())
+        assertEquals(2, store.savedCount())
+        assertTrue(store.isSaved(7L))
+    }
+
+    @Test
     fun mailPrefsDefaultOnAndCanBeMuted() {
         val prefs = FavoriteMailPrefs(MemoryStorage())
         val key = "${MAIL_PREF_APP_PREFIX}com.example.app"
