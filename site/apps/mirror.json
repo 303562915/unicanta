@@ -149,10 +149,10 @@
       "name": "unicanta",
       "package": "io.github.a303562915.unicanta",
       "repo": "303562915/unicanta",
-      "sha256": "f6ae7b162e33df76d440b735acb08cc72ec1ef640e31f53e87f5cc98f5b3ad06",
-      "size": 24267763,
-      "source": "https://github.com/303562915/unicanta/releases/download/v4.3.62/androidApp-release.apk",
-      "tag": "v4.3.62",
+      "sha256": "247f41d9eee3df4bb44e1853a5d7542a131814efb1c3f52edf26e412653a617a",
+      "size": 24385359,
+      "source": "https://github.com/303562915/unicanta/releases/download/v4.3.63/androidApp-release.apk",
+      "tag": "v4.3.63",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/303562915__unicanta/latest.apk"
     },
     {
@@ -527,5 +527,5 @@
       "repo": "PeterCxy/Shelter"
     }
   ],
-  "updated_at": "2026-12-25T06:03:19Z"
+  "updated_at": "2026-12-25T13:48:16Z"
 }
