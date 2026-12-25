@@ -50,7 +50,12 @@ fun chatEdgeBody(name: String, body: String): String {
     val fields = runCatching { Json.parseToJsonElement(body).jsonObject }.getOrNull()
     return buildJsonObject {
         put("fn", name)
-        fields?.forEach { (key, value) -> put(key, value) }
+        fields?.forEach { (key, value) ->
+            // 边缘的身份只认 Bearer token；`p_owner` 是旧接口里的自报身份，缓存里可能是
+            // 旧影子号/迁移前的号，跟 token 解析出的号不一致会被 403 identity_mismatch。
+            // 边缘侧不需要它，交给 token 定身份；万一边缘不通回落 Supabase 时仍用原 body。
+            if (key != "p_owner" && key != "owner") put(key, value)
+        }
     }.toString()
 }
 

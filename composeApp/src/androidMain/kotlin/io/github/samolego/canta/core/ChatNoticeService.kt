@@ -210,7 +210,6 @@ class ChatNoticeService : Service() {
             .setSmallIcon(android.R.drawable.stat_notify_chat)
             .setContentTitle(CHANNEL_NAME)
             .setContentText("正在后台接收新消息")
-            .setOngoing(true)
             .setSilent(true)
             .setPriority(NotificationCompat.PRIORITY_MIN)
             .build()

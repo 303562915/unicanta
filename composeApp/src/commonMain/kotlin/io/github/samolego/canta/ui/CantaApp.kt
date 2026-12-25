@@ -1072,25 +1072,33 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
         if (appVisible) platform.clearChatNotices()
     }
 
-    // 后台消息提醒前台服务：权限有、没静音就启动；退到后台时它继续跑，回前台只更新状态不弹通知。
-    // 前台服务只能在 app 可见时启动（Android 12+ 限制），所以这里只在 appVisible 时 start。
+    // 后台消息提醒前台服务：app 在前台时停掉，打开软件不会出现常驻提示；
+    // 退到后台（ON_PAUSE，此时 Activity 仍可见，Android 12+ 允许启动前台服务）再启动。
     LaunchedEffect(appVisible, muteChatNotices) {
         val enabled = !muteChatNotices && platform.canNotify()
         platform.setChatNoticeForeground(appVisible)
-        if (!enabled) {
-            platform.stopChatNoticeService()
-            return@LaunchedEffect
+        if (!enabled || appVisible) platform.stopChatNoticeService()
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
+        platform.setChatNoticeForeground(false)
+        if (!muteChatNotices && platform.canNotify()) {
+            coroutineScope.launch {
+                val identity = DeviceIdentity.current(deps.settings)
+                val owner = identity.owner.ifEmpty { identity.token }
+                if (owner.isNotEmpty()) platform.startChatNoticeService(owner, identity.token)
+            }
         }
-        if (appVisible) {
-            val identity = DeviceIdentity.current(deps.settings)
-            val owner = identity.owner.ifEmpty { identity.token }
-            if (owner.isNotEmpty()) platform.startChatNoticeService(owner, identity.token)
-        }
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        platform.setChatNoticeForeground(true)
+        platform.stopChatNoticeService()
     }
 
     LaunchedEffect(appVisible, muteChatNotices) {
         // 只在后台、且开关是开的时候跑。开关默认就是开的（proto 存的是"静音"）。
-        if (appVisible || muteChatNotices) return@LaunchedEffect
+        // Android 的前台服务（ChatNoticeService）已经负责后台监听；这里再跑一份会重复请求、
+        // 重复弹通知，所以在能申请通知权限的平台上直接交给服务。
+        if (appVisible || muteChatNotices || platform.canRequestNotify) return@LaunchedEffect
         // 弹不出来的设备就别轮询了。权限要人自己去设置里开，而绝大多数人不会去开——
         // 对他们来说这个循环一分钟一次请求，只换来一个被系统丢掉的 notify，纯属白耗电和流量。
         // 权限是在设置页给的，那一刻 app 可见，回前台会让本 effect 以新的 key 重启，所以
@@ -3622,6 +3630,12 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 // with, and the number plus token that prove it to the backend.
                 var messagesName by remember { mutableStateOf("") }
                 var messagesIdentity by remember { mutableStateOf(Identity("")) }
+                // 身份号由 SettingsViewModel 的 identify 异步刷新；这里必须观察它而不是只在
+                // 进页面时读一次，否则旧缓存里的号会让聊天请求带上过期 owner，边缘回 403
+                // identity_mismatch，消息页就显示「请求里的身份与登录身份不一致」。
+                val messagesUserId by settingsViewModel.identityUserId.collectAsStateWithLifecycle()
+                val messagesOwner = messagesUserId.takeIf { it > 0L }?.toString()
+                    ?: messagesIdentity.token
                 // 拉黑名单是本机记录（后端没有这个接口），来源只有设置里那一份；消息页据此把
                 // 这些人的私聊从列表里滤掉。用 StateFlow，所以在别处改了这一页也会跟着刷新。
                 val blockedPeers by settingsViewModel.blockedPeers.collectAsStateWithLifecycle()
@@ -3634,7 +3648,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 MessagesScreen(
                     repository = socialRepository,
                     chatListLive = chatListLive,
-                    owner = messagesIdentity.owner.ifEmpty { messagesIdentity.token },
+                    owner = messagesOwner,
                     userName = messagesName,
                     // The same count the bar and the top bar carry: the page repeats it on the
                     // interactions row, and none of it is a second source of truth.
@@ -3659,7 +3673,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onOpenDm = { peer ->
                         // 点一个只有关注关系的人：先开一个私聊再进去，dm_open 本身复用已有会话。
                         coroutineScope.launch {
-                            val self = messagesIdentity.owner.ifEmpty { messagesIdentity.token }
+                            val self = messagesOwner
                             val opened = socialRepository.openDm(self, peer)
                             if (opened != null && opened > 0L) {
                                 navController.navigate(Screen.Chat.routeFor(opened))
@@ -3685,12 +3699,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                             // 系统对话框一关就把结论换上来：这条提示是"现在收不到提醒"，权限一给
                             // 就不再成立，该立刻走开，不该等人退出去再进来。
                             noticesAllowed = platform.canNotify()
-                            if (noticesAllowed) {
-                                val owner = messagesIdentity.owner.ifEmpty { messagesIdentity.token }
-                                if (owner.isNotEmpty()) {
-                                    platform.startChatNoticeService(owner, messagesIdentity.token)
-                                }
-                            }
+                            // 通知权限刚给：此时 app 仍在前台，先把服务状态更新好；真正启动
+                            // 常驻服务要等退到后台（见下面的 ON_PAUSE），避免一打开软件就出现常驻提示。
+                            platform.setChatNoticeForeground(true)
                             // 成功也说一句：说了"打开提醒"，屏幕上得有一句"开了"。
                             platform.showMessage(
                                 if (granted) txtNotifyOn else txtNotifyOff,
@@ -3776,7 +3787,10 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 var chatIdentity by remember(conversationId) {
                     mutableStateOf(DeviceIdentity.remembered() ?: writtenIdentity)
                 }
-                val chatOwner = chatIdentity.owner.ifEmpty { chatIdentity.token }
+                // identify 可能在进入聊天页之后才把新号写回设置；这里跟着它变，
+                // 不能把旧号一直留在 owner 里，否则边缘会回 403 identity_mismatch。
+                val chatUserId by settingsViewModel.identityUserId.collectAsStateWithLifecycle()
+                val chatOwner = chatUserId.takeIf { it > 0L }?.toString() ?: chatIdentity.token
                 val cachedChat = remember(chatOwner, conversationId) {
                     // 冷启动时身份还没读出来，owner 是空串；这时用上一份快照兜首帧，
                     // 否则群聊会先按"私聊"画一帧，等网络回来才换成群名和群头像。
@@ -3815,7 +3829,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 }
                 ChatScreen(
                     repository = socialRepository,
-                    owner = chatIdentity.owner.ifEmpty { chatIdentity.token },
+                    owner = chatOwner,
                     userName = chatName,
                     conversationId = conversationId,
                     title = if (chatIsGroup) chatRow?.title.orEmpty() else chatRow?.peerName.orEmpty(),
@@ -3851,7 +3865,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     },
                     // 「+」面板点「卸载记录」：先查有没有同步云端，没同步/设私密就提示怎么去同步，同步了才发卡片。
                     requestShareDeletion = {
-                        val me = chatIdentity.owner
+                        val me = chatOwner
                         if (me.isEmpty()) {
                             platform.showMessage(txtIdentityMissing)
                             false

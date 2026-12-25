@@ -23,6 +23,9 @@ class ChatEdgeTest {
         assertTrue(body.contains(""""p_conversation":12"""), body)
         assertTrue(body.contains(""""p_body":"你好""""), body)
         assertTrue(body.contains(""""p_mentions":["10002"]"""), body)
+        // 边缘身份只认 token；缓存里的 p_owner 可能是旧影子号，不能再带到边缘去触发
+        // `identity_mismatch`。回落 Supabase 时 SocialRepository 仍用原 body。
+        assertFalse(body.contains(""""p_owner""""), body)
     }
 
     @Test

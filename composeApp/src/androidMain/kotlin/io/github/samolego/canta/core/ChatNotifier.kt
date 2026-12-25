@@ -97,13 +97,15 @@ internal class ChatNotifier(private val context: Context) {
         NotificationManagerCompat.from(context).notify(conversationId.toInt(), notification)
     }
 
-    /** 通知栏上关于聊天的全收掉；回到前台时用。只收「消息」渠道，别把后台服务那条常驻通知一起收走。 */
+    /** 通知栏上关于聊天的全收掉；回到前台时用。 */
     fun clearAll() {
         runCatching {
             val nm = context.getSystemService(NotificationManager::class.java) ?: return
             for (sbn in nm.activeNotifications) {
                 if (sbn.notification.channelId == CHANNEL_ID) nm.cancel(sbn.tag, sbn.id)
             }
+            // 前台服务的保活通知也要收掉：打开 app 时不应该还挂着「后台消息提醒」。
+            nm.cancel(ChatNoticeService.NOTIFICATION_ID)
         }
     }
 
