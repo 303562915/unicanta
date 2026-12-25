@@ -1990,35 +1990,41 @@ class AndroidCantaPlatform(
         val canonicalFolder = folder.trimEnd('/')
 
         // Some ROMs store RELATIVE_PATH without the trailing slash, and older exports may have
-        // left several rows with the same display name. Match both spellings, prefer this app's
-        // row, and remove the app's duplicate rows after the write succeeds.
-        val rows = mutableListOf<Pair<Long, String?>>()
+        // left several rows with the same display name (or the system-renamed "(1)" variants).
+        // Match both folder spellings, prefer this app's exact row, and remove the app's
+        // duplicate rows after the write succeeds.
+        val rows = mutableListOf<Triple<Long, String?, String?>>()
         resolver.query(
             collection,
             arrayOf(
                 MediaStore.MediaColumns._ID,
+                MediaStore.MediaColumns.DISPLAY_NAME,
                 MediaStore.MediaColumns.RELATIVE_PATH,
                 MediaStore.MediaColumns.OWNER_PACKAGE_NAME,
             ),
-            "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND (" +
-                "${MediaStore.MediaColumns.RELATIVE_PATH} = ? OR " +
-                "${MediaStore.MediaColumns.RELATIVE_PATH} = ?)",
-            arrayOf(fileName, folder, canonicalFolder),
+            "${MediaStore.MediaColumns.RELATIVE_PATH} = ? OR " +
+                "${MediaStore.MediaColumns.RELATIVE_PATH} = ?",
+            arrayOf(folder, canonicalFolder),
             null,
         )?.use { cursor ->
             val idColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
+            val nameColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
             val pathColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.RELATIVE_PATH)
             val ownerColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.OWNER_PACKAGE_NAME)
             while (cursor.moveToNext()) {
                 val path = cursor.getString(pathColumn)?.trimEnd('/')
-                if (path == canonicalFolder) {
-                    rows += cursor.getLong(idColumn) to cursor.getString(ownerColumn)
+                val name = cursor.getString(nameColumn) ?: continue
+                if (path == canonicalFolder && isDuplicateDownloadName(name, fileName)) {
+                    rows += Triple(cursor.getLong(idColumn), name, cursor.getString(ownerColumn))
                 }
             }
         }
 
-        val chosen = rows.firstOrNull { it.second == context.packageName }
-            ?: rows.firstOrNull { it.second.isNullOrBlank() }
+        val exactRows = rows.filter { it.second == fileName }
+        val chosen = exactRows.firstOrNull { it.third == context.packageName }
+            ?: exactRows.firstOrNull { it.third.isNullOrBlank() }
+            ?: rows.firstOrNull { it.third == context.packageName }
+            ?: rows.firstOrNull { it.third.isNullOrBlank() }
         val uri = if (chosen != null) {
             ContentUris.withAppendedId(collection, chosen.first)
         } else {
@@ -2033,15 +2039,28 @@ class AndroidCantaPlatform(
         // "wt" truncates: the file always holds the whole log, never the tail of an older one.
         resolver.openOutputStream(uri, "wt")?.use { it.write(content.toByteArray()) } ?: return null
 
-        // Clean up only rows owned by this package. Files owned by another app are left alone.
-        rows.forEach { (id, owner) ->
-            if (id != chosen?.first && owner == context.packageName) {
+        // Clean up this package's rows and legacy rows whose owner was never backfilled.
+        // Files owned by another app are left alone.
+        rows.forEach { (id, _, owner) ->
+            if (id != chosen?.first && (owner == context.packageName || owner.isNullOrBlank())) {
                 runCatching {
                     resolver.delete(ContentUris.withAppendedId(collection, id), null, null)
                 }
             }
         }
         return uri
+    }
+
+    /** Matches the requested download name and MediaStore's "name (1).ext" duplicates. */
+    private fun isDuplicateDownloadName(name: String, fileName: String): Boolean {
+        if (name == fileName) return true
+        val dot = fileName.lastIndexOf('.')
+        val base = if (dot >= 0) fileName.substring(0, dot) else fileName
+        val extension = if (dot >= 0) fileName.substring(dot) else ""
+        val prefix = "$base ("
+        if (!name.startsWith(prefix) || !name.endsWith(")$extension")) return false
+        val number = name.substring(prefix.length, name.length - extension.length - 1)
+        return number.isNotEmpty() && number.all { it.isDigit() }
     }
 
     /**
