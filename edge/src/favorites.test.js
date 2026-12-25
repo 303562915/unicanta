@@ -5,12 +5,14 @@ vi.mock("./user-email.js", () => ({
   ensureIdentity: async () => ({ userId: mockIdentity.userId, displayName: "" }),
 }));
 
-import { favoritesSync } from "./favorites.js";
+import { favoritesSync, notifyFavoriteItemComment } from "./favorites.js";
 
-function fakeDb() {
+function fakeDb({ items = [], emails = [], titles = {} } = {}) {
   const rows = [];
+  const state = { items: items.map((i) => ({ ...i })), emails: emails.map((e) => ({ ...e })), titles: { ...titles } };
   return {
     rows,
+    state,
     prepare(sql) {
       let args = [];
       const stmt = {
@@ -26,9 +28,27 @@ function fakeDb() {
                 .map((r) => ({ kind: r.kind, item_id: r.item_id })),
             };
           }
+          if (sql.includes("JOIN user_emails e")) {
+            const [kind, itemId, exclude] = args;
+            const results = [];
+            for (const item of state.items) {
+              if (item.kind !== kind || item.item_id !== itemId) continue;
+              if (String(item.user_id) === String(exclude)) continue;
+              const email = state.emails.find((e) => e.user_id === item.user_id)?.email || "";
+              if (!email) continue;
+              results.push({ user_id: item.user_id, email });
+            }
+            return { results };
+          }
           return { results: [] };
         },
-        async first() { return null; },
+        async first() {
+          if (sql.includes("SELECT title FROM")) {
+            const title = state.titles[args[0]];
+            return title ? { title } : null;
+          }
+          return null;
+        },
         async run() { return { success: true }; },
       };
       return stmt;
@@ -93,5 +113,42 @@ describe("favoritesSync", () => {
     expect(body.plans).toEqual([]);
     expect(body.posts).toEqual(["5"]);
     expect(body.sharedPlans).toEqual(["3"]);
+  });
+});
+
+describe("notifyFavoriteItemComment", () => {
+  it("emails followers of the favorited item immediately and skips the author", async () => {
+    const db = fakeDb({
+      items: [
+        { user_id: "10003", kind: "plan", item_id: "42" },
+        { user_id: "10009", kind: "plan", item_id: "42" },
+      ],
+      emails: [
+        { user_id: "10003", email: "a@example.com" },
+        { user_id: "10009", email: "b@example.com" },
+      ],
+      titles: { 42: "精简方案" },
+    });
+    const sent = [];
+    const result = await notifyFavoriteItemComment(
+      envOf(db),
+      { kind: "plan", itemId: "42", author: "Bob", body: "这个包不能删", excludeUserId: "10009" },
+      { sendMail: async (_env, mail) => { sent.push(mail); } },
+    );
+    expect(result).toMatchObject({ ok: true, checked: 1, sent: 1, failed: 0 });
+    expect(sent).toHaveLength(1);
+    expect(sent[0].to).toBe("a@example.com");
+    expect(sent[0].subject).toContain("精简方案");
+    expect(sent[0].text).toContain("这个包不能删");
+  });
+
+  it("skips invalid targets", async () => {
+    const db = fakeDb();
+    const result = await notifyFavoriteItemComment(
+      envOf(db),
+      { kind: "nope", itemId: "1" },
+      { sendMail: async () => {} },
+    );
+    expect(result.skipped).toBe(true);
   });
 });

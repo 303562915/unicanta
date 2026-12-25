@@ -329,7 +329,7 @@ export default {
       // 撤自己发的那条 boost（`post_boost_delete`）。
       || url.pathname === "/api/v1/post-boost-deletes"
     ) {
-      const written = await postWrite(request, env);
+      const written = await postWrite(request, env, ctx);
       if (written) return written;
     }
 
@@ -416,7 +416,7 @@ export default {
       || url.pathname === "/api/v1/shared-plans/comments"
       || url.pathname === "/api/v1/shared-plans/comment"
     ) {
-      const shared = await sharedPlanWrite(request, env);
+      const shared = await sharedPlanWrite(request, env, ctx);
       if (shared) return shared;
     }
 

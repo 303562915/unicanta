@@ -32,6 +32,7 @@
 // `posts_snapshot.comments` 是基线，加上本机 `post_comments` 里这条帖子的行数就是回帖总数。
 
 import { identityConfigured, resolveIdentity } from "./identity.js";
+import { notifyFavoriteItemComment } from "./favorites.js";
 
 const POSTS_PATH = "/api/v1/posts";
 const POST_COMMENTS_PATH = "/api/v1/post-comments";
@@ -705,7 +706,7 @@ async function addPost(env, identity, parsed, now) {
 }
 
 /** 回一帖：`{id, comments, reply_to_id, reply_to_author}`，`comments` 是回完之后的回帖总数。 */
-async function addPostComment(env, identity, parsed, now) {
+async function addPostComment(env, identity, parsed, now, ctx = null) {
   const target = await findPost(env, parsed.postId);
   if (!target) return refusal({ error: "这个帖子不在了" });
   if (Number(target.locked ?? 0) === 1) return refusal({ error: "这个帖子已经锁了，回不了" });
@@ -731,6 +732,17 @@ async function addPostComment(env, identity, parsed, now) {
         .bind(id, parsed.postId, parsed.body, parsed.author, identity.userId, replyToId, replyToAuthor, createdAt)
         .run();
       if (Number(result?.meta?.changes ?? 0) !== 1) continue;
+      // 收藏了这条帖子的人立刻收到新评论邮件（不等定时任务）；失败不影响回帖本身。
+      const job = notifyFavoriteItemComment(env, {
+        kind: "post",
+        itemId: parsed.postId,
+        author: parsed.author || identity.displayName || `#${identity.userId}`,
+        body: parsed.body,
+        excludeUserId: identity.userId,
+        now,
+      }).catch(() => ({ ok: false }));
+      if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(job);
+      else await job;
       const local = await baselineFirst(env, COMMENT_COUNT_SQL, [parsed.postId]);
       const base = await baselineFirst(env, POST_SNAPSHOT_COMMENTS_SQL, [parsed.postId]);
       const comments = Number(base?.comments ?? 0) + Number(local?.total ?? 0);
@@ -1034,7 +1046,7 @@ async function deletePostComment(env, identity, parsed, now) {
  * 返回 null 表示「这条请求不归我」：GET/HEAD、以及不认识的路径。GET/HEAD 一律交出去，
  * 好让 index.js 把读请求（快照读侧）照旧接走。
  */
-export async function postWrite(request, env) {
+export async function postWrite(request, env, ctx = null) {
   const { pathname } = new URL(request.url);
   const entry = ROUTES.get(pathname);
   if (!entry) return null;
@@ -1111,7 +1123,7 @@ export async function postWrite(request, env) {
         ? await updatePost(env, identity, validated.value, now)
         : await addPost(env, identity, validated.value, now);
     }
-    if (route.action === "comment") return await addPostComment(env, identity, validated.value, now);
+    if (route.action === "comment") return await addPostComment(env, identity, validated.value, now, ctx);
     if (route.action === "boost") return await addPostBoost(env, identity, validated.value, now);
     if (route.action === "boostDelete") return await deletePostBoost(env, identity, validated.value, now);
     if (route.action === "like") return await likePost(env, identity, validated.value, now);

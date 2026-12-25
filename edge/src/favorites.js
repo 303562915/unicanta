@@ -101,3 +101,90 @@ export async function favoritesSync(request, env = {}) {
   }
   return json({ ok: true, counts });
 }
+
+const KIND_LABELS = {
+  plan: "方案",
+  post: "帖子",
+  shared_plan: "分享集",
+};
+
+const TITLE_SQL = {
+  plan: "SELECT title FROM plans WHERE id = ?",
+  post: "SELECT title FROM community_posts WHERE id = ?",
+  shared_plan: "SELECT title FROM shared_plans WHERE id = ?",
+};
+
+async function titleOf(env, kind, itemId) {
+  try {
+    const row = await env.DB.prepare(TITLE_SQL[kind]).bind(itemId).first();
+    return String(row?.title || "").trim();
+  } catch {
+    return "";
+  }
+}
+
+async function defaultSendMail(env, mail) {
+  const { sendSmtpMail } = await import("./smtp.js");
+  return sendSmtpMail(env, mail);
+}
+
+/**
+ * 方案 / 帖子 / 分享集有新评论落库后，立刻通知收藏了它的用户（与收藏应用 / 机场的即时提醒同一套）。
+ *
+ * 只发给收藏了这一条、绑定了邮箱、且不是评论作者的人。这几个收藏没有单独的邮件开关，
+ * 默认都通知；发送失败只记日志，不影响评论写入。
+ */
+export async function notifyFavoriteItemComment(env, info, options = {}) {
+  const kind = String(info?.kind ?? "");
+  const itemId = String(info?.itemId ?? "").trim();
+  if (!env?.DB?.prepare || !KIND_LABELS[kind] || !/^[1-9][0-9]{0,19}$/.test(itemId)) {
+    return { ok: false, skipped: true, reason: "invalid_target" };
+  }
+  const sendMail = options.sendMail ?? defaultSendMail;
+  if (!options.sendMail && (!env.FOXMAIL_USER || !env.FOXMAIL_AUTH_CODE)) {
+    return { ok: true, skipped: true, reason: "smtp_not_configured" };
+  }
+
+  const excludeUserId = String(info?.excludeUserId ?? "");
+  const rows = await env.DB.prepare(
+    `SELECT f.user_id, e.email
+       FROM favorite_items f
+       JOIN user_emails e ON e.user_id = f.user_id
+      WHERE f.kind = ? AND f.item_id = ? AND e.email <> '' AND f.user_id <> ?`,
+  ).bind(kind, itemId, excludeUserId).all();
+  const targets = rows?.results || [];
+  if (!targets.length) return { ok: true, checked: 0, sent: 0, failed: 0 };
+
+  const label = KIND_LABELS[kind];
+  const title = String(info?.title ?? "").trim() || await titleOf(env, kind, itemId);
+  const name = title || `#${itemId}`;
+  const excerpt = String(info?.body ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
+  const author = String(info?.author ?? "").trim() || "有人";
+  const subject = `UniCanta 收藏的${label}有新评论：${name}`;
+  const text = [
+    `你收藏的${label}有新评论：`,
+    "",
+    `${name}（#${itemId}）`,
+    `${author}：${excerpt}`,
+    "",
+    "打开 UniCanta，在「我的 → 收藏」里查看最新评论。",
+    "不想再收到提醒：在该条详情页取消收藏即可。",
+  ].join("\r\n");
+
+  let sent = 0;
+  let failed = 0;
+  for (const row of targets) {
+    try {
+      await sendMail(env, { to: String(row.email || "").trim(), subject, text });
+      sent++;
+    } catch (error) {
+      failed++;
+      console.warn(JSON.stringify({
+        task: "favorite_item_comment_notify",
+        ok: false,
+        error: String(error?.message || error).slice(0, 200),
+      }));
+    }
+  }
+  return { ok: true, checked: targets.length, sent, failed };
+}

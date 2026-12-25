@@ -40,6 +40,7 @@
 // 那段注释：D1 的单条 SQL 语句有长度上限，几十个应用 × 6 KB 图标的 JSON 一条语句塞不进去。
 
 import { identityConfigured, resolveIdentity } from "./identity.js";
+import { notifyFavoriteItemComment } from "./favorites.js";
 
 const LIST_PATH = "/api/v1/shared-plans";
 const ADD_PATH = "/api/v1/shared-plans/add";
@@ -744,7 +745,7 @@ async function deletePlan(env, identity, parsed) {
   return reply({ id: Number(parsed.id), deleted: true }, 200);
 }
 
-async function addComment(env, identity, parsed, now) {
+async function addComment(env, identity, parsed, now, ctx = null) {
   const target = await env.DB.prepare(VOTER_PLAN_SQL).bind(parsed.id).first();
   if (!target) return literalReply("null");
   if (String(target.visibility ?? "public") !== "public"
@@ -761,6 +762,17 @@ async function addComment(env, identity, parsed, now) {
       const result = await env.DB.prepare(COMMENT_INSERT_SQL)
         .bind(id, parsed.id, identity.userId, parsed.body, parsed.model, stamp).run();
       if (Number(result?.meta?.changes ?? 0) === 1) {
+        // 收藏了这份分享集的人立刻收到新评论邮件（不等定时任务）；失败不影响评论本身。
+        const job = notifyFavoriteItemComment(env, {
+          kind: "shared_plan",
+          itemId: parsed.id,
+          author: identity.displayName || `#${identity.userId}`,
+          body: parsed.body,
+          excludeUserId: identity.userId,
+          now,
+        }).catch(() => ({ ok: false }));
+        if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(job);
+        else await job;
         const total = await env.DB.prepare(COMMENT_COUNT_SQL).bind(parsed.id).first();
         return reply({ id: Number(id), comments: Number(total?.comments ?? 0) }, 200);
       }
@@ -777,7 +789,7 @@ async function addComment(env, identity, parsed, now) {
  * 返回 null 表示「这条请求不归我」：不认识的路径，以及这五条路径上的 GET/HEAD（好让 index.js
  * 把读请求照旧交给后面的分支处理）。
  */
-export async function sharedPlanWrite(request, env) {
+export async function sharedPlanWrite(request, env, ctx = null) {
   const { pathname } = new URL(request.url);
   const route = ROUTES.get(pathname);
   if (!route) return null;
@@ -846,7 +858,7 @@ export async function sharedPlanWrite(request, env) {
     if (route.action === "vote") return await votePlan(env, identity, validated.value, now);
     if (route.action === "voters") return await listVoters(env, identity, validated.value);
     if (route.action === "comments") return await listComments(env, identity, validated.value);
-    return await addComment(env, identity, validated.value, now);
+    return await addComment(env, identity, validated.value, now, ctx);
   } catch {
     // 读口失败说「服务不可用」，写口才说「写失败」：读侧那句话别让用户以为自己在发布。
     const reading = route.action === "list" || route.action === "comments" || route.action === "voters";

@@ -5,7 +5,7 @@ import { readSnapshot } from "../../../../edge/src/snapshot-read.js";
 import { postWrite } from "../../../../edge/src/post-write.js";
 
 export async function onRequest(context) {
-  const written = await postWrite(context.request, context.env);
+  const written = await postWrite(context.request, context.env, context);
   if (written) return written;
   return readSnapshot(context.request, context.env, "posts");
 }
