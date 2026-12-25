@@ -89,6 +89,8 @@ import io.github.samolego.canta.generated.resources.pf_email_desc
 import io.github.samolego.canta.generated.resources.pf_email_hint
 import io.github.samolego.canta.generated.resources.pf_email_invalid
 import io.github.samolego.canta.generated.resources.pf_email_label
+import io.github.samolego.canta.generated.resources.pf_email_load_failed
+import io.github.samolego.canta.generated.resources.pf_email_loading
 import io.github.samolego.canta.generated.resources.pf_email_save_failed
 import io.github.samolego.canta.generated.resources.pf_email_test_failed
 import io.github.samolego.canta.generated.resources.pf_email_test_sent
@@ -220,9 +222,25 @@ fun ProfileScreen(
     var showEmail by rememberSaveable { mutableStateOf(false) }
     var boundEmail by remember { mutableStateOf("") }
     var emailNotice by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(emailStore) {
-        val store = emailStore ?: return@LaunchedEffect
-        boundEmail = store.email().orEmpty()
+    var emailLoading by remember { mutableStateOf(true) }
+    var emailFailed by remember { mutableStateOf(false) }
+    var emailReload by remember { mutableStateOf(0) }
+    LaunchedEffect(emailStore, emailReload) {
+        val store = emailStore
+        if (store == null) {
+            emailLoading = false
+            emailFailed = false
+            return@LaunchedEffect
+        }
+        emailLoading = true
+        emailFailed = false
+        val fetched = store.email()
+        if (fetched == null) {
+            emailFailed = true
+        } else {
+            boundEmail = fetched
+        }
+        emailLoading = false
     }
     // 简介从后端读进来（进页时异步拿到）；保存后这里先本地更新，避免再等一次网络。
     var shownBio by remember(bio) { mutableStateOf(bio) }
@@ -520,20 +538,29 @@ fun ProfileScreen(
                     title = stringResource(Res.string.pf_email_label),
                     description = stringResource(Res.string.pf_email_desc),
                     divider = true,
-                    onClick = { showEmail = true },
+                    onClick = {
+                        when {
+                            emailLoading -> Unit
+                            emailFailed -> {
+                                emailReload += 1
+                            }
+                            else -> showEmail = true
+                        }
+                    },
                     trailing = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = if (boundEmail.isNotBlank()) {
-                                    boundEmail
-                                } else {
-                                    stringResource(Res.string.pf_email_unbound)
+                                text = when {
+                                    emailLoading -> stringResource(Res.string.pf_email_loading)
+                                    emailFailed -> stringResource(Res.string.pf_email_load_failed)
+                                    boundEmail.isNotBlank() -> boundEmail
+                                    else -> stringResource(Res.string.pf_email_unbound)
                                 },
                                 style = MaterialTheme.typography.bodySmall,
-                                color = if (boundEmail.isNotBlank()) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                color = when {
+                                    emailFailed -> MaterialTheme.colorScheme.error
+                                    boundEmail.isNotBlank() && !emailLoading -> MaterialTheme.colorScheme.primary
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
                                 },
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,

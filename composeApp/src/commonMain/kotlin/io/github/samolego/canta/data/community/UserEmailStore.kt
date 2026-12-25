@@ -29,15 +29,17 @@ class UserEmailStore(
     private val identityToken: suspend () -> String = { "" },
 ) {
     private val json = Json { ignoreUnknownKeys = true }
+    /** 本次进程里最后一次成功读到的邮箱：页面重进 / 网络抖一下时别把已绑定显示成未绑定。 */
+    private var cachedEmail: String? = null
 
     private suspend fun token(): String =
         runCatching { identityToken() }.getOrDefault("").trim()
 
-    /** 读当前绑定的邮箱；没绑是空串，读不到（离线 / 未登录）返回 null。 */
+    /** 读当前绑定的邮箱；没绑是空串，读不到（离线 / 未登录且没有缓存）返回 null。 */
     suspend fun email(): String? {
         val proof = token()
-        if (proof.isBlank()) return null
-        return runCatching {
+        if (proof.isBlank()) return cachedEmail
+        val fetched = runCatching {
             withTimeoutOrNull(20_000L) {
                 val response = client.get("${baseUrl.trimEnd('/')}/api/v1/profile-email") {
                     header(HttpHeaders.Authorization, "Bearer $proof")
@@ -46,6 +48,8 @@ class UserEmailStore(
                 json.parseToJsonElement(response.bodyAsText()).jsonObject["email"]?.jsonPrimitive?.contentOrNull.orEmpty()
             }
         }.getOrNull()
+        if (fetched != null) cachedEmail = fetched
+        return fetched ?: cachedEmail
     }
 
     /** 保存账号邮箱；true = 服务端收下了。 */
@@ -61,7 +65,7 @@ class UserEmailStore(
             put("email", email.trim())
             if (test) put("test", true)
         }.toString()
-        return runCatching {
+        val ok = runCatching {
             withTimeoutOrNull(20_000L) {
                 val response = client.post("${baseUrl.trimEnd('/')}/api/v1/profile-email") {
                     header(HttpHeaders.Authorization, "Bearer $proof")
@@ -71,5 +75,7 @@ class UserEmailStore(
                 response.status.isSuccess()
             }
         }.getOrNull() ?: false
+        if (ok && !test) cachedEmail = email.trim().lowercase()
+        return ok
     }
 }

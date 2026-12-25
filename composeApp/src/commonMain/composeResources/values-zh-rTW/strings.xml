@@ -2700,8 +2700,10 @@
     <string name="pf_avatar_failed">頭像沒上傳成，檢查代理後再試</string>
     <string name="pf_title">個人主頁</string>
     <string name="pf_email_label">郵箱</string>
-    <string name="pf_email_desc">用於接收澎湃更新與收藏應用的新評論提醒</string>
+    <string name="pf_email_desc">用於接收澎湃更新、收藏應用的新評論與機場新活動提醒</string>
     <string name="pf_email_unbound">未綁定</string>
+    <string name="pf_email_loading">讀取中…</string>
+    <string name="pf_email_load_failed">讀取失敗，點此重試</string>
     <string name="pf_email_hint">name@example.com</string>
     <string name="pf_email_title">綁定郵箱</string>
     <string name="pf_email_invalid">郵箱格式不正確</string>

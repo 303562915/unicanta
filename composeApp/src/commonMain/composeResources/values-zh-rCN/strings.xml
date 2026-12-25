@@ -2851,8 +2851,10 @@
     <string name="pf_avatar_failed">头像没上传成，检查代理后再试</string>
     <string name="pf_title">个人主页</string>
     <string name="pf_email_label">邮箱</string>
-    <string name="pf_email_desc">用于接收澎湃更新与收藏应用的新评论提醒</string>
+    <string name="pf_email_desc">用于接收澎湃更新、收藏应用的新评论与机场新活动提醒</string>
     <string name="pf_email_unbound">未绑定</string>
+    <string name="pf_email_loading">读取中…</string>
+    <string name="pf_email_load_failed">读取失败，点此重试</string>
     <string name="pf_email_hint">name@example.com</string>
     <string name="pf_email_title">绑定邮箱</string>
     <string name="pf_email_invalid">邮箱格式不正确</string>

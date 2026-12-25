@@ -38,7 +38,7 @@ function fakeDb() {
         },
         async all() { return { results: [] }; },
         async run() {
-          if (sql.includes("INSERT INTO user_emails")) {
+          if (sql.includes("INTO user_emails")) {
             state.emails.set(args[0], args[1]);
             return { success: true, meta: { changes: 1 } };
           }
@@ -112,6 +112,22 @@ describe("profileEmail", () => {
     expect(hoisted.sent).toHaveLength(1);
     expect(hoisted.sent[0].to).toBe("test@example.com");
     expect(db.state.emails.size).toBe(0);
+  });
+
+  it("falls back to a legacy hyperos subscription email and backfills user_emails", async () => {
+    const db = fakeDb();
+    db.state.subs.set("10003", {
+      user_id: "10003",
+      email: "Old@Example.com",
+      codenames: "[]",
+      enabled: 1,
+      notified: "{}",
+      updated_at: "",
+    });
+    const response = await profileEmail(request("/api/v1/profile-email", "GET"), envOf(db));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ email: "old@example.com" });
+    expect(db.state.emails.get("10003")).toBe("old@example.com");
   });
 
   it("keeps an existing hyperos subscription email in sync when the bound email changes", async () => {

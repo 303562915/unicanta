@@ -52,6 +52,18 @@ export async function emailOf(env, userId) {
   }
 }
 
+/** 老版本只在澎湃订阅表里存的邮箱；个人资料页补显示时用。 */
+async function legacyEmailOf(env, userId) {
+  try {
+    const row = await env.DB.prepare(
+      "SELECT s.email FROM hyperos_subscriptions s WHERE s.user_id = ?",
+    ).bind(userId).first();
+    return String(row?.email || "").trim().toLowerCase();
+  } catch {
+    return "";
+  }
+}
+
 /**
  * GET/POST /api/v1/profile-email —— 个人资料里绑定的账号邮箱。
  *
@@ -70,7 +82,24 @@ export async function profileEmail(request, env = {}) {
   if (!identity?.userId) return json({ error: "unauthorized" }, 401);
 
   if (request.method === "GET") {
-    return json({ email: await emailOf(env, identity.userId) });
+    let email = await emailOf(env, identity.userId);
+    if (!email) {
+      const legacy = await legacyEmailOf(env, identity.userId);
+      if (legacy) {
+        email = legacy;
+        // 老客户端只在澎湃订阅行里写过邮箱；补回统一邮箱表后，个人资料与收藏邮件
+        // 都走同一条数据。INSERT OR IGNORE 不覆盖已经绑定的新邮箱。
+        try {
+          await env.DB.prepare(
+            `INSERT OR IGNORE INTO user_emails (user_id, email, updated_at)
+             VALUES (?,?,?)`,
+          ).bind(identity.userId, legacy, new Date().toISOString()).run();
+        } catch {
+          // 补写失败时这次 GET 仍把老邮箱显示出来，下次再补。
+        }
+      }
+    }
+    return json({ email });
   }
 
   let payload;
