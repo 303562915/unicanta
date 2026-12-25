@@ -39,9 +39,9 @@
             <el-tag effect="light">{{ kindLabel(scope.row.kind) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="官网" min-width="200">
+        <el-table-column label="注册链接" min-width="260">
           <template #default="scope">
-            <el-link v-if="scope.row.url" :href="scope.row.url" target="_blank" type="primary">{{ scope.row.url }}</el-link>
+            <el-link v-if="registerUrl(scope.row)" :href="registerUrl(scope.row)" target="_blank" type="primary">{{ registerUrl(scope.row) }}</el-link>
             <span v-else class="koi-muted">-</span>
           </template>
         </el-table-column>
@@ -155,6 +155,11 @@ const editingId = ref("");
 const votesDialogVisible = ref(false);
 const votesSaving = ref(false);
 const votesForm = reactive({ id: "", name: "", agrees: 0, disagrees: 0 });
+const catalogSignups = ref<Record<string, string>>({});
+const CATALOG_URLS = [
+  "https://raw.githubusercontent.com/303562915/unicanta/master/site/airports/catalog.json",
+  "https://cdn.jsdelivr.net/gh/303562915/unicanta@master/site/airports/catalog.json",
+];
 
 const form = reactive({
   name: "",
@@ -189,9 +194,34 @@ async function run(action: () => Promise<void>) {
   }
 }
 
+async function loadCatalogSignups() {
+  for (const url of CATALOG_URLS) {
+    try {
+      const response = await fetch(url);
+      if (!response.ok) continue;
+      const data = await response.json();
+      const entries = Array.isArray(data?.entries) ? data.entries : [];
+      const map: Record<string, string> = {};
+      for (const entry of entries) {
+        if (entry?.name && entry?.signupUrl) map[String(entry.name).trim().toLowerCase()] = String(entry.signupUrl);
+      }
+      return map;
+    } catch {
+      // 换下一个源；都失败时退回机场条目自己的 url。
+    }
+  }
+  return {};
+}
+
+function registerUrl(row: AirportItem) {
+  return catalogSignups.value[String(row.name || "").trim().toLowerCase()] || row.url || "";
+}
+
 async function load() {
   await run(async () => {
-    rows.value = await adminApi.airports(search.value);
+    const [catalog, list] = await Promise.all([loadCatalogSignups(), adminApi.airports(search.value)]);
+    catalogSignups.value = catalog;
+    rows.value = list;
   });
 }
 
