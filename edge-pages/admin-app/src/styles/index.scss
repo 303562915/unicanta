@@ -4,6 +4,42 @@
 @use "./element.scss";
 @use "./transition.scss";
 
+/* Koi global typography */
+@font-face {
+  font-family: "KoiFont";
+  src: url("../assets/fonts/KoiFont.woff2") format("woff2");
+  font-style: normal;
+  font-display: swap;
+}
+
+/* WebKit scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--el-border-color-dark);
+  border-radius: var(--koi-radius-sm);
+
+  &:hover {
+    background: #b6b6b6;
+  }
+}
+
+/* Admin-wide typography and box sizing */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: "KoiFont", Inter, "Helvetica Neue", Helvetica, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "微软雅黑", Arial, sans-serif;
+  word-break: break-word;
+}
+
 :root {
   --el-color-primary: #2992ff;
   --el-color-primary-rgb: 41, 146, 255;

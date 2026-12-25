@@ -1,7 +1,6 @@
 <template>
   <div class="main-wrapper">
     <Maximize />
-    <Tabs></Tabs>
     <el-main class="main-content">
       <router-view v-slot="{ Component, route }">
         <transition :name="transition" mode="out-in" appear>
@@ -18,7 +17,6 @@
 import { ref, watch, provide, onBeforeUnmount } from "vue";
 import Maximize from "@/layouts/components/Main/components/Maximize.vue";
 import { useDebounceFn } from "@vueuse/core";
-import Tabs from "@/layouts/components/Tabs/index.vue";
 import { storeToRefs } from "pinia";
 import useKeepAliveStore from "@/stores/modules/keepAlive.ts";
 import useGlobalStore from "@/stores/modules/global.ts";
@@ -52,14 +50,12 @@ watch(
 );
 
 const screenWidth = ref(0);
-const showTabs = ref(true);
 
 /** 监听窗口大小变化，折叠侧边栏 */
 const listeningWindow = useDebounceFn(() => {
   screenWidth.value = document.body.clientWidth;
   if (!globalStore.isCollapse && screenWidth.value < 1200) globalStore.setGlobalState("isCollapse", true);
   if (globalStore.isCollapse && screenWidth.value > 1200) globalStore.setGlobalState("isCollapse", false);
-  showTabs.value = screenWidth.value >= 520;
 }, 100);
 
 window.addEventListener("resize", listeningWindow, false);
@@ -85,12 +81,7 @@ onBeforeUnmount(() => {
   flex: 1;
   padding: 0;
   margin: 0;
-  background-color: #FAFBFC;
+  background-color: var(--el-bg-color-page);
   min-height: 0;
-  
-  // 暗色模式
-  .dark & {
-    background-color: #000000;
-  }
 }
 </style>

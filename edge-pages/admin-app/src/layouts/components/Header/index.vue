@@ -36,6 +36,7 @@ withDefaults(
     display: flex;
     flex: 1; /* 允许左侧区域伸缩 */
     align-items: center;
+    gap: 12px;
     min-width: 0; /* 重要：允许内容溢出 */
     overflow: hidden; /* 保留hidden防止内容溢出 */
     white-space: nowrap;
