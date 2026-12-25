@@ -3926,7 +3926,7 @@
     <string name="violet_module_note">需要 root；刷入完成後重啟生效。模組 zip 會先複製到應用程式快取。</string>
     <!-- 172 號卡 -->
     <string name="haoka_title">172號卡</string>
-    <string name="haoka_about_subtitle">號卡商城 · 商品推廣連結</string>
+    <string name="haoka_about_subtitle">低價流量卡 · 線上辦理</string>
     <string name="haoka_tab_store">商品</string>
     <string name="haoka_tab_agent">代理商品</string>
     <string name="haoka_search_hint">搜尋商品名稱</string>
@@ -3934,9 +3934,9 @@
     <string name="haoka_city">城市</string>
     <string name="haoka_share_link">複製推廣連結</string>
     <string name="haoka_open">立即辦理</string>
-    <string name="haoka_details">查看資料</string>
+    <string name="haoka_details">詳情</string>
     <string name="haoka_copied">推廣連結已複製</string>
-    <string name="haoka_no_link">該商品暫無推廣連結</string>
+    <string name="haoka_no_link">該商品暫無辦理連結</string>
     <string name="haoka_loading">正在載入商品…</string>
     <string name="haoka_empty">沒有符合條件的商品</string>
     <string name="haoka_load_failed">載入失敗：%1$s</string>
@@ -3958,4 +3958,6 @@
     <string name="haoka_config_open">去設定</string>
     <string name="haoka_save_failed">儲存失敗</string>
     <string name="haoka_link_lookup_failed">店鋪介面請求失敗，部分商品未能比對推廣連結</string>
+    <string name="haoka_detail_title">商品詳情</string>
+    <string name="haoka_off_shelf_tip">該商品已下架，暫時無法辦理</string>
 </resources>

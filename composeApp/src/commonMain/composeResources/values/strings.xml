@@ -4266,7 +4266,7 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="violet_module_note">Needs root; reboot after installing. Module zips are copied into the app cache first.</string>
     <!-- 172 号卡 -->
     <string name="haoka_title">172 SIM Cards</string>
-    <string name="haoka_about_subtitle">SIM card store and promotion links</string>
+    <string name="haoka_about_subtitle">Low-cost data SIM cards</string>
     <string name="haoka_tab_store">SIM cards</string>
     <string name="haoka_tab_agent">Agent products</string>
     <string name="haoka_search_hint">Search products</string>
@@ -4274,9 +4274,9 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="haoka_city">City</string>
     <string name="haoka_share_link">Copy promo link</string>
     <string name="haoka_open">Open</string>
-    <string name="haoka_details">Product info</string>
+    <string name="haoka_details">Details</string>
     <string name="haoka_copied">Promotion link copied</string>
-    <string name="haoka_no_link">No promotion link for this product</string>
+    <string name="haoka_no_link">No order link for this product</string>
     <string name="haoka_loading">Loading products…</string>
     <string name="haoka_empty">No matching products</string>
     <string name="haoka_load_failed">Load failed: %1$s</string>
@@ -4298,5 +4298,7 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="haoka_config_open">Configure</string>
     <string name="haoka_save_failed">Save failed</string>
     <string name="haoka_link_lookup_failed">The shop API failed; some promotion links could not be matched</string>
+    <string name="haoka_detail_title">Product details</string>
+    <string name="haoka_off_shelf_tip">This product is delisted and cannot be ordered right now</string>
 </resources>
 

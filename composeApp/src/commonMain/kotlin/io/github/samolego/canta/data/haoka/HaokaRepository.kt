@@ -1,46 +1,34 @@
 package io.github.samolego.canta.data.haoka
 
-import io.github.samolego.canta.data.AppBlobStorage
-import io.github.samolego.canta.util.currentTimeMillis
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
-import io.ktor.client.request.forms.MultiPartFormDataContent
-import io.ktor.client.request.forms.formData
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.put
 
-/** 用户给的“总的店”链接里的 tk；没有自己改店铺 ID 时就用它生成推广链接。 */
+/** 用户的店铺 ID（tk）：所有推广链接 / 办理链接都挂在它下面。 */
 const val DEFAULT_HAOKA_SHOP_ID = "10eb0e6a17528dd3"
 
 private const val H5_BASE = "https://h5api.lot-ml.com"
-private const val OFFICIAL_BASE = "https://haokaopenapi.lot-ml.com"
 private const val USER_AGENT = "Canta/172haoka"
 private const val PAGE_SIZE = 20
 private const val REQUEST_TIMEOUT_MS = 15_000L
 private const val IMAGE_TIMEOUT_MS = 12_000L
-private const val MAX_LINK_PAGES = 10
-
-/** 接口配置：店铺 ID 决定推广链接归属；user_id / secret 只有官方开放接口要。 */
-@Serializable
-data class HaokaConfig(
-    val shopId: String = DEFAULT_HAOKA_SHOP_ID,
-    val userId: String = "",
-    val secret: String = "",
-)
 
 /** 店铺商品列表这次要带上的筛选条件（默认值与 H5 首页的初始状态一致）。 */
 data class HaokaStoreFilter(
@@ -53,7 +41,7 @@ data class HaokaStoreFilter(
     val operator: String = "精选",
 )
 
-/** 店铺接口（ProductEn/Index2）返回的一条商品；shareUrl 就是可以拿去推广的链接。 */
+/** 店铺接口（ProductEn/Index2）返回的一条商品；shareUrl 就是可以拿去推广 / 办理的链接。 */
 data class HaokaStoreProduct(
     val productId: String,
     val productIdStr: String,
@@ -82,33 +70,39 @@ data class HaokaStorePage(
     val hasMore: Boolean = false,
 )
 
-/** 官方开放接口（GetProductsV2）返回的一条代理商品；官方字段里没有推广链接。 */
-data class HaokaAgentProduct(
-    val productId: String,
-    val name: String,
-    val mainPic: String,
-    val area: String,
-    val disableArea: String,
-    val netAddr: String,
-    val onShelf: Boolean,
-    val operator: String,
-    val backMoneyType: String,
-    val taocan: String,
-    val rule: String,
-    val age1: Int,
-    val age2: Int,
-    val priceTime: String,
-    val price: String,
-    val skuCount: Int,
-    /** 由店铺接口的 shareUrl 按商品 ID / 名称匹配出来的推广链接；没匹配上就是空串。 */
-    val shareUrl: String = "",
+/**
+ * 商品详情（H5OrderEn/Index）。只保留给用户看的内容：套餐、年龄、配送激活、禁发区域等；
+ * 接口里的佣金 / 结算信息一律不解析、不展示。
+ */
+data class HaokaProductDetail(
+    val name: String = "",
+    val nowPrice: String = "",
+    val oldPrice: String = "",
+    val operator: String = "",
+    val taocan: String = "",
+    val generalData: String = "",
+    val directData: String = "",
+    val minutes: String = "",
+    /** 平台是否还在售：详情接口的 show / pud.flag / flags 任一表示下架就是 false。 */
+    val onShelf: Boolean = true,
+    val offShelfMessage: String = "",
+    val orderUrl: String = "",
+    val packageName: String = "",
+    val packageDetail: String = "",
+    val offerDetail: String = "",
+    val ages: String = "",
+    val contractPeriod: String = "",
+    val expressMeth: String = "",
+    val actMeth: String = "",
+    val noCitys: String = "",
+    val range: String = "",
+    val offMeth: String = "",
 )
 
-/** 简单的返回值包装：成功放 [data]，失败放 [error]；[warning] 表示主数据可用但某一步没做成。 */
+/** 简单的返回值包装：成功放 [data]，失败放 [error]（给界面直接展示的文字）。 */
 data class HaokaResponse<T>(
     val data: T? = null,
     val error: String? = null,
-    val warning: String? = null,
 )
 
 /** 店铺商品的推广链接：优先用接口给的 shareUrl，没有时用 tuiPath 拼成完整地址。 */
@@ -123,65 +117,33 @@ fun HaokaStoreProduct.promotionLink(): String = shareUrl.ifBlank {
 }
 
 /**
- * 172 号卡的两套数据来源：
+ * 172 号卡店铺的只读数据层（用户端）：
  *
- * - 官方开放接口（需要代理账号 + 密钥）：`GetProductsV2` 返回上架商品、佣金、资料页 `netAddr`，
- *   字段里**没有**商品推广链接。
- * - 店铺 H5 接口（不需要账号）：`ProductEn/Index2` 返回店铺在售商品，每条自带 `shareUrl`，
- *   形如 `https://web.haokalingqu.com/pdetails?tk=<店铺ID>&pro=<商品串>`，这就是推广链接。
- *   接口路径与选择器集中放在本类里，平台若改名只需改这里。
+ * - 商品列表：`ProductEn/Index2`，每条自带 `shareUrl` / `tuiPath`，即办理 / 推广链接。
+ * - 商品详情：`H5OrderEn/Index`（POST JSON），给套餐说明、年龄、配送激活、禁发区域和上下架状态。
+ *
+ * 接口路径与参数名集中放在本类里；平台改名时只改这里。上架 / 下架由平台决定：
+ * 列表接口只返回在售商品，详情接口的上下架标记用来在详情里拦下已下架商品。
  */
 class HaokaRepository(
     private val client: HttpClient,
-    private val storage: AppBlobStorage,
 ) {
+    private val shopId = DEFAULT_HAOKA_SHOP_ID
     private val json = Json { ignoreUnknownKeys = true }
-    private var cachedConfig: HaokaConfig? = null
-
-    fun config(): HaokaConfig {
-        cachedConfig?.let { return it }
-        val loaded = runCatching {
-            storage.read()?.decodeToString()?.let { json.decodeFromString(HaokaConfig.serializer(), it) }
-        }.getOrNull() ?: HaokaConfig()
-        val normalized = loaded.copy(
-            shopId = loaded.shopId.trim().ifBlank { DEFAULT_HAOKA_SHOP_ID },
-        )
-        cachedConfig = normalized
-        return normalized
-    }
-
-    suspend fun saveConfig(config: HaokaConfig): Boolean {
-        val normalized = config.copy(
-            shopId = config.shopId.trim().ifBlank { DEFAULT_HAOKA_SHOP_ID },
-            userId = config.userId.trim(),
-            secret = config.secret.trim(),
-        )
-        return try {
-            storage.write(json.encodeToString(HaokaConfig.serializer(), normalized).encodeToByteArray())
-            cachedConfig = normalized
-            true
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            false
-        }
-    }
 
     /**
-     * 店铺商品列表（带 shareUrl）。`Province` / `City` 为空时服务端返回 0 条，所以空值统一落成“全部”。
-     * 这个接口 path 和参数名来自 H5 前端 bundle，如果对方改名，只需改这里。
+     * 店铺商品列表（带 promote 链接）。`Province` / `City` 为空时服务端返回 0 条，所以空值统一落成“全部”。
      */
     suspend fun fetchStoreProducts(
         filter: HaokaStoreFilter,
         page: Int,
-        shopId: String = config().shopId,
     ): HaokaResponse<HaokaStorePage> {
         var httpError: String? = null
         val text = try {
             withTimeoutOrNull(REQUEST_TIMEOUT_MS) {
                 val response = client.get("$H5_BASE/api/ProductEn/Index2") {
                     header(HttpHeaders.UserAgent, USER_AGENT)
-                    parameter("Id", shopId.ifBlank { DEFAULT_HAOKA_SHOP_ID })
+                    parameter("Id", shopId)
                     parameter("title", filter.title)
                     parameter("Province", filter.province.ifBlank { "全部" })
                     parameter("City", filter.city.ifBlank { "全部" })
@@ -208,66 +170,21 @@ class HaokaRepository(
         return parseStorePage(body, page)
     }
 
-    /** 官方接口的商品列表 + 从店铺接口匹配出的推广链接。 */
-    suspend fun fetchAgentProducts(config: HaokaConfig): HaokaResponse<List<HaokaAgentProduct>> {
-        val products = fetchOfficialProducts(config)
-        val list = products.data ?: return products
-        if (list.isEmpty()) return HaokaResponse(data = emptyList())
-
-        val byId = mutableMapOf<String, String>()
-        val byName = mutableMapOf<String, String>()
-        val shopId = config.shopId.ifBlank { DEFAULT_HAOKA_SHOP_ID }
-        var storeFailed = false
-        for (page in 1..MAX_LINK_PAGES) {
-            val pageResponse = fetchStoreProducts(HaokaStoreFilter(), page, shopId)
-            val payload = pageResponse.data
-            if (payload == null) {
-                storeFailed = true
-                break
-            }
-            payload.items.forEach { item ->
-                val url = item.promotionLink()
-                if (url.isNotBlank()) {
-                    if (item.productId.isNotBlank()) byId[item.productId] = url
-                    val normalizedName = normalizeHaokaName(item.name)
-                    if (normalizedName.isNotBlank()) byName[normalizedName] = url
-                }
-            }
-            if (!payload.hasMore) break
-        }
-
-        val mapped = list.map { product ->
-            val normalizedName = normalizeHaokaName(product.name)
-            val link = byId[product.productId]
-                ?: (if (normalizedName.isNotBlank()) byName[normalizedName] else null)
-                ?: ""
-            product.copy(shareUrl = link)
-        }
-        return HaokaResponse(
-            data = mapped,
-            warning = if (storeFailed) "store api failed" else null,
-        )
-    }
-
-    /** 官方开放接口：form-data + MD5 签名。签名原文为 ProductID=&Timestamp=...&user_id=... + secret。 */
-    private suspend fun fetchOfficialProducts(config: HaokaConfig): HaokaResponse<List<HaokaAgentProduct>> {
-        val timestamp = (currentTimeMillis() / 1000L).toString()
-        val sign = md5Hex("ProductID=&Timestamp=$timestamp&user_id=${config.userId}${config.secret}")
+    /** 商品详情：给用户看套餐说明、年龄、配送/激活、禁发区域与上下架状态。 */
+    suspend fun fetchProductDetail(productIdStr: String): HaokaResponse<HaokaProductDetail> {
+        if (productIdStr.isBlank()) return HaokaResponse(error = "invalid product id")
         var httpError: String? = null
         val text = try {
             withTimeoutOrNull(REQUEST_TIMEOUT_MS) {
-                val response = client.post("$OFFICIAL_BASE/api/order/GetProductsV2") {
+                val payload = buildJsonObject {
+                    put("userid", shopId)
+                    put("pudiD", productIdStr)
+                    put("chUserName", "")
+                }.toString()
+                val response = client.post("$H5_BASE/api/H5OrderEn/Index") {
                     header(HttpHeaders.UserAgent, USER_AGENT)
-                    setBody(
-                        MultiPartFormDataContent(
-                            formData {
-                                append("user_id", config.userId)
-                                append("Timestamp", timestamp)
-                                append("ProductID", "")
-                                append("user_sign", sign)
-                            },
-                        ),
-                    )
+                    header(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+                    setBody(payload)
                 }
                 if (response.status.isSuccess()) {
                     response.bodyAsText()
@@ -282,17 +199,7 @@ class HaokaRepository(
             return HaokaResponse(error = e.message?.take(160) ?: "network error")
         }
         val body = text ?: return HaokaResponse(error = httpError ?: "timeout")
-        val root = runCatching { json.parseToJsonElement(body) as? JsonObject }.getOrNull()
-            ?: return HaokaResponse(error = "invalid response")
-        val code = root.text("code").toIntOrNull() ?: -1
-        if (code != 0) {
-            val message = root.text("message").ifBlank { root.text("msg") }
-            return HaokaResponse(error = message.ifBlank { "code $code" })
-        }
-        val items = (root["data"] as? JsonArray)
-            ?.mapNotNull { (it as? JsonObject)?.let(::toAgentProduct) }
-            .orEmpty()
-        return HaokaResponse(data = items)
+        return parseDetail(body)
     }
 
     /** 商品主图：返回原始字节，解码交给界面层（各端 ImageBitmap 解码方式一致）。 */
@@ -332,6 +239,57 @@ class HaokaRepository(
         )
     }
 
+    private fun parseDetail(text: String): HaokaResponse<HaokaProductDetail> {
+        val root = runCatching { json.parseToJsonElement(text) as? JsonObject }.getOrNull()
+            ?: return HaokaResponse(error = "invalid response")
+        val code = root.text("code").toIntOrNull()
+        if (code != null && code != 0) {
+            val message = root.text("message").ifBlank { root.text("msg") }
+            return HaokaResponse(error = message.ifBlank { "code $code" })
+        }
+        val data = root["data"] as? JsonObject
+        if (data == null) {
+            val message = root.text("message").ifBlank { root.text("msg") }
+            return HaokaResponse(error = message.ifBlank { "product unavailable" })
+        }
+        val pud = data["pud"] as? JsonObject
+        if (pud == null) {
+            val message = data.text("message").ifBlank { root.text("message") }
+            return HaokaResponse(error = message.ifBlank { "product unavailable" })
+        }
+        val pack = data["pack"] as? JsonObject ?: JsonObject(emptyMap())
+        val flags = data.text("flags")
+        val show = !data.text("show").equals("false", ignoreCase = true)
+        val flagValue = pud.text("flag")
+        val onShelf = show && flags != "1" && !flagValue.equals("false", ignoreCase = true)
+        val flagMessage = data.text("flagMsg")
+        return HaokaResponse(
+            data = HaokaProductDetail(
+                name = pud.text("productName").ifBlank { pack.text("name") },
+                nowPrice = pud.text("nowPrice"),
+                oldPrice = pud.text("oldPrice"),
+                operator = pud.text("operator"),
+                taocan = pud.text("taocan"),
+                generalData = pud.text("tyLiuliang"),
+                directData = pud.text("dxLiuliang"),
+                minutes = pud.text("tonghua"),
+                onShelf = onShelf,
+                offShelfMessage = if (onShelf) "" else flagMessage,
+                orderUrl = data.text("h5url"),
+                packageName = pack.text("name"),
+                packageDetail = htmlToText(pack.text("packageDetail")),
+                offerDetail = htmlToText(pack.text("offerDetail")),
+                ages = pack.text("ages"),
+                contractPeriod = pack.text("contractPeriod"),
+                expressMeth = pack.text("expressMeth"),
+                actMeth = pack.text("actMeth"),
+                noCitys = pack.text("noCitys"),
+                range = pack.text("range"),
+                offMeth = htmlToText(pack.text("offMeth")),
+            ),
+        )
+    }
+
     private fun toStoreProduct(o: JsonObject): HaokaStoreProduct = HaokaStoreProduct(
         productId = o.text("productID"),
         productIdStr = o.text("productIDStr"),
@@ -353,27 +311,23 @@ class HaokaRepository(
         tuiPath = o.text("tuiPath"),
     )
 
-    private fun toAgentProduct(o: JsonObject): HaokaAgentProduct = HaokaAgentProduct(
-        productId = o.text("productID"),
-        name = o.text("productName"),
-        mainPic = o.text("mainPic"),
-        area = o.text("area"),
-        disableArea = o.text("disableArea"),
-        netAddr = o.text("netAddr"),
-        onShelf = o.text("flag").equals("true", ignoreCase = true) || o.text("flag") == "上架中",
-        operator = o.text("operator"),
-        backMoneyType = o.text("BackMoneyType"),
-        taocan = o.text("Taocan"),
-        rule = o.text("Rule"),
-        age1 = o.text("Age1").toIntOrNull() ?: 0,
-        age2 = o.text("Age2").toIntOrNull() ?: 0,
-        priceTime = o.text("PriceTime"),
-        price = o.text("Price"),
-        skuCount = (o["Skus"] as? JsonArray)?.size ?: 0,
-    )
-
-    private fun normalizeHaokaName(name: String): String =
-        name.trim().replace(" ", "").replace("　", "")
+    /** 把套餐说明里的简单 HTML 转成纯文本；图片标签直接丢掉。 */
+    private fun htmlToText(html: String): String {
+        if (html.isBlank()) return ""
+        return html
+            .replace(Regex("(?i)<br\\s*/?>"), "\n")
+            .replace(Regex("(?i)</p\\s*>"), "\n")
+            .replace(Regex("(?i)<img[^>]*>"), "")
+            .replace(Regex("<[^>]+>"), "")
+            .replace("&nbsp;", " ")
+            .replace("&amp;", "&")
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace("&quot;", "\"")
+            .replace(Regex("[ \\t]+\\n"), "\n")
+            .replace(Regex("\\n{3,}"), "\n\n")
+            .trim()
+    }
 }
 
 private fun JsonObject.text(key: String): String =

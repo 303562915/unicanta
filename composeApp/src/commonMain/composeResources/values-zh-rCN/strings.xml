@@ -4178,7 +4178,7 @@
     <string name="violet_module_note">需要 root；刷入完成后重启生效。模块 zip 会先复制到应用缓存。</string>
     <!-- 172 号卡 -->
     <string name="haoka_title">172号卡</string>
-    <string name="haoka_about_subtitle">号卡商城 · 商品推广链接</string>
+    <string name="haoka_about_subtitle">低价流量卡 · 在线办理</string>
     <string name="haoka_tab_store">商品</string>
     <string name="haoka_tab_agent">代理商品</string>
     <string name="haoka_search_hint">搜索商品名称</string>
@@ -4186,9 +4186,9 @@
     <string name="haoka_city">城市</string>
     <string name="haoka_share_link">复制推广链接</string>
     <string name="haoka_open">立即办理</string>
-    <string name="haoka_details">查看资料</string>
+    <string name="haoka_details">详情</string>
     <string name="haoka_copied">推广链接已复制</string>
-    <string name="haoka_no_link">该商品暂无推广链接</string>
+    <string name="haoka_no_link">该商品暂无办理链接</string>
     <string name="haoka_loading">正在加载商品…</string>
     <string name="haoka_empty">没有符合条件的商品</string>
     <string name="haoka_load_failed">加载失败：%1$s</string>
@@ -4210,4 +4210,6 @@
     <string name="haoka_config_open">去配置</string>
     <string name="haoka_save_failed">保存失败</string>
     <string name="haoka_link_lookup_failed">店铺接口请求失败，部分商品未能匹配推广链接</string>
+    <string name="haoka_detail_title">商品详情</string>
+    <string name="haoka_off_shelf_tip">该商品已下架，暂时无法办理</string>
 </resources>
