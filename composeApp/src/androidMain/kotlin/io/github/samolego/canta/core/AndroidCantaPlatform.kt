@@ -16,6 +16,7 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.drawable.ColorDrawable
+import android.media.MediaDrm
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -86,6 +87,7 @@ import java.io.InputStream
 import java.io.InputStreamReader
 import java.util.zip.ZipInputStream
 import java.util.concurrent.atomic.AtomicLong
+import java.util.UUID
 import java.security.MessageDigest
 import java.util.zip.ZipFile
 import kotlin.system.exitProcess
@@ -1537,7 +1539,8 @@ class AndroidCantaPlatform(
      * 这里直接读一次，不走 [cachedDeviceKey]：那个缓存可能早就填好了（例如界面先调过
      * [deviceKey]），再靠它反推会把「读不到」错报成「稳定」。
      */
-    override fun deviceKeyIsStable(): Boolean = isAndroidIdUsable(androidIdOrEmpty())
+    override fun deviceKeyIsStable(): Boolean = isAndroidIdUsable(androidIdOrEmpty()) ||
+        mediaDrmDeviceId() != null
 
     /**
      * 这个 `ANDROID_ID` 能不能拿来区分机器。
@@ -1571,11 +1574,36 @@ class AndroidCantaPlatform(
             // 读不到、或者是全零/全 F 这种「读到了但没信息量」的值：型号字段在同型号机器上全都一样，
             // 拿它们算哈希会让整批同型号机共用一个身份（详见 [deviceAnchor]）。改用本机独有的随机
             // 锚点：既不和别人撞，也活得过卸载。
-            val anchor = deviceAnchor() ?: return ""
-            listOf("anchor", anchor, Build.FINGERPRINT, context.packageName)
+            val anchor = deviceAnchor()
+            if (anchor != null) {
+                listOf("anchor", anchor, Build.FINGERPRINT, context.packageName)
+            } else {
+                // 公共下载目录里的锚点被清掉（用户点了“清除所有数据”/删了 Canta 目录）时，
+                // 再用 Widevine 的 deviceUniqueId 兜底：它是设备级稳定值，不随清数据、卸载重装变化。
+                // 不把设备锚点丢成空串去建新号——那正是本次重装丢掉 1 万多号的原因。
+                val mediaId = mediaDrmDeviceId() ?: return ""
+                listOf("mediadrm", mediaId, context.packageName)
+            }
         }
         return sha256Hex(raw.joinToString("|"))
     }
+
+    /**
+     * 设备级稳定标识：Widevine 的 deviceUniqueId。
+     *
+     * 只在 ANDROID_ID 不可用、公共目录锚点又被清掉时使用；不落盘、不上传明文，
+     * 只参与 SHA-256 设备键计算。拿不到（无 DRM、模拟器、厂商裁剪）返回 null。
+     */
+    private fun mediaDrmDeviceId(): String? = runCatching {
+        val drm = MediaDrm(UUID.fromString("edef8ba9-79d6-4ace-a3c8-27dcd51d21ed"))
+        try {
+            val bytes = drm.getPropertyByteArray("deviceUniqueId")
+            if (bytes == null || bytes.isEmpty()) return null
+            bytes.joinToString("") { "%02x".format(it) }
+        } finally {
+            runCatching { drm.close() }
+        }
+    }.getOrNull()
 
     /**
      * 这台机器自己的随机锚点，卸载重装之后还在。
