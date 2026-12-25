@@ -195,12 +195,9 @@ val txtUntitled = stringResource(Res.string.ar_untitled)
             refreshing = false
             return@LaunchedEffect
         }
-        if (state.loadedKey == reloadKey && airports.isNotEmpty()) {
-            loading = false
-            // 下拉刷新被这里提前返回时必须收掉指示器，不然会一直画着刷新动画。
-            refreshing = false
-            return@LaunchedEffect
-        }
+        // 每次进入排行都静默补一趟：列表先用本机缓存画，后台这一趟把最新的票数和
+        // `mine`（我认同/不认同过哪条）刷新回来；不能因为 `loadedKey` 相等就跳过，
+        // 否则换设备/清缓存后或服务端补上个人状态后，旧列表会一直不亮。
         if (airports.isEmpty()) loading = true
         // 这一趟重新拉：先把上一次留下的红字收起来。留着它，进页面第一眼看到的是
         // 「机场列表没拉到…（下拉再试）」，然后才换成列表——那正是"先说没有 / 没拉到、再显示"。
