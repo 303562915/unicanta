@@ -696,7 +696,7 @@
   "pkg": "com.android.egg"
  },
  {
-  "agrees": 0,
+  "agrees": 1,
   "applied": false,
   "author": "Yanxin",
   "author_id": "25260",
@@ -1332,6 +1332,30 @@
   "pkg": "com.hyper.gallery.plugin"
  },
  {
+  "agrees": 0,
+  "applied": false,
+  "author": "小米15 HyperOS 4.0.5.0",
+  "author_id": "21933",
+  "body": "com.android.thememanager.customthemeconfig.config.overlay（小米）\n \n类型：RRO 资源叠加包（ overlay ），体积很小，无桌面图标，面向小米主题管理器（ com.android.thememanager ）的自定义主题配置\n​\n作用：提供自定义主题相关的配置资源、默认参数，辅助主题管理器读取自定义主题的配置项；不是主题管理器主程序，也不是系统底层渲染引擎。\n\n卸载后果：可能出现自定义主题配置异常、主题应用/预览异常；基础桌面、通话、短信、Wi‑Fi 一般不受影响。",
+  "created_at": "2026-12-25T15:25:41.573000Z",
+  "disagrees": 0,
+  "id": 1798212341573248,
+  "note": "",
+  "pkg": "com.android.thememanager.customthemeconfig.config.overlay"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "小米15 HyperOS 4.0.5.0",
+  "author_id": "21933",
+  "body": "com.newcall.overlay.miui\n \n类型：MIUI 侧 RRO 资源叠加包（ overlay ），无独立业务代码；对应  com.newcall （小米新通话/通话相关组件）的配套资源层\n​\n作用：给  com.newcall  提供 MIUI 风格的通话界面资源、文案、图标、默认配置；不是  com.newcall  主程序，也不是基带、IMS 本体。\n\n卸载后果：可能出现：新通话相关页面、来电/通话弹窗的图标文字异常；普通蜂窝通话、短信一般不受影响。",
+  "created_at": "2026-12-25T15:35:28.473000Z",
+  "disagrees": 0,
+  "id": 1798212928473452,
+  "note": "",
+  "pkg": "com.newcall.overlay.miui"
+ },
+ {
   "agrees": 1,
   "applied": false,
   "author": "老虎哥",
@@ -1530,13 +1554,13 @@
   "author_id": "25574",
   "body": "c17的截屏依赖，删除系统无法截屏",
   "created_at": "2026-12-18T00:03:18.150362Z",
-  "disagrees": 0,
+  "disagrees": 2,
   "id": 194,
   "note": "",
   "pkg": "com.oplus.customize.coreapp"
  },
  {
-  "agrees": 4,
+  "agrees": 6,
   "applied": false,
   "author": "privacydegoogle",
   "author_id": "24507",
@@ -2182,18 +2206,6 @@
   "id": 68,
   "note": "",
   "pkg": "com.tencent.soter.soterserver"
- },
- {
-  "agrees": 0,
-  "applied": false,
-  "author": "真我GTNeo3 realme UI 5.0",
-  "author_id": "23332",
-  "body": "com.coloros.lockassistant（渠道锁助手 / Assistant）\n \n✅ ColorOS渠道管控锁组件（串货锁服务），OPPO/一加部分机型预装\n功能：管控设备销售渠道、串货校验，拨号暗码  *#*#39324#*#*  调出渠道解锁界面；部分版本也关联小布语音解锁屏幕能力\n\n⚠️ ⚠️极高风险重点提醒！\nXDA精简社区大量反馈：部分机型卸载/禁用后会锁屏卡死、进不去锁屏、无法解锁，甚至卡开机；很多机型普通ADB命令无法禁用、卸载会被系统拒绝\n \n🛠️ 处理方案\n \n👉 强烈建议：不要尝试卸载、不要尝试禁用！不加入任何精简脚本！\n \n- 只要你的机器是渠道管控机型，动这个包风险很大，容易直接锁机。\n​\n- 待机耗电一般很低，日常基本休眠，收益极低、代价极大。",
-  "created_at": "2026-12-09T20:30:56.079315Z",
-  "disagrees": 0,
-  "id": 69,
-  "note": "",
-  "pkg": "com.coloros.lockassistant"
  },
  {
   "agrees": 1,
