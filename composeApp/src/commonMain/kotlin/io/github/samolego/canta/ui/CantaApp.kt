@@ -1072,33 +1072,17 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
         if (appVisible) platform.clearChatNotices()
     }
 
-    // 后台消息提醒前台服务：app 在前台时停掉，打开软件不会出现常驻提示；
-    // 退到后台（ON_PAUSE，此时 Activity 仍可见，Android 12+ 允许启动前台服务）再启动。
+    // 后台消息用 WorkManager 的 ChatNoticeWorker 定期检查，不再启动前台服务：
+    // 前台服务在 Android 上必然带一条常驻通知，即使渠道是 IMPORTANCE_NONE 也会被系统提到 LOW。
+    // 这里只把旧的 ChatNoticeService 停掉，保证升级后打开软件不再残留「后台消息提醒」。
     LaunchedEffect(appVisible, muteChatNotices) {
-        val enabled = !muteChatNotices && platform.canNotify()
         platform.setChatNoticeForeground(appVisible)
-        if (!enabled || appVisible) platform.stopChatNoticeService()
-    }
-    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
-        platform.setChatNoticeForeground(false)
-        if (!muteChatNotices && platform.canNotify()) {
-            coroutineScope.launch {
-                val identity = DeviceIdentity.current(deps.settings)
-                val owner = identity.owner.ifEmpty { identity.token }
-                if (owner.isNotEmpty()) platform.startChatNoticeService(owner, identity.token)
-            }
-        }
-    }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        platform.setChatNoticeForeground(true)
         platform.stopChatNoticeService()
     }
 
     LaunchedEffect(appVisible, muteChatNotices) {
         // 只在后台、且开关是开的时候跑。开关默认就是开的（proto 存的是"静音"）。
-        // Android 的前台服务（ChatNoticeService）已经负责后台监听；这里再跑一份会重复请求、
-        // 重复弹通知，所以在能申请通知权限的平台上直接交给服务。
-        if (appVisible || muteChatNotices || platform.canRequestNotify) return@LaunchedEffect
+        if (appVisible || muteChatNotices) return@LaunchedEffect
         // 弹不出来的设备就别轮询了。权限要人自己去设置里开，而绝大多数人不会去开——
         // 对他们来说这个循环一分钟一次请求，只换来一个被系统丢掉的 notify，纯属白耗电和流量。
         // 权限是在设置页给的，那一刻 app 可见，回前台会让本 effect 以新的 key 重启，所以
@@ -3699,9 +3683,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                             // 系统对话框一关就把结论换上来：这条提示是"现在收不到提醒"，权限一给
                             // 就不再成立，该立刻走开，不该等人退出去再进来。
                             noticesAllowed = platform.canNotify()
-                            // 通知权限刚给：此时 app 仍在前台，先把服务状态更新好；真正启动
-                            // 常驻服务要等退到后台（见下面的 ON_PAUSE），避免一打开软件就出现常驻提示。
-                            platform.setChatNoticeForeground(true)
+                            // 后台提醒由 WorkManager 定期检查；这里不启动前台服务。
                             // 成功也说一句：说了"打开提醒"，屏幕上得有一句"开了"。
                             platform.showMessage(
                                 if (granted) txtNotifyOn else txtNotifyOff,

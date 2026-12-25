@@ -30,6 +30,9 @@ class CantaApplication : Application() {
         )
         // Force-initialize dependencies (settings/presets load) eagerly.
         dependencies.handler
+        // 后台消息提醒走 WorkManager（无前台常驻通知）；同时停掉旧版遗留的 ChatNoticeService。
+        io.github.samolego.canta.core.ChatNoticeService.stop(this)
+        ChatNoticeWorker.schedule(this)
         // 应用内浏览器账号密码的云备份通道：进程一起来就装好，浏览器 Activity 直接可用。
         installBrowserVault(dependencies)
     }
