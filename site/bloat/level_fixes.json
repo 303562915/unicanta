@@ -1,7 +1,7 @@
 {
   "about": "Removal-level corrections for the package list, published here so a fix reaches every phone within a week without a release. Same shape as the bundled files/bloat_overrides.json: packages -> {removal, notes{lang}, source, issue}. source=maintainer means we wrote it after confirming on real hardware; source=community means it came in through the level-correction issue form and bloat-corrections.yml checked it. The app lays this file over the bundled table, so an entry here wins.",
-  "version": 47,
-  "updated": "2026-12-24",
+  "version": 48,
+  "updated": "2026-12-25",
   "packages": {
     "com.qualcomm.location": {
       "removal": "Expert",
@@ -2020,6 +2020,26 @@
       "notes": {
         "zh": "RegService：com.motorola.regservice\n \n类型：摩托罗拉设备注册/报备后台服务（reg = registration，设备注册上报组件，不是激活向导主程序）\n​\n作用：负责设备信息上报、产品注册、保修/设备台账上报、厂商服务身份登记；部分版本和自动注册  com.motorola.autoregistration  配合；不是通话、基带、系统启动核心。\n\n卸载后果：设备自动向摩托/联想后台注册、保修上报、设备台账相关上报停止；已经正常激活使用的手机，通话、WiFi、指纹、基础系统功能一般不受影响；但部分机型厂商售后查询、设备识别、部分 OEM 云端配套服务异常。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
         "en": "RegService：com.motorola.regservice\n \n类型：摩托罗拉设备注册/报备后台服务（reg = registration，设备注册上报组件，不是激活向导主程序）\n​\n作用：负责设备信息上报、产品注册、保修/设备台账上报、厂商服务身份登记；部分版本和自动注册  com.motorola.autoregistration  配合；不是通话、基带、系统启动核心。\n\n卸载后果：设备自动向摩托/联想后台注册、保修上报、设备台账相关上报停止；已经正常激活使用的手机，通话、WiFi、指纹、基础系统功能一般不受影响；但部分机型厂商售后查询、设备识别、部分 OEM 云端配套服务异常。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "android.frameworkres.overlay": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "android.frameworkres.overlay",
+      "notes": {
+        "zh": "android.frameworkres.overlay：总库没有，我用来上传总库，推荐卸载那里，有人懂的麻烦更新一下（一加 Ace 5 Pro · ColorOS 15.0.2 · Android 15；社区上报 by #26218）",
+        "en": "android.frameworkres.overlay：总库没有，我用来上传总库，推荐卸载那里，有人懂的麻烦更新一下（一加 Ace 5 Pro · ColorOS 15.0.2 · Android 15；社区上报 by #26218）"
+      }
+    },
+    "com.android.privatespace": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "私密空间",
+      "notes": {
+        "zh": "私密空间：大概是谷歌原生的私密保险箱之类的，但是现在各厂商都有自己专用的了，推荐删除，无其他影响（真我GT7 Pro · ColorOS 17.0.0 · Android 17；社区上报 by 九章）",
+        "en": "私密空间：大概是谷歌原生的私密保险箱之类的，但是现在各厂商都有自己专用的了，推荐删除，无其他影响（真我GT7 Pro · ColorOS 17.0.0 · Android 17；社区上报 by 九章）"
       }
     }
   }
