@@ -1513,6 +1513,8 @@
     <string name="store_tab_offers">Offers</string>
     <string name="store_tab_redeemed">Redeemed</string>
     <string name="store_tab_mine">My listings</string>
+    <string name="store_sell_tab_offers">Items</string>
+    <string name="store_sell_tab_codes">Code pool</string>
     <string name="store_tab_me">Me</string>
     <string name="store_me_bought">Bought</string>
     <string name="store_me_bought_hint">Orders and codes I redeemed</string>

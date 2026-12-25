@@ -1454,6 +1454,8 @@
     <string name="store_tab_offers">商城商品</string>
     <string name="store_tab_redeemed">我的兌換</string>
     <string name="store_tab_mine">我發佈的</string>
+    <string name="store_sell_tab_offers">商品</string>
+    <string name="store_sell_tab_codes">碼池</string>
     <string name="store_tab_me">我的</string>
     <string name="store_me_bought">我買的</string>
     <string name="store_me_bought_hint">我兌換的訂單與我的碼</string>

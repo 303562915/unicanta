@@ -16,19 +16,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -74,6 +73,7 @@ import io.github.samolego.canta.ui.fl.FlGlyphIcon
 import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlSegment
 import io.github.samolego.canta.ui.fl.FlSegmentedControl
+import io.github.samolego.canta.ui.fl.FlTopBarCompactHeight
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.util.IdentitySetup
@@ -146,11 +146,8 @@ import io.github.samolego.canta.generated.resources.store_wallet_retry
 import io.github.samolego.canta.generated.resources.store_wallet_streak
 import io.github.samolego.canta.generated.resources.store_wallet_unavailable
 import io.github.samolego.canta.generated.resources.checkin_title
-import io.github.samolego.canta.generated.resources.checkin_today_pending
-import io.github.samolego.canta.generated.resources.checkin_today_done
-import io.github.samolego.canta.generated.resources.checkin_entry_streak
-import io.github.samolego.canta.generated.resources.checkin_entry_loading
-import io.github.samolego.canta.generated.resources.checkin_unavailable
+import io.github.samolego.canta.generated.resources.store_sell_tab_offers
+import io.github.samolego.canta.generated.resources.store_sell_tab_codes
 import org.jetbrains.compose.resources.stringResource
 
 /** 商品类型：值 → 页面上的名字。 */
@@ -188,7 +185,7 @@ private fun storeCacheKey(who: String): String = "screen:store:$who"
  * 一页分四个 tab，底部一条胶囊栏（和主底栏同款）：买家逛货架、买家看自己换到的东西、卖家看自己挂的、我的钱包。
  * 以前它是顶部两个 tab，而且「我兑换的」埋在「商城商品」长列表最下面，要看自己换过什么得往下翻。
  *
- *  1. **商城商品**——品牌横幅、每日签到入口，下面是 `CdkCenterSection` 的货架：可兑换的码。
+ *  1. **商城商品**——品牌横幅，下面是 `CdkCenterSection` 的货架：可兑换的码。
  *     **货架只画这一遍**：以前这一栏上面还有一个「商城商品」分区标题 + 一排 `OfferCard`，画的是
  *     同一批商品；那时顶部是 402 空的，所以收不到后面那栏时看不出重复。现在商品列表整体归下面那块。
  *  2. **我的兑换**——我兑换的（订单 + 交付内容）、CDK 我的码、积分明细。
@@ -271,6 +268,8 @@ internal fun StoreScreen(
     var offerError by remember { mutableStateOf<String?>(null) }
     // 0 商城商品、1 我买的、2 我卖的、3 我的（钱包/签到 + 入口）。默认停在商城商品：进商城第一件事是看能换什么。
     var tab by remember { mutableIntStateOf(0) }
+    /** 「我卖的」内部两格：商品 / 码池；只在 tab==2 时生效。 */
+    var sellTab by rememberSaveable { mutableIntStateOf(0) }
     // 共用一条列表状态，所以切过去要回顶部，否则落点还是上一份货架的滚动位置。
     // **首次组合不算切换**：`rememberLazyListState` 是 saveable 的，从别的页退回来时本来就该落在
     // 上次那一格（见 `ScrollToTop`），无条件回顶部等于把恢复出来的位置又抹掉一次。
@@ -424,26 +423,21 @@ internal fun StoreScreen(
             cdkRefreshKey++
         }
     }
-    Scaffold(
-        topBar = {
-            // 二级页：顶栏给返回箭头（从「我的」进来）。
-            ScreenTopBar(title = stringResource(Res.string.store_title), onNavigateBack = onNavigateBack)
-        },
-    ) { padding ->
-        // 不再整页画转圈：点进商城那一刻就该看见这一页（顶栏、钱包、货架标题都在），
-        // 数据各块自己在位子上填。以前这里 `if (loading) { Box { CircularProgressIndicator() }; return }`
-        // 会让"点进来"先空白转一圈、数据回来才出现，读起来像页面加载了两遍。
+    val topContentInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() +
+        FlTopBarCompactHeight - 8.dp
+    Box(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+        // 顶栏改成透明浮层：内容从它下面滚过去，不再由 Scaffold 占掉一整条白色横带。
         PullToRefreshBox(
             isRefreshing = refreshing && (shelfLoading || walletReading),
             onRefresh = refreshAll,
-            modifier = modifier.fillMaxSize().padding(padding).dockScroll(dockScroll),
+            modifier = Modifier.fillMaxSize().dockScroll(dockScroll),
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 state = listState,
-                contentPadding = PaddingValues(bottom = 96.dp),
+                contentPadding = PaddingValues(top = topContentInset, bottom = 96.dp),
             ) {
-                // 「我的」页保留钱包/签到入口；商城首页不再重复摆一份余额，只留每日签到入口。
+                // 钱包/签到只在「我的」页：商城首页不再摆余额或签到入口。
                 if (tab == 3) {
                     item(key = "wallet") {
                         WalletCard(
@@ -462,15 +456,6 @@ internal fun StoreScreen(
                     0 -> {
                         item(key = "store-hero") {
                             StoreHeroCard(inset = 16.dp)
-                        }
-
-                        item(key = "checkin-entry") {
-                            CheckInEntryCard(
-                                account = wallet,
-                                reading = walletReading,
-                                inset = 16.dp,
-                                onClick = { showCheckIn = true },
-                            )
                         }
 
                         item(key = "cdk") {
@@ -553,65 +538,83 @@ internal fun StoreScreen(
                     }
 
                     2 -> {
-                        item(key = "store-new") {
-                            EntryRow(
-                                title = stringResource(Res.string.store_publish_title),
-                                hint = stringResource(Res.string.store_publish_hint),
-                                inset = 16.dp,
-                                onClick = {
-                                    offerError = null
-                                    offerComposer = true
-                                },
+                        item(key = "sell-tabs") {
+                            FlSegmentedControl(
+                                segments = listOf(
+                                    FlSegment("offers", stringResource(Res.string.store_sell_tab_offers)),
+                                    FlSegment("codes", stringResource(Res.string.store_sell_tab_codes)),
+                                ),
+                                selectedIndex = sellTab,
+                                onSelect = { sellTab = it },
+                                insetHorizontal = 16.dp,
+                                verticalPadding = 6.dp,
                             )
                         }
 
-                        item(key = "mine-head") {
-                            StoreSectionHeader(label = stringResource(Res.string.store_section_mine), count = mineOffers.size)
-                        }
-
-                        if (mineOffers.isEmpty()) {
-                            item(key = "mine-empty") {
-                                Note(
-                                    text = when {
-                                        loading -> stringResource(Res.string.store_loading_mine)
-                                        else -> error ?: stringResource(Res.string.store_mine_empty)
-                                    },
+                        if (sellTab == 0) {
+                            item(key = "store-new") {
+                                EntryRow(
+                                    title = stringResource(Res.string.store_publish_title),
+                                    hint = stringResource(Res.string.store_publish_hint),
                                     inset = 16.dp,
+                                    onClick = {
+                                        offerError = null
+                                        offerComposer = true
+                                    },
                                 )
                             }
-                        }
 
-                        items(mineOffers, key = { "mine-${it.id}" }) { offer ->
-                            SellerOfferCard(offer = offer, inset = 16.dp)
-                        }
+                            item(key = "mine-head") {
+                                StoreSectionHeader(
+                                    label = stringResource(Res.string.store_section_mine),
+                                    count = mineOffers.size,
+                                )
+                            }
 
-                        item(key = "cdk") {
-                            // 发布侧：贴一批码进池子，看自己发的那几批换走了多少。
-                            CdkCenterSection(
-                                store = cdk,
-                                platform = platform,
-                                author = author,
-                                authorId = who,
-                                setupGate = setupGate,
-                                pane = CdkPane.MINE,
-                                wallet = wallet,
-                                onWalletChanged = { walletKey++ },
-                                shelfOffers = offers,
-                                shelfLoading = shelfLoading,
-                                shelfError = error,
-                                onShelfChanged = { reloadKey++ },
-                                refreshKey = cdkRefreshKey,
-                            )
-                        }
+                            if (mineOffers.isEmpty()) {
+                                item(key = "mine-empty") {
+                                    Note(
+                                        text = when {
+                                            loading -> stringResource(Res.string.store_loading_mine)
+                                            else -> error ?: stringResource(Res.string.store_mine_empty)
+                                        },
+                                        inset = 16.dp,
+                                    )
+                                }
+                            }
 
-                        // 一件没挂的时候不画这句：上面的空状态和下面 CDK 的空状态已经把「贴上来换积分」
-                        // 说过两遍了，第三遍只会让人以为漏看了什么。
-                        if (mineOffers.isNotEmpty()) {
-                            item(key = "foot") {
-                                Note(
-                                    text = stringResource(Res.string.store_publish_free) +
-                                        stringResource(Res.string.store_publish_where),
-                                    inset = 16.dp,
+                            items(mineOffers, key = { "mine-${it.id}" }) { offer ->
+                                SellerOfferCard(offer = offer, inset = 16.dp)
+                            }
+
+                            // 一件没挂的时候不画这句：上面的空状态和下面 CDK 的空状态已经把「贴上来换积分」
+                            // 说过两遍了，第三遍只会让人以为漏看了什么。
+                            if (mineOffers.isNotEmpty()) {
+                                item(key = "foot") {
+                                    Note(
+                                        text = stringResource(Res.string.store_publish_free) +
+                                            stringResource(Res.string.store_publish_where),
+                                        inset = 16.dp,
+                                    )
+                                }
+                            }
+                        } else {
+                            item(key = "cdk") {
+                                // 发布侧：贴一批码进池子，看自己发的那几批换走了多少。
+                                CdkCenterSection(
+                                    store = cdk,
+                                    platform = platform,
+                                    author = author,
+                                    authorId = who,
+                                    setupGate = setupGate,
+                                    pane = CdkPane.MINE,
+                                    wallet = wallet,
+                                    onWalletChanged = { walletKey++ },
+                                    shelfOffers = offers,
+                                    shelfLoading = shelfLoading,
+                                    shelfError = error,
+                                    onShelfChanged = { reloadKey++ },
+                                    refreshKey = cdkRefreshKey,
                                 )
                             }
                         }
@@ -669,6 +672,13 @@ internal fun StoreScreen(
                 )
             }
         }
+        Box(modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter)) {
+            ScreenTopBar(
+                title = stringResource(Res.string.store_title),
+                onNavigateBack = onNavigateBack,
+                height = FlTopBarCompactHeight,
+            )
+        }
     }
 
     if (offerComposer) {
@@ -714,77 +724,6 @@ internal fun StoreScreen(
                 }
             },
             setupGate = setupGate,
-        )
-    }
-}
-
-/** 商城首页的每日签到入口：只放入口与连签状态，不再重复显示「我的积分」余额卡。 */
-@Composable
-private fun CheckInEntryCard(
-    account: CdkAccount?,
-    reading: Boolean,
-    inset: Dp,
-    onClick: () -> Unit,
-) {
-    val scheme = MaterialTheme.colorScheme
-    val subtitle = when {
-        account != null -> {
-            stringResource(Res.string.checkin_entry_streak, account.streak) +
-                " · " +
-                stringResource(
-                    if (account.checkedInToday) Res.string.checkin_today_done else Res.string.checkin_today_pending,
-                )
-        }
-        reading -> stringResource(Res.string.checkin_entry_loading)
-        else -> stringResource(Res.string.checkin_unavailable)
-    }
-    val shape = RoundedCornerShape(20.dp)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = inset, end = inset, top = 10.dp)
-            .clip(shape)
-            .background(scheme.surfaceContainerLow)
-            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.45f), shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 13.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(scheme.secondaryContainer),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Default.DateRange,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-                tint = scheme.primary,
-            )
-        }
-        Spacer(modifier = Modifier.width(11.dp))
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(
-                text = stringResource(Res.string.checkin_title),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = scheme.onSurface,
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.labelSmall,
-                color = scheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Spacer(modifier = Modifier.width(8.dp))
-        FlGlyphIcon(
-            glyph = FlGlyphs.chevronForward,
-            size = 16.dp,
-            tint = scheme.onSurfaceVariant,
         )
     }
 }
