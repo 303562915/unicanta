@@ -54,6 +54,9 @@ sealed class Screen(val route: String) {
     /** The app's own page: version, the switches that shape how it behaves, and where it lives. */
     data object About : Screen("about")
 
+    /** 172 号卡：店铺商品、推广链接与官方代理商品接口；从 [About] 的「贡献者」下面进入。 */
+    data object Haoka : Screen("haoka")
+
     /**
      * 遥测组件指南：各厂商预置的运营商 / 行为采集组件、它们要的权限，以及三条通道
      * （Shizuku / Dhizuku / Root）下的卸载结论。

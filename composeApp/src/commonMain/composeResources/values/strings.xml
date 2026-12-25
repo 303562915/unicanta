@@ -4264,5 +4264,39 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="violet_spoof_remove_confirm">Delete /data/adb/modules/unicanta_device_spoof and the service.d boot script? The original properties return after a reboot.</string>
     <string name="violet_spoof_removed">Spoof module and boot script removed; reboot to restore the original properties</string>
     <string name="violet_module_note">Needs root; reboot after installing. Module zips are copied into the app cache first.</string>
+    <!-- 172 号卡 -->
+    <string name="haoka_title">172 SIM Cards</string>
+    <string name="haoka_about_subtitle">SIM card store and promotion links</string>
+    <string name="haoka_tab_store">SIM cards</string>
+    <string name="haoka_tab_agent">Agent products</string>
+    <string name="haoka_search_hint">Search products</string>
+    <string name="haoka_province">Province</string>
+    <string name="haoka_city">City</string>
+    <string name="haoka_share_link">Copy promo link</string>
+    <string name="haoka_open">Open</string>
+    <string name="haoka_details">Product info</string>
+    <string name="haoka_copied">Promotion link copied</string>
+    <string name="haoka_no_link">No promotion link for this product</string>
+    <string name="haoka_loading">Loading products…</string>
+    <string name="haoka_empty">No matching products</string>
+    <string name="haoka_load_failed">Load failed: %1$s</string>
+    <string name="haoka_more_failed">Load more failed: %1$s</string>
+    <string name="haoka_retry">Retry</string>
+    <string name="haoka_load_more">Load more</string>
+    <string name="haoka_total">%1$d products</string>
+    <string name="haoka_config_title">API settings</string>
+    <string name="haoka_shop_id">Shop ID (tk)</string>
+    <string name="haoka_user_id">Agent account (user_id)</string>
+    <string name="haoka_secret">Secret</string>
+    <string name="haoka_config_hint">Shop ID builds promotion links. Agent account and secret are for the official product API. Saved on this device only.</string>
+    <string name="haoka_saved">Saved</string>
+    <string name="haoka_agent_need_config">Enter the agent account and secret to load official products. Tap the gear at the top right.</string>
+    <string name="haoka_agent_empty">The official API returned no products</string>
+    <string name="haoka_commission">Commission ¥%1$s</string>
+    <string name="haoka_off_shelf">Delisted</string>
+    <string name="haoka_agent_hint">The official API returns a detail URL (netAddr), not a promotion link. Promotion links are matched from the shop API shareUrl.</string>
+    <string name="haoka_config_open">Configure</string>
+    <string name="haoka_save_failed">Save failed</string>
+    <string name="haoka_link_lookup_failed">The shop API failed; some promotion links could not be matched</string>
 </resources>
 

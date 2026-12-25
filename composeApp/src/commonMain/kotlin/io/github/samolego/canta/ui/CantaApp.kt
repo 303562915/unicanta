@@ -224,6 +224,7 @@ import io.github.samolego.canta.ui.screen.MainDialogs
 import io.github.samolego.canta.ui.screen.MainScreen
 import io.github.samolego.canta.ui.screen.PostsScreen
 import io.github.samolego.canta.ui.screen.WeeklyRankScreen
+import io.github.samolego.canta.ui.screen.HaokaScreen
 import io.github.samolego.canta.ui.screen.StoreScreen
 import io.github.samolego.canta.ui.screen.ChatScreen
 import io.github.samolego.canta.ui.screen.PendingChatImageCache
@@ -3005,6 +3006,14 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onOpenTelemetryGuide = {
                         if (!platform.openTelemetryCleaner()) navController.navigate(Screen.TelemetryGuide.route)
                     },
+                    onOpenHaoka = { navController.navigate(Screen.Haoka.route) },
+                )
+            }
+            backPreviewComposable(route = Screen.Haoka.route) {
+                HaokaScreen(
+                    platform = platform,
+                    repository = deps.haoka,
+                    onNavigateBack = { navController.navigateUp() },
                 )
             }
             backPreviewComposable(route = Screen.TelemetryGuide.route) {

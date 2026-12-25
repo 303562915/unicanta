@@ -35,6 +35,7 @@ import io.github.samolego.canta.data.community.PostReadStore
 import io.github.samolego.canta.data.history.OperationLogStore
 import io.github.samolego.canta.data.preset.CantaPresetStore
 import io.github.samolego.canta.data.rank.WeeklyRankRepository
+import io.github.samolego.canta.data.haoka.HaokaRepository
 import io.github.samolego.canta.util.PackageTelemetry
 import io.github.samolego.canta.util.Telemetry
 import io.github.samolego.canta.ui.component.DeviceImageCache
@@ -95,6 +96,8 @@ class CantaAppDependencies(
     val appListSnapshot: AppListSnapshotStore,
     /** 开源周榜：数据现拉 GitHub，周净增靠本机按天快照（见 [WeeklyRankRepository]）。 */
     val weeklyRank: WeeklyRankRepository,
+    /** 172 号卡：店铺商品、推广链接与官方代理商品接口（见 [HaokaRepository]）。 */
+    val haoka: HaokaRepository,
     /**
      * 全进程共用的一份 Ktor 客户端：社区/消息/AI/帖子/赞助/称号这些仓储都用它。
      *
@@ -218,6 +221,9 @@ object StoredData {
 
     /** 周榜的候选、按天 star 快照与上一屏结果（见 [WeeklyRankRepository]）。 */
     const val WEEKLY_RANK = "weekly_rank.json"
+
+    /** 172 号卡的接口配置：店铺 ID、代理账号与密钥（只在本机，见 [HaokaRepository]）。 */
+    const val HAOKA = "haoka.json"
 }
 
 /**
@@ -333,6 +339,7 @@ fun cantaAppDependencies(
         postPositions = PostPositionStore(storage(StoredData.POST_POSITIONS)),
         appListSnapshot = AppListSnapshotStore(storage(StoredData.APP_LIST_BY_USER)),
         weeklyRank = WeeklyRankRepository(client, storage(StoredData.WEEKLY_RANK)),
+        haoka = HaokaRepository(client, storage(StoredData.HAOKA)),
         httpClient = client,
         learningStorage = if (settings.learningModeEnabledNow) storage(StoredData.LEARNING_PROGRESS) else null,
     )

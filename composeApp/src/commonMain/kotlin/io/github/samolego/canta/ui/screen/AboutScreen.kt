@@ -112,6 +112,8 @@ import io.github.samolego.canta.generated.resources.sponsor_alipay_code
 import io.github.samolego.canta.generated.resources.about_tagline
 import io.github.samolego.canta.generated.resources.about_title
 import io.github.samolego.canta.generated.resources.about_update_available
+import io.github.samolego.canta.generated.resources.haoka_about_subtitle
+import io.github.samolego.canta.generated.resources.haoka_title
 import io.github.samolego.canta.generated.resources.about_update_history
 import io.github.samolego.canta.generated.resources.about_update_history_collapse
 import io.github.samolego.canta.generated.resources.about_update_history_expand
@@ -296,6 +298,12 @@ internal fun AboutScreen(
      * 默认空实现：关于页只负责画那一行，路由由 `CantaApp` 给。
      */
     onOpenTelemetryGuide: () -> Unit = {},
+    /**
+     * 进「172 号卡」：号码卡店铺商品与推广链接。
+     *
+     * 默认空实现：关于页只负责在「贡献者」下面画那一行，路由由 `CantaApp` 给。
+     */
+    onOpenHaoka: () -> Unit = {},
 ) {
     val autoInstallUpdates by settingsViewModel.autoInstallUpdates.collectAsStateWithLifecycle()
     val confirmBeforeInstall by settingsViewModel.confirmBeforeInstall.collectAsStateWithLifecycle()
@@ -482,6 +490,13 @@ internal fun AboutScreen(
                 expanded = sponsorsExpanded,
                 onToggle = { settingsViewModel.saveSponsorsExpanded(!sponsorsExpanded) },
                 onOpenProfile = onOpenProfile,
+            )
+            // 「贡献者」下面就是号卡入口：店铺商品、推广链接和官方代理接口都在这一页里。
+            AppLinkCard(
+                glyph = FlGlyphs.proxies,
+                title = stringResource(Res.string.haoka_title),
+                subtitle = stringResource(Res.string.haoka_about_subtitle),
+                onClick = onOpenHaoka,
             )
             // 「最新版本下载」里同时放最近一版更新说明；下载页地址就是卡片下面显示的 IO 原地址。
             LatestDownloadCard(
