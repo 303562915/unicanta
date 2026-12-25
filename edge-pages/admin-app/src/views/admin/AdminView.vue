@@ -314,7 +314,7 @@ onMounted(() => { window.addEventListener("koi-admin-refresh", refreshHandler); 
 <style lang="scss" scoped>
 .admin-page {
   min-height: 100%;
-  padding: 18px 20px 30px;
+  padding: 0 0 16px;
 }
 
 .admin-page__head {
@@ -322,20 +322,21 @@ onMounted(() => { window.addEventListener("koi-admin-refresh", refreshHandler); 
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  margin: 0 2px 16px;
+  margin: 0;
+  padding: 14px 12px 6px;
 }
 
 .admin-page__head h2 {
   margin: 0;
   color: var(--el-text-color-primary);
-  font-size: var(--koi-font-display, 18px);
+  font-size: 17px;
   font-weight: 600;
   line-height: 1.4;
   letter-spacing: 0.01em;
 }
 
 .admin-page__head p {
-  margin: 6px 0 0;
+  margin: 5px 0 0;
   color: var(--el-text-color-secondary);
   font-size: var(--koi-font-caption, 12px);
   line-height: 1.6;
@@ -344,8 +345,8 @@ onMounted(() => { window.addEventListener("koi-admin-refresh", refreshHandler); 
 .admin-stat-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
-  margin-bottom: 16px;
+  gap: 10px;
+  margin: 10px 6px 0;
 }
 
 .admin-stat-card {
@@ -355,10 +356,10 @@ onMounted(() => { window.addEventListener("koi-admin-refresh", refreshHandler); 
 
 .admin-stat-card :deep(.el-card__body) {
   display: flex;
-  min-height: 112px;
+  min-height: 108px;
   flex-direction: column;
   justify-content: center;
-  padding: 18px 20px;
+  padding: 16px 20px;
 }
 
 .admin-stat-card span,
@@ -376,19 +377,19 @@ onMounted(() => { window.addEventListener("koi-admin-refresh", refreshHandler); 
 }
 
 .admin-card {
-  margin-bottom: 16px;
+  margin: 10px 6px 0;
   border: 1px solid var(--koi-card-border, var(--el-border-color-light));
   border-radius: var(--koi-card-radius, 8px);
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
 }
 
 .admin-card :deep(.el-card__header) {
-  padding: 14px 20px;
+  padding: 14px 20px 10px;
   border-bottom-color: var(--el-border-color-lighter);
 }
 
 .admin-card :deep(.el-card__body) {
-  padding: 18px 20px;
+  padding: 16px 20px 18px;
 }
 
 .admin-card__title {
@@ -404,8 +405,8 @@ onMounted(() => { window.addEventListener("koi-admin-refresh", refreshHandler); 
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 16px;
+  gap: 8px;
+  margin-bottom: 14px;
 }
 
 .admin-toolbar :deep(.el-input),
@@ -423,10 +424,6 @@ onMounted(() => { window.addEventListener("koi-admin-refresh", refreshHandler); 
   word-break: break-word;
 }
 
-:deep(.el-table th.el-table__cell) {
-  background: var(--el-fill-color-lighter);
-}
-
 :deep(.el-table .cell) {
   line-height: 1.55;
 }
@@ -439,16 +436,18 @@ onMounted(() => { window.addEventListener("koi-admin-refresh", refreshHandler); 
 
 @media (max-width: 600px) {
   .admin-page {
-    padding: 14px 12px 24px;
+    padding: 0 0 12px;
   }
 
   .admin-page__head {
     align-items: stretch;
     flex-direction: column;
+    padding: 12px 10px 6px;
   }
 
   .admin-stat-grid {
     grid-template-columns: 1fr;
+    margin: 8px 6px 0;
   }
 
   .admin-toolbar :deep(.el-input),

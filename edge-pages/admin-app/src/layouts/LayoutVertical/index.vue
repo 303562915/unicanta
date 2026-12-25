@@ -65,7 +65,7 @@ const activeMenu = computed(() => (route.meta.activeMenu ? route.meta.activeMenu
     flex-direction: column;
     height: 100vh;
     min-height: 0;
-    padding-left: 8px;
+    padding-left: $aside-menu-padding-left;
     padding-right: 0;
     background-color: var(--el-menu-bg-color);
     border-right: 1px solid var(--el-aside-border-right-color);
@@ -75,10 +75,7 @@ const activeMenu = computed(() => (route.meta.activeMenu ? route.meta.activeMenu
 
   .layout-header {
     height: $aside-header-height;
-    padding: 0 16px;
     background-color: var(--el-header-bg-color);
-    border-bottom: 1px solid var(--el-header-toolbar-border-color);
-    box-sizing: border-box;
   }
 
   .layout-vertical-aside :deep(.el-menu) {
@@ -108,7 +105,7 @@ const activeMenu = computed(() => (route.meta.activeMenu ? route.meta.activeMenu
 }
 
 .layout-vertical-menu-pad {
-  padding-right: 8px;
+  padding-right: $aside-menu-padding-right;
   box-sizing: border-box;
 }
 </style>

@@ -21,7 +21,7 @@ export const staticRouter: RouteRecordRaw[] = [
       { path: "/users", name: "usersPage", component: Users, meta: { menuId: "-3", title: "用户管理", icon: "koi-users", isVisible: "1", isKeepAlive: "1", isTag: "1", isAffix: "0" } },
       { path: "/bans", name: "bansPage", component: Bans, meta: { menuId: "-4", title: "封禁管理", icon: "koi-shield-search", isVisible: "1", isKeepAlive: "1", isTag: "1", isAffix: "0" } },
       { path: "/content", name: "contentPage", component: Content, meta: { menuId: "-5", title: "内容审核", icon: "koi-document", isVisible: "1", isKeepAlive: "1", isTag: "1", isAffix: "0" } },
-      { path: "/airport-reviews", name: "airportReviewsPage", component: AirportReviews, meta: { menuId: "-7", title: "机场评价管理", icon: "koi-star", isVisible: "1", isKeepAlive: "1", isTag: "1", isAffix: "0" } },
+      { path: "/airport-reviews", name: "airportReviewsPage", component: AirportReviews, meta: { menuId: "-7", title: "机场评价管理", icon: "koi-message-like", isVisible: "1", isKeepAlive: "1", isTag: "1", isAffix: "0" } },
       { path: "/sponsors", name: "sponsorsPage", component: Sponsors, meta: { menuId: "-6", title: "赞助审核", icon: "koi-dollar-square", isVisible: "1", isKeepAlive: "1", isTag: "1", isAffix: "0" } }
     ]
   },

@@ -13,7 +13,7 @@ const authStore = defineStore("auth", {
       const children = (layout?.children || []) as any[];
       this.menuList = children;
       // Never load the upstream demo authMenu.json: it exposes routes that do not exist in this app.
-      this.recursiveMenuList = getShowStaticAndDynamicMenuList(staticRouter);
+      this.recursiveMenuList = getShowStaticAndDynamicMenuList(children);
       this.breadcrumbList = staticRouter;
     },
     async getLoginUserInfo() {
