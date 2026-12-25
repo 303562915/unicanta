@@ -52,8 +52,11 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="点赞 / 踩" width="110" align="center">
-          <template #default="scope">{{ scope.row.agrees ?? 0 }} / {{ scope.row.disagrees ?? 0 }}</template>
+        <el-table-column label="点赞 / 踩" width="150" align="center">
+          <template #default="scope">
+            <span>{{ scope.row.agrees ?? 0 }} / {{ scope.row.disagrees ?? 0 }}</span>
+            <el-button link type="primary" @click="openVotes(scope.row)">编辑</el-button>
+          </template>
         </el-table-column>
         <el-table-column label="审核" width="130">
           <template #default="scope">
@@ -116,6 +119,24 @@
         <el-button type="primary" :loading="saving" @click="save">保存</el-button>
       </template>
     </el-dialog>
+
+    <el-dialog v-model="votesDialogVisible" title="编辑点赞 / 踩" width="420px" :close-on-click-modal="false">
+      <el-form label-width="80px">
+        <el-form-item label="机场">
+          <span>{{ votesForm.name }}</span>
+        </el-form-item>
+        <el-form-item label="点赞">
+          <el-input-number v-model="votesForm.agrees" :min="0" :max="1000000000" />
+        </el-form-item>
+        <el-form-item label="踩">
+          <el-input-number v-model="votesForm.disagrees" :min="0" :max="1000000000" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="votesDialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="votesSaving" @click="saveVotes">保存</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -131,6 +152,9 @@ const search = ref("");
 const rows = ref<AirportItem[]>([]);
 const dialogVisible = ref(false);
 const editingId = ref("");
+const votesDialogVisible = ref(false);
+const votesSaving = ref(false);
+const votesForm = reactive({ id: "", name: "", agrees: 0, disagrees: 0 });
 
 const form = reactive({
   name: "",
@@ -240,6 +264,28 @@ async function toggleApproved(row: AirportItem, value: boolean) {
     ElMessage.success(value ? "已设为已审核" : "已设为待审核");
     await load();
   });
+}
+
+function openVotes(row: AirportItem) {
+  votesForm.id = String(row.id);
+  votesForm.name = row.name || "";
+  votesForm.agrees = Number(row.agrees ?? 0);
+  votesForm.disagrees = Number(row.disagrees ?? 0);
+  votesDialogVisible.value = true;
+}
+
+async function saveVotes() {
+  votesSaving.value = true;
+  try {
+    await adminApi.setAirportVotes(votesForm.id, votesForm.agrees, votesForm.disagrees);
+    ElMessage.success("点赞 / 踩已更新");
+    votesDialogVisible.value = false;
+    await load();
+  } catch (e) {
+    ElMessage.error(e instanceof Error ? e.message : "保存失败");
+  } finally {
+    votesSaving.value = false;
+  }
 }
 
 function onApproveChange(row: AirportItem, value: unknown) {

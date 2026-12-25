@@ -23,7 +23,7 @@ const STAMP24 = "2026-12-16T00:00:00.000Z";
 function applyMigrations(db) {
   // 只应用 0069（本套件依赖的最后一版）；后续迁移由其他会话并行添加，形状可能变化。
   const files = readdirSync(MIGRATIONS_DIR)
-    .filter((name) => name.endsWith(".sql") && (name <= "0069_admin_console.sql" || name === "0100_airport_comment_visibility.sql" || name === "0101_airport_manage_order.sql" || name === "0102_airport_approval.sql"))
+    .filter((name) => name.endsWith(".sql") && (name <= "0069_admin_console.sql" || name === "0100_airport_comment_visibility.sql" || name === "0101_airport_manage_order.sql" || name === "0102_airport_approval.sql" || name === "0103_airport_admin_votes.sql"))
     .sort();
   for (const name of files) {
     for (const statement of splitStatements(readFileSync(resolve(MIGRATIONS_DIR, name), "utf8"))) {
@@ -442,6 +442,12 @@ describe("admin console — 内容审核与统计", () => {
     env.DB.run("INSERT INTO airport_votes (entry_id, voter, agree, created_at) VALUES ('701', 'v2', 0, ?)", STAMP27);
     const withVotes = await authed(env, "airports", { q: "", limit: 100 });
     expect(withVotes.json.find((item) => item.id === "701")).toMatchObject({ agrees: 1, disagrees: 1, approved: true });
+
+    const votesSet = await authed(env, "airport-votes-set", { id: "701", agrees: 10, disagrees: 3 });
+    expect(votesSet.json).toMatchObject({ ok: true, id: "701", agrees: 10, disagrees: 3 });
+    expect((await authed(env, "airports", { q: "", limit: 100 })).json.find((item) => item.id === "701"))
+      .toMatchObject({ agrees: 10, disagrees: 3 });
+    expect((await authed(env, "airport-votes-set", { id: "701", agrees: -1, disagrees: 3 })).status).toBe(400);
 
     const off = await authed(env, "airport-approve", { id: "701", approved: false });
     expect(off.json).toMatchObject({ ok: true, id: "701", approved: false });

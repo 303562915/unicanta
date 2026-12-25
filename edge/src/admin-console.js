@@ -61,6 +61,7 @@ const ACTIONS = new Set([
   "airport-copy",
   "airport-order",
   "airport-approve",
+  "airport-votes-set",
   "sponsor-claims",
   "sponsor-claim-review",
 ]);
@@ -1080,6 +1081,28 @@ async function moderateAirportApproval(env, payload) {
   return json({ ok: true, id, approved });
 }
 
+async function setAirportVotes(env, payload) {
+  const id = parseId(payload.id ?? payload.p_id);
+  if (!id) return json({ error: "invalid_id" }, 400);
+  const agrees = Number(payload.agrees ?? payload.p_agrees);
+  const disagrees = Number(payload.disagrees ?? payload.p_disagrees);
+  if (!Number.isInteger(agrees) || !Number.isInteger(disagrees) ||
+      agrees < 0 || disagrees < 0 || agrees > 1000000000 || disagrees > 1000000000) {
+    return json({ error: "invalid_votes" }, 400);
+  }
+  const local = await env.DB.prepare("SELECT id FROM airport_entries WHERE id = ?").bind(id).first();
+  const snapshot = local ? null : await env.DB.prepare("SELECT id FROM airport_entries_snapshot WHERE id = ?").bind(id).first();
+  if (!local && !snapshot) return json({ error: "not_found" }, 404);
+  const now = canonicalUtc();
+  await env.DB.prepare(
+    `INSERT INTO airport_admin_votes (entry_id, agrees, disagrees, updated_at)
+     VALUES (?, ?, ?, ?)
+     ON CONFLICT(entry_id) DO UPDATE SET agrees = excluded.agrees, disagrees = excluded.disagrees, updated_at = excluded.updated_at`,
+  ).bind(id, agrees, disagrees, now).run();
+  await audit(env, "airport-votes", "airports", id, `${agrees}/${disagrees}`, now);
+  return json({ ok: true, id, agrees, disagrees });
+}
+
 function canonicalPaymentTime(value) {
   if (typeof value !== "string" && typeof value !== "number") return null;
   const ms = typeof value === "number" ? value : Date.parse(value);
@@ -1194,6 +1217,8 @@ async function dispatch(env, action, payload) {
       return saveAirportOrder(env, payload);
     case "airport-approve":
       return moderateAirportApproval(env, payload);
+    case "airport-votes-set":
+      return setAirportVotes(env, payload);
     case "sponsor-claims":
       return listSponsorClaims(env, payload);
     case "sponsor-claim-review":
