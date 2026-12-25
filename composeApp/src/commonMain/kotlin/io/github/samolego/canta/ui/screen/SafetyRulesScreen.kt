@@ -672,6 +672,19 @@ fun SafetyRulesScreen(
                             plans = cached.withoutDuplicates()
                         }
                     }
+                    // 盘缓存也没有时，先用离线/图床快照把列表铺出来；完整的边缘分页刷新随后继续，
+                    // 不再让首屏空着等所有游标页翻完。
+                    if (plans.isEmpty()) {
+                        runCatching { repo.offlinePlans() }
+                            .getOrNull()
+                            ?.withoutDuplicates()
+                            ?.takeIf { it.isNotEmpty() }
+                            ?.let { cached ->
+                                plans = cached
+                                loading = false
+                                persistPlans(cached)
+                            }
+                    }
                     loading = plans.isEmpty()
                     offline = false
                     var fetched: List<CommunityPlan>? = null
