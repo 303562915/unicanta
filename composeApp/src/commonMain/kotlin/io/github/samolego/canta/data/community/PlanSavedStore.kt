@@ -51,6 +51,16 @@ class PlanSavedStore(private val storage: AppBlobStorage) {
     fun savedCount(): Int = blob().saved.size
 
     /**
+     * 重装 / 清数据后，用服务端的方案收藏名单恢复本机这一份。
+     * 只接受正整数、去重并保留最近收藏在前（顺序以服务端返回为准），限长同上。
+     */
+    fun replaceSaved(ids: List<Long>) {
+        val clean = ids.filter { it > 0L }.distinct().take(SavedLimit)
+        val current = blob()
+        if (clean != current.saved) write(current.copy(saved = clean))
+    }
+
+    /**
      * 收藏 / 取消收藏，回答改完之后「现在收着没有」。
      *
      * 重复收藏同一个方案不会在列表里占两行（先剔掉旧的再插到最前）。

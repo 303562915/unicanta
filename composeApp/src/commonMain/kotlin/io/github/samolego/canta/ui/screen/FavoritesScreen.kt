@@ -182,6 +182,8 @@ fun FavoritesScreen(
     onOpenAirport: (Long) -> Unit = {},
     /** 取消收藏机场之后调一次：上层把收藏机场同步到服务端（邮件提醒用）。 */
     onSavedAirportsChanged: () -> Unit = {},
+    /** 方案 / 帖子 / 分享集收藏变化后调一次：上层同步到服务端（重装恢复用）。 */
+    onLocalFavoritesChanged: () -> Unit = {},
     /** 按包名找本机应用（名称/图标）；找不到时列表退回包名显示。 */
     lookupApp: (String) -> AppInfo? = { null },
     /** 读某个应用的评论总数（更新检测用）；null 表示这一趟没读到。 */
@@ -476,6 +478,7 @@ fun FavoritesScreen(
                                         val stillSaved = savedPlans.toggleSaved(plan.id)
                                         if (!stillSaved) favoriteUpdates.forget(FavoriteKind.PLAN, plan.id)
                                         planIds = savedPlans.savedIds()
+                                        onLocalFavoritesChanged()
                                     },
                                 )
                             }
@@ -530,6 +533,7 @@ fun FavoritesScreen(
                                         if (!stillSaved) favoriteUpdates.forget(FavoriteKind.POST, post.id)
                                         postIds = postReads.savedIds()
                                         notice = postUnsaved
+                                        onLocalFavoritesChanged()
                                     },
                                 )
                             }
@@ -590,6 +594,7 @@ fun FavoritesScreen(
                                             favoriteUpdates.forget(FavoriteKind.SHARED_PLAN, plan.id)
                                         }
                                         sharedPlanIds = sharedSavedStore?.savedIds().orEmpty()
+                                        onLocalFavoritesChanged()
                                     },
                                 )
                             }

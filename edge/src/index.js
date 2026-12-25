@@ -37,6 +37,7 @@ import { hyperosSubscription, notifyHyperosSubscribers } from "./hyperos-notify.
 import { profileEmail } from "./user-email.js";
 import { favoriteApps, notifyFavoriteAppComments } from "./favorite-apps.js";
 import { favoriteAirports, notifyFavoriteAirportComments, notifyFavoriteAirportPromos } from "./favorite-airports.js";
+import { favoritesSync } from "./favorites.js";
 import { hyperosReviews } from "./hyperos-reviews.js";
 import { dispatchBackendWatchdog, shouldDispatchBackendWatchdog } from "./github-cron.js";
 
@@ -473,6 +474,7 @@ export default {
     if (url.pathname === "/api/v1/profile-email") return profileEmail(request, env);
     if (url.pathname === "/api/v1/favorite-apps") return favoriteApps(request, env);
     if (url.pathname === "/api/v1/favorite-airports") return favoriteAirports(request, env);
+    if (url.pathname === "/api/v1/favorites") return favoritesSync(request, env);
     if (url.pathname === "/api/v1/hyperos-catalog") return readHyperosCatalog(request, env);
     if (url.pathname === "/api/v1/hyperos-reviews") return hyperosReviews(request, env);
     if (url.pathname === "/api/v1/recommended-apps") return readRecommendedApps(request, env);

@@ -51,6 +51,13 @@ class AppSavedStore(private val storage: AppBlobStorage) {
 
     fun savedCount(): Int = blob().saved.size
 
+    /** 重装 / 清数据后，用服务端的应用收藏名单恢复本机这一份（去重、保序）。 */
+    fun replaceSaved(packages: List<String>) {
+        val clean = packages.map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(SavedAppLimit)
+        val current = blob()
+        if (clean != current.saved) write(current.copy(saved = clean))
+    }
+
     /**
      * 收藏 / 取消收藏，回答改完之后「现在收藏着没有」。
      * 重复收藏同一个包不会在列表里占两行（先剔掉旧的再插到最前）。

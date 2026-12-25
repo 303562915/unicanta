@@ -44,6 +44,13 @@ class SharedPlanSavedStore(private val storage: AppBlobStorage) {
 
     fun savedCount(): Int = blob().saved.size
 
+    /** 重装 / 清数据后，用服务端的分享集收藏名单恢复本机这一份（正整数、去重、保序）。 */
+    fun replaceSaved(ids: List<Long>) {
+        val clean = ids.filter { it > 0L }.distinct().take(SavedSharedPlanLimit)
+        val current = blob()
+        if (clean != current.saved) write(current.copy(saved = clean))
+    }
+
     /** 收藏或取消收藏，并返回操作后的收藏状态。 */
     fun toggleSaved(sharedPlanId: Long): Boolean {
         if (sharedPlanId <= 0L) return false

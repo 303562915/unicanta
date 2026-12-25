@@ -130,6 +130,7 @@ import io.github.samolego.canta.data.community.InboxSummary
 import io.github.samolego.canta.data.community.FAVORITE_APP_MINE_CHECK_INTERVAL_MS
 import io.github.samolego.canta.data.community.FavoriteAirportsApi
 import io.github.samolego.canta.data.community.FavoriteAppsApi
+import io.github.samolego.canta.data.community.FavoritesSyncApi
 import io.github.samolego.canta.data.community.MAIL_PREF_AIRPORT_PREFIX
 import io.github.samolego.canta.data.community.MAIL_PREF_APP_PREFIX
 import io.github.samolego.canta.data.community.UserEmailStore
@@ -1666,21 +1667,104 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     }
     val favoriteAppsSyncLock = remember { Mutex() }
     val favoriteAirportsSyncLock = remember { Mutex() }
+    val favoritesSyncApi = remember {
+        FavoritesSyncApi(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) })
+    }
+    val favoritesSyncLock = remember { Mutex() }
+    var appsFavoritesReady by remember { mutableStateOf(false) }
+    var appsFavoritesRestoredFor by remember { mutableStateOf(0L) }
     val syncSavedApps: () -> Unit = {
-        val apps = deps.savedApps.savedPackages()
-        val names = appListViewModel.apps.associate { it.packageName to it.name }
-        val prefs = deps.favoriteMailPrefs
-        coroutineScope.launch {
-            favoriteAppsSyncLock.withLock {
-                favoriteAppsApi.sync(
-                    apps = apps.map { pkg -> pkg to names[pkg].orEmpty() },
-                    emailEnabled = { pkg -> prefs.isEnabled("$MAIL_PREF_APP_PREFIX$pkg") },
-                )
+        if (appsFavoritesReady) {
+            val apps = deps.savedApps.savedPackages()
+            val names = appListViewModel.apps.associate { it.packageName to it.name }
+            val prefs = deps.favoriteMailPrefs
+            coroutineScope.launch {
+                favoriteAppsSyncLock.withLock {
+                    favoriteAppsApi.sync(
+                        apps = apps.map { pkg -> pkg to names[pkg].orEmpty() },
+                        emailEnabled = { pkg -> prefs.isEnabled("$MAIL_PREF_APP_PREFIX$pkg") },
+                    )
+                }
             }
         }
     }
     var airportFavoritesReady by remember { mutableStateOf(false) }
     var airportFavoritesRestoredFor by remember { mutableStateOf(0L) }
+    var itemsFavoritesReady by remember { mutableStateOf(false) }
+    var itemsFavoritesRestoredFor by remember { mutableStateOf(0L) }
+    val pushLocalFavorites: () -> Unit = {
+        if (itemsFavoritesReady) {
+            val planIds = deps.savedPlans.savedIds()
+            val postIds = deps.postReads.savedIds()
+            val sharedIds = deps.savedSharedPlans.savedIds()
+            coroutineScope.launch {
+                favoritesSyncLock.withLock {
+                    favoritesSyncApi.sync(planIds, postIds, sharedIds)
+                }
+            }
+        }
+    }
+    // 清数据 / 重装后本机应用收藏文件是空的：先从服务端把同一身份的名单拉回来，成功之前不许
+    // 把空名单 POST 上去（身份可能还是临时的，也会把线上收藏整份替换成空）。
+    LaunchedEffect(identityUserId, countTick) {
+        if (identityUserId <= 0L || appsFavoritesRestoredFor == identityUserId) return@LaunchedEffect
+        appsFavoritesReady = false
+        val localPackages = deps.savedApps.savedPackages()
+        val remote = favoriteAppsApi.load()
+        if (remote != null) {
+            if (localPackages.isEmpty() && remote.isNotEmpty()) {
+                // 拉取期间用户可能刚手动收藏了一个，把它和远端名单并起来，别互相覆盖。
+                val current = deps.savedApps.savedPackages()
+                val merged = (current + remote.map { it.first })
+                    .map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(200)
+                deps.savedApps.replaceSaved(merged)
+                val prefs = deps.favoriteMailPrefs
+                remote.forEach { (pkg, emailNotify) ->
+                    prefs.setEnabled("$MAIL_PREF_APP_PREFIX$pkg", emailNotify)
+                }
+            }
+            appsFavoritesRestoredFor = identityUserId
+            appsFavoritesReady = true
+            syncSavedApps()
+        } else if (localPackages.isNotEmpty()) {
+            appsFavoritesRestoredFor = identityUserId
+            appsFavoritesReady = true
+            syncSavedApps()
+        }
+    }
+    // 方案 / 帖子 / 分享集：同样先拉回再允许整份同步，空名单不会覆盖服务端。
+    LaunchedEffect(identityUserId, countTick) {
+        if (identityUserId <= 0L || itemsFavoritesRestoredFor == identityUserId) return@LaunchedEffect
+        itemsFavoritesReady = false
+        val localPlans = deps.savedPlans.savedIds()
+        val localPosts = deps.postReads.savedIds()
+        val localShared = deps.savedSharedPlans.savedIds()
+        val remote = favoritesSyncApi.load()
+        if (remote != null) {
+            val remotePlans = remote.plans.mapNotNull { it.toLongOrNull() }
+            val remotePosts = remote.posts.mapNotNull { it.toLongOrNull() }
+            val remoteShared = remote.sharedPlans.mapNotNull { it.toLongOrNull() }
+            if (localPlans.isEmpty() && remotePlans.isNotEmpty()) {
+                val merged = (deps.savedPlans.savedIds() + remotePlans).filter { it > 0L }.distinct().take(200)
+                deps.savedPlans.replaceSaved(merged)
+            }
+            if (localPosts.isEmpty() && remotePosts.isNotEmpty()) {
+                val merged = (deps.postReads.savedIds() + remotePosts).filter { it > 0L }.distinct().take(300)
+                deps.postReads.replaceSaved(merged)
+            }
+            if (localShared.isEmpty() && remoteShared.isNotEmpty()) {
+                val merged = (deps.savedSharedPlans.savedIds() + remoteShared).filter { it > 0L }.distinct().take(200)
+                deps.savedSharedPlans.replaceSaved(merged)
+            }
+            itemsFavoritesRestoredFor = identityUserId
+            itemsFavoritesReady = true
+            pushLocalFavorites()
+        } else if (localPlans.isNotEmpty() || localPosts.isNotEmpty() || localShared.isNotEmpty()) {
+            itemsFavoritesRestoredFor = identityUserId
+            itemsFavoritesReady = true
+            pushLocalFavorites()
+        }
+    }
     val syncSavedAirports: () -> Unit = {
         if (airportFavoritesReady) {
             val ids = deps.savedAirports.savedIds()
@@ -1783,6 +1867,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
         )
         syncSavedApps()
         syncSavedAirports()
+        pushLocalFavorites()
     }
 
     // A share code pasted into the clipboard before the app was opened: read it once, then open
@@ -3641,6 +3726,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onSavedAppsChanged = syncSavedApps,
                     onOpenAirport = { id -> navController.navigate(Screen.AirportDetail.routeFor(id)) },
                     onSavedAirportsChanged = syncSavedAirports,
+                    onLocalFavoritesChanged = pushLocalFavorites,
                     loadSharedPlans = { ids ->
                         val identity = DeviceIdentity.current(deps.settings)
                         sharedPlanStore.list(identity.owner.ifEmpty { identity.token })?.filter { it.id in ids }

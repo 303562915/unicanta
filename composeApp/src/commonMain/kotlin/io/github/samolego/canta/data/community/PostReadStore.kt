@@ -126,6 +126,13 @@ class PostReadStore(private val storage: AppBlobStorage) {
     /** 收藏里的 id，最近的在前。 */
     fun savedIds(): List<Long> = blob().saved
 
+    /** 重装 / 清数据后，用服务端的帖子收藏名单恢复这一份（已读痕迹不动）。 */
+    fun replaceSaved(ids: List<Long>) {
+        val clean = ids.filter { it > 0L }.distinct().take(SavedLimit)
+        val current = blob()
+        if (clean != current.saved) write(current.copy(saved = clean))
+    }
+
     /**
      * 收藏 / 取消收藏，回答改完之后"现在收着没有"。
      *
