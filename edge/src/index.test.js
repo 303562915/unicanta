@@ -158,12 +158,12 @@ class FakeReadD1 {
       async all() {
         db.calls.push({ sql, args });
         if (!sql.includes("FROM comments_visible")) return { results: [] };
-        // 线程读的 SELECT 里多了当前查看者（liked）的绑定；没有这一列的老查询按无 viewer 处理。
+        // 线程读的 SELECT 里多了当前查看者（replies / liked）与机场可见性绑定；没有这些列的老查询按无 viewer 处理。
         const enriched = sql.includes("AS replies") && sql.includes("AS liked");
-        const offset = enriched ? 1 : 0;
+        const offset = enriched ? 2 : 0;
         const kind = args[offset];
         const target = args[offset + 1];
-        const hasCursor = args.length - offset === 6;
+        const hasCursor = enriched ? args.length - offset === 7 : args.length - offset === 6;
         const page = hasCursor
           ? db.rows.filter((row) => row.kind === kind && row.target === target && row.deleted_at === null &&
               (row.created_at_order < args[offset + 2] ||
