@@ -9,7 +9,7 @@
 
 1. 当前后台基线是 **7 个静态菜单、7 个路由、21 个旧 POST action、一个共享管理员 token、部分审计写入**；不是已有多模块后台。证据：`edge-pages/admin-app/src/routers/modules/staticRouter.ts:16-31`、`edge/src/admin-console.js:50-72`、`edge/src/admin-console.js:1282-1349`。
 2. 当前已有真实页面与操作的域：运营概览、用户查询/详情、封禁/解封、内容隐藏/恢复、机场目录新增/编辑/复制/排序/审核/赞踩维护、机场评价“仅作者可见”、赞助申报通过/驳回。W1 之后这些能力保留，不重做。
-3. 当前工作区已经出现 **W0 基础件（未提交）**：
+3. 创建 W0 盘点时工作区已经出现 **W0 基础件（当时未提交）**：
    - `edge/src/admin-core.js`：角色枚举、分页/长度限制、角色判定、审计事件工具、计划动作白名单；
    - `edge/migrations/0110_admin_management.sql`：审计事件、角色、用户备注、聊天成员移除快照、推荐/修正审核、赞助历史、诊断备注、配置版本、分享方案审核、积分作废码等辅助表；
    - `edge/src/admin-console.js` 已接入 `admin-core.js`，并已 `import "./admin-modules/index.js"`；
@@ -592,4 +592,37 @@
 - [x] 已标注不适用域（IP 黑名单、独立反馈表、Tubu 业务）与未确认项。
 - [x] 已列出真实缺口与“当前数据 → 目标契约 → 兼容/迁移 → 回滚 → 验收”建议。
 
-W0 文档状态：**已完成，待 lead 验收**。当前工作区阻断项 R1（`admin-modules/index.js` 缺失）需在后续合并前处理。
+W0 文档状态：**已完成并由 lead 验收**。以下为 2026-12-26 后续实现、线上部署与风险状态的权威更新；与上文“当前工作区/未提交/缺失 index”等初始快照描述冲突时，以本节为准。
+
+## 10. 后续实现与验收更新（2026-12-26）
+
+### 10.1 实现与运行证据
+
+- `edge/src/admin-modules/index.js` 已建立并聚合 16 个域模块；管理入口 `admin-console.js` 注册 93 个模块动作，同时保留旧 action 兼容。服务端角色判定覆盖 read/write 分域。
+- 后台菜单/页面已落地，路由包括 `/dashboard`、`/users`、`/bans`、`/content`、`/shared-plans`、`/chat`、`/airports`、`/airport-reviews`、`/recommendations`、`/fixes`、`/sponsors`、`/points`、`/hyperos`、`/diagnostics`、`/audit`、`/system`、`/access`、`/tools`；`/overview` 转向 `/dashboard`，不作为重复菜单项。
+- 迁移 `0110_admin_management.sql` 与 `0111_recommended_catalog_versions.sql` 已部署到线上 D1；后者在 run `51819962114` 确认 `applied and recorded`。
+- 最终验证：Edge D1 Test `51819962062` success；Pages 部署 `51819962154` success；Development APK `51819962039` success；Push Build `51819962193` success；Edge live smoke `51820010953` success。页面入口 `https://unicanta-edge.pages.dev/admin.html` 返回 200；新管理动作未经凭据返回 401（鉴权正常）。
+- 最终相关提交：`5d4471680`、`71f858d20`、`c3f3205c0`、`86bb28fe6`、`f10895b08`、`946e3c2a8`、`3eea9fa23`。
+
+### 10.2 W6 机场链接权威规则
+
+- **权威源**：`airport_entries.url` 的 D1 管理值；`site/airports/catalog.json.signupUrl` 作为缺少 D1 邀请链接时的兼容 fallback，不再无条件覆盖 D1。
+- **冲突优先级**：D1 `url` 含邀请特征（`code=` / `aff=` / `invite=` / `invite_code=` / `/i/` / `/r/`）→ D1 优先；否则使用同名 catalog `signupUrl`；仍无 catalog 值才使用 D1 `url`。
+- **写入/客户端**：后台编辑继续写 D1；机场后台列表、注册链接筛选、客户端 `AirportDetailScreen` 使用同一优先级。客户端在线读到 D1 邀请链接后即优先显示，catalog 只保留旧数据/离线兼容；没有后台写 Git 仓库 JSON 的能力。
+- **回滚/校验**：D1 行保留旧值与 `admin_audit_events` 前后摘要，可通过再次编辑恢复；Kotlin 单测 `AirportSignupPreferenceTest` 覆盖 D1 邀请链接优先、catalog fallback、空值，W6 变更随 CI 编译/测试验证。
+- **软删除**：迁移 `0112_airport_admin_archive.sql` 新增 `airport_admin_archive` overlay，`airport_entries_visible` 排除归档条目；后台 `/airports` 提供归档列表、带理由归档与恢复。机场原行、评价、投票、收藏均保留，不做物理删除；恢复只将 overlay 状态置回公开。
+
+### 10.3 W15 配置消费规则
+
+- 真正被客户端在线优先消费的服务端配置源 `recommended_apps_catalog` 现支持保存/删除、追加版本快照、历史分页与回滚；`0111_recommended_catalog_versions.sql` 已部署，版本回滚会生成新版本而不覆盖旧历史。
+- 站点 `latest.json` / `development.json` 只读展示，仍由发布工作流生成；后台不触发发布、不写 secrets。
+- `admin_system_configs` 是通用新配置契约，尚无客户端消费方。System 页面明确标为“草稿/客户端未消费”，不暴露发布/撤回开关；需后续明确 key/schema/消费方后再挂实际发布能力。
+
+### 10.4 W1–W19 最终状态口径
+
+- W1–W5、W7–W14、W16–W18：代码、自动化测试与部署已通过，状态为**待人工逐页/窄屏验收**。
+- W6：邀请链接权威冲突已按 10.2 收敛；0112 overlay 归档/恢复已实现并保留所有关联数据；自动化通过，待人工验收。
+- W15：真实消费源 `recommended_apps_catalog` 已有版本历史/回滚（0111）；通用配置草稿未被客户端消费，UI 不提供发布/撤回开关，需后续定义消费契约。
+- W19：路由/页面已部署；人工桌面与窄屏走查仍待完成。
+
+

@@ -1,4 +1,5 @@
 import {
+  auditEvent,
   canonicalUtc,
   cleanSearch,
   escapeLike,
@@ -6,6 +7,7 @@ import {
   paged,
   parseId,
   readPaging,
+  requireRole,
 } from "../admin-core.js";
 
 function unavailable() {
@@ -345,8 +347,76 @@ async function airportCommentDetail(env, payload, ctx) {
   });
 }
 
+async function airportsArchived(env, payload = {}) {
+  const paging = readPaging(payload);
+  const q = cleanSearch(payload.q);
+  const like = `%${escapeLike(q)}%`;
+  try {
+    const base = `FROM airport_admin_archive x
+      JOIN (
+        SELECT id, name, kind, url, summary, author, author_id, created_at FROM airport_entries
+        UNION ALL
+        SELECT s.id, s.name, s.kind, s.url, s.summary, s.author, s.author_id, s.created_at
+          FROM airport_entries_snapshot s WHERE NOT EXISTS (SELECT 1 FROM airport_entries e WHERE e.id = s.id)
+      ) a ON a.id = x.entry_id
+      WHERE x.archived = 1 AND (? = '' OR a.id = ? OR (a.name || ' ' || a.author || ' ' || x.reason) LIKE ? ESCAPE '\\')`;
+    const args = [q, q, like];
+    const total = await env.DB.prepare(`SELECT count(*) AS n ${base}`).bind(...args).first();
+    const result = await env.DB.prepare(
+      `SELECT a.id, a.name, a.kind, a.url, a.summary, a.author, a.author_id,
+              a.created_at, x.reason, x.actor, x.updated_at AS archived_at
+         ${base} ORDER BY x.updated_at DESC, a.id DESC LIMIT ? OFFSET ?`,
+    ).bind(...args, paging.limit, paging.offset).all();
+    return json(paged(result.results ?? [], Number(total?.n ?? 0), paging));
+  } catch {
+    return unavailable();
+  }
+}
+
+async function setAirportArchived(env, payload, ctx, archived) {
+  const denied = requireRole(ctx, ["airport"]);
+  if (denied) return denied;
+  const id = parseId(payload.id);
+  const reason = typeof payload.reason === "string" ? payload.reason.trim() : "";
+  if (!id || reason.length > 300 || (archived && !reason)) return json({ error: "invalid_input" }, 400);
+  try {
+    const existing = await env.DB.prepare(
+      `SELECT id, name, url FROM (
+         SELECT id, name, url FROM airport_entries
+         UNION ALL SELECT id, name, url FROM airport_entries_snapshot
+       ) WHERE id = ? LIMIT 1`,
+    ).bind(id).first();
+    if (!existing) return json({ error: "not_found" }, 404);
+    const before = await env.DB.prepare(
+      "SELECT archived, reason FROM airport_admin_archive WHERE entry_id = ?",
+    ).bind(id).first();
+    const now = canonicalUtc();
+    const result = await env.DB.prepare(
+      `INSERT INTO airport_admin_archive (entry_id, archived, reason, actor, updated_at)
+       VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(entry_id) DO UPDATE SET archived = excluded.archived, reason = excluded.reason,
+         actor = excluded.actor, updated_at = excluded.updated_at`,
+    ).bind(id, archived ? 1 : 0, archived ? reason : "", String(ctx?.actor ?? "admin").slice(0, 80), now).run();
+    if (Number(result?.meta?.changes ?? 0) !== 1) return json({ error: "conflict" }, 409);
+    await auditEvent(env, ctx, {
+      action: archived ? "airport-archive" : "airport-restore",
+      domain: "airports",
+      targetId: id,
+      reason,
+      before: before ?? { archived: 0, reason: "" },
+      after: { archived: archived ? 1 : 0, reason: archived ? reason : "", name: String(existing.name ?? "").slice(0, 60) },
+    });
+    return json({ ok: true, id, archived });
+  } catch {
+    return json({ error: "write_failed" }, 500);
+  }
+}
+
 export const actions = {
   "airports-v2": airportsV2,
+  "airports-archived": airportsArchived,
+  "airport-soft-delete": (env, payload, ctx) => setAirportArchived(env, payload, ctx, true),
+  "airport-restore": (env, payload, ctx) => setAirportArchived(env, payload, ctx, false),
   "airport-detail": airportDetail,
   "airport-comments-v2": airportCommentsV2,
   "airport-comment-detail": airportCommentDetail,

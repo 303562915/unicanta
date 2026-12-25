@@ -115,7 +115,7 @@ export function toCsv(rows, columns) {
 const READ_ACTIONS = new Set([
   "check", "admin-me", "stats", "dashboard", "users", "user-detail", "bans",
   "users-v2", "user-detail-v2", "bans-v2",
-  "airports-v2", "airport-detail", "airport-comments-v2", "airport-comment-detail",
+  "airports-v2", "airports-archived", "airport-detail", "airport-comments-v2", "airport-comment-detail",
   "airport-review-airports-v2", "airport-comment-history",
   "content", "content-list", "content-detail", "content-context",
   "shared-plans", "shared-plan-detail", "shared-plan-comments",

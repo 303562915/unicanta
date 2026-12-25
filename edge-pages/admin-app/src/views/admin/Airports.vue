@@ -23,6 +23,7 @@
         <el-button type="primary" :icon="Plus" @click="openCreate">添加机场</el-button>
       </div>
 
+      <el-alert v-if="archiveError" :title="archiveError" type="error" show-icon />
       <el-table v-loading="loading" :data="rows" stripe>
         <el-table-column label="排序" width="70">
           <template #default="scope">{{ scope.$index + 1 }}</template>
@@ -74,9 +75,26 @@
             <el-button v-if="!search" link :disabled="scope.$index === rows.length - 1" @click="move(scope.row, 1)">下移</el-button>
             <el-button link type="primary" @click="openEdit(scope.row)">编辑</el-button>
             <el-button link type="primary" @click="copyRow(scope.row)">复制</el-button>
+            <el-button link type="warning" @click="archiveAirport(scope.row)">归档</el-button>
           </template>
         </el-table-column>
       </el-table>
+      <el-divider />
+      <div class="admin-card__title">
+        <strong>已归档机场（软删除，可恢复；保留评价/投票/收藏关联）</strong>
+        <el-button link type="primary" :loading="archiveLoading" @click="loadArchived">刷新归档</el-button>
+      </div>
+      <el-table v-loading="archiveLoading" :data="archivedRows" stripe>
+        <el-table-column prop="id" label="ID" width="170" />
+        <el-table-column prop="name" label="机场名称" min-width="150" />
+        <el-table-column prop="reason" label="归档理由" min-width="200" />
+        <el-table-column prop="archived_at" label="归档时间" min-width="180" />
+        <el-table-column label="操作" width="110">
+          <template #default="scope"><el-button link type="success" :loading="restoreLoadingId === String(scope.row.id)" @click="restoreAirport(scope.row)">恢复</el-button></template>
+        </el-table-column>
+        <template #empty><el-empty description="没有归档机场" /></template>
+      </el-table>
+      <el-pagination v-if="archivedTotal > 0" class="archive-pager" layout="total, prev, pager, next" :total="archivedTotal" :page-size="archiveLimit" :current-page="Math.floor(archiveOffset / archiveLimit) + 1" @current-change="changeArchivePage" />
     </el-card>
 
     <el-dialog v-model="dialogVisible" :title="editingId ? '编辑机场' : '添加机场'" width="680px" :close-on-click-modal="false">
@@ -130,7 +148,7 @@
 import { onMounted, onUnmounted, reactive, ref } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { Plus, Refresh, Search } from "@element-plus/icons-vue";
-import { adminApi, type AirportItem } from "../../api/admin";
+import { adminApi, adminPost, type AirportItem, type PageResult } from "../../api/admin";
 
 const loading = ref(false);
 const saving = ref(false);
@@ -138,6 +156,13 @@ const search = ref("");
 const rows = ref<AirportItem[]>([]);
 const dialogVisible = ref(false);
 const editingId = ref("");
+const archivedRows = ref<AirportItem[]>([]);
+const archiveTotal = ref(0);
+const archiveOffset = ref(0);
+const archiveLimit = 20;
+const archiveLoading = ref(false);
+const archiveError = ref("");
+const restoreLoadingId = ref("");
 const catalogSignups = ref<Record<string, string>>({});
 const CATALOG_URLS = [
   "https://raw.githubusercontent.com/303562915/unicanta/master/site/airports/catalog.json",
@@ -228,6 +253,45 @@ async function load() {
     catalogSignups.value = catalog;
     rows.value = list;
   });
+  await loadArchived();
+}
+
+async function loadArchived() {
+  archiveLoading.value = true; archiveError.value = "";
+  try {
+    const page = await adminPost<PageResult<AirportItem & { reason?: string; archived_at?: string }>>("airports-archived", {
+      q: search.value, limit: archiveLimit, offset: archiveOffset.value,
+    });
+    archivedRows.value = page.items || [];
+    archiveTotal.value = page.total ?? 0;
+  } catch (error) {
+    archiveError.value = error instanceof Error ? error.message : "归档列表读取失败";
+    archivedRows.value = []; archiveTotal.value = 0;
+  } finally { archiveLoading.value = false; }
+}
+
+function changeArchivePage(page: number) { archiveOffset.value = (page - 1) * archiveLimit; void loadArchived(); }
+
+async function archiveAirport(row: AirportItem) {
+  const reason = await ElMessageBox.prompt(`归档「${row.name}」？数据会保留，评价/投票/收藏关联不删除。`, "归档机场", {
+    type: "warning", inputPlaceholder: "归档理由（必填）", inputValidator: (value) => Boolean(value.trim()) || "需要填写归档理由",
+  }).catch(() => null);
+  if (!reason) return;
+  await run(async () => {
+    await adminPost<{ ok: boolean }>("airport-soft-delete", { id: row.id, reason: reason.value.trim() });
+    ElMessage.success("机场已归档"); await load();
+  });
+}
+
+async function restoreAirport(row: AirportItem) {
+  restoreLoadingId.value = String(row.id);
+  try {
+    await ElMessageBox.confirm(`恢复「${row.name}」并重新显示给用户？`, "恢复机场", { type: "warning" });
+    await adminPost<{ ok: boolean }>("airport-restore", { id: row.id, reason: "恢复机场" });
+    ElMessage.success("机场已恢复"); await load();
+  } catch (error) {
+    if (error instanceof Error && error.message) ElMessage.error(error.message);
+  } finally { restoreLoadingId.value = ""; }
 }
 
 function openCreate() {
@@ -407,6 +471,8 @@ onUnmounted(() => window.removeEventListener("koi-admin-refresh", refreshHandler
 :deep(.el-table .cell) {
   line-height: 1.55;
 }
+
+.archive-pager { justify-content: flex-end; margin-top: 12px; }
 
 @media (max-width: 600px) {
   .admin-page__head {

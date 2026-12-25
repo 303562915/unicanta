@@ -289,6 +289,28 @@ describe("admin management — 推荐、修正与赞助", () => {
   });
 });
 
+describe("admin management — 机场归档与恢复", () => {
+  it("软归档从用户端可见视图移除但保留原行，恢复后重新显示", async () => {
+    const env = makeEnv();
+    env.DB.run(
+      `INSERT INTO airport_entries (id, name, kind, url, subscribe_url, summary, author, author_id, approved, detail_json, created_at, updated_at)
+       VALUES ('9901', 'Archive Test', 'airport', 'https://example.com', '', '', 'admin', 'admin', 1, '{}', ?, ?)`,
+      S, S,
+    );
+    const before = await authed(env, "airports-v2", { q: "9901" });
+    expect(before.status).toBe(200);
+    expect(before.json.items.some((row) => row.id === "9901")).toBe(true);
+    expect((await authed(env, "airport-soft-delete", { id: "9901", reason: "test archive" })).status).toBe(200);
+    expect(env.DB.get("SELECT id FROM airport_entries WHERE id = '9901'")).toBeTruthy();
+    expect((await authed(env, "airports-v2", { q: "9901" })).json.items.some((row) => row.id === "9901")).toBe(false);
+    const archived = await authed(env, "airports-archived", { q: "9901" });
+    expect(archived.status).toBe(200);
+    expect(archived.json.items[0].reason).toBe("test archive");
+    expect((await authed(env, "airport-restore", { id: "9901", reason: "restore" })).status).toBe(200);
+    expect((await authed(env, "airports-v2", { q: "9901" })).json.items.some((row) => row.id === "9901")).toBe(true);
+  });
+});
+
 describe("admin management — 积分、HyperOS、诊断与工具", () => {
   it("积分调整幂等、码导入/作废与脱敏；HyperOS 隐藏读路径；诊断备注与导出", async () => {
     const env = makeEnv();

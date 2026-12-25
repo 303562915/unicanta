@@ -30,7 +30,7 @@ export type User = { id: string; name: string; model?: string; codename?: string
 export type ContentItem = { id: string; title?: string; body?: string; author?: string; author_id?: string; source?: string; hidden?: boolean; created_at?: string; post_id?: string; plan_id?: string; domain?: string; extra?: Record<string, unknown> };
 export type AirportComment = { id: string; source: string; airport_id: string; airport_name?: string; airport_kind?: string; author?: string; author_id?: string; body?: string; created_at?: string; author_only?: boolean; hidden?: boolean };
 export type AirportReviewAirport = { id: string; name: string; kind: string; comment_count: number };
-export type AirportItem = { id: string; name: string; kind: string; url: string; subscribe_url?: string; summary?: string; author?: string; author_id?: string; approved?: boolean; detail_json?: string; has_subscription?: boolean; source?: string; created_at?: string; updated_at?: string; position?: number | null; agrees?: number; disagrees?: number };
+export type AirportItem = { id: string; name: string; kind: string; url: string; subscribe_url?: string; summary?: string; author?: string; author_id?: string; approved?: boolean; detail_json?: string; has_subscription?: boolean; source?: string; created_at?: string; updated_at?: string; position?: number | null; agrees?: number; disagrees?: number; reason?: string; actor?: string; archived_at?: string };
 export type SponsorClaim = { id: string; owner?: string; claimed_amount?: number; confirmed_amount?: number; name?: string; anonymous?: boolean; status: string; created_at?: string; payment_time?: string; reviewed_at?: string };
 export type PageRequest = { q?: string; limit?: number; offset?: number; from?: string; to?: string; status?: string };
 export type PageResult<T> = { items: T[]; total: number; limit: number; offset: number; has_more: boolean };
@@ -56,6 +56,9 @@ export type AdminActionPayloads = {
   "ban-v2": { user_id: string | number; kinds?: string[]; reason: string };
   "unban-v2": { id: string | number; kind?: string; include_fingerprints?: boolean };
   "airports-v2": PageRequest & { kind?: string; approved?: string; has_subscription?: string; has_invite?: string; source?: string; sort?: string };
+  "airports-archived": PageRequest;
+  "airport-soft-delete": { id: string | number; reason: string };
+  "airport-restore": { id: string | number; reason?: string };
   "airport-detail": { id: string | number };
   "airport-comments-v2": PageRequest & { airport_id?: string; kind?: string; author?: string; author_id?: string; visibility?: string; source?: string; sort?: string };
   "airport-comment-detail": { id: string | number };
