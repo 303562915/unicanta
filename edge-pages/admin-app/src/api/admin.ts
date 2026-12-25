@@ -18,6 +18,7 @@ const post = <T>(action: string, payload: Record<string, unknown> = {}) => clien
 export type Stats = { generated_at: string; cap: number; tables: Record<string, number | null>; uncovered?: string[] };
 export type User = { id: string; name: string; model?: string; codename?: string; ip_region?: string; created_at?: string; last_seen_at?: string; banned?: boolean };
 export type ContentItem = { id: string; title?: string; body?: string; author?: string; source?: string; hidden?: boolean; created_at?: string; post_id?: string; plan_id?: string };
+export type AirportComment = { id: string; source: string; airport_id: string; author?: string; author_id?: string; body?: string; created_at?: string; author_only?: boolean; hidden?: boolean };
 export type SponsorClaim = { id: string; owner?: string; claimed_amount?: number; confirmed_amount?: number; name?: string; anonymous?: boolean; status: string; created_at?: string; payment_time?: string };
 export const adminApi = {
   check: (token: string) => axios.post<boolean>("/api/v1/admin/check", { token }, { headers: { "Content-Type": "application/json" } }).then((r) => { if (r.data !== true) throw new Error("token 无效"); return true; }),
@@ -29,6 +30,8 @@ export const adminApi = {
   unban: (id: string) => post("unban", { p_ban_id: id }),
   content: (domain: string, q = "") => post<ContentItem[]>("content", { domain, q, limit: 50, offset: 0 }),
   moderate: (domain: string, id: string, hidden: boolean) => post("content-moderate", { domain, id, hidden }),
+  airportComments: (q = "") => post<AirportComment[]>("airport-comments", { q, limit: 100, offset: 0 }),
+  setAirportCommentVisibility: (id: string, authorOnly: boolean) => post("airport-comment-visibility", { id, author_only: authorOnly }),
   sponsors: (status: string) => post<SponsorClaim[]>("sponsor-claims", { status }),
   reviewSponsor: (payload: Record<string, unknown>) => post("sponsor-claim-review", payload)
 };

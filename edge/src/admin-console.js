@@ -53,6 +53,8 @@ const ACTIONS = new Set([
   "stats",
   "content",
   "content-moderate",
+  "airport-comments",
+  "airport-comment-visibility",
   "sponsor-claims",
   "sponsor-claim-review",
 ]);
@@ -322,6 +324,37 @@ const CONTENT_SQL = {
      LIMIT ? OFFSET ?
   `,
 };
+
+const AIRPORT_COMMENTS_SQL = `
+  SELECT id, source, airport_id, author, author_id, body, created_at, author_only, hidden
+    FROM (
+      SELECT 'edge:' || c.id AS id, 'edge' AS source, c.target AS airport_id,
+             c.author AS author, c.author_id AS author_id, c.body AS body, c.created_at AS created_at,
+             CASE WHEN EXISTS (
+               SELECT 1 FROM airport_comment_hidden_overlay o
+                WHERE o.source_system = 'edge' AND o.source_id = c.id
+             ) THEN 1 ELSE 0 END AS author_only,
+             CASE WHEN c.deleted_at IS NULL THEN 0 ELSE 1 END AS hidden
+        FROM comments c
+       WHERE c.kind = 'airport'
+      UNION ALL
+      SELECT 'supabase:' || s.source_id AS id, 'supabase' AS source, s.target AS airport_id,
+             s.author AS author, s.author_id AS author_id, s.body AS body, s.created_at AS created_at,
+             CASE WHEN EXISTS (
+               SELECT 1 FROM airport_comment_hidden_overlay o
+                WHERE o.source_system = 'supabase' AND o.source_id = s.source_id
+             ) THEN 1 ELSE 0 END AS author_only,
+             CASE WHEN s.deleted_at IS NOT NULL OR EXISTS (
+               SELECT 1 FROM comment_hidden_overlay o
+                WHERE o.source_system = 'supabase' AND o.source_id = s.source_id
+             ) THEN 1 ELSE 0 END AS hidden
+        FROM community_comments_shadow s
+       WHERE s.source_system = 'supabase' AND s.kind = 'airport'
+    )
+   WHERE ? = '' OR airport_id = ? OR (coalesce(body, '') || ' ' || coalesce(author, '')) LIKE ? ESCAPE '\\'
+   ORDER BY created_at DESC, id DESC
+   LIMIT ? OFFSET ?
+`;
 
 const STATS_TABLES = [
   ["users", "identity_principal"],
@@ -738,6 +771,53 @@ async function moderateContent(env, payload) {
   return json({ ok: true, domain, id, hidden });
 }
 
+async function listAirportComments(env, payload) {
+  const q = cleanSearch(payload.q ?? payload.p_search);
+  const like = `%${escapeLike(q)}%`;
+  const limit = clampInt(payload.limit ?? payload.p_limit, 50, 1, CONTENT_LIMIT_MAX);
+  const offset = clampInt(payload.offset ?? payload.p_offset, 0, 0, 10000);
+  const result = await env.DB.prepare(AIRPORT_COMMENTS_SQL).bind(q, q, like, limit, offset).all();
+  return json((result.results ?? []).map((row) => ({
+    ...row,
+    author_only: Boolean(row.author_only),
+    hidden: Boolean(row.hidden),
+  })));
+}
+
+async function moderateAirportComment(env, payload) {
+  const raw = String(payload.id ?? payload.p_comment_id ?? "").trim();
+  const match = /^(edge|supabase):([1-9][0-9]{0,19})$/.exec(raw);
+  if (!match) return json({ error: "invalid_id" }, 400);
+  const source = match[1];
+  const id = match[2];
+  const authorOnly = parseHidden(payload.author_only ?? payload.p_author_only ?? payload.hidden);
+  if (authorOnly === null) return json({ error: "invalid_visibility" }, 400);
+
+  const row = source === "edge"
+    ? await env.DB.prepare("SELECT id, kind, author_id FROM comments WHERE id = ?").bind(id).first()
+    : await env.DB.prepare(
+      "SELECT source_id AS id, kind, author_id FROM community_comments_shadow WHERE source_system = 'supabase' AND source_id = ?",
+    ).bind(id).first();
+  if (!row || String(row.kind) !== "airport") return json({ error: "not_found" }, 404);
+
+  const now = canonicalUtc();
+  if (authorOnly) {
+    const owner = String(row.author_id ?? "").trim();
+    if (owner === "") return json({ error: "author_unavailable" }, 400);
+    await env.DB.prepare(
+      `INSERT INTO airport_comment_hidden_overlay (source_system, source_id, owner_id, created_at)
+       VALUES (?, ?, ?, ?)
+       ON CONFLICT(source_system, source_id) DO UPDATE SET owner_id = excluded.owner_id, created_at = excluded.created_at`,
+    ).bind(source, id, owner, now).run();
+  } else {
+    await env.DB.prepare(
+      "DELETE FROM airport_comment_hidden_overlay WHERE source_system = ? AND source_id = ?",
+    ).bind(source, id).run();
+  }
+  await audit(env, authorOnly ? "hide-author-only" : "restore", "airport-comments", raw, "", now);
+  return json({ ok: true, id: raw, author_only: authorOnly });
+}
+
 function canonicalPaymentTime(value) {
   if (typeof value !== "string" && typeof value !== "number") return null;
   const ms = typeof value === "number" ? value : Date.parse(value);
@@ -836,6 +916,10 @@ async function dispatch(env, action, payload) {
       return listContent(env, payload);
     case "content-moderate":
       return moderateContent(env, payload);
+    case "airport-comments":
+      return listAirportComments(env, payload);
+    case "airport-comment-visibility":
+      return moderateAirportComment(env, payload);
     case "sponsor-claims":
       return listSponsorClaims(env, payload);
     case "sponsor-claim-review":

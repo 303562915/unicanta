@@ -23,7 +23,7 @@ const STAMP24 = "2026-12-16T00:00:00.000Z";
 function applyMigrations(db) {
   // 只应用 0069（本套件依赖的最后一版）；后续迁移由其他会话并行添加，形状可能变化。
   const files = readdirSync(MIGRATIONS_DIR)
-    .filter((name) => name.endsWith(".sql") && name <= "0069_admin_console.sql")
+    .filter((name) => name.endsWith(".sql") && (name <= "0069_admin_console.sql" || name === "0100_airport_comment_visibility.sql"))
     .sort();
   for (const name of files) {
     for (const statement of splitStatements(readFileSync(resolve(MIGRATIONS_DIR, name), "utf8"))) {
@@ -371,6 +371,28 @@ describe("admin console — 内容审核与统计", () => {
     await authed(env, "content-moderate", { domain: "shared_plan_comments", id: "501", hidden: false });
     expect(env.DB.get("SELECT hidden FROM shared_plan_comments WHERE id = '501'").hidden).toBe(0);
     expect((await authed(env, "content-moderate", { domain: "shared_plan_comments", id: "999", hidden: true })).status).toBe(404);
+  });
+
+  it("机场评价可设为仅作者可见并恢复，列表返回可见性", async () => {
+    const env = makeEnv();
+    env.DB.run(
+      `INSERT INTO comments (id, kind, target, author, author_id, device_model, system_name, body, created_at, deleted_at, origin)
+       VALUES ('901', 'airport', '32', 'Alice', '10001', '', '', '太垃圾了', ?, NULL, 'local')`,
+      STAMP27,
+    );
+    const listed = await authed(env, "airport-comments", { q: "太垃圾了", limit: 50 });
+    expect(listed.status).toBe(200);
+    expect(listed.json[0]).toMatchObject({ id: "edge:901", airport_id: "32", author: "Alice", author_only: false });
+
+    const hidden = await authed(env, "airport-comment-visibility", { id: "edge:901", author_only: true });
+    expect(hidden.json).toMatchObject({ ok: true, author_only: true });
+    expect(env.DB.get("SELECT owner_id FROM airport_comment_hidden_overlay WHERE source_system = 'edge' AND source_id = '901'").owner_id).toBe("10001");
+    const after = await authed(env, "airport-comments", { q: "太垃圾了", limit: 50 });
+    expect(after.json[0].author_only).toBe(true);
+
+    await authed(env, "airport-comment-visibility", { id: "edge:901", author_only: false });
+    expect(env.DB.get("SELECT count(*) AS n FROM airport_comment_hidden_overlay").n).toBe(0);
+    expect((await authed(env, "airport-comment-visibility", { id: "bad", author_only: true })).status).toBe(400);
   });
 
   it("stats 返回有上限的表计数并标明未覆盖项", async () => {

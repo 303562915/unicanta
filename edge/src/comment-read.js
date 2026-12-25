@@ -129,14 +129,30 @@ const THREAD_EXTRA_COLUMNS = `
            WHERE r.kind = comments_visible.kind
              AND r.target = comments_visible.target
              AND r.parent_source_id = comments_visible.source_id
-             AND r.deleted_at IS NULL) AS replies,
+             AND r.deleted_at IS NULL
+             AND NOT EXISTS (
+               SELECT 1 FROM airport_comment_hidden_overlay ah
+                WHERE r.kind = 'airport'
+                  AND ah.source_system = r.source_system
+                  AND ah.source_id = r.source_id
+                  AND ah.owner_id IS NOT ?
+             )) AS replies,
          (SELECT count(*) FROM comment_likes l
            WHERE l.comment_id = comments_visible.source_id AND l.voter = ?) AS liked`;
+const AIRPORT_VISIBILITY = `
+  AND NOT EXISTS (
+    SELECT 1 FROM airport_comment_hidden_overlay ah
+     WHERE comments_visible.kind = 'airport'
+       AND ah.source_system = comments_visible.source_system
+       AND ah.source_id = comments_visible.source_id
+       AND ah.owner_id IS NOT ?
+  )`;
 const FIRST_PAGE_SQL = `
   SELECT ${THREAD_BASE_COLUMNS},
          ${THREAD_EXTRA_COLUMNS}
   FROM comments_visible
   WHERE kind = ? AND target = ? AND deleted_at IS NULL
+  ${AIRPORT_VISIBILITY}
   ORDER BY created_at_order DESC, source_id_order DESC
   LIMIT ?
 `;
@@ -146,6 +162,7 @@ const NEXT_PAGE_SQL = `
   FROM comments_visible
   WHERE kind = ? AND target = ? AND deleted_at IS NULL
     AND (created_at_order < ? OR (created_at_order = ? AND source_id_order < ?))
+  ${AIRPORT_VISIBILITY}
   ORDER BY created_at_order DESC, source_id_order DESC
   LIMIT ?
 `;
@@ -155,6 +172,7 @@ const FIRST_PAGE_NEUTRAL_SQL = `
   SELECT ${THREAD_BASE_COLUMNS}
   FROM comments_visible
   WHERE kind = ? AND target = ? AND deleted_at IS NULL
+  ${AIRPORT_VISIBILITY}
   ORDER BY created_at_order DESC, source_id_order DESC
   LIMIT ?
 `;
@@ -163,6 +181,7 @@ const NEXT_PAGE_NEUTRAL_SQL = `
   FROM comments_visible
   WHERE kind = ? AND target = ? AND deleted_at IS NULL
     AND (created_at_order < ? OR (created_at_order = ? AND source_id_order < ?))
+  ${AIRPORT_VISIBILITY}
   ORDER BY created_at_order DESC, source_id_order DESC
   LIMIT ?
 `;
@@ -557,13 +576,15 @@ export async function readComments(request, env) {
     const cursorBinds = query.before
       ? [query.before.createdAtOrder, query.before.createdAtOrder, query.before.sourceIdOrder]
       : [];
-    // 匿名绑 NULL：`l.voter = NULL` 在 SQL 里永不为真，liked 恒 false。
+    // 匿名绑 NULL：`ah.owner_id IS NOT NULL` 命中隐藏覆盖，隐藏评论不会漏给匿名；
+    // 已登录查看者只保留本人作者 id 的那一条「仅作者可见」评论。
     const voterBind = viewer === "" ? null : viewer;
     let result = null;
     try {
+      // 占位符顺序：replies 子查询 → liked → kind/target →（游标）→ airport 可见性 → LIMIT。
       const statement = query.before
-        ? env.DB.prepare(NEXT_PAGE_SQL).bind(voterBind, query.kind, query.target, ...cursorBinds, fetchLimit)
-        : env.DB.prepare(FIRST_PAGE_SQL).bind(voterBind, query.kind, query.target, fetchLimit);
+        ? env.DB.prepare(NEXT_PAGE_SQL).bind(voterBind, voterBind, query.kind, query.target, ...cursorBinds, voterBind, fetchLimit)
+        : env.DB.prepare(FIRST_PAGE_SQL).bind(voterBind, voterBind, query.kind, query.target, voterBind, fetchLimit);
       result = await statement.all();
     } catch {
       result = null;
@@ -572,8 +593,8 @@ export async function readComments(request, env) {
       // replies / liked 查询失败（迁移没跟上等）→ 退回只带 likes 的老查询，两格给中性值。
       try {
         const statement = query.before
-          ? env.DB.prepare(NEXT_PAGE_NEUTRAL_SQL).bind(query.kind, query.target, ...cursorBinds, fetchLimit)
-          : env.DB.prepare(FIRST_PAGE_NEUTRAL_SQL).bind(query.kind, query.target, fetchLimit);
+          ? env.DB.prepare(NEXT_PAGE_NEUTRAL_SQL).bind(query.kind, query.target, ...cursorBinds, voterBind, fetchLimit)
+          : env.DB.prepare(FIRST_PAGE_NEUTRAL_SQL).bind(query.kind, query.target, voterBind, fetchLimit);
         result = await statement.all();
       } catch {
         result = null;

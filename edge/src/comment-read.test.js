@@ -79,12 +79,15 @@ class FakeViewD1 {
           const enriched = sql.includes("AS replies") && sql.includes("AS liked");
           if (enriched && db.failExtras) throw new Error("no such column: liked");
           let pos = 0;
+          const replyViewer = enriched ? args[pos++] : null;
           const voter = enriched ? args[pos++] : null;
           const kind = args[pos++];
           const target = args[pos++];
-          const hasCursor = args.length - pos === 4;
+          const remaining = args.length - pos;
+          const hasCursor = remaining === 5 || remaining === 3;
           const cursor = hasCursor ? { at: args[pos], atAgain: args[pos + 1], id: args[pos + 2] } : null;
           if (cursor) pos += 3;
+          const visibilityViewer = args[pos++];
           const limit = args[pos];
           // 视图已经滤掉墓碑；这里只做「kind/target + 游标 + 倒序」三段，与真实 SQL 等价。
           const page = db.rows.filter((entry) => entry.kind === kind && entry.target === target && entry.deleted_at === null &&
