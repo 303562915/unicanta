@@ -368,6 +368,9 @@ private const val SNAPSHOT_BED_TIMEOUT_MS = 6_000L
 /** 推荐页是用户点击进入详情的热路径：CF 快照等 8 秒就够，失败后尽快用静态快照。 */
 private const val RECOMMEND_SNAPSHOT_TOTAL_BUDGET_MS = 8_000L
 
+/** CF 读失败后短时间内不再重复等满 8 秒；用本机快照/RPC 顶一下，30 秒后再试 CF。 */
+private const val RECOMMEND_EDGE_RETRY_BACKOFF_MS = 30_000L
+
 /**
  * 公开快照一次要多少行：Pages 那条投影的上限就是 100（要多了直接 400），所以取上限，
  * 剩下靠 `before` 游标由 [PublicSnapshotAdapter.refresh] 翻完。
@@ -4872,6 +4875,9 @@ class PlanRepository(
      * [RECOMMENDATION_SNAPSHOT_READ_ENABLED] 关着时一次请求都不发，[suggestedApps] 的行为与没有
      * 这段代码完全一致。投影的字段与模型的差异见 [decodeRecommendationSnapshotPage]。
      */
+    /** 最近一次 CF 推荐快照读取失败的时间；用于短暂熔断，避免每次点详情都等满总预算。 */
+    private var edgeSuggestionFailedAt = 0L
+
     private val edgeSuggestionSnapshot: PublicSnapshotAdapter<SuggestedApp> by lazy {
         PublicSnapshotAdapter(
             client = client,
@@ -4968,19 +4974,26 @@ class PlanRepository(
         // 只有边缘确定不可用（Unavailable）才落回磁盘缓存 / Supabase。
         if (RECOMMENDATION_SNAPSHOT_READ_ENABLED) {
             val cacheViewer = viewer.ifBlank { null }
-            when (val edge = edgeSuggestionSnapshot.refreshResult(limit = SNAPSHOT_PAGE_LIMIT, viewerOverride = cacheViewer)) {
-                is SnapshotRefreshResult.Success -> {
-                    // 边缘整轮成功（包括空列表）就是答案，不再回落离线快照 / Supabase。
-                    markAnswered()
-                    return rememberSuggestedApps(overlayMyRecommendVotes(viewer, edge.rows))
-                }
-                SnapshotRefreshResult.Unavailable -> {
-                    // 服务器读不到：用本机磁盘上最后一次成功的缓存（ScreenCache），没有就回退 RPC。
-                    edgeSuggestionSnapshot.cached(viewerOverride = cacheViewer)?.let { cached ->
+            val now = currentTimeMillis()
+            val edgeRetryAllowed = edgeSuggestionFailedAt == 0L ||
+                now - edgeSuggestionFailedAt >= RECOMMEND_EDGE_RETRY_BACKOFF_MS
+            if (edgeRetryAllowed) {
+                when (val edge = edgeSuggestionSnapshot.refreshResult(limit = SNAPSHOT_PAGE_LIMIT, viewerOverride = cacheViewer)) {
+                    is SnapshotRefreshResult.Success -> {
+                        // 边缘整轮成功（包括空列表）就是答案，不再回落离线快照 / Supabase。
+                        edgeSuggestionFailedAt = 0L
                         markAnswered()
-                        return rememberSuggestedApps(overlayMyRecommendVotes(viewer, cached))
+                        return rememberSuggestedApps(overlayMyRecommendVotes(viewer, edge.rows))
+                    }
+                    SnapshotRefreshResult.Unavailable -> {
+                        edgeSuggestionFailedAt = currentTimeMillis()
                     }
                 }
+            }
+            // 服务器读不到（或刚失败还在退避）：用本机磁盘上最后一次成功的缓存，没有才回退 RPC。
+            edgeSuggestionSnapshot.cached(viewerOverride = cacheViewer)?.let { cached ->
+                markAnswered()
+                return rememberSuggestedApps(overlayMyRecommendVotes(viewer, cached))
             }
         }
         val body = buildJsonObject { put("p_voter", viewer) }.toString()

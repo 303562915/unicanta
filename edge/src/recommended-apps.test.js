@@ -47,6 +47,38 @@ describe("recommended-apps read", () => {
     expect(post.headers.get("Allow")).toBe("GET, HEAD");
   });
 
+  it("answers 304 when the client already has the current ETag", async () => {
+    const payload = JSON.stringify({ version: 19, updated: "2026-12-19", apps: [] });
+    const env = { DB: fakeDb({ version: 19, updated: "2026-12-19", payload }) };
+    const current = await readRecommendedApps(
+      new Request("https://edge.test/api/v1/recommended-apps"),
+      env,
+    );
+    const etag = current.headers.get("ETag");
+    expect(etag).toBe('"recommended-apps-19-2026-12-19"');
+    const cached = await readRecommendedApps(
+      new Request("https://edge.test/api/v1/recommended-apps", {
+        headers: { "If-None-Match": etag },
+      }),
+      env,
+    );
+    expect(cached.status).toBe(304);
+    expect(cached.headers.get("ETag")).toBe(etag);
+    expect(await cached.text()).toBe("");
+  });
+
+  it("sends a fresh body when the client ETag is stale", async () => {
+    const payload = JSON.stringify({ version: 20, updated: "2026-12-20", apps: [] });
+    const response = await readRecommendedApps(
+      new Request("https://edge.test/api/v1/recommended-apps", {
+        headers: { "If-None-Match": '"recommended-apps-19-2026-12-19"' },
+      }),
+      { DB: fakeDb({ version: 20, updated: "2026-12-20", payload }) },
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(JSON.parse(payload));
+  });
+
   it("answers 503 until the catalog row is seeded", async () => {
     const response = await readRecommendedApps(
       new Request("https://edge.test/api/v1/recommended-apps"),

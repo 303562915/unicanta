@@ -39,10 +39,14 @@ export async function readRecommendedApps(request, env) {
   if (!row || typeof row.payload !== "string" || row.payload.trim() === "") {
     return jsonResponse({ error: "catalog_not_ready" }, 503);
   }
+  const etag = `"recommended-apps-${Number(row.version) || 0}-${String(row.updated || "").replace(/[^0-9A-Za-z_-]/g, "")}"`;
   const headers = {
     ...NO_STORE_HEADERS,
-    ETag: `"recommended-apps-${Number(row.version) || 0}-${String(row.updated || "").replace(/[^0-9A-Za-z_-]/g, "")}"`,
+    ETag: etag,
   };
+  if (request.headers.get("if-none-match") === etag) {
+    return new Response(null, { status: 304, headers });
+  }
   return new Response(request.method === "HEAD" ? null : row.payload, {
     status: 200,
     headers,

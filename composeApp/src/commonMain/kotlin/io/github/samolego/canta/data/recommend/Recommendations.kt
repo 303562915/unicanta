@@ -2,9 +2,13 @@ package io.github.samolego.canta.data.recommend
 
 import io.github.samolego.canta.data.AppBlobStorage
 import io.github.samolego.canta.data.community.COMMUNITY_SNAPSHOT_BASE_URL
+import io.github.samolego.canta.util.currentTimeMillis
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -191,14 +195,19 @@ class Recommendations(private val set: RecommendedAppSet) {
             "video", "audio", "media", "reading",
         )
 
-        /** 有网时从 D1 接口拿到的目录；进程内留一份供首帧 [peek] 用，每次 [load] 都重新拉。 */
+        /** 有网时从 D1 接口拿到的目录；进程内留一份，60 秒内复用，过期走 ETag 条件请求。 */
         private var cached: Recommendations? = null
+        private var cachedAt: Long = 0L
+        private var cachedEtag: String? = null
+        private var failedAt: Long = 0L
 
         /** 后台预热用；同一份不重复解 / 不重复拉。 */
         private var warming = false
         private var storage: AppBlobStorage? = null
         private const val REMOTE_URL = "$COMMUNITY_SNAPSHOT_BASE_URL/api/v1/recommended-apps"
         private const val ONLINE_TIMEOUT_MS = 5_000L
+        private const val CACHE_TTL_MS = 60_000L
+        private const val RETRY_BACKOFF_MS = 30_000L
         private val json = Json { ignoreUnknownKeys = true }
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         private val onlineClient: HttpClient by lazy { HttpClient() }
@@ -207,11 +216,24 @@ class Recommendations(private val set: RecommendedAppSet) {
          * 有网时读 D1 的推荐目录并落盘缓存，断网时用磁盘上最后一次成功的缓存。
          * 没有网络也没有缓存（首次安装）时返回空目录，不再读取随包的 JSON。
          */
-        suspend fun load(): Recommendations {
+        suspend fun load(force: Boolean = false): Recommendations {
+            if (!force) {
+                cached?.let { if (currentTimeMillis() - cachedAt < CACHE_TTL_MS) return it }
+                if (failedAt != 0L && currentTimeMillis() - failedAt < RETRY_BACKOFF_MS) {
+                    cached?.let { return it }
+                    diskCached()?.let {
+                        cached = it
+                        cachedEtag = null
+                        return it
+                    }
+                    return Recommendations(RecommendedAppSet())
+                }
+            }
             fetchOnline()?.let { return it }
             val fallback = diskCached()
             if (fallback != null) {
                 cached = fallback
+                cachedEtag = null
                 return fallback
             }
             return Recommendations(RecommendedAppSet())
@@ -219,18 +241,49 @@ class Recommendations(private val set: RecommendedAppSet) {
 
         /** 网络优先读取；成功就写内存、落盘并返回，失败返回 null。 */
         private suspend fun fetchOnline(): Recommendations? {
+            var notModified = false
+            var responseEtag: String? = null
             val text = try {
                 withTimeoutOrNull(ONLINE_TIMEOUT_MS) {
-                    val response = onlineClient.get(REMOTE_URL)
-                    if (response.status.isSuccess()) response.bodyAsText() else null
+                    val response = onlineClient.get(REMOTE_URL) {
+                        cachedEtag?.let { header(HttpHeaders.IfNoneMatch, it) }
+                    }
+                    when {
+                        response.status == HttpStatusCode.NotModified -> {
+                            notModified = true
+                            null
+                        }
+                        response.status.isSuccess() -> {
+                            responseEtag = response.headers[HttpHeaders.ETag]
+                            response.bodyAsText()
+                        }
+                        else -> null
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Throwable) {
                 null
             }
-            val fresh = text?.let(::parse) ?: return null
+            if (notModified) {
+                val existing = cached
+                if (existing != null) {
+                    cachedAt = currentTimeMillis()
+                    failedAt = 0L
+                    return existing
+                }
+                failedAt = currentTimeMillis()
+                return null
+            }
+            val fresh = text?.let(::parse)
+            if (fresh == null) {
+                failedAt = currentTimeMillis()
+                return null
+            }
             cached = fresh
+            cachedAt = currentTimeMillis()
+            failedAt = 0L
+            cachedEtag = responseEtag
             persist(fresh)
             return fresh
         }
