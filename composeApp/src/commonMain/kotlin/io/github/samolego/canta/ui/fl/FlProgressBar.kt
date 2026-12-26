@@ -36,11 +36,12 @@ fun FlProgressBar(
         .clip(BarShape)
     val color = scheme.primary
     val track = scheme.primary.copy(alpha = 0.18f)
-    if (progress == null) {
+    val finiteProgress = progress?.takeIf { it.isFinite() }?.coerceIn(0f, 1f)
+    if (finiteProgress == null) {
         LinearProgressIndicator(modifier = bar, color = color, trackColor = track)
     } else {
         LinearProgressIndicator(
-            progress = { progress.coerceIn(0f, 1f) },
+            progress = { finiteProgress },
             modifier = bar,
             color = color,
             trackColor = track,

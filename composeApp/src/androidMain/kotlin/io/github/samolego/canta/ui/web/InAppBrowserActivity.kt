@@ -1007,7 +1007,11 @@ private fun InAppBrowserScreen(
                         }
                     },
                     onEdit = { editingCredential = it },
-                    onImport = { importPasswords.launch(arrayOf("*/*")) },
+                    onImport = {
+                        runCatching { importPasswords.launch(arrayOf("*/*")) }.onFailure {
+                            toast(context, "没有可用的文件选择器")
+                        }
+                    },
                     onDelete = { credential ->
                         CredentialStore.remove(context, credential.host)
                         if (savedHost == credential.host) savedHost = null

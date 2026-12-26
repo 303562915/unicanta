@@ -175,6 +175,9 @@ class AndroidCantaPlatform(
         /** Where root puts the APK before `pm` reads it: `/data/local/tmp` is the place `pm` names. */
         private const val ROOT_TMP_APK = "/data/local/tmp/.canta-update.apk"
 
+        /** Keep Base64 chunks under execve's argument limit; 67,500 bytes encode to 90,000 chars. */
+        private const val BASE64_PUSH_CHUNK_BYTES = 67_500
+
         /** How long a silent socket may stay open before the transfer is called stalled. */
         private const val STALL_TIMEOUT_MILLIS = 45_000L
 
@@ -578,7 +581,14 @@ class AndroidCantaPlatform(
         val waiting = CompletableDeferred<String?>()
         pendingSaveFile = waiting
         pendingSaveContent = content
-        withContext(Dispatchers.Main) { launcher.launch(fileName) }
+        val launchFailed = withContext(Dispatchers.Main) {
+            runCatching { launcher.launch(fileName) }.isFailure
+        }
+        if (launchFailed) {
+            pendingSaveFile = null
+            pendingSaveContent = ""
+            waiting.complete(null)
+        }
         val where = withTimeoutOrNull(180_000L) { waiting.await() }
         if (pendingSaveFile === waiting) {
             pendingSaveFile = null
@@ -597,7 +607,13 @@ class AndroidCantaPlatform(
         val launcher = textFilePicker ?: return null
         val waiting = CompletableDeferred<String?>()
         pendingTextFile = waiting
-        withContext(Dispatchers.Main) { launcher.launch(mimeTypes.toTypedArray()) }
+        val launchFailed = withContext(Dispatchers.Main) {
+            runCatching { launcher.launch(mimeTypes.toTypedArray()) }.isFailure
+        }
+        if (launchFailed) {
+            pendingTextFile = null
+            waiting.complete(null)
+        }
         val text = withTimeoutOrNull(180_000L) { waiting.await() }
         if (pendingTextFile === waiting) {
             pendingTextFile = null
@@ -620,7 +636,13 @@ class AndroidCantaPlatform(
         if (pendingAnyFile != null) return null
         val waiting = CompletableDeferred<String?>()
         pendingAnyFile = waiting
-        withContext(Dispatchers.Main) { launcher.launch(mimeTypes.toTypedArray()) }
+        val launchFailed = withContext(Dispatchers.Main) {
+            runCatching { launcher.launch(mimeTypes.toTypedArray()) }.isFailure
+        }
+        if (launchFailed) {
+            pendingAnyFile = null
+            waiting.complete(null)
+        }
         val path = withTimeoutOrNull(180_000L) { waiting.await() }
         if (pendingAnyFile === waiting) {
             pendingAnyFile = null
@@ -650,7 +672,13 @@ class AndroidCantaPlatform(
         val launcher = bugreportFilePicker ?: return false
         val waiting = CompletableDeferred<Uri?>()
         pendingBugreportFile = waiting
-        withContext(Dispatchers.Main) { launcher.launch(mimeTypes.toTypedArray()) }
+        val launchFailed = withContext(Dispatchers.Main) {
+            runCatching { launcher.launch(mimeTypes.toTypedArray()) }.isFailure
+        }
+        if (launchFailed) {
+            pendingBugreportFile = null
+            waiting.complete(null)
+        }
         val uri = withTimeoutOrNull(180_000L) { waiting.await() }
         if (pendingBugreportFile === waiting) {
             pendingBugreportFile = null
@@ -1476,14 +1504,19 @@ class AndroidCantaPlatform(
         }
         val executor = ContextCompat.getMainExecutor(context)
 
-        val promptInfo = BiometricPrompt.PromptInfo.Builder()
+        val promptBuilder = BiometricPrompt.PromptInfo.Builder()
             .setTitle(title)
             .setSubtitle(subtitle)
-            .setAllowedAuthenticators(
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            promptBuilder.setAllowedAuthenticators(
                 BiometricManager.Authenticators.BIOMETRIC_STRONG or
                     BiometricManager.Authenticators.DEVICE_CREDENTIAL
             )
-            .build()
+        } else {
+            // API 28/29 reject the BIOMETRIC_STRONG | DEVICE_CREDENTIAL combination.
+            promptBuilder.setDeviceCredentialAllowed(true)
+        }
+        val promptInfo = promptBuilder.build()
 
         val biometricPrompt = BiometricPrompt(
             activity,
@@ -1816,16 +1849,18 @@ class AndroidCantaPlatform(
             .joinToString("") { byte -> ((byte.toInt() and 0xFF) or 0x100).toString(16).substring(1) }
 
     override fun copyToClipboard(text: String) {
-        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
-        clipboard.setPrimaryClip(ClipData.newPlainText("Canta", text))
+        runCatching {
+            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+            clipboard.setPrimaryClip(ClipData.newPlainText("Canta", text))
+        }.onFailure { LogUtils.w(TAG, "Clipboard write failed: ${it.message}") }
     }
 
-    override fun readClipboard(): String? {
+    override fun readClipboard(): String? = runCatching {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return null
         val clip = clipboard.primaryClip ?: return null
         if (clip.itemCount == 0) return null
-        return clip.getItemAt(0).text?.toString()
-    }
+        clip.getItemAt(0).text?.toString()
+    }.onFailure { LogUtils.w(TAG, "Clipboard read failed: ${it.message}") }.getOrNull()
 
     /** 把应用图标钉到桌面（系统「添加到主屏幕」）。 */
     override fun addPinShortcut(packageName: String, label: String) {
@@ -1906,16 +1941,14 @@ class AndroidCantaPlatform(
      * Android 12L（API 32）起有公开的 `ClipDescription.getTimestamp()`；更早的版本读同名的隐藏
      * 字段（`mTimestamp`，反射）。两条路都拿不到就回答 0，调用方退回逐字比较。
      */
-    override fun clipboardStamp(): Long {
+    override fun clipboardStamp(): Long = runCatching {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return 0L
         val description = clipboard.primaryClipDescription ?: return 0L
         if (Build.VERSION.SDK_INT >= 32) return description.timestamp
-        return runCatching {
-            val field = ClipDescription::class.java.getDeclaredField("mTimestamp")
-            field.isAccessible = true
-            (field.get(description) as? Long) ?: 0L
-        }.getOrDefault(0L)
-    }
+        val field = ClipDescription::class.java.getDeclaredField("mTimestamp")
+        field.isAccessible = true
+        (field.get(description) as? Long) ?: 0L
+    }.getOrDefault(0L)
 
     /**
      * Writes to the shared Download folder through MediaStore, which needs no permission for
@@ -3672,22 +3705,40 @@ class AndroidCantaPlatform(
         // Nothing to push into if the shell is not there: say that, instead of allocating a
         // base64 copy of the whole APK and reporting "偏移 0：" with an empty reason.
         if (!prepared.ok) return refusalText(prepared, "Shizuku 没有响应")
-        val encoded = Base64.encodeToString(file.readBytes(), Base64.NO_WRAP)
-        val chunkSize = 90_000
-        var offset = 0
-        // The push is the slow part of an install that has to go through /data/local/tmp (a 60 MB
-        // APK is ~850 chunks), so it is the one stage with a real percentage behind it.
-        onStage(InstallStage.PUSHING, 0)
-        while (offset < encoded.length) {
-            val end = minOf(offset + chunkSize, encoded.length)
-            val chunk = encoded.substring(offset, end)
-            val run = shell.run("printf %s '${chunk.replace("'", "'\\''")}' >> '$base.b64'")
-            if (!run.ok) {
-                shell.run("rm -f '$base.b64'")
-                return "推送到 /data/local/tmp 失败（偏移 $offset）：${refusalText(run, "没有输出").take(200)}"
+        val totalBytes = file.length()
+        if (totalBytes <= 0L) {
+            shell.run("rm -f '$base.b64' '$base.apk'")
+            return "暂存的 APK 为空"
+        }
+        var offset = 0L
+        // Encode bounded chunks instead of readBytes() + one full APK-sized Base64 string. On a
+        // low-memory phone those two copies can exceed the process heap and crash the whole app.
+        // Chunk size is divisible by three, so each non-final encoded segment can be appended as-is.
+        val buffer = ByteArray(BASE64_PUSH_CHUNK_BYTES)
+        file.inputStream().buffered().use { input ->
+            onStage(InstallStage.PUSHING, 0)
+            while (offset < totalBytes) {
+                var count = 0
+                val wanted = minOf(buffer.size.toLong(), totalBytes - offset).toInt()
+                while (count < wanted) {
+                    val read = input.read(buffer, count, wanted - count)
+                    if (read < 0) break
+                    count += read
+                }
+                if (count == 0) break
+                val chunk = Base64.encodeToString(buffer, 0, count, Base64.NO_WRAP)
+                val run = shell.run("printf %s '${chunk.replace("'", "'\\''")}' >> '$base.b64'")
+                if (!run.ok) {
+                    shell.run("rm -f '$base.b64'")
+                    return "推送到 /data/local/tmp 失败（偏移 $offset）：${refusalText(run, "没有输出").take(200)}"
+                }
+                offset += count
+                onStage(InstallStage.PUSHING, ((offset * 100) / totalBytes).toInt().coerceIn(0, 100))
             }
-            offset = end
-            onStage(InstallStage.PUSHING, ((offset.toLong() * 100) / encoded.length).toInt().coerceIn(0, 100))
+        }
+        if (offset != totalBytes) {
+            shell.run("rm -f '$base.b64' '$base.apk'")
+            return "暂存的 APK 读取不完整（$offset/$totalBytes 字节）"
         }
         val verify = shell.run(
             "base64 -d '$base.b64' > '$base.apk' && rm -f '$base.b64' && " +

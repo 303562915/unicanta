@@ -180,7 +180,8 @@ private fun UpdateProgressStrip(item: UpdateProgress.Item) {
     // 速度也是空手拼：量不出来的时候一个字都不写，别写「0 KB/s」。
     val speed = formatDownloadSpeed(item.bytesPerSecond)
     val withSpeed = if (speed.isEmpty()) label else "$label · $speed"
-    val line = item.fraction?.let { "$withSpeed · ${(it.coerceIn(0f, 1f) * 100).toInt()}%" } ?: withSpeed
+    val fraction = item.fraction?.takeIf { it.isFinite() }?.coerceIn(0f, 1f)
+    val line = fraction?.let { "$withSpeed · ${(it * 100).toInt()}%" } ?: withSpeed
     Column(
         modifier = Modifier
             .fillMaxWidth()

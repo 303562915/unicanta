@@ -157,7 +157,12 @@ private fun PredictiveBackGestureApi34(
                             verticalStart,
                         )
                     }
-                    if (forwardedGesture) dispatchProgressed(BackEventCompat(backEvent))
+                    if (forwardedGesture) {
+                        runCatching { dispatchProgressed(BackEventCompat(backEvent)) }.onFailure {
+                            forwardedGesture = false
+                            runCatching { dispatcher.cancelPredictiveBack() }
+                        }
+                    }
                 }
 
                 override fun onBackCancelled() {

@@ -79,8 +79,13 @@ class ChatNoticeService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        createChannel()
-        startForegroundCompat()
+        runCatching { createChannel() }.onFailure {
+            LogUtils.w(TAG, "创建通知渠道失败：${it.message}")
+        }
+        runCatching { startForegroundCompat() }.onFailure {
+            LogUtils.w(TAG, "启动前台通知失败：${it.message}")
+            stopSelf()
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
