@@ -31,8 +31,8 @@
       </div>
       <div v-if="actions.length" class="action-panel">
         <div class="toolbar action-head">
-          <el-select v-model="selectedAction" placeholder="选择操作" style="width: 240px">
-            <el-option v-for="action in actions" :key="action.action" :label="action.label" :value="action.action" />
+          <el-select v-model="selectedActionIndex" placeholder="选择操作" style="width: 240px">
+            <el-option v-for="(action, index) in actions" :key="index" :label="action.label" :value="index" />
           </el-select>
           <el-tag v-if="selectedRow" closable @close="selectedRow = null">已选行 #{{ rowLabel(selectedRow) }}</el-tag>
           <el-button v-if="selectedRow" link type="primary" @click="applyRowToForm(selectedRow)">填入选中行</el-button>
@@ -204,9 +204,9 @@ const loading = ref(false); const actionLoading = ref(false); const error = ref(
 const rows = ref<AdminRow[]>([]); const total = ref<number | null>(null); const offset = ref(0); const limit = ref(props.pageSize);
 const detailVisible = ref(false); const detailText = ref(""); const resultVisible = ref(false); const resultText = ref(""); const resultItems = ref<AdminRow[]>([]);
 const actions = computed(() => props.actions || []);
-const selectedAction = ref(props.actions[0]?.action || ""); const selectedRow = ref<AdminRow | null>(null); const activeRemovals = ref<AdminRow[]>([]);
+const selectedActionIndex = ref(0); const selectedRow = ref<AdminRow | null>(null); const activeRemovals = ref<AdminRow[]>([]);
 const actionForm = reactive<Record<string, any>>({});
-const selectedSpec = computed(() => actions.value.find((item) => item.action === selectedAction.value));
+const selectedSpec = computed(() => actions.value[selectedActionIndex.value] || actions.value[0]);
 const actionFields = computed(() => buildActionFields(selectedSpec.value));
 const view = computed(() => props.views[viewIndex.value] || props.views[0]);
 const detailAction = computed(() => view.value?.detailAction);
@@ -339,7 +339,7 @@ async function openDetail(row: AdminRow) {
   try { const payload: Record<string, unknown> = { id, domain: row.domain || domainFilter.value || view.value.defaults?.domain }; if (action === "content-detail" && row.source) payload.source = row.source; const result = await adminPost<unknown>(action, payload); detailText.value = JSON.stringify(result, null, 2); detailError.value = ""; }
   catch (reason) { detailError.value = reason instanceof Error ? reason.message : "详情读取失败"; }
 }
-watch(selectedAction, () => initActionForm());
+watch(selectedActionIndex, () => initActionForm());
 onMounted(() => { initActionForm(); void load(); });
 </script>
 
