@@ -14,6 +14,7 @@ import io.ktor.http.isSuccess
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -95,10 +96,10 @@ class HaokaWatchStore(
             put("emailNotify", value.emailNotify)
             putJsonArray("categories") {
                 value.categories.filter { it == HAOKA_WATCH_MOBILE || it == HAOKA_WATCH_BROADBAND }
-                    .distinct().forEach { add(it) }
+                    .distinct().forEach { add(JsonPrimitive(it)) }
             }
             putJsonArray("productIds") {
-                value.productIds.distinct().forEach { add(it) }
+                value.productIds.distinct().forEach { add(JsonPrimitive(it)) }
             }
         }.toString()
         return runCatching {
