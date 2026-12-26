@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -144,6 +145,8 @@ fun FloatingPillBar(
     equalItemWidths: Boolean = false,
     /** 只有两格时收窄胶囊；null = 维持原来的占满整行。 */
     contentWidth: Dp? = null,
+    /** 镜片玻璃（要采样页面背景）开始/结束：宿主据此只在需要时录制页面背景。 */
+    onGlassActiveChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     if (items.isEmpty()) return
@@ -190,11 +193,10 @@ fun FloatingPillBar(
     val currentOnReselect by rememberUpdatedState(onReselect)
 
     var pressedIndex by remember { mutableStateOf<Int?>(null) }
+    // 照 FlClash 的 dock：镜片玻璃只在按下（lifted）期间存在，松手动画结束后撤掉。
+    // 之前这层常驻（虽然 alpha=0），切页时每帧都要重新录一遍页面背景再模糊，所以卡。
+    var lensLifted by remember { mutableStateOf(false) }
 
-    val lensPosition = lensIndex.value
-    val pressProgress = if (glassEnabled) press.value.coerceIn(0f, 1f) else 0f
-    val scaleXValue = if (glassEnabled) lensScaleX.value else 1f
-    val scaleYValue = if (glassEnabled) lensScaleY.value else 1f
     val tintedIndex = pressedIndex ?: selectedIndex
     val labelStyle = TextStyle(
         fontWeight = FontWeight.Medium,
@@ -207,6 +209,18 @@ fun FloatingPillBar(
         rememberCombinedBackdrop(backdrop, tabsBackdrop)
     } else {
         backdrop
+    }
+    val currentOnGlassActiveChange by rememberUpdatedState(onGlassActiveChange)
+    DisposableEffect(Unit) {
+        onDispose {
+            if (lensLifted) currentOnGlassActiveChange(false)
+        }
+    }
+    LaunchedEffect(hasLensGlass) {
+        if (!hasLensGlass && lensLifted) {
+            lensLifted = false
+            currentOnGlassActiveChange(false)
+        }
     }
 
     LaunchedEffect(selectedIndex, lensIndex) {
@@ -225,8 +239,9 @@ fun FloatingPillBar(
                 ),
         ) {
             val barLayerBlock: GraphicsLayerScope.() -> Unit = {
+                val p = if (glassEnabled) press.value.coerceIn(0f, 1f) else 0f
                 val growth = if (size.width > 0f) 16.dp.toPx() / size.width else 0f
-                val scale = 1f + pressProgress * growth
+                val scale = 1f + p * growth
                 scaleX = scale
                 scaleY = scale
             }
@@ -272,7 +287,7 @@ fun FloatingPillBar(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(bottom = insetInBar)
-                        .pointerInput(items.size, glassEnabled) {
+                        .pointerInput(items.size, glassEnabled, hasLensGlass) {
                             val padPx = BarPadding.toPx()
                             var lastTapAt = 0L
                             awaitEachGesture {
@@ -291,6 +306,10 @@ fun FloatingPillBar(
                                     scope.launch { press.animateTo(1f, PressSpring) }
                                     scope.launch { lensScaleX.animateTo(PressedScale, ScaleXSpring) }
                                     scope.launch { lensScaleY.animateTo(PressedScale, ScaleYSpring) }
+                                }
+                                if (hasLensGlass) {
+                                    lensLifted = true
+                                    currentOnGlassActiveChange(true)
                                 }
 
                                 var dragging = false
@@ -332,7 +351,14 @@ fun FloatingPillBar(
                                     lensIndex.animateTo(target.toFloat(), IndexSpring)
                                 }
                                 if (glassEnabled) {
-                                    scope.launch { press.animateTo(0f, PressSpring) }
+                                    scope.launch {
+                                        press.animateTo(0f, PressSpring)
+                                        // 镜片落回且没有新的按下，才撤掉玻璃层（同 FlClash 的 lift）。
+                                        if (hasLensGlass && pressedIndex == null) {
+                                            lensLifted = false
+                                            currentOnGlassActiveChange(false)
+                                        }
+                                    }
                                     scope.launch { lensScaleX.animateTo(1f, ScaleXSpring) }
                                     scope.launch { lensScaleY.animateTo(1f, ScaleYSpring) }
                                 }
@@ -363,12 +389,16 @@ fun FloatingPillBar(
                     Box(
                         modifier = Modifier
                             .padding(horizontal = BarPadding)
-                            .offset { IntOffset((lensPosition * tabWidthPx).roundToInt(), 0) }
+                            .offset { IntOffset((lensIndex.value * tabWidthPx).roundToInt(), 0) }
                             .size(tabWidth, SelectedHeight)
                             .graphicsLayer {
-                                scaleX = scaleXValue
-                                scaleY = scaleYValue
-                                alpha = if (hasLensGlass) 1f - pressProgress else 1f
+                                scaleX = if (glassEnabled) lensScaleX.value else 1f
+                                scaleY = if (glassEnabled) lensScaleY.value else 1f
+                                alpha = if (hasLensGlass) {
+                                    1f - press.value.coerceIn(0f, 1f)
+                                } else {
+                                    1f
+                                }
                             }
                             .drawBehind {
                                 val radius = if (floating) {
@@ -394,7 +424,7 @@ fun FloatingPillBar(
                             DockEntry(
                                 item = item,
                                 tinted = index == tintedIndex,
-                                scale = 1f,
+                                scale = { 1f },
                                 labelStyle = labelStyle,
                                 onActivate = {
                                     if (index == selectedIndex) currentOnReselect(item.key)
@@ -404,7 +434,7 @@ fun FloatingPillBar(
                         }
                     }
 
-                    if (hasLensGlass && backdrop != null && tabsBackdrop != null) {
+                    if (hasLensGlass && lensLifted && backdrop != null && tabsBackdrop != null) {
                         Row(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -419,13 +449,13 @@ fun FloatingPillBar(
                                         vibrancy()
                                         blur(8.dp.toPx())
                                         if (glass == FlGlass.Extreme) {
-                                            lens(
-                                                24.dp.toPx() * pressProgress,
-                                                24.dp.toPx() * pressProgress,
-                                            )
+                                            val p = press.value.coerceIn(0f, 1f)
+                                            lens(24.dp.toPx() * p, 24.dp.toPx() * p)
                                         }
                                     },
-                                    highlight = { Highlight.Default.copy(alpha = pressProgress) },
+                                    highlight = {
+                                        Highlight.Default.copy(alpha = press.value.coerceIn(0f, 1f))
+                                    },
                                     onDrawSurface = { drawRect(barColor) },
                                 )
                                 .graphicsLayer { colorFilter = ColorFilter.tint(colors.primary) }
@@ -436,10 +466,12 @@ fun FloatingPillBar(
                                 DockEntry(
                                     item = item,
                                     tinted = true,
-                                    scale = if (glass == FlGlass.Extreme) {
-                                        lerp(1f, 1.2f, pressProgress)
-                                    } else {
-                                        1f
+                                    scale = {
+                                        if (glass == FlGlass.Extreme) {
+                                            lerp(1f, 1.2f, press.value.coerceIn(0f, 1f))
+                                        } else {
+                                            1f
+                                        }
                                     },
                                     labelStyle = labelStyle,
                                     onActivate = {},
@@ -448,44 +480,49 @@ fun FloatingPillBar(
                         }
                     }
 
-                    if (hasLensGlass && lensBackdrop != null && pressProgress > 0.001f) {
+                    if (hasLensGlass && lensLifted && lensBackdrop != null) {
                         Box(
                             modifier = Modifier
                                 .padding(horizontal = BarPadding)
-                                .offset { IntOffset((lensPosition * tabWidthPx).roundToInt(), 0) }
+                                .offset { IntOffset((lensIndex.value * tabWidthPx).roundToInt(), 0) }
                                 .size(tabWidth, SelectedHeight)
                                 .drawBackdrop(
                                     backdrop = lensBackdrop,
                                     shape = { lensShape },
                                     effects = {
                                         if (glass == FlGlass.Extreme) {
+                                            val p = press.value.coerceIn(0f, 1f)
                                             lens(
-                                                10.dp.toPx() * pressProgress,
-                                                14.dp.toPx() * pressProgress,
+                                                10.dp.toPx() * p,
+                                                14.dp.toPx() * p,
                                                 chromaticAberration = true,
                                             )
                                         }
                                     },
-                                    highlight = { Highlight.Default.copy(alpha = pressProgress) },
-                                    shadow = { Shadow(alpha = pressProgress) },
+                                    highlight = {
+                                        Highlight.Default.copy(alpha = press.value.coerceIn(0f, 1f))
+                                    },
+                                    shadow = { Shadow(alpha = press.value.coerceIn(0f, 1f)) },
                                     innerShadow = {
+                                        val p = press.value.coerceIn(0f, 1f)
                                         InnerShadow(
-                                            radius = 8.dp * pressProgress,
-                                            alpha = pressProgress,
+                                            radius = 8.dp * p,
+                                            alpha = p,
                                         )
                                     },
                                     layerBlock = {
-                                        scaleX = scaleXValue
-                                        scaleY = scaleYValue
+                                        scaleX = if (glassEnabled) lensScaleX.value else 1f
+                                        scaleY = if (glassEnabled) lensScaleY.value else 1f
                                     },
                                     onDrawSurface = {
+                                        val p = press.value.coerceIn(0f, 1f)
                                         val restingTint = if (dark) {
                                             Color.White.copy(alpha = 0.10f)
                                         } else {
                                             Color.Black.copy(alpha = 0.10f)
                                         }
-                                        drawRect(restingTint, alpha = 1f - pressProgress)
-                                        drawRect(Color.Black.copy(alpha = 0.03f * pressProgress))
+                                        drawRect(restingTint, alpha = 1f - p)
+                                        drawRect(Color.Black.copy(alpha = 0.03f * p))
                                     },
                                 ),
                         )
@@ -501,7 +538,7 @@ fun FloatingPillBar(
 private fun RowScope.DockEntry(
     item: BottomBarItem,
     tinted: Boolean,
-    scale: Float,
+    scale: () -> Float,
     labelStyle: TextStyle,
     onActivate: () -> Unit,
 ) {
@@ -515,8 +552,9 @@ private fun RowScope.DockEntry(
             .weight(1f)
             .fillMaxHeight()
             .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+                val s = scale()
+                scaleX = s
+                scaleY = s
             }
             .semantics(mergeDescendants = true) {
                 role = Role.Tab

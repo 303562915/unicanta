@@ -55,6 +55,7 @@ import kotlinx.serialization.Serializable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
@@ -1907,11 +1908,20 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     // 详情页里投的票、取到的订阅要写回列表那一份，返回时才不是旧票数（见 AirportTabState）。
     // 声明放在收藏同步之前：同步机场收藏时要从这份列表里取机场名。
 
-    // 底栏玻璃要采样的那一层：页面录进来，胶囊再把这层模一遍垫在下面。没有它，玻璃就只剩
-    // 半透明底色——一层"淡淡的灰"，看不出玻璃。
-    val dockBackdrop = rememberLayerBackdrop()
     // 所有下拉 / 长按菜单共用同一个玻璃宿主：菜单在页面层之外、底栏之上画玻璃。
     val glassMenuHost = remember { GlassMenuHostState() }
+    // 底栏玻璃要采样的那一层：页面录进来，胶囊再把这层模一遍垫在下面。没有它，玻璃就只剩
+    // 半透明底色——一层"淡淡的灰"，看不出玻璃。
+    // 照 FlClash 的做法，背景只在真的有玻璃在采样时才录：底栏按下 / 菜单打开之外不录整页，
+    // 否则切页每一帧都要把整页额外录一遍离屏层，这正是切换卡顿的来源。
+    val dockGlassActive = remember { mutableStateOf(false) }
+    val dockBackdropOnDraw: ContentDrawScope.() -> Unit = remember {
+        val onDraw: ContentDrawScope.() -> Unit = {
+            if (dockGlassActive.value || glassMenuHost.isOpen) drawContent()
+        }
+        onDraw
+    }
+    val dockBackdrop = rememberLayerBackdrop(onDraw = dockBackdropOnDraw)
 
     // 停靠形态照 FlClash 的做法（`home.dart` 里那一条普通 `NavigationBar`）：它占据屏幕底部
     // 一条、参与布局，页面内容让出这块高度；悬浮胶囊才是盖在内容上的浮层。
@@ -4334,6 +4344,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     lensSeeThrough = lensSeeThrough,
                     // 底下的页面层，玻璃就是靠它才真的"透"出模糊的内容。
                     backdrop = dockBackdrop,
+                    onGlassActiveChange = { dockGlassActive.value = it },
                 )
             }
         }
