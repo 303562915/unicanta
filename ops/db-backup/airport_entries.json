@@ -1,6 +1,6 @@
 [
  {
-  "agrees": 4,
+  "agrees": 6,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -248,7 +248,7 @@
   "url": "https://invite.wgetcloud.ltd/auth/register?code=fvSXtd"
  },
  {
-  "agrees": 4,
+  "agrees": 6,
   "approved": true,
   "author": "yan",
   "author_id": "25780",
@@ -258,7 +258,7 @@
   "id": 1798034177117518,
   "kind": "airport",
   "name": "Nano",
-  "rating_count": 4,
+  "rating_count": 6,
   "stars": 4,
   "summary": "",
   "url": "https://v2.nanoport.xyz/app#/register?code=LPslMroN"
@@ -580,8 +580,8 @@
   "id": 32,
   "kind": "airport",
   "name": "吹雪云",
-  "rating_count": 0,
-  "stars": null,
+  "rating_count": 2,
+  "stars": 2,
   "summary": "",
   "url": "https://xn--9kqs1lo79d.com/#/register?code=CwChUeoB"
  },
@@ -695,8 +695,8 @@
   "id": 37,
   "kind": "airport",
   "name": "极速机场",
-  "rating_count": 10,
-  "stars": 3.3,
+  "rating_count": 12,
+  "stars": 3.41,
   "summary": "",
   "url": "https://xn--mes358acgm99l.com/#/register?code=i8TaG24Q"
  },
@@ -1552,7 +1552,7 @@
   "url": "https://yes.xn--mesv7f5toqlp.xyz/register?code=n58tl0Q8"
  },
  {
-  "agrees": 72,
+  "agrees": 76,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -1565,7 +1565,7 @@
    "speed": "",
    "traffic": "100GB套餐"
   },
-  "disagrees": 6,
+  "disagrees": 8,
   "id": 8,
   "kind": "airport",
   "name": "赔钱机场",
@@ -1644,14 +1644,13 @@
   "url": "https://matcha.fo/register?invite=0HWS7SCT"
  },
  {
-  "agrees": 52,
+  "agrees": 54,
   "approved": true,
   "author": "运营方",
   "author_id": "10003",
   "created_at": "2026-12-07T02:11:45.505697Z",
   "detail": {
    "devices": "8 台",
-   "note": "",
    "price": "¥2 / 月付",
    "protocols": "",
    "speed": "1Gbps",
@@ -1661,8 +1660,8 @@
   "id": 83,
   "kind": "airport",
   "name": "良心云",
-  "rating_count": 5,
-  "stars": 4.8,
+  "rating_count": 7,
+  "stars": 4.86,
   "summary": "主打大流量低价套餐，月付 2 元起。",
   "url": "https://xn--9kqz23b19z.com/#/register?code=cf3kbbma"
  },
@@ -1851,7 +1850,7 @@
   "url": "https://goflybit.com/register?code=hLwwykpF4z"
  },
  {
-  "agrees": 20,
+  "agrees": 21,
   "approved": true,
   "author": "运营方",
   "author_id": "10003",
@@ -1864,7 +1863,7 @@
    "speed": "",
    "traffic": ""
   },
-  "disagrees": 2,
+  "disagrees": 4,
   "id": 91,
   "kind": "airport",
   "name": "桃花源",

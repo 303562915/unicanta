@@ -180,13 +180,13 @@
   "url": "https://github.com/bggRGjQaUbCoE/PiliPlus"
  },
  {
-  "agree": 16,
+  "agree": 17,
   "applied": false,
   "author": "压力嘛湿呆",
   "author_id": "27823",
   "category": "tools",
   "created_at": "2026-12-19T23:18:17.153000Z",
-  "disagree": 4,
+  "disagree": 5,
   "icon": "https://303562915.github.io/unicanta/icons/desktoppet.png",
   "id": 1797722297153349,
   "license": "",
@@ -195,7 +195,7 @@
   "url": "https://github.com/danmeyy/DesktopPet"
  },
  {
-  "agree": 20,
+  "agree": 22,
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
@@ -210,7 +210,7 @@
   "url": "https://github.com/tiann/iDroid"
  },
  {
-  "agree": 7,
+  "agree": 8,
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
@@ -225,13 +225,13 @@
   "url": "https://github.com/deckerst/aves"
  },
  {
-  "agree": 6,
+  "agree": 5,
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
   "category": "tools",
   "created_at": "2026-12-21T02:42:05.663000Z",
-  "disagree": 1,
+  "disagree": 2,
   "icon": "https://303562915.github.io/unicanta/icons/andvm-dev-andvm.png",
   "id": 1797820925663528,
   "license": "",
@@ -261,7 +261,7 @@
   "author_id": "25679",
   "category": "tools",
   "created_at": "2026-12-22T23:17:05.873000Z",
-  "disagree": 1,
+  "disagree": 2,
   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/baka-su-bakasu.png",
   "id": 1797981425873649,
   "license": "",
@@ -270,13 +270,13 @@
   "url": "https://github.com/Baka-SU/BakaSU"
  },
  {
-  "agree": 3,
+  "agree": 4,
   "applied": false,
   "author": "🌹🌹🌹",
   "author_id": "25679",
   "category": "tools",
   "created_at": "2026-12-23T02:47:36.054000Z",
-  "disagree": 0,
+  "disagree": 1,
   "icon": "https://303562915.github.io/unicanta/icons/fuoins-zycomic-android.png",
   "id": 1797994056054454,
   "license": "",
@@ -286,7 +286,7 @@
  },
  {
   "agree": 2,
-  "applied": false,
+  "applied": true,
   "author": "🌹🌹🌹",
   "author_id": "25679",
   "category": "tools",
@@ -316,7 +316,7 @@
  },
  {
   "agree": 2,
-  "applied": false,
+  "applied": true,
   "author": "elias",
   "author_id": "10003",
   "category": "tools",
@@ -331,7 +331,7 @@
  },
  {
   "agree": 9,
-  "applied": false,
+  "applied": true,
   "author": "elias",
   "author_id": "10003",
   "category": "tools",
@@ -390,8 +390,8 @@
   "url": "https://github.com/pass-with-high-score/universal-installer"
  },
  {
-  "agree": 2,
-  "applied": false,
+  "agree": 3,
+  "applied": true,
   "author": "蜡笔小新",
   "author_id": "26811",
   "category": "files",
@@ -885,7 +885,7 @@
   "url": "https://github.com/concord-net/FlClash"
  },
  {
-  "agree": 8,
+  "agree": 9,
   "applied": false,
   "author": "muzu",
   "author_id": "17228",
