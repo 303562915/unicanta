@@ -19,19 +19,11 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 
 /**
- * 评论**读**能不能走 Cloudflare（边缘 `GET /api/v1/comments`）：**默认关闭**。
+ * 评论只从 Cloudflare 边缘 `GET /api/v1/comments` 读取，不再请求 Supabase。
  *
- * 打开前必须先确认 D1 readiness。边缘那条路由（`edge/src/comment-read.js`）只在
- * `comment_readiness_metadata` 一行同时满足「baseline 完整 + outbox 已追平 + lag ≤ 120 秒 +
- * unexplained_diffs = 0 + 15 分钟内对过账」时才答 200，否则答 `503 not_ready`。这说明 D1 里的
- * 那张影子表**随时可能落后 Supabase**——落后时它给的是一份旧列表，不是一份空列表，而且现在还
- * 没有 reconciler 持续刷新那一行（edge/README.md：手写一行只够开 15 分钟）。所以开关先关着。
- *
- * 关闭时 [PlanRepository.commentsFor] 里那一条分支一行都不执行，读评论与写评论的行为、解析、
- * 回退顺序、缓存键都与没有这套文件时完全一致。
+ * 边缘 readiness 未就绪时会返回 `503 not_ready`；客户端保留最近一次成功的缓存，未命中缓存就将
+ * 本次读取标为未取到。线程读取会按 `nextBefore` 游标翻页，避免把半页误当成完整结果。
  */
-const val COMMENT_EDGE_READ_ENABLED: Boolean = true
-
 /**
  * 公开快照 API 每域独立启用。
  *
@@ -218,29 +210,13 @@ internal const val SNAPSHOT_READ_FRESH_MS: Long = 300_000L
 internal fun snapshotReadIsFresh(readAt: Long): Boolean =
     readAt != 0L && currentTimeMillis() - readAt < SNAPSHOT_READ_FRESH_MS
 
-/**
- * 走边缘时要多少条：边缘的上限就是 100（`comment-read.js` 的 `MAX_LIMIT`），要多了直接 400。
- *
- * 评论线程现在是一次读全量（页面不做分页），所以取上限：常见的线程一页就够，超过 100 条的
- * 由 [CommentEdgeRead] 判成「给的不是全部」并退回 Supabase。
- */
+/** 每页读取条数：边缘的上限是 100（`comment-read.js` 的 `MAX_LIMIT`）。 */
 const val COMMENT_EDGE_READ_LIMIT: Int = 100
 
-/**
- * 边缘的公开入口，形如 `https://COMMENT_EDGE_HOST`；**留空 = 没接**。
- *
- * 现在留空的理由是 Worker 没有公开路由（`workers_dev = false`，只能 `wrangler deploy` 后绑
- * 自定义域名，见 edge/README.md）。空串时 [CommentEdgeRead] 一次请求都不发、直接答 null，
- * 于是即使误把 [COMMENT_EDGE_READ_ENABLED] 打开，评论也照旧走 Supabase——不会因为「开关开了
- * 但地址没配」而读到一份空线程。
- */
+/** Pages Worker 的公开入口。 */
 const val COMMENT_EDGE_BASE_URL: String = "https://unicanta-edge.pages.dev"
 
-/**
- * 一次边缘读最多等这么久。
- *
- * 7 秒没答就快速回退到 Supabase，避免边缘线路不通时评论区长时间挂着加载状态。
- */
+/** 单页边缘读取超时；超时就把这次读取作为未取到交给调用方。 */
 private const val EDGE_READ_TIMEOUT_MS = 4_000L
 
 /**
@@ -300,10 +276,8 @@ internal fun commentThreadsDiskCacheKeyFor(kind: String, target: String, viewer:
 /**
  * 评论的**只读**替代源：Cloudflare 边缘那份 D1 影子表（`GET /api/v1/comments`）。
  *
- * 这个类只做一件事——把一次边缘读翻译成 `List<PlanComment>?`，其中 **null 一律表示「这次没拿到，
- * 请走原来的路」**，绝不返回空列表：`503 not_ready`（影子表没准备好）、`400`（参数不合规）、
- * 超时、网络错误、返回体解析不动，在界面上都不是「这里没有评论」。把没拿到说成没有评论，是这个
- * 功能唯一会真正伤到用户的地方。
+ * 这个类把边缘分页结果翻译成 `List<PlanComment>?`：**null 表示这次没取到**，空列表表示确实没有评论。
+ * `503 not_ready`、`400`、超时、网络错误和正文解析失败都会返回 null，不再访问 Supabase。
  *
  * 写路径（`comment_add` / `comment_delete` / `comment_like`）完全不经过这里：边缘只有读。
  */
@@ -398,7 +372,7 @@ class CommentEdgeRead(
         val startedAt = currentTimeMillis()
         val all = mutableListOf<PlanComment>()
         var before: String? = null
-        var pages = 0
+        var pages = 1
         while (true) {
             var failure = ""
             val text = try {
@@ -451,7 +425,11 @@ class CommentEdgeRead(
             }
             all += page.items
             val next = page.nextBefore
-            if (next.isNullOrBlank() || next == before || pages >= MaxCommentPages) break
+            if (next.isNullOrBlank() || next == before) break
+            if (pages >= MaxCommentPages) {
+                LogUtils.w(LogUtils.ROUTE_TAG, "评论边缘 · $kind/$target 分页超过上限 $MaxCommentPages")
+                return null
+            }
             before = next
             pages++
         }
@@ -515,8 +493,7 @@ class CommentEdgeRead(
 /**
  * 一个 JSON 字段当文本读：没有这一格、是 null、或者根本不是标量，都给空串。
  *
- * 用 `as?` 而不是 `jsonPrimitive`：后者对 object/array 直接抛异常，那样一份形状不对的响应就会
- * 从解析里炸出来，而不是老老实实让调用方回 Supabase。
+ * 用 `as?` 而不是 `jsonPrimitive`：后者对 object/array 直接抛异常；这里按缺格处理，避免解析异常逃逸。
  */
 private fun JsonObject.text(key: String): String =
     (this[key] as? JsonPrimitive)?.contentOrNull.orEmpty()

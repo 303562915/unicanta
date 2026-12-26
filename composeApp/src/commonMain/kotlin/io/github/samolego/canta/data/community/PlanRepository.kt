@@ -3371,7 +3371,7 @@ class PlanRepository(
 
     /** One app-comment read with a result flag independent of other parallel repository calls. */
     internal suspend fun appCommentsResult(packageName: String, viewer: String = ""): CommentReadResult =
-        commentsForResult(COMMENT_KIND_APP, packageName, viewer, fastFallback = true)
+        commentsForResult(COMMENT_KIND_APP, packageName, viewer)
 
     /**
      * 应用评论总数（收藏更新检测用）：读不到返回 null，空线程才是 0。
@@ -3416,7 +3416,6 @@ class PlanRepository(
         kind: String,
         target: String,
         viewer: String = "",
-        fastFallback: Boolean = false,
     ): CommentReadResult {
         if (target.isEmpty()) return CommentReadResult(emptyList(), answered = true)
         // 只走边缘（`GET /api/v1/comments`，[CommentEdgeRead] 自己会翻完所有页）：
