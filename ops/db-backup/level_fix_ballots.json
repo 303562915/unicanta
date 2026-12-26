@@ -81,19 +81,19 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.android.bluetoothmidiservice",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Advanced",
   "dimension": "level",
   "pkg": "com.android.bluetoothmidiservice",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.android.bluetoothmidiservice",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "bootloop",
@@ -123,19 +123,19 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.android.cameraextensions",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Advanced",
   "dimension": "level",
   "pkg": "com.android.cameraextensions",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.android.cameraextensions",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "breaks",
@@ -159,13 +159,13 @@
   "choice": "Recommended",
   "dimension": "level",
   "pkg": "com.android.cellbroadcast.overlay",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.android.cellbroadcast.overlay",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "bootloop",
@@ -231,19 +231,19 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.android.inputmethod.latin",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Recommended",
   "dimension": "level",
   "pkg": "com.android.inputmethod.latin",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.android.inputmethod.latin",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Recommended",
@@ -291,13 +291,13 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.android.internal.systemui.navbar.threebutton",
-  "votes": 2
+  "votes": 3
  },
  {
   "choice": "Expert",
   "dimension": "level",
   "pkg": "com.android.internal.systemui.navbar.threebutton",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Recommended",
@@ -309,7 +309,7 @@
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.android.internal.systemui.navbar.threebutton",
-  "votes": 2
+  "votes": 3
  },
  {
   "choice": "breaks",
@@ -1053,19 +1053,19 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.google.android.cellbroadcastservice",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Expert",
   "dimension": "level",
   "pkg": "com.google.android.cellbroadcastservice",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.google.android.cellbroadcastservice",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Unsafe",
@@ -1107,19 +1107,19 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.google.android.marvin.talkback",
-  "votes": 4
+  "votes": 5
  },
  {
   "choice": "Advanced",
   "dimension": "level",
   "pkg": "com.google.android.marvin.talkback",
-  "votes": 4
+  "votes": 5
  },
  {
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.google.android.marvin.talkback",
-  "votes": 4
+  "votes": 5
  },
  {
   "choice": "Recommended",
@@ -1767,13 +1767,13 @@
   "choice": "Recommended",
   "dimension": "level",
   "pkg": "com.motorola.livewallpaper3.prebuilt.chroma_plume",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.motorola.livewallpaper3.prebuilt.chroma_plume",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "breaks",
@@ -2211,7 +2211,7 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.tencent.soter.soterserver",
-  "votes": 10
+  "votes": 11
  },
  {
   "choice": "Advanced",
@@ -2601,7 +2601,7 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "org.ifaa.aidl.manager",
-  "votes": 5
+  "votes": 6
  },
  {
   "choice": "Advanced",

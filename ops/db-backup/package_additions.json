@@ -3567,7 +3567,7 @@
   "published": true,
   "published_at": "2026-12-26T10:17:08.991124Z",
   "removal": "Advanced",
-  "updated_at": "2026-12-26T05:30:01.369000Z"
+  "updated_at": "2026-12-26T10:17:08.991124Z"
  },
  {
   "agrees": 2,
@@ -3584,10 +3584,10 @@
   "published": true,
   "published_at": "2026-12-26T10:17:08.991124Z",
   "removal": "Recommended",
-  "updated_at": "2026-12-26T06:55:40.590000Z"
+  "updated_at": "2026-12-26T10:17:08.991124Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-26T10:38:11.814000Z",
   "author": "꧁༺欧皇💗降临༻꧂",
@@ -3598,13 +3598,13 @@
   "name": "Adreno Graphics Drivers",
   "notes": "能删吗？",
   "pkg": "com.qualcomm.qti.gpudrivers.canoe.api36",
-  "published": false,
-  "published_at": null,
+  "published": true,
+  "published_at": "2026-12-26T16:29:37.979392Z",
   "removal": "Recommended",
   "updated_at": "2026-12-26T10:38:11.814000Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-26T11:02:12.290000Z",
   "author": "摩托罗拉moto X30Pro MYUI 7.0",
@@ -3615,13 +3615,13 @@
   "name": "AI Safety",
   "notes": "com.motorola.prcaisafety\n \n类型：摩托罗拉国行（PRC）安全相关系统组件， prc  = 中国区， ai safety  指向 AI / 安全辅助类。\n\n作用：国行安全检测、风险提示、AI 安全相关服务，也可能是 Moto Secure / 安全中心的配套模块；不是 RRO，也不是基带、IMS 核心。\n\n卸载后果：安全扫描、风险应用提示、相关 AI 安全功能异常；普通通话、短信、上网一般不受影响。",
   "pkg": "com.motorola.prcaisafety",
-  "published": false,
-  "published_at": null,
+  "published": true,
+  "published_at": "2026-12-26T16:29:37.979392Z",
   "removal": "Advanced",
   "updated_at": "2026-12-26T11:02:12.290000Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-26T11:04:28.704000Z",
   "author": "Xiao",
@@ -3632,13 +3632,13 @@
   "name": "com.mediatek.uwb.resources.overlay",
   "notes": "。。。。。",
   "pkg": "com.mediatek.uwb.resources.overlay",
-  "published": false,
-  "published_at": null,
+  "published": true,
+  "published_at": "2026-12-26T16:29:37.979392Z",
   "removal": "Recommended",
   "updated_at": "2026-12-26T11:04:28.704000Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-26T11:04:57.698000Z",
   "author": "Xiao",
@@ -3649,13 +3649,13 @@
   "name": "com.mediatek.wifi.system.resources.overlay",
   "notes": "不知道啥用",
   "pkg": "com.mediatek.wifi.system.resources.overlay",
-  "published": false,
-  "published_at": null,
+  "published": true,
+  "published_at": "2026-12-26T16:29:37.979392Z",
   "removal": "Recommended",
   "updated_at": "2026-12-26T11:04:57.698000Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-26T11:07:18.257000Z",
   "author": "Xiao",
@@ -3666,13 +3666,13 @@
   "name": "GoogleUwbOverlay",
   "notes": "不知道啥",
   "pkg": "com.google.uwb.resources.overlay",
-  "published": false,
-  "published_at": null,
+  "published": true,
+  "published_at": "2026-12-26T16:29:37.979392Z",
   "removal": "Recommended",
   "updated_at": "2026-12-26T11:07:18.257000Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-26T11:32:05.029000Z",
   "author": "Xiao",
@@ -3683,13 +3683,13 @@
   "name": "Arm GPU Game Driver",
   "notes": "好像是图形性能底层驱动",
   "pkg": "com.mediatek.mt6897.gamedriver",
-  "published": false,
-  "published_at": null,
+  "published": true,
+  "published_at": "2026-12-26T16:29:37.979392Z",
   "removal": "Unsafe",
   "updated_at": "2026-12-26T11:32:05.029000Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-26T12:17:43.255000Z",
   "author": "澎湃大帝",
@@ -3700,13 +3700,13 @@
   "name": "小游戏",
   "notes": "没用，，，，",
   "pkg": "com.xiaomi.tinygame",
-  "published": false,
-  "published_at": null,
+  "published": true,
+  "published_at": "2026-12-26T16:29:37.979392Z",
   "removal": "Recommended",
   "updated_at": "2026-12-26T12:17:43.255000Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-26T14:56:02.982000Z",
   "author": "1145beast",
@@ -3717,13 +3717,13 @@
   "name": "荣耀亲选",
   "notes": "荣耀全家桶",
   "pkg": "cn.honor.qinxuan",
-  "published": false,
-  "published_at": null,
+  "published": true,
+  "published_at": "2026-12-26T16:29:37.979392Z",
   "removal": "Recommended",
   "updated_at": "2026-12-26T14:56:02.982000Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-26T14:56:33.840000Z",
   "author": "1145beast",
@@ -3734,8 +3734,8 @@
   "name": "荣耀钱包",
   "notes": "荣耀全家桶",
   "pkg": "com.hihonor.wallet",
-  "published": false,
-  "published_at": null,
+  "published": true,
+  "published_at": "2026-12-26T16:29:37.979392Z",
   "removal": "Recommended",
   "updated_at": "2026-12-26T14:56:33.840000Z"
  },

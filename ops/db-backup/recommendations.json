@@ -345,7 +345,7 @@
   "url": "https://github.com/kurikomi-labs/komi-store"
  },
  {
-  "agree": 9,
+  "agree": 10,
   "applied": false,
   "author": "蜡笔小新",
   "author_id": "26811",
@@ -585,7 +585,7 @@
   "url": "https://github.com/ybblab/Jiumi"
  },
  {
-  "agree": 11,
+  "agree": 12,
   "applied": false,
   "author": "我是你爹",
   "author_id": "10362",
@@ -660,7 +660,7 @@
   "url": "https://github.com/sky22333/skyadb"
  },
  {
-  "agree": 12,
+  "agree": 13,
   "applied": false,
   "author": "Algernon",
   "author_id": "14979",
@@ -675,7 +675,7 @@
   "url": "https://github.com/rustdesk/rustdesk"
  },
  {
-  "agree": 11,
+  "agree": 12,
   "applied": false,
   "author": "Algernon",
   "author_id": "14979",
@@ -885,7 +885,7 @@
   "url": "https://github.com/concord-net/FlClash"
  },
  {
-  "agree": 10,
+  "agree": 11,
   "applied": false,
   "author": "muzu",
   "author_id": "17228",
@@ -1020,7 +1020,7 @@
   "url": "https://github.com/komi-store/komi-store"
  },
  {
-  "agree": 12,
+  "agree": 13,
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
@@ -1035,8 +1035,8 @@
   "url": "https://github.com/komikku-app/komikku"
  },
  {
-  "agree": 15,
-  "applied": false,
+  "agree": 16,
+  "applied": true,
   "author": "基米氖",
   "author_id": "17198",
   "category": "tools",
