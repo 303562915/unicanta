@@ -1,7 +1,7 @@
 {
   "about": "Removal-level corrections for the package list, published here so a fix reaches every phone within a week without a release. Same shape as the bundled files/bloat_overrides.json: packages -> {removal, notes{lang}, source, issue}. source=maintainer means we wrote it after confirming on real hardware; source=community means it came in through the level-correction issue form and bloat-corrections.yml checked it. The app lays this file over the bundled table, so an entry here wins.",
-  "version": 51,
-  "updated": "2026-12-25",
+  "version": 52,
+  "updated": "2026-12-26",
   "packages": {
     "com.qualcomm.location": {
       "removal": "Expert",
@@ -2120,6 +2120,276 @@
       "notes": {
         "zh": "OPPO 商城：系统自带的软件 我卸载后没什么影响（一加平板 Pro · ColorOS 14.1.0 · Android 14；社区上报 by D10EE-6E870）",
         "en": "OPPO 商城：系统自带的软件 我卸载后没什么影响（一加平板 Pro · ColorOS 14.1.0 · Android 14；社区上报 by D10EE-6E870）"
+      }
+    },
+    "com.android.systemui.overlay.fingerprint.anim.sw.icon": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "Bubble",
+      "notes": {
+        "zh": "Bubble：Bubble（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "Bubble：Bubble（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.oplus.dfs": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "跨设备文件管理",
+      "notes": {
+        "zh": "跨设备文件管理：跨设备文件管理（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "跨设备文件管理：跨设备文件管理（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.oplus.beidouservice": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "泛北斗消息服务",
+      "notes": {
+        "zh": "泛北斗消息服务：泛北斗消息服务（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "泛北斗消息服务：泛北斗消息服务（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.nearme.instant.card": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "智慧服务框架",
+      "notes": {
+        "zh": "智慧服务框架：智慧服务框架（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "智慧服务框架：智慧服务框架（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.oplus.contentportal": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "内容传送门",
+      "notes": {
+        "zh": "内容传送门：内容传送门（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "内容传送门：内容传送门（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.android.systemui.overlay.fingerprint.anim.tt.icon": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "Transparency",
+      "notes": {
+        "zh": "Transparency：Transparency（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "Transparency：Transparency（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.android.systemui.overlay.fingerprint.anim.tt.press": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "Transparency",
+      "notes": {
+        "zh": "Transparency：Transparency（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "Transparency：Transparency（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.android.systemui.overlay.fingerprint.anim.xw.press": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "Swirl",
+      "notes": {
+        "zh": "Swirl：Swirl（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "Swirl：Swirl（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.android.systemui.overlay.fingerprint.anim.xw.icon": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "Swirl",
+      "notes": {
+        "zh": "Swirl：Swirl（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "Swirl：Swirl（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.android.systemui.overlay.fingerprint.anim.fy.icon": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "Stardust",
+      "notes": {
+        "zh": "Stardust：Stardust（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "Stardust：Stardust（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.android.systemui.overlay.fingerprint.anim.fy.press": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "Stardust",
+      "notes": {
+        "zh": "Stardust：Stardust（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "Stardust：Stardust（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.android.systemui.overlay.fingerprint.anim.jslz.press": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "Sparks",
+      "notes": {
+        "zh": "Sparks：Sparks（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "Sparks：Sparks（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.android.systemui.overlay.fingerprint.anim.jslz.icon": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "Sparks",
+      "notes": {
+        "zh": "Sparks：Sparks（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "Sparks：Sparks（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.android.systemui.overlay.fingerprint.anim.jijian.icon": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "Simple",
+      "notes": {
+        "zh": "Simple：Simple（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "Simple：Simple（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.android.systemui.overlay.fingerprint.anim.xklc.icon": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "Ripple",
+      "notes": {
+        "zh": "Ripple：Ripple（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "Ripple：Ripple（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.android.systemui.overlay.fingerprint.anim.xklc.press": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "Ripple",
+      "notes": {
+        "zh": "Ripple：com.android.systemui.overlay.fingerprint.anim.xklc.press（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "Ripple：com.android.systemui.overlay.fingerprint.anim.xklc.press（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.android.systemui.overlay.fingerprint.anim.huanying.icon": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "Ring",
+      "notes": {
+        "zh": "Ring：Ring（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "Ring：Ring（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.android.systemui.overlay.fingerprint.anim.huanying.press": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "Ring",
+      "notes": {
+        "zh": "Ring：com.android.systemui.overlay.fingerprint.anim.huanying.press（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "Ring：com.android.systemui.overlay.fingerprint.anim.huanying.press（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.android.systemui.overlay.fingerprint.anim.none.press": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "None",
+      "notes": {
+        "zh": "None：None（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "None：None（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.android.systemui.overlay.fingerprint.anim.melodicstream.press": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "Melodic stream",
+      "notes": {
+        "zh": "Melodic stream：Melodic stream（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "Melodic stream：Melodic stream（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.android.systemui.overlay.fingerprint.anim.melodicstream.icon": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "Melodic stream",
+      "notes": {
+        "zh": "Melodic stream：com.android.systemui.overlay.fingerprint.anim.melodicstream.icon（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "Melodic stream：com.android.systemui.overlay.fingerprint.anim.melodicstream.icon（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.android.systemui.overlay.fingerprint.anim.halo.icon": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "Halo",
+      "notes": {
+        "zh": "Halo：Halo（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "Halo：Halo（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.globaldrag.dragplugin": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "GlobalDrag Plugin",
+      "notes": {
+        "zh": "GlobalDrag Plugin：GlobalDrag Plugin（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "GlobalDrag Plugin：GlobalDrag Plugin（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.android.systemui.overlay.fingerprint.anim.ccyh.press": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "Flare",
+      "notes": {
+        "zh": "Flare：Flare（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "Flare：Flare（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.android.systemui.overlay.fingerprint.anim.qy.press": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "Fizz",
+      "notes": {
+        "zh": "Fizz：Fizz（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "Fizz：Fizz（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.android.systemui.overlay.fingerprint.anim.kl.icon": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "Ethereal",
+      "notes": {
+        "zh": "Ethereal：Ethereal（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "Ethereal：Ethereal（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.oplus.voice.crs": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "com.oplus.voice.crs",
+      "notes": {
+        "zh": "com.oplus.voice.crs：com.oplus.voice.crs（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "com.oplus.voice.crs：com.oplus.voice.crs（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
       }
     }
   }
