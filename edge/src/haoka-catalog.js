@@ -230,11 +230,17 @@ export async function syncHaokaCatalog(env = {}, options = {}) {
 
 /** One cron tick: hourly catalog sync + per-account email summaries. */
 export async function runHaokaCron(env = {}, options = {}) {
+  const { notifyHaokaWatchers } = await import("./haoka-watches.js");
+  if (env.HAOKA_SYNC_EXTERNAL === "true") {
+    // The scheduled GitHub Action fetches the private backend and posts a snapshot to
+    // /api/v1/haoka-sync. This Worker still owns storage and email delivery.
+    const notified = await notifyHaokaWatchers(env, options);
+    return { synced: { ok: true, skipped: true, reason: "external" }, notified };
+  }
   const synced = await syncHaokaCatalog(env, options);
   if (synced.skipped) {
     return { synced, notified: { ok: true, skipped: true, reason: "catalog_not_synced" } };
   }
-  const { notifyHaokaWatchers } = await import("./haoka-watches.js");
   const notified = await notifyHaokaWatchers(env, options);
   return { synced, notified };
 }

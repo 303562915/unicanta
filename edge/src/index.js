@@ -36,6 +36,7 @@ import { readHyperosCatalog, refreshHyperosCatalog } from "./hyperos-catalog.js"
 import { readRecommendedApps } from "./recommended-apps.js";
 import { hyperosSubscription, notifyHyperosSubscribers } from "./hyperos-notify.js";
 import { haokaUpdates, haokaWatches } from "./haoka-watches.js";
+import { haokaSync } from "./haoka-sync.js";
 import { runHaokaCron } from "./haoka-catalog.js";
 import { profileEmail } from "./user-email.js";
 import { favoriteApps, notifyFavoriteAppComments } from "./favorite-apps.js";
@@ -153,7 +154,7 @@ function domainOfPath(pathname) {
   if (pathname === "/api/v1/battery-reports" || pathname === "/api/v1/battery-ranking") return "battery";
   // 0089：聊天读口。单独一个域：关掉聊天不该连带关掉社区，聊天出问题也不该让推荐页白屏。
   if (pathname === "/api/v1/hyperos-reviews") return "hyperos";
-  if (pathname === "/api/v1/haoka-watches") return "haoka";
+  if (pathname === "/api/v1/haoka-watches" || pathname === "/api/v1/haoka-sync") return "haoka";
   if (pathname === "/api/v1/chat") return "chat";
   return null;
 }
@@ -483,6 +484,7 @@ export default {
     if (url.pathname === "/api/v1/hyperos-subscription") return hyperosSubscription(request, env);
     if (url.pathname === "/api/v1/haoka-watches") return haokaWatches(request, env);
     if (url.pathname === "/api/v1/haoka-updates") return haokaUpdates(request, env);
+    if (url.pathname === "/api/v1/haoka-sync") return haokaSync(request, env);
     if (url.pathname === "/api/v1/profile-email") return profileEmail(request, env);
     if (url.pathname === "/api/v1/favorite-apps") return favoriteApps(request, env);
     if (url.pathname === "/api/v1/favorite-airports") return favoriteAirports(request, env);
