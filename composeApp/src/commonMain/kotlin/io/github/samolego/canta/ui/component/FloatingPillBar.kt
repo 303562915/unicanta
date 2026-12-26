@@ -82,10 +82,8 @@ import androidx.compose.ui.unit.sp
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.colorControls
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.Shadow
@@ -373,7 +371,8 @@ private fun FloatingDock(
     val textMeasurer = rememberTextMeasurer()
 
     val glassEnabled = glass != FlGlass.None
-    val glassOn = glassEnabled && backdrop != null
+    // 底栏本身是不透明实底（白色），镜片只折射底栏自己的内容，不再采页面背景。
+    val glassOn = glassEnabled
     val lensGlass = glassOn && lensSeeThrough
 
     val systemBottom = WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()
@@ -389,8 +388,8 @@ private fun FloatingDock(
     val currentOnReselect by rememberUpdatedState(onReselect)
     val currentOnGlassActiveChange by rememberUpdatedState(onGlassActiveChange)
 
-    // 底栏玻璃要采样本页背景：玻璃底栏显示期间由宿主录页面，离开时放开。
-    LaunchedEffect(glassOn) { currentOnGlassActiveChange(glassOn) }
+    // 底栏是不透明实底，不再采页面背景：宿主不需要为底栏录页面层。
+    LaunchedEffect(glassOn) { currentOnGlassActiveChange(false) }
     DisposableEffect(Unit) { onDispose { currentOnGlassActiveChange(false) } }
 
     val labelStyle = TextStyle(
@@ -400,9 +399,7 @@ private fun FloatingDock(
     )
     val barShape: Shape = RoundedCornerShape(percent = 50)
     val surface = FlSurfaceLevel.floatingOf(colors).colorOf(colors)
-    // FlClash 的 pill 底色：亮 0x93F4F4F4（白 57.6%），暗 surfaceContainer 48%。
-    val glassTint = if (dark) colors.surfaceContainer.copy(alpha = 0.48f) else Color(0x93F4F4F4)
-    val containerColor = if (glassOn) glassTint else surface
+    val containerColor = surface
     val shadowColor = Color.Black
     val shadowStrength = if (dark) 3f else 1f
     val hairlineColor = when {
@@ -412,13 +409,9 @@ private fun FloatingDock(
     }
     val platterColor = if (dark) lerp(colors.secondary, Color.Black, 0.88f) else colors.secondaryContainer
 
-    // 一个私有层录「隐形的主色图标行」，镜片通过 combined(page, tabs) 折射/放大它。
+    // 私有层录一份「不透明底栏 + 主色图标」的副本，长按镜片只折射这一层（不透出页面）。
     val tabsBackdrop = if (lensGlass) rememberLayerBackdrop() else null
-    val lensBackdrop = if (lensGlass && backdrop != null && tabsBackdrop != null) {
-        rememberCombinedBackdrop(backdrop, tabsBackdrop)
-    } else {
-        backdrop
-    }
+    val lensBackdrop = tabsBackdrop
 
     Box(
         modifier = modifier.fillMaxWidth(),
@@ -729,9 +722,9 @@ private fun DockBarContent(
                     scaleY = scale
                     translationX = pull
                 }
-                .then(if (glassOn) gestureModifier else Modifier)
+                .then(gestureModifier)
                 .then(
-                    if (glassOn && backdrop != null) {
+                    if (glassOn) {
                         Modifier
                             .dropShadow(
                                 shape = barShape,
@@ -751,14 +744,8 @@ private fun DockBarContent(
                                     alpha = 0.04f * shadowStrength,
                                 ),
                             )
-                            .drawBackdrop(
-                                backdrop = backdrop,
-                                shape = { barShape },
-                                effects = {
-                                    colorControls(saturation = if (isDark) 1.925f else 2.1f)
-                                },
-                                onDrawSurface = { drawRect(containerColor) },
-                            )
+                            // 底栏是不透明实底，不再采样页面；只有长按镜片自己折射。
+                            .background(containerColor, barShape)
                             .border(0.67.dp, hairlineColor, barShape)
                     } else {
                         Modifier.background(containerColor, barShape)
@@ -840,32 +827,17 @@ private fun DockBarContent(
                         }
                     }
 
-                    // 3) 隐形的主色图标行：alpha 0 不可见，但 layerBackdrop 会录下来给镜片采样；
-                    //    按下时每个格子统一放大到 1.16（v3ray LocalLiquidTabScale），只放大图标本身。
-                    if (tabsBackdrop != null && backdrop != null) {
+                    // 3) 隐形的主色图标行：alpha 0 不可见，但 layerBackdrop 会录下「不透明底栏 + 主色图标」
+                    //    给镜片折射；按下时每个格子统一放大到 1.16（v3ray LocalLiquidTabScale）。
+                    if (tabsBackdrop != null) {
                         Row(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .clearAndSetSemantics {}
                                 .alpha(0f)
                                 .layerBackdrop(tabsBackdrop)
-                                .padding(horizontal = with(density) { metrics.inset.dp })
-                                .drawBackdrop(
-                                    backdrop = backdrop,
-                                    shape = { barShape },
-                                    effects = {
-                                        val progress = motion.lift.value
-                                        colorControls(saturation = if (isDark) 1.925f else 2.1f)
-                                        lens(
-                                            5.5.dp.toPx() * progress,
-                                            4.3.dp.toPx() * progress,
-                                        )
-                                    },
-                                    highlight = {
-                                        Highlight.Default.copy(alpha = motion.lift.value)
-                                    },
-                                    onDrawSurface = { drawRect(containerColor) },
-                                ),
+                                .background(containerColor, barShape)
+                                .padding(horizontal = with(density) { metrics.inset.dp }),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             items.forEachIndexed { index, item ->
@@ -881,8 +853,9 @@ private fun DockBarContent(
                         }
                     }
 
-                    // 4) 抬起的镜片，画在最后：采样页面 + 主色图标行，宽高各自按弹簧值缩放（中心原点，上下对称）。
-                    if (lensGlass && lensBackdrop != null && backdrop != null) {
+                    // 4) 抬起的镜片，画在最后：只折射底栏自己的内容（不透明底 + 主色图标），
+                    //    宽高按弹簧值缩放（中心原点，上下对称），长按时可超出底栏上下。
+                    if (lensGlass && lensBackdrop != null) {
                         Box(
                             modifier = Modifier
                                 .drawBackdrop(
