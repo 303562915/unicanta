@@ -18,6 +18,8 @@ const RELEASE_URLS = [
   "https://raw.githubusercontent.com/303562915/unicanta/gh-pages/development.json",
   "https://303562915.github.io/unicanta/latest.json",
   "https://303562915.github.io/unicanta/development.json",
+  "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/download/latest.json",
+  "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/download/development.json",
 ];
 const RELEASE_FIELDS = new Set([
   "version", "version_name", "version_code", "tag", "tag_name", "published_at", "commit", "sha",
@@ -69,12 +71,12 @@ async function releaseInfo() {
   const sources = [];
   let stable = null;
   let development = null;
-  // Keep the requested source order; a successful channel is retained while the remaining
-  // sources are tried as fallback for the other channel.
-  for (let index = 0; index < RELEASE_URLS.length; index += 1) {
+  // 三个来源都由 pages.yml 从同一份 _site 生成/发布：gh-pages 原始文件、GitHub Pages、
+  // 图床镜像。这里并行检查全部来源，便于在后台看到各来源是否同步；某个来源失败时仍用其它来源的值。
+  const results = await Promise.all(RELEASE_URLS.map((url) => fetchReleaseSource(url)));
+  for (let index = 0; index < results.length; index += 1) {
     const channel = index % 2 === 0 ? "stable" : "development";
-    if ((channel === "stable" && stable !== null) || (channel === "development" && development !== null)) continue;
-    const source = await fetchReleaseSource(RELEASE_URLS[index]);
+    const source = results[index];
     if (source.ok) {
       sources.push({ url: source.url, ok: true });
       if (channel === "stable" && stable === null) stable = source.value;
@@ -292,11 +294,11 @@ async function configInventory() {
     {
       key: "release_manifests",
       label: "稳定版与开发版发布信息",
-      authority: "GitHub 仓库与 GitHub Pages 发布清单",
-      source: "gh-pages/latest.json / gh-pages/development.json",
+      authority: "gh-pages、GitHub Pages 与图床镜像同源发布",
+      source: "gh-pages/latest.json · GitHub Pages · 图床 unicanta/download",
       editable: false,
       consumed: true,
-      note: "本模块只读抓取发布清单，不触发发布、不写 GitHub。",
+      note: "本模块只读抓取发布清单，不触发发布、不写 GitHub；三个来源由同一次 pages.yml 发布同步生成。",
     },
     {
       key: "admin_credentials",
