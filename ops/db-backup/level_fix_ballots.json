@@ -2168,6 +2168,12 @@
  {
   "choice": "bootloop",
   "dimension": "impact",
+  "pkg": "com.qualcomm.qti.qms.service.trustzoneaccess",
+  "votes": 2
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
   "pkg": "com.qualcomm.qti.services.systemhelper",
   "votes": 3
  },
@@ -2529,6 +2535,18 @@
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.xiaomi.joyose",
+  "votes": 1
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.xiaomi.location.fused",
+  "votes": 1
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.xiaomi.location.fused",
   "votes": 1
  },
  {

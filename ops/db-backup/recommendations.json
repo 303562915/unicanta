@@ -270,7 +270,7 @@
   "url": "https://github.com/Baka-SU/BakaSU"
  },
  {
-  "agree": 5,
+  "agree": 6,
   "applied": false,
   "author": "🌹🌹🌹",
   "author_id": "25679",
@@ -345,7 +345,7 @@
   "url": "https://github.com/kurikomi-labs/komi-store"
  },
  {
-  "agree": 10,
+  "agree": 12,
   "applied": false,
   "author": "蜡笔小新",
   "author_id": "26811",
@@ -375,8 +375,8 @@
   "url": "https://github.com/jur10n/missav_client"
  },
  {
-  "agree": 10,
-  "applied": false,
+  "agree": 11,
+  "applied": true,
   "author": "秋山",
   "author_id": "31165",
   "category": "system",
