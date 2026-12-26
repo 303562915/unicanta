@@ -1,6 +1,7 @@
 package io.github.samolego.canta.ui.screen
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -70,13 +71,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
@@ -3093,23 +3091,35 @@ private fun RelatedPlansPanel(
                 }
             }
             LazyColumn(modifier = Modifier.fillMaxSize()) {
-                item("mine-header") {
-                    SectionLabel(
-                        title = stringResource(Res.string.app_plans_this_model),
-                        hint = if (plans.isEmpty()) {
-                            if (loading) {
-                        stringResource(Res.string.app_plans_loading_model)
-                    } else {
-                        stringResource(Res.string.app_plans_model_empty)
+                item("mine-section") {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                            .then(
+                                if (highlightMine) {
+                                    Modifier.border(1.5.dp, Color.Red, RoundedCornerShape(8.dp))
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                    ) {
+                        SectionLabel(
+                            title = stringResource(Res.string.app_plans_this_model),
+                            hint = if (plans.isEmpty()) {
+                                if (loading) {
+                                    stringResource(Res.string.app_plans_loading_model)
+                                } else {
+                                    stringResource(Res.string.app_plans_model_empty)
+                                }
+                            } else {
+                                stringResource(Res.string.app_plans_model_sub)
+                            },
+                        )
+                        plans.forEach { plan ->
+                            RelatedPlanRow(plan = plan, onOpen = { onOpenPlan(plan.id) })
+                        }
                     }
-                        } else {
-                            stringResource(Res.string.app_plans_model_sub)
-                        },
-                        highlighted = highlightMine,
-                    )
-                }
-                items(plans, key = { "mine-${it.id}" }) { plan ->
-                    RelatedPlanRow(plan = plan, onOpen = { onOpenPlan(plan.id) })
                 }
                 item("wider-header") {
                     SectionLabel(
@@ -3135,7 +3145,7 @@ private fun RelatedPlansPanel(
 
 /** 抽屉里两层之间的分隔标题：说清这一批是按什么筛出来的。 */
 @Composable
-private fun SectionLabel(title: String, hint: String, highlighted: Boolean = false) {
+private fun SectionLabel(title: String, hint: String) {
     val scheme = MaterialTheme.colorScheme
     Column(
         modifier = Modifier
@@ -3146,20 +3156,6 @@ private fun SectionLabel(title: String, hint: String, highlighted: Boolean = fal
             text = title,
             style = FlText.caption1.copy(fontWeight = FontWeight.SemiBold),
             color = scheme.onSurface,
-            modifier = if (highlighted) {
-                Modifier.drawBehind {
-                    val padX = 4.dp.toPx()
-                    val padY = 2.dp.toPx()
-                    drawRect(
-                        color = Color.Red,
-                        topLeft = Offset(-padX, -padY),
-                        size = Size(size.width + padX * 2, size.height + padY * 2),
-                        style = Stroke(width = 1.5.dp.toPx()),
-                    )
-                }
-            } else {
-                Modifier
-            },
         )
         Text(text = hint, style = FlText.caption2, color = scheme.outline)
     }
