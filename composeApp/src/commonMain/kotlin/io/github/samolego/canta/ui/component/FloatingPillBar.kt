@@ -1,8 +1,5 @@
 package io.github.samolego.canta.ui.component
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.SpringSpec
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -24,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -31,31 +29,39 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.shadow.Shadow as DropShadow
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -65,16 +71,22 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.colorControls
 import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.Shadow
 import io.github.samolego.canta.ui.fl.FlGlass
@@ -84,11 +96,15 @@ import io.github.samolego.canta.ui.fl.FlNavBarStyle
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.ui.fl.isDark
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
+import kotlin.math.sign
 
 /** One destination of the bottom bar. */
 data class BottomBarItem(
@@ -103,8 +119,8 @@ data class BottomBarItem(
 )
 
 // ---------------------------------------------------------------------------
-// 从 FlClash 的 plugins/prism_ui/lib/navigation_dock.dart 逐项搬过来的常量。
-// 参考文件在仓库 reference/flclash/ 下。
+// 布局常量：prism_ui/navigation_dock.dart（FlClash）与 v3ray MainNavigationBar.kt 同一套数。
+// 参考源码在仓库 reference/flclash/。
 // ---------------------------------------------------------------------------
 private val DockBarHeight = 62.dp
 private val DockBarPadding = 4.dp
@@ -116,47 +132,46 @@ private val DockTitleRoom = 12.dp
 private val DockCrowdedOverlap = 20.dp
 private val DockMinFourLens = 94.dp
 private const val DockFullWidthCount = 5
-private val DockWidestPhone = 440.dp
 private val DockIconSize = 28.dp
 private val DockLabelGap = 1.dp
 private val DockLabelInset = 2.dp
 private val DockLabelSize = 10.sp
 private val DockLabelLeading = 12.sp
 private val DockContentLift = 1.dp
-private val DockMinLabelSize = 9.sp
-// FlClash 的 _lensMagnify = 0.16（镜片里内容放大 16%）；用户明确要"清晰、不要放大"，这里置 0。
-private const val DockLensMagnify = 0f
+private val DockMinLabelScale = 0.9f
 private const val DockLensGrowth = 8f
-private const val DockLiftSnap = 0.975f
-private const val DockLiftRelease = 0.04f
 private const val DockJellyAspect = 1.4f
 private const val DockOverdrag = 0.35f
 private const val DockPullLimit = 7f / 32f
-private const val DockPullStretch = 0.5f
 
-// FlClash 的 SpringDescription：withDampingRatio 的照抄；withDurationAndBounce 按
-// stiffness = (2π/period)^2、dampingRatio = 1 - bounce 换算成 Compose 的 spring()。
-private fun dockSpring(dampingRatio: Float, stiffness: Float): SpringSpec<Float> =
-    spring(dampingRatio = dampingRatio, stiffness = stiffness, visibilityThreshold = 0.001f)
-
-private fun dockSpring(durationMs: Int, bounce: Float = 0f): SpringSpec<Float> {
-    val period = durationMs / 1000f
-    val stiffness = (2f * PI.toFloat() / period).pow(2)
-    return dockSpring(dampingRatio = 1f - bounce, stiffness = stiffness)
-}
-
-private val DockTrackSpring = dockSpring(120)
-private val DockPressSpring = dockSpring(dampingRatio = 0.593f, stiffness = 311f)
-private val DockFollowSpring = dockSpring(dampingRatio = 0.9f, stiffness = 1024f)
-private val DockLiftSpring = dockSpring(250)
-private val DockTravelSpring = dockSpring(400, bounce = 0.15f)
-private val DockJellySpring = dockSpring(dampingRatio = 0.4f, stiffness = 100f)
-private val DockSettleSpring = dockSpring(500, bounce = 0.32f)
+// v3ray / FlClash 的弹簧参数（MainNavigationBar.kt 420-455 行）。
+private const val DockFollowStiffness = 1024f
+private const val DockFollowRatio = 0.9f
+private const val DockTravelStiffness = 260f
+private const val DockTravelRatio = 0.72f
+private const val DockSwellStiffness = 311f
+private const val DockSwellRatio = 0.593f
+private const val DockLiftStiffness = 420f
+private const val DockTrackStiffness = 2000f
+private const val DockLiftSnap = 0.975f
+private const val DockLiftRelease = 0.04f
+private const val DockGlowPeak = 0.06f
+private const val DockGlowReachDp = 28f
+private const val DockGlowInStiffness = 4000f
+private const val DockGlowOutStiffness = 160f
+private const val DockJellyStretch = 0.2f
+private const val DockJellySquash = 0.15f
+private const val DockJellySpeed = 3f
+private const val DockJellyBrake = 25f
+private const val DockTabPressScale = 1.16f
+private const val DockPressGrowthDp = 16f
 
 private fun dockRubberBand(overshoot: Float, limit: Float): Float {
     val pull = 1f - 1f / (abs(overshoot) * 0.55f / limit + 1f)
     return limit * pull * (if (overshoot < 0f) -1f else 1f)
 }
+
+private fun dockSaturate(value: Float): Float = 1f - 2f / ((kotlin.math.exp(2f * value.toDouble()) + 1.0).toFloat())
 
 // ---------------------------------------------------------------------------
 // navigation_dock.dart 的 _DockLayout：每个目的地占一个 cell，lens 落在 cell 中心。
@@ -212,19 +227,6 @@ private class DockLayout(
         var index = 0
         while (index < lastIndex - 1 && dx > centers[index + 1]) index++
         return index + (dx - centers[index]) / pitchAt(index.toFloat())
-    }
-
-    /** 镜片在 position 处时的矩形：[left, top, width, height]，相对底栏内容区左上角（dp）。 */
-    fun lensRect(position: Float, stretch: Float, height: Float, lift: Float): FloatArray {
-        val growth = DockLensGrowth * 2f * lift
-        val width = (lensAt(position) + growth) * (1f + stretch)
-        val lensHeight = (height + growth) * (1f - stretch * DockJellyAspect)
-        return floatArrayOf(
-            centerAt(position) - width / 2f,
-            (height - lensHeight) / 2f,
-            width,
-            lensHeight,
-        )
     }
 
     companion object {
@@ -288,7 +290,6 @@ private fun dockFourSpread(shortTitles: Boolean) = DockSpread(
     slack = 82f,
 )
 
-/** navigation_dock.dart 的 _dockLayout：按标题宽度排 cell / lens。 */
 private fun dockLayout(span: Float, titles: List<Float>): DockLayout {
     val count = titles.size
     if (count <= 3) {
@@ -310,7 +311,7 @@ private fun dockLayout(span: Float, titles: List<Float>): DockLayout {
 }
 
 // ---------------------------------------------------------------------------
-// 入口：和原来一样的签名，内部换成 FlClash 的 dock。
+// 入口：和原来一样的签名。
 // ---------------------------------------------------------------------------
 @Composable
 fun FloatingPillBar(
@@ -321,19 +322,15 @@ fun FloatingPillBar(
     style: FlNavBarStyle = FlNavBarStyle.Floating,
     glass: FlGlass = FlGlass.Standard,
     lensSeeThrough: Boolean = true,
-    /** 保留旧参数；FlClash 的 dock 没有 alpha 覆盖，这里忽略。 */
     barAlpha: Float? = null,
-    /** 保留旧参数；FlClash 按标题宽度排布，这里忽略。 */
     equalItemWidths: Boolean = false,
-    /** 只有两格等场景收窄胶囊；null = FlClash 的默认宽度。 */
     contentWidth: Dp? = null,
-    /** 玻璃要采样页面背景的开始/结束（宿主据此只在需要时录制页面）。 */
     onGlassActiveChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     if (items.isEmpty()) return
     if (style == FlNavBarStyle.Docked) {
-        DockedDock(items, onSelect, onReselect, glass, backdrop, modifier)
+        DockedDock(items, onSelect, onReselect, modifier)
         return
     }
     FloatingDock(
@@ -350,7 +347,10 @@ fun FloatingPillBar(
 }
 
 // ---------------------------------------------------------------------------
-// navigation_dock.dart 的 NavigationDock + FloatingNavigationBar
+// 按 v3ray MainNavigationBar.kt 的 GlassDockLayout 移植：
+//  - 弹簧用 DockMotion + withFrameNanos 帧循环（换目标保留速度，跟手）；
+//  - 镜片与底板都是 width(maxLens).fillMaxHeight()、默认中心原点缩放，上下对称；
+//  - 镜片里的图标是「隐形主色行」被 layerBackdrop 录下来，由镜片折射/放大，不再单独缩放内容。
 // ---------------------------------------------------------------------------
 @Composable
 private fun FloatingDock(
@@ -366,22 +366,22 @@ private fun FloatingDock(
 ) {
     val colors = MaterialTheme.colorScheme
     val dark = colors.isDark
-    val glassEnabled = glass != FlGlass.None
-    val barGlass = glassEnabled && backdrop != null
-    val haptics = LocalHapticFeedback.current
     val density = LocalDensity.current
-    val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
+    val ltr = LocalLayoutDirection.current == LayoutDirection.Ltr
+    val viewConfiguration = LocalViewConfiguration.current
     val textMeasurer = rememberTextMeasurer()
+
+    val glassEnabled = glass != FlGlass.None
+    val glassOn = glassEnabled && backdrop != null
+    val lensGlass = glassOn && lensSeeThrough
+
     val systemBottom = WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()
     val bottomMargin = maxOf(DockEdgeMargin, systemBottom)
 
     val selectedIndex = items.indexOfFirst { it.selected }.coerceAtLeast(0)
     val lastIndex = items.lastIndex
-
-    val lens = remember { Animatable(selectedIndex.toFloat()) }
-    val lift = remember { Animatable(0f) }
-    val swell = remember { Animatable(0f) }
-    val stretch = remember { Animatable(0f) }
+    val tabsCount = items.size
 
     val currentItems by rememberUpdatedState(items)
     val currentSelected by rememberUpdatedState(selectedIndex)
@@ -389,358 +389,554 @@ private fun FloatingDock(
     val currentOnReselect by rememberUpdatedState(onReselect)
     val currentOnGlassActiveChange by rememberUpdatedState(onGlassActiveChange)
 
-    // 镜片玻璃只在按下（lifted）期间存在，同 FlClash 的 `glass && _lifted`。
-    var lensLifted by remember { mutableStateOf(false) }
-
-    // 底栏玻璃要采样本页背景：常驻录制只发生在玻璃底栏显示期间。
-    LaunchedEffect(barGlass) { currentOnGlassActiveChange(barGlass) }
+    // 底栏玻璃要采样本页背景：玻璃底栏显示期间由宿主录页面，离开时放开。
+    LaunchedEffect(glassOn) { currentOnGlassActiveChange(glassOn) }
     DisposableEffect(Unit) { onDispose { currentOnGlassActiveChange(false) } }
 
-    LaunchedEffect(selectedIndex) {
-        if (!lensLifted) lens.animateTo(selectedIndex.toFloat(), DockTravelSpring)
-    }
-
     val labelStyle = TextStyle(
+        fontWeight = FontWeight.Medium,
         fontSize = DockLabelSize,
         lineHeight = DockLabelLeading,
-        fontWeight = FontWeight.Medium,
     )
-    val pillShape: Shape = RoundedCornerShape(percent = 50)
-    val platterColor = if (dark) lerp(colors.secondary, Color.Black, 0.88f) else colors.secondaryContainer
-    val barColor = FlSurfaceLevel.floatingOf(colors).colorOf(colors)
-    val shadowStrength = if (dark) 3f else 1f
-    // FlClash 的 LiquidGlassStyle.pill 底色：亮 0x93F4F4F4（白 57.6%），暗 surfaceContainer 48%。
+    val barShape: Shape = RoundedCornerShape(percent = 50)
+    val surface = FlSurfaceLevel.floatingOf(colors).colorOf(colors)
+    // FlClash 的 pill 底色：亮 0x93F4F4F4（白 57.6%），暗 surfaceContainer 48%。
     val glassTint = if (dark) colors.surfaceContainer.copy(alpha = 0.48f) else Color(0x93F4F4F4)
+    val containerColor = if (glassOn) glassTint else surface
+    val shadowColor = Color.Black
+    val shadowStrength = if (dark) 3f else 1f
     val hairlineColor = when {
-        !barGlass -> colors.outlineVariant.copy(alpha = 0.45f)
+        !glassOn -> colors.outlineVariant.copy(alpha = 0.45f)
         dark -> Color.White.copy(alpha = 0.12f)
         else -> Color.Black.copy(alpha = 0.105f)
     }
+    val platterColor = if (dark) lerp(colors.secondary, Color.Black, 0.88f) else colors.secondaryContainer
+
+    // 一个私有层录「隐形的主色图标行」，镜片通过 combined(page, tabs) 折射/放大它。
+    val tabsBackdrop = if (lensGlass) rememberLayerBackdrop() else null
+    val lensBackdrop = if (lensGlass && backdrop != null && tabsBackdrop != null) {
+        rememberCombinedBackdrop(backdrop, tabsBackdrop)
+    } else {
+        backdrop
+    }
 
     Box(
-        modifier = modifier.fillMaxWidth().padding(top = DockShadowRoom, bottom = bottomMargin),
-        contentAlignment = Alignment.Center,
+        modifier = modifier.fillMaxWidth(),
+        contentAlignment = Alignment.BottomCenter,
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            val defaultBarWidth = if (items.size >= DockFullWidthCount) {
-                DockWidestPhone - DockEdgeMargin * 2
-            } else {
-                DockMaxItemExtent * items.size + DockBarPadding * 4
-            }
-            val available = (maxWidth - DockEdgeMargin * 2).coerceAtLeast(0.dp)
-            val barWidth = minOf(available, contentWidth ?: defaultBarWidth)
-            val barHeight = DockBarHeight
-            val innerWidthDp = (barWidth - DockBarPadding * 2).value
-            val innerHeightDp = (barHeight - DockBarPadding * 2).value
+        val cap: Dp = if (tabsCount >= DockFullWidthCount) Dp.Unspecified else (DockMaxItemExtent * tabsCount + DockBarPadding * 4)
+        Box(
+            modifier = Modifier
+                .padding(
+                    start = DockEdgeMargin,
+                    end = DockEdgeMargin,
+                    top = DockShadowRoom,
+                    bottom = bottomMargin,
+                )
+                .height(DockBarHeight)
+                .then(if (cap.isSpecified) Modifier.widthIn(max = cap) else Modifier)
+                .fillMaxWidth(),
+        ) {
+            DockBarContent(
+                items = items,
+                labels = items.map { it.label },
+                labelStyle = labelStyle,
+                selectedIndex = selectedIndex,
+                lastIndex = lastIndex,
+                backdrop = backdrop,
+                lensBackdrop = lensBackdrop,
+                tabsBackdrop = tabsBackdrop,
+                glass = glass,
+                glassOn = glassOn,
+                lensGlass = lensGlass,
+                containerColor = containerColor,
+                platterColor = platterColor,
+                shadowColor = shadowColor,
+                shadowStrength = shadowStrength,
+                hairlineColor = hairlineColor,
+                barShape = barShape,
+                textMeasurer = textMeasurer,
+                density = density,
+                ltr = ltr,
+                haptics = haptics,
+                viewConfiguration = viewConfiguration,
+                currentItems = { currentItems },
+                currentSelected = { currentSelected },
+                currentOnSelect = { currentOnSelect(it) },
+                currentOnReselect = { currentOnReselect(it) },
+            )
+        }
+    }
+}
 
-            val labelWidthsDp = items.map { item ->
-                val px = textMeasurer.measure(
-                    text = AnnotatedString(item.label),
+@Composable
+private fun DockBarContent(
+    items: List<BottomBarItem>,
+    labels: List<String>,
+    labelStyle: TextStyle,
+    selectedIndex: Int,
+    lastIndex: Int,
+    backdrop: LayerBackdrop?,
+    lensBackdrop: LayerBackdrop?,
+    tabsBackdrop: LayerBackdrop?,
+    glass: FlGlass,
+    glassOn: Boolean,
+    lensGlass: Boolean,
+    containerColor: Color,
+    platterColor: Color,
+    shadowColor: Color,
+    shadowStrength: Float,
+    hairlineColor: Color,
+    barShape: Shape,
+    textMeasurer: androidx.compose.ui.text.TextMeasurer,
+    density: Density,
+    ltr: Boolean,
+    haptics: androidx.compose.ui.hapticfeedback.HapticFeedback,
+    viewConfiguration: androidx.compose.ui.platform.ViewConfiguration,
+    currentItems: () -> List<BottomBarItem>,
+    currentSelected: () -> Int,
+    currentOnSelect: (String) -> Unit,
+    currentOnReselect: (String) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val isDark = scheme.isDark
+    val tabsCount = items.size
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val barWidthPx = constraints.maxWidth.toFloat()
+        val innerPadPx = with(density) { DockBarPadding.toPx() }
+        val contentWidthPx = (barWidthPx - innerPadPx * 2f).coerceAtLeast(1f)
+        val innerHeightPx = (constraints.maxHeight - innerPadPx * 2f).coerceAtLeast(1f)
+
+        val labelWidthsPx = remember(labels, labelStyle) {
+            labels.map { label ->
+                textMeasurer.measure(
+                    AnnotatedString(label),
                     style = labelStyle,
                     maxLines = 1,
-                    softWrap = false,
-                ).size.width
-                with(density) { px.toDp().value }
+                ).size.width.toFloat()
             }
-            val layout = remember(innerWidthDp, labelWidthsDp) { dockLayout(innerWidthDp, labelWidthsDp) }
-            val currentLayout by rememberUpdatedState(layout)
+        }
+        val metrics = remember(contentWidthPx, labelWidthsPx) {
+            dockLayout(contentWidthPx / density.density, labelWidthsPx.map { it / density.density })
+        }
+        val metricsState = rememberUpdatedState(metrics)
+        val contentState = rememberUpdatedState(contentWidthPx)
+        val innerPadState = rememberUpdatedState(innerPadPx)
+        val ltrState = rememberUpdatedState(ltr)
+        val selectedState = rememberUpdatedState(selectedIndex)
 
-            val baseLensWidth = (layout.lenses.maxOrNull() ?: 1f).coerceAtLeast(1f)
-            val baseLensHeight = innerHeightDp.coerceAtLeast(1f)
-
-            val lensRect: () -> FloatArray = {
-                layout.lensRect(
-                    position = lens.value,
-                    stretch = stretch.value,
-                    height = innerHeightDp,
-                    lift = lift.value,
-                )
+        val labelInsetPx = with(density) { DockLabelInset.toPx() }
+        val renderedLabelStyle = remember(labelStyle, metrics, labelWidthsPx) {
+            var scale = 1f
+            metrics.cells.forEachIndexed { index, cell ->
+                val room = cell * density.density - labelInsetPx * 2f
+                val width = labelWidthsPx[index]
+                if (room > 0f && width > room) scale = min(scale, room / width)
             }
+            labelStyle.copy(fontSize = labelStyle.fontSize * max(scale, DockMinLabelScale))
+        }
 
-            val barModifier = Modifier
-                .width(barWidth)
-                .height(barHeight)
-                .dropShadow(
-                    shape = pillShape,
-                    shadow = DropShadow(
-                        radius = 24.dp,
-                        color = Color.Black,
-                        offset = DpOffset(0.dp, 8.dp),
-                        alpha = 0.08f * shadowStrength,
-                    ),
-                )
-                .dropShadow(
-                    shape = pillShape,
-                    shadow = DropShadow(
-                        radius = 3.dp,
-                        color = Color.Black,
-                        offset = DpOffset(0.dp, 1.dp),
-                        alpha = 0.04f * shadowStrength,
-                    ),
-                )
-                .graphicsLayer {
-                    val grow = minOf(0.25f, 16f / barWidth.value.coerceAtLeast(1f))
-                    val scale = 1f + swell.value.coerceIn(0f, 1f) * grow
-                    scaleX = scale
-                    scaleY = scale
+        val maxLensPx = remember(metrics) {
+            (metrics.lenses.maxOrNull() ?: 1f).coerceAtLeast(1f) * density.density
+        }
+        val maxLensDp = with(density) { maxLensPx.toDp() }
+
+        // ---- 弹簧 + 帧循环（v3ray DockMotion） ----
+        val wakeChannel = remember { Channel<Unit>(Channel.CONFLATED) }
+        val motion = remember { DockMotion(selectedIndex.toFloat()) { wakeChannel.trySend(Unit) } }
+        var pressedIndex by remember { mutableIntStateOf(-1) }
+        var dragging by remember { mutableStateOf(false) }
+        var dropping by remember { mutableStateOf(false) }
+        var pressX by remember { mutableFloatStateOf(0f) }
+        val glowX = remember { mutableFloatStateOf(0f) }
+        val glowY = remember { mutableFloatStateOf(0f) }
+        val lastTapAt = remember { longArrayOf(0L) }
+
+        LaunchedEffect(motion) {
+            var lastFrame = 0L
+            while (isActive) {
+                if (!motion.anyActive()) {
+                    wakeChannel.receive()
+                    lastFrame = 0L
                 }
-                .then(
-                    if (barGlass && backdrop != null) {
-                        Modifier.drawBackdrop(
-                            backdrop = backdrop,
-                            shape = { pillShape },
-                            effects = {
-                                vibrancy()
-                                blur(8.dp.toPx())
-                            },
-                            onDrawSurface = { drawRect(glassTint) },
-                        )
+                withFrameNanos { now ->
+                    val dt = if (lastFrame == 0L) {
+                        1f / 60f
                     } else {
-                        Modifier.background(barColor, pillShape)
+                        ((now - lastFrame) / 1_000_000_000f).coerceIn(1f / 240f, 1f / 60f)
+                    }
+                    lastFrame = now
+                    val velocity = motion.lens.velocity
+                    val braking = max(0f, -motion.lens.acceleration * sign(velocity))
+                    motion.jelly.to(
+                        DockJellyStretch * dockSaturate(abs(velocity) / DockJellySpeed) -
+                            DockJellySquash * dockSaturate(braking / DockJellyBrake),
+                        100f,
+                        0.4f,
+                    )
+                    motion.step(dt)
+                    if (dropping && pressedIndex < 0 && motion.lift.value >= DockLiftSnap &&
+                        abs(motion.lens.target - motion.lens.value) <= DockLiftRelease
+                    ) {
+                        dropping = false
+                        motion.lift.to(0f, DockLiftStiffness, 1f)
+                    }
+                }
+            }
+        }
+
+        val positionAt: (Float) -> Float = { x ->
+            val local = x - innerPadState.value
+            val dx = if (ltrState.value) local else contentState.value - local
+            val raw = metricsState.value.positionOf(dx / density.density)
+            val last = lastIndex.toFloat()
+            when {
+                raw < 0f -> dockRubberBand(raw, DockOverdrag)
+                raw > last -> last + dockRubberBand(raw - last, DockOverdrag)
+                else -> raw
+            }
+        }
+        val indexAt: (Float) -> Int = { position ->
+            metricsState.value.indexAt(metricsState.value.centerAt(position)).coerceIn(0, lastIndex)
+        }
+
+        val tap: (Int, Long) -> Unit = { index, uptime ->
+            val current = currentSelected()
+            if (index != current) {
+                lastTapAt[0] = 0L
+                currentItems().getOrNull(index)?.let { currentOnSelect(it.key) }
+            } else {
+                val previous = lastTapAt[0]
+                if (previous != 0L && uptime - previous in 1..viewConfiguration.doubleTapTimeoutMillis) {
+                    lastTapAt[0] = 0L
+                    currentItems().getOrNull(index)?.let { currentOnReselect(it.key) }
+                } else {
+                    lastTapAt[0] = uptime
+                }
+            }
+        }
+        val select: (Int) -> Unit = { index ->
+            currentItems().getOrNull(index)?.let { currentOnSelect(it.key) }
+        }
+
+        val gestureModifier = Modifier.pointerInput(motion, tabsCount) {
+            val slop = viewConfiguration.touchSlop
+            val tracker = VelocityTracker()
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                var pressed = indexAt(positionAt(down.position.x))
+                pressedIndex = pressed
+                pressX = down.position.x
+                dragging = false
+                dropping = false
+                tracker.resetTracking()
+                tracker.addPosition(down.uptimeMillis, down.position)
+                glowX.floatValue = down.position.x
+                glowY.floatValue = down.position.y
+                motion.glowSpread.jumpTo(0f)
+                motion.glow.to(1f, DockGlowInStiffness, 1f)
+                motion.swell.to(1f, DockSwellStiffness, DockSwellRatio)
+                motion.lift.to(1f, DockLiftStiffness, 1f)
+                motion.lens.to(pressed.toFloat(), DockTravelStiffness, DockTravelRatio)
+                motion.wake()
+
+                var wasDragging = false
+                while (true) {
+                    val event = awaitPointerEvent()
+                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                    val up = change.changedToUpIgnoreConsumed()
+                    if (up || !change.pressed) {
+                        tracker.addPosition(change.uptimeMillis, change.position)
+                        val velocityX = tracker.calculateVelocity().x
+                        val target = if (up && wasDragging) {
+                            val pitch = metricsState.value.pitchAt(motion.lens.target) * density.density
+                            val direction = if (ltrState.value) 1f else -1f
+                            val lead = velocityX / pitch.coerceAtLeast(1f) * direction * 0.1f
+                            (motion.lens.target + lead).roundToInt()
+                                .coerceIn(pressed - 1, pressed + 1)
+                                .coerceIn(0, lastIndex)
+                        } else {
+                            pressed
+                        }
+                        pressedIndex = -1
+                        dragging = false
+                        dropping = true
+                        motion.lens.to(
+                            (if (up) target else selectedState.value).toFloat(),
+                            DockTravelStiffness,
+                            DockTravelRatio,
+                        )
+                        motion.swell.to(0f, DockSwellStiffness, DockSwellRatio)
+                        motion.stretch.to(0f, DockTrackStiffness, 1f)
+                        motion.glow.to(0f, DockGlowOutStiffness, 1f)
+                        motion.glowSpread.to(1f, DockGlowOutStiffness, 1f)
+                        motion.wake()
+                        if (up) {
+                            if (wasDragging) select(target) else tap(target, change.uptimeMillis)
+                        }
+                        break
+                    }
+
+                    tracker.addPosition(change.uptimeMillis, change.position)
+                    glowX.floatValue = change.position.x
+                    glowY.floatValue = change.position.y
+                    if (!dragging && abs(change.position.x - pressX) >= slop) {
+                        dragging = true
+                        wasDragging = true
+                    }
+                    if (dragging) {
+                        val width = size.width.toFloat()
+                        val overshoot = change.position.x - change.position.x.coerceIn(0f, width)
+                        val limit = minOf(size.width, size.height) * DockPullLimit
+                        motion.stretch.to(dockRubberBand(overshoot, limit), DockTrackStiffness, 1f)
+                        val position = positionAt(change.position.x)
+                        motion.lens.to(position, DockFollowStiffness, DockFollowRatio)
+                        val slot = indexAt(position)
+                        if (slot != pressedIndex) {
+                            pressedIndex = slot
+                            pressed = slot
+                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        }
+                    }
+                    motion.wake()
+                }
+            }
+        }
+
+        // 外部选中变化时镜片滑过去（不抬升）；第一次跳过。
+        var selectionSeen by remember { mutableStateOf(false) }
+        LaunchedEffect(selectedIndex) {
+            if (selectionSeen) {
+                if (pressedIndex < 0) {
+                    motion.lens.to(selectedIndex.toFloat(), DockTravelStiffness, DockTravelRatio)
+                    motion.wake()
+                }
+            } else {
+                selectionSeen = true
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    val width = size.width.coerceAtLeast(1f)
+                    val grow = min(with(density) { DockPressGrowthDp.dp.toPx() } / width, 0.25f)
+                    val pull = motion.stretch.value
+                    val scale = 1f + grow * motion.swell.value
+                    scaleX = scale * (1f + abs(pull) / width * 0.5f)
+                    scaleY = scale
+                    translationX = pull
+                }
+                .then(if (glassOn) gestureModifier else Modifier)
+                .then(
+                    if (glassOn && backdrop != null) {
+                        Modifier
+                            .dropShadow(
+                                shape = barShape,
+                                shadow = DropShadow(
+                                    radius = 24.dp,
+                                    color = shadowColor,
+                                    offset = DpOffset(0.dp, 8.dp),
+                                    alpha = 0.08f * shadowStrength,
+                                ),
+                            )
+                            .dropShadow(
+                                shape = barShape,
+                                shadow = DropShadow(
+                                    radius = 3.dp,
+                                    color = shadowColor,
+                                    offset = DpOffset(0.dp, 1.dp),
+                                    alpha = 0.04f * shadowStrength,
+                                ),
+                            )
+                            .drawBackdrop(
+                                backdrop = backdrop,
+                                shape = { barShape },
+                                effects = {
+                                    colorControls(saturation = if (isDark) 1.925f else 2.1f)
+                                    blur(8.dp.toPx())
+                                },
+                                onDrawSurface = { drawRect(containerColor) },
+                            )
+                            .border(0.67.dp, hairlineColor, barShape)
+                    } else {
+                        Modifier.background(containerColor, barShape)
                     },
                 )
-                .border(0.67.dp, hairlineColor, pillShape)
-                .clip(pillShape)
-                .pointerInput(items.size, barGlass) {
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        val padPx = DockBarPadding.toPx()
-                        val barPx = size.width.toFloat()
-                        fun positionAt(x: Float): Float {
-                            val position = currentLayout.positionOf(x - padPx)
-                            return when {
-                                position < 0f -> dockRubberBand(position, DockOverdrag)
-                                position > lastIndex -> lastIndex + dockRubberBand(position - lastIndex, DockOverdrag)
-                                else -> position
+                .clip(barShape),
+        ) {
+            // 触摸光（v3ray glow）：裁在胶囊内，压在玻璃上、图标下。
+            if (glassOn) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(barShape)
+                        .drawBehind {
+                            val glow = motion.glow.value
+                            if (glow > 0f) {
+                                val strength = DockGlowPeak * glow * glow
+                                val reach = DockGlowReachDp.dp.toPx() * (1f + 3f * motion.glowSpread.value)
+                                drawRect(
+                                    Brush.radialGradient(
+                                        0f to Color.White.copy(alpha = strength),
+                                        1f to Color.Transparent,
+                                        center = Offset(
+                                            glowX.floatValue.coerceIn(0f, size.width),
+                                            glowY.floatValue.coerceIn(0f, size.height),
+                                        ),
+                                        radius = reach,
+                                    ),
+                                )
                             }
-                        }
-                        fun indexAt(position: Float): Int =
-                            currentLayout.indexAt(currentLayout.centerAt(position)).coerceIn(0, lastIndex)
+                        },
+                )
+            }
 
-                        val startPosition = positionAt(down.position.x)
-                        var pressed = indexAt(startPosition)
-                        var dragging = false
-                        var committed = true
-
-                        lensLifted = true
-                        scope.launch { lift.animateTo(1f, DockLiftSpring) }
-                        scope.launch { swell.animateTo(1f, DockPressSpring) }
-                        scope.launch { lens.animateTo(pressed.toFloat(), DockTravelSpring) }
-
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == down.id }
-                            if (change == null) {
-                                committed = false
-                                break
-                            }
-                            if (!change.pressed) break
-                            if (!change.positionChanged()) continue
-
-                            if (!dragging && abs(change.position.x - down.position.x) > viewConfiguration.touchSlop) {
-                                dragging = true
-                            }
-                            if (dragging) {
-                                val overshoot = change.position.x - change.position.x.coerceIn(0f, barPx)
-                                scope.launch {
-                                    stretch.animateTo(
-                                        dockRubberBand(overshoot, barPx * DockPullLimit),
-                                        DockTrackSpring,
-                                    )
-                                }
-                                val position = positionAt(change.position.x)
-                                scope.launch { lens.animateTo(position, DockFollowSpring) }
-                                val next = indexAt(position)
-                                if (next != pressed) {
-                                    pressed = next
-                                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                }
-                                change.consume()
-                            }
-                        }
-
-                        val target = if (committed) pressed else currentSelected
-                        if (committed) {
-                            val item = currentItems.getOrNull(pressed)
-                            if (item != null) {
-                                if (pressed != currentSelected) currentOnSelect(item.key)
-                                else if (!dragging) currentOnReselect(item.key)
-                            }
-                        }
-                        scope.launch { stretch.animateTo(0f, DockPressSpring) }
-                        scope.launch { swell.animateTo(0f, DockPressSpring) }
-                        scope.launch {
-                            lens.animateTo(target.toFloat(), DockTravelSpring)
-                            lift.animateTo(0f, DockLiftSpring)
-                            lensLifted = false
-                        }
-                    }
-                }
-
-            Box(modifier = barModifier) {
+            // 胶囊内一切内容都裁到胶囊里（镜片抬高时超出内边距的部分裁掉）。
+            Box(modifier = Modifier.fillMaxSize().clip(barShape)) {
                 Box(modifier = Modifier.fillMaxSize().padding(DockBarPadding)) {
-                    // 1) 选中格底板（FlClash _Lens）：亮色 secondaryContainer（HCT 90 档），暗色近黑；
-                    //    按下时随 lift 淡出，让位给玻璃镜片。
+                    // 1) 选中底板：secondary 色调 90/4 档，85% 不透明；抬升时淡出。
                     Box(
                         modifier = Modifier
-                            .offset {
-                                val rect = lensRect()
-                                IntOffset(rect[0].dp.roundToPx(), rect[1].dp.roundToPx())
-                            }
-                            .size(baseLensWidth.dp, baseLensHeight.dp)
                             .graphicsLayer {
-                                val rect = lensRect()
-                                transformOrigin = TransformOrigin(0f, 0f)
-                                scaleX = rect[2] / baseLensWidth
-                                scaleY = rect[3] / baseLensHeight
-                                alpha = if (barGlass) 1f - lift.value.coerceIn(0f, 1f) else 1f
+                                val value = motion.lens.value
+                                val lens = metricsState.value.lensAt(value) * density.density
+                                val center = metricsState.value.centerAt(value) * density.density
+                                val jelly = motion.jelly.value
+                                translationX = if (ltrState.value) {
+                                    center - maxLensPx / 2f
+                                } else {
+                                    contentState.value - center - maxLensPx / 2f
+                                }
+                                scaleX = (lens / maxLensPx).coerceAtLeast(0.001f) * (1f + jelly)
+                                scaleY = (1f - jelly * DockJellyAspect).coerceAtLeast(0.2f)
+                                alpha = (1f - motion.lift.value).coerceIn(0f, 1f)
                             }
-                            .background(platterColor.copy(alpha = 0.85f), pillShape),
+                            .width(maxLensDp)
+                            .fillMaxHeight()
+                            .clip(barShape)
+                            .background(platterColor.copy(alpha = 0.85f)),
                     )
 
-                    // 2) 长按镜片玻璃（FlClash _GlassLens / LiquidGlassStyle.lens）：
-                    //    透明 tint + 折射（标准档也有，极致档才加色散）+ 白边 + 外投影。
-                    if (barGlass && lensSeeThrough && lensLifted && backdrop != null) {
-                        Box(
-                            modifier = Modifier
-                                .offset {
-                                    val rect = lensRect()
-                                    IntOffset(rect[0].dp.roundToPx(), rect[1].dp.roundToPx())
-                                }
-                                .size(baseLensWidth.dp, baseLensHeight.dp)
-                                .drawBackdrop(
-                                    backdrop = backdrop,
-                                    shape = { pillShape },
-                                    effects = {
-                                        val p = lift.value.coerceIn(0f, 1f)
-                                        vibrancy()
-                                        blur(8.dp.toPx() * p)
-                                        lens(
-                                            5.5.dp.toPx() * p,
-                                            4.3.dp.toPx() * p,
-                                            chromaticAberration = glass == FlGlass.Extreme,
-                                        )
-                                    },
-                                    highlight = {
-                                        val p = lift.value.coerceIn(0f, 1f)
-                                        Highlight(
-                                            width = 1.1.dp,
-                                            blurRadius = 1.5.dp,
-                                            alpha = (if (dark) 0.3f else 0.6f) * p,
-                                        )
-                                    },
-                                    shadow = {
-                                        val p = lift.value.coerceIn(0f, 1f)
-                                        Shadow(
-                                            radius = 5.dp,
-                                            offset = DpOffset(0.dp, 8.dp),
-                                            color = Color.Black.copy(
-                                                alpha = 0.055f * if (dark) 3f else 1f,
-                                            ),
-                                            alpha = p,
-                                        )
-                                    },
-                                    layerBlock = {
-                                        val rect = lensRect()
-                                        transformOrigin = TransformOrigin(0f, 0f)
-                                        scaleX = rect[2] / baseLensWidth
-                                        scaleY = rect[3] / baseLensHeight
-                                    },
-                                    onDrawSurface = {
-                                        val p = lift.value.coerceIn(0f, 1f)
-                                        drawRect(glassTint.copy(alpha = glassTint.alpha * p))
-                                    },
-                                ),
-                        )
-                        // hairline 压在高光之上（FlClash hairline 0.42 × 0.3 ≈ 12.6% 黑，0.67dp）。
-                        Box(
-                            modifier = Modifier
-                                .offset {
-                                    val rect = lensRect()
-                                    IntOffset(rect[0].dp.roundToPx(), rect[1].dp.roundToPx())
-                                }
-                                .size(baseLensWidth.dp, baseLensHeight.dp)
-                                .graphicsLayer {
-                                    val rect = lensRect()
-                                    transformOrigin = TransformOrigin(0f, 0f)
-                                    scaleX = rect[2] / baseLensWidth
-                                    scaleY = rect[3] / baseLensHeight
-                                }
-                                .drawBehind {
-                                    val p = lift.value.coerceIn(0f, 1f)
-                                    drawRoundRect(
-                                        color = Color.Black.copy(alpha = 0.126f * p),
-                                        style = Stroke(width = 0.67.dp.toPx()),
-                                        cornerRadius = CornerRadius(
-                                            minOf(size.width, size.height) / 2f,
-                                        ),
-                                    )
-                                },
-                        )
-                    }
-
-                    // 3) 图标与文字（底栏上那一排，onSurfaceVariant）。
+                    // 2) 可见的图标行：选中格主色，其它 onSurfaceVariant。
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(horizontal = layout.inset.dp),
+                            .padding(horizontal = with(density) { metrics.inset.dp }),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         items.forEachIndexed { index, item ->
                             DockEntry(
                                 item = item,
-                                tinted = false,
-                                widthDp = layout.cells[index],
-                                labelStyle = labelStyle,
+                                tinted = index == selectedIndex,
+                                widthDp = metrics.cells[index],
+                                labelStyle = renderedLabelStyle,
+                                scale = { 1f },
                                 onActivate = {
-                                    if (index == currentSelected) currentOnReselect(item.key)
+                                    if (index == currentSelected()) currentOnReselect(item.key)
                                     else currentOnSelect(item.key)
                                 },
                             )
                         }
                     }
 
-                    // 4) 镜片里的主色内容（FlClash LensContent / _LensPart.inside）：
-                    //    裁到镜片形状内，图标文字用 primary；不做放大（DockLensMagnify = 0）。
-                    Box(
-                        modifier = Modifier
-                            .offset {
-                                val rect = lensRect()
-                                IntOffset(rect[0].dp.roundToPx(), rect[1].dp.roundToPx())
-                            }
-                            .size(baseLensWidth.dp, baseLensHeight.dp)
-                            .graphicsLayer {
-                                val rect = lensRect()
-                                transformOrigin = TransformOrigin(0f, 0f)
-                                scaleX = rect[2] / baseLensWidth
-                                scaleY = rect[3] / baseLensHeight
-                                clip = true
-                                shape = pillShape
-                            },
-                    ) {
+                    // 3) 隐形的主色图标行：alpha 0 不可见，但 layerBackdrop 会录下来给镜片采样；
+                    //    按下时每个格子统一放大到 1.16（v3ray LocalLiquidTabScale），只放大图标本身。
+                    if (tabsBackdrop != null && backdrop != null) {
                         Row(
                             modifier = Modifier
-                                .graphicsLayer {
-                                    val rect = lensRect()
-                                    transformOrigin = TransformOrigin(0f, 0f)
-                                    translationX = -rect[0].dp.toPx()
-                                    translationY = -rect[1].dp.toPx()
-                                }
-                                .width(innerWidthDp.dp)
-                                .height(innerHeightDp.dp)
-                                .padding(horizontal = layout.inset.dp),
+                                .fillMaxSize()
+                                .clearAndSetSemantics {}
+                                .alpha(0f)
+                                .layerBackdrop(tabsBackdrop)
+                                .padding(horizontal = with(density) { metrics.inset.dp })
+                                .drawBackdrop(
+                                    backdrop = backdrop,
+                                    shape = { barShape },
+                                    effects = {
+                                        val progress = motion.lift.value
+                                        colorControls(saturation = if (isDark) 1.925f else 2.1f)
+                                        blur(8.dp.toPx())
+                                        lens(
+                                            5.5.dp.toPx() * progress,
+                                            4.3.dp.toPx() * progress,
+                                        )
+                                    },
+                                    highlight = {
+                                        Highlight.Default.copy(alpha = motion.lift.value)
+                                    },
+                                    onDrawSurface = { drawRect(containerColor) },
+                                ),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             items.forEachIndexed { index, item ->
                                 DockEntry(
                                     item = item,
                                     tinted = true,
-                                    widthDp = layout.cells[index],
-                                    labelStyle = labelStyle,
+                                    widthDp = metrics.cells[index],
+                                    labelStyle = renderedLabelStyle,
+                                    scale = { 1f + (DockTabPressScale - 1f) * motion.lift.value },
                                     onActivate = {},
                                 )
                             }
                         }
+                    }
+
+                    // 4) 抬起的镜片，画在最后：采样页面 + 主色图标行，宽高各自按弹簧值缩放（中心原点，上下对称）。
+                    if (lensGlass && lensBackdrop != null && backdrop != null) {
+                        Box(
+                            modifier = Modifier
+                                .drawBackdrop(
+                                    backdrop = lensBackdrop,
+                                    shape = { barShape },
+                                    effects = {
+                                        val progress = motion.lift.value
+                                        lens(
+                                            5.5.dp.toPx() * progress,
+                                            4.3.dp.toPx() * progress,
+                                            chromaticAberration = glass == FlGlass.Extreme,
+                                        )
+                                    },
+                                    highlight = {
+                                        Highlight(
+                                            width = 1.1.dp,
+                                            blurRadius = 0.55.dp,
+                                            alpha = motion.lift.value * 0.6f,
+                                        )
+                                    },
+                                    shadow = {
+                                        Shadow(
+                                            radius = 5.dp,
+                                            offset = DpOffset(0.dp, 8.dp),
+                                            alpha = motion.lift.value *
+                                                (if (isDark) 0.165f else 0.055f),
+                                            color = shadowColor,
+                                        )
+                                    },
+                                    layerBlock = {
+                                        val progress = motion.lift.value
+                                        val value = motion.lens.value
+                                        val lens = metricsState.value.lensAt(value) * density.density
+                                        val center = metricsState.value.centerAt(value) * density.density
+                                        val jelly = motion.jelly.value
+                                        translationX = if (ltrState.value) {
+                                            center - maxLensPx / 2f
+                                        } else {
+                                            contentState.value - center - maxLensPx / 2f
+                                        }
+                                        val growth =
+                                            with(density) { (DockLensGrowth * 2f).dp.toPx() } * progress
+                                        scaleX = (lens + growth) / maxLensPx * (1f + jelly)
+                                        scaleY = ((innerHeightPx + growth) / innerHeightPx) *
+                                            (1f - jelly * DockJellyAspect).coerceAtLeast(0.2f)
+                                        alpha = progress
+                                    },
+                                )
+                                .width(maxLensDp)
+                                .fillMaxHeight(),
+                        )
                     }
                 }
             }
@@ -749,24 +945,22 @@ private fun FloatingDock(
 }
 
 // ---------------------------------------------------------------------------
-// 停靠形态：FlClash 的停靠底栏是普通 Material NavigationBar（不是玻璃 dock）。
+// 停靠形态：普通实色底栏（不是玻璃 dock）。
 // ---------------------------------------------------------------------------
 @Composable
 private fun DockedDock(
     items: List<BottomBarItem>,
     onSelect: (String) -> Unit,
     onReselect: (String) -> Unit,
-    glass: FlGlass,
-    backdrop: LayerBackdrop?,
     modifier: Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
     val systemBottom = WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()
     val selectedIndex = items.indexOfFirst { it.selected }.coerceAtLeast(0)
     val labelStyle = TextStyle(
+        fontWeight = FontWeight.Medium,
         fontSize = DockLabelSize,
         lineHeight = DockLabelLeading,
-        fontWeight = FontWeight.Medium,
     )
     Row(
         modifier = modifier
@@ -781,6 +975,7 @@ private fun DockedDock(
                 tinted = index == selectedIndex,
                 widthDp = null,
                 labelStyle = labelStyle,
+                scale = { 1f },
                 modifier = Modifier.weight(1f).height(DockBarHeight),
                 onActivate = {
                     if (index == selectedIndex) onReselect(item.key) else onSelect(item.key)
@@ -796,6 +991,7 @@ private fun DockEntry(
     tinted: Boolean,
     widthDp: Float?,
     labelStyle: TextStyle,
+    scale: () -> Float,
     modifier: Modifier = Modifier,
     onActivate: () -> Unit,
 ) {
@@ -815,9 +1011,15 @@ private fun DockEntry(
                     onActivate()
                     true
                 }
-            },
+            }
+            .graphicsLayer {
+                val s = scale()
+                scaleX = s
+                scaleY = s
+            }
+            .padding(bottom = DockContentLift),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+        verticalArrangement = Arrangement.spacedBy(DockLabelGap, Alignment.CenterVertically),
     ) {
         Box(contentAlignment = Alignment.Center) {
             FlGlyphIcon(
@@ -841,14 +1043,15 @@ private fun DockEntry(
                 )
             }
         }
-        Spacer(modifier = Modifier.height(DockLabelGap))
         Text(
             text = item.label,
             color = color,
             style = labelStyle,
             maxLines = 1,
             softWrap = false,
+            overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = DockLabelInset),
         )
     }
 }
