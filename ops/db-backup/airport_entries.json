@@ -128,7 +128,7 @@
    "speed": "",
    "traffic": "1GB/月"
   },
-  "disagrees": 5,
+  "disagrees": 6,
   "id": 15,
   "kind": "airport",
   "name": "八戒机场",
@@ -262,6 +262,22 @@
   "stars": 4,
   "summary": "",
   "url": "https://v2.nanoport.xyz/app#/register?code=LPslMroN"
+ },
+ {
+  "agrees": 0,
+  "approved": false,
+  "author": "night",
+  "author_id": "34992",
+  "created_at": "2026-12-26T17:09:27.230000Z",
+  "detail": {},
+  "disagrees": 0,
+  "id": 1798304967230922,
+  "kind": "airport",
+  "name": "FScloud",
+  "rating_count": 0,
+  "stars": null,
+  "summary": "年付13元，每月100G",
+  "url": "https://web.fscloud.app/#/register?code=qRkNKSw6"
  },
  {
   "agrees": 0,
@@ -563,14 +579,13 @@
   "url": "https://sec.webitz.net/"
  },
  {
-  "agrees": 26,
+  "agrees": 32,
   "approved": true,
   "author": "",
   "author_id": "10003",
   "created_at": "2026-11-26T09:24:40.825292Z",
   "detail": {
    "devices": "10 台",
-   "note": "",
    "price": "¥4 / 月付",
    "protocols": "vless",
    "speed": "",
@@ -1552,7 +1567,7 @@
   "url": "https://yes.xn--mesv7f5toqlp.xyz/register?code=n58tl0Q8"
  },
  {
-  "agrees": 76,
+  "agrees": 82,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -1565,7 +1580,7 @@
    "speed": "",
    "traffic": "100GB套餐"
   },
-  "disagrees": 8,
+  "disagrees": 10,
   "id": 8,
   "kind": "airport",
   "name": "赔钱机场",

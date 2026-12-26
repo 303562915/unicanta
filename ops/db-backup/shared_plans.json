@@ -82,5 +82,17 @@
   "summary": "期末要来了吧 学习通你这家伙将要面对什么样的大人呢",
   "title": "老实考试很无聊吧😀",
   "updated_at": "2026-12-26T11:03:36.307000Z"
+ },
+ {
+  "apps_json": "[{\"package\":\"com.adguard.android\",\"name\":\"AdGuard\",\"version\":\"3.6.54 (10000544)\",\"source\":\"com.android.packageinstaller\",\"icon\":\"\",\"url\":\"\",\"note\":\"\",\"status\":\"\"},{\"package\":\"make.more.r2d2.cellular_z\",\"name\":\"Cellular-Z\",\"version\":\"7.2.3 (223)\",\"source\":\"com.android.packageinstaller\",\"icon\":\"\",\"url\":\"\",\"note\":\"\",\"status\":\"\"},{\"package\":\"dev.ririxi.bunnylock\",\"name\":\"bunnylock\",\"version\":\"2.1.1 (1)\",\"source\":\"com.android.packageinstaller\",\"icon\":\"\",\"url\":\"https://github.com/btsearch/bunnylock\",\"note\":\"\",\"status\":\"\"},{\"package\":\"com.simair.app\",\"name\":\"SIM Air\",\"version\":\"3.0.0 (37)\",\"source\":\"com.android.packageinstaller\",\"icon\":\"\",\"url\":\"\",\"note\":\"\",\"status\":\"\"}]",
+  "author": "GZ｜柴柴",
+  "author_id": "17463",
+  "created_at": "2026-12-26T15:39:39.480000Z",
+  "id": 1798299579480830,
+  "model": "iQOO Neo5",
+  "rom": "funtouch",
+  "summary": "应用联网，网络频段锁定，sim卡位置隐藏，网络频段信号强度检测",
+  "title": "关于网络方面的",
+  "updated_at": "2026-12-26T15:39:39.480000Z"
  }
 ]

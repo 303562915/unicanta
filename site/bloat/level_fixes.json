@@ -1,6 +1,6 @@
 {
   "about": "Removal-level corrections for the package list, published here so a fix reaches every phone within a week without a release. Same shape as the bundled files/bloat_overrides.json: packages -> {removal, notes{lang}, source, issue}. source=maintainer means we wrote it after confirming on real hardware; source=community means it came in through the level-correction issue form and bloat-corrections.yml checked it. The app lays this file over the bundled table, so an entry here wins.",
-  "version": 53,
+  "version": 54,
   "updated": "2026-12-26",
   "packages": {
     "com.qualcomm.location": {
@@ -2416,6 +2416,96 @@
       "notes": {
         "zh": "荣耀推送服务：荣耀预装软件，停用目前不受影响。该软件后台联网运行，有上传数据和下载数据的流量，每隔3小时读取一次发送给ip（HONOR 300 Pro · MagicOS 9.0.0 · Android 15；社区上报 by 噢噢）",
         "en": "荣耀推送服务：荣耀预装软件，停用目前不受影响。该软件后台联网运行，有上传数据和下载数据的流量，每隔3小时读取一次发送给ip（HONOR 300 Pro · MagicOS 9.0.0 · Android 15；社区上报 by 噢噢）"
+      }
+    },
+    "com.qualcomm.qti.gpudrivers.canoe.api36": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "Adreno Graphics Drivers",
+      "notes": {
+        "zh": "Adreno Graphics Drivers：能删吗？（REDMI K90 Pro Max · HyperOS 3.0.308 · Android 16；社区上报 by ꧁༺欧皇💗降临༻꧂）",
+        "en": "Adreno Graphics Drivers：能删吗？（REDMI K90 Pro Max · HyperOS 3.0.308 · Android 16；社区上报 by ꧁༺欧皇💗降临༻꧂）"
+      }
+    },
+    "com.motorola.prcaisafety": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "AI Safety",
+      "notes": {
+        "zh": "AI Safety：com.motorola.prcaisafety\n \n类型：摩托罗拉国行（PRC）安全相关系统组件， prc  = 中国区， ai safety  指向 AI / 安全辅助类。\n\n作用：国行安全检测、风险提示、AI 安全相关服务，也可能是 Moto Secure / 安全中心的配套模块；不是 RRO，也不是基带、IMS 核心。\n\n卸载后果：安全扫描、风险应用提示、相关 AI 安全功能异常；普通通话、短信、上网一般不受影响。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "AI Safety：com.motorola.prcaisafety\n \n类型：摩托罗拉国行（PRC）安全相关系统组件， prc  = 中国区， ai safety  指向 AI / 安全辅助类。\n\n作用：国行安全检测、风险提示、AI 安全相关服务，也可能是 Moto Secure / 安全中心的配套模块；不是 RRO，也不是基带、IMS 核心。\n\n卸载后果：安全扫描、风险应用提示、相关 AI 安全功能异常；普通通话、短信、上网一般不受影响。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.mediatek.uwb.resources.overlay": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "com.mediatek.uwb.resources.overlay",
+      "notes": {
+        "zh": "com.mediatek.uwb.resources.overlay：。。。。。（Redmi K70E · HyperOS 4.0.1 · Android 17；社区上报 by Xiao）",
+        "en": "com.mediatek.uwb.resources.overlay：。。。。。（Redmi K70E · HyperOS 4.0.1 · Android 17；社区上报 by Xiao）"
+      }
+    },
+    "com.mediatek.wifi.system.resources.overlay": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "com.mediatek.wifi.system.resources.overlay",
+      "notes": {
+        "zh": "com.mediatek.wifi.system.resources.overlay：不知道啥用（Redmi K70E · HyperOS 4.0.1 · Android 17；社区上报 by Xiao）",
+        "en": "com.mediatek.wifi.system.resources.overlay：不知道啥用（Redmi K70E · HyperOS 4.0.1 · Android 17；社区上报 by Xiao）"
+      }
+    },
+    "com.google.uwb.resources.overlay": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "GoogleUwbOverlay",
+      "notes": {
+        "zh": "GoogleUwbOverlay：不知道啥（Redmi K70E · HyperOS 4.0.1 · Android 17；社区上报 by Xiao）",
+        "en": "GoogleUwbOverlay：不知道啥（Redmi K70E · HyperOS 4.0.1 · Android 17；社区上报 by Xiao）"
+      }
+    },
+    "com.mediatek.mt6897.gamedriver": {
+      "removal": "Unsafe",
+      "source": "community",
+      "issue": 0,
+      "name": "Arm GPU Game Driver",
+      "notes": {
+        "zh": "Arm GPU Game Driver：好像是图形性能底层驱动（Redmi K70E · HyperOS 4.0.1 · Android 17；社区上报 by Xiao）",
+        "en": "Arm GPU Game Driver：好像是图形性能底层驱动（Redmi K70E · HyperOS 4.0.1 · Android 17；社区上报 by Xiao）"
+      }
+    },
+    "com.xiaomi.tinygame": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "小游戏",
+      "notes": {
+        "zh": "小游戏：没用，，，，（REDMI Turbo 5 Max · HyperOS 4.0.3 · Android 17；社区上报 by 澎湃大帝）",
+        "en": "小游戏：没用，，，，（REDMI Turbo 5 Max · HyperOS 4.0.3 · Android 17；社区上报 by 澎湃大帝）"
+      }
+    },
+    "cn.honor.qinxuan": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "荣耀亲选",
+      "notes": {
+        "zh": "荣耀亲选：荣耀全家桶（荣耀WIN RT · MagicOS 10.0.0 · Android 16；社区上报 by 1145beast）",
+        "en": "荣耀亲选：荣耀全家桶（荣耀WIN RT · MagicOS 10.0.0 · Android 16；社区上报 by 1145beast）"
+      }
+    },
+    "com.hihonor.wallet": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "荣耀钱包",
+      "notes": {
+        "zh": "荣耀钱包：荣耀全家桶（荣耀WIN RT · MagicOS 10.0.0 · Android 16；社区上报 by 1145beast）",
+        "en": "荣耀钱包：荣耀全家桶（荣耀WIN RT · MagicOS 10.0.0 · Android 16；社区上报 by 1145beast）"
       }
     }
   }
