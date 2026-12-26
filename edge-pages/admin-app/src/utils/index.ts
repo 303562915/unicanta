@@ -178,10 +178,21 @@ export function selectDictLabel(dataList: any, value: any) {
  * @returns {Array}
  * */
 export function getShowStaticAndDynamicMenuList(menuList: any) {
+  const visible = (item: any) => item?.isVisible == "1" || item?.meta?.isVisible == "1";
+  const filterItems = (items: any[]): any[] =>
+    (Array.isArray(items) ? items : []).reduce((result: any[], item: any) => {
+      if (!visible(item)) return result;
+      const next = { ...item };
+      if (Array.isArray(item.children)) {
+        next.children = filterItems(item.children);
+        // 分组下没有任何可见页面时，整个分组不显示。
+        if (next.children.length === 0) return result;
+      }
+      result.push(next);
+      return result;
+    }, []);
   let newMenuList: any = JSON.parse(JSON.stringify(menuList));
-  return newMenuList.filter((item: any) => {
-    return item.isVisible == "1" || item.meta?.isVisible == "1";
-  });
+  return filterItems(newMenuList);
 }
 
 /**

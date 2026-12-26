@@ -28,6 +28,7 @@ export const staticRouter: RouteRecordRaw[] = [
   {
     path: "/", name: "layout", component: Layout, redirect: "/dashboard",
     meta: { menuId: "-1", title: "UniCanta", icon: "HomeFilled", isVisible: "1", isKeepAlive: "1", isTag: "0", isAffix: "1" },
+    // 页面路由保持扁平；侧栏一级分组在 adminMenu.ts 中组装。
     children: [
       { path: "/dashboard", name: "dashboardPage", component: Dashboard, meta: { menuId: "-9", title: "运营概览", icon: "DataAnalysis", isVisible: "1", isKeepAlive: "1", isTag: "1", isAffix: "1" } },
       { path: "/users", name: "usersPage", component: Users, meta: { menuId: "-3", title: "用户管理", icon: "User", isVisible: "1", isKeepAlive: "1", isTag: "1", isAffix: "0" } },
