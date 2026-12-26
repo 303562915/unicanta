@@ -1,6 +1,6 @@
 {
   "about": "Removal-level corrections for the package list, published here so a fix reaches every phone within a week without a release. Same shape as the bundled files/bloat_overrides.json: packages -> {removal, notes{lang}, source, issue}. source=maintainer means we wrote it after confirming on real hardware; source=community means it came in through the level-correction issue form and bloat-corrections.yml checked it. The app lays this file over the bundled table, so an entry here wins.",
-  "version": 52,
+  "version": 53,
   "updated": "2026-12-26",
   "packages": {
     "com.qualcomm.location": {
@@ -2390,6 +2390,32 @@
       "notes": {
         "zh": "com.oplus.voice.crs：com.oplus.voice.crs（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
         "en": "com.oplus.voice.crs：com.oplus.voice.crs（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.mobiletools.systemhelper": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {}
+    },
+    "com.android.systemui.oplus.res.overlay": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "com.android.systemui.oplus.res.overlay",
+      "notes": {
+        "zh": "com.android.systemui.oplus.res.overlay：因为总库没有还软件（一加 12 · ColorOS 15.0.2 · Android 15；社区上报 by 一加12）",
+        "en": "com.android.systemui.oplus.res.overlay：因为总库没有还软件（一加 12 · ColorOS 15.0.2 · Android 15；社区上报 by 一加12）"
+      }
+    },
+    "com.hihonor.android.pushagent": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "荣耀推送服务",
+      "notes": {
+        "zh": "荣耀推送服务：荣耀预装软件，停用目前不受影响。该软件后台联网运行，有上传数据和下载数据的流量，每隔3小时读取一次发送给ip（HONOR 300 Pro · MagicOS 9.0.0 · Android 15；社区上报 by 噢噢）",
+        "en": "荣耀推送服务：荣耀预装软件，停用目前不受影响。该软件后台联网运行，有上传数据和下载数据的流量，每隔3小时读取一次发送给ip（HONOR 300 Pro · MagicOS 9.0.0 · Android 15；社区上报 by 噢噢）"
       }
     }
   }
