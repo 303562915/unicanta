@@ -62,6 +62,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -111,6 +112,7 @@ import kotlin.math.absoluteValue
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.painterResource
@@ -149,6 +151,9 @@ import io.github.samolego.canta.generated.resources.ct_open_profile
 import io.github.samolego.canta.generated.resources.ct_removed
 import io.github.samolego.canta.generated.resources.ct_reply
 import io.github.samolego.canta.generated.resources.ct_reply_action
+import io.github.samolego.canta.generated.resources.ct_report_action
+import io.github.samolego.canta.generated.resources.ct_report_open
+import io.github.samolego.canta.generated.resources.ct_report_submitting
 import io.github.samolego.canta.generated.resources.ct_remove_image
 import io.github.samolego.canta.generated.resources.ct_uploading_image
 import io.github.samolego.canta.generated.resources.ct_reply_to
@@ -602,6 +607,8 @@ fun LazyListScope.commentThreads(
                     folded = starterHidden,
                     onHide = { onHide(hideKey(starter, key)) },
                     onOpenProfile = { onOpenProfile(starter) },
+                    commentKind = cacheKind,
+                    commentTarget = cacheTarget,
                     highlight = if (starter.id == highlightId) highlight else 0f,
                 )
             }
@@ -628,6 +635,8 @@ fun LazyListScope.commentThreads(
                         folded = replyHideKey(key, answer, replyIndex) in hidden,
                         onHide = { onHide(replyHideKey(key, answer, replyIndex)) },
                         onOpenProfile = { onOpenProfile(answer) },
+                        commentKind = cacheKind,
+                        commentTarget = cacheTarget,
                         highlight = if (answer.id == highlightId) highlight else 0f,
                     )
                 }
@@ -937,6 +946,9 @@ fun CommentRow(
      * 点头像：进这条评论作者的主页。没有身份号的老评论不响应（头像保持不可点）。
      */
     onOpenProfile: () -> Unit = {},
+    /** 被评论对象（应用包名 / 方案 id 等），举报时随评论一并交给后端。 */
+    commentKind: String = "",
+    commentTarget: String = "",
     /**
      * 0f..1f 的闪光强度：从消息页点进来时，目标那一行会闪两下，好让眼睛落在正确的那一行。
      * 0f 时叠上去的背景是全透明的，布局和颜色跟没这个参数时完全一样。
@@ -949,6 +961,13 @@ fun CommentRow(
     // 这个人被封了没有（见 `BannedUsers`）：名单只带身份号，没有身份号的老评论一律当没封。
     val bannedIds by BannedUsers.flow.collectAsState()
     val authorBanned = comment.authorId.isNotBlank() && comment.authorId.trim() in bannedIds
+    val reportOverride = CommentReportUiState.byComment[comment.id]
+    val reportStatus = reportOverride?.status?.takeIf { it.isNotEmpty() } ?: comment.reportStatus
+    val reportAgree = reportOverride?.agree ?: comment.reportAgree
+    val submitReport = LocalReportComment.current
+    val openJury = LocalOpenCommentJury.current
+    val reportScope = rememberCoroutineScope()
+    var reporting by remember(comment.id) { mutableStateOf(false) }
     var sheet by remember(comment.id, comment.author, comment.body) { mutableStateOf(false) }
     val openSheet = { sheet = true }
     // 长按菜单里的「复制」：剪贴板在组件里直接写，页面那边没有 platform 也能用。
@@ -1193,6 +1212,13 @@ fun CommentRow(
                                 .clickable { onReply(comment) }
                                 .padding(horizontal = 6.dp, vertical = 2.dp),
                         )
+                        if (reportStatus == "pending") {
+                            Spacer(Modifier.width(6.dp))
+                            ReportInProgressPill(
+                                agree = reportAgree,
+                                onClick = openJury,
+                            )
+                        }
                     }
                 }
                 }
@@ -1346,6 +1372,31 @@ fun CommentRow(
         CommentActions(
             mine = mine && comment.id > 0L,
             canReply = true,
+            reporting = reporting,
+            reportPending = reportStatus == "pending",
+            onOpenJury = openJury,
+            onReport = if (!mine && commentKind.isNotEmpty() && commentTarget.isNotEmpty() && reportStatus != "pending") {
+                {
+                    sheet = false
+                    if (!reporting) {
+                        reporting = true
+                        reportScope.launch {
+                            val submitted = submitReport(commentKind, commentTarget, comment)
+                            if (submitted != null) {
+                                CommentReportUiState.update(
+                                    commentId = comment.id,
+                                    status = submitted.status,
+                                    agree = submitted.agree,
+                                    disagree = submitted.disagree,
+                                )
+                            }
+                            reporting = false
+                        }
+                    }
+                }
+            } else {
+                null
+            },
             onDismiss = { sheet = false },
             onReply = {
                 sheet = false
@@ -1365,7 +1416,7 @@ fun CommentRow(
     }
 }
 
-/** The long-press sheet: what a comment can be answered with, copied out, and whether it can be taken back. */
+/** The long-press sheet: what a comment can be answered with, copied out, reported, and whether it can be taken back. */
 @Composable
 private fun CommentActions(
     mine: Boolean,
@@ -1374,6 +1425,10 @@ private fun CommentActions(
     onReply: () -> Unit,
     onCopy: () -> Unit,
     onDelete: () -> Unit,
+    reporting: Boolean = false,
+    reportPending: Boolean = false,
+    onOpenJury: (() -> Unit)? = null,
+    onReport: (() -> Unit)? = null,
 ) {
     CantaDialog(onDismissRequest = onDismiss, title = null) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -1398,6 +1453,31 @@ private fun CommentActions(
                     .clickable(onClick = onCopy)
                     .padding(horizontal = 10.dp, vertical = 12.dp),
             )
+            if (reportPending && onOpenJury != null) {
+                Text(
+                    text = stringResource(Res.string.ct_report_open),
+                    fontSize = 14.sp,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(onClick = onOpenJury)
+                        .padding(horizontal = 10.dp, vertical = 12.dp),
+                )
+            } else if (onReport != null) {
+                Text(
+                    text = stringResource(
+                        if (reporting) Res.string.ct_report_submitting else Res.string.ct_report_action,
+                    ),
+                    fontSize = 14.sp,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(enabled = !reporting, onClick = onReport)
+                        .padding(horizontal = 10.dp, vertical = 12.dp),
+                )
+            }
             if (mine) {
                 Text(
                     text = stringResource(Res.string.ct_delete_action),

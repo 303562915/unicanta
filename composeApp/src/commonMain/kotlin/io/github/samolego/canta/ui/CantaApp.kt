@@ -102,6 +102,10 @@ import io.github.samolego.canta.core.PrivilegeKind
 import io.github.samolego.canta.data.community.BackendHealth
 import io.github.samolego.canta.data.community.BannedUsers
 import io.github.samolego.canta.data.community.CdkStore
+import io.github.samolego.canta.data.community.COMMENT_KIND_AIRPORT
+import io.github.samolego.canta.data.community.COMMENT_KIND_APP
+import io.github.samolego.canta.data.community.COMMENT_KIND_PLAN
+import io.github.samolego.canta.data.community.COMMENT_KIND_RECOMMEND
 import io.github.samolego.canta.data.community.ChatEdgeListSource
 import io.github.samolego.canta.data.community.ChatListLiveEvent
 import io.github.samolego.canta.data.community.ChatListLiveSource
@@ -143,6 +147,8 @@ import io.github.samolego.canta.data.history.RestoreMode
 import io.github.samolego.canta.data.imagebed.ImageBed
 import io.github.samolego.canta.data.recommend.newAppliedSince
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.ct_report_failed
+import io.github.samolego.canta.generated.resources.ct_report_submitted
 import io.github.samolego.canta.generated.resources.airport_auth_title
 import io.github.samolego.canta.generated.resources.airport_auth_subtitle
 import io.github.samolego.canta.generated.resources.bloat_list_refresh_checking
@@ -180,6 +186,8 @@ import io.github.samolego.canta.ui.component.PlanGuideAnchors
 import io.github.samolego.canta.ui.component.GlassMenuHost
 import io.github.samolego.canta.ui.component.GlassMenuHostState
 import io.github.samolego.canta.ui.component.LocalGlassMenuHost
+import io.github.samolego.canta.ui.component.LocalOpenCommentJury
+import io.github.samolego.canta.ui.component.LocalReportComment
 import io.github.samolego.canta.ui.component.PasswordDialog
 import io.github.samolego.canta.ui.component.PlanScope
 import io.github.samolego.canta.ui.component.toStoredValue
@@ -228,6 +236,7 @@ import io.github.samolego.canta.ui.screen.MainScreen
 import io.github.samolego.canta.ui.screen.PostsScreen
 import io.github.samolego.canta.ui.screen.WeeklyRankScreen
 import io.github.samolego.canta.ui.screen.HaokaScreen
+import io.github.samolego.canta.ui.screen.CommentJuryScreen
 import io.github.samolego.canta.ui.screen.StoreScreen
 import io.github.samolego.canta.ui.screen.ChatScreen
 import io.github.samolego.canta.ui.screen.PendingChatImageCache
@@ -1998,8 +2007,22 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
         backPreview.clear()
     }
 
+    val txtReportSubmitted = stringResource(Res.string.ct_report_submitted)
+    val txtReportFailed = stringResource(Res.string.ct_report_failed)
     Box(modifier = Modifier.fillMaxSize().dockScroll(dockScroll).backPreviewBounds(backPreview).clipToBounds()) {
-        CompositionLocalProvider(LocalGlassMenuHost provides glassMenuHost) {
+        CompositionLocalProvider(
+            LocalGlassMenuHost provides glassMenuHost,
+            LocalReportComment provides { kind, target, comment ->
+                val result = communityRepository.reportComment(kind, target, comment.id)
+                platform.showMessage(
+                    if (result != null) txtReportSubmitted else (communityRepository.lastError ?: txtReportFailed),
+                )
+                result
+            },
+            LocalOpenCommentJury provides {
+                navController.navigate(Screen.CommentJury.route) { launchSingleTop = true }
+            },
+        ) {
         NavHost(
             navController = navController,
             startDestination = startDestination,
@@ -2990,6 +3013,34 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onNavigateBack = { navController.navigateUp() },
                 )
             }
+            backPreviewComposable(route = Screen.CommentJury.route) {
+                var juryVoter by remember { mutableStateOf("") }
+                LaunchedEffect(Unit) {
+                    val identity = DeviceIdentity.current(deps.settings)
+                    juryVoter = identity.owner.ifEmpty { identity.token }
+                }
+                CommentJuryScreen(
+                    repository = communityRepository,
+                    viewer = juryVoter,
+                    onNavigateBack = { navController.navigateUp() },
+                    onMessage = { line -> platform.showMessage(line) },
+                    onOpenComment = { case ->
+                        when (case.kind) {
+                            COMMENT_KIND_APP -> navController.navigate(
+                                Screen.AppComment.routeFor(case.target, case.commentId),
+                            )
+                            COMMENT_KIND_PLAN -> case.target.toLongOrNull()?.let { id ->
+                                navController.navigate(Screen.PlanComment.routeFor(id, case.commentId))
+                            }
+                            COMMENT_KIND_AIRPORT -> case.target.toLongOrNull()?.let { id ->
+                                navController.navigate(Screen.AirportComment.routeFor(id, case.commentId))
+                            }
+                            COMMENT_KIND_RECOMMEND -> navController.navigate(Screen.Recommendations.route)
+                            else -> Unit
+                        }
+                    },
+                )
+            }
             backPreviewComposable(route = Screen.Logs.route) {
                 LogsScreen(
                     platform = platform,
@@ -3155,6 +3206,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     },
                     // 商城入口在这一页（底栏那一格已经撤掉）：积分、积分商城、兑换中心都在那一页。
                     onOpenStore = { navController.navigate(Screen.Store.route) { launchSingleTop = true } },
+                    onOpenCommentJury = {
+                        navController.navigate(Screen.CommentJury.route) { launchSingleTop = true }
+                    },
                     // 应用推荐 / 机场：两页都整页搬出底栏，入口和商城一样在这一页（二级页，顶栏带返回箭头）。
                     onOpenRecommendations = {
                         navController.navigate(Screen.Recommendations.route) { launchSingleTop = true }

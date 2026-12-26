@@ -267,6 +267,13 @@ sealed class Screen(val route: String) {
     data object Store : Screen("store")
 
     /**
+     * 评论判官：被举报评论的待评审队列与已处理记录。
+     *
+     * 从被举报评论上的「举报评审中」标记进入，也可从「我的」页的「评论判官」入口进入。
+     */
+    data object CommentJury : Screen("comment-jury")
+
+    /**
      * The messages page: what other people did around this install, the chats it is in, and the
      * way into both.
      *

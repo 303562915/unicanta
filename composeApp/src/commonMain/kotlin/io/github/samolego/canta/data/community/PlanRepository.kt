@@ -715,6 +715,12 @@ data class PlanComment(
      * 要的接口：`comments_for` 输出 `level`（或 `identity_level`）。
      */
     val level: Int = 0,
+    /** 当前这条评论对应的举报单；0 / 空串 = 没有人举报过。 */
+    val reportId: Long = 0L,
+    /** pending = 评审中，banned = 已处理；空串 = 没有举报。 */
+    val reportStatus: String = "",
+    val reportAgree: Int = 0,
+    val reportDisagree: Int = 0,
 ) {
     /** "Redmi K70 · HyperOS 2", or "" when the writer's device is unknown. */
     val deviceLabel: String
@@ -4066,6 +4072,10 @@ class PlanRepository(
                 dislikes = o["dislikes"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
                 disliked = o["disliked"]?.jsonPrimitive?.booleanOrNull == true,
                 level = o["level"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
+                reportId = o["reportId"]?.jsonPrimitive?.longOrNull ?: 0L,
+                reportStatus = o["reportStatus"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                reportAgree = o["reportAgree"]?.jsonPrimitive?.intOrNull ?: 0,
+                reportDisagree = o["reportDisagree"]?.jsonPrimitive?.intOrNull ?: 0,
             )
         }
     }.getOrElse { emptyList() }
@@ -4267,6 +4277,105 @@ class PlanRepository(
         commentEdgeRead.invalidateAll()
         servedSinceCount = emptyMap()
         return result
+    }
+
+    /**
+     * 举报一条评论：后端按 [commentId] 找评论并快照内容，举报人算第一张赞成票。
+     * 返回 null 时看 [lastError]；网络或参数问题不伪装成成功。
+     */
+    suspend fun reportComment(kind: String, target: String, commentId: Long): CommentReportSubmit? {
+        if (commentId <= 0L || kind.isBlank() || target.isBlank()) return null
+        val proof = callerToken()
+        if (proof.isEmpty()) {
+            lastError = "身份未识别，请重启应用后再试"
+            return null
+        }
+        val payload = buildJsonObject {
+            put("comment_id", commentId)
+            put("kind", kind)
+            put("target", target)
+        }.toString()
+        val response = edgeWrite.postJsonResponse("/api/v1/comment-reports", payload, proof)
+            ?: run {
+                lastError = "网络未连接，请稍后再试"
+                return null
+            }
+        if (response.statusCode !in 200..299) {
+            lastError = commentReportError(response.body)
+            return null
+        }
+        val root = runCatching { json.parseToJsonElement(response.body).jsonObject }.getOrNull() ?: return null
+        return CommentReportSubmit(
+            id = root["id"]?.jsonPrimitive?.longOrNull ?: 0L,
+            status = root["status"]?.jsonPrimitive?.contentOrNull.orEmpty().ifEmpty { "pending" },
+            agree = root["agree"]?.jsonPrimitive?.intOrNull ?: 0,
+            disagree = root["disagree"]?.jsonPrimitive?.intOrNull ?: 0,
+            duplicate = root["duplicate"]?.jsonPrimitive?.booleanOrNull == true,
+        )
+    }
+
+    /** 判官队列：pending = 待评审（按举报时间），processed = 已处理（含封禁结果）。 */
+    suspend fun commentReports(status: String = "pending"): List<CommentReportCase>? {
+        val proof = callerToken()
+        if (proof.isEmpty()) return null
+        val text = edgeGet(
+            path = "/api/v1/comment-reports",
+            query = listOf("status" to status),
+            token = proof,
+        ) ?: return null
+        return parseCommentReportList(text)
+    }
+
+    /** 对一条被举报评论投赞成 / 不赞成；后端满 10 张赞成票时自动封禁作者。 */
+    suspend fun voteCommentReport(reportId: Long, agree: Boolean): CommentReportVoteResult? {
+        if (reportId <= 0L) return null
+        val proof = callerToken()
+        if (proof.isEmpty()) {
+            lastError = "身份未识别，请重启应用后再试"
+            return null
+        }
+        val payload = buildJsonObject {
+            put("report_id", reportId)
+            put("vote", if (agree) "agree" else "disagree")
+        }.toString()
+        val response = edgeWrite.postJsonResponse("/api/v1/comment-reports/vote", payload, proof)
+            ?: run {
+                lastError = "网络未连接，请稍后再试"
+                return null
+            }
+        if (response.statusCode !in 200..299) {
+            lastError = commentReportError(response.body)
+            return null
+        }
+        val root = runCatching { json.parseToJsonElement(response.body).jsonObject }.getOrNull() ?: return null
+        return CommentReportVoteResult(
+            id = root["id"]?.jsonPrimitive?.longOrNull ?: reportId,
+            status = root["status"]?.jsonPrimitive?.contentOrNull.orEmpty().ifEmpty { "pending" },
+            agree = root["agree"]?.jsonPrimitive?.intOrNull ?: 0,
+            disagree = root["disagree"]?.jsonPrimitive?.intOrNull ?: 0,
+            myVote = root["myVote"]?.jsonPrimitive?.intOrNull ?: 0,
+            resolvedAt = root["resolvedAt"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+            resolvedUserId = root["resolvedUserId"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+        )
+    }
+
+    private fun commentReportError(text: String): String {
+        val code = runCatching {
+            json.parseToJsonElement(text).jsonObject["error"]?.jsonPrimitive?.contentOrNull
+        }.getOrNull().orEmpty()
+        return when (code) {
+            "comment_not_found" -> "评论不存在或已删除"
+            "cannot_report_own" -> "不能举报自己的评论"
+            "author_unavailable" -> "这条评论的作者无法确认，暂时不能举报"
+            "author_already_banned" -> "该用户已经被封禁"
+            "already_resolved" -> "这条举报已经处理完了"
+            "author_cannot_vote" -> "不能给自己的评论投票"
+            "rate_limited" -> "操作太频繁，稍后再试"
+            "identity_required" -> "身份未识别，请重启应用后再试"
+            "not_found" -> "举报单不存在"
+            "banned" -> "账号已被封禁"
+            else -> "操作失败，请稍后再试"
+        }
     }
 
     /**

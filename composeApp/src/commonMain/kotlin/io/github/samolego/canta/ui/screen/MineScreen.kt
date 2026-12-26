@@ -46,6 +46,7 @@ import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.data.community.airportUnlocked
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.mine_airport_pending
+import io.github.samolego.canta.generated.resources.mine_comment_jury
 import io.github.samolego.canta.generated.resources.mine_hyperos_catalog
 import io.github.samolego.canta.generated.resources.ah_title
 import io.github.samolego.canta.generated.resources.battery_title
@@ -143,6 +144,10 @@ fun MineScreen(
      * 别人的留言都在那儿；改名字换头像不是看主页时要做的事，所以拆成两个落点。
      */
     onOpenMyHome: () -> Unit = {},
+    /**
+     * 打开评论判官：被举报评论的评审队列与处理记录。
+     */
+    onOpenCommentJury: () -> Unit = {},
     /**
      * 打开商城：积分、积分商城、兑换中心（CDK 码池）。
      *
@@ -344,6 +349,11 @@ fun MineScreen(
                     glyph = FlGlyphs.checkCircle,
                     title = stringResource(Res.string.mine_titles),
                     onClick = onOpenTitles,
+                )
+                AppLinkGroupRow(
+                    glyph = FlGlyphs.warning,
+                    title = stringResource(Res.string.mine_comment_jury),
+                    onClick = onOpenCommentJury,
                 )
                 AppLinkGroupRow(
                     glyph = FlGlyphs.appsList,

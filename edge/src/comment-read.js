@@ -544,6 +544,26 @@ async function loadRemovalState(env, owners) {
   return { plans, deletions, hasPlan, hasDeletion };
 }
 
+async function loadReportStates(env, rows) {
+  const states = new Map();
+  const ids = [...new Set(rows.map((row) => String(row.source_id)))];
+  for (const chunk of chunksOf(ids, 80)) {
+    try {
+      const result = await env.DB.prepare(
+        `SELECT comment_source, comment_id, id, status, agree_count, disagree_count
+           FROM comment_reports
+          WHERE comment_id IN (${inClause(chunk.length)})`,
+      ).bind(...chunk).all();
+      for (const row of result?.results ?? []) {
+        states.set(`${String(row.comment_source)}:${String(row.comment_id)}`, row);
+      }
+    } catch {
+      // 举报表还没建 / 读失败：评论本身照常返回，只是不带举报状态。
+    }
+  }
+  return states;
+}
+
 export async function readComments(request, env) {
   if (request.method !== "GET") {
     return jsonResponse({ error: "method_not_allowed" }, 405, { Allow: "GET" });
@@ -631,8 +651,11 @@ export async function readComments(request, env) {
         removal = { plans: new Map(), deletions: new Map(), hasPlan: new Set(), hasDeletion: new Set() };
       }
     }
+    let reports = new Map();
+    try { reports = await loadReportStates(env, pageRows); } catch { reports = new Map(); }
     const visible = pageRows.map((row) => {
       const authorId = authorIds.get(`${row.source_system}:${String(row.source_id)}`) ?? "";
+      const report = reports.get(`${row.source_system}:${String(row.source_id)}`);
       let authorRemoved = null;
       if (row.kind === "app" && authorId !== "") {
         const inPlan = removal.plans.get(authorId)?.has(row.target) ?? false;
@@ -657,6 +680,12 @@ export async function readComments(request, env) {
         replies,
         liked: row.liked === 1 || row.liked === true,
         authorRemoved,
+        ...(report ? {
+          reportId: Number(report.id ?? 0),
+          reportStatus: String(report.status ?? ""),
+          reportAgree: Number(report.agree_count ?? 0),
+          reportDisagree: Number(report.disagree_count ?? 0),
+        } : {}),
         createdAtOrder: row.created_at_order,
         sourceIdOrder: row.source_id_order,
       };

@@ -6,6 +6,7 @@ import { accountWrite } from "./account-write.js";
 import { airportWrite, readAirportTags } from "./airport-write.js";
 import { batteryHealth } from "./battery-health.js";
 import { commentWrite } from "./comment-write.js";
+import { commentReports } from "./comment-reports.js";
 import { deletionSyncWrite } from "./deletion-sync.js";
 import { contentWrite } from "./content-write.js";
 import { readComments } from "./comment-read.js";
@@ -85,6 +86,7 @@ function killedDomains(env) {
 function domainOfPath(pathname) {
   if (pathname === "/api/v1/identity-bind" || pathname === "/api/v1/identity-resolve") return "identity";
   if (pathname === "/api/v1/comments" || pathname === "/api/v1/comments/like") return "comments";
+  if (pathname === "/api/v1/comment-reports" || pathname === "/api/v1/comment-reports/vote") return "comments";
   if (pathname === "/api/v1/update-reports"
     || pathname === "/api/v1/crash-reports"
     || pathname === "/api/v1/tweak-reports"
@@ -244,6 +246,11 @@ export default {
 
     if (url.pathname === "/api/v1/comments/like") {
       return commentWrite(request, env, ctx);
+    }
+
+    if (url.pathname === "/api/v1/comment-reports" || url.pathname === "/api/v1/comment-reports/vote") {
+      const reported = await commentReports(request, env);
+      if (reported) return reported;
     }
 
     if (url.pathname === "/api/v1/comments") {
