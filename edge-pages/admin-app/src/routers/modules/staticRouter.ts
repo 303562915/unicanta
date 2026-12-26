@@ -4,6 +4,7 @@ import Dashboard from "@/views/admin/Dashboard.vue";
 import Users from "@/views/admin/Users.vue";
 import Bans from "@/views/admin/Bans.vue";
 import Content from "@/views/admin/Content.vue";
+import CommentReports from "@/views/admin/CommentReports.vue";
 import Airports from "@/views/admin/Airports.vue";
 import AirportReviews from "@/views/admin/AirportReviews.vue";
 import Sponsors from "@/views/admin/Sponsors.vue";
@@ -34,6 +35,7 @@ export const staticRouter: RouteRecordRaw[] = [
       { path: "/users", name: "usersPage", component: Users, meta: { menuId: "-3", title: "用户管理", icon: "User", isVisible: "1", isKeepAlive: "1", isTag: "1", isAffix: "0" } },
       { path: "/bans", name: "bansPage", component: Bans, meta: { menuId: "-4", title: "封禁管理", icon: "Lock", isVisible: "1", isKeepAlive: "1", isTag: "1", isAffix: "0" } },
       { path: "/content", name: "contentPage", component: Content, meta: { menuId: "-5", title: "内容审核", icon: "Document", isVisible: "1", isKeepAlive: "1", isTag: "1", isAffix: "0" } },
+      { path: "/comment-reports", name: "commentReportsPage", component: CommentReports, meta: { menuId: "-21", title: "评论判官", icon: "ChatDotRound", isVisible: "1", isKeepAlive: "1", isTag: "1", isAffix: "0" } },
       { path: "/shared-plans", name: "sharedPlansPage", component: SharedPlans, meta: { menuId: "-11", title: "分享方案", icon: "Files", isVisible: "1", isKeepAlive: "1", isTag: "1", isAffix: "0" } },
       { path: "/chat", name: "chatPage", component: Chat, meta: { menuId: "-12", title: "群聊管理", icon: "ChatDotRound", isVisible: "1", isKeepAlive: "1", isTag: "1", isAffix: "0" } },
       { path: "/airports", name: "airportsPage", component: Airports, meta: { menuId: "-8", title: "机场管理", icon: "Position", isVisible: "1", isKeepAlive: "1", isTag: "1", isAffix: "0" } },

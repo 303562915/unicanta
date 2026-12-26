@@ -118,6 +118,7 @@ const READ_ACTIONS = new Set([
   "airports-v2", "airports-archived", "airport-detail", "airport-comments-v2", "airport-comment-detail",
   "airport-review-airports-v2", "airport-comment-history",
   "content", "content-list", "content-detail", "content-context",
+  "comment-reports-v2", "comment-report-detail",
   "shared-plans", "shared-plan-detail", "shared-plan-comments",
   "chat-groups", "chat-group-detail", "chat-group-members", "chat-messages",
   "airport-comments", "airport-review-airports", "airports", "airport-catalog-signups",
@@ -170,6 +171,7 @@ for (const action of [
 for (const action of ["access-create", "access-revoke", "access-role-set"]) {
   allow(action, []);
 }
+allow("comment-report-action", ["content", "system"]);
 
 export function roleAllowed(role, action) {
   if (role === "superadmin") return true;

@@ -4,6 +4,7 @@ import { actions as airports } from "./airports.js";
 import { actions as airportReviews } from "./airport-reviews.js";
 import { actions as audit } from "./audit.js";
 import { actions as chat } from "./chat.js";
+import { actions as commentReports } from "./comment-reports.js";
 import { actions as config } from "./config.js";
 import { actions as content } from "./content.js";
 import { actions as dashboard } from "./dashboard.js";
@@ -23,6 +24,7 @@ for (const group of [
   airportReviews,
   audit,
   chat,
+  commentReports,
   config,
   content,
   dashboard,

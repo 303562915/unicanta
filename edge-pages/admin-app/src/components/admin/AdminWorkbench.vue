@@ -121,6 +121,7 @@ const REQUIRED_FIELDS: Record<string, string[]> = {
   "airport-comment-visibility-v2": ["id", "visibility", "reason"],
   "airport-comment-history": ["id"],
   "content-moderate": ["domain", "id", "reason"],
+  "comment-report-action": ["id", "action"],
   "content-context": ["domain", "id"],
   "shared-plan-moderate": ["id", "reason"],
   "shared-plan-comment-moderate": ["id", "reason"],
@@ -153,6 +154,7 @@ function selectOptions(action: string, key: string): FieldOption[] | null {
     if (action === "diagnostics-note-save") return ["update", "crash", "tweak", "operation", "telemetry"].map((v) => option(v, DOMAIN_LABELS[v] || v));
   }
   if (key === "action") {
+    if (action === "comment-report-action") return [option("approve", "一键封禁并处理"), option("delete_comment", "删除评论并清理举报"), option("revoke", "撤销封禁并删除举报单"), option("delete_report", "仅删除举报单（保留封禁）")];
     if (action === "fix-review") return [option("approve", "通过"), option("reject", "驳回"), option("reopen", "重开")];
     if (action === "recommend-suggestion-review") return [option("approve", "通过"), option("reject", "驳回"), option("merge", "合并"), option("reopen", "重开")];
     if (action === "sponsor-claim-review-v2") return [option("approve", "核对通过"), option("reject", "驳回")];

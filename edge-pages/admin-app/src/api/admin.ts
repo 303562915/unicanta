@@ -70,6 +70,9 @@ export type AdminActionPayloads = {
   "content-list": PageRequest & { domain: string; source?: string };
   "content-detail": { domain: string; id: string | number }; "content-context": { domain: string; id: string | number };
   "content-moderate": { domain: string; id: string | number; hidden: boolean; reason?: string };
+  "comment-reports-v2": PageRequest & { kind?: string };
+  "comment-report-detail": { id: string | number };
+  "comment-report-action": { id: string | number; action: "approve" | "delete_comment" | "revoke" | "delete_report"; reason?: string };
   "shared-plans": PageRequest & { author_id?: string };
   "shared-plan-detail": { id: string | number }; "shared-plan-comments": PageRequest & { plan_id?: string; domain?: string };
   "shared-plan-moderate": { id: string | number; hidden: boolean; reason: string };
