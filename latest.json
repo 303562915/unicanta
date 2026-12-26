@@ -1,0 +1,87 @@
+{
+  "version_name": "4.3.66",
+  "version_code": 306,
+  "tag": "v4.3.66",
+  "published_at": "2026-12-26T06:48:11Z",
+  "file": "https://github.com/303562915/unicanta/releases/download/v4.3.66/androidApp-release.apk",
+  "file_name": "androidApp-release.apk",
+  "size": 24471783,
+  "sha256": "da736448920479dd7e660e3ab488f5d5c3bbc86d94fb2de93ebdea55aecf680d",
+  "checksum_file": "https://github.com/303562915/unicanta/releases/download/v4.3.66/SHA256SUMS.txt",
+  "file_bed": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apk/stable-4.3.66.apk",
+  "notes": "更新内容：\n- chore: 发布稳定版 4.3.66 (c90b38d61)\n- fix: 聊天域去掉 Supabase 回落并移除配额提示 (9c341f5b1)\n- fix: 群聊AI读取D1卸载记录并注入上下文 (c86176a40)\n- fix: 后台标签支持鼠标中键关闭并修正带参标签跳转 (42b3b1890)\n- chore(apps): 推荐应用最新版镜像清单 47 条镜像 / 4 条跳过 (d2d5fcc52)\n- feat: 用户详情结构化并跳转评论，新增群消息页 (6f674485d)\n- fix: prioritize approved description fixes (e6131c038)\n- feat: 运营概览趋势改为折线图 (3303e7340)\n- fix: 本机型红框包含方案列表 (5f65b7253)\n- feat: 同步检查发布清单全部来源 (6336fc50d)\n- feat: 收藏数改为公开账号收藏数 (7144287b2)\n- feat: 收藏显示数量并高亮本机型方案 (39d4ce903)\n- fix: 修正后台发布信息来源地址 (5d22a63a6)\n- feat: 长按应用介绍复制介绍内容 (94c065b30)\n- fix: 避免安装器收到未配置的 FileProvider 路径 (179a8a779)\n- fix: 修复崩溃上报中的兼容与内存问题 (beeca7d35)\n- feat: 后台列表增加行内快捷操作，减少点击 (83ccbd7dc)\n- fix(bloat): 合并级别修正与用户上报的新包（投票通过的与 issue 确认的） (6d029ed75)\n- feat: 印章木马改为遥测并给遥测方案包盖遥测章 (f1e8fb019)",
+  "history": [
+    {
+      "version_name": "4.3.66",
+      "version_code": 306,
+      "tag": "v4.3.66",
+      "published_at": "2026-12-26T06:48:11Z",
+      "file": "https://github.com/303562915/unicanta/releases/download/v4.3.66/androidApp-release.apk",
+      "file_name": "androidApp-release.apk",
+      "size": 24471783,
+      "sha256": "da736448920479dd7e660e3ab488f5d5c3bbc86d94fb2de93ebdea55aecf680d",
+      "checksum_file": "https://github.com/303562915/unicanta/releases/download/v4.3.66/SHA256SUMS.txt",
+      "notes": "更新内容：\n- chore: 发布稳定版 4.3.66 (c90b38d61)\n- fix: 聊天域去掉 Supabase 回落并移除配额提示 (9c341f5b1)\n- fix: 群聊AI读取D1卸载记录并注入上下文 (c86176a40)\n- fix: 后台标签支持鼠标中键关闭并修正带参标签跳转 (42b3b1890)\n- chore(apps): 推荐应用最新版镜像清单 47 条镜像 / 4 条跳过 (d2d5fcc52)\n- feat: 用户详情结构化并跳转评论，新增群消息页 (6f674485d)\n- fix: prioritize approved description fixes (e6131c038)\n- feat: 运营概览趋势改为折线图 (3303e7340)\n- fix: 本机型红框包含方案列表 (5f65b7253)\n- feat: 同步检查发布清单全部来源 (6336fc50d)\n- feat: 收藏数改为公开账号收藏数 (7144287b2)\n- feat: 收藏显示数量并高亮本机型方案 (39d4ce903)\n- fix: 修正后台发布信息来源地址 (5d22a63a6)\n- feat: 长按应用介绍复制介绍内容 (94c065b30)\n- fix: 避免安装器收到未配置的 FileProvider 路径 (179a8a779)\n- fix: 修复崩溃上报中的兼容与内存问题 (beeca7d35)\n- feat: 后台列表增加行内快捷操作，减少点击 (83ccbd7dc)\n- fix(bloat): 合并级别修正与用户上报的新包（投票通过的与 issue 确认的） (6d029ed75)\n- feat: 印章木马改为遥测并给遥测方案包盖遥测章 (f1e8fb019)"
+    },
+    {
+      "version_name": "4.3.65",
+      "version_code": 0,
+      "tag": "v4.3.65",
+      "published_at": "2026-12-26T03:09:04Z",
+      "file": "https://github.com/303562915/unicanta/releases/download/v4.3.65/androidApp-release.apk",
+      "file_name": "androidApp-release.apk",
+      "size": 24469503,
+      "sha256": "",
+      "checksum_file": "https://github.com/303562915/unicanta/releases/download/v4.3.65/SHA256SUMS.txt",
+      "notes": "更新内容：\n- chore: 发布稳定版 4.3.65 (45555de9e)\n- feat: 后台评论举报管理与一键处理 (233ffa09f)\n- fix: 操作下拉按索引选择，修复同名动作无法切换 (386ae08b0)\n- fix: 后台操作改为表单，去掉手写 JSON 与字段输入 (b2b5169c9)\n- feat: 评论举报与社区判官 10 票自动封禁 (74f611846)\n- fix: 机场验证支持选择系统解锁或本机密码 (bdfca7187)\n- fix: 修复后台筛选、评价详情与内容导出 (62c9c83d0)"
+    },
+    {
+      "version_name": "4.3.64",
+      "version_code": 0,
+      "tag": "v4.3.64",
+      "published_at": "2026-12-26T02:18:33Z",
+      "file": "https://github.com/303562915/unicanta/releases/download/v4.3.64/androidApp-release.apk",
+      "file_name": "androidApp-release.apk",
+      "size": 24402019,
+      "sha256": "",
+      "checksum_file": "https://github.com/303562915/unicanta/releases/download/v4.3.64/SHA256SUMS.txt",
+      "notes": "更新内容：\n- fix: 修正机场密码输入组件导入 (22c2bed16)\n- feat: 机场访问改为可选本机密码验证 (e51408671)\n- feat: 归类后台侧栏菜单 (1bbafc6ef)\n- fix(bloat): 合并级别修正与用户上报的新包（投票通过的与 issue 确认的） (3e51ef24a)\n- chore(apps): 推荐应用最新版镜像清单 46 条镜像 / 4 条跳过 (ed18aa327)\n- chore(icons): 新上榜条目的图标 (e4f229b1a)\n- fix: 修正归档机场分页变量名 (623b50107)\n- fix(bloat): 合并级别修正与用户上报的新包（投票通过的与 issue 确认的） (b8b5d4693)\n- feat: 增加机场软归档与全量管理验收说明 (9119cc497)\n- feat: 为推荐目录配置增加版本历史与回滚 (3eea9fa23)\n- fix: 统一机场邀请链接以 D1 管理值为准 (946e3c2a8)\n- fix: 修正质量修复的赞助条目创建与关联顺序 (f10895b08)\n- fix: 动态管理路由 smoke 探测改用真实 action (86bb28fe6)\n- chore(airports): 同步机场目录 73 家 / 399 档 / 17 个活动 (42652f5ab)\n- fix: 补齐后台前端动作类型并修复类型检查 (c3f3205c0)\n- fix: 保持积分库存同步 SQL 测试契约 (71f858d20)\n- feat: 扩展 UniCanta 后台全量管理能力 (b5dbee694)\n- fix: 赞助榜 token 数按亿显示 (36b5df6f8)\n- fix: scope partial cleanup and verify legacy duplicate ownership (a50fa8708)\n- fix: guard duplicate CSV suffix parsing (fb296dc0a)\n- fix: remove MediaStore-renamed duplicate CSV exports (5483281d4)\n- chore(apps): 推荐应用最新版镜像清单 46 条镜像 / 4 条跳过 (b06836e2d)\n- fix: dedupe exported CSVs and use one update APK cache file (f5d11843a)\n- style: use UniCanta logo and branding in admin (10ba40b58)\n- fix: keep original airport link when no signup link exists (0743115ef)\n- feat: sort airports by likes and mark no-link airports unapproved (d0b99cac3)\n- data: backfill airport signup links in D1 (ee62f1cc3)\n- data: fill missing airport signup links (241b5ee71)\n- fix: move airport approval switch into operation column (d17a76365)\n- fix: load signup catalog from admin backend (a11a12e90)\n- fix: merge airport vote editing into edit dialog (9586210ab)\n- fix: prefer catalog signup links in airport management (d9bbf8eeb)\n- feat: allow editing airport like and dislike counts (669e70518)\n- fix: type airport approval switch handler (c5bfc7c70)\n- feat: add airport vote counts and approval toggle (f637d5f8d)\n- feat: add admin airport management with edit copy and ordering (26cd87176)\n- fix: restore admin tab navigation and flatten menu hierarchy (91be4aa4a)"
+    },
+    {
+      "version_name": "4.3.63",
+      "version_code": 0,
+      "tag": "v4.3.63",
+      "published_at": "2026-12-25T11:07:45Z",
+      "file": "https://github.com/303562915/unicanta/releases/download/v4.3.63/androidApp-release.apk",
+      "file_name": "androidApp-release.apk",
+      "size": 24385359,
+      "sha256": "",
+      "checksum_file": "https://github.com/303562915/unicanta/releases/download/v4.3.63/SHA256SUMS.txt",
+      "notes": "更新内容：\n- fix: 签到改为纯积分规则并准备 4.3.63 稳定版 (46c4e9ab8)\n- fix(ops): use valid Pages analytics dimensions (2c2e1f733)\n- chore(ops): add Pages Functions usage query (5ec70f38e)\n- fix(bloat): 合并级别修正与用户上报的新包（投票通过的与 issue 确认的） (f403863d4)\n- perf(d1): cache snapshot manifests in edge cache (e617f88bf)\n- chore(ops): add Cloudflare Workers usage query (7c9d2ce82)\n- feat: 商城透明顶栏、移除签到入口并拆分我卖的 (5d027027d)\n- feat(notify): 收藏的方案/帖子/分享集有新评论也即时邮件通知 (f81e71b7f)\n- feat: report app version on identity bind (89eff7be0)\n- style: refresh Koi admin typography spacing and remove tab strip (6b61f70d3)\n- feat: filter airport reviews by airport (b282f2865)\n- feat(haoka): 加上新上架/下架提醒、热销与活动标记 (f16e4bb94)\n- test: update comment reader fake bindings (7f62182de)\n- feat: migrate backend watchdog to Cloudflare cron (ef1773a1e)\n- feat: add airport review moderation with author-only visibility (fe05c8d9a)\n- chore(recommend): refresh README metadata (b5b1365fc)\n- fix(haoka): 默认展示全部商品，修好主图裁切并重排商品卡片 (8f6a4f754)\n- feat(haoka): 去掉 172 字样并重做搜索、地区选择与筛选界面 (1ae0dd1b8)\n- feat(haoka): 改为用户端号卡页，去掉代理接口并加商品详情 (c437723a5)\n- chore(apps): 推荐应用最新版镜像清单 46 条镜像 / 4 条跳过 (b83abb651)\n- feat(haoka): 接入 172 号卡商品列表与推广链接页 (4d0cf925f)\n- feat(favorites): 方案/帖子/分享集/应用收藏入库，重装后自动恢复 (5b4f66bb3)"
+    },
+    {
+      "version_name": "4.3.62",
+      "version_code": 0,
+      "tag": "v4.3.62",
+      "published_at": "2026-12-25T05:04:02Z",
+      "file": "https://github.com/303562915/unicanta/releases/download/v4.3.62/androidApp-release.apk",
+      "file_name": "androidApp-release.apk",
+      "size": 24267763,
+      "sha256": "",
+      "checksum_file": "https://github.com/303562915/unicanta/releases/download/v4.3.62/SHA256SUMS.txt",
+      "notes": "更新内容：\n- fix(identity): rebuild live sessions on token change (855c31fd4)\n- fix(identity): heal split device and chat token accounts (d40965a83)\n- fix(airport): start fresh airport page from first rank item (6eaa35263)\n- fix(favorites): 重装后从服务端恢复收藏机场 (71df19b1e)\n- fix(notify): wake background chat check on live event (cb9d38940)"
+    },
+    {
+      "version_name": "4.3.61",
+      "version_code": 0,
+      "tag": "v4.3.61",
+      "published_at": "2026-12-25T04:07:38Z",
+      "file": "https://github.com/303562915/unicanta/releases/download/v4.3.61/androidApp-release.apk",
+      "file_name": "androidApp-release.apk",
+      "size": 24265887,
+      "sha256": "",
+      "checksum_file": "https://github.com/303562915/unicanta/releases/download/v4.3.61/SHA256SUMS.txt",
+      "notes": "更新内容：\n- release: 升级稳定版到 4.3.61 (11e9e2a8b)\n- revert accidental snapshot-read change (4b1c3b3af)\n- fix(identity): keep a stable device key when anchor is cleared (cfaf7b58c)\n- fix(ci): 使用按任务隔离的 Gradle 缓存提供器 (cd918e107)\n- fix(airport): 兼容旧 Supabase 票的 token 形态 voter，恢复个人认同状态 (905d2a124)\n- perf(ci): 加速开发版构建并改进 Gradle 缓存 (357dee0f2)\n- fix(bloat): 合并级别修正与用户上报的新包（投票通过的与 issue 确认的） (469326647)\n- fix(update): 对齐更新检查与渠道卡片高度 (f07ef5342)\n- fix(recommend): 修复缓存并发并移除推荐路径旧 Supabase 回退 (a2111fb45)\n- fix(notify): use WorkManager for background chat checks without persistent notice (82ddff900)\n- fix(chat): refresh identity for edge requests and stop foreground notice in app (9c5d37d35)\n- fix(update): 独立显示更新渠道卡片并修复清数据后通道丢失 (44536c575)\n- fix(airport): 进入排行静默刷新个人认同状态 (4b054e59c)\n- perf(recommend): 目录 ETag 缓存并给 CF 快照失败加退避 (c85a93bbf)\n- fix(settings): read airport auth state in navigation scope (94e306482)\n- fix(profile): 身份恢复后重新加载绑定邮箱 (14a4369bf)\n- feat(settings): add airport fingerprint toggle and tidy labels (7e01d2f24)\n- fix: 移除进入商城时的自动签到 (e50d2d9e3)\n- fix: 方案页先显示离线快照再后台刷新 (2f92030df)\n- fix(email): 兼容旧订阅邮箱并区分读取失败与未绑定 (2665604f5)\n- revert(ui): 取消推荐与机场列表的底部堆叠折叠效果 (5bf6673ba)\n- fix(airports): 修复活动截止日 null 导致目录解析失败 (c4118c020)\n- fix: 修正语言学习筛选胶囊宽度与空详情项 (931ec353e)\n- fix: 完善语言学习语音状态提示与字母发音 (b4e7712ea)\n- fix(bloat): 合并级别修正与用户上报的新包（投票通过的与 issue 确认的） (b4ec49f36)\n- test(edge): 跳过一次性 0103 迁移重放 (d44ceecf4)\n- chore(apps): 推荐应用最新版镜像清单 45 条镜像 / 4 条跳过 (c33ffbd12)\n- fix(airports): 活动刷新即时显示并发送新活动邮件 (a7bdcd2c5)\n- style: 重做语言学习界面并优化语音安装引导 (2f731b8a9)\n- fix(bloat): 合并级别修正与用户上报的新包（投票通过的与 issue 确认的） (f3b1029bb)\n- fix(browser): correct library, history, lock and copy icons (a146dc3a0)\n- refactor: 移除语言学习隐藏入口验证并改为普通关闭按钮 (2bb093053)\n- feat(browser): import Google Password Manager CSV exports (65214363f)"
+    }
+  ]
+}

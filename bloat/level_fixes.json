@@ -1,0 +1,2422 @@
+{
+  "about": "Removal-level corrections for the package list, published here so a fix reaches every phone within a week without a release. Same shape as the bundled files/bloat_overrides.json: packages -> {removal, notes{lang}, source, issue}. source=maintainer means we wrote it after confirming on real hardware; source=community means it came in through the level-correction issue form and bloat-corrections.yml checked it. The app lays this file over the bundled table, so an entry here wins.",
+  "version": 53,
+  "updated": "2026-12-26",
+  "packages": {
+    "com.qualcomm.location": {
+      "removal": "Expert",
+      "source": "maintainer",
+      "issue": 0,
+      "notes": {
+        "en": "This app lowers it from Recommended to Expert: on some ROMs (Honor, for one) this package is the emergency-call locator, so emergency calls may take longer to get a fix after removing it. Everyday location comes from the system LocationManager and is unaffected.",
+        "zh": "本应用把它从「推荐卸载」下调为「专家」：在部分 ROM（例如荣耀）上这个包就是紧急呼叫定位服务，移除后紧急呼叫的定位会更慢。日常定位由系统 LocationManager 负责，不受影响。"
+      }
+    },
+    "com.hihonor.hiviewpush": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.hihonor.hiviewpush.common.HiViewPushApplication：接收云端下发的推送指令，并向云端提供推送token；与HiView同版本号(17.0.0.001)、同一把荣耀平台密钥签名。它是云控通道的推送一环:云端可经此下发配置更新、诊断脚本与日志抓取触发。（HONOR GT · MagicOS 10.0.0 · Android 16；社区上报 by paeufh）",
+        "en": "com.hihonor.hiviewpush.common.HiViewPushApplication：接收云端下发的推送指令，并向云端提供推送token；与HiView同版本号(17.0.0.001)、同一把荣耀平台密钥签名。它是云控通道的推送一环:云端可经此下发配置更新、诊断脚本与日志抓取触发。（HONOR GT · MagicOS 10.0.0 · Android 16；社区上报 by paeufh）"
+      },
+      "name": "com.hihonor.hiviewpush.common.HiViewPushApplication"
+    },
+    "com.vivo.accessibilityenhance": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "Accessibility Enhance：是 vivo 预装的系统级核心服务，没有界面、没有启动图标。它的作用是替其他 vivo 功能读取屏幕内容，并代替用户操作，本质上是一个「用无障碍能力读出整屏内容 + 计算坐标 + 合成点击的手势处理中台」。（iQOO 13 · Funtouch OS 16.0 · Android 16；社区上报 by #10802）",
+        "en": "Accessibility Enhance：是 vivo 预装的系统级核心服务，没有界面、没有启动图标。它的作用是替其他 vivo 功能读取屏幕内容，并代替用户操作，本质上是一个「用无障碍能力读出整屏内容 + 计算坐标 + 合成点击的手势处理中台」。（iQOO 13 · Funtouch OS 16.0 · Android 16；社区上报 by #10802）"
+      },
+      "name": "Accessibility Enhance"
+    },
+    "com.android.appsearch.aiseal.config": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.android.appsearch.aiseal.config：不知道有什么用，但是可以卸载，而且不卡米！（REDMI K80 Pro · HyperOS 4.0.3 · Android 17；社区上报 by #17253）",
+        "en": "com.android.appsearch.aiseal.config：不知道有什么用，但是可以卸载，而且不卡米！（REDMI K80 Pro · HyperOS 4.0.3 · Android 17；社区上报 by #17253）"
+      },
+      "name": "com.android.appsearch.aiseal.config"
+    },
+    "com.xiaomi.minigame": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "小游戏服务：没有背屏的直接卸载就行（Xiaomi 17 · HyperOS 4.0.6 · Android 17；社区上报 by 鼓捣热肠）",
+        "en": "小游戏服务：没有背屏的直接卸载就行（Xiaomi 17 · HyperOS 4.0.6 · Android 17；社区上报 by 鼓捣热肠）"
+      },
+      "name": "小游戏服务"
+    },
+    "com.hihonor.cipservice": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "通信 AI 助手：不知道是干嘛的（荣耀Magic8 Pro · MagicOS 11.0.0 · Android 17；社区上报 by #18472）",
+        "en": "通信 AI 助手：不知道是干嘛的（荣耀Magic8 Pro · MagicOS 11.0.0 · Android 17；社区上报 by #18472）"
+      },
+      "name": "通信 AI 助手"
+    },
+    "com.xiaomi.ecc": {
+      "removal": "Unsafe",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.xiaomi.ecc：不知道这个是干嘛用的（REDMI K100 Pro Max · HyperOS 4.0.8 · Android 17；社区上报 by 珍德世泥鸭）",
+        "en": "com.xiaomi.ecc：不知道这个是干嘛用的（REDMI K100 Pro Max · HyperOS 4.0.8 · Android 17；社区上报 by 珍德世泥鸭）"
+      },
+      "name": "com.xiaomi.ecc"
+    },
+    "org.chromium.webapk.a197c6331f1f4c955_v2": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "浮尘社区：chrome（Mi 10S · HyperOS 1.0.4 · Android 13；社区上报 by #19114）",
+        "en": "浮尘社区：chrome（Mi 10S · HyperOS 1.0.4 · Android 13；社区上报 by #19114）"
+      },
+      "name": "浮尘社区"
+    },
+    "nutstore.android": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "堅果雲：A Cloud Drive（Mi 10S · HyperOS 1.0.4 · Android 13；社区上报 by Claude Code）",
+        "en": "堅果雲：A Cloud Drive（Mi 10S · HyperOS 1.0.4 · Android 13；社区上报 by Claude Code）"
+      },
+      "name": "堅果雲"
+    },
+    "com.fido.client": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "sdk：似乎是橘子6突然多出来的（iQOO Neo7 竞速版 · Funtouch OS 16.0 · Android 16；社区上报 by 蓝莓）",
+        "en": "sdk：似乎是橘子6突然多出来的（iQOO Neo7 竞速版 · Funtouch OS 16.0 · Android 16；社区上报 by 蓝莓）"
+      },
+      "name": "sdk"
+    },
+    "com.xiaomi.type": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "超级小爱输入法：小米内置输入法！小米官方的（REDMI K80 Pro · HyperOS 4.0.3 · Android 17；社区上报 by 蔡徐坤）",
+        "en": "超级小爱输入法：小米内置输入法！小米官方的（REDMI K80 Pro · HyperOS 4.0.3 · Android 17；社区上报 by 蔡徐坤）"
+      },
+      "name": "超级小爱输入法"
+    },
+    "vendor.qti.data.ntnsatapp": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "NtnSatApp：可以删吗？（REDMI K90 Pro Max · HyperOS 3.0.308 · Android 16；社区上报 by ꧁༺欧皇💗降临༻꧂）",
+        "en": "NtnSatApp：可以删吗？（REDMI K90 Pro Max · HyperOS 3.0.308 · Android 16；社区上报 by ꧁༺欧皇💗降临༻꧂）"
+      },
+      "name": "NtnSatApp"
+    },
+    "com.android.photopicker": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "照片和视频：可以删吗？（REDMI K90 Pro Max · HyperOS 3.0.308 · Android 16；社区上报 by ꧁༺欧皇💗降临༻꧂）",
+        "en": "照片和视频：可以删吗？（REDMI K90 Pro Max · HyperOS 3.0.308 · Android 16；社区上报 by ꧁༺欧皇💗降临༻꧂）"
+      },
+      "name": "照片和视频"
+    },
+    "com.xiaomi.gnss.polaris": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "是小米系统中与北斗卫星导航系统相关的定位组件，主要服务于中国地区的定位需求。：可能帮到别人（Redmi Note 12 Turbo · HyperOS 3.0.5 · Android 15；社区上报 by zh）",
+        "en": "是小米系统中与北斗卫星导航系统相关的定位组件，主要服务于中国地区的定位需求。：可能帮到别人（Redmi Note 12 Turbo · HyperOS 3.0.5 · Android 15；社区上报 by zh）"
+      },
+      "name": "是小米系统中与北斗卫星导航系统相关的定位组件，主要服务于中国地区的定位需求。"
+    },
+    "com.android.cts.permissionapp": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "CtsPermissionApp：原生含义：CTS = Android 兼容性测试套件，这类 App 本来是给厂商/开发者做权限相关测试用的测试程序，不是手机日常开机、通话、上网必需的核心组件 。（OPPO A93 5G · ColorOS 12.1 · Android 12；社区上报 by 夏芝秋）",
+        "en": "CtsPermissionApp：原生含义：CTS = Android 兼容性测试套件，这类 App 本来是给厂商/开发者做权限相关测试用的测试程序，不是手机日常开机、通话、上网必需的核心组件 。（OPPO A93 5G · ColorOS 12.1 · Android 12；社区上报 by 夏芝秋）"
+      },
+      "name": "CtsPermissionApp"
+    },
+    "com.android.appsearch.apk": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "主要作用是为系统提供快速、高效的数据索引和查询能力，比如让应用内的搜索更快、更省电。它通常以 APEX 包的形式存在于系统底层，而非普通用户应用。：提醒其他用户谨慎对待。（Redmi Note 12 Turbo · HyperOS 3.0.5 · Android 15；社区上报 by zh）",
+        "en": "主要作用是为系统提供快速、高效的数据索引和查询能力，比如让应用内的搜索更快、更省电。它通常以 APEX 包的形式存在于系统底层，而非普通用户应用。：提醒其他用户谨慎对待。（Redmi Note 12 Turbo · HyperOS 3.0.5 · Android 15；社区上报 by zh）"
+      },
+      "name": "主要作用是为系统提供快速、高效的数据索引和查询能力，比如让应用内的搜索更快、更省电。它通常以 APEX 包的形式存在于系统底层，而非普通用户应用。"
+    },
+    "com.cmcc.dcservice": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "DcService：cmcc 代表中国移动，dc 指代 Data Channel（数据通道）。它本身不是一个能独立打开的 App，而是支撑手机系统在通话时实现增强功能的后台服务。\n\n这项 DC 技术旨在把传统电话变成“触屏交互”入口。在通话中，它可以支持屏幕共享、智能翻译、趣味通话，（iQOO Neo9 Pro · Funtouch OS 16.0 · Android 16；社区上报 by 3566）",
+        "en": "DcService：cmcc 代表中国移动，dc 指代 Data Channel（数据通道）。它本身不是一个能独立打开的 App，而是支撑手机系统在通话时实现增强功能的后台服务。\n\n这项 DC 技术旨在把传统电话变成“触屏交互”入口。在通话中，它可以支持屏幕共享、智能翻译、趣味通话，（iQOO Neo9 Pro · Funtouch OS 16.0 · Android 16；社区上报 by 3566）"
+      },
+      "name": "DcService"
+    },
+    "com.vivo.livewallpaper.behaviorskylight": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "光之遇见：莫名其妙的动态壁纸（iQOO Neo7 SE · Funtouch OS 16.0 · Android 16；社区上报 by #19866）",
+        "en": "光之遇见：莫名其妙的动态壁纸（iQOO Neo7 SE · Funtouch OS 16.0 · Android 16；社区上报 by #19866）"
+      },
+      "name": "光之遇见"
+    },
+    "com.vivo.livewallpaper.cubewave": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "破浪：莫名其妙的动态壁纸（iQOO Neo7 SE · Funtouch OS 16.0 · Android 16；社区上报 by #19866）",
+        "en": "破浪：莫名其妙的动态壁纸（iQOO Neo7 SE · Funtouch OS 16.0 · Android 16；社区上报 by #19866）"
+      },
+      "name": "破浪"
+    },
+    "com.android.overlay.cngmstelecomm": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "是中国定制版 Google 移动服务（GMS）的电信功能覆盖层。它本身没有用户界面，属于后台系统组件，用于适配或调整与通信相关的谷歌服务资源。：系统内存在该包但公共库缺失，为帮助 Redmi Note 12 Turbo (HyperOS) 用户准确识别此 RRO 覆盖层性质。”（Redmi Note 12 Turbo · HyperOS 3.0.5 · Android 15；社区上报 by zh）",
+        "en": "是中国定制版 Google 移动服务（GMS）的电信功能覆盖层。它本身没有用户界面，属于后台系统组件，用于适配或调整与通信相关的谷歌服务资源。：系统内存在该包但公共库缺失，为帮助 Redmi Note 12 Turbo (HyperOS) 用户准确识别此 RRO 覆盖层性质。”（Redmi Note 12 Turbo · HyperOS 3.0.5 · Android 15；社区上报 by zh）"
+      },
+      "name": "是中国定制版 Google 移动服务（GMS）的电信功能覆盖层。它本身没有用户界面，属于后台系统组件，用于适配或调整与通信相关的谷歌服务资源。"
+    },
+    "com.oplus.framework.network.drs": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.oplus.framework.network.drs：oppo自己的数据采集服务，经常发送请求，不退进程（OPPO Find X9s Pro · ColorOS 17.0.0 · Android 17；社区上报 by Dameko）",
+        "en": "com.oplus.framework.network.drs：oppo自己的数据采集服务，经常发送请求，不退进程（OPPO Find X9s Pro · ColorOS 17.0.0 · Android 17；社区上报 by Dameko）"
+      },
+      "name": "com.oplus.framework.network.drs"
+    },
+    "com.oplus.logtrial": {
+      "removal": "Unsafe",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "OS 众测：这个是什么（一加 Ace 5 · ColorOS 17.0.0 · Android 17；社区上报 by #19229）",
+        "en": "OS 众测：这个是什么（一加 Ace 5 · ColorOS 17.0.0 · Android 17；社区上报 by #19229）"
+      },
+      "name": "OS 众测"
+    },
+    "com.oplus.acc.gac": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "智慧云加速：不知道是啥，反正能卸载（一加 Ace 6 · ColorOS 16.0.0 · Android 16；社区上报 by #15346）",
+        "en": "智慧云加速：不知道是啥，反正能卸载（一加 Ace 6 · ColorOS 16.0.0 · Android 16；社区上报 by #15346）"
+      },
+      "name": "智慧云加速"
+    },
+    "com.vivo.pay": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "多场景安全支付服务：不知道有什么用\n删掉了不会卡机开什么的（iQOO Z8 · Funtouch OS 13.5 · Android 13；社区上报 by 数字）",
+        "en": "多场景安全支付服务：不知道有什么用\n删掉了不会卡机开什么的（iQOO Z8 · Funtouch OS 13.5 · Android 13；社区上报 by 数字）"
+      },
+      "name": "多场景安全支付服务"
+    },
+    "com.miui.powerinsight": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "powerinsight：Power = 耗电、Insight = 洞察，属于澎湃 OS 电量/功耗采集、耗电分析相关系统组件，用来统计 APP、硬件耗电数据，给耗电详情、电池分析页面提供数据。（Redmi K70 Pro · HyperOS 3.0.9 · Android 16；社区上报 by 茉莉花茶）",
+        "en": "powerinsight：Power = 耗电、Insight = 洞察，属于澎湃 OS 电量/功耗采集、耗电分析相关系统组件，用来统计 APP、硬件耗电数据，给耗电详情、电池分析页面提供数据。（Redmi K70 Pro · HyperOS 3.0.9 · Android 16；社区上报 by 茉莉花茶）"
+      },
+      "name": "powerinsight"
+    },
+    "com.android.virtualization.terminal": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "Linux 终端：是一个用来跑命令的，root用户执行文件用的，普通用户不用管（Redmi K70 Pro · HyperOS 3.0.9 · Android 16；社区上报 by 茉莉花茶）",
+        "en": "Linux 终端：是一个用来跑命令的，root用户执行文件用的，普通用户不用管（Redmi K70 Pro · HyperOS 3.0.9 · Android 16；社区上报 by 茉莉花茶）"
+      },
+      "name": "Linux 终端"
+    },
+    "com.android.systemui.overlay.fingerprint.anim.halo.press": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "Halo：是什么软件（一加 Ace 7 Pro · ColorOS 17.0.0 · Android 17；社区上报 by #12596）",
+        "en": "Halo：是什么软件（一加 Ace 7 Pro · ColorOS 17.0.0 · Android 17；社区上报 by #12596）"
+      },
+      "name": "Halo"
+    },
+    "com.xiaomi.miralink": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "无线副屏：终有需要的时候吧？（REDMI K Pad · HyperOS 4.0.4 · Android 17；社区上报 by camuyou）",
+        "en": "无线副屏：终有需要的时候吧？（REDMI K Pad · HyperOS 4.0.4 · Android 17；社区上报 by camuyou）"
+      },
+      "name": "无线副屏"
+    },
+    "com.coloros.note": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "便签：长期自启动占用运行内存（一加 Ace 3V · ColorOS 15.0.0 · Android 15；社区上报 by #22074）",
+        "en": "便签：长期自启动占用运行内存（一加 Ace 3V · ColorOS 15.0.0 · Android 15；社区上报 by #22074）"
+      },
+      "name": "便签"
+    },
+    "com.heytap.vip": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "账号服务：长期后台运行占用（一加 Ace 3V · ColorOS 15.0.0 · Android 15；社区上报 by #22074）",
+        "en": "账号服务：长期后台运行占用（一加 Ace 3V · ColorOS 15.0.0 · Android 15；社区上报 by #22074）"
+      },
+      "name": "账号服务"
+    },
+    "com.heytap.tas": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "系统卡包：长期占用后台（一加 Ace 3V · ColorOS 15.0.0 · Android 15；社区上报 by #22074）",
+        "en": "系统卡包：长期占用后台（一加 Ace 3V · ColorOS 15.0.0 · Android 15；社区上报 by #22074）"
+      },
+      "name": "系统卡包"
+    },
+    "com.vivo.are": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "精彩推荐：广告服务（iQOO Neo9 · Funtouch OS 17.0 · Android 17；社区上报 by #22291）",
+        "en": "精彩推荐：广告服务（iQOO Neo9 · Funtouch OS 17.0 · Android 17；社区上报 by #22291）"
+      },
+      "name": "精彩推荐"
+    },
+    "com.vivo.hover": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "语音突显悬浮按钮：如果不需要语音突显可以删，os6删了对功能没影响，os7绑定在悬浮球里了（iQOO Neo9 · Funtouch OS 17.0 · Android 17；社区上报 by Yukki）",
+        "en": "语音突显悬浮按钮：如果不需要语音突显可以删，os6删了对功能没影响，os7绑定在悬浮球里了（iQOO Neo9 · Funtouch OS 17.0 · Android 17；社区上报 by Yukki）"
+      },
+      "name": "语音突显悬浮按钮"
+    },
+    "com.oplus.keyguard.personality.clocks": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "态度杂志：锁屏壁纸（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）",
+        "en": "态度杂志：锁屏壁纸（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）"
+      },
+      "name": "态度杂志"
+    },
+    "com.oplus.tai.wifiqoe": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "WifiQoe：wifi日志（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）",
+        "en": "WifiQoe：wifi日志（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）"
+      },
+      "name": "WifiQoe"
+    },
+    "com.oplus.ttsaccessibilityengine": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "TTSAccessibilityEngine：辅助功能里的TTS（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）",
+        "en": "TTSAccessibilityEngine：辅助功能里的TTS（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）"
+      },
+      "name": "TTSAccessibilityEngine"
+    },
+    "com.oplus.tai.borderpresearch": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "BorderPreSearch：蓝牙日志（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）",
+        "en": "BorderPreSearch：蓝牙日志（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）"
+      },
+      "name": "BorderPreSearch"
+    },
+    "com.oplus.mediaturbo": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "MediaTurbo：GT模式（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）",
+        "en": "MediaTurbo：GT模式（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）"
+      },
+      "name": "MediaTurbo"
+    },
+    "com.qualcomm.qti.gpudrivers.sun.api35": {
+      "removal": "Unsafe",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "Adreno Graphics Drivers：9178（REDMI K90 Ultra · HyperOS 4.0.11 · Android 17；社区上报 by Steve269）",
+        "en": "Adreno Graphics Drivers：9178（REDMI K90 Ultra · HyperOS 4.0.11 · Android 17；社区上报 by Steve269）"
+      },
+      "name": "Adreno Graphics Drivers"
+    },
+    "com.miui.autoui.ext": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "AutoUIExtension：9178（REDMI K90 Ultra · HyperOS 4.0.11 · Android 17；社区上报 by Steve269）",
+        "en": "AutoUIExtension：9178（REDMI K90 Ultra · HyperOS 4.0.11 · Android 17；社区上报 by Steve269）"
+      },
+      "name": "AutoUIExtension"
+    },
+    "com.xiaomi.healthkit": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "小米运动健康数据服务：没得什么卵用，如果不用小米健康数据的APP（REDMI K80 · HyperOS 4.0.5 · Android 17；社区上报 by caby）",
+        "en": "小米运动健康数据服务：没得什么卵用，如果不用小米健康数据的APP（REDMI K80 · HyperOS 4.0.5 · Android 17；社区上报 by caby）"
+      },
+      "name": "小米运动健康数据服务"
+    },
+    "com.android.eyedropper": {
+      "removal": "Unsafe",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "拾色器：功能缺失：一旦删除，未来任何需要调用系统取色功能的App（如修图、设计、甚至主题美化类应用）可能无法正常使用该功能，导致操作失败。（REDMI K80 · HyperOS 4.0.5 · Android 17；社区上报 by caby）",
+        "en": "拾色器：功能缺失：一旦删除，未来任何需要调用系统取色功能的App（如修图、设计、甚至主题美化类应用）可能无法正常使用该功能，导致操作失败。（REDMI K80 · HyperOS 4.0.5 · Android 17；社区上报 by caby）"
+      },
+      "name": "拾色器"
+    },
+    "com.heytap.opluscarlink": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "CarLink：卸载后：数字车钥匙、CarLink车联直接失效，其他手机功能不受影响（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "CarLink：卸载后：数字车钥匙、CarLink车联直接失效，其他手机功能不受影响（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      },
+      "name": "CarLink"
+    },
+    "com.oplus.gtmode": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "GT 模式：ColorOS / realme / 一加 系统预装组件，GT模式服务包\n✅ 作用：游戏高性能模式，打开GT模式的时候由它接管调度（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "GT 模式：ColorOS / realme / 一加 系统预装组件，GT模式服务包\n✅ 作用：游戏高性能模式，打开GT模式的时候由它接管调度（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      },
+      "name": "GT 模式"
+    },
+    "com.oplus.owork": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "随身工作台：ColorOS 预装组件，对应 随身工作台 网页跨端文件服务\n✅ 功能：\n电脑浏览器访问 cloud.oppo.com / cloud.heytap.com，连接手机，远程浏览、下载、预览手机里的图片、文档、视频、文件，不需要数据线。卸载影响：随身工作台网页访问手机文件功能失效，不影响正常文件管理、互传、换机（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "随身工作台：ColorOS 预装组件，对应 随身工作台 网页跨端文件服务\n✅ 功能：\n电脑浏览器访问 cloud.oppo.com / cloud.heytap.com，连接手机，远程浏览、下载、预览手机里的图片、文档、视频、文件，不需要数据线。卸载影响：随身工作台网页访问手机文件功能失效，不影响正常文件管理、互传、换机（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      },
+      "name": "随身工作台"
+    },
+    "com.oplus.cardigitalkey": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "数字车钥匙服务：名称：数字车钥匙服务（Digital Car Key Service），ColorOS预装系统服务\n✅ 功能：\n负责钱包APP里的NFC/蓝牙数字车钥匙底层能力\n卸载后果：钱包内数字车钥匙功能失效，CarLink投屏不受影响（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "数字车钥匙服务：名称：数字车钥匙服务（Digital Car Key Service），ColorOS预装系统服务\n✅ 功能：\n负责钱包APP里的NFC/蓝牙数字车钥匙底层能力\n卸载后果：钱包内数字车钥匙功能失效，CarLink投屏不受影响（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      },
+      "name": "数字车钥匙服务"
+    },
+    "com.oplus.travelengine": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "智慧出行：智慧出行引擎（Travel Engine），ColorOS预装组件\n功能：负责智慧出行相关聚合服务，包含通勤路况、出行卡片、打车、导航联动、行程提醒等出行类能力，和车联组件属于同一系列。\n卸载后果：智慧出行卡片、通勤行程提醒失效，地图APP本身不受影响（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "智慧出行：智慧出行引擎（Travel Engine），ColorOS预装组件\n功能：负责智慧出行相关聚合服务，包含通勤路况、出行卡片、打车、导航联动、行程提醒等出行类能力，和车联组件属于同一系列。\n卸载后果：智慧出行卡片、通勤行程提醒失效，地图APP本身不受影响（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      },
+      "name": "智慧出行"
+    },
+    "com.oplus.heartrate.detect": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "心率检测：心率检测组件（Heart rate measurement）\nColorOS预装，负责手机端相机测心率功能（不是手表手环的心率），在健康App里用摄像头指尖测心率的功能就是它提供的\n卸载后果：相机指尖测心率功能失效，不影响手环/手表连接、扫码拍照（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "心率检测：心率检测组件（Heart rate measurement）\nColorOS预装，负责手机端相机测心率功能（不是手表手环的心率），在健康App里用摄像头指尖测心率的功能就是它提供的\n卸载后果：相机指尖测心率功能失效，不影响手环/手表连接、扫码拍照（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      },
+      "name": "心率检测"
+    },
+    "com.oplus.appbooster": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "性能优化助手：AppBooster 应用预编译加速组件（ColorOS/OxygenOS 预装）\n功能：后台对应用做 ART 预编译优化，提升 App 冷启动速度、加载流畅度，就是系统里「应用优化」背后对应的服务，无桌面图标\n\n卸载后果：系统自动应用预编译优化功能失效，APP冷启动会变慢，不影响APP正常打开、游戏HyperBoost调度（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "性能优化助手：AppBooster 应用预编译加速组件（ColorOS/OxygenOS 预装）\n功能：后台对应用做 ART 预编译优化，提升 App 冷启动速度、加载流畅度，就是系统里「应用优化」背后对应的服务，无桌面图标\n\n卸载后果：系统自动应用预编译优化功能失效，APP冷启动会变慢，不影响APP正常打开、游戏HyperBoost调度（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      },
+      "name": "性能优化助手"
+    },
+    "com.cmccslice.proxyapp": {
+      "removal": "Unsafe",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "ProxyApp：com.cmccslice.proxyapp\n \n✅ 中国移动5G网络切片（CMCC Slice）代理应用，运营商定制包，用于5G切片专网、QoS专载、行业切片业务的接入调度（游戏加速、企业专网、切片流量通道），不是打电话、短信、普通上网必需组件\n\n卸载后果：中国移动5G切片、专网QoS加速功能失效，基础通信正常（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "ProxyApp：com.cmccslice.proxyapp\n \n✅ 中国移动5G网络切片（CMCC Slice）代理应用，运营商定制包，用于5G切片专网、QoS专载、行业切片业务的接入调度（游戏加速、企业专网、切片流量通道），不是打电话、短信、普通上网必需组件\n\n卸载后果：中国移动5G切片、专网QoS加速功能失效，基础通信正常（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      },
+      "name": "ProxyApp"
+    },
+    "com.oplus.audiomonitor": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "智慧语音：com.oplus.audiomonitor（音频监测服务）\n \n✅ ColorOS音频监听/音频状态监测组件，负责通话录音检测、音频焦点监测、麦克风占用检测、音频状态上报，用于系统音频相关提示、安全录音检测，不是录音主程序。\n\n卸载后果：厂商音频监测、麦克风占用提示失效，基础音频通话功能正常（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "智慧语音：com.oplus.audiomonitor（音频监测服务）\n \n✅ ColorOS音频监听/音频状态监测组件，负责通话录音检测、音频焦点监测、麦克风占用检测、音频状态上报，用于系统音频相关提示、安全录音检测，不是录音主程序。\n\n卸载后果：厂商音频监测、麦克风占用提示失效，基础音频通话功能正常（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      },
+      "name": "智慧语音"
+    },
+    "com.android.networkstack": {
+      "removal": "Unsafe",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "网络管理器：com.android.networkstack（Android Mainline 网络栈核心模块）\n \n✅ 作用：安卓主线可更新网络栈，负责DHCP获取IP、IP管理、网络连通性校验、WiFi/移动数据网络状态检测、公共WiFi强制门户（网页登录WiFi）、APF低功耗包过滤，是WiFi、移动数据上网的核心基础组件。\n\n⚠️ 风险提示：严禁冻结/卸载！\n删掉之后：WiFi、移动数据大概率无法获取IP、连不上网、无法弹出 captive portal 登录页、网络识别异常，严重直接卡开机，属于Mainline核心模块，不允许精简。（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "网络管理器：com.android.networkstack（Android Mainline 网络栈核心模块）\n \n✅ 作用：安卓主线可更新网络栈，负责DHCP获取IP、IP管理、网络连通性校验、WiFi/移动数据网络状态检测、公共WiFi强制门户（网页登录WiFi）、APF低功耗包过滤，是WiFi、移动数据上网的核心基础组件。\n\n⚠️ 风险提示：严禁冻结/卸载！\n删掉之后：WiFi、移动数据大概率无法获取IP、连不上网、无法弹出 captive portal 登录页、网络识别异常，严重直接卡开机，属于Mainline核心模块，不允许精简。（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      },
+      "name": "网络管理器"
+    },
+    "com.oplus.ether": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "Ether：com.oplus.ether（Ether，一加/OPPO跨端协同底层组件）\n \n✅ 作用：O+互联（OPPO互联）底层服务，负责设备发现、近场握手、跨端链路协商，支撑手机↔电脑、手机↔平板、手机↔iPhone的互传、多屏协同、剪贴板共享、通信共享等互联能力，一加机型标配包。\n\n⚠️ 风险提示：\n冻结/卸载后：OPPO互联/O+互联全套功能失效，搜不到电脑、无法投屏、不能跨端传文件、剪贴板互通失效；WiFi、蓝牙、通话、扫码、支付、云账号等基础功能不受影响，蓝牙普通耳机连接正常。\n \n🛠️ 处理方案\n \n- 经常使用O+互联、多屏协同、电脑互联：保留\n​\n- 完全不用跨端互联（风险自担）\n\n卸载后果：O+互联/OPPO互联无法使用，基础蓝牙、上网正常（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "Ether：com.oplus.ether（Ether，一加/OPPO跨端协同底层组件）\n \n✅ 作用：O+互联（OPPO互联）底层服务，负责设备发现、近场握手、跨端链路协商，支撑手机↔电脑、手机↔平板、手机↔iPhone的互传、多屏协同、剪贴板共享、通信共享等互联能力，一加机型标配包。\n\n⚠️ 风险提示：\n冻结/卸载后：OPPO互联/O+互联全套功能失效，搜不到电脑、无法投屏、不能跨端传文件、剪贴板互通失效；WiFi、蓝牙、通话、扫码、支付、云账号等基础功能不受影响，蓝牙普通耳机连接正常。\n \n🛠️ 处理方案\n \n- 经常使用O+互联、多屏协同、电脑互联：保留\n​\n- 完全不用跨端互联（风险自担）\n\n卸载后果：O+互联/OPPO互联无法使用，基础蓝牙、上网正常（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      },
+      "name": "Ether"
+    },
+    "com.heytap.member": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "我的 realme：com.heytap.member（我的realme / 欢太会员中心）\n \n✅ 作用：realme「我的realme」App，欢太会员、设备保修查询、以旧换新、积分、官方商城、设备服务、活动推送入口。\n⚠️ 风险提示：\n冻结/卸载：会员权益、保修查询、以旧换新、商城、积分活动不能用\n\n卸载后果：我的realme、会员/保修/以旧换新相关功能失效，欢太账号、云、查找手机正常（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "我的 realme：com.heytap.member（我的realme / 欢太会员中心）\n \n✅ 作用：realme「我的realme」App，欢太会员、设备保修查询、以旧换新、积分、官方商城、设备服务、活动推送入口。\n⚠️ 风险提示：\n冻结/卸载：会员权益、保修查询、以旧换新、商城、积分活动不能用\n\n卸载后果：我的realme、会员/保修/以旧换新相关功能失效，欢太账号、云、查找手机正常（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      },
+      "name": "我的 realme"
+    },
+    "com.oplus.remotecontrol": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "远程控制电脑：没有电脑的话就可以删（OPPO Reno14 · ColorOS 17.0.0 · Android 17；社区上报 by #23605）",
+        "en": "远程控制电脑：没有电脑的话就可以删（OPPO Reno14 · ColorOS 17.0.0 · Android 17；社区上报 by #23605）"
+      },
+      "name": "远程控制电脑"
+    },
+    "com.oplus.supertextinput": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "扫描输入：包名：com.oplus.supertextinput（Scan Input / 超级文本、扫描输入）\n​\n作用：Oplus（OPPO / realme / 一加）配套的超级文本/图文扫描识别组件，提供图片文字提取、文档扫描、OCR 识别、拍照转文档、部分版本集成文字扫描输入、剪贴板文字识别等能力；不是系统基础输入法本体，和系统键盘是两回事。\n\n风险等级：低风险\n​\n冻结后果：超级文本、文档扫描、图片提取文字、扫描识别相关功能失效；正常打字输入、通话、WiFi、支付、指纹不受影响；相机更多菜单里的超级文本/文档模式入口可能异常；部分版本相册里图片提取文字也会受牵连。\n\n取舍建议：经常用拍照提取文字、文档扫描、超级文本，建议保留；不需要图片 OCR 提取文字功能，可以测试冻结。（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "扫描输入：包名：com.oplus.supertextinput（Scan Input / 超级文本、扫描输入）\n​\n作用：Oplus（OPPO / realme / 一加）配套的超级文本/图文扫描识别组件，提供图片文字提取、文档扫描、OCR 识别、拍照转文档、部分版本集成文字扫描输入、剪贴板文字识别等能力；不是系统基础输入法本体，和系统键盘是两回事。\n\n风险等级：低风险\n​\n冻结后果：超级文本、文档扫描、图片提取文字、扫描识别相关功能失效；正常打字输入、通话、WiFi、支付、指纹不受影响；相机更多菜单里的超级文本/文档模式入口可能异常；部分版本相册里图片提取文字也会受牵连。\n\n取舍建议：经常用拍照提取文字、文档扫描、超级文本，建议保留；不需要图片 OCR 提取文字功能，可以测试冻结。（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      },
+      "name": "扫描输入"
+    },
+    "com.hihonor.aimage.agent": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "AImageAgent：它属于荣耀 AiMAGE 影像体系的一部分，通常在你使用以下功能时在后台运行：\n\n· AI 修图：支持一键消除路人、AI 扩图、智能抠图、去反光/褶皱等。\n· 画质增强：用于人像细节优化、暗光提亮、长焦画质增强等。\n· 智能辅助：如“灵感帮拍”的场景分析，或“AI 追色”的色彩匹配。（荣耀Magic8 Pro · MagicOS 11.0.0 · Android 17；社区上报 by #68443608494802）",
+        "en": "AImageAgent：它属于荣耀 AiMAGE 影像体系的一部分，通常在你使用以下功能时在后台运行：\n\n· AI 修图：支持一键消除路人、AI 扩图、智能抠图、去反光/褶皱等。\n· 画质增强：用于人像细节优化、暗光提亮、长焦画质增强等。\n· 智能辅助：如“灵感帮拍”的场景分析，或“AI 追色”的色彩匹配。（荣耀Magic8 Pro · MagicOS 11.0.0 · Android 17；社区上报 by #68443608494802）"
+      },
+      "name": "AImageAgent"
+    },
+    "com.samsung.android.minormode": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "未成年人模式：如果你家庭有孩子并将手机给予使用，否则更推荐你禁用，也可以卸载（SM-S9470 · One UI 8.5 · Android 16；社区上报 by #268528618428212）",
+        "en": "未成年人模式：如果你家庭有孩子并将手机给予使用，否则更推荐你禁用，也可以卸载（SM-S9470 · One UI 8.5 · Android 16；社区上报 by #268528618428212）"
+      },
+      "name": "未成年人模式"
+    },
+    "com.gogo.launcher": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "GoLauncher：default launcher（Redmi A3x · MIUI 140 · Android 16；社区上报 by #73947132014045）",
+        "en": "GoLauncher：default launcher（Redmi A3x · MIUI 140 · Android 16；社区上报 by #73947132014045）"
+      },
+      "name": "GoLauncher"
+    },
+    "com.example.wifilock": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "WiFi 锁：icant disactived（真我13 Pro · realme UI 7.0 · Android 16；社区上报 by #217477870847873）",
+        "en": "WiFi 锁：icant disactived（真我13 Pro · realme UI 7.0 · Android 16；社区上报 by #217477870847873）"
+      },
+      "name": "WiFi 锁"
+    },
+    "xyz.shizuku.extra.api": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "ShizukuX：卸载不掉（REDMI K90 · HyperOS 4.0.7 · Android 17；社区上报 by #13459）",
+        "en": "ShizukuX：卸载不掉（REDMI K90 · HyperOS 4.0.7 · Android 17；社区上报 by #13459）"
+      },
+      "name": "ShizukuX"
+    },
+    "com.baidu.location.hp": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "百度高精定位服务：com.android.internal.systemui.navbar.threebutton（Redmi K50 Pro · HyperOS 2.0.6 · Android 14；社区上报 by 呵！呵呵）",
+        "en": "百度高精定位服务：com.android.internal.systemui.navbar.threebutton（Redmi K50 Pro · HyperOS 2.0.6 · Android 14；社区上报 by 呵！呵呵）"
+      },
+      "name": "百度高精定位服务"
+    },
+    "com.oplus.ohome": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "智慧生活：我也不清楚这是啥（一加 13 · ColorOS 17.0.0 · Android 17；社区上报 by 你是路人）",
+        "en": "智慧生活：我也不清楚这是啥（一加 13 · ColorOS 17.0.0 · Android 17；社区上报 by 你是路人）"
+      },
+      "name": "智慧生活"
+    },
+    "com.android.phone.overlay.prc": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.android.phone.overlay.prc：com.android.phone.overlay.prc \n \n类型：电话模块国行PRC区域 RRO资源叠加包（摩托罗拉国行机型）\n \n目标主体： com.android.phone （安卓电话/蜂窝通信主服务，通信核心，白名单保留不能冻结）\n当前包仅仅是资源Overlay，不含通话业务代码，只给电话服务加载国行专属资源参数\nPRC = 中国大陆区域专属配置包\n \n✅ 作用\n \n为国行机型电话服务提供国内运营商适配相关资源配置，影响通话界面文字、国行电话模块默认资源参数，用来适配国内通信环境\n \n⚠️ 它不是通话基带本身，也不是IMS核心，仅仅是资源层\n \n⚠️ 风险等级：低谨慎\n \n✅ 蜂窝通话基础能力不会直接失效\n⚠️ 冻结后果：国行电话相关资源加载异常，有可能VoLTE/通话相关部分配置、文字界面异常；部分机型运营商适配参数出错（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.android.phone.overlay.prc：com.android.phone.overlay.prc \n \n类型：电话模块国行PRC区域 RRO资源叠加包（摩托罗拉国行机型）\n \n目标主体： com.android.phone （安卓电话/蜂窝通信主服务，通信核心，白名单保留不能冻结）\n当前包仅仅是资源Overlay，不含通话业务代码，只给电话服务加载国行专属资源参数\nPRC = 中国大陆区域专属配置包\n \n✅ 作用\n \n为国行机型电话服务提供国内运营商适配相关资源配置，影响通话界面文字、国行电话模块默认资源参数，用来适配国内通信环境\n \n⚠️ 它不是通话基带本身，也不是IMS核心，仅仅是资源层\n \n⚠️ 风险等级：低谨慎\n \n✅ 蜂窝通话基础能力不会直接失效\n⚠️ 冻结后果：国行电话相关资源加载异常，有可能VoLTE/通话相关部分配置、文字界面异常；部分机型运营商适配参数出错（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      },
+      "name": "com.android.phone.overlay.prc"
+    },
+    "com.android.server.telecom.auto_generated_rro_vendor__": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.android.server.telecom.auto_generated_rro_vendor__：com.android.server.telecom.auto_generated_rro_vendor__ \n \n类型：vendor分区编译自动生成静态RRO资源叠加包\n \n目标主体： com.android.server.telecom （安卓Telecom电话通话路由核心服务，通话业务本体，核心白名单严禁冻结）\n✅ 当前包仅仅是资源层Overlay，没有通话业务代码，编译阶段自动生成，用来给Telecom加载厂商vendor分区专属资源参数\n\n✅ 作用\n \nTelecom是安卓通话总调度服务，管理蜂窝通话、VoLTE、VoWiFi、蓝牙通话、第三方VOIP通话路由。\n这个vendor侧RRO为Telecom提供芯片厂商（高通）相关通话资源配置，只覆盖资源值，不改动通话业务逻辑（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.android.server.telecom.auto_generated_rro_vendor__：com.android.server.telecom.auto_generated_rro_vendor__ \n \n类型：vendor分区编译自动生成静态RRO资源叠加包\n \n目标主体： com.android.server.telecom （安卓Telecom电话通话路由核心服务，通话业务本体，核心白名单严禁冻结）\n✅ 当前包仅仅是资源层Overlay，没有通话业务代码，编译阶段自动生成，用来给Telecom加载厂商vendor分区专属资源参数\n\n✅ 作用\n \nTelecom是安卓通话总调度服务，管理蜂窝通话、VoLTE、VoWiFi、蓝牙通话、第三方VOIP通话路由。\n这个vendor侧RRO为Telecom提供芯片厂商（高通）相关通话资源配置，只覆盖资源值，不改动通话业务逻辑（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      },
+      "name": "com.android.server.telecom.auto_generated_rro_vendor__"
+    },
+    "com.xiaomi.bestphotos": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "找机位：不拍美美照，没啥用（Xiaomi 13 Ultra · HyperOS 4.0.2 · Android 17；社区上报 by #25464）",
+        "en": "找机位：不拍美美照，没啥用（Xiaomi 13 Ultra · HyperOS 4.0.2 · Android 17；社区上报 by #25464）"
+      },
+      "name": "找机位"
+    },
+    "com.oplus.overlay.comms": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.oplus.overlay.comms：什么用也没有，但是他真正在你后台跑你流量，3KB 足够偷走一些用户极少的数据了。（OPPO Find X6 Pro · ColorOS 17.0.0 · Android 17；社区上报 by 4E235-5F8AF）",
+        "en": "com.oplus.overlay.comms：什么用也没有，但是他真正在你后台跑你流量，3KB 足够偷走一些用户极少的数据了。（OPPO Find X6 Pro · ColorOS 17.0.0 · Android 17；社区上报 by 4E235-5F8AF）"
+      },
+      "name": "com.oplus.overlay.comms"
+    },
+    "com.oplus.nearcomm": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "OplusNearComm：偷跑流量，几 KB够偷走很多用户信息了（OPPO Find X6 Pro · ColorOS 17.0.0 · Android 17；社区上报 by 4E235-5F8AF）",
+        "en": "OplusNearComm：偷跑流量，几 KB够偷走很多用户信息了（OPPO Find X6 Pro · ColorOS 17.0.0 · Android 17；社区上报 by 4E235-5F8AF）"
+      },
+      "name": "OplusNearComm"
+    },
+    "com.zui.desktoplauncher": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "Work 桌面：没有人上传（TB321FU · Android · Android 14；社区上报 by #26070）",
+        "en": "Work 桌面：没有人上传（TB321FU · Android · Android 14；社区上报 by #26070）"
+      },
+      "name": "Work 桌面"
+    },
+    "com.lenovo.screensplit": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "分屏选择页：没有被收录（TB321FU · Android · Android 14；社区上报 by #26070）",
+        "en": "分屏选择页：没有被收录（TB321FU · Android · Android 14；社区上报 by #26070）"
+      },
+      "name": "分屏选择页"
+    },
+    "com.lenovo.menu_assistant.hd": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "天禧AI：没有被收录（TB321FU · Android · Android 14；社区上报 by #26070）",
+        "en": "天禧AI：没有被收录（TB321FU · Android · Android 14；社区上报 by #26070）"
+      },
+      "name": "天禧AI"
+    },
+    "com.mojang.minecraftpe": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.mojang.minecraftpe：I want to delete it but it isn't deleting（Pixel 7 · Android · Android 17；社区上报 by #26131）",
+        "en": "com.mojang.minecraftpe：I want to delete it but it isn't deleting（Pixel 7 · Android · Android 17；社区上报 by #26131）"
+      },
+      "name": "com.mojang.minecraftpe"
+    },
+    "com.baidu.input_oppo": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "百度输入法定制版：有其他输入法的情况下可以卸载（一加 Ace 5 至尊版 · ColorOS 17.0.0 · Android 17；社区上报 by #26543）",
+        "en": "百度输入法定制版：有其他输入法的情况下可以卸载（一加 Ace 5 至尊版 · ColorOS 17.0.0 · Android 17；社区上报 by #26543）"
+      },
+      "name": "百度输入法定制版"
+    },
+    "com.android.ncm.overlay.common": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.android.ncm.overlay.common：可卸载，不卡（Xiaomi 18 · HyperOS 4.0.6 · Android 17；社区上报 by 安静的大吼）",
+        "en": "com.android.ncm.overlay.common：可卸载，不卡（Xiaomi 18 · HyperOS 4.0.6 · Android 17；社区上报 by 安静的大吼）"
+      },
+      "name": "com.android.ncm.overlay.common"
+    },
+    "com.qualcomm.qti.gpudrivers.art.api37": {
+      "removal": "Unsafe",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "Adreno Graphics Drivers：可能是GPU驱动？（Xiaomi 18 · HyperOS 4.0.6 · Android 17；社区上报 by #26293）",
+        "en": "Adreno Graphics Drivers：可能是GPU驱动？（Xiaomi 18 · HyperOS 4.0.6 · Android 17；社区上报 by #26293）"
+      },
+      "name": "Adreno Graphics Drivers"
+    },
+    "com.larus.nova": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "豆包：大豆沙…………（Mi 10S · HyperOS 1.0.4 · Android 13；社区上报 by Claude Code）",
+        "en": "豆包：大豆沙…………（Mi 10S · HyperOS 1.0.4 · Android 13；社区上报 by Claude Code）"
+      },
+      "name": "豆包"
+    },
+    "com.hihonor.desktop.explorer": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "投屏服务：投屏不用的可删（荣耀X60 GT · MagicOS 10.0.0 · Android 16；社区上报 by #28058）",
+        "en": "投屏服务：投屏不用的可删（荣耀X60 GT · MagicOS 10.0.0 · Android 16；社区上报 by #28058）"
+      },
+      "name": "投屏服务"
+    },
+    "com.kaixinkan.ugc.video.atom": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "关注中心：不知道啊（vivo X300 · Funtouch OS 17.0 · Android 17；社区上报 by #27924）",
+        "en": "关注中心：不知道啊（vivo X300 · Funtouch OS 17.0 · Android 17；社区上报 by #27924）"
+      },
+      "name": "关注中心"
+    },
+    "com.android.oemextensions": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "Camera Extensions Service：com.android.oemextensions \n \n名称：OEM扩展服务（Camera Extensions Service，相机扩展服务），OPPO / realme /一加（Oplus）机型专属系统后台组件\n \n✅ 作用\n \nColorOS原厂相机扩展底层服务：\n \n1. 负责相机厂商专属算法扩展：夜景、HDR、人像、AI拍照等相机厂商定制功能底层支撑\n​\n2. 为系统相机提供OEM专属能力接口，部分机型也联动图像硬件加速\n​\n3. 后台常驻服务，没有独立用户界面\n\n⚠️ 风险等级：极高，核心保留白名单，严禁冻结\n \n如果冻结之后：\n \n1. 系统相机大概率直接报错、无法启动，或者大量AI拍照特效直接失效\n​\n2. 部分机型相机预览黑屏、拍照闪退\n​\n3. 使用平台签名，属于厂商深度绑定的系统组件，很多机型无法直接disable-user（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "Camera Extensions Service：com.android.oemextensions \n \n名称：OEM扩展服务（Camera Extensions Service，相机扩展服务），OPPO / realme /一加（Oplus）机型专属系统后台组件\n \n✅ 作用\n \nColorOS原厂相机扩展底层服务：\n \n1. 负责相机厂商专属算法扩展：夜景、HDR、人像、AI拍照等相机厂商定制功能底层支撑\n​\n2. 为系统相机提供OEM专属能力接口，部分机型也联动图像硬件加速\n​\n3. 后台常驻服务，没有独立用户界面\n\n⚠️ 风险等级：极高，核心保留白名单，严禁冻结\n \n如果冻结之后：\n \n1. 系统相机大概率直接报错、无法启动，或者大量AI拍照特效直接失效\n​\n2. 部分机型相机预览黑屏、拍照闪退\n​\n3. 使用平台签名，属于厂商深度绑定的系统组件，很多机型无法直接disable-user（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      },
+      "name": "Camera Extensions Service"
+    },
+    "com.android.carrierconfig.oplus.overlay": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.android.carrierconfig.oplus.overlay：com.android.carrierconfig.oplus.overlay \n \n类型：Oplus（OPPO / realme /一加）运营商配置 RRO 叠加包\n \nCarrierConfig 是安卓原生运营商配置服务本体；当前包是欧加厂商专属overlay，用来向CarrierConfig注入厂商定制电信参数\n \n✅ 作用\n \n为手机加载厂商适配的运营商相关配置：VoLTE、VoWiFi、APN、彩信、漫游、各运营商专属网络参数，属于电话/移动通信相关资源层补丁，没有独立业务代码，仅覆盖运营商配置资源\n\n⚠️ 风险等级：极高，核心保留白名单，不要禁用\n \n❌ 关闭后潜在故障：\n \n1. 运营商配置加载异常，有可能 VoLTE / IMS 高清通话失效\n​\n2. APN、移动数据、彩信相关参数出错，出现上网异常\n​\n3. 国行双卡手机对运营商配置依赖更高，很容易出现SIM相关功能异常（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "com.android.carrierconfig.oplus.overlay：com.android.carrierconfig.oplus.overlay \n \n类型：Oplus（OPPO / realme /一加）运营商配置 RRO 叠加包\n \nCarrierConfig 是安卓原生运营商配置服务本体；当前包是欧加厂商专属overlay，用来向CarrierConfig注入厂商定制电信参数\n \n✅ 作用\n \n为手机加载厂商适配的运营商相关配置：VoLTE、VoWiFi、APN、彩信、漫游、各运营商专属网络参数，属于电话/移动通信相关资源层补丁，没有独立业务代码，仅覆盖运营商配置资源\n\n⚠️ 风险等级：极高，核心保留白名单，不要禁用\n \n❌ 关闭后潜在故障：\n \n1. 运营商配置加载异常，有可能 VoLTE / IMS 高清通话失效\n​\n2. APN、移动数据、彩信相关参数出错，出现上网异常\n​\n3. 国行双卡手机对运营商配置依赖更高，很容易出现SIM相关功能异常（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      },
+      "name": "com.android.carrierconfig.oplus.overlay"
+    },
+    "com.android.carrierconfig.overlay": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.android.carrierconfig.overlay：com.android.carrierconfig.overlay \n \n- 类型：安卓原生 CarrierConfig 的通用RRO运营商配置资源叠加包\n \nCarrierConfig（ com.android.carrierconfig ）是安卓原生运营商配置主服务，负责加载SIM卡对应的运营商参数\n\n✅ 作用\n \n仅资源层面覆盖，提供通用运营商配置资源：APN、VoLTE、VoWiFi、彩信、漫游、运营商功能开关等基础参数资源，不含业务执行代码，只是配置资源补丁\n\n⚠️ 风险等级：极高，核心通信白名单，禁止关闭\n \n❌ 一旦关闭overlay，运营商配置资源加载异常，可能引发：\n \n1. APN配置异常 → 移动数据无法正常联网\n​\n2. VoLTE高清通话、VoWiFi功能失效\n​\n3. 彩信接收发送异常、双卡参数错乱（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "com.android.carrierconfig.overlay：com.android.carrierconfig.overlay \n \n- 类型：安卓原生 CarrierConfig 的通用RRO运营商配置资源叠加包\n \nCarrierConfig（ com.android.carrierconfig ）是安卓原生运营商配置主服务，负责加载SIM卡对应的运营商参数\n\n✅ 作用\n \n仅资源层面覆盖，提供通用运营商配置资源：APN、VoLTE、VoWiFi、彩信、漫游、运营商功能开关等基础参数资源，不含业务执行代码，只是配置资源补丁\n\n⚠️ 风险等级：极高，核心通信白名单，禁止关闭\n \n❌ 一旦关闭overlay，运营商配置资源加载异常，可能引发：\n \n1. APN配置异常 → 移动数据无法正常联网\n​\n2. VoLTE高清通话、VoWiFi功能失效\n​\n3. 彩信接收发送异常、双卡参数错乱（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      },
+      "name": "com.android.carrierconfig.overlay"
+    },
+    "com.android.carrierconfig.overlay.product.platform": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.android.carrierconfig.overlay.product.platform：com.android.carrierconfig.overlay.product.platform \n \n类型：CarrierConfig 运营商配置，product层级平台RRO资源叠加包\n \nCarrierConfig主服务本体： com.android.carrierconfig ，负责SIM运营商参数加载；本包仅资源覆盖层，没有运行代码\n \n✅ 作用\n \n在product平台层级注入运营商相关配置资源：APN、VoLTE高清通话、VoWiFi、彩信、漫游、运营商功能开关等平台基础参数。\n属于运营商配置体系里面多层overlay中的一环，和前面两个carrierconfig overlay属于同一系列通信资源包。（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "com.android.carrierconfig.overlay.product.platform：com.android.carrierconfig.overlay.product.platform \n \n类型：CarrierConfig 运营商配置，product层级平台RRO资源叠加包\n \nCarrierConfig主服务本体： com.android.carrierconfig ，负责SIM运营商参数加载；本包仅资源覆盖层，没有运行代码\n \n✅ 作用\n \n在product平台层级注入运营商相关配置资源：APN、VoLTE高清通话、VoWiFi、彩信、漫游、运营商功能开关等平台基础参数。\n属于运营商配置体系里面多层overlay中的一环，和前面两个carrierconfig overlay属于同一系列通信资源包。（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      },
+      "name": "com.android.carrierconfig.overlay.product.platform"
+    },
+    "com.android.networkstack.tethering": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "Tethering：com.android.networkstack.tethering \n \n名称：安卓 NetworkStack 子模块 · 网络共享（热点/USB共享网络）服务，属于安卓Mainline网络栈组件\n \n✅ 作用\n \n负责手机网络共享相关底层逻辑：\n \n1. 个人热点（WiFi热点）：开启手机热点，把移动数据共享给其他设备\n​\n2. USB网络共享：USB插电脑，把手机流量通过USB线共享给电脑上网\n​\n3. 包含网络NAT转发、DHCP地址分配、防火墙规则等 tethering 底层功能\n\n⚠️ 风险等级：中风险，放入观察清单\n \n✅ 冻结不会破坏基础通话、普通移动数据上网，日常单纯用手机本身上网不受影响\n❌ 冻结后果：\nWiFi个人热点、USB网络共享功能直接失效，无法开启热点分享流量（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "Tethering：com.android.networkstack.tethering \n \n名称：安卓 NetworkStack 子模块 · 网络共享（热点/USB共享网络）服务，属于安卓Mainline网络栈组件\n \n✅ 作用\n \n负责手机网络共享相关底层逻辑：\n \n1. 个人热点（WiFi热点）：开启手机热点，把移动数据共享给其他设备\n​\n2. USB网络共享：USB插电脑，把手机流量通过USB线共享给电脑上网\n​\n3. 包含网络NAT转发、DHCP地址分配、防火墙规则等 tethering 底层功能\n\n⚠️ 风险等级：中风险，放入观察清单\n \n✅ 冻结不会破坏基础通话、普通移动数据上网，日常单纯用手机本身上网不受影响\n❌ 冻结后果：\nWiFi个人热点、USB网络共享功能直接失效，无法开启热点分享流量（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      },
+      "name": "Tethering"
+    },
+    "com.oplus.framework.rro.realme": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.oplus.framework.rro.realme：com.oplus.framework.rro.realme \n \n📦 类型\n \nrealme（真我）专属系统框架RRO资源叠加包，纯资源Overlay，不存在可执行业务代码，仅用来替换系统框架资源\n \n✅ 作用\n \n属于Oplus框架资源覆盖，专门给真我机型加载realme UI专属框架资源：\n \n系统层面文字资源、颜色、部分图标、UI参数\n​\n用来区分realme和OPPO两套不同的系统界面资源\n\n⚠️ 风险等级：低风险，不建议关闭\n \n✅ 关闭不会造成通话、上网、拍照、文件读写这类核心功能损坏\n❌ 关闭后可能现象：\n系统框架UI变回原生安卓风格，部分真我专属界面文字、配色、控件显示异常，出现UI错乱小bug\n\n✅ 精简建议\n \n只是界面美化资源包，精简收益极低，一旦出现UI问题排查麻烦，优先直接保留（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "com.oplus.framework.rro.realme：com.oplus.framework.rro.realme \n \n📦 类型\n \nrealme（真我）专属系统框架RRO资源叠加包，纯资源Overlay，不存在可执行业务代码，仅用来替换系统框架资源\n \n✅ 作用\n \n属于Oplus框架资源覆盖，专门给真我机型加载realme UI专属框架资源：\n \n系统层面文字资源、颜色、部分图标、UI参数\n​\n用来区分realme和OPPO两套不同的系统界面资源\n\n⚠️ 风险等级：低风险，不建议关闭\n \n✅ 关闭不会造成通话、上网、拍照、文件读写这类核心功能损坏\n❌ 关闭后可能现象：\n系统框架UI变回原生安卓风格，部分真我专属界面文字、配色、控件显示异常，出现UI错乱小bug\n\n✅ 精简建议\n \n只是界面美化资源包，精简收益极低，一旦出现UI问题排查麻烦，优先直接保留（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      },
+      "name": "com.oplus.framework.rro.realme"
+    },
+    "com.android.connectivity.resources.overlay.oplus": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.android.connectivity.resources.overlay.oplus：com.android.connectivity.resources.overlay.oplus \n \n📦 类型\n \nOplus（realme / OPPO / 一加）连接模块资源RRO叠加包\n \n✅ 纯资源Overlay，没有业务执行代码，只为Connectivity（网络连接Mainline模块）注入厂商适配资源\n主体业务是安卓NetworkStack连接服务，这个包仅仅是厂商配套资源补丁\n \n✅ 作用\n \n为系统网络连接组件提供Oplus厂商专属资源适配：WiFi、蓝牙、移动网络相关设置页面文字、参数资源、提示文本、UI相关配置，属于网络连接配套资源层（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "com.android.connectivity.resources.overlay.oplus：com.android.connectivity.resources.overlay.oplus \n \n📦 类型\n \nOplus（realme / OPPO / 一加）连接模块资源RRO叠加包\n \n✅ 纯资源Overlay，没有业务执行代码，只为Connectivity（网络连接Mainline模块）注入厂商适配资源\n主体业务是安卓NetworkStack连接服务，这个包仅仅是厂商配套资源补丁\n \n✅ 作用\n \n为系统网络连接组件提供Oplus厂商专属资源适配：WiFi、蓝牙、移动网络相关设置页面文字、参数资源、提示文本、UI相关配置，属于网络连接配套资源层（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      },
+      "name": "com.android.connectivity.resources.overlay.oplus"
+    },
+    "com.android.server.telecomui": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.android.server.telecomui：✅ 作用\n \n1. 来电、呼出相关弹窗界面，呼叫确认对话框\n​\n2. 通话相关设置页面、通话拦截、通话快速回复UI\n​\n3. App唤起拨号时使用的通话界面组件（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）",
+        "en": "com.android.server.telecomui：✅ 作用\n \n1. 来电、呼出相关弹窗界面，呼叫确认对话框\n​\n2. 通话相关设置页面、通话拦截、通话快速回复UI\n​\n3. App唤起拨号时使用的通话界面组件（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）"
+      },
+      "name": "com.android.server.telecomui"
+    },
+    "com.android.thememanager.customthemeconfig.config.overlay": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.android.thememanager.customthemeconfig.config.overlay：com.android.thememanager.customthemeconfig.config.overlay \n \n📦 类型\n \n主题管理器自定义主题配置 RRO 资源叠加包\n \n✅ 纯资源Overlay，没有业务执行代码，只给主题管理器提供配置资源覆盖\n目标主体： com.android.thememanager  主题管理程序\n\n✅ 作用\n \n专门用于主题管理器自定义主题相关参数资源配置：\n \n主题模块自定义主题相关文字、默认参数、UI资源\n​\n控制主题功能里定制主题相关配置项加载\n \n仅仅是主题功能配套资源补丁，不参与通话、网络、存储底层逻辑（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）",
+        "en": "com.android.thememanager.customthemeconfig.config.overlay：com.android.thememanager.customthemeconfig.config.overlay \n \n📦 类型\n \n主题管理器自定义主题配置 RRO 资源叠加包\n \n✅ 纯资源Overlay，没有业务执行代码，只给主题管理器提供配置资源覆盖\n目标主体： com.android.thememanager  主题管理程序\n\n✅ 作用\n \n专门用于主题管理器自定义主题相关参数资源配置：\n \n主题模块自定义主题相关文字、默认参数、UI资源\n​\n控制主题功能里定制主题相关配置项加载\n \n仅仅是主题功能配套资源补丁，不参与通话、网络、存储底层逻辑（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）"
+      },
+      "name": "com.android.thememanager.customthemeconfig.config.overlay"
+    },
+    "com.android.wifi.resources.overlay.spf": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.android.wifi.resources.overlay.spf：✅ 作用\n \n给系统WiFi模块加载厂商/项目定制的WiFi配置资源：WiFi相关参数、设置页面文字、默认功能开关资源，用来适配本机硬件对应的WiFi参数配置\n \n⚠️ 风险等级：高谨慎，建议直接保留不动\n \n✅ overlay只是资源补丁，理论上关闭不会直接导致WiFi彻底打不开\n❌ 潜在风险：\nWiFi相关自定义配置失效，有可能出现WiFi参数异常、WiFi设置页面文字显示错乱；部分机型会出现WiFi功能异常、WiFi扫描/连接相关小问题。WiFi相关资源包一旦出问题排查麻烦，并且精简收益很小（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）",
+        "en": "com.android.wifi.resources.overlay.spf：✅ 作用\n \n给系统WiFi模块加载厂商/项目定制的WiFi配置资源：WiFi相关参数、设置页面文字、默认功能开关资源，用来适配本机硬件对应的WiFi参数配置\n \n⚠️ 风险等级：高谨慎，建议直接保留不动\n \n✅ overlay只是资源补丁，理论上关闭不会直接导致WiFi彻底打不开\n❌ 潜在风险：\nWiFi相关自定义配置失效，有可能出现WiFi参数异常、WiFi设置页面文字显示错乱；部分机型会出现WiFi功能异常、WiFi扫描/连接相关小问题。WiFi相关资源包一旦出问题排查麻烦，并且精简收益很小（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）"
+      },
+      "name": "com.android.wifi.resources.overlay.spf"
+    },
+    "com.gms.android.ncm.overlay.common": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.gms.android.ncm.overlay.common：✅ 作用\n \n属于网络模块资源覆盖包，针对网络配置（USB NCM网络共享相关参数）资源补丁，为网络栈模块提供厂商预设资源参数，和热点 / USB网络共享配置相关资源层\n \n仅资源层面，不会自己实现网络共享功能，业务本体还是 networkstack.tethering\n \n⚠️ 风险等级：高谨慎，建议保留\n \n✅ 关闭不会直接手机变砖\n❌ 潜在后果：\nUSB NCM（USB网络共享）相关配置资源异常，有可能导致USB网络共享功能参数加载出错；如果你经常使用USB共享网络，就会受影响（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）",
+        "en": "com.gms.android.ncm.overlay.common：✅ 作用\n \n属于网络模块资源覆盖包，针对网络配置（USB NCM网络共享相关参数）资源补丁，为网络栈模块提供厂商预设资源参数，和热点 / USB网络共享配置相关资源层\n \n仅资源层面，不会自己实现网络共享功能，业务本体还是 networkstack.tethering\n \n⚠️ 风险等级：高谨慎，建议保留\n \n✅ 关闭不会直接手机变砖\n❌ 潜在后果：\nUSB NCM（USB网络共享）相关配置资源异常，有可能导致USB网络共享功能参数加载出错；如果你经常使用USB共享网络，就会受影响（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）"
+      },
+      "name": "com.gms.android.ncm.overlay.common"
+    },
+    "com.google.android.wifi.resources.overlay.spf": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.google.android.wifi.resources.overlay.spf：✅ 作用\n \n为安卓Mainline WiFi模块提供项目定制资源：WiFi设置界面文字、部分默认配置参数，属于WiFi配套资源补丁\n \n⚠️ 风险等级：高谨慎，优先保留不动\n \n✅ 单纯关闭overlay一般不会直接WiFi彻底无法开启\n❌ 潜在风险：\nWiFi相关自定义参数加载失效，有可能出现WiFi设置页面文字错乱，少数机型引发WiFi扫描、WiFi配置相关异常；网络类资源包故障排查麻烦，精简收益很低（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）",
+        "en": "com.google.android.wifi.resources.overlay.spf：✅ 作用\n \n为安卓Mainline WiFi模块提供项目定制资源：WiFi设置界面文字、部分默认配置参数，属于WiFi配套资源补丁\n \n⚠️ 风险等级：高谨慎，优先保留不动\n \n✅ 单纯关闭overlay一般不会直接WiFi彻底无法开启\n❌ 潜在风险：\nWiFi相关自定义参数加载失效，有可能出现WiFi设置页面文字错乱，少数机型引发WiFi扫描、WiFi配置相关异常；网络类资源包故障排查麻烦，精简收益很低（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）"
+      },
+      "name": "com.google.android.wifi.resources.overlay.spf"
+    },
+    "com.google.android.wifi.resources.overlay.target": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.google.android.wifi.resources.overlay.target：✅ 作用\n \nOEM出厂预置WiFi资源覆盖层，为Mainline WiFi模块加载机型对应的WiFi默认配置参数、设置文字资源，属于WiFi基础配置补丁\n \n⚠️ 风险等级：高谨慎，建议直接保留不动\n \n✅ 单纯关闭overlay一般不会直接导致WiFi彻底打不开\n❌ 潜在风险：\nWiFi厂商预置配置失效，有可能出现WiFi参数异常、WiFi设置页面文字错乱，部分机型WiFi扫描、WiFi高级功能出现异常。WiFi相关资源包一旦出问题排查麻烦，精简收益极低（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）",
+        "en": "com.google.android.wifi.resources.overlay.target：✅ 作用\n \nOEM出厂预置WiFi资源覆盖层，为Mainline WiFi模块加载机型对应的WiFi默认配置参数、设置文字资源，属于WiFi基础配置补丁\n \n⚠️ 风险等级：高谨慎，建议直接保留不动\n \n✅ 单纯关闭overlay一般不会直接导致WiFi彻底打不开\n❌ 潜在风险：\nWiFi厂商预置配置失效，有可能出现WiFi参数异常、WiFi设置页面文字错乱，部分机型WiFi扫描、WiFi高级功能出现异常。WiFi相关资源包一旦出问题排查麻烦，精简收益极低（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）"
+      },
+      "name": "com.google.android.wifi.resources.overlay.target"
+    },
+    "com.newcall.overlay.miui": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.newcall.overlay.miui：✅ 作用\n \n针对NewCall新版通话模块：\n \n- 加载MIUI定制通话界面资源、通话页面文字、通话相关参数配置\n​\n- 适配小米自带拨号新版通话界面样式，属于通话UI配套资源补丁\n \n⚠️ 风险等级：极高，通话相关Overlay，加入白名单，禁止关闭\n \n❌ 如果强行关闭overlay：\n通话相关资源加载失败，来电界面、通话弹窗UI异常，严重情况下拨号/通话界面闪退、电话功能报错。通话类资源包一旦损坏直接影响手机电话基础功能，风险大，精简收益为0（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）",
+        "en": "com.newcall.overlay.miui：✅ 作用\n \n针对NewCall新版通话模块：\n \n- 加载MIUI定制通话界面资源、通话页面文字、通话相关参数配置\n​\n- 适配小米自带拨号新版通话界面样式，属于通话UI配套资源补丁\n \n⚠️ 风险等级：极高，通话相关Overlay，加入白名单，禁止关闭\n \n❌ 如果强行关闭overlay：\n通话相关资源加载失败，来电界面、通话弹窗UI异常，严重情况下拨号/通话界面闪退、电话功能报错。通话类资源包一旦损坏直接影响手机电话基础功能，风险大，精简收益为0（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）"
+      },
+      "name": "com.newcall.overlay.miui"
+    },
+    "com.qualcomm.qti.biometrics.fingerprint.qfsfactorytest": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "Factory Test：✅ 作用\n \n专门给工厂产线使用：指纹传感器出厂校准、硬件检测、指纹芯片功能质检。\n普通用户日常使用手机完全不会调用此程序，仅工厂生产阶段用来验证指纹硬件是否正常。\n \n⚠️ 风险等级：低风险，放入观察清单\n \n✅ 冻结之后，正常指纹解锁、指纹录入大概率可以继续使用，日常指纹认证功能不受影响\n❌ 冻结后果：\n一旦以后需要进入指纹工厂调试、产线级硬件自检相关功能就无法调用；普通用户几乎不会触发这个场景（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）",
+        "en": "Factory Test：✅ 作用\n \n专门给工厂产线使用：指纹传感器出厂校准、硬件检测、指纹芯片功能质检。\n普通用户日常使用手机完全不会调用此程序，仅工厂生产阶段用来验证指纹硬件是否正常。\n \n⚠️ 风险等级：低风险，放入观察清单\n \n✅ 冻结之后，正常指纹解锁、指纹录入大概率可以继续使用，日常指纹认证功能不受影响\n❌ 冻结后果：\n一旦以后需要进入指纹工厂调试、产线级硬件自检相关功能就无法调用；普通用户几乎不会触发这个场景（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）"
+      },
+      "name": "Factory Test"
+    },
+    "com.qualcomm.qti.xrwifi": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "XR Wifi Service：✅ 作用\n \nXPAN（Expanded Personal Area Network）相关：\n专门用于支持带Wi‑Fi链路的新一代穿戴音频设备（例如支持XPAN的无线耳机）：\n \n1. 管理耳机在蓝牙与Wi‑Fi之间自动切换链路，远距离播放无损音频\n​\n2. 负责附近Wi‑Fi设备发现、Wi‑Fi音频链路后台管理\n \n⚠️ 普通手机日常WiFi上网本身不依赖这个服务，它不是手机主WiFi连接驱动，是专门面向XR/音频配件的专属WiFi功能服务\n \n⚠️ 风险等级：低风险，放入观察清单\n \n✅ 冻结后：手机普通WiFi上网、WiFi热点完全不受影响\n❌ 冻结后果：\nXPAN（Wi‑Fi链路耳机）相关功能失效，如果你拥有支持XPAN的耳机，耳机无法使用Wi‑Fi无损音频、远距离WiFi链路播放，只能回退蓝牙模式；\n如果你根本没有XPAN配件，冻结之后几乎无感（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）",
+        "en": "XR Wifi Service：✅ 作用\n \nXPAN（Expanded Personal Area Network）相关：\n专门用于支持带Wi‑Fi链路的新一代穿戴音频设备（例如支持XPAN的无线耳机）：\n \n1. 管理耳机在蓝牙与Wi‑Fi之间自动切换链路，远距离播放无损音频\n​\n2. 负责附近Wi‑Fi设备发现、Wi‑Fi音频链路后台管理\n \n⚠️ 普通手机日常WiFi上网本身不依赖这个服务，它不是手机主WiFi连接驱动，是专门面向XR/音频配件的专属WiFi功能服务\n \n⚠️ 风险等级：低风险，放入观察清单\n \n✅ 冻结后：手机普通WiFi上网、WiFi热点完全不受影响\n❌ 冻结后果：\nXPAN（Wi‑Fi链路耳机）相关功能失效，如果你拥有支持XPAN的耳机，耳机无法使用Wi‑Fi无损音频、远距离WiFi链路播放，只能回退蓝牙模式；\n如果你根本没有XPAN配件，冻结之后几乎无感（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）"
+      },
+      "name": "XR Wifi Service"
+    },
+    "com.vivo.tam": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "TamServer：iqoo相机用到这个app,删除后照片只有预览的清晰度，大小200多k,跟拍照有关，不能卸载（iQOO Z7x · Funtouch OS 13.5 · Android 13；社区上报 by iqoo z7x）",
+        "en": "TamServer：iqoo相机用到这个app,删除后照片只有预览的清晰度，大小200多k,跟拍照有关，不能卸载（iQOO Z7x · Funtouch OS 13.5 · Android 13；社区上报 by iqoo z7x）"
+      },
+      "name": "TamServer"
+    },
+    "com.vivo.familycare.local": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "健康使用设备：他是否可以被删掉（iQOO Neo10 · Funtouch OS 15.0 · Android 15；社区上报 by c.bfbfb）",
+        "en": "健康使用设备：他是否可以被删掉（iQOO Neo10 · Funtouch OS 15.0 · Android 15；社区上报 by c.bfbfb）"
+      },
+      "name": "健康使用设备"
+    },
+    "com.oplus.riderMode": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "高能户外模式：除了送外卖没啥用（真我GT7 Pro · ColorOS 17.0.0 · Android 17；社区上报 by #28638）",
+        "en": "高能户外模式：除了送外卖没啥用（真我GT7 Pro · ColorOS 17.0.0 · Android 17；社区上报 by #28638）"
+      },
+      "name": "高能户外模式"
+    },
+    "com.oplus.matrix": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "意图执行框架：AI控制手机。 如:清理内存， 缓存，打开某个APP等。（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）",
+        "en": "意图执行框架：AI控制手机。 如:清理内存， 缓存，打开某个APP等。（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）"
+      },
+      "name": "意图执行框架"
+    },
+    "tv.accedo.studio.paytv.tatasky": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "Tata Play Binge+：tata（Tata Sky Binge Plus · Android · Android 11；社区上报 by #26969）",
+        "en": "Tata Play Binge+：tata（Tata Sky Binge Plus · Android · Android 11；社区上报 by #26969）"
+      },
+      "name": "Tata Play Binge+"
+    },
+    "com.gsc.photocleaner": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "Duster：重复照片清理工具（Xiaomi 17 · HyperOS 4.0.8 · Android 17；社区上报 by #25012）",
+        "en": "Duster：重复照片清理工具（Xiaomi 17 · HyperOS 4.0.8 · Android 17；社区上报 by #25012）"
+      },
+      "name": "Duster"
+    },
+    "com.google.android.verifier.overlay": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.google.android.verifier.overlay：it doesn't seem to do anything at all I always kill it（moto g stylus - 2025 · Android · Android 16；社区上报 by #29421）",
+        "en": "com.google.android.verifier.overlay：it doesn't seem to do anything at all I always kill it（moto g stylus - 2025 · Android · Android 16；社区上报 by #29421）"
+      },
+      "name": "com.google.android.verifier.overlay"
+    },
+    "com.google.android.verifier": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "Android Developer Verifier：don't want it too weird does nothing（moto g stylus - 2025 · Android · Android 16；社区上报 by #29421）",
+        "en": "Android Developer Verifier：don't want it too weird does nothing（moto g stylus - 2025 · Android · Android 16；社区上报 by #29421）"
+      },
+      "name": "Android Developer Verifier"
+    },
+    "com.android.rm.gt.overlay": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.android.rm.gt.overlay：com.android.rm.gt.overlay\n \n包类型：realme GT机型专属 RRO资源叠加包\n \nrm.gt = realme GT，属于针对GT系列机型预置的资源覆盖组件，没有独立运行程序，只修改系统资源、文字、界面参数，不是主功能服务\n \n作用\n \n专门为realme GT机型替换系统框架资源，适配这台机型专属UI、型号相关资源参数，属于机型差异化配置包。（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "com.android.rm.gt.overlay：com.android.rm.gt.overlay\n \n包类型：realme GT机型专属 RRO资源叠加包\n \nrm.gt = realme GT，属于针对GT系列机型预置的资源覆盖组件，没有独立运行程序，只修改系统资源、文字、界面参数，不是主功能服务\n \n作用\n \n专门为realme GT机型替换系统框架资源，适配这台机型专属UI、型号相关资源参数，属于机型差异化配置包。（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      },
+      "name": "com.android.rm.gt.overlay"
+    },
+    "com.oplus.aiwidgets": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "智慧控件：C16卸载后无任何影响（一加 Ace 5 Pro · ColorOS 16.0.0 · Android 16；社区上报 by #27835）",
+        "en": "智慧控件：C16卸载后无任何影响（一加 Ace 5 Pro · ColorOS 16.0.0 · Android 16；社区上报 by #27835）"
+      },
+      "name": "智慧控件"
+    },
+    "com.vivo.systemuiplugin": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "系统界面组件：系统UI以及控制中心，开关机界面（vivo X300 Pro 卫星通信版 · Funtouch OS 17.0 · Android 17；社区上报 by 吊大的男人）",
+        "en": "系统界面组件：系统UI以及控制中心，开关机界面（vivo X300 Pro 卫星通信版 · Funtouch OS 17.0 · Android 17；社区上报 by 吊大的男人）"
+      },
+      "name": "系统界面组件"
+    },
+    "com.oplus.upgradeguide": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "升级指南：没什么用（一加 12 · ColorOS 16.0.0 · Android 16；社区上报 by #27817）",
+        "en": "升级指南：没什么用（一加 12 · ColorOS 16.0.0 · Android 16；社区上报 by #27817）"
+      },
+      "name": "升级指南"
+    },
+    "com.android.provision.resource.overlay": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.android.provision.resource.overlay：不清楚是啥（Mi 10S · HyperOS 1.0.4 · Android 13；社区上报 by 时钟）",
+        "en": "com.android.provision.resource.overlay：不清楚是啥（Mi 10S · HyperOS 1.0.4 · Android 13；社区上报 by 时钟）"
+      },
+      "name": "com.android.provision.resource.overlay"
+    },
+    "com.android.settings.resource.overlay": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.android.settings.resource.overlay：不清楚是啥（Mi 10S · HyperOS 1.0.4 · Android 13；社区上报 by 时钟）",
+        "en": "com.android.settings.resource.overlay：不清楚是啥（Mi 10S · HyperOS 1.0.4 · Android 13；社区上报 by 时钟）"
+      },
+      "name": "com.android.settings.resource.overlay"
+    },
+    "com.miui.miwallpaper.wallpaperoverlay.config.overlay": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.miui.miwallpaper.wallpaperoverlay.config.overlay：不清楚是啥（Mi 10S · HyperOS 1.0.4 · Android 13；社区上报 by 时钟）",
+        "en": "com.miui.miwallpaper.wallpaperoverlay.config.overlay：不清楚是啥（Mi 10S · HyperOS 1.0.4 · Android 13；社区上报 by 时钟）"
+      },
+      "name": "com.miui.miwallpaper.wallpaperoverlay.config.overlay"
+    },
+    "com.blackview.qrcode": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "QR Scanner：Stock QR scanner app on Blackview and Oscal devices. Safe to remove if you already use another scanner or camera app（Pad 15 · Android · Android 13；社区上报 by privacydegoogle）",
+        "en": "QR Scanner：Stock QR scanner app on Blackview and Oscal devices. Safe to remove if you already use another scanner or camera app（Pad 15 · Android · Android 13；社区上报 by privacydegoogle）"
+      },
+      "name": "QR Scanner"
+    },
+    "com.xiaomi.devauth": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "devauth：不清楚是啥（Mi 10S · HyperOS 1.0.4 · Android 13；社区上报 by 时钟）",
+        "en": "devauth：不清楚是啥（Mi 10S · HyperOS 1.0.4 · Android 13；社区上报 by 时钟）"
+      },
+      "name": "devauth"
+    },
+    "vendor.qti.frameworks.utils": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "FrameworksUtilsApp：暂时未知（一加 Ace 5 Pro · ColorOS 16.0.0 · Android 16；社区上报 by 曹馕坤）",
+        "en": "FrameworksUtilsApp：暂时未知（一加 Ace 5 Pro · ColorOS 16.0.0 · Android 16；社区上报 by 曹馕坤）"
+      },
+      "name": "FrameworksUtilsApp"
+    },
+    "com.android.storagemanager.auto_generated_rro_product__": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.android.storagemanager.auto_generated_rro_product__：com.android.storagemanager.auto_generated_rro_product__｜摩托罗拉 X30 Pro（MyUI）\n \n✅ 包类型\n \nProduct分区自动生成 RRO 运行时资源叠加包\n \n✅ 只有UI资源，没有业务代码、没有后台进程，目标程序是  com.android.storagemanager （存储管理器）\n \n📌 作用\n \n仅给摩托罗拉机型的【设置 → 存储页面】提供厂商定制文字、布局资源\n\n⚠️ 风险等级：低风险（摩托罗拉机型通用）\n \n冻结后可能出现：\n \n1. 设置里面存储页面文字/布局变回原生安卓样式，大概率不会直接崩溃\n​\n2. ✅ 内部存储、APP文件访问、通话、WiFi、指纹全部不受影响\n​\n3. 不会造成卡开机（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.android.storagemanager.auto_generated_rro_product__：com.android.storagemanager.auto_generated_rro_product__｜摩托罗拉 X30 Pro（MyUI）\n \n✅ 包类型\n \nProduct分区自动生成 RRO 运行时资源叠加包\n \n✅ 只有UI资源，没有业务代码、没有后台进程，目标程序是  com.android.storagemanager （存储管理器）\n \n📌 作用\n \n仅给摩托罗拉机型的【设置 → 存储页面】提供厂商定制文字、布局资源\n\n⚠️ 风险等级：低风险（摩托罗拉机型通用）\n \n冻结后可能出现：\n \n1. 设置里面存储页面文字/布局变回原生安卓样式，大概率不会直接崩溃\n​\n2. ✅ 内部存储、APP文件访问、通话、WiFi、指纹全部不受影响\n​\n3. 不会造成卡开机（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      },
+      "name": "com.android.storagemanager.auto_generated_rro_product__"
+    },
+    "com.android.storagemanager.auto_generated_rro_vendor__": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.android.storagemanager.auto_generated_rro_vendor__：com.android.storagemanager.auto_generated_rro_vendor__｜摩托罗拉 X30 Pro\n \n✅ 包类型\n \nvendor分区自动生成RRO资源叠加包\n \n和刚才 product 分区那一个是同一系列，只是存放分区不同\n✅ 纯资源Overlay，不存在业务执行代码，无后台进程，目标主程序依旧是  com.android.storagemanager （存储管理器）\n \n📌 作用\n \nvendor厂商分区提供的存储管理器资源覆盖：\n \n设置 → 存储页面，厂商定制文字、布局、数值资源\n\n⚠️ 风险等级：低风险\n \n冻结后果：\n \n1. 设置存储页面UI资源变回原生安卓，大概率不会直接崩溃\n​\n2. ✅ APP文件访问、内部存储、通话、WiFi、指纹全部不受影响\n​\n3. 少数静态RRO有可能无法直接disable-user生效（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.android.storagemanager.auto_generated_rro_vendor__：com.android.storagemanager.auto_generated_rro_vendor__｜摩托罗拉 X30 Pro\n \n✅ 包类型\n \nvendor分区自动生成RRO资源叠加包\n \n和刚才 product 分区那一个是同一系列，只是存放分区不同\n✅ 纯资源Overlay，不存在业务执行代码，无后台进程，目标主程序依旧是  com.android.storagemanager （存储管理器）\n \n📌 作用\n \nvendor厂商分区提供的存储管理器资源覆盖：\n \n设置 → 存储页面，厂商定制文字、布局、数值资源\n\n⚠️ 风险等级：低风险\n \n冻结后果：\n \n1. 设置存储页面UI资源变回原生安卓，大概率不会直接崩溃\n​\n2. ✅ APP文件访问、内部存储、通话、WiFi、指纹全部不受影响\n​\n3. 少数静态RRO有可能无法直接disable-user生效（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      },
+      "name": "com.android.storagemanager.auto_generated_rro_vendor__"
+    },
+    "com.android.wifi.resources.overlay.WifiResDualStaApDisablePRC": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.android.wifi.resources.overlay.WifiResDualStaApDisablePRC：com.android.wifi.resources.overlay.WifiResDualStaApDisablePRC｜摩托罗拉 X30 Pro\n \n✅ 包类型\n \nWiFi模块RRO资源叠加包（国行PRC专属WiFi配置Overlay）\n纯资源包，没有可执行代码、无后台进程，目标主程序\n\n📌 作用\n \n为国行机型WiFi子系统提供配置参数，控制 双STA并发 / WiFi热点 相关特性开关，是WiFi底层功能参数配置叠加包，不只是单纯UI文字，属于WiFi功能行为配置包，和前面那种单纯存储页面UI overlay性质不一样（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.android.wifi.resources.overlay.WifiResDualStaApDisablePRC：com.android.wifi.resources.overlay.WifiResDualStaApDisablePRC｜摩托罗拉 X30 Pro\n \n✅ 包类型\n \nWiFi模块RRO资源叠加包（国行PRC专属WiFi配置Overlay）\n纯资源包，没有可执行代码、无后台进程，目标主程序\n\n📌 作用\n \n为国行机型WiFi子系统提供配置参数，控制 双STA并发 / WiFi热点 相关特性开关，是WiFi底层功能参数配置叠加包，不只是单纯UI文字，属于WiFi功能行为配置包，和前面那种单纯存储页面UI overlay性质不一样（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      },
+      "name": "com.android.wifi.resources.overlay.WifiResDualStaApDisablePRC"
+    },
+    "com.android.wifi.resources.overlay.WifiResDualStaApDisableROW": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.android.wifi.resources.overlay.WifiResDualStaApDisableROW：com.android.wifi.resources.overlay.WifiResDualStaApDisableROW｜摩托罗拉 X30 Pro\n \n✅ 包类型\n \nWiFi模块RRO功能配置叠加包\n\n📌 作用\n \nROW国际版专属WiFi资源配置包，存放海外机型双WiFi并发、热点相关功能开关参数\n\n⚠️ 风险等级：低风险（对比PRC国行WiFi overlay）\n\n冻结后果：\n \n1. 国行本机本身就不会读取ROW海外WiFi配置，冻结不会影响当前国行WiFi、热点、双STA功能\n​\n2. ✅ 普通WiFi连接、个人热点、蜂窝网络全部不受影响\n​\n3. ⚠️ 潜在隐患：跨地区刷机、切换区域相关场景有可能缺失对应WiFi参数；OTA校验有可能提示预置文件缺失（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.android.wifi.resources.overlay.WifiResDualStaApDisableROW：com.android.wifi.resources.overlay.WifiResDualStaApDisableROW｜摩托罗拉 X30 Pro\n \n✅ 包类型\n \nWiFi模块RRO功能配置叠加包\n\n📌 作用\n \nROW国际版专属WiFi资源配置包，存放海外机型双WiFi并发、热点相关功能开关参数\n\n⚠️ 风险等级：低风险（对比PRC国行WiFi overlay）\n\n冻结后果：\n \n1. 国行本机本身就不会读取ROW海外WiFi配置，冻结不会影响当前国行WiFi、热点、双STA功能\n​\n2. ✅ 普通WiFi连接、个人热点、蜂窝网络全部不受影响\n​\n3. ⚠️ 潜在隐患：跨地区刷机、切换区域相关场景有可能缺失对应WiFi参数；OTA校验有可能提示预置文件缺失（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      },
+      "name": "com.android.wifi.resources.overlay.WifiResDualStaApDisableROW"
+    },
+    "com.android.wifi.resources.overlay.WifiResDualStaApEnablePRC": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.android.wifi.resources.overlay.WifiResDualStaApEnablePRC：com.android.wifi.resources.overlay.WifiResDualStaApEnablePRC｜摩托罗拉 X30 Pro\n \n✅ 包类型\n \nWiFi RRO功能配置叠加包（国行PRC）\n\n📌 作用\n \n为国行机型提供WiFi并发功能参数配置：\n \nDualSta：双STA，同时连接两路WiFi\n​\nAp：热点（SoftAP）\n\n冻结可能后果：\n \n1. WiFi并发相关参数加载异常，双WiFi、STA+热点并发功能失效\n​\n2. 极端场景WiFi开关、热点、WiFi扫描出现隐性异常\n​\n3. WiFi相关OTA校验失败（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.android.wifi.resources.overlay.WifiResDualStaApEnablePRC：com.android.wifi.resources.overlay.WifiResDualStaApEnablePRC｜摩托罗拉 X30 Pro\n \n✅ 包类型\n \nWiFi RRO功能配置叠加包（国行PRC）\n\n📌 作用\n \n为国行机型提供WiFi并发功能参数配置：\n \nDualSta：双STA，同时连接两路WiFi\n​\nAp：热点（SoftAP）\n\n冻结可能后果：\n \n1. WiFi并发相关参数加载异常，双WiFi、STA+热点并发功能失效\n​\n2. 极端场景WiFi开关、热点、WiFi扫描出现隐性异常\n​\n3. WiFi相关OTA校验失败（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      },
+      "name": "com.android.wifi.resources.overlay.WifiResDualStaApEnablePRC"
+    },
+    "com.android.wifi.resources.overlay.WifiResDualStaApEnableROW": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.android.wifi.resources.overlay.WifiResDualStaApEnableROW：com.android.wifi.resources.overlay.WifiResDualStaApEnableROW｜摩托罗拉 X30 Pro\n \n✅ 包类型\n \nWiFi RRO功能配置叠加包，ROW = 海外国际版\n \n- EnableROW：海外机型「开启双STA并发+热点并发」WiFi参数配置包\n\n📌 作用\n \n专门存放海外版本WiFi双STA并发、热点并发功能开关参数\n\n⚠️ 风险等级：低风险\n \n冻结影响：\n \n1. ✅ 国行本机WiFi、热点、双WiFi功能不受任何影响，不会破坏日常无线网络\n​\n2. ✅ 通话、蜂窝网络、指纹全部正常\n​\n3. ⚠️ 隐患：后续如果刷海外版固件、切换地区相关场景，缺少这个资源；OTA校验有可能提示预置文件缺失（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.android.wifi.resources.overlay.WifiResDualStaApEnableROW：com.android.wifi.resources.overlay.WifiResDualStaApEnableROW｜摩托罗拉 X30 Pro\n \n✅ 包类型\n \nWiFi RRO功能配置叠加包，ROW = 海外国际版\n \n- EnableROW：海外机型「开启双STA并发+热点并发」WiFi参数配置包\n\n📌 作用\n \n专门存放海外版本WiFi双STA并发、热点并发功能开关参数\n\n⚠️ 风险等级：低风险\n \n冻结影响：\n \n1. ✅ 国行本机WiFi、热点、双WiFi功能不受任何影响，不会破坏日常无线网络\n​\n2. ✅ 通话、蜂窝网络、指纹全部正常\n​\n3. ⚠️ 隐患：后续如果刷海外版固件、切换地区相关场景，缺少这个资源；OTA校验有可能提示预置文件缺失（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      },
+      "name": "com.android.wifi.resources.overlay.WifiResDualStaApEnableROW"
+    },
+    "com.android.wifi.resources.overlay.WifiResOnlyForPrc": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.android.wifi.resources.overlay.WifiResOnlyForPrc：com.android.wifi.resources.overlay.WifiResOnlyForPrc｜摩托罗拉 X30 Pro\n \n✅ 包类型\n \n国行专属WiFi RRO资源叠加包，摩托罗拉原厂预置\n\n📌 作用\n \n专门为国行机型加载中国大陆地区WiFi相关定制参数，适配国内射频规范、WiFi功能限制与特性配置\n\n冻结后果：\n \n1. WiFi相关国行专属参数丢失，WiFi功能行为异常\n​\n2. 有可能出现WiFi扫描、热点、无线连接隐性故障\n​\n3. OTA系统升级校验失败（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.android.wifi.resources.overlay.WifiResOnlyForPrc：com.android.wifi.resources.overlay.WifiResOnlyForPrc｜摩托罗拉 X30 Pro\n \n✅ 包类型\n \n国行专属WiFi RRO资源叠加包，摩托罗拉原厂预置\n\n📌 作用\n \n专门为国行机型加载中国大陆地区WiFi相关定制参数，适配国内射频规范、WiFi功能限制与特性配置\n\n冻结后果：\n \n1. WiFi相关国行专属参数丢失，WiFi功能行为异常\n​\n2. 有可能出现WiFi扫描、热点、无线连接隐性故障\n​\n3. OTA系统升级校验失败（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      },
+      "name": "com.android.wifi.resources.overlay.WifiResOnlyForPrc"
+    },
+    "com.motorola.actions.overlayprc": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.motorola.actions.overlayprc：com.motorola.actions.overlayprc｜摩托罗拉 X30 Pro\n \n✅ 包类型\n \n国行PRC专属 RRO资源叠加包\n目标主程序： com.motorola.actions （Moto Actions 摩托罗拉手势功能）\n\n📌 作用\n \n为国行机型Moto Actions手势功能提供国行专属文字、页面资源、区域参数\n\n⚠️ 风险等级：中低风险\n \n冻结后果：\n \n1. Moto Actions手势设置页面UI资源异常，部分文字变回原生样式\n​\n2. ✅ 手机通话、WiFi、指纹、基础系统运行不受影响\n​\n3. ⚠️ 手势主功能大概率依旧可以正常工作，但是国行定制资源丢失\n​\n4. ⚠️ OTA升级有可能校验预置文件缺失（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.motorola.actions.overlayprc：com.motorola.actions.overlayprc｜摩托罗拉 X30 Pro\n \n✅ 包类型\n \n国行PRC专属 RRO资源叠加包\n目标主程序： com.motorola.actions （Moto Actions 摩托罗拉手势功能）\n\n📌 作用\n \n为国行机型Moto Actions手势功能提供国行专属文字、页面资源、区域参数\n\n⚠️ 风险等级：中低风险\n \n冻结后果：\n \n1. Moto Actions手势设置页面UI资源异常，部分文字变回原生样式\n​\n2. ✅ 手机通话、WiFi、指纹、基础系统运行不受影响\n​\n3. ⚠️ 手势主功能大概率依旧可以正常工作，但是国行定制资源丢失\n​\n4. ⚠️ OTA升级有可能校验预置文件缺失（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      },
+      "name": "com.motorola.actions.overlayprc"
+    },
+    "com.google.android.carrier.prc.overlay": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.google.android.carrier.prc.overlay：com.google.android.carrier.prc.overlay｜摩托罗拉 X30 Pro\n \n✅ 包类型\n \nRRO运行时资源叠加包，谷歌运营商配置国行PRC专属Overlay\n摩托罗拉出厂预置，纯资源包，没有业务代码，无后台进程\n\n📌 作用\n \n为国行机型谷歌运营商相关模块提供国行资源参数\n\n冻结后果：\n \n1. 如果你本机没有启用GMS谷歌服务，冻结后手机通话、短信、蜂窝网络、WiFi、指纹基本不受影响\n​\n2. 一旦后续启用GMS谷歌相关运营商业务，有可能谷歌运营商相关配置读取异常\n​\n3. ⚠️ 属于系统预置Overlay，冻结有可能OTA校验提示预置文件缺失（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.google.android.carrier.prc.overlay：com.google.android.carrier.prc.overlay｜摩托罗拉 X30 Pro\n \n✅ 包类型\n \nRRO运行时资源叠加包，谷歌运营商配置国行PRC专属Overlay\n摩托罗拉出厂预置，纯资源包，没有业务代码，无后台进程\n\n📌 作用\n \n为国行机型谷歌运营商相关模块提供国行资源参数\n\n冻结后果：\n \n1. 如果你本机没有启用GMS谷歌服务，冻结后手机通话、短信、蜂窝网络、WiFi、指纹基本不受影响\n​\n2. 一旦后续启用GMS谷歌相关运营商业务，有可能谷歌运营商相关配置读取异常\n​\n3. ⚠️ 属于系统预置Overlay，冻结有可能OTA校验提示预置文件缺失（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      },
+      "name": "com.google.android.carrier.prc.overlay"
+    },
+    "com.google.android.overlay.gmsconfig.china": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.google.android.overlay.gmsconfig.china：com.google.android.overlay.gmsconfig.china｜摩托罗拉 X30 Pro\n \n✅ 包类型\n \nGMS配置 RRO 资源叠加包（国行China版本）\n摩托罗拉平台签名预置Overlay，纯资源包，无业务代码，无后台进程\n\n📌 作用\n \n专门为国行机型提供GMS谷歌服务对应的国内区域配置资源\n\n冻结后果：\n \n1. ✅ 手机通话、短信、WiFi、指纹、支付等原生核心功能完全不受影响\n​\n2. ❌ 如果后续手动开启/安装GMS谷歌服务，谷歌相关配置加载异常，GMS功能报错\n​\n3. ⚠️ OTA升级有可能校验预置文件缺失，升级失败（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.google.android.overlay.gmsconfig.china：com.google.android.overlay.gmsconfig.china｜摩托罗拉 X30 Pro\n \n✅ 包类型\n \nGMS配置 RRO 资源叠加包（国行China版本）\n摩托罗拉平台签名预置Overlay，纯资源包，无业务代码，无后台进程\n\n📌 作用\n \n专门为国行机型提供GMS谷歌服务对应的国内区域配置资源\n\n冻结后果：\n \n1. ✅ 手机通话、短信、WiFi、指纹、支付等原生核心功能完全不受影响\n​\n2. ❌ 如果后续手动开启/安装GMS谷歌服务，谷歌相关配置加载异常，GMS功能报错\n​\n3. ⚠️ OTA升级有可能校验预置文件缺失，升级失败（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      },
+      "name": "com.google.android.overlay.gmsconfig.china"
+    },
+    "com.oplus.cellularqoe": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "CellularQoe：无用可以删（一加 Ace 5 Pro · ColorOS 16.0.0 · Android 16；社区上报 by 曹馕坤）",
+        "en": "CellularQoe：无用可以删（一加 Ace 5 Pro · ColorOS 16.0.0 · Android 16；社区上报 by 曹馕坤）"
+      },
+      "name": "CellularQoe"
+    },
+    "com.miui.securitymanager": {
+      "removal": "Unsafe",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "手机管家：卸了bootloop（Redmi K70 Ultra · HyperOS 2.0.208 · Android 15；社区上报 by #27792）",
+        "en": "手机管家：卸了bootloop（Redmi K70 Ultra · HyperOS 2.0.208 · Android 15；社区上报 by #27792）"
+      },
+      "name": "手机管家"
+    },
+    "com.mediatek.mt6895.gamedriver": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "Arm GPU Game Driver：com.mediatek.mt6895.gamedriver｜真我GT Neo3（天玑8100 MT6895）\n \n一、包属性\n \n全称：MT6895 GPU Game Driver 游戏驱动\n​\n属于联发科平台系统级GPU驱动组件，非Overlay资源包，是可切换的游戏驱动程序\n​\n对应SoC：MT6895（天玑8100）\n\n二、核心作用\n \n1. 提供性能模式Game Driver，替换系统默认通用显卡驱动\n​\n2. 开启GT模式、游戏空间时自动加载，提升Vulkan游戏帧率、降低掉帧\n​\n3. 日常不玩游戏时，系统自动切回默认通用驱动，本包处于闲置状态（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "Arm GPU Game Driver：com.mediatek.mt6895.gamedriver｜真我GT Neo3（天玑8100 MT6895）\n \n一、包属性\n \n全称：MT6895 GPU Game Driver 游戏驱动\n​\n属于联发科平台系统级GPU驱动组件，非Overlay资源包，是可切换的游戏驱动程序\n​\n对应SoC：MT6895（天玑8100）\n\n二、核心作用\n \n1. 提供性能模式Game Driver，替换系统默认通用显卡驱动\n​\n2. 开启GT模式、游戏空间时自动加载，提升Vulkan游戏帧率、降低掉帧\n​\n3. 日常不玩游戏时，系统自动切回默认通用驱动，本包处于闲置状态（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      },
+      "name": "Arm GPU Game Driver"
+    },
+    "com.android.systemui.overlay.charging.anim.lisab": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.android.systemui.overlay.charging.anim.lisab：com.android.systemui.overlay.charging.anim.lisab\n \n类型：RRO 资源覆盖包（Overlay），不是 SystemUI 主程序； lisab  一般是机型/配置代号，作用是替换锁屏充电动画资源\n​\n功能：只负责充电时的动画样式、配图资源；不影响充电本身、电量检测、状态栏、解锁、系统 UI 基础运行\n\n风险等级：🟢 低风险，可以冻结测试\n​\n冻结后果：插上充电不会加载这套专属充电动画；大多会回退到默认充电提示（电量图标/简单提示），不会造成充电异常、系统 UI 崩溃（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "com.android.systemui.overlay.charging.anim.lisab：com.android.systemui.overlay.charging.anim.lisab\n \n类型：RRO 资源覆盖包（Overlay），不是 SystemUI 主程序； lisab  一般是机型/配置代号，作用是替换锁屏充电动画资源\n​\n功能：只负责充电时的动画样式、配图资源；不影响充电本身、电量检测、状态栏、解锁、系统 UI 基础运行\n\n风险等级：🟢 低风险，可以冻结测试\n​\n冻结后果：插上充电不会加载这套专属充电动画；大多会回退到默认充电提示（电量图标/简单提示），不会造成充电异常、系统 UI 崩溃（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      },
+      "name": "com.android.systemui.overlay.charging.anim.lisab"
+    },
+    "com.android.systemui.overlay.fingerprint.anim.xw": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "漩涡：com.android.systemui.overlay.fingerprint.anim.xw\n \n类型：RRO 资源覆盖包（OPPO / realme / 一加）是一套指纹解锁动画资源标识，不是指纹识别底层驱动 \n​\n功能：只负责屏下指纹解锁时的动画特效、图标效果；不影响指纹录入、识别、解锁本身，指纹硬件和校验逻辑在别的组件\n\n风险等级：低风险，可以冻结测试\n​\n冻结后果：这套专属指纹动画不再加载，一般会回退到默认/基础指纹动画；指纹解锁功能正常，不会造成指纹失效、系统 UI 崩溃（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）",
+        "en": "漩涡：com.android.systemui.overlay.fingerprint.anim.xw\n \n类型：RRO 资源覆盖包（OPPO / realme / 一加）是一套指纹解锁动画资源标识，不是指纹识别底层驱动 \n​\n功能：只负责屏下指纹解锁时的动画特效、图标效果；不影响指纹录入、识别、解锁本身，指纹硬件和校验逻辑在别的组件\n\n风险等级：低风险，可以冻结测试\n​\n冻结后果：这套专属指纹动画不再加载，一般会回退到默认/基础指纹动画；指纹解锁功能正常，不会造成指纹失效、系统 UI 崩溃（真我GT NEO 3 150W · realme UI 5.0 · Android 14；社区上报 by 真我GTNeo3 realme UI 5.0）"
+      },
+      "name": "漩涡"
+    },
+    "com.miui.powerinsight.overlay": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.miui.powerinsight.overlay：com.miui.powerinsight.overlay（小米 15 / HyperOS）\n \n类型：RRO 资源叠加包，不是  powerinsight  主服务本身，只负责电量洞察 / 耗电统计页面的布局、文字、图标、配置资源覆盖\n​\n功能：给「电池耗电详情、应用耗电排行、功耗洞察」页面提供机型专属资源；不负责电池供电、充电、电量检测、省电策略底层逻辑，底层在别的服务\n\n冻结后：耗电统计页面可能样式异常、部分文字/图标缺失，严重时耗电详情页打不开；不会直接导致充电异常、电池故障、系统卡米（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）",
+        "en": "com.miui.powerinsight.overlay：com.miui.powerinsight.overlay（小米 15 / HyperOS）\n \n类型：RRO 资源叠加包，不是  powerinsight  主服务本身，只负责电量洞察 / 耗电统计页面的布局、文字、图标、配置资源覆盖\n​\n功能：给「电池耗电详情、应用耗电排行、功耗洞察」页面提供机型专属资源；不负责电池供电、充电、电量检测、省电策略底层逻辑，底层在别的服务\n\n冻结后：耗电统计页面可能样式异常、部分文字/图标缺失，严重时耗电详情页打不开；不会直接导致充电异常、电池故障、系统卡米（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）"
+      },
+      "name": "com.miui.powerinsight.overlay"
+    },
+    "com.android.contactspicker": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "联系人选择器：com.android.contactspicker\n \n类型：系统联系人选择器（Android 17 / 新版 HyperOS 等引入） \n​\n功能：新版隐私式联系人选择弹窗。应用不用申请完整联系人权限，弹出这个页面，由你单独挑选某一个联系人，只临时给到选中那一条信息；部分新版应用会自动走这个选择器，也支持工作资料区切换联系人。\n\n冻结后果：目标 API 版本较高的 App 调用联系人选择时弹窗异常、选联系人失败；老的联系人选择 Intent 在新版系统可能被自动路由到这个组件，连带失效。基础拨号、已授权读取联系人的 App 大多不受影响。\n​\n它是系统隐私合规组件，OTA 时也容易触发校验异常。（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）",
+        "en": "联系人选择器：com.android.contactspicker\n \n类型：系统联系人选择器（Android 17 / 新版 HyperOS 等引入） \n​\n功能：新版隐私式联系人选择弹窗。应用不用申请完整联系人权限，弹出这个页面，由你单独挑选某一个联系人，只临时给到选中那一条信息；部分新版应用会自动走这个选择器，也支持工作资料区切换联系人。\n\n冻结后果：目标 API 版本较高的 App 调用联系人选择时弹窗异常、选联系人失败；老的联系人选择 Intent 在新版系统可能被自动路由到这个组件，连带失效。基础拨号、已授权读取联系人的 App 大多不受影响。\n​\n它是系统隐私合规组件，OTA 时也容易触发校验异常。（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）"
+      },
+      "name": "联系人选择器"
+    },
+    "com.hihonor.yoyoime": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "YOYO 输入法：内测软件（荣耀Magic9 · MagicOS 11.0.0 · Android 17；社区上报 by 山寻）",
+        "en": "YOYO 输入法：内测软件（荣耀Magic9 · MagicOS 11.0.0 · Android 17；社区上报 by 山寻）"
+      },
+      "name": "YOYO 输入法"
+    },
+    "vivo.app.adaptiveui.plugin": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "AdaptiveUiPlugin：分析一下（vivo S60 · Funtouch OS 16.0 · Android 16；社区上报 by #27828）",
+        "en": "AdaptiveUiPlugin：分析一下（vivo S60 · Funtouch OS 16.0 · Android 16；社区上报 by #27828）"
+      },
+      "name": "AdaptiveUiPlugin"
+    },
+    "com.vivo.livewallpaper.behaviormountain": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "登峰造極：有什么用？（vivo S60 · Funtouch OS 16.0 · Android 16；社区上报 by #27828）",
+        "en": "登峰造極：有什么用？（vivo S60 · Funtouch OS 16.0 · Android 16；社区上报 by #27828）"
+      },
+      "name": "登峰造極"
+    },
+    "com.vivo.connbase.deviceaccessory": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "vivo 快联：vivo 自家的快传原件，要两台vivo手机相互串联才能用。（vivo S15 Pro · Funtouch OS 14.1 · Android 14；社区上报 by #27755）",
+        "en": "vivo 快联：vivo 自家的快传原件，要两台vivo手机相互串联才能用。（vivo S15 Pro · Funtouch OS 14.1 · Android 14；社区上报 by #27755）"
+      },
+      "name": "vivo 快联"
+    },
+    "com.arlosoft.macrodroid": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "MacroDroid：admin role even though it's deactivated（HUAWEI nova 5T · EMUI 12.0.0 · Android 10；社区上报 by #27943）",
+        "en": "MacroDroid：admin role even though it's deactivated（HUAWEI nova 5T · EMUI 12.0.0 · Android 10；社区上报 by #27943）"
+      },
+      "name": "MacroDroid"
+    },
+    "com.google.android.uwb.resources.overlay.common": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.google.android.uwb.resources.overlay.common：com.google.android.uwb.resources.overlay.common\n \n✅ 包类型：UWB（超宽带）通用RRO资源叠加包\n \n纯资源Overlay，没有独立应用界面，专门为Google版UWB主模块提供厂商通用配置资源\n \n作用\n \n为  com.google.android.uwb.resources  超宽带模块覆盖参数：\n \nUWB测距相关配置参数\n​\n硬件适配资源、默认参数\n​\n数字车钥匙、设备精准测距功能依赖资源（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）",
+        "en": "com.google.android.uwb.resources.overlay.common：com.google.android.uwb.resources.overlay.common\n \n✅ 包类型：UWB（超宽带）通用RRO资源叠加包\n \n纯资源Overlay，没有独立应用界面，专门为Google版UWB主模块提供厂商通用配置资源\n \n作用\n \n为  com.google.android.uwb.resources  超宽带模块覆盖参数：\n \nUWB测距相关配置参数\n​\n硬件适配资源、默认参数\n​\n数字车钥匙、设备精准测距功能依赖资源（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）"
+      },
+      "name": "com.google.android.uwb.resources.overlay.common"
+    },
+    "com.xiaomi.apn": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.xiaomi.apn：com.xiaomi.apn\n \n✅ 包类型：小米专属APN运营商接入点配置组件（HyperOS/MIUI）\n \n作用\n \n小米定制APN服务，用来预置国内三大运营商以及海外运营商接入点配置：\n \n出厂自带运营商预设APN模板\n​\n移动数据接入点加载、重置APN功能依赖\n​\n和安卓原生 CarrierConfig 协同完成移动网络参数加载（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）",
+        "en": "com.xiaomi.apn：com.xiaomi.apn\n \n✅ 包类型：小米专属APN运营商接入点配置组件（HyperOS/MIUI）\n \n作用\n \n小米定制APN服务，用来预置国内三大运营商以及海外运营商接入点配置：\n \n出厂自带运营商预设APN模板\n​\n移动数据接入点加载、重置APN功能依赖\n​\n和安卓原生 CarrierConfig 协同完成移动网络参数加载（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）"
+      },
+      "name": "com.xiaomi.apn"
+    },
+    "com.xiaomi.carrierconfig": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.xiaomi.carrierconfig：com.xiaomi.carrierconfig｜小米15 HyperOS\n \n✅ 包类型：小米OEM运营商配置服务（蜂窝网络核心组件）\n \n小米原生系统自带，和刚才评估的  com.xiaomi.apn  配套协同工作\n \n作用\n \nHyperOS 定制运营商配置管理组件，在安卓原生CarrierConfig基础上追加小米厂商定制逻辑：\n \nSIM卡识别、运营商参数动态加载\n​\nVoLTE、VoWiFi、IMS通话厂商侧配置下发\n​\n双卡机型双SIM运营商参数管理\n​\n和com.xiaomi.apn搭配完成APN、彩信、移动网络整套蜂窝参数初始化\n​\n部分地区漫游网络适配（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）",
+        "en": "com.xiaomi.carrierconfig：com.xiaomi.carrierconfig｜小米15 HyperOS\n \n✅ 包类型：小米OEM运营商配置服务（蜂窝网络核心组件）\n \n小米原生系统自带，和刚才评估的  com.xiaomi.apn  配套协同工作\n \n作用\n \nHyperOS 定制运营商配置管理组件，在安卓原生CarrierConfig基础上追加小米厂商定制逻辑：\n \nSIM卡识别、运营商参数动态加载\n​\nVoLTE、VoWiFi、IMS通话厂商侧配置下发\n​\n双卡机型双SIM运营商参数管理\n​\n和com.xiaomi.apn搭配完成APN、彩信、移动网络整套蜂窝参数初始化\n​\n部分地区漫游网络适配（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）"
+      },
+      "name": "com.xiaomi.carrierconfig"
+    },
+    "com.miui.server.litert": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.miui.server.litert：com.miui.server.litert｜小米15 HyperOS\n \n包类型：小米系统端侧AI推理服务（LiteRT）\n \nLiteRT 是谷歌新一代端侧机器学习推理框架（原TFLite），这个是HyperOS封装的系统服务层，供小米本机AI功能调用\n \n📌 作用\n \n负责系统内NPU/CPU AI模型推理：\n \n相机计算摄影AI处理（AISP）\n​\n系统内AI识别、OCR、智能抠图\n​\n小爱部分端侧AI能力\n​\nHyperOS各种本地智能功能底层运行依赖（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）",
+        "en": "com.miui.server.litert：com.miui.server.litert｜小米15 HyperOS\n \n包类型：小米系统端侧AI推理服务（LiteRT）\n \nLiteRT 是谷歌新一代端侧机器学习推理框架（原TFLite），这个是HyperOS封装的系统服务层，供小米本机AI功能调用\n \n📌 作用\n \n负责系统内NPU/CPU AI模型推理：\n \n相机计算摄影AI处理（AISP）\n​\n系统内AI识别、OCR、智能抠图\n​\n小爱部分端侧AI能力\n​\nHyperOS各种本地智能功能底层运行依赖（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）"
+      },
+      "name": "com.miui.server.litert"
+    },
+    "vendor.qti.bluetooth.xpan.overlay.target": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "vendor.qti.bluetooth.xpan.overlay.target：vendor.qti.bluetooth.xpan.overlay.target｜小米15 HyperOS\n \n包类型：高通蓝牙XPAN RRO资源叠加包\n \nvendor底层静态Overlay资源包，无独立后台程序，只负责XPAN功能参数配置\n \nXPAN（Expanded Personal Area Network）高通扩展个人局域网，骁龙畅听配套技术，耳机在蓝牙与Wi‑Fi之间无缝切换音频链路，用来扩大无线耳机音频传输范围、无损音频传输 \n \n作用\n \n为高通蓝牙模块提供XPAN功能机型专属资源参数：\n \n骁龙畅听耳机XPAN跨蓝牙/WiFi音频切换功能配置\n​\n音频链路相关硬件适配参数（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）",
+        "en": "vendor.qti.bluetooth.xpan.overlay.target：vendor.qti.bluetooth.xpan.overlay.target｜小米15 HyperOS\n \n包类型：高通蓝牙XPAN RRO资源叠加包\n \nvendor底层静态Overlay资源包，无独立后台程序，只负责XPAN功能参数配置\n \nXPAN（Expanded Personal Area Network）高通扩展个人局域网，骁龙畅听配套技术，耳机在蓝牙与Wi‑Fi之间无缝切换音频链路，用来扩大无线耳机音频传输范围、无损音频传输 \n \n作用\n \n为高通蓝牙模块提供XPAN功能机型专属资源参数：\n \n骁龙畅听耳机XPAN跨蓝牙/WiFi音频切换功能配置\n​\n音频链路相关硬件适配参数（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）"
+      },
+      "name": "vendor.qti.bluetooth.xpan.overlay.target"
+    },
+    "vendor.qti.bluetooth.xpan": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "vendor.qti.bluetooth.xpan.XpanApplication：vendor.qti.bluetooth.xpan｜小米15 HyperOS\n \n包类型：高通XPAN主服务程序（区别于刚才的overlay资源包）\n \n上一条  vendor.qti.bluetooth.xpan.overlay.target  只是资源配置叠加包，这个才是XPAN后台主服务，vendor分区原生后台进程，没有桌面图标\n \n作用\n \nXPAN（Expanded Personal Area Network，扩展个人局域网）骁龙畅听音频核心服务\n \n负责耳机在蓝牙 ↔ Wi‑Fi之间自动无缝切换音频链路\n​\n支持XPAN耳机高码率无损音频传输，扩大无线耳机音频覆盖范围（跨房间音频不断连）\n​\n需要同时调用蓝牙权限与WiFi状态权限，动态判断当前最优音频通道\n \n普通蓝牙耳机基础蓝牙连接，并不依赖XPAN服务，只有支持XPAN协议的耳机才会调用此功能（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）",
+        "en": "vendor.qti.bluetooth.xpan.XpanApplication：vendor.qti.bluetooth.xpan｜小米15 HyperOS\n \n包类型：高通XPAN主服务程序（区别于刚才的overlay资源包）\n \n上一条  vendor.qti.bluetooth.xpan.overlay.target  只是资源配置叠加包，这个才是XPAN后台主服务，vendor分区原生后台进程，没有桌面图标\n \n作用\n \nXPAN（Expanded Personal Area Network，扩展个人局域网）骁龙畅听音频核心服务\n \n负责耳机在蓝牙 ↔ Wi‑Fi之间自动无缝切换音频链路\n​\n支持XPAN耳机高码率无损音频传输，扩大无线耳机音频覆盖范围（跨房间音频不断连）\n​\n需要同时调用蓝牙权限与WiFi状态权限，动态判断当前最优音频通道\n \n普通蓝牙耳机基础蓝牙连接，并不依赖XPAN服务，只有支持XPAN协议的耳机才会调用此功能（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）"
+      },
+      "name": "vendor.qti.bluetooth.xpan.XpanApplication"
+    },
+    "com.os.callservice": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "VoipServiceKit：com.os.callservice｜小米15 HyperOS\n \n✅ 包类型：HyperOS VoIP Service Kit（小米类CallKit系统通话服务）\n \nHyperOS原生系统组件，就是澎湃OS网络电话横幅来电服务，没有桌面图标 \n \n作用\n \n专门负责第三方APP网络通话系统级来电横幅：\n \n微信、飞书等支持小米VoIP Kit的APP后台收到音视频通话，直接弹出系统级锁屏来电横幅，不用进入APP内接听\n​\n锁屏直接接听/挂断网络通话、通话胶囊弹窗（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）",
+        "en": "VoipServiceKit：com.os.callservice｜小米15 HyperOS\n \n✅ 包类型：HyperOS VoIP Service Kit（小米类CallKit系统通话服务）\n \nHyperOS原生系统组件，就是澎湃OS网络电话横幅来电服务，没有桌面图标 \n \n作用\n \n专门负责第三方APP网络通话系统级来电横幅：\n \n微信、飞书等支持小米VoIP Kit的APP后台收到音视频通话，直接弹出系统级锁屏来电横幅，不用进入APP内接听\n​\n锁屏直接接听/挂断网络通话、通话胶囊弹窗（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）"
+      },
+      "name": "VoipServiceKit"
+    },
+    "com.xiaomi.hypercomm": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "HyperComm：com.xiaomi.hypercomm｜小米15 HyperOS\n \n包类型：HyperConnect（跨端智联）底层通信服务\n \nHyperOS原厂平台签名系统后台组件，无桌面图标，属于小米多设备互联的底层通信模块\n \n作用\n \n作为小米跨端智联 HyperConnect 的底层通信基座：\n \n周边小米生态设备发现、组网通信\n​\n跨设备通知同步、跨设备通话、妙享互联底层通信支撑\n​\n和小米互联互通、融合设备中心配套工作\n​\n开机自启动后台服务，负责多设备之间的数据通信通道（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）",
+        "en": "HyperComm：com.xiaomi.hypercomm｜小米15 HyperOS\n \n包类型：HyperConnect（跨端智联）底层通信服务\n \nHyperOS原厂平台签名系统后台组件，无桌面图标，属于小米多设备互联的底层通信模块\n \n作用\n \n作为小米跨端智联 HyperConnect 的底层通信基座：\n \n周边小米生态设备发现、组网通信\n​\n跨设备通知同步、跨设备通话、妙享互联底层通信支撑\n​\n和小米互联互通、融合设备中心配套工作\n​\n开机自启动后台服务，负责多设备之间的数据通信通道（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）"
+      },
+      "name": "HyperComm"
+    },
+    "com.xiaomi.continuity.sdkapp": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "com.xiaomi.continuity.sdkapp：com.xiaomi.continuity.sdkapp｜小米15 HyperOS\n \n包类型：小米 Continuity（应用接力 / 跨端接续）SDK宿主程序\n \nHyperOS原厂系统组件，属于HyperConnect跨端互联体系里应用接力SDK载体，无桌面图标，后台运行，和刚才评估的  com.xiaomi.hypercomm  同属于小米多设备互联套件 \n \n作用\n \n专门负责应用接力功能：\n \n在小米手机、平板、笔记本之间流转应用，一端打开APP，另一台同账号设备继续接着使用（接力）\n​\n给第三方APP提供跨端接续SDK能力\n​\n属于多设备协同的上层SDK组件（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）",
+        "en": "com.xiaomi.continuity.sdkapp：com.xiaomi.continuity.sdkapp｜小米15 HyperOS\n \n包类型：小米 Continuity（应用接力 / 跨端接续）SDK宿主程序\n \nHyperOS原厂系统组件，属于HyperConnect跨端互联体系里应用接力SDK载体，无桌面图标，后台运行，和刚才评估的  com.xiaomi.hypercomm  同属于小米多设备互联套件 \n \n作用\n \n专门负责应用接力功能：\n \n在小米手机、平板、笔记本之间流转应用，一端打开APP，另一台同账号设备继续接着使用（接力）\n​\n给第三方APP提供跨端接续SDK能力\n​\n属于多设备协同的上层SDK组件（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）"
+      },
+      "name": "com.xiaomi.continuity.sdkapp"
+    },
+    "com.oplus.keyguard.style.widgets": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "灵感组件：早已删除了（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）",
+        "en": "灵感组件：早已删除了（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）"
+      },
+      "name": "灵感组件"
+    },
+    "com.oplus.beaconlink": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "无网畅聊：已删除 没什么用的软件（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）",
+        "en": "无网畅聊：已删除 没什么用的软件（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）"
+      },
+      "name": "无网畅聊"
+    },
+    "com.realme.aiengine": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {
+        "zh": "AiEngine：AI服务（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）",
+        "en": "AiEngine：AI服务（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）"
+      },
+      "name": "AiEngine"
+    },
+    "com.oplus.credential": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "通行密钥",
+      "notes": {
+        "zh": "通行密钥：貌似是使用比如tg那些绑定密钥时会用到（真我GT7 Pro · ColorOS 17.0.0 · Android 17；社区上报 by #27312）",
+        "en": "通行密钥：貌似是使用比如tg那些绑定密钥时会用到（真我GT7 Pro · ColorOS 17.0.0 · Android 17；社区上报 by #27312）"
+      }
+    },
+    "com.miui.passwords": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "密码管理",
+      "notes": {
+        "zh": "密码管理：能不能删除（Xiaomi 13 Pro · HyperOS 4.0.2 · Android 17；社区上报 by 天马行空）",
+        "en": "密码管理：能不能删除（Xiaomi 13 Pro · HyperOS 4.0.2 · Android 17；社区上报 by 天马行空）"
+      }
+    },
+    "com.yuemeng.speechsuite": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "语音设置",
+      "notes": {
+        "zh": "语音设置：总库没有（一加 12 · ColorOS 15.0.2 · Android 15；社区上报 by #32236）",
+        "en": "语音设置：总库没有（一加 12 · ColorOS 15.0.2 · Android 15；社区上报 by #32236）"
+      }
+    },
+    "com.oplus.smartmediacontroller": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "声音分轨",
+      "notes": {
+        "zh": "声音分轨：可以删吗（真我GT7 Pro · ColorOS 17.0.0 · Android 17；社区上报 by 九章）",
+        "en": "声音分轨：可以删吗（真我GT7 Pro · ColorOS 17.0.0 · Android 17；社区上报 by 九章）"
+      }
+    },
+    "com.oplus.aiplaymate": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "AI Gaming Coach",
+      "notes": {
+        "zh": "AI Gaming Coach：可以卸载吗（真我GT7 Pro · ColorOS 17.0.0 · Android 17；社区上报 by 九章）",
+        "en": "AI Gaming Coach：可以卸载吗（真我GT7 Pro · ColorOS 17.0.0 · Android 17；社区上报 by 九章）"
+      }
+    },
+    "com.newcall": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "新通话",
+      "notes": {
+        "zh": "新通话：com.newcall（小米 NewCall｜HyperOS 新通话）\n \n类型：小米官方系统应用，新通话组件，区别于原生 Telecom 底层电话服务\n​\n作用：承载小米增强通话能力，包含网络通话、VoIP 来电横幅/锁屏来电、通话辅助、AI 通话、通话胶囊、跨设备通话联动等；运营商普通蜂窝通话底层不依赖它，但新版 HyperOS 很多通话增强体验由它提供。（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）",
+        "en": "新通话：com.newcall（小米 NewCall｜HyperOS 新通话）\n \n类型：小米官方系统应用，新通话组件，区别于原生 Telecom 底层电话服务\n​\n作用：承载小米增强通话能力，包含网络通话、VoIP 来电横幅/锁屏来电、通话辅助、AI 通话、通话胶囊、跨设备通话联动等；运营商普通蜂窝通话底层不依赖它，但新版 HyperOS 很多通话增强体验由它提供。（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）"
+      }
+    },
+    "com.motorola.android.coresettingsext.overlay.eqs": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "com.motorola.android.coresettingsext.overlay.eqs",
+      "notes": {
+        "zh": "com.motorola.android.coresettingsext.overlay.eqs：com.motorola.android.coresettingsext.overlay.eqs\n \n类型：摩托罗拉 OEM RRO 资源叠加包，目标是  com.motorola.coresettingsext （摩托罗拉核心设置扩展）\n​\n作用：给这台机型专属注入设置页面的文字、布局、开关默认值、机型专属配置；影响 moto 定制设置项（手势、快捷功能、设备专属选项），不是安卓原生设置框架、不是基带驱动。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.motorola.android.coresettingsext.overlay.eqs：com.motorola.android.coresettingsext.overlay.eqs\n \n类型：摩托罗拉 OEM RRO 资源叠加包，目标是  com.motorola.coresettingsext （摩托罗拉核心设置扩展）\n​\n作用：给这台机型专属注入设置页面的文字、布局、开关默认值、机型专属配置；影响 moto 定制设置项（手势、快捷功能、设备专属选项），不是安卓原生设置框架、不是基带驱动。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.android.coresettingsext.overlay.prc": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "com.motorola.android.coresettingsext.overlay.prc",
+      "notes": {
+        "zh": "com.motorola.android.coresettingsext.overlay.prc：com.motorola.android.coresettingsext.overlay.prc\n \n类型：摩托罗拉国行（PRC）专属 RRO 资源叠加包，目标  com.motorola.coresettingsext ，无业务代码，只替换资源值 。\n​\n作用：给国行版本适配国内专属设置文案、选项、默认开关、本地化提示；比如国内法规提示、本地化特色设置项，不是原生设置框架、通信底层。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.motorola.android.coresettingsext.overlay.prc：com.motorola.android.coresettingsext.overlay.prc\n \n类型：摩托罗拉国行（PRC）专属 RRO 资源叠加包，目标  com.motorola.coresettingsext ，无业务代码，只替换资源值 。\n​\n作用：给国行版本适配国内专属设置文案、选项、默认开关、本地化提示；比如国内法规提示、本地化特色设置项，不是原生设置框架、通信底层。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.android.launcher.overlay.china": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "com.motorola.android.launcher.overlay.china",
+      "notes": {
+        "zh": "com.motorola.android.launcher.overlay.china：com.motorola.android.launcher.overlay.china\n \n类型：摩托罗拉国行版桌面 RRO 资源叠加包，无业务代码，只替换桌面启动器资源\n​\n作用：给国行桌面提供本地化适配：中文文案、国内默认布局、预装应用标记、合规提示、国行专属桌面默认参数；不是桌面主程序（launcher3）本身。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.motorola.android.launcher.overlay.china：com.motorola.android.launcher.overlay.china\n \n类型：摩托罗拉国行版桌面 RRO 资源叠加包，无业务代码，只替换桌面启动器资源\n​\n作用：给国行桌面提供本地化适配：中文文案、国内默认布局、预装应用标记、合规提示、国行专属桌面默认参数；不是桌面主程序（launcher3）本身。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.android.networkstack.overlay.retcn": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "com.motorola.android.networkstack.overlay.retcn",
+      "notes": {
+        "zh": "com.motorola.android.networkstack.overlay.retcn：com.motorola.android.networkstack.overlay.retcn\n \n类型：摩托罗拉国内网络栈 RRO 资源叠加包，无运行代码，仅配置资源\n​\n作用：给  NetworkStack  提供国内适配参数，包含国内网络检测、 captive portal  captive 认证、网络判定、国内运营商相关默认资源。不是网络栈底层主服务。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.motorola.android.networkstack.overlay.retcn：com.motorola.android.networkstack.overlay.retcn\n \n类型：摩托罗拉国内网络栈 RRO 资源叠加包，无运行代码，仅配置资源\n​\n作用：给  NetworkStack  提供国内适配参数，包含国内网络检测、 captive portal  captive 认证、网络判定、国内运营商相关默认资源。不是网络栈底层主服务。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.android.overlay.china": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "name": "com.motorola.android.overlay.china",
+      "notes": {
+        "zh": "com.motorola.android.overlay.china：com.motorola.android.overlay.china\n \n类型：摩托罗拉国行通用 RRO 总类叠加包，无业务代码，集中提供国行本地化资源\n​\n作用：覆盖多个系统模块的国行适配：中文文案、合规提示、区域默认参数、国内法规相关显示资源，不属于单一功能专用 overlay。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.motorola.android.overlay.china：com.motorola.android.overlay.china\n \n类型：摩托罗拉国行通用 RRO 总类叠加包，无业务代码，集中提供国行本地化资源\n​\n作用：覆盖多个系统模块的国行适配：中文文案、合规提示、区域默认参数、国内法规相关显示资源，不属于单一功能专用 overlay。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.android.overlay.galleryconfig": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "com.motorola.android.overlay.galleryconfig",
+      "notes": {
+        "zh": "com.motorola.android.overlay.galleryconfig：com.motorola.android.overlay.galleryconfig\n \n类型：摩托罗拉图库（Gallery）配置 RRO 资源叠加包，体积很小，只有资源、无业务代码。\n​\n作用：给原厂图库提供机型专属资源配置，例如布局、默认开关、提示文案、相册功能标记；不是图库本体，也不是相机、媒体存储底层。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.motorola.android.overlay.galleryconfig：com.motorola.android.overlay.galleryconfig\n \n类型：摩托罗拉图库（Gallery）配置 RRO 资源叠加包，体积很小，只有资源、无业务代码。\n​\n作用：给原厂图库提供机型专属资源配置，例如布局、默认开关、提示文案、相册功能标记；不是图库本体，也不是相机、媒体存储底层。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.android.providers.settings.overlay.china": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "name": "com.motorola.android.providers.settings.overlay.china",
+      "notes": {
+        "zh": "com.motorola.android.providers.settings.overlay.china：com.motorola.android.providers.settings.overlay.china\n \n类型：摩托罗拉国行 SettingsProvider 资源叠加包，无业务代码，只替换资源值，不是 SettingsProvider 存储主服务本身 。\n​\n作用：给设置提供国行本地化资源，例如默认开关文案、区域提示、合规相关显示资源；注意：它只改资源，不是直接修改 settings 数据库里的开关值。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.motorola.android.providers.settings.overlay.china：com.motorola.android.providers.settings.overlay.china\n \n类型：摩托罗拉国行 SettingsProvider 资源叠加包，无业务代码，只替换资源值，不是 SettingsProvider 存储主服务本身 。\n​\n作用：给设置提供国行本地化资源，例如默认开关文案、区域提示、合规相关显示资源；注意：它只改资源，不是直接修改 settings 数据库里的开关值。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.android.providers.settings.overlay.prc": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "name": "com.motorola.android.providers.settings.overlay.prc",
+      "notes": {
+        "zh": "com.motorola.android.providers.settings.overlay.prc：com.motorola.android.providers.settings.overlay.prc\n \n类型：摩托罗拉 PRC（中国大陆区域） SettingsProvider  的 RRO 资源叠加包，无业务代码，只覆盖资源，不是 SettingsProvider 存储主服务本身 。\n​\n作用：给国行设备提供区域专属资源：中文提示、合规文案、国行默认展示资源；只改界面资源，不直接修改设置数据库里的开关值。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.motorola.android.providers.settings.overlay.prc：com.motorola.android.providers.settings.overlay.prc\n \n类型：摩托罗拉 PRC（中国大陆区域） SettingsProvider  的 RRO 资源叠加包，无业务代码，只覆盖资源，不是 SettingsProvider 存储主服务本身 。\n​\n作用：给国行设备提供区域专属资源：中文提示、合规文案、国行默认展示资源；只改界面资源，不直接修改设置数据库里的开关值。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.android.settings.intelligence.overlay.prc": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "com.motorola.android.settings.intelligence.overlay.prc",
+      "notes": {
+        "zh": "com.motorola.android.settings.intelligence.overlay.prc：com.motorola.android.settings.intelligence.overlay.prc\n \n类型：摩托罗拉国行 PRC 区域，设置智能推荐（Settings Intelligence）的 RRO 资源叠加包，无业务代码，只提供资源。\n​\n作用：给设置智能推荐、设置提示、情景化建议提供国行本地化文案、区域适配资源；不是设置主程序，也不是设置推荐逻辑本体。\n\n卸载后果：设置里的智能推荐提示、情景建议文字错乱或国行专属推荐项消失；基础设置功能、开关本身不受影响。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.motorola.android.settings.intelligence.overlay.prc：com.motorola.android.settings.intelligence.overlay.prc\n \n类型：摩托罗拉国行 PRC 区域，设置智能推荐（Settings Intelligence）的 RRO 资源叠加包，无业务代码，只提供资源。\n​\n作用：给设置智能推荐、设置提示、情景化建议提供国行本地化文案、区域适配资源；不是设置主程序，也不是设置推荐逻辑本体。\n\n卸载后果：设置里的智能推荐提示、情景建议文字错乱或国行专属推荐项消失；基础设置功能、开关本身不受影响。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.android.settings.overlay.prc": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "name": "com.motorola.android.settings.overlay.prc",
+      "notes": {
+        "zh": "com.motorola.android.settings.overlay.prc：com.motorola.android.settings.overlay.prc\n \n类型：摩托罗拉国行 PRC 区域设置页面 RRO 资源叠加包，无业务代码，仅覆盖界面资源。\n​\n作用：给系统设置提供国行本地化文案、合规提示、国内专属选项展示资源，不是设置存储核心。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.motorola.android.settings.overlay.prc：com.motorola.android.settings.overlay.prc\n \n类型：摩托罗拉国行 PRC 区域设置页面 RRO 资源叠加包，无业务代码，仅覆盖界面资源。\n​\n作用：给系统设置提供国行本地化文案、合规提示、国内专属选项展示资源，不是设置存储核心。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.cn.prcactivation.auto_generated_rro_product__": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "name": "com.motorola.cn.prcactivation.auto_generated_rro_product__",
+      "notes": {
+        "zh": "com.motorola.cn.prcactivation.auto_generated_rro_product__：com.motorola.cn.prcactivation.auto_generated_rro_product__\n \n类型：自动生成的 product 分区 RRO 资源叠加包，目标是  com.motorola.cn.prcactivation （摩托罗拉国行激活组件），只有资源，没有业务代码。\n​\n作用：给国行激活向导提供产品专属资源：激活页面文案、国行提示、区域默认配置、界面样式；不是激活主逻辑本身，也不是 FRP 锁底层。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.motorola.cn.prcactivation.auto_generated_rro_product__：com.motorola.cn.prcactivation.auto_generated_rro_product__\n \n类型：自动生成的 product 分区 RRO 资源叠加包，目标是  com.motorola.cn.prcactivation （摩托罗拉国行激活组件），只有资源，没有业务代码。\n​\n作用：给国行激活向导提供产品专属资源：激活页面文案、国行提示、区域默认配置、界面样式；不是激活主逻辑本身，也不是 FRP 锁底层。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.coresettingsext.auto_generated_rro_product__": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "com.motorola.coresettingsext.auto_generated_rro_product__",
+      "notes": {
+        "zh": "com.motorola.coresettingsext.auto_generated_rro_product__：com.motorola.coresettingsext.auto_generated_rro_product__\n \n类型：product 分区自动生成的 RRO 资源叠加包，无业务代码，面向  com.motorola.coresettingsext （摩托罗拉核心设置扩展）。\n​\n作用：给机型加载摩托定制设置扩展对应的资源、默认参数、界面文案，承载该机型专属的设置扩展配置。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.motorola.coresettingsext.auto_generated_rro_product__：com.motorola.coresettingsext.auto_generated_rro_product__\n \n类型：product 分区自动生成的 RRO 资源叠加包，无业务代码，面向  com.motorola.coresettingsext （摩托罗拉核心设置扩展）。\n​\n作用：给机型加载摩托定制设置扩展对应的资源、默认参数、界面文案，承载该机型专属的设置扩展配置。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.coresettingsext.auto_generated_rro_vendor__": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "name": "com.motorola.coresettingsext.auto_generated_rro_vendor__",
+      "notes": {
+        "zh": "com.motorola.coresettingsext.auto_generated_rro_vendor__：com.motorola.coresettingsext.auto_generated_rro_vendor__\n \n类型：vendor 分区自动生成的 RRO 资源叠加包，无业务代码，目标  com.motorola.coresettingsext （摩托罗拉核心设置扩展）\n​\n作用：提供机型硬件相关的定制设置扩展资源、默认参数，部分和硬件能力开关联动。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.motorola.coresettingsext.auto_generated_rro_vendor__：com.motorola.coresettingsext.auto_generated_rro_vendor__\n \n类型：vendor 分区自动生成的 RRO 资源叠加包，无业务代码，目标  com.motorola.coresettingsext （摩托罗拉核心设置扩展）\n​\n作用：提供机型硬件相关的定制设置扩展资源、默认参数，部分和硬件能力开关联动。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.deviceguard.overlay": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "name": "com.motorola.deviceguard.overlay",
+      "notes": {
+        "zh": "com.motorola.deviceguard.overlay：com.motorola.deviceguard.overlay\n \n类型：摩托罗拉 DeviceGuard（设备安全防护）的 RRO 资源叠加包，无业务代码，只提供界面、配置资源，不是 DeviceGuard 主服务本身。\n​\n作用：给设备防护组件提供机型对应的提示文案、弹窗资源、默认策略展示配置，涉及设备状态校验、安全提示、防盗相关提示界面。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.motorola.deviceguard.overlay：com.motorola.deviceguard.overlay\n \n类型：摩托罗拉 DeviceGuard（设备安全防护）的 RRO 资源叠加包，无业务代码，只提供界面、配置资源，不是 DeviceGuard 主服务本身。\n​\n作用：给设备防护组件提供机型对应的提示文案、弹窗资源、默认策略展示配置，涉及设备状态校验、安全提示、防盗相关提示界面。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.gesture.overlay.prc": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "com.motorola.gesture.overlay.prc",
+      "notes": {
+        "zh": "com.motorola.gesture.overlay.prc：com.motorola.gesture.overlay.prc\n \n类型：摩托罗拉国行 PRC 手势（Moto Actions）RRO 资源叠加包，无业务代码，只提供资源，不是手势主服务  com.motorola.gesture 。\n​\n作用：给国行手势功能提供本地化文案、提示、默认配置、开关展示资源，例如抬手亮屏、切相机、挥手通知等 Moto 手势对应的界面文字与说明。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.motorola.gesture.overlay.prc：com.motorola.gesture.overlay.prc\n \n类型：摩托罗拉国行 PRC 手势（Moto Actions）RRO 资源叠加包，无业务代码，只提供资源，不是手势主服务  com.motorola.gesture 。\n​\n作用：给国行手势功能提供本地化文案、提示、默认配置、开关展示资源，例如抬手亮屏、切相机、挥手通知等 Moto 手势对应的界面文字与说明。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.launcher3.auto_generated_rro_product__": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "name": "com.motorola.launcher3.auto_generated_rro_product__",
+      "notes": {
+        "zh": "com.motorola.launcher3.auto_generated_rro_product__：com.motorola.launcher3.auto_generated_rro_product__\n \n类型：product 分区自动生成的 RRO 资源叠加包，无业务代码，面向摩托罗拉 Launcher3 桌面。\n​\n作用：提供该机型桌面专属资源，包括图标尺寸、布局、默认页面、机型专属配置值。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.motorola.launcher3.auto_generated_rro_product__：com.motorola.launcher3.auto_generated_rro_product__\n \n类型：product 分区自动生成的 RRO 资源叠加包，无业务代码，面向摩托罗拉 Launcher3 桌面。\n​\n作用：提供该机型桌面专属资源，包括图标尺寸、布局、默认页面、机型专属配置值。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.launcherconfig.overlay.retcn": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "com.motorola.launcherconfig.overlay.retcn",
+      "notes": {
+        "zh": "com.motorola.launcherconfig.overlay.retcn：com.motorola.launcherconfig.overlay.retcn\n \n类型：摩托罗拉中国大陆区域（retcn）桌面配置 RRO 叠加包，体积很小，只有资源、无业务代码，目标  com.motorola.launcherconfig \n​\n作用：给国行桌面加载区域默认配置、桌面策略、本地化资源（默认布局、应用标记、国行专属桌面参数）；不是桌面主程序 Launcher3。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.motorola.launcherconfig.overlay.retcn：com.motorola.launcherconfig.overlay.retcn\n \n类型：摩托罗拉中国大陆区域（retcn）桌面配置 RRO 叠加包，体积很小，只有资源、无业务代码，目标  com.motorola.launcherconfig \n​\n作用：给国行桌面加载区域默认配置、桌面策略、本地化资源（默认布局、应用标记、国行专属桌面参数）；不是桌面主程序 Launcher3。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.android.theme.font.customizesource": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "Customize",
+      "notes": {
+        "zh": "Customize：com.android.theme.font.customizesource\n \n类型：字体自定义来源 RRO / 资源配置组件，无业务运行逻辑，负责字体主题资源加载配置。\n​\n作用：提供自定义字体的资源来源声明，用于主题、字体替换功能读取第三方/自定义字体资源；不是系统默认字体渲染底层。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "Customize：com.android.theme.font.customizesource\n \n类型：字体自定义来源 RRO / 资源配置组件，无业务运行逻辑，负责字体主题资源加载配置。\n​\n作用：提供自定义字体的资源来源声明，用于主题、字体替换功能读取第三方/自定义字体资源；不是系统默认字体渲染底层。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.maxesetting": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "MAXE 系统引擎",
+      "notes": {
+        "zh": "MAXE 系统引擎：com.motorola.maxesetting\n \n类型：摩托罗拉 Max 专属设置扩展组件（多为 moto 大尺寸/旗舰机型的附加设置服务，不是 Android 原生设置）\n​\n作用：承载该机型专属的高级设置项，比如大屏优化、特殊显示、配套硬件功能开关、摩托特色增强设置逻辑；不是  com.android.settings  主设置程序。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "MAXE 系统引擎：com.motorola.maxesetting\n \n类型：摩托罗拉 Max 专属设置扩展组件（多为 moto 大尺寸/旗舰机型的附加设置服务，不是 Android 原生设置）\n​\n作用：承载该机型专属的高级设置项，比如大屏优化、特殊显示、配套硬件功能开关、摩托特色增强设置逻辑；不是  com.android.settings  主设置程序。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.cn.prcactivation": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "name": "激活",
+      "notes": {
+        "zh": "激活：com.motorola.cn.prcactivation\n \n类型：摩托罗拉国行激活向导主 App（Activation），带业务逻辑，不是单纯资源 overlay\n​\n作用：新机/恢复出厂后，负责国行初始化引导、区域校验、设备激活流程、国行账号与合规提示；不等于 Android 原生 FRP 账户锁，但属于首次开机必经流程。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "激活：com.motorola.cn.prcactivation\n \n类型：摩托罗拉国行激活向导主 App（Activation），带业务逻辑，不是单纯资源 overlay\n​\n作用：新机/恢复出厂后，负责国行初始化引导、区域校验、设备激活流程、国行账号与合规提示；不等于 Android 原生 FRP 账户锁，但属于首次开机必经流程。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.sonymobile.launcher": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "Xperia主屏幕",
+      "notes": {
+        "zh": "Xperia主屏幕：不可以删除,会丢失手势,无法上滑返回桌面（XQ-BC72 · Android · Android 13；社区上报 by #28767）",
+        "en": "Xperia主屏幕：不可以删除,会丢失手势,无法上滑返回桌面（XQ-BC72 · Android · Android 13；社区上报 by #28767）"
+      }
+    },
+    "com.motorola.launcher.iconpack.moto": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "Moto",
+      "notes": {
+        "zh": "Moto：com.motorola.launcher.iconpack.moto\n \n类型：摩托原厂桌面图标资源包（图标包 APK），不是 launcher3 桌面主程序，无系统核心业务逻辑。\n​\n作用：给 Moto 自带启动器提供一套默认 Moto 风格图标素材；原厂桌面开启图标美化/统一图标形状时读取这里资源。\n\n卸载后果：用原厂桌面时，Moto 定制图标失效，变回原生默认图标；桌面基础功能、打开 App、手势、通话、WiFi 全都不受影响；如果已经在用第三方桌面，基本感知不到变化。\n​（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "Moto：com.motorola.launcher.iconpack.moto\n \n类型：摩托原厂桌面图标资源包（图标包 APK），不是 launcher3 桌面主程序，无系统核心业务逻辑。\n​\n作用：给 Moto 自带启动器提供一套默认 Moto 风格图标素材；原厂桌面开启图标美化/统一图标形状时读取这里资源。\n\n卸载后果：用原厂桌面时，Moto 定制图标失效，变回原生默认图标；桌面基础功能、打开 App、手势、通话、WiFi 全都不受影响；如果已经在用第三方桌面，基本感知不到变化。\n​（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.deviceshield.engine": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "name": "智能引擎",
+      "notes": {
+        "zh": "智能引擎：com.motorola.deviceshield.engine\n \n类型：摩托罗拉 DeviceShield 设备防护引擎主服务（带业务逻辑，不是单纯 overlay 资源包）\n​\n作用：摩托设备安全防护组件，负责设备风险检测、恶意应用扫描、安全校验、设备状态监控、部分防盗/设备保护相关策略执行。\n\n卸载后果：设备安全扫描、应用风险检测功能失效。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "智能引擎：com.motorola.deviceshield.engine\n \n类型：摩托罗拉 DeviceShield 设备防护引擎主服务（带业务逻辑，不是单纯 overlay 资源包）\n​\n作用：摩托设备安全防护组件，负责设备风险检测、恶意应用扫描、安全校验、设备状态监控、部分防盗/设备保护相关策略执行。\n\n卸载后果：设备安全扫描、应用风险检测功能失效。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.cn.deskclock": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "时钟",
+      "notes": {
+        "zh": "时钟：com.motorola.cn.deskclock\n \n类型：摩托罗拉国行版时钟（桌面时钟/闹钟）定制包，属于 OEM 定制时钟应用，不是原生  com.android.deskclock \n​\n作用：提供国行适配的闹钟、世界时钟、计时器、秒表，国行时区、节假日、闹钟本地化提示等。\n\n卸载后果：摩托定制时钟无法使用；闹钟、计时器失效；原生时钟（如有）有可能顶上，也可能直接没有闹钟入口；通话、WiFi、其他系统功能不受影响。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "时钟：com.motorola.cn.deskclock\n \n类型：摩托罗拉国行版时钟（桌面时钟/闹钟）定制包，属于 OEM 定制时钟应用，不是原生  com.android.deskclock \n​\n作用：提供国行适配的闹钟、世界时钟、计时器、秒表，国行时区、节假日、闹钟本地化提示等。\n\n卸载后果：摩托定制时钟无法使用；闹钟、计时器失效；原生时钟（如有）有可能顶上，也可能直接没有闹钟入口；通话、WiFi、其他系统功能不受影响。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.android.systemui.overlay.cmcc": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "vendor_frameworkres_overlay",
+      "notes": {
+        "zh": "vendor_frameworkres_overlay：com.motorola.android.systemui.overlay.cmcc\n \n类型：摩托罗拉 SystemUI 的中国移动（CMCC）运营商 RRO 资源叠加包，无业务代码，只替换状态栏、系统 UI 相关资源。\n​\n作用：给移动定制/渠道版本提供状态栏运营商标识、移动专属图标、文字、布局资源；目标是  com.android.systemui ，不是 SystemUI 主程序本身，也不是通话基带。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "vendor_frameworkres_overlay：com.motorola.android.systemui.overlay.cmcc\n \n类型：摩托罗拉 SystemUI 的中国移动（CMCC）运营商 RRO 资源叠加包，无业务代码，只替换状态栏、系统 UI 相关资源。\n​\n作用：给移动定制/渠道版本提供状态栏运营商标识、移动专属图标、文字、布局资源；目标是  com.android.systemui ，不是 SystemUI 主程序本身，也不是通话基带。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.android.systemui.overlay.ctcn": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "vendor_frameworkres_overlay",
+      "notes": {
+        "zh": "vendor_frameworkres_overlay：com.motorola.android.systemui.overlay.ctcn\n \n类型：摩托罗拉 SystemUI 的中国电信（CTCN）运营商 RRO 资源叠加包，无业务代码，只覆盖状态栏 UI 资源。\n​\n作用：给电信渠道/定制版本提供电信专属状态栏标识、图标、文字、渠道样式；目标是  com.android.systemui ，不是 SystemUI 主程序，也不是通信基带。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "vendor_frameworkres_overlay：com.motorola.android.systemui.overlay.ctcn\n \n类型：摩托罗拉 SystemUI 的中国电信（CTCN）运营商 RRO 资源叠加包，无业务代码，只覆盖状态栏 UI 资源。\n​\n作用：给电信渠道/定制版本提供电信专属状态栏标识、图标、文字、渠道样式；目标是  com.android.systemui ，不是 SystemUI 主程序，也不是通信基带。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.android.systemui.overlay.cucn": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "vendor_frameworkres_overlay",
+      "notes": {
+        "zh": "vendor_frameworkres_overlay：com.motorola.android.systemui.overlay.cucn\n \n类型：摩托罗拉 SystemUI 的中国联通（CUCN）运营商 RRO 资源叠加包，无业务代码，仅覆盖状态栏 UI 资源。\n​\n作用：联通渠道定制资源，提供联通专属状态栏标识、图标、渠道文字样式；目标  com.android.systemui ，不是 SystemUI 主程序、不是基带通话底层。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "vendor_frameworkres_overlay：com.motorola.android.systemui.overlay.cucn\n \n类型：摩托罗拉 SystemUI 的中国联通（CUCN）运营商 RRO 资源叠加包，无业务代码，仅覆盖状态栏 UI 资源。\n​\n作用：联通渠道定制资源，提供联通专属状态栏标识、图标、渠道文字样式；目标  com.android.systemui ，不是 SystemUI 主程序、不是基带通话底层。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.android.systemui.overlay.retcn": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "vendor_frameworkres_overlay",
+      "notes": {
+        "zh": "vendor_frameworkres_overlay：com.motorola.android.systemui.overlay.retcn\n \n类型：摩托罗拉中国大陆区域（retcn）SystemUI RRO 资源叠加包，无业务代码，只替换系统界面资源，目标  com.android.systemui \n​\n作用：提供国行区域对应的状态栏、通知、快捷面板等本地化资源、合规提示、国内默认 UI 配置；不是 SystemUI 主程序，不是通信底层。\n\n卸载后果：国行专属状态栏提示、区域适配 UI 资源异常。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "vendor_frameworkres_overlay：com.motorola.android.systemui.overlay.retcn\n \n类型：摩托罗拉中国大陆区域（retcn）SystemUI RRO 资源叠加包，无业务代码，只替换系统界面资源，目标  com.android.systemui \n​\n作用：提供国行区域对应的状态栏、通知、快捷面板等本地化资源、合规提示、国内默认 UI 配置；不是 SystemUI 主程序，不是通信底层。\n\n卸载后果：国行专属状态栏提示、区域适配 UI 资源异常。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.wallpaper.cn": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "壁纸",
+      "notes": {
+        "zh": "壁纸：com.motorola.wallpaper.cn\n \n类型：摩托国行版壁纸选择器（Wallpaper App），独立 APK，带壁纸预览、挑选功能，不是  com.android.wallpaper  原生壁纸服务。\n​\n作用：国行 Moto 自带壁纸应用，提供摩托原厂静态壁纸、部分动态壁纸、国行壁纸资源库、壁纸设置入口。已经设置好的现有壁纸一般不会立刻消失。\n\n卸载后果：这个 Moto 壁纸挑选界面无法打开，不能再从里面更换摩托自带壁纸；系统原有壁纸、第三方壁纸、桌面、通话、WiFi 不受影响；部分机型还有安卓原生壁纸入口兜底。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "壁纸：com.motorola.wallpaper.cn\n \n类型：摩托国行版壁纸选择器（Wallpaper App），独立 APK，带壁纸预览、挑选功能，不是  com.android.wallpaper  原生壁纸服务。\n​\n作用：国行 Moto 自带壁纸应用，提供摩托原厂静态壁纸、部分动态壁纸、国行壁纸资源库、壁纸设置入口。已经设置好的现有壁纸一般不会立刻消失。\n\n卸载后果：这个 Moto 壁纸挑选界面无法打开，不能再从里面更换摩托自带壁纸；系统原有壁纸、第三方壁纸、桌面、通话、WiFi 不受影响；部分机型还有安卓原生壁纸入口兜底。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.android.emergency.auto_generated_rro_vendor__": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "com.android.emergency.auto_generated_rro_vendor__",
+      "notes": {
+        "zh": "com.android.emergency.auto_generated_rro_vendor__：com.android.emergency.auto_generated_rro_vendor__\n \n类型：vendor 分区自动生成的紧急信息 RRO 资源叠加包，无业务代码，仅资源，目标是安卓紧急信息组件。\n​\n作用：提供厂商/硬件侧配套的紧急信息界面资源、文案、默认展示配置，比如紧急联系人、急救信息页面样式。\n\n卸载后果：紧急信息页面文字、展示异常。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.android.emergency.auto_generated_rro_vendor__：com.android.emergency.auto_generated_rro_vendor__\n \n类型：vendor 分区自动生成的紧急信息 RRO 资源叠加包，无业务代码，仅资源，目标是安卓紧急信息组件。\n​\n作用：提供厂商/硬件侧配套的紧急信息界面资源、文案、默认展示配置，比如紧急联系人、急救信息页面样式。\n\n卸载后果：紧急信息页面文字、展示异常。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.android.providers.settings.resources.overlay.NfcPrcWalletOverlayProduct": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "com.android.providers.settings.resources.overlay.NfcPrcWalletOverlayProduct",
+      "notes": {
+        "zh": "com.android.providers.settings.resources.overlay.NfcPrcWalletOverlayProduct：com.android.providers.settings.resources.overlay.NfcPrcWalletOverlayProduct\n \n类型：product 分区 RRO 资源叠加包，无业务代码；面向设置资源，标识含义：Prc 国行、Nfc + Wallet 钱包适配\n​\n作用：给设置提供国行 NFC 钱包相关默认资源、开关文案、配置标记（非接触支付、默认钱包相关设置项的展示资源）；不是 NFC 底层驱动、不是钱包主服务、不是 SettingsProvider 数据库本身。\n\n卸载后果：国行 NFC 钱包相关设置条目文字/展示异常。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.android.providers.settings.resources.overlay.NfcPrcWalletOverlayProduct：com.android.providers.settings.resources.overlay.NfcPrcWalletOverlayProduct\n \n类型：product 分区 RRO 资源叠加包，无业务代码；面向设置资源，标识含义：Prc 国行、Nfc + Wallet 钱包适配\n​\n作用：给设置提供国行 NFC 钱包相关默认资源、开关文案、配置标记（非接触支付、默认钱包相关设置项的展示资源）；不是 NFC 底层驱动、不是钱包主服务、不是 SettingsProvider 数据库本身。\n\n卸载后果：国行 NFC 钱包相关设置条目文字/展示异常。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.launcher.themepack.motocsapling": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "青苗",
+      "notes": {
+        "zh": "青苗：com.motorola.launcher.themepack.motocsapling\n \n类型：Moto 桌面配套主题资源包（themepack），属于桌面外观资源 APK，不含系统核心业务逻辑； motocsapling  是主题标识。\n​\n作用：给摩托原厂 Launcher3 提供这套“csapling”主题对应的配色、图标、样式资源；只在应用该主题时加载。\n\n卸载后果：这个主题无法应用/预览（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "青苗：com.motorola.launcher.themepack.motocsapling\n \n类型：Moto 桌面配套主题资源包（themepack），属于桌面外观资源 APK，不含系统核心业务逻辑； motocsapling  是主题标识。\n​\n作用：给摩托原厂 Launcher3 提供这套“csapling”主题对应的配色、图标、样式资源；只在应用该主题时加载。\n\n卸载后果：这个主题无法应用/预览（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.launcher.themepack.campingtime": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "露营时光",
+      "notes": {
+        "zh": "露营时光：com.motorola.launcher.themepack.campingtime\n \n类型：摩托原厂桌面主题包（Camping time，露营主题）APK，纯外观资源包，无系统核心业务逻辑。\n​\n作用：给 Moto 自带 Launcher3 提供这套「Camping time」主题配套壁纸、配色、图标资源；仅在选中该主题时加载。\n\n卸载后果：无法预览/应用这个露营主题。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "露营时光：com.motorola.launcher.themepack.campingtime\n \n类型：摩托原厂桌面主题包（Camping time，露营主题）APK，纯外观资源包，无系统核心业务逻辑。\n​\n作用：给 Moto 自带 Launcher3 提供这套「Camping time」主题配套壁纸、配色、图标资源；仅在选中该主题时加载。\n\n卸载后果：无法预览/应用这个露营主题。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.wallpaperphotoshuffle": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "锁屏轮播",
+      "notes": {
+        "zh": "锁屏轮播：com.motorola.wallpaperphotoshuffle\n \n类型：摩托罗拉照片随机换壁纸（Photo Shuffle）组件，属于壁纸附加功能服务，不是系统壁纸底层、不是桌面主程序。\n​\n作用：相册照片自动轮换壁纸功能，按周期随机从选定相册抽取图片，自动更换主屏幕/锁屏壁纸。\n\n卸载后果：照片自动随机换壁纸功能失效。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "锁屏轮播：com.motorola.wallpaperphotoshuffle\n \n类型：摩托罗拉照片随机换壁纸（Photo Shuffle）组件，属于壁纸附加功能服务，不是系统壁纸底层、不是桌面主程序。\n​\n作用：相册照片自动轮换壁纸功能，按周期随机从选定相册抽取图片，自动更换主屏幕/锁屏壁纸。\n\n卸载后果：照片自动随机换壁纸功能失效。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.airgesture.incall": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "隔空接听来电",
+      "notes": {
+        "zh": "隔空接听来电：com.motorola.airgesture.incall（Air call‑acceptance 隔空接听来电）\n \n类型：摩托罗拉隔空手势接听来电独立组件（带业务逻辑，不是 overlay）\n​\n作用：来电时，通过隔空手势（挥手/手掌靠近）接听、拒接电话，部分机型支持手势免提自动开启；不是电话基带、通话主服务。\n\n卸载后果：隔空手势接电话功能消失；正常点按滑动接听、铃声、通话本身完全不受影响。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "隔空接听来电：com.motorola.airgesture.incall（Air call‑acceptance 隔空接听来电）\n \n类型：摩托罗拉隔空手势接听来电独立组件（带业务逻辑，不是 overlay）\n​\n作用：来电时，通过隔空手势（挥手/手掌靠近）接听、拒接电话，部分机型支持手势免提自动开启；不是电话基带、通话主服务。\n\n卸载后果：隔空手势接电话功能消失；正常点按滑动接听、铃声、通话本身完全不受影响。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.lenovo.lsf.device": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "设备服务",
+      "notes": {
+        "zh": "设备服务：com.lenovo.lsf.device\n \n类型：联想 LSF（Lenovo Service Framework）设备服务（后台 OEM 支撑组件，Moto 部分固件搭载）\n​\n作用：联想服务框架的设备侧服务，承载联想账号支撑、厂商推送、设备状态上报、部分 OEM 组件间接口、部分远程/应用校验支撑；不是安卓底层通信核心，但属于 OEM 支撑集群一员。\n\n卸载后果：联想账号登录、联想官方推送、部分依赖 LSF 的 Moto/联想配套功能失效。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "设备服务：com.lenovo.lsf.device\n \n类型：联想 LSF（Lenovo Service Framework）设备服务（后台 OEM 支撑组件，Moto 部分固件搭载）\n​\n作用：联想服务框架的设备侧服务，承载联想账号支撑、厂商推送、设备状态上报、部分 OEM 组件间接口、部分远程/应用校验支撑；不是安卓底层通信核心，但属于 OEM 支撑集群一员。\n\n卸载后果：联想账号登录、联想官方推送、部分依赖 LSF 的 Moto/联想配套功能失效。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.launcher.themepack.motoepeach": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "蜜桃",
+      "notes": {
+        "zh": "蜜桃：com.motorola.launcher.themepack.motoepeach\n \n类型：摩托原厂桌面主题包（themepack APK），纯外观资源包，不带系统核心业务逻辑； epeach  对应蜜桃/桃子主题标识。\n​\n作用：给 Moto 自带 Launcher3 提供这套蜜桃主题的壁纸、配色、图标资源，仅在选中该主题时加载。\n\n卸载后果：无法预览、应用这个蜜桃主题；桌面基础、App 打开、通话、WiFi 不受影响。。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "蜜桃：com.motorola.launcher.themepack.motoepeach\n \n类型：摩托原厂桌面主题包（themepack APK），纯外观资源包，不带系统核心业务逻辑； epeach  对应蜜桃/桃子主题标识。\n​\n作用：给 Moto 自带 Launcher3 提供这套蜜桃主题的壁纸、配色、图标资源，仅在选中该主题时加载。\n\n卸载后果：无法预览、应用这个蜜桃主题；桌面基础、App 打开、通话、WiFi 不受影响。。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.launcher.themepack.motoawhale": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "蓝鲸",
+      "notes": {
+        "zh": "蓝鲸：com.motorola.launcher.themepack.motoawhale\n \n类型：摩托原厂桌面主题包（Whale 鲸鱼主题）APK，纯外观资源包，无系统核心业务逻辑。\n​\n作用：给 Moto 自带 Launcher3 提供这套鲸鱼主题对应的壁纸、配色、图标资源，仅在选中该主题时加载。\n\n卸载后果：无法预览、应用这个鲸鱼主题；桌面基础、App 打开、通话、WiFi 不受影响。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "蓝鲸：com.motorola.launcher.themepack.motoawhale\n \n类型：摩托原厂桌面主题包（Whale 鲸鱼主题）APK，纯外观资源包，无系统核心业务逻辑。\n​\n作用：给 Moto 自带 Launcher3 提供这套鲸鱼主题对应的壁纸、配色、图标资源，仅在选中该主题时加载。\n\n卸载后果：无法预览、应用这个鲸鱼主题；桌面基础、App 打开、通话、WiFi 不受影响。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.adaptivebrightness": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "自动调节亮度",
+      "notes": {
+        "zh": "自动调节亮度：com.motorola.adaptivebrightness\n \n类型：摩托罗拉自适应亮度定制服务（OEM 增强自动亮度组件，不是安卓原生亮度服务）\n​\n作用：在原生自动亮度基础上，加入摩托的亮度曲线、环境光校准、平滑调光策略，优化自动亮度表现。\n\n卸载后果：摩托定制的自适应调光逻辑失效；部分机型会回退到安卓原生自动亮度。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "自动调节亮度：com.motorola.adaptivebrightness\n \n类型：摩托罗拉自适应亮度定制服务（OEM 增强自动亮度组件，不是安卓原生亮度服务）\n​\n作用：在原生自动亮度基础上，加入摩托的亮度曲线、环境光校准、平滑调光策略，优化自动亮度表现。\n\n卸载后果：摩托定制的自适应调光逻辑失效；部分机型会回退到安卓原生自动亮度。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.lenovo.lsf": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "name": "联想账号",
+      "notes": {
+        "zh": "联想账号：com.lenovo.lsf\n \n类型：Lenovo Service Framework 联想服务框架主包（LSF 核心基础组件，区别于之前  com.lenovo.lsf.device  设备子服务、 com.lenovo.lsf.user  联想账号包）\n​\n作用：提供联想 OEM 公共基础能力：Lenovo ID 账号认证、厂商统一推送、设备校验、配套联想/Moto 官方服务之间的接口支撑、部分远程通知与应急更新通道；很多联想自家预装组件依赖它。\n\n卸载后果：联想账号登录、联想推送、依赖 LSF 的配套官方功能直接异常；部分机型会连带部分 Moto 原厂服务报错。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "联想账号：com.lenovo.lsf\n \n类型：Lenovo Service Framework 联想服务框架主包（LSF 核心基础组件，区别于之前  com.lenovo.lsf.device  设备子服务、 com.lenovo.lsf.user  联想账号包）\n​\n作用：提供联想 OEM 公共基础能力：Lenovo ID 账号认证、厂商统一推送、设备校验、配套联想/Moto 官方服务之间的接口支撑、部分远程通知与应急更新通道；很多联想自家预装组件依赖它。\n\n卸载后果：联想账号登录、联想推送、依赖 LSF 的配套官方功能直接异常；部分机型会连带部分 Moto 原厂服务报错。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.launcher.themepack.motobwisteria": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "紫藤",
+      "notes": {
+        "zh": "紫藤：com.motorola.launcher.themepack.motobwisteria\n \n类型：摩托原厂桌面主题包（Wisteria，紫藤主题）APK，纯外观资源包，无系统核心业务逻辑。\n​\n作用：给 Moto 自带 Launcher3 提供这套紫藤主题的壁纸、配色、图标资源，只在选中该主题时加载。\n\n卸载后果：无法预览、应用这个紫藤主题；桌面基础、App 打开、通话、WiFi 不受影响。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "紫藤：com.motorola.launcher.themepack.motobwisteria\n \n类型：摩托原厂桌面主题包（Wisteria，紫藤主题）APK，纯外观资源包，无系统核心业务逻辑。\n​\n作用：给 Moto 自带 Launcher3 提供这套紫藤主题的壁纸、配色、图标资源，只在选中该主题时加载。\n\n卸载后果：无法预览、应用这个紫藤主题；桌面基础、App 打开、通话、WiFi 不受影响。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.imagertuning_v": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "相机调谐器",
+      "notes": {
+        "zh": "相机调谐器：com.motorola.imagertuning_v（Moto Camera Tuner V）\n \n类型：摩托相机调优组件（Camera Tuner V），无独立界面的后台调参服务，不是相机底层驱动、不是相机 App 本体。\n​\n作用：加载官方图像调校参数，优化色彩、对比度、噪点、锐度、视频画质；所有调用相机的应用都可能受益；也负责接收线上相机调优更新，不用整包升级系统就能更新相机参数。\n\n卸载后果：相机还能打开，但会丢失这套摩托官方图像调校，色彩、降噪、锐化效果变差；部分场景预览/录像观感异常。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "相机调谐器：com.motorola.imagertuning_v（Moto Camera Tuner V）\n \n类型：摩托相机调优组件（Camera Tuner V），无独立界面的后台调参服务，不是相机底层驱动、不是相机 App 本体。\n​\n作用：加载官方图像调校参数，优化色彩、对比度、噪点、锐度、视频画质；所有调用相机的应用都可能受益；也负责接收线上相机调优更新，不用整包升级系统就能更新相机参数。\n\n卸载后果：相机还能打开，但会丢失这套摩托官方图像调校，色彩、降噪、锐化效果变差；部分场景预览/录像观感异常。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.launcher.themepack.motofamber": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "琥珀",
+      "notes": {
+        "zh": "琥珀：com.motorola.launcher.themepack.motofamber\n \n类型：摩托原厂桌面主题包（themepack APK），纯外观资源包，没有系统核心业务逻辑； motofamber  是该主题标识。\n​\n作用：给 Moto 自带 Launcher3 提供这套主题配套壁纸、配色、图标资源，仅选中该主题时才加载。\n\n卸载后果：无法预览和应用这个琥珀主题；桌面基础、App 打开、通话、WiFi 全部不受影响。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "琥珀：com.motorola.launcher.themepack.motofamber\n \n类型：摩托原厂桌面主题包（themepack APK），纯外观资源包，没有系统核心业务逻辑； motofamber  是该主题标识。\n​\n作用：给 Moto 自带 Launcher3 提供这套主题配套壁纸、配色、图标资源，仅选中该主题时才加载。\n\n卸载后果：无法预览和应用这个琥珀主题；桌面基础、App 打开、通话、WiFi 全部不受影响。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.launcher.themepack.motodbamboo": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "玉竹",
+      "notes": {
+        "zh": "玉竹：com.motorola.launcher.themepack.motodbamboo\n \n类型：摩托原厂桌面主题包（竹子主题）APK，纯外观资源包，无系统核心业务逻辑\n​\n作用：给 Moto 自带 Launcher3 提供这套竹子主题的壁纸、配色、图标资源，仅选中该主题时加载\n\n卸载后果：不能预览、应用这个玉竹主题；桌面基础、App 启动、通话、WiFi 不受影响。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "玉竹：com.motorola.launcher.themepack.motodbamboo\n \n类型：摩托原厂桌面主题包（竹子主题）APK，纯外观资源包，无系统核心业务逻辑\n​\n作用：给 Moto 自带 Launcher3 提供这套竹子主题的壁纸、配色、图标资源，仅选中该主题时加载\n\n卸载后果：不能预览、应用这个玉竹主题；桌面基础、App 启动、通话、WiFi 不受影响。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.myscreen": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "我的屏幕",
+      "notes": {
+        "zh": "我的屏幕：com.motorola.myscreen\n \n类型：Moto「My Screen」原厂应用（部分折叠屏/新款 Moto 搭载），属于屏幕个性化、卡片、息屏/显示配套功能 App，不是底层显示驱动。\n​\n作用：承载我的屏幕、智能卡片、息屏小部件、锁屏/外屏自定义内容、显示相关个性化配置（不同固件有差异）\n\n卸载后果：My Screen 对应的卡片、息屏自定义、该 App 内的屏幕个性化功能失效；基础显示、自动亮度、通话、WiFi 不受影响。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "我的屏幕：com.motorola.myscreen\n \n类型：Moto「My Screen」原厂应用（部分折叠屏/新款 Moto 搭载），属于屏幕个性化、卡片、息屏/显示配套功能 App，不是底层显示驱动。\n​\n作用：承载我的屏幕、智能卡片、息屏小部件、锁屏/外屏自定义内容、显示相关个性化配置（不同固件有差异）\n\n卸载后果：My Screen 对应的卡片、息屏自定义、该 App 内的屏幕个性化功能失效；基础显示、自动亮度、通话、WiFi 不受影响。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.smarteye": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "慧眼识屏 (公测版)",
+      "notes": {
+        "zh": "慧眼识屏 (公测版)：com.motorola.smarteye\n \n类型：Moto 智能眼/注视感知配套服务（带业务逻辑，不是单纯 overlay；配套有  com.motorola.smarteye.provider.permission  权限组件），一般负责注视检测、Attentive Display（看着屏幕不熄灭）、抬眼感知、部分人脸辅助交互；不等于人脸解锁核心安全引擎。\n​\n作用：利用前置摄像头人脸检测实现“注视不息屏”、注视唤醒、部分智能显示辅助逻辑；不同固件实现略有差异。\n\n卸载后果：注视感知、看着屏幕保持常亮这类功能失效。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "慧眼识屏 (公测版)：com.motorola.smarteye\n \n类型：Moto 智能眼/注视感知配套服务（带业务逻辑，不是单纯 overlay；配套有  com.motorola.smarteye.provider.permission  权限组件），一般负责注视检测、Attentive Display（看着屏幕不熄灭）、抬眼感知、部分人脸辅助交互；不等于人脸解锁核心安全引擎。\n​\n作用：利用前置摄像头人脸检测实现“注视不息屏”、注视唤醒、部分智能显示辅助逻辑；不同固件实现略有差异。\n\n卸载后果：注视感知、看着屏幕保持常亮这类功能失效。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.cn.emergency": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "急救信息",
+      "notes": {
+        "zh": "急救信息：com.motorola.cn.emergency\n \n类型：摩托国行版「紧急信息」独立 App（Emergency information），OEM 定制紧急信息应用，区别于 AOSP 原生  com.android.emergency 、小区广播预警服务。\n​\n作用：录入、展示锁屏可直接查看的急救资料：紧急联系人、血型、过敏病史等；配套国行本地化界面；不等于紧急呼叫底层、地震/无线预警广播；紧急电话拨号本身不受它控制。\n\n卸载后果：无法编辑、查看这套 Moto 国行紧急信息；锁屏紧急信息入口消失；正常拨紧急号码、通话基础功能不受影响；属于安全辅助功能。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "急救信息：com.motorola.cn.emergency\n \n类型：摩托国行版「紧急信息」独立 App（Emergency information），OEM 定制紧急信息应用，区别于 AOSP 原生  com.android.emergency 、小区广播预警服务。\n​\n作用：录入、展示锁屏可直接查看的急救资料：紧急联系人、血型、过敏病史等；配套国行本地化界面；不等于紧急呼叫底层、地震/无线预警广播；紧急电话拨号本身不受它控制。\n\n卸载后果：无法编辑、查看这套 Moto 国行紧急信息；锁屏紧急信息入口消失；正常拨紧急号码、通话基础功能不受影响；属于安全辅助功能。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.android.theme.font.zhongsongsource": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "ZhongSong",
+      "notes": {
+        "zh": "ZhongSong：com.android.theme.font.zhongsongsource\n \n类型：摩托罗拉「中宋」字体资源包（字体来源组件），属于主题字体供给包，不是系统底层字体渲染引擎。\n​\n作用：在主题字体列表提供中宋字体，选中后加载这套中宋字形；系统默认字体、文字基础显示不依赖它。\n\n卸载后果：主题里无法选中、切换中宋字体。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "ZhongSong：com.android.theme.font.zhongsongsource\n \n类型：摩托罗拉「中宋」字体资源包（字体来源组件），属于主题字体供给包，不是系统底层字体渲染引擎。\n​\n作用：在主题字体列表提供中宋字体，选中后加载这套中宋字形；系统默认字体、文字基础显示不依赖它。\n\n卸载后果：主题里无法选中、切换中宋字体。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.android.systemui.overlay.xiaotian": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "vendor_frameworkres_overlay",
+      "notes": {
+        "zh": "vendor_frameworkres_overlay：com.motorola.android.systemui.overlay.xiaotian\n \n类型：SystemUI RRO 资源叠加包， xiaotian  对应联想小天（AI 助理）配套 UI 资源；无运行业务代码，只覆盖  com.android.systemui  的界面资源。\n​\n作用：给状态栏、快捷面板、弹窗等位置提供小天 AI 助理对应的图标、文案、布局资源（唤醒提示、AI 入口相关显示）；不是小天本体服务，也不是 SystemUI 核心。\n\n卸载后果：小天相关的状态栏/快捷面板 UI 标识、提示样式异常或消失；基础状态栏、通知、通话、WiFi 不受影响。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "vendor_frameworkres_overlay：com.motorola.android.systemui.overlay.xiaotian\n \n类型：SystemUI RRO 资源叠加包， xiaotian  对应联想小天（AI 助理）配套 UI 资源；无运行业务代码，只覆盖  com.android.systemui  的界面资源。\n​\n作用：给状态栏、快捷面板、弹窗等位置提供小天 AI 助理对应的图标、文案、布局资源（唤醒提示、AI 入口相关显示）；不是小天本体服务，也不是 SystemUI 核心。\n\n卸载后果：小天相关的状态栏/快捷面板 UI 标识、提示样式异常或消失；基础状态栏、通知、通话、WiFi 不受影响。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.regservice": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "RegService",
+      "notes": {
+        "zh": "RegService：com.motorola.regservice\n \n类型：摩托罗拉设备注册/报备后台服务（reg = registration，设备注册上报组件，不是激活向导主程序）\n​\n作用：负责设备信息上报、产品注册、保修/设备台账上报、厂商服务身份登记；部分版本和自动注册  com.motorola.autoregistration  配合；不是通话、基带、系统启动核心。\n\n卸载后果：设备自动向摩托/联想后台注册、保修上报、设备台账相关上报停止；已经正常激活使用的手机，通话、WiFi、指纹、基础系统功能一般不受影响；但部分机型厂商售后查询、设备识别、部分 OEM 云端配套服务异常。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "RegService：com.motorola.regservice\n \n类型：摩托罗拉设备注册/报备后台服务（reg = registration，设备注册上报组件，不是激活向导主程序）\n​\n作用：负责设备信息上报、产品注册、保修/设备台账上报、厂商服务身份登记；部分版本和自动注册  com.motorola.autoregistration  配合；不是通话、基带、系统启动核心。\n\n卸载后果：设备自动向摩托/联想后台注册、保修上报、设备台账相关上报停止；已经正常激活使用的手机，通话、WiFi、指纹、基础系统功能一般不受影响；但部分机型厂商售后查询、设备识别、部分 OEM 云端配套服务异常。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "android.frameworkres.overlay": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "android.frameworkres.overlay",
+      "notes": {
+        "zh": "android.frameworkres.overlay：总库没有，我用来上传总库，推荐卸载那里，有人懂的麻烦更新一下（一加 Ace 5 Pro · ColorOS 15.0.2 · Android 15；社区上报 by #26218）",
+        "en": "android.frameworkres.overlay：总库没有，我用来上传总库，推荐卸载那里，有人懂的麻烦更新一下（一加 Ace 5 Pro · ColorOS 15.0.2 · Android 15；社区上报 by #26218）"
+      }
+    },
+    "com.android.privatespace": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "私密空间",
+      "notes": {
+        "zh": "私密空间：大概是谷歌原生的私密保险箱之类的，但是现在各厂商都有自己专用的了，推荐删除，无其他影响（真我GT7 Pro · ColorOS 17.0.0 · Android 17；社区上报 by 九章）",
+        "en": "私密空间：大概是谷歌原生的私密保险箱之类的，但是现在各厂商都有自己专用的了，推荐删除，无其他影响（真我GT7 Pro · ColorOS 17.0.0 · Android 17；社区上报 by 九章）"
+      }
+    },
+    "com.motorola.cn.setupwizard": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "开机向导",
+      "notes": {
+        "zh": "开机向导：com.motorola.cn.setupwizard\n \n类型：摩托罗拉国行版设置向导（Setup Wizard / OOBE），带业务逻辑，不是 overlay 资源包\n​\n作用：新机首次开机或恢复出厂后，引导完成语言、网络、账号、隐私确认、基础配置等流程；也可能负责“完成设备设置”相关提示。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "开机向导：com.motorola.cn.setupwizard\n \n类型：摩托罗拉国行版设置向导（Setup Wizard / OOBE），带业务逻辑，不是 overlay 资源包\n​\n作用：新机首次开机或恢复出厂后，引导完成语言、网络、账号、隐私确认、基础配置等流程；也可能负责“完成设备设置”相关提示。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.oplus.aiseal": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "AISeal",
+      "notes": {
+        "zh": "AISeal：这是什么软件（一加 Ace 5 · ColorOS 17.0.0 · Android 17；社区上报 by #19229）",
+        "en": "AISeal：这是什么软件（一加 Ace 5 · ColorOS 17.0.0 · Android 17；社区上报 by #19229）"
+      }
+    },
+    "com.oplus.nfcengineertest": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "NfcEngineerTest",
+      "notes": {
+        "zh": "NfcEngineerTest：com.oplus.nfcengineertest（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）",
+        "en": "NfcEngineerTest：com.oplus.nfcengineertest（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）"
+      }
+    },
+    "com.oplus.rom": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "基础应用服务",
+      "notes": {
+        "zh": "基础应用服务：com.oplus.rom（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）",
+        "en": "基础应用服务：com.oplus.rom（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）"
+      }
+    },
+    "com.android.systemui.overlay.fingerprint.anim.tt": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "通透",
+      "notes": {
+        "zh": "通透：com.android.systemui.overlay.fingerprint.anim.tt（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）",
+        "en": "通透：com.android.systemui.overlay.fingerprint.anim.tt（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）"
+      }
+    },
+    "com.oplus.sandbox.runtime": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "runtime",
+      "notes": {
+        "zh": "runtime：com.oplus.sandbox.runtime（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）",
+        "en": "runtime：com.oplus.sandbox.runtime（真我Neo7x · realme UI 7.0 · Android 16；社区上报 by #18155）"
+      }
+    },
+    "com.miui.settings.rro.common.overlay": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "com.miui.settings.rro.common.overlay",
+      "notes": {
+        "zh": "com.miui.settings.rro.common.overlay：com.miui.settings.rro.common.overlay\n \n类型：MIUI 设置通用 RRO 资源叠加包，一般无业务代码，面向「设置」提供公共资源/配置适配\n​\n作用：给系统设置提供通用的图标、文案、默认配置值等资源； common  代表跨机型公共部分，不是某个运营商专属；不是设置主程序  com.android.settings ，也不是底层服务\n\n卸载后果：可能出现设置页面文字/图标异常、部分默认配置回退；基础通话、短信、Wi‑Fi 一般不受影响。（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）",
+        "en": "com.miui.settings.rro.common.overlay：com.miui.settings.rro.common.overlay\n \n类型：MIUI 设置通用 RRO 资源叠加包，一般无业务代码，面向「设置」提供公共资源/配置适配\n​\n作用：给系统设置提供通用的图标、文案、默认配置值等资源； common  代表跨机型公共部分，不是某个运营商专属；不是设置主程序  com.android.settings ，也不是底层服务\n\n卸载后果：可能出现设置页面文字/图标异常、部分默认配置回退；基础通话、短信、Wi‑Fi 一般不受影响。（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）"
+      }
+    },
+    "com.oppo.store": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "OPPO 商城",
+      "notes": {
+        "zh": "OPPO 商城：系统自带的软件 我卸载后没什么影响（一加平板 Pro · ColorOS 14.1.0 · Android 14；社区上报 by D10EE-6E870）",
+        "en": "OPPO 商城：系统自带的软件 我卸载后没什么影响（一加平板 Pro · ColorOS 14.1.0 · Android 14；社区上报 by D10EE-6E870）"
+      }
+    },
+    "com.android.systemui.overlay.fingerprint.anim.sw.icon": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "Bubble",
+      "notes": {
+        "zh": "Bubble：Bubble（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "Bubble：Bubble（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.oplus.dfs": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "跨设备文件管理",
+      "notes": {
+        "zh": "跨设备文件管理：跨设备文件管理（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "跨设备文件管理：跨设备文件管理（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.oplus.beidouservice": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "泛北斗消息服务",
+      "notes": {
+        "zh": "泛北斗消息服务：泛北斗消息服务（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "泛北斗消息服务：泛北斗消息服务（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.nearme.instant.card": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "智慧服务框架",
+      "notes": {
+        "zh": "智慧服务框架：智慧服务框架（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "智慧服务框架：智慧服务框架（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.oplus.contentportal": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "内容传送门",
+      "notes": {
+        "zh": "内容传送门：内容传送门（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "内容传送门：内容传送门（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.android.systemui.overlay.fingerprint.anim.tt.icon": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "Transparency",
+      "notes": {
+        "zh": "Transparency：Transparency（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "Transparency：Transparency（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.android.systemui.overlay.fingerprint.anim.tt.press": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "Transparency",
+      "notes": {
+        "zh": "Transparency：Transparency（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "Transparency：Transparency（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.android.systemui.overlay.fingerprint.anim.xw.press": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "Swirl",
+      "notes": {
+        "zh": "Swirl：Swirl（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "Swirl：Swirl（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.android.systemui.overlay.fingerprint.anim.xw.icon": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "Swirl",
+      "notes": {
+        "zh": "Swirl：Swirl（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "Swirl：Swirl（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.android.systemui.overlay.fingerprint.anim.fy.icon": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "Stardust",
+      "notes": {
+        "zh": "Stardust：Stardust（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "Stardust：Stardust（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.android.systemui.overlay.fingerprint.anim.fy.press": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "Stardust",
+      "notes": {
+        "zh": "Stardust：Stardust（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "Stardust：Stardust（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.android.systemui.overlay.fingerprint.anim.jslz.press": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "Sparks",
+      "notes": {
+        "zh": "Sparks：Sparks（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "Sparks：Sparks（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.android.systemui.overlay.fingerprint.anim.jslz.icon": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "Sparks",
+      "notes": {
+        "zh": "Sparks：Sparks（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "Sparks：Sparks（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.android.systemui.overlay.fingerprint.anim.jijian.icon": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "Simple",
+      "notes": {
+        "zh": "Simple：Simple（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "Simple：Simple（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.android.systemui.overlay.fingerprint.anim.xklc.icon": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "Ripple",
+      "notes": {
+        "zh": "Ripple：Ripple（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "Ripple：Ripple（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.android.systemui.overlay.fingerprint.anim.xklc.press": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "Ripple",
+      "notes": {
+        "zh": "Ripple：com.android.systemui.overlay.fingerprint.anim.xklc.press（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "Ripple：com.android.systemui.overlay.fingerprint.anim.xklc.press（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.android.systemui.overlay.fingerprint.anim.huanying.icon": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "Ring",
+      "notes": {
+        "zh": "Ring：Ring（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "Ring：Ring（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.android.systemui.overlay.fingerprint.anim.huanying.press": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "Ring",
+      "notes": {
+        "zh": "Ring：com.android.systemui.overlay.fingerprint.anim.huanying.press（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "Ring：com.android.systemui.overlay.fingerprint.anim.huanying.press（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.android.systemui.overlay.fingerprint.anim.none.press": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "None",
+      "notes": {
+        "zh": "None：None（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "None：None（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.android.systemui.overlay.fingerprint.anim.melodicstream.press": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "Melodic stream",
+      "notes": {
+        "zh": "Melodic stream：Melodic stream（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "Melodic stream：Melodic stream（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.android.systemui.overlay.fingerprint.anim.melodicstream.icon": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "Melodic stream",
+      "notes": {
+        "zh": "Melodic stream：com.android.systemui.overlay.fingerprint.anim.melodicstream.icon（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "Melodic stream：com.android.systemui.overlay.fingerprint.anim.melodicstream.icon（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.android.systemui.overlay.fingerprint.anim.halo.icon": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "Halo",
+      "notes": {
+        "zh": "Halo：Halo（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "Halo：Halo（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.globaldrag.dragplugin": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "GlobalDrag Plugin",
+      "notes": {
+        "zh": "GlobalDrag Plugin：GlobalDrag Plugin（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "GlobalDrag Plugin：GlobalDrag Plugin（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.android.systemui.overlay.fingerprint.anim.ccyh.press": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "Flare",
+      "notes": {
+        "zh": "Flare：Flare（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "Flare：Flare（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.android.systemui.overlay.fingerprint.anim.qy.press": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "Fizz",
+      "notes": {
+        "zh": "Fizz：Fizz（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "Fizz：Fizz（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.android.systemui.overlay.fingerprint.anim.kl.icon": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "Ethereal",
+      "notes": {
+        "zh": "Ethereal：Ethereal（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "Ethereal：Ethereal（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.oplus.voice.crs": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "com.oplus.voice.crs",
+      "notes": {
+        "zh": "com.oplus.voice.crs：com.oplus.voice.crs（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）",
+        "en": "com.oplus.voice.crs：com.oplus.voice.crs（真我Neo7x · ColorOS 17.0.0 · Android 17；社区上报 by #18155）"
+      }
+    },
+    "com.mobiletools.systemhelper": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "notes": {}
+    },
+    "com.android.systemui.oplus.res.overlay": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "com.android.systemui.oplus.res.overlay",
+      "notes": {
+        "zh": "com.android.systemui.oplus.res.overlay：因为总库没有还软件（一加 12 · ColorOS 15.0.2 · Android 15；社区上报 by 一加12）",
+        "en": "com.android.systemui.oplus.res.overlay：因为总库没有还软件（一加 12 · ColorOS 15.0.2 · Android 15；社区上报 by 一加12）"
+      }
+    },
+    "com.hihonor.android.pushagent": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "荣耀推送服务",
+      "notes": {
+        "zh": "荣耀推送服务：荣耀预装软件，停用目前不受影响。该软件后台联网运行，有上传数据和下载数据的流量，每隔3小时读取一次发送给ip（HONOR 300 Pro · MagicOS 9.0.0 · Android 15；社区上报 by 噢噢）",
+        "en": "荣耀推送服务：荣耀预装软件，停用目前不受影响。该软件后台联网运行，有上传数据和下载数据的流量，每隔3小时读取一次发送给ip（HONOR 300 Pro · MagicOS 9.0.0 · Android 15；社区上报 by 噢噢）"
+      }
+    }
+  }
+}
