@@ -35,7 +35,7 @@ const views:AdminViewSpec[]=[
 ];
 const actions:AdminActionSpec[]=[{label:'新建商品',action:'points-offer-save',defaults:{title:'',detail:'',price:1,stock:0,kind:'other',seller:'',seller_id:'',active:true}}];
 const offerId=ref('');const importReason=ref('');const codesText=ref('');const importing=ref(false);const offerRows=ref<Record<string, unknown>[]>([]);
-async function loadOffers(){try{const result=await adminPost<{items?:Record<string, unknown>[]>}>("points-offers",{active:'all',limit:200,offset:0});offerRows.value=result.items||[]}catch{offerRows.value=[]}}
+async function loadOffers(){try{const result=await adminPost<{items?:Record<string, unknown>[]}>("points-offers",{active:'all',limit:200,offset:0});offerRows.value=result.items||[]}catch{offerRows.value=[]}}
 
 onMounted(()=>{void loadOffers()});
 async function importCodes(){const codes=codesText.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);if(!offerId.value||!codes.length||!importReason.value.trim()){ElMessage.warning('需要商品 ID、兑换码和理由');return}try{await ElMessageBox.confirm(`将导入 ${codes.length} 条兑换码，请确认。`,'确认导入',{type:'warning'})}catch{return}importing.value=true;try{const result=await adminPost<{ok:boolean}>('points-codes-import',{offer_id:offerId.value,codes,reason:importReason.value.trim()});if(result.ok!==true)throw new Error('服务端未确认导入');codesText.value='';ElMessage.success('兑换码已导入')}catch(e){ElMessage.error(e instanceof Error?e.message:'导入失败')}finally{importing.value=false}}
