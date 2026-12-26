@@ -41,14 +41,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow as DropShadow
 import androidx.compose.ui.util.lerp
@@ -80,7 +81,6 @@ import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
-import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
 import io.github.samolego.canta.ui.fl.FlGlass
 import io.github.samolego.canta.ui.fl.FlGlyph
@@ -481,6 +481,9 @@ fun FloatingPillBar(
                     }
 
                     if (hasLensGlass && lensLifted && lensBackdrop != null) {
+                        // 长按镜片照 FlClash 的 LiquidGlassStyle.lens：
+                        // tint 透明（没有白/黑底色）、无内阴影；折射标准档也有（极致档才加色散），
+                        // 高光 1.1dp 白边（亮 0.6 / 暗 0.3），外投影 5dp 模糊、下移 8dp、亮 5.5% / 暗 ×3。
                         Box(
                             modifier = Modifier
                                 .padding(horizontal = BarPadding)
@@ -490,23 +493,29 @@ fun FloatingPillBar(
                                     backdrop = lensBackdrop,
                                     shape = { lensShape },
                                     effects = {
-                                        if (glass == FlGlass.Extreme) {
-                                            val p = press.value.coerceIn(0f, 1f)
-                                            lens(
-                                                10.dp.toPx() * p,
-                                                14.dp.toPx() * p,
-                                                chromaticAberration = true,
-                                            )
-                                        }
+                                        val p = press.value.coerceIn(0f, 1f)
+                                        lens(
+                                            5.5.dp.toPx() * p,
+                                            4.3.dp.toPx() * p,
+                                            chromaticAberration = glass == FlGlass.Extreme,
+                                        )
                                     },
                                     highlight = {
-                                        Highlight.Default.copy(alpha = press.value.coerceIn(0f, 1f))
-                                    },
-                                    shadow = { Shadow(alpha = press.value.coerceIn(0f, 1f)) },
-                                    innerShadow = {
                                         val p = press.value.coerceIn(0f, 1f)
-                                        InnerShadow(
-                                            radius = 8.dp * p,
+                                        Highlight(
+                                            width = 1.1.dp,
+                                            blurRadius = 1.5.dp,
+                                            alpha = (if (dark) 0.3f else 0.6f) * p,
+                                        )
+                                    },
+                                    shadow = {
+                                        val p = press.value.coerceIn(0f, 1f)
+                                        Shadow(
+                                            radius = 5.dp,
+                                            offset = DpOffset(0.dp, 8.dp),
+                                            color = Color.Black.copy(
+                                                alpha = 0.055f * if (dark) 3f else 1f,
+                                            ),
                                             alpha = p,
                                         )
                                     },
@@ -514,17 +523,19 @@ fun FloatingPillBar(
                                         scaleX = if (glassEnabled) lensScaleX.value else 1f
                                         scaleY = if (glassEnabled) lensScaleY.value else 1f
                                     },
-                                    onDrawSurface = {
-                                        val p = press.value.coerceIn(0f, 1f)
-                                        val restingTint = if (dark) {
-                                            Color.White.copy(alpha = 0.10f)
-                                        } else {
-                                            Color.Black.copy(alpha = 0.10f)
-                                        }
-                                        drawRect(restingTint, alpha = 1f - p)
-                                        drawRect(Color.Black.copy(alpha = 0.03f * p))
-                                    },
-                                ),
+                                )
+                                // FlClash 的 hairline：0.67dp、约 12.6% 黑，只在按下时出现。
+                                .drawWithContent {
+                                    drawContent()
+                                    val p = press.value.coerceIn(0f, 1f)
+                                    drawRoundRect(
+                                        color = Color.Black.copy(alpha = 0.126f * p),
+                                        style = Stroke(width = 0.67.dp.toPx()),
+                                        cornerRadius = CornerRadius(
+                                            minOf(size.width, size.height) / 2f,
+                                        ),
+                                    )
+                                },
                         )
                     }
 
