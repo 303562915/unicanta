@@ -135,7 +135,7 @@
   "url": "https://github.com/ReVanced/revanced-manager"
  },
  {
-  "agree": 11,
+  "agree": 12,
   "applied": false,
   "author": "nebula",
   "author_id": "20858",
@@ -180,7 +180,7 @@
   "url": "https://github.com/bggRGjQaUbCoE/PiliPlus"
  },
  {
-  "agree": 17,
+  "agree": 19,
   "applied": false,
   "author": "压力嘛湿呆",
   "author_id": "27823",
@@ -195,7 +195,7 @@
   "url": "https://github.com/danmeyy/DesktopPet"
  },
  {
-  "agree": 22,
+  "agree": 23,
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
@@ -210,8 +210,8 @@
   "url": "https://github.com/tiann/iDroid"
  },
  {
-  "agree": 8,
-  "applied": false,
+  "agree": 10,
+  "applied": true,
   "author": "基米氖",
   "author_id": "17198",
   "category": "files",
@@ -225,7 +225,7 @@
   "url": "https://github.com/deckerst/aves"
  },
  {
-  "agree": 5,
+  "agree": 6,
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
@@ -240,7 +240,7 @@
   "url": "https://github.com/AndVM-Dev/AndVM"
  },
  {
-  "agree": 7,
+  "agree": 9,
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
@@ -255,7 +255,7 @@
   "url": "https://github.com/T8RIN/ImageToolboxLite"
  },
  {
-  "agree": 2,
+  "agree": 3,
   "applied": false,
   "author": "🌹🌹🌹",
   "author_id": "25679",
@@ -270,7 +270,7 @@
   "url": "https://github.com/Baka-SU/BakaSU"
  },
  {
-  "agree": 4,
+  "agree": 5,
   "applied": false,
   "author": "🌹🌹🌹",
   "author_id": "25679",
@@ -300,7 +300,7 @@
   "url": "https://github.com/ximeiorg/Xime"
  },
  {
-  "agree": 4,
+  "agree": 5,
   "applied": false,
   "author": "elias",
   "author_id": "10003",
@@ -345,7 +345,7 @@
   "url": "https://github.com/kurikomi-labs/komi-store"
  },
  {
-  "agree": 8,
+  "agree": 9,
   "applied": false,
   "author": "蜡笔小新",
   "author_id": "26811",
@@ -360,7 +360,7 @@
   "url": "https://github.com/Daoqingjun/SheepSkip"
  },
  {
-  "agree": 5,
+  "agree": 6,
   "applied": false,
   "author": "🌹🌹🌹",
   "author_id": "25679",
@@ -375,7 +375,7 @@
   "url": "https://github.com/jur10n/missav_client"
  },
  {
-  "agree": 8,
+  "agree": 10,
   "applied": false,
   "author": "秋山",
   "author_id": "31165",
@@ -585,7 +585,7 @@
   "url": "https://github.com/ybblab/Jiumi"
  },
  {
-  "agree": 10,
+  "agree": 11,
   "applied": false,
   "author": "我是你爹",
   "author_id": "10362",
@@ -660,7 +660,7 @@
   "url": "https://github.com/sky22333/skyadb"
  },
  {
-  "agree": 11,
+  "agree": 12,
   "applied": false,
   "author": "Algernon",
   "author_id": "14979",
@@ -675,7 +675,7 @@
   "url": "https://github.com/rustdesk/rustdesk"
  },
  {
-  "agree": 10,
+  "agree": 11,
   "applied": false,
   "author": "Algernon",
   "author_id": "14979",
@@ -885,7 +885,7 @@
   "url": "https://github.com/concord-net/FlClash"
  },
  {
-  "agree": 9,
+  "agree": 10,
   "applied": false,
   "author": "muzu",
   "author_id": "17228",
@@ -1020,7 +1020,7 @@
   "url": "https://github.com/komi-store/komi-store"
  },
  {
-  "agree": 11,
+  "agree": 12,
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
@@ -1035,7 +1035,7 @@
   "url": "https://github.com/komikku-app/komikku"
  },
  {
-  "agree": 14,
+  "agree": 15,
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
