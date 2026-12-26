@@ -45,13 +45,11 @@ import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow as DropShadow
-import androidx.compose.ui.util.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
@@ -76,7 +74,6 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.Shadow
 import io.github.samolego.canta.ui.fl.FlGlass
@@ -111,13 +108,10 @@ private val IconSize = 28.dp
 private val LabelSize = 10.sp
 private val LabelLine = 14.5.sp
 private val LabelGap = 2.dp
-private val PressedScale = 78f / 56f
 private const val GlassTintCeiling = 0.80f
 
 private val IndexSpring = spring<Float>(dampingRatio = 1f, stiffness = 1000f, visibilityThreshold = 0.001f)
 private val PressSpring = spring<Float>(dampingRatio = 1f, stiffness = 1000f, visibilityThreshold = 0.001f)
-private val ScaleXSpring = spring<Float>(dampingRatio = 0.6f, stiffness = 250f, visibilityThreshold = 0.001f)
-private val ScaleYSpring = spring<Float>(dampingRatio = 0.7f, stiffness = 250f, visibilityThreshold = 0.001f)
 
 /**
  * Bottom navigation bar following the structure of AndroidLiquidGlass' `LiquidBottomTabs`:
@@ -181,8 +175,6 @@ fun FloatingPillBar(
     val lastIndex = items.lastIndex
     val lensIndex = remember { Animatable(selectedIndex.toFloat()) }
     val press = remember { Animatable(0f) }
-    val lensScaleX = remember { Animatable(1f) }
-    val lensScaleY = remember { Animatable(1f) }
 
     val currentItems by rememberUpdatedState(items)
     val currentSelected by rememberUpdatedState(selectedIndex)
@@ -236,14 +228,6 @@ fun FloatingPillBar(
                     bottom = barBottomMargin,
                 ),
         ) {
-            val barLayerBlock: GraphicsLayerScope.() -> Unit = {
-                val p = if (glassEnabled) press.value.coerceIn(0f, 1f) else 0f
-                val growth = if (size.width > 0f) 16.dp.toPx() / size.width else 0f
-                val scale = 1f + p * growth
-                scaleX = scale
-                scaleY = scale
-            }
-
             // FlClash 的 dock 不用系统 elevation，而是两层很淡的模糊阴影叠出来：
             // 一层大模糊往下落 8dp，一层贴边小模糊落 1dp；亮色 8% / 4%，暗色 ×3。
             val shadowStrength = if (dark) 3f else 1f
@@ -276,7 +260,6 @@ fun FloatingPillBar(
                         Modifier
                     },
                 )
-                .graphicsLayer(barLayerBlock)
                 .background(barColor, shape)
                 .border(
                     width = if (glassEnabled && backdrop != null) 0.67.dp else 1.dp,
@@ -312,8 +295,6 @@ fun FloatingPillBar(
                                 scope.launch { lensIndex.animateTo(startIndex.toFloat(), IndexSpring) }
                                 if (glassEnabled) {
                                     scope.launch { press.animateTo(1f, PressSpring) }
-                                    scope.launch { lensScaleX.animateTo(PressedScale, ScaleXSpring) }
-                                    scope.launch { lensScaleY.animateTo(PressedScale, ScaleYSpring) }
                                 }
                                 if (hasLensGlass) {
                                     lensLifted = true
@@ -367,8 +348,6 @@ fun FloatingPillBar(
                                             currentOnGlassActiveChange(false)
                                         }
                                     }
-                                    scope.launch { lensScaleX.animateTo(1f, ScaleXSpring) }
-                                    scope.launch { lensScaleY.animateTo(1f, ScaleYSpring) }
                                 }
 
                                 if (committed) {
@@ -400,8 +379,6 @@ fun FloatingPillBar(
                             .offset { IntOffset((lensIndex.value * tabWidthPx).roundToInt(), 0) }
                             .size(tabWidth, SelectedHeight)
                             .graphicsLayer {
-                                scaleX = if (glassEnabled) lensScaleX.value else 1f
-                                scaleY = if (glassEnabled) lensScaleY.value else 1f
                                 alpha = if (hasLensGlass) {
                                     1f - press.value.coerceIn(0f, 1f)
                                 } else {
@@ -459,13 +436,7 @@ fun FloatingPillBar(
                                 DockEntry(
                                     item = item,
                                     tinted = true,
-                                    scale = {
-                                        if (glass == FlGlass.Extreme) {
-                                            lerp(1f, 1.2f, press.value.coerceIn(0f, 1f))
-                                        } else {
-                                            1f
-                                        }
-                                    },
+                                    scale = { 1f },
                                     labelStyle = labelStyle,
                                     onActivate = {},
                                 )
@@ -474,8 +445,8 @@ fun FloatingPillBar(
                     }
 
                     if (hasLensGlass && lensLifted && lensBackdrop != null) {
-                        // 长按镜片照 FlClash 的 LiquidGlassStyle.lens：透明 tint、无内阴影、
-                        // 折射标准档也有（极致档才加色散），白边 + hairline + 外投影。
+                        // 长按镜片：透明填充（alpha 00）+ 白边 + hairline + 投影；
+                        // 不做折射/放大，镜片和底下一格等大，只求清晰。
                         Box(
                             modifier = Modifier
                                 .padding(horizontal = BarPadding)
@@ -484,14 +455,7 @@ fun FloatingPillBar(
                                 .drawBackdrop(
                                     backdrop = lensBackdrop,
                                     shape = { lensShape },
-                                    effects = {
-                                        val p = press.value.coerceIn(0f, 1f)
-                                        lens(
-                                            8.dp.toPx() * p,
-                                            6.dp.toPx() * p,
-                                            chromaticAberration = glass == FlGlass.Extreme,
-                                        )
-                                    },
+                                    effects = {},
                                     highlight = {
                                         val p = press.value.coerceIn(0f, 1f)
                                         Highlight(
@@ -511,10 +475,6 @@ fun FloatingPillBar(
                                             alpha = p,
                                         )
                                     },
-                                    layerBlock = {
-                                        scaleX = if (glassEnabled) lensScaleX.value else 1f
-                                        scaleY = if (glassEnabled) lensScaleY.value else 1f
-                                    },
                                 )
                         )
                         // FlClash 的 hairline 压在白色高光之上：之前画在 drawBackdrop 里面，
@@ -524,10 +484,6 @@ fun FloatingPillBar(
                                 .padding(horizontal = BarPadding)
                                 .offset { IntOffset((lensIndex.value * tabWidthPx).roundToInt(), 0) }
                                 .size(tabWidth, SelectedHeight)
-                                .graphicsLayer {
-                                    scaleX = if (glassEnabled) lensScaleX.value else 1f
-                                    scaleY = if (glassEnabled) lensScaleY.value else 1f
-                                }
                                 .drawBehind {
                                     val p = press.value.coerceIn(0f, 1f)
                                     drawRoundRect(
