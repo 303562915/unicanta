@@ -1,0 +1,163 @@
+package io.github.samolego.canta.data.haoka
+
+import io.github.samolego.canta.data.AppBlobStorage
+import io.github.samolego.canta.data.community.EDGE_API_BASE_URL
+import io.ktor.client.HttpClient
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.isSuccess
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+
+const val HAOKA_WATCH_MOBILE = "mobile"
+const val HAOKA_WATCH_BROADBAND = "broadband"
+
+@Serializable
+data class HaokaWatchSubscription(
+    val email: String = "",
+    val emailNotify: Boolean = true,
+    val categories: List<String> = emptyList(),
+    val productIds: List<String> = emptyList(),
+)
+
+/** Account-owned category reminders, with the same local fallback pattern as the other favorites. */
+class HaokaWatchStore(
+    private val client: HttpClient,
+    private val storage: AppBlobStorage? = null,
+    private val baseUrl: String = EDGE_API_BASE_URL,
+    private val identityToken: suspend () -> String = { "" },
+) {
+    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+    /** 最近一次保存失败的服务端错误码（例如 email_not_bound）；成功或未连上时清空。 */
+    var lastError: String? = null
+        private set
+
+    fun local(): HaokaWatchSubscription = runCatching {
+        storage?.read()?.decodeToString()?.let {
+            json.decodeFromString(HaokaWatchSubscription.serializer(), it)
+        }
+    }.getOrNull() ?: HaokaWatchSubscription()
+
+    private suspend fun saveLocal(value: HaokaWatchSubscription) {
+        runCatching {
+            storage?.write(json.encodeToString(HaokaWatchSubscription.serializer(), value).encodeToByteArray())
+        }
+    }
+
+    private suspend fun token(): String = runCatching { identityToken() }.getOrDefault("").trim()
+
+    /** null means offline / not authenticated / endpoint unavailable; local preference remains. */
+    suspend fun load(): HaokaWatchSubscription? {
+        val proof = token()
+        if (proof.isBlank()) return null
+        return runCatching {
+            withTimeoutOrNull(20_000L) {
+                val response = client.get("${baseUrl.trimEnd('/')}/api/v1/haoka-watches") {
+                    header(HttpHeaders.Authorization, "Bearer $proof")
+                }
+                if (!response.status.isSuccess()) return@withTimeoutOrNull null
+                val sub = Json.parseToJsonElement(response.bodyAsText()).jsonObject["subscription"]?.jsonObject
+                    ?: return@withTimeoutOrNull null
+                val categories = sub["categories"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull }.orEmpty()
+                val productIds = sub["productIds"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull }.orEmpty()
+                HaokaWatchSubscription(
+                    email = sub["email"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    emailNotify = sub["emailNotify"]?.jsonPrimitive?.booleanOrNull ?: local().emailNotify,
+                    categories = categories.filter { it == HAOKA_WATCH_MOBILE || it == HAOKA_WATCH_BROADBAND }.distinct(),
+                    productIds = productIds.filter { it.isNotBlank() }.distinct(),
+                )
+            }
+        }.getOrNull()?.let {
+            saveLocal(it)
+            it
+        }
+    }
+
+    suspend fun save(value: HaokaWatchSubscription): Boolean {
+        lastError = null
+        val proof = token()
+        if (proof.isBlank()) return false
+        val body = buildJsonObject {
+            put("emailNotify", value.emailNotify)
+            putJsonArray("categories") {
+                value.categories.filter { it == HAOKA_WATCH_MOBILE || it == HAOKA_WATCH_BROADBAND }
+                    .distinct().forEach { add(it) }
+            }
+            putJsonArray("productIds") {
+                value.productIds.distinct().forEach { add(it) }
+            }
+        }.toString()
+        return runCatching {
+            withTimeoutOrNull(20_000L) {
+                val response = client.post("${baseUrl.trimEnd('/')}/api/v1/haoka-watches") {
+                    header(HttpHeaders.Authorization, "Bearer $proof")
+                    header(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+                    setBody(body)
+                }
+                if (response.status.isSuccess()) {
+                    lastError = null
+                    response.bodyAsText().let { raw ->
+                        val sub = Json.parseToJsonElement(raw).jsonObject["subscription"]?.jsonObject
+                        if (sub != null) {
+                            saveLocal(
+                                HaokaWatchSubscription(
+                                    email = sub["email"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                                    emailNotify = sub["emailNotify"]?.jsonPrimitive?.booleanOrNull ?: value.emailNotify,
+                                    categories = sub["categories"]?.jsonArray
+                                        ?.mapNotNull { it.jsonPrimitive.contentOrNull }.orEmpty(),
+                                    productIds = sub["productIds"]?.jsonArray
+                                        ?.mapNotNull { it.jsonPrimitive.contentOrNull }.orEmpty(),
+                                ),
+                            )
+                        }
+                    }
+                    true
+                } else {
+                    lastError = runCatching {
+                        Json.parseToJsonElement(response.bodyAsText()).jsonObject["error"]
+                            ?.jsonPrimitive?.contentOrNull
+                    }.getOrNull()
+                    null
+                }
+            }
+        }.getOrNull() ?: false
+    }
+
+    suspend fun sendTest(): Boolean {
+        lastError = null
+        val proof = token()
+        if (proof.isBlank()) return false
+        return runCatching {
+            withTimeoutOrNull(20_000L) {
+                val response = client.post("${baseUrl.trimEnd('/')}/api/v1/haoka-watches") {
+                    header(HttpHeaders.Authorization, "Bearer $proof")
+                    header(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+                    setBody("""{"test":true}""")
+                }
+                if (response.status.isSuccess()) {
+                    true
+                } else {
+                    lastError = runCatching {
+                        Json.parseToJsonElement(response.bodyAsText()).jsonObject["error"]
+                            ?.jsonPrimitive?.contentOrNull
+                    }.getOrNull()
+                    null
+                }
+            }
+        }.getOrNull() ?: false
+    }
+}

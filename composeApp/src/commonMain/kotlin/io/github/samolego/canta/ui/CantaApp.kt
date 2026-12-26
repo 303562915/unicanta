@@ -3054,6 +3054,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 HaokaScreen(
                     platform = platform,
                     repository = deps.haoka,
+                    watchStore = deps.haokaWatches,
                     onNavigateBack = { navController.navigateUp() },
                 )
             }

@@ -36,6 +36,8 @@ import io.github.samolego.canta.data.history.OperationLogStore
 import io.github.samolego.canta.data.preset.CantaPresetStore
 import io.github.samolego.canta.data.rank.WeeklyRankRepository
 import io.github.samolego.canta.data.haoka.HaokaRepository
+import io.github.samolego.canta.data.haoka.HaokaWatchStore
+import io.github.samolego.canta.util.DeviceIdentity
 import io.github.samolego.canta.util.PackageTelemetry
 import io.github.samolego.canta.util.Telemetry
 import io.github.samolego.canta.ui.component.DeviceImageCache
@@ -98,6 +100,8 @@ class CantaAppDependencies(
     val weeklyRank: WeeklyRankRepository,
     /** 172 号卡：店铺商品、商品详情与上下架状态（见 [HaokaRepository]）。 */
     val haoka: HaokaRepository,
+    /** 号卡 / 宽带分类关注与服务端邮件提醒（见 [HaokaWatchStore]）。 */
+    val haokaWatches: HaokaWatchStore,
     /**
      * 全进程共用的一份 Ktor 客户端：社区/消息/AI/帖子/赞助/称号这些仓储都用它。
      *
@@ -224,6 +228,9 @@ object StoredData {
 
     /** 流量卡全店在售快照：用来对比出新上架 / 已下架（只存商品 id、名称、销量）。 */
     const val HAOKA_CATALOG = "haoka_catalog.json"
+
+    /** 号卡 / 宽带关注的本地缓存；远端按账号身份同步。 */
+    const val HAOKA_WATCHES = "haoka_watches.json"
 }
 
 /**
@@ -340,6 +347,11 @@ fun cantaAppDependencies(
         appListSnapshot = AppListSnapshotStore(storage(StoredData.APP_LIST_BY_USER)),
         weeklyRank = WeeklyRankRepository(client, storage(StoredData.WEEKLY_RANK)),
         haoka = HaokaRepository(client, storage(StoredData.HAOKA_CATALOG)),
+        haokaWatches = HaokaWatchStore(
+            client,
+            storage(StoredData.HAOKA_WATCHES),
+            identityToken = { DeviceIdentity.ensure(settings) },
+        ),
         httpClient = client,
         learningStorage = if (settings.learningModeEnabledNow) storage(StoredData.LEARNING_PROGRESS) else null,
     )

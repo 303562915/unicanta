@@ -35,6 +35,8 @@ import { voteWrite } from "./vote-write.js";
 import { readHyperosCatalog, refreshHyperosCatalog } from "./hyperos-catalog.js";
 import { readRecommendedApps } from "./recommended-apps.js";
 import { hyperosSubscription, notifyHyperosSubscribers } from "./hyperos-notify.js";
+import { haokaWatches } from "./haoka-watches.js";
+import { runHaokaCron } from "./haoka-catalog.js";
 import { profileEmail } from "./user-email.js";
 import { favoriteApps, notifyFavoriteAppComments } from "./favorite-apps.js";
 import { favoriteAirports, notifyFavoriteAirportComments, notifyFavoriteAirportPromos } from "./favorite-airports.js";
@@ -151,6 +153,7 @@ function domainOfPath(pathname) {
   if (pathname === "/api/v1/battery-reports" || pathname === "/api/v1/battery-ranking") return "battery";
   // 0089：聊天读口。单独一个域：关掉聊天不该连带关掉社区，聊天出问题也不该让推荐页白屏。
   if (pathname === "/api/v1/hyperos-reviews") return "hyperos";
+  if (pathname === "/api/v1/haoka-watches") return "haoka";
   if (pathname === "/api/v1/chat") return "chat";
   return null;
 }
@@ -478,6 +481,7 @@ export default {
 
     if (url.pathname === "/api/v1/package-scores") return readPackageScores(request, env);
     if (url.pathname === "/api/v1/hyperos-subscription") return hyperosSubscription(request, env);
+    if (url.pathname === "/api/v1/haoka-watches") return haokaWatches(request, env);
     if (url.pathname === "/api/v1/profile-email") return profileEmail(request, env);
     if (url.pathname === "/api/v1/favorite-apps") return favoriteApps(request, env);
     if (url.pathname === "/api/v1/favorite-airports") return favoriteAirports(request, env);
@@ -560,6 +564,11 @@ export default {
       console.log(JSON.stringify({ task: "hyperos_catalog_refresh", ...catalogRefresh }));
       const notify = await notifyHyperosSubscribers(env).catch(() => ({ ok: false, error: "notify_crashed" }));
       console.log(JSON.stringify({ task: "hyperos_notify", ...notify }));
+      const haoka = await runHaokaCron(env).catch((error) => ({
+        ok: false,
+        error: String(error?.message || error).slice(0, 200),
+      }));
+      console.log(JSON.stringify({ task: "haoka_watch", ...haoka }));
       const appNotify = await notifyFavoriteAppComments(env).catch(() => ({ ok: false, error: "app_notify_crashed" }));
       console.log(JSON.stringify({ task: "favorite_app_notify", ...appNotify }));
       const airportNotify = await notifyFavoriteAirportComments(env).catch(() => ({ ok: false, error: "airport_notify_crashed" }));

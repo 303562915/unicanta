@@ -33,8 +33,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -44,6 +47,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -80,6 +84,10 @@ import io.github.samolego.canta.data.haoka.HaokaProvince
 import io.github.samolego.canta.data.haoka.HaokaRepository
 import io.github.samolego.canta.data.haoka.HaokaStoreFilter
 import io.github.samolego.canta.data.haoka.HaokaStoreProduct
+import io.github.samolego.canta.data.haoka.HaokaWatchStore
+import io.github.samolego.canta.data.haoka.HAOKA_WATCH_BROADBAND
+import io.github.samolego.canta.data.haoka.HAOKA_WATCH_MOBILE
+import io.github.samolego.canta.data.haoka.HaokaWatchSubscription
 import io.github.samolego.canta.data.haoka.promotionLink
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
@@ -133,10 +141,23 @@ import io.github.samolego.canta.generated.resources.haoka_select_region
 import io.github.samolego.canta.generated.resources.haoka_title
 import io.github.samolego.canta.generated.resources.haoka_total
 import io.github.samolego.canta.generated.resources.haoka_use_location
+import io.github.samolego.canta.generated.resources.haoka_watch_broadband
+import io.github.samolego.canta.generated.resources.haoka_watch_email
+import io.github.samolego.canta.generated.resources.haoka_watch_email_hint
+import io.github.samolego.canta.generated.resources.haoka_watch_failed
+import io.github.samolego.canta.generated.resources.haoka_watch_mobile
+import io.github.samolego.canta.generated.resources.haoka_watch_note
+import io.github.samolego.canta.generated.resources.haoka_watch_product
+import io.github.samolego.canta.generated.resources.haoka_watch_products_count
+import io.github.samolego.canta.generated.resources.haoka_watch_saved
+import io.github.samolego.canta.generated.resources.haoka_watch_test
+import io.github.samolego.canta.generated.resources.haoka_watch_test_failed
+import io.github.samolego.canta.generated.resources.haoka_watch_test_sent
+import io.github.samolego.canta.generated.resources.haoka_watch_title
 import io.github.samolego.canta.generated.resources.refresh
 import io.github.samolego.canta.generated.resources.search
 
-private val HaokaOperators = listOf("精选", "移动", "联通", "电信", "广电")
+private val HaokaOperators = listOf("精选", "移动", "联通", "电信", "广电", "宽带")
 
 private data class HaokaFilterOption(val label: String, val value: String)
 
@@ -185,10 +206,55 @@ private object HaokaBitmapCache {
 internal fun HaokaScreen(
     platform: CantaPlatform,
     repository: HaokaRepository,
+    watchStore: HaokaWatchStore? = null,
     onNavigateBack: () -> Unit,
 ) {
     var refreshKey by remember { mutableIntStateOf(0) }
     var detailProduct by remember { mutableStateOf<HaokaStoreProduct?>(null) }
+    var showWatches by remember { mutableStateOf(false) }
+    var watchSub by remember { mutableStateOf(watchStore?.local() ?: HaokaWatchSubscription()) }
+    var watchBusy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val watchSavedText = stringResource(Res.string.haoka_watch_saved)
+    val watchFailedText = stringResource(Res.string.haoka_watch_failed)
+    val watchEmailHintText = stringResource(Res.string.haoka_watch_email_hint)
+    val watchTestSentText = stringResource(Res.string.haoka_watch_test_sent)
+    val watchTestFailedText = stringResource(Res.string.haoka_watch_test_failed)
+
+    LaunchedEffect(watchStore) {
+        val store = watchStore ?: return@LaunchedEffect
+        store.load()?.let { watchSub = it }
+    }
+
+    val updateWatches: (HaokaWatchSubscription) -> Unit = { next ->
+        watchSub = next
+        if (watchStore != null) {
+            watchBusy = true
+            scope.launch {
+                val ok = watchStore.save(next)
+                platform.showMessage(
+                    if (ok) watchSavedText
+                    else if (watchStore.lastError == "email_not_bound") watchEmailHintText
+                    else watchFailedText
+                )
+                if (!ok) watchSub = watchStore.local()
+                watchBusy = false
+            }
+        }
+    }
+    val toggleProductWatch: (HaokaStoreProduct) -> Unit = { product ->
+        if (!watchBusy) {
+            val key = product.productIdStr.ifBlank { product.productId }
+            if (key.isNotBlank()) {
+                val productIds = if (key in watchSub.productIds) {
+                    watchSub.productIds - key
+                } else {
+                    watchSub.productIds + key
+                }
+                updateWatches(watchSub.copy(productIds = productIds))
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -196,6 +262,12 @@ internal fun HaokaScreen(
                 title = stringResource(Res.string.haoka_title),
                 onNavigateBack = onNavigateBack,
                 actions = {
+                    IconButton(onClick = { showWatches = true }) {
+                        Icon(
+                            imageVector = Icons.Rounded.Notifications,
+                            contentDescription = stringResource(Res.string.haoka_watch_title),
+                        )
+                    }
                     IconButton(onClick = { refreshKey++ }) {
                         Icon(
                             imageVector = Icons.Rounded.Refresh,
@@ -210,6 +282,9 @@ internal fun HaokaScreen(
             repository = repository,
             platform = platform,
             refreshKey = refreshKey,
+            watchedProductIds = watchSub.productIds.toSet(),
+            watchBusy = watchBusy,
+            onToggleWatch = toggleProductWatch,
             modifier = Modifier.padding(padding),
             onOpenDetail = { detailProduct = it },
         )
@@ -223,6 +298,30 @@ internal fun HaokaScreen(
             onDismiss = { detailProduct = null },
         )
     }
+
+    if (showWatches) {
+        HaokaWatchSheet(
+            subscription = watchSub,
+            emailNotifySupported = watchStore != null,
+            busy = watchBusy,
+            onChange = updateWatches,
+            onTest = {
+                if (watchStore != null) {
+                    scope.launch {
+                        watchBusy = true
+                        val ok = watchStore.sendTest()
+                        platform.showMessage(
+                            if (ok) watchTestSentText
+                            else if (watchStore.lastError == "email_not_bound") watchEmailHintText
+                            else watchTestFailedText
+                        )
+                        watchBusy = false
+                    }
+                }
+            },
+            onDismiss = { showWatches = false },
+        )
+    }
 }
 
 @Composable
@@ -230,6 +329,9 @@ private fun HaokaStorePane(
     repository: HaokaRepository,
     platform: CantaPlatform,
     refreshKey: Int,
+    watchedProductIds: Set<String>,
+    watchBusy: Boolean,
+    onToggleWatch: (HaokaStoreProduct) -> Unit,
     modifier: Modifier = Modifier,
     onOpenDetail: (HaokaStoreProduct) -> Unit,
 ) {
@@ -520,6 +622,9 @@ private fun HaokaStorePane(
                     isNew = productKey in addedIds,
                     isHot = productKey in hotIds,
                     hasActivity = haokaHasPromo(product),
+                    watched = productKey in watchedProductIds,
+                    watchBusy = watchBusy,
+                    onToggleWatch = { onToggleWatch(product) },
                     onOpenDetail = { onOpenDetail(product) },
                     onOrder = { openOrder(product) },
                 )
@@ -783,6 +888,9 @@ private fun HaokaStoreProductCard(
     isNew: Boolean,
     isHot: Boolean,
     hasActivity: Boolean,
+    watched: Boolean,
+    watchBusy: Boolean,
+    onToggleWatch: () -> Unit,
     onOpenDetail: () -> Unit,
     onOrder: () -> Unit,
 ) {
@@ -953,6 +1061,17 @@ private fun HaokaStoreProductCard(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            IconButton(
+                onClick = onToggleWatch,
+                enabled = !watchBusy,
+                modifier = Modifier.size(40.dp),
+            ) {
+                Icon(
+                    imageVector = if (watched) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                    contentDescription = stringResource(Res.string.haoka_watch_product),
+                    tint = if (watched) Color(0xFFD97706) else scheme.onSurfaceVariant,
+                )
+            }
             OutlinedButton(
                 onClick = onOpenDetail,
                 modifier = Modifier.weight(1f),
@@ -1163,6 +1282,134 @@ private fun HaokaProductDetailSheet(
                     }
                 }
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun HaokaWatchSheet(
+    subscription: HaokaWatchSubscription,
+    emailNotifySupported: Boolean,
+    busy: Boolean,
+    onChange: (HaokaWatchSubscription) -> Unit,
+    onTest: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val mobileSelected = HAOKA_WATCH_MOBILE in subscription.categories
+    val broadbandSelected = HAOKA_WATCH_BROADBAND in subscription.categories
+    val emailReady = subscription.email.isNotBlank()
+    fun toggle(category: String) {
+        val categories = if (category in subscription.categories) {
+            subscription.categories - category
+        } else {
+            subscription.categories + category
+        }
+        onChange(subscription.copy(categories = categories))
+    }
+
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = 30.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text(
+                text = stringResource(Res.string.haoka_watch_title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = stringResource(Res.string.haoka_watch_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+            )
+            if (subscription.productIds.isNotEmpty()) {
+                Text(
+                    text = stringResource(Res.string.haoka_watch_products_count, subscription.productIds.size),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = scheme.primary,
+                )
+            }
+            HaokaWatchOption(
+                title = stringResource(Res.string.haoka_watch_mobile),
+                selected = mobileSelected,
+                enabled = emailReady && !busy,
+                onClick = { toggle(HAOKA_WATCH_MOBILE) },
+            )
+            HaokaWatchOption(
+                title = stringResource(Res.string.haoka_watch_broadband),
+                selected = broadbandSelected,
+                enabled = emailReady && !busy,
+                onClick = { toggle(HAOKA_WATCH_BROADBAND) },
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(Res.string.haoka_watch_email),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Text(
+                        text = subscription.email.ifBlank {
+                            stringResource(Res.string.haoka_watch_email_hint)
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = subscription.emailNotify,
+                    enabled = emailNotifySupported && emailReady && !busy,
+                    onCheckedChange = { onChange(subscription.copy(emailNotify = it)) },
+                )
+            }
+            OutlinedButton(
+                onClick = onTest,
+                enabled = emailNotifySupported && !busy && subscription.email.isNotBlank(),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(Res.string.haoka_watch_test))
+            }
+        }
+    }
+}
+
+@Composable
+private fun HaokaWatchOption(
+    title: String,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (selected) scheme.primaryContainer else scheme.surfaceContainerHigh)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            color = if (selected) scheme.onPrimaryContainer else scheme.onSurface,
+        )
+        if (selected) {
+            Text(
+                text = stringResource(Res.string.haoka_confirm),
+                style = MaterialTheme.typography.labelMedium,
+                color = scheme.primary,
+            )
         }
     }
 }

@@ -3992,4 +3992,17 @@
     <string name="haoka_badge_hot">熱銷</string>
     <string name="haoka_badge_activity">有活動</string>
     <string name="haoka_changes_view">查看</string>
+    <string name="haoka_watch_title">上新提醒</string>
+    <string name="haoka_watch_product">關注商品</string>
+    <string name="haoka_watch_products_count">已關注 %1$d 個商品</string>
+    <string name="haoka_watch_note">依帳號儲存關注，定時比對店鋪公開在售清單；新上架或從在售清單消失時寄信。不是平台的即時推送。</string>
+    <string name="haoka_watch_mobile">號卡上新 / 下架</string>
+    <string name="haoka_watch_broadband">寬頻上新 / 下架</string>
+    <string name="haoka_watch_email">郵件提醒</string>
+    <string name="haoka_watch_email_hint">先在「我的 → 編輯資料」綁定郵箱</string>
+    <string name="haoka_watch_test">寄送測試郵件</string>
+    <string name="haoka_watch_saved">關注已儲存</string>
+    <string name="haoka_watch_failed">儲存失敗，請檢查網路後重試</string>
+    <string name="haoka_watch_test_sent">測試郵件已寄出</string>
+    <string name="haoka_watch_test_failed">測試郵件寄送失敗，請先綁定郵箱</string>
 </resources>
