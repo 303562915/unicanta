@@ -423,7 +423,6 @@ private fun FloatingDock(
     val platterColor = if (dark) lerp(colors.secondary, Color.Black, 0.88f) else colors.secondaryContainer
     // Prism UI LiquidGlassStyle.pill: 28% sharp + 72% sigma-15.6 haze, with its measured tint.
     val glassTint = if (dark) colors.surfaceContainerHighest.copy(alpha = 0.48f) else Color(0x93F4F4F4)
-    val glassSaturation = if (dark) 1.925f else 2.1f
 
     // Prism UI LensContent keeps a separate captured tab row; the copy itself has no white plate.
     val tabsBackdrop = if (lensGlass) rememberLayerBackdrop() else null
@@ -511,6 +510,7 @@ private fun DockBarContent(
 ) {
     val scheme = MaterialTheme.colorScheme
     val isDark = scheme.isDark
+    val glassSaturation = if (isDark) 1.925f else 2.1f
     val tabsCount = items.size
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
