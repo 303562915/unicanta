@@ -15,10 +15,10 @@ const views: AdminViewSpec[] = [
   { label: '包新增', action: 'fixes-packages', defaults: { domain: 'package' }, statusOptions: fixStatus, rowActions: fixActions('package') },
 ];
 const actions: AdminActionSpec[] = [
-  { label: '描述通过', action: 'fix-review', defaults: { domain: 'description', id: '', action: 'approve' } },
-  { label: '级别通过', action: 'fix-review', defaults: { domain: 'level', id: '', action: 'approve' } },
-  { label: '包新增通过', action: 'fix-review', defaults: { domain: 'package', id: '', action: 'approve' } },
-  { label: '驳回', action: 'fix-review', defaults: { domain: 'description', id: '', action: 'reject', reason: '' }, dangerous: true },
-  { label: '重开', action: 'fix-review', defaults: { domain: 'description', id: '', action: 'reopen', reason: '' }, dangerous: true },
+  { label: '描述通过', action: 'fix-review', defaults: { domain: 'description', id: '', action: 'approve', reason: '后台审核通过' } },
+  { label: '级别通过', action: 'fix-review', defaults: { domain: 'level', id: '', action: 'approve', reason: '后台审核通过' } },
+  { label: '包新增通过', action: 'fix-review', defaults: { domain: 'package', id: '', action: 'approve', reason: '后台审核通过' } },
+  { label: '驳回', action: 'fix-review', defaults: { domain: 'description', id: '', action: 'reject', reason: '不实信息' }, dangerous: true },
+  { label: '重开', action: 'fix-review', defaults: { domain: 'description', id: '', action: 'reopen', reason: '后台重开' }, dangerous: true },
 ];
 </script>

@@ -40,7 +40,7 @@
         <el-table-column label="排序" width="70">
           <template #default="scope">{{ scope.$index + 1 }}</template>
         </el-table-column>
-        <el-table-column prop="id" label="ID" width="170" />
+        <el-table-column prop="id" label="机场 ID" width="170" />
         <el-table-column label="机场名称" min-width="180">
           <template #default="scope">
             <strong>{{ scope.row.name }}</strong>
@@ -97,10 +97,10 @@
         <el-button link type="primary" :loading="archiveLoading" @click="loadArchived">刷新归档</el-button>
       </div>
       <el-table v-loading="archiveLoading" :data="archivedRows" stripe>
-        <el-table-column prop="id" label="ID" width="170" />
+        <el-table-column prop="id" label="机场 ID" width="170" />
         <el-table-column prop="name" label="机场名称" min-width="150" />
         <el-table-column prop="reason" label="归档理由" min-width="200" />
-        <el-table-column prop="archived_at" label="归档时间" min-width="180" />
+        <el-table-column label="归档时间" min-width="180"><template #default="scope">{{ formatTime(scope.row.archived_at) }}</template></el-table-column>
         <el-table-column label="操作" width="110">
           <template #default="scope"><el-button link type="success" :loading="restoreLoadingId === String(scope.row.id)" @click="restoreAirport(scope.row)">恢复</el-button></template>
         </el-table-column>
@@ -133,17 +133,21 @@
         <el-form-item label="作者">
           <el-input v-model="form.author" placeholder="作者显示名" />
         </el-form-item>
-        <el-form-item label="作者 ID">
-          <el-input v-model="form.author_id" placeholder="作者身份 ID" />
-        </el-form-item>
+        <el-form-item label="作者 ID"><span class="admin-sub">{{ form.author_id || 'admin' }}（自动沿用）</span></el-form-item>
         <el-form-item label="点赞 / 踩">
           <el-input-number v-model="form.agrees" :min="0" :max="1000000000" />
           <span class="votes-sep">/</span>
           <el-input-number v-model="form.disagrees" :min="0" :max="1000000000" />
         </el-form-item>
-        <el-form-item label="详情 JSON">
-          <el-input v-model="form.detail_json" type="textarea" :rows="5" placeholder='{"price":"..."}' />
+        <el-form-item label="价格说明">
+          <el-input v-model="form.price_text" placeholder="例如：月付 20 元，年付 200 元" />
         </el-form-item>
+        <el-form-item label="详情补充">
+          <el-input v-model="form.detail_text" type="textarea" :rows="3" placeholder="补充线路、倍率、流量等信息（可选）" />
+        </el-form-item>
+        <el-collapse class="advanced-detail"><el-collapse-item title="高级：原始详情 JSON（仅确需时展开）" name="raw">
+          <el-input v-model="form.detail_json" type="textarea" :rows="5" placeholder='{"price":"..."}' @input="syncDetailFromRaw" />
+        </el-collapse-item></el-collapse>
         <el-form-item label="审核状态">
           <el-switch v-model="form.approved" active-text="已通过" inactive-text="待审核" />
         </el-form-item>
@@ -195,9 +199,12 @@ const form = reactive({
   agrees: 0,
   disagrees: 0,
   detail_json: "{}",
+  price_text: "",
+  detail_text: "",
 });
 
 const kindLabel = (kind: string) => ({ airport: "机场", self: "自建", residential: "住宅" }[kind] || kind || "机场");
+function formatTime(value?: string) { return value ? new Date(value).toLocaleString("zh-CN", { hour12: false }) : "—"; }
 
 function prettyJson(value?: string) {
   try {
@@ -205,6 +212,15 @@ function prettyJson(value?: string) {
   } catch {
     return value || "{}";
   }
+}
+function syncDetailFromRaw() {
+  try {
+    const value: unknown = JSON.parse(form.detail_json || "{}");
+    if (!value || typeof value !== "object" || Array.isArray(value)) return;
+    const detail = value as Record<string, unknown>;
+    form.price_text = String(detail.price ?? "");
+    form.detail_text = String(detail.note ?? detail.description ?? "");
+  } catch { /* 原始 JSON 未完成时不覆盖表单字段 */ }
 }
 
 async function run(action: () => Promise<void>) {
@@ -318,6 +334,7 @@ async function restoreAirport(row: AirportItem) {
 
 function openCreate() {
   editingId.value = "";
+  form.price_text = ""; form.detail_text = "";
   Object.assign(form, {
     name: "",
     kind: "airport",
@@ -336,6 +353,9 @@ function openCreate() {
 
 function openEdit(row: AirportItem) {
   editingId.value = String(row.id);
+  const detail: Record<string, unknown> = (() => { try { const value: unknown = JSON.parse(String(row.detail_json || "{}")); return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {}; } catch { return {}; } })();
+  form.price_text = String(detail.price ?? "");
+  form.detail_text = String(detail.note ?? detail.description ?? "");
   Object.assign(form, {
     name: row.name || "",
     kind: row.kind || "airport",
@@ -359,7 +379,23 @@ async function save() {
   }
   saving.value = true;
   try {
-    const saved = await adminApi.saveAirport({ ...form, id: editingId.value || undefined });
+    let detailJson = form.detail_json;
+    try {
+      const parsed: unknown = JSON.parse(detailJson || "{}");
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("详情必须是 JSON 对象");
+      const details = parsed as Record<string, unknown>;
+      if (form.price_text.trim()) details.price = form.price_text.trim(); else delete details.price;
+      if (form.detail_text.trim()) { details.note = form.detail_text.trim(); delete details.description; } else { delete details.note; delete details.description; }
+      detailJson = JSON.stringify(details);
+    } catch {
+      ElMessage.error("高级详情 JSON 格式无效"); return;
+    }
+    const airportPayload = {
+      name: form.name, kind: form.kind, url: form.url, subscribe_url: form.subscribe_url,
+      summary: form.summary, author: form.author, author_id: form.author_id,
+      approved: form.approved, detail_json: detailJson,
+    };
+    const saved = await adminApi.saveAirport({ ...airportPayload, id: editingId.value || undefined });
     const id = editingId.value || String(saved?.id ?? "");
     if (id) await adminApi.setAirportVotes(id, form.agrees, form.disagrees);
     ElMessage.success(editingId.value ? "已更新" : "已添加");

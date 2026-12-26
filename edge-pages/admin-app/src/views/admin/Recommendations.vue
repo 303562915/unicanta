@@ -8,7 +8,7 @@
           <div>
             <el-input v-model="q" placeholder="搜索目录" clearable style="width: 210px" @keyup.enter="loadCatalog" @clear="loadCatalog" />
             <el-select v-model="category" clearable placeholder="分类" style="width: 150px" @change="loadCatalog">
-              <el-option v-for="v in categories" :key="v" :label="v" :value="v" />
+              <el-option v-for="v in categories" :key="v" :label="categoryLabel(v)" :value="v" />
             </el-select>
             <el-button :loading="loading" @click="loadCatalog">刷新目录</el-button>
             <el-button @click="loadHistory">历史版本</el-button>
@@ -18,10 +18,10 @@
       </template>
       <el-alert v-if="error" :title="error" type="error" show-icon />
       <el-table v-loading="loading" :data="filtered" stripe>
-        <el-table-column prop="id" label="ID" width="140" />
+        <el-table-column prop="id" label="条目 ID" width="140" />
         <el-table-column prop="name" label="名称" min-width="150" />
-        <el-table-column prop="category" label="分类" width="120" />
-        <el-table-column prop="url" label="URL" min-width="220" show-overflow-tooltip />
+        <el-table-column label="分类" width="120"><template #default="s">{{ categoryLabel(s.row.category) }}</template></el-table-column>
+        <el-table-column prop="url" label="链接" min-width="220" show-overflow-tooltip />
         <el-table-column label="启用" width="90"><template #default="s"><el-tag :type="s.row.enabled ? 'success' : 'info'">{{ s.row.enabled ? '启用' : '停用' }}</el-tag></template></el-table-column>
         <el-table-column label="操作" width="170" fixed="right">
           <template #default="s"><el-button link @click="edit(s.row)">编辑</el-button><el-button link type="danger" @click="remove(s.row)">删除</el-button></template>
@@ -29,23 +29,23 @@
         <template #empty><el-empty description="目录为空" /></template>
       </el-table>
       <div class="save-line">
-        <span class="meta">version {{ version ?? '—' }} · updated {{ updated || '—' }}</span>
+        <span class="meta">目录版本：{{ version ?? '—' }} · 更新时间：{{ time(updated) }}</span>
         <el-input v-model="note" placeholder="保存备注" style="max-width: 360px" />
-        <el-button type="success" :loading="saving" @click="saveCatalog">保存目录 JSON</el-button>
+        <el-button type="success" :loading="saving" @click="saveCatalog">保存目录</el-button>
       </div>
     </el-card>
     <el-dialog v-model="dialog" title="目录条目" width="min(700px,94vw)">
       <el-form label-width="110px">
-        <el-form-item label="ID" required><el-input v-model="entry.id" /></el-form-item>
+        <el-form-item label="条目 ID" required><el-input v-model="entry.id" :disabled="editing >= 0" /></el-form-item>
         <el-form-item label="名称" required><el-input v-model="entry.name" /></el-form-item>
-        <el-form-item label="分类"><el-input v-model="entry.category" placeholder="vpn / system / ..." /></el-form-item>
-        <el-form-item label="URL"><el-input v-model="entry.url" /></el-form-item>
+        <el-form-item label="分类"><el-select v-model="entry.category" style="width:100%"><el-option v-for="v in categories" :key="v" :label="categoryLabel(v)" :value="v" /></el-select></el-form-item>
+        <el-form-item label="链接"><el-input v-model="entry.url" /></el-form-item>
         <el-form-item label="图标"><el-input v-model="entry.icon" /></el-form-item>
         <el-form-item label="简介"><el-input v-model="entry.summary" type="textarea" :rows="2" /></el-form-item>
-        <el-form-item label="别名 JSON"><el-input v-model="entry.aliases" type="textarea" :rows="2" placeholder='["别名1","别名2"]' /></el-form-item>
+        <el-form-item label="别名"><el-select v-model="entry.aliases" multiple filterable allow-create default-first-option :reserve-keyword="false" style="width:100%" placeholder="输入别名后按回车添加" /></el-form-item>
         <el-form-item label="启用"><el-switch v-model="entry.enabled" /></el-form-item>
       </el-form>
-      <template #footer><el-button @click="dialog = false">取消</el-button><el-button type="primary" @click="applyEntry">应用到目录</el-button></template>
+      <template #footer><el-button @click="dialog = false">取消</el-button><el-button @click="applyEntry">仅应用</el-button><el-button type="primary" :loading="saving" @click="applyAndSave">保存到目录</el-button></template>
     </el-dialog>
     <el-drawer v-model="historyOpen" title="目录版本历史（客户端在线优先读取的权威配置）" size="min(760px, 94vw)">
       <el-table v-loading="historyLoading" :data="historyRows" stripe>
@@ -54,7 +54,7 @@
         <el-table-column prop="apps_count" label="条目数" width="90" />
         <el-table-column prop="note" label="备注" min-width="180" show-overflow-tooltip />
         <el-table-column prop="actor" label="操作者" min-width="150" show-overflow-tooltip />
-        <el-table-column prop="created_at" label="时间" min-width="180" />
+        <el-table-column label="时间" min-width="180"><template #default="s">{{ time(s.row.created_at) }}</template></el-table-column>
         <el-table-column label="操作" width="100" fixed="right">
           <template #default="s"><el-button link type="warning" @click="rollback(s.row)">回滚</el-button></template>
         </el-table-column>
@@ -90,12 +90,15 @@ const suggestionActions: AdminActionSpec[] = [
 ];
 const q = ref(''), category = ref('');
 const categories = ['vpn', 'system', 'privacy', 'other'];
+const categoryLabels: Record<string, string> = { vpn: '科学上网', system: '系统工具', privacy: '隐私安全', other: '其他' };
+function categoryLabel(value: unknown) { const key = String(value || ''); return categoryLabels[key] || key || '其他'; }
+function time(value: unknown) { return value ? new Date(String(value)).toLocaleString('zh-CN', { hour12: false }) : '—'; }
 const loading = ref(false), saving = ref(false), error = ref('');
 const note = ref(''), version = ref<number | undefined>(), updated = ref('');
 const apps = ref<AdminRow[]>([]);
 const dialog = ref(false), editing = ref(-1);
 const historyOpen = ref(false), historyLoading = ref(false), historyRows = ref<AdminRow[]>([]);
-const entry = reactive({ id: '', name: '', category: '', url: '', icon: '', summary: '', aliases: '[]', enabled: true });
+const entry = reactive({ id: '', name: '', category: 'other', url: '', icon: '', summary: '', aliases: [] as string[], enabled: true });
 const filtered = computed(() => apps.value.filter((x) => (!category.value || x.category === category.value) && (!q.value || JSON.stringify(x).toLowerCase().includes(q.value.toLowerCase()))));
 
 async function loadCatalog() {
@@ -107,20 +110,23 @@ async function loadCatalog() {
   } catch (e) { error.value = e instanceof Error ? e.message : '读取失败'; ElMessage.error(error.value); }
   finally { loading.value = false; }
 }
-function newEntry() { editing.value = -1; Object.assign(entry, { id: '', name: '', category: category.value || 'other', url: '', icon: '', summary: '', aliases: '[]', enabled: true }); dialog.value = true; }
+function newEntry() { editing.value = -1; Object.assign(entry, { id: '', name: '', category: category.value || 'other', url: '', icon: '', summary: '', aliases: [], enabled: true }); dialog.value = true; }
 function edit(row: AdminRow) {
   editing.value = apps.value.indexOf(row);
-  Object.assign(entry, { id: String(row.id || ''), name: String(row.name || ''), category: String(row.category || ''), url: String(row.url || ''), icon: String(row.icon || ''), summary: String(row.summary || ''), aliases: JSON.stringify(row.aliases || []), enabled: Boolean(row.enabled) });
+  Object.assign(entry, { id: String(row.id || ''), name: String(row.name || ''), category: String(row.category || 'other'), url: String(row.url || ''), icon: String(row.icon || ''), summary: String(row.summary || ''), aliases: Array.isArray(row.aliases) ? row.aliases.map(String) : [], enabled: Boolean(row.enabled) });
   dialog.value = true;
 }
 function applyEntry() {
-  if (!entry.id.trim() || !entry.name.trim()) { ElMessage.warning('ID 和名称必填'); return; }
-  let aliases: unknown;
-  try { aliases = JSON.parse(entry.aliases || '[]'); if (!Array.isArray(aliases)) throw new Error(); }
-  catch { ElMessage.error('aliases 必须是 JSON 数组'); return; }
+  if (!entry.id.trim() || !entry.name.trim()) { ElMessage.warning('条目 ID 和名称必填'); return false; }
+  const aliases = [...new Set(entry.aliases.map((value) => value.trim()).filter(Boolean))];
   const item: AdminRow = editing.value >= 0 ? { ...apps.value[editing.value], ...entry, aliases } : { ...entry, aliases };
   if (editing.value < 0) apps.value.push(item); else apps.value.splice(editing.value, 1, item);
   dialog.value = false;
+  return true;
+}
+async function applyAndSave() {
+  if (!applyEntry()) return;
+  await saveCatalog();
 }
 async function saveCatalog() {
   saving.value = true;

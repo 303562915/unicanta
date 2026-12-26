@@ -11,12 +11,12 @@ const commentActions: AdminRowAction[] = [
 ];
 const views: AdminViewSpec[] = [
   { label: '分享方案', action: 'shared-plans', detailAction: 'shared-plan-detail', statusOptions: visibleStatus, rowActions: planActions },
-  { label: '方案评论', action: 'shared-plan-comments', statusOptions: visibleStatus, extraFilters: [{ key: 'plan_id', label: '方案 ID', placeholder: '分享方案 ID' }], rowActions: commentActions },
+  { label: '方案评论', action: 'shared-plan-comments', statusOptions: visibleStatus, extraFilters: [{ key: 'plan_id', label: '方案ID', placeholder: '分享方案ID' }], rowActions: commentActions },
 ];
 const actions: AdminActionSpec[] = [
-  { label: '隐藏方案', action: 'shared-plan-moderate', defaults: { id: '', hidden: true, reason: '' }, dangerous: true },
-  { label: '恢复方案', action: 'shared-plan-moderate', defaults: { id: '', hidden: false, reason: '' }, dangerous: true },
-  { label: '隐藏评论', action: 'shared-plan-comment-moderate', defaults: { id: '', hidden: true, reason: '' }, dangerous: true },
-  { label: '恢复评论', action: 'shared-plan-comment-moderate', defaults: { id: '', hidden: false, reason: '' }, dangerous: true },
+  { label: '隐藏方案', action: 'shared-plan-moderate', defaults: { id: '', hidden: true, reason: '违规内容' }, dangerous: true },
+  { label: '恢复方案', action: 'shared-plan-moderate', defaults: { id: '', hidden: false, reason: '后台恢复方案' }, dangerous: true },
+  { label: '隐藏评论', action: 'shared-plan-comment-moderate', defaults: { id: '', hidden: true, reason: '违规内容' }, dangerous: true },
+  { label: '恢复评论', action: 'shared-plan-comment-moderate', defaults: { id: '', hidden: false, reason: '后台恢复评论' }, dangerous: true },
 ];
 </script>

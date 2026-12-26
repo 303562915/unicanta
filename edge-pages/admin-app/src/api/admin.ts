@@ -51,11 +51,25 @@ export type AdminRowAction = {
   to?: (row: AdminRow, context: { contextId?: string }) => string;
   dangerous?: boolean;
   when?: (row: AdminRow) => boolean;
+  fields?: AdminActionField[] | ((row: AdminRow) => AdminActionField[]);
   payload?: (row: AdminRow, context: { contextId?: string }) => Record<string, unknown>;
   confirm?: string | ((row: AdminRow) => string);
 };
 export type AdminViewSpec = { label: string; action: AdminActionName; defaults?: Record<string, unknown>; detailAction?: AdminActionName; statusOptions?: Array<{ label: string; value: string }>; extraFilters?: Array<{ key: string; label: string; placeholder?: string; options?: Array<{ label: string; value: string }> }>; rowActions?: AdminRowAction[] };
-export type AdminActionSpec = { label: string; action: AdminActionName; defaults?: Record<string, unknown>; dangerous?: boolean; readOnly?: boolean; export?: boolean };
+export type AdminActionField = {
+  key: string;
+  label?: string;
+  type?: "text" | "textarea" | "number" | "select" | "switch" | "datetime";
+  options?: Array<{ label: string; value: string | number | boolean }>;
+  required?: boolean;
+  multiple?: boolean;
+  allowCreate?: boolean;
+  placeholder?: string;
+  min?: number;
+  max?: number;
+  step?: number;
+};
+export type AdminActionSpec = { label: string; action: AdminActionName; defaults?: Record<string, unknown>; fields?: AdminActionField[]; dangerous?: boolean; readOnly?: boolean; export?: boolean };
 export type AdminActionPayloads = {
   dashboard: { range: "day" | "week" | "month" | "custom"; from?: string; to?: string };
   "users-v2": PageRequest & { banned?: string; model?: string; codename?: string; rom?: string; region?: string; sort?: string; active_from?: string; active_to?: string };

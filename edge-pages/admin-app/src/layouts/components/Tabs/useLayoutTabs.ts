@@ -31,7 +31,18 @@ export function useLayoutTabs(
 
   const { tabMenuRef, scrollNavRef } = refs;
 
-  const tabList = computed(() => tabsStore.getTabs);
+  const uniqueTabs = (tabs: any[]) => {
+    const seen = new Set<string>();
+    const result: any[] = [];
+    for (const item of tabs) {
+      const path = typeof item?.path === "string" ? item.path : "";
+      if (!path || seen.has(path)) continue;
+      seen.add(path);
+      result.push(item);
+    }
+    return result;
+  };
+  const tabList = computed(() => uniqueTabs(tabsStore.getTabs));
   const activeTab = ref(route.fullPath);
 
   const activeTabSelector = computed(() => {
@@ -48,7 +59,7 @@ export function useLayoutTabs(
   const initTabs = () => {
     authStore.menuList.forEach((item: any) => {
       if (item.meta.isAffix == "1" && item.meta.isVisible == "1") {
-        tabsStore.addTab({
+        void tabsStore.addTab({
           icon: item.meta.icon,
           title: item.meta.title,
           path: item.path,
@@ -63,19 +74,21 @@ export function useLayoutTabs(
   const addTab = () => {
     const { meta, fullPath } = route;
     const existingTab = tabsStore.tabList.find((item: any) => item.path === fullPath);
-    const isAffixed = existingTab && existingTab.isAffix === "1";
+    if (existingTab) {
+      activeTab.value = existingTab.path;
+      return;
+    }
     const tab = {
       icon: meta.icon,
       title: meta.title as string,
       path: fullPath,
       name: route.name as string,
       isKeepAlive: route.meta.isKeepAlive,
-      isAffix: isAffixed ? "1" : (route.meta.isAffix || "0")
+      isAffix: route.meta.isAffix || "0"
     };
-    if (fullPath == HOME_URL) {
-      tab.isAffix = "1";
-    }
-    tabsStore.addTab(tab);
+    if (fullPath === HOME_URL) tab.isAffix = "1";
+    void tabsStore.addTab(tab);
+    activeTab.value = fullPath;
   };
 
   const removeTab = (fullPath: string) => {
@@ -138,9 +151,11 @@ export function useLayoutTabs(
   };
 
   onMounted(() => {
+    const unique = uniqueTabs(tabsStore.tabList);
+    if (unique.length !== tabsStore.tabList.length) void tabsStore.setTab(unique);
+    initTabs();
     addTab();
     setActiveTab();
-    initTabs();
     nextTick(() => {
       tabsDrop();
       refreshScrollState();

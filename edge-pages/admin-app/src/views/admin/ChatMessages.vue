@@ -19,7 +19,7 @@
       </div>
 
       <el-card v-if="groupInfo" shadow="never" class="group-card">
-        <template #header>群信息</template>
+        <template #header><div class="group-card-head"><span>群信息</span><el-button link type="primary" @click="openGroupEdit">修改群资料</el-button></div></template>
         <el-descriptions :column="2" border size="small">
           <el-descriptions-item label="群名称">{{ groupInfo.title || '—' }}</el-descriptions-item>
           <el-descriptions-item label="群 ID">{{ groupInfo.id }}</el-descriptions-item>
@@ -46,7 +46,7 @@
         </el-table-column>
         <el-table-column label="操作" width="110" fixed="right">
           <template #default="{ row }">
-            <el-button link :type="row.removed ? 'success' : 'warning'" :loading="actingId === row.id" @click="toggleRemoved(row)">{{ row.removed ? '恢复' : '撤回' }}</el-button>
+            <el-button link :type="row.removed ? 'success' : 'warning'" :loading="actingId === row.id" @click="toggleRemoved(row)">{{ row.removed ? '恢复消息' : '撤回消息' }}</el-button>
           </template>
         </el-table-column>
         <template #empty><el-empty :description="error ? '加载失败' : '暂无消息'" /></template>
@@ -55,11 +55,20 @@
         <el-pagination background layout="total, sizes, prev, pager, next" :total="total" :page-size="limit" :current-page="Math.floor(offset / limit) + 1" :page-sizes="[10, 20, 50, 100]" @size-change="changeLimit" @current-change="changePage" />
       </div>
     </el-card>
+    <el-dialog v-model="groupEditVisible" title="修改群资料" width="min(560px, 94vw)">
+      <el-form label-width="84px">
+        <el-form-item label="群 ID"><span>{{ groupForm.id }}</span></el-form-item>
+        <el-form-item label="群名称"><el-input v-model="groupForm.title" maxlength="120" /></el-form-item>
+        <el-form-item label="群简介"><el-input v-model="groupForm.intro" type="textarea" :rows="3" maxlength="600" show-word-limit /></el-form-item>
+        <el-form-item label="群公告"><el-input v-model="groupForm.announcement" type="textarea" :rows="4" maxlength="2000" show-word-limit /></el-form-item>
+      </el-form>
+      <template #footer><el-button @click="groupEditVisible = false">取消</el-button><el-button type="primary" :loading="groupSaving" @click="saveGroupInfo">保存群资料</el-button></template>
+    </el-dialog>
   </section>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref, watch } from "vue";
+import { onMounted, reactive, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { Refresh, Search } from "@element-plus/icons-vue";
@@ -74,6 +83,8 @@ const groups = ref<GroupRow[]>([]); const groupId = ref(""); const groupInfo = r
 const status = ref(""); const search = ref("");
 const rows = ref<MessageRow[]>([]); const total = ref(0); const offset = ref(0); const limit = ref(20);
 const actingId = ref("");
+const groupEditVisible = ref(false), groupSaving = ref(false);
+const groupForm = reactive({ id: "", title: "", intro: "", announcement: "" });
 
 function time(value?: string) { return value ? new Date(value).toLocaleString("zh-CN", { hour12: false }) : "—"; }
 
@@ -109,7 +120,9 @@ function changeLimit(size: number) { limit.value = size; offset.value = 0; void 
 function changePage(page: number) { offset.value = (page - 1) * limit.value; void loadMessages(); }
 
 async function toggleRemoved(row: MessageRow) {
-  const text = row.removed ? "确认恢复该消息？" : "确认撤回该消息？";
+  const text = row.removed
+    ? `确认恢复消息 #${row.id}？恢复后群成员将重新可见。`
+    : `确认撤回消息 #${row.id}？撤回后群成员将看不到正文。`;
   try { await ElMessageBox.confirm(text, "消息审核", { type: "warning", confirmButtonText: "确认" }); } catch { return; }
   actingId.value = row.id;
   try {
@@ -121,6 +134,29 @@ async function toggleRemoved(row: MessageRow) {
   finally { actingId.value = ""; }
 }
 
+function openGroupEdit() {
+  if (!groupInfo.value) return;
+  Object.assign(groupForm, {
+    id: String(groupInfo.value.id),
+    title: groupInfo.value.title || "",
+    intro: groupInfo.value.intro || "",
+    announcement: groupInfo.value.announcement || "",
+  });
+  groupEditVisible.value = true;
+}
+async function saveGroupInfo() {
+  if (!groupForm.id || !groupForm.title.trim()) { ElMessage.warning("请填写群名称"); return; }
+  groupSaving.value = true;
+  try {
+    const result = await adminPost<{ ok: boolean }>("chat-group-update", {
+      id: groupForm.id, title: groupForm.title.trim(), intro: groupForm.intro, announcement: groupForm.announcement,
+    });
+    if (result.ok !== true) throw new Error("服务端未确认保存");
+    groupEditVisible.value = false; ElMessage.success("群资料已保存");
+    await loadGroups(); await loadGroupInfo();
+  } catch (reason) { ElMessage.error(reason instanceof Error ? reason.message : "保存失败"); }
+  finally { groupSaving.value = false; }
+}
 function applyQueryGroup() {
   const value = route.query.group_id;
   if (typeof value === "string" && value !== "") groupId.value = value;
@@ -140,6 +176,7 @@ onMounted(() => { applyQueryGroup(); void loadGroups(); void loadGroupInfo(); vo
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
 .total { margin-left: auto; color: var(--el-text-color-secondary); }
 .group-card { margin-bottom: 12px; }
+.group-card-head { display: flex; align-items: center; justify-content: space-between; }
 .responsive-table { width: 100%; overflow: auto; }
 .pager { display: flex; justify-content: flex-end; overflow-x: auto; margin-top: 16px; }
 .muted { color: var(--el-text-color-secondary); font-size: 12px; margin-left: 4px; }

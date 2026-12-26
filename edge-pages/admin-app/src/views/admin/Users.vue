@@ -102,6 +102,25 @@
         <el-empty v-else description="暂无管理事件" :image-size="48" />
       </div>
     </el-drawer>
+
+    <el-dialog v-model="banDialog" title="封禁用户" width="min(520px, 94vw)" :close-on-click-modal="false">
+      <el-descriptions :column="1" border size="small">
+        <el-descriptions-item label="用户 ID">{{ banTarget?.id || '—' }}</el-descriptions-item>
+        <el-descriptions-item label="昵称">{{ banTarget?.name || '未设置昵称' }}</el-descriptions-item>
+      </el-descriptions>
+      <el-form label-width="84px" class="ban-form">
+        <el-form-item label="封禁理由">
+          <el-select v-model="banPreset" style="width:100%">
+            <el-option v-for="item in banReasons" :key="item" :label="item" :value="item" />
+          </el-select>
+        </el-form-item>
+        <el-form-item v-if="banPreset === '其他（自定义）'" label="自定义理由">
+          <el-input v-model="banCustomReason" maxlength="200" show-word-limit placeholder="填写封禁理由" />
+        </el-form-item>
+      </el-form>
+      <el-alert title="将同时封禁用户身份、已登记设备与 Token 指纹。当前管理接口不支持设置到期天数。" type="info" :closable="false" />
+      <template #footer><el-button @click="banDialog = false">取消</el-button><el-button type="danger" :loading="banSaving" @click="confirmBan">确认封禁</el-button></template>
+    </el-dialog>
   </section>
 </template>
 
@@ -131,6 +150,9 @@ const search = ref(""); const status = ref("");
 const rows = ref<UserRow[]>([]); const total = ref(0); const offset = ref(0); const limit = ref(20);
 const detailVisible = ref(false); const detailError = ref(""); const detail = ref<UserDetail | null>(null);
 const noteSaving = ref(false); const noteForm = reactive({ note: "", tagsText: "" });
+const banDialog = ref(false), banSaving = ref(false), banTarget = ref<UserRow | UserDetail | null>(null);
+const banPreset = ref("广告"), banCustomReason = ref("");
+const banReasons = ["广告", "骚扰", "违规内容", "其他（自定义）"];
 
 const CONTRIBUTION_LABELS: Record<string, string> = {
   comments: "评论", community_comments_shadow: "影子评论", community_posts: "帖子", posts_snapshot: "快照帖子",
@@ -168,19 +190,29 @@ function goAirportReviews(user: UserRow | UserDetail) { void router.push({ path:
 function goBans(user: UserRow | UserDetail) { void router.push({ path: "/bans", query: { q: String(user.id) } }); }
 
 async function toggleBan(row: UserRow | UserDetail) {
-  const banned = Boolean(row.banned);
-  const label = banned ? "解封用户" : "封禁用户";
-  const text = banned ? `确认解封用户 ${row.name || row.id}？` : `确认封禁用户 ${row.name || row.id}（用户、设备指纹、Token 指纹）？`;
-  try { await ElMessageBox.confirm(text, label, { type: "warning", confirmButtonText: "确认" }); } catch { return; }
+  if (!row.banned) {
+    banTarget.value = row; banPreset.value = "广告"; banCustomReason.value = ""; banDialog.value = true; return;
+  }
+  try { await ElMessageBox.confirm(`确认解封用户 ${row.name || row.id}，并解除关联设备与 Token 指纹封禁？`, "解封用户", { type: "warning", confirmButtonText: "确认解封" }); } catch { return; }
   try {
-    const result = banned
-      ? await adminPost<{ ok: boolean }>("unban-v2", { id: `user:${row.id}`, kind: "user", include_fingerprints: true })
-      : await adminPost<{ ok: boolean }>("ban-v2", { user_id: row.id, kinds: ["user", "device", "token"], reason: "后台封禁" });
+    const result = await adminPost<{ ok: boolean }>("unban-v2", { id: `user:${row.id}`, kind: "user", include_fingerprints: true });
     if (result.ok !== true) throw new Error("服务端未确认");
-    ElMessage.success(banned ? "已解封" : "已封禁");
-    await load();
+    ElMessage.success("用户已解封"); await load();
     if (detailVisible.value && detail.value?.id === row.id) await loadDetail(row.id);
-  } catch (reason) { ElMessage.error(reason instanceof Error ? reason.message : "操作失败"); }
+  } catch (reason) { ElMessage.error(reason instanceof Error ? reason.message : "解封失败"); }
+}
+async function confirmBan() {
+  const row = banTarget.value; if (!row) return;
+  const reason = banPreset.value === "其他（自定义）" ? banCustomReason.value.trim() : banPreset.value;
+  if (!reason) { ElMessage.warning("请填写封禁理由"); return; }
+  banSaving.value = true;
+  try {
+    const result = await adminPost<{ ok: boolean }>("ban-v2", { user_id: row.id, kinds: ["user", "device", "token"], reason });
+    if (result.ok !== true) throw new Error("服务端未确认");
+    banDialog.value = false; ElMessage.success("用户已封禁"); await load();
+    if (detailVisible.value && detail.value?.id === row.id) await loadDetail(row.id);
+  } catch (reasonError) { ElMessage.error(reasonError instanceof Error ? reasonError.message : "封禁失败"); }
+  finally { banSaving.value = false; }
 }
 async function saveNote() {
   if (!detail.value) return;

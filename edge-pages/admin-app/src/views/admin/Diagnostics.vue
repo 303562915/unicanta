@@ -67,7 +67,7 @@ const views: AdminViewSpec[] = [
   { label: '遥测事件', action: 'diagnostics-list', defaults: { domain: 'telemetry' }, detailAction: 'diagnostics-detail', statusOptions: diagStatus, rowActions: diagRowActions('telemetry') },
 ];
 const actions: AdminActionSpec[] = [
-  { label: '更新状态与内部备注', action: 'diagnostics-note-save', defaults: { domain: 'update', id: '', status: 'open', note: '' }, dangerous: true },
+  { label: '更新状态与内部备注', action: 'diagnostics-note-save', defaults: { domain: 'update', id: '', status: 'open', note: '后台处理' }, dangerous: true },
   { label: '读取诊断摘要 JSON', action: 'diagnostics-summary', defaults: {}, readOnly: true },
 ];
 const summaryDomain = ref(''), summaryRange = ref<string[] | null>(null);

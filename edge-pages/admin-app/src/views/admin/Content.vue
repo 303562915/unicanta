@@ -1,11 +1,11 @@
-<template><AdminWorkbench title="内容审核" subtitle="按内容域、关键字、状态与时间筛选分页；表格里可直接隐藏/恢复，其他操作也只需选行后填表" :views="views" :actions="actions" /></template>
+<template><AdminWorkbench title="内容审核" subtitle="按内容域、关键字、状态与时间筛选分页；表格里可直接隐藏/恢复，其他操作选中行后填表" :views="views" :actions="actions" /></template>
 <script setup lang="ts">
 import AdminWorkbench from '@/components/admin/AdminWorkbench.vue';
 import type { AdminActionSpec, AdminRowAction, AdminViewSpec } from '@/api/admin';
 const visibleStatus = [{ label: '可见', value: 'visible' }, { label: '已隐藏', value: 'hidden' }, { label: '全部', value: 'all' }];
 const localSources = [{ label: '本地', value: 'local' }, { label: '快照', value: 'snapshot' }];
 const commentSources = [{ label: '本地', value: 'local' }, { label: '影子', value: 'shadow' }];
-const authorFilter = { key: 'author_id', label: '作者 ID', placeholder: '用户 ID' };
+const authorFilter = { key: 'author_id', label: '作者ID', placeholder: '用户ID（可清除）' };
 const sourceFilter = (options: Array<{ label: string; value: string }>) => [{ key: 'source', label: '来源', options }, authorFilter];
 const contentRowActions = (domain: string): AdminRowAction[] => [
   {

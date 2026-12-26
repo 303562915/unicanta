@@ -12,6 +12,9 @@ const messageActions: AdminRowAction[] = [
 ];
 const groupActions: AdminRowAction[] = [
   { label: '消息', to: (row) => `/chat-messages?group_id=${encodeURIComponent(String(row.id))}` },
+  { label: '编辑群资料', action: 'chat-group-update', payload: (row) => ({ id: row.id, title: String(row.title || ''), intro: String(row.intro || ''), announcement: String(row.announcement || '') }), fields: [
+    { key: 'title', label: '群名称', required: true }, { key: 'intro', label: '群简介', type: 'textarea' }, { key: 'announcement', label: '群公告', type: 'textarea' },
+  ], confirm: (row) => `保存群组「${String(row.title || row.id)}」的资料？` },
 ];
 const views: AdminViewSpec[] = [
   { label: '群组', action: 'chat-groups', statusOptions: groupStatus, rowActions: groupActions },
@@ -19,7 +22,6 @@ const views: AdminViewSpec[] = [
   { label: '消息', action: 'chat-messages', defaults: { group_id: '' }, statusOptions: messageStatus, rowActions: messageActions },
 ];
 const actions: AdminActionSpec[] = [
-  { label: '修改群资料', action: 'chat-group-update', defaults: { id: '', title: '', announcement: '', intro: '' } },
   { label: '撤回消息', action: 'chat-message-moderate', defaults: { id: '', removed: true, reason: '' }, dangerous: true },
   { label: '恢复消息', action: 'chat-message-moderate', defaults: { id: '', removed: false, reason: '' }, dangerous: true },
   { label: '移除群成员', action: 'chat-member-remove', defaults: { conversation_id: '', member: '', reason: '' }, dangerous: true },

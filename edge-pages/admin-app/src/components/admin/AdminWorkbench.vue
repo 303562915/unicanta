@@ -22,36 +22,43 @@
           </el-select>
           <el-input v-else v-model="extraFilters[filter.key]" clearable :placeholder="filter.placeholder || filter.label" style="width: 150px" @keyup.enter="searchNow" @clear="searchNow" />
         </template>
-        <el-input v-if="view.defaults?.domain !== undefined" v-model="domainFilter" placeholder="domain" style="width:150px" @keyup.enter="searchNow" />
-        <el-input v-if="view.defaults?.group_id !== undefined" v-model="contextId" placeholder="group_id" style="width:150px" @keyup.enter="searchNow" />
-        <el-input v-if="view.defaults?.id !== undefined" v-model="contextId" placeholder="id" style="width:150px" @keyup.enter="searchNow" />
+        <el-input v-if="view.defaults?.group_id !== undefined" v-model="contextId" placeholder="群组ID" style="width:150px" @keyup.enter="searchNow" />
+        <el-input v-if="view.defaults?.id !== undefined" v-model="contextId" placeholder="对象ID" style="width:150px" @keyup.enter="searchNow" />
         <el-date-picker v-model="dateRange" type="daterange" value-format="YYYY-MM-DD" start-placeholder="开始日期" end-placeholder="结束日期" @change="searchNow" />
         <el-button type="primary" :icon="Search" @click="searchNow">查询</el-button>
+        <el-button v-if="actions.length" type="warning" plain @click="openActionDialog">更多操作 / 批量操作</el-button>
+        <el-tag v-if="selectedRow" closable @close="clearSelection">已选对象：{{ rowSummary(selectedRow) }}</el-tag>
         <span class="total">{{ total === null ? '总数未知' : `共 ${total} 条` }}</span>
       </div>
-      <div v-if="actions.length" class="action-panel">
+      <el-dialog v-model="actionVisible" title="更多操作 / 批量操作" width="min(760px, 94vw)" destroy-on-close>
+        <div class="action-dialog-summary">
+          <el-alert v-if="selectedRow" :title="`已选对象：${rowSummary(selectedRow)}`" type="success" :closable="false" />
+          <el-alert v-else title="请先在表格中选中一行；系统会自动填入对象 ID、用户 ID、机场 ID 等字段" type="info" :closable="false" />
+        </div>
         <div class="toolbar action-head">
           <el-select v-model="selectedActionIndex" placeholder="选择操作" style="width: 240px">
             <el-option v-for="(action, index) in actions" :key="index" :label="action.label" :value="index" />
           </el-select>
-          <el-tag v-if="selectedRow" closable @close="selectedRow = null">已选行 #{{ rowLabel(selectedRow) }}</el-tag>
-          <el-button v-if="selectedRow" link type="primary" @click="applyRowToForm(selectedRow)">填入选中行</el-button>
-          <el-button v-if="!selectedSpec?.readOnly" type="warning" :loading="actionLoading" @click="runAction">执行操作</el-button>
-          <el-button v-else type="primary" :loading="actionLoading" @click="runAction">读取数据</el-button>
         </div>
         <div v-if="actionFields.length" class="action-form">
           <div v-for="field in actionFields" :key="field.key" class="action-field">
             <label>{{ field.label }}<span v-if="field.required" class="required">*</span></label>
             <el-switch v-if="field.type === 'switch'" v-model="actionForm[field.key]" />
-            <el-input-number v-else-if="field.type === 'number'" v-model="actionForm[field.key]" :min="field.min ?? -1000000000" :max="field.max ?? 1000000000" controls-position="right" style="width: 160px" />
-            <el-select v-else-if="field.type === 'select'" v-model="actionForm[field.key]" clearable filterable :multiple="Boolean(field.multiple)" :allow-create="Boolean(field.allowCreate)" :default-first-option="Boolean(field.allowCreate)" :reserve-keyword="false" :placeholder="field.placeholder || field.label" style="width: 190px">
-              <el-option v-for="option in field.options || []" :key="String(option.value)" :label="option.label" :value="option.value" />
+            <el-input-number v-else-if="field.type === 'number'" v-model="actionForm[field.key]" :min="field.min ?? -1000000000" :max="field.max ?? 1000000000" :step="field.step ?? 1" controls-position="right" style="width: 190px" />
+            <el-date-picker v-else-if="field.type === 'datetime'" v-model="actionForm[field.key]" type="datetime" value-format="YYYY-MM-DDTHH:mm:ssZ" placeholder="选择日期和时间（自动带时区偏移）" style="width: 220px" />
+            <el-select v-else-if="field.type === 'select'" v-model="actionForm[field.key]" clearable filterable :multiple="Boolean(field.multiple)" :allow-create="Boolean(field.allowCreate)" :default-first-option="Boolean(field.allowCreate)" :reserve-keyword="false" :placeholder="field.placeholder || field.label" style="width: 220px">
+              <el-option v-for="option in optionsFor(field, actionForm[field.key])" :key="String(option.value)" :label="option.label" :value="option.value" />
             </el-select>
-            <el-input v-else-if="field.type === 'textarea'" v-model="actionForm[field.key]" type="textarea" :autosize="{ minRows: 1, maxRows: 4 }" :placeholder="field.placeholder || field.label" style="width: 260px" />
-            <el-input v-else v-model="actionForm[field.key]" :placeholder="field.placeholder || field.label" style="width: 200px" />
+            <el-input v-else-if="field.type === 'textarea'" v-model="actionForm[field.key]" type="textarea" :autosize="{ minRows: 1, maxRows: 4 }" :placeholder="field.placeholder || field.label" style="width: min(420px, 100%)" />
+            <el-input v-else v-model="actionForm[field.key]" :placeholder="field.placeholder || field.label" style="width: 220px" />
           </div>
         </div>
-      </div>
+        <template #footer>
+          <el-button @click="actionVisible = false">取消</el-button>
+          <el-button v-if="!selectedSpec?.readOnly" type="warning" :loading="actionLoading" @click="runAction">执行操作</el-button>
+          <el-button v-else type="primary" :loading="actionLoading" @click="runAction">读取数据</el-button>
+        </template>
+      </el-dialog>
       <el-table v-loading="loading" :data="rows" stripe border class="responsive-table" empty-text="" :row-class-name="rowClass">
         <el-table-column v-if="actions.length" label="选择" width="74" fixed="left">
           <template #default="scope"><el-button link type="primary" @click="selectRow(scope.row)">选中</el-button></template>
@@ -90,8 +97,36 @@
     </el-drawer>
     <el-dialog v-model="resultVisible" title="操作结果" width="min(720px, 92vw)">
       <el-alert v-if="resultError" :title="resultError" type="error" show-icon />
-      <el-table v-if="resultItems.length" :data="resultItems" border><el-table-column v-for="key in resultColumns" :key="key" :prop="key" :label="key" min-width="140" /></el-table>
+      <el-table v-if="resultItems.length" :data="resultItems" border><el-table-column v-for="key in resultColumns" :key="key" :prop="key" :label="columnLabel(key)" min-width="140" /></el-table>
       <pre v-else class="detail-json">{{ resultText }}</pre>
+    </el-dialog>
+    <el-dialog v-model="rowEditVisible" :title="rowEditItem ? rowActionLabel(rowEditItem, rowEditRow || {}) : '填写操作信息'" width="min(600px, 94vw)" destroy-on-close>
+      <el-alert v-if="rowEditRow" :title="rowEditSummary(rowEditRow, rowEditItem)" type="info" :closable="false" style="margin-bottom:12px" />
+      <div class="action-form">
+        <div v-for="field in (rowEditItem && rowEditRow ? rowActionFields(rowEditItem, rowEditRow) : [])" :key="field.key" class="action-field">
+          <label>{{ field.label }}<span v-if="field.required" class="required">*</span></label>
+          <el-switch v-if="field.type === 'switch'" v-model="rowEditForm[field.key]" />
+          <el-input-number v-else-if="field.type === 'number'" v-model="rowEditForm[field.key]" :min="field.min ?? -1000000000" :max="field.max ?? 1000000000" :step="field.step ?? 1" controls-position="right" />
+          <el-date-picker v-else-if="field.type === 'datetime'" v-model="rowEditForm[field.key]" type="datetime" value-format="YYYY-MM-DDTHH:mm:ssZ" placeholder="选择日期和时间（自动带时区偏移）" />
+          <el-select v-else-if="field.type === 'select'" v-model="rowEditForm[field.key]" clearable filterable :multiple="Boolean(field.multiple)" :allow-create="Boolean(field.allowCreate)" :default-first-option="Boolean(field.allowCreate)" :reserve-keyword="false" :placeholder="field.placeholder || field.label">
+            <el-option v-for="option in optionsFor(field, rowEditForm[field.key])" :key="String(option.value)" :label="option.label" :value="option.value" />
+          </el-select>
+          <el-input v-else-if="field.type === 'textarea'" v-model="rowEditForm[field.key]" type="textarea" :autosize="{ minRows: 2, maxRows: 5 }" :placeholder="field.placeholder || field.label" />
+          <el-input v-else v-model="rowEditForm[field.key]" :placeholder="field.placeholder || field.label" />
+        </div>
+      </div>
+      <template #footer><el-button @click="rowEditVisible = false">取消</el-button><el-button type="warning" :loading="rowActionLoading === (rowEditRow && rowEditItem ? rowActionKey(rowEditRow, rowEditItem) : '')" @click="confirmRowEdit">确认执行</el-button></template>
+    </el-dialog>
+    <el-dialog v-model="rowConfirmVisible" :title="rowConfirmItem ? rowActionLabel(rowConfirmItem, rowConfirmRow || {}) : '确认操作'" width="min(520px, 94vw)" destroy-on-close>
+      <el-alert v-if="rowConfirmRow" :title="`对象：${rowSummary(rowConfirmRow)}`" type="info" :closable="false" style="margin-bottom:12px" />
+      <p v-if="rowConfirmRow && rowConfirmItem" class="confirm-text">{{ rowActionConfirmText(rowConfirmItem, rowConfirmRow) || '确认执行该操作？' }}</p>
+      <div class="action-field" style="width:100%">
+        <label>原因<span class="required">*</span></label>
+        <el-select v-model="rowConfirmReason" filterable allow-create default-first-option clearable placeholder="选择常用原因，也可输入自定义内容" style="width:100%">
+          <el-option v-for="option in rowConfirmOptions" :key="String(option.value)" :label="option.label" :value="option.value" />
+        </el-select>
+      </div>
+      <template #footer><el-button @click="rowConfirmVisible = false">取消</el-button><el-button type="warning" :loading="rowActionLoading === (rowConfirmRow && rowConfirmItem ? rowActionKey(rowConfirmRow, rowConfirmItem) : '')" @click="confirmRowAction">确认执行</el-button></template>
     </el-dialog>
   </section>
 </template>
@@ -102,11 +137,12 @@ import { useRoute, useRouter } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { Refresh, Search } from "@element-plus/icons-vue";
 import { adminExport, adminPost, type AdminRow } from "@/api/admin";
+import { labelColumn } from "./columnLabels";
 
-import type { AdminActionSpec, AdminRowAction, AdminViewSpec } from "@/api/admin";
+import type { AdminActionField, AdminActionSpec, AdminRowAction, AdminViewSpec } from "@/api/admin";
 
 type FieldOption = { label: string; value: string | number | boolean };
-type ActionField = { key: string; label: string; type?: "text" | "textarea" | "number" | "select" | "switch"; options?: FieldOption[]; required?: boolean; multiple?: boolean; allowCreate?: boolean; placeholder?: string; min?: number; max?: number };
+type ActionField = AdminActionField & { label: string; type: "text" | "textarea" | "number" | "select" | "switch" | "datetime"; options?: FieldOption[]; required?: boolean; multiple?: boolean; allowCreate?: boolean; placeholder?: string; min?: number; max?: number; step?: number };
 
 const FIELD_LABELS: Record<string, string> = {
   id: "对象 ID", user_id: "用户 ID", conversation_id: "群组 ID", group_id: "群组 ID", plan_id: "方案 ID",
@@ -177,31 +213,44 @@ function selectOptions(action: string, key: string): FieldOption[] | null {
   if (key === "kinds") return [option("user", "用户"), option("device", "设备指纹"), option("token", "Token 指纹")];
   return null;
 }
+const COMMON_REASONS: FieldOption[] = ["违规内容", "广告", "重复", "不实信息", "后台处理", "其他"].map((value) => ({ label: value, value }));
 function buildActionFields(spec: AdminActionSpec | undefined): ActionField[] {
   if (!spec) return [];
   const defaults = spec.defaults || {};
   const required = new Set(REQUIRED_FIELDS[spec.action] || []);
   if (spec.dangerous && Object.prototype.hasOwnProperty.call(defaults, "reason")) required.add("reason");
+  const explicit = new Map((spec.fields || []).map((field) => [field.key, field]));
   const fields: ActionField[] = [];
   for (const [key, value] of Object.entries(defaults)) {
-    const field: ActionField = { key, label: FIELD_LABELS[key] || key, required: required.has(key) };
-    if (typeof value === "boolean") field.type = "switch";
-    else if (typeof value === "number") field.type = "number";
-    else if (Array.isArray(value)) {
-      field.type = "select"; field.multiple = true; field.allowCreate = key === "tags";
-      const options = selectOptions(spec.action, key); if (options) field.options = options;
-    } else {
-      const options = selectOptions(spec.action, key);
-      if (options) { field.type = "select"; field.options = options; }
-      else if (["reason", "note", "announcement", "intro", "detail"].includes(key)) field.type = "textarea";
-      else field.type = "text";
+    const declared = explicit.get(key);
+    const field: ActionField = {
+      ...(declared || {}),
+      key,
+      label: declared?.label || FIELD_LABELS[key] || labelColumn(key),
+      type: (declared?.type || "text") as ActionField["type"],
+      required: declared?.required ?? required.has(key),
+    };
+    if (!declared) {
+      if (typeof value === "boolean") field.type = "switch";
+      else if (typeof value === "number") field.type = "number";
+      else if (Array.isArray(value)) { field.type = "select"; field.multiple = true; field.allowCreate = key === "tags"; }
+      else {
+        const options = selectOptions(spec.action, key);
+        if (options) { field.type = "select"; field.options = options; }
+        else if (["reason", "note", "announcement", "intro", "detail"].includes(key)) field.type = "textarea";
+      }
     }
-    if (key === "payment_time") field.placeholder = "如 2026-12-26T10:00:00Z";
-    if (key === "idempotency_key") field.placeholder = "唯一 key，重复提交不会重复调整";
-    if (key === "delta") { field.min = -100000; field.max = 100000; }
-    if (key === "price") { field.min = 1; field.max = 5000; }
-    if (key === "stock") { field.min = 0; field.max = 999; }
+    if (key === "reason" && !declared) { field.type = "select"; field.options = COMMON_REASONS; field.allowCreate = true; field.placeholder = "选择常用原因，也可输入自定义内容"; }
+    if (key === "note" && !declared) { field.type = "select"; field.options = COMMON_REASONS; field.allowCreate = true; field.placeholder = "选择常用备注，也可输入自定义内容"; }
+    if (key === "payment_time" && !declared) { field.type = "datetime"; field.placeholder = "选择日期和时间（自动带时区偏移）"; }
+    if (key === "idempotency_key" && !field.placeholder) field.placeholder = "唯一 key，重复提交不会重复调整";
+    if (key === "delta") { field.min ??= -100000; field.max ??= 100000; field.step ??= 1; }
+    if (key === "price") { field.min ??= 1; field.max ??= 5000; field.step ??= 1; }
+    if (key === "stock") { field.min ??= 0; field.max ??= 999; field.step ??= 1; }
     fields.push(field);
+  }
+  for (const field of spec.fields || []) {
+    if (!fields.some((item) => item.key === field.key)) fields.push({ ...field, label: field.label || FIELD_LABELS[field.key] || labelColumn(field.key), type: field.type || "text", required: field.required ?? required.has(field.key) });
   }
   return fields;
 }
@@ -214,7 +263,11 @@ const rows = ref<AdminRow[]>([]); const total = ref<number | null>(null); const 
 const detailVisible = ref(false); const detailText = ref(""); const resultVisible = ref(false); const resultText = ref(""); const resultItems = ref<AdminRow[]>([]);
 const actions = computed(() => props.actions || []);
 const selectedActionIndex = ref(0); const selectedRow = ref<AdminRow | null>(null); const activeRemovals = ref<AdminRow[]>([]);
+const actionVisible = ref(false);
 const actionForm = reactive<Record<string, any>>({});
+const rowEditVisible = ref(false); const rowEditItem = ref<AdminRowAction | null>(null); const rowEditRow = ref<AdminRow | null>(null); const rowEditForm = reactive<Record<string, any>>({});
+const rowConfirmVisible = ref(false); const rowConfirmItem = ref<AdminRowAction | null>(null); const rowConfirmRow = ref<AdminRow | null>(null); const rowConfirmReason = ref("");
+const rowConfirmOptions = computed<FieldOption[]>(() => optionsFor({ key: "reason", label: "原因", type: "select", options: COMMON_REASONS }, rowConfirmReason.value));
 const selectedSpec = computed(() => actions.value[selectedActionIndex.value] || actions.value[0]);
 const actionFields = computed(() => buildActionFields(selectedSpec.value));
 const view = computed(() => props.views[viewIndex.value] || props.views[0]);
@@ -223,29 +276,120 @@ const hasRowActions = computed(() => (view.value?.rowActions?.length ?? 0) > 0);
 function rowActionsFor(row: AdminRow): AdminRowAction[] { return (view.value?.rowActions || []).filter((item) => !item.when || item.when(row)); }
 function rowActionLabel(item: AdminRowAction, row: AdminRow) { return typeof item.label === "function" ? item.label(row) : item.label; }
 function rowActionKey(row: AdminRow, item: AdminRowAction) { return `${rowLabel(row)}|${rowActionLabel(item, row)}`; }
+function optionsFor(field: ActionField, value: unknown): FieldOption[] {
+  const options = field.options || [];
+  if (value === undefined || value === null || value === "" || Array.isArray(value)) return options;
+  if (options.some((item) => String(item.value) === String(value))) return options;
+  return [{ label: String(value), value: value as string | number | boolean }, ...options];
+}
+function rowActionFields(item: AdminRowAction, row: AdminRow): ActionField[] {
+  const declared = typeof item.fields === "function" ? item.fields(row) : item.fields;
+  return (declared || []).map((field) => ({
+    ...field,
+    label: field.label || FIELD_LABELS[field.key] || labelColumn(field.key),
+    type: field.type || "text",
+    options: field.options || (field.key === "reason" || field.key === "note" ? COMMON_REASONS : undefined),
+    allowCreate: field.allowCreate ?? (field.key === "reason" || field.key === "note"),
+  }));
+}
+function fillRowEditForm(fields: ActionField[], base: Record<string, unknown>) {
+  for (const key of Object.keys(rowEditForm)) delete rowEditForm[key];
+  for (const field of fields) {
+    let value = base[field.key];
+    if (field.type === "datetime" && typeof value === "string") value = value.replace(/\.\d{3}Z$/, "Z");
+    rowEditForm[field.key] = value ?? (field.type === "switch" ? false : field.type === "number" ? undefined : "");
+  }
+}
+async function submitRowAction(row: AdminRow, item: AdminRowAction, payload: Record<string, unknown>) {
+  if (!item.action) return;
+  rowActionLoading.value = rowActionKey(row, item);
+  try {
+    const result = await adminPost<unknown>(item.action, payload);
+    if (!result || typeof result !== "object" || (result as Record<string, unknown>).ok !== true) throw new Error("服务端未确认 ok:true，未报告成功");
+    ElMessage.success("操作完成"); clearSelection(); await load();
+  } catch (reason) { ElMessage.error(reason instanceof Error ? reason.message : "操作失败"); }
+  finally { rowActionLoading.value = ""; }
+}
 async function runRowAction(row: AdminRow, item: AdminRowAction) {
   const label = rowActionLabel(item, row);
   const context = { contextId: contextId.value };
   if (item.to) { void router.push(item.to(row, context)); return; }
+  if (!item.action || !item.payload) return;
+  const basePayload = item.payload(row, context);
+  const fields = rowActionFields(item, row);
+  if (fields.length) {
+    rowEditRow.value = row; rowEditItem.value = item; fillRowEditForm(fields, basePayload); rowEditVisible.value = true; return;
+  }
+  const hasReason = Object.prototype.hasOwnProperty.call(basePayload, "reason");
+  if (hasReason) {
+    rowConfirmRow.value = row; rowConfirmItem.value = item; rowConfirmReason.value = String(basePayload.reason || "后台处理"); rowConfirmVisible.value = true; return;
+  }
   const text = typeof item.confirm === "function" ? item.confirm(row) : (item.confirm || `确认执行「${label}」？`);
   try { await ElMessageBox.confirm(text, "确认操作", { type: "warning", confirmButtonText: "确认" }); } catch { return; }
-  if (!item.action || !item.payload) return;
-  rowActionLoading.value = rowActionKey(row, item);
-  try {
-    const result = await adminPost<unknown>(item.action, item.payload(row, context));
-    if (!result || typeof result !== "object" || (result as Record<string, unknown>).ok !== true) throw new Error("服务端未确认 ok:true，未报告成功");
-    ElMessage.success("操作完成"); await load();
-  } catch (reason) { ElMessage.error(reason instanceof Error ? reason.message : "操作失败"); }
-  finally { rowActionLoading.value = ""; }
+  await submitRowAction(row, item, basePayload);
+}
+async function confirmRowEdit() {
+  const row = rowEditRow.value, item = rowEditItem.value;
+  if (!row || !item || !item.action || !item.payload) return;
+  const base = item.payload(row, { contextId: contextId.value });
+  const payload: Record<string, unknown> = { ...base };
+  if (item.action === "points-adjust" && !String(payload.idempotency_key || "").trim()) {
+    payload.idempotency_key = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `admin-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  }
+  for (const field of rowActionFields(item, row)) {
+    let value = rowEditForm[field.key];
+    if (typeof value === "string") value = value.trim();
+    if (field.required && (value === undefined || value === null || value === "" || (Array.isArray(value) && value.length === 0))) { ElMessage.warning(`请填写：${field.label}`); return; }
+    if (value !== undefined) payload[field.key] = value;
+  }
+  rowEditVisible.value = false;
+  await submitRowAction(row, item, payload);
+}
+async function confirmRowAction() {
+  const row = rowConfirmRow.value, item = rowConfirmItem.value;
+  if (!row || !item || !item.action || !item.payload) return;
+  const reason = rowConfirmReason.value.trim();
+  if (!reason) { ElMessage.warning("请填写理由"); return; }
+  const base = item.payload(row, { contextId: contextId.value });
+  rowConfirmVisible.value = false;
+  await submitRowAction(row, item, { ...base, reason });
 }
 const columns = computed(() => {
   const keys = rows.value[0] ? Object.keys(rows.value[0]) : [];
   return keys.filter((key) => !/(^code$|token|device_key|secret|password|stack|raw)/i.test(key)).slice(0, 9);
 });
 const resultColumns = computed(() => resultItems.value[0] ? Object.keys(resultItems.value[0]).filter((key) => !/(^code$|token|secret|password)/i.test(key)) : []);
-function columnLabel(key: string) { return key.replace(/_/g, " "); }
+function columnLabel(key: string) { return labelColumn(key); }
 function cell(value: unknown) { if (value == null) return "—"; if (typeof value === "object") return JSON.stringify(value); return String(value); }
 function rowLabel(row: AdminRow) { return String(row.id ?? row.target_id ?? row.user_id ?? row.member ?? ""); }
+function rowSummary(row: AdminRow) {
+  const parts = [
+    row.title ?? row.name ?? row.pkg ?? row.domain ?? row.action,
+    row.author ?? row.user_id ?? row.airport_name ?? row.member_name,
+    rowLabel(row) ? `#${rowLabel(row)}` : "",
+  ].filter((item) => item !== undefined && item !== null && String(item).trim() !== "").map((item) => String(item));
+  return parts.join(" · ") || "已选对象";
+}
+function rowActionConfirmText(item: AdminRowAction, row: AdminRow): string {
+  return typeof item.confirm === "function" ? item.confirm(row) : (item.confirm || "");
+}
+function rowEditSummary(row: AdminRow, item: AdminRowAction | null): string {
+  const name = row.name !== undefined && row.name !== null && String(row.name).trim() !== "" ? String(row.name) : "";
+  const base = rowSummary(row);
+  const balance = row.balance !== undefined && row.balance !== null && String(row.balance).trim() !== "" ? `余额 ${String(row.balance)}` : "";
+  const parts = [name && !base.includes(name) ? name : "", base, balance].filter(Boolean);
+  const summary = `对象：${parts.join(" · ")}`;
+  const confirm = item ? rowActionConfirmText(item, row).trim() : "";
+  return confirm ? `${summary}｜${confirm}` : summary;
+}
+function clearSelection() { selectedRow.value = null; initActionForm(); }
+function selectedTargetKeys(): string[] { return actionFields.value.map((field) => field.key).filter((key) => key === "id" || key === "user_id" || key === "conversation_id" || key === "group_id" || key === "plan_id" || key === "airport_id" || key === "removal_id" || key === "member" || key === "offer_id" || key === "merged_into"); }
+function needsSelectedRow(spec: AdminActionSpec | undefined): boolean {
+  if (!spec) return false;
+  if (spec.action === "ban-v2" || spec.action === "points-adjust" || spec.action === "user-note-save") return false;
+  return !spec.readOnly && selectedTargetKeys().length > 0;
+}
+function openActionDialog() { actionVisible.value = true; }
 function rowClass({ row }: { row: AdminRow; rowIndex?: number }) {
   if (!selectedRow.value) return "";
   const current = rowLabel(row), selected = rowLabel(selectedRow.value);
@@ -288,7 +432,7 @@ async function load() {
   finally { loading.value = false; }
 }
 function searchNow() { offset.value = 0; void load(); }
-function onViewChange() { offset.value = 0; status.value = ""; const defaults = view.value?.defaults || {}; domainFilter.value = String(defaults.domain ?? ""); contextId.value = String(defaults.id ?? defaults.group_id ?? ""); for (const key of Object.keys(extraFilters)) delete extraFilters[key]; selectedRow.value = null; initActionForm(); void load(); }
+function onViewChange() { offset.value = 0; status.value = ""; const defaults = view.value?.defaults || {}; domainFilter.value = String(defaults.domain ?? ""); contextId.value = String(defaults.id ?? defaults.group_id ?? ""); for (const key of Object.keys(extraFilters)) delete extraFilters[key]; clearSelection(); void load(); }
 function changeLimit(size: number) { limit.value = size; offset.value = 0; void load(); }
 function changePage(page: number) { offset.value = (page - 1) * limit.value; void load(); }
 function initActionForm() {
@@ -296,23 +440,33 @@ function initActionForm() {
   const defaults = selectedSpec.value?.defaults || {};
   for (const [key, value] of Object.entries(defaults)) actionForm[key] = Array.isArray(value) ? [...value] : value;
   if (actionForm.domain !== undefined && !actionForm.domain && view.value?.defaults?.domain) actionForm.domain = view.value.defaults.domain;
+  if (actionForm.reason !== undefined && !actionForm.reason && selectedSpec.value?.dangerous) actionForm.reason = "违规内容";
+  if (actionForm.note !== undefined && !actionForm.note) actionForm.note = "后台处理";
+  if (selectedSpec.value?.action === "points-adjust" && actionForm.idempotency_key === undefined) actionForm.idempotency_key = "";
   if (selectedRow.value) applyRowToForm(selectedRow.value);
 }
 function applyRowToForm(row: AdminRow) {
   const currentView = view.value?.action;
   const map: Record<string, unknown> = {
     id: row.id ?? row.target_id,
-    user_id: row.user_id ?? row.id,
+    user_id: row.user_id ?? row.author_id ?? row.id,
     conversation_id: row.conversation_id ?? (currentView === "chat-group-members" ? contextId.value : row.id),
     group_id: row.conversation_id ?? contextId.value,
     plan_id: row.plan_id ?? row.id,
     airport_id: row.airport_id ?? row.id,
     removal_id: row.removal_id ?? row.id,
     member: row.member ?? row.author_id,
+    offer_id: row.offer_id ?? row.id,
+    title: row.title ?? row.name,
+    name: row.name ?? row.title,
+    intro: row.intro ?? row.summary,
+    announcement: row.announcement,
+    seller_id: row.seller_id,
+    seller: row.seller,
   };
   for (const key of Object.keys(actionForm)) {
     const value = map[key];
-    if (value !== undefined && value !== null && value !== "") actionForm[key] = String(value);
+    if (value !== undefined && value !== null && value !== "" && typeof actionForm[key] !== "boolean" && typeof actionForm[key] !== "number") actionForm[key] = String(value);
   }
 }
 function selectRow(row: AdminRow) { selectedRow.value = row; applyRowToForm(row); }
@@ -340,10 +494,14 @@ function buildPayload(): Record<string, unknown> {
     if (typeof value === "string") value = value.trim();
     payload[field.key] = value;
   }
+  if (selectedSpec.value?.action === "points-adjust" && !String(payload.idempotency_key || "").trim()) {
+    payload.idempotency_key = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `admin-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  }
   return payload;
 }
 async function runAction() {
   const spec = selectedSpec.value; if (!spec) return;
+  if (!spec.readOnly && needsSelectedRow(spec) && !selectedRow.value) { ElMessage.warning("请先在表格中选中要操作的对象"); return; }
   const payload = buildPayload();
   for (const field of actionFields.value) {
     if (!field.required) continue;
@@ -365,7 +523,7 @@ async function runAction() {
       if (!spec.readOnly && (!result || typeof result !== "object" || (result as Record<string, unknown>).ok !== true)) throw new Error("服务端未确认 ok:true，未报告成功");
       resultText.value = JSON.stringify(result, null, 2); resultItems.value = unwrap(result).items;
     }
-    resultVisible.value = true; ElMessage.success("服务端已确认操作完成"); await load();
+    resultVisible.value = true; ElMessage.success("服务端已确认操作完成"); if (!spec.readOnly) clearSelection(); await load();
   } catch (reason) { resultError.value = reason instanceof Error ? reason.message : "操作失败"; resultText.value = ""; resultItems.value = []; resultVisible.value = true; ElMessage.error(resultError.value); }
   finally { actionLoading.value = false; }
 }
@@ -416,6 +574,11 @@ onMounted(() => { applyRouteQuery(); initActionForm(); void load(); });
 .toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-bottom:12px; }
 .total { margin-left:auto; color:var(--el-text-color-secondary); }
 .action-panel { border:1px solid var(--el-border-color-lighter); border-radius:8px; padding:12px 14px 4px; margin-bottom:14px; background:var(--el-fill-color-lighter); }
+.action-summary { display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:8px 12px; margin-bottom:10px; }
+.selection-hint { color:var(--el-text-color-secondary); font-size:13px; }
+.action-dialog-summary { margin-bottom:12px; }
+.action-field .el-select, .action-field .el-input, .action-field .el-textarea, .action-field .el-date-editor, .action-field .el-input-number { width:100%; }
+.confirm-text { margin:0 0 12px; color:var(--el-text-color-primary); }
 .action-head { margin-bottom:8px; }
 .action-form { display:flex; flex-wrap:wrap; gap:10px 18px; align-items:flex-start; margin-bottom:8px; }
 .action-field { display:flex; flex-direction:column; gap:4px; }

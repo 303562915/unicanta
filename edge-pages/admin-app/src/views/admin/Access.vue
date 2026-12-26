@@ -1,7 +1,7 @@
 <template>
   <section class="access">
     <header class="head">
-      <div><h2>管理员权限</h2><p>列表只显示 SHA-256 短摘要；吊销与改角色需输入完整 64 位 SHA-256 摘要。页面不接受或显示明文 token。</p></div>
+      <div><h2>管理员权限</h2><p>列表只显示 SHA-256 短摘要。新增、改角色或吊销时粘贴原 token，由浏览器本地计算摘要后提交；页面不会上传或保存明文 token。</p></div>
       <el-button :icon="Refresh" :loading="loading" @click="load">刷新</el-button>
     </header>
     <el-alert v-if="error" :title="error" type="error" show-icon />
@@ -36,8 +36,10 @@
     <el-dialog v-model="dialog" title="新增管理员凭据摘要" width="min(580px,94vw)">
       <el-alert title="仅提交 token 的 SHA-256 摘要，不提交明文 token。" type="info" :closable="false" show-icon />
       <el-form label-width="120px" class="form">
-        <el-form-item label="标签"><el-input v-model="form.label" maxlength="64" /></el-form-item>
-        <el-form-item label="token_sha256"><el-input v-model="form.token_sha256" maxlength="64" show-word-limit placeholder="64 位小写十六进制 SHA-256 摘要" /></el-form-item>
+        <el-form-item label="标签"><el-input v-model="form.label" maxlength="64" placeholder="例如：值班管理员；可留空自动生成" /></el-form-item>
+        <el-form-item label="Token（推荐）"><el-input v-model="form.token_plain" type="password" show-password placeholder="粘贴 token，浏览器本地计算 SHA-256" @input="hashTokenPreview" /></el-form-item>
+        <el-form-item label="SHA-256 摘要"><el-input v-model="form.token_sha256" maxlength="64" show-word-limit placeholder="也可直接粘贴 64 位十六进制摘要" /></el-form-item>
+        <el-form-item label="摘要预览"><span class="hash-preview">{{ form.token_sha256 ? `${form.token_sha256.slice(0, 8)}…${form.token_sha256.slice(-8)}` : '—' }}</span></el-form-item>
         <el-form-item label="角色">
           <el-select v-model="form.role" style="width: 100%">
             <el-option v-for="item in roles" :key="item.role" :label="`${item.role} · ${item.description}`" :value="item.role" />
@@ -46,6 +48,25 @@
         <el-form-item label="理由"><el-input v-model="form.reason" maxlength="300" placeholder="可选，写入审计" /></el-form-item>
       </el-form>
       <template #footer><el-button @click="dialog = false">取消</el-button><el-button type="primary" :loading="saving" @click="create">创建摘要记录</el-button></template>
+    </el-dialog>
+    <el-dialog v-model="actionDialog" :title="actionMode === 'role' ? '设置管理员角色' : '吊销管理员凭据'" width="min(560px, 94vw)">
+      <el-descriptions v-if="actionRow" :column="1" border size="small" class="action-target">
+        <el-descriptions-item label="标签">{{ actionRow.label || '—' }}</el-descriptions-item>
+        <el-descriptions-item label="短摘要">{{ actionRow.short_hash || '—' }}</el-descriptions-item>
+        <el-descriptions-item label="当前角色">{{ actionRow.role || '—' }}</el-descriptions-item>
+      </el-descriptions>
+      <el-alert title="接口需要完整 SHA-256 摘要，列表只返回短摘要。请粘贴对应 token 自动计算；也可直接粘贴完整摘要。" type="info" :closable="false" show-icon />
+      <el-form label-width="110px" class="form">
+        <el-form-item label="Token"><el-input v-model="actionForm.token_plain" type="password" show-password placeholder="粘贴 token 后自动计算摘要" @input="hashActionToken" /></el-form-item>
+        <el-form-item label="完整摘要"><el-input v-model="actionForm.token_sha256" maxlength="64" show-word-limit placeholder="64 位 SHA-256 摘要" /></el-form-item>
+        <el-form-item v-if="actionMode === 'role'" label="新角色">
+          <el-select v-model="actionForm.role" style="width: 100%">
+            <el-option v-for="item in roles" :key="item.role" :label="`${item.role} · ${item.description}`" :value="item.role" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="理由"><el-input v-model="actionForm.reason" maxlength="300" placeholder="写入审计（可选）" /></el-form-item>
+      </el-form>
+      <template #footer><el-button @click="actionDialog = false">取消</el-button><el-button :type="actionMode === 'role' ? 'primary' : 'danger'" :loading="actionSaving" @click="confirmAccessAction">确认{{ actionMode === 'role' ? '设置角色' : '吊销' }}</el-button></template>
     </el-dialog>
   </section>
 </template>
@@ -66,7 +87,12 @@ const loading = ref(false), saving = ref(false), error = ref('');
 const q = ref(''), status = ref('');
 const rows = ref<AdminRow[]>([]), total = ref<number | null>(null), offset = ref(0), limit = ref(20);
 const dialog = ref(false);
-const form = reactive({ label: '', token_sha256: '', role: 'readonly', reason: '' });
+const hashSequence = ref(0);
+const form = reactive({ label: '', token_plain: '', token_sha256: '', role: 'readonly', reason: '' });
+const actionDialog = ref(false), actionSaving = ref(false), actionMode = ref<'role' | 'revoke'>('role');
+const actionRow = ref<AdminRow | null>(null);
+const actionForm = reactive({ token_plain: '', token_sha256: '', role: 'readonly', reason: '' });
+const actionHashSequence = ref(0);
 
 function time(value?: unknown) { return value ? new Date(String(value)).toLocaleString('zh-CN', { hour12: false }) : '—'; }
 async function load() {
@@ -80,41 +106,74 @@ async function load() {
 function search() { offset.value = 0; void load(); }
 function page(p: number) { offset.value = (p - 1) * limit.value; void load(); }
 function changeSize(size: number) { limit.value = size; offset.value = 0; void load(); }
-function openCreate() { Object.assign(form, { label: '', token_sha256: '', role: 'readonly', reason: '' }); dialog.value = true; }
+function openCreate() { hashSequence.value++; Object.assign(form, { label: '', token_plain: '', token_sha256: '', role: 'readonly', reason: '' }); dialog.value = true; }
+async function digestToken(token: string): Promise<string | null> {
+  if (!globalThis.crypto?.subtle) { ElMessage.error('当前浏览器环境不支持本地 SHA-256 计算'); return null; }
+  try {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
+    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+  } catch {
+    ElMessage.error('本地摘要计算失败，请重试');
+    return null;
+  }
+}
+async function hashTokenPreview() {
+  const token = form.token_plain; const sequence = ++hashSequence.value;
+  if (!token) { form.token_sha256 = ''; return; }
+  const hash = await digestToken(token);
+  if (!hash || sequence !== hashSequence.value) return;
+  form.token_sha256 = hash;
+  if (!form.label.trim()) form.label = `管理员 ${hash.slice(0, 8)}`;
+}
+async function hashActionToken() {
+  const token = actionForm.token_plain; const sequence = ++actionHashSequence.value;
+  if (!token) { actionForm.token_sha256 = ''; return; }
+  const hash = await digestToken(token);
+  if (!hash || sequence !== actionHashSequence.value) return;
+  actionForm.token_sha256 = hash;
+}
 async function create() {
-  if (!form.label.trim()) { ElMessage.warning('请填写标签'); return; }
+  if (!form.label.trim()) form.label = form.token_sha256 ? `管理员 ${form.token_sha256.slice(0, 8)}` : '';
+  if (!form.label.trim()) { ElMessage.warning('请填写标签或先粘贴 token'); return; }
   if (!/^[0-9a-fA-F]{64}$/.test(form.token_sha256)) { ElMessage.error('token_sha256 必须是 64 位十六进制摘要'); return; }
   saving.value = true;
   try {
     const r = await adminPost<{ ok: boolean }>('access-create', { label: form.label.trim(), token_sha256: form.token_sha256.toLowerCase(), role: form.role, reason: form.reason || undefined });
     if (r.ok !== true) throw new Error('服务端未确认创建');
-    form.token_sha256 = ''; dialog.value = false; ElMessage.success('摘要凭据已创建'); await load();
+    form.token_sha256 = ''; form.token_plain = ''; dialog.value = false; ElMessage.success('摘要凭据已创建'); await load();
   } catch (e) { ElMessage.error(e instanceof Error ? e.message : '创建失败'); }
   finally { saving.value = false; }
 }
-async function askHash(row: AdminRow, actionLabel: string): Promise<string | null> {
-  try {
-    const result = await ElMessageBox.prompt(`请输入 ${String(row.label || '')}（短摘要 ${String(row.short_hash || '')}）的完整 64 位 SHA-256 摘要，用于${actionLabel}。`, actionLabel, { inputPattern: /^[0-9a-fA-F]{64}$/, inputErrorMessage: '必须是 64 位十六进制 SHA-256 摘要', inputPlaceholder: '完整 SHA-256 摘要' });
-    return result.value.toLowerCase();
-  } catch { return null; }
+function openAccessAction(row: AdminRow, mode: 'role' | 'revoke') {
+  actionHashSequence.value++;
+  actionRow.value = row; actionMode.value = mode;
+  Object.assign(actionForm, { token_plain: '', token_sha256: '', role: String(row.role || 'readonly'), reason: '' });
+  actionDialog.value = true;
 }
-async function revoke(row: AdminRow) {
-  const hash = await askHash(row, '吊销凭据'); if (!hash) return;
+function revoke(row: AdminRow) { openAccessAction(row, 'revoke'); }
+function setRole(row: AdminRow) { openAccessAction(row, 'role'); }
+async function confirmAccessAction() {
+  const row = actionRow.value;
+  if (!row) return;
+  if (!/^[0-9a-fA-F]{64}$/.test(actionForm.token_sha256)) { ElMessage.error('需要粘贴 token 或填写完整 64 位 SHA-256 摘要'); return; }
+  const hash = actionForm.token_sha256.toLowerCase();
+  if (row.short_hash && hash.slice(0, 8) !== String(row.short_hash).toLowerCase()) {
+    ElMessage.error('该摘要与所选记录的短摘要不一致，请确认粘贴的是对应 token'); return;
+  }
+  const title = actionMode.value === 'role' ? '设置角色' : '吊销凭据';
   try {
-    await ElMessageBox.confirm(`确认吊销 ${String(row.label || row.short_hash)}？`, '吊销凭据', { type: 'warning' });
-    const r = await adminPost<{ ok: boolean }>('access-revoke', { token_sha256: hash });
-    if (r.ok !== true) throw new Error('服务端未确认吊销');
-    ElMessage.success('凭据已吊销'); await load();
-  } catch (e) { if (e instanceof Error && e.message) ElMessage.error(e.message); }
-}
-async function setRole(row: AdminRow) {
-  const hash = await askHash(row, '设置角色'); if (!hash) return;
+    await ElMessageBox.confirm(`确认${title}：${String(row.label || row.short_hash)}（${hash.slice(0, 8)}）？`, title, { type: 'warning', confirmButtonText: '确认' });
+  } catch { return; }
+  actionSaving.value = true;
   try {
-    const result = await ElMessageBox.prompt(`新角色（${roles.value.map((item) => item.role).join(' / ')}）`, '设置管理员角色', { inputValue: String(row.role || 'readonly'), inputPattern: new RegExp(`^(${roles.value.map((item) => item.role).join('|')})$`), inputErrorMessage: '请选择有效角色' });
-    const r = await adminPost<{ ok: boolean }>('access-role-set', { token_sha256: hash, role: result.value });
-    if (r.ok !== true) throw new Error('服务端未确认角色变更');
-    ElMessage.success('角色已更新'); await load();
-  } catch (e) { if (e instanceof Error && e.message) ElMessage.error(e.message); }
+    const r = actionMode.value === 'role'
+      ? await adminPost<{ ok: boolean }>('access-role-set', { token_sha256: hash, role: actionForm.role, reason: actionForm.reason || '后台调整角色' })
+      : await adminPost<{ ok: boolean }>('access-revoke', { token_sha256: hash, reason: actionForm.reason || '后台吊销凭据' });
+    if (r.ok !== true) throw new Error('服务端未确认操作');
+    actionDialog.value = false; actionForm.token_plain = ''; actionForm.token_sha256 = '';
+    ElMessage.success(actionMode.value === 'role' ? '角色已更新' : '凭据已吊销'); await load();
+  } catch (e) { ElMessage.error(e instanceof Error ? e.message : '操作失败'); }
+  finally { actionSaving.value = false; }
 }
 onMounted(async () => {
   try {
@@ -133,4 +192,6 @@ onMounted(async () => {
 .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
 .pager { justify-content: flex-end; margin-top: 14px; }
 .form { margin-top: 12px; }
+.hash-preview { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; color: var(--el-text-color-secondary); }
+.action-target { margin-bottom: 12px; }
 </style>

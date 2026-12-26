@@ -12,7 +12,7 @@
         <el-descriptions v-if="release" :column="1" border>
           <el-descriptions-item label="稳定版">{{ fmtRelease(release.stable) }}</el-descriptions-item>
           <el-descriptions-item label="开发版">{{ fmtRelease(release.development) }}</el-descriptions-item>
-          <el-descriptions-item label="抓取时间">{{ release.fetched_at || '—' }}</el-descriptions-item>
+          <el-descriptions-item label="抓取时间">{{ time(release.fetched_at) }}</el-descriptions-item>
           <el-descriptions-item label="来源状态">
             <div v-for="(source, index) in release.sources_ok || []" :key="index" class="source-line">
               <el-tag :type="source.ok ? 'success' : 'danger'" size="small">{{ source.ok ? '可用' : (source.error || '失败') }}</el-tag>
@@ -56,6 +56,7 @@
           <template #default="s">
             <el-button link @click="edit(s.row)">编辑</el-button>
             <el-button link type="primary" @click="history(s.row)">历史</el-button>
+            <el-button link :type="s.row.published ? 'warning' : 'success'" @click="togglePublished(s.row)">{{ s.row.published ? '取消发布' : '发布' }}</el-button>
           </template>
         </el-table-column>
         <template #empty><el-empty :description="error ? '加载失败' : '暂无配置'" /></template>
@@ -65,7 +66,29 @@
     <el-dialog v-model="dialog" :title="editing ? '编辑系统配置' : '新建系统配置（新建配置契约，客户端尚未消费）'" width="min(680px,94vw)">
       <el-form label-width="100px">
         <el-form-item label="Key"><el-input v-model="form.key" :disabled="editing" placeholder="小写字母/数字/._-，最长 80" /></el-form-item>
-        <el-form-item label="Value JSON"><el-input v-model="form.value" type="textarea" :rows="8" /></el-form-item>
+        <el-form-item label="值格式"><el-radio-group v-model="form.valueMode" @change="onValueModeChange"><el-radio-button label="form">字段表单</el-radio-button><el-radio-button label="text">纯文本</el-radio-button></el-radio-group></el-form-item>
+        <el-form-item label="配置值">
+          <template v-if="form.valueMode === 'text'">
+            <el-input v-model="form.value" placeholder="请输入文本值" />
+            <el-alert title="纯文本会按 { text: 你的内容 } 保存，接口仍收到 JSON 对象。" type="info" :closable="false" style="margin-top:8px" />
+          </template>
+          <template v-else>
+            <div class="json-rows">
+              <div v-for="(row, index) in jsonRows" :key="index" class="json-row">
+                <el-input v-model="row.key" placeholder="字段名" style="width: 150px" @input="syncRowsToValue" />
+                <el-select v-model="row.type" style="width: 96px" @change="onRowTypeChange(row)">
+                  <el-option label="文本" value="string" /><el-option label="数字" value="number" /><el-option label="开关" value="boolean" /><el-option label="JSON" value="json" />
+                </el-select>
+                <el-select v-if="row.type === 'boolean'" v-model="row.value" style="flex:1" @change="syncRowsToValue"><el-option label="开启" value="true" /><el-option label="关闭" value="false" /></el-select>
+                <el-input v-else v-model="row.value" :placeholder="row.type === 'json' ? 'JSON 值' : row.type === 'number' ? '数字' : '值'" style="flex:1" @input="syncRowsToValue" />
+                <el-button link type="danger" @click="removeJsonRow(index)">删除</el-button>
+              </div>
+              <el-button size="small" @click="addJsonRow">添加字段</el-button>
+            </div>
+            <div class="value-tools"><el-button size="small" @click="formatValue">格式化</el-button><el-button size="small" @click="validateValue">校验格式</el-button><span v-if="valueHint">{{ valueHint }}</span></div>
+            <el-collapse class="advanced-config"><el-collapse-item title="高级：原始 JSON（仅确需时展开）" name="raw"><el-input v-model="form.value" type="textarea" :rows="6" @input="onRawInput" /></el-collapse-item></el-collapse>
+          </template>
+        </el-form-item>
         <el-form-item label="说明"><el-input v-model="form.description" maxlength="300" /></el-form-item>
         <el-form-item label="变更备注"><el-input v-model="form.note" maxlength="300" /></el-form-item>
       </el-form>
@@ -102,7 +125,80 @@ const published = ref<boolean | undefined>(undefined);
 const offset = ref(0), limit = ref(20), total = ref<number | null>(null);
 const dialog = ref(false), editing = ref(false);
 const historyOpen = ref(false), historyLoading = ref(false), historyRows = ref<AdminRow[]>([]), historyKey = ref('');
-const form = reactive({ key: '', value: '{}', description: '', note: '' });
+type JsonRow = { key: string; type: 'string' | 'number' | 'boolean' | 'json'; value: string };
+const form = reactive({ key: '', value: '{}', valueMode: 'form' as 'form' | 'text', description: '', note: '' });
+const jsonRows = ref<JsonRow[]>([]);
+const valueHint = ref('');
+
+function rowsFromObject(value: unknown): JsonRow[] {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return [];
+  return Object.entries(value as Record<string, unknown>).map(([key, item]) => {
+    if (typeof item === 'number') return { key, type: 'number', value: String(item) };
+    if (typeof item === 'boolean') return { key, type: 'boolean', value: String(item) };
+    if (typeof item === 'string') return { key, type: 'string', value: item };
+    return { key, type: 'json', value: JSON.stringify(item) };
+  });
+}
+function syncRawToRows() {
+  try {
+    const parsed: unknown = JSON.parse(form.value);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) jsonRows.value = rowsFromObject(parsed);
+  } catch { /* 原始 JSON 暂时无效时保留现有字段行 */ }
+}
+function syncRowsToValue() {
+  const value: Record<string, unknown> = {};
+  for (const row of jsonRows.value) {
+    const key = row.key.trim();
+    if (!key) continue;
+    if (row.type === 'number') {
+      const number = Number(row.value);
+      if (!Number.isFinite(number) || row.value.trim() === '') { valueHint.value = `字段 ${key} 不是有效数字`; form.value = ''; return; }
+      value[key] = number;
+    } else if (row.type === 'boolean') {
+      value[key] = row.value === 'true';
+    } else if (row.type === 'json') {
+      try { value[key] = JSON.parse(row.value); } catch { valueHint.value = `字段 ${key} 不是有效 JSON`; form.value = ''; return; }
+    } else {
+      value[key] = row.value;
+    }
+  }
+  form.value = JSON.stringify(value, null, 2);
+  valueHint.value = '';
+}
+function onRawInput() { valueHint.value = ''; syncRawToRows(); }
+function onValueModeChange(mode?: string) {
+  if (mode === 'form') {
+    const current = form.value;
+    try {
+      const parsed: unknown = JSON.parse(current);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) jsonRows.value = rowsFromObject(parsed);
+      else {
+        const wrapped = { text: current };
+        form.value = JSON.stringify(wrapped, null, 2);
+        jsonRows.value = rowsFromObject(wrapped);
+      }
+    } catch {
+      const wrapped = { text: current };
+      form.value = JSON.stringify(wrapped, null, 2);
+      jsonRows.value = rowsFromObject(wrapped);
+    }
+  } else {
+    if (form.value.trim() === '{}') { form.value = ''; valueHint.value = ''; return; }
+    try {
+      const parsed: unknown = JSON.parse(form.value);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && typeof (parsed as Record<string, unknown>).text === 'string') form.value = String((parsed as Record<string, unknown>).text);
+    } catch { /* 保留当前文本 */ }
+  }
+  valueHint.value = '';
+}
+function addJsonRow() { jsonRows.value.push({ key: '', type: 'string', value: '' }); }
+function onRowTypeChange(row: JsonRow) {
+  if (row.type === 'boolean' && row.value !== 'true' && row.value !== 'false') row.value = 'false';
+  if (row.type === 'number' && !Number.isFinite(Number(row.value))) row.value = '0';
+  if (row.type === 'json') { try { JSON.parse(row.value); } catch { row.value = 'null'; } }
+  syncRowsToValue();
+}
+function removeJsonRow(index: number) { jsonRows.value.splice(index, 1); syncRowsToValue(); }
 
 function time(value?: unknown) { return value ? new Date(String(value)).toLocaleString('zh-CN', { hour12: false }) : '—'; }
 function fmtRelease(value: unknown) {
@@ -141,12 +237,43 @@ async function loadConfigs() {
 }
 function searchConfigs() { offset.value = 0; void loadConfigs(); }
 function page(p: number) { offset.value = (p - 1) * limit.value; void loadConfigs(); }
-function newConfig() { editing.value = false; Object.assign(form, { key: '', value: '{}', description: '', note: '' }); dialog.value = true; }
-function edit(row: AdminRow) { editing.value = true; Object.assign(form, { key: String(row.key || ''), value: JSON.stringify(row.value ?? null, null, 2), description: String(row.description || ''), note: '' }); dialog.value = true; }
+function newConfig() {
+  editing.value = false; valueHint.value = '';
+  Object.assign(form, { key: '', value: '{}', valueMode: 'form', description: '', note: '' });
+  jsonRows.value = [{ key: '', type: 'string', value: '' }];
+  dialog.value = true;
+}
+function edit(row: AdminRow) {
+  editing.value = true; valueHint.value = '';
+  const raw = row.value;
+  const isObject = raw !== null && typeof raw === 'object' && !Array.isArray(raw);
+  const valueMode = isObject && Object.keys(raw as Record<string, unknown>).length === 1 && typeof (raw as Record<string, unknown>).text === 'string' ? 'text' : 'form';
+  const json = JSON.stringify(raw ?? {}, null, 2);
+  Object.assign(form, { key: String(row.key || ''), value: valueMode === 'text' ? String((raw as Record<string, unknown>).text) : json, valueMode, description: String(row.description || ''), note: '' });
+  jsonRows.value = valueMode === 'form' ? rowsFromObject(raw) : [];
+  dialog.value = true;
+}
+function parsedValue(): Record<string, unknown> | null {
+  if (form.valueMode === 'text') return { text: form.value };
+  try { const value: unknown = JSON.parse(form.value); if (value && typeof value === 'object' && !Array.isArray(value)) return value as Record<string, unknown>; } catch { /* shown via format/validation feedback */ }
+  return null;
+}
+function formatValue() {
+  if (form.valueMode === 'text') { valueHint.value = '纯文本会作为 text 字段保存'; return; }
+  const value = parsedValue(); if (!value) { valueHint.value = 'JSON 格式无效：需要 JSON 对象'; ElMessage.error(valueHint.value); return; }
+  form.value = JSON.stringify(value, null, 2);
+  syncRawToRows();
+  valueHint.value = 'JSON 已格式化';
+}
+function validateValue() {
+  if (form.valueMode === 'text') { valueHint.value = '纯文本格式有效'; ElMessage.success(valueHint.value); return; }
+  const value = parsedValue(); valueHint.value = value ? 'JSON 对象格式有效' : 'JSON 格式无效：需要 JSON 对象';
+  if (value) ElMessage.success(valueHint.value); else ElMessage.error(valueHint.value);
+}
 async function save() {
-  let value: unknown;
-  try { value = JSON.parse(form.value); } catch { ElMessage.error('Value 必须是合法 JSON'); return; }
-  if (!value || typeof value !== 'object' || Array.isArray(value)) { ElMessage.error('Value 顶层必须是 JSON 对象'); return; }
+  if (!form.key.trim()) { ElMessage.warning('请填写配置 Key'); return; }
+  const value = parsedValue();
+  if (!value) { ElMessage.error('配置值必须是合法 JSON 对象'); return; }
   saving.value = true;
   try {
     const r = await adminPost<{ ok: boolean }>('system-config-save', { key: form.key.trim(), value, description: form.description, note: form.note });
@@ -154,6 +281,15 @@ async function save() {
     dialog.value = false; ElMessage.success('配置已保存（客户端尚未消费）'); await loadConfigs();
   } catch (e) { ElMessage.error(e instanceof Error ? e.message : '保存失败'); }
   finally { saving.value = false; }
+}
+async function togglePublished(row: AdminRow) {
+  const key = String(row.key || ''); const next = !Boolean(row.published);
+  try {
+    await ElMessageBox.confirm(`确认${next ? '发布' : '取消发布'}配置「${key}」？该状态目前只记录在后台配置表，客户端尚未消费。`, next ? '确认发布' : '确认取消发布', { type: 'warning' });
+    const result = await adminPost<{ ok: boolean }>('system-config-publish', { key, published: next, note: next ? '后台发布' : '后台取消发布' });
+    if (result.ok !== true) throw new Error('服务端未确认状态变更');
+    ElMessage.success(next ? '配置已发布' : '配置已取消发布'); await loadConfigs();
+  } catch (e) { if (e instanceof Error && e.message) ElMessage.error(e.message); }
 }
 async function history(row: AdminRow) {
   historyKey.value = String(row.key); historyOpen.value = true; historyLoading.value = true; historyRows.value = [];
@@ -183,6 +319,10 @@ onMounted(() => void load());
 .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
 .toolbar .el-input { width: 230px; }
 .note { color: var(--el-color-warning); font-size: 12px; }
+.value-tools { display: flex; align-items: center; gap: 8px; margin-top: 6px; color: var(--el-text-color-secondary); font-size: 12px; }
+.json-rows { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.json-row { display: flex; align-items: center; gap: 6px; width: 100%; }
+.advanced-config { width: 100%; margin-top: 10px; }
 .pager { justify-content: flex-end; margin-top: 12px; }
 @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
 </style>

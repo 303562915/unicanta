@@ -22,8 +22,8 @@ const views: AdminViewSpec[] = [
   { label: '订阅', action: 'hyperos-subscriptions' },
 ];
 const actions: AdminActionSpec[] = [
-  { label: '隐藏评价', action: 'hyperos-review-moderate', defaults: { id: '', hidden: true, reason: '' }, dangerous: true },
-  { label: '恢复评价', action: 'hyperos-review-moderate', defaults: { id: '', hidden: false, reason: '' }, dangerous: true },
+  { label: '隐藏评价', action: 'hyperos-review-moderate', defaults: { id: '', hidden: true, reason: '违规内容' }, dangerous: true },
+  { label: '恢复评价', action: 'hyperos-review-moderate', defaults: { id: '', hidden: false, reason: '后台恢复评价' }, dangerous: true },
   { label: '读取目录元数据', action: 'hyperos-metadata', readOnly: true },
 ];
 </script>

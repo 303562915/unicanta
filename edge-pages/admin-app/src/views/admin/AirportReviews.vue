@@ -24,9 +24,9 @@ const views: AdminViewSpec[] = [
   { label: '按机场汇总', action: 'airport-review-airports-v2', extraFilters: [{ key: 'kind', label: '机场类别', options: kinds }] },
 ];
 const actions: AdminActionSpec[] = [
-  { label: '设为仅作者可见', action: 'airport-comment-visibility-v2', defaults: { id: '', visibility: 'author_only', reason: '' }, dangerous: true },
-  { label: '恢复公开', action: 'airport-comment-visibility-v2', defaults: { id: '', visibility: 'public', reason: '' }, dangerous: true },
-  { label: '软隐藏', action: 'airport-comment-visibility-v2', defaults: { id: '', visibility: 'hidden', reason: '' }, dangerous: true },
+  { label: '设为仅作者可见', action: 'airport-comment-visibility-v2', defaults: { id: '', visibility: 'author_only', reason: '后台设为仅作者可见' }, dangerous: true },
+  { label: '恢复公开', action: 'airport-comment-visibility-v2', defaults: { id: '', visibility: 'public', reason: '后台恢复公开' }, dangerous: true },
+  { label: '软隐藏', action: 'airport-comment-visibility-v2', defaults: { id: '', visibility: 'hidden', reason: '违规内容' }, dangerous: true },
   { label: '查看处理历史', action: 'airport-comment-history', defaults: { id: '' }, readOnly: true },
 ];
 </script>

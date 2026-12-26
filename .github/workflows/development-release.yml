@@ -4,6 +4,20 @@ on:
   push:
     branches:
       - master
+    # 只在应用代码/构建可能变化时才编译开发版：纯后台（edge-pages / edge）、
+    # 文档站、仓库文档或运维数据提交不需要重编 APK，避免每次改管理端都推一个
+    # 与上一版完全相同的开发版给用户。workflow 文件自身不在忽略列表里，
+    # 所以改这个工作流仍会正常跑一次。
+    paths-ignore:
+      - "edge-pages/**"
+      - "edge/**"
+      - "docs/**"
+      - "site/**"
+      - "session-tasks/**"
+      - "ops/**"
+      - "backups/**"
+      - ".github/workflows/**"
+      - "*.md"
   # 2026-11-27 加：**push 触发不够用。**
   #
   # 两个事实叠在一起会让开发版出不来：
