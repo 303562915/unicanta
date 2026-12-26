@@ -58,6 +58,9 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || 'b26f72da84a182f2702ae1e1b175c467' }}
           FOXMAIL_USER: ${{ secrets.FOXMAIL_USER }}
           FOXMAIL_AUTH_CODE: ${{ secrets.FOXMAIL_AUTH_CODE }}
+          HAOKA_USER: ${{ secrets.HAOKA_USER }}
+          HAOKA_PASSWORD: ${{ secrets.HAOKA_PASSWORD }}
+          OCR_SPACE_API_KEY: ${{ secrets.OCR_SPACE_API_KEY }}
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           if [ "${{ inputs.dry_run }}" = "true" ]; then
@@ -66,6 +69,15 @@ jobs:
             # 澎湃更新邮件提醒：QQ 邮箱 SMTP 账号与授权码只存在 Worker secret，不进仓库。
             printf '%s' "$FOXMAIL_USER" | npx wrangler secret put FOXMAIL_USER
             printf '%s' "$FOXMAIL_AUTH_CODE" | npx wrangler secret put FOXMAIL_AUTH_CODE
+            if [ -n "$HAOKA_USER" ]; then
+              printf '%s' "$HAOKA_USER" | npx wrangler secret put HAOKA_USER
+            fi
+            if [ -n "$HAOKA_PASSWORD" ]; then
+              printf '%s' "$HAOKA_PASSWORD" | npx wrangler secret put HAOKA_PASSWORD
+            fi
+            if [ -n "$OCR_SPACE_API_KEY" ]; then
+              printf '%s' "$OCR_SPACE_API_KEY" | npx wrangler secret put OCR_SPACE_API_KEY
+            fi
             # Cloudflare Worker Cron 直接运行 backend-watchdog，不再派发 GitHub Actions。
             if [ -n "$SUPABASE_ACCESS_TOKEN" ]; then
               printf '%s' "$SUPABASE_ACCESS_TOKEN" | npx wrangler secret put SUPABASE_ACCESS_TOKEN

@@ -1,3 +1,5 @@
+import { fetchPrivateCatalog } from "./haoka-private.js";
+
 const SHOP_ID = "10eb0e6a17528dd3";
 const H5_BASE = "https://h5api.lot-ml.com";
 const PAGE_SIZE = 20;
@@ -107,7 +109,12 @@ export async function syncHaokaCatalog(env = {}, options = {}) {
   }
   const attempt = now.toISOString();
   try {
-    const snapshot = options.snapshot || await fetchCompleteCatalog();
+    const hasPrivateUser = Boolean(env.HAOKA_USER);
+    const hasPrivatePassword = Boolean(env.HAOKA_PASSWORD);
+    if (hasPrivateUser !== hasPrivatePassword) throw new Error("haoka_private_credentials_incomplete");
+    const privateConfigured = hasPrivateUser && hasPrivatePassword;
+    const snapshot = options.snapshot
+      || (privateConfigured ? await fetchPrivateCatalog(env) : await fetchCompleteCatalog());
     if (!snapshot.categories?.mobile?.length || !snapshot.categories?.broadband?.length) {
       throw new Error("haoka_empty_category");
     }
