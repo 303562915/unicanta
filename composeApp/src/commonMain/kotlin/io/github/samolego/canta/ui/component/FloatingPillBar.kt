@@ -74,12 +74,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.Shadow
 import io.github.samolego.canta.ui.fl.FlGlass
@@ -161,14 +158,6 @@ fun FloatingPillBar(
     // 没接 backdrop 的二级页也保留主页那种半透明胶囊观感；有 backdrop 的页面仍走真正的模糊玻璃。
     val glassFallback = glassEnabled && backdrop == null
     val barColor = FlSurfaceLevel.floatingOf(colors).colorOf(colors).copy(alpha = if (glassFallback) 0.72f else 1f)
-    // FlClash 的 pill 玻璃底色（LiquidGlassStyle.pill）：亮色 0x93F4F4F4（白 57.6%），
-    // 暗色 surfaceContainer 48%。只给长按镜片采样的那层背景用（那层平时 alpha=0 不可见），
-    // 不能用 barColor：它是不透明实底，会把镜片变成一块实心白胶囊。
-    val glassPillTint = if (dark) {
-        colors.surfaceContainer.copy(alpha = 0.48f)
-    } else {
-        Color(0x93F4F4F4)
-    }
     // Fixed-width sizing belongs to the floating capsule; a docked bar must span the screen.
     val resolvedContentWidth = contentWidth ?: if (floating) {
         when (items.size) {
@@ -213,11 +202,8 @@ fun FloatingPillBar(
     )
     val hasLensGlass = glassEnabled && floating && backdrop != null && lensSeeThrough
     val tabsBackdrop = if (hasLensGlass) rememberLayerBackdrop() else null
-    val lensBackdrop = if (hasLensGlass && backdrop != null && tabsBackdrop != null) {
-        rememberCombinedBackdrop(backdrop, tabsBackdrop)
-    } else {
-        backdrop
-    }
+    // 镜片只读底栏那一层（底 + 图标），不再叠加模糊页面；否则镜片是一块和底栏颜色不同的磨砂。
+    val lensBackdrop = tabsBackdrop ?: backdrop
     val currentOnGlassActiveChange by rememberUpdatedState(onGlassActiveChange)
     DisposableEffect(Unit) {
         onDispose {
@@ -289,6 +275,7 @@ fun FloatingPillBar(
                 .graphicsLayer(barLayerBlock)
                 .background(barColor, shape)
                 .border(1.dp, colors.outlineVariant.copy(alpha = 0.45f), shape)
+                .clip(shape)
 
             Box(modifier = barModifier) {
                 BoxWithConstraints(
@@ -442,30 +429,16 @@ fun FloatingPillBar(
                         }
                     }
 
-                    if (hasLensGlass && lensLifted && backdrop != null && tabsBackdrop != null) {
+                    if (hasLensGlass && lensLifted && backdrop != null) {
+                        // 镜片采样的是底栏本身（实底 + 图标），不是模糊后的页面：
+                        // 这样镜片中心是清楚的，只有折射 / 白边 / 投影，不再是一块模糊的磨砂。
                         Row(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(vertical = BarPadding)
                                 .clearAndSetSemantics {}
                                 .alpha(0f)
-                                .layerBackdrop(tabsBackdrop)
-                                .drawBackdrop(
-                                    backdrop = backdrop,
-                                    shape = { RoundedCornerShape(percent = 50) },
-                                    effects = {
-                                        vibrancy()
-                                        blur(8.dp.toPx())
-                                        if (glass == FlGlass.Extreme) {
-                                            val p = press.value.coerceIn(0f, 1f)
-                                            lens(24.dp.toPx() * p, 24.dp.toPx() * p)
-                                        }
-                                    },
-                                    highlight = {
-                                        Highlight.Default.copy(alpha = press.value.coerceIn(0f, 1f))
-                                    },
-                                    onDrawSurface = { drawRect(glassPillTint) },
-                                )
+                                .layerBackdrop(tabsBackdrop!!)
+                                .background(barColor, RoundedCornerShape(percent = 50))
                                 .graphicsLayer { colorFilter = ColorFilter.tint(colors.primary) }
                                 .padding(horizontal = BarPadding),
                             verticalAlignment = Alignment.CenterVertically,
@@ -489,9 +462,8 @@ fun FloatingPillBar(
                     }
 
                     if (hasLensGlass && lensLifted && lensBackdrop != null) {
-                        // 长按镜片照 FlClash 的 LiquidGlassStyle.lens：
-                        // tint 透明（没有白/黑底色）、无内阴影；折射标准档也有（极致档才加色散），
-                        // 高光 1.1dp 白边（亮 0.6 / 暗 0.3），外投影 5dp 模糊、下移 8dp、亮 5.5% / 暗 ×3。
+                        // 长按镜片照 FlClash 的 LiquidGlassStyle.lens：透明 tint、无内阴影、
+                        // 折射标准档也有（极致档才加色散），白边 + hairline + 外投影。
                         Box(
                             modifier = Modifier
                                 .padding(horizontal = BarPadding)
@@ -532,20 +504,15 @@ fun FloatingPillBar(
                                         scaleY = if (glassEnabled) lensScaleY.value else 1f
                                     },
                                 )
-                                // 边缘光晕 + FlClash 的 hairline：0.67dp、约 12.6% 黑，只在按下时出现。
                                 .drawWithContent {
                                     drawContent()
                                     val p = press.value.coerceIn(0f, 1f)
-                                    val radius = CornerRadius(minOf(size.width, size.height) / 2f)
-                                    drawRoundRect(
-                                        color = Color.White.copy(alpha = 0.24f * p),
-                                        style = Stroke(width = 2.4.dp.toPx()),
-                                        cornerRadius = radius,
-                                    )
                                     drawRoundRect(
                                         color = Color.Black.copy(alpha = 0.126f * p),
                                         style = Stroke(width = 0.67.dp.toPx()),
-                                        cornerRadius = radius,
+                                        cornerRadius = CornerRadius(
+                                            minOf(size.width, size.height) / 2f,
+                                        ),
                                     )
                                 },
                         )
