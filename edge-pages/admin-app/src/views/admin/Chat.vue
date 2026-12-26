@@ -10,8 +10,11 @@ const memberActions: AdminRowAction[] = [
 const messageActions: AdminRowAction[] = [
   { label: (row) => row.removed ? '恢复' : '撤回', action: 'chat-message-moderate', dangerous: true, payload: (row) => ({ id: row.id, removed: !row.removed, reason: row.removed ? '后台恢复消息' : '后台撤回消息' }), confirm: (row) => row.removed ? '确认恢复该消息？' : '确认撤回该消息？' },
 ];
+const groupActions: AdminRowAction[] = [
+  { label: '消息', to: (row) => `/chat-messages?group_id=${encodeURIComponent(String(row.id))}` },
+];
 const views: AdminViewSpec[] = [
-  { label: '群组', action: 'chat-groups', detailAction: 'chat-group-detail', statusOptions: groupStatus },
+  { label: '群组', action: 'chat-groups', statusOptions: groupStatus, rowActions: groupActions },
   { label: '成员', action: 'chat-group-members', defaults: { id: '' }, rowActions: memberActions },
   { label: '消息', action: 'chat-messages', defaults: { group_id: '' }, statusOptions: messageStatus, rowActions: messageActions },
 ];

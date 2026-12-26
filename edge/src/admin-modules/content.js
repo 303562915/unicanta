@@ -162,10 +162,12 @@ function parseListFilters(payload, domain) {
   const to = parseDateFilter(payload.to);
   if (from.error || to.error) return { error: "invalid_date" };
   if (from.value && to.value && from.value > to.value) return { error: "invalid_date_range" };
+  const authorId = cleanSearch(payload.author_id);
   return {
     value: {
       status,
       source,
+      author_id: authorId,
       q: cleanSearch(payload.q),
       from: from.value,
       to: to.value,
@@ -202,6 +204,7 @@ function mapContentRow(row, domain) {
 
 function whereFor(filters, { id = "", extraSql = "", extraBindings = [] } = {}) {
   const { q, status, source, from, to } = filters;
+  const authorId = filters.author_id ?? "";
   const like = `%${escapeLike(q)}%`;
   const clauses = [
     "(? = '' OR id = ? OR (coalesce(title, '') || ' ' || coalesce(body, '') || ' ' || coalesce(author, '') || ' ' || coalesce(author_id, '') || ' ' || coalesce(target, '')) LIKE ? ESCAPE '\\')",
@@ -209,8 +212,9 @@ function whereFor(filters, { id = "", extraSql = "", extraBindings = [] } = {}) 
     "(? = 'all' OR source = ?)",
     "(? = '' OR created_at >= ?)",
     "(? = '' OR created_at <= ?)",
+    "(? = '' OR author_id = ?)",
   ];
-  const bindings = [q, q, like, status, status === "hidden" ? 1 : 0, source, source, from, from, to, to];
+  const bindings = [q, q, like, status, status === "hidden" ? 1 : 0, source, source, from, from, to, to, authorId, authorId];
   if (id !== "") {
     clauses.push("id = ?");
     bindings.push(id);
@@ -234,7 +238,7 @@ async function contentRows(env, domain, filters, { id = "", extraSql = "", extra
 }
 
 function allContentFilters() {
-  return { q: "", status: "all", source: "all", from: "", to: "" };
+  return { q: "", status: "all", source: "all", author_id: "", from: "", to: "" };
 }
 
 async function listContent(env, payload) {

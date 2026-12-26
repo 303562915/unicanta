@@ -98,6 +98,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { Refresh, Search } from "@element-plus/icons-vue";
 import { adminExport, adminPost, type AdminRow } from "@/api/admin";
@@ -206,6 +207,7 @@ function buildActionFields(spec: AdminActionSpec | undefined): ActionField[] {
 }
 
 const props = withDefaults(defineProps<{ title: string; subtitle: string; views: AdminViewSpec[]; actions?: AdminActionSpec[]; pageSize?: number }>(), { actions: () => [], pageSize: 20 });
+const route = useRoute(); const router = useRouter();
 const viewIndex = ref(0); const search = ref(""); const status = ref(""); const dateRange = ref<string[] | null>(null); const domainFilter = ref(String(props.views[0]?.defaults?.domain || "")); const contextId = ref(String(props.views[0]?.defaults?.id || props.views[0]?.defaults?.group_id || "")); const extraFilters = reactive<Record<string, string>>({});
 const loading = ref(false); const actionLoading = ref(false); const rowActionLoading = ref(""); const error = ref(""); const detailError = ref(""); const resultError = ref("");
 const rows = ref<AdminRow[]>([]); const total = ref<number | null>(null); const offset = ref(0); const limit = ref(props.pageSize);
@@ -223,11 +225,14 @@ function rowActionLabel(item: AdminRowAction, row: AdminRow) { return typeof ite
 function rowActionKey(row: AdminRow, item: AdminRowAction) { return `${rowLabel(row)}|${rowActionLabel(item, row)}`; }
 async function runRowAction(row: AdminRow, item: AdminRowAction) {
   const label = rowActionLabel(item, row);
+  const context = { contextId: contextId.value };
+  if (item.to) { void router.push(item.to(row, context)); return; }
   const text = typeof item.confirm === "function" ? item.confirm(row) : (item.confirm || `确认执行「${label}」？`);
   try { await ElMessageBox.confirm(text, "确认操作", { type: "warning", confirmButtonText: "确认" }); } catch { return; }
+  if (!item.action || !item.payload) return;
   rowActionLoading.value = rowActionKey(row, item);
   try {
-    const result = await adminPost<unknown>(item.action, item.payload(row, { contextId: contextId.value }));
+    const result = await adminPost<unknown>(item.action, item.payload(row, context));
     if (!result || typeof result !== "object" || (result as Record<string, unknown>).ok !== true) throw new Error("服务端未确认 ok:true，未报告成功");
     ElMessage.success("操作完成"); await load();
   } catch (reason) { ElMessage.error(reason instanceof Error ? reason.message : "操作失败"); }
@@ -373,7 +378,33 @@ async function openDetail(row: AdminRow) {
   catch (reason) { detailError.value = reason instanceof Error ? reason.message : "详情读取失败"; }
 }
 watch(selectedActionIndex, () => initActionForm());
-onMounted(() => { initActionForm(); void load(); });
+function applyRouteQuery() {
+  const query = route.query;
+  const q = query.q;
+  if (typeof q === "string" && q !== "") search.value = q;
+  const domain = query.domain;
+  if (typeof domain === "string" && domain !== "") {
+    const index = props.views.findIndex((item) => item.defaults?.domain === domain);
+    if (index >= 0) {
+      viewIndex.value = index;
+      const defaults = props.views[index].defaults || {};
+      domainFilter.value = String(defaults.domain ?? "");
+      contextId.value = String(defaults.id ?? defaults.group_id ?? "");
+    }
+  }
+  for (const key of Object.keys(extraFilters)) delete extraFilters[key];
+  for (const filter of view.value?.extraFilters || []) {
+    const value = query[filter.key];
+    if (typeof value === "string" && value !== "") extraFilters[filter.key] = value;
+  }
+}
+watch(() => route.query, (query) => {
+  const relevant = ["author_id", "domain", "plan_id", "airport_id", "q"].some((key) => typeof query[key] === "string" && query[key] !== "");
+  if (!relevant) return;
+  applyRouteQuery();
+  searchNow();
+});
+onMounted(() => { applyRouteQuery(); initActionForm(); void load(); });
 </script>
 
 <style scoped>

@@ -47,10 +47,11 @@ export type AdminRow = Record<string, unknown>;
 export type AdminActionName = keyof AdminActionPayloads;
 export type AdminRowAction = {
   label: string | ((row: AdminRow) => string);
-  action: AdminActionName;
+  action?: AdminActionName;
+  to?: (row: AdminRow, context: { contextId?: string }) => string;
   dangerous?: boolean;
   when?: (row: AdminRow) => boolean;
-  payload: (row: AdminRow, context: { contextId?: string }) => Record<string, unknown>;
+  payload?: (row: AdminRow, context: { contextId?: string }) => Record<string, unknown>;
   confirm?: string | ((row: AdminRow) => string);
 };
 export type AdminViewSpec = { label: string; action: AdminActionName; defaults?: Record<string, unknown>; detailAction?: AdminActionName; statusOptions?: Array<{ label: string; value: string }>; extraFilters?: Array<{ key: string; label: string; placeholder?: string; options?: Array<{ label: string; value: string }> }>; rowActions?: AdminRowAction[] };
@@ -75,7 +76,7 @@ export type AdminActionPayloads = {
   "airport-comment-history": { id: string };
   "audit-log": PageRequest & { domain?: string; action?: string; actor?: string; target_id?: string; result?: string };
   "audit-detail": { id: string | number }; "audit-stats": { from?: string; to?: string }; "admin-me": Record<string, never>;
-  "content-list": PageRequest & { domain: string; source?: string };
+  "content-list": PageRequest & { domain: string; source?: string; author_id?: string };
   "content-detail": { domain: string; id: string | number }; "content-context": { domain: string; id: string | number };
   "content-moderate": { domain: string; id: string | number; hidden: boolean; reason?: string };
   "comment-reports-v2": PageRequest & { kind?: string };

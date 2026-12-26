@@ -18,6 +18,7 @@ const views: AdminViewSpec[] = [
       { key: 'kind', label: '机场类别', options: kinds },
       { key: 'source', label: '来源', options: sources },
       { key: 'author', label: '作者', placeholder: '作者名' },
+      { key: 'author_id', label: '作者 ID', placeholder: '用户 ID' },
     ],
   },
   { label: '按机场汇总', action: 'airport-review-airports-v2', extraFilters: [{ key: 'kind', label: '机场类别', options: kinds }] },

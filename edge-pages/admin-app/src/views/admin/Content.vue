@@ -5,7 +5,8 @@ import type { AdminActionSpec, AdminRowAction, AdminViewSpec } from '@/api/admin
 const visibleStatus = [{ label: '可见', value: 'visible' }, { label: '已隐藏', value: 'hidden' }, { label: '全部', value: 'all' }];
 const localSources = [{ label: '本地', value: 'local' }, { label: '快照', value: 'snapshot' }];
 const commentSources = [{ label: '本地', value: 'local' }, { label: '影子', value: 'shadow' }];
-const sourceFilter = (options: Array<{ label: string; value: string }>) => [{ key: 'source', label: '来源', options }];
+const authorFilter = { key: 'author_id', label: '作者 ID', placeholder: '用户 ID' };
+const sourceFilter = (options: Array<{ label: string; value: string }>) => [{ key: 'source', label: '来源', options }, authorFilter];
 const contentRowActions = (domain: string): AdminRowAction[] => [
   {
     label: (row) => row.hidden ? '恢复' : '隐藏',
@@ -20,7 +21,7 @@ const views: AdminViewSpec[] = [
   { label: '帖子', action: 'content-list', defaults: { domain: 'posts' }, detailAction: 'content-detail', statusOptions: visibleStatus, extraFilters: sourceFilter(localSources), rowActions: contentRowActions('posts') },
   { label: '帖子回复', action: 'content-list', defaults: { domain: 'post_comments' }, detailAction: 'content-detail', statusOptions: visibleStatus, extraFilters: sourceFilter(localSources), rowActions: contentRowActions('post_comments') },
   { label: '用户方案', action: 'content-list', defaults: { domain: 'plans' }, detailAction: 'content-detail', statusOptions: visibleStatus, extraFilters: sourceFilter(localSources), rowActions: contentRowActions('plans') },
-  { label: '分享方案评论', action: 'content-list', defaults: { domain: 'shared_plan_comments' }, detailAction: 'content-detail', statusOptions: visibleStatus, rowActions: contentRowActions('shared_plan_comments') },
+  { label: '分享方案评论', action: 'content-list', defaults: { domain: 'shared_plan_comments' }, detailAction: 'content-detail', statusOptions: visibleStatus, extraFilters: [authorFilter], rowActions: contentRowActions('shared_plan_comments') },
   { label: '分享方案', action: 'content-list', defaults: { domain: 'shared_plans' }, detailAction: 'content-detail', statusOptions: visibleStatus, extraFilters: sourceFilter(localSources), rowActions: contentRowActions('shared_plans') },
 ];
 const actions: AdminActionSpec[] = [

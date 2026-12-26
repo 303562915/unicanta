@@ -11,6 +11,7 @@ import Sponsors from "@/views/admin/Sponsors.vue";
 import Audit from "@/views/admin/Audit.vue";
 import SharedPlans from "@/views/admin/SharedPlans.vue";
 import Chat from "@/views/admin/Chat.vue";
+import ChatMessages from "@/views/admin/ChatMessages.vue";
 import Recommendations from "@/views/admin/Recommendations.vue";
 import Fixes from "@/views/admin/Fixes.vue";
 import Points from "@/views/admin/Points.vue";
@@ -38,6 +39,7 @@ export const staticRouter: RouteRecordRaw[] = [
       { path: "/comment-reports", name: "commentReportsPage", component: CommentReports, meta: { menuId: "-21", title: "评论判官", icon: "ChatDotRound", isVisible: "1", isKeepAlive: "1", isTag: "1", isAffix: "0" } },
       { path: "/shared-plans", name: "sharedPlansPage", component: SharedPlans, meta: { menuId: "-11", title: "分享方案", icon: "Files", isVisible: "1", isKeepAlive: "1", isTag: "1", isAffix: "0" } },
       { path: "/chat", name: "chatPage", component: Chat, meta: { menuId: "-12", title: "群聊管理", icon: "ChatDotRound", isVisible: "1", isKeepAlive: "1", isTag: "1", isAffix: "0" } },
+      { path: "/chat-messages", name: "chatMessagesPage", component: ChatMessages, meta: { menuId: "-22", title: "群消息", icon: "ChatLineSquare", isVisible: "1", isKeepAlive: "1", isTag: "1", isAffix: "0" } },
       { path: "/airports", name: "airportsPage", component: Airports, meta: { menuId: "-8", title: "机场管理", icon: "Position", isVisible: "1", isKeepAlive: "1", isTag: "1", isAffix: "0" } },
       { path: "/airport-reviews", name: "airportReviewsPage", component: AirportReviews, meta: { menuId: "-7", title: "机场评价", icon: "Star", isVisible: "1", isKeepAlive: "1", isTag: "1", isAffix: "0" } },
       { path: "/recommendations", name: "recommendationsPage", component: Recommendations, meta: { menuId: "-13", title: "推荐目录与申请", icon: "List", isVisible: "1", isKeepAlive: "1", isTag: "1", isAffix: "0" } },
