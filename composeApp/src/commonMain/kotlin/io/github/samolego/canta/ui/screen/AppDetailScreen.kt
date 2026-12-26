@@ -1842,11 +1842,9 @@ private fun AppHero(
         // 多一行"社区盖的章 / N 票认定"就把盖章变成了又一条信息。没盖就什么都不画。
         val appliedStamp = stamp?.applied?.takeIf { it.isNotEmpty() }
 
-        // 说明和它的修正排成一条轮播：第一页是现在生效的那一段，后面几页是社区提了还没通过的
-        // 改写。默认停在第一页、不自动翻——这一段是要读的，自动翻页等于替人决定他看到哪一版；
-        // 想知道别人怎么改的，往左滑一下就是。
-        val shownDescription = appliedFix?.body?.takeIf { it.isNotBlank() }
-            ?: app?.description?.takeIf { it.isNotBlank() }
+        // 说明轮播优先展示已经通过的社区修正；原始说明紧随其后，再往后才是仍在投票的修正。
+        // 默认停在第一页、不自动翻页：当前生效内容先可见，旧说明与候选改写都能左右滑查看。
+        val originalDescription = app?.description?.takeIf { it.isNotBlank() }
             ?: fallback?.description?.takeIf { it.isNotBlank() }
         val publishedSource = stringResource(
             // 本机没装、说明来自总库那条时，仍然如实标「来自名单」，而不是假装是这台机器报的。
@@ -1857,7 +1855,7 @@ private fun AppHero(
             }
         )
         val pendingFixes = remember(fixes) { fixes.filter { !it.applied && it.body.isNotBlank() } }
-        // 生效的那一条修正署上是谁提的、多少人认同；没有就用名单自己的来源那一行。
+        // 生效的那一条修正署上是谁提的、多少人认同。
         val appliedSource = appliedFix?.let { fix ->
             stringResource(
                     Res.string.app_fix_by,
@@ -1872,13 +1870,22 @@ private fun AppHero(
         val sectionAbout = stringResource(Res.string.app_section_about)
         val sectionFix = stringResource(Res.string.app_section_fix)
         val anonAuthorName = stringResource(Res.string.posts_anon)
-        val aboutPage = shownDescription?.let { body ->
+        val appliedPage = appliedFix?.body?.takeIf { it.isNotBlank() }?.let { body ->
             DescriptionPage(
-                title = sectionAbout,
+                title = sectionFix,
                 body = body,
-                footnote = appliedSource ?: publishedSource,
+                footnote = appliedSource.orEmpty(),
             )
         }
+        val originalPage = originalDescription
+            ?.takeIf { it != appliedFix?.body }
+            ?.let { body ->
+                DescriptionPage(
+                    title = sectionAbout,
+                    body = body,
+                    footnote = publishedSource,
+                )
+            }
         val fixPages = pendingFixes.map { fix ->
             DescriptionPage(
                 title = sectionFix,
@@ -1892,7 +1899,7 @@ private fun AppHero(
                     },
             )
         }
-        val descriptionPages = listOfNotNull(aboutPage) + fixPages
+        val descriptionPages = listOfNotNull(appliedPage, originalPage) + fixPages
         if (descriptionPages.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
             // 章盖在**介绍这一层上面**：Box 叠一层，不占布局高度，所以有没有章，下面的卡片都
