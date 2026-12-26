@@ -1356,6 +1356,78 @@
   "pkg": "com.newcall.overlay.miui"
  },
  {
+  "agrees": 0,
+  "applied": false,
+  "author": "zz",
+  "author_id": "29614",
+  "body": "系统的iptables防火墙规则，一般用来修复网络策略异常、重置网络相关的路由/拦截配置，保障网络连接和定位相关功能的规则正常生效。\n-小米系统的定位相关核心服务，属于系统自带的定位支撑组件，负责辅助处理设备的位置信息采集、定位逻辑调度。",
+  "created_at": "2026-12-25T20:30:33.430000Z",
+  "disagrees": 0,
+  "id": 1798230633430031,
+  "note": "",
+  "pkg": "com.miui.wmsvc"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "登录太快#34008",
+  "author_id": "34008",
+  "body": "-小米云控软件，含临时云控调度实现，上报下载，受智能服务控制分发，改写电量与性能临时温控配置，由应用商店实时检查守护进程，手机管家推送定时策略，是小米云控的核心机制软件。-删除会导致链路无法对接，引起性能释放不稳定，异常发热。",
+  "created_at": "2026-12-25T20:58:19.894000Z",
+  "disagrees": 0,
+  "id": 1798232299894583,
+  "note": "",
+  "pkg": "com.miui.systemAdSolution"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "小米15 HyperOS 4.0.5.0",
+  "author_id": "21933",
+  "body": "com.android.stk（小米 / HyperOS）\n \n类型：AOSP 原生「SIM 卡工具包」（SIM Application Toolkit），系统应用，不是 overlay\n​\n作用：展示 SIM/USIM 卡内置的运营商菜单，处理运营商下发的弹窗、快捷服务，例如余额查询、充值、漫游、USSD 等\n\n卸载后果：运营商 STK 菜单、开机“欢迎使用”弹窗、SIM 卡快捷服务失效\n​\n普通通话、短信、移动数据一般不受影响\n​\n部分 SIM 卡的运营商增值服务可能无法使用",
+  "created_at": "2026-12-25T22:02:00.169000Z",
+  "disagrees": 0,
+  "id": 1798236120169533,
+  "note": "",
+  "pkg": "com.android.stk"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "小米15 HyperOS 4.0.5.0",
+  "author_id": "21933",
+  "body": "com.xiaomi.simactivate.service（小米 / HyperOS）\n \n类型：小米 SIM 激活服务（Xiaomi SIM Activation Service），小米签名的 OEM 系统应用\n​\n作用：负责小米侧的 SIM 卡激活、设备绑定、小米云相关的短信/通话记录辅助、小米免费网络短信激活等。\n​\n不是 SIM 卡底层，也不是  com.android.phone  / IMS\n\n卸载后果：小米 SIM 激活、相关云同步、免费短信激活可能异常；普通打电话、发短信、蜂窝上网一般不受影响。",
+  "created_at": "2026-12-25T22:04:56.710000Z",
+  "disagrees": 0,
+  "id": 1798236296710478,
+  "note": "",
+  "pkg": "com.xiaomi.simactivate.service"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "小米15 HyperOS 4.0.5.0",
+  "author_id": "21933",
+  "body": "com.android.providers.contactkeys（小米 / HyperOS）\n \n类型：AOSP 系统内容提供器（Content Provider），Android 15 新增，不是普通 App，也不是 overlay。\n​\n作用：端到端加密（E2EE）联系人公钥的本地存储，配合  E2eeContactKeysManager ，供支持该接口的聊天应用保存、读取联系人加密公钥。\n\n卸载后果：使用 Android 15 平台 E2EE 密钥接口的应用，可能无法保存或验证联系人公钥；普通通话、短信、联系人基础数据一般不受影响。\n​\n不负责实际加密，也不是 Google 服务本体。",
+  "created_at": "2026-12-25T22:15:20.412000Z",
+  "disagrees": 0,
+  "id": 1798236920412859,
+  "note": "",
+  "pkg": "com.android.providers.contactkeys"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "小米15 HyperOS 4.0.5.0",
+  "author_id": "21933",
+  "body": "Android Services Library（小米 / HyperOS）\n \n对应包名： com.google.android.ext.services \n​\n类型：Google 的 ExtServices 可更新系统模块，无桌面图标。\n​\n作用：提供通知排序、通知助手、自动填充字段识别、文本分类、分享目标排序、存储缓存配额管理和包看门狗等系统能力。\n\n卸载后果：可能影响通知排序、自动填充、文本识别和分享排序。",
+  "created_at": "2026-12-25T22:37:01.043000Z",
+  "disagrees": 0,
+  "id": 1798238221043488,
+  "note": "",
+  "pkg": "android.ext.services"
+ },
+ {
   "agrees": 1,
   "applied": false,
   "author": "老虎哥",

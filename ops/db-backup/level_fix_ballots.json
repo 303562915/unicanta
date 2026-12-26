@@ -1518,10 +1518,22 @@
   "votes": 1
  },
  {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.miui.systemAdSolution",
+  "votes": 2
+ },
+ {
   "choice": "unknown",
   "dimension": "impact",
   "pkg": "com.miui.systemAdSolution",
   "votes": 3
+ },
+ {
+  "choice": "Expert",
+  "dimension": "level",
+  "pkg": "com.miui.systemAdSolution",
+  "votes": 2
  },
  {
   "choice": "Recommended",
@@ -1918,6 +1930,12 @@
   "dimension": "system",
   "pkg": "com.oplus.sos",
   "votes": 2
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.oplus.upgradeguide",
+  "votes": 1
  },
  {
   "choice": "breaks",
@@ -2349,13 +2367,13 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.xiaomi.gnss.polaris",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Advanced",
   "dimension": "level",
   "pkg": "com.xiaomi.gnss.polaris",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "breaks",

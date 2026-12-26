@@ -724,7 +724,7 @@
   "url": "https://www.linkcube.org/"
  },
  {
-  "agrees": 5,
+  "agrees": 6,
   "approved": false,
   "author": "",
   "author_id": "10003",
@@ -971,8 +971,8 @@
   "id": 48,
   "kind": "airport",
   "name": "一元机场",
-  "rating_count": 12,
-  "stars": 3.17,
+  "rating_count": 13,
+  "stars": 3,
   "summary": "",
   "url": "https://xn--4gq62f52gdss.ink/"
  },

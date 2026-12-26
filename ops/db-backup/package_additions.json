@@ -657,8 +657,8 @@
   "name": "OPPO 商城",
   "notes": "系统自带的软件 我卸载后没什么影响",
   "pkg": "com.oppo.store",
-  "published": false,
-  "published_at": null,
+  "published": true,
+  "published_at": "2026-12-25T23:03:17.273775Z",
   "removal": "Recommended",
   "updated_at": "2026-12-25T12:31:49.149026Z"
  },
@@ -3006,7 +3006,7 @@
   "published": true,
   "published_at": "2026-12-25T17:51:22.320799Z",
   "removal": "Recommended",
-  "updated_at": "2026-12-25T10:54:36.676000Z"
+  "updated_at": "2026-12-25T17:51:22.320799Z"
  },
  {
   "agrees": 2,
@@ -3023,7 +3023,7 @@
   "published": true,
   "published_at": "2026-12-25T17:51:22.320799Z",
   "removal": "Recommended",
-  "updated_at": "2026-12-25T14:37:07.704000Z"
+  "updated_at": "2026-12-25T17:51:22.320799Z"
  },
  {
   "agrees": 2,
@@ -3040,7 +3040,7 @@
   "published": true,
   "published_at": "2026-12-25T17:51:22.320799Z",
   "removal": "Recommended",
-  "updated_at": "2026-12-25T14:40:19.535000Z"
+  "updated_at": "2026-12-25T17:51:22.320799Z"
  },
  {
   "agrees": 2,
@@ -3057,7 +3057,7 @@
   "published": true,
   "published_at": "2026-12-25T17:51:22.320799Z",
   "removal": "Recommended",
-  "updated_at": "2026-12-25T14:44:41.012000Z"
+  "updated_at": "2026-12-25T17:51:22.320799Z"
  },
  {
   "agrees": 2,
@@ -3074,7 +3074,7 @@
   "published": true,
   "published_at": "2026-12-25T17:51:22.320799Z",
   "removal": "Recommended",
-  "updated_at": "2026-12-25T14:50:36.821000Z"
+  "updated_at": "2026-12-25T17:51:22.320799Z"
  },
  {
   "agrees": 2,
@@ -3091,7 +3091,7 @@
   "published": true,
   "published_at": "2026-12-25T17:51:22.320799Z",
   "removal": "Advanced",
-  "updated_at": "2026-12-25T15:32:18.076000Z"
+  "updated_at": "2026-12-25T17:51:22.320799Z"
  },
  {
   "agrees": 1,
