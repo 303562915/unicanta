@@ -148,17 +148,16 @@ class TitleStore(private val rpc: CommunityRpc) {
 
     /** 某人的称号目录与进度；[owner] 为空也照问（没身份的人也能看介绍）。 */
     suspend fun titlesFor(owner: String): TitleSheet? {
-        val body = buildJsonObject { put("p_owner", owner) }.toString()
-        // 边缘先手（`GET /api/v1/titles`）：形状与 `titles_for` 逐键相同（`owner / comments /
-        // targets / items[]`），所以下面那段解析一行不用改。
+        // 只走边缘（`GET /api/v1/titles`）：形状与旧 `titles_for` 逐键相同（`owner / comments /
+        // targets / items[]`），所以下面那段解析一行不用改。Supabase 数据面 402，不再回落。
         //
         // `owner` 的处理与原文一致：**查别人以参数为准**，查自己（空串）就不带这个参数，让边缘按
         // 请求头里的身份答 —— 原文 `titles_for('')` 也是「看自己」。
-        val edgeText = edgeTitles(owner)
+        val edgeText = edgeTitles(owner) ?: return null
         // 边缘成功要清掉残留的失败痕迹：`TitleStore.lastError` / `functionMissing` 直接转发
         // `CommunityRpc` 的同名成员，留着旧值会让一个刚拿到手的目录被当成「后端还没这一版」。
-        if (edgeText != null) rpc.clearFailure()
-        val text = edgeText ?: rpc.post("titles_for", body) ?: return null
+        rpc.clearFailure()
+        val text = edgeText
         return runCatching {
             val o = json.parseToJsonElement(text).jsonObject
             TitleSheet(
@@ -219,22 +218,18 @@ class TitleStore(private val rpc: CommunityRpc) {
     /**
      * 某人的赞助明细（点「赞助者」那枚称号时用）。
      *
-     * **先试边缘，再试 RPC**：`sponsor_by_owner` 在 Supabase，数据面 402 之后整条不通，于是点开
-     * 「赞助者」永远是空的。边缘那条 `GET /api/v1/sponsor-owner` 与它**逐键同形**（`owner /
+     * **只走边缘**（`GET /api/v1/sponsor-owner`）：与旧 `sponsor_by_owner` **逐键同形**（`owner /
      * total_exact / count / entries[]`），所以下面只有一份解析（见 [parseSponsorOwner]）。
+     * Supabase 数据面 402，不再回落。
      *
      * 失败返回 null，与 `titlesFor` 同一套语义；空对象（后端认不出这个人）也当 null。
      */
     suspend fun sponsorByOwner(owner: String): SponsorOwnerDetail? {
-        val edgeText = edgeSponsorOwner(owner)
+        val edgeText = edgeSponsorOwner(owner) ?: return null
         // 边缘成功要清掉残留的失败痕迹（`functionMissing` / `lastError` 直接转发 `CommunityRpc`），
         // 否则一个刚拿到手的明细会被页面当成「后端还没这一版」。
-        if (edgeText != null) rpc.clearFailure()
-        val text = edgeText ?: run {
-            val body = buildJsonObject { put("p_owner", owner) }.toString()
-            rpc.post("sponsor_by_owner", body)
-        } ?: return null
-        return parseSponsorOwner(text)
+        rpc.clearFailure()
+        return parseSponsorOwner(edgeText)
     }
 
     /**

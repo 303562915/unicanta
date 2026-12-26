@@ -12,6 +12,11 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+/**
+ * 分享方案只走 Cloudflare 边缘：边缘失败时不再回落 Supabase。
+ *
+ * Supabase 数据面整体 402，旧回落只会多等一趟然后失败；边缘没答就是这一趟没拿到。
+ */
 class SharedPlanFallbackTest {
 
     private data class Fixture(
@@ -28,13 +33,7 @@ class SharedPlanFallbackTest {
             } else {
                 val path = request.url.encodedPath
                 rpcCalls += path
-                val body = when (path) {
-                    "/shared_plan_comments" -> "[]"
-                    "/shared_plan_vote" -> "{\"recommends\":2}"
-                    "/shared_plan_comment" -> "{\"id\":1,\"comments\":2}"
-                    else -> "null"
-                }
-                respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+                respond("null", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
             }
         })
         val rpc = CommunityRpc(client, baseUrl = "https://rpc.test/", identityToken = { "fixture-token" })
@@ -42,51 +41,55 @@ class SharedPlanFallbackTest {
     }
 
     @Test
-    fun privateCommentsDoNotFallbackOnServiceFailure() = runBlocking {
+    fun serviceFailureNeverFallsBackToSupabase() = runBlocking {
         val fixture = fixture(HttpStatusCode.ServiceUnavailable, "{\"error\":\"service_unavailable\"}")
         try {
             assertNull(fixture.store.comments(10))
-            assertTrue(fixture.rpcCalls.isEmpty())
-        } finally {
-            fixture.client.close()
-        }
-    }
-
-    @Test
-    fun explicitlyPublicCommentsMayFallbackOnServiceFailure() = runBlocking {
-        val fixture = fixture(HttpStatusCode.ServiceUnavailable, "{\"error\":\"service_unavailable\"}")
-        try {
-            assertEquals(emptyList(), fixture.store.comments(10, allowRpcFallback = true))
-            assertEquals(listOf("/shared_plan_comments"), fixture.rpcCalls)
-        } finally {
-            fixture.client.close()
-        }
-    }
-
-    @Test
-    fun privateNotFoundNeverFallsBackEvenWhenCallerAllowsPublicFallback() = runBlocking {
-        val fixture = fixture(HttpStatusCode.NotFound, "{\"error\":\"not_found\"}")
-        try {
-            assertNull(fixture.store.comments(10, allowRpcFallback = true))
-            assertTrue(fixture.rpcCalls.isEmpty())
-        } finally {
-            fixture.client.close()
-        }
-    }
-
-    @Test
-    fun votesAndCommentWritesFailClosedUnlessCallerAllowsPublicFallback() = runBlocking {
-        val fixture = fixture(HttpStatusCode.ServiceUnavailable, "{\"error\":\"service_unavailable\"}")
-        try {
             assertNull(fixture.store.vote(10, "10001"))
             assertNull(fixture.store.addComment(10, "body"))
             assertTrue(fixture.rpcCalls.isEmpty())
-
-            assertEquals(2, fixture.store.vote(10, "10001", allowRpcFallback = true))
-            assertEquals(2, fixture.store.addComment(10, "body", allowRpcFallback = true))
-            assertEquals(listOf("/shared_plan_vote", "/shared_plan_comment"), fixture.rpcCalls)
         } finally {
             fixture.client.close()
+        }
+    }
+
+    @Test
+    fun notFoundNeverFallsBackToSupabase() = runBlocking {
+        val fixture = fixture(HttpStatusCode.NotFound, "{\"error\":\"not_found\"}")
+        try {
+            assertNull(fixture.store.comments(10))
+            assertNull(fixture.store.vote(10, "10001"))
+            assertNull(fixture.store.addComment(10, "body"))
+            assertTrue(fixture.rpcCalls.isEmpty())
+        } finally {
+            fixture.client.close()
+        }
+    }
+
+    @Test
+    fun edgeSuccessStillParses() = runBlocking {
+        val rpcCalls = mutableListOf<String>()
+        val client = HttpClient(MockEngine { request ->
+            val path = request.url.encodedPath
+            val body = when (path) {
+                "/api/v1/shared-plans/comments" -> "[]"
+                "/api/v1/shared-plans/vote" -> "{\"recommends\":2}"
+                "/api/v1/shared-plans/comment" -> "{\"id\":1,\"comments\":2}"
+                else -> "null"
+            }
+            if (request.url.host != "unicanta-edge.pages.dev") rpcCalls += path
+            respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+        })
+        val store = SharedPlanStore(
+            CommunityRpc(client, baseUrl = "https://rpc.test/", identityToken = { "fixture-token" }),
+        )
+        try {
+            assertEquals(emptyList(), store.comments(10))
+            assertEquals(2, store.vote(10, "10001"))
+            assertEquals(2, store.addComment(10, "body"))
+            assertTrue(rpcCalls.isEmpty())
+        } finally {
+            client.close()
         }
     }
 }

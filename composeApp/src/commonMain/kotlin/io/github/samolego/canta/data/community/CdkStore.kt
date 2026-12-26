@@ -197,7 +197,7 @@ class CdkStore(private val rpc: CommunityRpc) {
             put("p_owner", "")
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        return fetch(ACCOUNT_PATH, "points_account", body, proof) { text ->
+        return fetch(ACCOUNT_PATH, body, proof) { text ->
             val o = json.parseToJsonElement(text).jsonObject
             CdkAccount(
                 balance = o["balance"]?.jsonPrimitive?.longOrNull ?: 0L,
@@ -224,7 +224,7 @@ class CdkStore(private val rpc: CommunityRpc) {
             put("p_owner", "")
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        return fetch(CHECK_IN_PATH, "points_check_in", body, proof) { text ->
+        return fetch(CHECK_IN_PATH, body, proof) { text ->
             val o = json.parseToJsonElement(text).jsonObject
             CdkCheckIn(
                 awarded = o["awarded"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
@@ -249,7 +249,7 @@ class CdkStore(private val rpc: CommunityRpc) {
             put("p_owner", "")
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        return fetch(OFFERS_PATH, "point_offers", body, proof) { text ->
+        return fetch(OFFERS_PATH, body, proof) { text ->
             json.parseToJsonElement(text).jsonObject["offers"]?.jsonArray?.map(::parseShelfOffer).orEmpty()
         }
     }
@@ -279,7 +279,7 @@ class CdkStore(private val rpc: CommunityRpc) {
             put("p_owner", ownerName)
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        return fetch(PUBLISH_PATH, "point_offer_publish_codes", body, proof) { text ->
+        return fetch(PUBLISH_PATH, body, proof) { text ->
             val o = json.parseToJsonElement(text).jsonObject
             CdkPublishResult(
                 id = o["id"]?.jsonPrimitive?.longOrNull ?: 0L,
@@ -302,7 +302,7 @@ class CdkStore(private val rpc: CommunityRpc) {
             put("p_owner", "")
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        return fetch(REDEEM_PATH, "point_offer_redeem", body, proof) { text ->
+        return fetch(REDEEM_PATH, body, proof) { text ->
             val o = json.parseToJsonElement(text).jsonObject
             CdkRedeemResult(
                 ok = o["ok"]?.jsonPrimitive?.booleanOrNull == true,
@@ -329,7 +329,7 @@ class CdkStore(private val rpc: CommunityRpc) {
         val body = buildJsonObject {
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        return fetch(MY_CODES_PATH, "point_my_codes", body, proof) { text ->
+        return fetch(MY_CODES_PATH, body, proof) { text ->
             json.parseToJsonElement(text).jsonArray.map { element ->
                 val o = element.jsonObject
                 CdkCode(
@@ -359,7 +359,7 @@ class CdkStore(private val rpc: CommunityRpc) {
             put("p_owner", "")
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        return fetch(OFFERS_PATH, "point_offers", body, proof) { text ->
+        return fetch(OFFERS_PATH, body, proof) { text ->
             val o = json.parseToJsonElement(text).jsonObject
             PointShelf(
                 balance = o["balance"]?.jsonPrimitive?.longOrNull ?: 0L,
@@ -386,7 +386,7 @@ class CdkStore(private val rpc: CommunityRpc) {
             put("p_owner", "")
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        return fetch(MY_ORDERS_PATH, "point_orders", body, proof) { text ->
+        return fetch(MY_ORDERS_PATH, body, proof) { text ->
             json.parseToJsonElement(text).jsonArray.map(::parseOrder)
         }
     }
@@ -406,7 +406,7 @@ class CdkStore(private val rpc: CommunityRpc) {
         val body = buildJsonObject {
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        return fetch(LEDGER_PATH, "points_ledger", body, proof) { text ->
+        return fetch(LEDGER_PATH, body, proof) { text ->
             json.parseToJsonElement(text).jsonArray.map { element ->
                 val o = element.jsonObject
                 CdkLedgerEntry(
@@ -449,7 +449,7 @@ class CdkStore(private val rpc: CommunityRpc) {
             put("p_owner", ownerName)
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        return fetch(PUBLISH_PATH, "point_offer_publish", body, proof) { text ->
+        return fetch(PUBLISH_PATH, body, proof) { text ->
             val o = json.parseToJsonElement(text).jsonObject
             CdkPublishResult(
                 id = o["id"]?.jsonPrimitive?.longOrNull ?: 0L,
@@ -459,26 +459,18 @@ class CdkStore(private val rpc: CommunityRpc) {
     }
 
     /**
-     * 先打边缘，拿不到（null / 非 2xx / 超时 / 正文解析不动）再原样落回 Supabase 那条 RPC。
+     * 只走边缘：拿不到（null / 非 2xx / 超时 / 正文解析不动）就答 null，不再回落 Supabase 那条 RPC。
      *
-     * [parse] 答 null 就是「这份正文解析不动」，也算没拿到，照样回落。两趟都没成答 null，
-     * 理由留在 [lastError]。为什么不抽到公共文件：`EdgeWrite` 这轮不动，跨文件复用会把两个域的
-     * 失败语义绑在一起（它答 null 也不写 `lastError`）。
+     * 理由留在 [lastError]；[parse] 答 null 就是「这份正文解析不动」，按失败处理。
      */
     private suspend fun <T> fetch(
         path: String,
-        rpcName: String,
         body: String,
         token: String,
         parse: (String) -> T?,
     ): T? {
-        edgePost(path, body, token)?.let { text ->
-            runCatching { parse(text) }.getOrNull()?.let { return it }
-        }
-        val answer = rpc.post(rpcName, body) ?: return null
-        // RPC 这一趟答了：边缘上一趟留下的那句拒绝话不该再冒出来。
-        edgeRefusal = null
-        return runCatching { parse(answer) }.getOrNull()
+        val text = edgePost(path, body, token) ?: return null
+        return runCatching { parse(text) }.getOrNull()
     }
 
     /**

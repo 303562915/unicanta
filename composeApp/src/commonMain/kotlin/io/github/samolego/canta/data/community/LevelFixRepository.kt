@@ -46,26 +46,14 @@ class LevelFixRepository(private val repository: PlanRepository) {
      *
      * [viewer] 是本机身份号：答复里 `mine` 按它标出本机投过哪边。
      *
-     * **先读边缘，再读 Supabase**（[LEVEL_FIX_SNAPSHOT_READ_ENABLED]）：`level_fixes_for` 也在 402
-     * 那一侧，这一页因此加载不出来。D1 里那份投影（0033 起带并集视图，本机刚提的提案也在里面）
+     * 只读边缘（[LEVEL_FIX_SNAPSHOT_READ_ENABLED]）：Supabase 的 `level_fixes_for` 也在 402
+     * 那一侧，不再回落。D1 里那份投影（0033 起带并集视图，本机刚提的提案也在里面）
      * 有同一个模型的每一格 —— 只有 `mine`（投影没有投票人）、`needed` / `share`（投影不算门槛）
      * 三格答不出来，见 [parseSnapshotLevelFix]。
      */
     suspend fun fixes(packageName: String, viewer: String = ""): List<LevelFix>? {
         if (packageName.isEmpty()) return null
-        if (LEVEL_FIX_SNAPSHOT_READ_ENABLED) {
-            fixesFromEdge(packageName)?.let { return it }
-        }
-        val body = buildJsonObject {
-            put("p_pkg", packageName)
-            put("p_voter", viewer)
-        }.toString()
-        val text = repository.levelFixesFor(body) ?: return null
-        return runCatching {
-            val element = JSON.parseToJsonElement(text)
-            if (element is JsonNull) emptyList()
-            else element.jsonArray.map(::parseLevelFix)
-        }.getOrNull()
+        return fixesFromEdge(packageName)
     }
 
     /**
@@ -162,29 +150,19 @@ class LevelFixRepository(private val repository: PlanRepository) {
             put("p_author_id", authorId)
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：`level_fix_add` 在 Supabase，402 之后提不上去 ——
-        // 而这是用户能点的那颗按钮。回包 `{"id": …}` 与 RPC 同一形状，下面那段解析原样复用。
-        //
-        // 边缘照原函数对「包名为空 / 档位不在那五个词里」回**字面量 `null`**（读不出 id），
-        // 于是它落回下面那条 RPC，再拿不到就是那句「后端没接受这条（档位不合法或被限速）」。
-        if (EDGE_WRITE_ENABLED) {
-            val edgeId = edgeWrite.postJson("/api/v1/level-fixes", payload, proof)
-                ?.let { text ->
-                    runCatching {
-                        JSON.parseToJsonElement(text).jsonObject["id"]?.jsonPrimitive?.longOrNull
-                    }.getOrNull()
-                }
-            if (edgeId != null && edgeId > 0L) return LevelFixResult.Ok(edgeId)
-        }
-        val text = repository.addLevelFix(payload) ?: return repository.failureReason()
-        val id = runCatching {
-            JSON.parseToJsonElement(text).jsonObject["id"]?.jsonPrimitive?.longOrNull
-        }.getOrNull()
-        // 后端对"档位不在名单那五个里"这类是**安静返回 null**，不是报错：这一句也要说清。
-        return if (id == null) {
-            LevelFixResult.Failed("后端没接受这条（档位不合法或被限速）", network = false)
+        // 只走边缘（`/api/v1/level-fixes`）：回包 `{"id": …}` 与旧 RPC 同一形状。
+        // 边缘照原函数对「包名为空 / 档位不在那五个词里」回**字面量 `null`**（读不出 id）。
+        val edgeId = edgeWrite.postJson("/api/v1/level-fixes", payload, proof)
+            ?.let { text ->
+                runCatching {
+                    JSON.parseToJsonElement(text).jsonObject["id"]?.jsonPrimitive?.longOrNull
+                }.getOrNull()
+            }
+        return if (edgeId != null && edgeId > 0L) {
+            LevelFixResult.Ok(edgeId)
         } else {
-            LevelFixResult.Ok(id)
+            // 后端对"档位不在名单那五个里"这类是**安静返回 null**，不是报错：这一句也要说清。
+            LevelFixResult.Failed("后端没接受这条（档位不合法或被限速）", network = false)
         }
     }
 
@@ -193,30 +171,18 @@ class LevelFixRepository(private val repository: PlanRepository) {
         if (id <= 0L) return LevelFixResult.Failed("这条提案没有 id", network = false)
         if (voter.isEmpty()) return LevelFixResult.Failed("本机还没有身份", network = false)
         val proof = repository.callerTokenForLevelFix()
-        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `level_fix_vote` 整体 402。
-        // 回包 `{agrees,disagrees,applied,needed}` 与 RPC 同一形状，所以复用 [parseVote]；
-        // 提案不存在时边缘回 JSON `null`，读不出来就是 null，正好落回下面那条 RPC。
-        if (EDGE_WRITE_ENABLED) {
-            val edgePayload = buildJsonObject {
-                put("p_id", id)
-                put("p_agree", agree)
-            }.toString()
-            val edgeVote = edgeWrite.postJson("/api/v1/level-fixes/vote", edgePayload, proof)
-                ?.let(::parseVote)
-            if (edgeVote != null) return LevelFixResult.Ok(edgeVote)
-        }
-        val payload = buildJsonObject {
+        // 只走边缘（`POST /api/v1/level-fixes/vote`）：回包 `{agrees,disagrees,applied,needed}`
+        // 与旧 RPC 同一形状，所以复用 [parseVote]；不再回落 Supabase。
+        val edgePayload = buildJsonObject {
             put("p_id", id)
-            put("p_voter", voter)
             put("p_agree", agree)
-            if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        val text = repository.voteLevelFix(payload) ?: return repository.failureReason()
-        val vote = parseVote(text)
-        return if (vote == null) {
+        val edgeVote = edgeWrite.postJson("/api/v1/level-fixes/vote", edgePayload, proof)
+            ?.let(::parseVote)
+        return if (edgeVote == null) {
             LevelFixResult.Failed("后端没接受这一票", network = false)
         } else {
-            LevelFixResult.Ok(vote)
+            LevelFixResult.Ok(edgeVote)
         }
     }
 
@@ -226,25 +192,14 @@ class LevelFixRepository(private val repository: PlanRepository) {
      * 与 [fixes] 分开一趟：那一趟是历史记录（谁提过什么），这一趟才是页面上百分比的数据。
      * 两者同样只在打开这一页时才请求。
      *
-     * **先读边缘，再读 Supabase**（[LEVEL_FIX_SNAPSHOT_READ_ENABLED]）：`level_fix_ballots_for`
-     * 也在 402 那一侧，三维度的百分比因此永远是 0。边缘那条 `GET /api/v1/level-fix-ballots?package=…`
+     * 只读边缘（[LEVEL_FIX_SNAPSHOT_READ_ENABLED]）：Supabase 的 `level_fix_ballots_for` 也在
+     * 402 那一侧，不再回落。边缘那条 `GET /api/v1/level-fix-ballots?package=…`
      * 给的是「(包, 维度, 选项) → 票数」的平表（0033 起等于基线 + 本机票），本方法把它折成
      * `dimension → (choice → votes)`。
      */
     suspend fun ballots(packageName: String, viewer: String = ""): LevelBallots? {
         if (packageName.isEmpty()) return null
-        if (LEVEL_FIX_SNAPSHOT_READ_ENABLED) {
-            ballotsFromEdge(packageName)?.let { return it }
-        }
-        val body = buildJsonObject {
-            put("p_pkg", packageName)
-            put("p_voter", viewer)
-        }.toString()
-        val text = repository.levelFixBallotsFor(body) ?: return null
-        return runCatching {
-            val element = JSON.parseToJsonElement(text)
-            if (element is JsonNull) null else parseBallots(element)
-        }.getOrNull()
+        return ballotsFromEdge(packageName)
     }
 
     /**
@@ -310,37 +265,21 @@ class LevelFixRepository(private val repository: PlanRepository) {
         }
         if (voter.isEmpty()) return LevelFixResult.Failed("本机还没有身份", network = false)
         val proof = repository.callerTokenForLevelFix()
-        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `level_fix_ballot_vote_v2` 整体 402。
-        // 回包 `{pkg,needed,share,applied,votes,mine}` 比 RPC 多一个 `pkg`，[parseBallots] 读的键
-        // 一个不少，所以**复用**它，页面拿到的 [LevelBallots] 语义不变。
-        if (EDGE_WRITE_ENABLED) {
-            val edgePayload = buildJsonObject {
-                put("p_pkg", packageName)
-                put("p_dimension", dimension)
-                put("p_choice", choice)
-                put("p_note", note)
-                put("p_name", name)
-            }.toString()
-            val edgeBallots = edgeWrite.postJson("/api/v1/level-fix-ballots", edgePayload, proof)
-                ?.let(::parseBallotsText)
-            if (edgeBallots != null) return LevelFixResult.Ok(edgeBallots)
-        }
-        val payload = buildJsonObject {
+        // 只走边缘（`POST /api/v1/level-fix-ballots`）：回包 `{pkg,needed,share,applied,votes,mine}`
+        // 比旧 RPC 多一个 `pkg`，[parseBallots] 读的键一个不少，所以**复用**它。不再回落 Supabase。
+        val edgePayload = buildJsonObject {
             put("p_pkg", packageName)
             put("p_dimension", dimension)
             put("p_choice", choice)
             put("p_note", note)
-            put("p_voter", voter)
-            // 显示名只为「修正历史」里能认出是谁；旧 APK 不带，历史里就是"匿名"。
             put("p_name", name)
-            if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        val text = repository.voteLevelFixBallot(payload) ?: return repository.failureReason()
-        val parsed = parseBallotsText(text)
-        return if (parsed == null) {
+        val edgeBallots = edgeWrite.postJson("/api/v1/level-fix-ballots", edgePayload, proof)
+            ?.let(::parseBallotsText)
+        return if (edgeBallots == null) {
             LevelFixResult.Failed("后端没接受这一票（选项不合法或被限速）", network = false)
         } else {
-            LevelFixResult.Ok(parsed)
+            LevelFixResult.Ok(edgeBallots)
         }
     }
 
@@ -357,36 +296,15 @@ class LevelFixRepository(private val repository: PlanRepository) {
     ): StampSummary? {
         if (packageName.isEmpty()) return null
         if (!force) StampCache.get(packageName)?.let { return it }
-        // **先读边缘**（`GET /api/v1/stamps?package=…`，`stamp_votes_for` 的 D1 版）：Supabase 那条 RPC
-        // 现在整体 402，「这枚章几票、我投了哪一枚」于是永远是空的。回包与写侧 `stamp_vote` 是**同一份
-        // 形状**（`{counts,applied,applied_votes,needed,share_needed,total}`），所以复用
-        // [parseStampsReply]，页面拿到的 [StampSummary] 语义不变。
-        //
-        // 凭据要传：`mine` 那一格只有认得出身份才能算（边缘按 `package_stamp_votes.voter = <身份号>`
-        // 现算，**没 token 一律 false**，不会把匿名读变成 401）。拿不到（401 / 400 / 超时 / 解析不动，
-        // 含边缘答字面量 `null`）就往下走原来那条 RPC，行为与以前逐字相同。
-        if (EDGE_WRITE_ENABLED) {
-            val edgeSummary = repository.edgeReadJson(
-                path = "/api/v1/stamps",
-                query = listOf("package" to packageName),
-                token = repository.callerTokenForLevelFix(),
-            )
-                ?.let(::parseStampsReply)
-            if (edgeSummary != null) {
-                // 与下面成功分支一样塞进缓存：详情页不用再问一趟。
-                StampCache.put(packageName, edgeSummary)
-                return edgeSummary
-            }
-        }
-        val body = buildJsonObject {
-            put("p_pkg", packageName)
-            put("p_voter", viewer)
-        }.toString()
-        val text = repository.stampsFor(body) ?: return null
-        return runCatching {
-            val element = JSON.parseToJsonElement(text)
-            if (element is JsonNull) null else parseStamps(element)
-        }.getOrNull()?.also { StampCache.put(packageName, it) }
+        // 只读边缘（`GET /api/v1/stamps?package=…`）：回包 `{counts,applied,applied_votes,needed,
+        // share_needed,total}` 与写侧同一份形状，所以复用 [parseStampsReply]；不再回落 Supabase。
+        val edgeSummary = repository.edgeReadJson(
+            path = "/api/v1/stamps",
+            query = listOf("package" to packageName),
+            token = repository.callerTokenForLevelFix(),
+        )?.let(::parseStampsReply) ?: return null
+        StampCache.put(packageName, edgeSummary)
+        return edgeSummary
     }
 
     /**
@@ -411,31 +329,17 @@ class LevelFixRepository(private val repository: PlanRepository) {
             put("p_name", name)
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `stamp_vote` 整体 402。
-        // 与下面那条 RPC **同一份 body**——边缘只认请求头里的 token，`p_voter` / `p_token` 不读，
-        // 所以一份串两处共用；回包 `{counts,applied,applied_votes,needed,share_needed,total}`
-        // 比 RPC 多 `share` / `total`，[parseStamps] 读的键一个不少，直接复用它。
-        // 拿不到 / 非 2xx / 解析不动（含边缘答字面量 `null`）都往下走原来那条。
-        if (EDGE_WRITE_ENABLED) {
-            val edgeSummary = edgeWrite.postJson("/api/v1/stamps", payload, proof)
-                ?.let(::parseStampsReply)
-            if (edgeSummary != null) {
-                // 与下面成功分支一样塞进缓存：详情页不用再问一趟。
-                StampCache.put(packageName, edgeSummary)
-                return LevelFixResult.Ok(edgeSummary)
-            }
-        }
-        val text = repository.voteStamp(payload) ?: return repository.failureReason()
-        val parsed = runCatching {
-            val element = JSON.parseToJsonElement(text)
-            if (element is JsonNull) null else parseStamps(element)
-        }.getOrNull()
-        return if (parsed == null) {
+        // 只走边缘（`POST /api/v1/stamps`）：与旧 RPC 同一份 body，回包
+        // `{counts,applied,applied_votes,needed,share_needed,total}`，复用 [parseStampsReply]。
+        // 拿不到 / 非 2xx / 解析不动（含字面量 `null`）就是这一趟没写成，不再回落 Supabase。
+        val edgeSummary = edgeWrite.postJson("/api/v1/stamps", payload, proof)
+            ?.let(::parseStampsReply)
+        return if (edgeSummary == null) {
             LevelFixResult.Failed("后端没接受这一票（印章不在名单里，或被限速）", network = false)
         } else {
             // 投完就把这一份塞进缓存：详情页不用再问一趟，点回去当场看到新的票数（和可能的新章）。
-            StampCache.put(packageName, parsed)
-            LevelFixResult.Ok(parsed)
+            StampCache.put(packageName, edgeSummary)
+            LevelFixResult.Ok(edgeSummary)
         }
     }
 
@@ -478,11 +382,9 @@ class LevelFixRepository(private val repository: PlanRepository) {
      * 与 [ballots] 分开一趟：那个给百分比与"我投了什么"，这个给人名、时间和依据。
      * null = 这次没问到（断网、后端还没这个函数）。
      *
-     * **先读边缘，再读 Supabase**（[LEVEL_FIX_SNAPSHOT_READ_ENABLED]）：`level_fix_ballot_history`
-     * 也在 402 那一侧，这一块因此永远是空的。边缘那条 `GET /api/v1/level-fix-history?package=…`
-     * 读的是 0013 的三维选票明细（`level_fix_ballots`），逐人记录都在里面；两边字段名逐字相同
-     * （`dimension / choice / name / note / at`），只有信封不同（RPC 裸数组 / 边缘 `{items}`），
-     * 由 [parseHistoryRows] 一处兼容。
+     * 只读边缘（[LEVEL_FIX_SNAPSHOT_READ_ENABLED]）：`level_fix_ballot_history` 也在 402
+     * 那一侧，不再回落。边缘那条 `GET /api/v1/level-fix-history?package=…`
+     * 读的是 0013 的三维选票明细（`level_fix_ballots`），逐人记录都在里面。
      *
      * 投影（0033 的 `level_fix_ballots_visible`）答不出这一条：它是「(包, 维度, 选项) → 票数」的
      * 聚合，没有逐人记录。所以历史只覆盖 **CF 时代之后**（票真的写进 D1 之后）的那些行，
@@ -490,18 +392,8 @@ class LevelFixRepository(private val repository: PlanRepository) {
      */
     suspend fun history(packageName: String, limit: Int = 30): List<LevelBallotEntry>? {
         if (packageName.isEmpty()) return null
-        // 空列表是**真答案**（这个包还没人投过），所以照样返回 `emptyList()`、不回落 RPC ——
-        // 回落只会再问一趟 402，把「还没人投」变成「读不到」。边缘的 `limit` 收在 1..100
-        // （服务端超过 100 答 400），RPC 那边仍用调用方原本这个数，行为不动。
-        if (LEVEL_FIX_SNAPSHOT_READ_ENABLED) {
-            historyFromEdge(packageName, limit)?.let { return it }
-        }
-        val body = buildJsonObject {
-            put("p_pkg", packageName)
-            put("p_limit", limit)
-        }.toString()
-        val text = repository.levelFixBallotHistory(body) ?: return null
-        return runCatching { parseHistoryRows(JSON.parseToJsonElement(text)) }.getOrNull()
+        // 空列表是**真答案**（这个包还没人投过），所以照样返回 `emptyList()`，不再回落 RPC。
+        return historyFromEdge(packageName, limit)
     }
 
     /** 边缘那条 `GET /api/v1/level-fix-history?package=…` → 历史列表；拿不到答 null。 */

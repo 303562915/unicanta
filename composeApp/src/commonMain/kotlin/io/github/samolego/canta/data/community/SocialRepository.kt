@@ -11,7 +11,6 @@ import io.ktor.client.request.get
 import io.ktor.client.request.head
 import io.ktor.client.request.header
 import io.ktor.client.request.post
-import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
@@ -1687,50 +1686,6 @@ class SocialRepository(
     /** `chat-images` 这个 bucket 里 [objectPath] 的完整地址。路径里的前导斜杠不算两遍。 */
     private fun chatImageUrl(objectPath: String): String =
         storageBase + "/storage/v1/object/chat-images/" + objectPath.trimStart('/')
-
-    /**
-     * 把 [bytes] 传进 `chat-images` bucket 的 [objectPath]，成功（HTTP 2xx）返回 true。
-     *
-     * **老路**：2026-12 起聊天发图走图床（[uploadChatImageToImageBed]），这条留在仓库里是为了
-     * 「图床挂了能不能立刻退回 Supabase」这件事还有一条现成的路由；正常发图不再经过它，所以
-     * [downloadChatImage] 那一支兼容老消息的代码也不能跟着删。
-     *
-     * [owner] 不参与定位：对象路径完全由 [objectPath] 决定（谁传的、放在哪个会话目录下，都是
-     * 调用方的事）。这里只用它挡一下"身份是空的就别传"。
-     *
-     * 直接对 storage 发 PUT，不走 rpc：Supabase 的 storage 是普通 HTTP 端点，`apikey` 加
-     * `Authorization: Bearer` 两个头都要（前者给网关，后者给 storage 的鉴权），`x-upsert: true`
-     * 让同一条路径可以覆盖——重发同一张图不该变成第二个对象。
-     *
-     * 失败返回 false，原因进 [lastError]（响应体前 200 字）；连不上是
-     * [lastFailureWasNetwork] = true。与 [rpc] 的约定完全一致，页面用同一套判断。
-     */
-    suspend fun uploadChatImage(
-        owner: String,
-        objectPath: String,
-        bytes: ByteArray,
-        mime: String,
-    ): Boolean {
-        if (owner.isEmpty() || objectPath.isBlank()) return false
-        val answered = runCatching {
-            withTimeoutOrNull(RPC_TIMEOUT_MS) {
-                val response = client.put(chatImageUrl(objectPath)) {
-                    header("apikey", apiKey)
-                    header(HttpHeaders.Authorization, "Bearer $apiKey")
-                    header(HttpHeaders.ContentType, mime)
-                    header("x-upsert", "true")
-                    setBody(bytes)
-                }
-                if (response.status.isSuccess()) {
-                    Call.Ok("")
-                } else {
-                    val text = runCatching { response.bodyAsText() }.getOrDefault("")
-                    Call.Refused(text.take(200).ifBlank { "HTTP ${response.status.value}" })
-                }
-            }
-        }
-        return record(answered.getOrNull() ?: Call.Unreachable)
-    }
 
     /**
      * 把 [bytes] 传到图床的 [id]，返回能直接读的完整地址；失败返回 null，原因进 [lastError]。

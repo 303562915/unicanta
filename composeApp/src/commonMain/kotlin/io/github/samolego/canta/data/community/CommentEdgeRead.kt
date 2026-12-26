@@ -396,68 +396,78 @@ class CommentEdgeRead(
         }
 
         val startedAt = currentTimeMillis()
-        var failure = ""
-        val text = try {
-            // 超时（TimeoutCancellationException）由 withTimeoutOrNull 自己收掉，这里拿到 null。
-            withTimeoutOrNull(EDGE_READ_TIMEOUT_MS) {
-                // 用 `get` + `parameter()` 让 Ktor 自己编码：target 可能是包名、项目地址这种带
-                // `:/` 的字符串，手拼查询串必然会被服务端判成 invalid_query。
-                val response = client.get("$base/api/v1/comments") {
-                    parameter("kind", kind)
-                    parameter("target", target)
-                    parameter("limit", limit)
-                    // token 为空就不带：匿名读边缘给所有 liked=false，正是未登录页面该显示的。
-                    if (proof.isNotEmpty()) {
-                        header("Authorization", "Bearer $proof")
-                        header("X-Canta-Token", proof)
+        val all = mutableListOf<PlanComment>()
+        var before: String? = null
+        var pages = 0
+        while (true) {
+            var failure = ""
+            val text = try {
+                // 超时（TimeoutCancellationException）由 withTimeoutOrNull 自己收掉，这里拿到 null。
+                withTimeoutOrNull(EDGE_READ_TIMEOUT_MS) {
+                    // 用 `get` + `parameter()` 让 Ktor 自己编码：target 可能是包名、项目地址这种带
+                    // `:/` 的字符串，手拼查询串必然会被服务端判成 invalid_query。
+                    val response = client.get("$base/api/v1/comments") {
+                        parameter("kind", kind)
+                        parameter("target", target)
+                        parameter("limit", limit)
+                        if (!before.isNullOrBlank()) parameter("before", before)
+                        // token 为空就不带：匿名读边缘给所有 liked=false，正是未登录页面该显示的。
+                        if (proof.isNotEmpty()) {
+                            header("Authorization", "Bearer $proof")
+                            header("X-Canta-Token", proof)
+                        }
+                    }
+                    // 只有 200 才是「一份可用的列表」。其余状态码（503 / 400 / 404 / 5xx）一律当作
+                    // 没拿到：边缘的 503 是「影子表还没准备好」，不是「没有评论」。
+                    if (response.status.value != 200) {
+                        failure = "HTTP ${response.status.value}"
+                        null
+                    } else {
+                        response.bodyAsText()
                     }
                 }
-                // 只有 200 才是「一份可用的列表」。其余状态码（503 / 400 / 404 / 5xx）一律当作
-                // 没拿到：边缘的 503 是「影子表还没准备好」，不是「没有评论」。
-                if (response.status.value != 200) {
-                    failure = "HTTP ${response.status.value}"
-                    null
-                } else {
-                    response.bodyAsText()
-                }
+            } catch (e: CancellationException) {
+                // 调用方被取消（页面关掉、协程被替掉）不是「边缘没答」，得照原样往上传。
+                throw e
+            } catch (e: Exception) {
+                // 连不上、被挡、读响应体出错：一律算「这次没拿到」。
+                failure = e.toString().take(160)
+                null
             }
-        } catch (e: CancellationException) {
-            // 调用方被取消（页面关掉、协程被替掉）不是「边缘没答」，得照原样往上传。
-            throw e
-        } catch (e: Exception) {
-            // 连不上、被挡、读响应体出错：一律算「这次没拿到」，让调用方回 Supabase。
-            failure = e.toString().take(160)
-            null
-        }
-        val cost = currentTimeMillis() - startedAt
-        if (text == null) {
-            // 这一行是「用户说评论没了」时唯一能自证的证据：是超时、是 4xx/5xx、还是连接被挡。
-            LogUtils.w(
-                LogUtils.ROUTE_TAG,
-                "评论边缘 · $kind/$target 没拿到（${failure.ifEmpty { "超时 ${EDGE_READ_TIMEOUT_MS}ms" }}，${cost}ms）→ 回退 Supabase",
-            )
-            return null
-        }
+            val cost = currentTimeMillis() - startedAt
+            if (text == null) {
+                // 这一行是「用户说评论没了」时唯一能自证的证据：是超时、是 4xx/5xx、还是连接被挡。
+                LogUtils.w(
+                    LogUtils.ROUTE_TAG,
+                    "评论边缘 · $kind/$target 没拿到（${failure.ifEmpty { "超时 ${EDGE_READ_TIMEOUT_MS}ms" }}，${cost}ms）",
+                )
+                return null
+            }
 
-        val page = parsePage(text)
-        if (page == null) {
-            LogUtils.w(LogUtils.ROUTE_TAG, "评论边缘 · $kind/$target 正文解析不动（${cost}ms）→ 回退 Supabase")
-            return null
+            val page = parsePage(text)
+            if (page == null) {
+                LogUtils.w(LogUtils.ROUTE_TAG, "评论边缘 · $kind/$target 正文解析不动（${cost}ms）")
+                return null
+            }
+            all += page.items
+            val next = page.nextBefore
+            if (next.isNullOrBlank() || next == before || pages >= MaxCommentPages) break
+            before = next
+            pages++
         }
         // 空列表**不进缓存**：一次空的 200 可能是「这屏确实还没有评论」，也可能是恰好撞上一段中间
-        // 状态。把它当成成功结果记住，用户就会长时间停在「没有评论」上——而上面那段注释写的正是
-        // 「把没拿到说成没有评论，是这个功能唯一会真正伤到用户的地方」。
-        if (cacheKey != null && page.isNotEmpty()) cache[cacheKey] = page
-        // 边缘答了话 = 这台手机到社区服务是通的。顺手把「Supabase 402 → 社区暂停」那张卡片清掉：
-        // 新版读评论已经不经过 Supabase，社区明明能用，界面却一直挂着「本月出口流量已用尽」，
-        // 会让人以为发出去的东西丢了。
+        // 状态。把它当成成功结果记住，用户就会长时间停在「没有评论」上。
+        if (cacheKey != null && all.isNotEmpty()) cache[cacheKey] = all
+        // 边缘答了话 = 这台手机到社区服务是通的。
         BackendHealth.reportReachable()
-        LogUtils.i(LogUtils.ROUTE_TAG, "评论边缘 · $kind/$target ${page.size} 条（${cost}ms）")
-        return page
+        LogUtils.i(LogUtils.ROUTE_TAG, "评论边缘 · $kind/$target ${all.size} 条（${currentTimeMillis() - startedAt}ms）")
+        return all
     }
 
+    private class CommentPage(val items: List<PlanComment>, val nextBefore: String?)
+
     /**
-     * 把 200 的正文解析成评论列表；形状不对或者只是半页，就答 null。
+     * 把 200 的正文解析成评论列表；形状不对答 null。
      *
      * 只读 `items` 里 `comment-read.js` 明确定义的那几个字段。`replies` 与 `liked` 边缘按
      * `comments_visible` 子评论数 / 请求头 token 认出的 viewer 现算带回来；缺格（老 Worker
@@ -465,14 +475,12 @@ class CommentEdgeRead(
      * （`author_id`，以及后端还没上的 `rating` / `dislikes` / `level` /
      * `author_removed`）按中性默认值留空；`likes` 由边缘按 `comment_likes` 现算带回来。
      */
-    private fun parsePage(text: String): List<PlanComment>? {
+    private fun parsePage(text: String): CommentPage? {
         val root = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return null
-        // nextBefore 非空 = 边缘后面还有一页，这一次给的是一段而不是全部。整条线程要一次看全，
-        // 半份列表比没有更糟（靠后的评论会凭空消失），所以按「这次没拿到」处理，回 Supabase。
-        if (root.text("nextBefore").isNotEmpty()) return null
         val items = runCatching { root["items"]?.jsonArray }.getOrNull() ?: return null
+        val nextBefore = root.text("nextBefore").takeIf { it.isNotBlank() }
 
-        return items.mapNotNull { element ->
+        val rows = items.mapNotNull { element ->
             val o = element as? JsonObject ?: return@mapNotNull null
             PlanComment(
                 author = o.text("author"),
@@ -495,6 +503,12 @@ class CommentEdgeRead(
                 level = 0,
             )
         }
+        return CommentPage(rows, nextBefore)
+    }
+
+    private companion object {
+        /** 最多翻这么多页（100 条/页），防止服务端游标异常时死循环。 */
+        const val MaxCommentPages = 50
     }
 }
 

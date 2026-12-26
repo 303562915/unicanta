@@ -45,7 +45,6 @@ import io.github.samolego.canta.data.recommend.releasePickFromAssets
 import io.github.samolego.canta.data.recommend.sortGithubAssets
 import io.github.samolego.canta.util.DeviceProfile
 import io.github.samolego.canta.util.DeviceIdentity
-import io.github.samolego.canta.util.TelemetryConfig
 import io.github.samolego.canta.util.androidReleaseOf
 import io.github.samolego.canta.util.romLabelOf
 import io.ktor.client.HttpClient
@@ -86,8 +85,6 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlin.random.Random
 
-/** How long one backend call may take before the app treats it as never having arrived. */
-private const val RPC_TIMEOUT_MS = 30_000L
 
 /** How long the preflight waits for any answer at all: a phone with no route must be told quickly. */
 private const val PROBE_TIMEOUT_MS = 6_000L
@@ -855,8 +852,6 @@ data class UserProfile(
  */
 class PlanRepository(
     private val client: HttpClient,
-    private val baseUrl: String = TelemetryConfig.BASE_URL,
-    private val apiKey: String = TelemetryConfig.PUBLISHABLE_KEY,
     /**
      * 这台手机的身份凭据。上传方案、投票、写评论这三件"署上自己的名"的事会把它一起交给后端，
      * 后端据此确认号码真是这个 token 的，而不是信客户端自报的那一串——号码在界面上是公开的，
@@ -1363,43 +1358,6 @@ class PlanRepository(
     }
 
     /**
-     * 一个包的级别修正（`level_fixes_for`），原样返回 JSON。
-     *
-     * 级别修正放在 [io.github.samolego.canta.data.community.LevelFixRepository] 里解析，这里只管
-     * 发请求：应用的列表页每进一次已经四个请求了，级别修正不能让它变五个。
-     */
-    suspend fun levelFixesFor(body: String): String? = rpc("level_fixes_for", body)
-
-    /** 提一条级别修正（`level_fix_add`），返回原样 JSON。 */
-    suspend fun addLevelFix(body: String): String? = rpc("level_fix_add", body)
-
-    /** 给级别修正投票（`level_fix_vote`），返回原样 JSON。 */
-    suspend fun voteLevelFix(body: String): String? = rpc("level_fix_vote", body)
-
-    /**
-     * 三个维度（级别 / 后果 / 系统应用）的投票现状（`level_fix_ballots_for`），原样返回 JSON。
-     *
-     * 解析在 [LevelFixRepository] 里做，与上面三条同一个分工：这里只管发请求。
-     */
-    suspend fun levelFixBallotsFor(body: String): String? = rpc("level_fix_ballots_for", body)
-
-    /** 投三个维度里的一个（`level_fix_ballot_vote_v2`：带显示名），返回投完之后三个维度的完整计数。 */
-    suspend fun voteLevelFixBallot(body: String): String? = rpc("level_fix_ballot_vote_v2", body)
-
-    /** 最近的投票记录（`level_fix_ballot_history`），原样返回 JSON：谁在哪个维度投了什么。 */
-    suspend fun levelFixBallotHistory(body: String): String? = rpc("level_fix_ballot_history", body)
-
-    /**
-     * 一个包的印章票数（`stamp_votes_for`）：每枚章几票、我投了哪一枚、现在盖的是哪一枚。
-     *
-     * 解析在 [LevelFixRepository] 里做，与上面几条同一个分工。
-     */
-    suspend fun stampsFor(body: String): String? = rpc("stamp_votes_for", body)
-
-    /** 给一个包盖一枚章（`stamp_vote`）：一人一包一票，重复投 = 改票。 */
-    suspend fun voteStamp(body: String): String? = rpc("stamp_vote", body)
-
-    /**
      * Why the last call came back empty: the backend's own message when it refused (a missing
      * function, a rejected upload, a bad key), or the network error. "上传失败" without this is a
      * dead end, so the pages that can fail show it.
@@ -1480,13 +1438,6 @@ class PlanRepository(
      */
     private var githubApiBlockedUntil = 0L
 
-    /** What one call to the backend came back as. */
-    private sealed interface Call {
-        class Ok(val text: String) : Call
-        class Refused(val reason: String) : Call
-        object Unreachable : Call
-    }
-
     /**
      * Whether the community backend answers at all.
      *
@@ -1512,100 +1463,6 @@ class PlanRepository(
                 true
             } ?: false
         }.getOrDefault(false)
-
-    private suspend fun call(name: String, body: String, timeoutMs: Long = RPC_TIMEOUT_MS): Call {
-        // 取消要原样抛出去，**不能**记成"没答上"。
-        //
-        // 这里以前是 `runCatching { withTimeoutOrNull(...) }`：页面切走、或者身份从空变成真值时
-        // `LaunchedEffect(repository, who, …)` 换 key，这一趟被取消，异常被 runCatching 吞成
-        // `Call.Unreachable`，`rpc` 于是把 `lastFailureWasNetwork` 置真、返回 null。页面照这个
-        // 答案写一句「机场列表没拉到，检查一下网络或代理（下拉再试）」，下一趟请求成功了才换成
-        // 列表——这就是「先显示没拉到 / 没有符合条件，再显示」的真正来源：那一次失败是自己取消的。
-        val answered = try {
-            withTimeoutOrNull(timeoutMs) {
-                val response = client.post(baseUrl + name) {
-                    header("apikey", apiKey)
-                    header(HttpHeaders.ContentType, ContentType.Application.Json.toString())
-                    setBody(body)
-                }
-                if (response.status.isSuccess()) {
-                    Call.Ok(response.bodyAsText())
-                } else {
-                    // PostgREST answers a refusal with a JSON body carrying `message`; keep a short
-                    // form of it so the upload dialog can say what the server did not like.
-                    val text = runCatching { response.bodyAsText() }.getOrDefault("")
-                    val message = runCatching {
-                        Json.parseToJsonElement(text).jsonObject["message"]?.jsonPrimitive?.contentOrNull
-                    }.getOrNull().orEmpty().ifBlank { text.take(200) }
-                    Call.Refused(message.ifBlank { "HTTP ${response.status.value}" })
-                }
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Throwable) {
-            null
-        }
-        // A call that threw, and a call that ran out of time, both mean nothing answered.
-        return answered ?: Call.Unreachable
-    }
-
-    private suspend fun callWithRetry(name: String, body: String): Call = backendCallWithRetry(name, body)
-
-    private suspend fun backendCallWithRetry(
-        name: String,
-        body: String,
-        timeoutMs: Long = RPC_TIMEOUT_MS,
-        retry: Boolean = true,
-    ): Call {
-        // 手机到 supa 那一跳最容易断（换基站、切 WiFi、后台被限速）：一次 Unreachable 不该
-        // 让整页变成"机场列表没拉到"，隔 700ms 再试一次，第二次仍不通才算真的没通。
-        val first = call(name, body, timeoutMs)
-        if (!retry || first !is Call.Unreachable) return first
-        delay(700)
-        return call(name, body, timeoutMs)
-    }
-
-    /** 把 [rpc] / 结果型读方法那三个分支的共享状态更新收在一处，语义保持逐字不变。 */
-    private fun recordCall(result: Call) {
-        when (result) {
-            is Call.Ok -> {
-                lastFailureWasNetwork = false
-                lastError = null
-                BackendHealth.reportReachable()
-            }
-            is Call.Refused -> {
-                lastFailureWasNetwork = false
-                lastError = result.reason
-                BackendHealth.reportRefusal()
-            }
-            Call.Unreachable -> {
-                lastFailureWasNetwork = true
-                lastError = null
-                BackendHealth.reportUnreachable()
-            }
-        }
-    }
-
-    private suspend fun rpc(name: String, body: String): String? {
-        val result = backendCallWithRetry(name, body)
-        recordCall(result)
-        return (result as? Call.Ok)?.text
-    }
-
-    /** 短超时的 Supabase 调用（如评论读取），不用于推荐路径。 */
-    private suspend fun rpcShortCall(name: String, body: String, timeoutMs: Long = 8_000L): Call {
-        val result = backendCallWithRetry(name, body, timeoutMs = timeoutMs, retry = false)
-        recordCall(result)
-        return result
-    }
-
-    /**
-     * True when the last call failed only because this deployment does not have the function yet:
-     * an older backend answers PostgREST with `PGRST202` / "Could not find the function". The pages
-     * use it to fall back to the calls that deployment does have instead of reporting a failure.
-     */
-    private val functionMissing: Boolean
-        get() = lastError?.let { it.contains("PGRST202") || it.contains("Could not find the function") } == true
 
     /** Verified plans for [profile], most liked first; empty on any failure.
      *
@@ -1659,33 +1516,7 @@ class PlanRepository(
             return mineFor(snapshot, profile)
         }
 
-        val build = profile.romBuild
-        val body = buildJsonObject {
-            put("p_model", profile.model)
-            put("p_codename", profile.device)
-            put("p_rom", profile.rom)
-            put("p_rom_version", profile.romVersion)
-            // The exact build: the backend then puts the plans proven on this same build on top.
-            // It does not filter the others out — hiding a whole major version would empty the page
-            // for everybody who just took a point update.
-            if (build.isNotBlank()) put("p_rom_build", build)
-        }.toString()
-        rpc("plans_for", body)?.let { return parsePlans(it) }
-
-        // A deployment without the `p_rom_build` parameter refuses the call above; ask again the
-        // way it does understand, and the rows simply carry no build.
-        if (functionMissing && build.isNotBlank()) {
-            val legacy = buildJsonObject {
-                put("p_model", profile.model)
-                put("p_codename", profile.device)
-                put("p_rom", profile.rom)
-                put("p_rom_version", profile.romVersion)
-            }.toString()
-            rpc("plans_for", legacy)?.let { return parsePlans(it) }
-        }
-        // 后端没答上时退回快照：一份旧的列表好过一片空白，下一次刷新会把刚写的那条补进来。
-        // 以前这里带 `planWrittenRecently` 条件（只有「为了写完立刻看见而跳过快照」的那趟才兜底），
-        // 现在列表永远先读快照，于是兜底对每一趟都成立。
+        // 只读 CF 边缘快照与随包离线快照：Supabase 的 `plans_for` 整体 402，不再回落。
         val fallback = offlinePlans()
         if (fallback.isNotEmpty()) return mineFor(fallback, profile)
         return emptyList()
@@ -1779,42 +1610,7 @@ class PlanRepository(
                 SnapshotRefreshResult.Unavailable -> Unit
             }
         }
-        // This query's result belongs to a model/build, not to the viewer's phone. Reuse the
-        // shared community snapshot when the live RPC is down, then keep only rows for this scope.
-        val body = buildJsonObject {
-            put("p_brand", brand)
-            put("p_model", model)
-            put("p_rom", rom)
-            put("p_rom_version", romVersion)
-            // The chip the user picked is one build ("16.0.501"), not the whole major version.
-            if (rom.isNotBlank() && romBuild.isNotBlank()) put("p_rom_build", romBuild)
-        }.toString()
-        rpc("plans_for_model", body)?.let { return parsePlans(it) }
-
-        if (functionMissing) {
-            val legacy = buildJsonObject {
-                put("p_brand", brand)
-                put("p_model", model)
-                put("p_rom", rom)
-                put("p_rom_version", romVersion)
-            }.toString()
-            rpc("plans_for_model", legacy)?.let { return parsePlans(it) }
-
-            if (rom.isNotBlank() && romVersion > 0) {
-                val viaPlansFor = buildJsonObject {
-                    put("p_model", model)
-                    // Empty codename: `plans_for` then matches the model and build, whichever the
-                    // device codename of that phone is.
-                    put("p_codename", "")
-                    put("p_rom", rom)
-                    put("p_rom_version", romVersion)
-                }.toString()
-                rpc("plans_for", viaPlansFor)?.let { return parsePlans(it) }
-            }
-        }
-
-        // A failed RPC is distinct from an empty successful response. Fall back only on failure;
-        // never let an old snapshot overwrite a legitimate empty result after a plan was removed.
+        // 只读 CF 边缘快照与离线快照：Supabase 的 `plans_for_model` / `plans_for` 整体 402，不再回落。
         val snapshot = offlinePlans()
         if (snapshot.isEmpty()) return null
         val selected = snapshot.filter { plan -> inModelScope(plan, model, rom, romVersion, romBuild) }
@@ -1912,18 +1708,7 @@ class PlanRepository(
             return snapshot.take(limit)
         }
 
-        // 快照读不到（没发布过 / 两个源都断）：退回后端，然后再退回"没有"。
-        val body = buildJsonObject { put("p_limit", limit) }.toString()
-        rpc("plans_all", body)?.let { return parsePlans(it) }
-        // 为了「写完立刻看见」而跳过快照的那一趟，后端没答上时仍然退回快照：
-        // 一份旧的列表好过一片空白（`null` 会让调用方画成「没读到」）。
-        if (planWrittenRecently) {
-            val fallback = offlinePlans()
-            if (fallback.isNotEmpty()) {
-                markAnswered()
-                return fallback.take(limit)
-            }
-        }
+        // 快照读不到：没有别的数据源了（Supabase 的 `plans_all` 整体 402，不再回落）。
         return null
     }
 
@@ -1978,37 +1763,11 @@ class PlanRepository(
         // 后端那句 `limit greatest(1, least(coalesce(p_limit, 5), 20))`，本地照抄同一个尺子。
         val capped = limit.coerceIn(1, 20)
 
-        // 始终优先离线 / 边缘快照；后端只作为快照不可用时的回落。
+        // 始终优先离线 / 边缘快照；没有快照就没有覆盖数据（Supabase 的 `plan_device_coverage`
+        // 整体 402，不再回落）。
         val snapshot = offlinePlans()
-        if (snapshot.isNotEmpty()) return coverageFrom(snapshot, packages, capped)
-
-        val body = buildJsonObject {
-            putJsonArray("p_packages") { packages.forEach { add(JsonPrimitive(it)) } }
-            put("p_limit", limit)
-        }.toString()
-        val text = rpc("plan_device_coverage", body) ?: run {
-            // 后端没答上：退回快照再算一遍，保留页面上已有的覆盖信息。
-            val fallback = if (planWrittenRecently) offlinePlans() else emptyList()
-            if (fallback.isNotEmpty()) return coverageFrom(fallback, packages, capped)
-            return emptyList()
-        }
-        return runCatching {
-            json.parseToJsonElement(text).jsonArray.mapNotNull { element ->
-                val o = element.jsonObject
-                val model = o["model"]?.jsonPrimitive?.contentOrNull.orEmpty()
-                if (model.isBlank()) return@mapNotNull null
-                DeviceCoverage(
-                    brand = o["brand"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                    model = model,
-                    marketName = o["market_name"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                    rom = o["rom"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                    romVersion = o["rom_version"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
-                    romBuild = o["rom_build"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                    sdk = o["sdk"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
-                    verified = o["verified"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
-                )
-            }
-        }.getOrNull().orEmpty()
+        if (snapshot.isEmpty()) return emptyList()
+        return coverageFrom(snapshot, packages, capped)
     }
 
     /**
@@ -2145,47 +1904,15 @@ class PlanRepository(
         //
         // 快照读空（首次启动还没下完 / 三个源都不通）时不表态，继续走 `plan_catalog`：
         // 那条路的失败分支下面还会再试一次快照，行为与以前逐字相同。
-        if (PLAN_SNAPSHOT_READ_ENABLED) {
-            catalogFromSnapshot()?.let {
-                lastCatalogFailure = CatalogFailureKind.None
-                lastCatalogError = null
-                return it
-            }
+        // 只读快照（CF / 离线）：Supabase 的 `plan_catalog` 整体 402，不再回落。
+        catalogFromSnapshot()?.let {
+            lastCatalogFailure = CatalogFailureKind.None
+            lastCatalogError = null
+            return it
         }
-        return when (val call = backendCallWithRetry("plan_catalog", "{}")) {
-            is Call.Ok -> {
-                BackendHealth.reportReachable()
-                val parsed = runCatching {
-                    json.parseToJsonElement(call.text).jsonArray.mapNotNull { element -> parseCatalogBuild(element.jsonObject) }
-                }.getOrNull()
-                if (parsed == null) {
-                    // 答了 200 但内容不是目录：多半是代理/门户页换掉了响应体，不是后端拒绝。
-                    lastCatalogFailure = CatalogFailureKind.Unreadable
-                    lastCatalogError = null
-                    catalogFromSnapshot()?.also { lastCatalogFailure = CatalogFailureKind.None }
-                } else {
-                    lastCatalogFailure = CatalogFailureKind.None
-                    lastCatalogError = null
-                    catalogCameFromSnapshot = false
-                    parsed.also {
-                        catalogCache = it
-                        catalogCachedAt = currentTimeMillis()
-                    }
-                }
-            }
-            is Call.Refused -> {
-                lastCatalogFailure = CatalogFailureKind.Refused
-                lastCatalogError = call.reason.ifBlank { "refused" }
-                BackendHealth.reportRefusal()
-                catalogFromSnapshot()?.also { lastCatalogFailure = CatalogFailureKind.None }
-            }
-            Call.Unreachable -> {
-                lastCatalogFailure = CatalogFailureKind.Unreachable
-                lastCatalogError = null
-                BackendHealth.reportUnreachable()
-                catalogFromSnapshot()?.also { lastCatalogFailure = CatalogFailureKind.None }
-            }
-        }
+        lastCatalogFailure = CatalogFailureKind.Unreachable
+        lastCatalogError = null
+        return null
     }
 
     /**
@@ -2315,19 +2042,8 @@ class PlanRepository(
                 SnapshotRefreshResult.Unavailable -> Unit
             }
         }
-        val body = buildJsonObject { put("p_owner", owner) }.toString()
-        val response = callWithRetry("plans_by_owner", body)
-        recordCall(response)
-        return when (response) {
-            is Call.Ok -> {
-                val plans = runCatching {
-                    json.parseToJsonElement(response.text).jsonArray.mapNotNull { parsePlan(it.jsonObject) }
-                }.getOrDefault(emptyList()).distinctBy { it.id }
-                PlansByOwnerResult.Success(plans)
-            }
-            is Call.Refused -> PlansByOwnerResult.Failed(response.reason)
-            Call.Unreachable -> PlansByOwnerResult.NetworkFailure
-        }
+        // 边缘快照拿不到就是这一趟没拿到；Supabase 的 `plans_by_owner` 整体 402，不再回落。
+        return PlansByOwnerResult.NetworkFailure
     }
 
     /**
@@ -2347,15 +2063,10 @@ class PlanRepository(
     suspend fun planById(id: Long): CommunityPlan? {
         if (id <= 0L) return null
         planFromEdge(id)?.let { return it }
-        val text = rpc("plan_get", buildJsonObject { put("p_id", id) }.toString())
-        if (text == null) {
-            val cached = offlinePlans().firstOrNull { it.id == id }
-            if (cached != null) markAnswered()
-            return cached
-        }
-        return runCatching {
-            json.parseToJsonElement(text).jsonArray.firstNotNullOfOrNull { parsePlan(it.jsonObject) }
-        }.getOrNull()
+        // 边缘单条读没拿到：退回本机离线快照。Supabase 的 `plan_get` 整体 402，不再回落。
+        val cached = offlinePlans().firstOrNull { it.id == id }
+        if (cached != null) markAnswered()
+        return cached
     }
 
     /**
@@ -2464,23 +2175,6 @@ class PlanRepository(
     }
 
     /**
-     * 一次性的上传挑战：服务端签发、绑来源 IP、5 分钟过期，提交时用一次就作废。
-     *
-     * 拿到就跟着 [submit] 一起发，服务端据此把这条方案记成 `challenge`；拿不到（后端还没这个
-     * 函数、网络不通）就返回 null，上传照旧走老路径，库里记成 `self-reported`。
-     *
-     * 这里失败不该让上传失败：挑战是加强，不是前提。它挡的是「截获一份提交再原样重放」，
-     * 不是「伪造一份提交」——后者在纯客户端模型下没有可验证的证据能挡。
-     */
-    private suspend fun uploadChallenge(): String? =
-        when (val result = call("upload_challenge", buildJsonObject { put("p_kind", "plan_submit") }.toString())) {
-            is Call.Ok -> runCatching {
-                json.parseToJsonElement(result.text).jsonObject["nonce"]?.jsonPrimitive?.contentOrNull
-            }.getOrNull()?.takeIf { it.isNotBlank() }
-            else -> null
-        }
-
-    /**
      * Uploads [packages] as a plan.
      *
      * The app only calls this with a batch the restart check proved, so [test] is false on every
@@ -2523,25 +2217,9 @@ class PlanRepository(
         }.toString()
         val proof = callerToken()
         val plan = Json.parseToJsonElement(body)
-        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `upload_challenge` / `plan_submit` 整体 402。
-        // 两步都在 [submitViaEdge] 里，两步都成才算数；它答 null 就整条走下面那套原样序列——
-        // 边缘那个 nonce 是那个函数的局部变量，答 null 时已经随栈消失，不会被拿来打 `plan_submit`。
-        val edgeId = if (EDGE_WRITE_ENABLED) submitViaEdge(plan, planId, proof) else null
-        val id = edgeId ?: run {
-            // 先取服务端的挑战：同一份提交被截获重放时，这个 nonce 在第一次提交里已经作废。
-            val challenge = uploadChallenge()
-            rpc(
-                "plan_submit",
-                buildJsonObject {
-                    put("p_plan", plan)
-                    if (proof.isNotEmpty()) put("p_token", proof)
-                    if (challenge != null) put("p_nonce", challenge)
-                    // 带 id = 更新这条已有的方案（票数与评论保留），不带 = 新建。
-                    if (planId > 0L) put("p_id", planId)
-                }.toString(),
-            )
-                ?.let { runCatching { json.parseToJsonElement(it).jsonPrimitive.longOrNull }.getOrNull() }
-        }
+        // 只走边缘（`upload-challenge` + `plan-submits` 两步，见 [submitViaEdge]）：
+        // Supabase 的 `upload_challenge` / `plan_submit` 整体 402，不再回落。
+        val id = submitViaEdge(plan, planId, proof)
         // 自己刚写进去的这条立刻在 `plans_visible` 里；清掉快照缓存让下一次读拿到新投影。
         // 写窗口不再绕开快照（见 [PLAN_WRITE_FRESH_MS]）。
         if (id != null) {
@@ -2588,14 +2266,8 @@ class PlanRepository(
                 EdgePostResult.Miss -> Unit
             }
         }
-        val deleted = rpc("plan_delete", body)
-            ?.let { runCatching { json.parseToJsonElement(it).jsonPrimitive.booleanOrNull }.getOrNull() } == true
-        // 删掉的那条还在快照里，下一次读别再把它拿回来。
-        if (deleted) {
-            dropSnapshotCaches()
-            markPlanWritten()
-        }
-        return deleted
+        // 只走边缘；没答就是这一趟没删成（Supabase 的 `plan_delete` 整体 402，不再回落）。
+        return false
     }
 
     /**
@@ -2637,14 +2309,8 @@ class PlanRepository(
                 EdgePostResult.Miss -> Unit
             }
         }
-        val written = rpc("plan_set_note", body)
-            ?.let { runCatching { json.parseToJsonElement(it).jsonPrimitive.booleanOrNull }.getOrNull() } == true
-        // 备注也写在快照里，改完要让缓存作废。
-        if (written) {
-            dropSnapshotCaches()
-            markPlanWritten()
-        }
-        return written
+        // 只走边缘；没答就是这一趟没改成（Supabase 的 `plan_set_note` 整体 402，不再回落）。
+        return false
     }
 
     /**
@@ -2720,18 +2386,8 @@ class PlanRepository(
                 EdgePostResult.Miss -> Unit
             }
         }
-        val response = callWithRetry("deletion_sync", body)
-        recordCall(response)
-        return when (response) {
-            is Call.Ok -> {
-                val accepted = runCatching {
-                    json.parseToJsonElement(response.text).jsonPrimitive.booleanOrNull
-                }.getOrNull() == true
-                DeletionSyncResult.Answered(accepted)
-            }
-            is Call.Refused -> DeletionSyncResult.Failed(response.reason)
-            Call.Unreachable -> DeletionSyncResult.NetworkFailure
-        }
+        // 只走边缘；没答就是这一趟没同步成（Supabase 的 `deletion_sync` 整体 402，不再回落）。
+        return DeletionSyncResult.NetworkFailure
     }
 
     /**
@@ -2741,54 +2397,24 @@ class PlanRepository(
     suspend fun deletionGetResult(owner: String): DeletionRecordResult {
         if (owner.isEmpty()) return DeletionRecordResult.Empty
         val proof = callerToken()
-        val body = buildJsonObject {
-            put("p_owner", owner)
-            if (proof.isNotEmpty()) put("p_token", proof)
-        }.toString()
-        // 先试边缘（`GET /api/v1/deletion-get?owner=…`）：回的也是**数组**（0/1 行、键名逐字相同），
-        // 所以下面那段解析一行不用改。两件事别弄错：
-        //  * 空的 `[]` 是**正常结果**：可见性口径是「公开的谁都能读，私密的只有本人」，匿名读一份私密
-        //    记录就是这个空数组 —— 按「没有记录」交回去，**不回落** Supabase（回落只会再慢一趟问出
-        //    同一个答案）。
-        //  * null（400 / 401 / 5xx / 超时 / 连不上）才是「边缘没答」，走原来那行 `callWithRetry`。
-        // 凭据只认请求头，所以仍然要带：本人那份私密只有带 token 才读得到。
+        // 只走边缘（`GET /api/v1/deletion-get?owner=…`）：回的是**数组**（0/1 行、键名逐字相同）。
+        // 空 `[]` 是正常结果（没有记录 / 私密记录对匿名不可见）；拿不到就是这一趟没拿到，
+        // Supabase 的 `deletion_get` 整体 402，不再回落。
         val edgeText = edgeGet(
             path = "/api/v1/deletion-get",
             query = listOf("owner" to owner),
             token = proof,
-        )
-        // 显式标 [Call]：两边的类型都得是同一个，别让推断去猜。
-        val response: Call = edgeText?.let { Call.Ok(it) } ?: try {
-            callWithRetry("deletion_get", body)
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Throwable) {
+        ) ?: run {
             lastFailureWasNetwork = true
             lastError = null
+            BackendHealth.reportUnreachable()
             return DeletionRecordResult.NetworkFailure
         }
-        val text = when (response) {
-            is Call.Ok -> {
-                lastFailureWasNetwork = false
-                lastError = null
-                BackendHealth.reportReachable()
-                response.text
-            }
-            is Call.Refused -> {
-                lastFailureWasNetwork = false
-                lastError = response.reason
-                BackendHealth.reportRefusal()
-                return DeletionRecordResult.Failed(response.reason)
-            }
-            Call.Unreachable -> {
-                lastFailureWasNetwork = true
-                lastError = null
-                BackendHealth.reportUnreachable()
-                return DeletionRecordResult.NetworkFailure
-            }
-        }
+        lastFailureWasNetwork = false
+        lastError = null
+        BackendHealth.reportReachable()
         return try {
-            val rows = json.parseToJsonElement(text).jsonArray
+            val rows = json.parseToJsonElement(edgeText).jsonArray
             val first = rows.firstOrNull() ?: return DeletionRecordResult.Empty
             val o = first as? JsonObject ?: return DeletionRecordResult.InvalidResponse
             DeletionRecordResult.Found(
@@ -2835,45 +2461,8 @@ class PlanRepository(
         androidId: String = "",
     ): UserProfile? {
         if (token.isEmpty()) return null
-        // 身份先问 Cloudflare（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `identity_bind` 现在整体 402，
-        // 新装机拿不到号码就等于「能看不能写」。边缘答不上来（超时 / 非 2xx / 解析不动）才走下面那条。
-        if (EDGE_WRITE_ENABLED) {
-            identifyViaEdge(token, deviceKey, profile, androidId)?.let { return it }
-        }
-        val body = buildJsonObject {
-            put("p_token", token)
-            put("p_device_key", deviceKey)
-            // 这台机器的 ANDROID_ID：别人的主页要显示它，用来判断两台手机是不是算出了同一个
-            // 设备键（那正是"登成别人的号"的唯一来源）。空串在老机型上是常态，后端会忽略。
-            put("p_android_id", androidId)
-            // The phone travels with the identity, not only with the community page's sign-in: an
-            // install that never opens that page still says which model it is, which is what the
-            // catalog's people counts are built from.
-            put("p_model", profile?.model.orEmpty())
-            put("p_codename", profile?.device.orEmpty())
-            // Which route is granting the privilege right now, so "how many people run on Dhizuku"
-            // is a query on `canta_users` instead of a guess. Older backends ignore the argument.
-            put("p_privilege", privilege)
-            // 这台机器现在跑的具体系统版本。登录是每台装机都会做的事，所以放在这里：用户一上线，
-            // 他自己那些还没记版本的老方案就能补上具体版本号，界面上才分得出 16.0.3 和 16.0.501。
-            profile?.rom?.takeIf { it.isNotBlank() }?.let { put("p_rom", it) }
-            put("p_rom_version", profile?.romVersion ?: 0)
-            profile?.romBuild?.takeIf { it.isNotBlank() }?.let { put("p_rom_build", it) }
-        }.toString()
-        rpc("identity_bind", body)?.let { return parseProfile(it) }
-        // A deployment without the three build arguments refuses the call above; bind the identity
-        // the way that deployment understands, rather than failing to sign in at all.
-        if (functionMissing) {
-            val legacy = buildJsonObject {
-                put("p_token", token)
-                put("p_device_key", deviceKey)
-                put("p_model", profile?.model.orEmpty())
-                put("p_codename", profile?.device.orEmpty())
-                put("p_privilege", privilege)
-            }.toString()
-            rpc("identity_bind", legacy)?.let { return parseProfile(it) }
-        }
-        return null
+        // 身份只问 Cloudflare：Supabase 的 `identity_bind` 整体 402，不再回落。
+        return identifyViaEdge(token, deviceKey, profile, androidId)
     }
 
     /**
@@ -2951,49 +2540,26 @@ class PlanRepository(
      */
     suspend fun banStatus(token: String, deviceKey: String = ""): BanStatus? {
         if (token.isEmpty() && deviceKey.isEmpty()) return null
-        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `ban_status` 现在整体 402，封禁名单拉不下来。
-        // 仍走 `POST + body`（边缘 `/api/v1/ban-status` 两种形状都收），token 同时进请求头——它只认头里那一个。
-        // 边缘按隐私口径不回 `token` / `device_key`，缺的两格用这次传进去的值补上：调用方
-        // `status.token.ifEmpty { token }` 那一支因此拿不到空串，本机档案照样记得住凭据。
-        if (EDGE_WRITE_ENABLED) {
-            val edgePayload = buildJsonObject {
-                put("p_token", token)
-                put("p_device_key", deviceKey)
-            }.toString()
-            val edgeStatus = edgeWrite.postJson("/api/v1/ban-status", edgePayload, token)
-                ?.let { text ->
-                    runCatching {
-                        val o = json.parseToJsonElement(text).jsonObject
-                        BanStatus(
-                            banned = o["banned"]?.jsonPrimitive?.booleanOrNull == true,
-                            token = o["token"]?.jsonPrimitive?.contentOrNull.orEmpty().ifEmpty { token },
-                            deviceKey = o["device_key"]?.jsonPrimitive?.contentOrNull.orEmpty().ifEmpty { deviceKey },
-                            userId = o["user_id"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                            name = o["name"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                            reason = o["reason"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                            at = o["at"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                        )
-                    }.getOrNull()
-                }
-            if (edgeStatus != null) return edgeStatus
-        }
-        val body = buildJsonObject {
+        // 只走边缘（`/api/v1/ban-status`）；Supabase 的 `ban_status` 整体 402，不再回落。
+        val edgePayload = buildJsonObject {
             put("p_token", token)
             put("p_device_key", deviceKey)
         }.toString()
-        val text = rpc("ban_status", body) ?: return null
-        return runCatching {
-            val o = json.parseToJsonElement(text).jsonObject
-            BanStatus(
-                banned = o["banned"]?.jsonPrimitive?.booleanOrNull == true,
-                token = o["token"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                deviceKey = o["device_key"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                userId = o["user_id"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                name = o["name"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                reason = o["reason"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                at = o["at"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-            )
-        }.getOrNull()
+        return edgeWrite.postJson("/api/v1/ban-status", edgePayload, token)
+            ?.let { text ->
+                runCatching {
+                    val o = json.parseToJsonElement(text).jsonObject
+                    BanStatus(
+                        banned = o["banned"]?.jsonPrimitive?.booleanOrNull == true,
+                        token = o["token"]?.jsonPrimitive?.contentOrNull.orEmpty().ifEmpty { token },
+                        deviceKey = o["device_key"]?.jsonPrimitive?.contentOrNull.orEmpty().ifEmpty { deviceKey },
+                        userId = o["user_id"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                        name = o["name"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                        reason = o["reason"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                        at = o["at"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    )
+                }.getOrNull()
+            }
     }
 
     /**
@@ -3006,17 +2572,9 @@ class PlanRepository(
      * 撤掉再挂回来。
      */
     suspend fun bannedIdentities(): Set<String>? {
-        // 先试边缘（`GET /api/v1/banned-identities`）：Supabase 的 `banned_identities` 现在整体 402，
-        // 这份名单拉不下来时「全站头像画红圈 + 评论/方案码住」整个失效，只剩本机那份封禁可见。
-        // D1 里 `identity_ban`（0005）就是它的数据源（`edge/scripts/import-identity.mjs` 从
-        // `private.canta_bans` 搬过来），隐私口径与原文一致：只有身份号、理由、时间。
-        if (EDGE_WRITE_ENABLED) {
-            val fromEdge = edgeReadJson(path = "/api/v1/banned-identities", query = emptyList())
-                ?.let(::parseBannedIdentities)
-            if (fromEdge != null) return fromEdge
-        }
-        val text = rpc("banned_identities", "{}") ?: return null
-        return parseBannedIdentities(text)
+        // 只走边缘（`GET /api/v1/banned-identities`）；Supabase 的 `banned_identities` 整体 402，不再回落。
+        return edgeReadJson(path = "/api/v1/banned-identities", query = emptyList())
+            ?.let(::parseBannedIdentities)
     }
 
     /**
@@ -3040,42 +2598,26 @@ class PlanRepository(
      */
     suspend fun profile(token: String): UserProfile? {
         if (token.isEmpty()) return null
-        // 先试边缘（`POST /api/v1/profile`，首见建号）：回包与 RPC 同形（`id` 是 JSON **数字**，
-        // [parseProfile] 认的就是 `id.longOrNull`）。边缘**不回 token**（「不回显凭据」是硬红线），
-        // 所以像 [setName] 那样把手里这把补上，别让调用方拿到一个没有凭据的 [UserProfile]。
-        if (EDGE_WRITE_ENABLED) {
-            val edgeProfile = edgeWrite.postJson(
-                "/api/v1/profile",
-                buildJsonObject { put("p_token", token) }.toString(),
-                token,
-            )
-                ?.let(::parseProfile)
-                ?.let { parsed -> if (parsed.token.isEmpty()) parsed.copy(token = token) else parsed }
-            if (edgeProfile != null) return edgeProfile
-        }
-        val text = rpc("profile_get", buildJsonObject { put("p_token", token) }.toString()) ?: return null
-        return parseProfile(text)
+        // 只走边缘（`POST /api/v1/profile`，首见建号）：回包与旧 RPC 同形，边缘**不回 token**，
+        // 所以把手里这把补上。Supabase 的 `profile_get` 整体 402，不再回落。
+        return edgeWrite.postJson(
+            "/api/v1/profile",
+            buildJsonObject { put("p_token", token) }.toString(),
+            token,
+        )
+            ?.let(::parseProfile)
+            ?.let { parsed -> if (parsed.token.isEmpty()) parsed.copy(token = token) else parsed }
     }
 
     /** Stores [name] for [token] and answers what the backend kept; null on failure. */
     suspend fun setName(token: String, name: String): UserProfile? {
         if (token.isEmpty()) return null
-        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `profile_set_name` 现在整体 402，改不动名字。
-        // 回包 `{id, name}` 正是 [parseProfile] 认的那两个键，所以照原样读；边缘不回 `token`，
-        // 用这次传进去的补上，别让调用方拿到一个没有凭据的 [UserProfile]。
-        if (EDGE_WRITE_ENABLED) {
-            val edgePayload = buildJsonObject { put("p_name", name) }.toString()
-            val renamed = edgeWrite.postJson("/api/v1/profile-name", edgePayload, token)
-                ?.let { text -> parseProfile(text) }
-                ?.let { profile -> if (profile.token.isEmpty()) profile.copy(token = token) else profile }
-            if (renamed != null) return renamed
-        }
-        val body = buildJsonObject {
-            put("p_token", token)
-            put("p_name", name)
-        }.toString()
-        val text = rpc("profile_set_name", body) ?: return null
-        return parseProfile(text)
+        // 只走边缘（`POST /api/v1/profile-name`）：回包 `{id, name}` 正是 [parseProfile] 认的两个键；
+        // 边缘不回 `token`，用这次传进去的补上。Supabase 的 `profile_set_name` 整体 402，不再回落。
+        val edgePayload = buildJsonObject { put("p_name", name) }.toString()
+        return edgeWrite.postJson("/api/v1/profile-name", edgePayload, token)
+            ?.let { text -> parseProfile(text) }
+            ?.let { profile -> if (profile.token.isEmpty()) profile.copy(token = token) else profile }
     }
 
     private fun parseProfile(text: String): UserProfile? = runCatching {
@@ -3105,15 +2647,11 @@ class PlanRepository(
             put("p_token", token)
             put("p_device_key", deviceKey)
         }.toString()
-        // 先试边缘（`POST /api/v1/identity-code`）：那个端点只认这几个键，多余的一个都会 400，
-        // 所以照发同一份 body。回包里有 `id`（数字）与 `name`，**没有** token —— 补上手里这把。
-        if (EDGE_WRITE_ENABLED) {
-            val edgeProfile = edgeWrite.postJson("/api/v1/identity-code", body, token)
-                ?.let(::parseProfile)
-                ?.let { parsed -> if (parsed.token.isEmpty()) parsed.copy(token = token) else parsed }
-            if (edgeProfile != null) return edgeProfile
-        }
-        return rpc("identity_code_set", body)?.let { parseProfile(it) }
+        // 只走边缘（`POST /api/v1/identity-code`）：回包里有 `id`（数字）与 `name`，**没有** token，
+        // 补上手里这把。Supabase 的 `identity_code_set` 整体 402，不再回落。
+        return edgeWrite.postJson("/api/v1/identity-code", body, token)
+            ?.let(::parseProfile)
+            ?.let { parsed -> if (parsed.token.isEmpty()) parsed.copy(token = token) else parsed }
     }
 
     /**
@@ -3128,17 +2666,11 @@ class PlanRepository(
             put("p_code", code)
             put("p_device_key", deviceKey)
         }.toString()
-        // 先试边缘（`POST /api/v1/identity-code/recover`）：口令就是钥匙（body 不带 token，
-        // Supabase 回退分支的签名只收 code + deviceKey），但边缘这一支要带上本机 token 请求头：
-        // 启动时 syncName 已把本机 token 绑到派生影子号上，只有把 token 一起发来，边缘才能在认回
-        // 旧身份时 `adoptToken(move = true)` 把它改指过去；否则恢复回包是旧号、按 token 读写却仍是影子号。
-        // 回包同样没有 token：本机那把 token 原样留着是对的，别编一个出来。
-        if (EDGE_WRITE_ENABLED) {
-            val edgeProfile = edgeWrite.postJson("/api/v1/identity-code/recover", body, token)
-                ?.let { parseProfile(it) }
-            if (edgeProfile != null) return edgeProfile
-        }
-        return rpc("identity_code_recover", body)?.let { parseProfile(it) }
+        // 只走边缘（`POST /api/v1/identity-code/recover`）：口令就是钥匙（body 不带 token），
+        // 请求头带上本机 token，边缘才能在认回旧身份时 `adoptToken(move = true)`。
+        // 回包同样没有 token：本机那把 token 原样留着。Supabase 的 `identity_code_recover` 不再回落。
+        return edgeWrite.postJson("/api/v1/identity-code/recover", body, token)
+            ?.let { parseProfile(it) }
     }
 
     /**
@@ -3148,37 +2680,25 @@ class PlanRepository(
      */
     suspend fun signIn(token: String, profile: DeviceProfile? = null): Long? {
         if (token.isEmpty()) return null
-        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `user_login` 现在整体 402，新装机拿不到号码。
-        // 回的是**裸数字**身份号，与 RPC 同一个读法（`longOrNull`），所以 `Long?` 的语义一个字没变；
-        // 拿不到 / 不是正数 / 解析不动就往下走原来那条。
-        if (EDGE_WRITE_ENABLED) {
-            val edgePayload = buildJsonObject {
-                put("p_model", profile?.model.orEmpty())
-                put("p_codename", profile?.device.orEmpty())
-                profile?.let { p ->
-                    p.brand.trim().takeIf { it.isNotEmpty() && !it.equals("unknown", ignoreCase = true) }
-                        ?.let { put("p_brand", it) }
-                    p.rom.trim().takeIf { it.isNotEmpty() && !it.equals("unknown", ignoreCase = true) }
-                        ?.let { put("p_rom", it) }
-                    if (p.romVersion > 0) put("p_rom_version", p.romVersion)
-                    p.romBuild.trim().takeIf { it.isNotEmpty() && !it.equals("unknown", ignoreCase = true) }
-                        ?.let { put("p_rom_build", it) }
-                    p.marketName.trim().takeIf { it.isNotEmpty() && !it.equals("unknown", ignoreCase = true) }
-                        ?.let { put("p_market_name", it) }
-                }
-            }.toString()
-            val edgeId = edgeWrite.postJson("/api/v1/user-login", edgePayload, token)
-                ?.let { text -> runCatching { json.parseToJsonElement(text).jsonPrimitive.longOrNull }.getOrNull() }
-                ?.takeIf { it > 0 }
-            if (edgeId != null) return edgeId
-        }
-        val body = buildJsonObject {
-            put("p_token", token)
+        // 只走边缘（`POST /api/v1/user-login`）：回的是**裸数字**身份号，与旧 RPC 同一个读法
+        // （`longOrNull`）。Supabase 的 `user_login` 整体 402，不再回落。
+        val edgePayload = buildJsonObject {
             put("p_model", profile?.model.orEmpty())
             put("p_codename", profile?.device.orEmpty())
+            profile?.let { p ->
+                p.brand.trim().takeIf { it.isNotEmpty() && !it.equals("unknown", ignoreCase = true) }
+                    ?.let { put("p_brand", it) }
+                p.rom.trim().takeIf { it.isNotEmpty() && !it.equals("unknown", ignoreCase = true) }
+                    ?.let { put("p_rom", it) }
+                if (p.romVersion > 0) put("p_rom_version", p.romVersion)
+                p.romBuild.trim().takeIf { it.isNotEmpty() && !it.equals("unknown", ignoreCase = true) }
+                    ?.let { put("p_rom_build", it) }
+                p.marketName.trim().takeIf { it.isNotEmpty() && !it.equals("unknown", ignoreCase = true) }
+                    ?.let { put("p_market_name", it) }
+            }
         }.toString()
-        return rpc("user_login", body)
-            ?.let { runCatching { json.parseToJsonElement(it).jsonPrimitive.longOrNull }.getOrNull() }
+        return edgeWrite.postJson("/api/v1/user-login", edgePayload, token)
+            ?.let { text -> runCatching { json.parseToJsonElement(text).jsonPrimitive.longOrNull }.getOrNull() }
             ?.takeIf { it > 0 }
     }
 
@@ -3223,27 +2743,13 @@ class PlanRepository(
 
     suspend fun vote(planId: Long, voter: String): Int? {
         val proof = callerToken()
-        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `plan_vote` 现在整体 402，票写不进去。
-        // 回包是**裸数字**票数，与 RPC 同一个读法（`longOrNull`），所以 `Int?` 的语义一个字没变；
-        // `p_voter` 不用发——边缘按请求头里的 token 认人。拿不到 / 解析不动就往下走原来那条。
-        if (EDGE_WRITE_ENABLED) {
-            val edgePayload = buildJsonObject { put("p_id", planId) }.toString()
-            val edgeVotes = edgeWrite.postJson("/api/v1/plan-votes", edgePayload, proof)
-                ?.let { text -> runCatching { json.parseToJsonElement(text).jsonPrimitive.longOrNull?.toInt() }.getOrNull() }
-            if (edgeVotes != null) {
-                dropSnapshotCaches()
-                return edgeVotes
-            }
-        }
-        val body = buildJsonObject {
-            put("p_id", planId)
-            put("p_voter", voter)
-            if (proof.isNotEmpty()) put("p_token", proof)
-        }.toString()
-        val votes = rpc("plan_vote", body)?.let { runCatching { json.parseToJsonElement(it).jsonPrimitive.longOrNull?.toInt() }.getOrNull() }
-        // 票数变了，快照里那一行的 votes 也就旧了；后端拒了（null）就别清，白拉一次 878 KB。
-        if (votes != null) dropSnapshotCaches()
-        return votes
+        // 只走边缘（`POST /api/v1/plan-votes`）：回包是**裸数字**票数；边缘按请求头里的 token
+        // 认人，`p_voter` 不用发。Supabase 的 `plan_vote` 整体 402，不再回落。
+        val edgePayload = buildJsonObject { put("p_id", planId) }.toString()
+        val edgeVotes = edgeWrite.postJson("/api/v1/plan-votes", edgePayload, proof)
+            ?.let { text -> runCatching { json.parseToJsonElement(text).jsonPrimitive.longOrNull?.toInt() }.getOrNull() }
+        if (edgeVotes != null) dropSnapshotCaches()
+        return edgeVotes
     }
 
     /**
@@ -3255,26 +2761,14 @@ class PlanRepository(
      */
     suspend fun unvote(planId: Long, voter: String): Int? {
         val proof = callerToken()
-        // 先试边缘：撤票走**同一个**端点，多一个 `p_unvote=true`（见 `edge/src/vote-write.js`），
-        // 回包仍是裸数字票数。拿不到就往下走 `plan_unvote`。
-        if (EDGE_WRITE_ENABLED) {
-            val edgePayload = buildJsonObject {
-                put("p_id", planId)
-                put("p_unvote", true)
-            }.toString()
-            val edgeVotes = edgeWrite.postJson("/api/v1/plan-votes", edgePayload, proof)
-                ?.let { text -> runCatching { json.parseToJsonElement(text).jsonPrimitive.longOrNull?.toInt() }.getOrNull() }
-            if (edgeVotes != null) {
-                dropSnapshotCaches()
-                return edgeVotes
-            }
-        }
-        val body = buildJsonObject {
+        // 只走边缘（撤票走同一个端点，多一个 `p_unvote=true`）：回包是裸数字票数。
+        // Supabase 的 `plan_unvote` 整体 402，不再回落。
+        val edgePayload = buildJsonObject {
             put("p_id", planId)
-            put("p_voter", voter)
-            if (proof.isNotEmpty()) put("p_token", proof)
+            put("p_unvote", true)
         }.toString()
-        val votes = rpc("plan_unvote", body)?.let { runCatching { json.parseToJsonElement(it).jsonPrimitive.longOrNull?.toInt() }.getOrNull() }
+        val votes = edgeWrite.postJson("/api/v1/plan-votes", edgePayload, proof)
+            ?.let { text -> runCatching { json.parseToJsonElement(text).jsonPrimitive.longOrNull?.toInt() }.getOrNull() }
         // 与 [vote] 一样：票数变了，快照里那一行也旧了。
         if (votes != null) dropSnapshotCaches()
         return votes
@@ -3298,19 +2792,9 @@ class PlanRepository(
      *  * 「我投过哪一档」不在这里，走 [myPackageVote]（带 token 的 `my_choice`）。
      */
     suspend fun packageVotes(pkg: String, profile: DeviceProfile?): PackageVotes? {
-        // 拿不到（开关关着 / 超时 / 400 / 503 / 正文形状不对）就落回下面那条 RPC。
-        if (PACKAGE_VOTES_SNAPSHOT_READ_ENABLED && pkg.isNotEmpty()) {
-            packageVotesFromEdge(pkg)?.let { return it }
-        }
-        val body = buildJsonObject {
-            put("p_pkg", pkg)
-            put("p_model", profile?.model.orEmpty())
-            put("p_codename", profile?.device.orEmpty())
-            put("p_rom", profile?.rom.orEmpty())
-            put("p_rom_version", profile?.romVersion ?: 0)
-        }.toString()
-        val text = rpc("package_vote_counts", body) ?: return null
-        return parseVotes(text)
+        // 只读边缘（`GET /api/v1/package-votes`）：拿不到就是 null，不再回落 Supabase。
+        if (pkg.isEmpty()) return null
+        return packageVotesFromEdge(pkg)
     }
 
     /**
@@ -3361,27 +2845,10 @@ class PlanRepository(
         if (voter.isEmpty()) return null
         // 凭据要在 buildJsonObject 之前取：那个 lambda 不是 suspend，里面调不了 callerToken()。
         val proof = callerToken()
-        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `package_vote_choice` 整体 402。
-        // 回包 `{yes,no,all_yes,all_no,unknown,all_unknown,systems{系统:{yes,no,unknown}}}`
-        // 与 RPC 同一形状，所以**复用 [parseVotes]**，调用方拿到的 [PackageVotes] 语义不变。
-        if (EDGE_WRITE_ENABLED) {
-            val edgePayload = buildJsonObject {
-                put("p_pkg", pkg)
-                put("p_choice", verdict.wire)
-                put("p_brand", profile?.brand.orEmpty())
-                put("p_model", profile?.model.orEmpty())
-                put("p_codename", profile?.device.orEmpty())
-                put("p_rom", profile?.rom.orEmpty())
-                put("p_rom_version", profile?.romVersion ?: 0)
-                put("p_sdk", profile?.sdk ?: 0)
-            }.toString()
-            val edgeVotes = edgeWrite.postJson("/api/v1/package-votes", edgePayload, proof)
-                ?.let(::parseVotes)
-            if (edgeVotes != null) return edgeVotes
-        }
-        val body = buildJsonObject {
+        // 只走边缘（`POST /api/v1/package-votes`）：回包与旧 RPC 同一形状，复用 [parseVotes]。
+        // Supabase 的 `package_vote_choice` 整体 402，不再回落。
+        val edgePayload = buildJsonObject {
             put("p_pkg", pkg)
-            put("p_voter", voter)
             put("p_choice", verdict.wire)
             put("p_brand", profile?.brand.orEmpty())
             put("p_model", profile?.model.orEmpty())
@@ -3389,10 +2856,9 @@ class PlanRepository(
             put("p_rom", profile?.rom.orEmpty())
             put("p_rom_version", profile?.romVersion ?: 0)
             put("p_sdk", profile?.sdk ?: 0)
-            if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        val text = rpc("package_vote_choice", body) ?: return null
-        return parseVotes(text)
+        return edgeWrite.postJson("/api/v1/package-votes", edgePayload, proof)
+            ?.let(::parseVotes)
     }
 
     private fun parseVotes(text: String): PackageVotes? = runCatching {
@@ -3418,25 +2884,6 @@ class PlanRepository(
     }.getOrNull()
 
     // ---------------------------------------------------------------- 总库上报（新增包）
-
-    /**
-     * 上报一个总库里没有的包（`package_addition_add`）。
-     *
-     * [body] 由 [PackageAdditionsRepository] 拼，这里只转发：那一路的参数（包名、名字、档位、
-     * 说明、机型、署名、凭据）与别处不同，塞进这个仓储签名只会更长。
-     *
-     * 写成功后读路径仍优先走边缘投影（`package_additions_visible` 已即时并集本机写入），
-     * 不再用写窗口绕开投影去问 402 的 RPC。
-     */
-    suspend fun addPackageAddition(body: String): String? =
-        rpc("package_addition_add", body)?.also { invalidatePackageAdditionSnapshot() }
-
-    /** 给一条新增包上报投票（`package_addition_vote`），返回投完之后的整份状态。读路径同 [addPackageAddition]。 */
-    suspend fun votePackageAddition(body: String): String? =
-        rpc("package_addition_vote", body)?.also { invalidatePackageAdditionSnapshot() }
-
-    /** 这个包在总库里有没有档案（`package_addition_get`）；null 表示没有，或者这次没问到。 */
-    suspend fun packageAddition(body: String): String? = rpc("package_addition_get", body)
 
     // ------------------------------------------- public snapshot reads (package additions)
 
@@ -3940,34 +3387,17 @@ class PlanRepository(
         fresh: Boolean = false,
     ): Int? {
         if (packageName.isBlank()) return null
-        if (COMMENT_EDGE_READ_ENABLED) {
-            val proof = callerToken()
-            commentEdgeRead.comments(
-                kind = COMMENT_KIND_APP,
-                target = packageName,
-                limit = COMMENT_EDGE_READ_LIMIT,
-                viewer = viewer,
-                token = proof,
-                fresh = fresh,
-            )?.let { edge ->
-                markAnswered()
-                return edge.size
-            }
-        }
-        val body = buildJsonObject {
-            put("p_kind", COMMENT_KIND_APP)
-            put("p_target", packageName)
-            put("p_voter", viewer)
-        }.toString()
-        rpc("comments_for", body)?.let { text -> return parseComments(text).size }
-        if (viewer.isNotEmpty()) {
-            val plain = buildJsonObject {
-                put("p_kind", COMMENT_KIND_APP)
-                put("p_target", packageName)
-            }.toString()
-            rpc("comments_for", plain)?.let { text -> return parseComments(text).size }
-        }
-        return null
+        val proof = callerToken()
+        val edge = commentEdgeRead.comments(
+            kind = COMMENT_KIND_APP,
+            target = packageName,
+            limit = COMMENT_EDGE_READ_LIMIT,
+            viewer = viewer,
+            token = proof,
+            fresh = fresh,
+        ) ?: return null
+        markAnswered()
+        return edge.size
     }
 
     /**
@@ -3989,74 +3419,27 @@ class PlanRepository(
         fastFallback: Boolean = false,
     ): CommentReadResult {
         if (target.isEmpty()) return CommentReadResult(emptyList(), answered = true)
-        // 评论**读**的可选快源：Cloudflare 边缘（见 [CommentEdgeRead]）。默认关闭——
-        // [COMMENT_EDGE_READ_ENABLED] 为 false 时这一支一行都不执行，下面 Supabase 的那条路
-        // （含两段回退、legacy `plan_comments_for`、[parseComments]）原样跑。
-        //
-        // 只有「开关开 + 边缘给的是一份完整列表」才用它。null（503 not_ready / 400 / 超时 /
-        // 网络错 / 只有半页）一律继续往下走：把「没拿到」当成「没有评论」会让人以为线程被清空了。
-        if (COMMENT_EDGE_READ_ENABLED) {
-            // 请求头 token 让边缘按当前身份算 liked；viewer 进内存缓存键，避免把一个人的
-            // 点赞状态复用给另一个人（见 [CommentEdgeRead.comments]）。
-            val proof = callerToken()
-            commentEdgeRead.comments(kind, target, COMMENT_EDGE_READ_LIMIT, viewer = viewer, token = proof)?.let { edge ->
-                // 缓存命中也要清掉页面上次留下的 Supabase 402 状态：网络成功路径调用 markAnswered，
-                // 但 CommentEdgeRead 自己的内存缓存会直接返回，不会发请求也不会触发别的状态更新。
-                // 统一在仓储出口标记本次评论读取成功，调用方才能接受这份有效列表。
-                markAnswered()
-                // 列表页/详情页的 ScreenCache 在首帧就会先读到磁盘；把这个刚成功取到的源列表
-                // 也持久化，下一次启动即使断网，也有最近一次看到的评论，不需要重新问 Supabase。
-                //
-                // 键按查看者隔离（匿名单独一格）：`liked` / 作者态是按身份算的，只按 kind + target
-                // 落盘会让换号后的首帧画出上一个人的红心。带着 token 却不知道 viewer 时不落盘。
-                //
-                // **空列表不落盘，并把旧的那份丢掉**：一次空的 200 可能只是「这一屏确实还没有评论」，
-                // 也可能是恰好撞上中间状态；存下来之后冷启动首帧就会先画这份空，看起来就是
-                // 「评论没了」而且重进也不恢复。真空的代价只是下次再问一次。
-                commentDiskCacheKeyFor(kind, target, viewer, proof)?.let { cacheKey ->
-                    if (edge.isEmpty()) {
-                        ScreenCache.remove(cacheKey)
-                    } else {
-                        ScreenCache.put(cacheKey, edge)
-                    }
-                }
-                // 边缘带回了 replies 与 liked（liked 按请求头 token 认出的当前查看者算）；
-                // 仍然没有作者身份号（authorId 保持空白，不在读口暴露）。
-                return CommentReadResult(edge, answered = true)
-            }
-        }
-        suspend fun readRpc(body: String): Call =
-            if (fastFallback) {
-                rpcShortCall("comments_for", body, timeoutMs = 4_000L)
-            } else {
-                backendCallWithRetry("comments_for", body).also(::recordCall)
-            }
-
-        fun Call.isMissingFunction(): Boolean =
-            this is Call.Refused && (reason.contains("PGRST202") || reason.contains("Could not find the function"))
-
-        val body = buildJsonObject {
-            put("p_kind", kind)
-            put("p_target", target)
-            put("p_voter", viewer)
-        }.toString()
-        val first = readRpc(body)
-        if (first is Call.Ok) return CommentReadResult(parseComments(first.text), answered = true)
-        // A backend older than the hearts reads `comments_for` with two arguments only. Retry only
-        // when this call itself proved the function signature was missing.
-        if (viewer.isNotEmpty() && (!fastFallback || first.isMissingFunction())) {
-            val plain = buildJsonObject {
-                put("p_kind", kind)
-                put("p_target", target)
-            }.toString()
-            val second = readRpc(plain)
-            if (second is Call.Ok) return CommentReadResult(parseComments(second.text), answered = true)
-        }
-        if (kind != COMMENT_KIND_PLAN) return CommentReadResult(emptyList(), answered = false)
-        val planId = target.toLongOrNull() ?: return CommentReadResult(emptyList(), answered = false)
-        val legacy = rpc("plan_comments_for", buildJsonObject { put("p_id", planId) }.toString())
+        // 只走边缘（`GET /api/v1/comments`，[CommentEdgeRead] 自己会翻完所有页）：
+        // 拿不到就是这一趟没拿到，Supabase 的 `comments_for` 整体 402，不再回落。
+        val proof = callerToken()
+        val edge = commentEdgeRead.comments(kind, target, COMMENT_EDGE_READ_LIMIT, viewer = viewer, token = proof)
             ?: return CommentReadResult(emptyList(), answered = false)
-        return CommentReadResult(parseComments(legacy), answered = true)
+        // 缓存命中也要清掉页面上次留下的状态：统一在仓储出口标记本次评论读取成功。
+        markAnswered()
+        // 列表页/详情页的 ScreenCache 在首帧就会先读到磁盘；把这个刚成功取到的源列表
+        // 也持久化，下一次启动即使断网，也有最近一次看到的评论。
+        //
+        // 键按查看者隔离（匿名单独一格）：`liked` / 作者态是按身份算的。
+        // **空列表不落盘，并把旧的那份丢掉**：一次空的 200 可能只是「这一屏确实还没有评论」，
+        // 也可能是恰好撞上中间状态；存下来之后冷启动首帧就会先画这份空。
+        commentDiskCacheKeyFor(kind, target, viewer, proof)?.let { cacheKey ->
+            if (edge.isEmpty()) {
+                ScreenCache.remove(cacheKey)
+            } else {
+                ScreenCache.put(cacheKey, edge)
+            }
+        }
+        return CommentReadResult(edge, answered = true)
     }
 
     private fun parseComments(text: String): List<PlanComment> = runCatching {
@@ -4114,73 +3497,23 @@ class PlanRepository(
     ): Long? {
         if (target.isEmpty() || body.isBlank()) return null
         val proof = callerToken()
-        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `comment_add` 现在整体 402，写不进去。
-        // 参数名就用客户端本来在发的 `p_*`，后端一份不用改；`p_author` / `p_author_id` 不发——
-        // 边缘按请求头里的 token 认作者，自报的名字它不看。返回的是**裸数字 id**，与 `comment_add`
-        // 一样，所以 `longOrNull` 两边通用。拿不到（超时 / 4xx / 5xx / 解析不动）就往下面那条走。
-        if (EDGE_WRITE_ENABLED) {
-            val edgePayload = buildJsonObject {
-                put("p_kind", kind)
-                put("p_target", target)
-                put("p_body", body)
-                put("p_model", deviceModel)
-                put("p_system", systemName)
-                if (replyTo > 0L) put("p_parent", replyTo)
-            }.toString()
-            val added = edgeWrite.postJson("/api/v1/comments", edgePayload, proof)
-                ?.let { text -> runCatching { json.parseToJsonElement(text).jsonPrimitive.longOrNull }.getOrNull() }
-            if (added != null && added > 0L) {
-                dropSnapshotCaches()
-                // 刚写进去的这一行必须让下面那次「重新读」看得见：不清就是读回旧列表，
-                // 自己发的评论不出现（见 [CommentEdgeRead.invalidate]）。
-                commentEdgeRead.invalidate(kind, target)
-                return added
-            }
-        }
-        val payload = buildJsonObject {
+        // 只走边缘（`POST /api/v1/comments`）：`p_author` / `p_author_id` 不发，边缘按请求头里的
+        // token 认作者。返回的是**裸数字 id**。Supabase 的 `comment_add` 整体 402，不再回落。
+        val edgePayload = buildJsonObject {
             put("p_kind", kind)
             put("p_target", target)
             put("p_body", body)
-            put("p_author", author)
-            put("p_author_id", authorId)
             put("p_model", deviceModel)
             put("p_system", systemName)
             if (replyTo > 0L) put("p_parent", replyTo)
-            if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        rpc("comment_add", payload)?.let { text ->
-            val id = runCatching { json.parseToJsonElement(text).jsonPrimitive.longOrNull }.getOrNull()
-            // 评论数进了快照，写完要让它旧掉。
-            if (id != null) {
-                dropSnapshotCaches()
-                commentEdgeRead.invalidate(kind, target)
-            }
-            return id
-        }
-        // 走到这里说明这次被拒了。后端的两种新拒绝是英文原文（限速、原样重复），
-        // 直接显示会让人以为坏了；在这里换成人话，页面读 lastError 的那个位置不用改。
-        lastError = when {
-            lastError.orEmpty().contains("comment limit") ->
-                "评价发得太快：一小时最多 10 条，歇一会儿再来"
-            lastError.orEmpty().contains("duplicate comment") ->
-                "这句话已经在这个页面发过了，换一句再发"
-            else -> lastError
-        }
-        // A deployment that predates the thread table has no `comment_add`, but it still has the
-        // old plan writer. Posting there keeps the thread readable instead of showing "发送失败" on
-        // a comment the old page would have taken; a reply carries its "回复 @name" in the text,
-        // because the old table has no parent column to put it in.
-        if (kind == COMMENT_KIND_PLAN && functionMissing) {
-            val planId = target.toLongOrNull() ?: return null
-            val text = if (replyTo > 0L && replyToName.isNotEmpty()) "回复 @$replyToName：$body" else body
-            val legacyBody = buildJsonObject {
-                put("p_id", planId)
-                put("p_body", text)
-                put("p_author", author)
-            }.toString()
-            val added = rpc("plan_comment", legacyBody)
-                ?.let { text -> runCatching { json.parseToJsonElement(text).jsonPrimitive.longOrNull }.getOrNull() }
-            if (added != null) dropSnapshotCaches()
+        val added = edgeWrite.postJson("/api/v1/comments", edgePayload, proof)
+            ?.let { text -> runCatching { json.parseToJsonElement(text).jsonPrimitive.longOrNull }.getOrNull() }
+        if (added != null && added > 0L) {
+            dropSnapshotCaches()
+            // 刚写进去的这一行必须让下面那次「重新读」看得见：不清就是读回旧列表，
+            // 自己发的评论不出现（见 [CommentEdgeRead.invalidate]）。
+            commentEdgeRead.invalidate(kind, target)
             return added
         }
         return null
@@ -4239,28 +3572,13 @@ class PlanRepository(
         // The token is the proof; the number only narrows the match. A comment written before the
         // number arrived is signed with the token, and must still be deletable.
         if (id <= 0L || token.isEmpty()) return false
-        // 先试边缘（`DELETE /api/v1/comments`，id 放正文里的 `p_id`）。它认的是请求头里的 token，
-        // 所以 `p_owner` 不用发。返回 `true` 才算删掉；`false` / 拿不到都继续走 Supabase 那条，
-        // 于是「这次删不动」的语义与以前一模一样（调用方只看这个 Boolean）。
-        if (EDGE_WRITE_ENABLED) {
-            val edgePayload = buildJsonObject { put("p_id", id.toString()) }.toString()
-            val removed = edgeWrite.deleteJson("/api/v1/comments", edgePayload, token)
-                ?.let { runCatching { json.parseToJsonElement(it).jsonPrimitive.booleanOrNull }.getOrNull() }
-            if (removed == true) {
-                // 删完同样要让下一次读拿到新的：那条路只有 id，所以整份丢。
-                commentEdgeRead.invalidateAll()
-                dropSnapshotCaches()
-                return true
-            }
-        }
-        val body = buildJsonObject {
-            put("p_id", id)
-            put("p_owner", owner)
-            put("p_token", token)
-        }.toString()
-        val removed = rpc("comment_delete", body)
+        // 只走边缘（`DELETE /api/v1/comments`，id 放正文里的 `p_id`）：它认的是请求头里的 token。
+        // 返回 `true` 才算删掉；Supabase 的 `comment_delete` 整体 402，不再回落。
+        val edgePayload = buildJsonObject { put("p_id", id.toString()) }.toString()
+        val removed = edgeWrite.deleteJson("/api/v1/comments", edgePayload, token)
             ?.let { runCatching { json.parseToJsonElement(it).jsonPrimitive.booleanOrNull }.getOrNull() } == true
         if (removed) {
+            // 删完同样要让下一次读拿到新的：那条路只有 id，所以整份丢。
             commentEdgeRead.invalidateAll()
             dropSnapshotCaches()
         }
@@ -4467,18 +3785,9 @@ class PlanRepository(
      */
     suspend fun myPackageVote(pkg: String, voter: String): PackageVerdict? {
         if (pkg.isEmpty()) return null
-        if (PACKAGE_VOTES_SNAPSHOT_READ_ENABLED) {
-            myPackageVoteFromEdge(pkg)?.let { return it.verdict }
-        }
-        if (voter.isEmpty()) return null
-        val body = buildJsonObject {
-            put("p_pkg", pkg)
-            put("p_voter", voter)
-        }.toString()
-        val text = rpc("package_my_vote_choice", body) ?: return null
-        return PackageVerdict.ofWire(runCatching {
-            json.parseToJsonElement(text).jsonPrimitive.contentOrNull
-        }.getOrNull())
+        // 只读边缘（`GET /api/v1/package-votes?package=…`）：带 token 时每行多一个 `my_choice`。
+        // 拿不到就是 null，Supabase 的 `package_my_vote_choice` 整体 402，不再回落。
+        return myPackageVoteFromEdge(pkg)?.verdict
     }
 
     /**
@@ -4550,17 +3859,11 @@ class PlanRepository(
             put("p_offset", offset)
         }.toString()
         // `?author=` 只收十进制身份号：owner 空着（只有 token）时边缘必答 400，干脆不发那趟。
-        val edgeRows = if (offset == 0 && owner.isNotEmpty()) {
+        val rows = if (offset == 0 && owner.isNotEmpty()) {
             identityCommentsFromEdge("author", owner, token, limit)
         } else {
             null
-        }
-        val rows = edgeRows ?: run {
-            val text = rpc("comments_by_author", body) ?: return Page.EMPTY
-            runCatching {
-                json.parseToJsonElement(text).jsonArray.map { it.jsonObject }
-            }.getOrElse { emptyList() }
-        }
+        } ?: return Page.EMPTY
         val items = runCatching {
             rows.map { o ->
                 MyComment(
@@ -4610,17 +3913,11 @@ class PlanRepository(
             put("p_limit", limit)
             put("p_offset", offset)
         }.toString()
-        val edgeRows = if (offset == 0 && owner.isNotEmpty()) {
+        val rows = if (offset == 0 && owner.isNotEmpty()) {
             identityCommentsFromEdge("repliesTo", owner, token, limit)
         } else {
             null
-        }
-        val rows = edgeRows ?: run {
-            val text = rpc("comments_replies_to", body) ?: return Page.EMPTY
-            runCatching {
-                json.parseToJsonElement(text).jsonArray.map { it.jsonObject }
-            }.getOrElse { emptyList() }
-        }
+        } ?: return Page.EMPTY
         val items = runCatching {
             rows.map { o ->
                 MyComment(
@@ -4784,26 +4081,16 @@ class PlanRepository(
      * [viewer] is the identity whose votes are marked, so the page can light up the side this
      * install already picked.
      *
-     * **先读边缘，再读 Supabase**（[DESCRIPTION_FIX_SNAPSHOT_READ_ENABLED]）：`description_fixes_for`
-     * 也在 402 那一侧，修正列表因此在应用详情页加载不出来。D1 里那份投影（0023 起带并集视图，
-     * 本机刚提交的也在里面）字段与这个模型逐项对得上，所以直接复用 [parseDescriptionFix]。
+     * 只读边缘（[DESCRIPTION_FIX_SNAPSHOT_READ_ENABLED]）：Supabase 的 `description_fixes_for`
+     * 也在 402 那一侧，不再回落。D1 里那份投影（0023 起带并集视图，本机刚提交的也在里面）
+     * 字段与这个模型逐项对得上，所以直接复用 [parseDescriptionFix]。
      *
      * [viewer] 那一格（`mine`）边缘答不出来（公开投影里没有投票人），走这条路时它保持 `null` ——
      * 与 [DescriptionFix.mine] 的「不知道」同义，按钮不点亮，而不是画成「投了反对」。
      */
     suspend fun descriptionFixes(packageName: String, viewer: String = ""): List<DescriptionFix>? {
         if (packageName.isEmpty()) return emptyList()
-        if (DESCRIPTION_FIX_SNAPSHOT_READ_ENABLED) {
-            descriptionFixesFromEdge(packageName)?.let { return it.distinctBy { fix -> fix.id } }
-        }
-        val body = buildJsonObject {
-            put("p_pkg", packageName)
-            put("p_voter", viewer)
-        }.toString()
-        val text = rpc("description_fixes_for", body) ?: return null
-        return runCatching {
-            json.parseToJsonElement(text).jsonArray.map(::parseDescriptionFix).distinctBy { fix -> fix.id }
-        }.getOrNull()
+        return descriptionFixesFromEdge(packageName)?.distinctBy { fix -> fix.id }
     }
 
     /**
@@ -4831,20 +4118,6 @@ class PlanRepository(
     }
 
     /**
-     * The rewrite that currently stands in for [packageName]'s published description, or null while
-     * the published one still does.
-     */
-    suspend fun appliedDescriptionFix(packageName: String): DescriptionFix? {
-        if (packageName.isEmpty()) return null
-        val body = buildJsonObject { put("p_pkg", packageName) }.toString()
-        val text = rpc("description_fix_current", body) ?: return null
-        return runCatching {
-            val element = json.parseToJsonElement(text)
-            if (element is kotlinx.serialization.json.JsonNull) null else parseDescriptionFix(element)
-        }.getOrNull()
-    }
-
-    /**
      * Files [body] as a corrected description of [packageName], signed with [author] and owned by
      * [authorId]. Writing again replaces the pending rewrite this identity already filed, so this
      * is also how one's own suggestion is edited.
@@ -4868,14 +4141,8 @@ class PlanRepository(
             put("p_author_id", authorId)
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        // 先试边缘（`POST /api/v1/description-fixes`，回 `{id}`）：Supabase 那条整体 402。
-        // 代价与形状与 `description_fix_vote` 同一个口径：拿不到就落回下面那一行。
-        val edgeText = if (EDGE_WRITE_ENABLED) {
-            edgeWrite.postJson("/api/v1/description-fixes", payload, proof)
-        } else {
-            null
-        }
-        val text = edgeText ?: rpc("description_fix_add", payload) ?: return null
+        // 只走边缘（`POST /api/v1/description-fixes`，回 `{id}`）：Supabase 那条整体 402，不再回落。
+        val text = edgeWrite.postJson("/api/v1/description-fixes", payload, proof) ?: return null
         val id = runCatching {
             json.parseToJsonElement(text).jsonObject["id"]?.jsonPrimitive?.longOrNull
         }.getOrNull()
@@ -4944,26 +4211,14 @@ class PlanRepository(
     suspend fun voteDescriptionFix(id: Long, voter: String, agree: Boolean): DescriptionFixVote? {
         if (id <= 0L || voter.isEmpty()) return null
         val proof = callerToken()
-        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `description_fix_vote` 整体 402。
-        // 回包 `{agrees,disagrees,applied}` 与 RPC 同一形状；修正不在投影里时边缘回 JSON `null`，
-        // [parseDescriptionFixVote] 读不出来就是 null，正好落回下面那条 RPC。
-        if (EDGE_WRITE_ENABLED) {
-            val edgePayload = buildJsonObject {
-                put("p_id", id)
-                put("p_agree", agree)
-            }.toString()
-            val edgeVote = edgeWrite.postJson("/api/v1/description-fixes/vote", edgePayload, proof)
-                ?.let(::parseDescriptionFixVote)
-            if (edgeVote != null) return edgeVote
-        }
-        val payload = buildJsonObject {
+        // 只走边缘（`POST /api/v1/description-fixes/vote`）：回包 `{agrees,disagrees,applied}`
+        // 与旧 RPC 同一形状；Supabase 的 `description_fix_vote` 整体 402，不再回落。
+        val edgePayload = buildJsonObject {
             put("p_id", id)
-            put("p_voter", voter)
             put("p_agree", agree)
-            if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        val text = rpc("description_fix_vote", payload) ?: return null
-        return parseDescriptionFixVote(text)
+        return edgeWrite.postJson("/api/v1/description-fixes/vote", edgePayload, proof)
+            ?.let(::parseDescriptionFixVote)
     }
 
     /** `description_fix_vote` 与边缘 `/api/v1/description-fixes/vote` 是同一个回包，所以共用一份解析。 */
@@ -5961,22 +5216,8 @@ class PlanRepository(
                 return overlayMyAirportVotes(viewer, cached)
             }
         }
-        // token 一起发：列表里的「我投过什么」要和投票时写的身份对得上，否则自己投过的
-        // 显示成没投过，明明评过还取不出订阅。
-        val proof = callerToken()
-        val body = buildJsonObject {
-            put("p_voter", viewer)
-            if (proof.isNotEmpty()) put("p_token", proof)
-        }.toString()
-        val text = rpc("airport_entries", body)
-        if (text != null) {
-            return runCatching {
-                json.parseToJsonElement(text).jsonArray.map(::parseAirport)
-            }.getOrNull()
-        }
-        // 后端没答（断网 / 老后端）：与方案快照同一条兜底链 —— 图床 → Pages → raw → 盘上 → 随包。
-        // 链条上那几份 JSON 也没有「我投过什么」：同样由本机记的那几笔叠上去（见 [MySnapshotVotes]），
-        // 所以离线时自己的票也还亮着，而不是一断网就退回「什么都没投」。
+        // 边缘快照拿不到：退回离线快照（本机记过的票照样叠上去）；Supabase 的 `airport_entries`
+        // 整体 402，不再回落。
         return overlayMyAirportVotes(viewer, airportSnapshot(viewer))
     }
 
@@ -5997,31 +5238,9 @@ class PlanRepository(
     ): Long? {
         if (name.isBlank()) return null
         val proof = callerToken()
-        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `airport_add` 现在整体 402，一条也发不出去。
-        // 参数名就是客户端本来在发的 `p_*`，后端一份不用改；`p_token` 不发——边缘按请求头里的 token 认人。
-        // 回 `{id}`，与 RPC 同一个读法。拿不到（超时 / 4xx / 5xx / 解析不动）就往下走原来那条。
-        if (EDGE_WRITE_ENABLED) {
-            val edgePayload = buildJsonObject {
-                put("p_name", name)
-                put("p_url", url)
-                put("p_subscribe_url", subscribeUrl)
-                put("p_kind", kind)
-                put("p_summary", summary)
-                put("p_author", author)
-                put("p_author_id", authorId)
-            }.toString()
-            val edgeId = edgeWrite.postJson("/api/v1/airport-entries", edgePayload, proof)
-                ?.let { text ->
-                    runCatching {
-                        json.parseToJsonElement(text).jsonObject["id"]?.jsonPrimitive?.longOrNull
-                    }.getOrNull()
-                }
-            if (edgeId != null && edgeId > 0L) {
-                invalidateAirportSnapshot()
-                return edgeId
-            }
-        }
-        val payload = buildJsonObject {
+        // 只走边缘（`POST /api/v1/airport-entries`）：回 `{id}`，与旧 RPC 同一个读法。
+        // Supabase 的 `airport_add` 整体 402，不再回落。
+        val edgePayload = buildJsonObject {
             put("p_name", name)
             put("p_url", url)
             put("p_subscribe_url", subscribeUrl)
@@ -6029,122 +5248,70 @@ class PlanRepository(
             put("p_summary", summary)
             put("p_author", author)
             put("p_author_id", authorId)
-            if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        val text = rpc("airport_add", payload) ?: return null
-        val newId = runCatching {
-            json.parseToJsonElement(text).jsonObject["id"]?.jsonPrimitive?.longOrNull
-        }.getOrNull()
-        // 刚提交的机场立刻在 `airports_visible` 里，读路径仍优先走边缘投影；写后作废旧缓存。
-        if (newId != null) invalidateAirportSnapshot()
-        return newId
+        val edgeId = edgeWrite.postJson("/api/v1/airport-entries", edgePayload, proof)
+            ?.let { text ->
+                runCatching {
+                    json.parseToJsonElement(text).jsonObject["id"]?.jsonPrimitive?.longOrNull
+                }.getOrNull()
+            }
+        if (edgeId != null && edgeId > 0L) invalidateAirportSnapshot()
+        return edgeId
     }
 
     /** 认同 / 不认同一条机场，回答投完之后的三个数。 */
     suspend fun voteAirport(id: Long, voter: String, agree: Boolean): AirportVoteResult? {
         if (id <= 0L) return null
         val proof = callerToken()
-        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `airport_vote` 现在整体 402，票写不进去。
-        // 只发 `p_id` / `p_agree`——`p_voter` / `p_token` 边缘不看，人按请求头认。回包
-        // `{agrees,disagrees,mine,approved}` 与 RPC 同一形状，所以读法与下面那支一样。
-        if (EDGE_WRITE_ENABLED) {
-            val edgePayload = buildJsonObject {
-                put("p_id", id)
-                put("p_agree", agree)
-            }.toString()
-            val edgeAnswer = edgeWrite.postJson("/api/v1/airport-votes", edgePayload, proof)
-                ?.let { text ->
-                    runCatching {
-                        val o = json.parseToJsonElement(text).jsonObject
-                        AirportVoteResult(
-                            agrees = o["agrees"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
-                            disagrees = o["disagrees"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
-                            mine = o["mine"]?.jsonPrimitive?.booleanOrNull,
-                            approved = o["approved"]?.jsonPrimitive?.booleanOrNull == true,
-                        )
-                    }.getOrNull()
-                }
-            if (edgeAnswer != null) {
-                // 与下面成功那一支同一个副作用：机场快照里没有 `mine`，按钮亮不亮全靠它。
-                MySnapshotVotes.markAirportVote(voter, id, edgeAnswer.mine ?: agree)
-                invalidateAirportSnapshot()
-                return edgeAnswer
-            }
-        }
-        val payload = buildJsonObject {
+        // 只走边缘（`POST /api/v1/airport-votes`）：只发 `p_id` / `p_agree`，人按请求头认。
+        // 回包 `{agrees,disagrees,mine,approved}`。Supabase 的 `airport_vote` 整体 402，不再回落。
+        val edgePayload = buildJsonObject {
             put("p_id", id)
-            put("p_voter", voter)
             put("p_agree", agree)
-            if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        val text = rpc("airport_vote", payload) ?: return null
-        val answer = runCatching {
-            val o = json.parseToJsonElement(text).jsonObject
-            AirportVoteResult(
-                agrees = o["agrees"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
-                disagrees = o["disagrees"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
-                mine = o["mine"]?.jsonPrimitive?.booleanOrNull,
-                // 老后端没有这个键：false 就是"没结算"，与它现在的行为一致。
-                approved = o["approved"]?.jsonPrimitive?.booleanOrNull == true,
-            )
-        }.getOrNull() ?: return null
-        // 服务端真的收下了这一票，才在本机记一笔：机场快照里没有 `mine`，按钮亮不亮全靠它
-        // （[MySnapshotVotes]）。失败（text 为 null、或者回包解析不动）一个字节都不写——把没投上的
-        // 一票记成投过，比不记更糟。
-        MySnapshotVotes.markAirportVote(voter, id, answer.mine ?: agree)
+        val edgeAnswer = edgeWrite.postJson("/api/v1/airport-votes", edgePayload, proof)
+            ?.let { text ->
+                runCatching {
+                    val o = json.parseToJsonElement(text).jsonObject
+                    AirportVoteResult(
+                        agrees = o["agrees"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
+                        disagrees = o["disagrees"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
+                        mine = o["mine"]?.jsonPrimitive?.booleanOrNull,
+                        approved = o["approved"]?.jsonPrimitive?.booleanOrNull == true,
+                    )
+                }.getOrNull()
+            } ?: return null
+        // 机场快照里没有 `mine`，按钮亮不亮全靠本机这一笔。
+        MySnapshotVotes.markAirportVote(voter, id, edgeAnswer.mine ?: agree)
         invalidateAirportSnapshot()
-        return answer
+        return edgeAnswer
     }
 
     /** 给一条机场打 1–5 星，回答新的平均分。重复打分是改分。 */
     suspend fun rateAirport(id: Long, voter: String, stars: Int): AirportRatingResult? {
         if (id <= 0L) return null
         val proof = callerToken()
-        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `airport_rate` 现在整体 402，分打不进去。
-        // 只发 `p_id` / `p_stars`；回包 `{stars,rating_count,my_stars}` 与 RPC 同一形状，读法照抄下面那支。
-        if (EDGE_WRITE_ENABLED) {
-            val edgePayload = buildJsonObject {
-                put("p_id", id)
-                put("p_stars", stars)
-            }.toString()
-            val edgeAnswer = edgeWrite.postJson("/api/v1/airport-ratings", edgePayload, proof)
-                ?.let { text ->
-                    runCatching {
-                        val o = json.parseToJsonElement(text).jsonObject
-                        AirportRatingResult(
-                            stars = o["stars"]?.jsonPrimitive?.doubleOrNull?.toFloat() ?: 0f,
-                            ratingCount = o["rating_count"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
-                            myStars = o["my_stars"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
-                        )
-                    }.getOrNull()
-                }
-            if (edgeAnswer != null) {
-                // 与下面成功那一支同一个副作用：本机记一笔，快照路径上星数才亮着。
-                MySnapshotVotes.markAirportStars(voter, id, edgeAnswer.myStars.takeIf { it in 1..5 } ?: stars)
-                invalidateAirportSnapshot()
-                return edgeAnswer
-            }
-        }
-        val payload = buildJsonObject {
+        // 只走边缘（`POST /api/v1/airport-ratings`）：只发 `p_id` / `p_stars`；回包
+        // `{stars,rating_count,my_stars}`。Supabase 的 `airport_rate` 整体 402，不再回落。
+        val edgePayload = buildJsonObject {
             put("p_id", id)
-            put("p_voter", voter)
             put("p_stars", stars)
-            if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        val text = rpc("airport_rate", payload) ?: return null
-        val answer = runCatching {
-            val o = json.parseToJsonElement(text).jsonObject
-            AirportRatingResult(
-                stars = o["stars"]?.jsonPrimitive?.doubleOrNull?.toFloat() ?: 0f,
-                ratingCount = o["rating_count"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
-                myStars = o["my_stars"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
-            )
-        }.getOrNull() ?: return null
-        // 同 [voteAirport]：服务端收下了才记。`my_stars` 缺格（老后端）时用这次提交的星数，
-        // 那正是服务端刚接受的值；越界的星数 [MySnapshotVotes.markAirportStars] 自己会丢掉。
-        MySnapshotVotes.markAirportStars(voter, id, answer.myStars.takeIf { it in 1..5 } ?: stars)
+        val edgeAnswer = edgeWrite.postJson("/api/v1/airport-ratings", edgePayload, proof)
+            ?.let { text ->
+                runCatching {
+                    val o = json.parseToJsonElement(text).jsonObject
+                    AirportRatingResult(
+                        stars = o["stars"]?.jsonPrimitive?.doubleOrNull?.toFloat() ?: 0f,
+                        ratingCount = o["rating_count"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
+                        myStars = o["my_stars"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
+                    )
+                }.getOrNull()
+            } ?: return null
+        // 本机记一笔，快照路径上星数才亮着。
+        MySnapshotVotes.markAirportStars(voter, id, edgeAnswer.myStars.takeIf { it in 1..5 } ?: stars)
         invalidateAirportSnapshot()
-        return answer
+        return edgeAnswer
     }
 
     /**
@@ -6155,36 +5322,19 @@ class PlanRepository(
     suspend fun airportSubscription(id: Long, voter: String): AirportSubscription? {
         if (id <= 0L) return null
         val proof = callerToken()
-        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `airport_subscription` 现在整体 402，取不出链接。
-        // 回包 `{unlocked, subscribe_url}`。**`subscribe_url` 是空串也算成功**：投影里没有这一列的老条目
-        // 边缘就回空串，那不是失败——为了一个空串退回 402 的 Supabase，只会多等一次超时。
-        if (EDGE_WRITE_ENABLED) {
-            val edgePayload = buildJsonObject { put("p_id", id) }.toString()
-            val edgeAnswer = edgeWrite.postJson("/api/v1/airport-subscriptions", edgePayload, proof)
-                ?.let { text ->
-                    runCatching {
-                        val o = json.parseToJsonElement(text).jsonObject
-                        AirportSubscription(
-                            unlocked = o["unlocked"]?.jsonPrimitive?.booleanOrNull == true,
-                            subscribeUrl = o["subscribe_url"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                        )
-                    }.getOrNull()
-                }
-            if (edgeAnswer != null) return edgeAnswer
-        }
-        val payload = buildJsonObject {
-            put("p_id", id)
-            put("p_voter", voter)
-            if (proof.isNotEmpty()) put("p_token", proof)
-        }.toString()
-        val text = rpc("airport_subscription", payload) ?: return null
-        return runCatching {
-            val o = json.parseToJsonElement(text).jsonObject
-            AirportSubscription(
-                unlocked = o["unlocked"]?.jsonPrimitive?.booleanOrNull == true,
-                subscribeUrl = o["subscribe_url"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-            )
-        }.getOrNull()
+        // 只走边缘（`POST /api/v1/airport-subscriptions`）：回包 `{unlocked, subscribe_url}`。
+        // **`subscribe_url` 是空串也算成功**。Supabase 的 `airport_subscription` 整体 402，不再回落。
+        val edgePayload = buildJsonObject { put("p_id", id) }.toString()
+        return edgeWrite.postJson("/api/v1/airport-subscriptions", edgePayload, proof)
+            ?.let { text ->
+                runCatching {
+                    val o = json.parseToJsonElement(text).jsonObject
+                    AirportSubscription(
+                        unlocked = o["unlocked"]?.jsonPrimitive?.booleanOrNull == true,
+                        subscribeUrl = o["subscribe_url"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    )
+                }.getOrNull()
+            }
     }
 
     // ---------------------------------------------------------------- 众筹机场（合买）
@@ -6221,18 +5371,8 @@ class PlanRepository(
                 return overlayMyCrowdVotes(viewer, cached)
             }
         }
-        val proof = callerToken()
-        val body = buildJsonObject {
-            put("p_viewer", viewer)
-            if (proof.isNotEmpty()) put("p_token", proof)
-        }.toString()
-        val text = rpc("crowd_airports", body)
-        if (text != null) {
-            return runCatching {
-                json.parseToJsonElement(text).jsonArray.map { element -> parseCrowdAirport(element) }
-            }.getOrNull()
-        }
-        // 离线那几份快照也没有这两格：本机记过的照样叠上去，自己认过的团还在。
+        // 边缘快照拿不到：退回离线快照（本机记过的照样叠上去）；Supabase 的 `crowd_airports`
+        // 整体 402，不再回落。
         return overlayMyCrowdVotes(viewer, crowdAirportSnapshot(viewer))
     }
 
@@ -6260,37 +5400,9 @@ class PlanRepository(
     ): Long? {
         if (name.isBlank()) return null
         val proof = callerToken()
-        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `crowd_airport_add` 现在整体 402，一团也发不出去。
-        // 参数名照客户端本来在发的 `p_*`。回包 `{"id":n,"group_id":null}`——`group_id` 恒为 null 是**如实**
-        // 的：合买群在聊天域，不在 D1，这里不编一个出来，客户端原本就只读 `id`。
-        if (EDGE_WRITE_ENABLED) {
-            val edgePayload = buildJsonObject {
-                put("p_name", name)
-                put("p_url", url)
-                put("p_share", share)
-                put("p_summary", summary)
-                put("p_target", target.coerceIn(1, 999))
-                put("p_author", author)
-                put("p_author_id", authorId)
-                put("p_period", period)
-                if (total != null) put("p_total", total)
-                put("p_details", details)
-                put("p_make_group", makeGroup)
-            }.toString()
-            val edgeId = edgeWrite.postJson("/api/v1/crowd-airports", edgePayload, proof)
-                ?.let { text ->
-                    runCatching {
-                        json.parseToJsonElement(text).jsonObject["id"]?.jsonPrimitive?.longOrNull
-                    }.getOrNull()
-                }
-            if (edgeId != null && edgeId > 0L) {
-                // 与下面成功那一支同样的本机记录：投影里没有「这团是我发起的」。
-                MySnapshotVotes.markCrowdCreated(authorId, edgeId)
-                invalidateCrowdSnapshot()
-                return edgeId
-            }
-        }
-        val payload = buildJsonObject {
+        // 只走边缘（`POST /api/v1/crowd-airports`）：回包 `{"id":n,"group_id":null}`，客户端只读 `id`。
+        // Supabase 的 `crowd_airport_add` 整体 402，不再回落。
+        val edgePayload = buildJsonObject {
             put("p_name", name)
             put("p_url", url)
             put("p_share", share)
@@ -6302,20 +5414,18 @@ class PlanRepository(
             if (total != null) put("p_total", total)
             put("p_details", details)
             put("p_make_group", makeGroup)
-            if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        val text = rpc("crowd_airport_add", payload) ?: return null
-        val newId = runCatching {
-            json.parseToJsonElement(text).jsonObject["id"]?.jsonPrimitive?.longOrNull
-        }.getOrNull()
-        // 发起成功才记「这团是我发起的」：众筹投影里 `mine` 那一格决定还给不给认筹按钮
-        // （`CrowdAirport.joinable`），少了它，自己发的团在快照路径上会显示成可以认筹。
-        if (newId != null) {
-            MySnapshotVotes.markCrowdCreated(authorId, newId)
-            // 新团立刻在 `crowd_airports_visible` 里，读路径仍优先走边缘投影；写后作废旧缓存。
+        val edgeId = edgeWrite.postJson("/api/v1/crowd-airports", edgePayload, proof)
+            ?.let { text ->
+                runCatching {
+                    json.parseToJsonElement(text).jsonObject["id"]?.jsonPrimitive?.longOrNull
+                }.getOrNull()
+            } ?: return null
+        if (edgeId > 0L) {
+            MySnapshotVotes.markCrowdCreated(authorId, edgeId)
             invalidateCrowdSnapshot()
         }
-        return newId
+        return edgeId
     }
 
     /**
@@ -6326,56 +5436,29 @@ class PlanRepository(
     suspend fun pledgeCrowdAirport(id: Long, owner: String = ""): CrowdPledgeResult? {
         if (id <= 0L) return null
         val proof = callerToken()
-        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `crowd_airport_pledge` 现在整体 402，认不了筹。
-        // 只发 `p_id`。回包 `{joined,target,status,pledged,group_id}`，读法与下面那支一样；
-        // 被拒（已关闭 / 自己发起的 / 不存在）答案是 `pledged: false`，那不是网络失败，照样返回。
-        if (EDGE_WRITE_ENABLED) {
-            val edgePayload = buildJsonObject { put("p_id", id) }.toString()
-            val edgeAnswer = edgeWrite.postJson("/api/v1/crowd-airport-pledges", edgePayload, proof)
-                ?.let { text ->
-                    runCatching {
-                        val o = json.parseToJsonElement(text).jsonObject
-                        CrowdPledgeResult(
-                            joined = o["joined"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
-                            target = o["target"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
-                            status = o["status"]?.jsonPrimitive?.contentOrNull.orEmpty().ifBlank { "open" },
-                            pledged = o["pledged"]?.jsonPrimitive?.booleanOrNull == true,
-                            groupId = o["group_id"]?.jsonPrimitive?.longOrNull,
-                        )
-                    }.getOrNull()
-                }
-            if (edgeAnswer != null) {
-                // 与下面成功那一支一样：只记「认上了」，被拒的那一笔不写成本机认过。
-                if (edgeAnswer.pledged) {
-                    MySnapshotVotes.markCrowdPledge(owner, id)
-                    invalidateCrowdSnapshot()
-                }
-                return edgeAnswer
-            }
-        }
-        val payload = buildJsonObject {
-            put("p_id", id)
-            put("p_owner", owner)
-            if (proof.isNotEmpty()) put("p_token", proof)
-        }.toString()
-        val text = rpc("crowd_airport_pledge", payload) ?: return null
-        val answer = runCatching {
-            val o = json.parseToJsonElement(text).jsonObject
-            CrowdPledgeResult(
-                joined = o["joined"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
-                target = o["target"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
-                status = o["status"]?.jsonPrimitive?.contentOrNull.orEmpty().ifBlank { "open" },
-                pledged = o["pledged"]?.jsonPrimitive?.booleanOrNull == true,
-                groupId = o["group_id"]?.jsonPrimitive?.longOrNull,
-            )
-        }.getOrNull() ?: return null
-        // 后端明确答了「认上了」才记：被拒（已关闭 / 自己发起的 / 不存在）时它答 pledged = false，
-        // 那一笔不能写成本机认过（[MySnapshotVotes] 只有「认过」一种值）。
-        if (answer.pledged) {
+        // 只走边缘（`POST /api/v1/crowd-airport-pledges`）：只发 `p_id`。回包
+        // `{joined,target,status,pledged,group_id}`；被拒（已关闭 / 自己发起的 / 不存在）是
+        // `pledged: false`，那不是网络失败，照样返回。Supabase 的 `crowd_airport_pledge` 不再回落。
+        val edgePayload = buildJsonObject { put("p_id", id) }.toString()
+        val edgeAnswer = edgeWrite.postJson("/api/v1/crowd-airport-pledges", edgePayload, proof)
+            ?.let { text ->
+                runCatching {
+                    val o = json.parseToJsonElement(text).jsonObject
+                    CrowdPledgeResult(
+                        joined = o["joined"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
+                        target = o["target"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
+                        status = o["status"]?.jsonPrimitive?.contentOrNull.orEmpty().ifBlank { "open" },
+                        pledged = o["pledged"]?.jsonPrimitive?.booleanOrNull == true,
+                        groupId = o["group_id"]?.jsonPrimitive?.longOrNull,
+                    )
+                }.getOrNull()
+            } ?: return null
+        // 后端明确答了「认上了」才记；被拒的那一笔不写成本机认过。
+        if (edgeAnswer.pledged) {
             MySnapshotVotes.markCrowdPledge(owner, id)
             invalidateCrowdSnapshot()
         }
-        return answer
+        return edgeAnswer
     }
 
     /** 一行众筹；字段缺了就退回默认值，老回答仍然画得出来。 */
@@ -6417,29 +5500,21 @@ class PlanRepository(
      */
     suspend fun airportComments(airportId: Long, viewer: String = ""): List<PlanComment> {
         if (airportId <= 0L) return emptyList()
-        // 边缘那一支的缓存键与 `commentsFor` 同一套（按 kind + target + viewer 隔离），
-        // 空列表不落盘：一次空的 200 可能只是「这一屏确实还没有评论」。
-        if (COMMENT_EDGE_READ_ENABLED) {
-            val proof = callerToken()
-            commentEdgeRead.comments(
-                COMMENT_KIND_AIRPORT, airportId.toString(), COMMENT_EDGE_READ_LIMIT, viewer = viewer, token = proof,
-            )
-                ?.let { edge ->
-                    markAnswered()
-                    commentDiskCacheKeyFor(COMMENT_KIND_AIRPORT, airportId.toString(), viewer, proof)?.let { cacheKey ->
-                        if (edge.isEmpty()) {
-                            ScreenCache.remove(cacheKey)
-                        } else {
-                            ScreenCache.put(cacheKey, edge)
-                        }
-                    }
-                    return edge
-                }
+        // 只走边缘（`GET /api/v1/comments?kind=airport&target=<id>`）：拿不到就是这一趟没拿到，
+        // Supabase 的 `airport_comments_for` 整体 402，不再回落。
+        val proof = callerToken()
+        val edge = commentEdgeRead.comments(
+            COMMENT_KIND_AIRPORT, airportId.toString(), COMMENT_EDGE_READ_LIMIT, viewer = viewer, token = proof,
+        ) ?: return emptyList()
+        markAnswered()
+        commentDiskCacheKeyFor(COMMENT_KIND_AIRPORT, airportId.toString(), viewer, proof)?.let { cacheKey ->
+            if (edge.isEmpty()) {
+                ScreenCache.remove(cacheKey)
+            } else {
+                ScreenCache.put(cacheKey, edge)
+            }
         }
-        rpc("airport_comments_for", buildJsonObject { put("p_id", airportId) }.toString())
-            ?.let { text -> return parseComments(text) }
-        if (!functionMissing) return emptyList()
-        return commentsFor(COMMENT_KIND_AIRPORT, airportId.toString(), viewer)
+        return edge
     }
 
     /**
@@ -6450,30 +5525,17 @@ class PlanRepository(
      */
     suspend fun airportCommentCount(airportId: Long, viewer: String = "", fresh: Boolean = false): Int? {
         if (airportId <= 0L) return null
-        if (COMMENT_EDGE_READ_ENABLED) {
-            val proof = callerToken()
-            commentEdgeRead.comments(
-                kind = COMMENT_KIND_AIRPORT,
-                target = airportId.toString(),
-                limit = COMMENT_EDGE_READ_LIMIT,
-                viewer = viewer,
-                token = proof,
-                fresh = fresh,
-            )?.let { edge ->
-                markAnswered()
-                return edge.size
-            }
-        }
-        rpc("airport_comments_for", buildJsonObject { put("p_id", airportId) }.toString())
-            ?.let { text -> return parseComments(text).size }
-        if (!functionMissing) return null
-        val body = buildJsonObject {
-            put("p_kind", COMMENT_KIND_AIRPORT)
-            put("p_target", airportId.toString())
-            put("p_voter", viewer)
-        }.toString()
-        rpc("comments_for", body)?.let { text -> return parseComments(text).size }
-        return null
+        val proof = callerToken()
+        val edge = commentEdgeRead.comments(
+            kind = COMMENT_KIND_AIRPORT,
+            target = airportId.toString(),
+            limit = COMMENT_EDGE_READ_LIMIT,
+            viewer = viewer,
+            token = proof,
+            fresh = fresh,
+        ) ?: return null
+        markAnswered()
+        return edge.size
     }
 
     /**
@@ -6493,237 +5555,23 @@ class PlanRepository(
     ): Long? {
         if (airportId <= 0L || body.isBlank()) return null
         val proof = callerToken()
-        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `airport_comment_add` 现在整体 402，评论发不出去。
-        // `p_target` 照旧发字符串 id，`p_author` 只是署名（认人仍看请求头 token）。回**裸数字**评论 id，
-        // 与 RPC 同一个读法；解析不动 / 不是正数就往下面那条走。`p_author_id` 不发——边缘忽略它。
-        if (EDGE_WRITE_ENABLED) {
-            val edgePayload = buildJsonObject {
-                put("p_target", airportId.toString())
-                put("p_body", body)
-                put("p_author", author)
-                put("p_model", deviceModel)
-                put("p_system", systemName)
-                if (replyTo > 0L) put("p_parent", replyTo)
-            }.toString()
-            val edgeId = edgeWrite.postJson("/api/v1/airport-comments", edgePayload, proof)
-                ?.let { text -> runCatching { json.parseToJsonElement(text).jsonPrimitive.longOrNull }.getOrNull() }
-                ?.takeIf { it > 0L }
-            if (edgeId != null) {
-                // 刚发的评论只在 D1 本地行里；不清内存/磁盘缓存，重读还是旧列表，界面上就像没发出去。
-                commentEdgeRead.invalidate(COMMENT_KIND_AIRPORT, airportId.toString())
-                dropSnapshotCaches()
-                return edgeId
-            }
-        }
-        val payload = buildJsonObject {
+        // 只走边缘（`POST /api/v1/airport-comments`）：回**裸数字**评论 id。Supabase 的
+        // `airport_comment_add` 整体 402，不再回落。
+        val edgePayload = buildJsonObject {
             put("p_target", airportId.toString())
             put("p_body", body)
             put("p_author", author)
-            put("p_author_id", authorId)
             put("p_model", deviceModel)
             put("p_system", systemName)
             if (replyTo > 0L) put("p_parent", replyTo)
-            if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        rpc("airport_comment_add", payload)?.let { text ->
-            val id = runCatching { json.parseToJsonElement(text).jsonPrimitive.longOrNull }.getOrNull()
-            if (id != null) {
-                commentEdgeRead.invalidate(COMMENT_KIND_AIRPORT, airportId.toString())
-                dropSnapshotCaches()
-            }
-            return id
-        }
-        if (!functionMissing) return null
-        // 后端还没有机场专用的写函数：走通用的那条，kind 由这里写死，机场页面因此照样能发。
-        return comment(
-            kind = COMMENT_KIND_AIRPORT,
-            target = airportId.toString(),
-            body = body,
-            author = author,
-            authorId = authorId,
-            replyTo = replyTo,
-            deviceModel = deviceModel,
-            systemName = systemName,
-        )
-    }
-
-    // ---------------------------------------------------------------- 积分（签到 + 商城）
-
-    /** 这个身份的钱包：余额、今天签到了没有、连签几天。 */
-    suspend fun pointsAccount(owner: String = ""): PointsAccount? {
-        val proof = callerToken()
-        val payload = buildJsonObject {
-            put("p_owner", owner)
-            if (proof.isNotEmpty()) put("p_token", proof)
-        }.toString()
-        val text = rpc("points_account", payload) ?: return null
-        return runCatching {
-            val o = json.parseToJsonElement(text).jsonObject
-            PointsAccount(
-                owner = o["owner"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                balance = o["balance"]?.jsonPrimitive?.longOrNull ?: 0L,
-                earned = o["earned"]?.jsonPrimitive?.longOrNull ?: 0L,
-                spent = o["spent"]?.jsonPrimitive?.longOrNull ?: 0L,
-                day = o["day"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                reward = o["reward"]?.jsonPrimitive?.longOrNull?.toInt()
-                    ?: PointsAccount.DEFAULT_CHECK_IN_REWARD,
-                checkedInToday = o["checked_in_today"]?.jsonPrimitive?.booleanOrNull == true,
-                streak = o["streak"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
-                todayPoints = o["today_points"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
-            )
-        }.getOrNull()
-    }
-
-    /**
-     * 今天的签到。一天只加一次分：同一天再调只回答 `already` = true，页面刷新不会刷分。
-     * 认不出身份时后端返回 null，这里也返回 null。
-     */
-    suspend fun checkIn(owner: String = ""): CheckInResult? {
-        val proof = callerToken()
-        val payload = buildJsonObject {
-            put("p_owner", owner)
-            if (proof.isNotEmpty()) put("p_token", proof)
-        }.toString()
-        val text = rpc("points_check_in", payload) ?: return null
-        return runCatching {
-            val o = json.parseToJsonElement(text).jsonObject
-            CheckInResult(
-                awarded = o["awarded"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
-                balance = o["balance"]?.jsonPrimitive?.longOrNull ?: 0L,
-                already = o["already"]?.jsonPrimitive?.booleanOrNull == true,
-                reward = o["reward"]?.jsonPrimitive?.longOrNull?.toInt()
-                    ?: PointsAccount.DEFAULT_CHECK_IN_REWARD,
-                day = o["day"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-            )
-        }.getOrNull()
-    }
-
-    /** 货架 + 我的余额。交付内容不在这份答案里，只有兑换成功那一次才给。 */
-    suspend fun pointShelf(owner: String = ""): PointShelf? {
-        val proof = callerToken()
-        val payload = buildJsonObject {
-            put("p_owner", owner)
-            if (proof.isNotEmpty()) put("p_token", proof)
-        }.toString()
-        val text = rpc("point_offers", payload) ?: return null
-        return runCatching {
-            val o = json.parseToJsonElement(text).jsonObject
-            PointShelf(
-                balance = o["balance"]?.jsonPrimitive?.longOrNull ?: 0L,
-                offers = o["offers"]?.jsonArray?.map(::parsePointOffer).orEmpty(),
-            )
-        }.getOrNull()
-    }
-
-    /**
-     * 挂一件商品。发布不花分，花分的是兑换它的人——这样「发东西赚分」不用先有本钱。
-     *
-     * [deliverable] 是兑换成功后交给买家的东西（邀请码、订阅链接、一段配置），列表和别人的
-     * 查询都看不到它。
-     */
-    suspend fun publishPointOffer(
-        title: String,
-        detail: String = "",
-        price: Int = 10,
-        stock: Int = 1,
-        kind: String = "airport",
-        deliverable: String = "",
-        owner: String = "",
-        ownerId: String = "",
-    ): Long? {
-        if (title.isBlank()) return null
-        val proof = callerToken()
-        val payload = buildJsonObject {
-            put("p_title", title)
-            put("p_detail", detail)
-            put("p_price", price)
-            put("p_stock", stock)
-            put("p_kind", kind)
-            put("p_deliverable", deliverable)
-            put("p_owner", owner)
-            put("p_owner_id", ownerId)
-            if (proof.isNotEmpty()) put("p_token", proof)
-        }.toString()
-        val text = rpc("point_offer_publish", payload) ?: return null
-        return runCatching {
-            json.parseToJsonElement(text).jsonObject["id"]?.jsonPrimitive?.longOrNull
-        }.getOrNull()
-    }
-
-    /**
-     * 用积分换一件商品：买家的分当场扣、卖家的分当场到账、库存减一。
-     *
-     * 拒绝（分不够、卖完了、自己挂的、已下架）不是网络失败，后端把理由写在 `error` 里，这里
-     * 原样带回来给页面显示。
-     */
-    suspend fun redeemPointOffer(id: Long, owner: String = ""): PointRedeemResult? {
-        if (id <= 0L) return null
-        val proof = callerToken()
-        val payload = buildJsonObject {
-            put("p_offer_id", id)
-            put("p_owner", owner)
-            if (proof.isNotEmpty()) put("p_token", proof)
-        }.toString()
-        val text = rpc("point_offer_redeem", payload) ?: return null
-        return runCatching {
-            val o = json.parseToJsonElement(text).jsonObject
-            PointRedeemResult(
-                ok = o["ok"]?.jsonPrimitive?.booleanOrNull == true,
-                balance = o["balance"]?.jsonPrimitive?.longOrNull ?: 0L,
-                deliverable = o["deliverable"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                title = o["title"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                price = o["price"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
-                orderId = o["order_id"]?.jsonPrimitive?.longOrNull ?: 0L,
-                error = o["error"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-            )
-        }.getOrNull()
-    }
-
-    /** 我兑换过的东西，交付内容只发给买的人。失败时是空表，不是 null：这一块没有东西也是答案。 */
-    suspend fun myPointOrders(owner: String = ""): List<PointOrder> {
-        val proof = callerToken()
-        val payload = buildJsonObject {
-            put("p_owner", owner)
-            if (proof.isNotEmpty()) put("p_token", proof)
-        }.toString()
-        val text = rpc("point_orders", payload) ?: return emptyList()
-        return runCatching {
-            json.parseToJsonElement(text).jsonArray.map { element ->
-                val o = element.jsonObject
-                PointOrder(
-                    id = o["id"]?.jsonPrimitive?.longOrNull ?: 0L,
-                    offerId = o["offer_id"]?.jsonPrimitive?.longOrNull ?: 0L,
-                    title = o["title"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                    price = o["price"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
-                    sellerId = o["seller_id"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                    seller = o["seller"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                    deliverable = o["deliverable"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                    createdAt = o["created_at"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                )
-            }
-        }.getOrDefault(emptyList())
-    }
-
-    /** 我的积分流水，最近的在前。 */
-    suspend fun pointsLedger(owner: String = ""): List<PointLedgerEntry> {
-        val proof = callerToken()
-        val payload = buildJsonObject {
-            put("p_owner", owner)
-            if (proof.isNotEmpty()) put("p_token", proof)
-        }.toString()
-        val text = rpc("points_ledger", payload) ?: return emptyList()
-        return runCatching {
-            json.parseToJsonElement(text).jsonArray.map { element ->
-                val o = element.jsonObject
-                PointLedgerEntry(
-                    id = o["id"]?.jsonPrimitive?.longOrNull ?: 0L,
-                    delta = o["delta"]?.jsonPrimitive?.longOrNull ?: 0L,
-                    reason = o["reason"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                    ref = o["ref"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                    createdAt = o["created_at"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                )
-            }
-        }.getOrDefault(emptyList())
+        val edgeId = edgeWrite.postJson("/api/v1/airport-comments", edgePayload, proof)
+            ?.let { text -> runCatching { json.parseToJsonElement(text).jsonPrimitive.longOrNull }.getOrNull() }
+            ?.takeIf { it > 0L } ?: return null
+        // 刚发的评论只在 D1 本地行里；不清内存/磁盘缓存，重读还是旧列表，界面上就像没发出去。
+        commentEdgeRead.invalidate(COMMENT_KIND_AIRPORT, airportId.toString())
+        dropSnapshotCaches()
+        return edgeId
     }
 
     /** 一行机场；字段缺了就退回默认值，老回答仍然画得出来。 */

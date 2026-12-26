@@ -330,25 +330,15 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
 
     suspend fun list(viewer: String = ""): List<SharedPlan>? {
         val body = buildJsonObject { put("p_voter", viewer) }.toString()
-        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：原 `shared_plans` 这阵子整体 402，榜读不下来。
+        // 只走边缘（`/api/v1/shared-plans`）：Supabase 的 `shared_plans` 整体 402，不再回落。
         // 凭据只放请求头（[EdgeWrite] 那两个头读）；匿名也读得动，带了 token 才可能把这台手机
         // 投过的标成 `mine=true`，所以这一趟必须带上 [CommunityRpc.token]。
-        if (EDGE_WRITE_ENABLED) {
-            val edgeText = edgeWrite.postJson("/api/v1/shared-plans", body, rpc.token())
-            if (edgeText != null) {
-                val plans = runCatching {
-                    json.decodeFromString(ListSerializer(SharedPlan.serializer()), edgeText)
-                }.getOrNull()
-                if (plans != null) {
-                    lastList = plans
-                    return plans
-                }
-            }
-        }
-        val text = rpc.post("shared_plans", body) ?: return null
-        return runCatching {
-            json.decodeFromString(ListSerializer(SharedPlan.serializer()), text)
-        }.getOrNull()?.also { lastList = it }
+        val edgeText = edgeWrite.postJson("/api/v1/shared-plans", body, rpc.token()) ?: return null
+        val plans = runCatching {
+            json.decodeFromString(ListSerializer(SharedPlan.serializer()), edgeText)
+        }.getOrNull() ?: return null
+        lastList = plans
+        return plans
     }
 
     /**
@@ -409,12 +399,9 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
             put("p_cover_image", coverImage)
             if (token.isNotEmpty()) put("p_token", token)
         }.toString()
-        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：原 `shared_plan_add` 这阵子整体 402，一贴也发不出去。
-        // 正文原样共用（边缘只认请求头里的 token）。**200 + 字面量 `null` 是业务拒绝**（标题空 /
-        // 清单清洗后为空），不是没打通：拿到正文就不再回退，下面那行解析会如实答 null。
-        val text = (if (EDGE_WRITE_ENABLED) edgeWrite.postJson("/api/v1/shared-plans/add", body, token) else null)
-            ?: rpc.post("shared_plan_add", body)
-            ?: return null
+        // 只走边缘（`/api/v1/shared-plans/add`）：正文原样共用（边缘只认请求头里的 token）。
+        // **200 + 字面量 `null` 是业务拒绝**（标题空 / 清单清洗后为空），不是没打通，如实答 null。
+        val text = edgeWrite.postJson("/api/v1/shared-plans/add", body, token) ?: return null
         val id = runCatching {
             json.parseToJsonElement(text).jsonObject["id"]?.jsonPrimitive?.longOrNull
         }.getOrNull()
@@ -483,9 +470,7 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
             put("p_cover_image", coverImage)
             if (token.isNotEmpty()) put("p_token", token)
         }.toString()
-        val text = (if (EDGE_WRITE_ENABLED) edgeWrite.postJson("/api/v1/shared-plans/add", body, token) else null)
-            ?: rpc.post("shared_plan_add", body)
-            ?: return null
+        val text = edgeWrite.postJson("/api/v1/shared-plans/add", body, token) ?: return null
         val id = runCatching { json.parseToJsonElement(text).jsonObject["id"]?.jsonPrimitive?.longOrNull }.getOrNull()
         if (id != null) {
             lastList = lastList.orEmpty() + SharedPlan(
@@ -615,36 +600,19 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
         return ok
     }
 
-    /** 404 not_found 始终终止回退；其它 Edge 失败仅在调用方明确标记公开资源时才回退 RPC。 */
-    private suspend fun postSharedPlanWithFallback(
+    /** 只走边缘：非 2xx / 超时 / 空正文都答 null，不再回落 Supabase。 */
+    private suspend fun postSharedPlan(
         path: String,
-        rpcName: String,
         payload: String,
         token: String,
-        allowRpcFallback: Boolean = false,
     ): String? {
-        val edge = if (EDGE_WRITE_ENABLED) edgeWrite.postJsonResponse(path, payload, token) else null
-        if (edge != null) {
-            if (edge.statusCode in 200..299 && edge.body.isNotBlank()) {
-                rpc.clearFailure()
-                return edge.body
-            }
-            val isPrivateNotFound = edge.statusCode == 404 && runCatching {
-                json.parseToJsonElement(edge.body).jsonObject["error"]?.jsonPrimitive?.contentOrNull == "not_found"
-            }.getOrDefault(false)
-            if (isPrivateNotFound) {
-                rpc.clearFailure()
-                return null
-            }
-        }
-        return if (allowRpcFallback) rpc.post(rpcName, payload) else null
+        val edge = edgeWrite.postJsonResponse(path, payload, token) ?: return null
+        if (edge.statusCode !in 200..299 || edge.body.isBlank()) return null
+        rpc.clearFailure()
+        return edge.body
     }
 
-    suspend fun vote(
-        id: Long,
-        voter: String,
-        allowRpcFallback: Boolean = false,
-    ): Int? {
+    suspend fun vote(id: Long, voter: String): Int? {
         if (id <= 0L) return null
         val token = rpc.token()
         val body = buildJsonObject {
@@ -652,14 +620,11 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
             put("p_voter", voter)
             if (token.isNotEmpty()) put("p_token", token)
         }.toString()
-        // Edge 不可用时仅公开清单允许回退到 RPC；私有计划由调用方保持 fail-closed。
-        // **200 + 字面量 `null` 是「方案不存在」**，拿到正文就不再回退，如实答 null。
-        val text = postSharedPlanWithFallback(
+        // **200 + 字面量 `null` 是「方案不存在」**，如实答 null；不再回落 Supabase。
+        val text = postSharedPlan(
             path = "/api/v1/shared-plans/vote",
-            rpcName = "shared_plan_vote",
             payload = body,
             token = token,
-            allowRpcFallback = allowRpcFallback,
         ) ?: return null
         return runCatching {
             json.parseToJsonElement(text).jsonObject["recommends"]?.jsonPrimitive?.longOrNull?.toInt()
@@ -688,20 +653,14 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
      * 正文里字面量 `null` 表示「这份清单已经不在了」，与「网络没通」都是 null —— 调用方按
      * [lastError] 区分要不要说一句。
      */
-    suspend fun comments(
-        planId: Long,
-        allowRpcFallback: Boolean = false,
-    ): List<SharedPlanComment>? {
+    suspend fun comments(planId: Long): List<SharedPlanComment>? {
         if (planId <= 0L) return null
         val token = rpc.token()
         val body = buildJsonObject { put("p_id", planId) }.toString()
-        // 私有清单始终 fail-closed；公开清单在边缘不可用时按原约定回 Supabase。
-        val text = postSharedPlanWithFallback(
+        val text = postSharedPlan(
             path = "/api/v1/shared-plans/comments",
-            rpcName = "shared_plan_comments",
             payload = body,
             token = token,
-            allowRpcFallback = allowRpcFallback,
         ) ?: return null
         if (text.trim() == "null") return null
         return runCatching {
@@ -719,7 +678,6 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
         planId: Long,
         body: String,
         model: String = "",
-        allowRpcFallback: Boolean = false,
     ): Int? {
         if (planId <= 0L) return null
         val token = rpc.token()
@@ -729,13 +687,10 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
             put("p_body", body)
             put("p_model", model)
         }.toString()
-        // 私有清单始终 fail-closed；仅公开清单的 Edge 失败可按调用方设置回退 RPC。
-        val text = postSharedPlanWithFallback(
+        val text = postSharedPlan(
             path = "/api/v1/shared-plans/comment",
-            rpcName = "shared_plan_comment",
             payload = payload,
             token = token,
-            allowRpcFallback = allowRpcFallback,
         ) ?: return null
         if (text.trim() == "null") return null
         return runCatching {
@@ -750,24 +705,18 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
      * 关注」，界面就会把已经关注过的人重新画成「关注」按钮，人一点就变成了两次写入。
      *
      * 读口是边缘的 `GET /api/v1/following?owner=…`：`EdgeWrite` 只有 `postJson`，所以这一条直接
-     * 用 [CommunityRpc.httpClient] 自己发（**同一个 client**，不新开连接池）。边缘拿不到就退回
-     * Supabase 的 `following_of`（同一份 `p_owner`）；两边回包逐键同形（一个数组，每行
-     * `owner` / `name` / `created_at` / `i_follow` / `follows_me`），所以下面只有一份解析。
+     * 用 [CommunityRpc.httpClient] 自己发（**同一个 client**，不新开连接池）。拿不到就是 null，
+     * 不再回落 Supabase 的 `following_of`。
      */
     suspend fun followingIds(owner: String): Set<String>? {
         val who = owner.trim()
         if (who.isEmpty()) return null
         val proof = rpc.token()
-        val edgeText = followingViaEdge(who, proof)
-        if (edgeText != null) {
-            // 边缘成功要清掉残留的失败痕迹：`lastError` / `functionMissing` 直接转发
-            // `CommunityRpc` 的同名成员，留着旧值会让一个刚拿到手的名单被当成「后端还没这一版」。
-            rpc.clearFailure()
-            return parseFollowingIds(edgeText)
-        }
-        val body = buildJsonObject { put("p_owner", who) }.toString()
-        val text = rpc.post("following_of", body) ?: return null
-        return parseFollowingIds(text)
+        val edgeText = followingViaEdge(who, proof) ?: return null
+        // 边缘成功要清掉残留的失败痕迹：`lastError` / `functionMissing` 直接转发
+        // `CommunityRpc` 的同名成员，留着旧值会让一个刚拿到手的名单被当成「后端还没这一版」。
+        rpc.clearFailure()
+        return parseFollowingIds(edgeText)
     }
 
     /**
@@ -777,8 +726,7 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
      *
      * 写口是边缘的 `POST /api/v1/follow`，正文 `{"p_target": …, "p_follow": …}`，**身份靠请求头**：
      * 边缘那条分支要求认得出 token，认不出时回 200 + `following:false`（与 Supabase 原文同形），
-     * 那是「这次没关注上」，不是通讯失败。边缘没答（4xx / 5xx / 超时 / 连不上）再退回
-     * `follow_set`——它的签名里 `p_actor` 没有默认值，必须显式给，所以传空串把身份交给 token。
+     * 那是「这次没关注上」，不是通讯失败。拿不到正文就是 false，不再回落 `follow_set`。
      */
     suspend fun setFollow(target: String, follow: Boolean): Boolean {
         val who = target.trim()
@@ -788,22 +736,10 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
             put("p_target", who)
             put("p_follow", follow)
         }.toString()
-        val edgeText = if (EDGE_WRITE_ENABLED) edgeWrite.postJson("/api/v1/follow", payload, proof) else null
-        if (edgeText != null) {
-            val following = parseFollowingFlag(edgeText)
-            if (following != null) {
-                rpc.clearFailure()
-                return following
-            }
-        }
-        val body = buildJsonObject {
-            put("p_actor", "")
-            put("p_target", who)
-            put("p_follow", follow)
-            if (proof.isNotEmpty()) put("p_token", proof)
-        }.toString()
-        val text = rpc.post("follow_set", body) ?: return false
-        return parseFollowingFlag(text) == true
+        val edgeText = edgeWrite.postJson("/api/v1/follow", payload, proof) ?: return false
+        val following = parseFollowingFlag(edgeText) ?: return false
+        rpc.clearFailure()
+        return following
     }
 
     /**

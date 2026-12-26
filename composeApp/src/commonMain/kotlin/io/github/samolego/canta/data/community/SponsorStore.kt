@@ -245,19 +245,9 @@ class SponsorStore(private val rpc: CommunityRpc) {
                 return wallFromSnapshot(rows)
             }
         }
-        val text = rpc.post("sponsor_wall", "{}") ?: return null
-        return runCatching {
-            val o = json.parseToJsonElement(text).jsonObject
-            SponsorWall(
-                totalYuan = o["total_yuan"]?.jsonPrimitive?.longOrNull ?: 0L,
-                totalExact = o["total_exact"]?.jsonPrimitive?.doubleOrNull
-                    ?: (o["total_yuan"]?.jsonPrimitive?.longOrNull?.toDouble() ?: 0.0),
-                count = o["count"]?.jsonPrimitive?.intOrNull ?: 0,
-                moneyCount = o["money_count"]?.jsonPrimitive?.intOrNull ?: 0,
-                aiCount = o["ai_count"]?.jsonPrimitive?.intOrNull ?: 0,
-                entries = o["entries"]?.jsonArray?.map(::parseEntry).orEmpty(),
-            )
-        }.getOrNull()
+        // 榜单只读 CF 边缘快照（`sponsor_entries_visible`），不再回落 Supabase 的 `sponsor_wall`。
+        // 快照拿不到就是这一趟没拉到，由页面说「还没拉到」，而不是去问已经 402 的 RPC。
+        return null
     }
 
     /**
@@ -283,44 +273,20 @@ class SponsorStore(private val rpc: CommunityRpc) {
             put("p_owner", "")
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        // **先打边缘**（`POST /api/v1/sponsor-entries` ← `sponsor_add`）。
-        //
-        // 这条以前只有 `rpc.post("sponsor_add")`，而 Supabase 数据面整体 402 —— 也就是「打赏 / 挂名」
-        // 这个动作一直是坏的，页面只会说"检查网络"。边缘侧的落点、限速（6/分）、`anonymous` 与
-        // `p_amount_yuan` 的别名映射都在，只是客户端没接。
-        if (EDGE_WRITE_ENABLED) {
-            val edgeText = edgeWrite.postJson("/api/v1/sponsor-entries", body, proof)
-            if (edgeText != null) {
-                // 与原文同一套回包语义：认不出身份 / 金额记成 0 时正文是 JSON `null`。
-                if (edgeText.trim() == "null") return null
-                // 回包同形：`{"id":…,"duplicate":…}`（线上实测：重复提交回 `duplicate:true` + 同一个 id）。
-                val edgeResult = runCatching {
-                    val o = json.parseToJsonElement(edgeText).jsonObject
-                    SponsorAddResult(
-                        id = o["id"]?.jsonPrimitive?.longOrNull ?: 0L,
-                        duplicate = o["duplicate"]?.jsonPrimitive?.booleanOrNull ?: false,
-                    )
-                }.getOrNull()
-                if (edgeResult != null) {
-                    invalidateSponsorSnapshot()
-                    return edgeResult
-                }
-            }
-            // 边缘没答（网络 / 5xx）才回落老路；业务拒绝上面已经 return 了。
-        }
-        val text = rpc.post("sponsor_add", body) ?: return null
-        // 后端认不出身份 / 打赏金额记成 0 时回的是 JSON `null`：那不是"网络没通"，
-        // 让它落到 null 之后上层会拿 lastError（此时为空）说"检查网络"，把人指错方向。
-        if (text.trim() == "null") return null
+        // **只走边缘**（`POST /api/v1/sponsor-entries` ← `sponsor_add`）。Supabase 数据面整体 402，
+        // 不再回落 `sponsor_add`；边缘没答（网络 / 5xx）就是这一趟没写成。
+        val edgeText = edgeWrite.postJson("/api/v1/sponsor-entries", body, proof) ?: return null
+        // 与原文同一套回包语义：认不出身份 / 金额记成 0 时正文是 JSON `null`。
+        if (edgeText.trim() == "null") return null
+        // 回包同形：`{"id":…,"duplicate":…}`（线上实测：重复提交回 `duplicate:true` + 同一个 id）。
         val result = runCatching {
-            val o = json.parseToJsonElement(text).jsonObject
+            val o = json.parseToJsonElement(edgeText).jsonObject
             SponsorAddResult(
                 id = o["id"]?.jsonPrimitive?.longOrNull ?: 0L,
-                duplicate = o["duplicate"]?.jsonPrimitive?.booleanOrNull == true,
+                duplicate = o["duplicate"]?.jsonPrimitive?.booleanOrNull ?: false,
             )
-        }.getOrNull()
-        // 写成功后读路径仍优先走边缘投影（立即包含这一笔）；作废旧缓存让下一次读真正去 D1。
-        if (result != null) invalidateSponsorSnapshot()
+        }.getOrNull() ?: return null
+        invalidateSponsorSnapshot()
         return result
     }
 
@@ -350,25 +316,14 @@ class SponsorStore(private val rpc: CommunityRpc) {
             put("p_owner", "")
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        // 先打边缘（`POST /api/v1/sponsor-entries/hide`）：本机那笔改 `hidden`，投影旧账写覆盖表。
-        // 别人的 / 不存在的回 `false` —— 与原文的 `found` 语义一致，不是 403。
-        if (EDGE_WRITE_ENABLED) {
-            val edgeText = edgeWrite.postJson("/api/v1/sponsor-entries/hide", body, proof)
-            if (edgeText != null) {
-                val edgeOk = runCatching {
-                    json.parseToJsonElement(edgeText).jsonPrimitive.booleanOrNull == true
-                }.getOrDefault(false)
-                if (edgeOk) invalidateSponsorSnapshot()
-                return edgeOk
-            }
-        }
-        val text = rpc.post("sponsor_hide", body) ?: return false
-        val ok = runCatching {
-            json.parseToJsonElement(text).jsonPrimitive.booleanOrNull == true
+        // 只打边缘（`POST /api/v1/sponsor-entries/hide`）：本机那笔改 `hidden`，投影旧账写覆盖表。
+        // 别人的 / 不存在的回 `false` —— 与原文的 `found` 语义一致，不是 403。不再回落 Supabase。
+        val edgeText = edgeWrite.postJson("/api/v1/sponsor-entries/hide", body, proof) ?: return false
+        val edgeOk = runCatching {
+            json.parseToJsonElement(edgeText).jsonPrimitive.booleanOrNull == true
         }.getOrDefault(false)
-        // 摘掉的那一笔在投影视图里立刻消失；作废旧缓存让下一次读真正去 D1。
-        if (ok) invalidateSponsorSnapshot()
-        return ok
+        if (edgeOk) invalidateSponsorSnapshot()
+        return edgeOk
     }
 
     /** 我提交过的（含撤掉的），最近的在前。 */
@@ -377,16 +332,10 @@ class SponsorStore(private val rpc: CommunityRpc) {
         val body = buildJsonObject {
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        // 先打边缘（`POST /api/v1/sponsor-entries/mine`）：本机 + 投影里属于我的那些，同 id 只留本机那条。
-        if (EDGE_WRITE_ENABLED) {
-            val edgeText = edgeWrite.postJson("/api/v1/sponsor-entries/mine", body, proof)
-            if (edgeText != null) {
-                val rows = runCatching { parseSponsorMine(edgeText) }.getOrNull()
-                if (rows != null) return rows
-            }
-        }
-        val text = rpc.post("sponsor_mine", body) ?: return emptyList()
-        return runCatching { parseSponsorMine(text) }.getOrDefault(emptyList())
+        // 只打边缘（`POST /api/v1/sponsor-entries/mine`）：本机 + 投影里属于我的那些，同 id 只留本机那条。
+        // 不再回落 Supabase 的 `sponsor_mine`。
+        val edgeText = edgeWrite.postJson("/api/v1/sponsor-entries/mine", body, proof) ?: return emptyList()
+        return runCatching { parseSponsorMine(edgeText) }.getOrDefault(emptyList())
     }
 
     /**

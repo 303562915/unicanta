@@ -224,7 +224,7 @@ fun SharedPlanDetailScreen(
 
     LaunchedEffect(planId, tab, reloads) {
         if (tab != TAB_COMMENTS) return@LaunchedEffect
-        val loaded = store.comments(planId, allowRpcFallback = plan?.visibility == "public")
+        val loaded = store.comments(planId)
         if (loaded != null) {
             comments = loaded
             commentsLoaded = true
@@ -337,7 +337,7 @@ fun SharedPlanDetailScreen(
                             if (!voting) {
                                 voting = true
                                 scope.launch {
-                                    val fresh = store.vote(current.id, voter, allowRpcFallback = current.visibility == "public")
+                                    val fresh = store.vote(current.id, voter)
                                     voting = false
                                     if (fresh == null) {
                                         platform.showMessage(txtFailed.replace("%1\$s", store.lastError ?: ""))
@@ -422,7 +422,6 @@ fun SharedPlanDetailScreen(
                                                 planId,
                                                 body,
                                                 current.model,
-                                                allowRpcFallback = current.visibility == "public",
                                             )
                                             sending = false
                                             if (count == null) {
@@ -452,7 +451,7 @@ fun SharedPlanDetailScreen(
                                 if (!voting) {
                                     voting = true
                                     scope.launch {
-                                        val fresh = store.vote(current.id, voter, allowRpcFallback = current.visibility == "public")
+                                        val fresh = store.vote(current.id, voter)
                                         voting = false
                                         if (fresh == null) {
                                             platform.showMessage(txtFailed.replace("%1\$s", store.lastError ?: ""))

@@ -130,7 +130,9 @@ class TelemetryTest {
         val t = Telemetry(client(records, bodies), "desktop", CoroutineScope(Job()), { true })
         t.queue(events(251))
         t.flush()
-        val recordBodies = records.zip(bodies).filter { it.first.url.encodedPath.endsWith("record") }.map { it.second }
+        val recordBodies = records.zip(bodies)
+            .filter { it.first.url.encodedPath.endsWith("/telemetry-events") }
+            .map { it.second }
         assertEquals(2, recordBodies.size)
         val sizes = recordBodies.map {
             val inner = Json.parseToJsonElement(it).jsonObject["payload"]!!.jsonPrimitive.content
@@ -141,9 +143,8 @@ class TelemetryTest {
         assertEquals(challenge, first["challenge"]!!.jsonPrimitive.content)
         assertEquals("abcd", first["sig"]!!.jsonPrimitive.content)
         assertTrue(first["x"]!!.jsonPrimitive.int >= 0)
-        // The key is build-generated (see TelemetryEndpoints), so assert against it, not a literal.
-        // 边缘那一趟（`/api/v1/telemetry-challenges`）也会进 records，但它不带 apikey —— 这里只验 Supabase 那一趟。
-        assertEquals(TelemetryConfig.PUBLISHABLE_KEY, records.first { !it.url.encodedPath.contains("/api/v1/") }.headers["apikey"])
+        // 遥测只走边缘，不再向 Supabase 发 challenge / record。
+        assertTrue(records.all { it.url.encodedPath.startsWith("/api/v1/") })
     }
 
     @Test
@@ -229,12 +230,12 @@ class TelemetryTest {
         val t = Telemetry(HttpClient(engine), "web", CoroutineScope(Job()), { true })
         t.queue(events(2))
         t.flush()
-        // 边缘探测（`/api/v1/telemetry-challenges`）也会发一次请求，所以只数打 Supabase 的那些 ——
-        // 这条用例要证明的是「500 就丢掉、不重试」，不是「总共只发一个请求」。
-        fun supabaseCalls() = engine.requestHistory.count { !it.url.encodedPath.contains("/api/v1/") }
-        assertEquals(1, supabaseCalls())
+        // 只打边缘的 challenge 端点；失败就丢掉，不回落 Supabase、不重试。
+        fun challengeCalls() = engine.requestHistory.count { it.url.encodedPath.endsWith("/telemetry-challenges") }
+        assertEquals(1, challengeCalls())
         t.flush() // nothing left to retry
-        assertEquals(1, supabaseCalls())
+        assertEquals(1, challengeCalls())
+        assertTrue(engine.requestHistory.all { it.url.encodedPath.startsWith("/api/v1/") })
     }
 
     @Test

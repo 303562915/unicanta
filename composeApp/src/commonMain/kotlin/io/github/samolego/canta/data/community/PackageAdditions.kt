@@ -123,15 +123,9 @@ class PackageAdditionsRepository(private val repository: PlanRepository) {
             val mine = MyPostVotes.packageAdditionMine(row.id, viewer)
             return if (mine == null) row else row.copy(mine = mine)
         }
-        val body = buildJsonObject {
-            put("p_pkg", pkg)
-            put("p_voter", viewer)
-        }.toString()
-        val text = repository.packageAddition(body) ?: return null
-        return runCatching {
-            val element = JSON.parseToJsonElement(text)
-            if (element is JsonNull) null else parse(element)
-        }.getOrNull()
+        // 只读边缘快照（`package_additions_visible`）：快照拿不到就是这一趟没拿到，
+        // Supabase 的 `package_addition_get` 整体 402，不再回落。
+        return null
     }
 
     /**
@@ -168,34 +162,20 @@ class PackageAdditionsRepository(private val repository: PlanRepository) {
             put("p_author_id", authorId)
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `package_addition_add` 整体 402。
-        // 与下面那条 RPC **同一份 body**——边缘只认请求头里的 token，`p_token` 它不读，所以
-        // 一份串两处共用；回包与 `package_addition_get` 同形（14 键），直接复用 [parseReply]。
-        // 拿不到 / 非 2xx / 解析不动（含边缘答字面量 `null`）都往下走原来那条。
-        if (EDGE_WRITE_ENABLED) {
-            val edgeAddition = edgeWrite.postJson("/api/v1/package-additions", payload, proof)
-                ?.let(::parseReply)
-            if (edgeAddition != null) {
-                // 与下面成功分支同一笔记忆：投影里没有 `mine`，不记的话提交完再看这一屏会是「还没投」。
-                // 读路径同样优先走边缘投影：`package_additions_visible` 已即时并集本机写入。
-                MyPostVotes.markPackageAdditionVote(edgeAddition.id, true)
-                repository.invalidatePackageAdditionSnapshot()
-                return LevelFixResult.Ok(edgeAddition)
-            }
-        }
-        val text = repository.addPackageAddition(payload) ?: return repository.failureReason()
-        val parsed = runCatching {
-            val element = JSON.parseToJsonElement(text)
-            if (element is JsonNull) null else parse(element)
-        }.getOrNull()
-        return if (parsed == null) {
-            LevelFixResult.Failed("后端没接受这条（包名、档位或说明不合格，或被限速）", network = false)
-        } else {
-            // 后端把提交人顺手算成一票认同，所以这一笔也记进本机记忆：投影里没有 `mine` 那一格，
-            // 不记的话提交完再看这一屏，按钮会显示成「还没投」。
-            MyPostVotes.markPackageAdditionVote(parsed.id, true)
-            LevelFixResult.Ok(parsed)
-        }
+        // 只走边缘（`POST /api/v1/package-additions`）：回包与旧 `package_addition_get` 同形（14 键），
+        // 直接复用 [parseReply]。拿不到 / 非 2xx / 解析不动（含字面量 `null`）就是这一趟没写成，
+        // 不再回落 Supabase。
+        val edgeAddition = edgeWrite.postJson("/api/v1/package-additions", payload, proof)
+            ?.let(::parseReply)
+            ?: return LevelFixResult.Failed(
+                "后端没接受这条（包名、档位或说明不合格，或被限速）",
+                network = false,
+            )
+        // 与下面成功分支同一笔记忆：投影里没有 `mine`，不记的话提交完再看这一屏会是「还没投」。
+        // 读路径同样优先走边缘投影：`package_additions_visible` 已即时并集本机写入。
+        MyPostVotes.markPackageAdditionVote(edgeAddition.id, true)
+        repository.invalidatePackageAdditionSnapshot()
+        return LevelFixResult.Ok(edgeAddition)
     }
 
     /** 给上报 [id] 投 [agree]（true = 该收进库里），返回投完之后的整份状态。 */
@@ -203,38 +183,20 @@ class PackageAdditionsRepository(private val repository: PlanRepository) {
         if (id <= 0L) return LevelFixResult.Failed("这条上报没有 id", network = false)
         if (voter.isEmpty()) return LevelFixResult.Failed("本机还没有身份", network = false)
         val proof = repository.callerTokenForLevelFix()
-        // 先试边缘（见 [EDGE_WRITE_ENABLED]）：Supabase 的 `package_addition_vote` 整体 402。
-        // 回包形状同 `package_addition_get`（多一个 `share`，模型里没有，[parse] 不读它），
-        // 所以**复用** [parse]；上报不存在时边缘回字面量 `null`，读不动就落回下面那条 RPC。
-        if (EDGE_WRITE_ENABLED) {
-            val edgePayload = buildJsonObject {
-                put("p_id", id)
-                put("p_agree", agree)
-            }.toString()
-            val edgeAddition = edgeWrite.postJson("/api/v1/package-addition-votes", edgePayload, proof)
-                ?.let(::parseReply)
-            if (edgeAddition != null) {
-                // 与下面成功分支同一笔记忆：投影里没有 `mine`，不记的话投完再看这一屏又变「还没投」。
-                MyPostVotes.markPackageAdditionVote(edgeAddition.id, agree)
-                repository.invalidatePackageAdditionSnapshot()
-                return LevelFixResult.Ok(edgeAddition)
-            }
-        }
-        val payload = buildJsonObject {
+        // 只走边缘（`POST /api/v1/package-addition-votes`）：回包形状同 `package_addition_get`
+        // （多一个 `share`，模型里没有，[parse] 不读它），所以**复用** [parseReply]；
+        // 上报不存在时边缘回字面量 `null`，就是这一趟没写成，不再回落 Supabase。
+        val edgePayload = buildJsonObject {
             put("p_id", id)
-            put("p_voter", voter)
             put("p_agree", agree)
-            if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        val text = repository.votePackageAddition(payload) ?: return repository.failureReason()
-        val parsed = parseReply(text)
-        return if (parsed == null) {
-            LevelFixResult.Failed("后端没接受这一票", network = false)
-        } else {
-            // 这一票真写进去了才记：投影里没有 `mine`，快照读回来时靠本机记忆补（见 [MyPostVotes]）。
-            MyPostVotes.markPackageAdditionVote(parsed.id, agree)
-            LevelFixResult.Ok(parsed)
-        }
+        val edgeAddition = edgeWrite.postJson("/api/v1/package-addition-votes", edgePayload, proof)
+            ?.let(::parseReply)
+            ?: return LevelFixResult.Failed("后端没接受这一票", network = false)
+        // 与下面成功分支同一笔记忆：投影里没有 `mine`，不记的话投完再看这一屏又变「还没投」。
+        MyPostVotes.markPackageAdditionVote(edgeAddition.id, agree)
+        repository.invalidatePackageAdditionSnapshot()
+        return LevelFixResult.Ok(edgeAddition)
     }
 
     /** 一段正文 → [PackageAddition]；`package_addition_vote` 与边缘那条共用（`null` 正文答 null）。 */
