@@ -85,7 +85,6 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.colorControls
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.highlight.Highlight
@@ -140,7 +139,7 @@ private val DockLabelSize = 10.sp
 private val DockLabelLeading = 12.sp
 private val DockContentLift = 1.dp
 private val DockMinLabelScale = 0.9f
-private const val DockLensGrowth = 8f
+private const val DockLensGrowth = 12f
 private const val DockJellyAspect = 1.4f
 private const val DockOverdrag = 0.35f
 private const val DockPullLimit = 7f / 32f
@@ -757,7 +756,6 @@ private fun DockBarContent(
                                 shape = { barShape },
                                 effects = {
                                     colorControls(saturation = if (isDark) 1.925f else 2.1f)
-                                    blur(8.dp.toPx())
                                 },
                                 onDrawSurface = { drawRect(containerColor) },
                             )
@@ -765,8 +763,7 @@ private fun DockBarContent(
                     } else {
                         Modifier.background(containerColor, barShape)
                     },
-                )
-                .clip(barShape),
+                ),
         ) {
             // 触摸光（v3ray glow）：裁在胶囊内，压在玻璃上、图标下。
             if (glassOn) {
@@ -795,8 +792,8 @@ private fun DockBarContent(
                 )
             }
 
-            // 胶囊内一切内容都裁到胶囊里（镜片抬高时超出内边距的部分裁掉）。
-            Box(modifier = Modifier.fillMaxSize().clip(barShape)) {
+            // 内容不裁到胶囊：长按镜片抬高时要能超出底栏上下（FlClash 的 lift）。
+            Box(modifier = Modifier.fillMaxSize()) {
                 Box(modifier = Modifier.fillMaxSize().padding(DockBarPadding)) {
                     // 1) 选中底板：secondary 色调 90/4 档，85% 不透明；抬升时淡出。
                     Box(
@@ -859,7 +856,6 @@ private fun DockBarContent(
                                     effects = {
                                         val progress = motion.lift.value
                                         colorControls(saturation = if (isDark) 1.925f else 2.1f)
-                                        blur(8.dp.toPx())
                                         lens(
                                             5.5.dp.toPx() * progress,
                                             4.3.dp.toPx() * progress,
