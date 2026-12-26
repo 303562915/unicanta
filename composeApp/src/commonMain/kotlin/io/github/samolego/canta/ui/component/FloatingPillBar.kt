@@ -41,7 +41,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
@@ -274,7 +273,16 @@ fun FloatingPillBar(
                 )
                 .graphicsLayer(barLayerBlock)
                 .background(barColor, shape)
-                .border(1.dp, colors.outlineVariant.copy(alpha = 0.45f), shape)
+                .border(
+                    width = if (glassEnabled && backdrop != null) 0.67.dp else 1.dp,
+                    color = if (glassEnabled && backdrop != null && !dark) {
+                        // FlClash pill 玻璃的 hairline：亮色 0.35 × 0.3 ≈ 10.5% 黑。
+                        Color.Black.copy(alpha = 0.105f)
+                    } else {
+                        colors.outlineVariant.copy(alpha = 0.45f)
+                    },
+                    shape = shape,
+                )
                 .clip(shape)
 
             Box(modifier = barModifier) {
@@ -504,8 +512,19 @@ fun FloatingPillBar(
                                         scaleY = if (glassEnabled) lensScaleY.value else 1f
                                     },
                                 )
-                                .drawWithContent {
-                                    drawContent()
+                        )
+                        // FlClash 的 hairline 压在白色高光之上：之前画在 drawBackdrop 里面，
+                        // 被 Highlight 的白边盖住，所以镜片边缘几乎看不到暗线。
+                        Box(
+                            modifier = Modifier
+                                .padding(horizontal = BarPadding)
+                                .offset { IntOffset((lensIndex.value * tabWidthPx).roundToInt(), 0) }
+                                .size(tabWidth, SelectedHeight)
+                                .graphicsLayer {
+                                    scaleX = if (glassEnabled) lensScaleX.value else 1f
+                                    scaleY = if (glassEnabled) lensScaleY.value else 1f
+                                }
+                                .drawBehind {
                                     val p = press.value.coerceIn(0f, 1f)
                                     drawRoundRect(
                                         color = Color.Black.copy(alpha = 0.126f * p),
