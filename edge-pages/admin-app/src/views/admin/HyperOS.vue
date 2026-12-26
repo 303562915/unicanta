@@ -21,6 +21,6 @@ const views: AdminViewSpec[] = [
 const actions: AdminActionSpec[] = [
   { label: '隐藏评价', action: 'hyperos-review-moderate', defaults: { id: '', hidden: true, reason: '' }, dangerous: true },
   { label: '恢复评价', action: 'hyperos-review-moderate', defaults: { id: '', hidden: false, reason: '' }, dangerous: true },
-  { label: '读取目录元数据', action: 'hyperos-metadata' },
+  { label: '读取目录元数据', action: 'hyperos-metadata', readOnly: true },
 ];
 </script>

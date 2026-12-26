@@ -78,7 +78,7 @@ const suggestionViews: AdminViewSpec[] = [
   { label: '推荐申请', action: 'recommend-suggestions', detailAction: 'recommend-suggestion-detail', statusOptions: suggestionStatus },
 ];
 const suggestionActions: AdminActionSpec[] = [
-  { label: '申请通过', action: 'recommend-suggestion-review', defaults: { id: '', action: 'approve' } },
+  { label: '申请通过', action: 'recommend-suggestion-review', defaults: { id: '', action: 'approve', merged_into: '', reason: '' } },
   { label: '申请驳回', action: 'recommend-suggestion-review', defaults: { id: '', action: 'reject', reason: '' }, dangerous: true },
   { label: '合并到条目', action: 'recommend-suggestion-review', defaults: { id: '', action: 'merge', merged_into: '', reason: '' }, dangerous: true },
   { label: '重新打开', action: 'recommend-suggestion-review', defaults: { id: '', action: 'reopen', reason: '' }, dangerous: true },
