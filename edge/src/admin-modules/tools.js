@@ -287,6 +287,135 @@ function attachmentResponse(domain, format, rows) {
   return new Response(JSON.stringify({ domain, count: rows.length, items: rows }), { status: 200, headers });
 }
 
+// D1 的 SQLite 对复合 SELECT（UNION ALL）有项数上限，导出的跨表合并改为分域查询后在 JS 中汇总。
+const CONTENT_EXPORT_SQL = {
+  comments: `SELECT id, 'comments' AS domain, '' AS title, body, author, author_id, hidden, created_at, search_text FROM (
+      SELECT c.id, c.body, c.author, c.author_id,
+             CASE WHEN c.deleted_at IS NULL THEN 0 ELSE 1 END AS hidden,
+             c.created_at,
+             coalesce(c.body, '') || ' ' || coalesce(c.author, '') || ' ' || coalesce(c.target, '') AS search_text
+        FROM comments c WHERE c.kind <> 'airport'
+      UNION ALL
+      SELECT s.source_id AS id, s.body, s.author, s.author_id,
+             CASE WHEN s.deleted_at IS NOT NULL OR EXISTS (
+               SELECT 1 FROM comment_hidden_overlay o
+                WHERE o.source_system = 'supabase' AND o.source_id = s.source_id
+             ) THEN 1 ELSE 0 END AS hidden,
+             s.created_at,
+             coalesce(s.body, '') || ' ' || coalesce(s.author, '') || ' ' || coalesce(s.target, '') AS search_text
+        FROM community_comments_shadow s
+       WHERE s.source_system = 'supabase' AND coalesce(s.kind, '') <> 'airport'
+    ) all_content`,
+  posts: `SELECT id, 'posts' AS domain, title, body, author, author_id, hidden, created_at, search_text FROM (
+      SELECT p.id, p.title, p.body, p.author, p.author_id,
+             CASE WHEN EXISTS (SELECT 1 FROM content_deletions d WHERE d.kind = 'post' AND d.id = p.id) THEN 1 ELSE 0 END AS hidden,
+             p.created_at, p.title || ' ' || p.body || ' ' || p.author AS search_text
+        FROM community_posts p
+      UNION ALL
+      SELECT p.id, p.title, p.body, p.author, p.author_id,
+             CASE WHEN EXISTS (SELECT 1 FROM content_deletions d WHERE d.kind = 'post' AND d.id = p.id) THEN 1 ELSE 0 END AS hidden,
+             p.created_at, p.title || ' ' || p.body || ' ' || p.author AS search_text
+        FROM posts_snapshot p
+    ) all_content`,
+  post_comments: `SELECT id, 'post_comments' AS domain, '' AS title, body, author, author_id, hidden, created_at, search_text FROM (
+      SELECT p.id, p.body, p.author, p.author_id,
+             CASE WHEN EXISTS (SELECT 1 FROM content_deletions d WHERE d.kind = 'post_comment' AND d.id = p.id) THEN 1 ELSE 0 END AS hidden,
+             p.created_at, p.body || ' ' || p.author AS search_text
+        FROM post_comments p
+      UNION ALL
+      SELECT p.id, p.body, p.author, p.author_id,
+             CASE WHEN EXISTS (SELECT 1 FROM content_deletions d WHERE d.kind = 'post_comment' AND d.id = p.id) THEN 1 ELSE 0 END AS hidden,
+             p.created_at, p.body || ' ' || p.author AS search_text
+        FROM post_comments_snapshot p
+    ) all_content`,
+  plans: `SELECT id, 'plans' AS domain, title, note AS body, author, author_id, hidden, created_at, search_text FROM (
+      SELECT p.id, p.title, p.note, p.owner AS author, p.owner AS author_id,
+             CASE WHEN EXISTS (SELECT 1 FROM content_deletions d WHERE d.kind = 'plan' AND d.id = p.id) THEN 1 ELSE 0 END AS hidden,
+             p.created_at, p.title || ' ' || p.note || ' ' || p.owner AS search_text
+        FROM plans p
+      UNION ALL
+      SELECT p.id, p.title, p.note, p.owner_name AS author, p.owner AS author_id,
+             CASE WHEN EXISTS (SELECT 1 FROM content_deletions d WHERE d.kind = 'plan' AND d.id = p.id) THEN 1 ELSE 0 END AS hidden,
+             p.created_at, p.title || ' ' || p.note || ' ' || p.owner_name AS search_text
+        FROM plans_snapshot p
+    ) all_content`,
+  shared_plan_comments: `SELECT id, 'shared_plan_comments' AS domain, '' AS title, body, author, author_id, hidden, created_at, search_text FROM (
+      SELECT c.id, c.body, c.author, c.author_id, c.hidden, c.created_at, c.body || ' ' || c.author AS search_text
+        FROM shared_plan_comments c
+    ) all_content`,
+};
+const CONTENT_EXPORT_DOMAINS = Object.keys(CONTENT_EXPORT_SQL);
+function contentExportBinds(filters) {
+  return [filters.q, filters.q, filters.like, filters.from, filters.from, filters.to, filters.to, filters.status, filters.status, filters.status];
+}
+async function contentExportRows(env, filters, contentDomain) {
+  const normalized = { ...filters, status: filters.status === "all" ? "" : filters.status };
+  const domains = contentDomain === "all" ? CONTENT_EXPORT_DOMAINS : [contentDomain];
+  const where = ` WHERE (? = '' OR id = ? OR search_text LIKE ? ESCAPE '\\')
+      AND (? = '' OR created_at >= ?) AND (? = '' OR created_at <= ?)
+      AND (? = '' OR (? = 'hidden' AND hidden = 1) OR (? = 'visible' AND hidden = 0))`;
+  const binds = contentExportBinds(normalized);
+  const queries = domains.map((domain) => `${CONTENT_EXPORT_SQL[domain]}${where}`);
+  let total = 0;
+  for (const sql of queries) {
+    const row = await env.DB.prepare(`SELECT count(*) AS total FROM (${sql}) count_rows`).bind(...binds).first();
+    total += Number(row?.total ?? 0);
+    if (total > EXPORT_MAX_ROWS) return { tooLarge: true, rowCount: total };
+  }
+  const rows = [];
+  for (const sql of queries) {
+    const result = await env.DB.prepare(`${sql} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`).bind(...binds, EXPORT_MAX_ROWS + 1, 0).all();
+    rows.push(...(result.results ?? []));
+  }
+  rows.sort((a, b) => {
+    const left = String(a.created_at ?? ""), right = String(b.created_at ?? "");
+    if (left !== right) return left < right ? 1 : -1;
+    const aId = String(a.id ?? ""), bId = String(b.id ?? "");
+    return aId === bId ? 0 : aId < bId ? 1 : -1;
+  });
+  if (rows.length > EXPORT_MAX_ROWS) return { tooLarge: true, rowCount: rows.length };
+  return { rows };
+}
+
+const DIAGNOSTIC_EXPORT_SOURCES = [
+  "SELECT 'update' AS domain, stage, outcome, code, model, rom, canta_version, received_at FROM update_reports",
+  "SELECT 'crash' AS domain, 'crash' AS stage, 'reported' AS outcome, signature AS code, model, rom, canta_version, received_at FROM crash_reports",
+  "SELECT 'tweak' AS domain, stage, outcome, tweak || CASE WHEN code = '' THEN '' ELSE ':' || code END AS code, model, rom, canta_version, received_at FROM tweak_reports",
+  "SELECT 'operation' AS domain, kind AS stage, 'failed' AS outcome, kind || ':' || CAST(status AS TEXT) AS code, model, rom, canta_version, received_at FROM operation_failures",
+  "SELECT 'telemetry' AS domain, 'event' AS stage, kind AS outcome, pkg AS code, '' AS model, rom, '' AS canta_version, received_at FROM telemetry_events",
+  "SELECT 'battery' AS domain, 'battery' AS stage, 'reported' AS outcome, system_version AS code, phone_brand AS model, '' AS rom, '' AS canta_version, created_at AS received_at FROM battery_reports",
+  "SELECT 'challenge' AS domain, 'challenge' AS stage, CASE WHEN used_at IS NULL THEN 'open' ELSE 'used' END AS outcome, '' AS code, '' AS model, '' AS rom, '' AS canta_version, created_at AS received_at FROM telemetry_challenges",
+];
+async function diagnosticsSummaryRows(env, filters) {
+  const normalized = { ...filters, status: filters.status === "all" ? "" : filters.status };
+  const where = ` WHERE (? = '' OR domain = ? OR stage = ? OR outcome = ? OR code = ?
+      OR model LIKE ? ESCAPE '\\' OR rom LIKE ? ESCAPE '\\' OR canta_version LIKE ? ESCAPE '\\')
+    AND (? = '' OR received_at >= ?) AND (? = '' OR received_at <= ?)
+    AND (? = '' OR domain = ? OR outcome = ? OR stage = ? OR code = ?)
+    GROUP BY domain, stage, outcome, code, model, rom, canta_version`;
+  const binds = [normalized.q, normalized.q, normalized.q, normalized.q, normalized.q,
+    normalized.like, normalized.like, normalized.like,
+    normalized.from, normalized.from, normalized.to, normalized.to,
+    normalized.status, normalized.status, normalized.status, normalized.status, normalized.status];
+  const rows = [];
+  for (const source of DIAGNOSTIC_EXPORT_SOURCES) {
+    const sql = `SELECT domain, stage, outcome, code, model, rom, canta_version,
+        count(*) AS count, min(received_at) AS first_seen, max(received_at) AS last_seen
+      FROM (${source}) r${where} LIMIT ?`;
+    const result = await env.DB.prepare(sql).bind(...binds, EXPORT_MAX_ROWS + 1).all();
+    rows.push(...(result.results ?? []));
+    if (rows.length > EXPORT_MAX_ROWS) return { tooLarge: true, rowCount: rows.length };
+  }
+  rows.sort((a, b) => {
+    const countDiff = Number(b.count ?? 0) - Number(a.count ?? 0);
+    if (countDiff !== 0) return countDiff;
+    const domainDiff = String(a.domain ?? "").localeCompare(String(b.domain ?? ""));
+    if (domainDiff !== 0) return domainDiff;
+    return String(a.code ?? "").localeCompare(String(b.code ?? ""));
+  });
+  return { rows };
+}
+
 async function exportRows(env, payload, ctx) {
   const domain = String(payload.domain ?? "").trim().toLowerCase();
   const format = String(payload.format ?? "").trim().toLowerCase();
@@ -298,33 +427,41 @@ async function exportRows(env, payload, ctx) {
   if (denied) return denied;
   const filters = baseFilters(payload);
   if (filters.error) return json({ error: filters.error }, 400);
-  let query;
-  if (domain === "content") {
-    query = contentQuery(filters, true, contentDomain);
+  let rows;
+  if (domain === "content" || domain === "diagnostics-summary") {
+    const result = domain === "content"
+      ? await contentExportRows(env, filters, contentDomain)
+      : await diagnosticsSummaryRows(env, filters);
+    if (result.tooLarge) {
+      await auditEvent(env, ctx, {
+        action: "tools-export", domain, targetId: "", result: "failed",
+        detail: `format=${format}; row_count=${result.rowCount}; too_many_rows=true; filter_q=${filters.q.slice(0, 40)}; status=${filters.status}`,
+      });
+      return json({ error: "export_too_large", row_count: result.rowCount, max_rows: EXPORT_MAX_ROWS, message: "请缩小筛选条件后重试" }, 413);
+    }
+    rows = result.rows;
   } else {
-    query = filteredQuery(domain, filters, { count: true });
-  }
-  if (!query) return json({ error: "unsupported_domain" }, 400);
-  const countRow = await env.DB.prepare(query.sql).bind(...query.binds).first();
-  const rowCount = Number(countRow?.total ?? 0);
-  if (rowCount > EXPORT_MAX_ROWS) {
-    await auditEvent(env, ctx, {
-      action: "tools-export", domain, targetId: "", result: "failed",
-      detail: `format=${format}; row_count=${rowCount}; too_many_rows=true; filter_q=${filters.q.slice(0, 40)}; status=${filters.status}`,
-    });
-    return json({ error: "export_too_large", row_count: rowCount, max_rows: EXPORT_MAX_ROWS, message: "请缩小筛选条件后重试" }, 413);
-  }
-  const dataQuery = domain === "content"
-    ? contentQuery(filters, false, contentDomain)
-    : filteredQuery(domain, filters, { count: false });
-  const dataResult = await env.DB.prepare(dataQuery.sql).bind(...dataQuery.binds, 5001, 0).all();
-  const rows = dataResult.results ?? [];
-  if (rows.length > EXPORT_MAX_ROWS) {
-    await auditEvent(env, ctx, {
-      action: "tools-export", domain, targetId: "", result: "failed",
-      detail: `format=${format}; row_count=over_limit; filter_q=${filters.q.slice(0, 40)}; status=${filters.status}`,
-    });
-    return json({ error: "export_too_large", max_rows: EXPORT_MAX_ROWS, message: "请缩小筛选条件后重试" }, 413);
+    const query = filteredQuery(domain, filters, { count: true });
+    if (!query) return json({ error: "unsupported_domain" }, 400);
+    const countRow = await env.DB.prepare(query.sql).bind(...query.binds).first();
+    const rowCount = Number(countRow?.total ?? 0);
+    if (rowCount > EXPORT_MAX_ROWS) {
+      await auditEvent(env, ctx, {
+        action: "tools-export", domain, targetId: "", result: "failed",
+        detail: `format=${format}; row_count=${rowCount}; too_many_rows=true; filter_q=${filters.q.slice(0, 40)}; status=${filters.status}`,
+      });
+      return json({ error: "export_too_large", row_count: rowCount, max_rows: EXPORT_MAX_ROWS, message: "请缩小筛选条件后重试" }, 413);
+    }
+    const dataQuery = filteredQuery(domain, filters, { count: false });
+    const dataResult = await env.DB.prepare(dataQuery.sql).bind(...dataQuery.binds, EXPORT_MAX_ROWS + 1, 0).all();
+    rows = dataResult.results ?? [];
+    if (rows.length > EXPORT_MAX_ROWS) {
+      await auditEvent(env, ctx, {
+        action: "tools-export", domain, targetId: "", result: "failed",
+        detail: `format=${format}; row_count=over_limit; filter_q=${filters.q.slice(0, 40)}; status=${filters.status}`,
+      });
+      return json({ error: "export_too_large", max_rows: EXPORT_MAX_ROWS, message: "请缩小筛选条件后重试" }, 413);
+    }
   }
   const safeRows = domain === "content"
     ? rows.map((row) => ({ ...row, body: String(row.body ?? "").slice(0, 200) }))

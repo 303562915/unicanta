@@ -19,6 +19,18 @@
           @clear="load"
         />
         <el-button type="primary" :icon="Search" @click="load">搜索机场</el-button>
+        <el-select v-model="filters.kind" clearable placeholder="类型" style="width: 110px" @change="load">
+          <el-option label="机场" value="airport" /><el-option label="自建" value="self" /><el-option label="住宅" value="residential" />
+        </el-select>
+        <el-select v-model="filters.approved" clearable placeholder="审核状态" style="width: 130px" @change="load">
+          <el-option label="已通过" value="1" /><el-option label="待审核" value="0" />
+        </el-select>
+        <el-select v-model="filters.has_invite" clearable placeholder="邀请链接" style="width: 130px" @change="load">
+          <el-option label="有邀请链接" value="1" /><el-option label="无邀请链接" value="0" />
+        </el-select>
+        <el-select v-model="filters.source" clearable placeholder="来源" style="width: 120px" @change="load">
+          <el-option label="本地" value="local" /><el-option label="快照" value="snapshot" />
+        </el-select>
         <div class="admin-toolbar__spacer"></div>
         <el-button type="primary" :icon="Plus" @click="openCreate">添加机场</el-button>
       </div>
@@ -71,8 +83,8 @@
               @change="onApproveChange(scope.row, $event)"
             />
             <el-tag v-else type="info" effect="light" size="small">未审核</el-tag>
-            <el-button v-if="!search" link :disabled="scope.$index === 0" @click="move(scope.row, -1)">上移</el-button>
-            <el-button v-if="!search" link :disabled="scope.$index === rows.length - 1" @click="move(scope.row, 1)">下移</el-button>
+            <el-button v-if="!hasFilter" link :disabled="scope.$index === 0" @click="move(scope.row, -1)">上移</el-button>
+            <el-button v-if="!hasFilter" link :disabled="scope.$index === rows.length - 1" @click="move(scope.row, 1)">下移</el-button>
             <el-button link type="primary" @click="openEdit(scope.row)">编辑</el-button>
             <el-button link type="primary" @click="copyRow(scope.row)">复制</el-button>
             <el-button link type="warning" @click="archiveAirport(scope.row)">归档</el-button>
@@ -145,7 +157,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, onUnmounted, reactive, ref } from "vue";
+import { computed, onMounted, onUnmounted, reactive, ref } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { Plus, Refresh, Search } from "@element-plus/icons-vue";
 import { adminApi, adminPost, type AirportItem, type PageResult } from "../../api/admin";
@@ -153,6 +165,8 @@ import { adminApi, adminPost, type AirportItem, type PageResult } from "../../ap
 const loading = ref(false);
 const saving = ref(false);
 const search = ref("");
+const filters = reactive({ kind: "", approved: "", has_invite: "", source: "" });
+const hasFilter = computed(() => Boolean(search.value || filters.kind || filters.approved || filters.has_invite || filters.source));
 const rows = ref<AirportItem[]>([]);
 const dialogVisible = ref(false);
 const editingId = ref("");
@@ -249,9 +263,17 @@ function registerUrl(row: AirportItem) {
 
 async function load() {
   await run(async () => {
-    const [catalog, list] = await Promise.all([loadCatalogSignups(), adminApi.airports(search.value)]);
+    const payload: Record<string, unknown> = { q: search.value, sort: "order" };
+    for (const [key, value] of Object.entries(filters)) if (value) payload[key] = value;
+    const catalog = await loadCatalogSignups();
+    const all: AirportItem[] = [];
+    for (let offset = 0; offset < 10000; offset += 200) {
+      const page = await adminPost<PageResult<AirportItem>>("airports-v2", { ...payload, limit: 200, offset });
+      all.push(...(page.items || []));
+      if (!page.has_more) break;
+    }
     catalogSignups.value = catalog;
-    rows.value = list;
+    rows.value = all;
   });
   await loadArchived();
 }
@@ -376,7 +398,7 @@ function onApproveChange(row: AirportItem, value: unknown) {
 }
 
 async function move(row: AirportItem, delta: number) {
-  if (search.value) return;
+  if (hasFilter.value) return;
   const index = rows.value.findIndex((item) => String(item.id) === String(row.id));
   const next = index + delta;
   if (index < 0 || next < 0 || next >= rows.value.length) return;

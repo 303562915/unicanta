@@ -70,7 +70,7 @@ async function usersV2(env, payload, ctx) {
   const region = cleanSearch(payload.region);
   const banned = String(payload.banned ?? "all").toLowerCase();
   const sort = String(payload.sort ?? "created_desc").toLowerCase();
-  if (!["all", "true", "false"].includes(banned)) return json({ error: "invalid_banned" }, 400);
+  if (!["all", "true", "false", "banned", "active"].includes(banned)) return json({ error: "invalid_banned" }, 400);
   if (!["created_desc", "created_asc", "last_seen_desc", "last_seen_asc", "name_asc"].includes(sort)) {
     return json({ error: "invalid_sort" }, 400);
   }
@@ -95,7 +95,7 @@ async function usersV2(env, payload, ctx) {
        JOIN identity_credential_fingerprint c ON c.fingerprint = f.fingerprint
        WHERE c.user_id = u.user_id
      )) = ?`,
-    banned === "true" ? 1 : 0,
+    banned === "true" || banned === "banned" ? 1 : 0,
   );
   if (dates.from) add("u.created_at >= ?", dates.from);
   if (dates.to) add("u.created_at <= ?", dates.to);

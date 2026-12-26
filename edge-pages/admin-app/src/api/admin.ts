@@ -45,7 +45,7 @@ export type AuditRecord = { id: string | number; action: string; domain: string;
 export type AdminMe = { role: string; actor: string; hash_short: string };
 export type AdminRow = Record<string, unknown>;
 export type AdminActionName = keyof AdminActionPayloads;
-export type AdminViewSpec = { label: string; action: AdminActionName; defaults?: Record<string, unknown>; detailAction?: AdminActionName; statusOptions?: Array<{ label: string; value: string }> };
+export type AdminViewSpec = { label: string; action: AdminActionName; defaults?: Record<string, unknown>; detailAction?: AdminActionName; statusOptions?: Array<{ label: string; value: string }>; extraFilters?: Array<{ key: string; label: string; placeholder?: string; options?: Array<{ label: string; value: string }> }> };
 export type AdminActionSpec = { label: string; action: AdminActionName; defaults?: Record<string, unknown>; dangerous?: boolean; readOnly?: boolean; export?: boolean };
 export type AdminActionPayloads = {
   dashboard: { range: "day" | "week" | "month" | "custom"; from?: string; to?: string };

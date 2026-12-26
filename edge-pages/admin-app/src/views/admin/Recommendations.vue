@@ -96,7 +96,8 @@ const filtered = computed(() => apps.value.filter((x) => (!category.value || x.c
 async function loadCatalog() {
   loading.value = true; error.value = '';
   try {
-    const r = await adminPost<{ version?: number; updated?: string; apps?: AdminRow[] }>('recommend-catalog', { q: q.value, category: category.value });
+    // 编辑/保存必须基于完整目录；搜索和分类只在本地过滤展示，避免把筛选后的子集写回覆盖全量。
+    const r = await adminPost<{ version?: number; updated?: string; apps?: AdminRow[] }>('recommend-catalog', {});
     version.value = r.version; updated.value = r.updated || ''; apps.value = Array.isArray(r.apps) ? r.apps : [];
   } catch (e) { error.value = e instanceof Error ? e.message : '读取失败'; ElMessage.error(error.value); }
   finally { loading.value = false; }
@@ -112,7 +113,7 @@ function applyEntry() {
   let aliases: unknown;
   try { aliases = JSON.parse(entry.aliases || '[]'); if (!Array.isArray(aliases)) throw new Error(); }
   catch { ElMessage.error('aliases 必须是 JSON 数组'); return; }
-  const item: AdminRow = { ...entry, aliases };
+  const item: AdminRow = editing.value >= 0 ? { ...apps.value[editing.value], ...entry, aliases } : { ...entry, aliases };
   if (editing.value < 0) apps.value.push(item); else apps.value.splice(editing.value, 1, item);
   dialog.value = false;
 }

@@ -16,6 +16,12 @@
         <el-select v-if="view.statusOptions?.length" v-model="status" clearable placeholder="状态" style="width: 170px" @change="searchNow">
           <el-option v-for="option in view.statusOptions" :key="option.value" :label="option.label" :value="option.value" />
         </el-select>
+        <template v-for="filter in view.extraFilters || []" :key="filter.key">
+          <el-select v-if="filter.options?.length" v-model="extraFilters[filter.key]" clearable :placeholder="filter.label" style="width: 160px" @change="searchNow">
+            <el-option v-for="option in filter.options" :key="option.value" :label="option.label" :value="option.value" />
+          </el-select>
+          <el-input v-else v-model="extraFilters[filter.key]" clearable :placeholder="filter.placeholder || filter.label" style="width: 150px" @keyup.enter="searchNow" @clear="searchNow" />
+        </template>
         <el-input v-if="view.defaults?.domain !== undefined" v-model="domainFilter" placeholder="domain" style="width:150px" @keyup.enter="searchNow" />
         <el-input v-if="view.defaults?.group_id !== undefined" v-model="contextId" placeholder="group_id" style="width:150px" @keyup.enter="searchNow" />
         <el-input v-if="view.defaults?.id !== undefined" v-model="contextId" placeholder="id" style="width:150px" @keyup.enter="searchNow" />
@@ -57,14 +63,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onMounted, reactive, ref, watch } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { Refresh, Search } from "@element-plus/icons-vue";
 import { adminExport, adminPost, type AdminRow } from "@/api/admin";
 
 import type { AdminActionSpec, AdminViewSpec } from "@/api/admin";
 const props = withDefaults(defineProps<{ title: string; subtitle: string; views: AdminViewSpec[]; actions?: AdminActionSpec[]; pageSize?: number }>(), { actions: () => [], pageSize: 20 });
-const viewIndex = ref(0); const search = ref(""); const status = ref(""); const dateRange = ref<string[] | null>(null); const domainFilter = ref(String(props.views[0]?.defaults?.domain || "")); const contextId = ref(String(props.views[0]?.defaults?.id || props.views[0]?.defaults?.group_id || ""));
+const viewIndex = ref(0); const search = ref(""); const status = ref(""); const dateRange = ref<string[] | null>(null); const domainFilter = ref(String(props.views[0]?.defaults?.domain || "")); const contextId = ref(String(props.views[0]?.defaults?.id || props.views[0]?.defaults?.group_id || "")); const extraFilters = reactive<Record<string, string>>({});
 const loading = ref(false); const actionLoading = ref(false); const error = ref(""); const detailError = ref(""); const resultError = ref("");
 const rows = ref<AdminRow[]>([]); const total = ref<number | null>(null); const offset = ref(0); const limit = ref(props.pageSize);
 const detailVisible = ref(false); const detailText = ref(""); const resultVisible = ref(false); const resultText = ref(""); const resultItems = ref<AdminRow[]>([]);
@@ -91,14 +97,15 @@ function unwrap(result: unknown): { items: AdminRow[]; total: number | null } {
 function requestPayload(): Record<string, unknown> {
   const payload: Record<string, unknown> = { ...(view.value?.defaults || {}), q: search.value.trim(), status: status.value || undefined, limit: limit.value, offset: offset.value };
   const action = view.value?.action || "";
-  if (["shared-plan-comments", "audit-log", "diagnostics-list"].includes(action)) delete payload.status;
+  if (action === "audit-log") delete payload.status;
   if (action === "airport-comments-v2" && status.value) payload.visibility = status.value;
-  if (action === "users-v2" && status.value) payload.banned = status.value;
+  if (action === "users-v2" && status.value) payload.banned = status.value === "banned" ? "true" : status.value === "active" ? "false" : status.value;
   if (action === "bans-v2" && status.value) payload.kind = status.value;
   if (view.value?.defaults?.domain !== undefined) payload.domain = domainFilter.value || view.value.defaults.domain;
   if (view.value?.defaults?.group_id !== undefined) payload.group_id = contextId.value;
   if (view.value?.defaults?.id !== undefined) payload.id = contextId.value;
   if (dateRange.value?.[0]) payload.from = dateRange.value[0]; if (dateRange.value?.[1]) payload.to = dateRange.value[1];
+  for (const filter of view.value?.extraFilters || []) { const value = extraFilters[filter.key]; if (value !== undefined && value !== "") payload[filter.key] = value; }
   return payload;
 }
 async function load() {
@@ -109,7 +116,7 @@ async function load() {
   finally { loading.value = false; }
 }
 function searchNow() { offset.value = 0; void load(); }
-function onViewChange() { offset.value = 0; status.value = ""; void load(); }
+function onViewChange() { offset.value = 0; status.value = ""; const defaults = view.value?.defaults || {}; domainFilter.value = String(defaults.domain ?? ""); contextId.value = String(defaults.id ?? defaults.group_id ?? ""); for (const key of Object.keys(extraFilters)) delete extraFilters[key]; void load(); }
 function changeLimit(size: number) { limit.value = size; offset.value = 0; void load(); }
 function changePage(page: number) { offset.value = (page - 1) * limit.value; void load(); }
 function parsePayload(text: string): Record<string, unknown> { const value: unknown = JSON.parse(text); if (!value || Array.isArray(value) || typeof value !== "object") throw new Error("JSON 顶层必须是对象"); return value as Record<string, unknown>; }
@@ -139,7 +146,7 @@ async function openDetail(row: AdminRow) {
   if (!action) return;
   detailVisible.value = true; detailError.value = "详情读取中…"; detailText.value = "";
   const id = row.id ?? row.target_id;
-  try { const result = await adminPost<unknown>(action, { id, domain: row.domain || view.value.defaults?.domain }); detailText.value = JSON.stringify(result, null, 2); detailError.value = ""; }
+  try { const payload: Record<string, unknown> = { id, domain: row.domain || domainFilter.value || view.value.defaults?.domain }; if (action === "content-detail" && row.source) payload.source = row.source; const result = await adminPost<unknown>(action, payload); detailText.value = JSON.stringify(result, null, 2); detailError.value = ""; }
   catch (reason) { detailError.value = reason instanceof Error ? reason.message : "详情读取失败"; }
 }
 watch(selectedAction, (action) => { const spec = props.actions.find((item) => item.action === action); payloadText.value = JSON.stringify(spec?.defaults || {}, null, 2); });

@@ -5,7 +5,7 @@ import type { AdminActionSpec, AdminViewSpec } from '@/api/admin';
 const visibleStatus = [{ label: '可见', value: 'visible' }, { label: '已隐藏', value: 'hidden' }, { label: '全部', value: 'all' }];
 const views: AdminViewSpec[] = [
   { label: '分享方案', action: 'shared-plans', detailAction: 'shared-plan-detail', statusOptions: visibleStatus },
-  { label: '方案评论', action: 'shared-plan-comments', statusOptions: visibleStatus },
+  { label: '方案评论', action: 'shared-plan-comments', statusOptions: visibleStatus, extraFilters: [{ key: 'plan_id', label: '方案 ID', placeholder: '分享方案 ID' }] },
 ];
 const actions: AdminActionSpec[] = [
   { label: '隐藏方案', action: 'shared-plan-moderate', defaults: { id: '', hidden: true, reason: '' }, dangerous: true },

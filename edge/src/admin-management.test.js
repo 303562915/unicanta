@@ -309,6 +309,26 @@ describe("admin management — 机场归档与恢复", () => {
     expect((await authed(env, "airport-restore", { id: "9901", reason: "restore" })).status).toBe(200);
     expect((await authed(env, "airports-v2", { q: "9901" })).json.items.some((row) => row.id === "9901")).toBe(true);
   });
+
+  it("机场评价详情同时返回评论与机场摘要", async () => {
+    const env = makeEnv();
+    env.DB.run(
+      `INSERT INTO airport_entries (id, name, kind, url, subscribe_url, summary, author, author_id, approved, detail_json, created_at, updated_at)
+       VALUES ('9901', 'Detail Test', 'airport', 'https://example.com', '', '', 'admin', 'admin', 1, '{}', ?, ?)`,
+      S, S,
+    );
+    env.DB.run(
+      `INSERT INTO comments (id, kind, target, author, author_id, device_model, system_name, body, created_at, deleted_at, origin)
+       VALUES ('9911', 'airport', '9901', 'Bob', '10002', 'Pixel', 'Android', 'nice airport', ?, NULL, 'local')`,
+      S,
+    );
+    const detail = await authed(env, "airport-comment-detail", { id: "edge:9911" });
+    expect(detail.status).toBe(200);
+    expect(detail.json).toMatchObject({
+      id: "edge:9911", source: "edge", airport_id: "9901", body: "nice airport", visibility: "visible",
+      airport: { id: "9901", name: "Detail Test", source: "local" },
+    });
+  });
 });
 
 describe("admin management — 积分、HyperOS、诊断与工具", () => {
@@ -363,5 +383,19 @@ describe("admin management — 积分、HyperOS、诊断与工具", () => {
     expect(exported.headers.get("content-disposition")).toContain("attachment");
     expect(exported.text).toContain("Alice");
     expect(exported.text).not.toContain("a".repeat(64));
+
+    env.DB.run(
+      `INSERT INTO community_posts (id, title, body, author, author_id, created_at, updated_at)
+       VALUES ('9601', 'Hello', 'World body', 'Alice', '10001', ?, ?)`, S, S,
+    );
+    const contentExported = await authed(env, "tools-export", { domain: "content", format: "json", content_domain: "posts" });
+    expect(contentExported.status).toBe(200);
+    expect(contentExported.text).toContain("Hello");
+    const contentAll = await authed(env, "tools-export", { domain: "content", format: "csv" });
+    expect(contentAll.status).toBe(200);
+    expect(contentAll.text).toContain("Hello");
+    const diagExported = await authed(env, "tools-export", { domain: "diagnostics-summary", format: "json" });
+    expect(diagExported.status).toBe(200);
+    expect(diagExported.text).toContain("update");
   });
 });

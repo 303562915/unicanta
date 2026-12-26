@@ -315,7 +315,7 @@ async function airportCommentDetail(env, payload, ctx) {
   let context = [];
   try {
     airport = await env.DB.prepare(
-      `SELECT id, name, kind, url, coalesce(e.subscribe_url, '') AS subscribe_url,
+      `SELECT v.id, v.name, v.kind, v.url, coalesce(e.subscribe_url, '') AS subscribe_url,
               CASE WHEN a.entry_id IS NOT NULL THEN a.approved ELSE v.approved END AS approved,
               CASE WHEN e.id IS NOT NULL THEN 'local' ELSE 'snapshot' END AS source
          FROM airport_entries_visible v LEFT JOIN airport_entries e ON e.id = v.id
