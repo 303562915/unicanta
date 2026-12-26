@@ -239,6 +239,9 @@ class CantaSettings(
     val airportAuthEnabledFlow = field { it.airportAuthEnabled }
     val airportAuthPasswordVerifierFlow: Flow<String> = field { it.airportAuthPasswordVerifier }
     val airportAuthPasswordVerifierNow: String get() = store.state.value.airportAuthPasswordVerifier
+    /** Selected airport authentication method; empty means derive from the stored verifier. */
+    val airportAuthMethodFlow: Flow<String> = field { it.airportAuthMethod }
+    val airportAuthMethodNow: String get() = store.state.value.airportAuthMethod
     val analyticsEnabledFlow = field { it.analyticsEnabled }
     val userNameFlow = field { it.userName }
     val showTweaksTabFlow = field { it.showTweaksTab }
@@ -552,12 +555,21 @@ class CantaSettings(
     suspend fun setAirportAuthEnabled(enabled: Boolean) = update {
         it.copy(airportAuthEnabled = enabled, airportAuthDefaultedOff = true)
     }
-    /** Saves a salted password verifier and enables airport authentication in the same write. */
+    /** Saves a salted password verifier and selects the local-password method in the same write. */
     suspend fun setAirportAuthPasswordVerifier(verifier: String) = update {
         it.copy(
             airportAuthEnabled = true,
             airportAuthDefaultedOff = true,
+            airportAuthMethod = "password",
             airportAuthPasswordVerifier = LaunchPassword.protectVerifier(verifier.trim()),
+        )
+    }
+    /** Saves the chosen method and enables airport verification in the same write. */
+    suspend fun setAirportAuthMethod(method: String) = update {
+        it.copy(
+            airportAuthEnabled = true,
+            airportAuthMethod = method.trim().lowercase(),
+            airportAuthDefaultedOff = true,
         )
     }
     suspend fun setAnalyticsEnabled(enabled: Boolean) = update { it.copy(analyticsEnabled = enabled) }

@@ -614,6 +614,8 @@ data class AppSettingsProto(
     @ProtoNumber(105) val airportAuthDefaultedOff: Boolean = false,
     /** Salted PBKDF2 verifier for the local airport password; never the clear-text password. */
     @ProtoNumber(106) val airportAuthPasswordVerifier: String = "",
+    /** Chosen airport authentication method: biometric (fingerprint/pattern/device credential) or password. */
+    @ProtoNumber(107) val airportAuthMethod: String = "",
 )
 
 /**

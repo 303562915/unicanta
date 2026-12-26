@@ -143,6 +143,8 @@ import io.github.samolego.canta.data.history.RestoreMode
 import io.github.samolego.canta.data.imagebed.ImageBed
 import io.github.samolego.canta.data.recommend.newAppliedSince
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.airport_auth_title
+import io.github.samolego.canta.generated.resources.airport_auth_subtitle
 import io.github.samolego.canta.generated.resources.bloat_list_refresh_checking
 import io.github.samolego.canta.generated.resources.bloat_list_refresh_updated
 import io.github.samolego.canta.generated.resources.bloat_list_refresh_up_to_date
@@ -201,6 +203,8 @@ import io.github.samolego.canta.ui.fl.FlTabAnimation
 import io.github.samolego.canta.ui.fl.FlThemeMode
 import io.github.samolego.canta.ui.fl.textScaleOf
 import io.github.samolego.canta.ui.lock.launchGateOf
+import io.github.samolego.canta.ui.lock.AirportAuthMethod
+import io.github.samolego.canta.ui.lock.airportAuthMethodOf
 import io.github.samolego.canta.ui.dialog.AirportPasswordDialog
 import io.github.samolego.canta.ui.navigation.ARG_POST_ID
 import io.github.samolego.canta.ui.navigation.Screen
@@ -890,6 +894,10 @@ private fun CantaNavigation(
     // 导出恢复脚本的结果提示：拼在协程里，先在这里取好。
     val airportAuthEnabled by settingsViewModel.airportAuthEnabled.collectAsStateWithLifecycle()
     val airportAuthPasswordVerifier by settingsViewModel.airportAuthPasswordVerifier.collectAsStateWithLifecycle()
+    val airportAuthMethodSetting by settingsViewModel.airportAuthMethod.collectAsStateWithLifecycle()
+    val selectedAirportAuthMethod = airportAuthMethodOf(airportAuthMethodSetting, airportAuthPasswordVerifier)
+    val airportAuthTitle = stringResource(Res.string.airport_auth_title)
+    val airportAuthSubtitle = stringResource(Res.string.airport_auth_subtitle)
     var airportPasswordDialogShown by remember { mutableStateOf(false) }
     var pendingAirportOpen by remember { mutableStateOf<(() -> Unit)?>(null) }
     val txtRxDoneAll = stringResource(Res.string.rx_done_all)
@@ -3156,8 +3164,18 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                             navController.navigate(Screen.Airports.route) { launchSingleTop = true }
                         }
                         if (airportAuthEnabled) {
-                            pendingAirportOpen = openAirport
-                            airportPasswordDialogShown = true
+                            if (selectedAirportAuthMethod == AirportAuthMethod.Biometric &&
+                                platform.supportsSecureBiometricAuthentication
+                            ) {
+                                platform.requireBiometric(
+                                    title = airportAuthTitle,
+                                    subtitle = airportAuthSubtitle,
+                                    onSuccess = openAirport,
+                                )
+                            } else {
+                                pendingAirportOpen = openAirport
+                                airportPasswordDialogShown = true
+                            }
                         } else {
                             openAirport()
                         }

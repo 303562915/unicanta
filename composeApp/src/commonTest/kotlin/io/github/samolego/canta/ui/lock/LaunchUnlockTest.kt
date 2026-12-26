@@ -1,6 +1,7 @@
 package io.github.samolego.canta.ui.lock
 
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -26,5 +27,14 @@ class LaunchUnlockTest {
     fun malformedOptInConfigFallsBackToLegacy() {
         val config = launchUnlockConfigOf("password", "", "legacy-hash")
         assertTrue(config.mode == LaunchUnlockMode.Legacy)
+    }
+
+    @Test
+    fun airportMethodKeepsLegacyPasswordAndHonorsStoredChoice() {
+        val verifier = LaunchPassword.hash("correct-horse", ByteArray(16) { it.toByte() })
+        assertEquals(AirportAuthMethod.Password, airportAuthMethodOf("", verifier))
+        assertEquals(AirportAuthMethod.Biometric, airportAuthMethodOf("", ""))
+        assertEquals(AirportAuthMethod.Biometric, airportAuthMethodOf("biometric", verifier))
+        assertEquals(AirportAuthMethod.Password, airportAuthMethodOf("password", ""))
     }
 }
