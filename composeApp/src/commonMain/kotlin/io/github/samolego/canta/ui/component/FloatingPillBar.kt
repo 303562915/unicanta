@@ -1,5 +1,12 @@
 package io.github.samolego.canta.ui.component
 
+/*
+ * Direct Kotlin/Compose port of Prism UI's GPL-3.0 NavigationDock and
+ * LensContent implementation (commit c661c8040033daac613f12e8bedae0f4d061e69f).
+ * The original source is preserved in reference/flclash and its license is
+ * recorded in third_party/FlClash-LICENSE.txt and third_party/PrismUI-LICENSE.txt.
+ */
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -84,6 +91,8 @@ import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.colorControls
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.Shadow
@@ -137,7 +146,9 @@ private val DockLabelSize = 10.sp
 private val DockLabelLeading = 12.sp
 private val DockContentLift = 1.dp
 private val DockMinLabelScale = 0.9f
-private const val DockLensGrowth = 12f
+// Direct Kotlin port of Prism UI `lib/navigation_dock.dart` / `lib/lens_content.dart`.
+// Source commit: c661c8040033daac613f12e8bedae0f4d061e69f.
+private const val DockLensGrowth = 8f
 private const val DockJellyAspect = 1.4f
 private const val DockOverdrag = 0.35f
 private const val DockPullLimit = 7f / 32f
@@ -371,9 +382,9 @@ private fun FloatingDock(
     val textMeasurer = rememberTextMeasurer()
 
     val glassEnabled = glass != FlGlass.None
-    // 底栏本身是不透明实底（白色），镜片只折射底栏自己的内容，不再采页面背景。
+    // 玻璃主体采样页面；选中镜片另采样独立的导航内容层，两个材质各自着色，避免白色叠加。
     val glassOn = glassEnabled
-    val lensGlass = glassOn && lensSeeThrough
+    val lensGlass = glassOn && lensSeeThrough && backdrop != null
 
     val systemBottom = WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()
     val bottomMargin = maxOf(DockEdgeMargin, systemBottom)
@@ -388,8 +399,10 @@ private fun FloatingDock(
     val currentOnReselect by rememberUpdatedState(onReselect)
     val currentOnGlassActiveChange by rememberUpdatedState(onGlassActiveChange)
 
-    // 底栏是不透明实底，不再采页面背景：宿主不需要为底栏录页面层。
-    LaunchedEffect(glassOn) { currentOnGlassActiveChange(false) }
+    // 仅玻璃档位录制页面；关闭玻璃时通知宿主停止额外离屏层。
+    LaunchedEffect(glassOn, backdrop) {
+        currentOnGlassActiveChange(glassOn && backdrop != null)
+    }
     DisposableEffect(Unit) { onDispose { currentOnGlassActiveChange(false) } }
 
     val labelStyle = TextStyle(
@@ -408,8 +421,11 @@ private fun FloatingDock(
         else -> Color.Black.copy(alpha = 0.105f)
     }
     val platterColor = if (dark) lerp(colors.secondary, Color.Black, 0.88f) else colors.secondaryContainer
+    // Prism UI LiquidGlassStyle.pill: 28% sharp + 72% sigma-15.6 haze, with its measured tint.
+    val glassTint = if (dark) colors.surfaceContainerHighest.copy(alpha = 0.48f) else Color(0x93F4F4F4)
+    val glassSaturation = if (dark) 1.925f else 2.1f
 
-    // 私有层录一份「不透明底栏 + 主色图标」的副本，长按镜片只折射这一层（不透出页面）。
+    // Prism UI LensContent keeps a separate captured tab row; the copy itself has no white plate.
     val tabsBackdrop = if (lensGlass) rememberLayerBackdrop() else null
     val lensBackdrop = tabsBackdrop
 
@@ -444,6 +460,7 @@ private fun FloatingDock(
                 lensGlass = lensGlass,
                 containerColor = containerColor,
                 platterColor = platterColor,
+                glassTint = glassTint,
                 shadowColor = shadowColor,
                 shadowStrength = shadowStrength,
                 hairlineColor = hairlineColor,
@@ -477,6 +494,7 @@ private fun DockBarContent(
     lensGlass: Boolean,
     containerColor: Color,
     platterColor: Color,
+    glassTint: Color,
     shadowColor: Color,
     shadowStrength: Float,
     hairlineColor: Color,
@@ -744,8 +762,27 @@ private fun DockBarContent(
                                     alpha = 0.04f * shadowStrength,
                                 ),
                             )
-                            // 底栏是不透明实底，不再采样页面；只有长按镜片自己折射。
-                            .background(containerColor, barShape)
+                            // 主体 glass 读取页面 backdrop；blur/haze + 轻 tint 形成底板，保留背景亮暗与色相。
+                            .then(
+                                if (backdrop != null) {
+                                    Modifier.drawBackdrop(
+                                        backdrop = backdrop,
+                                        shape = { barShape },
+                                        effects = {
+                                            // Prism UI pill: blur=0, haze=.72, hazeBlur=15.6,
+                                            // contrast/saturation vary by theme.
+                                            colorControls(saturation = glassSaturation)
+                                            blur(15.6.dp.toPx() * 0.72f)
+                                        },
+                                        highlight = {
+                                            Highlight(width = 0.67.dp, blurRadius = 0.55.dp, alpha = 0.30f)
+                                        },
+                                        onDrawSurface = { drawRect(glassTint) },
+                                    )
+                                } else {
+                                    Modifier.background(containerColor, barShape)
+                                },
+                            )
                             .border(0.67.dp, hairlineColor, barShape)
                     } else {
                         Modifier.background(containerColor, barShape)
@@ -782,7 +819,7 @@ private fun DockBarContent(
             // 内容不裁到胶囊：长按镜片抬高时要能超出底栏上下（FlClash 的 lift）。
             Box(modifier = Modifier.fillMaxSize()) {
                 Box(modifier = Modifier.fillMaxSize().padding(DockBarPadding)) {
-                    // 1) 选中底板：secondary 色调 90/4 档，85% 不透明；抬升时淡出。
+                    // 1) 选中底板：静止态维持主题选中色；抬升时淡出，由独立镜片层接管材质。
                     Box(
                         modifier = Modifier
                             .graphicsLayer {
@@ -827,8 +864,8 @@ private fun DockBarContent(
                         }
                     }
 
-                    // 3) 隐形的主色图标行：alpha 0 不可见，但 layerBackdrop 会录下「不透明底栏 + 主色图标」
-                    //    给镜片折射；按下时每个格子统一放大到 1.16（v3ray LocalLiquidTabScale）。
+                    // 3) Prism UI LensContent: capture the tab row in its own layer; the copy has no
+                    //    background plate. Only the selected content is lifted to primary.
                     if (tabsBackdrop != null) {
                         Row(
                             modifier = Modifier
@@ -836,7 +873,6 @@ private fun DockBarContent(
                                 .clearAndSetSemantics {}
                                 .alpha(0f)
                                 .layerBackdrop(tabsBackdrop)
-                                .background(containerColor, barShape)
                                 .padding(horizontal = with(density) { metrics.inset.dp }),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -853,14 +889,35 @@ private fun DockBarContent(
                         }
                     }
 
-                    // 4) 抬起的镜片，画在最后：只折射底栏自己的内容（不透明底 + 主色图标），
-                    //    宽高按弹簧值缩放（中心原点，上下对称），长按时可超出底栏上下。
-                    if (lensGlass && lensBackdrop != null) {
+                    // 4) Prism UI LensGlass / LensContent 双层透镜：外层折射页面，内层折射
+                    //    单独录制的导航内容。两层都使用透明 tint；不再叠白色 press tint。
+                    if (lensGlass && lensBackdrop != null && backdrop != null) {
+                        val lensBlock: androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit = {
+                            val progress = motion.lift.value
+                            val value = motion.lens.value
+                            val lens = metricsState.value.lensAt(value) * density.density
+                            val center = metricsState.value.centerAt(value) * density.density
+                            val jelly = motion.jelly.value
+                            translationX = if (ltrState.value) {
+                                center - maxLensPx / 2f
+                            } else {
+                                contentState.value - center - maxLensPx / 2f
+                            }
+                            val growth = with(density) { (DockLensGrowth * 2f).dp.toPx() } * progress
+                            scaleX = (lens / maxLensPx).coerceAtLeast(0.001f) * (1f + jelly)
+                            scaleY = ((innerHeightPx + growth) / innerHeightPx) *
+                                (1f - jelly * DockJellyAspect).coerceAtLeast(0.2f)
+                            alpha = progress
+                        }
                         Box(
                             modifier = Modifier
+                                .width(maxLensDp)
+                                .fillMaxHeight()
+                                .graphicsLayer(lensBlock)
                                 .drawBackdrop(
-                                    backdrop = lensBackdrop,
+                                    backdrop = backdrop,
                                     shape = { barShape },
+                                    layerBlock = lensBlock,
                                     effects = {
                                         val progress = motion.lift.value
                                         lens(
@@ -885,29 +942,30 @@ private fun DockBarContent(
                                             color = shadowColor,
                                         )
                                     },
-                                    layerBlock = {
-                                        val progress = motion.lift.value
-                                        val value = motion.lens.value
-                                        val lens = metricsState.value.lensAt(value) * density.density
-                                        val center = metricsState.value.centerAt(value) * density.density
-                                        val jelly = motion.jelly.value
-                                        translationX = if (ltrState.value) {
-                                            center - maxLensPx / 2f
-                                        } else {
-                                            contentState.value - center - maxLensPx / 2f
-                                        }
-                                        val growth =
-                                            with(density) { (DockLensGrowth * 2f).dp.toPx() } * progress
-                                        // 折射只做上下：镜片宽度保持与格子等宽，不再横向加宽/拉窄内容。
-                                        scaleX = (lens / maxLensPx).coerceAtLeast(0.001f) * (1f + jelly)
-                                        scaleY = ((innerHeightPx + growth) / innerHeightPx) *
-                                            (1f - jelly * DockJellyAspect).coerceAtLeast(0.2f)
-                                        alpha = progress
-                                    },
+                                ),
+                        ) {
+                            // Prism LensContent only bends the selected content in the ultra tier.
+                            if (glass == FlGlass.Extreme) {
+                                // 内层透镜（LiquidGlassStyle.lensContent）：11.2/14/3.6/rimBlur 2.5。
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .drawBackdrop(
+                                            backdrop = lensBackdrop,
+                                            shape = { barShape },
+                                            effects = {
+                                                val progress = motion.lift.value
+                                                lens(
+                                                    11.2.dp.toPx() * progress,
+                                                    14.dp.toPx() * progress,
+                                                    depthEffect = true,
+                                                    chromaticAberration = true,
+                                                )
+                                            },
+                                        ),
                                 )
-                                .width(maxLensDp)
-                                .fillMaxHeight(),
-                        )
+                            }
+                        }
                     }
                 }
             }
