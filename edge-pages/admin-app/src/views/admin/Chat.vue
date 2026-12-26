@@ -1,13 +1,19 @@
-<template><AdminWorkbench title="群聊管理" subtitle="查询群组、成员、消息与群详情；移除成员和消息状态变更需理由并确认" :views="views" :actions="actions" /></template>
+<template><AdminWorkbench title="群聊管理" subtitle="查询群组、成员、消息与群详情；表格里可直接撤回/恢复消息、移除成员，已移除成员可一键恢复" :views="views" :actions="actions" /></template>
 <script setup lang="ts">
 import AdminWorkbench from '@/components/admin/AdminWorkbench.vue';
-import type { AdminActionSpec, AdminViewSpec } from '@/api/admin';
+import type { AdminActionSpec, AdminRowAction, AdminViewSpec } from '@/api/admin';
 const groupStatus = [{ label: '全部', value: 'all' }, { label: '活跃', value: 'active' }, { label: '有公告', value: 'has_announcement' }, { label: '有邀请', value: 'invite' }];
 const messageStatus = [{ label: '全部', value: 'all' }, { label: '可见', value: 'visible' }, { label: '已撤回', value: 'removed' }];
+const memberActions: AdminRowAction[] = [
+  { label: '移除成员', action: 'chat-member-remove', dangerous: true, when: (row) => Boolean(row.member), payload: (row, ctx) => ({ conversation_id: ctx.contextId || '', member: row.member, reason: '后台移除成员' }), confirm: (row) => `确认把成员 ${String(row.member_name || row.member || '')} 移出群聊？` },
+];
+const messageActions: AdminRowAction[] = [
+  { label: (row) => row.removed ? '恢复' : '撤回', action: 'chat-message-moderate', dangerous: true, payload: (row) => ({ id: row.id, removed: !row.removed, reason: row.removed ? '后台恢复消息' : '后台撤回消息' }), confirm: (row) => row.removed ? '确认恢复该消息？' : '确认撤回该消息？' },
+];
 const views: AdminViewSpec[] = [
   { label: '群组', action: 'chat-groups', detailAction: 'chat-group-detail', statusOptions: groupStatus },
-  { label: '成员', action: 'chat-group-members', defaults: { id: '' } },
-  { label: '消息', action: 'chat-messages', defaults: { group_id: '' }, statusOptions: messageStatus },
+  { label: '成员', action: 'chat-group-members', defaults: { id: '' }, rowActions: memberActions },
+  { label: '消息', action: 'chat-messages', defaults: { group_id: '' }, statusOptions: messageStatus, rowActions: messageActions },
 ];
 const actions: AdminActionSpec[] = [
   { label: '修改群资料', action: 'chat-group-update', defaults: { id: '', title: '', announcement: '', intro: '' } },

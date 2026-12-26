@@ -59,6 +59,11 @@
         <el-table-column v-for="key in columns" :key="key" :prop="key" :label="columnLabel(key)" min-width="150" show-overflow-tooltip>
           <template #default="scope">{{ cell(scope.row[key]) }}</template>
         </el-table-column>
+        <el-table-column v-if="hasRowActions" label="快捷操作" width="240" fixed="right">
+          <template #default="scope">
+            <el-button v-for="(item, index) in rowActionsFor(scope.row)" :key="index" link :type="item.dangerous ? 'warning' : 'primary'" :loading="rowActionLoading === rowActionKey(scope.row, item)" @click="runRowAction(scope.row, item)">{{ rowActionLabel(item, scope.row) }}</el-button>
+          </template>
+        </el-table-column>
         <el-table-column v-if="detailAction" label="详情" width="96" fixed="right">
           <template #default="scope"><el-button link type="primary" @click="openDetail(scope.row)">查看</el-button></template>
         </el-table-column>
@@ -75,7 +80,7 @@
           <el-table-column prop="member_name" label="成员名" min-width="120" />
           <el-table-column prop="reason" label="理由" min-width="150" />
           <el-table-column prop="removed_at" label="移除时间" min-width="170" />
-          <el-table-column label="操作" width="90"><template #default="scope"><el-button link type="primary" @click="fillRemoval(scope.row)">填入</el-button></template></el-table-column>
+          <el-table-column label="操作" width="150"><template #default="scope"><el-button link type="primary" @click="fillRemoval(scope.row)">填入</el-button><el-button link type="success" @click="restoreRemoval(scope.row)">恢复</el-button></template></el-table-column>
         </el-table>
       </el-card>
     </el-card>
@@ -97,7 +102,7 @@ import { ElMessage, ElMessageBox } from "element-plus";
 import { Refresh, Search } from "@element-plus/icons-vue";
 import { adminExport, adminPost, type AdminRow } from "@/api/admin";
 
-import type { AdminActionSpec, AdminViewSpec } from "@/api/admin";
+import type { AdminActionSpec, AdminRowAction, AdminViewSpec } from "@/api/admin";
 
 type FieldOption = { label: string; value: string | number | boolean };
 type ActionField = { key: string; label: string; type?: "text" | "textarea" | "number" | "select" | "switch"; options?: FieldOption[]; required?: boolean; multiple?: boolean; allowCreate?: boolean; placeholder?: string; min?: number; max?: number };
@@ -202,7 +207,7 @@ function buildActionFields(spec: AdminActionSpec | undefined): ActionField[] {
 
 const props = withDefaults(defineProps<{ title: string; subtitle: string; views: AdminViewSpec[]; actions?: AdminActionSpec[]; pageSize?: number }>(), { actions: () => [], pageSize: 20 });
 const viewIndex = ref(0); const search = ref(""); const status = ref(""); const dateRange = ref<string[] | null>(null); const domainFilter = ref(String(props.views[0]?.defaults?.domain || "")); const contextId = ref(String(props.views[0]?.defaults?.id || props.views[0]?.defaults?.group_id || "")); const extraFilters = reactive<Record<string, string>>({});
-const loading = ref(false); const actionLoading = ref(false); const error = ref(""); const detailError = ref(""); const resultError = ref("");
+const loading = ref(false); const actionLoading = ref(false); const rowActionLoading = ref(""); const error = ref(""); const detailError = ref(""); const resultError = ref("");
 const rows = ref<AdminRow[]>([]); const total = ref<number | null>(null); const offset = ref(0); const limit = ref(props.pageSize);
 const detailVisible = ref(false); const detailText = ref(""); const resultVisible = ref(false); const resultText = ref(""); const resultItems = ref<AdminRow[]>([]);
 const actions = computed(() => props.actions || []);
@@ -212,6 +217,22 @@ const selectedSpec = computed(() => actions.value[selectedActionIndex.value] || 
 const actionFields = computed(() => buildActionFields(selectedSpec.value));
 const view = computed(() => props.views[viewIndex.value] || props.views[0]);
 const detailAction = computed(() => view.value?.detailAction);
+const hasRowActions = computed(() => (view.value?.rowActions?.length ?? 0) > 0);
+function rowActionsFor(row: AdminRow): AdminRowAction[] { return (view.value?.rowActions || []).filter((item) => !item.when || item.when(row)); }
+function rowActionLabel(item: AdminRowAction, row: AdminRow) { return typeof item.label === "function" ? item.label(row) : item.label; }
+function rowActionKey(row: AdminRow, item: AdminRowAction) { return `${rowLabel(row)}|${rowActionLabel(item, row)}`; }
+async function runRowAction(row: AdminRow, item: AdminRowAction) {
+  const label = rowActionLabel(item, row);
+  const text = typeof item.confirm === "function" ? item.confirm(row) : (item.confirm || `确认执行「${label}」？`);
+  try { await ElMessageBox.confirm(text, "确认操作", { type: "warning", confirmButtonText: "确认" }); } catch { return; }
+  rowActionLoading.value = rowActionKey(row, item);
+  try {
+    const result = await adminPost<unknown>(item.action, item.payload(row, { contextId: contextId.value }));
+    if (!result || typeof result !== "object" || (result as Record<string, unknown>).ok !== true) throw new Error("服务端未确认 ok:true，未报告成功");
+    ElMessage.success("操作完成"); await load();
+  } catch (reason) { ElMessage.error(reason instanceof Error ? reason.message : "操作失败"); }
+  finally { rowActionLoading.value = ""; }
+}
 const columns = computed(() => {
   const keys = rows.value[0] ? Object.keys(rows.value[0]) : [];
   return keys.filter((key) => !/(^code$|token|device_key|secret|password|stack|raw)/i.test(key)).slice(0, 9);
@@ -295,6 +316,16 @@ function fillRemoval(row: AdminRow) {
   if (actionForm.conversation_id !== undefined && row.conversation_id) actionForm.conversation_id = String(row.conversation_id);
   if (actionForm.member !== undefined && row.member) actionForm.member = String(row.member);
   ElMessage.success("已填入移除记录 ID，选择「恢复移除成员」后执行");
+}
+async function restoreRemoval(row: AdminRow) {
+  try { await ElMessageBox.confirm(`确认恢复成员 ${String(row.member_name || row.member || "")}？`, "恢复移除成员", { type: "warning", confirmButtonText: "确认" }); } catch { return; }
+  rowActionLoading.value = `removal:${String(row.id)}`;
+  try {
+    const result = await adminPost<unknown>("chat-member-restore", { removal_id: row.id, reason: "后台恢复成员" });
+    if (!result || typeof result !== "object" || (result as Record<string, unknown>).ok !== true) throw new Error("服务端未确认 ok:true，未报告成功");
+    ElMessage.success("成员已恢复"); await load();
+  } catch (reason) { ElMessage.error(reason instanceof Error ? reason.message : "恢复失败"); }
+  finally { rowActionLoading.value = ""; }
 }
 function buildPayload(): Record<string, unknown> {
   const payload: Record<string, unknown> = {};

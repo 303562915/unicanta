@@ -41,7 +41,7 @@
 import { onMounted, ref } from 'vue';
 import { ElMessage } from 'element-plus';
 import AdminWorkbench from '@/components/admin/AdminWorkbench.vue';
-import { adminPost, type AdminActionSpec, type AdminViewSpec } from '@/api/admin';
+import { adminPost, type AdminActionSpec, type AdminRowAction, type AdminViewSpec } from '@/api/admin';
 
 type SummaryGroup = { value?: string | number | null; total?: number };
 type SummaryDomain = { available?: boolean; total?: number; outcome?: SummaryGroup[]; error_code?: SummaryGroup[]; stage?: SummaryGroup[]; canta_version?: SummaryGroup[]; model?: SummaryGroup[] };
@@ -55,12 +55,16 @@ const diagStatus = [
   { label: '待处理', value: 'open' }, { label: '处理中', value: 'processing' },
   { label: '已解决', value: 'resolved' }, { label: '已忽略', value: 'ignored' }, { label: '全部', value: 'all' },
 ];
+const diagRowActions = (domain: string): AdminRowAction[] => [
+  { label: '解决', action: 'diagnostics-note-save', when: (row) => row.status !== 'resolved', payload: (row) => ({ domain, id: row.id, status: 'resolved', note: '后台处理完成' }), confirm: '确认标记为已解决？' },
+  { label: '忽略', action: 'diagnostics-note-save', dangerous: true, when: (row) => row.status !== 'ignored', payload: (row) => ({ domain, id: row.id, status: 'ignored', note: '后台忽略' }), confirm: '确认忽略该报告？' },
+];
 const views: AdminViewSpec[] = [
-  { label: '更新报告', action: 'diagnostics-list', defaults: { domain: 'update' }, detailAction: 'diagnostics-detail', statusOptions: diagStatus },
-  { label: '崩溃报告', action: 'diagnostics-list', defaults: { domain: 'crash' }, detailAction: 'diagnostics-detail', statusOptions: diagStatus },
-  { label: '调试报告', action: 'diagnostics-list', defaults: { domain: 'tweak' }, detailAction: 'diagnostics-detail', statusOptions: diagStatus },
-  { label: '操作失败', action: 'diagnostics-list', defaults: { domain: 'operation' }, detailAction: 'diagnostics-detail', statusOptions: diagStatus },
-  { label: '遥测事件', action: 'diagnostics-list', defaults: { domain: 'telemetry' }, detailAction: 'diagnostics-detail', statusOptions: diagStatus },
+  { label: '更新报告', action: 'diagnostics-list', defaults: { domain: 'update' }, detailAction: 'diagnostics-detail', statusOptions: diagStatus, rowActions: diagRowActions('update') },
+  { label: '崩溃报告', action: 'diagnostics-list', defaults: { domain: 'crash' }, detailAction: 'diagnostics-detail', statusOptions: diagStatus, rowActions: diagRowActions('crash') },
+  { label: '调试报告', action: 'diagnostics-list', defaults: { domain: 'tweak' }, detailAction: 'diagnostics-detail', statusOptions: diagStatus, rowActions: diagRowActions('tweak') },
+  { label: '操作失败', action: 'diagnostics-list', defaults: { domain: 'operation' }, detailAction: 'diagnostics-detail', statusOptions: diagStatus, rowActions: diagRowActions('operation') },
+  { label: '遥测事件', action: 'diagnostics-list', defaults: { domain: 'telemetry' }, detailAction: 'diagnostics-detail', statusOptions: diagStatus, rowActions: diagRowActions('telemetry') },
 ];
 const actions: AdminActionSpec[] = [
   { label: '更新状态与内部备注', action: 'diagnostics-note-save', defaults: { domain: 'update', id: '', status: 'open', note: '' }, dangerous: true },

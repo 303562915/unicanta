@@ -68,14 +68,19 @@
 import { computed, onMounted, reactive, ref } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import AdminWorkbench from '@/components/admin/AdminWorkbench.vue';
-import { adminPost, type AdminRow, type AdminActionSpec, type AdminViewSpec } from '@/api/admin';
+import { adminPost, type AdminRow, type AdminActionSpec, type AdminRowAction, type AdminViewSpec } from '@/api/admin';
 
 const suggestionStatus = [
   { label: '待处理', value: 'pending' }, { label: '已通过', value: 'approved' }, { label: '已驳回', value: 'rejected' },
   { label: '已合并', value: 'merged' }, { label: '全部', value: 'all' },
 ];
+const suggestionRowActions: AdminRowAction[] = [
+  { label: '通过', action: 'recommend-suggestion-review', when: (row) => row.review_status !== 'approved', payload: (row) => ({ id: row.id, action: 'approve', reason: '后台审核通过' }), confirm: '确认通过这条推荐申请？' },
+  { label: '驳回', action: 'recommend-suggestion-review', dangerous: true, when: (row) => row.review_status !== 'rejected', payload: (row) => ({ id: row.id, action: 'reject', reason: '后台审核驳回' }), confirm: '确认驳回这条推荐申请？' },
+  { label: '重开', action: 'recommend-suggestion-review', dangerous: true, when: (row) => row.review_status !== 'pending', payload: (row) => ({ id: row.id, action: 'reopen', reason: '后台重开' }), confirm: '确认重开这条推荐申请？' },
+];
 const suggestionViews: AdminViewSpec[] = [
-  { label: '推荐申请', action: 'recommend-suggestions', detailAction: 'recommend-suggestion-detail', statusOptions: suggestionStatus },
+  { label: '推荐申请', action: 'recommend-suggestions', detailAction: 'recommend-suggestion-detail', statusOptions: suggestionStatus, rowActions: suggestionRowActions },
 ];
 const suggestionActions: AdminActionSpec[] = [
   { label: '申请通过', action: 'recommend-suggestion-review', defaults: { id: '', action: 'approve', merged_into: '', reason: '' } },
