@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.lens
@@ -201,8 +202,12 @@ fun FloatingPillBar(
     )
     val hasLensGlass = glassEnabled && floating && backdrop != null && lensSeeThrough
     val tabsBackdrop = if (hasLensGlass) rememberLayerBackdrop() else null
-    // 镜片只读底栏那一层（底 + 图标），不再叠加模糊页面；否则镜片是一块和底栏颜色不同的磨砂。
-    val lensBackdrop = tabsBackdrop ?: backdrop
+    // 镜片里要看到两样：底下的页面（透明，不是底栏的实底色）+ 压在镜片上的主色图标。
+    val lensBackdrop = if (hasLensGlass && backdrop != null && tabsBackdrop != null) {
+        rememberCombinedBackdrop(backdrop, tabsBackdrop)
+    } else {
+        backdrop
+    }
     val currentOnGlassActiveChange by rememberUpdatedState(onGlassActiveChange)
     DisposableEffect(Unit) {
         onDispose {
@@ -438,15 +443,14 @@ fun FloatingPillBar(
                     }
 
                     if (hasLensGlass && lensLifted && backdrop != null) {
-                        // 镜片采样的是底栏本身（实底 + 图标），不是模糊后的页面：
-                        // 这样镜片中心是清楚的，只有折射 / 白边 / 投影，不再是一块模糊的磨砂。
+                        // 只录一层"主色图标"（透明底），给镜片当叠加内容：
+                        // 镜片本身读的是页面（透明），不是底栏的实底色。
                         Row(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .clearAndSetSemantics {}
                                 .alpha(0f)
                                 .layerBackdrop(tabsBackdrop!!)
-                                .background(barColor, RoundedCornerShape(percent = 50))
                                 .graphicsLayer { colorFilter = ColorFilter.tint(colors.primary) }
                                 .padding(horizontal = BarPadding),
                             verticalAlignment = Alignment.CenterVertically,
