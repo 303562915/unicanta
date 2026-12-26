@@ -1349,6 +1349,19 @@ class PlanRepository(
         token: String = "",
     ): String? = edgeGet(path = path, query = query, token = token)
 
+    /** 这个应用有多少账号收藏了它；读不到返回 null，页面就不显示数字。 */
+    suspend fun favoriteAppCount(packageName: String): Int? {
+        val pkg = packageName.trim()
+        if (pkg.isEmpty()) return null
+        val text = edgeReadJson(
+            path = "/api/v1/favorite-apps",
+            query = listOf("count" to "1", "package" to pkg),
+        ) ?: return null
+        return runCatching {
+            json.parseToJsonElement(text).jsonObject["count"]?.jsonPrimitive?.intOrNull
+        }.getOrNull()
+    }
+
     /**
      * 一个包的级别修正（`level_fixes_for`），原样返回 JSON。
      *

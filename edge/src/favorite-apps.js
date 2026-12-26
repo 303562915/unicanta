@@ -62,6 +62,23 @@ export async function favoriteApps(request, env = {}) {
     return json({ error: "method_not_allowed" }, 405);
   }
   if (!env.DB?.prepare) return json({ error: "not_ready" }, 503);
+
+  // 公开收藏数：应用详情页的星标旁边要显示「多少人收藏了它」。
+  // 只读一个 COUNT，不返回任何用户信息；不要求登录。
+  const url = new URL(request.url);
+  if (request.method === "GET" && url.searchParams.get("count") === "1") {
+    const pkg = (url.searchParams.get("package") ?? "").trim().slice(0, 200);
+    if (pkg.length < 3) return json({ error: "invalid_package" }, 400);
+    try {
+      const row = await env.DB.prepare(
+        "SELECT COUNT(*) AS n FROM favorite_apps WHERE package = ?",
+      ).bind(pkg).first();
+      return json({ package: pkg, count: Number(row?.n) || 0 });
+    } catch (error) {
+      return json({ error: "favorite_count_read_failed", message: String(error?.message || error).slice(0, 160) }, 503);
+    }
+  }
+
   if (!env.IDENTITY_HMAC_SECRET) return json({ error: "identity_unavailable" }, 503);
 
   const identity = await ensureIdentity(request, env);

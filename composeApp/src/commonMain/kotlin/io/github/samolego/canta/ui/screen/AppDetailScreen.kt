@@ -661,7 +661,11 @@ fun AppDetailScreen(
     var mine by remember(packageName) { mutableStateOf(cached?.mine) }
     // 这个应用有没有被本机收藏：星标按钮读它，收藏页「应用」栏读同一份 [AppSavedStore]。
     var appSaved by remember(packageName, savedApps) { mutableStateOf(savedApps?.isSaved(packageName) == true) }
-    var savedAppCount by remember(packageName, savedApps) { mutableIntStateOf(savedApps?.savedCount() ?: 0) }
+    // 这个应用被多少账号收藏；读不到就保持 null，星标旁边不显示数字。
+    var favoriteCount by remember(packageName, repository) { mutableStateOf<Int?>(null) }
+    LaunchedEffect(packageName, repository) {
+        favoriteCount = repository?.favoriteAppCount(packageName)
+    }
     var votes by remember(packageName) { mutableStateOf(cached?.votes ?: PackageVotes.EMPTY) }
     var voting by remember { mutableStateOf(false) }
     /**
@@ -1511,7 +1515,9 @@ fun AppDetailScreen(
                                 .clickable {
                                     val nowSaved = savedApps.toggleSaved(packageName)
                                     appSaved = nowSaved
-                                    savedAppCount = savedApps.savedCount()
+                                    favoriteCount = favoriteCount?.let {
+                                        (it + if (nowSaved) 1 else -1).coerceAtLeast(0)
+                                    }
                                     if (!nowSaved) {
                                         favoriteUpdates?.forget(FavoriteKind.APP, packageName)
                                     } else if (commentsInitiallyLoaded) {
@@ -1538,10 +1544,10 @@ fun AppDetailScreen(
                                     MaterialTheme.colorScheme.onSurface
                                 },
                             )
-                            if (savedAppCount > 0) {
+                            favoriteCount?.takeIf { it > 0 }?.let { count ->
                                 Spacer(Modifier.width(3.dp))
                                 Text(
-                                    text = "$savedAppCount",
+                                    text = "$count",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface,

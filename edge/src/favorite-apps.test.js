@@ -23,6 +23,9 @@ function fakeDb({ counts = {}, favorites = [], emails = [] } = {}) {
           if (sql.includes("FROM comments_visible")) {
             return { n: state.counts[args[0]] ?? 0 };
           }
+          if (sql.includes("COUNT(*) AS n FROM favorite_apps WHERE package = ?")) {
+            return { n: state.favorites.filter((f) => f.package === args[0]).length };
+          }
           return null;
         },
         async all() {
@@ -148,6 +151,27 @@ describe("favoriteApps", () => {
         envOf(db),
       );
       expect(response.status).toBe(401);
+    } finally {
+      mockIdentity.userId = "10003";
+    }
+  });
+
+  it("returns a public favorite count without an identity", async () => {
+    mockIdentity.userId = "";
+    try {
+      const db = fakeDb({
+        favorites: [
+          { user_id: "10003", package: "com.a" },
+          { user_id: "10009", package: "com.a" },
+          { user_id: "10010", package: "com.b" },
+        ],
+      });
+      const response = await favoriteApps(
+        new Request("https://edge.test/api/v1/favorite-apps?count=1&package=com.a", { method: "GET" }),
+        envOf(db),
+      );
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ package: "com.a", count: 2 });
     } finally {
       mockIdentity.userId = "10003";
     }
