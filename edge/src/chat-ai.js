@@ -126,11 +126,11 @@ export async function loadAiDeletionContext(env, conversationId, askedBy) {
       .filter((row) => row && Number(row.is_public) === 1);
 
     if (!ownRecord && otherRecords.length === 0) {
-      return "【卸载记录查询结果】提问者本人没有同步卸载/停用记录，本群也没有可用的已分享记录。请先提醒提问者开启「上传云端」并分享「我的卸载记录」；在拿到本人记录前，不要根据其他机型猜具体包名。";
+      return "【卸载记录查询结果】提问者本人还没有上传卸载/停用记录，本群也没有可用的已分享记录。请直接引导他打开 UniCanta 的「备份与恢复」页，点右上角的云朵图标「同步到云端」上传当前记录，上传后再 @ 我分析；不要让他分享卡片，也不要根据其他机型猜具体包名。";
     }
 
     const intro = "【D1 卸载记录分析依据】\n";
-    const footer = "\n\n请优先按提问者本人设备与卸载包名匹配故障；群友记录只能作旁证，不能当作提问者卸载过的证据。没有明确包名依据时说明不确定，不编造。";
+    const footer = "\n\n请优先按提问者本人设备与卸载包名匹配故障；群友记录只能作旁证，不能当作提问者卸载过的证据。若提问者本人记录缺失，直接引导他去「备份与恢复」页点右上角「同步到云端」上传，不要走旧的分享卡片流程。没有明确包名依据时说明不确定，不编造。";
     let remaining = Math.max(0, MAX_CONTEXT_CHARACTERS - intro.length - footer.length);
     const sections = [];
     if (ownRecord) {
@@ -138,7 +138,7 @@ export async function loadAiDeletionContext(env, conversationId, askedBy) {
       sections.push(own);
       remaining -= own.length + 2;
     } else {
-      const missing = `【提问者本人卸载记录 owner=${requester}】没有找到同步记录；不得用群友清单代替。`;
+      const missing = `【提问者本人卸载记录 owner=${requester}】没有找到上传记录；请引导提问者到「备份与恢复」页点右上角「同步到云端」上传，不得用群友清单代替。`;
       sections.push(missing);
       remaining -= missing.length + 2;
     }
@@ -156,7 +156,7 @@ export async function loadAiDeletionContext(env, conversationId, askedBy) {
       ok: false,
       error: String(error?.message || error).slice(0, 160),
     }));
-    return "【卸载记录查询结果】D1 记录读取暂时失败。请告知提问者当前读不到云端卸载记录，先分享「我的卸载记录」或稍后重试；不要推测具体包名。";
+    return "【卸载记录查询结果】D1 记录读取暂时失败。请告知提问者当前读不到云端卸载记录，去「备份与恢复」页重新点右上角「同步到云端」上传，或稍后重试；不要推测具体包名。";
   }
 }
 

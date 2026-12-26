@@ -75,7 +75,9 @@ describe("chat AI deletion-record context", () => {
 
     const result = await loadAiDeletionContext({ DB: db }, 18, "10");
 
-    expect(result).toContain("提问者本人卸载记录 owner=10】没有找到同步记录");
+    expect(result).toContain("提问者本人卸载记录 owner=10】没有找到上传记录");
+    expect(result).toContain("备份与恢复");
+    expect(result).toContain("同步到云端");
     expect(result).toContain("群内已分享记录 owner=20");
     expect(result).toContain("不得用群友清单代替");
   });
@@ -83,7 +85,9 @@ describe("chat AI deletion-record context", () => {
   it("explains when neither own nor shared records exist", async () => {
     const result = await loadAiDeletionContext({ DB: contextDb() }, 18, "10");
 
-    expect(result).toContain("提问者本人没有同步卸载/停用记录");
+    expect(result).toContain("提问者本人还没有上传卸载/停用记录");
+    expect(result).toContain("备份与恢复");
+    expect(result).toContain("同步到云端");
     expect(result).toContain("不要根据其他机型猜具体包名");
   });
 
@@ -119,6 +123,7 @@ describe("chat AI deletion-record context", () => {
     const result = await loadAiDeletionContext({ DB: contextDb({ fail: true }) }, 18, "10");
 
     expect(result).toContain("D1 记录读取暂时失败");
+    expect(result).toContain("备份与恢复");
     expect(result).toContain("不要推测具体包名");
   });
 
