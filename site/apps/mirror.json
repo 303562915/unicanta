@@ -149,10 +149,10 @@
       "name": "unicanta",
       "package": "io.github.a303562915.unicanta",
       "repo": "303562915/unicanta",
-      "sha256": "247f41d9eee3df4bb44e1853a5d7542a131814efb1c3f52edf26e412653a617a",
-      "size": 24385359,
-      "source": "https://github.com/303562915/unicanta/releases/download/v4.3.63/androidApp-release.apk",
-      "tag": "v4.3.63",
+      "sha256": "4dd104b3e5c423ba2c43d1378348562d1716c9009bbd53144f501b3be8634e29",
+      "size": 24469503,
+      "source": "https://github.com/303562915/unicanta/releases/download/v4.3.65/androidApp-release.apk",
+      "tag": "v4.3.65",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/303562915__unicanta/latest.apk"
     },
     {
@@ -431,6 +431,17 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/jay3-yy__BiliPai/latest.apk"
     },
     {
+      "asset": "app-release.apk",
+      "name": "Pensum",
+      "package": "com.troikoss.pensum",
+      "repo": "troikoss/Pensum",
+      "sha256": "3304472e68b92d15e0cc326b86c589b9401b48085e52f2ff260de6e23a7c6342",
+      "size": 8324078,
+      "source": "https://github.com/troikoss/Pensum/releases/download/v0.1.0-beta/app-release.apk",
+      "tag": "v0.1.0-beta",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/troikoss__Pensum/latest.apk"
+    },
+    {
       "asset": "app-release-sign.apk",
       "name": "ShizuCoreFetch",
       "package": "xyz.siwane.shizucorefetch",
@@ -527,5 +538,5 @@
       "repo": "PeterCxy/Shelter"
     }
   ],
-  "updated_at": "2026-12-25T22:57:52Z"
+  "updated_at": "2026-12-26T05:56:37Z"
 }
