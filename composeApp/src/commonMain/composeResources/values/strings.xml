@@ -2878,7 +2878,7 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="ca_notify_on">Message alerts are on</string>
     <string name="ca_notify_off">No notification permission, so the system won't show message alerts</string>
     <string name="ca_identity_missing">No identity number yet — connect to the network and retry</string>
-    <string name="ca_record_unsynced">Uninstall records aren't synced yet: open the Uninstall records page, tap the cloud icon in the top bar, then share</string>
+    <string name="ca_record_unsynced">Uninstall records haven't been uploaded yet: open Backup &amp; restore, then tap the cloud icon "Sync to the cloud" in the top bar to upload</string>
     <string name="ca_my_records">My uninstall records</string>
     <string name="ca_records_sent">Uninstall records sent</string>
     <string name="ca_send_failed">Send failed — check the network and retry</string>

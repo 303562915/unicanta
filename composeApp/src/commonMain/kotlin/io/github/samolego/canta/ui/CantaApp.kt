@@ -4047,7 +4047,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                             }
                         }
                     },
-                    // 「+」面板点「卸载记录」：先查有没有同步云端，没同步/设私密就提示怎么去同步，同步了才发卡片。
+                    // 「+」面板点「卸载记录」：没同步/设私密就直接跳到「备份与恢复」页引导上传，已公开才发卡片。
                     requestShareDeletion = {
                         val me = chatOwner
                         if (me.isEmpty()) {
@@ -4057,6 +4057,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                             val record = communityRepository.deletionGet(me)
                             if (record == null || !record.isPublic) {
                                 platform.showMessage(txtRecordUnsynced)
+                                navController.navigate(Screen.DeletionList.route)
                                 false
                             } else {
                                 val ok = socialRepository.sendShare(

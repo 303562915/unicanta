@@ -2814,7 +2814,7 @@
     <string name="ca_notify_on">消息提醒已开启</string>
     <string name="ca_notify_off">没有通知权限，系统不会显示消息提醒</string>
     <string name="ca_identity_missing">身份号还没拿到，连上网络再试</string>
-    <string name="ca_record_unsynced">还没同步卸载记录：先去「卸载记录」页点顶栏的云图标同步，再来分享</string>
+    <string name="ca_record_unsynced">还没上传卸载记录：先去「备份与恢复」页点右上角的云朵图标「同步到云端」上传</string>
     <string name="ca_my_records">我的卸载记录</string>
     <string name="ca_records_sent">已发送卸载记录</string>
     <string name="ca_send_failed">发送失败，检查网络后再试</string>
