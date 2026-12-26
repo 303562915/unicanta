@@ -48,6 +48,9 @@ describe("private haoka catalog", () => {
       if (String(url).includes("/api/Products/Query")) {
         return jsonResponse({ code: 0, count: 1, data: [queryPage(String(url))] });
       }
+      if (String(url).includes("/api/Products/NewProduct")) {
+        return jsonResponse({ code: 0, count: 0, data: [] });
+      }
       throw new Error(`unexpected ${url}`);
     }));
 
@@ -56,8 +59,9 @@ describe("private haoka catalog", () => {
     expect(result.categories.mobile).toEqual(["m1"]);
     expect(result.categories.broadband).toEqual(["b1"]);
     expect(result.products.map((item) => item.id)).toEqual(["m1", "b1"]);
-    expect(calls).toHaveLength(2);
-    expect(calls.every((url) => url.includes("Products/Query"))).toBe(true);
+    expect(calls).toHaveLength(3);
+    expect(calls.filter((url) => url.includes("Products/Query"))).toHaveLength(2);
+    expect(calls.some((url) => url.includes("Products/NewProduct"))).toBe(true);
   });
 
   it("logs in through OCR when the stored token is expired", async () => {
@@ -81,6 +85,9 @@ describe("private haoka catalog", () => {
       }
       if (target.includes("/api/Products/Query")) {
         return jsonResponse({ code: 0, count: 1, data: [queryPage(target)] });
+      }
+      if (target.includes("/api/Products/NewProduct")) {
+        return jsonResponse({ code: 0, count: 0, data: [] });
       }
       throw new Error(`unexpected ${target}`);
     }));

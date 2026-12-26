@@ -45,8 +45,17 @@ data class HaokaUpdateEvent(
     val createdAt: String = "",
 )
 
+data class HaokaRecentProduct(
+    val id: String = "",
+    val name: String = "",
+    val category: String = "",
+    val createdAt: String = "",
+)
+
 data class HaokaUpdates(
     val events: List<HaokaUpdateEvent> = emptyList(),
+    val recentNew: List<HaokaRecentProduct> = emptyList(),
+    val recentUpdatedAt: String = "",
     val checkedAt: String = "",
 )
 
@@ -173,8 +182,19 @@ class HaokaWatchStore(
                         createdAt = item["createdAt"]?.jsonPrimitive?.contentOrNull.orEmpty(),
                     )
                 }.orEmpty()
+                val recentNew = root["recentNew"]?.jsonArray?.mapNotNull { element ->
+                    val item = element as? kotlinx.serialization.json.JsonObject ?: return@mapNotNull null
+                    HaokaRecentProduct(
+                        id = item["id"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                        name = item["name"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                        category = item["category"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                        createdAt = item["createdAt"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    )
+                }.orEmpty()
                 HaokaUpdates(
                     events = events,
+                    recentNew = recentNew,
+                    recentUpdatedAt = root["recentUpdatedAt"]?.jsonPrimitive?.contentOrNull.orEmpty(),
                     checkedAt = root["checkedAt"]?.jsonPrimitive?.contentOrNull.orEmpty(),
                 )
             }

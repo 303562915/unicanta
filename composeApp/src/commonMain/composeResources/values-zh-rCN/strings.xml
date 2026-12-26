@@ -4265,6 +4265,8 @@
     <string name="haoka_changes_view">查看</string>
     <string name="haoka_watch_title">上新提醒</string>
     <string name="haoka_updates_title">上新 / 下架</string>
+    <string name="haoka_updates_latest_title">后台最新新品</string>
+    <string name="haoka_updates_history_title">上新 / 下架记录</string>
     <string name="haoka_updates_note">后台定时对比私域在售商品；首次检查只建立基线，之后记录新上架和从在售列表消失的商品。</string>
     <string name="haoka_updates_empty">暂时没有上新或下架记录</string>
     <string name="haoka_updates_loading">正在加载更新记录…</string>

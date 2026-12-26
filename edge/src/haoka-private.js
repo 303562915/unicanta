@@ -202,6 +202,22 @@ async function fetchCategory(env, tokenState, isKuan, requestState) {
   return { ids: [...ids], products: [...products.values()] };
 }
 
+async function fetchNewProducts(env, tokenState, requestState) {
+  let result = await apiGet(env, tokenState.value, "api/Products/NewProduct?page=1&limit=20", requestState);
+  if (result.unauthorized) {
+    tokenState.value = await login(env, requestState);
+    result = await apiGet(env, tokenState.value, "api/Products/NewProduct?page=1&limit=20", requestState);
+  }
+  if (result.unauthorized) throw new Error("haoka_private_unauthorized");
+  const items = Array.isArray(result.body?.data) ? result.body.data : [];
+  return items.map((item) => ({
+    id: String(item?.productIDStr || item?.productID || "").trim(),
+    name: String(item?.productName || "").trim().slice(0, 240),
+    category: Number(item?.isNewKuan) === 1 ? "broadband" : "mobile",
+    createdAt: String(item?.publicTime || item?.createTime || "").trim(),
+  })).filter((item) => item.id);
+}
+
 /** Fetch the logged-in agent's own on-sale catalog (mobile and broadband) from the private backend. */
 export async function fetchPrivateCatalog(env) {
   if (!env.HAOKA_USER || !env.HAOKA_PASSWORD) throw new Error("haoka_private_credentials_missing");
@@ -210,6 +226,7 @@ export async function fetchPrivateCatalog(env) {
   if (!tokenState.value) tokenState.value = await login(env, requestState);
   const mobile = await fetchCategory(env, tokenState, 0, requestState);
   const broadband = await fetchCategory(env, tokenState, 1, requestState);
+  const newProducts = await fetchNewProducts(env, tokenState, requestState);
   const products = new Map();
   for (const item of [...mobile.products, ...broadband.products]) {
     if (!products.has(item.id)) products.set(item.id, item);
@@ -217,5 +234,6 @@ export async function fetchPrivateCatalog(env) {
   return {
     products: [...products.values()],
     categories: { mobile: mobile.ids, broadband: broadband.ids },
+    newProducts,
   };
 }

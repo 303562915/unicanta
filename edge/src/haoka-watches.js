@@ -123,14 +123,22 @@ export async function haokaUpdates(request, env = {}) {
   const rawLimit = Number(new URL(request.url).searchParams.get("limit") || 100);
   const limit = Number.isFinite(rawLimit) ? Math.min(100, Math.max(1, Math.trunc(rawLimit))) : 100;
   try {
-    const [events, meta] = await Promise.all([
+    const [events, meta, recent] = await Promise.all([
       env.DB.prepare(
         `SELECT id, category, kind, product_id, name, created_at
            FROM haoka_catalog_events
           ORDER BY id DESC LIMIT ?`,
       ).bind(limit).all(),
       env.DB.prepare("SELECT last_success_at FROM haoka_catalog_meta WHERE id = 1").first(),
+      env.DB.prepare("SELECT new_products_json, updated_at FROM haoka_private_recent WHERE id = 1").first(),
     ]);
+    let recentNew = [];
+    try {
+      const parsed = JSON.parse(String(recent?.new_products_json || "[]"));
+      recentNew = Array.isArray(parsed) ? parsed.slice(0, 30) : [];
+    } catch {
+      recentNew = [];
+    }
     return json({
       updates: (events?.results || []).map((row) => ({
         id: Number(row.id || 0),
@@ -140,6 +148,8 @@ export async function haokaUpdates(request, env = {}) {
         name: String(row.name || ""),
         createdAt: String(row.created_at || ""),
       })),
+      recentNew,
+      recentUpdatedAt: String(recent?.updated_at || ""),
       checkedAt: String(meta?.last_success_at || ""),
     });
   } catch (error) {

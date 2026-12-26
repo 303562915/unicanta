@@ -184,6 +184,7 @@ export async function syncHaokaCatalog(env = {}, options = {}) {
 
     if (events.length > 2000) throw new Error("haoka_events_too_large");
     const db = env.DB;
+    const recentNew = Array.isArray(snapshot.newProducts) ? snapshot.newProducts.slice(0, 30) : [];
     const statements = [
       db.prepare(
         `INSERT INTO haoka_catalog_meta (id, generation, complete, last_attempt_at, last_success_at, last_error, product_count)
@@ -199,6 +200,11 @@ export async function syncHaokaCatalog(env = {}, options = {}) {
            products_json=excluded.products_json, categories_json=excluded.categories_json,
            updated_at=excluded.updated_at`,
       ).bind(generation, JSON.stringify([...products.values()]), JSON.stringify(categories), attempt),
+      db.prepare(
+        `INSERT INTO haoka_private_recent (id, new_products_json, updated_at)
+         VALUES (1,?,?)
+         ON CONFLICT(id) DO UPDATE SET new_products_json=excluded.new_products_json, updated_at=excluded.updated_at`,
+      ).bind(JSON.stringify(recentNew), attempt),
     ];
     if (events.length) {
       // One bound JSON parameter avoids D1's per-query parameter cap when a refresh changes

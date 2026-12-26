@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.samolego.canta.data.haoka.HaokaRecentProduct
 import io.github.samolego.canta.data.haoka.HaokaUpdateEvent
 import io.github.samolego.canta.data.haoka.HaokaWatchStore
 import io.github.samolego.canta.ui.component.ScreenTopBar
@@ -48,6 +49,8 @@ import io.github.samolego.canta.generated.resources.haoka_updates_broadband
 import io.github.samolego.canta.generated.resources.haoka_updates_checked
 import io.github.samolego.canta.generated.resources.haoka_updates_empty
 import io.github.samolego.canta.generated.resources.haoka_updates_failed
+import io.github.samolego.canta.generated.resources.haoka_updates_history_title
+import io.github.samolego.canta.generated.resources.haoka_updates_latest_title
 import io.github.samolego.canta.generated.resources.haoka_updates_loading
 import io.github.samolego.canta.generated.resources.haoka_updates_mobile
 import io.github.samolego.canta.generated.resources.haoka_updates_note
@@ -62,6 +65,8 @@ internal fun HaokaUpdatesScreen(
     onNavigateBack: () -> Unit,
 ) {
     var updates by remember { mutableStateOf(emptyList<HaokaUpdateEvent>()) }
+    var recentNew by remember { mutableStateOf(emptyList<HaokaRecentProduct>()) }
+    var recentUpdatedAt by remember { mutableStateOf("") }
     var checkedAt by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf("") }
@@ -75,6 +80,8 @@ internal fun HaokaUpdatesScreen(
         val result = store?.loadUpdates()
         if (result != null) {
             updates = result.events
+            recentNew = result.recentNew
+            recentUpdatedAt = result.recentUpdatedAt
             checkedAt = result.checkedAt
         } else {
             error = if (store == null) "unavailable" else "network"
@@ -113,16 +120,46 @@ internal fun HaokaUpdatesScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = scheme.onSurfaceVariant,
                     )
-                    if (checkedAt.isNotBlank()) {
+                    val shownCheckedAt = checkedAt.ifBlank { recentUpdatedAt }
+                    if (shownCheckedAt.isNotBlank()) {
                         Text(
                             text = stringResource(
                                 Res.string.haoka_updates_checked,
-                                checkedAt.replace('T', ' ').take(16),
+                                shownCheckedAt.replace('T', ' ').take(16),
                             ),
                             style = MaterialTheme.typography.labelSmall,
                             color = scheme.onSurfaceVariant,
                         )
                     }
+                }
+            }
+            if (recentNew.isNotEmpty()) {
+                item {
+                    Text(
+                        text = stringResource(Res.string.haoka_updates_latest_title) + " · ${recentNew.size}",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = scheme.onSurface,
+                    )
+                }
+                items(recentNew, key = { "recent-${it.id}" }) { item ->
+                    HaokaUpdateRow(
+                        HaokaUpdateEvent(
+                            category = item.category,
+                            kind = "added",
+                            productId = item.id,
+                            name = item.name,
+                            createdAt = item.createdAt,
+                        ),
+                    )
+                }
+                item {
+                    Text(
+                        text = stringResource(Res.string.haoka_updates_history_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = scheme.onSurface,
+                    )
                 }
             }
             when {
