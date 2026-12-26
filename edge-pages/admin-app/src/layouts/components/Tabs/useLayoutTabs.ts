@@ -89,7 +89,7 @@ export function useLayoutTabs(
 
   const handleTabClick = (fullPath: string) => {
     if (fullPath === route.fullPath) return;
-    router.push({ path: fullPath });
+    router.push(fullPath);
   };
 
   let sortableInstance: Sortable | undefined;

@@ -24,6 +24,7 @@
         role="tab"
         :aria-selected="activeTab === item.path"
         @click="handleTabClick(item.path)"
+        @mousedown.middle.prevent="handleTabMiddleClick(item)"
         @contextmenu.stop.prevent="handleTabsMenuChildren(item.path, $event)"
       >
         <span v-if="tabsStyle === 'google'" class="line" aria-hidden="true"></span>
@@ -96,6 +97,11 @@ const {
   handleTabsMenuParent,
   handleTabsMenuChildren
 } = useLayoutTabs(getTrackEl, { tabMenuRef, scrollNavRef });
+
+function handleTabMiddleClick(item: any) {
+  if (!getClosable(item)) return;
+  removeTab(item.path);
+}
 </script>
 
 <style lang="scss" scoped>
