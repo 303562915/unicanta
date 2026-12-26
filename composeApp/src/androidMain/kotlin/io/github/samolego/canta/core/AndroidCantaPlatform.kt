@@ -3790,9 +3790,7 @@ class AndroidCantaPlatform(
      * 不弹红字：这只是"优先"那一步，用户没要求看见它失败。
      */
     private fun handOffToInstaller(file: File, installer: String): Boolean {
-        val uri = runCatching {
-            FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
-        }.getOrNull() ?: return false
+        val uri = shareableUri(file) ?: return false
         val intent = Intent(Intent.ACTION_VIEW).apply {
             setPackage(installer)
             setDataAndType(uri, "application/vnd.android.package-archive")
@@ -3816,7 +3814,7 @@ class AndroidCantaPlatform(
     override fun requestInstall(path: String): Boolean {
         val file = File(path)
         if (!file.exists()) return false
-        val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+        val uri = shareableUri(file) ?: return false
         val intent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "application/vnd.android.package-archive")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -3828,6 +3826,24 @@ class AndroidCantaPlatform(
             LogUtils.w(LogUtils.UPDATE_TAG, "没有安装器接这个更新包：$e")
             false
         }
+    }
+
+    /** FileProvider only serves configured roots; stage an outside APK under cache/share first. */
+    private fun shareableUri(file: File): Uri? {
+        val authority = context.packageName + ".fileprovider"
+        runCatching { FileProvider.getUriForFile(context, authority, file) }
+            .getOrNull()
+            ?.let { return it }
+        return runCatching {
+            val directory = File(context.cacheDir, SHARE_DIRECTORY).apply { mkdirs() }
+            val copy = File(directory, file.name)
+            if (file.canonicalPath != copy.canonicalPath) {
+                file.inputStream().use { input ->
+                    copy.outputStream().use { output -> input.copyTo(output) }
+                }
+            }
+            FileProvider.getUriForFile(context, authority, copy)
+        }.getOrNull()
     }
 
     private fun writeExternalFile(fileName: String, content: String): String? {
