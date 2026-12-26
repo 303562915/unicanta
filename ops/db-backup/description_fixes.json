@@ -1417,7 +1417,7 @@
  },
  {
   "agrees": 0,
-  "applied": false,
+  "applied": true,
   "author": "小米15 HyperOS 4.0.5.0",
   "author_id": "21933",
   "body": "Android Services Library（小米 / HyperOS）\n \n对应包名： com.google.android.ext.services \n​\n类型：Google 的 ExtServices 可更新系统模块，无桌面图标。\n​\n作用：提供通知排序、通知助手、自动填充字段识别、文本分类、分享目标排序、存储缓存配额管理和包看门狗等系统能力。\n\n卸载后果：可能影响通知排序、自动填充、文本识别和分享排序。",

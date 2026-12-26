@@ -238,6 +238,20 @@
   "superseded_at": null
  },
  {
+  "agrees": 0,
+  "applied": true,
+  "applied_at": "2026-12-26T03:40:11.686000Z",
+  "author": "",
+  "author_id": "",
+  "created_at": "2026-12-26T03:40:11.686000Z",
+  "disagrees": 0,
+  "id": 1798256411686311,
+  "notes": {},
+  "pkg": "com.mobiletools.systemhelper",
+  "removal": "Recommended",
+  "superseded_at": null
+ },
+ {
   "agrees": 1,
   "applied": false,
   "applied_at": null,

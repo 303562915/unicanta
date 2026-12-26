@@ -1860,18 +1860,6 @@
   "target": "com.android.virtualization.terminal"
  },
  {
-  "author": "我是你爹",
-  "author_id": "10362",
-  "body": "[安排]",
-  "created_at": "2026-11-22T16:37:05.091829Z",
-  "device_model": "REDMI K90",
-  "id": 117,
-  "kind": "plan",
-  "parent_id": null,
-  "system_name": "HyperOS 3",
-  "target": "34"
- },
- {
   "author": "蔡徐坤",
   "author_id": "11578",
   "body": "不用AI随便删",
@@ -13656,6 +13644,114 @@
   "target": "4"
  },
  {
+  "author": "叮咚哒",
+  "author_id": "34108",
+  "body": "可以删除，不影响指纹，一加手机",
+  "created_at": "2026-12-26T00:37:25.589000Z",
+  "device_model": "ONEPLUS A5000",
+  "id": 1798245445589838,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "Android",
+  "target": "com.tencent.soter.soterserver"
+ },
+ {
+  "author": "孙笑川够罕见",
+  "author_id": "28800",
+  "body": "com.oplus.overlay.comms 是 realme UI 自带的静态资源覆盖层（RRO），不是 App，也没有后台进程、耗电或遥测，整个 APK 只有 4KB。路径：/product/overlay/OplusConfigOverlayComms它覆盖系统 android 框架的两条字符串资源：\nconfig_defaultDialer = com.android.contacts（默认电话）\nconfig_defaultSms = com.android.mms（默认短信）作用就是指定系统默认的拨号和短信应用是自带的那两个建议保持启用，别停用。它不占内存、不联网、不会提高续航；停用后可能出现默认电话/短信未设置、弹选择框或电话短信功能异常。UniCanta 里跳过它即可。",
+  "created_at": "2026-12-26T00:41:32.534000Z",
+  "device_model": "真我GT5 Pro",
+  "id": 1798245692534057,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "realme UI 6.0",
+  "target": "com.oplus.overlay.comms"
+ },
+ {
+  "author": "kakabo",
+  "author_id": "13785",
+  "body": "强烈推荐，自定义程度高，小白高手都可以用，缺点是界面一般，操作逻辑不一样",
+  "created_at": "2026-12-26T02:51:48.035000Z",
+  "device_model": "OPPO Find X7",
+  "id": 1798253508035918,
+  "kind": "recommend",
+  "parent_id": null,
+  "system_name": "ColorOS 15.0.2",
+  "target": "https://github.com/KaringX/karing"
+ },
+ {
+  "author": "甘肃人",
+  "author_id": "10116",
+  "body": "1",
+  "created_at": "2026-12-26T02:55:45.022000Z",
+  "device_model": "Redmi Note 10 Pro",
+  "id": 1798253745022037,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "MIUI 140",
+  "target": "com.mobiletools.systemhelper"
+ },
+ {
+  "author": "kakabo",
+  "author_id": "13785",
+  "body": "适合小白，一键操作",
+  "created_at": "2026-12-26T02:57:35.809000Z",
+  "device_model": "OPPO Find X7",
+  "id": 1798253855809998,
+  "kind": "recommend",
+  "parent_id": null,
+  "system_name": "ColorOS 15.0.2",
+  "target": "https://github.com/hiddify/hiddify-app"
+ },
+ {
+  "author": "kakabo",
+  "author_id": "13785",
+  "body": "安卓兼容surge几乎唯一选择？可自主性不大，适合机场用户",
+  "created_at": "2026-12-26T03:45:29.430000Z",
+  "device_model": "OPPO Find X7",
+  "id": 1798256729430131,
+  "kind": "recommend",
+  "parent_id": null,
+  "system_name": "ColorOS 15.0.2",
+  "target": "https://github.com/getsurfboard/surfboard"
+ },
+ {
+  "author": "kakabo",
+  "author_id": "13785",
+  "body": "机场用户clash订阅第一选择，简单无脑",
+  "created_at": "2026-12-26T03:45:56.826000Z",
+  "device_model": "OPPO Find X7",
+  "id": 1798256756826903,
+  "kind": "recommend",
+  "parent_id": null,
+  "system_name": "ColorOS 15.0.2",
+  "target": "https://github.com/MetaCubeX/ClashMetaForAndroid"
+ },
+ {
+  "author": "kakabo",
+  "author_id": "13785",
+  "body": "clash/mihomo内核强无敌，接管模式直接删除机场规则，还可以把自建节点融合到机场订阅",
+  "created_at": "2026-12-26T03:47:15.699000Z",
+  "device_model": "OPPO Find X7",
+  "id": 1798256835699310,
+  "kind": "recommend",
+  "parent_id": null,
+  "system_name": "ColorOS 15.0.2",
+  "target": "https://github.com/appshubcc/Bettbox"
+ },
+ {
+  "author": "kakabo",
+  "author_id": "13785",
+  "body": "karing作者的mihomo内核作品",
+  "created_at": "2026-12-26T03:49:24.066000Z",
+  "device_model": "OPPO Find X7",
+  "id": 1798256964066455,
+  "kind": "recommend",
+  "parent_id": null,
+  "system_name": "ColorOS 15.0.2",
+  "target": "https://github.com/KaringX/clashmi"
+ },
+ {
   "author": "ChihayaAnon",
   "author_id": "24590",
   "body": "然后这好玩意好像还需要一些虚拟化环境 不是你有这个玩意就能运行的",
@@ -18912,18 +19008,6 @@
   "target": "11"
  },
  {
-  "author": "我是你爹",
-  "author_id": "10362",
-  "body": "卸载这个，手机更加丝滑流畅",
-  "created_at": "2026-11-26T10:21:17.067566Z",
-  "device_model": "REDMI K90",
-  "id": 572,
-  "kind": "app",
-  "parent_id": null,
-  "system_name": "HyperOS 3.0.24",
-  "target": "android"
- },
- {
   "author": "珍德世泥鸭",
   "author_id": "13478",
   "body": "这个可以卸吗",
@@ -21682,18 +21766,6 @@
   "parent_id": null,
   "system_name": "ColorOS 17.0.0",
   "target": "com.heytap.speechassist"
- },
- {
-  "author": "我是你爹",
-  "author_id": "10362",
-  "body": "[白眼][666][666]",
-  "created_at": "2026-11-30T15:42:32.095492Z",
-  "device_model": "REDMI K90",
-  "id": 946,
-  "kind": "plan",
-  "parent_id": null,
-  "system_name": "HyperOS 3.0.24",
-  "target": "34"
  },
  {
   "author": "沟帮子烧鸡",

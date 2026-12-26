@@ -262,7 +262,7 @@
   "comments": 0,
   "created_at": "2026-12-25T01:26:28.727000Z",
   "id": 1798161988727679,
-  "likes": 1,
+  "likes": 2,
   "locked": false,
   "pinned": false,
   "tags_json": "[\"逆向\"]",
@@ -283,6 +283,21 @@
   "tags_json": "[\"逆向\"]",
   "title": "逆向分析来自抖音",
   "updated_at": "2026-12-25T01:26:28.727000Z"
+ },
+ {
+  "author": "elias",
+  "author_id": "10003",
+  "body": "直接用dhizuku给权限，设置页面，把权限切换到dhizuku，然后卸载\n具体办法\n下载dhizuku\n推荐应用 页面！搜索，下载\n根据提示让shizuku或者stellar给dhuzuku设备管理员权限，多用户vivo iqoo可以搜一下抖音怎么解决多用户，群里我也发了视频，不会就问别人\n成功牛授权unicanta权限\n回到unicanta设置页面，切换dhizuku\n\n选择软件，卸载即可\n\n![图片](https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E8%AF%84%E8%AE%BA/1798256030634-377479221.png)\n\n",
+  "category": "分享",
+  "comments": 0,
+  "created_at": "2026-12-26T03:34:19.627000Z",
+  "id": 1798256059627894,
+  "likes": 0,
+  "locked": false,
+  "pinned": false,
+  "tags_json": "[\"教程\"]",
+  "title": "shizuku/sstellar卸载不了的方法",
+  "updated_at": "2026-12-26T03:34:19.627000Z"
  },
  {
   "author": "大超",

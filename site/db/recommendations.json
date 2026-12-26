@@ -932,21 +932,6 @@
  {
   "agrees": 8,
   "applied": false,
-  "author": "秋山",
-  "author_id": "31165",
-  "category": "system",
-  "created_at": "2026-12-24T12:47:47.066000Z",
-  "disagrees": 0,
-  "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/pass-with-high-score-universal-installer.png",
-  "id": 1798116467066892,
-  "license": "",
-  "name": "universal-installer",
-  "summary": "",
-  "url": "https://github.com/pass-with-high-score/universal-installer"
- },
- {
-  "agrees": 7,
-  "applied": false,
   "author": "muzu",
   "author_id": "17228",
   "category": "video",
@@ -958,6 +943,36 @@
   "name": "哈基米",
   "summary": "以Rust为核心实现的本地TLS代理，用于直连 GitHub、Pixiv、AO3、E-Hentai、Hanime、Steam、Poipiku、Hugging Face 站点，支持Windows/macOS/Android",
   "url": "https://github.com/NLick47/hakimi"
+ },
+ {
+  "agrees": 8,
+  "applied": false,
+  "author": "蜡笔小新",
+  "author_id": "26811",
+  "category": "privacy",
+  "created_at": "2026-12-23T06:52:51.442000Z",
+  "disagrees": 1,
+  "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/daoqingjun-sheepskip.png",
+  "id": 1798008771442964,
+  "license": "",
+  "name": "羊跳跳",
+  "summary": "羊跳跳是一款借助无障碍服务实现模拟点击的自动化工具，帮助用户点击界面上的指定按钮，减少重复操作，节省用户的时间。兴趣使然，永久开源，免费使用。",
+  "url": "https://github.com/Daoqingjun/SheepSkip"
+ },
+ {
+  "agrees": 8,
+  "applied": false,
+  "author": "秋山",
+  "author_id": "31165",
+  "category": "system",
+  "created_at": "2026-12-24T12:47:47.066000Z",
+  "disagrees": 0,
+  "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/pass-with-high-score-universal-installer.png",
+  "id": 1798116467066892,
+  "license": "",
+  "name": "universal-installer",
+  "summary": "",
+  "url": "https://github.com/pass-with-high-score/universal-installer"
  },
  {
   "agrees": 7,
@@ -988,21 +1003,6 @@
   "name": "Image Toolbox Lite",
   "summary": "完善aves所需，aves缺少编辑图片的功能，用这个正好，你问我为什么不推荐image toolbox，而选择这个lite版，因为这个更符合大多数人的简单编辑图片的需求。",
   "url": "https://github.com/T8RIN/ImageToolboxLite"
- },
- {
-  "agrees": 7,
-  "applied": false,
-  "author": "蜡笔小新",
-  "author_id": "26811",
-  "category": "privacy",
-  "created_at": "2026-12-23T06:52:51.442000Z",
-  "disagrees": 1,
-  "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/daoqingjun-sheepskip.png",
-  "id": 1798008771442964,
-  "license": "",
-  "name": "羊跳跳",
-  "summary": "羊跳跳是一款借助无障碍服务实现模拟点击的自动化工具，帮助用户点击界面上的指定按钮，减少重复操作，节省用户的时间。兴趣使然，永久开源，免费使用。",
-  "url": "https://github.com/Daoqingjun/SheepSkip"
  },
  {
   "agrees": 6,
@@ -1125,7 +1125,7 @@
   "url": "https://github.com/Predidit/Kazumi"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": false,
   "author": "蜡笔小新",
   "author_id": "26811",
