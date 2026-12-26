@@ -3,7 +3,7 @@
     <header class="admin-page__head">
       <div>
         <h2>机场管理</h2>
-        <p>管理机场条目，支持新增、编辑、复制与调整顺序</p>
+        <p>默认按赞数降序，支持新增、编辑、复制与手动排序</p>
       </div>
       <el-button round :icon="Refresh" @click="load">刷新</el-button>
     </header>
@@ -30,6 +30,13 @@
         </el-select>
         <el-select v-model="filters.source" clearable placeholder="来源" style="width: 120px" @change="load">
           <el-option label="本地" value="local" /><el-option label="快照" value="snapshot" />
+        </el-select>
+        <el-select v-model="sort" placeholder="排序" style="width: 130px" @change="load">
+          <el-option label="按赞数" value="agrees" />
+          <el-option label="按踩数" value="disagrees" />
+          <el-option label="手动排序" value="order" />
+          <el-option label="按名称" value="name" />
+          <el-option label="最新创建" value="created_desc" />
         </el-select>
         <div class="admin-toolbar__spacer"></div>
         <el-button type="primary" :icon="Plus" @click="openCreate">添加机场</el-button>
@@ -83,8 +90,8 @@
               @change="onApproveChange(scope.row, $event)"
             />
             <el-tag v-else type="info" effect="light" size="small">未审核</el-tag>
-            <el-button v-if="!hasFilter" link :disabled="scope.$index === 0" @click="move(scope.row, -1)">上移</el-button>
-            <el-button v-if="!hasFilter" link :disabled="scope.$index === rows.length - 1" @click="move(scope.row, 1)">下移</el-button>
+            <el-button v-if="!hasFilter && sort === 'order'" link :disabled="scope.$index === 0" @click="move(scope.row, -1)">上移</el-button>
+            <el-button v-if="!hasFilter && sort === 'order'" link :disabled="scope.$index === rows.length - 1" @click="move(scope.row, 1)">下移</el-button>
             <el-button link type="primary" @click="openEdit(scope.row)">编辑</el-button>
             <el-button link type="primary" @click="copyRow(scope.row)">复制</el-button>
             <el-button link type="warning" @click="archiveAirport(scope.row)">归档</el-button>
@@ -169,6 +176,7 @@ import { adminApi, adminPost, type AirportItem, type PageResult } from "../../ap
 const loading = ref(false);
 const saving = ref(false);
 const search = ref("");
+const sort = ref("agrees");
 const filters = reactive({ kind: "", approved: "", has_invite: "", source: "" });
 const hasFilter = computed(() => Boolean(search.value || filters.kind || filters.approved || filters.has_invite || filters.source));
 const rows = ref<AirportItem[]>([]);
@@ -279,7 +287,7 @@ function registerUrl(row: AirportItem) {
 
 async function load() {
   await run(async () => {
-    const payload: Record<string, unknown> = { q: search.value, sort: "order" };
+    const payload: Record<string, unknown> = { q: search.value, sort: sort.value };
     for (const [key, value] of Object.entries(filters)) if (value) payload[key] = value;
     const catalog = await loadCatalogSignups();
     const all: AirportItem[] = [];
@@ -434,7 +442,7 @@ function onApproveChange(row: AirportItem, value: unknown) {
 }
 
 async function move(row: AirportItem, delta: number) {
-  if (hasFilter.value) return;
+  if (hasFilter.value || sort.value !== "order") return;
   const index = rows.value.findIndex((item) => String(item.id) === String(row.id));
   const next = index + delta;
   if (index < 0 || next < 0 || next >= rows.value.length) return;
