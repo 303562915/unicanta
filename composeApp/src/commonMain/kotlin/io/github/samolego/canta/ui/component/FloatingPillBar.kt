@@ -79,6 +79,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
+import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
@@ -477,7 +478,7 @@ private fun DockBarContent(
     selectedIndex: Int,
     lastIndex: Int,
     backdrop: LayerBackdrop?,
-    lensBackdrop: LayerBackdrop?,
+    lensBackdrop: Backdrop?,
     tabsBackdrop: LayerBackdrop?,
     glass: FlGlass,
     glassOn: Boolean,
