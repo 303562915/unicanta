@@ -97,6 +97,8 @@ import io.github.samolego.canta.ui.component.SettingsGroup
 import io.github.samolego.canta.ui.component.SettingsTextItem
 import io.github.samolego.canta.ui.component.SwitchSettingsItem
 import io.github.samolego.canta.ui.dialog.LaunchGateDialog
+import io.github.samolego.canta.ui.dialog.AirportPasswordDialog
+import io.github.samolego.canta.ui.lock.LaunchPassword
 import io.github.samolego.canta.ui.fl.FlAccent
 import io.github.samolego.canta.ui.fl.FlGlyph
 import io.github.samolego.canta.ui.fl.FlGlyphIcon
@@ -120,8 +122,6 @@ import io.github.samolego.canta.generated.resources.st_records
 import io.github.samolego.canta.generated.resources.st_show_disabled
 import io.github.samolego.canta.generated.resources.airport_auth_setting
 import io.github.samolego.canta.generated.resources.airport_auth_setting_desc
-import io.github.samolego.canta.generated.resources.airport_auth_title
-import io.github.samolego.canta.generated.resources.airport_auth_subtitle
 
 /**
  * 「设置」页：从「我的」页进来，摆的是那些不常改、但总要能改到的开关。
@@ -170,6 +170,7 @@ fun SettingsScreen(
     val appTapOpensDialog by settingsViewModel.appTapOpensDialog.collectAsStateWithLifecycle()
     val authEnabled by settingsViewModel.authEnabled.collectAsStateWithLifecycle()
     val airportAuthEnabled by settingsViewModel.airportAuthEnabled.collectAsStateWithLifecycle()
+    val airportAuthPasswordVerifier by settingsViewModel.airportAuthPasswordVerifier.collectAsStateWithLifecycle()
     val bloatListUrl by settingsViewModel.bloatListUrl.collectAsStateWithLifecycle()
     val commitsUrl by settingsViewModel.commitsUrl.collectAsStateWithLifecycle()
     val showTweaksTab by settingsViewModel.showTweaksTab.collectAsStateWithLifecycle()
@@ -195,14 +196,13 @@ fun SettingsScreen(
         lockAnswer?.let { answer -> launchGateOf(question, answer) }
     }
     var gateDialogShown by remember { mutableStateOf(false) }
+    var airportPasswordSetupShown by remember { mutableStateOf(false) }
     var advancedExpanded by rememberSaveable { mutableStateOf(false) }
     /** 语言选择框开着没有。 */
     var languageDialogShown by rememberSaveable { mutableStateOf(false) }
 
     val authRequiredTitle = stringResource(Res.string.require_auth_setting)
     val authRequiredSubtitle = stringResource(Res.string.require_auth_setting_desc)
-    val airportAuthTitle = stringResource(Res.string.airport_auth_title)
-    val airportAuthSubtitle = stringResource(Res.string.airport_auth_subtitle)
     val privilegeSource = stringResource(
         when (privilegeKind) {
             PrivilegeKind.ROOT -> Res.string.settings_privilege_root
@@ -427,8 +427,14 @@ fun SettingsScreen(
                 subtitle = stringResource(Res.string.airport_auth_setting_desc),
                 checked = airportAuthEnabled,
                 onCheckedChange = { enabled ->
-                    platform.requireBiometric(title = airportAuthTitle, subtitle = airportAuthSubtitle) {
-                        settingsViewModel.saveAirportAuthEnabled(enabled)
+                    if (enabled) {
+                        if (!LaunchPassword.isValidVerifier(airportAuthPasswordVerifier)) {
+                            airportPasswordSetupShown = true
+                        } else {
+                            settingsViewModel.saveAirportAuthEnabled(true)
+                        }
+                    } else {
+                        settingsViewModel.saveAirportAuthEnabled(false)
                     }
                 },
             )
@@ -501,6 +507,15 @@ fun SettingsScreen(
             )
         }
 
+
+        if (airportPasswordSetupShown) {
+            AirportPasswordDialog(
+                setup = true,
+                onDismiss = { airportPasswordSetupShown = false },
+                onAuthenticated = {},
+                onPasswordSet = settingsViewModel::saveAirportAuthPasswordVerifier,
+            )
+        }
 
         // 挑界面语言：选完立刻写进设置，`CantaTheme` 那一层会按新语言把整页重画一遍。
         if (languageDialogShown) {

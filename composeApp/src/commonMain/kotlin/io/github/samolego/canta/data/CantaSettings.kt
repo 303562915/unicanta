@@ -190,15 +190,21 @@ class CantaSettings(
         "CantaSettings",
         migrate = { settings ->
             val verifier = settings.launchPasswordVerifier
-            val protected = if (verifier.isBlank()) settings else {
-                settings.copy(launchPasswordVerifier = LaunchPassword.protectVerifier(verifier))
+            val airportVerifier = settings.airportAuthPasswordVerifier
+            val protected = settings.copy(
+                launchPasswordVerifier = if (verifier.isBlank()) verifier else LaunchPassword.protectVerifier(verifier),
+                airportAuthPasswordVerifier = if (airportVerifier.isBlank()) airportVerifier else LaunchPassword.protectVerifier(airportVerifier),
+            )
+            // 旧版本将机场系统验证设为默认开启；一次性迁移为关闭，之后尊重用户选择。
+            val airportAuthDefaultsApplied = if (protected.airportAuthDefaultedOff) protected else {
+                protected.copy(airportAuthEnabled = false, airportAuthDefaultedOff = true)
             }
             // 清应用数据后本地这一格是空的：把用户之前选过的通道读回来；
             // 本地已经有值（用户上次显式选过）时以本地为准。
-            if (protected.updateChannel.isBlank() && forgotUpdateChannel.isNotEmpty()) {
-                protected.copy(updateChannel = forgotUpdateChannel)
+            if (airportAuthDefaultsApplied.updateChannel.isBlank() && forgotUpdateChannel.isNotEmpty()) {
+                airportAuthDefaultsApplied.copy(updateChannel = forgotUpdateChannel)
             } else {
-                protected
+                airportAuthDefaultsApplied
             }
         },
     )
@@ -229,8 +235,10 @@ class CantaSettings(
     val allowUnsafeUninstallsFlow = field { it.allowUnsafeUninstalls }
     val hideSuccessDialogFlow = field { it.hideSuccessDialog }
     val authEnabledFlow = field { it.authEnabled }
-    /** Whether opening the airport page requires fingerprint/device-credential verification. */
+    /** Whether opening the airport page requires the optional local password. */
     val airportAuthEnabledFlow = field { it.airportAuthEnabled }
+    val airportAuthPasswordVerifierFlow: Flow<String> = field { it.airportAuthPasswordVerifier }
+    val airportAuthPasswordVerifierNow: String get() = store.state.value.airportAuthPasswordVerifier
     val analyticsEnabledFlow = field { it.analyticsEnabled }
     val userNameFlow = field { it.userName }
     val showTweaksTabFlow = field { it.showTweaksTab }
@@ -540,8 +548,18 @@ class CantaSettings(
     suspend fun setAllowUnsafeUninstalls(allow: Boolean) = update { it.copy(allowUnsafeUninstalls = allow) }
     suspend fun setHideSuccessDialog(hide: Boolean) = update { it.copy(hideSuccessDialog = hide) }
     suspend fun setAuthEnabled(enabled: Boolean) = update { it.copy(authEnabled = enabled) }
-    /** Whether opening the airport page requires fingerprint/device-credential verification; default on. */
-    suspend fun setAirportAuthEnabled(enabled: Boolean) = update { it.copy(airportAuthEnabled = enabled) }
+    /** Whether opening the airport page requires the optional local password; default off. */
+    suspend fun setAirportAuthEnabled(enabled: Boolean) = update {
+        it.copy(airportAuthEnabled = enabled, airportAuthDefaultedOff = true)
+    }
+    /** Saves a salted password verifier and enables airport authentication in the same write. */
+    suspend fun setAirportAuthPasswordVerifier(verifier: String) = update {
+        it.copy(
+            airportAuthEnabled = true,
+            airportAuthDefaultedOff = true,
+            airportAuthPasswordVerifier = LaunchPassword.protectVerifier(verifier.trim()),
+        )
+    }
     suspend fun setAnalyticsEnabled(enabled: Boolean) = update { it.copy(analyticsEnabled = enabled) }
     suspend fun setUserName(name: String) = update { it.copy(userName = name) }
     suspend fun setShowTweaksTab(show: Boolean) = update { it.copy(showTweaksTab = show) }

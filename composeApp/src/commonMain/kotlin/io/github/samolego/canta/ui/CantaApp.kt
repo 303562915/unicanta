@@ -143,8 +143,6 @@ import io.github.samolego.canta.data.history.RestoreMode
 import io.github.samolego.canta.data.imagebed.ImageBed
 import io.github.samolego.canta.data.recommend.newAppliedSince
 import io.github.samolego.canta.generated.resources.Res
-import io.github.samolego.canta.generated.resources.airport_auth_title
-import io.github.samolego.canta.generated.resources.airport_auth_subtitle
 import io.github.samolego.canta.generated.resources.bloat_list_refresh_checking
 import io.github.samolego.canta.generated.resources.bloat_list_refresh_updated
 import io.github.samolego.canta.generated.resources.bloat_list_refresh_up_to_date
@@ -203,6 +201,7 @@ import io.github.samolego.canta.ui.fl.FlTabAnimation
 import io.github.samolego.canta.ui.fl.FlThemeMode
 import io.github.samolego.canta.ui.fl.textScaleOf
 import io.github.samolego.canta.ui.lock.launchGateOf
+import io.github.samolego.canta.ui.dialog.AirportPasswordDialog
 import io.github.samolego.canta.ui.navigation.ARG_POST_ID
 import io.github.samolego.canta.ui.navigation.Screen
 import io.github.samolego.canta.ui.screen.AboutScreen
@@ -890,6 +889,9 @@ private fun CantaNavigation(
 ) {
     // 导出恢复脚本的结果提示：拼在协程里，先在这里取好。
     val airportAuthEnabled by settingsViewModel.airportAuthEnabled.collectAsStateWithLifecycle()
+    val airportAuthPasswordVerifier by settingsViewModel.airportAuthPasswordVerifier.collectAsStateWithLifecycle()
+    var airportPasswordDialogShown by remember { mutableStateOf(false) }
+    var pendingAirportOpen by remember { mutableStateOf<(() -> Unit)?>(null) }
     val txtRxDoneAll = stringResource(Res.string.rx_done_all)
     val txtRxDoneN = stringResource(Res.string.rx_done_n)
     val txtRxDoneEmpty = stringResource(Res.string.rx_done_empty)
@@ -3123,9 +3125,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 // 先空着，读到之后 `MineScreen` 里那个 effect 会自己再问一次。
                 var mineIdentity by remember { mutableStateOf(Identity("")) }
                 LaunchedEffect(Unit) { mineIdentity = DeviceIdentity.current(deps.settings) }
-                // 机场页和卸载确认一样：进去之前先过系统身份验证（指纹 / 锁屏凭据）。
-                val airportAuthTitle = stringResource(Res.string.airport_auth_title)
-                val airportAuthSubtitle = stringResource(Res.string.airport_auth_subtitle)
                 MineScreen(
                     settingsViewModel = settingsViewModel,
                     onOpenSettings = { navController.navigate(Screen.Settings.route) },
@@ -3157,7 +3156,8 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                             navController.navigate(Screen.Airports.route) { launchSingleTop = true }
                         }
                         if (airportAuthEnabled) {
-                            platform.requireBiometric(title = airportAuthTitle, subtitle = airportAuthSubtitle, onSuccess = openAirport)
+                            pendingAirportOpen = openAirport
+                            airportPasswordDialogShown = true
                         } else {
                             openAirport()
                         }
@@ -4221,6 +4221,21 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 )
             }
         }
+        }
+
+        if (airportPasswordDialogShown) {
+            AirportPasswordDialog(
+                setup = false,
+                verifier = airportAuthPasswordVerifier,
+                onDismiss = {
+                    airportPasswordDialogShown = false
+                    pendingAirportOpen = null
+                },
+                onAuthenticated = {
+                    pendingAirportOpen?.invoke()
+                    pendingAirportOpen = null
+                },
+            )
         }
 
         // Read once at launch; shown only after onboarding, never on top of it.

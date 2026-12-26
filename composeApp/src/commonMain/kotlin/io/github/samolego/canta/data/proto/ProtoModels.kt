@@ -608,8 +608,12 @@ data class AppSettingsProto(
     @ProtoNumber(102) val hiddenEntryTapCount: Int = 5,
     /** Seconds before learning privacy relocks; accepted values are 0, 30, 60, and 300. */
     @ProtoNumber(103) val learningRelockDelaySeconds: Int = 0,
-    /** Require fingerprint or device credential before opening the airport page; enabled by default. */
-    @ProtoNumber(104) val airportAuthEnabled: Boolean = true,
+    /** Require the local airport password before opening the airport page; off by default. */
+    @ProtoNumber(104) val airportAuthEnabled: Boolean = false,
+    /** One-time migration marker for the airport authentication default. */
+    @ProtoNumber(105) val airportAuthDefaultedOff: Boolean = false,
+    /** Salted PBKDF2 verifier for the local airport password; never the clear-text password. */
+    @ProtoNumber(106) val airportAuthPasswordVerifier: String = "",
 )
 
 /**
