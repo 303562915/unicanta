@@ -14,8 +14,8 @@ const CONFIG_KEY_RE = /^[a-z0-9_.-]{1,80}$/;
 const MAX_CONFIG_JSON_LENGTH = 20_000;
 const MAX_NOTE_LENGTH = 300;
 const RELEASE_URLS = [
-  "https://raw.githubusercontent.com/303562915/unicanta/master/site/latest.json",
-  "https://raw.githubusercontent.com/303562915/unicanta/master/site/development.json",
+  "https://raw.githubusercontent.com/303562915/unicanta/gh-pages/latest.json",
+  "https://raw.githubusercontent.com/303562915/unicanta/gh-pages/development.json",
   "https://303562915.github.io/unicanta/latest.json",
   "https://303562915.github.io/unicanta/development.json",
 ];
@@ -293,7 +293,7 @@ async function configInventory() {
       key: "release_manifests",
       label: "稳定版与开发版发布信息",
       authority: "GitHub 仓库与 GitHub Pages 发布清单",
-      source: "site/latest.json / site/development.json",
+      source: "gh-pages/latest.json / gh-pages/development.json",
       editable: false,
       consumed: true,
       note: "本模块只读抓取发布清单，不触发发布、不写 GitHub。",
