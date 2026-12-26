@@ -161,6 +161,14 @@ fun FloatingPillBar(
     // 没接 backdrop 的二级页也保留主页那种半透明胶囊观感；有 backdrop 的页面仍走真正的模糊玻璃。
     val glassFallback = glassEnabled && backdrop == null
     val barColor = FlSurfaceLevel.floatingOf(colors).colorOf(colors).copy(alpha = if (glassFallback) 0.72f else 1f)
+    // FlClash 的 pill 玻璃底色（LiquidGlassStyle.pill）：亮色 0x93F4F4F4（白 57.6%），
+    // 暗色 surfaceContainer 48%。只给长按镜片采样的那层背景用（那层平时 alpha=0 不可见），
+    // 不能用 barColor：它是不透明实底，会把镜片变成一块实心白胶囊。
+    val glassPillTint = if (dark) {
+        colors.surfaceContainer.copy(alpha = 0.48f)
+    } else {
+        Color(0x93F4F4F4)
+    }
     // Fixed-width sizing belongs to the floating capsule; a docked bar must span the screen.
     val resolvedContentWidth = contentWidth ?: if (floating) {
         when (items.size) {
@@ -456,7 +464,7 @@ fun FloatingPillBar(
                                     highlight = {
                                         Highlight.Default.copy(alpha = press.value.coerceIn(0f, 1f))
                                     },
-                                    onDrawSurface = { drawRect(barColor) },
+                                    onDrawSurface = { drawRect(glassPillTint) },
                                 )
                                 .graphicsLayer { colorFilter = ColorFilter.tint(colors.primary) }
                                 .padding(horizontal = BarPadding),
@@ -495,17 +503,17 @@ fun FloatingPillBar(
                                     effects = {
                                         val p = press.value.coerceIn(0f, 1f)
                                         lens(
-                                            5.5.dp.toPx() * p,
-                                            4.3.dp.toPx() * p,
+                                            8.dp.toPx() * p,
+                                            6.dp.toPx() * p,
                                             chromaticAberration = glass == FlGlass.Extreme,
                                         )
                                     },
                                     highlight = {
                                         val p = press.value.coerceIn(0f, 1f)
                                         Highlight(
-                                            width = 1.1.dp,
-                                            blurRadius = 1.5.dp,
-                                            alpha = (if (dark) 0.3f else 0.6f) * p,
+                                            width = 1.3.dp,
+                                            blurRadius = 1.8.dp,
+                                            alpha = (if (dark) 0.45f else 0.85f) * p,
                                         )
                                     },
                                     shadow = {
@@ -524,16 +532,20 @@ fun FloatingPillBar(
                                         scaleY = if (glassEnabled) lensScaleY.value else 1f
                                     },
                                 )
-                                // FlClash 的 hairline：0.67dp、约 12.6% 黑，只在按下时出现。
+                                // 边缘光晕 + FlClash 的 hairline：0.67dp、约 12.6% 黑，只在按下时出现。
                                 .drawWithContent {
                                     drawContent()
                                     val p = press.value.coerceIn(0f, 1f)
+                                    val radius = CornerRadius(minOf(size.width, size.height) / 2f)
+                                    drawRoundRect(
+                                        color = Color.White.copy(alpha = 0.24f * p),
+                                        style = Stroke(width = 2.4.dp.toPx()),
+                                        cornerRadius = radius,
+                                    )
                                     drawRoundRect(
                                         color = Color.Black.copy(alpha = 0.126f * p),
                                         style = Stroke(width = 0.67.dp.toPx()),
-                                        cornerRadius = CornerRadius(
-                                            minOf(size.width, size.height) / 2f,
-                                        ),
+                                        cornerRadius = radius,
                                     )
                                 },
                         )
