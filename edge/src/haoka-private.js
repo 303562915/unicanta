@@ -74,6 +74,8 @@ async function captchaCode(env, requestState) {
   form.append("apikey", String(env.OCR_SPACE_API_KEY));
   form.append("language", "eng");
   form.append("isOverlayRequired", "false");
+  form.append("scale", "true");
+  form.append("OCREngine", "2");
   form.append("file", new Blob([bytes], { type: "image/png" }), "captcha.png");
   const ocrResponse = await trackedFetch(requestState, OCR_URL, { method: "POST", body: form });
   if (!ocrResponse.ok) throw new Error(`haoka_ocr_http_${ocrResponse.status}`);
@@ -82,15 +84,16 @@ async function captchaCode(env, requestState) {
   const rawText = String(ocr?.ParsedResults?.[0]?.ParsedText || "");
   const lines = rawText.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
   const candidate = lines.filter((line) => !line.startsWith("[Note:")).pop() || rawText;
-  const text = candidate.replace(/[^A-Za-z0-9]/g, "");
-  if (!/^[A-Za-z0-9]{3,8}$/.test(text)) throw new Error("haoka_captcha_ocr_failed");
+  // OCR often renders the letter X as a multiplication sign; the captcha itself is 4 chars.
+  const text = candidate.replace(/[×✕✖]/g, "X").replace(/[^A-Za-z0-9]/g, "");
+  if (!/^[A-Za-z0-9]{4,8}$/.test(text)) throw new Error("haoka_captcha_ocr_failed");
   return text;
 }
 
 async function login(env, requestState) {
   if (!env.HAOKA_USER || !env.HAOKA_PASSWORD) throw new Error("haoka_private_credentials_missing");
   let lastError = "haoka_private_login_failed";
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < 5; attempt++) {
     try {
       const code = await captchaCode(env, requestState);
       const response = await trackedFetch(requestState, `${API_BASE}/api/User/Login`, {

@@ -1,8 +1,6 @@
 name: 🔄 Haoka private sync
 
 on:
-  schedule:
-    - cron: "*/10 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -28,5 +26,5 @@ jobs:
           HAOKA_PASSWORD: ${{ secrets.HAOKA_PASSWORD }}
           OCR_SPACE_API_KEY: ${{ secrets.OCR_SPACE_API_KEY }}
           HAOKA_SYNC_SECRET: ${{ secrets.HAOKA_SYNC_SECRET }}
-          HAOKA_SYNC_URL: https://unicanta-edge.303562915.workers.dev/api/v1/haoka-sync
+          HAOKA_SYNC_URL: https://unicanta-edge.pages.dev/api/v1/haoka-sync
         run: node edge/scripts/haoka-private-sync.mjs

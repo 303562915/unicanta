@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { fetchPrivateCatalog } from "../src/haoka-private.js";
 
-const syncUrl = String(process.env.HAOKA_SYNC_URL || "https://unicanta-edge.303562915.workers.dev/api/v1/haoka-sync").trim();
+const syncUrl = String(process.env.HAOKA_SYNC_URL || "https://unicanta-edge.pages.dev/api/v1/haoka-sync").trim();
 const syncSecret = String(process.env.HAOKA_SYNC_SECRET || "").trim();
 if (!syncSecret) throw new Error("HAOKA_SYNC_SECRET is required");
 
