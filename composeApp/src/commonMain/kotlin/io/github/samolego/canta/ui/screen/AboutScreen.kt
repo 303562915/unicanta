@@ -99,6 +99,10 @@ import io.github.samolego.canta.generated.resources.about_sponsors_copy_group
 import io.github.samolego.canta.generated.resources.about_sponsors_empty
 import io.github.samolego.canta.generated.resources.about_sponsors_expand
 import io.github.samolego.canta.generated.resources.about_sponsors_expand_open
+import io.github.samolego.canta.generated.resources.about_sponsors_filter_all
+import io.github.samolego.canta.generated.resources.about_sponsors_filter_empty
+import io.github.samolego.canta.generated.resources.about_sponsors_filter_sponsor
+import io.github.samolego.canta.generated.resources.about_sponsors_filter_token
 import io.github.samolego.canta.generated.resources.about_sponsors_howto_money
 import io.github.samolego.canta.generated.resources.about_sponsors_howto_note
 import io.github.samolego.canta.generated.resources.about_sponsors_howto_token
@@ -932,6 +936,28 @@ private fun UpdateHistoryCard(
  * 展开后：顶部一行总额与人数，下面一位一行（头像、名字、形式、金额），点一行进那个人的主页。
  * 头像按身份号从图床取（见 `PersonAvatar`），所以设过头像的人显示照片，没设过的是名字首字。
  */
+/** 同一身份的多笔 token 赞助合并为一格，显示累计 token 数；资金记录仍按原笔数展示。 */
+private fun mergeTokenSponsorEntries(entries: List<SponsorEntry>): List<SponsorEntry> {
+    val merged = mutableListOf<SponsorEntry>()
+    val tokenIndexByOwner = mutableMapOf<String, Int>()
+    entries.forEach { entry ->
+        val owner = entry.owner.trim()
+        if (entry.kind != "ai" || owner.isEmpty()) {
+            merged += entry
+            return@forEach
+        }
+        val existingIndex = tokenIndexByOwner[owner]
+        if (existingIndex == null) {
+            tokenIndexByOwner[owner] = merged.size
+            merged += entry
+        } else {
+            val existing = merged[existingIndex]
+            merged[existingIndex] = existing.copy(tokenCount = existing.tokenCount + entry.tokenCount)
+        }
+    }
+    return merged
+}
+
 @Composable
 private fun SponsorWallCard(
     store: SponsorStore?,
@@ -950,6 +976,7 @@ private fun SponsorWallCard(
     var loading by remember(store) { mutableStateOf(cached == null) }
     var error by remember { mutableStateOf<String?>(null) }
     var reloadKey by remember(store) { mutableIntStateOf(0) }
+    var sponsorFilter by remember(store) { mutableIntStateOf(0) } // 0 赞助，1 Token，2 全部
     /** 「我也赞助」那张小窗开着没有。 */
     var showHowTo by remember { mutableStateOf(false) }
     var showClaimPrompt by remember { mutableStateOf(false) }
@@ -1029,6 +1056,27 @@ private fun SponsorWallCard(
         }
 
         if (expanded) {
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                SponsorFilterPill(
+                    label = stringResource(Res.string.about_sponsors_filter_sponsor),
+                    selected = sponsorFilter == 0,
+                    onClick = { sponsorFilter = 0 },
+                )
+                SponsorFilterPill(
+                    label = stringResource(Res.string.about_sponsors_filter_token),
+                    selected = sponsorFilter == 1,
+                    onClick = { sponsorFilter = 1 },
+                )
+                SponsorFilterPill(
+                    label = stringResource(Res.string.about_sponsors_filter_all),
+                    selected = sponsorFilter == 2,
+                    onClick = { sponsorFilter = 2 },
+                )
+            }
             // 首拉才画「正在读取」：收起来再展开时旧榜还在，转圈那行只会闪一下。
             if (loading && wall == null) {
                 Spacer(Modifier.height(8.dp))
@@ -1039,6 +1087,12 @@ private fun SponsorWallCard(
                 )
             }
             val entries = wall?.entries.orEmpty()
+            val mergedTokenEntries = remember(entries) { mergeTokenSponsorEntries(entries) }
+            val filteredEntries = when (sponsorFilter) {
+                0 -> entries.filter { it.kind != "ai" }
+                1 -> mergedTokenEntries.filter { it.kind == "ai" }
+                else -> entries.filter { it.kind != "ai" } + mergedTokenEntries.filter { it.kind == "ai" }
+            }
             // 旧榜还在、但这次没刷到：这一句必须画出来，否则界面看起来就是"刷新成功了"。
             val staleNote = error?.takeIf { entries.isNotEmpty() }
             if (entries.isEmpty()) {
@@ -1049,7 +1103,7 @@ private fun SponsorWallCard(
                     color = scheme.onSurfaceVariant,
                 )
             } else {
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(4.dp))
                 staleNote?.let { line ->
                     Text(
                         text = line,
@@ -1060,7 +1114,15 @@ private fun SponsorWallCard(
                 }
                 // 这里原来还有一行「累计 ¥N · M 位」的统计。按维护者的意思，总额不公开统计展示，
                 // 所以整行去掉；人数还在上面那个「展开榜单（N 位）」的按钮文案里（[about_sponsors_expand]）。
-                entries.chunked(SponsorsPerRow).forEach { row ->
+                if (filteredEntries.isEmpty()) {
+                    Text(
+                        text = stringResource(Res.string.about_sponsors_filter_empty),
+                        style = FlText.caption2,
+                        color = scheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+                filteredEntries.chunked(SponsorsPerRow).forEach { row ->
                     Spacer(Modifier.height(10.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1322,6 +1384,21 @@ private fun SponsorClaimDialog(
  *
  * 整格可点：进那个人的主页（与互动页、群成员网格同一条路由）。
  */
+@Composable
+private fun SponsorFilterPill(label: String, selected: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Text(
+        text = label,
+        style = FlText.caption1.copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal),
+        color = if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
+        modifier = Modifier
+            .clip(RoundedCornerShape(percent = 50))
+            .background(if (selected) scheme.primary else scheme.surfaceContainerHigh)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 6.dp),
+    )
+}
+
 @Composable
 private fun SponsorWallCell(
     entry: SponsorEntry,

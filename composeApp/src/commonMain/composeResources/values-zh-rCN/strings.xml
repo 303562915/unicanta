@@ -406,6 +406,10 @@
     <string name="about_sponsors_expand">%1$d 位</string>
     <string name="about_sponsors_expand_open">点开看</string>
     <string name="about_sponsors_collapse">收起</string>
+    <string name="about_sponsors_filter_sponsor">赞助</string>
+    <string name="about_sponsors_filter_token">Token</string>
+    <string name="about_sponsors_filter_all">全部</string>
+    <string name="about_sponsors_filter_empty">这个分类暂时没有记录</string>
     <string name="about_sponsors_loading">读取中…</string>
     <string name="about_sponsors_empty">还没有赞助</string>
     <string name="about_sponsors_total">¥%1$d · %2$d 位</string>
@@ -2741,6 +2745,10 @@
     <string name="gm_remove">移出</string>
     <string name="gm_kick_body">把「%1$s」移出这个群？移出之后他收不到群消息，历史也留在群里带不走。</string>
     <string name="fv_title">我的收藏</string>
+    <string name="fv_tab_all">全部</string>
+    <string name="fv_all_empty">还没有收藏内容</string>
+    <string name="fv_all_loading">正在加载收藏内容…</string>
+    <string name="fv_all_unavailable">部分收藏暂时没能加载出来，请稍后重试或打开对应分类。</string>
     <string name="fv_tab_plans">方案</string>
     <string name="fv_tab_plans_n">方案 %1$d</string>
     <string name="fv_tab_posts">帖子</string>

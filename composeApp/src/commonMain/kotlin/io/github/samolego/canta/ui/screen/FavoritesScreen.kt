@@ -111,6 +111,10 @@ import io.github.samolego.canta.generated.resources.fv_shared_plans_loading
 import io.github.samolego.canta.generated.resources.fv_shared_plans_offline
 import io.github.samolego.canta.generated.resources.share_apps_count
 import io.github.samolego.canta.generated.resources.share_icon_fallback
+import io.github.samolego.canta.generated.resources.fv_all_empty
+import io.github.samolego.canta.generated.resources.fv_all_loading
+import io.github.samolego.canta.generated.resources.fv_all_unavailable
+import io.github.samolego.canta.generated.resources.fv_tab_all
 import io.github.samolego.canta.generated.resources.fv_tab_airports
 import io.github.samolego.canta.generated.resources.fv_tab_airports_n
 import io.github.samolego.canta.generated.resources.fv_tab_apps
@@ -145,9 +149,9 @@ private data class FavoriteAirportRow(
 )
 
 /**
- * 收藏页：五栏——「方案」「帖子」「分享集」「应用」与「机场」。
+ * 收藏页：五种内容分栏，另有「全部」汇总栏——「方案」「帖子」「分享集」「应用」与「机场」。
  *
- * 五种内容分栏显示，避免将不同形态的社区条目混排。分享集 / 应用 / 机场的收藏编号都只在本机保存，
+ * 分类栏避免将不同形态的社区条目混排；「全部」按内容类型分组一览。分享集 / 应用 / 机场的收藏编号都只在本机保存，
  * 正文、评论数通过 loader 按 ID / 包名拉取，不新增后端收藏 schema。
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -192,7 +196,8 @@ fun FavoritesScreen(
     lookupAirportName: (Long) -> String? = { null },
     /** 读某个机场的评论总数（更新检测用）；null 表示这一趟没读到。 */
     loadAirportCommentCount: (suspend (Long) -> Int?)? = null,
-
+    /** 收藏列表没有机场名时，从社区机场列表补齐。 */
+    loadAirportNames: (suspend () -> Map<Long, String>?)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val sharedSavedStore = savedSharedPlans
@@ -215,13 +220,14 @@ fun FavoritesScreen(
     var loadedAirportIds by remember { mutableStateOf<List<Long>>(emptyList()) }
     var airportRows by remember { mutableStateOf<List<FavoriteAirportRow>>(emptyList()) }
     var airportsLoading by remember { mutableStateOf(savedAirports.savedIds().isNotEmpty()) }
+    var airportNames by remember { mutableStateOf<Map<Long, String>>(emptyMap()) }
     var showMailSheet by rememberSaveable { mutableStateOf(false) }
     var sharedPlanIds by remember(savedSharedPlans) { mutableStateOf(savedSharedPlans?.savedIds().orEmpty()) }
     var planRows by remember { mutableStateOf<List<CommunityPlan>>(emptyList()) }
     var postRows by remember { mutableStateOf<List<CommunityPost>>(emptyList()) }
     var sharedPlanRows by remember { mutableStateOf<List<SharedPlan>>(emptyList()) }
-    var planLoading by remember { mutableStateOf(true) }
-    var postLoading by remember { mutableStateOf(true) }
+    var planLoading by remember { mutableStateOf(savedPlans.savedIds().isNotEmpty()) }
+    var postLoading by remember { mutableStateOf(postReads.savedIds().isNotEmpty() && posts != null) }
     var sharedPlansLoading by remember(savedSharedPlans) {
         mutableStateOf(savedSharedPlans != null && loadSharedPlans != null && savedSharedPlans.savedIds().isNotEmpty())
     }
@@ -237,24 +243,26 @@ fun FavoritesScreen(
     }
 
     // 方案：编号变了就重问这一批（收藏 / 取消收藏都走这里）。
-    LaunchedEffect(planIds) {
+    LaunchedEffect(planIds, tab) {
         if (planIds.isEmpty()) {
             planRows = emptyList()
             planLoading = false
         } else {
-            planLoading = planRows.isEmpty()
-            planRows = planIds.take(FavoritesPage).mapNotNull { id -> repository.planById(id) }
+            planLoading = planRows.isEmpty() || (tab == 5 && planRows.size < planIds.size)
+            val ids = if (tab == 5) planIds else planIds.take(FavoritesPage)
+            planRows = ids.mapNotNull { id -> repository.planById(id) }
             planLoading = false
         }
     }
-    LaunchedEffect(postIds) {
+    LaunchedEffect(postIds, tab) {
         val store = posts
         if (store == null || postIds.isEmpty()) {
             postRows = emptyList()
             postLoading = false
         } else {
-            postLoading = postRows.isEmpty()
-            postRows = postIds.take(FavoritesPage).mapNotNull { id -> store.get(id)?.post }
+            postLoading = postRows.isEmpty() || (tab == 5 && postRows.size < postIds.size)
+            val ids = if (tab == 5) postIds else postIds.take(FavoritesPage)
+            postRows = ids.mapNotNull { id -> store.get(id)?.post }
             postLoading = false
         }
     }
@@ -279,19 +287,20 @@ fun FavoritesScreen(
     // 读不到的不写基线。已经按同一份收藏编号加载过就不再重打（切走再切回来不重复请求），
     // 这次没读到的评论数沿用上一次的，不让一行「读不到」把已有数字盖掉。
     LaunchedEffect(appIds, tab) {
-        if (tab != 3) return@LaunchedEffect
-        if (appIds == loadedAppIds) return@LaunchedEffect
-        if (appIds.isEmpty()) {
+        if (tab != 3 && tab != 5) return@LaunchedEffect
+        val ids = if (tab == 5) appIds else appIds.take(FavoritesPage)
+        if (ids == loadedAppIds) return@LaunchedEffect
+        if (ids.isEmpty()) {
             appRows = emptyList()
             appsLoading = false
             loadedAppIds = emptyList()
             return@LaunchedEffect
         }
-        appsLoading = appRows.isEmpty()
+        appsLoading = appRows.isEmpty() || (tab == 5 && appRows.size < appIds.size)
         val previous = appRows.associateBy { it.packageName }
-        val rows = appIds.take(FavoritesPage).map { packageName ->
+        val rows = ids.map { packageName ->
             val info = lookupApp(packageName)
-            val fresh = loadAppCommentCount?.let { loader ->
+            val fresh = if (tab == 5) null else loadAppCommentCount?.let { loader ->
                 try {
                     loader(packageName)
                 } catch (e: CancellationException) {
@@ -303,7 +312,7 @@ fun FavoritesScreen(
             FavoriteAppRow(packageName, info, fresh ?: previous[packageName]?.comments)
         }
         appRows = rows
-        loadedAppIds = appIds
+        loadedAppIds = ids
         appsLoading = false
     }
     LaunchedEffect(appRows) {
@@ -311,21 +320,27 @@ fun FavoritesScreen(
             row.comments?.let { favoriteUpdates.observe(FavoriteKind.APP, row.packageName, appFavoriteVersion(it)) }
         }
     }
-    // 机场评论数同样没有整表快照：切到「机场」栏时再逐个读一次评论线程，读不到的不写基线。
+    // 收藏页单独进入时机场列表页可能还没加载：先用已知名字，缺失时加载一次机场列表补齐。
     LaunchedEffect(airportIds, tab) {
-        if (tab != 4) return@LaunchedEffect
-        if (airportIds == loadedAirportIds) return@LaunchedEffect
-        if (airportIds.isEmpty()) {
+        if (tab != 4 && tab != 5) return@LaunchedEffect
+        val ids = if (tab == 5) airportIds else airportIds.take(FavoritesPage)
+        if (ids.isEmpty()) {
             airportRows = emptyList()
             airportsLoading = false
             loadedAirportIds = emptyList()
             return@LaunchedEffect
         }
-        airportsLoading = airportRows.isEmpty()
+        airportsLoading = airportRows.isEmpty() || (tab == 5 && airportRows.size < airportIds.size)
+        val missingNames = ids.any { id -> lookupAirportName(id).isNullOrBlank() && airportNames[id].isNullOrBlank() }
+        if (missingNames && loadAirportNames != null) {
+            airportNames = runCatching { loadAirportNames.invoke().orEmpty() }.getOrDefault(airportNames)
+        }
         val previous = airportRows.associateBy { it.airportId }
-        val rows = airportIds.take(FavoritesPage).map { id ->
-            val name = lookupAirportName(id)?.takeIf { it.isNotBlank() } ?: "#$id"
-            val fresh = loadAirportCommentCount?.let { loader ->
+        val rows = ids.map { id ->
+            val name = lookupAirportName(id)?.takeIf { it.isNotBlank() }
+                ?: airportNames[id]?.takeIf { it.isNotBlank() }
+                ?: "#$id"
+            val fresh = if (tab == 5) null else loadAirportCommentCount?.let { loader ->
                 try {
                     loader(id)
                 } catch (e: CancellationException) {
@@ -337,7 +352,7 @@ fun FavoritesScreen(
             FavoriteAirportRow(id, name, fresh ?: previous[id]?.comments)
         }
         airportRows = rows
-        loadedAirportIds = airportIds
+        loadedAirportIds = ids
         airportsLoading = false
     }
     LaunchedEffect(airportRows) {
@@ -348,7 +363,7 @@ fun FavoritesScreen(
 
     val currentSharedPlansLoader by rememberUpdatedState(loadSharedPlans)
     val visibleSharedPlanRows = sharedPlanRows.filter { it.id in sharedPlanIds }
-    LaunchedEffect(sharedPlanIds, savedSharedPlans, sharedPlansReload) {
+    LaunchedEffect(sharedPlanIds, savedSharedPlans, sharedPlansReload, tab) {
         val loader = currentSharedPlansLoader
         if (sharedSavedStore == null || loader == null || sharedPlanIds.isEmpty()) {
             sharedPlanRows = emptyList()
@@ -356,10 +371,11 @@ fun FavoritesScreen(
             sharedPlansLoading = false
         } else {
             sharedPlansLoading = true
-            val loaded = runCatching { loader(sharedPlanIds.take(FavoritesPage)) }.getOrNull()
+            val ids = if (tab == 5) sharedPlanIds else sharedPlanIds.take(FavoritesPage)
+            val loaded = runCatching { loader(ids) }.getOrNull()
             sharedPlansFailed = loaded == null
             sharedPlanRows = loaded.orEmpty()
-                .filter { it.id in sharedPlanIds }
+                .filter { it.id in ids }
                 .sortedBy { sharedPlanIds.indexOf(it.id) }
             sharedPlansLoading = false
         }
@@ -398,6 +414,11 @@ fun FavoritesScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                FavoritesPill(
+                    label = stringResource(Res.string.fv_tab_all),
+                    selected = tab == 5,
+                    onClick = { tab = 5 },
+                )
                 FavoritesPill(
                     label = if (planIds.isEmpty()) stringResource(Res.string.fv_tab_plans)
                     else stringResource(Res.string.fv_tab_plans_n, planIds.size),
@@ -661,7 +682,7 @@ fun FavoritesScreen(
                         }
                     }
                 }
-                else -> LazyColumn(
+                4 -> LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -708,6 +729,118 @@ fun FavoritesScreen(
                                 }
                             }
                         }
+                    }
+                }
+                else -> LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    val allIdsEmpty = planIds.isEmpty() && postIds.isEmpty() && sharedPlanIds.isEmpty() && appIds.isEmpty() && airportIds.isEmpty()
+                    val allLoading = planLoading || postLoading || appsLoading || airportsLoading || sharedPlansLoading
+                    val visibleCount = planRows.size + postRows.size + visibleSharedPlanRows.size + appRows.size + airportRows.size
+                    val savedCount = planIds.size + postIds.size + sharedPlanIds.size + appIds.size + airportIds.size
+                    if (allIdsEmpty) {
+                        item("all-empty") { FavoritesEmpty(stringResource(Res.string.fv_all_empty)) }
+                    }
+                    if (planRows.isNotEmpty()) {
+                        item("all-plans-title") { FavoriteSectionTitle(stringResource(Res.string.fv_tab_plans_n, planRows.size)) }
+                        items(planRows, key = { "all-plan-${it.id}" }) { plan ->
+                            PlanCard(
+                                plan = plan, mine = false, foreign = false, saved = true,
+                                updated = plan.id in updatedPlanIds,
+                                onOpen = {
+                                    favoriteUpdates.acknowledge(FavoriteKind.PLAN, plan.id, plan.favoriteVersion())
+                                    onOpenPlan(plan.id)
+                                },
+                                onToggleSave = {
+                                    if (!savedPlans.toggleSaved(plan.id)) favoriteUpdates.forget(FavoriteKind.PLAN, plan.id)
+                                    planIds = savedPlans.savedIds()
+                                    onLocalFavoritesChanged()
+                                },
+                            )
+                        }
+                    }
+                    if (postRows.isNotEmpty()) {
+                        item("all-posts-title") { FavoriteSectionTitle(stringResource(Res.string.fv_tab_posts_n, postRows.size)) }
+                        items(postRows, key = { "all-post-${it.id}" }) { post ->
+                            FavoritePostCard(
+                                post = post, updated = post.id in updatedPostIds,
+                                onOpen = {
+                                    favoriteUpdates.acknowledge(FavoriteKind.POST, post.id, post.favoriteVersion())
+                                    onOpenPost(post.id)
+                                },
+                                onToggleSave = {
+                                    if (!postReads.toggleSaved(post.id)) favoriteUpdates.forget(FavoriteKind.POST, post.id)
+                                    postIds = postReads.savedIds()
+                                    onLocalFavoritesChanged()
+                                },
+                            )
+                        }
+                    }
+                    if (visibleSharedPlanRows.isNotEmpty()) {
+                        item("all-shared-title") { FavoriteSectionTitle(stringResource(Res.string.fv_tab_shared_plans_n, visibleSharedPlanRows.size)) }
+                        items(visibleSharedPlanRows, key = { "all-shared-${it.id}" }) { plan ->
+                            FavoriteSharedPlanCard(
+                                plan = plan, updated = plan.id in updatedSharedPlanIds,
+                                onOpen = {
+                                    favoriteUpdates.acknowledge(FavoriteKind.SHARED_PLAN, plan.id, plan.favoriteVersion())
+                                    onOpenSharedPlan(plan.id)
+                                },
+                                onToggleSave = {
+                                    if (sharedSavedStore?.toggleSaved(plan.id) == false) favoriteUpdates.forget(FavoriteKind.SHARED_PLAN, plan.id)
+                                    sharedPlanIds = sharedSavedStore?.savedIds().orEmpty()
+                                    onLocalFavoritesChanged()
+                                },
+                            )
+                        }
+                    }
+                    if (appRows.isNotEmpty()) {
+                        item("all-apps-title") { FavoriteSectionTitle(stringResource(Res.string.fv_tab_apps_n, appRows.size)) }
+                        items(appRows, key = { "all-app-${it.packageName}" }) { row ->
+                            FavoriteAppCard(
+                                row = row, updated = row.packageName in updatedAppKeys,
+                                onOpen = {
+                                    favoriteUpdates.acknowledge(
+                                        FavoriteKind.APP,
+                                        row.packageName,
+                                        row.comments?.let { appFavoriteVersion(it) },
+                                    )
+                                    onOpenApp(row.packageName)
+                                },
+                                onToggleSave = {
+                                    if (!savedApps.toggleSaved(row.packageName)) favoriteUpdates.forget(FavoriteKind.APP, row.packageName)
+                                    appIds = savedApps.savedPackages()
+                                    onSavedAppsChanged()
+                                },
+                            )
+                        }
+                    }
+                    if (airportRows.isNotEmpty()) {
+                        item("all-airports-title") { FavoriteSectionTitle(stringResource(Res.string.fv_tab_airports_n, airportRows.size)) }
+                        items(airportRows, key = { "all-airport-${it.airportId}" }) { row ->
+                            FavoriteAirportCard(
+                                row = row, updated = row.airportId in updatedAirportIds,
+                                onOpen = {
+                                    favoriteUpdates.acknowledge(
+                                        FavoriteKind.AIRPORT,
+                                        row.airportId,
+                                        row.comments?.let { appFavoriteVersion(it) },
+                                    )
+                                    onOpenAirport(row.airportId)
+                                },
+                                onToggleSave = {
+                                    if (!savedAirports.toggleSaved(row.airportId)) favoriteUpdates.forget(FavoriteKind.AIRPORT, row.airportId)
+                                    airportIds = savedAirports.savedIds()
+                                    onSavedAirportsChanged()
+                                },
+                            )
+                        }
+                    }
+                    if (allLoading) {
+                        item("all-loading") { FavoritesEmpty(stringResource(Res.string.fv_all_loading)) }
+                    } else if (savedCount > visibleCount) {
+                        item("all-unavailable") { FavoritesEmpty(stringResource(Res.string.fv_all_unavailable)) }
                     }
                 }
             }
@@ -807,6 +940,17 @@ private fun FavoritesPill(label: String, selected: Boolean, onClick: () -> Unit,
             UnreadDot(size = 6.dp)
         }
     }
+}
+
+/** 「全部」页签里的分类标题。 */
+@Composable
+private fun FavoriteSectionTitle(text: String) {
+    Text(
+        text = text,
+        style = FlText.caption1.copy(fontWeight = FontWeight.SemiBold),
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 12.dp, bottom = 2.dp),
+    )
 }
 
 /** 空态那一行：整宽一句灰字。 */

@@ -628,6 +628,10 @@
     <string name="about_sponsors_expand">%1$d</string>
     <string name="about_sponsors_expand_open">Tap to see</string>
     <string name="about_sponsors_collapse">Collapse</string>
+    <string name="about_sponsors_filter_sponsor">Sponsor</string>
+    <string name="about_sponsors_filter_token">Token</string>
+    <string name="about_sponsors_filter_all">All</string>
+    <string name="about_sponsors_filter_empty">No entries in this category</string>
     <string name="about_sponsors_loading">Loading…</string>
     <string name="about_sponsors_empty">No sponsors yet</string>
     <string name="about_sponsors_total">¥%1$d · %2$d</string>
@@ -2805,6 +2809,10 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="gm_remove">Remove</string>
     <string name="gm_kick_body">Remove «%1$s» from this group? They stop getting group messages, and the history stays in the group.</string>
     <string name="fv_title">Saved</string>
+    <string name="fv_tab_all">All</string>
+    <string name="fv_all_empty">Nothing saved yet</string>
+    <string name="fv_all_loading">Loading saved items…</string>
+    <string name="fv_all_unavailable">Some saved items couldn't be loaded. Try again later or open their category.</string>
     <string name="fv_tab_plans">Plans</string>
     <string name="fv_tab_plans_n">Plans %1$d</string>
     <string name="fv_tab_posts">Posts</string>
