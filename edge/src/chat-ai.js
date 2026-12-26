@@ -1,50 +1,177 @@
 // 群 AI 的 D1 侧：入队（发消息时命中 @群聊AI）与客户端轮询（ai_poll）。
 //
-// 原来这一整套在 Supabase：`private.ai_queue` 插任务 + `pg_net` 异步调模型，
-// `private.apply_ai_reply`（cron）或 `public.ai_poll`（客户端每 2 秒）把答案写回那条回执消息。
-// 切到 D1 之后：
-//   * 入队 = 写一条 `sender='ai'` 的回执消息（「收到，正在分析…」）+ 一行 `chat_ai_jobs`；
-//   * 真正调模型在**会话的 Durable Object** 里跑（`chat-room.js` 的 `/ai-run`）—— 模型密钥只放在
-//     Worker secret 里，Pages 那侧不用再配一份；
-//   * `ai_poll` 只做一件事：数一下这个会话里「已经办完、客户端还没拉走」的任务，顺手标成已拉。
-//     它返回 int，客户端拿 >0 去刷新消息，正文仍在 `messages_for` 里。
-//
-// 与原文的差距（有意为之，先跑起来）：
-//   * 没有 ai_queue 的那套频控（每会话 6/小时、每人 4/小时、每人 8/天、每会话 20/天）：先在 DO 里
-//     串行、每条提问一次调用；频控等量上来再补。
-//   * 没有「先调 Worker 取删除记录上下文」那一步（`ai-deletion-context`）；prompt 里只有提问本身。
-// 注意：`LLM_API_KEY` 只放在 **Worker secret** 里（模型由会话的 DO 调，DO 在 Worker 上跑）。
-// Pages 那份环境里没有这个变量，所以入队这里**不能**拿它当闸 —— 之前那样写过一次，
-// 结果客户端一句「群聊AI 正在思考…」挂在那里、D1 里一条任务都没有：Pages 侧 `LLM_API_KEY`
-// 是 undefined，`queueAiJob` 直接 return null 了。闸挪到 DO 里（没配就写一句失败的实话）。
+//   * 入队 = 写回执 + 任务行，并从 D1 读取提问者自己的卸载记录和本群明确分享的记录；
+//   * 记录上下文随内部请求交给会话 Durable Object，模型用包名与故障描述做对应分析；
+//   * 模型调用在 Durable Object（`chat-room.js` 的 `/ai-run`）里执行，密钥只放 Worker secret；
+//   * `ai_poll` 只负责提醒客户端刷新消息。
 
 import { notifyChatRoom, notifyChatAiRun } from "./chat-room.js";
 
-/** 与原文 `body ~ '@\s*群聊AI'` 同一条判据。 */
+/** 与原文 `body ~ '@\\s*群聊AI'` 同一条判据。 */
 const AI_MENTION = /@\s*群聊AI/;
 const ACK_TEXT = "收到，正在分析…";
 const MAX_QUESTION_LENGTH = 1000;
+const MAX_SHARED_OWNERS = 8;
+const MAX_CONTEXT_CHARACTERS = 24_000;
 
 function canonicalUtc(ms) {
   const iso = new Date(ms).toISOString();
   return `${iso.slice(0, 19)}${iso.slice(19, 23)}000Z`;
 }
 
+function parseList(value) {
+  try {
+    const parsed = typeof value === "string" ? JSON.parse(value || "[]") : value;
+    // 只把合法 Android 包名放入模型上下文，避免名单里的任意文本被当成分析指令。
+    return Array.isArray(parsed)
+      ? parsed.filter((item) => typeof item === "string" && /^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+$/.test(item))
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function ownerId(value) {
+  const owner = String(value ?? "").trim();
+  return /^[0-9]{1,20}$/.test(owner) ? owner : "";
+}
+
+function boundedSection(label, values, remaining) {
+  const empty = `${label}无`;
+  if (values.length === 0) return empty.length <= remaining ? empty : "";
+  if (label.length >= remaining) return "";
+
+  let used = label.length;
+  const included = [];
+  for (const value of values) {
+    const separator = included.length === 0 ? "" : ", ";
+    if (used + separator.length + value.length > remaining) break;
+    included.push(value);
+    used += separator.length + value.length;
+  }
+  const omitted = values.length - included.length;
+  const suffix = omitted > 0 && used < remaining
+    ? `${included.length ? ", " : ""}…(+${omitted})`.slice(0, remaining - used)
+    : "";
+  return `${label}${included.join(", ")}${suffix}`;
+}
+
+function safeDeviceField(value) {
+  return String(value ?? "").replace(/[\r\n\u2028\u2029]/g, " ").replace(/[^\p{L}\p{N} _.,()\-+]/gu, "").trim().slice(0, 80);
+}
+
+function formatRecord(row, requester, budget) {
+  if (budget <= 0) return "";
+  const isRequester = String(row.owner) === requester;
+  const role = isRequester
+    ? `【提问者本人卸载记录 owner=${requester}】`
+    : `【群内已分享记录 owner=${row.owner}；只作参考，不代表提问者】`;
+  const device = [row.brand, row.rom, row.rom_version == null ? "" : `Android ${row.rom_version}`, row.model, row.codename]
+    .map(safeDeviceField)
+    .filter(Boolean)
+    .join(" / ");
+  const head = `${role}\n设备：${device || "未记录"}\n`;
+  let remaining = Math.max(0, budget - head.length - 32);
+  const uninstall = boundedSection("卸载包名：", parseList(row.uninstall_json), remaining);
+  remaining -= uninstall.length + 1;
+  const frozen = boundedSection("停用包名：", parseList(row.frozen_json), remaining);
+  const truncated = uninstall.includes("…") || frozen.includes("…") ? "\n（记录较长，名单内容已截断）" : "";
+  const text = `${head}${uninstall}\n${frozen}${truncated}`;
+  return text.length <= budget ? text : `${text.slice(0, Math.max(0, budget - 1))}…`;
+}
+
+/** 读取本人记录和本群显式分享的卸载记录；读取失败时仍让模型明确报告数据状态。 */
+export async function loadAiDeletionContext(env, conversationId, askedBy) {
+  const requester = ownerId(askedBy);
+  if (!requester) return "【卸载记录读取状态】提问者身份号格式无效；不要把其他人的记录当作提问者的。";
+
+  try {
+    const shares = await env.DB.prepare(
+      `SELECT sender, body FROM messages
+        WHERE conversation_id = ?1 AND kind = 'share' AND removed = 0
+          AND json_valid(body) AND json_extract(body, '$.k') = 'deletion'
+        ORDER BY id DESC LIMIT 100`,
+    ).bind(conversationId).all();
+
+    const sharedOwners = [];
+    for (const message of shares?.results ?? []) {
+      try {
+        const card = JSON.parse(String(message.body ?? ""));
+        const owner = card?.k === "deletion" ? ownerId(card.t) : "";
+        // A deletion card grants record access only when its author shared their own record.
+        if (owner && String(message.sender ?? "") === owner && owner !== requester && !sharedOwners.includes(owner)) {
+          sharedOwners.push(owner);
+        }
+        if (sharedOwners.length >= MAX_SHARED_OWNERS) break;
+      } catch {
+        // 旧消息或损坏卡片不应阻断 AI 对问题的回答。
+      }
+    }
+
+    const owners = [requester, ...sharedOwners];
+    const recordFilter = sharedOwners.length > 0
+      ? `owner = ? OR (owner IN (${sharedOwners.map(() => "?").join(", ")}) AND is_public = 1)`
+      : "owner = ?";
+    const rows = await env.DB.prepare(
+      `SELECT owner, uninstall_json, frozen_json, is_public, brand, rom, rom_version, model, codename
+         FROM deletion_records WHERE ${recordFilter}`,
+    ).bind(...owners).all();
+    const byOwner = new Map((rows?.results ?? []).map((row) => [String(row.owner), row]));
+    const ownRecord = byOwner.get(requester);
+    // Another member's card is not enough to expose their private list. The owner's own
+    // deletion card is the normal path (the client requires is_public before sending it);
+    // this explicit server-side gate also covers records changed to private before the AI runs.
+    const otherRecords = sharedOwners
+      .map((owner) => byOwner.get(owner))
+      .filter((row) => row && Number(row.is_public) === 1);
+
+    if (!ownRecord && otherRecords.length === 0) {
+      return "【卸载记录查询结果】提问者本人没有同步卸载/停用记录，本群也没有可用的已分享记录。请先提醒提问者开启「上传云端」并分享「我的卸载记录」；在拿到本人记录前，不要根据其他机型猜具体包名。";
+    }
+
+    const intro = "【D1 卸载记录分析依据】\n";
+    const footer = "\n\n请优先按提问者本人设备与卸载包名匹配故障；群友记录只能作旁证，不能当作提问者卸载过的证据。没有明确包名依据时说明不确定，不编造。";
+    let remaining = Math.max(0, MAX_CONTEXT_CHARACTERS - intro.length - footer.length);
+    const sections = [];
+    if (ownRecord) {
+      const own = formatRecord(ownRecord, requester, Math.min(remaining, 18_000));
+      sections.push(own);
+      remaining -= own.length + 2;
+    } else {
+      const missing = `【提问者本人卸载记录 owner=${requester}】没有找到同步记录；不得用群友清单代替。`;
+      sections.push(missing);
+      remaining -= missing.length + 2;
+    }
+    for (const row of otherRecords) {
+      if (remaining < 256) break;
+      const section = formatRecord(row, requester, Math.min(remaining, 3_000));
+      sections.push(section);
+      remaining -= section.length + 2;
+    }
+    const answer = `${intro}${sections.join("\n\n")}${footer}`;
+    return answer.length <= MAX_CONTEXT_CHARACTERS ? answer : `${answer.slice(0, MAX_CONTEXT_CHARACTERS - 1)}…`;
+  } catch (error) {
+    console.warn(JSON.stringify({
+      task: "chat_ai_deletion_context",
+      ok: false,
+      error: String(error?.message || error).slice(0, 160),
+    }));
+    return "【卸载记录查询结果】D1 记录读取暂时失败。请告知提问者当前读不到云端卸载记录，先分享「我的卸载记录」或稍后重试；不要推测具体包名。";
+  }
+}
+
 export function mentionsAi(body) {
   return AI_MENTION.test(String(body ?? ""));
 }
 
-/**
- * 一条 @群聊AI 的消息入队：发回执 + 写任务行 + 通知会话的 DO 去跑模型。
- *
- * 只在「群 + 模型已配置」时生效；其余情况返回 null，调用方当没这回事。
- */
+/** 一条 @群聊AI 的消息入队：回执、任务、卸载记录上下文、通知模型。 */
 export async function queueAiJob(env, conversationId, askedBy, question) {
   const conversation = await env.DB.prepare(
     "SELECT kind FROM conversations WHERE id = ?1 LIMIT 1",
   ).bind(conversationId).first();
   if (!conversation || String(conversation.kind) !== "group") return null;
 
+  const deletionContext = await loadAiDeletionContext(env, conversationId, askedBy);
   const at = canonicalUtc(Date.now());
   const row = await env.DB.prepare(
     `UPDATE chat_id_seq SET next_message = next_message + 1 WHERE singleton = 1 RETURNING next_message - 1 AS id`,
@@ -67,16 +194,12 @@ export async function queueAiJob(env, conversationId, askedBy, question) {
   ]);
 
   await notifyChatRoom(env, conversationId, { type: "message", conversation_id: conversationId, id: ackId });
-  // 让 DO 去调模型（异步：DO 收到就回 200，模型调用在它的 waitUntil 里跑）。
-  await notifyChatAiRun(env, conversationId, { ackId, conversationId, question: text });
+  await notifyChatAiRun(env, conversationId, { ackId, conversationId, question: text, deletionContext });
 
   return ackId;
 }
 
-/**
- * 客户端每 2 秒调的 `ai_poll`：把这个会话里「办完了但还没被拉走」的任务数出来、标成已拉。
- * 返回整数；调用方拿 >0 去刷新消息列表。
- */
+/** 客户端每 2 秒调的 `ai_poll`：把这个会话里已办完的任务数出来、标成已拉。 */
 export async function aiPoll(env, me, conversationId) {
   if (!Number.isSafeInteger(conversationId) || conversationId <= 0) return 0;
   const member = await env.DB.prepare(
@@ -92,4 +215,3 @@ export async function aiPoll(env, me, conversationId) {
 
   return Number(result?.meta?.changes ?? 0) || 0;
 }
-

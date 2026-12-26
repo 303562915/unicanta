@@ -18,10 +18,8 @@
 // 与原文的**两处有意偏离**，都在下面各自的注释里写明：
 //   1. 原文身份是 `coalesce(identity_of(p_token), p_owner)`，认不出 token 就退回自报的 owner。
 //      边缘只认 token：认不出直接 401。`owner` 与 token 不一致时 403，不当身份用。
-//   2. `message_send` 里「正文点了 @群聊AI 就 `ai_queue`」那一段没有搬。群 AI 现在跑在
-//      Supabase 的 pg_cron / pg_net 上（`private.apply_ai_reply`），Worker 侧没有等价物；
-//      切流时这一段要么接 Cron Trigger，要么让 AI 继续留在 Supabase 侧监听 outbox。
-//      在没有接上之前，@ 群聊AI 只会是一条普通消息 —— 比假装叫过它、然后永远没有回复要好。
+//   2. 群 AI 在 Worker 侧入队并由会话 Durable Object 执行；当前实现把 D1 中提问者本人及群内已分享的
+//      deletion_records 注入模型上下文（见 `chat-ai.js`），而不是由 Supabase pg_cron / pg_net 处理。
 //
 // 返回的错误形状照 `CommunityRpc` 的约定：4xx 正文带 `message`，客户端直接把那句话显示出来。
 
