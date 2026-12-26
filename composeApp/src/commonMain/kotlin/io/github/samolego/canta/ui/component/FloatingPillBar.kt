@@ -898,7 +898,8 @@ private fun DockBarContent(
                                         }
                                         val growth =
                                             with(density) { (DockLensGrowth * 2f).dp.toPx() } * progress
-                                        scaleX = (lens + growth) / maxLensPx * (1f + jelly)
+                                        // 折射只做上下：镜片宽度保持与格子等宽，不再横向加宽/拉窄内容。
+                                        scaleX = (lens / maxLensPx).coerceAtLeast(0.001f) * (1f + jelly)
                                         scaleY = ((innerHeightPx + growth) / innerHeightPx) *
                                             (1f - jelly * DockJellyAspect).coerceAtLeast(0.2f)
                                         alpha = progress
