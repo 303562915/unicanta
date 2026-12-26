@@ -468,7 +468,7 @@ class TelemetryTest {
         records += request
         bodies += (request.body as? TextContent)?.text.orEmpty()
         val json = headersOf(HttpHeaders.ContentType, "application/json")
-        if (request.url.encodedPath.endsWith("challenge")) {
+        if (request.url.encodedPath.endsWith("/telemetry-challenges")) {
             respond("""{"challenge":"$challenge","sig":"abcd"}""", HttpStatusCode.OK, json)
         } else {
             respond("""{"accepted":1}""", HttpStatusCode.OK, json)
