@@ -70,10 +70,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
@@ -260,6 +263,7 @@ import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.util.DeviceProfile
 import io.github.samolego.canta.util.IdentitySetup
 import io.github.samolego.canta.util.currentTimeMillis
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Green for "the phone was fine without it", the colour of a pass. */
@@ -657,6 +661,7 @@ fun AppDetailScreen(
     var mine by remember(packageName) { mutableStateOf(cached?.mine) }
     // 这个应用有没有被本机收藏：星标按钮读它，收藏页「应用」栏读同一份 [AppSavedStore]。
     var appSaved by remember(packageName, savedApps) { mutableStateOf(savedApps?.isSaved(packageName) == true) }
+    var savedAppCount by remember(packageName, savedApps) { mutableIntStateOf(savedApps?.savedCount() ?: 0) }
     var votes by remember(packageName) { mutableStateOf(cached?.votes ?: PackageVotes.EMPTY) }
     var voting by remember { mutableStateOf(false) }
     /**
@@ -1500,33 +1505,48 @@ fun AppDetailScreen(
                     // 收藏 / 取消收藏这个应用：收藏后出现在「我的 → 收藏 → 应用」栏里，
                     // 有新评论时靠收藏更新红点引导回来。
                     if (savedApps != null) {
-                        IconButton(
-                            onClick = {
-                                val nowSaved = savedApps.toggleSaved(packageName)
-                                appSaved = nowSaved
-                                if (!nowSaved) {
-                                    favoriteUpdates?.forget(FavoriteKind.APP, packageName)
-                                } else if (commentsInitiallyLoaded) {
-                                    favoriteUpdates?.observe(
-                                        FavoriteKind.APP,
-                                        packageName,
-                                        appFavoriteVersion(comments.size),
-                                    )
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(percent = 50))
+                                .clickable {
+                                    val nowSaved = savedApps.toggleSaved(packageName)
+                                    appSaved = nowSaved
+                                    savedAppCount = savedApps.savedCount()
+                                    if (!nowSaved) {
+                                        favoriteUpdates?.forget(FavoriteKind.APP, packageName)
+                                    } else if (commentsInitiallyLoaded) {
+                                        favoriteUpdates?.observe(
+                                            FavoriteKind.APP,
+                                            packageName,
+                                            appFavoriteVersion(comments.size),
+                                        )
+                                    }
+                                    onSavedAppsChanged()
                                 }
-                                onSavedAppsChanged()
-                            },
+                                .padding(horizontal = 9.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(
                                 imageVector = if (appSaved) Icons.Rounded.Star else Icons.Rounded.StarBorder,
                                 contentDescription = stringResource(
                                     if (appSaved) Res.string.app_unsave_a11y else Res.string.app_save_a11y,
                                 ),
+                                modifier = Modifier.size(18.dp),
                                 tint = if (appSaved) {
                                     MaterialTheme.colorScheme.primary
                                 } else {
                                     MaterialTheme.colorScheme.onSurface
                                 },
                             )
+                            if (savedAppCount > 0) {
+                                Spacer(Modifier.width(3.dp))
+                                Text(
+                                    text = "$savedAppCount",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
                         }
                     }
                     // The glyph plus the count: the number is the reason to open the drawer, and a
@@ -3007,6 +3027,15 @@ private fun RelatedPlansPanel(
 ) {
     val scheme = MaterialTheme.colorScheme
     val total = plans.size + widerPlans.size
+    var highlightMine by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        // 打开抽屉时用红框闪三秒提示「本机型」，随后自动消失。
+        repeat(10) {
+            delay(300)
+            highlightMine = !highlightMine
+        }
+        highlightMine = false
+    }
     Surface(
         modifier = Modifier
             .fillMaxHeight()
@@ -3070,6 +3099,7 @@ private fun RelatedPlansPanel(
                         } else {
                             stringResource(Res.string.app_plans_model_sub)
                         },
+                        highlighted = highlightMine,
                     )
                 }
                 items(plans, key = { "mine-${it.id}" }) { plan ->
@@ -3099,7 +3129,7 @@ private fun RelatedPlansPanel(
 
 /** 抽屉里两层之间的分隔标题：说清这一批是按什么筛出来的。 */
 @Composable
-private fun SectionLabel(title: String, hint: String) {
+private fun SectionLabel(title: String, hint: String, highlighted: Boolean = false) {
     val scheme = MaterialTheme.colorScheme
     Column(
         modifier = Modifier
@@ -3110,6 +3140,20 @@ private fun SectionLabel(title: String, hint: String) {
             text = title,
             style = FlText.caption1.copy(fontWeight = FontWeight.SemiBold),
             color = scheme.onSurface,
+            modifier = if (highlighted) {
+                Modifier.drawBehind {
+                    val padX = 4.dp.toPx()
+                    val padY = 2.dp.toPx()
+                    drawRect(
+                        color = Color.Red,
+                        topLeft = Offset(-padX, -padY),
+                        size = Size(size.width + padX * 2, size.height + padY * 2),
+                        style = Stroke(width = 1.5.dp.toPx()),
+                    )
+                }
+            } else {
+                Modifier
+            },
         )
         Text(text = hint, style = FlText.caption2, color = scheme.outline)
     }
