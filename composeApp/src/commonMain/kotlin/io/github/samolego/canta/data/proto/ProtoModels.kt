@@ -580,10 +580,9 @@ data class AppSettingsProto(
      */
     @ProtoNumber(88) val updateDotVisible: Boolean = false,
     /**
-     * 用户点「今天不再显示」配额提示的那一天（本地 `YYYY-MM-DD`）；空串 = 没点过。
+     * 历史字段：Supabase 配额提示「今天不再显示」的日期（本地 `YYYY-MM-DD`）。
      *
-     * 只挡当天：第二天日期对不上就恢复显示，避免一次手滑让提示永远消失。见 `ui/CantaApp.kt`
-     * 里配额提示那一段（`quotaHiddenToday`）。
+     * 提示已随 Supabase 回落一起移除，客户端不再读写这一格；保留字段编号，避免旧数据串到别的字段。
      */
     @ProtoNumber(89) val quotaNoticeHiddenDay: String = "",
     /** Motion-driven balls in the settings Dock are opt-in; existing and new installs stay still. */

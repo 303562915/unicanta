@@ -1576,7 +1576,7 @@ class PlanRepository(
             is Call.Refused -> {
                 lastFailureWasNetwork = false
                 lastError = result.reason
-                BackendHealth.reportRefusal(result.reason)
+                BackendHealth.reportRefusal()
             }
             Call.Unreachable -> {
                 lastFailureWasNetwork = true
@@ -2176,7 +2176,7 @@ class PlanRepository(
             is Call.Refused -> {
                 lastCatalogFailure = CatalogFailureKind.Refused
                 lastCatalogError = call.reason.ifBlank { "refused" }
-                BackendHealth.reportRefusal(call.reason)
+                BackendHealth.reportRefusal()
                 catalogFromSnapshot()?.also { lastCatalogFailure = CatalogFailureKind.None }
             }
             Call.Unreachable -> {
@@ -2777,7 +2777,7 @@ class PlanRepository(
             is Call.Refused -> {
                 lastFailureWasNetwork = false
                 lastError = response.reason
-                BackendHealth.reportRefusal(response.reason)
+                BackendHealth.reportRefusal()
                 return DeletionRecordResult.Failed(response.reason)
             }
             Call.Unreachable -> {

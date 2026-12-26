@@ -574,9 +574,9 @@ class SocialRepository(
         runCatching { identityToken() }.getOrDefault("").trim()
 
     /**
-     * 写路径的 Cloudflare 备胎（见 [EdgeWrite] / [EDGE_WRITE_ENABLED]）。
+     * 社交与聊天的 Cloudflare 边缘通道（见 [EdgeWrite]）。
      *
-     * 关注、签名、头像标记、主页与两张关注列表这六条都先试它：Supabase 那几条整体 402。
+     * 关注、签名、头像标记、主页与两张关注列表只走边缘：Supabase 那几条整体 402，不再回落。
      * 复用本仓储已有的 [client]，纯 POST + 读正文，不需要另一套 RPC 配置；`lazy` 是为了让
      * 完全不碰社交页的那些调用一行都不构造它。
      */
@@ -640,7 +640,7 @@ class SocialRepository(
         is Call.Refused -> {
             lastFailureWasNetwork = false
             lastError = result.reason
-            BackendHealth.reportRefusal(result.reason)
+            BackendHealth.reportRefusal()
             false
         }
         Call.Unreachable -> {
@@ -689,19 +689,27 @@ class SocialRepository(
             put("p_follow", follow)
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        // 先试边缘（`POST /api/v1/follow`，回 `{following, followers}`）：`following` 就是答案，
+        // 只走边缘（`POST /api/v1/follow`，回 `{following, followers}`）：`following` 就是答案，
         // 与 `follow_set` 同一个键，所以 [followingFrom] 一行不用改。认不出身份时边缘回 200 +
         // `following:false`（与原文同形），也就是「这次没关注上」，不算失败。
-        if (EDGE_WRITE_ENABLED) {
-            val edgeFollow = edgeWrite.postJson("/api/v1/follow", body, proof)
-                ?.let { followingFrom(it) }
-            if (edgeFollow != null) {
-                markAnswered()
-                return edgeFollow
-            }
+        // Supabase 数据面 402，不再回落 `follow_set`。
+        val edge = edgeWrite.postJsonResponse("/api/v1/follow", body, proof)
+        if (edge == null) {
+            record(Call.Unreachable)
+            return false
         }
-        val text = rpc("follow_set", body) ?: return false
-        return followingFrom(text) ?: false
+        if (edge.statusCode !in 200..299) {
+            record(Call.Refused(chatEdgeMessage(edge.body, "HTTP ${edge.statusCode}")))
+            return false
+        }
+        val answer = followingFrom(edge.body)
+        if (answer == null) {
+            lastFailureWasNetwork = false
+            lastError = "关注状态解析失败"
+            return false
+        }
+        markAnswered()
+        return answer
     }
 
     /**
@@ -715,7 +723,7 @@ class SocialRepository(
         (userProfileResult(owner, viewer) as? UserProfileResult.Success)?.profile
 
     /**
-     * 与 [userProfile] 同一条路径（先边缘、再 `user_profile` RPC），但把这一趟自己的成败带回来。
+     * 与 [userProfile] 同一条路径（只走边缘 `/api/v1/user-profile`），但把这一趟自己的成败带回来。
      */
     suspend fun userProfileResult(owner: String, viewer: String = ""): UserProfileResult {
         if (owner.isEmpty()) return UserProfileResult.Success(null)
@@ -723,31 +731,23 @@ class SocialRepository(
             put("p_owner", owner)
             put("p_viewer", viewer)
         }.toString()
-        // 先试边缘（`POST /api/v1/user-profile` 收同一份 `p_owner` / `p_viewer`）：回一行，键与
+        // 只走边缘（`POST /api/v1/user-profile` 收同一份 `p_owner` / `p_viewer`）：回一行，键与
         // `user_profile` 相同，所以下面这段解析一行都不改。**不改模型字段的类型**：`codename`
         // 只有本人那份才有、`has_password` 只在「真」时出现（发本人的是自己的 `false`）；
         // `android_id` / `device_key`（设备键前 16 位）边缘主页按旧 `user_profile` 公开口径
-        // 返回，缺省仍由 [textOf] 兜底成空串。
-        val edgeText = if (EDGE_WRITE_ENABLED) {
-            edgeWrite.postJson("/api/v1/user-profile", body, callerToken())?.also { markAnswered() }
-        } else {
-            null
+        // 返回，缺省仍由 [textOf] 兜底成空串。Supabase 数据面 402，不再回落 `user_profile`。
+        val edge = edgeWrite.postJsonResponse("/api/v1/user-profile", body, callerToken())
+        if (edge == null) {
+            record(Call.Unreachable)
+            return UserProfileResult.NetworkFailure
         }
-        if (edgeText != null) return UserProfileResult.Success(userProfileOf(edgeText))
-        return when (val response = call("user_profile", body)) {
-            is Call.Ok -> {
-                record(response)
-                UserProfileResult.Success(userProfileOf(response.text))
-            }
-            is Call.Refused -> {
-                record(response)
-                UserProfileResult.Failed(response.reason)
-            }
-            Call.Unreachable -> {
-                record(response)
-                UserProfileResult.NetworkFailure
-            }
+        if (edge.statusCode !in 200..299) {
+            val reason = chatEdgeMessage(edge.body, "HTTP ${edge.statusCode}")
+            record(Call.Refused(reason))
+            return UserProfileResult.Failed(reason)
         }
+        markAnswered()
+        return UserProfileResult.Success(userProfileOf(edge.body))
     }
 
     /** 把 `user_profile` 的一行（或边缘同形回包）解析成 [SocialUserProfile]；认不出就是 null。 */
@@ -797,19 +797,26 @@ class SocialRepository(
             put("p_bio", bio)
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
-        // 先试边缘（`POST /api/v1/profile-bio`）——它回的是**裸布尔**，不是对象：
+        // 只走边缘（`POST /api/v1/profile-bio`）——它回的是**裸布尔**，不是对象：
         // [booleanFrom] 两种形状都认，所以解析不用另写一份。边缘只认请求头里的 token，
-        // 发过去的 `p_owner` 它不用（改不到别人身上）。
-        if (EDGE_WRITE_ENABLED) {
-            val edgeBio = edgeWrite.postJson("/api/v1/profile-bio", body, proof)
-                ?.let { booleanFrom(it, "profile_set_bio") }
-            if (edgeBio != null) {
-                markAnswered()
-                return edgeBio
-            }
+        // 发过去的 `p_owner` 它不用（改不到别人身上）。Supabase 数据面 402，不再回落 `profile_set_bio`。
+        val edge = edgeWrite.postJsonResponse("/api/v1/profile-bio", body, proof)
+        if (edge == null) {
+            record(Call.Unreachable)
+            return false
         }
-        val text = rpc("profile_set_bio", body) ?: return false
-        return booleanFrom(text, "profile_set_bio") ?: false
+        if (edge.statusCode !in 200..299) {
+            record(Call.Refused(chatEdgeMessage(edge.body, "HTTP ${edge.statusCode}")))
+            return false
+        }
+        val answer = booleanFrom(edge.body, "profile_set_bio")
+        if (answer == null) {
+            lastFailureWasNetwork = false
+            lastError = "签名结果解析失败"
+            return false
+        }
+        markAnswered()
+        return answer
     }
 
     // ------------------------------------------------------------------ 会话
@@ -1804,7 +1811,7 @@ class SocialRepository(
             is Call.Refused -> {
                 lastFailureWasNetwork = false
                 lastError = result.reason
-                BackendHealth.reportRefusal(result.reason)
+                BackendHealth.reportRefusal()
                 null
             }
             Call.Unreachable -> {
@@ -1847,18 +1854,25 @@ class SocialRepository(
         val proof = callerToken()
         if (proof.isEmpty()) return false
         val body = buildJsonObject { put("p_token", proof) }.toString()
-        // 先试边缘（`POST /api/v1/profile-avatar`，正文可以为空对象）：回**裸** `true` / `false`。
-        // 原文认不出 token 时回 false 而不是报错，边缘照抄；所以 false 不当失败，也不回退。
-        if (EDGE_WRITE_ENABLED) {
-            val edgeAvatar = edgeWrite.postJson("/api/v1/profile-avatar", body, proof)
-                ?.let { scalarOf(it)?.booleanOrNull }
-            if (edgeAvatar != null) {
-                markAnswered()
-                return edgeAvatar
-            }
+        // 只走边缘（`POST /api/v1/profile-avatar`，正文可以为空对象）：回**裸** `true` / `false`。
+        // 原文认不出 token 时回 false 而不是报错，边缘照抄；所以 false 不当失败，也不回退 Supabase。
+        val edge = edgeWrite.postJsonResponse("/api/v1/profile-avatar", body, proof)
+        if (edge == null) {
+            record(Call.Unreachable)
+            return false
         }
-        return rpc("profile_mark_avatar", body)
-            ?.let { runCatching { json.parseToJsonElement(it).jsonPrimitive.booleanOrNull }.getOrNull() } == true
+        if (edge.statusCode !in 200..299) {
+            record(Call.Refused(chatEdgeMessage(edge.body, "HTTP ${edge.statusCode}")))
+            return false
+        }
+        val answer = scalarOf(edge.body)?.booleanOrNull
+        if (answer == null) {
+            lastFailureWasNetwork = false
+            lastError = "头像状态解析失败"
+            return false
+        }
+        markAnswered()
+        return answer
     }
 
     /**
@@ -2008,46 +2022,15 @@ class SocialRepository(
     // ------------------------------------------------------------------ 传输
 
     private suspend fun call(name: String, body: String): Call {
-        // 聊天域先试边缘（`POST /api/v1/chat`，body 里带 `fn`）。边缘那侧还有一道服务端闸
-        // `CHAT_ENABLED`：没开时回 503，这里就落回下面的 Supabase —— 发版与切流因此解耦。
-        // 4xx 是业务拒绝（空正文、不在会话里、限流），照原样交给调用方，不回 Supabase 再试一次：
-        // 那样会把一次「你不在这个会话里」变成一次无谓的往返，还可能让同一件事被两边各拒一遍。
-        if (CHAT_EDGE_ENABLED && isChatEdgeFunction(name)) {
-            val edge = edgeWrite.postJsonResponse("/api/v1/chat", chatEdgeBody(name, body), callerToken())
-            if (edge != null) {
-                if (edge.statusCode in 200..299) return Call.Ok(edge.body)
-                if (edge.statusCode == 400 || edge.statusCode == 403 || edge.statusCode == 413 || edge.statusCode == 429) {
-                    return Call.Refused(chatEdgeMessage(edge.body, "HTTP ${edge.statusCode}"))
-                }
-            }
-            // 401（边缘还没认到这台机器的身份）/ 5xx（含闸没开的 503）/ 超时：走下面原来的路。
+        // 聊天域只走边缘（`POST /api/v1/chat`）。Supabase 数据面整体 402，旧回落只会把一次
+        // 边缘失败变成一次 402。4xx/5xx 把服务端那句 `message` 原样交给调用方；超时 / 连不上
+        // 归为 Unreachable，由页面按网络问题处理。
+        val edge = edgeWrite.postJsonResponse("/api/v1/chat", chatEdgeBody(name, body), callerToken())
+            ?: return Call.Unreachable
+        return when (edge.statusCode) {
+            in 200..299 -> Call.Ok(edge.body)
+            else -> Call.Refused(chatEdgeMessage(edge.body, "HTTP ${edge.statusCode}"))
         }
-        val answered = try {
-            withTimeoutOrNull(RPC_TIMEOUT_MS) {
-                val response = client.post(baseUrl + name) {
-                    header("apikey", apiKey)
-                    header(HttpHeaders.ContentType, ContentType.Application.Json.toString())
-                    setBody(body)
-                }
-                if (response.status.isSuccess()) {
-                    Call.Ok(response.bodyAsText())
-                } else {
-                    // PostgREST answers a refusal with a JSON body carrying `message`; keep a short
-                    // form of it so the page can say what the server did not like.
-                    val text = response.bodyAsText()
-                    val message = runCatching {
-                        Json.parseToJsonElement(text).jsonObject["message"]?.jsonPrimitive?.contentOrNull
-                    }.getOrNull().orEmpty().ifBlank { text.take(200) }
-                    Call.Refused(message.ifBlank { "HTTP ${response.status.value}" })
-                }
-            }
-        } catch (cancelled: kotlinx.coroutines.CancellationException) {
-            throw cancelled
-        } catch (_: Throwable) {
-            null
-        }
-        // A call that threw, and a call that ran out of time, both mean nothing answered.
-        return answered ?: Call.Unreachable
     }
 
     private suspend fun rpc(name: String, body: String): String? = when (val result = call(name, body)) {
@@ -2060,7 +2043,7 @@ class SocialRepository(
         is Call.Refused -> {
             lastFailureWasNetwork = false
             lastError = result.reason
-            BackendHealth.reportRefusal(result.reason)
+            BackendHealth.reportRefusal()
             null
         }
         Call.Unreachable -> {
@@ -2229,52 +2212,39 @@ class SocialRepository(
     ): PeopleResult {
         if (owner.isEmpty()) return PeopleResult.Success(emptyList())
         val body = buildJsonObject { put("p_owner", owner) }.toString()
-        // 先试边缘（`/api/v1/followers` / `/api/v1/following`，POST 收同一份 `p_owner`）：
+        // 只走边缘（`/api/v1/followers` / `/api/v1/following`，POST 收同一份 `p_owner`）：
         // 回**裸数组**，每行就是 `owner` / `name` / `created_at` / `follows_me` / `i_follow`，
         // 与 `followers_of` / `following_of` 逐键相同 —— 所以 [peopleOf] 一份解析两边共用。
-        // 拿不到（401 / 400 / 超时 / 连不上）就是 null，下面照旧是今天那次 [call]。
+        // Supabase 数据面 402，不再回落 `followers_of` / `following_of`。
         val edgePath = when (name) {
             "followers_of" -> "/api/v1/followers"
             "following_of" -> "/api/v1/following"
-            else -> null
+            else -> return PeopleResult.Failed("unknown_function")
         }
-        val edgeText = if (EDGE_WRITE_ENABLED && edgePath != null) {
-            edgeWrite.postJson(edgePath, body, callerToken())
-        } else {
-            null
-        }
-        if (edgeText != null) {
-            markAnswered()
-            return PeopleResult.Success(peopleOf(edgeText, iFollow, followsMe))
-        }
-        val response = call(name, body)
-        val text = when (response) {
-            is Call.Ok -> {
-                if (recordStatus) {
-                    lastFailureWasNetwork = false
-                    lastError = null
-                }
-                BackendHealth.reportReachable()
-                response.text
+        val edge = edgeWrite.postJsonResponse(edgePath, body, callerToken())
+        if (edge == null) {
+            if (recordStatus) {
+                lastFailureWasNetwork = true
+                lastError = null
             }
-            is Call.Refused -> {
-                if (recordStatus) {
-                    lastFailureWasNetwork = false
-                    lastError = response.reason
-                }
-                BackendHealth.reportRefusal(response.reason)
-                return PeopleResult.Failed(response.reason)
-            }
-            Call.Unreachable -> {
-                if (recordStatus) {
-                    lastFailureWasNetwork = true
-                    lastError = null
-                }
-                BackendHealth.reportUnreachable()
-                return PeopleResult.NetworkFailure
-            }
+            BackendHealth.reportUnreachable()
+            return PeopleResult.NetworkFailure
         }
-        return PeopleResult.Success(peopleOf(text, iFollow, followsMe))
+        if (edge.statusCode !in 200..299) {
+            val reason = chatEdgeMessage(edge.body, "HTTP ${edge.statusCode}")
+            if (recordStatus) {
+                lastFailureWasNetwork = false
+                lastError = reason
+            }
+            BackendHealth.reportRefusal()
+            return PeopleResult.Failed(reason)
+        }
+        if (recordStatus) {
+            lastFailureWasNetwork = false
+            lastError = null
+        }
+        BackendHealth.reportReachable()
+        return PeopleResult.Success(peopleOf(edge.body, iFollow, followsMe))
     }
 
     /**

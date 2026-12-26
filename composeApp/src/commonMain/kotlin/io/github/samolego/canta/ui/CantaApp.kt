@@ -111,9 +111,7 @@ import io.github.samolego.canta.data.community.ChatListLiveEvent
 import io.github.samolego.canta.data.community.ChatListLiveSource
 import io.github.samolego.canta.data.community.ChatLiveSource
 import io.github.samolego.canta.data.community.ChatMessage
-import io.github.samolego.canta.data.community.ChatRealtimeHub
 import io.github.samolego.canta.data.community.ChatEdgeLiveSource
-import io.github.samolego.canta.data.community.ChatLiveBridge
 import io.github.samolego.canta.data.community.ChatUnread
 import io.github.samolego.canta.data.community.CommunityRpc
 import io.github.samolego.canta.data.community.FAVORITE_UPDATE_CHECK_INTERVAL_MS
@@ -168,9 +166,6 @@ import io.github.samolego.canta.generated.resources.tab_tweaks
 import io.github.samolego.canta.generated.resources.vpn_notice_never
 import io.github.samolego.canta.generated.resources.vpn_notice_switch_network
 import io.github.samolego.canta.generated.resources.vpn_notice_text
-import io.github.samolego.canta.generated.resources.quota_notice_dismiss
-import io.github.samolego.canta.generated.resources.quota_notice_hide_today
-import io.github.samolego.canta.generated.resources.quota_notice_text
 import io.github.samolego.canta.ui.AppsTab
 import io.github.samolego.canta.ui.AppsType
 import io.github.samolego.canta.ui.dialog.CrashReportDialog
@@ -307,7 +302,6 @@ import io.github.samolego.canta.util.SafetyRules
 import io.github.samolego.canta.util.ShareCode
 import io.github.samolego.canta.util.currentTimeMillis
 import io.github.samolego.canta.util.isNightNow
-import io.github.samolego.canta.util.TelemetryConfig
 import io.github.samolego.canta.BuildInfo
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
@@ -323,10 +317,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
-import kotlin.time.Clock
-import kotlin.time.ExperimentalTime
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import io.github.samolego.canta.generated.resources.ca_copied
@@ -624,17 +614,10 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
         runCatching { DeviceIdentity.current(deps.settings) }
     }
     // 实时聊天：服务端在 messages 上挂的 INSERT 触发器往 `chat:<会话号>` 广播一声，这里订阅它。
-    // 网页版没有 websocket 引擎，构造得出来但连不上，聊天页会退回轮询（见 ChatScreen.liveSource）。
+    // 只走边缘（Durable Object 广播）；网页版没有 websocket 引擎，构造得出来但连不上，聊天页会退回轮询。
     val chatLive: ChatLiveSource? = remember(identityToken) {
         runCatching {
-            // 先试边缘（Durable Object 广播）；闸还没开时边缘回 503，Bridge 会自动退回 Supabase Realtime。
-            ChatLiveBridge(
-                edge = ChatEdgeLiveSource(token = { DeviceIdentity.ensure(deps.settings) }),
-                supabase = ChatRealtimeHub(
-                    restUrl = TelemetryConfig.BASE_URL,
-                    apiKey = TelemetryConfig.PUBLISHABLE_KEY,
-                ),
-            )
+            ChatEdgeLiveSource(token = { DeviceIdentity.ensure(deps.settings) })
         }.getOrNull()
     }
     // 消息列表的实时通道：一个用户一条全局连接，服务端按会话成员过滤；断线仍由列表轮询兜底。
@@ -1398,7 +1381,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { backendProbeTick++ }
     val backendTrouble by BackendHealth.networkTrouble.collectAsStateWithLifecycle()
     val backendSuspicion by BackendHealth.suspicion.collectAsStateWithLifecycle()
-    val backendQuota by BackendHealth.quotaExceeded.collectAsStateWithLifecycle()
     // 只有"可疑"或"提示已挂着"时才花这份钱：确认断了之后按**指数退避**问"好了没有"，
     // 别的时候一次都不探（启动那一次除外，它建立的是"这台手机现在通"这个事实）。
     //
@@ -1445,18 +1427,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     var vpnNoticeDismissed by remember { mutableStateOf(false) }
     LaunchedEffect(backendTrouble) { if (!backendTrouble) vpnNoticeDismissed = false }
     val vpnNoticeVisible = backendTrouble && !hideVpnNotice && !vpnNoticeDismissed && appVisible &&
-        currentRoute != null && currentRoute != Screen.Onboarding.route
-
-    // 配额超限是另一回事：后端在线、答了话，只是社区读写被限。提示按「服务暂时不可用」措辞。
-    // 两个按钮：「知道了」只关这一次；「今天不再显示」记下当天日期，当天不再弹、次日恢复。
-    var quotaNoticeDismissed by remember { mutableStateOf(false) }
-    var quotaHiddenToday by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        val hiddenDay = deps.settings.quotaNoticeHiddenDayFlow.first()
-        quotaHiddenToday = hiddenDay == todayDateKey()
-    }
-    LaunchedEffect(backendQuota) { if (!backendQuota) quotaNoticeDismissed = false }
-    val quotaNoticeVisible = backendQuota && !quotaNoticeDismissed && !quotaHiddenToday && appVisible &&
         currentRoute != null && currentRoute != Screen.Onboarding.route
 
     // The inbox: everything that happened to what this install wrote, counted for the red dot on
@@ -4390,25 +4360,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
             )
         }
 
-        // 配额超限的提示：与上面那条「没连上」互斥（配额时链路是通的），但各自独立渲染，
-        // 谁的条件满足谁出现。文案说清「服务暂时不可用」，不催人去开科学上网。
-        if (quotaNoticeVisible) {
-            QuotaNoticeCard(
-                text = stringResource(Res.string.quota_notice_text),
-                dismissLabel = stringResource(Res.string.quota_notice_dismiss),
-                hideTodayLabel = stringResource(Res.string.quota_notice_hide_today),
-                onDismiss = { quotaNoticeDismissed = true },
-                onHideToday = {
-                    quotaHiddenToday = true
-                    coroutineScope.launch { deps.settings.setQuotaNoticeHiddenDay(todayDateKey()) }
-                },
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .statusBarsPadding()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-            )
-        }
-
         CompositionLocalProvider(LocalGlassMenuHost provides glassMenuHost) {
             GlassMenuHost(
                 host = glassMenuHost,
@@ -4566,60 +4517,6 @@ private fun VpnNoticeCard(
         }
     }
 }
-
-/**
- * 配额超限提示卡：一句说明 + 两颗按钮——「知道了」只关这一次，「今天不再显示」记下当天日期、
- * 次日恢复。后端恢复（任何一次请求成功）后 [BackendHealth.quotaExceeded] 会自己清掉，这张卡随之消失。
- */
-@Composable
-private fun QuotaNoticeCard(
-    text: String,
-    dismissLabel: String,
-    hideTodayLabel: String,
-    onDismiss: () -> Unit,
-    onHideToday: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val scheme = MaterialTheme.colorScheme
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = scheme.errorContainer,
-        contentColor = scheme.onErrorContainer,
-        shadowElevation = 8.dp,
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-            Text(text = text, style = FlText.caption1, color = scheme.onErrorContainer)
-            Row(
-                modifier = Modifier.padding(top = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TextButton(onClick = onDismiss) {
-                    Text(
-                        text = dismissLabel,
-                        style = FlText.caption1,
-                        fontWeight = FontWeight.SemiBold,
-                        color = scheme.onErrorContainer,
-                    )
-                }
-                // 第二颗按钮：当天不再打扰。日期写进设置，次日自动恢复，不会永久静默。
-                TextButton(onClick = onHideToday) {
-                    Text(
-                        text = hideTodayLabel,
-                        style = FlText.caption1,
-                        color = scheme.onErrorContainer,
-                    )
-                }
-            }
-        }
-    }
-}
-
-/** 本地日期键 `YYYY-MM-DD`：配额提示「今天不再显示」的判据（手机本地时区，不是 UTC）。 */
-@OptIn(ExperimentalTime::class)
-private fun todayDateKey(): String =
-    Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date.toString()
 
 /**
  * 停靠底栏给页面让出的高度。

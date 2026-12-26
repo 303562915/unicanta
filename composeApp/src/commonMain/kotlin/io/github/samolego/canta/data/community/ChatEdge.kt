@@ -8,19 +8,12 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 /**
- * 聊天域走不走 Cloudflare（`POST /api/v1/chat`，按 body 里的 `fn` 分发）。
+ * 聊天域只走 Cloudflare（`POST /api/v1/chat`，按 body 里的 `fn` 分发）。
  *
- * 默认**开**，但边缘那一侧还有一道服务端闸（`CHAT_ENABLED`）：闸没开时 `/api/v1/chat` 回 503，
- * 这里就落回 Supabase —— 于是「客户端发版」与「真正切流」是两件事，切流只要在 Cloudflare 改一个
- * 环境变量，不用再发一版。
- *
- * 切流之所以要服务端闸而不是客户端常量：聊天是**两边都能写**的域。旧客户端还在往 Supabase 写，
- * 新客户端一上来就往 D1 写，同一个群会在两边各长一半，谁都看不全。先把所有在线的客户端都换成
- * 带这段路由的版本，再翻那道闸，才不会出现半截会话。
+ * Supabase 数据面整体 402（`exceed_egress_quota`），聊天数据已经全部在 D1。客户端不再保留
+ * 「边缘失败就回落 Supabase」：那条回落只会把一次边缘失败变成一次 402，还会把全局的
+ * 「本月出口流量已用尽」提示点亮（该提示已一并移除）。边缘失败就按失败交给页面。
  */
-const val CHAT_EDGE_ENABLED: Boolean = true
-
-/** 边缘 `/api/v1/chat` 上实现的全部聊天函数（读 8 + 写 16 + 群 14）。 */
 private val CHAT_EDGE_FUNCTIONS: Set<String> = setOf(
     // 读
     "conversations_for", "conversation_detail", "conversation_live",
@@ -53,13 +46,13 @@ fun chatEdgeBody(name: String, body: String): String {
         fields?.forEach { (key, value) ->
             // 边缘的身份只认 Bearer token；`p_owner` 是旧接口里的自报身份，缓存里可能是
             // 旧影子号/迁移前的号，跟 token 解析出的号不一致会被 403 identity_mismatch。
-            // 边缘侧不需要它，交给 token 定身份；万一边缘不通回落 Supabase 时仍用原 body。
+            // 边缘侧不需要它，交给 token 定身份。
             if (key != "p_owner" && key != "owner") put(key, value)
         }
     }.toString()
 }
 
-/** 边缘 4xx 正文里的 `message`，与 `SocialRepository.call` 里那段取法一致。 */
+/** 边缘 4xx/5xx 正文里的 `message`，与 `SocialRepository.call` 里那段取法一致。 */
 fun chatEdgeMessage(body: String, fallback: String): String =
     runCatching {
         Json.parseToJsonElement(body).jsonObject["message"]?.jsonPrimitive?.contentOrNull

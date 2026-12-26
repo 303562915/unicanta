@@ -604,9 +604,6 @@
     <string name="vpn_notice_open">重试</string>
     <string name="vpn_notice_switch_network">切换网络</string>
     <string name="vpn_notice_never">不再提示</string>
-    <string name="quota_notice_text">社区服务暂时不可用：本月出口流量已用尽，社区功能暂停，预计 17 号流量重置后恢复。应用列表、卸载/停用和更新不受影响。</string>
-    <string name="quota_notice_dismiss">知道了</string>
-    <string name="quota_notice_hide_today">今天不再显示</string>
     <string name="onboarding_privilege_title">最后一步：拿到权限</string>
     <string name="onboarding_privilege_subtitle">支持 Stellar / Shizuku、Dhizuku 和 root 三种通道。Dhizuku 可冻结和卸载，恢复应用需要 Shizuku 或 root。</string>
     <string name="onboarding_privilege_state_active">已拿到权限，这台手机可以用了。</string>

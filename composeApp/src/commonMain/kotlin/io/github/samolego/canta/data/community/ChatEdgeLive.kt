@@ -13,7 +13,6 @@ import io.ktor.websocket.readText
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
@@ -31,7 +30,7 @@ import kotlinx.serialization.json.longOrNull
  * 鉴权在握手时用请求头带 token（Ktor 的 WebSocket 客户端能加头，浏览器那边不行，所以服务端也
  * 允许 `?token=`，这条客户端只用头）。
  *
- * 失败不吵：跟 [ChatRealtimeHub] 同一套——连不上、没回 ready、引擎缺失，都只把 flow 结束掉，
+ * 失败不吵：连不上、没回 ready、引擎缺失，都只把 flow 结束掉，
  * 页面自带的轮询兜底。
  */
 class ChatEdgeLiveSource(
@@ -128,32 +127,6 @@ class ChatEdgeLiveSource(
         fun messageIdOf(text: String): Long? =
             runCatching { Json.parseToJsonElement(text).jsonObject["id"]?.jsonPrimitive?.longOrNull }
                 .getOrNull()
-    }
-}
-
-/**
- * 先试边缘、连不上再回 Supabase Realtime。
- *
- * 为什么不是简单的「二选一」：服务端闸 `CHAT_ENABLED` 翻之前，聊天数据还在 Supabase，边缘的
- * WebSocket 会回 503；翻之后，Supabase 那边不再有新消息，它的频道会连上但永远安静。所以：
- * 边缘先发 `Joined` 就一直用它；边缘整个 flow 结束都没 `Joined`（被拒 / 超时 / 没引擎），
- * 再交给 Supabase。切流前后都能收到「有新消息」。
- *
- * 注意一旦边缘 `Joined` 过就不再回 Supabase —— 这时候再用旧通道只会白占一条连接。
- */
-class ChatLiveBridge(
-    private val edge: ChatLiveSource,
-    private val supabase: ChatLiveSource,
-) : ChatLiveSource {
-    override fun updates(conversationId: Long): Flow<ChatLiveEvent> = channelFlow {
-        var edgeJoined = false
-        edge.updates(conversationId).collect { event ->
-            if (event is ChatLiveEvent.Joined) edgeJoined = true
-            send(event)
-        }
-        if (!edgeJoined) {
-            supabase.updates(conversationId).collect { send(it) }
-        }
     }
 }
 
