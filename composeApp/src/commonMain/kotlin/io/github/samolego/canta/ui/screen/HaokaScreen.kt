@@ -33,6 +33,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
@@ -141,6 +142,8 @@ import io.github.samolego.canta.generated.resources.haoka_select_region
 import io.github.samolego.canta.generated.resources.haoka_title
 import io.github.samolego.canta.generated.resources.haoka_total
 import io.github.samolego.canta.generated.resources.haoka_use_location
+import io.github.samolego.canta.generated.resources.haoka_updates_title
+import io.github.samolego.canta.generated.resources.haoka_updates_view
 import io.github.samolego.canta.generated.resources.haoka_watch_broadband
 import io.github.samolego.canta.generated.resources.haoka_watch_email
 import io.github.samolego.canta.generated.resources.haoka_watch_email_hint
@@ -207,6 +210,7 @@ internal fun HaokaScreen(
     platform: CantaPlatform,
     repository: HaokaRepository,
     watchStore: HaokaWatchStore? = null,
+    onOpenUpdates: () -> Unit = {},
     onNavigateBack: () -> Unit,
 ) {
     var refreshKey by remember { mutableIntStateOf(0) }
@@ -262,6 +266,12 @@ internal fun HaokaScreen(
                 title = stringResource(Res.string.haoka_title),
                 onNavigateBack = onNavigateBack,
                 actions = {
+                    IconButton(onClick = onOpenUpdates) {
+                        Icon(
+                            imageVector = Icons.Rounded.NewReleases,
+                            contentDescription = stringResource(Res.string.haoka_updates_title),
+                        )
+                    }
                     IconButton(onClick = { showWatches = true }) {
                         Icon(
                             imageVector = Icons.Rounded.Notifications,
@@ -305,6 +315,10 @@ internal fun HaokaScreen(
             emailNotifySupported = watchStore != null,
             busy = watchBusy,
             onChange = updateWatches,
+            onOpenUpdates = {
+                showWatches = false
+                onOpenUpdates()
+            },
             onTest = {
                 if (watchStore != null) {
                     scope.launch {
@@ -1293,6 +1307,7 @@ private fun HaokaWatchSheet(
     emailNotifySupported: Boolean,
     busy: Boolean,
     onChange: (HaokaWatchSubscription) -> Unit,
+    onOpenUpdates: () -> Unit,
     onTest: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -1375,6 +1390,12 @@ private fun HaokaWatchSheet(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(stringResource(Res.string.haoka_watch_test))
+            }
+            TextButton(
+                onClick = onOpenUpdates,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(Res.string.haoka_updates_view))
             }
         }
     }

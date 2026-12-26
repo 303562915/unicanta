@@ -4352,6 +4352,17 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="haoka_badge_activity">Promo</string>
     <string name="haoka_changes_view">View</string>
     <string name="haoka_watch_title">Shelf alerts</string>
+    <string name="haoka_updates_title">New / removed</string>
+    <string name="haoka_updates_note">The server checks the private on-sale catalog hourly. The first check only sets a baseline; later changes list newly listed products and products that left the on-sale list.</string>
+    <string name="haoka_updates_empty">No new or removed products yet</string>
+    <string name="haoka_updates_loading">Loading updates…</string>
+    <string name="haoka_updates_failed">Load failed: %1$s</string>
+    <string name="haoka_updates_added">Newly listed</string>
+    <string name="haoka_updates_removed">Left the on-sale list</string>
+    <string name="haoka_updates_mobile">SIM cards</string>
+    <string name="haoka_updates_broadband">Broadband</string>
+    <string name="haoka_updates_view">View new / removed records</string>
+    <string name="haoka_updates_checked">Last checked: %1$s</string>
     <string name="haoka_watch_product">Watch product</string>
     <string name="haoka_watch_products_count">%1$d watched products</string>
     <string name="haoka_watch_note">Saved to your account. An hourly server check compares the public on-sale catalog and emails you when products appear or disappear from the list. Not a live platform push.</string>

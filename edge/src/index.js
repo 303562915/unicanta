@@ -35,7 +35,7 @@ import { voteWrite } from "./vote-write.js";
 import { readHyperosCatalog, refreshHyperosCatalog } from "./hyperos-catalog.js";
 import { readRecommendedApps } from "./recommended-apps.js";
 import { hyperosSubscription, notifyHyperosSubscribers } from "./hyperos-notify.js";
-import { haokaWatches } from "./haoka-watches.js";
+import { haokaUpdates, haokaWatches } from "./haoka-watches.js";
 import { runHaokaCron } from "./haoka-catalog.js";
 import { profileEmail } from "./user-email.js";
 import { favoriteApps, notifyFavoriteAppComments } from "./favorite-apps.js";
@@ -482,6 +482,7 @@ export default {
     if (url.pathname === "/api/v1/package-scores") return readPackageScores(request, env);
     if (url.pathname === "/api/v1/hyperos-subscription") return hyperosSubscription(request, env);
     if (url.pathname === "/api/v1/haoka-watches") return haokaWatches(request, env);
+    if (url.pathname === "/api/v1/haoka-updates") return haokaUpdates(request, env);
     if (url.pathname === "/api/v1/profile-email") return profileEmail(request, env);
     if (url.pathname === "/api/v1/favorite-apps") return favoriteApps(request, env);
     if (url.pathname === "/api/v1/favorite-airports") return favoriteAirports(request, env);

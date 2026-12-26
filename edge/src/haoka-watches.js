@@ -116,6 +116,38 @@ async function saveState(env, userId, email, payload, existing) {
   }
 }
 
+/** GET /api/v1/haoka-updates — recent private-catalog shelf changes for the in-app updates page. */
+export async function haokaUpdates(request, env = {}) {
+  if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405);
+  if (!env.DB?.prepare) return json({ error: "not_ready" }, 503);
+  const rawLimit = Number(new URL(request.url).searchParams.get("limit") || 100);
+  const limit = Number.isFinite(rawLimit) ? Math.min(100, Math.max(1, Math.trunc(rawLimit))) : 100;
+  try {
+    const [events, meta] = await Promise.all([
+      env.DB.prepare(
+        `SELECT id, category, kind, product_id, name, created_at
+           FROM haoka_catalog_events
+          ORDER BY id DESC LIMIT ?`,
+      ).bind(limit).all(),
+      env.DB.prepare("SELECT last_success_at FROM haoka_catalog_meta WHERE id = 1").first(),
+    ]);
+    return json({
+      updates: (events?.results || []).map((row) => ({
+        id: Number(row.id || 0),
+        category: String(row.category || ""),
+        kind: String(row.kind || ""),
+        productId: String(row.product_id || ""),
+        name: String(row.name || ""),
+        createdAt: String(row.created_at || ""),
+      })),
+      checkedAt: String(meta?.last_success_at || ""),
+    });
+  } catch (error) {
+    console.warn(JSON.stringify({ task: "haoka_updates", ok: false, error: String(error?.message || error).slice(0, 200) }));
+    return json({ error: "updates_read_failed" }, 503);
+  }
+}
+
 /** GET/POST /api/v1/haoka-watches — account-owned category watches; email comes from profile-email. */
 export async function haokaWatches(request, env = {}) {
   if (request.method !== "GET" && request.method !== "POST") {

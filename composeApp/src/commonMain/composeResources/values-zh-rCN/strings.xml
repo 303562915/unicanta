@@ -4264,6 +4264,17 @@
     <string name="haoka_badge_activity">有活动</string>
     <string name="haoka_changes_view">查看</string>
     <string name="haoka_watch_title">上新提醒</string>
+    <string name="haoka_updates_title">上新 / 下架</string>
+    <string name="haoka_updates_note">后台定时对比私域在售商品；首次检查只建立基线，之后记录新上架和从在售列表消失的商品。</string>
+    <string name="haoka_updates_empty">暂时没有上新或下架记录</string>
+    <string name="haoka_updates_loading">正在加载更新记录…</string>
+    <string name="haoka_updates_failed">加载失败：%1$s</string>
+    <string name="haoka_updates_added">新上架</string>
+    <string name="haoka_updates_removed">已从在售列表消失</string>
+    <string name="haoka_updates_mobile">号卡</string>
+    <string name="haoka_updates_broadband">宽带</string>
+    <string name="haoka_updates_view">查看上新 / 下架记录</string>
+    <string name="haoka_updates_checked">最近检查：%1$s</string>
     <string name="haoka_watch_product">关注商品</string>
     <string name="haoka_watch_products_count">已关注 %1$d 个商品</string>
     <string name="haoka_watch_note">按账号保存关注，定时对比店铺公开在售清单；新上架或从在售列表消失时发邮件。不是平台的实时推送。</string>

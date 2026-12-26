@@ -5,6 +5,7 @@ import io.github.samolego.canta.data.community.EDGE_API_BASE_URL
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
@@ -33,6 +34,20 @@ data class HaokaWatchSubscription(
     val emailNotify: Boolean = true,
     val categories: List<String> = emptyList(),
     val productIds: List<String> = emptyList(),
+)
+
+data class HaokaUpdateEvent(
+    val id: Long = 0L,
+    val category: String = "",
+    val kind: String = "",
+    val productId: String = "",
+    val name: String = "",
+    val createdAt: String = "",
+)
+
+data class HaokaUpdates(
+    val events: List<HaokaUpdateEvent> = emptyList(),
+    val checkedAt: String = "",
 )
 
 /** Account-owned category reminders, with the same local fallback pattern as the other favorites. */
@@ -136,6 +151,34 @@ class HaokaWatchStore(
                 }
             }
         }.getOrNull() ?: false
+    }
+
+    /** Recent private-catalog shelf changes; null means offline or endpoint unavailable. */
+    suspend fun loadUpdates(limit: Int = 100): HaokaUpdates? {
+        return runCatching {
+            withTimeoutOrNull(20_000L) {
+                val response = client.get("${baseUrl.trimEnd('/')}/api/v1/haoka-updates") {
+                    parameter("limit", limit.coerceIn(1, 100))
+                }
+                if (!response.status.isSuccess()) return@withTimeoutOrNull null
+                val root = Json.parseToJsonElement(response.bodyAsText()).jsonObject
+                val events = root["updates"]?.jsonArray?.mapNotNull { element ->
+                    val item = element as? kotlinx.serialization.json.JsonObject ?: return@mapNotNull null
+                    HaokaUpdateEvent(
+                        id = item["id"]?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: 0L,
+                        category = item["category"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                        kind = item["kind"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                        productId = item["productId"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                        name = item["name"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                        createdAt = item["createdAt"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    )
+                }.orEmpty()
+                HaokaUpdates(
+                    events = events,
+                    checkedAt = root["checkedAt"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                )
+            }
+        }.getOrNull()
     }
 
     suspend fun sendTest(): Boolean {

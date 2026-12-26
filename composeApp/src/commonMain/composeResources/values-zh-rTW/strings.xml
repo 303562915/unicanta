@@ -3993,6 +3993,17 @@
     <string name="haoka_badge_activity">有活動</string>
     <string name="haoka_changes_view">查看</string>
     <string name="haoka_watch_title">上新提醒</string>
+    <string name="haoka_updates_title">上新 / 下架</string>
+    <string name="haoka_updates_note">後台定時比對私域在售商品；首次檢查只建立基準，之後記錄新上架和從在售清單消失的商品。</string>
+    <string name="haoka_updates_empty">暫時沒有上新或下架記錄</string>
+    <string name="haoka_updates_loading">正在載入更新記錄…</string>
+    <string name="haoka_updates_failed">載入失敗：%1$s</string>
+    <string name="haoka_updates_added">新上架</string>
+    <string name="haoka_updates_removed">已從在售清單消失</string>
+    <string name="haoka_updates_mobile">號卡</string>
+    <string name="haoka_updates_broadband">寬頻</string>
+    <string name="haoka_updates_view">查看上新 / 下架記錄</string>
+    <string name="haoka_updates_checked">最近檢查：%1$s</string>
     <string name="haoka_watch_product">關注商品</string>
     <string name="haoka_watch_products_count">已關注 %1$d 個商品</string>
     <string name="haoka_watch_note">依帳號儲存關注，定時比對店鋪公開在售清單；新上架或從在售清單消失時寄信。不是平台的即時推送。</string>

@@ -232,6 +232,7 @@ import io.github.samolego.canta.ui.screen.MainScreen
 import io.github.samolego.canta.ui.screen.PostsScreen
 import io.github.samolego.canta.ui.screen.WeeklyRankScreen
 import io.github.samolego.canta.ui.screen.HaokaScreen
+import io.github.samolego.canta.ui.screen.HaokaUpdatesScreen
 import io.github.samolego.canta.ui.screen.CommentJuryScreen
 import io.github.samolego.canta.ui.screen.StoreScreen
 import io.github.samolego.canta.ui.screen.ChatScreen
@@ -3055,6 +3056,13 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     platform = platform,
                     repository = deps.haoka,
                     watchStore = deps.haokaWatches,
+                    onOpenUpdates = { navController.navigate(Screen.HaokaUpdates.route) },
+                    onNavigateBack = { navController.navigateUp() },
+                )
+            }
+            backPreviewComposable(route = Screen.HaokaUpdates.route) {
+                HaokaUpdatesScreen(
+                    store = deps.haokaWatches,
                     onNavigateBack = { navController.navigateUp() },
                 )
             }

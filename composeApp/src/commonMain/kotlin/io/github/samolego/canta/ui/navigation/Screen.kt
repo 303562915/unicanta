@@ -56,6 +56,7 @@ sealed class Screen(val route: String) {
 
     /** 172 号卡：店铺商品、推广链接与官方代理商品接口；从 [About] 的「贡献者」下面进入。 */
     data object Haoka : Screen("haoka")
+    data object HaokaUpdates : Screen("haoka_updates")
 
     /**
      * 遥测组件指南：各厂商预置的运营商 / 行为采集组件、它们要的权限，以及三条通道
