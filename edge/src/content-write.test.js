@@ -273,8 +273,10 @@ class FakeD1 {
       return { rows: row ? [{ title: row.title }] : [], changes: 0 };
     }
     if (sql.includes("INSERT INTO package_stamps")) {
-      const [pkg, title, votes, appliedAt] = args;
-      this.stamps.set(pkg, { title, votes, applied_at: appliedAt });
+      const [pkg, title, votes, appliedAt, manual = 0] = args;
+      const existing = this.stamps.get(pkg);
+      if (existing?.manual === 1) return { rows: [], changes: 0 };
+      this.stamps.set(pkg, { title, votes, applied_at: appliedAt, manual });
       return { rows: [], changes: 1 };
     }
     if (sql.includes("FROM package_stamps")) {
@@ -654,10 +656,10 @@ describe("content write — 印章", () => {
 
     expect(response.status).toBe(200);
     const body = await response.json();
-    expect(body.counts.map((row) => row.title)).toEqual(["毒瘤", "病毒", "远控", "木马", "广告", "弹窗"]);
+    expect(body.counts.map((row) => row.title)).toEqual(["毒瘤", "病毒", "远控", "遥测", "广告", "弹窗"]);
     expect(body.counts.find((row) => row.title === "广告")).toEqual({ title: "广告", votes: 1, share: 1, mine: true });
     expect(body.counts.find((row) => row.title === "病毒")).toEqual({ title: "病毒", votes: 0, share: 0, mine: false });
-    expect(body).toMatchObject({ applied: "", applied_votes: 0, needed: 12, share: 0.55, share_needed: 0.55, total: 1 });
+    expect(body).toMatchObject({ applied: "", applied_votes: 0, needed: 10, share: 0.55, share_needed: 0.55, total: 1 });
     // 一人一包一枚章：换一枚是改票，不会两枚同时挂着。
     expect(db.stampVotes.get("com.example.bloat\u0000" + USER_ID)).toEqual({ title: "广告", voter_name: "示例用户" });
   });
@@ -672,30 +674,46 @@ describe("content write — 印章", () => {
     expect(switched.counts.find((row) => row.mine).title).toBe("病毒");
   });
 
-  it("applies the stamp once it holds 12 votes and 55% of all stamp votes", async () => {
+  it("applies the stamp once it holds 10 votes and 55% of all stamp votes", async () => {
     const db = new FakeD1();
-    // 别人已经投了 11 枚「毒瘤」；本机这一枚把票数顶到 12、比例 100%。
-    db.seedStampVotes("com.example.bloat", "毒瘤", 11);
+    // 别人已经投了 9 枚「毒瘤」；本机这一枚把票数顶到 10、比例 100%。
+    db.seedStampVotes("com.example.bloat", "毒瘤", 9);
 
     const body = await (await call(db, STAMPS, { body: stamp({ p_title: "毒瘤" }) })).json();
 
-    expect(body.total).toBe(12);
+    expect(body.total).toBe(10);
     expect(body.applied).toBe("毒瘤");
-    expect(body.applied_votes).toBe(12);
+    expect(body.applied_votes).toBe(10);
     expect(db.stamps.get("com.example.bloat").title).toBe("毒瘤");
   });
 
   it("keeps the stamp off when the share is under 55%", async () => {
     const db = new FakeD1();
-    // 12 枚「毒瘤」对 11 枚「广告」：52.2%，不够。
-    db.seedStampVotes("com.example.bloat", "毒瘤", 11);
-    db.seedStampVotes("com.example.bloat", "广告", 11, "other-ad");
+    // 10 枚「广告」对 9 枚「毒瘤」：52.6%，不够。
+    db.seedStampVotes("com.example.bloat", "毒瘤", 9);
+    db.seedStampVotes("com.example.bloat", "广告", 9, "other-ad");
 
     const body = await (await call(db, STAMPS, { body: stamp({ p_title: "广告" }) })).json();
 
-    expect(body.total).toBe(23);
+    expect(body.total).toBe(19);
     expect(body.applied).toBe("");
     expect(db.stamps.size).toBe(0);
+  });
+
+  it("keeps a manually applied stamp even when another title reaches the threshold", async () => {
+    const db = new FakeD1();
+    db.stamps.set("com.example.bloat", {
+      title: "遥测",
+      votes: 10,
+      applied_at: utcMicros(Date.now()),
+      manual: 1,
+    });
+    db.seedStampVotes("com.example.bloat", "毒瘤", 10);
+
+    const body = await (await call(db, STAMPS, { body: stamp({ p_title: "毒瘤" }) })).json();
+
+    expect(body.applied).toBe("遥测");
+    expect(db.stamps.get("com.example.bloat").title).toBe("遥测");
   });
 
   it("rate limits the 21st stamp in the same minute", async () => {
@@ -1300,10 +1318,10 @@ describe("content write — 印章读（GET /api/v1/stamps）", () => {
 
     const body = await (await read(db)).json();
 
-    expect(body.counts.map((row) => row.title)).toEqual(["毒瘤", "病毒", "远控", "木马", "广告", "弹窗"]);
+    expect(body.counts.map((row) => row.title)).toEqual(["毒瘤", "病毒", "远控", "遥测", "广告", "弹窗"]);
     expect(body.counts.find((row) => row.title === "毒瘤")).toEqual({ title: "毒瘤", votes: 3, share: 1, mine: false });
     expect(body.counts.find((row) => row.title === "广告")).toEqual({ title: "广告", votes: 0, share: 0, mine: false });
-    expect(body).toMatchObject({ applied: "", applied_votes: 0, needed: 12, share: 0.55, share_needed: 0.55, total: 3 });
+    expect(body).toMatchObject({ applied: "", applied_votes: 0, needed: 10, share: 0.55, share_needed: 0.55, total: 3 });
   });
 
   it("computes `mine` from the token", async () => {
@@ -1333,7 +1351,7 @@ describe("content write — 印章读（GET /api/v1/stamps）", () => {
 
   it("treats a token it cannot resolve as anonymous, not as an error", async () => {
     const db = new FakeD1();
-    db.seedStampVotes("com.example.bloat", "木马", 2);
+    db.seedStampVotes("com.example.bloat", "遥测", 2);
 
     const response = await read(db, { token: "unknown-token-0123456789" });
 

@@ -25,7 +25,7 @@ import io.github.samolego.canta.ui.fl.FlText
  * 灰档留给还没定性的词，首发那六个用不到。
  */
 object StampInk {
-    /** 极恶：毒瘤 / 病毒 / 远控 / 木马。 */
+    /** 极恶：毒瘤 / 病毒 / 远控 / 遥测。 */
     val Severe: Color = Color(0xFFB3261E)
 
     /** 扰民：广告 / 弹窗。 */
@@ -35,7 +35,7 @@ object StampInk {
     val Flaw: Color = Color(0xFF8A8A8A)
 
     fun colorOf(title: String): Color = when (title) {
-        "毒瘤", "病毒", "远控", "木马", "间谍", "窃密", "挖矿", "劫持", "诈骗", "寄生", "后门" -> Severe
+        "毒瘤", "病毒", "远控", "遥测", "间谍", "窃密", "挖矿", "劫持", "诈骗", "寄生", "后门" -> Severe
         "广告", "弹窗", "捆绑", "自启", "保活", "吸血", "偷电", "越权", "引流", "残留" -> Nuisance
         else -> Flaw
     }

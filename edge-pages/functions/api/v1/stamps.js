@@ -1,4 +1,4 @@
-// Cloudflare Pages Function: `/api/v1/stamps` —— 印章投票（毒瘤/病毒/远控/木马/广告/弹窗）。
+// Cloudflare Pages Function: `/api/v1/stamps` —— 印章投票（毒瘤/病毒/远控/遥测/广告/弹窗）。
 //
 // 读写同路：
 //   GET  / HEAD ?package=<包名>  ← `stamp_votes_for`，票数 / 盖上的那一枚 / 我投了哪一枚（`readStamps`）

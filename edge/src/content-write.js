@@ -82,10 +82,10 @@ const ADDITION_SHARE_VALUE = 0.6;
 
 // ---------------------------------------------------------------- 印章
 // 六个两字章：与客户端 `Stamps.TITLES`、`.github/sql/package_stamps.sql` 的 CHECK 三处一致。
-const STAMP_TITLES = ["毒瘤", "病毒", "远控", "木马", "广告", "弹窗"];
+const STAMP_TITLES = ["毒瘤", "病毒", "远控", "遥测", "广告", "弹窗"];
 const STAMP_TITLE_SET = new Set(STAMP_TITLES);
-// 门槛照 `private.stamp_settle`：12 票 + 占全部章票 55%。55% = 11/20，用整数比，不用浮点。
-const STAMP_NEEDED = 12;
+// 门槛照 `private.stamp_settle`：10 票 + 占全部章票 55%。55% = 11/20，用整数比，不用浮点。
+const STAMP_NEEDED = 10;
 const STAMP_SHARE_NUMERATOR = 11;
 const STAMP_SHARE_DENOMINATOR = 20;
 const STAMP_SHARE_VALUE = 0.55;
@@ -190,9 +190,10 @@ const STAMP_COUNTS_SQL = `
 const STAMP_MINE_SQL = `SELECT title FROM package_stamp_votes WHERE pkg = ? AND voter = ?`;
 const STAMP_APPLIED_SQL = `SELECT title, votes FROM package_stamps WHERE pkg = ?`;
 const STAMP_SETTLE_SQL = `
-  INSERT INTO package_stamps (pkg, title, votes, applied_at) VALUES (?, ?, ?, ?)
+  INSERT INTO package_stamps (pkg, title, votes, applied_at, manual) VALUES (?, ?, ?, ?, 0)
   ON CONFLICT(pkg) DO UPDATE SET
     title = excluded.title, votes = excluded.votes, applied_at = excluded.applied_at
+  WHERE package_stamps.manual = 0
 `;
 
 // 上传挑战（`private.upload_nonce`）。
@@ -803,7 +804,7 @@ function stampCounts(rows) {
  * 票最多的那一枚（`order by c.n desc, c.title limit 1`）：平票取标题码位小的一个。
  *
  * 注意：PG 那句是**按数据库排序规则**取，中文标题的先后取决于线上 collation；D1 这边只能
- * 用码位比较。平票极少见（两枚章票数完全相等且都过 12 票），差异落在"先盖哪一枚"上，
+ * 用码位比较。平票极少见（两枚章票数完全相等且都过 10 票），差异落在"先盖哪一枚"上，
  * 不影响门槛判定。
  */
 function topStamp(counts) {

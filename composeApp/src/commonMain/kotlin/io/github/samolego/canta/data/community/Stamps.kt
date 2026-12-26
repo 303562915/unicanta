@@ -14,7 +14,7 @@ import io.github.samolego.canta.util.currentTimeMillis
 object Stamps {
 
     /** 主章要多少票；后端答复里带 `needed` 时以答复为准。 */
-    const val NEEDED: Int = 12
+    const val NEEDED: Int = 10
 
     /** 主章占该包全部章票的比例；后端答复里带 `share_needed` 时以答复为准。 */
     const val SHARE_NEEDED: Float = 0.55f
@@ -29,7 +29,7 @@ object Stamps {
         "毒瘤",
         "病毒",
         "远控",
-        "木马",
+        "遥测",
         "广告",
         "弹窗",
     )
