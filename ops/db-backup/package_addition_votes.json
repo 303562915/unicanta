@@ -1164,6 +1164,60 @@
   "voter": "18155"
  },
  {
+  "addition_id": 1798263001369293,
+  "agree": true,
+  "created_at": "2026-12-26T05:30:01.369000Z",
+  "voter": "32236"
+ },
+ {
+  "addition_id": 1798268140590832,
+  "agree": true,
+  "created_at": "2026-12-26T06:55:40.590000Z",
+  "voter": "32257"
+ },
+ {
+  "addition_id": 1798281491814477,
+  "agree": true,
+  "created_at": "2026-12-26T10:38:11.814000Z",
+  "voter": "14418"
+ },
+ {
+  "addition_id": 1798282932290191,
+  "agree": true,
+  "created_at": "2026-12-26T11:02:12.290000Z",
+  "voter": "21833"
+ },
+ {
+  "addition_id": 1798283068704479,
+  "agree": true,
+  "created_at": "2026-12-26T11:04:28.704000Z",
+  "voter": "34663"
+ },
+ {
+  "addition_id": 1798283097698837,
+  "agree": true,
+  "created_at": "2026-12-26T11:04:57.698000Z",
+  "voter": "34663"
+ },
+ {
+  "addition_id": 1798283238257007,
+  "agree": true,
+  "created_at": "2026-12-26T11:07:18.257000Z",
+  "voter": "34663"
+ },
+ {
+  "addition_id": 1798284725029398,
+  "agree": true,
+  "created_at": "2026-12-26T11:32:05.029000Z",
+  "voter": "34663"
+ },
+ {
+  "addition_id": 1798287463255790,
+  "agree": true,
+  "created_at": "2026-12-26T12:17:43.255000Z",
+  "voter": "10035"
+ },
+ {
   "addition_id": 2,
   "agree": true,
   "created_at": "2026-11-30T00:18:42.315133Z",

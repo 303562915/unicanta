@@ -78,6 +78,24 @@
   "votes": 1
  },
  {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.android.bluetoothmidiservice",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.android.bluetoothmidiservice",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.bluetoothmidiservice",
+  "votes": 1
+ },
+ {
   "choice": "bootloop",
   "dimension": "impact",
   "pkg": "com.android.browser",
@@ -102,9 +120,51 @@
   "votes": 4
  },
  {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.android.cameraextensions",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.android.cameraextensions",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.cameraextensions",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.android.carrierconfig",
+  "votes": 2
+ },
+ {
+  "choice": "Expert",
+  "dimension": "level",
+  "pkg": "com.android.carrierconfig",
+  "votes": 2
+ },
+ {
   "choice": "Recommended",
   "dimension": "level",
   "pkg": "com.android.carrierdefaultapp",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.android.cellbroadcast.overlay",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.cellbroadcast.overlay",
   "votes": 1
  },
  {
@@ -168,6 +228,24 @@
   "votes": 2
  },
  {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.android.inputmethod.latin",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.android.inputmethod.latin",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.inputmethod.latin",
+  "votes": 1
+ },
+ {
   "choice": "Recommended",
   "dimension": "level",
   "pkg": "com.android.inputsettings.overlay.miui",
@@ -213,6 +291,12 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.android.internal.systemui.navbar.threebutton",
+  "votes": 2
+ },
+ {
+  "choice": "Expert",
+  "dimension": "level",
+  "pkg": "com.android.internal.systemui.navbar.threebutton",
   "votes": 1
  },
  {
@@ -225,7 +309,7 @@
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.android.internal.systemui.navbar.threebutton",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "breaks",
@@ -816,6 +900,12 @@
   "votes": 1
  },
  {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.android.wifi.resources.xiaomi",
+  "votes": 2
+ },
+ {
   "choice": "bootloop",
   "dimension": "impact",
   "pkg": "com.android.wm.shell",
@@ -960,6 +1050,24 @@
   "votes": 1
  },
  {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.google.android.cellbroadcastservice",
+  "votes": 1
+ },
+ {
+  "choice": "Expert",
+  "dimension": "level",
+  "pkg": "com.google.android.cellbroadcastservice",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.google.android.cellbroadcastservice",
+  "votes": 1
+ },
+ {
   "choice": "Unsafe",
   "dimension": "level",
   "pkg": "com.google.android.ext.services",
@@ -999,19 +1107,25 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.google.android.marvin.talkback",
-  "votes": 3
+  "votes": 4
  },
  {
   "choice": "Advanced",
   "dimension": "level",
   "pkg": "com.google.android.marvin.talkback",
-  "votes": 3
+  "votes": 4
  },
  {
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.google.android.marvin.talkback",
-  "votes": 3
+  "votes": 4
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.google.android.projection.gearhead",
+  "votes": 2
  },
  {
   "choice": "breaks",
@@ -1305,13 +1419,13 @@
   "choice": "Recommended",
   "dimension": "level",
   "pkg": "com.miui.dmregservice",
-  "votes": 5
+  "votes": 6
  },
  {
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.miui.dmregservice",
-  "votes": 2
+  "votes": 3
  },
  {
   "choice": "breaks",
@@ -1641,13 +1755,25 @@
   "choice": "Recommended",
   "dimension": "level",
   "pkg": "com.mobiletools.systemhelper",
-  "votes": 10
+  "votes": 11
  },
  {
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.mobiletools.systemhelper",
-  "votes": 8
+  "votes": 9
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.motorola.livewallpaper3.prebuilt.chroma_plume",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.motorola.livewallpaper3.prebuilt.chroma_plume",
+  "votes": 1
  },
  {
   "choice": "breaks",
@@ -1821,6 +1947,12 @@
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.oplus.keyguard.personality.clocks",
+  "votes": 2
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.oplus.locationproxy",
   "votes": 2
  },
  {
@@ -2079,7 +2211,7 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.tencent.soter.soterserver",
-  "votes": 9
+  "votes": 10
  },
  {
   "choice": "Advanced",
@@ -2343,7 +2475,7 @@
   "choice": "unknown",
   "dimension": "level",
   "pkg": "com.xiaomi.bluetooth",
-  "votes": 12
+  "votes": 14
  },
  {
   "choice": "yes",
@@ -2439,7 +2571,7 @@
   "choice": "Recommended",
   "dimension": "level",
   "pkg": "com.xiaomi.registration",
-  "votes": 2
+  "votes": 3
  },
  {
   "choice": "no",
@@ -2451,7 +2583,7 @@
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.xiaomi.registration",
-  "votes": 2
+  "votes": 3
  },
  {
   "choice": "bootloop",
@@ -2469,7 +2601,7 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "org.ifaa.aidl.manager",
-  "votes": 4
+  "votes": 5
  },
  {
   "choice": "Advanced",

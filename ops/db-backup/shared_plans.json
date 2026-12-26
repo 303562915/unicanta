@@ -70,5 +70,17 @@
   "summary": "开源视频播放器",
   "title": "影迷",
   "updated_at": "2026-12-24T12:26:57.781000Z"
+ },
+ {
+  "apps_json": "[{\"package\":\"com.lselisi.cxpower\",\"name\":\"CXpowerX\",\"version\":\"1.5.8 (423)\",\"source\":\"com.miui.packageinstaller\",\"icon\":\"\",\"url\":\"\",\"note\":\"\",\"status\":\"\"},{\"package\":\"ltd.tgwgroup.ansit\",\"name\":\"AnsIt\",\"version\":\"1.2 (20)\",\"source\":\"com.miui.packageinstaller\",\"icon\":\"\",\"url\":\"\",\"note\":\"\",\"status\":\"\"},{\"package\":\"com.yinshibai.chaoxingx\",\"name\":\"fxxkchaoxing\",\"version\":\"2.1.9 (2026122500)\",\"source\":\"com.miui.packageinstaller\",\"icon\":\"\",\"url\":\"\",\"note\":\"\",\"status\":\"\"}]",
+  "author": "黑川 yyds",
+  "author_id": "28321",
+  "created_at": "2026-12-26T11:03:36.307000Z",
+  "id": 1798283016307772,
+  "model": "REDMI K100 Pro Max",
+  "rom": "hyperos",
+  "summary": "期末要来了吧 学习通你这家伙将要面对什么样的大人呢",
+  "title": "老实考试很无聊吧😀",
+  "updated_at": "2026-12-26T11:03:36.307000Z"
  }
 ]

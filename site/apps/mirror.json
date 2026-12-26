@@ -149,10 +149,10 @@
       "name": "unicanta",
       "package": "io.github.a303562915.unicanta",
       "repo": "303562915/unicanta",
-      "sha256": "4dd104b3e5c423ba2c43d1378348562d1716c9009bbd53144f501b3be8634e29",
-      "size": 24469503,
-      "source": "https://github.com/303562915/unicanta/releases/download/v4.3.65/androidApp-release.apk",
-      "tag": "v4.3.65",
+      "sha256": "da736448920479dd7e660e3ab488f5d5c3bbc86d94fb2de93ebdea55aecf680d",
+      "size": 24471783,
+      "source": "https://github.com/303562915/unicanta/releases/download/v4.3.66/androidApp-release.apk",
+      "tag": "v4.3.66",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/303562915__unicanta/latest.apk"
     },
     {
@@ -303,10 +303,10 @@
       "name": "Droid-ify",
       "package": "com.looker.droidify",
       "repo": "Droid-ify/client",
-      "sha256": "3e7934ff9b811c2f77794793381241095a02bac2d163bf922cb5a5a0ed25ca82",
-      "size": 5997579,
-      "source": "https://github.com/Droid-ify/client/releases/download/v0.7.8/app-release.apk",
-      "tag": "v0.7.8",
+      "sha256": "74e90a96db2100658f629fb3ac9101de83b69701d6d94edcd3c5b9e53f0ad260",
+      "size": 6034443,
+      "source": "https://github.com/Droid-ify/client/releases/download/v0.7.9/app-release.apk",
+      "tag": "v0.7.9",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/Droid-ify__client/latest.apk"
     },
     {
@@ -398,14 +398,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/breezy-weather__breezy-weather/latest.apk"
     },
     {
-      "asset": "PiliPlus_android_2.2.1-217fb54f5+5655_arm64-v8a.apk",
+      "asset": "PiliPlus_android_2.2.2-531510cc8+5717_arm64-v8a.apk",
       "name": "PiliPlus",
       "package": "com.example.piliplus",
       "repo": "bggRGjQaUbCoE/PiliPlus",
-      "sha256": "50565b721390f28c1b4977de2ea5b7e8319098a0873f4c7392e037dc51e39e37",
-      "size": 25335911,
-      "source": "https://github.com/bggRGjQaUbCoE/PiliPlus/releases/download/2.2.1/PiliPlus_android_2.2.1-217fb54f5%2B5655_arm64-v8a.apk",
-      "tag": "2.2.1",
+      "sha256": "a09e81e0adadb229c9e0bc6aedf4115feedbcc57526fbbaa84b2f176526dfdc0",
+      "size": 25132023,
+      "source": "https://github.com/bggRGjQaUbCoE/PiliPlus/releases/download/2.2.2-pre/PiliPlus_android_2.2.2-531510cc8%2B5717_arm64-v8a.apk",
+      "tag": "2.2.2-pre",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/bggRGjQaUbCoE__PiliPlus/latest.apk"
     },
     {
@@ -538,5 +538,5 @@
       "repo": "PeterCxy/Shelter"
     }
   ],
-  "updated_at": "2026-12-26T05:56:37Z"
+  "updated_at": "2026-12-26T13:05:14Z"
 }
