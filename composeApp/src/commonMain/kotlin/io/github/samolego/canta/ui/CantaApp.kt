@@ -5083,6 +5083,10 @@ private fun AppDetailRoute(
             platform.copyToClipboard(text)
             platform.showMessage(txtCopied)
         },
+        onCopyDescription = { text ->
+            platform.copyToClipboard(text)
+            platform.showMessage(txtCopied)
+        },
         voter = appVoter,
         token = appToken,
         onOpenDescriptionFixes = { pkg ->

@@ -10,6 +10,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
@@ -210,6 +211,7 @@ import io.github.samolego.canta.generated.resources.app_section_fix
 import io.github.samolego.canta.generated.resources.app_section_level_fix
 import io.github.samolego.canta.generated.resources.app_share_a11y
 import io.github.samolego.canta.generated.resources.app_share_link
+import io.github.samolego.canta.generated.resources.store_copy_content
 import io.github.samolego.canta.generated.resources.app_shared
 import io.github.samolego.canta.generated.resources.app_state_disabled
 import io.github.samolego.canta.generated.resources.app_state_installed
@@ -577,6 +579,8 @@ fun AppDetailScreen(
     onSendShare: suspend (ShareCard, Conversation) -> Boolean = { _, _ -> false },
     /** 分享面板里那颗「复制」动作：应用详情复制包名，交给上层写剪贴板并提示。 */
     onCopyShareLink: (String) -> Unit = {},
+    /** 长按应用介绍时复制正文；由上层写剪贴板并提示。 */
+    onCopyDescription: (String) -> Unit = {},
     /**
      * 直接在这一页卸载这个包；null 表示这个调用点没有接上卸载能力。
      *
@@ -1334,6 +1338,7 @@ fun AppDetailScreen(
                     comments = visibleComments,
                     commentsLoading = commentsLoading,
                     commentsLoadFailed = commentsLoadFailed,
+                    onCopyDescription = onCopyDescription,
                     onOpenDescriptionFixes = { onOpenDescriptionFixes(packageName) },
                     onOpenLevelFixes = { onOpenLevelFixes(packageName) },
                     onUninstall = onUninstall,
@@ -1657,6 +1662,7 @@ private fun AppHero(
     comments: List<PlanComment>,
     commentsLoading: Boolean = false,
     commentsLoadFailed: Boolean = false,
+    onCopyDescription: (String) -> Unit = {},
     onOpenDescriptionFixes: () -> Unit = {},
     /** 打开「级别修正」那一页；这一页自己不发请求，只在点开时联网。 */
     onOpenLevelFixes: () -> Unit = {},
@@ -1868,7 +1874,11 @@ private fun AppHero(
             // 章盖在**介绍这一层上面**：Box 叠一层，不占布局高度，所以有没有章，下面的卡片都
             // 停在原位。透明度 0.86 让底下的字还看得见——它是压上去的，不是贴上去的。
             Box(modifier = Modifier.fillMaxWidth()) {
-                DescriptionCarousel(pages = descriptionPages, onExpand = { expandedPage = it })
+                DescriptionCarousel(
+                    pages = descriptionPages,
+                    onExpand = { expandedPage = it },
+                    onLongPress = onCopyDescription,
+                )
                 if (appliedStamp != null) {
                     StampMark(
                         text = appliedStamp,
@@ -2667,7 +2677,11 @@ private val DESCRIPTION_PAGE_HEIGHT = 116.dp
  * 用内边距的时候可见页左右各让出 3dp，整张卡就比下面的卡窄一圈，一眼看得出来没对齐。
  */
 @Composable
-private fun DescriptionCarousel(pages: List<DescriptionPage>, onExpand: (DescriptionPage) -> Unit) {
+private fun DescriptionCarousel(
+    pages: List<DescriptionPage>,
+    onExpand: (DescriptionPage) -> Unit,
+    onLongPress: (String) -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
     val pager = rememberPagerState(pageCount = { pages.size })
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -2685,7 +2699,11 @@ private fun DescriptionCarousel(pages: List<DescriptionPage>, onExpand: (Descrip
                     .fillMaxSize()
                     .clip(RoundedCornerShape(12.dp))
                     .background(FlSurfaceLevel.Page.raised.colorOf(scheme))
-                    .clickable { onExpand(page) }
+                    .combinedClickable(
+                        onClick = { onExpand(page) },
+                        onLongClickLabel = stringResource(Res.string.store_copy_content),
+                        onLongClick = { onLongPress(page.body) },
+                    )
                     .padding(horizontal = 12.dp, vertical = 9.dp),
             ) {
                 // 标题在左，来源 / 署名在右：这一行原本右边是「点开看全文」那句提示，而整张卡
