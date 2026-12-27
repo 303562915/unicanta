@@ -4326,6 +4326,7 @@
     <string name="jury_votes_final">赞成 %1$d · 反对 %2$d</string>
     <string name="jury_status_pending">评审中</string>
     <string name="jury_status_banned">已封禁</string>
+    <string name="jury_expires_in">剩余 %1$d小时%2$d分钟，超时自动关闭</string>
     <string name="jury_target_app">应用</string>
     <string name="jury_target_plan">方案</string>
     <string name="jury_target_airport">机场</string>

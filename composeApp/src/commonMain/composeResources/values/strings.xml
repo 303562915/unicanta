@@ -4414,6 +4414,7 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="jury_votes_final">%1$d agree · %2$d disagree</string>
     <string name="jury_status_pending">Under review</string>
     <string name="jury_status_banned">Banned</string>
+    <string name="jury_expires_in">%1$d h %2$d min left · closes automatically</string>
     <string name="jury_target_app">App</string>
     <string name="jury_target_plan">Plan</string>
     <string name="jury_target_airport">Airport</string>
