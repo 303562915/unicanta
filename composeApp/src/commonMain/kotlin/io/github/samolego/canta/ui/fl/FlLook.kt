@@ -110,20 +110,18 @@ enum class FlNavBarStyle(val stored: Int) {
     }
 }
 
-/** 底栏液态玻璃档位：关闭、标准（无选中放大）与极致（参考库动态放大）。 */
+/** FlClash 默认使用实色悬浮栏，只有显式选择玻璃时才采样页面。 */
 enum class FlGlass(val stored: Int) {
-    Standard(2),
     None(1),
-    Extreme(0);
+    Standard(2),
+    Extreme(4);
 
     companion object {
         fun ofStored(value: Int): FlGlass = when (value) {
-            // 0 was the old Standard (now Extreme); 4 was V3Ray (also Extreme).
-            // The retired Ultra/Maximum values now select the non-zoom Standard mode.
-            0, 4 -> Extreme
+            // Protobuf omits zero. Use the existing explicit Extreme value for new choices.
+            4 -> Extreme
             2, 3 -> Standard
-            1 -> None
-            else -> Extreme
+            else -> None
         }
     }
 }

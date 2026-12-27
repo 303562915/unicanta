@@ -296,7 +296,7 @@ class CantaSettings(
     val tabAnimationFlow: Flow<Int> = field { it.tabAnimation }
     /** 二级页进/退的动画：0 淡入淡出，1 滑动，2 卡片式返回；见 [AppSettingsProto.backAnimation]. */
     val backAnimationFlow: Flow<Int> = field { it.backAnimation }
-    /** 底栏液态玻璃：0 标准，1 关闭，4 V3ray 特效；旧值 2/3 读取时回退为标准。 */
+    /** 底栏液态玻璃档位，见 [AppSettingsProto.liquidGlass]。 */
     val liquidGlassFlow: Flow<Int> = field { it.liquidGlass }
     /** 界面字体族名，空串跟系统；见 [AppSettingsProto.fontFamily]. */
     val fontFamilyFlow: Flow<String> = field { it.fontFamily }
@@ -312,7 +312,7 @@ class CantaSettings(
     val followSystemAccentFlow: Flow<Boolean> = field { it.followSystemAccent }
     /** 底栏不透明度百分比（20–100）；0 = 跟液态玻璃那一档走。见 [AppSettingsProto.navBarOpacity]。 */
     val navBarOpacityFlow: Flow<Int> = field { it.navBarOpacity }
-    /** 选中胶囊「看穿」开关：开 = 镜头采样背后页面并折射；关 = 跟随 [AppSettingsProto.navBarOpacity]。 */
+    /** 玻璃底栏选中镜片的折射开关。 */
     val lensSeeThroughFlow: Flow<Boolean> = field { it.lensSeeThrough }
     /**
      * 点赞提示音开着没有（出厂关）。开关在主题页；见 [AppSettingsProto.likeSound]。
@@ -671,7 +671,7 @@ class CantaSettings(
     suspend fun setTabAnimation(value: Int) = update { it.copy(tabAnimation = value.coerceIn(0, 1)) }
     /** 二级页进/退动画：0 淡入，1 滑动，2 卡片；见 [AppSettingsProto.backAnimation]。 */
     suspend fun setBackAnimation(value: Int) = update { it.copy(backAnimation = value.coerceIn(0, 2)) }
-    /** 液态玻璃：0 标准，1 关，2 超强；见 [AppSettingsProto.liquidGlass]。 */
+    /** 见 [AppSettingsProto.liquidGlass]。 */
     suspend fun setLiquidGlass(value: Int) = update { it.copy(liquidGlass = value.coerceIn(0, 4)) }
     /** 界面字体族名，空串跟系统；这一层不校验，界面那边只给四个选项。 */
     suspend fun setFontFamily(name: String) = update { it.copy(fontFamily = name.trim().lowercase()) }

@@ -1,6 +1,8 @@
 package io.github.samolego.canta.ui.component
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -86,12 +88,10 @@ fun rememberDockVisibility(): Pair<DockVisibility, NestedScrollConnection> {
     return dock to connection
 }
 
-/**
- * The bar itself, slid out of the way while the page scrolls down.
- *
- * [AnimatedVisibility] also takes it out of hit testing while it is gone, so a press meant for
- * the content at the foot of the page never lands on a bar nobody can see.
- */
+private val BarEnter = CubicBezierEasing(0f, 0f, 0f, 1f)
+private val BarExit = CubicBezierEasing(0.3f, 0f, 1f, 1f)
+
+/** Prism UI's bottomNavigation slide and fade, for page changes and secondary scrolling bars. */
 @Composable
 fun CollapsingBottomBar(
     visible: Boolean,
@@ -100,8 +100,8 @@ fun CollapsingBottomBar(
 ) {
     AnimatedVisibility(
         visible = visible,
-        enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
-        exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
+        enter = slideInVertically(tween(300, easing = BarEnter)) { it } + fadeIn(tween(300, easing = BarEnter)),
+        exit = slideOutVertically(tween(300, easing = BarExit)) { it } + fadeOut(tween(300, easing = BarExit)),
         modifier = modifier,
     ) {
         content()

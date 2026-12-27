@@ -456,10 +456,7 @@ data class AppSettingsProto(
     @ProtoNumber(90) val backAnimation: Int = 0,
     /** Settings page bottom-bar destination order, stored as destination keys separated by commas. */
     @ProtoNumber(91) val bottomBarOrder: String = "",
-    /**
-     * 底栏液态玻璃：0 标准（出厂），1 关闭，4 V3ray 特效；旧值 2/3 读取时回退为标准。
-     * 只影响底栏和它那个选中胶囊，别的卡片不跟着变。
-     */
+    /** 底栏液态玻璃：0 跟随默认实色，1 关闭，2/3 标准，4 极致。 */
     @ProtoNumber(70) val liquidGlass: Int = 0,
     /**
      * 界面字体：空串跟系统，其余是 Compose 自带的通用族（`serif` / `monospace` / `cursive`）。
@@ -510,10 +507,7 @@ data class AppSettingsProto(
      * 所以在三档之上再给一根连续可调的杆；调过的值只在这台手机上生效。
      */
     @ProtoNumber(78) val navBarOpacity: Int = 0,
-    /**
-     * 选中胶囊（镜头）能不能「看穿」到背后的页面：开着（出厂）时镜头采样背后的页面做折射
-     * （放大镜），关着时退成一块跟着 [navBarOpacity] 走的实色，不采样背后。
-     */
+    /** 玻璃底栏抬起的选中镜片是否折射底栏自身。 */
     @ProtoNumber(88) val lensSeeThrough: Boolean = true,
     /**
      * 锁屏后自动冻结「Google 服务」那一组。出厂关。
