@@ -294,7 +294,6 @@ import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.util.BeijingTime
 import io.github.samolego.canta.util.IdentitySetup
-import io.github.samolego.canta.util.ShareCode
 import io.github.samolego.canta.util.currentTimeMillis
 import io.github.samolego.canta.util.rememberLikeSound
 import io.github.samolego.canta.generated.resources.Res
@@ -350,7 +349,6 @@ import io.github.samolego.canta.generated.resources.posts_no_identity_edit
 import io.github.samolego.canta.generated.resources.posts_no_identity_save
 import io.github.samolego.canta.generated.resources.posts_only_author_delete
 import io.github.samolego.canta.generated.resources.posts_only_author_edit
-import io.github.samolego.canta.generated.resources.posts_plans_load_failed
 import io.github.samolego.canta.generated.resources.posts_publish_failed_hint
 import io.github.samolego.canta.generated.resources.posts_published
 import io.github.samolego.canta.generated.resources.posts_quoted
@@ -433,7 +431,7 @@ import io.github.samolego.canta.generated.resources.posts_editor_body_min_count
 import io.github.samolego.canta.generated.resources.posts_editor_image_hint
 import io.github.samolego.canta.generated.resources.ct_image_upload_failed
 import io.github.samolego.canta.generated.resources.posts_editor_title_count_min
-import io.github.samolego.canta.generated.resources.posts_editor_share_plan
+import io.github.samolego.canta.generated.resources.posts_editor_insert_card
 import io.github.samolego.canta.generated.resources.posts_editor_tag_count
 import io.github.samolego.canta.generated.resources.posts_editor_tag_hint
 import io.github.samolego.canta.generated.resources.posts_editor_tag_title
@@ -452,10 +450,6 @@ import io.github.samolego.canta.generated.resources.posts_participants_count
 import io.github.samolego.canta.generated.resources.posts_participants_empty
 import io.github.samolego.canta.generated.resources.posts_participants_more
 import io.github.samolego.canta.generated.resources.posts_pinned_topics
-import io.github.samolego.canta.generated.resources.posts_plan_no_device
-import io.github.samolego.canta.generated.resources.posts_plan_untitled
-import io.github.samolego.canta.generated.resources.posts_plans_empty
-import io.github.samolego.canta.generated.resources.posts_plans_loading
 import io.github.samolego.canta.generated.resources.posts_preview_open
 import io.github.samolego.canta.generated.resources.posts_preview_toggle
 import io.github.samolego.canta.generated.resources.posts_quick_actions
@@ -465,7 +459,6 @@ import io.github.samolego.canta.generated.resources.posts_report_title
 import io.github.samolego.canta.generated.resources.posts_resume_continue
 import io.github.samolego.canta.generated.resources.posts_resume_new
 import io.github.samolego.canta.generated.resources.posts_resume_read
-import io.github.samolego.canta.generated.resources.posts_share_plan_title
 import io.github.samolego.canta.generated.resources.posts_share_group
 import io.github.samolego.canta.generated.resources.posts_share_group_done
 import io.github.samolego.canta.generated.resources.cancel
@@ -1648,7 +1641,6 @@ internal fun PostsScreen(
     val txtReportCopied = stringResource(Res.string.posts_report_copied)
     val txtCopied = stringResource(Res.string.posts_copied)
     val txtCopiedShort = stringResource(Res.string.posts_copied_short)
-    val txtPlansLoadFailed = stringResource(Res.string.posts_plans_load_failed)
     val txtWaitStorage = stringResource(Res.string.posts_wait_storage)
     val txtSaved = stringResource(Res.string.posts_saved)
     val txtUnsaved = stringResource(Res.string.posts_unsaved)
@@ -1989,18 +1981,6 @@ internal fun PostsScreen(
     var jumpOpen by remember { mutableStateOf(false) }
     var posting by remember { mutableStateOf(false) }
     var editorError by remember { mutableStateOf<String?>(null) }
-    /**
-     * 「分享方案」的选择器：开着没有、那一刻拉到的方案、拉的时候出错没有。
-     *
-     * 方案列表不跟帖子列表一起拉：写帖的人多数不贴方案，为一次可能不发生的点击先等一次网络不划算。
-     * 拉到过就留在这一次会话里复用——方案不是一秒钟变一次的东西，点第二回不必再等一次；
-     * 重开编辑器只把选择器关掉（见 [openEditor]），不留一个悬着的对话框。
-     */
-    var sharePickerOpen by remember { mutableStateOf(false) }
-    var sharePlans by remember { mutableStateOf<List<CommunityPlan>>(emptyList()) }
-    var shareLoading by remember { mutableStateOf(false) }
-    var shareError by remember { mutableStateOf<String?>(null) }
-
     // ---- 详情 ----
     /** 打开的那条帖子的 id；0 表示还在列表上。 */
     // 独立详情页（`Screen.PostDetail`）起步就带着目标帖；列表页这里是 0。
@@ -2277,8 +2257,6 @@ internal fun PostsScreen(
         tagInput = ""
         savedAt = draft?.updatedAt ?: 0L
         editorError = null
-        // 从草稿或「写帖子」进来时不让上一次留下的选择器挡在编辑器前面。
-        sharePickerOpen = false
         composing = true
     }
 
@@ -2309,7 +2287,6 @@ internal fun PostsScreen(
         tagInput = ""
         savedAt = 0L
         editorError = null
-        sharePickerOpen = false
         composing = true
     }
 
@@ -3327,25 +3304,6 @@ internal fun PostsScreen(
                 // 也写进自动保存的键里（见上面那条 `LaunchedEffect(... tags ...)`），
                 // 于是 700 毫秒里连写几次盘。整份写回只有一次状态变化。
                 onTagsApply = { nextTags -> tags = nextTags.take(TAG_MAX) },
-                // 「分享方案」/「插入分享码」：点了才拉列表，拉不到只说一句，不挡着发帖。
-                // 插进去的是一整段分享文案（方案名 + 方案所属机型 + 分享码），
-                // 别人在帖子里看到就知道这是哪台机子验证过的方案。
-                onInsertShare = loadPlans?.let { load ->
-                    {
-                        sharePickerOpen = true
-                        if (sharePlans.isEmpty() && !shareLoading) {
-                            shareLoading = true
-                            shareError = null
-                            scope.launch {
-                                sharePlans = runCatching { load() }.getOrElse { problem ->
-                                    shareError = problem.message ?: txtPlansLoadFailed
-                                    emptyList()
-                                }
-                                shareLoading = false
-                            }
-                        }
-                    }
-                },
                 onInsertCard = { cardPickerOpen = true },
                 modifier = Modifier.padding(padding),
             )
@@ -3467,37 +3425,6 @@ internal fun PostsScreen(
                 }
             },
         ) { Text(draft.title.ifBlank { stringResource(Res.string.posts_draft_untitled) }) }
-    }
-
-    if (sharePickerOpen) {
-        SharePlanPickerDialog(
-            plans = sharePlans,
-            loading = shareLoading,
-            error = shareError,
-            onDismiss = { sharePickerOpen = false },
-            onPick = { plan ->
-                // 与正文里那排 Markdown 模板同一条路：插在光标处，不是往末尾追加。
-                // 前面空一行（光标不在行尾时补）是为了让分享码自成一段——它是一整块引用。
-                val shareUrl = "https://303562915.github.io/unicanta/#share/${plan.id}"
-                val shareTitle = plan.title.trim().replace('\n', ' ')
-                val share = if (shareTitle.isBlank()) shareUrl else "$shareTitle\n$shareUrl"
-                val at = body.selection.min
-                val head = body.text.take(at)
-                val glue = if (head.isEmpty() || head.endsWith("\n\n")) {
-                    ""
-                } else if (head.endsWith("\n")) {
-                    "\n"
-                } else {
-                    "\n\n"
-                }
-                val next = body.text.replaceRange(at, at, glue + share)
-                if (next.length <= POST_BODY_LIMIT) {
-                    val caret = at + glue.length + share.length
-                    body = body.copy(text = next, selection = TextRange(caret, caret))
-                }
-                sharePickerOpen = false
-            },
-        )
     }
 
     if (cardPickerOpen) {
@@ -10121,7 +10048,7 @@ private fun ReplyComposerPanel(
  * 为什么把分类/标签挪到底部：写作时手在正文上，属性条是"发之前核对一眼"的东西；放在标题
  * 下面会把它和正文隔开，一屏里出现两条横带。fluxdo 的 `ComposerMetaBar` 就是常驻底部。
  *
- * @param onInsertShare 点「分享方案」时调用；null 时不画那一格。
+ * @param onInsertCard 点「插入卡片」时调用；null 时不画那一格。
  */
 /**
  * 顶栏那颗圆形发送（照 fluxdo 的 `ComposerSubmitButton`）：40dp 正圆、图标 21dp、
@@ -10315,7 +10242,6 @@ private fun PostEditorPane(
     onRemoveTag: (String) -> Unit,
     /** 「标签」面板点「完成」：整份新列表一起写回（见 [ComposerPickerSheet]）。 */
     onTagsApply: (List<String>) -> Unit,
-    onInsertShare: (() -> Unit)? = null,
     onInsertCard: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -10602,7 +10528,7 @@ private fun PostEditorPane(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
-                                Box(modifier = Modifier.weight(if (onInsertShare == null) 1.1f else 1f)) {
+                                Box(modifier = Modifier.weight(if (onInsertCard == null) 1.1f else 1f)) {
                                     ComposerPill(
                                         text = if (category.isBlank()) stringResource(Res.string.posts_editor_topic_required) else category,
                                         accent = category.isBlank(),
@@ -10618,10 +10544,10 @@ private fun PostEditorPane(
                                         onClick = { tagSheetOpen = true },
                                     )
                                 }
-                                onInsertShare?.let { insert ->
+                                onInsertCard?.let { insert ->
                                     Box(modifier = Modifier.weight(1f)) {
                                         ComposerPill(
-                                            text = stringResource(Res.string.posts_editor_share_plan),
+                                            text = stringResource(Res.string.posts_editor_insert_card),
                                             accent = false,
                                             onClick = insert,
                                         )
@@ -11918,85 +11844,6 @@ private fun PostDeleteDialog(
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-    }
-}
-
-/**
- * 「分享方案」的选择器：一列方案，点一条就把它的分享文案插进正文。
- *
- * 每一行都带着方案自己的机型（`deviceLabel`），这正是分享时最要紧的那一句：同一份包在
- * REDMI K80 Ultra 上能删，换一台机器不一定是同一个结论。所以插入的文案由
- * [ShareCode.message] 生成，机型从方案那一行走，写帖的人不用手打。
- *
- * 列表只到「挑一个」为止：方案能不能用、哪些包真被删过，仍然由方案详情页回答，
- * 这里不重复一遍也不替它打包票。
- */
-@Composable
-private fun SharePlanPickerDialog(
-    plans: List<CommunityPlan>,
-    loading: Boolean,
-    error: String?,
-    onDismiss: () -> Unit,
-    onPick: (CommunityPlan) -> Unit,
-) {
-    CantaDialog(
-        onDismissRequest = onDismiss,
-        title = stringResource(Res.string.posts_share_plan_title),
-        scrollable = true,
-        buttons = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
-    ) {
-        val scheme = MaterialTheme.colorScheme
-        when {
-            loading -> Text(
-                text = stringResource(Res.string.posts_plans_loading),
-                style = MaterialTheme.typography.labelSmall,
-                color = scheme.onSurfaceVariant,
-            )
-
-            error != null -> Text(
-                text = error,
-                style = MaterialTheme.typography.labelSmall,
-                color = scheme.error,
-            )
-
-            plans.isEmpty() -> Text(
-                text = stringResource(Res.string.posts_plans_empty),
-                style = MaterialTheme.typography.labelSmall,
-                color = scheme.onSurfaceVariant,
-            )
-
-            else -> plans.forEach { plan ->
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { onPick(plan) }
-                        .padding(horizontal = 6.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Text(
-                        text = plan.title.ifBlank { stringResource(Res.string.posts_plan_untitled) },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = scheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        // 机型是这一格最要紧的一行：它决定这个分享码对别人是不是同一件事。
-                        text = plan.deviceLabel.ifBlank { stringResource(Res.string.posts_plan_no_device) },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = scheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = ShareCode.of(plan.id),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = scheme.primary,
-                    )
-                }
-            }
-        }
     }
 }
 

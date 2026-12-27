@@ -1337,6 +1337,7 @@
     <string name="posts_editor_add_tag">+ 新增標籤</string>
     <string name="posts_editor_tag_count">標籤 %1$d</string>
     <string name="posts_editor_share_plan">分享方案</string>
+    <string name="posts_editor_insert_card">插入卡片</string>
     <string name="posts_no_body_short">（沒有正文）</string>
     <string name="posts_editor_body_hint">正文內容（支援 Markdown）…</string>
     <string name="posts_editor_tag_title">標籤</string>

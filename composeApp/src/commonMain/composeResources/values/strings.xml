@@ -1399,6 +1399,7 @@
     <string name="posts_editor_add_tag">+ Add tag</string>
     <string name="posts_editor_tag_count">Tags %1$d</string>
     <string name="posts_editor_share_plan">Share a plan</string>
+    <string name="posts_editor_insert_card">Insert card</string>
     <string name="posts_no_body_short">(No text)</string>
     <string name="posts_editor_body_hint">Body (Markdown supported)…</string>
     <string name="posts_editor_tag_title">Tags</string>
