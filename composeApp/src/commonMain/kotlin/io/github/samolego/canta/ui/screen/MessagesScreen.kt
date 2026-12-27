@@ -1514,7 +1514,14 @@ fun MessagesScreen(
                             OfficialGroupEntryRow(
                                 entry = entry,
                                 rule = stringResource(Res.string.official_group_join_rule),
-                                onOpen = { onOpenOfficialGroup(entry) },
+                                onOpen = {
+                                    openOfficial(
+                                        entry,
+                                        conversations.firstOrNull {
+                                            it.kind == "group" && it.title == entry.title
+                                        },
+                                    )
+                                },
                             )
                         }
                         items(visibleConversations, key = { it.conversationKey() }) { conversation ->
