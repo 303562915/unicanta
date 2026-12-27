@@ -476,11 +476,10 @@ jobs:
             COMMIT="$DEV_SHA"
           fi
           VERSION=$(jq -r '.version_name // ""' "$JSON")
-          if [ "$KIND" = "development" ]; then
-            APK_FILE=$(jq -r '(.file_bed // "") | split("/") | last' "$JSON")
-          else
-            APK_FILE=$(jq -r '.file_name // ""' "$JSON")
-          fi
+          # 图床直链必须使用 file_bed 里的对象名。稳定版的 Release 资产名始终是
+          # androidApp-release.apk，但图床对象名是 stable-<version>.apk；误用 file_name
+          # 会让公告里的图床 APK 直链变成 404。开发版和稳定版也在这里统一取值。
+          APK_FILE=$(jq -r '(.file_bed // "") | split("/") | last' "$JSON")
           if [ -z "$VERSION" ]; then
             echo "站点里没有版本号（骨架部署），这次不发通知"
             exit 0
