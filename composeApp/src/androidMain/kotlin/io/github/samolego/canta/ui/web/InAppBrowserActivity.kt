@@ -387,9 +387,12 @@ private fun InAppBrowserScreen(
     var bookmarks by remember { mutableStateOf(BrowserStore.bookmarks(context)) }
     var history by remember { mutableStateOf(BrowserStore.history(context)) }
     var pendingLogin by remember { mutableStateOf<BrowserCredential?>(null) }
+    val loginAttempt = remember { java.util.concurrent.atomic.AtomicReference<BrowserCredential?>(null) }
     var savedHost by remember { mutableStateOf<String?>(null) }
     var credentials by remember { mutableStateOf(CredentialStore.all(context)) }
     var cloudBusy by remember { mutableStateOf(false) }
+    var vaultReady by remember { mutableStateOf(false) }
+    var vaultRestoring by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val isBookmarked = bookmarks.any { it.url == currentUrl }
 
@@ -546,8 +549,8 @@ private fun InAppBrowserScreen(
     /** 把当前整份账号密码加密后写进云端；同步中再次修改会在当前请求结束后补传最新版本。 */
     fun uploadVault(notify: Boolean = false) {
         val snapshot = CredentialStore.all(context)
-        if (snapshot.isEmpty() && !vaultUploading) {
-            if (notify) toast(context, "本机还没有保存账号密码")
+        if (snapshot.isEmpty() && !vaultUploading && notify) {
+            toast(context, "本机还没有保存账号密码")
             return
         }
         vaultDirty = true
@@ -580,24 +583,54 @@ private fun InAppBrowserScreen(
         }
     }
 
-    /** 从云端拉回备份，解密后合并进本机（同站点覆盖）。 */
-    fun restoreVault() {
-        if (cloudBusy) return
+    /** 从云端拉回备份，解密后合并进本机；进入浏览器时静默执行。 */
+    fun restoreVault(notify: Boolean = true) {
+        if (vaultRestoring || cloudBusy) return
+        vaultRestoring = true
         cloudBusy = true
         scope.launch {
+            try {
+                val token = BrowserVaultCloud.token()
+                val blob = BrowserVaultCloud.load()
+                val plain = blob?.let { CloudVaultCrypto.decrypt(it, token) }
+                val restored = plain?.let { CredentialStore.fromJson(it) }
+                if (restored == null) {
+                    if (notify) {
+                        toast(context, if (blob == null) "云端还没有备份，或读取失败" else "云端备份无法解密")
+                    }
+                    return@launch
+                }
+                val count = CredentialStore.merge(context, restored)
+                credentials = CredentialStore.all(context)
+                if (notify) toast(context, "已从云端恢复 $count 条账号密码")
+            } catch (_: Throwable) {
+                if (notify) toast(context, "云端备份读取失败")
+            } finally {
+                vaultRestoring = false
+                cloudBusy = false
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        // 进入浏览器先尝试拉取云端账号密码，合并后再创建 WebView，页面首帧即可自动填充。
+        vaultRestoring = true
+        cloudBusy = true
+        try {
             val token = BrowserVaultCloud.token()
             val blob = BrowserVaultCloud.load()
             val plain = blob?.let { CloudVaultCrypto.decrypt(it, token) }
             val restored = plain?.let { CredentialStore.fromJson(it) }
-            if (restored == null) {
-                cloudBusy = false
-                toast(context, if (blob == null) "云端还没有备份，或读取失败" else "云端备份无法解密")
-                return@launch
+            if (restored != null) {
+                CredentialStore.merge(context, restored)
+                credentials = CredentialStore.all(context)
             }
-            val count = CredentialStore.merge(context, restored)
-            credentials = CredentialStore.all(context)
+        } catch (_: Throwable) {
+            // 离线或云端暂不可用时继续使用本机账号，不阻塞进入网页。
+        } finally {
+            vaultRestoring = false
             cloudBusy = false
-            toast(context, "已从云端恢复 $count 条账号密码")
+            vaultReady = true
         }
     }
 
@@ -660,10 +693,18 @@ private fun InAppBrowserScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 10.dp, end = 8.dp, top = 6.dp, bottom = 8.dp),
+                .padding(start = 6.dp, end = 8.dp, top = 6.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
+            IconButton(onClick = { onFinish() }, modifier = Modifier.size(44.dp)) {
+                Icon(
+                    imageVector = BrowserIcons.Close,
+                    contentDescription = "退出网页",
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
             Surface(
                 modifier = Modifier
                     .weight(1f)
@@ -733,7 +774,15 @@ private fun InAppBrowserScreen(
         }
 
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            AndroidView(
+            if (!vaultReady) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = "正在读取云端账号…",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { ctx ->
                     WebView(ctx).apply {
@@ -789,6 +838,23 @@ private fun InAppBrowserScreen(
                                             existing.username == candidate.username &&
                                             existing.password == candidate.password
                                         ) {
+                                            loginAttempt.set(null)
+                                            return@post
+                                        }
+                                        // 暂存本次提交；等页面确认登录成功后再询问是否保存或更新。
+                                        loginAttempt.set(candidate)
+                                    }
+                                }
+
+                                @JavascriptInterface
+                                fun hasPendingLogin(): Boolean = loginAttempt.get() != null
+
+                                @JavascriptInterface
+                                fun onLoginSuccess() {
+                                    Handler(Looper.getMainLooper()).post {
+                                        val candidate = loginAttempt.getAndSet(null) ?: return@post
+                                        val existing = CredentialStore.get(ctx, candidate.host)
+                                        if (existing?.username == candidate.username && existing.password == candidate.password) {
                                             return@post
                                         }
                                         pendingLogin = candidate
@@ -1193,6 +1259,8 @@ private fun InAppBrowserScreen(
     }
 
     pendingLogin?.let { candidate ->
+        val saved = CredentialStore.get(context, candidate.host)
+        val passwordChanged = saved != null && saved.password != candidate.password
         AlertDialog(
             onDismissRequest = { pendingLogin = null },
             properties = DialogProperties(
@@ -1200,28 +1268,37 @@ private fun InAppBrowserScreen(
                 dismissOnClickOutside = false,
             ),
             title = {
-                Text(if (CredentialStore.get(context, candidate.host) == null) "保存登录信息？" else "更新登录信息？")
+                Text(
+                    when {
+                        saved == null -> "保存登录信息？"
+                        passwordChanged -> "密码已变化，是否更新？"
+                        else -> "更新登录信息？"
+                    },
+                )
             },
             text = {
-                val saved = CredentialStore.get(context, candidate.host)
                 Text(
-                    (if (saved == null) "把账号和密码加密保存在本机，下次打开这个网站自动填入。" else "检测到此网站已有登录信息，保存后会更新账号或密码。") +
+                    (when {
+                        saved == null -> "把账号和密码加密保存在本机，下次打开这个网站自动填入。"
+                        passwordChanged -> "检测到该网站的登录密码已变化，是否更新本机保存的密码并同步到云端？"
+                        else -> "检测到此网站已有登录信息，保存后会更新账号或密码。"
+                    }) +
                         "\n\n网站：${candidate.siteTitle.ifBlank { candidate.host }}\n域名：${candidate.host}\n账号：${candidate.username.ifBlank { "（未识别到）" }}",
                 )
             },
             confirmButton = {
                 TextButton(onClick = {
-                    val saved = CredentialStore.save(context, candidate)
+                    val ok = CredentialStore.save(context, candidate)
                     pendingLogin = null
-                    if (saved) {
+                    if (ok) {
                         savedHost = candidate.host
                         credentials = CredentialStore.all(context)
                         uploadVault()
-                        toast(context, "已保存登录信息")
+                        toast(context, if (passwordChanged) "已更新密码" else "已保存登录信息")
                     } else {
                         toast(context, "保存失败")
                     }
-                }) { Text("保存") }
+                }) { Text(if (passwordChanged) "更新密码" else "保存") }
             },
             dismissButton = {
                 TextButton(onClick = { pendingLogin = null }) { Text("不保存") }
@@ -1911,6 +1988,43 @@ private const val LOGIN_HOOK_JS = """
       }
     } catch (e) {}
   }
+  function hasVisiblePassword() {
+    var fields = document.querySelectorAll('input[type=password]');
+    for (var i = 0; i < fields.length; i++) {
+      var el = fields[i];
+      if (!el || el.disabled || el.readOnly) continue;
+      var style = window.getComputedStyle ? window.getComputedStyle(el) : null;
+      if (style && (style.display === 'none' || style.visibility === 'hidden')) continue;
+      if (el.offsetParent !== null || (el.getClientRects && el.getClientRects().length)) return true;
+    }
+    return false;
+  }
+  function checkLoginSuccess() {
+    try {
+      var api = window.UniCantaCredentials;
+      if (!api || !api.hasPendingLogin || !api.hasPendingLogin()) return;
+      var host = window.location.hostname.toLowerCase().replace(/^www\./, '');
+      if (!window.__ucLoginHost) {
+        window.__ucLoginHost = host;
+      } else if (host !== window.__ucLoginHost) {
+        window.__ucLoginHost = host;
+        api.onLoginSuccess();
+      } else if (!hasVisiblePassword()) {
+        api.onLoginSuccess();
+      }
+    } catch (e) {}
+  }
+  window.__ucLoginHost = window.location.hostname.toLowerCase().replace(/^www\./, '');
+  setInterval(checkLoginSuccess, 800);
+  setTimeout(checkLoginSuccess, 0);
+  document.addEventListener('submit', function () {
+    setTimeout(function () {
+      try {
+        var api = window.UniCantaCredentials;
+        if (api && api.hasPendingLogin && api.hasPendingLogin() && !hasVisiblePassword()) api.onLoginSuccess();
+      } catch (e) {}
+    }, 1000);
+  }, true);
   function scopeFor(el) {
     var form = el && el.closest ? el.closest('form') : null;
     if (form) return form;
