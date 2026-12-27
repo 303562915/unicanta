@@ -1092,6 +1092,11 @@ fun MessagesScreen(
         SearchCacheKeys.remember(cacheKey, SearchCacheLimit) { stale -> ScreenCache.remove(stale) }
     }
 
+    // 未加入（或列表里没有可显示行）的官方群：顶栏长按菜单与消息列表共用这一份。
+    val hiddenOfficialGroups = OfficialGroups.entries.filter { entry ->
+        conversations.none { it.kind == "group" && it.title == entry.title && !it.isSilentOfficialGroup() }
+    }
+
     // 顶栏做成一个 composable，而不是直接塞进 Scaffold 的 topBar：它要成为列表里的第一项（吸顶），
     // 手指按在标题、放大镜或最近联系人那一排上往下拽，整页才跟着下来。以前顶栏那一块没有滚动容器，
     // 拽它什么都不发生，只有下面半截能刷新，同一个「下拉」在屏幕上下半截是两个手感。
@@ -1126,9 +1131,7 @@ fun MessagesScreen(
             },
             // 顶栏那个长按菜单里「官方群」列表：一条消息都没有的官方群不占列表的行，但人还是能进去看
             // （群一直都在，注册时后端就把人放进去了）。已经在列表里的那些不必重复画一份。
-            hiddenOfficialGroups = OfficialGroups.entries.filter { entry ->
-                conversations.none { it.kind == "group" && it.title == entry.title && !it.isSilentOfficialGroup() }
-            },
+            hiddenOfficialGroups = hiddenOfficialGroups,
             onOpenOfficialGroup = { entry ->
                 openOfficial(
                     entry,
