@@ -27,9 +27,13 @@ on:
         type: string
         required: false
       days:
-        description: "analytics 回看天数"
+        description: "analytics / insights 回看天数"
         type: string
         default: "3"
+      hours:
+        description: "insights 回看小时数（填了优先于 days）"
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -47,6 +51,7 @@ jobs:
           DATABASE_ID: ${{ inputs.database_id }}
           SQL: ${{ inputs.sql }}
           DAYS: ${{ inputs.days }}
+          HOURS: ${{ inputs.hours }}
         run: |
           set -euo pipefail
 
@@ -83,7 +88,11 @@ jobs:
 
             insights)
               # 与 `wrangler d1 insights` 同源的 GraphQL：按 SQL 文本聚合 rowsRead，定位是哪条查询烧额度。
-              START=$(date -u -d "-${DAYS:-3} days" +%Y-%m-%dT%H:%M:%SZ)
+              if [ -n "${HOURS:-}" ]; then
+                START=$(date -u -d "-${HOURS} hours" +%Y-%m-%dT%H:%M:%SZ)
+              else
+                START=$(date -u -d "-${DAYS:-3} days" +%Y-%m-%dT%H:%M:%SZ)
+              fi
               END=$(date -u +%Y-%m-%dT%H:%M:%SZ)
               DB="${DATABASE_ID:-3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b}"
               jq -n --arg acct "$ACCT" --arg start "$START" --arg end "$END" --arg db "$DB" '{
