@@ -12,7 +12,7 @@ import { identityConfigured, resolveIdentity } from "./identity.js";
 const COLLECTION = "/api/v1/comment-reports";
 const VOTE = "/api/v1/comment-reports/vote";
 const BAN_THRESHOLD = 10;
-const REVIEW_WINDOW_MS = 48 * 60 * 60 * 1000;
+const REVIEW_WINDOW_MS = 24 * 60 * 60 * 1000;
 const MAX_BODY_BYTES = 8 * 1024;
 const MAX_ID_LENGTH = 20;
 const MAX_TARGET_LENGTH = 200;
@@ -51,7 +51,7 @@ function reviewCutoff(now = Date.now()) {
   return canonicalUtc(now - REVIEW_WINDOW_MS);
 }
 
-/** Clear votes and pending cases after the 48-hour review window. */
+/** Clear votes and pending cases after the 24-hour review window. */
 export async function cleanupExpiredCommentReports(env, now = Date.now()) {
   if (!hasD1(env)) return { deleted: 0 };
   const cutoff = reviewCutoff(now);

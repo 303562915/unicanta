@@ -21,7 +21,7 @@ class FakeD1 {
 }
 
 describe("cleanupExpiredCommentReports", () => {
-  it("removes votes and pending reports at the 48-hour cutoff", async () => {
+  it("removes votes and pending reports at the 24-hour cutoff", async () => {
     const db = new FakeD1();
     const now = Date.parse("2026-12-27T12:00:00.000Z");
 
@@ -32,8 +32,8 @@ describe("cleanupExpiredCommentReports", () => {
     expect(db.statements[0].sql).toContain("status = 'pending'");
     expect(db.statements[1].sql).toContain("DELETE FROM comment_reports WHERE status = 'pending'");
     expect(db.statements.map((statement) => statement.values)).toEqual([
-      ["2026-12-25T12:00:00.000000Z"],
-      ["2026-12-25T12:00:00.000000Z"],
+      ["2026-12-26T12:00:00.000000Z"],
+      ["2026-12-26T12:00:00.000000Z"],
     ]);
   });
 });

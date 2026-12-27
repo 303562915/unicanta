@@ -62,7 +62,7 @@ object CommentReportUiState {
         val next = byComment.toMutableMap()
         next.entries.removeAll { (_, state) ->
             state.status == "pending" && state.createdAtMillis > 0L &&
-                nowMillis - state.createdAtMillis >= 48L * 60L * 60L * 1000L
+                nowMillis - state.createdAtMillis >= 24L * 60L * 60L * 1000L
         }
         val activePending = cases.filter { it.status == "pending" }.map { it.commentId }.toSet()
         next.keys.removeAll { commentId ->

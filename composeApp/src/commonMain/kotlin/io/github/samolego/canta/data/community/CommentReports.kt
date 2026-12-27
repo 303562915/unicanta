@@ -56,12 +56,12 @@ data class CommentReportCase(
     val myVote: Int = 0,
     val canVote: Boolean = false,
 ) {
-    /** Reports disappear 48 hours after creation if they have not reached the ban threshold. */
+    /** Reports disappear 24 hours after creation if they have not reached the ban threshold. */
     @OptIn(ExperimentalTime::class)
     val expiresAtMillis: Long?
         get() = io.github.samolego.canta.util.BeijingTime.instantOf(createdAt)
             ?.toEpochMilliseconds()
-            ?.plus(48L * 60L * 60L * 1000L)
+            ?.plus(24L * 60L * 60L * 1000L)
 }
 
 /** Result of submitting a new report (the reporter's report counts as the first agree vote). */
