@@ -307,6 +307,8 @@ class SettingsViewModel(
      * 关于页「作者的群」那一行的红点是不是点过了。出厂是没点过（`false`），点一次就永久熄灭。
      */
     val qqGroupSeen = settingsStore.qqGroupSeenFlow.state(false)
+    /** 评论判官已读的最新举报编号。 */
+    val commentJurySeenReportId = settingsStore.commentJurySeenReportIdFlow.state(settingsStore.commentJurySeenReportIdNow)
 
     /** 关于页最下面那张「最近更新」是否展开；出厂折叠，展开与否记在设置里。 */
     val updateHistoryExpanded = settingsStore.updateHistoryExpandedFlow.state(false)
@@ -683,6 +685,8 @@ class SettingsViewModel(
 
     /** 「作者的群」那行点过了：红点熄灭，而且不再亮起来。 */
     fun saveQqGroupSeen(seen: Boolean) = save { setQqGroupSeen(seen) }
+    /** 评论判官已读最新举报编号；之后只有更大的新举报编号才会重新亮红点。 */
+    fun saveCommentJurySeenReportId(reportId: Long) = save { setCommentJurySeenReportId(reportId) }
 
     /** 记住「最近更新」那张卡片是展开还是折叠。 */
     fun saveUpdateHistoryExpanded(expanded: Boolean) = save { setUpdateHistoryExpanded(expanded) }

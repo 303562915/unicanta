@@ -375,6 +375,9 @@ class CantaSettings(
     val muteChatNoticesFlow: Flow<Boolean> = field { it.muteChatNotices }
     /** 关于页「作者的群」那一行的红点是不是点过了；点过就再也不亮，见 [AppSettingsProto.qqGroupSeen]。 */
     val qqGroupSeenFlow: Flow<Boolean> = field { it.qqGroupSeen }
+    /** 评论判官已读的最新举报编号；见 [AppSettingsProto.commentJurySeenReportId]。 */
+    val commentJurySeenReportIdFlow: Flow<Long> = field { it.commentJurySeenReportId }
+    val commentJurySeenReportIdNow: Long get() = store.state.value.commentJurySeenReportId
     /** 安全页顶部机型胶囊是不是点过了；点过就不再呼吸，见 [AppSettingsProto.scopeHintSeen]。 */
     val scopeHintSeenFlow: Flow<Boolean> = field { it.scopeHintSeen }
     /**
@@ -740,6 +743,10 @@ class CantaSettings(
     suspend fun setMuteChatNotices(mute: Boolean) = update { it.copy(muteChatNotices = mute) }
     /** 记下「作者的群」那行已经点过了，红点不再出现。 */
     suspend fun setQqGroupSeen(seen: Boolean) = update { it.copy(qqGroupSeen = seen) }
+    /** 记下评论判官已读的最新举报编号，只向前推进；有新举报时会重新亮红点。 */
+    suspend fun setCommentJurySeenReportId(reportId: Long) = update {
+        it.copy(commentJurySeenReportId = maxOf(it.commentJurySeenReportId, reportId.coerceAtLeast(0L)))
+    }
     /** 记下顶部机型胶囊点过了，呼吸提示停掉。 */
     suspend fun setScopeHintSeen(seen: Boolean) = update { it.copy(scopeHintSeen = seen) }
     /** 记下安全页搜索要不要连应用介绍一起搜（出厂开）。 */

@@ -64,6 +64,14 @@ data class CommentReportCase(
             ?.plus(24L * 60L * 60L * 1000L)
 }
 
+/** Current pending-review snapshot used for the unread dot on the comment-jury entry. */
+data class PendingCommentReports(
+    val count: Int = 0,
+    val latestId: Long = 0L,
+) {
+    fun hasUnseen(seenId: Long): Boolean = count > 0 && latestId > seenId
+}
+
 /** Result of submitting a new report (the reporter's report counts as the first agree vote). */
 data class CommentReportSubmit(
     val id: Long,

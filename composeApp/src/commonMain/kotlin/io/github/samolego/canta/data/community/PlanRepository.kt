@@ -3665,8 +3665,8 @@ class PlanRepository(
         return parseCommentReportList(text)
     }
 
-    /** 评论判官红点：只查待评审数量，失败返回 null 以保留上一份显示。 */
-    suspend fun pendingCommentReportCount(): Int? {
+    /** 评论判官红点：查待评审数量和最新编号，失败返回 null 以保留上一份显示。 */
+    suspend fun pendingCommentReports(): PendingCommentReports? {
         val proof = callerToken()
         if (proof.isEmpty()) return null
         val text = edgeGet(
@@ -3675,7 +3675,12 @@ class PlanRepository(
             token = proof,
         ) ?: return null
         return runCatching {
-            json.parseToJsonElement(text).jsonObject["count"]?.jsonPrimitive?.intOrNull
+            val root = json.parseToJsonElement(text).jsonObject
+            val count = root["count"]?.jsonPrimitive?.intOrNull ?: return@runCatching null
+            val latestId = root["latestId"]?.jsonPrimitive?.let {
+                it.longOrNull ?: it.contentOrNull?.toLongOrNull()
+            } ?: 0L
+            PendingCommentReports(count, latestId)
         }.getOrNull()
     }
 

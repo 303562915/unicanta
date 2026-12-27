@@ -151,6 +151,7 @@ internal fun CommentJuryScreen(
     onOpenComment: (CommentReportCase) -> Unit,
     modifier: Modifier = Modifier,
     onMessage: (String) -> Unit = {},
+    onPendingSeen: (Long) -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
@@ -197,7 +198,10 @@ internal fun CommentJuryScreen(
             val d = async { repo.commentReports("processed") }
             p.await() to d.await()
         }
-        if (freshPending != null) pending = freshPending
+        if (freshPending != null) {
+            pending = freshPending
+            freshPending.maxOfOrNull { it.id }?.takeIf { it > 0L }?.let(onPendingSeen)
+        }
         if (freshProcessed != null) processed = freshProcessed
         CommentReportUiState.sync((freshPending ?: emptyList()) + (freshProcessed ?: emptyList()), currentTimeMillis())
         error = if (freshPending == null && freshProcessed == null) repo.lastError ?: txtLoadFailed else null

@@ -3023,6 +3023,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     viewer = juryVoter,
                     onNavigateBack = { navController.navigateUp() },
                     onMessage = { line -> platform.showMessage(line) },
+                    onPendingSeen = { reportId -> settingsViewModel.saveCommentJurySeenReportId(reportId) },
                     onOpenComment = { case ->
                         when (case.kind) {
                             COMMENT_KIND_APP -> navController.navigate(

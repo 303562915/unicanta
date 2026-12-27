@@ -43,6 +43,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.samolego.canta.data.cache.ScreenCache
 import io.github.samolego.canta.data.community.AIRPORT_UNLOCK_REQUIRED
 import io.github.samolego.canta.data.community.CdkStore
+import io.github.samolego.canta.data.community.PendingCommentReports
 import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.data.community.airportUnlocked
 import io.github.samolego.canta.generated.resources.Res
@@ -207,6 +208,7 @@ fun MineScreen(
     ScrollToTopEffect(mineScroll)
     // 关于页「作者的群」是否点过：没点过时，关于入口也跟着点一个。
     val qqGroupSeen by settingsViewModel.qqGroupSeen.collectAsStateWithLifecycle()
+    val seenJuryReportId by settingsViewModel.commentJurySeenReportId.collectAsStateWithLifecycle()
 
     // 「我的方案」那行右边的数量。
     //
@@ -247,11 +249,13 @@ fun MineScreen(
 
     // 机场入口默认隐藏（显示「待添加」）：门槛为 0 时直接放行；以后把门槛调高再读签到累计分。
     var airportEntryUnlocked by remember(owner) { mutableStateOf(!AIRPORT_UNLOCK_REQUIRED) }
-    var hasPendingJuryReports by remember(owner) { mutableStateOf(false) }
+    var pendingJuryReports by remember(owner) { mutableStateOf<PendingCommentReports?>(null) }
+    var locallySeenJuryReportId by remember(owner) { mutableStateOf(0L) }
+    val effectiveSeenJuryReportId = maxOf(seenJuryReportId, locallySeenJuryReportId)
     LaunchedEffect(communityRepository, owner) {
         val repo = communityRepository ?: return@LaunchedEffect
         while (true) {
-            repo.pendingCommentReportCount()?.let { hasPendingJuryReports = it > 0 }
+            repo.pendingCommentReports()?.let { pendingJuryReports = it }
             delay(5 * 60_000L)
         }
     }
@@ -362,8 +366,16 @@ fun MineScreen(
                 AppLinkGroupRow(
                     glyph = FlGlyphs.warning,
                     title = stringResource(Res.string.mine_comment_jury),
-                    onClick = onOpenCommentJury,
-                    showDot = hasPendingJuryReports,
+                    onClick = {
+                        pendingJuryReports?.let { pending ->
+                            locallySeenJuryReportId = maxOf(locallySeenJuryReportId, pending.latestId)
+                            if (pending.latestId > 0L) {
+                                settingsViewModel.saveCommentJurySeenReportId(pending.latestId)
+                            }
+                        }
+                        onOpenCommentJury()
+                    },
+                    showDot = pendingJuryReports?.hasUnseen(effectiveSeenJuryReportId) == true,
                 )
                 AppLinkGroupRow(
                     glyph = FlGlyphs.appsList,

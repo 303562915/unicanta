@@ -609,6 +609,11 @@ data class AppSettingsProto(
     @ProtoNumber(106) val airportAuthPasswordVerifier: String = "",
     /** Chosen airport authentication method: biometric (fingerprint/pattern/device credential) or password. */
     @ProtoNumber(107) val airportAuthMethod: String = "",
+    /**
+     * Highest pending comment-report id the user has already opened in the comment jury.
+     * A new report with a larger id lights the red dot again until that case is opened.
+     */
+    @ProtoNumber(108) val commentJurySeenReportId: Long = 0,
 )
 
 /**

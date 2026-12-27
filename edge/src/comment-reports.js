@@ -562,9 +562,12 @@ async function listReports(request, env, url) {
     if (!viewer) return reply({ error: "identity_required" }, 401);
     try {
       const row = await env.DB.prepare(
-        "SELECT count(*) AS count FROM comment_reports WHERE status = 'pending' AND created_at > ?",
+        "SELECT count(*) AS count, coalesce(max(cast(id as integer)), 0) AS latest_id FROM comment_reports WHERE status = 'pending' AND created_at > ?",
       ).bind(reviewCutoff()).first();
-      return reply({ count: Number(row?.count ?? 0) });
+      return reply({
+        count: Number(row?.count ?? 0),
+        latestId: String(row?.latest_id ?? "0"),
+      });
     } catch {
       return reply({ error: "read_failed" }, 503);
     }
