@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fetchPrivateCatalog } from "../src/haoka-private.js";
 
 const syncUrl = String(process.env.HAOKA_SYNC_URL || "https://unicanta-edge.pages.dev/api/v1/haoka-sync").trim();
@@ -6,8 +7,27 @@ const syncSecret = String(process.env.HAOKA_SYNC_SECRET || "").trim();
 if (!syncSecret) throw new Error("HAOKA_SYNC_SECRET is required");
 
 // fetchPrivateCatalog only needs the auth row from D1. This one-shot action keeps the
-// short-lived session in memory and never prints the token.
-const auth = { token: "", expires_at: 0 };
+// short-lived session in memory (optionally in a local cache file) and never prints the token.
+const tokenFile = String(process.env.HAOKA_TOKEN_FILE || "").trim();
+let auth = { token: "", expires_at: 0 };
+if (tokenFile && existsSync(tokenFile)) {
+  try {
+    const saved = JSON.parse(readFileSync(tokenFile, "utf8"));
+    if (saved && typeof saved.token === "string") {
+      auth = { token: saved.token, expires_at: Number(saved.expires_at || 0) };
+    }
+  } catch {
+    auth = { token: "", expires_at: 0 };
+  }
+}
+const saveToken = () => {
+  if (!tokenFile) return;
+  try {
+    writeFileSync(tokenFile, JSON.stringify(auth), { mode: 0o600 });
+  } catch {
+    // The sync can still finish with the in-memory session.
+  }
+};
 const memoryDb = {
   prepare(sql) {
     let args = [];
@@ -21,6 +41,7 @@ const memoryDb = {
         if (sql.includes("INSERT INTO haoka_private_auth")) {
           auth.token = String(args[0] || "");
           auth.expires_at = Number(args[1] || 0);
+          saveToken();
         }
         return { success: true };
       },
