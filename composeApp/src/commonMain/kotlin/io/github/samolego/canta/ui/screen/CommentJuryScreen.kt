@@ -43,6 +43,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -74,6 +75,7 @@ import io.github.samolego.canta.generated.resources.jury_detail_votes
 import io.github.samolego.canta.generated.resources.jury_empty_pending
 import io.github.samolego.canta.generated.resources.jury_empty_pending_hint
 import io.github.samolego.canta.generated.resources.jury_empty_processed
+import io.github.samolego.canta.generated.resources.jury_expires_in
 import io.github.samolego.canta.generated.resources.jury_footnote
 import io.github.samolego.canta.generated.resources.jury_hero_eyebrow
 import io.github.samolego.canta.generated.resources.jury_hero_hint
@@ -120,7 +122,9 @@ import io.github.samolego.canta.ui.fl.FlTopBarCompactHeight
 import io.github.samolego.canta.ui.fl.colorOf
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import io.github.samolego.canta.util.currentTimeMillis
 import org.jetbrains.compose.resources.stringResource
 
 private fun CommentReportCase.withVote(result: CommentReportVoteResult): CommentReportCase = copy(
@@ -160,6 +164,20 @@ internal fun CommentJuryScreen(
     var busyId by remember { mutableStateOf<Long?>(null) }
     var detail by remember { mutableStateOf<CommentReportCase?>(null) }
     var reloadKey by remember { mutableIntStateOf(0) }
+    var nowMillis by remember { mutableStateOf(currentTimeMillis()) }
+    var lastExpiryReloadAt by remember { mutableStateOf(0L) }
+    val latestPending by rememberUpdatedState(pending)
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(60_000L)
+            val tick = currentTimeMillis()
+            nowMillis = tick
+            if (latestPending.any { (it.expiresAtMillis ?: Long.MAX_VALUE) <= tick } && tick - lastExpiryReloadAt >= 60_000L) {
+                lastExpiryReloadAt = tick
+                reloadKey++
+            }
+        }
+    }
 
     val txtLoadFailed = stringResource(Res.string.jury_load_failed)
     val txtVoteFailed = stringResource(Res.string.jury_vote_failed)
@@ -181,7 +199,7 @@ internal fun CommentJuryScreen(
         }
         if (freshPending != null) pending = freshPending
         if (freshProcessed != null) processed = freshProcessed
-        CommentReportUiState.sync((freshPending ?: emptyList()) + (freshProcessed ?: emptyList()))
+        CommentReportUiState.sync((freshPending ?: emptyList()) + (freshProcessed ?: emptyList()), currentTimeMillis())
         error = if (freshPending == null && freshProcessed == null) repo.lastError ?: txtLoadFailed else null
         loading = false
         refreshing = false
@@ -204,8 +222,9 @@ internal fun CommentJuryScreen(
                 busyId = null
                 if (result == null) {
                     onMessage(repo.lastError ?: txtVoteFailed)
+                    if (repo.lastError?.contains("超时") == true) reloadKey++
                 } else {
-                    CommentReportUiState.update(case.commentId, result.status, result.agree, result.disagree)
+                    CommentReportUiState.update(case.commentId, result.status, result.agree, result.disagree, case.createdAt)
                     applyVote(case.id, result)
                     if (result.status == "banned") {
                         onMessage(txtVoteBanned)
@@ -289,6 +308,7 @@ internal fun CommentJuryScreen(
                             viewer = viewer,
                             busy = busyId == case.id,
                             processed = tab != 0,
+                            nowMillis = nowMillis,
                             onVote = { agree -> vote(case, agree) },
                             onOpen = { detail = case },
                         )
@@ -452,6 +472,7 @@ private fun JuryCaseCard(
     viewer: String,
     busy: Boolean,
     processed: Boolean,
+    nowMillis: Long,
     onVote: (Boolean) -> Unit,
     onOpen: () -> Unit,
 ) {
@@ -539,6 +560,19 @@ private fun JuryCaseCard(
 
         if (!processed) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                case.expiresAtMillis?.let { expiresAt ->
+                    val remainingMillis = (expiresAt - nowMillis).coerceAtLeast(0L)
+                    val remainingMinutes = remainingMillis / 60_000L
+                    Text(
+                        text = stringResource(
+                            Res.string.jury_expires_in,
+                            (remainingMinutes / 60L).toInt(),
+                            (remainingMinutes % 60L).toInt(),
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.error,
+                    )
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = stringResource(

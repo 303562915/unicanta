@@ -1388,6 +1388,7 @@ fun CommentRow(
                                     status = submitted.status,
                                     agree = submitted.agree,
                                     disagree = submitted.disagree,
+                                    createdAt = comment.createdAt,
                                 )
                             }
                             reporting = false

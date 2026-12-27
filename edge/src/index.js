@@ -7,7 +7,7 @@ import { airportWrite, readAirportTags } from "./airport-write.js";
 import { batteryHealth } from "./battery-health.js";
 import { bugReports } from "./bug-reports.js";
 import { commentWrite } from "./comment-write.js";
-import { commentReports } from "./comment-reports.js";
+import { cleanupExpiredCommentReports, commentReports } from "./comment-reports.js";
 import { deletionSyncWrite } from "./deletion-sync.js";
 import { contentWrite } from "./content-write.js";
 import { readComments } from "./comment-read.js";
@@ -561,6 +561,9 @@ export default {
   async scheduled(controller, env, ctx) {
     const scheduledAt = controller?.scheduledTime ?? Date.now();
     const task = (async () => {
+      const reportCleanup = await cleanupExpiredCommentReports(env, scheduledAt)
+        .catch((error) => ({ deleted: 0, error: String(error?.message ?? error).slice(0, 200) }));
+      console.log(JSON.stringify({ task: "comment_report_expiry", ...reportCleanup }));
       const watchdogTask = shouldRunBackendWatchdog(scheduledAt)
         ? runBackendWatchdog(env).catch((error) => ({
             state: "crashed",

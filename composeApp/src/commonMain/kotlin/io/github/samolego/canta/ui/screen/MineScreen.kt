@@ -31,6 +31,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -246,6 +247,14 @@ fun MineScreen(
 
     // 机场入口默认隐藏（显示「待添加」）：门槛为 0 时直接放行；以后把门槛调高再读签到累计分。
     var airportEntryUnlocked by remember(owner) { mutableStateOf(!AIRPORT_UNLOCK_REQUIRED) }
+    var hasPendingJuryReports by remember(owner) { mutableStateOf(false) }
+    LaunchedEffect(communityRepository, owner) {
+        val repo = communityRepository ?: return@LaunchedEffect
+        while (true) {
+            repo.pendingCommentReportCount()?.let { hasPendingJuryReports = it > 0 }
+            delay(5 * 60_000L)
+        }
+    }
     LaunchedEffect(cdk, owner) {
         if (!AIRPORT_UNLOCK_REQUIRED) {
             airportEntryUnlocked = true
@@ -354,6 +363,7 @@ fun MineScreen(
                     glyph = FlGlyphs.warning,
                     title = stringResource(Res.string.mine_comment_jury),
                     onClick = onOpenCommentJury,
+                    showDot = hasPendingJuryReports,
                 )
                 AppLinkGroupRow(
                     glyph = FlGlyphs.appsList,

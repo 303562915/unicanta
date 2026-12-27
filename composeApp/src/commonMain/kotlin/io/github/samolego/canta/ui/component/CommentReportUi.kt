@@ -1,5 +1,7 @@
 package io.github.samolego.canta.ui.component
 
+import io.github.samolego.canta.util.BeijingTime
+import kotlin.time.ExperimentalTime
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -41,23 +43,36 @@ data class CommentReportBadgeState(
     val status: String,
     val agree: Int,
     val disagree: Int,
+    val createdAtMillis: Long = 0L,
 )
 
 object CommentReportUiState {
     var byComment by mutableStateOf<Map<Long, CommentReportBadgeState>>(emptyMap())
         private set
 
-    fun update(commentId: Long, status: String, agree: Int, disagree: Int) {
+    @OptIn(ExperimentalTime::class)
+    fun update(commentId: Long, status: String, agree: Int, disagree: Int, createdAt: String = "") {
         if (commentId <= 0L || status.isEmpty()) return
-        byComment = byComment + (commentId to CommentReportBadgeState(status, agree, disagree))
+        val createdAtMillis = BeijingTime.instantOf(createdAt)?.toEpochMilliseconds() ?: 0L
+        byComment = byComment + (commentId to CommentReportBadgeState(status, agree, disagree, createdAtMillis))
     }
 
-    fun sync(cases: List<CommentReportCase>) {
-        if (cases.isEmpty()) return
+    @OptIn(ExperimentalTime::class)
+    fun sync(cases: List<CommentReportCase>, nowMillis: Long) {
         val next = byComment.toMutableMap()
+        next.entries.removeAll { (_, state) ->
+            state.status == "pending" && state.createdAtMillis > 0L &&
+                nowMillis - state.createdAtMillis >= 48L * 60L * 60L * 1000L
+        }
+        val activePending = cases.filter { it.status == "pending" }.map { it.commentId }.toSet()
+        next.keys.removeAll { commentId ->
+            val state = next[commentId]
+            state?.status == "pending" && state.createdAtMillis > 0L && commentId !in activePending
+        }
         for (case in cases) {
             if (case.commentId > 0L) {
-                next[case.commentId] = CommentReportBadgeState(case.status, case.agree, case.disagree)
+                val createdAtMillis = BeijingTime.instantOf(case.createdAt)?.toEpochMilliseconds() ?: 0L
+                next[case.commentId] = CommentReportBadgeState(case.status, case.agree, case.disagree, createdAtMillis)
             }
         }
         byComment = next

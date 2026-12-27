@@ -12,6 +12,7 @@ import { identityConfigured, resolveIdentity } from "./identity.js";
 const COLLECTION = "/api/v1/comment-reports";
 const VOTE = "/api/v1/comment-reports/vote";
 const BAN_THRESHOLD = 10;
+const REVIEW_WINDOW_MS = 48 * 60 * 60 * 1000;
 const MAX_BODY_BYTES = 8 * 1024;
 const MAX_ID_LENGTH = 20;
 const MAX_TARGET_LENGTH = 200;
@@ -44,6 +45,28 @@ function hasD1(env) {
 function canonicalUtc(now = Date.now()) {
   const iso = new Date(now).toISOString();
   return `${iso.slice(0, 19)}${iso.slice(19, 23)}000Z`;
+}
+
+function reviewCutoff(now = Date.now()) {
+  return canonicalUtc(now - REVIEW_WINDOW_MS);
+}
+
+/** Clear votes and pending cases after the 48-hour review window. */
+export async function cleanupExpiredCommentReports(env, now = Date.now()) {
+  if (!hasD1(env)) return { deleted: 0 };
+  const cutoff = reviewCutoff(now);
+  const results = await env.DB.batch([
+    env.DB.prepare(
+      `DELETE FROM comment_report_votes
+        WHERE report_id IN (
+          SELECT id FROM comment_reports WHERE status = 'pending' AND created_at <= ?
+        )`,
+    ).bind(cutoff),
+    env.DB.prepare(
+      "DELETE FROM comment_reports WHERE status = 'pending' AND created_at <= ?",
+    ).bind(cutoff),
+  ]);
+  return { deleted: Number(results?.[1]?.meta?.changes ?? 0) };
 }
 
 /** identity_ban.created_at 的既有格式：24 位毫秒 UTC。 */
@@ -200,31 +223,49 @@ const REPORT_INSERT_SQL = `
 `;
 const REPORT_VOTER_INSERT_SQL = `
   INSERT INTO comment_report_votes (report_id, voter_id, voter_name, vote, created_at)
-  VALUES (?, ?, ?, ?, ?)
+  SELECT ?, ?, ?, ?, ?
+   WHERE EXISTS (
+     SELECT 1 FROM comment_reports
+      WHERE id = ? AND status = 'pending' AND created_at > ?
+   )
   ON CONFLICT(report_id, voter_id) DO UPDATE SET
     voter_name = excluded.voter_name,
     vote = excluded.vote,
     created_at = excluded.created_at
 `;
-const REPORT_COUNTS_SQL = `
-  SELECT
-    coalesce(sum(CASE WHEN vote = 1 THEN 1 ELSE 0 END), 0) AS agree,
-    coalesce(sum(CASE WHEN vote = -1 THEN 1 ELSE 0 END), 0) AS disagree
-    FROM comment_report_votes
-   WHERE report_id = ?
-`;
 const REPORT_UPDATE_COUNTS_SQL = `
-  UPDATE comment_reports SET agree_count = ?, disagree_count = ? WHERE id = ?
+  UPDATE comment_reports
+     SET agree_count = (
+           SELECT coalesce(sum(CASE WHEN vote = 1 THEN 1 ELSE 0 END), 0)
+             FROM comment_report_votes WHERE report_id = ?
+         ),
+         disagree_count = (
+           SELECT coalesce(sum(CASE WHEN vote = -1 THEN 1 ELSE 0 END), 0)
+             FROM comment_report_votes WHERE report_id = ?
+         )
+   WHERE id = ? AND status = 'pending' AND created_at > ?
+     AND EXISTS (
+       SELECT 1 FROM comment_report_votes
+        WHERE report_id = ? AND voter_id = ? AND created_at = ?
+     )
+`;
+const REPORT_COUNTS_SQL = `
+  SELECT agree_count AS agree, disagree_count AS disagree, status
+    FROM comment_reports WHERE id = ?
 `;
 const BAN_INSERT_SQL = `
   INSERT INTO identity_ban (user_id, reason, created_at)
-  VALUES (?, ?, ?)
+  SELECT ?, ?, ?
+   WHERE EXISTS (
+     SELECT 1 FROM comment_reports
+      WHERE id = ? AND status = 'pending' AND created_at > ? AND agree_count >= ${BAN_THRESHOLD}
+   )
   ON CONFLICT(user_id) DO NOTHING
 `;
 const REPORT_RESOLVE_SQL = `
   UPDATE comment_reports
      SET status = 'banned', resolved_at = ?, resolved_user_id = ?, resolved_user_name = ?
-   WHERE id = ? AND status = 'pending'
+   WHERE id = ? AND status = 'pending' AND created_at > ? AND agree_count >= ${BAN_THRESHOLD}
 `;
 
 function parseCreatePayload(payload) {
@@ -273,6 +314,21 @@ function existingReply(row, duplicate) {
 
 async function createReport(env, identity, parsed, now, request) {
   const { id, kind, target } = parsed.value;
+  let retry = 0;
+  try {
+    retry = await throttle(env, "comment_report_add", [
+      `principal:${identity.userId}`,
+      `ip:${clientIp(request)}`,
+    ], now);
+  } catch {
+    return reply({ error: "service_unavailable" }, 503);
+  }
+  if (retry > 0) return reply({ error: "rate_limited", retryAfter: retry }, 429);
+  try {
+    await cleanupExpiredCommentReports(env, now);
+  } catch {
+    return reply({ error: "service_unavailable" }, 503);
+  }
   const comment = await loadComment(env, id);
   if (!comment) {
     const existing = await env.DB.prepare(REPORT_BY_COMMENT_ID_SQL).bind(id).first();
@@ -294,17 +350,6 @@ async function createReport(env, identity, parsed, now, request) {
   const reporterName = identityName(identity);
   const authorName = (comment.author || `#${authorId}`).slice(0, 60);
   const body = comment.body.slice(0, MAX_COMMENT_BODY);
-
-  let retry = 0;
-  try {
-    retry = await throttle(env, "comment_report_add", [
-      `principal:${identity.userId}`,
-      `ip:${clientIp(request)}`,
-    ], now);
-  } catch {
-    return reply({ error: "service_unavailable" }, 503);
-  }
-  if (retry > 0) return reply({ error: "rate_limited", retryAfter: retry }, 429);
 
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const reportId = newReportId(now + attempt);
@@ -335,6 +380,14 @@ async function voteReport(env, identity, parsed, now, request) {
   const { id, vote } = parsed.value;
   const report = await env.DB.prepare(REPORT_GET_SQL).bind(id).first();
   if (!report) return reply({ error: "not_found" }, 404);
+  if (String(report.status) === "pending" && String(report.created_at) <= reviewCutoff(now)) {
+    try {
+      await cleanupExpiredCommentReports(env, now);
+    } catch {
+      return reply({ error: "service_unavailable" }, 503);
+    }
+    return reply({ error: "review_expired" }, 410);
+  }
   if (String(report.status) !== "pending") {
     return reply({
       error: "already_resolved",
@@ -361,39 +414,49 @@ async function voteReport(env, identity, parsed, now, request) {
   if (retry > 0) return reply({ error: "rate_limited", retryAfter: retry }, 429);
 
   const createdAt = canonicalUtc(now);
+  const cutoff = reviewCutoff(now);
   const voterName = identityName(identity);
   try {
-    await env.DB.prepare(REPORT_VOTER_INSERT_SQL)
-      .bind(String(report.id), String(identity.userId), voterName, vote, createdAt)
-      .run();
-    const counts = await env.DB.prepare(REPORT_COUNTS_SQL).bind(String(report.id)).first();
+    const reportId = String(report.id);
+    const voterId = String(identity.userId);
+    const bannedUserId = String(report.comment_author_id);
+    const results = await env.DB.batch([
+      env.DB.prepare(REPORT_VOTER_INSERT_SQL).bind(
+        reportId, voterId, voterName, vote, createdAt, reportId, cutoff,
+      ),
+      env.DB.prepare(REPORT_UPDATE_COUNTS_SQL).bind(
+        reportId, reportId, reportId, cutoff, reportId, voterId, createdAt,
+      ),
+      env.DB.prepare(BAN_INSERT_SQL).bind(
+        bannedUserId,
+        `社区举报成立：评论违规（${BAN_THRESHOLD} 票赞成封禁）`,
+        banStamp(now),
+        reportId,
+        cutoff,
+      ),
+      env.DB.prepare(REPORT_RESOLVE_SQL).bind(
+        createdAt,
+        bannedUserId,
+        String(report.comment_author ?? ""),
+        reportId,
+        cutoff,
+      ),
+    ]);
+    if (Number(results?.[0]?.meta?.changes ?? 0) === 0 || Number(results?.[1]?.meta?.changes ?? 0) === 0) {
+      await cleanupExpiredCommentReports(env, now).catch(() => {});
+      return reply({ error: "review_expired" }, 410);
+    }
+    const counts = await env.DB.prepare(REPORT_COUNTS_SQL).bind(reportId).first();
     const agree = Number(counts?.agree ?? 0);
     const disagree = Number(counts?.disagree ?? 0);
-    await env.DB.prepare(REPORT_UPDATE_COUNTS_SQL).bind(agree, disagree, String(report.id)).run();
-
-    if (agree >= BAN_THRESHOLD) {
-      const resolvedAt = createdAt;
-      const bannedUserId = String(report.comment_author_id);
-      await env.DB.batch([
-        env.DB.prepare(BAN_INSERT_SQL).bind(
-          bannedUserId,
-          `社区举报成立：评论违规（${BAN_THRESHOLD} 票赞成封禁）`,
-          banStamp(now),
-        ),
-        env.DB.prepare(REPORT_RESOLVE_SQL).bind(
-          resolvedAt,
-          bannedUserId,
-          String(report.comment_author ?? ""),
-          String(report.id),
-        ),
-      ]);
+    if (String(counts?.status ?? "") === "banned") {
       return reply({
         id: Number(report.id),
         status: "banned",
         agree,
         disagree,
         myVote: vote,
-        resolvedAt,
+        resolvedAt: createdAt,
         resolvedUserId: bannedUserId,
       }, 200);
     }
@@ -495,6 +558,17 @@ async function listReports(request, env, url) {
   }
   const processed = rawStatus !== "pending";
   const viewer = await identityOf(request, env);
+  if (!processed && url.searchParams.get("countOnly") === "1") {
+    if (!viewer) return reply({ error: "identity_required" }, 401);
+    try {
+      const row = await env.DB.prepare(
+        "SELECT count(*) AS count FROM comment_reports WHERE status = 'pending' AND created_at > ?",
+      ).bind(reviewCutoff()).first();
+      return reply({ count: Number(row?.count ?? 0) });
+    } catch {
+      return reply({ error: "read_failed" }, 503);
+    }
+  }
   const viewerId = viewer ? String(viewer.userId) : "";
 
   try {
