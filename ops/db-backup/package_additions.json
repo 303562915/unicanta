@@ -3754,7 +3754,7 @@
   "published": true,
   "published_at": "2026-12-27T15:27:11.585227Z",
   "removal": "Recommended",
-  "updated_at": "2026-12-27T09:09:38.842000Z"
+  "updated_at": "2026-12-27T15:27:11.585227Z"
  },
  {
   "agrees": 2,
@@ -3771,7 +3771,7 @@
   "published": true,
   "published_at": "2026-12-27T15:27:11.585227Z",
   "removal": "Recommended",
-  "updated_at": "2026-12-27T09:06:43.397000Z"
+  "updated_at": "2026-12-27T15:27:11.585227Z"
  },
  {
   "agrees": 2,
@@ -3788,7 +3788,7 @@
   "published": true,
   "published_at": "2026-12-27T15:27:11.585227Z",
   "removal": "Recommended",
-  "updated_at": "2026-12-27T09:07:02.611000Z"
+  "updated_at": "2026-12-27T15:27:11.585227Z"
  },
  {
   "agrees": 2,
@@ -3805,7 +3805,7 @@
   "published": true,
   "published_at": "2026-12-27T15:27:11.585227Z",
   "removal": "Recommended",
-  "updated_at": "2026-12-27T09:07:14.762000Z"
+  "updated_at": "2026-12-27T15:27:11.585227Z"
  },
  {
   "agrees": 2,
@@ -3822,7 +3822,7 @@
   "published": true,
   "published_at": "2026-12-27T15:27:11.585227Z",
   "removal": "Recommended",
-  "updated_at": "2026-12-27T09:09:01.264000Z"
+  "updated_at": "2026-12-27T15:27:11.585227Z"
  },
  {
   "agrees": 2,
@@ -3839,7 +3839,7 @@
   "published": true,
   "published_at": "2026-12-27T15:27:11.585227Z",
   "removal": "Recommended",
-  "updated_at": "2026-12-27T09:09:16.793000Z"
+  "updated_at": "2026-12-27T15:27:11.585227Z"
  },
  {
   "agrees": 2,
@@ -3856,7 +3856,7 @@
   "published": true,
   "published_at": "2026-12-27T15:27:11.585227Z",
   "removal": "Recommended",
-  "updated_at": "2026-12-27T09:09:29.109000Z"
+  "updated_at": "2026-12-27T15:27:11.585227Z"
  },
  {
   "agrees": 2,
@@ -3873,10 +3873,10 @@
   "published": true,
   "published_at": "2026-12-27T15:27:11.585227Z",
   "removal": "Recommended",
-  "updated_at": "2026-12-27T09:10:07.936000Z"
+  "updated_at": "2026-12-27T15:27:11.585227Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-27T14:27:41.324000Z",
   "author": "#31757",
@@ -3893,7 +3893,7 @@
   "updated_at": "2026-12-27T15:27:11.585227Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-27T14:27:55.751000Z",
   "author": "#31757",
@@ -3910,7 +3910,7 @@
   "updated_at": "2026-12-27T15:27:11.585227Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-27T14:28:11.287000Z",
   "author": "#31757",
@@ -3927,7 +3927,7 @@
   "updated_at": "2026-12-27T15:27:11.585227Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-27T14:28:21.148000Z",
   "author": "#31757",
@@ -3944,7 +3944,7 @@
   "updated_at": "2026-12-27T15:27:11.585227Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-27T14:28:31.597000Z",
   "author": "#31757",
@@ -3961,7 +3961,7 @@
   "updated_at": "2026-12-27T15:27:11.585227Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-27T14:28:46.711000Z",
   "author": "#31757",
@@ -3976,6 +3976,91 @@
   "published_at": "2026-12-27T15:27:11.585227Z",
   "removal": "Recommended",
   "updated_at": "2026-12-27T15:27:11.585227Z"
+ },
+ {
+  "agrees": 1,
+  "applied": true,
+  "applied_at": "2026-12-27T19:24:16.108000Z",
+  "author": "摩托罗拉moto X30Pro MYUI 7.0",
+  "author_id": "21833",
+  "created_at": "2026-12-27T19:24:16.108000Z",
+  "disagrees": 0,
+  "id": 1798399456108494,
+  "name": "com.motorola.android.server.telecom.overlay.jp",
+  "notes": "com.motorola.android.server.telecom.overlay.jp （摩托罗拉）\n \n类型：RRO 资源叠加包， jp  对应日本地区配置；体积很小（约 12 KB），无桌面图标。\n​\n作用：给  com.android.server.telecom （Android 电信框架）叠加日本地区相关资源，例如通话提示、文案、布局等。\n​\n不是：\n​com.android.server.telecom ：核心通话服务。\n\n卸载后果：可能出现通话界面、提示文案异常；普通通话、短信、上网通常不受影响。",
+  "pkg": "com.motorola.android.server.telecom.overlay.jp",
+  "published": false,
+  "published_at": null,
+  "removal": "Advanced",
+  "updated_at": "2026-12-27T19:24:16.108000Z"
+ },
+ {
+  "agrees": 1,
+  "applied": true,
+  "applied_at": "2026-12-27T19:27:14.605000Z",
+  "author": "摩托罗拉moto X30Pro MYUI 7.0",
+  "author_id": "21833",
+  "created_at": "2026-12-27T19:27:14.605000Z",
+  "disagrees": 0,
+  "id": 1798399634605319,
+  "name": "com.motorola.android.settings.overlay.prc.wallet",
+  "notes": "com.motorola.android.settings.overlay.prc.wallet （摩托罗拉国行）\n \n类型：RRO 资源叠加包， overlay  后缀； prc  指中国区， wallet  指向钱包 / NFC 支付相关设置资源。\n​\n作用：给设置里的钱包、NFC、支付相关页面提供国行版文案、布局或配置资源；它只是资源包，不是钱包主程序，也不是 NFC 驱动。\n\n卸载后果：可能出现设置中钱包 / NFC 相关入口文案异常、布局错乱，或入口显示异常。",
+  "pkg": "com.motorola.android.settings.overlay.prc.wallet",
+  "published": false,
+  "published_at": null,
+  "removal": "Advanced",
+  "updated_at": "2026-12-27T19:27:14.605000Z"
+ },
+ {
+  "agrees": 1,
+  "applied": true,
+  "applied_at": "2026-12-27T19:29:10.481000Z",
+  "author": "摩托罗拉moto X30Pro MYUI 7.0",
+  "author_id": "21833",
+  "created_at": "2026-12-27T19:29:10.481000Z",
+  "disagrees": 0,
+  "id": 1798399750481480,
+  "name": "com.motorola.android.settings.overlay.webcam",
+  "notes": "com.motorola.android.settings.overlay.webcam （摩托罗拉）\n \n类型：RRO 资源叠加包， overlay  后缀；大概率给  com.android.settings （系统设置）提供资源\n​\n作用：对应 USB / Smart Connect「手机当电脑摄像头（Webcam）」的设置页面，提供文案、布局、选项资源。\n\n卸载后果：设置里 Webcam / USB 摄像头入口可能文案异常、布局错乱或消失。\n​\n通常不会直接让相机硬件失效，但可能影响相关设置展示。",
+  "pkg": "com.motorola.android.settings.overlay.webcam",
+  "published": false,
+  "published_at": null,
+  "removal": "Advanced",
+  "updated_at": "2026-12-27T19:29:10.481000Z"
+ },
+ {
+  "agrees": 1,
+  "applied": true,
+  "applied_at": "2026-12-27T19:31:47.757000Z",
+  "author": "摩托罗拉moto X30Pro MYUI 7.0",
+  "author_id": "21833",
+  "created_at": "2026-12-27T19:31:47.757000Z",
+  "disagrees": 0,
+  "id": 1798399907757288,
+  "name": "com.motorola.cn.emergency.auto_generated_rro_product__",
+  "notes": "com.motorola.cn.emergency.auto_generated_rro_product__ （摩托罗拉国行）\n \n类型：构建自动生成的 RRO 资源叠加包， product  表示位于 product 分区，无桌面图标。\n\n作用：给紧急信息应用提供国行版本的文案、布局、配置等资源；它只是资源包，不是紧急信息主程序。\n\n卸载后果：可能导致紧急信息页面显示异常，甚至影响紧急呼叫相关界面。",
+  "pkg": "com.motorola.cn.emergency.auto_generated_rro_product__",
+  "published": false,
+  "published_at": null,
+  "removal": "Expert",
+  "updated_at": "2026-12-27T19:31:47.757000Z"
+ },
+ {
+  "agrees": 1,
+  "applied": true,
+  "applied_at": "2026-12-27T19:42:20.724000Z",
+  "author": "摩托罗拉moto X30Pro MYUI 7.0",
+  "author_id": "21833",
+  "created_at": "2026-12-27T19:42:20.724000Z",
+  "disagrees": 0,
+  "id": 1798400540724957,
+  "name": "MotoAirGesture",
+  "notes": "com.motorola.airgesture （摩托罗拉）\n \n显示名：MotoAirGesture\n​\n类型：摩托罗拉原厂独立应用，不是 RRO，也不是系统核心服务\n​\n作用：提供隔空手势功能，例如隔空操作、挥手相关交互。\n\n卸载后果：隔空手势相关功能可能失效。\n​\n普通通话、短信、移动网络、指纹和人脸解锁通常不受影响。",
+  "pkg": "com.motorola.airgesture",
+  "published": false,
+  "published_at": null,
+  "removal": "Advanced",
+  "updated_at": "2026-12-27T19:42:20.724000Z"
  },
  {
   "agrees": 1,
