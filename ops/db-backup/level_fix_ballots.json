@@ -2541,13 +2541,13 @@
   "choice": "bootloop",
   "dimension": "impact",
   "pkg": "com.xiaomi.location.fused",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Unsafe",
   "dimension": "level",
   "pkg": "com.xiaomi.location.fused",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Recommended",
