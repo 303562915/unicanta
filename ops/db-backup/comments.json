@@ -14940,6 +14940,18 @@
   "target": "com.xiaomi.metoknlp"
  },
  {
+  "author": "澎湃大帝",
+  "author_id": "10035",
+  "body": "？",
+  "created_at": "2026-12-26T22:59:35.192000Z",
+  "device_model": "REDMI Turbo 5 Max",
+  "id": 1798325975192146,
+  "kind": "app",
+  "parent_id": 1798195221029458,
+  "system_name": "HyperOS 4.0.3",
+  "target": "com.xiaomi.migameservice"
+ },
+ {
   "author": "ChihayaAnon",
   "author_id": "24590",
   "body": "然后这好玩意好像还需要一些虚拟化环境 不是你有这个玩意就能运行的",

@@ -891,7 +891,7 @@
   "author_id": "27823",
   "category": "tools",
   "created_at": "2026-12-19T23:18:17.153000Z",
-  "disagrees": 5,
+  "disagrees": 6,
   "icon": "https://303562915.github.io/unicanta/icons/desktoppet.png",
   "id": 1797722297153349,
   "license": "",
@@ -977,6 +977,21 @@
  {
   "agrees": 12,
   "applied": false,
+  "author": "muzu",
+  "author_id": "17228",
+  "category": "video",
+  "created_at": "2026-11-30T07:01:24.762483Z",
+  "disagrees": 8,
+  "icon": "https://303562915.github.io/unicanta/icons/hakimi.png",
+  "id": 47,
+  "license": "",
+  "name": "哈基米",
+  "summary": "以Rust为核心实现的本地TLS代理，用于直连 GitHub、Pixiv、AO3、E-Hentai、Hanime、Steam、Poipiku、Hugging Face 站点，支持Windows/macOS/Android",
+  "url": "https://github.com/NLick47/hakimi"
+ },
+ {
+  "agrees": 12,
+  "applied": false,
   "author": "nebula",
   "author_id": "20858",
   "category": "system",
@@ -1003,21 +1018,6 @@
   "name": "羊跳跳",
   "summary": "羊跳跳是一款借助无障碍服务实现模拟点击的自动化工具，帮助用户点击界面上的指定按钮，减少重复操作，节省用户的时间。兴趣使然，永久开源，免费使用。",
   "url": "https://github.com/Daoqingjun/SheepSkip"
- },
- {
-  "agrees": 11,
-  "applied": false,
-  "author": "muzu",
-  "author_id": "17228",
-  "category": "video",
-  "created_at": "2026-11-30T07:01:24.762483Z",
-  "disagrees": 8,
-  "icon": "https://303562915.github.io/unicanta/icons/hakimi.png",
-  "id": 47,
-  "license": "",
-  "name": "哈基米",
-  "summary": "以Rust为核心实现的本地TLS代理，用于直连 GitHub、Pixiv、AO3、E-Hentai、Hanime、Steam、Poipiku、Hugging Face 站点，支持Windows/macOS/Android",
-  "url": "https://github.com/NLick47/hakimi"
  },
  {
   "agrees": 9,
@@ -1050,22 +1050,7 @@
   "url": "https://github.com/T8RIN/ImageToolboxLite"
  },
  {
-  "agrees": 6,
-  "applied": false,
-  "author": "基米氖",
-  "author_id": "17198",
-  "category": "tools",
-  "created_at": "2026-12-21T02:42:05.663000Z",
-  "disagrees": 2,
-  "icon": "https://303562915.github.io/unicanta/icons/andvm-dev-andvm.png",
-  "id": 1797820925663528,
-  "license": "",
-  "name": "AndVM",
-  "summary": "强大的安卓虚拟机能开的rom特别多比aemu那个要稳定不少，aemu动不动就报代码137.",
-  "url": "https://github.com/AndVM-Dev/AndVM"
- },
- {
-  "agrees": 6,
+  "agrees": 7,
   "applied": false,
   "author": "🌹🌹🌹",
   "author_id": "25679",
@@ -1080,7 +1065,7 @@
   "url": "https://github.com/fuoins/ZYComic-Android"
  },
  {
-  "agrees": 6,
+  "agrees": 7,
   "applied": false,
   "author": "🌹🌹🌹",
   "author_id": "25679",
@@ -1093,6 +1078,21 @@
   "name": "missav_client",
   "summary": "",
   "url": "https://github.com/jur10n/missav_client"
+ },
+ {
+  "agrees": 6,
+  "applied": false,
+  "author": "基米氖",
+  "author_id": "17198",
+  "category": "tools",
+  "created_at": "2026-12-21T02:42:05.663000Z",
+  "disagrees": 2,
+  "icon": "https://303562915.github.io/unicanta/icons/andvm-dev-andvm.png",
+  "id": 1797820925663528,
+  "license": "",
+  "name": "AndVM",
+  "summary": "强大的安卓虚拟机能开的rom特别多比aemu那个要稳定不少，aemu动不动就报代码137.",
+  "url": "https://github.com/AndVM-Dev/AndVM"
  },
  {
   "agrees": 5,
