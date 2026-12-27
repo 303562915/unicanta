@@ -149,10 +149,10 @@
       "name": "unicanta",
       "package": "io.github.a303562915.unicanta",
       "repo": "303562915/unicanta",
-      "sha256": "da736448920479dd7e660e3ab488f5d5c3bbc86d94fb2de93ebdea55aecf680d",
-      "size": 24471783,
-      "source": "https://github.com/303562915/unicanta/releases/download/v4.3.66/androidApp-release.apk",
-      "tag": "v4.3.66",
+      "sha256": "2b85e083a331c1face079807a28f58165d51a69728ebf12b214042622d7847b3",
+      "size": 24603091,
+      "source": "https://github.com/303562915/unicanta/releases/download/v4.3.67/androidApp-release.apk",
+      "tag": "v4.3.67",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/303562915__unicanta/latest.apk"
     },
     {
@@ -552,14 +552,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/kurikomi-labs__komi-store/latest.apk"
     },
     {
-      "asset": "XingChen-Assistant-v1.2.4.apk",
+      "asset": "XingChen-Assistant-v1.2.5.apk",
       "name": "星辰助手",
       "package": "com.xingchen.assistant",
       "repo": "STARSHINE56/StarAssistant",
-      "sha256": "55266fa80a17b4a8e5b17b136d7f61667483ac407c8a1ce18365f31f83b320d2",
-      "size": 9978766,
-      "source": "https://github.com/STARSHINE56/StarAssistant/releases/download/v1.2.4/XingChen-Assistant-v1.2.4.apk",
-      "tag": "v1.2.4",
+      "sha256": "17139ba9e0a4246d212907bb2fba545e16a0a04b7231a070663c3f4ba8c36d26",
+      "size": 9830906,
+      "source": "https://github.com/STARSHINE56/StarAssistant/releases/download/v1.2.5/XingChen-Assistant-v1.2.5.apk",
+      "tag": "v1.2.5",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/STARSHINE56__StarAssistant/latest.apk"
     },
     {
@@ -615,5 +615,5 @@
       "repo": "PeterCxy/Shelter"
     }
   ],
-  "updated_at": "2026-12-27T05:48:38Z"
+  "updated_at": "2026-12-27T13:19:53Z"
 }
