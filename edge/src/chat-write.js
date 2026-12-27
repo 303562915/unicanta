@@ -121,6 +121,22 @@ async function memberRow(env, conversationId, me) {
   ).bind(conversationId, me).first();
 }
 
+/**
+ * 群级禁言：`conversation_settings.send_locked = 1` 时，除群主（conversations.created_by）外的成员不能发消息。
+ * 官方群（12/18）由迁移 0123 置为禁言；私聊没有这个开关。
+ */
+async function sendLocked(env, conversationId, me) {
+  const row = await env.DB.prepare(
+    `SELECT c.kind AS kind, c.created_by AS created_by, coalesce(s.send_locked, 0) AS send_locked
+       FROM conversations c
+       LEFT JOIN conversation_settings s ON s.conversation_id = c.id
+      WHERE c.id = ?1 LIMIT 1`,
+  ).bind(conversationId).first();
+  if (!row || String(row.kind ?? "") !== "group") return false;
+  if (Number(row.send_locked ?? 0) !== 1) return false;
+  return String(row.created_by ?? "") !== String(me);
+}
+
 async function conversationRow(env, conversationId) {
   return env.DB.prepare(
     `SELECT id, kind, title, created_by, allow_image FROM conversations WHERE id = ?1 LIMIT 1`,
@@ -185,6 +201,7 @@ async function messageSend(env, me, displayName, payload, now) {
 
   const member = await memberRow(env, conversationId, me);
   if (!member) return refusal("你不在这个会话里", "conversation");
+  if (await sendLocked(env, conversationId, me)) return refusal("这个群已禁言", "conversation");
 
   const replyTo = toId(payload.reply_to);
   // 旧客户端/旧缓存里的消息可能只存在于 Supabase，D1 里没有这个 id（或同 id 是另一个会话的）。
@@ -228,6 +245,7 @@ async function messageSendImage(env, me, displayName, payload, now) {
 
   const member = await memberRow(env, conversationId, me);
   if (!member) return refusal("你不在这个会话里", "conversation");
+  if (await sendLocked(env, conversationId, me)) return refusal("这个群已禁言", "conversation");
 
   // 群主关掉的群，成员发图一律拒；群主自己不受限。私聊没有这个开关。
   const conversation = await conversationRow(env, conversationId);
@@ -267,6 +285,7 @@ async function messageSendShare(env, me, displayName, payload, now) {
   if (target === "" || conversationId === null) return refusal("分享目标为空", "target");
   const member = await memberRow(env, conversationId, me);
   if (!member) return refusal("你不在这个会话里", "conversation");
+  if (await sendLocked(env, conversationId, me)) return refusal("这个群已禁言", "conversation");
 
   const body = JSON.stringify({
     k: kind,
@@ -301,6 +320,7 @@ async function messageSendCard(env, me, displayName, payload, now) {
 
   const member = await memberRow(env, conversationId, me);
   if (!member) return refusal("你不在这个会话里", "conversation");
+  if (await sendLocked(env, conversationId, me)) return refusal("这个群已禁言", "conversation");
 
   const body = JSON.stringify({ o: target, n: who.slice(0, 60) });
   const id = await allocateId(env, "next_message");
@@ -332,6 +352,7 @@ async function messageForward(env, me, displayName, payload, now) {
 
   const toMember = await memberRow(env, conversationId, me);
   if (!toMember) return jsonResponse(null, 200);
+  if (await sendLocked(env, conversationId, me)) return refusal("这个群已禁言", "conversation");
 
   // 撤回过的、过期的图片不转：转过去只会留下一条没有内容的消息。
   const kind = String(source.kind ?? "text");

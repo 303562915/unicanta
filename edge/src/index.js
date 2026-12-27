@@ -45,6 +45,7 @@ import { favoriteAirports, notifyFavoriteAirportComments, notifyFavoriteAirportP
 import { favoritesSync } from "./favorites.js";
 import { hyperosReviews } from "./hyperos-reviews.js";
 import { runBackendWatchdog, shouldRunBackendWatchdog } from "./backend-watchdog.js";
+import { purgeOfficialChatsDaily } from "./chat-maintenance.js";
 
 const HEALTH_HEADERS = {
   "Cache-Control": "public, max-age=30, s-maxage=60",
@@ -564,6 +565,9 @@ export default {
       const reportCleanup = await cleanupExpiredCommentReports(env, scheduledAt)
         .catch((error) => ({ deleted: 0, error: String(error?.message ?? error).slice(0, 200) }));
       console.log(JSON.stringify({ task: "comment_report_expiry", ...reportCleanup }));
+      const chatPurge = await purgeOfficialChatsDaily(env, scheduledAt)
+        .catch((error) => ({ skipped: true, error: String(error?.message ?? error).slice(0, 200) }));
+      console.log(JSON.stringify({ task: "chat_official_daily_purge", ...chatPurge }));
       const watchdogTask = shouldRunBackendWatchdog(scheduledAt)
         ? runBackendWatchdog(env).catch((error) => ({
             state: "crashed",
