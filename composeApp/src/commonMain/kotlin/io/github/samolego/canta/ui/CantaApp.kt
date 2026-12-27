@@ -15,9 +15,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxSize
@@ -55,7 +52,6 @@ import kotlinx.serialization.Serializable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
@@ -190,9 +186,8 @@ import io.github.samolego.canta.ui.component.PlanScope
 import io.github.samolego.canta.ui.component.toStoredValue
 import io.github.samolego.canta.ui.component.ScrollToTop
 import io.github.samolego.canta.ui.component.ThemeToastHost
-import io.github.samolego.canta.ui.component.dockScroll
+import io.github.samolego.canta.ui.component.dockedBarInset
 import io.github.samolego.canta.ui.component.personAvatarUrl
-import io.github.samolego.canta.ui.component.rememberDockVisibility
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import io.github.samolego.canta.ui.fl.FlAccent
@@ -1251,12 +1246,8 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
         )
     }
 
-    // The page under the bar drives it: scrolling down hides it, dragging back up shows it.
-    val (dock, dockScroll) = rememberDockVisibility()
     val currentEntry = navController.currentBackStackEntryAsState().value
     val currentRoute = currentEntry?.destination?.route
-    // A page arrives at its top, so the bar is always there until something is scrolled.
-    LaunchedEffect(currentRoute) { dock.show() }
 
     // First-run spotlight tours: both live at the app root so the dim layer covers the bottom bar.
     val mainGuideSeen by settingsViewModel.mainGuideSeen.collectAsStateWithLifecycle()
@@ -1913,29 +1904,19 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
 
     // 所有下拉 / 长按菜单共用同一个玻璃宿主：菜单在页面层之外、底栏之上画玻璃。
     val glassMenuHost = remember { GlassMenuHostState() }
-    // 底栏玻璃要采样的那一层：页面录进来，胶囊再把这层模一遍垫在下面。没有它，玻璃就只剩
-    // 半透明底色——一层"淡淡的灰"，看不出玻璃。
-    // 照 FlClash 的做法，背景只在真的有玻璃在采样时才录：底栏按下 / 菜单打开之外不录整页，
-    // 否则切页每一帧都要把整页额外录一遍离屏层，这正是切换卡顿的来源。
+    // 实色底栏无需录制页面。菜单和玻璃底栏共用内容层，底栏自身始终在采样范围之外。
     val dockGlassActive = remember { mutableStateOf(false) }
-    val dockBackdropOnDraw: ContentDrawScope.() -> Unit = remember {
-        val onDraw: ContentDrawScope.() -> Unit = {
-            if (dockGlassActive.value || glassMenuHost.isOpen) drawContent()
-        }
-        onDraw
-    }
-    val dockBackdrop = rememberLayerBackdrop(onDraw = dockBackdropOnDraw)
+    val dockBackdrop = rememberLayerBackdrop()
 
     // 停靠形态照 FlClash 的做法（`home.dart` 里那一条普通 `NavigationBar`）：它占据屏幕底部
     // 一条、参与布局，页面内容让出这块高度；悬浮胶囊才是盖在内容上的浮层。
     // 以前两种形态都用浮层，停靠时底栏直接压在页面底部内容上——屏幕上看着就是"底栏上面
     // 多出一块"。停靠形态也不再随滚动收起：它在布局里，收起会让内容跟着上下跳。
     val dockRouteShown = currentRoute != null && currentRoute in BOTTOM_BAR_ROUTES
-    val dockedBarSpace = if (dockedNavBar && dockRouteShown) {
-        DOCKED_BAR_HEIGHT + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    } else {
-        0.dp
-    }
+    val dockedBarSpace = if (dockedNavBar && dockRouteShown) dockedBarInset() else 0.dp
+    // Keep the departing tab selected throughout the slide to a detail page.
+    var lastDockRoute by remember { mutableStateOf(currentRoute) }
+    if (dockRouteShown) SideEffect { lastDockRoute = currentRoute }
 
     // 底栏页面服从「选项卡动画」。其它导航页面的进栈和返回统一服从「返回切换」，
     // 这样选「滑动」后，从打开二级页到返回都能清楚看到整组页面过渡。
@@ -1992,7 +1973,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
 
     val txtReportSubmitted = stringResource(Res.string.ct_report_submitted)
     val txtReportFailed = stringResource(Res.string.ct_report_failed)
-    Box(modifier = Modifier.fillMaxSize().dockScroll(dockScroll).backPreviewBounds(backPreview).clipToBounds()) {
+    Box(modifier = Modifier.fillMaxSize().backPreviewBounds(backPreview).clipToBounds()) {
         CompositionLocalProvider(
             LocalGlassMenuHost provides glassMenuHost,
             LocalReportComment provides { kind, target, comment ->
@@ -2026,7 +2007,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                         navController.navigateSingleTop(route)
                     },
                 )
-                .layerBackdrop(dockBackdrop)
+                .then(if (dockGlassActive.value || glassMenuHost.isOpen) Modifier.layerBackdrop(dockBackdrop) else Modifier)
                 .padding(bottom = dockedBarSpace),
             // Independent pages, so the transition is the one a platform uses between pages:
             // the new page fades in while the old one fades out. No page is treated as a drawer
@@ -4342,42 +4323,28 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
             }
         }
 
-        // Floating capsule bar, above the content like the dashboard capsule in FlClash.
-        // It steps out of the way while the page scrolls down and returns on the way up.
-        if (currentRoute != null && currentRoute in BOTTOM_BAR_ROUTES) {
-            CollapsingBottomBar(
-                // 停靠形态常驻：它已经在布局里给内容让出了位置，再跟着滚动消失会让页面上下跳。
-                visible = if (dockedNavBar) true else dock.visible,
-                modifier = Modifier.align(Alignment.BottomCenter),
-            ) {
-                FloatingPillBar(
-                    items = bottomBarItems(
-                        route = currentRoute,
-                        showTweaks = showTweaksTab,
-                        showPosts = showPostsTab,
-                        savedOrder = bottomBarOrder,
-                        // 商城、应用推荐、机场都不占底栏的一格：三页的入口都在「我的」页
-                        // （见 [MineScreen] 的 onOpenStore / onOpenRecommendations / onOpenAirports），
-                        // 底栏留给每天都要点的几页。
-                        // The way to a newer build: 底栏「设置」→ 关于 → 检查更新, marked at its first step.
-                        showUpdateDot = updateAvailable,
-                        // What the bell in the top bar counts, on the entry that now leads to the
-                        // page the bell opens.
-                        showMessageCount = unreadReplies + ChatUnread.total,
-                    ),
-                    onSelect = { key -> onBottomBarSelect(key, navController) },
-                    // 双击当前那一格 → 整页回顶部（页面各自用 ScrollToTopEffect 听这个信号）。
-                    onReselect = { ScrollToTop.ping() },
-                    // 主题页那两格：底栏形态（悬浮 / 停靠）与液态玻璃强度。
-                    style = if (dockedNavBar) FlNavBarStyle.Docked else FlNavBarStyle.Floating,
-                    glass = FlGlass.ofStored(liquidGlass),
-                    // 选中胶囊「看穿」：出厂开；关着时退成主题色实底。
-                    lensSeeThrough = lensSeeThrough,
-                    // 底下的页面层，玻璃就是靠它才真的"透"出模糊的内容。
-                    backdrop = dockBackdrop,
-                    onGlassActiveChange = { dockGlassActive.value = it },
-                )
-            }
+        // FlClash keeps the home dock in place while the list scrolls and slides it out on drill-down.
+        CollapsingBottomBar(
+            visible = dockRouteShown,
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            FloatingPillBar(
+                items = bottomBarItems(
+                    route = if (dockRouteShown) currentRoute else lastDockRoute,
+                    showTweaks = showTweaksTab,
+                    showPosts = showPostsTab,
+                    savedOrder = bottomBarOrder,
+                    showUpdateDot = updateAvailable,
+                    showMessageCount = unreadReplies + ChatUnread.total,
+                ),
+                onSelect = { key -> if (dockRouteShown) onBottomBarSelect(key, navController) },
+                onReselect = { if (dockRouteShown) ScrollToTop.ping() },
+                style = if (dockedNavBar) FlNavBarStyle.Docked else FlNavBarStyle.Floating,
+                glass = FlGlass.ofStored(liquidGlass),
+                lensSeeThrough = lensSeeThrough,
+                backdrop = dockBackdrop,
+                onGlassActiveChange = { dockGlassActive.value = it },
+            )
         }
 
         // The reminder covers every page: it is about the request that did not come back, not about
@@ -4406,7 +4373,8 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
             GlassMenuHost(
                 host = glassMenuHost,
                 backdrop = dockBackdrop,
-                glass = FlGlass.ofStored(liquidGlass),
+                // The legacy zero default used the high-quality menu even with a solid dock.
+                glass = if (liquidGlass == 0) FlGlass.Extreme else FlGlass.ofStored(liquidGlass),
             )
         }
 
@@ -4559,14 +4527,6 @@ private fun VpnNoticeCard(
         }
     }
 }
-
-/**
- * 停靠底栏给页面让出的高度。
- *
- * 必须与 `FloatingPillBar` 里的 `BarHeight`（62dp）一致：那一头还要加上 `BarPadding` 与
- * 系统导航栏的 inset，这边只让出条身——宁可多留两三个 dp，也不能少留导致内容被压住。
- */
-private val DOCKED_BAR_HEIGHT = 62.dp
 
 /** Routes that show the floating bar. Onboarding deliberately has none. */
 // Every destination the bar itself leads to, so tapping an entry never lands on a page without it.

@@ -49,6 +49,7 @@ import io.github.samolego.canta.ui.component.CollapsingBottomBar
 import io.github.samolego.canta.ui.component.FloatingPillBar
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.dockScroll
+import io.github.samolego.canta.ui.component.dockedBarInset
 import io.github.samolego.canta.ui.component.rememberDockVisibility
 import io.github.samolego.canta.util.IdentitySetup
 import io.github.samolego.canta.util.currentTimeMillis
@@ -129,6 +130,8 @@ fun AirportHubScreen(
         }
     // 只给内容层挂 backdrop；底栏本身在另一层，不包含在这个 layer 里，避免底栏透到自己。
     val dockBackdrop = rememberLayerBackdrop()
+    val glass = FlGlass.ofStored(liquidGlass)
+    val dockedSpace = if (dockedNavBar) dockedBarInset() else 0.dp
 
     Scaffold(
         topBar = {
@@ -174,7 +177,10 @@ fun AirportHubScreen(
         // 换一格就把底栏放回来：上一格划到底藏起来的状态不该带到新的一格里。
         LaunchedEffect(tab) { dock.show() }
         Box(modifier = Modifier.fillMaxSize().padding(padding).dockScroll(dockScroll)) {
-            Box(modifier = Modifier.fillMaxSize().layerBackdrop(dockBackdrop)) {
+            Box(
+                modifier = Modifier.fillMaxSize().padding(bottom = dockedSpace)
+                    .then(if (!dockedNavBar && glass != FlGlass.None) Modifier.layerBackdrop(dockBackdrop) else Modifier),
+            ) {
                 when (tab) {
                 // 一张榜：所有机场，认同一票就是点赞，带价格 / 流量 / 周期筛选（见 [AirportRankTab]）。
                 0 -> AirportRankTab(
@@ -219,7 +225,7 @@ fun AirportHubScreen(
                     onSelect = { key -> tab = if (key == "crowd") 1 else 0 },
                     backdrop = dockBackdrop,
                     style = if (dockedNavBar) FlNavBarStyle.Docked else FlNavBarStyle.Floating,
-                    glass = FlGlass.ofStored(liquidGlass),
+                    glass = glass,
                     lensSeeThrough = lensSeeThrough,
                     // 只有两格：收窄成胶囊，不让两格拉满整屏。
                     contentWidth = 220.dp,

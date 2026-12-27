@@ -404,17 +404,17 @@ fun ThemeScreen(
                 )
             }
 
-            // 选中胶囊「看穿」：出厂开。开着采样背后的页面做折射；关着退成跟着上面那根
-            // 不透明度走的实色块（见 AppSettingsProto.lensSeeThrough）。
-            Spacer(modifier = Modifier.height(ThemeGroupGap))
-            SettingsGroup {
-                SwitchSettingsItem(
-                    title = stringResource(Res.string.theme_lens_see_through),
-                    description = stringResource(Res.string.theme_lens_see_through_desc),
-                    checked = lensSeeThrough,
-                    onCheckedChange = { settingsViewModel.saveLensSeeThrough(it) },
-                    divider = false,
-                )
+            if (!dockedNavBar && FlGlass.ofStored(liquidGlass) != FlGlass.None) {
+                Spacer(modifier = Modifier.height(ThemeGroupGap))
+                SettingsGroup {
+                    SwitchSettingsItem(
+                        title = stringResource(Res.string.theme_lens_see_through),
+                        description = stringResource(Res.string.theme_lens_see_through_desc),
+                        checked = lensSeeThrough,
+                        onCheckedChange = { settingsViewModel.saveLensSeeThrough(it) },
+                        divider = false,
+                    )
+                }
             }
             Spacer(modifier = Modifier.height(ThemeGroupGap))
             SettingsGroup(title = stringResource(Res.string.theme_font), glyph = FlGlyphs.heading) {
@@ -1015,8 +1015,8 @@ private fun GlassThumb(glass: FlGlass) {
         val barHeight = size.height * 0.34f
         val alpha = when (glass) {
             FlGlass.None -> 1f
-            FlGlass.Standard -> 0.40f
-            FlGlass.Extreme -> 0.40f
+            FlGlass.Standard -> 0.94f
+            FlGlass.Extreme -> 0.76f
         }
         drawRoundRect(
             color = scheme.surfaceContainerHighest.copy(alpha = alpha),
@@ -1026,11 +1026,7 @@ private fun GlassThumb(glass: FlGlass) {
         )
         if (glass != FlGlass.None) {
             drawRoundRect(
-                color = Color.White.copy(alpha = when (glass) {
-                    FlGlass.None -> 0f
-                    FlGlass.Standard -> 0.35f
-                    FlGlass.Extreme -> 0.35f
-                }),
+                color = Color.White.copy(alpha = 0.35f),
                 topLeft = Offset(size.width * 0.08f, barTop),
                 size = Size(size.width * 0.84f, barHeight),
                 cornerRadius = CornerRadius(barHeight / 2f),
