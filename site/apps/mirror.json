@@ -508,6 +508,17 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/sky22333__skyadb/latest.apk"
     },
     {
+      "asset": "tv-release.apk",
+      "name": "universal-installer",
+      "package": "app.pwhs.universalinstaller",
+      "repo": "pass-with-high-score/universal-installer",
+      "sha256": "d0b4e012d19783881536329c2224e4436e1c25890c32af5f5910f9ca2f5f2128",
+      "size": 4565124,
+      "source": "https://github.com/pass-with-high-score/universal-installer/releases/download/v2.3.3/tv-release.apk",
+      "tag": "v2.3.3",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/pass-with-high-score__universal-installer/latest.apk"
+    },
+    {
       "asset": "AndroidAdCleaner-0.4.5-android-arm64.apk",
       "name": "肉呆去广告",
       "package": "com.ahuamiao.adcleaner",
@@ -552,14 +563,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/STARSHINE56__StarAssistant/latest.apk"
     },
     {
-      "asset": "Xime-3.7.1-arm64-v8a.apk",
+      "asset": "Xime-3.8.0-arm64-v8a.apk",
       "name": "Xime",
       "package": "com.kingzcheung.xime",
       "repo": "ximeiorg/Xime",
-      "sha256": "b98c89ea7d828b65e88a82dc02b93a48fd4cd1304c812598d3467f45a08004b1",
-      "size": 25010404,
-      "source": "https://github.com/ximeiorg/Xime/releases/download/v3.7.1/Xime-3.7.1-arm64-v8a.apk",
-      "tag": "v3.7.1",
+      "sha256": "31a72fae7d0ddabc298307d96dc70ec20853ae60c6f663fcd0b86affb06e5982",
+      "size": 25075024,
+      "source": "https://github.com/ximeiorg/Xime/releases/download/v3.8.0/Xime-3.8.0-arm64-v8a.apk",
+      "tag": "v3.8.0",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/ximeiorg__Xime/latest.apk"
     },
     {
@@ -604,5 +615,5 @@
       "repo": "PeterCxy/Shelter"
     }
   ],
-  "updated_at": "2026-12-26T21:53:49Z"
+  "updated_at": "2026-12-27T05:48:38Z"
 }
