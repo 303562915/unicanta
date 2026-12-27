@@ -3063,6 +3063,8 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
             backPreviewComposable(route = Screen.HaokaUpdates.route) {
                 HaokaUpdatesScreen(
                     store = deps.haokaWatches,
+                    repository = deps.haoka,
+                    platform = platform,
                     onNavigateBack = { navController.navigateUp() },
                 )
             }

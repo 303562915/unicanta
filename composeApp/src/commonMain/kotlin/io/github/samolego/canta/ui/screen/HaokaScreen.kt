@@ -1113,7 +1113,7 @@ private fun HaokaStoreProductCard(
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun HaokaProductDetailSheet(
+internal fun HaokaProductDetailSheet(
     product: HaokaStoreProduct,
     repository: HaokaRepository,
     platform: CantaPlatform,
@@ -1178,7 +1178,7 @@ private fun HaokaProductDetailSheet(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         HaokaRemoteImage(
-                            url = product.image,
+                            url = d.image.ifBlank { product.image },
                             repository = repository,
                             modifier = Modifier.size(56.dp).clip(RoundedCornerShape(10.dp)),
                         )
@@ -1776,7 +1776,7 @@ private fun HaokaDetailRow(label: String, value: String) {
 }
 
 @Composable
-private fun HaokaRemoteImage(
+internal fun HaokaRemoteImage(
     url: String,
     repository: HaokaRepository,
     modifier: Modifier,

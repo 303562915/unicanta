@@ -96,6 +96,7 @@ data class HaokaLocation(
  */
 data class HaokaProductDetail(
     val name: String = "",
+    val image: String = "",
     val nowPrice: String = "",
     val oldPrice: String = "",
     val operator: String = "",
@@ -462,6 +463,7 @@ class HaokaRepository(
         return HaokaResponse(
             data = HaokaProductDetail(
                 name = pud.text("productName").ifBlank { pack.text("name") },
+                image = pud.text("mainPic"),
                 nowPrice = pud.text("nowPrice"),
                 oldPrice = pud.text("oldPrice"),
                 operator = pud.text("operator"),
