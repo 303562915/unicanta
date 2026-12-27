@@ -49,11 +49,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -82,6 +89,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
@@ -490,15 +498,16 @@ private fun DockGlassSurface(
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier) {
-        // Prism pill: blur=0 on the sharp share (28%), haze=.72 at sigma=15.6 (72%).
+        // Prism pill: draw the sharp sample first; overlay 72% haze to leave 28% sharp visible.
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer { alpha = 1f - 0.72f }
                 .drawBackdrop(
                     backdrop = backdrop,
                     shape = { shape },
                     effects = { colorControls(saturation = saturation) },
+                    highlight = null,
+                    shadow = null,
                 ),
         )
         Box(
@@ -512,6 +521,8 @@ private fun DockGlassSurface(
                         colorControls(saturation = saturation)
                         blur(15.6.dp.toPx())
                     },
+                    highlight = null,
+                    shadow = null,
                 ),
         )
         Box(
@@ -594,10 +605,6 @@ private fun DockBarContent(
             labelStyle.copy(fontSize = labelStyle.fontSize * max(scale, DockMinLabelScale))
         }
 
-        val maxLensPx = remember(metrics) {
-            (metrics.lenses.maxOrNull() ?: 1f).coerceAtLeast(1f) * density.density
-        }
-        val maxLensDp = with(density) { maxLensPx.toDp() }
 
         // ---- 弹簧 + 帧循环（v3ray DockMotion） ----
         val wakeChannel = remember { Channel<Unit>(Channel.CONFLATED) }
@@ -785,6 +792,31 @@ private fun DockBarContent(
         val glowValue = motion.glow.value
         val glowSpreadValue = motion.glowSpread.value
 
+        val lensSurfaceBackdrop = barBackdrop ?: backdrop
+        // Prism lensRect: both axes grow with lift and share the jelly geometry.
+        // The same Rect is used by the lens layers and by the normal-row exclusion clip.
+        val lensRectForDraw: () -> Rect = {
+            val progress = liftProgress
+            val lens = metricsState.value.lensAt(lensPosition) * density.density
+            val center = metricsState.value.centerAt(lensPosition) * density.density
+            val growth = with(density) { (DockLensGrowth * 2f).dp.toPx() } * progress
+            val width = (lens + growth) * (1f + jellyValue)
+            val heightScale = (1f - jellyValue * DockJellyAspect).coerceAtLeast(0.2f)
+            val height = (innerHeightPx + growth) * heightScale
+            val centerX = if (ltrState.value) center else contentWidthPx - center
+            val centerY = innerHeightPx / 2f
+            Rect(
+                left = centerX - width / 2f,
+                top = centerY - height / 2f,
+                right = centerX + width / 2f,
+                bottom = centerY + height / 2f,
+            )
+        }
+        val lensRect = lensRectForDraw()
+        val lensOffset = IntOffset(lensRect.left.roundToInt(), lensRect.top.roundToInt())
+        val lensWidth = with(density) { lensRect.width.toDp() }
+        val lensHeight = with(density) { lensRect.height.toDp() }
+
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -874,30 +906,82 @@ private fun DockBarContent(
                     // 1) 选中底板：静止态维持主题选中色；抬升时淡出，由独立镜片层接管材质。
                     Box(
                         modifier = Modifier
-                            .graphicsLayer {
-                                val value = lensPosition
-                                val lens = metricsState.value.lensAt(value) * density.density
-                                val center = metricsState.value.centerAt(value) * density.density
-                                val jelly = jellyValue
-                                translationX = if (ltrState.value) {
-                                    center - maxLensPx / 2f
-                                } else {
-                                    contentState.value - center - maxLensPx / 2f
-                                }
-                                scaleX = (lens / maxLensPx).coerceAtLeast(0.001f) * (1f + jelly)
-                                scaleY = (1f - jelly * DockJellyAspect).coerceAtLeast(0.2f)
-                                alpha = (1f - liftProgress).coerceIn(0f, 1f)
-                            }
-                            .width(maxLensDp)
-                            .fillMaxHeight()
+                            .graphicsLayer { alpha = (1f - liftProgress).coerceIn(0f, 1f) }
+                            .offset { lensOffset }
+                            .width(lensWidth)
+                            .height(lensHeight)
                             .clip(barShape)
                             .background(platterColor.copy(alpha = 0.85f)),
                     )
 
-                    // 2) 可见的图标行：选中格主色，其它 onSurfaceVariant。
+                    // 2) 外层 LensGlass：在可见导航行之前，和 Prism 的 _GlassLens 顺序一致。
+                    if (lensGlass && lensBackdrop != null && lensSurfaceBackdrop != null) {
+                        Box(
+                            modifier = Modifier
+                                .offset { lensOffset }
+                                .width(lensWidth)
+                                .height(lensHeight)
+                                .drawBackdrop(
+                                    backdrop = lensSurfaceBackdrop,
+                                    shape = { RoundedCornerShape(percent = 50) },
+                                    effects = {
+                                        val progress = liftProgress
+                                        lens(
+                                            5.5.dp.toPx() * progress,
+                                            4.3.dp.toPx() * progress,
+                                            chromaticAberration = glass == FlGlass.Extreme,
+                                        )
+                                    },
+                                    highlight = {
+                                        Highlight(
+                                            width = 1.1.dp,
+                                            blurRadius = 0.55.dp,
+                                            alpha = liftProgress * 0.6f,
+                                        )
+                                    },
+                                    shadow = {
+                                        Shadow(
+                                            radius = 5.dp,
+                                            offset = DpOffset(0.dp, 8.dp),
+                                            alpha = liftProgress *
+                                                (if (isDark) 0.165f else 0.055f),
+                                            color = shadowColor,
+                                        )
+                                    },
+                                ),
+                        )
+                    }
+
+                    // 3) 可见的图标行：选中格主色，其它 onSurfaceVariant。
+                    //    镜片抬起时用 Difference 裁掉镜片胶囊，内部改由 LensContent 绘制主色拷贝。
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
+                            .then(
+                                if (lensGlass) {
+                                    Modifier.drawWithContent {
+                                        if (liftProgress > 0.001f) {
+                                            val rect = lensRectForDraw()
+                                            val radius = min(rect.width, rect.height) / 2f
+                                            val lensPath = Path().apply {
+                                                addRoundRect(
+                                                    RoundRect(
+                                                        rect = rect,
+                                                        cornerRadius = CornerRadius(radius, radius),
+                                                    )
+                                                )
+                                            }
+                                            clipPath(lensPath, ClipOp.Difference) {
+                                                this@drawWithContent.drawContent()
+                                            }
+                                        } else {
+                                            drawContent()
+                                        }
+                                    }
+                                } else {
+                                    Modifier
+                                },
+                            )
                             .padding(horizontal = with(density) { metrics.inset.dp }),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -941,84 +1025,39 @@ private fun DockBarContent(
                         }
                     }
 
-                    // 4) Prism UI LensGlass / LensContent 双层透镜：外层折射页面，内层折射
-                    //    单独录制的导航内容。两层都使用透明 tint；不再叠白色 press tint。
-                    val lensSurfaceBackdrop = barBackdrop ?: backdrop
-                    if (lensGlass && lensBackdrop != null && lensSurfaceBackdrop != null) {
-                        val lensBlock: androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit = {
-                            val progress = liftProgress
-                            val value = lensPosition
-                            val lens = metricsState.value.lensAt(value) * density.density
-                            val center = metricsState.value.centerAt(value) * density.density
-                            val jelly = jellyValue
-                            translationX = if (ltrState.value) {
-                                center - maxLensPx / 2f
-                            } else {
-                                contentState.value - center - maxLensPx / 2f
-                            }
-                            val growth = with(density) { (DockLensGrowth * 2f).dp.toPx() } * progress
-                            scaleX = (lens / maxLensPx).coerceAtLeast(0.001f) * (1f + jelly)
-                            scaleY = ((innerHeightPx + growth) / innerHeightPx) *
-                                (1f - jelly * DockJellyAspect).coerceAtLeast(0.2f)
-                            alpha = progress
-                        }
+                    // 4) 内层 LensContent：Standard 显示清晰主色，Extreme 额外折射；无白色底板。
+                    //    与 Prism LensContent 一样，只放大透镜内的内容拷贝，不缩放整行采样层。
+                    if (lensGlass && lensBackdrop != null) {
                         Box(
                             modifier = Modifier
-                                .width(maxLensDp)
-                                .fillMaxHeight()
-                                .graphicsLayer(lensBlock)
+                                .offset { lensOffset }
+                                .width(lensWidth)
+                                .height(lensHeight)
                                 .drawBackdrop(
-                                    backdrop = lensSurfaceBackdrop,
-                                    shape = { barShape },
-                                    layerBlock = lensBlock,
+                                    backdrop = lensBackdrop,
+                                    shape = { RoundedCornerShape(percent = 50) },
                                     effects = {
-                                        val progress = liftProgress
-                                        lens(
-                                            5.5.dp.toPx() * progress,
-                                            4.3.dp.toPx() * progress,
-                                            chromaticAberration = glass == FlGlass.Extreme,
-                                        )
+                                        if (glass == FlGlass.Extreme) {
+                                            val progress = liftProgress
+                                            lens(
+                                                11.2.dp.toPx() * progress,
+                                                14.dp.toPx() * progress,
+                                                depthEffect = true,
+                                                chromaticAberration = true,
+                                            )
+                                        }
                                     },
-                                    highlight = {
-                                        Highlight(
-                                            width = 1.1.dp,
-                                            blurRadius = 0.55.dp,
-                                            alpha = liftProgress * 0.6f,
-                                        )
-                                    },
-                                    shadow = {
-                                        Shadow(
-                                            radius = 5.dp,
-                                            offset = DpOffset(0.dp, 8.dp),
-                                            alpha = liftProgress *
-                                                (if (isDark) 0.165f else 0.055f),
-                                            color = shadowColor,
-                                        )
+                                    highlight = null,
+                                    shadow = null,
+                                    onDrawBackdrop = { drawBackdrop ->
+                                        val copyScale = 1f + (DockTabPressScale - 1f) * liftProgress
+                                        val center = Offset(size.width / 2f, size.height / 2f)
+                                        withTransform({ scale(copyScale, copyScale, center) }) {
+                                            drawBackdrop()
+                                        }
                                     },
                                 ),
-                        ) {
-                            // Prism LensContent only bends the selected content in the ultra tier.
-                            if (glass == FlGlass.Extreme) {
-                                // 内层透镜（LiquidGlassStyle.lensContent）：11.2/14/3.6/rimBlur 2.5。
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .drawBackdrop(
-                                            backdrop = lensBackdrop,
-                                            shape = { barShape },
-                                            effects = {
-                                                val progress = liftProgress
-                                                lens(
-                                                    11.2.dp.toPx() * progress,
-                                                    14.dp.toPx() * progress,
-                                                    depthEffect = true,
-                                                    chromaticAberration = true,
-                                                )
-                                            },
-                                        ),
-                                )
-                            }
-                        }
+                        )
                     }
                 }
             }
