@@ -34,6 +34,10 @@ on:
         description: "insights 回看小时数（填了优先于 days）"
         type: string
         required: false
+      since:
+        description: "insights 起点（ISO UTC，如 2026-12-27T17:00:00Z；填了优先于 hours/days）"
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -52,6 +56,7 @@ jobs:
           SQL: ${{ inputs.sql }}
           DAYS: ${{ inputs.days }}
           HOURS: ${{ inputs.hours }}
+          SINCE: ${{ inputs.since }}
         run: |
           set -euo pipefail
 
@@ -88,7 +93,9 @@ jobs:
 
             insights)
               # 与 `wrangler d1 insights` 同源的 GraphQL：按 SQL 文本聚合 rowsRead，定位是哪条查询烧额度。
-              if [ -n "${HOURS:-}" ]; then
+              if [ -n "${SINCE:-}" ]; then
+                START="$SINCE"
+              elif [ -n "${HOURS:-}" ]; then
                 MINUTES=$(awk "BEGIN { printf \"%d\", ${HOURS} * 60 }")
                 START=$(date -u -d "-${MINUTES} minutes" +%Y-%m-%dT%H:%M:%SZ)
               else
