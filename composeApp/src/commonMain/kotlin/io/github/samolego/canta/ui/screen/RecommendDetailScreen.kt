@@ -112,6 +112,7 @@ import io.github.samolego.canta.generated.resources.about_download_failed_networ
 import io.github.samolego.canta.generated.resources.about_download_failed_storage
 import io.github.samolego.canta.generated.resources.about_download_failed_timeout
 import io.github.samolego.canta.generated.resources.about_download_failed_unsupported
+import io.github.samolego.canta.generated.resources.about_install_apk_missing
 import io.github.samolego.canta.generated.resources.plan_comment_send
 import io.github.samolego.canta.generated.resources.recommend_apk_almost
 import io.github.samolego.canta.generated.resources.recommend_apk_asset_compatible
@@ -1080,6 +1081,7 @@ fun RecommendDetailScreen(
                         UpdateDownloadFailure.UNKNOWN to stringResource(Res.string.about_download_failed),
                     )
                     val otherDownloadLabel = stringResource(Res.string.about_download_failed)
+                    val missingApkLabel = stringResource(Res.string.about_install_apk_missing)
                     /** 「打开」没打开时那一句：先在这里读出来，回调（不在组合里）调不了 `stringResource`。 */
                     val openFailedLabel = stringResource(Res.string.recommend_apk_open_failed)
                     val txtInstallUnknown = stringResource(Res.string.rd_install_failed_unknown)
@@ -1226,6 +1228,20 @@ fun RecommendDetailScreen(
                                 percent = inner,
                                 overall = overallProgress(stage, inner),
                             )
+                        }
+                        if (attempt.apkMissing) {
+                            apk.cachedPath = null
+                            apk.flow = ApkFlow.Failed(missingApkLabel)
+                            platform.showMessage(missingApkLabel)
+                            telemetry?.recordUpdate(
+                                stage = UpdateReport.STAGE_INSTALL,
+                                outcome = UpdateReport.OUTCOME_FAILED,
+                                version = tag,
+                                code = "FOREIGN_APK",
+                                reason = missingApkLabel,
+                                detail = "APK_MISSING",
+                            )
+                            return
                         }
                         if (attempt.handedOff) {
                             // 平台层已经把包交给本机安装器（InstallerX 这类）：安装在那边的界面上

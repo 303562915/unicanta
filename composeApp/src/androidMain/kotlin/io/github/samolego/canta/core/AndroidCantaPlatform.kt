@@ -3114,7 +3114,9 @@ class AndroidCantaPlatform(
         allowForeign: Boolean = false,
     ): InstallAttempt = withContext(Dispatchers.IO) {
         val file = File(path)
-        if (!file.exists()) return@withContext InstallAttempt.refused("安装包不见了：$path")
+        if (!file.isFile) {
+            return@withContext InstallAttempt(failure = "安装包不见了", apkMissing = true)
+        }
 
         // A debug install downloads the same release APK, and `pm install` would happily put that
         // second copy next to this one under its own package name — a second Canta, not an update.

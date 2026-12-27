@@ -1,14 +1,11 @@
 package io.github.samolego.canta.data.community
 
 import io.github.samolego.canta.data.AppBlobStorage
+import io.github.samolego.canta.testing.MemoryStorage
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.long
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -36,15 +33,13 @@ class AvatarMissStoreTest {
                 store.write(emptyMap())
                 releaseFirstWrite.complete(Unit)
 
-                assertEquals(mapOf("old" to 1L), decode(persisted.receive()))
-                assertEquals(emptyMap(), decode(persisted.receive()))
+                assertEquals(mapOf("old" to 1L), reload(persisted.receive()))
+                assertEquals(emptyMap(), reload(persisted.receive()))
             }
         } finally {
             releaseFirstWrite.complete(Unit)
         }
     }
 
-    private fun decode(content: ByteArray): Map<String, Long> =
-        Json.parseToJsonElement(content.decodeToString()).jsonObject.getValue("misses").jsonObject
-            .mapValues { (_, timestamp) -> timestamp.jsonPrimitive.long }
+    private fun reload(content: ByteArray): Map<String, Long> = AvatarMissStore(MemoryStorage(content)).read()
 }

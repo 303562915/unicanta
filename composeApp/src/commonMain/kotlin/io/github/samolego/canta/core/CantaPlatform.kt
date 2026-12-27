@@ -54,6 +54,8 @@ data class InstallAttempt(
      * 调用方（推荐详情页）据此画一句中性的「已交给 X」，而不是一行红字。
      */
     val handedOff: Boolean = false,
+    /** The cached file is gone. Offer another download without counting an installer refusal. */
+    val apkMissing: Boolean = false,
 ) {
     /** 装上了。 */
     val succeeded: Boolean get() = failure == null

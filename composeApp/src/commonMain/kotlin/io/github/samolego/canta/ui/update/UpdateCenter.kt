@@ -16,6 +16,7 @@ import io.github.samolego.canta.generated.resources.about_download_failed_storag
 import io.github.samolego.canta.generated.resources.about_download_failed_timeout
 import io.github.samolego.canta.generated.resources.about_download_failed_unsupported
 import io.github.samolego.canta.generated.resources.about_download_too_slow
+import io.github.samolego.canta.generated.resources.about_install_apk_missing
 import io.github.samolego.canta.generated.resources.about_install_done
 import io.github.samolego.canta.generated.resources.about_install_handoff
 import io.github.samolego.canta.generated.resources.about_install_failed
@@ -556,6 +557,23 @@ internal class UpdateCenter(
             }
             val elapsed = startedAt.elapsedNow().inWholeMilliseconds
             val failure = attempt.failure
+            if (attempt.apkMissing) {
+                val message = getString(Res.string.about_install_apk_missing)
+                val release = lastRelease?.takeIf { updateLabel(it) == ready.version }
+                state = release?.let { UpdateState.Available(ready.version, it) } ?: UpdateState.Idle
+                installing = false
+                platform.showMessage(message)
+                telemetry?.recordUpdate(
+                    stage = UpdateReport.STAGE_INSTALL,
+                    outcome = UpdateReport.OUTCOME_FAILED,
+                    channel = channelName,
+                    version = ready.version,
+                    code = "APK_MISSING",
+                    reason = message,
+                    elapsedMs = elapsed,
+                )
+                return@launch
+            }
             // 「环境没就绪」时下一次该等多久；0 表示不再自动试、落到旧兜底。
             // 只在真的失败时才去记一笔：装成功了不该消耗重试额度。
             val retryWait = if (failure != null && attempt.retryable) {
@@ -605,13 +623,14 @@ internal class UpdateCenter(
                 platform.showMessage(
                     getString(Res.string.about_install_failed, firstReason(failure)),
                 )
-                state = UpdateState.ReadyToInstall(ready.version, ready.path)
+                val retry = UpdateState.ReadyToInstall(ready.version, ready.path)
+                state = retry
                 installing = false
                 scope.launch {
                     delay(retryWait)
                     // 这中间用户可能自己点了「以后再说」，也可能换了渠道：只在这张卡片还停在
                     // 「已下载」时才续上，不抢别人的状态。
-                    if (state is UpdateState.ReadyToInstall) install(ready)
+                    if (state === retry) install(retry)
                 }
             } else {
                 LogUtils.w(LogUtils.UPDATE_TAG, "没装上（这一版不再自动装）：$failure")
