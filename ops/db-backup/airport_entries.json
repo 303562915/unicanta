@@ -264,7 +264,7 @@
   "url": "https://v2.nanoport.xyz/app#/register?code=LPslMroN"
  },
  {
-  "agrees": 0,
+  "agrees": 1,
   "approved": false,
   "author": "night",
   "author_id": "34992",
@@ -274,8 +274,8 @@
   "id": 1798304967230922,
   "kind": "airport",
   "name": "FScloud",
-  "rating_count": 0,
-  "stars": null,
+  "rating_count": 1,
+  "stars": 4,
   "summary": "年付13元，每月100G",
   "url": "https://web.fscloud.app/#/register?code=qRkNKSw6"
  },
@@ -579,7 +579,7 @@
   "url": "https://sec.webitz.net/"
  },
  {
-  "agrees": 32,
+  "agrees": 44,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -693,14 +693,13 @@
   "url": "https://www.9527.bot/?code=BTvXgktY"
  },
  {
-  "agrees": 31,
+  "agrees": 39,
   "approved": true,
   "author": "",
   "author_id": "10003",
   "created_at": "2026-11-26T09:24:40.825292Z",
   "detail": {
    "devices": "10 台",
-   "note": "",
    "price": "¥12 / 年付",
    "protocols": "shadowsocks",
    "speed": "20000 Mbps",
@@ -867,7 +866,7 @@
    "speed": "",
    "traffic": "100GB/月"
   },
-  "disagrees": 0,
+  "disagrees": 1,
   "id": 43,
   "kind": "airport",
   "name": "FlyingBird 飞鸟机场",
@@ -1567,7 +1566,7 @@
   "url": "https://yes.xn--mesv7f5toqlp.xyz/register?code=n58tl0Q8"
  },
  {
-  "agrees": 82,
+  "agrees": 83,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -1584,8 +1583,8 @@
   "id": 8,
   "kind": "airport",
   "name": "赔钱机场",
-  "rating_count": 35,
-  "stars": 4.4,
+  "rating_count": 36,
+  "stars": 4.42,
   "summary": "",
   "url": "https://xn--mes358aby2apfg.com/register?code=JEq76N5S&cover=sfw"
  },
@@ -1659,7 +1658,7 @@
   "url": "https://matcha.fo/register?invite=0HWS7SCT"
  },
  {
-  "agrees": 54,
+  "agrees": 58,
   "approved": true,
   "author": "运营方",
   "author_id": "10003",
@@ -1842,15 +1841,13 @@
   "url": "https://mitce.io/aff.php?aff=56760"
  },
  {
-  "agrees": 20,
+  "agrees": 27,
   "approved": true,
   "author": "运营方",
   "author_id": "10003",
   "created_at": "2026-12-16T10:58:07.350967Z",
   "detail": {
    "devices": "",
-   "note": "",
-   "price": "",
    "protocols": "",
    "speed": "",
    "traffic": ""
