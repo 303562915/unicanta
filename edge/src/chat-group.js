@@ -31,6 +31,12 @@ const MAX_AVATAR_LENGTH = 400;
 const INVITE_CODE_LENGTH = 12;
 const INVITE_CODE_TRIES = 4;
 
+// 官方群（12 灰度测试群 / 18 Bug 反馈群）的入群门槛：积分满 50（签到每天 +10，5 天），
+// 且群成员上限 1000 人。非官方群不受这两条限制。
+const OFFICIAL_GROUP_IDS = new Set([12, 18]);
+const OFFICIAL_JOIN_MIN_POINTS = 50;
+const OFFICIAL_JOIN_MAX_MEMBERS = 1000;
+
 const GROUP_FUNCTIONS = new Set([
   "dm_open",
   "group_create",
@@ -394,6 +400,31 @@ async function groupInviteJoin(env, me, payload) {
   ).bind(code).first();
   if (!conversation?.id) return jsonResponse(null, 200);
   const conversationId = Number(conversation.id);
+
+  // 已经是成员就直接返回（幂等）；门槛只拦「新进群」，不挡已有成员。
+  const already = await env.DB.prepare(
+    "SELECT 1 AS ok FROM conversation_members WHERE conversation_id = ?1 AND member = ?2 LIMIT 1",
+  ).bind(conversationId, me).first();
+  if (already?.ok) return jsonResponse(conversationId, 200);
+
+  // 官方群入群条件：积分满 50（签到 5 天）+ 成员上限 1000。
+  if (OFFICIAL_GROUP_IDS.has(conversationId)) {
+    const members = await env.DB.prepare(
+      "SELECT coalesce(n, 0) AS n FROM conversation_member_counts WHERE conversation_id = ?1",
+    ).bind(conversationId).first();
+    if (Number(members?.n ?? 0) >= OFFICIAL_JOIN_MAX_MEMBERS) {
+      return jsonResponse({ error: "group_full", message: "群成员已满 1000 人，暂时进不来了" }, 403);
+    }
+    const wallet = await env.DB.prepare(
+      "SELECT coalesce(sum(delta), 0) AS balance FROM points_ledger WHERE user_id = ?1",
+    ).bind(me).first();
+    if (Number(wallet?.balance ?? 0) < OFFICIAL_JOIN_MIN_POINTS) {
+      return jsonResponse({
+        error: "points_required",
+        message: "入群需要满 50 积分（每天签到 +10，签到 5 天）",
+      }, 403);
+    }
+  }
 
   // 已经在群里就当作成功：点两次链接不该报错。
   const at = canonicalUtc(Date.now());

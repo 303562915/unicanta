@@ -143,6 +143,7 @@ import io.github.samolego.canta.generated.resources.msg_hidden_local_only
 import io.github.samolego.canta.generated.resources.msg_deleted_local_only
 import io.github.samolego.canta.generated.resources.msg_group_no_block
 import io.github.samolego.canta.generated.resources.msg_join_failed
+import io.github.samolego.canta.generated.resources.official_group_join_rule
 import io.github.samolego.canta.generated.resources.msg_pin
 import io.github.samolego.canta.generated.resources.msg_unpin
 import io.github.samolego.canta.generated.resources.msg_mute
@@ -930,7 +931,8 @@ fun MessagesScreen(
                     // 官方群都是群：进来就把群身份带上，否则第一帧按私聊画，别人的头像全没有。
                     onOpenChat(id, true)
                 } else {
-                    onMessage(txtJoinFailed)
+                    // 服务端拒绝（积分不足 / 群满）时带一句具体原因，其它失败还是通用文案。
+                    onMessage(repository.lastError ?: txtJoinFailed)
                 }
             }
         }
@@ -1502,25 +1504,36 @@ fun MessagesScreen(
 
                     // 一条私聊都没有时**什么都不画**：没有人要在这里读一句「还没有私聊，去方案页
                     // 找人聊聊」——那是在教人去哪儿，不是在告诉人什么。空着就空着。
-                    else -> items(visibleConversations, key = { it.conversationKey() }) { conversation ->
-                        ConversationRow(
-                            conversation = conversation,
-                            // 只有两个方向都成立的人，名字右边才挂那个灰标。
-                            mutual = mutual.contains(conversation.peer) ||
-                                mutual.contains(conversation.peerName),
-                            // 拉黑过的行本来就被过滤掉了，长按不到；这里按名单决定文案就行。
-                            blocked = conversation.blockedBy(blockedPeers),
-                            // 官方群也是「钉在最上面」的一行，就该跟手动置顶那行长得一样：
-                            // 以前一个灰底一个白底，同一页里两种置顶，看着像两套规则。
-                            forcePinnedLook = conversation.title in OfficialGroups.titles,
-                            myName = userName,
-                            onOpen = { onOpenChat(conversation.id, conversation.isGroup) },
-                            onTogglePin = { togglePin(conversation) },
-                            onToggleMute = { toggleMute(conversation) },
-                            onHide = { hideRow(conversation) },
-                            onToggleBlock = { toggleBlock(conversation) },
-                            onDelete = { deleteRow(conversation) },
-                        )
+                    else -> {
+                        // 官方群一直显示在消息页：未加入时点它走 `group_invite_join`，
+                        // 服务端校验积分门槛（满 50，签到 5 天）和 1000 人上限；条件写在行上。
+                        items(hiddenOfficialGroups, key = { "official-entry-${it.title}" }) { entry ->
+                            OfficialGroupEntryRow(
+                                entry = entry,
+                                rule = stringResource(Res.string.official_group_join_rule),
+                                onOpen = { onOpenOfficialGroup(entry) },
+                            )
+                        }
+                        items(visibleConversations, key = { it.conversationKey() }) { conversation ->
+                            ConversationRow(
+                                conversation = conversation,
+                                // 只有两个方向都成立的人，名字右边才挂那个灰标。
+                                mutual = mutual.contains(conversation.peer) ||
+                                    mutual.contains(conversation.peerName),
+                                // 拉黑过的行本来就被过滤掉了，长按不到；这里按名单决定文案就行。
+                                blocked = conversation.blockedBy(blockedPeers),
+                                // 官方群也是「钉在最上面」的一行，就该跟手动置顶那行长得一样：
+                                // 以前一个灰底一个白底，同一页里两种置顶，看着像两套规则。
+                                forcePinnedLook = conversation.title in OfficialGroups.titles,
+                                myName = userName,
+                                onOpen = { onOpenChat(conversation.id, conversation.isGroup) },
+                                onTogglePin = { togglePin(conversation) },
+                                onToggleMute = { toggleMute(conversation) },
+                                onHide = { hideRow(conversation) },
+                                onToggleBlock = { toggleBlock(conversation) },
+                                onDelete = { deleteRow(conversation) },
+                            )
+                        }
                     }
                 }
                     }
@@ -2520,6 +2533,45 @@ private class MessageEntryAction(
 @Composable
 private fun MenuGlyph(glyph: FlGlyph, tint: Color) {
     FlGlyphIcon(glyph = glyph, size = 16.dp, tint = tint)
+}
+
+/** 消息页上常驻的官方群入口：未加入时显示群名和入群条件，点一下走 `group_invite_join`（服务端校验）。 */
+@Composable
+private fun OfficialGroupEntryRow(
+    entry: OfficialGroupEntry,
+    rule: String,
+    onOpen: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .bottomHairline(scheme.outlineVariant.copy(alpha = 0.6f))
+            .clickable(onClick = onOpen)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        GroupAvatarView(name = entry.title, avatarUrl = "", members = emptyList(), size = 44.dp)
+        Spacer(Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = entry.title,
+                style = FlText.subheadline,
+                fontWeight = FlText.emphasized,
+                color = scheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = rule,
+                style = FlText.caption2,
+                color = scheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
 }
 
 /**
