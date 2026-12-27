@@ -35,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -59,6 +60,7 @@ import io.github.samolego.canta.data.community.AirportSavedStore
 import io.github.samolego.canta.data.community.AppSavedStore
 import io.github.samolego.canta.data.community.CommunityPlan
 import io.github.samolego.canta.data.community.CommunityPost
+import io.github.samolego.canta.data.recommend.CommunityAirport
 import io.github.samolego.canta.data.community.FavoriteKind
 import io.github.samolego.canta.data.community.FavoriteMailPrefs
 import io.github.samolego.canta.data.community.FavoriteUpdateStore
@@ -145,6 +147,7 @@ private data class FavoriteAppRow(
 private data class FavoriteAirportRow(
     val airportId: Long,
     val name: String,
+    val url: String,
     val comments: Int?,
 )
 
@@ -196,12 +199,13 @@ fun FavoritesScreen(
     lookupAirportName: (Long) -> String? = { null },
     /** 读某个机场的评论总数（更新检测用）；null 表示这一趟没读到。 */
     loadAirportCommentCount: (suspend (Long) -> Int?)? = null,
-    /** 收藏列表没有机场名时，从社区机场列表补齐。 */
-    loadAirportNames: (suspend () -> Map<Long, String>?)? = null,
+    /** 收藏列表缺机场名称 / 官网链接时，从社区机场列表补齐。 */
+    loadAirportDetails: (suspend () -> Map<Long, CommunityAirport>?)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val sharedSavedStore = savedSharedPlans
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    // 收藏页每次打开都从「全部」开始；分类仍可由用户手动切换。
+    var tab by remember { mutableIntStateOf(5) }
     // 哪几条有更新：跟着 store 的版本号重算（后台检查、打开条目、取消收藏都会动它）。
     val updateRevision by favoriteUpdates.revision.collectAsStateWithLifecycle()
     val updatedPlanIds = remember(updateRevision) { favoriteUpdates.updatedIds(FavoriteKind.PLAN) }
@@ -220,7 +224,7 @@ fun FavoritesScreen(
     var loadedAirportIds by remember { mutableStateOf<List<Long>>(emptyList()) }
     var airportRows by remember { mutableStateOf<List<FavoriteAirportRow>>(emptyList()) }
     var airportsLoading by remember { mutableStateOf(savedAirports.savedIds().isNotEmpty()) }
-    var airportNames by remember { mutableStateOf<Map<Long, String>>(emptyMap()) }
+    var airportDetails by remember { mutableStateOf<Map<Long, CommunityAirport>>(emptyMap()) }
     var showMailSheet by rememberSaveable { mutableStateOf(false) }
     var sharedPlanIds by remember(savedSharedPlans) { mutableStateOf(savedSharedPlans?.savedIds().orEmpty()) }
     var planRows by remember { mutableStateOf<List<CommunityPlan>>(emptyList()) }
@@ -331,15 +335,19 @@ fun FavoritesScreen(
             return@LaunchedEffect
         }
         airportsLoading = airportRows.isEmpty() || (tab == 5 && airportRows.size < airportIds.size)
-        val missingNames = ids.any { id -> lookupAirportName(id).isNullOrBlank() && airportNames[id].isNullOrBlank() }
-        if (missingNames && loadAirportNames != null) {
-            airportNames = runCatching { loadAirportNames.invoke().orEmpty() }.getOrDefault(airportNames)
+        val missingDetails = ids.any { id ->
+            val knownName = lookupAirportName(id).orEmpty()
+            knownName.isBlank() || airportDetails[id]?.url.isNullOrBlank()
+        }
+        if (missingDetails && loadAirportDetails != null) {
+            airportDetails = runCatching { loadAirportDetails.invoke().orEmpty() }.getOrDefault(airportDetails)
         }
         val previous = airportRows.associateBy { it.airportId }
         val rows = ids.map { id ->
             val name = lookupAirportName(id)?.takeIf { it.isNotBlank() }
-                ?: airportNames[id]?.takeIf { it.isNotBlank() }
+                ?: airportDetails[id]?.name?.takeIf { it.isNotBlank() }
                 ?: "#$id"
+            val url = airportDetails[id]?.url?.takeIf { it.isNotBlank() }.orEmpty()
             val fresh = if (tab == 5) null else loadAirportCommentCount?.let { loader ->
                 try {
                     loader(id)
@@ -349,7 +357,7 @@ fun FavoritesScreen(
                     null
                 }
             }
-            FavoriteAirportRow(id, name, fresh ?: previous[id]?.comments)
+            FavoriteAirportRow(id, name, url, fresh ?: previous[id]?.comments)
         }
         airportRows = rows
         loadedAirportIds = ids
@@ -1246,6 +1254,7 @@ private fun FavoriteAirportCard(
     onToggleSave: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val uriHandler = LocalUriHandler.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1277,6 +1286,18 @@ private fun FavoriteAirportCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (row.url.isNotBlank()) {
+                Text(
+                    text = row.url,
+                    style = FlText.caption2,
+                    color = scheme.primary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.clickable {
+                        runCatching { uriHandler.openUri(row.url) }
+                    },
+                )
+            }
             row.comments?.let { count ->
                 Text(
                     text = stringResource(Res.string.app_comments_heading, count),
