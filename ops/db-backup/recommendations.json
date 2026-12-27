@@ -225,7 +225,7 @@
   "url": "https://github.com/deckerst/aves"
  },
  {
-  "agree": 6,
+  "agree": 7,
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
@@ -255,7 +255,7 @@
   "url": "https://github.com/T8RIN/ImageToolboxLite"
  },
  {
-  "agree": 4,
+  "agree": 5,
   "applied": false,
   "author": "🌹🌹🌹",
   "author_id": "25679",
@@ -300,7 +300,7 @@
   "url": "https://github.com/ximeiorg/Xime"
  },
  {
-  "agree": 6,
+  "agree": 7,
   "applied": false,
   "author": "elias",
   "author_id": "10003",
@@ -366,7 +366,7 @@
   "author_id": "25679",
   "category": "tools",
   "created_at": "2026-12-23T08:56:57.259000Z",
-  "disagree": 2,
+  "disagree": 3,
   "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/jur10n-missav_client.png",
   "id": 1798016217259139,
   "license": "",
@@ -585,8 +585,8 @@
   "url": "https://github.com/ybblab/Jiumi"
  },
  {
-  "agree": 13,
-  "applied": false,
+  "agree": 14,
+  "applied": true,
   "author": "我是你爹",
   "author_id": "10362",
   "category": "store",
@@ -660,8 +660,8 @@
   "url": "https://github.com/sky22333/skyadb"
  },
  {
-  "agree": 14,
-  "applied": false,
+  "agree": 15,
+  "applied": true,
   "author": "Algernon",
   "author_id": "14979",
   "category": "connect",
@@ -675,7 +675,7 @@
   "url": "https://github.com/rustdesk/rustdesk"
  },
  {
-  "agree": 13,
+  "agree": 14,
   "applied": false,
   "author": "Algernon",
   "author_id": "14979",
@@ -885,13 +885,13 @@
   "url": "https://github.com/concord-net/FlClash"
  },
  {
-  "agree": 14,
+  "agree": 15,
   "applied": false,
   "author": "muzu",
   "author_id": "17228",
   "category": "video",
   "created_at": "2026-11-30T07:01:24.762483Z",
-  "disagree": 9,
+  "disagree": 10,
   "icon": "https://303562915.github.io/unicanta/icons/hakimi.png",
   "id": 47,
   "license": "",
@@ -945,7 +945,7 @@
   "url": "https://github.com/NeoApplications/Neo-Backup"
  },
  {
-  "agree": 21,
+  "agree": 22,
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
@@ -1020,13 +1020,13 @@
   "url": "https://github.com/komi-store/komi-store"
  },
  {
-  "agree": 14,
+  "agree": 15,
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
   "category": "tools",
   "created_at": "2026-12-07T04:41:42.716247Z",
-  "disagree": 1,
+  "disagree": 3,
   "icon": "https://303562915.github.io/unicanta/icons/komikku.png",
   "id": 55,
   "license": "",
