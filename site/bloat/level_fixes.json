@@ -1,7 +1,7 @@
 {
   "about": "Removal-level corrections for the package list, published here so a fix reaches every phone within a week without a release. Same shape as the bundled files/bloat_overrides.json: packages -> {removal, notes{lang}, source, issue}. source=maintainer means we wrote it after confirming on real hardware; source=community means it came in through the level-correction issue form and bloat-corrections.yml checked it. The app lays this file over the bundled table, so an entry here wins.",
-  "version": 54,
-  "updated": "2026-12-26",
+  "version": 55,
+  "updated": "2026-12-27",
   "packages": {
     "com.qualcomm.location": {
       "removal": "Expert",
@@ -2506,6 +2506,146 @@
       "notes": {
         "zh": "荣耀钱包：荣耀全家桶（荣耀WIN RT · MagicOS 10.0.0 · Android 16；社区上报 by 1145beast）",
         "en": "荣耀钱包：荣耀全家桶（荣耀WIN RT · MagicOS 10.0.0 · Android 16；社区上报 by 1145beast）"
+      }
+    },
+    "com.oplus.virtualcomm2": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "com.oplus.virtualcomm2",
+      "notes": {
+        "zh": "com.oplus.virtualcomm2：这是什么（一加 12 · ColorOS 17.0.0 · Android 17；社区上报 by #31757）",
+        "en": "com.oplus.virtualcomm2：这是什么（一加 12 · ColorOS 17.0.0 · Android 17；社区上报 by #31757）"
+      }
+    },
+    "com.oplus.motionsense": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "com.oplus.motionsense",
+      "notes": {
+        "zh": "com.oplus.motionsense：这是什么？（一加 12 · ColorOS 17.0.0 · Android 17；社区上报 by #31757）",
+        "en": "com.oplus.motionsense：这是什么？（一加 12 · ColorOS 17.0.0 · Android 17；社区上报 by #31757）"
+      }
+    },
+    "com.oplus.networksense": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "com.oplus.networksense",
+      "notes": {
+        "zh": "com.oplus.networksense：这个可以安全卸载吗（一加 12 · ColorOS 17.0.0 · Android 17；社区上报 by #31757）",
+        "en": "com.oplus.networksense：这个可以安全卸载吗（一加 12 · ColorOS 17.0.0 · Android 17；社区上报 by #31757）"
+      }
+    },
+    "com.oplus.nwestimate": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "com.oplus.nwestimate",
+      "notes": {
+        "zh": "com.oplus.nwestimate：能否安全卸载（一加 12 · ColorOS 17.0.0 · Android 17；社区上报 by #31757）",
+        "en": "com.oplus.nwestimate：能否安全卸载（一加 12 · ColorOS 17.0.0 · Android 17；社区上报 by #31757）"
+      }
+    },
+    "com.oplus.plugin": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "com.oplus.plugin",
+      "notes": {
+        "zh": "com.oplus.plugin：这是什么（一加 12 · ColorOS 17.0.0 · Android 17；社区上报 by #31757）",
+        "en": "com.oplus.plugin：这是什么（一加 12 · ColorOS 17.0.0 · Android 17；社区上报 by #31757）"
+      }
+    },
+    "com.oplus.sense.netprediction": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "com.oplus.sense.netprediction",
+      "notes": {
+        "zh": "com.oplus.sense.netprediction：这是什么（一加 12 · ColorOS 17.0.0 · Android 17；社区上报 by #31757）",
+        "en": "com.oplus.sense.netprediction：这是什么（一加 12 · ColorOS 17.0.0 · Android 17；社区上报 by #31757）"
+      }
+    },
+    "com.oplus.sense.netscore": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "com.oplus.sense.netscore",
+      "notes": {
+        "zh": "com.oplus.sense.netscore：这是什么（一加 12 · ColorOS 17.0.0 · Android 17；社区上报 by #31757）",
+        "en": "com.oplus.sense.netscore：这是什么（一加 12 · ColorOS 17.0.0 · Android 17；社区上报 by #31757）"
+      }
+    },
+    "com.oplus.nas.virtualdata": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "DCSSDK",
+      "notes": {
+        "zh": "DCSSDK：这是什么（一加 12 · ColorOS 17.0.0 · Android 17；社区上报 by #31757）",
+        "en": "DCSSDK：这是什么（一加 12 · ColorOS 17.0.0 · Android 17；社区上报 by #31757）"
+      }
+    },
+    "com.oplus.nas.voice": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "com.oplus.nas.voice",
+      "notes": {
+        "zh": "com.oplus.nas.voice：能否卸载（一加 12 · ColorOS 17.0.0 · Android 17；社区上报 by #31757）",
+        "en": "com.oplus.nas.voice：能否卸载（一加 12 · ColorOS 17.0.0 · Android 17；社区上报 by #31757）"
+      }
+    },
+    "com.oplus.nas.smartcommu": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "com.oplus.nas.smartcommu",
+      "notes": {
+        "zh": "com.oplus.nas.smartcommu：能否卸载（一加 12 · ColorOS 17.0.0 · Android 17；社区上报 by #31757）",
+        "en": "com.oplus.nas.smartcommu：能否卸载（一加 12 · ColorOS 17.0.0 · Android 17；社区上报 by #31757）"
+      }
+    },
+    "com.oplus.nas.network": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "com.oplus.nas.network",
+      "notes": {
+        "zh": "com.oplus.nas.network：能否卸载（一加 12 · ColorOS 17.0.0 · Android 17；社区上报 by #31757）",
+        "en": "com.oplus.nas.network：能否卸载（一加 12 · ColorOS 17.0.0 · Android 17；社区上报 by #31757）"
+      }
+    },
+    "com.oplus.nas.dds": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "com.oplus.nas.dds",
+      "notes": {
+        "zh": "com.oplus.nas.dds：能否卸载（一加 12 · ColorOS 17.0.0 · Android 17；社区上报 by #31757）",
+        "en": "com.oplus.nas.dds：能否卸载（一加 12 · ColorOS 17.0.0 · Android 17；社区上报 by #31757）"
+      }
+    },
+    "com.oplus.nas.data": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "com.oplus.nas.data",
+      "notes": {
+        "zh": "com.oplus.nas.data：能否卸载（一加 12 · ColorOS 17.0.0 · Android 17；社区上报 by #31757）",
+        "en": "com.oplus.nas.data：能否卸载（一加 12 · ColorOS 17.0.0 · Android 17；社区上报 by #31757）"
+      }
+    },
+    "com.oplus.nas.acc": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "com.oplus.nas.acc",
+      "notes": {
+        "zh": "com.oplus.nas.acc：能否卸载（一加 12 · ColorOS 17.0.0 · Android 17；社区上报 by #31757）",
+        "en": "com.oplus.nas.acc：能否卸载（一加 12 · ColorOS 17.0.0 · Android 17；社区上报 by #31757）"
       }
     }
   }
