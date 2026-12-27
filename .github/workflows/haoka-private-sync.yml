@@ -1,6 +1,8 @@
 name: 🔄 Haoka private sync
 
 on:
+  schedule:
+    - cron: "*/10 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -20,6 +22,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
+      - name: Pick domestic proxy
+        env:
+          ZDOPEN_APP_ID: ${{ secrets.ZDOPEN_APP_ID }}
+          ZDOPEN_AKEY: ${{ secrets.ZDOPEN_AKEY }}
+        run: |
+          set -euo pipefail
+          proxy="$(node edge/scripts/pick-haoka-proxy.mjs)"
+          echo "HAOKA_PROXY=$proxy" >> "$GITHUB_ENV"
       - name: Sync
         env:
           HAOKA_USER: ${{ secrets.HAOKA_USER }}
@@ -27,4 +37,8 @@ jobs:
           OCR_SPACE_API_KEY: ${{ secrets.OCR_SPACE_API_KEY }}
           HAOKA_SYNC_SECRET: ${{ secrets.HAOKA_SYNC_SECRET }}
           HAOKA_SYNC_URL: https://unicanta-edge.pages.dev/api/v1/haoka-sync
+          HTTP_PROXY: ${{ env.HAOKA_PROXY }}
+          HTTPS_PROXY: ${{ env.HAOKA_PROXY }}
+          NODE_USE_ENV_PROXY: "1"
+          NO_PROXY: unicanta-edge.pages.dev,api.ocr.space,127.0.0.1,localhost
         run: node edge/scripts/haoka-private-sync.mjs
