@@ -6,6 +6,21 @@ import kotlin.test.assertTrue
 
 class DockSpringTest {
     @Test
+    fun stiffTouchGlowRisesSmoothlyAt60Hz() {
+        val spring = DockSpring(0f)
+        spring.to(1f, stiffness = 4000f, dampingRatio = 1f)
+
+        repeat(60) {
+            val previous = spring.value
+            spring.step(1f / 60f)
+            assertTrue(spring.value in previous..1f)
+        }
+
+        assertEquals(1f, spring.value)
+        assertTrue(!spring.active)
+    }
+
+    @Test
     fun retargetKeepsVelocityAndMovesTowardNewTarget() {
         val spring = DockSpring(0f)
         spring.to(1f, stiffness = 1024f, dampingRatio = 0.9f)

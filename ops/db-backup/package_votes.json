@@ -303,9 +303,9 @@
  {
   "no_votes": 77,
   "pkg": "com.android.adservices.api",
-  "total_votes": 328,
+  "total_votes": 329,
   "unknown_votes": 69,
-  "yes_votes": 182
+  "yes_votes": 183
  },
  {
   "no_votes": 0,
@@ -1080,9 +1080,9 @@
  {
   "no_votes": 5,
   "pkg": "com.android.ondevicepersonalization.services",
-  "total_votes": 65,
+  "total_votes": 66,
   "unknown_votes": 12,
-  "yes_votes": 48
+  "yes_votes": 49
  },
  {
   "no_votes": 0,
@@ -2291,9 +2291,9 @@
  {
   "no_votes": 2,
   "pkg": "com.coloros.mapcom.frame",
-  "total_votes": 12,
+  "total_votes": 13,
   "unknown_votes": 2,
-  "yes_votes": 8
+  "yes_votes": 9
  },
  {
   "no_votes": 0,
@@ -2333,9 +2333,9 @@
  {
   "no_votes": 0,
   "pkg": "com.coloros.phonemanager",
-  "total_votes": 26,
+  "total_votes": 27,
   "unknown_votes": 3,
-  "yes_votes": 23
+  "yes_votes": 24
  },
  {
   "no_votes": 0,
@@ -3327,16 +3327,16 @@
  {
   "no_votes": 2,
   "pkg": "com.heytap.pictorial",
-  "total_votes": 41,
+  "total_votes": 42,
   "unknown_votes": 3,
-  "yes_votes": 36
+  "yes_votes": 37
  },
  {
   "no_votes": 0,
   "pkg": "com.heytap.quicksearchbox",
-  "total_votes": 21,
+  "total_votes": 22,
   "unknown_votes": 0,
-  "yes_votes": 21
+  "yes_votes": 22
  },
  {
   "no_votes": 0,
@@ -4298,6 +4298,13 @@
   "yes_votes": 1
  },
  {
+  "no_votes": 1,
+  "pkg": "com.huawei.phoneservice",
+  "total_votes": 1,
+  "unknown_votes": 0,
+  "yes_votes": 0
+ },
+ {
   "no_votes": 0,
   "pkg": "com.huawei.powergenie",
   "total_votes": 2,
@@ -4874,9 +4881,9 @@
  {
   "no_votes": 69,
   "pkg": "com.miui.analytics",
-  "total_votes": 316,
-  "unknown_votes": 69,
-  "yes_votes": 178
+  "total_votes": 319,
+  "unknown_votes": 70,
+  "yes_votes": 180
  },
  {
   "no_votes": 11,
@@ -4916,9 +4923,9 @@
  {
   "no_votes": 10,
   "pkg": "com.miui.bugreport",
-  "total_votes": 37,
+  "total_votes": 38,
   "unknown_votes": 1,
-  "yes_votes": 26
+  "yes_votes": 27
  },
  {
   "no_votes": 7,
@@ -4972,9 +4979,9 @@
  {
   "no_votes": 26,
   "pkg": "com.miui.contentcatcher",
-  "total_votes": 44,
+  "total_votes": 45,
   "unknown_votes": 4,
-  "yes_votes": 14
+  "yes_votes": 15
  },
  {
   "no_votes": 9,
@@ -5077,9 +5084,9 @@
  {
   "no_votes": 26,
   "pkg": "com.miui.hybrid",
-  "total_votes": 313,
+  "total_votes": 314,
   "unknown_votes": 18,
-  "yes_votes": 269
+  "yes_votes": 270
  },
  {
   "no_votes": 0,
@@ -5103,9 +5110,9 @@
   "yes_votes": 11
  },
  {
-  "no_votes": 4,
+  "no_votes": 5,
   "pkg": "com.miui.micloudsync",
-  "total_votes": 20,
+  "total_votes": 21,
   "unknown_votes": 2,
   "yes_votes": 14
  },
@@ -6776,9 +6783,9 @@
   "yes_votes": 0
  },
  {
-  "no_votes": 7,
+  "no_votes": 8,
   "pkg": "com.oplus.keyguard.personality.clocks",
-  "total_votes": 10,
+  "total_votes": 11,
   "unknown_votes": 0,
   "yes_votes": 3
  },
@@ -7338,9 +7345,9 @@
  {
   "no_votes": 2,
   "pkg": "com.oppo.ctautoregist",
-  "total_votes": 52,
+  "total_votes": 53,
   "unknown_votes": 2,
-  "yes_votes": 48
+  "yes_votes": 49
  },
  {
   "no_votes": 0,
@@ -7662,6 +7669,13 @@
   "pkg": "com.qualcomm.qti.sva",
   "total_votes": 2,
   "unknown_votes": 2,
+  "yes_votes": 0
+ },
+ {
+  "no_votes": 1,
+  "pkg": "com.qualcomm.qti.telephonyservice",
+  "total_votes": 1,
+  "unknown_votes": 0,
   "yes_votes": 0
  },
  {

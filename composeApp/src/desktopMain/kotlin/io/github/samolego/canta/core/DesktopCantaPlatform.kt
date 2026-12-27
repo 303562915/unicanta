@@ -1,5 +1,6 @@
 package io.github.samolego.canta.core
 
+import io.github.samolego.canta.data.imagebed.ImageBed
 import io.github.samolego.canta.util.LogUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -46,6 +47,24 @@ class DesktopCantaPlatform : AdbCantaPlatform(TAG) {
                 .getData(DataFlavor.stringFlavor) as? String
         } catch (e: Exception) {
             null
+        }
+    }
+
+    override suspend fun pickFeedbackImages(remaining: Int): List<ByteArray> = withContext(Dispatchers.IO) {
+        val dialog = FileDialog(null as Frame?, "Select feedback images", FileDialog.LOAD)
+        val files = try {
+            dialog.isMultipleMode = true
+            dialog.isVisible = true
+            dialog.files
+        } finally {
+            dialog.dispose()
+        }
+        files.take(remaining + 1).mapIndexed { index, file ->
+            if (index == remaining || !file.isFile || file.length() !in 1..ImageBed.MAX_BYTES.toLong()) {
+                ByteArray(0)
+            } else {
+                runCatching { file.readBytes() }.getOrElse { ByteArray(0) }
+            }
         }
     }
 

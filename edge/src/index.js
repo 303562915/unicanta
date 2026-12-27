@@ -5,6 +5,7 @@ import { identityCodeWrite } from "./identity-code.js";
 import { accountWrite } from "./account-write.js";
 import { airportWrite, readAirportTags } from "./airport-write.js";
 import { batteryHealth } from "./battery-health.js";
+import { bugReports } from "./bug-reports.js";
 import { commentWrite } from "./comment-write.js";
 import { commentReports } from "./comment-reports.js";
 import { deletionSyncWrite } from "./deletion-sync.js";
@@ -255,6 +256,10 @@ export default {
     if (url.pathname === "/api/v1/comment-reports" || url.pathname === "/api/v1/comment-reports/vote") {
       const reported = await commentReports(request, env);
       if (reported) return reported;
+    }
+
+    if (url.pathname === "/api/v1/bug-reports") {
+      return bugReports(request, env);
     }
 
     if (url.pathname === "/api/v1/comments") {

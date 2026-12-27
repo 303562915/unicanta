@@ -14952,6 +14952,54 @@
   "target": "com.xiaomi.migameservice"
  },
  {
+  "author": "卷卷",
+  "author_id": "26579",
+  "body": "影响锁屏 左下角右下角 快捷方式更换。",
+  "created_at": "2026-12-27T01:49:36.471000Z",
+  "device_model": "一加 13",
+  "id": 1798336176471809,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "ColorOS 17.0.0",
+  "target": "com.oplus.keyguard.personality.clocks"
+ },
+ {
+  "author": "kaorz233",
+  "author_id": "35256",
+  "body": "我这里显示已停用[6]，一切正常",
+  "created_at": "2026-12-27T02:35:40.959000Z",
+  "device_model": "Xiaomi 13",
+  "id": 1798338940959988,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.304",
+  "target": "com.miui.analytics"
+ },
+ {
+  "author": "聪明派大星",
+  "author_id": "31099",
+  "body": "删了之后划下通知栏控制中心是透明的，会看到屏幕看不清控制中心按钮，建议别删。",
+  "created_at": "2026-12-27T03:19:58.214000Z",
+  "device_model": "一加 Ace 6",
+  "id": 1798341598214712,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "ColorOS 16.0.0",
+  "target": "com.oplus.blur"
+ },
+ {
+  "author": "kakabo",
+  "author_id": "13785",
+  "body": "适合新手",
+  "created_at": "2026-12-27T03:55:49.806000Z",
+  "device_model": "OPPO Find X7",
+  "id": 1798343749806002,
+  "kind": "recommend",
+  "parent_id": null,
+  "system_name": "ColorOS 15.0.2",
+  "target": "https://github.com/SagerNet/sing-box"
+ },
+ {
   "author": "ChihayaAnon",
   "author_id": "24590",
   "body": "然后这好玩意好像还需要一些虚拟化环境 不是你有这个玩意就能运行的",

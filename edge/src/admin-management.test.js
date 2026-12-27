@@ -11,6 +11,8 @@ import { describe, expect, it } from "vitest";
 import { adminConsole } from "./admin-console.js";
 import { splitStatements } from "../scripts/sql-statements.mjs";
 import { hyperosReviews } from "./hyperos-reviews.js";
+import { hmacFingerprint } from "./identity.js";
+import { onRequest as bugReportsRoute } from "../../edge-pages/functions/api/v1/bug-reports.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const MIGRATIONS_DIR = resolve(HERE, "..", "migrations");
@@ -176,6 +178,90 @@ describe("admin management — 仪表盘与审计", () => {
     expect(detail.status).toBe(200);
     expect(detail.json).toBeTruthy();
     expect(detail.text).not.toContain(ADMIN_TOKEN);
+  });
+});
+
+describe("软件反馈 — 客户端与后台共用同一份状态", () => {
+  const token = "fixture-bug-reporter-token";
+  const requestId = "b829632b-ef08-46c1-879a-6bbf1c446dff";
+  const folder = "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/bug-feedback/" + requestId + "/";
+  const images = Array.from({ length: 5 }, (_, index) => folder + String(index).repeat(64) + ".png");
+  const report = { title: "电池页面", body: "下拉后进度卡在 50%", requestId, images };
+
+  async function setup() {
+    const env = makeEnv({ IDENTITY_HMAC_SECRET: "fixture-bug-reports-identity-secret-12345" });
+    seedUser(env);
+    const fingerprint = await hmacFingerprint(env.IDENTITY_HMAC_SECRET, "token", token);
+    env.DB.run("UPDATE identity_credential_fingerprint SET fingerprint = ? WHERE user_id = '10001'", fingerprint);
+    return env;
+  }
+
+  async function call(env, { query = "", body, identity = "" } = {}) {
+    const request = new Request("https://edge.test/api/v1/bug-reports" + query, {
+      method: body ? "POST" : "GET",
+      headers: identity ? { "X-Canta-Token": identity } : {},
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const response = await bugReportsRoute({ request, env });
+    return { status: response.status, json: await response.json() };
+  }
+
+  it("限制五张同一反馈目录的图片，身份来自账号，断网重试只新增一条", async () => {
+    const env = await setup();
+    const preflight = await bugReportsRoute({ env, request: new Request("https://edge.test/api/v1/bug-reports", {
+      method: "OPTIONS",
+      headers: { Origin: "https://303562915.github.io", "Access-Control-Request-Method": "POST" },
+    }) });
+    expect(preflight.status).toBe(204);
+    expect(preflight.headers.get("Access-Control-Allow-Headers")).toContain("X-Canta-Token");
+    expect((await call(env, { body: report })).status).toBe(401);
+    expect((await call(env, { query: "?scope=mine" })).status).toBe(401);
+    for (const invalid of [
+      { title: "  " }, { body: "" }, { body: "x".repeat(4001) },
+      { images: [...images, folder + "a".repeat(64) + ".jpg"] },
+      { images: [images[0].replace("/bug-feedback/", "/other/")] },
+      { images: [images[0].replace(requestId, crypto.randomUUID())] },
+    ]) {
+      expect((await call(env, { body: { ...report, ...invalid }, identity: token })).status).toBe(400);
+    }
+    const created = await call(env, { body: { ...report, status: "fixed", user_id: "999" }, identity: token });
+    expect(created.status).toBe(201);
+    expect(created.json.item).toMatchObject({ status: "pending", images, id: "1" });
+    expect(created.json.item).not.toHaveProperty("user_id");
+    const repeated = await call(env, { body: report, identity: token });
+    expect(repeated).toEqual({ status: 200, json: created.json });
+    expect((await call(env, { body: { ...report, body: "编辑后的正文" }, identity: token })).status).toBe(409);
+    expect(env.DB.get("SELECT count(*) AS n FROM bug_reports").n).toBe(1);
+  });
+
+  it("按账号和状态分页，管理员可更新状态并防止过时操作覆盖新状态", async () => {
+    const env = await setup();
+    const { json: { item } } = await call(env, { body: report, identity: token });
+    env.DB.run(
+      "INSERT INTO bug_reports(user_id, request_id, title, body, images, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      "10002", crypto.randomUUID(), "另一个问题", "详情", "[]", S24, S24,
+    );
+    const firstPage = await call(env, { query: "?scope=all&limit=1" });
+    expect(firstPage.json.nextBefore).toBe("2");
+    expect((await call(env, { query: "?before=2" })).json).toEqual({ items: [item], nextBefore: null });
+    expect((await call(env, { query: "?scope=mine", identity: token })).json.items).toEqual([item]);
+    expect((await call(env, { query: "?scope=fixed" })).json.items).toEqual([]);
+    const reader = "fixture-readonly-1234567";
+    const editor = "fixture-content-1234567";
+    seedCredential(env, reader, "readonly");
+    seedCredential(env, editor, "content");
+    const list = await authed(env, "bug-reports-list", { status: "pending", q: "50%" }, reader);
+    expect(list.json).toMatchObject({ total: 1, items: [{ id: item.id, user_id: "10001", images }] });
+    const change = { id: item.id, status: "accepted", expected_status: "pending" };
+    expect((await authed(env, "bug-report-status", change, reader)).status).toBe(403);
+    expect((await authed(env, "bug-report-status", change, editor)).json.item.status).toBe("accepted");
+    expect((await authed(env, "bug-report-status", { ...change, status: "rejected" }, editor)).status).toBe(409);
+    expect((await call(env, { query: "?scope=fixed" })).json.items).toEqual([]);
+    const fixed = { ...change, status: "fixed", expected_status: "accepted" };
+    expect((await authed(env, "bug-report-status", fixed, editor)).status).toBe(200);
+    expect((await call(env, { query: "?scope=fixed" })).json.items).toMatchObject([{ id: item.id, status: "fixed" }]);
+    expect((await authed(env, "bug-report-detail", { id: item.id }, reader)).json.status).toBe("fixed");
+    expect(env.DB.get("SELECT count(*) AS n FROM admin_audit_events WHERE action = 'bug-report-status'").n).toBe(2);
   });
 });
 

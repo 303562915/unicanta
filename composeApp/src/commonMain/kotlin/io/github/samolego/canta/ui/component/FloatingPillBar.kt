@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -40,7 +41,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -60,16 +60,15 @@ import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.shadow.Shadow as DropShadow
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -86,13 +85,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.LayerBackdrop
@@ -113,11 +111,9 @@ import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.ui.fl.isDark
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sign
 
@@ -142,6 +138,8 @@ private val DockBarPadding = 4.dp
 private val DockEdgeMargin = 21.dp
 private val DockShadowRoom = 8.dp
 private val DockMaxItemExtent = 86.dp
+private val DockWidestPhone = 440.dp
+private val DockTouchSlop = 18.dp
 private val DockMinCell = 54.dp
 private val DockTitleRoom = 12.dp
 private val DockCrowdedOverlap = 20.dp
@@ -172,6 +170,7 @@ private const val DockLiftStiffness = 420f
 private const val DockTrackStiffness = 2000f
 private const val DockLiftSnap = 0.975f
 private const val DockLiftRelease = 0.04f
+private const val DockVisibleLift = 1f / 255f
 private const val DockGlowPeak = 0.06f
 private const val DockGlowReachDp = 28f
 private const val DockGlowInStiffness = 4000f
@@ -364,10 +363,7 @@ fun FloatingPillBar(
 }
 
 // ---------------------------------------------------------------------------
-// 按 v3ray MainNavigationBar.kt 的 GlassDockLayout 移植：
-//  - 弹簧用 DockMotion + withFrameNanos 帧循环（换目标保留速度，跟手）；
-//  - 镜片与底板都是 width(maxLens).fillMaxHeight()、默认中心原点缩放，上下对称；
-//  - 镜片里的图标是「隐形主色行」被 layerBackdrop 录下来，由镜片折射/放大，不再单独缩放内容。
+// The raised glass and the tinted destination copy share Prism's lens bounds.
 // ---------------------------------------------------------------------------
 @Composable
 private fun FloatingDock(
@@ -419,8 +415,8 @@ private fun FloatingDock(
         lineHeight = DockLabelLeading,
     )
     val barShape: Shape = RoundedCornerShape(percent = 50)
-    val surface = FlSurfaceLevel.floatingOf(colors).colorOf(colors)
-    val containerColor = surface
+    val surface = FlSurfaceLevel.floatingOf(colors)
+    val containerColor = surface.colorOf(colors)
     val shadowColor = Color.Black
     val shadowStrength = if (dark) 3f else 1f
     val hairlineColor = when {
@@ -434,7 +430,6 @@ private fun FloatingDock(
 
     // Prism UI LensContent keeps a separate captured tab row; the copy itself has no white plate.
     val tabsBackdrop = if (lensGlass) rememberLayerBackdrop() else null
-    val lensBackdrop = tabsBackdrop
     // LensGlass samples the rendered dock surface, not only the page behind it.
     val barBackdrop = if (lensGlass) rememberLayerBackdrop() else null
 
@@ -442,7 +437,11 @@ private fun FloatingDock(
         modifier = modifier.fillMaxWidth(),
         contentAlignment = Alignment.BottomCenter,
     ) {
-        val cap: Dp = if (tabsCount >= DockFullWidthCount) Dp.Unspecified else (DockMaxItemExtent * tabsCount + DockBarPadding * 4)
+        val cap = if (tabsCount >= DockFullWidthCount) {
+            DockWidestPhone - DockEdgeMargin * 2
+        } else {
+            DockMaxItemExtent * tabsCount + DockBarPadding * 4
+        }
         Box(
             modifier = Modifier
                 .padding(
@@ -452,7 +451,7 @@ private fun FloatingDock(
                     bottom = bottomMargin,
                 )
                 .height(DockBarHeight)
-                .then(if (cap.isSpecified) Modifier.widthIn(max = cap) else Modifier)
+                .widthIn(max = cap)
                 .fillMaxWidth(),
         ) {
             DockBarContent(
@@ -462,7 +461,6 @@ private fun FloatingDock(
                 selectedIndex = selectedIndex,
                 lastIndex = lastIndex,
                 backdrop = backdrop,
-                lensBackdrop = lensBackdrop,
                 tabsBackdrop = tabsBackdrop,
                 barBackdrop = barBackdrop,
                 glass = glass,
@@ -470,6 +468,7 @@ private fun FloatingDock(
                 lensGlass = lensGlass,
                 containerColor = containerColor,
                 platterColor = platterColor,
+                solidPlatterColor = surface.raised.colorOf(colors),
                 glassTint = glassTint,
                 shadowColor = shadowColor,
                 shadowStrength = shadowStrength,
@@ -542,7 +541,6 @@ private fun DockBarContent(
     selectedIndex: Int,
     lastIndex: Int,
     backdrop: LayerBackdrop?,
-    lensBackdrop: Backdrop?,
     tabsBackdrop: LayerBackdrop?,
     barBackdrop: LayerBackdrop?,
     glass: FlGlass,
@@ -550,6 +548,7 @@ private fun DockBarContent(
     lensGlass: Boolean,
     containerColor: Color,
     platterColor: Color,
+    solidPlatterColor: Color,
     glassTint: Color,
     shadowColor: Color,
     shadowStrength: Float,
@@ -572,7 +571,7 @@ private fun DockBarContent(
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val barWidthPx = constraints.maxWidth.toFloat()
-        val innerPadPx = with(density) { DockBarPadding.toPx() }
+        val innerPadPx = with(density) { DockBarPadding.roundToPx().toFloat() }
         val contentWidthPx = (barWidthPx - innerPadPx * 2f).coerceAtLeast(1f)
         val innerHeightPx = (constraints.maxHeight - innerPadPx * 2f).coerceAtLeast(1f)
 
@@ -610,9 +609,7 @@ private fun DockBarContent(
         val wakeChannel = remember { Channel<Unit>(Channel.CONFLATED) }
         val motion = remember { DockMotion(selectedIndex.toFloat()) { wakeChannel.trySend(Unit) } }
         var pressedIndex by remember { mutableIntStateOf(-1) }
-        var dragging by remember { mutableStateOf(false) }
         var dropping by remember { mutableStateOf(false) }
-        var pressX by remember { mutableFloatStateOf(0f) }
         val glowX = remember { mutableFloatStateOf(0f) }
         val glowY = remember { mutableFloatStateOf(0f) }
         val lastTapAt = remember { longArrayOf(0L) }
@@ -685,14 +682,12 @@ private fun DockBarContent(
         }
 
         val gestureModifier = Modifier.pointerInput(motion, tabsCount) {
-            val slop = min(viewConfiguration.touchSlop, 2.dp.toPx())
+            val slop = DockTouchSlop.toPx() // Flutter's kTouchSlop in logical pixels.
             val tracker = VelocityTracker()
             awaitEachGesture {
-                val down = awaitFirstDown(requireUnconsumed = false)
+                val down = awaitFirstDown()
                 var pressed = indexAt(positionAt(down.position.x))
                 pressedIndex = pressed
-                pressX = down.position.x
-                dragging = false
                 dropping = false
                 tracker.resetTracking()
                 tracker.addPosition(down.uptimeMillis, down.position)
@@ -705,15 +700,15 @@ private fun DockBarContent(
                 motion.lens.to(pressed.toFloat(), DockTravelStiffness, DockTravelRatio)
                 motion.wake()
 
-                var wasDragging = false
+                var dragging = false
                 while (true) {
                     val event = awaitPointerEvent()
-                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                    val up = change.changedToUpIgnoreConsumed()
-                    if (up || !change.pressed) {
-                        tracker.addPosition(change.uptimeMillis, change.position)
+                    val change = event.changes.firstOrNull { it.id == down.id }
+                    val up = change?.changedToUp() == true
+                    if (up || change == null || change.isConsumed) {
+                        if (change != null) tracker.addPosition(change.uptimeMillis, change.position)
                         val velocityX = tracker.calculateVelocity().x
-                        val target = if (up && wasDragging) {
+                        val target = if (up && dragging) {
                             val pitch = metricsState.value.pitchAt(motion.lens.target) * density.density
                             val direction = if (ltrState.value) 1f else -1f
                             val lead = velocityX / pitch.coerceAtLeast(1f) * direction * 0.1f
@@ -724,7 +719,6 @@ private fun DockBarContent(
                             pressed
                         }
                         pressedIndex = -1
-                        dragging = false
                         dropping = true
                         motion.lens.to(
                             (if (up) target else selectedState.value).toFloat(),
@@ -736,8 +730,11 @@ private fun DockBarContent(
                         motion.glow.to(0f, DockGlowOutStiffness, 1f)
                         motion.glowSpread.to(1f, DockGlowOutStiffness, 1f)
                         motion.wake()
-                        if (up) {
-                            if (wasDragging) select(target) else tap(target, change.uptimeMillis)
+                        if (up && change != null) {
+                            change.consume()
+                            if (dragging) select(target) else tap(target, change.uptimeMillis)
+                        } else {
+                            lastTapAt[0] = 0L
                         }
                         break
                     }
@@ -745,9 +742,9 @@ private fun DockBarContent(
                     tracker.addPosition(change.uptimeMillis, change.position)
                     glowX.floatValue = change.position.x
                     glowY.floatValue = change.position.y
-                    if (!dragging && abs(change.position.x - pressX) >= slop) {
+                    if (!dragging && abs(change.position.x - down.position.x) >= slop) {
                         dragging = true
-                        wasDragging = true
+                        lastTapAt[0] = 0L
                     }
                     if (dragging) {
                         change.consume()
@@ -785,37 +782,32 @@ private fun DockBarContent(
         // Read the springs in composition so every frame invalidates the dock's layers.
         // Reading them only inside draw/layer lambdas left the lens visually static.
         val lensPosition = motion.lens.value
-        val liftProgress = motion.lift.value
+        val liftProgress = motion.lift.value.coerceIn(0f, 1f)
         val jellyValue = motion.jelly.value
         val stretchValue = motion.stretch.value
         val swellValue = motion.swell.value
         val glowValue = motion.glow.value
         val glowSpreadValue = motion.glowSpread.value
 
-        val lensSurfaceBackdrop = barBackdrop ?: backdrop
-        // Prism lensRect: both axes grow with lift and share the jelly geometry.
-        // The same Rect is used by the lens layers and by the normal-row exclusion clip.
-        val lensRectForDraw: () -> Rect = {
-            val progress = liftProgress
-            val lens = metricsState.value.lensAt(lensPosition) * density.density
-            val center = metricsState.value.centerAt(lensPosition) * density.density
-            val growth = with(density) { (DockLensGrowth * 2f).dp.toPx() } * progress
-            val width = (lens + growth) * (1f + jellyValue)
-            val heightScale = (1f - jellyValue * DockJellyAspect).coerceAtLeast(0.2f)
-            val height = (innerHeightPx + growth) * heightScale
-            val centerX = if (ltrState.value) center else contentWidthPx - center
-            val centerY = innerHeightPx / 2f
-            Rect(
-                left = centerX - width / 2f,
-                top = centerY - height / 2f,
-                right = centerX + width / 2f,
-                bottom = centerY + height / 2f,
-            )
+        val glassLifted = liftProgress > DockVisibleLift && lensGlass && tabsBackdrop != null && barBackdrop != null
+        val lens = metrics.lensAt(lensPosition) * density.density
+        val center = metrics.centerAt(lensPosition) * density.density
+        val growth = with(density) { (DockLensGrowth * 2f).dp.toPx() } * liftProgress
+        val width = ((lens + growth) * (1f + jellyValue)).roundToInt().coerceAtLeast(1)
+        val heightScale = (1f - jellyValue * DockJellyAspect).coerceAtLeast(0.2f)
+        val height = ((innerHeightPx + growth) * heightScale).roundToInt().coerceAtLeast(1)
+        val centerX = if (ltr) center else contentWidthPx - center
+        val left = (centerX - width / 2f).roundToInt()
+        val top = ((innerHeightPx - height) / 2f).roundToInt()
+        val lensRect = Rect(left.toFloat(), top.toFloat(), (left + width).toFloat(), (top + height).toFloat())
+        // Measure the lens at its full size, even when it rises beyond the padded row.
+        // The physical placement and the row cutout use the same pixel bounds in LTR and RTL.
+        val lensFrame = Modifier.layout { measurable, constraints ->
+            val lensLayer = measurable.measure(Constraints.fixed(width, height))
+            layout(constraints.maxWidth, constraints.maxHeight) {
+                lensLayer.place(left, top)
+            }
         }
-        val lensRect = lensRectForDraw()
-        val lensOffset = IntOffset(lensRect.left.roundToInt(), lensRect.top.roundToInt())
-        val lensWidth = with(density) { lensRect.width.toDp() }
-        val lensHeight = with(density) { lensRect.height.toDp() }
 
         Box(
             modifier = Modifier
@@ -903,27 +895,22 @@ private fun DockBarContent(
             // 内容不裁到胶囊：长按镜片抬高时要能超出底栏上下（FlClash 的 lift）。
             Box(modifier = Modifier.fillMaxSize()) {
                 Box(modifier = Modifier.fillMaxSize().padding(DockBarPadding)) {
-                    // 1) 选中底板：静止态维持主题选中色；抬升时淡出，由独立镜片层接管材质。
+                    val selectionFill = if (lensGlass) {
+                        platterColor.copy(alpha = 0.85f * (1f - liftProgress))
+                    } else {
+                        lerp(solidPlatterColor, scheme.onSurface, 0.08f * liftProgress)
+                    }
                     Box(
-                        modifier = Modifier
-                            .graphicsLayer { alpha = (1f - liftProgress).coerceIn(0f, 1f) }
-                            .offset { lensOffset }
-                            .width(lensWidth)
-                            .height(lensHeight)
-                            .clip(barShape)
-                            .background(platterColor.copy(alpha = 0.85f)),
+                        modifier = lensFrame.background(selectionFill, barShape),
                     )
 
                     // 2) 外层 LensGlass：在可见导航行之前，和 Prism 的 _GlassLens 顺序一致。
-                    if (lensGlass && lensBackdrop != null && lensSurfaceBackdrop != null) {
+                    if (glassLifted && barBackdrop != null) {
                         Box(
-                            modifier = Modifier
-                                .offset { lensOffset }
-                                .width(lensWidth)
-                                .height(lensHeight)
+                            modifier = lensFrame
                                 .drawBackdrop(
-                                    backdrop = lensSurfaceBackdrop,
-                                    shape = { RoundedCornerShape(percent = 50) },
+                                    backdrop = barBackdrop,
+                                    shape = { barShape },
                                     effects = {
                                         val progress = liftProgress
                                         lens(
@@ -958,24 +945,19 @@ private fun DockBarContent(
                         modifier = Modifier
                             .fillMaxSize()
                             .then(
-                                if (lensGlass) {
+                                if (glassLifted) {
                                     Modifier.drawWithContent {
-                                        if (liftProgress > 0.001f) {
-                                            val rect = lensRectForDraw()
-                                            val radius = min(rect.width, rect.height) / 2f
-                                            val lensPath = Path().apply {
-                                                addRoundRect(
-                                                    RoundRect(
-                                                        rect = rect,
-                                                        cornerRadius = CornerRadius(radius, radius),
-                                                    )
-                                                )
-                                            }
-                                            clipPath(lensPath, ClipOp.Difference) {
-                                                this@drawWithContent.drawContent()
-                                            }
-                                        } else {
-                                            drawContent()
+                                        val radius = min(lensRect.width, lensRect.height) / 2f
+                                        val lensPath = Path().apply {
+                                            addRoundRect(
+                                                RoundRect(
+                                                    rect = lensRect,
+                                                    cornerRadius = CornerRadius(radius, radius),
+                                                ),
+                                            )
+                                        }
+                                        clipPath(lensPath, ClipOp.Difference) {
+                                            this@drawWithContent.drawContent()
                                         }
                                     }
                                 } else {
@@ -1000,9 +982,8 @@ private fun DockBarContent(
                         }
                     }
 
-                    // 3) Prism UI LensContent: capture the tab row in its own layer; the copy has no
-                    //    background plate. Only the selected content is lifted to primary.
-                    if (tabsBackdrop != null) {
+                    // Capture the primary-colour copy with each tab scaled about its own centre.
+                    if (glassLifted && tabsBackdrop != null) {
                         Row(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -1023,19 +1004,11 @@ private fun DockBarContent(
                                 )
                             }
                         }
-                    }
-
-                    // 4) 内层 LensContent：Standard 显示清晰主色，Extreme 额外折射；无白色底板。
-                    //    与 Prism LensContent 一样，只放大透镜内的内容拷贝，不缩放整行采样层。
-                    if (lensGlass && lensBackdrop != null) {
                         Box(
-                            modifier = Modifier
-                                .offset { lensOffset }
-                                .width(lensWidth)
-                                .height(lensHeight)
+                            modifier = lensFrame
                                 .drawBackdrop(
-                                    backdrop = lensBackdrop,
-                                    shape = { RoundedCornerShape(percent = 50) },
+                                    backdrop = tabsBackdrop,
+                                    shape = { barShape },
                                     effects = {
                                         if (glass == FlGlass.Extreme) {
                                             val progress = liftProgress
@@ -1049,13 +1022,6 @@ private fun DockBarContent(
                                     },
                                     highlight = null,
                                     shadow = null,
-                                    onDrawBackdrop = { drawBackdrop ->
-                                        val copyScale = 1f + (DockTabPressScale - 1f) * liftProgress
-                                        val center = Offset(size.width / 2f, size.height / 2f)
-                                        withTransform({ scale(copyScale, copyScale, center) }) {
-                                            drawBackdrop()
-                                        }
-                                    },
                                 ),
                         )
                     }
@@ -1078,6 +1044,8 @@ private fun DockedDock(
     val colors = MaterialTheme.colorScheme
     val systemBottom = WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()
     val selectedIndex = items.indexOfFirst { it.selected }.coerceAtLeast(0)
+    val currentOnSelect by rememberUpdatedState(onSelect)
+    val currentOnReselect by rememberUpdatedState(onReselect)
     val labelStyle = TextStyle(
         fontWeight = FontWeight.Medium,
         fontSize = DockLabelSize,
@@ -1091,15 +1059,23 @@ private fun DockedDock(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         items.forEachIndexed { index, item ->
+            val selected = index == selectedIndex
             DockEntry(
                 item = item,
-                tinted = index == selectedIndex,
+                tinted = selected,
                 widthDp = null,
                 labelStyle = labelStyle,
                 scale = { 1f },
-                modifier = Modifier.weight(1f).height(DockBarHeight),
+                modifier = Modifier.weight(1f).height(DockBarHeight)
+                    .pointerInput(item.key, selected) {
+                        if (selected) {
+                            detectTapGestures(onDoubleTap = { currentOnReselect(item.key) })
+                        } else {
+                            detectTapGestures(onTap = { currentOnSelect(item.key) })
+                        }
+                    },
                 onActivate = {
-                    if (index == selectedIndex) onReselect(item.key) else onSelect(item.key)
+                    if (selected) onReselect(item.key) else onSelect(item.key)
                 },
             )
         }
