@@ -1,6 +1,6 @@
 {
  "source": "catalog",
- "updatedAt": "2026-12-25T16:45:41.553Z",
+ "updatedAt": "2026-12-27T07:29:19.777Z",
  "count": 73,
  "entries": [
   {
@@ -3489,7 +3489,11 @@
    "slug": "taohuayuan",
    "icon": "https://303562915.github.io/unicanta/airports/icons/taohuayuan.png",
    "plans": [],
-   "promo": null,
+   "promo": {
+    "discount": 5,
+    "until": "2026-12-27",
+    "note": "🎉🌸【桃花源 2027 元旦特惠】全场 75 折限时开启！ 亲爱的桃花源用户： 辞旧迎新，感谢大家一路以来的支持与陪伴！值此 2027 元旦佳节来临之际，桃花源正式开启跨年 75 折回馈活动，新购、续费、囤货一步到位👇 ━━━━━━━"
+   },
    "signupUrl": "https://ph.xn--7xv510d.xyz/#/register?code=M8gvPtz7"
   },
   {
