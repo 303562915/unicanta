@@ -1418,6 +1418,12 @@
  {
   "choice": "Recommended",
   "dimension": "level",
+  "pkg": "com.miui.contentcatcher",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
   "pkg": "com.miui.dmregservice",
   "votes": 6
  },
@@ -1935,7 +1941,7 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.oplus.keyguard.personality.clocks",
-  "votes": 4
+  "votes": 5
  },
  {
   "choice": "Expert",
