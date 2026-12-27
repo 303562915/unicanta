@@ -46,15 +46,15 @@ fun GroupAvatarView(
     @Suppress("UNUSED_PARAMETER") systemSize: Dp = size,
 ) {
     val url = avatarUrl.trim()
-    // 缓存命中就直接画，不再闪一下拼图。
-    var bitmap by remember(url) { mutableStateOf(cachedAvatar(url)) }
+    // 首帧只查内存；磁盘读取与解码放到后台，避免一屏头像同时卡住 UI。
+    var bitmap by remember(url) { mutableStateOf(peekCachedAvatar(url)) }
 
     LaunchedEffect(url) {
         if (url.isEmpty()) {
             bitmap = null
             return@LaunchedEffect
         }
-        cachedAvatar(url)?.let {
+        loadCachedAvatar(url)?.let {
             bitmap = it
             return@LaunchedEffect
         }

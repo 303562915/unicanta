@@ -50,7 +50,10 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import io.github.samolego.canta.generated.resources.ua_view_avatar
@@ -159,6 +162,9 @@ private object AvatarCache {
     /** 排队中的那一次写入；新的失败进来就把旧的取消，只留最后一次。 */
     private var flushJob: Job? = null
 
+    /** 头像缓存落盘串行化：一屏几十张图共用一次写线程，避免多个文件同时写坏。 */
+    private val writeLock = Mutex()
+
     /** 防抖后的 [flushMisses]：连着一屏 404 只落一次盘。 */
     fun scheduleFlush() {
         flushJob?.cancel()
@@ -174,11 +180,34 @@ private object AvatarCache {
      * 盘读是同步的（见 [ImageStore.read]），为的是首帧就能画照片、不闪首字；那一层自己会懒读并
      * 缓存整份 blob，所以这里的开销只在冷启动第一次访问时付一次。
      */
+    fun peek(url: String): ImageBitmap? = synchronized(map) { map[url.trim()] }
+
+    /** 只读磁盘字节；磁盘读取由调用方放到后台线程。 */
+    fun readBytes(url: String): ByteArray? {
+        val key = url.trim()
+        if (key.isEmpty()) return null
+        return store?.read(key)
+    }
+
+    /** 后台解码完成后把位图放回内存，已有值时不覆盖。 */
+    fun putIfAbsent(url: String, bitmap: ImageBitmap) {
+        val key = url.trim()
+        if (key.isEmpty()) return
+        synchronized(map) {
+            if (map[key] == null) {
+                if (map.size >= AVATAR_CACHE_ENTRIES) map.clear()
+                map[key] = bitmap
+            }
+        }
+    }
+
     fun read(url: String): ImageBitmap? {
         val key = url.trim()
-        map[key]?.let { return it }
+        synchronized(map) { map[key] }?.let { return it }
         val bytes = store?.read(key) ?: return null
-        return runCatching { bytes.decodeToImageBitmap() }.getOrNull()?.also { map[key] = it }
+        val decoded = runCatching { bytes.decodeToImageBitmap() }.getOrNull() ?: return null
+        synchronized(map) { if (map[key] == null) map[key] = decoded }
+        return decoded
     }
 
     /** 内存 + 盘：内存那份给同一趟用，盘上那份给下一次冷启动用。 */
@@ -188,9 +217,13 @@ private object AvatarCache {
         // 拿到图说明这个人现在有头像了：盘上那笔负缓存必须一起清掉，否则下次冷启动还会跳过这张。
         // 只有真的记过一笔才回写盘，别让每次下载成功都去重写一遍文件。
         if (misses.remove(key) != null) scheduleFlush()
-        if (map.size >= AVATAR_CACHE_ENTRIES) map.clear()
-        map[key] = bitmap
-        if (bytes != null) store?.write(key, bytes)
+        synchronized(map) {
+            if (map.size >= AVATAR_CACHE_ENTRIES) map.clear()
+            map[key] = bitmap
+        }
+        if (bytes != null) {
+            flushScope.launch { writeLock.withLock { runCatching { store?.write(key, bytes) } } }
+        }
         noteWritten(key)
     }
 
@@ -263,6 +296,26 @@ fun personAvatarUrl(owner: String): String {
  * 当成缓存命中画出来，以为没换成功。
  */
 internal fun cachedAvatar(url: String): ImageBitmap? = AvatarCache.read(url)
+
+/** 只查内存，供首帧组合使用，避免同步读盘和解码。 */
+internal fun peekCachedAvatar(url: String): ImageBitmap? = AvatarCache.peek(url)
+
+/** 冷启动缓存读取与图片解码移到后台，避免阻塞首屏绘制。 */
+private val avatarCacheReadSlots = Semaphore(permits = 6)
+
+internal suspend fun loadCachedAvatar(url: String): ImageBitmap? {
+    val key = url.trim()
+    if (key.isEmpty()) return null
+    peekCachedAvatar(key)?.let { return it }
+    return avatarCacheReadSlots.withPermit {
+        val bytes = withContext(Dispatchers.IO) { AvatarCache.readBytes(key) } ?: return@withPermit null
+        val decoded = withContext(Dispatchers.Default) {
+            runCatching { bytes.decodeToImageBitmap() }.getOrNull()
+        } ?: return@withPermit null
+        AvatarCache.putIfAbsent(key, decoded)
+        peekCachedAvatar(key) ?: decoded
+    }
+}
 
 /** 把 [bitmap] 记到 [url] 名下；[url] 为空或位图为空时什么也不做。只更新内存，不落盘。 */
 internal fun cacheAvatar(url: String, bitmap: ImageBitmap) = AvatarCache.write(url, bitmap, null)
@@ -348,6 +401,9 @@ internal object AvatarLoader {
      */
     private val inFlight = mutableMapOf<String, Deferred<ByteArray?>>()
 
+    /** 多头像页面（赞助墙、评论列表）同时出现时限制下载并发，避免把网络和解码线程打满。 */
+    private val requestSlots = Semaphore(permits = 6)
+
     /**
      * 服务器明确说「这个地址没有图」的那些地址（404/403/410）。
      *
@@ -369,14 +425,17 @@ internal object AvatarLoader {
     suspend fun load(url: String, persist: (String, ByteArray) -> Unit = AvatarCache::persist): ImageBitmap? {
         val key = url.trim()
         val bytes = bytesOf(key) ?: return null
-        return runCatching { bytes.decodeToImageBitmap() }
-            .onSuccess {
+        return withContext(Dispatchers.Default) {
+            val decoded = runCatching { bytes.decodeToImageBitmap() }.getOrNull()
+            if (decoded != null) {
                 lock.withLock { missing.remove(key) }
-                // 下载成功就落盘：冷启动先画照片，不再闪首字（见 [AvatarCache.bind]）。
-                persist(key, bytes)
+                // 解码在后台；落盘再切到 IO，避免大段 Base64 编码和文件写入拖住界面线程。
+                withContext(Dispatchers.IO) { persist(key, bytes) }
+            } else {
+                LogUtils.w(AVATAR_TAG, "头像不是图（${bytes.size} 字节）：$key")
             }
-            .onFailure { LogUtils.w(AVATAR_TAG, "头像不是图（${bytes.size} 字节）：$key") }
-            .getOrNull()
+            decoded
+        }
     }
 
     private suspend fun bytesOf(url: String): ByteArray? {
@@ -402,33 +461,35 @@ internal object AvatarLoader {
         return winner.await()
     }
 
-    private suspend fun fetch(url: String): ByteArray? = withTimeoutOrNull(12_000) {
-        // 只从自己那台图床取图：别的地址（被人改成跳转目标的直链、共享进来的外链）不问。
-        if (!isOwnImageBed(url)) {
-            LogUtils.w(AVATAR_TAG, "头像地址不在自家图床上，跳过：$url")
-            return@withTimeoutOrNull null
+    private suspend fun fetch(url: String): ByteArray? = requestSlots.withPermit {
+        withTimeoutOrNull(12_000) {
+            // 只从自己那台图床取图：别的地址（被人改成跳转目标的直链、共享进来的外链）不问。
+            if (!isOwnImageBed(url)) {
+                LogUtils.w(AVATAR_TAG, "头像地址不在自家图床上，跳过：$url")
+                return@withTimeoutOrNull null
+            }
+            runCatching {
+                // 跟随重定向在 client 那边已经关掉（见 `DisableRedirects`），所以 3xx 会原样回到这里。
+                // `Referer` 见 [ImageBed.REFERER]：现在只带不校验，给图床那边将来按来源挡外链铺路。
+                val response = client.get(url) {
+                    header(HttpHeaders.UserAgent, USER_AGENT)
+                    header("Referer", ImageBed.REFERER)
+                }
+                if (!response.status.isSuccess()) {
+                    // 4xx = 这个地址本来就没有图（没设过头像的占多数），记下来别反复问；
+                    // 3xx（关掉了跟随，所以能看见它）= 图床把这张图指到别处去了，**不是**"这人没头像"，
+                    // 更不能记那一笔；5xx / 超时 / 断流 = 这一次没成，同样不记。
+                    val code = response.status.value
+                    if (code in 400..499) lock.withLock { missing[url] = true } else lock.withLock { missing.remove(url) }
+                    LogUtils.w(AVATAR_TAG, "头像没取到 $code：$url")
+                    null
+                } else {
+                    val bytes = response.body<ByteArray>().takeIf { it.isNotEmpty() }
+                    if (bytes == null) LogUtils.w(AVATAR_TAG, "头像是空响应：$url")
+                    bytes
+                }
+            }.getOrNull()
         }
-        runCatching {
-            // 跟随重定向在 client 那边已经关掉（见 `DisableRedirects`），所以 3xx 会原样回到这里。
-            // `Referer` 见 [ImageBed.REFERER]：现在只带不校验，给图床那边将来按来源挡外链铺路。
-            val response = client.get(url) {
-                header(HttpHeaders.UserAgent, USER_AGENT)
-                header("Referer", ImageBed.REFERER)
-            }
-            if (!response.status.isSuccess()) {
-                // 4xx = 这个地址本来就没有图（没设过头像的占多数），记下来别反复问；
-                // 3xx（关掉了跟随，所以能看见它）= 图床把这张图指到别处去了，**不是**"这人没头像"，
-                // 更不能记那一笔；5xx / 超时 / 断流 = 这一次没成，同样不记。
-                val code = response.status.value
-                if (code in 400..499) lock.withLock { missing[url] = true } else lock.withLock { missing.remove(url) }
-                LogUtils.w(AVATAR_TAG, "头像没取到 $code：$url")
-                null
-            } else {
-                val bytes = response.body<ByteArray>().takeIf { it.isNotEmpty() }
-                if (bytes == null) LogUtils.w(AVATAR_TAG, "头像是空响应：$url")
-                bytes
-            }
-        }.getOrNull()
     }
 }
 
@@ -481,15 +542,15 @@ fun UserAvatar(
         AvatarCache.watch(key, handler)
         onDispose { AvatarCache.unwatch(key, handler) }
     }
-    // 命中缓存时连一帧首字母都不闪：remember 的初值就是缓存里那一张。
-    var bitmap by remember(key) { mutableStateOf(cachedAvatar(key)) }
+    // 首帧只查内存；磁盘读取与解码放到后台，避免一屏头像同时卡住 UI。
+    var bitmap by remember(key) { mutableStateOf(peekCachedAvatar(key)) }
 
     LaunchedEffect(key, revision) {
         if (key.isEmpty()) {
             bitmap = null
             return@LaunchedEffect
         }
-        val hit = cachedAvatar(key)
+        val hit = loadCachedAvatar(key)
         if (hit != null) {
             bitmap = hit
             return@LaunchedEffect

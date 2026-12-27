@@ -77,40 +77,44 @@ class ImageStore(
     }
 
     /** 这个地址上次拿回来的字节；盘上没有（或解不出来）就是 null。 */
-    fun read(url: String): ByteArray? {
+    fun read(url: String): ByteArray? = synchronized(this) {
         val key = url.trim()
-        if (key.isEmpty()) return null
-        val data = blob().entries.firstOrNull { it.url == key }?.data ?: return null
-        return runCatching { Base64.decode(data) }.getOrNull()
+        if (key.isEmpty()) return@synchronized null
+        val data = blob().entries.firstOrNull { it.url == key }?.data ?: return@synchronized null
+        runCatching { Base64.decode(data) }.getOrNull()
     }
 
     /** 移除缓存中的字节；用于释放已经成功发送或主动丢弃的待发送图片。 */
     fun remove(url: String) {
-        val key = url.trim()
-        if (key.isEmpty()) return
-        val next = blob().entries.filterNot { it.url == key }
-        if (next.size == blob().entries.size) return
-        loaded = Blob(next)
-        scheduleWrite(loaded!!)
+        synchronized(this) {
+            val key = url.trim()
+            if (key.isEmpty()) return@synchronized
+            val next = blob().entries.filterNot { it.url == key }
+            if (next.size == blob().entries.size) return@synchronized
+            loaded = Blob(next)
+            scheduleWrite(loaded!!)
+        }
     }
 
     /** 记下这份字节（后台写盘）。新写的排最前，超预算的从队尾丢：最近看的留下，最旧的先走。 */
     fun write(url: String, bytes: ByteArray) {
-        val key = url.trim()
-        if (key.isEmpty() || bytes.isEmpty()) return
-        val data = Base64.encode(bytes)
-        // 单张太大就不落盘：它自己占满整份还会拖慢冷启动读盘，交给网络更划算。
-        if (data.length > maxEntryBase64Bytes) return
-        val kept = mutableListOf(Entry(key, data))
-        var total = data.length
-        for (entry in blob().entries) {
-            if (entry.url == key) continue
-            if (total + entry.data.length > maxBase64Bytes) break
-            kept += entry
-            total += entry.data.length
+        synchronized(this) {
+            val key = url.trim()
+            if (key.isEmpty() || bytes.isEmpty()) return@synchronized
+            val data = Base64.encode(bytes)
+            // 单张太大就不落盘：它自己占满整份还会拖慢冷启动读盘，交给网络更划算。
+            if (data.length > maxEntryBase64Bytes) return@synchronized
+            val kept = mutableListOf(Entry(key, data))
+            var total = data.length
+            for (entry in blob().entries) {
+                if (entry.url == key) continue
+                if (total + entry.data.length > maxBase64Bytes) break
+                kept += entry
+                total += entry.data.length
+            }
+            loaded = Blob(kept)
+            scheduleWrite(loaded!!)
         }
-        loaded = Blob(kept)
-        scheduleWrite(loaded!!)
     }
 }
 

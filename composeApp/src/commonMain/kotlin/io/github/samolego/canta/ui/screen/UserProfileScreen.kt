@@ -30,7 +30,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -86,6 +85,8 @@ import io.github.samolego.canta.ui.fl.FlGlyph
 import io.github.samolego.canta.ui.fl.FlGlyphIcon
 import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlText
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.banned_profile_title
@@ -291,6 +292,7 @@ fun UserProfileScreen(
     val cacheKey = profileCacheKey(owner)
     val cached = remember(owner) { cacheKey?.let { key -> ScreenCache.get<UserProfileSnapshot>(key) } }
     var loading by remember(owner, viewer) { mutableStateOf(cached == null) }
+    var plansLoading by remember(owner, viewer) { mutableStateOf(cached == null) }
     var profile by remember(owner, viewer) { mutableStateOf(cached?.profile) }
     var plans by remember(owner, viewer) { mutableStateOf(cached?.plans.orEmpty()) }
     var following by remember(owner, viewer) { mutableStateOf(cached?.following ?: false) }
@@ -452,42 +454,55 @@ fun UserProfileScreen(
         }
     }
 
-    // 一次把两样都问完再画：先画骨架再补数字，这一页会闪两下，和消息页同一个理由。
-    //
-    // 已经画着东西时不点 loading：这一次刷新是后台补丁，不是重开一页。`loading` 的初值
-    // （`cached == null`）已经把「第一次进来什么都没有」那一格管住了。
+    // 主页信息与作品并行请求；哪一份先到先渲染，不再等最慢的那一个才撤掉整页转圈。
     LaunchedEffect(owner, viewer) {
         problem = null
-        // 每次判断都用这一趟自己带回来的结果：两个仓储的 lastError / lastFailureWasNetwork
-        // 是共享字段，同页并行的卸载记录、收藏、评论、后台会话请求都会改写它们，回读会把
-        // 「后端答了」误判成失败（或者把别人的错误挂到这一页）。
-        val profileResult = social.userProfileResult(owner, viewer)
-        val worksResult = repository.plansByOwnerResult(owner)
-        val fetched = (profileResult as? UserProfileResult.Success)?.profile
-        val uploaded = (worksResult as? PlansByOwnerResult.Success)?.plans.orEmpty()
-        val profileFailed = profileResult !is UserProfileResult.Success
-        val worksFailed = worksResult !is PlansByOwnerResult.Success
-        if (!profileFailed) {
-            profile = fetched
-            following = fetched?.iFollow == true
-        }
-        if (!worksFailed) plans = uploaded
-        if (!profileFailed && !worksFailed) {
-            cacheKey?.let { key ->
-                ScreenCache.put(key, UserProfileSnapshot(fetched, uploaded, fetched?.iFollow == true))
+        loading = profile == null
+        plansLoading = plans.isEmpty()
+        try {
+            coroutineScope {
+                val profileJob = async { social.userProfileResult(owner, viewer) }
+                val worksJob = async { repository.plansByOwnerResult(owner) }
+
+                val profileResult = profileJob.await()
+                val fetched = (profileResult as? UserProfileResult.Success)?.profile
+                val profileFailed = profileResult !is UserProfileResult.Success
+                if (!profileFailed) {
+                    profile = fetched
+                    following = fetched?.iFollow == true
+                }
+                loading = false
+                if (profileFailed) {
+                    problem = when (profileResult) {
+                        is UserProfileResult.Failed -> txtSocialIncomplete.replace("%1\$s", profileResult.reason)
+                        is UserProfileResult.NetworkFailure -> txtOffline
+                        else -> null
+                    }
+                }
+
+                val worksResult = worksJob.await()
+                val uploaded = (worksResult as? PlansByOwnerResult.Success)?.plans.orEmpty()
+                val worksFailed = worksResult !is PlansByOwnerResult.Success
+                if (!worksFailed) plans = uploaded
+                plansLoading = false
+                if (worksFailed) {
+                    val worksProblem = when (worksResult) {
+                        is PlansByOwnerResult.Failed -> txtWorksFailed.replace("%1\$s", worksResult.reason)
+                        is PlansByOwnerResult.NetworkFailure -> txtOffline
+                        else -> null
+                    }
+                    if (problem == null) problem = worksProblem
+                }
+                if (!profileFailed && !worksFailed) {
+                    cacheKey?.let { key ->
+                        ScreenCache.put(key, UserProfileSnapshot(fetched, uploaded, fetched?.iFollow == true))
+                    }
+                }
             }
+        } finally {
+            loading = false
+            plansLoading = false
         }
-        problem = when {
-            profileResult is UserProfileResult.Failed ->
-                txtSocialIncomplete.replace("%1\$s", profileResult.reason)
-            worksResult is PlansByOwnerResult.Failed ->
-                txtWorksFailed.replace("%1\$s", worksResult.reason)
-            // 网络那一侧没有 error 文案，只有这一种结果说得清是不是请求没出去。
-            profileResult is UserProfileResult.NetworkFailure -> txtOffline
-            worksResult is PlansByOwnerResult.NetworkFailure -> txtOffline
-            else -> null
-        }
-        loading = false
     }
 
     // 同步到云端的卸载记录：`deletionGetResult` 内部带本机凭据，本人读得到自己的私密，别人只读到公开。
@@ -525,23 +540,18 @@ fun UserProfileScreen(
     val planCount = if (plans.isNotEmpty()) plans.size else (shown?.plans ?: 0)
 
     Box(modifier = Modifier.fillMaxSize().background(scheme.surfaceContainerLowest)) {
-        if (loading) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
-        } else {
-            LazyVerticalGrid(
-                // 作品与收藏都是**方案卡**，一条一行：和「安全规则」页那份方案列表同一张卡
-                // （`PlanCard`），所以同一条方案在三个地方读起来是同一个东西。
-                columns = GridCells.Fixed(1),
-                modifier = Modifier.fillMaxSize(),
-                // 水平留白不写在 contentPadding 上：那样封面、头像、页签会跟着一起缩进，整页左右
-                // 各空出一条带子。这一页的头（封面/头像/统计/页签）必须贴边，卡片才缩进——
-                // 所以左右那 12dp 由下面每张 `PlanCard` 自己的 modifier 给。
-                contentPadding = PaddingValues(bottom = 24.dp),
-                horizontalArrangement = Arrangement.spacedBy(GridGap),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+        LazyVerticalGrid(
+            // 作品与收藏都是**方案卡**，一条一行：和「安全规则」页那份方案列表同一张卡
+            // （`PlanCard`），所以同一条方案在三个地方读起来是同一个东西。
+            columns = GridCells.Fixed(1),
+            modifier = Modifier.fillMaxSize(),
+            // 水平留白不写在 contentPadding 上：那样封面、头像、页签会跟着一起缩进，整页左右
+            // 各空出一条带子。这一页的头（封面/头像/统计/页签）必须贴边，卡片才缩进——
+            // 所以左右那 12dp 由下面每张 `PlanCard` 自己的 modifier 给。
+            contentPadding = PaddingValues(bottom = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(GridGap),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
                 // 封面、数字、简介、按钮、页签全是这一格：它们横跨三列，跟着同一只手一起滚。
                 item(key = "profile-head", span = { GridItemSpan(maxLineSpan) }) {
                     Column(
@@ -723,7 +733,11 @@ fun UserProfileScreen(
                     ProfileTab.Plans -> {
                         if (plans.isEmpty()) {
                             item(key = "empty-plans", span = { GridItemSpan(maxLineSpan) }) {
-                                ProfileEmptyNote(text = stringResource(Res.string.up_no_plans))
+                                ProfileEmptyNote(
+                                    text = stringResource(
+                                        if (plansLoading || loading) Res.string.up_loading_short else Res.string.up_no_plans,
+                                    ),
+                                )
                             }
                         } else {
                             items(
@@ -858,7 +872,6 @@ fun UserProfileScreen(
                 }
             }
         }
-    }
 
     // 赞助明细：点「赞助者」那枚称号，看金额 / token、时间与当时写的那句话。
     // 与简介对话框用同一个 CantaDialog；内容超出 340dp 就在框里滚，不把整页顶高。
