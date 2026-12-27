@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { normalizeAppChannel, normalizeAppVersion, syncIdentityAppVersion } from "./identity-app-version.js";
+import { normalizeAppBuild, normalizeAppChannel, normalizeAppVersion, syncIdentityAppVersion } from "./identity-app-version.js";
 
 const MIGRATIONS = [
   readFileSync(
@@ -12,6 +12,10 @@ const MIGRATIONS = [
   ),
   readFileSync(
     resolve(fileURLToPath(new URL("../migrations/0120_identity_app_channel.sql", import.meta.url))),
+    "utf8",
+  ),
+  readFileSync(
+    resolve(fileURLToPath(new URL("../migrations/0121_identity_app_build.sql", import.meta.url))),
     "utf8",
   ),
 ];
@@ -50,20 +54,28 @@ describe("identity app version", () => {
     expect(normalizeAppChannel({})).toBe("");
   });
 
-  it("inserts once, updates on version/channel change, and keeps previous values when omitted", async () => {
+  it("normalizes dev build numbers and ignores invalid or missing values", () => {
+    expect(normalizeAppBuild({ app_build: "2466" })).toBe("2466");
+    expect(normalizeAppBuild({ appBuild: 2467 })).toBe("2467");
+    expect(normalizeAppBuild({ app_build: "0" })).toBe("0");
+    expect(normalizeAppBuild({ app_build: "dev" })).toBe("");
+    expect(normalizeAppBuild({})).toBe("");
+  });
+
+  it("inserts once, updates on version/channel/build change, and keeps previous values when omitted", async () => {
     const db = makeD1();
-    await syncIdentityAppVersion({ DB: db }, "10001", { app_version: "4.3.62", app_channel: "dev" }, Date.UTC(2026, 11, 25, 10, 0, 0));
+    await syncIdentityAppVersion({ DB: db }, "10001", { app_version: "4.3.62", app_channel: "dev", app_build: "2466" }, Date.UTC(2026, 11, 25, 10, 0, 0));
     await syncIdentityAppVersion({ DB: db }, "10001", {}, Date.UTC(2026, 11, 25, 10, 1, 0));
-    expect(db.sqlite.prepare("SELECT app_version, app_channel FROM identity_app_version WHERE user_id = '10001'").get())
-      .toEqual({ app_version: "4.3.62", app_channel: "dev" });
+    expect(db.sqlite.prepare("SELECT app_version, app_channel, app_build FROM identity_app_version WHERE user_id = '10001'").get())
+      .toEqual({ app_version: "4.3.62", app_channel: "dev", app_build: "2466" });
 
     await syncIdentityAppVersion({ DB: db }, "10001", { app_version: "4.3.63" }, Date.UTC(2026, 11, 25, 10, 2, 0));
-    expect(db.sqlite.prepare("SELECT app_version, app_channel FROM identity_app_version WHERE user_id = '10001'").get())
-      .toEqual({ app_version: "4.3.63", app_channel: "dev" });
+    expect(db.sqlite.prepare("SELECT app_version, app_channel, app_build FROM identity_app_version WHERE user_id = '10001'").get())
+      .toEqual({ app_version: "4.3.63", app_channel: "dev", app_build: "2466" });
 
-    await syncIdentityAppVersion({ DB: db }, "10001", { app_version: "4.3.63", app_channel: "stable" }, Date.UTC(2026, 11, 25, 10, 3, 0));
-    expect(db.sqlite.prepare("SELECT app_version, app_channel FROM identity_app_version WHERE user_id = '10001'").get())
-      .toEqual({ app_version: "4.3.63", app_channel: "stable" });
+    await syncIdentityAppVersion({ DB: db }, "10001", { app_version: "4.3.63", app_channel: "stable", app_build: "0" }, Date.UTC(2026, 11, 25, 10, 3, 0));
+    expect(db.sqlite.prepare("SELECT app_version, app_channel, app_build FROM identity_app_version WHERE user_id = '10001'").get())
+      .toEqual({ app_version: "4.3.63", app_channel: "stable", app_build: "0" });
     db.sqlite.close();
   });
 });

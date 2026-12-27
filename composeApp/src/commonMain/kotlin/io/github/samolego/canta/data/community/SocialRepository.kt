@@ -480,6 +480,8 @@ data class SocialUserProfile(
     val appVersion: String = "",
     /** 最近一次登录上报的客户端通道：stable / beta / dev；空串表示旧客户端没有上报。 */
     val appChannel: String = "",
+    /** 最近一次登录上报的开发版构建号（如 dev 2466 里的 2466）；空串或 0 表示没有。 */
+    val appBuild: String = "",
     /**
      * 上一次从哪来，后端算好的省/州名（「广东」「California」这种），空串表示还没查出来。
      *
@@ -777,6 +779,7 @@ class SocialRepository(
             lastSeenAt = row.textOf("last_seen_at"),
             appVersion = row.textOf("app_version"),
             appChannel = row.textOf("app_channel"),
+            appBuild = row.textOf("app_build"),
             // 后端还没查出来、或者这个人的请求没带回 IP，这里就是空串，页面显示「未知」。
             ipRegion = row.textOf("ip_region"),
             model = row.textOf("model"),

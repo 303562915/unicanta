@@ -59,6 +59,9 @@ const PUBLIC_BIND_KEYS = new Set([
   "app_channel",
   "appChannel",
   "p_app_channel",
+  "app_build",
+  "appBuild",
+  "p_app_build",
   // 主页公开的 ANDROID_ID（旧 user_profile 同口径）；只随公开 bind 接收。
   "android_id",
   "androidId",

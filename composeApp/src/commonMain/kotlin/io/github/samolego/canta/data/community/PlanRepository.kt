@@ -2489,6 +2489,7 @@ class PlanRepository(
             // 登录时顺手上报当前客户端版本与通道，供 D1 统计用户版本分布、主页展示。
             BuildInfo.VERSION_NAME.trim().takeIf { it.isNotEmpty() }?.let { put("app_version", it) }
             put("app_channel", appChannelOfBuild())
+            put("app_build", BuildInfo.DEVELOPMENT_BUILD_NUMBER.coerceAtLeast(0).toString())
             // 空串不发：边缘把缺省当成「没有设备键」，发空串只会让它多判一次。
             if (deviceKey.isNotEmpty()) put("deviceKey", deviceKey)
             // 主页显示那台手机的 ANDROID_ID（旧 user_profile 公开字段），空/unknown 保留旧值。
@@ -3664,6 +3665,20 @@ class PlanRepository(
         return parseCommentReportList(text)
     }
 
+    /** 评论判官红点：只查待评审数量，失败返回 null 以保留上一份显示。 */
+    suspend fun pendingCommentReportCount(): Int? {
+        val proof = callerToken()
+        if (proof.isEmpty()) return null
+        val text = edgeGet(
+            path = "/api/v1/comment-reports",
+            query = listOf("status" to "pending", "countOnly" to "1"),
+            token = proof,
+        ) ?: return null
+        return runCatching {
+            json.parseToJsonElement(text).jsonObject["count"]?.jsonPrimitive?.intOrNull
+        }.getOrNull()
+    }
+
     /** 对一条被举报评论投赞成 / 不赞成；后端满 10 张赞成票时自动封禁作者。 */
     suspend fun voteCommentReport(reportId: Long, agree: Boolean): CommentReportVoteResult? {
         if (reportId <= 0L) return null
@@ -3707,6 +3722,7 @@ class PlanRepository(
             "author_unavailable" -> "这条评论的作者无法确认，暂时不能举报"
             "author_already_banned" -> "该用户已经被封禁"
             "already_resolved" -> "这条举报已经处理完了"
+            "review_expired" -> "评审已超时并关闭"
             "author_cannot_vote" -> "不能给自己的评论投票"
             "rate_limited" -> "操作太频繁，稍后再试"
             "identity_required" -> "身份未识别，请重启应用后再试"

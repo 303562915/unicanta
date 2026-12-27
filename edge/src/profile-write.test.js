@@ -600,15 +600,16 @@ describe("profile-write / user_profile 可见性", () => {
     expect(result.text).not.toContain(ALICE_TOKEN);
   });
 
-  it("返回上次上线时间、客户端版本与通道", async () => {
+  it("返回上次上线时间、客户端版本、通道与开发版构建号", async () => {
     const db = await seeded();
     db.principals.get(ALICE).last_seen_at = "2026-12-27T12:00:00.000Z";
-    db.appVersions.set(ALICE, { app_version: "4.3.62", app_channel: "dev" });
+    db.appVersions.set(ALICE, { app_version: "4.3.62", app_channel: "dev", app_build: "2466" });
     const result = await send(db, `/api/v1/user-profile?owner=${ALICE}`, { token: BOB_TOKEN });
     expect(result.status).toBe(200);
     expect(result.body.last_seen_at).toBe("2026-12-27T12:00:00.000Z");
     expect(result.body.app_version).toBe("4.3.62");
     expect(result.body.app_channel).toBe("dev");
+    expect(result.body.app_build).toBe("2466");
   });
 
   it("0045 未应用（表读失败）时主页照常 200，设备 / 属地回空值", async () => {

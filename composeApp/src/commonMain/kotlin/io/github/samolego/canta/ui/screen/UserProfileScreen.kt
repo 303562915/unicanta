@@ -616,6 +616,7 @@ fun UserProfileScreen(
                             hasPassword = shown?.hasPassword == true,
                             appVersion = shown?.appVersion.orEmpty(),
                             appChannel = shown?.appChannel.orEmpty(),
+                            appBuild = shown?.appBuild.orEmpty(),
                         )
                         Spacer(Modifier.height(2.dp))
                         ProfileActionRow(
@@ -1288,19 +1289,28 @@ private fun ProfileBio(
     appVersion: String = "",
     /** 最近一次登录上报的客户端通道：stable / beta / dev；空串表示旧客户端没有上报。 */
     appChannel: String = "",
+    /** 最近一次登录上报的开发版构建号（如 dev 2466 里的 2466）；空串或 0 表示没有。 */
+    appBuild: String = "",
 ) {
     val scheme = MaterialTheme.colorScheme
     // 「未知」取一次，两条灰字都用它：`ifBlank {}` 里不适合再调 stringResource。
     val unknownText = stringResource(Res.string.up_unknown)
-    val channelText = when (appChannel.trim().lowercase()) {
+    val channel = appChannel.trim().lowercase()
+    val channelText = when (channel) {
         "stable" -> stringResource(Res.string.update_channel_stable)
         "dev" -> stringResource(Res.string.update_channel_dev)
         "beta" -> stringResource(Res.string.up_channel_beta)
         else -> ""
     }
+    val buildText = appBuild.trim()
+    val devBuildSuffix = if (channel == "dev" && buildText.isNotEmpty() && buildText != "0") {
+        " (dev $buildText)"
+    } else {
+        ""
+    }
     val versionText = listOf(channelText, appVersion.trim().ifBlank { unknownText })
         .filter { it.isNotBlank() }
-        .joinToString(" ")
+        .joinToString(" ") + devBuildSuffix
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Row(verticalAlignment = Alignment.Top) {
             if (bio.isNotBlank()) {

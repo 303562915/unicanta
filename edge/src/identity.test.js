@@ -159,12 +159,15 @@ class FakeD1 {
 
   apply(sql, args) {
     if (sql.includes("INSERT INTO identity_app_version")) {
-      const [userId, appVersion, appChannel, updatedAt] = args;
+      const [userId, appVersion, appChannel, appBuild, updatedAt] = args;
       const previous = this.appVersions.get(userId);
-      if (!previous || previous.app_version !== appVersion || (appChannel !== "" && previous.app_channel !== appChannel)) {
+      const channelChanged = appChannel !== "" && previous?.app_channel !== appChannel;
+      const buildChanged = appBuild !== "" && previous?.app_build !== appBuild;
+      if (!previous || previous.app_version !== appVersion || channelChanged || buildChanged) {
         this.appVersions.set(userId, {
           app_version: appVersion,
           app_channel: appChannel || previous?.app_channel || "",
+          app_build: appBuild || previous?.app_build || "",
           updated_at: updatedAt,
         });
       }
@@ -797,23 +800,26 @@ describe("public identity routes", () => {
     });
   });
 
-  it("stores app_version/app_channel on public bind and keeps the last values when omitted", async () => {
+  it("stores app_version/app_channel/app_build on public bind and keeps the last values when omitted", async () => {
     const db = new PublicD1();
-    const first = await publicBind({ token: TOKEN_A, app_version: "4.3.62", app_channel: "dev" }, configured(db));
+    const first = await publicBind({ token: TOKEN_A, app_version: "4.3.62", app_channel: "dev", app_build: "2466" }, configured(db));
     expect(first.status).toBe(200);
     const { userId } = await first.json();
     expect(db.appVersions.get(userId)?.app_version).toBe("4.3.62");
     expect(db.appVersions.get(userId)?.app_channel).toBe("dev");
+    expect(db.appVersions.get(userId)?.app_build).toBe("2466");
 
     const second = await publicBind({ token: TOKEN_A }, configured(db));
     expect(second.status).toBe(200);
     expect(db.appVersions.get(userId)?.app_version).toBe("4.3.62");
     expect(db.appVersions.get(userId)?.app_channel).toBe("dev");
+    expect(db.appVersions.get(userId)?.app_build).toBe("2466");
 
-    const third = await publicBind({ token: TOKEN_A, appVersion: "4.3.63", appChannel: "stable" }, configured(db));
+    const third = await publicBind({ token: TOKEN_A, appVersion: "4.3.63", appChannel: "stable", appBuild: "0" }, configured(db));
     expect(third.status).toBe(200);
     expect(db.appVersions.get(userId)?.app_version).toBe("4.3.63");
     expect(db.appVersions.get(userId)?.app_channel).toBe("stable");
+    expect(db.appVersions.get(userId)?.app_build).toBe("0");
   });
 
   it("resolves market_name from existing plans and accepts CF country header fallback", async () => {
