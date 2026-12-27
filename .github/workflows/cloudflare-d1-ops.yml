@@ -89,7 +89,8 @@ jobs:
             insights)
               # 与 `wrangler d1 insights` 同源的 GraphQL：按 SQL 文本聚合 rowsRead，定位是哪条查询烧额度。
               if [ -n "${HOURS:-}" ]; then
-                START=$(date -u -d "-${HOURS} hours" +%Y-%m-%dT%H:%M:%SZ)
+                MINUTES=$(awk "BEGIN { printf \"%d\", ${HOURS} * 60 }")
+                START=$(date -u -d "-${MINUTES} minutes" +%Y-%m-%dT%H:%M:%SZ)
               else
                 START=$(date -u -d "-${DAYS:-3} days" +%Y-%m-%dT%H:%M:%SZ)
               fi
