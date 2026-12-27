@@ -312,6 +312,15 @@ class FakeD1 {
         : "description_fixes_visible";
       let rows = this.viewRows(name);
       let index = 0;
+      // 两段式列表读的第二段：`WHERE <主键> IN (?,?,…)`，先吃掉主键绑定，再按原顺序吃过滤条件。
+      const inMatch = sql.match(/WHERE (\w+) IN \(([?, ]+)\)/);
+      if (inMatch) {
+        const field = inMatch[1];
+        const n = (inMatch[2].match(/\?/g) ?? []).length;
+        const wanted = args.slice(index, index + n);
+        index += n;
+        rows = rows.filter((row) => wanted.includes(row[field]));
+      }
       if (sql.includes("category = ?")) {
         const wanted = args[index++];
         rows = rows.filter((row) => row.category === wanted);

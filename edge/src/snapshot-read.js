@@ -308,6 +308,8 @@ const ROUTES = {
     orderBy: "source_id_order DESC",
     params: PACKAGE_PARAMS,
     packageColumn: "pkg",
+    // 聚合行没有 id：两段式回表的主键是 pkg（一个包一行）。
+    keyColumn: "pkg",
     // 带 token 时每行多一个 `my_choice`（yes / no / unknown / null）。只有这一条路由有这个分支：
     // 它是客户端唯一需要「我投过哪一档」的聚合读，见 `readSnapshot` 里那段。
     mineColumn: "pkg",
@@ -349,6 +351,8 @@ const ROUTES = {
     orderBy: "source_id_order DESC",
     params: PACKAGE_PARAMS,
     packageColumn: "pkg",
+    // 三维选票的唯一键是 (pkg, dimension, choice)，单列回表会拿错行：这条路由不走两段式。
+    keyColumn: null,
     mine: { table: "level_fix_ballots", idColumn: "pkg", whoColumn: "voter", field: "mine", mode: "ballot", key: "pkg" },
   },
   // Community posts. `excerpt` is derived here (the first 200 characters, exactly like `posts_list`)
@@ -653,6 +657,46 @@ async function myChoicesOf(env, pkgs, viewer) {
   return choices;
 }
 
+/**
+ * 列表读：先取「主键 + 排序键」拿到这一页的主键，再按主键回表取这一页的完整行。
+ *
+ * 为什么两段：`SELECT <全部列> FROM 并集视图 ORDER BY … LIMIT 20` 会让 SQLite 对视图里
+ * **每一行**都算一遍展示用的相关子查询（方案票数、评论数、机型名、身份名…），再排序取前 20 行。
+ * 2026-12-27 的 D1 insights 里，方案列表平均每次读 1.4 万行、推荐列表 8 千行，就是这么来的。
+ * 第一段只 SELECT 主键与排序键时，执行计划会把未被引用的相关子查询裁掉（只剩墓碑/去重判断）；
+ * 第二段只对当页 ≤100 个主键回表，展示子查询只算当页行。
+ *
+ * `keyColumn` 为 null 的路由（如三维选票的 (pkg, dimension, choice) 不是单列唯一键）保持原样。
+ */
+async function fetchListRows(env, source, route, where, binds, limit, orderBy) {
+  const keyColumn = route.keyColumn === undefined ? "id" : route.keyColumn;
+  if (!keyColumn) {
+    const raw = await env.DB.prepare(
+      `SELECT ${route.select}, source_id_order FROM ${source} ${where} ORDER BY ${orderBy} LIMIT ?`,
+    ).bind(...binds, limit + 1).all();
+    const rows = Array.isArray(raw?.results) ? raw.results : [];
+    return { results: rows.slice(0, limit), hasMore: rows.length > limit };
+  }
+  const keysResult = await env.DB.prepare(
+    `SELECT ${keyColumn}, source_id_order FROM ${source} ${where} ORDER BY ${orderBy} LIMIT ?`,
+  ).bind(...binds, limit + 1).all();
+  const keyRows = Array.isArray(keysResult?.results) ? keysResult.results : [];
+  const hasMore = keyRows.length > limit;
+  const pageKeys = keyRows.slice(0, limit).map((row) => row[keyColumn]);
+  if (pageKeys.length === 0) return { results: [], hasMore: false };
+  const marks = pageKeys.map(() => "?").join(",");
+  const full = await env.DB.prepare(
+    `SELECT ${route.select}, source_id_order FROM ${source} WHERE ${keyColumn} IN (${marks})${where ? ` AND ${where}` : ""}`,
+  ).bind(...pageKeys, ...binds).all();
+  const byKey = new Map();
+  for (const row of full?.results ?? []) {
+    const key = row[keyColumn];
+    if (!byKey.has(key)) byKey.set(key, row);
+  }
+  const ordered = pageKeys.map((key) => byKey.get(key)).filter(Boolean);
+  return { results: ordered, hasMore };
+}
+
 export async function readSnapshot(request, env, kind) {
   if (request.method !== "GET" && request.method !== "HEAD") {
     return json({ error: "method_not_allowed" }, 405);
@@ -773,23 +817,21 @@ export async function readSnapshot(request, env, kind) {
     // 数据查询走并集视图（0015）：投影行 + 本机刚写进来的行，同一组列、同一个 `source_id_order` 键。
     // 视图的列名/顺序与投影表逐字相同，所以下面这些 `WHERE` / `ORDER BY` 一个字都不用改。
     const source = route.view ?? route.table;
-    const sql = `SELECT ${route.select}, source_id_order FROM ${source} ${where} ORDER BY ${route.orderBy} LIMIT ?`;
     let result;
     try {
-      result = await env.DB.prepare(sql).bind(...binds, limit + 1).all();
+      result = await fetchListRows(env, source, route, where, binds, limit, route.orderBy);
     } catch (error) {
       // 0015 还没应用时视图不存在。这个顺序问题是真实存在的：代码先上、迁移在额度恢复后才跑，
       // 而「视图不存在」不该把整个域变成 503 —— 退回投影表即可，只是暂时看不见本机刚写的行。
       if (!route.view) throw error;
       // 0101 之前没有 airport_entry_order 表时退回旧排序，避免机场列表整页 503。
       const fallbackOrderBy = kind === "airportEntries" ? "source_id_order DESC" : route.orderBy;
-      const fallbackSql = `SELECT ${route.select}, source_id_order FROM ${route.table} ${where} ORDER BY ${fallbackOrderBy} LIMIT ?`;
-      result = await env.DB.prepare(fallbackSql).bind(...binds, limit + 1).all();
+      result = await fetchListRows(env, route.table, route, where, binds, limit, fallbackOrderBy);
     }
     if (!result || !Array.isArray(result.results)) return unavailable(request);
 
-    const hasMore = result.results.length > limit;
-    const visibleRows = result.results.slice(0, limit);
+    const hasMore = result.hasMore;
+    const visibleRows = result.results;
     const items = visibleRows.map((row) => {
       const { source_id_order, ...publicRow } = row;
       if (kind === "plans") {

@@ -160,6 +160,15 @@ class FakeD1 {
         // in the callback advances the cursor for every candidate row, so a multi-row table would
         // compare row 2 against the LIMIT bind and silently filter everything out.
         const takeArg = () => args[argIndex++];
+        // 两段式列表读的第二段：`WHERE <主键> IN (?,?,…)`，先吃掉这组主键绑定，再按原顺序吃过滤条件。
+        const inMatch = sql.match(/WHERE (\w+) IN \(([?, ]+)\)/);
+        if (inMatch) {
+          const field = inMatch[1];
+          const n = (inMatch[2].match(/\?/g) ?? []).length;
+          const wanted = args.slice(argIndex, argIndex + n);
+          argIndex += n;
+          rows = rows.filter((row) => wanted.includes(row[field]));
+        }
         // 顺序照 `snapshot-read.js` 里 push 过滤条件的顺序：帖子域的 `filters` 是
         // `{category, author}`（→ `category = ?` 然后 `author_id = ?`），这里必须按同一次序取绑定值。
         for (const field of ["category", "brand", "model", "rom", "pkg", "post_id", "author_id"]) {

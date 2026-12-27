@@ -154,10 +154,10 @@ SELECT
       AND EXISTS (SELECT 1 FROM json_each(m.mentions_json) j WHERE j.value = ?1 OR j.value = '*')
       AND NOT EXISTS (SELECT 1 FROM message_hidden h WHERE h.message_id = m.id AND h.owner = ?1))
                                                       AS unread_mentions,
-  (SELECT count(*) FROM conversation_members k WHERE k.conversation_id = c.id)
-                                                      AS member_count
+  coalesce(mc.n, 0)   AS member_count
 FROM conversation_members mine
 JOIN conversations c ON c.id = mine.conversation_id
+LEFT JOIN conversation_member_counts mc ON mc.conversation_id = c.id
 LEFT JOIN messages lm ON lm.id = (
   SELECT m.id FROM messages m
    WHERE m.conversation_id = c.id AND m.removed = 0
