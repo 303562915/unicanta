@@ -188,8 +188,8 @@ describe("软件反馈 — 客户端与后台共用同一份状态", () => {
   const images = Array.from({ length: 5 }, (_, index) => folder + String(index).repeat(64) + ".png");
   const report = { title: "电池页面", body: "下拉后进度卡在 50%", requestId, images };
 
-  async function setup() {
-    const env = makeEnv({ IDENTITY_HMAC_SECRET: "fixture-bug-reports-identity-secret-12345" });
+  async function setup(extra = {}) {
+    const env = makeEnv({ IDENTITY_HMAC_SECRET: "fixture-bug-reports-identity-secret-12345", ...extra });
     seedUser(env);
     const fingerprint = await hmacFingerprint(env.IDENTITY_HMAC_SECRET, "token", token);
     env.DB.run("UPDATE identity_credential_fingerprint SET fingerprint = ? WHERE user_id = '10001'", fingerprint);
@@ -262,6 +262,172 @@ describe("软件反馈 — 客户端与后台共用同一份状态", () => {
     expect((await call(env, { query: "?scope=fixed" })).json.items).toMatchObject([{ id: item.id, status: "fixed" }]);
     expect((await authed(env, "bug-report-detail", { id: item.id }, reader)).json.status).toBe("fixed");
     expect(env.DB.get("SELECT count(*) AS n FROM admin_audit_events WHERE action = 'bug-report-status'").n).toBe(2);
+  });
+
+  it("软删除从客户端隐藏，后台可筛选和恢复，删除期间禁止改状态", async () => {
+    const env = await setup();
+    const { json: { item } } = await call(env, { body: report, identity: token });
+    const reader = "fixture-readonly-delete-123";
+    const editor = "fixture-content-delete-123";
+    seedCredential(env, reader, "readonly");
+    seedCredential(env, editor, "content");
+
+    expect((await authed(env, "bug-report-status", {
+      id: item.id, status: "accepted", expected_status: "pending",
+    }, editor)).status).toBe(200);
+    expect((await authed(env, "bug-report-status", {
+      id: item.id, status: "fixed", expected_status: "accepted",
+    }, editor)).status).toBe(200);
+
+    expect((await authed(env, "bug-report-soft-delete", { id: item.id }, reader)).status).toBe(403);
+    const deleted = await authed(env, "bug-report-soft-delete", { id: item.id }, editor);
+    expect(deleted.status).toBe(200);
+    expect(deleted.json.item.deleted_at).toBeTruthy();
+
+    expect((await call(env, { query: "?scope=all" })).json.items).toEqual([]);
+    expect((await call(env, { query: "?scope=fixed" })).json.items).toEqual([]);
+    expect((await call(env, { query: "?scope=mine", identity: token })).json.items).toEqual([]);
+
+    expect((await authed(env, "bug-reports-list", {}, reader)).json.total).toBe(0);
+    const deletedList = await authed(env, "bug-reports-list", { deleted: "deleted" }, reader);
+    expect(deletedList.json).toMatchObject({ total: 1, items: [{ id: item.id, deleted_at: deleted.json.item.deleted_at }] });
+    expect((await authed(env, "bug-reports-list", { deleted: "all" }, reader)).json.total).toBe(1);
+    expect((await authed(env, "bug-reports-list", { deleted: "bad" }, reader)).json.error).toBe("invalid_deleted_scope");
+
+    const statusWhileDeleted = await authed(env, "bug-report-status", {
+      id: item.id, status: "rejected", expected_status: "fixed",
+    }, editor);
+    expect(statusWhileDeleted.status).toBe(409);
+    expect(statusWhileDeleted.json.error).toBe("report_deleted");
+
+    expect((await authed(env, "bug-report-restore", { id: item.id }, reader)).status).toBe(403);
+    expect((await authed(env, "bug-report-permanent-delete", { id: item.id }, reader)).status).toBe(403);
+    expect((await authed(env, "bug-report-permanent-delete", { id: item.id }, editor)).status).toBe(403);
+    expect((await authed(env, "bug-report-restore", { id: item.id }, editor)).status).toBe(200);
+
+    expect((await call(env, { query: "?scope=all" })).json.items).toMatchObject([{ id: item.id }]);
+    expect((await call(env, { query: "?scope=fixed" })).json.items).toMatchObject([{ id: item.id }]);
+    expect((await call(env, { query: "?scope=mine", identity: token })).json.items).toMatchObject([{ id: item.id }]);
+    expect((await authed(env, "bug-reports-list", {}, reader)).json.total).toBe(1);
+    expect((await authed(env, "bug-reports-list", { deleted: "deleted" }, reader)).json.total).toBe(0);
+
+    expect(env.DB.get("SELECT count(*) AS n FROM admin_audit_events WHERE action = 'bug-report-soft-delete'").n).toBe(1);
+    expect(env.DB.get("SELECT count(*) AS n FROM admin_audit_events WHERE action = 'bug-report-restore'").n).toBe(1);
+  });
+
+  it("永久删除成功后删除全部截图和 D1 记录", async () => {
+    const calls = [];
+    const env = await setup({
+      IMAGE_BED_FETCH: async (url, init) => {
+        calls.push({ url, init });
+        return new Response(JSON.stringify({ code: 0, msg: "ok" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      },
+    });
+    const { json: { item } } = await call(env, { body: report, identity: token });
+    const editor = "fixture-content-permanent-1";
+    const system = "fixture-system-permanent-1";
+    seedCredential(env, editor, "content");
+    seedCredential(env, system, "system");
+    expect((await authed(env, "bug-report-soft-delete", { id: item.id }, editor)).status).toBe(200);
+
+    const result = await authed(env, "bug-report-permanent-delete", { id: item.id }, system);
+    expect(result).toMatchObject({ status: 200, json: { ok: true, deleted: true } });
+    expect(calls).toHaveLength(images.length);
+
+    const imagePrefix = "https://cloudflare-imgbed-erh.pages.dev/file/";
+    const expectedIds = images.map((url) => url.slice(imagePrefix.length)).sort();
+    const requestedIds = calls.map(({ url }) => new URL(url).searchParams.get("id")).sort();
+    expect(requestedIds).toEqual(expectedIds);
+    for (const { url, init } of calls) {
+      const endpoint = new URL(url);
+      expect(endpoint.origin + endpoint.pathname).toBe("https://cloudflare-imgbed-erh.pages.dev/api/delete");
+      expect(init.method).toBe("DELETE");
+      expect(init.headers.Authorization).toMatch(/^Bearer\s+\S+$/);
+      expect(init.headers["User-Agent"]).toBe("UniCanta-Bug-Report-Delete");
+    }
+
+    expect(env.DB.get("SELECT count(*) AS n FROM bug_reports").n).toBe(0);
+    expect(env.DB.get("SELECT count(*) AS n FROM admin_audit_events WHERE action = 'bug-report-permanent-delete' AND result = 'ok'").n).toBe(1);
+  });
+
+  it("永久删除认领期间拒绝恢复，完成后物理删除记录", async () => {
+    let markStarted;
+    let releaseDelete;
+    const started = new Promise((resolve) => { markStarted = resolve; });
+    const gate = new Promise((resolve) => { releaseDelete = resolve; });
+    const env = await setup({
+      IMAGE_BED_FETCH: async () => {
+        markStarted();
+        await gate;
+        return new Response(JSON.stringify({ code: 0, msg: "ok" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      },
+    });
+    const { json: { item } } = await call(env, { body: report, identity: token });
+    const editor = "fixture-content-delete-race-1";
+    const system = "fixture-system-delete-race-1";
+    seedCredential(env, editor, "content");
+    seedCredential(env, system, "system");
+    expect((await authed(env, "bug-report-soft-delete", { id: item.id }, editor)).status).toBe(200);
+
+    const deletion = authed(env, "bug-report-permanent-delete", { id: item.id }, system);
+    await started;
+    expect(env.DB.get(
+      "SELECT permanent_deleting_at AS at FROM bug_reports WHERE id = ?",
+      Number(item.id),
+    ).at).toBeTruthy();
+
+    const blockedRestore = await authed(env, "bug-report-restore", { id: item.id }, editor);
+    expect(blockedRestore.status).toBe(409);
+    expect(blockedRestore.json.error).toBe("delete_in_progress");
+    releaseDelete();
+
+    expect(await deletion).toMatchObject({ status: 200, json: { ok: true, deleted: true } });
+    expect(env.DB.get("SELECT count(*) AS n FROM bug_reports").n).toBe(0);
+  });
+
+  it("图床删除通知失败时保留反馈记录供重试", async () => {
+    const failures = [
+      async () => new Response("failed", { status: 500 }),
+      async () => new Response(JSON.stringify({ code: 1, msg: "failed" }), {
+        status: 200, headers: { "Content-Type": "application/json" },
+      }),
+      async () => { throw new Error("network_down"); },
+    ];
+
+    for (const [index, fetchImpl] of failures.entries()) {
+      const env = await setup({ IMAGE_BED_FETCH: fetchImpl });
+      const { json: { item } } = await call(env, { body: report, identity: token });
+      const editor = `fixture-content-failure-${index}`;
+      const system = `fixture-system-failure-${index}`;
+      seedCredential(env, editor, "content");
+      seedCredential(env, system, "system");
+      expect((await authed(env, "bug-report-soft-delete", { id: item.id }, editor)).status).toBe(200);
+
+      const result = await authed(env, "bug-report-permanent-delete", { id: item.id }, system);
+      expect(result.status).toBe(502);
+      expect(result.json.error).toBe("image_delete_failed");
+      expect(env.DB.get("SELECT count(*) AS n FROM bug_reports WHERE id = ? AND deleted_at IS NOT NULL", Number(item.id)).n).toBe(1);
+      expect(env.DB.get(
+        "SELECT permanent_deleting_at AS at FROM bug_reports WHERE id = ?",
+        Number(item.id),
+      ).at).toBeNull();
+      expect(env.DB.get(
+        "SELECT count(*) AS n FROM admin_audit_events WHERE action = 'bug-report-permanent-delete' AND result = 'failed' AND reason = 'image_delete_failed'",
+      ).n).toBe(1);
+
+      env.IMAGE_BED_FETCH = async () => new Response(JSON.stringify({ code: 0, msg: "ok" }), {
+        status: 200, headers: { "Content-Type": "application/json" },
+      });
+      expect(await authed(env, "bug-report-permanent-delete", { id: item.id }, system))
+        .toMatchObject({ status: 200, json: { ok: true, deleted: true } });
+      expect(env.DB.get("SELECT count(*) AS n FROM bug_reports").n).toBe(0);
+    }
   });
 });
 

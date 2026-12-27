@@ -154,6 +154,7 @@ export async function resolveRecommendationIcon(projectUrl, { fetchImpl = fetch,
 // folder / fileName / overwrite / file。uid 是公开的上传 token（本来就在 APK 里），不是用户身份。
 // 目录固定 `unicanta/推荐图标`，文件名用 owner-repo 的 slug（与 tools/fetch-recommend-icons.py 同名）。
 const IMAGE_BED_UPLOAD_URL = "https://cloudflare-imgbed-erh.pages.dev/api/upload";
+const IMAGE_BED_DELETE_URL = "https://cloudflare-imgbed-erh.pages.dev/api/delete";
 const IMAGE_BED_TOKEN = "imgbed_a9ca1aaf9b3ada8ef67725bc04122824f1db3123dc4a5b46434f1fad2c24cb20";
 const IMAGE_BED_ICON_FOLDER = "unicanta/推荐图标";
 const MAX_ICON_BYTES = 2 * 1024 * 1024;
@@ -222,6 +223,34 @@ export async function uploadRecommendationIcon(iconUrl, projectUrl, id = "", { f
     return /^https:\/\//i.test(url) ? url : null;
   } catch {
     return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * 删除图床文件。接口本身幂等，文件不存在也返回成功；鉴权失败或存储异常返回 false。
+ */
+export async function deleteImageBedFile(id, { fetchImpl = globalThis.fetch, timeoutMs = 8000 } = {}) {
+  if (typeof id !== "string" || !id) return false;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), Math.max(1, Math.min(timeoutMs, 10000)));
+  try {
+    const endpoint = new URL(IMAGE_BED_DELETE_URL);
+    endpoint.searchParams.set("id", id);
+    const response = await fetchImpl(endpoint.toString(), {
+      method: "DELETE",
+      signal: controller.signal,
+      headers: {
+        Authorization: `Bearer ${IMAGE_BED_TOKEN}`,
+        "User-Agent": "UniCanta-Bug-Report-Delete",
+      },
+    });
+    if (!response || !response.ok) return false;
+    const body = await response.json().catch(() => null);
+    return Boolean(body && Number(body.code) === 0);
+  } catch {
+    return false;
   } finally {
     clearTimeout(timer);
   }

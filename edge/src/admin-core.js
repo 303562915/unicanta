@@ -174,6 +174,9 @@ for (const action of ["access-create", "access-revoke", "access-role-set"]) {
 }
 allow("comment-report-action", ["content", "system"]);
 allow("bug-report-status", ["content", "system"]);
+allow("bug-report-soft-delete", ["content", "system"]);
+allow("bug-report-restore", ["content", "system"]);
+allow("bug-report-permanent-delete", ["system"]);
 
 export function roleAllowed(role, action) {
   if (role === "superadmin") return true;

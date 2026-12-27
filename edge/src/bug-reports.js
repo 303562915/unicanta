@@ -1,11 +1,13 @@
 import { bannedUserId, identityConfigured, resolveIdentity } from "./identity.js";
 
 export const BUG_REPORT_STATUSES = new Set(["pending", "accepted", "fixed", "rejected"]);
-export const BUG_REPORT_COLUMNS = "CAST(id AS TEXT) AS id, title, body, images, status, created_at, updated_at";
+export const BUG_REPORT_COLUMNS =
+  "CAST(id AS TEXT) AS id, title, body, images, status, created_at, updated_at, deleted_at, permanent_deleting_at";
 
 const SCOPES = new Set(["all", "fixed", "mine"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-const IMAGE_PREFIX = "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/bug-feedback/";
+const IMAGE_FILE_PREFIX = "https://cloudflare-imgbed-erh.pages.dev/file/";
+const IMAGE_PREFIX = IMAGE_FILE_PREFIX + "unicanta/bug-feedback/";
 const IMAGE_NAME = /^[0-9a-f]{64}[.](jpg|png|gif|webp)$/;
 const MAX_BODY_BYTES = 32 * 1024;
 const MAX_IMAGES = 5;
@@ -29,6 +31,14 @@ export function bugReportId(value) {
 
 export function bugReportImages(row) {
   return JSON.parse(row.images);
+}
+
+export function bugReportImageId(value) {
+  if (typeof value !== "string" || !value.startsWith(IMAGE_PREFIX)) return null;
+  const relative = value.slice(IMAGE_FILE_PREFIX.length);
+  const parts = relative.slice("unicanta/bug-feedback/".length).split("/");
+  if (parts.length !== 2 || !UUID.test(parts[0]) || !IMAGE_NAME.test(parts[1])) return null;
+  return relative;
 }
 
 function publicItem(row) {
@@ -61,7 +71,7 @@ async function listReports(request, env) {
     return json({ error: "invalid_query" }, 400);
   }
 
-  const where = [];
+  const where = ["deleted_at IS NULL"];
   const binds = [];
   if (scope === "mine") {
     const userId = await authenticated(request, env);
@@ -124,6 +134,7 @@ function validate(payload) {
 }
 
 function replay(row, input) {
+  if (!row || row.deleted_at) return json({ error: "not_found" }, 404);
   if (row.title !== input.title || row.body !== input.body || row.images !== input.images) {
     return json({ error: "request_id_conflict" }, 409);
   }

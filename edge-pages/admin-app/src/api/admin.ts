@@ -35,6 +35,7 @@ export type SponsorClaim = { id: string; owner?: string; claimed_amount?: number
 export type PageRequest = { q?: string; limit?: number; offset?: number; from?: string; to?: string; status?: string };
 export type PageResult<T> = { items: T[]; total: number; limit: number; offset: number; has_more: boolean };
 export type BugReportStatus = "pending" | "accepted" | "fixed" | "rejected";
+export type BugReportDeletedScope = "active" | "deleted" | "all";
 export type BugReport = {
   id: string;
   user_id: string;
@@ -44,6 +45,8 @@ export type BugReport = {
   status: BugReportStatus;
   created_at: string;
   updated_at: string;
+  deleted_at: string | null;
+  permanent_deleting_at: string | null;
 };
 export type DashboardData = {
   generated_at: string; range: string | { from: string; to: string };
@@ -104,9 +107,12 @@ export type AdminActionPayloads = {
   "content-list": PageRequest & { domain: string; source?: string; author_id?: string };
   "content-detail": { domain: string; id: string | number }; "content-context": { domain: string; id: string | number };
   "content-moderate": { domain: string; id: string | number; hidden: boolean; reason?: string };
-  "bug-reports-list": PageRequest & { status?: BugReportStatus | "all" };
+  "bug-reports-list": PageRequest & { status?: BugReportStatus | "all"; deleted?: BugReportDeletedScope };
   "bug-report-detail": { id: string };
   "bug-report-status": { id: string; status: BugReportStatus; expected_status: BugReportStatus };
+  "bug-report-soft-delete": { id: string };
+  "bug-report-restore": { id: string };
+  "bug-report-permanent-delete": { id: string };
   "comment-reports-v2": PageRequest & { kind?: string };
   "comment-report-detail": { id: string | number };
   "comment-report-action": { id: string | number; action: "approve" | "delete_comment" | "revoke" | "delete_report"; reason?: string };

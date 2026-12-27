@@ -11,6 +11,11 @@
           <el-option label="全部状态" value="all" />
           <el-option v-for="(entry, value) in statuses" :key="value" :label="entry.label" :value="value" />
         </el-select>
+        <el-select v-model="deletedFilter" aria-label="删除状态" class="status-select" @change="searchNow">
+          <el-option label="正常反馈" value="active" />
+          <el-option label="已删除" value="deleted" />
+          <el-option label="全部" value="all" />
+        </el-select>
         <el-input
           v-model="query"
           class="search-input"
@@ -29,16 +34,40 @@
         <el-table-column prop="title" label="标题" min-width="220" show-overflow-tooltip />
         <el-table-column label="状态" width="105">
           <template #default="{ row }">
-            <el-tag :type="statuses[row.status as BugReportStatus].tone">{{ statuses[row.status as BugReportStatus].label }}</el-tag>
+            <el-tag v-if="row.deleted_at" type="danger">已删除</el-tag>
+            <el-tag v-else :type="statuses[row.status as BugReportStatus].tone">{{ statuses[row.status as BugReportStatus].label }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column prop="user_id" label="用户 ID" min-width="100" show-overflow-tooltip />
         <el-table-column label="提交时间" min-width="165">
           <template #default="{ row }">{{ formatTime(row.created_at) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="92" fixed="right">
+        <el-table-column label="操作" width="210" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" @click="openDetail(row.id)">查看详情</el-button>
+            <div class="row-actions">
+              <el-button link type="primary" @click="openDetail(row.id)">查看详情</el-button>
+              <el-button
+                v-if="!row.deleted_at && canManage"
+                link
+                type="danger"
+                :loading="actingId === row.id"
+                @click="softDelete(row)"
+              >删除</el-button>
+              <el-button
+                v-if="row.deleted_at && canManage"
+                link
+                type="primary"
+                :loading="actingId === row.id"
+                @click="restore(row)"
+              >恢复</el-button>
+              <el-button
+                v-if="row.deleted_at && canPermanentDelete"
+                link
+                type="danger"
+                :loading="actingId === row.id"
+                @click="permanentDelete(row)"
+              >永久删除</el-button>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -69,6 +98,7 @@
             </el-descriptions-item>
             <el-descriptions-item label="提交时间">{{ formatTime(detail.created_at) }}</el-descriptions-item>
             <el-descriptions-item label="最近更新">{{ formatTime(detail.updated_at) }}</el-descriptions-item>
+            <el-descriptions-item v-if="detail.deleted_at" label="删除时间">{{ formatTime(detail.deleted_at) }}</el-descriptions-item>
           </el-descriptions>
 
           <h3 class="detail-heading">问题描述</h3>
@@ -82,7 +112,16 @@
             </ul>
           </div>
 
-          <template v-if="canUpdate">
+          <el-alert
+            v-if="canUpdate && detail.deleted_at"
+            class="deleted-tip"
+            title="该反馈已删除，恢复后才能更新状态。"
+            type="warning"
+            show-icon
+            :closable="false"
+          />
+
+          <template v-if="canUpdate && !detail.deleted_at">
             <h3 class="detail-heading">更新状态</h3>
             <el-alert v-if="saveError" :title="saveError" type="error" show-icon :closable="false" />
             <div class="status-form">
@@ -102,9 +141,16 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { ElMessage } from "element-plus";
+import { ElMessage, ElMessageBox } from "element-plus";
 import { Refresh, Search } from "@element-plus/icons-vue";
-import { adminPost, type AdminMe, type BugReport, type BugReportStatus, type PageResult } from "@/api/admin";
+import {
+  adminPost,
+  type AdminMe,
+  type BugReport,
+  type BugReportDeletedScope,
+  type BugReportStatus,
+  type PageResult,
+} from "@/api/admin";
 
 const statuses = {
   pending: { label: "待处理", tone: "warning" },
@@ -122,11 +168,15 @@ const page = ref(1);
 const query = ref("");
 const activeQuery = ref("");
 const filter = ref<BugReportStatus | "all">("all");
+const deletedFilter = ref<BugReportDeletedScope>("active");
 const loading = ref(false);
 const listError = ref("");
 let listRequest = 0;
 
-const canUpdate = ref(false);
+const adminRole = ref("");
+const canManage = computed(() => ["superadmin", "content", "system"].includes(adminRole.value));
+const canUpdate = canManage;
+const canPermanentDelete = computed(() => ["superadmin", "system"].includes(adminRole.value));
 const detailOpen = ref(false);
 const detail = ref<BugReport | null>(null);
 const detailId = ref("");
@@ -135,6 +185,7 @@ const detailError = ref("");
 const nextStatus = ref<BugReportStatus>("pending");
 const saving = ref(false);
 const saveError = ref("");
+const actingId = ref("");
 let detailRequest = 0;
 
 const images = computed(() => detail.value?.images.filter((url) => screenshotUrl.test(url)) ?? []);
@@ -151,6 +202,7 @@ async function load() {
   try {
     const result = await adminPost<PageResult<BugReport>>("bug-reports-list", {
       status: filter.value,
+      deleted: deletedFilter.value,
       q: activeQuery.value,
       limit: pageSize,
       offset: (page.value - 1) * pageSize,
@@ -234,9 +286,15 @@ async function saveStatus() {
         await loadDetail();
       }
       await load();
+    } else if (code === "report_deleted") {
+      if (request === detailRequest) {
+        saveError.value = "该反馈已删除，请恢复后再更新状态。";
+        await loadDetail();
+      }
+      await load();
     } else if (code === "forbidden") {
-      canUpdate.value = false;
-      ElMessage.error("当前账号没有更新反馈状态的权限。");
+      adminRole.value = "";
+      if (request === detailRequest) ElMessage.error("当前账号没有更新反馈状态的权限。");
     } else if (request === detailRequest) {
       saveError.value = "状态保存失败，请重试。";
     }
@@ -245,12 +303,112 @@ async function saveStatus() {
   }
 }
 
+function operationError(error: unknown, fallback: string) {
+  const code = error instanceof Error ? error.message : "";
+  const messages: Record<string, string> = {
+    forbidden: "当前账号没有执行该操作的权限。",
+    report_deleted: "该反馈已删除，请先恢复后再更新状态。",
+    soft_delete_required: "请先删除该反馈，再执行永久删除。",
+    image_delete_failed: "截图删除失败，反馈记录仍保留，可稍后重试。",
+    delete_in_progress: "该反馈正在永久删除，请稍后重试。",
+    delete_conflict: "反馈状态已变化，请刷新后重试。",
+    invalid_image: "反馈截图地址异常，未执行永久删除。",
+    not_found: "反馈不存在或已被永久删除，请刷新列表。",
+  };
+  return messages[code] || fallback;
+}
+
+async function refreshDetail(id: string) {
+  if (detailOpen.value && detailId.value === id) await loadDetail();
+}
+
+async function softDelete(report: BugReport) {
+  if (actingId.value) return;
+  try {
+    await ElMessageBox.confirm(
+      "删除后这条反馈会从客户端隐藏，可在「已删除」中恢复。确认删除？",
+      "删除反馈",
+      { type: "warning", confirmButtonText: "确认删除", cancelButtonText: "取消" },
+    );
+  } catch {
+    return;
+  }
+  actingId.value = report.id;
+  try {
+    const result = await adminPost<{ ok: boolean; item: BugReport }>("bug-report-soft-delete", { id: report.id });
+    if (!result.ok) throw new Error("delete_failed");
+    ElMessage.success("反馈已删除，可在「已删除」中恢复");
+    await Promise.all([load(), refreshDetail(report.id)]);
+  } catch (error) {
+    ElMessage.error(operationError(error, "删除反馈失败，请重试。"));
+  } finally {
+    actingId.value = "";
+  }
+}
+
+async function restore(report: BugReport) {
+  if (actingId.value) return;
+  try {
+    await ElMessageBox.confirm(
+      "恢复后这条反馈会重新显示给客户端。确认恢复？",
+      "恢复反馈",
+      { type: "warning", confirmButtonText: "确认恢复", cancelButtonText: "取消" },
+    );
+  } catch {
+    return;
+  }
+  actingId.value = report.id;
+  try {
+    const result = await adminPost<{ ok: boolean; item: BugReport }>("bug-report-restore", { id: report.id });
+    if (!result.ok) throw new Error("restore_failed");
+    ElMessage.success("反馈已恢复");
+    await Promise.all([load(), refreshDetail(report.id)]);
+  } catch (error) {
+    ElMessage.error(operationError(error, "恢复反馈失败，请重试。"));
+  } finally {
+    actingId.value = "";
+  }
+}
+
+async function permanentDelete(report: BugReport) {
+  if (actingId.value) return;
+  const imageText = report.images.length ? `和 ${report.images.length} 张截图` : "";
+  try {
+    await ElMessageBox.confirm(
+      `将永久删除这条反馈${imageText}，删除后无法恢复。确认继续？`,
+      "永久删除反馈",
+      {
+        type: "error",
+        confirmButtonText: "永久删除",
+        cancelButtonText: "取消",
+        confirmButtonClass: "el-button--danger",
+      },
+    );
+  } catch {
+    return;
+  }
+  actingId.value = report.id;
+  try {
+    const result = await adminPost<{ ok: boolean; deleted: boolean }>("bug-report-permanent-delete", { id: report.id });
+    if (!result.ok || !result.deleted) throw new Error("delete_failed");
+    if (detailOpen.value && detailId.value === report.id) detailOpen.value = false;
+    ElMessage.success("反馈已永久删除");
+    await load();
+  } catch (error) {
+    ElMessage.error(operationError(error, "永久删除失败，请重试。"));
+    await load();
+    await refreshDetail(report.id);
+  } finally {
+    actingId.value = "";
+  }
+}
+
 function refresh() {
   void load();
   void adminPost<AdminMe>("admin-me")
-    .then(({ role }) => { canUpdate.value = ["superadmin", "content", "system"].includes(role); })
+    .then(({ role }) => { adminRole.value = role; })
     .catch(() => {
-      canUpdate.value = false;
+      adminRole.value = "";
       ElMessage.error("反馈管理权限读取失败，请刷新页面。");
     });
 }
@@ -267,6 +425,8 @@ onMounted(refresh);
 .status-form, .retry { margin-top: 10px; }
 .status-select { width: 140px; }
 .search-input { width: min(260px, 100%); }
+.row-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 0 4px; }
+.deleted-tip { margin-top: 12px; }
 .pager { display: flex; justify-content: safe flex-end; margin-top: 16px; overflow-x: auto; }
 .detail-content { min-height: 80px; }
 .report-title { margin: 0 0 14px; overflow-wrap: anywhere; }
