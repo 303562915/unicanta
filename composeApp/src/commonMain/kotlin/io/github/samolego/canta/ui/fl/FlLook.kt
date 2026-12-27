@@ -136,9 +136,9 @@ enum class FlTabAnimation(val stored: Int) {
     }
 }
 
-/** Back-navigation animation; persisted values 0 and 1 remain unchanged. */
+/** 二级页返回转场：0 淡入、1 滑动、2 卡片、3 关闭。 */
 enum class FlBackAnimation(val stored: Int) {
-    Fade(0), Slide(1), Card(2);
+    Fade(0), Slide(1), Card(2), Off(3);
 
     companion object {
         fun ofStored(value: Int): FlBackAnimation = entries.firstOrNull { it.stored == value } ?: Fade

@@ -1942,6 +1942,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     val backAnimationStyle = FlBackAnimation.ofStored(backAnimation)
     val isBackSlide = backAnimationStyle == FlBackAnimation.Slide
     val isBackCard = backAnimationStyle == FlBackAnimation.Card
+    val isBackOff = backAnimationStyle == FlBackAnimation.Off
     val previousEntry = navController.previousBackStackEntry
     val canPreviewCardBack = isBackCard && currentEntry != null && previousEntry != null &&
         !isTabSwitch(currentEntry, previousEntry) && !glassMenuHost.isOpen
@@ -2023,6 +2024,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                         slideInHorizontally(tween(TAB_SLIDE_MS)) { -it } + fadeIn(tween(TAB_SLIDE_MS))
                     isTabSlide(initialState, targetState) ->
                         slideInHorizontally(tween(TAB_SLIDE_MS)) { it } + fadeIn(tween(TAB_SLIDE_MS))
+                    !isTabSwitch(initialState, targetState) && isBackOff -> EnterTransition.None
                     !isTabSwitch(initialState, targetState) && isBackSlide ->
                         slideInHorizontally(tween(BACK_SLIDE_MS)) { -it / 3 } + fadeIn(tween(BACK_SLIDE_MS))
                     else -> fadeIn(tween(PAGE_FADE_MS))
@@ -2034,6 +2036,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                         slideOutHorizontally(tween(TAB_SLIDE_MS)) { it / 6 } + fadeOut(tween(TAB_SLIDE_MS))
                     isTabSlide(initialState, targetState) ->
                         slideOutHorizontally(tween(TAB_SLIDE_MS)) { -it / 6 } + fadeOut(tween(TAB_SLIDE_MS))
+                    !isTabSwitch(initialState, targetState) && isBackOff -> ExitTransition.None
                     !isTabSwitch(initialState, targetState) && isBackSlide ->
                         slideOutHorizontally(tween(BACK_SLIDE_MS)) { -it / 8 } + fadeOut(tween(BACK_SLIDE_MS))
                     else -> fadeOut(tween(PAGE_FADE_MS))
@@ -2044,6 +2047,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     isTabSwitch(initialState, targetState) && tabAnimation == FlTabAnimation.Slide.stored ->
                         slideInHorizontally(tween(TAB_SLIDE_MS)) { -it / 6 } +
                             fadeIn(tween(TAB_SLIDE_MS))
+                    !isTabSwitch(initialState, targetState) && isBackOff -> EnterTransition.None
                     !isTabSwitch(initialState, targetState) && isBackCard ->
                         EnterTransition.None
                     !isTabSwitch(initialState, targetState) && isBackSlide ->
@@ -2056,6 +2060,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 when {
                     isTabSwitch(initialState, targetState) && tabAnimation == FlTabAnimation.Slide.stored ->
                         slideOutHorizontally(tween(TAB_SLIDE_MS)) { it } + fadeOut(tween(TAB_SLIDE_MS))
+                    !isTabSwitch(initialState, targetState) && isBackOff -> ExitTransition.None
                     !isTabSwitch(initialState, targetState) && isBackCard && backPreview.hasCommitted ->
                         ExitTransition.None
                     !isTabSwitch(initialState, targetState) && isBackCard ->
@@ -2074,6 +2079,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     isTabSwitch(initialState, targetState) && tabAnimation == FlTabAnimation.Slide.stored ->
                         slideInHorizontally(tween(TAB_SLIDE_MS)) { -it / 6 } +
                             fadeIn(tween(TAB_SLIDE_MS))
+                    !isTabSwitch(initialState, targetState) && isBackOff -> EnterTransition.None
                     !isTabSwitch(initialState, targetState) && isBackCard ->
                         EnterTransition.None
                     !isTabSwitch(initialState, targetState) && isBackSlide ->
@@ -2086,6 +2092,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 when {
                     isTabSwitch(initialState, targetState) && tabAnimation == FlTabAnimation.Slide.stored ->
                         slideOutHorizontally(tween(TAB_SLIDE_MS)) { it } + fadeOut(tween(TAB_SLIDE_MS))
+                    !isTabSwitch(initialState, targetState) && isBackOff -> ExitTransition.None
                     !isTabSwitch(initialState, targetState) && isBackCard -> ExitTransition.None
                     !isTabSwitch(initialState, targetState) && isBackSlide ->
                         slideOutHorizontally(tween(BACK_SLIDE_MS)) { it } + fadeOut(tween(BACK_SLIDE_MS))

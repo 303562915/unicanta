@@ -103,6 +103,7 @@ import io.github.samolego.canta.generated.resources.theme_pure_black_on
 import io.github.samolego.canta.generated.resources.theme_pure_black_standard
 import io.github.samolego.canta.generated.resources.theme_back_animation
 import io.github.samolego.canta.generated.resources.theme_back_animation_card
+import io.github.samolego.canta.generated.resources.theme_back_animation_off
 import io.github.samolego.canta.generated.resources.theme_tab_animation
 import io.github.samolego.canta.generated.resources.theme_tab_animation_fade
 import io.github.samolego.canta.generated.resources.theme_tab_animation_slide
@@ -350,6 +351,13 @@ fun ThemeScreen(
             SettingsGroup(title = stringResource(Res.string.theme_back_animation), glyph = FlGlyphs.refresh) {
                 LookChoices(
                     choices = listOf(
+                        LookChoice(
+                            key = "off",
+                            label = stringResource(Res.string.theme_back_animation_off),
+                            selected = FlBackAnimation.ofStored(backAnimation) == FlBackAnimation.Off,
+                            onClick = { settingsViewModel.saveBackAnimation(FlBackAnimation.Off.stored) },
+                            thumb = { BackThumb(accent, style, slide = false, off = true) },
+                        ),
                         LookChoice(
                             key = "card",
                             label = stringResource(Res.string.theme_back_animation_card),
@@ -890,7 +898,13 @@ private fun BarThumb(accent: FlAccent, style: FlColorStyle, docked: Boolean) {
 
 /** 返回动画的专属预览：旧页面留在后面，当前页面向右退走；淡入模式则两页原位交叠。 */
 @Composable
-private fun BackThumb(accent: FlAccent, style: FlColorStyle, slide: Boolean, card: Boolean = false) {
+private fun BackThumb(
+    accent: FlAccent,
+    style: FlColorStyle,
+    slide: Boolean,
+    card: Boolean = false,
+    off: Boolean = false,
+) {
     val scheme = remember(accent, style) { accent.scheme(dark = false, style = style) }
     Canvas(modifier = Modifier.size(ThumbWidth, ThumbHeight)) {
         drawRoundRect(
@@ -900,7 +914,21 @@ private fun BackThumb(accent: FlAccent, style: FlColorStyle, slide: Boolean, car
         val pageWidth = size.width * 0.5f
         val pageHeight = size.height * 0.62f
         val top = size.height * 0.16f
-        if (card) {
+        if (off) {
+            // Both pages remain in place: the transition is disabled.
+            drawRoundRect(
+                color = scheme.surfaceContainerHighest,
+                topLeft = Offset(size.width * 0.1f, top),
+                size = Size(size.width * 0.8f, pageHeight),
+                cornerRadius = CornerRadius(size.height * 0.07f),
+            )
+            drawRoundRect(
+                color = accent.color.copy(alpha = 0.85f),
+                topLeft = Offset(size.width * 0.1f, top),
+                size = Size(size.width * 0.8f, pageHeight),
+                cornerRadius = CornerRadius(size.height * 0.07f),
+            )
+        } else if (card) {
             // The returning page remains behind while the foreground page scales down.
             drawRoundRect(
                 color = scheme.surfaceContainerHighest,

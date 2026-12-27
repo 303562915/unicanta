@@ -238,7 +238,7 @@ class SettingsViewModel(
     val dockedNavBar = settingsStore.dockedNavigationBarFlow.state(false)
     /** 底栏切页动画：0 淡入，1 滑动。 */
     val tabAnimation = settingsStore.tabAnimationFlow.state(0)
-    /** 二级页进/退动画：0 淡入，1 滑动，2 卡片式返回。 */
+    /** 二级页进/退动画：0 淡入，1 滑动，2 卡片式返回，3 关闭。 */
     val backAnimation = settingsStore.backAnimationFlow.state(0)
     /** 底栏跟随 FlClash 的实色默认值。 */
     val liquidGlass = settingsStore.liquidGlassFlow.state(0)

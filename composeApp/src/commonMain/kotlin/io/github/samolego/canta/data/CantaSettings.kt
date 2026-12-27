@@ -669,8 +669,8 @@ class CantaSettings(
     suspend fun setDockedNavigationBar(docked: Boolean) = update { it.copy(dockedNavigationBar = docked) }
     /** 底栏切页动画：0 淡入，1 滑动；见 [AppSettingsProto.tabAnimation]。 */
     suspend fun setTabAnimation(value: Int) = update { it.copy(tabAnimation = value.coerceIn(0, 1)) }
-    /** 二级页进/退动画：0 淡入，1 滑动，2 卡片；见 [AppSettingsProto.backAnimation]。 */
-    suspend fun setBackAnimation(value: Int) = update { it.copy(backAnimation = value.coerceIn(0, 2)) }
+    /** 二级页进/退动画：0 淡入，1 滑动，2 卡片，3 关闭；见 [AppSettingsProto.backAnimation]。 */
+    suspend fun setBackAnimation(value: Int) = update { it.copy(backAnimation = value.coerceIn(0, 3)) }
     /** 见 [AppSettingsProto.liquidGlass]。 */
     suspend fun setLiquidGlass(value: Int) = update { it.copy(liquidGlass = value.coerceIn(0, 4)) }
     /** 界面字体族名，空串跟系统；这一层不校验，界面那边只给四个选项。 */
