@@ -34,6 +34,17 @@ export type AirportItem = { id: string; name: string; kind: string; url: string;
 export type SponsorClaim = { id: string; owner?: string; claimed_amount?: number; confirmed_amount?: number; name?: string; anonymous?: boolean; status: string; created_at?: string; payment_time?: string; reviewed_at?: string };
 export type PageRequest = { q?: string; limit?: number; offset?: number; from?: string; to?: string; status?: string };
 export type PageResult<T> = { items: T[]; total: number; limit: number; offset: number; has_more: boolean };
+export type BugReportStatus = "pending" | "accepted" | "fixed" | "rejected";
+export type BugReport = {
+  id: string;
+  user_id: string;
+  title: string;
+  body: string;
+  images: string[];
+  status: BugReportStatus;
+  created_at: string;
+  updated_at: string;
+};
 export type DashboardData = {
   generated_at: string; range: string | { from: string; to: string };
   cards: Array<{ key: string; label: string; value: number | string | null; available: boolean; note?: string; capped?: boolean }>;
@@ -93,6 +104,9 @@ export type AdminActionPayloads = {
   "content-list": PageRequest & { domain: string; source?: string; author_id?: string };
   "content-detail": { domain: string; id: string | number }; "content-context": { domain: string; id: string | number };
   "content-moderate": { domain: string; id: string | number; hidden: boolean; reason?: string };
+  "bug-reports-list": PageRequest & { status?: BugReportStatus | "all" };
+  "bug-report-detail": { id: string };
+  "bug-report-status": { id: string; status: BugReportStatus; expected_status: BugReportStatus };
   "comment-reports-v2": PageRequest & { kind?: string };
   "comment-report-detail": { id: string | number };
   "comment-report-action": { id: string | number; action: "approve" | "delete_comment" | "revoke" | "delete_report"; reason?: string };

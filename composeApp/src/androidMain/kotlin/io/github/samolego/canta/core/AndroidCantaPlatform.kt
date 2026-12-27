@@ -773,14 +773,14 @@ class AndroidCantaPlatform(
         }
     }
 
-    /**
-     * 让用户从相册挑一张图：拉起系统的图片选择器，等结果回来再继续。
-     *
-     * 用户取消、超时（三分钟）或者当前没有活动可以挂选择器，都回答 null——调用方把 null 当成
-     * "没有图片"，不弹错误：取消不是失败。
-     */
-    override suspend fun pickImages(): List<ByteArray> {
-        val uris = withContext(Dispatchers.Main.immediate) {
+    override suspend fun pickImages(): List<ByteArray> = pickImageUris().mapNotNull { readImageUri(it) }
+
+    override suspend fun pickFeedbackImages(remaining: Int): List<ByteArray> =
+        pickImageUris().take(remaining + 1).mapIndexed { index, uri ->
+            if (index == remaining) ByteArray(0) else readImageUri(uri) ?: ByteArray(0)
+        }
+
+    private suspend fun pickImageUris(): List<Uri> = withContext(Dispatchers.Main.immediate) {
             val launcher = multipleImagePicker ?: return@withContext emptyList()
             if (pendingImages != null || pendingImage != null || pendingChatPhotoPermission != null) return@withContext emptyList()
             val waiting = CompletableDeferred<List<Uri>?>()
@@ -805,12 +805,6 @@ class AndroidCantaPlatform(
                 waiting.cancel(cancelled)
                 throw cancelled
             }
-        }
-        val images = mutableListOf<ByteArray>()
-        for (uri in uris) {
-            readImageUri(uri)?.let(images::add)
-        }
-        return images
     }
 
     override suspend fun pickImage(): ByteArray? {

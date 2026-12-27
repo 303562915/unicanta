@@ -70,6 +70,7 @@ import io.github.samolego.canta.data.community.SponsorEntry
 import io.github.samolego.canta.data.community.SponsorStore
 import io.github.samolego.canta.data.community.SponsorWall
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.bug_feedback_title
 import io.github.samolego.canta.generated.resources.about_check_update
 import io.github.samolego.canta.generated.resources.about_check_update_hint
 import io.github.samolego.canta.generated.resources.about_auto_install
@@ -307,6 +308,7 @@ internal fun AboutScreen(
      * 默认空实现：关于页只负责在「贡献者」下面画那一行，路由由 `CantaApp` 给。
      */
     onOpenHaoka: () -> Unit = {},
+    onOpenBugFeedback: () -> Unit = {},
 ) {
     val autoInstallUpdates by settingsViewModel.autoInstallUpdates.collectAsStateWithLifecycle()
     val confirmBeforeInstall by settingsViewModel.confirmBeforeInstall.collectAsStateWithLifecycle()
@@ -456,6 +458,11 @@ internal fun AboutScreen(
                     modifier = Modifier.fillMaxHeight(),
                 )
             }
+            AppLinkCard(
+                glyph = FlGlyphs.requests,
+                title = stringResource(Res.string.bug_feedback_title),
+                onClick = onOpenBugFeedback,
+            )
             // The author first: the two entries people look for when they want to ask something,
             // each opened in its own app when it is installed and on the web page otherwise.
             // 两行都是"去哪里找作者"，并进一张卡、中间一条线，比两张各占一行的卡片少一段空。

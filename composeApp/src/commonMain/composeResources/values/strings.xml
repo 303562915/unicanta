@@ -4425,5 +4425,37 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="jury_footnote">One vote per judge; you can change it until the case is closed. 10 agree votes ban the author.</string>
     <string name="jury_vote_failed">Vote failed</string>
     <string name="jury_vote_banned">Report upheld. The author has been banned.</string>
+    <string name="bug_feedback_title">App feedback</string>
+    <string name="bug_feedback_tab_all">All reports</string>
+    <string name="bug_feedback_tab_fixed">Fixed</string>
+    <string name="bug_feedback_tab_mine">My reports</string>
+    <string name="bug_feedback_new">Report a bug</string>
+    <string name="bug_feedback_status_pending">Pending</string>
+    <string name="bug_feedback_status_accepted">Accepted</string>
+    <string name="bug_feedback_status_fixed">Fixed</string>
+    <string name="bug_feedback_status_rejected">Not accepted</string>
+    <string name="bug_feedback_empty_all">No bug reports yet.</string>
+    <string name="bug_feedback_empty_fixed">No fixed bugs yet.</string>
+    <string name="bug_feedback_empty_mine">You haven’t submitted any reports yet.</string>
+    <string name="bug_feedback_load_more">Load more</string>
+    <string name="bug_feedback_retry">Retry</string>
+    <string name="bug_feedback_load_failed">Couldn’t load feedback. Try again.</string>
+    <string name="bug_feedback_report_title">Title</string>
+    <string name="bug_feedback_body">What happened? Include the steps to reproduce it.</string>
+    <string name="bug_feedback_public_notice">Your report and screenshots will be public. Remove any personal information before submitting.</string>
+    <string name="bug_feedback_add_images">Add images</string>
+    <string name="bug_feedback_attachment_count">Images (%1$d/%2$d)</string>
+    <string name="bug_feedback_remove_image">Remove image</string>
+    <string name="bug_feedback_image_limit">Only the first images that fit were added. Each report can include up to 5 images.</string>
+    <string name="bug_feedback_image_unreadable">Some images could not be added. Choose JPG, PNG, GIF, or WebP images up to 6 MB.</string>
+    <string name="bug_feedback_image_failed">An image couldn’t be uploaded. Try again.</string>
+    <string name="bug_feedback_submit">Submit report</string>
+    <string name="bug_feedback_submitting">Submitting…</string>
+    <string name="bug_feedback_submitted">Feedback submitted.</string>
+    <string name="bug_feedback_submit_failed">Couldn’t confirm your submission. Try again.</string>
+    <string name="bug_feedback_identity_failed">Your account is unavailable right now. Open your profile and try again.</string>
+    <string name="bug_feedback_forbidden">Your account can’t use this feedback action.</string>
+    <string name="bug_feedback_rate_limited">Too many requests. Try again shortly.</string>
+    <string name="bug_feedback_conflict">This submission has already been used. Check My reports before trying again.</string>
 </resources>
 

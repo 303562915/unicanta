@@ -53,6 +53,7 @@ sealed class Screen(val route: String) {
 
     /** The app's own page: version, the switches that shape how it behaves, and where it lives. */
     data object About : Screen("about")
+    data object BugFeedback : Screen("bug-feedback")
 
     /** 172 号卡：店铺商品、推广链接与官方代理商品接口；从 [About] 的「贡献者」下面进入。 */
     data object Haoka : Screen("haoka")

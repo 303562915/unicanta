@@ -123,6 +123,7 @@ import io.github.samolego.canta.data.community.OfficialGroups
 import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.data.community.SharedPlanStore
 import io.github.samolego.canta.data.battery.BatteryHealthStore
+import io.github.samolego.canta.data.community.BugFeedbackStore
 import io.github.samolego.canta.data.community.PostStore
 import io.github.samolego.canta.data.community.ConversationCache
 import io.github.samolego.canta.data.community.SocialRepository
@@ -216,6 +217,7 @@ import io.github.samolego.canta.ui.screen.AboutScreen
 import io.github.samolego.canta.ui.screen.AirportDetailScreen
 import io.github.samolego.canta.ui.screen.AirportHubScreen
 import io.github.samolego.canta.ui.screen.BatteryHealthScreen
+import io.github.samolego.canta.ui.screen.BugFeedbackScreen
 import io.github.samolego.canta.ui.screen.HyperOSCatalogScreen
 import io.github.samolego.canta.ui.screen.AirportTabState
 import io.github.samolego.canta.ui.screen.AppDetailScreen
@@ -3049,6 +3051,18 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                         if (!platform.openTelemetryCleaner()) navController.navigate(Screen.TelemetryGuide.route)
                     },
                     onOpenHaoka = { navController.navigate(Screen.Haoka.route) },
+                    onOpenBugFeedback = { navController.navigate(Screen.BugFeedback.route) { launchSingleTop = true } },
+                )
+            }
+            backPreviewComposable(route = Screen.BugFeedback.route) {
+                val store = remember(deps.httpClient, deps.settings) {
+                    BugFeedbackStore(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) })
+                }
+                BugFeedbackScreen(
+                    platform = platform,
+                    store = store,
+                    identityUserId = writtenIdentity.userId,
+                    onNavigateBack = { navController.navigateUp() },
                 )
             }
             backPreviewComposable(route = Screen.Haoka.route) {
