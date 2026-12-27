@@ -1,6 +1,6 @@
 [
  {
-  "agrees": 83,
+  "agrees": 85,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -17,8 +17,8 @@
   "id": 8,
   "kind": "airport",
   "name": "赔钱机场",
-  "rating_count": 36,
-  "stars": 4.42,
+  "rating_count": 38,
+  "stars": 4.4,
   "summary": "",
   "url": "https://xn--mes358aby2apfg.com/register?code=JEq76N5S&cover=sfw"
  },
@@ -150,8 +150,8 @@
   "id": 4,
   "kind": "airport",
   "name": "魔戒",
-  "rating_count": 5,
-  "stars": 4.4,
+  "rating_count": 6,
+  "stars": 4.5,
   "summary": "不限时间，按流量计费的。这是推广链接，介意的把后面推荐码删了",
   "url": "https://mojie.app/register?aff=KEeZ4TZa"
  },
@@ -269,6 +269,25 @@
   "stars": 0,
   "summary": "",
   "url": "https://xnyun.wiki/#register?code=D6Cc4RiM"
+ },
+ {
+  "agrees": 15,
+  "approved": true,
+  "author": "管理员",
+  "author_id": "admin",
+  "created_at": "2026-12-27T09:37:28.251000Z",
+  "detail": {
+   "note": "官网套餐：体验版 50GB/2 台/100Mbps ¥5/月；轻享版 100GB/3 台/400Mbps ¥10/月；悦享版 200GB/5 台/500Mbps ¥20/月；畅享版 400GB 起/8 台/800Mbps ¥39/月。静态家宽：美国 AT&T 420GB/5 台/600Mbps ¥30/月，Windstream 同规格 ¥30/月；AT&T 基础版 250GB/5 台/500Mbps ¥20/月。动态家宽：日本软银 850GB/5 台/1000Mbps ¥60/月；美国 AT&T 550GB/5 台/800Mbps ¥40/月；美国 T-Mobile 同规格 ¥40/月。全球家宽：1600GB/8 台/1000Mbps ¥198/月；100GB/8 台/1000Mbps ¥299.90 永久。按量线路单价：直连 ¥0.15/GB（×1）、中转 ¥0.45/GB（×3）、透传专线 ¥0.90/GB（×6）、三网优化 ¥1.50/GB（×10）。邀请注册首单 8.8 折；价格、库存以官网实时页面为准。",
+   "price": "按量 ¥0.15/GB 起；包月 ¥5 起；全球不限时套餐 ¥299.90"
+  },
+  "disagrees": 2,
+  "id": 1798364248251469,
+  "kind": "airport",
+  "name": "苏菲家宽",
+  "rating_count": 0,
+  "stars": 0,
+  "summary": "住宅家宽 IP 服务，包含按量上网、包月套餐、静态/动态住宅 IP 与全球家宽套餐；具体价格和库存以官网实时页面为准。",
+  "url": "https://sufe.us/register?code=5TadypGs"
  },
  {
   "agrees": 14,
@@ -579,29 +598,6 @@
   "url": "https://kky11.com/zh/"
  },
  {
-  "agrees": 4,
-  "approved": true,
-  "author": "",
-  "author_id": "10003",
-  "created_at": "2026-11-26T09:24:40.825292Z",
-  "detail": {
-   "devices": "",
-   "note": "",
-   "price": "¥4.99 / 月付",
-   "protocols": "",
-   "speed": "",
-   "traffic": "1024GB/月"
-  },
-  "disagrees": 1,
-  "id": 22,
-  "kind": "airport",
-  "name": "大机场 Big Airport",
-  "rating_count": 0,
-  "stars": 0,
-  "summary": "",
-  "url": "https://xn--mesr8b36x.net/#/register?code=KqHDXHGU"
- },
- {
   "agrees": 3,
   "approved": false,
   "author": "",
@@ -682,6 +678,22 @@
  {
   "agrees": 2,
   "approved": false,
+  "author": "night",
+  "author_id": "34992",
+  "created_at": "2026-12-26T17:09:27.230000Z",
+  "detail": {},
+  "disagrees": 0,
+  "id": 1798304967230922,
+  "kind": "airport",
+  "name": "FScloud",
+  "rating_count": 2,
+  "stars": 4,
+  "summary": "年付13元，每月100G",
+  "url": "https://web.fscloud.app/#/register?code=qRkNKSw6"
+ },
+ {
+  "agrees": 2,
+  "approved": false,
   "author": "",
   "author_id": "10003",
   "created_at": "2026-11-26T09:24:40.825292Z",
@@ -701,6 +713,29 @@
   "stars": 0,
   "summary": "",
   "url": "https://hongxingdl.one/web/#/login?code=JGmsKGPT"
+ },
+ {
+  "agrees": 4,
+  "approved": true,
+  "author": "",
+  "author_id": "10003",
+  "created_at": "2026-11-26T09:24:40.825292Z",
+  "detail": {
+   "devices": "",
+   "note": "",
+   "price": "¥4.99 / 月付",
+   "protocols": "",
+   "speed": "",
+   "traffic": "1024GB/月"
+  },
+  "disagrees": 2,
+  "id": 22,
+  "kind": "airport",
+  "name": "大机场 Big Airport",
+  "rating_count": 0,
+  "stars": 0,
+  "summary": "",
+  "url": "https://xn--mesr8b36x.net/#/register?code=KqHDXHGU"
  },
  {
   "agrees": 2,
@@ -793,22 +828,6 @@
   "stars": 0,
   "summary": "月付：15元400G/月，21元600G/月(赠送100TB独家EMBY)，27元900G/月(赠送100TB独家EMBY)\n季付：38元250G/月(赠送100TB独家EMBY)\n年付：63元160G/月，207元600G/月(赠送100TB独家EMBY)\n不限时：51元666G，90元1200G",
   "url": "https://cshjc.net/register?code=rwE0b1zi"
- },
- {
-  "agrees": 1,
-  "approved": false,
-  "author": "night",
-  "author_id": "34992",
-  "created_at": "2026-12-26T17:09:27.230000Z",
-  "detail": {},
-  "disagrees": 0,
-  "id": 1798304967230922,
-  "kind": "airport",
-  "name": "FScloud",
-  "rating_count": 1,
-  "stars": 4,
-  "summary": "年付13元，每月100G",
-  "url": "https://web.fscloud.app/#/register?code=qRkNKSw6"
  },
  {
   "agrees": 6,
@@ -1655,7 +1674,7 @@
   "url": "https://www.sibker.com/register?invite_code=sfu8yN3N"
  },
  {
-  "agrees": 0,
+  "agrees": 1,
   "approved": false,
   "author": "",
   "author_id": "10003",
@@ -1663,19 +1682,19 @@
   "detail": {
    "devices": "",
    "note": "",
-   "price": "¥15 / 月付",
-   "protocols": "shadowsocks",
+   "price": "¥80 / 按量",
+   "protocols": "",
    "speed": "",
-   "traffic": "100GB/月"
+   "traffic": "1000GB总量"
   },
-  "disagrees": 1,
-  "id": 43,
+  "disagrees": 2,
+  "id": 34,
   "kind": "airport",
-  "name": "FlyingBird 飞鸟机场",
+  "name": "渔云机场",
   "rating_count": 0,
   "stars": 0,
   "summary": "",
-  "url": "https://fbvip.io/"
+  "url": "https://cloudfisher.net/"
  },
  {
   "agrees": 0,
@@ -1771,29 +1790,6 @@
  },
  {
   "agrees": 0,
-  "approved": false,
-  "author": "",
-  "author_id": "10003",
-  "created_at": "2026-11-26T09:24:40.825292Z",
-  "detail": {
-   "devices": "",
-   "note": "",
-   "price": "¥80 / 按量",
-   "protocols": "",
-   "speed": "",
-   "traffic": "1000GB总量"
-  },
-  "disagrees": 2,
-  "id": 34,
-  "kind": "airport",
-  "name": "渔云机场",
-  "rating_count": 0,
-  "stars": 0,
-  "summary": "",
-  "url": "https://cloudfisher.net/"
- },
- {
-  "agrees": 0,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -1837,6 +1833,29 @@
   "stars": 0,
   "summary": "",
   "url": "https://my.yue.to/"
+ },
+ {
+  "agrees": 0,
+  "approved": false,
+  "author": "",
+  "author_id": "10003",
+  "created_at": "2026-11-26T09:24:40.825292Z",
+  "detail": {
+   "devices": "",
+   "note": "",
+   "price": "¥15 / 月付",
+   "protocols": "shadowsocks",
+   "speed": "",
+   "traffic": "100GB/月"
+  },
+  "disagrees": 2,
+  "id": 43,
+  "kind": "airport",
+  "name": "FlyingBird 飞鸟机场",
+  "rating_count": 0,
+  "stars": 0,
+  "summary": "",
+  "url": "https://fbvip.io/"
  },
  {
   "agrees": 0,

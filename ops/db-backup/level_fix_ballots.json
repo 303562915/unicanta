@@ -375,19 +375,19 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.android.oemextensions",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Advanced",
   "dimension": "level",
   "pkg": "com.android.oemextensions",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.android.oemextensions",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "unknown",
@@ -1215,19 +1215,19 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.heytap.mcs",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Advanced",
   "dimension": "level",
   "pkg": "com.heytap.mcs",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.heytap.mcs",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Recommended",
@@ -1377,7 +1377,7 @@
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.mediatek.gbaservice",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Recommended",
@@ -2529,7 +2529,7 @@
   "choice": "unknown",
   "dimension": "level",
   "pkg": "com.xiaomi.bluetooth",
-  "votes": 15
+  "votes": 16
  },
  {
   "choice": "yes",

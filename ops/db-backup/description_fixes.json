@@ -1370,18 +1370,6 @@
  {
   "agrees": 0,
   "applied": false,
-  "author": "登录太快#34008",
-  "author_id": "34008",
-  "body": "-小米云控软件，含临时云控调度实现，上报下载，受智能服务控制分发，改写电量与性能临时温控配置，由应用商店实时检查守护进程，手机管家推送定时策略，是小米云控的核心机制软件。-删除会导致链路无法对接，引起性能释放不稳定，异常发热。",
-  "created_at": "2026-12-25T20:58:19.894000Z",
-  "disagrees": 0,
-  "id": 1798232299894583,
-  "note": "",
-  "pkg": "com.miui.systemAdSolution"
- },
- {
-  "agrees": 0,
-  "applied": false,
   "author": "小米15 HyperOS 4.0.5.0",
   "author_id": "21933",
   "body": "com.android.stk（小米 / HyperOS）\n \n类型：AOSP 原生「SIM 卡工具包」（SIM Application Toolkit），系统应用，不是 overlay\n​\n作用：展示 SIM/USIM 卡内置的运营商菜单，处理运营商下发的弹窗、快捷服务，例如余额查询、充值、漫游、USSD 等\n\n卸载后果：运营商 STK 菜单、开机“欢迎使用”弹窗、SIM 卡快捷服务失效\n​\n普通通话、短信、移动数据一般不受影响\n​\n部分 SIM 卡的运营商增值服务可能无法使用",
@@ -1450,6 +1438,18 @@
   "id": 1798360882951307,
   "note": "原说明过于笼统",
   "pkg": "com.oplus.tai.wifiqoe"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "人生登录太快#34008",
+  "author_id": "34008",
+  "body": "-小米云控软件，含临时云控调度实现，上报下载，受智能服务控制分发，改写电量与性能临时温控配置，由应用商店实时检查守护进程，手机管家推送定时策略，是小米云控的核心机制软件。-删除会导致链路无法对接，引起性能释放不稳定，异常发热。",
+  "created_at": "2026-12-27T14:32:58.066000Z",
+  "disagrees": 0,
+  "id": 1798381978066213,
+  "note": "",
+  "pkg": "com.miui.systemAdSolution"
  },
  {
   "agrees": 1,
@@ -1656,7 +1656,7 @@
   "pkg": "com.oplus.customize.coreapp"
  },
  {
-  "agrees": 9,
+  "agrees": 10,
   "applied": false,
   "author": "privacydegoogle",
   "author_id": "24507",
