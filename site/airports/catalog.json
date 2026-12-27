@@ -1,7 +1,7 @@
 {
  "source": "catalog",
- "updatedAt": "2026-12-27T07:29:19.777Z",
- "count": 73,
+ "updatedAt": "2026-12-27T08:54:14.953Z",
+ "count": 74,
  "entries": [
   {
    "name": "69云",
@@ -3327,6 +3327,120 @@
    ],
    "promo": null,
    "signupUrl": ""
+  },
+  {
+   "name": "苏菲家宽",
+   "slug": "sufe",
+   "trafficGb": 50,
+   "speed": "100 Mbps",
+   "devices": "2 台",
+   "price": 5,
+   "period": "month",
+   "icon": "https://303562915.github.io/unicanta/airports/icons/sufe.png",
+   "plans": [
+    {
+     "name": "上网套餐·体验版（50G）",
+     "trafficGb": 50,
+     "speed": "100 Mbps",
+     "devices": "2 台",
+     "price": 5,
+     "period": "month"
+    },
+    {
+     "name": "上网套餐·轻享版（100G）",
+     "trafficGb": 100,
+     "speed": "400 Mbps",
+     "devices": "3 台",
+     "price": 10,
+     "period": "month"
+    },
+    {
+     "name": "上网套餐·悦享版（200G）",
+     "trafficGb": 200,
+     "speed": "500 Mbps",
+     "devices": "5 台",
+     "price": 20,
+     "period": "month"
+    },
+    {
+     "name": "上网套餐·畅享版（400G 起）",
+     "trafficGb": 400,
+     "speed": "800 Mbps",
+     "devices": "8 台",
+     "price": 39,
+     "period": "month"
+    },
+    {
+     "name": "美国 AT&T 静态家宽",
+     "trafficGb": 420,
+     "speed": "600 Mbps",
+     "devices": "5 台",
+     "price": 30,
+     "period": "month"
+    },
+    {
+     "name": "美国Windstream静态家宽",
+     "trafficGb": 420,
+     "speed": "600 Mbps",
+     "devices": "5 台",
+     "price": 30,
+     "period": "month"
+    },
+    {
+     "name": "美国 AT&T 静态家宽·基础版",
+     "trafficGb": 250,
+     "speed": "500 Mbps",
+     "devices": "5 台",
+     "price": 20,
+     "period": "month"
+    },
+    {
+     "name": "日本软银动态真实家宽-02🇯🇵",
+     "trafficGb": 850,
+     "speed": "1000 Mbps",
+     "devices": "5 台",
+     "price": 60,
+     "period": "month"
+    },
+    {
+     "name": "美国加州AT&T动态真实家宽🇺🇸",
+     "trafficGb": 550,
+     "speed": "800 Mbps",
+     "devices": "5 台",
+     "price": 40,
+     "period": "month"
+    },
+    {
+     "name": "美国T-mobile动态真实家宽🇺🇸",
+     "trafficGb": 550,
+     "speed": "800 Mbps",
+     "devices": "5 台",
+     "price": 40,
+     "period": "month"
+    },
+    {
+     "name": "🌐 全球家宽·全线尊享",
+     "trafficGb": 1600,
+     "speed": "1000 Mbps",
+     "devices": "8 台",
+     "price": 198,
+     "period": "month"
+    },
+    {
+     "name": "全球家宽不限时随心包",
+     "trafficGb": 100,
+     "speed": "1000 Mbps",
+     "devices": "8 台",
+     "price": 299.9,
+     "period": "once"
+    }
+   ],
+   "promo": {
+    "discount": 8.8,
+    "until": "",
+    "note": "通过邀请注册，首单 8.8 折"
+   },
+   "signupUrl": "https://sufe.us/register?code=5TadypGs"
   },
   {
    "name": "Superbiu",
