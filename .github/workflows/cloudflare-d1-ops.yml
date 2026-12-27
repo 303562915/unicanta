@@ -16,7 +16,7 @@ on:
       action:
         description: "动作"
         type: choice
-        options: [list, analytics, workers, pages, query]
+        options: [list, analytics, insights, workers, pages, query]
         default: list
       database_id:
         description: "D1 数据库 id（query 用）"
@@ -79,6 +79,25 @@ jobs:
                      .data.viewer.accounts[0].d1AnalyticsAdaptiveGroups[]?
                      | "\(.dimensions.date)\t\(.dimensions.databaseId)\tread=\(.sum.rowsRead)\twritten=\(.sum.rowsWritten)"
                    ' /tmp/d1-analytics.json
+              ;;
+
+            insights)
+              # 与 `wrangler d1 insights` 同源的 GraphQL：按 SQL 文本聚合 rowsRead，定位是哪条查询烧额度。
+              START=$(date -u -d "-${DAYS:-3} days" +%Y-%m-%dT%H:%M:%SZ)
+              END=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+              DB="${DATABASE_ID:-3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b}"
+              jq -n --arg acct "$ACCT" --arg start "$START" --arg end "$END" --arg db "$DB" '{
+                query: "query getD1QueriesOverviewQuery($accountTag: string, $filter: ZoneWorkersRequestsFilter_InputObject) { viewer { accounts(filter: {accountTag: $accountTag}) { d1QueriesAdaptiveGroups(limit: 20, filter: $filter, orderBy: [sum_rowsRead_DESC]) { sum { queryDurationMs rowsRead rowsWritten rowsReturned } avg { queryDurationMs rowsRead rowsWritten rowsReturned } count dimensions { query databaseId } } } } }",
+                operationName: "getD1QueriesOverviewQuery",
+                variables: {accountTag:$acct, filter:{AND:[{datetimeHour_geq:$start, datetimeHour_leq:$end, databaseId:$db}]}}
+              }' \
+                | curl -sS -X POST "https://api.cloudflare.com/client/v4/graphql" \
+                    -H "$AUTH" -H "Content-Type: application/json" --data-binary @- \
+                | { tee /tmp/d1-insights.json | jq -r '.errors[]? | "graphql error: \(.message)"'; } \
+                && jq -r '
+                     .data.viewer.accounts[0].d1QueriesAdaptiveGroups[]?
+                     | "rowsRead=\(.sum.rowsRead)\ttimes=\(.count)\tavgRows=\(.avg.rowsRead)\tms=\(.sum.queryDurationMs)\n  \(.dimensions.query | gsub("\n";" ") | .[0:600])"
+                   ' /tmp/d1-insights.json
               ;;
 
             workers)
