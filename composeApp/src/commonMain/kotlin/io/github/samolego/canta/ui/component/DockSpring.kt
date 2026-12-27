@@ -4,9 +4,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.setValue
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.sqrt
 
-/** A continuously retargetable spring matching v3ray's DockSpring integration. */
+/** A continuously retargetable spring that keeps its velocity when the target changes. */
 internal class DockSpring(initial: Float) {
     var value by mutableFloatStateOf(initial)
         private set
@@ -43,19 +44,26 @@ internal class DockSpring(initial: Float) {
             acceleration = 0f
             return
         }
-        acceleration = stiffness * (target - value) -
-            2f * sqrt(stiffness) * dampingRatio * velocity
-        velocity += acceleration * dt
-        value += velocity * dt
-        if (abs(target - value) <= VALUE_EPSILON && abs(velocity) <= VELOCITY_EPSILON) {
-            value = target
-            velocity = 0f
-            acceleration = 0f
+        // Subdivide a display frame so the stiff touch-glow spring stays stable at 60 Hz.
+        val steps = ceil(dt / MAX_STEP_SECONDS).toInt().coerceAtLeast(1)
+        val stepSeconds = dt / steps
+        val damping = 2f * sqrt(stiffness) * dampingRatio
+        var position = value
+        repeat(steps) {
+            velocity += (stiffness * (target - position) - damping * velocity) * stepSeconds
+            position += velocity * stepSeconds
+        }
+        if (abs(target - position) <= VALUE_EPSILON && abs(velocity) <= VELOCITY_EPSILON) {
+            jumpTo(target)
+        } else {
+            value = position
+            acceleration = stiffness * (target - position) - damping * velocity
         }
     }
 
     private companion object {
         const val VALUE_EPSILON = 0.0005f
         const val VELOCITY_EPSILON = 0.005f
+        const val MAX_STEP_SECONDS = 1f / 240f
     }
 }
