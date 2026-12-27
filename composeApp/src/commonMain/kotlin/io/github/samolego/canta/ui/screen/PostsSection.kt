@@ -502,6 +502,8 @@ import io.github.samolego.canta.generated.resources.posts_tool_quote
 import io.github.samolego.canta.generated.resources.posts_tool_strikethrough
 import io.github.samolego.canta.generated.resources.posts_tool_table
 import io.github.samolego.canta.generated.resources.posts_tool_card
+import io.github.samolego.canta.generated.resources.posts_card_search_hint
+import io.github.samolego.canta.generated.resources.posts_card_empty
 import io.github.samolego.canta.generated.resources.posts_quote_head
 import io.github.samolego.canta.generated.resources.posts_save_a11y
 import io.github.samolego.canta.generated.resources.posts_unsave_a11y
@@ -1786,7 +1788,7 @@ internal fun PostsScreen(
             }
             airports.forEach { airport ->
                 val url = airport.url.ifBlank { "https://303562915.github.io/unicanta/#airport/${airport.id}" }
-                add(CardChoice("机场", airport.name, airport.summary, url))
+                add(CardChoice("梯子", airport.name, airport.summary, url))
             }
         }
         cardLoading = false
@@ -3442,51 +3444,91 @@ internal fun PostsScreen(
                     CircularProgressIndicator()
                 }
             } else {
-                Column(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
-                ) {
-                    var lastSection: String? = null
-                    cardChoices.forEach { choice ->
-                        if (choice.section != lastSection) {
-                            lastSection = choice.section
-                            Text(
-                                text = choice.section,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 10.dp, bottom = 4.dp),
+                val sections = remember(cardChoices) { cardChoices.map { it.section }.distinct() }
+                var cardSection by remember { mutableStateOf("") }
+                var cardQuery by remember { mutableStateOf("") }
+                val activeSection = cardSection.takeIf { it in sections } ?: sections.firstOrNull().orEmpty()
+                val sectionChoices = cardChoices.filter { it.section == activeSection }
+                val filtered = if (cardQuery.isBlank()) {
+                    sectionChoices
+                } else {
+                    sectionChoices.filter { choice ->
+                        choice.title.contains(cardQuery, ignoreCase = true) ||
+                            choice.subtitle.contains(cardQuery, ignoreCase = true) ||
+                            choice.url.contains(cardQuery, ignoreCase = true)
+                    }
+                }
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        sections.forEach { section ->
+                            PostChip(
+                                text = section,
+                                picked = section == activeSection,
+                                onClick = {
+                                    cardSection = section
+                                    cardQuery = ""
+                                },
                             )
                         }
-                        Column(
-                            modifier = Modifier.fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable {
-                                    val title = choice.title.trim().replace('\n', ' ')
-                                    val card = if (title.isBlank()) choice.url else "$title\n${choice.url}"
-                                    val at = body.selection.min
-                                    val head = body.text.take(at)
-                                    val glue = when {
-                                        head.isEmpty() || head.endsWith("\n\n") -> ""
-                                        head.endsWith("\n") -> "\n"
-                                        else -> "\n\n"
-                                    }
-                                    val next = body.text.replaceRange(at, at, glue + card)
-                                    if (next.length <= POST_BODY_LIMIT) {
-                                        val caret = at + glue.length + card.length
-                                        body = body.copy(text = next, selection = TextRange(caret, caret))
-                                    }
-                                    cardPickerOpen = false
-                                }
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                    }
+                    if (sectionChoices.size > 8) {
+                        OutlinedTextField(
+                            value = cardQuery,
+                            onValueChange = { cardQuery = it },
+                            singleLine = true,
+                            placeholder = { Text(stringResource(Res.string.posts_card_search_hint)) },
+                            textStyle = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        )
+                    }
+                    if (filtered.isEmpty()) {
+                        Text(
+                            text = stringResource(Res.string.posts_card_empty),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 12.dp),
+                        )
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp).padding(top = 6.dp),
                         ) {
-                            Text(choice.title.ifBlank { choice.url }, style = MaterialTheme.typography.bodyMedium)
-                            if (choice.subtitle.isNotBlank()) {
-                                Text(
-                                    text = choice.subtitle,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                            items(filtered) { choice ->
+                                Column(
+                                    modifier = Modifier.fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable {
+                                            val title = choice.title.trim().replace('\n', ' ')
+                                            val card = if (title.isBlank()) choice.url else "$title\n${choice.url}"
+                                            val at = body.selection.min
+                                            val head = body.text.take(at)
+                                            val glue = when {
+                                                head.isEmpty() || head.endsWith("\n\n") -> ""
+                                                head.endsWith("\n") -> "\n"
+                                                else -> "\n\n"
+                                            }
+                                            val next = body.text.replaceRange(at, at, glue + card)
+                                            if (next.length <= POST_BODY_LIMIT) {
+                                                val caret = at + glue.length + card.length
+                                                body = body.copy(text = next, selection = TextRange(caret, caret))
+                                            }
+                                            cardPickerOpen = false
+                                        }
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                ) {
+                                    Text(choice.title.ifBlank { choice.url }, style = MaterialTheme.typography.bodyMedium)
+                                    if (choice.subtitle.isNotBlank()) {
+                                        Text(
+                                            text = choice.subtitle,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
