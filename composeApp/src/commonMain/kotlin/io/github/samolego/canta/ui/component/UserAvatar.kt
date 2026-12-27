@@ -153,8 +153,8 @@ private object AvatarCache {
         store.write(live)
     }
 
-    /** 攒一小会儿再写：一屏几十个 4xx 不该对着同一个文件写几十遍（并发写还会互相截断）。 */
-    private val flushScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    /** 和头像界面在同一个线程整理 [misses]，磁盘写入由 [AvatarMissStore] 放到后台。 */
+    private val flushScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     /** 排队中的那一次写入；新的失败进来就把旧的取消，只留最后一次。 */
     private var flushJob: Job? = null
@@ -351,14 +351,14 @@ internal object AvatarLoader {
     /**
      * 服务器明确说「这个地址没有图」的那些地址（404/403/410）。
      *
-     * 和 [inFlight] 一样只在 IO 侧读写，用同一个作用域。存在的理由：调用方要分清
+     * 和 [inFlight] 一样由 [lock] 保护。调用方要分清
      * 「这个人没设过头像」和「这次网络没通」——前者值得记一笔十分钟别再来问，
      * 后者记了就等于一次代理抖动让一整屏头像消失十分钟。
      */
     private val missing = mutableMapOf<String, Boolean>()
 
     /** 上一次 [load] 的结果是不是「服务器明确说没有这张图」。 */
-    fun wasMissing(url: String): Boolean = missing[url.trim()] == true
+    suspend fun wasMissing(url: String): Boolean = lock.withLock { missing[url.trim()] == true }
 
     /** [inFlight] / [missing] 会在多个下载线程之间读写，统一由这把锁保护。 */
     private val lock = Mutex()

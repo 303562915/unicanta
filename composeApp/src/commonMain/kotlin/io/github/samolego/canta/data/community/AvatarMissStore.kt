@@ -4,6 +4,7 @@ import io.github.samolego.canta.data.AppBlobStorage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -32,7 +33,17 @@ class AvatarMissStore(private val storage: AppBlobStorage) {
      */
     private var loaded: Blob? = null
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val pendingWrites = Channel<Blob>(Channel.CONFLATED)
+
+    init {
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            for (snapshot in pendingWrites) {
+                runCatching {
+                    storage.write(json.encodeToString(Blob.serializer(), snapshot).encodeToByteArray())
+                }
+            }
+        }
+    }
 
     private fun blob(): Blob {
         loaded?.let { return it }
@@ -46,15 +57,10 @@ class AvatarMissStore(private val storage: AppBlobStorage) {
     /** 盘上那笔负缓存；读不到就是空表。 */
     fun read(): Map<String, Long> = blob().misses
 
-    /** 整份覆盖写（后台线程，失败吞掉）。空表不写：没什么可记的时候不该有盘操作。 */
+    /** 在后台逐份覆盖，写入期间只保留最新待写记录。空表也要覆盖盘上的旧记录。 */
     fun write(misses: Map<String, Long>) {
-        if (misses.isEmpty()) return
         val snapshot = Blob(misses.toMap())
         loaded = snapshot
-        scope.launch {
-            runCatching {
-                storage.write(json.encodeToString(Blob.serializer(), snapshot).encodeToByteArray())
-            }
-        }
+        pendingWrites.trySend(snapshot)
     }
 }
