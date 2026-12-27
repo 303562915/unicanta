@@ -410,7 +410,7 @@ export function pageParams({ who, name = "", cursor = null, limit = DEFAULT_LIMI
  * 为什么一条：六类共用 `mine` / `myplan` / `mypost` 三个 CTE，拆成六次就要把这三份 WHERE
  * 各跑一遍；红点是每次进消息中心都要算的东西，不该是六趟。
  */
-export const SUMMARY_SQL = `WITH ${CTX_SUMMARY}, ${MINE}, ${MYPLAN}, ${MYPOST}, ${EFFECTIVE_COMMENT_LIKES}, ${EFFECTIVE_PLAN_VOTES},
+export const SUMMARY_SQL = `WITH ${CTX_SUMMARY}, ${MINE}, ${MYPLAN}, ${MYPOST},
   c_reply AS (
     SELECT coalesce(sum(CASE WHEN k.created_at > coalesce((SELECT cur_reply FROM ctx), '') THEN 1 ELSE 0 END), 0) AS unread,
            count(*) AS total, ${NEWEST_KEY("k")} AS newest
@@ -424,18 +424,53 @@ export const SUMMARY_SQL = `WITH ${CTX_SUMMARY}, ${MINE}, ${MYPLAN}, ${MYPOST}, 
   c_comment_heart AS (
     SELECT coalesce(sum(CASE WHEN g.last_at > coalesce((SELECT cur_comment_heart FROM ctx), '') THEN 1 ELSE 0 END), 0) AS unread,
            count(*) AS total
-      FROM (SELECT l.comment_id AS src_id, max(l.created_at) AS last_at
-              FROM effective_comment_likes l JOIN mine m ON m.id = l.comment_id
+      FROM (
+        SELECT x.src_id, max(x.created_at) AS last_at
+          FROM (
+            -- 从 mine（我的评论，量很小）出发，按 comment_id 索引点查快照票；
+            -- 不再先把 effective_comment_likes 整表物化再 JOIN mine（那会扫完整个快照表）。
+            SELECT m.id AS src_id, s.created_at AS created_at
+              FROM mine m
+              JOIN comment_likes_snapshot s ON s.comment_id = m.id
+             WHERE s.voter <> (SELECT who FROM ctx)
+               AND NOT EXISTS (SELECT 1 FROM comment_likes l
+                                WHERE l.comment_id = s.comment_id AND l.voter = s.voter)
+               AND NOT EXISTS (SELECT 1 FROM comment_likes_hidden h
+                                WHERE h.comment_id = s.comment_id AND h.voter = s.voter
+                                  AND h.hidden_at >= s.created_at)
+            UNION ALL
+            SELECT m.id AS src_id, l.created_at AS created_at
+              FROM mine m
+              JOIN comment_likes l ON l.comment_id = m.id
              WHERE l.voter <> (SELECT who FROM ctx)
-             GROUP BY l.comment_id) AS g
+               AND NOT EXISTS (SELECT 1 FROM comment_likes_hidden h
+                                WHERE h.comment_id = l.comment_id AND h.voter = l.voter
+                                  AND h.hidden_at >= l.created_at)
+          ) AS x
+         GROUP BY x.src_id
+      ) AS g
   ),
   c_plan_heart AS (
     SELECT coalesce(sum(CASE WHEN g.last_at > coalesce((SELECT cur_plan_heart FROM ctx), '') THEN 1 ELSE 0 END), 0) AS unread,
            count(*) AS total
-      FROM (SELECT v.plan_id AS src_id, max(v.created_at) AS last_at
-              FROM myplan p CROSS JOIN effective_plan_votes v
-             WHERE v.plan_id = p.id AND v.voter <> (SELECT who FROM ctx)
-             GROUP BY v.plan_id) AS g
+      FROM (
+        SELECT x.src_id, max(x.created_at) AS last_at
+          FROM (
+            -- 同上：从 myplan（我发的方案）出发，按 plan_id 索引点查两张票表。
+            SELECT p.id AS src_id, s.created_at AS created_at
+              FROM myplan p
+              JOIN plan_votes_snapshot s ON s.plan_id = p.id
+             WHERE s.voter <> (SELECT who FROM ctx)
+               AND NOT EXISTS (SELECT 1 FROM plan_votes v
+                                WHERE v.plan_id = s.plan_id AND v.voter = s.voter)
+            UNION ALL
+            SELECT p.id AS src_id, v.created_at AS created_at
+              FROM myplan p
+              JOIN plan_votes v ON v.plan_id = p.id
+             WHERE v.voter <> (SELECT who FROM ctx) AND v.active = 1
+          ) AS x
+         GROUP BY x.src_id
+      ) AS g
   ),
   c_post_reply AS (
     SELECT 0 AS unread, count(*) AS total, NULL AS newest FROM ${POST_KIDS} AS k
