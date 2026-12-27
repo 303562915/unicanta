@@ -1866,6 +1866,8 @@
     <string name="up_unknown_user">未知用户</string>
     <string name="up_search_soon">搜索还没做</string>
     <string name="up_more_soon">更多还没做</string>
+    <string name="up_last_seen">上次上线：%1$s</string>
+    <string name="up_channel_beta">测试版</string>
     <string name="up_need_identity">还没有身份，先登录再来关注</string>
     <string name="up_action_failed">操作失败，检查代理后再试</string>
     <string name="up_share_card">分享名片</string>

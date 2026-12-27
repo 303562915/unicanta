@@ -1,9 +1,17 @@
-// 0106 `identity_app_version`：公开登录（identity-bind）时记录每个身份最近一次上报的客户端版本。
+// 0106 / 0120 `identity_app_version`：公开登录（identity-bind）时记录每个身份最近一次上报的
+// 客户端版本与通道（stable / beta / dev）。
 //
-// 旧客户端不带版本字段：不写、不清空已有版本。字段只在版本变化时更新，避免每次登录都产生一次 D1 写。
+// 旧客户端不带版本或通道字段：不写、不清空已有值。字段只在变化时更新，避免每次登录都产生一次 D1 写。
 // 写失败不能影响登录主路径，调用方负责 catch。
 
 export const APP_VERSION_MAX = 40;
+
+const APP_CHANNELS = new Map([
+  ["stable", "stable"],
+  ["beta", "beta"],
+  ["dev", "dev"],
+  ["development", "dev"],
+]);
 
 function cleanVersion(value) {
   if (typeof value !== "string") return "";
@@ -21,18 +29,34 @@ export function normalizeAppVersion(payload) {
   return "";
 }
 
+export function normalizeAppChannel(payload) {
+  if (payload === null || typeof payload !== "object") return "";
+  for (const name of ["app_channel", "appChannel", "p_app_channel"]) {
+    const value = payload[name];
+    if (typeof value !== "string") continue;
+    const channel = APP_CHANNELS.get(value.trim().toLowerCase());
+    if (channel) return channel;
+  }
+  return "";
+}
+
 function canonicalUtc(now = Date.now()) {
   const iso = new Date(now).toISOString();
   return `${iso.slice(0, 19)}${iso.slice(19, 23)}000Z`;
 }
 
 const UPSERT_APP_VERSION_SQL = `
-  INSERT INTO identity_app_version (user_id, app_version, updated_at)
-  VALUES (?, ?, ?)
+  INSERT INTO identity_app_version (user_id, app_version, app_channel, updated_at)
+  VALUES (?, ?, ?, ?)
   ON CONFLICT(user_id) DO UPDATE SET
     app_version = excluded.app_version,
+    app_channel = CASE
+      WHEN excluded.app_channel = '' THEN identity_app_version.app_channel
+      ELSE excluded.app_channel
+    END,
     updated_at = excluded.updated_at
   WHERE excluded.app_version <> identity_app_version.app_version
+     OR (excluded.app_channel <> '' AND excluded.app_channel <> identity_app_version.app_channel)
 `;
 
 export async function syncIdentityAppVersion(env, userId, payload, now = Date.now()) {
@@ -41,8 +65,9 @@ export async function syncIdentityAppVersion(env, userId, payload, now = Date.no
   if (!/^[0-9]{1,20}$/.test(id)) return false;
   const version = normalizeAppVersion(payload);
   if (version === "") return false;
+  const channel = normalizeAppChannel(payload);
   await env.DB.prepare(UPSERT_APP_VERSION_SQL)
-    .bind(id, version, canonicalUtc(now))
+    .bind(id, version, channel, canonicalUtc(now))
     .run();
   return true;
 }

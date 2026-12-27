@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -76,6 +77,7 @@ import io.github.samolego.canta.ui.component.AvatarLoader
 import io.github.samolego.canta.ui.component.AvatarViewerDialog
 import io.github.samolego.canta.ui.component.BannedNotice
 import io.github.samolego.canta.ui.component.CantaDialog
+import io.github.samolego.canta.ui.component.GlassDropdownMenu
 import io.github.samolego.canta.ui.component.MyCommentRow
 import io.github.samolego.canta.ui.component.PersonAvatar
 import io.github.samolego.canta.ui.component.PickConversationDialog
@@ -89,6 +91,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.app_version
 import io.github.samolego.canta.generated.resources.banned_profile_title
 import io.github.samolego.canta.generated.resources.dr_load_failed
 import io.github.samolego.canta.generated.resources.up_action_failed
@@ -112,7 +115,8 @@ import io.github.samolego.canta.generated.resources.up_load_more_comments
 import io.github.samolego.canta.generated.resources.up_loading_more
 import io.github.samolego.canta.generated.resources.up_loading_short
 import io.github.samolego.canta.generated.resources.up_more
-import io.github.samolego.canta.generated.resources.up_more_soon
+import io.github.samolego.canta.generated.resources.up_channel_beta
+import io.github.samolego.canta.generated.resources.up_last_seen
 import io.github.samolego.canta.generated.resources.up_need_identity
 import io.github.samolego.canta.generated.resources.up_no_comments
 import io.github.samolego.canta.generated.resources.up_no_comments_other
@@ -152,6 +156,12 @@ import io.github.samolego.canta.generated.resources.up_unknown_user
 import io.github.samolego.canta.generated.resources.up_view
 import io.github.samolego.canta.generated.resources.up_view_titles
 import io.github.samolego.canta.generated.resources.up_works_failed
+import io.github.samolego.canta.generated.resources.update_channel_dev
+import io.github.samolego.canta.generated.resources.update_channel_stable
+import io.github.samolego.canta.util.BeijingTime
+import io.github.samolego.canta.util.currentTimeMillis
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.ExperimentalTime
 import org.jetbrains.compose.resources.stringResource
 
 /** 封面高度：抖音那一张背景图的份量，白字压在它下半截。 */
@@ -319,7 +329,6 @@ fun UserProfileScreen(
     val txtWorksFailed = stringResource(Res.string.up_works_failed)
     val txtOffline = stringResource(Res.string.up_offline)
     val txtSearchSoon = stringResource(Res.string.up_search_soon)
-    val txtMoreSoon = stringResource(Res.string.up_more_soon)
     val txtNeedIdentity = stringResource(Res.string.up_need_identity)
     val txtActionFailed = stringResource(Res.string.up_action_failed)
     val openSponsor: (String) -> Unit = { who ->
@@ -564,7 +573,12 @@ fun UserProfileScreen(
                             owner = owner,
                             onBack = onNavigateBack,
                             onSearch = { onMessage(txtSearchSoon) },
-                            onMore = { onMessage(txtMoreSoon) },
+                            onShare = if (viewer.isNotBlank()) {
+                                { sharing = true }
+                            } else {
+                                null
+                            },
+                            lastSeenAt = shown?.lastSeenAt.orEmpty(),
                             devicePhoto = devicePhoto,
                         )
                         Spacer(Modifier.height(CoverGap))
@@ -600,6 +614,8 @@ fun UserProfileScreen(
                             androidId = shown?.androidId.orEmpty(),
                             deviceKeyShort = shown?.deviceKeyShort.orEmpty(),
                             hasPassword = shown?.hasPassword == true,
+                            appVersion = shown?.appVersion.orEmpty(),
+                            appChannel = shown?.appChannel.orEmpty(),
                         )
                         Spacer(Modifier.height(2.dp))
                         ProfileActionRow(
@@ -951,7 +967,10 @@ private fun ProfileCover(
     owner: String,
     onBack: () -> Unit,
     onSearch: () -> Unit,
-    onMore: () -> Unit,
+    /** 把这个人的名片发给群聊/好友；null 表示当前没有可分享的身份。 */
+    onShare: (() -> Unit)? = null,
+    /** 上次成功登录/绑定的时间（UTC ISO）；空串不画。 */
+    lastSeenAt: String = "",
     /**
      * 这台手机的机型照片（图床位图）；null = 没有图，封面只画渐变。摆右上角，以高度为基准、
      * 宽度按图片自身比例自适应。
@@ -959,6 +978,8 @@ private fun ProfileCover(
     devicePhoto: ImageBitmap? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
+    var moreOpen by remember { mutableStateOf(false) }
+    val lastSeenText = lastSeenAt.takeIf { it.isNotBlank() }?.let(::profileLastSeenLabel).orEmpty()
     // 点了封面上的头像照片：整块照片丢给全屏预览（见 [AvatarViewerDialog]）。没设过头像的人不会
     // 走到这里——[PersonAvatar] 只在照片真的画出来之后才可点。
     var photoPreview by remember { mutableStateOf<ImageBitmap?>(null) }
@@ -1012,18 +1033,47 @@ private fun ProfileCover(
                 contentDescription = stringResource(Res.string.up_back),
                 onClick = onBack,
             )
-            Spacer(Modifier.weight(1f))
+            if (lastSeenText.isNotEmpty()) {
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = stringResource(Res.string.up_last_seen, lastSeenText),
+                    style = FlText.caption2,
+                    color = Color.White.copy(alpha = 0.78f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+            } else {
+                Spacer(Modifier.weight(1f))
+            }
             GlassBarButton(
                 glyph = FlGlyphs.search,
                 contentDescription = stringResource(Res.string.up_search),
                 onClick = onSearch,
             )
             Spacer(Modifier.width(8.dp))
-            GlassBarButton(
-                glyph = FlGlyphs.more,
-                contentDescription = stringResource(Res.string.up_more),
-                onClick = onMore,
-            )
+            Box {
+                GlassBarButton(
+                    glyph = FlGlyphs.more,
+                    contentDescription = stringResource(Res.string.up_more),
+                    onClick = { moreOpen = true },
+                )
+                GlassDropdownMenu(
+                    expanded = moreOpen,
+                    onDismissRequest = { moreOpen = false },
+                    modifier = Modifier.width(180.dp),
+                ) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(Res.string.up_share_card)) },
+                        leadingIcon = { FlGlyphIcon(glyph = FlGlyphs.link, size = 18.dp) },
+                        enabled = onShare != null,
+                        onClick = {
+                            moreOpen = false
+                            onShare?.invoke()
+                        },
+                    )
+                }
+            }
         }
         Row(
             modifier = Modifier
@@ -1234,10 +1284,23 @@ private fun ProfileBio(
     deviceKeyShort: String = "",
     /** 这个人设过身份密码没有。 */
     hasPassword: Boolean = false,
+    /** 最近一次登录上报的客户端版本号；空串表示旧客户端没有上报。 */
+    appVersion: String = "",
+    /** 最近一次登录上报的客户端通道：stable / beta / dev；空串表示旧客户端没有上报。 */
+    appChannel: String = "",
 ) {
     val scheme = MaterialTheme.colorScheme
     // 「未知」取一次，两条灰字都用它：`ifBlank {}` 里不适合再调 stringResource。
     val unknownText = stringResource(Res.string.up_unknown)
+    val channelText = when (appChannel.trim().lowercase()) {
+        "stable" -> stringResource(Res.string.update_channel_stable)
+        "dev" -> stringResource(Res.string.update_channel_dev)
+        "beta" -> stringResource(Res.string.up_channel_beta)
+        else -> ""
+    }
+    val versionText = listOf(channelText, appVersion.trim().ifBlank { unknownText })
+        .filter { it.isNotBlank() }
+        .joinToString(" ")
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Row(verticalAlignment = Alignment.Top) {
             if (bio.isNotBlank()) {
@@ -1277,6 +1340,12 @@ private fun ProfileBio(
                 color = scheme.onSurfaceVariant,
             )
         }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = stringResource(Res.string.app_version, versionText),
+            style = FlText.caption2,
+            color = scheme.onSurfaceVariant,
+        )
         // 他那台手机的 ANDROID_ID：和设备键同源，共用身份的两个人对一对就知道了。
         // 老客户端没上报 ANDROID_ID，就用设备键前 16 位兜底——那个值从第一天起就有。
         Spacer(Modifier.height(6.dp))
@@ -1531,6 +1600,35 @@ private fun ProfileMoreNote(text: String, onClick: () -> Unit) {
             maxLines = 1,
         )
     }
+}
+
+/**
+ * 主页顶栏的上次上线文案：近的写「多久前」，同时带上「几月几号」；更早的只写日期。
+ * 时间解析不了就返回空串，不编一个时间。
+ */
+@OptIn(ExperimentalTime::class)
+private fun profileLastSeenLabel(iso: String): String {
+    val at = BeijingTime.instantOf(iso) ?: return ""
+    val nowMs = currentTimeMillis()
+    val elapsed = (nowMs - at.toEpochMilliseconds()).coerceAtLeast(0L)
+    val relative = when {
+        elapsed < 60_000L -> "刚刚"
+        elapsed < 3_600_000L -> "${elapsed / 60_000L}分钟前"
+        elapsed < 86_400_000L -> "${elapsed / 3_600_000L}小时前"
+        elapsed < 30L * 86_400_000L -> "${elapsed / 86_400_000L}天前"
+        else -> ""
+    }
+    val local = at.toLocalDateTime(BeijingTime.zone)
+    val current = kotlin.time.Instant.fromEpochMilliseconds(nowMs).toLocalDateTime(BeijingTime.zone)
+    val date = local.date.toString()
+    val month = date.substring(5, 7).toInt()
+    val day = date.substring(8).toInt()
+    val dateText = if (local.date.year == current.date.year) {
+        "${month}月${day}日"
+    } else {
+        "${local.date.year}年${month}月${day}日"
+    }
+    return if (relative.isEmpty()) dateText else "$relative · $dateText"
 }
 
 /**

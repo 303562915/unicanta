@@ -1931,6 +1931,8 @@
     <string name="up_unknown_user">Unknown user</string>
     <string name="up_search_soon">Search isn't wired up yet</string>
     <string name="up_more_soon">More isn't wired up yet</string>
+    <string name="up_last_seen">Last seen: %1$s</string>
+    <string name="up_channel_beta">Beta</string>
     <string name="up_need_identity">No identity yet — sign in before following</string>
     <string name="up_action_failed">Action failed — check the proxy and retry</string>
     <string name="up_share_card">Share card</string>

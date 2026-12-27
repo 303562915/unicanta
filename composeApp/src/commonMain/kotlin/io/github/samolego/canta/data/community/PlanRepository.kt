@@ -1,6 +1,7 @@
 package io.github.samolego.canta.data.community
 
 import io.github.samolego.canta.BuildInfo
+import io.github.samolego.canta.BuildFlags
 import io.github.samolego.canta.data.cache.ScreenCache
 import io.github.samolego.canta.data.imagebed.ImageBed
 import io.github.samolego.canta.generated.resources.Res
@@ -2485,8 +2486,9 @@ class PlanRepository(
     ): UserProfile? {
         val body = buildJsonObject {
             put("token", token)
-            // 登录时顺手上报当前客户端版本，供 D1 统计用户版本分布。
+            // 登录时顺手上报当前客户端版本与通道，供 D1 统计用户版本分布、主页展示。
             BuildInfo.VERSION_NAME.trim().takeIf { it.isNotEmpty() }?.let { put("app_version", it) }
+            put("app_channel", appChannelOfBuild())
             // 空串不发：边缘把缺省当成「没有设备键」，发空串只会让它多判一次。
             if (deviceKey.isNotEmpty()) put("deviceKey", deviceKey)
             // 主页显示那台手机的 ANDROID_ID（旧 user_profile 公开字段），空/unknown 保留旧值。
@@ -2527,6 +2529,12 @@ class PlanRepository(
             hasAvatar = false,
             tokenAdopted = (o["tokenAdopted"] as? JsonPrimitive)?.booleanOrNull,
         )
+    }
+
+    private fun appChannelOfBuild(): String = when {
+        BuildInfo.DEVELOPMENT_BUILD_NUMBER > 0 -> "dev"
+        BuildFlags.IS_DEBUG -> "beta"
+        else -> "stable"
     }
 
     /**

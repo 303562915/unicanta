@@ -113,7 +113,10 @@ const BANNED_IDENTITIES_SQL = `
    ORDER BY created_at DESC, user_id ASC LIMIT ?
 `;
 const MAX_BANNED_IDENTITIES = 2000;
-const PRINCIPAL_SELECT_SQL = `SELECT display_name, created_at FROM identity_principal WHERE user_id = ?`;
+const PRINCIPAL_SELECT_SQL = `SELECT display_name, created_at, last_seen_at FROM identity_principal WHERE user_id = ?`;
+const APP_VERSION_SELECT_SQL = `
+  SELECT app_version, app_channel FROM identity_app_version WHERE user_id = ?
+`;
 const DEVICE_SELECT_SQL = `SELECT model, codename FROM identity_profile WHERE user_id = ?`;
 // 0045：设备 / 属地元数据（rom / rom_version / rom_build / ip_region / market_name）。
 // token / 指纹不在这张表；主页公开的 ANDROID_ID 与设备键前 16 位另存 0059 的
@@ -604,7 +607,8 @@ async function profileGet(request, env) {
  *
  * 公开字段（与旧 `user_profile` 口径一致）：`model`、`market_name`、`rom`、`rom_version`、
  * `rom_build`、`ip_region`，以及 `android_id` / `device_key`（设备键前 16 位，来自 0059 的
- * `identity_public_device`；缺表或没记录时回空串）。完整 device_key、token、指纹仍不下发。
+ * `identity_public_device`；缺表或没记录时回空串）。另外返回 `last_seen_at`（最近一次成功登录）
+ * 与 `app_version` / `app_channel`（最近一次登录上报的客户端版本与通道）。完整 device_key、token、指纹仍不下发。
  * `ip_region` 只到省/州一级，原 RPC 也是对所有人公开的。
  *
  * `has_password` = 「这个人设过恢复码没有」（`identity_recovery_code` 里有没有他，0026）。
@@ -612,7 +616,7 @@ async function profileGet(request, env) {
  * 没设过 → 只在本人档案里显式带 `false`，别人的档案干脆不带这个键（读不到 = false）。
  * 为什么别人那份不带 false：既有口径是「别人的主页不给这一项」，不带键既不放宽也不说假话。
  */
-function publicProfileBody({ owner, name, createdAt, bio, hasAvatar, counts, edges, titles, device, deviceMeta, publicDevice, self, hasPassword }) {
+function publicProfileBody({ owner, name, createdAt, lastSeenAt, bio, hasAvatar, counts, edges, titles, device, deviceMeta, publicDevice, appVersion, appChannel, self, hasPassword }) {
   const body = {
     owner,
     name,
@@ -628,6 +632,9 @@ function publicProfileBody({ owner, name, createdAt, bio, hasAvatar, counts, edg
     follows_me: edges.follows_me,
     titles,
     created_at: createdAt,
+    last_seen_at: String(lastSeenAt ?? createdAt ?? ""),
+    app_version: String(appVersion ?? ""),
+    app_channel: String(appChannel ?? ""),
     model: String(device?.model ?? ""),
     // 0045 的设备 / 属地投影。缺表 / 没回填 / 字段为空一律回空串（rom_version 回 0），
     // 客户端 `SocialRepository.userProfileOf` 对这些键有空值兜底，页面照旧画「未知」。
@@ -729,6 +736,14 @@ async function userProfile(request, env) {
     publicDevice = null;
   }
 
+  // 最近一次登录上报的客户端版本与通道（0106 / 0120）。表缺失或查询失败时回空串。
+  let appVersion = null;
+  try {
+    appVersion = await env.DB.prepare(APP_VERSION_SELECT_SQL).bind(who).first();
+  } catch {
+    appVersion = null;
+  }
+
   // 「设过恢复码没有」。同样单独跑：0026 还没应用时退化成「没设过」（不带这个键），
   // 一次漏跑的迁移不该让整页主页 503。
   let hasPassword = false;
@@ -744,6 +759,7 @@ async function userProfile(request, env) {
     owner: who,
     name: String(principal.display_name ?? ""),
     createdAt: String(principal.created_at ?? ""),
+    lastSeenAt: String(principal.last_seen_at ?? principal.created_at ?? ""),
     bio: String(extra?.bio ?? ""),
     hasAvatar: Number(extra?.has_avatar ?? 0) === 1,
     counts: {
@@ -761,6 +777,8 @@ async function userProfile(request, env) {
     device,
     deviceMeta,
     publicDevice,
+    appVersion: String(appVersion?.app_version ?? ""),
+    appChannel: String(appVersion?.app_channel ?? ""),
     self: isSelf,
     hasPassword,
   }), 200);

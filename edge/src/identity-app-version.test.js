@@ -3,16 +3,22 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { normalizeAppVersion, syncIdentityAppVersion } from "./identity-app-version.js";
+import { normalizeAppChannel, normalizeAppVersion, syncIdentityAppVersion } from "./identity-app-version.js";
 
-const MIGRATION = readFileSync(
-  resolve(fileURLToPath(new URL("../migrations/0106_identity_app_version.sql", import.meta.url))),
-  "utf8",
-);
+const MIGRATIONS = [
+  readFileSync(
+    resolve(fileURLToPath(new URL("../migrations/0106_identity_app_version.sql", import.meta.url))),
+    "utf8",
+  ),
+  readFileSync(
+    resolve(fileURLToPath(new URL("../migrations/0120_identity_app_channel.sql", import.meta.url))),
+    "utf8",
+  ),
+];
 
 function makeD1() {
   const sqlite = new DatabaseSync(":memory:");
-  sqlite.exec(MIGRATION);
+  for (const migration of MIGRATIONS) sqlite.exec(migration);
   return {
     prepare(sql) {
       let args = [];
@@ -36,16 +42,28 @@ describe("identity app version", () => {
     expect(normalizeAppVersion({})).toBe("");
   });
 
-  it("inserts once, updates on version change, and keeps the previous value when omitted", async () => {
+  it("normalizes known channels and ignores unknown or missing values", () => {
+    expect(normalizeAppChannel({ app_channel: " stable " })).toBe("stable");
+    expect(normalizeAppChannel({ appChannel: "BETA" })).toBe("beta");
+    expect(normalizeAppChannel({ app_channel: "development" })).toBe("dev");
+    expect(normalizeAppChannel({ app_channel: "nightly" })).toBe("");
+    expect(normalizeAppChannel({})).toBe("");
+  });
+
+  it("inserts once, updates on version/channel change, and keeps previous values when omitted", async () => {
     const db = makeD1();
-    await syncIdentityAppVersion({ DB: db }, "10001", { app_version: "4.3.62" }, Date.UTC(2026, 11, 25, 10, 0, 0));
+    await syncIdentityAppVersion({ DB: db }, "10001", { app_version: "4.3.62", app_channel: "dev" }, Date.UTC(2026, 11, 25, 10, 0, 0));
     await syncIdentityAppVersion({ DB: db }, "10001", {}, Date.UTC(2026, 11, 25, 10, 1, 0));
-    expect(db.sqlite.prepare("SELECT app_version FROM identity_app_version WHERE user_id = '10001'").get())
-      .toEqual({ app_version: "4.3.62" });
+    expect(db.sqlite.prepare("SELECT app_version, app_channel FROM identity_app_version WHERE user_id = '10001'").get())
+      .toEqual({ app_version: "4.3.62", app_channel: "dev" });
 
     await syncIdentityAppVersion({ DB: db }, "10001", { app_version: "4.3.63" }, Date.UTC(2026, 11, 25, 10, 2, 0));
-    expect(db.sqlite.prepare("SELECT app_version FROM identity_app_version WHERE user_id = '10001'").get())
-      .toEqual({ app_version: "4.3.63" });
+    expect(db.sqlite.prepare("SELECT app_version, app_channel FROM identity_app_version WHERE user_id = '10001'").get())
+      .toEqual({ app_version: "4.3.63", app_channel: "dev" });
+
+    await syncIdentityAppVersion({ DB: db }, "10001", { app_version: "4.3.63", app_channel: "stable" }, Date.UTC(2026, 11, 25, 10, 3, 0));
+    expect(db.sqlite.prepare("SELECT app_version, app_channel FROM identity_app_version WHERE user_id = '10001'").get())
+      .toEqual({ app_version: "4.3.63", app_channel: "stable" });
     db.sqlite.close();
   });
 });

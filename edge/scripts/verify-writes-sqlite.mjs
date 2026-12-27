@@ -172,6 +172,7 @@ async function main() {
       "0074_hyperos_device_details.sql",
       "0103_favorite_airports_promo.sql",
       "0119_bug_report_soft_delete.sql",
+      "0120_identity_app_channel.sql",
     ].includes(name)) continue;
     replayed += 1;
     try {

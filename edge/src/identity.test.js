@@ -159,10 +159,14 @@ class FakeD1 {
 
   apply(sql, args) {
     if (sql.includes("INSERT INTO identity_app_version")) {
-      const [userId, appVersion, updatedAt] = args;
+      const [userId, appVersion, appChannel, updatedAt] = args;
       const previous = this.appVersions.get(userId);
-      if (!previous || previous.app_version !== appVersion) {
-        this.appVersions.set(userId, { app_version: appVersion, updated_at: updatedAt });
+      if (!previous || previous.app_version !== appVersion || (appChannel !== "" && previous.app_channel !== appChannel)) {
+        this.appVersions.set(userId, {
+          app_version: appVersion,
+          app_channel: appChannel || previous?.app_channel || "",
+          updated_at: updatedAt,
+        });
       }
       return;
     }
@@ -793,20 +797,23 @@ describe("public identity routes", () => {
     });
   });
 
-  it("stores app_version on public bind and keeps the last version when omitted", async () => {
+  it("stores app_version/app_channel on public bind and keeps the last values when omitted", async () => {
     const db = new PublicD1();
-    const first = await publicBind({ token: TOKEN_A, app_version: "4.3.62" }, configured(db));
+    const first = await publicBind({ token: TOKEN_A, app_version: "4.3.62", app_channel: "dev" }, configured(db));
     expect(first.status).toBe(200);
     const { userId } = await first.json();
     expect(db.appVersions.get(userId)?.app_version).toBe("4.3.62");
+    expect(db.appVersions.get(userId)?.app_channel).toBe("dev");
 
     const second = await publicBind({ token: TOKEN_A }, configured(db));
     expect(second.status).toBe(200);
     expect(db.appVersions.get(userId)?.app_version).toBe("4.3.62");
+    expect(db.appVersions.get(userId)?.app_channel).toBe("dev");
 
-    const third = await publicBind({ token: TOKEN_A, appVersion: "4.3.63" }, configured(db));
+    const third = await publicBind({ token: TOKEN_A, appVersion: "4.3.63", appChannel: "stable" }, configured(db));
     expect(third.status).toBe(200);
     expect(db.appVersions.get(userId)?.app_version).toBe("4.3.63");
+    expect(db.appVersions.get(userId)?.app_channel).toBe("stable");
   });
 
   it("resolves market_name from existing plans and accepts CF country header fallback", async () => {

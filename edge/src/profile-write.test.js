@@ -41,6 +41,7 @@ class FakeD1 {
     this.devices = new Map(); // user_id -> {model, codename}
     this.deviceMeta = new Map(); // user_id -> {rom, rom_version, rom_build, ip_region, market_name}
     this.publicDevice = new Map(); // user_id -> {android_id, device_key_short}
+    this.appVersions = new Map(); // user_id -> {app_version, app_channel}
     this.failDeviceMeta = false;
     this.follows = [];
     this.followsSnapshot = [];
@@ -175,8 +176,13 @@ class FakeD1 {
       row.last_seen_at = lastSeenAt;
       return { rows: [], changes: 1 };
     }
-    if (sql.includes("SELECT display_name, created_at FROM identity_principal")) {
+    if (sql.includes("SELECT display_name, created_at, last_seen_at FROM identity_principal")) {
       const row = this.principals.get(args[0]);
+      return { rows: row ? [row] : [], changes: 0 };
+    }
+    // ---- 客户端版本 / 通道（0106 / 0120）----
+    if (sql.includes("FROM identity_app_version")) {
+      const row = this.appVersions.get(args[0]);
       return { rows: row ? [row] : [], changes: 0 };
     }
     // ---- 设备 / 属地元数据（0045）与公开设备（0059）----
@@ -592,6 +598,17 @@ describe("profile-write / user_profile 可见性", () => {
     expect(result.body.device_key).toBe("0123456789abcdef");
     expect(result.body).not.toHaveProperty("token");
     expect(result.text).not.toContain(ALICE_TOKEN);
+  });
+
+  it("返回上次上线时间、客户端版本与通道", async () => {
+    const db = await seeded();
+    db.principals.get(ALICE).last_seen_at = "2026-12-27T12:00:00.000Z";
+    db.appVersions.set(ALICE, { app_version: "4.3.62", app_channel: "dev" });
+    const result = await send(db, `/api/v1/user-profile?owner=${ALICE}`, { token: BOB_TOKEN });
+    expect(result.status).toBe(200);
+    expect(result.body.last_seen_at).toBe("2026-12-27T12:00:00.000Z");
+    expect(result.body.app_version).toBe("4.3.62");
+    expect(result.body.app_channel).toBe("dev");
   });
 
   it("0045 未应用（表读失败）时主页照常 200，设备 / 属地回空值", async () => {
