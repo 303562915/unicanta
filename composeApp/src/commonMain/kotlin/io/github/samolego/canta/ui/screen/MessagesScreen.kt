@@ -181,6 +181,7 @@ import io.github.samolego.canta.generated.resources.msg_preview_card
 import io.github.samolego.canta.generated.resources.msg_preview_deletion
 import io.github.samolego.canta.generated.resources.msg_preview_image
 import io.github.samolego.canta.generated.resources.msg_preview_plan
+import io.github.samolego.canta.generated.resources.msg_preview_post
 import io.github.samolego.canta.generated.resources.msg_preview_recommend
 import io.github.samolego.canta.generated.resources.msg_search_network_fail
 import io.github.samolego.canta.generated.resources.msg_search_no_new
@@ -281,6 +282,7 @@ private fun previewOfCard(body: String, kind: String): String? {
             val title = text("n")
             return when {
                 text("k") == "plan" -> stringResource(Res.string.msg_preview_plan) + title.takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty()
+                text("k") == "post" -> stringResource(Res.string.msg_preview_post) + title.takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty()
                 text("k") == "app" -> stringResource(Res.string.msg_preview_app) + title.takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty()
                 text("k") == "recommend" -> stringResource(Res.string.msg_preview_recommend) + title.takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty()
                 text("k") == "deletion" -> stringResource(Res.string.msg_preview_deletion) + text("d").takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty()

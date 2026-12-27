@@ -2785,6 +2785,12 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                         if (mine.isNotEmpty()) mine else communityRepository.plansAll(limit = 50).orEmpty()
                     },
                     loadAirports = { communityRepository.airports(postsOwner) },
+                    loadSharedPlans = { sharedPlanStore.list(postsOwner) },
+                    installedPackages = {
+                        handler.loadApps().map { app -> app.packageName to app.name }
+                    },
+                    social = socialRepository,
+                    shareOwner = postsOwner.ifBlank { postsIdentity },
                     // 列表顶上那张「GitHub AI 开源周榜」卡片：数据现拉 GitHub，点开是榜单详情。
                     weeklyRank = deps.weeklyRank,
                     onOpenWeeklyRank = { navController.navigate(Screen.WeeklyRank.route) },
@@ -2804,6 +2810,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     // 与这条帖子无关，fluxdo 的 TopicDetailPage 同样是独立全屏页。
                     onOpenThread = { post -> navController.navigate(Screen.PostDetail.of(post.id)) },
                     onOpenPlan = { id -> navController.navigate(Screen.PlanDetail.routeFor(id)) },
+                    onOpenPackage = { pkg -> navController.navigate(Screen.AppDetail.routeForApp(pkg)) },
+                    onOpenSharedPlan = { id -> navController.navigate(Screen.SharedPlan.routeFor(id)) },
+                    onOpenAirport = { id -> navController.navigate(Screen.AirportDetail.routeFor(id)) },
                 )
             }
             backPreviewComposable(route = Screen.PostDrafts.route) {
@@ -2838,6 +2847,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onOpenCompose = { draft -> navController.navigate(Screen.PostEditor.routeFor(draft?.id.orEmpty())) },
                     onOpenDrafts = null,
                     onOpenPlan = { id -> navController.navigate(Screen.PlanDetail.routeFor(id)) },
+                    onOpenPackage = { pkg -> navController.navigate(Screen.AppDetail.routeForApp(pkg)) },
+                    onOpenSharedPlan = { id -> navController.navigate(Screen.SharedPlan.routeFor(id)) },
+                    onOpenAirport = { id -> navController.navigate(Screen.AirportDetail.routeFor(id)) },
                 )
             }
             backPreviewComposable(route = Screen.PostEditor.route) { entry ->
@@ -2877,6 +2889,10 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                         if (mine.isNotEmpty()) mine else communityRepository.plansAll(limit = 50).orEmpty()
                     },
                     loadAirports = { communityRepository.airports(editorOwner) },
+                    loadSharedPlans = { sharedPlanStore.list(editorOwner) },
+                    installedPackages = {
+                        handler.loadApps().map { app -> app.packageName to app.name }
+                    },
                     weeklyRank = deps.weeklyRank,
                     onOpenWeeklyRank = null,
                     setupGate = setupGate,
@@ -2884,6 +2900,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     initialDraftId = editorDraftId,
                     onEditorClosed = { navController.popBackStack() },
                     onOpenPlan = { id -> navController.navigate(Screen.PlanDetail.routeFor(id)) },
+                    onOpenPackage = { pkg -> navController.navigate(Screen.AppDetail.routeForApp(pkg)) },
+                    onOpenSharedPlan = { id -> navController.navigate(Screen.SharedPlan.routeFor(id)) },
+                    onOpenAirport = { id -> navController.navigate(Screen.AirportDetail.routeFor(id)) },
                 )
             }
             backPreviewComposable(route = Screen.PostDetail.route) { entry ->
@@ -2929,6 +2948,12 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                         if (mine.isNotEmpty()) mine else communityRepository.plansAll(limit = 50).orEmpty()
                     },
                     loadAirports = { communityRepository.airports(detailOwner) },
+                    loadSharedPlans = { sharedPlanStore.list(detailOwner) },
+                    installedPackages = {
+                        handler.loadApps().map { app -> app.packageName to app.name }
+                    },
+                    social = socialRepository,
+                    shareOwner = detailOwner.ifBlank { detailIdentity },
                     weeklyRank = deps.weeklyRank,
                     onOpenWeeklyRank = null,
                     setupGate = setupGate,
@@ -2940,6 +2965,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onOpenThread = { post -> navController.navigate(Screen.PostDetail.of(post.id)) },
                     onOpenCompose = { draft -> navController.navigate(Screen.PostEditor.routeFor(draft?.id.orEmpty())) },
                     onOpenPlan = { id -> navController.navigate(Screen.PlanDetail.routeFor(id)) },
+                    onOpenPackage = { pkg -> navController.navigate(Screen.AppDetail.routeForApp(pkg)) },
+                    onOpenSharedPlan = { id -> navController.navigate(Screen.SharedPlan.routeFor(id)) },
+                    onOpenAirport = { id -> navController.navigate(Screen.AirportDetail.routeFor(id)) },
                 )
             }
             backPreviewComposable(route = Screen.WeeklyRank.route) {
@@ -4044,6 +4072,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                         when (card.kind) {
                             "plan" -> card.planId?.let { id ->
                                 navController.navigate(Screen.PlanDetail.routeFor(id))
+                            }
+                            "post" -> card.target.toLongOrNull()?.takeIf { it > 0L }?.let { id ->
+                                navController.navigate(Screen.PostDetail.of(id))
                             }
                             "app" -> if (card.target.isNotBlank()) {
                                 navController.navigate(Screen.AppDetail.routeForApp(card.target))

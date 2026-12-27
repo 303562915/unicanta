@@ -1277,6 +1277,7 @@
     <string name="chat_share_plan">Plan</string>
     <string name="chat_share_recommend">Picks</string>
     <string name="chat_share_deletion">Record</string>
+    <string name="chat_share_post">Post</string>
     <string name="chat_share_generic">Share</string>
     <string name="chat_sender_unknown">Someone</string>
     <string name="chat_loading">Loading…</string>
@@ -1292,6 +1293,7 @@
     <string name="chat_error_backend">Backend returned no messages: %1$s</string>
     <string name="msg_preview_image">[Image]</string>
     <string name="msg_preview_plan">[Plan]</string>
+    <string name="msg_preview_post">[Post]</string>
     <string name="msg_preview_app">[App]</string>
     <string name="msg_preview_recommend">[Picks]</string>
     <string name="msg_preview_deletion">[Record]</string>
@@ -1362,6 +1364,8 @@
     <string name="posts_reply_count">%1$d replies</string>
     <string name="posts_reply">Reply</string>
     <string name="posts_copy_post">Copy post</string>
+    <string name="posts_share_group">Share to group</string>
+    <string name="posts_share_group_done">Shared to group</string>
     <string name="posts_no_replies">No replies yet.</string>
     <string name="posts_quote_reply">Quote reply</string>
     <string name="posts_related">Related posts</string>

@@ -18,4 +18,21 @@ class CommunityPlanShareUrlTest {
         assertNull(communityPlanIdFromShareUrl("https://303562915.github.io/unicanta/#share/42/extra"))
         assertNull(communityPlanIdFromShareUrl("https://303562915.github.io/unicanta/#share/42?from=post"))
     }
+
+    @Test
+    fun parsesPackageSharedPlanAndAirportCardLinks() {
+        assertEquals("com.example.app", communityPackageFromCardUrl("package://com.example.app"))
+        assertNull(communityPackageFromCardUrl("https://example.com/package://com.example.app"))
+        assertNull(communityPackageFromCardUrl("package://   "))
+        assertEquals(
+            7L,
+            communitySharedPlanIdFromCardUrl("https://303562915.github.io/unicanta/#shared-plan/7"),
+        )
+        assertNull(communitySharedPlanIdFromCardUrl("https://303562915.github.io/unicanta/#shared-plan/0"))
+        assertEquals(
+            9L,
+            communityAirportIdFromCardUrl("https://303562915.github.io/unicanta/#airport/9"),
+        )
+        assertNull(communityAirportIdFromCardUrl("https://303562915.github.io/unicanta/#airport/0"))
+    }
 }

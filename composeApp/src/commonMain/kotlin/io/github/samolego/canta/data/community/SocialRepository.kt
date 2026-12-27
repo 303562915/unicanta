@@ -198,7 +198,7 @@ const val AiSender: String = "ai"
 @Serializable
 data class ShareCard(
     /**
-     * `"app"`（包名）、`"plan"`（方案 id）或 `"recommend"`（推荐条目，目标是 `"<source>:<key>"`）。
+     * `"app"`（包名）、`"plan"`（方案 id）、`"post"`（帖子 id）或 `"recommend"`（推荐条目，目标是 `"<source>:<key>"`）。
      *
      * 前两种是"这台手机上有什么"，第三种是"我推荐你装什么"：点开进推荐详情页，那里才有下载、
      * 版本和评论。推荐那条存的就是详情页路由的两个参数，不再另存一条 URL。
@@ -1152,7 +1152,7 @@ class SocialRepository(
     }
 
     /**
-     * 分享一个 App（[kind] = "app"，[target] 是包名）或一个方案（[kind] = "plan"，[target] 是方案号）
+     * 分享一个 App（[kind] = "app"，[target] 是包名）、方案（[kind] = "plan"，[target] 是方案号）或帖子（[kind] = "post"，[target] 是帖子号）
      * 到 [conversation]，返回后端落库的那一行。
      *
      * 和 [sendMessage] 分开是有意的：那个要求正文非空、并把 body 当"人说的话"。卡片不是话，
@@ -1167,7 +1167,7 @@ class SocialRepository(
         note: String = "",
     ): ChatMessage? {
         if (owner.isEmpty() || conversation <= 0L || target.isBlank()) return null
-        if (kind != "app" && kind != "plan" && kind != "recommend" && kind != "deletion") return null
+        if (kind != "app" && kind != "plan" && kind != "post" && kind != "recommend" && kind != "deletion") return null
         val proof = callerToken()
         val payload = buildJsonObject {
             put("p_owner", owner)
@@ -2292,7 +2292,7 @@ class SocialRepository(
         val obj = runCatching { parse(row.textOf("body"))?.jsonObject }.getOrNull() ?: return null
         val kind = obj.textOf("k")
         val target = obj.textOf("t")
-        if (kind != "app" && kind != "plan" && kind != "recommend" && kind != "deletion") return null
+        if (kind != "app" && kind != "plan" && kind != "post" && kind != "recommend" && kind != "deletion") return null
         if (target.isBlank()) return null
         return ShareCard(
             kind = kind,

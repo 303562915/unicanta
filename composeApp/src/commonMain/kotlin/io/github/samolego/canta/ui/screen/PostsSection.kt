@@ -259,6 +259,9 @@ import io.github.samolego.canta.data.community.PostDraftStore
 import io.github.samolego.canta.data.community.PostPositionStore
 import io.github.samolego.canta.data.community.PostReadStore
 import io.github.samolego.canta.data.community.PostStore
+import io.github.samolego.canta.data.community.SharedPlan
+import io.github.samolego.canta.data.community.SocialRepository
+import io.github.samolego.canta.ui.component.PickConversationDialog
 import io.github.samolego.canta.data.imagebed.ImageBed
 import io.github.samolego.canta.data.community.PostThread
 import io.github.samolego.canta.data.recommend.CommunityAirport
@@ -463,6 +466,8 @@ import io.github.samolego.canta.generated.resources.posts_resume_continue
 import io.github.samolego.canta.generated.resources.posts_resume_new
 import io.github.samolego.canta.generated.resources.posts_resume_read
 import io.github.samolego.canta.generated.resources.posts_share_plan_title
+import io.github.samolego.canta.generated.resources.posts_share_group
+import io.github.samolego.canta.generated.resources.posts_share_group_done
 import io.github.samolego.canta.generated.resources.cancel
 import io.github.samolego.canta.generated.resources.chat_got_it
 import io.github.samolego.canta.generated.resources.chat_send
@@ -1559,7 +1564,16 @@ internal fun PostsScreen(
      */
     onThreadClosed: (() -> Unit)? = null,
     /**
-     * 列表里点一条帖子要去的去处；null 时退回页内切换（老行为）。
+     * 群聊分享帖子所需的社交仓储；null 时隐藏「分享到群聊」。
+     */
+    social: SocialRepository? = null,
+    /** 供编辑器卡片选择器展示已发布的分享集。 */
+    loadSharedPlans: (suspend () -> List<SharedPlan>?)? = null,
+    /** 可选的本机软件包列表（包名 -> 显示名），用于插入软件包卡片。 */
+    installedPackages: (suspend () -> List<Pair<String, String>>)? = null,
+    /** 帖子详情的群聊分享目标会按会话列表选取。 */
+    shareOwner: String = "",
+    /** 列表里点一条帖子要去的去处；null 时退回页内切换（老行为）。
      *
      * 传进来的话，这一页只负责列表：点一条交给外面导航到 `Screen.PostDetail/{id}`，
      * 那一页不挂底栏。
@@ -1567,17 +1581,28 @@ internal fun PostsScreen(
     onOpenThread: ((CommunityPost) -> Unit)? = null,
     /** 正文里的 Canta 方案分享链接打开应用内方案详情；其它链接仍交给系统 URI handler。 */
     onOpenPlan: ((Long) -> Unit)? = null,
+    /** 正文里的软件包卡片（package://包名）打开应用详情。 */
+    onOpenPackage: ((String) -> Unit)? = null,
+    /** 正文里的分享集卡片打开分享集详情。 */
+    onOpenSharedPlan: ((Long) -> Unit)? = null,
+    /** 正文里的机场（梯子）卡片打开机场详情。 */
+    onOpenAirport: ((Long) -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val defaultUriHandler = LocalUriHandler.current
-    val postUriHandler = remember(defaultUriHandler, onOpenPlan) {
+    val postUriHandler = remember(defaultUriHandler, onOpenPlan, onOpenPackage, onOpenSharedPlan, onOpenAirport) {
         object : UriHandler {
             override fun openUri(uri: String) {
                 val planId = communityPlanIdFromShareUrl(uri)
-                if (planId != null && onOpenPlan != null) {
-                    onOpenPlan(planId)
-                } else {
-                    defaultUriHandler.openUri(uri)
+                val packageName = communityPackageFromCardUrl(uri)
+                val sharedPlanId = communitySharedPlanIdFromCardUrl(uri)
+                val airportId = communityAirportIdFromCardUrl(uri)
+                when {
+                    planId != null && onOpenPlan != null -> onOpenPlan(planId)
+                    packageName != null && onOpenPackage != null -> onOpenPackage(packageName)
+                    sharedPlanId != null && onOpenSharedPlan != null -> onOpenSharedPlan(sharedPlanId)
+                    airportId != null && onOpenAirport != null -> onOpenAirport(airportId)
+                    else -> defaultUriHandler.openUri(uri)
                 }
             }
         }
@@ -1720,6 +1745,20 @@ internal fun PostsScreen(
         } catch (_: Exception) {
             emptyList()
         }
+        val sharedPlans = try {
+            loadSharedPlans?.invoke().orEmpty()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            emptyList()
+        }
+        val packageChoices = try {
+            installedPackages?.invoke().orEmpty()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            emptyList()
+        }
         cardChoices = buildList {
             plans.forEach { plan ->
                 add(
@@ -1734,6 +1773,23 @@ internal fun PostsScreen(
             apps.forEach { app ->
                 if (app.url.isNotBlank()) {
                     add(CardChoice("软件", app.name, app.summary, app.url))
+                }
+            }
+            packageChoices.forEach { (pkg, name) ->
+                if (pkg.isNotBlank()) {
+                    add(CardChoice("软件包", name.ifBlank { pkg }, pkg, "package://$pkg"))
+                }
+            }
+            sharedPlans.forEach { shared ->
+                if (shared.id > 0L) {
+                    add(
+                        CardChoice(
+                            section = "分享集",
+                            title = shared.title.ifBlank { "分享集 #${shared.id}" },
+                            subtitle = shared.summary.ifBlank { "共 ${shared.appCount} 个软件" },
+                            url = "https://303562915.github.io/unicanta/#shared-plan/${shared.id}",
+                        ),
+                    )
                 }
             }
             airports.forEach { airport ->
@@ -1997,6 +2053,7 @@ internal fun PostsScreen(
     var replyTo by remember { mutableStateOf<PostComment?>(null) }
     /** 二次确认要删的那条帖子；null 表示没有待确认的删除。 */
     var confirmTarget by remember { mutableStateOf<CommunityPost?>(null) }
+    var sharePostTarget by remember { mutableStateOf<CommunityPost?>(null) }
 
     // 列表：第一次进来拉一页，之后每次 reloadKey 变动再拉。
     LaunchedEffect(store, reloadKey) {
@@ -2862,7 +2919,7 @@ internal fun PostsScreen(
                     onNavigateBack = onNavigateBack,
                 )
 
-                openId > 0L -> ScreenTopBar(
+                openId > 0L && !composing -> ScreenTopBar(
                     title = if (showThreadTitle) thread?.post?.title.orEmpty() else "",
                     onNavigateBack = closeThread,
                     // 详情页顶栏高度 **56dp**、标题**左对齐**：fluxdo 这里就是 Flutter 原生
@@ -2929,6 +2986,9 @@ internal fun PostsScreen(
                                 busy = busyKey != null,
                                 onEdit = { editPost(open) },
                                 onDelete = { confirmTarget = open },
+                                onShare = if (social != null && shareOwner.isNotBlank()) {
+                                    { sharePostTarget = open }
+                                } else null,
                                 onCopy = {
                                     platform.copyToClipboard(copyablePost(open, clip))
                                     platform.showMessage(txtCopied)
@@ -3112,7 +3172,7 @@ internal fun PostsScreen(
                 onDelete = { draftToDelete = it },
                 modifier = Modifier.padding(padding),
             )
-            openId > 0L -> PostThreadPane(
+            openId > 0L && !composing -> PostThreadPane(
                 listState = threadListState,
                 post = thread?.post,
                 comments = thread?.comments.orEmpty(),
@@ -3505,6 +3565,31 @@ internal fun PostsScreen(
                     }
                 }
             }
+        }
+    }
+
+    sharePostTarget?.let { target ->
+        val repo = social
+        if (repo != null) {
+            PickConversationDialog(
+                repository = repo,
+                owner = shareOwner,
+                title = stringResource(Res.string.posts_share_group),
+                preview = target.title,
+                doneHint = stringResource(Res.string.posts_share_group_done),
+                groupsOnly = true,
+                onPick = { conversation ->
+                    repo.sendShare(
+                        owner = shareOwner,
+                        conversation = conversation.id,
+                        kind = "post",
+                        target = target.id.toString(),
+                        title = target.title,
+                        note = target.excerpt.take(120),
+                    ) != null
+                },
+                onDismiss = { sharePostTarget = null },
+            )
         }
     }
 
@@ -6482,6 +6567,7 @@ private fun DetailMoreMenu(
     busy: Boolean,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
+    onShare: (() -> Unit)? = null,
     /** 复制整帖（标题、作者、正文、标签）。 */
     onCopy: () -> Unit,
     /** 打开目录面板（[PostTocSheet]）：楼层一多，"翻回某一楼"就只剩这一条路了。 */
@@ -6549,6 +6635,18 @@ private fun DetailMoreMenu(
                 },
             )
             HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.5f))
+            onShare?.let { share ->
+                MenuRow(
+                    icon = Icons.Rounded.Group,
+                    label = stringResource(Res.string.posts_share_group),
+                    tint = scheme.onSurface,
+                    enabled = true,
+                    onClick = {
+                        menuOpen = false
+                        share()
+                    },
+                )
+            }
             if (canManage) {
                 // 第一项：编辑话题（作者本人 / 有编辑权）。
                 MenuRow(
@@ -11932,6 +12030,26 @@ private data class CardChoice(
 /** 从帖子里的站点分享链接取方案详情 id；其它网页地址继续交给默认 URI handler。 */
 internal fun communityPlanIdFromShareUrl(uri: String): Long? {
     val match = COMMUNITY_PLAN_SHARE_URL.matchEntire(uri) ?: return null
+    return match.groupValues[1].toLongOrNull()
+}
+
+/** 从软件包卡片链接取包名；其它地址仍交给系统 URI handler。 */
+internal fun communityPackageFromCardUrl(uri: String): String? {
+    if (!uri.startsWith("package://")) return null
+    return uri.removePrefix("package://").trim().takeIf { it.isNotBlank() }
+}
+
+/** 从分享集卡片链接取分享集 id。 */
+internal fun communitySharedPlanIdFromCardUrl(uri: String): Long? {
+    val match = Regex("^https://303562915\\.github\\.io/unicanta/#shared-plan/([1-9][0-9]*)$")
+        .matchEntire(uri) ?: return null
+    return match.groupValues[1].toLongOrNull()
+}
+
+/** 从机场（梯子）卡片链接取机场 id。 */
+internal fun communityAirportIdFromCardUrl(uri: String): Long? {
+    val match = Regex("^https://303562915\\.github\\.io/unicanta/#airport/([1-9][0-9]*)$")
+        .matchEntire(uri) ?: return null
     return match.groupValues[1].toLongOrNull()
 }
 

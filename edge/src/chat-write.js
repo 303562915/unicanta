@@ -253,8 +253,8 @@ async function messageSendImage(env, me, displayName, payload, now) {
 // message_send_share / message_send_card —— 分享卡片与名片
 // ---------------------------------------------------------------------------------------------
 
-/** 原文 `k not in ('app','plan','recommend','deletion')` 直接 return null。 */
-const SHARE_KINDS = new Set(["app", "plan", "recommend", "deletion"]);
+/** 原文 `k not in ('app','plan','post','recommend','deletion')` 直接 return null。 */
+const SHARE_KINDS = new Set(["app", "plan", "post", "recommend", "deletion"]);
 
 async function messageSendShare(env, me, displayName, payload, now) {
   const kind = String(payload.kind ?? "").trim().toLowerCase();

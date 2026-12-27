@@ -1212,6 +1212,7 @@
     <string name="chat_share_plan">方案</string>
     <string name="chat_share_recommend">推荐</string>
     <string name="chat_share_deletion">卸载记录</string>
+    <string name="chat_share_post">帖子</string>
     <string name="chat_share_generic">分享</string>
     <string name="chat_sender_unknown">某人</string>
     <string name="chat_loading">加载中…</string>
@@ -1227,6 +1228,7 @@
     <string name="chat_error_backend">后端没有返回消息：%1$s</string>
     <string name="msg_preview_image">[图片]</string>
     <string name="msg_preview_plan">[方案]</string>
+    <string name="msg_preview_post">[帖子]</string>
     <string name="msg_preview_app">[应用]</string>
     <string name="msg_preview_recommend">[推荐]</string>
     <string name="msg_preview_deletion">[卸载记录]</string>
@@ -1297,6 +1299,8 @@
     <string name="posts_reply_count">%1$d 条回复</string>
     <string name="posts_reply">回复</string>
     <string name="posts_copy_post">复制帖子</string>
+    <string name="posts_share_group">分享到群聊</string>
+    <string name="posts_share_group_done">已分享到群聊</string>
     <string name="posts_no_replies">还没有人回。</string>
     <string name="posts_quote_reply">引用回复</string>
     <string name="posts_related">相关帖子</string>

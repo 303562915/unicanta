@@ -322,6 +322,7 @@ import io.github.samolego.canta.generated.resources.chat_preview_share
 import io.github.samolego.canta.generated.resources.chat_sender_unknown
 import io.github.samolego.canta.generated.resources.chat_share_app
 import io.github.samolego.canta.generated.resources.chat_share_deletion
+import io.github.samolego.canta.generated.resources.chat_share_post
 import io.github.samolego.canta.generated.resources.chat_share_generic
 import io.github.samolego.canta.generated.resources.chat_share_plan
 import io.github.samolego.canta.generated.resources.chat_share_recommend
@@ -4796,6 +4797,7 @@ private fun ChatShareCard(share: ShareCard, mine: Boolean) {
     val kindLabel = when (share.kind) {
         "app" -> stringResource(Res.string.chat_share_app)
         "plan" -> stringResource(Res.string.chat_share_plan)
+        "post" -> stringResource(Res.string.chat_share_post)
         "recommend" -> stringResource(Res.string.chat_share_recommend)
         "deletion" -> stringResource(Res.string.chat_share_deletion)
         else -> stringResource(Res.string.chat_share_generic)

@@ -1219,6 +1219,7 @@
     <string name="chat_share_plan">方案</string>
     <string name="chat_share_recommend">推薦</string>
     <string name="chat_share_deletion">解除安裝紀錄</string>
+    <string name="chat_share_post">帖子</string>
     <string name="chat_share_generic">分享</string>
     <string name="chat_sender_unknown">某人</string>
     <string name="chat_loading">載入中…</string>
@@ -1234,6 +1235,7 @@
     <string name="chat_error_backend">後端沒有回傳訊息：%1$s</string>
     <string name="msg_preview_image">[圖片]</string>
     <string name="msg_preview_plan">[方案]</string>
+    <string name="msg_preview_post">[帖子]</string>
     <string name="msg_preview_app">[應用]</string>
     <string name="msg_preview_recommend">[推薦]</string>
     <string name="msg_preview_deletion">[解除安裝紀錄]</string>
@@ -1300,6 +1302,8 @@
     <string name="posts_reply_count">%1$d 則回覆</string>
     <string name="posts_reply">回覆</string>
     <string name="posts_copy_post">複製貼文</string>
+    <string name="posts_share_group">分享到群組</string>
+    <string name="posts_share_group_done">已分享到群組</string>
     <string name="posts_no_replies">還沒有人回覆。</string>
     <string name="posts_quote_reply">引用回覆</string>
     <string name="posts_related">相關貼文</string>

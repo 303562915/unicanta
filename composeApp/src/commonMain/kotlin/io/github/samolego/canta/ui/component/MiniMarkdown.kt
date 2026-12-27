@@ -2920,8 +2920,8 @@ private fun matchInlineAt(text: String, start: Int, linkColor: Color): InlineMat
             val urlEnd = text.indexOf(')', labelEnd + 2)
             if (urlEnd > labelEnd + 2) {
                 val url = text.substring(labelEnd + 2, urlEnd)
-                // 只认 http(s)：别的地址当普通文字，写的人可能就是顺手打了个方括号。
-                if (url.startsWith("http://") || url.startsWith("https://")) {
+                // 只认 http(s) 与应用内软件包卡片（package://）；别的地址当普通文字。
+                if (url.startsWith("http://") || url.startsWith("https://") || url.startsWith("package://")) {
                     return InlineMatch(
                         end = urlEnd + 1,
                         contentStart = start + 1,
@@ -2952,7 +2952,9 @@ private fun matchInlineAt(text: String, start: Int, linkColor: Color): InlineMat
  * 也会被当成链接。
  */
 private fun bareUrlEnd(text: String, start: Int): Int? {
-    if (!text.startsWith("http://", start) && !text.startsWith("https://", start)) return null
+    if (!text.startsWith("http://", start) && !text.startsWith("https://", start) &&
+        !text.startsWith("package://", start)
+    ) return null
     var end = start
     while (end < text.length && !text[end].isWhitespace() && text[end] !in "<>\"'") end++
     while (end > start && text[end - 1] in ".,;:!?，。；：！？、）】」》)]}") end--

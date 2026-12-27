@@ -93,6 +93,7 @@ fun PickConversationDialog(
     preview: String,
     /** 成功那一下说什么（「已转发」「已分享」「已发送」）。 */
     doneHint: String = "",
+    groupsOnly: Boolean = false,
     /**
      * 按钮栏里那颗额外动作，比如「复制链接」。
      *
@@ -199,7 +200,7 @@ fun PickConversationDialog(
                 )
             }
             Spacer(Modifier.height(8.dp))
-            val loaded = targets
+            val loaded = targets?.let { rows -> if (groupsOnly) rows.filter { it.isGroup } else rows }
             when {
                 loaded == null -> Text(
                     text = stringResource(Res.string.pc_reading),
