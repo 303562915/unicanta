@@ -685,8 +685,10 @@ async function fetchListRows(env, source, route, where, binds, limit, orderBy) {
   const pageKeys = keyRows.slice(0, limit).map((row) => row[keyColumn]);
   if (pageKeys.length === 0) return { results: [], hasMore: false };
   const marks = pageKeys.map(() => "?").join(",");
+  // 调用方传进来的 where 是完整子句（含前导 WHERE），这里已经写过 WHERE，拼 AND 时要去掉它。
+  const extra = where ? ` AND ${where.replace(/^\s*WHERE\s+/i, "")}` : "";
   const full = await env.DB.prepare(
-    `SELECT ${route.select}, source_id_order FROM ${source} WHERE ${keyColumn} IN (${marks})${where ? ` AND ${where}` : ""}`,
+    `SELECT ${route.select}, source_id_order FROM ${source} WHERE ${keyColumn} IN (${marks})${extra}`,
   ).bind(...pageKeys, ...binds).all();
   const byKey = new Map();
   for (const row of full?.results ?? []) {
