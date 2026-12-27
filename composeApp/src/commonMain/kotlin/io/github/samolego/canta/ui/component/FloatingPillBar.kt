@@ -427,6 +427,8 @@ private fun FloatingDock(
     // Prism UI LensContent keeps a separate captured tab row; the copy itself has no white plate.
     val tabsBackdrop = if (lensGlass) rememberLayerBackdrop() else null
     val lensBackdrop = tabsBackdrop
+    // LensGlass samples the rendered dock surface, not only the page behind it.
+    val barBackdrop = if (lensGlass) rememberLayerBackdrop() else null
 
     Box(
         modifier = modifier.fillMaxWidth(),
@@ -454,6 +456,7 @@ private fun FloatingDock(
                 backdrop = backdrop,
                 lensBackdrop = lensBackdrop,
                 tabsBackdrop = tabsBackdrop,
+                barBackdrop = barBackdrop,
                 glass = glass,
                 glassOn = glassOn,
                 lensGlass = lensGlass,
@@ -479,6 +482,48 @@ private fun FloatingDock(
 }
 
 @Composable
+private fun DockGlassSurface(
+    backdrop: Backdrop,
+    shape: Shape,
+    tint: Color,
+    saturation: Float,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier = modifier) {
+        // Prism pill: blur=0 on the sharp share (28%), haze=.72 at sigma=15.6 (72%).
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = 1f - 0.72f }
+                .drawBackdrop(
+                    backdrop = backdrop,
+                    shape = { shape },
+                    effects = { colorControls(saturation = saturation) },
+                ),
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = 0.72f }
+                .drawBackdrop(
+                    backdrop = backdrop,
+                    shape = { shape },
+                    effects = {
+                        colorControls(saturation = saturation)
+                        blur(15.6.dp.toPx())
+                    },
+                ),
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(shape)
+                .background(tint),
+        )
+    }
+}
+
+@Composable
 private fun DockBarContent(
     items: List<BottomBarItem>,
     labels: List<String>,
@@ -488,6 +533,7 @@ private fun DockBarContent(
     backdrop: LayerBackdrop?,
     lensBackdrop: Backdrop?,
     tabsBackdrop: LayerBackdrop?,
+    barBackdrop: LayerBackdrop?,
     glass: FlGlass,
     glassOn: Boolean,
     lensGlass: Boolean,
@@ -632,7 +678,7 @@ private fun DockBarContent(
         }
 
         val gestureModifier = Modifier.pointerInput(motion, tabsCount) {
-            val slop = viewConfiguration.touchSlop
+            val slop = min(viewConfiguration.touchSlop, 2.dp.toPx())
             val tracker = VelocityTracker()
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
@@ -697,6 +743,7 @@ private fun DockBarContent(
                         wasDragging = true
                     }
                     if (dragging) {
+                        change.consume()
                         val width = size.width.toFloat()
                         val overshoot = change.position.x - change.position.x.coerceIn(0f, width)
                         val limit = minOf(size.width, size.height) * DockPullLimit
@@ -728,14 +775,24 @@ private fun DockBarContent(
             }
         }
 
+        // Read the springs in composition so every frame invalidates the dock's layers.
+        // Reading them only inside draw/layer lambdas left the lens visually static.
+        val lensPosition = motion.lens.value
+        val liftProgress = motion.lift.value
+        val jellyValue = motion.jelly.value
+        val stretchValue = motion.stretch.value
+        val swellValue = motion.swell.value
+        val glowValue = motion.glow.value
+        val glowSpreadValue = motion.glowSpread.value
+
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
                     val width = size.width.coerceAtLeast(1f)
                     val grow = min(with(density) { DockPressGrowthDp.dp.toPx() } / width, 0.25f)
-                    val pull = motion.stretch.value
-                    val scale = 1f + grow * motion.swell.value
+                    val pull = stretchValue
+                    val scale = 1f + grow * swellValue
                     scaleX = scale * (1f + abs(pull) / width * 0.5f)
                     scaleY = scale
                     translationX = pull
@@ -762,33 +819,28 @@ private fun DockBarContent(
                                     alpha = 0.04f * shadowStrength,
                                 ),
                             )
-                            // 主体 glass 读取页面 backdrop；blur/haze + 轻 tint 形成底板，保留背景亮暗与色相。
-                            .then(
-                                if (backdrop != null) {
-                                    Modifier.drawBackdrop(
-                                        backdrop = backdrop,
-                                        shape = { barShape },
-                                        effects = {
-                                            // Prism UI pill: blur=0, haze=.72, hazeBlur=15.6,
-                                            // contrast/saturation vary by theme.
-                                            colorControls(saturation = glassSaturation)
-                                            blur(15.6.dp.toPx() * 0.72f)
-                                        },
-                                        highlight = {
-                                            Highlight(width = 0.67.dp, blurRadius = 0.55.dp, alpha = 0.30f)
-                                        },
-                                        onDrawSurface = { drawRect(glassTint) },
-                                    )
-                                } else {
-                                    Modifier.background(containerColor, barShape)
-                                },
-                            )
                             .border(0.67.dp, hairlineColor, barShape)
                     } else {
                         Modifier.background(containerColor, barShape)
                     },
                 ),
         ) {
+            // 主体 pill 是 Prism 的两段 haze：28% 清晰背景 + 72% sigma=15.6 模糊，
+            // 最后只叠一次主题 tint；避免用单次模糊或重复白底模拟。
+            if (glassOn && backdrop != null) {
+                DockGlassSurface(
+                    backdrop = backdrop,
+                    shape = barShape,
+                    tint = glassTint,
+                    saturation = glassSaturation,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(if (barBackdrop != null) Modifier.layerBackdrop(barBackdrop) else Modifier),
+                )
+            } else {
+                Box(modifier = Modifier.fillMaxSize().background(containerColor, barShape))
+            }
+
             // 触摸光（v3ray glow）：裁在胶囊内，压在玻璃上、图标下。
             if (glassOn) {
                 Box(
@@ -796,10 +848,10 @@ private fun DockBarContent(
                         .fillMaxSize()
                         .clip(barShape)
                         .drawBehind {
-                            val glow = motion.glow.value
+                            val glow = glowValue
                             if (glow > 0f) {
                                 val strength = DockGlowPeak * glow * glow
-                                val reach = DockGlowReachDp.dp.toPx() * (1f + 3f * motion.glowSpread.value)
+                                val reach = DockGlowReachDp.dp.toPx() * (1f + 3f * glowSpreadValue)
                                 drawRect(
                                     Brush.radialGradient(
                                         0f to Color.White.copy(alpha = strength),
@@ -823,10 +875,10 @@ private fun DockBarContent(
                     Box(
                         modifier = Modifier
                             .graphicsLayer {
-                                val value = motion.lens.value
+                                val value = lensPosition
                                 val lens = metricsState.value.lensAt(value) * density.density
                                 val center = metricsState.value.centerAt(value) * density.density
-                                val jelly = motion.jelly.value
+                                val jelly = jellyValue
                                 translationX = if (ltrState.value) {
                                     center - maxLensPx / 2f
                                 } else {
@@ -834,7 +886,7 @@ private fun DockBarContent(
                                 }
                                 scaleX = (lens / maxLensPx).coerceAtLeast(0.001f) * (1f + jelly)
                                 scaleY = (1f - jelly * DockJellyAspect).coerceAtLeast(0.2f)
-                                alpha = (1f - motion.lift.value).coerceIn(0f, 1f)
+                                alpha = (1f - liftProgress).coerceIn(0f, 1f)
                             }
                             .width(maxLensDp)
                             .fillMaxHeight()
@@ -882,7 +934,7 @@ private fun DockBarContent(
                                     tinted = true,
                                     widthDp = metrics.cells[index],
                                     labelStyle = renderedLabelStyle,
-                                    scale = { 1f + (DockTabPressScale - 1f) * motion.lift.value },
+                                    scale = { 1f + (DockTabPressScale - 1f) * liftProgress },
                                     onActivate = {},
                                 )
                             }
@@ -891,13 +943,14 @@ private fun DockBarContent(
 
                     // 4) Prism UI LensGlass / LensContent 双层透镜：外层折射页面，内层折射
                     //    单独录制的导航内容。两层都使用透明 tint；不再叠白色 press tint。
-                    if (lensGlass && lensBackdrop != null && backdrop != null) {
+                    val lensSurfaceBackdrop = barBackdrop ?: backdrop
+                    if (lensGlass && lensBackdrop != null && lensSurfaceBackdrop != null) {
                         val lensBlock: androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit = {
-                            val progress = motion.lift.value
-                            val value = motion.lens.value
+                            val progress = liftProgress
+                            val value = lensPosition
                             val lens = metricsState.value.lensAt(value) * density.density
                             val center = metricsState.value.centerAt(value) * density.density
-                            val jelly = motion.jelly.value
+                            val jelly = jellyValue
                             translationX = if (ltrState.value) {
                                 center - maxLensPx / 2f
                             } else {
@@ -915,11 +968,11 @@ private fun DockBarContent(
                                 .fillMaxHeight()
                                 .graphicsLayer(lensBlock)
                                 .drawBackdrop(
-                                    backdrop = backdrop,
+                                    backdrop = lensSurfaceBackdrop,
                                     shape = { barShape },
                                     layerBlock = lensBlock,
                                     effects = {
-                                        val progress = motion.lift.value
+                                        val progress = liftProgress
                                         lens(
                                             5.5.dp.toPx() * progress,
                                             4.3.dp.toPx() * progress,
@@ -930,14 +983,14 @@ private fun DockBarContent(
                                         Highlight(
                                             width = 1.1.dp,
                                             blurRadius = 0.55.dp,
-                                            alpha = motion.lift.value * 0.6f,
+                                            alpha = liftProgress * 0.6f,
                                         )
                                     },
                                     shadow = {
                                         Shadow(
                                             radius = 5.dp,
                                             offset = DpOffset(0.dp, 8.dp),
-                                            alpha = motion.lift.value *
+                                            alpha = liftProgress *
                                                 (if (isDark) 0.165f else 0.055f),
                                             color = shadowColor,
                                         )
@@ -954,7 +1007,7 @@ private fun DockBarContent(
                                             backdrop = lensBackdrop,
                                             shape = { barShape },
                                             effects = {
-                                                val progress = motion.lift.value
+                                                val progress = liftProgress
                                                 lens(
                                                     11.2.dp.toPx() * progress,
                                                     14.dp.toPx() * progress,
