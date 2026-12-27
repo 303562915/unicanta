@@ -458,15 +458,12 @@ internal fun AboutScreen(
                     modifier = Modifier.fillMaxHeight(),
                 )
             }
-            AppLinkCard(
-                glyph = FlGlyphs.requests,
-                title = stringResource(Res.string.bug_feedback_title),
-                onClick = onOpenBugFeedback,
-            )
-            // The author first: the two entries people look for when they want to ask something,
-            // each opened in its own app when it is installed and on the web page otherwise.
-            // 两行都是"去哪里找作者"，并进一张卡、中间一条线，比两张各占一行的卡片少一段空。
             AppLinkGroup {
+                AppLinkGroupRow(
+                    glyph = FlGlyphs.requests,
+                    title = stringResource(Res.string.bug_feedback_title),
+                    onClick = onOpenBugFeedback,
+                )
                 AppLinkGroupRow(
                     glyph = FlGlyphs.profiles,
                     title = stringResource(Res.string.about_coolapk),

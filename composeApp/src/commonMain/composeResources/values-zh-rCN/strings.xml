@@ -4341,7 +4341,7 @@
     <string name="bug_feedback_tab_all">全部反馈</string>
     <string name="bug_feedback_tab_fixed">已修复</string>
     <string name="bug_feedback_tab_mine">我的反馈</string>
-    <string name="bug_feedback_new">提交反馈</string>
+    <string name="bug_feedback_new">写反馈</string>
     <string name="bug_feedback_status_pending">待处理</string>
     <string name="bug_feedback_status_accepted">已采用</string>
     <string name="bug_feedback_status_fixed">已修复</string>
@@ -4353,10 +4353,13 @@
     <string name="bug_feedback_retry">重试</string>
     <string name="bug_feedback_load_failed">反馈加载失败，请重试。</string>
     <string name="bug_feedback_report_title">标题</string>
-    <string name="bug_feedback_body">描述遇到的问题，可附上复现步骤。</string>
+    <string name="bug_feedback_title_hint">一句话概括遇到的问题</string>
+    <string name="bug_feedback_description">问题描述</string>
+    <string name="bug_feedback_body">做了什么操作？出现了什么情况？</string>
     <string name="bug_feedback_public_notice">反馈内容和截图会公开展示，请在提交前去除个人信息。</string>
     <string name="bug_feedback_add_images">添加图片</string>
-    <string name="bug_feedback_attachment_count">图片（%1$d/%2$d）</string>
+    <string name="bug_feedback_attachment_count">截图（选填，%1$d/%2$d）</string>
+    <string name="bug_feedback_screenshot_count">%1$d 张截图</string>
     <string name="bug_feedback_remove_image">移除图片</string>
     <string name="bug_feedback_image_limit">每条反馈最多上传 5 张图片，超出的图片未添加。</string>
     <string name="bug_feedback_image_unreadable">部分图片无法添加，请选择 6 MB 以内的 JPG、PNG、GIF 或 WebP 图片。</string>

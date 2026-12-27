@@ -4441,10 +4441,13 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="bug_feedback_retry">Retry</string>
     <string name="bug_feedback_load_failed">Couldn’t load feedback. Try again.</string>
     <string name="bug_feedback_report_title">Title</string>
-    <string name="bug_feedback_body">What happened? Include the steps to reproduce it.</string>
+    <string name="bug_feedback_title_hint">Summarize the problem in one sentence</string>
+    <string name="bug_feedback_description">Description</string>
+    <string name="bug_feedback_body">What did you do, and what happened?</string>
     <string name="bug_feedback_public_notice">Your report and screenshots will be public. Remove any personal information before submitting.</string>
     <string name="bug_feedback_add_images">Add images</string>
-    <string name="bug_feedback_attachment_count">Images (%1$d/%2$d)</string>
+    <string name="bug_feedback_attachment_count">Screenshots (optional, %1$d/%2$d)</string>
+    <string name="bug_feedback_screenshot_count">Screenshots: %1$d</string>
     <string name="bug_feedback_remove_image">Remove image</string>
     <string name="bug_feedback_image_limit">Only the first images that fit were added. Each report can include up to 5 images.</string>
     <string name="bug_feedback_image_unreadable">Some images could not be added. Choose JPG, PNG, GIF, or WebP images up to 6 MB.</string>

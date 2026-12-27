@@ -1,31 +1,41 @@
 package io.github.samolego.canta.ui.screen
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -45,8 +55,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -70,6 +80,7 @@ import io.github.samolego.canta.generated.resources.bug_feedback_add_images
 import io.github.samolego.canta.generated.resources.bug_feedback_attachment_count
 import io.github.samolego.canta.generated.resources.bug_feedback_body
 import io.github.samolego.canta.generated.resources.bug_feedback_conflict
+import io.github.samolego.canta.generated.resources.bug_feedback_description
 import io.github.samolego.canta.generated.resources.bug_feedback_empty_all
 import io.github.samolego.canta.generated.resources.bug_feedback_empty_fixed
 import io.github.samolego.canta.generated.resources.bug_feedback_empty_mine
@@ -86,6 +97,7 @@ import io.github.samolego.canta.generated.resources.bug_feedback_rate_limited
 import io.github.samolego.canta.generated.resources.bug_feedback_remove_image
 import io.github.samolego.canta.generated.resources.bug_feedback_report_title
 import io.github.samolego.canta.generated.resources.bug_feedback_retry
+import io.github.samolego.canta.generated.resources.bug_feedback_screenshot_count
 import io.github.samolego.canta.generated.resources.bug_feedback_status_accepted
 import io.github.samolego.canta.generated.resources.bug_feedback_status_fixed
 import io.github.samolego.canta.generated.resources.bug_feedback_status_pending
@@ -98,11 +110,25 @@ import io.github.samolego.canta.generated.resources.bug_feedback_tab_all
 import io.github.samolego.canta.generated.resources.bug_feedback_tab_fixed
 import io.github.samolego.canta.generated.resources.bug_feedback_tab_mine
 import io.github.samolego.canta.generated.resources.bug_feedback_title
+import io.github.samolego.canta.generated.resources.bug_feedback_title_hint
 import io.github.samolego.canta.generated.resources.refresh
+import io.github.samolego.canta.ui.component.AppCardCorner
+import io.github.samolego.canta.ui.component.AppCardInset
+import io.github.samolego.canta.ui.component.ExpandIcon
 import io.github.samolego.canta.ui.component.PostImageGrid
 import io.github.samolego.canta.ui.component.ScreenTopBar
+import io.github.samolego.canta.ui.component.relativeStampText
 import io.github.samolego.canta.ui.fl.FlGlyphIcon
 import io.github.samolego.canta.ui.fl.FlGlyphs
+import io.github.samolego.canta.ui.fl.FlPalette
+import io.github.samolego.canta.ui.fl.FlSegment
+import io.github.samolego.canta.ui.fl.FlSegmentedControl
+import io.github.samolego.canta.ui.fl.FlSurfaceLevel
+import io.github.samolego.canta.ui.fl.FlText
+import io.github.samolego.canta.ui.fl.colorOf
+import io.github.samolego.canta.ui.fl.isDark
+import io.github.samolego.canta.ui.fl.successColor
+import io.github.samolego.canta.ui.fl.warningColor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -140,10 +166,13 @@ internal fun BugFeedbackScreen(
         )
     } else {
         val selected = BugFeedbackScope.entries[selectedIndex]
+        // 切换分类会重建列表，滑块的动画要跨过列表的 key。
+        val tabPosition by animateFloatAsState(selectedIndex.toFloat(), label = "feedback-tab")
         key(selected) {
             BugFeedbackList(
                 store = store,
                 selected = selected,
+                tabPosition = tabPosition,
                 identityUserId = identityUserId.takeIf { selected == BugFeedbackScope.MINE },
                 onSelect = { selectedIndex = it.ordinal },
                 onCompose = { composing = true },
@@ -159,6 +188,7 @@ private data class BugFeedbackLoad(val before: String? = null, val serial: Int =
 private fun BugFeedbackList(
     store: BugFeedbackStore,
     selected: BugFeedbackScope,
+    tabPosition: Float,
     identityUserId: Long?,
     onSelect: (BugFeedbackScope) -> Unit,
     onCompose: () -> Unit,
@@ -191,38 +221,65 @@ private fun BugFeedbackList(
 
     Scaffold(
         topBar = {
-            ScreenTopBar(
-                title = stringResource(Res.string.bug_feedback_title),
-                onNavigateBack = onNavigateBack,
-                actions = {
-                    val refreshLabel = stringResource(Res.string.refresh)
-                    IconButton(
-                        onClick = { load() },
-                        enabled = !loading,
-                        modifier = Modifier.semantics { contentDescription = refreshLabel },
-                    ) {
-                        FlGlyphIcon(FlGlyphs.refresh)
-                    }
-                },
-            )
+            Column {
+                ScreenTopBar(
+                    title = stringResource(Res.string.bug_feedback_title),
+                    onNavigateBack = onNavigateBack,
+                    actions = {
+                        val refreshLabel = stringResource(Res.string.refresh)
+                        IconButton(
+                            onClick = { load() },
+                            enabled = !loading,
+                            modifier = Modifier.semantics { contentDescription = refreshLabel },
+                        ) {
+                            FlGlyphIcon(FlGlyphs.refresh)
+                        }
+                    },
+                )
+                FlSegmentedControl(
+                    segments = listOf(
+                        FlSegment(BugFeedbackScope.ALL.query, stringResource(Res.string.bug_feedback_tab_all)),
+                        FlSegment(BugFeedbackScope.FIXED.query, stringResource(Res.string.bug_feedback_tab_fixed)),
+                        FlSegment(BugFeedbackScope.MINE.query, stringResource(Res.string.bug_feedback_tab_mine)),
+                    ),
+                    selectedIndex = selected.ordinal,
+                    position = tabPosition,
+                    onSelect = { onSelect(BugFeedbackScope.entries[it]) },
+                    insetHorizontal = AppCardInset,
+                    verticalPadding = 4.dp,
+                )
+            }
         },
-        bottomBar = { BugFeedbackBottomBar(selected, onSelect) },
+        floatingActionButton = {
+            Button(
+                onClick = onCompose,
+                modifier = Modifier.heightIn(min = 48.dp),
+                shape = CircleShape,
+                elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp),
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+            ) {
+                FlGlyphIcon(FlGlyphs.add, size = 20.dp, tint = MaterialTheme.colorScheme.onPrimary)
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    stringResource(Res.string.bug_feedback_new),
+                    style = FlText.subheadline,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        },
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(start = AppCardInset, end = AppCardInset, top = 10.dp, bottom = 88.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            item(key = "new") {
-                Button(onClick = onCompose, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(Res.string.bug_feedback_new))
-                }
-            }
             items(reports, key = { it.id }) { report -> BugFeedbackCard(report) }
             item(key = "page-state") {
+                val placement = if (reports.isEmpty()) Modifier.fillParentMaxHeight() else Modifier
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                    modifier = placement.fillMaxWidth().padding(vertical = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
                 ) {
                     val failure = error
                     when {
@@ -234,12 +291,18 @@ private fun BugFeedbackList(
                             }
                         }
                         reports.isEmpty() -> {
-                            val emptyMessage = when (selected) {
-                                BugFeedbackScope.ALL -> Res.string.bug_feedback_empty_all
-                                BugFeedbackScope.FIXED -> Res.string.bug_feedback_empty_fixed
-                                BugFeedbackScope.MINE -> Res.string.bug_feedback_empty_mine
+                            val (icon, emptyMessage) = when (selected) {
+                                BugFeedbackScope.ALL -> FlGlyphs.requests to Res.string.bug_feedback_empty_all
+                                BugFeedbackScope.FIXED -> FlGlyphs.checkCircle to Res.string.bug_feedback_empty_fixed
+                                BugFeedbackScope.MINE -> FlGlyphs.edit to Res.string.bug_feedback_empty_mine
                             }
-                            Text(stringResource(emptyMessage), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            FlGlyphIcon(icon, size = 36.dp, tint = MaterialTheme.colorScheme.outline)
+                            Text(
+                                stringResource(emptyMessage),
+                                style = FlText.subheadline,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                            )
                         }
                         nextBefore != null -> TextButton(onClick = { load(nextBefore) }) {
                             Text(stringResource(Res.string.bug_feedback_load_more))
@@ -252,78 +315,98 @@ private fun BugFeedbackList(
     }
 }
 
+@OptIn(ExperimentalTime::class)
 @Composable
-private fun BugFeedbackBottomBar(selected: BugFeedbackScope, onSelect: (BugFeedbackScope) -> Unit) {
-    Surface {
+private fun BugFeedbackCard(report: BugFeedbackItem) {
+    val scheme = MaterialTheme.colorScheme
+    var expanded by rememberSaveable(report.id) { mutableStateOf(false) }
+    Column(
+        modifier = Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(AppCardCorner))
+            .background(FlSurfaceLevel.Card.colorOf(scheme))
+            .clickable { expanded = !expanded }
+            .animateContentSize()
+            .padding(horizontal = 15.dp, vertical = 13.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
         Row(
-            modifier = Modifier.fillMaxWidth().navigationBarsPadding().selectableGroup()
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.Top,
         ) {
-            for (tab in BugFeedbackScope.entries) {
-                val (glyph, label) = when (tab) {
-                    BugFeedbackScope.ALL -> FlGlyphs.logs to Res.string.bug_feedback_tab_all
-                    BugFeedbackScope.FIXED -> FlGlyphs.checkCircle to Res.string.bug_feedback_tab_fixed
-                    BugFeedbackScope.MINE -> FlGlyphs.profiles to Res.string.bug_feedback_tab_mine
-                }
-                val active = selected == tab
-                val foreground = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                Row(
-                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
-                        .selectable(selected = active, role = Role.Tab, onClick = { onSelect(tab) })
-                        .padding(horizontal = 4.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
-                ) {
-                    FlGlyphIcon(glyph = glyph, size = 19.dp, tint = foreground)
-                    Text(
-                        text = stringResource(label),
-                        color = foreground,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+            Text(
+                text = report.title,
+                modifier = Modifier.weight(1f),
+                style = FlText.callout,
+                fontWeight = FontWeight.SemiBold,
+                color = scheme.onSurface,
+                maxLines = if (expanded) Int.MAX_VALUE else 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            BugFeedbackStatusLabel(report.status)
+        }
+        Text(
+            text = report.body,
+            style = FlText.subheadline,
+            color = if (expanded) scheme.onSurface else scheme.onSurfaceVariant,
+            maxLines = if (expanded) Int.MAX_VALUE else 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (expanded && report.images.isNotEmpty()) PostImageGrid(report.images)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = if (expanded) {
+                    remember(report.createdAt) { bugFeedbackTime(report.createdAt) }
+                } else {
+                    relativeStampText(report.createdAt, zone = TimeZone.currentSystemDefault())
+                },
+                style = FlText.caption1,
+                color = scheme.onSurfaceVariant,
+            )
+            if (!expanded && report.images.isNotEmpty()) {
+                Spacer(Modifier.width(14.dp))
+                Icon(
+                    imageVector = Icons.Default.PhotoLibrary,
+                    contentDescription = null,
+                    modifier = Modifier.size(15.dp),
+                    tint = scheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    stringResource(Res.string.bug_feedback_screenshot_count, report.images.size),
+                    style = FlText.caption1,
+                    color = scheme.onSurfaceVariant,
+                )
             }
+            Spacer(Modifier.weight(1f))
+            ExpandIcon(expanded)
         }
     }
 }
 
 @Composable
-private fun BugFeedbackCard(report: BugFeedbackItem) {
+private fun BugFeedbackStatusLabel(status: BugFeedbackStatus) {
     val scheme = MaterialTheme.colorScheme
-    val (label, background, foreground) = when (report.status) {
-        BugFeedbackStatus.PENDING -> Triple(Res.string.bug_feedback_status_pending, scheme.surfaceVariant, scheme.onSurfaceVariant)
-        BugFeedbackStatus.ACCEPTED -> Triple(Res.string.bug_feedback_status_accepted, scheme.primaryContainer, scheme.onPrimaryContainer)
-        BugFeedbackStatus.FIXED -> Triple(Res.string.bug_feedback_status_fixed, scheme.tertiaryContainer, scheme.onTertiaryContainer)
-        BugFeedbackStatus.REJECTED -> Triple(Res.string.bug_feedback_status_rejected, scheme.secondaryContainer, scheme.onSecondaryContainer)
-    }
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.Top,
-            ) {
-                Text(report.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                Surface(color = background, contentColor = foreground, shape = RoundedCornerShape(8.dp)) {
-                    Text(
-                        stringResource(label),
-                        Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        style = MaterialTheme.typography.labelMedium,
-                    )
-                }
-            }
-            Text(report.body, style = MaterialTheme.typography.bodyMedium)
-            if (report.images.isNotEmpty()) PostImageGrid(report.images)
-            Text(
-                remember(report.createdAt) { bugFeedbackTime(report.createdAt) },
-                color = scheme.onSurfaceVariant,
-                style = MaterialTheme.typography.labelSmall,
-            )
+    val (label, tint) = when (status) {
+        BugFeedbackStatus.PENDING -> Res.string.bug_feedback_status_pending to warningColor()
+        BugFeedbackStatus.ACCEPTED -> {
+            val blue = if (scheme.isDark) FlPalette.dark else FlPalette.light
+            Res.string.bug_feedback_status_accepted to blue.onPrimaryContainer
         }
+        BugFeedbackStatus.FIXED -> Res.string.bug_feedback_status_fixed to successColor()
+        BugFeedbackStatus.REJECTED -> Res.string.bug_feedback_status_rejected to scheme.onSurfaceVariant
     }
+    Text(
+        text = stringResource(label),
+        modifier = Modifier.background(tint.copy(alpha = 0.10f), RoundedCornerShape(7.dp))
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+        style = FlText.caption1,
+        fontWeight = FontWeight.Medium,
+        color = tint,
+    )
 }
 
 @OptIn(ExperimentalTime::class)
@@ -405,48 +488,78 @@ private fun BugFeedbackForm(
         }
     }
 
+    val scheme = MaterialTheme.colorScheme
     Scaffold(topBar = {
         ScreenTopBar(title = stringResource(Res.string.bug_feedback_new), onNavigateBack = close)
     }) { padding ->
         Column(
-            modifier = Modifier.fillMaxSize().padding(padding).imePadding()
-                .verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)
+                .imePadding().padding(horizontal = AppCardInset),
         ) {
-            Text(
-                stringResource(Res.string.bug_feedback_public_notice),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            OutlinedTextField(
-                value = title,
-                onValueChange = { if (it.length <= BUG_FEEDBACK_TITLE_LIMIT) title = it },
-                enabled = !submitting,
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(Res.string.bug_feedback_report_title)) },
-                singleLine = true,
-            )
-            OutlinedTextField(
-                value = body,
-                onValueChange = { if (it.length <= BUG_FEEDBACK_BODY_LIMIT) body = it },
-                enabled = !submitting,
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(Res.string.bug_feedback_body)) },
-                minLines = 5,
-                maxLines = 12,
-            )
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(
+                modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    FlGlyphIcon(FlGlyphs.eye, size = 18.dp, tint = scheme.onSurfaceVariant)
+                    Text(
+                        stringResource(Res.string.bug_feedback_public_notice),
+                        color = scheme.onSurfaceVariant,
+                        style = FlText.footnote,
+                    )
+                }
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                        .background(FlSurfaceLevel.Card.colorOf(scheme), RoundedCornerShape(AppCardCorner))
+                        .padding(horizontal = 15.dp),
+                ) {
+                    BugFeedbackField(
+                        value = title,
+                        onValueChange = { if (it.length <= BUG_FEEDBACK_TITLE_LIMIT) title = it },
+                        enabled = !submitting,
+                        label = stringResource(Res.string.bug_feedback_report_title),
+                        hint = stringResource(Res.string.bug_feedback_title_hint),
+                        singleLine = true,
+                    )
+                    HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.45f))
+                    BugFeedbackField(
+                        value = body,
+                        onValueChange = { if (it.length <= BUG_FEEDBACK_BODY_LIMIT) body = it },
+                        enabled = !submitting,
+                        label = stringResource(Res.string.bug_feedback_description),
+                        hint = stringResource(Res.string.bug_feedback_body),
+                        singleLine = false,
+                    )
+                }
                 Text(
                     stringResource(Res.string.bug_feedback_attachment_count, photos.size, BUG_FEEDBACK_MAX_IMAGES),
-                    Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleSmall,
+                    style = FlText.subheadline,
+                    fontWeight = FontWeight.SemiBold,
                 )
-                TextButton(onClick = ::pickPhotos, enabled = !submitting && !picking && remaining > 0) {
-                    Text(stringResource(Res.string.bug_feedback_add_images))
-                }
-            }
-            if (photos.isNotEmpty()) {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (remaining > 0) {
+                        item(key = "add") {
+                            Column(
+                                modifier = Modifier.width(76.dp).heightIn(min = 76.dp).clip(RoundedCornerShape(10.dp))
+                                    .background(FlSurfaceLevel.Card.colorOf(scheme))
+                                    .clickable(enabled = !submitting && !picking, onClick = ::pickPhotos),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+                            ) {
+                                if (picking) {
+                                    CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                                } else {
+                                    FlGlyphIcon(FlGlyphs.add, size = 24.dp, tint = scheme.primary)
+                                }
+                                Text(
+                                    stringResource(Res.string.bug_feedback_add_images),
+                                    style = FlText.caption1,
+                                    color = scheme.primary,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
+                        }
+                    }
                     items(photos.size) { index ->
                         BugFeedbackPhoto(photos[index], platform, enabled = !submitting && !picking) {
                             photos = photos.toMutableList().apply { removeAt(index) }
@@ -456,17 +569,49 @@ private fun BugFeedbackForm(
                 }
             }
             error?.let {
-                Text(stringResource(it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(it), color = scheme.error, style = FlText.footnote)
             }
             Button(
                 onClick = ::submit,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp).heightIn(min = 48.dp),
                 enabled = !submitting && !picking && title.isNotBlank() && body.isNotBlank(),
             ) {
                 Text(stringResource(if (submitting) Res.string.bug_feedback_submitting else Res.string.bug_feedback_submit))
             }
         }
     }
+}
+
+@Composable
+private fun BugFeedbackField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    enabled: Boolean,
+    label: String,
+    hint: String,
+    singleLine: Boolean,
+) {
+    val scheme = MaterialTheme.colorScheme
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = Modifier.fillMaxWidth(),
+        enabled = enabled,
+        singleLine = singleLine,
+        minLines = if (singleLine) 1 else 5,
+        maxLines = if (singleLine) 1 else 12,
+        cursorBrush = SolidColor(scheme.primary),
+        textStyle = FlText.callout.copy(color = scheme.onSurface),
+        decorationBox = { input ->
+            Column(Modifier.padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(label, style = FlText.subheadline, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
+                Box(Modifier.fillMaxWidth()) {
+                    if (value.isEmpty()) Text(hint, style = FlText.callout, color = scheme.onSurfaceVariant)
+                    input()
+                }
+            }
+        },
+    )
 }
 
 @Composable
