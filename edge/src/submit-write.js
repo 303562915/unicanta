@@ -374,9 +374,12 @@ function parseDescriptionFixDeletePayload(payload) {
  * 硬把它算进来会凭空抬高一整条基线。
  */
 export async function settleRecommendations(env, project) {
-  const rows = await env.DB.prepare(RECOMMEND_SETTLE_ROWS_SQL).bind(project).all();
+  // 投票路径传进来的是表里原样的 URL（GitHub owner/repo 可能带大写），SQL 比较的是 lower(url)，
+  // 不归一就一行都匹配不到 → 票数满了 applied 还停在 0。提交路径本来就传小写，这里统一兜住。
+  const key = String(project).trim().toLowerCase();
+  const rows = await env.DB.prepare(RECOMMEND_SETTLE_ROWS_SQL).bind(key).all();
   const winner = pickWinner(rows?.results, RECOMMEND_NEEDED_VOTES);
-  await env.DB.prepare(RECOMMEND_SETTLE_SQL).bind(winner ?? "", project).run();
+  await env.DB.prepare(RECOMMEND_SETTLE_SQL).bind(winner ?? "", key).run();
 }
 
 /** 描述修正的结算（`private.description_fix_settle` 的本地版）：总票数 ≥ 10 且认同率 ≥ 80%。 */

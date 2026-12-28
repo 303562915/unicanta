@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import { hmacFingerprint } from "./identity.js";
 import { readSnapshot } from "./snapshot-read.js";
-import { settleDescriptionFixes, submitWrite } from "./submit-write.js";
+import { settleDescriptionFixes, settleRecommendations, submitWrite } from "./submit-write.js";
 
 const SECRET = "fixture-identity-hmac-secret-with-more-than-32-characters";
 const TOKEN = "fixture-token-0123456789";
@@ -680,6 +680,28 @@ describe("recommendation submissions", () => {
     expect(fallback.status).toBe(200);
     const fallbackId = String((await fallback.json()).id);
     expect(fallbackDb.iconOverlays.get(fallbackId)).toMatchObject({ icon: raw });
+  });
+});
+
+describe("recommendation settlement", () => {
+  it("settles a pending entry whose github url has uppercase letters", async () => {
+    const db = new FakeD1();
+    const id = "1797487515405212";
+    const url = "https://github.com/henry-97/MineApp";
+    db.recommendations.set(id, {
+      id, name: "MineAPP", url, category: "tools", summary: "s", license: "MIT",
+      author: "A", author_id: USER_ID, applied: 0,
+      created_at: "2026-12-17T06:05:15.405000Z", updated_at: "2026-12-17T06:05:15.405000Z",
+    });
+    for (let index = 0; index < 10; index += 1) {
+      db.recommendVotes.set(`voter-${index}`, {
+        suggestion_id: id, voter: `voter-${index}`, agree: 1, created_at: "2026-12-28T00:00:00.000000Z",
+      });
+    }
+
+    await settleRecommendations(env(db), url);
+
+    expect(db.recommendations.get(id).applied).toBe(1);
   });
 });
 
