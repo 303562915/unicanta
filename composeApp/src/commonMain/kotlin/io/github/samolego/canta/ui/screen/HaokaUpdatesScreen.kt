@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.data.haoka.HaokaProductDetail
+import io.github.samolego.canta.data.haoka.HaokaRecentProduct
 import io.github.samolego.canta.data.haoka.HaokaRepository
 import io.github.samolego.canta.data.haoka.HaokaStoreProduct
 import io.github.samolego.canta.data.haoka.HaokaUpdateEvent
@@ -78,6 +79,7 @@ internal fun HaokaUpdatesScreen(
     onNavigateBack: () -> Unit,
 ) {
     var updates by remember { mutableStateOf(emptyList<HaokaUpdateEvent>()) }
+    var recentNew by remember { mutableStateOf(emptyList<HaokaRecentProduct>()) }
     var detailEvent by remember { mutableStateOf<HaokaUpdateEvent?>(null) }
     var loading by remember { mutableStateOf(true) }
     var isRefreshing by remember { mutableStateOf(false) }
@@ -94,6 +96,7 @@ internal fun HaokaUpdatesScreen(
         val result = store?.loadUpdates()
         if (result != null) {
             updates = result.events
+            recentNew = result.recentNew
         } else {
             error = "网络连接失败"
         }
@@ -101,7 +104,18 @@ internal fun HaokaUpdatesScreen(
         isRefreshing = false
     }
 
-    val addedEvents = updates.filter { it.kind == "added" }
+    val addedEvents = (
+        updates.filter { it.kind == "added" } +
+            recentNew.filter { it.id.isNotBlank() }.map { item ->
+                HaokaUpdateEvent(
+                    category = item.category,
+                    kind = "added",
+                    productId = item.id,
+                    name = item.name,
+                    createdAt = item.createdAt,
+                )
+            }
+        ).distinctBy { it.productId }
     val removedEvents = updates.filter { it.kind == "removed" }
     val selectedEvents = if (selectedTab == TAB_ADDED) addedEvents else removedEvents
     Scaffold(
@@ -200,7 +214,7 @@ internal fun HaokaUpdatesScreen(
                             color = scheme.onSurfaceVariant,
                         )
                     }
-                    else -> items(selectedEvents, key = { "event-${it.id}" }) { event ->
+                    else -> items(selectedEvents, key = { "${it.kind}-${it.productId}" }) { event ->
                         HaokaUpdateCard(
                             event = event,
                             repository = repository,

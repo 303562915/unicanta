@@ -12,9 +12,10 @@ const productUrl = "https://haokaapi.lot-ml.com/api/Products/Query?page=1&limit=
 
 function proxyUrl(item) {
   const protocol = String(item.protocol || "http").toLowerCase();
-  if (protocol === "socks5") return `socks5h://${item.ip}:${item.port}`;
-  if (protocol === "socks4") return `socks4a://${item.ip}:${item.port}`;
-  return `http://${item.ip}:${item.port}`;
+  // Node's built-in env proxy only accepts http/https URLs. Choosing a SOCKS proxy here makes
+  // the following Node sync process fail before it sends any request.
+  if (protocol !== "http" && protocol !== "https") return "";
+  return `${protocol}://${item.ip}:${item.port}`;
 }
 
 async function curlThrough(proxy, url) {
@@ -46,7 +47,7 @@ const payload = await response.json();
 const items = Array.isArray(payload?.data?.proxy_list) ? payload.data.proxy_list : [];
 if (!items.length) throw new Error(`zdopen_no_proxies_${payload?.code || "unknown"}`);
 
-const candidates = items.map(proxyUrl);
+const candidates = [...new Set(items.map(proxyUrl).filter(Boolean))];
 let found = "";
 for (let offset = 0; offset < candidates.length && !found; offset += 20) {
   const batch = candidates.slice(offset, offset + 20);
