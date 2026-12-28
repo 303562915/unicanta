@@ -4,6 +4,7 @@ import { ensureIdentity } from "./user-email.js";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const CODE_TTL_SECONDS = 10 * 60;
 const PASSWORD_ITERATIONS = 100_000;
+const PASSWORD_FALLBACK_ITERATIONS = 50_000;
 const PASSWORD_MIN_LENGTH = 8;
 const MAX_ATTEMPTS = 5;
 
@@ -33,6 +34,25 @@ function randomCode() {
 function randomSalt() {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function passwordSalt(iterations, salt = randomSalt()) {
+  return `pbkdf2-sha256:${iterations}:${salt}`;
+}
+
+function parsePasswordSalt(value) {
+  const salt = String(value || "");
+  const encoded = /^pbkdf2-sha256:(\d+):([0-9a-f]{32})$/i.exec(salt);
+  if (encoded) {
+    const iterations = Number(encoded[1]);
+    if (iterations >= 10_000 && iterations <= 1_000_000) {
+      return { iterations, saltHex: encoded[2] };
+    }
+  }
+  if (/^[0-9a-f]{32}$/i.test(salt)) {
+    return { iterations: PASSWORD_ITERATIONS, saltHex: salt };
+  }
+  throw new Error("invalid password salt");
 }
 
 function hexBytes(value) {
@@ -70,13 +90,26 @@ async function keyedFingerprint(env, namespace, value) {
 
 async function passwordDigest(password, salt) {
   const encoder = new TextEncoder();
+  const parsedSalt = parsePasswordSalt(salt);
   const key = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]);
   const bits = await crypto.subtle.deriveBits(
-    { name: "PBKDF2", hash: "SHA-256", salt: hexBytes(salt), iterations: PASSWORD_ITERATIONS },
+    { name: "PBKDF2", hash: "SHA-256", salt: hexBytes(parsedSalt.saltHex), iterations: parsedSalt.iterations },
     key,
     256,
   );
   return toHex(new Uint8Array(bits));
+}
+
+async function createPasswordCredential(password) {
+  const rawSalt = randomSalt();
+  for (const iterations of [PASSWORD_ITERATIONS, PASSWORD_FALLBACK_ITERATIONS]) {
+    const salt = passwordSalt(iterations, rawSalt);
+    try {
+      return { salt, hash: await passwordDigest(password, salt) };
+    } catch {
+    }
+  }
+  return null;
 }
 
 async function takeRateLimit(env, bucket, key, limit, windowSeconds) {
@@ -197,13 +230,9 @@ async function consumeChallenge(env, { email, purpose, userId, code }) {
 
 async function setPassword(env, email, password, userId = null) {
   if (password.length < PASSWORD_MIN_LENGTH || password.length > 128) return { error: "password_too_short" };
-  const salt = randomSalt();
-  let hash;
-  try {
-    hash = await passwordDigest(password, salt);
-  } catch {
-    return { error: "password_hash_failed" };
-  }
+  const credential = await createPasswordCredential(password);
+  if (!credential) return { error: "password_hash_failed" };
+  const { salt, hash } = credential;
   const now = new Date().toISOString();
   try {
     if (userId) {
@@ -297,7 +326,12 @@ async function login(request, env, body) {
   ).bind(email).first();
   const salt = String(account?.password_salt || "00000000000000000000000000000000");
   const expected = String(account?.password_hash || "0".repeat(64));
-  const supplied = await passwordDigest(password, salt);
+  let supplied;
+  try {
+    supplied = await passwordDigest(password, salt);
+  } catch {
+    return json({ error: "invalid_credentials" }, 401);
+  }
   if (!account || !constantTimeHexEqual(expected, supplied)) return json({ error: "invalid_credentials" }, 401);
 
   const tokenFingerprint = await hmacFingerprint(env.IDENTITY_HMAC_SECRET, "token", token);

@@ -29,13 +29,17 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.outlined.AlternateEmail
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -60,6 +64,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
@@ -849,6 +854,8 @@ private fun EmailDialog(
     var code by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     var passwordAgain by rememberSaveable { mutableStateOf("") }
+    var passwordVisible by rememberSaveable { mutableStateOf(false) }
+    var passwordAgainVisible by rememberSaveable { mutableStateOf(false) }
     var codeSentFor by rememberSaveable { mutableStateOf("") }
     var cooldown by rememberSaveable { mutableStateOf(0) }
     var busy by remember { mutableStateOf(false) }
@@ -889,6 +896,14 @@ private fun EmailDialog(
         "recover" -> stringResource(Res.string.pf_email_recover_hint)
         else -> stringResource(Res.string.pf_email_login_hint)
     }
+    val fieldShape = RoundedCornerShape(18.dp)
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = MaterialTheme.colorScheme.primary,
+        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f),
+        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.18f),
+        cursorColor = MaterialTheme.colorScheme.primary,
+    )
 
     LaunchedEffect(cooldown) {
         if (cooldown > 0) {
@@ -988,6 +1003,8 @@ private fun EmailDialog(
                             code = ""
                             password = ""
                             passwordAgain = ""
+                            passwordVisible = false
+                            passwordAgainVisible = false
                             codeSentFor = ""
                             message = recoveryDone
                         }
@@ -1090,6 +1107,8 @@ private fun EmailDialog(
                             code = ""
                             password = ""
                             passwordAgain = ""
+                            passwordVisible = false
+                            passwordAgainVisible = false
                             codeSentFor = ""
                             message = null
                         }
@@ -1100,6 +1119,8 @@ private fun EmailDialog(
                             code = ""
                             password = ""
                             passwordAgain = ""
+                            passwordVisible = false
+                            passwordAgainVisible = false
                             codeSentFor = ""
                             message = null
                         }
@@ -1110,6 +1131,8 @@ private fun EmailDialog(
                             code = ""
                             password = ""
                             passwordAgain = ""
+                            passwordVisible = false
+                            passwordAgainVisible = false
                             codeSentFor = ""
                             message = null
                         }
@@ -1137,32 +1160,56 @@ private fun EmailDialog(
                     },
                     modifier = Modifier.fillMaxWidth(),
                     textStyle = MaterialTheme.typography.bodyMedium,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = fieldShape,
                     singleLine = true,
                     label = { Text(stringResource(Res.string.pf_email_label)) },
                     placeholder = { Text(stringResource(Res.string.pf_email_hint)) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.AlternateEmail,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    },
+                    colors = fieldColors,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
                 )
 
                 if (mode != "login") {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.22f),
+                        tonalElevation = 1.dp,
+                    ) {
+                    Row(
+                        modifier = Modifier.padding(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         OutlinedTextField(
                             value = code,
                             onValueChange = { if (it.length <= 6 && it.all(Char::isDigit)) code = it },
                             modifier = Modifier.weight(1f),
                             textStyle = MaterialTheme.typography.bodyMedium,
-                            shape = RoundedCornerShape(16.dp),
+                            shape = fieldShape,
                             singleLine = true,
                             label = { Text(stringResource(Res.string.pf_email_code_label)) },
+                            colors = fieldColors,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Next),
                         )
                         Spacer(Modifier.width(8.dp))
-                        TextButton(
+                        Button(
                             onClick = { sendCode(if (mode == "bind") "bind" else "recovery") },
                             enabled = !busy && cooldown == 0 && EMAIL_PATTERN.matches(email.trim()),
+                            shape = RoundedCornerShape(16.dp),
                         ) {
-                            Text(if (cooldown > 0) "$resendWait ${cooldown}s" else sendCodeText)
+                            Text(
+                                text = if (cooldown > 0) "$resendWait ${cooldown}s" else sendCodeText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
+                    }
                     }
                     if (codeSentFor == "${if (mode == "bind") "bind" else "recovery"}:${email.trim().lowercase()}") {
                         Surface(
@@ -1185,11 +1232,20 @@ private fun EmailDialog(
                     onValueChange = { if (it.length <= 128) password = it },
                     modifier = Modifier.fillMaxWidth(),
                     textStyle = MaterialTheme.typography.bodyMedium,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = fieldShape,
                     singleLine = true,
                     label = { Text(stringResource(Res.string.pf_email_password_label)) },
                     placeholder = { Text(stringResource(Res.string.pf_email_password_hint)) },
-                    visualTransformation = PasswordVisualTransformation(),
+                    visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                            Icon(
+                                imageVector = if (passwordVisible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                contentDescription = null,
+                            )
+                        }
+                    },
+                    colors = fieldColors,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = if (mode == "login") ImeAction.Done else ImeAction.Next),
                     keyboardActions = KeyboardActions(onDone = { submit() }),
                 )
@@ -1200,10 +1256,19 @@ private fun EmailDialog(
                         onValueChange = { if (it.length <= 128) passwordAgain = it },
                         modifier = Modifier.fillMaxWidth(),
                         textStyle = MaterialTheme.typography.bodyMedium,
-                        shape = RoundedCornerShape(16.dp),
+                        shape = fieldShape,
                         singleLine = true,
                         label = { Text(stringResource(Res.string.pf_email_password_again)) },
-                        visualTransformation = PasswordVisualTransformation(),
+                        visualTransformation = if (passwordAgainVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = {
+                            IconButton(onClick = { passwordAgainVisible = !passwordAgainVisible }) {
+                                Icon(
+                                    imageVector = if (passwordAgainVisible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                    contentDescription = null,
+                                )
+                            }
+                        },
+                        colors = fieldColors,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { submit() }),
                     )
@@ -1221,6 +1286,7 @@ private fun EmailDialog(
                     onClick = { submit() },
                     enabled = !busy,
                     modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
                 ) {
                     if (busy) {
                         CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
