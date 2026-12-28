@@ -1,0 +1,343 @@
+import { adoptDeviceKey, adoptToken, bannedFingerprint, hmacFingerprint, identityConfigured } from "./identity.js";
+import { ensureIdentity } from "./user-email.js";
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const CODE_TTL_SECONDS = 10 * 60;
+const PASSWORD_ITERATIONS = 210_000;
+const PASSWORD_MIN_LENGTH = 8;
+const MAX_ATTEMPTS = 5;
+
+function json(body, status = 200, extraHeaders = {}) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      "Cache-Control": "no-store",
+      "Content-Type": "application/json; charset=utf-8",
+      "X-Content-Type-Options": "nosniff",
+      ...extraHeaders,
+    },
+  });
+}
+
+function normalizedEmail(value) {
+  const email = String(value ?? "").trim().toLowerCase();
+  return email.length <= 254 && EMAIL_RE.test(email) ? email : "";
+}
+
+function randomCode() {
+  const value = new Uint32Array(1);
+  crypto.getRandomValues(value);
+  return String(value[0] % 1_000_000).padStart(6, "0");
+}
+
+function randomSalt() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function hexBytes(value) {
+  const bytes = new Uint8Array(value.length / 2);
+  for (let index = 0; index < bytes.length; index += 1) {
+    bytes[index] = Number.parseInt(value.slice(index * 2, index * 2 + 2), 16);
+  }
+  return bytes;
+}
+
+function toHex(bytes) {
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function constantTimeHexEqual(left, right) {
+  if (typeof left !== "string" || typeof right !== "string" || left.length !== right.length) return false;
+  const leftBytes = hexBytes(left);
+  const rightBytes = hexBytes(right);
+  let difference = 0;
+  for (let index = 0; index < leftBytes.length; index += 1) difference |= leftBytes[index] ^ rightBytes[index];
+  return difference === 0;
+}
+
+async function keyedFingerprint(env, namespace, value) {
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(env.IDENTITY_HMAC_SECRET),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  return toHex(new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(`${namespace}\u0000${value}`))));
+}
+
+async function passwordDigest(password, salt) {
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", hash: "SHA-256", salt: hexBytes(salt), iterations: PASSWORD_ITERATIONS },
+    key,
+    256,
+  );
+  return toHex(new Uint8Array(bits));
+}
+
+async function takeRateLimit(env, bucket, key, limit, windowSeconds) {
+  const now = Math.floor(Date.now() / 1000);
+  const windowStart = Math.floor(now / windowSeconds) * windowSeconds;
+  const row = await env.DB.prepare(
+    `INSERT INTO write_throttle (bucket, key, window_start, count)
+     VALUES (?, ?, ?, 1)
+     ON CONFLICT(bucket, key) DO UPDATE SET
+       count = CASE WHEN write_throttle.window_start = excluded.window_start
+                    THEN write_throttle.count + 1 ELSE 1 END,
+       window_start = excluded.window_start
+     RETURNING count`,
+  ).bind(bucket, key, windowStart).first();
+  return Number(row?.count || 0) > limit;
+}
+
+async function rateLimit(env, request, action, email, emailLimit) {
+  const address = request.headers.get("CF-Connecting-IP")?.trim() || "unknown";
+  const ipKey = await keyedFingerprint(env, "email-auth-rate", `ip:${address}`);
+  const emailKey = await keyedFingerprint(env, "email-auth-rate", `email:${email}`);
+  const ipLimited = await takeRateLimit(env, `email_${action}_ip`, ipKey, action === "send" ? 10 : 30, 3600);
+  const emailLimited = emailLimit > 0
+    ? await takeRateLimit(env, `email_${action}_address`, emailKey, emailLimit, 3600)
+    : false;
+  return ipLimited || emailLimited;
+}
+
+async function challengeFingerprint(env, purpose, email, code) {
+  return keyedFingerprint(env, "email-auth-code", `${purpose}\u0000${email}\u0000${code}`);
+}
+
+async function requestCode(request, env, body) {
+  const email = normalizedEmail(body.email);
+  const purpose = body.purpose === "recovery" ? "recovery" : body.purpose === "bind" ? "bind" : "";
+  if (!email || !purpose) return json({ error: "invalid_request" }, 400);
+
+  let userId = null;
+  if (purpose === "bind") {
+    const identity = await ensureIdentity(request, env);
+    if (!identity?.userId) return json({ error: "unauthorized" }, 401);
+    userId = String(identity.userId);
+    const account = await env.DB.prepare(
+      "SELECT user_id FROM user_email_accounts WHERE email = ? COLLATE NOCASE",
+    ).bind(email).first();
+    if (account && String(account.user_id) !== userId) return json({ error: "email_taken" }, 409);
+  }
+
+  if (await rateLimit(env, request, "send", email, 3)) {
+    return json({ error: "rate_limited" }, 429, { "Retry-After": "3600" });
+  }
+
+  let account = null;
+  if (purpose === "recovery") {
+    account = await env.DB.prepare(
+      "SELECT user_id FROM user_email_accounts WHERE email = ? COLLATE NOCASE",
+    ).bind(email).first();
+    if (!account) return json({ ok: true });
+  }
+
+  const code = randomCode();
+  const now = Math.floor(Date.now() / 1000);
+  const codeFingerprint = await challengeFingerprint(env, purpose, email, code);
+  await env.DB.prepare(
+    `INSERT INTO user_email_challenges
+       (email, purpose, user_id, code_fingerprint, created_at, expires_at, attempts, consumed_at)
+     VALUES (?, ?, ?, ?, ?, ?, 0, NULL)
+     ON CONFLICT(purpose, email) DO UPDATE SET
+       user_id = excluded.user_id, code_fingerprint = excluded.code_fingerprint,
+       created_at = excluded.created_at, expires_at = excluded.expires_at, attempts = 0, consumed_at = NULL`,
+  ).bind(email, purpose, purpose === "recovery" ? String(account.user_id) : userId, codeFingerprint, now, now + CODE_TTL_SECONDS).run();
+
+  const { sendSmtpMail } = await import("./smtp.js");
+  await sendSmtpMail(env, {
+    to: email,
+    subject: "UniCanta 邮箱验证码",
+    text: `你的验证码是：${code}\r\n\r\n验证码 10 分钟内有效。若不是你本人操作，请忽略此邮件。`,
+  });
+  return json({ ok: true });
+}
+
+async function consumeChallenge(env, { email, purpose, userId, code }) {
+  const challenge = await env.DB.prepare(
+    `SELECT user_id, code_fingerprint, expires_at, attempts, consumed_at
+       FROM user_email_challenges WHERE email = ? COLLATE NOCASE AND purpose = ?`,
+  ).bind(email, purpose).first();
+  const now = Math.floor(Date.now() / 1000);
+  if (!challenge || challenge.consumed_at != null || Number(challenge.expires_at) <= now) {
+    return { error: "code_expired" };
+  }
+  if (Number(challenge.attempts) >= MAX_ATTEMPTS) return { error: "too_many_attempts" };
+  if (purpose === "bind" && String(challenge.user_id || "") !== String(userId)) {
+    return { error: "code_expired" };
+  }
+  const suppliedFingerprint = await challengeFingerprint(env, purpose, email, code);
+  if (!constantTimeHexEqual(challenge.code_fingerprint, suppliedFingerprint)) {
+    await env.DB.prepare(
+      `UPDATE user_email_challenges SET attempts = attempts + 1
+        WHERE email = ? COLLATE NOCASE AND purpose = ? AND consumed_at IS NULL AND attempts < ?`,
+    ).bind(email, purpose, MAX_ATTEMPTS).run();
+    return { error: "invalid_code" };
+  }
+  const result = await env.DB.prepare(
+    `UPDATE user_email_challenges SET consumed_at = ?
+      WHERE email = ? COLLATE NOCASE AND purpose = ? AND code_fingerprint = ?
+        AND consumed_at IS NULL AND expires_at > ? AND attempts < ?`,
+  ).bind(now, email, purpose, suppliedFingerprint, now, MAX_ATTEMPTS).run();
+  if (Number(result?.meta?.changes ?? 0) !== 1) return { error: "code_expired" };
+  return { ok: true, userId: String(challenge.user_id || "") };
+}
+
+async function setPassword(env, email, password, userId = null) {
+  if (password.length < PASSWORD_MIN_LENGTH || password.length > 128) return { error: "password_too_short" };
+  const salt = randomSalt();
+  const hash = await passwordDigest(password, salt);
+  const now = new Date().toISOString();
+  try {
+    if (userId) {
+      const owner = await env.DB.prepare(
+        "SELECT user_id FROM user_email_accounts WHERE email = ? COLLATE NOCASE",
+      ).bind(email).first();
+      if (owner && String(owner.user_id) !== String(userId)) return { error: "email_taken" };
+      await env.DB.batch([
+        env.DB.prepare(
+          `INSERT INTO user_email_accounts (user_id, email, password_salt, password_hash, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT(user_id) DO UPDATE SET email = excluded.email, password_salt = excluded.password_salt,
+             password_hash = excluded.password_hash, updated_at = excluded.updated_at`,
+        ).bind(String(userId), email, salt, hash, now, now),
+        env.DB.prepare(
+          `INSERT INTO user_emails (user_id, email, updated_at) VALUES (?, ?, ?)
+           ON CONFLICT(user_id) DO UPDATE SET email = excluded.email, updated_at = excluded.updated_at`,
+        ).bind(String(userId), email, now),
+      ]);
+    } else {
+      await env.DB.prepare(
+        "UPDATE user_email_accounts SET password_salt = ?, password_hash = ?, updated_at = ? WHERE email = ? COLLATE NOCASE",
+      ).bind(salt, hash, now, email).run();
+    }
+  } catch {
+    return { error: "email_taken" };
+  }
+  try {
+    await env.DB.prepare(
+      "UPDATE hyperos_subscriptions SET email = ?, updated_at = ? WHERE user_id = ?",
+    ).bind(email, now, String(userId || "")).run();
+  } catch {
+    return { ok: true };
+  }
+  return { ok: true };
+}
+
+async function bindEmail(request, env, body) {
+  const identity = await ensureIdentity(request, env);
+  if (!identity?.userId) return json({ error: "unauthorized" }, 401);
+  const email = normalizedEmail(body.email);
+  const code = String(body.code ?? "").trim();
+  const password = String(body.password ?? "");
+  if (!email || !/^\d{6}$/.test(code)) return json({ error: "invalid_request" }, 400);
+  if (password.length < PASSWORD_MIN_LENGTH || password.length > 128) return json({ error: "password_too_short" }, 400);
+  const owner = await env.DB.prepare(
+    "SELECT user_id FROM user_email_accounts WHERE email = ? COLLATE NOCASE",
+  ).bind(email).first();
+  if (owner && String(owner.user_id) !== String(identity.userId)) return json({ error: "email_taken" }, 409);
+  const challenge = await consumeChallenge(env, { email, purpose: "bind", userId: identity.userId, code });
+  if (challenge.error) return json({ error: challenge.error }, challenge.error === "too_many_attempts" ? 429 : 400);
+  const result = await setPassword(env, email, password, String(identity.userId));
+  if (result.error) return json(result, result.error === "email_taken" ? 409 : 400);
+  return json({ ok: true, email });
+}
+
+async function recoverPassword(env, body) {
+  const email = normalizedEmail(body.email);
+  const code = String(body.code ?? "").trim();
+  const password = String(body.password ?? "");
+  if (!email || !/^\d{6}$/.test(code)) return json({ error: "invalid_request" }, 400);
+  if (password.length < PASSWORD_MIN_LENGTH || password.length > 128) return json({ error: "password_too_short" }, 400);
+  const challenge = await consumeChallenge(env, { email, purpose: "recovery", userId: null, code });
+  if (challenge.error) return json({ error: challenge.error }, challenge.error === "too_many_attempts" ? 429 : 400);
+  const account = await env.DB.prepare(
+    "SELECT user_id FROM user_email_accounts WHERE email = ? COLLATE NOCASE",
+  ).bind(email).first();
+  if (!account || String(account.user_id) !== challenge.userId) return json({ error: "code_expired" }, 400);
+  const result = await setPassword(env, email, password, String(account.user_id));
+  if (result.error) return json(result, 400);
+  return json({ ok: true });
+}
+
+async function login(request, env, body) {
+  const email = normalizedEmail(body.email);
+  const password = String(body.password ?? "");
+  const token = request.headers.get("Authorization")?.replace(/^Bearer\s+/i, "").trim()
+    || request.headers.get("X-Canta-Token")?.trim()
+    || String(body.token ?? "").trim();
+  const deviceKey = String(body.deviceKey ?? "").trim().slice(0, 128);
+  if (!email || password.length === 0 || password.length > 128 || token.length < 8 || token.length > 120) {
+    return json({ error: "invalid_request" }, 400);
+  }
+  if (await rateLimit(env, request, "login", email, 8)) {
+    return json({ error: "rate_limited" }, 429, { "Retry-After": "3600" });
+  }
+
+  const account = await env.DB.prepare(
+    "SELECT user_id, password_salt, password_hash FROM user_email_accounts WHERE email = ? COLLATE NOCASE",
+  ).bind(email).first();
+  const salt = String(account?.password_salt || "00000000000000000000000000000000");
+  const expected = String(account?.password_hash || "0".repeat(64));
+  const supplied = await passwordDigest(password, salt);
+  if (!account || !constantTimeHexEqual(expected, supplied)) return json({ error: "invalid_credentials" }, 401);
+
+  const tokenFingerprint = await hmacFingerprint(env.IDENTITY_HMAC_SECRET, "token", token);
+  const banned = await env.DB.prepare("SELECT user_id FROM identity_ban WHERE user_id = ?").bind(String(account.user_id)).first();
+  const deviceFingerprint = deviceKey
+    ? await hmacFingerprint(env.IDENTITY_HMAC_SECRET, "device_key", deviceKey)
+    : null;
+  const bannedCredential = await bannedFingerprint(env, [tokenFingerprint, deviceFingerprint]);
+  if (banned || bannedCredential) return json({ error: "banned" }, 403);
+
+  const now = new Date().toISOString();
+  const userId = String(account.user_id);
+  const adopted = await adoptToken(env, { fingerprint: tokenFingerprint, userId, now, move: true });
+  if (!adopted) return json({ error: "identity_unavailable" }, 503);
+  if (deviceFingerprint) {
+    const deviceAdopted = await adoptDeviceKey(env, { fingerprint: deviceFingerprint, userId, now });
+    if (!deviceAdopted) return json({ error: "identity_unavailable" }, 503);
+  }
+  const principal = await env.DB.prepare(
+    "SELECT display_name FROM identity_principal WHERE user_id = ?",
+  ).bind(userId).first();
+  return json({ ok: true, userId, displayName: String(principal?.display_name || "") });
+}
+
+export async function userEmailAuth(request, env = {}) {
+  if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405, { Allow: "POST" });
+  if (!env.DB?.prepare || typeof env.DB.batch !== "function") return json({ error: "not_ready" }, 503);
+  if (!identityConfigured(env)) return json({ error: "identity_unavailable" }, 503);
+  if (!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json")) {
+    return json({ error: "unsupported_media_type" }, 415);
+  }
+  let raw;
+  try {
+    raw = await request.text();
+    if (raw.length > 12_000) return json({ error: "payload_too_large" }, 413);
+  } catch {
+    return json({ error: "invalid_json" }, 400);
+  }
+  let body;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    return json({ error: "invalid_json" }, 400);
+  }
+  try {
+    switch (String(body?.action || "")) {
+      case "request_code": return await requestCode(request, env, body);
+      case "bind": return await bindEmail(request, env, body);
+      case "recover": return await recoverPassword(env, body);
+      case "login": return await login(request, env, body);
+      default: return json({ error: "invalid_action" }, 400);
+    }
+  } catch {
+    return json({ error: "service_unavailable" }, 503);
+  }
+}

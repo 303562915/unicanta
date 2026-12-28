@@ -89,6 +89,10 @@ const FINGERPRINT_MOVE_SQL = `
   UPDATE identity_credential_fingerprint SET user_id = ?, last_seen_at = ?
    WHERE fingerprint = ? AND kind = 'token'
 `;
+const DEVICE_KEY_MOVE_SQL = `
+  UPDATE identity_credential_fingerprint SET user_id = ?, last_seen_at = ?
+   WHERE fingerprint = ? AND kind = 'device_key'
+`;
 const OTHER_CREDENTIAL_SELECT_SQL = `
   SELECT 1 AS present FROM identity_credential_fingerprint
    WHERE user_id = ? AND kind = ? LIMIT 1
@@ -394,17 +398,16 @@ async function answerIdentity(env, userId, via, derived, tokenAdopted) {
  * `created_at` / `last_seen_at` are the 24-character form 0005 CHECKs (`…sssZ`, exactly what
  * `Date.now()` -> `toISOString()` produces) — not the 27-digit microsecond form `comments` uses.
  *
- * 导出给 `identity-code.js`（0026）：恢复码找回本质上就是「把一个新 token 挂到已有 principal 上」，
- * 这段逻辑只能有一份 —— 尤其是「不许抢别人凭据」与「回读才知道谁赢了」这两条。`move` 只有恢复码
- * 那条路传 true（见下面那段注释），bind 的两次调用一个字都没改。
+ * 恢复码与邮箱密码找回都要把当前 token 挂到已有 principal 上，这段逻辑只能有一份 —— 尤其是
+ * 「不许抢别人凭据」与「回读才知道谁赢了」这两条。普通 bind 仍不允许 move。
  */
 export async function adoptToken(env, { fingerprint, userId, now, move = false }) {
   const existing = await env.DB.prepare(FINGERPRINT_SELECT_SQL).bind(fingerprint).first();
   if (existing) {
     if (existing.kind !== "token") return false;
     if (existing.user_id === userId) return true;
-    // 已经挂在**别的** principal 上。bind 那条路只回 false（一根凭据不许被偷走）；恢复码那条路
-    // 是唯一例外：调用方已经用用户自己设的口令证明了「这就是本人」，而这台新机的 token 此前
+    // 已经挂在**别的** principal 上。bind 那条路只回 false（一根凭据不许被偷走）；
+    // 恢复码或邮箱密码登录已经证明了账号归属，而这台新机的 token 此前
     // 绑在派生影子号上，不改指的话「换机找回」等于认回一个自己都拿不到的号。
     if (!move) return false;
     await env.DB.prepare(FINGERPRINT_MOVE_SQL).bind(userId, now, fingerprint).run();
@@ -416,6 +419,25 @@ export async function adoptToken(env, { fingerprint, userId, now, move = false }
   // from the stored row: if another principal claimed it first, this bind adopted nothing.
   const written = await env.DB.prepare(FINGERPRINT_SELECT_SQL).bind(fingerprint).first();
   return Boolean(written) && written.kind === "token" && written.user_id === userId;
+}
+
+export async function adoptDeviceKey(env, { fingerprint, userId, now }) {
+  const existing = await env.DB.prepare(FINGERPRINT_SELECT_SQL).bind(fingerprint).first();
+  if (existing) {
+    if (existing.kind !== "device_key") return false;
+    if (String(existing.user_id) !== String(userId)) {
+      await env.DB.prepare(DEVICE_KEY_MOVE_SQL).bind(String(userId), now, fingerprint).run();
+    } else {
+      await touch(env, { fingerprint, userId: String(userId), now });
+    }
+    const moved = await env.DB.prepare(FINGERPRINT_SELECT_SQL).bind(fingerprint).first();
+    return Boolean(moved) && moved.kind === "device_key" && String(moved.user_id) === String(userId);
+  }
+  await env.DB.prepare(FINGERPRINT_INSERT_SQL)
+    .bind(fingerprint, String(userId), "device_key", now, now)
+    .run();
+  const written = await env.DB.prepare(FINGERPRINT_SELECT_SQL).bind(fingerprint).first();
+  return Boolean(written) && written.kind === "device_key" && String(written.user_id) === String(userId);
 }
 
 /**

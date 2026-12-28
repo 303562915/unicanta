@@ -4,6 +4,11 @@ const hoisted = vi.hoisted(() => ({ userId: "10003", sent: [] }));
 
 vi.mock("./identity.js", () => ({
   resolveIdentity: async () => ({ userId: hoisted.userId, displayName: "" }),
+  identityConfigured: () => true,
+  hmacFingerprint: async (_secret, kind, value) => `${kind}:${value}`,
+  bannedFingerprint: async () => false,
+  adoptToken: async () => true,
+  adoptDeviceKey: async () => true,
   identityBindPublic: async () => new Response(
     JSON.stringify({ userId: hoisted.userId, displayName: "" }),
     { status: 200, headers: { "Content-Type": "application/json" } },
@@ -15,10 +20,11 @@ vi.mock("./smtp.js", () => ({
 }));
 
 import { emailOf, profileEmail } from "./user-email.js";
+import { userEmailAuth } from "./user-email-auth.js";
 import { hyperosSubscription } from "./hyperos-notify.js";
 
 function fakeDb() {
-  const state = { emails: new Map(), subs: new Map() };
+  const state = { emails: new Map(), subs: new Map(), accounts: new Map() };
   return {
     state,
     prepare(sql) {
@@ -26,6 +32,10 @@ function fakeDb() {
       const stmt = {
         bind(...values) { args = values; return stmt; },
         async first() {
+          if (sql.includes("SELECT user_id FROM user_email_accounts WHERE email =")) {
+            const userId = state.accounts.get(String(args[0]).toLowerCase());
+            return userId ? { user_id: userId } : null;
+          }
           if (sql.includes("SELECT email FROM user_emails WHERE user_id = ?")) {
             const email = state.emails.get(args[0]);
             return email ? { email } : null;
@@ -60,6 +70,7 @@ function fakeDb() {
       };
       return stmt;
     },
+    async batch() { return []; },
   };
 }
 
@@ -74,21 +85,21 @@ function request(path, method, body) {
 }
 
 describe("profileEmail", () => {
-  it("reads, saves and reads back the bound email", async () => {
+  it("reads an empty login account separately from legacy notification addresses", async () => {
     const db = fakeDb();
     const empty = await profileEmail(request("/api/v1/profile-email", "GET"), envOf(db));
-    expect(await empty.json()).toEqual({ email: "" });
+    expect(await empty.json()).toEqual({ email: "", loginEnabled: false, loginEmail: "" });
 
     const saved = await profileEmail(
       request("/api/v1/profile-email", "POST", { email: "User@Example.com" }),
       envOf(db),
     );
-    expect(saved.status).toBe(200);
-    expect(await saved.json()).toEqual({ email: "user@example.com" });
-    expect(await emailOf(envOf(db), "10003")).toBe("user@example.com");
+    expect(saved.status).toBe(409);
+    expect(await saved.json()).toEqual({ error: "verification_required" });
+    expect(db.state.emails.size).toBe(0);
 
     const read = await profileEmail(request("/api/v1/profile-email", "GET"), envOf(db));
-    expect(await read.json()).toEqual({ email: "user@example.com" });
+    expect(await read.json()).toEqual({ email: "", loginEnabled: false, loginEmail: "" });
   });
 
   it("rejects a malformed email without writing", async () => {
@@ -126,15 +137,35 @@ describe("profileEmail", () => {
     });
     const response = await profileEmail(request("/api/v1/profile-email", "GET"), envOf(db));
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ email: "old@example.com" });
+    expect(await response.json()).toEqual({ email: "old@example.com", loginEnabled: false, loginEmail: "" });
     expect(db.state.emails.get("10003")).toBe("old@example.com");
   });
 
-  it("keeps an existing hyperos subscription email in sync when the bound email changes", async () => {
+  it("does not accept an unverified email as an account binding", async () => {
     const db = fakeDb();
     db.state.subs.set("10003", { user_id: "10003", email: "old@example.com", codenames: "[]", enabled: 1, notified: "{}", updated_at: "" });
-    await profileEmail(request("/api/v1/profile-email", "POST", { email: "new@example.com" }), envOf(db));
-    expect(db.state.subs.get("10003").email).toBe("new@example.com");
+    const response = await profileEmail(request("/api/v1/profile-email", "POST", { email: "new@example.com" }), envOf(db));
+    expect(response.status).toBe(409);
+    expect(db.state.subs.get("10003").email).toBe("old@example.com");
+  });
+});
+
+describe("userEmailAuth", () => {
+  it("does not send a bind code to an email already owned by another profile", async () => {
+    const db = fakeDb();
+    db.state.accounts.set("taken@example.com", "20004");
+    hoisted.sent.length = 0;
+    const response = await userEmailAuth(
+      request("/api/v1/email-account", "POST", {
+        action: "request_code",
+        email: "taken@example.com",
+        purpose: "bind",
+      }),
+      envOf(db),
+    );
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: "email_taken" });
+    expect(hoisted.sent).toHaveLength(0);
   });
 });
 

@@ -65,10 +65,10 @@ async function legacyEmailOf(env, userId) {
 }
 
 /**
- * GET/POST /api/v1/profile-email —— 个人资料里绑定的账号邮箱。
+ * GET/POST /api/v1/profile-email —— 个人资料的通知邮箱；登录凭据必须走 email-account 验证。
  *
- * GET  : `{ email }`（没绑是空串）
- * POST : `{ email }` 保存；`{ email, test: true }` 往这个邮箱发一封测试邮件（不保存）。
+ * GET  : `{ email, loginEnabled, loginEmail }`
+ * POST : 只允许 `{ email, test: true }` 往这个邮箱发测试邮件；普通保存已停用。
  * 邮箱是「澎湃更新」与「收藏应用新评论」两类提醒共用的收件地址，按身份 token 归属。
  */
 export async function profileEmail(request, env = {}) {
@@ -82,7 +82,16 @@ export async function profileEmail(request, env = {}) {
   if (!identity?.userId) return json({ error: "unauthorized" }, 401);
 
   if (request.method === "GET") {
-    let email = await emailOf(env, identity.userId);
+    let loginAccount = null;
+    try {
+      loginAccount = await env.DB.prepare(
+        "SELECT email FROM user_email_accounts WHERE user_id = ?",
+      ).bind(identity.userId).first();
+    } catch {
+      // Before migration 0131, the legacy notification address is still readable.
+    }
+    let email = String(loginAccount?.email || "").trim().toLowerCase();
+    if (!email) email = await emailOf(env, identity.userId);
     if (!email) {
       const legacy = await legacyEmailOf(env, identity.userId);
       if (legacy) {
@@ -99,7 +108,11 @@ export async function profileEmail(request, env = {}) {
         }
       }
     }
-    return json({ email });
+    return json({
+      email,
+      loginEnabled: Boolean(loginAccount?.email),
+      loginEmail: String(loginAccount?.email || "").trim().toLowerCase(),
+    });
   }
 
   let payload;
@@ -132,23 +145,5 @@ export async function profileEmail(request, env = {}) {
     }
   }
 
-  const now = new Date().toISOString();
-  try {
-    await env.DB.prepare(
-      `INSERT INTO user_emails (user_id, email, updated_at)
-       VALUES (?,?,?)
-       ON CONFLICT(user_id) DO UPDATE SET email=excluded.email, updated_at=excluded.updated_at`,
-    ).bind(identity.userId, email, now).run();
-  } catch (error) {
-    return json({ error: "email_write_failed", message: String(error?.message || error).slice(0, 160) }, 503);
-  }
-  // 老的澎湃订阅行也留着邮箱列：改了绑定邮箱之后，那条通知任务不用等用户再进一次澎湃页。
-  try {
-    await env.DB.prepare(
-      "UPDATE hyperos_subscriptions SET email = ?, updated_at = ? WHERE user_id = ?",
-    ).bind(email, now, identity.userId).run();
-  } catch {
-    // 没有订阅行 / 老部署没有这张表都不影响邮箱绑定本身。
-  }
-  return json({ email });
+  return json({ error: "verification_required" }, 409);
 }

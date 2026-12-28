@@ -17,11 +17,23 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
+data class UserEmailActionResult(val error: String = "") {
+    val success: Boolean get() = error.isBlank()
+}
+
+data class UserEmailLoginResult(
+    val token: String = "",
+    val userId: Long = 0L,
+    val displayName: String = "",
+    val error: String = "",
+) {
+    val success: Boolean get() = token.isNotBlank() && userId > 0L && error.isBlank()
+}
+
 /**
- * 个人资料里绑定的账号邮箱（`/api/v1/profile-email`，按身份 token 归属）。
+ * 个人资料里的邮箱账号；绑定、登录与找回走 `/api/v1/email-account`。
  *
- * 澎湃更新提醒与收藏应用的新评论提醒共用这一个邮箱；保存后服务端会把旧的澎湃订阅邮箱
- * 一并改过来。失败一律返回 false / null，界面只说「没保存上」，不把未绑定说成已绑定。
+ * 只有经过验证码验证的邮箱才作为登录凭据。旧通知邮箱不会被当成已验证账号。
  */
 class UserEmailStore(
     private val client: HttpClient,
@@ -45,37 +57,95 @@ class UserEmailStore(
                     header(HttpHeaders.Authorization, "Bearer $proof")
                 }
                 if (!response.status.isSuccess()) return@withTimeoutOrNull null
-                json.parseToJsonElement(response.bodyAsText()).jsonObject["email"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                json.parseToJsonElement(response.bodyAsText()).jsonObject["loginEmail"]?.jsonPrimitive?.contentOrNull.orEmpty()
             }
         }.getOrNull()
         if (fetched != null) cachedEmail = fetched
         return fetched ?: cachedEmail
     }
 
-    /** 保存账号邮箱；true = 服务端收下了。 */
-    suspend fun save(email: String): Boolean = post(email, test = false)
-
-    /** 往这个邮箱发一封测试邮件（不保存）；true = 服务端答成功。 */
-    suspend fun sendTest(email: String): Boolean = post(email, test = true)
-
-    private suspend fun post(email: String, test: Boolean): Boolean {
-        val proof = token()
-        if (proof.isBlank()) return false
+    suspend fun requestCode(email: String, purpose: String): UserEmailActionResult {
+        val proof = if (purpose == "bind") token() else ""
+        if (purpose != "bind" && purpose != "recovery") return UserEmailActionResult("invalid_action")
+        if (purpose == "bind" && proof.isBlank()) return UserEmailActionResult("unauthorized")
         val body = buildJsonObject {
+            put("action", "request_code")
             put("email", email.trim())
-            if (test) put("test", true)
-        }.toString()
-        val ok = runCatching {
-            withTimeoutOrNull(20_000L) {
-                val response = client.post("${baseUrl.trimEnd('/')}/api/v1/profile-email") {
-                    header(HttpHeaders.Authorization, "Bearer $proof")
-                    header(HttpHeaders.ContentType, ContentType.Application.Json.toString())
-                    setBody(body)
-                }
-                response.status.isSuccess()
-            }
-        }.getOrNull() ?: false
-        if (ok && !test) cachedEmail = email.trim().lowercase()
-        return ok
+            put("purpose", purpose)
+        }
+        val (payload, error) = accountRequest(body, proof)
+        return UserEmailActionResult(error.ifBlank { if (payload?.get("ok")?.jsonPrimitive?.contentOrNull == "true") "" else "service_unavailable" })
     }
+
+    suspend fun bind(email: String, code: String, password: String): UserEmailActionResult {
+        val proof = token()
+        if (proof.isBlank()) return UserEmailActionResult("unauthorized")
+        val body = buildJsonObject {
+            put("action", "bind")
+            put("email", email.trim())
+            put("code", code.trim())
+            put("password", password)
+        }
+        val (payload, error) = accountRequest(body, proof)
+        val result = UserEmailActionResult(error.ifBlank { if (payload?.get("ok")?.jsonPrimitive?.contentOrNull == "true") "" else "service_unavailable" })
+        if (result.success) cachedEmail = email.trim().lowercase()
+        return result
+    }
+
+    suspend fun recover(email: String, code: String, password: String): UserEmailActionResult {
+        val body = buildJsonObject {
+            put("action", "recover")
+            put("email", email.trim())
+            put("code", code.trim())
+            put("password", password)
+        }
+        val (payload, error) = accountRequest(body)
+        return UserEmailActionResult(error.ifBlank { if (payload?.get("ok")?.jsonPrimitive?.contentOrNull == "true") "" else "service_unavailable" })
+    }
+
+    suspend fun login(email: String, password: String, deviceKey: String): UserEmailLoginResult {
+        val deviceToken = token()
+        if (deviceToken.isBlank()) return UserEmailLoginResult(error = "identity_unavailable")
+        val body = buildJsonObject {
+            put("action", "login")
+            put("email", email.trim())
+            put("password", password)
+            put("token", deviceToken)
+            put("deviceKey", deviceKey.trim())
+        }
+        val (payload, error) = accountRequest(body)
+        if (error.isNotBlank()) return UserEmailLoginResult(error = error)
+        val userId = payload?.get("userId")?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: 0L
+        if (userId <= 0L) return UserEmailLoginResult(error = "service_unavailable")
+        return UserEmailLoginResult(
+            token = deviceToken,
+            userId = userId,
+            displayName = payload?.get("displayName")?.jsonPrimitive?.contentOrNull.orEmpty(),
+        )
+    }
+
+    private suspend fun accountRequest(
+        body: kotlinx.serialization.json.JsonObject,
+        proof: String = "",
+    ): Pair<kotlinx.serialization.json.JsonObject?, String> {
+        val result = runCatching {
+            withTimeoutOrNull(20_000L) {
+                val response = client.post("${baseUrl.trimEnd('/')}/api/v1/email-account") {
+                    if (proof.isNotBlank()) header(HttpHeaders.Authorization, "Bearer $proof")
+                    header(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+                    setBody(body.toString())
+                }
+                val payload = runCatching {
+                    json.parseToJsonElement(response.bodyAsText()).jsonObject
+                }.getOrNull()
+                if (response.status.isSuccess()) {
+                    payload to ""
+                } else {
+                    null to (payload?.get("error")?.jsonPrimitive?.contentOrNull ?: "service_unavailable")
+                }
+            }
+        }.getOrNull()
+        return result ?: (null to "service_unavailable")
+    }
+
 }

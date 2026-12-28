@@ -3404,6 +3404,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     setupGate = setupGate,
                     onSetRecoveryCode = { code -> settingsViewModel.setRecoveryCode(code) },
                     onRestoreWithCode = { code -> settingsViewModel.restoreWithRecoveryCode(code) },
+                    onEmailLogin = { email, password ->
+                        settingsViewModel.loginWithEmail(userEmailStore, email, password)
+                    },
                 )
             }
             backPreviewComposable(route = Screen.Settings.route) {

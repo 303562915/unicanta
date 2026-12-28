@@ -38,6 +38,7 @@ import { haokaUpdates, haokaWatches } from "./haoka-watches.js";
 import { haokaSync } from "./haoka-sync.js";
 import { runHaokaCron } from "./haoka-catalog.js";
 import { profileEmail } from "./user-email.js";
+import { userEmailAuth } from "./user-email-auth.js";
 import { favoriteApps, notifyFavoriteAppComments } from "./favorite-apps.js";
 import { favoriteAirports, notifyFavoriteAirportComments, notifyFavoriteAirportPromos } from "./favorite-airports.js";
 import { favoritesSync } from "./favorites.js";
@@ -491,6 +492,7 @@ export default {
     if (url.pathname === "/api/v1/haoka-updates") return haokaUpdates(request, env);
     if (url.pathname === "/api/v1/haoka-sync") return haokaSync(request, env);
     if (url.pathname === "/api/v1/profile-email") return profileEmail(request, env);
+    if (url.pathname === "/api/v1/email-account") return userEmailAuth(request, env);
     if (url.pathname === "/api/v1/browser-vault") return browserVault(request, env);
     if (url.pathname === "/api/v1/favorite-apps") return favoriteApps(request, env);
     if (url.pathname === "/api/v1/favorite-airports") return favoriteAirports(request, env);
