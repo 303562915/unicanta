@@ -229,7 +229,7 @@
   "author_id": "29128",
   "body": "\n![图片](https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E8%AF%84%E8%AE%BA/1798031626722-1027358376.png)\n",
   "category": "求助",
-  "comments": 3,
+  "comments": 4,
   "created_at": "2026-12-23T13:14:42.319000Z",
   "id": 1798031682319507,
   "likes": 0,
@@ -296,8 +296,8 @@
   "locked": false,
   "pinned": false,
   "tags_json": "[\"教程\"]",
-  "title": "shizuku/sstellar卸载不了的方法",
-  "updated_at": "2026-12-26T03:34:19.627000Z"
+  "title": "shizuku/stellar卸载不了的方法",
+  "updated_at": "2026-12-27T13:32:55.863000Z"
  },
  {
   "author": "elias",
@@ -343,6 +343,21 @@
   "tags_json": "[\"教程\"]",
   "title": "不会就上传你的卸载记录问群ai",
   "updated_at": "2026-12-26T05:55:30.804000Z"
+ },
+ {
+  "author": "V",
+  "author_id": "35998",
+  "body": "使用遥测组件卸载了以下东西\n\n![图片](https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E8%AF%84%E8%AE%BA/1798395401637-1976850730.jpg)\n\n![图片](https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E8%AF%84%E8%AE%BA/1798395404718-838525793.jpg)\n\n![图片](https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E8%AF%84%E8%AE%BA/1798395406575-380218580.jpg)\n",
+  "category": "求助",
+  "comments": 0,
+  "created_at": "2026-12-27T18:18:17.567000Z",
+  "id": 1798395497567254,
+  "likes": 0,
+  "locked": false,
+  "pinned": false,
+  "tags_json": "[\"一加ace5\"]",
+  "title": "一加抖音长按图片无法拖拽到中转站，求大佬解答",
+  "updated_at": "2026-12-27T18:18:17.567000Z"
  },
  {
   "author": "大超",

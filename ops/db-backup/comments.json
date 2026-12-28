@@ -15216,6 +15216,42 @@
   "target": "com.fido.client"
  },
  {
+  "author": "GZ｜柴柴",
+  "author_id": "17463",
+  "body": "虚拟机资源？",
+  "created_at": "2026-12-27T22:53:22.130000Z",
+  "device_model": "iQOO Neo5",
+  "id": 1798412002130936,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "Funtouch OS 14.1",
+  "target": "com.android.virtualmachine.res"
+ },
+ {
+  "author": "GZ｜柴柴",
+  "author_id": "17463",
+  "body": "SystemUI 的资源覆盖包，管状态栏、通知栏、快捷面板外观，不负责 ADB/Wi‑Fi 调试？",
+  "created_at": "2026-12-27T22:53:49.980000Z",
+  "device_model": "iQOO Neo5",
+  "id": 1798412029980722,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "Funtouch OS 14.1",
+  "target": "com.android.systemui.overlay.common"
+ },
+ {
+  "author": "Aiva",
+  "author_id": "25705",
+  "body": "删除之后无法使用车联，",
+  "created_at": "2026-12-28T00:06:45.838000Z",
+  "device_model": "真我GT5 Pro",
+  "id": 1798416405838800,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "ColorOS 17.0.0",
+  "target": "com.coloros.mapcom.frame"
+ },
+ {
   "author": "ChihayaAnon",
   "author_id": "24590",
   "body": "然后这好玩意好像还需要一些虚拟化环境 不是你有这个玩意就能运行的",

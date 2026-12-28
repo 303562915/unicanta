@@ -105,10 +105,10 @@
       "name": "TrackerControl",
       "package": "net.kollnig.missioncontrol",
       "repo": "TrackerControl/tracker-control-android",
-      "sha256": "e12262fb1a60c5658ea8c39ca71fa8969a94768e44e981a76b65312fe636a239",
-      "size": 15588465,
-      "source": "https://github.com/TrackerControl/tracker-control-android/releases/download/2026110101/TrackerControl-githubRelease-latest.apk",
-      "tag": "2026110101",
+      "sha256": "44c267d88c7b6ad1adf1a99e59a319d191bc663790e7d9ecb3d134417e1cc769",
+      "size": 13561202,
+      "source": "https://github.com/TrackerControl/tracker-control-android/releases/download/2026122601/TrackerControl-githubRelease-latest.apk",
+      "tag": "2026122601",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/TrackerControl__tracker-control-android/latest.apk"
     },
     {
@@ -149,10 +149,10 @@
       "name": "unicanta",
       "package": "io.github.a303562915.unicanta",
       "repo": "303562915/unicanta",
-      "sha256": "2b85e083a331c1face079807a28f58165d51a69728ebf12b214042622d7847b3",
-      "size": 24603091,
-      "source": "https://github.com/303562915/unicanta/releases/download/v4.3.67/androidApp-release.apk",
-      "tag": "v4.3.67",
+      "sha256": "871adb0f307620877979edbc628b23b09aa2c22e3c597d680178cb89e2dcbaa5",
+      "size": 24643419,
+      "source": "https://github.com/303562915/unicanta/releases/download/v4.3.68/androidApp-release.apk",
+      "tag": "v4.3.68",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/303562915__unicanta/latest.apk"
     },
     {
@@ -398,14 +398,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/breezy-weather__breezy-weather/latest.apk"
     },
     {
-      "asset": "PiliPlus_android_2.2.2-531510cc8+5717_arm64-v8a.apk",
+      "asset": "PiliPlus_android_2.2.2-20f6f0228+5726_arm64-v8a.apk",
       "name": "PiliPlus",
       "package": "com.example.piliplus",
       "repo": "bggRGjQaUbCoE/PiliPlus",
-      "sha256": "a09e81e0adadb229c9e0bc6aedf4115feedbcc57526fbbaa84b2f176526dfdc0",
-      "size": 25132023,
-      "source": "https://github.com/bggRGjQaUbCoE/PiliPlus/releases/download/2.2.2-pre/PiliPlus_android_2.2.2-531510cc8%2B5717_arm64-v8a.apk",
-      "tag": "2.2.2-pre",
+      "sha256": "532f5297d43a4443aaa7022a20ab78e99f9c8242454d80d2eff49f4930b883eb",
+      "size": 25136112,
+      "source": "https://github.com/bggRGjQaUbCoE/PiliPlus/releases/download/2.2.2-pre2/PiliPlus_android_2.2.2-20f6f0228%2B5726_arm64-v8a.apk",
+      "tag": "2.2.2-pre2",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/bggRGjQaUbCoE__PiliPlus/latest.apk"
     },
     {
@@ -420,14 +420,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/thejaustin__ShizukuPlus/latest.apk"
     },
     {
-      "asset": "BiliPai-0.15.5.apk",
+      "asset": "BiliPai-0.15.6.apk",
       "name": "BiliPai",
       "package": "com.android.purebilibili",
       "repo": "jay3-yy/BiliPai",
-      "sha256": "b1a59e696ae0bdfaec323c7053bd47452e153c94617f2b4c91ebb2cbd18e8e22",
-      "size": 33013944,
-      "source": "https://github.com/jay3-yy/BiliPai/releases/download/v0.15.5/BiliPai-0.15.5.apk",
-      "tag": "v0.15.5",
+      "sha256": "f99875c970602639f76f77a643518c5c61e42ea4d03cb37c53231db287d4ccf4",
+      "size": 33412579,
+      "source": "https://github.com/jay3-yy/BiliPai/releases/download/v0.15.6/BiliPai-0.15.6.apk",
+      "tag": "v0.15.6",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/jay3-yy__BiliPai/latest.apk"
     },
     {
@@ -475,6 +475,17 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/venera-app__venera/latest.apk"
     },
     {
+      "asset": "rustdesk-1.5.5-aarch64-signed.apk",
+      "name": "RustDesk",
+      "package": "com.carriez.flutter_hbb",
+      "repo": "rustdesk/rustdesk",
+      "sha256": "44070174170b24618cb8539355173fa2e5bb158835a408a751ac52c58baea67f",
+      "size": 29335738,
+      "source": "https://github.com/rustdesk/rustdesk/releases/download/1.5.5/rustdesk-1.5.5-aarch64-signed.apk",
+      "tag": "1.5.5",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/rustdesk__rustdesk/latest.apk"
+    },
+    {
       "asset": "shizuku-next.apk",
       "name": "Shizuku-Next",
       "package": "moe.shizuku.privileged.api",
@@ -484,6 +495,17 @@
       "source": "https://github.com/rushiranpise/Shizuku-Next/releases/download/v14.0.47-next/shizuku-next.apk",
       "tag": "v14.0.47-next",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/rushiranpise__Shizuku-Next/latest.apk"
+    },
+    {
+      "asset": "ObtainX-v2.37.0-arm64-v8a.apk",
+      "name": "ObtainX",
+      "package": "dev.bikram.obtainx",
+      "repo": "bikram-agarwal/ObtainX",
+      "sha256": "b8c9c87e985e4f4b67140cc094f67ae74c483f204540e79910dd432d2baf649f",
+      "size": 27312942,
+      "source": "https://github.com/bikram-agarwal/ObtainX/releases/download/v2.37.0/ObtainX-v2.37.0-arm64-v8a.apk",
+      "tag": "v2.37.0",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/bikram-agarwal__ObtainX/latest.apk"
     },
     {
       "asset": "GKD-XA-v1.6.1.apk",
@@ -615,5 +637,5 @@
       "repo": "PeterCxy/Shelter"
     }
   ],
-  "updated_at": "2026-12-27T13:19:53Z"
+  "updated_at": "2026-12-27T22:22:35Z"
 }

@@ -1826,6 +1826,24 @@
  {
   "choice": "breaks",
   "dimension": "impact",
+  "pkg": "com.motorola.regservice",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.motorola.regservice",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.motorola.regservice",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
   "pkg": "com.nearme.instant.platform",
   "votes": 1
  },
@@ -2250,9 +2268,45 @@
   "votes": 1
  },
  {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.qualcomm.qti.xrcb",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.qualcomm.qti.xrcb",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.qualcomm.qti.xrcb",
+  "votes": 1
+ },
+ {
   "choice": "Recommended",
   "dimension": "level",
   "pkg": "com.qualcomm.qtil.aptxacu",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.qualcomm.wfd.service",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.qualcomm.wfd.service",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.qualcomm.wfd.service",
   "votes": 1
  },
  {
