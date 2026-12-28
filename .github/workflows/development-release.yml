@@ -156,9 +156,12 @@ jobs:
           #
           # 所以判断改成：**我之后新增的提交里有没有非数据 JSON 的改动**。
           # 没有 → 当作 HEAD，照发；有 → 真的等处在新 HEAD 的那次构建来发。
+          # 过滤目录与上面的 paths-ignore 对齐：edge / edge-pages / docs 等纯后台改动
+          # 不会触发新的开发版构建，也不能让正在跑的这轮把发布跳过。
           changed=$(git diff --name-only HEAD origin/master || true)
           code=$(printf '%s\n' "$changed" \
-            | grep -vE '^(site/|ops/db-backup/|composeApp/src/commonMain/composeResources/files/)' \
+            | grep -vE '^(site/|ops/|edge/|edge-pages/|docs/|session-tasks/|backups/|composeApp/src/commonMain/composeResources/files/|\.github/workflows/)' \
+            | grep -vE '^[^/]+\.md$' \
             | grep -v '^$' || true)
           if [ -z "$code" ]; then
             echo "is_head=true" >> "$GITHUB_OUTPUT"
