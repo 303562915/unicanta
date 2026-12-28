@@ -37,8 +37,4 @@ jobs:
           OCR_SPACE_API_KEY: ${{ secrets.OCR_SPACE_API_KEY }}
           HAOKA_SYNC_SECRET: ${{ secrets.HAOKA_SYNC_SECRET }}
           HAOKA_SYNC_URL: https://unicanta-edge.pages.dev/api/v1/haoka-sync
-          HTTP_PROXY: ${{ env.HAOKA_PROXY }}
-          HTTPS_PROXY: ${{ env.HAOKA_PROXY }}
-          NODE_USE_ENV_PROXY: "1"
-          NO_PROXY: unicanta-edge.pages.dev,api.ocr.space,127.0.0.1,localhost
         run: node edge/scripts/haoka-private-sync.mjs

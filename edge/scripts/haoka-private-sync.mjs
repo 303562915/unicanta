@@ -1,6 +1,10 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fetchPrivateCatalog } from "../src/haoka-private.js";
+import { installHaokaCurlProxy } from "./haoka-curl-fetch.mjs";
+
+const haokaProxy = String(process.env.HAOKA_PROXY || "").trim();
+if (haokaProxy) installHaokaCurlProxy(haokaProxy);
 
 const syncUrl = String(process.env.HAOKA_SYNC_URL || "https://unicanta-edge.pages.dev/api/v1/haoka-sync").trim();
 const syncSecret = String(process.env.HAOKA_SYNC_SECRET || "").trim();

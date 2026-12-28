@@ -12,10 +12,10 @@ const productUrl = "https://haokaapi.lot-ml.com/api/Products/Query?page=1&limit=
 
 function proxyUrl(item) {
   const protocol = String(item.protocol || "http").toLowerCase();
-  // Node's built-in env proxy only accepts http/https URLs. Choosing a SOCKS proxy here makes
-  // the following Node sync process fail before it sends any request.
-  if (protocol !== "http" && protocol !== "https") return "";
-  return `${protocol}://${item.ip}:${item.port}`;
+  if (protocol === "socks5") return `socks5h://${item.ip}:${item.port}`;
+  if (protocol === "socks4") return `socks4a://${item.ip}:${item.port}`;
+  if (protocol === "http" || protocol === "https") return `${protocol}://${item.ip}:${item.port}`;
+  return "";
 }
 
 async function curlThrough(proxy, url) {
