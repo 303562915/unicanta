@@ -8,6 +8,7 @@ import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.util.LogUtils
 import io.github.samolego.canta.util.currentTimeMillis
 import io.github.samolego.canta.data.recommend.AirportDetail
+import io.github.samolego.canta.data.recommend.AirportListCache
 import io.github.samolego.canta.data.recommend.AirportRatingResult
 import io.github.samolego.canta.data.recommend.AirportSubscription
 import io.github.samolego.canta.data.recommend.AirportTagVoteResult

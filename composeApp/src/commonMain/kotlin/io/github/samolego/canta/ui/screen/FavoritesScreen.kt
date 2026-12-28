@@ -335,19 +335,16 @@ fun FavoritesScreen(
             return@LaunchedEffect
         }
         airportsLoading = airportRows.isEmpty() || (tab == 5 && airportRows.size < airportIds.size)
-        val missingIds = ids.filterNot { id -> id in airportDetails || id in checkedAirportDetailIds }
+        val missingIds = ids.filterNot { id -> id in airportDetails }
         if (missingIds.isNotEmpty() && loadAirportDetails != null) {
             val loaded = try {
-                loadAirportDetails.invoke(missingIds)
+                loadAirportDetails.invoke(missingIds).orEmpty()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                null
+                emptyMap()
             }
-            if (loaded != null) {
-                airportDetails = airportDetails + loaded
-                checkedAirportDetailIds = checkedAirportDetailIds + missingIds
-            }
+            airportDetails = airportDetails + loaded
         }
         val previous = airportRows.associateBy { it.airportId }
         val rows = ids.map { id ->
