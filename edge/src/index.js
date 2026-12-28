@@ -12,8 +12,6 @@ import { deletionSyncWrite } from "./deletion-sync.js";
 import { contentWrite } from "./content-write.js";
 import { readComments } from "./comment-read.js";
 import { writeReadiness, renewReadiness } from "./comment-readiness.js";
-import { runCommentSync } from "./comment-sync.js";
-import { reconcileComments } from "./comment-reconcile.js";
 import { readInbox } from "./inbox-read.js";
 import { handleChat } from "./chat-route.js";
 import { handleChatSocket } from "./chat-room.js";
@@ -44,8 +42,8 @@ import { favoriteApps, notifyFavoriteAppComments } from "./favorite-apps.js";
 import { favoriteAirports, notifyFavoriteAirportComments, notifyFavoriteAirportPromos } from "./favorite-airports.js";
 import { favoritesSync } from "./favorites.js";
 import { hyperosReviews } from "./hyperos-reviews.js";
-import { runBackendWatchdog, shouldRunBackendWatchdog } from "./backend-watchdog.js";
 import { purgeOfficialChatsDaily } from "./chat-maintenance.js";
+import { browserVault } from "./browser-vault.js";
 
 const HEALTH_HEADERS = {
   "Cache-Control": "public, max-age=30, s-maxage=60",
@@ -131,6 +129,7 @@ function domainOfPath(pathname) {
     || pathname === "/api/v1/follow"
   ) return "account";
   // 0023 的两个提交口与推荐下载元数据写口归 submit；总闸只拦非 GET。
+  if (pathname === "/api/v1/browser-vault") return "browser";
   if (pathname === "/api/v1/recommendations" || pathname === "/api/v1/description-fixes"
     || pathname === "/api/v1/description-fix-deletes"
     || pathname === "/api/v1/recommend-app-meta") return "submit";
@@ -492,6 +491,7 @@ export default {
     if (url.pathname === "/api/v1/haoka-updates") return haokaUpdates(request, env);
     if (url.pathname === "/api/v1/haoka-sync") return haokaSync(request, env);
     if (url.pathname === "/api/v1/profile-email") return profileEmail(request, env);
+    if (url.pathname === "/api/v1/browser-vault") return browserVault(request, env);
     if (url.pathname === "/api/v1/favorite-apps") return favoriteApps(request, env);
     if (url.pathname === "/api/v1/favorite-airports") return favoriteAirports(request, env);
     if (url.pathname === "/api/v1/favorites") return favoritesSync(request, env);
@@ -546,19 +546,8 @@ export default {
     );
   },
 
-  // Cron entry point: move a leased batch (comment-sync.js), then measure whether the shadow copy is
-  // complete and current enough for the read gate (comment-reconcile.js). The reconcile step is what
-  // writes comment_readiness_metadata; the gate never self-certifies.
-  //
-  // A failed measurement leaves the stored readiness row untouched on purpose: an untouched row goes
-  // stale within 15 minutes and the read route fails closed, which is the correct outcome when we
-  // cannot prove the shadow is current.
-  //
-  // That leaves one case uncovered: the source is unreachable (our Supabase 402), so nothing can be
-  // measured *and* nothing can be applied either. `renewReadiness` handles only that case, and only
-  // while the D1 projection is provably unchanged — see comment-readiness.js. If the source answers
-  // and the measurement simply says "not complete", renewal must not run, because there the gate
-  // closing is the correct answer rather than an outage.
+  // Cron entry point. 评论写入权威已经在 D1，不再跑 Supabase outbox 同步 / 对账；
+  // 这里只保留不依赖 Supabase 的定时任务。
   async scheduled(controller, env, ctx) {
     const scheduledAt = controller?.scheduledTime ?? Date.now();
     const task = (async () => {
@@ -568,12 +557,6 @@ export default {
       const chatPurge = await purgeOfficialChatsDaily(env, scheduledAt)
         .catch((error) => ({ skipped: true, error: String(error?.message ?? error).slice(0, 200) }));
       console.log(JSON.stringify({ task: "chat_official_daily_purge", ...chatPurge }));
-      const watchdogTask = shouldRunBackendWatchdog(scheduledAt)
-        ? runBackendWatchdog(env).catch((error) => ({
-            state: "crashed",
-            error: String(error?.message ?? error).slice(0, 200),
-          }))
-        : Promise.resolve({ skipped: true });
       const catalogRefresh = await refreshHyperosCatalog(env).catch(() => ({ ok: false, error: "refresh_crashed" }));
       // Worker invocation logs are the only durable clue when source/API data drifts.
       console.log(JSON.stringify({ task: "hyperos_catalog_refresh", ...catalogRefresh }));
@@ -590,15 +573,14 @@ export default {
       console.log(JSON.stringify({ task: "favorite_airport_notify", ...airportNotify }));
       const airportPromoNotify = await notifyFavoriteAirportPromos(env).catch(() => ({ ok: false, error: "airport_promo_notify_crashed" }));
       console.log(JSON.stringify({ task: "favorite_airport_promo_notify", ...airportPromoNotify }));
-      const sync = await runCommentSync(env).catch(() => ({ skipped: false, error: "sync_crashed" }));
-      const reconcile = await reconcileComments(env).catch(() => ({ skipped: false, error: "reconcile_crashed" }));
-      const sourceDown = Boolean(sync?.error) || sync?.skipped === true;
-      const renewal = sourceDown ? await renewReadiness(env).catch(() => ({ renewed: false, reason: "renew_crashed" })) : null;
-      const watchdog = await watchdogTask;
-      console.log(JSON.stringify({ task: "backend_watchdog", ...watchdog }));
-      return renewal
-        ? { hyperosCatalog: catalogRefresh, hyperosNotify: notify, favoriteAppNotify: appNotify, favoriteAirportNotify: airportNotify, favoriteAirportPromoNotify: airportPromoNotify, sync, reconcile, renewal, watchdog }
-        : { hyperosCatalog: catalogRefresh, hyperosNotify: notify, favoriteAppNotify: appNotify, favoriteAirportNotify: airportNotify, favoriteAirportPromoNotify: airportPromoNotify, sync, reconcile, watchdog };
+      // 评论写入权威已经在 D1；不再从 Supabase outbox 同步或对账。
+      return {
+        hyperosCatalog: catalogRefresh,
+        hyperosNotify: notify,
+        favoriteAppNotify: appNotify,
+        favoriteAirportNotify: airportNotify,
+        favoriteAirportPromoNotify: airportPromoNotify,
+      };
     })();
 
     if (ctx && typeof ctx.waitUntil === "function") {

@@ -7,8 +7,6 @@ name: "🪪 Supabase → D1 identity sync"
 # already owns content is reported and left untouched.
 
 on:
-  schedule:
-    - cron: "*/10 * * * *"
   workflow_dispatch:
     inputs:
       mode:
@@ -26,6 +24,7 @@ concurrency:
 
 jobs:
   sync:
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

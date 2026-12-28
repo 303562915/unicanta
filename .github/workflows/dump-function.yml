@@ -16,6 +16,7 @@ permissions:
 
 jobs:
   dump:
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

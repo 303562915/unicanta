@@ -33,6 +33,7 @@ on:
 jobs:
   probe:
     name: 🧾 logs
+    if: ${{ false }}
     runs-on: ubuntu-latest
     steps:
       - name: Query logs

@@ -29,6 +29,7 @@ permissions:
 
 jobs:
   read:
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

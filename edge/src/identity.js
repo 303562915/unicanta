@@ -12,16 +12,13 @@
 // secret (Supabase answers 402 for the whole data plane, so `public.identity_bind` is gone and the
 // phone has to come here).
 //
-// One deliberate exception to "no Supabase here": after a *public* bind succeeds, the same token is
-// reported to `identity_bind` once as a best-effort mirror (`identity-mirror.js`), so a person
-// registered on this side also exists in `canta_users` when Supabase comes back. The plaintext token
-// only ever lives in that request's memory: it is never stored in D1 and never logged.
+// Identity is D1-only now: no Supabase mirror is attempted on bind. The plaintext token only ever
+// lives in that request's memory: it is never stored in D1 and never logged.
 //
 // The three operations are idempotent: `hmacFingerprint` is a pure function of (secret, kind, value),
 // `resolveIdentity` only reads, and `identityBind` writes with `ON CONFLICT ... DO NOTHING` and then
 // re-reads the winner, so a repeated call cannot create a second row or a second user id.
 
-import { mirrorIdentityToSupabase } from "./identity-mirror.js";
 import { syncIdentityDeviceMeta } from "./identity-device-meta.js";
 import { syncIdentityAppVersion } from "./identity-app-version.js";
 
@@ -663,11 +660,8 @@ async function bindHandler(request, env, { allowHeaderCredential }) {
   const now = new Date().toISOString();
 
   /**
-   * 成功回号后的唯一出口：先答，再（仅公开口）顺手把同一个 token 报到 Supabase。
-   *
-   * 为什么放在 answerIdentity 外面：它是所有 200 的汇合点，镜像只需要接一次，不必在每个分支里散写。
-   * 为什么只对公开口做：内部口是运维/同步调用，往 Supabase 灌写入不是它的职责。
-   * 镜像的任何结果都不改这个 Response —— 失败只写一行 warn，且不带 token。
+   * 成功回号后的唯一出口：返回 D1 身份，并附带设备/版本元数据同步。
+   * 不再把 token 镜像到 Supabase。
    */
   const answer = async (userId, via, derived, tokenAdopted) => {
     const response = await answerIdentity(env, userId, via, derived, tokenAdopted);
@@ -683,20 +677,6 @@ async function bindHandler(request, env, { allowHeaderCredential }) {
       await syncIdentityAppVersion(env, String(userId), payload, now);
     } catch {
       // 版本统计同样不能影响登录。
-    }
-    // 每次成功的公开 bind 都镜像一次。**试过按「新 token 才镜像」收窄，收不了**，理由记在这里：
-    // `derived` 是「这个号是从指纹派生的影子号」——只在边缘建过号的人**每次**都是 true，不是「刚建的号」；
-    // `tokenAdopted` 只在「往已有 principal 上挂新 token」时为 true，而**新建号那次根本不走收养**。
-    // 两个标志都表达不出「这次请求登记了一根 Supabase 从没见过的 token」。
-    // 要真收窄得再加一处「镜像过没有」的标记（一次 D1 写）；收益只是老用户每次启动少一次外网往返，
-    // 而 Supabase 402 时它只有几百毫秒。留给回灌一轮一起做，见 `edge/BACKFILL.md`。
-    try {
-      const mirrored = await mirrorIdentityToSupabase(env, token, deviceKey);
-      if (mirrored.ok !== true && mirrored.skipped === undefined) {
-        console.warn("[identity] supabase mirror failed", mirrored.reason);
-      }
-    } catch {
-      // 镜像层自己保证不抛；这里再兜一层，免得把一次建号变成 503。
     }
     return response;
   };

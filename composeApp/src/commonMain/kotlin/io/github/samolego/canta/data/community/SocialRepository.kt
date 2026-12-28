@@ -1,7 +1,6 @@
 package io.github.samolego.canta.data.community
 
 import io.github.samolego.canta.data.imagebed.ImageBed
-import io.github.samolego.canta.util.TelemetryConfig
 import io.github.samolego.canta.util.currentTimeMillis
 import io.github.samolego.canta.util.romLabelOf
 import kotlin.random.Random
@@ -557,8 +556,9 @@ sealed interface UserProfileResult {
  */
 class SocialRepository(
     private val client: HttpClient,
-    private val baseUrl: String = TelemetryConfig.BASE_URL,
-    private val apiKey: String = TelemetryConfig.PUBLISHABLE_KEY,
+    // 旧调用点仍可能传这两个参数；聊天图片兼容路径不再访问 Supabase。
+    baseUrl: String = "",
+    apiKey: String = "",
     /**
      * 这台手机的身份凭据。写调用会把它一起交给后端，后端据此认出是谁在写，而不是采信
      * 每个方法第一个参数里那个谁都能填的号码。
@@ -1681,25 +1681,6 @@ class SocialRepository(
     // ------------------------------------------------------------------ 聊天图片
 
     /**
-     * Storage 的根。
-     *
-     * [baseUrl] 是 **REST 的 rpc 入口**（默认 `https://<ref>.supabase.co/rest/v1/rpc/`，见
-     * `composeApp/build.gradle.kts` 里 `canta.telemetry.baseUrl` 的默认值），而 storage 挂在同一个
-     * 主机的另一个前缀下（`https://<ref>.supabase.co/storage/v1/...`）。直接把 `baseUrl` 拼上去
-     * 会得到 `.../rest/v1/rpc/storage/v1/...`，那是 404。所以这里切掉 `/rest/v1` 那一段，
-     * 只留 scheme + host。
-     *
-     * 构建时把 baseUrl 换成一个没有 `/rest/v1` 的前缀时，原样使用它（trimEnd 掉尾斜杠），
-     * 这样自定义部署仍然按"它给的根"拼接。
-     */
-    private val storageBase: String =
-        baseUrl.substringBefore("/rest/v1").trimEnd('/').ifEmpty { baseUrl.trimEnd('/') }
-
-    /** `chat-images` 这个 bucket 里 [objectPath] 的完整地址。路径里的前导斜杠不算两遍。 */
-    private fun chatImageUrl(objectPath: String): String =
-        storageBase + "/storage/v1/object/chat-images/" + objectPath.trimStart('/')
-
-    /**
      * 把 [bytes] 传到图床的 [id]，返回能直接读的完整地址；失败返回 null，原因进 [lastError]。
      *
      * [id] 形如 `unicanta/群聊/12/2026-11-29/<sha256>.jpg`（见 [ImageBed.chatImageId]）：目录那一段交给
@@ -1872,32 +1853,17 @@ class SocialRepository(
     /**
      * 把 [objectPath] 那张图读回来，2xx 返回字节，别的一律 null。
      *
-     * [objectPath] 是消息体里那一格，两种形状都认：**图床的完整地址**（`https://.../file/...`，公开
-     * 免鉴权）或**老消息的 bucket 对象路径**（`<owner>/<时间戳>-<随机数>.jpg`，要拼 storage 的地址
-     * 再加鉴权头）。气泡和全屏查看器都只调这一个入口，所以这里一处兼容，两条路的消息都能显示。
-     *
-     * 字节走 Ktor 自带的 `body<ByteArray>()`（仓库里读远程图片的现成先例是
-     * `ui/component/DeviceHero.kt`），不需要 ContentNegotiation；解码成图片是界面的事，
-     * 这一层只负责把字节拿回来。
+     * 现在只接受图床的完整地址（`https://.../file/...`，公开免鉴权）。旧 Supabase
+     * `chat-images` bucket 的对象路径不再拼接/请求 Supabase。
      */
     suspend fun downloadChatImage(objectPath: String): ByteArray? {
         if (objectPath.isBlank()) return null
-        // 两种地址都在这儿汇合：
-        //  * 新消息的 body 是图床的完整直链（`https://.../file/...`）——公开免鉴权，直接 GET；
-        //  * 老消息的 body 还是 `chat-images` bucket 里的对象路径，照旧拼 storage 的地址并带那两个
-        //    鉴权头。**老消息必须还能点开**，所以这一支不能删。
-        val isDirect = objectPath.startsWith("https://", ignoreCase = true) ||
-            objectPath.startsWith("http://", ignoreCase = true)
-        val address = if (isDirect) objectPath else chatImageUrl(objectPath)
+        if (!objectPath.startsWith("https://", ignoreCase = true) &&
+            !objectPath.startsWith("http://", ignoreCase = true)
+        ) return null
         val answered = runCatching {
             withTimeoutOrNull(RPC_TIMEOUT_MS) {
-                val response = client.get(address) {
-                    // 图床的 /file/<id> 是公开的，带 Supabase 的两个头只会多余；storage 那一支才需要。
-                    if (!isDirect) {
-                        header("apikey", apiKey)
-                        header(HttpHeaders.Authorization, "Bearer $apiKey")
-                    }
-                }
+                val response = client.get(objectPath)
                 if (response.status.isSuccess()) {
                     // 状态码对了，但正文仍可能读不出来（连接被掐断）：那两个字节算"服务端没给"，
                     // 不是网络失败，也不该让页面去查代理。

@@ -312,33 +312,23 @@ function publicBindRequest(body) {
   });
 }
 
-describe("public bind mirrors once, and only there", () => {
-  it("keeps the response byte-identical and reports the token exactly once", async () => {
+describe("public bind no longer mirrors to Supabase", () => {
+  it("answers from D1 without calling Supabase", async () => {
     const { identityBind, identityBindPublic } = await import("./identity.js");
-
-    const bare = new BindD1();
-    const without = await identityBindPublic(publicBindRequest({ token: TOKEN_A, deviceKey: DEVICE_KEY }), envOf(bare, {
-      SUPABASE_RPC_URL: undefined,
-      SUPABASE_SERVICE_KEY: undefined,
-    }));
-    const withoutText = await without.text();
 
     const db = new BindD1();
     const fetchImpl = stubFetch(() => okResponse({ id: SUPABASE_ID }));
     vi.spyOn(globalThis, "fetch").mockImplementation(fetchImpl);
 
-    const mirrored = await identityBindPublic(publicBindRequest({ token: TOKEN_A, deviceKey: DEVICE_KEY }), envOf(db));
-    const mirroredText = await mirrored.text();
+    const bound = await identityBindPublic(publicBindRequest({ token: TOKEN_A, deviceKey: DEVICE_KEY }), envOf(db));
+    expect(bound.status).toBe(200);
+    const body = await bound.json();
+    expect(body.source).toBe("cloudflare");
+    expect(JSON.stringify(body)).not.toContain(TOKEN_A);
+    expect(fetchImpl.calls).toHaveLength(0);
+    expect(db.aliases.size).toBe(0);
 
-    expect(mirrored.status).toBe(200);
-    expect(mirroredText).toBe(withoutText);
-    expect(fetchImpl.calls).toHaveLength(1);
-    expect(JSON.parse(fetchImpl.calls[0].body).p_token).toBe(TOKEN_A);
-    // 两边 id 不同（Supabase 回 10042，D1 是派生影子 id），所以 alias 必须落下来。
-    const tokenFingerprint = await hmacFingerprint(HMAC_SECRET, "token", TOKEN_A);
-    expect(db.aliases.get(tokenFingerprint)).toMatchObject({ real_user_id: SUPABASE_ID, source: MIRROR_ALIAS_SOURCE });
-
-    // 内部口：同一份 env、同一个 fetch 桩，不该再发一次请求。
+    // 内部口同样不再请求 Supabase。
     const internal = await identityBind(
       new Request("https://edge.test/internal/v1/identity-bind", {
         method: "POST",
@@ -351,32 +341,25 @@ describe("public bind mirrors once, and only there", () => {
       { ...envOf(new BindD1()), SYNC_SECRET: "fixture-sync-secret-with-more-than-32-characters" },
     );
     expect(internal.status).toBe(200);
-    expect(fetchImpl.calls).toHaveLength(1);
+    expect(fetchImpl.calls).toHaveLength(0);
   });
 
-  it("answers 200 unchanged when the mirror fails or times out", async () => {
+  it("does not warn or write aliases when Supabase is unavailable", async () => {
     const { identityBindPublic } = await import("./identity.js");
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const fetchImpl = stubFetch(() => new Response("payment required", { status: 402 }));
+    vi.spyOn(globalThis, "fetch").mockImplementation(fetchImpl);
 
-    for (const fetchImpl of [
-      stubFetch(() => new Response("payment required", { status: 402 })),
-      stubFetch(() => {
-        throw new Error("offline");
-      }),
-    ]) {
-      vi.spyOn(globalThis, "fetch").mockImplementation(fetchImpl);
-      const db = new BindD1();
-      const response = await identityBindPublic(publicBindRequest({ token: TOKEN_A, deviceKey: DEVICE_KEY }), envOf(db));
-      expect(response.status).toBe(200);
-      const body = await response.json();
-      expect(body.source).toBe("cloudflare");
-      expect(JSON.stringify(body)).not.toContain(TOKEN_A);
-      expect(db.principals.size).toBe(1);
-    }
-
-    // 失败确实留了一行 warn，且不含 token。
-    expect(warn).toHaveBeenCalledTimes(2);
-    for (const call of warn.mock.calls) expect(JSON.stringify(call)).not.toContain(TOKEN_A);
+    const db = new BindD1();
+    const response = await identityBindPublic(publicBindRequest({ token: TOKEN_A, deviceKey: DEVICE_KEY }), envOf(db));
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.source).toBe("cloudflare");
+    expect(JSON.stringify(body)).not.toContain(TOKEN_A);
+    expect(db.principals.size).toBe(1);
+    expect(db.aliases.size).toBe(0);
+    expect(fetchImpl.calls).toHaveLength(0);
+    expect(warn).not.toHaveBeenCalled();
   });
 
   it("does not mirror a rejected bind", async () => {

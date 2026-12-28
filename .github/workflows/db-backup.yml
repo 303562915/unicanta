@@ -72,11 +72,10 @@ on:
         type: boolean
         default: false
       backup_source:
-        description: "备份数据源：d1（默认）或 supabase（旧路径，保留对照）"
+        description: "备份数据源：仅 Cloudflare D1"
         type: choice
         options:
           - d1
-          - supabase
         default: d1
 
 permissions:
@@ -176,7 +175,7 @@ jobs:
         id: delta
         if: ${{ steps.guard.outputs.skip != 'true' }}
         env:
-          BACKUP_SOURCE: ${{ inputs.backup_source || 'd1' }}
+          BACKUP_SOURCE: d1
           CLOUDFLARE_D1_TOKEN: ${{ secrets.CLOUDFLARE_D1_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: b26f72da84a182f2702ae1e1b175c467
           CLOUDFLARE_D1_DATABASE_ID: 3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b
@@ -398,7 +397,7 @@ jobs:
         if: ${{ steps.guard.outputs.skip != 'true' }}
         env:
           DRY_RUN: ${{ inputs.dry_run }}
-          BACKUP_SOURCE: ${{ inputs.backup_source || 'd1' }}
+          BACKUP_SOURCE: d1
           SNAPSHOT_AT: ${{ steps.delta.outputs.snapshot_at }}
         run: |
           set -euo pipefail

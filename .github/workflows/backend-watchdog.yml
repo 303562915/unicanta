@@ -49,6 +49,7 @@ permissions:
 jobs:
   watchdog:
     name: 🩺 db health
+    if: ${{ false }}
     runs-on: ubuntu-latest
     env:
       TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}

@@ -1,6 +1,5 @@
 package io.github.samolego.canta.data.community
 
-import io.github.samolego.canta.util.TelemetryConfig
 import io.ktor.client.HttpClient
 import io.ktor.client.request.header
 import io.ktor.client.request.post
@@ -29,8 +28,8 @@ private const val RPC_TIMEOUT_MS = 30_000L
  */
 class CommunityRpc(
     private val client: HttpClient,
-    private val baseUrl: String = TelemetryConfig.BASE_URL,
-    private val apiKey: String = TelemetryConfig.PUBLISHABLE_KEY,
+    private val baseUrl: String = EDGE_API_BASE_URL,
+    private val apiKey: String = "",
     /**
      * 这台手机的身份凭据。与 PlanRepository 的构造参数同名同义：认不出来的写操作由后端拒绝，
      * 而不是按客户端自报的号码记账。

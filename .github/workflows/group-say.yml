@@ -33,6 +33,7 @@ permissions:
 jobs:
   post:
     name: Post as 群聊AI
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

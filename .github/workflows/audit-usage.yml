@@ -8,6 +8,7 @@ permissions:
 
 jobs:
   audit:
+    if: ${{ false }}
     runs-on: ubuntu-latest
     steps:
       - name: Probe usage endpoints
