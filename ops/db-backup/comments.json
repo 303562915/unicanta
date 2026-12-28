@@ -6576,18 +6576,6 @@
   "target": "com.android.providers.media.module"
  },
  {
-  "author": "椰椰奶冻酱",
-  "author_id": "26321",
-  "body": "删了影响定位，不建议",
-  "created_at": "2026-12-16T18:25:47.299000Z",
-  "device_model": "Redmi Turbo 3",
-  "id": 1797445547299676,
-  "kind": "app",
-  "parent_id": null,
-  "system_name": "HyperOS 4.0.3",
-  "target": "com.xiaomi.gnss.polaris"
- },
- {
   "author": "jjoojjoo",
   "author_id": "26439",
   "body": "可以删，但是挺好用的，看片可以加速快进退啥的有超级播放器，广告啥的刷个模块就解决了，via视频只能看原生视频，不推荐",

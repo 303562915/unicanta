@@ -443,9 +443,9 @@
  {
   "no_votes": 3,
   "pkg": "com.android.captiveportallogin",
-  "total_votes": 13,
+  "total_votes": 14,
   "unknown_votes": 0,
-  "yes_votes": 10
+  "yes_votes": 11
  },
  {
   "no_votes": 20,
@@ -784,9 +784,9 @@
   "yes_votes": 8
  },
  {
-  "no_votes": 42,
+  "no_votes": 43,
   "pkg": "com.android.htmlviewer",
-  "total_votes": 45,
+  "total_votes": 46,
   "unknown_votes": 1,
   "yes_votes": 2
  },
@@ -842,9 +842,9 @@
  {
   "no_votes": 2,
   "pkg": "com.android.internal.display.cutout.emulation.corner",
-  "total_votes": 15,
+  "total_votes": 16,
   "unknown_votes": 6,
-  "yes_votes": 7
+  "yes_votes": 8
  },
  {
   "no_votes": 4,
@@ -1008,9 +1008,9 @@
   "yes_votes": 2
  },
  {
-  "no_votes": 10,
+  "no_votes": 11,
   "pkg": "com.android.networkstack",
-  "total_votes": 12,
+  "total_votes": 13,
   "unknown_votes": 0,
   "yes_votes": 2
  },
@@ -1169,9 +1169,9 @@
   "yes_votes": 15
  },
  {
-  "no_votes": 7,
+  "no_votes": 8,
   "pkg": "com.android.permissioncontroller",
-  "total_votes": 8,
+  "total_votes": 9,
   "unknown_votes": 1,
   "yes_votes": 0
  },
@@ -1239,11 +1239,11 @@
   "yes_votes": 2
  },
  {
-  "no_votes": 2,
+  "no_votes": 1,
   "pkg": "com.android.providers.blockednumber",
   "total_votes": 15,
   "unknown_votes": 0,
-  "yes_votes": 13
+  "yes_votes": 14
  },
  {
   "no_votes": 5,
@@ -1295,9 +1295,9 @@
   "yes_votes": 20
  },
  {
-  "no_votes": 2,
+  "no_votes": 3,
   "pkg": "com.android.providers.settings",
-  "total_votes": 2,
+  "total_votes": 3,
   "unknown_votes": 0,
   "yes_votes": 0
  },
@@ -1374,8 +1374,8 @@
  {
   "no_votes": 2,
   "pkg": "com.android.rkpdapp",
-  "total_votes": 18,
-  "unknown_votes": 0,
+  "total_votes": 19,
+  "unknown_votes": 1,
   "yes_votes": 16
  },
  {
@@ -1839,6 +1839,13 @@
   "total_votes": 4,
   "unknown_votes": 0,
   "yes_votes": 1
+ },
+ {
+  "no_votes": 0,
+  "pkg": "com.android.wifi.dialogex",
+  "total_votes": 1,
+  "unknown_votes": 1,
+  "yes_votes": 0
  },
  {
   "no_votes": 7,
@@ -3236,9 +3243,9 @@
  {
   "no_votes": 2,
   "pkg": "com.google.ar.core",
-  "total_votes": 11,
+  "total_votes": 13,
   "unknown_votes": 0,
-  "yes_votes": 9
+  "yes_votes": 11
  },
  {
   "no_votes": 0,
@@ -7434,9 +7441,9 @@
   "yes_votes": 1
  },
  {
-  "no_votes": 0,
+  "no_votes": 1,
   "pkg": "com.os.callservice",
-  "total_votes": 16,
+  "total_votes": 17,
   "unknown_votes": 3,
   "yes_votes": 13
  },
@@ -8771,9 +8778,9 @@
   "yes_votes": 0
  },
  {
-  "no_votes": 1,
+  "no_votes": 2,
   "pkg": "com.vivo.ai.gptagent",
-  "total_votes": 7,
+  "total_votes": 8,
   "unknown_votes": 1,
   "yes_votes": 5
  },
@@ -8906,8 +8913,8 @@
  {
   "no_votes": 0,
   "pkg": "com.vivo.connbase.deviceaccessory",
-  "total_votes": 4,
-  "unknown_votes": 1,
+  "total_votes": 5,
+  "unknown_votes": 2,
   "yes_votes": 3
  },
  {
@@ -9689,6 +9696,13 @@
  },
  {
   "no_votes": 0,
+  "pkg": "com.whatsapp",
+  "total_votes": 1,
+  "unknown_votes": 1,
+  "yes_votes": 0
+ },
+ {
+  "no_votes": 0,
   "pkg": "com.wssyncmldm",
   "total_votes": 2,
   "unknown_votes": 0,
@@ -9725,9 +9739,9 @@
  {
   "no_votes": 10,
   "pkg": "com.xiaomi.aicr",
-  "total_votes": 44,
+  "total_votes": 45,
   "unknown_votes": 0,
-  "yes_votes": 34
+  "yes_votes": 35
  },
  {
   "no_votes": 7,
@@ -9933,9 +9947,9 @@
   "yes_votes": 42
  },
  {
-  "no_votes": 19,
+  "no_votes": 20,
   "pkg": "com.xiaomi.metoknlp",
-  "total_votes": 28,
+  "total_votes": 29,
   "unknown_votes": 3,
   "yes_votes": 6
  },
@@ -9963,8 +9977,8 @@
  {
   "no_votes": 2,
   "pkg": "com.xiaomi.migameservice",
-  "total_votes": 58,
-  "unknown_votes": 7,
+  "total_votes": 59,
+  "unknown_votes": 8,
   "yes_votes": 49
  },
  {
@@ -10047,9 +10061,9 @@
  {
   "no_votes": 14,
   "pkg": "com.xiaomi.registration",
-  "total_votes": 147,
+  "total_votes": 148,
   "unknown_votes": 21,
-  "yes_votes": 112
+  "yes_votes": 113
  },
  {
   "no_votes": 0,
@@ -10094,10 +10108,10 @@
   "yes_votes": 2
  },
  {
-  "no_votes": 3,
+  "no_votes": 4,
   "pkg": "com.xiaomi.touchservice",
   "total_votes": 15,
-  "unknown_votes": 4,
+  "unknown_votes": 3,
   "yes_votes": 8
  },
  {
