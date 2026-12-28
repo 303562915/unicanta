@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,13 +27,16 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.outlined.AlternateEmail
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,8 +46,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -138,6 +141,8 @@ import io.github.samolego.canta.generated.resources.pf_email_error_mail
 import io.github.samolego.canta.generated.resources.pf_email_error_credentials
 import io.github.samolego.canta.generated.resources.pf_email_error_rate
 import io.github.samolego.canta.generated.resources.pf_email_error_password
+import io.github.samolego.canta.generated.resources.pf_email_error_save
+import io.github.samolego.canta.generated.resources.pf_email_error_password_hash
 import io.github.samolego.canta.generated.resources.pf_email_error_unavailable
 import io.github.samolego.canta.generated.resources.pf_group_left
 import io.github.samolego.canta.generated.resources.pf_id_desc
@@ -824,6 +829,7 @@ private fun RenameDialog(current: String, onDismiss: () -> Unit, onSave: (String
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EmailDialog(
     current: String,
@@ -857,6 +863,8 @@ private fun EmailDialog(
     val errorCredentials = stringResource(Res.string.pf_email_error_credentials)
     val errorRate = stringResource(Res.string.pf_email_error_rate)
     val errorPassword = stringResource(Res.string.pf_email_error_password)
+    val errorSave = stringResource(Res.string.pf_email_error_save)
+    val errorPasswordHash = stringResource(Res.string.pf_email_error_password_hash)
     val errorUnavailable = stringResource(Res.string.pf_email_error_unavailable)
     val resendWait = stringResource(Res.string.pf_email_resend_wait)
     val sendCodeText = stringResource(Res.string.pf_email_send_code)
@@ -894,6 +902,8 @@ private fun EmailDialog(
         "network_error" -> errorNetwork
         "email_delivery_failed" -> errorMail
         "invalid_request", "request_failed" -> errorRequest
+        "database_write_failed" -> errorSave
+        "password_hash_failed" -> errorPasswordHash
         "invalid_credentials" -> errorCredentials
         "rate_limited" -> errorRate
         "password_too_short" -> errorPassword
@@ -985,20 +995,19 @@ private fun EmailDialog(
         }
     }
 
-    Dialog(
+    ModalBottomSheet(
         onDismissRequest = { if (!busy) onDismiss() },
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
-        Surface(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).widthIn(max = 480.dp),
-            shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surface,
-            shadowElevation = 18.dp,
-        ) {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 8.dp),
                 verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp),
-            ) {
+        ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Surface(
                         modifier = Modifier.size(52.dp),
@@ -1187,7 +1196,6 @@ private fun EmailDialog(
                     }
                     Text(when (mode) { "bind" -> submitBind; "recover" -> submitRecover; else -> submitLogin })
                 }
-            }
         }
     }
 }

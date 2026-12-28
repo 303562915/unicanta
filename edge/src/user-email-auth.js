@@ -198,7 +198,12 @@ async function consumeChallenge(env, { email, purpose, userId, code }) {
 async function setPassword(env, email, password, userId = null) {
   if (password.length < PASSWORD_MIN_LENGTH || password.length > 128) return { error: "password_too_short" };
   const salt = randomSalt();
-  const hash = await passwordDigest(password, salt);
+  let hash;
+  try {
+    hash = await passwordDigest(password, salt);
+  } catch {
+    return { error: "password_hash_failed" };
+  }
   const now = new Date().toISOString();
   try {
     if (userId) {
@@ -206,25 +211,26 @@ async function setPassword(env, email, password, userId = null) {
         "SELECT user_id FROM user_email_accounts WHERE email = ? COLLATE NOCASE",
       ).bind(email).first();
       if (owner && String(owner.user_id) !== String(userId)) return { error: "email_taken" };
-      await env.DB.batch([
-        env.DB.prepare(
-          `INSERT INTO user_email_accounts (user_id, email, password_salt, password_hash, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?)
-           ON CONFLICT(user_id) DO UPDATE SET email = excluded.email, password_salt = excluded.password_salt,
-             password_hash = excluded.password_hash, updated_at = excluded.updated_at`,
-        ).bind(String(userId), email, salt, hash, now, now),
-        env.DB.prepare(
+      await env.DB.prepare(
+        `INSERT INTO user_email_accounts (user_id, email, password_salt, password_hash, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT(user_id) DO UPDATE SET email = excluded.email, password_salt = excluded.password_salt,
+           password_hash = excluded.password_hash, updated_at = excluded.updated_at`,
+      ).bind(String(userId), email, salt, hash, now, now).run();
+      try {
+        await env.DB.prepare(
           `INSERT INTO user_emails (user_id, email, updated_at) VALUES (?, ?, ?)
            ON CONFLICT(user_id) DO UPDATE SET email = excluded.email, updated_at = excluded.updated_at`,
-        ).bind(String(userId), email, now),
-      ]);
+        ).bind(String(userId), email, now).run();
+      } catch {
+      }
     } else {
       await env.DB.prepare(
         "UPDATE user_email_accounts SET password_salt = ?, password_hash = ?, updated_at = ? WHERE email = ? COLLATE NOCASE",
       ).bind(salt, hash, now, email).run();
     }
   } catch {
-    return { error: "email_taken" };
+    return { error: "database_write_failed" };
   }
   try {
     await env.DB.prepare(
