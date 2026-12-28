@@ -117,7 +117,7 @@ import io.github.samolego.canta.generated.resources.sponsor_alipay_code
 import io.github.samolego.canta.generated.resources.about_tagline
 import io.github.samolego.canta.generated.resources.about_title
 import io.github.samolego.canta.generated.resources.about_update_available
-import io.github.samolego.canta.generated.resources.haoka_private_title
+import io.github.samolego.canta.generated.resources.haoka_title
 import io.github.samolego.canta.generated.resources.about_update_history
 import io.github.samolego.canta.generated.resources.about_update_history_collapse
 import io.github.samolego.canta.generated.resources.about_update_history_expand
@@ -498,14 +498,12 @@ internal fun AboutScreen(
                 onToggle = { settingsViewModel.saveSponsorsExpanded(!sponsorsExpanded) },
                 onOpenProfile = onOpenProfile,
             )
-            // 私域卡入口与关于页的其他链接分开显示。
-            Button(
+            // 「贡献者」下面是原来的流量卡入口。
+            AppLinkCard(
+                glyph = FlGlyphs.proxies,
+                title = stringResource(Res.string.haoka_title),
                 onClick = onOpenHaoka,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
-                shape = RoundedCornerShape(18.dp),
-            ) {
-                Text(stringResource(Res.string.haoka_private_title))
-            }
+            )
             // 「最新版本下载」里同时放最近一版更新说明；下载页地址就是卡片下面显示的 IO 原地址。
             LatestDownloadCard(
                 latestEntry = updateCenter.history.firstOrNull(),

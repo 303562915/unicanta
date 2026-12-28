@@ -570,6 +570,21 @@
   "url": "https://github.com/PeterCxy/Shelter"
  },
  {
+  "agrees": 25,
+  "applied": true,
+  "author": "基米氖",
+  "author_id": "17198",
+  "category": "tools",
+  "created_at": "2026-12-21T02:36:36.140000Z",
+  "disagrees": 1,
+  "icon": "https://303562915.github.io/unicanta/icons/tiann-idroid.png",
+  "id": 1797820596140500,
+  "license": "",
+  "name": "iDroid",
+  "summary": "能在安卓手机上运行ios的app，可以安装砸壳后的ipa。",
+  "url": "https://github.com/tiann/iDroid"
+ },
+ {
   "agrees": 19,
   "applied": true,
   "author": "陈琛琛",
@@ -735,6 +750,21 @@
   "url": "https://github.com/rushiranpise/Shizuku-Next"
  },
  {
+  "agrees": 15,
+  "applied": true,
+  "author": "蜡笔小新",
+  "author_id": "26811",
+  "category": "privacy",
+  "created_at": "2026-12-23T06:52:51.442000Z",
+  "disagrees": 1,
+  "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/daoqingjun-sheepskip.png",
+  "id": 1798008771442964,
+  "license": "",
+  "name": "羊跳跳",
+  "summary": "羊跳跳是一款借助无障碍服务实现模拟点击的自动化工具，帮助用户点击界面上的指定按钮，减少重复操作，节省用户的时间。兴趣使然，永久开源，免费使用。",
+  "url": "https://github.com/Daoqingjun/SheepSkip"
+ },
+ {
   "agrees": 14,
   "applied": true,
   "author": "我是你爹",
@@ -748,6 +778,21 @@
   "name": "ObtainX",
   "summary": "Obtainium的分支版本，直接从 GitHub、GitLab、F-Droid 这些源头跟踪更新。\n实用性比Obtainium好一点，可以对追踪的软件进行分组，使用起来更加方便。",
   "url": "https://github.com/bikram-agarwal/ObtainX"
+ },
+ {
+  "agrees": 14,
+  "applied": true,
+  "author": "nebula",
+  "author_id": "20858",
+  "category": "system",
+  "created_at": "2026-12-17T06:05:15.405000Z",
+  "disagrees": 1,
+  "icon": "https://303562915.github.io/unicanta/icons/henry-97-mineapp.png",
+  "id": 1797487515405212,
+  "license": "",
+  "name": "MineAPP",
+  "summary": "本机一键完成归档冻结、后台限制、性能调优与 AOT 预编译",
+  "url": "https://github.com/henry-97/MineApp"
  },
  {
   "agrees": 12,
@@ -825,6 +870,21 @@
   "url": "https://github.com/deckerst/aves"
  },
  {
+  "agrees": 10,
+  "applied": true,
+  "author": "基米氖",
+  "author_id": "17198",
+  "category": "files",
+  "created_at": "2026-12-21T02:45:29.691000Z",
+  "disagrees": 0,
+  "icon": "https://303562915.github.io/unicanta/icons/t8rin-imagetoolboxlite.png",
+  "id": 1797821129691028,
+  "license": "",
+  "name": "Image Toolbox Lite",
+  "summary": "完善aves所需，aves缺少编辑图片的功能，用这个正好，你问我为什么不推荐image toolbox，而选择这个lite版，因为这个更符合大多数人的简单编辑图片的需求。",
+  "url": "https://github.com/T8RIN/ImageToolboxLite"
+ },
+ {
   "agrees": 9,
   "applied": true,
   "author": "elias",
@@ -838,21 +898,6 @@
   "name": "komi-store",
   "summary": "",
   "url": "https://github.com/kurikomi-labs/komi-store"
- },
- {
-  "agrees": 4,
-  "applied": true,
-  "author": "蜡笔小新",
-  "author_id": "26811",
-  "category": "files",
-  "created_at": "2026-12-25T13:44:09.595000Z",
-  "disagrees": 0,
-  "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/starshine56-starassistant.png",
-  "id": 1798206249595329,
-  "license": "",
-  "name": "星辰助手",
-  "summary": "星辰助手是一款网盘 / 视频分享链接解析与高速下载工具。粘贴链接即可：网盘分享能浏览内容并高速下载，视频链接能解析出直链与原图，图片 / 视频 / 音频都支持在线预览播放。",
-  "url": "https://github.com/STARSHINE56/StarAssistant"
  },
  {
   "agrees": 2,
@@ -885,21 +930,6 @@
   "url": "https://github.com/Predidit/Kazumi"
  },
  {
-  "agrees": 25,
-  "applied": false,
-  "author": "基米氖",
-  "author_id": "17198",
-  "category": "tools",
-  "created_at": "2026-12-21T02:36:36.140000Z",
-  "disagrees": 1,
-  "icon": "https://303562915.github.io/unicanta/icons/tiann-idroid.png",
-  "id": 1797820596140500,
-  "license": "",
-  "name": "iDroid",
-  "summary": "能在安卓手机上运行ios的app，可以安装砸壳后的ipa。",
-  "url": "https://github.com/tiann/iDroid"
- },
- {
   "agrees": 22,
   "applied": false,
   "author": "基米氖",
@@ -930,22 +960,7 @@
   "url": "https://github.com/danmeyy/DesktopPet"
  },
  {
-  "agrees": 15,
-  "applied": false,
-  "author": "muzu",
-  "author_id": "17228",
-  "category": "video",
-  "created_at": "2026-11-30T07:01:24.762483Z",
-  "disagrees": 10,
-  "icon": "https://303562915.github.io/unicanta/icons/hakimi.png",
-  "id": 47,
-  "license": "",
-  "name": "哈基米",
-  "summary": "以Rust为核心实现的本地TLS代理，用于直连 GitHub、Pixiv、AO3、E-Hentai、Hanime、Steam、Poipiku、Hugging Face 站点，支持Windows/macOS/Android",
-  "url": "https://github.com/NLick47/hakimi"
- },
- {
-  "agrees": 15,
+  "agrees": 16,
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
@@ -960,7 +975,7 @@
   "url": "https://github.com/komikku-app/komikku"
  },
  {
-  "agrees": 14,
+  "agrees": 15,
   "applied": false,
   "author": "Algernon",
   "author_id": "14979",
@@ -973,6 +988,21 @@
   "name": "Muse",
   "summary": "Muse 是跑在你自己手机上的个人 Agent（personal agent）。它常驻在 Android 手机上，模型随你接（预置 40+ 供应商），数据默认不出设备。需要动手时，它直接操作这台手机：读屏、点击、跑命令、读写文件。\n\n四层记忆 + 五个聊天渠道共用同一个人格\n牵挂账本、定时任务、久未联系时主动来找你\n无障碍 / Shizuku / Root 三层通道，200+ 工具，内置终端与虚拟屏\n常驻保活、本地数据库、离线运行时",
   "url": "https://github.com/Zer0Qing/Muse"
+ },
+ {
+  "agrees": 15,
+  "applied": false,
+  "author": "muzu",
+  "author_id": "17228",
+  "category": "video",
+  "created_at": "2026-11-30T07:01:24.762483Z",
+  "disagrees": 11,
+  "icon": "https://303562915.github.io/unicanta/icons/hakimi.png",
+  "id": 47,
+  "license": "",
+  "name": "哈基米",
+  "summary": "以Rust为核心实现的本地TLS代理，用于直连 GitHub、Pixiv、AO3、E-Hentai、Hanime、Steam、Poipiku、Hugging Face 站点，支持Windows/macOS/Android",
+  "url": "https://github.com/NLick47/hakimi"
  },
  {
   "agrees": 14,
@@ -990,51 +1020,6 @@
   "url": "https://github.com/wxxsfxyzm/InstallerX-Revived"
  },
  {
-  "agrees": 14,
-  "applied": false,
-  "author": "蜡笔小新",
-  "author_id": "26811",
-  "category": "privacy",
-  "created_at": "2026-12-23T06:52:51.442000Z",
-  "disagrees": 1,
-  "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/daoqingjun-sheepskip.png",
-  "id": 1798008771442964,
-  "license": "",
-  "name": "羊跳跳",
-  "summary": "羊跳跳是一款借助无障碍服务实现模拟点击的自动化工具，帮助用户点击界面上的指定按钮，减少重复操作，节省用户的时间。兴趣使然，永久开源，免费使用。",
-  "url": "https://github.com/Daoqingjun/SheepSkip"
- },
- {
-  "agrees": 13,
-  "applied": false,
-  "author": "nebula",
-  "author_id": "20858",
-  "category": "system",
-  "created_at": "2026-12-17T06:05:15.405000Z",
-  "disagrees": 1,
-  "icon": "https://303562915.github.io/unicanta/icons/henry-97-mineapp.png",
-  "id": 1797487515405212,
-  "license": "",
-  "name": "MineAPP",
-  "summary": "本机一键完成归档冻结、后台限制、性能调优与 AOT 预编译",
-  "url": "https://github.com/henry-97/MineApp"
- },
- {
-  "agrees": 10,
-  "applied": false,
-  "author": "基米氖",
-  "author_id": "17198",
-  "category": "files",
-  "created_at": "2026-12-21T02:45:29.691000Z",
-  "disagrees": 0,
-  "icon": "https://303562915.github.io/unicanta/icons/t8rin-imagetoolboxlite.png",
-  "id": 1797821129691028,
-  "license": "",
-  "name": "Image Toolbox Lite",
-  "summary": "完善aves所需，aves缺少编辑图片的功能，用这个正好，你问我为什么不推荐image toolbox，而选择这个lite版，因为这个更符合大多数人的简单编辑图片的需求。",
-  "url": "https://github.com/T8RIN/ImageToolboxLite"
- },
- {
   "agrees": 9,
   "applied": false,
   "author": "muzu",
@@ -1050,7 +1035,7 @@
   "url": "https://github.com/concord-net/FlClash"
  },
  {
-  "agrees": 7,
+  "agrees": 8,
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
@@ -1065,7 +1050,7 @@
   "url": "https://github.com/AndVM-Dev/AndVM"
  },
  {
-  "agrees": 7,
+  "agrees": 8,
   "applied": false,
   "author": "🌹🌹🌹",
   "author_id": "25679",
@@ -1078,6 +1063,21 @@
   "name": "ZYComic",
   "summary": "禁漫天堂,漫蛙,哔咔picacg三平台聚合漫画软件",
   "url": "https://github.com/fuoins/ZYComic-Android"
+ },
+ {
+  "agrees": 8,
+  "applied": false,
+  "author": "🌹🌹🌹",
+  "author_id": "25679",
+  "category": "tools",
+  "created_at": "2026-12-23T08:56:57.259000Z",
+  "disagrees": 3,
+  "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/jur10n-missav_client.png",
+  "id": 1798016217259139,
+  "license": "",
+  "name": "missav_client",
+  "summary": "",
+  "url": "https://github.com/jur10n/missav_client"
  },
  {
   "agrees": 7,
@@ -1095,22 +1095,7 @@
   "url": "https://github.com/ShumaMeme/MemeKit"
  },
  {
-  "agrees": 7,
-  "applied": false,
-  "author": "🌹🌹🌹",
-  "author_id": "25679",
-  "category": "tools",
-  "created_at": "2026-12-23T08:56:57.259000Z",
-  "disagrees": 3,
-  "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/jur10n-missav_client.png",
-  "id": 1798016217259139,
-  "license": "",
-  "name": "missav_client",
-  "summary": "",
-  "url": "https://github.com/jur10n/missav_client"
- },
- {
-  "agrees": 5,
+  "agrees": 6,
   "applied": false,
   "author": "🌹🌹🌹",
   "author_id": "25679",
@@ -1123,6 +1108,21 @@
   "name": "BakaSU",
   "summary": "",
   "url": "https://github.com/Baka-SU/BakaSU"
+ },
+ {
+  "agrees": 5,
+  "applied": false,
+  "author": "蜡笔小新",
+  "author_id": "26811",
+  "category": "files",
+  "created_at": "2026-12-25T13:44:09.595000Z",
+  "disagrees": 0,
+  "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/starshine56-starassistant.png",
+  "id": 1798206249595329,
+  "license": "",
+  "name": "星辰助手",
+  "summary": "星辰助手是一款网盘 / 视频分享链接解析与高速下载工具。粘贴链接即可：网盘分享能浏览内容并高速下载，视频链接能解析出直链与原图，图片 / 视频 / 音频都支持在线预览播放。",
+  "url": "https://github.com/STARSHINE56/StarAssistant"
  },
  {
   "agrees": 2,

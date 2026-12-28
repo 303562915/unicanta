@@ -293,8 +293,8 @@
   "id": 1798364248251469,
   "kind": "airport",
   "name": "苏菲家宽",
-  "rating_count": 0,
-  "stars": null,
+  "rating_count": 1,
+  "stars": 4,
   "summary": "住宅家宽 IP 服务，包含按量上网、包月套餐、静态/动态住宅 IP 与全球家宽套餐；具体价格和库存以官网实时页面为准。",
   "url": "https://sufe.us/register?code=5TadypGs"
  },
@@ -1050,7 +1050,7 @@
   "id": 50,
   "kind": "airport",
   "name": "顶级机场",
-  "rating_count": 2,
+  "rating_count": 3,
   "stars": 1,
   "summary": "",
   "url": "https://xn--mes358a9urctx.com/#/register?code=JIhDoAJH"
@@ -1171,7 +1171,7 @@
   "url": "https://www.bbxy01.net/v2/register?code=ekh8wvjY"
  },
  {
-  "agrees": 0,
+  "agrees": 1,
   "approved": false,
   "author": "",
   "author_id": "10003",
@@ -1585,7 +1585,7 @@
   "url": "https://yes.xn--mesv7f5toqlp.xyz/register?code=n58tl0Q8"
  },
  {
-  "agrees": 86,
+  "agrees": 87,
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -1598,12 +1598,12 @@
    "speed": "",
    "traffic": "100GB套餐"
   },
-  "disagrees": 10,
+  "disagrees": 11,
   "id": 8,
   "kind": "airport",
   "name": "赔钱机场",
-  "rating_count": 39,
-  "stars": 4.36,
+  "rating_count": 40,
+  "stars": 4.33,
   "summary": "",
   "url": "https://xn--mes358aby2apfg.com/register?code=JEq76N5S&cover=sfw"
  },
@@ -1850,7 +1850,7 @@
    "speed": "1000Mbps",
    "traffic": "100GB/月"
   },
-  "disagrees": 3,
+  "disagrees": 5,
   "id": 9,
   "kind": "airport",
   "name": "Mitce",

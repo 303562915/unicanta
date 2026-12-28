@@ -115,9 +115,23 @@ object BrowserVaultCloud {
         }
     }
 
+    /** 旧密文用轮换前的 token 加密时，让边缘用受保护的旧 token 重加密为当前 token。 */
+    suspend fun rekey(): Boolean = lock.withLock {
+        val reply = call(method = "POST", body = """{"rekey":true}""") ?: return@withLock false
+        if (reply.status in 200..299) {
+            lastError = null
+            lastFailureWasNetwork = false
+            true
+        } else {
+            lastError = errorOf(reply)
+            lastFailureWasNetwork = false
+            false
+        }
+    }
+
     private data class Reply(val status: Int, val body: String)
 
-    private suspend fun call(method: String, body: String? = null): Reply? {
+    private suspend fun call(method: String, body: String? = null, path: String = PATH): Reply? {
         val http = client ?: return null
         val proof = token()
         if (proof.isEmpty()) {
@@ -128,14 +142,14 @@ object BrowserVaultCloud {
         return try {
             val reply = withTimeoutOrNull(TIMEOUT_MS) {
                 val response = when (method) {
-                    "GET" -> http.get(EDGE_API_BASE_URL + PATH) {
+                    "GET" -> http.get(EDGE_API_BASE_URL + path) {
                         browserVaultHeaders(proof)
                     }
-                    "POST" -> http.post(EDGE_API_BASE_URL + PATH) {
+                    "POST" -> http.post(EDGE_API_BASE_URL + path) {
                         browserVaultHeaders(proof)
                         setBody(body.orEmpty())
                     }
-                    "DELETE" -> http.delete(EDGE_API_BASE_URL + PATH) {
+                    "DELETE" -> http.delete(EDGE_API_BASE_URL + path) {
                         browserVaultHeaders(proof)
                     }
                     else -> return@withTimeoutOrNull null

@@ -4,6 +4,8 @@ const MAX_PAYLOAD_CHARS = 200_000;
 const MAX_BODY_CHARS = MAX_PAYLOAD_CHARS + 4_000;
 const WINDOW_SECONDS = 60;
 const MAX_WRITES_PER_WINDOW = 30;
+const VAULT_KEY_PREFIX = "unicanta-browser-vault-v1:";
+const LEGACY_TOKEN_KEY_PREFIX = "lv1:";
 
 const THROTTLE_SQL = `
   INSERT INTO write_throttle (bucket, key, window_start, count)
@@ -46,6 +48,49 @@ async function legacyTokenKey(token) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
   const hex = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
   return `tok:${hex}`;
+}
+
+function bytesToBase64(bytes) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary);
+}
+
+function base64ToBytes(text) {
+  const binary = atob(text);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  return bytes;
+}
+
+async function deriveKey(prefix, secret) {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(prefix + secret),
+  );
+  return crypto.subtle.importKey("raw", digest, "AES-GCM", false, ["encrypt", "decrypt"]);
+}
+
+async function decryptBase64(blob, key) {
+  const bytes = base64ToBytes(blob);
+  if (bytes.length <= 12) throw new Error("ciphertext_too_short");
+  const iv = bytes.slice(0, 12);
+  const ciphertext = bytes.slice(12);
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv, tagLength: 128 }, key, ciphertext);
+  return new TextDecoder().decode(plain);
+}
+
+async function encryptBase64(plain, key) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ciphertext = new Uint8Array(await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv, tagLength: 128 },
+    key,
+    new TextEncoder().encode(plain),
+  ));
+  const out = new Uint8Array(12 + ciphertext.length);
+  out.set(iv, 0);
+  out.set(ciphertext, 12);
+  return bytesToBase64(out);
 }
 
 async function writeLimited(env, userId, request, now) {
@@ -125,6 +170,7 @@ export async function browserVault(request, env = {}) {
     const raw = await request.text();
     if (raw.length > MAX_BODY_CHARS) return json({ error: "payload_too_large" }, 413);
     const body = JSON.parse(raw);
+    if (body && body.rekey === true) return browserVaultRekey(request, env);
     payload = body && typeof body.payload === "string" ? body.payload : "";
   } catch {
     return json({ error: "invalid_json" }, 400);
@@ -146,4 +192,58 @@ export async function browserVault(request, env = {}) {
      ON CONFLICT(user_id) DO UPDATE SET payload=excluded.payload, updated_at=excluded.updated_at`,
   ).bind(userId, payload, now).run();
   return json({ ok: true, updated_at: now });
+}
+
+/**
+ * POST /api/v1/browser-vault（body `{ rekey: true }`）
+ *
+ * 旧密文是用上传时那根 token 加密的；当前 token 可能已轮换。这里用 Worker secret 保护的
+ * 旧 token 解出旧密文，再用当前请求的 token 重新加密，成功后删掉旧 token 行。
+ */
+export async function browserVaultRekey(request, env = {}) {
+  if (request.method !== "POST") {
+    return json({ error: "method_not_allowed" }, 405, { Allow: "POST" });
+  }
+  if (!env.DB?.prepare) return json({ error: "not_ready" }, 503);
+  if (!env.IDENTITY_HMAC_SECRET) return json({ error: "identity_unavailable" }, 503);
+
+  const identity = await ensureIdentity(request, env);
+  if (!identity?.userId) return json({ error: "unauthorized" }, 401);
+  const currentToken = credentialFromRequest(request);
+  if (currentToken.length < 8) return json({ error: "token_required" }, 400);
+  const userId = String(identity.userId);
+
+  let legacy;
+  try {
+    legacy = await env.DB.prepare(
+      "SELECT token_ciphertext FROM browser_vault_legacy_token WHERE user_id = ?",
+    ).bind(userId).first();
+  } catch {
+    return json({ error: "legacy_token_unavailable" }, 503);
+  }
+  if (!legacy?.token_ciphertext) return json({ error: "no_legacy_token" }, 404);
+
+  const row = await env.DB.prepare(
+    "SELECT payload FROM browser_vault WHERE user_id = ?",
+  ).bind(userId).first();
+  if (!row?.payload) return json({ error: "no_vault" }, 404);
+
+  try {
+    const legacyKey = await deriveKey(LEGACY_TOKEN_KEY_PREFIX, env.IDENTITY_HMAC_SECRET);
+    const legacyToken = await decryptBase64(legacy.token_ciphertext, legacyKey);
+    const oldVaultKey = await deriveKey(VAULT_KEY_PREFIX, legacyToken);
+    const plain = await decryptBase64(row.payload, oldVaultKey);
+    const newVaultKey = await deriveKey(VAULT_KEY_PREFIX, currentToken);
+    const nextPayload = await encryptBase64(plain, newVaultKey);
+    const now = new Date().toISOString();
+    await env.DB.prepare(
+      "UPDATE browser_vault SET payload = ?, updated_at = ? WHERE user_id = ?",
+    ).bind(nextPayload, now, userId).run();
+    await env.DB.prepare(
+      "DELETE FROM browser_vault_legacy_token WHERE user_id = ?",
+    ).bind(userId).run();
+    return json({ ok: true, updated_at: now });
+  } catch {
+    return json({ error: "rekey_failed" }, 422);
+  }
 }

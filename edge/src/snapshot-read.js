@@ -659,6 +659,18 @@ async function myChoicesOf(env, pkgs, viewer) {
 }
 
 /**
+ * 方案列表「只翻页」的排序键快路径：plans_visible 的两个分支逐行做墓碑/去重反连接，
+ * 仅取 id + source_id_order 也要扫 ~2,000 行。无筛选时直接读触发器维护的 plans_order_keys。
+ */
+async function fetchPlanOrderKeys(env, where, binds, limit) {
+  const extra = where ? ` ${where}` : "";
+  const result = await env.DB.prepare(
+    `SELECT id, source_id_order FROM plans_order_keys${extra} ORDER BY source_id_order DESC LIMIT ?`,
+  ).bind(...binds, limit + 1).all();
+  return Array.isArray(result?.results) ? result.results : [];
+}
+
+/**
  * 列表读：先取「主键 + 排序键」拿到这一页的主键，再按主键回表取这一页的完整行。
  *
  * 为什么两段：`SELECT <全部列> FROM 并集视图 ORDER BY … LIMIT 20` 会让 SQLite 对视图里
@@ -667,9 +679,12 @@ async function myChoicesOf(env, pkgs, viewer) {
  * 第一段只 SELECT 主键与排序键时，执行计划会把未被引用的相关子查询裁掉（只剩墓碑/去重判断）；
  * 第二段只对当页 ≤100 个主键回表，展示子查询只算当页行。
  *
+ * `keySource` 可选：无筛选的方案列表传 `plans_order_keys`，主键与排序键由触发器维护，
+ * 不再逐行过视图的反连接。
+ *
  * `keyColumn` 为 null 的路由（如三维选票的 (pkg, dimension, choice) 不是单列唯一键）保持原样。
  */
-async function fetchListRows(env, source, route, where, binds, limit, orderBy) {
+async function fetchListRows(env, source, route, where, binds, limit, orderBy, keySource = null) {
   const keyColumn = route.keyColumn === undefined ? "id" : route.keyColumn;
   if (!keyColumn) {
     const raw = await env.DB.prepare(
@@ -678,10 +693,14 @@ async function fetchListRows(env, source, route, where, binds, limit, orderBy) {
     const rows = Array.isArray(raw?.results) ? raw.results : [];
     return { results: rows.slice(0, limit), hasMore: rows.length > limit };
   }
-  const keysResult = await env.DB.prepare(
-    `SELECT ${keyColumn}, source_id_order FROM ${source} ${where} ORDER BY ${orderBy} LIMIT ?`,
-  ).bind(...binds, limit + 1).all();
-  const keyRows = Array.isArray(keysResult?.results) ? keysResult.results : [];
+  const keysResult = keySource
+    ? null
+    : await env.DB.prepare(
+        `SELECT ${keyColumn}, source_id_order FROM ${source} ${where} ORDER BY ${orderBy} LIMIT ?`,
+      ).bind(...binds, limit + 1).all();
+  const keyRows = keySource
+    ? await fetchPlanOrderKeys(env, where, binds, limit)
+    : (Array.isArray(keysResult?.results) ? keysResult.results : []);
   const hasMore = keyRows.length > limit;
   const pageKeys = keyRows.slice(0, limit).map((row) => row[keyColumn]);
   if (pageKeys.length === 0) return { results: [], hasMore: false };
@@ -846,9 +865,15 @@ export async function readSnapshot(request, env, kind) {
     // 数据查询走并集视图（0015）：投影行 + 本机刚写进来的行，同一组列、同一个 `source_id_order` 键。
     // 视图的列名/顺序与投影表逐字相同，所以下面这些 `WHERE` / `ORDER BY` 一个字都不用改。
     const source = route.view ?? route.table;
+    // 方案列表无筛选（首页 / 纯 before 翻页）时只走排序键快表；带 brand/model/rom/package/owner/id
+    // 任一筛选仍走视图。游标 `source_id_order < ?` 属于快表字段本身，不阻止快路径。
+    const onlyCursor = filters.every((filter) => filter === "source_id_order < ?");
+    const planKeySource = kind === "plans" && onlyCursor && route.orderBy === "source_id_order DESC"
+      ? "plans_order_keys"
+      : null;
     let result;
     try {
-      result = await fetchListRows(env, source, route, where, binds, limit, route.orderBy);
+      result = await fetchListRows(env, source, route, where, binds, limit, route.orderBy, planKeySource);
     } catch (error) {
       // 0015 还没应用时视图不存在。这个顺序问题是真实存在的：代码先上、迁移在额度恢复后才跑，
       // 而「视图不存在」不该把整个域变成 503 —— 退回投影表即可，只是暂时看不见本机刚写的行。

@@ -3978,7 +3978,7 @@
   "updated_at": "2026-12-27T15:27:11.585227Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-27T19:24:16.108000Z",
   "author": "摩托罗拉moto X30Pro MYUI 7.0",
@@ -3995,7 +3995,7 @@
   "updated_at": "2026-12-27T19:24:16.108000Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-27T19:27:14.605000Z",
   "author": "摩托罗拉moto X30Pro MYUI 7.0",
@@ -4012,7 +4012,7 @@
   "updated_at": "2026-12-27T19:27:14.605000Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-27T19:29:10.481000Z",
   "author": "摩托罗拉moto X30Pro MYUI 7.0",
@@ -4029,7 +4029,7 @@
   "updated_at": "2026-12-27T19:29:10.481000Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-27T19:31:47.757000Z",
   "author": "摩托罗拉moto X30Pro MYUI 7.0",
@@ -4046,7 +4046,7 @@
   "updated_at": "2026-12-27T19:31:47.757000Z"
  },
  {
-  "agrees": 1,
+  "agrees": 2,
   "applied": true,
   "applied_at": "2026-12-27T19:42:20.724000Z",
   "author": "摩托罗拉moto X30Pro MYUI 7.0",
@@ -4061,6 +4061,23 @@
   "published_at": null,
   "removal": "Advanced",
   "updated_at": "2026-12-27T19:42:20.724000Z"
+ },
+ {
+  "agrees": 1,
+  "applied": true,
+  "applied_at": "2026-12-28T03:49:17.232000Z",
+  "author": "#36353",
+  "author_id": "36353",
+  "created_at": "2026-12-28T03:49:17.232000Z",
+  "disagrees": 0,
+  "id": 1798429757232916,
+  "name": "Free Fire MAX",
+  "notes": "FPS 144",
+  "pkg": "com.dts.freefiremax",
+  "published": false,
+  "published_at": null,
+  "removal": "Recommended",
+  "updated_at": "2026-12-28T03:49:17.232000Z"
  },
  {
   "agrees": 1,
