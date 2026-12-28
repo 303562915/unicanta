@@ -1233,6 +1233,7 @@ private fun EmailDialog(
     }
 }
 }
+}
 
 @Composable
 private fun EmailStepIndicator(labels: List<String>, activeIndex: Int) {
