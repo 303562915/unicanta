@@ -593,9 +593,10 @@ private fun InAppBrowserScreen(
         cloudBusy = true
         scope.launch {
             try {
-                val token = BrowserVaultCloud.token()
-                val blob = BrowserVaultCloud.load()
-                val plain = blob?.let { CloudVaultCrypto.decrypt(it, token) }
+                val loaded = loadCloudVault()
+                val token = loaded.token
+                val blob = loaded.blob
+                val plain = loaded.plain
                 val restored = plain?.let { CredentialStore.fromJson(it) }
                 if (restored == null) {
                     if (notify) {
@@ -628,10 +629,8 @@ private fun InAppBrowserScreen(
         vaultRestoring = true
         cloudBusy = true
         try {
-            val token = BrowserVaultCloud.token()
-            val blob = BrowserVaultCloud.load()
-            val plain = blob?.let { CloudVaultCrypto.decrypt(it, token) }
-            val restored = plain?.let { CredentialStore.fromJson(it) }
+            val loaded = loadCloudVault()
+            val restored = loaded.plain?.let { CredentialStore.fromJson(it) }
             if (restored != null) {
                 CredentialStore.merge(context, restored)
                 credentials = CredentialStore.all(context)
@@ -668,18 +667,12 @@ private fun InAppBrowserScreen(
         repeat(3) { attempt ->
             delay(if (attempt == 0) 2_000L else 4_000L)
             if (CredentialStore.all(context).isNotEmpty()) return@LaunchedEffect
-            val token = try {
-                BrowserVaultCloud.token()
+            val loaded = try {
+                loadCloudVault()
             } catch (_: Throwable) {
-                ""
+                CloudVaultLoad("", null, null)
             }
-            val blob = try {
-                BrowserVaultCloud.load()
-            } catch (_: Throwable) {
-                null
-            }
-            val plain = blob?.let { CloudVaultCrypto.decrypt(it, token) }
-            val restored = plain?.let { CredentialStore.fromJson(it) }
+            val restored = loaded.plain?.let { CredentialStore.fromJson(it) }
             if (!restored.isNullOrEmpty()) {
                 val count = CredentialStore.merge(context, restored)
                 credentials = CredentialStore.all(context)
@@ -2023,6 +2016,24 @@ private fun toast(context: Context, text: String) {
 private fun isWebUrl(url: String): Boolean {
     val scheme = runCatching { Uri.parse(url).scheme?.lowercase() }.getOrNull()
     return scheme == "http" || scheme == "https"
+}
+
+private data class CloudVaultLoad(
+    val token: String,
+    val blob: String?,
+    val plain: String?,
+)
+
+/** 读取云端密文；旧 token 加密的密文先用 rekey 换成当前 token 再解一次。 */
+private suspend fun loadCloudVault(): CloudVaultLoad {
+    val token = BrowserVaultCloud.token()
+    var blob = BrowserVaultCloud.load()
+    var plain = blob?.let { CloudVaultCrypto.decrypt(it, token) }
+    if (blob != null && plain == null && BrowserVaultCloud.rekey()) {
+        blob = BrowserVaultCloud.load()
+        plain = blob?.let { CloudVaultCrypto.decrypt(it, token) }
+    }
+    return CloudVaultLoad(token, blob, plain)
 }
 
 /** 取当前网页的 host，去掉 `www.`，与 [CredentialStore] 的键一致。 */
