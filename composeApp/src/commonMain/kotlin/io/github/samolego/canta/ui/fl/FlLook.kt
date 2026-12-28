@@ -110,7 +110,7 @@ enum class FlNavBarStyle(val stored: Int) {
     }
 }
 
-/** 悬浮栏默认用极致玻璃，保留旧版的关闭、标准和极致设置。 */
+/** 悬浮栏默认使用实色，只有显式开启玻璃才采样页面。 */
 enum class FlGlass(val stored: Int) {
     None(1),
     Standard(2),
@@ -118,8 +118,7 @@ enum class FlGlass(val stored: Int) {
 
     companion object {
         fun ofStored(value: Int): FlGlass = when (value) {
-            // Protobuf omits zero. Older versions also saved Extreme as zero.
-            0, 4 -> Extreme
+            4 -> Extreme
             2, 3 -> Standard
             else -> None
         }

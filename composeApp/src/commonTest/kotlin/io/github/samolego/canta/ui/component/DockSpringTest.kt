@@ -13,8 +13,8 @@ import kotlin.test.assertTrue
 
 class DockSpringTest {
     @Test
-    fun defaultDockUsesGlassAndExplicitModesRoundTrip() {
-        assertEquals(FlGlass.Extreme, FlGlass.ofStored(AppSettingsProto().liquidGlass))
+    fun defaultDockIsSolidAndExplicitModesRoundTrip() {
+        assertEquals(FlGlass.None, FlGlass.ofStored(AppSettingsProto().liquidGlass))
         assertEquals(FlGlass.None, FlGlass.ofStored(1))
         assertEquals(FlGlass.Standard, FlGlass.ofStored(3))
         assertEquals(FlGlass.Extreme, FlGlass.ofStored(4))
