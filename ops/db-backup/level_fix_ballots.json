@@ -1827,19 +1827,19 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.motorola.regservice",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Advanced",
   "dimension": "level",
   "pkg": "com.motorola.regservice",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.motorola.regservice",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "breaks",
@@ -2271,19 +2271,19 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.qualcomm.qti.xrcb",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Recommended",
   "dimension": "level",
   "pkg": "com.qualcomm.qti.xrcb",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.qualcomm.qti.xrcb",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Recommended",
@@ -2295,19 +2295,19 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.qualcomm.wfd.service",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Advanced",
   "dimension": "level",
   "pkg": "com.qualcomm.wfd.service",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.qualcomm.wfd.service",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "yes",
