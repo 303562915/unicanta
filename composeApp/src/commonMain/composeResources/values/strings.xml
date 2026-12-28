@@ -2963,6 +2963,8 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="pf_email_login_hint">Use the email and password you already set for this profile.</string>
     <string name="pf_email_recover_hint">Enter the code from your inbox, then choose a new password.</string>
     <string name="pf_email_password_label">Password</string>
+    <string name="pf_email_show_password">Show password</string>
+    <string name="pf_email_hide_password">Hide password</string>
     <string name="pf_email_password_again">Confirm password</string>
     <string name="pf_email_password_hint">At least 8 characters</string>
     <string name="pf_email_password_mismatch">The passwords don't match</string>
@@ -2982,7 +2984,7 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="pf_email_error_credentials">Email or password is incorrect.</string>
     <string name="pf_email_error_rate">Too many attempts. Please wait and try again.</string>
     <string name="pf_email_error_password">Use a password between 8 and 128 characters.</string>
-    <string name="pf_email_error_save">The email was verified, but the account could not be saved. Please try again.</string>
+    <string name="pf_email_error_save">Binding didn't finish. Please try again; your verification code is still valid.</string>
     <string name="pf_email_error_password_hash">The password could not be secured. Please try again.</string>
     <string name="pf_email_error_unavailable">Couldn't complete the request. Check your connection and try again.</string>
     <string name="pf_name_label">Name</string>

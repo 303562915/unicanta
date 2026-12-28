@@ -198,7 +198,7 @@ async function requestCode(request, env, body) {
   return json({ ok: true });
 }
 
-async function consumeChallenge(env, { email, purpose, userId, code }) {
+async function verifyChallenge(env, { email, purpose, userId, code }) {
   const challenge = await env.DB.prepare(
     `SELECT user_id, code_fingerprint, expires_at, attempts, consumed_at
        FROM user_email_challenges WHERE email = ? COLLATE NOCASE AND purpose = ?`,
@@ -215,51 +215,67 @@ async function consumeChallenge(env, { email, purpose, userId, code }) {
   if (!constantTimeHexEqual(challenge.code_fingerprint, suppliedFingerprint)) {
     await env.DB.prepare(
       `UPDATE user_email_challenges SET attempts = attempts + 1
-        WHERE email = ? COLLATE NOCASE AND purpose = ? AND consumed_at IS NULL AND attempts < ?`,
-    ).bind(email, purpose, MAX_ATTEMPTS).run();
+        WHERE email = ? COLLATE NOCASE AND purpose = ? AND code_fingerprint = ?
+          AND consumed_at IS NULL AND expires_at > ? AND attempts < ?`,
+    ).bind(email, purpose, challenge.code_fingerprint, now, MAX_ATTEMPTS).run();
     return { error: "invalid_code" };
   }
-  const result = await env.DB.prepare(
-    `UPDATE user_email_challenges SET consumed_at = ?
-      WHERE email = ? COLLATE NOCASE AND purpose = ? AND code_fingerprint = ?
-        AND consumed_at IS NULL AND expires_at > ? AND attempts < ?`,
-  ).bind(now, email, purpose, suppliedFingerprint, now, MAX_ATTEMPTS).run();
-  if (Number(result?.meta?.changes ?? 0) !== 1) return { error: "code_expired" };
-  return { ok: true, userId: String(challenge.user_id || "") };
+  return { ok: true, userId: String(challenge.user_id || ""), codeFingerprint: suppliedFingerprint };
 }
 
-async function setPassword(env, email, password, userId = null) {
+async function setPasswordAfterChallenge(env, { email, password, purpose, userId, codeFingerprint }) {
   if (password.length < PASSWORD_MIN_LENGTH || password.length > 128) return { error: "password_too_short" };
   const credential = await createPasswordCredential(password);
   if (!credential) return { error: "password_hash_failed" };
   const { salt, hash } = credential;
   const now = new Date().toISOString();
+  const nowSeconds = Math.floor(Date.now() / 1000);
   try {
-    if (userId) {
-      const owner = await env.DB.prepare(
-        "SELECT user_id FROM user_email_accounts WHERE email = ? COLLATE NOCASE",
-      ).bind(email).first();
-      if (owner && String(owner.user_id) !== String(userId)) return { error: "email_taken" };
-      await env.DB.prepare(
+    const challengeUpdate = purpose === "recovery"
+      ? `UPDATE user_email_challenges SET consumed_at = ?
+           WHERE email = ? COLLATE NOCASE AND purpose = ? AND user_id = ? AND code_fingerprint = ?
+             AND consumed_at IS NULL AND expires_at > ? AND attempts < ?
+             AND EXISTS (SELECT 1 FROM user_email_accounts WHERE email = ? COLLATE NOCASE AND user_id = ?)`
+      : `UPDATE user_email_challenges SET consumed_at = ?
+           WHERE email = ? COLLATE NOCASE AND purpose = ? AND user_id = ? AND code_fingerprint = ?
+             AND consumed_at IS NULL AND expires_at > ? AND attempts < ?`;
+    const challengeBindings = purpose === "recovery"
+      ? [nowSeconds, email, purpose, String(userId), codeFingerprint, nowSeconds, MAX_ATTEMPTS, email, String(userId)]
+      : [nowSeconds, email, purpose, String(userId), codeFingerprint, nowSeconds, MAX_ATTEMPTS];
+    const accountWrite = purpose === "recovery"
+      ? env.DB.prepare(
+        `UPDATE user_email_accounts SET password_salt = ?, password_hash = ?, updated_at = ?
+          WHERE email = ? COLLATE NOCASE AND user_id = ? AND changes() = 1`,
+      ).bind(salt, hash, now, email, String(userId))
+      : env.DB.prepare(
         `INSERT INTO user_email_accounts (user_id, email, password_salt, password_hash, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?)
+         SELECT ?, ?, ?, ?, ?, ? WHERE changes() = 1
          ON CONFLICT(user_id) DO UPDATE SET email = excluded.email, password_salt = excluded.password_salt,
            password_hash = excluded.password_hash, updated_at = excluded.updated_at`,
-      ).bind(String(userId), email, salt, hash, now, now).run();
-      try {
-        await env.DB.prepare(
-          `INSERT INTO user_emails (user_id, email, updated_at) VALUES (?, ?, ?)
-           ON CONFLICT(user_id) DO UPDATE SET email = excluded.email, updated_at = excluded.updated_at`,
-        ).bind(String(userId), email, now).run();
-      } catch {
-      }
-    } else {
-      await env.DB.prepare(
-        "UPDATE user_email_accounts SET password_salt = ?, password_hash = ?, updated_at = ? WHERE email = ? COLLATE NOCASE",
-      ).bind(salt, hash, now, email).run();
-    }
+      ).bind(String(userId), email, salt, hash, now, now);
+    const results = await env.DB.batch([
+      env.DB.prepare(challengeUpdate).bind(...challengeBindings),
+      accountWrite,
+    ]);
+    if (Number(results?.[0]?.meta?.changes ?? 0) !== 1) return { error: "code_expired" };
+    if (Number(results?.[1]?.meta?.changes ?? 0) !== 1) return { error: "database_write_failed" };
   } catch {
+    if (purpose === "bind") {
+      const owner = await env.DB.prepare(
+        "SELECT user_id FROM user_email_accounts WHERE email = ? COLLATE NOCASE",
+      ).bind(email).first().catch(() => null);
+      if (owner && String(owner.user_id) !== String(userId)) return { error: "email_taken" };
+    }
     return { error: "database_write_failed" };
+  }
+  if (purpose === "bind") {
+    try {
+      await env.DB.prepare(
+        `INSERT INTO user_emails (user_id, email, updated_at) VALUES (?, ?, ?)
+         ON CONFLICT(user_id) DO UPDATE SET email = excluded.email, updated_at = excluded.updated_at`,
+      ).bind(String(userId), email, now).run();
+    } catch {
+    }
   }
   try {
     await env.DB.prepare(
@@ -283,9 +299,11 @@ async function bindEmail(request, env, body) {
     "SELECT user_id FROM user_email_accounts WHERE email = ? COLLATE NOCASE",
   ).bind(email).first();
   if (owner && String(owner.user_id) !== String(identity.userId)) return json({ error: "email_taken" }, 409);
-  const challenge = await consumeChallenge(env, { email, purpose: "bind", userId: identity.userId, code });
+  const challenge = await verifyChallenge(env, { email, purpose: "bind", userId: identity.userId, code });
   if (challenge.error) return json({ error: challenge.error }, challenge.error === "too_many_attempts" ? 429 : 400);
-  const result = await setPassword(env, email, password, String(identity.userId));
+  const result = await setPasswordAfterChallenge(env, {
+    email, password, purpose: "bind", userId: String(identity.userId), codeFingerprint: challenge.codeFingerprint,
+  });
   if (result.error) return json(result, result.error === "email_taken" ? 409 : 400);
   return json({ ok: true, email });
 }
@@ -296,13 +314,15 @@ async function recoverPassword(env, body) {
   const password = String(body.password ?? "");
   if (!email || !/^\d{6}$/.test(code)) return json({ error: "invalid_request" }, 400);
   if (password.length < PASSWORD_MIN_LENGTH || password.length > 128) return json({ error: "password_too_short" }, 400);
-  const challenge = await consumeChallenge(env, { email, purpose: "recovery", userId: null, code });
+  const challenge = await verifyChallenge(env, { email, purpose: "recovery", userId: null, code });
   if (challenge.error) return json({ error: challenge.error }, challenge.error === "too_many_attempts" ? 429 : 400);
   const account = await env.DB.prepare(
     "SELECT user_id FROM user_email_accounts WHERE email = ? COLLATE NOCASE",
   ).bind(email).first();
   if (!account || String(account.user_id) !== challenge.userId) return json({ error: "code_expired" }, 400);
-  const result = await setPassword(env, email, password, String(account.user_id));
+  const result = await setPasswordAfterChallenge(env, {
+    email, password, purpose: "recovery", userId: String(account.user_id), codeFingerprint: challenge.codeFingerprint,
+  });
   if (result.error) return json(result, 400);
   return json({ ok: true });
 }

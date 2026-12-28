@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -118,15 +119,13 @@ import io.github.samolego.canta.generated.resources.pf_email_unbound
 import io.github.samolego.canta.generated.resources.pf_email_bind
 import io.github.samolego.canta.generated.resources.pf_email_login
 import io.github.samolego.canta.generated.resources.pf_email_recover
-import io.github.samolego.canta.generated.resources.pf_email_intro
 import io.github.samolego.canta.generated.resources.pf_email_code_label
 import io.github.samolego.canta.generated.resources.pf_email_send_code
 import io.github.samolego.canta.generated.resources.pf_email_code_sent
 import io.github.samolego.canta.generated.resources.pf_email_code_sent_to
 import io.github.samolego.canta.generated.resources.pf_email_resend_wait
-import io.github.samolego.canta.generated.resources.pf_email_step_email
-import io.github.samolego.canta.generated.resources.pf_email_step_verify
-import io.github.samolego.canta.generated.resources.pf_email_step_password
+import io.github.samolego.canta.generated.resources.pf_email_show_password
+import io.github.samolego.canta.generated.resources.pf_email_hide_password
 import io.github.samolego.canta.generated.resources.pf_email_bind_hint
 import io.github.samolego.canta.generated.resources.pf_email_login_hint
 import io.github.samolego.canta.generated.resources.pf_email_recover_hint
@@ -879,7 +878,6 @@ private fun EmailDialog(
     val errorUnavailable = stringResource(Res.string.pf_email_error_unavailable)
     val resendWait = stringResource(Res.string.pf_email_resend_wait)
     val sendCodeText = stringResource(Res.string.pf_email_send_code)
-    val intro = stringResource(Res.string.pf_email_intro)
     val bindText = stringResource(Res.string.pf_email_bind)
     val loginText = stringResource(Res.string.pf_email_login)
     val recoverText = stringResource(Res.string.pf_email_recover)
@@ -888,9 +886,6 @@ private fun EmailDialog(
     val submitRecover = stringResource(Res.string.pf_email_submit_recover)
     val recoveryDone = stringResource(Res.string.pf_email_recovery_done)
     val codeSentTo = stringResource(Res.string.pf_email_code_sent_to)
-    val stepEmail = stringResource(Res.string.pf_email_step_email)
-    val stepVerify = stringResource(Res.string.pf_email_step_verify)
-    val stepPassword = stringResource(Res.string.pf_email_step_password)
     val modeHint = when (mode) {
         "bind" -> stringResource(Res.string.pf_email_bind_hint)
         "recover" -> stringResource(Res.string.pf_email_recover_hint)
@@ -1035,7 +1030,8 @@ private fun EmailDialog(
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 760.dp),
+                        .heightIn(max = 760.dp)
+                        .fillMaxHeight(0.92f),
                     shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
                     color = MaterialTheme.colorScheme.surface,
                     tonalElevation = 6.dp,
@@ -1077,73 +1073,70 @@ private fun EmailDialog(
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.SemiBold,
                         )
-                        Text(
-                            text = intro,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
                     }
                     TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(Res.string.cancel)) }
                 }
 
-                EmailStepIndicator(
-                    labels = listOf(stepEmail, stepVerify, stepPassword),
-                    activeIndex = when (mode) {
-                        "login" -> 2
-                        "recover" -> if (codeSentFor.startsWith("recovery:")) 2 else 1
-                        else -> if (codeSentFor.startsWith("bind:")) 2 else 1
-                    },
-                )
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.36f),
                 ) {
-                    EmailModeTab(bindText, mode == "bind") {
-                        if (!busy && mode != "bind") {
-                            mode = "bind"
-                            code = ""
-                            password = ""
-                            passwordAgain = ""
-                            passwordVisible = false
-                            passwordAgainVisible = false
-                            codeSentFor = ""
-                            message = null
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(4.dp),
+                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp),
+                    ) {
+                        EmailModeTab(bindText, mode == "bind", modifier = Modifier.weight(1f)) {
+                            if (!busy && mode != "bind") {
+                                mode = "bind"
+                                code = ""
+                                password = ""
+                                passwordAgain = ""
+                                passwordVisible = false
+                                passwordAgainVisible = false
+                                codeSentFor = ""
+                                message = null
+                            }
                         }
-                    }
-                    EmailModeTab(loginText, mode == "login") {
-                        if (!busy && mode != "login") {
-                            mode = "login"
-                            code = ""
-                            password = ""
-                            passwordAgain = ""
-                            passwordVisible = false
-                            passwordAgainVisible = false
-                            codeSentFor = ""
-                            message = null
+                        EmailModeTab(loginText, mode == "login", modifier = Modifier.weight(1f)) {
+                            if (!busy && mode != "login") {
+                                mode = "login"
+                                code = ""
+                                password = ""
+                                passwordAgain = ""
+                                passwordVisible = false
+                                passwordAgainVisible = false
+                                codeSentFor = ""
+                                message = null
+                            }
                         }
-                    }
-                    EmailModeTab(recoverText, mode == "recover") {
-                        if (!busy && mode != "recover") {
-                            mode = "recover"
-                            code = ""
-                            password = ""
-                            passwordAgain = ""
-                            passwordVisible = false
-                            passwordAgainVisible = false
-                            codeSentFor = ""
-                            message = null
+                        EmailModeTab(recoverText, mode == "recover", modifier = Modifier.weight(1f)) {
+                            if (!busy && mode != "recover") {
+                                mode = "recover"
+                                code = ""
+                                password = ""
+                                passwordAgain = ""
+                                passwordVisible = false
+                                passwordAgainVisible = false
+                                codeSentFor = ""
+                                message = null
+                            }
                         }
                     }
                 }
 
-                Text(
-                    text = modeHint,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.34f),
+                ) {
+                    Text(
+                        text = modeHint,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
 
                 OutlinedTextField(
                     value = email,
@@ -1241,7 +1234,9 @@ private fun EmailDialog(
                         IconButton(onClick = { passwordVisible = !passwordVisible }) {
                             Icon(
                                 imageVector = if (passwordVisible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                                contentDescription = null,
+                                contentDescription = stringResource(
+                                    if (passwordVisible) Res.string.pf_email_hide_password else Res.string.pf_email_show_password,
+                                ),
                             )
                         }
                     },
@@ -1264,7 +1259,9 @@ private fun EmailDialog(
                             IconButton(onClick = { passwordAgainVisible = !passwordAgainVisible }) {
                                 Icon(
                                     imageVector = if (passwordAgainVisible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                                    contentDescription = null,
+                                    contentDescription = stringResource(
+                                        if (passwordAgainVisible) Res.string.pf_email_hide_password else Res.string.pf_email_show_password,
+                                    ),
                                 )
                             }
                         },
@@ -1302,54 +1299,19 @@ private fun EmailDialog(
 }
 
 @Composable
-private fun EmailStepIndicator(labels: List<String>, activeIndex: Int) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        labels.forEachIndexed { index, label ->
-            val active = index <= activeIndex
-            Surface(
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(12.dp),
-                color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-            ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(
-                        text = "${index + 1}",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun EmailModeTab(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun EmailModeTab(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Surface(
-        modifier = Modifier.clip(RoundedCornerShape(100.dp)).clickable(onClick = onClick),
-        shape = RoundedCornerShape(100.dp),
+        modifier = modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick),
+        shape = RoundedCornerShape(14.dp),
         color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
     ) {
         Text(
             text = label,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 11.dp),
             style = MaterialTheme.typography.labelLarge,
             color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

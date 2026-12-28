@@ -2899,6 +2899,8 @@
     <string name="pf_email_login_hint">输入已经设置的邮箱和密码，登录到这个个人账号。</string>
     <string name="pf_email_recover_hint">输入收件箱里的验证码，然后设置一个新密码。</string>
     <string name="pf_email_password_label">密码</string>
+    <string name="pf_email_show_password">显示密码</string>
+    <string name="pf_email_hide_password">隐藏密码</string>
     <string name="pf_email_password_again">再次输入密码</string>
     <string name="pf_email_password_hint">至少 8 个字符</string>
     <string name="pf_email_password_mismatch">两次输入的密码不一致</string>
@@ -2918,7 +2920,7 @@
     <string name="pf_email_error_credentials">邮箱或密码不正确。</string>
     <string name="pf_email_error_rate">尝试次数过多，请稍后再试。</string>
     <string name="pf_email_error_password">密码长度需为 8 到 128 个字符。</string>
-    <string name="pf_email_error_save">邮箱已验证，但账号保存失败，请稍后重试。</string>
+    <string name="pf_email_error_save">绑定未完成，请稍后重试；验证码仍可继续使用。</string>
     <string name="pf_email_error_password_hash">密码加密失败，请稍后重试。</string>
     <string name="pf_email_error_unavailable">操作失败，请检查网络后重试。</string>
     <string name="pf_name_label">名字</string>
