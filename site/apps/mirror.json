@@ -376,14 +376,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/MuntashirAkon__AppManager/latest.apk"
     },
     {
-      "asset": "iDroid-v0.12.0.apk",
+      "asset": "iDroid-v0.13.0.apk",
       "name": "iDroid",
       "package": "dev.idroid.panel",
       "repo": "tiann/iDroid",
-      "sha256": "3990d036f47aebf5391faa9812a79b5ca5a536f70c7f93c8b4c9f528ff3fada8",
-      "size": 38136271,
-      "source": "https://github.com/tiann/iDroid/releases/download/v0.12.0/iDroid-v0.12.0.apk",
-      "tag": "v0.12.0",
+      "sha256": "15ce45c1636adc0d69777b6eaf7499c42d876cc20ae7d689790e86d81407ef68",
+      "size": 51703456,
+      "source": "https://github.com/tiann/iDroid/releases/download/v0.13.0/iDroid-v0.13.0.apk",
+      "tag": "v0.13.0",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/tiann__iDroid/latest.apk"
     },
     {
@@ -431,14 +431,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/thejaustin__ShizukuPlus/latest.apk"
     },
     {
-      "asset": "BiliPai-0.15.6.apk",
+      "asset": "BiliPai-0.15.7.apk",
       "name": "BiliPai",
       "package": "com.android.purebilibili",
       "repo": "jay3-yy/BiliPai",
-      "sha256": "f99875c970602639f76f77a643518c5c61e42ea4d03cb37c53231db287d4ccf4",
-      "size": 33412579,
-      "source": "https://github.com/jay3-yy/BiliPai/releases/download/v0.15.6/BiliPai-0.15.6.apk",
-      "tag": "v0.15.6",
+      "sha256": "d0e9dfb85a4f3e92bf49a290f4ac5412574736a9fac96c56d3f610f4e3a14246",
+      "size": 33627247,
+      "source": "https://github.com/jay3-yy/BiliPai/releases/download/v0.15.7/BiliPai-0.15.7.apk",
+      "tag": "v0.15.7",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/jay3-yy__BiliPai/latest.apk"
     },
     {
@@ -530,14 +530,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/bikram-agarwal__ObtainX/latest.apk"
     },
     {
-      "asset": "MineApp-7.1.2.apk",
+      "asset": "MineApp-7.1.4.apk",
       "name": "MineAPP",
       "package": "com.henry.appmanager",
       "repo": "henry-97/MineApp",
-      "sha256": "8497247d88a33b6eb67ae583601b9a2166387e355b2d46c209b6e32b3e776c19",
-      "size": 292258,
-      "source": "https://github.com/henry-97/MineApp/releases/download/v7.1.2/MineApp-7.1.2.apk",
-      "tag": "v7.1.2",
+      "sha256": "cde5ed21c86d9e8340bbf8b59581ea03de1a43051c62ce1aa30f9da54e57a03f",
+      "size": 316834,
+      "source": "https://github.com/henry-97/MineApp/releases/download/v7.1.4/MineApp-7.1.4.apk",
+      "tag": "v7.1.4",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/henry-97__MineApp/latest.apk"
     },
     {
@@ -618,17 +618,6 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/kurikomi-labs__komi-store/latest.apk"
     },
     {
-      "asset": "XingChen-Assistant-v1.2.5.apk",
-      "name": "星辰助手",
-      "package": "com.xingchen.assistant",
-      "repo": "STARSHINE56/StarAssistant",
-      "sha256": "17139ba9e0a4246d212907bb2fba545e16a0a04b7231a070663c3f4ba8c36d26",
-      "size": 9830906,
-      "source": "https://github.com/STARSHINE56/StarAssistant/releases/download/v1.2.5/XingChen-Assistant-v1.2.5.apk",
-      "tag": "v1.2.5",
-      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/STARSHINE56__StarAssistant/latest.apk"
-    },
-    {
       "asset": "Xime-3.8.0-arm64-v8a.apk",
       "name": "Xime",
       "package": "com.kingzcheung.xime",
@@ -640,14 +629,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/ximeiorg__Xime/latest.apk"
     },
     {
-      "asset": "Kazumi_android_2.5.1.apk",
+      "asset": "Kazumi_android_2.5.2.apk",
       "name": "Kazumi",
       "package": "com.predidit.kazumi",
       "repo": "Predidit/Kazumi",
-      "sha256": "45571c536883fb65bb9a95446b0cfc03ed481679c4231a5ae24bd2f301c28a1e",
-      "size": 32858348,
-      "source": "https://github.com/Predidit/Kazumi/releases/download/2.5.1/Kazumi_android_2.5.1.apk",
-      "tag": "2.5.1",
+      "sha256": "106427b6a2dd71c10bd1b7509376de3dddfda455bedaacd0c73b6a4e5a99dff2",
+      "size": 32792812,
+      "source": "https://github.com/Predidit/Kazumi/releases/download/2.5.2/Kazumi_android_2.5.2.apk",
+      "tag": "2.5.2",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/Predidit__Kazumi/latest.apk"
     },
     {
@@ -681,5 +670,5 @@
       "repo": "PeterCxy/Shelter"
     }
   ],
-  "updated_at": "2026-12-28T06:32:23Z"
+  "updated_at": "2026-12-28T22:32:33Z"
 }
