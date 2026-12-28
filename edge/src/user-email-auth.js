@@ -150,11 +150,18 @@ async function requestCode(request, env, body) {
   ).bind(email, purpose, purpose === "recovery" ? String(account.user_id) : userId, codeFingerprint, now, now + CODE_TTL_SECONDS).run();
 
   const { sendSmtpMail } = await import("./smtp.js");
-  await sendSmtpMail(env, {
-    to: email,
-    subject: "UniCanta 邮箱验证码",
-    text: `你的验证码是：${code}\r\n\r\n验证码 10 分钟内有效。若不是你本人操作，请忽略此邮件。`,
-  });
+  try {
+    await sendSmtpMail(env, {
+      to: email,
+      subject: "UniCanta 邮箱验证码",
+      text: `你的验证码是：${code}\r\n\r\n验证码 10 分钟内有效。若不是你本人操作，请忽略此邮件。`,
+    });
+  } catch {
+    await env.DB.prepare(
+      "DELETE FROM user_email_challenges WHERE email = ? COLLATE NOCASE AND purpose = ?",
+    ).bind(email, purpose).run();
+    return json({ error: "email_delivery_failed" }, 502);
+  }
   return json({ ok: true });
 }
 

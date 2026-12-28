@@ -2954,7 +2954,14 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="pf_email_code_label">Email code</string>
     <string name="pf_email_send_code">Send code</string>
     <string name="pf_email_code_sent">Code sent. Check your inbox.</string>
+    <string name="pf_email_code_sent_to">Verification code sent to</string>
     <string name="pf_email_resend_wait">Wait before resending</string>
+    <string name="pf_email_step_email">Email</string>
+    <string name="pf_email_step_verify">Verify</string>
+    <string name="pf_email_step_password">Password</string>
+    <string name="pf_email_bind_hint">Verify this email to bind it to your profile and enable sign-in on other phones.</string>
+    <string name="pf_email_login_hint">Use the email and password you already set for this profile.</string>
+    <string name="pf_email_recover_hint">Enter the code from your inbox, then choose a new password.</string>
     <string name="pf_email_password_label">Password</string>
     <string name="pf_email_password_again">Confirm password</string>
     <string name="pf_email_password_hint">At least 8 characters</string>
@@ -2968,6 +2975,10 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="pf_email_error_code">That code is incorrect. Check it and try again.</string>
     <string name="pf_email_error_expired">That code expired or has been used. Request a new one.</string>
     <string name="pf_email_error_taken">That email is already linked to another profile.</string>
+    <string name="pf_email_error_unauthorized">This profile session has expired. Reopen the page and try again.</string>
+    <string name="pf_email_error_network">Network unavailable. Check your connection and try again.</string>
+    <string name="pf_email_error_request">The request was rejected. Check the email and try again.</string>
+    <string name="pf_email_error_mail">The email could not be sent. Check the address and try again.</string>
     <string name="pf_email_error_credentials">Email or password is incorrect.</string>
     <string name="pf_email_error_rate">Too many attempts. Please wait and try again.</string>
     <string name="pf_email_error_password">Use a password between 8 and 128 characters.</string>

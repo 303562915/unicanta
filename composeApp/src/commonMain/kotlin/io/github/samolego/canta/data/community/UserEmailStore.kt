@@ -17,7 +17,10 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
-data class UserEmailActionResult(val error: String = "") {
+data class UserEmailActionResult(
+    val error: String = "",
+    val status: Int = 0,
+) {
     val success: Boolean get() = error.isBlank()
 }
 
@@ -73,8 +76,11 @@ class UserEmailStore(
             put("email", email.trim())
             put("purpose", purpose)
         }
-        val (payload, error) = accountRequest(body, proof)
-        return UserEmailActionResult(error.ifBlank { if (payload?.get("ok")?.jsonPrimitive?.contentOrNull == "true") "" else "service_unavailable" })
+        val (payload, error, status) = accountRequest(body, proof)
+        return UserEmailActionResult(
+            error = error.ifBlank { if (payload?.get("ok")?.jsonPrimitive?.contentOrNull == "true") "" else "service_unavailable" },
+            status = status,
+        )
     }
 
     suspend fun bind(email: String, code: String, password: String): UserEmailActionResult {
@@ -86,8 +92,11 @@ class UserEmailStore(
             put("code", code.trim())
             put("password", password)
         }
-        val (payload, error) = accountRequest(body, proof)
-        val result = UserEmailActionResult(error.ifBlank { if (payload?.get("ok")?.jsonPrimitive?.contentOrNull == "true") "" else "service_unavailable" })
+        val (payload, error, status) = accountRequest(body, proof)
+        val result = UserEmailActionResult(
+            error = error.ifBlank { if (payload?.get("ok")?.jsonPrimitive?.contentOrNull == "true") "" else "service_unavailable" },
+            status = status,
+        )
         if (result.success) cachedEmail = email.trim().lowercase()
         return result
     }
@@ -99,8 +108,11 @@ class UserEmailStore(
             put("code", code.trim())
             put("password", password)
         }
-        val (payload, error) = accountRequest(body)
-        return UserEmailActionResult(error.ifBlank { if (payload?.get("ok")?.jsonPrimitive?.contentOrNull == "true") "" else "service_unavailable" })
+        val (payload, error, status) = accountRequest(body)
+        return UserEmailActionResult(
+            error = error.ifBlank { if (payload?.get("ok")?.jsonPrimitive?.contentOrNull == "true") "" else "service_unavailable" },
+            status = status,
+        )
     }
 
     suspend fun login(email: String, password: String, deviceKey: String): UserEmailLoginResult {
@@ -113,7 +125,7 @@ class UserEmailStore(
             put("token", deviceToken)
             put("deviceKey", deviceKey.trim())
         }
-        val (payload, error) = accountRequest(body)
+        val (payload, error, _) = accountRequest(body)
         if (error.isNotBlank()) return UserEmailLoginResult(error = error)
         val userId = payload?.get("userId")?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: 0L
         if (userId <= 0L) return UserEmailLoginResult(error = "service_unavailable")
@@ -127,7 +139,7 @@ class UserEmailStore(
     private suspend fun accountRequest(
         body: kotlinx.serialization.json.JsonObject,
         proof: String = "",
-    ): Pair<kotlinx.serialization.json.JsonObject?, String> {
+    ): Triple<kotlinx.serialization.json.JsonObject?, String, Int> {
         val result = runCatching {
             withTimeoutOrNull(20_000L) {
                 val response = client.post("${baseUrl.trimEnd('/')}/api/v1/email-account") {
@@ -138,14 +150,26 @@ class UserEmailStore(
                 val payload = runCatching {
                     json.parseToJsonElement(response.bodyAsText()).jsonObject
                 }.getOrNull()
+                val status = response.status.value
                 if (response.status.isSuccess()) {
-                    payload to ""
+                    Triple(payload, "", status)
                 } else {
-                    null to (payload?.get("error")?.jsonPrimitive?.contentOrNull ?: "service_unavailable")
+                    Triple(
+                        null,
+                        payload?.get("error")?.jsonPrimitive?.contentOrNull
+                            ?: when (status) {
+                                401 -> "unauthorized"
+                                409 -> "conflict"
+                                429 -> "rate_limited"
+                                503 -> "service_unavailable"
+                                else -> "request_failed"
+                            },
+                        status,
+                    )
                 }
             }
         }.getOrNull()
-        return result ?: (null to "service_unavailable")
+        return result ?: Triple(null, "network_error", 0)
     }
 
 }

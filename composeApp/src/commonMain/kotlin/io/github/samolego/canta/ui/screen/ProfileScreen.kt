@@ -107,11 +107,17 @@ import io.github.samolego.canta.generated.resources.pf_email_bind
 import io.github.samolego.canta.generated.resources.pf_email_login
 import io.github.samolego.canta.generated.resources.pf_email_recover
 import io.github.samolego.canta.generated.resources.pf_email_intro
-import io.github.samolego.canta.generated.resources.pf_email_verified_info
 import io.github.samolego.canta.generated.resources.pf_email_code_label
 import io.github.samolego.canta.generated.resources.pf_email_send_code
 import io.github.samolego.canta.generated.resources.pf_email_code_sent
+import io.github.samolego.canta.generated.resources.pf_email_code_sent_to
 import io.github.samolego.canta.generated.resources.pf_email_resend_wait
+import io.github.samolego.canta.generated.resources.pf_email_step_email
+import io.github.samolego.canta.generated.resources.pf_email_step_verify
+import io.github.samolego.canta.generated.resources.pf_email_step_password
+import io.github.samolego.canta.generated.resources.pf_email_bind_hint
+import io.github.samolego.canta.generated.resources.pf_email_login_hint
+import io.github.samolego.canta.generated.resources.pf_email_recover_hint
 import io.github.samolego.canta.generated.resources.pf_email_password_label
 import io.github.samolego.canta.generated.resources.pf_email_password_again
 import io.github.samolego.canta.generated.resources.pf_email_password_hint
@@ -125,6 +131,10 @@ import io.github.samolego.canta.generated.resources.pf_email_login_notice
 import io.github.samolego.canta.generated.resources.pf_email_error_code
 import io.github.samolego.canta.generated.resources.pf_email_error_expired
 import io.github.samolego.canta.generated.resources.pf_email_error_taken
+import io.github.samolego.canta.generated.resources.pf_email_error_unauthorized
+import io.github.samolego.canta.generated.resources.pf_email_error_network
+import io.github.samolego.canta.generated.resources.pf_email_error_request
+import io.github.samolego.canta.generated.resources.pf_email_error_mail
 import io.github.samolego.canta.generated.resources.pf_email_error_credentials
 import io.github.samolego.canta.generated.resources.pf_email_error_rate
 import io.github.samolego.canta.generated.resources.pf_email_error_password
@@ -840,6 +850,10 @@ private fun EmailDialog(
     val errorCode = stringResource(Res.string.pf_email_error_code)
     val errorExpired = stringResource(Res.string.pf_email_error_expired)
     val errorTaken = stringResource(Res.string.pf_email_error_taken)
+    val errorUnauthorized = stringResource(Res.string.pf_email_error_unauthorized)
+    val errorNetwork = stringResource(Res.string.pf_email_error_network)
+    val errorRequest = stringResource(Res.string.pf_email_error_request)
+    val errorMail = stringResource(Res.string.pf_email_error_mail)
     val errorCredentials = stringResource(Res.string.pf_email_error_credentials)
     val errorRate = stringResource(Res.string.pf_email_error_rate)
     val errorPassword = stringResource(Res.string.pf_email_error_password)
@@ -847,7 +861,6 @@ private fun EmailDialog(
     val resendWait = stringResource(Res.string.pf_email_resend_wait)
     val sendCodeText = stringResource(Res.string.pf_email_send_code)
     val intro = stringResource(Res.string.pf_email_intro)
-    val verifiedInfo = stringResource(Res.string.pf_email_verified_info)
     val bindText = stringResource(Res.string.pf_email_bind)
     val loginText = stringResource(Res.string.pf_email_login)
     val recoverText = stringResource(Res.string.pf_email_recover)
@@ -855,6 +868,15 @@ private fun EmailDialog(
     val submitLogin = stringResource(Res.string.pf_email_submit_login)
     val submitRecover = stringResource(Res.string.pf_email_submit_recover)
     val recoveryDone = stringResource(Res.string.pf_email_recovery_done)
+    val codeSentTo = stringResource(Res.string.pf_email_code_sent_to)
+    val stepEmail = stringResource(Res.string.pf_email_step_email)
+    val stepVerify = stringResource(Res.string.pf_email_step_verify)
+    val stepPassword = stringResource(Res.string.pf_email_step_password)
+    val modeHint = when (mode) {
+        "bind" -> stringResource(Res.string.pf_email_bind_hint)
+        "recover" -> stringResource(Res.string.pf_email_recover_hint)
+        else -> stringResource(Res.string.pf_email_login_hint)
+    }
 
     LaunchedEffect(cooldown) {
         if (cooldown > 0) {
@@ -867,6 +889,11 @@ private fun EmailDialog(
         "invalid_code" -> errorCode
         "code_expired", "too_many_attempts" -> errorExpired
         "email_taken" -> errorTaken
+        "conflict" -> errorTaken
+        "unauthorized", "identity_unavailable" -> errorUnauthorized
+        "network_error" -> errorNetwork
+        "email_delivery_failed" -> errorMail
+        "invalid_request", "request_failed" -> errorRequest
         "invalid_credentials" -> errorCredentials
         "rate_limited" -> errorRate
         "password_too_short" -> errorPassword
@@ -974,15 +1001,15 @@ private fun EmailDialog(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Surface(
-                        modifier = Modifier.size(48.dp),
-                        shape = CircleShape,
+                        modifier = Modifier.size(52.dp),
+                        shape = RoundedCornerShape(18.dp),
                         color = MaterialTheme.colorScheme.primaryContainer,
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.AlternateEmail,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(12.dp),
+                            modifier = Modifier.padding(13.dp),
                         )
                     }
                     Spacer(Modifier.width(14.dp))
@@ -1000,6 +1027,15 @@ private fun EmailDialog(
                     }
                     TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(Res.string.cancel)) }
                 }
+
+                EmailStepIndicator(
+                    labels = listOf(stepEmail, stepVerify, stepPassword),
+                    activeIndex = when (mode) {
+                        "login" -> 2
+                        "recover" -> if (codeSentFor.startsWith("recovery:")) 2 else 1
+                        else -> if (codeSentFor.startsWith("bind:")) 2 else 1
+                    },
+                )
 
                 Row(
                     modifier = Modifier
@@ -1040,7 +1076,7 @@ private fun EmailDialog(
                 }
 
                 Text(
-                    text = verifiedInfo,
+                    text = modeHint,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1084,7 +1120,21 @@ private fun EmailDialog(
                             onClick = { sendCode(if (mode == "bind") "bind" else "recovery") },
                             enabled = !busy && cooldown == 0 && EMAIL_PATTERN.matches(email.trim()),
                         ) {
-                            Text(if (cooldown > 0) resendWait else sendCodeText)
+                            Text(if (cooldown > 0) "$resendWait ${cooldown}s" else sendCodeText)
+                        }
+                    }
+                    if (codeSentFor == "${if (mode == "bind") "bind" else "recovery"}:${email.trim().lowercase()}") {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                        ) {
+                            Text(
+                                text = "$codeSentTo ${email.trim()}",
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
                         }
                     }
                 }
@@ -1136,6 +1186,43 @@ private fun EmailDialog(
                         Spacer(Modifier.width(10.dp))
                     }
                     Text(when (mode) { "bind" -> submitBind; "recover" -> submitRecover; else -> submitLogin })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmailStepIndicator(labels: List<String>, activeIndex: Int) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        labels.forEachIndexed { index, label ->
+            val active = index <= activeIndex
+            Surface(
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(12.dp),
+                color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = "${index + 1}",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }
