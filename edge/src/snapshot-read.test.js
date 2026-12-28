@@ -150,7 +150,9 @@ class FakeD1 {
       async all() {
         db.calls.push({ sql, args });
         // 视图名先认：`FROM plans_visible` 里不含任何投影表名，认不出来就会被当成「空表」。
-        const viewName = Object.keys(VIEWS).find((name) => sql.includes(name));
+        // `plans_order_keys` 是触发器维护的可见方案排序键表，替身按视图同口径投影。
+        const keyView = sql.includes("plans_order_keys") ? "plans_visible" : null;
+        const viewName = keyView ?? Object.keys(VIEWS).find((name) => sql.includes(name));
         const table = viewName ? VIEWS[viewName] : TABLE_NAMES.find((name) => sql.includes(name));
         const projected = db.emptyTables.has(table) ? [] : [...(db.rows[table] ?? [])];
         // 视图 = 投影行 + 本地写行；`localRows` 里的行是「视图已经合成好的形状」（含 source_id_order）。
@@ -888,8 +890,14 @@ describe("write-readback union (0015)", () => {
     // 数据查询走视图，清单的 count(*) 仍然只对投影表跑。
     const dataSql = db.calls.filter((call) => call.sql.includes("LIMIT ?")).map((call) => call.sql);
     expect(dataSql).toHaveLength(1);
-    expect(dataSql[0]).toMatch(/_visible/);
-    expect(dataSql[0]).not.toMatch(/_snapshot/);
+    if (path === "/api/v1/plans") {
+      // 无筛选的方案列表第一段走 plans_order_keys 快表；回表仍走并集视图。
+      expect(dataSql[0]).toContain("plans_order_keys");
+      expect(db.calls.some((call) => call.sql.includes("FROM plans_visible") && call.sql.includes(" IN ("))).toBe(true);
+    } else {
+      expect(dataSql[0]).toMatch(/_visible/);
+      expect(dataSql[0]).not.toMatch(/_snapshot/);
+    }
     const counts = db.calls.filter((call) => call.sql.includes("count(*) AS n"));
     expect(counts).toHaveLength(1);
     expect(counts[0].sql).toMatch(/_snapshot/);
@@ -1000,7 +1008,12 @@ describe("write-readback union (0015)", () => {
       expect((await request(path, "GET", db)).status).toBe(200);
       const dataSql = db.calls.filter((call) => call.sql.includes("LIMIT ?")).map((call) => call.sql);
       expect(dataSql).toHaveLength(1);
-      expect(dataSql[0]).toMatch(/_visible/);
+      if (path === "/api/v1/plans") {
+        expect(dataSql[0]).toContain("plans_order_keys");
+        expect(db.calls.some((call) => call.sql.includes("FROM plans_visible") && call.sql.includes(" IN ("))).toBe(true);
+      } else {
+        expect(dataSql[0]).toMatch(/_visible/);
+      }
       // 清单的 count(*) 仍然只对投影表跑：拿视图去核 row_count 会让整域 fail-closed。
       const counts = db.calls.filter((call) => call.sql.includes("count(*) AS n")).map((call) => call.sql);
       expect(counts).toHaveLength(1);
