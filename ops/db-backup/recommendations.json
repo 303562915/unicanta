@@ -390,8 +390,8 @@
   "url": "https://github.com/pass-with-high-score/universal-installer"
  },
  {
-  "agree": 4,
-  "applied": true,
+  "agree": 5,
+  "applied": false,
   "author": "蜡笔小新",
   "author_id": "26811",
   "category": "files",
