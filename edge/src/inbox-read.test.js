@@ -280,6 +280,10 @@ class FakeInboxD1 {
     let args = [];
     const respond = () => {
       db.calls.push({ sql, args });
+      if (sql.includes("FROM inbox_summary_cache")) return null;
+      if (sql.includes("INSERT INTO inbox_summary_cache")) {
+        return { results: [], success: true, meta: { changes: 1 } };
+      }
       if (sql.includes("identity_credential_fingerprint")) {
         const token = db.t.tokens[args[0]];
         return token ? { user_id: token.userId, display_name: token.displayName } : null;

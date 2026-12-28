@@ -65,6 +65,8 @@ const MAX_OFFSET = 1000;
 const MAX_BODY_LENGTH = 4000;
 const MAX_BODY_FIELD = 2000;
 const MAX_SEEN_BODY_BYTES = 4096;
+/** 收件箱摘要缓存有效期：同一用户同一组游标在此时间内复用上次结果。 */
+const SUMMARY_CACHE_TTL_MS = 20_000;
 
 /** 摘要里每类对应的键：客户端读前四个，多出来的键它不管（`parseKindSummary` 只挑认识的）。 */
 const InboxKindKeys = Object.freeze(CLIENT_KINDS.slice(0, 4));
@@ -883,6 +885,23 @@ async function readSummary(request, env) {
     effective[kind] = laterStamp(query.cursors[kind] ?? null, stored[kind] ?? null);
   }
   const cursors = Object.fromEntries(InboxKindKeys.map((kind) => [kind, effective[kind] ?? null]));
+  // 摘要缓存：同一用户、同一组游标 20 秒内直接复用上次结果，不再重跑整条 SUMMARY_SQL。
+  // 游标（已读位置）一变 key 就不匹配；20 秒内新到的消息最多晚 20 秒体现在红点上。
+  const cursorsKey = InboxKindKeys.map((kind) => cursors[kind] ?? "").join("|");
+  const cacheNow = Date.now();
+  try {
+    const cached = await env.DB.prepare(
+      "SELECT cursors_key, body_json, computed_at FROM inbox_summary_cache WHERE user_id = ?1 LIMIT 1",
+    ).bind(userId).first();
+    if (cached && cached.cursors_key === cursorsKey
+        && cacheNow - Number(cached.computed_at) < SUMMARY_CACHE_TTL_MS) {
+      const body = JSON.parse(cached.body_json);
+      body.checked_at = canonicalUtcNow();
+      return jsonResponse(body, 200);
+    }
+  } catch {
+    // 缓存表还没迁移 / 读失败：照常现算，不影响摘要本身。
+  }
   const row = await env.DB.prepare(SUMMARY_SQL).bind(...summaryParams({
     who: userId,
     name: displayName,
@@ -914,6 +933,18 @@ async function readSummary(request, env) {
     seen: Object.fromEntries(Object.entries(effective).filter(([, stamp]) => Boolean(stamp))),
     seen_at: latestSeen(effective),
   };
+  try {
+    await env.DB.prepare(
+      `INSERT INTO inbox_summary_cache (user_id, cursors_key, body_json, computed_at)
+       VALUES (?1, ?2, ?3, ?4)
+       ON CONFLICT(user_id) DO UPDATE SET
+         cursors_key = excluded.cursors_key,
+         body_json = excluded.body_json,
+         computed_at = excluded.computed_at`,
+    ).bind(userId, cursorsKey, JSON.stringify(body), cacheNow).run();
+  } catch {
+    // 写缓存失败不影响这次返回。
+  }
   return jsonResponse(body, 200);
 }
 
