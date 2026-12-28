@@ -35,7 +35,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.LocationOn
-import androidx.compose.material.icons.rounded.NewReleases
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Star
@@ -272,7 +272,7 @@ internal fun HaokaScreen(
                 actions = {
                     IconButton(onClick = onOpenUpdates) {
                         Icon(
-                            imageVector = Icons.Rounded.NewReleases,
+                            imageVector = Icons.Rounded.Lock,
                             contentDescription = stringResource(Res.string.haoka_updates_title),
                         )
                     }

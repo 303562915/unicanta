@@ -3945,6 +3945,7 @@
     <string name="violet_module_note">需要 root；刷入完成後重啟生效。模組 zip 會先複製到應用程式快取。</string>
     <!-- 172 號卡 -->
     <string name="haoka_title">流量卡</string>
+    <string name="haoka_private_title">私域卡</string>
     <string name="haoka_about_subtitle">低價流量卡 · 線上辦理</string>
     <string name="haoka_tab_store">商品</string>
     <string name="haoka_tab_agent">代理商品</string>

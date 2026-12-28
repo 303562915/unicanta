@@ -117,7 +117,7 @@ import io.github.samolego.canta.generated.resources.sponsor_alipay_code
 import io.github.samolego.canta.generated.resources.about_tagline
 import io.github.samolego.canta.generated.resources.about_title
 import io.github.samolego.canta.generated.resources.about_update_available
-import io.github.samolego.canta.generated.resources.haoka_title
+import io.github.samolego.canta.generated.resources.haoka_private_title
 import io.github.samolego.canta.generated.resources.about_update_history
 import io.github.samolego.canta.generated.resources.about_update_history_collapse
 import io.github.samolego.canta.generated.resources.about_update_history_expand
@@ -153,8 +153,6 @@ import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.SettingsChevron
 import io.github.samolego.canta.ui.component.UnreadDot
 import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
-import io.github.samolego.canta.ui.fl.FlGlyphIcon
-import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlProgressBar
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.FlText
@@ -498,12 +496,14 @@ internal fun AboutScreen(
                 onToggle = { settingsViewModel.saveSponsorsExpanded(!sponsorsExpanded) },
                 onOpenProfile = onOpenProfile,
             )
-            // 「贡献者」下面就是私域商品入口，用锁形标志和普通公共商店区分开。
-            AppLinkCard(
-                glyph = FlGlyphs.lock,
-                title = stringResource(Res.string.haoka_title),
+            // 私域卡入口与关于页的其他链接分开显示。
+            Button(
                 onClick = onOpenHaoka,
-            )
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
+                shape = RoundedCornerShape(18.dp),
+            ) {
+                Text(stringResource(Res.string.haoka_private_title))
+            }
             // 「最新版本下载」里同时放最近一版更新说明；下载页地址就是卡片下面显示的 IO 原地址。
             LatestDownloadCard(
                 latestEntry = updateCenter.history.firstOrNull(),

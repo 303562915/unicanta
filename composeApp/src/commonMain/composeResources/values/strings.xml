@@ -4306,6 +4306,7 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="violet_module_note">Needs root; reboot after installing. Module zips are copied into the app cache first.</string>
     <!-- 172 号卡 -->
     <string name="haoka_title">SIM cards</string>
+    <string name="haoka_private_title">Private cards</string>
     <string name="haoka_about_subtitle">Low-cost data SIM cards</string>
     <string name="haoka_tab_store">SIM cards</string>
     <string name="haoka_tab_agent">Agent products</string>
