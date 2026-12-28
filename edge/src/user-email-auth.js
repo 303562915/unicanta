@@ -3,7 +3,7 @@ import { ensureIdentity } from "./user-email.js";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const CODE_TTL_SECONDS = 10 * 60;
-const PASSWORD_ITERATIONS = 210_000;
+const PASSWORD_ITERATIONS = 100_000;
 const PASSWORD_MIN_LENGTH = 8;
 const MAX_ATTEMPTS = 5;
 
