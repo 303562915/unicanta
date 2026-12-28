@@ -109,10 +109,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.samolego.canta.data.community.BrowserVaultCloud
+import io.github.samolego.canta.ui.fl.FlBarButton
+import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlProgressBar
 import io.github.samolego.canta.ui.theme.CantaTheme
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -596,7 +599,15 @@ private fun InAppBrowserScreen(
                 val restored = plain?.let { CredentialStore.fromJson(it) }
                 if (restored == null) {
                     if (notify) {
-                        toast(context, if (blob == null) "云端还没有备份，或读取失败" else "云端备份无法解密")
+                        val message = when {
+                            token.isEmpty() -> "当前身份还没有准备好，请稍后重试"
+                            blob == null && BrowserVaultCloud.lastFailureWasNetwork -> "网络未连接，读取云端失败"
+                            blob == null && !BrowserVaultCloud.lastError.isNullOrBlank() ->
+                                "云端读取失败：${BrowserVaultCloud.lastError}"
+                            blob == null -> "云端没有当前身份的备份"
+                            else -> "云端备份无法解密"
+                        }
+                        toast(context, message)
                     }
                     return@launch
                 }
@@ -631,6 +642,52 @@ private fun InAppBrowserScreen(
             vaultRestoring = false
             cloudBusy = false
             vaultReady = true
+        }
+    }
+
+    /** 把刚恢复出来的账号重新填进当前登录页（SPA 页面也可能已经渲染完表单）。 */
+    fun applySavedCredentialToCurrentPage() {
+        val view = webView ?: return
+        val host = hostOf(view.url) ?: return
+        val credential = CredentialStore.get(context, host) ?: return
+        view.evaluateJavascript(LOGIN_HOOK_JS, null)
+        val script = autofillScript(credential)
+        view.evaluateJavascript(script, null)
+        Handler(Looper.getMainLooper()).postDelayed({
+            runCatching {
+                if (hostOf(view.url) == credential.host) {
+                    view.evaluateJavascript(script, null)
+                }
+            }
+        }, 1200)
+    }
+
+    LaunchedEffect(Unit) {
+        // 重装后 token 可能还在由设备键认回，第一次读取云端会落空；本机为空时稍后补拉几次。
+        if (CredentialStore.all(context).isNotEmpty()) return@LaunchedEffect
+        repeat(3) { attempt ->
+            delay(if (attempt == 0) 2_000L else 4_000L)
+            if (CredentialStore.all(context).isNotEmpty()) return@LaunchedEffect
+            val token = try {
+                BrowserVaultCloud.token()
+            } catch (_: Throwable) {
+                ""
+            }
+            val blob = try {
+                BrowserVaultCloud.load()
+            } catch (_: Throwable) {
+                null
+            }
+            val plain = blob?.let { CloudVaultCrypto.decrypt(it, token) }
+            val restored = plain?.let { CredentialStore.fromJson(it) }
+            if (!restored.isNullOrEmpty()) {
+                val count = CredentialStore.merge(context, restored)
+                credentials = CredentialStore.all(context)
+                if (count > 0) {
+                    applySavedCredentialToCurrentPage()
+                    return@LaunchedEffect
+                }
+            }
         }
     }
 
@@ -693,18 +750,17 @@ private fun InAppBrowserScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 6.dp, end = 8.dp, top = 6.dp, bottom = 8.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            IconButton(onClick = { onFinish() }, modifier = Modifier.size(44.dp)) {
-                Icon(
-                    imageVector = BrowserIcons.Close,
-                    contentDescription = "退出网页",
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
+            FlBarButton(
+                glyph = FlGlyphs.arrowBack,
+                contentDescription = "返回",
+                onClick = { onFinish() },
+                iconSize = 22.dp,
+                filled = false,
+            )
             Surface(
                 modifier = Modifier
                     .weight(1f)
@@ -1211,6 +1267,7 @@ private fun InAppBrowserScreen(
             BrowserSheetAction("账号密码", BrowserIcons.Lock, onClick = {
                 credentials = CredentialStore.all(context)
                 panel = BrowserPanel.CREDENTIALS
+                if (credentials.isEmpty()) restoreVault()
             }),
             BrowserSheetAction(
                 label = if (isBookmarked) "取消书签" else "添加书签",
@@ -1825,20 +1882,44 @@ private fun BrowserCredentialsPanel(
             IconButton(onClick = onCopyAll, enabled = credentials.isNotEmpty()) {
                 Icon(BrowserIcons.Copy, contentDescription = "复制全部")
             }
-            IconButton(onClick = onBackup, enabled = !busy && credentials.isNotEmpty()) {
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            TextButton(onClick = onBackup, enabled = !busy && credentials.isNotEmpty()) {
                 Icon(
                     imageVector = BrowserIcons.CloudUpload,
-                    contentDescription = if (busy) "同步中" else "上传到云端",
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
                 )
+                Spacer(Modifier.width(4.dp))
+                Text("上传到云端")
             }
-            IconButton(onClick = onRestore, enabled = !busy) {
-                Icon(BrowserIcons.CloudDownload, contentDescription = "从云端恢复")
+            TextButton(onClick = onRestore, enabled = !busy) {
+                Icon(
+                    imageVector = BrowserIcons.CloudDownload,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(4.dp))
+                Text("从云端下载")
+            }
+            if (busy) {
+                Text(
+                    text = "同步中…",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
         if (credentials.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
-                    text = "还没有保存过账号密码：在登录页点登录按钮时会询问是否保存；也可以点右上角导入 Google 密码 CSV",
+                    text = "本机还没有保存过账号密码。若之前上传过云端，点上方“从云端下载”恢复；也可以在登录页保存，或点右上角导入 Google 密码 CSV。",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 24.dp),
                 )

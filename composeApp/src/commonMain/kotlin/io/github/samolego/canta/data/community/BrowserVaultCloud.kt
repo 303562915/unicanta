@@ -35,6 +35,7 @@ object BrowserVaultCloud {
     suspend fun token(): String = rpc?.token().orEmpty()
 
     val lastError: String? get() = rpc?.lastError
+    val lastFailureWasNetwork: Boolean get() = rpc?.lastFailureWasNetwork == true
 
     suspend fun save(payload: String): Boolean = lock.withLock {
         val client = rpc ?: return@withLock false
