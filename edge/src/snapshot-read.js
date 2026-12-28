@@ -224,6 +224,7 @@ const SNAPSHOT_PARAMS = ["limit", "before", "category", "brand", "model", "rom",
 // 为什么不并进 `SNAPSHOT_PARAMS`：那个数组是四条 0002 路由共用的，加进去等于让推荐 / 机场 / 众筹
 // 也「接受」`?owner=` / `?id=` —— 接受却忽略正是这里最不该有的行为（调用方会把「没过滤」读成「没有行」）。
 const PLAN_PARAMS = [...SNAPSHOT_PARAMS, "owner", "id"];
+const AIRPORT_PARAMS = [...SNAPSHOT_PARAMS, "ids"];
 const PACKAGE_PARAMS = ["limit", "before", "package"];
 // 0006 shapes. Each one lists only the filters its table can actually answer: a post list understands
 // `category`, a reply list understands `post`, the sponsor wall understands neither, and the package
@@ -281,7 +282,7 @@ const ROUTES = {
     select: `id,name,url,summary,kind,author,author_id,created_at,approved,has_subscription,agrees,disagrees,stars,rating_count,detail_json`,
     // 后台机场管理可以手动调整顺序；没有排过的行沿用原来的 id 倒序排在后面。
     orderBy: "coalesce((SELECT o.position FROM airport_entry_order o WHERE o.entry_id = id), 999999) ASC, source_id_order DESC",
-    params: SNAPSHOT_PARAMS,
+    params: AIRPORT_PARAMS,
     // 带 token 时每行多一个 `mine`（true 认同 / false 不认同 / null 没投过或没问到），
     // 机场页据此点亮「我点过 / 我赞过」的按钮，不再只靠手机本地记忆。
     mine: { table: "airport_votes", idColumn: "entry_id", whoColumn: "voter", field: "mine", mode: "agree" },
@@ -684,16 +685,22 @@ async function fetchListRows(env, source, route, where, binds, limit, orderBy) {
   const hasMore = keyRows.length > limit;
   const pageKeys = keyRows.slice(0, limit).map((row) => row[keyColumn]);
   if (pageKeys.length === 0) return { results: [], hasMore: false };
-  const marks = pageKeys.map(() => "?").join(",");
   // 调用方传进来的 where 是完整子句（含前导 WHERE），这里已经写过 WHERE，拼 AND 时要去掉它。
   const extra = where ? ` AND ${where.replace(/^\s*WHERE\s+/i, "")}` : "";
-  const full = await env.DB.prepare(
-    `SELECT ${route.select}, source_id_order FROM ${source} WHERE ${keyColumn} IN (${marks})${extra}`,
-  ).bind(...pageKeys, ...binds).all();
+  // D1 每条语句最多 100 个绑定参数：limit=100 再带 before/过滤就会超（101 个），
+  // 实测会抛错并落到下面的投影表兜底甚至 503。按剩余预算把主键分块查。
+  const chunkBudget = Math.max(1, 100 - binds.length);
   const byKey = new Map();
-  for (const row of full?.results ?? []) {
-    const key = row[keyColumn];
-    if (!byKey.has(key)) byKey.set(key, row);
+  for (let offset = 0; offset < pageKeys.length; offset += chunkBudget) {
+    const chunk = pageKeys.slice(offset, offset + chunkBudget);
+    const marks = chunk.map(() => "?").join(",");
+    const full = await env.DB.prepare(
+      `SELECT ${route.select}, source_id_order FROM ${source} WHERE ${keyColumn} IN (${marks})${extra}`,
+    ).bind(...chunk, ...binds).all();
+    for (const row of full?.results ?? []) {
+      const key = row[keyColumn];
+      if (!byKey.has(key)) byKey.set(key, row);
+    }
   }
   const ordered = pageKeys.map((key) => byKey.get(key)).filter(Boolean);
   return { results: ordered, hasMore };
@@ -744,7 +751,17 @@ export async function readSnapshot(request, env, kind) {
     }
     const filters = [];
     const binds = [];
-    if (kind === "recommendations") {
+    if (kind === "airportEntries") {
+      const rawIds = url.searchParams.get("ids");
+      if (rawIds !== null) {
+        const ids = [...new Set(rawIds.split(","))];
+        if (ids.length === 0 || ids.length > 100 || ids.some((id) => !/^[1-9][0-9]{0,19}$/.test(id))) {
+          return json({ error: "invalid_query" }, 400);
+        }
+        filters.push(`id IN (${ids.map(() => "?").join(",")})`);
+        binds.push(...ids);
+      }
+    } else if (kind === "recommendations") {
       const category = url.searchParams.get("category");
       if (category) { filters.push("category = ?"); binds.push(category); }
     } else if (kind === "plans") {
