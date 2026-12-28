@@ -35,7 +35,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.LocationOn
-import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Star
@@ -142,10 +141,10 @@ import io.github.samolego.canta.generated.resources.haoka_retry
 import io.github.samolego.canta.generated.resources.haoka_sales
 import io.github.samolego.canta.generated.resources.haoka_search_hint
 import io.github.samolego.canta.generated.resources.haoka_select_region
+import io.github.samolego.canta.generated.resources.haoka_private_title
 import io.github.samolego.canta.generated.resources.haoka_title
 import io.github.samolego.canta.generated.resources.haoka_total
 import io.github.samolego.canta.generated.resources.haoka_use_location
-import io.github.samolego.canta.generated.resources.haoka_updates_title
 import io.github.samolego.canta.generated.resources.haoka_updates_view
 import io.github.samolego.canta.generated.resources.haoka_watch_broadband
 import io.github.samolego.canta.generated.resources.haoka_watch_email
@@ -270,10 +269,15 @@ internal fun HaokaScreen(
                 title = stringResource(Res.string.haoka_title),
                 onNavigateBack = onNavigateBack,
                 actions = {
-                    IconButton(onClick = onOpenUpdates) {
-                        Icon(
-                            imageVector = Icons.Rounded.Lock,
-                            contentDescription = stringResource(Res.string.haoka_updates_title),
+                    TextButton(
+                        onClick = onOpenUpdates,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                        modifier = Modifier.height(34.dp),
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.haoka_private_title),
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
                         )
                     }
                     IconButton(onClick = { showWatches = true }) {
