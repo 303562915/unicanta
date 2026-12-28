@@ -63,6 +63,8 @@ import io.github.samolego.canta.ui.component.BottomBarItem
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.CollapsingBottomBar
 import io.github.samolego.canta.ui.component.FloatingPillBar
+import io.github.samolego.canta.ui.component.dockBackdrop
+import io.github.samolego.canta.ui.component.rememberDockBackdrop
 import io.github.samolego.canta.ui.component.PersonAvatar
 import io.github.samolego.canta.ui.component.ScrollToTopEffect
 import io.github.samolego.canta.ui.component.ScreenTopBar
@@ -432,8 +434,9 @@ internal fun StoreScreen(
             onRefresh = refreshAll,
             modifier = Modifier.fillMaxSize().dockScroll(dockScroll),
         ) {
+            val dockBackdrop = rememberDockBackdrop()
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().dockBackdrop(dockBackdrop),
                 state = listState,
                 contentPadding = PaddingValues(top = topContentInset, bottom = 96.dp),
             ) {
@@ -653,6 +656,7 @@ internal fun StoreScreen(
                 modifier = Modifier.align(Alignment.BottomCenter),
             ) {
                 FloatingPillBar(
+                    backdrop = dockBackdrop,
                     items = listOf(
                         BottomBarItem("shop", FlGlyphs.dashboard, stringResource(Res.string.store_tab_offers), tab == 0),
                         BottomBarItem("bought", FlGlyphs.key, stringResource(Res.string.store_me_bought), tab == 1),

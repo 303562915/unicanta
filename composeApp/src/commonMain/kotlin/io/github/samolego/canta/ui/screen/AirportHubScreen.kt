@@ -37,8 +37,6 @@ import androidx.compose.ui.Alignment
 import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlGlass
 import io.github.samolego.canta.ui.fl.FlNavBarStyle
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.core.CantaPlatform
@@ -47,6 +45,8 @@ import io.github.samolego.canta.data.recommend.CommunityAirport
 import io.github.samolego.canta.ui.component.BottomBarItem
 import io.github.samolego.canta.ui.component.CollapsingBottomBar
 import io.github.samolego.canta.ui.component.FloatingPillBar
+import io.github.samolego.canta.ui.component.dockBackdrop
+import io.github.samolego.canta.ui.component.rememberDockBackdrop
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.dockScroll
 import io.github.samolego.canta.ui.component.dockedBarInset
@@ -129,8 +129,8 @@ fun AirportHubScreen(
             stringResource(Res.string.ah_rank)
         }
     // 只给内容层挂 backdrop；底栏本身在另一层，不包含在这个 layer 里，避免底栏透到自己。
-    val dockBackdrop = rememberLayerBackdrop()
     val glass = FlGlass.ofStored(liquidGlass)
+    val dockBackdrop = if (dockedNavBar) null else rememberDockBackdrop(glass)
     val dockedSpace = if (dockedNavBar) dockedBarInset() else 0.dp
 
     Scaffold(
@@ -178,8 +178,7 @@ fun AirportHubScreen(
         LaunchedEffect(tab) { dock.show() }
         Box(modifier = Modifier.fillMaxSize().padding(padding).dockScroll(dockScroll)) {
             Box(
-                modifier = Modifier.fillMaxSize().padding(bottom = dockedSpace)
-                    .then(if (!dockedNavBar && glass != FlGlass.None) Modifier.layerBackdrop(dockBackdrop) else Modifier),
+                modifier = Modifier.fillMaxSize().padding(bottom = dockedSpace).dockBackdrop(dockBackdrop),
             ) {
                 when (tab) {
                 // 一张榜：所有机场，认同一票就是点赞，带价格 / 流量 / 周期筛选（见 [AirportRankTab]）。

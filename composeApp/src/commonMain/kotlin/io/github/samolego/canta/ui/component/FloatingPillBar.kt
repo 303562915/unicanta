@@ -43,6 +43,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -72,6 +73,7 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow as DropShadow
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -121,6 +123,7 @@ import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.isRenderEffectSupported
 import com.kyant.backdrop.isRuntimeShaderSupported
 import com.kyant.backdrop.shadow.Shadow
+import com.materialkolor.hct.Hct
 import io.github.samolego.canta.ui.fl.FlGlass
 import io.github.samolego.canta.ui.fl.FlGlyph
 import io.github.samolego.canta.ui.fl.FlGlyphIcon
@@ -148,6 +151,22 @@ data class BottomBarItem(
     /** A known unread count replaces the dot with a numbered badge. */
     val badge: Int = 0,
 )
+
+internal data class DockAppearance(
+    val glass: FlGlass = FlGlass.ofStored(0),
+    val lensSeeThrough: Boolean = true,
+    val barAlpha: Float? = null,
+)
+
+internal val LocalDockAppearance = compositionLocalOf { DockAppearance() }
+
+/** Record only the scrolling content below a secondary dock, never the dock itself. */
+@Composable
+internal fun rememberDockBackdrop(glass: FlGlass = LocalDockAppearance.current.glass): LayerBackdrop? =
+    if (glass != FlGlass.None && isRenderEffectSupported()) rememberLayerBackdrop() else null
+
+internal fun Modifier.dockBackdrop(layer: LayerBackdrop?): Modifier =
+    if (layer == null) this else layerBackdrop(layer)
 
 // ---------------------------------------------------------------------------
 // 尺寸沿用 Prism UI 的 navigation_dock.dart 和 navigation_bar.dart。
@@ -189,6 +208,24 @@ internal fun ColorScheme.dockIndicatorColor(): Color {
     val surface = FlSurfaceLevel.floatingOf(this)
     val indicator = surface.raised.colorOf(this)
     return if (indicator == surface.colorOf(this)) surfaceContainerHigh else indicator
+}
+
+/** Prism's pill tint. Without a blurred sample the extra veil keeps labels readable. */
+internal fun ColorScheme.dockGlassTint(hasBackdrop: Boolean, barAlpha: Float?): Color {
+    val tint = if (isDark) {
+        val card = Hct.fromInt(surfaceContainer.toArgb())
+        val raised = Hct.from(card.hue, card.chroma, (card.tone + 7.0).coerceAtMost(100.0))
+        Color(raised.toInt()).copy(alpha = 0.48f)
+    } else {
+        Color(0x93F4F4F4)
+    }
+    val defaultAlpha = if (hasBackdrop) tint.alpha else tint.alpha + 0.2f
+    return tint.copy(alpha = (barAlpha ?: defaultAlpha).coerceIn(0f, 1f))
+}
+
+internal fun ColorScheme.dockGlassIndicator(): Color {
+    val seed = Hct.fromInt(secondary.toArgb())
+    return Color(Hct.from(seed.hue, seed.chroma, if (isDark) 4.0 else 90.0).toInt())
 }
 
 private fun dockRubberBand(overshoot: Float, limit: Float): Float {
@@ -333,9 +370,17 @@ private fun dockLayout(span: Float, titles: List<Float>): DockLayout {
     return DockLayout.even(span, count, if (count == 4 && shortTitles) maxOf(lens, DockMinFourLens.value) else lens)
 }
 
-// ---------------------------------------------------------------------------
-// 入口：和原来一样的签名。
-// ---------------------------------------------------------------------------
+@Composable
+private fun floatingBarHeight() =
+    DockBarHeight + with(LocalDensity.current) { DockLabelSize.toDp() } - DockLabelSize.value.dp
+
+@Composable
+private fun floatingBottomMargin() =
+    maxOf(DockEdgeMargin, WindowInsets.systemBars.asPaddingValues().calculateBottomPadding())
+
+@Composable
+internal fun floatingBarInset(): Dp = floatingBarHeight() + floatingBottomMargin()
+
 @Composable
 fun FloatingPillBar(
     items: List<BottomBarItem>,
@@ -343,9 +388,9 @@ fun FloatingPillBar(
     onReselect: (String) -> Unit = {},
     backdrop: LayerBackdrop? = null,
     style: FlNavBarStyle = FlNavBarStyle.Floating,
-    glass: FlGlass = FlGlass.None,
-    lensSeeThrough: Boolean = true,
-    barAlpha: Float? = null,
+    glass: FlGlass = LocalDockAppearance.current.glass,
+    lensSeeThrough: Boolean = LocalDockAppearance.current.lensSeeThrough,
+    barAlpha: Float? = LocalDockAppearance.current.barAlpha,
     equalItemWidths: Boolean = false,
     contentWidth: Dp? = null,
     onGlassActiveChange: (Boolean) -> Unit = {},
@@ -353,13 +398,12 @@ fun FloatingPillBar(
 ) {
     if (items.isEmpty()) return
     if (style == FlNavBarStyle.Docked) {
-        DockedDock(items, onSelect, onReselect, modifier)
+        DockedDock(items, onSelect, onReselect, barAlpha, modifier)
         return
     }
     val density = LocalDensity.current
-    val systemBottom = WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()
-    val bottomMargin = maxOf(DockEdgeMargin, systemBottom)
-    val barHeight = DockBarHeight + with(density) { DockLabelSize.toDp() } - DockLabelSize.value.dp
+    val bottomMargin = floatingBottomMargin()
+    val barHeight = floatingBarHeight()
     val cap = if (items.size >= DockFullWidthCount) {
         DockWidestPhone - DockEdgeMargin * 2
     } else {
@@ -417,7 +461,13 @@ fun FloatingPillBar(
                 labelStyle.copy(fontSize = labelStyle.fontSize * scale)
             }
             val scheme = MaterialTheme.colorScheme
-            val container = FlSurfaceLevel.floatingOf(scheme).colorOf(scheme)
+            val surface = remember(scheme, glass, glassOn, barAlpha) {
+                if (glass == FlGlass.None) {
+                    FlSurfaceLevel.floatingOf(scheme).colorOf(scheme).copy(alpha = barAlpha?.coerceIn(0f, 1f) ?: 1f)
+                } else {
+                    scheme.dockGlassTint(glassOn, barAlpha)
+                }
+            }
             val lensGlass = glassOn && lensSeeThrough
             val barBackdrop = if (lensGlass) rememberLayerBackdrop() else null
             val gestures = dockGestures(
@@ -437,8 +487,7 @@ fun FloatingPillBar(
                         scaleY = scale
                         translationX = pull
                     }
-                    .dockShadow(scheme.isDark)
-                    .background(container, DockShape),
+                    .then(if (glass == FlGlass.None) Modifier.dockShadow(scheme.isDark) else Modifier),
             ) {
                 if (glassOn && backdrop != null) {
                     DockGlassSurface(
@@ -446,8 +495,11 @@ fun FloatingPillBar(
                         glass = glass,
                         motion = motion,
                         glowAt = { glowAt.value },
+                        tint = surface,
                         modifier = if (barBackdrop != null) Modifier.layerBackdrop(barBackdrop) else Modifier,
                     )
+                } else {
+                    Box(Modifier.fillMaxSize().background(surface, DockShape))
                 }
                 // Lift and overshoot can take the lens beyond both ends of the surface.
                 Box(modifier = Modifier.fillMaxSize().padding(DockBarPadding)) {
@@ -644,12 +696,12 @@ private fun DockGlassSurface(
     glass: FlGlass,
     motion: DockMotion,
     glowAt: () -> Offset,
+    tint: Color,
     modifier: Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     val dark = scheme.isDark
     val saturation = if (dark) 1.925f else 2.1f
-    val tint = if (dark) scheme.surfaceContainerHigh.copy(alpha = 0.48f) else Color(0x93F4F4F4)
     val extreme = glass == FlGlass.Extreme && isRuntimeShaderSupported()
     val outline = if (dark) Color.Transparent else Color.Black.copy(alpha = 0.105f)
     Box(modifier = modifier.fillMaxSize().clip(DockShape).border(0.67.dp, outline, DockShape)) {
@@ -749,9 +801,11 @@ private fun DockSelection(
         val lensLayer = measurable.measure(Constraints.fixed(width, height))
         layout(constraints.maxWidth, constraints.maxHeight) { lensLayer.place(left, top) }
     }
-    val fill = if (barBackdrop != null) {
-        val secondary = if (scheme.isDark) lerp(scheme.secondary, Color.Black, 0.88f) else scheme.secondaryContainer
-        secondary.copy(alpha = 0.85f * (1f - lift))
+    val fill = if (glass != FlGlass.None) {
+        val platter = remember(scheme) { scheme.dockGlassIndicator() }
+        // Only fade the platter when a refracting lens takes its place.
+        val opacity = if (barBackdrop != null) 0.85f * (1f - lift) else 0.85f
+        platter.copy(alpha = opacity)
     } else {
         lerp(scheme.dockIndicatorColor(), scheme.onSurface, 0.08f * lift)
     }
@@ -964,16 +1018,18 @@ private fun DockedDock(
     items: List<BottomBarItem>,
     onSelect: (String) -> Unit,
     onReselect: (String) -> Unit,
+    barAlpha: Float?,
     modifier: Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
     val systemBottom = WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()
+    val surfaceAlpha = barAlpha?.coerceIn(0f, 1f) ?: 1f
     val selectedIndex = items.indexOfFirst { it.selected }.coerceAtLeast(0)
     val currentOnSelect by rememberUpdatedState(onSelect)
     val currentOnReselect by rememberUpdatedState(onReselect)
     Row(
         modifier = modifier.fillMaxWidth()
-            .background(FlSurfaceLevel.floatingOf(colors).colorOf(colors))
+            .background(FlSurfaceLevel.floatingOf(colors).colorOf(colors).copy(alpha = surfaceAlpha))
             .padding(bottom = systemBottom)
             .height(DockedBarHeight),
         verticalAlignment = Alignment.CenterVertically,

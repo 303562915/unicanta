@@ -173,7 +173,9 @@ import io.github.samolego.canta.ui.component.BottomBarItem
 import io.github.samolego.canta.ui.component.AppBarSlotOrder
 import io.github.samolego.canta.ui.component.CoachMarkOverlay
 import io.github.samolego.canta.ui.component.CollapsingBottomBar
+import io.github.samolego.canta.ui.component.DockAppearance
 import io.github.samolego.canta.ui.component.FloatingPillBar
+import io.github.samolego.canta.ui.component.LocalDockAppearance
 import io.github.samolego.canta.ui.component.MainGuideAnchors
 import io.github.samolego.canta.ui.component.PlanGuideAnchors
 import io.github.samolego.canta.ui.component.GlassMenuHost
@@ -1215,6 +1217,12 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     val dockedNavBar by settingsViewModel.dockedNavBar.collectAsStateWithLifecycle()
     val liquidGlass by settingsViewModel.liquidGlass.collectAsStateWithLifecycle()
     val lensSeeThrough by settingsViewModel.lensSeeThrough.collectAsStateWithLifecycle()
+    val navBarOpacity by settingsViewModel.navBarOpacity.collectAsStateWithLifecycle()
+    val dockAppearance = DockAppearance(
+        glass = FlGlass.ofStored(liquidGlass),
+        lensSeeThrough = lensSeeThrough,
+        barAlpha = if (navBarOpacity > 0) navBarOpacity.coerceIn(20, 100) / 100f else null,
+    )
     val tabAnimation by settingsViewModel.tabAnimation.collectAsStateWithLifecycle()
     val backAnimation by settingsViewModel.backAnimation.collectAsStateWithLifecycle()
 
@@ -1912,7 +1920,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     // 一条、参与布局，页面内容让出这块高度；悬浮胶囊才是盖在内容上的浮层。
     // 以前两种形态都用浮层，停靠时底栏直接压在页面底部内容上——屏幕上看着就是"底栏上面
     // 多出一块"。停靠形态也不再随滚动收起：它在布局里，收起会让内容跟着上下跳。
-    val dockRouteShown = currentRoute != null && currentRoute in BOTTOM_BAR_ROUTES
+    val dockRouteShown = currentRoute != null && currentRoute in tabSwipeRoutes
     val dockedBarSpace = if (dockedNavBar && dockRouteShown) dockedBarInset() else 0.dp
     // Keep the departing tab selected throughout the slide to a detail page.
     var lastDockRoute by remember { mutableStateOf(currentRoute) }
@@ -1976,6 +1984,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     val txtReportFailed = stringResource(Res.string.ct_report_failed)
     Box(modifier = Modifier.fillMaxSize().backPreviewBounds(backPreview).clipToBounds()) {
         CompositionLocalProvider(
+            LocalDockAppearance provides dockAppearance,
             LocalGlassMenuHost provides glassMenuHost,
             LocalReportComment provides { kind, target, comment ->
                 val result = communityRepository.reportComment(kind, target, comment.id)
@@ -4381,9 +4390,10 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 onSelect = { key -> if (dockRouteShown) onBottomBarSelect(key, navController) },
                 onReselect = { if (dockRouteShown) ScrollToTop.ping() },
                 style = if (dockedNavBar) FlNavBarStyle.Docked else FlNavBarStyle.Floating,
-                glass = FlGlass.ofStored(liquidGlass),
-                lensSeeThrough = lensSeeThrough,
+                glass = dockAppearance.glass,
+                lensSeeThrough = dockAppearance.lensSeeThrough,
                 backdrop = dockBackdrop,
+                barAlpha = dockAppearance.barAlpha,
                 onGlassActiveChange = { dockGlassActive.value = it },
             )
         }
@@ -4414,8 +4424,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
             GlassMenuHost(
                 host = glassMenuHost,
                 backdrop = dockBackdrop,
-                // The legacy zero default used the high-quality menu even with a solid dock.
-                glass = if (liquidGlass == 0) FlGlass.Extreme else FlGlass.ofStored(liquidGlass),
+                glass = dockAppearance.glass,
             )
         }
 

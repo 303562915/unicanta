@@ -8,7 +8,7 @@ import kotlin.math.ceil
 import kotlin.math.sqrt
 
 /** A continuously retargetable spring that keeps its velocity when the target changes. */
-internal class DockSpring(initial: Float) {
+internal class DockSpring(initial: Float, private val rest: Float = 1e-3f) {
     var value by mutableFloatStateOf(initial)
         private set
     var target: Float = initial
@@ -20,9 +20,10 @@ internal class DockSpring(initial: Float) {
 
     private var stiffness = 0f
     private var dampingRatio = 1f
+    private var restVelocity = 0f
 
     val active: Boolean
-        get() = abs(target - value) > VALUE_EPSILON || abs(velocity) > VELOCITY_EPSILON
+        get() = abs(target - value) > rest || abs(velocity) > restVelocity
 
     fun jumpTo(value: Float) {
         this.value = value
@@ -35,6 +36,8 @@ internal class DockSpring(initial: Float) {
         this.target = target
         this.stiffness = stiffness
         this.dampingRatio = dampingRatio
+        // Prism's unit-mass spring scales the velocity tolerance with its natural frequency.
+        restVelocity = rest * sqrt(stiffness)
     }
 
     fun step(dt: Float) {
@@ -53,7 +56,7 @@ internal class DockSpring(initial: Float) {
             velocity += (stiffness * (target - position) - damping * velocity) * stepSeconds
             position += velocity * stepSeconds
         }
-        if (abs(target - position) <= VALUE_EPSILON && abs(velocity) <= VELOCITY_EPSILON) {
+        if (abs(target - position) <= rest && abs(velocity) <= restVelocity) {
             jumpTo(target)
         } else {
             value = position
@@ -62,8 +65,6 @@ internal class DockSpring(initial: Float) {
     }
 
     private companion object {
-        const val VALUE_EPSILON = 0.0005f
-        const val VELOCITY_EPSILON = 0.005f
         const val MAX_STEP_SECONDS = 1f / 240f
     }
 }

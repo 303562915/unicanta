@@ -199,6 +199,8 @@ import io.github.samolego.canta.generated.resources.share_empty
 import io.github.samolego.canta.ui.component.BottomBarItem
 import io.github.samolego.canta.ui.component.CollapsingBottomBar
 import io.github.samolego.canta.ui.component.FloatingPillBar
+import io.github.samolego.canta.ui.component.dockBackdrop
+import io.github.samolego.canta.ui.component.rememberDockBackdrop
 import io.github.samolego.canta.ui.component.PostImageCache
 import io.github.samolego.canta.ui.component.dockScroll
 import io.github.samolego.canta.ui.component.rememberDockVisibility
@@ -801,9 +803,10 @@ fun RecommendationsScreen(
         Box(
             modifier = Modifier.fillMaxSize().dockScroll(dockScroll),
         ) {
+            val dockBackdrop = rememberDockBackdrop()
             HorizontalPager(
                 state = tabs,
-                modifier = Modifier.fillMaxSize().nestedScroll(headerScroll),
+                modifier = Modifier.fillMaxSize().nestedScroll(headerScroll).dockBackdrop(dockBackdrop),
             ) { shown ->
             if (shown == TAB_VOTE) {
                 // 已上榜的从投票队列里移走：票已经够了、决定已经下了，再在这里列一次只是在请人
@@ -966,6 +969,7 @@ fun RecommendationsScreen(
                 modifier = Modifier.align(Alignment.BottomCenter),
             ) {
                 FloatingPillBar(
+                    backdrop = dockBackdrop,
                     items = listOf(
                         BottomBarItem("list", FlGlyphs.appsList, listTabLabel, selectedTab == TAB_LIST),
                         BottomBarItem("vote", FlGlyphs.star, voteTabLabel, selectedTab == TAB_VOTE),

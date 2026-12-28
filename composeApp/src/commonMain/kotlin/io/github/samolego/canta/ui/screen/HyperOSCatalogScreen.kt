@@ -66,6 +66,8 @@ import io.github.samolego.canta.util.DeviceProfile
 import io.github.samolego.canta.ui.component.BottomBarItem
 import io.github.samolego.canta.ui.component.CollapsingBottomBar
 import io.github.samolego.canta.ui.component.FloatingPillBar
+import io.github.samolego.canta.ui.component.dockBackdrop
+import io.github.samolego.canta.ui.component.rememberDockBackdrop
 import io.github.samolego.canta.ui.component.dockScroll
 import io.github.samolego.canta.ui.component.rememberDockVisibility
 import io.github.samolego.canta.ui.fl.FlGlyphIcon
@@ -243,9 +245,10 @@ fun HyperOSCatalogScreen(
     BackHandler(enabled = selectedRelease != null || selectedDevice != null || selectedSchedule != null || destination != 2) { back() }
 
     val (dock, dockScroll) = rememberDockVisibility()
+    val dockBackdrop = rememberDockBackdrop()
     Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
-        modifier = Modifier.fillMaxSize().dockScroll(dockScroll),
+        modifier = Modifier.fillMaxSize().dockScroll(dockScroll).dockBackdrop(dockBackdrop),
         containerColor = catalogBackground(),
         topBar = {
             Column(Modifier.fillMaxWidth().background(catalogBackground()).statusBarsPadding()) {
@@ -304,6 +307,7 @@ fun HyperOSCatalogScreen(
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
             FloatingPillBar(
+                backdrop = dockBackdrop,
                 items = listOf(
                     BottomBarItem("discuss", FlGlyphs.profiles, BottomDestinations[0], destination == 0),
                     BottomBarItem("updates", FlGlyphs.requests, BottomDestinations[1], destination == 1),

@@ -98,6 +98,8 @@ import io.github.samolego.canta.generated.resources.theme_mode_system
 import io.github.samolego.canta.generated.resources.theme_nav_bar_docked
 import io.github.samolego.canta.generated.resources.theme_nav_bar_floating
 import io.github.samolego.canta.generated.resources.theme_nav_bar_style
+import io.github.samolego.canta.generated.resources.theme_nav_opacity
+import io.github.samolego.canta.generated.resources.theme_nav_opacity_auto
 import io.github.samolego.canta.generated.resources.theme_pure_black
 import io.github.samolego.canta.generated.resources.theme_pure_black_on
 import io.github.samolego.canta.generated.resources.theme_pure_black_standard
@@ -139,9 +141,11 @@ import io.github.samolego.canta.ui.fl.relativeLuminance
 import io.github.samolego.canta.ui.fl.scheme
 import io.github.samolego.canta.ui.fl.textScaleOf
 import io.github.samolego.canta.ui.viewmodel.SettingsViewModel
+import io.github.samolego.canta.ui.component.dockGlassTint
 import io.github.samolego.canta.util.LikeSoundGate
 import io.github.samolego.canta.util.rememberLikeSound
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.roundToInt
 
 /** Side inset inside a card: the same 14dp the rows of the settings lists use. */
 private val ThemeRowInset = 14.dp
@@ -189,6 +193,7 @@ fun ThemeScreen(
     val tabAnimation by settingsViewModel.tabAnimation.collectAsStateWithLifecycle()
     val backAnimation by settingsViewModel.backAnimation.collectAsStateWithLifecycle()
     val liquidGlass by settingsViewModel.liquidGlass.collectAsStateWithLifecycle()
+    val navBarOpacity by settingsViewModel.navBarOpacity.collectAsStateWithLifecycle()
     val fontFamily by settingsViewModel.fontFamily.collectAsStateWithLifecycle()
     val textScalePercent by settingsViewModel.textScalePercent.collectAsStateWithLifecycle()
     val customTextScale by settingsViewModel.customTextScale.collectAsStateWithLifecycle()
@@ -410,6 +415,11 @@ fun ThemeScreen(
                         ),
                     ),
                 )
+            }
+
+            Spacer(modifier = Modifier.height(ThemeGroupGap))
+            SettingsGroup(title = stringResource(Res.string.theme_nav_opacity), glyph = FlGlyphs.droplet) {
+                NavBarOpacityChoices(navBarOpacity) { settingsViewModel.saveNavBarOpacity(it) }
             }
 
             if (!dockedNavBar && FlGlass.ofStored(liquidGlass) != FlGlass.None) {
@@ -1026,6 +1036,10 @@ private fun TabThumb(accent: FlAccent, style: FlColorStyle, slide: Boolean) {
 @Composable
 private fun GlassThumb(glass: FlGlass) {
     val scheme = MaterialTheme.colorScheme
+    val tint = remember(scheme, glass) {
+        if (glass == FlGlass.None) scheme.surfaceContainerHighest
+        else scheme.dockGlassTint(hasBackdrop = true, barAlpha = null)
+    }
     Canvas(modifier = Modifier.size(ThumbWidth, ThumbHeight)) {
         drawRoundRect(
             color = scheme.surfaceContainerLow,
@@ -1041,13 +1055,17 @@ private fun GlassThumb(glass: FlGlass) {
         }
         val barTop = size.height * 0.3f
         val barHeight = size.height * 0.34f
-        val alpha = when (glass) {
-            FlGlass.None -> 1f
-            FlGlass.Standard -> 0.94f
-            FlGlass.Extreme -> 0.76f
+        // Standard frosts the whole sample. Extreme retains a sharp layer under the haze.
+        if (glass == FlGlass.Standard) {
+            drawRoundRect(
+                color = scheme.surfaceContainerLow.copy(alpha = 0.55f),
+                topLeft = Offset(size.width * 0.08f, barTop),
+                size = Size(size.width * 0.84f, barHeight),
+                cornerRadius = CornerRadius(barHeight / 2f),
+            )
         }
         drawRoundRect(
-            color = scheme.surfaceContainerHighest.copy(alpha = alpha),
+            color = tint,
             topLeft = Offset(size.width * 0.08f, barTop),
             size = Size(size.width * 0.84f, barHeight),
             cornerRadius = CornerRadius(barHeight / 2f),
@@ -1060,6 +1078,46 @@ private fun GlassThumb(glass: FlGlass) {
                 cornerRadius = CornerRadius(barHeight / 2f),
                 style = Stroke(width = 1.4f),
             )
+        }
+    }
+}
+
+/** 旧版保存过的百分比也能在这里切回自动，零值只代表跟随玻璃档位。 */
+@Composable
+private fun NavBarOpacityChoices(percent: Int, onChange: (Int) -> Unit) {
+    var draft by remember(percent) { mutableStateOf<Float?>(null) }
+    val custom = percent > 0
+    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        FlSegmentedControl(
+            segments = listOf(
+                FlSegment("auto", stringResource(Res.string.theme_nav_opacity_auto)),
+                FlSegment("custom", stringResource(Res.string.theme_text_scale_custom)),
+            ),
+            selectedIndex = if (custom) 1 else 0,
+            onSelect = { index ->
+                if (index == 0) onChange(0) else if (!custom) onChange(60)
+            },
+            insetHorizontal = ThemeRowInset,
+        )
+        if (custom) {
+            val current = draft ?: percent.coerceIn(20, 100).toFloat()
+            Row(
+                modifier = Modifier.padding(horizontal = ThemeRowInset),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Slider(
+                    value = current,
+                    onValueChange = { draft = it },
+                    onValueChangeFinished = { draft?.let { onChange(it.roundToInt()) } },
+                    valueRange = 20f..100f,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = "${current.roundToInt()}%",
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(start = 10.dp),
+                )
+            }
         }
     }
 }

@@ -16,7 +16,7 @@ internal class DockMotion(initialIndex: Int, count: Int, private val wake: () ->
     val lens = DockSpring(initialIndex.toFloat())
     val lift = DockSpring(0f)
     val swell = DockSpring(0f)
-    val jelly = DockSpring(0f)
+    val jelly = DockSpring(0f, rest = 3e-3f)
     val stretch = DockSpring(0f)
     val glow = DockSpring(0f)
     val glowSpread = DockSpring(0f)

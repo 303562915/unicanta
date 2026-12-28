@@ -15,6 +15,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -128,10 +129,13 @@ import io.github.samolego.canta.generated.resources.tab_frozen
 import io.github.samolego.canta.generated.resources.tab_home
 import io.github.samolego.canta.ui.component.BottomBarItem
 import io.github.samolego.canta.ui.component.FloatingPillBar
+import io.github.samolego.canta.ui.component.dockBackdrop
+import io.github.samolego.canta.ui.component.dockedBarInset
+import io.github.samolego.canta.ui.component.floatingBarInset
+import io.github.samolego.canta.ui.component.rememberDockBackdrop
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.dialog.TagPickerDialog
 import io.github.samolego.canta.ui.fl.FlBarButton
-import io.github.samolego.canta.ui.fl.FlGlass
 import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlNavBarStyle
 import io.github.samolego.canta.ui.fl.FlSearchField
@@ -202,8 +206,8 @@ fun FrozenPoolScreen(
     val googlePackages = remember { googleServiceApps.mapTo(HashSet()) { it.packageName } }
     // 底部底栏跟主底栏同一套外观：停靠/悬浮、液态玻璃、不透明度都从设置读。
     val dockedNavBar by settingsViewModel.dockedNavBar.collectAsStateWithLifecycle()
-    val liquidGlass by settingsViewModel.liquidGlass.collectAsStateWithLifecycle()
-    val navBarOpacity by settingsViewModel.navBarOpacity.collectAsStateWithLifecycle()
+    val dockBackdrop = if (dockedNavBar) null else rememberDockBackdrop()
+    val floatingSpace = if (dockedNavBar) 0.dp else floatingBarInset()
     var tagTarget by remember { mutableStateOf<String?>(null) }
 
     /**
@@ -295,7 +299,7 @@ fun FrozenPoolScreen(
         if (searchActive) searchFocus.requestFocus()
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    val poolContent: @Composable ColumnScope.() -> Unit = {
         ScreenTopBar(
             onNavigateBack = onNavigateBack,
             title = stringResource(Res.string.tab_frozen),
@@ -467,7 +471,7 @@ fun FrozenPoolScreen(
                 } else {
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(5),
-                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 96.dp),
+                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 96.dp + floatingSpace),
                         modifier = Modifier.fillMaxSize(),
                     ) {
                         items(shown, key = { it.packageName }) { app ->
@@ -666,6 +670,7 @@ fun FrozenPoolScreen(
                         items = fabItems,
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
+                            .padding(bottom = floatingSpace)
                             .padding(16.dp),
                     )
                 }
@@ -709,7 +714,7 @@ fun FrozenPoolScreen(
                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(1),
-                        contentPadding = PaddingValues(bottom = 16.dp),
+                        contentPadding = PaddingValues(bottom = 16.dp + floatingSpace),
                         modifier = Modifier.fillMaxSize(),
                     ) {
                         items(apps, key = { it.packageName }) { app ->
@@ -746,8 +751,15 @@ fun FrozenPoolScreen(
                 }
             }
         }
+    }
 
-        // 底部底栏：照 Hail 的底部导航，「首页 / 应用」两格。
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+        Column(
+            modifier = Modifier.fillMaxSize()
+                .padding(bottom = if (dockedNavBar) dockedBarInset() else 0.dp)
+                .dockBackdrop(dockBackdrop),
+            content = poolContent,
+        )
         FloatingPillBar(
             items = listOf(
                 BottomBarItem("home", FlGlyphs.lock, stringResource(Res.string.tab_home), tab == 0),
@@ -755,8 +767,7 @@ fun FrozenPoolScreen(
             ),
             onSelect = { key -> tab = if (key == "apps") 1 else 0 },
             style = if (dockedNavBar) FlNavBarStyle.Docked else FlNavBarStyle.Floating,
-            glass = FlGlass.ofStored(liquidGlass),
-            barAlpha = if (navBarOpacity > 0) navBarOpacity / 100f else null,
+            backdrop = dockBackdrop,
         )
     }
 

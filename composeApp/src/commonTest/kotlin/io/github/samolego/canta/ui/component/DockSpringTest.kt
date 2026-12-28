@@ -13,12 +13,23 @@ import kotlin.test.assertTrue
 
 class DockSpringTest {
     @Test
-    fun defaultDockIsSolidAndExplicitGlassModesRoundTrip() {
-        assertEquals(FlGlass.None, FlGlass.ofStored(AppSettingsProto().liquidGlass))
+    fun defaultDockUsesGlassAndExplicitModesRoundTrip() {
+        assertEquals(FlGlass.Extreme, FlGlass.ofStored(AppSettingsProto().liquidGlass))
         assertEquals(FlGlass.None, FlGlass.ofStored(1))
         assertEquals(FlGlass.Standard, FlGlass.ofStored(3))
         assertEquals(FlGlass.Extreme, FlGlass.ofStored(4))
         for (mode in FlGlass.entries) assertEquals(mode, FlGlass.ofStored(mode.stored))
+    }
+
+    @Test
+    fun glassTintMatchesPrismAndFallsBackToATranslucentVeil() {
+        for (scheme in listOf(FlPalette.light, FlPalette.dark, FlPalette.dark.pureBlack())) {
+            val alpha = if (scheme == FlPalette.light) 147f / 255f else 0.48f
+            assertEquals(alpha, scheme.dockGlassTint(true, null).alpha, 0.003f)
+            assertEquals(alpha + 0.2f, scheme.dockGlassTint(false, null).alpha, 0.003f)
+            assertEquals(0.25f, scheme.dockGlassTint(true, 0.25f).alpha, 0.003f)
+            assertEquals(1f, scheme.dockGlassTint(false, 1f).alpha)
+        }
     }
 
     @Test
@@ -33,6 +44,7 @@ class DockSpringTest {
     @Test
     fun quickTapLiftsFullyAndSettlesAtTheNewDestination() {
         val motion = DockMotion(initialIndex = 0, count = 5)
+        assertEquals(0f, motion.jelly.value)
         motion.press(4)
         motion.release(4)
         motion.select(4)
@@ -44,6 +56,7 @@ class DockSpringTest {
         assertTrue(peak >= 0.975f)
         assertEquals(4f, motion.lens.value)
         assertEquals(0f, motion.lift.value)
+        assertEquals(0f, motion.jelly.value)
         assertTrue(!motion.anyActive())
     }
 
