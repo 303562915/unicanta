@@ -5200,7 +5200,7 @@ class PlanRepository(
             if (row != null) {
                 known[id] = row
                 // Name is enough for cached rows: the official URL is allowed to be empty.
-                if (fromDisk != null || diskFresh && id in disk!!.missingIds) confirmedIds += id
+                if (fromDisk != null || fromSnapshot != null || diskFresh && id in disk!!.missingIds) confirmedIds += id
             } else if (diskFresh && id in disk!!.missingIds) {
                 confirmedIds += id
             }
