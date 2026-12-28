@@ -106,5 +106,17 @@
   "summary": "",
   "title": "工具箱",
   "updated_at": "2026-12-28T01:03:45.131000Z"
+ },
+ {
+  "apps_json": "[{\"package\":\"com.rosan.dhizuku\",\"name\":\"Dhizuku\",\"version\":\"2.13.1 (21)\",\"source\":\"com.android.packageinstaller\",\"icon\":\"\",\"url\":\"https://github.com/iamr0s/Dhizuku\",\"note\":\"\",\"status\":\"\"},{\"package\":\"com.bintianqi.owndroid\",\"name\":\"OwnDroid\",\"version\":\"8.4.1 (49)\",\"source\":\"com.android.packageinstaller\",\"icon\":\"\",\"url\":\"https://github.com/BinTianqi/OwnDroid\",\"note\":\"\",\"status\":\"\"},{\"package\":\"com.monetcarlos.monetsu\",\"name\":\"MonetSU\",\"version\":\"46.26.1227 (46261227)\",\"source\":\"com.android.packageinstaller\",\"icon\":\"\",\"url\":\"\",\"note\":\"\",\"status\":\"\"}]",
+  "author": "GZ｜柴总",
+  "author_id": "17397",
+  "created_at": "2026-12-28T10:15:51.894000Z",
+  "id": 1798452951894494,
+  "model": "iQOO Z10 Turbo+",
+  "rom": "funtouch",
+  "summary": "软件分享",
+  "title": "权限三件套",
+  "updated_at": "2026-12-28T10:15:51.894000Z"
  }
 ]
