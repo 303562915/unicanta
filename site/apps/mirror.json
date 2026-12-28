@@ -149,10 +149,10 @@
       "name": "unicanta",
       "package": "io.github.a303562915.unicanta",
       "repo": "303562915/unicanta",
-      "sha256": "871adb0f307620877979edbc628b23b09aa2c22e3c597d680178cb89e2dcbaa5",
-      "size": 24643419,
-      "source": "https://github.com/303562915/unicanta/releases/download/v4.3.68/androidApp-release.apk",
-      "tag": "v4.3.68",
+      "sha256": "394a89c8ebca6fbd15a91348f3ce83c56020f36b708daeda4b776fd0be7ccd27",
+      "size": 24663187,
+      "source": "https://github.com/303562915/unicanta/releases/download/v4.3.69/androidApp-release.apk",
+      "tag": "v4.3.69",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/303562915__unicanta/latest.apk"
     },
     {
@@ -376,6 +376,17 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/MuntashirAkon__AppManager/latest.apk"
     },
     {
+      "asset": "iDroid-v0.12.0.apk",
+      "name": "iDroid",
+      "package": "dev.idroid.panel",
+      "repo": "tiann/iDroid",
+      "sha256": "3990d036f47aebf5391faa9812a79b5ca5a536f70c7f93c8b4c9f528ff3fada8",
+      "size": 38136271,
+      "source": "https://github.com/tiann/iDroid/releases/download/v0.12.0/iDroid-v0.12.0.apk",
+      "tag": "v0.12.0",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/tiann__iDroid/latest.apk"
+    },
+    {
       "asset": "SukiSU_Nova_v3.0.0_35000-arm64-v8a-release.apk",
       "name": "SukiSU Nova",
       "package": "com.sukisu.nova",
@@ -497,15 +508,37 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/rushiranpise__Shizuku-Next/latest.apk"
     },
     {
-      "asset": "ObtainX-v2.37.0-arm64-v8a.apk",
+      "asset": "SheepSkip-2.6.204.apk",
+      "name": "羊跳跳",
+      "package": "com.sheepskip.app",
+      "repo": "Daoqingjun/SheepSkip",
+      "sha256": "9f7da83116bc0a6d8c9ccf4ba2da75f45275eacbaf79194df5d6089719391a08",
+      "size": 6128046,
+      "source": "https://github.com/Daoqingjun/SheepSkip/releases/download/v2.6.204/SheepSkip-2.6.204.apk",
+      "tag": "v2.6.204",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/Daoqingjun__SheepSkip/latest.apk"
+    },
+    {
+      "asset": "ObtainX-v2.38.0-arm64-v8a.apk",
       "name": "ObtainX",
       "package": "dev.bikram.obtainx",
       "repo": "bikram-agarwal/ObtainX",
-      "sha256": "b8c9c87e985e4f4b67140cc094f67ae74c483f204540e79910dd432d2baf649f",
-      "size": 27312942,
-      "source": "https://github.com/bikram-agarwal/ObtainX/releases/download/v2.37.0/ObtainX-v2.37.0-arm64-v8a.apk",
-      "tag": "v2.37.0",
+      "sha256": "e2712c51bebe9b6f432cfa31256be5d11f0f6aa9f28ab3ff958d4e3796292a67",
+      "size": 27784802,
+      "source": "https://github.com/bikram-agarwal/ObtainX/releases/download/v2.38.0/ObtainX-v2.38.0-arm64-v8a.apk",
+      "tag": "v2.38.0",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/bikram-agarwal__ObtainX/latest.apk"
+    },
+    {
+      "asset": "MineApp-7.1.2.apk",
+      "name": "MineAPP",
+      "package": "com.henry.appmanager",
+      "repo": "henry-97/MineApp",
+      "sha256": "8497247d88a33b6eb67ae583601b9a2166387e355b2d46c209b6e32b3e776c19",
+      "size": 292258,
+      "source": "https://github.com/henry-97/MineApp/releases/download/v7.1.2/MineApp-7.1.2.apk",
+      "tag": "v7.1.2",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/henry-97__MineApp/latest.apk"
     },
     {
       "asset": "GKD-XA-v1.6.1.apk",
@@ -561,6 +594,17 @@
       "source": "https://github.com/deckerst/aves/releases/download/v1.15.14/app-izzy-arm64-v8a-release.apk",
       "tag": "v1.15.14",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/deckerst__aves/latest.apk"
+    },
+    {
+      "asset": "image-toolbox-lite-1.0.0.apk",
+      "name": "Image Toolbox Lite",
+      "package": "com.t8rin.imagetoolboxlite",
+      "repo": "T8RIN/ImageToolboxLite",
+      "sha256": "03311edf3ee20fc4fc3e66c907d4fc47bb4b98d28d87d8db705e72f11468d8b7",
+      "size": 8662828,
+      "source": "https://github.com/T8RIN/ImageToolboxLite/releases/download/1.0.0/image-toolbox-lite-1.0.0.apk",
+      "tag": "1.0.0",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/T8RIN__ImageToolboxLite/latest.apk"
     },
     {
       "asset": "Komi-Store-1.9.4.apk",
@@ -637,5 +681,5 @@
       "repo": "PeterCxy/Shelter"
     }
   ],
-  "updated_at": "2026-12-27T22:22:35Z"
+  "updated_at": "2026-12-28T06:32:23Z"
 }
