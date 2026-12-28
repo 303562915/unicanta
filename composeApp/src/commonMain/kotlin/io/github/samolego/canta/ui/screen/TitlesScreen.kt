@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -99,26 +101,56 @@ fun TitlesScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item(key = "intro") {
+                val scheme = MaterialTheme.colorScheme
                 AppLinkGroup {
-                    Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
-                        Text(
-                            text = stringResource(Res.string.ts_intro),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Spacer(Modifier.height(6.dp))
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 15.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = stringResource(Res.string.ts_intro),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (sheet != null) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(scheme.primaryContainer.copy(alpha = 0.72f))
+                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(
+                                            Res.string.ts_earned_n,
+                                            sheet?.earned?.size ?: 0,
+                                            allItems.size,
+                                        ),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = scheme.onPrimaryContainer,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
                         Text(
                             text = stringResource(Res.string.ts_auto_note),
                             style = MaterialTheme.typography.bodySmall,
                             color = titleMutedColor(),
                         )
-                        if (sheet != null) {
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                text = stringResource(Res.string.ts_earned_n, sheet?.earned?.size ?: 0, allItems.size) +
-                                    if (owner.isNotEmpty()) "" else stringResource(Res.string.ts_no_identity),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary,
+                        if (sheet != null && allItems.isNotEmpty()) {
+                            Spacer(Modifier.height(12.dp))
+                            ThinProgress(
+                                fraction = sheet?.earned?.size?.toFloat()?.div(allItems.size)?.coerceIn(0f, 1f) ?: 0f,
+                                color = scheme.primary,
                             )
+                            if (owner.isEmpty()) {
+                                Spacer(Modifier.height(7.dp))
+                                Text(
+                                    text = stringResource(Res.string.ts_no_identity),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = titleMutedColor(),
+                                )
+                            }
                         }
                     }
                 }
@@ -166,12 +198,25 @@ fun TitlesScreen(
 
 @Composable
 private fun SectionHead(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelMedium,
-        color = titleMutedColor(),
-        modifier = Modifier.padding(start = 18.dp, top = 6.dp),
-    )
+    Row(
+        modifier = Modifier.padding(start = 18.dp, top = 10.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .width(7.dp)
+                .height(7.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.72f)),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
 }
 
 /**
@@ -183,55 +228,83 @@ private fun SectionHead(text: String) {
 @Composable
 private fun TitleRow(title: TitleItem, sheet: TitleSheet?, hasIdentity: Boolean) {
     val color = titleColorOf(title.variant)
+    val earnedTint = color.copy(alpha = if (title.have) 0.10f else 0.055f)
     AppLinkGroup {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TitleChip(
-                    title = UserTitle(key = title.key, label = title.label, variant = title.variant),
-                    fontSize = 9.sp,
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = title.desc.ifBlank { title.label },
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    text = when {
-                                    title.have -> stringResource(Res.string.ts_have)
-                                    hasIdentity -> stringResource(Res.string.ts_not_have)
-                                    else -> ""
-                                },
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (title.have) color else titleMutedColor(),
-                    fontWeight = if (title.have) FontWeight.Medium else FontWeight.Normal,
-                )
-            }
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = title.how,
-                style = MaterialTheme.typography.bodySmall,
-                color = titleMutedColor(),
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min)
+                .background(earnedTint),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(if (title.have) 4.dp else 2.dp)
+                    .fillMaxHeight()
+                    .background(if (title.have) color else color.copy(alpha = 0.28f)),
             )
-            if (title.need > 1) {
-                Spacer(Modifier.height(6.dp))
-                ThinProgress(
-                    fraction = (title.value.toFloat() / title.need.toFloat()).coerceIn(0f, 1f),
-                    color = color,
-                )
-                Spacer(Modifier.height(4.dp))
-                val extra = if (title.key.startsWith("reviewer_") && sheet != null) {
-                    stringResource(Res.string.ts_coverage, sheet.targets)
-                } else {
-                    ""
+            Column(Modifier.weight(1f).padding(horizontal = 14.dp, vertical = 13.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TitleChip(
+                        title = UserTitle(key = title.key, label = title.label, variant = title.variant),
+                        fontSize = 10.sp,
+                    )
+                    Spacer(Modifier.width(9.dp))
+                    Text(
+                        text = title.desc.ifBlank { title.label },
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = if (title.have) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (title.have) MaterialTheme.colorScheme.onSurface
+                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.84f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (title.have || hasIdentity) {
+                        Spacer(Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(
+                                    if (title.have) color.copy(alpha = 0.13f)
+                                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+                                )
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                        ) {
+                            Text(
+                                text = if (title.have) stringResource(Res.string.ts_have)
+                                else stringResource(Res.string.ts_not_have),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (title.have) color else titleMutedColor(),
+                                fontWeight = if (title.have) FontWeight.SemiBold else FontWeight.Normal,
+                            )
+                        }
+                    }
                 }
+                Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "${title.value} / ${title.need} ${title.unit}$extra",
-                    style = MaterialTheme.typography.labelSmall,
+                    text = title.how,
+                    style = MaterialTheme.typography.bodySmall,
                     color = titleMutedColor(),
                 )
+                if (title.need > 1) {
+                    Spacer(Modifier.height(9.dp))
+                    ThinProgress(
+                        fraction = (title.value.toFloat() / title.need.toFloat()).coerceIn(0f, 1f),
+                        color = color,
+                    )
+                    Spacer(Modifier.height(5.dp))
+                    val extra = if (title.key.startsWith("reviewer_") && sheet != null) {
+                        stringResource(Res.string.ts_coverage, sheet.targets)
+                    } else {
+                        ""
+                    }
+                    Text(
+                        text = "${title.value} / ${title.need} ${title.unit}$extra",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = titleMutedColor(),
+                    )
+                }
             }
         }
     }
