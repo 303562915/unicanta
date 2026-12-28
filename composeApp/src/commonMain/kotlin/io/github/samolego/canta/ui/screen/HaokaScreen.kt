@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package io.github.samolego.canta.ui.screen
 
 import androidx.compose.foundation.Image
@@ -35,7 +37,6 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
@@ -52,6 +53,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -157,7 +160,6 @@ import io.github.samolego.canta.generated.resources.haoka_watch_test
 import io.github.samolego.canta.generated.resources.haoka_watch_test_failed
 import io.github.samolego.canta.generated.resources.haoka_watch_test_sent
 import io.github.samolego.canta.generated.resources.haoka_watch_title
-import io.github.samolego.canta.generated.resources.refresh
 import io.github.samolego.canta.generated.resources.search
 
 private val HaokaOperators = listOf("精选", "移动", "联通", "电信", "广电", "宽带")
@@ -203,7 +205,7 @@ private object HaokaBitmapCache {
  *
  * 只做用户在意的：月租、流量、通话、首充、下单年龄、归属地、套餐说明、配送/激活、禁发区域。
  * 返佣 / 结算规则 / 商品编码 / 代理账号这些代理侧信息不展示；上架下架由平台接口决定，
- * 列表只列在售商品，右上角刷新即可拿到最新的上下架结果，详情里发现下架会拦下办理。
+ * 列表只列在售商品，下拉即可拿到最新的上下架结果，详情里发现下架会拦下办理。
  */
 @Composable
 internal fun HaokaScreen(
@@ -214,6 +216,8 @@ internal fun HaokaScreen(
     onNavigateBack: () -> Unit,
 ) {
     var refreshKey by remember { mutableIntStateOf(0) }
+    var isRefreshing by remember { mutableStateOf(false) }
+    val pullState = rememberPullToRefreshState()
     var detailProduct by remember { mutableStateOf<HaokaStoreProduct?>(null) }
     var showWatches by remember { mutableStateOf(false) }
     var watchSub by remember { mutableStateOf(watchStore?.local() ?: HaokaWatchSubscription()) }
@@ -278,26 +282,31 @@ internal fun HaokaScreen(
                             contentDescription = stringResource(Res.string.haoka_watch_title),
                         )
                     }
-                    IconButton(onClick = { refreshKey++ }) {
-                        Icon(
-                            imageVector = Icons.Rounded.Refresh,
-                            contentDescription = stringResource(Res.string.refresh),
-                        )
-                    }
                 },
             )
         },
     ) { padding ->
-        HaokaStorePane(
-            repository = repository,
-            platform = platform,
-            refreshKey = refreshKey,
-            watchedProductIds = watchSub.productIds.toSet(),
-            watchBusy = watchBusy,
-            onToggleWatch = toggleProductWatch,
-            modifier = Modifier.padding(padding),
-            onOpenDetail = { detailProduct = it },
-        )
+        PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = {
+                isRefreshing = true
+                refreshKey++
+            },
+            state = pullState,
+            modifier = Modifier.fillMaxSize().padding(padding),
+        ) {
+            HaokaStorePane(
+                repository = repository,
+                platform = platform,
+                refreshKey = refreshKey,
+                watchedProductIds = watchSub.productIds.toSet(),
+                watchBusy = watchBusy,
+                onToggleWatch = toggleProductWatch,
+                onRefreshFinished = { isRefreshing = false },
+                modifier = Modifier.fillMaxSize(),
+                onOpenDetail = { detailProduct = it },
+            )
+        }
     }
 
     detailProduct?.let { product ->
@@ -346,6 +355,7 @@ private fun HaokaStorePane(
     watchedProductIds: Set<String>,
     watchBusy: Boolean,
     onToggleWatch: (HaokaStoreProduct) -> Unit,
+    onRefreshFinished: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenDetail: (HaokaStoreProduct) -> Unit,
 ) {
@@ -423,6 +433,7 @@ private fun HaokaStorePane(
             error = result.error.orEmpty()
         }
         loading = false
+        onRefreshFinished()
     }
 
     // 全店快照对比：首次进入（10 分钟节流）和点右上角刷新时检查新上架 / 已下架，并算热销前几名。

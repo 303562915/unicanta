@@ -4375,10 +4375,15 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="haoka_updates_failed">Load failed: %1$s</string>
     <string name="haoka_updates_added">Newly listed</string>
     <string name="haoka_updates_removed">Left the on-sale list</string>
+    <string name="haoka_updates_tab_added">Listed</string>
+    <string name="haoka_updates_tab_removed">Removed</string>
     <string name="haoka_updates_mobile">SIM cards</string>
     <string name="haoka_updates_broadband">Broadband</string>
     <string name="haoka_updates_view">View new / removed records</string>
     <string name="haoka_updates_checked">Last checked: %1$s</string>
+    <string name="haoka_pull_refresh">Pull down to refresh</string>
+    <string name="haoka_updates_empty_added">No newly listed products yet</string>
+    <string name="haoka_updates_empty_removed">No removed products yet</string>
     <string name="haoka_watch_product">Watch product</string>
     <string name="haoka_watch_products_count">%1$d watched products</string>
     <string name="haoka_watch_note">Saved to your account. An hourly server check compares the public on-sale catalog and emails you when products appear or disappear from the list. Not a live platform push.</string>

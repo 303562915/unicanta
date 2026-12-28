@@ -4014,10 +4014,15 @@
     <string name="haoka_updates_failed">載入失敗：%1$s</string>
     <string name="haoka_updates_added">新上架</string>
     <string name="haoka_updates_removed">已從在售清單消失</string>
+    <string name="haoka_updates_tab_added">上架</string>
+    <string name="haoka_updates_tab_removed">下架</string>
     <string name="haoka_updates_mobile">號卡</string>
     <string name="haoka_updates_broadband">寬頻</string>
     <string name="haoka_updates_view">查看上新 / 下架記錄</string>
     <string name="haoka_updates_checked">最近檢查：%1$s</string>
+    <string name="haoka_pull_refresh">下拉頁面刷新</string>
+    <string name="haoka_updates_empty_added">暫時沒有新上架商品</string>
+    <string name="haoka_updates_empty_removed">暫時沒有下架商品</string>
     <string name="haoka_watch_product">關注商品</string>
     <string name="haoka_watch_products_count">已關注 %1$d 個商品</string>
     <string name="haoka_watch_note">依帳號儲存關注，定時比對店鋪公開在售清單；新上架或從在售清單消失時寄信。不是平台的即時推送。</string>

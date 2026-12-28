@@ -498,9 +498,9 @@ internal fun AboutScreen(
                 onToggle = { settingsViewModel.saveSponsorsExpanded(!sponsorsExpanded) },
                 onOpenProfile = onOpenProfile,
             )
-            // 「贡献者」下面就是号卡入口：店铺商品、推广链接和官方代理接口都在这一页里。
+            // 「贡献者」下面就是私域商品入口，用锁形标志和普通公共商店区分开。
             AppLinkCard(
-                glyph = FlGlyphs.proxies,
+                glyph = FlGlyphs.lock,
                 title = stringResource(Res.string.haoka_title),
                 onClick = onOpenHaoka,
             )

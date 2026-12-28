@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package io.github.samolego.canta.ui.screen
 
 import androidx.compose.foundation.background
@@ -8,27 +10,27 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SecondaryTabRow
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,8 +56,10 @@ import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.haoka_open
 import io.github.samolego.canta.generated.resources.haoka_updates_added
 import io.github.samolego.canta.generated.resources.haoka_updates_broadband
+import io.github.samolego.canta.generated.resources.haoka_pull_refresh
 import io.github.samolego.canta.generated.resources.haoka_updates_checked
-import io.github.samolego.canta.generated.resources.haoka_updates_empty
+import io.github.samolego.canta.generated.resources.haoka_updates_empty_added
+import io.github.samolego.canta.generated.resources.haoka_updates_empty_removed
 import io.github.samolego.canta.generated.resources.haoka_updates_failed
 import io.github.samolego.canta.generated.resources.haoka_updates_history_title
 import io.github.samolego.canta.generated.resources.haoka_updates_latest_title
@@ -63,13 +67,17 @@ import io.github.samolego.canta.generated.resources.haoka_updates_loading
 import io.github.samolego.canta.generated.resources.haoka_updates_mobile
 import io.github.samolego.canta.generated.resources.haoka_updates_note
 import io.github.samolego.canta.generated.resources.haoka_updates_removed
+import io.github.samolego.canta.generated.resources.haoka_updates_tab_added
+import io.github.samolego.canta.generated.resources.haoka_updates_tab_removed
 import io.github.samolego.canta.generated.resources.haoka_updates_title
 import io.github.samolego.canta.generated.resources.haoka_details
-import io.github.samolego.canta.generated.resources.refresh
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.colorOf
 import org.jetbrains.compose.resources.stringResource
+
+private const val TAB_ADDED = 0
+private const val TAB_REMOVED = 1
 
 @Composable
 internal fun HaokaUpdatesScreen(
@@ -84,13 +92,16 @@ internal fun HaokaUpdatesScreen(
     var checkedAt by remember { mutableStateOf("") }
     var detailEvent by remember { mutableStateOf<HaokaUpdateEvent?>(null) }
     var loading by remember { mutableStateOf(true) }
+    var isRefreshing by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
-    var refresh by remember { mutableIntStateOf(0) }
+    var reloadKey by remember { mutableIntStateOf(0) }
+    var selectedTab by remember { mutableIntStateOf(TAB_ADDED) }
     val scheme = MaterialTheme.colorScheme
+    val pullState = rememberPullToRefreshState()
     val failedTemplate = stringResource(Res.string.haoka_updates_failed)
 
-    LaunchedEffect(store, refresh) {
-        loading = true
+    LaunchedEffect(store, reloadKey) {
+        loading = updates.isEmpty()
         error = ""
         val result = store?.loadUpdates()
         if (result != null) {
@@ -102,75 +113,114 @@ internal fun HaokaUpdatesScreen(
             error = "网络连接失败"
         }
         loading = false
+        isRefreshing = false
     }
+
+    val addedEvents = updates.filter { it.kind == "added" }
+    val removedEvents = updates.filter { it.kind == "removed" }
+    val selectedEvents = if (selectedTab == TAB_ADDED) addedEvents else removedEvents
+    val shownCheckedAt = checkedAt.ifBlank { recentUpdatedAt }
 
     Scaffold(
         topBar = {
             ScreenTopBar(
                 title = stringResource(Res.string.haoka_updates_title),
                 onNavigateBack = onNavigateBack,
-                actions = {
-                    IconButton(onClick = { refresh++ }) {
-                        Icon(
-                            imageVector = Icons.Rounded.Refresh,
-                            contentDescription = stringResource(Res.string.refresh),
-                        )
-                    }
-                },
             )
         },
     ) { padding ->
-        LazyColumn(
+        PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = {
+                isRefreshing = true
+                reloadKey++
+            },
+            state = pullState,
             modifier = Modifier
                 .fillMaxSize()
-                .background(FlSurfaceLevel.Page.colorOf(scheme))
                 .padding(padding),
-            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = stringResource(Res.string.haoka_updates_note),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = scheme.onSurfaceVariant,
-                    )
-                    val shownCheckedAt = checkedAt.ifBlank { recentUpdatedAt }
-                    if (shownCheckedAt.isNotBlank()) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(FlSurfaceLevel.Page.colorOf(scheme)),
+                contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
-                            text = stringResource(
-                                Res.string.haoka_updates_checked,
-                                shownCheckedAt.replace('T', ' ').take(16),
-                            ),
-                            style = MaterialTheme.typography.labelSmall,
+                            text = stringResource(Res.string.haoka_updates_note),
+                            style = MaterialTheme.typography.bodySmall,
                             color = scheme.onSurfaceVariant,
+                        )
+                        if (shownCheckedAt.isNotBlank()) {
+                            Text(
+                                text = stringResource(
+                                    Res.string.haoka_updates_checked,
+                                    shownCheckedAt.replace('T', ' ').take(16),
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = scheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+                item {
+                    SecondaryTabRow(
+                        selectedTabIndex = selectedTab,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Tab(
+                            selected = selectedTab == TAB_ADDED,
+                            onClick = { selectedTab = TAB_ADDED },
+                            text = { Text("${stringResource(Res.string.haoka_updates_tab_added)} · ${addedEvents.size}") },
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.KeyboardArrowUp,
+                                    contentDescription = stringResource(Res.string.haoka_updates_added),
+                                    tint = Color(0xFF16A34A),
+                                )
+                            },
+                        )
+                        Tab(
+                            selected = selectedTab == TAB_REMOVED,
+                            onClick = { selectedTab = TAB_REMOVED },
+                            text = { Text("${stringResource(Res.string.haoka_updates_tab_removed)} · ${removedEvents.size}") },
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.KeyboardArrowDown,
+                                    contentDescription = stringResource(Res.string.haoka_updates_removed),
+                                    tint = scheme.error,
+                                )
+                            },
                         )
                     }
                 }
-            }
-            if (recentNew.isNotEmpty()) {
-                item {
-                    Text(
-                        text = stringResource(Res.string.haoka_updates_latest_title) + " · ${recentNew.size}",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = scheme.onSurface,
-                    )
-                }
-                items(recentNew, key = { "recent-${it.id}" }) { item ->
-                    val event = HaokaUpdateEvent(
-                        category = item.category,
-                        kind = "added",
-                        productId = item.id,
-                        name = item.name,
-                        createdAt = item.createdAt,
-                    )
-                    HaokaUpdateCard(
-                        event = event,
-                        repository = repository,
-                        platform = platform,
-                        onOpenDetail = { detailEvent = event },
-                    )
+                if (selectedTab == TAB_ADDED && recentNew.isNotEmpty()) {
+                    item {
+                        Text(
+                            text = stringResource(Res.string.haoka_updates_latest_title) + " · ${recentNew.size}",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = scheme.onSurface,
+                        )
+                    }
+                    items(recentNew, key = { "recent-${it.id}" }) { item ->
+                        val event = HaokaUpdateEvent(
+                            category = item.category,
+                            kind = "added",
+                            productId = item.id,
+                            name = item.name,
+                            createdAt = item.createdAt,
+                        )
+                        HaokaUpdateCard(
+                            event = event,
+                            repository = repository,
+                            platform = platform,
+                            onOpenDetail = { detailEvent = event },
+                        )
+                    }
                 }
                 item {
                     Text(
@@ -180,51 +230,59 @@ internal fun HaokaUpdatesScreen(
                         color = scheme.onSurface,
                     )
                 }
-            }
-            when {
-                loading -> item {
-                    Box(modifier = Modifier.fillMaxWidth().padding(top = 36.dp), contentAlignment = Alignment.Center) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                when {
+                    loading -> item {
+                        Box(modifier = Modifier.fillMaxWidth().padding(top = 36.dp), contentAlignment = Alignment.Center) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                                Text(
+                                    text = stringResource(Res.string.haoka_updates_loading),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = scheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                    error.isNotBlank() -> item {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(top = 32.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
                             Text(
-                                text = stringResource(Res.string.haoka_updates_loading),
+                                text = failedTemplate.replace("%1\$s", error),
                                 style = MaterialTheme.typography.bodySmall,
+                                color = scheme.error,
+                            )
+                            Text(
+                                text = stringResource(Res.string.haoka_pull_refresh),
+                                style = MaterialTheme.typography.labelSmall,
                                 color = scheme.onSurfaceVariant,
                             )
                         }
                     }
-                }
-                error.isNotBlank() -> item {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(top = 32.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
+                    selectedEvents.isEmpty() -> item {
                         Text(
-                            text = failedTemplate.replace("%1\$s", error),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = scheme.error,
+                            text = stringResource(
+                                if (selectedTab == TAB_ADDED) {
+                                    Res.string.haoka_updates_empty_added
+                                } else {
+                                    Res.string.haoka_updates_empty_removed
+                                },
+                            ),
+                            modifier = Modifier.fillMaxWidth().padding(top = 36.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = scheme.onSurfaceVariant,
                         )
-                        TextButton(onClick = { refresh++ }) {
-                            Text(stringResource(Res.string.refresh))
-                        }
                     }
-                }
-                updates.isEmpty() -> item {
-                    Text(
-                        text = stringResource(Res.string.haoka_updates_empty),
-                        modifier = Modifier.fillMaxWidth().padding(top = 36.dp),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = scheme.onSurfaceVariant,
-                    )
-                }
-                else -> items(updates, key = { "event-${it.id}" }) { event ->
-                    HaokaUpdateCard(
-                        event = event,
-                        repository = repository,
-                        platform = platform,
-                        onOpenDetail = { detailEvent = event },
-                    )
+                    else -> items(selectedEvents, key = { "event-${it.id}" }) { event ->
+                        HaokaUpdateCard(
+                            event = event,
+                            repository = repository,
+                            platform = platform,
+                            onOpenDetail = { detailEvent = event },
+                        )
+                    }
                 }
             }
         }
