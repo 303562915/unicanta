@@ -1489,6 +1489,8 @@
     <string name="posts_card_search_hint">Search cards…</string>
     <string name="posts_card_empty">No matching cards</string>
     <string name="posts_tool_clear">Clear body</string>
+    <string name="posts_tool_undo">Undo</string>
+    <string name="posts_tool_redo">Redo</string>
     <string name="store_daily_login">Daily login +%1$d points</string>
     <string name="store_err_shelf">Couldn't load the shelf — check the network or proxy.</string>
     <string name="store_offline">Community backend is unreachable</string>

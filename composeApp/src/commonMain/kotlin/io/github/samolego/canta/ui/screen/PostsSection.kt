@@ -86,8 +86,10 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
+import androidx.compose.material.icons.automirrored.rounded.Redo
 import androidx.compose.material.icons.automirrored.rounded.Reply
 import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ArrowUpward
@@ -177,6 +179,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -486,6 +489,8 @@ import io.github.samolego.canta.generated.resources.posts_topic_closed
 import io.github.samolego.canta.generated.resources.posts_only_user
 import io.github.samolego.canta.generated.resources.posts_tool_bold
 import io.github.samolego.canta.generated.resources.posts_tool_clear
+import io.github.samolego.canta.generated.resources.posts_tool_undo
+import io.github.samolego.canta.generated.resources.posts_tool_redo
 import io.github.samolego.canta.generated.resources.posts_tool_code
 import io.github.samolego.canta.generated.resources.posts_tool_code_block
 import io.github.samolego.canta.generated.resources.posts_tool_divider
@@ -577,6 +582,12 @@ private const val POST_BODY_LIMIT = 8000
 
 /** 发帖正文下限：文字要 > 100 字符，挡住一句式水帖（与后端 `post_add` 的闸同一个数）。 */
 private const val POST_BODY_MIN = 100
+
+/** 正文撤销栈最多保留多少步（防止超长编辑历史吃内存）。 */
+private const val BODY_HISTORY_LIMIT = 100
+
+/** 连续输入合并成一步撤销的时间窗口（毫秒）。 */
+private const val BODY_TYPING_GROUP_MS = 800L
 
 /**
  * 详情页那一列 LazyColumn 里，**第一条回复的绝对 item 索引**。
@@ -948,6 +959,20 @@ private val TOOL_CARD = EditorTool(
     "",
     EditorToolAction.Card,
 )
+private val TOOL_UNDO = EditorTool(
+    Res.string.posts_tool_undo,
+    Icons.AutoMirrored.Rounded.Undo,
+    ToolGroup.Editing,
+    "",
+    EditorToolAction.Undo,
+)
+private val TOOL_REDO = EditorTool(
+    Res.string.posts_tool_redo,
+    Icons.AutoMirrored.Rounded.Redo,
+    ToolGroup.Editing,
+    "",
+    EditorToolAction.Redo,
+)
 
 private val EDITOR_TOOLS = listOf(
     TOOL_BOLD,
@@ -969,11 +994,13 @@ private val EDITOR_TOOLS = listOf(
         ToolGroup.Insert,
         "\n| 列 1 | 列 2 |\n| --- | --- |\n| 内容 | 内容 |",
     ),
+    TOOL_UNDO,
+    TOOL_REDO,
     EditorTool(Res.string.posts_tool_clear, Icons.Rounded.Delete, ToolGroup.Editing, "", EditorToolAction.Clear),
 )
 
-/** 工具栏一项点下去干什么：[Insert] 往游标处插 [EditorTool.snippet]，[Clear] 清空正文。 */
-private enum class EditorToolAction { Insert, Clear, Card }
+/** 工具栏一项点下去干什么：[Insert] 插 [EditorTool.snippet]，[Clear] 清空正文，[Undo]/[Redo] 走正文历史。 */
+private enum class EditorToolAction { Insert, Clear, Card, Undo, Redo }
 
 /**
  * 分组标题的行顺序：跟着 [ToolGroup] 的枚举顺序走，不在别处再写一份字面量列表。
@@ -986,6 +1013,8 @@ private val TOOL_GROUPS: List<ToolGroup> = ToolGroup.entries
  * 本仓无上传通道，图片槽替换为 Markdown 图片语法模板；删除线/有序列表留在扩展面板。
  */
 private val PINNED_TOOLS: List<EditorTool> = listOf(
+    TOOL_UNDO,
+    TOOL_REDO,
     TOOL_BOLD,
     TOOL_ITALIC,
     TOOL_HEADING,
@@ -1856,6 +1885,86 @@ internal fun PostsScreen(
     var body by remember { mutableStateOf(TextFieldValue("")) }
     val latestPostBodyState = rememberUpdatedState(body)
     var imageInsertAnchor by remember { mutableStateOf<ImageInsertAnchor?>(null) }
+    var editorError by remember { mutableStateOf<String?>(null) }
+    // ---- 正文撤销 / 重做（上一步 / 下一步）----
+    val bodyUndoStack = remember { mutableStateListOf<TextFieldValue>() }
+    val bodyRedoStack = remember { mutableStateListOf<TextFieldValue>() }
+    var bodyLastEditAt by remember { mutableStateOf(0L) }
+    var bodyLastEditWasTyping by remember { mutableStateOf(false) }
+    val clearBodyHistory: () -> Unit = {
+        bodyUndoStack.clear()
+        bodyRedoStack.clear()
+        bodyLastEditWasTyping = false
+        bodyLastEditAt = 0L
+    }
+    /**
+     * 写回正文并维护撤销 / 重做历史。
+     * [typing] = true 表示来自输入框逐字输入：连续单字符改动合并成一步，避免一步只退一个字。
+     */
+    val setBody: (TextFieldValue, Boolean) -> Unit = { next, typing ->
+        editorError = null
+        val previousBody = body
+        val updated = if (next.text.length <= POST_BODY_LIMIT) {
+            next
+        } else {
+            val kept = next.text.take(POST_BODY_LIMIT).let { text ->
+                if (text.isNotEmpty() && text.last().isHighSurrogate()) text.dropLast(1) else text
+            }
+            val composition = next.composition
+                ?.let { c ->
+                    TextRange(c.min.coerceIn(0, kept.length), c.max.coerceIn(0, kept.length))
+                }
+                ?.takeIf { it.min != it.max }
+            next.copy(
+                text = kept,
+                selection = TextRange(
+                    next.selection.start.coerceIn(0, kept.length),
+                    next.selection.end.coerceIn(0, kept.length),
+                ),
+                composition = composition,
+            )
+        }
+        if (updated.text != previousBody.text) {
+            val now = currentTimeMillis()
+            val singleChar = isSingleCharEdit(previousBody.text, updated.text)
+            val merge = typing && singleChar && bodyLastEditWasTyping &&
+                now - bodyLastEditAt <= BODY_TYPING_GROUP_MS
+            if (!merge) {
+                bodyUndoStack.add(previousBody)
+                if (bodyUndoStack.size > BODY_HISTORY_LIMIT) bodyUndoStack.removeAt(0)
+                bodyRedoStack.clear()
+            }
+            bodyLastEditWasTyping = typing && singleChar
+            bodyLastEditAt = now
+        }
+        body = updated
+        imageInsertAnchor?.takeIf {
+            it.editorId == editorId && it.editingPostId == editingPostId && previousBody.text != updated.text
+        }?.let { anchor ->
+            imageInsertAnchor = anchor.copy(
+                range = remapTextRange(previousBody.text, updated.text, anchor.range),
+                text = updated.text,
+            )
+        }
+    }
+    val undoBody: () -> Unit = {
+        if (bodyUndoStack.isNotEmpty()) {
+            val previous = bodyUndoStack.removeAt(bodyUndoStack.lastIndex)
+            bodyRedoStack.add(body)
+            bodyLastEditWasTyping = false
+            editorError = null
+            body = previous.copy(composition = null)
+        }
+    }
+    val redoBody: () -> Unit = {
+        if (bodyRedoStack.isNotEmpty()) {
+            val next = bodyRedoStack.removeAt(bodyRedoStack.lastIndex)
+            bodyUndoStack.add(body)
+            bodyLastEditWasTyping = false
+            editorError = null
+            body = next.copy(composition = null)
+        }
+    }
     var postImageUploading by remember { mutableStateOf(false) }
     val pickPostImage: () -> Unit = pick@{
         if (postImageUploading) return@pick
@@ -1914,7 +2023,7 @@ internal fun PostsScreen(
                         platform.showMessage(txtPostImageFailed)
                         return@launch
                     }
-                    body = nextBody
+                    setBody(nextBody, false)
                     imageInsertAnchor = anchor.copy(range = nextBody.selection, text = nextBody.text)
                 }
                 platform.showMessage(txtPostImageInserted)
@@ -1951,6 +2060,7 @@ internal fun PostsScreen(
             category = draft.category
             tags = draft.tags
             savedAt = draft.updatedAt
+            clearBodyHistory()
         } else {
             // 新建编辑器路由的 draftId 为空；身份加载后生成本地 id。
             // 保留身份加载期间已经输入的标题与正文，不覆盖用户现场输入。
@@ -1982,7 +2092,6 @@ internal fun PostsScreen(
      */
     var jumpOpen by remember { mutableStateOf(false) }
     var posting by remember { mutableStateOf(false) }
-    var editorError by remember { mutableStateOf<String?>(null) }
     // ---- 详情 ----
     /** 打开的那条帖子的 id；0 表示还在列表上。 */
     // 独立详情页（`Screen.PostDetail`）起步就带着目标帖；列表页这里是 0。
@@ -2254,6 +2363,7 @@ internal fun PostsScreen(
         editorId = draft?.id?.takeIf { it.isNotEmpty() } ?: currentTimeMillis().toString()
         title = draft?.title.orEmpty()
         body = TextFieldValue(draft?.body.orEmpty())
+        clearBodyHistory()
         category = draft?.category.orEmpty()
         tags = draft?.tags.orEmpty()
         tagInput = ""
@@ -2284,6 +2394,7 @@ internal fun PostsScreen(
         editorId = "edit-${post.id}"
         title = post.title
         body = TextFieldValue(post.body)
+        clearBodyHistory()
         category = post.category
         tags = post.tags
         tagInput = ""
@@ -3254,49 +3365,14 @@ internal fun PostsScreen(
                     editorError = null
                     title = it.take(POST_TITLE_LIMIT)
                 },
-                // 截断时要同时收 游标 的范围，否则超长那一刻 selection 会落在文本外面，
-                // Compose 1.7+ 会直接抛 IndexOutOfBounds。
-                onBodyChange = { next ->
-                    editorError = null
-                    val previousBody = body
-                    body = if (next.text.length <= POST_BODY_LIMIT) {
-                        next
-                    } else {
-                        // 截断时 Composition 必须跟着收窄：`copy` 不传 composition 会沿用原来的范围，
-                        // 而它可能落在截短后的文本之外 —— TextField 内部拿它去 subSequence 就会越界。
-                        // 收成 Collapsed（组字区为空）等于"这一下不算组字"，输入法会重新来一次。
-                        //
-                        // `take` 是按 Char 截的，可能切在代理对中间（emoji、少数字）：
-                        // 末尾落在高位代理上就往回退一位，别造出孤立 surrogate。
-                        val kept = next.text.take(POST_BODY_LIMIT).let { text ->
-                            if (text.isNotEmpty() && text.last().isHighSurrogate()) text.dropLast(1) else text
-                        }
-                        val composition = next.composition
-                            ?.let { c ->
-                                TextRange(
-                                    c.min.coerceIn(0, kept.length),
-                                    c.max.coerceIn(0, kept.length),
-                                )
-                            }
-                            ?.takeIf { it.min != it.max }
-                        next.copy(
-                            text = kept,
-                            selection = TextRange(
-                                next.selection.start.coerceIn(0, kept.length),
-                                next.selection.end.coerceIn(0, kept.length),
-                            ),
-                            composition = composition,
-                        )
-                    }
-                    imageInsertAnchor?.takeIf {
-                        it.editorId == editorId && it.editingPostId == editingPostId && previousBody.text != body.text
-                    }?.let { anchor ->
-                        imageInsertAnchor = anchor.copy(
-                            range = remapTextRange(previousBody.text, body.text, anchor.range),
-                            text = body.text,
-                        )
-                    }
-                },
+                // 输入框逐字输入走 setBody(typing = true)：连续单字符改动合并成一步撤销；
+                // 工具栏、表情、卡片等程序插入走 typing = false，每次单独成一步。
+                onBodyChange = { next -> setBody(next, false) },
+                onTypingBodyChange = { next -> setBody(next, true) },
+                canUndo = bodyUndoStack.isNotEmpty(),
+                canRedo = bodyRedoStack.isNotEmpty(),
+                onUndo = undoBody,
+                onRedo = redoBody,
                 onCategoryChange = { category = it; editorError = null },
                 onTagInputChange = onTagInputChange,
                 onRemoveTag = { tag -> tags = tags - tag },
@@ -3512,7 +3588,7 @@ internal fun PostsScreen(
                                             val next = body.text.replaceRange(at, at, glue + card)
                                             if (next.length <= POST_BODY_LIMIT) {
                                                 val caret = at + glue.length + card.length
-                                                body = body.copy(text = next, selection = TextRange(caret, caret))
+                                                setBody(body.copy(text = next, selection = TextRange(caret, caret)), false)
                                             }
                                             cardPickerOpen = false
                                         }
@@ -10279,6 +10355,12 @@ private fun PostEditorPane(
     previewing: Boolean,
     onTitleChange: (String) -> Unit,
     onBodyChange: (TextFieldValue) -> Unit,
+    /** 输入框逐字输入走这一条：与程序插入区分，便于把连续输入合并成一步撤销。 */
+    onTypingBodyChange: (TextFieldValue) -> Unit = onBodyChange,
+    canUndo: Boolean = false,
+    canRedo: Boolean = false,
+    onUndo: () -> Unit = {},
+    onRedo: () -> Unit = {},
     onCategoryChange: (String) -> Unit,
     onTagInputChange: (String) -> Unit,
     onRemoveTag: (String) -> Unit,
@@ -10381,6 +10463,12 @@ private fun PostEditorPane(
             EditorToolAction.Card -> {
                 composerWorkbenchState.close()
                 onInsertCard?.invoke()
+            }
+            EditorToolAction.Undo -> {
+                onUndo()
+            }
+            EditorToolAction.Redo -> {
+                onRedo()
             }
         }
     }
@@ -10494,7 +10582,7 @@ private fun PostEditorPane(
                                             } else {
                                                 typed.text to typed.selection.start
                                             }
-                                            if (deletion.first == typed.text) onBodyChange(typed) else onBodyChange(
+                                            if (deletion.first == typed.text) onTypingBodyChange(typed) else onTypingBodyChange(
                                                 TextFieldValue(deletion.first, TextRange(deletion.second)),
                                             )
                                         },
@@ -11975,6 +12063,21 @@ private fun remapTextRange(anchor: String, current: String, range: TextRange): T
         else -> newMiddleEnd.coerceIn(prefix, current.length)
     }
     return TextRange(map(start), map(end))
+}
+
+/** [next] 相对 [previous] 是否只是一次单字符插入或删除（用于把连续输入合并成一步撤销）。 */
+private fun isSingleCharEdit(previous: String, next: String): Boolean {
+    if (kotlin.math.abs(previous.length - next.length) != 1) return false
+    val shorter = if (previous.length < next.length) previous else next
+    val longer = if (previous.length > next.length) previous else next
+    var prefix = 0
+    while (prefix < shorter.length && shorter[prefix] == longer[prefix]) prefix++
+    var suffix = 0
+    while (
+        suffix < shorter.length - prefix &&
+        shorter[shorter.length - 1 - suffix] == longer[longer.length - 1 - suffix]
+    ) suffix++
+    return prefix + suffix == shorter.length
 }
 
 /** 删除光标前的一整颗表情；普通字符按一个 UTF-16 code unit 删除。 */

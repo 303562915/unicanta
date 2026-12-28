@@ -1425,6 +1425,8 @@
     <string name="posts_card_search_hint">搜尋卡片…</string>
     <string name="posts_card_empty">沒有符合的卡片</string>
     <string name="posts_tool_clear">清空正文</string>
+    <string name="posts_tool_undo">上一步</string>
+    <string name="posts_tool_redo">下一步</string>
     <string name="common_cancel">取消</string>
     <string name="common_confirm">確定</string>
     <string name="common_reset">重設</string>

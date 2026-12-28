@@ -1424,6 +1424,8 @@
     <string name="posts_card_search_hint">搜索卡片…</string>
     <string name="posts_card_empty">没有匹配的卡片</string>
     <string name="posts_tool_clear">清空正文</string>
+    <string name="posts_tool_undo">上一步</string>
+    <string name="posts_tool_redo">下一步</string>
     <string name="store_daily_login">每日登录 +%1$d 积分</string>
     <string name="store_err_shelf">货架没拉到，检查一下网络或代理。</string>
     <string name="store_offline">社区后端没连上</string>
