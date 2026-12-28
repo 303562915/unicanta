@@ -94,5 +94,17 @@
   "summary": "应用联网，网络频段锁定，sim卡位置隐藏，网络频段信号强度检测",
   "title": "关于网络方面的",
   "updated_at": "2026-12-26T15:39:39.480000Z"
+ },
+ {
+  "apps_json": "[{\"package\":\"moe.shizuku.privileged.api\",\"name\":\"Shizuku-Next\",\"version\":\"14.0.47-next (2329)\",\"source\":\"\",\"icon\":\"\",\"url\":\"https://github.com/RikkaApps/Shizuku\",\"note\":\"\",\"status\":\"\"},{\"package\":\"com.rosan.dhizuku\",\"name\":\"Dhizuku\",\"version\":\"2.13.1 (21)\",\"source\":\"com.android.packageinstaller\",\"icon\":\"\",\"url\":\"https://github.com/iamr0s/Dhizuku\",\"note\":\"\",\"status\":\"\"},{\"package\":\"com.wn.app.np\",\"name\":\"NP管理器\",\"version\":\"3.2.25 (20261223)\",\"source\":\"com.android.shell\",\"icon\":\"\",\"url\":\"\",\"note\":\"\",\"status\":\"\"},{\"package\":\"com.xingchen.assistant\",\"name\":\"星辰助手\",\"version\":\"1.2.5 (1002015)\",\"source\":\"com.android.packageinstaller\",\"icon\":\"\",\"url\":\"https://github.com/STARSHINE56/StarAssistant\",\"note\":\"\",\"status\":\"\"},{\"package\":\"fun.fpa\",\"name\":\"FPA\",\"version\":\"3.8 (38)\",\"source\":\"com.android.packageinstaller\",\"icon\":\"\",\"url\":\"\",\"note\":\"\",\"status\":\"\"},{\"package\":\"com.TTTaaa\",\"name\":\"T跳跳\",\"version\":\"2.4 (332)\",\"source\":\"com.android.packageinstaller\",\"icon\":\"\",\"url\":\"\",\"note\":\"\",\"status\":\"\"},{\"package\":\"com.sheepskip.app\",\"name\":\"羊跳跳\",\"version\":\"2.6.204 (2026122705)\",\"source\":\"com.android.packageinstaller\",\"icon\":\"\",\"url\":\"\",\"note\":\"\",\"status\":\"\"},{\"package\":\"com.cmaster.cloner\",\"name\":\"克隆大师\",\"version\":\"2.8.3.20 (20083)\",\"source\":\"com.android.packageinstaller\",\"icon\":\"\",\"url\":\"\",\"note\":\"\",\"status\":\"\"},{\"package\":\"video.player.videoplayer\",\"name\":\"XPlayer - 万能视频播放器\",\"version\":\"3.0.2 (301002)\",\"source\":\"com.android.packageinstaller\",\"icon\":\"\",\"url\":\"\",\"note\":\"\",\"status\":\"\"},{\"package\":\"com.balecc.ibale\",\"name\":\"番石榴\",\"version\":\"1.09.0115 (109)\",\"source\":\"com.android.packageinstaller\",\"icon\":\"\",\"url\":\"\",\"note\":\"\",\"status\":\"\"},{\"package\":\"com.wifi.toolbox\",\"name\":\"wifi工具箱\",\"version\":\"v3.0.0_Alpha-06 (5)\",\"source\":\"com.android.packageinstaller\",\"icon\":\"\",\"url\":\"\",\"note\":\"\",\"status\":\"\"}]",
+  "author": "蜡笔小新",
+  "author_id": "26811",
+  "created_at": "2026-12-28T01:03:45.131000Z",
+  "id": 1798419825131000,
+  "model": "一加 Ace 6",
+  "rom": "coloros",
+  "summary": "",
+  "title": "工具箱",
+  "updated_at": "2026-12-28T01:03:45.131000Z"
  }
 ]
