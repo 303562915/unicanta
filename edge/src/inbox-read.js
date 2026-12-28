@@ -177,13 +177,19 @@ const MINE = `mine(id, kind, target, body) AS (
     UNION ALL
     SELECT s.source_id, s.kind, s.target, s.body FROM community_comments_shadow s
      WHERE s.source_system = 'supabase' AND s.deleted_at IS NULL
+       AND s.author_id = (SELECT who FROM ctx)
        AND NOT EXISTS (
          SELECT 1 FROM comment_hidden_overlay o
           WHERE o.source_system = 'supabase' AND o.source_id = s.source_id
        )
-       AND (
-         s.author_id = (SELECT who FROM ctx)
-         OR ((SELECT nm FROM ctx) <> '' AND s.author_id = '' AND s.author = (SELECT nm FROM ctx))
+    UNION ALL
+    SELECT s.source_id, s.kind, s.target, s.body FROM community_comments_shadow s
+     WHERE s.source_system = 'supabase' AND s.deleted_at IS NULL
+       AND (SELECT nm FROM ctx) <> ''
+       AND s.author_id = '' AND s.author = (SELECT nm FROM ctx)
+       AND NOT EXISTS (
+         SELECT 1 FROM comment_hidden_overlay o
+          WHERE o.source_system = 'supabase' AND o.source_id = s.source_id
        )
   )`;
 
@@ -253,8 +259,9 @@ const REPLY_KIDS = `(
     UNION ALL
     SELECT s.source_id, s.kind, s.target, s.body, m.body, s.created_at,
            '', coalesce(s.author, '')
-      FROM community_comments_shadow s JOIN mine m ON m.id = s.parent_source_id
-     WHERE s.source_system = 'supabase' AND s.deleted_at IS NULL
+      FROM mine m CROSS JOIN community_comments_shadow s
+     WHERE s.parent_source_id = m.id AND s.source_system = 'supabase'
+       AND s.deleted_at IS NULL
        AND NOT EXISTS (
          SELECT 1 FROM comment_hidden_overlay o
           WHERE o.source_system = 'supabase' AND o.source_id = s.source_id
@@ -465,9 +472,9 @@ export const SUMMARY_SQL = `WITH ${CTX_SUMMARY}, ${MINE}, ${MYPLAN}, ${MYPOST},
                                 WHERE v.plan_id = s.plan_id AND v.voter = s.voter)
             UNION ALL
             SELECT p.id AS src_id, v.created_at AS created_at
-              FROM myplan p
-              JOIN plan_votes v ON v.plan_id = p.id
-             WHERE v.voter <> (SELECT who FROM ctx) AND v.active = 1
+              FROM myplan p CROSS JOIN plan_votes v
+             WHERE v.plan_id = p.id
+               AND v.voter <> (SELECT who FROM ctx) AND v.active = 1
           ) AS x
          GROUP BY x.src_id
       ) AS g
