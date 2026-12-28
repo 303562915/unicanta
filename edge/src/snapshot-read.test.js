@@ -160,9 +160,9 @@ class FakeD1 {
         // in the callback advances the cursor for every candidate row, so a multi-row table would
         // compare row 2 against the LIMIT bind and silently filter everything out.
         const takeArg = () => args[argIndex++];
-        // 两段式列表读的第二段：`WHERE <主键> IN (?,?,…)`，先吃掉这组主键绑定，再按原顺序吃过滤条件。
-        const inMatch = sql.match(/WHERE (\w+) IN \(([?, ]+)\)/);
-        if (inMatch) {
+        // 主键 IN 条件可能同时出现在回表列表与路由过滤器中：按 SQL 顺序消费每组 bind。
+        const inMatches = [...sql.matchAll(/\b(?:WHERE|AND) (\w+) IN \(([?, ]+)\)/g)];
+        for (const inMatch of inMatches) {
           const field = inMatch[1];
           const n = (inMatch[2].match(/\?/g) ?? []).length;
           const wanted = args.slice(argIndex, argIndex + n);
@@ -204,7 +204,7 @@ class FakeD1 {
         }
         const limit = args[argIndex];
         rows.sort((a, b) => b.source_id_order.localeCompare(a.source_id_order));
-        return { results: rows.slice(0, limit) };
+        return { results: Number.isInteger(limit) ? rows.slice(0, limit) : rows };
       },
     };
   }
@@ -472,6 +472,41 @@ describe("public snapshot read routes", () => {
     expect(data[0].sql).toContain("WHERE id = ?");
     // 绑定值：十进制 id 原样（`plans_visible.id` 是文本），第二个是 `limit + 1`。
     expect(data[0].args).toEqual(["9", 101]);
+  });
+
+  it("filters airport entries to only the requested IDs", async () => {
+    const db = new FakeD1();
+    const response = await request("/api/v1/airport-entries?ids=72,70&limit=57", "GET", db);
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.items.map((row) => row.id)).toEqual(["72", "70"]);
+    const data = db.calls.filter((call) => call.sql.includes("LIMIT ?"));
+    expect(data).toHaveLength(1);
+    expect(data[0].sql).toContain("id IN (?,?)");
+    expect(data[0].args).toEqual(["72", "70", 58]);
+    expect((await (await request("/api/v1/airport-entries?ids=999", "GET", new FakeD1())).json()).items).toEqual([]);
+  });
+
+  it("caps airport ID lookups within D1's binding budget", async () => {
+    const ids = Array.from({ length: 40 }, (_, i) => String(i + 1)).join(",");
+    const db = new FakeD1();
+    const response = await request(`/api/v1/airport-entries?ids=${ids}&limit=100`, "GET", db);
+    expect(response.status).toBe(200);
+    const firstStage = db.calls.find((call) => call.sql.includes("LIMIT ?"));
+    expect(firstStage.args).toHaveLength(41);
+    expect(firstStage.args.at(-1)).toBe(60);
+  });
+
+  it("rejects malformed and oversized airport ID filters", async () => {
+    for (const query of ["ids=", "ids=0", "ids=abc", "ids=1,,2", `ids=${Array.from({ length: 41 }, (_, i) => i + 1).join(",")}`]) {
+      const response = await request(`/api/v1/airport-entries?${query}`, "GET");
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: "invalid_query" });
+    }
+    expect((await request("/api/v1/recommendations?ids=72", "GET")).status).toBe(400);
+    for (const key of ["category", "brand", "model", "rom", "romVersion", "package"]) {
+      expect((await request(`/api/v1/airport-entries?${key}=ignored`, "GET")).status).toBe(400);
+    }
   });
 
   it("answers an id that is not here as an empty list, and stacks with owner", async () => {

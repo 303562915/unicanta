@@ -3825,8 +3825,12 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     lookupAirportName = { id ->
                         airportTabState.airports.firstOrNull { it.id == id }?.name
                     },
-                    loadAirportDetails = {
-                        communityRepository.airports()?.associateBy { it.id }
+                    loadAirportDetails = { ids ->
+                        val identity = DeviceIdentity.current(deps.settings)
+                        communityRepository.airportsByIds(
+                            ids,
+                            identity.owner.ifEmpty { identity.token },
+                        )
                     },
                     onOpenApp = { pkg -> navController.navigate(Screen.AppDetail.routeForApp(pkg)) },
                     onSavedAppsChanged = syncSavedApps,

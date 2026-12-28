@@ -132,9 +132,14 @@ class PublicSnapshotAdapter<T>(
         return readCache(segment)
     }
 
-    /** 取凭据并吞掉失败：读路径最坏退回匿名，与各仓储的 `callerToken` 同一口径。 */
-    private suspend fun tokenOrEmpty(): String =
-        runCatching { token() }.getOrDefault("").trim()
+    /** 取凭据并吞掉普通失败；取消仍向上传播，避免过期页面的请求回写状态。 */
+    private suspend fun tokenOrEmpty(): String = try {
+        token().trim()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        ""
+    }
 
     /** 本次缓存的查看者段；null = 有 token 但查看者未知，响应可用但不读不写缓存。 */
     private fun segmentFor(viewerOverride: String?, proof: String): String? {
@@ -179,11 +184,22 @@ class PublicSnapshotAdapter<T>(
                 SnapshotRefreshResult.Unavailable
         }
 
+    /** 只返回这次请求的数据；磁盘仍合并保存完整快照，适用于按 ID 定向查询。 */
+    suspend fun refreshSelected(
+        limit: Int = 100,
+        extraParams: Map<String, String> = emptyMap(),
+        viewerOverride: String? = null,
+    ): List<T>? = when (val result = refreshDetailed(limit, extraParams, viewerOverride, mergeWithCache = false)) {
+        is SnapshotRefreshDetailed.Success -> result.rows
+        SnapshotRefreshDetailed.Busy, SnapshotRefreshDetailed.Unavailable -> null
+    }
+
     /** 与 [refreshResult] 同一条读取流程，但保留「并发占用」与「真实失败」的差别。 */
     suspend fun refreshDetailed(
         limit: Int = 100,
         extraParams: Map<String, String> = emptyMap(),
         viewerOverride: String? = null,
+        mergeWithCache: Boolean = true,
     ): SnapshotRefreshDetailed<T> {
         if (!enabled()) return SnapshotRefreshDetailed.Unavailable
         val base = baseUrl.trim().trimEnd('/')
@@ -198,7 +214,9 @@ class PublicSnapshotAdapter<T>(
         // `try` 整体要当返回值：块体函数的末尾没有别的 return，写成 `try { return … }` 会被判
         // 「Missing return statement」（2026-12-15 上过 master 一次）。
         return try {
-            val rows = withTimeoutOrNull(totalBudgetMs) { fetchAll(base, limit, extraParams, proof, segment) }
+            val rows = withTimeoutOrNull(totalBudgetMs) {
+                fetchAll(base, limit, extraParams, proof, segment, mergeWithCache)
+            }
             if (rows == null) SnapshotRefreshDetailed.Unavailable else SnapshotRefreshDetailed.Success(rows)
         } catch (e: CancellationException) {
             // 调用方取消（离开屏幕 / 换机型）必须照原样抛出去，不能当成「读失败」。
@@ -217,6 +235,7 @@ class PublicSnapshotAdapter<T>(
         extraParams: Map<String, String> = emptyMap(),
         proof: String = "",
         segment: String? = null,
+        mergeWithCache: Boolean = true,
     ): List<T>? {
         var before: String? = null
         val collected = mutableListOf<T>()
@@ -263,6 +282,7 @@ class PublicSnapshotAdapter<T>(
         // 只有整轮都读到了才落缓存：让半份列表盖掉本机那份，比留着旧的更糟。
         // 没有可用的查看者格（带 token 但 viewer 未知）时既不读旧缓存也不写缓存，
         // 响应仍照常交回调用方，只是不留下可能被下一个号读到的个性化数据。
+        if (!mergeWithCache) return collected
         val existing = if (segment != null) readCache(segment).orEmpty() else emptyList()
         val full = combine(existing, collected)
         if (segment != null) writeCache(segment, full)

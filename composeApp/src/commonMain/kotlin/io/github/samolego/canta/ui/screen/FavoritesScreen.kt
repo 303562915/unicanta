@@ -199,8 +199,8 @@ fun FavoritesScreen(
     lookupAirportName: (Long) -> String? = { null },
     /** 读某个机场的评论总数（更新检测用）；null 表示这一趟没读到。 */
     loadAirportCommentCount: (suspend (Long) -> Int?)? = null,
-    /** 收藏列表缺机场名称 / 官网链接时，从社区机场列表补齐。 */
-    loadAirportDetails: (suspend () -> Map<Long, CommunityAirport>?)? = null,
+    /** 按收藏编号加载机场详情；实现方先命中本机磁盘缓存，再查询缺失编号。 */
+    loadAirportDetails: (suspend (List<Long>) -> Map<Long, CommunityAirport>?)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val sharedSavedStore = savedSharedPlans
@@ -324,7 +324,7 @@ fun FavoritesScreen(
             row.comments?.let { favoriteUpdates.observe(FavoriteKind.APP, row.packageName, appFavoriteVersion(it)) }
         }
     }
-    // 收藏页单独进入时机场列表页可能还没加载：先用已知名字，缺失时加载一次机场列表补齐。
+    // 收藏页从机场列表缓存按收藏 ID 补齐名称和官网链接；本机没有的编号才定向查询。
     LaunchedEffect(airportIds, tab) {
         if (tab != 4 && tab != 5) return@LaunchedEffect
         val ids = if (tab == 5) airportIds else airportIds.take(FavoritesPage)
@@ -335,12 +335,19 @@ fun FavoritesScreen(
             return@LaunchedEffect
         }
         airportsLoading = airportRows.isEmpty() || (tab == 5 && airportRows.size < airportIds.size)
-        val missingDetails = ids.any { id ->
-            val knownName = lookupAirportName(id).orEmpty()
-            knownName.isBlank() || airportDetails[id]?.url.isNullOrBlank()
-        }
-        if (missingDetails && loadAirportDetails != null) {
-            airportDetails = runCatching { loadAirportDetails.invoke().orEmpty() }.getOrDefault(airportDetails)
+        val missingIds = ids.filterNot { id -> id in airportDetails || id in checkedAirportDetailIds }
+        if (missingIds.isNotEmpty() && loadAirportDetails != null) {
+            val loaded = try {
+                loadAirportDetails.invoke(missingIds)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            if (loaded != null) {
+                airportDetails = airportDetails + loaded
+                checkedAirportDetailIds = checkedAirportDetailIds + missingIds
+            }
         }
         val previous = airportRows.associateBy { it.airportId }
         val rows = ids.map { id ->

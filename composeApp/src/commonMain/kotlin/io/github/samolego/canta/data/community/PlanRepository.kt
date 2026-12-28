@@ -8,7 +8,6 @@ import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.util.LogUtils
 import io.github.samolego.canta.util.currentTimeMillis
 import io.github.samolego.canta.data.recommend.AirportDetail
-import io.github.samolego.canta.data.recommend.AirportListCache
 import io.github.samolego.canta.data.recommend.AirportRatingResult
 import io.github.samolego.canta.data.recommend.AirportSubscription
 import io.github.samolego.canta.data.recommend.AirportTagVoteResult
@@ -375,6 +374,21 @@ private const val RECOMMEND_EDGE_RETRY_BACKOFF_MS = 30_000L
  * 剩下靠 `before` 游标由 [PublicSnapshotAdapter.refresh] 翻完。
  */
 private const val SNAPSHOT_PAGE_LIMIT = 100
+
+/** Keep the two-stage snapshot lookup below common D1 bind-count limits (IDs are bound twice). */
+private const val AIRPORT_ID_BATCH_SIZE = 40
+private const val AIRPORT_ID_MISS_CACHE_TTL_MS = 60L * 60L * 1000L
+private const val AIRPORT_FAVORITE_LOOKUP_CACHE_KEY = "community.airport_favorite_lookup"
+
+@Serializable
+private data class AirportFavoriteLink(val id: Long, val name: String, val url: String)
+
+@Serializable
+private data class AirportFavoriteLookupCache(
+    val savedAt: Long = 0L,
+    val entries: List<AirportFavoriteLink> = emptyList(),
+    val missingIds: List<Long> = emptyList(),
+)
 
 /**
  * 一个投影字段当**可空**数字读：缺格、null、不是数字都给 null。
@@ -1324,8 +1338,13 @@ class PlanRepository(
      *
      * 出错吞掉：凭据读失败不该让一次投票整个失败，最坏只是回到"信自报号码"的老样子。
      */
-    private suspend fun callerToken(): String =
-        runCatching { identityToken() }.getOrDefault("").trim()
+    private suspend fun callerToken(): String = try {
+        identityToken().trim()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        ""
+    }
 
     /** 级别修正这边要同一份凭据；`LevelFixRepository` 拿不到 private 的 [callerToken]。 */
     suspend fun callerTokenForLevelFix(): String = callerToken()
@@ -5151,6 +5170,82 @@ class PlanRepository(
             val voted = tags[row.id] ?: return@map row
             row.copy(tagVotes = voted.counts, myTags = voted.mine)
         }
+    }
+
+    /**
+     * 收藏页按 ID 取机场详情：先读 ScreenCache 磁盘快照，只向 D1 请求缓存里缺少的编号。
+     * 定向结果通过 [PublicSnapshotAdapter] 合并回原快照并落盘，不会把机场页整表缓存覆盖成收藏子集。
+     */
+    suspend fun airportsByIds(ids: List<Long>, viewer: String = ""): Map<Long, CommunityAirport>? {
+        val requested = ids.filter { it > 0L }.distinct()
+        if (requested.isEmpty()) return emptyMap()
+
+        val now = currentTimeMillis()
+        val disk = ScreenCache.get<AirportFavoriteLookupCache>(AIRPORT_FAVORITE_LOOKUP_CACHE_KEY)
+        val diskFresh = disk != null && now - disk.savedAt in 0 until AIRPORT_ID_MISS_CACHE_TTL_MS
+        val saved = linkedMapOf<Long, AirportFavoriteLink>()
+        if (diskFresh) disk?.entries.orEmpty().forEach { saved[it.id] = it }
+        val snapshotRows = edgeAirportSnapshot.cached(viewer).orEmpty().associateBy { it.id }
+        val known = linkedMapOf<Long, CommunityAirport>()
+        val confirmedIds = mutableSetOf<Long>()
+        requested.forEach { id ->
+            val fromDisk = saved[id]
+            val fromSnapshot = snapshotRows[id]
+            val row = when {
+                fromDisk?.name?.isNotBlank() == true -> CommunityAirport(id = id, name = fromDisk.name, url = fromDisk.url)
+                fromSnapshot?.name?.isNotBlank() == true -> fromSnapshot
+                else -> null
+            }
+            if (row != null) {
+                known[id] = row
+                // Name is enough for cached rows: the official URL is allowed to be empty.
+                if (fromDisk != null || diskFresh && id in disk!!.missingIds) confirmedIds += id
+            } else if (diskFresh && id in disk!!.missingIds) {
+                confirmedIds += id
+            }
+        }
+        val fetchedIds = mutableSetOf<Long>()
+        val freshRows = linkedMapOf<Long, CommunityAirport>()
+        val failedIds = mutableSetOf<Long>()
+        val missing = requested.filterNot { it in confirmedIds }
+        for (batch in missing.chunked(AIRPORT_ID_BATCH_SIZE)) {
+            val refreshed = edgeAirportSnapshot.refreshSelected(
+                limit = AIRPORT_ID_BATCH_SIZE,
+                extraParams = mapOf("ids" to batch.joinToString(",")),
+                viewerOverride = viewer,
+            )
+            if (refreshed == null) {
+                failedIds += batch
+                continue
+            }
+            fetchedIds += batch
+            refreshed.filter { it.id in batch }.forEach { freshRows[it.id] = it }
+        }
+
+        fetchedIds.forEach { id ->
+            freshRows[id]?.let { known[id] = it } ?: known.remove(id)
+        }
+        val cachedSnapshotIds = requested.filter { id -> id in known && id !in saved }
+        if (fetchedIds.isNotEmpty() || cachedSnapshotIds.isNotEmpty()) {
+            requested.forEach { id ->
+                known[id]?.takeIf { it.name.isNotBlank() }?.let { saved[id] = AirportFavoriteLink(id, it.name, it.url) }
+            }
+            fetchedIds.filterNot { it in known }.forEach(saved::remove)
+            val missingIds = (if (diskFresh) disk?.missingIds.orEmpty().toSet() else emptySet())
+                .filterNot { it in known }
+                .toMutableSet()
+            fetchedIds.filterNot { it in known }.forEach(missingIds::add)
+            ScreenCache.put(
+                AIRPORT_FAVORITE_LOOKUP_CACHE_KEY,
+                AirportFavoriteLookupCache(now, saved.values.toList(), missingIds.toList()),
+            )
+        }
+
+        val result = requested.mapNotNull { id -> known[id]?.let { id to it } }.toMap()
+        // Distinguish "not found in D1" (cached miss) from a transient batch failure.
+        // If every missing lookup failed and there is no usable local detail, leave the result null
+        // so the screen can retry instead of permanently marking these IDs as checked.
+        return if (failedIds.isNotEmpty() && failedIds.none { it in result }) null else result
     }
 
     /** 拉所有机场的标签票数；边缘没有这张表或请求失败就返回 null，调用方保持原列表。 */

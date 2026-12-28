@@ -224,7 +224,7 @@ const SNAPSHOT_PARAMS = ["limit", "before", "category", "brand", "model", "rom",
 // 为什么不并进 `SNAPSHOT_PARAMS`：那个数组是四条 0002 路由共用的，加进去等于让推荐 / 机场 / 众筹
 // 也「接受」`?owner=` / `?id=` —— 接受却忽略正是这里最不该有的行为（调用方会把「没过滤」读成「没有行」）。
 const PLAN_PARAMS = [...SNAPSHOT_PARAMS, "owner", "id"];
-const AIRPORT_PARAMS = [...SNAPSHOT_PARAMS, "ids"];
+const AIRPORT_PARAMS = ["limit", "before", "ids"];
 const PACKAGE_PARAMS = ["limit", "before", "package"];
 // 0006 shapes. Each one lists only the filters its table can actually answer: a post list understands
 // `category`, a reply list understands `post`, the sponsor wall understands neither, and the package
@@ -716,13 +716,28 @@ export async function readSnapshot(request, env, kind) {
   const responseHeaders = cacheable ? SNAPSHOT_HEADERS : NO_STORE_HEADERS;
 
   const url = new URL(request.url);
-  const limit = parseLimit(url);
+  let limit = parseLimit(url);
   if (limit === null) return json({ error: "invalid_query" }, 400);
 
   const allowed = new Set(route.params);
   for (const [key] of url.searchParams) if (!allowed.has(key)) return json({ error: "invalid_query" }, 400);
   const before = validateCursor(url.searchParams.get("before"));
   if (before === false) return json({ error: "invalid_query" }, 400);
+  let airportIds = null;
+  if (kind === "airportEntries") {
+    const rawIds = url.searchParams.get("ids");
+    if (rawIds !== null) {
+      airportIds = rawIds.split(",");
+      if (airportIds.length === 0 || airportIds.length > 40 || new Set(airportIds).size !== airportIds.length ||
+          airportIds.some((id) => !/^[1-9][0-9]{0,19}$/.test(id))) {
+        return json({ error: "invalid_query" }, 400);
+      }
+      // First-stage query binds IDs + optional cursor + (limit + 1). Cap its page size to D1's 100-bind budget.
+      const maxPage = 100 - airportIds.length - (before === null ? 0 : 1) - 1;
+      if (maxPage < 1) return json({ error: "invalid_query" }, 400);
+      limit = Math.min(limit, maxPage);
+    }
+  }
 
   // 只有声明了 `mineColumn` / `mine` 的路由才认身份；别的路由连请求头都不看，行为与以前逐字相同。
   const viewer = (route.mineColumn || route.mine) ? await viewerOf(request, env) : null;
@@ -752,14 +767,9 @@ export async function readSnapshot(request, env, kind) {
     const filters = [];
     const binds = [];
     if (kind === "airportEntries") {
-      const rawIds = url.searchParams.get("ids");
-      if (rawIds !== null) {
-        const ids = [...new Set(rawIds.split(","))];
-        if (ids.length === 0 || ids.length > 100 || ids.some((id) => !/^[1-9][0-9]{0,19}$/.test(id))) {
-          return json({ error: "invalid_query" }, 400);
-        }
-        filters.push(`id IN (${ids.map(() => "?").join(",")})`);
-        binds.push(...ids);
+      if (airportIds !== null) {
+        filters.push(`id IN (${airportIds.map(() => "?").join(",")})`);
+        binds.push(...airportIds);
       }
     } else if (kind === "recommendations") {
       const category = url.searchParams.get("category");
