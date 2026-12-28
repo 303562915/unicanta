@@ -36,9 +36,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -1127,9 +1129,11 @@ private fun InAppBrowserScreen(
                             toast(context, "没有可用的文件选择器")
                         }
                     },
-                    onDelete = { credential ->
-                        CredentialStore.remove(context, credential.host)
-                        if (savedHost == credential.host) savedHost = null
+                    onDeleteSelected = { selected ->
+                        selected.forEach { credential ->
+                            CredentialStore.remove(context, credential.host)
+                            if (savedHost == credential.host) savedHost = null
+                        }
                         credentials = CredentialStore.all(context)
                         uploadVault()
                     },
@@ -1569,6 +1573,7 @@ private fun BrowserActionSheet(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun BrowserLibraryPanel(
     selectedTab: BrowserLinkTab,
@@ -1583,39 +1588,146 @@ private fun BrowserLibraryPanel(
 ) {
     val links = if (selectedTab == BrowserLinkTab.BOOKMARKS) bookmarks else history
     val emptyText = if (selectedTab == BrowserLinkTab.BOOKMARKS) "还没有书签：在菜单里点「添加书签」" else "还没有浏览记录"
+    var selectionMode by remember(selectedTab) { mutableStateOf(false) }
+    var selectedUrls by remember(selectedTab) { mutableStateOf<Set<String>>(emptySet()) }
+    val selected = links.filter { it.url in selectedUrls }
+    val allSelected = links.isNotEmpty() && selectedUrls.size == links.size
+
+    LaunchedEffect(selectedTab, links) {
+        val validUrls = links.mapTo(mutableSetOf()) { it.url }
+        selectedUrls = selectedUrls.intersect(validUrls)
+        if (links.isEmpty()) selectionMode = false
+    }
+
+    fun leaveSelection() {
+        selectionMode = false
+        selectedUrls = emptySet()
+    }
+
+    fun toggleSelection(url: String) {
+        selectedUrls = if (url in selectedUrls) selectedUrls - url else selectedUrls + url
+    }
+
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onClose, modifier = Modifier.size(40.dp)) {
-                Icon(BrowserIcons.ArrowLeft, contentDescription = "返回", modifier = Modifier.size(20.dp))
+            IconButton(
+                onClick = { if (selectionMode) leaveSelection() else onClose() },
+                modifier = Modifier.size(40.dp),
+            ) {
+                Icon(BrowserIcons.ArrowLeft, contentDescription = if (selectionMode) "退出选择" else "返回", modifier = Modifier.size(20.dp))
             }
-            Text("书签与历史", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            if (selectedTab == BrowserLinkTab.HISTORY) TextButton(onClick = onClearHistory, enabled = history.isNotEmpty()) { Text("清空") }
+            Text(
+                if (selectionMode) "已选择 ${selectedUrls.size} 项" else "书签与历史",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f),
+            )
+            if (!selectionMode && selectedTab == BrowserLinkTab.HISTORY) {
+                TextButton(onClick = onClearHistory, enabled = history.isNotEmpty()) { Text("清空") }
+            }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp).height(42.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BrowserLibraryTab(BrowserIcons.Bookmark, "书签", selectedTab == BrowserLinkTab.BOOKMARKS, { onTabSelected(BrowserLinkTab.BOOKMARKS) }, Modifier.weight(1f))
             BrowserLibraryTab(BrowserIcons.History, "历史", selectedTab == BrowserLinkTab.HISTORY, { onTabSelected(BrowserLinkTab.HISTORY) }, Modifier.weight(1f))
         }
-        if (links.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(emptyText, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        } else {
-            val groups = if (selectedTab == BrowserLinkTab.HISTORY) links.groupBy { historyDateLabel(it.time) }.toList() else listOf("" to links)
-            LazyColumn(Modifier.fillMaxSize()) {
-                groups.forEach { (label, groupItems) ->
-                    if (label.isNotEmpty()) item(key = "date-$label") {
-                        Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 14.dp, top = 8.dp, bottom = 2.dp))
-                    }
-                    items(groupItems, key = { "${selectedTab.name}-${it.url}" }) { link ->
-                        Row(Modifier.fillMaxWidth().clickable { onOpen(link) }.padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            SiteLogo(hostOf(link.url).orEmpty(), modifier = Modifier.size(26.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(link.title.ifBlank { link.url }, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(link.url, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            IconButton(onClick = { if (selectedTab == BrowserLinkTab.BOOKMARKS) onDeleteBookmark(link) else onDeleteHistory(link) }, modifier = Modifier.size(30.dp)) {
-                                Icon(BrowserIcons.Close, contentDescription = "删除", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            if (links.isEmpty()) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(emptyText, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            } else {
+                val groups = if (selectedTab == BrowserLinkTab.HISTORY) links.groupBy { historyDateLabel(it.time) }.toList() else listOf("" to links)
+                LazyColumn(Modifier.fillMaxSize()) {
+                    groups.forEach { (label, groupItems) ->
+                        if (label.isNotEmpty()) item(key = "date-$label") {
+                            Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 14.dp, top = 8.dp, bottom = 2.dp))
+                        }
+                        items(groupItems, key = { "${selectedTab.name}-${it.url}" }) { link ->
+                            val isSelected = link.url in selectedUrls
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .background(
+                                        if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
+                                        else MaterialTheme.colorScheme.background,
+                                    )
+                                    .combinedClickable(
+                                        onClick = { if (selectionMode) toggleSelection(link.url) else onOpen(link) },
+                                        onLongClick = {
+                                            if (!selectionMode) selectionMode = true
+                                            toggleSelection(link.url)
+                                        },
+                                    )
+                                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                if (selectionMode) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(24.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (isSelected) MaterialTheme.colorScheme.primary
+                                                else MaterialTheme.colorScheme.surfaceVariant,
+                                            )
+                                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        if (isSelected) {
+                                            Icon(
+                                                BrowserIcons.Check,
+                                                contentDescription = "已选中",
+                                                tint = MaterialTheme.colorScheme.onPrimary,
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                        }
+                                    }
+                                    Spacer(Modifier.width(10.dp))
+                                }
+                                SiteLogo(hostOf(link.url).orEmpty(), modifier = Modifier.size(26.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(link.title.ifBlank { link.url }, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(link.url, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                             }
                         }
+                    }
+                }
+            }
+        }
+        if (selectionMode) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                tonalElevation = 3.dp,
+                color = MaterialTheme.colorScheme.surface,
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(onClick = {
+                        selectedUrls = if (allSelected) emptySet() else links.mapTo(mutableSetOf()) { it.url }
+                    }) { Text(if (allSelected) "取消全选" else "全选") }
+                    Text("${selectedUrls.size} 项", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { leaveSelection() }) { Text("取消") }
+                    TextButton(
+                        onClick = {
+                            selected.forEach { link ->
+                                if (selectedTab == BrowserLinkTab.BOOKMARKS) onDeleteBookmark(link) else onDeleteHistory(link)
+                            }
+                            leaveSelection()
+                        },
+                        enabled = selected.isNotEmpty(),
+                    ) {
+                        Icon(
+                            BrowserIcons.Trash,
+                            contentDescription = null,
+                            tint = if (selected.isNotEmpty()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text("删除", color = if (selected.isNotEmpty()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -1836,6 +1948,7 @@ private fun CredentialEditDialog(
         dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
     )
 }
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun BrowserCredentialsPanel(
     credentials: List<BrowserCredential>,
@@ -1844,11 +1957,31 @@ private fun BrowserCredentialsPanel(
     onCopyAll: () -> Unit,
     onEdit: (BrowserCredential) -> Unit,
     onImport: () -> Unit,
-    onDelete: (BrowserCredential) -> Unit,
+    onDeleteSelected: (List<BrowserCredential>) -> Unit,
     onBackup: () -> Unit,
     onRestore: () -> Unit,
     onClose: () -> Unit,
 ) {
+    var selectionMode by remember { mutableStateOf(false) }
+    var selectedHosts by remember { mutableStateOf<Set<String>>(emptySet()) }
+    val selected = credentials.filter { it.host in selectedHosts }
+    val allSelected = credentials.isNotEmpty() && selectedHosts.size == credentials.size
+
+    fun leaveSelection() {
+        selectionMode = false
+        selectedHosts = emptySet()
+    }
+
+    fun toggleSelection(host: String) {
+        selectedHosts = if (host in selectedHosts) selectedHosts - host else selectedHosts + host
+    }
+
+    LaunchedEffect(credentials) {
+        val validHosts = credentials.mapTo(mutableSetOf()) { it.host }
+        selectedHosts = selectedHosts.intersect(validHosts)
+        if (credentials.isEmpty()) selectionMode = false
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -1860,121 +1993,176 @@ private fun BrowserCredentialsPanel(
                 .padding(horizontal = 4.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onClose) {
-                Icon(BrowserIcons.ArrowLeft, contentDescription = "返回")
+            IconButton(
+                onClick = { if (selectionMode) leaveSelection() else onClose() },
+            ) {
+                Icon(BrowserIcons.ArrowLeft, contentDescription = if (selectionMode) "退出选择" else "返回")
             }
             Text(
-                text = "账号密码",
+                text = if (selectionMode) "已选择 ${selectedHosts.size} 项" else "账号密码",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f),
             )
-            IconButton(onClick = onImport, enabled = !busy) {
-                Icon(BrowserIcons.Import, contentDescription = "导入谷歌密码 CSV")
-            }
-            IconButton(onClick = onCopyAll, enabled = credentials.isNotEmpty()) {
-                Icon(BrowserIcons.Copy, contentDescription = "复制全部")
-            }
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            TextButton(onClick = onBackup, enabled = !busy && credentials.isNotEmpty()) {
-                Icon(
-                    imageVector = BrowserIcons.CloudUpload,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(4.dp))
-                Text("上传到云端")
-            }
-            TextButton(onClick = onRestore, enabled = !busy) {
-                Icon(
-                    imageVector = BrowserIcons.CloudDownload,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(4.dp))
-                Text("从云端下载")
-            }
-            if (busy) {
-                Text(
-                    text = "同步中…",
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            if (!selectionMode) {
+                IconButton(onClick = onImport, enabled = !busy) {
+                    Icon(BrowserIcons.FileInput, contentDescription = "导入 Google 密码 CSV")
+                }
+                IconButton(onClick = onCopyAll, enabled = credentials.isNotEmpty()) {
+                    Icon(BrowserIcons.Copy, contentDescription = "复制全部")
+                }
             }
         }
-        if (credentials.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(
-                    text = "本机还没有保存过账号密码。若之前上传过云端，点上方“从云端下载”恢复；也可以在登录页保存，或点右上角导入 Google 密码 CSV。",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 24.dp),
-                )
+        if (!selectionMode) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                TextButton(onClick = onBackup, enabled = !busy && credentials.isNotEmpty()) {
+                    Icon(BrowserIcons.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("上传到云端")
+                }
+                TextButton(onClick = onRestore, enabled = !busy) {
+                    Icon(BrowserIcons.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("从云端下载")
+                }
+                if (busy) {
+                    Text("同步中…", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
-        } else {
-            LazyColumn(modifier = Modifier.fillMaxSize()) {
-                items(credentials, key = { it.host }) { credential ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        SiteLogo(
-                            host = credential.host,
-                            faviconBase64 = credential.faviconBase64,
-                            modifier = Modifier.size(32.dp),
-                        )
-                        Spacer(Modifier.width(9.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+        }
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            if (credentials.isEmpty()) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = "本机还没有保存过账号密码。若之前上传过云端，点上方“从云端下载”恢复；也可以在登录页保存，或点右上角导入 Google 密码 CSV。",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 24.dp),
+                    )
+                }
+            } else {
+                LazyColumn(modifier = Modifier.fillMaxSize()) {
+                    items(credentials, key = { it.host }) { credential ->
+                        val isSelected = credential.host in selectedHosts
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
+                                    else MaterialTheme.colorScheme.background,
+                                )
+                                .combinedClickable(
+                                    onClick = {
+                                        if (selectionMode) toggleSelection(credential.host)
+                                    },
+                                    onLongClick = {
+                                        if (!selectionMode) selectionMode = true
+                                        toggleSelection(credential.host)
+                                    },
+                                )
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (selectionMode) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(24.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (isSelected) MaterialTheme.colorScheme.primary
+                                            else MaterialTheme.colorScheme.surfaceVariant,
+                                        )
+                                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (isSelected) {
+                                        Icon(
+                                            BrowserIcons.Check,
+                                            contentDescription = "已选中",
+                                            tint = MaterialTheme.colorScheme.onPrimary,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.width(10.dp))
+                            }
+                            SiteLogo(
+                                host = credential.host,
+                                faviconBase64 = credential.faviconBase64,
+                                modifier = Modifier.size(32.dp),
+                            )
+                            Spacer(Modifier.width(9.dp))
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = credential.siteTitle.ifBlank { credential.host },
-                                    modifier = Modifier.weight(1f),
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Medium,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
-                                IconButton(onClick = { onEdit(credential) }, modifier = Modifier.size(28.dp)) {
+                                Text(
+                                    text = credential.host,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    fontSize = 10.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    text = "${credential.username.ifBlank { "（无账号）" }}  ·  ${credential.password}",
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            if (!selectionMode) {
+                                IconButton(onClick = { onEdit(credential) }, modifier = Modifier.size(30.dp)) {
                                     Icon(BrowserIcons.Pencil, contentDescription = "编辑账号密码", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
                                 }
-                                IconButton(onClick = { onDelete(credential) }, modifier = Modifier.size(28.dp)) {
-                                    Icon(BrowserIcons.Trash, contentDescription = "删除账号密码", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                                IconButton(onClick = { onCopy(credential) }, modifier = Modifier.size(34.dp)) {
+                                    Icon(BrowserIcons.Copy, contentDescription = "复制", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(19.dp))
                                 }
                             }
-                            Text(
-                                text = credential.host,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                fontSize = 10.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Text(
-                                text = "${credential.username.ifBlank { "（无账号）" }}  ·  ${credential.password}",
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
                         }
-                        IconButton(
-                            onClick = { onCopy(credential) },
-                            modifier = Modifier.size(34.dp),
-                        ) {
-                            Icon(
-                                imageVector = BrowserIcons.Copy,
-                                contentDescription = "复制",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(19.dp),
-                            )
-                        }
+                    }
+                }
+            }
+        }
+        if (selectionMode) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                tonalElevation = 3.dp,
+                color = MaterialTheme.colorScheme.surface,
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(onClick = {
+                        selectedHosts = if (allSelected) emptySet() else credentials.mapTo(mutableSetOf()) { it.host }
+                    }) { Text(if (allSelected) "取消全选" else "全选") }
+                    Text("${selectedHosts.size} 项", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { leaveSelection() }) { Text("取消") }
+                    TextButton(
+                        onClick = {
+                            onDeleteSelected(selected)
+                            leaveSelection()
+                        },
+                        enabled = selected.isNotEmpty(),
+                    ) {
+                        Icon(
+                            BrowserIcons.Trash,
+                            contentDescription = null,
+                            tint = if (selected.isNotEmpty()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text("删除", color = if (selected.isNotEmpty()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
