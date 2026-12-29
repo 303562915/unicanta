@@ -2,14 +2,14 @@
   "_about": "已上榜推荐应用的最新版 APK 镜像清单：图床一份（unicanta/apps/<owner>__<repo>/latest.apk）。超过上限的条目记在 skipped 里，客户端据此显示「国内源暂不可用」。由 .github/workflows/app-mirror.yml 生成。",
   "apps": [
     {
-      "asset": "CyIME-1.16.13-arm64-v8a.apk",
+      "asset": "CyIME-1.16.14-arm64-v8a.apk",
       "name": "CyIME输入法",
       "package": "com.cyletix.cyime",
       "repo": "Cyletix/CyIME",
-      "sha256": "af99426f96f5d467ba5ea06cd52ce0781200bdaaec512fe2030dc7c46632e695",
-      "size": 77559464,
-      "source": "https://github.com/Cyletix/CyIME/releases/download/1.16.13/CyIME-1.16.13-arm64-v8a.apk",
-      "tag": "1.16.13",
+      "sha256": "c097d54b6f4c5ce66775b0eb49d2cf6d8b672d935237e5fc6681332ae452bcd3",
+      "size": 85135038,
+      "source": "https://github.com/Cyletix/CyIME/releases/download/1.16.14/CyIME-1.16.14-arm64-v8a.apk",
+      "tag": "1.16.14",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/Cyletix__CyIME/latest.apk"
     },
     {
@@ -431,14 +431,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/thejaustin__ShizukuPlus/latest.apk"
     },
     {
-      "asset": "BiliPai-0.15.7.apk",
+      "asset": "BiliPai-0.15.8.apk",
       "name": "BiliPai",
       "package": "com.android.purebilibili",
       "repo": "jay3-yy/BiliPai",
-      "sha256": "d0e9dfb85a4f3e92bf49a290f4ac5412574736a9fac96c56d3f610f4e3a14246",
-      "size": 33627247,
-      "source": "https://github.com/jay3-yy/BiliPai/releases/download/v0.15.7/BiliPai-0.15.7.apk",
-      "tag": "v0.15.7",
+      "sha256": "e57675c8389f7cddebd1da2d2c39e2567f4ef7591873cd8413618eb9b3d8cacf",
+      "size": 33671247,
+      "source": "https://github.com/jay3-yy/BiliPai/releases/download/v0.15.8/BiliPai-0.15.8.apk",
+      "tag": "v0.15.8",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/jay3-yy__BiliPai/latest.apk"
     },
     {
@@ -501,10 +501,10 @@
       "name": "Shizuku-Next",
       "package": "moe.shizuku.privileged.api",
       "repo": "rushiranpise/Shizuku-Next",
-      "sha256": "4430a6ec863222243968698d2c4b33e92d607e40f2e94ab4e34e2f8bf6ce7196",
-      "size": 7770026,
-      "source": "https://github.com/rushiranpise/Shizuku-Next/releases/download/v14.0.47-next/shizuku-next.apk",
-      "tag": "v14.0.47-next",
+      "sha256": "b626115740e689af3e67ebc61e659e6ea2b3072ba0ab46f937b5e30e03112da2",
+      "size": 8204726,
+      "source": "https://github.com/rushiranpise/Shizuku-Next/releases/download/v14.0.48-next/shizuku-next.apk",
+      "tag": "v14.0.48-next",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/rushiranpise__Shizuku-Next/latest.apk"
     },
     {
@@ -530,14 +530,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/bikram-agarwal__ObtainX/latest.apk"
     },
     {
-      "asset": "MineApp-7.1.4.apk",
+      "asset": "MineApp-7.1.8.apk",
       "name": "MineAPP",
       "package": "com.henry.appmanager",
       "repo": "henry-97/MineApp",
-      "sha256": "cde5ed21c86d9e8340bbf8b59581ea03de1a43051c62ce1aa30f9da54e57a03f",
-      "size": 316834,
-      "source": "https://github.com/henry-97/MineApp/releases/download/v7.1.4/MineApp-7.1.4.apk",
-      "tag": "v7.1.4",
+      "sha256": "cadb61c2e0e465423865cfb40b914c4d6935bccda1508811650bd4ba32675f1c",
+      "size": 325026,
+      "source": "https://github.com/henry-97/MineApp/releases/download/v7.1.8/MineApp-7.1.8.apk",
+      "tag": "v7.1.8",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/henry-97__MineApp/latest.apk"
     },
     {
@@ -670,5 +670,5 @@
       "repo": "PeterCxy/Shelter"
     }
   ],
-  "updated_at": "2026-12-28T22:32:33Z"
+  "updated_at": "2026-12-29T07:10:19Z"
 }
