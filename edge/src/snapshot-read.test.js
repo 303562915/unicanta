@@ -249,11 +249,16 @@ describe("public snapshot read routes", () => {
     // route is probed for credentials only; every other route must not even contain the word.
     const forbidden = path === "/api/v1/sponsor-entries" ? /device_key|voter|"token"/i : /token|device_key|voter/i;
     expect(JSON.stringify(body)).not.toMatch(forbidden);
-    // The age of this copy travels in headers, so the client can refuse a stale projection.
-    expect(response.headers.get("X-Snapshot-Generated-At")).toBe("2026-12-15T08:00:00.000000Z");
-    const age = Number(response.headers.get("X-Snapshot-Age-Seconds"));
-    expect(Number.isInteger(age)).toBe(true);
-    expect(age).toBeGreaterThanOrEqual(0);
+    // Live no-store unions do not expose the old projection timestamp as response freshness.
+    if (path === "/api/v1/sponsor-entries" || path === "/api/v1/airport-entries" || path === "/api/v1/recommendations") {
+      expect(response.headers.get("X-Snapshot-Generated-At")).toBeNull();
+      expect(response.headers.get("X-Snapshot-Age-Seconds")).toBeNull();
+    } else {
+      expect(response.headers.get("X-Snapshot-Generated-At")).toBe("2026-12-15T08:00:00.000000Z");
+      const age = Number(response.headers.get("X-Snapshot-Age-Seconds"));
+      expect(Number.isInteger(age)).toBe(true);
+      expect(age).toBeGreaterThanOrEqual(0);
+    }
     expect(body).not.toHaveProperty("generatedAt");
   });
 
