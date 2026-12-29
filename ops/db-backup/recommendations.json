@@ -225,7 +225,7 @@
   "url": "https://github.com/deckerst/aves"
  },
  {
-  "agree": 10,
+  "agree": 11,
   "applied": false,
   "author": "基米氖",
   "author_id": "17198",
@@ -270,7 +270,7 @@
   "url": "https://github.com/Baka-SU/BakaSU"
  },
  {
-  "agree": 9,
+  "agree": 10,
   "applied": false,
   "author": "🌹🌹🌹",
   "author_id": "25679",
@@ -300,7 +300,7 @@
   "url": "https://github.com/ximeiorg/Xime"
  },
  {
-  "agree": 7,
+  "agree": 8,
   "applied": false,
   "author": "elias",
   "author_id": "10003",
@@ -360,8 +360,8 @@
   "url": "https://github.com/Daoqingjun/SheepSkip"
  },
  {
-  "agree": 9,
-  "applied": false,
+  "agree": 10,
+  "applied": true,
   "author": "🌹🌹🌹",
   "author_id": "25679",
   "category": "tools",
@@ -390,7 +390,7 @@
   "url": "https://github.com/pass-with-high-score/universal-installer"
  },
  {
-  "agree": 8,
+  "agree": 9,
   "applied": false,
   "author": "蜡笔小新",
   "author_id": "26811",
