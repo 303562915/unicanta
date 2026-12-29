@@ -619,67 +619,72 @@ private fun dockGestures(
             var previousTap = 0L
             try {
                 awaitEachGesture {
-                    val down = awaitFirstDown()
-                    down.consume()
-                    var pressed = indexAt(positionAt(down.position.x, size.width))
-                    var dragging = false
-                    tracker.resetTracking()
-                    tracker.addPosition(down.uptimeMillis, down.position)
-                    onGlow(down.position - Offset(hitInset, hitInset))
-                    motion.press(pressed)
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == down.id }
-                        if (change == null || change.isConsumed) {
-                            previousTap = 0L
-                            motion.cancelPress()
-                            break
-                        }
-                        tracker.addPosition(change.uptimeMillis, change.position)
-                        if (change.changedToUp()) {
-                            change.consume()
-                            val target = if (dragging) {
-                                val pitch = metrics.pitchAt(motion.lens.target) * density.density
-                                val direction = if (ltr) 1f else -1f
-                                val lead = tracker.calculateVelocity().x / pitch.coerceAtLeast(1f) * direction * 0.1f
-                                (motion.lens.target + lead).roundToInt()
-                                    .coerceIn(pressed - 1, pressed + 1)
-                                    .coerceIn(0, lastIndex)
-                            } else pressed
-                            if (target != pressed) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                            motion.release(target)
-                            val key = items[target].key
-                            if (target != currentSelected) {
+                    try {
+                        val down = awaitFirstDown()
+                        down.consume()
+                        var pressed = indexAt(positionAt(down.position.x, size.width))
+                        var dragging = false
+                        tracker.resetTracking()
+                        tracker.addPosition(down.uptimeMillis, down.position)
+                        onGlow(down.position - Offset(hitInset, hitInset))
+                        motion.press(pressed)
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id }
+                            if (change == null || change.isConsumed) {
                                 previousTap = 0L
-                                currentOnSelect(key)
-                            } else if (!dragging) {
-                                val elapsed = change.uptimeMillis - previousTap
-                                if (previousTap != 0L && elapsed in 1..doubleTapTimeout) {
-                                    previousTap = 0L
-                                    currentOnReselect(key)
-                                } else {
-                                    previousTap = change.uptimeMillis
-                                }
+                                break
                             }
-                            break
+                            tracker.addPosition(change.uptimeMillis, change.position)
+                            if (change.changedToUp()) {
+                                change.consume()
+                                val target = if (dragging) {
+                                    val pitch = metrics.pitchAt(motion.lens.target) * density.density
+                                    val direction = if (ltr) 1f else -1f
+                                    val lead = tracker.calculateVelocity().x / pitch.coerceAtLeast(1f) * direction * 0.1f
+                                    (motion.lens.target + lead).roundToInt()
+                                        .coerceIn(pressed - 1, pressed + 1)
+                                        .coerceIn(0, lastIndex)
+                                } else {
+                                    pressed
+                                }
+                                if (target != pressed) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                motion.release(target)
+                                val key = items[target].key
+                                if (target != currentSelected) {
+                                    previousTap = 0L
+                                    currentOnSelect(key)
+                                } else if (!dragging) {
+                                    val elapsed = change.uptimeMillis - previousTap
+                                    if (previousTap != 0L && elapsed in 1..doubleTapTimeout) {
+                                        previousTap = 0L
+                                        currentOnReselect(key)
+                                    } else {
+                                        previousTap = change.uptimeMillis
+                                    }
+                                }
+                                break
+                            }
+                            onGlow(change.position - Offset(hitInset, hitInset))
+                            if (!dragging && abs(change.position.x - down.position.x) < slop) continue
+                            dragging = true
+                            previousTap = 0L
+                            change.consume()
+                            val x = change.position.x - hitInset
+                            val width = (size.width - hitInset * 2).coerceAtLeast(1f)
+                            val height = (size.height - hitInset * 2).coerceAtLeast(1f)
+                            val overshoot = x - x.coerceIn(0f, width)
+                            val pull = dockRubberBand(overshoot, min(width, height) * DockPullLimit)
+                            val position = positionAt(change.position.x, size.width)
+                            motion.drag(position, pull)
+                            val slot = indexAt(position)
+                            if (slot != pressed) {
+                                pressed = slot
+                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                            }
                         }
-                        onGlow(change.position - Offset(hitInset, hitInset))
-                        if (!dragging && abs(change.position.x - down.position.x) < slop) continue
-                        dragging = true
-                        previousTap = 0L
-                        change.consume()
-                        val x = change.position.x - hitInset
-                        val width = (size.width - hitInset * 2).coerceAtLeast(1f)
-                        val height = (size.height - hitInset * 2).coerceAtLeast(1f)
-                        val overshoot = x - x.coerceIn(0f, width)
-                        val pull = dockRubberBand(overshoot, min(width, height) * DockPullLimit)
-                        val position = positionAt(change.position.x, size.width)
-                        motion.drag(position, pull)
-                        val slot = indexAt(position)
-                        if (slot != pressed) {
-                            pressed = slot
-                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                        }
+                    } finally {
+                        motion.cancelPress()
                     }
                 }
             } finally {
