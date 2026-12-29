@@ -1862,7 +1862,7 @@
     <string name="rec_listed_share">Listed · %1$s agree</string>
     <string name="rec_missing_votes">%1$d upvotes to go</string>
     <string name="rec_share_part"> · %1$s agree</string>
-    <string name="rec_enough_share">Enough upvotes · %1$s agree, still missing </string>
+    <string name="rec_enough_share">Enough upvotes · %1$s agree</string>
     <string name="rec_settled_wait">Criteria met — waiting to settle</string>
     <string name="rec_vote_ended">Voting closed</string>
     <string name="rec_upvote">Upvote</string>

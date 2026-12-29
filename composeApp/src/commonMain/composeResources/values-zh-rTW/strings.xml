@@ -1715,7 +1715,7 @@
     <string name="rec_listed_share">已上榜 · 認同率 %1$s</string>
     <string name="rec_missing_votes">還差 %1$d 個讚</string>
     <string name="rec_share_part"> · 認同 %1$s</string>
-    <string name="rec_enough_share">票數夠了 · 認同率 %1$s，還差 </string>
+    <string name="rec_enough_share">票數夠了 · 認同率 %1$s</string>
     <string name="rec_settled_wait">已達成條件，等待結算</string>
     <string name="rec_vote_ended">投票結束</string>
     <string name="rec_upvote">讚</string>

@@ -60,6 +60,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -2201,9 +2202,12 @@ private fun RecommendHero(
         if (suggestion != null) {
             // 票数那句话：还差几票 / 认同率多少 / 已上榜，来自 [voteStateOf] 那一条现算的答案；
             // 两个数并排写出来，与原来那个弹窗里的一样。
+            val ratio = stringResource(Res.string.rd_agree_ratio, suggestion.agrees, suggestion.disagrees)
             Text(
-                text = voteStateOf(suggestion) +
-                    stringResource(Res.string.rd_agree_ratio, suggestion.agrees, suggestion.disagrees),
+                text = buildAnnotatedString {
+                    append(voteStateText(suggestion))
+                    append(ratio)
+                },
                 style = MaterialTheme.typography.labelSmall,
                 color = if (applied) scheme.primary else scheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp),

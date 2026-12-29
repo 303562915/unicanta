@@ -94,6 +94,9 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -235,6 +238,11 @@ private val CardTileSize = 44.dp
 
 /** The tile of a proposed app's row, which has to stay one line tall. */
 private val RowTileSize = 30.dp
+
+/** Same fixed two-slot vote rail as the airport rank rows. */
+private val RecommendVoteSlotWidth = 50.dp
+private val RecommendVoteGap = 4.dp
+private val RecommendVoteGroupWidth = 104.dp
 
 /** The first half of the page: everything the catalog lists, pinned entries and categories alike. */
 private const val TAB_LIST = 0
@@ -1167,7 +1175,7 @@ private fun SuggestedRow(
                 }
             }
             Text(
-                text = voteStateOf(app),
+                text = voteStateText(app),
                 style = MaterialTheme.typography.labelSmall,
                 color = if (app.applied) scheme.primary else scheme.onSurfaceVariant,
                 maxLines = 1,
@@ -1175,28 +1183,39 @@ private fun SuggestedRow(
             )
         }
         Spacer(modifier = Modifier.width(6.dp))
-        if (app.applied) {
-            // The ballot is closed: an entry that cleared the bar has nothing left to vote on, so
-            // the row shows the state instead of two pills that would only re-count the same votes.
-            SettledVote()
-        } else {
-            CompactVote(
-                label = stringResource(Res.string.rec_agree),
-                count = app.agrees,
-                selected = app.mine == true,
-                color = SuggestAgree,
-                enabled = canVote && !voting,
-                onClick = { onVote(true) },
-            )
-            Spacer(modifier = Modifier.width(4.dp))
-            CompactVote(
-                label = stringResource(Res.string.rec_disagree),
-                count = app.disagrees,
-                selected = app.mine == false,
-                color = SuggestDisagree,
-                enabled = canVote && !voting,
-                onClick = { onVote(false) },
-            )
+        // 与机场榜单一致：右侧两格固定宽度并靠右对齐，票数位数或选中状态都不再推动整组按钮。
+        Box(
+            modifier = Modifier.width(RecommendVoteGroupWidth),
+            contentAlignment = Alignment.CenterEnd,
+        ) {
+            if (app.applied) {
+                // The ballot is closed: an entry that cleared the bar has nothing left to vote on, so
+                // the row shows the state instead of two pills that would only re-count the same votes.
+                SettledVote()
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(RecommendVoteGap)) {
+                    CompactVote(
+                        label = stringResource(Res.string.rec_agree),
+                        count = app.agrees,
+                        selected = app.mine == true,
+                        color = SuggestAgree,
+                        enabled = canVote && !voting,
+                        onClick = { onVote(true) },
+                        up = true,
+                        modifier = Modifier.width(RecommendVoteSlotWidth),
+                    )
+                    CompactVote(
+                        label = stringResource(Res.string.rec_disagree),
+                        count = app.disagrees,
+                        selected = app.mine == false,
+                        color = SuggestDisagree,
+                        enabled = canVote && !voting,
+                        onClick = { onVote(false) },
+                        up = false,
+                        modifier = Modifier.width(RecommendVoteSlotWidth),
+                    )
+                }
+            }
         }
     }
 }
@@ -1209,9 +1228,31 @@ internal fun voteStateOf(app: SuggestedApp): String = when {
         stringResource(Res.string.rec_missing_votes, app.missingVotes) +
                 (app.share?.let { stringResource(Res.string.rec_share_part, (it * 100).toInt().toString() + "%") } ?: "")
     (app.share ?: 0f) < app.shareNeeded ->
-        stringResource(Res.string.rec_enough_share, ((app.share ?: 0f) * 100).toInt().toString() + "%") +
-            "${(app.shareNeeded * 100).toInt()}%"
+        stringResource(Res.string.rec_enough_share, ((app.share ?: 0f) * 100).toInt().toString() + "%")
     else -> stringResource(Res.string.rec_settled_wait)
+}
+
+/** 当前状态行；百分比按认同率从红到绿渐变，其余文字保持正文颜色。 */
+@Composable
+internal fun voteStateText(app: SuggestedApp): AnnotatedString {
+    val text = voteStateOf(app)
+    val percentColor = lerp(
+        SuggestDisagree,
+        SuggestAgree,
+        (app.share ?: 0f).coerceIn(0f, 1f),
+    )
+    return remember(text, percentColor) {
+        buildAnnotatedString {
+            append(text)
+            Regex("""\d+%""").findAll(text).forEach { match ->
+                addStyle(
+                    SpanStyle(color = percentColor, fontWeight = FontWeight.SemiBold),
+                    match.range.first,
+                    match.range.last + 1,
+                )
+            }
+        }
+    }
 }
 
 /**
@@ -1256,14 +1297,16 @@ internal fun CompactVote(
     onClick: () -> Unit,
     /** 非 null 时用实心拇指图标代替文字：true = 点赞，false = 倒点赞（机场那一列用）。 */
     up: Boolean? = null,
+    modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     Row(
-        modifier = Modifier
+        modifier = modifier
             .clip(RoundedCornerShape(percent = 50))
             .background(if (selected) color else FlSurfaceLevel.Page.raised.colorOf(scheme))
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 3.dp),
+        horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (up != null) {
