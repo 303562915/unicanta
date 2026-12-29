@@ -64,14 +64,17 @@ async function works(proxy) {
   }
 }
 
-async function findWorking(candidates) {
+async function findWorking(candidates, limit = 3) {
+  const found = [];
   for (let offset = 0; offset < candidates.length; offset += 40) {
     const batch = candidates.slice(offset, offset + 40);
     const results = await Promise.all(batch.map(async (proxy) => ({ proxy, ok: await works(proxy) })));
-    const found = results.find((item) => item.ok)?.proxy;
-    if (found) return found;
+    for (const item of results) {
+      if (item.ok && !found.includes(item.proxy)) found.push(item.proxy);
+      if (found.length >= limit) return found;
+    }
   }
-  return "";
+  return found;
 }
 
 async function zdonCandidates() {
@@ -99,19 +102,20 @@ async function fallbackCandidates() {
   return [...new Set(candidates)];
 }
 
-let found = "";
+const found = [];
 let lastError = "";
 try {
-  found = await findWorking(await zdonCandidates());
+  found.push(...await findWorking(await zdonCandidates(), 3));
 } catch (error) {
   lastError = String(error?.message || "zdopen_failed");
 }
-if (!found) {
+if (found.length < 3) {
   try {
-    found = await findWorking(await fallbackCandidates());
+    const extra = await findWorking(await fallbackCandidates(), 3 - found.length);
+    for (const proxy of extra) if (!found.includes(proxy)) found.push(proxy);
   } catch {
     if (!lastError) lastError = "fallback_request_failed";
   }
 }
-if (!found) throw new Error(lastError ? `${lastError}; no_working_domestic_proxy` : "no_working_domestic_proxy");
-process.stdout.write(`${found}\n`);
+if (!found.length) throw new Error(lastError ? `${lastError}; no_working_domestic_proxy` : "no_working_domestic_proxy");
+process.stdout.write(`${found.join(",")}\n`);
