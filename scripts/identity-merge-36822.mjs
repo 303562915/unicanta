@@ -95,12 +95,14 @@ if (oldMeta.length !== 1 || newMeta.length !== 1 || oldProfile.length !== 1 || n
 }
 
 const now = new Date().toISOString();
+// D1 的若干设备/档案/版本表 CHECK 要求 27 位微秒时间戳；凭据表与 principal 要求 24 位毫秒。
+const nowMicros = now.replace(/Z$/, "000Z");
 const statements = [
   ["UPDATE identity_credential_fingerprint SET user_id = ?, last_seen_at = ? WHERE user_id = ?", [OLD, now, NEW]],
-  ["UPDATE identity_device_meta SET rom = ?, rom_version = ?, rom_build = ?, ip_region = ?, market_name = ?, updated_at = ? WHERE user_id = ?", [newMeta[0].rom || "", Number(newMeta[0].rom_version || 0), newMeta[0].rom_build || "", newMeta[0].ip_region || "", newMeta[0].market_name || "", now, OLD]],
-  ["UPDATE identity_profile SET model = ?, codename = ?, updated_at = ? WHERE user_id = ?", [newProfile[0].model || "", newProfile[0].codename || "", now, OLD]],
-  ["UPDATE identity_public_device SET android_id = ?, device_key_short = ?, updated_at = ? WHERE user_id = ?", [newPublic[0].android_id || "", newPublic[0].device_key_short || "", now, OLD]],
-  ["INSERT INTO identity_app_version (user_id, app_version, updated_at, app_channel, app_build) SELECT ?, app_version, ?, app_channel, app_build FROM identity_app_version WHERE user_id = ? ON CONFLICT(user_id) DO UPDATE SET app_version = excluded.app_version, updated_at = excluded.updated_at, app_channel = excluded.app_channel, app_build = excluded.app_build", [OLD, now, NEW]],
+  ["UPDATE identity_device_meta SET rom = ?, rom_version = ?, rom_build = ?, ip_region = ?, market_name = ?, updated_at = ? WHERE user_id = ?", [newMeta[0].rom || "", Number(newMeta[0].rom_version || 0), newMeta[0].rom_build || "", newMeta[0].ip_region || "", newMeta[0].market_name || "", nowMicros, OLD]],
+  ["UPDATE identity_profile SET model = ?, codename = ?, updated_at = ? WHERE user_id = ?", [newProfile[0].model || "", newProfile[0].codename || "", nowMicros, OLD]],
+  ["UPDATE identity_public_device SET android_id = ?, device_key_short = ?, updated_at = ? WHERE user_id = ?", [newPublic[0].android_id || "", newPublic[0].device_key_short || "", nowMicros, OLD]],
+  ["INSERT INTO identity_app_version (user_id, app_version, updated_at, app_channel, app_build) SELECT ?, app_version, ?, app_channel, app_build FROM identity_app_version WHERE user_id = ? ON CONFLICT(user_id) DO UPDATE SET app_version = excluded.app_version, updated_at = excluded.updated_at, app_channel = excluded.app_channel, app_build = excluded.app_build", [OLD, nowMicros, NEW]],
   ["UPDATE identity_principal SET last_seen_at = ? WHERE user_id = ?", [now, OLD]],
   ["DELETE FROM identity_credential_fingerprint WHERE user_id = ?", [NEW]],
   ["DELETE FROM identity_profile_extra WHERE user_id = ?", [NEW]],
