@@ -551,14 +551,16 @@ private fun InAppBrowserScreen(
 
     var vaultDirty by remember { mutableStateOf(false) }
     var vaultUploading by remember { mutableStateOf(false) }
+    var vaultClearWhenEmpty by remember { mutableStateOf(false) }
 
     /** 把当前整份账号密码加密后写进云端；同步中再次修改会在当前请求结束后补传最新版本。 */
-    fun uploadVault(notify: Boolean = false) {
+    fun uploadVault(notify: Boolean = false, clearWhenEmpty: Boolean = false) {
         val snapshot = CredentialStore.all(context)
-        if (snapshot.isEmpty() && !vaultUploading && notify) {
-            toast(context, "本机还没有保存账号密码")
+        if (snapshot.isEmpty() && !clearWhenEmpty) {
+            if (notify) toast(context, "本机还没有保存账号密码")
             return
         }
+        if (clearWhenEmpty) vaultClearWhenEmpty = true
         vaultDirty = true
         if (vaultUploading) return
         vaultUploading = true
@@ -571,8 +573,14 @@ private fun InAppBrowserScreen(
                 val pending = CredentialStore.all(context)
                 val token = BrowserVaultCloud.token()
                 lastSuccess = if (pending.isEmpty()) {
-                    BrowserVaultCloud.clear()
+                    if (vaultClearWhenEmpty) {
+                        vaultClearWhenEmpty = false
+                        BrowserVaultCloud.clear()
+                    } else {
+                        true
+                    }
                 } else {
+                    vaultClearWhenEmpty = false
                     val blob = CloudVaultCrypto.encrypt(CredentialStore.toJson(pending), token)
                     blob != null && BrowserVaultCloud.save(blob)
                 }
@@ -1158,7 +1166,7 @@ private fun InAppBrowserScreen(
                             if (savedHost == credential.host) savedHost = null
                         }
                         credentials = CredentialStore.all(context)
-                        uploadVault()
+                        uploadVault(clearWhenEmpty = true)
                     },
                     onBackup = { uploadVault(notify = true) },
                     onRestore = { restoreVault() },
@@ -1306,7 +1314,7 @@ private fun InAppBrowserScreen(
                     CredentialStore.remove(context, hostToClear)
                     savedHost = null
                     credentials = CredentialStore.all(context)
-                    uploadVault()
+                    uploadVault(clearWhenEmpty = true)
                     toast(context, "已清除此站登录信息")
                 }))
             }
