@@ -906,13 +906,17 @@ describe("starting a crowd buy", () => {
     expect(db.crowds.get(String(odd.id)).period).toBe("");
   });
 
-  it("treats a second submission with the same name as an edit", async () => {
+  it("treats a second submission with the same name as an edit and restores the initiator to the group", async () => {
     const db = new FakeD1();
     const first = await (await call(db, CROWDS, { body: { p_name: "同名团", p_share: "20/人", p_total: 40 } })).json();
+    // 模拟发起人主动退群，再次编辑同一团时应重新加入原群。
+    db.conversationMembers.delete(`${first.group_id}\u0000${USER_ID}`);
     const second = await call(db, CROWDS, { body: { p_name: "同名团", p_details: "改细节" } });
     const answer = await second.json();
 
     expect(answer.id).toBe(first.id);
+    expect(answer.group_id).toBe(first.group_id);
+    expect(db.conversationMembers.has(`${first.group_id}\u0000${USER_ID}`)).toBe(true);
     expect(db.crowds.size).toBe(1);
     expect(db.crowds.get(String(first.id))).toMatchObject({
       details: "改细节",

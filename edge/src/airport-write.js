@@ -937,6 +937,9 @@ async function addCrowd(env, identity, parsed, now) {
           // 群已经建好、发起人也在里面；group_id 没写回的话下次认筹还会再建，不致命。
         }
       }
+    } else {
+      // 已有团可能是发起人退群后再次编辑：复用群号时也要恢复成员关系，聊天列表才能显示。
+      await addCrowdMember(env, groupId, identity.userId, stamp);
     }
     return reply({ id: Number(id), group_id: groupId });
   }
