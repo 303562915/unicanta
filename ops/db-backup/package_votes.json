@@ -1696,9 +1696,9 @@
  {
   "no_votes": 8,
   "pkg": "com.android.traceur",
-  "total_votes": 150,
+  "total_votes": 151,
   "unknown_votes": 37,
-  "yes_votes": 105
+  "yes_votes": 106
  },
  {
   "no_votes": 0,
@@ -4286,9 +4286,9 @@
  {
   "no_votes": 0,
   "pkg": "com.huawei.magazine",
-  "total_votes": 1,
+  "total_votes": 2,
   "unknown_votes": 0,
-  "yes_votes": 1
+  "yes_votes": 2
  },
  {
   "no_votes": 0,
@@ -7786,9 +7786,9 @@
  {
   "no_votes": 6,
   "pkg": "com.qualcomm.qti.workloadclassifier",
-  "total_votes": 15,
+  "total_votes": 16,
   "unknown_votes": 1,
-  "yes_votes": 8
+  "yes_votes": 9
  },
  {
   "no_votes": 4,
@@ -8577,8 +8577,8 @@
  {
   "no_votes": 8,
   "pkg": "com.sohu.inputmethod.sogou.xiaomi",
-  "total_votes": 91,
-  "unknown_votes": 2,
+  "total_votes": 92,
+  "unknown_votes": 3,
   "yes_votes": 81
  },
  {
@@ -10145,8 +10145,8 @@
  {
   "no_votes": 0,
   "pkg": "com.xiaomi.winplay",
-  "total_votes": 1,
-  "unknown_votes": 0,
+  "total_votes": 2,
+  "unknown_votes": 1,
   "yes_votes": 1
  },
  {
