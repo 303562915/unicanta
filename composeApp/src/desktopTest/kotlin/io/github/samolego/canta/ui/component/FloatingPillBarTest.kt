@@ -216,7 +216,7 @@ class FloatingPillBarTest {
             val releasedRed = screenshot(Color.Red).at(294, 74)
             val releasedBlue = screenshot(Color.Blue)
             assertTrue(releasedRed.red - releasedBlue.at(294, 74).red > 0.5f, "$case: overhang removed on release")
-            assertNotEquals(releasedBlue.at(290, 108), releasedBlue.at(220, 108), "$case: resting platter restored")
+            assertNotEquals(releasedBlue.at(290, 108), releasedBlue.at(205, 108), "$case: resting platter restored")
         }
     }
 
