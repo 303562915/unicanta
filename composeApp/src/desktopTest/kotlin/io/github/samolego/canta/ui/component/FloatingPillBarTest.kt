@@ -59,6 +59,8 @@ class FloatingPillBarTest {
             return pixels[pixels.width * 65 / 100, pixels.height * 108 / 160]
         }
 
+        assertEquals(sample(Color.Red), sample(Color.Blue))
+
         for (mode in listOf(FlGlass.Extreme, FlGlass.Standard)) {
             runOnIdle { glass = mode }
             val red = sample(Color.Red)

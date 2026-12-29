@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import io.github.samolego.canta.data.CantaSettings
 import io.github.samolego.canta.data.SavedChat
 import io.github.samolego.canta.data.community.PlanRepository
+import io.github.samolego.canta.data.community.UserEmailLoginResult
+import io.github.samolego.canta.data.community.UserEmailStore
 import io.github.samolego.canta.data.proto.AppSettingsProto
 import io.github.samolego.canta.ui.component.AvatarLoader
 import io.github.samolego.canta.ui.component.personAvatarUrl
@@ -546,6 +548,34 @@ class SettingsViewModel(
         runCatching { writeRecoveryCode(trimmed) }
         _recoveryCodeSet.value = true
         return true
+    }
+
+    suspend fun loginWithEmail(
+        emailStore: UserEmailStore,
+        email: String,
+        password: String,
+    ): UserEmailLoginResult {
+        val result = emailStore.login(email, password, deviceKey)
+        if (!result.success) return result
+
+        settingsStore.setIdentityToken(result.token)
+        settingsStore.setIdentityUserId(result.userId)
+        if (result.displayName.isNotBlank()) settingsStore.setUserName(result.displayName)
+        runCatching { DeviceIdentity.current(settingsStore) }
+
+        val remote = repository?.identify(
+            result.token,
+            deviceKey,
+            runCatching { deviceProfile() }.getOrNull(),
+            privilege(),
+            androidId,
+        )
+        if (remote?.userId == result.userId) {
+            if (remote.name.isNotBlank()) settingsStore.setUserName(remote.name)
+            if (remote.hasAvatar) settingsStore.setHasAvatar(true)
+        }
+        runCatching { DeviceIdentity.current(settingsStore) }
+        return result
     }
 
     /** Records the onboarding choice; [contribute] is the analytics opt-in. */

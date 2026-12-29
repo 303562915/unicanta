@@ -456,7 +456,7 @@ data class AppSettingsProto(
     @ProtoNumber(90) val backAnimation: Int = 0,
     /** Settings page bottom-bar destination order, stored as destination keys separated by commas. */
     @ProtoNumber(91) val bottomBarOrder: String = "",
-    /** 底栏液态玻璃：0 默认极致，1 关闭，2/3 标准，4 显式选择极致。 */
+    /** 底栏液态玻璃：0 默认实色，1 关闭，2/3 标准，4 极致。 */
     @ProtoNumber(70) val liquidGlass: Int = 0,
     /**
      * 界面字体：空串跟系统，其余是 Compose 自带的通用族（`serif` / `monospace` / `cursive`）。

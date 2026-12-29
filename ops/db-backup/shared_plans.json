@@ -106,5 +106,29 @@
   "summary": "",
   "title": "工具箱",
   "updated_at": "2026-12-28T01:03:45.131000Z"
+ },
+ {
+  "apps_json": "[{\"package\":\"com.rosan.dhizuku\",\"name\":\"Dhizuku\",\"version\":\"2.13.1 (21)\",\"source\":\"com.android.packageinstaller\",\"icon\":\"\",\"url\":\"https://github.com/iamr0s/Dhizuku\",\"note\":\"\",\"status\":\"\"},{\"package\":\"com.bintianqi.owndroid\",\"name\":\"OwnDroid\",\"version\":\"8.4.1 (49)\",\"source\":\"com.android.packageinstaller\",\"icon\":\"\",\"url\":\"https://github.com/BinTianqi/OwnDroid\",\"note\":\"\",\"status\":\"\"},{\"package\":\"com.monetcarlos.monetsu\",\"name\":\"MonetSU\",\"version\":\"46.26.1227 (46261227)\",\"source\":\"com.android.packageinstaller\",\"icon\":\"\",\"url\":\"\",\"note\":\"\",\"status\":\"\"}]",
+  "author": "GZ｜柴总",
+  "author_id": "17397",
+  "created_at": "2026-12-28T10:15:51.894000Z",
+  "id": 1798452951894494,
+  "model": "iQOO Z10 Turbo+",
+  "rom": "funtouch",
+  "summary": "软件分享",
+  "title": "权限三件套",
+  "updated_at": "2026-12-28T10:15:51.894000Z"
+ },
+ {
+  "apps_json": "[{\"package\":\"dev.ririxi.bunnylock\",\"name\":\"bunnylock\",\"version\":\"2.2.2 (1)\",\"source\":\"com.android.shell\",\"icon\":\"\",\"url\":\"https://github.com/btsearch/bunnylock\",\"note\":\"锁频\",\"status\":\"\"},{\"package\":\"moe.shizuku.privileged.api\",\"name\":\"Shizuku\",\"version\":\"13.6.0.r1086.2650830c (1086)\",\"source\":\"com.android.browser\",\"icon\":\"\",\"url\":\"https://github.com/RikkaApps/Shizuku\",\"note\":\"\",\"status\":\"\"},{\"package\":\"com.omarea.vtools\",\"name\":\"星野Scene\",\"version\":\"N1 2026.10 Alpha14 Lite Relay (920261010\",\"source\":\"com.microsoft.emmx\",\"icon\":\"\",\"url\":\"https://github.com/qianyumeng0228/scene-shizukux/releases\",\"note\":\"\",\"status\":\"\"},{\"package\":\"com.aistra.hail\",\"name\":\"雹\",\"version\":\"1.11.0 (35)\",\"source\":\"com.microsoft.emmx\",\"icon\":\"\",\"url\":\"https://github.com/aistra0528/Hail\",\"note\":\"冻结软件\",\"status\":\"\"},{\"package\":\"com.rosan.installer.x.revived\",\"name\":\"InstallerX Revived\",\"version\":\"26.09 (1553)\",\"source\":\"zed.rainxch.githubstore\",\"icon\":\"\",\"url\":\"https://github.com/wxxsfxyzm/InstallerX-Revived\",\"note\":\"安装程序\",\"status\":\"\"},{\"package\":\"me.timschneeberger.shizustore\",\"name\":\"ShizuStore\",\"version\":\"1.5.3 (153)\",\"source\":\"com.miui.packageinstaller\",\"icon\":\"\",\"url\":\"\",\"note\":\"商店\",\"status\":\"\"},{\"package\":\"com.accessibilitymanager\",\"name\":\"无障碍管理器\",\"version\":\"12 (12)\",\"source\":\"\",\"icon\":\"\",\"url\":\"\",\"note\":\"无障碍管理\",\"status\":\"\"},{\"package\":\"com.eyalm.adns\",\"name\":\"ADNS\",\"version\":\"2.1.9 (23)\",\"source\":\"me.timschneeberger.shizustore\",\"icon\":\"\",\"url\":\"\",\"note\":\"去广告\",\"status\":\"\"},{\"package\":\"com.byyoung.setting\",\"name\":\"爱玩机工具箱\",\"version\":\"S-22.1.1.1 (22111)\",\"source\":\"com.coolapk.market\",\"icon\":\"\",\"url\":\"\",\"note\":\"\",\"status\":\"\"},{\"package\":\"top.nkbe.appmarket\",\"name\":\"应用商店\",\"version\":\"2.4.2 (284)\",\"source\":\"\",\"icon\":\"\",\"url\":\"\",\"note\":\"\",\"status\":\"\"},{\"package\":\"eu.darken.sdmse\",\"name\":\"SD Maid SE\",\"version\":\"2.3.0-rc0 (20300000)\",\"source\":\"me.timschneeberger.shizustore\",\"icon\":\"\",\"url\":\"\",\"note\":\"垃圾清理\",\"status\":\"\"},{\"package\":\"me.piebridge.brevent\",\"name\":\"黑阈\",\"version\":\"4.2.32.1 (541)\",\"source\":\"com.android.shell\",\"icon\":\"\",\"url\":\"\",\"note\":\"\",\"status\":\"\"},{\"package\":\"com.yxer.packageinstalles\",\"name\":\"R-安装组件\",\"version\":\"2.6.11-beta (350)\",\"source\":\"com.android.shell\",\"icon\":\"\",\"url\":\"\",\"note\":\"安装程序\",\"status\":\"\"},{\"package\":\"com.ybblab.jiumi\",\"name\":\"揪咪\",\"version\":\"0.9.1 (21)\",\"source\":\"com.microsoft.emmx\",\"icon\":\"\",\"url\":\"\",\"note\":\"\",\"status\":\"\"},{\"package\":\"com.yifeng.tools\",\"name\":\"逸风工具箱\",\"version\":\"1.0.6 (7)\",\"source\":\"com.microsoft.emmx\",\"icon\":\"\",\"url\":\"\",\"note\":\"小米工具箱\",\"status\":\"\"},{\"package\":\"zed.rainxch.githubstore\",\"name\":\"Komi Store\",\"version\":\"1.9.4 (23)\",\"source\":\"zed.rainxch.githubstore\",\"icon\":\"\",\"url\":\"\",\"note\":\"\",\"status\":\"\"},{\"package\":\"com.eynnzerr.telemetrycleaner\",\"name\":\"遥测组件清理\",\"version\":\"1.6 (9)\",\"source\":\"com.microsoft.emmx\",\"icon\":\"\",\"url\":\"\",\"note\":\"\",\"status\":\"\"},{\"package\":\"com.catchingnow.icebox\",\"name\":\"冰箱IceBox\",\"version\":\"3.30.14 M (159437413)\",\"source\":\"com.xiaomi.market\",\"icon\":\"\",\"url\":\"\",\"note\":\"\",\"status\":\"\"}]",
+  "author": "#36965",
+  "author_id": "36965",
+  "created_at": "2026-12-28T18:43:40.139000Z",
+  "id": 1798483420139827,
+  "model": "Mi 10S",
+  "rom": "miui",
+  "summary": "",
+  "title": "免root",
+  "updated_at": "2026-12-28T18:45:34.788000Z"
  }
 ]

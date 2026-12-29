@@ -1,14 +1,22 @@
 package io.github.samolego.canta.ui.screen
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -21,11 +29,20 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.outlined.AlternateEmail
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.BasicAlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -47,10 +64,15 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import io.github.samolego.canta.core.ImageCrop
 import io.github.samolego.canta.data.community.SocialRepository
+import io.github.samolego.canta.data.community.UserEmailActionResult
+import io.github.samolego.canta.data.community.UserEmailLoginResult
 import io.github.samolego.canta.data.community.UserEmailStore
 import io.github.samolego.canta.data.imagebed.ImageBed
 import io.github.samolego.canta.generated.resources.Res
@@ -74,6 +96,7 @@ import io.github.samolego.canta.ui.component.personAvatarUrl
 import io.github.samolego.canta.util.DeviceIdentity
 import io.github.samolego.canta.util.IdentitySetup
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.decodeToImageBitmap
@@ -91,11 +114,44 @@ import io.github.samolego.canta.generated.resources.pf_email_invalid
 import io.github.samolego.canta.generated.resources.pf_email_label
 import io.github.samolego.canta.generated.resources.pf_email_load_failed
 import io.github.samolego.canta.generated.resources.pf_email_loading
-import io.github.samolego.canta.generated.resources.pf_email_save_failed
-import io.github.samolego.canta.generated.resources.pf_email_test_failed
-import io.github.samolego.canta.generated.resources.pf_email_test_sent
 import io.github.samolego.canta.generated.resources.pf_email_title
 import io.github.samolego.canta.generated.resources.pf_email_unbound
+import io.github.samolego.canta.generated.resources.pf_email_bind
+import io.github.samolego.canta.generated.resources.pf_email_login
+import io.github.samolego.canta.generated.resources.pf_email_recover
+import io.github.samolego.canta.generated.resources.pf_email_code_label
+import io.github.samolego.canta.generated.resources.pf_email_send_code
+import io.github.samolego.canta.generated.resources.pf_email_code_sent
+import io.github.samolego.canta.generated.resources.pf_email_code_sent_to
+import io.github.samolego.canta.generated.resources.pf_email_resend_wait
+import io.github.samolego.canta.generated.resources.pf_email_show_password
+import io.github.samolego.canta.generated.resources.pf_email_hide_password
+import io.github.samolego.canta.generated.resources.pf_email_bind_hint
+import io.github.samolego.canta.generated.resources.pf_email_login_hint
+import io.github.samolego.canta.generated.resources.pf_email_recover_hint
+import io.github.samolego.canta.generated.resources.pf_email_password_label
+import io.github.samolego.canta.generated.resources.pf_email_password_again
+import io.github.samolego.canta.generated.resources.pf_email_password_hint
+import io.github.samolego.canta.generated.resources.pf_email_password_mismatch
+import io.github.samolego.canta.generated.resources.pf_email_recovery_done
+import io.github.samolego.canta.generated.resources.pf_email_submit_bind
+import io.github.samolego.canta.generated.resources.pf_email_submit_login
+import io.github.samolego.canta.generated.resources.pf_email_submit_recover
+import io.github.samolego.canta.generated.resources.pf_email_bound_notice
+import io.github.samolego.canta.generated.resources.pf_email_login_notice
+import io.github.samolego.canta.generated.resources.pf_email_error_code
+import io.github.samolego.canta.generated.resources.pf_email_error_expired
+import io.github.samolego.canta.generated.resources.pf_email_error_taken
+import io.github.samolego.canta.generated.resources.pf_email_error_unauthorized
+import io.github.samolego.canta.generated.resources.pf_email_error_network
+import io.github.samolego.canta.generated.resources.pf_email_error_request
+import io.github.samolego.canta.generated.resources.pf_email_error_mail
+import io.github.samolego.canta.generated.resources.pf_email_error_credentials
+import io.github.samolego.canta.generated.resources.pf_email_error_rate
+import io.github.samolego.canta.generated.resources.pf_email_error_password
+import io.github.samolego.canta.generated.resources.pf_email_error_save
+import io.github.samolego.canta.generated.resources.pf_email_error_password_hash
+import io.github.samolego.canta.generated.resources.pf_email_error_unavailable
 import io.github.samolego.canta.generated.resources.pf_group_left
 import io.github.samolego.canta.generated.resources.pf_id_desc
 import io.github.samolego.canta.generated.resources.pf_id_label
@@ -205,14 +261,17 @@ fun ProfileScreen(
     onSetRecoveryCode: suspend (String) -> Boolean = { false },
     /** 用恢复码认回原来的身份；true = 认回来了。 */
     onRestoreWithCode: suspend (String) -> Boolean = { false },
+    /** 用邮箱密码登录当前账号，并将本设备关联到该账号。 */
+    onEmailLogin: suspend (String, String) -> UserEmailLoginResult = { _, _ ->
+        UserEmailLoginResult(error = "service_unavailable")
+    },
     onNavigateBack: () -> Unit,
 ) {
     val txtAvatarFailed = stringResource(Res.string.pf_avatar_failed)
     val scope = rememberCoroutineScope()
     val defaultName = stringResource(Res.string.profile_default_name)
-    val txtEmailSaveFailed = stringResource(Res.string.pf_email_save_failed)
-    val txtEmailTestSent = stringResource(Res.string.pf_email_test_sent)
-    val txtEmailTestFailed = stringResource(Res.string.pf_email_test_failed)
+    val txtEmailBound = stringResource(Res.string.pf_email_bound_notice)
+    val txtEmailLogin = stringResource(Res.string.pf_email_login_notice)
 
     var uploading by remember { mutableStateOf(false) }
     var hint by remember { mutableStateOf<String?>(null) }
@@ -321,23 +380,18 @@ fun ProfileScreen(
     if (showEmail) {
         EmailDialog(
             current = boundEmail,
+            store = emailStore,
             onDismiss = { showEmail = false },
-            onSave = { value ->
+            onBindSuccess = { value ->
+                boundEmail = value
+                emailNotice = txtEmailBound
                 showEmail = false
-                val store = emailStore
-                if (store == null) {
-                    emailNotice = txtEmailSaveFailed
-                } else {
-                    scope.launch {
-                        val ok = store.save(value)
-                        if (!ok) {
-                            emailNotice = txtEmailSaveFailed
-                        } else {
-                            boundEmail = value
-                            emailNotice = if (store.sendTest(value)) txtEmailTestSent else txtEmailTestFailed
-                        }
-                    }
-                }
+            },
+            onLogin = onEmailLogin,
+            onLoginSuccess = { value ->
+                boundEmail = value
+                emailNotice = txtEmailLogin
+                showEmail = false
             },
         )
     }
@@ -783,64 +837,482 @@ private fun RenameDialog(current: String, onDismiss: () -> Unit, onSave: (String
     }
 }
 
-/**
- * 绑定邮箱：输入 + 校验；保存与测试邮件的网络请求由上层 [ProfileScreen] 发起。
- * 校验失败留在框里提示，不关窗。
- */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EmailDialog(current: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
-    var value by remember { mutableStateOf(current) }
+private fun EmailDialog(
+    current: String,
+    store: UserEmailStore?,
+    onDismiss: () -> Unit,
+    onBindSuccess: (String) -> Unit,
+    onLogin: suspend (String, String) -> UserEmailLoginResult,
+    onLoginSuccess: (String) -> Unit,
+) {
+    val initialMode = if (current.isBlank()) "bind" else "login"
+    var mode by rememberSaveable(current) { mutableStateOf(initialMode) }
+    var email by rememberSaveable(current) { mutableStateOf(current) }
+    var code by rememberSaveable { mutableStateOf("") }
+    var password by rememberSaveable { mutableStateOf("") }
+    var passwordAgain by rememberSaveable { mutableStateOf("") }
+    var passwordVisible by rememberSaveable { mutableStateOf(false) }
+    var passwordAgainVisible by rememberSaveable { mutableStateOf(false) }
+    var codeSentFor by rememberSaveable { mutableStateOf("") }
+    var cooldown by rememberSaveable { mutableStateOf(0) }
+    var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
-    val invalid = stringResource(Res.string.pf_email_invalid)
+    val scope = rememberCoroutineScope()
+    val invalidEmail = stringResource(Res.string.pf_email_invalid)
+    val codeSentText = stringResource(Res.string.pf_email_code_sent)
+    val passwordMismatch = stringResource(Res.string.pf_email_password_mismatch)
+    val errorCode = stringResource(Res.string.pf_email_error_code)
+    val errorExpired = stringResource(Res.string.pf_email_error_expired)
+    val errorTaken = stringResource(Res.string.pf_email_error_taken)
+    val errorUnauthorized = stringResource(Res.string.pf_email_error_unauthorized)
+    val errorNetwork = stringResource(Res.string.pf_email_error_network)
+    val errorRequest = stringResource(Res.string.pf_email_error_request)
+    val errorMail = stringResource(Res.string.pf_email_error_mail)
+    val errorCredentials = stringResource(Res.string.pf_email_error_credentials)
+    val errorRate = stringResource(Res.string.pf_email_error_rate)
+    val errorPassword = stringResource(Res.string.pf_email_error_password)
+    val errorSave = stringResource(Res.string.pf_email_error_save)
+    val errorPasswordHash = stringResource(Res.string.pf_email_error_password_hash)
+    val errorUnavailable = stringResource(Res.string.pf_email_error_unavailable)
+    val resendWait = stringResource(Res.string.pf_email_resend_wait)
+    val sendCodeText = stringResource(Res.string.pf_email_send_code)
+    val bindText = stringResource(Res.string.pf_email_bind)
+    val loginText = stringResource(Res.string.pf_email_login)
+    val recoverText = stringResource(Res.string.pf_email_recover)
+    val submitBind = stringResource(Res.string.pf_email_submit_bind)
+    val submitLogin = stringResource(Res.string.pf_email_submit_login)
+    val submitRecover = stringResource(Res.string.pf_email_submit_recover)
+    val recoveryDone = stringResource(Res.string.pf_email_recovery_done)
+    val codeSentTo = stringResource(Res.string.pf_email_code_sent_to)
+    val modeHint = when (mode) {
+        "bind" -> stringResource(Res.string.pf_email_bind_hint)
+        "recover" -> stringResource(Res.string.pf_email_recover_hint)
+        else -> stringResource(Res.string.pf_email_login_hint)
+    }
+    val fieldShape = RoundedCornerShape(18.dp)
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = MaterialTheme.colorScheme.primary,
+        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f),
+        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.18f),
+        cursorColor = MaterialTheme.colorScheme.primary,
+    )
 
-    fun submit() {
-        val trimmed = value.trim()
-        if (!EMAIL_PATTERN.matches(trimmed)) {
-            message = invalid
-        } else {
-            onSave(trimmed)
+    LaunchedEffect(cooldown) {
+        if (cooldown > 0) {
+            delay(1_000L)
+            cooldown -= 1
         }
     }
 
-    CantaDialog(
-        onDismissRequest = onDismiss,
-        title = stringResource(Res.string.pf_email_title),
-        buttons = {
-            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
-            TextButton(onClick = { submit() }) { Text(stringResource(Res.string.save)) }
-        },
-    ) {
-        Column {
-            OutlinedTextField(
-                value = value,
-                onValueChange = {
-                    if (it.length <= 254) {
-                        value = it
-                        message = null
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-                textStyle = MaterialTheme.typography.bodyMedium,
-                shape = RoundedCornerShape(10.dp),
-                singleLine = true,
-                placeholder = {
-                    Text(
-                        text = stringResource(Res.string.pf_email_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { submit() }),
-            )
-            message?.let { line ->
-                Text(
-                    text = line,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
+    fun errorText(error: String): String = when (error) {
+        "invalid_code" -> errorCode
+        "code_expired", "too_many_attempts" -> errorExpired
+        "email_taken" -> errorTaken
+        "conflict" -> errorTaken
+        "unauthorized", "identity_unavailable" -> errorUnauthorized
+        "network_error" -> errorNetwork
+        "email_delivery_failed" -> errorMail
+        "invalid_request", "request_failed" -> errorRequest
+        "database_write_failed" -> errorSave
+        "password_hash_failed" -> errorPasswordHash
+        "invalid_credentials" -> errorCredentials
+        "rate_limited" -> errorRate
+        "password_too_short" -> errorPassword
+        else -> errorUnavailable
+    }
+
+    fun sendCode(purpose: String) {
+        val cleanEmail = email.trim()
+        if (!EMAIL_PATTERN.matches(cleanEmail)) {
+            message = invalidEmail
+            return
+        }
+        if (busy || cooldown > 0) return
+        scope.launch {
+            busy = true
+            message = null
+            val result = runCatching { store?.requestCode(cleanEmail, purpose) }
+                .getOrNull() ?: UserEmailActionResult("service_unavailable")
+            busy = false
+            if (result.success) {
+                codeSentFor = "$purpose:${cleanEmail.lowercase()}"
+                cooldown = 60
+                message = codeSentText
+            } else {
+                message = errorText(result.error)
             }
         }
+    }
+
+    fun submit() {
+        val cleanEmail = email.trim()
+        if (!EMAIL_PATTERN.matches(cleanEmail)) {
+            message = invalidEmail
+            return
+        }
+        if (busy) return
+        when (mode) {
+            "login" -> {
+                if (password.isBlank()) {
+                    message = errorCredentials
+                    return
+                }
+                scope.launch {
+                    busy = true
+                    message = null
+                    val result = runCatching { onLogin(cleanEmail, password) }
+                        .getOrElse { UserEmailLoginResult(error = "service_unavailable") }
+                    busy = false
+                    if (result.success) onLoginSuccess(cleanEmail.lowercase()) else message = errorText(result.error)
+                }
+            }
+            "bind", "recover" -> {
+                val purpose = if (mode == "bind") "bind" else "recovery"
+                if (codeSentFor != "$purpose:${cleanEmail.lowercase()}" || !Regex("^\\d{6}$").matches(code.trim())) {
+                    message = errorExpired
+                    return
+                }
+                if (password.length < 8 || password.length > 128) {
+                    message = errorPassword
+                    return
+                }
+                if (password != passwordAgain) {
+                    message = passwordMismatch
+                    return
+                }
+                scope.launch {
+                    busy = true
+                    message = null
+                    val result = runCatching {
+                        if (mode == "bind") store?.bind(cleanEmail, code.trim(), password)
+                        else store?.recover(cleanEmail, code.trim(), password)
+                    }.getOrNull() ?: UserEmailActionResult("service_unavailable")
+                    busy = false
+                    if (result.success) {
+                        if (mode == "bind") onBindSuccess(cleanEmail.lowercase())
+                        else {
+                            mode = "login"
+                            code = ""
+                            password = ""
+                            passwordAgain = ""
+                            passwordVisible = false
+                            passwordAgainVisible = false
+                            codeSentFor = ""
+                            message = recoveryDone
+                        }
+                    } else {
+                        message = errorText(result.error)
+                    }
+                }
+            }
+        }
+    }
+
+    BasicAlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(Color.Black.copy(alpha = 0.38f))
+                    .clickable(onClick = { if (!busy) onDismiss() }),
+            )
+            AnimatedVisibility(
+                visible = true,
+                modifier = Modifier.align(Alignment.BottomCenter),
+                enter = fadeIn() + slideInVertically(initialOffsetY = { it }),
+            ) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 760.dp)
+                        .fillMaxHeight(0.92f),
+                    shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 6.dp,
+                ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .imePadding()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 10.dp),
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp),
+                ) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .width(42.dp)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)),
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        modifier = Modifier.size(52.dp),
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.AlternateEmail,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(13.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(Res.string.pf_email_title),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(Res.string.cancel)) }
+                }
+
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.36f),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(4.dp),
+                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp),
+                    ) {
+                        EmailModeTab(bindText, mode == "bind", modifier = Modifier.weight(1f)) {
+                            if (!busy && mode != "bind") {
+                                mode = "bind"
+                                code = ""
+                                password = ""
+                                passwordAgain = ""
+                                passwordVisible = false
+                                passwordAgainVisible = false
+                                codeSentFor = ""
+                                message = null
+                            }
+                        }
+                        EmailModeTab(loginText, mode == "login", modifier = Modifier.weight(1f)) {
+                            if (!busy && mode != "login") {
+                                mode = "login"
+                                code = ""
+                                password = ""
+                                passwordAgain = ""
+                                passwordVisible = false
+                                passwordAgainVisible = false
+                                codeSentFor = ""
+                                message = null
+                            }
+                        }
+                        EmailModeTab(recoverText, mode == "recover", modifier = Modifier.weight(1f)) {
+                            if (!busy && mode != "recover") {
+                                mode = "recover"
+                                code = ""
+                                password = ""
+                                passwordAgain = ""
+                                passwordVisible = false
+                                passwordAgainVisible = false
+                                codeSentFor = ""
+                                message = null
+                            }
+                        }
+                    }
+                }
+
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.34f),
+                ) {
+                    Text(
+                        text = modeHint,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                OutlinedTextField(
+                    value = email,
+                    onValueChange = {
+                        if (it.length <= 254) {
+                            if (!it.trim().equals(email.trim(), ignoreCase = true)) {
+                                codeSentFor = ""
+                                code = ""
+                                cooldown = 0
+                            }
+                            email = it
+                            message = null
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    textStyle = MaterialTheme.typography.bodyMedium,
+                    shape = fieldShape,
+                    singleLine = true,
+                    label = { Text(stringResource(Res.string.pf_email_label)) },
+                    placeholder = { Text(stringResource(Res.string.pf_email_hint)) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.AlternateEmail,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    },
+                    colors = fieldColors,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+                )
+
+                if (mode != "login") {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.22f),
+                        tonalElevation = 1.dp,
+                    ) {
+                    Row(
+                        modifier = Modifier.padding(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        OutlinedTextField(
+                            value = code,
+                            onValueChange = { if (it.length <= 6 && it.all(Char::isDigit)) code = it },
+                            modifier = Modifier.weight(1f),
+                            textStyle = MaterialTheme.typography.bodyMedium,
+                            shape = fieldShape,
+                            singleLine = true,
+                            label = { Text(stringResource(Res.string.pf_email_code_label)) },
+                            colors = fieldColors,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Next),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Button(
+                            onClick = { sendCode(if (mode == "bind") "bind" else "recovery") },
+                            enabled = !busy && cooldown == 0 && EMAIL_PATTERN.matches(email.trim()),
+                            shape = RoundedCornerShape(16.dp),
+                        ) {
+                            Text(
+                                text = if (cooldown > 0) "$resendWait ${cooldown}s" else sendCodeText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    }
+                    if (codeSentFor == "${if (mode == "bind") "bind" else "recovery"}:${email.trim().lowercase()}") {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                        ) {
+                            Text(
+                                text = "$codeSentTo ${email.trim()}",
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { if (it.length <= 128) password = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    textStyle = MaterialTheme.typography.bodyMedium,
+                    shape = fieldShape,
+                    singleLine = true,
+                    label = { Text(stringResource(Res.string.pf_email_password_label)) },
+                    placeholder = { Text(stringResource(Res.string.pf_email_password_hint)) },
+                    visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                            Icon(
+                                imageVector = if (passwordVisible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                contentDescription = stringResource(
+                                    if (passwordVisible) Res.string.pf_email_hide_password else Res.string.pf_email_show_password,
+                                ),
+                            )
+                        }
+                    },
+                    colors = fieldColors,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = if (mode == "login") ImeAction.Done else ImeAction.Next),
+                    keyboardActions = KeyboardActions(onDone = { submit() }),
+                )
+
+                if (mode != "login") {
+                    OutlinedTextField(
+                        value = passwordAgain,
+                        onValueChange = { if (it.length <= 128) passwordAgain = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        textStyle = MaterialTheme.typography.bodyMedium,
+                        shape = fieldShape,
+                        singleLine = true,
+                        label = { Text(stringResource(Res.string.pf_email_password_again)) },
+                        visualTransformation = if (passwordAgainVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = {
+                            IconButton(onClick = { passwordAgainVisible = !passwordAgainVisible }) {
+                                Icon(
+                                    imageVector = if (passwordAgainVisible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                    contentDescription = stringResource(
+                                        if (passwordAgainVisible) Res.string.pf_email_hide_password else Res.string.pf_email_show_password,
+                                    ),
+                                )
+                            }
+                        },
+                        colors = fieldColors,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { submit() }),
+                    )
+                }
+
+                message?.let { line ->
+                    Text(
+                        text = line,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (line == codeSentText || line == recoveryDone) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                    )
+                }
+
+                Button(
+                    onClick = { submit() },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                ) {
+                    if (busy) {
+                        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(10.dp))
+                    }
+                    Text(when (mode) { "bind" -> submitBind; "recover" -> submitRecover; else -> submitLogin })
+                }
+            }
+        }
+    }
+}
+}
+}
+
+@Composable
+private fun EmailModeTab(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Surface(
+        modifier = modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick),
+        shape = RoundedCornerShape(14.dp),
+        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+    ) {
+        Text(
+            text = label,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 11.dp),
+            style = MaterialTheme.typography.labelLarge,
+            color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

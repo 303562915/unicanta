@@ -1453,6 +1453,18 @@
  },
  {
   "agrees": 1,
+  "applied": false,
+  "author": "数字",
+  "author_id": "17858",
+  "body": "负责设置里面 vivo 用户的登录\n移除它重启后会直接卡开机 绝对不能删",
+  "created_at": "2026-12-28T10:25:28.077000Z",
+  "disagrees": 0,
+  "id": 1798453528077663,
+  "note": "",
+  "pkg": "com.bbk.account"
+ },
+ {
+  "agrees": 1,
   "applied": true,
   "author": "老虎哥",
   "author_id": "16540",

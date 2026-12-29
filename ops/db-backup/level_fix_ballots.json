@@ -942,6 +942,12 @@
   "votes": 1
  },
  {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.bbk.account",
+  "votes": 1
+ },
+ {
   "choice": "Recommended",
   "dimension": "level",
   "pkg": "com.bbk.iqoo.logsystem",
@@ -1395,7 +1401,7 @@
   "choice": "unknown",
   "dimension": "impact",
   "pkg": "com.miui.analytics",
-  "votes": 3
+  "votes": 4
  },
  {
   "choice": "Advanced",
@@ -1407,7 +1413,7 @@
   "choice": "Recommended",
   "dimension": "level",
   "pkg": "com.miui.analytics",
-  "votes": 2
+  "votes": 3
  },
  {
   "choice": "unknown",
@@ -1419,7 +1425,13 @@
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.miui.analytics",
-  "votes": 2
+  "votes": 3
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.miui.bugreport",
+  "votes": 1
  },
  {
   "choice": "breaks",
@@ -1923,19 +1935,19 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.oplus.aiunit",
-  "votes": 2
+  "votes": 3
  },
  {
   "choice": "Expert",
   "dimension": "level",
   "pkg": "com.oplus.aiunit",
-  "votes": 2
+  "votes": 3
  },
  {
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.oplus.aiunit",
-  "votes": 2
+  "votes": 3
  },
  {
   "choice": "Recommended",
@@ -2086,6 +2098,12 @@
   "dimension": "system",
   "pkg": "com.oplus.omoji",
   "votes": 2
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.oplus.pantanal.ums",
+  "votes": 1
  },
  {
   "choice": "Recommended",
@@ -2511,7 +2529,7 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.vivo.sps",
-  "votes": 2
+  "votes": 3
  },
  {
   "choice": "Advanced",
@@ -2650,6 +2668,18 @@
   "dimension": "level",
   "pkg": "com.xiaomi.location.fused",
   "votes": 2
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.xiaomi.macro",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.xiaomi.macro",
+  "votes": 1
  },
  {
   "choice": "Recommended",
