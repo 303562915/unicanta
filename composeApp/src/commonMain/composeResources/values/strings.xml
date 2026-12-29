@@ -2875,6 +2875,8 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="mp_title">My plans</string>
     <string name="mp_refresh">Refresh</string>
     <string name="mp_backend_none">Backend returned no list: %1$s</string>
+    <string name="mp_identity_pending_title">Preparing your account</string>
+    <string name="mp_identity_pending_body">Your Android ID is still connecting to the backend. Tap refresh after the connection is ready; your plans will load automatically.</string>
     <string name="mp_summary">%1$d plans · %2$s</string>
     <string name="mp_empty_title">You haven't uploaded a plan yet.</string>
     <string name="mp_empty_body">Upload one from the floating button on the safety screen; it can be managed and deleted here.</string>
