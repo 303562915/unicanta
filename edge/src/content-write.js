@@ -1047,7 +1047,7 @@ async function submitPlan(env, identity, parsed, request, now) {
   for (let attempt = 0; attempt < ID_ATTEMPTS; attempt += 1) {
     const id = await nextPlanId(env, now);
     try {
-      const result = await env.DB.prepare(PLAN_INSERT_SQL).bind(
+      await env.DB.prepare(PLAN_INSERT_SQL).bind(
         id, parsed.brand ?? "unknown", parsed.model ?? "unknown",
         marketName ?? "", parsed.codename ?? "", parsed.rom ?? "unknown",
         parsed.romVersion ?? 0, parsed.romBuild ?? "", parsed.sdk ?? 0,
@@ -1055,7 +1055,10 @@ async function submitPlan(env, identity, parsed, request, now) {
         reporter, owner, parsed.isTest === true ? 1 : 0, proofLevel, ip.slice(0, MAX_IP_LENGTH),
         stamp, stamp,
       ).run();
-      if (Number(result?.meta?.changes ?? 0) === 1) return literalReply(id);
+      // 写入成功即可返回。不能用 meta.changes === 1 判定：plans 上的 AFTER INSERT
+      // 触发器（plans_order_keys）会改变 changes 计数，旧判断会误以为没写进去而继续循环，
+      // 同一份方案因此被插入三次（2026-12-28 0130 迁移上线后的线上故障）。
+      return literalReply(id);
     } catch {
       // id 撞了：换个随机尾巴重试，超次数就报失败（不吞成 200）。
     }

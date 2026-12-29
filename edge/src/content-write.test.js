@@ -42,6 +42,7 @@ class FakeD1 {
     this.planComments = new Map();
     this.deviceNames = new Map(); // 0076：小写 model -> 营销名
     this.planSeq = null; // 0077：非 null 时模拟 plan_id_seq 的下一个可分配短号
+    this.planInsertChanges = 1; // 模拟 plans_order_keys 等 AFTER INSERT 触发器带来的 changes 计数
   }
 
   prepare(sql) {
@@ -348,7 +349,7 @@ class FakeD1 {
         reboot_verified: 1, rebooted_at: bootAt, reporter, owner, is_test: isTest,
         proof_level: proofLevel, submit_ip: ip, created_at: createdAt, updated_at: updatedAt,
       });
-      return { rows: [], changes: 1 };
+      return { rows: [], changes: this.planInsertChanges };
     }
     if (sql.includes("UPDATE plans SET")) {
       const [brand, model, marketName, codename, rom, romVersion, romBuild, sdk, title, note,
@@ -809,6 +810,16 @@ describe("content write — 上传方案", () => {
       reboot_verified: 1,
     });
     expect(JSON.parse(db.plans.get(id).packages_json)).toHaveLength(2);
+  });
+
+  it("inserts a plan once even when AFTER INSERT triggers change the reported change count", async () => {
+    const db = new FakeD1();
+    db.planInsertChanges = 2; // plans_order_keys_local_ins 触发器的计数效应
+    const response = await call(db, PLANS, { body: planBody() });
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toMatch(/^[0-9]{16}$/);
+    expect(db.plans.size).toBe(1);
   });
 
   it("burns the challenge it was given and refuses a replay", async () => {
