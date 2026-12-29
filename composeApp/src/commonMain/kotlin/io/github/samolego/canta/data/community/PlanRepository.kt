@@ -5224,7 +5224,17 @@ class PlanRepository(
         }
 
         fetchedIds.forEach { id ->
-            freshRows[id]?.let { known[id] = it } ?: known.remove(id)
+            val fresh = freshRows[id] ?: return@forEach
+            val previous = known[id]
+            known[id] = fresh.copy(
+                name = fresh.name.ifBlank { previous?.name.orEmpty() },
+                url = fresh.url.ifBlank { previous?.url.orEmpty() },
+                summary = fresh.summary.ifBlank { previous?.summary.orEmpty() },
+                author = fresh.author.ifBlank { previous?.author.orEmpty() },
+                authorId = fresh.authorId.ifBlank { previous?.authorId.orEmpty() },
+                kind = fresh.kind.ifBlank { previous?.kind ?: "airport" },
+                createdAt = fresh.createdAt.ifBlank { previous?.createdAt.orEmpty() },
+            )
         }
         val cachedSnapshotIds = requested.filter { id -> id in known && id !in saved }
         if (fetchedIds.isNotEmpty() || cachedSnapshotIds.isNotEmpty()) {

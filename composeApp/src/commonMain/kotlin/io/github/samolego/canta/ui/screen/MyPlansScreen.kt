@@ -65,6 +65,7 @@ import kotlin.math.roundToInt
 import kotlinx.serialization.Serializable
 import io.github.samolego.canta.data.community.CommunityPlan
 import io.github.samolego.canta.data.community.PlanRepository
+import io.github.samolego.canta.data.community.PlansByOwnerResult
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.dataAgeLabel
@@ -225,18 +226,16 @@ fun MyPlansScreen(
         //
         // 这也是整份代码里唯一一处「我自己传的」列表：条数屈指可数，直接查库最准，
         // 不必也不能从全社区的快照里再筛一遍。快照那份本来就不该包含「谁传的」这种判断。
-        val fetched = repository.plansByOwner(owner)
-        // A backend that is missing the function, or a phone that is offline, must not read as
-        // "you never uploaded anything": say which one it was.
-        loadError = repository.lastError
-        // 后端答了才替换：拉挂了这两个调用给的也是空列表，照着画就等于因为一次断网把
-        // 「我上传过的方案」清空。没有缓存可留时才退成空列表（下面那句「你还没有上传过方案」照旧）。
-        if (repository.lastError == null && !repository.lastFailureWasNetwork) {
-            myPlans = fetched
-            fetchedAt = currentTimeMillis()
-            cacheKey?.let { key -> ScreenCache.put(key, MyPlansSnapshot(fetched)) }
-        } else if (myPlans.isEmpty()) {
-            myPlans = fetched
+        when (val result = repository.plansByOwnerResult(owner)) {
+            is PlansByOwnerResult.Success -> {
+                myPlans = result.plans
+                fetchedAt = currentTimeMillis()
+                cacheKey?.let { key -> ScreenCache.put(key, MyPlansSnapshot(result.plans)) }
+            }
+            else -> {
+                loadError = repository.lastError
+                if (myPlans.isEmpty()) myPlans = emptyList()
+            }
         }
         // 这一趟加载收尾：下拉的转圈停下（右上角刷新是后台替换，本就不亮它，设 false 无害）。
         isRefreshing = false

@@ -972,16 +972,14 @@ internal fun AirportVotePill(
                 tint = if (selected) Color.White else scheme.onSurface,
                 modifier = Modifier.size(13.dp),
             )
-            if (count > 0) {
-                Spacer(modifier = Modifier.width(3.dp))
-                Text(
-                    text = count.toString(),
-                    fontSize = 11.sp,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (selected) Color.White else scheme.onSurface,
-                    maxLines = 1,
-                )
-            }
+            Spacer(modifier = Modifier.width(3.dp))
+            Text(
+                text = count.toString(),
+                fontSize = 11.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (selected) Color.White else scheme.onSurface,
+                maxLines = 1,
+            )
         } else {
             if (selected) {
                 Text(text = "✓", fontSize = 9.sp, color = Color.White)

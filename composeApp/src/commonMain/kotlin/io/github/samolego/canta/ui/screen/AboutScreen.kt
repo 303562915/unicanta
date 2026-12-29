@@ -992,14 +992,8 @@ private fun SponsorWallCard(
     val noBoard = stringResource(Res.string.ab_no_board)
     val loadFailed = stringResource(Res.string.ab_load_failed)
 
-    // 只在展开时才去拉：折叠状态下这一页不该为一块看不见的东西多发一次请求。
-    LaunchedEffect(store, expanded, reloadKey) {
+    LaunchedEffect(store, reloadKey) {
         val s = store ?: return@LaunchedEffect
-        if (!expanded) {
-            // 收起来时把「正在读」收掉：下次展开会重新置位，否则会一直停在转圈的字上。
-            loading = false
-            return@LaunchedEffect
-        }
         // 已经有缓存就别转圈：转一下再画出来只是让人以为页面卡了。
         if (wall == null) loading = true
         val fresh = s.wall()

@@ -3655,8 +3655,10 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                             args.read { if (contains("owner")) getString("owner") else null }
                         }.getOrNull()
                     }.orEmpty()
-                var profileIdentity by remember { mutableStateOf(Identity("")) }
-                LaunchedEffect(owner) { profileIdentity = DeviceIdentity.current(deps.settings) }
+                var profileIdentity by remember { mutableStateOf(DeviceIdentity.remembered() ?: Identity("")) }
+                LaunchedEffect(owner, identityToken, identityUserIdNow) {
+                    profileIdentity = DeviceIdentity.current(deps.settings)
+                }
                 UserProfileScreen(
                     repository = communityRepository,
                     social = socialRepository,
