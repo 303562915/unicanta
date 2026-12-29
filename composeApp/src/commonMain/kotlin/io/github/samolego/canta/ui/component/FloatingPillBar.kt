@@ -67,6 +67,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
@@ -431,9 +432,9 @@ fun FloatingPillBar(
     }
     val selectedIndex = items.indexOfFirst { it.selected }.coerceAtLeast(0)
     val motion = rememberDockMotion(selectedIndex, items.map { it.key })
-    val lensRaised by remember(motion, lensSeeThrough, glassOn) {
+    val lensRaised by remember(motion, lensSeeThrough) {
         derivedStateOf {
-            lensSeeThrough && glassOn && motion.lift.value > DockVisibleLift
+            lensSeeThrough && motion.lift.value > DockVisibleLift
         }
     }
     val ltr = LocalLayoutDirection.current == LayoutDirection.Ltr
@@ -505,7 +506,13 @@ fun FloatingPillBar(
                         this@drawWithContent.drawContent()
                     },
                 ) {
-                    if (glassOn && backdrop != null) {
+                    if (lensRaised && glass != FlGlass.None) {
+                        DockPressedGlassSurface(
+                            motion = motion,
+                            glowAt = { glowAt.value },
+                            tint = surface,
+                        )
+                    } else if (glassOn && backdrop != null) {
                         DockGlassSurface(
                             backdrop = backdrop,
                             glass = glass,
@@ -709,6 +716,52 @@ private fun Modifier.dockShadow(dark: Boolean): Modifier {
     ).dropShadow(
         DockShape,
         DropShadow(radius = 3.dp, color = Color.Black, offset = DpOffset(0.dp, 1.dp), alpha = 0.04f * strength),
+    )
+}
+
+@Composable
+private fun DockPressedGlassSurface(
+    motion: DockMotion,
+    glowAt: () -> Offset,
+    tint: Color,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val dark = scheme.isDark
+    val substrate = FlSurfaceLevel.floatingOf(scheme).colorOf(scheme)
+    val fill = tint.compositeOver(substrate).copy(alpha = 1f)
+    val outline = if (dark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.09f)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clip(DockShape)
+            .background(fill)
+            .border(0.67.dp, outline, DockShape)
+            .drawBehind {
+                val rim = Color.White.copy(alpha = if (dark) 0.26f else 0.5f)
+                val band = (1.3.dp.toPx() / size.height.coerceAtLeast(1f)).coerceAtMost(0.5f)
+                drawRect(
+                    Brush.verticalGradient(
+                        0f to rim,
+                        band to Color.Transparent,
+                        1f - band to Color.Transparent,
+                        1f to Color.White.copy(alpha = if (dark) 0.08f else 0.2f),
+                    ),
+                )
+                val glow = motion.glow.value
+                if (glow > 0f) {
+                    val strength = DockGlowPeak * glow * glow
+                    val reach = DockGlowReachDp.dp.toPx() * (1f + 3f * motion.glowSpread.value)
+                    drawRect(
+                        Brush.radialGradient(
+                            0f to Color.White.copy(alpha = strength * 0.34f),
+                            0.5f to Color.White.copy(alpha = strength * 0.12f),
+                            1f to Color.Transparent,
+                            center = glowAt(),
+                            radius = reach * 2f,
+                        ),
+                    )
+                }
+            },
     )
 }
 
