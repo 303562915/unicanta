@@ -354,6 +354,12 @@
   "votes": 1
  },
  {
+  "choice": "Expert",
+  "dimension": "level",
+  "pkg": "com.android.ncm.overlay.common",
+  "votes": 1
+ },
+ {
   "choice": "bootloop",
   "dimension": "impact",
   "pkg": "com.android.networkstack.overlay.miui",
@@ -2601,7 +2607,7 @@
   "choice": "unknown",
   "dimension": "level",
   "pkg": "com.xiaomi.bluetooth",
-  "votes": 17
+  "votes": 18
  },
  {
   "choice": "yes",
@@ -2751,7 +2757,7 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "org.ifaa.aidl.manager",
-  "votes": 6
+  "votes": 7
  },
  {
   "choice": "Advanced",

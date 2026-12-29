@@ -564,6 +564,25 @@
   "url": "https://web.fscloud.app/#/register?code=qRkNKSw6"
  },
  {
+  "approved": true,
+  "author": "管理员",
+  "author_id": "admin",
+  "created_at": "2026-12-29T05:45:45.782000Z",
+  "detail": {
+   "devices": "5 台起",
+   "note": "轻享版 ¥8.8/月（100GB、5 台）；畅享版 ¥15.9/月（300GB、8 台）；尊享版 ¥28.8/月（550GB、10 台）；另有一次性 155G/555G/1T 与定制家宽套餐。",
+   "price": "¥8.8/月起",
+   "protocols": "",
+   "speed": "",
+   "traffic": "100GB/月起"
+  },
+  "id": 1798523145782969,
+  "kind": "airport",
+  "name": "法拉利 Ferrari",
+  "summary": "法拉利机场：轻享版 ¥8.8/月（100GB、5 台），另有畅享版、尊享版、一次性流量包和独享家宽套餐。",
+  "url": "https://falali12.cc/i/s6mur6G9"
+ },
+ {
   "approved": false,
   "author": "",
   "author_id": "10003",
@@ -752,6 +771,25 @@
   "name": "维云云",
   "summary": "",
   "url": "https://vyy.idsduf.com/"
+ },
+ {
+  "approved": false,
+  "author": "",
+  "author_id": "10003",
+  "created_at": "2026-11-26T09:24:40.825292Z",
+  "detail": {
+   "devices": "",
+   "note": "",
+   "price": "¥118 / 年付",
+   "protocols": "shadowsocks",
+   "speed": "",
+   "traffic": "150GB/月"
+  },
+  "id": 60,
+  "kind": "airport",
+  "name": "秒连云",
+  "summary": "",
+  "url": "https://mly518.com/#/register?code=X1vlp3Qe"
  },
  {
   "approved": true,
@@ -1151,25 +1189,6 @@
   "name": "TaiShan Net",
   "summary": "",
   "url": "https://taishan.pro/"
- },
- {
-  "approved": false,
-  "author": "",
-  "author_id": "10003",
-  "created_at": "2026-11-26T09:24:40.825292Z",
-  "detail": {
-   "devices": "",
-   "note": "",
-   "price": "¥118 / 年付",
-   "protocols": "shadowsocks",
-   "speed": "",
-   "traffic": "150GB/月"
-  },
-  "id": 60,
-  "kind": "airport",
-  "name": "秒连云",
-  "summary": "",
-  "url": "https://mly518.com/#/register?code=X1vlp3Qe"
  },
  {
   "approved": false,
@@ -1581,24 +1600,5 @@
   "name": "一元机场",
   "summary": "",
   "url": "https://xn--4gq62f52gdss.ink/"
- },
- {
-  "id": 1798523145782969,
-  "name": "法拉利 Ferrari",
-  "kind": "airport",
-  "url": "https://falali12.cc/i/s6mur6G9",
-  "summary": "法拉利机场：轻享版 ¥8.8/月（100GB、5 台），另有畅享版、尊享版、一次性流量包和独享家宽套餐。",
-  "author": "管理员",
-  "author_id": "admin",
-  "created_at": "2026-12-29T05:45:45.782Z",
-  "approved": true,
-  "detail": {
-   "price": "¥8.8/月起",
-   "traffic": "100GB/月起",
-   "speed": "",
-   "devices": "5 台起",
-   "protocols": "",
-   "note": "轻享版 ¥8.8/月（100GB、5 台）；畅享版 ¥15.9/月（300GB、8 台）；尊享版 ¥28.8/月（550GB、10 台）；另有一次性 155G/555G/1T 与定制家宽套餐。"
-  }
  }
 ]

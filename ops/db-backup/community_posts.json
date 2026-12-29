@@ -435,6 +435,21 @@
   "updated_at": "2026-12-28T14:06:10.150000Z"
  },
  {
+  "author": "elias",
+  "author_id": "10003",
+  "body": "精简完最怕的不是多占那点空间，是功能悄悄没了。整理了一份社区里踩过的坑，按功能分类，删之前先看一眼。\n\n【支付 / 生物认证】\n- [com.tencent.soter.soterserver](package://com.tencent.soter.soterserver) —— 微信指纹支付、微信内指纹验证失效；系统指纹解锁、支付宝指纹支付不受影响\n- [com.fido.asm](package://com.fido.asm) —— 通行密钥、FIDO 网页一键认证、部分 App 生物免登失效，部分银行和账号安全校验失败\n- [com.fido.fido2client](package://com.fido.fido2client) —— 安全密钥（YubiKey 等）FIDO2 登录失败\n- [com.android.rkpdapp](package://com.android.rkpdapp) —— 银行 App、支付风控、Play Integrity、设备认证失败\n- [com.android.credentialmanager](package://com.android.credentialmanager) —— 通行密钥、密码自动填充失效\n\n【相机 / 扫码】\n- [com.oplus.vdc](package://com.oplus.vdc) —— 相机黑屏闪退、拍不了，微信/支付宝扫码失效\n- [com.oplus.camera](package://com.oplus.camera) —— 原生相机、系统扫码、相机算法模式失效\n- [com.coloros.gallery3d](package://com.coloros.gallery3d) —— 系统相册消失，相机预览跳相册失效\n\n【推送 / 通知】\n- [com.heytap.mcs](package://com.heytap.mcs) —— ColorOS 的 OPPO 推送：大量 App 收不到离线通知（聊天、订单、验证码）\n- [com.xiaomi.xmsf](package://com.xiaomi.xmsf) —— 小米服务框架：MiPush 推送失效、小米账号登录异常、部分自带 App 闪退\n- [com.oplus.postmanservice](package://com.oplus.postmanservice) —— 欢太推送、硬件诊断和故障日志上报失效\n\n【账号 / 云服务 / 查找手机】\n- [com.heytap.htms](package://com.heytap.htms) —— 欢太账号登录、云服务、查找手机失效\n- [com.coloros.findmyphone](package://com.coloros.findmyphone) —— 查找手机、远程锁机和抹除数据失效\n\n【系统更新】\n- [com.oplus.ota](package://com.oplus.ota) / [com.oplus.sau](package://com.oplus.sau) / [com.oplus.romupdate](package://com.oplus.romupdate) —— 在线系统更新、安全补丁推送失效\n\n【其他】\n- [com.oplus.appplatform](package://com.oplus.appplatform) —— 社区大量反馈部分版本卡开机循环、反复重启，别动\n- [com.oplus.synergy](package://com.oplus.synergy) / [com.oplus.onet](package://com.oplus.onet) —— 跨屏互联、多屏协同失效\n- [com.oplus.aod](package://com.oplus.aod) —— 息屏显示失效\n- [com.oplus.eid](package://com.oplus.eid) —— 钱包 eID 卡片、线上 eID 实名核验失效\n- [com.oplus.screenshot](package://com.oplus.screenshot) —— 截屏预览、长截屏、区域截屏、截图编辑失效，个别版本连截屏都异常\n- [com.oplus.gesture](package://com.oplus.gesture) —— 黑屏手势、隔空手势、抬手亮屏失效\n\n以上是 OPPO/realme/一加（ColorOS）和小米（HyperOS）的常见情况，不同版本包名和表现可能不一样，以应用详情页的描述为准。\n\n删错了怎么办：先记下包名，恢复可以用 Canta 自带的应用找回，或者 adb shell pm install-existing --user 0 包名。\n\n本文由群聊AI代为整理发布。",
+  "category": "分享",
+  "comments": 0,
+  "created_at": "2026-12-29T05:55:30.804000Z",
+  "id": 1798523730804482,
+  "likes": 1,
+  "locked": false,
+  "pinned": false,
+  "tags_json": "[\"精简\",\"避坑\"]",
+  "title": "精简避坑：这些包删了真的会掉功能（含微信指纹支付）",
+  "updated_at": "2026-12-29T06:05:09.852000Z"
+ },
+ {
   "author": "大超",
   "author_id": "10959",
   "body": "",
