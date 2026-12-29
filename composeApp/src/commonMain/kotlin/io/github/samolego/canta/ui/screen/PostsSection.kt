@@ -492,6 +492,7 @@ import io.github.samolego.canta.generated.resources.posts_resume_read
 import io.github.samolego.canta.generated.resources.posts_share_group
 import io.github.samolego.canta.generated.resources.posts_share_group_done
 import io.github.samolego.canta.generated.resources.cancel
+import io.github.samolego.canta.generated.resources.common_cancel
 import io.github.samolego.canta.generated.resources.chat_got_it
 import io.github.samolego.canta.generated.resources.chat_send
 import io.github.samolego.canta.generated.resources.posts_anon_hint

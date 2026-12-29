@@ -60,6 +60,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.draw.alpha
@@ -132,6 +133,7 @@ private fun postQuickReplyGeometryProgress(progress: Float): Float {
 }
 
 @Composable
+@OptIn(ExperimentalComposeUiApi::class)
 internal fun PostQuickReply(
     value: TextFieldValue,
     onValueChange: (TextFieldValue) -> Unit,
