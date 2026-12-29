@@ -5611,6 +5611,10 @@ private fun PostThreadPane(
                     items(floorRows, key = { "c-${it.value.id}" }) { row ->
                         val index = row.index
                         val comment = row.value
+                        val collapseReplies = {
+                            listState.keepReplyTailOnCollapse("c-${comment.id}")
+                            expandedRepliesFloors = expandedRepliesFloors - comment.id
+                        }
                         // 跨天的第一层（以及紧跟在主楼下面那层）前面加一条日期分隔线：
                         // 后面的回复和上一条不是同一天时，才值得说一声"从这天起"。
                         // 主楼自己的日期在 header 里，所以 `index == 0` 时始终和主楼那一天比。
@@ -5788,10 +5792,6 @@ private fun PostThreadPane(
                                 // `Spacer(weight(1f))` 把右侧动作顶到行尾（主楼的动作行也是这么写的）。
                                 val kids = repliesOf[comment.id].orEmpty()
                                 val expanded = comment.id in expandedRepliesFloors
-                                val collapseReplies = {
-                                    listState.keepReplyTailOnCollapse("c-${comment.id}")
-                                    expandedRepliesFloors = expandedRepliesFloors - comment.id
-                                }
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
