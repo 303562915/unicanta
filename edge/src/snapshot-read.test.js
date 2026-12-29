@@ -411,6 +411,15 @@ describe("public snapshot read routes", () => {
     expect(plans.items.every((row) => row.model === "M" && row.brand === "X")).toBe(true);
   });
 
+  it("omits the stale projection age header on live no-store routes", async () => {
+    const recommendations = await request("/api/v1/recommendations?limit=10", "GET", new FakeD1());
+    expect(recommendations.status).toBe(200);
+    expect(recommendations.headers.get("X-Snapshot-Age-Seconds")).toBeNull();
+    const plans = await request("/api/v1/plans?limit=10", "GET", new FakeD1());
+    expect(plans.status).toBe(200);
+    expect(Number(plans.headers.get("X-Snapshot-Age-Seconds"))).toBeGreaterThanOrEqual(0);
+  });
+
   // 「我的方案」直读（`?owner=`）。Supabase 402 时 `plans_by_owner` 整条不通，页面只剩
   // 「后端没有返回列表」；这条过滤让**已经存在的**这份投影答出「某个人上传了哪些」，不新开路径。
   it("filters plans by owner and keeps the page shape identical", async () => {

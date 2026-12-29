@@ -783,8 +783,12 @@ export async function readSnapshot(request, env, kind) {
         : new Response(JSON.stringify({ error: "not_ready" }), { status: 503, headers: NO_STORE_HEADERS });
     }
     // HEAD answers the same readiness question with no body; it never scans the snapshot itself.
+    // no-store 路由（推荐投票、机场、赞助）已经从只读投影升级成 D1 实时并集，不能再用
+    // 旧投影清单的 loaded_at 冒充数据年龄：清单没刷新时会超过客户端 12 小时上限，
+    // 客户端整轮拒收，页面就变成空的。只有仍吃缓存的静态投影才带年龄头。
+    const ageHeaders = cacheable ? generatedHeaders(manifest) : {};
     if (request.method === "HEAD") {
-      return new Response(null, { status: 200, headers: { ...responseHeaders, ...generatedHeaders(manifest) } });
+      return new Response(null, { status: 200, headers: { ...responseHeaders, ...ageHeaders } });
     }
     const filters = [];
     const binds = [];
@@ -979,7 +983,7 @@ export async function readSnapshot(request, env, kind) {
         status: 200,
         headers: {
           ...responseHeaders,
-          ...generatedHeaders(manifest),
+          ...ageHeaders,
           ...(viewer !== null || credentialed ? PRIVATE_HEADERS : {}),
         },
       },
