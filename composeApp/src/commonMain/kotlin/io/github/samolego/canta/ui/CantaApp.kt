@@ -2830,6 +2830,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     platform = platform,
                     store = postStore,
                     drafts = deps.postDrafts,
+                    replyDrafts = deps.postReplyDrafts,
                     uploadPostImage = { bytes -> communityRepository.uploadCommentImage(bytes) },
                     reads = deps.postReads,
                     // 详情页"上次读到哪儿"的本机记录（见 [PostPositionStore]）：
@@ -2892,6 +2893,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     platform = platform,
                     store = postStore,
                     drafts = deps.postDrafts,
+                    replyDrafts = deps.postReplyDrafts,
                     uploadPostImage = { bytes -> communityRepository.uploadCommentImage(bytes) },
                     reads = deps.postReads,
                     positions = deps.postPositions,
@@ -2936,6 +2938,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     platform = platform,
                     store = postStore,
                     drafts = deps.postDrafts,
+                    replyDrafts = deps.postReplyDrafts,
                     uploadPostImage = { bytes -> communityRepository.uploadCommentImage(bytes) },
                     reads = deps.postReads,
                     // 详情页"上次读到哪儿"的本机记录（见 [PostPositionStore]）：
@@ -2995,6 +2998,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     platform = platform,
                     store = postStore,
                     drafts = deps.postDrafts,
+                    replyDrafts = deps.postReplyDrafts,
                     uploadPostImage = { bytes -> communityRepository.uploadCommentImage(bytes) },
                     reads = deps.postReads,
                     // 详情页"上次读到哪儿"的本机记录（见 [PostPositionStore]）：

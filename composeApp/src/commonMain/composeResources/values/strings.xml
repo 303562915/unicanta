@@ -1388,6 +1388,13 @@
     <string name="posts_collapse_reply_history">Hide reply history</string>
     <string name="posts_reply_to_floor">Reply #%1$d · %2$s</string>
     <string name="posts_reply_to">Reply to %1$s</string>
+    <string name="posts_reply_switch_title">Switch reply target?</string>
+    <string name="posts_reply_switch_body">You have unsent reply text. Keep it for the new target, or save it as a draft and start a new reply.</string>
+    <string name="posts_reply_switch_save_and_new">Save draft and start new</string>
+    <string name="posts_reply_switch_keep_content">Keep text and switch</string>
+    <string name="posts_reply_switch_conflict_body">This target already has an unsent draft. Use that draft and keep this one, replace it with the current text, or cancel.</string>
+    <string name="posts_reply_switch_use_existing">Use existing draft</string>
+    <string name="posts_reply_switch_replace_existing">Replace target draft</string>
     <string name="posts_no_body">(No text)</string>
     <string name="posts_expand_full">Show all (%1$d chars)</string>
     <string name="posts_participants">Participants</string>
@@ -1449,6 +1456,8 @@
     <string name="posts_resume_continue">Continue</string>
     <string name="posts_expand">Show more</string>
     <string name="posts_collapse">Show less</string>
+    <string name="posts_reply_card_expand_full">Show full text</string>
+    <string name="posts_reply_card_collapse_full">Hide full text</string>
     <string name="posts_topic_closed">This topic is closed</string>
     <string name="posts_login_to_reply">Sign in to join in</string>
     <string name="posts_draft_badge">Draft</string>

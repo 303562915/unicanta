@@ -47,6 +47,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -81,6 +82,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -129,6 +131,7 @@ import androidx.compose.material.icons.outlined.EmojiEmotions
 // 举报：楼层「更多」菜单里那一项与举报面板的标题都用它（Rounded 集，必须单独 import，
 // 这仓库漏过一次 import 直接 `Unresolved reference`）。
 import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material.icons.rounded.Info
 // 「回到最新」浮钮那颗下箭头。**必须显式 import**：`Icons.Rounded.*` 是扩展属性，
 // 漏了就只是 `Unresolved reference: KeyboardArrowDown`（本仓在这类事上红过三次）。
@@ -171,6 +174,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 // `State` 用来接 `visibleFloorId`：那是 `derivedStateOf` 算出来的"当前视口楼层"，
 // 目录面板读它做高亮。
@@ -178,7 +182,9 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -201,6 +207,10 @@ import androidx.compose.runtime.setValue
 // 停手 400ms 才写一次盘（见 `PostThreadPane` 里那条保存 effect）。
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
@@ -214,8 +224,10 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -228,10 +240,13 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.Role
 // 列表卡片的「有未读」：圆点是 `drawBehind` 画的、没有节点，读屏要靠 stateDescription 才知道
 // （与 `PostImage.kt:194-195` 补 `onClick` 标签同一条理由）。
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -246,9 +261,12 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.core.CantaPlatform
@@ -260,6 +278,7 @@ import io.github.samolego.canta.data.community.PostBoost
 import io.github.samolego.canta.data.community.PostComment
 import io.github.samolego.canta.data.community.PostDraft
 import io.github.samolego.canta.data.community.PostDraftStore
+import io.github.samolego.canta.data.community.PostReplyDraftStore
 import io.github.samolego.canta.data.community.PostPositionStore
 import io.github.samolego.canta.data.community.PostReadStore
 import io.github.samolego.canta.data.community.PostStore
@@ -397,9 +416,18 @@ import io.github.samolego.canta.generated.resources.posts_participants_a11y
 import io.github.samolego.canta.generated.resources.posts_pinned
 import io.github.samolego.canta.generated.resources.posts_related
 import io.github.samolego.canta.generated.resources.posts_reply
+import io.github.samolego.canta.generated.resources.posts_reply_card_collapse_full
+import io.github.samolego.canta.generated.resources.posts_reply_card_expand_full
 import io.github.samolego.canta.generated.resources.posts_reply_count
 import io.github.samolego.canta.generated.resources.posts_reply_to
 import io.github.samolego.canta.generated.resources.posts_reply_to_floor
+import io.github.samolego.canta.generated.resources.posts_reply_switch_body
+import io.github.samolego.canta.generated.resources.posts_reply_switch_conflict_body
+import io.github.samolego.canta.generated.resources.posts_reply_switch_keep_content
+import io.github.samolego.canta.generated.resources.posts_reply_switch_replace_existing
+import io.github.samolego.canta.generated.resources.posts_reply_switch_save_and_new
+import io.github.samolego.canta.generated.resources.posts_reply_switch_title
+import io.github.samolego.canta.generated.resources.posts_reply_switch_use_existing
 import io.github.samolego.canta.generated.resources.posts_report
 import io.github.samolego.canta.generated.resources.posts_save_label
 import io.github.samolego.canta.generated.resources.posts_save_toggle_a11y
@@ -478,7 +506,6 @@ import io.github.samolego.canta.generated.resources.posts_collapse
 import io.github.samolego.canta.generated.resources.posts_collapse_reply
 import io.github.samolego.canta.generated.resources.posts_draft_badge
 import io.github.samolego.canta.generated.resources.posts_expand
-import io.github.samolego.canta.generated.resources.posts_expand_quote
 import io.github.samolego.canta.generated.resources.posts_floor_range
 import io.github.samolego.canta.generated.resources.posts_jump_floor_n
 import io.github.samolego.canta.generated.resources.posts_jump_replied_floor
@@ -577,6 +604,7 @@ private const val POSTS_CACHE_KEY = "screen:posts"
 private const val POST_TITLE_LIMIT = 120
 private const val POST_TITLE_MIN = 6
 private const val POST_BODY_LIMIT = 8000
+private val replyDraftWhitespace = Regex("\\s+")
 
 /** 发帖正文下限：文字要 > 100 字符，挡住一句式水帖（与后端 `post_add` 的闸同一个数）。 */
 private const val POST_BODY_MIN = 100
@@ -760,21 +788,10 @@ private fun isLongFloorBody(body: String): Boolean {
 // 注意：这一套和上面那套「长帖折叠」是**两套**，别合并。
 //   - 上面折的是**楼层自己的正文**：门槛 800 字 / 20 行，露 8 行，状态按楼层 id 记在
 //     `expandedBodyFloors`（`Set<Long>`），容器上还压了一层渐变遮罩。
-//   - 这里折的是**父链卡片里的引用原文**：固定 3 行，露 54dp，状态按「楼层 id + 层序」记在
-//     `unfoldedReplyCards`（`Set<String>`），只裁不渐变（行高整数倍，切在行与行之间，不切字）。
+//   - 这里折的是**父链卡片里的引用原文**：按实际正文高度判断，最多预览 3 行，末尾渐隐，
+//     展开状态按「楼层 id + 层序」记在 `unfoldedReplyCards` 里。
 // 复用其中任何一样（常量、容器、状态集），调一处就会连带改到另一处的观感 —— 这两块调参的
 // 目的完全不同：一个省滚动高度，一个让"在回谁"能原地读完又不撑爆一屏。
-
-/**
- * 父链最多上溯几层。
- *
- * 3 层是"能读懂上下文"与"别炸一屏"之间取的数：卡片最矮也有 头像行 20 + 6 + 3 行正文 54 +
- * 24 内边距 ≈ 104dp，3 层 ≈ 312dp，正好半屏；放开到 5 层，一屏里就只剩楼层自己的开头一行。
- * 参考实现的父帖链一整串全展开（`post_reply_history.dart:47-70` 一次性列出 `replyHistory`
- * 全部），那边一条帖子最多两三层父帖、不会失控；本仓的 `replyToId` 是自由引用，可以有人连环
- * 引用十几层，所以这里必须封顶。
- */
-private const val REPLY_HISTORY_DEPTH = 3
 
 /** 父链卡片露几行正文。 */
 private const val REPLY_HISTORY_CARD_LINES = 3
@@ -786,6 +803,8 @@ private const val REPLY_HISTORY_CARD_LINES = 3
  * 父帖是一组分段卡片，条目之间就靠这 3dp 分出"每一张是一层"，再宽就散成三张不相干的卡。
  */
 private val REPLY_HISTORY_CARD_GAP = 3.dp
+private val REPLY_HISTORY_CARD_OUTER_RADIUS = 20.dp
+private val REPLY_HISTORY_CARD_INNER_RADIUS = 5.dp
 
 /**
  * 父链卡片正文行高 **18sp**（13sp × 1.4）。
@@ -795,15 +814,6 @@ private val REPLY_HISTORY_CARD_GAP = 3.dp
  * 次级内容"，字号、行高只要差一格，同一屏里两块引用就会一大一小。
  */
 private val REPLY_HISTORY_CARD_LINE_HEIGHT = 18.sp
-
-/**
- * 父链卡片折叠时估算"一行能放几个字"。
- *
- * 卡片内容宽 ≈ 屏宽 380 − 楼层左右 32 − 卡片内边距 24 ≈ 324dp，13sp 中文字约 13dp 宽 → 约 22 字。
- * 只用于**判断要不要折**，不参与布局：估多了会把短正文也折起来（多一颗「展开」），估少了
- * 长正文不折（撑高卡片）。宁可估少 —— 少折只是不省高度，多折却是"字被切掉还没按钮"。
- */
-private const val REPLY_HISTORY_CARD_CHARS_PER_LINE = 22
 
 /**
  * 折叠态容器的最大高度 = 3 行 × 18sp = **54sp**；`fontScale = 1` 时正好 **54dp**。
@@ -816,34 +826,6 @@ private fun replyHistoryCardFoldHeight(density: Density): Dp =
     with(density) { REPLY_HISTORY_CARD_LINE_HEIGHT.toDp() * REPLY_HISTORY_CARD_LINES.toFloat() }
 
 /**
- * 父卡正文放不下 [REPLY_HISTORY_CARD_LINES] 行吗（要不要折）。
- *
- * 按字符数除以 [REPLY_HISTORY_CARD_CHARS_PER_LINE] 估行（每个 `\n` 另起一段），**不真的去量**：
- * `MiniMarkdown` 出来的是一列（段落/表格/代码块/图片），没有一处能挂 `onTextLayout`；要精确就得
- * 把它塞进 `SubcomposeLayout` 先测一遍，那等于给每张父卡付一次额外的组合与测量。
- *
- * 复杂度 O(n)、只按正文 `remember`（见调用点）：一次刷新只对变了的正文重算。
- */
-private fun isLongReplyCardBody(body: String): Boolean {
-    if (body.isEmpty()) return false
-    var lines = 0
-    var run = 0
-    var index = 0
-    while (index < body.length) {
-        if (body[index] == '\n') {
-            lines += if (run == 0) 1 else (run + REPLY_HISTORY_CARD_CHARS_PER_LINE - 1) / REPLY_HISTORY_CARD_CHARS_PER_LINE
-            if (lines > REPLY_HISTORY_CARD_LINES) return true
-            run = 0
-        } else {
-            run++
-        }
-        index++
-    }
-    return lines + (run + REPLY_HISTORY_CARD_CHARS_PER_LINE - 1) / REPLY_HISTORY_CARD_CHARS_PER_LINE >
-        REPLY_HISTORY_CARD_LINES
-}
-
-/**
  * 父链卡片的折叠状态键：**楼层 id + 层序**。
  *
  * 为什么带层序：同一个 id 在一条链里只会出现一次（[replyHistoryOf] 用已访问集合挡环），所以
@@ -853,23 +835,19 @@ private fun isLongReplyCardBody(body: String): Boolean {
 private fun replyHistoryCardKey(commentId: Long, depth: Int): String = "$commentId#$depth"
 
 /**
- * 沿 `replyToId` 往上收父链，最多 [REPLY_HISTORY_DEPTH] 层（index 0 = 直接父楼）。
+ * 沿 `replyToId` 往上收完整父链（index 0 = 直接父楼）。
  *
- * 两道闸，缺一不可：
- *  1. **已访问集合** `seen` —— 脏数据里 `replyToId` 可能成环（A 引 B、B 引 A，甚至自己引自己），
- *     只靠层数上限的话环会在 3 层后停住、但会画出"引用了自己两次"的鬼卡；先查 `seen` 就在
- *     第一次重复处断掉。
- *  2. **层数上限** —— 正常数据也可能一路引用到第 20 层，`seen` 挡不住，必须封顶。
- *
+ * **已访问集合** `seen` 是唯一的终止闸 —— 脏数据里 `replyToId` 可能成环（A 引 B、B 引 A，甚至
+ * 自己引自己），在第一次重复处断掉，避免画出"引用了自己两次"的鬼卡。
  * 父楼**不在 [byId] 里**（被删 / 还没拉到）时链条就地截断：上面几层还有就照画，一个都没有就是
  * 空链 —— 调用点靠"空链 → 不给长按"把这条通路关掉，不伪造一层空卡。
  */
 private fun replyHistoryOf(start: PostComment, byId: Map<Long, PostComment>): List<PostComment> {
-    val chain = ArrayList<PostComment>(REPLY_HISTORY_DEPTH)
-    val seen = HashSet<Long>(REPLY_HISTORY_DEPTH * 2)
+    val chain = ArrayList<PostComment>()
+    val seen = HashSet<Long>()
     seen += start.id
     var cursor = start
-    while (chain.size < REPLY_HISTORY_DEPTH) {
+    while (true) {
         val parentId = cursor.replyToId
         if (parentId <= 0L) break
         val parent = byId[parentId] ?: break
@@ -1078,9 +1056,8 @@ private const val READ_MINUTES_MIN = 3
  *
  * 参考实现是 `ConstrainedBox(maxWidth: 80)`（`post_header.dart:472-473`），按那边 11sp 的字号
  * 大约装得下 8~9 个中文字。本仓同样是 11sp，但整条还要带上「回复 #12 · 」这一截，
- * 所以这里给名字单独留 96dp：再多就会把左边的作者名挤成省略号。
+ * 所以这里给名字单独留 80dp：保持引用对象可读，也给左侧作者与楼层信息留出空间。
  */
-private val INLINE_REPLY_NAME_MAX = 96.dp
 
 // ---- 楼层内「直接回复」的几何（照 fluxdo `embedded_posts.dart:156-174` 的 EmbeddedReplyMetrics） ----
 
@@ -1497,6 +1474,7 @@ internal fun PostsScreen(
     platform: CantaPlatform,
     store: PostStore?,
     drafts: PostDraftStore?,
+    replyDrafts: PostReplyDraftStore? = null,
     author: String,
     authorId: String,
     onNavigateBack: (() -> Unit)? = null,
@@ -2126,18 +2104,21 @@ internal fun PostsScreen(
     var thread by remember { mutableStateOf<PostThread?>(null) }
     var threadLoading by remember { mutableStateOf(false) }
     var threadError by remember { mutableStateOf<String?>(null) }
-    var reply by remember { mutableStateOf("") }
-    /**
-     * 这一条回帖要挂到哪一楼下面。
-     *
-     * null 表示"不是回复某一楼"，按普通回帖发。为什么是整条 [PostComment] 而不是只存一个 id：
-     * 回复栏胶囊要写「回复 #N · 名字」，名字得从这条上取（[PostComment.author]），楼层号要
-     * 靠它在 `thread.comments` 里的位置算 —— 只存 id 就得每次再去列表里反查一遍。
-     *
-     * 生命周期只有一处清空点：发送成功之后（见 [sendReply]）与离开详情页时（[openThread] /
-     * [closeThread]）。不在选择后改主意时自动清：最后一次点中的楼层就是回复目标。
-     */
-    var replyTo by remember { mutableStateOf<PostComment?>(null) }
+    val replyEditor = remember(openId, authorId, replyDrafts) {
+        PostReplyEditor(authorId, openId, replyDrafts, POST_BODY_LIMIT)
+    }
+    DisposableEffect(replyEditor) {
+        onDispose { replyEditor.dispose() }
+    }
+    var replyAnchor by remember(openId) { mutableStateOf<Rect?>(null) }
+    val reply = replyEditor.value
+    val replyContextLabel = replyEditor.target?.let { target ->
+        val name = target.author.ifBlank { stringResource(Res.string.posts_anon) }
+        val index = thread?.comments?.indexOfFirst { it.id == target.id } ?: -1
+        if (index < 0) stringResource(Res.string.posts_reply_to, name)
+        else stringResource(Res.string.posts_reply_to_floor, index + 2, name)
+    }
+    val pendingReplyTarget = replyEditor.pendingSwitch
     /** 二次确认要删的那条帖子；null 表示没有待确认的删除。 */
     var confirmTarget by remember { mutableStateOf<CommunityPost?>(null) }
     var sharePostTarget by remember { mutableStateOf<CommunityPost?>(null) }
@@ -2680,22 +2661,23 @@ internal fun PostsScreen(
         }
     }
 
-    val sendReply: () -> Unit = send@{        val current = store ?: return@send
-        val text = reply.trim()
-        if (text.isEmpty() || busyKey != null || openId <= 0L) return@send
+    val sendReply: () -> Unit = send@{
+        val current = store ?: return@send
+        if (busyKey != null) return@send
+        val submission = replyEditor.submission() ?: return@send
         busyKey = "reply:$openId"
-        // 先把回复关系取到局部：launch 里发送成功那一刻要把 replyTo 清空，先读下来这两件事
-        // 才确定对得上（clear 之后 replyTo 就是 null 了）。
-        val replyToId = replyTo?.id ?: 0L
         scope.launch {
-            val count = current.comment(openId, text, author, replyToId = replyToId)
+            val count = current.comment(
+                submission.postId,
+                submission.body,
+                author,
+                replyToId = submission.targetId,
+            )
             busyKey = null
             if (count == null) {
                 platform.showMessage(txtReplyFailed.replace("%1\$s", current.reason ?: txtCheckNetwork))
             } else {
-                reply = ""
-                // 发完就清：留着的话下一条回帖会莫名其妙地又挂到上一次引用的那一楼上。
-                replyTo = null
+                submission.onSuccess()
                 reloadKey++
             }
         }
@@ -2779,8 +2761,7 @@ internal fun PostsScreen(
         openId = 0L
         thread = null
         threadError = null
-        reply = ""
-        replyTo = null
+        replyEditor.dismiss()
         // 目录面板跟着关：它是"这一帖的楼层索引"，帖子关掉之后留着只会盖在列表上。
         tocOpen = false
         // 帖内搜索同理。
@@ -2796,10 +2777,7 @@ internal fun PostsScreen(
     val openThread: (CommunityPost) -> Unit = open@{ post ->
         thread = null
         threadError = null
-        reply = ""
-        // 换了一条帖子，上一帖里的引用关系必须一起扔掉：`reply_to_id` 是**同一条帖子内**的
-        // 楼层 id，带到新帖里必然对不上（后端会当没带），但胶囊会写出一条假的「回复 #N」。
-        replyTo = null
+        replyEditor.dismiss()
         openId = post.id
         // 先进加载态：详情那一帧还没有正文，不置 true 会闪一句「这条帖子没拉到」。
         threadLoading = true
@@ -2820,9 +2798,7 @@ internal fun PostsScreen(
         if (navigate != null) navigate(post) else openThread(post)
     }
 
-    val replyToComment: (PostComment) -> Unit = { comment ->
-        replyTo = comment
-    }
+    val replyToComment: (PostComment) -> Unit = { comment -> replyEditor.show(comment) }
 
     /**
      * 举报某一楼：帖子、楼层、楼层号、理由 → 一段文本进剪贴板 + 一句 toast。
@@ -3246,7 +3222,7 @@ internal fun PostsScreen(
                 loading = threadLoading,
                 error = threadError,
                 busyKey = busyKey,
-                reply = reply,
+                replyText = reply.text,
                 authorId = authorId,
                 related = related,
                 // 「上次读到哪一屏」（见 [PostPositionStore]）：恢复在 `PostThreadPane` 里做，
@@ -3262,17 +3238,10 @@ internal fun PostsScreen(
                 // `null`（还没问过）与 `false` 都是"不出现"——没有未读时那一格一个组合项都不建。
                 resumeUnread = resumeUnread == true,
                 resumeMark = resumeMark,
-                /**
-                 * 这一条要回的是哪一楼（null = 普通回帖）。
-                 *
-                 * 传"要发的那条关系"，而不是"这个帖子曾经有过哪些引用"：胶囊上写的
-                 * 「回复 #N · 名字」只描述**这一次**发送要挂到哪儿，发完全部清空。
-                 * 历史楼层自己的引用指示条从 [comments] 里每条自己的 `replyToId` 读
-                 * （那是下一路要画的东西，本轮只做数据与状态）。
-                 */
-                replyTo = replyTo,
-                onReplyChange = { reply = it.take(POST_BODY_LIMIT) },
-                onSend = sendReply,
+                replyComposerOpen = replyEditor.open,
+                onReplyAnchorPositioned = { replyAnchor = it },
+                onResumeReplyComposer = { replyEditor.show() },
+                onReplyToTopic = { replyEditor.show(null) },
                 onToggleLike = { thread?.post?.let(toggleLike) },
                 // 主楼动作行那颗星：与顶栏那颗星**同一个** lambda（见 [toggleOpenSaved]），
                 // 谁点都走 `toggleSaved + readsVersion++` 这一条路径。
@@ -3439,6 +3408,22 @@ internal fun PostsScreen(
                     tagPick = picked
                     categoryPick = ""
                 },
+            )
+        }
+    }
+
+    if (openId > 0L && !composing && !draftsOnly) {
+        key(replyEditor) {
+            PostQuickReplyOverlay(
+                open = replyEditor.open,
+                anchor = replyAnchor,
+                value = reply,
+                sending = busyKey == "reply:$openId",
+                onValueChange = replyEditor::edit,
+                onSend = sendReply,
+                replyContextLabel = replyContextLabel,
+                onClearReplyTarget = replyEditor::clearTarget,
+                onDismiss = replyEditor::dismiss,
             )
         }
     }
@@ -3620,6 +3605,56 @@ internal fun PostsScreen(
             busy = busyKey == "delete:${target.id}",
             onDismiss = { confirmTarget = null },
             onConfirm = { remove(target) },
+        )
+    }
+    if (pendingReplyTarget != null) {
+        AlertDialog(
+            onDismissRequest = { replyEditor.cancelSwitch() },
+            title = { Text(stringResource(Res.string.posts_reply_switch_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        if (pendingReplyTarget.hasDestinationDraft) {
+                            Res.string.posts_reply_switch_conflict_body
+                        } else {
+                            Res.string.posts_reply_switch_body
+                        },
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { replyEditor.confirmSwitch(keepCurrentText = true) },
+                ) {
+                    Text(
+                        stringResource(
+                            if (pendingReplyTarget.hasDestinationDraft) {
+                                Res.string.posts_reply_switch_replace_existing
+                            } else {
+                                Res.string.posts_reply_switch_keep_content
+                            },
+                        ),
+                    )
+                }
+                TextButton(
+                    onClick = { replyEditor.confirmSwitch() },
+                ) {
+                    Text(
+                        stringResource(
+                            if (pendingReplyTarget.hasDestinationDraft) {
+                                Res.string.posts_reply_switch_use_existing
+                            } else {
+                                Res.string.posts_reply_switch_save_and_new
+                            },
+                        ),
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { replyEditor.cancelSwitch() }) {
+                    Text(stringResource(Res.string.common_cancel))
+                }
+            },
         )
     }
     }
@@ -4688,7 +4723,7 @@ private fun PostThreadPane(
     loading: Boolean,
     error: String?,
     busyKey: String?,
-    reply: String,
+    replyText: String,
     authorId: String,
     related: List<CommunityPost>,
     /** 这条帖子现在收着没有。 */
@@ -4714,14 +4749,10 @@ private fun PostThreadPane(
      * 与 [resumeUnread] 配套：true 时才用得到的"精确位置"；`null` 时续读条只写「后面有新回复」。
      */
     resumeMark: Int? = null,
-    /**
-     * 这一次发送要挂到哪一楼下面；null 表示普通回帖。
-     *
-     * 只影响回复栏胶囊的文案（「回复 #N · 名字」）和发帖时携带的 `p_reply_to_id`；不会改动回复正文。
-     */
-    replyTo: PostComment? = null,
-    onReplyChange: (String) -> Unit,
-    onSend: () -> Unit,
+    replyComposerOpen: Boolean = false,
+    onReplyAnchorPositioned: (Rect) -> Unit,
+    onResumeReplyComposer: () -> Unit,
+    onReplyToTopic: () -> Unit,
     onToggleLike: () -> Unit,
     onToggleSave: () -> Unit,
     /** 帖子下面的 boost 气泡（见 [PostBoost]）。老后端没有这张表时是空表。 */
@@ -4800,14 +4831,12 @@ private fun PostThreadPane(
     // 回复面板开着没有。放在这一层是为了让**动作行左侧那颗「N 条回复」胶囊**也能打开它
     // （fluxdo `post_action_bar.dart:270` 的 `leftButton` 就是那颗回复胶囊）：
     // 两处各自 remember 一份，就会出现"点了胶囊、底下的面板没反应"。
-    var composerOpen by remember { mutableStateOf(false) }
     /** boost 输入对话框开着没有。换帖时收起（与 `composerOpen` 同一个理由）。 */
     var boostDialogOpen by remember(post?.id) { mutableStateOf(false) }
     /** 长按楼层提示弹出的快捷动作面板。 */
     var quickActionsOpen by remember(post?.id) { mutableStateOf(false) }
     // 换到另一条帖子时把面板收掉：`remember` 会跟着这个 composable 活到下一次换帖，
     // 不清的话从 A 帖的面板"穿"到 B 帖上，人会以为自己刚才在 B 里写了什么。
-    LaunchedEffect(post?.id) { composerOpen = false }
     // 收进一个局部 val：下面几个 lambda 里要读它的字段，写一处最稳。
     val shown = post
 
@@ -5067,6 +5096,21 @@ private fun PostThreadPane(
         derivedStateOf {
             val id = visibleFloorId.value
             if (id == 0L) 1 else comments.indexOfFirst { it.id == id }.let { if (it < 0) 1 else it + 2 }
+        }
+    }
+
+    val visibleFloorDate: State<String> = remember(visibleFloorId, comments, shown) {
+        derivedStateOf {
+            val id = visibleFloorId.value
+            comments.firstOrNull { it.id == id }?.createdAt ?: shown?.createdAt.orEmpty()
+        }
+    }
+
+    val scrubFloor: State<Int> = remember(visibleFloorId, floorRows) {
+        derivedStateOf {
+            val id = visibleFloorId.value
+            if (id == 0L) 1 else floorRows.indexOfFirst { it.value.id == id }
+                .let { if (it < 0) 1 else it + 2 }
         }
     }
 
@@ -5446,11 +5490,11 @@ private fun PostThreadPane(
                                                 tint = scheme.onSurfaceVariant,
                                             )
                                         },
-                                        active = composerOpen,
+                                        active = replyComposerOpen,
                                         // 锁帖 / 认不出身份时不能开面板：胶囊跟着置灰，
                                         // 而不是点下去弹一个"回不了"。
                                         enabled = !shown.locked && authorId.isNotBlank(),
-                                        onClick = { composerOpen = true },
+                                        onClick = onReplyToTopic,
                                     )
                                     Spacer(Modifier.weight(1f))
                                     // 赞帖子也放礼花：和方案、评论那两处同一套（[LikeBurstOverlay]），
@@ -5493,8 +5537,10 @@ private fun PostThreadPane(
                                     if (!shown.locked && authorId.isNotBlank()) {
                                         Spacer(Modifier.width(8.dp))
                                         FloorCircleButton(
-                                stringResource(Res.string.posts_reply),
-                                scheme.onSurfaceVariant, onClick = { composerOpen = true }) {
+                                            label = stringResource(Res.string.posts_reply),
+                                            tint = scheme.onSurfaceVariant,
+                                            onClick = onReplyToTopic,
+                                        ) {
                                             Icon(Icons.AutoMirrored.Rounded.Reply, null, Modifier.size(18.dp))
                                         }
                                     }
@@ -5663,7 +5709,6 @@ private fun PostThreadPane(
                         // 身份码推出来的，名字只作兜底里的首字。
                         val quotedSeed = quotedRow?.let { it.authorId.ifEmpty { it.author } }
                             .orEmpty()
-                            .ifEmpty { comment.authorId.ifEmpty { comment.author } }
                         PostFloorCard(
                             floorLabel = "#${index + 2}",
                             author = comment.author,
@@ -5678,23 +5723,18 @@ private fun PostThreadPane(
                             // 引用指示条：这一楼在回哪一楼。`replyToId <= 0` 时整个 lambda 是 null，
                             // `PostFloorCard` 里那一段就一个组合项都不建（与没有功能时完全一样）。
                             //
-                            // 点击 = 滚到被回复的那一层。**跳转回调本身可能为 null**
-                            // （列表里还没有那一楼），那时指示条照样画（信息有用），但不挂 clickable
-                            // —— 不做"点了没反应"的东西。
+                            // 点击 = 原地展开 / 收起这一楼的「回复历史」（父链，见 [ReplyHistoryList]）。
+                            // 这是 FluxDo 普通帖子里的行为（`post_header.dart:384-402`）；回复弹框另有
+                            // `onReplyIndicatorTap`，才会点引用条滚动到目标楼。父卡单击仍负责跳楼。
                             //
-                            // 长按 = 原地展开这一楼的「回复历史」（父链，见 [ReplyHistoryList]）。
-                            // 为什么挂在指示条上：那一条写的正是"在回谁"，父链就是"这条引用链的
-                            // 前文"，两者是同一件事的入口与内容（参考实现把指示条本身当成展开开关，
-                            // `post_header.dart:364-375` 的 `onTap` 就是 `onToggleReplyHistory`）。
                             //
                             // 这里**不套 `derivedStateOf`**：`floorLabelOf(target)` 每次重组扫一遍
                             // `comments` 也就几十次整数比较，比多一层快照订阅便宜。
                             replyIndicator = if (comment.replyToId > 0L) {
                                 val target = comment.replyToId
-                                val jump = onJumpToFloor
                                 val floorOfTarget = floorLabelOf(target)
-                                // 父楼在不在列表里：决定"能不能长按展开"。找不到（被删 / 还没拉到）
-                                // 时**不给长按**，指示条退回只显示名字的老样子 —— 不伪造一层空卡。
+                                // 父楼在不在列表里：决定"能不能展开"。找不到（被删 / 还没拉到）
+                                // 时不给手势，指示条退回只显示名字 —— 不伪造一层空卡。
                                 val chainable = commentsById[target] != null
                                 val expandedHere = expandedReplyHistoryOf == comment.id
                                 // 先落成非空 lambda 再判 `chainable`：多行 lambda 直接写在
@@ -5716,13 +5756,8 @@ private fun PostThreadPane(
                                         // 跳转的**实质**条件：目标楼真的在列表里（`floorOfTarget`
                                         // 能算出号来，即找到过它）。找不到时 `jump` 也可能非空，
                                         // 所以两道都过才挂手势。
-                                        onClick = if (floorOfTarget >= 2 && jump != null) {
-                                            { jump(target) }
-                                        } else {
-                                            null
-                                        },
+                                        onClick = onToggleHistory,
                                         expanded = expandedHere,
-                                        onLongClick = onToggleHistory,
                                     )
                                 }
                                 block
@@ -5847,7 +5882,6 @@ private fun PostThreadPane(
                                             tint = scheme.onSurfaceVariant,
                                             onClick = {
                                                 onReplyToComment(comment)
-                                                composerOpen = true
                                             },
                                         ) {
                                             Icon(Icons.AutoMirrored.Rounded.Reply, null, Modifier.size(18.dp))
@@ -5931,19 +5965,30 @@ private fun PostThreadPane(
             // （`topic_bottom_bar.dart:376-379` 的 `TopicReplyEntryState.closed` →「话题已关闭」+ 锁图标）。
             // 那条横带每屏白占 40dp，而胶囊已经在同一位置说明同一件事。
             ReplyBar(
-                reply = reply,
-                busy = busyKey == "reply:${shown.id}",
+                replyText = replyText,
                 locked = shown.locked,
                 // 认不出身份的人写不了回帖，胶囊文字换成"登录后参与讨论"而不是点了才报错。
                 enabled = authorId.isNotBlank(),
                 // 楼层提示与横拖定位：数字由上层那个 `derivedStateOf` 提供（只跨层才变），
-                // 拖动时按目标楼层直接 `scrollToItem` —— 与「跳到第几楼」「回复 #N」同一个落位口径。
-                currentFloor = visibleFloorNumber,
+                // 拖动按当前渲染序列定位，显示的 #N 仍然沿用原帖楼层号。
+                currentFloor = scrubFloor,
+                displayedFloor = visibleFloorNumber,
+                currentDate = visibleFloorDate,
                 totalFloors = comments.size + 1,
+                scrubTotalFloors = floorRows.size + 1,
                 onScrubToFloor = { target ->
-                    val replyIndex = (target - 2).coerceIn(0, (comments.size - 1).coerceAtLeast(0))
-                    val itemIndex = if (target <= 1) 1 else FLOORS_FIRST + replyIndex
+                    val renderedIndex = target - 2
+                    val itemIndex = if (renderedIndex in floorRows.indices) FLOORS_FIRST + renderedIndex else 1
                     scope.launch { listState.scrollToItem(itemIndex) }
+                },
+                filterActive = authorFilter.isNotBlank(),
+                filterEnabled = authorFilter.isNotBlank() || visibleFloorId.value != 0L,
+                onToggleAuthorFilter = {
+                    if (authorFilter.isNotBlank()) {
+                        clearAuthorFilter()
+                    } else {
+                        commentsById[visibleFloorId.value]?.let { applyAuthorFilter(authorKeyOf(it)) }
+                    }
                 },
                 onOpenQuickActions = { quickActionsOpen = true },
                 onOpenToc = onOpenToc,
@@ -5952,25 +5997,10 @@ private fun PostThreadPane(
                 swipeUp = SwipeUpAction(stringResource(Res.string.posts_back_to_start), Icons.Rounded.ArrowUpward) {
                     scope.launch { listState.animateScrollToItem(0) }
                 },
-                // 胶囊上那句「回复 #N · 名字」：楼层号 = 它在 `comments` 里的位置 + 2（主楼是 #1）。
-                // 按 **id** 找而不是记住 index：列表会被刷新换血，index 在两次刷新之间可能已经变了，
-                // 存 id 就永远对得上正确的那一层。找不到（比如这一楼刚被别人删掉）就退回只写名字，
-                // 名字还有（后端在发帖那一刻抄过一份），指示条不至于变成一句空话。
-                replyTo = replyTo?.let { quote ->
-                    val floor = comments.indexOfFirst { it.id == quote.id } + 2
-                    if (floor >= 2) {
-                        "$floor" to quote.author.ifBlank { stringResource(Res.string.posts_anon) }
-                    } else {
-                        "" to quote.author.ifBlank { stringResource(Res.string.posts_anon) }
-                    }
-                },
-                // 面板开关在 `PostThreadPane` 那一层：动作行左侧那颗回复胶囊也要开它。
-                open = composerOpen,
-                onOpenChange = { composerOpen = it },
+                onReplyAnchorPositioned = onReplyAnchorPositioned,
+                onOpen = onResumeReplyComposer,
                 saved = saved,
                 onToggleSave = onToggleSave.takeIf { authorId.isNotBlank() },
-                onChange = onReplyChange,
-                onSend = onSend,
             )
 
             // boost 输入框：一句话，十几个字。发出去了由上层 `reloadKey++` 重新拉一遍，
@@ -5995,7 +6025,7 @@ private fun PostThreadPane(
                             label = stringResource(Res.string.posts_reply),
                             icon = Icons.AutoMirrored.Rounded.Reply,
                             enabled = !shown.locked && authorId.isNotBlank(),
-                            onPick = { composerOpen = true },
+                            onPick = onReplyToTopic,
                         ),
                         QuickAction(
                             label = stringResource(if (saved) Res.string.posts_unsave_label else Res.string.posts_save_label),
@@ -7625,18 +7655,14 @@ private fun FloorDateSeparator(iso: String) {
  * 「回复 #N · 名字」那条窄指示条，照 fluxdo `post_header.dart:422-487` 的 `_buildReplyIndicator`：
  *
  * - 容器：`padding(h 8, v 5)`、底色 `primary α0.08`、圆角 **20**、边框 1dp `primary α0.1`
- * - 内容：`reply_rounded` **14dp**（主色）→ 6dp → 对方头像 **20dp** → 4dp → 名字
- *   `labelSmall` 抬到 **11sp**、主色、最多 [INLINE_REPLY_NAME_MAX] 之后省略号
+ * - 内容：`reply_rounded` **14dp**（主色）→ 6dp → 对方头像 **20dp**
+ * - 可交互时隐藏名字，保持紧凑；读屏仍会读出目标楼层与作者。
  * - 位置：**名字那一行的右侧、时间/楼层号左边**，与源码 `_buildRightSection` 的
  *   「指示条 → 12 → 时间/楼层号」一致。整条不再单占一行 —— 那样一层楼多花 30dp，
  *   引用一多整页就垮了。
  *
- * [onClick] 为 null 时**不挂 `clickable`**：目标楼层不在当前列表里（刚被删 / 还没拉到）时，
- * 这条指示条仍然要画（"在回谁"是有用的信息），但点下去没有地方可去，就不该有个假手势。
- *
- * [onLongClick] 是「回复历史」的入口（原地展开父链，见 [ReplyHistoryList]）——**长按而不是加箭头**，
- * 理由见该参数自己的注释。它同样在"父楼不在列表里"时为 null，于是那条通路不给手势、一个组合项
- * 也不多变。
+ * [onClick] 是「回复历史」的入口（原地展开父链，见 [ReplyHistoryList]）。目标楼层不在当前列表里
+ * （刚被删 / 还没拉到）时它为 null，指示条仍展示目标信息，但不挂一个无效手势。
  *
  * [floor] 是对方楼层号；找不到（-1）时只写名字，不编一个 `#-1`。
  */
@@ -7646,34 +7672,25 @@ private fun FloorReplyIndicator(
     author: String,
     authorSeed: String,
     onClick: (() -> Unit)? = null,
-    /**
-     * 长按：在原地展开 / 收起这一层的「回复历史」（父链）。
-     *
-     * 为什么选长按、不在指示条右侧加一颗展开箭头：这条指示条是按**内容宽**画的（`Row` 没
-     * `fillMaxWidth`），里面已经挤着 `reply_rounded` 14dp + 6 + 头像 20dp + 4 + 名字（最多
-     * [INLINE_REPLY_NAME_MAX] = 96dp）。再塞一颗 12~14dp 的箭头：
-     *  1. 名字那 96dp 得再让一格，长名字直接变成"回复 #3 · 张…"；
-     *  2. 指示条只有 5dp 上下内边距、整条高 30dp，14dp 的箭头贴着圆角边框，看着像残次品；
-     *  3. 箭头会**一直显示**，而"这里能展开父链"不是主操作（主操作是点它跳过去），常驻图标反而
-     *     抢走点击焦点。
-     * 长按不占一个像素：无引用 / 父楼已被删的那些楼层，指示条与改动前**逐项一致**（见 [onLongClick]
-     * 的默认值）。代价是可发现性差一档 —— 由 `onLongClickLabel`（读屏会念「展开回复历史」）与
-     * 父链展开后卡片自身的形状补回来。
-     */
-    onLongClick: (() -> Unit)? = null,
-    /** 这一层的父链现在展开着没有：只影响长按的无障碍标签，不影响任何绘制。 */
+    /** 这一层的父链现在展开着没有：用于无障碍点击标签。 */
     expanded: Boolean = false,
     /**
      * 是不是挂在名字行右侧的那一版。
      *
      * 参考实现里它就和时间/楼层号同一行（`post_header.dart:364-419`），所以这里是**默认形态**：
-     * 按内容宽、不外撑、名字最多 [INLINE_REPLY_NAME_MAX]。false 时退回"整行铺满 + 右留 12"，
+     * 按内容宽、不外撑。false 时退回"整行铺满 + 右留 12"，
      * 给以后需要在正文里单独铺一条的场合留个口子。
      */
     inline: Boolean = true,
 ) {
     val scheme = MaterialTheme.colorScheme
     val name = author.ifBlank { stringResource(Res.string.posts_anon) }
+    val spokenLabel = if (floor >= 2) {
+        stringResource(Res.string.posts_reply_to_floor, floor, name)
+    } else {
+        stringResource(Res.string.posts_reply_to, name)
+    }
+    val showName = onClick == null
     Row(
         modifier = Modifier
             .then(
@@ -7697,34 +7714,22 @@ private fun FloorReplyIndicator(
                     style = Stroke(width = 1.dp.toPx()),
                 )
             }
-            // 内边距必须排在 clickable 之前：这样点击区覆盖到圆角里的整条，而不是只有字。
-            .padding(horizontal = 8.dp, vertical = 5.dp)
             .then(
-                if (onLongClick != null) {
-                    // 单击 = 跳走、长按 = 原地展开父链，两种手势落在同一个区域里。
-                    // `combinedClickable` 就是为这个存在的（列表卡片的长按收藏同一套，见 PostCard）。
-                    // `onClick ?: {}`：能长按的前提是父楼在列表里，那时 `onClick` 一定非空；
-                    // 兜一个空 lambda 只是为了让签名成立，不会真的走到"点了没反应"。
-                    Modifier.combinedClickable(
+                if (onClick != null) {
+                    Modifier.clickable(
                         role = Role.Button,
-                        onClickLabel = if (onClick != null) {
-            stringResource(Res.string.posts_jump_replied_floor)
-        } else {
-            null
-        },
-                        onLongClickLabel = stringResource(
-            if (expanded) Res.string.posts_collapse_reply_history
-            else Res.string.posts_expand_reply_history,
-        ),
-                        onLongClick = onLongClick,
-                        onClick = onClick ?: {},
+                        onClickLabel = stringResource(
+                            if (expanded) Res.string.posts_collapse_reply_history
+                            else Res.string.posts_expand_reply_history,
+                        ),
+                        onClick = onClick,
                     )
-                } else if (onClick != null) {
-                    Modifier.clickable(role = Role.Button, onClickLabel = stringResource(Res.string.posts_jump_replied_floor), onClick = onClick)
                 } else {
                     Modifier
                 }
-            ),
+            )
+            .padding(horizontal = 8.dp, vertical = 5.dp)
+            .semantics { contentDescription = spokenLabel },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // 官方图标没有自绘 glyph 的 `fill = 0f` 陷阱（那条只影响 `GlyphRole.Body`），这里不必再操心。//
@@ -7732,22 +7737,17 @@ private fun FloorReplyIndicator(
         Icon(Icons.AutoMirrored.Rounded.Reply, null, Modifier.size(14.dp), tint = scheme.primary)
         Spacer(modifier = Modifier.width(6.dp))
         PostAvatar(name = name, seed = authorSeed.ifEmpty { name }, size = 20.dp)
-        Spacer(modifier = Modifier.width(4.dp))
-        Text(
-            text = if (floor >= 2) {
-                        stringResource(Res.string.posts_reply_to_floor, floor, name)
-                    } else {
-                        stringResource(Res.string.posts_reply_to, name)
-                    },
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-            color = scheme.primary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            // 同排那一版名字最多 12 个字（源码 `ConstrainedBox(maxWidth: 80)` 是按 **8~9 个中文字**
-            // 的宽度定的；本仓的字号是 11sp，这里按同样的观感给 96dp），再多就省略：
-            // 名字比它旁边的正文长，标题区会被这一条撑歪。
-            modifier = Modifier.widthIn(max = if (inline) INLINE_REPLY_NAME_MAX else 200.dp),
-        )
+        if (showName) {
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(
+                text = name,
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                color = scheme.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = if (inline) 80.dp else 200.dp),
+            )
+        }
     }
 }
 
@@ -7797,7 +7797,7 @@ private fun PostFloorCard(
      */
     onFloorRef: ((Int) -> Unit)? = null,
     /**
-     * 展开的「回复历史」：沿 `replyToId` 往上最多 3 层的小卡（[ReplyHistoryList]）。
+     * 展开的「回复历史」：沿 `replyToId` 展示完整父链的小卡（[ReplyHistoryList]）。
      *
      * 位置在**名字行下面、正文上面**：参考实现把父帖卡挂在头部正下方
      * （`post_reply_history.dart:47-52` 的 `Padding(only(top: 12))` 套 `ParentPostCard` 组），
@@ -8024,12 +8024,9 @@ private fun PostFloorCard(
                     // 一层楼的高度回到「头像/名字行 + 正文 + 动作行」三段，楼层之间的密度才跟得上参考图。
                     // 回复历史（父链）就挂在指示条正下方、正文之前：null 时这一段一个组合项都不建，
                     // 楼层高度与没有这个功能时逐项一致。
-                    // 顶 **8dp**（参考 `post_reply_history.dart:48` 是 12）：父链是一张**内嵌小卡**
-                    // （自己带圆角与底色），它上面的 8 就是在卡与名字行之间"留一口气"，
-                    // 不必跟下面"头部 → 正文"的 12 对齐 —— 正文是裸文字，需要更大的呼吸；
-                    // 上一版这里写的是"跟下一段 Spacer 同一个数"，那条前提随正文间距改成 12 已不成立。
+                    // 顶 12dp，与 Fluxdo 的 `post_reply_history.dart:48` 对齐；父链卡片与正文前留白也保持一致。
                     if (replyHistory != null) {
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
                         replyHistory()
                     }
                     // 正文与头部之间 **12dp**（`post_item.dart:284` 的 `SizedBox(height: 12)`）。
@@ -8155,13 +8152,11 @@ private fun FoldBodyToggle(label: String, onClick: () -> Unit) {
 }
 
 /**
- * 一层楼原地展开的「回复历史」：沿 `replyToId` 往上最多 [REPLY_HISTORY_DEPTH] 层，一层一张小卡。
+ * 一层楼原地展开的「回复历史」：沿 `replyToId` 展示完整父链，一层一张小卡。
  *
  * 参考实现 `post_reply_history.dart:47-70`：把 `replyHistory` 整个列成一列 [ParentPostCard]
- * （`embedded_posts.dart:43-152`）。本仓的差别只有两处，都是为了"引用一多别炸一屏"：
- *  1. 层数封顶 3（那边是后端给多少列多少，本仓 `replyToId` 是自由引用，可以连环引用十几层）；
- *  2. 圆角统一 8dp（那边走 `SegmentedCardItem`，首尾各切一角；这里三条各自独立，切角反而像
- *     拼错的分组）。
+ * （`embedded_posts.dart:43-152`），使用分段卡片和 3dp 卡间距。这里按 `replyToId` 追溯父链，
+ * 以已访问集合阻止循环引用；每张卡片的正文独立折叠。
  *
  * 链条**不在这里算**：`PostFloorCard` 是无状态的（同一份被 200 层楼复用），`comments` 也不在它
  * 手上。算链条的地方在 [PostThreadPane]，那里有全量 `comments` 与现成的 id → 楼层表。
@@ -8201,6 +8196,8 @@ private fun ReplyHistoryList(
             ReplyHistoryCard(
                 parent = parent,
                 floor = floorLabelOf(parent.id),
+                segmentIndex = depth,
+                segmentCount = chain.size,
                 unfolded = key in unfoldedKeys,
                 onToggleUnfold = { onToggleUnfold(key) },
                 onJump = onJump,
@@ -8222,18 +8219,20 @@ private fun ReplyHistoryList(
  * - 首行：`reply_rounded` **14dp**（主色）→ 6dp → 头像 **20dp**（`radius: 10`，
  *   `embedded_posts.dart:110-115`）→ 6dp → 名字 `labelMedium` **w600** 单行省略
  *   （`:120-129`）→ 右侧 `#N` `labelSmall` + `onSurfaceVariant`（`:130-135`）
- * - 正文：13sp / 行高 1.4（=18sp）+ `onSurfaceVariant`（`:27-41` 与 `:136-146`），只露 3 行
- * - 外壳：`surfaceContainerHighest α0.3` 底 + 圆角 8dp + 内边距 12dp（`:100-104` 的 `all(12)`；
- *   底色本仓沿用楼层动作胶囊那一档，见 [FloorPill]，同屏两块"次级块"的底色才是一个调子）
+ * - 正文：13sp / 行高 1.4（=18sp）+ `onSurfaceVariant`（`:27-41` 与 `:136-146`），折叠渐隐
+ * - 外壳：默认分段模式为 `surfaceContainerLow` 底、20dp 组外角、5dp 组内角、3dp 卡间距；
+ *   内边距 12dp（`:100-104` 的 `all(12)`）
  *
- * 3 行折叠与楼层正文的"长帖折叠"是**两套**，阈值/容器/状态都不共用（见 [REPLY_HISTORY_DEPTH]
- * 上面那段）。折叠判定是估算（[isLongReplyCardBody]），估漏了只是不折、不会切字。
+ * 3 行折叠与楼层正文的"长帖折叠"是**两套**，阈值/容器/状态都不共用。这里按 Markdown 实际
+ * 布局高度判断是否溢出；只有收起且溢出时才渐隐。
  */
 @Composable
 private fun ReplyHistoryCard(
     parent: PostComment,
     /** 这一张在 `comments` 里的楼层号；< 2 表示那一层已不在列表里（理论上不会，链条只用列表内的行）。 */
     floor: Int,
+    segmentIndex: Int,
+    segmentCount: Int,
     unfolded: Boolean,
     onToggleUnfold: () -> Unit,
     onJump: ((Long) -> Unit)?,
@@ -8256,9 +8255,8 @@ private fun ReplyHistoryCard(
 ) {
     val scheme = MaterialTheme.colorScheme
     val name = parent.author.ifBlank { stringResource(Res.string.posts_anon) }
-    // 只在正文变了时重算：一次刷新不该把每张卡都重数一遍行。
-    val long = remember(parent.body) { isLongReplyCardBody(parent.body) }
     val foldHeight = replyHistoryCardFoldHeight(LocalDensity.current)
+    var overflows by remember(parent.id, parent.body) { mutableStateOf(false) }
     val jumpFn = onJump
     // 先落成局部 val 再判空（同 [NestedRepliesList] 里那段注释：直接抓 `onJump` 要靠 smart-cast）。
     val jump: (() -> Unit)? = if (jumpFn != null && floor >= 2) {
@@ -8266,11 +8264,17 @@ private fun ReplyHistoryCard(
     } else {
         null
     }
+    val cardShape = RoundedCornerShape(
+        topStart = if (segmentIndex == 0) REPLY_HISTORY_CARD_OUTER_RADIUS else REPLY_HISTORY_CARD_INNER_RADIUS,
+        topEnd = if (segmentIndex == 0) REPLY_HISTORY_CARD_OUTER_RADIUS else REPLY_HISTORY_CARD_INNER_RADIUS,
+        bottomStart = if (segmentIndex == segmentCount - 1) REPLY_HISTORY_CARD_OUTER_RADIUS else REPLY_HISTORY_CARD_INNER_RADIUS,
+        bottomEnd = if (segmentIndex == segmentCount - 1) REPLY_HISTORY_CARD_OUTER_RADIUS else REPLY_HISTORY_CARD_INNER_RADIUS,
+    )
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .background(scheme.surfaceContainerHighest.copy(alpha = 0.3f))
+            .clip(cardShape)
+            .background(scheme.surfaceContainerLow)
             .then(
                 if (jump != null) {
                     Modifier.clickable(
@@ -8326,7 +8330,12 @@ private fun ReplyHistoryCard(
                 color = scheme.onSurfaceVariant,
             )
         } else {
-            val bodyText: @Composable () -> Unit = {
+            ReplyHistoryFoldableBody(
+                foldedHeight = foldHeight,
+                folded = !unfolded,
+                overflows = overflows,
+                onOverflowChanged = { overflows = it },
+            ) {
                 MiniMarkdown(
                     text = parent.body,
                     baseStyle = MaterialTheme.typography.bodyMedium.copy(
@@ -8338,24 +8347,67 @@ private fun ReplyHistoryCard(
                     onFloorRef = onFloorRef,
                 )
             }
-            // 与楼层正文同一条原则：折叠作用在**容器**上，正文本身始终是完整的一份（截半截
-            // Markdown 会在表格/代码块中间切出残片）。
-            if (!long || unfolded) {
-                bodyText()
-                if (long) ReplyCardFoldToggle(label = stringResource(Res.string.posts_collapse), onClick = onToggleUnfold)
-            } else {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = foldHeight)
-                        // 只裁不渐变：高度是行高的整数倍，切口落在行间，本来就没有"半截字"要淡出；
-                        // 再叠一层渐变还要知道卡片底色（α 叠加过的），等于把主题色抄一份进来。
-                        .clipToBounds(),
-                ) {
-                    bodyText()
-                }
-                ReplyCardFoldToggle(label = stringResource(Res.string.posts_expand), onClick = onToggleUnfold)
+            if (overflows) {
+                ReplyCardFoldToggle(
+                    label = stringResource(
+                        if (unfolded) Res.string.posts_reply_card_collapse_full
+                        else Res.string.posts_reply_card_expand_full,
+                    ),
+                    expanded = unfolded,
+                    onClick = onToggleUnfold,
+                )
             }
+        }
+    }
+}
+
+@Composable
+private fun ReplyHistoryFoldableBody(
+    foldedHeight: Dp,
+    folded: Boolean,
+    overflows: Boolean,
+    onOverflowChanged: (Boolean) -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val foldHeightPx = with(LocalDensity.current) { foldedHeight.roundToPx() }
+    Layout(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clipToBounds()
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                if (folded && overflows) {
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            0f to Color.Black,
+                            0.6f to Color.Black,
+                            1f to Color.Transparent,
+                        ),
+                        blendMode = BlendMode.DstIn,
+                    )
+                }
+            },
+        content = {
+            Box(
+                modifier = Modifier.onSizeChanged { size ->
+                    onOverflowChanged(size.height > foldHeightPx)
+                },
+            ) {
+                content()
+            }
+        },
+    ) { measurables, constraints ->
+        val child = measurables.single().measure(
+            constraints.copy(maxHeight = Constraints.Infinity),
+        )
+        val height = if (folded) {
+            minOf(child.height, constraints.constrainHeight(foldHeightPx))
+        } else {
+            constraints.constrainHeight(child.height)
+        }
+        layout(constraints.constrainWidth(child.width), height) {
+            child.placeRelative(0, 0)
         }
     }
 }
@@ -8363,32 +8415,36 @@ private fun ReplyHistoryCard(
 /**
  * 父卡正文末尾那颗「展开 / 收起」。
  *
- * 不用 [FoldBodyToggle]：那颗是 `TextButton`（M3 最小触控高度 40dp 起），垫在一张 3 行小卡里
- * 会凭空多出近 40dp，三张卡就是一截空屏；这里要的只是"一行点得着的字"。
- * 也不复用它的折叠语义 —— 两套折叠的阈值、容器、状态各自独立，共用一个按钮只会让人以为它们
- * 是同一个开关。
- *
- * 整行铺满 + `clickable`：点哪都算，手指不用瞄准两个字。
+ * 照 FluxDo 的 `TextButton` 形态：零内容内边距、48×32dp 最小尺寸、`labelMedium` 文案和 16dp
+ * 上/下箭头。与 [FoldBodyToggle] 分开，避免共用正文折叠的文案与行为。
  */
 @Composable
-private fun ReplyCardFoldToggle(label: String, onClick: () -> Unit) {
+private fun ReplyCardFoldToggle(label: String, expanded: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
-            .fillMaxWidth()
+            .defaultMinSize(minWidth = 48.dp, minHeight = 32.dp)
+            .clip(RoundedCornerShape(50))
             .clickable(
                 role = Role.Button,
-                onClickLabel = stringResource(Res.string.posts_expand_quote),
+                onClickLabel = label,
                 onClick = onClick,
-            )
-            .padding(top = 2.dp),
+            ),
+        horizontalArrangement = Arrangement.Start,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
             color = scheme.primary,
             maxLines = 1,
+        )
+        Spacer(modifier = Modifier.width(2.dp))
+        Icon(
+            imageVector = if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+            contentDescription = null,
+            modifier = Modifier.size(16.dp),
+            tint = scheme.primary,
         )
     }
 }
@@ -9047,8 +9103,6 @@ private fun NestedRepliesList(
             modifier = Modifier
                 .padding(
                     start = NESTED_RAIL_CENTER - NESTED_BUTTON / 2,
-                    top = 2.dp,
-                    bottom = 2.dp,
                 )
                 .size(NESTED_BUTTON)
                 .clip(CircleShape)
@@ -9092,39 +9146,31 @@ private fun ReplyBar(
     onToggleSave: (() -> Unit)?,
     /** 当前视口所在楼层（1 起，含主楼），由上层用 `derivedStateOf` 算好。 */
     currentFloor: State<Int>,
+    displayedFloor: State<Int>,
+    currentDate: State<String>,
     /** 总层数（含主楼）。 */
     totalFloors: Int,
+    scrubTotalFloors: Int,
+    filterActive: Boolean,
+    filterEnabled: Boolean,
+    onToggleAuthorFilter: () -> Unit,
     /** 横拖定位：目标楼层（1 起）。 */
     onScrubToFloor: (Int) -> Unit,
     /** 长按楼层提示 → 快捷动作面板（面板由上层画，这里只报"按了"）。 */
     onOpenQuickActions: () -> Unit = {},
     /** 轻点楼层提示 → 打开目录（这一格原来的语义，手势改造不能弄丢）。 */
     onOpenToc: () -> Unit = {},
-    reply: String,
-    busy: Boolean,
+    replyText: String,
     locked: Boolean,
     enabled: Boolean,
-    /**
-     * 这一次要挂到哪一楼下面（`楼层号 to 名字`）；null 表示普通回帖。
-     *
-     * 楼层号可能是空串（那一楼在列表里已经找不到了，比如刚被删），这时只写名字，不编一个号。
-     */
-    replyTo: Pair<String, String>? = null,
-    /**
-     * 面板开着没有。**状态提到上层**（`PostThreadPane`）而不是留在本函数里：
-     * 动作行左边那颗「N 条回复」胶囊也要能把它打开（fluxdo 的 `_buildRepliesButton`
-     * 就是动作行左侧那颗），两处各留一份 `remember` 会出现"点了胶囊、面板没开"。
-     */
-    open: Boolean = false,
-    onOpenChange: (Boolean) -> Unit = {},
+    onReplyAnchorPositioned: (Rect) -> Unit,
+    onOpen: () -> Unit,
     /**
      * 上滑楼层提示 → 执行这一个动作（照 fluxdo 的 `progressGestureSwipeUp`）。
      *
      * null 时这一格不接上滑：`FloorScrubber` 会把纵向滑动原样吞掉，与改造前逐字一致。
      */
     swipeUp: SwipeUpAction? = null,
-    onChange: (String) -> Unit,
-    onSend: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     // 关着时这一栏只有那颗胶囊；开着才画遮罩与面板（`composerOpen` 来自上层，见上）。
@@ -9136,7 +9182,11 @@ private fun ReplyBar(
 // 键盘弹起时它不需要让位；垫了的话面板开着的那段时间，底栏会被顶起一条空白，
 // 面板底部到键盘之间就多出一道缝。
     Box {
-    Surface(color = FlSurfaceLevel.Block.colorOf(scheme)) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = FlSurfaceLevel.Block.colorOf(scheme),
+    ) {
+        Box {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -9148,6 +9198,7 @@ private fun ReplyBar(
             Row(
                 modifier = Modifier
                     .weight(1f)
+                    .onGloballyPositioned { onReplyAnchorPositioned(it.boundsInRoot()) }
                     // 胶囊高 40：不给固定高的话它会被父 Row 拉到 56，看着像一块板。
                     .height(40.dp)
                     .clip(RoundedCornerShape(50))
@@ -9156,7 +9207,7 @@ private fun ReplyBar(
                         enabled = enabled && !locked,
                         role = Role.Button,
                         onClickLabel = stringResource(Res.string.posts_reply),
-                        onClick = { onOpenChange(true) },
+                        onClick = onOpen,
                     )
                     .padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -9167,10 +9218,10 @@ private fun ReplyBar(
                 // 「草稿」两个字吃强调色 + w600，正文摘要吃 `onSurface`（比胶囊常态的
                 // `onSurfaceVariant` 亮一档，一眼能看出这行是**我写过的内容**而不是提示语）。
                 // 上一版是同一色同一字重的「草稿：xxx」，摘要读起来和提示语一样，分不出真假。
-                val draftHead = if (!locked && enabled && replyTo == null && reply.isNotBlank()) {
-                    // 摘要取**第一个非空行**：只取 `firstOrNull()` 时，正文以一个空行开头就会
-                    // 显示成"草稿"后面什么都没有，看着像把草稿弄丢了。
-                    reply.lineSequence().firstOrNull { it.isNotBlank() }?.trim() ?: reply.trim()
+                val draftHead = if (!locked && enabled && replyText.isNotBlank()) {
+                    remember(replyText) {
+                        replyText.replace(replyDraftWhitespace, " ").trim().take(80)
+                    }
                 } else {
                     null
                 }
@@ -9180,7 +9231,7 @@ private fun ReplyBar(
                             // 参考里是两个空格（`'${l10n.drafts_draft}  '`），不是冒号。
                             append(stringResource(Res.string.posts_draft_badge) + "  ")
                         }
-                        withStyle(SpanStyle(color = scheme.onSurface)) { append(draftHead.take(30)) }
+                        withStyle(SpanStyle(color = scheme.onSurface)) { append(draftHead) }
                     }
                 } else {
                     buildAnnotatedString {
@@ -9188,16 +9239,6 @@ private fun ReplyBar(
                             when {
                                 locked -> stringResource(Res.string.posts_topic_closed)
                                 !enabled -> stringResource(Res.string.posts_login_to_reply)
-                                // 回复目标优先于草稿摘要：这一句说明"这条要挂到哪一楼下面"；
-                                // 它与正文分开，选择目标不会改动已有草稿。
-                                replyTo != null -> {
-                                    val (floor, name) = replyTo
-                                    if (floor.isEmpty()) {
-                    stringResource(Res.string.posts_reply_to, name)
-                } else {
-                    stringResource(Res.string.posts_reply_to_floor, floor, name)
-                }
-                                }
                                 else -> stringResource(Res.string.posts_reply_hint)
                             },
                         )
@@ -9221,7 +9262,10 @@ private fun ReplyBar(
             //（见 [FloorScrubber]），所以不再是一块纯显示的小字。
             FloorScrubber(
                 currentFloor = currentFloor,
+                displayedFloor = displayedFloor,
+                currentDate = currentDate,
                 totalFloors = totalFloors,
+                scrubTotalFloors = scrubTotalFloors,
                 onScrubToFloor = onScrubToFloor,
                 // 长按这一格 → 快捷动作面板（横拖已经占了水平方向，长按是第二个手势）。
                 onLongPress = { onOpenQuickActions() },
@@ -9239,6 +9283,26 @@ private fun ReplyBar(
                     )
                 }
             }
+            androidx.compose.material3.IconButton(
+                onClick = onToggleAuthorFilter,
+                enabled = filterEnabled,
+                modifier = Modifier.size(40.dp),
+            ) {
+                Icon(
+                    Icons.Rounded.FilterList,
+                    stringResource(if (filterActive) Res.string.posts_show_all else Res.string.posts_only_this_user),
+                    tint = if (filterActive) scheme.primary else scheme.onSurfaceVariant,
+                )
+            }
+        }
+        val progress = (displayedFloor.value.toFloat() / totalFloors.coerceAtLeast(1)).coerceIn(0f, 1f)
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .fillMaxWidth(progress)
+                .height(2.dp)
+                .background(scheme.primary),
+        )
         }
     }
         // 上滑胶囊：贴在底栏**上沿之上** 8dp。用「距下沿 SWIPE_UP_PILL_LIFT」而不是「距上沿
@@ -9253,19 +9317,6 @@ private fun ReplyBar(
         }
     }
 
-    // 面板：整页压暗 + 从底部升起的输入区（`topic_quick_reply.dart`）。
-    if (open) {
-        ReplyComposerPanel(
-            reply = reply,
-            busy = busy,
-            onChange = onChange,
-            onSend = {
-                onSend()
-                onOpenChange(false)
-            },
-            onDismiss = { onOpenChange(false) },
-        )
-    }
 }
 
 /** 同文本的 boost 合并成一组（对应 fluxdo `groupBoostsByContent` 的结果）。 */
@@ -9795,9 +9846,13 @@ private fun QuickActionsDialog(
  * 「层」这个字是本仓加的：原来只写两个数字，读者看不出那是"第几层 / 共几层"。
  */
 @Composable
+@OptIn(kotlin.time.ExperimentalTime::class)
 private fun FloorScrubber(
     currentFloor: State<Int>,
+    displayedFloor: State<Int>,
+    currentDate: State<String>,
     totalFloors: Int,
+    scrubTotalFloors: Int,
     onScrubToFloor: (Int) -> Unit,
     /** 长按这一格：打开快捷动作面板。null 时不挂长按。 */
     onLongPress: (() -> Unit)? = null,
@@ -9812,20 +9867,25 @@ private fun FloorScrubber(
     swipeHint: MutableState<SwipeUpHint?>? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val floor by currentFloor
-    val span = (totalFloors - 1).coerceAtLeast(1)
-    val haptics = LocalHapticFeedback.current
+    val latestCurrentFloor = rememberUpdatedState(currentFloor)
+    val latestOnScrubToFloor = rememberUpdatedState(onScrubToFloor)
+    val latestOnLongPress = rememberUpdatedState(onLongPress)
+    val latestOnTap = rememberUpdatedState(onTap)
+    val latestSwipeUp = rememberUpdatedState(swipeUp)
+    val latestSwipeHint = rememberUpdatedState(swipeHint)
+    val span = (scrubTotalFloors - 1).coerceAtLeast(1)
+    val latestHaptics = rememberUpdatedState(LocalHapticFeedback.current)
     // dp → px 在组合里取一次：手势块里就不用再依赖 Density 接收者。
     val triggerPx = with(LocalDensity.current) { SWIPE_UP_TRIGGER.toPx() }
     Box(
         modifier = Modifier
             .height(56.dp)
             .width(84.dp)
-            .pointerInput(totalFloors, onLongPress, onTap, swipeUp) {
+            .pointerInput(scrubTotalFloors, triggerPx) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     down.consume()
-                    val startFraction = ((currentFloor.value - 1).toFloat() / span).coerceIn(0f, 1f)
+                    val startFraction = ((latestCurrentFloor.value.value - 1).toFloat() / span).coerceIn(0f, 1f)
                     val slop = viewConfiguration.touchSlop
                     // ① 先等一小段，看这一下是"按住"、"轻点"还是"拖动"。
                     // `withTimeoutOrNull` 超时（= null）就是手指按住没动：那是长按。
@@ -9854,14 +9914,14 @@ private fun FloorScrubber(
                     if (branch == null) {
                         // 长按：先把这一下消费掉再等手指抬起，否则 up 会落到刚弹出的面板上，
                         // 面板一开就关。
-                        onLongPress?.invoke()
+                        latestOnLongPress.value?.invoke()
                         waitForUpOrCancellation()
                         return@awaitEachGesture
                     }
                     if (branch == ScrubBranch.Tap) {
                         // 按下后 420ms 内就松手了：那是**轻点**。这一格原来的语义就是
                         // "点一下打开目录"（位置读数同时是入口），手势改造不能把这个弄丢。
-                        onTap?.invoke()
+                        latestOnTap.value?.invoke()
                         return@awaitEachGesture
                     }
                     if (branch == ScrubBranch.Swallow) {
@@ -9882,15 +9942,15 @@ private fun FloorScrubber(
                             lastX = change.position.x
                             val fraction = (startFraction + accum / barWidth).coerceIn(0f, 1f)
                             val target = (fraction * span).roundToInt() + 1
-                            if (target != currentFloor.value) onScrubToFloor(target)
+                            if (target != latestCurrentFloor.value.value) latestOnScrubToFloor.value(target)
                             change.consume()
                         }
                         return@awaitEachGesture
                     }
 
                     // ④ 上滑（fluxdo `:461-481`）。
-                    val action = swipeUp
-                    val hint = swipeHint
+                    val action = latestSwipeUp.value
+                    val hint = latestSwipeHint.value
                     if (action == null) {
                         // 没配上滑动作：整段吞掉 —— 与改造前完全一致（那时纵向拖也是空转）。
                         waitForUpOrCancellation()
@@ -9920,7 +9980,7 @@ private fun FloorScrubber(
                             val nowArmed = travel >= triggerPx
                             if (nowArmed && !armed) {
                                 // 只在"跨越"那一下震（fluxdo `:466-469` 的 lightImpact）。
-                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                latestHaptics.value.performHapticFeedback(HapticFeedbackType.SegmentTick)
                             }
                             armed = nowArmed
                             hint?.value = SwipeUpHint(action, progress, nowArmed)
@@ -9934,19 +9994,27 @@ private fun FloorScrubber(
                     }
                     if (!cancelled && armed) {
                         // 松手确认：一次更重的震动 + 执行（fluxdo `:477-479`）。
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        action.onPick()
+                        latestHaptics.value.performHapticFeedback(HapticFeedbackType.LongPress)
+                        latestSwipeUp.value?.onPick?.invoke()
                     }
                 }
             },
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = stringResource(Res.string.posts_floor_scrubber, floor, totalFloors),
-            style = MaterialTheme.typography.labelSmall,
-            color = scheme.onSurfaceVariant,
-            maxLines = 1,
-        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = stringResource(Res.string.posts_floor_scrubber, displayedFloor.value, totalFloors),
+                style = MaterialTheme.typography.labelSmall,
+                color = scheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+            Text(
+                text = BeijingTime.dayLabelText(currentDate.value),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                color = scheme.onSurfaceVariant.copy(alpha = 0.72f),
+                maxLines = 1,
+            )
+        }
     }
 }
 
@@ -10008,132 +10076,6 @@ private fun SwipeUpPill(hint: SwipeUpHint, modifier: Modifier = Modifier) {
                 fontWeight = FontWeight.SemiBold,
                 color = foreground,
             )
-        }
-    }
-}
-
-/**
- * 回复面板，照 fluxdo `topic_quick_reply.dart`：
- *
- * - 圆角 **24**（`_panelRadius = 24`，`:84`），贴底时**上圆下平**（`:426-427`）
- * - 遮罩 **0.32** 黑（`:341` 的 `0.32 * raw`）
- * - 面板底 **`surfaceContainerLow`**、输入框 **`surfaceContainerHighest`**（`:432-436` / `:520-526`）
- * - 展开 **340ms** / 收起 **260ms**，曲线 `easeInOutCubicEmphasized`（`:85-91`）——
- *   本仓走的是 `Dialog` 的默认进出动画，**没有**做参考那套"从回复胶囊长出面板"的形变
- *   （`_MorphClipper` + 截图接替，`:382-460`）：那要自绘一层覆盖在整页上的动画容器，
- *   与本文件里"面板是 Dialog"这条实现绑在一起，不在这一处改。
- * - 输入框：圆角 **16**、`minLines 3 / maxLines 8`、
- *   内边距 **14**、`bodyLarge`（`:524-546`）
- * - 面板内边距 LTRB(16, 16, 12, 8)（`:473-483`）
- * - 发送：`FilledButton(minimumSize = Size(72, 38))`，文案「发送」，忙碌时 16dp 转圈（`:602-618`）
- */
-@Composable
-private fun ReplyComposerPanel(
-    reply: String,
-    busy: Boolean,
-    onChange: (String) -> Unit,
-    onSend: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val scheme = MaterialTheme.colorScheme
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            // 关闭只交给下面那块遮罩：Dialog 自己的"点外面也关"在 `usePlatformDefaultWidth =
-            // false` 时把整个窗口当"外面"，判定含糊，留着会偶发"点面板却关掉"。
-            dismissOnClickOutside = false,
-        ),
-    ) {
-        // 整个对话框内容 = 一块透明的全屏层：上面是遮罩（点它收起），下面贴着面板。
-        // `imePadding` 在这一层：键盘弹起时**整个对话区**缩小，面板跟着被顶到键盘上沿。
-        // 放在面板那一层只会在面板内部加出空白，输入区照样被键盘盖住。
-        Box(modifier = Modifier.fillMaxSize().imePadding()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.32f))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onDismiss,
-                    ),
-            )
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    // 上圆下平：`RoundedCornerShape(topStart, topEnd, bottomEnd, bottomStart)`。
-                    .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-                    // 面板底色是 `surfaceContainerLow`，**不是** `surfaceContainerHighest`：
-                    // 参考的面板 Material 底色是 `Color.lerp(surfaceContainerHighest,
-                    // surfaceContainerLow, t)` 的终点（`topic_quick_reply.dart:432-436`）。
-                    // 上一版把面板和输入框的两档底色写反了（面板 Highest、输入框 Low），
-                    // 结果输入区是"亮面板里挖一个暗坑"，而参考是"暗面板上浮一个亮输入框"。
-                    .background(scheme.surfaceContainerLow),
-            ) {
-                // 输入框：圆角 16、底色**比面板高一档**、内边距 14、3~8 行。
-                OutlinedTextField(
-                    value = reply,
-                    onValueChange = onChange,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, end = 12.dp, top = 16.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        // 输入框 **`surfaceContainerHighest`**（`topic_quick_reply.dart:520-526`
-                        // 的 `ShapeDecoration(color: surfaceContainerHighest, radius 16)`）：
-                        // 比面板那一档亮，输入区因此"浮"在面板上 —— 与上面的面板底色是**一对**，
-                        // 改其中任何一个都要同时看另一个。
-                        .background(scheme.surfaceContainerHighest),
-                    minLines = 3,
-                    maxLines = 8,
-                    placeholder = { Text(stringResource(Res.string.posts_reply_hint)) },
-                    textStyle = MaterialTheme.typography.bodyLarge,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Color.Transparent,
-                        unfocusedBorderColor = Color.Transparent,
-                    ),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
-                )
-                // 底部一行：右边一颗「发送」。
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            // `minimumSize = Size(72, 38)`
-                            .heightIn(min = 38.dp)
-                            .widthIn(min = 72.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(if (reply.isBlank() || busy) scheme.surfaceVariant else scheme.primary)
-                            .clickable(
-                                enabled = reply.isNotBlank() && !busy,
-                                role = Role.Button,
-                                onClickLabel = stringResource(Res.string.chat_send),
-                                onClick = onSend,
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (busy) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
-                                color = scheme.onPrimary,
-                                strokeWidth = 2.dp,
-                            )
-                        } else {
-                            Text(
-                                text = stringResource(Res.string.chat_send),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = if (reply.isBlank()) scheme.onSurfaceVariant else scheme.onPrimary,
-                            )
-                        }
-                    }
-                }
-            }
         }
     }
 }

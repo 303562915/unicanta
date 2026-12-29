@@ -1325,6 +1325,13 @@
     <string name="posts_collapse_reply_history">收起回覆歷史</string>
     <string name="posts_reply_to_floor">回覆 #%1$d · %2$s</string>
     <string name="posts_reply_to">回覆 %1$s</string>
+    <string name="posts_reply_switch_title">要切換回覆對象嗎？</string>
+    <string name="posts_reply_switch_body">目前的回覆內容還沒有送出。你可以保留正文並回覆新樓層，也可以先儲存目前草稿，再開始新的回覆。</string>
+    <string name="posts_reply_switch_save_and_new">儲存草稿並新回覆</string>
+    <string name="posts_reply_switch_keep_content">保留正文並切換</string>
+    <string name="posts_reply_switch_conflict_body">這個回覆對象已有未送出的草稿。你可以載入那份草稿並保留目前內容，也可以明確取代目標草稿，或取消切換。</string>
+    <string name="posts_reply_switch_use_existing">載入目標草稿</string>
+    <string name="posts_reply_switch_replace_existing">取代目標草稿</string>
     <string name="posts_no_body">（沒有正文）</string>
     <string name="posts_expand_full">展開全文（共 %1$d 字）</string>
     <string name="posts_participants">參與者</string>
@@ -1386,6 +1393,8 @@
     <string name="posts_resume_continue">接著看</string>
     <string name="posts_expand">展開</string>
     <string name="posts_collapse">收起</string>
+    <string name="posts_reply_card_expand_full">展開全文</string>
+    <string name="posts_reply_card_collapse_full">收起全文</string>
     <string name="posts_topic_closed">話題已關閉</string>
     <string name="posts_login_to_reply">登入後參與討論</string>
     <string name="posts_draft_badge">草稿</string>
