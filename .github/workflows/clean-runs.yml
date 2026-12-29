@@ -1,39 +1,15 @@
 name: 🧹 Clean up finished runs
 
-# 定时清空「已经结束」的 GitHub Actions run 记录，每 30 分钟一次。
+# 每天北京时间 00:00 清空已经结束的 GitHub Actions run 记录。
 #
-# 为什么要清：push 一次 build.yml 多一条 run，开发版、发版、日报、备份这些工作流
-# 长年累月把 Actions 列表堆成几百上千条，翻历史、找失败日志越来越难。已结束的 run
-# 没有「正在跑」的价值，删掉只释放列表和 artifact 占用的存储。
+# 保留正在运行的 run；success / failure / cancelled / timed_out 等已结束的 run
+# 会连同日志和 artifact 一起删除。
 #
-# 保留谁：status 是 queued / in_progress / waiting / pending / requested（还没跑完的）
-# 一律不动，只有已经走完终态（success / failure / cancelled / timed_out …）的才删。
-# 正在跑的这一条自身是 in_progress，所以不会自己删自己。
-#
-# ⚠️ 2026-12-02：这个工作流建好当天只被手动 dispatch 过一次，schedule 一次都没触发
-# （GitHub 的 schedule 会静默丢弃，和 backend-watchdog / db-backup 同一个毛病）。
-# 所以真实触发**不在 GitHub**：外部 cron 每 30 分钟 POST 一次
-#   https://api.github.com/repos/303562915/unicanta/actions/workflows/clean-runs.yml/dispatches
-#   body {"ref":"master"}，成功返回 204。
-# cron-job.org 的任务定义见 `ops/cron-job-clean-runs.json`（改频率只改那一份 + 面板）。
-
-# ⛔ 2026-12-16：**定时已经关掉，只留手动**（用户要求）。
-#
-# 两条自动触发都断掉了：
-#   1. 这份文件里的 `schedule` 已删 —— 原来那份 `'7,37 * * * *'` 只是兜底；
-#   2. 真正的触发器是外部 cron 打 dispatch（见上面第 15–18 行），所以光删 `schedule` 没用，
-#      这个工作流在 GitHub 上已被 `gh workflow disable` 置成 `disabled_manually` ——
-#      外部那一发会拿到 404，不会再跑。
-#
-# 代价要认：**已结束的 run 不再自动清**，Actions 列表会慢慢堆长。真要清就手动：
-#   gh workflow run clean-runs.yml
-#
-# 要恢复定时：先把 `ops/cron-job-clean-runs.json` 那个 cron-job.org 任务重新开起来，
-# 再 `gh workflow enable "🧹 Clean up finished runs"`，然后把下面的 `schedule` 加回来。
-#
-# 关掉的理由：它每 30 分钟把**所有终态 run** 删掉，包括刚跑完的 CI —— 出了红想回头看日志、
-# 想复核「上一轮到底是不是 855 用例」，API 已经 404 了。排查成本远大于列表变长的成本。
+# GitHub schedule 使用 UTC：北京时间 00:00 = 前一天 16:00 UTC。
+# 外部 cron-job.org 任务定义同步在 `ops/cron-job-clean-runs.json`。
 on:
+  schedule:
+    - cron: "0 16 * * *"
   workflow_dispatch:
 
 permissions:

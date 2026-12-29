@@ -12,9 +12,9 @@
       "schedule": {
         "timezone": "Asia/Shanghai",
         "expiresAt": 0,
-        "hours": [-1],
+        "hours": [0],
         "mdays": [-1],
-        "minutes": [0, 30],
+        "minutes": [0],
         "months": [-1],
         "wdays": [-1]
       },
