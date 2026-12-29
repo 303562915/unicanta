@@ -10,6 +10,8 @@ package io.github.samolego.canta.data.community
  * 刻意不带人数：这些群是官方群，人数不该从界面上读出来。
  */
 data class OfficialGroupEntry(
+    /** 会话号（`conversations.id`），判断「是不是官方群」用它，群改名不受影响。 */
+    val id: Long,
     /** 群名，就是 `conversations.title`；消息页上那一行显示它。 */
     val title: String,
     /** 邀请码（`conversations.invite_code`）。 */
@@ -30,13 +32,15 @@ object OfficialGroups {
 
     val entries: List<OfficialGroupEntry> = listOf(
         OfficialGroupEntry(
-            title = "UniCanta 灰度测试群",
+            id = 12,
+            title = "unicanta使用交流群",
             inviteCode = "7115b5e672aa",
             tagline = "内测版本抢先体验，问题直接在这里说",
             badge = "测",
         ),
         OfficialGroupEntry(
-            title = "UniCanta Bug 反馈",
+            id = 18,
+            title = "UniCanta Bug 反馈群",
             inviteCode = "ceaeb0a30182",
             tagline = "遇到问题就贴在这里：机型、系统版本、怎么复现",
             badge = "B",
@@ -45,6 +49,11 @@ object OfficialGroups {
 
     /** 群名集合：排序、钉在最上面、判断某一行是不是官方群，都用它。 */
     val titles: Set<String> = entries.mapTo(LinkedHashSet()) { it.title }
+
+    /** 会话号集合：群名会改，id 不会。判断「是不是官方群」优先用它。 */
+    val ids: Set<Long> = entries.mapTo(HashSet()) { it.id }
+
+    fun isOfficial(conversationId: Long): Boolean = conversationId in ids
 
     /** 官方群在列表里的排列位次；不是官方群返回 [Int.MAX_VALUE]（保持原有顺序排在后面）。 */
     fun rankOf(title: String): Int =

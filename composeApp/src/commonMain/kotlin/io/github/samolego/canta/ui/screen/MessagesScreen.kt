@@ -809,7 +809,7 @@ fun MessagesScreen(
      * 都会被带回来，所以这一页永远以本机名单为准。
      */
     val rememberHidden: (Conversation) -> Unit = { conversation ->
-        val key = if (conversation.kind == "group" && conversation.title in OfficialGroups.titles) {
+        val key = if (conversation.kind == "group" && OfficialGroups.isOfficial(conversation.id)) {
             officialRowKey(conversation.title)
         } else {
             conversationRowKey(conversation.id)
@@ -1090,7 +1090,7 @@ fun MessagesScreen(
 
     // 未加入的官方群（会话列表里没有这一行）才显示入群入口；已加入的显示普通会话行。
     val hiddenOfficialGroups = OfficialGroups.entries.filter { entry ->
-        conversations.none { it.kind == "group" && it.title == entry.title }
+        conversations.none { it.kind == "group" && it.id == entry.id }
     }
 
     // 顶栏做成一个 composable，而不是直接塞进 Scaffold 的 topBar：它要成为列表里的第一项（吸顶），
@@ -1530,7 +1530,7 @@ fun MessagesScreen(
                                 blocked = conversation.blockedBy(blockedPeers),
                                 // 官方群也是「钉在最上面」的一行，就该跟手动置顶那行长得一样：
                                 // 以前一个灰底一个白底，同一页里两种置顶，看着像两套规则。
-                                forcePinnedLook = conversation.title in OfficialGroups.titles,
+                                forcePinnedLook = OfficialGroups.isOfficial(conversation.id),
                                 myName = userName,
                                 onOpen = { onOpenChat(conversation.id, conversation.isGroup) },
                                 onTogglePin = { togglePin(conversation) },

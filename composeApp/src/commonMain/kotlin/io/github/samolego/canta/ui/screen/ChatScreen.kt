@@ -2521,7 +2521,7 @@ fun ChatScreen(
     }
     // 官方群（灰度测试群、Bug 反馈）几千人：一条消息底下挂「2331 人已读」既没有意义又很吵，
     // 这两个群不画已读回执。判据用群名——官方群的名单在 OfficialGroups 里，改名时跟着改那一处。
-    val officialGroup = title in OfficialGroups.titles || (detail?.title ?: "") in OfficialGroups.titles
+    val officialGroup = OfficialGroups.isOfficial(conversationId) || title in OfficialGroups.titles || (detail?.title ?: "") in OfficialGroups.titles
     val receiptText = when {
         lastMine == null || presence == null || readBy <= 0 -> null
         officialGroup -> null
