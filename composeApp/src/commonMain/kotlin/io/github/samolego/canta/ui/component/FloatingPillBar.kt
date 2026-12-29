@@ -164,9 +164,8 @@ internal val LocalDockAppearance = compositionLocalOf { DockAppearance() }
 @Composable
 internal fun rememberDockBackdrop(
     glass: FlGlass = LocalDockAppearance.current.glass,
-    lensSeeThrough: Boolean = LocalDockAppearance.current.lensSeeThrough,
 ): LayerBackdrop? =
-    if ((glass != FlGlass.None || lensSeeThrough) && isRenderEffectSupported()) rememberLayerBackdrop() else null
+    if (glass != FlGlass.None && isRenderEffectSupported()) rememberLayerBackdrop() else null
 
 internal fun Modifier.dockBackdrop(layer: LayerBackdrop?): Modifier =
     if (layer == null) this else layerBackdrop(layer)
@@ -401,7 +400,7 @@ fun FloatingPillBar(
 ) {
     if (items.isEmpty()) return
     if (style == FlNavBarStyle.Docked) {
-        DockedDock(items, onSelect, onReselect, backdrop, lensSeeThrough, barAlpha, onBackdropActiveChange, modifier)
+        DockedDock(items, onSelect, onReselect, barAlpha, modifier)
         return
     }
     val density = LocalDensity.current
@@ -413,8 +412,7 @@ fun FloatingPillBar(
         DockMaxItemExtent * items.size + DockBarPadding * 4
     }
     val glassOn = glass != FlGlass.None && backdrop != null && isRenderEffectSupported()
-    val solidPressLens = glass == FlGlass.None && lensSeeThrough && backdrop != null && isRenderEffectSupported()
-    val backdropActive = glassOn || solidPressLens
+    val backdropActive = glassOn
     val currentOnBackdropActiveChange by rememberUpdatedState(onBackdropActiveChange)
     DisposableEffect(backdropActive, backdrop) {
         currentOnBackdropActiveChange(backdropActive)
@@ -474,11 +472,7 @@ fun FloatingPillBar(
                 }
             }
             val lensGlass = glassOn && lensSeeThrough
-            val barBackdrop = when {
-                lensGlass -> rememberLayerBackdrop()
-                solidPressLens -> backdrop
-                else -> null
-            }
+            val barBackdrop = if (lensGlass) rememberLayerBackdrop() else null
             val gestures = dockGestures(
                 items, selectedIndex, motion, metrics, ltr, onSelect, onReselect,
                 onGlow = { glowAt.value = it },
@@ -1034,23 +1028,13 @@ private fun DockedDock(
     items: List<BottomBarItem>,
     onSelect: (String) -> Unit,
     onReselect: (String) -> Unit,
-    backdrop: LayerBackdrop?,
-    lensSeeThrough: Boolean,
     barAlpha: Float?,
-    onBackdropActiveChange: (Boolean) -> Unit,
     modifier: Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
     val systemBottom = WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()
     val surfaceAlpha = barAlpha?.coerceIn(0f, 1f) ?: 1f
     val selectedIndex = items.indexOfFirst { it.selected }.coerceAtLeast(0)
-    var selectedPressed by remember(items.map { it.key }) { mutableStateOf(false) }
-    val backdropActive = selectedPressed && lensSeeThrough && backdrop != null && isRenderEffectSupported()
-    val currentOnBackdropActiveChange by rememberUpdatedState(onBackdropActiveChange)
-    DisposableEffect(backdropActive, backdrop) {
-        currentOnBackdropActiveChange(backdropActive)
-        onDispose { currentOnBackdropActiveChange(false) }
-    }
     val currentOnSelect by rememberUpdatedState(onSelect)
     val currentOnReselect by rememberUpdatedState(onReselect)
     Row(
@@ -1073,14 +1057,6 @@ private fun DockedDock(
                             if (selected) {
                                 detectTapGestures(
                                     onDoubleTap = { activate() },
-                                    onPress = {
-                                        selectedPressed = true
-                                        try {
-                                            tryAwaitRelease()
-                                        } finally {
-                                            selectedPressed = false
-                                        }
-                                    },
                                 )
                             } else {
                                 detectTapGestures(onTap = { activate() })
@@ -1090,7 +1066,7 @@ private fun DockedDock(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
                 ) {
-                    DockedIcon(item, selected, if (selected && backdropActive) backdrop else null)
+                    DockedIcon(item, selected)
                     Text(
                         text = item.label,
                         color = if (selected) colors.onSurface else colors.onSurfaceVariant,
@@ -1106,7 +1082,7 @@ private fun DockedDock(
 }
 
 @Composable
-private fun DockedIcon(item: BottomBarItem, selected: Boolean, pressedBackdrop: LayerBackdrop?) {
+private fun DockedIcon(item: BottomBarItem, selected: Boolean) {
     val colors = MaterialTheme.colorScheme
     val target = if (selected) 1f else 0f
     val indicator by animateFloatAsState(target, tween(500, easing = IndicatorEasing))
@@ -1124,29 +1100,12 @@ private fun DockedIcon(item: BottomBarItem, selected: Boolean, pressedBackdrop: 
         }
     }
     Box(modifier = Modifier.size(64.dp, 32.dp), contentAlignment = Alignment.Center) {
-        if (pressedBackdrop != null) {
-            Box(
-                modifier = Modifier.fillMaxSize()
-                    .graphicsLayer {
-                        alpha = indicator
-                        scaleX = indicator
-                    }
-                    .drawBackdrop(
-                        backdrop = pressedBackdrop,
-                        shape = { DockShape },
-                        effects = {},
-                        highlight = null,
-                        shadow = null,
-                    ),
-            )
-        } else {
-            Box(
-                modifier = Modifier.fillMaxSize().graphicsLayer {
-                    alpha = indicator
-                    scaleX = indicator
-                }.background(colors.dockIndicatorColor(), DockShape),
-            )
-        }
+        Box(
+            modifier = Modifier.fillMaxSize().graphicsLayer {
+                alpha = indicator
+                scaleX = indicator
+            }.background(colors.dockIndicatorColor(), DockShape),
+        )
         DockIcon(
             item = item,
             size = 24.dp,

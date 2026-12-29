@@ -25,6 +25,7 @@ import io.github.samolego.canta.ui.fl.FlGlass
 import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlNavBarStyle
 import io.github.samolego.canta.ui.fl.FlPalette
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -82,11 +83,11 @@ class FloatingPillBarTest {
     }
 
     @Test
-    fun solidPillTurnsTransparentWhilePressedAndReturnsOpaqueAfterRelease() = runComposeUiTest {
+    fun solidPillStaysOpaqueWhilePressedAndRestoresAfterRelease() = runComposeUiTest {
         var page by mutableStateOf(Color.Red)
         setContent {
             MaterialTheme(colorScheme = FlPalette.light) {
-                val backdrop = rememberDockBackdrop(FlGlass.None, lensSeeThrough = true)
+                val backdrop = rememberDockBackdrop(FlGlass.None)
                 Box(Modifier.size(360.dp, 160.dp).testTag("page"), contentAlignment = Alignment.BottomCenter) {
                     Box(Modifier.fillMaxSize().dockBackdrop(backdrop).background(page))
                     FloatingPillBar(
@@ -109,23 +110,41 @@ class FloatingPillBarTest {
         }
 
         assertEquals(sample(Color.Red), sample(Color.Blue))
+        fun edge(background: Color): Color {
+            runOnIdle { page = background }
+            waitForIdle()
+            val pixels = onNodeWithTag("page").captureToImage().toPixelMap()
+            return pixels[pixels.width * 35 / 100, pixels.height * 68 / 100]
+        }
+        val idleRed = edge(Color.Red)
+        val idleBlue = edge(Color.Blue)
+        assertTrue(idleRed.red - idleBlue.red > 0.5f, "idle edge should be outside the pill: $idleRed vs $idleBlue")
+        assertTrue(idleBlue.blue - idleRed.blue > 0.5f, "idle edge should be outside the pill: $idleRed vs $idleBlue")
+
         onNodeWithTag("dock").performTouchInput { down(center) }
         mainClock.advanceTimeBy(500)
         val heldRed = sample(Color.Red)
         val heldBlue = sample(Color.Blue)
-        assertTrue(heldRed.red - heldBlue.red > 0.8f, "pressed: $heldRed vs $heldBlue")
-        assertTrue(heldBlue.blue - heldRed.blue > 0.8f, "pressed: $heldRed vs $heldBlue")
+        assertEquals(heldRed, heldBlue, "pressed pill must stay opaque: $heldRed vs $heldBlue")
+        val heldEdgeRed = edge(Color.Red)
+        val heldEdgeBlue = edge(Color.Blue)
+        assertTrue(abs(heldEdgeRed.red - heldEdgeBlue.red) < 0.1f, "pressed pill should expand over the edge: $heldEdgeRed vs $heldEdgeBlue")
+        assertTrue(abs(heldEdgeRed.blue - heldEdgeBlue.blue) < 0.1f, "pressed pill should expand over the edge: $heldEdgeRed vs $heldEdgeBlue")
         onNodeWithTag("dock").performTouchInput { up() }
         mainClock.advanceTimeBy(500)
         assertEquals(sample(Color.Red), sample(Color.Blue))
+        val releasedRed = edge(Color.Red)
+        val releasedBlue = edge(Color.Blue)
+        assertTrue(releasedRed.red - releasedBlue.red > 0.5f, "released edge should be outside the pill: $releasedRed vs $releasedBlue")
+        assertTrue(releasedBlue.blue - releasedRed.blue > 0.5f, "released edge should be outside the pill: $releasedRed vs $releasedBlue")
     }
 
     @Test
-    fun dockedIndicatorRestoresOpacityOnReleaseOrWhenThePressLeavesTheTab() = runComposeUiTest {
+    fun dockedIndicatorStaysOpaqueOnReleaseOrWhenThePressLeavesTheTab() = runComposeUiTest {
         var page by mutableStateOf(Color.Red)
         setContent {
             MaterialTheme(colorScheme = FlPalette.light) {
-                val backdrop = rememberDockBackdrop(FlGlass.None, lensSeeThrough = true)
+                val backdrop = rememberDockBackdrop(FlGlass.None)
                 Box(Modifier.size(360.dp, 160.dp).testTag("page"), contentAlignment = Alignment.BottomCenter) {
                     Box(Modifier.fillMaxSize().dockBackdrop(backdrop).background(page))
                     FloatingPillBar(
@@ -155,8 +174,7 @@ class FloatingPillBarTest {
         mainClock.advanceTimeBy(100)
         val heldRed = sample(Color.Red)
         val heldBlue = sample(Color.Blue)
-        assertTrue(heldRed.red - heldBlue.red > 0.8f, "pressed: $heldRed vs $heldBlue")
-        assertTrue(heldBlue.blue - heldRed.blue > 0.8f, "pressed: $heldRed vs $heldBlue")
+        assertEquals(heldRed, heldBlue, "pressed indicator must stay opaque: $heldRed vs $heldBlue")
         assertEquals(sample(Color.Red, x = 0.5f), sample(Color.Blue, x = 0.5f))
 
         onNodeWithTag("dock").performTouchInput { up() }
@@ -164,7 +182,7 @@ class FloatingPillBarTest {
 
         onNodeWithTag("dock").performTouchInput { down(Offset(width / 6f, height / 2f)) }
         mainClock.advanceTimeBy(100)
-        assertTrue(sample(Color.Red).red - sample(Color.Blue).red > 0.8f)
+        assertEquals(sample(Color.Red), sample(Color.Blue))
         onNodeWithTag("dock").performTouchInput { moveTo(Offset(width / 6f, -height / 2f)) }
         assertEquals(sample(Color.Red), sample(Color.Blue))
         onNodeWithTag("dock").performTouchInput { up() }

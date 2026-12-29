@@ -130,7 +130,7 @@ fun AirportHubScreen(
         }
     // 只给内容层挂 backdrop；底栏本身在另一层，不包含在这个 layer 里，避免底栏透到自己。
     val glass = FlGlass.ofStored(liquidGlass)
-    val dockBackdrop = rememberDockBackdrop(glass, lensSeeThrough)
+    val dockBackdrop = rememberDockBackdrop(glass)
     val dockedSpace = if (dockedNavBar) dockedBarInset() else 0.dp
 
     Scaffold(
