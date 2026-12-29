@@ -3054,6 +3054,7 @@ class PlanRepository(
             combine = { _, newer -> newer },
             token = { callerToken() },
             viewer = { viewerKey() },
+            maxAgeSeconds = Long.MAX_VALUE,
         )
     }
 
