@@ -23,7 +23,7 @@ concurrency:
 jobs:
   clean:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 60
     steps:
       - name: 🧹 Delete finished runs
         env:
