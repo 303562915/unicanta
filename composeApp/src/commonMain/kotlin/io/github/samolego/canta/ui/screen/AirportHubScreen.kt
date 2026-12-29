@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,7 +31,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -157,6 +157,8 @@ fun AirportHubScreen(
                 ScreenTopBar(
                     onNavigateBack = onNavigateBack,
                     title = stringResource(Res.string.ah_title),
+                    // 机场页内容多，顶栏比默认的 56dp 收一点；返回按钮仍是 44dp，不会挤。
+                    height = 48.dp,
                 )
                 // 条件条：与「应用推荐」页同一副样子——平时一行（横滑），最前面一颗「展开」，
                 // 点开铺成多行把全部条件看全。分类、排序、月价、周期都在这一条里。
@@ -275,17 +277,19 @@ private fun AirportSearchField(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .padding(horizontal = 16.dp, vertical = 2.dp)
+            // 高度写死，输入前后都占同一行；清空按钮也始终留出固定的一格。
+            .height(40.dp)
             .clip(RoundedCornerShape(percent = 50))
             .background(fill)
-            .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            .padding(start = 14.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             imageVector = Icons.Default.Search,
             contentDescription = null,
             tint = scheme.primary,
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(18.dp),
         )
         Spacer(Modifier.width(8.dp))
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
@@ -308,17 +312,23 @@ private fun AirportSearchField(
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             )
         }
-        if (value.isNotEmpty()) {
-            IconButton(
-                onClick = { onValueChange("") },
-                modifier = Modifier.size(36.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = stringResource(Res.string.clear_search),
-                    tint = scheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp),
-                )
+        // 固定占位：空着的时候也保留这块宽度，输入/清空都不会让搜索框跳一下。
+        Box(modifier = Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+            if (value.isNotEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(RoundedCornerShape(percent = 50))
+                        .clickable(role = Role.Button) { onValueChange("") },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = stringResource(Res.string.clear_search),
+                        tint = scheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
             }
         }
     }
