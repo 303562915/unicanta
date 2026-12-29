@@ -2811,6 +2811,8 @@
     <string name="mp_title">我的方案</string>
     <string name="mp_refresh">刷新</string>
     <string name="mp_backend_none">后端没有返回列表：%1$s</string>
+    <string name="mp_identity_pending_title">正在连接你的账号</string>
+    <string name="mp_identity_pending_body">Android ID 还在连接后端，连接完成后会自动加载你的方案；也可以点右上角刷新重试。</string>
     <string name="mp_summary">共 %1$d 个方案 · %2$s</string>
     <string name="mp_empty_title">你还没有上传过方案。</string>
     <string name="mp_empty_body">在安全页的悬浮按钮里上传一份，这里就能管理和删除。</string>

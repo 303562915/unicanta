@@ -86,6 +86,8 @@ import io.github.samolego.canta.generated.resources.mp_delete_title
 import io.github.samolego.canta.generated.resources.mp_deleted
 import io.github.samolego.canta.generated.resources.mp_empty_body
 import io.github.samolego.canta.generated.resources.mp_empty_title
+import io.github.samolego.canta.generated.resources.mp_identity_pending_body
+import io.github.samolego.canta.generated.resources.mp_identity_pending_title
 import io.github.samolego.canta.generated.resources.mp_refresh
 import io.github.samolego.canta.generated.resources.mp_stat_comments
 import io.github.samolego.canta.generated.resources.mp_stat_packages
@@ -143,7 +145,7 @@ internal fun invalidateOwnerPlanCaches(owner: String) {
  * 标题也就跟着改成了「我的方案」。
  *
  * 方案按身份取，不按手机取：换过一次系统也得还能删掉自己以前传的那份。老后端没有
- * `plans_by_owner` 时，退回这台手机上的列表。
+ * 如果身份号尚未恢复，页面会明确提示连接状态，不会把 token 当成 owner 查询。
  */
 @Composable
 fun MyPlansScreen(
@@ -162,6 +164,7 @@ fun MyPlansScreen(
     @Suppress("UNUSED_PARAMETER")
     profile: DeviceProfile? = null,
     onOpenPlan: (Long) -> Unit = {},
+    onRetryIdentity: () -> Unit = {},
     onNavigateBack: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -201,6 +204,13 @@ fun MyPlansScreen(
     }
 
     LaunchedEffect(owner, token, reloads) {
+        if (owner.isBlank()) {
+            loading = false
+            loadError = null
+            isRefreshing = false
+            return@LaunchedEffect
+        }
+        if (myPlans.isEmpty() && fetchedAt == 0L) loading = true
         // 不点 loading：点刷新不该把已经画着的列表换成那个「…」，那是后台替换。
         // 「第一次进来什么都没有」由 `loading` 的初值（`cached == null`）管。
         loadError = null
@@ -279,7 +289,10 @@ fun MyPlansScreen(
                     FlBarButton(
                         glyph = FlGlyphs.refresh,
                         contentDescription = stringResource(Res.string.mp_refresh),
-                        onClick = { reloads++ },
+                        onClick = {
+                            onRetryIdentity()
+                            reloads++
+                        },
                         iconSize = 20.dp,
                         filled = false,
                     )
@@ -331,6 +344,7 @@ fun MyPlansScreen(
                 isRefreshing = isRefreshing,
                 onRefresh = {
                     isRefreshing = true
+                    onRetryIdentity()
                     reloads++
                 },
                 state = pullState,
@@ -338,6 +352,23 @@ fun MyPlansScreen(
             ) {
                 when {
                     loading -> Text("…", fontSize = 12.sp, modifier = Modifier.padding(14.dp))
+
+                    owner.isBlank() -> Column(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 20.dp),
+                    ) {
+                        Text(
+                            stringResource(Res.string.mp_identity_pending_title),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            text = stringResource(Res.string.mp_identity_pending_body),
+                            fontSize = 11.sp,
+                            lineHeight = 14.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
 
                     myPlans.isEmpty() -> Column(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 20.dp),

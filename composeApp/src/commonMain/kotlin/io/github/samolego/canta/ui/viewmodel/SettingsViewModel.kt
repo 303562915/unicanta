@@ -408,6 +408,11 @@ class SettingsViewModel(
         viewModelScope.launch { syncName() }
     }
 
+    /** Retry the asynchronous device identity bind after a transient network failure. */
+    fun retryIdentitySync() {
+        viewModelScope.launch { syncName() }
+    }
+
     /**
      * Claims this phone's identity and pulls the name that belongs to it.
      *

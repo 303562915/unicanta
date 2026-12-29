@@ -2658,6 +2658,8 @@
     <string name="mp_title">我的方案</string>
     <string name="mp_refresh">重新整理</string>
     <string name="mp_backend_none">後端沒有回傳清單：%1$s</string>
+    <string name="mp_identity_pending_title">正在連接你的帳號</string>
+    <string name="mp_identity_pending_body">Android ID 還在連接後端，連接完成後會自動載入你的方案；也可以點右上角重新整理重試。</string>
     <string name="mp_summary">共 %1$d 個方案 · %2$s</string>
     <string name="mp_empty_title">你還沒有上傳過方案。</string>
     <string name="mp_empty_body">在安全頁的懸浮按鈕裡上傳一份，這裡就能管理和刪除。</string>
