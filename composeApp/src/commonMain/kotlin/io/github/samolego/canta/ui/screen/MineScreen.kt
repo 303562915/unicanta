@@ -45,6 +45,7 @@ import io.github.samolego.canta.data.community.AIRPORT_UNLOCK_REQUIRED
 import io.github.samolego.canta.data.community.CdkStore
 import io.github.samolego.canta.data.community.PendingCommentReports
 import io.github.samolego.canta.data.community.PlanRepository
+import io.github.samolego.canta.data.community.PlansByOwnerResult
 import io.github.samolego.canta.data.community.airportUnlocked
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.mine_airport_pending
@@ -235,15 +236,17 @@ fun MineScreen(
             planCountValue?.let { planCount = it }
             return@LaunchedEffect
         }
-        val fresh = repo.plansByOwner(owner)
-        // 拉挂了不动这一格：断网不该让「我传过 3 个」变成「一个都没有」。
-        if (repo.lastError == null && !repo.lastFailureWasNetwork) {
-            planCount = fresh.size
-            planCountOwner = owner
-            planCountValue = fresh.size
-            planCountAt = currentTimeMillis()
-            // 顺手写回缓存：点进「我的方案」时先画的就是这一份，不用再等一次网络。
-            ScreenCache.put(key, MyPlansSnapshot(fresh))
+        when (val result = repo.plansByOwnerResult(owner)) {
+            is PlansByOwnerResult.Success -> {
+                planCount = result.plans.size
+                planCountOwner = owner
+                planCountValue = result.plans.size
+                planCountAt = currentTimeMillis()
+                // 顺手写回缓存：点进「我的方案」时先画的就是这一份，不用再等一次网络。
+                ScreenCache.put(key, MyPlansSnapshot(result.plans))
+            }
+            PlansByOwnerResult.NetworkFailure,
+            is PlansByOwnerResult.Failed -> Unit
         }
     }
 

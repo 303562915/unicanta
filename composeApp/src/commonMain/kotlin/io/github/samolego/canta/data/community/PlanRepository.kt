@@ -2047,7 +2047,7 @@ class PlanRepository(
             // 边缘整轮成功（包括 200 + 空列表）就是答案：Success(emptyList()) 不再回落 Supabase。
             when (
                 val edge = edgePlansByOwnerSnapshot.refreshResult(
-                    limit = SNAPSHOT_ROWS_PER_PAGE,
+                    limit = SNAPSHOT_PAGE_LIMIT,
                     extraParams = mapOf("owner" to owner),
                 )
             ) {
