@@ -378,6 +378,12 @@ class CantaSettings(
     /** 评论判官已读的最新举报编号；见 [AppSettingsProto.commentJurySeenReportId]。 */
     val commentJurySeenReportIdFlow: Flow<Long> = field { it.commentJurySeenReportId }
     val commentJurySeenReportIdNow: Long get() = store.state.value.commentJurySeenReportId
+    /** 此安装的一次性来源调研是否已处理（回答或跳过）。 */
+    val discoverySurveySeenFlow: Flow<Boolean> = field { it.discoverySurveySeen }
+    /** 待补传的来源；空串表示没有待补传记录。 */
+    val discoverySurveyPendingSourceFlow: Flow<String> = field { it.discoverySurveyPendingSource }
+    val discoverySurveyPendingLinkFlow: Flow<String> = field { it.discoverySurveyPendingLink }
+    val discoverySurveyPendingIdFlow: Flow<String> = field { it.discoverySurveyPendingId }
     /** 安全页顶部机型胶囊是不是点过了；点过就不再呼吸，见 [AppSettingsProto.scopeHintSeen]。 */
     val scopeHintSeenFlow: Flow<Boolean> = field { it.scopeHintSeen }
     /**
@@ -746,6 +752,22 @@ class CantaSettings(
     /** 记下评论判官已读的最新举报编号，只向前推进；有新举报时会重新亮红点。 */
     suspend fun setCommentJurySeenReportId(reportId: Long) = update {
         it.copy(commentJurySeenReportId = maxOf(it.commentJurySeenReportId, reportId.coerceAtLeast(0L)))
+    }
+    /** 先持久化一次性展示状态与待补传答案，确保离线时下次启动仍会补进 D1。 */
+    suspend fun setDiscoverySurveyAnswer(source: String, link: String, submissionId: String): Boolean = store.update {
+        it.copy(
+            discoverySurveySeen = true,
+            discoverySurveyPendingSource = source,
+            discoverySurveyPendingLink = link,
+            discoverySurveyPendingId = submissionId,
+        )
+    }
+    suspend fun clearDiscoverySurveyPending(): Boolean = store.update {
+        it.copy(
+            discoverySurveyPendingSource = "",
+            discoverySurveyPendingLink = "",
+            discoverySurveyPendingId = "",
+        )
     }
     /** 记下顶部机型胶囊点过了，呼吸提示停掉。 */
     suspend fun setScopeHintSeen(seen: Boolean) = update { it.copy(scopeHintSeen = seen) }

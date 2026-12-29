@@ -111,6 +111,7 @@ import io.github.samolego.canta.data.community.ChatMessage
 import io.github.samolego.canta.data.community.ChatEdgeLiveSource
 import io.github.samolego.canta.data.community.ChatUnread
 import io.github.samolego.canta.data.community.CommunityRpc
+import io.github.samolego.canta.data.community.DiscoverySurveyStore
 import io.github.samolego.canta.data.community.FAVORITE_UPDATE_CHECK_INTERVAL_MS
 import io.github.samolego.canta.data.community.HyperOSCatalogStore
 import io.github.samolego.canta.data.community.HyperOSReviewStore
@@ -167,6 +168,7 @@ import io.github.samolego.canta.generated.resources.vpn_notice_text
 import io.github.samolego.canta.ui.AppsTab
 import io.github.samolego.canta.ui.AppsType
 import io.github.samolego.canta.ui.dialog.CrashReportDialog
+import io.github.samolego.canta.ui.dialog.DiscoverySurveyDialog
 import io.github.samolego.canta.ui.dialog.PrivilegeChooserDialog
 import io.github.samolego.canta.ui.dialog.restoreExportMessage
 import io.github.samolego.canta.ui.component.BottomBarItem
@@ -540,6 +542,8 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
     val sponsorStore = remember {
         SponsorStore(CommunityRpc(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) }))
     }
+    // Anonymous one-time source survey. Its request does not use the identity token.
+    val discoverySurveyStore = remember { DiscoverySurveyStore(deps.httpClient) }
     // 称号：目录与判定都在后端 `titles_for`，这里只管取。与上面几个仓储同一种构造。
     val titleStore = remember {
         TitleStore(CommunityRpc(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) }))
@@ -1256,6 +1260,42 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
 
     val currentEntry = navController.currentBackStackEntryAsState().value
     val currentRoute = currentEntry?.destination?.route
+
+    val discoverySurveySeen by deps.settings.discoverySurveySeenFlow.collectAsStateWithLifecycle(false)
+    val discoverySurveyPendingSource by deps.settings.discoverySurveyPendingSourceFlow.collectAsStateWithLifecycle("")
+    val discoverySurveyPendingLink by deps.settings.discoverySurveyPendingLinkFlow.collectAsStateWithLifecycle("")
+    val discoverySurveyPendingId by deps.settings.discoverySurveyPendingIdFlow.collectAsStateWithLifecycle("")
+    var discoverySurveyShownThisRun by remember { mutableStateOf(false) }
+    var discoverySurveyCompleting by remember { mutableStateOf(false) }
+    val finishDiscoverySurvey = { source: String, link: String ->
+        if (!discoverySurveyCompleting) {
+            discoverySurveyCompleting = true
+            val id = DiscoverySurveyStore.newSubmissionId()
+            coroutineScope.launch {
+                if (deps.settings.setDiscoverySurveyAnswer(source, link, id)) {
+                    discoverySurveyShownThisRun = false
+                } else {
+                    discoverySurveyCompleting = false
+                }
+            }
+        }
+    }
+
+    // A saved answer is retried after the next launch until D1 confirms it. The payload stores no
+    // account or device identifier, only the answer and an opaque id for idempotent retries.
+    LaunchedEffect(discoverySurveyPendingSource, discoverySurveyPendingLink, discoverySurveyPendingId) {
+        if (discoverySurveyPendingSource.isBlank() || discoverySurveyPendingId.isBlank()) return@LaunchedEffect
+        if (discoverySurveyStore.submit(discoverySurveyPendingSource, discoverySurveyPendingLink, discoverySurveyPendingId)) {
+            deps.settings.clearDiscoverySurveyPending()
+        }
+    }
+
+    LaunchedEffect(discoverySurveySeen, currentRoute) {
+        if (!discoverySurveySeen && currentRoute == Screen.Main.route) {
+            delay(1_200)
+            discoverySurveyShownThisRun = true
+        }
+    }
 
     // First-run spotlight tours: both live at the app root so the dim layer covers the bottom bar.
     val mainGuideSeen by settingsViewModel.mainGuideSeen.collectAsStateWithLifecycle()
@@ -4355,6 +4395,13 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     pendingAirportOpen?.invoke()
                     pendingAirportOpen = null
                 },
+            )
+        }
+
+        if (discoverySurveyShownThisRun && !discoverySurveySeen) {
+            DiscoverySurveyDialog(
+                onSubmit = { source, link -> finishDiscoverySurvey(source, link) },
+                onSkip = { finishDiscoverySurvey("skipped", "") },
             )
         }
 

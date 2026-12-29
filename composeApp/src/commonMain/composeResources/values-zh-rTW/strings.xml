@@ -4070,4 +4070,13 @@
     <string name="bug_feedback_forbidden">目前的帳號無法執行這項回饋操作。</string>
     <string name="bug_feedback_rate_limited">操作過於頻繁，請稍後重試。</string>
     <string name="bug_feedback_conflict">這次提交已被使用，請先在「我的回饋」查看。</string>
+    <string name="discovery_survey_title">想問問你從哪裡知道 UniCanta</string>
+    <string name="discovery_survey_body">你最初是從哪裡聽說 UniCanta 的？這份一次性匿名回答會儲存到 Cloudflare，幫助我們了解大家透過什麼管道找到軟體。</string>
+    <string name="discovery_survey_douyin">抖音</string>
+    <string name="discovery_survey_coolapk">酷安</string>
+    <string name="discovery_survey_friend">朋友介紹</string>
+    <string name="discovery_survey_other">其他</string>
+    <string name="discovery_survey_link_hint">連結（選填，僅限抖音或其他）</string>
+    <string name="discovery_survey_skip">忽略，不再提示</string>
+    <string name="discovery_survey_submit">提交</string>
 </resources>

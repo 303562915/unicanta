@@ -614,6 +614,14 @@ data class AppSettingsProto(
      * A new report with a larger id lights the red dot again until that case is opened.
      */
     @ProtoNumber(108) val commentJurySeenReportId: Long = 0,
+    /** 这台安装是否已回答 / 跳过一次性来源调研。 */
+    @ProtoNumber(109) val discoverySurveySeen: Boolean = false,
+    /** 离线时待补传的匿名来源；空串表示没有待补传记录。 */
+    @ProtoNumber(110) val discoverySurveyPendingSource: String = "",
+    /** 离线时待补传的可选来源链接，只对抖音 / 其他保留。 */
+    @ProtoNumber(111) val discoverySurveyPendingLink: String = "",
+    /** 匿名问卷提交的固定随机幂等 ID，避免离线重试重复计数。 */
+    @ProtoNumber(112) val discoverySurveyPendingId: String = "",
 )
 
 /**
