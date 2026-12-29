@@ -524,11 +524,11 @@ fun MessagesScreen(
     val scope = rememberCoroutineScope()
     // 官方群（灰度测试群、Bug 反馈群）：**不自动加入、也不固定占一行**。
     //
-    // 以前这里会静默 `group_invite_join` 一遍，把这两行变成「可点」的入口；其实注册时后端就已经
-    // 把人塞进去了（`canta_users_auto_join` 触发器），再补一次只是多两次请求。
+    // 官方群（灰度测试群、Bug 反馈群）：不再自动加入。没加入的显示成入口行（带 50 积分 / 1000 人条件），
+    // 加入后由后端返回会话行，入口行自动消失。
     //
-    // 现在这两行按"有没有消息"自然出现：说过话的当普通会话排在列表里，一条都没说过的不占位
-    // （见 [isSilentOfficialGroup]）。要进去看，从顶栏左上角那个图标的长按菜单里点群名。
+    // 已加入的官方群一律按普通会话显示；没加入的才显示成带入群条件的入口行。
+    // （见下面 [hiddenOfficialGroups]）
 
     /** 正在加入哪个官方群（按群名记）：挡住连点，也把那一行的小字换成「正在加入…」。 */
     val joiningOfficial = remember { mutableStateMapOf<String, Boolean>() }
@@ -972,12 +972,8 @@ fun MessagesScreen(
         .filterNot { it.isFoldedGroup() }
         // 没名字的群（早期测试留下的空群，`title = ''`）一律不列：见 [OfficialGroups.isVisibleInList]。
         .filter { OfficialGroups.isVisibleInList(it) }
-        // 官方群如果**有内容**（说过话、有未读），就留在列表里按会话行画；空的不留。
-        .filterNot { it.isSilentOfficialGroup() }
-        // 本人手动删掉的那一行不列。
+        // 本人的手动删掉的那一行不列。
         .filterNot { conversationRowKey(it.id) in hiddenRows }
-    // 一条消息都没有的官方群不占位：人默认就在群里，那就不是"入口"，摆一行等于请人点进空群。
-    // 有最后一句、或者有未读的，才当作一条正常会话留下（由下面 `visibleConversations` 画）。
     // 「折叠的群聊」只收折叠了的群。聊天还在，只是平时不用看——这是折叠的意思。
     // 没名字的群同样剔掉：折叠栏也不该冒出「空白群」这一行。
     val foldedGroups = conversations
@@ -1092,9 +1088,9 @@ fun MessagesScreen(
         SearchCacheKeys.remember(cacheKey, SearchCacheLimit) { stale -> ScreenCache.remove(stale) }
     }
 
-    // 未加入（或列表里没有可显示行）的官方群：顶栏长按菜单与消息列表共用这一份。
+    // 未加入的官方群（会话列表里没有这一行）才显示入群入口；已加入的显示普通会话行。
     val hiddenOfficialGroups = OfficialGroups.entries.filter { entry ->
-        conversations.none { it.kind == "group" && it.title == entry.title && !it.isSilentOfficialGroup() }
+        conversations.none { it.kind == "group" && it.title == entry.title }
     }
 
     // 顶栏做成一个 composable，而不是直接塞进 Scaffold 的 topBar：它要成为列表里的第一项（吸顶），
@@ -1919,16 +1915,6 @@ private fun Conversation.blockedBy(blocked: Set<String>): Boolean =
  * 字段的会话一律按「没折叠」处理——老会话不会莫名其妙被收进折叠。
  */
 private fun Conversation.isFoldedGroup(): Boolean = isGroup && folded
-
-/**
- * 一个官方群是不是"还没说过话"的那一个。
- *
- * 那两个群（灰度测试群、Bug 反馈群）注册时后端就自动把人放进去了，所以"我在群里"不需要在消息页
- * 上占一行——有消息才是一条会话。这里判的就是"有没有东西可看"：最后一句空着、也没有未读，就算
- * 安静。静音的群照样算，静音只是"别响"，不是"没有消息"。
- */
-private fun Conversation.isSilentOfficialGroup(): Boolean =
-    isGroup && title in OfficialGroups.titles && lastBody.isBlank() && unread <= 0 && lastAt.isBlank()
 
 /**
  * 会话列表的排法：置顶的永远在最前，其余按最后一条的时间倒序。

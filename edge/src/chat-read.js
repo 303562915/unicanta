@@ -217,10 +217,6 @@ SELECT k.member AS owner,
     SELECT m.member, m.member_name, m.joined_at
       FROM conversation_members m
      WHERE m.conversation_id = ?1
-       AND (?2 <> 'group'
-            OR m.member = ?3
-            OR EXISTS (SELECT 1 FROM messages sent
-                        WHERE sent.conversation_id = ?1 AND sent.sender = m.member))
      ORDER BY m.joined_at ASC, m.member ASC
      LIMIT ${MAX_MEMBERS_IN_DETAIL}
   ) k
@@ -243,7 +239,7 @@ async function conversationDetail(env, me, conversationId) {
   ).bind(conversationId, me).first();
 
   const membersResult = await env.DB.prepare(DETAIL_MEMBERS_SQL)
-    .bind(conversationId, String(conversation.kind ?? "dm"), me).all();
+    .bind(conversationId).all();
   const memberRows = Array.isArray(membersResult?.results) ? membersResult.results : [];
 
   const members = memberRows.map((m) => ({
