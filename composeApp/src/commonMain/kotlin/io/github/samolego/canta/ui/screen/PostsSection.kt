@@ -4906,7 +4906,7 @@ private fun PostThreadPane(
     /**
      * 现在**原地展开着**回复历史（父链）的是哪一层楼（0 = 都没展开）。
      *
-     * 单值，照 [expandedRepliesFloors] 的做法：一屏里同时摊开两条父链，正文会被挤成碎片，
+     * 单值，照 [expandedReplyHistoryOf] 的做法：一屏里同时摊开两条父链，正文会被挤成碎片，
      * 而且"父链 → 正文 → 动作行"这套读序会乱。展开新的就自动收起旧的。
      */
     var expandedReplyHistoryOf by remember(post?.id) { mutableStateOf(0L) }
@@ -5821,13 +5821,26 @@ private fun PostThreadPane(
                                             label = stringResource(Res.string.posts_reply_count, kids.size),
                                             icon = {
                                                 Icon(
+                                                    imageVector = Icons.Rounded.ChatBubble,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(15.dp),
+                                                    tint = if (expanded) {
+                                                        scheme.primary
+                                                    } else {
+                                                        scheme.onSurfaceVariant
+                                                    },
+                                                )
+                                            },
+                                            visualLabel = kids.size.toString(),
+                                            trailingIcon = {
+                                                Icon(
                                                     imageVector = if (expanded) {
                                                         Icons.Rounded.KeyboardArrowUp
                                                     } else {
                                                         Icons.Rounded.KeyboardArrowDown
                                                     },
                                                     contentDescription = null,
-                                                    modifier = Modifier.size(15.dp),
+                                                    modifier = Modifier.size(18.dp),
                                                     tint = if (expanded) {
                                                         scheme.primary
                                                     } else {
@@ -6819,6 +6832,10 @@ private fun FloorPill(
     enabled: Boolean,
     /** null = 只读数，不响应点击。 */
     onClick: (() -> Unit)?,
+    /** 可选的尾部图标；回复展开胶囊用它放 Fluxdo 同款上下箭头。 */
+    trailingIcon: (@Composable () -> Unit)? = null,
+    /** 视觉文案；[label] 仍作为无障碍点击文案，避免把“3 条回复”缩成裸数字。 */
+    visualLabel: String = label,
 ) {
     val scheme = MaterialTheme.colorScheme
     // 只读数时用正常色（`onSurfaceVariant`）；可点的才区分禁用 / 选中 / 常态。
@@ -6866,9 +6883,13 @@ private fun FloorPill(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         icon()
-        if (label.isNotEmpty()) {
+        if (visualLabel.isNotEmpty()) {
             Spacer(Modifier.width(6.dp))
-            Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = ink, maxLines = 1)
+            Text(visualLabel, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = ink, maxLines = 1)
+        }
+        trailingIcon?.let { content ->
+            Spacer(Modifier.width(4.dp))
+            content()
         }
     }
 }
