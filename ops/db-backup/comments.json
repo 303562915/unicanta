@@ -11208,18 +11208,6 @@
   "target": "android"
  },
  {
-  "author": "流星雨",
-  "author_id": "13140",
-  "body": "卸载了，影响导航定位。",
-  "created_at": "2026-12-23T19:43:10.202000Z",
-  "device_model": "REDMI Turbo 4 Pro",
-  "id": 1798054990202476,
-  "kind": "app",
-  "parent_id": null,
-  "system_name": "HyperOS 4.0.4",
-  "target": "com.qualcomm.qti.cne"
- },
- {
   "author": "vialid",
   "author_id": "25110",
   "body": "vivo系手机卸载会导致拖放直达的只能拖动，没有其他功能的图标，用不了拖放直达",
@@ -14666,18 +14654,6 @@
  {
   "author": "一蓑烟雨",
   "author_id": "13507",
-  "body": "不能卸载，卸载之后，刷抖音打游戏耗电快，还发烫严重！这个一直在后台运行。",
-  "created_at": "2026-12-26T19:41:44.684000Z",
-  "device_model": "REDMI K100 Pro Max",
-  "id": 1798314104684702,
-  "kind": "app",
-  "parent_id": null,
-  "system_name": "HyperOS 3.0.306",
-  "target": "com.qualcomm.qti.workloadclassifier"
- },
- {
-  "author": "一蓑烟雨",
-  "author_id": "13507",
   "body": "一直在后台运行。不可卸载。",
   "created_at": "2026-12-26T19:42:34.949000Z",
   "device_model": "REDMI K100 Pro Max",
@@ -14710,18 +14686,6 @@
   "parent_id": null,
   "system_name": "HyperOS 3.0.306",
   "target": "com.qualcomm.qti.uceShimService"
- },
- {
-  "author": "流星雨",
-  "author_id": "13140",
-  "body": "删除之后，手机掉电特快，耗电加暖手宝。",
-  "created_at": "2026-12-26T20:09:18.559000Z",
-  "device_model": "REDMI Turbo 4 Pro",
-  "id": 1798315758559221,
-  "kind": "app",
-  "parent_id": null,
-  "system_name": "HyperOS 4.0.4",
-  "target": "com.qualcomm.qti.workloadclassifier"
  },
  {
   "author": "流星雨",
@@ -16114,6 +16078,126 @@
   "parent_id": null,
   "system_name": "realme UI 4.0",
   "target": "com.heytap.browser"
+ },
+ {
+  "author": "V",
+  "author_id": "35997",
+  "body": "卸载后，小布记忆会用不了",
+  "created_at": "2026-12-28T19:04:26.419000Z",
+  "device_model": "一加 Ace 5",
+  "id": 1798484666419683,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "ColorOS 16.0.0",
+  "target": "com.oplus.crashbox"
+ },
+ {
+  "author": "流年似水",
+  "author_id": "16981",
+  "body": "已卸载了",
+  "created_at": "2026-12-28T20:30:43.789000Z",
+  "device_model": "Mi 10 Lite Zoom",
+  "id": 1798489843789982,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "MIUI 130",
+  "target": "com.android.inputdevices"
+ },
+ {
+  "author": "干掉狗皮膏药",
+  "author_id": "36013",
+  "body": "隔壁软件说这个可以卸[暗中观察]",
+  "created_at": "2026-12-28T22:19:16.819000Z",
+  "device_model": "Redmi Note 13 Pro",
+  "id": 1798496356819307,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.307",
+  "target": "com.xiaomi.ugd"
+ },
+ {
+  "author": "流星雨",
+  "author_id": "13140",
+  "body": "卸载之后，移动数据与wifi无法自动来回切换。",
+  "created_at": "2026-12-29T00:29:54.523000Z",
+  "device_model": "REDMI Turbo 4 Pro",
+  "id": 1798504194523156,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.4",
+  "target": "com.qualcomm.qti.cne"
+ },
+ {
+  "author": "流星雨",
+  "author_id": "13140",
+  "body": "卸载了，没啥用！",
+  "created_at": "2026-12-29T00:38:19.044000Z",
+  "device_model": "REDMI Turbo 4 Pro",
+  "id": 1798504699044433,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.4",
+  "target": "com.android.inputdevices"
+ },
+ {
+  "author": "流星雨",
+  "author_id": "13140",
+  "body": "已卸载了！没啥影响！",
+  "created_at": "2026-12-29T00:38:43.150000Z",
+  "device_model": "REDMI Turbo 4 Pro",
+  "id": 1798504723150996,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.4",
+  "target": "com.qualcomm.qti.workloadclassifier"
+ },
+ {
+  "author": "GZ｜柴总",
+  "author_id": "17397",
+  "body": "com.iqoo.secure  是 vivo/iQOO 早期的 i 管家/安全中心相关组件。\n \n作用\n \n- 安全检测、病毒扫描、权限管理\n​\n- 应用加密、隐私保护、骚扰拦截\n​\n- 流量管理、清理加速、支付环境检测等\n​\n- 部分系统设置和应用权限页面会调用它\n \n禁用影响\n \n- 可能导致 i 管家功能异常或无法打开\n​\n- 应用权限管理、隐私保护、安全检测等入口可能失效\n​\n- 某些系统功能或第三方应用跳转权限设置时可能报错\n​\n- 一般不会直接影响通话、上网和基础系统运行",
+  "created_at": "2026-12-29T00:46:20.961000Z",
+  "device_model": "iQOO Z10 Turbo+",
+  "id": 1798505180961933,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "Funtouch OS 15.0",
+  "target": "com.iqoo.secure"
+ },
+ {
+  "author": "一蓑烟雨",
+  "author_id": "13507",
+  "body": "用它的地方太少了，删除了。",
+  "created_at": "2026-12-29T00:50:57.398000Z",
+  "device_model": "REDMI K100 Pro Max",
+  "id": 1798505457398069,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.306",
+  "target": "com.android.inputdevices"
+ },
+ {
+  "author": "一蓑烟雨",
+  "author_id": "13507",
+  "body": "有没有小米澎湃系列卸载的？",
+  "created_at": "2026-12-29T00:52:46.951000Z",
+  "device_model": "REDMI K100 Pro Max",
+  "id": 1798505566951062,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 3.0.306",
+  "target": "com.android.cellbroadcastreceiver"
+ },
+ {
+  "author": "doro",
+  "author_id": "33549",
+  "body": "荣耀手机不能删除和禁用，禁用之后手机会疯狂重启 删除分区都没有用 只能恢复出厂设置",
+  "created_at": "2026-12-29T02:18:20.998000Z",
+  "device_model": "荣耀WIN",
+  "id": 1798510700998757,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "MagicOS 11.0.0",
+  "target": "com.hihonor.systemmanager"
  },
  {
   "author": "ChihayaAnon",
