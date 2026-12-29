@@ -115,6 +115,28 @@ object BrowserVaultCloud {
         }
     }
 
+    /** 客户端成功解开指定密文后，登记其解密令牌，供之后的设备令牌轮换重加密。 */
+    suspend fun rememberToken(proof: String, expectedPayload: String): Boolean = lock.withLock {
+        val body = buildJsonObject {
+            put("remember_token", true)
+            put("expected_payload", expectedPayload)
+        }.toString()
+        val reply = call(
+            method = "POST",
+            body = body,
+            proofOverride = proof,
+        ) ?: return@withLock false
+        if (reply.status in 200..299) {
+            lastError = null
+            lastFailureWasNetwork = false
+            true
+        } else {
+            lastError = errorOf(reply)
+            lastFailureWasNetwork = false
+            false
+        }
+    }
+
     /** 旧密文用轮换前的 token 加密时，让边缘用受保护的旧 token 重加密为当前 token。 */
     suspend fun rekey(): Boolean = lock.withLock {
         val reply = call(method = "POST", body = """{"rekey":true}""") ?: return@withLock false
@@ -131,9 +153,14 @@ object BrowserVaultCloud {
 
     private data class Reply(val status: Int, val body: String)
 
-    private suspend fun call(method: String, body: String? = null, path: String = PATH): Reply? {
+    private suspend fun call(
+        method: String,
+        body: String? = null,
+        path: String = PATH,
+        proofOverride: String? = null,
+    ): Reply? {
         val http = client ?: return null
-        val proof = token()
+        val proof = proofOverride?.trim()?.takeIf { it.isNotEmpty() } ?: token()
         if (proof.isEmpty()) {
             lastError = "identity_required"
             lastFailureWasNetwork = false

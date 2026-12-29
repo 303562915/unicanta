@@ -93,6 +93,16 @@ async function encryptBase64(plain, key) {
   return bytesToBase64(out);
 }
 
+async function sealLegacyToken(token, env) {
+  const key = await deriveKey(LEGACY_TOKEN_KEY_PREFIX, env.IDENTITY_HMAC_SECRET);
+  return encryptBase64(token, key);
+}
+
+async function batch(env, statements) {
+  if (typeof env.DB?.batch !== "function") throw new Error("batch_unavailable");
+  return env.DB.batch(statements);
+}
+
 async function writeLimited(env, userId, request, now) {
   const windowStart = Math.floor(now / 1000 / WINDOW_SECONDS) * WINDOW_SECONDS;
   const keys = [`principal:${userId}`, `ip:${clientIp(request)}`];
@@ -158,22 +168,51 @@ export async function browserVault(request, env = {}) {
   }
 
   if (request.method === "DELETE") {
-    await env.DB.prepare("DELETE FROM browser_vault WHERE user_id = ?").bind(userId).run();
-    if (legacyKey) {
-      await env.DB.prepare("DELETE FROM browser_vault WHERE user_id = ?").bind(legacyKey).run();
-    }
+    await batch(env, [
+      env.DB.prepare("DELETE FROM browser_vault WHERE user_id = ?").bind(userId),
+      env.DB.prepare("DELETE FROM browser_vault_legacy_token WHERE user_id = ?").bind(userId),
+      ...(legacyKey ? [env.DB.prepare("DELETE FROM browser_vault WHERE user_id = ?").bind(legacyKey)] : []),
+    ]);
     return json({ ok: true });
   }
 
   let payload;
+  let expectedPayload = "";
+  let rememberToken = false;
   try {
     const raw = await request.text();
     if (raw.length > MAX_BODY_CHARS) return json({ error: "payload_too_large" }, 413);
     const body = JSON.parse(raw);
     if (body && body.rekey === true) return browserVaultRekey(request, env);
+    rememberToken = body?.remember_token === true;
+    expectedPayload = typeof body?.expected_payload === "string" ? body.expected_payload : "";
     payload = body && typeof body.payload === "string" ? body.payload : "";
   } catch {
     return json({ error: "invalid_json" }, 400);
+  }
+  if (rememberToken) {
+    const token = credentialFromRequest(request);
+    if (token.length < 8) return json({ error: "token_required" }, 400);
+    if (!expectedPayload || expectedPayload.length > MAX_PAYLOAD_CHARS) {
+      return json({ error: "expected_payload_required" }, 400);
+    }
+    try {
+      const limited = await writeLimited(env, userId, request, Date.now());
+      if (limited) return limited;
+      const tokenCiphertext = await sealLegacyToken(token, env);
+      const result = await env.DB.prepare(
+        `INSERT INTO browser_vault_legacy_token (user_id, token_ciphertext, updated_at)
+         SELECT ?, ?, ?
+          WHERE EXISTS (SELECT 1 FROM browser_vault WHERE user_id = ? AND payload = ?)
+         ON CONFLICT(user_id) DO UPDATE SET token_ciphertext=excluded.token_ciphertext, updated_at=excluded.updated_at`,
+      ).bind(userId, tokenCiphertext, new Date().toISOString(), userId, expectedPayload).run();
+      if (Number(result?.meta?.changes ?? result?.changes ?? 0) < 1) {
+        return json({ error: "vault_changed" }, 409);
+      }
+      return json({ ok: true });
+    } catch {
+      return json({ error: "remember_token_failed" }, 503);
+    }
   }
   if (!payload) return json({ error: "invalid_payload" }, 400);
   if (payload.length > MAX_PAYLOAD_CHARS) return json({ error: "payload_too_large" }, 413);
@@ -186,11 +225,30 @@ export async function browserVault(request, env = {}) {
     return json({ error: "service_unavailable" }, 503);
   }
 
-  await env.DB.prepare(
-    `INSERT INTO browser_vault (user_id, payload, updated_at)
-     VALUES (?, ?, ?)
-     ON CONFLICT(user_id) DO UPDATE SET payload=excluded.payload, updated_at=excluded.updated_at`,
-  ).bind(userId, payload, now).run();
+  const token = credentialFromRequest(request);
+  if (token.length < 8) return json({ error: "token_required" }, 400);
+  let tokenCiphertext;
+  try {
+    tokenCiphertext = await sealLegacyToken(token, env);
+  } catch {
+    return json({ error: "token_seal_failed" }, 503);
+  }
+  try {
+    await batch(env, [
+      env.DB.prepare(
+        `INSERT INTO browser_vault (user_id, payload, updated_at)
+         VALUES (?, ?, ?)
+         ON CONFLICT(user_id) DO UPDATE SET payload=excluded.payload, updated_at=excluded.updated_at`,
+      ).bind(userId, payload, now),
+      env.DB.prepare(
+        `INSERT INTO browser_vault_legacy_token (user_id, token_ciphertext, updated_at)
+         VALUES (?, ?, ?)
+         ON CONFLICT(user_id) DO UPDATE SET token_ciphertext=excluded.token_ciphertext, updated_at=excluded.updated_at`,
+      ).bind(userId, tokenCiphertext, now),
+    ]);
+  } catch {
+    return json({ error: "save_failed" }, 503);
+  }
   return json({ ok: true, updated_at: now });
 }
 
@@ -198,7 +256,7 @@ export async function browserVault(request, env = {}) {
  * POST /api/v1/browser-vault（body `{ rekey: true }`）
  *
  * 旧密文是用上传时那根 token 加密的；当前 token 可能已轮换。这里用 Worker secret 保护的
- * 旧 token 解出旧密文，再用当前请求的 token 重新加密，成功后删掉旧 token 行。
+ * 旧 token 解出旧密文，再用当前请求的 token 重新加密，并原子更新密文与令牌封存值。
  */
 export async function browserVaultRekey(request, env = {}) {
   if (request.method !== "POST") {
@@ -224,7 +282,7 @@ export async function browserVaultRekey(request, env = {}) {
   if (!legacy?.token_ciphertext) return json({ error: "no_legacy_token" }, 404);
 
   const row = await env.DB.prepare(
-    "SELECT payload FROM browser_vault WHERE user_id = ?",
+    "SELECT payload, updated_at FROM browser_vault WHERE user_id = ?",
   ).bind(userId).first();
   if (!row?.payload) return json({ error: "no_vault" }, 404);
 
@@ -236,12 +294,24 @@ export async function browserVaultRekey(request, env = {}) {
     const newVaultKey = await deriveKey(VAULT_KEY_PREFIX, currentToken);
     const nextPayload = await encryptBase64(plain, newVaultKey);
     const now = new Date().toISOString();
-    await env.DB.prepare(
-      "UPDATE browser_vault SET payload = ?, updated_at = ? WHERE user_id = ?",
-    ).bind(nextPayload, now, userId).run();
-    await env.DB.prepare(
-      "DELETE FROM browser_vault_legacy_token WHERE user_id = ?",
-    ).bind(userId).run();
+    const nextTokenCiphertext = await sealLegacyToken(currentToken, env);
+    const results = await batch(env, [
+      env.DB.prepare(
+        `UPDATE browser_vault SET payload = ?, updated_at = ?
+          WHERE user_id = ? AND payload = ? AND updated_at = ?`,
+      ).bind(nextPayload, now, userId, row.payload, row.updated_at),
+      env.DB.prepare(
+        `INSERT INTO browser_vault_legacy_token (user_id, token_ciphertext, updated_at)
+         SELECT ?, ?, ? WHERE EXISTS (
+           SELECT 1 FROM browser_vault WHERE user_id = ? AND payload = ? AND updated_at = ?
+         )
+         ON CONFLICT(user_id) DO UPDATE SET token_ciphertext=excluded.token_ciphertext, updated_at=excluded.updated_at`,
+      ).bind(userId, nextTokenCiphertext, now, userId, nextPayload, now),
+    ]);
+    if (Number(results?.[0]?.meta?.changes ?? 0) !== 1
+        || Number(results?.[1]?.meta?.changes ?? 0) !== 1) {
+      return json({ error: "vault_changed" }, 409);
+    }
     return json({ ok: true, updated_at: now });
   } catch {
     return json({ error: "rekey_failed" }, 422);

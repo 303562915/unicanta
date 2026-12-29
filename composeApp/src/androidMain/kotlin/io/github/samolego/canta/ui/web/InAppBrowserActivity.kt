@@ -398,6 +398,7 @@ private fun InAppBrowserScreen(
     var cloudBusy by remember { mutableStateOf(false) }
     var vaultReady by remember { mutableStateOf(false) }
     var vaultRestoring by remember { mutableStateOf(false) }
+    var pendingTokenRegistration by remember { mutableStateOf<Pair<String, String>?>(null) }
     val scope = rememberCoroutineScope()
     val isBookmarked = bookmarks.any { it.url == currentUrl }
 
@@ -614,6 +615,9 @@ private fun InAppBrowserScreen(
                     }
                     return@launch
                 }
+                if (blob != null && !BrowserVaultCloud.rememberToken(token, blob)) {
+                    pendingTokenRegistration = token to blob
+                }
                 val count = CredentialStore.merge(context, restored)
                 credentials = CredentialStore.all(context)
                 if (notify) toast(context, "已从云端恢复 $count 条账号密码")
@@ -633,7 +637,10 @@ private fun InAppBrowserScreen(
         try {
             val loaded = loadCloudVault()
             val restored = loaded.plain?.let { CredentialStore.fromJson(it) }
-            if (restored != null) {
+            if (restored != null && loaded.blob != null) {
+                if (!BrowserVaultCloud.rememberToken(loaded.token, loaded.blob)) {
+                    pendingTokenRegistration = loaded.token to loaded.blob
+                }
                 CredentialStore.merge(context, restored)
                 credentials = CredentialStore.all(context)
             }
@@ -663,6 +670,17 @@ private fun InAppBrowserScreen(
         }, 1200)
     }
 
+    LaunchedEffect(pendingTokenRegistration) {
+        val pending = pendingTokenRegistration ?: return@LaunchedEffect
+        repeat(3) { attempt ->
+            delay(if (attempt == 0) 1_000L else 3_000L)
+            if (BrowserVaultCloud.rememberToken(pending.first, pending.second)) {
+                pendingTokenRegistration = null
+                return@LaunchedEffect
+            }
+        }
+    }
+
     LaunchedEffect(Unit) {
         // 重装后 token 可能还在由设备键认回，第一次读取云端会落空；本机为空时稍后补拉几次。
         if (CredentialStore.all(context).isNotEmpty()) return@LaunchedEffect
@@ -676,6 +694,11 @@ private fun InAppBrowserScreen(
             }
             val restored = loaded.plain?.let { CredentialStore.fromJson(it) }
             if (!restored.isNullOrEmpty()) {
+                val tokenSaved = loaded.blob != null &&
+                    BrowserVaultCloud.rememberToken(loaded.token, loaded.blob)
+                if (!tokenSaved && loaded.blob != null) {
+                    pendingTokenRegistration = loaded.token to loaded.blob
+                }
                 val count = CredentialStore.merge(context, restored)
                 credentials = CredentialStore.all(context)
                 if (count > 0) {
