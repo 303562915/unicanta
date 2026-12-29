@@ -1912,8 +1912,8 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
 
     // 所有下拉 / 长按菜单共用同一个玻璃宿主：菜单在页面层之外、底栏之上画玻璃。
     val glassMenuHost = remember { GlassMenuHostState() }
-    // 实色底栏无需录制页面。菜单和玻璃底栏共用内容层，底栏自身始终在采样范围之外。
-    val dockGlassActive = remember { mutableStateOf(false) }
+    // 页面层只为菜单、玻璃底栏和按压时的镜片采样；底栏本体不进入采样范围。
+    val dockBackdropActive = remember { mutableStateOf(false) }
     val dockBackdrop = rememberLayerBackdrop()
 
     // 停靠形态照 FlClash 的做法（`home.dart` 里那一条普通 `NavigationBar`）：它占据屏幕底部
@@ -2017,7 +2017,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                         navController.navigateSingleTop(route)
                     },
                 )
-                .then(if (dockGlassActive.value || glassMenuHost.isOpen) Modifier.layerBackdrop(dockBackdrop) else Modifier)
+                .then(if (dockBackdropActive.value || glassMenuHost.isOpen) Modifier.layerBackdrop(dockBackdrop) else Modifier)
                 .padding(bottom = dockedBarSpace),
             // Independent pages, so the transition is the one a platform uses between pages:
             // the new page fades in while the old one fades out. No page is treated as a drawer
@@ -4397,7 +4397,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 lensSeeThrough = dockAppearance.lensSeeThrough,
                 backdrop = dockBackdrop,
                 barAlpha = dockAppearance.barAlpha,
-                onGlassActiveChange = { dockGlassActive.value = it },
+                onBackdropActiveChange = { dockBackdropActive.value = it },
             )
         }
 

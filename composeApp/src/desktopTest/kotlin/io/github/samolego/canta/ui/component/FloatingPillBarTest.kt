@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.ui.fl.FlGlass
@@ -76,6 +77,45 @@ class FloatingPillBarTest {
         }
         assertTrue(sample(Color.Red).red - sample(Color.Blue).red in 0.14f..0.35f)
         runOnIdle { glass = FlGlass.None }
+        assertEquals(sample(Color.Red), sample(Color.Blue))
+    }
+
+    @Test
+    fun solidPillTurnsTransparentWhilePressedAndReturnsOpaqueAfterRelease() = runComposeUiTest {
+        var page by mutableStateOf(Color.Red)
+        setContent {
+            MaterialTheme(colorScheme = FlPalette.light) {
+                val backdrop = rememberDockBackdrop(FlGlass.None, lensSeeThrough = true)
+                Box(Modifier.size(360.dp, 160.dp).testTag("page"), contentAlignment = Alignment.BottomCenter) {
+                    Box(Modifier.fillMaxSize().dockBackdrop(backdrop).background(page))
+                    FloatingPillBar(
+                        items = tabs.take(1),
+                        onSelect = {},
+                        glass = FlGlass.None,
+                        lensSeeThrough = true,
+                        backdrop = backdrop,
+                        modifier = Modifier.testTag("dock"),
+                    )
+                }
+            }
+        }
+
+        fun sample(background: Color): Color {
+            runOnIdle { page = background }
+            waitForIdle()
+            val pixels = onNodeWithTag("page").captureToImage().toPixelMap()
+            return pixels[pixels.width / 2, pixels.height * 68 / 100]
+        }
+
+        assertEquals(sample(Color.Red), sample(Color.Blue))
+        onNodeWithTag("dock").performTouchInput { down(center) }
+        mainClock.advanceTimeBy(500)
+        val heldRed = sample(Color.Red)
+        val heldBlue = sample(Color.Blue)
+        assertTrue(heldRed.red - heldBlue.red in 0.14f..0.8f, "pressed: $heldRed vs $heldBlue")
+        assertTrue(heldBlue.blue - heldRed.blue in 0.14f..0.8f, "pressed: $heldRed vs $heldBlue")
+        onNodeWithTag("dock").performTouchInput { up() }
+        mainClock.advanceTimeBy(500)
         assertEquals(sample(Color.Red), sample(Color.Blue))
     }
 

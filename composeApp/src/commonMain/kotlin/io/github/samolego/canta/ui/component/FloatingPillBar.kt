@@ -160,10 +160,13 @@ internal data class DockAppearance(
 
 internal val LocalDockAppearance = compositionLocalOf { DockAppearance() }
 
-/** Record only the scrolling content below a secondary dock, never the dock itself. */
+/** Record only the content below a secondary dock, never the dock itself. */
 @Composable
-internal fun rememberDockBackdrop(glass: FlGlass = LocalDockAppearance.current.glass): LayerBackdrop? =
-    if (glass != FlGlass.None && isRenderEffectSupported()) rememberLayerBackdrop() else null
+internal fun rememberDockBackdrop(
+    glass: FlGlass = LocalDockAppearance.current.glass,
+    lensSeeThrough: Boolean = LocalDockAppearance.current.lensSeeThrough,
+): LayerBackdrop? =
+    if ((glass != FlGlass.None || lensSeeThrough) && isRenderEffectSupported()) rememberLayerBackdrop() else null
 
 internal fun Modifier.dockBackdrop(layer: LayerBackdrop?): Modifier =
     if (layer == null) this else layerBackdrop(layer)
@@ -393,7 +396,7 @@ fun FloatingPillBar(
     barAlpha: Float? = LocalDockAppearance.current.barAlpha,
     equalItemWidths: Boolean = false,
     contentWidth: Dp? = null,
-    onGlassActiveChange: (Boolean) -> Unit = {},
+    onBackdropActiveChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     if (items.isEmpty()) return
@@ -410,10 +413,12 @@ fun FloatingPillBar(
         DockMaxItemExtent * items.size + DockBarPadding * 4
     }
     val glassOn = glass != FlGlass.None && backdrop != null && isRenderEffectSupported()
-    val currentOnGlassActiveChange by rememberUpdatedState(onGlassActiveChange)
-    DisposableEffect(glassOn, backdrop) {
-        currentOnGlassActiveChange(glassOn)
-        onDispose { currentOnGlassActiveChange(false) }
+    val solidPressLens = glass == FlGlass.None && lensSeeThrough && backdrop != null && isRenderEffectSupported()
+    val backdropActive = glassOn || solidPressLens
+    val currentOnBackdropActiveChange by rememberUpdatedState(onBackdropActiveChange)
+    DisposableEffect(backdropActive, backdrop) {
+        currentOnBackdropActiveChange(backdropActive)
+        onDispose { currentOnBackdropActiveChange(false) }
     }
     val labelStyle = MaterialTheme.typography.labelSmall.copy(
         fontWeight = FontWeight.Medium,
@@ -469,7 +474,11 @@ fun FloatingPillBar(
                 }
             }
             val lensGlass = glassOn && lensSeeThrough
-            val barBackdrop = if (lensGlass) rememberLayerBackdrop() else null
+            val barBackdrop = when {
+                lensGlass -> rememberLayerBackdrop()
+                solidPressLens -> backdrop
+                else -> null
+            }
             val gestures = dockGestures(
                 items, selectedIndex, motion, metrics, ltr, onSelect, onReselect,
                 onGlow = { glowAt.value = it },
@@ -807,7 +816,9 @@ private fun DockSelection(
         val opacity = if (barBackdrop != null) 0.85f * (1f - lift) else 0.85f
         platter.copy(alpha = opacity)
     } else {
-        lerp(scheme.dockIndicatorColor(), scheme.onSurface, 0.08f * lift)
+        val indicator = scheme.dockIndicatorColor()
+        if (barBackdrop != null) indicator.copy(alpha = 1f - lift)
+        else lerp(indicator, scheme.onSurface, 0.08f * lift)
     }
     Box(modifier = lensFrame.background(fill, DockShape))
     Box(
