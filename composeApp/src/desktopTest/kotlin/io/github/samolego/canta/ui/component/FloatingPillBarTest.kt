@@ -121,7 +121,7 @@ class FloatingPillBarTest {
     }
 
     @Test
-    fun dockedIndicatorShowsPageOnlyWhileSelectedItemIsPressed() = runComposeUiTest {
+    fun dockedIndicatorRestoresOpacityOnReleaseOrWhenThePressLeavesTheTab() = runComposeUiTest {
         var page by mutableStateOf(Color.Red)
         setContent {
             MaterialTheme(colorScheme = FlPalette.light) {
@@ -165,8 +165,9 @@ class FloatingPillBarTest {
         onNodeWithTag("dock").performTouchInput { down(Offset(width / 6f, height / 2f)) }
         mainClock.advanceTimeBy(100)
         assertTrue(sample(Color.Red).red - sample(Color.Blue).red > 0.8f)
-        onNodeWithTag("dock").performTouchInput { cancel() }
+        onNodeWithTag("dock").performTouchInput { moveTo(Offset(width / 6f, -height)) }
         assertEquals(sample(Color.Red), sample(Color.Blue))
+        onNodeWithTag("dock").performTouchInput { up() }
     }
 
     @Test
