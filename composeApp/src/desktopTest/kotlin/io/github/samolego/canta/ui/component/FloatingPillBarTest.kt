@@ -112,8 +112,8 @@ class FloatingPillBarTest {
         mainClock.advanceTimeBy(500)
         val heldRed = sample(Color.Red)
         val heldBlue = sample(Color.Blue)
-        assertTrue(heldRed.red - heldBlue.red in 0.14f..0.8f, "pressed: $heldRed vs $heldBlue")
-        assertTrue(heldBlue.blue - heldRed.blue in 0.14f..0.8f, "pressed: $heldRed vs $heldBlue")
+        assertTrue(heldRed.red - heldBlue.red > 0.8f, "pressed: $heldRed vs $heldBlue")
+        assertTrue(heldBlue.blue - heldRed.blue > 0.8f, "pressed: $heldRed vs $heldBlue")
         onNodeWithTag("dock").performTouchInput { up() }
         mainClock.advanceTimeBy(500)
         assertEquals(sample(Color.Red), sample(Color.Blue))
