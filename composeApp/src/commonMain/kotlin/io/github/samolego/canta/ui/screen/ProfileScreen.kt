@@ -119,9 +119,9 @@ import io.github.samolego.canta.generated.resources.pf_email_unbound
 import io.github.samolego.canta.generated.resources.pf_email_bind
 import io.github.samolego.canta.generated.resources.pf_email_login
 import io.github.samolego.canta.generated.resources.pf_email_recover
+import io.github.samolego.canta.generated.resources.pf_email_intro
 import io.github.samolego.canta.generated.resources.pf_email_code_label
 import io.github.samolego.canta.generated.resources.pf_email_send_code
-import io.github.samolego.canta.generated.resources.pf_email_code_sent
 import io.github.samolego.canta.generated.resources.pf_email_code_sent_to
 import io.github.samolego.canta.generated.resources.pf_email_resend_wait
 import io.github.samolego.canta.generated.resources.pf_email_show_password
@@ -861,7 +861,6 @@ private fun EmailDialog(
     var message by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val invalidEmail = stringResource(Res.string.pf_email_invalid)
-    val codeSentText = stringResource(Res.string.pf_email_code_sent)
     val passwordMismatch = stringResource(Res.string.pf_email_password_mismatch)
     val errorCode = stringResource(Res.string.pf_email_error_code)
     val errorExpired = stringResource(Res.string.pf_email_error_expired)
@@ -891,7 +890,6 @@ private fun EmailDialog(
         "recover" -> stringResource(Res.string.pf_email_recover_hint)
         else -> stringResource(Res.string.pf_email_login_hint)
     }
-    val fieldShape = RoundedCornerShape(18.dp)
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = MaterialTheme.colorScheme.primary,
         unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
@@ -940,7 +938,7 @@ private fun EmailDialog(
             if (result.success) {
                 codeSentFor = "$purpose:${cleanEmail.lowercase()}"
                 cooldown = 60
-                message = codeSentText
+                message = null
             } else {
                 message = errorText(result.error)
             }
@@ -1053,10 +1051,13 @@ private fun EmailDialog(
                         .clip(RoundedCornerShape(50))
                         .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)),
                 )
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Surface(
-                        modifier = Modifier.size(52.dp),
-                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier.size(56.dp),
+                        shape = RoundedCornerShape(20.dp),
                         color = MaterialTheme.colorScheme.primaryContainer,
                     ) {
                         Icon(
@@ -1073,19 +1074,30 @@ private fun EmailDialog(
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.SemiBold,
                         )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = stringResource(Res.string.pf_email_intro),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
-                    TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(Res.string.cancel)) }
+                    TextButton(
+                        onClick = onDismiss,
+                        enabled = !busy,
+                        modifier = Modifier.padding(start = 8.dp),
+                    ) {
+                        Text(stringResource(Res.string.cancel))
+                    }
                 }
 
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.36f),
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                        .padding(4.dp),
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp),
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(4.dp),
-                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp),
-                    ) {
                         EmailModeTab(bindText, mode == "bind", modifier = Modifier.weight(1f)) {
                             if (!busy && mode != "bind") {
                                 mode = "bind"
@@ -1122,17 +1134,16 @@ private fun EmailDialog(
                                 message = null
                             }
                         }
-                    }
                 }
 
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.34f),
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f),
                 ) {
                     Text(
                         text = modeHint,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1153,7 +1164,7 @@ private fun EmailDialog(
                     },
                     modifier = Modifier.fillMaxWidth(),
                     textStyle = MaterialTheme.typography.bodyMedium,
-                    shape = fieldShape,
+                    shape = RoundedCornerShape(16.dp),
                     singleLine = true,
                     label = { Text(stringResource(Res.string.pf_email_label)) },
                     placeholder = { Text(stringResource(Res.string.pf_email_hint)) },
@@ -1169,14 +1180,12 @@ private fun EmailDialog(
                 )
 
                 if (mode != "login") {
-                    Surface(
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(20.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.22f),
-                        tonalElevation = 1.dp,
+                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
                     ) {
                     Row(
-                        modifier = Modifier.padding(8.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         OutlinedTextField(
@@ -1184,7 +1193,7 @@ private fun EmailDialog(
                             onValueChange = { if (it.length <= 6 && it.all(Char::isDigit)) code = it },
                             modifier = Modifier.weight(1f),
                             textStyle = MaterialTheme.typography.bodyMedium,
-                            shape = fieldShape,
+                            shape = RoundedCornerShape(16.dp),
                             singleLine = true,
                             label = { Text(stringResource(Res.string.pf_email_code_label)) },
                             colors = fieldColors,
@@ -1194,6 +1203,7 @@ private fun EmailDialog(
                         Button(
                             onClick = { sendCode(if (mode == "bind") "bind" else "recovery") },
                             enabled = !busy && cooldown == 0 && EMAIL_PATTERN.matches(email.trim()),
+                            modifier = Modifier.height(56.dp),
                             shape = RoundedCornerShape(16.dp),
                         ) {
                             Text(
@@ -1203,21 +1213,21 @@ private fun EmailDialog(
                             )
                         }
                     }
-                    }
                     if (codeSentFor == "${if (mode == "bind") "bind" else "recovery"}:${email.trim().lowercase()}") {
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f),
                         ) {
                             Text(
                                 text = "$codeSentTo ${email.trim()}",
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
                             )
                         }
                     }
+                }
                 }
 
                 OutlinedTextField(
@@ -1225,7 +1235,7 @@ private fun EmailDialog(
                     onValueChange = { if (it.length <= 128) password = it },
                     modifier = Modifier.fillMaxWidth(),
                     textStyle = MaterialTheme.typography.bodyMedium,
-                    shape = fieldShape,
+                    shape = RoundedCornerShape(16.dp),
                     singleLine = true,
                     label = { Text(stringResource(Res.string.pf_email_password_label)) },
                     placeholder = { Text(stringResource(Res.string.pf_email_password_hint)) },
@@ -1251,7 +1261,7 @@ private fun EmailDialog(
                         onValueChange = { if (it.length <= 128) passwordAgain = it },
                         modifier = Modifier.fillMaxWidth(),
                         textStyle = MaterialTheme.typography.bodyMedium,
-                        shape = fieldShape,
+                        shape = RoundedCornerShape(16.dp),
                         singleLine = true,
                         label = { Text(stringResource(Res.string.pf_email_password_again)) },
                         visualTransformation = if (passwordAgainVisible) VisualTransformation.None else PasswordVisualTransformation(),
@@ -1272,17 +1282,31 @@ private fun EmailDialog(
                 }
 
                 message?.let { line ->
-                    Text(
-                        text = line,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (line == codeSentText || line == recoveryDone) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                    )
+                    val positive = line == recoveryDone
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (positive) {
+                            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f)
+                        } else {
+                            MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.78f)
+                        },
+                    ) {
+                        Text(
+                            text = line,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (positive) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onErrorContainer,
+                        )
+                    }
                 }
 
                 Button(
                     onClick = { submit() },
                     enabled = !busy,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp),
                     shape = RoundedCornerShape(18.dp),
                 ) {
                     if (busy) {
@@ -1301,15 +1325,16 @@ private fun EmailDialog(
 @Composable
 private fun EmailModeTab(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Surface(
-        modifier = modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick),
-        shape = RoundedCornerShape(14.dp),
-        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+        modifier = modifier.clip(RoundedCornerShape(13.dp)).clickable(onClick = onClick),
+        shape = RoundedCornerShape(13.dp),
+        color = if (selected) MaterialTheme.colorScheme.surface else Color.Transparent,
+        shadowElevation = if (selected) 2.dp else 0.dp,
     ) {
         Text(
             text = label,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 11.dp),
             style = MaterialTheme.typography.labelLarge,
-            color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

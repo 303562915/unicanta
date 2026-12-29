@@ -246,9 +246,9 @@ fun markdownInline(
  * （[appendMarked] 里先判空，[floorRefEndAt] 一次都不跑），所以"不传参数 = 输出与改动前逐项一致"
  * 是**结构性**成立，不靠以后每次改代码时自觉。
  *
- * 引用块有两种画法：首行认得出「楼层号 / 作者 / 冒号」的（本仓「引用回复」塞进正文的那段，见
- * `ui/screen/PostsSection.kt:1816-1822` 的 `quoteComment`）画成 [QuoteCard]，其余引用块**一个像素
- * 都不动**，还是下面那个 6% 底 + 8dp 圆角的普通引用。识别为什么这么保守见 [parseFloorQuote]，
+ * 引用块有两种画法：首行认得出「楼层号 / 作者 / 冒号」的（旧版本引用回复的历史格式）画成
+ * [QuoteCard]，其余引用块**一个像素都不动**，还是下面那个 6% 底 + 8dp 圆角的普通引用。
+ * 识别为什么这么保守见 [parseFloorQuote]，
  * 卡片为什么整卡不吃点击、为什么只露 4 行见 [QuoteCard]。
  *
  * 递归渲染（引用卡里的正文）走同文件里那个带 `quoteDepth` 的 [MiniMarkdownContent]：这个公开函数
@@ -731,8 +731,8 @@ private fun blockMargins(block: MdBlock): BlockMargins = when (block) {
  * 一条「楼层引用」拆出来的三部分：楼层号、作者、被引用的正文。
  *
  * [floor] 可以是 null：两种写法都要认 —— `> #12 张三：…` 与 `> 张三：…`。注意本仓现在的
- * `quoteComment`（`ui/screen/PostsSection.kt:1816-1822`）写进去的是**后一种**（`"> ${作者}：$snippet\n"`，
- * head 里没有楼层号），带 `#N` 的那种是历史格式/用户自己编辑过的形态；两者都拆成同样的三件东西，
+ * 旧版本的引用回复写进去的是**后一种**（`"> ${作者}：$snippet\n"`，head 里没有楼层号），
+ * 带 `#N` 的那种是另一种历史格式/用户自己编辑过的形态；两者都拆成同样的三件东西，
  * 后者首行只写「回复 作者」。拆出来的形状与参考实现从 `aside.quote` 上取的属性一一对应
  * （`lib/widgets/markdown_editor/markdown_renderer.dart:437-491`：`data-post` 是楼层号、
  * 首个字段是显示名），那边也是"作者、楼层号、正文"三件东西分开存，而不是把首行当一整句留着。
@@ -754,8 +754,7 @@ private const val QuoteHeadStopChars = "。，、；！？…"
  *
  * ## 认的两种写法
  *
- * 本仓「引用回复」把这样一段塞进正文（`ui/screen/PostsSection.kt:1816-1822` 的 `quoteComment`，
- * head 是 `"> ${作者}：$snippet\n"`）：
+ * 旧版本「引用回复」把这样一段塞进正文（head 是 `"> ${作者}：$snippet\n"`）：
  *
  * ```
  * > #12 张三：被引用的原文第一行
