@@ -1279,7 +1279,6 @@
     <string name="posts_reply_deleted">已删除回帖</string>
     <string name="posts_delete_failed">没删掉：%1$s</string>
     <string name="posts_only_author_delete">只有作者本人能删</string>
-    <string name="posts_quoted">已引用，写完点发送</string>
     <string name="posts_report_copied">举报内容已复制，请发到反馈群</string>
     <string name="posts_copied">帖子已复制</string>
     <string name="posts_copied_short">已复制</string>
@@ -1304,7 +1303,6 @@
     <string name="posts_share_group">分享到群聊</string>
     <string name="posts_share_group_done">已分享到群聊</string>
     <string name="posts_no_replies">还没有人回。</string>
-    <string name="posts_quote_reply">引用回复</string>
     <string name="posts_related">相关帖子</string>
     <string name="posts_back_to_start">回到开头</string>
     <string name="posts_save_label">收藏</string>
@@ -2508,7 +2506,6 @@
     <string name="ct_hours_ago">%1$d小时前</string>
     <string name="ct_days_ago">%1$d天前</string>
     <string name="ct_months_ago">%1$d个月前</string>
-    <string name="posts_quote_head">> %1$s：%2$s</string>
     <string name="posts_save_a11y">收藏</string>
     <string name="posts_unsave_a11y">取消收藏</string>
     <string name="pr_off_topic">离题</string>

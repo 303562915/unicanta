@@ -355,7 +355,6 @@ import io.github.samolego.canta.generated.resources.posts_only_author_delete
 import io.github.samolego.canta.generated.resources.posts_only_author_edit
 import io.github.samolego.canta.generated.resources.posts_publish_failed_hint
 import io.github.samolego.canta.generated.resources.posts_published
-import io.github.samolego.canta.generated.resources.posts_quoted
 import io.github.samolego.canta.generated.resources.posts_reached_end
 import io.github.samolego.canta.generated.resources.posts_reply_deleted
 import io.github.samolego.canta.generated.resources.posts_reply_failed
@@ -396,7 +395,6 @@ import io.github.samolego.canta.generated.resources.posts_only_user_count
 import io.github.samolego.canta.generated.resources.posts_participants
 import io.github.samolego.canta.generated.resources.posts_participants_a11y
 import io.github.samolego.canta.generated.resources.posts_pinned
-import io.github.samolego.canta.generated.resources.posts_quote_reply
 import io.github.samolego.canta.generated.resources.posts_related
 import io.github.samolego.canta.generated.resources.posts_reply
 import io.github.samolego.canta.generated.resources.posts_reply_count
@@ -510,7 +508,6 @@ import io.github.samolego.canta.generated.resources.posts_tool_table
 import io.github.samolego.canta.generated.resources.posts_tool_card
 import io.github.samolego.canta.generated.resources.posts_card_search_hint
 import io.github.samolego.canta.generated.resources.posts_card_empty
-import io.github.samolego.canta.generated.resources.posts_quote_head
 import io.github.samolego.canta.generated.resources.posts_save_a11y
 import io.github.samolego.canta.generated.resources.posts_unsave_a11y
 import io.github.samolego.canta.generated.resources.pr_inappropriate
@@ -1669,7 +1666,6 @@ internal fun PostsScreen(
     val txtReplyDeleted = stringResource(Res.string.posts_reply_deleted)
     val txtDeleteFailed = stringResource(Res.string.posts_delete_failed)
     val txtOnlyAuthorDelete = stringResource(Res.string.posts_only_author_delete)
-    val txtQuoted = stringResource(Res.string.posts_quoted)
     val txtReportCopied = stringResource(Res.string.posts_report_copied)
     val txtCopied = stringResource(Res.string.posts_copied)
     val txtCopiedShort = stringResource(Res.string.posts_copied_short)
@@ -2132,15 +2128,14 @@ internal fun PostsScreen(
     var threadError by remember { mutableStateOf<String?>(null) }
     var reply by remember { mutableStateOf("") }
     /**
-     * 这一条回帖要挂到哪一楼下面（引用回复）。
+     * 这一条回帖要挂到哪一楼下面。
      *
      * null 表示"不是回复某一楼"，按普通回帖发。为什么是整条 [PostComment] 而不是只存一个 id：
      * 回复栏胶囊要写「回复 #N · 名字」，名字得从这条上取（[PostComment.author]），楼层号要
      * 靠它在 `thread.comments` 里的位置算 —— 只存 id 就得每次再去列表里反查一遍。
      *
      * 生命周期只有一处清空点：发送成功之后（见 [sendReply]）与离开详情页时（[openThread] /
-     * [closeThread]）。**不在引用后改主意时自动清**：写的人可能先引用了 A 又去引用 B，
-     * 那一次点击会直接把 [quoteComment] 覆盖成 B —— 这就是最新意图。
+     * [closeThread]）。不在选择后改主意时自动清：最后一次点中的楼层就是回复目标。
      */
     var replyTo by remember { mutableStateOf<PostComment?>(null) }
     /** 二次确认要删的那条帖子；null 表示没有待确认的删除。 */
@@ -2689,11 +2684,11 @@ internal fun PostsScreen(
         val text = reply.trim()
         if (text.isEmpty() || busyKey != null || openId <= 0L) return@send
         busyKey = "reply:$openId"
-        // 先把引用关系取到局部：launch 里发送成功那一刻要把 replyTo 清空，先读下来这两件事
+        // 先把回复关系取到局部：launch 里发送成功那一刻要把 replyTo 清空，先读下来这两件事
         // 才确定对得上（clear 之后 replyTo 就是 null 了）。
-        val quoteId = replyTo?.id ?: 0L
+        val replyToId = replyTo?.id ?: 0L
         scope.launch {
-            val count = current.comment(openId, text, author, replyToId = quoteId)
+            val count = current.comment(openId, text, author, replyToId = replyToId)
             busyKey = null
             if (count == null) {
                 platform.showMessage(txtReplyFailed.replace("%1\$s", current.reason ?: txtCheckNetwork))
@@ -2825,27 +2820,8 @@ internal fun PostsScreen(
         if (navigate != null) navigate(post) else openThread(post)
     }
 
-    /**
-     * 引用某一楼：把那句话做成 Markdown 引用塞进回复框，接着写就行。
-     *
-     * 同时**记下这一楼**（[replyTo]）——塞进文本框的只是一段字，后端不知道那是引用；真正让它
-     * 变成一条关系的是发帖时带上的 `p_reply_to_id`（见 [sendReply]）。
-     *
-     * 再点另一楼就覆盖：最新一次点击就是这句话要回的那一楼。
-     */
-    val anonAuthor = stringResource(Res.string.posts_anon)
-    val txtQuoteHead = stringResource(Res.string.posts_quote_head)
-    val quoteComment: (PostComment) -> Unit = quote@{ comment ->
-        val snippet = comment.body.lineSequence().firstOrNull().orEmpty().trim().take(40)
-        val head = if (snippet.isEmpty()) {
-            ""
-        } else {
-            txtQuoteHead.replace("%1\$s", comment.author.ifBlank { anonAuthor })
-                .replace("%2\$s", snippet) + "\n"
-        }
-        reply = (head + reply).take(POST_BODY_LIMIT)
+    val replyToComment: (PostComment) -> Unit = { comment ->
         replyTo = comment
-        platform.showMessage(txtQuoted)
     }
 
     /**
@@ -3301,7 +3277,7 @@ internal fun PostsScreen(
                 // 主楼动作行那颗星：与顶栏那颗星**同一个** lambda（见 [toggleOpenSaved]），
                 // 谁点都走 `toggleSaved + readsVersion++` 这一条路径。
                 onToggleSave = toggleOpenSaved,
-                onQuote = quoteComment,
+                onReplyToComment = replyToComment,
                 onCopy = {
                     thread?.post?.let { post ->
                         platform.copyToClipboard(copyablePost(post, clip))
@@ -4739,10 +4715,9 @@ private fun PostThreadPane(
      */
     resumeMark: Int? = null,
     /**
-     * 这一次发送要挂到哪一楼下面（引用回复）；null 表示普通回帖。
+     * 这一次发送要挂到哪一楼下面；null 表示普通回帖。
      *
-     * 只影响回复栏胶囊的文案（「回复 #N · 名字」）——正文里那段 `> 作者：…` 是另一件事
-     * （[onQuote] 塞进去的），两者可以并存，也允许人删掉正文里的引用段却仍然挂在那一楼下面。
+     * 只影响回复栏胶囊的文案（「回复 #N · 名字」）和发帖时携带的 `p_reply_to_id`；不会改动回复正文。
      */
     replyTo: PostComment? = null,
     onReplyChange: (String) -> Unit,
@@ -4757,7 +4732,7 @@ private fun PostThreadPane(
     onBoost: (String) -> Unit = {},
     /** 撤掉自己发的一条 boost（长按气泡）；由 [PostsScreen] 落地。 */
     onDeleteBoost: (PostBoost) -> Unit = {},
-    onQuote: (PostComment) -> Unit,
+    onReplyToComment: (PostComment) -> Unit,
     onCopy: () -> Unit,
     /**
      * 复制**某一楼**（`#N` + 作者 + 日期 + 正文）。
@@ -5450,7 +5425,7 @@ private fun PostThreadPane(
                             // 不复用按楼层 id 记的那个 Set。
                             bodyExpanded = opBodyExpanded,
                             onToggleBody = { opBodyExpanded = !opBodyExpanded },
-                            // 主楼正文里的 `#N` 也可点：引用回复常被人写在主楼里（编辑过的主楼也会带）。
+                            // 主楼正文里的 `#N` 也可点：编辑过的主楼可能包含楼层引用。
                             onFloorRef = onFloorRef,
                             footer = {
                                 // 顺序照 fluxdo `post_action_bar.dart:263-281`：
@@ -5802,7 +5777,7 @@ private fun PostThreadPane(
                             },
                             onFloorRef = onFloorRef,
                             footer = {
-                                // 动作行左起：**「N 条回复」胶囊**（有子回复时才有）+ 「引用回复」圆钮，
+                                // 动作行左起：**「N 条回复」胶囊**（有子回复时才有）+ 「回复」圆钮，
                                 // 右端一颗「更多」（`MoreVert`）。
                                 // 参考里"查看直接回复"是动作行上单独一颗按钮（`post_action_bar.dart`
                                 // 的 replies 按钮 + `post_replies_list.dart` 的收起按钮），
@@ -5813,6 +5788,10 @@ private fun PostThreadPane(
                                 // `Spacer(weight(1f))` 把右侧动作顶到行尾（主楼的动作行也是这么写的）。
                                 val kids = repliesOf[comment.id].orEmpty()
                                 val expanded = comment.id in expandedRepliesFloors
+                                val collapseReplies = {
+                                    listState.keepReplyTailOnCollapse("c-${comment.id}")
+                                    expandedRepliesFloors = expandedRepliesFloors - comment.id
+                                }
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -5852,10 +5831,10 @@ private fun PostThreadPane(
                                             active = expanded,
                                             enabled = true,
                                             onClick = {
-                                                expandedRepliesFloors = if (expanded) {
-                                                    expandedRepliesFloors - comment.id
+                                                if (expanded) {
+                                                    collapseReplies()
                                                 } else {
-                                                    expandedRepliesFloors + comment.id
+                                                    expandedRepliesFloors = expandedRepliesFloors + comment.id
                                                 }
                                             },
                                         )
@@ -5864,10 +5843,10 @@ private fun PostThreadPane(
                                     Spacer(modifier = Modifier.weight(1f))
                                     if (!shown.locked && authorId.isNotBlank()) {
                                         FloorCircleButton(
-                                            label = stringResource(Res.string.posts_quote_reply),
+                                            label = stringResource(Res.string.posts_reply),
                                             tint = scheme.onSurfaceVariant,
                                             onClick = {
-                                                onQuote(comment)
+                                                onReplyToComment(comment)
                                                 composerOpen = true
                                             },
                                         ) {
@@ -5906,10 +5885,7 @@ private fun PostThreadPane(
                                         replies = repliesOf[comment.id].orEmpty(),
                                         floorLabelOf = floorLabelOf,
                                         onJump = onJumpToFloor,
-                                        onCollapse = {
-                                            listState.keepReplyTailOnCollapse("c-${comment.id}")
-                                            expandedRepliesFloors = expandedRepliesFloors - comment.id
-                                        },
+                                        onCollapse = collapseReplies,
                                         // 嵌套楼正文里的 `#N`：同一条换算、同一个落位函数。
                                         // 点整行仍然跳它自己那一层，点号跳号指到的那一层。
                                         onFloorRef = onFloorRef,
@@ -7778,7 +7754,7 @@ private fun FloorReplyIndicator(
 /**
  * 一层楼：左边头像，右边作者、楼层号、时间与正文，底下一行动作。
  *
- * [floorLabel] 是 `#1` / `#2` —— 楼层号让"第几层"这件事一眼对得上，也是引用回复的抓手。
+ * [floorLabel] 是 `#1` / `#2` —— 楼层号让"第几层"这件事一眼对得上，也是正文楼层引用的目标。
  *
  * 注意：fluxdo 的**主楼也是 `#1`**，没有「楼主」这种写法
  * （`post_header_section.dart:356` 的 `'#${post.postNumber}'`）。
@@ -7814,8 +7790,7 @@ private fun PostFloorCard(
     /**
      * 正文里的 `#N` 楼层引用被点时的回调（`MiniMarkdown` 的 `onFloorRef`）。
      *
-     * 本仓的引用回复会把 `> #N 作者：…` 塞进正文（见 `quoteComment`），那些数字本来只是死文字；
-     * 接上这条之后点一下就到那一层 —— 与「回复 #N · 名字」指示条同一个落点。
+     * 正文 Markdown 引用里的 `#N` 可以点到对应楼层 —— 与「回复 #N · 名字」指示条同一个落点。
      *
      * 默认 null：编辑器预览、回复历史卡等**没有"跳转"语义**的地方不传，`#N` 保持普通文字。
      * （楼层号 → 楼层 id 的换算是调用点的事：`#1` 是主楼、`#2` 起对应 `comments[0]`。）
@@ -8085,7 +8060,7 @@ private fun PostFloorCard(
                                     lineHeight = FOLDED_BODY_LINE_HEIGHT,
                                 ),
                                 color = scheme.onSurface,
-                                // 正文里的 `#N` 变可点（引用回复塞进来的 `> #N 作者：…` 就是它）：
+                                // 正文里的 `#N` 变可点（包括旧版本引用回复写入的 `> #N 作者：…`）：
                                 // 传 null 时 `MiniMarkdown` 走短路，`#N` 仍是普通文字，输出与改动前一致。
                                 onFloorRef = onFloorRef,
                             )
@@ -9213,10 +9188,8 @@ private fun ReplyBar(
                             when {
                                 locked -> stringResource(Res.string.posts_topic_closed)
                                 !enabled -> stringResource(Res.string.posts_login_to_reply)
-                                // 引用回复优先于草稿摘要：这一句说明"这条要挂到哪一楼下面"，
-                                // 比摘要更该先说。引用状态和草稿是分开的两件事（人格化一点说：
-                                // 引用了哪一楼，跟正文写了几个字无关；正文可以一个字没写就
-                                // 已经选好了要回的那一楼）。
+                                // 回复目标优先于草稿摘要：这一句说明"这条要挂到哪一楼下面"；
+                                // 它与正文分开，选择目标不会改动已有草稿。
                                 replyTo != null -> {
                                     val (floor, name) = replyTo
                                     if (floor.isEmpty()) {

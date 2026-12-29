@@ -1344,7 +1344,6 @@
     <string name="posts_reply_deleted">Reply deleted</string>
     <string name="posts_delete_failed">Couldn't delete: %1$s</string>
     <string name="posts_only_author_delete">Only the author can delete</string>
-    <string name="posts_quoted">Quoted — send when you're done</string>
     <string name="posts_report_copied">Report copied — send it to the feedback group</string>
     <string name="posts_copied">Post copied</string>
     <string name="posts_copied_short">Copied</string>
@@ -1369,7 +1368,6 @@
     <string name="posts_share_group">Share to group</string>
     <string name="posts_share_group_done">Shared to group</string>
     <string name="posts_no_replies">No replies yet.</string>
-    <string name="posts_quote_reply">Quote reply</string>
     <string name="posts_related">Related posts</string>
     <string name="posts_back_to_start">Back to top</string>
     <string name="posts_save_label">Save</string>
@@ -2572,7 +2570,6 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="ct_hours_ago">%1$d h ago</string>
     <string name="ct_days_ago">%1$d d ago</string>
     <string name="ct_months_ago">%1$d mo ago</string>
-    <string name="posts_quote_head">> %1$s：%2$s</string>
     <string name="posts_save_a11y">Save this post</string>
     <string name="posts_unsave_a11y">Remove from saved</string>
     <string name="pr_off_topic">Off topic</string>
