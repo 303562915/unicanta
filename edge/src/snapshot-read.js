@@ -10,6 +10,9 @@ import { resolveIdentity } from "./identity.js";
 
 const MAX_LIMIT = 100;
 const DEFAULT_LIMIT = 30;
+// 清单缓存键的版本：改了清单语义或手工推进了 loaded_at 时递增，避开 colo 里
+// 上一版 30 分钟 TTL 的旧清单（否则 D1 已是新时间，接口还会继续发旧 age）。
+const MANIFEST_CACHE_KEY_VERSION = "v2";
 const SNAPSHOT_SQL = `
   SELECT generation, row_count, loaded_at FROM snapshot_metadata WHERE domain = ?
 `;
@@ -485,7 +488,7 @@ function cursorOf(row) {
  */
 function manifestCacheKey(domain, table) {
   return new Request(
-    `https://unicanta-edge.internal/snapshot-manifest/${encodeURIComponent(domain)}/${encodeURIComponent(table)}`,
+    `https://unicanta-edge.internal/snapshot-manifest/${MANIFEST_CACHE_KEY_VERSION}/${encodeURIComponent(domain)}/${encodeURIComponent(table)}`,
     { method: "GET" },
   );
 }
