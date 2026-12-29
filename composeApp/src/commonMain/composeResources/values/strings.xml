@@ -4533,5 +4533,6 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="discovery_survey_link_hint">Link (optional; Douyin or Other)</string>
     <string name="discovery_survey_skip">Skip · don’t ask again</string>
     <string name="discovery_survey_submit">Submit</string>
+    <string name="discovery_survey_thanks">Thanks for helping!</string>
 </resources>
 

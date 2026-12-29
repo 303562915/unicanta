@@ -145,6 +145,7 @@ import io.github.samolego.canta.data.imagebed.ImageBed
 import io.github.samolego.canta.data.recommend.newAppliedSince
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.ct_report_failed
+import io.github.samolego.canta.generated.resources.discovery_survey_thanks
 import io.github.samolego.canta.generated.resources.ct_report_submitted
 import io.github.samolego.canta.generated.resources.airport_auth_title
 import io.github.samolego.canta.generated.resources.airport_auth_subtitle
@@ -1270,6 +1271,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     val discoverySurveyPendingId by deps.settings.discoverySurveyPendingIdFlow.collectAsStateWithLifecycle("")
     var discoverySurveyShownThisRun by remember { mutableStateOf(false) }
     var discoverySurveyCompleting by remember { mutableStateOf(false) }
+    val discoverySurveyThanks = stringResource(Res.string.discovery_survey_thanks)
     val finishDiscoverySurvey = { source: String, link: String ->
         if (!discoverySurveyCompleting) {
             discoverySurveyCompleting = true
@@ -1277,6 +1279,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
             coroutineScope.launch {
                 if (deps.settings.setDiscoverySurveyAnswer(source, link, id)) {
                     discoverySurveyShownThisRun = false
+                    if (source != "skipped") platform.showMessage(discoverySurveyThanks)
                 } else {
                     discoverySurveyCompleting = false
                 }
