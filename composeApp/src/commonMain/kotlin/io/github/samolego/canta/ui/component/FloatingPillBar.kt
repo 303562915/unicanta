@@ -632,7 +632,7 @@ private fun dockGestures(
                         val change = event.changes.firstOrNull { it.id == down.id }
                         if (change == null || change.isConsumed) {
                             previousTap = 0L
-                            motion.release()
+                            motion.cancelPress()
                             break
                         }
                         tracker.addPosition(change.uptimeMillis, change.position)
@@ -683,7 +683,7 @@ private fun dockGestures(
                     }
                 }
             } finally {
-                motion.release()
+                motion.cancelPress()
             }
         }
 }

@@ -61,7 +61,7 @@ class DockSpringTest {
     }
 
     @Test
-    fun cancelledDragReleasesPullAndClearsHover() {
+    fun cancelledDragImmediatelyLowersLensAndReleasesPull() {
         val motion = DockMotion(initialIndex = 1, count = 3)
         motion.pointAt(1.4f, 1)
         repeat(60) { motion.step(1f / 60f) }
@@ -71,7 +71,8 @@ class DockSpringTest {
         motion.press(1)
         motion.drag(2.2f, 8f)
         repeat(30) { motion.step(1f / 60f) }
-        motion.release()
+        motion.cancelPress()
+        assertEquals(0f, motion.lift.value)
         repeat(240) { motion.step(1f / 60f) }
         assertEquals(1f, motion.lens.value)
         assertEquals(0f, motion.stretch.value)

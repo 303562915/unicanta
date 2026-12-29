@@ -111,4 +111,17 @@ internal class DockMotion(initialIndex: Int, count: Int, private val wake: () ->
         glowSpread.animateTo(1f, 500)
         wake()
     }
+
+    fun cancelPress() {
+        if (!pressed) return
+        pressed = false
+        dropping = false
+        lift.jumpTo(0f)
+        lens.animateTo(rest(), 260, 0.18f)
+        swell.animateTo(0f, 311, 0.593f)
+        stretch.animateTo(0f, 311, 0.593f)
+        glow.animateTo(0f, 500)
+        glowSpread.animateTo(1f, 500)
+        wake()
+    }
 }
