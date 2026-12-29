@@ -248,26 +248,7 @@
   "url": "https://xnyun.wiki/#register?code=D6Cc4RiM"
  },
  {
-  "agrees": 15,
-  "approved": true,
-  "author": "管理员",
-  "author_id": "admin",
-  "created_at": "2026-12-27T09:37:28.251000Z",
-  "detail": {
-   "note": "官网套餐：体验版 50GB/2 台/100Mbps ¥5/月；轻享版 100GB/3 台/400Mbps ¥10/月；悦享版 200GB/5 台/500Mbps ¥20/月；畅享版 400GB 起/8 台/800Mbps ¥39/月。静态家宽：美国 AT&T 420GB/5 台/600Mbps ¥30/月，Windstream 同规格 ¥30/月；AT&T 基础版 250GB/5 台/500Mbps ¥20/月。动态家宽：日本软银 850GB/5 台/1000Mbps ¥60/月；美国 AT&T 550GB/5 台/800Mbps ¥40/月；美国 T-Mobile 同规格 ¥40/月。全球家宽：1600GB/8 台/1000Mbps ¥198/月；100GB/8 台/1000Mbps ¥299.90 永久。按量线路单价：直连 ¥0.15/GB（×1）、中转 ¥0.45/GB（×3）、透传专线 ¥0.90/GB（×6）、三网优化 ¥1.50/GB（×10）。邀请注册首单 8.8 折；价格、库存以官网实时页面为准。",
-   "price": "按量 ¥0.15/GB 起；包月 ¥5 起；全球不限时套餐 ¥299.90"
-  },
-  "disagrees": 2,
-  "id": 1798364248251469,
-  "kind": "airport",
-  "name": "苏菲家宽",
-  "rating_count": 1,
-  "stars": 4,
-  "summary": "住宅家宽 IP 服务，包含按量上网、包月套餐、静态/动态住宅 IP 与全球家宽套餐；具体价格和库存以官网实时页面为准。",
-  "url": "https://sufe.us/register?code=5TadypGs"
- },
- {
-  "agrees": 16,
+  "agrees": 17,
   "approved": true,
   "author": "运营方",
   "author_id": "10003",
@@ -288,6 +269,25 @@
   "stars": 0,
   "summary": "",
   "url": "https://feimiaoyun.xyz/#/register?code=d6BwB4fz"
+ },
+ {
+  "agrees": 15,
+  "approved": true,
+  "author": "管理员",
+  "author_id": "admin",
+  "created_at": "2026-12-27T09:37:28.251000Z",
+  "detail": {
+   "note": "官网套餐：体验版 50GB/2 台/100Mbps ¥5/月；轻享版 100GB/3 台/400Mbps ¥10/月；悦享版 200GB/5 台/500Mbps ¥20/月；畅享版 400GB 起/8 台/800Mbps ¥39/月。静态家宽：美国 AT&T 420GB/5 台/600Mbps ¥30/月，Windstream 同规格 ¥30/月；AT&T 基础版 250GB/5 台/500Mbps ¥20/月。动态家宽：日本软银 850GB/5 台/1000Mbps ¥60/月；美国 AT&T 550GB/5 台/800Mbps ¥40/月；美国 T-Mobile 同规格 ¥40/月。全球家宽：1600GB/8 台/1000Mbps ¥198/月；100GB/8 台/1000Mbps ¥299.90 永久。按量线路单价：直连 ¥0.15/GB（×1）、中转 ¥0.45/GB（×3）、透传专线 ¥0.90/GB（×6）、三网优化 ¥1.50/GB（×10）。邀请注册首单 8.8 折；价格、库存以官网实时页面为准。",
+   "price": "按量 ¥0.15/GB 起；包月 ¥5 起；全球不限时套餐 ¥299.90"
+  },
+  "disagrees": 2,
+  "id": 1798364248251469,
+  "kind": "airport",
+  "name": "苏菲家宽",
+  "rating_count": 1,
+  "stars": 4,
+  "summary": "住宅家宽 IP 服务，包含按量上网、包月套餐、静态/动态住宅 IP 与全球家宽套餐；具体价格和库存以官网实时页面为准。",
+  "url": "https://sufe.us/register?code=5TadypGs"
  },
  {
   "agrees": 14,

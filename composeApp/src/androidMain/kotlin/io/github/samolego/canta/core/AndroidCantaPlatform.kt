@@ -1549,6 +1549,7 @@ class AndroidCantaPlatform(
      * 一份本机私有、能活过卸载的随机值。
      */
     private val DEVICE_ANCHOR_FILE = "canta-device-id"
+    private val DEVICE_KEY_FILE = "canta-device-key"
     private val DEVICE_ANCHOR_LENGTH = 32
 
     /** 恢复码在公共目录里的文件名（明文副本，见 [recoveryCode]）。 */
@@ -1599,8 +1600,17 @@ class AndroidCantaPlatform(
     }.getOrNull().orEmpty()
 
     private fun computeDeviceKey(): String {
+        // 清数据会删掉应用私有设置，但 Download/Canta 里这份只含查找键（不是登录 token）
+        // 的文件会留下。系统升级会改变 Build.FINGERPRINT，若每次重新计算就会得到新 key；
+        // 先复用已经绑定的 key，避免更新系统/清数据后被服务端当成新账号。
+        storedDeviceKey()?.let { return it }
         val androidId = androidIdOrEmpty()
-        val raw = if (isAndroidIdUsable(androidId)) {
+        // 兼容 4.3.0 之前 ANDROID_ID 读不到时写下的公共锚点：如果它还在，必须优先继续用
+        // 原来的 key。否则系统后来又能读到 ANDROID_ID 时，清数据/重装会把同一台手机拆成新号。
+        val legacyAnchor = deviceAnchor(createIfMissing = false)
+        val raw = if (legacyAnchor != null) {
+            listOf("anchor", legacyAnchor, Build.FINGERPRINT, context.packageName)
+        } else if (isAndroidIdUsable(androidId)) {
             // 读得到、而且能区分机器：**老算法一个字都不改**，线上已经绑好的 device_key 全部继续有效。
             listOf(androidId, Build.FINGERPRINT, Build.MANUFACTURER, Build.MODEL, context.packageName)
         } else {
@@ -1618,7 +1628,55 @@ class AndroidCantaPlatform(
                 listOf("mediadrm", mediaId, context.packageName)
             }
         }
-        return sha256Hex(raw.joinToString("|"))
+        return sha256Hex(raw.joinToString("|")).also { saveStoredDeviceKey(it) }
+    }
+
+    /** 设备键只是查找键，token 仍是登录秘密；存到公共目录只为跨清数据/系统升级保持同一身份。 */
+    private fun storedDeviceKey(): String? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+        return runCatching {
+            val resolver = context.contentResolver
+            val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            val folder = "${Environment.DIRECTORY_DOWNLOADS}/Canta/"
+            val uri = resolver.query(
+                collection,
+                arrayOf(MediaStore.MediaColumns._ID),
+                "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND ${MediaStore.MediaColumns.RELATIVE_PATH} = ?" +
+                    " AND ${MediaStore.MediaColumns.OWNER_PACKAGE_NAME} = ?",
+                arrayOf(DEVICE_KEY_FILE, folder, context.packageName),
+                null,
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) ContentUris.withAppendedId(collection, cursor.getLong(0)) else null
+            } ?: return null
+            val stored = resolver.openInputStream(uri)?.use { it.readBytes().decodeToString().trim() }.orEmpty()
+            stored.takeIf { it.length == 64 && it.all { ch -> ch in '0'..'9' || ch in 'a'..'f' } }
+        }.getOrNull()
+    }
+
+    private fun saveStoredDeviceKey(key: String) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        runCatching {
+            val resolver = context.contentResolver
+            val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            val folder = "${Environment.DIRECTORY_DOWNLOADS}/Canta/"
+            val existing = resolver.query(
+                collection,
+                arrayOf(MediaStore.MediaColumns._ID),
+                "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND ${MediaStore.MediaColumns.RELATIVE_PATH} = ?" +
+                    " AND ${MediaStore.MediaColumns.OWNER_PACKAGE_NAME} = ?",
+                arrayOf(DEVICE_KEY_FILE, folder, context.packageName),
+                null,
+            )?.use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else null }
+            val uri = if (existing != null) ContentUris.withAppendedId(collection, existing) else {
+                val values = ContentValues().apply {
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, DEVICE_KEY_FILE)
+                    put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, folder)
+                }
+                resolver.insert(collection, values) ?: return
+            }
+            resolver.openOutputStream(uri, "wt")?.use { it.write(key.toByteArray()) }
+        }
     }
 
     /**
@@ -1655,7 +1713,7 @@ class AndroidCantaPlatform(
      * 调用方退回「只按本地随机 token」，也就是这台机器重装算新人：宁可丢一次身份，也不让
      * 两台手机共用一个号。
      */
-    private fun deviceAnchor(): String? {
+    private fun deviceAnchor(createIfMissing: Boolean = true): String? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
         return runCatching {
             val resolver = context.contentResolver
@@ -1679,6 +1737,7 @@ class AndroidCantaPlatform(
                     return stored
                 }
             }
+            if (!createIfMissing) return null
 
             val fresh = buildString(DEVICE_ANCHOR_LENGTH) {
                 while (length < DEVICE_ANCHOR_LENGTH) {
