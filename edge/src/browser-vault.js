@@ -175,6 +175,55 @@ async function payloadMatches(env, userId, expectedPayload, token) {
   }
 }
 
+function parseVaultEntries(text) {
+  const value = JSON.parse(text);
+  if (!Array.isArray(value)) throw new Error("invalid_vault_entries");
+  return value;
+}
+
+function mergeVaultEntries(existingText, incomingText, deletedHosts) {
+  const entries = new Map();
+  for (const entry of parseVaultEntries(existingText)) {
+    if (entry && typeof entry.host === "string") entries.set(entry.host, entry);
+  }
+  for (const host of deletedHosts) entries.delete(host);
+  for (const entry of parseVaultEntries(incomingText)) {
+    if (entry && typeof entry.host === "string") entries.set(entry.host, entry);
+  }
+  return JSON.stringify([...entries.values()]);
+}
+
+function parseDeletedHosts(value) {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((host) => typeof host === "string")
+    .map((host) => host.trim())
+    .filter(Boolean)
+    .slice(0, 1000);
+}
+
+async function decryptExistingVaultPayload(env, userId, payload) {
+  const vaultKey = await loadServerVaultKey(env, userId);
+  if (vaultKey) {
+    try {
+      return await decryptBase64(payload, vaultKey);
+    } catch {
+      // 旧令牌加密的行继续尝试旧令牌。
+    }
+  }
+  try {
+    const legacy = await env.DB.prepare(
+      "SELECT token_ciphertext FROM browser_vault_legacy_token WHERE user_id = ?",
+    ).bind(userId).first();
+    if (!legacy?.token_ciphertext) return null;
+    const legacyKey = await deriveKey(LEGACY_TOKEN_KEY_PREFIX, env.IDENTITY_HMAC_SECRET);
+    const token = await decryptBase64(legacy.token_ciphertext, legacyKey);
+    return await decryptForToken(payload, token);
+  } catch {
+    return null;
+  }
+}
+
 async function batch(env, statements) {
   if (typeof env.DB?.batch !== "function") throw new Error("batch_unavailable");
   return env.DB.batch(statements);
@@ -279,6 +328,7 @@ export async function browserVault(request, env = {}) {
   let payload;
   let expectedPayload = "";
   let rememberToken = false;
+  let deletedHosts = [];
   try {
     const raw = await request.text();
     if (raw.length > MAX_BODY_CHARS) return json({ error: "payload_too_large" }, 413);
@@ -286,6 +336,7 @@ export async function browserVault(request, env = {}) {
     if (body && body.rekey === true) return browserVaultRekey(request, env);
     rememberToken = body?.remember_token === true;
     expectedPayload = typeof body?.expected_payload === "string" ? body.expected_payload : "";
+    deletedHosts = parseDeletedHosts(body?.deleted_hosts);
     payload = body && typeof body.payload === "string" ? body.payload : "";
   } catch {
     return json({ error: "invalid_json" }, 400);
@@ -332,12 +383,35 @@ export async function browserVault(request, env = {}) {
     return json({ error: "token_seal_failed" }, 503);
   }
   let storedPayload = payload;
+  let incomingPlain = null;
   try {
-    const plain = await decryptForToken(payload, token);
-    const vaultKey = await ensureServerVaultKey(env, userId, now);
-    storedPayload = await encryptBase64(plain, vaultKey);
+    incomingPlain = await decryptForToken(payload, token);
+    parseVaultEntries(incomingPlain);
   } catch {
-    // 迁移表尚未就绪或旧客户端密文异常时保留原密文，当前令牌仍可解。
+    incomingPlain = null;
+  }
+  if (incomingPlain !== null) {
+    try {
+      const existing = await env.DB.prepare(
+        "SELECT payload FROM browser_vault WHERE user_id = ?",
+      ).bind(userId).first();
+      let mergedPlain = incomingPlain;
+      if (existing?.payload) {
+        const existingPlain = await decryptExistingVaultPayload(env, userId, existing.payload);
+        if (existingPlain === null) {
+          return json({ error: "vault_unreadable" }, 409);
+        }
+        mergedPlain = mergeVaultEntries(existingPlain, incomingPlain, deletedHosts);
+      } else if (deletedHosts.length > 0) {
+        mergedPlain = mergeVaultEntries("[]", incomingPlain, deletedHosts);
+      }
+      const vaultKey = await ensureServerVaultKey(env, userId, now);
+      storedPayload = await encryptBase64(mergedPlain, vaultKey);
+    } catch {
+      return json({ error: "vault_merge_failed" }, 503);
+    }
+  } else if (deletedHosts.length > 0) {
+    return json({ error: "vault_merge_failed" }, 400);
   }
   try {
     await batch(env, [

@@ -277,4 +277,58 @@ describe("browserVault D1 route", () => {
     expect(remembered.status).toBe(200);
     expect(await decryptLegacyToken(db.legacyTokens.get("10003"), env)).toBe(newToken);
   });
+
+  it("merges a new upload into the existing vault instead of replacing it", async () => {
+    const db = fakeDb();
+    const env = envOf(db);
+    const oldToken = "old-device-token";
+    const newToken = "new-device-token";
+    const oldKey = createHash("sha256")
+      .update(`unicanta-browser-vault-v1:${oldToken}`, "utf8")
+      .digest();
+    const newKey = createHash("sha256")
+      .update(`unicanta-browser-vault-v1:${newToken}`, "utf8")
+      .digest();
+    const existing = JSON.stringify([
+      { host: "a.example", username: "a", password: "1" },
+      { host: "b.example", username: "b", password: "2" },
+    ]);
+    const incoming = JSON.stringify([
+      { host: "c.example", username: "c", password: "3" },
+    ]);
+    expect((await browserVault(request("POST", { payload: encrypt(existing, oldKey) }, oldToken), env)).status).toBe(200);
+    expect((await browserVault(request("POST", { payload: encrypt(incoming, newKey) }, newToken), env)).status).toBe(200);
+
+    const loaded = await browserVault(request("GET", null, newToken), env);
+    const body = await loaded.json();
+    expect(JSON.parse(decrypt(body.payload, newKey)).map((entry) => entry.host).sort())
+      .toEqual(["a.example", "b.example", "c.example"]);
+  });
+
+  it("deletes only the hosts explicitly listed by the client", async () => {
+    const db = fakeDb();
+    const env = envOf(db);
+    const token = "device-token";
+    const key = createHash("sha256")
+      .update(`unicanta-browser-vault-v1:${token}`, "utf8")
+      .digest();
+    const existing = JSON.stringify([
+      { host: "a.example", username: "a", password: "1" },
+      { host: "b.example", username: "b", password: "2" },
+      { host: "c.example", username: "c", password: "3" },
+    ]);
+    expect((await browserVault(request("POST", { payload: encrypt(existing, key) }, token), env)).status).toBe(200);
+    const update = JSON.stringify([
+      { host: "a.example", username: "a", password: "1" },
+    ]);
+    expect((await browserVault(request("POST", {
+      payload: encrypt(update, key),
+      deleted_hosts: ["b.example"],
+    }, token), env)).status).toBe(200);
+
+    const loaded = await browserVault(request("GET", null, token), env);
+    const body = await loaded.json();
+    expect(JSON.parse(decrypt(body.payload, key)).map((entry) => entry.host).sort())
+      .toEqual(["a.example", "c.example"]);
+  });
 });

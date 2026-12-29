@@ -18,6 +18,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
@@ -28,7 +30,7 @@ import kotlinx.serialization.json.put
  * 应用内浏览器账号密码的云备份通道，走 Cloudflare D1（/api/v1/browser-vault）。
  *
  * 上传的 payload 已在客户端用身份 token 派生的密钥做过 AES-GCM，这里只负责发/收那段密文；
- * 服务端按 Cloudflare 身份存一行。不再经过 Supabase。
+ * 服务端按账号合并条目（同 host 更新，显式删除才移除），不再整份覆盖。不再经过 Supabase。
  */
 object BrowserVaultCloud {
     private const val MAX_PAYLOAD_CHARS = 200_000
@@ -62,16 +64,19 @@ object BrowserVaultCloud {
     /** 当前身份 token；没装客户端或还没身份时返回空串。 */
     suspend fun token(): String = runCatching { identityToken() }.getOrDefault("").trim()
 
-    suspend fun save(payload: String): Boolean = lock.withLock {
+    suspend fun save(payload: String, deletedHosts: List<String> = emptyList()): Boolean = lock.withLock {
         if (payload.isEmpty() || payload.length > MAX_PAYLOAD_CHARS) {
             lastError = "invalid_payload"
             lastFailureWasNetwork = false
             return@withLock false
         }
-        val reply = call(
-            method = "POST",
-            body = buildJsonObject { put("payload", payload) }.toString(),
-        ) ?: return@withLock false
+        val body = buildJsonObject {
+            put("payload", payload)
+            if (deletedHosts.isNotEmpty()) {
+                put("deleted_hosts", buildJsonArray { deletedHosts.forEach { add(it) } })
+            }
+        }.toString()
+        val reply = call(method = "POST", body = body) ?: return@withLock false
         if (reply.status in 200..299) {
             lastError = null
             lastFailureWasNetwork = false

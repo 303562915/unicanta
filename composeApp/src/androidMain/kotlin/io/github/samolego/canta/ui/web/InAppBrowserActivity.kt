@@ -551,16 +551,16 @@ private fun InAppBrowserScreen(
 
     var vaultDirty by remember { mutableStateOf(false) }
     var vaultUploading by remember { mutableStateOf(false) }
-    var vaultClearWhenEmpty by remember { mutableStateOf(false) }
+    var vaultPendingDeletes by remember { mutableStateOf<Set<String>>(emptySet()) }
 
-    /** 把当前整份账号密码加密后写进云端；同步中再次修改会在当前请求结束后补传最新版本。 */
-    fun uploadVault(notify: Boolean = false, clearWhenEmpty: Boolean = false) {
+    /** 把当前账号密码合并进云端；同步中再次修改会在当前请求结束后补传最新版本。 */
+    fun uploadVault(notify: Boolean = false, deletedHosts: List<String> = emptyList()) {
+        if (deletedHosts.isNotEmpty()) vaultPendingDeletes = vaultPendingDeletes + deletedHosts
         val snapshot = CredentialStore.all(context)
-        if (snapshot.isEmpty() && !clearWhenEmpty) {
+        if (snapshot.isEmpty() && vaultPendingDeletes.isEmpty()) {
             if (notify) toast(context, "本机还没有保存账号密码")
             return
         }
-        if (clearWhenEmpty) vaultClearWhenEmpty = true
         vaultDirty = true
         if (vaultUploading) return
         vaultUploading = true
@@ -571,18 +571,17 @@ private fun InAppBrowserScreen(
             do {
                 vaultDirty = false
                 val pending = CredentialStore.all(context)
+                val deletes = vaultPendingDeletes
+                vaultPendingDeletes = emptySet()
                 val token = BrowserVaultCloud.token()
-                lastSuccess = if (pending.isEmpty()) {
-                    if (vaultClearWhenEmpty) {
-                        vaultClearWhenEmpty = false
-                        BrowserVaultCloud.clear()
-                    } else {
-                        true
-                    }
+                val blob = CloudVaultCrypto.encrypt(CredentialStore.toJson(pending), token)
+                lastSuccess = if (blob == null) {
+                    vaultPendingDeletes = vaultPendingDeletes + deletes
+                    false
                 } else {
-                    vaultClearWhenEmpty = false
-                    val blob = CloudVaultCrypto.encrypt(CredentialStore.toJson(pending), token)
-                    blob != null && BrowserVaultCloud.save(blob)
+                    val ok = BrowserVaultCloud.save(blob, deletes.toList())
+                    if (!ok) vaultPendingDeletes = vaultPendingDeletes + deletes
+                    ok
                 }
                 lastError = BrowserVaultCloud.lastError
             } while (vaultDirty)
@@ -1166,7 +1165,7 @@ private fun InAppBrowserScreen(
                             if (savedHost == credential.host) savedHost = null
                         }
                         credentials = CredentialStore.all(context)
-                        uploadVault(clearWhenEmpty = true)
+                        uploadVault(deletedHosts = selected.map { it.host })
                     },
                     onBackup = { uploadVault(notify = true) },
                     onRestore = { restoreVault() },
@@ -1314,7 +1313,7 @@ private fun InAppBrowserScreen(
                     CredentialStore.remove(context, hostToClear)
                     savedHost = null
                     credentials = CredentialStore.all(context)
-                    uploadVault(clearWhenEmpty = true)
+                    uploadVault(deletedHosts = listOf(hostToClear))
                     toast(context, "已清除此站登录信息")
                 }))
             }
