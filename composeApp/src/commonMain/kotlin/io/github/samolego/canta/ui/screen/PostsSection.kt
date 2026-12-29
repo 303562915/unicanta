@@ -248,6 +248,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.core.CantaPlatform
@@ -5858,7 +5859,7 @@ private fun PostThreadPane(
                                                 }
                                             },
                                         )
-                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Spacer(modifier = Modifier.width(12.dp))
                                     }
                                     Spacer(modifier = Modifier.weight(1f))
                                     if (!shown.locked && authorId.isNotBlank()) {
@@ -5905,7 +5906,10 @@ private fun PostThreadPane(
                                         replies = repliesOf[comment.id].orEmpty(),
                                         floorLabelOf = floorLabelOf,
                                         onJump = onJumpToFloor,
-                                        onCollapse = { expandedRepliesFloors = expandedRepliesFloors - comment.id },
+                                        onCollapse = {
+                                            listState.keepReplyTailOnCollapse("c-${comment.id}")
+                                            expandedRepliesFloors = expandedRepliesFloors - comment.id
+                                        },
                                         // 嵌套楼正文里的 `#N`：同一条换算、同一个落位函数。
                                         // 点整行仍然跳它自己那一层，点号跳号指到的那一层。
                                         onFloorRef = onFloorRef,
@@ -8965,7 +8969,9 @@ private fun NestedRepliesList(
                     .fillMaxWidth()
                     .drawBehind {
                         val railWidth = NESTED_RAIL.toPx()
-                        val left = NESTED_RAIL_CENTER.toPx() - railWidth / 2f
+                        val start = NESTED_RAIL_CENTER.toPx()
+                        val center = if (layoutDirection == LayoutDirection.Rtl) size.width - start else start
+                        val left = center - railWidth / 2f
                         val avatarTop = NESTED_TILE_PAD.toPx()
                         val avatarBottom = avatarTop + NESTED_AVATAR.toPx()
                         val gap = NESTED_RAIL_GAP.toPx()
@@ -8988,11 +8994,13 @@ private fun NestedRepliesList(
                     }
                     .then(
                         if (jump != null) {
-                            Modifier.clickable(
-                                role = Role.Button,
-                                onClickLabel = stringResource(Res.string.posts_jump_floor_n, floor),
-                                onClick = jump,
-                            )
+                            Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(
+                                    role = Role.Button,
+                                    onClickLabel = stringResource(Res.string.posts_jump_floor_n, floor),
+                                    onClick = jump,
+                                )
                         } else {
                             Modifier
                         },
