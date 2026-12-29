@@ -19,6 +19,10 @@ name: 🔄 Edge snapshot refresh
 # 口径与取舍写在 `session-tasks/edge-snapshot-refresh.md`（本地），脚本头部也有一份。
 
 on:
+  schedule:
+    # Supabase 运行时已停用：定时轮次走 local 模式，只核对 D1 现有快照并推进
+    # loaded_at，避免 X-Snapshot-Age-Seconds 超过客户端 12 小时预算。
+    - cron: "0 */6 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -53,7 +57,6 @@ permissions:
 jobs:
   refresh:
     name: 🧊 Supabase → D1 public snapshots
-    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -77,9 +80,9 @@ jobs:
           CLOUDFLARE_D1_DATABASE_ID: 3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b
           SNAPSHOT_REFRESH_FREEZE: ${{ inputs.freeze == true && '1' || '' }}
           SNAPSHOT_REFRESH_ALLOW_EMPTY: ${{ inputs.allow_empty }}
-          # 默认留空 = 源失败时自动降级（正常源更新不变）；1 = 强制本地冻结；0 = 严格失败。
+          # Supabase 已不参与运行时；刷新的职责只剩核对 D1 现有快照并推进清单。
           SNAPSHOT_REFRESH_STALE_FALLBACK: ${{ inputs.stale_fallback }}
-          SNAPSHOT_SOURCE_MODE: ${{ inputs.local_mode == true && 'local' || '' }}
+          SNAPSHOT_SOURCE_MODE: local
         run: |
           set -euo pipefail
           if [ "${{ inputs.dry_run }}" = "true" ]; then
