@@ -130,7 +130,7 @@ fun AirportHubScreen(
         }
     // 只给内容层挂 backdrop；底栏本身在另一层，不包含在这个 layer 里，避免底栏透到自己。
     val glass = FlGlass.ofStored(liquidGlass)
-    val dockBackdrop = if (dockedNavBar) null else rememberDockBackdrop(glass)
+    val dockBackdrop = rememberDockBackdrop(glass, lensSeeThrough)
     val dockedSpace = if (dockedNavBar) dockedBarInset() else 0.dp
 
     Scaffold(
@@ -178,7 +178,7 @@ fun AirportHubScreen(
         LaunchedEffect(tab) { dock.show() }
         Box(modifier = Modifier.fillMaxSize().padding(padding).dockScroll(dockScroll)) {
             Box(
-                modifier = Modifier.fillMaxSize().padding(bottom = dockedSpace).dockBackdrop(dockBackdrop),
+                modifier = Modifier.fillMaxSize().dockBackdrop(dockBackdrop).padding(bottom = dockedSpace),
             ) {
                 when (tab) {
                 // 一张榜：所有机场，认同一票就是点赞，带价格 / 流量 / 周期筛选（见 [AirportRankTab]）。

@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -61,6 +60,11 @@ import io.github.samolego.canta.data.learning.ScriptChapter
 import io.github.samolego.canta.data.learning.ScriptGlyph
 import io.github.samolego.canta.data.learning.WordCategory
 import io.github.samolego.canta.data.learning.WordRating
+import io.github.samolego.canta.ui.component.BottomBarItem
+import io.github.samolego.canta.ui.component.FloatingPillBar
+import io.github.samolego.canta.ui.component.dockBackdrop
+import io.github.samolego.canta.ui.component.floatingBarInset
+import io.github.samolego.canta.ui.component.rememberDockBackdrop
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.fl.FlGlyph
 import io.github.samolego.canta.ui.fl.FlGlyphIcon
@@ -310,28 +314,26 @@ fun LanguageLearningScreen(
         }
     }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            ScreenTopBar(
-                title = "语言学习",
-                onNavigateBack = onNavigateBack,
-            )
-        },
-        bottomBar = {
-            BottomNav(
-                tab = tab,
-                onSelect = { tab = it },
-            )
-        },
-    ) { padding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
+    val dockBackdrop = rememberDockBackdrop()
+    Box(Modifier.fillMaxSize()) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize().dockBackdrop(dockBackdrop),
+            containerColor = MaterialTheme.colorScheme.background,
+            topBar = {
+                ScreenTopBar(
+                    title = "语言学习",
+                    onNavigateBack = onNavigateBack,
+                )
+            },
+        ) { padding ->
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .padding(bottom = floatingBarInset()),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
             item {
                 LanguagePicker(
                     current = language,
@@ -613,7 +615,26 @@ fun LanguageLearningScreen(
                     )
                 }
             }
+            }
         }
+        FloatingPillBar(
+            items = listOf(
+                BottomBarItem("learn", FlGlyphs.voiceWave, "学习", tab == 0),
+                BottomBarItem("stats", FlGlyphs.dashboard, "统计", tab == 1),
+                BottomBarItem("review", FlGlyphs.refresh, "复习", tab == 2),
+                BottomBarItem("settings", FlGlyphs.settings, "设置", tab == 3),
+            ),
+            onSelect = { key ->
+                tab = when (key) {
+                    "stats" -> 1
+                    "review" -> 2
+                    "settings" -> 3
+                    else -> 0
+                }
+            },
+            backdrop = dockBackdrop,
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
     }
 }
 
@@ -1000,23 +1021,6 @@ private fun LearningSectionSelector(section: Int, onSelect: (Int) -> Unit) {
         insetHorizontal = 0.dp,
         verticalPadding = 0.dp,
     )
-}
-
-@Composable
-private fun BottomNav(tab: Int, onSelect: (Int) -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    val labels = listOf("学习", "统计", "复习", "设置")
-    Surface(color = scheme.surface, shadowElevation = 8.dp) {
-        Box(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
-            FlSegmentedControl(
-                segments = labels.mapIndexed { index, label -> FlSegment("tab-$index", label) },
-                selectedIndex = tab,
-                onSelect = onSelect,
-                insetHorizontal = 12.dp,
-                verticalPadding = 5.dp,
-            )
-        }
-    }
 }
 
 @Composable

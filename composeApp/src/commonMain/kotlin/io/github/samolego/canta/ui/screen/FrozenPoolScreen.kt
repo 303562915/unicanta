@@ -206,7 +206,7 @@ fun FrozenPoolScreen(
     val googlePackages = remember { googleServiceApps.mapTo(HashSet()) { it.packageName } }
     // 底部底栏跟主底栏同一套外观：停靠/悬浮、液态玻璃、不透明度都从设置读。
     val dockedNavBar by settingsViewModel.dockedNavBar.collectAsStateWithLifecycle()
-    val dockBackdrop = if (dockedNavBar) null else rememberDockBackdrop()
+    val dockBackdrop = rememberDockBackdrop()
     val floatingSpace = if (dockedNavBar) 0.dp else floatingBarInset()
     var tagTarget by remember { mutableStateOf<String?>(null) }
 
@@ -756,8 +756,8 @@ fun FrozenPoolScreen(
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
         Column(
             modifier = Modifier.fillMaxSize()
-                .padding(bottom = if (dockedNavBar) dockedBarInset() else 0.dp)
-                .dockBackdrop(dockBackdrop),
+                .dockBackdrop(dockBackdrop)
+                .padding(bottom = if (dockedNavBar) dockedBarInset() else 0.dp),
             content = poolContent,
         )
         FloatingPillBar(
