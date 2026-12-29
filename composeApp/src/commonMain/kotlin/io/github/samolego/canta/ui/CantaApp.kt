@@ -3656,7 +3656,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                         }.getOrNull()
                     }.orEmpty()
                 var profileIdentity by remember { mutableStateOf(DeviceIdentity.remembered() ?: Identity("")) }
-                LaunchedEffect(owner, identityToken, identityUserIdNow) {
+                LaunchedEffect(owner, writtenIdentity.token, writtenIdentity.userId) {
                     profileIdentity = DeviceIdentity.current(deps.settings)
                 }
                 UserProfileScreen(
