@@ -51,6 +51,7 @@ import io.github.samolego.canta.ui.fl.colorOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.core.CantaPlatform
+import io.github.samolego.canta.data.community.AirportSavedStore
 import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.data.recommend.CommunityAirport
 import io.github.samolego.canta.ui.component.BottomBarItem
@@ -94,6 +95,8 @@ fun AirportHubScreen(
     author: String,
     authorId: String,
     state: AirportTabState,
+    /** 本机收藏的机场编号：榜单用它给已收藏的条目画星标。 */
+    savedAirports: AirportSavedStore? = null,
     /** 导航栈新建机场页时更新；新入口从榜首开始，详情返回则沿用原位置。 */
     scrollResetKey: String = "",
     /**
@@ -210,6 +213,7 @@ fun AirportHubScreen(
                     scrollResetKey = scrollResetKey,
                     filters = filters,
                     query = query,
+                    savedAirportIds = savedAirports?.savedIds()?.toSet().orEmpty(),
                     openComposerTick = rankComposerTick,
                     modifier = Modifier.fillMaxSize(),
                     setupGate = setupGate,

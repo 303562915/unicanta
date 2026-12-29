@@ -2748,6 +2748,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     author = hubAuthor,
                     authorId = hubIdentity.owner.ifEmpty { hubIdentity.token },
                     state = airportTabState,
+                    savedAirports = deps.savedAirports,
                     scrollResetKey = entry.id,
                     identityReady = hubIdentityReady,
                     onOpenAirport = { airport ->

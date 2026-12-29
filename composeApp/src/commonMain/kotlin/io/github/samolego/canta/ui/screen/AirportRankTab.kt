@@ -20,6 +20,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -72,12 +73,18 @@ import io.github.samolego.canta.generated.resources.ar_offline_like
 import io.github.samolego.canta.generated.resources.ar_offline_submit
 import io.github.samolego.canta.generated.resources.ar_pull_retry
 import io.github.samolego.canta.generated.resources.ar_share_hint
+import io.github.samolego.canta.generated.resources.ar_saved_mark
 import io.github.samolego.canta.generated.resources.ar_share_title
 import io.github.samolego.canta.generated.resources.ar_shared
 import io.github.samolego.canta.generated.resources.ar_submit_failed
 import io.github.samolego.canta.generated.resources.ar_untitled
 import io.github.samolego.canta.generated.resources.ar_up
 import org.jetbrains.compose.resources.stringResource
+
+/** 赞 / 踩各占一格，整组固定宽度；票数不改变这一列的边界。 */
+private val AirportVoteSlotWidth = 50.dp
+private val AirportVoteGap = 4.dp
+private val AirportVoteGroupWidth = 104.dp
 
 /**
  * 机场页第一格「排行」：**所有**机场按点赞、价格、流量、周期排成一张榜。
@@ -109,6 +116,8 @@ internal fun AirportRankTab(
     filters: AirportFilters = AirportFilters(),
     /** 顶部搜索词：按机场名、套餐名和地区过滤合并后的榜单。 */
     query: String = "",
+    /** 本机收藏的机场编号：已收藏的社区条目在名字前画一颗星。 */
+    savedAirportIds: Set<Long> = emptySet(),
     /** 右下角那颗按钮：每加一次就把「分享一个机场」的弹层打开（0 = 不动）。 */
     openComposerTick: Int = 0,
     modifier: Modifier = Modifier,
@@ -399,6 +408,7 @@ val txtUntitled = stringResource(Res.string.ar_untitled)
                             row = row,
                             voting = row.community != null && votingId == row.community.id,
                             canVote = who.isNotEmpty(),
+                            saved = row.community?.id?.let { it in savedAirportIds } == true,
                             onOpen = { row.community?.let(onOpenAirport) },
                             onVote = { agree -> row.community?.let { vote(it, agree) } },
                         )
@@ -571,6 +581,7 @@ private fun RankRow(
     row: RankEntry,
     voting: Boolean,
     canVote: Boolean,
+    saved: Boolean,
     onOpen: () -> Unit,
     onVote: (Boolean) -> Unit,
 ) {
@@ -600,6 +611,16 @@ private fun RankRow(
         Spacer(modifier = Modifier.width(9.dp))
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                // 收藏过的机场在名字前画一颗实心星：榜单本身不提供收藏入口，这个标只负责认出来。
+                if (saved) {
+                    Icon(
+                        imageVector = Icons.Rounded.Star,
+                        contentDescription = stringResource(Res.string.ar_saved_mark),
+                        tint = scheme.primary,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                }
                 Text(
                     text = row.name.ifBlank { stringResource(Res.string.ar_untitled) },
                     style = MaterialTheme.typography.labelLarge,
@@ -652,31 +673,38 @@ private fun RankRow(
             }
         }
         Spacer(modifier = Modifier.width(6.dp))
-        if (community != null) {
-            // 点赞：认同一票就是赞，不认同单独一列。票数不代表"上不上架"，只代表多少人认为它值得看。
-            AirportVote(
-                up = true,
-                count = community.agrees,
-                selected = community.mine == true,
-                color = AirportAgree,
-                enabled = canVote && !voting,
-                onClick = { onVote(true) },
-            )
-            Spacer(modifier = Modifier.width(4.dp))
-            AirportVote(
-                up = false,
-                count = community.disagrees,
-                selected = community.mine == false,
-                color = AirportDisagree,
-                enabled = canVote && !voting,
-                onClick = { onVote(false) },
-            )
-        } else {
-            Text(
-                text = "—",
-                style = MaterialTheme.typography.labelSmall,
-                color = scheme.onSurfaceVariant,
-            )
+        // 赞 / 踩固定占两格：数字位数和有没有票都不改变外边距，所有行的图标与数字才会竖着对齐。
+        Box(
+            modifier = Modifier.width(AirportVoteGroupWidth),
+            contentAlignment = Alignment.CenterEnd,
+        ) {
+            if (community != null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(AirportVoteGap)) {
+                    // 点赞：认同一票就是赞，不认同单独一列。票数不代表"上不上架"，只代表多少人认为它值得看。
+                    AirportVote(
+                        up = true,
+                        count = community.agrees,
+                        selected = community.mine == true,
+                        color = AirportAgree,
+                        enabled = canVote && !voting,
+                        onClick = { onVote(true) },
+                    )
+                    AirportVote(
+                        up = false,
+                        count = community.disagrees,
+                        selected = community.mine == false,
+                        color = AirportDisagree,
+                        enabled = canVote && !voting,
+                        onClick = { onVote(false) },
+                    )
+                }
+            } else {
+                Text(
+                    text = "—",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -699,10 +727,12 @@ private fun AirportVote(
     val scheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
+            .width(AirportVoteSlotWidth)
             .clip(RoundedCornerShape(percent = 50))
             .background(if (selected) color else FlSurfaceLevel.Page.raised.colorOf(scheme))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 3.dp),
+            .padding(horizontal = 5.dp, vertical = 3.dp),
+        horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
