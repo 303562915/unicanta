@@ -1,6 +1,6 @@
 {
  "source": "catalog",
- "updatedAt": "2026-12-29T03:46:10.000Z",
+ "updatedAt": "2026-12-29T12:54:59.576Z",
  "count": 74,
  "entries": [
   {
@@ -78,7 +78,11 @@
      "period": "month"
     }
    ],
-   "promo": null,
+   "promo": {
+    "discount": 8,
+    "until": "2027年1月1日",
+    "note": "69云•通知频道 pinned «🧧【69云】· 元旦 福利来袭 🎇🎊🧧 📅活动时间： 2027 年 1 月 1 日 00:00 至 2027 年 1 月 3 日 23:59 限时 3 天，购货节，囤货正当时！早买早享受 ⏳🚀 "
+   },
    "signupUrl": "https://china.69yun69.net/auth/register?code=Q94R8X"
   },
   {
@@ -845,7 +849,7 @@
    "icon": "https://303562915.github.io/unicanta/airports/icons/cloudfisher.png",
    "plans": [
     {
-     "name": "Global Acceleration Plus+[火爆]",
+     "name": "Global Acceleration Plus+\\[火爆\\]",
      "trafficGb": 1000,
      "speed": "",
      "devices": "",
@@ -861,7 +865,7 @@
      "period": "once"
     },
     {
-     "name": "Global Acceleration Air[火爆]",
+     "name": "Global Acceleration Air\\[火爆\\]",
      "trafficGb": 148,
      "speed": "",
      "devices": "",
@@ -869,7 +873,7 @@
      "period": "year"
     },
     {
-     "name": "Global Acceleration Max[火爆]",
+     "name": "Global Acceleration Max\\[火爆\\]",
      "trafficGb": 500,
      "speed": "",
      "devices": "",
@@ -1068,6 +1072,11 @@
   {
    "name": "法拉利 Ferrari",
    "slug": "falali",
+   "trafficGb": 100,
+   "speed": "",
+   "devices": "5 台",
+   "price": 89,
+   "period": "year",
    "icon": "https://303562915.github.io/unicanta/airports/icons/falali.png",
    "plans": [
     {
@@ -1416,12 +1425,7 @@
     }
    ],
    "promo": null,
-   "signupUrl": "https://falali12.cc/i/s6mur6G9",
-   "trafficGb": 100,
-   "speed": "",
-   "devices": "5 台",
-   "price": 8.8,
-   "period": "month"
+   "signupUrl": "https://falali12.cc/i/s6mur6G9"
   },
   {
    "name": "飞喵云",
@@ -1715,7 +1719,7 @@
      "period": "month"
     },
     {
-     "name": "280G [两年按量] · 280 GiB 总量",
+     "name": "280G \\[两年按量\\] · 280 GiB 总量",
      "trafficGb": 301,
      "speed": "3000 Mbps",
      "devices": "不限设备",
@@ -1723,7 +1727,7 @@
      "period": "once"
     },
     {
-     "name": "680G [两年按量] · 680 GiB 总量",
+     "name": "680G \\[两年按量\\] · 680 GiB 总量",
      "trafficGb": 730,
      "speed": "5000 Mbps",
      "devices": "不限设备",
@@ -1993,7 +1997,11 @@
      "period": "once"
     }
    ],
-   "promo": null,
+   "promo": {
+    "discount": 8,
+    "until": "",
+    "note": "🎉 跨年狂欢 · 全场8折 | 年付折上折低至6.8折！ 感谢大家一路以来的支持！值此跨年元旦之际，本站限时开启「全场8折」大促活动： ⏰ 活动时间：即日起至 1月3日 23:59:59（逾期自动恢复原价） 🎫 专属 🔥 优惠力度： "
+   },
    "signupUrl": ""
   },
   {
