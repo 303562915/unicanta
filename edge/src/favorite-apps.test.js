@@ -7,11 +7,12 @@ vi.mock("./user-email.js", () => ({
 
 import { favoriteApps, notifyFavoriteAppComment, notifyFavoriteAppComments } from "./favorite-apps.js";
 
-function fakeDb({ counts = {}, favorites = [], emails = [] } = {}) {
+function fakeDb({ counts = {}, favorites = [], emails = [], comments = [] } = {}) {
   const state = {
     counts: { ...counts },
     favorites: favorites.map((f) => ({ ...f })),
     emails: emails.map((e) => ({ ...e })),
+    comments: comments.map((comment) => ({ ...comment })),
   };
   return {
     state,
@@ -29,6 +30,15 @@ function fakeDb({ counts = {}, favorites = [], emails = [] } = {}) {
           return null;
         },
         async all() {
+          if (sql.includes("FROM comments_visible v") && sql.includes("source_id, v.author")) {
+            return {
+              results: state.comments
+                .filter((comment) => comment.kind === args[0] && comment.target === args[1])
+                .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))
+                .slice(-args[2])
+                .map((comment) => ({ ...comment, author_id: comment.author_id ?? "other-user" })),
+            };
+          }
           if (sql.includes("FROM comments_visible")) {
             const pkgs = args.map(String);
             const rows = pkgs
@@ -227,6 +237,14 @@ describe("notifyFavoriteAppComments", () => {
       counts: { "com.a": 5 },
       favorites: [{ user_id: "10003", package: "com.a", name: "App A", notified_comments: 3 }],
       emails: [{ user_id: "10003", email: "u@example.com" }],
+      comments: [
+        { kind: "app", target: "com.a", source_id: "11", author_id: "old-user", author: "Alice", body: "具体评论甲", created_at: "2026-12-01T00:00:00Z" },
+        { kind: "app", target: "com.a", source_id: "12", author_id: "old-user", author: "Bob", body: "具体评论乙", created_at: "2026-12-02T00:00:00Z" },
+        { kind: "app", target: "com.a", source_id: "13", author_id: "old-user", author: "Carol", body: "具体评论丙", created_at: "2026-12-03T00:00:00Z" },
+        { kind: "app", target: "com.a", source_id: "14", author_id: "old-user", author: "Dave", body: "具体评论丁", created_at: "2026-12-04T00:00:00Z" },
+        { kind: "app", target: "com.a", source_id: "15", author_id: "old-user", author: "Eve", body: "这次新增的具体内容", created_at: "2026-12-05T00:00:00Z" },
+        { kind: "app", target: "com.a", source_id: "16", author_id: "old-user", author: "Frank", body: "第二条新增评论", created_at: "2026-12-06T00:00:00Z" },
+      ],
     });
     const sent = [];
     const result = await notifyFavoriteAppComments(envOf(db), {
@@ -236,6 +254,11 @@ describe("notifyFavoriteAppComments", () => {
     expect(sent).toHaveLength(1);
     expect(sent[0].to).toBe("u@example.com");
     expect(sent[0].text).toContain("com.a");
+    expect(sent[0].text).toContain("【App A（com.a）】有新评论：");
+    expect(sent[0].text).toContain("Frank");
+    expect(sent[0].text).toContain("第二条新增评论");
+    expect(sent[0].text).toContain("这次新增的具体内容");
+    expect(sent[0].text).not.toContain("评论 5 条（上次 3 条）");
     expect(db.state.favorites[0].notified_comments).toBe(5);
 
     const again = await notifyFavoriteAppComments(envOf(db), {
@@ -243,6 +266,23 @@ describe("notifyFavoriteAppComments", () => {
     });
     expect(again.sent).toBe(0);
     expect(again.failed).toBe(0);
+  });
+
+  it("does not email a user for their own new comments and advances only that baseline", async () => {
+    const db = fakeDb({
+      counts: { "com.a": 5 },
+      favorites: [{ user_id: "10003", package: "com.a", name: "App A", notified_comments: 4 }],
+      emails: [{ user_id: "10003", email: "u@example.com" }],
+      comments: [{
+        kind: "app", target: "com.a", source_id: "50", author_id: "10003",
+        author: "Me", body: "我自己的评论", created_at: "2026-12-06T00:00:00Z",
+      }],
+    });
+    const result = await notifyFavoriteAppComments(envOf(db), {
+      sendMail: async () => { throw new Error("should not send"); },
+    });
+    expect(result).toMatchObject({ ok: true, sent: 0, failed: 0 });
+    expect(db.state.favorites[0].notified_comments).toBe(5);
   });
 
   it("keeps the baseline when sending fails so the next run retries", async () => {

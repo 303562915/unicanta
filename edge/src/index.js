@@ -390,7 +390,7 @@ export default {
       || url.pathname === "/api/v1/airport-comments"
       || url.pathname === "/api/v1/airport-tags"
     ) {
-      const written = await airportWrite(request, env);
+      const written = await airportWrite(request, env, ctx);
       if (written) return written;
     }
 

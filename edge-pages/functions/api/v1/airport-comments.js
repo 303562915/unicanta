@@ -2,7 +2,7 @@
 import { airportWrite } from "../../../../edge/src/airport-write.js";
 
 export async function onRequest(context) {
-  const handled = await airportWrite(context.request, context.env);
+  const handled = await airportWrite(context.request, context.env, context.waitUntil ? context : null);
   if (handled) return handled;
   return new Response(JSON.stringify({ error: "method_not_allowed" }), {
     status: 405,

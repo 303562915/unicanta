@@ -15,6 +15,7 @@ import { identityConfigured, resolveIdentity } from "./identity.js";
 import { notifyFavoriteAppComment } from "./favorite-apps.js";
 import { notifyFavoriteAirportComment } from "./favorite-airports.js";
 import { notifyFavoriteItemComment } from "./favorites.js";
+import { notifyCommentReply } from "./comment-email.js";
 
 const COLLECTION = "/api/v1/comments";
 const LIKE = "/api/v1/comments/like";
@@ -50,8 +51,13 @@ const THROTTLE_SQL = `
 `;
 const BAN_SQL = `SELECT user_id FROM identity_ban WHERE user_id = ?`;
 const PARENT_SQL = `
-  SELECT id, coalesce(parent_id, id) AS thread_root FROM comments
+  SELECT id, coalesce(parent_id, id) AS thread_root, author_id, author, body FROM comments
    WHERE id = ? AND kind = ? AND target = ? AND deleted_at IS NULL
+  UNION ALL
+  SELECT source_id AS id, coalesce(parent_source_id, source_id) AS thread_root, author_id, author, body
+    FROM community_comments_shadow
+   WHERE source_system = 'supabase' AND source_id = ? AND kind = ? AND target = ? AND deleted_at IS NULL
+  LIMIT 1
 `;
 const COMMENT_INSERT_SQL = `
   INSERT INTO comments (
@@ -301,10 +307,12 @@ function parseLikePayload(payload) {
 async function addComment(env, identity, parsed, now, ctx = null) {
   const { kind, target, body, parentId, deviceModel, systemName } = parsed;
   let rootId = null;
+  let parentComment = null;
   if (parentId) {
-    const parent = await env.DB.prepare(PARENT_SQL).bind(parentId, kind, target).first();
+    const parent = await env.DB.prepare(PARENT_SQL).bind(parentId, kind, target, parentId, kind, target).first();
     if (!parent) return invalid("parentId");
     rootId = String(parent.thread_root ?? parent.id);
+    parentComment = parent;
   }
 
   const createdAt = canonicalUtc(now);
@@ -321,36 +329,49 @@ async function addComment(env, identity, parsed, now, ctx = null) {
         env.DB.prepare(AUDIT_INSERT_SQL).bind(id, `${kind}:${target}`, "insert", identity.userId, Math.floor(now / 1000)),
       ]);
       if (Number(results?.[0]?.meta?.changes ?? 0) === 1) {
-        // 应用页 / 机场页 / 方案页的新评论：立刻通知收藏了它的人（不等五分钟的定时任务）。
-        // 评论已经落库，通知失败不能把这次写入变成失败；有 waitUntil 就交给它，不拖慢评论返回。
-        if (kind === "app" || kind === "airport" || kind === "plan") {
-          const job = (kind === "app"
-            ? notifyFavoriteAppComment(env, {
-              packageName: target,
-              author,
-              body,
-              excludeUserId: identity.userId,
-              now,
-            })
-            : kind === "airport"
-              ? notifyFavoriteAirportComment(env, {
-                airportId: target,
-                author,
-                body,
-                excludeUserId: identity.userId,
-                now,
-              })
-              : notifyFavoriteItemComment(env, {
-                kind: "plan",
-                itemId: target,
-                author,
-                body,
-                excludeUserId: identity.userId,
-                now,
-              })).catch(() => ({ ok: false }));
-          if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(job);
-          else await job;
+        // 评论收藏邮件与直接回复邮件在评论落库后触发；邮件失败不影响评论写入。
+        const jobs = [];
+        if (!parentComment && kind === "app") {
+          jobs.push(notifyFavoriteAppComment(env, {
+            packageName: target,
+            author,
+            body,
+            excludeUserId: identity.userId,
+            now,
+          }));
+        } else if (!parentComment && kind === "airport") {
+          jobs.push(notifyFavoriteAirportComment(env, {
+            airportId: target,
+            author,
+            body,
+            excludeUserId: identity.userId,
+            now,
+          }));
+        } else if (!parentComment && kind === "plan") {
+          jobs.push(notifyFavoriteItemComment(env, {
+            kind: "plan",
+            itemId: target,
+            author,
+            body,
+            excludeUserId: identity.userId,
+            now,
+          }));
         }
+        if (parentComment) {
+          jobs.push(notifyCommentReply(env, {
+            kind,
+            target,
+            parentAuthorId: parentComment.author_id,
+            parentAuthor: parentComment.author,
+            parentBody: parentComment.body,
+            replyAuthorId: identity.userId,
+            replyAuthor: author,
+            replyBody: body,
+          }, typeof env.sendMail === "function" ? { sendMail: env.sendMail } : {}));
+        }
+        const job = Promise.all(jobs.map((task) => task.catch(() => ({ ok: false }))));
+        if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(job);
+        else await job;
         // 与 `public.comment_add` 一样只回一个 id；客户端 longOrNull 拿得到就是成功。
         return scalarReply(id);
       }

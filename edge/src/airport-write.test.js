@@ -27,8 +27,12 @@ function utcMicros(ms) {
 }
 
 class FakeD1 {
-  constructor({ banned = false } = {}) {
+  constructor({ banned = false, emails = {}, sendMail = null } = {}) {
     this.banned = banned;
+    this.emails = emails;
+    this.sendMail = sendMail;
+    this.favorites = [];
+    this.counts = {};
     this.entries = new Map();
     this.entriesSnapshot = new Map();
     this.votes = new Map();
@@ -78,6 +82,26 @@ class FakeD1 {
   }
 
   exec(sql, args) {
+    if (sql.includes("SELECT email FROM user_emails")) {
+      const email = this.emails[String(args[0])] || "";
+      return { rows: email ? [{ email }] : [], changes: 0 };
+    }
+    if (sql.includes("JOIN user_emails e")) {
+      const rows = this.favorites
+        .filter((f) => String(f.user_id) !== String(args[1]))
+        .map((f) => ({ ...f, email: this.emails[String(f.user_id)] || "" }))
+        .filter((f) => f.email && f.airport_id === String(args[0]) && Number(f.email_notify ?? 1) === 1);
+      return { rows, changes: 0 };
+    }
+    if (sql.includes("COUNT(*) AS n FROM comments_visible")) {
+      return { rows: [{ n: this.counts[String(args[0])] ?? 0 }], changes: 0 };
+    }
+    if (sql.includes("UPDATE favorite_airports SET notified_comments")) {
+      const [notified, updatedAt, userId, airportId] = args;
+      const favorite = this.favorites.find((f) => f.user_id === userId && f.airport_id === String(airportId));
+      if (favorite) Object.assign(favorite, { notified_comments: notified, updated_at: updatedAt });
+      return { rows: [], changes: favorite ? 1 : 0 };
+    }
     if (sql.includes("FROM identity_ban")) {
       return { rows: this.banned ? [{ user_id: USER_ID }] : [], changes: 0 };
     }
@@ -360,7 +384,13 @@ class FakeD1 {
       const [id, target] = args;
       const row = this.comments.get(String(id));
       if (!row || row.target !== String(target) || row.kind !== "airport") return { rows: [], changes: 0 };
-      return { rows: [{ id: row.id, thread_root: row.parent_id ?? row.id }], changes: 0 };
+      return {
+        rows: [{
+          id: row.id, thread_root: row.parent_id ?? row.id,
+          author_id: row.author_id, author: row.author, body: row.body,
+        }],
+        changes: 0,
+      };
     }
     if (sql.includes("FROM community_comments_shadow")) {
       const [id, target] = args;
@@ -369,7 +399,13 @@ class FakeD1 {
       if (sql.includes("comment_hidden_overlay") && this.hiddenShadows.has(String(id))) {
         return { rows: [], changes: 0 };
       }
-      return { rows: [{ id: row.id, thread_root: row.parent_id ?? row.id }], changes: 0 };
+      return {
+        rows: [{
+          id: row.id, thread_root: row.parent_id ?? row.id,
+          author_id: row.author_id, author: row.author, body: row.body,
+        }],
+        changes: 0,
+      };
     }
 
     return { rows: [], changes: 0 };
@@ -396,14 +432,21 @@ class FakeD1 {
   }
 
   /** 上游历史评论（机场评论的影子副本）。 */
-  seedShadowComment(id, { target = "5", parentId = null } = {}) {
-    this.shadows.set(String(id), { id: String(id), target: String(target), parent_id: parentId });
+  seedShadowComment(id, { target = "5", parentId = null, author = "老楼", authorId = OTHER_ID, body = "" } = {}) {
+    this.shadows.set(String(id), {
+      id: String(id), target: String(target), parent_id: parentId,
+      author, author_id: authorId, body,
+    });
     return String(id);
   }
 }
 
 function env(db, overrides = {}) {
-  return { DB: db, IDENTITY_HMAC_SECRET: SECRET, ...overrides };
+  return {
+    DB: db, IDENTITY_HMAC_SECRET: SECRET,
+    ...(db.sendMail ? { sendMail: db.sendMail, FOXMAIL_USER: "test@example.com", FOXMAIL_AUTH_CODE: "test" } : {}),
+    ...overrides,
+  };
 }
 
 function call(db, path, { method = "POST", token = TOKEN, body, ip = IP, opts = {}, contentType = "application/json" } = {}) {
@@ -1078,6 +1121,55 @@ describe("commenting on an airport", () => {
       body: { p_target: "5", p_body: "回老楼", p_parent: 31 },
     })).json();
     expect(db.comments.get(String(commentId)).parent_id).toBe(shadow);
+  });
+
+  it("emails followers for a top-level airport comment and the parent author for a reply", async () => {
+    const sent = [];
+    const db = new FakeD1({
+      emails: { [USER_ID]: "follower@example.com", [OTHER_ID]: "parent@example.com" },
+      sendMail: async (_env, mail) => { sent.push(mail); },
+    });
+    db.favorites.push({
+      user_id: USER_ID, airport_id: "5", name: "赔钱机场", email_notify: 1, notified_comments: 0,
+    });
+    db.counts["5"] = 1;
+    db.seedSnapshotEntry("5", { name: "赔钱机场" });
+    const root = await (await call(db, COMMENTS, {
+      token: OTHER_TOKEN,
+      body: { p_target: "5", p_body: "顶楼详细评价", p_author: "楼主人" },
+    })).json();
+    expect(sent).toHaveLength(1);
+    expect(sent[0].to).toBe("follower@example.com");
+    expect(sent[0].text).toContain("顶楼详细评价");
+
+    db.comments.get(String(root)).author_id = OTHER_ID;
+    db.counts["5"] = 2;
+    const reply = await (await call(db, COMMENTS, {
+      body: { p_target: "5", p_body: "回复你的详细内容", p_parent: root },
+    })).json();
+    expect(db.comments.get(String(reply)).parent_id).toBe(String(root));
+    expect(sent).toHaveLength(2);
+    expect(sent[1].to).toBe("parent@example.com");
+    expect(sent[1].text).toContain("顶楼详细评价");
+    expect(sent[1].text).toContain("回复你的详细内容");
+  });
+
+  it("emails the author when replying to a legacy airport comment", async () => {
+    const sent = [];
+    const db = new FakeD1({
+      emails: { [OTHER_ID]: "legacy@example.com" },
+      sendMail: async (_env, mail) => { sent.push(mail); },
+    });
+    db.seedSnapshotEntry("5", { name: "赔钱机场" });
+    db.seedShadowComment("31", { target: "5", author: "老用户", authorId: OTHER_ID, body: "旧评论原文" });
+    const response = await call(db, COMMENTS, {
+      body: { p_target: "5", p_body: "新回复原文", p_parent: 31 },
+    });
+    expect(response.status).toBe(200);
+    expect(sent).toHaveLength(1);
+    expect(sent[0].to).toBe("legacy@example.com");
+    expect(sent[0].text).toContain("旧评论原文");
+    expect(sent[0].text).toContain("新回复原文");
   });
 
   it("rejects a shadow parent that is hidden by comment_hidden_overlay", async () => {

@@ -26,8 +26,10 @@ function utcMicros(ms) {
 }
 
 class FakeD1 {
-  constructor({ banned = false } = {}) {
+  constructor({ banned = false, emails = {}, sendMail = null } = {}) {
     this.banned = banned;
+    this.emails = emails;
+    this.sendMail = sendMail;
     this.posts = new Map();
     this.comments = new Map();
     this.boosts = new Map();
@@ -80,6 +82,10 @@ class FakeD1 {
   }
 
   exec(sql, args) {
+    if (sql.includes("SELECT email FROM user_emails")) {
+      const email = this.emails[String(args[0])] || "";
+      return { rows: email ? [{ email }] : [], changes: 0 };
+    }
     if (sql.includes("FROM identity_ban")) {
       return { rows: this.banned ? [{ user_id: USER_ID }] : [], changes: 0 };
     }
@@ -312,13 +318,13 @@ class FakeD1 {
       const [id, postId] = args;
       const row = this.commentsSnapshot.get(id);
       if (!row || row.post_id !== postId) return { rows: [], changes: 0 };
-      return { rows: [{ id: row.id, author: row.author }], changes: 0 };
+      return { rows: [{ id: row.id, author: row.author, author_id: row.author_id ?? USER_ID, body: row.body }], changes: 0 };
     }
     if (sql.includes("FROM post_comments")) {
       const [id, postId] = args;
       const row = this.comments.get(id);
       if (!row || row.post_id !== postId) return { rows: [], changes: 0 };
-      return { rows: [{ id: row.id, author: row.author }], changes: 0 };
+      return { rows: [{ id: row.id, author: row.author, author_id: row.author_id, body: row.body }], changes: 0 };
     }
     if (sql.includes("INSERT INTO post_boosts")) {
       const [id, postId, body, author, authorId, createdAt] = args;
@@ -425,8 +431,8 @@ class FakeD1 {
   }
 
   /** 投影里的一层楼（用于引用回复）。`authorId` 是删回帖那几条用例的主角。 */
-  seedSnapshotComment(id, { postId = "7", author = "老楼", authorId = USER_ID } = {}) {
-    this.commentsSnapshot.set(id, { id, post_id: postId, author, author_id: authorId });
+  seedSnapshotComment(id, { postId = "7", author = "老楼", authorId = USER_ID, body = "" } = {}) {
+    this.commentsSnapshot.set(id, { id, post_id: postId, author, author_id: authorId, body });
     return id;
   }
 
@@ -493,7 +499,7 @@ class FakeD1 {
 }
 
 function env(db, overrides = {}) {
-  return { DB: db, IDENTITY_HMAC_SECRET: SECRET, ...overrides };
+  return { DB: db, IDENTITY_HMAC_SECRET: SECRET, ...(db.sendMail ? { sendMail: db.sendMail } : {}), ...overrides };
 }
 
 function call(db, path, { method = "POST", token = TOKEN, body, ip = IP, opts = {}, contentType = "application/json" } = {}) {
@@ -810,6 +816,27 @@ describe("replying to a thread", () => {
     const answer = await response.json();
     expect(answer.reply_to_id).toBe(floor.id);
     expect(answer.reply_to_author).toBe("老楼");
+  });
+
+  it("emails the owner of a quoted post comment with both message bodies", async () => {
+    const sent = [];
+    const db = new FakeD1({
+      emails: { [OTHER_ID]: "reply-owner@example.com" },
+      sendMail: async (_env, mail) => { sent.push(mail); },
+    });
+    db.seedSnapshotPost("7");
+    const quoted = db.seedSnapshotComment("31", {
+      postId: "7", author: "原作者", authorId: OTHER_ID, body: "旧回帖的详细正文",
+    });
+
+    const response = await call(db, COMMENTS, {
+      body: { p_post_id: 7, p_body: "这是回复给你的内容", p_reply_to_id: quoted },
+    });
+    expect(response.status).toBe(200);
+    expect(sent).toHaveLength(1);
+    expect(sent[0].to).toBe("reply-owner@example.com");
+    expect(sent[0].text).toContain("旧回帖的详细正文");
+    expect(sent[0].text).toContain("这是回复给你的内容");
   });
 
   it("counts a reply to a post that only exists locally", async () => {

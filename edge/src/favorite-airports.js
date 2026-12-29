@@ -1,4 +1,5 @@
 import { ensureIdentity } from "./user-email.js";
+import { formatCommentDetails, recentCommentDetails } from "./comment-email.js";
 
 const MAX_AIRPORTS = 200;
 const COUNT_CHUNK = 50;
@@ -191,16 +192,17 @@ export async function notifyFavoriteAirportComment(env, info, options = {}) {
   if (!targets.length) return { ok: true, checked: 0, sent: 0, failed: 0 };
 
   const label = targets.find((row) => String(row.name || "").trim())?.name || `机场 #${airportId}`;
-  const excerpt = String(info?.body ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
+  const body = String(info?.body ?? "").trim();
   const author = String(info?.author ?? "").trim() || "有人";
   const subject = `UniCanta 收藏的机场有新评论：${label}`;
   const text = [
     "你收藏的机场有新评论：",
     "",
     label,
-    `${author}：${excerpt}`,
+    `${author}：`,
+    body || "（评论内容为空）",
     "",
-    "打开 UniCanta，在「我的 → 收藏 → 机场」里查看对应机场的最新评论。",
+    "打开 UniCanta，在「我的 → 收藏 → 机场」里查看完整评论。",
     "不想再收到提醒：在收藏页右上角的通知设置里关掉，或取消收藏。",
   ].join("\r\n");
 
@@ -274,6 +276,17 @@ export async function notifyFavoriteAirportComments(env = {}, options = {}) {
     [...byUser.values()].flatMap((entry) => entry.items.map((item) => item.airportId)),
   )];
   const counts = allIds.length ? await airportCommentCounts(env, allIds) : new Map();
+  const maxDeltaByAirport = new Map();
+  for (const entry of byUser.values()) {
+    for (const item of entry.items) {
+      const delta = (counts.get(item.airportId) ?? 0) - item.prev;
+      if (delta > (maxDeltaByAirport.get(item.airportId) ?? 0)) maxDeltaByAirport.set(item.airportId, delta);
+    }
+  }
+  const detailsByAirport = new Map();
+  for (const [airportId, delta] of maxDeltaByAirport) {
+    detailsByAirport.set(airportId, await recentCommentDetails(env, "airport", airportId, delta));
+  }
 
   let checked = 0;
   let sent = 0;
@@ -283,18 +296,37 @@ export async function notifyFavoriteAirportComments(env = {}, options = {}) {
     const changes = [];
     for (const item of entry.items) {
       const now = counts.get(item.airportId) ?? 0;
-      if (now > item.prev) changes.push({ ...item, now });
+      if (now > item.prev) {
+        const added = now - item.prev;
+        const allRecent = detailsByAirport.get(item.airportId) || [];
+        const recent = allRecent.slice(-Math.min(added, allRecent.length));
+        const comments = recent.filter((comment) => !comment.authorId || comment.authorId !== userId);
+        const missingDetails = Math.max(0, added - recent.length);
+        const shownCount = comments.length + missingDetails;
+        changes.push({ ...item, now, added: shownCount, comments, selfOnly: recent.length >= added && comments.length === 0 });
+      }
     }
-    if (!changes.length || !entry.email) continue;
+    if (!changes.length) continue;
 
-    const label = changes[0]?.name || `机场 #${changes[0]?.airportId}`;
-    const subject = changes.length === 1
+    const selfOnly = changes.filter((item) => item.selfOnly);
+    for (const item of selfOnly) {
+      await env.DB.prepare(
+        `UPDATE favorite_airports SET notified_comments = ?, updated_at = ?
+          WHERE user_id = ? AND airport_id = ?`,
+      ).bind(item.now, new Date().toISOString(), userId, item.airportId).run();
+    }
+    const deliverable = changes.filter((item) => !item.selfOnly);
+    if (!deliverable.length || !entry.email) continue;
+
+    const label = deliverable[0]?.name || `机场 #${deliverable[0]?.airportId}`;
+    const subject = deliverable.length === 1
       ? `UniCanta 收藏的机场有新评论：${label}`
-      : `UniCanta 收藏的 ${changes.length} 个机场有新评论`;
+      : `UniCanta 收藏的 ${deliverable.length} 个机场有新评论`;
     const lines = ["你收藏的机场有新的评论：", ""];
-    for (const item of changes) {
+    for (const item of deliverable) {
       const name = item.name || `机场 #${item.airportId}`;
-      lines.push(`- ${name}：评论 ${item.now} 条（上次 ${item.prev} 条）`);
+      lines.push(`【${name}】有新评论：`);
+      lines.push(...formatCommentDetails(item.comments, item.added), "");
     }
     lines.push(
       "",
@@ -305,7 +337,7 @@ export async function notifyFavoriteAirportComments(env = {}, options = {}) {
     try {
       await sendMail(env, { to: entry.email, subject, text: lines.join("\r\n") });
       const nowIso = new Date().toISOString();
-      for (const item of changes) {
+      for (const item of deliverable) {
         await env.DB.prepare(
           `UPDATE favorite_airports SET notified_comments = ?, updated_at = ?
             WHERE user_id = ? AND airport_id = ?`,

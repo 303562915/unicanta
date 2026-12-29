@@ -33,6 +33,7 @@
 
 import { identityConfigured, resolveIdentity } from "./identity.js";
 import { notifyFavoriteItemComment } from "./favorites.js";
+import { notifyCommentReply } from "./comment-email.js";
 
 const POSTS_PATH = "/api/v1/posts";
 const POST_COMMENTS_PATH = "/api/v1/post-comments";
@@ -171,8 +172,8 @@ const COMMENT_INSERT_SQL = `
   ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'local')
 `;
 // 被引用的那一楼同样可能在本地或投影里；两边都按 (id, post_id) 找，找不到就当没带引用。
-const COMMENT_REPLY_LOCAL_SQL = `SELECT id, author FROM post_comments WHERE id = ? AND post_id = ?`;
-const COMMENT_REPLY_SNAPSHOT_SQL = `SELECT id, author FROM post_comments_snapshot WHERE id = ? AND post_id = ?`;
+const COMMENT_REPLY_LOCAL_SQL = `SELECT id, author, author_id, body FROM post_comments WHERE id = ? AND post_id = ?`;
+const COMMENT_REPLY_SNAPSHOT_SQL = `SELECT id, author, author_id, body FROM post_comments_snapshot WHERE id = ? AND post_id = ?`;
 const COMMENT_COUNT_SQL = `SELECT count(*) AS total FROM post_comments WHERE post_id = ?`;
 
 // 一人一帖只有一条：`post_boosts(post_id, author_id)` 上的唯一索引就是幂等的全部。第二次发
@@ -715,12 +716,14 @@ async function addPostComment(env, identity, parsed, now, ctx = null) {
   // 引用目标必须属于同一条帖子；对不上就当没带（引用是附加信息，不值得为它扔掉整条回帖）。
   let replyToId = null;
   let replyToAuthor = "";
+  let replyTarget = null;
   if (parsed.replyToId) {
     const quoted = (await baselineFirst(env, COMMENT_REPLY_LOCAL_SQL, [parsed.replyToId, parsed.postId]))
       ?? (await baselineFirst(env, COMMENT_REPLY_SNAPSHOT_SQL, [parsed.replyToId, parsed.postId]));
     if (quoted) {
       replyToId = String(quoted.id);
       replyToAuthor = leftChars(quoted.author ?? "", MAX_AUTHOR_LENGTH);
+      replyTarget = quoted;
     }
   }
 
@@ -732,15 +735,30 @@ async function addPostComment(env, identity, parsed, now, ctx = null) {
         .bind(id, parsed.postId, parsed.body, parsed.author, identity.userId, replyToId, replyToAuthor, createdAt)
         .run();
       if (Number(result?.meta?.changes ?? 0) !== 1) continue;
-      // 收藏了这条帖子的人立刻收到新评论邮件（不等定时任务）；失败不影响回帖本身。
-      const job = notifyFavoriteItemComment(env, {
-        kind: "post",
-        itemId: parsed.postId,
-        author: parsed.author || identity.displayName || `#${identity.userId}`,
-        body: parsed.body,
-        excludeUserId: identity.userId,
-        now,
-      }).catch(() => ({ ok: false }));
+      // 收藏通知只处理顶层回帖；直接回复邮件发给被回复楼层的作者，失败不影响回帖本身。
+      const jobs = [];
+      if (!replyTarget) {
+        jobs.push(notifyFavoriteItemComment(env, {
+          kind: "post",
+          itemId: parsed.postId,
+          author: parsed.author || identity.displayName || `#${identity.userId}`,
+          body: parsed.body,
+          excludeUserId: identity.userId,
+          now,
+        }));
+      } else {
+        jobs.push(notifyCommentReply(env, {
+          kind: "post",
+          target: parsed.postId,
+          parentAuthorId: replyTarget.author_id,
+          parentAuthor: replyTarget.author,
+          parentBody: replyTarget.body,
+          replyAuthorId: identity.userId,
+          replyAuthor: parsed.author || identity.displayName || `#${identity.userId}`,
+          replyBody: parsed.body,
+        }, typeof env.sendMail === "function" ? { sendMail: env.sendMail } : {}));
+      }
+      const job = Promise.all(jobs.map((task) => task.catch(() => ({ ok: false }))));
       if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(job);
       else await job;
       const local = await baselineFirst(env, COMMENT_COUNT_SQL, [parsed.postId]);

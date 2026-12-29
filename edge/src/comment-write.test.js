@@ -24,9 +24,12 @@ function utcMicros(ms) {
 }
 
 class FakeD1 {
-  constructor({ displayName = "", banned = false } = {}) {
+  constructor({ displayName = "", banned = false, emails = {}, sendMail = null } = {}) {
     this.displayName = displayName;
     this.banned = banned;
+    this.emails = emails;
+    this.sentMail = [];
+    this.sendMail = sendMail;
     this.comments = new Map();
     this.likes = new Map();
     this.audits = [];
@@ -69,6 +72,10 @@ class FakeD1 {
   }
 
   exec(sql, args) {
+    if (sql.includes("SELECT email FROM user_emails")) {
+      const email = this.emails[String(args[0])] || "";
+      return { rows: email ? [{ email }] : [], changes: 0 };
+    }
     if (sql.includes("FROM identity_ban")) {
       return { rows: this.banned ? [{ user_id: USER_ID }] : [], changes: 0 };
     }
@@ -118,7 +125,7 @@ class FakeD1 {
       row.deleted_at = deletedAt;
       return { rows: [], changes: 1 };
     }
-    if (sql.includes("FROM community_comments_shadow")) {
+    if (sql.includes("FROM community_comments_shadow") && !sql.includes("thread_root")) {
       const row = this.shadow.get(args[0]);
       if (!row) return { rows: [], changes: 0 };
       return {
@@ -135,10 +142,16 @@ class FakeD1 {
     }
     if (sql.includes("FROM comments")) {
       if (sql.includes("thread_root")) {
-        const [id, kind, target] = args;
+        const [id, kind, target, shadowId] = args;
         const row = this.comments.get(id);
-        if (!row || row.kind !== kind || row.target !== target || row.deleted_at) return { rows: [], changes: 0 };
-        return { rows: [{ id: row.id, thread_root: row.parent_id ?? row.id }], changes: 0 };
+        if (row && row.kind === kind && row.target === target && !row.deleted_at) {
+          return { rows: [{ id: row.id, thread_root: row.parent_id ?? row.id, author_id: row.author_id, author: row.author, body: row.body }], changes: 0 };
+        }
+        const shadow = this.shadow.get(shadowId);
+        if (shadow && shadow.kind === kind && shadow.target === target && !shadow.deleted_at) {
+          return { rows: [{ id: shadowId, thread_root: shadow.parent_source_id ?? shadowId, author_id: shadow.author_id, author: shadow.author, body: shadow.body }], changes: 0 };
+        }
+        return { rows: [], changes: 0 };
       }
       const row = this.comments.get(args[0]);
       if (!row) return { rows: [], changes: 0 };
@@ -191,7 +204,7 @@ class FakeD1 {
 }
 
 function env(db, overrides = {}) {
-  return { DB: db, IDENTITY_HMAC_SECRET: SECRET, ...overrides };
+  return { DB: db, IDENTITY_HMAC_SECRET: SECRET, ...(db.sendMail ? { sendMail: db.sendMail } : {}), ...overrides };
 }
 
 function call(db, path, { method = "POST", token = TOKEN, body, ip = IP, opts = {} } = {}) {
@@ -297,15 +310,36 @@ describe("comment write", () => {
     expect(id).not.toContain(TOKEN);
   });
 
-  it("flattens a reply onto the thread root", async () => {
-    const db = new FakeD1();
-    const root = db.seed();
+  it("flattens a reply onto the thread root and emails the replied-to author", async () => {
+    const sent = [];
+    const db = new FakeD1({
+      emails: { [OTHER_ID]: "reply@example.com" },
+      sendMail: async (_env, mail) => { sent.push(mail); },
+    });
+    const root = db.seed({ body: "原始问题正文" });
     const child = db.seed({ id: "1800000000000002", parentId: root });
 
-    const response = await call(db, "/api/v1/comments", { body: comment({ parentId: child }) });
+    const response = await call(db, "/api/v1/comments", { body: comment({ parentId: child, body: "我来回复你" }) });
 
     expect(response.status).toBe(200);
     expect(db.comments.get(await response.text()).parent_id).toBe(root);
+    expect(sent).toHaveLength(1);
+    expect(sent[0].to).toBe("reply@example.com");
+    expect(sent[0].subject).toContain("有人回复了你");
+    expect(sent[0].text).toContain("old");
+    expect(sent[0].text).toContain("我来回复你");
+  });
+
+  it("does not email when replying to your own comment", async () => {
+    const sent = [];
+    const db = new FakeD1({
+      emails: { [USER_ID]: "self@example.com" },
+      sendMail: async (_env, mail) => { sent.push(mail); },
+    });
+    const root = db.seed({ authorId: USER_ID, body: "自己的原评论" });
+    const response = await call(db, "/api/v1/comments", { body: comment({ parentId: root }) });
+    expect(response.status).toBe(200);
+    expect(sent).toHaveLength(0);
   });
 
   it("rate limits the 21st write in the same minute", async () => {

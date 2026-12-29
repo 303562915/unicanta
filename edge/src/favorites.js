@@ -158,16 +158,17 @@ export async function notifyFavoriteItemComment(env, info, options = {}) {
   const label = KIND_LABELS[kind];
   const title = String(info?.title ?? "").trim() || await titleOf(env, kind, itemId);
   const name = title || `#${itemId}`;
-  const excerpt = String(info?.body ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
+  const body = String(info?.body ?? "").trim();
   const author = String(info?.author ?? "").trim() || "有人";
   const subject = `UniCanta 收藏的${label}有新评论：${name}`;
   const text = [
     `你收藏的${label}有新评论：`,
     "",
     `${name}（#${itemId}）`,
-    `${author}：${excerpt}`,
+    `${author}：`,
+    body || "（评论内容为空）",
     "",
-    "打开 UniCanta，在「我的 → 收藏」里查看最新评论。",
+    "打开 UniCanta，在「我的 → 收藏」里查看完整评论。",
     "不想再收到提醒：在该条详情页取消收藏即可。",
   ].join("\r\n");
 

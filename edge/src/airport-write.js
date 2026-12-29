@@ -33,6 +33,8 @@
 // 上游没有的行。
 
 import { identityConfigured, resolveIdentity } from "./identity.js";
+import { notifyFavoriteAirportComment } from "./favorite-airports.js";
+import { notifyCommentReply } from "./comment-email.js";
 
 const ENTRY_PATH = "/api/v1/airport-entries";
 const VOTE_PATH = "/api/v1/airport-votes";
@@ -244,12 +246,12 @@ const PLEDGE_COUNT_SQL = `
 // 父评论可能在本地 `comments`，也可能只在上游影子表里（机场评论在 Supabase 时代就有人写过）。
 // 两边都按 (id, kind, target) 找，并且与原函数一样把「回复的回复」摊到线程根。
 const COMMENT_PARENT_LOCAL_SQL = `
-  SELECT id, coalesce(parent_id, id) AS thread_root
+  SELECT id, coalesce(parent_id, id) AS thread_root, author_id, author, body
     FROM comments
    WHERE id = ? AND kind = 'airport' AND target = ? AND deleted_at IS NULL
 `;
 const COMMENT_PARENT_SHADOW_SQL = `
-  SELECT source_id AS id, coalesce(parent_source_id, source_id) AS thread_root
+  SELECT source_id AS id, coalesce(parent_source_id, source_id) AS thread_root, author_id, author, body
     FROM community_comments_shadow
    WHERE source_id = ? AND kind = 'airport' AND target = ? AND deleted_at IS NULL
      AND NOT EXISTS (
@@ -1081,7 +1083,7 @@ async function addPledge(env, identity, parsed, now) {
  * 身份与其它写函数一致：认出来的身份优先（`p_author` 只是署名），名字空着时按 `#编号` 补一个，
  * 读的人至少看得出这是两个人。
  */
-async function addAirportComment(env, identity, parsed, now) {
+async function addAirportComment(env, identity, parsed, now, ctx = null) {
   if (parsed.body === "") return literalReply("null");
   // `p_target` 没给（或给的是空白）：原函数在这里就 `return null`。
   if (!parsed.target) return literalReply("null");
@@ -1090,11 +1092,13 @@ async function addAirportComment(env, identity, parsed, now) {
 
   // 父评论必须同 kind 同 target 且活着；找不到就是原函数那句 `parent comment not found`。
   let rootId = null;
+  let parentComment = null;
   if (parsed.parent) {
     const parent = (await baselineFirst(env, COMMENT_PARENT_LOCAL_SQL, [parsed.parent, parsed.target]))
       ?? (await baselineFirst(env, COMMENT_PARENT_SHADOW_SQL, [parsed.parent, parsed.target]));
     if (!parent) return invalid("parent", "parent comment not found");
     rootId = String(parent.thread_root ?? parent.id);
+    parentComment = parent;
   }
 
   const createdAt = canonicalUtc(now);
@@ -1113,7 +1117,34 @@ async function addAirportComment(env, identity, parsed, now) {
         ),
         env.DB.prepare(COMMENT_AUDIT_SQL).bind(id, `airport:${parsed.target}`, identity.userId, Math.floor(now / 1000)),
       ]);
-      if (Number(results?.[0]?.meta?.changes ?? 0) === 1) return literalReply(id);
+      if (Number(results?.[0]?.meta?.changes ?? 0) === 1) {
+        const jobs = [];
+        if (parentComment) {
+          jobs.push(notifyCommentReply(env, {
+            kind: "airport",
+            target: parsed.target,
+            itemTitle: target.local?.name || target.snapshot?.name || "",
+            parentAuthorId: parentComment.author_id,
+            parentAuthor: parentComment.author,
+            parentBody: parentComment.body,
+            replyAuthorId: identity.userId,
+            replyAuthor: author,
+            replyBody: parsed.body,
+          }, typeof env.sendMail === "function" ? { sendMail: env.sendMail } : {}));
+        } else {
+          jobs.push(notifyFavoriteAirportComment(env, {
+            airportId: parsed.target,
+            author,
+            body: parsed.body,
+            excludeUserId: identity.userId,
+            now,
+          }, typeof env.sendMail === "function" ? { sendMail: env.sendMail } : {}));
+        }
+        const job = Promise.all(jobs.map((task) => task.catch(() => ({ ok: false }))));
+        if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(job);
+        else await job;
+        return literalReply(id);
+      }
     } catch {
       // id 撞了或约束拒绝：换个随机尾巴重试，超次数就报失败。
     }
@@ -1138,7 +1169,7 @@ const PARSERS = new Map([
  * 返回 null 表示「这条请求不归我」：只有这七个路径上的 GET/HEAD 会这样，好让 index.js 把读请求
  * （快照读侧）照旧交出去 —— `airport-entries` 与 `crowd-airports` 本来就是纯快照读，POST 才归这里。
  */
-export async function airportWrite(request, env) {
+export async function airportWrite(request, env, ctx = null) {
   const { pathname } = new URL(request.url);
   const route = ROUTES.get(pathname);
   if (!route) return null;
@@ -1198,7 +1229,7 @@ export async function airportWrite(request, env) {
     if (route.action === "crowd") return await addCrowd(env, identity, validated.value, now);
     if (route.action === "pledge") return await addPledge(env, identity, validated.value, now);
     if (route.action === "tag") return await writeTag(env, identity, validated.value, now);
-    return await addAirportComment(env, identity, validated.value, now);
+    return await addAirportComment(env, identity, validated.value, now, ctx);
   } catch {
     return reply({ error: "write_failed" }, 503);
   }

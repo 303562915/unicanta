@@ -1,4 +1,5 @@
 import { ensureIdentity } from "./user-email.js";
+import { formatCommentDetails, recentCommentDetails } from "./comment-email.js";
 
 const MAX_APPS = 200;
 const COUNT_CHUNK = 50;
@@ -173,16 +174,17 @@ export async function notifyFavoriteAppComment(env, info, options = {}) {
   if (!targets.length) return { ok: true, checked: 0, sent: 0, failed: 0 };
 
   const label = targets.find((row) => String(row.name || "").trim())?.name || packageName;
-  const excerpt = String(info?.body ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
+  const body = String(info?.body ?? "").trim();
   const author = String(info?.author ?? "").trim() || "有人";
   const subject = `UniCanta 收藏应用有新评论：${label}`;
   const text = [
     "你收藏的应用有新评论：",
     "",
     `${label}（${packageName}）`,
-    `${author}：${excerpt}`,
+    `${author}：`,
+    body || "（评论内容为空）",
     "",
-    "打开 UniCanta，在「我的 → 收藏 → 应用」里查看对应应用的最新评论。",
+    "打开 UniCanta，在「我的 → 收藏 → 应用」里查看完整评论。",
     "不想再收到提醒：在该应用详情页取消收藏即可。",
   ].join("\r\n");
 
@@ -237,11 +239,11 @@ function buildBody(changes) {
   const lines = ["你收藏的应用有新的评论：", ""];
   for (const item of changes) {
     const label = item.name ? `${item.name}（${item.package}）` : item.package;
-    lines.push(`- ${label}：评论 ${item.now} 条（上次 ${item.prev} 条）`);
+    lines.push(`【${label}】有新评论：`);
+    lines.push(...formatCommentDetails(item.comments, item.added), "");
   }
   lines.push(
-    "",
-    "打开 UniCanta，在「我的 → 收藏 → 应用」里查看对应应用的最新评论。",
+    "打开 UniCanta，在「我的 → 收藏 → 应用」里查看完整评论。",
     "不想再收到提醒：在该应用详情页取消收藏即可。",
   );
   return lines.join("\r\n");
@@ -283,6 +285,17 @@ export async function notifyFavoriteAppComments(env = {}, options = {}) {
     [...byUser.values()].flatMap((entry) => entry.items.map((item) => item.package)),
   )];
   const counts = allPackages.length ? await appCommentCounts(env, allPackages) : new Map();
+  const maxDeltaByPackage = new Map();
+  for (const entry of byUser.values()) {
+    for (const item of entry.items) {
+      const delta = (counts.get(item.package) ?? 0) - item.prev;
+      if (delta > (maxDeltaByPackage.get(item.package) ?? 0)) maxDeltaByPackage.set(item.package, delta);
+    }
+  }
+  const detailsByPackage = new Map();
+  for (const [packageName, delta] of maxDeltaByPackage) {
+    detailsByPackage.set(packageName, await recentCommentDetails(env, "app", packageName, delta));
+  }
 
   let checked = 0;
   let sent = 0;
@@ -292,18 +305,36 @@ export async function notifyFavoriteAppComments(env = {}, options = {}) {
     const changes = [];
     for (const item of entry.items) {
       const now = counts.get(item.package) ?? 0;
-      if (now > item.prev) changes.push({ ...item, now });
+      if (now > item.prev) {
+        const added = now - item.prev;
+        const allRecent = detailsByPackage.get(item.package) || [];
+        const recent = allRecent.slice(-Math.min(added, allRecent.length));
+        const comments = recent.filter((comment) => !comment.authorId || comment.authorId !== userId);
+        const missingDetails = Math.max(0, added - recent.length);
+        const shownCount = comments.length + missingDetails;
+        changes.push({ ...item, now, added: shownCount, comments, selfOnly: recent.length >= added && comments.length === 0 });
+      }
     }
-    if (!changes.length || !entry.email) continue;
+    if (!changes.length) continue;
+
+    const selfOnly = changes.filter((item) => item.selfOnly);
+    for (const item of selfOnly) {
+      await env.DB.prepare(
+        `UPDATE favorite_apps SET notified_comments = ?, updated_at = ?
+          WHERE user_id = ? AND package = ?`,
+      ).bind(item.now, new Date().toISOString(), userId, item.package).run();
+    }
+    const deliverable = changes.filter((item) => !item.selfOnly);
+    if (!deliverable.length || !entry.email) continue;
 
     try {
       await sendMail(env, {
         to: entry.email,
-        subject: buildSubject(changes),
-        text: buildBody(changes),
+        subject: buildSubject(deliverable),
+        text: buildBody(deliverable),
       });
       const now = new Date().toISOString();
-      for (const item of changes) {
+      for (const item of deliverable) {
         await env.DB.prepare(
           `UPDATE favorite_apps SET notified_comments = ?, updated_at = ?
             WHERE user_id = ? AND package = ?`,

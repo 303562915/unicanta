@@ -12,11 +12,12 @@ import {
   notifyFavoriteAirportPromos,
 } from "./favorite-airports.js";
 
-function fakeDb({ counts = {}, favorites = [], emails = [] } = {}) {
+function fakeDb({ counts = {}, favorites = [], emails = [], comments = [] } = {}) {
   const state = {
     counts: { ...counts },
     favorites: favorites.map((f) => ({ email_notify: 1, ...f })),
     emails: emails.map((e) => ({ ...e })),
+    comments: comments.map((comment) => ({ ...comment })),
   };
   return {
     state,
@@ -29,6 +30,15 @@ function fakeDb({ counts = {}, favorites = [], emails = [] } = {}) {
           return null;
         },
         async all() {
+          if (sql.includes("FROM comments_visible v") && sql.includes("source_id, v.author")) {
+            return {
+              results: state.comments
+                .filter((comment) => comment.kind === args[0] && comment.target === args[1])
+                .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))
+                .slice(-args[2])
+                .map((comment) => ({ ...comment, author_id: comment.author_id ?? "other-user" })),
+            };
+          }
           if (sql.includes("FROM comments_visible")) {
             return {
               results: args.map(String)
@@ -167,6 +177,14 @@ describe("notifyFavoriteAirportComments", () => {
       counts: { "7": 5 },
       favorites: [{ user_id: "10003", airport_id: "7", name: "Line A", notified_comments: 3 }],
       emails: [{ user_id: "10003", email: "a@example.com" }],
+      comments: [
+        { kind: "airport", target: "7", source_id: "21", author_id: "old-user", author: "Alice", body: "机场评论甲", created_at: "2026-12-01T00:00:00Z" },
+        { kind: "airport", target: "7", source_id: "22", author_id: "old-user", author: "Bob", body: "机场评论乙", created_at: "2026-12-02T00:00:00Z" },
+        { kind: "airport", target: "7", source_id: "23", author_id: "old-user", author: "Carol", body: "机场评论丙", created_at: "2026-12-03T00:00:00Z" },
+        { kind: "airport", target: "7", source_id: "24", author_id: "old-user", author: "Dave", body: "机场评论丁", created_at: "2026-12-04T00:00:00Z" },
+        { kind: "airport", target: "7", source_id: "25", author_id: "old-user", author: "Eve", body: "本次新增机场评论", created_at: "2026-12-05T00:00:00Z" },
+        { kind: "airport", target: "7", source_id: "26", author_id: "old-user", author: "Frank", body: "第二条新增机场评论", created_at: "2026-12-06T00:00:00Z" },
+      ],
     });
     const sent = [];
     const first = await notifyFavoriteAirportComments(envOf(db), {
@@ -174,6 +192,10 @@ describe("notifyFavoriteAirportComments", () => {
     });
     expect(first).toMatchObject({ ok: true, checked: 1, sent: 1, failed: 0 });
     expect(sent[0].to).toBe("a@example.com");
+    expect(sent[0].text).toContain("【Line A】有新评论：");
+    expect(sent[0].text).toContain("Frank");
+    expect(sent[0].text).toContain("第二条新增机场评论");
+    expect(sent[0].text).toContain("本次新增机场评论");
     expect(db.state.favorites[0].notified_comments).toBe(5);
 
     const second = await notifyFavoriteAirportComments(envOf(db), {
