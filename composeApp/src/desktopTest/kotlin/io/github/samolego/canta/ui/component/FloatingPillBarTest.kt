@@ -165,7 +165,7 @@ class FloatingPillBarTest {
         onNodeWithTag("dock").performTouchInput { down(Offset(width / 6f, height / 2f)) }
         mainClock.advanceTimeBy(100)
         assertTrue(sample(Color.Red).red - sample(Color.Blue).red > 0.8f)
-        onNodeWithTag("dock").performTouchInput { moveTo(Offset(width / 6f, -height)) }
+        onNodeWithTag("dock").performTouchInput { moveTo(Offset(width / 6f, -height / 2f)) }
         assertEquals(sample(Color.Red), sample(Color.Blue))
         onNodeWithTag("dock").performTouchInput { up() }
     }
