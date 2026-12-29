@@ -240,9 +240,9 @@ private val CardTileSize = 44.dp
 private val RowTileSize = 30.dp
 
 /** Same fixed two-slot vote rail as the airport rank rows. */
-private val RecommendVoteSlotWidth = 50.dp
+private val RecommendVoteSlotWidth = 72.dp
 private val RecommendVoteGap = 4.dp
-private val RecommendVoteGroupWidth = 104.dp
+private val RecommendVoteGroupWidth = 148.dp
 
 /** The first half of the page: everything the catalog lists, pinned entries and categories alike. */
 private const val TAB_LIST = 0
@@ -1201,7 +1201,7 @@ private fun SuggestedRow(
                         color = SuggestAgree,
                         enabled = canVote && !voting,
                         onClick = { onVote(true) },
-                        up = true,
+                        showCheck = false,
                         modifier = Modifier.width(RecommendVoteSlotWidth),
                     )
                     CompactVote(
@@ -1211,7 +1211,7 @@ private fun SuggestedRow(
                         color = SuggestDisagree,
                         enabled = canVote && !voting,
                         onClick = { onVote(false) },
-                        up = false,
+                        showCheck = false,
                         modifier = Modifier.width(RecommendVoteSlotWidth),
                     )
                 }
@@ -1298,6 +1298,7 @@ internal fun CompactVote(
     /** 非 null 时用实心拇指图标代替文字：true = 点赞，false = 倒点赞（机场那一列用）。 */
     up: Boolean? = null,
     modifier: Modifier = Modifier,
+    showCheck: Boolean = true,
 ) {
     val scheme = MaterialTheme.colorScheme
     Row(
@@ -1329,7 +1330,7 @@ internal fun CompactVote(
                 )
             }
         } else {
-            if (selected) {
+            if (selected && showCheck) {
                 Text(text = "✓", fontSize = 9.sp, color = Color.White)
                 Spacer(modifier = Modifier.width(3.dp))
             }
