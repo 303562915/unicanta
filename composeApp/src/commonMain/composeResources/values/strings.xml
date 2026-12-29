@@ -2001,6 +2001,7 @@
     <string name="up_following">Following</string>
     <string name="up_follow">+ Follow</string>
     <string name="up_tab_works">Works %1$d ▾</string>
+    <string name="up_tab_works_plain">Works</string>
     <string name="up_tab_saved">Saved %1$d</string>
     <string name="up_tab_saved_plain">Saved</string>
     <string name="up_tab_comments">Comments %1$d</string>

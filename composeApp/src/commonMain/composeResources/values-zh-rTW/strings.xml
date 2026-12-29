@@ -1853,6 +1853,7 @@
     <string name="up_following">已追蹤</string>
     <string name="up_follow">+ 追蹤</string>
     <string name="up_tab_works">作品 %1$d ▾</string>
+    <string name="up_tab_works_plain">作品</string>
     <string name="up_tab_saved">收藏 %1$d</string>
     <string name="up_tab_saved_plain">收藏</string>
     <string name="up_tab_comments">評論 %1$d</string>
