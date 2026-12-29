@@ -829,6 +829,14 @@ fun RecommendationsScreen(
                         .distinctBy { recommendProjectKey(it.url) }
                         .sortedByDescending { it.agrees }
                 }
+                // 云端即时结算后队列会从几十条骤减到几条；旧滚动位置若还停在已经不存在的行，
+                // LazyColumn 会整屏空白。队列长度变化时把越界位置拉回第一条。
+                LaunchedEffect(queue.size) {
+                    val lastIndex = if (queue.isEmpty()) 0 else queue.size + 1
+                    if (voteQueueState.firstVisibleItemIndex > lastIndex) {
+                        voteQueueState.scrollToItem(0)
+                    }
+                }
                 // The queue on its own page: what others filed, one line each, and the form that adds
                 // one. Nothing of the catalog here — this half is a list to work through.
                 PullToRefreshBox(
