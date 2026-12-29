@@ -431,8 +431,10 @@ fun FloatingPillBar(
     }
     val selectedIndex = items.indexOfFirst { it.selected }.coerceAtLeast(0)
     val motion = rememberDockMotion(selectedIndex, items.map { it.key })
-    val lensRaised by remember(motion, lensSeeThrough) {
-        derivedStateOf { lensSeeThrough && motion.lift.value > DockVisibleLift }
+    val lensRaised by remember(motion, lensSeeThrough, glassOn) {
+        derivedStateOf {
+            lensSeeThrough && glassOn && motion.lift.value > DockVisibleLift
+        }
     }
     val ltr = LocalLayoutDirection.current == LayoutDirection.Ltr
     val glowAt = remember { mutableStateOf(Offset.Zero) }
@@ -465,6 +467,12 @@ fun FloatingPillBar(
                 labelStyle.copy(fontSize = labelStyle.fontSize * scale)
             }
             val scheme = MaterialTheme.colorScheme
+            val dockSurfaceLayer = rememberGraphicsLayer()
+            val dockSurfaceBackdrop = rememberCanvasBackdrop {
+                translate(-DockBarPadding.toPx(), -DockBarPadding.toPx()) {
+                    drawLayer(dockSurfaceLayer)
+                }
+            }
             val surface = remember(scheme, glass, glassOn, barAlpha) {
                 if (glass == FlGlass.None) {
                     FlSurfaceLevel.floatingOf(scheme).colorOf(scheme).copy(alpha = barAlpha?.coerceIn(0f, 1f) ?: 1f)
@@ -472,9 +480,6 @@ fun FloatingPillBar(
                     scheme.dockGlassTint(glassOn, barAlpha)
                 }
             }
-            val liftedSurface = if (lensRaised) {
-                FlSurfaceLevel.floatingOf(scheme).colorOf(scheme).copy(alpha = 1f)
-            } else null
             val gestures = dockGestures(
                 items, selectedIndex, motion, metrics, ltr, onSelect, onReselect,
                 onGlow = { glowAt.value = it },
@@ -494,18 +499,23 @@ fun FloatingPillBar(
                     }
                     .then(if (glass == FlGlass.None) Modifier.dockShadow(scheme.isDark) else Modifier),
             ) {
-                if (liftedSurface != null) {
-                    Box(Modifier.fillMaxSize().background(liftedSurface, DockShape))
-                } else if (glassOn && backdrop != null) {
-                    DockGlassSurface(
-                        backdrop = backdrop,
-                        glass = glass,
-                        motion = motion,
-                        glowAt = { glowAt.value },
-                        tint = surface,
-                    )
-                } else {
-                    Box(Modifier.fillMaxSize().background(surface, DockShape))
+                Box(
+                    Modifier.fillMaxSize().drawWithContent {
+                        dockSurfaceLayer.record { this@drawWithContent.drawContent() }
+                        this@drawWithContent.drawContent()
+                    },
+                ) {
+                    if (glassOn && backdrop != null) {
+                        DockGlassSurface(
+                            backdrop = backdrop,
+                            glass = glass,
+                            motion = motion,
+                            glowAt = { glowAt.value },
+                            tint = surface,
+                        )
+                    } else {
+                        Box(Modifier.fillMaxSize().background(surface, DockShape))
+                    }
                 }
                 // Lift and overshoot can take the lens beyond both ends of the surface.
                 Box(modifier = Modifier.fillMaxSize().padding(DockBarPadding)) {
@@ -517,7 +527,8 @@ fun FloatingPillBar(
                         innerWidth = innerWidth,
                         innerHeight = innerHeight,
                         glass = glass,
-                        liftedSurface = liftedSurface,
+                        lensRaised = lensRaised,
+                        dockSurfaceBackdrop = dockSurfaceBackdrop,
                         onActivate = { index ->
                             val item = items[index]
                             if (index == selectedIndex) onReselect(item.key) else onSelect(item.key)
@@ -786,7 +797,8 @@ private fun DockSelection(
     innerWidth: Int,
     innerHeight: Int,
     glass: FlGlass,
-    liftedSurface: Color?,
+    lensRaised: Boolean,
+    dockSurfaceBackdrop: Backdrop,
     onActivate: (Int) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -811,9 +823,23 @@ private fun DockSelection(
         val lensLayer = measurable.measure(Constraints.fixed(width, height))
         layout(constraints.maxWidth, constraints.maxHeight) { lensLayer.place(left, top) }
     }
-    val raisedGlass = liftedSurface != null
-    if (liftedSurface != null) {
-        Box(modifier = lensFrame.background(liftedSurface, DockShape))
+    val raisedGlass = lensRaised
+    if (raisedGlass) {
+        Box(
+            modifier = lensFrame.drawBackdrop(
+                backdrop = dockSurfaceBackdrop,
+                shape = { DockShape },
+                effects = {
+                    if (glass == FlGlass.Extreme) {
+                        lens(5.5.dp.toPx() * lift, 4.3.dp.toPx() * lift, chromaticAberration = true)
+                    } else {
+                        lens(3.5.dp.toPx() * lift, 2.5.dp.toPx() * lift)
+                    }
+                },
+                highlight = null,
+                shadow = null,
+            ),
+        )
         Box(
             modifier = Modifier.fillMaxSize().drawWithContent {
                 clipPath(lensPath, ClipOp.Difference) { this@drawWithContent.drawContent() }
