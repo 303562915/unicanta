@@ -4906,7 +4906,7 @@ private fun PostThreadPane(
     /**
      * 现在**原地展开着**回复历史（父链）的是哪一层楼（0 = 都没展开）。
      *
-     * 单值，照 [expandedRepliesFloor] 的做法：一屏里同时摊开两条父链，正文会被挤成碎片，
+     * 单值，照 [expandedRepliesFloors] 的做法：一屏里同时摊开两条父链，正文会被挤成碎片，
      * 而且"父链 → 正文 → 动作行"这套读序会乱。展开新的就自动收起旧的。
      */
     var expandedReplyHistoryOf by remember(post?.id) { mutableStateOf(0L) }
@@ -4934,13 +4934,12 @@ private fun PostThreadPane(
     }
 
     /**
-     * 现在展开的是哪一层楼（0 = 都没展开）。
+     * 现在展开着的楼层（按楼层 id）。
      *
-     * 单值而不是 `Set`：一屏里同时摊开两串嵌套回复，正文会被挤成碎片，而且滚动定位会跳来跳去。
-     * 参考实现是每层一个布尔量，能同时开多个；这里收成一个，展开新的就自动收起旧的 ——
-     * 信息量上等价（点一下就能换），视觉上稳。
+     * Fluxdo 为每层维护独立的展开状态，因此同一屏可以同时查看多个楼层的直接回复；
+     * 用 `Set` 保存 id，列表刷新或排序时不会把展开状态错配到别的楼层。
      */
-    var expandedRepliesFloor by remember(post?.id) { mutableStateOf(0L) }
+    var expandedRepliesFloors by remember(post?.id) { mutableStateOf(emptySet<Long>()) }
 
     /**
      * 主楼（`#1`）的长正文展开没有：**单独一个布尔位、键是帖子 id**。
@@ -4953,11 +4952,11 @@ private fun PostThreadPane(
     var opBodyExpanded by remember(post?.id) { mutableStateOf(false) }
 
     /**
-     * 长正文**展开着**的那些楼层（按楼层 id）。照 [expandedRepliesFloor] 的做法放在这一层
+     * 长正文**展开着**的那些楼层（按楼层 id）。照 [expandedRepliesFloors] 的做法放在这一层
      * （`PostFloorCard` 是无状态的，它自己记不住任何东西）。
      *
-     * 为什么是 `Set` 而不是像嵌套回复那样的单值：嵌套回复一展开就把这一层楼撑长，同时开两串
-     * 会互相挤；"展开全文"只是把一层楼放回它原本的高度，多开几层各长各的，不打架。
+     * 与嵌套回复一样使用 `Set`："展开全文"只是把一层楼放回它原本的高度，多开几层各长各的，
+     * 彼此不会打架。
      *
      * 刷新列表后不会错位：存的是 id，`stableMerge` 换血之后同一个 id 还是同一条回复；
      * 被删掉的楼层由下面那个 `LaunchedEffect` 从 Set 里剔掉。
@@ -4967,6 +4966,12 @@ private fun PostThreadPane(
     // 被删掉的楼层别在 Set 里留残影：`comments` 一换血就把已经不在列表里的 id 剔掉。
     // 只在 Set 非空时才扫（默认零开销），扫的也只是 `comments` 那一遍整数比较。
     LaunchedEffect(comments) {
+        if (expandedRepliesFloors.isNotEmpty()) {
+            val alive = comments.mapTo(HashSet(comments.size)) { it.id }
+            if (!expandedRepliesFloors.all { it in alive }) {
+                expandedRepliesFloors = expandedRepliesFloors.filterTo(HashSet(expandedRepliesFloors.size)) { it in alive }
+            }
+        }
         if (expandedBodyFloors.isNotEmpty()) {
             val alive = comments.mapTo(HashSet(comments.size)) { it.id }
             if (!expandedBodyFloors.all { it in alive }) {
@@ -5800,30 +5805,26 @@ private fun PostThreadPane(
                                 // 右端一颗「更多」（`MoreVert`）。
                                 // 参考里"查看直接回复"是动作行上单独一颗按钮（`post_action_bar.dart`
                                 // 的 replies 按钮 + `post_replies_list.dart` 的收起按钮），
-                                // 本仓用同一颗胶囊管开关：展开时文案变「收起」并吃 `active` 底色。
+                                // 本仓用同一颗胶囊管开关：数量文案始终保留，只切换箭头与 `active` 底色。
                                 //
                                 // 右端那颗「更多」的位置照 `post_action_bar.dart:263-281` 的左右分组：
                                 // `Row { [左组] + Expanded { 右组靠 end } }` —— 所以这里用
                                 // `Spacer(weight(1f))` 把右侧动作顶到行尾（主楼的动作行也是这么写的）。
                                 val kids = repliesOf[comment.id].orEmpty()
-                                val expanded = expandedRepliesFloor == comment.id
+                                val expanded = comment.id in expandedRepliesFloors
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     if (kids.isNotEmpty()) {
                                         FloorPill(
-                                            label = if (expanded) {
-                            stringResource(Res.string.posts_collapse)
-                        } else {
-                            stringResource(Res.string.posts_reply_count, kids.size)
-                        },
+                                            label = stringResource(Res.string.posts_reply_count, kids.size),
                                             icon = {
                                                 Icon(
                                                     imageVector = if (expanded) {
                                                         Icons.Rounded.KeyboardArrowUp
                                                     } else {
-                                                        Icons.Rounded.ChatBubble
+                                                        Icons.Rounded.KeyboardArrowDown
                                                     },
                                                     contentDescription = null,
                                                     modifier = Modifier.size(15.dp),
@@ -5837,7 +5838,11 @@ private fun PostThreadPane(
                                             active = expanded,
                                             enabled = true,
                                             onClick = {
-                                                expandedRepliesFloor = if (expanded) 0L else comment.id
+                                                expandedRepliesFloors = if (expanded) {
+                                                    expandedRepliesFloors - comment.id
+                                                } else {
+                                                    expandedRepliesFloors + comment.id
+                                                }
                                             },
                                         )
                                         Spacer(modifier = Modifier.width(8.dp))
@@ -5879,7 +5884,7 @@ private fun PostThreadPane(
                                 }
                             },
                             // 展开的那一串直接回复。收起时传 null —— 这一层楼的高度与没有子回复时一模一样。
-                            replies = if (expandedRepliesFloor == comment.id &&
+                            replies = if (comment.id in expandedRepliesFloors &&
                                 repliesOf[comment.id].orEmpty().isNotEmpty()
                             ) {
                                 {
@@ -5887,7 +5892,7 @@ private fun PostThreadPane(
                                         replies = repliesOf[comment.id].orEmpty(),
                                         floorLabelOf = floorLabelOf,
                                         onJump = onJumpToFloor,
-                                        onCollapse = { expandedRepliesFloor = 0L },
+                                        onCollapse = { expandedRepliesFloors = expandedRepliesFloors - comment.id },
                                         // 嵌套楼正文里的 `#N`：同一条换算、同一个落位函数。
                                         // 点整行仍然跳它自己那一层，点号跳号指到的那一层。
                                         onFloorRef = onFloorRef,
@@ -9009,23 +9014,6 @@ private fun NestedRepliesList(
                             )
                         }
                     }
-                    // 引用关系：这一层在回哪一楼（嵌套列表里都回同一个父楼，但写出来才不用靠猜）。
-                    if (reply.replyToId > 0L) {
-                        val quotedFloor = floorLabelOf(reply.replyToId)
-                        val quotedName = reply.replyToAuthor.ifBlank { stringResource(Res.string.posts_anon) }
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = if (quotedFloor >= 2) {
-                        stringResource(Res.string.posts_reply_to_floor, quotedFloor, quotedName)
-                    } else {
-                        stringResource(Res.string.posts_reply_to, quotedName)
-                    },
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                            color = scheme.primary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
                     Spacer(modifier = Modifier.height(4.dp))
                     if (reply.body.isBlank()) {
                         Text(
@@ -9040,8 +9028,7 @@ private fun NestedRepliesList(
                                 fontSize = NESTED_FONT,
                                 lineHeight = NESTED_LINE,
                             ),
-                            // 次级内容压一档：与源码里嵌入帖渲染用 `onSurfaceVariant` 同一个意思。
-                            color = scheme.onSurfaceVariant,
+                            color = scheme.onSurface,
                             // 嵌套楼正文里的 `#N`：点号跳那一层，点整行跳这一层
                             //（两个手势为什么不会互相打架，见本函数参数表）。
                             onFloorRef = onFloorRef,
