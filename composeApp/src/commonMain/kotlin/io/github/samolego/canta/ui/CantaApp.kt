@@ -3791,14 +3791,14 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 // 身份绑定是异步的：首帧可能还没有号码。只把已经写进设置的十进制身份号
                 // 传给 plans_by_owner，绝不能把 32 位 token 当 owner，否则必然查不到。
                 var myProfile by remember { mutableStateOf<DeviceProfile?>(null) }
-                LaunchedEffect(identityUserId, identityToken) {
+                LaunchedEffect(identityUserId, writtenIdentity.token) {
                     myProfile = handler.deviceProfile()
                 }
                 val myPlansOwner = identityUserId.takeIf { it > 0L }?.toString().orEmpty()
                 MyPlansScreen(
                     repository = communityRepository,
                     owner = myPlansOwner,
-                    token = identityToken,
+                    token = writtenIdentity.token,
                     onOpenPlan = { id -> navController.navigate(Screen.PlanDetail.routeFor(id)) },
                     profile = myProfile,
                     onRetryIdentity = { settingsViewModel.retryIdentitySync() },
