@@ -111,13 +111,13 @@
   "choice": "Recommended",
   "dimension": "level",
   "pkg": "com.android.browser",
-  "votes": 3
+  "votes": 4
  },
  {
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.android.browser",
-  "votes": 4
+  "votes": 5
  },
  {
   "choice": "breaks",
@@ -249,6 +249,12 @@
   "choice": "Recommended",
   "dimension": "level",
   "pkg": "com.android.inputsettings.overlay.miui",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.internal.display.cutout.emulation.corner",
   "votes": 1
  },
  {
@@ -1152,6 +1158,24 @@
   "votes": 5
  },
  {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.google.android.overlay.modules.cellbroadcastservice",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.google.android.overlay.modules.cellbroadcastservice",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.google.android.overlay.modules.cellbroadcastservice",
+  "votes": 1
+ },
+ {
   "choice": "Recommended",
   "dimension": "level",
   "pkg": "com.google.android.projection.gearhead",
@@ -1407,7 +1431,7 @@
   "choice": "unknown",
   "dimension": "impact",
   "pkg": "com.miui.analytics",
-  "votes": 4
+  "votes": 5
  },
  {
   "choice": "Advanced",
@@ -1419,7 +1443,7 @@
   "choice": "Recommended",
   "dimension": "level",
   "pkg": "com.miui.analytics",
-  "votes": 3
+  "votes": 4
  },
  {
   "choice": "unknown",
@@ -1509,6 +1533,18 @@
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.miui.extraphoto",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.miui.guardprovider",
+  "votes": 1
+ },
+ {
+  "choice": "unknown",
+  "dimension": "system",
+  "pkg": "com.miui.guardprovider",
   "votes": 1
  },
  {
@@ -2295,7 +2331,7 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.qualcomm.qti.xrcb",
-  "votes": 2
+  "votes": 3
  },
  {
   "choice": "Recommended",
@@ -2343,7 +2379,7 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.tencent.soter.soterserver",
-  "votes": 11
+  "votes": 12
  },
  {
   "choice": "Advanced",
@@ -2355,7 +2391,7 @@
   "choice": "Expert",
   "dimension": "level",
   "pkg": "com.tencent.soter.soterserver",
-  "votes": 6
+  "votes": 7
  },
  {
   "choice": "Unsafe",
@@ -2368,6 +2404,12 @@
   "dimension": "system",
   "pkg": "com.tencent.soter.soterserver",
   "votes": 5
+ },
+ {
+  "choice": "unknown",
+  "dimension": "system",
+  "pkg": "com.tencent.soter.soterserver",
+  "votes": 1
  },
  {
   "choice": "yes",
@@ -2744,6 +2786,12 @@
  {
   "choice": "bootloop",
   "dimension": "impact",
+  "pkg": "com.xiaomi.security.onetrack",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
   "pkg": "com.xiaomi.security.onetrack",
   "votes": 1
  },
