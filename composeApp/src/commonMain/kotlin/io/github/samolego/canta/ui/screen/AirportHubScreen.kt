@@ -6,21 +6,29 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -37,6 +45,9 @@ import androidx.compose.ui.Alignment
 import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlGlass
 import io.github.samolego.canta.ui.fl.FlNavBarStyle
+import io.github.samolego.canta.ui.fl.FlSurfaceLevel
+import io.github.samolego.canta.ui.fl.FlText
+import io.github.samolego.canta.ui.fl.colorOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.core.CantaPlatform
@@ -59,6 +70,8 @@ import io.github.samolego.canta.generated.resources.ah_rank_n
 import io.github.samolego.canta.generated.resources.ah_share
 import io.github.samolego.canta.generated.resources.ah_start_crowd
 import io.github.samolego.canta.generated.resources.ah_title
+import io.github.samolego.canta.generated.resources.ar_search_placeholder
+import io.github.samolego.canta.generated.resources.clear_search
 import org.jetbrains.compose.resources.stringResource
 import io.github.samolego.canta.generated.resources.Res
 
@@ -105,6 +118,8 @@ fun AirportHubScreen(
     var tab by rememberSaveable { mutableIntStateOf(0) }
     /** 榜单的筛选条件：右上角那颗按钮打开底部面板改它，切 tab 也还在。 */
     var filters by remember { mutableStateOf(AirportFilters()) }
+    /** 顶部搜索词：按机场名 / 套餐名 / 地区过滤榜单；切 tab 回来仍然保留。 */
+    var query by rememberSaveable { mutableStateOf("") }
     /** 右下角那颗按钮：「分享一个机场」/「发起众筹」。用递增计数把动作分别传给两个 tab。 */
     var rankComposerTick by remember { mutableIntStateOf(0) }
     var crowdComposerTick by remember { mutableIntStateOf(0) }
@@ -144,6 +159,10 @@ fun AirportHubScreen(
                 // 点开铺成多行把全部条件看全。分类、排序、月价、周期都在这一条里。
                 // 只在「排行」那一格画：众筹走的是另一条数据线，不吃这些条件。
                 if (tab == 0) {
+                    AirportSearchField(
+                        value = query,
+                        onValueChange = { query = it },
+                    )
                     AirportFilterRail(
                         filters = filters,
                         onChange = { filters = it },
@@ -190,6 +209,7 @@ fun AirportHubScreen(
                     state = state,
                     scrollResetKey = scrollResetKey,
                     filters = filters,
+                    query = query,
                     openComposerTick = rankComposerTick,
                     modifier = Modifier.fillMaxSize(),
                     setupGate = setupGate,
@@ -234,4 +254,68 @@ fun AirportHubScreen(
     }
 
 
+}
+
+/**
+ * 机场页顶部的搜索框：沿用全站 Fl 胶囊搜索的底色，左边放放大镜，右边空出清空按钮。
+ * 比通用 [io.github.samolego.canta.ui.fl.FlSearchField] 多这两颗图标，放在这里不牵动首页和冻结池。
+ */
+@Composable
+private fun AirportSearchField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val fill = FlSurfaceLevel.Page.raised.colorOf(scheme)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(percent = 50))
+            .background(fill)
+            .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Icons.Default.Search,
+            contentDescription = null,
+            tint = scheme.primary,
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            if (value.isEmpty()) {
+                Text(
+                    text = stringResource(Res.string.ar_search_placeholder),
+                    style = FlText.subheadline,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                modifier = Modifier.fillMaxWidth(),
+                textStyle = FlText.subheadline.copy(color = scheme.onSurface),
+                singleLine = true,
+                cursorBrush = SolidColor(scheme.primary),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            )
+        }
+        if (value.isNotEmpty()) {
+            IconButton(
+                onClick = { onValueChange("") },
+                modifier = Modifier.size(36.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = stringResource(Res.string.clear_search),
+                    tint = scheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+    }
 }

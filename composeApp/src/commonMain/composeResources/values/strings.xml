@@ -3056,6 +3056,8 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="ar_like_failed">Didn't register: %1$s</string>
     <string name="ar_check_network">check the network and retry</string>
     <string name="ar_no_match">Nothing matches these filters.</string>
+    <string name="ar_no_search_match">No airports match your search. Try another keyword.</string>
+    <string name="ar_search_placeholder">Search airports, plans, or regions</string>
     <string name="ar_offline_submit">Community backend unreachable — the submission wasn't sent.</string>
     <string name="ar_shared">Shared — waiting for likes</string>
     <string name="ar_submit_failed">Not sent: check the network and retry</string>

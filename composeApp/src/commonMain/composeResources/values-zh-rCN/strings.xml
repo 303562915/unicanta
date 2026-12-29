@@ -2992,6 +2992,8 @@
     <string name="ar_like_failed">没点上：%1$s</string>
     <string name="ar_check_network">检查一下网络再试</string>
     <string name="ar_no_match">没有符合这些条件的。</string>
+    <string name="ar_no_search_match">没有找到匹配的机场，换个关键词试试。</string>
+    <string name="ar_search_placeholder">搜索机场、套餐或地区</string>
     <string name="ar_offline_submit">社区后端没连上，提交没发出去。</string>
     <string name="ar_shared">已分享，等大家来点赞</string>
     <string name="ar_submit_failed">没发出去：检查一下网络再试</string>

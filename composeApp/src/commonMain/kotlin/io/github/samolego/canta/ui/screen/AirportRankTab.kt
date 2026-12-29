@@ -66,6 +66,7 @@ import io.github.samolego.canta.generated.resources.ar_down
 import io.github.samolego.canta.generated.resources.ar_like_failed
 import io.github.samolego.canta.generated.resources.ar_list_failed
 import io.github.samolego.canta.generated.resources.ar_no_match
+import io.github.samolego.canta.generated.resources.ar_no_search_match
 import io.github.samolego.canta.generated.resources.ar_not_in_community
 import io.github.samolego.canta.generated.resources.ar_offline_like
 import io.github.samolego.canta.generated.resources.ar_offline_submit
@@ -106,6 +107,8 @@ internal fun AirportRankTab(
     scrollResetKey: String = "",
     /** 筛选条件：由机场页持有（分类标签 + 右上角那颗按钮），榜单只负责按它过滤。 */
     filters: AirportFilters = AirportFilters(),
+    /** 顶部搜索词：按机场名、套餐名和地区过滤合并后的榜单。 */
+    query: String = "",
     /** 右下角那颗按钮：每加一次就把「分享一个机场」的弹层打开（0 = 不动）。 */
     openComposerTick: Int = 0,
     modifier: Modifier = Modifier,
@@ -287,9 +290,10 @@ val txtUntitled = stringResource(Res.string.ar_untitled)
     LaunchedEffect(merged.size) { state.mergedCount = merged.size }
 
     val band = AirportPriceBands[filters.bandIndex.coerceIn(0, AirportPriceBands.lastIndex)]
-    val filtered = remember(merged, filters) {
+    val filtered = remember(merged, filters, query) {
         merged
             .asSequence()
+            .filter { row -> row.matchesSearch(query) }
             .filter { row ->
                 filters.period == "all" || row.catalog?.period == filters.period
             }
@@ -378,7 +382,9 @@ val txtUntitled = stringResource(Res.string.ar_untitled)
                                 }
                             } else {
                                 Text(
-                                    text = stringResource(Res.string.ar_no_match),
+                                    text = stringResource(
+                                        if (query.isNotBlank()) Res.string.ar_no_search_match else Res.string.ar_no_match
+                                    ),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.fillMaxWidth()
@@ -466,6 +472,22 @@ val txtUntitled = stringResource(Res.string.ar_untitled)
  * 一条里两样都摆，读的人不用在两个页面之间切。
  */
 private data class RankEntry(val community: CommunityAirport?, val catalog: CatalogAirport?) {
+    /** 搜索词按空格拆成若干个词，每个词都要能在机场名、套餐名、摘要或 slug 里命中。 */
+    fun matchesSearch(raw: String): Boolean {
+        val terms = raw.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (terms.isEmpty()) return true
+        val haystack = buildString {
+            append(name)
+            append('\n')
+            community?.name?.let { append(it); append('\n') }
+            community?.summary?.let { append(it); append('\n') }
+            catalog?.name?.let { append(it); append('\n') }
+            catalog?.slug?.let { append(it); append('\n') }
+            catalog?.plans?.forEach { append(it.name); append('\n') }
+        }.lowercase()
+        return terms.all { haystack.contains(it) }
+    }
+
     /** 列表 key：优先社区 id，其次价目的 slug/名字。 */
     val key: String
         get() = community?.let { "c${it.id}" } ?: "p${catalog?.slug ?: catalog?.name.orEmpty()}"
