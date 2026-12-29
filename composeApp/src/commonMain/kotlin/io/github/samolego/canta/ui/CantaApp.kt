@@ -830,6 +830,7 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
                             sharedPlanStore = sharedPlanStore,
                             hyperOSCatalogStore = hyperOSCatalogStore,
                             batteryHealthStore = batteryHealthStore,
+                            discoverySurveyStore = discoverySurveyStore,
                             writtenIdentity = writtenIdentity,
                         )
                     }
@@ -879,6 +880,8 @@ private fun CantaNavigation(
     hyperOSCatalogStore: HyperOSCatalogStore,
     /** 电池健康页的数据层：构造理由与 [cdkStore] 相同。 */
     batteryHealthStore: BatteryHealthStore,
+    /** 匿名一次性来源调研；构造理由与 [cdkStore] 相同。 */
+    discoverySurveyStore: DiscoverySurveyStore,
     /**
      * 预热出来的身份，给「我的头像」兜底用（见那边的 `shownAvatarUrl`）。
      *
