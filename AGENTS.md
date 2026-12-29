@@ -923,8 +923,8 @@ GitHub 两个源 15 秒）、读到一次就缓存 30 秒；都读不到才走�
 
 **机场列表快照同一条路（2026-12-06 起）**：`site/db/airport_entries.json` / `crowd_airports.json`，客户端
 `airports()` / `crowdAirports()` 后端没答时读：图床 → Pages → raw → 盘上那份（`AirportListCache`）→
-随包 `files/airports_snapshot.json` / `crowd_airports_snapshot.json`。快照里不含订阅链接与「我投过什么」，
-这两格按身份现发 / 客户端自己回答。**机场条目（社区分享）与机场价目（抓取目录）是两套数据**，别混。
+随包 `files/airports_snapshot.json` / `crowd_airports_snapshot.json`。快照里不含订阅链接、动态票数 / 评分与「我投过什么」，
+票数和「我投过什么」按身份从线上现发 / 客户端自己回答。**机场条目（社区分享）与机场价目（抓取目录）是两套数据**，别混。
 
 ### 16.3 隐私红线（改这个工作流前必读）
 
@@ -936,8 +936,8 @@ GitHub 两个源 15 秒）、读到一次就缓存 30 秒；都读不到才走�
    由于名字表不导出，离线快照里 `owner_name` 是空串，卡片只显示 `#10000` 这种编号——这是有意的取舍。
 3. 新增一张表先想清楚"它能不能公开"，再决定要不要加进白名单。
 4. 恢复是**手工**的（把 JSON 读回对应表），别在 CI 里写自动恢复。
-5. `airport_entries.subscribe_url` 是用户订阅凭证，**永不导出**：快照里只带公开内容（票数、评价、
-   详情六格），订阅原文走 `airport_subscription` 按身份现发。`author_id` 同样是身份编号，与 `owner` 同口径。
+5. `airport_entries.subscribe_url` 是用户订阅凭证，**永不导出**：静态快照只带公开内容（详情六格），
+   动态票数 / 评分不进静态 JSON；订阅原文走 `airport_subscription` 按身份现发。`author_id` 同样是身份编号，与 `owner` 同口径。
 
 ### 16.4 排查
 

@@ -769,11 +769,17 @@ jobs:
 
           # ---- 机场列表（airport_entries）----
           #
-          # 与 `airport_entries()` RPC 的返回同形状；`mine` / `my_stars` 不进来——那是
-          # "这台手机投过没"，客户端自己回答。订阅链接（subscribe_url）也不进来：
-          # 列表接口本来就不带它，要按身份调 airport_subscription 才发。
+          # 与 `airport_entries()` RPC 的返回同形状，但**不导出动态票数 / 评分**：
+          # 静态 JSON 一写就落后，客户端会把它当成社区真值，和线上对不上。
+          # `mine` / `my_stars` 同样按身份现发；订阅链接（subscribe_url）也不进来。
           airports = []
-          for e in src.get('airport_entries', []):
+          rows = sorted(
+              src.get('airport_entries', []),
+              # 与后端同一排序：净认同 desc、星 desc、创建时间 desc（见 airport_entries()）。
+              key=lambda x: (-((x.get('agrees') or 0) - (x.get('disagrees') or 0)),
+                             -(x.get('stars') or 0), x.get('created_at') or ''),
+          )
+          for e in rows:
               airports.append({
                   'id': e.get('id'),
                   'name': e.get('name') or '',
@@ -783,16 +789,9 @@ jobs:
                   'author': e.get('author') or '',
                   'author_id': str(e.get('author_id') or ''),
                   'created_at': e.get('created_at'),
-                  'agrees': e.get('agrees') or 0,
-                  'disagrees': e.get('disagrees') or 0,
-                  'stars': e.get('stars') or 0,
-                  'rating_count': e.get('rating_count') or 0,
                   'approved': bool(e.get('approved')),
                   'detail': e.get('detail') or {},
               })
-          # 与后端同一排序：净认同 desc、星 desc、创建时间 desc（见 airport_entries()）。
-          airports.sort(key=lambda x: (-(x['agrees'] - x['disagrees']),
-                                       -x['stars'], x['created_at'] or ''))
 
           with open('site/db/airport_entries.json', 'w', encoding='utf-8') as f:
               json.dump(airports, f, ensure_ascii=False, indent=1, sort_keys=True)
