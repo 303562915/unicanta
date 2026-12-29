@@ -6,6 +6,8 @@ const WINDOW_SECONDS = 60;
 const MAX_WRITES_PER_WINDOW = 30;
 const VAULT_KEY_PREFIX = "unicanta-browser-vault-v1:";
 const LEGACY_TOKEN_KEY_PREFIX = "lv1:";
+const SERVER_VAULT_KEY_PREFIX = "unicanta-browser-vault-key-v1:";
+const SERVER_VAULT_KEY_BYTES = 32;
 
 const THROTTLE_SQL = `
   INSERT INTO write_throttle (bucket, key, window_start, count)
@@ -98,6 +100,81 @@ async function sealLegacyToken(token, env) {
   return encryptBase64(token, key);
 }
 
+async function sealServerVaultKey(rawKey, env) {
+  const wrapKey = await deriveKey(SERVER_VAULT_KEY_PREFIX, env.IDENTITY_HMAC_SECRET);
+  return encryptBase64(bytesToBase64(rawKey), wrapKey);
+}
+
+async function openServerVaultKey(ciphertext, env) {
+  const wrapKey = await deriveKey(SERVER_VAULT_KEY_PREFIX, env.IDENTITY_HMAC_SECRET);
+  const encoded = await decryptBase64(ciphertext, wrapKey);
+  const rawKey = base64ToBytes(encoded);
+  if (rawKey.length !== SERVER_VAULT_KEY_BYTES) throw new Error("invalid_vault_key");
+  return crypto.subtle.importKey("raw", rawKey, "AES-GCM", false, ["encrypt", "decrypt"]);
+}
+
+async function loadServerVaultKey(env, userId) {
+  try {
+    const row = await env.DB.prepare(
+      "SELECT key_ciphertext FROM browser_vault_keys WHERE user_id = ?",
+    ).bind(userId).first();
+    if (!row?.key_ciphertext) return null;
+    return await openServerVaultKey(row.key_ciphertext, env);
+  } catch {
+    return null;
+  }
+}
+
+async function ensureServerVaultKey(env, userId, now) {
+  const existing = await loadServerVaultKey(env, userId);
+  if (existing) return existing;
+  const rawKey = crypto.getRandomValues(new Uint8Array(SERVER_VAULT_KEY_BYTES));
+  const sealed = await sealServerVaultKey(rawKey, env);
+  await env.DB.prepare(
+    `INSERT INTO browser_vault_keys (user_id, key_ciphertext, updated_at)
+     VALUES (?, ?, ?)
+     ON CONFLICT(user_id) DO NOTHING`,
+  ).bind(userId, sealed, now).run();
+  const stored = await loadServerVaultKey(env, userId);
+  if (!stored) throw new Error("vault_key_unavailable");
+  return stored;
+}
+
+async function decryptForToken(blob, token) {
+  return decryptBase64(blob, await deriveKey(VAULT_KEY_PREFIX, token));
+}
+
+async function encryptForToken(plain, token) {
+  return encryptBase64(plain, await deriveKey(VAULT_KEY_PREFIX, token));
+}
+
+async function migratePayloadToServerKey(env, userId, row, token, now) {
+  const vaultKey = await ensureServerVaultKey(env, userId, now);
+  const plain = await decryptForToken(row.payload, token);
+  const sealed = await encryptBase64(plain, vaultKey);
+  await env.DB.prepare(
+    "UPDATE browser_vault SET payload = ?, updated_at = ? WHERE user_id = ? AND payload = ?",
+  ).bind(sealed, now, userId, row.payload).run();
+  return plain;
+}
+
+async function payloadMatches(env, userId, expectedPayload, token) {
+  const row = await env.DB.prepare(
+    "SELECT payload FROM browser_vault WHERE user_id = ?",
+  ).bind(userId).first();
+  if (!row?.payload) return false;
+  if (row.payload === expectedPayload) return true;
+  const vaultKey = await loadServerVaultKey(env, userId);
+  if (!vaultKey) return false;
+  try {
+    const storedPlain = await decryptBase64(row.payload, vaultKey);
+    const expectedPlain = await decryptForToken(expectedPayload, token);
+    return storedPlain === expectedPlain;
+  } catch {
+    return false;
+  }
+}
+
 async function batch(env, statements) {
   if (typeof env.DB?.batch !== "function") throw new Error("batch_unavailable");
   return env.DB.batch(statements);
@@ -123,7 +200,9 @@ async function writeLimited(env, userId, request, now) {
  * POST /api/v1/browser-vault   -> body { payload }, returns { ok: true, updated_at }
  * DELETE /api/v1/browser-vault -> { ok: true }
  *
- * 客户端已经用身份 token 派生密钥做过 AES-GCM；这里只保存密文，按 Cloudflare 身份归属。
+ * 客户端用当前身份 token 派生密钥做 AES-GCM；服务端按账号保存一把随机 AES 密钥，
+ * 把密文迁移成账号密钥加密，读出时再临时重加密成当前 token 的密文。这样换设备或清数据
+ * 后重新登录，拿到新 token 也能恢复。
  */
 export async function browserVault(request, env = {}) {
   if (!env.DB?.prepare) return json({ error: "not_ready" }, 503);
@@ -136,7 +215,8 @@ export async function browserVault(request, env = {}) {
   if (!identity?.userId) return json({ error: "unauthorized" }, 401);
 
   const userId = String(identity.userId);
-  const legacyKey = await legacyTokenKey(credentialFromRequest(request));
+  const token = credentialFromRequest(request);
+  const legacyKey = await legacyTokenKey(token);
   const now = new Date().toISOString();
 
   if (request.method === "GET") {
@@ -144,6 +224,25 @@ export async function browserVault(request, env = {}) {
       "SELECT payload, updated_at FROM browser_vault WHERE user_id = ?",
     ).bind(userId).first();
     if (row?.payload) {
+      const vaultKey = await loadServerVaultKey(env, userId);
+      if (vaultKey && token.length >= 8) {
+        try {
+          const plain = await decryptBase64(row.payload, vaultKey);
+          return json({
+            payload: await encryptForToken(plain, token),
+            updated_at: row.updated_at ?? "",
+          });
+        } catch {
+          // 旧令牌加密的行：下面尝试用当前令牌迁移到账号密钥。
+        }
+      }
+      if (token.length >= 8) {
+        try {
+          await migratePayloadToServerKey(env, userId, row, token, now);
+        } catch {
+          // 当前令牌也解不开时保留原密文，交给旧令牌重加密流程。
+        }
+      }
       return json({ payload: row.payload, updated_at: row.updated_at ?? "" });
     }
     if (legacyKey) {
@@ -171,6 +270,7 @@ export async function browserVault(request, env = {}) {
     await batch(env, [
       env.DB.prepare("DELETE FROM browser_vault WHERE user_id = ?").bind(userId),
       env.DB.prepare("DELETE FROM browser_vault_legacy_token WHERE user_id = ?").bind(userId),
+      env.DB.prepare("DELETE FROM browser_vault_keys WHERE user_id = ?").bind(userId),
       ...(legacyKey ? [env.DB.prepare("DELETE FROM browser_vault WHERE user_id = ?").bind(legacyKey)] : []),
     ]);
     return json({ ok: true });
@@ -199,16 +299,15 @@ export async function browserVault(request, env = {}) {
     try {
       const limited = await writeLimited(env, userId, request, Date.now());
       if (limited) return limited;
-      const tokenCiphertext = await sealLegacyToken(token, env);
-      const result = await env.DB.prepare(
-        `INSERT INTO browser_vault_legacy_token (user_id, token_ciphertext, updated_at)
-         SELECT ?, ?, ?
-          WHERE EXISTS (SELECT 1 FROM browser_vault WHERE user_id = ? AND payload = ?)
-         ON CONFLICT(user_id) DO UPDATE SET token_ciphertext=excluded.token_ciphertext, updated_at=excluded.updated_at`,
-      ).bind(userId, tokenCiphertext, new Date().toISOString(), userId, expectedPayload).run();
-      if (Number(result?.meta?.changes ?? result?.changes ?? 0) < 1) {
+      if (!(await payloadMatches(env, userId, expectedPayload, token))) {
         return json({ error: "vault_changed" }, 409);
       }
+      const tokenCiphertext = await sealLegacyToken(token, env);
+      await env.DB.prepare(
+        `INSERT INTO browser_vault_legacy_token (user_id, token_ciphertext, updated_at)
+         VALUES (?, ?, ?)
+         ON CONFLICT(user_id) DO UPDATE SET token_ciphertext=excluded.token_ciphertext, updated_at=excluded.updated_at`,
+      ).bind(userId, tokenCiphertext, new Date().toISOString()).run();
       return json({ ok: true });
     } catch {
       return json({ error: "remember_token_failed" }, 503);
@@ -225,7 +324,6 @@ export async function browserVault(request, env = {}) {
     return json({ error: "service_unavailable" }, 503);
   }
 
-  const token = credentialFromRequest(request);
   if (token.length < 8) return json({ error: "token_required" }, 400);
   let tokenCiphertext;
   try {
@@ -233,13 +331,21 @@ export async function browserVault(request, env = {}) {
   } catch {
     return json({ error: "token_seal_failed" }, 503);
   }
+  let storedPayload = payload;
+  try {
+    const plain = await decryptForToken(payload, token);
+    const vaultKey = await ensureServerVaultKey(env, userId, now);
+    storedPayload = await encryptBase64(plain, vaultKey);
+  } catch {
+    // 迁移表尚未就绪或旧客户端密文异常时保留原密文，当前令牌仍可解。
+  }
   try {
     await batch(env, [
       env.DB.prepare(
         `INSERT INTO browser_vault (user_id, payload, updated_at)
          VALUES (?, ?, ?)
          ON CONFLICT(user_id) DO UPDATE SET payload=excluded.payload, updated_at=excluded.updated_at`,
-      ).bind(userId, payload, now),
+      ).bind(userId, storedPayload, now),
       env.DB.prepare(
         `INSERT INTO browser_vault_legacy_token (user_id, token_ciphertext, updated_at)
          VALUES (?, ?, ?)
@@ -271,6 +377,21 @@ export async function browserVaultRekey(request, env = {}) {
   if (currentToken.length < 8) return json({ error: "token_required" }, 400);
   const userId = String(identity.userId);
 
+  const row = await env.DB.prepare(
+    "SELECT payload, updated_at FROM browser_vault WHERE user_id = ?",
+  ).bind(userId).first();
+  if (!row?.payload) return json({ error: "no_vault" }, 404);
+
+  try {
+    const vaultKey = await loadServerVaultKey(env, userId);
+    if (vaultKey) {
+      await decryptBase64(row.payload, vaultKey);
+      return json({ ok: true, updated_at: row.updated_at ?? "" });
+    }
+  } catch {
+    // 不是账号密钥加密的旧密文，继续走旧令牌重加密。
+  }
+
   let legacy;
   try {
     legacy = await env.DB.prepare(
@@ -280,11 +401,6 @@ export async function browserVaultRekey(request, env = {}) {
     return json({ error: "legacy_token_unavailable" }, 503);
   }
   if (!legacy?.token_ciphertext) return json({ error: "no_legacy_token" }, 404);
-
-  const row = await env.DB.prepare(
-    "SELECT payload, updated_at FROM browser_vault WHERE user_id = ?",
-  ).bind(userId).first();
-  if (!row?.payload) return json({ error: "no_vault" }, 404);
 
   try {
     const legacyKey = await deriveKey(LEGACY_TOKEN_KEY_PREFIX, env.IDENTITY_HMAC_SECRET);

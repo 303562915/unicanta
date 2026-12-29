@@ -12,10 +12,12 @@ import { browserVault } from "./browser-vault.js";
 function fakeDb(beforeBatch = null) {
   const rows = new Map();
   const legacyTokens = new Map();
+  const vaultKeys = new Map();
   const throttle = new Map();
   return {
     rows,
     legacyTokens,
+    vaultKeys,
     async batch(statements) {
       await beforeBatch?.(statements, rows, legacyTokens);
       const results = [];
@@ -38,6 +40,11 @@ function fakeDb(beforeBatch = null) {
               ? { token_ciphertext: legacyTokens.get(args[0]) }
               : null;
           }
+          if (sql.includes("SELECT key_ciphertext FROM browser_vault_keys")) {
+            return vaultKeys.get(args[0])
+              ? { key_ciphertext: vaultKeys.get(args[0]) }
+              : null;
+          }
           if (sql.includes("INSERT INTO write_throttle")) {
             const key = `${args[0]}\u0000${args[1]}`;
             const count = (throttle.get(key) ?? 0) + 1;
@@ -47,6 +54,14 @@ function fakeDb(beforeBatch = null) {
           return null;
         },
         async run() {
+          if (sql.includes("INSERT INTO browser_vault_keys")) {
+            if (!vaultKeys.has(args[0])) vaultKeys.set(args[0], args[1]);
+            return { meta: { changes: 1 } };
+          }
+          if (sql.includes("DELETE FROM browser_vault_keys")) {
+            vaultKeys.delete(args[0]);
+            return { meta: { changes: 1 } };
+          }
           if (sql.includes("INSERT INTO browser_vault_legacy_token")) {
             if (sql.includes("WHERE EXISTS")) {
               const current = rows.get(args[3]);
@@ -64,7 +79,9 @@ function fakeDb(beforeBatch = null) {
           }
           if (sql.includes("UPDATE browser_vault SET payload")) {
             const current = rows.get(args[2]);
-            if (!current || current.payload !== args[3] || current.updated_at !== args[4]) {
+            if (args.length === 4) {
+              if (!current || current.payload !== args[3]) return { meta: { changes: 0 } };
+            } else if (!current || current.payload !== args[3] || current.updated_at !== args[4]) {
               return { meta: { changes: 0 } };
             }
             rows.set(args[2], { payload: args[0], updated_at: args[1] });
@@ -104,6 +121,16 @@ function encrypt(plain, key) {
   const cipher = createCipheriv("aes-256-gcm", key, iv);
   const ciphertext = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
   return Buffer.concat([iv, ciphertext, cipher.getAuthTag()]).toString("base64");
+}
+
+function decrypt(blob, key) {
+  const bytes = Buffer.from(blob, "base64");
+  const decipher = createDecipheriv("aes-256-gcm", key, bytes.subarray(0, 12));
+  decipher.setAuthTag(bytes.subarray(bytes.length - 16));
+  return Buffer.concat([
+    decipher.update(bytes.subarray(12, bytes.length - 16)),
+    decipher.final(),
+  ]).toString("utf8");
 }
 
 async function decryptLegacyToken(ciphertext, env) {
@@ -217,16 +244,37 @@ describe("browserVault D1 route", () => {
 
     const response = await browserVault(request("POST", { rekey: true }, currentToken), env);
     expect(response.status).toBe(200);
-    expect(db.legacyTokens.has("10003")).toBe(true);
-    expect(await decryptLegacyToken(db.legacyTokens.get("10003"), env)).toBe(currentToken);
 
-    const stored = Buffer.from(db.rows.get("10003").payload, "base64");
-    const decipher = await crypto.subtle.importKey("raw", currentVaultKey, "AES-GCM", false, ["decrypt"]);
-    const plain = await crypto.subtle.decrypt(
-      { name: "AES-GCM", iv: stored.subarray(0, 12), tagLength: 128 },
-      decipher,
-      stored.subarray(12),
-    );
-    expect(new TextDecoder().decode(plain)).toBe('[{"host":"example.com","password":"pw"}]');
+    const loaded = await browserVault(request("GET", null, currentToken), env);
+    const body = await loaded.json();
+    expect(decrypt(body.payload, currentVaultKey)).toBe('[{"host":"example.com","password":"pw"}]');
+  });
+
+  it("serves a saved vault after the device token changes", async () => {
+    const db = fakeDb();
+    const env = envOf(db);
+    const oldToken = "old-device-token";
+    const newToken = "new-device-token";
+    const oldVaultKey = createHash("sha256")
+      .update(`unicanta-browser-vault-v1:${oldToken}`, "utf8")
+      .digest();
+    const newVaultKey = createHash("sha256")
+      .update(`unicanta-browser-vault-v1:${newToken}`, "utf8")
+      .digest();
+    const plain = '[{"host":"example.com","password":"pw"}]';
+    const saved = await browserVault(request("POST", { payload: encrypt(plain, oldVaultKey) }, oldToken), env);
+    expect(saved.status).toBe(200);
+    expect(db.vaultKeys.has("10003")).toBe(true);
+
+    const loaded = await browserVault(request("GET", null, newToken), env);
+    const body = await loaded.json();
+    expect(decrypt(body.payload, newVaultKey)).toBe(plain);
+
+    const remembered = await browserVault(request("POST", {
+      remember_token: true,
+      expected_payload: body.payload,
+    }, newToken), env);
+    expect(remembered.status).toBe(200);
+    expect(await decryptLegacyToken(db.legacyTokens.get("10003"), env)).toBe(newToken);
   });
 });
