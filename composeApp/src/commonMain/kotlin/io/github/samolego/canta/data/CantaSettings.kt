@@ -695,7 +695,7 @@ class CantaSettings(
     suspend fun setNavBarOpacity(percent: Int) = update {
         it.copy(navBarOpacity = if (percent <= 0) 0 else percent.coerceIn(20, 100))
     }
-    /** 选中胶囊「看穿」开关；见 [AppSettingsProto.lensSeeThrough]。 */
+    /** 悬浮底栏的长按玻璃镜片开关；见 [AppSettingsProto.lensSeeThrough]。 */
     suspend fun setLensSeeThrough(on: Boolean) = update { it.copy(lensSeeThrough = on) }
     /** 点赞提示音的开关；见 [AppSettingsProto.likeSound]。 */
     suspend fun setLikeSound(on: Boolean) = update { it.copy(likeSound = on) }

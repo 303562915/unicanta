@@ -44,6 +44,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -70,7 +71,6 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow as DropShadow
 import androidx.compose.ui.graphics.toArgb
@@ -119,10 +119,8 @@ import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.colorControls
 import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.isRenderEffectSupported
 import com.kyant.backdrop.isRuntimeShaderSupported
-import com.kyant.backdrop.shadow.Shadow
 import com.materialkolor.hct.Hct
 import io.github.samolego.canta.ui.fl.FlGlass
 import io.github.samolego.canta.ui.fl.FlGlyph
@@ -433,6 +431,9 @@ fun FloatingPillBar(
     }
     val selectedIndex = items.indexOfFirst { it.selected }.coerceAtLeast(0)
     val motion = rememberDockMotion(selectedIndex, items.map { it.key })
+    val lensRaised by remember(motion, lensSeeThrough) {
+        derivedStateOf { lensSeeThrough && motion.lift.value > DockVisibleLift }
+    }
     val ltr = LocalLayoutDirection.current == LayoutDirection.Ltr
     val glowAt = remember { mutableStateOf(Offset.Zero) }
 
@@ -471,8 +472,9 @@ fun FloatingPillBar(
                     scheme.dockGlassTint(glassOn, barAlpha)
                 }
             }
-            val lensGlass = glassOn && lensSeeThrough
-            val barBackdrop = if (lensGlass) rememberLayerBackdrop() else null
+            val liftedSurface = if (lensRaised) {
+                FlSurfaceLevel.floatingOf(scheme).colorOf(scheme).copy(alpha = 1f)
+            } else null
             val gestures = dockGestures(
                 items, selectedIndex, motion, metrics, ltr, onSelect, onReselect,
                 onGlow = { glowAt.value = it },
@@ -492,14 +494,15 @@ fun FloatingPillBar(
                     }
                     .then(if (glass == FlGlass.None) Modifier.dockShadow(scheme.isDark) else Modifier),
             ) {
-                if (glassOn && backdrop != null) {
+                if (liftedSurface != null) {
+                    Box(Modifier.fillMaxSize().background(liftedSurface, DockShape))
+                } else if (glassOn && backdrop != null) {
                     DockGlassSurface(
                         backdrop = backdrop,
                         glass = glass,
                         motion = motion,
                         glowAt = { glowAt.value },
                         tint = surface,
-                        modifier = if (barBackdrop != null) Modifier.layerBackdrop(barBackdrop) else Modifier,
                     )
                 } else {
                     Box(Modifier.fillMaxSize().background(surface, DockShape))
@@ -514,7 +517,7 @@ fun FloatingPillBar(
                         innerWidth = innerWidth,
                         innerHeight = innerHeight,
                         glass = glass,
-                        barBackdrop = barBackdrop,
+                        liftedSurface = liftedSurface,
                         onActivate = { index ->
                             val item = items[index]
                             if (index == selectedIndex) onReselect(item.key) else onSelect(item.key)
@@ -705,14 +708,13 @@ private fun DockGlassSurface(
     motion: DockMotion,
     glowAt: () -> Offset,
     tint: Color,
-    modifier: Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     val dark = scheme.isDark
     val saturation = if (dark) 1.925f else 2.1f
     val extreme = glass == FlGlass.Extreme && isRuntimeShaderSupported()
     val outline = if (dark) Color.Transparent else Color.Black.copy(alpha = 0.105f)
-    Box(modifier = modifier.fillMaxSize().clip(DockShape).border(0.67.dp, outline, DockShape)) {
+    Box(modifier = Modifier.fillMaxSize().clip(DockShape).border(0.67.dp, outline, DockShape)) {
         // Only Ultra mixes in a sharp sample. Standard frosts the entire background.
         if (extreme) {
             Box(
@@ -784,7 +786,7 @@ private fun DockSelection(
     innerWidth: Int,
     innerHeight: Int,
     glass: FlGlass,
-    barBackdrop: LayerBackdrop?,
+    liftedSurface: Color?,
     onActivate: (Int) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -809,21 +811,49 @@ private fun DockSelection(
         val lensLayer = measurable.measure(Constraints.fixed(width, height))
         layout(constraints.maxWidth, constraints.maxHeight) { lensLayer.place(left, top) }
     }
-    val fill = if (glass != FlGlass.None) {
-        val platter = remember(scheme) { scheme.dockGlassIndicator() }
-        // Only fade the platter when a refracting lens takes its place.
-        val opacity = if (barBackdrop != null) 0.85f * (1f - lift) else 0.85f
-        platter.copy(alpha = opacity)
-    } else {
-        val indicator = scheme.dockIndicatorColor()
-        if (barBackdrop != null) indicator.copy(alpha = 1f - lift)
-        else lerp(indicator, scheme.onSurface, 0.08f * lift)
+    val raisedGlass = liftedSurface != null
+    if (liftedSurface != null) {
+        Box(modifier = lensFrame.background(liftedSurface, DockShape))
+        Box(
+            modifier = Modifier.fillMaxSize().drawWithContent {
+                clipPath(lensPath, ClipOp.Difference) { this@drawWithContent.drawContent() }
+            },
+        ) {
+            Box(
+                modifier = lensFrame.dropShadow(
+                    DockShape,
+                    DropShadow(
+                        radius = 5.dp,
+                        offset = DpOffset(0.dp, 8.dp),
+                        alpha = lift * if (scheme.isDark) 0.165f else 0.055f,
+                        color = Color.Black,
+                    ),
+                ),
+            )
+        }
     }
-    Box(modifier = lensFrame.background(fill, DockShape))
+    val indicator = if (glass != FlGlass.None) {
+        remember(scheme) { scheme.dockGlassIndicator() }.copy(alpha = 0.85f)
+    } else scheme.dockIndicatorColor()
+    val fill = indicator.copy(alpha = if (raisedGlass) indicator.alpha * (1f - lift) else indicator.alpha)
+    if (fill.alpha > 0f) Box(modifier = lensFrame.background(fill, DockShape))
+    if (raisedGlass) {
+        Box(
+            modifier = lensFrame.border(
+                1.1.dp,
+                Brush.verticalGradient(
+                    0f to Color.White.copy(alpha = lift * if (scheme.isDark) 0.38f else 0.8f),
+                    0.55f to scheme.onSurface.copy(alpha = lift * 0.12f),
+                    1f to Color.White.copy(alpha = lift * if (scheme.isDark) 0.24f else 0.65f),
+                ),
+                DockShape,
+            ),
+        )
+    }
     Box(
         modifier = Modifier.fillMaxSize().drawBehind {
             val alpha = motion.hoverShow.value.coerceIn(0f, 1f)
-            if (alpha > 0f) {
+            if (alpha > 0f && !raisedGlass) {
                 val hover = motion.hover.value
                 val x = metrics.centerAt(hover) * density
                 val w = metrics.lensAt(hover) * density
@@ -837,30 +867,6 @@ private fun DockSelection(
             }
         },
     )
-    val raisedGlass = lift > DockVisibleLift && barBackdrop != null
-    if (raisedGlass && barBackdrop != null) {
-        Box(
-            modifier = lensFrame.drawBackdrop(
-                backdrop = barBackdrop,
-                shape = { DockShape },
-                effects = {
-                    lens(5.5.dp.toPx() * lift, 4.3.dp.toPx() * lift, chromaticAberration = glass == FlGlass.Extreme)
-                },
-                highlight = {
-                    Highlight(width = 1.1.dp, blurRadius = 0.55.dp, alpha = lift * if (scheme.isDark) 0.3f else 0.6f)
-                },
-                shadow = {
-                    Shadow(
-                        radius = 5.dp,
-                        offset = DpOffset(0.dp, 8.dp),
-                        alpha = lift * if (scheme.isDark) 0.165f else 0.055f,
-                        color = Color.Black,
-                    )
-                },
-            ),
-        )
-    }
-
     // Cut the entire moving silhouette out of the neutral row, including in solid mode.
     // Only this row owns focus, accessibility actions and the badge descriptions.
     DockRow(
@@ -870,7 +876,8 @@ private fun DockSelection(
         },
         onActivate = onActivate,
     )
-    val refractContent = raisedGlass && glass == FlGlass.Extreme && isRuntimeShaderSupported()
+    val refractContent = raisedGlass && glass == FlGlass.Extreme &&
+        isRenderEffectSupported() && isRuntimeShaderSupported()
     val layer = if (refractContent) rememberGraphicsLayer() else null
     val primary = scheme.primary
     val lit = if (raisedGlass && scheme.isDark) {

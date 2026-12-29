@@ -422,7 +422,7 @@ fun ThemeScreen(
                 NavBarOpacityChoices(navBarOpacity) { settingsViewModel.saveNavBarOpacity(it) }
             }
 
-            if (!dockedNavBar && FlGlass.ofStored(liquidGlass) != FlGlass.None) {
+            if (!dockedNavBar) {
                 Spacer(modifier = Modifier.height(ThemeGroupGap))
                 SettingsGroup {
                     SwitchSettingsItem(

@@ -507,7 +507,7 @@ data class AppSettingsProto(
      * 所以在三档之上再给一根连续可调的杆；调过的值只在这台手机上生效。
      */
     @ProtoNumber(78) val navBarOpacity: Int = 0,
-    /** 玻璃底栏抬起的选中镜片是否折射底栏自身。 */
+    /** 悬浮底栏按住或拖动时是否显示只透出图标和文字的玻璃镜片。 */
     @ProtoNumber(88) val lensSeeThrough: Boolean = true,
     /**
      * 锁屏后自动冻结「Google 服务」那一组。出厂关。
