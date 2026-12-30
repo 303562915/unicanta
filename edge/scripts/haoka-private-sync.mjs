@@ -135,10 +135,26 @@ async function enrichSnapshot(snapshot) {
   console.log(JSON.stringify({ task: "haoka_image_mirror", ok: true, uploaded, failed, reused: (snapshot.products?.length || 0) - tasks.length }));
 }
 
-const snapshot = await fetchPrivateCatalog({
-  ...process.env,
-  DB: memoryDb,
-});
+async function fetchCatalogWithRetry() {
+  let lastError;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await fetchPrivateCatalog({
+        ...process.env,
+        DB: memoryDb,
+      });
+    } catch (error) {
+      lastError = error;
+      const message = String(error?.message || error);
+      const retryable = /haoka_private_(network|count_changed|incomplete|request_limit)/.test(message);
+      if (!retryable || attempt === 2) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 5000));
+    }
+  }
+  throw lastError;
+}
+
+const snapshot = await fetchCatalogWithRetry();
 await enrichSnapshot(snapshot);
 const response = await fetch(syncUrl, {
   method: "POST",
