@@ -753,6 +753,25 @@
   "url": "https://biubiux.online/"
  },
  {
+  "approved": true,
+  "author": "",
+  "author_id": "10003",
+  "created_at": "2026-11-26T09:24:40.825292Z",
+  "detail": {
+   "devices": "",
+   "note": "",
+   "price": "¥9.9 / 月付",
+   "protocols": "hysteria2,vless",
+   "speed": "",
+   "traffic": "500GB套餐"
+  },
+  "id": 51,
+  "kind": "airport",
+  "name": "雪山机场",
+  "summary": "",
+  "url": "https://xue-shan.com/#/register?code=PhRKkmfR"
+ },
+ {
   "approved": false,
   "author": "",
   "author_id": "10003",
@@ -1093,25 +1112,6 @@
   "name": "Best",
   "summary": "",
   "url": "https://inside.vp1.best:8443/"
- },
- {
-  "approved": true,
-  "author": "",
-  "author_id": "10003",
-  "created_at": "2026-11-26T09:24:40.825292Z",
-  "detail": {
-   "devices": "",
-   "note": "",
-   "price": "¥9.9 / 月付",
-   "protocols": "hysteria2,vless",
-   "speed": "",
-   "traffic": "500GB套餐"
-  },
-  "id": 51,
-  "kind": "airport",
-  "name": "雪山机场",
-  "summary": "",
-  "url": "https://xue-shan.com/#/register?code=PhRKkmfR"
  },
  {
   "approved": false,

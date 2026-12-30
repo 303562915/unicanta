@@ -960,6 +960,21 @@
   "url": "https://github.com/jur10n/missav_client"
  },
  {
+  "agrees": 10,
+  "applied": true,
+  "author": "蜡笔小新",
+  "author_id": "26811",
+  "category": "files",
+  "created_at": "2026-12-25T13:44:09.595000Z",
+  "disagrees": 0,
+  "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/starshine56-starassistant.png",
+  "id": 1798206249595329,
+  "license": "",
+  "name": "星辰助手",
+  "summary": "星辰助手是一款网盘 / 视频分享链接解析与高速下载工具。粘贴链接即可：网盘分享能浏览内容并高速下载，视频链接能解析出直链与原图，图片 / 视频 / 音频都支持在线预览播放。",
+  "url": "https://github.com/STARSHINE56/StarAssistant"
+ },
+ {
   "agrees": 9,
   "applied": true,
   "author": "elias",
@@ -1005,7 +1020,7 @@
   "url": "https://github.com/Predidit/Kazumi"
  },
  {
-  "agrees": 22,
+  "agrees": 23,
   "applied": false,
   "author": "压力嘛湿呆",
   "author_id": "27823",
@@ -1020,7 +1035,7 @@
   "url": "https://github.com/danmeyy/DesktopPet"
  },
  {
-  "agrees": 16,
+  "agrees": 17,
   "applied": false,
   "author": "muzu",
   "author_id": "17228",
@@ -1080,21 +1095,6 @@
   "url": "https://github.com/concord-net/FlClash"
  },
  {
-  "agrees": 9,
-  "applied": false,
-  "author": "蜡笔小新",
-  "author_id": "26811",
-  "category": "files",
-  "created_at": "2026-12-25T13:44:09.595000Z",
-  "disagrees": 0,
-  "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/starshine56-starassistant.png",
-  "id": 1798206249595329,
-  "license": "",
-  "name": "星辰助手",
-  "summary": "星辰助手是一款网盘 / 视频分享链接解析与高速下载工具。粘贴链接即可：网盘分享能浏览内容并高速下载，视频链接能解析出直链与原图，图片 / 视频 / 音频都支持在线预览播放。",
-  "url": "https://github.com/STARSHINE56/StarAssistant"
- },
- {
   "agrees": 8,
   "applied": false,
   "author": "elias",
@@ -1110,7 +1110,7 @@
   "url": "https://github.com/ShumaMeme/MemeKit"
  },
  {
-  "agrees": 6,
+  "agrees": 7,
   "applied": false,
   "author": "🌹🌹🌹",
   "author_id": "25679",

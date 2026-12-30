@@ -2796,18 +2796,6 @@
   "target": "com.xiaomi.type"
  },
  {
-  "author": "特斯拉马",
-  "author_id": "20674",
-  "body": "不建议删除，建议冻结，删了双卡功能可能会出问题",
-  "created_at": "2026-12-05T15:12:17.247853Z",
-  "device_model": "NX809J",
-  "id": 1284,
-  "kind": "app",
-  "parent_id": null,
-  "system_name": "MyOS 11",
-  "target": "com.qualcomm.qti.services.systemhelper"
- },
- {
   "author": "Akiri15",
   "author_id": "11111",
   "body": "卸载会导致 钱包 玩家视界 少了下载软件奖励天数[城墙落泪]",
@@ -17290,6 +17278,102 @@
   "parent_id": null,
   "system_name": "HyperOS 3.0.305",
   "target": "com.android.cellbroadcastreceiver"
+ },
+ {
+  "author": "来财",
+  "author_id": "23568",
+  "body": "这个键盘似乎完全没有考虑过除了英文以外的其他语言作为密码的情况。。。。。。比如中文口令这种情况就有点难搞。。。虽然很少人用就对了",
+  "created_at": "2026-12-29T23:39:05.180000Z",
+  "device_model": "Xiaomi 13",
+  "id": 1798587545180518,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.3",
+  "target": "com.miui.securityinputmethod"
+ },
+ {
+  "author": "来财",
+  "author_id": "23568",
+  "body": "国内的手环数据似乎同步不了。。。几乎无用",
+  "created_at": "2026-12-30T00:09:10.346000Z",
+  "device_model": "Xiaomi 13",
+  "id": 1798589350346043,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.3",
+  "target": "com.android.healthconnect.controller"
+ },
+ {
+  "author": "雨予欤",
+  "author_id": "27380",
+  "body": "com.qualcomm.atfwd 是高通（Qualcomm）平台上的一个系统底层服务，全称是 AT Command Forwarder（AT 指令转发器）。它本身不是病毒，而是一个负责在 Android 系统与手机基带（Modem）之间传递控制指令的“中间人”。\n\n📡 它的核心功能是什么？\n\n它的主要工作是转发 AT 指令。AT 指令是一套历史悠久的文本命令集，用于控制调制解调器（Modem）。在你的手机里，它负责把 Android 系统发出的指令（比如拨号、挂断、查询网络状态等）传递给基带芯片去执行。\n\n更具体地说，它运行在高通芯片的应用处理器（AP）上，当基带（BP）收到某些需要由 Android 系统层面来处理的 AT 指令时，就会通过 atfwd 这个服务把这些指令“转发”上来处理，处理完再把结果返回给基带。\n\n⚠️ 为什么有时会被标记为“可疑”？\n\n在一些技术社区和隐私工具中，这个服务确实会引发争议，主要基于以下几点：\n\n· 隐私与遥测疑虑：曾有用户发现 com.qualcomm.atfwd 会向 telemetry.nvidia.com 等地址发送数据。有分析猜测这可能与屏幕投射（Cast） 功能有关，但这并未得到官方证实。\n· 潜在的攻击面：由于 AT 指令机制本身存在已知的安全风险，这个负责转发指令的服务在理论上也可能被滥用。因此，一些追求极致精简或隐私的工具（如 Universal Android Debloater）会将其标记为“Recommended”（建议移除）。\n· 恶意软件检测的“误报”：安全分析平台可能会因为它具备开机自启动、拥有一些系统级权限等特性，而将其标记为“可疑”或“恶意指标”。但这通常是针对其行为特征的预警，而非确认其 APK 文件本身是病毒。\n\n💡 可以删除或禁用吗？\n\n不建议普通用户手动禁用或删除它。\n\n在许多设备上，这个系统级应用可能无法被正常禁用。强行移除它，最直接的后果可能是导致调制解调器功能异常，比如无法拨打电话、移动数据网络断开或某些依赖基带的系统功能失灵。\n\ncom.qualcomm.atfwd 是一个正常的、维系手机基础通信功能所必需的高通系统组件。它带来的隐私风险更多是理论上的或与特定功能（如投屏）绑定，对于绝大多数用户来说，保持其正常运行是更安全、稳妥的选择。",
+  "created_at": "2026-12-30T00:25:27.418000Z",
+  "device_model": "iQOO 15",
+  "id": 1798590327418829,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "Funtouch OS 16.0",
+  "target": "com.qualcomm.atfwd"
+ },
+ {
+  "author": "雨予欤",
+  "author_id": "27380",
+  "body": "IQOO15，删除不能用微信指纹支付",
+  "created_at": "2026-12-30T00:27:31.319000Z",
+  "device_model": "iQOO 15",
+  "id": 1798590451319090,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "Funtouch OS 16.0",
+  "target": "com.tencent.soter.soterserver"
+ },
+ {
+  "author": "雨予欤",
+  "author_id": "27380",
+  "body": "com.wapi.wapicertmanage 是 Android 系统里的一个底层网络组件，全称是 WAPI 证书管理器。它本身不是病毒，而是一个负责管理 WAPI（无线局域网鉴别与保密基础结构） 数字证书的系统服务。\n\n📡 它的核心功能是什么？\n\nWAPI 是中国国家标准的无线局域网安全协议，可以理解为一种中国特色的 Wi-Fi 安全认证机制。这个服务的工作就是管理设备里的 WAPI 证书，用于在连接支持 WAPI 的网络时验证设备身份。它通常由手机厂商（如 vivo、OPPO、一加、小米等）根据系统需求预装或签名，属于系统级组件，而不是用户能直接打开的应用。\n\n⚠️ 为什么有时会被建议“移除”？\n\n在一些玩机社区的精简列表里，它常被标记为 “Recommended”（建议移除），但这主要是从精简系统、释放资源的角度出发的，并非因为它有害。核心原因在于它的地理局限性：WAPI 标准在中国以外地区几乎没有部署，因此如果你不在中国，这个服务基本是闲置的，移除它可以减少一个不必要的后台组件。\n\n💡 可以删除或禁用吗？\n\n对于绝大多数在中国境内使用手机的用户，不建议手动删除或禁用。\n\n虽然技术上可以通过 ADB 命令（如 adb shell pm uninstall --user 0 com.wapi.wapicertmanage）将其移除，但这样做可能会导致无法连接某些采用 WAPI 认证的无线网络。考虑到它是系统底层的网络认证组件，保留它是最稳妥的选择。如果你确实不在中国，且追求极致的系统精简，在了解风险后可以尝试移除，但务必确认你日常使用的 Wi-Fi 不依赖 WAPI。",
+  "created_at": "2026-12-30T00:28:06.851000Z",
+  "device_model": "iQOO 15",
+  "id": 1798590486851544,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "Funtouch OS 16.0",
+  "target": "com.wapi.wapicertmanage"
+ },
+ {
+  "author": "雨予欤",
+  "author_id": "27380",
+  "body": "com.android.health.connect.backuprestore 是 Android 系统“健康数据共享”（Health Connect）框架的官方备份与恢复组件。它本身是安全的系统服务，并非病毒或恶意软件。\n\n📦 它的核心作用是什么？\n\n它的唯一职责就是负责 Health Connect 数据的备份与恢复。这个服务被绑定为系统级的备份代理，确保你的健康、健身数据可以在设备更换或重装时得以保留和迁移。\n\n对应的用户功能，通常可以在手机 “设置” > “健康数据共享” > “管理数据” > “备份与还原” 中找到，允许你定期将数据导出到云端或导入。\n\n✅ 安全性如何？\n\n这是一个正常的系统组件。 多个安全分析平台对其 APK 文件的扫描结果均为“无特定威胁”，主流杀毒引擎也均判定为干净。部分安全平台可能会因为其系统级权限而标记出“可疑”指标，但这只是通用行为预警，并非确认其本身有害。\n\n🗑️ 可以禁用或卸载吗？\n\n可以，但取决于你是否使用 Health Connect。\n\n· 如果你不使用 Health Connect 或相关健康应用：禁用或卸载它是相对安全的，这有助于精简系统、释放少量资源。在一些玩机社区的去膨胀（Debloat）列表中，它也被列为可安全移除的组件。\n· 如果你使用 Health Connect 记录健康数据：强烈建议保留。禁用它将导致备份与恢复功能失效，你的健康数据将无法自动备份，设备更换时也可能面临数据丢失的风险。\n\n它是一个纯粹的功能性组件，是否禁用完全取决于你对“健康数据共享”这个功能的需求。",
+  "created_at": "2026-12-30T00:28:49.763000Z",
+  "device_model": "iQOO 15",
+  "id": 1798590529763787,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "Funtouch OS 16.0",
+  "target": "com.android.health.connect.backuprestore"
+ },
+ {
+  "author": "雨予欤",
+  "author_id": "27380",
+  "body": "com.android.role.notes.enabled 是 Android 系统的一个运行时资源覆层（RRO，Runtime Resource Overlay），它的作用是启用系统的“笔记角色”（Notes Role）功能。\n\n📝 它具体是做什么的？\n\n它是一个没有界面的后台系统包，本身不提供笔记功能，只是用来打开一个系统开关。这个开关允许你在 Android 系统中指定一个默认的笔记应用，让它可以被锁屏快捷方式启动，并能使用“截屏插入笔记”等增强 API。\n\n📱 在 iQOO 手机上的情况\n\n这个包是 AOSP（Android 开源项目）的标准组件，并非 vivo/iQOO 独有。iQOO 的 OriginOS 在集成 Android 系统时包含了它，并由 vivo 使用自己的平台密钥进行签名。在一些 iQOO 机型的系统精简（Debloat）列表中，它被列为可禁用项，描述为“系统角色管理器附注”。\n\n✅ 安全性如何？\n\n这是一个安全的系统组件。 它由设备制造商（vivo）签名，属于系统镜像的一部分，并非恶意软件或第三方应用。\n\n🗑️ 可以禁用或卸载吗？\n\n可以，但需要权衡。 禁用或移除它本身是安全的，不会导致系统崩溃或安全问题。\n\n· 主要影响：禁用它会关闭“指定默认笔记应用”这个功能。如果你平时并不依赖某个特定的 App 作为系统级默认笔记应用（例如通过锁屏快捷方式直接记笔记），那么禁用后几乎没有可感知的副作用。它的设计目的并非优化资源，所以禁用带来的性能收益也微乎其微。\n· 潜在风险：一些社区报告指出，在部分设备（尤其是 Google Pixel）上，移除这个包可能导致开发者选项的开关出现异常。虽然这一特定问题在 iQOO 上不一定会复现，但如果你需要频繁使用开发者选项，保留它会更稳妥。\n\n总的来说，如果你追求极致的系统精简，且不需要“默认笔记应用”这个系统级功能，可以通过 ADB 命令安全地禁用它。反之，如果对这个功能无所谓，保留它也是最省心的选择。",
+  "created_at": "2026-12-30T00:40:37.847000Z",
+  "device_model": "iQOO 15",
+  "id": 1798591237847760,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "Funtouch OS 16.0",
+  "target": "com.android.role.notes.enabled"
+ },
+ {
+  "author": "雨予欤",
+  "author_id": "27380",
+  "body": "com.android.role.notes.enabled 是 Android 系统的一个运行时资源覆层（RRO，Runtime Resource Overlay），它的作用是启用系统的“笔记角色”（Notes Role）功能。\n\n📝 它具体是做什么的？\n\n它是一个没有界面的后台系统包，本身不提供笔记功能，只是用来打开一个系统开关。这个开关允许你在 Android 系统中指定一个默认的笔记应用，让它可以被锁屏快捷方式启动，并能使用“截屏插入笔记”等增强 API。\n\n📱 在 iQOO 手机上的情况\n\n这个包是 AOSP（Android 开源项目）的标准组件，并非 vivo/iQOO 独有。iQOO 的 OriginOS 在集成 Android 系统时包含了它，并由 vivo 使用自己的平台密钥进行签名。在一些 iQOO 机型的系统精简（Debloat）列表中，它被列为可禁用项，描述为“系统角色管理器附注”。\n\n✅ 安全性如何？\n\n这是一个安全的系统组件。 它由设备制造商（vivo）签名，属于系统镜像的一部分，并非恶意软件或第三方应用。\n\n🗑️ 可以禁用或卸载吗？\n\n可以，但需要权衡。 禁用或移除它本身是安全的，不会导致系统崩溃或安全问题。\n\n· 主要影响：禁用它会关闭“指定默认笔记应用”这个功能。如果你平时并不依赖某个特定的 App 作为系统级默认笔记应用（例如通过锁屏快捷方式直接记笔记），那么禁用后几乎没有可感知的副作用。它的设计目的并非优化资源，所以禁用带来的性能收益也微乎其微。\n· 潜在风险：一些社区报告指出，在部分设备（尤其是 Google Pixel）上，移除这个包可能导致开发者选项的开关出现异常。虽然这一特定问题在 iQOO 上不一定会复现，但如果你需要频繁使用开发者选项，保留它会更稳妥。\n\n总的来说，如果你追求极致的系统精简，且不需要“默认笔记应用”这个系统级功能，可以通过 ADB 命令安全地禁用它。反之，如果对这个功能无所谓，保留它也是最省心的选择。",
+  "created_at": "2026-12-30T00:40:49.868000Z",
+  "device_model": "iQOO 15",
+  "id": 1798591249868332,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "Funtouch OS 16.0",
+  "target": "com.android.role.notes.enabled"
  },
  {
   "author": "ChihayaAnon",
