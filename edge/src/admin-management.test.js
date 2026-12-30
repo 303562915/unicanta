@@ -199,6 +199,7 @@ describe("admin management — 用户勋章与称号", () => {
     const detail = await authed(env, "user-detail-v2", { id: "10001" });
     expect(detail.status).toBe(200);
     expect(detail.json.title_grants).toEqual(["founder", "staff", "热心协管"]);
+    expect(detail.json.current_titles.map((title) => title.label)).toEqual(["元老", "维护者", "热心协管"]);
 
     const replaced = await authed(env, "user-titles-save", { user_id: "10001", title_grants: ["特别贡献者"] });
     expect(replaced.json.title_grants).toEqual(["特别贡献者"]);

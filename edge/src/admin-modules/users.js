@@ -11,6 +11,7 @@ import {
   requireRole,
   safeJsonParse,
 } from "../admin-core.js";
+import { titlesOfOwner } from "../title-read.js";
 
 function unavailable() {
   return json({ error: "data_unavailable", available: false }, 503);
@@ -239,6 +240,7 @@ async function userDetailV2(env, payload, ctx) {
   }
   const androidId = String(row.android_id ?? "");
   const deviceKeyShort = String(row.device_key_short ?? "");
+  const currentTitles = await titlesOfOwner(env, id);
   const credentialCounts = {};
   for (const credential of credentials) credentialCounts[credential.kind] = (credentialCounts[credential.kind] ?? 0) + 1;
   return json({
@@ -260,6 +262,7 @@ async function userDetailV2(env, payload, ctx) {
     },
     notes,
     title_grants: titleGrants.map((grant) => String(grant.title ?? "")).filter(Boolean),
+    current_titles: currentTitles,
     audit: audit.map((event) => ({
       id: event.id, action: event.action, domain: event.domain, actor: event.actor, role: event.role,
       result: event.result, reason: event.reason, before_json: event.before_json, after_json: event.after_json,

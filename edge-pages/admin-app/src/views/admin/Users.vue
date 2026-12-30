@@ -69,31 +69,46 @@
         </el-descriptions>
 
         <h3 class="section-title">勋章 / 称号授予</h3>
-        <el-select
-          v-model="titleForm.grants"
-          multiple
-          :multiple-limit="10"
-          filterable
-          allow-create
-          default-first-option
-          clearable
-          collapse-tags
-          :max-collapse-tags="5"
-          :reserve-keyword="false"
-          placeholder="选择或输入称号，回车创建；可多选"
-          style="width: 100%"
-        >
-          <el-option v-for="(label, key) in STANDARD_TITLE_GRANTS" :key="key" :label="label" :value="key" />
-          <el-option
-            v-for="grant in (detail.title_grants || []).filter((item) => !isStandardTitleGrant(item))"
-            :key="grant"
-            :label="grant"
-            :value="grant"
-          />
-        </el-select>
-        <div class="detail-actions">
-          <el-button type="primary" :loading="titleSaving" @click="saveTitles">保存称号授予</el-button>
-          <span class="muted">可输入自定义称号；保存后显示在用户主页和群聊昵称旁。</span>
+        <div class="title-block">
+          <div class="title-line">
+            <span class="title-label">当前生效称号</span>
+            <div class="title-tags">
+              <el-tag
+                v-for="title in detail.current_titles || []"
+                :key="title.key"
+                :type="titleTagType(title.variant)"
+                effect="light"
+              >{{ title.label }}</el-tag>
+              <span v-if="!(detail.current_titles?.length)" class="muted">暂无称号</span>
+            </div>
+          </div>
+          <div class="title-line">
+            <span class="title-label">手工授予</span>
+            <div class="title-tags">
+              <el-check-tag
+                v-for="(label, key) in STANDARD_TITLE_GRANTS"
+                :key="key"
+                :checked="titleForm.grants.includes(key)"
+                @change="toggleStandardTitle(key)"
+              >{{ label }}</el-check-tag>
+            </div>
+          </div>
+          <div class="title-custom-row">
+            <el-input
+              v-model="customTitle"
+              maxlength="32"
+              placeholder="输入自定义称号，如：社区之星"
+              @keyup.enter="addCustomTitle"
+            />
+            <el-button @click="addCustomTitle">添加称号</el-button>
+          </div>
+          <div v-if="customGrants.length" class="title-tags custom-tags">
+            <el-tag v-for="title in customGrants" :key="title" closable @close="removeTitleGrant(title)">{{ title }}</el-tag>
+          </div>
+          <div class="detail-actions">
+            <el-button type="primary" :loading="titleSaving" @click="saveTitles">保存称号授予</el-button>
+            <span class="muted">自动达到条件获得的称号只展示；手工授予可多选、添加或移除后保存。</span>
+          </div>
         </div>
 
         <h3 class="section-title">凭据摘要</h3>
@@ -153,7 +168,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { Refresh, Search } from "@element-plus/icons-vue";
@@ -163,12 +178,14 @@ type UserRow = { id: string; name: string; model: string; codename: string; rom:
 type Credential = { kind: string; fingerprint_short: string; created_at: string; last_seen_at: string };
 type FingerprintBan = { kind: string; fingerprint_short: string; reason: string; created_at: string };
 type AuditEvent = { id: string | number; action: string; domain: string; actor: string; role: string; result: string; reason: string; created_at: string };
+type TitleView = { key: string; label: string; variant: string };
 type UserDetail = UserRow & {
   rom_version?: number; rom_build?: string; market_name?: string;
   credentials?: { items?: Credential[]; counts?: Record<string, number> };
   bans?: { user?: boolean; fingerprints?: FingerprintBan[] };
   notes?: { note?: string; tags?: string[]; updated_at?: string } | null;
   title_grants?: string[];
+  current_titles?: TitleView[];
   audit?: AuditEvent[];
   contributions?: Record<string, number | null>;
 };
@@ -180,6 +197,7 @@ const rows = ref<UserRow[]>([]); const total = ref(0); const offset = ref(0); co
 const detailVisible = ref(false); const detailError = ref(""); const detail = ref<UserDetail | null>(null);
 const noteSaving = ref(false); const noteForm = reactive({ note: "", tagsText: "" });
 const titleSaving = ref(false); const titleForm = reactive({ grants: [] as string[] });
+const customTitle = ref("");
 const banDialog = ref(false), banSaving = ref(false), banTarget = ref<UserRow | UserDetail | null>(null);
 const banPreset = ref("广告"), banCustomReason = ref("");
 const banReasons = ["广告", "骚扰", "违规内容", "其他（自定义）"];
@@ -187,12 +205,33 @@ const STANDARD_TITLE_GRANTS: Record<string, string> = {
   staff: "维护者", sponsor: "赞助者", founder: "元老", author: "方案作者",
   reviewer_10: "评价者", reviewer_50: "评价家", reviewer_200: "首席评测",
 };
+const customGrants = computed(() => titleForm.grants.filter((item) => !Object.prototype.hasOwnProperty.call(STANDARD_TITLE_GRANTS, item)));
 function titleGrantKey(value: string) {
   return Object.prototype.hasOwnProperty.call(STANDARD_TITLE_GRANTS, value)
     ? value
     : Object.keys(STANDARD_TITLE_GRANTS).find((key) => STANDARD_TITLE_GRANTS[key] === value) || value;
 }
-function isStandardTitleGrant(value: string) { return titleGrantKey(value) !== value || Object.prototype.hasOwnProperty.call(STANDARD_TITLE_GRANTS, value); }
+const TITLE_TAG_TYPES: Record<string, "warning" | "danger" | "success" | "info"> = {
+  gold: "warning", red: "danger", green: "success", cyan: "info",
+};
+function titleTagType(variant: string) { return TITLE_TAG_TYPES[variant] || "info"; }
+function toggleStandardTitle(key: string) {
+  if (titleForm.grants.includes(key)) titleForm.grants = titleForm.grants.filter((item) => item !== key);
+  else if (titleForm.grants.length >= 10) ElMessage.warning("最多授予 10 个手工称号");
+  else titleForm.grants.push(key);
+}
+function addCustomTitle() {
+  const value = titleGrantKey(customTitle.value.trim());
+  if (!value) return;
+  if (Array.from(value).length > 32) { ElMessage.warning("称号最多 32 个字符"); return; }
+  if (titleForm.grants.includes(value)) { ElMessage.info("该称号已经添加"); return; }
+  if (titleForm.grants.length >= 10) { ElMessage.warning("最多授予 10 个手工称号"); return; }
+  titleForm.grants.push(value);
+  customTitle.value = "";
+}
+function removeTitleGrant(value: string) {
+  titleForm.grants = titleForm.grants.filter((item) => item !== value);
+}
 
 const CONTRIBUTION_LABELS: Record<string, string> = {
   comments: "评论", community_comments_shadow: "影子评论", community_posts: "帖子", posts_snapshot: "快照帖子",
@@ -294,6 +333,12 @@ onMounted(() => void load());
 .detail-body { padding: 0 4px 24px; }
 .detail-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 4px; }
 .section-title { margin: 18px 0 8px; font-size: 14px; color: var(--el-text-color-primary); }
+.title-block { padding: 12px; border: 1px solid var(--el-border-color-lighter); border-radius: 8px; }
+.title-line { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 10px; }
+.title-label { flex: 0 0 96px; padding-top: 4px; color: var(--el-text-color-secondary); font-size: 13px; }
+.title-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.title-custom-row { display: flex; gap: 8px; }
+.custom-tags { margin-top: 10px; }
 .muted { color: var(--el-text-color-secondary); font-size: 13px; }
 @media (max-width: 680px) { .toolbar > * { max-width: 100%; } .page-head { padding-left: 0; } }
 </style>
