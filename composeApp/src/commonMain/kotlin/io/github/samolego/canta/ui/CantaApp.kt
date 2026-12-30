@@ -189,6 +189,8 @@ import io.github.samolego.canta.ui.component.toStoredValue
 import io.github.samolego.canta.ui.component.ScrollToTop
 import io.github.samolego.canta.ui.component.ThemeToastHost
 import io.github.samolego.canta.ui.component.dockedBarInset
+import io.github.samolego.canta.ui.component.dockScroll
+import io.github.samolego.canta.ui.component.rememberDockVisibility
 import io.github.samolego.canta.ui.component.personAvatarUrl
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -1881,9 +1883,14 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     // 停靠形态照 FlClash 的做法（`home.dart` 里那一条普通 `NavigationBar`）：它占据屏幕底部
     // 一条、参与布局，页面内容让出这块高度；悬浮胶囊才是盖在内容上的浮层。
     // 以前两种形态都用浮层，停靠时底栏直接压在页面底部内容上——屏幕上看着就是"底栏上面
-    // 多出一块"。停靠形态也不再随滚动收起：它在布局里，收起会让内容跟着上下跳。
+    // 多出一块内容。停靠形态会随滚动收起，隐藏时释放底部空间，让最下面的内容完整露出。
     val dockRouteShown = currentRoute != null && currentRoute in tabSwipeRoutes
-    val dockedBarSpace = if (dockedNavBar && dockRouteShown) dockedBarInset() else 0.dp
+    // 主页面向上浏览列表时收起底栏，反向滚动时再显示。
+    val (dockVisibility, dockScrollConnection) = rememberDockVisibility()
+    LaunchedEffect(currentRoute, dockRouteShown) {
+        if (dockRouteShown) dockVisibility.show()
+    }
+    val dockedBarSpace = if (dockedNavBar && dockRouteShown && dockVisibility.visible) dockedBarInset() else 0.dp
     // Keep the departing tab selected throughout the slide to a detail page.
     var lastDockRoute by remember { mutableStateOf(currentRoute) }
     if (dockRouteShown) SideEffect { lastDockRoute = currentRoute }
@@ -1964,6 +1971,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
             startDestination = startDestination,
             modifier = Modifier
                 .fillMaxSize()
+                .then(if (dockRouteShown) Modifier.dockScroll(dockScrollConnection) else Modifier)
                 // 手指横向拖动时整页跟着挪一小段（见 [tabSwipe]）；松手后要么回位、要么整页送走。
                 .graphicsLayer { translationX = tabSwipeOffset }
                 .tabSwipe(
@@ -4340,7 +4348,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
 
         // FlClash keeps the home dock in place while the list scrolls and slides it out on drill-down.
         CollapsingBottomBar(
-            visible = dockRouteShown,
+            visible = dockRouteShown && dockVisibility.visible,
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
             FloatingPillBar(
