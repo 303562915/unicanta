@@ -19,6 +19,7 @@ import io.ktor.http.isSuccess
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -528,9 +529,8 @@ data class SocialUserProfile(
 /**
  * 一次主页读取的结局。
  *
- * [Success] 里仍可能是 null：后端正常答了「查不到这个人 / 那一行没有 owner」——这属于答上了，
- * 不是失败。把这种「答了但没有」和网络 / 后端拒绝分开，页面就不必回读会被并行请求改写的
- * [SocialRepository.lastError]。
+ * 仅在后端返回与请求用户匹配的有效资料时成功；空行和格式错误归入 [Failed]。
+ * 页面直接读取本次结果，不依赖会被并行请求改写的 [SocialRepository.lastError]。
  */
 sealed interface UserProfileResult {
     data class Success(val profile: SocialUserProfile?) : UserProfileResult
@@ -733,10 +733,16 @@ class SocialRepository(
      * 与 [userProfile] 同一条路径（只走边缘 `/api/v1/user-profile`），但把这一趟自己的成败带回来。
      */
     suspend fun userProfileResult(owner: String, viewer: String = ""): UserProfileResult {
-        if (owner.isEmpty()) return UserProfileResult.Success(null)
+        val ownerText = owner.trim()
+        val ownerId = ownerText.takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
+            ?.toLongOrNull()?.takeIf { it > 0L }?.toString()
+            ?: return UserProfileResult.Failed("用户编号无效")
+        val viewerText = viewer.trim()
+        val viewerId = viewerText.takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
+            ?.toLongOrNull()?.takeIf { it > 0L }?.toString().orEmpty()
         val body = buildJsonObject {
-            put("p_owner", owner)
-            put("p_viewer", viewer)
+            put("p_owner", ownerId)
+            put("p_viewer", viewerId)
         }.toString()
         // 只走边缘（`POST /api/v1/user-profile` 收同一份 `p_owner` / `p_viewer`）：回一行，键与
         // `user_profile` 相同，所以下面这段解析一行都不改。**不改模型字段的类型**：`codename`
@@ -753,17 +759,25 @@ class SocialRepository(
             record(Call.Refused(reason))
             return UserProfileResult.Failed(reason)
         }
+        val row = when (val root = parse(edge.body)) {
+            is JsonObject -> root
+            is JsonArray -> root.singleOrNull() as? JsonObject
+            else -> null
+        }
+        if (row == null || row.isEmpty() || row.textOf("owner") != ownerId) {
+            val reason = "主页资料格式无效或用户编号不匹配"
+            record(Call.Refused(reason))
+            return UserProfileResult.Failed(reason)
+        }
+        val profile = userProfileOf(row)
         markAnswered()
-        return UserProfileResult.Success(userProfileOf(edge.body))
+        return UserProfileResult.Success(profile)
     }
 
-    /** 把 `user_profile` 的一行（或边缘同形回包）解析成 [SocialUserProfile]；认不出就是 null。 */
-    private fun userProfileOf(text: String): SocialUserProfile? {
-        val row = firstRowOf(text) ?: return null
-        val who = row.textOf("owner")
-        if (who.isEmpty()) return null
+    /** 把已验证所属用户的主页数据解析成 [SocialUserProfile]。 */
+    private fun userProfileOf(row: JsonObject): SocialUserProfile {
         return SocialUserProfile(
-            owner = who,
+            owner = row.textOf("owner"),
             name = row.textOf("name"),
             plans = row.intOf("plans"),
             votes = row.intOf("votes"),

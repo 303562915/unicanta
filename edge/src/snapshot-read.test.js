@@ -425,6 +425,59 @@ describe("public snapshot read routes", () => {
     expect(Number(plans.headers.get("X-Snapshot-Age-Seconds"))).toBeGreaterThanOrEqual(0);
   });
 
+  it("keeps owner plan reads live and out of the shared cache", async () => {
+    let responseMatches = 0;
+    let responsePuts = 0;
+    globalThis.caches = {
+      default: {
+        async match(req) {
+          if (!String(req.url).includes("/snapshot-manifest/")) {
+            responseMatches += 1;
+            return new Response(JSON.stringify({ items: [], nextBefore: null }));
+          }
+          return undefined;
+        },
+        async put(req) {
+          if (!String(req.url).includes("/snapshot-manifest/")) responsePuts += 1;
+        },
+      },
+    };
+    try {
+      const response = await request("/api/v1/plans?owner=10003&limit=100", "GET", new FakeD1());
+      expect(response.status).toBe(200);
+      expect(response.headers.get("Cache-Control")).toBe("no-store");
+      expect(response.headers.get("X-Snapshot-Generated-At")).toBeNull();
+      expect(response.headers.get("X-Snapshot-Age-Seconds")).toBeNull();
+      expect((await response.json()).items.map((item) => item.id)).toEqual(["10"]);
+      expect(responseMatches).toBe(0);
+      expect(responsePuts).toBe(0);
+    } finally {
+      delete globalThis.caches;
+    }
+  });
+
+  it.each([
+    ["owner plans", "/api/v1/plans?owner=10003&limit=2", "plans_visible"],
+    ["recommendations", "/api/v1/recommendations?limit=2", "recommendations_visible"],
+    ["airport entries", "/api/v1/airport-entries?limit=2", "airport_entries_visible"],
+    ["sponsor entries", "/api/v1/sponsor-entries?limit=2", "sponsor_entries_visible"],
+  ])("restores projection age when %s falls back from its live view", async (_name, path, view) => {
+    const db = new FakeD1();
+    const originalPrepare = db.prepare.bind(db);
+    db.prepare = (sql) => {
+      if (sql.includes("FROM " + view)) throw new Error("missing " + view);
+      return originalPrepare(sql);
+    };
+    const response = await request(path, "GET", db);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(response.headers.get("X-Snapshot-Generated-At")).toBe("2026-12-15T08:00:00.000000Z");
+    const age = Number(response.headers.get("X-Snapshot-Age-Seconds"));
+    expect(Number.isInteger(age)).toBe(true);
+    expect(age).toBeGreaterThanOrEqual(0);
+    expect((await response.json()).items.length).toBeGreaterThan(0);
+  });
+
   // 「我的方案」直读（`?owner=`）。Supabase 402 时 `plans_by_owner` 整条不通，页面只剩
   // 「后端没有返回列表」；这条过滤让**已经存在的**这份投影答出「某个人上传了哪些」，不新开路径。
   it("filters plans by owner and keeps the page shape identical", async () => {
@@ -435,8 +488,9 @@ describe("public snapshot read routes", () => {
     expect(body.items.map((row) => row.id)).toEqual(["10"]);
     expect(body.items[0]).toMatchObject({ owner: "10003", packages: ["pkg.a"], votes: 3, isTest: false });
     expect(body.nextBefore).toBeNull();
-    // 年龄头照旧：客户端仍然能按「这份多旧」决定用不用它。
-    expect(Number(response.headers.get("X-Snapshot-Age-Seconds"))).toBeGreaterThanOrEqual(0);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(response.headers.get("X-Snapshot-Generated-At")).toBeNull();
+    expect(response.headers.get("X-Snapshot-Age-Seconds")).toBeNull();
     // 数据查询走并集视图，`WHERE owner = ?` 真的进了 SQL，绑定值是那个十进制 id，不多一格。
     const data = db.calls.filter((call) => call.sql.includes("LIMIT ?"));
     expect(data).toHaveLength(1);
@@ -1105,17 +1159,79 @@ describe("stale fallback when D1 is unreadable", () => {
     }
   }
 
+  class InvalidResultsD1 extends FakeD1 {
+    constructor(result = { success: false, results: [] }, { hydrationOnly = false } = {}) {
+      super();
+      this.invalidResult = result;
+      this.hydrationOnly = hydrationOnly;
+    }
+    prepare(sql) {
+      const statement = super.prepare(sql);
+      if (this.hydrationOnly && !sql.includes(" IN (")) return statement;
+      const result = this.invalidResult;
+      return { ...statement, async all() { return result; } };
+    }
+  }
+
   function installCache() {
     const store = new Map();
     const puts = [];
+    const matches = [];
     globalThis.caches = {
       default: {
-        async match(req) { return store.get(String(req.url)) ?? undefined; },
+        async match(req) { matches.push(String(req.url)); return store.get(String(req.url)) ?? undefined; },
         async put(req, res) { puts.push(String(req.url)); store.set(String(req.url), res); },
       },
     };
-    return { store, puts };
+    return { store, puts, matches };
   }
+
+  it.each([
+    ["owner plans", "/api/v1/plans?owner=10003&limit=2"],
+    ["recommendations", "/api/v1/recommendations?limit=2"],
+    ["airport entries", "/api/v1/airport-entries?limit=2"],
+    ["sponsor entries", "/api/v1/sponsor-entries?limit=2"],
+  ])("never uses a shared or stale %s response when D1 is unavailable", async (_name, path) => {
+    const cache = installCache();
+    try {
+      const url = "https://edge.test" + path;
+      for (const suffix of ["", "&__stale=1"]) {
+        cache.store.set(url + suffix, new Response(JSON.stringify({ items: [], nextBefore: null }), {
+          headers: { "X-Snapshot-Generated-At": "2026-12-15T08:00:00.000000Z" },
+        }));
+      }
+      for (const db of [null, new UnreadableD1(), new InvalidResultsD1()]) {
+        const response = await request(path, "GET", db);
+        expect(response.status).toBe(503);
+        expect(response.headers.get("Cache-Control")).toBe("no-store");
+        expect(response.headers.get("X-Snapshot-Stale")).toBeNull();
+        expect(await response.json()).toEqual({ error: "not_ready" });
+      }
+      expect(cache.matches.filter((url) => !url.includes("/snapshot-manifest/"))).toEqual([]);
+      expect(cache.puts.filter((url) => !url.includes("/snapshot-manifest/"))).toEqual([]);
+    } finally {
+      delete globalThis.caches;
+    }
+  });
+
+  it.each([
+    ["null", null],
+    ["missing results", {}],
+    ["null results", { success: true, results: null }],
+    ["non-array results", { success: true, results: {} }],
+    ["failed results", { success: false, results: [] }],
+  ])("rejects %s from D1 instead of returning an empty owner list", async (_name, result) => {
+    for (const hydrationOnly of [false, true]) {
+      const response = await request(
+        "/api/v1/plans?owner=10003&limit=2",
+        "GET",
+        new InvalidResultsD1(result, { hydrationOnly }),
+      );
+      expect(response.status).toBe(503);
+      expect(response.headers.get("Cache-Control")).toBe("no-store");
+      expect(await response.json()).toEqual({ error: "not_ready" });
+    }
+  });
 
   it("answers from the stashed copy instead of 503 when the metadata read throws", async () => {
     const cache = installCache();
