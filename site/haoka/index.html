@@ -4,160 +4,172 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>私域卡 · 上新提醒</title>
-<meta name="description" content="留下邮箱，接收私域号卡和宽带上新提醒，查看商品信息与佣金。">
+<meta name="description" content="私域号卡和宽带商品列表，支持邮箱订阅上新/下架提醒。">
 <meta name="theme-color" content="#EFEDF0">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ff4444'/%3E%3Cpath d='M10 21l6-9 6 9z' fill='%230a0a0d'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ff4444'/%3E%3Cpath d='M10 21l6-9 6 9z' fill='%23181C23'/%3E%3C/svg%3E">
 <style>
   *,*::before,*::after{box-sizing:border-box}
+  [hidden]{display:none!important}
   :root{
-    --bg:#EFEDF0;--panel:#FCF8F9;--panel-2:#F5F3F6;--line:rgba(24,28,35,.10);
+    --bg:#EFEDF0;--card:#FCF8F9;--card-2:#F5F3F6;--line:rgba(24,28,35,.10);
     --line-strong:rgba(24,28,35,.18);--fg:#181C23;--muted:#414755;--dim:#717786;
     --primary:#007AFF;--red:#BA1A1A;--green:#15803D;--amber:#B45309;--radius:16px;
   }
   html{-webkit-text-size-adjust:100%}
-  body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI","Noto Sans SC","PingFang SC",sans-serif;line-height:1.6}
+  body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI","Noto Sans SC","PingFang SC",sans-serif;line-height:1.55}
   button,input{font:inherit}
   a{color:inherit}
-  .wrap{width:min(1120px,100% - 32px);margin:0 auto}
-  header{display:flex;align-items:center;justify-content:space-between;padding:24px 0 0}
-  .brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:700}
-  .brand svg{width:28px;height:28px;border-radius:8px}
-  .brand small{display:block;color:var(--dim);font-size:11px;font-weight:500;letter-spacing:.08em}
-  header a.back{color:var(--muted);font-size:14px;text-decoration:none}
-  header a.back:hover{color:var(--fg)}
-  .hero{padding:54px 0 26px}
-  .kicker{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border:1px solid var(--line-strong);border-radius:999px;color:var(--muted);font-size:13px}
-  .dot{width:7px;height:7px;border-radius:50%;background:var(--primary);box-shadow:0 0 0 4px rgba(0,122,255,.14)}
-  h1{font-size:clamp(38px,8vw,64px);line-height:1.04;letter-spacing:-.04em;margin:20px 0 12px}
-  .hero p{color:var(--muted);max-width:640px;margin:0;font-size:16px}
-  .hero p strong{color:var(--fg)}
-  .subscribe{margin:24px 0 0;padding:20px;border:1px solid rgba(0,122,255,.25);border-radius:var(--radius);background:linear-gradient(180deg,rgba(0,122,255,.10),rgba(0,122,255,.03))}
-  .subscribe h2{margin:0 0 6px;font-size:18px}
-  .subscribe .hint{color:var(--muted);font-size:13px;margin:0 0 14px}
-  .form-row{display:flex;gap:10px;flex-wrap:wrap}
-  .email{flex:1 1 280px;min-width:0;height:46px;padding:0 14px;border:1px solid var(--line-strong);border-radius:12px;background:#FFFFFF;color:var(--fg);outline:none}
-  .email:focus{border-color:rgba(0,122,255,.7)}
-  .primary{height:46px;padding:0 22px;border:0;border-radius:12px;background:var(--primary);color:white;font-weight:700;cursor:pointer}
-  .primary:disabled{opacity:.55;cursor:default}
-  .checks{display:flex;gap:18px;flex-wrap:wrap;margin:12px 0 0;color:var(--muted);font-size:14px}
-  .checks label{display:inline-flex;align-items:center;gap:7px;cursor:pointer}
-  .status{min-height:22px;margin-top:10px;font-size:13px;color:var(--muted)}
-  .status.ok{color:var(--green)}.status.err{color:var(--red)}
-  .status a{color:var(--primary)}
-  main{padding-bottom:70px}
-  section{margin-top:34px}
-  .section-head{display:flex;align-items:end;justify-content:space-between;gap:12px;margin-bottom:14px}
-  .section-head h2{margin:0;font-size:20px;letter-spacing:-.01em}
-  .section-head span{color:var(--dim);font-size:12px}
-  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:12px}
-  .card{display:flex;flex-direction:column;min-width:0;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);overflow:hidden}
-  .thumb{aspect-ratio:16/9;background:#F5F3F6;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:12px;overflow:hidden}
-  .thumb img{width:100%;height:100%;object-fit:contain;display:block}
-  .card-body{padding:13px 14px 14px;display:flex;flex-direction:column;gap:8px;min-width:0}
+  .app{width:min(560px,100%);margin:0 auto;min-height:100vh;background:var(--bg)}
+  .topbar{position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;background:rgba(252,248,249,.96);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+  .topbar-left{display:flex;align-items:center;gap:8px;min-width:0}
+  .back{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;text-decoration:none;color:var(--fg);font-size:25px;line-height:1}
+  .back:hover{background:rgba(24,28,35,.06)}
+  .topbar h1{margin:0;font-size:18px;font-weight:700;letter-spacing:-.01em}
+  .topbar-actions{display:flex;align-items:center;gap:6px;flex:none}
+  .text-btn{border:0;background:transparent;color:var(--muted);padding:6px 8px;border-radius:9px;cursor:pointer;font-size:13px}
+  .text-btn:hover{background:rgba(24,28,35,.06);color:var(--fg)}
+  .pill-btn{border:0;background:var(--primary);color:#fff;padding:7px 12px;border-radius:999px;font-size:13px;font-weight:650;cursor:pointer}
+  .pill-btn:hover{filter:brightness(1.05)}
+  main{padding:8px 14px 34px}
+  .search{width:100%;height:44px;border:1px solid var(--line-strong);border-radius:14px;background:var(--card);color:var(--fg);padding:0 14px;outline:none;font-size:14px}
+  .search:focus{border-color:rgba(0,122,255,.65)}
+  .chips{display:flex;gap:8px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{flex:none;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--muted);padding:7px 13px;font-size:13px;cursor:pointer}
+  .chip.active{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:650}
+  .summary{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 2px 8px;color:var(--dim);font-size:12px}
+  .list{display:grid;gap:10px}
+  .card{border:1px solid var(--line);border-radius:var(--radius);background:var(--card);padding:14px;box-shadow:0 1px 0 rgba(24,28,35,.02)}
+  .card-head{display:flex;flex-direction:column;gap:6px}
+  .card h3{margin:0;font-size:15px;line-height:1.4;font-weight:700}
   .badges{display:flex;gap:6px;flex-wrap:wrap;font-size:11px}
-  .badge{padding:2px 7px;border-radius:6px;background:rgba(24,28,35,.06);color:var(--muted)}
+  .badge{padding:2px 8px;border-radius:999px;background:rgba(24,28,35,.06);color:var(--muted)}
+  .badge.new{background:rgba(21,128,61,.11);color:var(--green)}
   .badge.hot{background:rgba(180,83,9,.13);color:var(--amber)}
-  .badge.green{background:rgba(21,128,61,.11);color:var(--green)}
-  .card h3{margin:0;font-size:15px;line-height:1.4;min-height:42px}
-  .price-row{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
-  .price{font-size:20px;font-weight:800;color:var(--red)}
+  .badge.recommend{background:rgba(186,26,26,.10);color:var(--red)}
+  .card-main{display:flex;gap:12px;margin-top:10px;align-items:flex-start}
+  .thumb{width:112px;height:104px;flex:none;border-radius:12px;background:var(--card-2);display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:12px;overflow:hidden}
+  .thumb img{width:100%;height:100%;object-fit:contain;display:block}
+  .info{flex:1;min-width:0;display:grid;gap:5px}
+  .price-row{display:flex;align-items:baseline;gap:5px;flex-wrap:wrap}
+  .price{font-size:22px;font-weight:800;color:var(--red);line-height:1.1}
   .price-unit{font-size:11px;color:var(--muted)}
   .old-price{font-size:11px;color:var(--dim);text-decoration:line-through}
   .sales{margin-left:auto;font-size:11px;color:var(--dim)}
-  .data-line{font-size:12px;color:var(--fg);font-weight:500}
-  .attrs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+  .data-line{font-size:13px;color:var(--fg);font-weight:550}
+  .attrs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
   .attr{min-width:0}
-  .attr b{display:block;font-size:12px;color:var(--fg);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .attr b{display:block;font-size:12px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .attr small{display:block;font-size:10px;color:var(--dim)}
-  .commission{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;background:rgba(21,128,61,.08);color:var(--green);font-size:13px;font-weight:700}
-  .commission small{color:var(--muted);font-weight:400;font-size:11px;text-align:right}
-  .meta{color:var(--muted);font-size:12px;display:grid;gap:3px}
-  .meta b{color:var(--fg);font-weight:500}
-  .tags{display:flex;gap:5px;flex-wrap:wrap}
-  .order{display:block;text-align:center;text-decoration:none;padding:8px 10px;border-radius:10px;background:var(--primary);color:#fff;font-size:12px;font-weight:700}
-  .order:hover{filter:brightness(1.08)}
-  .tag{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:2px 6px}
-  .history-tabs{display:flex;gap:8px}
-  .history-tab{height:32px;padding:0 14px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--muted);cursor:pointer}
-  .history-tab.active{color:var(--primary);border-color:rgba(0,122,255,.5);background:rgba(0,122,255,.08)}
+  .commission{margin-top:10px;padding:8px 10px;border-radius:11px;background:rgba(21,128,61,.08);color:var(--green);font-size:13px;font-weight:700;display:flex;justify-content:space-between;gap:8px}
+  .commission small{font-size:11px;font-weight:400;color:var(--muted)}
+  .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+  .tag{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:2px 7px}
+  .actions{display:flex;gap:10px;margin-top:12px}
+  .btn{height:36px;border-radius:999px;display:flex;align-items:center;justify-content:center;text-decoration:none;font-size:13px;cursor:pointer;flex:1}
+  .btn-outline{border:1px solid var(--line-strong);background:transparent;color:var(--fg)}
+  .btn-primary{border:0;background:var(--primary);color:#fff;font-weight:650}
+  .btn:disabled{opacity:.5;cursor:default}
+  .load-more{display:block;margin:16px auto 0;height:38px;padding:0 22px;border:1px solid var(--line-strong);border-radius:999px;background:var(--card);color:var(--fg);cursor:pointer}
+  .empty{color:var(--dim);font-size:13px;text-align:center;padding:28px 0}
+  .sheet-backdrop{position:fixed;inset:0;z-index:30;background:rgba(24,28,35,.32);display:flex;align-items:flex-end;justify-content:center}
+  .sheet{width:min(560px,100%);max-height:88vh;overflow:auto;background:var(--card);border-radius:22px 22px 0 0;padding:10px 18px 24px;box-shadow:0 -10px 40px rgba(24,28,35,.18)}
+  .sheet-handle{width:36px;height:4px;border-radius:99px;background:var(--line-strong);margin:0 auto 10px}
+  .sheet-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .sheet h2{margin:0;font-size:18px}
+  .sheet-close{border:0;background:transparent;color:var(--muted);cursor:pointer;padding:6px 8px;border-radius:8px}
+  .sheet-close:hover{background:rgba(24,28,35,.06)}
+  .sheet-note{margin:8px 0 14px;color:var(--muted);font-size:13px}
+  .sheet .email{width:100%;height:44px;border:1px solid var(--line-strong);border-radius:12px;background:#fff;color:var(--fg);padding:0 13px;outline:none}
+  .sheet .email:focus{border-color:rgba(0,122,255,.65)}
+  .option-list{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+  .option{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:11px;padding:10px 11px;background:var(--card-2);cursor:pointer;font-size:13px;color:var(--fg)}
+  .option input{accent-color:var(--primary);width:16px;height:16px}
+  .full{width:100%;margin-top:14px}
+  .status{min-height:22px;margin-top:9px;font-size:13px;color:var(--muted)}
+  .status.ok{color:var(--green)}.status.err{color:var(--red)}
+  .status a{color:var(--primary)}
+  .tabs{display:flex;gap:8px;margin:12px 0}
+  .tab{flex:1;height:34px;border:1px solid var(--line);border-radius:10px;background:var(--card-2);color:var(--muted);cursor:pointer}
+  .tab.active{border-color:rgba(0,122,255,.5);background:rgba(0,122,255,.08);color:var(--primary);font-weight:650}
   .history-list{display:grid;gap:7px}
-  .history-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 13px;border:1px solid var(--line);border-radius:11px;background:var(--panel)}
-  .history-row .name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+  .history-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:11px;background:var(--card-2);cursor:pointer}
   .history-row .kind{flex:none;font-size:11px;color:var(--green)}
   .history-row.removed .kind{color:var(--red)}
-  .history-row time{flex:none;color:var(--dim);font-size:11px}
-  .toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
-  .search{flex:1 1 220px;height:38px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--fg);outline:none}
-  .more{display:block;margin:18px auto 0;height:38px;padding:0 20px;border:1px solid var(--line-strong);border-radius:10px;background:var(--panel-2);color:var(--fg);cursor:pointer}
-  .empty{color:var(--dim);font-size:13px;padding:18px 0}
-  footer{border-top:1px solid var(--line);padding:22px 0 36px;color:var(--dim);font-size:12px}
-  @media(max-width:600px){.wrap{width:min(100% - 24px,1120px)}.hero{padding-top:36px}.subscribe{padding:16px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.card h3{font-size:13px}.card-body{padding:10px}.commission{display:block}.commission small{display:block;text-align:left;margin-top:2px}.history-row time{display:none}}
+  .history-row .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+  .history-row time{flex:none;font-size:11px;color:var(--dim)}
+  .detail-image{width:100%;max-height:220px;object-fit:contain;background:var(--card-2);border-radius:14px;display:block;margin:12px 0}
+  .detail-rows{display:grid;gap:8px;font-size:13px}
+  .detail-row{display:flex;gap:10px}
+  .detail-row b{width:72px;flex:none;color:var(--dim);font-weight:500}
+  .detail-row span{color:var(--fg)}
+  .detail-commission{margin:12px 0;padding:10px 12px;border-radius:11px;background:rgba(21,128,61,.08);color:var(--green);font-weight:700}
+  @media(max-width:420px){.card-main{gap:10px}.thumb{width:96px;height:94px}.attrs{gap:4px}.option-list{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <a class="brand" href="https://303562915.github.io/unicanta/">
-      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#ff4444"/><path d="M10 21l6-9 6 9z" fill="#181C23"/></svg>
-      <span>私域卡<small>unicanta · 上新提醒</small></span>
-    </a>
-    <a class="back" href="https://303562915.github.io/unicanta/">返回下载页</a>
+<div class="app">
+  <header class="topbar">
+    <div class="topbar-left">
+      <a class="back" href="https://303562915.github.io/unicanta/" aria-label="返回下载页">‹</a>
+      <h1>私域卡</h1>
+    </div>
+    <div class="topbar-actions">
+      <button class="text-btn" id="updatesBtn" type="button">上新</button>
+      <button class="pill-btn" id="watchBtn" type="button">邮件提醒</button>
+    </div>
   </header>
 
-  <div class="hero">
-    <div class="kicker"><span class="dot"></span>号卡 / 宽带 · 私域商品更新</div>
-    <h1>私域卡</h1>
-    <p>不用注册 App，留个邮箱就行。<strong>新卡上架、商品下架</strong>时按你的订阅发邮件提醒；这里展示的商品信息和佣金来自同一套私域后台。</p>
-
-    <form class="subscribe" id="subscribeForm">
-      <h2>邮件提醒</h2>
-      <p class="hint">一个邮箱即可订阅，可选择只收号卡上新、号卡下架、宽带上新或宽带下架。后续邮件里带退订链接。</p>
-      <div class="form-row">
-        <input class="email" id="email" type="email" inputmode="email" autocomplete="email" placeholder="你的邮箱，例如 name@example.com" required maxlength="254">
-        <button class="primary" id="subscribeBtn" type="submit">订阅上新提醒</button>
-      </div>
-      <div class="checks">
-        <label><input type="checkbox" id="catMobileAdded" checked> 号卡上新</label>
-        <label><input type="checkbox" id="catMobileRemoved" checked> 号卡下架</label>
-        <label><input type="checkbox" id="catBroadbandAdded" checked> 宽带上新</label>
-        <label><input type="checkbox" id="catBroadbandRemoved" checked> 宽带下架</label>
-      </div>
-      <div class="status" id="status"></div>
-    </form>
-  </div>
-
   <main>
-    <section>
-      <div class="section-head"><h2>最新上新</h2><span id="latestMeta"></span></div>
-      <div class="grid" id="latestGrid"><div class="empty">正在加载…</div></div>
-    </section>
-
-    <section>
-      <div class="section-head"><h2>上架 / 下架记录</h2><span id="historyMeta"></span></div>
-      <div class="toolbar">
-        <div class="history-tabs">
-          <button class="history-tab active" id="tabAdded" type="button">上架</button>
-          <button class="history-tab" id="tabRemoved" type="button">下架</button>
-        </div>
-      </div>
-      <div class="history-list" id="historyList"><div class="empty">正在加载…</div></div>
-    </section>
-
-    <section>
-      <div class="section-head"><h2>全部在售</h2><span id="allMeta"></span></div>
-      <div class="toolbar"><input class="search" id="search" type="search" placeholder="搜索商品名、运营商、标签…"></div>
-      <div class="grid" id="allGrid"><div class="empty">正在加载…</div></div>
-      <button class="more" id="moreBtn" type="button" hidden>显示更多</button>
-    </section>
+    <input class="search" id="search" type="search" placeholder="搜索商品名、运营商、标签、地区…">
+    <div class="chips" id="operatorChips"></div>
+    <div class="summary"><span id="count"></span><span id="checked"></span></div>
+    <div class="list" id="productList"><div class="empty">正在加载…</div></div>
+    <button class="load-more" id="moreBtn" type="button" hidden>加载更多</button>
   </main>
+</div>
 
-  <footer>数据由 UniCanta 私域后台同步；网页展示佣金，App 不展示佣金。邮件提醒不是平台实时推送。</footer>
+<div class="sheet-backdrop" id="watchBackdrop" hidden>
+  <section class="sheet" role="dialog" aria-modal="true" aria-label="邮件提醒">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head"><h2>邮件提醒</h2><button class="sheet-close" id="watchClose" type="button">关闭</button></div>
+    <p class="sheet-note">不用注册 App，填邮箱就能订阅。选择你想接收的通知，后续邮件里带退订链接。</p>
+    <input class="email" id="email" type="email" inputmode="email" autocomplete="email" placeholder="你的邮箱，例如 name@example.com" required maxlength="254">
+    <div class="option-list">
+      <label class="option"><input type="checkbox" id="catMobileAdded" checked> 号卡上新</label>
+      <label class="option"><input type="checkbox" id="catMobileRemoved" checked> 号卡下架</label>
+      <label class="option"><input type="checkbox" id="catBroadbandAdded" checked> 宽带上新</label>
+      <label class="option"><input type="checkbox" id="catBroadbandRemoved" checked> 宽带下架</label>
+    </div>
+    <button class="btn btn-primary full" id="subscribeBtn" type="button">保存订阅</button>
+    <div class="status" id="status"></div>
+  </section>
+</div>
+
+<div class="sheet-backdrop" id="updatesBackdrop" hidden>
+  <section class="sheet" role="dialog" aria-modal="true" aria-label="上新下架记录">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head"><h2>上新 / 下架记录</h2><button class="sheet-close" id="updatesClose" type="button">关闭</button></div>
+    <div class="tabs">
+      <button class="tab active" id="tabAdded" type="button">上架</button>
+      <button class="tab" id="tabRemoved" type="button">下架</button>
+    </div>
+    <div class="history-list" id="historyList"></div>
+  </section>
+</div>
+
+<div class="sheet-backdrop" id="detailBackdrop" hidden>
+  <section class="sheet" role="dialog" aria-modal="true" aria-label="商品详情">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head"><h2>商品详情</h2><button class="sheet-close" id="detailClose" type="button">关闭</button></div>
+    <div id="detailContent"></div>
+  </section>
 </div>
 
 <script>
 const API = "https://unicanta-edge.pages.dev";
 const $ = (id) => document.getElementById(id);
-const state = { data: null, tab: "added", query: "", visible: 60 };
+const state = { data: null, tab: "added", query: "", operator: "全部", visible: 40 };
 const STORAGE_KEY = "haoka-web-watch";
 const categoryOptions = [
   { id: "catMobileAdded", value: "mobile_added" },
@@ -165,6 +177,7 @@ const categoryOptions = [
   { id: "catBroadbandAdded", value: "broadband_added" },
   { id: "catBroadbandRemoved", value: "broadband_removed" },
 ];
+const operators = ["全部", "移动", "联通", "电信", "广电", "宽带"];
 
 function esc(value) {
   return String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
@@ -184,13 +197,16 @@ function salesText(value) {
   if (sales >= 10000) return (sales / 10000).toFixed(1).replace(/\.0$/, "") + "万";
   return String(sales);
 }
-function productCard(product) {
+function productTags(product) {
+  return Array.isArray(product.tags) ? product.tags : [];
+}
+function productCard(product, hotIds, newIds) {
   const category = product.category === "broadband" ? "宽带" : "号卡";
   const image = product.image
     ? `<img src="${esc(product.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
     : "暂无图片";
-  const tags = (product.tags || []).map((tag) => `<span class="tag">${esc(tag)}</span>`).join("");
-  const keywords = (product.tags || []).join(" ");
+  const tags = productTags(product);
+  const keywords = tags.join(" ");
   const chargeMatch = /(?:首充|强充)\s*(\d+)/.exec(keywords);
   const charge = chargeMatch ? "¥" + chargeMatch[1] : "";
   const age = product.age1 || product.age2 ? `${product.age1 || "?"}-${product.age2 || "?"}岁` : "";
@@ -204,21 +220,33 @@ function productCard(product) {
   if (product.directData) dataParts.push(`${product.directData}G 定向`);
   if (product.minutes) dataParts.push(`${product.minutes} 分钟`);
   const nowPrice = product.nowPrice ? `¥${product.nowPrice}` : "¥--";
-  const oldPrice = product.oldPrice && product.oldPrice !== product.nowPrice
-    ? `<span class="old-price">¥${esc(product.oldPrice)}</span>` : "";
+  const oldPrice = product.oldPrice && product.oldPrice !== product.nowPrice ? `<span class="old-price">¥${esc(product.oldPrice)}</span>` : "";
   const sales = salesText(product.sales);
-  const recommended = product.recommended ? `<span class="badge hot">推荐</span>` : "";
-  const order = product.shareUrl ? `<a class="order" href="${esc(product.shareUrl)}" target="_blank" rel="noopener noreferrer">立即办理</a>` : "";
+  const badges = [`<span class="badge">${esc(category)}</span>`];
+  if (product.isp) badges.push(`<span class="badge">${esc(product.isp)}</span>`);
+  if (newIds.has(product.id)) badges.push(`<span class="badge new">新上架</span>`);
+  if (hotIds.has(product.id)) badges.push(`<span class="badge hot">热销</span>`);
+  if (product.recommended) badges.push(`<span class="badge recommend">推荐</span>`);
+  const order = product.shareUrl
+    ? `<a class="btn btn-primary" href="${esc(product.shareUrl)}" target="_blank" rel="noopener noreferrer">立即办理</a>`
+    : `<button class="btn btn-primary" type="button" disabled>暂无链接</button>`;
   return `<article class="card">
-    <div class="thumb">${image}</div>
-    <div class="card-body">
-      <div class="badges"><span class="badge">${esc(category)}</span>${product.isp ? `<span class="badge">${esc(product.isp)}</span>` : ""}${recommended}</div>
+    <div class="card-head">
       <h3>${esc(product.name || product.id)}</h3>
-      <div class="price-row"><span class="price">${esc(nowPrice)}</span>${product.priceUnit ? `<span class="price-unit">${esc(product.priceUnit)}</span>` : ""}${oldPrice}${sales ? `<span class="sales">已售 ${esc(sales)}</span>` : ""}</div>
-      ${dataParts.length ? `<div class="data-line">${esc(dataParts.join(" · "))}</div>` : ""}
-      ${attrHtml}
-      <div class="commission"><span>代理佣金 ${esc(commissionOf(product))}</span>${product.maxMoney ? `<small>最高 ${esc(product.maxMoney)}</small>` : ""}</div>
-      ${tags ? `<div class="tags">${tags}</div>` : ""}
+      <div class="badges">${badges.join("")}</div>
+    </div>
+    <div class="card-main">
+      <div class="thumb">${image}</div>
+      <div class="info">
+        <div class="price-row"><span class="price">${esc(nowPrice)}</span>${product.priceUnit ? `<span class="price-unit">${esc(product.priceUnit)}</span>` : ""}${oldPrice}${sales ? `<span class="sales">已售 ${esc(sales)}</span>` : ""}</div>
+        ${dataParts.length ? `<div class="data-line">${esc(dataParts.join(" · "))}</div>` : ""}
+        ${attrHtml}
+      </div>
+    </div>
+    <div class="commission"><span>代理佣金 ${esc(commissionOf(product))}</span>${product.maxMoney ? `<small>最高 ${esc(product.maxMoney)}</small>` : ""}</div>
+    ${tags.length ? `<div class="tags">${tags.map((tag) => `<span class="tag">${esc(tag)}</span>`).join("")}</div>` : ""}
+    <div class="actions">
+      <button class="btn btn-outline" type="button" data-detail="${esc(product.id)}">详情</button>
       ${order}
     </div>
   </article>`;
@@ -228,40 +256,82 @@ function setStatus(text, type, link) {
   node.className = "status" + (type ? " " + type : "");
   node.innerHTML = esc(text) + (link ? ` <a href="${esc(link)}">退订</a>` : "");
 }
-function renderLatest() {
-  const items = state.data?.recentNew || [];
-  $("latestMeta").textContent = `${items.length} 个 · ${fmtTime(state.data?.recentUpdatedAt)}`;
-  $("latestGrid").innerHTML = items.length ? items.map(productCard).join("") : `<div class="empty">暂时没有后台最新新品</div>`;
+function openSheet(id) { $(id).hidden = false; }
+function closeSheet(id) { $(id).hidden = true; }
+function renderChips() {
+  $("operatorChips").innerHTML = operators.map((operator) => `<button class="chip ${state.operator === operator ? "active" : ""}" type="button" data-operator="${esc(operator)}">${esc(operator)}</button>`).join("");
+}
+function filteredProducts() {
+  const query = state.query.trim().toLowerCase();
+  const products = state.data?.products || [];
+  return products.filter((product) => {
+    if (state.operator === "宽带") {
+      if (product.category !== "broadband") return false;
+    } else if (state.operator !== "全部" && product.isp !== state.operator) {
+      return false;
+    }
+    if (!query) return true;
+    return [product.name, product.isp, product.area, product.disableArea, ...(product.tags || [])]
+      .join(" ").toLowerCase().includes(query);
+  });
+}
+function hotIdSet() {
+  const products = [...(state.data?.products || [])].sort((a, b) => Number(b.sales || 0) - Number(a.sales || 0));
+  return new Set(products.slice(0, 6).map((product) => product.id));
+}
+function newIdSet() {
+  const ids = new Set((state.data?.recentNew || []).map((item) => item.id));
+  for (const event of state.data?.updates || []) if (event.kind === "added") ids.add(event.productId);
+  return ids;
+}
+function renderProducts() {
+  const products = filteredProducts();
+  const shown = products.slice(0, state.visible);
+  $("count").textContent = `共 ${products.length} 个商品`;
+  $("checked").textContent = state.data?.checkedAt ? `更新 ${fmtTime(state.data.checkedAt)}` : "";
+  $("productList").innerHTML = shown.length
+    ? shown.map((product) => productCard(product, hotIdSet(), newIdSet())).join("")
+    : `<div class="empty">没有匹配的商品</div>`;
+  $("moreBtn").hidden = products.length <= state.visible;
 }
 function renderHistory() {
-  const all = state.data?.updates || [];
-  const rows = all.filter((row) => row.kind === state.tab);
+  const rows = (state.data?.updates || []).filter((row) => row.kind === state.tab);
   $("tabAdded").classList.toggle("active", state.tab === "added");
   $("tabRemoved").classList.toggle("active", state.tab === "removed");
-  $("historyMeta").textContent = `${rows.length} 条 · ${fmtTime(state.data?.checkedAt)}`;
   $("historyList").innerHTML = rows.length ? rows.map((row) => {
     const removed = row.kind === "removed";
-    return `<div class="history-row ${removed ? "removed" : ""}">
+    return `<div class="history-row ${removed ? "removed" : ""}" data-history-product="${esc(row.productId || "")}">
       <span class="kind">${removed ? "下架" : "上架"}</span>
       <span class="name">${esc(row.product?.name || row.name || row.productId)}</span>
       <time>${esc(fmtTime(row.createdAt))}</time>
     </div>`;
   }).join("") : `<div class="empty">暂时没有记录</div>`;
 }
-function filteredProducts() {
-  const query = state.query.trim().toLowerCase();
-  const products = state.data?.products || [];
-  if (!query) return products;
-  return products.filter((product) => [
-    product.name, product.isp, product.area, product.disableArea, ...(product.tags || []),
-  ].join(" ").toLowerCase().includes(query));
-}
-function renderAll() {
-  const products = filteredProducts();
-  const shown = products.slice(0, state.visible);
-  $("allMeta").textContent = `${products.length} 个在售`;
-  $("allGrid").innerHTML = shown.length ? shown.map(productCard).join("") : `<div class="empty">没有匹配的商品</div>`;
-  $("moreBtn").hidden = products.length <= state.visible;
+function openDetail(productId) {
+  const product = (state.data?.products || []).find((item) => item.id === productId)
+    || (state.data?.recentNew || []).find((item) => item.id === productId);
+  if (!product) return;
+  const tags = productTags(product);
+  const attrs = [
+    ["运营商", product.isp],
+    ["月租", product.nowPrice ? `¥${product.nowPrice}${product.priceUnit ? " / " + product.priceUnit : ""}` : ""],
+    ["原价", product.oldPrice ? `¥${product.oldPrice}` : ""],
+    ["套餐", product.taocan],
+    ["通用流量", product.generalData ? `${product.generalData}G` : ""],
+    ["定向流量", product.directData ? `${product.directData}G` : ""],
+    ["通话", product.minutes ? `${product.minutes} 分钟` : ""],
+    ["下单年龄", product.age1 || product.age2 ? `${product.age1 || "?"}-${product.age2 || "?"} 周岁` : ""],
+    ["归属地", product.area],
+    ["禁发区域", product.disableArea],
+  ].filter(([, value]) => value);
+  $("detailContent").innerHTML = `
+    ${product.image ? `<img class="detail-image" src="${esc(product.image)}" alt="" referrerpolicy="no-referrer">` : ""}
+    <h3 style="margin:10px 0 6px;font-size:17px">${esc(product.name || product.id)}</h3>
+    <div class="detail-commission">代理佣金 ${esc(commissionOf(product))}</div>
+    <div class="detail-rows">${attrs.map(([label, value]) => `<div class="detail-row"><b>${esc(label)}</b><span>${esc(value)}</span></div>`).join("")}</div>
+    ${tags.length ? `<div class="tags">${tags.map((tag) => `<span class="tag">${esc(tag)}</span>`).join("")}</div>` : ""}
+    <div class="actions">${product.shareUrl ? `<a class="btn btn-primary" href="${esc(product.shareUrl)}" target="_blank" rel="noopener noreferrer">立即办理</a>` : ""}</div>`;
+  openSheet("detailBackdrop");
 }
 async function load() {
   try {
@@ -269,21 +339,50 @@ async function load() {
     const body = await response.json();
     if (!response.ok || !body.ok) throw new Error(body.error || "load_failed");
     state.data = body;
-    renderLatest();
+    renderChips();
+    renderProducts();
     renderHistory();
-    renderAll();
   } catch {
-    $("latestGrid").innerHTML = `<div class="empty">加载失败，请稍后刷新页面</div>`;
-    $("historyList").innerHTML = `<div class="empty">加载失败</div>`;
-    $("allGrid").innerHTML = `<div class="empty">加载失败</div>`;
+    $("productList").innerHTML = `<div class="empty">加载失败，请稍后刷新页面</div>`;
   }
 }
-$("subscribeForm").addEventListener("submit", async (event) => {
-  event.preventDefault();
+$("operatorChips").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-operator]");
+  if (!button) return;
+  state.operator = button.dataset.operator;
+  state.visible = 40;
+  renderChips();
+  renderProducts();
+});
+$("search").addEventListener("input", (event) => {
+  state.query = event.target.value;
+  state.visible = 40;
+  renderProducts();
+});
+$("moreBtn").addEventListener("click", () => { state.visible += 40; renderProducts(); });
+$("productList").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-detail]");
+  if (button) openDetail(button.dataset.detail);
+});
+$("historyList").addEventListener("click", (event) => {
+  const row = event.target.closest("[data-history-product]");
+  if (row && row.dataset.historyProduct) openDetail(row.dataset.historyProduct);
+});
+$("watchBtn").addEventListener("click", () => openSheet("watchBackdrop"));
+$("watchClose").addEventListener("click", () => closeSheet("watchBackdrop"));
+$("updatesBtn").addEventListener("click", () => { renderHistory(); openSheet("updatesBackdrop"); });
+$("updatesClose").addEventListener("click", () => closeSheet("updatesBackdrop"));
+$("detailClose").addEventListener("click", () => closeSheet("detailBackdrop"));
+$("tabAdded").addEventListener("click", () => { state.tab = "added"; renderHistory(); });
+$("tabRemoved").addEventListener("click", () => { state.tab = "removed"; renderHistory(); });
+for (const id of ["watchBackdrop", "updatesBackdrop", "detailBackdrop"]) {
+  $(id).addEventListener("click", (event) => { if (event.target === $(id)) closeSheet(id); });
+}
+$("subscribeBtn").addEventListener("click", async () => {
   const email = $("email").value.trim();
   const categories = categoryOptions.filter((option) => $(option.id).checked).map((option) => option.value);
   if (!email) return setStatus("请输入邮箱", "err");
-  if (!categories.length) return setStatus("请至少选择一个提醒类别", "err");
+  if (!categories.length) return setStatus("请至少选择一个通知类型", "err");
   const button = $("subscribeBtn");
   button.disabled = true;
   setStatus("正在保存订阅…");
@@ -296,20 +395,16 @@ $("subscribeForm").addEventListener("submit", async (event) => {
     const body = await response.json();
     if (!response.ok || !body.ok) throw new Error(body.error || "subscribe_failed");
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ email, categories, token: body.subscription.unsubscribeToken }));
-    const link = `${location.pathname}?unsubscribe=1&email=${encodeURIComponent(email)}&token=${encodeURIComponent(body.subscription.unsubscribeToken)}`;
+    const link = `${location.href.split("?")[0]}?unsubscribe=1&email=${encodeURIComponent(email)}&token=${encodeURIComponent(body.subscription.unsubscribeToken)}`;
     setStatus("订阅成功，有新商品时会发邮件通知。", "ok", link);
-  } catch (error) {
+  } catch {
     setStatus("订阅失败，请检查邮箱或稍后再试。", "err");
   } finally {
     button.disabled = false;
   }
 });
-$("tabAdded").addEventListener("click", () => { state.tab = "added"; renderHistory(); });
-$("tabRemoved").addEventListener("click", () => { state.tab = "removed"; renderHistory(); });
-$("search").addEventListener("input", (event) => { state.query = event.target.value; state.visible = 60; renderAll(); });
-$("moreBtn").addEventListener("click", () => { state.visible += 60; renderAll(); });
-
 (async function init() {
+  renderChips();
   const saved = localStorage.getItem(STORAGE_KEY);
   if (saved) {
     try {
@@ -336,6 +431,7 @@ $("moreBtn").addEventListener("click", () => { state.visible += 60; renderAll();
     } catch {
       setStatus("退订失败，链接可能已失效。", "err");
     }
+    openSheet("watchBackdrop");
     history.replaceState(null, "", location.pathname);
   }
   await load();
