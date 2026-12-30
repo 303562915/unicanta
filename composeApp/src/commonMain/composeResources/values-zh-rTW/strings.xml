@@ -534,10 +534,7 @@
     <string name="onboarding_network_enable">重新檢測</string>
     <string name="onboarding_network_recheck">重新檢測</string>
     <string name="onboarding_network_note">本地規則、應用程式列表和解除安裝不受網路影響。</string>
-    <string name="vpn_notice_text">連不上社群伺服器：網路請求沒有迴音，請檢查目前網路後重試。</string>
-    <string name="vpn_notice_open">重試</string>
     <string name="vpn_notice_switch_network">切換網路</string>
-    <string name="vpn_notice_never">不再提示</string>
     <string name="onboarding_privilege_title">最後一步：取得權限</string>
     <string name="onboarding_setup_runtime_title">Stellar / Shizuku / root</string>
     <string name="onboarding_setup_runtime_body">完整 shell 權限可用 Stellar / Shizuku 或 root；Dhizuku 也支援凍結和解除安裝，恢復應用程式需要 Shizuku 或 root。</string>
@@ -733,8 +730,10 @@
     <string name="plan_upload_clear">清空</string>
     <string name="plan_upload_no_candidates">本機還沒有可上傳的應用：先解除安裝幾個，或在應用列表裡勾選。</string>
     <string name="plan_upload_still_installed">未解除安裝</string>
-    <string name="plan_upload_name_label">方案名稱</string>
-    <string name="plan_upload_note_label">說明（可選）</string>
+    <string name="plan_upload_name_label">方案名稱（最多12字）</string>
+    <string name="plan_upload_note_label">說明（必填）</string>
+    <string name="plan_upload_note_rule">必須多於 20 個字，最多 200 個字</string>
+    <string name="plan_upload_cooldown">上傳冷卻中，還需 %1$s 後再試</string>
     <string name="plan_upload_device_label">上傳機型</string>
     <string name="plan_upload_target_label">上傳方式</string>
     <string name="plan_upload_target_new">新建方案</string>
@@ -1325,6 +1324,13 @@
     <string name="posts_collapse_reply_history">收起回覆歷史</string>
     <string name="posts_reply_to_floor">回覆 #%1$d · %2$s</string>
     <string name="posts_reply_to">回覆 %1$s</string>
+    <string name="posts_reply_switch_title">要切換回覆對象嗎？</string>
+    <string name="posts_reply_switch_body">目前的回覆內容還沒有送出。你可以保留正文並回覆新樓層，也可以先儲存目前草稿，再開始新的回覆。</string>
+    <string name="posts_reply_switch_save_and_new">儲存草稿並新回覆</string>
+    <string name="posts_reply_switch_keep_content">保留正文並切換</string>
+    <string name="posts_reply_switch_conflict_body">這個回覆對象已有未送出的草稿。你可以載入那份草稿並保留目前內容，也可以明確取代目標草稿，或取消切換。</string>
+    <string name="posts_reply_switch_use_existing">載入目標草稿</string>
+    <string name="posts_reply_switch_replace_existing">取代目標草稿</string>
     <string name="posts_no_body">（沒有正文）</string>
     <string name="posts_expand_full">展開全文（共 %1$d 字）</string>
     <string name="posts_participants">參與者</string>
@@ -1386,6 +1392,8 @@
     <string name="posts_resume_continue">接著看</string>
     <string name="posts_expand">展開</string>
     <string name="posts_collapse">收起</string>
+    <string name="posts_reply_card_expand_full">展開全文</string>
+    <string name="posts_reply_card_collapse_full">收起全文</string>
     <string name="posts_topic_closed">話題已關閉</string>
     <string name="posts_login_to_reply">登入後參與討論</string>
     <string name="posts_draft_badge">草稿</string>
@@ -1844,6 +1852,7 @@
     <string name="up_following">已追蹤</string>
     <string name="up_follow">+ 追蹤</string>
     <string name="up_tab_works">作品 %1$d ▾</string>
+    <string name="up_tab_works_plain">作品</string>
     <string name="up_tab_saved">收藏 %1$d</string>
     <string name="up_tab_saved_plain">收藏</string>
     <string name="up_tab_comments">評論 %1$d</string>

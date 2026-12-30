@@ -46,14 +46,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/LibChecker__LibChecker/latest.apk"
     },
     {
-      "asset": "AppOpsNext-v1.8.1.apk",
+      "asset": "AppOpsNext-v1.9.0.apk",
       "name": "AppOpsNext",
       "package": "dev.izumi.appopsnext",
       "repo": "1zumiii/AppOpsNext",
-      "sha256": "42c88fc9f833e5e3fbe1ee3732c8467c95d84dfc5dfcfcda9cc48e62022d216e",
-      "size": 29228669,
-      "source": "https://github.com/1zumiii/AppOpsNext/releases/download/v1.8.1/AppOpsNext-v1.8.1.apk",
-      "tag": "v1.8.1",
+      "sha256": "29f5bb6416849aab0cf390021ad20a8e1e4514625a888b49088a98a0765bd4b4",
+      "size": 29392053,
+      "source": "https://github.com/1zumiii/AppOpsNext/releases/download/v1.9.0/AppOpsNext-v1.9.0.apk",
+      "tag": "v1.9.0",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/1zumiii__AppOpsNext/latest.apk"
     },
     {
@@ -149,10 +149,10 @@
       "name": "unicanta",
       "package": "io.github.a303562915.unicanta",
       "repo": "303562915/unicanta",
-      "sha256": "394a89c8ebca6fbd15a91348f3ce83c56020f36b708daeda4b776fd0be7ccd27",
-      "size": 24663187,
-      "source": "https://github.com/303562915/unicanta/releases/download/v4.3.69/androidApp-release.apk",
-      "tag": "v4.3.69",
+      "sha256": "f6fecb34f52a46c2ed88cb486e290c7189509c85bc85437eb92536370cc38617",
+      "size": 24785907,
+      "source": "https://github.com/303562915/unicanta/releases/download/v4.3.72/androidApp-release.apk",
+      "tag": "v4.3.72",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/303562915__unicanta/latest.apk"
     },
     {
@@ -376,15 +376,26 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/MuntashirAkon__AppManager/latest.apk"
     },
     {
-      "asset": "iDroid-v0.13.0.apk",
+      "asset": "iDroid-v0.14.0.apk",
       "name": "iDroid",
       "package": "dev.idroid.panel",
       "repo": "tiann/iDroid",
-      "sha256": "15ce45c1636adc0d69777b6eaf7499c42d876cc20ae7d689790e86d81407ef68",
-      "size": 51703456,
-      "source": "https://github.com/tiann/iDroid/releases/download/v0.13.0/iDroid-v0.13.0.apk",
-      "tag": "v0.13.0",
+      "sha256": "24910acee209668ed1f2d0231b12b81c36284d70987d97d02386e190ea5eb4fd",
+      "size": 43122435,
+      "source": "https://github.com/tiann/iDroid/releases/download/v0.14.0/iDroid-v0.14.0.apk",
+      "tag": "v0.14.0",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/tiann__iDroid/latest.apk"
+    },
+    {
+      "asset": "CyIME-1.16.14-arm64-v8a.apk",
+      "name": "CyIME",
+      "package": "com.cyletix.cyime",
+      "repo": "Cyletix/CyIME",
+      "sha256": "c097d54b6f4c5ce66775b0eb49d2cf6d8b672d935237e5fc6681332ae452bcd3",
+      "size": 85135038,
+      "source": "https://github.com/Cyletix/CyIME/releases/download/1.16.14/CyIME-1.16.14-arm64-v8a.apk",
+      "tag": "1.16.14",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/Cyletix__CyIME/latest.apk"
     },
     {
       "asset": "SukiSU_Nova_v3.0.0_35000-arm64-v8a-release.apk",
@@ -431,14 +442,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/thejaustin__ShizukuPlus/latest.apk"
     },
     {
-      "asset": "BiliPai-0.15.8.apk",
+      "asset": "BiliPai-0.15.9.apk",
       "name": "BiliPai",
       "package": "com.android.purebilibili",
       "repo": "jay3-yy/BiliPai",
-      "sha256": "e57675c8389f7cddebd1da2d2c39e2567f4ef7591873cd8413618eb9b3d8cacf",
-      "size": 33671247,
-      "source": "https://github.com/jay3-yy/BiliPai/releases/download/v0.15.8/BiliPai-0.15.8.apk",
-      "tag": "v0.15.8",
+      "sha256": "38c8dfeb265206aafafaf39056630bae945a147a2e657ca1a7eca19adf9d0f99",
+      "size": 33761887,
+      "source": "https://github.com/jay3-yy/BiliPai/releases/download/v0.15.9/BiliPai-0.15.9.apk",
+      "tag": "v0.15.9",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/jay3-yy__BiliPai/latest.apk"
     },
     {
@@ -457,10 +468,10 @@
       "name": "ShizuCoreFetch",
       "package": "xyz.siwane.shizucorefetch",
       "repo": "elhizazi1/ShizuCoreFetch",
-      "sha256": "0911a7648c9bd38d696d96c47c7f284c48739438f45ce2fba79a45919493c5f5",
-      "size": 5623948,
-      "source": "https://github.com/elhizazi1/ShizuCoreFetch/releases/download/v2.5.3/app-release-sign.apk",
-      "tag": "v2.5.3",
+      "sha256": "f1aaa70bba5d22ece78d98a148ccf6a34f9156a109d35f6134b78b115902746e",
+      "size": 5669006,
+      "source": "https://github.com/elhizazi1/ShizuCoreFetch/releases/download/v2.5.4/app-release-sign.apk",
+      "tag": "v2.5.4",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/elhizazi1__ShizuCoreFetch/latest.apk"
     },
     {
@@ -473,6 +484,17 @@
       "source": "https://github.com/komi-store/komi-store/releases/download/v1.9.4/Komi-Store-1.9.4.apk",
       "tag": "v1.9.4",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/komi-store__komi-store/latest.apk"
+    },
+    {
+      "asset": "Komikku-arm64-v8a-v1.14.3.apk",
+      "name": "komikku",
+      "package": "app.komikku",
+      "repo": "komikku-app/komikku",
+      "sha256": "166a19b5f899a99dc2ebbf231083aa44ca65121e92de0367e8886a4b998bc41b",
+      "size": 35153686,
+      "source": "https://github.com/komikku-app/komikku/releases/download/v1.14.3/Komikku-arm64-v8a-v1.14.3.apk",
+      "tag": "v1.14.3",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/komikku-app__komikku/latest.apk"
     },
     {
       "asset": "venera-1.6.3-arm64-v8a.apk",
@@ -495,6 +517,17 @@
       "source": "https://github.com/rustdesk/rustdesk/releases/download/1.5.5/rustdesk-1.5.5-aarch64-signed.apk",
       "tag": "1.5.5",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/rustdesk__rustdesk/latest.apk"
+    },
+    {
+      "asset": "Mulin_2.9.12-334_arm64-v8a_release.apk",
+      "name": "Muse",
+      "package": "io.zer0.muse",
+      "repo": "Zer0Qing/Muse",
+      "sha256": "269c99a766f9495ae47b405dee65c372613fbb812edb2aa68483b5c19aaa48e8",
+      "size": 79119064,
+      "source": "https://github.com/Zer0Qing/Mulin/releases/download/v2.9.12/Mulin_2.9.12-334_arm64-v8a_release.apk",
+      "tag": "v2.9.12",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/Zer0Qing__Muse/latest.apk"
     },
     {
       "asset": "shizuku-next.apk",
@@ -530,14 +563,25 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/bikram-agarwal__ObtainX/latest.apk"
     },
     {
-      "asset": "MineApp-7.1.8.apk",
+      "asset": "InstallerX-Revived-online-26.09.apk",
+      "name": "InstallerX-Revived",
+      "package": "com.rosan.installer.x.revived",
+      "repo": "wxxsfxyzm/InstallerX-Revived",
+      "sha256": "fe7ac4737885a0426042222e27ed0a637e481e72c742ebe09142fd51448ae85b",
+      "size": 6058248,
+      "source": "https://github.com/wxxsfxyzm/InstallerX-Revived/releases/download/26.09/InstallerX-Revived-online-26.09.apk",
+      "tag": "26.09",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/wxxsfxyzm__InstallerX-Revived/latest.apk"
+    },
+    {
+      "asset": "MineApp-7.2.2.apk",
       "name": "MineAPP",
       "package": "com.henry.appmanager",
       "repo": "henry-97/MineApp",
-      "sha256": "cadb61c2e0e465423865cfb40b914c4d6935bccda1508811650bd4ba32675f1c",
-      "size": 325026,
-      "source": "https://github.com/henry-97/MineApp/releases/download/v7.1.8/MineApp-7.1.8.apk",
-      "tag": "v7.1.8",
+      "sha256": "673508c5be57e91d3f53e5e7fe25e7695d08717b4390376dba46462cc3e56de5",
+      "size": 341410,
+      "source": "https://github.com/henry-97/MineApp/releases/download/v7.2.2/MineApp-7.2.2.apk",
+      "tag": "v7.2.2",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/henry-97__MineApp/latest.apk"
     },
     {
@@ -607,6 +651,17 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/T8RIN__ImageToolboxLite/latest.apk"
     },
     {
+      "asset": "missav-client-v1.0.0.apk",
+      "name": "missav_client",
+      "package": "com.missav.missav_client",
+      "repo": "jur10n/missav_client",
+      "sha256": "a63f599966b710b8d7facb2ba5120848b929f9ef45b461bee6c3d3ec498a3ab1",
+      "size": 52393694,
+      "source": "https://github.com/jur10n/missav_client/releases/download/v1.0.0/missav-client-v1.0.0.apk",
+      "tag": "v1.0.0",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/jur10n__missav_client/latest.apk"
+    },
+    {
       "asset": "Komi-Store-1.9.4.apk",
       "name": "komi-store",
       "package": "zed.rainxch.githubstore",
@@ -670,5 +725,5 @@
       "repo": "PeterCxy/Shelter"
     }
   ],
-  "updated_at": "2026-12-29T07:10:19Z"
+  "updated_at": "2026-12-29T20:05:08Z"
 }

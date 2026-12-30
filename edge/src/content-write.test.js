@@ -43,6 +43,7 @@ class FakeD1 {
     this.deviceNames = new Map(); // 0076：小写 model -> 营销名
     this.planSeq = null; // 0077：非 null 时模拟 plan_id_seq 的下一个可分配短号
     this.planInsertChanges = 1; // 模拟 plans_order_keys 等 AFTER INSERT 触发器带来的 changes 计数
+    this.planCooldowns = null; // 非 null 时模拟 0133 的 plan_upload_cooldowns 表
   }
 
   prepare(sql) {
@@ -312,6 +313,17 @@ class FakeD1 {
     }
 
     // ------------------------------------------------ 方案
+    if (sql.includes("FROM plan_upload_cooldowns")) {
+      if (!this.planCooldowns) return { rows: [], changes: 0 };
+      const last = this.planCooldowns.get(args[0]);
+      return { rows: last ? [{ last_upload_at: last }] : [], changes: 0 };
+    }
+    if (sql.includes("INSERT INTO plan_upload_cooldowns")) {
+      if (!this.planCooldowns) return { rows: [], changes: 0 };
+      const [owner, lastUploadAt] = args;
+      this.planCooldowns.set(owner, lastUploadAt);
+      return { rows: [], changes: 1 };
+    }
     if (sql.includes("UPDATE plan_id_seq")) {
       if (this.planSeq === null) return { rows: [], changes: 0 };
       const id = this.planSeq;
@@ -475,7 +487,7 @@ const planBody = (overrides = {}) => {
     rom_build: "16.0.3",
     sdk: 36,
     title: "精简后的方案",
-    note: "只保留必要应用",
+    note: "这是一份超过二十个字的测试方案说明，用来验证上传校验。",
     packages: ["com.samsung.android.app.spage", "com.samsung.android.bixby.agent"],
     reboot_verified: true,
     rebooted_at: new Date().toISOString(),
@@ -820,6 +832,51 @@ describe("content write — 上传方案", () => {
     expect(response.status).toBe(200);
     expect(await response.text()).toMatch(/^[0-9]{16}$/);
     expect(db.plans.size).toBe(1);
+  });
+
+  it("rejects a plan title longer than 12 characters", async () => {
+    const db = new FakeD1();
+    const response = await call(db, PLANS, {
+      body: planBody({ plan: { title: "1234567890123" } }),
+    });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "invalid_body", field: "title" });
+    expect(db.plans.size).toBe(0);
+  });
+
+  it("requires more than 20 characters of notes", async () => {
+    const db = new FakeD1();
+    const response = await call(db, PLANS, {
+      body: planBody({ plan: { note: "12345678901234567890" } }),
+    });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "invalid_body", field: "note" });
+    expect(db.plans.size).toBe(0);
+  });
+
+  it("enforces a 12-hour cooldown between uploads by the same owner", async () => {
+    const db = new FakeD1();
+    db.planCooldowns = new Map();
+
+    const first = await call(db, PLANS, { body: planBody() });
+    expect(first.status).toBe(200);
+    expect(db.plans.size).toBe(1);
+
+    const second = await call(db, PLANS, {
+      body: planBody({ plan: { packages: ["com.example.other"] } }),
+    });
+    expect(second.status).toBe(429);
+    const body = await second.json();
+    expect(body.error).toBe("plan_upload_cooldown");
+    expect(body.retryAfter).toBeGreaterThan(12 * 60 * 60 - 120);
+    expect(db.plans.size).toBe(1);
+
+    db.planCooldowns.set(USER_ID, utcMicros(Date.now() - 13 * 60 * 60 * 1000));
+    const third = await call(db, PLANS, { body: planBody() });
+    expect(third.status).toBe(200);
+    expect(db.plans.size).toBe(2);
   });
 
   it("burns the challenge it was given and refuses a replay", async () => {

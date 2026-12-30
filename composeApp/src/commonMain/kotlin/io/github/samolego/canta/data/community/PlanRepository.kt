@@ -2015,21 +2015,7 @@ class PlanRepository(
      *
      * "Manage my plans" needs this: after an OS update the plan no longer matches this phone's
      * `plans_for` row, so a list built from that call would lose the very plans the user wants to
-     * delete. Empty when the backend cannot be reached or predates the call.
-     *
-     * **先问边缘，再问 Supabase。** 2026-12-16 Supabase 整体 402 时 `plans_by_owner` 整条不通，
-     * 「我的方案」于是只剩一句「后端没有返回列表」（`mp_backend_none`），而 D1 里那份投影本来就有
-     * `owner` 这一列（`plans_visible.owner`，投影行与本机写行在视图里统一过），`GET /api/v1/plans`
-     * 加个 `?owner=` 就能把这份列表答出来 —— 不必新开一条路径，也不必等 Supabase 恢复。
-     *
-     * 失败语义：边缘整轮成功（包括 200 空列表）直接返回；只有没拿到（开关关着 / 超时 / 400 / 503 /
-     * 比 12 小时还旧 / 解析失败）才照旧 `rpc("plans_by_owner")`；两边都拿不到才 `emptyList()`，
-     * `lastError` 由 [rpc] 自己保留，页面那句文案不用改。
-     *
-     * 刚写过方案时**也要读快照**：`plans_visible` 从 `0025` 起就把本机新写的 `plans` 行 UNION
-     * 进来了，刚提交的那条立刻读得到。反过来给这条加 `PLAN_WRITE_FRESH_MS` 会出事 ——
-     * 刚传完的 90 秒里跳过快照去问 Supabase，那边 402，于是页面同时出现「列表有数据」和
-     * 「后端没有返回列表：exceed_egress_quota」两件事（2026-12-16 用户实录）。
+     * delete. Use [plansByOwnerResult] to distinguish a successful empty list from a failed read.
      */
     suspend fun plansByOwner(owner: String): List<CommunityPlan> =
         (plansByOwnerResult(owner) as? PlansByOwnerResult.Success)?.plans.orEmpty()
@@ -2041,30 +2027,17 @@ class PlanRepository(
      * 会改写那两位，把「他真的没有方案」误判成「这次没拿到」，或者把旧错误挂到这一页。
      */
     suspend fun plansByOwnerResult(owner: String): PlansByOwnerResult {
-        if (owner.isEmpty()) return PlansByOwnerResult.Success(emptyList())
-        if (PLAN_SNAPSHOT_READ_ENABLED) {
-            // 适配器把整份缓存与这次读到的行合并后交回来；这里只留这一个人的行。
-            // 边缘整轮成功（包括 200 + 空列表）就是答案：Success(emptyList()) 不再回落 Supabase。
-            when (
-                val edge = edgePlansByOwnerSnapshot.refreshResult(
-                    limit = SNAPSHOT_PAGE_LIMIT,
-                    extraParams = mapOf("owner" to owner),
-                )
-            ) {
-                is SnapshotRefreshResult.Success -> {
-                    // 边缘视图 `plans_visible` 曾把同一个 id 从快照与本地两支各出一行
-                    // （本机写的方案被桥接进 Supabase 后又刷回 `plans_snapshot`）。Compose 的
-                    // `key = "plan-${plan.id}"` 撞 key 直接闪退，这里按 id 去重兜底。
-                    val plans = edge.rows.filter { it.owner == owner }.distinctBy { it.id }
-                    // 这条路一个 Supabase 请求都没发，残留的错误状态会把「拿到了」判成「没拿到」。
-                    markAnswered()
-                    return PlansByOwnerResult.Success(plans)
-                }
-                SnapshotRefreshResult.Unavailable -> Unit
-            }
-        }
-        // 边缘快照拿不到就是这一趟没拿到；Supabase 的 `plans_by_owner` 整体 402，不再回落。
-        return PlansByOwnerResult.NetworkFailure
+        val ownerText = owner.trim()
+        val ownerId = ownerText.takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
+            ?.toLongOrNull()?.takeIf { it > 0L }?.toString()
+            ?: return PlansByOwnerResult.Failed("用户编号无效")
+        val plans = edgePlansByOwnerSnapshot.refreshSelected(
+            limit = SNAPSHOT_PAGE_LIMIT,
+            extraParams = mapOf("owner" to ownerId),
+        ) ?: return PlansByOwnerResult.NetworkFailure
+        if (plans.any { it.owner != ownerId }) return PlansByOwnerResult.Failed("方案所属用户与请求不符")
+        markAnswered()
+        return PlansByOwnerResult.Success(plans.distinctBy { it.id })
     }
 
     /**
@@ -2179,7 +2152,7 @@ class PlanRepository(
                 json.parseToJsonElement(text).jsonObject["nonce"]?.jsonPrimitive?.contentOrNull
             }.getOrNull()
         }?.trim()?.takeIf { planNoncePattern.matches(it) } ?: return null
-        val id = edgeWrite.postJson(
+        val response = edgeWrite.postJsonResponse(
             "/api/v1/plan-submits",
             buildJsonObject {
                 put("p_plan", plan)
@@ -2188,11 +2161,32 @@ class PlanRepository(
                 if (planId > 0L) put("p_id", planId)
             }.toString(),
             proof,
-        )?.let { text ->
-            runCatching { json.parseToJsonElement(text).jsonPrimitive.longOrNull }.getOrNull()
+        )
+        if (response == null) {
+            lastFailureWasNetwork = true
+            lastError = null
+            return null
         }
-        // 边缘回的是**裸十进制 bigint**，与 RPC 同形；0 / 负数不是 id，按失败回退。
-        return id?.takeIf { it > 0L }
+        if (response.statusCode !in 200..299) {
+            lastFailureWasNetwork = false
+            val answer = runCatching { json.parseToJsonElement(response.body).jsonObject }.getOrNull()
+            val code = answer?.get("error")?.jsonPrimitive?.contentOrNull
+            val retryAfter = answer?.get("retryAfter")?.jsonPrimitive?.longOrNull
+            lastError = if (code == "plan_upload_cooldown" && retryAfter != null) {
+                "plan_upload_cooldown:$retryAfter"
+            } else {
+                code ?: "HTTP ${response.statusCode}"
+            }
+            return null
+        }
+        val id = runCatching {
+            json.parseToJsonElement(response.body).jsonPrimitive.longOrNull
+        }.getOrNull()?.takeIf { it > 0L }
+        if (id != null) {
+            lastFailureWasNetwork = false
+            lastError = null
+        }
+        return id
     }
 
     /**
@@ -3027,34 +3021,18 @@ class PlanRepository(
 
     // ---------------------------------------------------------------- public snapshot reads (plans)
 
-    /**
-     * 「我的方案」的公开快照快源：同一条 `GET /api/v1/plans`，只多带一个 `?owner=<十进制 id>`。
-     *
-     * 为什么**另起一个实例**而不是复用 [edgeSnapshot]：那个实例的 `Mutex` 是「同一个同时只允许一次
-     * `refresh`」，而「我的」那一页会同时算方案数与「我的方案」；撞在一起的那一次直接答 null 并退回
-     * Supabase —— 可这条路存在的唯一理由就是 Supabase 不通，撞一下等于没修。
-     *
-     * 落盘键也另立（[PLANS_BY_OWNER_SNAPSHOT_CACHE_KEY]）：那个键装的是整表投影（[plansFor] /
-     * [plansAll] 用来筛「这台机器的方案」），这个键装的是按 owner 取回来的那几行，合成一个键会让
-     * 两边互相截断。
-     *
-     * `combine` 是**整份替换**而不是 [mergeById]：这一趟读到的就是「这个人现在的方案」的全部行，
-     * 合并会把已经删掉的那条永远留在盘上（[mergeById] 只按 id 覆盖，从不删行），删完再打开这一页
-     * 又会看见它。
-     */
+    /** 按 owner 定向读取，不读写公共或其它 owner 的快照缓存。 */
     private val edgePlansByOwnerSnapshot: PublicSnapshotAdapter<CommunityPlan> by lazy {
         PublicSnapshotAdapter(
             client = client,
             baseUrl = COMMUNITY_SNAPSHOT_BASE_URL,
             route = "/api/v1/plans",
             enabled = { PLAN_SNAPSHOT_READ_ENABLED },
-            readCache = { seg -> ScreenCache.get(snapshotCacheKeyForSegment(PLANS_BY_OWNER_SNAPSHOT_CACHE_KEY, seg)) },
-            writeCache = { seg, plans -> ScreenCache.put(snapshotCacheKeyForSegment(PLANS_BY_OWNER_SNAPSHOT_CACHE_KEY, seg), plans) },
+            readCache = { null },
+            writeCache = { _, _ -> },
             decodePage = ::decodePlanSnapshotPage,
             combine = { _, newer -> newer },
             token = { callerToken() },
-            viewer = { viewerKey() },
-            maxAgeSeconds = Long.MAX_VALUE,
         )
     }
 

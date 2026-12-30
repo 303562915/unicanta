@@ -98,6 +98,7 @@ import io.github.samolego.canta.generated.resources.mp_test_badge
 import io.github.samolego.canta.generated.resources.mp_title
 import org.jetbrains.compose.resources.stringResource
 import io.github.samolego.canta.generated.resources.mp_updated
+import io.github.samolego.canta.generated.resources.up_offline
 
 /**
  * 这一页的一屏快照：我上传过的方案。
@@ -124,13 +125,13 @@ internal fun myPlansCacheKey(owner: String): String? =
  * 删掉一个方案后，把这份方案名单相关的几处快照一起作废。
  *
  * 同一份「这个人的方案」名单被缓存在好几处：这一页（[myPlansCacheKey]）、自己主页的「作品」
- * （[profileCacheKey]）、上传者主页（[uploaderCacheKey]），以及「我的」页那行数量。只更新其中
+ * （[profileCachePrefix]）、上传者主页（[uploaderCacheKey]），以及「我的」页那行数量。只更新其中
  * 一处，别的入口下次打开仍会先把已经删掉的那条画出来——自己主页尤其明显：别人看你的主页是
  * 现拉的所以正常，你自己看先画的是本机这份旧快照。
  */
 internal fun invalidateOwnerPlanCaches(owner: String) {
     myPlansCacheKey(owner)?.let { ScreenCache.remove(it) }
-    profileCacheKey(owner)?.let { ScreenCache.remove(it) }
+    profileCachePrefix(owner)?.let { ScreenCache.removeWithPrefix(it) }
     uploaderCacheKey(owner)?.let { ScreenCache.remove(it) }
     invalidatePlanCount()
 }
@@ -171,6 +172,7 @@ fun MyPlansScreen(
     val scope = rememberCoroutineScope()
     val txtDeleted = stringResource(Res.string.mp_deleted)
     val txtDeleteFailed = stringResource(Res.string.mp_delete_failed)
+    val txtOffline = stringResource(Res.string.up_offline)
     // 上一次画过的这份列表：有就直接铺上，`loading` 从 false 开始，不再先闪那一个「…」。
     val cacheKey = myPlansCacheKey(owner)
     val cached = remember(owner) { cacheKey?.let { key -> ScreenCache.get<MyPlansSnapshot>(key) } }
@@ -178,12 +180,12 @@ fun MyPlansScreen(
     // id 去重，否则 `key = "plan-${plan.id}"` 在数据刷新回来之前就撞 key 闪退。
     var myPlans by remember(owner) { mutableStateOf(cached?.plans.orEmpty().distinctBy { it.id }) }
     var loading by remember(owner) { mutableStateOf(cached == null) }
-    var reloads by remember { mutableIntStateOf(0) }
-    var pendingDelete by remember { mutableStateOf<CommunityPlan?>(null) }
-    var notice by remember { mutableStateOf<String?>(null) }
-    var loadError by remember { mutableStateOf<String?>(null) }
+    var reloads by remember(owner, token) { mutableIntStateOf(0) }
+    var pendingDelete by remember(owner, token) { mutableStateOf<CommunityPlan?>(null) }
+    var notice by remember(owner, token) { mutableStateOf<String?>(null) }
+    var loadError by remember(owner, token) { mutableStateOf<String?>(null) }
     // 下拉刷新：`PullToRefreshBox` 用它显示转圈指示器；加载结束（LaunchedEffect 末尾）复位。
-    var isRefreshing by remember { mutableStateOf(false) }
+    var isRefreshing by remember(owner, token) { mutableStateOf(false) }
     val pullState = rememberPullToRefreshState()
     /**
      * 这份列表是什么时候从后端拿到的（本机毫秒）。
@@ -226,19 +228,25 @@ fun MyPlansScreen(
         //
         // 这也是整份代码里唯一一处「我自己传的」列表：条数屈指可数，直接查库最准，
         // 不必也不能从全社区的快照里再筛一遍。快照那份本来就不该包含「谁传的」这种判断。
-        when (val result = repository.plansByOwnerResult(owner)) {
-            is PlansByOwnerResult.Success -> {
-                myPlans = result.plans
-                fetchedAt = currentTimeMillis()
-                cacheKey?.let { key -> ScreenCache.put(key, MyPlansSnapshot(result.plans)) }
+        try {
+            when (val result = repository.plansByOwnerResult(owner)) {
+                is PlansByOwnerResult.Success -> {
+                    loadError = null
+                    myPlans = result.plans
+                    fetchedAt = currentTimeMillis()
+                    cacheKey?.let { key -> ScreenCache.put(key, MyPlansSnapshot(result.plans)) }
+                }
+                is PlansByOwnerResult.Failed -> {
+                    loadError = result.reason
+                }
+                PlansByOwnerResult.NetworkFailure -> {
+                    loadError = txtOffline
+                }
             }
-            else -> {
-                loadError = repository.lastError
-                if (myPlans.isEmpty()) myPlans = emptyList()
-            }
+        } finally {
+            loading = false
+            isRefreshing = false
         }
-        // 这一趟加载收尾：下拉的转圈停下（右上角刷新是后台替换，本就不亮它，设 false 无害）。
-        isRefreshing = false
     }
 
     // Deleting a plan is deleting the whole thing: its packages, its votes and every comment under
@@ -309,14 +317,11 @@ fun MyPlansScreen(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
                 )
             }
-            // 已有缓存/列表时不显示加载错误：边缘成功与并行 RPC 会共享仓库状态，另一个请求可能
-            // 在本次 plansByOwner 命中并清错之后重新写 lastError。此时列表已经有效，展示过时的
-            // Supabase 失败提示会与列表矛盾；只在没有任何可展示方案时提示错误。
-            if (myPlans.isEmpty()) loadError?.let { reason ->
+            if (myPlans.isNotEmpty()) loadError?.let { reason ->
                 Text(
-                    text = stringResource(Res.string.mp_backend_none, reason ?: ""),
-                    fontSize = 10.sp,
-                    lineHeight = 13.sp,
+                    text = stringResource(Res.string.mp_backend_none, reason),
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
                 )
@@ -367,6 +372,26 @@ fun MyPlansScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 4.dp),
                         )
+                    }
+
+                    myPlans.isEmpty() && loadError != null -> Column(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 20.dp),
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.mp_backend_none, loadError!!),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                        TextButton(
+                            onClick = {
+                                onRetryIdentity()
+                                reloads++
+                            },
+                            modifier = Modifier.padding(top = 4.dp),
+                        ) {
+                            Text(stringResource(Res.string.mp_refresh))
+                        }
                     }
 
                     myPlans.isEmpty() -> Column(
