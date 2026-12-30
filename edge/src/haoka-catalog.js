@@ -6,6 +6,10 @@ const PAGE_SIZE = 20;
 const MAX_PAGES = 200;
 const MAX_SUBREQUESTS = 40;
 const SYNC_INTERVAL_MS = 60 * 60 * 1000;
+const WEB_PRODUCT_FIELDS = [
+  "image", "commissionAmount", "commissionText", "commissionType", "maxMoney",
+  "tags", "age1", "age2", "area", "disableArea", "publicTime", "category",
+];
 
 function encodeQuery(params) {
   return Object.entries(params)
@@ -128,6 +132,10 @@ export async function syncHaokaCatalog(env = {}, options = {}) {
       const existing = products.get(id) || { id, name: "", isp: "" };
       if (!existing.name) existing.name = String(item?.name || "").trim().slice(0, 240);
       if (!existing.isp) existing.isp = String(item?.isp || "").trim().slice(0, 40);
+      for (const field of WEB_PRODUCT_FIELDS) {
+        const value = item?.[field];
+        if (value !== undefined && value !== null && value !== "") existing[field] = value;
+      }
       products.set(id, existing);
     }
     const categories = {
@@ -136,6 +144,10 @@ export async function syncHaokaCatalog(env = {}, options = {}) {
     };
     if (products.size > 5000 || categories.mobile.length + categories.broadband.length > 10000) {
       throw new Error("haoka_catalog_too_large");
+    }
+    const mobileIds = new Set(categories.mobile);
+    for (const item of products.values()) {
+      if (!item.category) item.category = mobileIds.has(item.id) ? "mobile" : "broadband";
     }
 
     let previousCategories = { mobile: [], broadband: [] };

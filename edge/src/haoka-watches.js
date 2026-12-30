@@ -283,5 +283,17 @@ export async function notifyHaokaWatchers(env = {}, options = {}) {
       }));
     }
   }
-  return { ok: true, checked, sent, failed };
+  let web = { ok: true, skipped: true };
+  try {
+    const { notifyHaokaWebWatchers } = await import("./haoka-web.js");
+    web = await notifyHaokaWebWatchers(env, options);
+  } catch (error) {
+    web = { ok: false, error: "web_notify_failed" };
+    console.warn(JSON.stringify({
+      task: "haoka_watch_notify",
+      ok: false,
+      error: String(error?.message || error).slice(0, 200),
+    }));
+  }
+  return { ok: true, checked, sent, failed, web };
 }

@@ -27,13 +27,16 @@ title: 号卡与宽带私域商品同步
 - [D1 私域会话表迁移](../edge/migrations/0116_haoka_private_auth.sql)
 - [D1 最新新品缓存迁移](../edge/migrations/0117_haoka_private_recent.sql)
 - [订阅、提醒和更新记录接口](../edge/src/haoka-watches.js)
+- [独立网页接口、邮箱订阅与佣金展示](../edge/src/haoka-web.js)
+- [独立私域卡网页](../site/haoka/index.html)
+- [独立网页订阅表迁移](../edge/migrations/0137_haoka_web_watch.sql)
 - [客户端商品列表与详情](../composeApp/src/commonMain/kotlin/io/github/samolego/canta/ui/screen/HaokaScreen.kt)
 - [客户端上新 / 下架页面](../composeApp/src/commonMain/kotlin/io/github/samolego/canta/ui/screen/HaokaUpdatesScreen.kt)
 
 ## 工作流与频率
 
 - **运行节奏**：GitHub Actions cron `*/10 * * * *`，即每 10 分钟；也可在 Actions 页面手动运行 `Haoka private sync`。
-- **代理选择**：每轮从赞大爷返回的代理列表分批探测。候选代理必须能取验证码，并能请求商品接口（无会话时返回 401 也代表 API 网络可达）。不可用的代理跳过，选中后在本轮复用。
+- **代理选择**：每轮从赞大爷或公开国内代理列表分批探测。候选代理必须能取验证码，并能请求商品接口（无会话时返回 401 也代表 API 网络可达）。本轮会保留多个可用代理，单个请求失败时自动切换。
 - **后台会话**：同步脚本会尝试读取本地临时会话缓存；GitHub Actions 是无持久文件的一次性 runner，因此没有缓存时重新取验证码、登录。会话 JWT 不写进日志。
 - **商品完整性**：两种商品各分页抓取；接口计数变动、页缺失、重复 ID 导致数量不一致或请求失败都会让本轮失败，D1 保留旧快照，不生成整批下架。
 - **第一次成功同步**：只写基线，不制造历史上新 / 下架事件。之后仅在完整快照成功时，对比前后在售商品 ID 集合生成变化记录。
@@ -51,7 +54,16 @@ title: 号卡与宽带私域商品同步
 - 在「我的 → 编辑资料」绑定邮箱后，打开邮件提醒开关；
 - 可点「发送测试邮件」。
 
-关注数据按应用身份保存。Worker 只读取账号资料里已绑定邮箱，不接收客户端自填收件邮箱。邮件只在完整快照出现关注范围变化后发送，成功后推进该用户的通知游标；失败时保留游标供下一次重试。
+关注数据按应用身份保存。Worker 只读取账号资料里已绑定邮箱，不接收客户端自填收件邮箱。邮件只在完整快照或后台最新新品出现关注范围变化后发送，成功后推进该用户的通知游标；失败时保留游标供下一次重试。
+
+## 独立网页
+
+独立页面地址：`https://303562915.github.io/unicanta/haoka/`。
+
+- 用户只需填写邮箱并选择号卡 / 宽带类别，不需要注册 App 账号；订阅保存到 `haoka_web_watch_subscriptions` 和 `haoka_web_watch_categories`。
+- 网页数据接口 `/api/v1/haoka-web` 返回当前在售商品、最新新品、上架 / 下架记录，以及后台返回的佣金字段（`sPrice`、`sPriceRead`、`backMoneyType`、`maxMoney`）。
+- 佣金只在独立网页展示；App 的商品和提醒接口不展示佣金，也不修改 App 客户端代码。
+- 网页订阅与 App 订阅共用同一组商品变化事件；邮件带签名退订链接，可通过 `/api/v1/haoka-web-watch` 退订。
 
 ## GitHub Secrets
 

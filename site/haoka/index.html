@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>私域卡 · 上新提醒</title>
+<meta name="description" content="留下邮箱，接收私域号卡和宽带上新提醒，查看商品信息与佣金。">
+<meta name="theme-color" content="#0a0a0d">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ff4444'/%3E%3Cpath d='M10 21l6-9 6 9z' fill='%230a0a0d'/%3E%3C/svg%3E">
+<style>
+  *,*::before,*::after{box-sizing:border-box}
+  :root{
+    --bg:#0a0a0d;--panel:#121217;--panel-2:#17171e;--line:rgba(255,255,255,.09);
+    --line-strong:rgba(255,255,255,.16);--fg:#f2f2f4;--muted:#a0a0ad;--dim:#70707d;
+    --red:#ff4b4b;--green:#38c977;--amber:#ffb84d;--radius:16px;
+  }
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI","Noto Sans SC","PingFang SC",sans-serif;line-height:1.6}
+  button,input{font:inherit}
+  a{color:inherit}
+  .wrap{width:min(1120px,100% - 32px);margin:0 auto}
+  header{display:flex;align-items:center;justify-content:space-between;padding:24px 0 0}
+  .brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:700}
+  .brand svg{width:28px;height:28px;border-radius:8px}
+  .brand small{display:block;color:var(--dim);font-size:11px;font-weight:500;letter-spacing:.08em}
+  header a.back{color:var(--muted);font-size:14px;text-decoration:none}
+  header a.back:hover{color:var(--fg)}
+  .hero{padding:54px 0 26px}
+  .kicker{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border:1px solid var(--line-strong);border-radius:999px;color:var(--muted);font-size:13px}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--red);box-shadow:0 0 0 4px rgba(255,75,75,.14)}
+  h1{font-size:clamp(38px,8vw,64px);line-height:1.04;letter-spacing:-.04em;margin:20px 0 12px}
+  .hero p{color:var(--muted);max-width:640px;margin:0;font-size:16px}
+  .hero p strong{color:var(--fg)}
+  .subscribe{margin:24px 0 0;padding:20px;border:1px solid rgba(255,75,75,.28);border-radius:var(--radius);background:linear-gradient(180deg,rgba(255,75,75,.12),rgba(255,75,75,.035))}
+  .subscribe h2{margin:0 0 6px;font-size:18px}
+  .subscribe .hint{color:var(--muted);font-size:13px;margin:0 0 14px}
+  .form-row{display:flex;gap:10px;flex-wrap:wrap}
+  .email{flex:1 1 280px;min-width:0;height:46px;padding:0 14px;border:1px solid var(--line-strong);border-radius:12px;background:#0d0d12;color:var(--fg);outline:none}
+  .email:focus{border-color:rgba(255,75,75,.7)}
+  .primary{height:46px;padding:0 22px;border:0;border-radius:12px;background:var(--red);color:white;font-weight:700;cursor:pointer}
+  .primary:disabled{opacity:.55;cursor:default}
+  .checks{display:flex;gap:18px;flex-wrap:wrap;margin:12px 0 0;color:var(--muted);font-size:14px}
+  .checks label{display:inline-flex;align-items:center;gap:7px;cursor:pointer}
+  .status{min-height:22px;margin-top:10px;font-size:13px;color:var(--muted)}
+  .status.ok{color:var(--green)}.status.err{color:#ff8989}
+  .status a{color:#ffb1a8}
+  main{padding-bottom:70px}
+  section{margin-top:34px}
+  .section-head{display:flex;align-items:end;justify-content:space-between;gap:12px;margin-bottom:14px}
+  .section-head h2{margin:0;font-size:20px;letter-spacing:-.01em}
+  .section-head span{color:var(--dim);font-size:12px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:12px}
+  .card{display:flex;flex-direction:column;min-width:0;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);overflow:hidden}
+  .thumb{aspect-ratio:16/9;background:#1b1b23;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:12px;overflow:hidden}
+  .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .card-body{padding:13px 14px 14px;display:flex;flex-direction:column;gap:8px;min-width:0}
+  .badges{display:flex;gap:6px;flex-wrap:wrap;font-size:11px}
+  .badge{padding:2px 7px;border-radius:6px;background:rgba(255,255,255,.06);color:var(--muted)}
+  .badge.hot{background:rgba(255,184,77,.14);color:var(--amber)}
+  .badge.green{background:rgba(56,201,119,.13);color:var(--green)}
+  .card h3{margin:0;font-size:15px;line-height:1.4;min-height:42px}
+  .commission{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;background:rgba(56,201,119,.09);color:var(--green);font-size:13px;font-weight:700}
+  .commission small{color:var(--muted);font-weight:400;font-size:11px;text-align:right}
+  .meta{color:var(--muted);font-size:12px;display:grid;gap:3px}
+  .meta b{color:var(--fg);font-weight:500}
+  .tags{display:flex;gap:5px;flex-wrap:wrap}
+  .tag{font-size:11px;color:#c8c8d3;border:1px solid var(--line);border-radius:6px;padding:2px 6px}
+  .history-tabs{display:flex;gap:8px}
+  .history-tab{height:32px;padding:0 14px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--muted);cursor:pointer}
+  .history-tab.active{color:var(--fg);border-color:rgba(255,75,75,.55);background:rgba(255,75,75,.1)}
+  .history-list{display:grid;gap:7px}
+  .history-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 13px;border:1px solid var(--line);border-radius:11px;background:var(--panel)}
+  .history-row .name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+  .history-row .kind{flex:none;font-size:11px;color:var(--green)}
+  .history-row.removed .kind{color:#ff8989}
+  .history-row time{flex:none;color:var(--dim);font-size:11px}
+  .toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+  .search{flex:1 1 220px;height:38px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--fg);outline:none}
+  .more{display:block;margin:18px auto 0;height:38px;padding:0 20px;border:1px solid var(--line-strong);border-radius:10px;background:var(--panel-2);color:var(--fg);cursor:pointer}
+  .empty{color:var(--dim);font-size:13px;padding:18px 0}
+  footer{border-top:1px solid var(--line);padding:22px 0 36px;color:var(--dim);font-size:12px}
+  @media(max-width:600px){.wrap{width:min(100% - 24px,1120px)}.hero{padding-top:36px}.subscribe{padding:16px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.card h3{font-size:13px}.card-body{padding:10px}.commission{display:block}.commission small{display:block;text-align:left;margin-top:2px}.history-row time{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="brand" href="../">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#ff4444"/><path d="M10 21l6-9 6 9z" fill="#0a0a0d"/></svg>
+      <span>私域卡<small>unicanta · 上新提醒</small></span>
+    </a>
+    <a class="back" href="../">返回下载页</a>
+  </header>
+
+  <div class="hero">
+    <div class="kicker"><span class="dot"></span>号卡 / 宽带 · 私域商品更新</div>
+    <h1>私域卡</h1>
+    <p>不用注册 App，留个邮箱就行。<strong>新卡上架、商品下架</strong>时按你的订阅发邮件提醒；这里展示的商品信息和佣金来自同一套私域后台。</p>
+
+    <form class="subscribe" id="subscribeForm">
+      <h2>邮件提醒</h2>
+      <p class="hint">一个邮箱即可订阅，可同时关注号卡和宽带。后续邮件里带退订链接。</p>
+      <div class="form-row">
+        <input class="email" id="email" type="email" inputmode="email" autocomplete="email" placeholder="你的邮箱，例如 name@example.com" required maxlength="254">
+        <button class="primary" id="subscribeBtn" type="submit">订阅上新提醒</button>
+      </div>
+      <div class="checks">
+        <label><input type="checkbox" id="catMobile" checked> 号卡</label>
+        <label><input type="checkbox" id="catBroadband" checked> 宽带</label>
+      </div>
+      <div class="status" id="status"></div>
+    </form>
+  </div>
+
+  <main>
+    <section>
+      <div class="section-head"><h2>最新上新</h2><span id="latestMeta"></span></div>
+      <div class="grid" id="latestGrid"><div class="empty">正在加载…</div></div>
+    </section>
+
+    <section>
+      <div class="section-head"><h2>上架 / 下架记录</h2><span id="historyMeta"></span></div>
+      <div class="toolbar">
+        <div class="history-tabs">
+          <button class="history-tab active" id="tabAdded" type="button">上架</button>
+          <button class="history-tab" id="tabRemoved" type="button">下架</button>
+        </div>
+      </div>
+      <div class="history-list" id="historyList"><div class="empty">正在加载…</div></div>
+    </section>
+
+    <section>
+      <div class="section-head"><h2>全部在售</h2><span id="allMeta"></span></div>
+      <div class="toolbar"><input class="search" id="search" type="search" placeholder="搜索商品名、运营商、标签…"></div>
+      <div class="grid" id="allGrid"><div class="empty">正在加载…</div></div>
+      <button class="more" id="moreBtn" type="button" hidden>显示更多</button>
+    </section>
+  </main>
+
+  <footer>数据由 UniCanta 私域后台同步；网页展示佣金，App 不展示佣金。邮件提醒不是平台实时推送。</footer>
+</div>
+
+<script>
+const API = "https://unicanta-edge.pages.dev";
+const $ = (id) => document.getElementById(id);
+const state = { data: null, tab: "added", query: "", visible: 60 };
+const STORAGE_KEY = "haoka-web-watch";
+
+function esc(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+}
+function fmtTime(value) {
+  const text = String(value || "").replace("T", " ");
+  return text ? text.slice(0, 16) : "";
+}
+function commissionOf(product) {
+  if (product.commissionText) return product.commissionText;
+  if (product.commissionAmount) return "¥" + product.commissionAmount + (product.commissionType ? " · " + product.commissionType : "");
+  return "佣金待同步";
+}
+function productCard(product) {
+  const category = product.category === "broadband" ? "宽带" : "号卡";
+  const image = product.image
+    ? `<img src="${esc(product.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
+    : "暂无图片";
+  const tags = (product.tags || []).map((tag) => `<span class="tag">${esc(tag)}</span>`).join("");
+  const age = product.age1 || product.age2 ? `<div>年龄：<b>${esc(product.age1 || "?")}-${esc(product.age2 || "?")} 周岁</b></div>` : "";
+  const area = product.area ? `<div>归属地：<b>${esc(product.area)}</b></div>` : "";
+  const disable = product.disableArea ? `<div>禁发：<b>${esc(product.disableArea)}</b></div>` : "";
+  return `<article class="card">
+    <div class="thumb">${image}</div>
+    <div class="card-body">
+      <div class="badges"><span class="badge">${esc(category)}</span>${product.isp ? `<span class="badge">${esc(product.isp)}</span>` : ""}</div>
+      <h3>${esc(product.name || product.id)}</h3>
+      <div class="commission"><span>佣金 ${esc(commissionOf(product))}</span>${product.maxMoney ? `<small>最高 ${esc(product.maxMoney)}</small>` : ""}</div>
+      <div class="meta">${age}${area}${disable}</div>
+      ${tags ? `<div class="tags">${tags}</div>` : ""}
+    </div>
+  </article>`;
+}
+function setStatus(text, type, link) {
+  const node = $("status");
+  node.className = "status" + (type ? " " + type : "");
+  node.innerHTML = esc(text) + (link ? ` <a href="${esc(link)}">退订</a>` : "");
+}
+function renderLatest() {
+  const items = state.data?.recentNew || [];
+  $("latestMeta").textContent = `${items.length} 个 · ${fmtTime(state.data?.recentUpdatedAt)}`;
+  $("latestGrid").innerHTML = items.length ? items.map(productCard).join("") : `<div class="empty">暂时没有后台最新新品</div>`;
+}
+function renderHistory() {
+  const all = state.data?.updates || [];
+  const rows = all.filter((row) => row.kind === state.tab);
+  $("tabAdded").classList.toggle("active", state.tab === "added");
+  $("tabRemoved").classList.toggle("active", state.tab === "removed");
+  $("historyMeta").textContent = `${rows.length} 条 · ${fmtTime(state.data?.checkedAt)}`;
+  $("historyList").innerHTML = rows.length ? rows.map((row) => {
+    const removed = row.kind === "removed";
+    return `<div class="history-row ${removed ? "removed" : ""}">
+      <span class="kind">${removed ? "下架" : "上架"}</span>
+      <span class="name">${esc(row.product?.name || row.name || row.productId)}</span>
+      <time>${esc(fmtTime(row.createdAt))}</time>
+    </div>`;
+  }).join("") : `<div class="empty">暂时没有记录</div>`;
+}
+function filteredProducts() {
+  const query = state.query.trim().toLowerCase();
+  const products = state.data?.products || [];
+  if (!query) return products;
+  return products.filter((product) => [
+    product.name, product.isp, product.area, product.disableArea, ...(product.tags || []),
+  ].join(" ").toLowerCase().includes(query));
+}
+function renderAll() {
+  const products = filteredProducts();
+  const shown = products.slice(0, state.visible);
+  $("allMeta").textContent = `${products.length} 个在售`;
+  $("allGrid").innerHTML = shown.length ? shown.map(productCard).join("") : `<div class="empty">没有匹配的商品</div>`;
+  $("moreBtn").hidden = products.length <= state.visible;
+}
+async function load() {
+  try {
+    const response = await fetch(`${API}/api/v1/haoka-web?limit=100`, { cache: "no-store" });
+    const body = await response.json();
+    if (!response.ok || !body.ok) throw new Error(body.error || "load_failed");
+    state.data = body;
+    renderLatest();
+    renderHistory();
+    renderAll();
+  } catch {
+    $("latestGrid").innerHTML = `<div class="empty">加载失败，请稍后刷新页面</div>`;
+    $("historyList").innerHTML = `<div class="empty">加载失败</div>`;
+    $("allGrid").innerHTML = `<div class="empty">加载失败</div>`;
+  }
+}
+$("subscribeForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const email = $("email").value.trim();
+  const categories = [];
+  if ($("catMobile").checked) categories.push("mobile");
+  if ($("catBroadband").checked) categories.push("broadband");
+  if (!email) return setStatus("请输入邮箱", "err");
+  if (!categories.length) return setStatus("请至少选择一个提醒类别", "err");
+  const button = $("subscribeBtn");
+  button.disabled = true;
+  setStatus("正在保存订阅…");
+  try {
+    const response = await fetch(`${API}/api/v1/haoka-web-watch`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, categories }),
+    });
+    const body = await response.json();
+    if (!response.ok || !body.ok) throw new Error(body.error || "subscribe_failed");
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ email, categories, token: body.subscription.unsubscribeToken }));
+    const link = `${location.pathname}?unsubscribe=1&email=${encodeURIComponent(email)}&token=${encodeURIComponent(body.subscription.unsubscribeToken)}`;
+    setStatus("订阅成功，有新商品时会发邮件通知。", "ok", link);
+  } catch (error) {
+    setStatus("订阅失败，请检查邮箱或稍后再试。", "err");
+  } finally {
+    button.disabled = false;
+  }
+});
+$("tabAdded").addEventListener("click", () => { state.tab = "added"; renderHistory(); });
+$("tabRemoved").addEventListener("click", () => { state.tab = "removed"; renderHistory(); });
+$("search").addEventListener("input", (event) => { state.query = event.target.value; state.visible = 60; renderAll(); });
+$("moreBtn").addEventListener("click", () => { state.visible += 60; renderAll(); });
+
+(async function init() {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if (saved) {
+    try {
+      const sub = JSON.parse(saved);
+      if (sub.email) $("email").value = sub.email;
+      if (Array.isArray(sub.categories)) {
+        $("catMobile").checked = sub.categories.includes("mobile");
+        $("catBroadband").checked = sub.categories.includes("broadband");
+      }
+    } catch {}
+  }
+  const params = new URLSearchParams(location.search);
+  if (params.get("unsubscribe") === "1" && params.get("email") && params.get("token")) {
+    const email = params.get("email");
+    const token = params.get("token");
+    try {
+      const response = await fetch(`${API}/api/v1/haoka-web-watch?email=${encodeURIComponent(email)}&token=${encodeURIComponent(token)}`);
+      const body = await response.json();
+      if (!response.ok || !body.ok) throw new Error(body.error || "unsubscribe_failed");
+      localStorage.removeItem(STORAGE_KEY);
+      setStatus("已退订，之后不会再发送提醒。", "ok");
+    } catch {
+      setStatus("退订失败，链接可能已失效。", "err");
+    }
+    history.replaceState(null, "", location.pathname);
+  }
+  await load();
+})();
+</script>
+</body>
+</html>

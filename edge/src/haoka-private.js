@@ -190,6 +190,18 @@ async function fetchCategory(env, tokenState, isKuan, requestState) {
           id,
           name: String(item?.productName || "").trim().slice(0, 240),
           isp: String(item?.operator || "").trim().slice(0, 40),
+          image: String(item?.mainPic || "").trim().slice(0, 500),
+          commissionAmount: Number(item?.sPrice) || 0,
+          commissionText: String(item?.sPriceRead || "").trim().slice(0, 80),
+          commissionType: String(item?.backMoneyType || "").trim().slice(0, 40),
+          maxMoney: Number(item?.maxMoney) || 0,
+          tags: String(item?.keyWords || "").trim().slice(0, 240),
+          age1: Number(item?.age1) || 0,
+          age2: Number(item?.age2) || 0,
+          area: String(item?.area || "").trim().slice(0, 120),
+          disableArea: String(item?.disableArea || "").trim().slice(0, 240),
+          publicTime: String(item?.publicTime || item?.createTime || "").trim().slice(0, 40),
+          category: isKuan ? "broadband" : "mobile",
         });
       }
     }
