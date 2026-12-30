@@ -646,6 +646,7 @@ fun AppBarSlotsCard(
                         cursorY += dy * fraction
                         path.lineTo(cursorX, cursorY)
                         remaining -= length * fraction
+                        if (fraction < 1f || remaining <= 0.0001f) remaining = 0f
                     }
 
                     fun arcQuarter(centerX: Float, centerY: Float, startAngle: Float) {
@@ -658,6 +659,7 @@ fun AppBarSlotsCard(
                             false,
                         )
                         remaining -= arc * (sweep / 90f)
+                        if (sweep < 90f || remaining <= 0.0001f) remaining = 0f
                         val radians = (startAngle + sweep) * PI / 180.0
                         cursorX = (centerX + r * cos(radians)).toFloat()
                         cursorY = (centerY + r * sin(radians)).toFloat()
