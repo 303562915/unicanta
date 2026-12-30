@@ -475,7 +475,7 @@ const planBody = (overrides = {}) => {
     rom_build: "16.0.3",
     sdk: 36,
     title: "精简后的方案",
-    note: "只保留必要应用",
+    note: "这是一份超过二十个字的测试方案说明，用来验证上传校验。",
     packages: ["com.samsung.android.app.spage", "com.samsung.android.bixby.agent"],
     reboot_verified: true,
     rebooted_at: new Date().toISOString(),
@@ -820,6 +820,28 @@ describe("content write — 上传方案", () => {
     expect(response.status).toBe(200);
     expect(await response.text()).toMatch(/^[0-9]{16}$/);
     expect(db.plans.size).toBe(1);
+  });
+
+  it("rejects a plan title longer than 12 characters", async () => {
+    const db = new FakeD1();
+    const response = await call(db, PLANS, {
+      body: planBody({ plan: { title: "1234567890123" } }),
+    });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "invalid_body", field: "title" });
+    expect(db.plans.size).toBe(0);
+  });
+
+  it("requires more than 20 characters of notes", async () => {
+    const db = new FakeD1();
+    const response = await call(db, PLANS, {
+      body: planBody({ plan: { note: "12345678901234567890" } }),
+    });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "invalid_body", field: "note" });
+    expect(db.plans.size).toBe(0);
   });
 
   it("burns the challenge it was given and refuses a replay", async () => {

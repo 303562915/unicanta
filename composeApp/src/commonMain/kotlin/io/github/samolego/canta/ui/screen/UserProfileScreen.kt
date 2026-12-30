@@ -87,8 +87,6 @@ import io.github.samolego.canta.ui.fl.FlGlyph
 import io.github.samolego.canta.ui.fl.FlGlyphIcon
 import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlText
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.app_version
@@ -127,6 +125,7 @@ import io.github.samolego.canta.generated.resources.up_offline
 import io.github.samolego.canta.generated.resources.up_processing
 import io.github.samolego.canta.generated.resources.up_record_local
 import io.github.samolego.canta.generated.resources.up_record_synced
+import io.github.samolego.canta.generated.resources.refresh
 import io.github.samolego.canta.generated.resources.up_saved_failed
 import io.github.samolego.canta.generated.resources.up_saved_loading
 import io.github.samolego.canta.generated.resources.up_search
@@ -151,6 +150,7 @@ import io.github.samolego.canta.generated.resources.up_tab_comments_plain
 import io.github.samolego.canta.generated.resources.up_tab_saved
 import io.github.samolego.canta.generated.resources.up_tab_saved_plain
 import io.github.samolego.canta.generated.resources.up_tab_works
+import io.github.samolego.canta.generated.resources.up_tab_works_plain
 import io.github.samolego.canta.generated.resources.up_unknown
 import io.github.samolego.canta.generated.resources.up_unknown_user
 import io.github.samolego.canta.generated.resources.up_view
@@ -215,8 +215,10 @@ private enum class ProfileTab { Plans, Favorites, Comments }
 @Serializable
 private data class UserProfileSnapshot(
     val profile: SocialUserProfile?,
-    val plans: List<CommunityPlan>,
+    val plans: List<CommunityPlan>? = null,
     val following: Boolean,
+    val profileLoaded: Boolean = profile != null,
+    val plansLoaded: Boolean = plans != null,
 )
 
 /**
@@ -225,16 +227,21 @@ private data class UserProfileSnapshot(
  * 身份为空时返回 null（这个页面不读也不写缓存）：第一帧的身份可能是异步拿到之前的空串，
  * 空身份那一格会被所有人串用。
  */
-internal fun profileCacheKey(owner: String): String? =
-    if (owner.isEmpty()) null else "screen:profile:$owner"
+private const val ProfileCachePrefix = "screen:profile:"
+
+internal fun profileCacheKey(owner: String, viewer: String = ""): String? =
+    owner.trim().takeIf { it.isNotEmpty() }?.let { "$ProfileCachePrefix$it:$viewer" }
+
+internal fun profileCachePrefix(owner: String): String? =
+    owner.trim().takeIf { it.isNotEmpty() }?.let { "$ProfileCachePrefix$it:" }
 
 /**
  * 一个人的主页，照抖音个人主页的样子排：一张封面横幅、压着封面的圆头像与昵称、一行
  * 「获赞 / 关注 / 粉丝」、简介与 IP、关注 + 私信两个按钮、两栏页签，最后是作品网格。
  *
  * 这一页只画后端真的存了的东西：数字来自 [SocialRepository.userProfile]，作品来自
- * [PlanRepository.plansByOwner]，两样都是拉不到就退成 0 与空列表，页面照常画，失败的原因
- * 用一行灰字交代（[SocialRepository.lastError] / [PlanRepository.lastError]）。简介来自
+ * [PlanRepository.plansByOwner]；成功返回空列表才显示 0，失败或尚未返回时保留旧数据并明确显示
+ * 未知/重试状态，不把网络故障伪装成空页面。简介来自
  * [SocialUserProfile.bio]，本人看这一页时右侧有一支笔，点开改（[SocialRepository.setBio]）；
  * 没写过就还是那一句「这个人很懒」占位。
  *
@@ -299,26 +306,47 @@ fun UserProfileScreen(
     val ownerBanned = owner.isNotBlank() && owner.trim() in bannedIds
 
     // 上一屏留在进程里的快照：有它就直接铺上，`loading` 从 false 开始，不再闪骨架。
-    val cacheKey = profileCacheKey(owner)
-    val cached = remember(owner) { cacheKey?.let { key -> ScreenCache.get<UserProfileSnapshot>(key) } }
-    var loading by remember(owner, viewer) { mutableStateOf(cached == null) }
-    var plansLoading by remember(owner, viewer) { mutableStateOf(cached == null) }
+    val cacheKey = profileCacheKey(owner, viewer)
+    val cached = remember(owner, viewer) { cacheKey?.let { key -> ScreenCache.get<UserProfileSnapshot>(key) } }
+    val cachedProfileLoaded = cached?.profileLoaded == true || cached?.profile != null
+    val cachedPlansLoaded = cached?.plansLoaded == true || cached?.plans != null
+    var loading by remember(owner, viewer) { mutableStateOf(!cachedProfileLoaded) }
+    var plansLoading by remember(owner, viewer) { mutableStateOf(!cachedPlansLoaded) }
     var profile by remember(owner, viewer) { mutableStateOf(cached?.profile) }
+    var profileLoaded by remember(owner, viewer) { mutableStateOf(cachedProfileLoaded) }
     var plans by remember(owner, viewer) { mutableStateOf(cached?.plans.orEmpty()) }
     var following by remember(owner, viewer) { mutableStateOf(cached?.following ?: false) }
+    var plansLoaded by remember(owner, viewer) { mutableStateOf(cachedPlansLoaded) }
     /** 同步到云端的卸载记录；null = 没同步、或这份不可见（本人能看自己的私密，别人只看公开）。 */
     var deletion by remember(owner, viewer) { mutableStateOf<DeletionRecord?>(null) }
+    var deletionLoaded by remember(owner, viewer) { mutableStateOf(false) }
     /** 卸载记录这一次没读成：此时不能把它当成「没有同步」，也不能显示成 0 个。 */
     var deletionFailed by remember(owner, viewer) { mutableStateOf(false) }
     var busy by remember(owner, viewer) { mutableStateOf(false) }
     // 名片分享：点开时弹会话选择，选完由对话框自己调接口。
     var sharing by remember(owner, viewer) { mutableStateOf(false) }
     var tab by remember(owner, viewer) { mutableStateOf(ProfileTab.Plans) }
-    var problem by remember(owner, viewer) { mutableStateOf<String?>(null) }
+    var profileProblem by remember(owner, viewer) { mutableStateOf<String?>(null) }
+    var worksProblem by remember(owner, viewer) { mutableStateOf<String?>(null) }
+    var reloads by remember(owner, viewer) { mutableIntStateOf(0) }
     // 「赞助者」称号点开后的明细：一次请求，失败只留一句话（不弹第二个框）。
     var sponsorDetail by remember(owner, viewer) { mutableStateOf<SponsorOwnerDetail?>(null) }
     var sponsorProblem by remember(owner, viewer) { mutableStateOf<String?>(null) }
     var sponsorLoading by remember(owner, viewer) { mutableStateOf(false) }
+    fun persistSnapshot() {
+        cacheKey?.let { key ->
+            ScreenCache.put(
+                key,
+                UserProfileSnapshot(
+                    profile = profile,
+                    plans = plans.takeIf { plansLoaded },
+                    following = following,
+                    profileLoaded = profileLoaded,
+                    plansLoaded = plansLoaded,
+                ),
+            )
+        }
+    }
     // 下面这些提示在点击回调 / 协程里赋值，那里读不了 stringResource，先在这里取好。
     val txtSponsorUnavailable = stringResource(Res.string.up_sponsor_unavailable)
     val txtCommentsFailed = stringResource(Res.string.up_comments_failed)
@@ -463,53 +491,54 @@ fun UserProfileScreen(
         }
     }
 
-    // 主页信息与作品并行请求；哪一份先到先渲染，不再等最慢的那一个才撤掉整页转圈。
-    LaunchedEffect(owner, viewer) {
-        problem = null
-        loading = profile == null
-        plansLoading = plans.isEmpty()
+    LaunchedEffect(owner, viewer, reloads) {
+        profileProblem = null
+        loading = !profileLoaded
         try {
-            coroutineScope {
-                val profileJob = async { social.userProfileResult(owner, viewer) }
-                val worksJob = async { repository.plansByOwnerResult(owner) }
-
-                val profileResult = profileJob.await()
-                val fetched = (profileResult as? UserProfileResult.Success)?.profile
-                val profileFailed = profileResult !is UserProfileResult.Success
-                if (!profileFailed) {
-                    profile = fetched
-                    following = fetched?.iFollow == true
-                }
-                loading = false
-                if (profileFailed) {
-                    problem = when (profileResult) {
-                        is UserProfileResult.Failed -> txtSocialIncomplete.replace("%1\$s", profileResult.reason)
-                        is UserProfileResult.NetworkFailure -> txtOffline
-                        else -> null
+            when (val result = social.userProfileResult(owner, viewer)) {
+                is UserProfileResult.Success -> {
+                    val fresh = result.profile
+                    if (fresh == null) {
+                        profileProblem = txtSocialIncomplete.replace("%1\$s", "empty_profile")
+                    } else {
+                        profile = fresh
+                        profileLoaded = true
+                        following = fresh.iFollow
+                        profileProblem = null
+                        persistSnapshot()
                     }
                 }
-
-                val worksResult = worksJob.await()
-                val uploaded = (worksResult as? PlansByOwnerResult.Success)?.plans.orEmpty()
-                val worksFailed = worksResult !is PlansByOwnerResult.Success
-                if (!worksFailed) plans = uploaded
-                plansLoading = false
-                if (worksFailed) {
-                    val worksProblem = when (worksResult) {
-                        is PlansByOwnerResult.Failed -> txtWorksFailed.replace("%1\$s", worksResult.reason)
-                        is PlansByOwnerResult.NetworkFailure -> txtOffline
-                        else -> null
-                    }
-                    if (problem == null) problem = worksProblem
+                is UserProfileResult.Failed -> {
+                    profileProblem = txtSocialIncomplete.replace("%1\$s", result.reason)
                 }
-                if (!profileFailed && !worksFailed) {
-                    cacheKey?.let { key ->
-                        ScreenCache.put(key, UserProfileSnapshot(fetched, uploaded, fetched?.iFollow == true))
-                    }
+                UserProfileResult.NetworkFailure -> {
+                    profileProblem = txtOffline
                 }
             }
         } finally {
             loading = false
+        }
+    }
+
+    LaunchedEffect(owner, viewer, reloads) {
+        worksProblem = null
+        plansLoading = !plansLoaded
+        try {
+            when (val result = repository.plansByOwnerResult(owner)) {
+                is PlansByOwnerResult.Success -> {
+                    plans = result.plans
+                    plansLoaded = true
+                    worksProblem = null
+                    persistSnapshot()
+                }
+                is PlansByOwnerResult.Failed -> {
+                    worksProblem = txtWorksFailed.replace("%1\$s", result.reason)
+                }
+                PlansByOwnerResult.NetworkFailure -> {
+                    worksProblem = txtOffline
+                }
+            }
+        } finally {
             plansLoading = false
         }
     }
@@ -518,11 +547,18 @@ fun UserProfileScreen(
     // 键上也要带 [viewer]：身份是异步读进来的，刚进页那一帧 viewer 还是空串，之后才变成号码。
     // 若只键 owner，身份一到 `remember(owner, viewer)` 就把 deletion 重置回 null，而这次 effect
     // 不会重跑，主页就永远停在「未同步」。带上 viewer，身份一到就重读一次。
-    LaunchedEffect(owner, viewer) {
+    LaunchedEffect(owner, viewer, reloads) {
+        deletionLoaded = false
         deletionFailed = false
         when (val result = repository.deletionGetResult(owner)) {
-            is DeletionRecordResult.Found -> deletion = result.record
-            DeletionRecordResult.Empty -> deletion = null
+            is DeletionRecordResult.Found -> {
+                deletion = result.record
+                deletionLoaded = true
+            }
+            DeletionRecordResult.Empty -> {
+                deletion = null
+                deletionLoaded = true
+            }
             // 失败与「没有同步记录」分开：不保留上一次的记录，也不显示成 0。
             DeletionRecordResult.NetworkFailure,
             DeletionRecordResult.InvalidResponse,
@@ -545,8 +581,11 @@ fun UserProfileScreen(
         } else null
     }
     val displayName = (shown?.name ?: "").ifBlank { owner }.ifBlank { stringResource(Res.string.up_unknown_user) }
-    // 列表拉失败时退回头像那一行给的数目：后端说他有几个方案，页签就写几个。
-    val planCount = if (plans.isNotEmpty()) plans.size else (shown?.plans ?: 0)
+    val planCount = when {
+        plansLoaded -> plans.size
+        profileLoaded && shown != null -> shown.plans
+        else -> null
+    }
 
     Box(modifier = Modifier.fillMaxSize().background(scheme.surfaceContainerLowest)) {
         LazyVerticalGrid(
@@ -573,6 +612,7 @@ fun UserProfileScreen(
                             owner = owner,
                             onBack = onNavigateBack,
                             onSearch = { onMessage(txtSearchSoon) },
+                            onRetry = { reloads++ },
                             onShare = if (viewer.isNotBlank()) {
                                 { sharing = true }
                             } else {
@@ -583,12 +623,16 @@ fun UserProfileScreen(
                         )
                         Spacer(Modifier.height(CoverGap))
                         ProfileStats(
-                            votes = shown?.votes ?: 0,
-                            following = shown?.following ?: 0,
-                            followers = shown?.followers ?: 0,
+                            votes = if (profileLoaded) shown?.votes ?: 0 else null,
+                            following = if (profileLoaded) shown?.following ?: 0 else null,
+                            followers = if (profileLoaded) shown?.followers ?: 0 else null,
                             // 同步到云端那份名单里的卸载数：别人看到的是他同步上来的，不代表最终。
                             // 这一次没读成时给 null，显示成「—」而不是谎报 0。
-                            uninstalled = if (deletionFailed) null else (deletion?.uninstall?.size ?: 0),
+                            uninstalled = when {
+                                deletionFailed || !deletionLoaded -> null
+                                deletion == null -> 0
+                                else -> deletion?.uninstall?.size ?: 0
+                            },
                             onOpenFollowing = { onOpenFollows(false) },
                             onOpenFollowers = { onOpenFollows(true) },
                             onOpenUninstalled = { onOpenDeletion(owner) },
@@ -607,7 +651,7 @@ fun UserProfileScreen(
                                 ?: plans.firstNotNullOfOrNull { plan ->
                                     plan.deviceLabel.takeIf { it.isNotBlank() }
                                 }.orEmpty(),
-                            problem = problem,
+                            problem = profileProblem,
                             // 用 [shown] 而不是 [profile]：属地跟着它一起走就好。
                             ipRegion = shown?.ipRegion.orEmpty(),
                             // 他那台手机的 ANDROID_ID：两台机共用一个身份时，对着这一行就能看出来。
@@ -649,7 +693,13 @@ fun UserProfileScreen(
                                                 cacheKey?.let { key ->
                                                     ScreenCache.put(
                                                         key,
-                                                        UserProfileSnapshot(profile, plans, next),
+                                                        UserProfileSnapshot(
+                                                            profile = profile,
+                                                            plans = plans.takeIf { plansLoaded },
+                                                            following = next,
+                                                            profileLoaded = profileLoaded,
+                                                            plansLoaded = plansLoaded,
+                                                        ),
                                                     )
                                                 }
                                             }
@@ -723,8 +773,8 @@ fun UserProfileScreen(
                                 Text(
                                     text = when {
                                         record != null -> stringResource(Res.string.up_record_synced, record.counts)
-                                        // 读失败不等于没同步：别让人以为去点一下同步就能解决。
                                         recordFailed -> stringResource(Res.string.dr_load_failed)
+                                        !deletionLoaded -> stringResource(Res.string.up_loading_short)
                                         else -> stringResource(Res.string.up_record_local)
                                     },
                                     fontSize = 11.sp,
@@ -733,7 +783,9 @@ fun UserProfileScreen(
                                 )
                             }
                             Text(
-                                text = if (record != null || recordFailed) {
+                                text = if (!deletionLoaded && !recordFailed) {
+                                    stringResource(Res.string.up_loading_short)
+                                } else if (record != null || recordFailed) {
                                     stringResource(Res.string.up_view)
                                 } else {
                                     stringResource(Res.string.up_go_sync)
@@ -751,12 +803,23 @@ fun UserProfileScreen(
                         if (plans.isEmpty()) {
                             item(key = "empty-plans", span = { GridItemSpan(maxLineSpan) }) {
                                 ProfileEmptyNote(
-                                    text = stringResource(
-                                        if (plansLoading || loading) Res.string.up_loading_short else Res.string.up_no_plans,
-                                    ),
+                                    text = when {
+                                        plansLoading -> stringResource(Res.string.up_loading_short)
+                                        worksProblem != null -> worksProblem!!
+                                        else -> stringResource(Res.string.up_no_plans)
+                                    },
+                                    onRetry = if (worksProblem != null) { { reloads++ } } else null,
                                 )
                             }
                         } else {
+                            if (worksProblem != null) {
+                                item(key = "works-problem", span = { GridItemSpan(maxLineSpan) }) {
+                                    ProfileEmptyNote(
+                                        text = worksProblem!!,
+                                        onRetry = { reloads++ },
+                                    )
+                                }
+                            }
                             items(
                                 items = plans,
                                 key = { plan -> "plan-${plan.id}" },
@@ -968,6 +1031,7 @@ private fun ProfileCover(
     owner: String,
     onBack: () -> Unit,
     onSearch: () -> Unit,
+    onRetry: () -> Unit = {},
     /** 把这个人的名片发给群聊/好友；null 表示当前没有可分享的身份。 */
     onShare: (() -> Unit)? = null,
     /** 上次成功登录/绑定的时间（UTC ISO）；空串不画。 */
@@ -1073,6 +1137,14 @@ private fun ProfileCover(
                             onShare?.invoke()
                         },
                     )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(Res.string.refresh)) },
+                        leadingIcon = { FlGlyphIcon(glyph = FlGlyphs.refresh, size = 18.dp) },
+                        onClick = {
+                            moreOpen = false
+                            onRetry()
+                        },
+                    )
                 }
             }
         }
@@ -1167,23 +1239,30 @@ private fun HeroAvatar(
 /** 一行四个数字：等宽四列，数字在上、灰标签在下；后三格能点（关注 / 粉丝 / 卸载）。 */
 @Composable
 private fun ProfileStats(
-    votes: Int,
-    following: Int,
-    followers: Int,
+    votes: Int?,
+    following: Int?,
+    followers: Int?,
     uninstalled: Int?,
     onOpenFollowing: () -> Unit,
     onOpenFollowers: () -> Unit,
     onOpenUninstalled: () -> Unit,
 ) {
     Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
-        ProfileStat(value = votes, label = stringResource(Res.string.up_stat_votes), modifier = Modifier.weight(1f))
         ProfileStat(
-            value = following,
+            value = votes ?: 0,
+            unknown = votes == null,
+            label = stringResource(Res.string.up_stat_votes),
+            modifier = Modifier.weight(1f),
+        )
+        ProfileStat(
+            value = following ?: 0,
+            unknown = following == null,
             label = stringResource(Res.string.up_stat_following),
             modifier = Modifier.weight(1f).clickable(onClick = onOpenFollowing),
         )
         ProfileStat(
-            value = followers,
+            value = followers ?: 0,
+            unknown = followers == null,
             label = stringResource(Res.string.up_stat_followers),
             modifier = Modifier.weight(1f).clickable(onClick = onOpenFollowers),
         )
@@ -1508,7 +1587,7 @@ private fun ProfileActionRow(
 /** 三栏页签：「作品 N ▾」「收藏 N」「评论 N」；选中的那一栏加粗，下面压一条红下划线。 */
 @Composable
 private fun ProfileTabs(
-    planCount: Int,
+    planCount: Int?,
     savedCount: Int,
     /** 评论数：null 表示那一栏还没读过，标题里就不带数字。 */
     commentCount: Int? = null,
@@ -1517,7 +1596,8 @@ private fun ProfileTabs(
 ) {
     Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
         ProfileTabCell(
-            label = stringResource(Res.string.up_tab_works, planCount),
+            label = planCount?.let { stringResource(Res.string.up_tab_works, it) }
+                ?: stringResource(Res.string.up_tab_works_plain),
             selected = selected == ProfileTab.Plans,
             onClick = { onSelect(ProfileTab.Plans) },
             modifier = Modifier.weight(1f),
@@ -1572,18 +1652,22 @@ private fun ProfileTabCell(
 
 /** 空态：整行居中一句灰字。 */
 @Composable
-private fun ProfileEmptyNote(text: String) {
+private fun ProfileEmptyNote(text: String, onRetry: (() -> Unit)? = null) {
     val scheme = MaterialTheme.colorScheme
-    Box(
+    Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 44.dp),
-        contentAlignment = Alignment.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
             text = text,
             style = FlText.footnote,
             color = scheme.onSurfaceVariant,
-            maxLines = 1,
         )
+        onRetry?.let { retry ->
+            TextButton(onClick = retry) {
+                Text(stringResource(Res.string.refresh))
+            }
+        }
     }
 }
 
