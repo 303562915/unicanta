@@ -336,6 +336,24 @@
   "votes": 4
  },
  {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.android.location.fused",
+  "votes": 1
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.android.location.fused",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.location.fused",
+  "votes": 1
+ },
+ {
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.android.managedprovisioning",
@@ -2745,6 +2763,24 @@
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.xiaomi.market",
+  "votes": 1
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.xiaomi.metoknlp",
+  "votes": 1
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.xiaomi.metoknlp",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.xiaomi.metoknlp",
   "votes": 1
  },
  {
