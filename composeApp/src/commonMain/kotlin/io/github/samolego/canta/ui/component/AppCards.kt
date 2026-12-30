@@ -508,6 +508,7 @@ fun AppBarSlotsCard(
     val motionWake = remember { Channel<Unit>(Channel.CONFLATED) }
     val world = remember { DockPhysicsWorld() }
     var motionActive by remember { mutableStateOf(false) }
+    var tiltProgress by remember { mutableFloatStateOf(0f) }
     var poses by remember { mutableStateOf<Map<String, DockBallPose>>(emptyMap()) }
     val rowWidthPx = remember { mutableFloatStateOf(0f) }
     var draggingLabel by remember { mutableStateOf<String?>(null) }
@@ -551,6 +552,7 @@ fun AppBarSlotsCard(
                 continue
             }
             motionActive = motionState.motionActive
+            tiltProgress = motionState.tiltProgress
             val snapshot = world.advance(dt, motionState.frame(), motionEnabled = motionActive)
             poses = snapshot.balls.associateBy { it.id }
             if (motionActive && snapshot.slotOrder != order) {
@@ -587,6 +589,22 @@ fun AppBarSlotsCard(
                 .onSizeChanged { rowWidthPx.floatValue = it.width.toFloat() },
             contentAlignment = Alignment.BottomCenter,
         ) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .height(4.dp)
+                    .clip(CircleShape)
+                    .background(scheme.outlineVariant.copy(alpha = 0.4f)),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(tiltProgress.coerceIn(0f, 1f))
+                        .fillMaxHeight()
+                        .background(if (motionActive) scheme.primary else scheme.primary.copy(alpha = 0.9f)),
+                )
+            }
             Box(modifier = Modifier.requiredWidth(worldWidth).height(76.dp), contentAlignment = Alignment.BottomCenter) {
             Row(
                 modifier = Modifier.requiredWidth(worldWidth).height(DockPhysicsWorld.DEFAULT_PLAY_HEIGHT_DP.dp),

@@ -17,29 +17,45 @@ internal class BarSlotMotionState {
     @Volatile private var shakePulse = 0f
     @Volatile private var shakeMagnitude = 0f
     @Volatile private var landscapeActive = false
+    @Volatile private var orientationProgress = 0f
     private var horizontalSinceNanos = 0L
+    private var notifiedProgress = 0f
 
     /** True after the phone has been held sideways for three seconds. */
     val motionActive: Boolean get() = landscapeActive
+    val tiltProgress: Float get() = orientationProgress
 
     /**
-     * Arms motion after three seconds near the 90-degree sideways pose. Returning toward upright
-     * (or laying the phone flat) leaves the range and stops it immediately.
-     * Returns true only when the active state changes.
+     * Arms motion after three seconds near the 90-degree sideways pose. Returning upright or flat
+     * stops immediately. Progress changes wake the preview so its countdown bar remains visible.
      */
     fun updateOrientation(gravityX: Float, gravityY: Float, timestampNanos: Long): Boolean {
-        val horizontal = abs(gravityX) >= HORIZONTAL_G && abs(gravityY) <= HORIZONTAL_AXIS_G
+        val x = abs(gravityX)
+        val y = abs(gravityY)
+        val sideways = if (horizontalSinceNanos == 0L && !landscapeActive) {
+            x >= HORIZONTAL_START_G && y <= HORIZONTAL_START_AXIS_G
+        } else {
+            // Hysteresis keeps normal hand wobble from resetting the three-second countdown.
+            x >= HORIZONTAL_KEEP_G && y <= HORIZONTAL_KEEP_AXIS_G
+        }
         val wasActive = landscapeActive
-        if (!horizontal) {
+        val oldProgress = orientationProgress
+        if (!sideways) {
             horizontalSinceNanos = 0L
             landscapeActive = false
+            orientationProgress = 0f
+        } else if (landscapeActive) {
+            orientationProgress = 1f
         } else {
             if (horizontalSinceNanos == 0L) horizontalSinceNanos = timestampNanos
-            if (!landscapeActive && timestampNanos - horizontalSinceNanos >= HOLD_NANOS) {
-                landscapeActive = true
-            }
+            val elapsed = (timestampNanos - horizontalSinceNanos).coerceAtLeast(0L)
+            orientationProgress = (elapsed.toFloat() / HOLD_NANOS).coerceIn(0f, 1f)
+            if (orientationProgress >= 1f) landscapeActive = true
         }
-        return wasActive != landscapeActive
+        val progressChanged = abs(orientationProgress - notifiedProgress) >= PROGRESS_WAKE_STEP ||
+            (oldProgress > 0f && orientationProgress == 0f)
+        if (progressChanged) notifiedProgress = orientationProgress
+        return wasActive != landscapeActive || progressChanged
     }
 
     private var previousShake = 0f
@@ -113,7 +129,9 @@ internal class BarSlotMotionState {
         shakePulse = 0f
         shakeMagnitude = 0f
         landscapeActive = false
+        orientationProgress = 0f
         horizontalSinceNanos = 0L
+        notifiedProgress = 0f
         previousShake = 0f
         notifiedGravityX = 0f
         notifiedGravityY = 0f
@@ -125,9 +143,12 @@ internal class BarSlotMotionState {
         const val GYRO_WAKE_RAD = 0.18f
         const val ANGULAR_WAKE_RAD = 2f
         const val SHAKE_PULSE_DECAY = 1.2f
-        const val HORIZONTAL_G = 0.97f
-        const val HORIZONTAL_AXIS_G = 0.24f
+        const val HORIZONTAL_START_G = 0.94f
+        const val HORIZONTAL_START_AXIS_G = 0.34f
+        const val HORIZONTAL_KEEP_G = 0.82f
+        const val HORIZONTAL_KEEP_AXIS_G = 0.57f
         const val HOLD_NANOS = 3_000_000_000L
+        const val PROGRESS_WAKE_STEP = 0.02f
     }
 }
 

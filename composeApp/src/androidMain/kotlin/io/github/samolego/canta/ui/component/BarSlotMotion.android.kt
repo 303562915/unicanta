@@ -127,7 +127,7 @@ internal actual fun BarSlotMotionEffect(state: BarSlotMotionState, onWake: () ->
                             lastAccelerationTime = event.timestamp
 
                             val g = SensorManager.GRAVITY_EARTH
-                            if (gravitySensor == null && state.updateOrientation(
+                            if (!haveGravitySensorSample && state.updateOrientation(
                                     gravityX / g,
                                     gravityY / g,
                                     event.timestamp,
