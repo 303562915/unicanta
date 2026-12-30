@@ -204,14 +204,15 @@ const LEADERBOARD_SQL = `
    LIMIT 20
 `;
 
+const DEMO_AVATAR_BASE = "https://303562915.github.io/unicanta/avatars";
 const DEMO_LEADERBOARD = Object.freeze([
-  { owner: "demo-lin", name: "林深", bio: "把折腾过的系统应用踩坑都整理成方案。", plans: 18, comments: 216, fixes: 34, posts: 9, sponsors: 3, titles: ["founder", "author", "reviewer_200", "staff", "sponsor"] },
-  { owner: "demo-wan", name: "晚风", bio: "喜欢试用新系统，也爱帮别人补全描述。", plans: 14, comments: 188, fixes: 27, posts: 11, sponsors: 2, titles: ["founder", "author", "reviewer_50", "sponsor"] },
-  { owner: "demo-mori", name: "Mori", bio: "专注流畅度与后台控制，持续修正社区信息。", plans: 12, comments: 143, fixes: 31, posts: 8, sponsors: 1, titles: ["founder", "author", "reviewer_50"] },
-  { owner: "demo-bai", name: "白昼", bio: "希望每个刷机新手都能少走一点弯路。", plans: 10, comments: 126, fixes: 18, posts: 14, sponsors: 4, titles: ["author", "reviewer_50", "staff", "sponsor"] },
-  { owner: "demo-yu", name: "予安", bio: "偶尔写方案，偶尔做评论区的耐心解答者。", plans: 8, comments: 97, fixes: 22, posts: 6, sponsors: 2, titles: ["author", "reviewer_10", "sponsor"] },
-  { owner: "demo-qi", name: "七弦", bio: "喜欢研究系统组件，分享实测结果。", plans: 7, comments: 82, fixes: 19, posts: 12, sponsors: 1, titles: ["author", "reviewer_10"] },
-  { owner: "demo-chen", name: "尘与星", bio: "从一条修正开始，让社区变得更好用。", plans: 6, comments: 74, fixes: 13, posts: 5, sponsors: 1, titles: ["author", "reviewer_10"] },
+  { owner: "demo-lin", name: "林深", avatar_url: `${DEMO_AVATAR_BASE}/demo-lin.png`, bio: "把折腾过的系统应用踩坑都整理成方案。", plans: 18, comments: 216, fixes: 34, posts: 9, sponsors: 3, titles: ["founder", "author", "reviewer_200", "staff", "sponsor"] },
+  { owner: "demo-wan", name: "晚风", avatar_url: `${DEMO_AVATAR_BASE}/demo-wan.png`, bio: "喜欢试用新系统，也爱帮别人补全描述。", plans: 14, comments: 188, fixes: 27, posts: 11, sponsors: 2, titles: ["founder", "author", "reviewer_50", "sponsor"] },
+  { owner: "demo-mori", name: "Mori", avatar_url: `${DEMO_AVATAR_BASE}/demo-mori.png`, bio: "专注流畅度与后台控制，持续修正社区信息。", plans: 12, comments: 143, fixes: 31, posts: 8, sponsors: 1, titles: ["founder", "author", "reviewer_50"] },
+  { owner: "demo-bai", name: "白昼", avatar_url: `${DEMO_AVATAR_BASE}/demo-bai.png`, bio: "希望每个刷机新手都能少走一点弯路。", plans: 10, comments: 126, fixes: 18, posts: 14, sponsors: 4, titles: ["author", "reviewer_50", "staff", "sponsor"] },
+  { owner: "demo-yu", name: "予安", avatar_url: `${DEMO_AVATAR_BASE}/demo-yu.png`, bio: "偶尔写方案，偶尔做评论区的耐心解答者。", plans: 8, comments: 97, fixes: 22, posts: 6, sponsors: 2, titles: ["author", "reviewer_10", "sponsor"] },
+  { owner: "demo-qi", name: "七弦", avatar_url: `${DEMO_AVATAR_BASE}/demo-qi.png`, bio: "喜欢研究系统组件，分享实测结果。", plans: 7, comments: 82, fixes: 19, posts: 12, sponsors: 1, titles: ["author", "reviewer_10"] },
+  { owner: "demo-chen", name: "尘与星", avatar_url: `${DEMO_AVATAR_BASE}/demo-chen.png`, bio: "从一条修正开始，让社区变得更好用。", plans: 6, comments: 74, fixes: 13, posts: 5, sponsors: 1, titles: ["author", "reviewer_10"] },
 ]);
 
 const RECENT_TITLE_GRANTS_SQL = `
@@ -237,6 +238,7 @@ function leaderboardEntry(row, titles, demo = false) {
   const entry = {
     owner: String(row.owner ?? ""),
     name: String(row.name ?? ""),
+    avatar_url: String(row.avatar_url ?? ""),
     bio: String(row.bio ?? ""),
     plans: Math.max(0, Number(row.plans ?? 0) || 0),
     comments: Math.max(0, Number(row.comments ?? 0) || 0),

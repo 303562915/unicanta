@@ -84,8 +84,10 @@ import io.github.samolego.canta.generated.resources.ts_loading
 import io.github.samolego.canta.generated.resources.ts_no_identity
 import io.github.samolego.canta.generated.resources.ts_not_have
 import io.github.samolego.canta.generated.resources.ts_profile_preview
+import io.github.samolego.canta.generated.resources.ts_no_recent_grants
 import io.github.samolego.canta.generated.resources.ts_progress_label
 import io.github.samolego.canta.generated.resources.ts_recent_grants
+import io.github.samolego.canta.generated.resources.ts_recent_subtitle
 import io.github.samolego.canta.generated.resources.ts_rank_comments
 import io.github.samolego.canta.generated.resources.ts_rank_empty
 import io.github.samolego.canta.generated.resources.ts_rank_failed
@@ -107,6 +109,8 @@ import io.github.samolego.canta.generated.resources.ts_title
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.TitleChip
 import io.github.samolego.canta.ui.component.TitleUnlockOverlay
+import io.github.samolego.canta.ui.component.UserAvatar
+import io.github.samolego.canta.ui.component.personAvatarUrl
 import io.github.samolego.canta.ui.component.titleColorOf
 import io.github.samolego.canta.ui.component.titleMutedColor
 import io.github.samolego.canta.ui.fl.FlSegment
@@ -116,7 +120,7 @@ import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
-private enum class TitlesTab { Collection, Ranking }
+private enum class TitlesTab { Collection, Ranking, Recent }
 
 /**
  * 称号页：称号图鉴、收集进度和社区贡献排行榜。
@@ -163,7 +167,7 @@ fun TitlesScreen(
     }
 
     LaunchedEffect(selectedTab, store) {
-        if (selectedTab == TitlesTab.Ranking && !leaderboardLoaded) {
+        if (selectedTab != TitlesTab.Collection && !leaderboardLoaded) {
             leaderboardLoaded = true
             leaderboardLoading = leaderboard == null
             leaderboardFailed = false
@@ -195,6 +199,7 @@ fun TitlesScreen(
                 segments = listOf(
                     FlSegment("collection", stringResource(Res.string.ts_tab_titles)),
                     FlSegment("ranking", stringResource(Res.string.ts_tab_rank)),
+                    FlSegment("recent", stringResource(Res.string.ts_recent_grants)),
                 ),
                 selectedIndex = selectedTab.ordinal,
                 onSelect = { index -> selectedTab = TitlesTab.entries[index] },
@@ -238,6 +243,13 @@ fun TitlesScreen(
                                 onOpenProfile(entry.owner)
                             }
                         },
+                    )
+
+                    TitlesTab.Recent -> TitlesRecentGrantsTab(
+                        leaderboard = leaderboard,
+                        loading = leaderboardLoading,
+                        failed = leaderboardFailed,
+                        onOpenProfile = onOpenProfile,
                     )
                 }
             }
@@ -310,11 +322,6 @@ private fun TitlesRankingTab(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item(key = "rank-head") { RankingHero(total = leaderboard?.total ?: 0) }
-        val recentGrants = leaderboard?.recentGrants.orEmpty()
-        if (recentGrants.isNotEmpty()) {
-            item(key = "recent-grants-head") { SectionHead(stringResource(Res.string.ts_recent_grants), recentGrants.size) }
-            item(key = "recent-grants") { RecentGrantsCard(recentGrants.take(8)) }
-        }
 
         if (loading && leaderboard == null) {
             item(key = "rank-loading") { StateCard(stringResource(Res.string.ts_rank_loading), isError = false) }
@@ -539,45 +546,131 @@ private fun RankingHero(total: Int) {
 }
 
 @Composable
-private fun RecentGrantsCard(records: List<TitleGrantRecord>) {
+private fun TitlesRecentGrantsTab(
+    leaderboard: TitleLeaderboard?,
+    loading: Boolean,
+    failed: Boolean,
+    onOpenProfile: (String) -> Unit,
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(top = 6.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        item(key = "recent-head") { RecentGrantsHero(total = leaderboard?.recentGrants?.size ?: 0) }
+        if (loading && leaderboard == null) {
+            item(key = "recent-loading") { StateCard(stringResource(Res.string.ts_rank_loading), isError = false) }
+        } else if (failed && leaderboard == null) {
+            item(key = "recent-failed") { StateCard(stringResource(Res.string.ts_rank_failed), isError = true) }
+        } else {
+            val records = leaderboard?.recentGrants.orEmpty()
+            if (records.isEmpty()) {
+                item(key = "recent-empty") { StateCard(stringResource(Res.string.ts_no_recent_grants), isError = false) }
+            } else {
+                itemsIndexed(records.take(20), key = { _, record -> "${record.owner}|${record.title}|${record.grantedAt}" }) { index, record ->
+                    RecentGrantRow(
+                        record = record,
+                        index = index,
+                        onClick = { if (record.owner.isNotBlank()) onOpenProfile(record.owner) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecentGrantsHero(total: Int) {
     val scheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(20.dp)
-    Column(
+    val shape = RoundedCornerShape(26.dp)
+    Box(
         modifier = Modifier
             .padding(horizontal = 16.dp)
             .fillMaxWidth()
             .clip(shape)
-            .background(scheme.surfaceContainerHigh.copy(alpha = 0.74f))
-            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.30f), shape)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        scheme.tertiaryContainer.copy(alpha = 0.84f),
+                        scheme.primaryContainer.copy(alpha = 0.62f),
+                        scheme.surfaceContainerHigh.copy(alpha = 0.90f),
+                    ),
+                ),
+            )
+            .border(1.dp, scheme.tertiary.copy(alpha = 0.20f), shape)
+            .padding(18.dp),
     ) {
-        records.forEach { record ->
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                LeaderboardAvatar(
-                    name = record.name,
-                    size = 32.dp,
-                    accent = titleColorOf(record.variant),
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(Res.string.ts_recent_grants),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.onTertiaryContainer,
+                    modifier = Modifier.weight(1f),
                 )
-                Spacer(Modifier.width(9.dp))
-                Column(Modifier.weight(1f)) {
+                if (total > 0) {
                     Text(
-                        text = record.name.ifBlank { record.owner },
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = scheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = formatGrantTime(record.grantedAt),
+                        text = total.toString(),
                         style = MaterialTheme.typography.labelSmall,
-                        color = titleMutedColor(),
+                        color = scheme.onTertiaryContainer.copy(alpha = 0.72f),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(Color.White.copy(alpha = 0.42f))
+                            .padding(horizontal = 9.dp, vertical = 5.dp),
                     )
                 }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = stringResource(Res.string.ts_recent_subtitle),
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onTertiaryContainer.copy(alpha = 0.78f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun RecentGrantRow(record: TitleGrantRecord, index: Int, onClick: () -> Unit) {
+    val appear = rememberEntranceProgress(delayMs = 70 + index.coerceAtMost(10) * 38)
+    val scheme = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(20.dp)
+    val accent = titleColorOf(record.variant)
+    Row(
+        modifier = Modifier
+            .padding(horizontal = 16.dp)
+            .fillMaxWidth()
+            .graphicsLayer {
+                alpha = appear
+                translationY = (1f - appear) * 14.dp.toPx()
+            }
+            .clip(shape)
+            .clickable(enabled = record.owner.isNotBlank(), onClick = onClick)
+            .background(scheme.surfaceContainerHigh.copy(alpha = 0.82f))
+            .border(1.dp, accent.copy(alpha = 0.20f), shape)
+            .padding(horizontal = 12.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        LeaderboardAvatar(
+            name = record.name,
+            owner = record.owner,
+            avatarUrl = "",
+            size = 44.dp,
+            accent = accent,
+        )
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = record.name.ifBlank { record.owner },
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = scheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
                 if (record.label.isNotBlank()) {
                     Spacer(Modifier.width(8.dp))
                     TitleChip(
@@ -586,6 +679,12 @@ private fun RecentGrantsCard(records: List<TitleGrantRecord>) {
                     )
                 }
             }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = formatGrantTime(record.grantedAt),
+                style = MaterialTheme.typography.labelSmall,
+                color = titleMutedColor(),
+            )
         }
     }
 }
@@ -664,7 +763,7 @@ private fun PodiumCard(
             )
         }
         Spacer(Modifier.height(7.dp))
-        LeaderboardAvatar(name = entry.name, size = if (rank == 1) 62.dp else 52.dp, accent = accent)
+        LeaderboardAvatar(name = entry.name, owner = entry.owner, avatarUrl = entry.avatarUrl, size = if (rank == 1) 62.dp else 52.dp, accent = accent)
         Spacer(Modifier.height(7.dp))
         Text(
             text = entry.name.ifBlank { stringResource(Res.string.ts_rank_empty) },
@@ -741,7 +840,7 @@ private fun RankingRow(entry: TitleLeaderboardEntry, topScore: Int, onClick: () 
             color = accent,
             modifier = Modifier.width(30.dp),
         )
-        LeaderboardAvatar(name = entry.name, size = 42.dp, accent = accent)
+        LeaderboardAvatar(name = entry.name, owner = entry.owner, avatarUrl = entry.avatarUrl, size = 42.dp, accent = accent)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -814,7 +913,7 @@ private fun DemoProfileDialog(entry: TitleLeaderboardEntry, onDismiss: () -> Uni
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                LeaderboardAvatar(name = entry.name, size = 72.dp, accent = podiumColor(entry.rank))
+                LeaderboardAvatar(name = entry.name, owner = entry.owner, avatarUrl = entry.avatarUrl, size = 72.dp, accent = podiumColor(entry.rank))
                 Spacer(Modifier.height(10.dp))
                 Text(
                     text = entry.name,
@@ -1053,32 +1152,23 @@ private fun StateCard(text: String, isError: Boolean) {
 }
 
 @Composable
-private fun LeaderboardAvatar(name: String, size: Dp, accent: Color) {
-    val palette = listOf(
-        Color(0xFF6D7DFF),
-        Color(0xFFB16CF2),
-        Color(0xFF2FA8A2),
-        Color(0xFFE28558),
-        Color(0xFF5985DE),
-    )
-    val index = ((name.hashCode() % palette.size) + palette.size) % palette.size
-    val start = palette[index]
-    val end = palette[(index + 2) % palette.size]
-    Box(
-        modifier = Modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.95f), start, end)))
-            .border(2.dp, Color.White.copy(alpha = 0.78f), CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = name.trim().take(1).ifBlank { "✦" },
-            color = Color.White,
-            fontWeight = FontWeight.Bold,
-            fontSize = (size.value * 0.36f).sp,
-        )
+private fun LeaderboardAvatar(
+    name: String,
+    owner: String,
+    avatarUrl: String,
+    size: Dp,
+    accent: Color,
+) {
+    val url = avatarUrl.ifBlank {
+        if (owner.startsWith("demo-")) "" else personAvatarUrl(owner)
     }
+    UserAvatar(
+        name = name,
+        url = url,
+        size = size,
+        background = accent.copy(alpha = 0.90f),
+        letterColor = Color.White,
+    )
 }
 
 @Composable

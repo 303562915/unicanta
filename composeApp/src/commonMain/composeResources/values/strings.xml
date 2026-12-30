@@ -3057,6 +3057,8 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="ts_rank_empty">The leaderboard is waiting for you.</string>
     <string name="ts_profile_preview">Profile</string>
     <string name="ts_recent_grants">Recent grants</string>
+    <string name="ts_recent_subtitle">Newly granted titles across the community.</string>
+    <string name="ts_no_recent_grants">No recently granted titles yet.</string>
     <string name="ts_unlock_kicker">NEW TITLE UNLOCKED</string>
     <string name="ts_unlock_message">A new title has arrived.</string>
     <string name="ts_unlock_continue">Continue</string>

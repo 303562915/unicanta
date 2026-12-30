@@ -2798,6 +2798,8 @@
     <string name="ts_rank_empty">榜單還在等你來點亮。</string>
     <string name="ts_profile_preview">個人主頁</string>
     <string name="ts_recent_grants">最近授予</string>
+    <string name="ts_recent_subtitle">社群裡剛剛點亮的新稱號。</string>
+    <string name="ts_no_recent_grants">還沒有最近授予記錄。</string>
     <string name="ts_unlock_kicker">解鎖新稱號</string>
     <string name="ts_unlock_message">你的新稱號已到帳。</string>
     <string name="ts_unlock_continue">繼續</string>
