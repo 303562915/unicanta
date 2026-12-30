@@ -476,7 +476,8 @@ async function main() {
   if (nonce) {
     const planBody = {
       brand: "Probe", model: "Probe", market_name: "Probe", codename: "probe", rom: "probe",
-      rom_version: 1, rom_build: "probe", sdk: 34, title: "probe plan", note: "探针方案",
+      rom_version: 1, rom_build: "probe", sdk: 34, title: "probe plan",
+      note: "这是一份用于验证方案上传冷却和说明长度校验的探针说明。",
       packages: ["com.aistra.hail"], reboot_verified: true, rebooted_at: new Date().toISOString(),
       reporter: "probe", owner: userId, test: false,
     };
@@ -503,10 +504,12 @@ async function main() {
          'Probe', 'Probe', 'probe', 'probe', 1, 'probe', 34, 'Probe', '["com.old.pkg"]',
          '${userId}', '', '2026-12-16T00:00:00.000000Z', '2026-12-16T00:00:00.000000Z', 0,
          7, 3, 'fixture')`);
+    // 上一条提交已写入 12 小时冷却；这一段单独验证快照覆盖路径，先清掉冷却记录。
+    db.rawAll("DELETE FROM plan_upload_cooldowns WHERE owner = ?", userId);
     const legacyUpdate = await send(env, "/api/v1/plan-submits", {
       method: "POST",
       token: TOKEN,
-      body: { p_plan: { ...planBody, title: "snapshot updated title", packages: ["com.new.pkg"] }, p_id: Number(legacyId) },
+      body: { p_plan: { ...planBody, title: "snapshot upd", packages: ["com.new.pkg"] }, p_id: Number(legacyId) },
     });
     check("更新 plans_snapshot 里的老方案回同一个 id",
       legacyUpdate.status === 200 && String(legacyUpdate.json) === legacyId,
@@ -514,7 +517,7 @@ async function main() {
     const legacyVisible = db.rawOne(
       "select title, packages_json, votes, comments, owner from plans_visible where id = ?", legacyId);
     check("plans_visible 投影分支读到 content_edits 覆盖后的标题与包列表",
-      legacyVisible?.title === "snapshot updated title"
+      legacyVisible?.title === "snapshot upd"
         && legacyVisible?.packages_json === '["com.new.pkg"]',
       JSON.stringify(legacyVisible));
     check("更新投影老方案不丢票数 / 评论 / 归属",
