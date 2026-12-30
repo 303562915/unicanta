@@ -547,12 +547,12 @@ fun AppBarSlotsCard(
             if (measuredWidthDp <= 0f) continue
             val widthDp = maxOf(measuredWidthDp, world.requiredWidth(order.size))
             world.configure(order.toList(), widthDp, DockPhysicsWorld.DEFAULT_PLAY_HEIGHT_DP)
+            motionActive = motionState.motionActive
+            tiltProgress = motionState.tiltProgress
             if (currentDragActive.value) {
                 sleeping = false
                 continue
             }
-            motionActive = motionState.motionActive
-            tiltProgress = motionState.tiltProgress
             val snapshot = world.advance(dt, motionState.frame(), motionEnabled = motionActive)
             poses = snapshot.balls.associateBy { it.id }
             if (motionActive && snapshot.slotOrder != order) {
