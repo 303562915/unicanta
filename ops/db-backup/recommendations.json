@@ -270,7 +270,7 @@
   "url": "https://github.com/Baka-SU/BakaSU"
  },
  {
-  "agree": 10,
+  "agree": 11,
   "applied": false,
   "author": "🌹🌹🌹",
   "author_id": "25679",
@@ -403,6 +403,21 @@
   "name": "星辰助手",
   "summary": "星辰助手是一款网盘 / 视频分享链接解析与高速下载工具。粘贴链接即可：网盘分享能浏览内容并高速下载，视频链接能解析出直链与原图，图片 / 视频 / 音频都支持在线预览播放。",
   "url": "https://github.com/STARSHINE56/StarAssistant"
+ },
+ {
+  "agree": 2,
+  "applied": false,
+  "author": "elias",
+  "author_id": "10003",
+  "category": "tools",
+  "created_at": "2026-12-30T05:09:32.457000Z",
+  "disagree": 0,
+  "icon": "",
+  "id": 1798607372457146,
+  "license": "",
+  "name": "GVoice-Air",
+  "summary": "",
+  "url": "https://github.com/ken-0819/GVoice-Air"
  },
  {
   "agree": 37,
@@ -885,7 +900,7 @@
   "url": "https://github.com/concord-net/FlClash"
  },
  {
-  "agree": 17,
+  "agree": 18,
   "applied": false,
   "author": "muzu",
   "author_id": "17228",

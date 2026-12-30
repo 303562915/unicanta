@@ -338,7 +338,7 @@
   "url": "https://huahaiyun.online/i/ZPHZkRjB"
  },
  {
-  "agrees": 0,
+  "agrees": 1,
   "approved": false,
   "author": "阿方",
   "author_id": "10543",
@@ -348,8 +348,8 @@
   "id": 1798592873656313,
   "kind": "airport",
   "name": "樱京云",
-  "rating_count": 0,
-  "stars": null,
+  "rating_count": 1,
+  "stars": 4,
   "summary": "🌲(圣诞节2元1000G不限时流量)",
   "url": ""
  },
