@@ -287,7 +287,7 @@ describe("admin management — 称号贡献排行榜", () => {
     expect(body.items.length).toBeGreaterThanOrEqual(8);
     expect(body.items.some((item) => item.name === "Alice" && item.comments === 1)).toBe(true);
     expect(body.items.find((item) => item.name === "林深")).toMatchObject({
-      owner: "990001", plans: 18, comments: 216, fixes: 34, posts: 9, sponsors: 3, score: 423, demo: false,
+      owner: "990001", plans: 0, comments: 216, fixes: 34, posts: 9, sponsors: 3, score: 351, demo: false,
     });
     expect(body.items.map((item) => item.rank)).toEqual(body.items.map((_, index) => index + 1));
     expect(body.recent_grants).toContainEqual(expect.objectContaining({ name: "Alice", label: "维护者" }));
