@@ -589,24 +589,25 @@ fun AppBarSlotsCard(
         targetValue = if (motionActive) scheme.primary else scheme.primary.copy(alpha = 0.9f),
         label = "dock-tilt-progress",
     )
+    val frameHeight = 100.dp
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = AppCardInset, vertical = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // Small, unclipped playfield. Circles move as bodies here; labels stay in their own row below.
+        // One frame contains both the physical playfield and the labels below it.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(76.dp)
+                .height(frameHeight)
                 .onSizeChanged { rowWidthPx.floatValue = it.width.toFloat() },
             contentAlignment = Alignment.BottomCenter,
         ) {
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(76.dp)
+                    .height(frameHeight)
                     .zIndex(2f),
             ) {
                 val radius = 18.dp.toPx()
@@ -680,7 +681,13 @@ fun AppBarSlotsCard(
                     )
                 }
             }
-            Box(modifier = Modifier.requiredWidth(worldWidth).height(76.dp), contentAlignment = Alignment.BottomCenter) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .requiredWidth(worldWidth)
+                    .height(76.dp),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
             Row(
                 modifier = Modifier.requiredWidth(worldWidth).height(DockPhysicsWorld.DEFAULT_PLAY_HEIGHT_DP.dp),
                 verticalAlignment = Alignment.Bottom,
@@ -787,10 +794,11 @@ fun AppBarSlotsCard(
                 }
             }
             }
-        }
-        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Row(
-                modifier = Modifier.requiredWidth(worldWidth).padding(top = 3.dp),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .requiredWidth(worldWidth)
+                    .padding(top = 2.dp, bottom = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(0.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
