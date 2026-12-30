@@ -1050,7 +1050,7 @@
   "url": "https://github.com/danmeyy/DesktopPet"
  },
  {
-  "agrees": 17,
+  "agrees": 18,
   "applied": false,
   "author": "muzu",
   "author_id": "17228",
@@ -1065,7 +1065,7 @@
   "url": "https://github.com/NLick47/hakimi"
  },
  {
-  "agrees": 10,
+  "agrees": 11,
   "applied": false,
   "author": "🌹🌹🌹",
   "author_id": "25679",
@@ -1138,5 +1138,20 @@
   "name": "v3ray",
   "summary": "v2rayNG 的二次开发分发版（Xray 内核）：界面重做成 Compose 悬浮底栏 + 首页仪表盘，自带应用内更新与 Shizuku 静默安装；包名与官方版相同，装之前先卸掉官方 v2rayNG。",
   "url": "https://github.com/303562915/v3ray"
+ },
+ {
+  "agrees": 2,
+  "applied": false,
+  "author": "elias",
+  "author_id": "10003",
+  "category": "tools",
+  "created_at": "2026-12-30T05:09:32.457000Z",
+  "disagrees": 0,
+  "icon": "",
+  "id": 1798607372457146,
+  "license": "",
+  "name": "GVoice-Air",
+  "summary": "",
+  "url": "https://github.com/ken-0819/GVoice-Air"
  }
 ]
