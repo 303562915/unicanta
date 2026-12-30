@@ -7,8 +7,10 @@ const MAX_PAGES = 200;
 const MAX_SUBREQUESTS = 40;
 const SYNC_INTERVAL_MS = 60 * 60 * 1000;
 const WEB_PRODUCT_FIELDS = [
-  "image", "commissionAmount", "commissionText", "commissionType", "maxMoney",
+  "image", "imageBed", "commissionAmount", "commissionText", "commissionType", "maxMoney",
   "tags", "age1", "age2", "area", "disableArea", "publicTime", "category",
+  "nowPrice", "oldPrice", "priceUnit", "generalData", "directData", "minutes",
+  "keywords", "sales", "shareUrl", "taocan", "recommended",
 ];
 
 function encodeQuery(params) {

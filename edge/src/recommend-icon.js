@@ -153,9 +153,9 @@ export async function resolveRecommendationIcon(projectUrl, { fetchImpl = fetch,
 // 协议与客户端 `data/imagebed/ImageBed.kt` 一致：POST multipart 到 /api/upload，字段 uid /
 // folder / fileName / overwrite / file。uid 是公开的上传 token（本来就在 APK 里），不是用户身份。
 // 目录固定 `unicanta/推荐图标`，文件名用 owner-repo 的 slug（与 tools/fetch-recommend-icons.py 同名）。
-const IMAGE_BED_UPLOAD_URL = "https://cloudflare-imgbed-erh.pages.dev/api/upload";
+export const IMAGE_BED_UPLOAD_URL = "https://cloudflare-imgbed-erh.pages.dev/api/upload";
 const IMAGE_BED_DELETE_URL = "https://cloudflare-imgbed-erh.pages.dev/api/delete";
-const IMAGE_BED_TOKEN = "imgbed_a9ca1aaf9b3ada8ef67725bc04122824f1db3123dc4a5b46434f1fad2c24cb20";
+export const IMAGE_BED_TOKEN = "imgbed_a9ca1aaf9b3ada8ef67725bc04122824f1db3123dc4a5b46434f1fad2c24cb20";
 const IMAGE_BED_ICON_FOLDER = "unicanta/推荐图标";
 const MAX_ICON_BYTES = 2 * 1024 * 1024;
 const RASTER_ICON_TYPES = new Set(["image/png", "image/webp", "image/jpeg", "image/jpg"]);

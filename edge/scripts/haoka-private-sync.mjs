@@ -2,6 +2,8 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fetchPrivateCatalog } from "../src/haoka-private.js";
 import { installHaokaCurlProxy } from "./haoka-curl-fetch.mjs";
+import { fetchHaokaPublicCatalog } from "./haoka-public-catalog.mjs";
+import { mirrorHaokaImage } from "./haoka-image-mirror.mjs";
 
 const haokaProxy = String(process.env.HAOKA_PROXY || "").trim();
 if (haokaProxy) installHaokaCurlProxy(haokaProxy);
@@ -54,10 +56,90 @@ const memoryDb = {
   },
 };
 
+async function loadExistingImages() {
+  try {
+    const url = new URL(syncUrl);
+    url.searchParams.set("images", "1");
+    const response = await fetch(url, {
+      headers: {
+        "X-Haoka-Sync-Secret": syncSecret,
+        "User-Agent": "UniCanta/haoka-sync",
+      },
+    });
+    if (!response.ok) return null;
+    const body = await response.json().catch(() => ({}));
+    if (!body.ok || !Array.isArray(body.products)) return null;
+    return new Map(body.products.map((item) => [String(item.id), item]));
+  } catch {
+    return null;
+  }
+}
+
+async function mapLimit(items, limit, worker) {
+  let index = 0;
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {
+    for (;;) {
+      const current = index++;
+      if (current >= items.length) return;
+      await worker(items[current]);
+    }
+  }));
+}
+
+async function enrichSnapshot(snapshot) {
+  if (!haokaProxy) return;
+  try {
+    const publicProducts = await fetchHaokaPublicCatalog(haokaProxy);
+    let matched = 0;
+    for (const product of snapshot.products || []) {
+      const publicItem = publicProducts.get(String(product.id));
+      if (publicItem) {
+        Object.assign(product, publicItem);
+        matched++;
+      }
+    }
+    console.log(JSON.stringify({ task: "haoka_public_enrich", ok: true, matched, total: publicProducts.size }));
+  } catch (error) {
+    console.warn(JSON.stringify({
+      task: "haoka_public_enrich",
+      ok: false,
+      error: String(error?.message || error).slice(0, 120),
+    }));
+  }
+
+  const previous = await loadExistingImages();
+  if (!previous) {
+    console.warn(JSON.stringify({ task: "haoka_image_mirror", ok: false, error: "snapshot_images_unavailable" }));
+    return;
+  }
+  const tasks = [];
+  for (const product of snapshot.products || []) {
+    const old = previous.get(String(product.id));
+    if (old && old.image === product.image && old.imageBed) {
+      product.imageBed = old.imageBed;
+      continue;
+    }
+    if (product.image) tasks.push(product);
+  }
+  let uploaded = 0;
+  let failed = 0;
+  await mapLimit(tasks, 4, async (product) => {
+    const url = await mirrorHaokaImage(product.image, product.id, haokaProxy);
+    if (url) {
+      product.imageBed = url;
+      uploaded++;
+    } else {
+      failed++;
+    }
+  });
+  console.log(JSON.stringify({ task: "haoka_image_mirror", ok: true, uploaded, failed, reused: (snapshot.products?.length || 0) - tasks.length }));
+}
+
 const snapshot = await fetchPrivateCatalog({
   ...process.env,
   DB: memoryDb,
 });
+await enrichSnapshot(snapshot);
 const response = await fetch(syncUrl, {
   method: "POST",
   headers: {

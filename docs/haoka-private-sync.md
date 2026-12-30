@@ -62,6 +62,7 @@ title: 号卡与宽带私域商品同步
 
 - 用户只需填写邮箱并选择号卡 / 宽带类别，不需要注册 App 账号；订阅保存到 `haoka_web_watch_subscriptions` 和 `haoka_web_watch_categories`。
 - 网页数据接口 `/api/v1/haoka-web` 返回当前在售商品、最新新品、上架 / 下架记录，以及后台返回的佣金字段（`sPrice`、`sPriceRead`、`backMoneyType`、`maxMoney`）。
+- 同步脚本还会读取公开店铺列表，补全与 App 相同的价格、流量、通话、标签、销量和办理链接；商品主图通过国内代理下载后转存到图床 `unicanta/haoka-products`，网页优先使用图床地址。
 - 佣金只在独立网页展示；App 的商品和提醒接口不展示佣金，也不修改 App 客户端代码。
 - 网页订阅与 App 订阅共用同一组商品变化事件；邮件带签名退订链接，可通过 `/api/v1/haoka-web-watch` 退订。
 

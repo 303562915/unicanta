@@ -51,19 +51,31 @@
   .section-head span{color:var(--dim);font-size:12px}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:12px}
   .card{display:flex;flex-direction:column;min-width:0;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);overflow:hidden}
-  .thumb{aspect-ratio:16/9;background:#1b1b23;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:12px;overflow:hidden}
-  .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .thumb{aspect-ratio:16/9;background:#0b0b10;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:12px;overflow:hidden}
+  .thumb img{width:100%;height:100%;object-fit:contain;display:block}
   .card-body{padding:13px 14px 14px;display:flex;flex-direction:column;gap:8px;min-width:0}
   .badges{display:flex;gap:6px;flex-wrap:wrap;font-size:11px}
   .badge{padding:2px 7px;border-radius:6px;background:rgba(255,255,255,.06);color:var(--muted)}
   .badge.hot{background:rgba(255,184,77,.14);color:var(--amber)}
   .badge.green{background:rgba(56,201,119,.13);color:var(--green)}
   .card h3{margin:0;font-size:15px;line-height:1.4;min-height:42px}
+  .price-row{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+  .price{font-size:20px;font-weight:800;color:#ff6b6b}
+  .price-unit{font-size:11px;color:var(--muted)}
+  .old-price{font-size:11px;color:var(--dim);text-decoration:line-through}
+  .sales{margin-left:auto;font-size:11px;color:var(--dim)}
+  .data-line{font-size:12px;color:var(--fg);font-weight:500}
+  .attrs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+  .attr{min-width:0}
+  .attr b{display:block;font-size:12px;color:var(--fg);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .attr small{display:block;font-size:10px;color:var(--dim)}
   .commission{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;background:rgba(56,201,119,.09);color:var(--green);font-size:13px;font-weight:700}
   .commission small{color:var(--muted);font-weight:400;font-size:11px;text-align:right}
   .meta{color:var(--muted);font-size:12px;display:grid;gap:3px}
   .meta b{color:var(--fg);font-weight:500}
   .tags{display:flex;gap:5px;flex-wrap:wrap}
+  .order{display:block;text-align:center;text-decoration:none;padding:8px 10px;border-radius:10px;background:var(--red);color:#fff;font-size:12px;font-weight:700}
+  .order:hover{filter:brightness(1.08)}
   .tag{font-size:11px;color:#c8c8d3;border:1px solid var(--line);border-radius:6px;padding:2px 6px}
   .history-tabs{display:flex;gap:8px}
   .history-tab{height:32px;padding:0 14px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--muted);cursor:pointer}
@@ -158,23 +170,48 @@ function commissionOf(product) {
   if (product.commissionAmount) return "¥" + product.commissionAmount + (product.commissionType ? " · " + product.commissionType : "");
   return "佣金待同步";
 }
+function salesText(value) {
+  const sales = Number(value) || 0;
+  if (sales <= 0) return "";
+  if (sales >= 10000) return (sales / 10000).toFixed(1).replace(/\.0$/, "") + "万";
+  return String(sales);
+}
 function productCard(product) {
   const category = product.category === "broadband" ? "宽带" : "号卡";
   const image = product.image
     ? `<img src="${esc(product.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
     : "暂无图片";
   const tags = (product.tags || []).map((tag) => `<span class="tag">${esc(tag)}</span>`).join("");
-  const age = product.age1 || product.age2 ? `<div>年龄：<b>${esc(product.age1 || "?")}-${esc(product.age2 || "?")} 周岁</b></div>` : "";
-  const area = product.area ? `<div>归属地：<b>${esc(product.area)}</b></div>` : "";
-  const disable = product.disableArea ? `<div>禁发：<b>${esc(product.disableArea)}</b></div>` : "";
+  const keywords = (product.tags || []).join(" ");
+  const chargeMatch = /(?:首充|强充)\s*(\d+)/.exec(keywords);
+  const charge = chargeMatch ? "¥" + chargeMatch[1] : "";
+  const age = product.age1 || product.age2 ? `${product.age1 || "?"}-${product.age2 || "?"}岁` : "";
+  const attrs = [];
+  if (charge) attrs.push([charge, "首充"]);
+  if (age) attrs.push([age, "下单年龄"]);
+  if (product.area) attrs.push([product.area, "归属地"]);
+  const attrHtml = attrs.length ? `<div class="attrs">${attrs.map(([value, label]) => `<div class="attr"><b>${esc(value)}</b><small>${esc(label)}</small></div>`).join("")}</div>` : "";
+  const dataParts = [];
+  if (product.generalData) dataParts.push(`${product.generalData}G 通用`);
+  if (product.directData) dataParts.push(`${product.directData}G 定向`);
+  if (product.minutes) dataParts.push(`${product.minutes} 分钟`);
+  const nowPrice = product.nowPrice ? `¥${product.nowPrice}` : "¥--";
+  const oldPrice = product.oldPrice && product.oldPrice !== product.nowPrice
+    ? `<span class="old-price">¥${esc(product.oldPrice)}</span>` : "";
+  const sales = salesText(product.sales);
+  const recommended = product.recommended ? `<span class="badge hot">推荐</span>` : "";
+  const order = product.shareUrl ? `<a class="order" href="${esc(product.shareUrl)}" target="_blank" rel="noopener noreferrer">立即办理</a>` : "";
   return `<article class="card">
     <div class="thumb">${image}</div>
     <div class="card-body">
-      <div class="badges"><span class="badge">${esc(category)}</span>${product.isp ? `<span class="badge">${esc(product.isp)}</span>` : ""}</div>
+      <div class="badges"><span class="badge">${esc(category)}</span>${product.isp ? `<span class="badge">${esc(product.isp)}</span>` : ""}${recommended}</div>
       <h3>${esc(product.name || product.id)}</h3>
+      <div class="price-row"><span class="price">${esc(nowPrice)}</span>${product.priceUnit ? `<span class="price-unit">${esc(product.priceUnit)}</span>` : ""}${oldPrice}${sales ? `<span class="sales">已售 ${esc(sales)}</span>` : ""}</div>
+      ${dataParts.length ? `<div class="data-line">${esc(dataParts.join(" · "))}</div>` : ""}
+      ${attrHtml}
       <div class="commission"><span>佣金 ${esc(commissionOf(product))}</span>${product.maxMoney ? `<small>最高 ${esc(product.maxMoney)}</small>` : ""}</div>
-      <div class="meta">${age}${area}${disable}</div>
       ${tags ? `<div class="tags">${tags}</div>` : ""}
+      ${order}
     </div>
   </article>`;
 }

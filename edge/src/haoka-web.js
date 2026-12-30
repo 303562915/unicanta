@@ -79,21 +79,32 @@ function sameToken(expected, supplied) {
 
 function productView(item, fallback = {}, categoryHint = "") {
   const id = String(item?.id || fallback?.id || "").trim();
-  const rawTags = item?.tags ?? fallback?.tags ?? "";
+  const rawTags = item?.keywords ?? item?.tags ?? fallback?.keywords ?? fallback?.tags ?? "";
   const tags = (Array.isArray(rawTags) ? rawTags : String(rawTags).split(/[,，]/))
     .map((tag) => String(tag).trim())
     .filter(Boolean)
-    .slice(0, 8);
+    .slice(0, 10);
   return {
     id,
     name: String(item?.name || fallback?.name || "").trim().slice(0, 240),
     category: String(item?.category || fallback?.category || categoryHint || "mobile"),
     isp: String(item?.isp || fallback?.isp || "").trim().slice(0, 40),
-    image: String(item?.image || fallback?.image || "").trim().slice(0, 500),
+    image: String(item?.imageBed || item?.image || fallback?.imageBed || fallback?.image || "").trim().slice(0, 500),
+    sourceImage: String(item?.image || fallback?.image || "").trim().slice(0, 500),
     commissionAmount: Number(item?.commissionAmount ?? fallback?.commissionAmount ?? 0) || 0,
     commissionText: String(item?.commissionText || fallback?.commissionText || "").trim().slice(0, 80),
     commissionType: String(item?.commissionType || fallback?.commissionType || "").trim().slice(0, 40),
     maxMoney: Number(item?.maxMoney ?? fallback?.maxMoney ?? 0) || 0,
+    nowPrice: String(item?.nowPrice || fallback?.nowPrice || "").trim().slice(0, 40),
+    oldPrice: String(item?.oldPrice || fallback?.oldPrice || "").trim().slice(0, 40),
+    priceUnit: String(item?.priceUnit || fallback?.priceUnit || "").trim().slice(0, 40),
+    generalData: String(item?.generalData || fallback?.generalData || "").trim().slice(0, 40),
+    directData: String(item?.directData || fallback?.directData || "").trim().slice(0, 40),
+    minutes: String(item?.minutes || fallback?.minutes || "").trim().slice(0, 40),
+    sales: Number(item?.sales ?? fallback?.sales ?? 0) || 0,
+    shareUrl: String(item?.shareUrl || fallback?.shareUrl || "").trim().slice(0, 500),
+    taocan: String(item?.taocan || fallback?.taocan || "").trim().slice(0, 240),
+    recommended: Boolean(item?.recommended ?? fallback?.recommended),
     tags,
     age1: Number(item?.age1 || fallback?.age1 || 0) || 0,
     age2: Number(item?.age2 || fallback?.age2 || 0) || 0,
