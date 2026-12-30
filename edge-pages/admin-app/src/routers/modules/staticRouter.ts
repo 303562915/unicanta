@@ -44,7 +44,7 @@ export const staticRouter: RouteRecordRaw[] = [
       { path: "/chat-messages", name: "chatMessagesPage", component: ChatMessages, meta: { menuId: "-22", title: "群消息", icon: "ChatLineSquare", isVisible: "1", isKeepAlive: "1", isTag: "1", isAffix: "0" } },
       { path: "/airports", name: "airportsPage", component: Airports, meta: { menuId: "-8", title: "机场管理", icon: "Position", isVisible: "1", isKeepAlive: "1", isTag: "1", isAffix: "0" } },
       { path: "/airport-reviews", name: "airportReviewsPage", component: AirportReviews, meta: { menuId: "-7", title: "机场评价", icon: "Star", isVisible: "1", isKeepAlive: "1", isTag: "1", isAffix: "0" } },
-      { path: "/recommendations", name: "recommendationsPage", component: Recommendations, meta: { menuId: "-13", title: "推荐目录与申请", icon: "List", isVisible: "1", isKeepAlive: "1", isTag: "1", isAffix: "0" } },
+      { path: "/recommendations", name: "recommendationsPage", component: Recommendations, meta: { menuId: "-13", title: "软件管理", icon: "List", isVisible: "1", isKeepAlive: "1", isTag: "1", isAffix: "0" } },
       { path: "/fixes", name: "fixesPage", component: Fixes, meta: { menuId: "-14", title: "社区修正审核", icon: "EditPen", isVisible: "1", isKeepAlive: "1", isTag: "1", isAffix: "0" } },
       { path: "/sponsors", name: "sponsorsPage", component: Sponsors, meta: { menuId: "-6", title: "赞助审核", icon: "Money", isVisible: "1", isKeepAlive: "1", isTag: "1", isAffix: "0" } },
       { path: "/points", name: "pointsPage", component: Points, meta: { menuId: "-15", title: "积分与兑换", icon: "Coin", isVisible: "1", isKeepAlive: "1", isTag: "1", isAffix: "0" } },

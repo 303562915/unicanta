@@ -1,6 +1,6 @@
 <template>
   <div class="rec-page">
-    <AdminWorkbench title="推荐目录与申请" subtitle="目录读写、申请队列及审核操作均调用管理 API" :views="suggestionViews" :actions="suggestionActions" />
+    <AdminWorkbench title="软件管理" subtitle="推荐目录读写、申请队列及审核操作均调用管理 API" :views="suggestionViews" :actions="suggestionActions" />
     <el-card shadow="never" class="catalog">
       <template #header>
         <div class="line">

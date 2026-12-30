@@ -542,16 +542,16 @@ fun RecommendationsScreen(
     LaunchedEffect(selectedTab, suggested, cacheOwner) {
         if (selectedTab == TAB_VOTE) onVoteQueueSeen(appliedQueueFingerprint(suggested, cacheOwner))
     }
-    // 目录条目与已上榜的社区条目合并后按分类筛选；精选条目会进入上方横滑推荐栏。
-    val byCategory = remember(loaded, displayedSuggested) {
+    // 目录条目与已上榜的社区条目合并后按分类筛选；只有目录里标了 featured 的才进上方横滑推荐栏，
+    // 社区上榜条目（GKD 等）留在各自分类列表里，避免几十条全挤进横排后等于看不见。
+    val mergedApps = remember(loaded, displayedSuggested) {
         val shipped = loaded?.apps.orEmpty()
         val pinned = displayedSuggested.filter { it.applied }.map { it.asPinned() }
         // 同一条东西两边都有时只留一条（目录那条）：比较用 [recommendProjectKey]，
         // 大小写、`www.`、末尾斜杠、`.git` 的写法差异不算两条。
-        (shipped + pinned)
-            .distinctBy { recommendProjectKey(it.url) }
-            .groupBy { it.category }
+        (shipped + pinned).distinctBy { recommendProjectKey(it.url) }
     }
+    val byCategory = remember(mergedApps) { mergedApps.groupBy { it.category } }
     val allGroups = remember(byCategory) {
         Recommendations.CATEGORIES.mapNotNull { key -> byCategory[key]?.let { key to it } }
     }
@@ -565,8 +565,11 @@ fun RecommendationsScreen(
     val visibleApps = remember(groups) { groups.flatMap { it.second } }
     val featuredApps = remember(visibleApps) { visibleApps.filter { it.featured } }
     val regularApps = remember(visibleApps) { visibleApps.filterNot { it.featured } }
-    // 搜索沿用原有行为：搜索整个目录，不受当前分类筛选限制。
-    val found = remember(loaded, query) { loaded?.search(query).orEmpty() }
+    // 搜索覆盖完整列表（目录 + 已上榜的社区条目），不受当前分类筛选限制。
+    val found = remember(mergedApps, query) {
+        val needle = query.trim()
+        if (needle.isEmpty()) emptyList() else mergedApps.filter { it.matches(needle) }
+    }
     val searching = query.isNotBlank()
     val metadataRows = if (searching) found.filterNot { it.featured } else regularApps
     val metadataWindowStart = ((listColumnState.firstVisibleItemIndex - 2).coerceAtLeast(0) / 24) * 24
@@ -1050,7 +1053,6 @@ private fun SuggestedApp.asPinned(): RecommendedApp = RecommendedApp(
     mark = tileMark,
     openSource = url.startsWith("https://github.com/", ignoreCase = true) ||
         url.startsWith("https://www.github.com/", ignoreCase = true),
-    featured = true,
     latestVersion = latestVersion,
     latestPrerelease = latestPrerelease,
     downloadCount = downloadCount,
