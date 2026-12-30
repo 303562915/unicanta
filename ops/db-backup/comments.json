@@ -17376,6 +17376,78 @@
   "target": "com.android.role.notes.enabled"
  },
  {
+  "author": "棍木",
+  "author_id": "38480",
+  "body": "其实电源键召唤小爱本体再告诉他提取文字就行了，虽然麻烦了点，但这个破玩意在后台是常驻的，还是删了吧",
+  "created_at": "2026-12-30T00:45:56.478000Z",
+  "device_model": "Xiaomi 15",
+  "id": 1798591556478370,
+  "kind": "app",
+  "parent_id": 1797663492503466,
+  "system_name": "HyperOS 4.0.5",
+  "target": "com.xiaomi.aicr"
+ },
+ {
+  "author": "相相錨",
+  "author_id": "10086",
+  "body": "授权界面就出问题了 报错是为啥 让我退出账户登录 不好操作 希望能跳过退出账户的环节",
+  "created_at": "2026-12-30T01:04:22.579000Z",
+  "device_model": "Xiaomi 15",
+  "id": 1798592662579691,
+  "kind": "recommend",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.4",
+  "target": "https://github.com/BinTianqi/OwnDroid"
+ },
+ {
+  "author": "雨予欤",
+  "author_id": "27380",
+  "body": "com.vivo.visionaid.builtin 是 vivo 手机系统内置的 “vivo看见” 应用的底层包名。它是一款专为视障人群设计的视觉辅助工具，利用 AI 能力帮助他们感知周围环境。\n\n📱 主要功能\n\n它通过摄像头和语音播报，提供以下帮助：\n\n· 环境描述：实时播报画面中的场景、人物、位置关系等，支持弱网或无网环境。\n· 物体查找：可以查找门、桌子、杯子等上百种常见物品，并在画面中出现时提示。\n· 文字与码识别：识别文本、二维码、商品条码，以及身份证、银行卡等常见卡证。\n· 辅助拍摄：在拍摄人脸或文档时，播报位置和移动建议，帮助对准目标。\n· AI 环境问答：基于蓝心大模型，支持对画面进行多轮问答，了解更多细节。\n\n🔍 如何找到它\n\n它是一款无障碍功能，通常隐藏在系统设置中，路径一般为：设置 > 快捷与辅助 > 无障碍 > vivo看见。你也可以在设置的搜索框里直接搜索“vivo看见”找到入口。\n\n⚠️ 可以卸载吗？\n\n一般不建议手动卸载或停用。它是系统无障碍套件的一部分，卸载可能影响视障用户的核心辅助功能。虽然网上有通过 ADB 工具卸载的教程，但这属于进阶操作，普通用户保持默认即可。",
+  "created_at": "2026-12-30T02:19:26.746000Z",
+  "device_model": "iQOO 15",
+  "id": 1798597166746783,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "Funtouch OS 16.0",
+  "target": "com.vivo.visionaid.builtin"
+ },
+ {
+  "author": "雨予欤",
+  "author_id": "27380",
+  "body": "com.vivo.visionaid.builtin 是 vivo 手机系统内置的 “vivo看见” 应用的底层包名。它是一款专为视障人群设计的视觉辅助工具，利用 AI 能力帮助他们感知周围环境。\n\n📱 主要功能\n\n它通过摄像头和语音播报，提供以下帮助：\n\n· 环境描述：实时播报画面中的场景、人物、位置关系等，支持弱网或无网环境。\n· 物体查找：可以查找门、桌子、杯子等上百种常见物品，并在画面中出现时提示。\n· 文字与码识别：识别文本、二维码、商品条码，以及身份证、银行卡等常见卡证。\n· 辅助拍摄：在拍摄人脸或文档时，播报位置和移动建议，帮助对准目标。\n· AI 环境问答：基于蓝心大模型，支持对画面进行多轮问答，了解更多细节。\n\n🔍 如何找到它\n\n它是一款无障碍功能，通常隐藏在系统设置中，路径一般为：设置 > 快捷与辅助 > 无障碍 > vivo看见。你也可以在设置的搜索框里直接搜索“vivo看见”找到入口。\n\n⚠️ 可以卸载吗？\n\n一般不建议手动卸载或停用。它是系统无障碍套件的一部分，卸载可能影响视障用户的核心辅助功能。虽然网上有通过 ADB 工具卸载的教程，但这属于进阶操作，普通用户保持默认即可。",
+  "created_at": "2026-12-30T02:20:20.214000Z",
+  "device_model": "iQOO 15",
+  "id": 1798597220214614,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "Funtouch OS 16.0",
+  "target": "com.vivo.visionaid.builtin"
+ },
+ {
+  "author": "雨予欤",
+  "author_id": "27380",
+  "body": "com.fido.client 是 vivo 手机系统预装的 FIDO（Fast Identity Online）客户端，也就是支撑“通行密钥”（Passkey） 功能的底层核心组件。\n\n🛡️ 它具体是做什么的？\n\n它本身没有桌面图标，而是在后台负责处理无密码登录的认证流程。当你用指纹、面容或锁屏密码来登录支持通行密钥的 App 或网站时，就可能由它来中转请求。这属于系统级的安全基础设施，并非病毒或恶意软件。\n\n⚠️ 可以卸载或禁用吗？\n\n强烈不建议。 强行禁用或卸载（例如通过 ADB 命令）可能会导致依赖通行密钥的登录功能失效，甚至引发系统安全组件的不稳定。\n\n另外，它有时也可能造成困扰。部分第三方密码管理器（如 Bitwarden）在 vivo 手机上若未被加入“特权允许列表”，系统在调用 com.fido.client 处理通行密钥时就会报错，导致无法正常使用。但这属于兼容性问题，不应作为卸载系统组件的理由。",
+  "created_at": "2026-12-30T02:25:33.493000Z",
+  "device_model": "iQOO 15",
+  "id": 1798597533493191,
+  "kind": "app",
+  "parent_id": null,
+  "system_name": "Funtouch OS 16.0",
+  "target": "com.fido.client"
+ },
+ {
+  "author": "大寳",
+  "author_id": "27919",
+  "body": "有用过的吗？好用吗？",
+  "created_at": "2026-12-30T02:35:57.777000Z",
+  "device_model": "REDMI K90 Ultra",
+  "id": 1798598157777831,
+  "kind": "recommend",
+  "parent_id": null,
+  "system_name": "HyperOS 4.0.100",
+  "target": "https://github.com/AdAway/AdAway"
+ },
+ {
   "author": "ChihayaAnon",
   "author_id": "24590",
   "body": "然后这好玩意好像还需要一些虚拟化环境 不是你有这个玩意就能运行的",
