@@ -100,6 +100,7 @@ import io.github.samolego.canta.ui.component.titleColorOf
 import io.github.samolego.canta.ui.component.titleMutedColor
 import io.github.samolego.canta.ui.fl.FlSegment
 import io.github.samolego.canta.ui.fl.FlSegmentedControl
+import io.github.samolego.canta.ui.fl.isDark
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
