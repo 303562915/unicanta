@@ -21,6 +21,10 @@ class BarSlotMotionTest {
         assertTrue(state.updateOrientation(0.98f, 0.1f, start + 3_000_000_000L))
         assertEquals(1f, state.tiltProgress)
         assertTrue(state.motionActive)
+
+        assertTrue(state.updateOrientation(0.90f, 0.43f, start + 3_100_000_000L))
+        assertEquals(0f, state.tiltProgress)
+        assertFalse(state.motionActive)
     }
 
     @Test

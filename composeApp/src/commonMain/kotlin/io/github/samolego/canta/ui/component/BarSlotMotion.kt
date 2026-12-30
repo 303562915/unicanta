@@ -145,8 +145,8 @@ internal class BarSlotMotionState {
         const val SHAKE_PULSE_DECAY = 1.2f
         const val HORIZONTAL_START_G = 0.94f
         const val HORIZONTAL_START_AXIS_G = 0.34f
-        const val HORIZONTAL_KEEP_G = 0.82f
-        const val HORIZONTAL_KEEP_AXIS_G = 0.57f
+        const val HORIZONTAL_KEEP_G = 0.95f
+        const val HORIZONTAL_KEEP_AXIS_G = 0.31f
         const val HOLD_NANOS = 3_000_000_000L
         const val PROGRESS_WAKE_STEP = 0.02f
     }
