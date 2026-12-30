@@ -273,6 +273,10 @@ describe("admin management — 称号贡献排行榜", () => {
        VALUES ('990001', 'plan', '1', 'Alice', '10001', 'Pixel', 'Android', 'hello', ?, NULL, 'local')`,
       S,
     );
+    env.DB.run(
+      "INSERT INTO title_grant (owner, title, granted_at, expires_at) VALUES (?, ?, ?, NULL)",
+      "10001", "staff", S,
+    );
     const response = await readTitles(new Request("https://edge.test/api/v1/title-leaderboard"), env);
     expect(response.status).toBe(200);
     const body = await response.json();
@@ -280,6 +284,7 @@ describe("admin management — 称号贡献排行榜", () => {
     expect(body.items.some((item) => item.name === "Alice" && item.comments === 1)).toBe(true);
     expect(body.items.some((item) => item.name === "林深" && item.demo === true)).toBe(true);
     expect(body.items.map((item) => item.rank)).toEqual(body.items.map((_, index) => index + 1));
+    expect(body.recent_grants).toContainEqual(expect.objectContaining({ name: "Alice", label: "维护者" }));
   });
 });
 

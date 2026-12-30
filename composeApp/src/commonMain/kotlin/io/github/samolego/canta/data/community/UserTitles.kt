@@ -32,6 +32,31 @@ private const val TITLE_LEADERBOARD_CACHE_KEY = "community:titles:leaderboard:v2
 private fun titleSheetCacheKey(owner: String): String =
     "community:titles:sheet:v2:${owner.trim().ifBlank { "_self" }}"
 
+@Serializable
+private data class TitleSeenState(val keys: List<String> = emptyList())
+
+private fun titleSeenCacheKey(owner: String): String =
+    "community:titles:seen:v1:${owner.trim()}"
+
+/**
+ * 对比上次看到的已获得称号，返回这次新解锁的称号并立刻记入已读。
+ * 第一次没有记录时只建立基线，不把历史称号一次性全弹出来。
+ */
+fun consumeNewTitleUnlocks(owner: String, sheet: TitleSheet): List<TitleItem> {
+    if (owner.isBlank()) return emptyList()
+    val earned = sheet.earned
+    val key = titleSeenCacheKey(owner)
+    val previous = ScreenCache.get<TitleSeenState>(key)
+    if (previous == null) {
+        ScreenCache.put(key, TitleSeenState(earned.map { it.key }))
+        return emptyList()
+    }
+    val seen = previous.keys.toMutableSet()
+    val fresh = earned.filter { seen.add(it.key) }
+    if (fresh.isNotEmpty()) ScreenCache.put(key, TitleSeenState(seen.toList()))
+    return fresh
+}
+
 /**
  * 一枚称号：名字后面那枚小标签。
  *
@@ -98,11 +123,23 @@ data class TitleLeaderboardEntry(
     val demo: Boolean = false,
 )
 
+/** 社区最近一次手工授予称号的记录。 */
+@Serializable
+data class TitleGrantRecord(
+    val owner: String = "",
+    val name: String = "",
+    val title: String = "",
+    val label: String = "",
+    val variant: String = "",
+    val grantedAt: String = "",
+)
+
 /** 称号页排行榜一次返回的完整数据。 */
 @Serializable
 data class TitleLeaderboard(
     val total: Int = 0,
     val items: List<TitleLeaderboardEntry> = emptyList(),
+    val recentGrants: List<TitleGrantRecord> = emptyList(),
 )
 
 /**
@@ -270,7 +307,20 @@ class TitleStore(private val rpc: CommunityRpc) {
                     )
                 }.getOrNull()
             }.orEmpty()
-            TitleLeaderboard(total = root.num("total"), items = items)
+            val grants = root["recent_grants"]?.jsonArray?.mapNotNull { element ->
+                runCatching {
+                    val row = element.jsonObject
+                    TitleGrantRecord(
+                        owner = row.str("owner"),
+                        name = row.str("name"),
+                        title = row.str("title"),
+                        label = row.str("label"),
+                        variant = row.str("variant"),
+                        grantedAt = row.str("granted_at"),
+                    )
+                }.getOrNull()
+            }.orEmpty()
+            TitleLeaderboard(total = root.num("total"), items = items, recentGrants = grants)
         }.getOrNull()
         if (board != null) ScreenCache.put(TITLE_LEADERBOARD_CACHE_KEY, board)
         return board

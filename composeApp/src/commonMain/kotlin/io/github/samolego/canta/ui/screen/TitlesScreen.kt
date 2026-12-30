@@ -61,12 +61,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.samolego.canta.data.community.TitleGrantRecord
 import io.github.samolego.canta.data.community.TitleItem
 import io.github.samolego.canta.data.community.TitleLeaderboard
 import io.github.samolego.canta.data.community.TitleLeaderboardEntry
 import io.github.samolego.canta.data.community.TitleSheet
 import io.github.samolego.canta.data.community.TitleStore
 import io.github.samolego.canta.data.community.UserTitle
+import io.github.samolego.canta.data.community.consumeNewTitleUnlocks
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.pi_close
 import io.github.samolego.canta.generated.resources.ts_auto_note
@@ -83,6 +85,7 @@ import io.github.samolego.canta.generated.resources.ts_no_identity
 import io.github.samolego.canta.generated.resources.ts_not_have
 import io.github.samolego.canta.generated.resources.ts_profile_preview
 import io.github.samolego.canta.generated.resources.ts_progress_label
+import io.github.samolego.canta.generated.resources.ts_recent_grants
 import io.github.samolego.canta.generated.resources.ts_rank_comments
 import io.github.samolego.canta.generated.resources.ts_rank_empty
 import io.github.samolego.canta.generated.resources.ts_rank_failed
@@ -103,6 +106,7 @@ import io.github.samolego.canta.generated.resources.ts_tab_titles
 import io.github.samolego.canta.generated.resources.ts_title
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.TitleChip
+import io.github.samolego.canta.ui.component.TitleUnlockOverlay
 import io.github.samolego.canta.ui.component.titleColorOf
 import io.github.samolego.canta.ui.component.titleMutedColor
 import io.github.samolego.canta.ui.fl.FlSegment
@@ -138,12 +142,22 @@ fun TitlesScreen(
     var leaderboardFailed by remember(store) { mutableStateOf(false) }
     var leaderboardLoaded by remember(store) { mutableStateOf(false) }
     var demoProfile by remember { mutableStateOf<TitleLeaderboardEntry?>(null) }
+    var pendingUnlocks by remember(owner) { mutableStateOf<List<TitleItem>>(emptyList()) }
 
     LaunchedEffect(store, owner) {
         loading = sheet == null
         failed = false
+        val cached = store?.cachedTitles(owner)
+        if (cached != null) {
+            val unlocked = consumeNewTitleUnlocks(owner, cached)
+            if (unlocked.isNotEmpty()) pendingUnlocks = (pendingUnlocks + unlocked).distinctBy { it.key }
+        }
         val fresh = store?.titlesFor(owner)
-        if (fresh != null) sheet = fresh
+        if (fresh != null) {
+            sheet = fresh
+            val unlocked = consumeNewTitleUnlocks(owner, fresh)
+            if (unlocked.isNotEmpty()) pendingUnlocks = (pendingUnlocks + unlocked).distinctBy { it.key }
+        }
         failed = fresh == null && sheet == null
         loading = false
     }
@@ -232,6 +246,9 @@ fun TitlesScreen(
     demoProfile?.let { entry ->
         DemoProfileDialog(entry = entry, onDismiss = { demoProfile = null })
     }
+    if (pendingUnlocks.isNotEmpty()) {
+        TitleUnlockOverlay(titles = pendingUnlocks, onDismiss = { pendingUnlocks = emptyList() })
+    }
 }
 
 @Composable
@@ -293,6 +310,11 @@ private fun TitlesRankingTab(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item(key = "rank-head") { RankingHero(total = leaderboard?.total ?: 0) }
+        val recentGrants = leaderboard?.recentGrants.orEmpty()
+        if (recentGrants.isNotEmpty()) {
+            item(key = "recent-grants-head") { SectionHead(stringResource(Res.string.ts_recent_grants), recentGrants.size) }
+            item(key = "recent-grants") { RecentGrantsCard(recentGrants.take(8)) }
+        }
 
         if (loading && leaderboard == null) {
             item(key = "rank-loading") { StateCard(stringResource(Res.string.ts_rank_loading), isError = false) }
@@ -514,6 +536,63 @@ private fun RankingHero(total: Int) {
             )
         }
     }
+}
+
+@Composable
+private fun RecentGrantsCard(records: List<TitleGrantRecord>) {
+    val scheme = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        modifier = Modifier
+            .padding(horizontal = 16.dp)
+            .fillMaxWidth()
+            .clip(shape)
+            .background(scheme.surfaceContainerHigh.copy(alpha = 0.74f))
+            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.30f), shape)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        records.forEach { record ->
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LeaderboardAvatar(
+                    name = record.name,
+                    size = 32.dp,
+                    accent = titleColorOf(record.variant),
+                )
+                Spacer(Modifier.width(9.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = record.name.ifBlank { record.owner },
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = scheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = formatGrantTime(record.grantedAt),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = titleMutedColor(),
+                    )
+                }
+                if (record.label.isNotBlank()) {
+                    Spacer(Modifier.width(8.dp))
+                    TitleChip(
+                        title = UserTitle(key = record.title, label = record.label, variant = record.variant),
+                        fontSize = 8.sp,
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun formatGrantTime(value: String): String {
+    val text = value.trim()
+    return if (text.length >= 16) text.substring(0, 16).replace('T', ' ') else text.ifBlank { "—" }
 }
 
 @Composable

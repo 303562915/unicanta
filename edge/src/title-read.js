@@ -214,6 +214,15 @@ const DEMO_LEADERBOARD = Object.freeze([
   { owner: "demo-chen", name: "尘与星", bio: "从一条修正开始，让社区变得更好用。", plans: 6, comments: 74, fixes: 13, posts: 5, sponsors: 1, titles: ["author", "reviewer_10"] },
 ]);
 
+const RECENT_TITLE_GRANTS_SQL = `
+  SELECT g.owner, coalesce(i.display_name, '') AS name, g.title, g.granted_at
+    FROM title_grant g
+    LEFT JOIN identity_principal i ON i.user_id = g.owner
+   WHERE g.expires_at IS NULL OR g.expires_at > ?
+   ORDER BY g.granted_at DESC, g.owner ASC, g.title ASC
+   LIMIT 12
+`;
+
 function leaderboardScore(entry) {
   return entry.plans * 4 + entry.comments + entry.fixes * 3 + entry.posts * 2 + entry.sponsors * 5;
 }
@@ -240,14 +249,26 @@ function leaderboardEntry(row, titles, demo = false) {
   return { ...entry, score: leaderboardScore(entry) };
 }
 
-export function leaderboardBody(realRows = [], titlesByOwner = new Map()) {
+export function leaderboardBody(realRows = [], titlesByOwner = new Map(), grantRows = []) {
   const real = realRows.map((row) => leaderboardEntry(row, titlesByOwner.get(String(row.owner ?? "")) ?? []));
   const demo = DEMO_LEADERBOARD.map((row) => leaderboardEntry(row, demoTitles(row.titles), true));
   const items = [...real, ...demo]
     .sort((left, right) => right.score - left.score || right.comments - left.comments || left.name.localeCompare(right.name))
     .slice(0, 20)
     .map((entry, index) => ({ ...entry, rank: index + 1 }));
-  return { updated_at: new Date().toISOString(), total: items.length, items };
+  const recent_grants = grantRows.map((row) => {
+    const title = String(row.title ?? "");
+    const known = CATALOG.find((entry) => entry.key === title || entry.label === title);
+    return {
+      owner: String(row.owner ?? ""),
+      name: String(row.name ?? ""),
+      title,
+      label: known?.label ?? title,
+      variant: known?.variant ?? "gold",
+      granted_at: String(row.granted_at ?? ""),
+    };
+  });
+  return { updated_at: new Date().toISOString(), total: items.length, items, recent_grants };
 }
 
 const CATALOG = Object.freeze([
@@ -621,15 +642,22 @@ export async function titlesOfOwners(env, owners, now = canonicalUtcNow()) {
 
 async function loadLeaderboard(env, now) {
   let rows = [];
+  let grantRows = [];
   try {
     const result = await env.DB.prepare(LEADERBOARD_SQL).all();
     rows = Array.isArray(result?.results) ? result.results : [];
   } catch {
     rows = [];
   }
+  try {
+    const result = await env.DB.prepare(RECENT_TITLE_GRANTS_SQL).bind(now).all();
+    grantRows = Array.isArray(result?.results) ? result.results : [];
+  } catch {
+    grantRows = [];
+  }
   const owners = rows.map((row) => String(row.owner ?? "")).filter(Boolean);
   const titlesByOwner = owners.length > 0 ? await titlesOfOwners(env, owners, now) : new Map();
-  return leaderboardBody(rows, titlesByOwner);
+  return leaderboardBody(rows, titlesByOwner, grantRows);
 }
 
 // ---------------------------------------------------------------------------------------------
