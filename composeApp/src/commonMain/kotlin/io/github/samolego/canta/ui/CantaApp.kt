@@ -810,10 +810,6 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
                             writtenIdentity = writtenIdentity,
                         )
                     }
-                    // 新获得的称号在启动后弹一次揭示动画；已经看过的那份会记进本地缓存。
-                    if (storedOnboardingVersion >= CURRENT_ONBOARDING_VERSION) {
-                        TitleUnlockWatcher(store = titleStore, owner = writtenIdentity.owner)
-                    }
                     // The lock is a cover rather than a replacement. Drawn over the pages, it
                     // keeps their state and their side effects — the telemetry flush on the way
                     // out, the one look at the update feed — alive; swapping the navigation out and
@@ -1216,6 +1212,11 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     // Null until the stored settings have loaded, so the wrong screen never flashes.
     val onboardingVersion by settingsViewModel.onboardingVersion.collectAsStateWithLifecycle()
     val storedOnboardingVersion = onboardingVersion ?: return
+
+    // 新获得的称号在启动后弹一次揭示动画；已经看过的那份会记进本地缓存。
+    if (storedOnboardingVersion >= CURRENT_ONBOARDING_VERSION) {
+        TitleUnlockWatcher(store = titleStore, owner = writtenIdentity.owner)
+    }
 
     // Fixed at first composition: finishing onboarding navigates explicitly.
     val startDestination = remember {
