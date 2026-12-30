@@ -75,6 +75,14 @@ internal actual fun BarSlotMotionEffect(state: BarSlotMotionState, onWake: () ->
                                 referenceGravityScreenY = screenGravity.second
                             }
                             haveGravitySensorSample = true
+                            if (state.updateOrientation(
+                                    gravityX / SensorManager.GRAVITY_EARTH,
+                                    gravityY / SensorManager.GRAVITY_EARTH,
+                                    event.timestamp,
+                                )
+                            ) {
+                                currentOnWake.value()
+                            }
                         }
 
                         Sensor.TYPE_GYROSCOPE -> {
@@ -119,6 +127,14 @@ internal actual fun BarSlotMotionEffect(state: BarSlotMotionState, onWake: () ->
                             lastAccelerationTime = event.timestamp
 
                             val g = SensorManager.GRAVITY_EARTH
+                            if (gravitySensor == null && state.updateOrientation(
+                                    gravityX / g,
+                                    gravityY / g,
+                                    event.timestamp,
+                                )
+                            ) {
+                                currentOnWake.value()
+                            }
                             val gravityScreen = screenVector(gravityX / g, gravityY / g)
                             if (referenceGravityScreenX.isNaN()) {
                                 referenceGravityScreenX = gravityScreen.first

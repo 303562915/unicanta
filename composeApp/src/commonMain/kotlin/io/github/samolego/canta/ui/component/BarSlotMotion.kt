@@ -16,6 +16,31 @@ internal class BarSlotMotionState {
     @Volatile private var relativeTiltY = 0f
     @Volatile private var shakePulse = 0f
     @Volatile private var shakeMagnitude = 0f
+    @Volatile private var landscapeActive = false
+    private var horizontalSinceNanos = 0L
+
+    /** True after the phone has been held sideways for three seconds. */
+    val motionActive: Boolean get() = landscapeActive
+
+    /**
+     * Arms motion after three seconds near the 90-degree sideways pose. Returning toward upright
+     * (or laying the phone flat) leaves the range and stops it immediately.
+     * Returns true only when the active state changes.
+     */
+    fun updateOrientation(gravityX: Float, gravityY: Float, timestampNanos: Long): Boolean {
+        val horizontal = abs(gravityX) >= HORIZONTAL_G && abs(gravityY) <= HORIZONTAL_AXIS_G
+        val wasActive = landscapeActive
+        if (!horizontal) {
+            horizontalSinceNanos = 0L
+            landscapeActive = false
+        } else {
+            if (horizontalSinceNanos == 0L) horizontalSinceNanos = timestampNanos
+            if (!landscapeActive && timestampNanos - horizontalSinceNanos >= HOLD_NANOS) {
+                landscapeActive = true
+            }
+        }
+        return wasActive != landscapeActive
+    }
 
     private var previousShake = 0f
     private var notifiedGravityX = 0f
@@ -87,6 +112,8 @@ internal class BarSlotMotionState {
         relativeTiltY = 0f
         shakePulse = 0f
         shakeMagnitude = 0f
+        landscapeActive = false
+        horizontalSinceNanos = 0L
         previousShake = 0f
         notifiedGravityX = 0f
         notifiedGravityY = 0f
@@ -98,6 +125,9 @@ internal class BarSlotMotionState {
         const val GYRO_WAKE_RAD = 0.18f
         const val ANGULAR_WAKE_RAD = 2f
         const val SHAKE_PULSE_DECAY = 1.2f
+        const val HORIZONTAL_G = 0.97f
+        const val HORIZONTAL_AXIS_G = 0.24f
+        const val HOLD_NANOS = 3_000_000_000L
     }
 }
 

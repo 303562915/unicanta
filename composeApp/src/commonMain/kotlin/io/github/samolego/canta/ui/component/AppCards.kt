@@ -1,10 +1,10 @@
 package io.github.samolego.canta.ui.component
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -18,12 +18,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -53,15 +51,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import org.jetbrains.compose.resources.stringResource
 import io.github.samolego.canta.generated.resources.Res
-import io.github.samolego.canta.generated.resources.dock_ball_motion_title
 import io.github.samolego.canta.generated.resources.tab_home
 import io.github.samolego.canta.generated.resources.tab_messages
 import io.github.samolego.canta.generated.resources.tab_mine
@@ -481,8 +475,6 @@ fun AppBarSlotsCard(
     onTogglePosts: (Boolean) -> Unit,
     savedOrder: String = "",
     onOrderChange: (String) -> Unit = {},
-    motionEnabled: Boolean = false,
-    onMotionEnabledChange: (Boolean) -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     val density = LocalDensity.current.density
@@ -515,6 +507,7 @@ fun AppBarSlotsCard(
     val motionState = remember { BarSlotMotionState() }
     val motionWake = remember { Channel<Unit>(Channel.CONFLATED) }
     val world = remember { DockPhysicsWorld() }
+    var motionActive by remember { mutableStateOf(false) }
     var poses by remember { mutableStateOf<Map<String, DockBallPose>>(emptyMap()) }
     val rowWidthPx = remember { mutableFloatStateOf(0f) }
     var draggingLabel by remember { mutableStateOf<String?>(null) }
@@ -529,18 +522,14 @@ fun AppBarSlotsCard(
             motionWake.trySend(Unit)
         }
     }
-    if (motionEnabled) {
-        BarSlotMotionEffect(motionState) { motionWake.trySend(Unit) }
-    } else {
-        LaunchedEffect(Unit) { motionState.reset() }
-    }
+    BarSlotMotionEffect(motionState) { motionWake.trySend(Unit) }
     LaunchedEffect(order, motionWake) {
         snapshotFlow { order.toList() }.collect { motionWake.trySend(Unit) }
     }
     LaunchedEffect(rowWidthPx, motionWake) {
         snapshotFlow { rowWidthPx.floatValue }.collect { motionWake.trySend(Unit) }
     }
-    LaunchedEffect(world, density, motionState, motionWake, motionEnabled) {
+    LaunchedEffect(world, density, motionState, motionWake) {
         var lastFrame = 0L
         var sleeping = false
         while (true) {
@@ -561,16 +550,17 @@ fun AppBarSlotsCard(
                 sleeping = false
                 continue
             }
-            val snapshot = world.advance(dt, motionState.frame(), motionEnabled = motionEnabled)
+            motionActive = motionState.motionActive
+            val snapshot = world.advance(dt, motionState.frame(), motionEnabled = motionActive)
             poses = snapshot.balls.associateBy { it.id }
-            if (motionEnabled && snapshot.slotOrder != order) {
+            if (motionActive && snapshot.slotOrder != order) {
                 order.clear()
                 order.addAll(snapshot.slotOrder)
                 currentOrderChange(snapshot.slotOrder.joinToString("|"))
                 world.configure(snapshot.slotOrder, widthDp, DockPhysicsWorld.DEFAULT_PLAY_HEIGHT_DP)
             }
             motionState.decayShakePulse(dt)
-            sleeping = !motionEnabled || snapshot.settled
+            sleeping = !motionActive || snapshot.settled
         }
     }
     val haptics = LocalHapticFeedback.current
@@ -578,6 +568,10 @@ fun AppBarSlotsCard(
     val measuredRowWidthDp = rowWidthPx.floatValue / density
     val worldWidthDp = maxOf(measuredRowWidthDp, world.requiredWidth(order.size))
     val worldWidth = worldWidthDp.dp
+    val motionFrameColor by animateColorAsState(
+        targetValue = if (motionActive) scheme.primary else scheme.outlineVariant.copy(alpha = 0.35f),
+        label = "dock-motion-frame",
+    )
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -589,6 +583,7 @@ fun AppBarSlotsCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(76.dp)
+                .border(1.5.dp, motionFrameColor, RoundedCornerShape(18.dp))
                 .onSizeChanged { rowWidthPx.floatValue = it.width.toFloat() },
             contentAlignment = Alignment.BottomCenter,
         ) {
@@ -699,14 +694,6 @@ fun AppBarSlotsCard(
                 }
             }
             }
-            DockMotionSwitch(
-                checked = motionEnabled,
-                onCheckedChange = onMotionEnabledChange,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 2.dp, end = 2.dp)
-                    .zIndex(2f),
-            )
         }
         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Row(
@@ -730,53 +717,6 @@ fun AppBarSlotsCard(
                     }
                 }
             }
-        }
-    }
-}
-
-/**
- * Compact corner switch for the Dock's opt-in ball motion. It overlays the playfield corner so
- * it adds no row; only the visual pill is small while the touch area stays comfortable.
- */
-@Composable
-private fun DockMotionSwitch(
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val scheme = MaterialTheme.colorScheme
-    val trackColor by animateColorAsState(
-        targetValue = if (checked) scheme.primary else scheme.outlineVariant.copy(alpha = 0.65f),
-        label = "dock-motion-track",
-    )
-    val thumbOffset by animateDpAsState(
-        targetValue = if (checked) 14.dp else 0.dp,
-        label = "dock-motion-thumb",
-    )
-    val description = stringResource(Res.string.dock_ball_motion_title)
-    Box(
-        modifier = modifier
-            .size(width = 44.dp, height = 32.dp)
-            .clip(RoundedCornerShape(50))
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
-            .semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(width = 34.dp, height = 20.dp)
-                .clip(RoundedCornerShape(50))
-                .background(trackColor)
-                .padding(3.dp),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            Box(
-                modifier = Modifier
-                    .offset(x = thumbOffset)
-                    .size(14.dp)
-                    .clip(CircleShape)
-                    .background(scheme.surface),
-            )
         }
     }
 }

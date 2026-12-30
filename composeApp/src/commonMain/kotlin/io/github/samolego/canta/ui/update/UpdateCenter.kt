@@ -15,7 +15,6 @@ import io.github.samolego.canta.generated.resources.about_download_failed_networ
 import io.github.samolego.canta.generated.resources.about_download_failed_storage
 import io.github.samolego.canta.generated.resources.about_download_failed_timeout
 import io.github.samolego.canta.generated.resources.about_download_failed_unsupported
-import io.github.samolego.canta.generated.resources.about_download_too_slow
 import io.github.samolego.canta.generated.resources.about_install_apk_missing
 import io.github.samolego.canta.generated.resources.about_install_done
 import io.github.samolego.canta.generated.resources.about_install_handoff
@@ -26,7 +25,6 @@ import io.github.samolego.canta.generated.resources.about_installing_version
 import io.github.samolego.canta.generated.resources.about_update_download_toast
 import io.github.samolego.canta.generated.resources.update_source_github
 import io.github.samolego.canta.generated.resources.update_source_mirror
-import io.github.samolego.canta.ui.screen.DOWNLOAD_PAGE_URL
 import io.github.samolego.canta.ui.screen.DOWNLOAD_PROGRESS_UNKNOWN
 import io.github.samolego.canta.ui.screen.DownloadSource
 import io.github.samolego.canta.ui.screen.INSTALL_DONE_LINGER_MILLIS
@@ -50,16 +48,14 @@ import io.github.samolego.canta.util.currentTimeMillis
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
-import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
 /**
@@ -85,6 +81,22 @@ internal class UpdateCenter(
     private val client: HttpClient,
     private val scope: CoroutineScope,
 ) {
+    companion object {
+        // Download work belongs to the process, not an Activity composition: backgrounding or
+        // rotating the phone must not cancel a transfer that is already running.
+        private val sharedScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+        @Volatile private var instance: UpdateCenter? = null
+
+        internal fun sharedInstance(
+            platform: CantaPlatform,
+            settings: CantaSettings,
+            telemetry: PackageTelemetry?,
+            client: HttpClient,
+        ): UpdateCenter = instance ?: synchronized(this) {
+            instance ?: UpdateCenter(platform, settings, telemetry, client, sharedScope).also { instance = it }
+        }
+    }
+
     private var stateValue by mutableStateOf<UpdateState>(UpdateState.Idle)
 
     /**
@@ -142,6 +154,7 @@ internal class UpdateCenter(
     }
 
     private var downloadJob: Job? = null
+    private var downloadGeneration = 0
 
     /**
      * 这一趟下载是谁开的：true = 自动（启动轮询 / 进关于页），false = 人手点的。
@@ -156,6 +169,8 @@ internal class UpdateCenter(
     /** 切换更新通道之后：手上这份状态说的是另一个通道的版本，不能再画。 */
     fun onChannelChanged() {
         downloadJob?.cancel()
+        downloadGeneration++
+        platform.setUpdateDownloadActive(false)
         downloadJob = null
         lastRelease = null
         pendingConfirm = null
@@ -336,6 +351,8 @@ internal class UpdateCenter(
             return
         }
         downloadJob?.cancel()
+        val downloadToken = ++downloadGeneration
+        platform.setUpdateDownloadActive(true)
         lastRelease = release
         downloadAuto = auto
         // 源顺序：图床（国内直连）→ 下载页直链 → GitHub。自动更新与手点走的是同一条 startDownload。
@@ -357,21 +374,17 @@ internal class UpdateCenter(
             )
         }
         downloadJob = scope.launch {
-            val channelName = channelName(channel())
-            val startedAt = TimeSource.Monotonic.markNow()
-            // 当前这条线路：换源时跟着变，卡片/顶栏据此标「国内镜像」还是 GitHub。
-            var source = routes.first().source
-            // The percentage the transfer reached, so a failed download reports where it stopped
-            // instead of only that it stopped.
-            var reached = DOWNLOAD_PROGRESS_UNKNOWN
-            // 速度判断：上一次进度变化的时间，以及有没有已经因为太慢停过。
-            var lastPercent = DOWNLOAD_PROGRESS_UNKNOWN
-            var lastChange = TimeSource.Monotonic.markNow()
-            val tooSlow = MutableStateFlow(false)
-            // Not one shot: the rounds and the platform's resume keep a flapping proxy from
-            // turning into "download failed, tap it yourself again".
-            val result = try {
-                downloadReleaseWithRetries(
+            try {
+                val channelName = channelName(channel())
+                val startedAt = TimeSource.Monotonic.markNow()
+                // 当前这条线路：换源时跟着变，卡片/顶栏据此标「国内镜像」还是 GitHub。
+                var source = routes.first().source
+                // The percentage the transfer reached, so a failed download reports where it stopped
+                // instead of only that it stopped.
+                var reached = DOWNLOAD_PROGRESS_UNKNOWN
+                // Not one shot: the rounds and the platform's resume keep a flapping proxy from
+                // turning into "download failed, tap it yourself again".
+                val result = downloadReleaseWithRetries(
                     platform = platform,
                     tag = release.tag,
                     buildNumber = release.buildNumber,
@@ -383,119 +396,78 @@ internal class UpdateCenter(
                             LogUtils.i(LogUtils.UPDATE_TAG, "换源：$label → $next")
                         }
                         state = UpdateState.Downloading(label, DOWNLOAD_PROGRESS_UNKNOWN, source)
-                        lastChange = TimeSource.Monotonic.markNow()
                     },
                     onRound = { attempt ->
                         // Every round but the first follows a failed one: back to a spinner instead of
                         // leaving an error sentence on screen while the next attempt is already running.
-                        // The stall clock restarts too: a new round has not had time to be slow yet.
                         if (attempt > 1) {
                             state = UpdateState.Downloading(label, DOWNLOAD_PROGRESS_UNKNOWN, source)
-                            lastChange = TimeSource.Monotonic.markNow()
                         }
                     },
                     onProgress = { progress ->
                         val percent = progress.percent
                         reached = percent
                         state = UpdateState.Downloading(label, percent, source, progress.bytesPerSecond)
-                        if (percent != lastPercent) {
-                            lastPercent = percent
-                            lastChange = TimeSource.Monotonic.markNow()
-                        }
-                        // 慢到这个地步就别再耗着：停下，把手交给下载页（浏览器断点续传、下载器也都比
-                        // 应用内这条连接快）。只在能算出百分比时判断——没有 Content-Length 时根本量不出速度。
-                        if (!tooSlow.value && isDownloadTooSlow(startedAt, lastChange, percent)) {
-                            tooSlow.value = true
-                            downloadJob?.cancel()
-                        }
                     },
                 )
-            } catch (e: CancellationException) {
-                // 这次取消是我们自己发的（太慢），收尾得在 NonCancellable 里做：协程已经处于取消态，
-                // 任何 suspend 调用（读资源字符串、发 toast）都会立刻再抛一次。
-                if (tooSlow.value) withContext(NonCancellable) { onDownloadTooSlow(release, label, auto, channelName, reached, startedAt) }
-                throw e
-            }
-            val elapsed = startedAt.elapsedNow().inWholeMilliseconds
-            when (result) {
-                is UpdateDownload.Done -> {
-                    telemetry?.recordUpdate(
-                        stage = UpdateReport.STAGE_DOWNLOAD,
-                        outcome = UpdateReport.OUTCOME_OK,
-                        channel = channelName,
-                        version = label,
-                        progress = 100,
-                        bytes = result.bytes,
-                        elapsedMs = elapsed,
-                    )
-                    val ready = UpdateState.ReadyToInstall(label, result.path)
-                    LogUtils.i(
-                        LogUtils.UPDATE_TAG,
-                        "下载完成：$label → ${result.path}（${result.bytes} 字节，${elapsed} ms）",
-                    )
-                    state = ready
-                    // Asking first is a switch, off by default: the download only ran because
-                    // automatic updates are on, so the install is the thing that was asked for.
-                    if (settings.confirmBeforeInstallFlow.first()) pendingConfirm = ready else install(ready)
+                val elapsed = startedAt.elapsedNow().inWholeMilliseconds
+                when (result) {
+                    is UpdateDownload.Done -> {
+                        telemetry?.recordUpdate(
+                            stage = UpdateReport.STAGE_DOWNLOAD,
+                            outcome = UpdateReport.OUTCOME_OK,
+                            channel = channelName,
+                            version = label,
+                            progress = 100,
+                            bytes = result.bytes,
+                            elapsedMs = elapsed,
+                        )
+                        val ready = UpdateState.ReadyToInstall(label, result.path)
+                        LogUtils.i(
+                            LogUtils.UPDATE_TAG,
+                            "下载完成：$label → ${result.path}（${result.bytes} 字节，${elapsed} ms）",
+                        )
+                        state = ready
+                        // Asking first is a switch, off by default: the download only ran because
+                        // automatic updates are on, so the install is the thing that was asked for.
+                        if (settings.confirmBeforeInstallFlow.first()) pendingConfirm = ready else install(ready)
+                    }
+                    is UpdateDownload.Failed -> {
+                        val reason = getString(result.failure.reason())
+                        LogUtils.w(
+                            LogUtils.UPDATE_TAG,
+                            "下载失败：$label（${result.failure}，停在 ${reached}%，${elapsed} ms）",
+                        )
+                        telemetry?.recordUpdate(
+                            stage = UpdateReport.STAGE_DOWNLOAD,
+                            outcome = UpdateReport.OUTCOME_FAILED,
+                            channel = channelName,
+                            version = label,
+                            code = result.failure.name,
+                            reason = reason,
+                            progress = reached,
+                            elapsedMs = elapsed,
+                        )
+                        state = UpdateState.FailedWith(reason, result.failure)
+                        // Said out loud, because a download that ends without a word is what made the
+                        // "正在下载" toast read as a lie.
+                        platform.showMessage(getString(Res.string.about_auto_download_failed))
+                    }
                 }
-                is UpdateDownload.Failed -> {
-                    val reason = getString(result.failure.reason())
-                    LogUtils.w(
-                        LogUtils.UPDATE_TAG,
-                        "下载失败：$label（${result.failure}，停在 ${reached}%，${elapsed} ms）",
-                    )
-                    telemetry?.recordUpdate(
-                        stage = UpdateReport.STAGE_DOWNLOAD,
-                        outcome = UpdateReport.OUTCOME_FAILED,
-                        channel = channelName,
-                        version = label,
-                        code = result.failure.name,
-                        reason = reason,
-                        progress = reached,
-                        elapsedMs = elapsed,
-                    )
-                    state = UpdateState.FailedWith(reason, result.failure)
-                    // Said out loud, because a download that ends without a word is what made the
-                    // "正在下载" toast read as a lie.
-                    platform.showMessage(getString(Res.string.about_auto_download_failed))
+            } finally {
+                if (downloadToken == downloadGeneration) {
+                    platform.setUpdateDownloadActive(false)
                 }
             }
         }
-    }
-
-    /**
-     * 下载慢到不值得再等：停下，退回「可以下载」那张卡片，并说清楚去哪里下。
-     *
-     * 自动更新（[auto] = true）不直接跳浏览器——那会在用户没点的时候抢走屏幕；手动点的那一次
-     * 才跳下载页，因为那本来就是他想要的。
-     */
-    private suspend fun onDownloadTooSlow(
-        release: UpdateRelease,
-        label: String,
-        auto: Boolean,
-        channelName: String,
-        reached: Int,
-        startedAt: TimeMark,
-    ) {
-        state = UpdateState.Available(label, release)
-        LogUtils.w(LogUtils.UPDATE_TAG, "下载太慢，停掉：$label（停在 $reached%）")
-        platform.showMessage(getString(Res.string.about_download_too_slow))
-        if (!auto) platform.openUrl(DOWNLOAD_PAGE_URL)
-        telemetry?.recordUpdate(
-            stage = UpdateReport.STAGE_DOWNLOAD,
-            outcome = UpdateReport.OUTCOME_CANCELLED,
-            channel = channelName,
-            version = label,
-            reason = "slow",
-            progress = reached,
-            elapsedMs = startedAt.elapsedNow().inWholeMilliseconds,
-        )
     }
 
     /** 停掉正在跑的下载；卡片退回到那个还没下的版本，而不是一张空白。 */
     fun cancelDownload() {
         if (state !is UpdateState.Downloading) return
         downloadJob?.cancel()
+        downloadGeneration++
+        platform.setUpdateDownloadActive(false)
         downloadJob = null
         downloadAuto = false
         val release = lastRelease
@@ -730,16 +702,6 @@ private fun UpdateDownloadFailure.reason(): StringResource = when (this) {
 }
 
 /**
- * 慢到什么程度就别再等这条连接了：20 秒还没到 5%，或者 12 秒一个百分点都没动。
- *
- * 这两个数只用来判断「明显不正常」：正常情况下 26 MB 的包在 20 秒里早就过 5% 了，而在手机上
- * 挂着代理、连接被限速或断流时，往往是十几秒纹丝不动。判断保守一点，让它只抓真正卡住的下载。
- */
-private const val SLOW_EARLY_SECONDS = 20
-private const val SLOW_EARLY_PERCENT = 5
-private const val SLOW_STALL_SECONDS = 12
-
-/**
  * 「运行时没就绪」这一版最多自己再试几次，以及两次之间等多久。
  *
  * 次数与节奏都是照线上 `NOT_READY` 的实测分布定的（2026-11-26，近 24 小时 311 次失败中
@@ -774,12 +736,3 @@ private const val ENTER_CHECK_INTERVAL_MS = 60_000L
  */
 private fun firstReason(failure: String): String =
     failure.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }?.take(140).orEmpty()
-
-/** 这条下载是不是慢到该停下、改去下载页。没有 `Content-Length`（[percent] 为负）时量不出速度，就不猜。 */
-private fun isDownloadTooSlow(startedAt: TimeMark, lastChange: TimeMark, percent: Int): Boolean {
-    if (percent < 0) return false
-    // 快下完了就别打断：剩下的那点时间比重新去网页下载更短。
-    if (percent >= 95) return false
-    if (lastChange.elapsedNow().inWholeSeconds >= SLOW_STALL_SECONDS) return true
-    return percent <= SLOW_EARLY_PERCENT && startedAt.elapsedNow().inWholeSeconds >= SLOW_EARLY_SECONDS
-}

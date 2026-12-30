@@ -261,6 +261,7 @@ import io.github.samolego.canta.ui.screen.SharedPlanEditScreen
 import io.github.samolego.canta.ui.screen.updateLabel
 import io.github.samolego.canta.ui.update.UpdateCenter
 import io.github.samolego.canta.ui.screen.UpdateChannel
+import io.github.samolego.canta.ui.screen.UpdateState
 import io.github.samolego.canta.ui.screen.isNewerThanInstalled
 import io.github.samolego.canta.ui.screen.latestReleaseFromPage
 import io.github.samolego.canta.ui.screen.TweaksScreen
@@ -307,7 +308,6 @@ import io.github.samolego.canta.util.ShareCode
 import io.github.samolego.canta.util.currentTimeMillis
 import io.github.samolego.canta.util.isNightNow
 import io.github.samolego.canta.BuildInfo
-import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
@@ -988,19 +988,16 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
         val owner = if (myOwner > 0L) myOwner.toString() else writtenIdentity.owner
         myAvatarUrl.trim().ifEmpty { personAvatarUrl(owner) }
     }
-    val updateClient = remember { HttpClient() }
     /**
      * 更新只接线一次：启动时那条自动下载和「关于」页的手点，用的是同一份实现、同一个状态。
-     * 所以自动下载进来时，关于页那张卡片同样有进度条在动 —— 以前两条路各写一遍，自动那条
-     * 从不把状态告诉页面，看起来像"只有手点才会更新"。
+     * 进程级实例让切后台或旋转屏幕重建 Activity 时，正在跑的下载和重试不被取消。
      */
     val updateCenter = remember {
-        UpdateCenter(
+        UpdateCenter.sharedInstance(
             platform = platform,
             settings = deps.settings,
             telemetry = deps.packageTelemetry,
-            client = updateClient,
-            scope = coroutineScope,
+            client = deps.httpClient,
         )
     }
 
@@ -1154,6 +1151,17 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
         LogUtils.i(LogUtils.UPDATE_TAG, "启动自动更新：开始轮询（每 ${UPDATE_CHECK_INTERVAL_MILLIS} ms）")
         while (true) {
             if (appVisible) {
+                // The download lives in the process-scoped UpdateCenter. Recreating the Activity
+                // must not cancel it by starting the same release again from this polling effect.
+                val currentUpdate = updateCenter.state
+                if (currentUpdate !is UpdateState.Idle &&
+                    currentUpdate !is UpdateState.Latest &&
+                    currentUpdate !is UpdateState.Failed &&
+                    currentUpdate !is UpdateState.FailedWith
+                ) {
+                    delay(UPDATE_CHECK_INTERVAL_MILLIS)
+                    continue
+                }
                 // 读法只有一份（UpdateCenter.poll）：读发布页、失败吞掉；关于页也用同一份状态。
                 val release = updateCenter.poll()
                 if (release != null && release.isNewerThanInstalled()) {
@@ -1590,7 +1598,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
         if (platform.isInstalledFromFdroid()) return@LaunchedEffect
         val channel = if (updateChannel == "dev") UpdateChannel.DEVELOPMENT else UpdateChannel.STABLE
         val release = try {
-            latestReleaseFromPage(updateClient, channel)
+            latestReleaseFromPage(deps.httpClient, channel)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

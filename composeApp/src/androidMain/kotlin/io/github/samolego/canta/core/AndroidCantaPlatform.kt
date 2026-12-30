@@ -2180,6 +2180,10 @@ class AndroidCantaPlatform(
      * a stalled node into an answer, and the answer is one more attempt rather than a dead end the
      * reader has to clear by hand.
      */
+    override fun setUpdateDownloadActive(active: Boolean) {
+        UpdateDownloadService.setActive(context, active)
+    }
+
     override suspend fun downloadUpdate(
         url: String,
         fileName: String,

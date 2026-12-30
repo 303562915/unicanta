@@ -391,6 +391,9 @@ interface CantaPlatform {
     /** 把用户选的更新通道写到应用私有数据之外；写不进去的平台保持空实现。 */
     fun saveUpdateChannel(channel: String) {}
 
+    /** Keep an active self-update download alive while Android is backgrounded. */
+    fun setUpdateDownloadActive(active: Boolean) {}
+
     /**
      * Downloads [url] into a place the privileged helper can read, reporting the bytes that arrived
      * and the size the server announced.

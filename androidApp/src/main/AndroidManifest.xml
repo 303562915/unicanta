@@ -49,6 +49,7 @@
     <!-- 锁屏自动冻结 Google 服务：前台服务是唯一能在 O+ 上收到 ACTION_SCREEN_OFF 的方式。 -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <!-- 工具页「调试开关」：用 Shizuku 一次性 pm grant 之后直接写 Global 设置（USB / 无线调试），
          不走设置页的倒计时确认；按应用规则也靠它。 -->
     <uses-permission
@@ -159,6 +160,11 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="freeze_google_services_after_screen_off" />
         </service>
+        <!-- 更新包下载期间保活，切到后台继续走完断点续传和重试。 -->
+        <service
+            android:name="io.github.samolego.canta.core.UpdateDownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
         <!-- 后台聊天通知：前台服务保活，收到新消息才弹提醒（无 FCM 时的自包含方案）。 -->
         <service
             android:name="io.github.samolego.canta.core.ChatNoticeService"
