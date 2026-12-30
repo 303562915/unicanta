@@ -145,7 +145,6 @@ fun TitlesScreen(
     var leaderboardLoading by remember(store) { mutableStateOf(false) }
     var leaderboardFailed by remember(store) { mutableStateOf(false) }
     var leaderboardLoaded by remember(store) { mutableStateOf(false) }
-    var demoProfile by remember { mutableStateOf<TitleLeaderboardEntry?>(null) }
     var pendingUnlocks by remember(owner) { mutableStateOf<List<TitleItem>>(emptyList()) }
 
     LaunchedEffect(store, owner) {
@@ -236,13 +235,7 @@ fun TitlesScreen(
                         leaderboard = leaderboard,
                         loading = leaderboardLoading,
                         failed = leaderboardFailed,
-                        onOpenEntry = { entry ->
-                            if (entry.demo || entry.owner.isBlank()) {
-                                demoProfile = entry
-                            } else {
-                                onOpenProfile(entry.owner)
-                            }
-                        },
+                        onOpenEntry = { entry -> if (entry.owner.isNotBlank()) onOpenProfile(entry.owner) },
                     )
 
                     TitlesTab.Recent -> TitlesRecentGrantsTab(
@@ -254,9 +247,6 @@ fun TitlesScreen(
                 }
             }
         }
-    }
-    demoProfile?.let { entry ->
-        DemoProfileDialog(entry = entry, onDismiss = { demoProfile = null })
     }
     if (pendingUnlocks.isNotEmpty()) {
         TitleUnlockOverlay(titles = pendingUnlocks, onDismiss = { pendingUnlocks = emptyList() })

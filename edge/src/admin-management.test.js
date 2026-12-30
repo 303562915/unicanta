@@ -282,8 +282,9 @@ describe("admin management — 称号贡献排行榜", () => {
     const body = await response.json();
     expect(body.items.length).toBeGreaterThanOrEqual(8);
     expect(body.items.some((item) => item.name === "Alice" && item.comments === 1)).toBe(true);
-    expect(body.items.some((item) => item.name === "林深" && item.demo === true)).toBe(true);
-    expect(body.items.some((item) => item.name === "林深" && item.avatar_url.endsWith("/avatars/demo-lin.png"))).toBe(true);
+    expect(body.items.find((item) => item.name === "林深")).toMatchObject({
+      owner: "990001", plans: 18, comments: 216, fixes: 34, posts: 9, sponsors: 3, score: 423, demo: false,
+    });
     expect(body.items.map((item) => item.rank)).toEqual(body.items.map((_, index) => index + 1));
     expect(body.recent_grants).toContainEqual(expect.objectContaining({ name: "Alice", label: "维护者" }));
   });

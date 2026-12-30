@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { hmacFingerprint } from "./identity.js";
-import { readTitles } from "./title-read.js";
+import { leaderboardBody, readTitles } from "./title-read.js";
 
 // 这个替身只验证「分支、参数绑定、返回形状」，不证明 SQL 本身 ——
 // 原函数的判定口径、索引与那条 `min(cast(user_id AS INTEGER)) + 499` 由
@@ -126,16 +126,24 @@ async function get(db, path, { token, method = "GET", env = {} } = {}) {
 const itemOf = (body, key) => body.items.find((item) => item.key === key);
 
 describe("title leaderboard", () => {
-  it("serves ranked demo contributors without needing an identity", async () => {
+  it("serves the leaderboard shape even when no contributors are present", async () => {
     const db = new FakeTitlesD1();
     const { status, body } = await get(db, "/api/v1/title-leaderboard");
     expect(status).toBe(200);
-    expect(body.total).toBeGreaterThanOrEqual(7);
-    expect(body.items.length).toBeGreaterThanOrEqual(7);
-    expect(body.items.map((entry) => entry.rank)).toEqual(body.items.map((_, index) => index + 1));
-    expect(body.items[0]).toMatchObject({ demo: true, name: "林深" });
-    expect(body.items[0].score).toBe(423);
-    expect(body.items[0].titles[0]).toMatchObject({ key: "founder", label: "元老", variant: "red" });
+    expect(body.items).toEqual([]);
+    expect(body.total).toBe(0);
+    expect(body.recent_grants).toEqual([]);
+  });
+
+  it("ranks real contributors and drops rows without a display name", () => {
+    const board = leaderboardBody([
+      { owner: "10001", name: "Alice", plans: 2, comments: 5, fixes: 1, posts: 0, sponsors: 1 },
+      { owner: "31757", name: "", plans: 99, comments: 0, fixes: 18, posts: 0, sponsors: 0 },
+    ], new Map([["10001", [{ key: "author", label: "方案作者", variant: "cyan" }]]]));
+    expect(board.items).toHaveLength(1);
+    expect(board.items[0]).toMatchObject({ rank: 1, owner: "10001", name: "Alice", demo: false });
+    expect(board.items[0].score).toBe(21);
+    expect(board.items[0].titles[0]).toMatchObject({ key: "author", label: "方案作者" });
   });
 
   it("rejects unknown query parameters on the leaderboard", async () => {

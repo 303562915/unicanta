@@ -282,9 +282,20 @@ private fun rememberAvatarMiss(url: String) {
  *
  * 空身份、以及那个不是人的 AI 发送者，都回答空串：[UserAvatar] 收到空串连请求都不发，直接画首字。
  */
+private val BuiltInAvatarUrls = mapOf(
+    "990001" to "https://303562915.github.io/unicanta/avatars/demo-lin.png",
+    "990002" to "https://303562915.github.io/unicanta/avatars/demo-wan.png",
+    "990003" to "https://303562915.github.io/unicanta/avatars/demo-mori.png",
+    "990004" to "https://303562915.github.io/unicanta/avatars/demo-bai.png",
+    "990005" to "https://303562915.github.io/unicanta/avatars/demo-yu.png",
+    "990006" to "https://303562915.github.io/unicanta/avatars/demo-qi.png",
+    "990007" to "https://303562915.github.io/unicanta/avatars/demo-chen.png",
+)
+
 fun personAvatarUrl(owner: String): String {
     val who = owner.trim()
     if (who.isEmpty() || who == AiSender) return ""
+    BuiltInAvatarUrls[who]?.let { return it }
     return ImageBed.fileUrl(ImageBed.avatarId(who))
 }
 
@@ -376,11 +387,16 @@ internal object AvatarLoader {
 
     /** Hub 机型渲染图的源站（`https://api.miuier.com/images/<codename>.png`）。 */
     private const val HUB_IMAGE_HOST = "api.miuier.com"
+    private const val STATIC_AVATAR_HOST = "303562915.github.io"
+    private const val STATIC_AVATAR_PREFIX = "unicanta/avatars/"
 
-    /** [url] 是不是我们自己那台图床上的地址。 */
+    /** [url] 是不是我们自己那台图床或仓库静态头像上的地址。 */
     private fun isOwnImageBed(url: String): Boolean {
         val rest = url.trim().removePrefix("https://").removePrefix("http://")
         val host = rest.substringBefore('/').substringBefore('?')
+        if (host.equals(STATIC_AVATAR_HOST, ignoreCase = true)) {
+            return rest.substringAfter('/', "").startsWith(STATIC_AVATAR_PREFIX)
+        }
         return host.equals(IMAGE_BED_HOST, ignoreCase = true) ||
             host.equals("www.$IMAGE_BED_HOST", ignoreCase = true) ||
             host.equals(HUB_IMAGE_HOST, ignoreCase = true)
