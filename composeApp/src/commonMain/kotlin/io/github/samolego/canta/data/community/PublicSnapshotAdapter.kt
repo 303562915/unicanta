@@ -184,14 +184,43 @@ class PublicSnapshotAdapter<T>(
                 SnapshotRefreshResult.Unavailable
         }
 
-    /** 只返回这次请求的数据；磁盘仍合并保存完整快照，适用于按 ID 定向查询。 */
+    /**
+     * 只返回这次请求的数据，不读取、合并或写入落盘缓存，适用于按 ID 或 owner 定向查询。
+     *
+     * 取凭据、等锁与所有分页共享 [totalBudgetMs]；普通 [refreshDetailed] 的 Busy 语义不变。
+     * [viewerOverride] 仅为兼容现有调用保留，定向读取不依赖查看者缓存。
+     */
     suspend fun refreshSelected(
         limit: Int = 100,
         extraParams: Map<String, String> = emptyMap(),
         viewerOverride: String? = null,
-    ): List<T>? = when (val result = refreshDetailed(limit, extraParams, viewerOverride, mergeWithCache = false)) {
-        is SnapshotRefreshDetailed.Success -> result.rows
-        SnapshotRefreshDetailed.Busy, SnapshotRefreshDetailed.Unavailable -> null
+    ): List<T>? {
+        if (!enabled()) return null
+        val base = baseUrl.trim().trimEnd('/')
+        if (base.isEmpty() || limit !in 1..100) return null
+
+        return try {
+            withTimeoutOrNull(totalBudgetMs) {
+                val proof = tokenOrEmpty()
+                refreshLock.lock()
+                try {
+                    fetchAll(
+                        base = base,
+                        limit = limit,
+                        extraParams = extraParams,
+                        proof = proof,
+                        segment = null,
+                        mergeWithCache = false,
+                    )
+                } finally {
+                    refreshLock.unlock()
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
     }
 
     /** 与 [refreshResult] 同一条读取流程，但保留「并发占用」与「真实失败」的差别。 */

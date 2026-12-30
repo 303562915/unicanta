@@ -30,6 +30,7 @@ import io.github.samolego.canta.data.community.PlanCache
 import io.github.samolego.canta.data.community.PlanSavedStore
 import io.github.samolego.canta.data.community.SharedPlanSavedStore
 import io.github.samolego.canta.data.community.PostDraftStore
+import io.github.samolego.canta.data.community.PostReplyDraftStore
 import io.github.samolego.canta.data.community.PostPositionStore
 import io.github.samolego.canta.data.community.PostReadStore
 import io.github.samolego.canta.data.history.OperationLogStore
@@ -78,6 +79,8 @@ class CantaAppDependencies(
     val deletionList: DeletionListStore,
     /** 帖子草稿：写在本机、按身份分开，发出去成功才删（见 [PostDraftStore]）。 */
     val postDrafts: PostDraftStore,
+    /** 回帖草稿：按身份、帖子和回复目标分别保存在本机（见 [PostReplyDraftStore]）。 */
+    val postReplyDrafts: PostReplyDraftStore,
     /** 帖子的已读痕迹与收藏：都写在本机，不进后端（见 [PostReadStore]）。 */
     val postReads: PostReadStore,
     /** 收起来的方案（见 [PlanSavedStore]）：同样只在本机，收藏页拿着编号去问后端。 */
@@ -172,6 +175,9 @@ object StoredData {
 
     /** 帖子草稿：写在本机，发出去成功才删（见 [PostDraftStore]）。 */
     const val POST_DRAFTS = "post_drafts.json"
+
+    /** 回帖草稿：按身份 / 帖子 / 回复目标分开存（见 [PostReplyDraftStore]）。 */
+    const val POST_REPLY_DRAFTS = "post_reply_drafts.json"
 
     /** 帖子的已读痕迹与收藏（见 [PostReadStore]）：本机的东西，换机不跟着走。 */
     const val POST_READS = "post_reads.json"
@@ -336,6 +342,7 @@ fun cantaAppDependencies(
             history,
         ),
         postDrafts = PostDraftStore(storage(StoredData.POST_DRAFTS)),
+        postReplyDrafts = PostReplyDraftStore(storage(StoredData.POST_REPLY_DRAFTS)),
         postReads = PostReadStore(storage(StoredData.POST_READS)),
         savedPlans = PlanSavedStore(storage(StoredData.PLAN_SAVED)),
         savedSharedPlans = SharedPlanSavedStore(storage(StoredData.SHARED_PLAN_SAVED)),
