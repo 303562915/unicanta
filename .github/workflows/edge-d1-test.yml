@@ -411,7 +411,8 @@ jobs:
             esac
           }
           npx wrangler d1 execute "$EDGE_DB_NAME" --local --config "$WRANGLER_CI" --json --command '
-            SELECT (SELECT count(*) FROM identity_principal) AS principals,
+            SELECT (SELECT count(*) FROM identity_principal
+                     WHERE CAST(user_id AS INTEGER) NOT BETWEEN 990001 AND 990007) AS principals,
                    (SELECT count(*) FROM identity_credential_fingerprint) AS credentials,
                    (SELECT count(*) FROM identity_ban) AS bans;
           ' > "$RUNNER_TEMP/identity.json"
@@ -426,7 +427,7 @@ jobs:
               console.error(`identity tables must start empty, got ${JSON.stringify(row)}`);
               process.exit(1);
             }
-            console.log("private identity tables start empty; no shadow identity exists yet");
+            console.log("private identity tables contain only the seeded demo profiles; no shadow identity exists yet");
           '
           expect_identity_rejection "uppercase credential fingerprint" "
             INSERT INTO identity_credential_fingerprint (fingerprint, user_id, kind, created_at, last_seen_at)
