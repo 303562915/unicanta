@@ -88,6 +88,7 @@ import io.github.samolego.canta.generated.resources.ts_rank_points_unit
 import io.github.samolego.canta.generated.resources.ts_rank_posts
 import io.github.samolego.canta.generated.resources.ts_rank_sponsors
 import io.github.samolego.canta.generated.resources.ts_rank_subtitle
+import io.github.samolego.canta.ui.fl.isDark
 import io.github.samolego.canta.generated.resources.ts_rank_title
 import io.github.samolego.canta.generated.resources.ts_section_auto
 import io.github.samolego.canta.generated.resources.ts_section_manual

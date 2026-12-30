@@ -77,6 +77,7 @@ import io.github.samolego.canta.generated.resources.plan_upload_net_ok
 import io.github.samolego.canta.generated.resources.plan_upload_net_retry
 import io.github.samolego.canta.generated.resources.plan_upload_no_candidates
 import io.github.samolego.canta.generated.resources.plan_upload_note_label
+import io.github.samolego.canta.generated.resources.plan_upload_note_rule
 import io.github.samolego.canta.generated.resources.plan_upload_publishing
 import io.github.samolego.canta.generated.resources.plan_upload_row_awaiting
 import io.github.samolego.canta.generated.resources.plan_upload_row_verified
@@ -94,6 +95,7 @@ import io.github.samolego.canta.generated.resources.plan_upload_submit
 import io.github.samolego.canta.generated.resources.plan_upload_target_hint
 import io.github.samolego.canta.generated.resources.plan_upload_target_label
 import io.github.samolego.canta.generated.resources.plan_upload_target_new
+import io.github.samolego.canta.generated.resources.plan_upload_wait_hint
 import io.github.samolego.canta.ui.component.AppIconImage
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.colorOf
@@ -126,6 +128,10 @@ private val CANDIDATE_ICON = 28.dp
 
 /** How much of the window the sheet asks for: it is meant to be a page, not a popup. */
 private const val SHEET_HEIGHT_FRACTION: Float = 0.92f
+
+private const val PLAN_TITLE_MAX = 12
+private const val PLAN_NOTE_MIN = 21
+private const val PLAN_NOTE_MAX = 200
 
 /** 主题胶囊的定宽：横滑时每格一样宽，滑起来不会忽宽忽窄；标签短（「精简AI」）也不缩。 */
 private val PICK_WIDTH = 96.dp
@@ -334,9 +340,19 @@ fun UploadPlanDialog(
     }
     // Only proven packages count, whatever was passed in: the tick list is filtered by the check.
     val provenSelection = selected.filter { it in verified }
+    val titleTrimmed = title.trim()
+    val noteTrimmed = note.trim()
+    val titleOk = titleTrimmed.length in 1..PLAN_TITLE_MAX
+    val noteOk = noteTrimmed.length >= PLAN_NOTE_MIN
     // Nothing goes up on a phone that cannot reach the backend: the button stays dead until the
     // preflight answered yes, and the card above says what to do when it answered no.
-    val mayPublish = title.isNotBlank() && provenSelection.isNotEmpty() && !publishing && reachable == true
+    val mayPublish = titleOk && noteOk && provenSelection.isNotEmpty() && !publishing && reachable == true
+    // 方案名有 12 字上限：型号能一起放下就带上，放不下就只留分类名，不截断成半截型号。
+    val fitTitle: (String) -> String = { base ->
+        val name = base.trim()
+        val withDevice = if (deviceName.isBlank()) name else "$name · $deviceName"
+        (if (withDevice.length <= PLAN_TITLE_MAX) withDevice else name).take(PLAN_TITLE_MAX)
+    }
 
     // 选「新建方案」= 0；选某条已有方案 = 更新它（预填它的名字、说明与包列表）。
     val pickTarget: (CommunityPlan?) -> Unit = { plan ->
@@ -345,14 +361,14 @@ fun UploadPlanDialog(
             targetPlanId = 0L
             selected = candidates.filter { it.packageName in verified }.map { it.packageName }
             if (previous != null) {
-                if (title == previous.title.take(40)) title = ""
-                if (note == previous.note.take(200)) note = ""
+                if (title == previous.title.take(PLAN_TITLE_MAX)) title = ""
+                if (note == previous.note.take(PLAN_NOTE_MAX)) note = ""
                 autoNamed = ""
             }
         } else {
             targetPlanId = plan.id
-            title = plan.title.take(40)
-            note = plan.note.take(200)
+            title = plan.title.take(PLAN_TITLE_MAX)
+            note = plan.note.take(PLAN_NOTE_MAX)
             autoNamed = ""
             selected = candidates
                 .filter { it.packageName in plan.packages && it.packageName in verified }
@@ -459,6 +475,14 @@ fun UploadPlanDialog(
                             NetCard(reachable = reachable, checking = checking, onRecheck = onRecheck)
                         }
                         item("state") { StateCard(gate = gate, awaiting = candidates.size - uploadable.size) }
+                        item("wait") {
+                            Text(
+                                text = stringResource(Res.string.plan_upload_wait_hint),
+                                fontSize = 11.sp,
+                                lineHeight = 15.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         item("device") { DeviceCard(profile = profile, totalCount = candidates.size) }
                         if (existingPlans.isNotEmpty()) {
                             item("target") {
@@ -538,9 +562,9 @@ fun UploadPlanDialog(
                                     // 勾这一类的同时把名字也填上：方案名 = 分类 + 本机型号。
                                     // 只在「还没改过名字」或「名字就是上一次自动填的」时才写，手动打过的名字不动。
                                     if (!turningOff) {
-                                        val suggested = if (deviceName.isBlank()) label else "$label · $deviceName"
+                                        val suggested = fitTitle(label)
                                         if (title.isBlank() || title == autoNamed) {
-                                            title = suggested.take(40)
+                                            title = suggested
                                             autoNamed = title
                                         }
                                     }
@@ -579,19 +603,17 @@ fun UploadPlanDialog(
                         item("name") {
                             OutlinedTextField(
                                 value = title,
-                                onValueChange = { if (it.length <= 40) title = it },
+                                onValueChange = { if (it.length <= PLAN_TITLE_MAX) title = it },
                                 label = { Text(stringResource(Res.string.plan_upload_name_label), fontSize = 12.sp) },
                                 // 名字后面带上本机型号，社区列表里一眼能看出这是哪台机器上的方案。
                                 trailingIcon = if (deviceName.isNotBlank()) {
                                     {
                                         TextButton(onClick = {
-                                            title = (if (title.isBlank()) {
-                                                deviceName
-                                            } else if (title.contains(deviceName)) {
-                                                title
-                                            } else {
-                                                "$title · $deviceName"
-                                            }).take(40)
+                                            title = when {
+                                                title.isBlank() -> deviceName.take(PLAN_TITLE_MAX)
+                                                title.contains(deviceName) -> title
+                                                else -> fitTitle(title)
+                                            }
                                             autoNamed = title
                                         }) {
                                             Text("+型号", fontSize = 10.sp)
@@ -618,11 +640,7 @@ fun UploadPlanDialog(
                                     val preset = PLAN_NAME_PRESETS[index]
                                     // 「点了这一格」按前缀判断：自动填进去的可能是「遥测诊断 · Redmi K70」。
                                     val picked = title.trim() == preset || title.startsWith("$preset · ")
-                                    val suggestion = if (deviceName.isBlank()) {
-                                        preset
-                                    } else {
-                                        "$preset · $deviceName".take(40)
-                                    }
+                                    val suggestion = fitTitle(preset)
                                     Text(
                                         text = preset,
                                         fontSize = 11.sp,
@@ -659,8 +677,15 @@ fun UploadPlanDialog(
                         item("note") {
                             OutlinedTextField(
                                 value = note,
-                                onValueChange = { if (it.length <= 200) note = it },
+                                onValueChange = { if (it.length <= PLAN_NOTE_MAX) note = it },
                                 label = { Text(stringResource(Res.string.plan_upload_note_label), fontSize = 12.sp) },
+                                isError = note.isNotEmpty() && !noteOk,
+                                supportingText = {
+                                    Text(
+                                        text = stringResource(Res.string.plan_upload_note_rule),
+                                        fontSize = 11.sp,
+                                    )
+                                },
                                 minLines = 2,
                                 maxLines = 3,
                                 modifier = Modifier.fillMaxWidth(),

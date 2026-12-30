@@ -92,7 +92,8 @@ const STAMP_SHARE_VALUE = 0.55;
 const MAX_VOTER_NAME_LENGTH = 40;
 
 // ---------------------------------------------------------------- 方案
-const MAX_PLAN_TITLE_LENGTH = 120;
+const MAX_PLAN_TITLE_LENGTH = 12;
+const MIN_PLAN_NOTE_LENGTH = 21;
 const MAX_PLAN_NOTE_LENGTH = 2000;
 const MAX_PLAN_PACKAGES = 200;
 const MAX_PACKAGE_NAME_LENGTH = 200;
@@ -595,6 +596,14 @@ function parsePlanPayload(payload, now) {
   // 没带的字段留 null：更新那条路靠 SQL 的 coalesce 保留旧值（原函数也是 coalesce），
   // 插入那条路在 submitPlan 里补默认值（'unknown' / 'Untitled' / 0）。
   const optional = (value, limit) => (typeof value === "string" ? value.trim().slice(0, limit) : null);
+  const title = optional(plan.title, MAX_PLAN_TITLE_LENGTH + 1);
+  if (title === null || title.length === 0 || title.length > MAX_PLAN_TITLE_LENGTH) {
+    return { field: "title" };
+  }
+  const note = optional(plan.note, MAX_PLAN_NOTE_LENGTH + 1);
+  if (note === null || note.length < MIN_PLAN_NOTE_LENGTH || note.length > MAX_PLAN_NOTE_LENGTH) {
+    return { field: "note" };
+  }
 
   return {
     value: {
@@ -604,8 +613,8 @@ function parsePlanPayload(payload, now) {
       marketName: optional(plan.market_name, MAX_MARKET_NAME_LENGTH),
       codename: optional(plan.codename, MAX_CODENAME_LENGTH),
       romBuild: optional(plan.rom_build, MAX_ROM_BUILD_LENGTH),
-      title: optional(plan.title, MAX_PLAN_TITLE_LENGTH),
-      note: optional(plan.note, MAX_PLAN_NOTE_LENGTH),
+      title,
+      note,
       reporter: optional(plan.reporter, MAX_REPORTER_LENGTH),
       romVersion: plan.rom_version === undefined || plan.rom_version === null ? null : romVersion,
       sdk: plan.sdk === undefined || plan.sdk === null ? null : sdk,
@@ -983,14 +992,14 @@ async function consumeChallenge(env, nonce, ip, now) {
 async function submitPlan(env, identity, parsed, request, now) {
   const ip = clientIp(request);
   const stamp = canonicalUtc(now);
+  // 身份只认请求头 token，所以 owner 一定是它（原函数是 identity_of(token) ?? 自报 owner）。
+  const owner = identity.userId;
 
   if (parsed.nonce !== "") {
     const ok = await consumeChallenge(env, parsed.nonce, ip, now);
     if (!ok) return invalid("nonce");
   }
   const proofLevel = parsed.nonce !== "" ? "challenge" : "self-reported";
-  // 身份只认请求头 token，所以 owner 一定是它（原函数是 identity_of(token) ?? 自报 owner）。
-  const owner = identity.userId;
   const reporter = parsed.reporter ?? owner;
   const packagesJson = JSON.stringify(parsed.packages);
   // 没带营销名（三星这类没有系统属性的机型）→ 按 model 查 device_names 补；查不到保留原值。

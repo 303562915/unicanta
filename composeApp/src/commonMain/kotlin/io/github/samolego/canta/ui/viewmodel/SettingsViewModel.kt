@@ -282,9 +282,6 @@ class SettingsViewModel(
     val launchPattern = settingsStore.launchPatternFlow.state(settingsStore.launchPatternNow)
     val launchPasswordVerifier = settingsStore.launchPasswordVerifierFlow.state(settingsStore.launchPasswordVerifierNow)
 
-    /** Whether the "no VPN" reminder was turned off for good; off unless the reader said so. */
-    val hideVpnNotice = settingsStore.hideVpnNoticeFlow.state(false)
-
     /**
      * The question the start-up lock asks and the date that answers it; both empty means no lock.
      *
@@ -695,9 +692,6 @@ class SettingsViewModel(
     fun saveLaunchUnlockMode(mode: String) = saveLaunchUnlockConfig(mode)
     fun saveLaunchPattern(pattern: String) = saveLaunchUnlockConfig("pattern", pattern)
     fun saveLaunchPasswordVerifier(verifier: String) = saveLaunchUnlockConfig("password", passwordVerifier = verifier)
-
-    /** "不再提示" on the proxy reminder: persisted, so the next start does not ask again. */
-    fun saveHideVpnNotice(hide: Boolean) = save { setHideVpnNotice(hide) }
 
     /**
      * Sets the start-up lock to [questionId] answered by [answer] (`YYYY-MM-DD`), or clears it when

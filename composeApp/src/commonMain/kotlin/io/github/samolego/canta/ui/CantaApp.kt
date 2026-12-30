@@ -96,7 +96,6 @@ import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.core.DeviceUser
 import io.github.samolego.canta.core.PrivilegeChoice
 import io.github.samolego.canta.core.PrivilegeKind
-import io.github.samolego.canta.data.community.BackendHealth
 import io.github.samolego.canta.data.community.BannedUsers
 import io.github.samolego.canta.data.community.CdkStore
 import io.github.samolego.canta.data.community.COMMENT_KIND_AIRPORT
@@ -118,6 +117,7 @@ import io.github.samolego.canta.data.community.HyperOSReviewStore
 import io.github.samolego.canta.data.community.LevelFixRepository
 import io.github.samolego.canta.data.community.OfficialGroups
 import io.github.samolego.canta.data.community.PlanRepository
+import io.github.samolego.canta.data.community.PlansByOwnerResult
 import io.github.samolego.canta.data.community.SharedPlanStore
 import io.github.samolego.canta.data.battery.BatteryHealthStore
 import io.github.samolego.canta.data.community.BugFeedbackStore
@@ -163,9 +163,6 @@ import io.github.samolego.canta.generated.resources.tab_mine
 import io.github.samolego.canta.generated.resources.tab_posts
 import io.github.samolego.canta.generated.resources.tab_rules
 import io.github.samolego.canta.generated.resources.tab_tweaks
-import io.github.samolego.canta.generated.resources.vpn_notice_never
-import io.github.samolego.canta.generated.resources.vpn_notice_switch_network
-import io.github.samolego.canta.generated.resources.vpn_notice_text
 import io.github.samolego.canta.ui.AppsTab
 import io.github.samolego.canta.ui.AppsType
 import io.github.samolego.canta.ui.dialog.CrashReportDialog
@@ -397,31 +394,6 @@ private fun NavBackStackEntry.isTabRoute(): Boolean {
  * The About page keeps its own explicit "check now", so anyone impatient has a button.
  */
 private const val UPDATE_CHECK_INTERVAL_MILLIS = 300_000L
-
-/**
- * 已经确认断了之后，问「好了没有」的退避间隔：第一次 30 秒，之后翻倍，封顶 5 分钟。
- *
- * 提示本身由事实驱动（[BackendHealth.networkTrouble]，确认探测连着两次没答上来才置 true），不是
- * 靠 `isVpnActive()` 硬判。人可能已经出去把 VPN 打开了，所以不能完全不问；
- * 但后端 503 的时候也不能催 —— 每次探测自己就是三发请求（HEAD + GET 兜底），
- * 而后端越不稳、这个 effect 被状态变化重启得越勤，就是它 2026-11-26 那天占到全部请求 33% 的原因。
- *
- * 退避到 5 分钟的代价只是一条提示晚几分钟消失；换回来的是后端在恢复期不再被自己的客户端捶。
- * 真正的恢复信号来自**任何一个真实请求**成功（打开页面、发消息、切 tab 都会 answer 一次），
- * 那条路会先调 `reportReachable()`，不等这里。
- */
-private const val BACKEND_PROBE_FIRST_DELAY_MILLIS = 30_000L
-private const val BACKEND_PROBE_MAX_DELAY_MILLIS = 300_000L
-
-/**
- * 提示出现之前，确认探测要连着几次都没答上来，以及两次之间留多久。
- *
- * 单次请求失败不算断网：冷启动那几百毫秒里网络栈、DNS、代理都还没就绪，切页面时的一次超时、
- * 后台被系统压住的那一拍，都会让一个请求失败。留一秒再探一次，两次都没回音才认账——
- * 这条提示只在检测过之后才出现，不是"有请求失败就弹"。
- */
-private const val BACKEND_CONFIRM_ATTEMPTS = 2
-private const val BACKEND_CONFIRM_GAP_MILLIS = 1_000L
 
 /**
  * App 退到后台之后多久问一次「有没有新消息」，用来决定要不要弹通知栏。
@@ -1421,62 +1393,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
             tabSwipeSlide = null
         }
     }
-
-    // 不在启动时问"有没有 VPN"。那是在猜原因：分流规则、公司网络、桌面版都没有 VPN 网卡照样通，
-    // 节点挂了的 VPN 有网卡也照样不通，猜错就是每次启动都打扰一遍用得好好的人。
-    // 顺序反过来：先把社区数据正常拉一遍（预加载），拉得动就什么都不说；某次请求真的没答上来，
-    // 只登记成"可疑"（BackendHealth.suspicion），由下面这段确认探测连着两次都没回音才让提示出现。
-    var backendProbeTick by remember { mutableIntStateOf(0) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { backendProbeTick++ }
-    val backendTrouble by BackendHealth.networkTrouble.collectAsStateWithLifecycle()
-    val backendSuspicion by BackendHealth.suspicion.collectAsStateWithLifecycle()
-    // 只有"可疑"或"提示已挂着"时才花这份钱：确认断了之后按**指数退避**问"好了没有"，
-    // 别的时候一次都不探（启动那一次除外，它建立的是"这台手机现在通"这个事实）。
-    //
-    // 为什么从「固定 60 秒」改成退避（2026-11-26 实测教训）：
-    //   后端 503 的时候，这个 effect 的 key 里有 `backendTrouble` / `backendSuspicion`，
-    //   而每次探测结果都会改 `BackendHealth`，状态一变就把 effect 重启一遍 ——
-    //   于是「后端越不稳，探测越频繁」，把 60 秒一次的礼貌询问变成了几十秒内连发
-    //   一串 `HEAD /rpc/`（实测 30 分钟内 186 次，占全部请求的 33%，而且全被 503）。
-    //   后端本来就在喘，再被自己的客户端持续捶，是正反馈。
-    //
-    //   现在：第一次 30 秒，之后 60 / 120 / 240 / 300 封顶。一次都没答上来就继续按 300 秒
-    //   等着，不去催。链路恢复的那一刻，任何一个真实请求（打开页面、发消息、切 tab）
-    //   都会先 answer 一次，`reportReachable()` 由那条路触发，不靠这里死等。
-    LaunchedEffect(backendTrouble, backendSuspicion, backendProbeTick, appVisible) {
-        if (!appVisible) return@LaunchedEffect
-        // 还没确认断：要连着两次都没答上来才算；已经确认断了：这一次只是在问"好了没有"。
-        val attempts = if (backendTrouble) 1 else BACKEND_CONFIRM_ATTEMPTS
-        var reachable = false
-        for (attempt in 0 until attempts) {
-            if (attempt > 0) delay(BACKEND_CONFIRM_GAP_MILLIS)
-            reachable = communityRepository.isReachable()
-            if (reachable) break
-        }
-        if (reachable) {
-            BackendHealth.reportReachable()
-            return@LaunchedEffect
-        }
-        // 连 attempts 次都没答上来：到这一步才认账，提示这时才出现。
-        BackendHealth.confirmUnreachable()
-        var wait = BACKEND_PROBE_FIRST_DELAY_MILLIS
-        while (true) {
-            delay(wait)
-            if (communityRepository.isReachable()) {
-                BackendHealth.reportReachable()
-                break
-            }
-            wait = (wait * 2).coerceAtMost(BACKEND_PROBE_MAX_DELAY_MILLIS)
-        }
-    }
-
-    val hideVpnNotice by settingsViewModel.hideVpnNotice.collectAsStateWithLifecycle()
-    // 提示只在"真的连不上"时出现，链路恢复（任何一次请求答了话）就自己走开。
-    // "不再提示"是持久化的用户选择；点掉一次只算这一次故障，下一次故障仍然会说话。
-    var vpnNoticeDismissed by remember { mutableStateOf(false) }
-    LaunchedEffect(backendTrouble) { if (!backendTrouble) vpnNoticeDismissed = false }
-    val vpnNoticeVisible = backendTrouble && !hideVpnNotice && !vpnNoticeDismissed && appVisible &&
-        currentRoute != null && currentRoute != Screen.Onboarding.route
 
     // The inbox: everything that happened to what this install wrote, counted for the red dot on
     // the app list's bar and in Settings. That is no longer "replies" alone — a heart on a comment
@@ -2830,6 +2746,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     platform = platform,
                     store = postStore,
                     drafts = deps.postDrafts,
+                    replyDrafts = deps.postReplyDrafts,
                     uploadPostImage = { bytes -> communityRepository.uploadCommentImage(bytes) },
                     reads = deps.postReads,
                     // 详情页"上次读到哪儿"的本机记录（见 [PostPositionStore]）：
@@ -2892,6 +2809,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     platform = platform,
                     store = postStore,
                     drafts = deps.postDrafts,
+                    replyDrafts = deps.postReplyDrafts,
                     uploadPostImage = { bytes -> communityRepository.uploadCommentImage(bytes) },
                     reads = deps.postReads,
                     positions = deps.postPositions,
@@ -2936,6 +2854,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     platform = platform,
                     store = postStore,
                     drafts = deps.postDrafts,
+                    replyDrafts = deps.postReplyDrafts,
                     uploadPostImage = { bytes -> communityRepository.uploadCommentImage(bytes) },
                     reads = deps.postReads,
                     // 详情页"上次读到哪儿"的本机记录（见 [PostPositionStore]）：
@@ -2995,6 +2914,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     platform = platform,
                     store = postStore,
                     drafts = deps.postDrafts,
+                    replyDrafts = deps.postReplyDrafts,
                     uploadPostImage = { bytes -> communityRepository.uploadCommentImage(bytes) },
                     reads = deps.postReads,
                     // 详情页"上次读到哪儿"的本机记录（见 [PostPositionStore]）：
@@ -3258,10 +3178,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 )
             }
             backPreviewComposable(route = Screen.Mine.route) {
-                // 「我的方案」那行右边的数量要按身份问（`plans_by_owner`），而身份是异步读的：
-                // 先空着，读到之后 `MineScreen` 里那个 effect 会自己再问一次。
-                var mineIdentity by remember { mutableStateOf(Identity("")) }
-                LaunchedEffect(Unit) { mineIdentity = DeviceIdentity.current(deps.settings) }
+                val mineIdentity = writtenIdentity
                 MineScreen(
                     settingsViewModel = settingsViewModel,
                     onOpenSettings = { navController.navigate(Screen.Settings.route) },
@@ -3325,7 +3242,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     // Same dot as the bar's: the about page behind this row is where updates live.
                     updateAvailable = updateAvailable,
                     communityRepository = communityRepository,
-                    owner = mineIdentity.owner.ifEmpty { mineIdentity.token },
+                    owner = mineIdentity.owner,
                     // 收藏页里有内容更新：在「收藏」这一行点一个红点，和「关于」那行的更新点一个道理。
                     favoritesUpdated = favoritesUpdated,
                     // 收藏页：方案与帖子两栏，都只在本机（见 PlanSavedStore / PostReadStore）。
@@ -3385,34 +3302,27 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 )
             }
             backPreviewComposable(route = Screen.Profile.route) {
-                // 身份号要异步读（DeviceIdentity 是 suspend 的），名字与头像直链则跟着设置走；
-                // 两个计数由这里用现成的仓储拉一次，拉不到就传 null，页面不画那一组。
-                var profileIdentity by remember { mutableStateOf(Identity("")) }
-                var profilePlanCount by remember { mutableStateOf<Int?>(null) }
-                var profileCommentCount by remember { mutableStateOf<Int?>(null) }
-                var profileBio by remember { mutableStateOf("") }
+                val profileIdentity = writtenIdentity
+                var profilePlanCount by remember(profileIdentity) { mutableStateOf<Int?>(null) }
+                var profileCommentCount by remember(profileIdentity) { mutableStateOf<Int?>(null) }
+                var profileBio by remember(profileIdentity) { mutableStateOf("") }
                 val myName by settingsViewModel.userName.collectAsStateWithLifecycle()
                 val recoveryCodeSet by settingsViewModel.recoveryCodeSet.collectAsStateWithLifecycle()
-                // 清应用数据后 token/身份号是由 DeviceIdentity 的 syncName 异步恢复的；
-                // 只读一次会拿到恢复前的新 token（owner 为空），个人资料里的邮箱也就读空。
-                // 跟着存储里的身份号重读，恢复完成那一刻页面和邮箱都会重新取。
-                LaunchedEffect(identityUserId) {
-                    val identity = DeviceIdentity.current(deps.settings)
-                    profileIdentity = identity
-                    val owner = identity.owner
+                LaunchedEffect(profileIdentity) {
+                    val owner = profileIdentity.owner
                     if (owner.isNotEmpty()) {
                         // 简介从主页接口读：进「编辑资料」页时预填当前简介。
                         profileBio = runCatching {
                             socialRepository.userProfile(owner)?.bio.orEmpty()
                         }.getOrDefault("")
                         // 两次读各自成败：一次失败不该把另一个数字也变成 null。
-                        profilePlanCount = runCatching {
-                            communityRepository.plansByOwner(owner).size
-                        }.getOrNull()
+                        profilePlanCount =
+                            (communityRepository.plansByOwnerResult(owner) as? PlansByOwnerResult.Success)
+                                ?.plans?.size
                         // 评论是分页的（第一页 + 有没有下一页）：这里只取第一页的条数，
                         // hasMore 不影响显示，页面那一行只是"大概写了多少"。
                         profileCommentCount = runCatching {
-                            communityRepository.myCommentsPage(owner, identity.token).items.size
+                            communityRepository.myCommentsPage(owner, profileIdentity.token).items.size
                         }.getOrNull()
                     }
                 }
@@ -3701,21 +3611,18 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                             args.read { if (contains("owner")) getString("owner") else null }
                         }.getOrNull()
                     }.orEmpty()
-                var profileIdentity by remember { mutableStateOf(DeviceIdentity.remembered() ?: Identity("")) }
-                LaunchedEffect(owner, writtenIdentity.token, writtenIdentity.userId) {
-                    profileIdentity = DeviceIdentity.current(deps.settings)
-                }
+                val profileIdentity = writtenIdentity
                 UserProfileScreen(
                     repository = communityRepository,
                     social = socialRepository,
                     owner = owner,
-                    viewer = profileIdentity.owner.ifEmpty { profileIdentity.token },
+                    viewer = profileIdentity.owner,
                     onOpenPlan = { id -> navController.navigate(Screen.PlanDetail.routeFor(id)) },
                     onOpenChat = { peer ->
                         // 从主页点私信：开一个会话再进去，dm_open 对已有会话是复用的。
                         coroutineScope.launch {
-                            val self = profileIdentity.owner.ifEmpty { profileIdentity.token }
-                            val opened = socialRepository.openDm(self, peer)
+                            val self = profileIdentity.owner
+                            val opened = if (self.isNotEmpty()) socialRepository.openDm(self, peer) else null
                             if (opened != null && opened > 0L) {
                                 navController.navigate(Screen.Chat.routeFor(opened))
                             } else {
@@ -3838,14 +3745,13 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 // 评论和互动都在「消息 → 互动消息」里，这一页只剩「我上传过什么」。
                 // 身份绑定是异步的：首帧可能还没有号码。只把已经写进设置的十进制身份号
                 // 传给 plans_by_owner，绝不能把 32 位 token 当 owner，否则必然查不到。
-                var myProfile by remember { mutableStateOf<DeviceProfile?>(null) }
-                LaunchedEffect(identityUserId, writtenIdentity.token) {
+                var myProfile by remember(writtenIdentity) { mutableStateOf<DeviceProfile?>(null) }
+                LaunchedEffect(writtenIdentity) {
                     myProfile = handler.deviceProfile()
                 }
-                val myPlansOwner = identityUserId.takeIf { it > 0L }?.toString().orEmpty()
                 MyPlansScreen(
                     repository = communityRepository,
-                    owner = myPlansOwner,
+                    owner = writtenIdentity.owner,
                     token = writtenIdentity.token,
                     onOpenPlan = { id -> navController.navigate(Screen.PlanDetail.routeFor(id)) },
                     profile = myProfile,
@@ -4457,28 +4363,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
             )
         }
 
-        // The reminder covers every page: it is about the request that did not come back, not about
-        // whichever page happens to be open. It appears only after a real failure — see the
-        // BackendHealth check above — so a working network never sees it.
-        if (vpnNoticeVisible) {
-            VpnNoticeCard(
-                text = stringResource(Res.string.vpn_notice_text),
-                switchLabel = stringResource(Res.string.vpn_notice_switch_network),
-                neverLabel = stringResource(Res.string.vpn_notice_never),
-                onSwitchNetwork = {
-                    if (platform.openNetworkSettings()) vpnNoticeDismissed = true
-                },
-                onNeverShow = {
-                    vpnNoticeDismissed = true
-                    settingsViewModel.saveHideVpnNotice(true)
-                },
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .statusBarsPadding()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-            )
-        }
-
         CompositionLocalProvider(LocalGlassMenuHost provides glassMenuHost) {
             GlassMenuHost(
                 host = glassMenuHost,
@@ -4584,55 +4468,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 },
                 onSkip = {},
             )
-        }
-    }
-}
-
-/**
- * 连不上社区服务时的提示：一句说清现在发生了什么，和两个真正有用的动作——换网络、别再提醒。
- *
- * 它故意不是对话框：它浮在页面上，断网时应用列表照样能用，这也正是"不开也能用"的意思。
- * 触发条件是**请求真的没答上来**，不是看有没有 VPN 网卡，所以它出现时说的就是事实。
- */
-@Composable
-private fun VpnNoticeCard(
-    text: String,
-    switchLabel: String,
-    neverLabel: String,
-    onSwitchNetwork: () -> Unit,
-    onNeverShow: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val scheme = MaterialTheme.colorScheme
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = scheme.surfaceVariant,
-        contentColor = scheme.onSurfaceVariant,
-        shadowElevation = 8.dp,
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-            Text(text = text, style = FlText.caption1, color = scheme.onSurfaceVariant)
-            Row(
-                modifier = Modifier.padding(top = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TextButton(onClick = onSwitchNetwork) {
-                    Text(
-                        text = switchLabel,
-                        style = FlText.caption1,
-                        color = scheme.primary,
-                    )
-                }
-                TextButton(onClick = onNeverShow) {
-                    Text(
-                        text = neverLabel,
-                        style = FlText.caption1,
-                        color = scheme.onSurfaceVariant,
-                    )
-                }
-            }
         }
     }
 }
