@@ -9,6 +9,7 @@ import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
 import { adminConsole } from "./admin-console.js";
+import { readTitles } from "./title-read.js";
 import { splitStatements } from "../scripts/sql-statements.mjs";
 import { hyperosReviews } from "./hyperos-reviews.js";
 import { hmacFingerprint } from "./identity.js";
@@ -260,6 +261,25 @@ describe("admin management — 用户修正提交筛选", () => {
     const notSubmitted = await authed(env, "users-v2", { has_fix: "false", limit: 50, offset: 0 });
     expect(notSubmitted.json.items.map((row) => row.id)).toEqual(["10003"]);
     expect((await authed(env, "users-v2", { has_fix: "maybe" })).status).toBe(400);
+  });
+});
+
+describe("admin management — 称号贡献排行榜", () => {
+  it("真实 D1 schema 上聚合贡献者并混入榜单示例账号", async () => {
+    const env = makeEnv();
+    seedUser(env);
+    env.DB.run(
+      `INSERT INTO comments (id, kind, target, author, author_id, device_model, system_name, body, created_at, deleted_at, origin)
+       VALUES ('990001', 'plan', '1', 'Alice', '10001', 'Pixel', 'Android', 'hello', ?, NULL, 'local')`,
+      S,
+    );
+    const response = await readTitles(new Request("https://edge.test/api/v1/title-leaderboard"), env);
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.items.length).toBeGreaterThanOrEqual(8);
+    expect(body.items.some((item) => item.name === "Alice" && item.comments === 1)).toBe(true);
+    expect(body.items.some((item) => item.name === "林深" && item.demo === true)).toBe(true);
+    expect(body.items.map((item) => item.rank)).toEqual(body.items.map((_, index) => index + 1));
   });
 });
 

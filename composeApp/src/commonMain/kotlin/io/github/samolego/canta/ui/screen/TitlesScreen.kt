@@ -1,10 +1,23 @@
 package io.github.samolego.canta.ui.screen
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,11 +26,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -30,42 +45,72 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.samolego.canta.data.community.TitleItem
+import io.github.samolego.canta.data.community.TitleLeaderboard
+import io.github.samolego.canta.data.community.TitleLeaderboardEntry
 import io.github.samolego.canta.data.community.TitleSheet
 import io.github.samolego.canta.data.community.TitleStore
 import io.github.samolego.canta.data.community.UserTitle
-import io.github.samolego.canta.ui.component.AppLinkGroup
-import io.github.samolego.canta.ui.component.TitleChip
-import io.github.samolego.canta.ui.component.titleColorOf
-import io.github.samolego.canta.ui.component.titleMutedColor
-import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.generated.resources.Res
-import org.jetbrains.compose.resources.stringResource
 import io.github.samolego.canta.generated.resources.ts_auto_note
 import io.github.samolego.canta.generated.resources.ts_backend_none
 import io.github.samolego.canta.generated.resources.ts_coverage
 import io.github.samolego.canta.generated.resources.ts_earned_n
 import io.github.samolego.canta.generated.resources.ts_have
+import io.github.samolego.canta.generated.resources.ts_hero_kicker
+import io.github.samolego.canta.generated.resources.ts_hero_subtitle
 import io.github.samolego.canta.generated.resources.ts_intro
 import io.github.samolego.canta.generated.resources.ts_load_failed
 import io.github.samolego.canta.generated.resources.ts_loading
 import io.github.samolego.canta.generated.resources.ts_no_identity
 import io.github.samolego.canta.generated.resources.ts_not_have
+import io.github.samolego.canta.generated.resources.ts_progress_label
+import io.github.samolego.canta.generated.resources.ts_rank_comments
+import io.github.samolego.canta.generated.resources.ts_rank_empty
+import io.github.samolego.canta.generated.resources.ts_rank_failed
+import io.github.samolego.canta.generated.resources.ts_rank_fixes
+import io.github.samolego.canta.generated.resources.ts_rank_loading
+import io.github.samolego.canta.generated.resources.ts_rank_people
+import io.github.samolego.canta.generated.resources.ts_rank_plans
+import io.github.samolego.canta.generated.resources.ts_rank_points_unit
+import io.github.samolego.canta.generated.resources.ts_rank_posts
+import io.github.samolego.canta.generated.resources.ts_rank_sponsors
+import io.github.samolego.canta.generated.resources.ts_rank_subtitle
+import io.github.samolego.canta.generated.resources.ts_rank_title
 import io.github.samolego.canta.generated.resources.ts_section_auto
 import io.github.samolego.canta.generated.resources.ts_section_manual
+import io.github.samolego.canta.generated.resources.ts_tab_rank
+import io.github.samolego.canta.generated.resources.ts_tab_titles
 import io.github.samolego.canta.generated.resources.ts_title
+import io.github.samolego.canta.ui.component.ScreenTopBar
+import io.github.samolego.canta.ui.component.TitleChip
+import io.github.samolego.canta.ui.component.titleColorOf
+import io.github.samolego.canta.ui.component.titleMutedColor
+import io.github.samolego.canta.ui.fl.FlSegment
+import io.github.samolego.canta.ui.fl.FlSegmentedControl
+import kotlinx.coroutines.delay
+import org.jetbrains.compose.resources.stringResource
+import kotlin.math.roundToInt
+
+private enum class TitlesTab { Collection, Ranking }
 
 /**
- * 称号页：全部称号、获得条件，以及这个身份的进度。
+ * 称号页：称号图鉴、收集进度和社区贡献排行榜。
  *
- * 目录与判定都来自后端 `titles_for()`（[TitleStore]），这一页不自己写条件——评价那条
- * 「50 条且覆盖 15 个页面」如果两端各写一份，迟早会有一边先改、另一边还按旧规则发称号。
- *
- * [owner] 为空也照开：没绑号的人也能看这一页的介绍，只是每项都画未获得。
+ * 页面只读取后端 `titles_for` 的目录/判定结果；视觉上使用 Compose 原生弹簧、渐变、数字滚动和
+ * 进度动画，风格对齐项目的液态玻璃卡片。
  */
 @Composable
 fun TitlesScreen(
@@ -76,6 +121,10 @@ fun TitlesScreen(
     var sheet by remember(owner) { mutableStateOf<TitleSheet?>(null) }
     var loading by remember(owner) { mutableStateOf(true) }
     var failed by remember(owner) { mutableStateOf(false) }
+    var selectedTab by remember { mutableStateOf(TitlesTab.Collection) }
+    var leaderboard by remember { mutableStateOf<TitleLeaderboard?>(null) }
+    var leaderboardLoading by remember { mutableStateOf(false) }
+    var leaderboardFailed by remember { mutableStateOf(false) }
 
     LaunchedEffect(store, owner) {
         loading = true
@@ -86,110 +135,75 @@ fun TitlesScreen(
         loading = false
     }
 
+    LaunchedEffect(selectedTab, store) {
+        if (selectedTab == TitlesTab.Ranking && leaderboard == null && !leaderboardLoading) {
+            leaderboardLoading = true
+            leaderboardFailed = false
+            val fresh = store?.leaderboard()
+            if (fresh != null) leaderboard = fresh
+            leaderboardFailed = fresh == null
+            leaderboardLoading = false
+        }
+    }
+
     val allItems = sheet?.items.orEmpty()
     val auto = allItems.filter { it.key != "staff" }
     val manual = allItems.filter { it.key == "staff" }
+    val tabPosition by animateFloatAsState(
+        targetValue = selectedTab.ordinal.toFloat(),
+        animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+        label = "titles-tab-position",
+    )
 
     Scaffold(
         topBar = { ScreenTopBar(title = stringResource(Res.string.ts_title), onNavigateBack = onNavigateBack) },
     ) { padding ->
-        LazyColumn(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            item(key = "intro") {
-                val scheme = MaterialTheme.colorScheme
-                AppLinkGroup {
-                    Column(Modifier.padding(horizontal = 16.dp, vertical = 15.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = stringResource(Res.string.ts_intro),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.weight(1f),
-                            )
-                            if (sheet != null) {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(50))
-                                        .background(scheme.primaryContainer.copy(alpha = 0.72f))
-                                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                                ) {
-                                    Text(
-                                        text = stringResource(
-                                            Res.string.ts_earned_n,
-                                            sheet?.earned?.size ?: 0,
-                                            allItems.size,
-                                        ),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = scheme.onPrimaryContainer,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                }
-                            }
-                        }
-                        Spacer(Modifier.height(10.dp))
-                        Text(
-                            text = stringResource(Res.string.ts_auto_note),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = titleMutedColor(),
+            FlSegmentedControl(
+                segments = listOf(
+                    FlSegment("collection", stringResource(Res.string.ts_tab_titles)),
+                    FlSegment("ranking", stringResource(Res.string.ts_tab_rank)),
+                ),
+                selectedIndex = selectedTab.ordinal,
+                onSelect = { index -> selectedTab = TitlesTab.entries[index] },
+                position = tabPosition,
+                insetHorizontal = 16.dp,
+                verticalPadding = 4.dp,
+            )
+            AnimatedContent(
+                targetState = selectedTab,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                transitionSpec = {
+                    val forward = targetState.ordinal > initialState.ordinal
+                    (slideInHorizontally(tween(260)) { if (forward) it / 4 else -it / 4 } + fadeIn(tween(220)))
+                        .togetherWith(
+                            slideOutHorizontally(tween(190)) { if (forward) -it / 4 else it / 4 } + fadeOut(tween(150)),
                         )
-                        if (sheet != null && allItems.isNotEmpty()) {
-                            Spacer(Modifier.height(12.dp))
-                            ThinProgress(
-                                fraction = sheet?.earned?.size?.toFloat()?.div(allItems.size)?.coerceIn(0f, 1f) ?: 0f,
-                                color = scheme.primary,
-                            )
-                            if (owner.isEmpty()) {
-                                Spacer(Modifier.height(7.dp))
-                                Text(
-                                    text = stringResource(Res.string.ts_no_identity),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = titleMutedColor(),
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (loading && sheet == null) {
-                item(key = "loading") {
-                    Text(
-                        text = stringResource(Res.string.ts_loading),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = titleMutedColor(),
-                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
+                },
+                label = "titles-tab-content",
+            ) { tab ->
+                when (tab) {
+                    TitlesTab.Collection -> TitlesCollectionTab(
+                        store = store,
+                        sheet = sheet,
+                        loading = loading,
+                        failed = failed,
+                        owner = owner,
+                        auto = auto,
+                        manual = manual,
                     )
-                }
-            } else if (failed && sheet == null) {
-                item(key = "failed") {
-                    Text(
-                        text = if (store?.functionMissing == true) {
-                            stringResource(Res.string.ts_backend_none)
-                        } else {
-                            stringResource(Res.string.ts_load_failed)
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
-                    )
-                }
-            }
 
-            if (auto.isNotEmpty()) {
-                item(key = "auto-head") { SectionHead(stringResource(Res.string.ts_section_auto)) }
-                items(auto, key = { it.key }) { title ->
-                    TitleRow(title, sheet, owner.isNotEmpty())
-                }
-            }
-            if (manual.isNotEmpty()) {
-                item(key = "manual-head") { SectionHead(stringResource(Res.string.ts_section_manual)) }
-                items(manual, key = { it.key }) { title ->
-                    TitleRow(title, sheet, owner.isNotEmpty())
+                    TitlesTab.Ranking -> TitlesRankingTab(
+                        leaderboard = leaderboard,
+                        loading = leaderboardLoading,
+                        failed = leaderboardFailed,
+                    )
                 }
             }
         }
@@ -197,9 +211,475 @@ fun TitlesScreen(
 }
 
 @Composable
-private fun SectionHead(text: String) {
+private fun TitlesCollectionTab(
+    store: TitleStore?,
+    sheet: TitleSheet?,
+    loading: Boolean,
+    failed: Boolean,
+    owner: String,
+    auto: List<TitleItem>,
+    manual: List<TitleItem>,
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(top = 6.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        item(key = "hero") { TitlesHero(sheet = sheet, ownerMissing = owner.isEmpty()) }
+        item(key = "note") { TitlesNote() }
+
+        if (loading && sheet == null) {
+            item(key = "loading") { StateCard(stringResource(Res.string.ts_loading), isError = false) }
+        } else if (failed && sheet == null) {
+            val text = if (store?.functionMissing == true) {
+                stringResource(Res.string.ts_backend_none)
+            } else {
+                stringResource(Res.string.ts_load_failed)
+            }
+            item(key = "failed") { StateCard(text, isError = true) }
+        }
+
+        if (auto.isNotEmpty()) {
+            item(key = "auto-head") { SectionHead(stringResource(Res.string.ts_section_auto), auto.size) }
+            itemsIndexed(auto, key = { _, title -> title.key }) { index, title ->
+                AnimatedTitleCard(title = title, sheet = sheet, index = index)
+            }
+        }
+        if (manual.isNotEmpty()) {
+            item(key = "manual-head") { SectionHead(stringResource(Res.string.ts_section_manual), manual.size) }
+            itemsIndexed(manual, key = { _, title -> title.key }) { index, title ->
+                AnimatedTitleCard(title = title, sheet = sheet, index = index + auto.size)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TitlesRankingTab(
+    leaderboard: TitleLeaderboard?,
+    loading: Boolean,
+    failed: Boolean,
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(top = 6.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        item(key = "rank-head") { RankingHero(total = leaderboard?.total ?: 0) }
+
+        if (loading && leaderboard == null) {
+            item(key = "rank-loading") { StateCard(stringResource(Res.string.ts_rank_loading), isError = false) }
+        } else if (failed && leaderboard == null) {
+            item(key = "rank-failed") { StateCard(stringResource(Res.string.ts_rank_failed), isError = true) }
+        } else {
+            val items = leaderboard?.items.orEmpty()
+            if (items.isEmpty()) {
+                item(key = "rank-empty") { StateCard(stringResource(Res.string.ts_rank_empty), isError = false) }
+            } else {
+                item(key = "podium") { Podium(items.take(3)) }
+                items(items.drop(3), key = { it.owner.ifBlank { it.name } }) { entry ->
+                    RankingRow(entry = entry, topScore = items.first().score.coerceAtLeast(1))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TitlesHero(sheet: TitleSheet?, ownerMissing: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    val earned = sheet?.earned?.size ?: 0
+    val total = sheet?.items?.size ?: 0
+    val fraction = if (total > 0) earned.toFloat() / total.toFloat() else 0f
+    val animatedFraction by animateFloatAsState(
+        targetValue = fraction.coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 820, easing = FastOutSlowInEasing),
+        label = "title-hero-progress",
+    )
+    val shape = RoundedCornerShape(28.dp)
+    val background = Brush.linearGradient(
+        colors = listOf(
+            scheme.primary,
+            if (scheme.isDark) Color(0xFF5B4B9A) else Color(0xFF7C6BE8),
+            scheme.tertiary,
+        ),
+    )
+    Box(
+        modifier = Modifier
+            .padding(horizontal = 16.dp)
+            .fillMaxWidth()
+            .clip(shape)
+            .background(background)
+            .border(1.dp, Color.White.copy(alpha = 0.24f), shape),
+    ) {
+        Canvas(Modifier.matchParentSize()) {
+            drawCircle(
+                color = Color.White.copy(alpha = 0.10f),
+                radius = size.minDimension * 0.62f,
+                center = Offset(size.width * 0.95f, size.height * 0.06f),
+            )
+            drawCircle(
+                color = Color.White.copy(alpha = 0.07f),
+                radius = size.minDimension * 0.40f,
+                center = Offset(size.width * 0.08f, size.height * 0.98f),
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(Res.string.ts_hero_kicker),
+                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.4.sp),
+                    color = Color.White.copy(alpha = 0.78f),
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.Bottom) {
+                    RollingNumber(
+                        value = earned,
+                        style = MaterialTheme.typography.displaySmall.copy(fontSize = 48.sp),
+                        color = Color.White,
+                    )
+                    Text(
+                        text = " / $total",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Color.White.copy(alpha = 0.72f),
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                }
+                Text(
+                    text = stringResource(Res.string.ts_progress_label),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color.White.copy(alpha = 0.82f),
+                )
+                Spacer(Modifier.height(7.dp))
+                Text(
+                    text = stringResource(Res.string.ts_hero_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.84f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (ownerMissing) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = stringResource(Res.string.ts_no_identity),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White.copy(alpha = 0.70f),
+                    )
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            Box(modifier = Modifier.size(82.dp), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val stroke = 8.dp.toPx()
+                    drawArc(
+                        color = Color.White.copy(alpha = 0.20f),
+                        startAngle = -90f,
+                        sweepAngle = 360f,
+                        useCenter = false,
+                        style = Stroke(stroke, cap = StrokeCap.Round),
+                    )
+                    if (animatedFraction > 0f) {
+                        drawArc(
+                            color = Color.White,
+                            startAngle = -90f,
+                            sweepAngle = 360f * animatedFraction,
+                            useCenter = false,
+                            style = Stroke(stroke, cap = StrokeCap.Round),
+                        )
+                    }
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "${(animatedFraction * 100f).roundToInt()}%",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = stringResource(Res.string.ts_earned_n, earned, total),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp),
+                        color = Color.White.copy(alpha = 0.78f),
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TitlesNote() {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        modifier = Modifier
+            .padding(horizontal = 16.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(scheme.surfaceContainerLow.copy(alpha = 0.72f))
+            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.35f), RoundedCornerShape(20.dp))
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+    ) {
+        Text(
+            text = stringResource(Res.string.ts_intro),
+            style = MaterialTheme.typography.bodySmall,
+            color = scheme.onSurface.copy(alpha = 0.86f),
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = stringResource(Res.string.ts_auto_note),
+            style = MaterialTheme.typography.labelSmall,
+            color = titleMutedColor(),
+        )
+    }
+}
+
+@Composable
+private fun RankingHero(total: Int) {
+    val scheme = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(26.dp)
+    Box(
+        modifier = Modifier
+            .padding(horizontal = 16.dp)
+            .fillMaxWidth()
+            .clip(shape)
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        scheme.primaryContainer.copy(alpha = 0.88f),
+                        scheme.tertiaryContainer.copy(alpha = 0.58f),
+                        scheme.surfaceContainerHigh.copy(alpha = 0.90f),
+                    ),
+                ),
+            )
+            .border(1.dp, scheme.primary.copy(alpha = 0.18f), shape)
+            .padding(18.dp),
+    ) {
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(Res.string.ts_rank_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.onPrimaryContainer,
+                    modifier = Modifier.weight(1f),
+                )
+                if (total > 0) {
+                    Text(
+                        text = stringResource(Res.string.ts_rank_people, total),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onPrimaryContainer.copy(alpha = 0.72f),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(Color.White.copy(alpha = 0.42f))
+                            .padding(horizontal = 9.dp, vertical = 5.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = stringResource(Res.string.ts_rank_subtitle),
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onPrimaryContainer.copy(alpha = 0.78f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun Podium(entries: List<TitleLeaderboardEntry>) {
+    if (entries.isEmpty()) return
+    val second = entries.getOrNull(1)
+    val first = entries.getOrNull(0)
+    val third = entries.getOrNull(2)
     Row(
-        modifier = Modifier.padding(start = 18.dp, top = 10.dp, bottom = 2.dp),
+        modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        if (second != null) {
+            PodiumCard(second, 2, Modifier.weight(1f).padding(top = 28.dp), delayMs = 130)
+        }
+        if (first != null) {
+            PodiumCard(first, 1, Modifier.weight(1.12f), delayMs = 20)
+        }
+        if (third != null) {
+            PodiumCard(third, 3, Modifier.weight(1f).padding(top = 38.dp), delayMs = 210)
+        }
+    }
+}
+
+@Composable
+private fun PodiumCard(
+    entry: TitleLeaderboardEntry,
+    rank: Int,
+    modifier: Modifier = Modifier,
+    delayMs: Int,
+) {
+    val appear = rememberEntranceProgress(delayMs)
+    val scheme = MaterialTheme.colorScheme
+    val accent = podiumColor(rank)
+    val shape = RoundedCornerShape(22.dp)
+    Column(
+        modifier = modifier
+            .graphicsLayer {
+                alpha = appear
+                translationY = (1f - appear) * 24.dp.toPx()
+                scaleX = 0.94f + 0.06f * appear
+                scaleY = 0.94f + 0.06f * appear
+            }
+            .clip(shape)
+            .background(
+                Brush.verticalGradient(
+                    listOf(accent.copy(alpha = 0.24f), scheme.surfaceContainerHigh.copy(alpha = 0.92f)),
+                ),
+            )
+            .border(1.dp, accent.copy(alpha = 0.38f), shape)
+            .padding(horizontal = 7.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(accent.copy(alpha = 0.18f))
+                .padding(horizontal = 8.dp, vertical = 3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "#$rank",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.ExtraBold,
+                color = accent,
+            )
+        }
+        Spacer(Modifier.height(7.dp))
+        LeaderboardAvatar(name = entry.name, size = if (rank == 1) 62.dp else 52.dp, accent = accent)
+        Spacer(Modifier.height(7.dp))
+        Text(
+            text = entry.name.ifBlank { stringResource(Res.string.ts_rank_empty) },
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = scheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(2.dp))
+        Row(verticalAlignment = Alignment.Bottom) {
+            RollingNumber(
+                value = entry.score,
+                style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp),
+                color = accent,
+            )
+            Spacer(Modifier.width(3.dp))
+            Text(
+                text = stringResource(Res.string.ts_rank_points_unit),
+                style = MaterialTheme.typography.labelSmall,
+                color = titleMutedColor(),
+                modifier = Modifier.padding(bottom = 3.dp),
+            )
+        }
+        if (entry.titles.isNotEmpty()) {
+            Spacer(Modifier.height(6.dp))
+            TitleChip(title = entry.titles.first(), fontSize = 8.sp)
+        }
+    }
+}
+
+@Composable
+private fun RankingRow(entry: TitleLeaderboardEntry, topScore: Int) {
+    val appear = rememberEntranceProgress(delayMs = 80 + (entry.rank.coerceAtLeast(1) * 28))
+    val scheme = MaterialTheme.colorScheme
+    val progress by animateFloatAsState(
+        targetValue = (entry.score.toFloat() / topScore.toFloat()).coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 680, easing = FastOutSlowInEasing),
+        label = "rank-progress",
+    )
+    val accent = if (entry.rank <= 3) podiumColor(entry.rank) else scheme.primary
+    val plansLabel = stringResource(Res.string.ts_rank_plans)
+    val commentsLabel = stringResource(Res.string.ts_rank_comments)
+    val fixesLabel = stringResource(Res.string.ts_rank_fixes)
+    val postsLabel = stringResource(Res.string.ts_rank_posts)
+    val sponsorsLabel = stringResource(Res.string.ts_rank_sponsors)
+    val contributionParts = listOfNotNull(
+        entry.plans.takeIf { it > 0 }?.let { "$plansLabel $it" },
+        entry.comments.takeIf { it > 0 }?.let { "$commentsLabel $it" },
+        entry.fixes.takeIf { it > 0 }?.let { "$fixesLabel $it" },
+        entry.posts.takeIf { it > 0 }?.let { "$postsLabel $it" },
+        entry.sponsors.takeIf { it > 0 }?.let { "$sponsorsLabel $it" },
+    ).joinToString("  ·  ")
+
+    Row(
+        modifier = Modifier
+            .padding(horizontal = 16.dp)
+            .fillMaxWidth()
+            .graphicsLayer {
+                alpha = appear
+                translationY = (1f - appear) * 14.dp.toPx()
+            }
+            .clip(RoundedCornerShape(20.dp))
+            .background(scheme.surfaceContainerHigh.copy(alpha = 0.84f))
+            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.34f), RoundedCornerShape(20.dp))
+            .padding(horizontal = 12.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "#${entry.rank}",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.ExtraBold,
+            color = accent,
+            modifier = Modifier.width(30.dp),
+        )
+        LeaderboardAvatar(name = entry.name, size = 42.dp, accent = accent)
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = entry.name.ifBlank { stringResource(Res.string.ts_rank_empty) },
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = scheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (entry.titles.isNotEmpty()) {
+                    TitleChip(title = entry.titles.first(), fontSize = 7.sp)
+                    Spacer(Modifier.width(6.dp))
+                }
+                RollingNumber(
+                    value = entry.score,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = accent,
+                )
+                Text(
+                    text = " ${stringResource(Res.string.ts_rank_points_unit)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = titleMutedColor(),
+                )
+            }
+            if (contributionParts.isNotEmpty()) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = contributionParts,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = titleMutedColor(),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.height(7.dp))
+            ThinProgress(fraction = progress, color = accent)
+        }
+    }
+}
+
+@Composable
+private fun SectionHead(text: String, count: Int) {
+    Row(
+        modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 1.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -207,7 +687,7 @@ private fun SectionHead(text: String) {
                 .width(7.dp)
                 .height(7.dp)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.72f)),
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.76f)),
         )
         Spacer(Modifier.width(8.dp))
         Text(
@@ -215,118 +695,240 @@ private fun SectionHead(text: String) {
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurface,
             fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = count.toString(),
+            style = MaterialTheme.typography.labelSmall,
+            color = titleMutedColor(),
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f))
+                .padding(horizontal = 8.dp, vertical = 3.dp),
         )
     }
 }
 
-/**
- * 一行称号：标签本身 + 名字 + 一句说明 + 进度。
- *
- * 进度条只在 [TitleItem.need] 大于 1 时画（评价那三档）；别的称号是"有/没有"，
- * 画一条永远满或永远空的条子没有信息量。
- */
 @Composable
-private fun TitleRow(title: TitleItem, sheet: TitleSheet?, hasIdentity: Boolean) {
+private fun AnimatedTitleCard(
+    title: TitleItem,
+    sheet: TitleSheet?,
+    index: Int,
+) {
+    val appear = rememberEntranceProgress(delayMs = index.coerceAtMost(9) * 48)
+    val scheme = MaterialTheme.colorScheme
     val color = titleColorOf(title.variant)
-    val earnedTint = color.copy(alpha = if (title.have) 0.10f else 0.055f)
-    AppLinkGroup {
-        Row(
+    val fraction = when {
+        title.need > 1 -> (title.value.toFloat() / title.need.toFloat()).coerceIn(0f, 1f)
+        title.have -> 1f
+        else -> 0f
+    }
+    val animatedFraction by animateFloatAsState(
+        targetValue = fraction,
+        animationSpec = tween(durationMillis = 760, easing = FastOutSlowInEasing),
+        label = "title-progress-${title.key}",
+    )
+    val shape = RoundedCornerShape(22.dp)
+    val background = if (title.have) {
+        Brush.linearGradient(
+            listOf(color.copy(alpha = 0.22f), scheme.surfaceContainerHigh.copy(alpha = 0.96f), scheme.surfaceContainer.copy(alpha = 0.96f)),
+        )
+    } else {
+        Brush.linearGradient(listOf(scheme.surfaceContainerHigh.copy(alpha = 0.72f), scheme.surfaceContainer.copy(alpha = 0.72f)))
+    }
+    Row(
+        modifier = Modifier
+            .padding(horizontal = 16.dp)
+            .fillMaxWidth()
+            .graphicsLayer {
+                alpha = appear
+                translationY = (1f - appear) * 18.dp.toPx()
+                scaleX = 0.97f + 0.03f * appear
+                scaleY = 0.97f + 0.03f * appear
+            }
+            .clip(shape)
+            .background(background)
+            .border(1.dp, color.copy(alpha = if (title.have) 0.34f else 0.12f), shape)
+            .padding(14.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(IntrinsicSize.Min)
-                .background(earnedTint),
-            verticalAlignment = Alignment.Top,
+                .size(46.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(
+                    Brush.radialGradient(
+                        listOf(color.copy(alpha = if (title.have) 0.30f else 0.15f), color.copy(alpha = 0.06f)),
+                    ),
+                )
+                .border(1.dp, color.copy(alpha = if (title.have) 0.24f else 0.10f), RoundedCornerShape(16.dp)),
+            contentAlignment = Alignment.Center,
         ) {
-            Box(
-                modifier = Modifier
-                    .width(if (title.have) 4.dp else 2.dp)
-                    .fillMaxHeight()
-                    .background(if (title.have) color else color.copy(alpha = 0.28f)),
+            Text(
+                text = title.label.take(1).ifBlank { "✦" },
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = if (title.have) color else color.copy(alpha = 0.48f),
             )
-            Column(Modifier.weight(1f).padding(horizontal = 14.dp, vertical = 13.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TitleChip(
-                        title = UserTitle(key = title.key, label = title.label, variant = title.variant),
-                        fontSize = 10.sp,
-                    )
-                    Spacer(Modifier.width(9.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TitleChip(
+                    title = UserTitle(key = title.key, label = title.label, variant = title.variant),
+                    fontSize = 10.sp,
+                )
+                Spacer(Modifier.width(8.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(
+                            if (title.have) color.copy(alpha = 0.14f)
+                            else scheme.surfaceVariant.copy(alpha = 0.72f),
+                        )
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                ) {
                     Text(
-                        text = title.desc.ifBlank { title.label },
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = if (title.have) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (title.have) MaterialTheme.colorScheme.onSurface
-                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.84f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
+                        text = if (title.have) stringResource(Res.string.ts_have) else stringResource(Res.string.ts_not_have),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (title.have) color else titleMutedColor(),
+                        fontWeight = if (title.have) FontWeight.SemiBold else FontWeight.Normal,
                     )
-                    if (title.have || hasIdentity) {
-                        Spacer(Modifier.width(8.dp))
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(
-                                    if (title.have) color.copy(alpha = 0.13f)
-                                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
-                                )
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
-                        ) {
-                            Text(
-                                text = if (title.have) stringResource(Res.string.ts_have)
-                                else stringResource(Res.string.ts_not_have),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (title.have) color else titleMutedColor(),
-                                fontWeight = if (title.have) FontWeight.SemiBold else FontWeight.Normal,
-                            )
-                        }
-                    }
                 }
-                Spacer(Modifier.height(6.dp))
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = title.desc.ifBlank { title.label },
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = if (title.have) FontWeight.SemiBold else FontWeight.Medium,
+                color = if (title.have) scheme.onSurface else scheme.onSurface.copy(alpha = 0.84f),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = title.how,
+                style = MaterialTheme.typography.bodySmall,
+                color = titleMutedColor(),
+            )
+            if (title.need > 1) {
+                Spacer(Modifier.height(9.dp))
+                ThinProgress(fraction = animatedFraction, color = color)
+                Spacer(Modifier.height(5.dp))
+                val extra = if (title.key.startsWith("reviewer_") && sheet != null) {
+                    stringResource(Res.string.ts_coverage, sheet.targets)
+                } else {
+                    ""
+                }
                 Text(
-                    text = title.how,
-                    style = MaterialTheme.typography.bodySmall,
+                    text = "${title.value} / ${title.need} ${title.unit}$extra",
+                    style = MaterialTheme.typography.labelSmall,
                     color = titleMutedColor(),
                 )
-                if (title.need > 1) {
-                    Spacer(Modifier.height(9.dp))
-                    ThinProgress(
-                        fraction = (title.value.toFloat() / title.need.toFloat()).coerceIn(0f, 1f),
-                        color = color,
-                    )
-                    Spacer(Modifier.height(5.dp))
-                    val extra = if (title.key.startsWith("reviewer_") && sheet != null) {
-                        stringResource(Res.string.ts_coverage, sheet.targets)
-                    } else {
-                        ""
-                    }
-                    Text(
-                        text = "${title.value} / ${title.need} ${title.unit}$extra",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = titleMutedColor(),
-                    )
-                }
             }
         }
     }
 }
 
+@Composable
+private fun StateCard(text: String, isError: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = if (isError) scheme.error else titleMutedColor(),
+        modifier = Modifier
+            .padding(horizontal = 16.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(scheme.surfaceContainerLow.copy(alpha = 0.68f))
+            .padding(horizontal = 14.dp, vertical = 16.dp),
+    )
+}
+
+@Composable
+private fun LeaderboardAvatar(name: String, size: Dp, accent: Color) {
+    val palette = listOf(
+        Color(0xFF6D7DFF),
+        Color(0xFFB16CF2),
+        Color(0xFF2FA8A2),
+        Color(0xFFE28558),
+        Color(0xFF5985DE),
+    )
+    val index = ((name.hashCode() % palette.size) + palette.size) % palette.size
+    val start = palette[index]
+    val end = palette[(index + 2) % palette.size]
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.95f), start, end)))
+            .border(2.dp, Color.White.copy(alpha = 0.78f), CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = name.trim().take(1).ifBlank { "✦" },
+            color = Color.White,
+            fontWeight = FontWeight.Bold,
+            fontSize = (size.value * 0.36f).sp,
+        )
+    }
+}
+
+@Composable
+private fun RollingNumber(value: Int, style: TextStyle, color: Color) {
+    val animated by animateIntAsState(
+        targetValue = value,
+        animationSpec = tween(durationMillis = 760, easing = FastOutSlowInEasing),
+        label = "rolling-number",
+    )
+    Text(
+        text = animated.toString(),
+        style = style,
+        fontWeight = FontWeight.Bold,
+        color = color,
+    )
+}
+
+@Composable
+private fun rememberEntranceProgress(delayMs: Int): Float {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        if (delayMs > 0) delay(delayMs.toLong())
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = spring(dampingRatio = 0.78f, stiffness = 280f),
+        )
+    }
+    return progress.value
+}
+
 /** 3dp 的细进度条：Material 的进度组件在这一行里偏高，自己画一条更贴。 */
 @Composable
-private fun ThinProgress(fraction: Float, color: androidx.compose.ui.graphics.Color) {
+private fun ThinProgress(fraction: Float, color: Color) {
+    val shape = RoundedCornerShape(50)
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(3.dp)
-            .clip(RoundedCornerShape(2.dp))
-            .background(color.copy(alpha = 0.15f)),
+            .height(6.dp)
+            .clip(shape)
+            .background(color.copy(alpha = 0.14f)),
     ) {
-        if (fraction > 0f) {
+        if (fraction > 0.001f) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(fraction)
                     .fillMaxHeight()
-                    .background(color),
+                    .fillMaxWidth(fraction)
+                    .clip(shape)
+                    .background(Brush.horizontalGradient(listOf(color.copy(alpha = 0.72f), color))),
             )
         }
     }
+}
+
+private fun podiumColor(rank: Int): Color = when (rank) {
+    1 -> Color(0xFFD9A441)
+    2 -> Color(0xFF8EA0B5)
+    3 -> Color(0xFFB4774B)
+    else -> Color(0xFF6D7DFF)
 }

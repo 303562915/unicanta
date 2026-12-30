@@ -74,6 +74,26 @@ data class TitleSheet(
     val earned: List<TitleItem> get() = items.filter { it.have }
 }
 
+/** 排行榜里的一位贡献者。 */
+data class TitleLeaderboardEntry(
+    val rank: Int = 0,
+    val owner: String = "",
+    val name: String = "",
+    val score: Int = 0,
+    val plans: Int = 0,
+    val comments: Int = 0,
+    val fixes: Int = 0,
+    val posts: Int = 0,
+    val sponsors: Int = 0,
+    val titles: List<UserTitle> = emptyList(),
+)
+
+/** 称号页排行榜一次返回的完整数据。 */
+data class TitleLeaderboard(
+    val total: Int = 0,
+    val items: List<TitleLeaderboardEntry> = emptyList(),
+)
+
 /**
  * 一条赞助记录：点「赞助者」那枚称号要看到的东西。
  *
@@ -181,6 +201,58 @@ class TitleStore(private val rpc: CommunityRpc) {
                     }.getOrNull()?.takeIf { it.key.isNotEmpty() }
                 }.orEmpty(),
             )
+        }.getOrNull()
+    }
+
+    /** 贡献排行榜；接口不可达或结构异常时返回 null，页面走失败提示。 */
+    suspend fun leaderboard(): TitleLeaderboard? {
+        val text = try {
+            withTimeoutOrNull(TITLE_EDGE_TIMEOUT_MS) {
+                val proof = rpc.token()
+                val response = rpc.httpClient.get("$EDGE_API_BASE_URL/api/v1/title-leaderboard") {
+                    if (proof.isNotEmpty()) {
+                        header(HttpHeaders.Authorization, "Bearer $proof")
+                        header("X-Canta-Token", proof)
+                    }
+                }
+                if (response.status.isSuccess()) response.bodyAsText() else null
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        } ?: return null
+        rpc.clearFailure()
+        return runCatching {
+            val root = json.parseToJsonElement(text).jsonObject
+            val items = root["items"]?.jsonArray?.mapNotNull { element ->
+                runCatching {
+                    val row = element.jsonObject
+                    val titles = row["titles"]?.jsonArray?.mapNotNull { titleElement ->
+                        runCatching {
+                            val title = titleElement.jsonObject
+                            UserTitle(
+                                key = title.str("key"),
+                                label = title.str("label"),
+                                variant = title.str("variant"),
+                            )
+                        }.getOrNull()?.takeIf { it.label.isNotEmpty() }
+                    }.orEmpty()
+                    TitleLeaderboardEntry(
+                        rank = row.num("rank"),
+                        owner = row.str("owner"),
+                        name = row.str("name"),
+                        score = row.num("score"),
+                        plans = row.num("plans"),
+                        comments = row.num("comments"),
+                        fixes = row.num("fixes"),
+                        posts = row.num("posts"),
+                        sponsors = row.num("sponsors"),
+                        titles = titles,
+                    )
+                }.getOrNull()
+            }.orEmpty()
+            TitleLeaderboard(total = root.num("total"), items = items)
         }.getOrNull()
     }
 

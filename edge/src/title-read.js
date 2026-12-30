@@ -29,6 +29,7 @@ import { resolveIdentity } from "./identity.js";
 
 const TITLES_PATH = "/api/v1/titles";
 const PROGRESS_PATH = "/api/v1/title-progress";
+const LEADERBOARD_PATH = "/api/v1/title-leaderboard";
 
 // 原文 `left(btrim(coalesce(p_owner, '')), 40)`。
 const MAX_OWNER_LENGTH = 40;
@@ -147,6 +148,104 @@ const NO_COUNTS = Object.freeze({ sponsor: 0, plans: 0, comments: 0, targets: 0,
 // ---------------------------------------------------------------------------------------------
 // 目录：key / 文案 / need / unit 逐字照抄原文 `titles_for` 的 items，顺序也一样。
 // ---------------------------------------------------------------------------------------------
+
+const LEADERBOARD_SQL = `
+  WITH plan_counts AS (
+    SELECT owner AS owner, count(*) AS n FROM plans WHERE owner <> '' GROUP BY owner
+  ),
+  comment_counts AS (
+    SELECT author_id AS owner, count(*) AS n FROM comments
+     WHERE deleted_at IS NULL AND author_id <> '' GROUP BY author_id
+  ),
+  fix_counts AS (
+    SELECT owner, sum(n) AS n FROM (
+      SELECT author_id AS owner, count(*) AS n FROM description_fixes WHERE author_id <> '' GROUP BY author_id
+      UNION ALL
+      SELECT author_id AS owner, count(*) AS n FROM level_fixes WHERE author_id <> '' GROUP BY author_id
+      UNION ALL
+      SELECT author_id AS owner, count(*) AS n FROM package_additions WHERE author_id <> '' GROUP BY author_id
+    ) GROUP BY owner
+  ),
+  post_counts AS (
+    SELECT author_id AS owner, count(*) AS n FROM community_posts WHERE author_id <> '' GROUP BY author_id
+  ),
+  sponsor_counts AS (
+    SELECT owner, count(*) AS n FROM sponsor_entries
+     WHERE hidden = 0 AND anonymous = 0 AND owner <> '' GROUP BY owner
+  ),
+  owners AS (
+    SELECT owner FROM plan_counts
+    UNION SELECT owner FROM comment_counts
+    UNION SELECT owner FROM fix_counts
+    UNION SELECT owner FROM post_counts
+    UNION SELECT owner FROM sponsor_counts
+  ),
+  totals AS (
+    SELECT o.owner,
+           coalesce(p.n, 0) AS plans,
+           coalesce(c.n, 0) AS comments,
+           coalesce(f.n, 0) AS fixes,
+           coalesce(b.n, 0) AS posts,
+           coalesce(s.n, 0) AS sponsors
+      FROM owners o
+      LEFT JOIN plan_counts p ON p.owner = o.owner
+      LEFT JOIN comment_counts c ON c.owner = o.owner
+      LEFT JOIN fix_counts f ON f.owner = o.owner
+      LEFT JOIN post_counts b ON b.owner = o.owner
+      LEFT JOIN sponsor_counts s ON s.owner = o.owner
+  )
+  SELECT t.owner, coalesce(i.display_name, '') AS name, t.plans, t.comments, t.fixes, t.posts, t.sponsors
+    FROM totals t
+    LEFT JOIN identity_principal i ON i.user_id = t.owner
+   ORDER BY (t.plans * 4 + t.comments + t.fixes * 3 + t.posts * 2 + t.sponsors * 5) DESC,
+            t.comments DESC, t.owner ASC
+   LIMIT 20
+`;
+
+const DEMO_LEADERBOARD = Object.freeze([
+  { owner: "demo-lin", name: "林深", plans: 18, comments: 216, fixes: 34, posts: 9, sponsors: 3, titles: ["founder", "author", "reviewer_200", "staff", "sponsor"] },
+  { owner: "demo-wan", name: "晚风", plans: 14, comments: 188, fixes: 27, posts: 11, sponsors: 2, titles: ["founder", "author", "reviewer_50", "sponsor"] },
+  { owner: "demo-mori", name: "Mori", plans: 12, comments: 143, fixes: 31, posts: 8, sponsors: 1, titles: ["founder", "author", "reviewer_50"] },
+  { owner: "demo-bai", name: "白昼", plans: 10, comments: 126, fixes: 18, posts: 14, sponsors: 4, titles: ["author", "reviewer_50", "staff", "sponsor"] },
+  { owner: "demo-yu", name: "予安", plans: 8, comments: 97, fixes: 22, posts: 6, sponsors: 2, titles: ["author", "reviewer_10", "sponsor"] },
+  { owner: "demo-qi", name: "七弦", plans: 7, comments: 82, fixes: 19, posts: 12, sponsors: 1, titles: ["author", "reviewer_10"] },
+  { owner: "demo-chen", name: "尘与星", plans: 6, comments: 74, fixes: 13, posts: 5, sponsors: 1, titles: ["author", "reviewer_10"] },
+]);
+
+function leaderboardScore(entry) {
+  return entry.plans * 4 + entry.comments + entry.fixes * 3 + entry.posts * 2 + entry.sponsors * 5;
+}
+
+function demoTitles(keys) {
+  return keys.map((key) => CATALOG.find((entry) => entry.key === key)).filter(Boolean).map((entry) => ({
+    key: entry.key, label: entry.label, variant: entry.variant,
+  }));
+}
+
+function leaderboardEntry(row, titles, demo = false) {
+  const entry = {
+    owner: String(row.owner ?? ""),
+    name: String(row.name ?? ""),
+    plans: Math.max(0, Number(row.plans ?? 0) || 0),
+    comments: Math.max(0, Number(row.comments ?? 0) || 0),
+    fixes: Math.max(0, Number(row.fixes ?? 0) || 0),
+    posts: Math.max(0, Number(row.posts ?? 0) || 0),
+    sponsors: Math.max(0, Number(row.sponsors ?? 0) || 0),
+    titles,
+    demo,
+  };
+  return { ...entry, score: leaderboardScore(entry) };
+}
+
+export function leaderboardBody(realRows = [], titlesByOwner = new Map()) {
+  const real = realRows.map((row) => leaderboardEntry(row, titlesByOwner.get(String(row.owner ?? "")) ?? []));
+  const demo = DEMO_LEADERBOARD.map((row) => leaderboardEntry(row, demoTitles(row.titles), true));
+  const items = [...real, ...demo]
+    .sort((left, right) => right.score - left.score || right.comments - left.comments || left.name.localeCompare(right.name))
+    .slice(0, 20)
+    .map((entry, index) => ({ ...entry, rank: index + 1 }));
+  return { updated_at: new Date().toISOString(), total: items.length, items };
+}
 
 const CATALOG = Object.freeze([
   {
@@ -517,6 +616,19 @@ export async function titlesOfOwners(env, owners, now = canonicalUtcNow()) {
   return out;
 }
 
+async function loadLeaderboard(env, now) {
+  let rows = [];
+  try {
+    const result = await env.DB.prepare(LEADERBOARD_SQL).all();
+    rows = Array.isArray(result?.results) ? result.results : [];
+  } catch {
+    rows = [];
+  }
+  const owners = rows.map((row) => String(row.owner ?? "")).filter(Boolean);
+  const titlesByOwner = owners.length > 0 ? await titlesOfOwners(env, owners, now) : new Map();
+  return leaderboardBody(rows, titlesByOwner);
+}
+
 // ---------------------------------------------------------------------------------------------
 // 请求
 // ---------------------------------------------------------------------------------------------
@@ -524,6 +636,7 @@ export async function titlesOfOwners(env, owners, now = canonicalUtcNow()) {
 function routeOf(pathname) {
   if (pathname === TITLES_PATH) return "titles";
   if (pathname === PROGRESS_PATH) return "progress";
+  if (pathname === LEADERBOARD_PATH) return "leaderboard";
   return null;
 }
 
@@ -532,7 +645,11 @@ function routeOf(pathname) {
  * 静默忽略未知参数会让调用方以为过滤生效了。
  */
 function parseQuery(url, route) {
-  const allowed = route === "titles" ? new Set(["owner", "shape"]) : new Set(["owner"]);
+  const allowed = route === "titles"
+    ? new Set(["owner", "shape"])
+    : route === "leaderboard"
+      ? new Set()
+      : new Set(["owner"]);
   const values = new Map();
   for (const [key, value] of url.searchParams) {
     if (!allowed.has(key) || values.has(key)) return null;
@@ -603,6 +720,11 @@ export async function readTitles(request, env) {
 
   const owner = query.owner || identity?.userId || "";
   const now = canonicalUtcNow();
+
+  if (route === "leaderboard") {
+    const board = await loadLeaderboard(env, now);
+    return jsonResponse(request.method === "HEAD" ? null : board, 200);
+  }
 
   let counts = NO_COUNTS;
   if (owner) {

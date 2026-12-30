@@ -125,6 +125,25 @@ async function get(db, path, { token, method = "GET", env = {} } = {}) {
 
 const itemOf = (body, key) => body.items.find((item) => item.key === key);
 
+describe("title leaderboard", () => {
+  it("serves ranked demo contributors without needing an identity", async () => {
+    const db = new FakeTitlesD1();
+    const { status, body } = await get(db, "/api/v1/title-leaderboard");
+    expect(status).toBe(200);
+    expect(body.total).toBeGreaterThanOrEqual(7);
+    expect(body.items.length).toBeGreaterThanOrEqual(7);
+    expect(body.items.map((entry) => entry.rank)).toEqual(body.items.map((_, index) => index + 1));
+    expect(body.items[0]).toMatchObject({ demo: true, name: "林深" });
+    expect(body.items[0].score).toBe(423);
+    expect(body.items[0].titles[0]).toMatchObject({ key: "founder", label: "元老", variant: "red" });
+  });
+
+  it("rejects unknown query parameters on the leaderboard", async () => {
+    const db = new FakeTitlesD1();
+    expect((await get(db, "/api/v1/title-leaderboard?owner=10000")).status).toBe(400);
+  });
+});
+
 describe("title read routing", () => {
   it("returns null for a path it does not own", async () => {
     const db = new FakeTitlesD1();

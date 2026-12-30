@@ -460,7 +460,7 @@ export default {
     }
 
     // 称号（0019）：`/titles` 可以查别人（与原文 anon 授权一致），`/title-progress` 只给本人。
-    if (url.pathname === "/api/v1/titles" || url.pathname === "/api/v1/title-progress") {
+    if (url.pathname === "/api/v1/titles" || url.pathname === "/api/v1/title-progress" || url.pathname === "/api/v1/title-leaderboard") {
       const titled = await readTitles(request, env);
       if (titled) return titled;
     }
