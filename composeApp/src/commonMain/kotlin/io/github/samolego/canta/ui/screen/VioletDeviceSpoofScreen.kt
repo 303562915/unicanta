@@ -153,35 +153,35 @@ fun VioletDeviceSpoofScreen(
                     onValueChange = { brand = it },
                     singleLine = true,
                     label = { Text(stringResource(Res.string.violet_spoof_brand)) },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().showVioletKeyboardOnFocus(),
                 )
                 OutlinedTextField(
                     value = manufacturer,
                     onValueChange = { manufacturer = it },
                     singleLine = true,
                     label = { Text(stringResource(Res.string.violet_spoof_manufacturer)) },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().showVioletKeyboardOnFocus(),
                 )
                 OutlinedTextField(
                     value = model,
                     onValueChange = { model = it },
                     singleLine = true,
                     label = { Text(stringResource(Res.string.violet_spoof_model)) },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().showVioletKeyboardOnFocus(),
                 )
                 OutlinedTextField(
                     value = device,
                     onValueChange = { device = it },
                     singleLine = true,
                     label = { Text(stringResource(Res.string.violet_spoof_device)) },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().showVioletKeyboardOnFocus(),
                 )
                 OutlinedTextField(
                     value = fingerprint,
                     onValueChange = { fingerprint = it },
                     singleLine = true,
                     label = { Text(stringResource(Res.string.violet_spoof_fingerprint)) },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().showVioletKeyboardOnFocus(),
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),

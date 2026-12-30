@@ -197,7 +197,7 @@ fun VioletSensorGuardScreen(
                     onValueChange = { query = it },
                     singleLine = true,
                     label = { Text(stringResource(Res.string.violet_sensor_search)) },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().showVioletKeyboardOnFocus(),
                 )
             }
             if (loading) {

@@ -114,7 +114,7 @@ fun VioletAndroidIdScreen(
                     singleLine = true,
                     label = { Text(stringResource(Res.string.violet_android_id_input)) },
                     supportingText = { Text(stringResource(Res.string.violet_android_id_hint)) },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().showVioletKeyboardOnFocus(),
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),

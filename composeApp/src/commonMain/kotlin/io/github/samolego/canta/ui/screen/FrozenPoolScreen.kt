@@ -51,6 +51,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -296,7 +297,10 @@ fun FrozenPoolScreen(
 
     // 搜索框一露出来就把焦点交过去（见上面 searchFocus 的说明）。
     LaunchedEffect(searchActive) {
-        if (searchActive) searchFocus.requestFocus()
+        if (searchActive) {
+            withFrameNanos { }
+            searchFocus.requestFocus()
+        }
     }
 
     val poolContent: @Composable ColumnScope.() -> Unit = {

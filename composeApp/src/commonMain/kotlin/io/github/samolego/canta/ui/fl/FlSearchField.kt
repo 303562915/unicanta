@@ -11,13 +11,20 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.generated.resources.Res
@@ -49,6 +56,11 @@ internal fun FlSearchField(
     imeAction: ImeAction = ImeAction.Search,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val keyboard = LocalSoftwareKeyboardController.current
+    var focused by remember { mutableStateOf(false) }
+    LaunchedEffect(focused) {
+        if (focused) keyboard?.show()
+    }
     // 底色取「页面之上那一层」：搜索框浮在内容上，不能和页面同色，否则只剩一圈看不见的边。
     val fill = FlSurfaceLevel.Page.raised.colorOf(scheme)
     val hint = placeholder ?: stringResource(Res.string.search)
@@ -74,7 +86,8 @@ internal fun FlSearchField(
             onValueChange = onValueChange,
             modifier = Modifier
                 .fillMaxWidth()
-                .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier),
+                .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+                .onFocusChanged { focused = it.isFocused },
             textStyle = LocalTextStyle.current.merge(FlText.subheadline.copy(color = scheme.onSurface)),
             singleLine = true,
             cursorBrush = SolidColor(scheme.primary),

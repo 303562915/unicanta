@@ -23,7 +23,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -37,6 +40,16 @@ import io.github.samolego.canta.generated.resources.violet_output
 import io.github.samolego.canta.generated.resources.violet_timeout
 import io.github.samolego.canta.generated.resources.violet_unsupported
 import org.jetbrains.compose.resources.stringResource
+
+/** 输入框获得焦点后显式请求软键盘，兼容部分 ROM 只给焦点却不自动弹键盘的情况。 */
+fun Modifier.showVioletKeyboardOnFocus(): Modifier = composed {
+    val keyboard = LocalSoftwareKeyboardController.current
+    var focused by remember { mutableStateOf(false) }
+    LaunchedEffect(focused) {
+        if (focused) keyboard?.show()
+    }
+    onFocusChanged { focused = it.isFocused }
+}
 
 /** 紫罗兰工具箱共用的卡片容器。 */
 @Composable

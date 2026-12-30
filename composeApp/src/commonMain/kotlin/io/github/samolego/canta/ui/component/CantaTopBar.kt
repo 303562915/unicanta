@@ -14,11 +14,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,6 +66,7 @@ fun CantaTopBar(
     // 有词就把搜索框展开显示，别让列表静默走搜索分支、看起来像筛选坏了。
     var searchActive by remember { mutableStateOf(appListViewModel.searchQuery.isNotEmpty()) }
     val searchFocusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
     FlTopBar(
         title = APP_NAME,
         titleContent = {
@@ -135,7 +138,9 @@ fun CantaTopBar(
 
     LaunchedEffect(searchActive) {
         if (searchActive) {
+            withFrameNanos { }
             searchFocusRequester.requestFocus()
+            keyboard?.show()
         }
     }
 }

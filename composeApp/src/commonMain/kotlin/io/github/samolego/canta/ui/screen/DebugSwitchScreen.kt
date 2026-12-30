@@ -691,7 +691,7 @@ private fun DebugAppPickerDialog(
                     onValueChange = { query = it },
                     singleLine = true,
                     label = { Text(searchLabel) },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().showVioletKeyboardOnFocus(),
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 when {
