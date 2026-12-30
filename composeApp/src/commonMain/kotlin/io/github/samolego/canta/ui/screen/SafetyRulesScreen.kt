@@ -98,6 +98,7 @@ import io.github.samolego.canta.data.community.toCatalogModels
 import io.github.samolego.canta.data.community.withoutDuplicates
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.plan_test_chip
+import io.github.samolego.canta.generated.resources.plan_upload_cooldown
 import io.github.samolego.canta.generated.resources.plan_upload_fail
 import io.github.samolego.canta.generated.resources.plan_upload_failed_network
 import io.github.samolego.canta.generated.resources.plan_upload_offline
@@ -1281,10 +1282,17 @@ fun SafetyRulesScreen(
                             // problems: only the first one is about the connection, and telling them
                             // apart is what keeps the line from being a generic "上传失败".
                             val reason = repo.lastError
+                            val cooldownSeconds = if (reason?.startsWith("plan_upload_cooldown:") == true) {
+                                reason.substringAfter(':').toLongOrNull()
+                            } else {
+                                null
+                            }
                             notice = Notice(
                                 text = when {
                                     repo.lastFailureWasNetwork ->
                                         getString(Res.string.plan_upload_failed_network)
+                                    cooldownSeconds != null ->
+                                        getString(Res.string.plan_upload_cooldown, formatCooldown(cooldownSeconds))
                                     reason.isNullOrBlank() ->
                                         getString(Res.string.plan_upload_fail)
                                     else ->
@@ -2204,6 +2212,17 @@ private fun EmptyCard(
  * 只在这一次运行里记着、不落盘：冷启动仍然从缓存 + 网络开始，语义与以前一致。条数上限很小，
  * 一个页面同时只会看一两个范围，翻多了就丢最早那一份。
  */
+private fun formatCooldown(seconds: Long): String {
+    val safe = seconds.coerceAtLeast(0)
+    val hours = safe / 3600
+    val minutes = (safe % 3600 + 59) / 60
+    return when {
+        hours > 0 && minutes > 0 -> "${hours}h ${minutes}m"
+        hours > 0 -> "${hours}h"
+        else -> "${minutes.coerceAtLeast(1)}m"
+    }
+}
+
 private object ScopeListSnapshot {
     private const val LIMIT = 6
     private val byScope = mutableMapOf<String, List<CommunityPlan>>()

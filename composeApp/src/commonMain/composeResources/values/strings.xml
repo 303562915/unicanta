@@ -769,8 +769,10 @@
     <string name="plan_upload_clear">None</string>
     <string name="plan_upload_no_candidates">Nothing to upload yet: remove a few apps, or tick some in the app list.</string>
     <string name="plan_upload_still_installed">installed</string>
-    <string name="plan_upload_name_label">Plan name</string>
-    <string name="plan_upload_note_label">Notes (optional)</string>
+    <string name="plan_upload_name_label">Plan name (up to 12 chars)</string>
+    <string name="plan_upload_note_label">Notes (required)</string>
+    <string name="plan_upload_note_rule">More than 20 characters, up to 200</string>
+    <string name="plan_upload_cooldown">Upload cooldown: try again in %1$s</string>
     <string name="plan_upload_device_label">Device</string>
     <string name="plan_upload_target_label">Upload target</string>
     <string name="plan_upload_target_new">New plan</string>

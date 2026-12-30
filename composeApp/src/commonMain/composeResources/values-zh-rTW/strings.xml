@@ -730,8 +730,10 @@
     <string name="plan_upload_clear">清空</string>
     <string name="plan_upload_no_candidates">本機還沒有可上傳的應用：先解除安裝幾個，或在應用列表裡勾選。</string>
     <string name="plan_upload_still_installed">未解除安裝</string>
-    <string name="plan_upload_name_label">方案名稱</string>
-    <string name="plan_upload_note_label">說明（可選）</string>
+    <string name="plan_upload_name_label">方案名稱（最多12字）</string>
+    <string name="plan_upload_note_label">說明（必填）</string>
+    <string name="plan_upload_note_rule">必須多於 20 個字，最多 200 個字</string>
+    <string name="plan_upload_cooldown">上傳冷卻中，還需 %1$s 後再試</string>
     <string name="plan_upload_device_label">上傳機型</string>
     <string name="plan_upload_target_label">上傳方式</string>
     <string name="plan_upload_target_new">新建方案</string>

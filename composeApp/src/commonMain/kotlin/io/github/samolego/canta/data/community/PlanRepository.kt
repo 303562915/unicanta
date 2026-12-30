@@ -2152,7 +2152,7 @@ class PlanRepository(
                 json.parseToJsonElement(text).jsonObject["nonce"]?.jsonPrimitive?.contentOrNull
             }.getOrNull()
         }?.trim()?.takeIf { planNoncePattern.matches(it) } ?: return null
-        val id = edgeWrite.postJson(
+        val response = edgeWrite.postJsonResponse(
             "/api/v1/plan-submits",
             buildJsonObject {
                 put("p_plan", plan)
@@ -2161,11 +2161,32 @@ class PlanRepository(
                 if (planId > 0L) put("p_id", planId)
             }.toString(),
             proof,
-        )?.let { text ->
-            runCatching { json.parseToJsonElement(text).jsonPrimitive.longOrNull }.getOrNull()
+        )
+        if (response == null) {
+            lastFailureWasNetwork = true
+            lastError = null
+            return null
         }
-        // 边缘回的是**裸十进制 bigint**，与 RPC 同形；0 / 负数不是 id，按失败回退。
-        return id?.takeIf { it > 0L }
+        if (response.statusCode !in 200..299) {
+            lastFailureWasNetwork = false
+            val answer = runCatching { json.parseToJsonElement(response.body).jsonObject }.getOrNull()
+            val code = answer?.get("error")?.jsonPrimitive?.contentOrNull
+            val retryAfter = answer?.get("retryAfter")?.jsonPrimitive?.longOrNull
+            lastError = if (code == "plan_upload_cooldown" && retryAfter != null) {
+                "plan_upload_cooldown:$retryAfter"
+            } else {
+                code ?: "HTTP ${response.statusCode}"
+            }
+            return null
+        }
+        val id = runCatching {
+            json.parseToJsonElement(response.body).jsonPrimitive.longOrNull
+        }.getOrNull()?.takeIf { it > 0L }
+        if (id != null) {
+            lastFailureWasNetwork = false
+            lastError = null
+        }
+        return id
     }
 
     /**
