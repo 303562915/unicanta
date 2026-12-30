@@ -149,10 +149,10 @@
       "name": "unicanta",
       "package": "io.github.a303562915.unicanta",
       "repo": "303562915/unicanta",
-      "sha256": "f6fecb34f52a46c2ed88cb486e290c7189509c85bc85437eb92536370cc38617",
-      "size": 24785907,
-      "source": "https://github.com/303562915/unicanta/releases/download/v4.3.72/androidApp-release.apk",
-      "tag": "v4.3.72",
+      "sha256": "689aa07929a436e05c35f7b18a1986e022657ad26794ea9f6cc3e9f055de7cbb",
+      "size": 24849995,
+      "source": "https://github.com/303562915/unicanta/releases/download/v4.3.73/androidApp-release.apk",
+      "tag": "v4.3.73",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/303562915__unicanta/latest.apk"
     },
     {
@@ -420,14 +420,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/breezy-weather__breezy-weather/latest.apk"
     },
     {
-      "asset": "PiliPlus_android_2.2.2-20f6f0228+5726_arm64-v8a.apk",
+      "asset": "PiliPlus_android_2.2.2-948adfe5b+5765_arm64-v8a.apk",
       "name": "PiliPlus",
       "package": "com.example.piliplus",
       "repo": "bggRGjQaUbCoE/PiliPlus",
-      "sha256": "532f5297d43a4443aaa7022a20ab78e99f9c8242454d80d2eff49f4930b883eb",
-      "size": 25136112,
-      "source": "https://github.com/bggRGjQaUbCoE/PiliPlus/releases/download/2.2.2-pre2/PiliPlus_android_2.2.2-20f6f0228%2B5726_arm64-v8a.apk",
-      "tag": "2.2.2-pre2",
+      "sha256": "94d224bc2f0a4e7093156b6bbfaf23cfa37e8ef604790a386c93a39921326d27",
+      "size": 25453650,
+      "source": "https://github.com/bggRGjQaUbCoE/PiliPlus/releases/download/2.2.2-pre3/PiliPlus_android_2.2.2-948adfe5b%2B5765_arm64-v8a.apk",
+      "tag": "2.2.2-pre3",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/bggRGjQaUbCoE__PiliPlus/latest.apk"
     },
     {
@@ -574,14 +574,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/wxxsfxyzm__InstallerX-Revived/latest.apk"
     },
     {
-      "asset": "MineApp-7.2.2.apk",
+      "asset": "MineApp-7.2.3.apk",
       "name": "MineAPP",
       "package": "com.henry.appmanager",
       "repo": "henry-97/MineApp",
-      "sha256": "673508c5be57e91d3f53e5e7fe25e7695d08717b4390376dba46462cc3e56de5",
-      "size": 341410,
-      "source": "https://github.com/henry-97/MineApp/releases/download/v7.2.2/MineApp-7.2.2.apk",
-      "tag": "v7.2.2",
+      "sha256": "9d91a25dc187e50d2ce127379b64cfdbcc1ee28345f37c6ad5436fc3fd1ff17d",
+      "size": 345506,
+      "source": "https://github.com/henry-97/MineApp/releases/download/v7.2.3/MineApp-7.2.3.apk",
+      "tag": "v7.2.3",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/henry-97__MineApp/latest.apk"
     },
     {
@@ -607,14 +607,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/sky22333__skyadb/latest.apk"
     },
     {
-      "asset": "tv-release.apk",
+      "asset": "app-release.apk",
       "name": "universal-installer",
       "package": "app.pwhs.universalinstaller",
       "repo": "pass-with-high-score/universal-installer",
-      "sha256": "d0b4e012d19783881536329c2224e4436e1c25890c32af5f5910f9ca2f5f2128",
-      "size": 4565124,
-      "source": "https://github.com/pass-with-high-score/universal-installer/releases/download/v2.3.3/tv-release.apk",
-      "tag": "v2.3.3",
+      "sha256": "51281f6ff0846b9a724f08972cb8e191a82831e9b7d5e727ba393995b3d8c880",
+      "size": 9817697,
+      "source": "https://github.com/pass-with-high-score/universal-installer/releases/download/v2.3.4/app-release.apk",
+      "tag": "v2.3.4",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/pass-with-high-score__universal-installer/latest.apk"
     },
     {
@@ -660,6 +660,17 @@
       "source": "https://github.com/jur10n/missav_client/releases/download/v1.0.0/missav-client-v1.0.0.apk",
       "tag": "v1.0.0",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/jur10n__missav_client/latest.apk"
+    },
+    {
+      "asset": "XingChen-Assistant-v1.2.6.apk",
+      "name": "星辰助手",
+      "package": "com.xingchen.assistant",
+      "repo": "STARSHINE56/StarAssistant",
+      "sha256": "59af6fdbf37921004f77d5b37bad24f4ae1f0297eba856b56de25c33eb98a83f",
+      "size": 9847290,
+      "source": "https://github.com/STARSHINE56/StarAssistant/releases/download/v1.2.6/XingChen-Assistant-v1.2.6.apk",
+      "tag": "v1.2.6",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/STARSHINE56__StarAssistant/latest.apk"
     },
     {
       "asset": "Komi-Store-1.9.4.apk",
@@ -723,7 +734,13 @@
     {
       "reason": "no_release",
       "repo": "PeterCxy/Shelter"
+    },
+    {
+      "reason": "too_large",
+      "repo": "AndVM-Dev/AndVM",
+      "size": 183814728,
+      "tag": "V0.0.12_BETA"
     }
   ],
-  "updated_at": "2026-12-29T20:05:08Z"
+  "updated_at": "2026-12-30T06:29:04Z"
 }
