@@ -295,7 +295,8 @@ private val BuiltInAvatarUrls = mapOf(
 fun personAvatarUrl(owner: String): String {
     val who = owner.trim()
     if (who.isEmpty() || who == AiSender) return ""
-    BuiltInAvatarUrls[who]?.let { return it }
+    // 头像缓存按完整 URL 命中；换图时更新版本号，已下载过的旧头像也会刷新。
+    BuiltInAvatarUrls[who]?.let { return "$it?v=2" }
     return ImageBed.fileUrl(ImageBed.avatarId(who))
 }
 
