@@ -363,8 +363,6 @@ class CantaSettings(
      * 把剪贴板里那个方案再打开一遍。
      */
     val consumedShareCodeFlow: Flow<String> = field { it.consumedShareCode }
-    /** Whether the "no VPN" reminder was switched off on this install; see [AppSettingsProto.hideVpnNotice]. */
-    val hideVpnNoticeFlow = field { it.hideVpnNotice }
     /** The question the start-up lock asks, by id; empty means the app opens straight away. */
     val launchQuestionFlow: Flow<String> = field { it.launchQuestion }    /** The `YYYY-MM-DD` date that answers [launchQuestionFlow]; empty means the lock is off. */
     val launchAnswerFlow: Flow<String> = field { it.launchAnswer }
@@ -734,8 +732,6 @@ class CantaSettings(
     suspend fun setLaunchPasswordVerifier(verifier: String) = update {
         it.copy(launchPasswordVerifier = LaunchPassword.protectVerifier(verifier.trim()))
     }
-    /** Remembers that the "no VPN" reminder must never come back; see [AppSettingsProto.hideVpnNotice]. */
-    suspend fun setHideVpnNotice(hide: Boolean) = update { it.copy(hideVpnNotice = hide) }
     /**
      * Sets or clears the start-up lock. Both halves are written in one call: a question without an
      * answer and an answer without a question are both "no lock", and a state where only one of
