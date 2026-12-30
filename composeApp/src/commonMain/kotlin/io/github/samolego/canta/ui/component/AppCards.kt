@@ -3,8 +3,8 @@ package io.github.samolego.canta.ui.component
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -47,6 +47,13 @@ import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.flow.collect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -68,6 +75,10 @@ import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.FlText
 import io.github.samolego.canta.ui.fl.colorOf
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * 卡片式页面（关于、设置）共用的几何：左右留白与卡片圆角。
@@ -574,6 +585,10 @@ fun AppBarSlotsCard(
         targetValue = if (motionActive) scheme.primary else scheme.outlineVariant.copy(alpha = 0.35f),
         label = "dock-motion-frame",
     )
+    val tiltProgressColor by animateColorAsState(
+        targetValue = if (motionActive) scheme.primary else scheme.primary.copy(alpha = 0.9f),
+        label = "dock-tilt-progress",
+    )
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -585,25 +600,82 @@ fun AppBarSlotsCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(76.dp)
-                .border(1.5.dp, motionFrameColor, RoundedCornerShape(18.dp))
                 .onSizeChanged { rowWidthPx.floatValue = it.width.toFloat() },
             contentAlignment = Alignment.BottomCenter,
         ) {
-            Box(
+            Canvas(
                 modifier = Modifier
-                    .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
-                    .height(4.dp)
-                    .clip(CircleShape)
-                    .background(scheme.outlineVariant.copy(alpha = 0.4f)),
+                    .height(76.dp),
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(tiltProgress.coerceIn(0f, 1f))
-                        .fillMaxHeight()
-                        .background(if (motionActive) scheme.primary else scheme.primary.copy(alpha = 0.9f)),
+                val radius = 18.dp.toPx()
+                val stroke = 1.5.dp.toPx()
+                val inset = stroke / 2f
+                val drawSize = Size(size.width - stroke, size.height - stroke)
+                val corner = CornerRadius(radius - inset, radius - inset)
+                drawRoundRect(
+                    color = motionFrameColor,
+                    topLeft = Offset(inset, inset),
+                    size = drawSize,
+                    cornerRadius = corner,
+                    style = Stroke(width = stroke),
                 )
+                val progress = tiltProgress.coerceIn(0f, 1f)
+                if (progress > 0f) {
+                    val left = inset
+                    val top = inset
+                    val right = size.width - inset
+                    val bottom = size.height - inset
+                    val r = (radius - inset).coerceAtLeast(0f)
+                    val straightX = (drawSize.width - 2f * r).coerceAtLeast(0f)
+                    val straightY = (drawSize.height - 2f * r).coerceAtLeast(0f)
+                    val arc = PI.toFloat() * r / 2f
+                    val perimeter = 2f * straightX + 2f * straightY + 4f * arc
+                    var remaining = perimeter * progress
+                    var cursorX = left + r
+                    var cursorY = top
+                    val path = Path()
+                    path.moveTo(cursorX, cursorY)
+
+                    fun line(dx: Float, dy: Float) {
+                        if (remaining <= 0f) return
+                        val length = sqrt(dx * dx + dy * dy).coerceAtLeast(0.001f)
+                        val fraction = (remaining / length).coerceIn(0f, 1f)
+                        cursorX += dx * fraction
+                        cursorY += dy * fraction
+                        path.lineTo(cursorX, cursorY)
+                        remaining -= length * fraction
+                    }
+
+                    fun arcQuarter(centerX: Float, centerY: Float, startAngle: Float) {
+                        if (remaining <= 0f) return
+                        val sweep = (remaining / arc).coerceIn(0f, 1f) * 90f
+                        path.arcTo(
+                            Rect(centerX - r, centerY - r, centerX + r, centerY + r),
+                            startAngle,
+                            sweep,
+                            false,
+                        )
+                        remaining -= arc * (sweep / 90f)
+                        val radians = (startAngle + sweep) * PI / 180.0
+                        cursorX = (centerX + r * cos(radians)).toFloat()
+                        cursorY = (centerY + r * sin(radians)).toFloat()
+                    }
+
+                    line(straightX, 0f)
+                    arcQuarter(right - r, top + r, -90f)
+                    line(0f, straightY)
+                    arcQuarter(right - r, bottom - r, 0f)
+                    line(-straightX, 0f)
+                    arcQuarter(left + r, bottom - r, 90f)
+                    line(0f, -straightY)
+                    arcQuarter(left + r, top + r, 180f)
+                    drawPath(
+                        path = path,
+                        color = tiltProgressColor,
+                        style = Stroke(width = stroke, cap = StrokeCap.Round),
+                    )
+                }
             }
             Box(modifier = Modifier.requiredWidth(worldWidth).height(76.dp), contentAlignment = Alignment.BottomCenter) {
             Row(
