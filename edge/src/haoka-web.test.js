@@ -57,7 +57,8 @@ function fakeDb() {
             const email = args[1];
             const rows = state.events.filter((event) => {
               if (event.id <= last) return false;
-              const watch = state.cats.get(key(email, event.category));
+              const watch = state.cats.get(key(email, event.category))
+                || state.cats.get(key(email, `${event.category}_${event.kind}`));
               return watch && event.generation > watch.baseline_generation;
             });
             return { results: rows.map((event) => ({ ...event })) };
@@ -143,13 +144,13 @@ describe("haoka standalone web", () => {
     const db = fakeDb();
     const response = await haokaWebWatch(req("/api/v1/haoka-web-watch", "POST", {
       email: "User@Example.com",
-      categories: ["mobile"],
+      categories: ["mobile_added"],
     }), env(db));
     const body = await response.json();
     expect(response.status).toBe(200);
     expect(body.subscription.email).toBe("user@example.com");
     expect(db.state.subs.has("user@example.com")).toBe(true);
-    expect(db.state.cats.has("user@example.com:mobile")).toBe(true);
+    expect(db.state.cats.has("user@example.com:mobile_added")).toBe(true);
     const token = body.subscription.unsubscribeToken;
     const unsubscribed = await haokaWebWatch(
       req(`/api/v1/haoka-web-watch?email=user%40example.com&token=${encodeURIComponent(token)}`),
@@ -164,7 +165,7 @@ describe("haoka standalone web", () => {
     const db = fakeDb();
     await haokaWebWatch(req("/api/v1/haoka-web-watch", "POST", {
       email: "user@example.com",
-      categories: ["mobile"],
+      categories: ["mobile_added"],
     }), env(db));
     db.state.events.push({
       id: 1,

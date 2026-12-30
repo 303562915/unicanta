@@ -1,4 +1,7 @@
-const CATEGORIES = ["mobile", "broadband"];
+const CATEGORIES = [
+  "mobile", "broadband",
+  "mobile_added", "mobile_removed", "broadband_added", "broadband_removed",
+];
 const DEFAULT_PAGE_URL = "https://303562915.github.io/unicanta/haoka/";
 
 function corsHeaders() {
@@ -358,8 +361,9 @@ export async function notifyHaokaWebWatchers(env = {}, options = {}) {
          FROM haoka_catalog_events ev
         WHERE ev.id > ? AND EXISTS (
           SELECT 1 FROM haoka_web_watch_categories w
-           WHERE w.email = ? AND w.category = ev.category
-             AND ev.generation > w.baseline_generation
+           WHERE w.email = ? AND (
+             w.category = ev.category OR w.category = ev.category || '_' || ev.kind
+           ) AND ev.generation > w.baseline_generation
         )
         ORDER BY ev.id ASC LIMIT 500`,
     ).bind(Number(sub.last_event_id || 0), email).all();

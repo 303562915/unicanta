@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>私域卡 · 上新提醒</title>
 <meta name="description" content="留下邮箱，接收私域号卡和宽带上新提醒，查看商品信息与佣金。">
-<meta name="theme-color" content="#0a0a0d">
+<meta name="theme-color" content="#EFEDF0">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ff4444'/%3E%3Cpath d='M10 21l6-9 6 9z' fill='%230a0a0d'/%3E%3C/svg%3E">
 <style>
   *,*::before,*::after{box-sizing:border-box}
   :root{
-    --bg:#0a0a0d;--panel:#121217;--panel-2:#17171e;--line:rgba(255,255,255,.09);
-    --line-strong:rgba(255,255,255,.16);--fg:#f2f2f4;--muted:#a0a0ad;--dim:#70707d;
-    --red:#ff4b4b;--green:#38c977;--amber:#ffb84d;--radius:16px;
+    --bg:#EFEDF0;--panel:#FCF8F9;--panel-2:#F5F3F6;--line:rgba(24,28,35,.10);
+    --line-strong:rgba(24,28,35,.18);--fg:#181C23;--muted:#414755;--dim:#717786;
+    --primary:#007AFF;--red:#BA1A1A;--green:#15803D;--amber:#B45309;--radius:16px;
   }
   html{-webkit-text-size-adjust:100%}
   body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI","Noto Sans SC","PingFang SC",sans-serif;line-height:1.6}
@@ -27,23 +27,23 @@
   header a.back:hover{color:var(--fg)}
   .hero{padding:54px 0 26px}
   .kicker{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border:1px solid var(--line-strong);border-radius:999px;color:var(--muted);font-size:13px}
-  .dot{width:7px;height:7px;border-radius:50%;background:var(--red);box-shadow:0 0 0 4px rgba(255,75,75,.14)}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--primary);box-shadow:0 0 0 4px rgba(0,122,255,.14)}
   h1{font-size:clamp(38px,8vw,64px);line-height:1.04;letter-spacing:-.04em;margin:20px 0 12px}
   .hero p{color:var(--muted);max-width:640px;margin:0;font-size:16px}
   .hero p strong{color:var(--fg)}
-  .subscribe{margin:24px 0 0;padding:20px;border:1px solid rgba(255,75,75,.28);border-radius:var(--radius);background:linear-gradient(180deg,rgba(255,75,75,.12),rgba(255,75,75,.035))}
+  .subscribe{margin:24px 0 0;padding:20px;border:1px solid rgba(0,122,255,.25);border-radius:var(--radius);background:linear-gradient(180deg,rgba(0,122,255,.10),rgba(0,122,255,.03))}
   .subscribe h2{margin:0 0 6px;font-size:18px}
   .subscribe .hint{color:var(--muted);font-size:13px;margin:0 0 14px}
   .form-row{display:flex;gap:10px;flex-wrap:wrap}
-  .email{flex:1 1 280px;min-width:0;height:46px;padding:0 14px;border:1px solid var(--line-strong);border-radius:12px;background:#0d0d12;color:var(--fg);outline:none}
-  .email:focus{border-color:rgba(255,75,75,.7)}
-  .primary{height:46px;padding:0 22px;border:0;border-radius:12px;background:var(--red);color:white;font-weight:700;cursor:pointer}
+  .email{flex:1 1 280px;min-width:0;height:46px;padding:0 14px;border:1px solid var(--line-strong);border-radius:12px;background:#FFFFFF;color:var(--fg);outline:none}
+  .email:focus{border-color:rgba(0,122,255,.7)}
+  .primary{height:46px;padding:0 22px;border:0;border-radius:12px;background:var(--primary);color:white;font-weight:700;cursor:pointer}
   .primary:disabled{opacity:.55;cursor:default}
   .checks{display:flex;gap:18px;flex-wrap:wrap;margin:12px 0 0;color:var(--muted);font-size:14px}
   .checks label{display:inline-flex;align-items:center;gap:7px;cursor:pointer}
   .status{min-height:22px;margin-top:10px;font-size:13px;color:var(--muted)}
-  .status.ok{color:var(--green)}.status.err{color:#ff8989}
-  .status a{color:#ffb1a8}
+  .status.ok{color:var(--green)}.status.err{color:var(--red)}
+  .status a{color:var(--primary)}
   main{padding-bottom:70px}
   section{margin-top:34px}
   .section-head{display:flex;align-items:end;justify-content:space-between;gap:12px;margin-bottom:14px}
@@ -51,16 +51,16 @@
   .section-head span{color:var(--dim);font-size:12px}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:12px}
   .card{display:flex;flex-direction:column;min-width:0;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);overflow:hidden}
-  .thumb{aspect-ratio:16/9;background:#0b0b10;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:12px;overflow:hidden}
+  .thumb{aspect-ratio:16/9;background:#F5F3F6;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:12px;overflow:hidden}
   .thumb img{width:100%;height:100%;object-fit:contain;display:block}
   .card-body{padding:13px 14px 14px;display:flex;flex-direction:column;gap:8px;min-width:0}
   .badges{display:flex;gap:6px;flex-wrap:wrap;font-size:11px}
-  .badge{padding:2px 7px;border-radius:6px;background:rgba(255,255,255,.06);color:var(--muted)}
-  .badge.hot{background:rgba(255,184,77,.14);color:var(--amber)}
-  .badge.green{background:rgba(56,201,119,.13);color:var(--green)}
+  .badge{padding:2px 7px;border-radius:6px;background:rgba(24,28,35,.06);color:var(--muted)}
+  .badge.hot{background:rgba(180,83,9,.13);color:var(--amber)}
+  .badge.green{background:rgba(21,128,61,.11);color:var(--green)}
   .card h3{margin:0;font-size:15px;line-height:1.4;min-height:42px}
   .price-row{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
-  .price{font-size:20px;font-weight:800;color:#ff6b6b}
+  .price{font-size:20px;font-weight:800;color:var(--red)}
   .price-unit{font-size:11px;color:var(--muted)}
   .old-price{font-size:11px;color:var(--dim);text-decoration:line-through}
   .sales{margin-left:auto;font-size:11px;color:var(--dim)}
@@ -69,22 +69,22 @@
   .attr{min-width:0}
   .attr b{display:block;font-size:12px;color:var(--fg);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .attr small{display:block;font-size:10px;color:var(--dim)}
-  .commission{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;background:rgba(56,201,119,.09);color:var(--green);font-size:13px;font-weight:700}
+  .commission{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;background:rgba(21,128,61,.08);color:var(--green);font-size:13px;font-weight:700}
   .commission small{color:var(--muted);font-weight:400;font-size:11px;text-align:right}
   .meta{color:var(--muted);font-size:12px;display:grid;gap:3px}
   .meta b{color:var(--fg);font-weight:500}
   .tags{display:flex;gap:5px;flex-wrap:wrap}
-  .order{display:block;text-align:center;text-decoration:none;padding:8px 10px;border-radius:10px;background:var(--red);color:#fff;font-size:12px;font-weight:700}
+  .order{display:block;text-align:center;text-decoration:none;padding:8px 10px;border-radius:10px;background:var(--primary);color:#fff;font-size:12px;font-weight:700}
   .order:hover{filter:brightness(1.08)}
-  .tag{font-size:11px;color:#c8c8d3;border:1px solid var(--line);border-radius:6px;padding:2px 6px}
+  .tag{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:2px 6px}
   .history-tabs{display:flex;gap:8px}
   .history-tab{height:32px;padding:0 14px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--muted);cursor:pointer}
-  .history-tab.active{color:var(--fg);border-color:rgba(255,75,75,.55);background:rgba(255,75,75,.1)}
+  .history-tab.active{color:var(--primary);border-color:rgba(0,122,255,.5);background:rgba(0,122,255,.08)}
   .history-list{display:grid;gap:7px}
   .history-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 13px;border:1px solid var(--line);border-radius:11px;background:var(--panel)}
   .history-row .name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
   .history-row .kind{flex:none;font-size:11px;color:var(--green)}
-  .history-row.removed .kind{color:#ff8989}
+  .history-row.removed .kind{color:var(--red)}
   .history-row time{flex:none;color:var(--dim);font-size:11px}
   .toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
   .search{flex:1 1 220px;height:38px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--fg);outline:none}
@@ -97,11 +97,11 @@
 <body>
 <div class="wrap">
   <header>
-    <a class="brand" href="../">
-      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#ff4444"/><path d="M10 21l6-9 6 9z" fill="#0a0a0d"/></svg>
+    <a class="brand" href="https://303562915.github.io/unicanta/">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#ff4444"/><path d="M10 21l6-9 6 9z" fill="#181C23"/></svg>
       <span>私域卡<small>unicanta · 上新提醒</small></span>
     </a>
-    <a class="back" href="../">返回下载页</a>
+    <a class="back" href="https://303562915.github.io/unicanta/">返回下载页</a>
   </header>
 
   <div class="hero">
@@ -111,14 +111,16 @@
 
     <form class="subscribe" id="subscribeForm">
       <h2>邮件提醒</h2>
-      <p class="hint">一个邮箱即可订阅，可同时关注号卡和宽带。后续邮件里带退订链接。</p>
+      <p class="hint">一个邮箱即可订阅，可选择只收号卡上新、号卡下架、宽带上新或宽带下架。后续邮件里带退订链接。</p>
       <div class="form-row">
         <input class="email" id="email" type="email" inputmode="email" autocomplete="email" placeholder="你的邮箱，例如 name@example.com" required maxlength="254">
         <button class="primary" id="subscribeBtn" type="submit">订阅上新提醒</button>
       </div>
       <div class="checks">
-        <label><input type="checkbox" id="catMobile" checked> 号卡</label>
-        <label><input type="checkbox" id="catBroadband" checked> 宽带</label>
+        <label><input type="checkbox" id="catMobileAdded" checked> 号卡上新</label>
+        <label><input type="checkbox" id="catMobileRemoved" checked> 号卡下架</label>
+        <label><input type="checkbox" id="catBroadbandAdded" checked> 宽带上新</label>
+        <label><input type="checkbox" id="catBroadbandRemoved" checked> 宽带下架</label>
       </div>
       <div class="status" id="status"></div>
     </form>
@@ -157,6 +159,12 @@ const API = "https://unicanta-edge.pages.dev";
 const $ = (id) => document.getElementById(id);
 const state = { data: null, tab: "added", query: "", visible: 60 };
 const STORAGE_KEY = "haoka-web-watch";
+const categoryOptions = [
+  { id: "catMobileAdded", value: "mobile_added" },
+  { id: "catMobileRemoved", value: "mobile_removed" },
+  { id: "catBroadbandAdded", value: "broadband_added" },
+  { id: "catBroadbandRemoved", value: "broadband_removed" },
+];
 
 function esc(value) {
   return String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
@@ -273,9 +281,7 @@ async function load() {
 $("subscribeForm").addEventListener("submit", async (event) => {
   event.preventDefault();
   const email = $("email").value.trim();
-  const categories = [];
-  if ($("catMobile").checked) categories.push("mobile");
-  if ($("catBroadband").checked) categories.push("broadband");
+  const categories = categoryOptions.filter((option) => $(option.id).checked).map((option) => option.value);
   if (!email) return setStatus("请输入邮箱", "err");
   if (!categories.length) return setStatus("请至少选择一个提醒类别", "err");
   const button = $("subscribeBtn");
@@ -310,8 +316,10 @@ $("moreBtn").addEventListener("click", () => { state.visible += 60; renderAll();
       const sub = JSON.parse(saved);
       if (sub.email) $("email").value = sub.email;
       if (Array.isArray(sub.categories)) {
-        $("catMobile").checked = sub.categories.includes("mobile");
-        $("catBroadband").checked = sub.categories.includes("broadband");
+        for (const option of categoryOptions) {
+          const legacy = option.value.split("_")[0];
+          $(option.id).checked = sub.categories.includes(option.value) || sub.categories.includes(legacy);
+        }
       }
     } catch {}
   }

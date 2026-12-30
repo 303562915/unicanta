@@ -387,7 +387,9 @@ jobs:
           PAGE_FOLDER="unicanta/download"
           # 自带列表（bloat_list.json + _sync_meta.json）的镜像目录，换名单源时改这里。
           BLOAT_FOLDER="unicanta/bloat"
+          HAOKA_FOLDER="unicanta/haoka"
           MIRROR_URL="$BED_BASE/$PAGE_FOLDER/index.html"
+          HAOKA_MIRROR_URL="$BED_BASE/$HAOKA_FOLDER/index.html"
 
           # upload <本地路径> <文件名> <MIME> <目录> → stdout 只有图床直链
           upload() {
@@ -410,12 +412,14 @@ jobs:
           # 自带列表的托管副本（site/bloat/），客户端名单默认源；见 bloat-list-sync.yml。
           upload _site/bloat/bloat_list.json bloat_list.json application/json "$BLOAT_FOLDER" > /dev/null || OK=false
           upload _site/bloat/_sync_meta.json _sync_meta.json application/json "$BLOAT_FOLDER" > /dev/null || OK=false
+          upload _site/haoka/index.html index.html text/html "$HAOKA_FOLDER" > /dev/null || OK=false
           if [ "$OK" != true ]; then
             echo "::warning::图床镜像没传全，GitHub Pages 那一份不受影响"
           fi
           {
             echo ""
             echo "- 图床镜像：$MIRROR_URL"
+            echo "- 私域卡网页（图床）：$HAOKA_MIRROR_URL"
             # 开发版 APK 不在这里传（见上面那段注释），直链看 _site/development.json 的 file_bed。
           } >> "$GITHUB_STEP_SUMMARY"
 
