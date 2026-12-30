@@ -1,5 +1,6 @@
 package io.github.samolego.canta.data.community
 
+import io.github.samolego.canta.data.cache.ScreenCache
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
@@ -26,6 +27,10 @@ import kotlinx.serialization.json.put
  * 页面会白等半分钟。
  */
 private const val TITLE_EDGE_TIMEOUT_MS = 12_000L
+private const val TITLE_LEADERBOARD_CACHE_KEY = "community:titles:leaderboard:v2"
+
+private fun titleSheetCacheKey(owner: String): String =
+    "community:titles:sheet:v2:${owner.trim().ifBlank { "_self" }}"
 
 /**
  * 一枚称号：名字后面那枚小标签。
@@ -47,6 +52,7 @@ data class UserTitle(
  * [need] 是这一档要多少（评价类按条数，别的都是 1）；[value] 是当前值（已截到 [need]，
  * 画进度条用）；[unit] 是量词（条 / 笔 / 个，元老这类是空串）。
  */
+@Serializable
 data class TitleItem(
     val key: String,
     val label: String,
@@ -65,6 +71,7 @@ data class TitleItem(
  * [comments] / [targets] 是评价类称号的两个原始数：进度条只画条数，「已经覆盖多少个页面」
  * 要单独写一句，否则用户会以为凑满 50 条就有了。
  */
+@Serializable
 data class TitleSheet(
     val owner: String = "",
     val comments: Int = 0,
@@ -75,10 +82,12 @@ data class TitleSheet(
 }
 
 /** 排行榜里的一位贡献者。 */
+@Serializable
 data class TitleLeaderboardEntry(
     val rank: Int = 0,
     val owner: String = "",
     val name: String = "",
+    val bio: String = "",
     val score: Int = 0,
     val plans: Int = 0,
     val comments: Int = 0,
@@ -86,9 +95,11 @@ data class TitleLeaderboardEntry(
     val posts: Int = 0,
     val sponsors: Int = 0,
     val titles: List<UserTitle> = emptyList(),
+    val demo: Boolean = false,
 )
 
 /** 称号页排行榜一次返回的完整数据。 */
+@Serializable
 data class TitleLeaderboard(
     val total: Int = 0,
     val items: List<TitleLeaderboardEntry> = emptyList(),
@@ -178,7 +189,7 @@ class TitleStore(private val rpc: CommunityRpc) {
         // `CommunityRpc` 的同名成员，留着旧值会让一个刚拿到手的目录被当成「后端还没这一版」。
         rpc.clearFailure()
         val text = edgeText
-        return runCatching {
+        val sheet = runCatching {
             val o = json.parseToJsonElement(text).jsonObject
             TitleSheet(
                 owner = o.str("owner"),
@@ -202,7 +213,12 @@ class TitleStore(private val rpc: CommunityRpc) {
                 }.orEmpty(),
             )
         }.getOrNull()
+        if (sheet != null) ScreenCache.put(titleSheetCacheKey(owner), sheet)
+        return sheet
     }
+
+    /** 冷启动先画上一次的称号目录；没有缓存时返回 null。 */
+    fun cachedTitles(owner: String): TitleSheet? = ScreenCache.get(titleSheetCacheKey(owner))
 
     /** 贡献排行榜；接口不可达或结构异常时返回 null，页面走失败提示。 */
     suspend fun leaderboard(): TitleLeaderboard? {
@@ -223,7 +239,7 @@ class TitleStore(private val rpc: CommunityRpc) {
             null
         } ?: return null
         rpc.clearFailure()
-        return runCatching {
+        val board = runCatching {
             val root = json.parseToJsonElement(text).jsonObject
             val items = root["items"]?.jsonArray?.mapNotNull { element ->
                 runCatching {
@@ -242,6 +258,7 @@ class TitleStore(private val rpc: CommunityRpc) {
                         rank = row.num("rank"),
                         owner = row.str("owner"),
                         name = row.str("name"),
+                        bio = row.str("bio"),
                         score = row.num("score"),
                         plans = row.num("plans"),
                         comments = row.num("comments"),
@@ -249,12 +266,18 @@ class TitleStore(private val rpc: CommunityRpc) {
                         posts = row.num("posts"),
                         sponsors = row.num("sponsors"),
                         titles = titles,
+                        demo = row.flag("demo"),
                     )
                 }.getOrNull()
             }.orEmpty()
             TitleLeaderboard(total = root.num("total"), items = items)
         }.getOrNull()
+        if (board != null) ScreenCache.put(TITLE_LEADERBOARD_CACHE_KEY, board)
+        return board
     }
+
+    /** 冷启动先画上一次的贡献榜；没有缓存时返回 null。 */
+    fun cachedLeaderboard(): TitleLeaderboard? = ScreenCache.get(TITLE_LEADERBOARD_CACHE_KEY)
 
     /**
      * 边缘的一份赞助明细（`GET /api/v1/sponsor-owner?owner=…`）：2xx 才答正文，别的都答 null。

@@ -15,6 +15,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,9 +34,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -53,6 +56,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -64,6 +68,7 @@ import io.github.samolego.canta.data.community.TitleSheet
 import io.github.samolego.canta.data.community.TitleStore
 import io.github.samolego.canta.data.community.UserTitle
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.pi_close
 import io.github.samolego.canta.generated.resources.ts_auto_note
 import io.github.samolego.canta.generated.resources.ts_backend_none
 import io.github.samolego.canta.generated.resources.ts_coverage
@@ -76,6 +81,7 @@ import io.github.samolego.canta.generated.resources.ts_load_failed
 import io.github.samolego.canta.generated.resources.ts_loading
 import io.github.samolego.canta.generated.resources.ts_no_identity
 import io.github.samolego.canta.generated.resources.ts_not_have
+import io.github.samolego.canta.generated.resources.ts_profile_preview
 import io.github.samolego.canta.generated.resources.ts_progress_label
 import io.github.samolego.canta.generated.resources.ts_rank_comments
 import io.github.samolego.canta.generated.resources.ts_rank_empty
@@ -119,31 +125,37 @@ fun TitlesScreen(
     store: TitleStore?,
     owner: String,
     onNavigateBack: () -> Unit,
+    onOpenProfile: (String) -> Unit = {},
 ) {
-    var sheet by remember(owner) { mutableStateOf<TitleSheet?>(null) }
-    var loading by remember(owner) { mutableStateOf(true) }
-    var failed by remember(owner) { mutableStateOf(false) }
+    val cachedSheet = remember(owner, store) { store?.cachedTitles(owner) }
+    var sheet by remember(owner, store) { mutableStateOf<TitleSheet?>(cachedSheet) }
+    var loading by remember(owner, store) { mutableStateOf(cachedSheet == null) }
+    var failed by remember(owner, store) { mutableStateOf(false) }
     var selectedTab by remember { mutableStateOf(TitlesTab.Collection) }
-    var leaderboard by remember { mutableStateOf<TitleLeaderboard?>(null) }
-    var leaderboardLoading by remember { mutableStateOf(false) }
-    var leaderboardFailed by remember { mutableStateOf(false) }
+    val cachedLeaderboard = remember(store) { store?.cachedLeaderboard() }
+    var leaderboard by remember(store) { mutableStateOf<TitleLeaderboard?>(cachedLeaderboard) }
+    var leaderboardLoading by remember(store) { mutableStateOf(false) }
+    var leaderboardFailed by remember(store) { mutableStateOf(false) }
+    var leaderboardLoaded by remember(store) { mutableStateOf(false) }
+    var demoProfile by remember { mutableStateOf<TitleLeaderboardEntry?>(null) }
 
     LaunchedEffect(store, owner) {
-        loading = true
+        loading = sheet == null
         failed = false
         val fresh = store?.titlesFor(owner)
         if (fresh != null) sheet = fresh
-        failed = fresh == null
+        failed = fresh == null && sheet == null
         loading = false
     }
 
     LaunchedEffect(selectedTab, store) {
-        if (selectedTab == TitlesTab.Ranking && leaderboard == null && !leaderboardLoading) {
-            leaderboardLoading = true
+        if (selectedTab == TitlesTab.Ranking && !leaderboardLoaded) {
+            leaderboardLoaded = true
+            leaderboardLoading = leaderboard == null
             leaderboardFailed = false
             val fresh = store?.leaderboard()
             if (fresh != null) leaderboard = fresh
-            leaderboardFailed = fresh == null
+            leaderboardFailed = fresh == null && leaderboard == null
             leaderboardLoading = false
         }
     }
@@ -205,10 +217,20 @@ fun TitlesScreen(
                         leaderboard = leaderboard,
                         loading = leaderboardLoading,
                         failed = leaderboardFailed,
+                        onOpenEntry = { entry ->
+                            if (entry.demo || entry.owner.isBlank()) {
+                                demoProfile = entry
+                            } else {
+                                onOpenProfile(entry.owner)
+                            }
+                        },
                     )
                 }
             }
         }
+    }
+    demoProfile?.let { entry ->
+        DemoProfileDialog(entry = entry, onDismiss = { demoProfile = null })
     }
 }
 
@@ -263,6 +285,7 @@ private fun TitlesRankingTab(
     leaderboard: TitleLeaderboard?,
     loading: Boolean,
     failed: Boolean,
+    onOpenEntry: (TitleLeaderboardEntry) -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -280,9 +303,9 @@ private fun TitlesRankingTab(
             if (items.isEmpty()) {
                 item(key = "rank-empty") { StateCard(stringResource(Res.string.ts_rank_empty), isError = false) }
             } else {
-                item(key = "podium") { Podium(items.take(3)) }
+                item(key = "podium") { Podium(items.take(3), onOpenEntry) }
                 items(items.drop(3), key = { it.owner.ifBlank { it.name } }) { entry ->
-                    RankingRow(entry = entry, topScore = items.first().score.coerceAtLeast(1))
+                    RankingRow(entry = entry, topScore = items.first().score.coerceAtLeast(1), onClick = { onOpenEntry(entry) })
                 }
             }
         }
@@ -494,7 +517,7 @@ private fun RankingHero(total: Int) {
 }
 
 @Composable
-private fun Podium(entries: List<TitleLeaderboardEntry>) {
+private fun Podium(entries: List<TitleLeaderboardEntry>, onOpenEntry: (TitleLeaderboardEntry) -> Unit) {
     if (entries.isEmpty()) return
     val second = entries.getOrNull(1)
     val first = entries.getOrNull(0)
@@ -505,13 +528,13 @@ private fun Podium(entries: List<TitleLeaderboardEntry>) {
         verticalAlignment = Alignment.Bottom,
     ) {
         if (second != null) {
-            PodiumCard(second, 2, Modifier.weight(1f).padding(top = 28.dp), delayMs = 130)
+            PodiumCard(second, 2, Modifier.weight(1f).padding(top = 28.dp), delayMs = 130, onClick = { onOpenEntry(second) })
         }
         if (first != null) {
-            PodiumCard(first, 1, Modifier.weight(1.12f), delayMs = 20)
+            PodiumCard(first, 1, Modifier.weight(1.12f), delayMs = 20, onClick = { onOpenEntry(first) })
         }
         if (third != null) {
-            PodiumCard(third, 3, Modifier.weight(1f).padding(top = 38.dp), delayMs = 210)
+            PodiumCard(third, 3, Modifier.weight(1f).padding(top = 38.dp), delayMs = 210, onClick = { onOpenEntry(third) })
         }
     }
 }
@@ -522,6 +545,7 @@ private fun PodiumCard(
     rank: Int,
     modifier: Modifier = Modifier,
     delayMs: Int,
+    onClick: () -> Unit,
 ) {
     val appear = rememberEntranceProgress(delayMs)
     val scheme = MaterialTheme.colorScheme
@@ -536,6 +560,7 @@ private fun PodiumCard(
                 scaleY = 0.94f + 0.06f * appear
             }
             .clip(shape)
+            .clickable(onClick = onClick)
             .background(
                 Brush.verticalGradient(
                     listOf(accent.copy(alpha = 0.24f), scheme.surfaceContainerHigh.copy(alpha = 0.92f)),
@@ -593,7 +618,7 @@ private fun PodiumCard(
 }
 
 @Composable
-private fun RankingRow(entry: TitleLeaderboardEntry, topScore: Int) {
+private fun RankingRow(entry: TitleLeaderboardEntry, topScore: Int, onClick: () -> Unit) {
     val appear = rememberEntranceProgress(delayMs = 80 + (entry.rank.coerceAtLeast(1) * 28))
     val scheme = MaterialTheme.colorScheme
     val progress by animateFloatAsState(
@@ -624,6 +649,7 @@ private fun RankingRow(entry: TitleLeaderboardEntry, topScore: Int) {
                 translationY = (1f - appear) * 14.dp.toPx()
             }
             .clip(RoundedCornerShape(20.dp))
+            .clickable(onClick = onClick)
             .background(scheme.surfaceContainerHigh.copy(alpha = 0.84f))
             .border(1.dp, scheme.outlineVariant.copy(alpha = 0.34f), RoundedCornerShape(20.dp))
             .padding(horizontal = 12.dp, vertical = 11.dp),
@@ -678,6 +704,103 @@ private fun RankingRow(entry: TitleLeaderboardEntry, topScore: Int) {
             ThinProgress(fraction = progress, color = accent)
         }
     }
+}
+
+@Composable
+private fun DemoProfileDialog(entry: TitleLeaderboardEntry, onDismiss: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val plansLabel = stringResource(Res.string.ts_rank_plans)
+    val commentsLabel = stringResource(Res.string.ts_rank_comments)
+    val fixesLabel = stringResource(Res.string.ts_rank_fixes)
+    val postsLabel = stringResource(Res.string.ts_rank_posts)
+    val sponsorsLabel = stringResource(Res.string.ts_rank_sponsors)
+    val stats = listOfNotNull(
+        entry.plans.takeIf { it > 0 }?.let { "$plansLabel $it" },
+        entry.comments.takeIf { it > 0 }?.let { "$commentsLabel $it" },
+        entry.fixes.takeIf { it > 0 }?.let { "$fixesLabel $it" },
+        entry.posts.takeIf { it > 0 }?.let { "$postsLabel $it" },
+        entry.sponsors.takeIf { it > 0 }?.let { "$sponsorsLabel $it" },
+    ).joinToString("  ·  ")
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = stringResource(Res.string.ts_profile_preview),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                LeaderboardAvatar(name = entry.name, size = 72.dp, accent = podiumColor(entry.rank))
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = entry.name,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.onSurface,
+                )
+                if (entry.bio.isNotBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = entry.bio,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = titleMutedColor(),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RollingNumber(
+                        value = entry.score,
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = scheme.primary,
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = stringResource(Res.string.ts_rank_points_unit),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = titleMutedColor(),
+                    )
+                }
+                if (stats.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = stats,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = titleMutedColor(),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                if (entry.titles.isNotEmpty()) {
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        entry.titles.take(3).forEach { title ->
+                            TitleChip(title = title, fontSize = 9.sp)
+                            Spacer(Modifier.width(5.dp))
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(Res.string.pi_close))
+            }
+        },
+    )
 }
 
 @Composable

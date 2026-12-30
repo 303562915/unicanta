@@ -2796,6 +2796,7 @@
     <string name="ts_rank_sponsors">贊助</string>
     <string name="ts_rank_people">共 %1$d 位貢獻者</string>
     <string name="ts_rank_empty">榜單還在等你來點亮。</string>
+    <string name="ts_profile_preview">個人主頁</string>
     <string name="pi_image">圖片</string>
     <string name="pi_view">檢視大圖</string>
     <string name="pi_retry">重試</string>

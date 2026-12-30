@@ -3055,6 +3055,7 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="ts_rank_sponsors">Sponsors</string>
     <string name="ts_rank_people">%1$d contributors</string>
     <string name="ts_rank_empty">The leaderboard is waiting for you.</string>
+    <string name="ts_profile_preview">Profile</string>
     <string name="pi_image">Image</string>
     <string name="pi_view">View larger</string>
     <string name="pi_retry">Retry</string>

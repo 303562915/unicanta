@@ -3307,6 +3307,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     // 从「我的」进来时路由里已经是自己的号码；万一为空（还没绑号），就地补一次。
                     owner = (if (raw == "-") "" else raw).ifEmpty { titlesViewer.owner },
                     onNavigateBack = { navController.navigateUp() },
+                    onOpenProfile = { profileOwner -> navController.navigate(Screen.Uploader.routeFor(profileOwner)) },
                 )
             }
             backPreviewComposable(route = Screen.Profile.route) {
