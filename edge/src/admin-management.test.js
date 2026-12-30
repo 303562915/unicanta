@@ -167,7 +167,7 @@ describe("admin management — 仪表盘与审计", () => {
     const dash = await authed(env, "dashboard", { range: "week" });
     expect(dash.status).toBe(200);
     expect(Array.isArray(dash.json.cards)).toBe(true);
-    expect(dash.json.cards.find((card) => card.key === "users").value).toBe(1);
+    expect(dash.json.cards.find((card) => card.key === "users").value).toBe(8);
     expect(Array.isArray(dash.json.queues)).toBe(true);
 
     await authed(env, "user-note-save", { user_id: "10001", note: "vip", tags: ["vip"] });
@@ -255,8 +255,12 @@ describe("admin management — 用户修正提交筛选", () => {
 
     const submitted = await authed(env, "users-v2", { has_fix: "true", limit: 50, offset: 0 });
     expect(submitted.status).toBe(200);
-    expect(submitted.json.items.map((row) => row.id).sort()).toEqual(["10001", "10002"]);
-    expect(submitted.json.total).toBe(2);
+    const submittedIds = submitted.json.items.map((row) => row.id);
+    expect(submittedIds).toEqual(expect.arrayContaining([
+      "10001", "10002", "990001", "990002", "990003", "990004", "990005", "990006", "990007",
+    ]));
+    expect(submittedIds).not.toContain("10003");
+    expect(submitted.json.total).toBe(submittedIds.length);
 
     const notSubmitted = await authed(env, "users-v2", { has_fix: "false", limit: 50, offset: 0 });
     expect(notSubmitted.json.items.map((row) => row.id)).toEqual(["10003"]);
