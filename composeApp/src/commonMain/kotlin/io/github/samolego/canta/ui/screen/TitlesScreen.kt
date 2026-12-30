@@ -88,6 +88,7 @@ import io.github.samolego.canta.generated.resources.ts_rank_points_unit
 import io.github.samolego.canta.generated.resources.ts_rank_posts
 import io.github.samolego.canta.generated.resources.ts_rank_sponsors
 import io.github.samolego.canta.generated.resources.ts_rank_subtitle
+import io.github.samolego.canta.ui.fl.isDark
 import io.github.samolego.canta.generated.resources.ts_rank_title
 import io.github.samolego.canta.generated.resources.ts_section_auto
 import io.github.samolego.canta.generated.resources.ts_section_manual
@@ -231,12 +232,14 @@ private fun TitlesCollectionTab(
         if (loading && sheet == null) {
             item(key = "loading") { StateCard(stringResource(Res.string.ts_loading), isError = false) }
         } else if (failed && sheet == null) {
-            val text = if (store?.functionMissing == true) {
-                stringResource(Res.string.ts_backend_none)
-            } else {
-                stringResource(Res.string.ts_load_failed)
+            item(key = "failed") {
+                val text = if (store?.functionMissing == true) {
+                    stringResource(Res.string.ts_backend_none)
+                } else {
+                    stringResource(Res.string.ts_load_failed)
+                }
+                StateCard(text, isError = true)
             }
-            item(key = "failed") { StateCard(text, isError = true) }
         }
 
         if (auto.isNotEmpty()) {
