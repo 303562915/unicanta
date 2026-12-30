@@ -12,6 +12,7 @@ function fakeDb() {
   const state = {
     meta: null,
     snapshot: null,
+    recent: null,
     events: [],
     subs: new Map(),
     watches: new Map(),
@@ -29,6 +30,9 @@ function fakeDb() {
           if (sql.includes("FROM haoka_catalog_meta")) return state.meta ? { ...state.meta } : null;
           if (sql.includes("FROM haoka_catalog_snapshot")) {
             return state.snapshot && state.snapshot.generation === Number(args[0]) ? { ...state.snapshot } : null;
+          }
+          if (sql.includes("FROM haoka_private_recent")) {
+            return state.recent ? { ...state.recent } : null;
           }
           if (sql.includes("FROM haoka_watch_subscriptions")) {
             const row = state.subs.get(args[0]);
@@ -89,6 +93,10 @@ function fakeDb() {
               categories_json: args[2],
               updated_at: args[3],
             };
+            return { success: true };
+          }
+          if (sql.includes("INSERT INTO haoka_private_recent")) {
+            state.recent = { new_products_json: args[0], updated_at: args[1] };
             return { success: true };
           }
           if (sql.includes("INSERT INTO haoka_catalog_events")) {
@@ -172,6 +180,24 @@ describe("haoka catalog watchers", () => {
     expect(mail[0].text).toContain("mobile m2");
     expect(mail[0].text).not.toContain("broadband b2");
     expect(db.state.subs.get("10003").last_event_id).toBeGreaterThan(0);
+  });
+
+  it("emits and mails a NewProduct item once even when the on-sale snapshot is unchanged", async () => {
+    const db = fakeDb();
+    await syncHaokaCatalog(env(db), { force: true, snapshot: snapshot(["m1"], ["b1"]), now: 1 });
+    await haokaWatches(req("POST", { categories: ["mobile"], emailNotify: true }), env(db));
+    const next = {
+      ...snapshot(["m1"], ["b1"]),
+      newProducts: [{ id: "m2", name: "最新新品 m2", category: "mobile", createdAt: "2026-12-30 10:00:00" }],
+    };
+    const second = await syncHaokaCatalog(env(db), { force: true, snapshot: next, now: 2 });
+    expect(second.events).toBe(1);
+    const mail = [];
+    const result = await notifyHaokaWatchers(env(db), { sendMail: async (_e, m) => { mail.push(m); } });
+    expect(result.sent).toBe(1);
+    expect(mail[0].text).toContain("最新新品 m2");
+    const third = await syncHaokaCatalog(env(db), { force: true, snapshot: next, now: 3 });
+    expect(third.events).toBe(0);
   });
 
   it("keeps the catalog untouched when a scan is incomplete", async () => {

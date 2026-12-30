@@ -140,6 +140,7 @@ export async function syncHaokaCatalog(env = {}, options = {}) {
 
     let previousCategories = { mobile: [], broadband: [] };
     let previousProducts = new Map();
+    const previousRecentIds = new Set();
     if (baselineGeneration > 0) {
       const previous = await env.DB.prepare(
         "SELECT products_json, categories_json FROM haoka_catalog_snapshot WHERE id = 1 AND generation = ?",
@@ -155,6 +156,15 @@ export async function syncHaokaCatalog(env = {}, options = {}) {
         : Array.isArray(previousRaw?.products) ? previousRaw.products : [];
       for (const item of previousList) {
         if (item?.id) previousProducts.set(String(item.id), item);
+      }
+      const previousRecentRow = await env.DB.prepare(
+        "SELECT new_products_json FROM haoka_private_recent WHERE id = 1",
+      ).first();
+      const previousRecent = parseJson(previousRecentRow?.new_products_json, []);
+      if (Array.isArray(previousRecent)) {
+        for (const item of previousRecent) {
+          if (item?.id) previousRecentIds.add(String(item.id));
+        }
       }
     }
 
@@ -182,9 +192,23 @@ export async function syncHaokaCatalog(env = {}, options = {}) {
       }
     }
 
+    const recentNew = Array.isArray(snapshot.newProducts) ? snapshot.newProducts.slice(0, 30) : [];
+    if (baselineGeneration > 0) {
+      const addedIds = new Set(events.filter((event) => event.kind === "added").map((event) => event.product_id));
+      for (const item of recentNew) {
+        const id = String(item?.id || "").trim();
+        if (!id || previousRecentIds.has(id) || addedIds.has(id)) continue;
+        events.push({
+          category: item.category === "broadband" ? "broadband" : "mobile",
+          kind: "added",
+          product_id: id,
+          name: String(item?.name || "").trim().slice(0, 240),
+        });
+      }
+    }
+
     if (events.length > 2000) throw new Error("haoka_events_too_large");
     const db = env.DB;
-    const recentNew = Array.isArray(snapshot.newProducts) ? snapshot.newProducts.slice(0, 30) : [];
     const statements = [
       db.prepare(
         `INSERT INTO haoka_catalog_meta (id, generation, complete, last_attempt_at, last_success_at, last_error, product_count)

@@ -211,7 +211,7 @@ function mailBody(rows) {
     }
     lines.push(`- ${row.kind === "added" ? "新上架" : "已从在售列表消失"}：${row.name || row.product_id}`);
   }
-  lines.push("", "这是定时对比店铺公开在售清单得到的提醒，商品可能已调整，请打开 UniCanta 查看最新详情。");
+  lines.push("", "这是定时对比私域在售清单和后台最新新品得到的提醒，商品可能已调整，请打开 UniCanta 查看最新详情。");
   return lines.join("\r\n");
 }
 
