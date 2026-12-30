@@ -89,6 +89,7 @@ export type AdminActionPayloads = {
   "users-v2": PageRequest & { banned?: string; model?: string; codename?: string; rom?: string; region?: string; sort?: string; active_from?: string; active_to?: string };
   "user-detail-v2": { id: string | number };
   "user-note-save": { user_id: string | number; note: string; tags?: string[] };
+  "user-titles-save": { user_id: string | number; title_grants: string[] };
   "bans-v2": PageRequest & { kind?: string; reason?: string };
   "ban-v2": { user_id: string | number; kinds?: string[]; reason: string };
   "unban-v2": { id: string | number; kind?: string; include_fingerprints?: boolean };

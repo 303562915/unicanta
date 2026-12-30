@@ -37,6 +37,11 @@ function canonicalIdentityUtc() {
   return canonicalUtc().replace(/\.(\d{3})000Z$/, ".$1Z");
 }
 
+const STANDARD_TITLE_GRANT_KEYS = new Map([
+  ["维护者", "staff"], ["赞助者", "sponsor"], ["元老", "founder"], ["方案作者", "author"],
+  ["评价者", "reviewer_10"], ["评价家", "reviewer_50"], ["首席评测", "reviewer_200"],
+]);
+
 function dateFilters(payload) {
   const from = dateBound(payload.from);
   const to = dateBound(payload.to, true);
@@ -173,6 +178,7 @@ async function userDetailV2(env, payload, ctx) {
   let credentials = [];
   let fpBans = [];
   let notes = null;
+  let titleGrants = [];
   let audit = [];
   try {
     credentials = await allRows(env.DB.prepare(
@@ -192,6 +198,13 @@ async function userDetailV2(env, payload, ctx) {
     const note = await env.DB.prepare("SELECT note, tags_json, updated_at FROM admin_user_notes WHERE user_id = ?").bind(id).first();
     if (note) notes = { note: note.note ?? "", tags: safeJsonParse(note.tags_json, []), updated_at: note.updated_at ?? "" };
   } catch { /* 0110 may not be applied */ }
+  try {
+    titleGrants = await allRows(env.DB.prepare(
+      `SELECT title FROM title_grant
+        WHERE owner = ? AND (expires_at IS NULL OR expires_at > ?)
+        ORDER BY granted_at, title`,
+    ).bind(id, canonicalUtc()));
+  } catch { /* 0019 may not be applied */ }
   try {
     audit = await allRows(env.DB.prepare(
       `SELECT id, action, domain, actor, role, result, reason, before_json, after_json, created_at
@@ -246,6 +259,7 @@ async function userDetailV2(env, payload, ctx) {
       })),
     },
     notes,
+    title_grants: titleGrants.map((grant) => String(grant.title ?? "")).filter(Boolean),
     audit: audit.map((event) => ({
       id: event.id, action: event.action, domain: event.domain, actor: event.actor, role: event.role,
       result: event.result, reason: event.reason, before_json: event.before_json, after_json: event.after_json,
@@ -290,6 +304,44 @@ async function userNoteSave(env, payload, ctx) {
       after: { tags, note_length: textLength(note) },
     });
     return json({ ok: true, user_id: userId, tags, updated_at: now });
+  } catch {
+    return unavailable();
+  }
+}
+
+async function userTitlesSave(env, payload, ctx) {
+  const denied = requireRole(ctx, ["system"]);
+  if (denied) return denied;
+  const userId = parseUserId(payload.user_id);
+  if (!userId) return json({ error: "invalid_user_id" }, 400);
+  if (!Array.isArray(payload.title_grants) || payload.title_grants.length > 10 ||
+      payload.title_grants.some((title) => typeof title !== "string" || textLength(title.trim()) < 1 || textLength(title.trim()) > 32)) {
+    return json({ error: "invalid_title_grants" }, 400);
+  }
+  const titleGrants = [...new Set(payload.title_grants.map((title) => {
+    const trimmed = title.trim();
+    return STANDARD_TITLE_GRANT_KEYS.get(trimmed) ?? trimmed;
+  }))];
+  try {
+    const user = await env.DB.prepare("SELECT user_id FROM identity_principal WHERE user_id = ?").bind(userId).first();
+    if (!user) return json({ error: "not_found" }, 404);
+    const previousRows = await allRows(env.DB.prepare(
+      "SELECT title FROM title_grant WHERE owner = ? ORDER BY granted_at, title",
+    ).bind(userId));
+    const before = previousRows.map((row) => String(row.title ?? "")).filter(Boolean);
+    const now = canonicalUtc();
+    const statements = [env.DB.prepare("DELETE FROM title_grant WHERE owner = ?").bind(userId)];
+    for (const title of titleGrants) {
+      statements.push(env.DB.prepare(
+        "INSERT INTO title_grant (owner, title, granted_at, expires_at) VALUES (?, ?, ?, NULL)",
+      ).bind(userId, title, now));
+    }
+    await env.DB.batch(statements);
+    await auditEvent(env, ctx, {
+      action: "user-titles-save", domain: "users", targetId: userId,
+      before: { title_grants: before }, after: { title_grants: titleGrants },
+    });
+    return json({ ok: true, user_id: userId, title_grants: titleGrants, updated_at: now });
   } catch {
     return unavailable();
   }
@@ -456,6 +508,7 @@ export const actions = {
   "users-v2": usersV2,
   "user-detail-v2": userDetailV2,
   "user-note-save": userNoteSave,
+  "user-titles-save": userTitlesSave,
   "bans-v2": bansV2,
   "ban-v2": banV2,
   "unban-v2": unbanV2,

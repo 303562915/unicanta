@@ -244,24 +244,46 @@ function statesOf(counts) {
 }
 
 /** 原文 `titles_for` 的完整返回。 */
-export function titlesForBody(owner, counts) {
+export function titlesForBody(owner, counts, manual = []) {
   const states = statesOf(counts);
+  const manualSet = new Set(manual);
+  const items = CATALOG.map((entry) => {
+    const manuallyGranted = manualSet.has(entry.key) || manualSet.has(entry.label);
+    return {
+      key: entry.key,
+      label: entry.label,
+      variant: entry.variant,
+      desc: entry.desc,
+      how: manuallyGranted ? "由管理员手工授予" : entry.how,
+      need: entry.need,
+      unit: entry.unit,
+      value: manuallyGranted ? Math.max(states[entry.key].value, 1) : states[entry.key].value,
+      have: states[entry.key].have || manuallyGranted,
+    };
+  });
+  const knownLabels = new Set(items.map((item) => item.label));
+  const knownKeys = new Set(CATALOG.map((entry) => entry.key));
+  for (const title of manual) {
+    if (!title || title === STAFF_TITLE || knownLabels.has(title) || knownKeys.has(title)) continue;
+    knownLabels.add(title);
+    items.push({
+      key: `manual:${encodeURIComponent(title)}`,
+      label: title,
+      variant: "gold",
+      desc: "管理员授予的称号",
+      how: "由管理员手工授予",
+      need: 1,
+      unit: "",
+      value: 1,
+      have: true,
+    });
+  }
   return {
     owner,
     // 评价那三档给页面用的原始数：进度条之外还要写「已覆盖 7/15 个页面」。
     comments: counts.comments,
     targets: counts.targets,
-    items: CATALOG.map((entry) => ({
-      key: entry.key,
-      label: entry.label,
-      variant: entry.variant,
-      desc: entry.desc,
-      how: entry.how,
-      need: entry.need,
-      unit: entry.unit,
-      value: states[entry.key].value,
-      have: states[entry.key].have,
-    })),
+    items,
   };
 }
 
@@ -272,7 +294,7 @@ export function titlesForBody(owner, counts) {
  *   * 评价三档**互斥**，只挂最高那一档（同时写「评价者」和「评价家」是重复信息）；
  *   * 一枚都没有时返回空数组（原文那条 quick 早退，绝大多数人都走这里）。
  */
-export function titlesOfBody(counts) {
+export function titlesOfBody(counts, manual = []) {
   const out = [];
   if (counts.sponsor > 0) out.push({ key: "sponsor", label: "赞助者", variant: "gold" });
   if (counts.founder) out.push({ key: "founder", label: "元老", variant: "red" });
@@ -284,7 +306,23 @@ export function titlesOfBody(counts) {
       break;
     }
   }
-  if (counts.staff) out.push({ key: "staff", label: "维护者", variant: "gold" });
+  if (counts.staff || manual.includes(STAFF_TITLE)) out.push({ key: "staff", label: "维护者", variant: "gold" });
+  const earnedKeys = new Set(out.map((title) => title.key));
+  const earnedLabels = new Set(out.map((title) => title.label));
+  for (const title of manual) {
+    if (!title) continue;
+    const known = CATALOG.find((entry) => entry.key === title || entry.label === title);
+    if (known) {
+      if (earnedKeys.has(known.key)) continue;
+      earnedKeys.add(known.key);
+      earnedLabels.add(known.label);
+      out.push({ key: known.key, label: known.label, variant: known.variant });
+      continue;
+    }
+    if (title === STAFF_TITLE || earnedLabels.has(title)) continue;
+    earnedLabels.add(title);
+    out.push({ key: `manual:${encodeURIComponent(title)}`, label: title, variant: "gold" });
+  }
   return out;
 }
 
@@ -394,7 +432,7 @@ export async function titlesOfOwner(env, owner, now = canonicalUtcNow()) {
     };
     const manual = await loadGrants(env, who, now);
     if (manual.length > 0) counts = { ...counts, staff: counts.staff || manual.includes(STAFF_TITLE) };
-    return titlesOfBody(counts);
+    return titlesOfBody(counts, manual);
   } catch {
     return [];
   }
@@ -474,7 +512,7 @@ export async function titlesOfOwners(env, owners, now = canonicalUtcNow()) {
       staff: (grants.get(owner) ?? []).includes(STAFF_TITLE),
       founder: ceilingNumber !== null && /^[0-9]{1,20}$/.test(owner) && Number(owner) <= ceilingNumber,
     };
-    out.set(owner, titlesOfBody(counts));
+    out.set(owner, titlesOfBody(counts, grants.get(owner) ?? []));
   }
   return out;
 }
@@ -591,10 +629,11 @@ export async function readTitles(request, env) {
     return jsonResponse(request.method === "HEAD" ? null : body, 200);
   }
 
+  const manual = owner ? await loadGrants(env, owner, now) : [];
   if (query.shape === "compact") {
     // 原文 `private.titles_of` 返回的就是一个数组（不是对象）。
-    return jsonResponse(request.method === "HEAD" ? null : titlesOfBody(counts), 200);
+    return jsonResponse(request.method === "HEAD" ? null : titlesOfBody(counts, manual), 200);
   }
 
-  return jsonResponse(request.method === "HEAD" ? null : titlesForBody(owner, counts), 200);
+  return jsonResponse(request.method === "HEAD" ? null : titlesForBody(owner, counts, manual), 200);
 }

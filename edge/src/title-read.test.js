@@ -326,6 +326,23 @@ describe("per-title boundaries", () => {
     const plain = await boundDb({ activity: activityOf() });
     expect(itemOf((await get(plain, `/api/v1/titles?owner=${USER}`)).body, "staff").have).toBe(false);
   });
+
+  it("includes multiple manual standard and custom grants in both title shapes", async () => {
+    const db = await boundDb({ activity: activityOf({ entry: { granted: ["staff", "founder", "社区之星"] } }) });
+    const full = await get(db, `/api/v1/titles?owner=${USER}`);
+    expect(itemOf(full.body, "staff")).toMatchObject({ have: true, how: "由管理员手工授予" });
+    expect(itemOf(full.body, "founder")).toMatchObject({ have: true, how: "由管理员手工授予" });
+    expect(itemOf(full.body, "manual:%E7%A4%BE%E5%8C%BA%E4%B9%8B%E6%98%9F")).toMatchObject({
+      label: "社区之星", have: true, variant: "gold",
+    });
+
+    const compact = await get(db, `/api/v1/titles?owner=${USER}&shape=compact`);
+    expect(compact.body).toEqual([
+      { key: "staff", label: "维护者", variant: "gold" },
+      { key: "founder", label: "元老", variant: "red" },
+      { key: "manual:%E7%A4%BE%E5%8C%BA%E4%B9%8B%E6%98%9F", label: "社区之星", variant: "gold" },
+    ]);
+  });
 });
 
 describe("titles_of shape over /api/v1/titles?shape=compact", () => {

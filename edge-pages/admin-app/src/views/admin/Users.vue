@@ -68,6 +68,34 @@
           <el-descriptions-item v-for="(count, key) in detail.contributions || {}" :key="key" :label="contributionLabel(String(key))">{{ count ?? '—' }}</el-descriptions-item>
         </el-descriptions>
 
+        <h3 class="section-title">勋章 / 称号授予</h3>
+        <el-select
+          v-model="titleForm.grants"
+          multiple
+          :multiple-limit="10"
+          filterable
+          allow-create
+          default-first-option
+          clearable
+          collapse-tags
+          :max-collapse-tags="5"
+          :reserve-keyword="false"
+          placeholder="选择或输入称号，回车创建；可多选"
+          style="width: 100%"
+        >
+          <el-option v-for="(label, key) in STANDARD_TITLE_GRANTS" :key="key" :label="label" :value="key" />
+          <el-option
+            v-for="grant in (detail.title_grants || []).filter((item) => !isStandardTitleGrant(item))"
+            :key="grant"
+            :label="grant"
+            :value="grant"
+          />
+        </el-select>
+        <div class="detail-actions">
+          <el-button type="primary" :loading="titleSaving" @click="saveTitles">保存称号授予</el-button>
+          <span class="muted">可输入自定义称号；保存后显示在用户主页和群聊昵称旁。</span>
+        </div>
+
         <h3 class="section-title">凭据摘要</h3>
         <el-table v-if="detail.credentials?.items?.length" :data="detail.credentials.items" size="small" border>
           <el-table-column prop="kind" label="类型" width="110" />
@@ -140,6 +168,7 @@ type UserDetail = UserRow & {
   credentials?: { items?: Credential[]; counts?: Record<string, number> };
   bans?: { user?: boolean; fingerprints?: FingerprintBan[] };
   notes?: { note?: string; tags?: string[]; updated_at?: string } | null;
+  title_grants?: string[];
   audit?: AuditEvent[];
   contributions?: Record<string, number | null>;
 };
@@ -150,9 +179,20 @@ const search = ref(""); const status = ref("");
 const rows = ref<UserRow[]>([]); const total = ref(0); const offset = ref(0); const limit = ref(20);
 const detailVisible = ref(false); const detailError = ref(""); const detail = ref<UserDetail | null>(null);
 const noteSaving = ref(false); const noteForm = reactive({ note: "", tagsText: "" });
+const titleSaving = ref(false); const titleForm = reactive({ grants: [] as string[] });
 const banDialog = ref(false), banSaving = ref(false), banTarget = ref<UserRow | UserDetail | null>(null);
 const banPreset = ref("广告"), banCustomReason = ref("");
 const banReasons = ["广告", "骚扰", "违规内容", "其他（自定义）"];
+const STANDARD_TITLE_GRANTS: Record<string, string> = {
+  staff: "维护者", sponsor: "赞助者", founder: "元老", author: "方案作者",
+  reviewer_10: "评价者", reviewer_50: "评价家", reviewer_200: "首席评测",
+};
+function titleGrantKey(value: string) {
+  return Object.prototype.hasOwnProperty.call(STANDARD_TITLE_GRANTS, value)
+    ? value
+    : Object.keys(STANDARD_TITLE_GRANTS).find((key) => STANDARD_TITLE_GRANTS[key] === value) || value;
+}
+function isStandardTitleGrant(value: string) { return titleGrantKey(value) !== value || Object.prototype.hasOwnProperty.call(STANDARD_TITLE_GRANTS, value); }
 
 const CONTRIBUTION_LABELS: Record<string, string> = {
   comments: "评论", community_comments_shadow: "影子评论", community_posts: "帖子", posts_snapshot: "快照帖子",
@@ -180,6 +220,7 @@ async function loadDetail(id: string) {
     detail.value = await adminPost<UserDetail>("user-detail-v2", { id });
     noteForm.note = detail.value.notes?.note || "";
     noteForm.tagsText = (detail.value.notes?.tags || []).join(", ");
+    titleForm.grants = [...new Set((detail.value.title_grants || []).map(titleGrantKey))];
   } catch (reason) { detailError.value = reason instanceof Error ? reason.message : "详情读取失败"; detail.value = null; }
 }
 async function openDetail(row: UserRow) { detailVisible.value = true; detail.value = null; await loadDetail(row.id); }
@@ -213,6 +254,18 @@ async function confirmBan() {
     if (detailVisible.value && detail.value?.id === row.id) await loadDetail(row.id);
   } catch (reasonError) { ElMessage.error(reasonError instanceof Error ? reasonError.message : "封禁失败"); }
   finally { banSaving.value = false; }
+}
+async function saveTitles() {
+  if (!detail.value) return;
+  titleSaving.value = true;
+  try {
+    const grants = [...new Set(titleForm.grants.map((item) => titleGrantKey(item.trim())).filter(Boolean))];
+    const result = await adminPost<{ ok: boolean }>("user-titles-save", { user_id: detail.value.id, title_grants: grants });
+    if (result.ok !== true) throw new Error("服务端未确认");
+    ElMessage.success("称号授予已保存");
+    await loadDetail(detail.value.id);
+  } catch (reason) { ElMessage.error(reason instanceof Error ? reason.message : "称号保存失败"); }
+  finally { titleSaving.value = false; }
 }
 async function saveNote() {
   if (!detail.value) return;

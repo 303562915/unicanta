@@ -181,6 +181,37 @@ describe("admin management — 仪表盘与审计", () => {
   });
 });
 
+describe("admin management — 用户勋章与称号", () => {
+  it("系统管理员可一次保存多个称号、自定义名称，覆盖删除旧授予并写入审计", async () => {
+    const env = makeEnv();
+    seedUser(env);
+    const readonly = "title-readonly-token-123456";
+    seedCredential(env, readonly, "readonly");
+
+    const payload = { user_id: "10001", title_grants: ["staff", "元老", "founder", "热心协管", "热心协管"] };
+    expect((await authed(env, "user-titles-save", payload, readonly)).status).toBe(403);
+    const saved = await authed(env, "user-titles-save", payload);
+    expect(saved.status).toBe(200);
+    expect(saved.json.title_grants).toEqual(["staff", "founder", "热心协管"]);
+    expect(env.DB.db.prepare("SELECT title FROM title_grant WHERE owner = ? ORDER BY title").all("10001").map((row) => row.title))
+      .toEqual(["founder", "staff", "热心协管"]);
+
+    const detail = await authed(env, "user-detail-v2", { id: "10001" });
+    expect(detail.status).toBe(200);
+    expect(detail.json.title_grants).toEqual(["founder", "staff", "热心协管"]);
+
+    const replaced = await authed(env, "user-titles-save", { user_id: "10001", title_grants: ["特别贡献者"] });
+    expect(replaced.json.title_grants).toEqual(["特别贡献者"]);
+    expect(env.DB.db.prepare("SELECT title FROM title_grant WHERE owner = ?").all("10001").map((row) => row.title))
+      .toEqual(["特别贡献者"]);
+    expect(env.DB.get("SELECT count(*) AS n FROM admin_audit_events WHERE action = 'user-titles-save'").n).toBe(2);
+
+    expect((await authed(env, "user-titles-save", { user_id: "10001", title_grants: ["x".repeat(33)] })).status).toBe(400);
+    expect((await authed(env, "user-titles-save", { user_id: "10001", title_grants: Array(11).fill("称号") })).status).toBe(400);
+    expect((await authed(env, "user-titles-save", { user_id: "99999", title_grants: [] })).status).toBe(404);
+  });
+});
+
 describe("软件反馈 — 客户端与后台共用同一份状态", () => {
   const token = "fixture-bug-reporter-token";
   const requestId = "b829632b-ef08-46c1-879a-6bbf1c446dff";
