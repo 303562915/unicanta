@@ -900,6 +900,21 @@
   "url": "https://github.com/AndVM-Dev/AndVM"
  },
  {
+  "agrees": 12,
+  "applied": true,
+  "author": "🌹🌹🌹",
+  "author_id": "25679",
+  "category": "tools",
+  "created_at": "2026-12-23T02:47:36.054000Z",
+  "disagrees": 3,
+  "icon": "https://303562915.github.io/unicanta/icons/fuoins-zycomic-android.png",
+  "id": 1797994056054454,
+  "license": "",
+  "name": "ZYComic",
+  "summary": "禁漫天堂,漫蛙,哔咔picacg三平台聚合漫画软件",
+  "url": "https://github.com/fuoins/ZYComic-Android"
+ },
+ {
   "agrees": 11,
   "applied": true,
   "author": "秋山",
@@ -1041,7 +1056,7 @@
   "author_id": "27823",
   "category": "tools",
   "created_at": "2026-12-19T23:18:17.153000Z",
-  "disagrees": 9,
+  "disagrees": 10,
   "icon": "https://303562915.github.io/unicanta/icons/desktoppet.png",
   "id": 1797722297153349,
   "license": "",
@@ -1065,21 +1080,6 @@
   "url": "https://github.com/NLick47/hakimi"
  },
  {
-  "agrees": 11,
-  "applied": false,
-  "author": "🌹🌹🌹",
-  "author_id": "25679",
-  "category": "tools",
-  "created_at": "2026-12-23T02:47:36.054000Z",
-  "disagrees": 3,
-  "icon": "https://303562915.github.io/unicanta/icons/fuoins-zycomic-android.png",
-  "id": 1797994056054454,
-  "license": "",
-  "name": "ZYComic",
-  "summary": "禁漫天堂,漫蛙,哔咔picacg三平台聚合漫画软件",
-  "url": "https://github.com/fuoins/ZYComic-Android"
- },
- {
   "agrees": 9,
   "applied": false,
   "author": "muzu",
@@ -1095,7 +1095,7 @@
   "url": "https://github.com/concord-net/FlClash"
  },
  {
-  "agrees": 8,
+  "agrees": 9,
   "applied": false,
   "author": "elias",
   "author_id": "10003",
@@ -1110,7 +1110,7 @@
   "url": "https://github.com/ShumaMeme/MemeKit"
  },
  {
-  "agrees": 7,
+  "agrees": 8,
   "applied": false,
   "author": "🌹🌹🌹",
   "author_id": "25679",
@@ -1123,6 +1123,21 @@
   "name": "BakaSU",
   "summary": "",
   "url": "https://github.com/Baka-SU/BakaSU"
+ },
+ {
+  "agrees": 3,
+  "applied": false,
+  "author": "elias",
+  "author_id": "10003",
+  "category": "tools",
+  "created_at": "2026-12-30T05:09:32.457000Z",
+  "disagrees": 0,
+  "icon": "",
+  "id": 1798607372457146,
+  "license": "",
+  "name": "GVoice-Air",
+  "summary": "",
+  "url": "https://github.com/ken-0819/GVoice-Air"
  },
  {
   "agrees": 2,
@@ -1138,20 +1153,5 @@
   "name": "v3ray",
   "summary": "v2rayNG 的二次开发分发版（Xray 内核）：界面重做成 Compose 悬浮底栏 + 首页仪表盘，自带应用内更新与 Shizuku 静默安装；包名与官方版相同，装之前先卸掉官方 v2rayNG。",
   "url": "https://github.com/303562915/v3ray"
- },
- {
-  "agrees": 2,
-  "applied": false,
-  "author": "elias",
-  "author_id": "10003",
-  "category": "tools",
-  "created_at": "2026-12-30T05:09:32.457000Z",
-  "disagrees": 0,
-  "icon": "",
-  "id": 1798607372457146,
-  "license": "",
-  "name": "GVoice-Air",
-  "summary": "",
-  "url": "https://github.com/ken-0819/GVoice-Air"
  }
 ]

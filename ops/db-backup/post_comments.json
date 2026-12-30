@@ -510,6 +510,26 @@
   "reply_to_id": null
  },
  {
+  "author": "monkmon258",
+  "author_id": "32595",
+  "body": "就是用的dhizuku，shizuku报的是被系统阻止",
+  "created_at": "2026-12-30T12:47:47.458000Z",
+  "id": 1798634867458083,
+  "post_id": 1798460573525749,
+  "reply_to_author": "elias",
+  "reply_to_id": 1798543733439027
+ },
+ {
+  "author": "elias",
+  "author_id": "10003",
+  "body": "搜录屏",
+  "created_at": "2026-12-30T14:59:54.620000Z",
+  "id": 1798642794620430,
+  "post_id": 1798634726691263,
+  "reply_to_author": "",
+  "reply_to_id": null
+ },
+ {
   "author": "Seven",
   "author_id": "13057",
   "body": "你可能是把澎湃AI引擎删了",

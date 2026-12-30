@@ -186,7 +186,7 @@
   "author_id": "27823",
   "category": "tools",
   "created_at": "2026-12-19T23:18:17.153000Z",
-  "disagree": 9,
+  "disagree": 10,
   "icon": "https://303562915.github.io/unicanta/icons/desktoppet.png",
   "id": 1797722297153349,
   "license": "",
@@ -255,7 +255,7 @@
   "url": "https://github.com/T8RIN/ImageToolboxLite"
  },
  {
-  "agree": 7,
+  "agree": 8,
   "applied": false,
   "author": "🌹🌹🌹",
   "author_id": "25679",
@@ -270,8 +270,8 @@
   "url": "https://github.com/Baka-SU/BakaSU"
  },
  {
-  "agree": 11,
-  "applied": false,
+  "agree": 12,
+  "applied": true,
   "author": "🌹🌹🌹",
   "author_id": "25679",
   "category": "tools",
@@ -300,7 +300,7 @@
   "url": "https://github.com/ximeiorg/Xime"
  },
  {
-  "agree": 8,
+  "agree": 9,
   "applied": false,
   "author": "elias",
   "author_id": "10003",
@@ -405,7 +405,7 @@
   "url": "https://github.com/STARSHINE56/StarAssistant"
  },
  {
-  "agree": 2,
+  "agree": 3,
   "applied": false,
   "author": "elias",
   "author_id": "10003",

@@ -130,5 +130,17 @@
   "summary": "",
   "title": "免root",
   "updated_at": "2026-12-28T18:45:34.788000Z"
+ },
+ {
+  "apps_json": "[{\"package\":\"com.y.om\",\"name\":\"OpenManager\",\"version\":\"3.8.34 (273)\",\"source\":\"com.microsoft.emmx\",\"icon\":\"\",\"url\":\"https://github.com/uamo11/OpenManager\",\"note\":\"\",\"status\":\"\"},{\"package\":\"io.github.abdurazaaqmohammed.MPManager\",\"name\":\"MP Manager\",\"version\":\"1.1.4 (14)\",\"source\":\"com.microsoft.emmx\",\"icon\":\"\",\"url\":\"https://github.com/AbdurazaaqMohammed/MP-Manager\",\"note\":\"\",\"status\":\"\"}]",
+  "author": "Bad_Apple",
+  "author_id": "13874",
+  "created_at": "2026-12-30T08:26:04.107000Z",
+  "id": 1798619164107604,
+  "model": "Xiaomi 15",
+  "rom": "hyperos",
+  "summary": "Android 双面板文件管理器与逆向工程工具\n\nMT 管理器的自由替代品：开源、无广告、没有付费功能",
+  "title": "MT管理器开源替代",
+  "updated_at": "2026-12-30T08:26:04.107000Z"
  }
 ]

@@ -2235,19 +2235,19 @@
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.oppo.ctautoregist",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Recommended",
   "dimension": "level",
   "pkg": "com.oppo.ctautoregist",
-  "votes": 3
+  "votes": 4
  },
  {
   "choice": "no",
   "dimension": "system",
   "pkg": "com.oppo.ctautoregist",
-  "votes": 3
+  "votes": 4
  },
  {
   "choice": "breaks",
@@ -2559,6 +2559,12 @@
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.vivo.nps",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.vivo.pushservice",
   "votes": 1
  },
  {
