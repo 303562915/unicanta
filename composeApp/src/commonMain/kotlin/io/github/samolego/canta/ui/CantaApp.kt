@@ -118,6 +118,7 @@ import io.github.samolego.canta.data.community.HyperOSReviewStore
 import io.github.samolego.canta.data.community.LevelFixRepository
 import io.github.samolego.canta.data.community.OfficialGroups
 import io.github.samolego.canta.data.community.PlanRepository
+import io.github.samolego.canta.data.community.PlansByOwnerResult
 import io.github.samolego.canta.data.community.SharedPlanStore
 import io.github.samolego.canta.data.battery.BatteryHealthStore
 import io.github.samolego.canta.data.community.BugFeedbackStore
@@ -2830,6 +2831,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     platform = platform,
                     store = postStore,
                     drafts = deps.postDrafts,
+                    replyDrafts = deps.postReplyDrafts,
                     uploadPostImage = { bytes -> communityRepository.uploadCommentImage(bytes) },
                     reads = deps.postReads,
                     // 详情页"上次读到哪儿"的本机记录（见 [PostPositionStore]）：
@@ -2892,6 +2894,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     platform = platform,
                     store = postStore,
                     drafts = deps.postDrafts,
+                    replyDrafts = deps.postReplyDrafts,
                     uploadPostImage = { bytes -> communityRepository.uploadCommentImage(bytes) },
                     reads = deps.postReads,
                     positions = deps.postPositions,
@@ -2936,6 +2939,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     platform = platform,
                     store = postStore,
                     drafts = deps.postDrafts,
+                    replyDrafts = deps.postReplyDrafts,
                     uploadPostImage = { bytes -> communityRepository.uploadCommentImage(bytes) },
                     reads = deps.postReads,
                     // 详情页"上次读到哪儿"的本机记录（见 [PostPositionStore]）：
@@ -2995,6 +2999,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     platform = platform,
                     store = postStore,
                     drafts = deps.postDrafts,
+                    replyDrafts = deps.postReplyDrafts,
                     uploadPostImage = { bytes -> communityRepository.uploadCommentImage(bytes) },
                     reads = deps.postReads,
                     // 详情页"上次读到哪儿"的本机记录（见 [PostPositionStore]）：
@@ -3258,10 +3263,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 )
             }
             backPreviewComposable(route = Screen.Mine.route) {
-                // 「我的方案」那行右边的数量要按身份问（`plans_by_owner`），而身份是异步读的：
-                // 先空着，读到之后 `MineScreen` 里那个 effect 会自己再问一次。
-                var mineIdentity by remember { mutableStateOf(Identity("")) }
-                LaunchedEffect(Unit) { mineIdentity = DeviceIdentity.current(deps.settings) }
+                val mineIdentity = writtenIdentity
                 MineScreen(
                     settingsViewModel = settingsViewModel,
                     onOpenSettings = { navController.navigate(Screen.Settings.route) },
@@ -3325,7 +3327,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     // Same dot as the bar's: the about page behind this row is where updates live.
                     updateAvailable = updateAvailable,
                     communityRepository = communityRepository,
-                    owner = mineIdentity.owner.ifEmpty { mineIdentity.token },
+                    owner = mineIdentity.owner,
                     // 收藏页里有内容更新：在「收藏」这一行点一个红点，和「关于」那行的更新点一个道理。
                     favoritesUpdated = favoritesUpdated,
                     // 收藏页：方案与帖子两栏，都只在本机（见 PlanSavedStore / PostReadStore）。
@@ -3385,34 +3387,27 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 )
             }
             backPreviewComposable(route = Screen.Profile.route) {
-                // 身份号要异步读（DeviceIdentity 是 suspend 的），名字与头像直链则跟着设置走；
-                // 两个计数由这里用现成的仓储拉一次，拉不到就传 null，页面不画那一组。
-                var profileIdentity by remember { mutableStateOf(Identity("")) }
-                var profilePlanCount by remember { mutableStateOf<Int?>(null) }
-                var profileCommentCount by remember { mutableStateOf<Int?>(null) }
-                var profileBio by remember { mutableStateOf("") }
+                val profileIdentity = writtenIdentity
+                var profilePlanCount by remember(profileIdentity) { mutableStateOf<Int?>(null) }
+                var profileCommentCount by remember(profileIdentity) { mutableStateOf<Int?>(null) }
+                var profileBio by remember(profileIdentity) { mutableStateOf("") }
                 val myName by settingsViewModel.userName.collectAsStateWithLifecycle()
                 val recoveryCodeSet by settingsViewModel.recoveryCodeSet.collectAsStateWithLifecycle()
-                // 清应用数据后 token/身份号是由 DeviceIdentity 的 syncName 异步恢复的；
-                // 只读一次会拿到恢复前的新 token（owner 为空），个人资料里的邮箱也就读空。
-                // 跟着存储里的身份号重读，恢复完成那一刻页面和邮箱都会重新取。
-                LaunchedEffect(identityUserId) {
-                    val identity = DeviceIdentity.current(deps.settings)
-                    profileIdentity = identity
-                    val owner = identity.owner
+                LaunchedEffect(profileIdentity) {
+                    val owner = profileIdentity.owner
                     if (owner.isNotEmpty()) {
                         // 简介从主页接口读：进「编辑资料」页时预填当前简介。
                         profileBio = runCatching {
                             socialRepository.userProfile(owner)?.bio.orEmpty()
                         }.getOrDefault("")
                         // 两次读各自成败：一次失败不该把另一个数字也变成 null。
-                        profilePlanCount = runCatching {
-                            communityRepository.plansByOwner(owner).size
-                        }.getOrNull()
+                        profilePlanCount =
+                            (communityRepository.plansByOwnerResult(owner) as? PlansByOwnerResult.Success)
+                                ?.plans?.size
                         // 评论是分页的（第一页 + 有没有下一页）：这里只取第一页的条数，
                         // hasMore 不影响显示，页面那一行只是"大概写了多少"。
                         profileCommentCount = runCatching {
-                            communityRepository.myCommentsPage(owner, identity.token).items.size
+                            communityRepository.myCommentsPage(owner, profileIdentity.token).items.size
                         }.getOrNull()
                     }
                 }
@@ -3701,21 +3696,18 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                             args.read { if (contains("owner")) getString("owner") else null }
                         }.getOrNull()
                     }.orEmpty()
-                var profileIdentity by remember { mutableStateOf(DeviceIdentity.remembered() ?: Identity("")) }
-                LaunchedEffect(owner, writtenIdentity.token, writtenIdentity.userId) {
-                    profileIdentity = DeviceIdentity.current(deps.settings)
-                }
+                val profileIdentity = writtenIdentity
                 UserProfileScreen(
                     repository = communityRepository,
                     social = socialRepository,
                     owner = owner,
-                    viewer = profileIdentity.owner.ifEmpty { profileIdentity.token },
+                    viewer = profileIdentity.owner,
                     onOpenPlan = { id -> navController.navigate(Screen.PlanDetail.routeFor(id)) },
                     onOpenChat = { peer ->
                         // 从主页点私信：开一个会话再进去，dm_open 对已有会话是复用的。
                         coroutineScope.launch {
-                            val self = profileIdentity.owner.ifEmpty { profileIdentity.token }
-                            val opened = socialRepository.openDm(self, peer)
+                            val self = profileIdentity.owner
+                            val opened = if (self.isNotEmpty()) socialRepository.openDm(self, peer) else null
                             if (opened != null && opened > 0L) {
                                 navController.navigate(Screen.Chat.routeFor(opened))
                             } else {
@@ -3838,14 +3830,13 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 // 评论和互动都在「消息 → 互动消息」里，这一页只剩「我上传过什么」。
                 // 身份绑定是异步的：首帧可能还没有号码。只把已经写进设置的十进制身份号
                 // 传给 plans_by_owner，绝不能把 32 位 token 当 owner，否则必然查不到。
-                var myProfile by remember { mutableStateOf<DeviceProfile?>(null) }
-                LaunchedEffect(identityUserId, writtenIdentity.token) {
+                var myProfile by remember(writtenIdentity) { mutableStateOf<DeviceProfile?>(null) }
+                LaunchedEffect(writtenIdentity) {
                     myProfile = handler.deviceProfile()
                 }
-                val myPlansOwner = identityUserId.takeIf { it > 0L }?.toString().orEmpty()
                 MyPlansScreen(
                     repository = communityRepository,
-                    owner = myPlansOwner,
+                    owner = writtenIdentity.owner,
                     token = writtenIdentity.token,
                     onOpenPlan = { id -> navController.navigate(Screen.PlanDetail.routeFor(id)) },
                     profile = myProfile,
