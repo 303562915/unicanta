@@ -376,14 +376,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/MuntashirAkon__AppManager/latest.apk"
     },
     {
-      "asset": "iDroid-v0.14.0.apk",
+      "asset": "iDroid-v0.14.1.apk",
       "name": "iDroid",
       "package": "dev.idroid.panel",
       "repo": "tiann/iDroid",
-      "sha256": "24910acee209668ed1f2d0231b12b81c36284d70987d97d02386e190ea5eb4fd",
-      "size": 43122435,
-      "source": "https://github.com/tiann/iDroid/releases/download/v0.14.0/iDroid-v0.14.0.apk",
-      "tag": "v0.14.0",
+      "sha256": "9ba070c3219b84fbe05c4b816082b4c075cf97fd69239fcdcf19f40a0f522732",
+      "size": 43142915,
+      "source": "https://github.com/tiann/iDroid/releases/download/v0.14.1/iDroid-v0.14.1.apk",
+      "tag": "v0.14.1",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/tiann__iDroid/latest.apk"
     },
     {
@@ -442,14 +442,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/thejaustin__ShizukuPlus/latest.apk"
     },
     {
-      "asset": "BiliPai-0.15.9.apk",
+      "asset": "BiliPai-0.16.1.apk",
       "name": "BiliPai",
       "package": "com.android.purebilibili",
       "repo": "jay3-yy/BiliPai",
-      "sha256": "38c8dfeb265206aafafaf39056630bae945a147a2e657ca1a7eca19adf9d0f99",
-      "size": 33761887,
-      "source": "https://github.com/jay3-yy/BiliPai/releases/download/v0.15.9/BiliPai-0.15.9.apk",
-      "tag": "v0.15.9",
+      "sha256": "f879b10dc7fb3837b50ddf3c135b8c03dc9370a0093c45b88210816953ad2d62",
+      "size": 34030907,
+      "source": "https://github.com/jay3-yy/BiliPai/releases/download/v0.16.1/BiliPai-0.16.1.apk",
+      "tag": "v0.16.1",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/jay3-yy__BiliPai/latest.apk"
     },
     {
@@ -464,14 +464,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/troikoss__Pensum/latest.apk"
     },
     {
-      "asset": "app-release-sign.apk",
+      "asset": "app-foss.apk",
       "name": "ShizuCoreFetch",
-      "package": "xyz.siwane.shizucorefetch",
+      "package": "xyz.siwane.shizucorefetch.fdroid",
       "repo": "elhizazi1/ShizuCoreFetch",
-      "sha256": "f1aaa70bba5d22ece78d98a148ccf6a34f9156a109d35f6134b78b115902746e",
-      "size": 5669006,
-      "source": "https://github.com/elhizazi1/ShizuCoreFetch/releases/download/v2.5.4/app-release-sign.apk",
-      "tag": "v2.5.4",
+      "sha256": "b6aa726388f7caa843de7a813f6627a2683fdb579dc0528226dfbde418782719",
+      "size": 4292044,
+      "source": "https://github.com/elhizazi1/ShizuCoreFetch/releases/download/v2.5.5/app-foss.apk",
+      "tag": "v2.5.5",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/elhizazi1__ShizuCoreFetch/latest.apk"
     },
     {
@@ -574,14 +574,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/wxxsfxyzm__InstallerX-Revived/latest.apk"
     },
     {
-      "asset": "MineApp-7.2.3.apk",
+      "asset": "MineApp-7.3.1.apk",
       "name": "MineAPP",
       "package": "com.henry.appmanager",
       "repo": "henry-97/MineApp",
-      "sha256": "9d91a25dc187e50d2ce127379b64cfdbcc1ee28345f37c6ad5436fc3fd1ff17d",
-      "size": 345506,
-      "source": "https://github.com/henry-97/MineApp/releases/download/v7.2.3/MineApp-7.2.3.apk",
-      "tag": "v7.2.3",
+      "sha256": "876a15e422c266a81b6882a52f8c7d617fb8b6ebe71c9f441aa9b3945544b83b",
+      "size": 365986,
+      "source": "https://github.com/henry-97/MineApp/releases/download/v7.3.1/MineApp-7.3.1.apk",
+      "tag": "v7.3.1",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/henry-97__MineApp/latest.apk"
     },
     {
@@ -605,6 +605,17 @@
       "source": "https://github.com/sky22333/skyadb/releases/download/v1.2.4/app-release.apk",
       "tag": "v1.2.4",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/sky22333__skyadb/latest.apk"
+    },
+    {
+      "asset": "ZYComic-7.1.0-arm64-v8a.apk",
+      "name": "ZYComic",
+      "package": "com.zycomic.app",
+      "repo": "fuoins/ZYComic-Android",
+      "sha256": "db982e18a43dd286bf675e1e2ba8c75fa988f7b309e766fd1f6dc7aadd8357c5",
+      "size": 43734065,
+      "source": "https://github.com/fuoins/ZYComic-Android/releases/download/v7.1.0/ZYComic-7.1.0-arm64-v8a.apk",
+      "tag": "v7.1.0",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/fuoins__ZYComic-Android/latest.apk"
     },
     {
       "asset": "app-release.apk",
@@ -662,14 +673,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/jur10n__missav_client/latest.apk"
     },
     {
-      "asset": "XingChen-Assistant-v1.2.6.apk",
+      "asset": "XingChen-Assistant-v1.2.7.apk",
       "name": "星辰助手",
       "package": "com.xingchen.assistant",
       "repo": "STARSHINE56/StarAssistant",
-      "sha256": "59af6fdbf37921004f77d5b37bad24f4ae1f0297eba856b56de25c33eb98a83f",
-      "size": 9847290,
-      "source": "https://github.com/STARSHINE56/StarAssistant/releases/download/v1.2.6/XingChen-Assistant-v1.2.6.apk",
-      "tag": "v1.2.6",
+      "sha256": "740066428de046f71c659ee5e2fa24951dfba13b4d34da41cf03f2490a94453b",
+      "size": 9921041,
+      "source": "https://github.com/STARSHINE56/StarAssistant/releases/download/v1.2.7/XingChen-Assistant-v1.2.7.apk",
+      "tag": "v1.2.7",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/STARSHINE56__StarAssistant/latest.apk"
     },
     {
@@ -742,5 +753,5 @@
       "tag": "V0.0.12_BETA"
     }
   ],
-  "updated_at": "2026-12-30T06:29:04Z"
+  "updated_at": "2026-12-30T19:37:41Z"
 }
