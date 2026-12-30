@@ -80,6 +80,11 @@ function sameToken(expected, supplied) {
   return diff === 0;
 }
 
+function agentCommission(value) {
+  const amount = Number(value) || 0;
+  return amount > 50 ? Math.round(amount * 0.65 * 100) / 100 : amount;
+}
+
 function productView(item, fallback = {}, categoryHint = "") {
   const id = String(item?.id || fallback?.id || "").trim();
   const rawTags = item?.keywords ?? item?.tags ?? fallback?.keywords ?? fallback?.tags ?? "";
@@ -87,6 +92,13 @@ function productView(item, fallback = {}, categoryHint = "") {
     .map((tag) => String(tag).trim())
     .filter(Boolean)
     .slice(0, 10);
+  const rawCommission = Number(item?.commissionAmount ?? fallback?.commissionAmount ?? 0) || 0;
+  const commissionAmount = agentCommission(rawCommission);
+  const commissionType = String(item?.commissionType || fallback?.commissionType || "").trim().slice(0, 40);
+  const originalCommissionText = String(item?.commissionText || fallback?.commissionText || "").trim().slice(0, 80);
+  const commissionText = rawCommission > 50
+    ? `¥${commissionAmount.toFixed(2)}${commissionType ? `(${commissionType})` : ""}`
+    : (originalCommissionText || (commissionAmount ? `¥${commissionAmount.toFixed(2)}${commissionType ? `(${commissionType})` : ""}` : ""));
   return {
     id,
     name: String(item?.name || fallback?.name || "").trim().slice(0, 240),
@@ -94,10 +106,10 @@ function productView(item, fallback = {}, categoryHint = "") {
     isp: String(item?.isp || fallback?.isp || "").trim().slice(0, 40),
     image: String(item?.imageBed || item?.image || fallback?.imageBed || fallback?.image || "").trim().slice(0, 500),
     sourceImage: String(item?.image || fallback?.image || "").trim().slice(0, 500),
-    commissionAmount: Number(item?.commissionAmount ?? fallback?.commissionAmount ?? 0) || 0,
-    commissionText: String(item?.commissionText || fallback?.commissionText || "").trim().slice(0, 80),
-    commissionType: String(item?.commissionType || fallback?.commissionType || "").trim().slice(0, 40),
-    maxMoney: Number(item?.maxMoney ?? fallback?.maxMoney ?? 0) || 0,
+    commissionAmount,
+    commissionText,
+    commissionType,
+    maxMoney: agentCommission(Number(item?.maxMoney ?? fallback?.maxMoney ?? 0) || 0),
     nowPrice: String(item?.nowPrice || fallback?.nowPrice || "").trim().slice(0, 40),
     oldPrice: String(item?.oldPrice || fallback?.oldPrice || "").trim().slice(0, 40),
     priceUnit: String(item?.priceUnit || fallback?.priceUnit || "").trim().slice(0, 40),

@@ -217,7 +217,7 @@ function productCard(product) {
       <div class="price-row"><span class="price">${esc(nowPrice)}</span>${product.priceUnit ? `<span class="price-unit">${esc(product.priceUnit)}</span>` : ""}${oldPrice}${sales ? `<span class="sales">已售 ${esc(sales)}</span>` : ""}</div>
       ${dataParts.length ? `<div class="data-line">${esc(dataParts.join(" · "))}</div>` : ""}
       ${attrHtml}
-      <div class="commission"><span>佣金 ${esc(commissionOf(product))}</span>${product.maxMoney ? `<small>最高 ${esc(product.maxMoney)}</small>` : ""}</div>
+      <div class="commission"><span>代理佣金 ${esc(commissionOf(product))}</span>${product.maxMoney ? `<small>最高 ${esc(product.maxMoney)}</small>` : ""}</div>
       ${tags ? `<div class="tags">${tags}</div>` : ""}
       ${order}
     </div>

@@ -20,8 +20,17 @@ function fakeDb() {
         area: "全国",
         disableArea: "新疆",
         category: "mobile",
+      }, {
+        id: "m2",
+        name: "高佣号卡",
+        isp: "移动",
+        commissionAmount: 100,
+        commissionText: "¥100.00(次月返)",
+        commissionType: "次月返",
+        maxMoney: 200,
+        category: "mobile",
       }]),
-      categories_json: JSON.stringify({ mobile: ["m1"], broadband: [] }),
+      categories_json: JSON.stringify({ mobile: ["m1", "m2"], broadband: [] }),
       updated_at: "2026-12-30T00:00:00.000Z",
     },
     recent: {
@@ -136,6 +145,12 @@ describe("haoka standalone web", () => {
       commissionAmount: 5,
       commissionText: "¥5.00(次月返)",
       commissionType: "次月返",
+    });
+    expect(body.products[1]).toMatchObject({
+      id: "m2",
+      commissionAmount: 65,
+      commissionText: "¥65.00(次月返)",
+      maxMoney: 130,
     });
     expect(body.recentNew[0].name).toBe("测试号卡");
   });
