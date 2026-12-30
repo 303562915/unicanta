@@ -325,10 +325,7 @@
     <string name="onboarding_network_enable">Check again</string>
     <string name="onboarding_network_recheck">Check again</string>
     <string name="onboarding_network_note">Local rules, the app list and removal keep working either way.</string>
-    <string name="vpn_notice_text">Could not reach the community server: the request did not come back. Check your network connection and try again.</string>
-    <string name="vpn_notice_open">Retry</string>
     <string name="vpn_notice_switch_network">Switch network</string>
-    <string name="vpn_notice_never">Do not remind me again</string>
     <string name="onboarding_privilege_title">Last step: the privilege</string>
     <string name="onboarding_privilege_subtitle">Choose a privilege route: Stellar / Shizuku, Dhizuku, or root. Dhizuku handles freeze and uninstall; restoring an app needs Shizuku or root.</string>
     <string name="onboarding_privilege_state_active">Privilege granted — this phone is ready.</string>

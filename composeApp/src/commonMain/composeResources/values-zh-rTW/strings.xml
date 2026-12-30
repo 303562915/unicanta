@@ -534,10 +534,7 @@
     <string name="onboarding_network_enable">重新檢測</string>
     <string name="onboarding_network_recheck">重新檢測</string>
     <string name="onboarding_network_note">本地規則、應用程式列表和解除安裝不受網路影響。</string>
-    <string name="vpn_notice_text">連不上社群伺服器：網路請求沒有迴音，請檢查目前網路後重試。</string>
-    <string name="vpn_notice_open">重試</string>
     <string name="vpn_notice_switch_network">切換網路</string>
-    <string name="vpn_notice_never">不再提示</string>
     <string name="onboarding_privilege_title">最後一步：取得權限</string>
     <string name="onboarding_setup_runtime_title">Stellar / Shizuku / root</string>
     <string name="onboarding_setup_runtime_body">完整 shell 權限可用 Stellar / Shizuku 或 root；Dhizuku 也支援凍結和解除安裝，恢復應用程式需要 Shizuku 或 root。</string>
