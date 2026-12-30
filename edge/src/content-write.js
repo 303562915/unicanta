@@ -95,7 +95,6 @@ const MAX_VOTER_NAME_LENGTH = 40;
 const MAX_PLAN_TITLE_LENGTH = 12;
 const MIN_PLAN_NOTE_LENGTH = 21;
 const MAX_PLAN_NOTE_LENGTH = 2000;
-const PLAN_UPLOAD_COOLDOWN_MS = 12 * 60 * 60 * 1000;
 const MAX_PLAN_PACKAGES = 200;
 const MAX_PACKAGE_NAME_LENGTH = 200;
 const MAX_BRAND_LENGTH = 60;
@@ -251,15 +250,6 @@ const PLAN_UPDATE_SQL = `
     submit_ip = ?,
     updated_at = ?
   WHERE id = ? AND owner = ?
-`;
-// 同一身份两次方案上传之间至少间隔 12 小时；表由 0136 迁移创建。
-const PLAN_COOLDOWN_SQL = `SELECT last_upload_at FROM plan_upload_cooldowns WHERE owner = ?`;
-const PLAN_COOLDOWN_UPSERT_SQL = `
-  INSERT INTO plan_upload_cooldowns (owner, last_upload_at, updated_at)
-  VALUES (?, ?, ?)
-  ON CONFLICT(owner) DO UPDATE SET
-    last_upload_at = excluded.last_upload_at,
-    updated_at = excluded.updated_at
 `;
 
 // ---------------------------------------------------------------- 0025：改 / 删自己的方案
@@ -992,33 +982,6 @@ async function consumeChallenge(env, nonce, ip, now) {
   return Number(result?.meta?.changes ?? 0) === 1;
 }
 
-function planCooldownRemaining(lastUploadAt, now) {
-  if (typeof lastUploadAt !== "string" || lastUploadAt.trim() === "") return 0;
-  const last = Date.parse(lastUploadAt);
-  if (!Number.isFinite(last)) return 0;
-  const remaining = last + PLAN_UPLOAD_COOLDOWN_MS - now;
-  return remaining > 0 ? Math.ceil(remaining / 1000) : 0;
-}
-
-async function checkPlanCooldown(env, owner, now) {
-  try {
-    const row = await env.DB.prepare(PLAN_COOLDOWN_SQL).bind(owner).first();
-    return planCooldownRemaining(row?.last_upload_at, now);
-  } catch {
-    // 迁移还没落地或 D1 暂时读不到时，先放行这一次；迁移完成后冷却立即生效。
-    return 0;
-  }
-}
-
-async function recordPlanUpload(env, owner, now) {
-  const stamp = canonicalUtc(now);
-  try {
-    await env.DB.prepare(PLAN_COOLDOWN_UPSERT_SQL).bind(owner, stamp, stamp).run();
-  } catch {
-    // 冷却表是防刷增强，不应让已经写成功的方案变成失败。
-  }
-}
-
 /**
  * 上传一份方案（新建，或带 `p_id` 更新自己已有的那条）。
  *
@@ -1031,11 +994,6 @@ async function submitPlan(env, identity, parsed, request, now) {
   const stamp = canonicalUtc(now);
   // 身份只认请求头 token，所以 owner 一定是它（原函数是 identity_of(token) ?? 自报 owner）。
   const owner = identity.userId;
-
-  const cooldown = await checkPlanCooldown(env, owner, now);
-  if (cooldown > 0) {
-    return reply({ error: "plan_upload_cooldown", retryAfter: cooldown }, 429);
-  }
 
   if (parsed.nonce !== "") {
     const ok = await consumeChallenge(env, parsed.nonce, ip, now);
@@ -1061,7 +1019,6 @@ async function submitPlan(env, identity, parsed, request, now) {
         proofLevel, ip.slice(0, MAX_IP_LENGTH), stamp,
         parsed.planId, owner,
       ).run();
-      await recordPlanUpload(env, owner, now);
       return literalReply(parsed.planId);
     }
 
@@ -1092,7 +1049,6 @@ async function submitPlan(env, identity, parsed, request, now) {
     await env.DB.prepare(PLAN_NOTE_EDIT_SQL)
       .bind(parsed.planId, JSON.stringify(merged), owner, stamp)
       .run();
-    await recordPlanUpload(env, owner, now);
     return literalReply(parsed.planId);
   }
 
@@ -1111,7 +1067,6 @@ async function submitPlan(env, identity, parsed, request, now) {
       // 写入成功即可返回。不能用 meta.changes === 1 判定：plans 上的 AFTER INSERT
       // 触发器（plans_order_keys）会改变 changes 计数，旧判断会误以为没写进去而继续循环，
       // 同一份方案因此被插入三次（2026-12-28 0130 迁移上线后的线上故障）。
-      await recordPlanUpload(env, owner, now);
       return literalReply(id);
     } catch {
       // id 撞了：换个随机尾巴重试，超次数就报失败（不吞成 200）。

@@ -2171,12 +2171,7 @@ class PlanRepository(
             lastFailureWasNetwork = false
             val answer = runCatching { json.parseToJsonElement(response.body).jsonObject }.getOrNull()
             val code = answer?.get("error")?.jsonPrimitive?.contentOrNull
-            val retryAfter = answer?.get("retryAfter")?.jsonPrimitive?.longOrNull
-            lastError = if (code == "plan_upload_cooldown" && retryAfter != null) {
-                "plan_upload_cooldown:$retryAfter"
-            } else {
-                code ?: "HTTP ${response.statusCode}"
-            }
+            lastError = code ?: "HTTP ${response.statusCode}"
             return null
         }
         val id = runCatching {

@@ -772,7 +772,7 @@
     <string name="plan_upload_name_label">Plan name (up to 12 chars)</string>
     <string name="plan_upload_note_label">Notes (required)</string>
     <string name="plan_upload_note_rule">More than 20 characters, up to 200</string>
-    <string name="plan_upload_cooldown">Upload cooldown: try again in %1$s</string>
+    <string name="plan_upload_wait_hint">Suggested: use the phone for 12 hours after rebooting and confirm everything works before uploading. Not required — you can submit at any time.</string>
     <string name="plan_upload_device_label">Device</string>
     <string name="plan_upload_target_label">Upload target</string>
     <string name="plan_upload_target_new">New plan</string>

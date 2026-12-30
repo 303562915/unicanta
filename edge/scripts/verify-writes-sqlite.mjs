@@ -504,8 +504,6 @@ async function main() {
          'Probe', 'Probe', 'probe', 'probe', 1, 'probe', 34, 'Probe', '["com.old.pkg"]',
          '${userId}', '', '2026-12-16T00:00:00.000000Z', '2026-12-16T00:00:00.000000Z', 0,
          7, 3, 'fixture')`);
-    // 上一条提交已写入 12 小时冷却；这一段单独验证快照覆盖路径，先清掉冷却记录。
-    db.rawAll("DELETE FROM plan_upload_cooldowns WHERE owner = ?", userId);
     const legacyUpdate = await send(env, "/api/v1/plan-submits", {
       method: "POST",
       token: TOKEN,

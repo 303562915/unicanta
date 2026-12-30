@@ -711,7 +711,7 @@
     <string name="plan_upload_name_label">方案名称（最多12字）</string>
     <string name="plan_upload_note_label">说明（必填）</string>
     <string name="plan_upload_note_rule">必须多于 20 个字，最多 200 个字</string>
-    <string name="plan_upload_cooldown">上传冷却中，还需 %1$s 后再试</string>
+    <string name="plan_upload_wait_hint">建议重启后正常使用 12 小时，确认功能没有异常再上传；不强制，可随时提交。</string>
     <string name="plan_upload_device_label">上传机型</string>
     <string name="plan_upload_target_label">上传方式</string>
     <string name="plan_upload_target_new">新建方案</string>

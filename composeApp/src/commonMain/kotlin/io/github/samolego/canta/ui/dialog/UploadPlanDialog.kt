@@ -95,6 +95,7 @@ import io.github.samolego.canta.generated.resources.plan_upload_submit
 import io.github.samolego.canta.generated.resources.plan_upload_target_hint
 import io.github.samolego.canta.generated.resources.plan_upload_target_label
 import io.github.samolego.canta.generated.resources.plan_upload_target_new
+import io.github.samolego.canta.generated.resources.plan_upload_wait_hint
 import io.github.samolego.canta.ui.component.AppIconImage
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.colorOf
@@ -474,6 +475,14 @@ fun UploadPlanDialog(
                             NetCard(reachable = reachable, checking = checking, onRecheck = onRecheck)
                         }
                         item("state") { StateCard(gate = gate, awaiting = candidates.size - uploadable.size) }
+                        item("wait") {
+                            Text(
+                                text = stringResource(Res.string.plan_upload_wait_hint),
+                                fontSize = 11.sp,
+                                lineHeight = 15.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         item("device") { DeviceCard(profile = profile, totalCount = candidates.size) }
                         if (existingPlans.isNotEmpty()) {
                             item("target") {
