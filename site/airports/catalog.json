@@ -1,6 +1,6 @@
 {
  "source": "catalog",
- "updatedAt": "2026-12-29T12:54:59.576Z",
+ "updatedAt": "2026-12-30T17:53:28.336Z",
  "count": 74,
  "entries": [
   {
@@ -4011,7 +4011,11 @@
      "period": "month"
     }
    ],
-   "promo": null,
+   "promo": {
+    "discount": 9,
+    "until": "",
+    "note": "🎉 2027 元旦快乐！特朗普云新年特惠 感谢大家这一年的支持，付得越久，折扣越大： 👋 月付 9 折 HELLO90 🍀 季付 88 折 LUCKY88 🎊 半年付 85 折 HAPPY85 🧧 年付 8 折 FACAI80 ⚡"
+   },
    "signupUrl": "https://4uhlhl.alinode.top/index.php/#/register?code=A9NUEBNI"
   },
   {
