@@ -1323,6 +1323,13 @@
     <string name="posts_collapse_reply_history">收起回复历史</string>
     <string name="posts_reply_to_floor">回复 #%1$d · %2$s</string>
     <string name="posts_reply_to">回复 %1$s</string>
+    <string name="posts_reply_switch_title">要切换回复对象吗？</string>
+    <string name="posts_reply_switch_body">当前回复内容还没有发送。你可以保留正文并回复新楼层，也可以先保存当前草稿，再开始新的回复。</string>
+    <string name="posts_reply_switch_save_and_new">保存草稿并新回复</string>
+    <string name="posts_reply_switch_keep_content">保留正文并切换</string>
+    <string name="posts_reply_switch_conflict_body">这个回复对象已有未发送的草稿。你可以载入那份草稿并保留当前内容，也可以明确替换目标草稿，或取消切换。</string>
+    <string name="posts_reply_switch_use_existing">载入目标草稿</string>
+    <string name="posts_reply_switch_replace_existing">替换目标草稿</string>
     <string name="posts_no_body">（没有正文）</string>
     <string name="posts_expand_full">展开全文（共 %1$d 字）</string>
     <string name="posts_participants">参与者</string>
@@ -1384,6 +1391,8 @@
     <string name="posts_resume_continue">接着看</string>
     <string name="posts_expand">展开</string>
     <string name="posts_collapse">收起</string>
+    <string name="posts_reply_card_expand_full">展开全文</string>
+    <string name="posts_reply_card_collapse_full">收起全文</string>
     <string name="posts_topic_closed">话题已关闭</string>
     <string name="posts_login_to_reply">登录后参与讨论</string>
     <string name="posts_draft_badge">草稿</string>
@@ -1927,6 +1936,7 @@
     <string name="up_following">已关注</string>
     <string name="up_follow">+ 关注</string>
     <string name="up_tab_works">作品 %1$d ▾</string>
+    <string name="up_tab_works_plain">作品</string>
     <string name="up_tab_saved">收藏 %1$d</string>
     <string name="up_tab_saved_plain">收藏</string>
     <string name="up_tab_comments">评论 %1$d</string>
