@@ -211,6 +211,56 @@ describe("admin management — 用户勋章与称号", () => {
     expect((await authed(env, "user-titles-save", { user_id: "10001", title_grants: Array(11).fill("称号") })).status).toBe(400);
     expect((await authed(env, "user-titles-save", { user_id: "99999", title_grants: [] })).status).toBe(404);
   });
+
+  it("快捷授予维护者保留原有称号、重复点击幂等，并写入审计", async () => {
+    const env = makeEnv();
+    seedUser(env);
+    await authed(env, "user-titles-save", { user_id: "10001", title_grants: ["社区之星"] });
+
+    const first = await authed(env, "user-title-grant", { user_id: "10001", title: "维护者" });
+    expect(first.status).toBe(200);
+    expect(first.json).toMatchObject({ ok: true, title: "staff", already_granted: false });
+    expect(first.json.title_grants).toEqual(expect.arrayContaining(["staff", "社区之星"]));
+    expect(first.json.title_grants).toHaveLength(2);
+
+    const second = await authed(env, "user-title-grant", { user_id: "10001", title: "staff" });
+    expect(second.status).toBe(200);
+    expect(second.json).toMatchObject({ ok: true, title: "staff", already_granted: true });
+    expect(second.json.title_grants).toHaveLength(2);
+    expect(env.DB.get("SELECT count(*) AS n FROM title_grant WHERE owner = '10001'").n).toBe(2);
+    expect(env.DB.get("SELECT count(*) AS n FROM admin_audit_events WHERE action = 'user-title-grant'").n).toBe(1);
+    expect((await authed(env, "user-title-grant", { user_id: "10001", title: " " })).status).toBe(400);
+  });
+});
+
+describe("admin management — 用户修正提交筛选", () => {
+  it("按本地修正与快照修正筛选用户，并支持反向筛选", async () => {
+    const env = makeEnv();
+    seedUser(env);
+    env.DB.run("INSERT INTO identity_principal (user_id, display_name, created_at, last_seen_at) VALUES (?, ?, ?, ?)", "10002", "Bob", S24, S24);
+    env.DB.run("INSERT INTO identity_principal (user_id, display_name, created_at, last_seen_at) VALUES (?, ?, ?, ?)", "10003", "Carol", S24, S24);
+    env.DB.run(
+      `INSERT INTO description_fixes (id, pkg, body, note, author, author_id, applied, created_at, updated_at)
+       VALUES ('9001', 'com.a', 'body', '', 'Alice', '10001', 0, ?, ?)`,
+      S, S,
+    );
+    env.DB.run(
+      `INSERT INTO description_fixes_snapshot
+         (id, source_id_order, pkg, body, note, author, author_id, applied, agrees, disagrees,
+          created_at, updated_at, snapshot_generation)
+       VALUES ('9002', ?, 'com.b', 'body', '', 'Bob', '10002', 0, 0, 0, ?, ?, 'g1')`,
+      "0".repeat(127) + "2", S, S,
+    );
+
+    const submitted = await authed(env, "users-v2", { has_fix: "true", limit: 50, offset: 0 });
+    expect(submitted.status).toBe(200);
+    expect(submitted.json.items.map((row) => row.id).sort()).toEqual(["10001", "10002"]);
+    expect(submitted.json.total).toBe(2);
+
+    const notSubmitted = await authed(env, "users-v2", { has_fix: "false", limit: 50, offset: 0 });
+    expect(notSubmitted.json.items.map((row) => row.id)).toEqual(["10003"]);
+    expect((await authed(env, "users-v2", { has_fix: "maybe" })).status).toBe(400);
+  });
 });
 
 describe("软件反馈 — 客户端与后台共用同一份状态", () => {

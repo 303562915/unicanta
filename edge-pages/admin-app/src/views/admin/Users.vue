@@ -11,6 +11,9 @@
         <el-select v-model="status" clearable placeholder="封禁状态" style="width: 140px" @change="searchNow">
           <el-option label="正常" value="active" /><el-option label="已封禁" value="banned" />
         </el-select>
+        <el-select v-model="hasFix" clearable placeholder="修正提交" style="width: 150px" @change="searchNow">
+          <el-option label="有修正提交" value="true" /><el-option label="无修正提交" value="false" />
+        </el-select>
         <el-button type="primary" :icon="Search" @click="searchNow">查询</el-button>
         <span class="total">共 {{ total }} 条</span>
       </div>
@@ -192,7 +195,7 @@ type UserDetail = UserRow & {
 
 const router = useRouter();
 const loading = ref(false); const error = ref("");
-const search = ref(""); const status = ref("");
+const search = ref(""); const status = ref(""); const hasFix = ref("");
 const rows = ref<UserRow[]>([]); const total = ref(0); const offset = ref(0); const limit = ref(20);
 const detailVisible = ref(false); const detailError = ref(""); const detail = ref<UserDetail | null>(null);
 const noteSaving = ref(false); const noteForm = reactive({ note: "", tagsText: "" });
@@ -244,7 +247,7 @@ function time(value?: string) { return value ? new Date(value).toLocaleString("z
 async function load() {
   loading.value = true; error.value = "";
   try {
-    const result = await adminPost<{ items: UserRow[]; total: number }>("users-v2", { q: search.value.trim(), banned: status.value || undefined, limit: limit.value, offset: offset.value });
+    const result = await adminPost<{ items: UserRow[]; total: number }>("users-v2", { q: search.value.trim(), banned: status.value || undefined, has_fix: hasFix.value || undefined, limit: limit.value, offset: offset.value });
     rows.value = result.items || []; total.value = Number(result.total || 0);
   } catch (reason) { error.value = reason instanceof Error ? reason.message : "读取失败"; rows.value = []; total.value = 0; ElMessage.error(error.value); }
   finally { loading.value = false; }

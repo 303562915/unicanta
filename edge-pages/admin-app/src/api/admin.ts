@@ -86,9 +86,10 @@ export type AdminActionField = {
 export type AdminActionSpec = { label: string; action: AdminActionName; defaults?: Record<string, unknown>; fields?: AdminActionField[]; dangerous?: boolean; readOnly?: boolean; export?: boolean };
 export type AdminActionPayloads = {
   dashboard: { range: "day" | "week" | "month" | "custom"; from?: string; to?: string };
-  "users-v2": PageRequest & { banned?: string; model?: string; codename?: string; rom?: string; region?: string; sort?: string; active_from?: string; active_to?: string };
+  "users-v2": PageRequest & { banned?: string; has_fix?: string; model?: string; codename?: string; rom?: string; region?: string; sort?: string; active_from?: string; active_to?: string };
   "user-detail-v2": { id: string | number };
   "user-note-save": { user_id: string | number; note: string; tags?: string[] };
+  "user-title-grant": { user_id: string | number; title: string };
   "user-titles-save": { user_id: string | number; title_grants: string[] };
   "bans-v2": PageRequest & { kind?: string; reason?: string };
   "ban-v2": { user_id: string | number; kinds?: string[]; reason: string };

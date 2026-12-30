@@ -160,7 +160,7 @@ for (const action of ["sponsor-claim-review", "sponsor-claim-review-v2", "sponso
 }
 
 for (const action of [
-  "ban", "unban", "ban-v2", "unban-v2", "user-note-save", "user-titles-save",
+  "ban", "unban", "ban-v2", "unban-v2", "user-note-save", "user-title-grant", "user-titles-save",
   "points-adjust", "points-offer-save", "points-offer-toggle", "points-codes-import",
   "points-codes-void", "points-order-update",
   "diagnostics-note-save",

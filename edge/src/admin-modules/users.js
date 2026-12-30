@@ -43,6 +43,18 @@ const STANDARD_TITLE_GRANT_KEYS = new Map([
   ["评价者", "reviewer_10"], ["评价家", "reviewer_50"], ["首席评测", "reviewer_200"],
 ]);
 
+function canonicalTitleGrant(value) {
+  const trimmed = value.trim();
+  return STANDARD_TITLE_GRANT_KEYS.get(trimmed) ?? trimmed;
+}
+
+const FIX_SUBMISSION_EXISTS_SQL = `(EXISTS (SELECT 1 FROM description_fixes f WHERE f.author_id = u.user_id)
+  OR EXISTS (SELECT 1 FROM description_fixes_snapshot f WHERE f.author_id = u.user_id)
+  OR EXISTS (SELECT 1 FROM level_fixes f WHERE f.author_id = u.user_id)
+  OR EXISTS (SELECT 1 FROM level_fixes_snapshot f WHERE f.author_id = u.user_id)
+  OR EXISTS (SELECT 1 FROM package_additions f WHERE f.author_id = u.user_id)
+  OR EXISTS (SELECT 1 FROM package_additions_snapshot f WHERE f.author_id = u.user_id))`;
+
 function dateFilters(payload) {
   const from = dateBound(payload.from);
   const to = dateBound(payload.to, true);
@@ -75,8 +87,10 @@ async function usersV2(env, payload, ctx) {
   const rom = cleanSearch(payload.rom);
   const region = cleanSearch(payload.region);
   const banned = String(payload.banned ?? "all").toLowerCase();
+  const hasFix = String(payload.has_fix ?? "all").trim().toLowerCase() || "all";
   const sort = String(payload.sort ?? "created_desc").toLowerCase();
   if (!["all", "true", "false", "banned", "active"].includes(banned)) return json({ error: "invalid_banned" }, 400);
+  if (!["all", "true", "false"].includes(hasFix)) return json({ error: "invalid_has_fix" }, 400);
   if (!["created_desc", "created_asc", "last_seen_desc", "last_seen_asc", "name_asc"].includes(sort)) {
     return json({ error: "invalid_sort" }, 400);
   }
@@ -103,6 +117,7 @@ async function usersV2(env, payload, ctx) {
      )) = ?`,
     banned === "true" || banned === "banned" ? 1 : 0,
   );
+  if (hasFix !== "all") add(`${FIX_SUBMISSION_EXISTS_SQL} = ?`, hasFix === "true" ? 1 : 0);
   if (dates.from) add("u.created_at >= ?", dates.from);
   if (dates.to) add("u.created_at <= ?", dates.to);
   if (dates.activeFrom) add("u.last_seen_at >= ?", dates.activeFrom);
@@ -312,6 +327,50 @@ async function userNoteSave(env, payload, ctx) {
   }
 }
 
+async function activeTitleGrants(env, userId, now) {
+  const rows = await allRows(env.DB.prepare(
+    `SELECT title FROM title_grant
+      WHERE owner = ? AND (expires_at IS NULL OR expires_at > ?)
+      ORDER BY granted_at, title`,
+  ).bind(userId, now));
+  return rows.map((row) => String(row.title ?? "")).filter(Boolean);
+}
+
+async function userTitleGrant(env, payload, ctx) {
+  const denied = requireRole(ctx, ["system"]);
+  if (denied) return denied;
+  const userId = parseUserId(payload.user_id);
+  if (!userId) return json({ error: "invalid_user_id" }, 400);
+  if (typeof payload.title !== "string" || textLength(payload.title.trim()) < 1 || textLength(payload.title.trim()) > 32) {
+    return json({ error: "invalid_title" }, 400);
+  }
+  const title = canonicalTitleGrant(payload.title);
+  try {
+    const user = await env.DB.prepare("SELECT user_id FROM identity_principal WHERE user_id = ?").bind(userId).first();
+    if (!user) return json({ error: "not_found" }, 404);
+    const now = canonicalUtc();
+    const before = await activeTitleGrants(env, userId, now);
+    const alreadyGranted = before.includes(title);
+    if (!alreadyGranted) {
+      await env.DB.prepare(
+        `INSERT INTO title_grant (owner, title, granted_at, expires_at) VALUES (?, ?, ?, NULL)
+         ON CONFLICT(owner, title) DO UPDATE SET granted_at = excluded.granted_at, expires_at = NULL`,
+      ).bind(userId, title, now).run();
+    }
+    const titleGrants = alreadyGranted ? before : await activeTitleGrants(env, userId, now);
+    if (!alreadyGranted) {
+      await auditEvent(env, ctx, {
+        action: "user-title-grant", domain: "users", targetId: userId,
+        detail: title,
+        before: { title_grants: before }, after: { title_grants: titleGrants },
+      });
+    }
+    return json({ ok: true, user_id: userId, title, title_grants: titleGrants, already_granted: alreadyGranted, updated_at: now });
+  } catch {
+    return unavailable();
+  }
+}
+
 async function userTitlesSave(env, payload, ctx) {
   const denied = requireRole(ctx, ["system"]);
   if (denied) return denied;
@@ -321,10 +380,7 @@ async function userTitlesSave(env, payload, ctx) {
       payload.title_grants.some((title) => typeof title !== "string" || textLength(title.trim()) < 1 || textLength(title.trim()) > 32)) {
     return json({ error: "invalid_title_grants" }, 400);
   }
-  const titleGrants = [...new Set(payload.title_grants.map((title) => {
-    const trimmed = title.trim();
-    return STANDARD_TITLE_GRANT_KEYS.get(trimmed) ?? trimmed;
-  }))];
+  const titleGrants = [...new Set(payload.title_grants.map(canonicalTitleGrant))];
   try {
     const user = await env.DB.prepare("SELECT user_id FROM identity_principal WHERE user_id = ?").bind(userId).first();
     if (!user) return json({ error: "not_found" }, 404);
@@ -511,6 +567,7 @@ export const actions = {
   "users-v2": usersV2,
   "user-detail-v2": userDetailV2,
   "user-note-save": userNoteSave,
+  "user-title-grant": userTitleGrant,
   "user-titles-save": userTitlesSave,
   "bans-v2": bansV2,
   "ban-v2": banV2,

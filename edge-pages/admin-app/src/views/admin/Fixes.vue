@@ -7,6 +7,13 @@ const fixActions = (domain: string): AdminRowAction[] => [
   { label: '通过', action: 'fix-review', when: (row) => row.review_status !== 'approved', payload: (row) => ({ domain, id: row.id, action: 'approve', reason: '后台审核通过' }), confirm: '确认通过这条修正？' },
   { label: '驳回', action: 'fix-review', dangerous: true, when: (row) => row.review_status !== 'rejected', payload: (row) => ({ domain, id: row.id, action: 'reject', reason: '后台审核驳回' }), confirm: '确认驳回这条修正？' },
   { label: '重开', action: 'fix-review', dangerous: true, when: (row) => row.review_status !== 'pending', payload: (row) => ({ domain, id: row.id, action: 'reopen', reason: '后台重开' }), confirm: '确认重开这条修正？' },
+  {
+    label: '授予维护者',
+    action: 'user-title-grant',
+    when: (row) => /^[1-9][0-9]{0,19}$/.test(String(row.author_id ?? '')),
+    payload: (row) => ({ user_id: row.author_id, title: 'staff' }),
+    confirm: (row) => `给修正提交者 ${row.author || row.author_id} 授予「维护者」称号？`,
+  },
 ];
 const views: AdminViewSpec[] = [
   { label: '描述修正', action: 'fixes-description', defaults: { domain: 'description' }, statusOptions: fixStatus, rowActions: fixActions('description') },
