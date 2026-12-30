@@ -161,11 +161,11 @@ async function rememberStale(request, response) {
   }
 }
 
-async function unavailable(request) {
+async function unavailable(request, { allowStale = true } = {}) {
   // 带凭据的读连降级副本也不用：staleKey 存的是匿名时代那份公共快照，可能早于刚上传/改完的
   // 方案；而且它的响应头是 public，绝不能把这份旧公共副本回给带身份的请求。
   const credentialed = Boolean(request) && credentialOf(request).length > 0;
-  if (request && !credentialed && cacheAvailable()) {
+  if (allowStale && request && !credentialed && cacheAvailable()) {
     try {
       const hit = await caches.default.match(staleKey(request));
       if (hit) {
@@ -194,6 +194,12 @@ async function unavailable(request) {
         "Content-Type": "application/json; charset=utf-8",
         "X-Content-Type-Options": "nosniff",
       },
+    });
+  }
+  if (!allowStale) {
+    return new Response(JSON.stringify({ error: "not_ready" }), {
+      status: 503,
+      headers: NO_STORE_HEADERS,
     });
   }
   return missing();
@@ -670,7 +676,8 @@ async function fetchPlanOrderKeys(env, where, binds, limit) {
   const result = await env.DB.prepare(
     `SELECT id, source_id_order FROM plans_order_keys${extra} ORDER BY source_id_order DESC LIMIT ?`,
   ).bind(...binds, limit + 1).all();
-  return Array.isArray(result?.results) ? result.results : [];
+  if (result?.success === false || !Array.isArray(result?.results)) throw new Error("invalid_plan_order_keys");
+  return result.results;
 }
 
 /**
@@ -693,7 +700,8 @@ async function fetchListRows(env, source, route, where, binds, limit, orderBy, k
     const raw = await env.DB.prepare(
       `SELECT ${route.select}, source_id_order FROM ${source} ${where} ORDER BY ${orderBy} LIMIT ?`,
     ).bind(...binds, limit + 1).all();
-    const rows = Array.isArray(raw?.results) ? raw.results : [];
+    if (raw?.success === false || !Array.isArray(raw?.results)) throw new Error("invalid_list_rows");
+    const rows = raw.results;
     return { results: rows.slice(0, limit), hasMore: rows.length > limit };
   }
   const keysResult = keySource
@@ -701,9 +709,12 @@ async function fetchListRows(env, source, route, where, binds, limit, orderBy, k
     : await env.DB.prepare(
         `SELECT ${keyColumn}, source_id_order FROM ${source} ${where} ORDER BY ${orderBy} LIMIT ?`,
       ).bind(...binds, limit + 1).all();
+  if (!keySource && (keysResult?.success === false || !Array.isArray(keysResult?.results))) {
+    throw new Error("invalid_list_keys");
+  }
   const keyRows = keySource
     ? await fetchPlanOrderKeys(env, where, binds, limit)
-    : (Array.isArray(keysResult?.results) ? keysResult.results : []);
+    : keysResult.results;
   const hasMore = keyRows.length > limit;
   const pageKeys = keyRows.slice(0, limit).map((row) => row[keyColumn]);
   if (pageKeys.length === 0) return { results: [], hasMore: false };
@@ -719,7 +730,8 @@ async function fetchListRows(env, source, route, where, binds, limit, orderBy, k
     const full = await env.DB.prepare(
       `SELECT ${route.select}, source_id_order FROM ${source} WHERE ${keyColumn} IN (${marks})${extra}`,
     ).bind(...chunk, ...binds).all();
-    for (const row of full?.results ?? []) {
+    if (full?.success === false || !Array.isArray(full?.results)) throw new Error("invalid_list_rows");
+    for (const row of full.results) {
       const key = row[keyColumn];
       if (!byKey.has(key)) byKey.set(key, row);
     }
@@ -733,11 +745,15 @@ export async function readSnapshot(request, env, kind) {
     return json({ error: "method_not_allowed" }, 405);
   }
   const route = ROUTES[kind];
-  if (!route || !env.DB?.prepare) return unavailable(request);
-  const cacheable = route.cache !== false;
+  if (!route) return unavailable(request);
+  const url = new URL(request.url);
+  const owner = kind === "plans" ? url.searchParams.get("owner") : null;
+  if (owner !== null && !/^[1-9][0-9]{0,19}$/.test(owner)) return json({ error: "invalid_query" }, 400);
+  const ownerRead = kind === "plans" && owner !== null;
+  const cacheable = route.cache !== false && !ownerRead;
   const responseHeaders = cacheable ? SNAPSHOT_HEADERS : NO_STORE_HEADERS;
 
-  const url = new URL(request.url);
+  if (!env.DB?.prepare) return unavailable(request, { allowStale: cacheable });
   let limit = parseLimit(url);
   if (limit === null) return json({ error: "invalid_query" }, 400);
 
@@ -778,15 +794,13 @@ export async function readSnapshot(request, env, kind) {
     // 清单只核投影表：`row_count` 是「这一代灌进来多少行」，本地写入不进那个数。
     const manifest = await readyManifest(env.DB, route.domain, route.table);
     if (!manifest) {
-      return cacheable
-        ? unavailable(request)
-        : new Response(JSON.stringify({ error: "not_ready" }), { status: 503, headers: NO_STORE_HEADERS });
+      return unavailable(request, { allowStale: cacheable });
     }
     // HEAD answers the same readiness question with no body; it never scans the snapshot itself.
     // no-store 路由（推荐投票、机场、赞助）已经从只读投影升级成 D1 实时并集，不能再用
     // 旧投影清单的 loaded_at 冒充数据年龄：清单没刷新时会超过客户端 12 小时上限，
     // 客户端整轮拒收，页面就变成空的。只有仍吃缓存的静态投影才带年龄头。
-    const ageHeaders = cacheable ? generatedHeaders(manifest) : {};
+    let ageHeaders = cacheable ? generatedHeaders(manifest) : {};
     if (request.method === "HEAD") {
       return new Response(null, { status: 200, headers: { ...responseHeaders, ...ageHeaders } });
     }
@@ -821,9 +835,7 @@ export async function readSnapshot(request, env, kind) {
       //
       // `owner` 走 `plans_visible` 这一列 —— 视图两支已经统一过（`plans_snapshot.owner` 与本地写表
       // `plans.owner` 同为文本 id），所以这一句 `WHERE owner = ?` 对投影行和本机刚写的行一起生效。
-      const owner = url.searchParams.get("owner");
       if (owner !== null) {
-        if (!/^[1-9][0-9]{0,19}$/.test(owner)) return json({ error: "invalid_query" }, 400);
         filters.push("owner = ?");
         binds.push(owner);
       }
@@ -888,8 +900,11 @@ export async function readSnapshot(request, env, kind) {
       // 0101 之前没有 airport_entry_order 表时退回旧排序，避免机场列表整页 503。
       const fallbackOrderBy = kind === "airportEntries" ? "source_id_order DESC" : route.orderBy;
       result = await fetchListRows(env, route.table, route, where, binds, limit, fallbackOrderBy);
+      ageHeaders = generatedHeaders(manifest);
     }
-    if (!result || !Array.isArray(result.results)) return unavailable(request);
+    if (!result || !Array.isArray(result.results)) {
+      return unavailable(request, { allowStale: cacheable });
+    }
 
     const hasMore = result.hasMore;
     const visibleRows = result.results;
@@ -998,9 +1013,7 @@ export async function readSnapshot(request, env, kind) {
     return response;
   } catch {
     // 非缓存路由不能退回可能过期的留底副本：读不到就诚实地报 503。
-    return cacheable
-      ? unavailable(request)
-      : new Response(JSON.stringify({ error: "not_ready" }), { status: 503, headers: NO_STORE_HEADERS });
+    return unavailable(request, { allowStale: cacheable });
   }
 }
 

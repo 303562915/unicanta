@@ -222,9 +222,11 @@ fun MineScreen(
     var planCount by remember(owner) {
         mutableStateOf(
             if (planCountOwner == owner && currentTimeMillis() - planCountAt < MY_PLAN_COUNT_TTL_MS) {
-                planCountValue
+                planCountValue?.takeIf { it > 0 }
             } else {
-                myPlansCacheKey(owner)?.let { key -> ScreenCache.get<MyPlansSnapshot>(key)?.plans?.size }
+                myPlansCacheKey(owner)?.let { key ->
+                    ScreenCache.get<MyPlansSnapshot>(key)?.plans?.size?.takeIf { it > 0 }
+                }
             },
         )
     }
@@ -233,8 +235,10 @@ fun MineScreen(
         val key = myPlansCacheKey(owner) ?: return@LaunchedEffect
         // 刚查过同一身份、还没过期：不重复打库。
         if (planCountOwner == owner && currentTimeMillis() - planCountAt < MY_PLAN_COUNT_TTL_MS) {
-            planCountValue?.let { planCount = it }
-            return@LaunchedEffect
+            planCountValue?.takeIf { it > 0 }?.let {
+                planCount = it
+                return@LaunchedEffect
+            }
         }
         when (val result = repo.plansByOwnerResult(owner)) {
             is PlansByOwnerResult.Success -> {
@@ -246,7 +250,9 @@ fun MineScreen(
                 ScreenCache.put(key, MyPlansSnapshot(result.plans))
             }
             PlansByOwnerResult.NetworkFailure,
-            is PlansByOwnerResult.Failed -> Unit
+            is PlansByOwnerResult.Failed -> {
+                planCount = planCount?.takeIf { it > 0 }
+            }
         }
     }
 

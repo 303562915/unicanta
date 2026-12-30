@@ -1249,7 +1249,7 @@
  },
  {
   "agrees": 0,
-  "applied": false,
+  "applied": true,
   "author": "小米15 HyperOS 4.0.5.0",
   "author_id": "21933",
   "body": "com.xiaomi.mtb（Rueban / 鲁班，MTB = Modem Test Box）\n \n类型：小米平台签名基带调试/配置工具，无桌面图标，原厂售后、工厂用于 modem 相关测试、MBN 基带配置、VoLTE 调试、射频诊断 。\n​\n作用：不是基带本身；负责 modem 配置加载、诊断读取、售后调试；部分 HyperOS 版本里也参与运营商 MBN 配置切换。",
@@ -1462,6 +1462,30 @@
   "id": 1798453528077663,
   "note": "",
   "pkg": "com.bbk.account"
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "author": "凡谦",
+  "author_id": "37687",
+  "body": "用于覆盖小区广播模块的资源配置。",
+  "created_at": "2026-12-29T12:03:16.281000Z",
+  "disagrees": 0,
+  "id": 1798545796281778,
+  "note": "",
+  "pkg": "com.google.android.overlay.modules.cellbroadcastservice"
+ },
+ {
+  "agrees": 1,
+  "applied": false,
+  "author": "数字",
+  "author_id": "17858",
+  "body": "负责文件夹点开后的模糊处理\n删掉的话，点开文件夹，背景则不模糊",
+  "created_at": "2026-12-29T15:25:51.935000Z",
+  "disagrees": 0,
+  "id": 1798557951935436,
+  "note": "",
+  "pkg": "com.vivo.systemblur.server"
  },
  {
   "agrees": 1,
