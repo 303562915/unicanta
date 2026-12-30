@@ -606,7 +606,8 @@ fun AppBarSlotsCard(
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(76.dp),
+                    .height(76.dp)
+                    .zIndex(2f),
             ) {
                 val radius = 18.dp.toPx()
                 val stroke = 1.5.dp.toPx()
