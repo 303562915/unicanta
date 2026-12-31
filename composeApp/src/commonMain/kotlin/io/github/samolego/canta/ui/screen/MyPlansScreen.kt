@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -289,7 +288,7 @@ fun MyPlansScreen(
     usageTarget?.let { plan ->
         PlanUsageDialog(
             plan = plan,
-            helped = usageByPlan?.get(plan.id) ?: usageDetails?.total ?: 0,
+            helped = usageByPlan?.get(plan.id) ?: usageDetails?.total,
             details = usageDetails,
             loading = usageLoading,
             loadingMore = usageLoadingMore,
@@ -565,8 +564,8 @@ private fun MyPlanRow(
                     Brush.linearGradient(
                         colors = listOf(
                             colors.surfaceContainerHigh.copy(alpha = 0.96f),
-                            colors.surfaceContainer.copy(alpha = 0.90f),
-                            colors.primary.copy(alpha = 0.08f),
+                            colors.surfaceContainer.copy(alpha = 0.94f),
+                            colors.primary.copy(alpha = 0.035f),
                         ),
                         start = Offset.Zero,
                         end = Offset(900f, 420f),
@@ -576,9 +575,9 @@ private fun MyPlanRow(
                     width = 1.dp,
                     brush = Brush.linearGradient(
                         listOf(
-                            Color.White.copy(alpha = 0.36f),
-                            colors.primary.copy(alpha = 0.26f),
-                            Color.White.copy(alpha = 0.06f),
+                            Color.White.copy(alpha = 0.14f),
+                            colors.primary.copy(alpha = 0.10f),
+                            Color.Transparent,
                         )
                     ),
                     shape = shape,
@@ -594,12 +593,12 @@ private fun MyPlanRow(
                             .background(
                                 Brush.linearGradient(
                                     listOf(
-                                        colors.primary.copy(alpha = 0.30f),
-                                        colors.tertiary.copy(alpha = 0.18f),
+                                        colors.primary.copy(alpha = 0.18f),
+                                        colors.primary.copy(alpha = 0.06f),
                                     )
                                 )
                             )
-                            .border(1.dp, colors.primary.copy(alpha = 0.25f), RoundedCornerShape(13.dp)),
+                            .border(1.dp, colors.primary.copy(alpha = 0.16f), RoundedCornerShape(13.dp)),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -633,42 +632,42 @@ private fun MyPlanRow(
                     Spacer(Modifier.width(8.dp))
                     PlanIdBadge(plan.id)
                 }
-                if (peopleHelped != null) {
-                    Spacer(Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(
-                                Brush.horizontalGradient(
-                                    listOf(
-                                        colors.primary.copy(alpha = 0.18f),
-                                        colors.tertiary.copy(alpha = 0.10f),
-                                    )
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(
+                                    colors.primary.copy(alpha = 0.09f),
+                                    colors.surfaceContainerHigh.copy(alpha = 0.72f),
                                 )
                             )
-                            .border(1.dp, colors.primary.copy(alpha = 0.22f), RoundedCornerShape(16.dp))
-                            .clickable(onClick = onUsage)
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                        )
+                        .border(1.dp, colors.primary.copy(alpha = 0.16f), RoundedCornerShape(16.dp))
+                        .clickable(onClick = onUsage)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(colors.primary.copy(alpha = 0.12f)),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(30.dp)
-                                .clip(RoundedCornerShape(50))
-                                .background(colors.primary.copy(alpha = 0.18f)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                Icons.Outlined.Groups,
-                                contentDescription = null,
-                                tint = colors.primary,
-                                modifier = Modifier.size(16.dp),
-                            )
-                        }
-                        Spacer(Modifier.width(9.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.Bottom) {
+                        Icon(
+                            Icons.Outlined.Groups,
+                            contentDescription = null,
+                            tint = colors.primary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(9.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            if (peopleHelped != null) {
                                 RollingNumber(
                                     value = peopleHelped,
                                     fontSize = 18.sp,
@@ -682,20 +681,27 @@ private fun MyPlanRow(
                                     color = colors.primary,
                                     modifier = Modifier.padding(bottom = 2.dp),
                                 )
+                            } else {
+                                Text(
+                                    text = "—",
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.primary,
+                                )
                             }
-                            Text(
-                                text = stringResource(Res.string.mp_usage_view_details),
-                                fontSize = 10.sp,
-                                color = colors.onSurfaceVariant,
-                            )
                         }
-                        Icon(
-                            Icons.Outlined.ChevronRight,
-                            contentDescription = null,
-                            tint = colors.primary,
-                            modifier = Modifier.size(18.dp),
+                        Text(
+                            text = stringResource(Res.string.mp_usage_view_details),
+                            fontSize = 10.sp,
+                            color = colors.onSurfaceVariant,
                         )
                     }
+                    Icon(
+                        Icons.Outlined.ChevronRight,
+                        contentDescription = null,
+                        tint = colors.primary,
+                        modifier = Modifier.size(18.dp),
+                    )
                 }
                 Row(
                     modifier = Modifier.padding(top = 12.dp, end = 2.dp),
@@ -924,7 +930,7 @@ private fun MyPlansAmbientBackground() {
                 val radius = size.minDimension * 0.72f
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(colors.primary.copy(alpha = 0.16f), Color.Transparent),
+                        colors = listOf(colors.primary.copy(alpha = 0.07f), Color.Transparent),
                         center = Offset(size.width * 0.88f, size.height * 0.05f),
                         radius = radius,
                     ),
@@ -934,7 +940,7 @@ private fun MyPlansAmbientBackground() {
                 val secondRadius = size.minDimension * 0.62f
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(colors.tertiary.copy(alpha = 0.13f), Color.Transparent),
+                        colors = listOf(colors.secondary.copy(alpha = 0.05f), Color.Transparent),
                         center = Offset(size.width * 0.08f, size.height * 0.55f),
                         radius = secondRadius,
                     ),
@@ -972,9 +978,9 @@ private fun PlansHero(
             .background(
                 Brush.linearGradient(
                     colors = listOf(
-                        colors.primary.copy(alpha = 0.24f),
-                        colors.surfaceContainerHigh.copy(alpha = 0.94f),
-                        colors.tertiary.copy(alpha = 0.16f),
+                        colors.surfaceContainerHigh.copy(alpha = 0.96f),
+                        colors.surfaceContainer.copy(alpha = 0.93f),
+                        colors.primary.copy(alpha = 0.05f),
                     ),
                     start = Offset.Zero,
                     end = Offset(1000f, 460f),
@@ -984,9 +990,9 @@ private fun PlansHero(
                 1.dp,
                 Brush.linearGradient(
                     listOf(
-                        Color.White.copy(alpha = 0.42f),
-                        colors.primary.copy(alpha = 0.28f),
-                        Color.White.copy(alpha = 0.06f),
+                        Color.White.copy(alpha = 0.16f),
+                        colors.primary.copy(alpha = 0.14f),
+                        Color.Transparent,
                     )
                 ),
                 shape,
@@ -1104,7 +1110,7 @@ private fun RollingNumber(
 @Composable
 private fun PlanUsageDialog(
     plan: CommunityPlan,
-    helped: Int,
+    helped: Int?,
     details: PlanUsageDetails?,
     loading: Boolean,
     loadingMore: Boolean,
@@ -1125,7 +1131,7 @@ private fun PlanUsageDialog(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .animateContentSize(spring(dampingRatio = 0.86f, stiffness = 300f)),
+                .height(480.dp),
         ) {
             val heroShape = RoundedCornerShape(24.dp)
             Box(
@@ -1135,9 +1141,9 @@ private fun PlanUsageDialog(
                     .background(
                         Brush.linearGradient(
                             listOf(
-                                colors.primary.copy(alpha = 0.26f),
-                                colors.surfaceContainerHigh.copy(alpha = 0.94f),
-                                colors.tertiary.copy(alpha = 0.18f),
+                                colors.surfaceContainerHigh.copy(alpha = 0.96f),
+                                colors.surfaceContainer.copy(alpha = 0.92f),
+                                colors.primary.copy(alpha = 0.06f),
                             ),
                             start = Offset.Zero,
                             end = Offset(900f, 360f),
@@ -1147,8 +1153,8 @@ private fun PlanUsageDialog(
                         1.dp,
                         Brush.linearGradient(
                             listOf(
-                                Color.White.copy(alpha = 0.40f),
-                                colors.primary.copy(alpha = 0.25f),
+                                Color.White.copy(alpha = 0.18f),
+                                colors.primary.copy(alpha = 0.14f),
                             )
                         ),
                         heroShape,
@@ -1161,7 +1167,7 @@ private fun PlanUsageDialog(
                             modifier = Modifier
                                 .size(30.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(colors.primary.copy(alpha = 0.18f)),
+                                .background(colors.primary.copy(alpha = 0.12f)),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
@@ -1183,22 +1189,35 @@ private fun PlanUsageDialog(
                     }
                     Spacer(Modifier.height(12.dp))
                     Row(verticalAlignment = Alignment.Bottom) {
-                        RollingNumber(
-                            value = helped,
-                            fontSize = 38.sp,
-                            color = colors.primary,
-                            fontWeight = FontWeight.Black,
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = stringResource(Res.string.mp_usage_people_unit),
-                            fontSize = 12.sp,
-                            color = colors.onSurfaceVariant,
-                            modifier = Modifier.padding(bottom = 6.dp),
-                        )
+                        if (helped != null) {
+                            RollingNumber(
+                                value = helped,
+                                fontSize = 38.sp,
+                                color = colors.primary,
+                                fontWeight = FontWeight.Black,
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(Res.string.mp_usage_people_unit),
+                                fontSize = 12.sp,
+                                color = colors.onSurfaceVariant,
+                                modifier = Modifier.padding(bottom = 6.dp),
+                            )
+                        } else {
+                            Text(
+                                text = "—",
+                                fontSize = 38.sp,
+                                fontWeight = FontWeight.Black,
+                                color = colors.primary,
+                            )
+                        }
                     }
                     Text(
-                        text = stringResource(Res.string.mp_people_helped, helped),
+                        text = if (helped != null) {
+                            stringResource(Res.string.mp_people_helped, helped)
+                        } else {
+                            stringResource(Res.string.mp_usage_loading)
+                        },
                         fontSize = 11.sp,
                         color = colors.onSurfaceVariant,
                     )
@@ -1223,7 +1242,7 @@ private fun PlanUsageDialog(
             Spacer(Modifier.height(6.dp))
             when {
                 loading -> Box(
-                    modifier = Modifier.fillMaxWidth().height(160.dp),
+                    modifier = Modifier.fillMaxWidth().weight(1f),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -1234,7 +1253,7 @@ private fun PlanUsageDialog(
                 }
 
                 details == null -> Box(
-                    modifier = Modifier.fillMaxWidth().height(120.dp),
+                    modifier = Modifier.fillMaxWidth().weight(1f),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -1245,7 +1264,7 @@ private fun PlanUsageDialog(
                 }
 
                 details.items.isEmpty() -> Box(
-                    modifier = Modifier.fillMaxWidth().height(120.dp),
+                    modifier = Modifier.fillMaxWidth().weight(1f),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -1256,7 +1275,7 @@ private fun PlanUsageDialog(
                 }
 
                 else -> LazyColumn(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp),
+                    modifier = Modifier.fillMaxWidth().weight(1f),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     itemsIndexed(
@@ -1321,8 +1340,8 @@ private fun UsageAdopterRow(item: PlanUsageDetail, index: Int) {
             .background(
                 Brush.linearGradient(
                     listOf(
-                        colors.surfaceContainerHigh.copy(alpha = 0.94f),
-                        colors.surfaceContainer.copy(alpha = 0.86f),
+                        colors.surfaceContainerHigh.copy(alpha = 0.96f),
+                        colors.surfaceContainer.copy(alpha = 0.92f),
                     )
                 )
             )
@@ -1330,8 +1349,8 @@ private fun UsageAdopterRow(item: PlanUsageDetail, index: Int) {
                 1.dp,
                 Brush.linearGradient(
                     listOf(
-                        Color.White.copy(alpha = 0.30f),
-                        colors.primary.copy(alpha = 0.16f),
+                        Color.White.copy(alpha = 0.12f),
+                        colors.primary.copy(alpha = 0.08f),
                     )
                 ),
                 shape,
@@ -1346,8 +1365,8 @@ private fun UsageAdopterRow(item: PlanUsageDetail, index: Int) {
                 .background(
                     Brush.linearGradient(
                         listOf(
-                            colors.primary.copy(alpha = 0.32f),
-                            colors.tertiary.copy(alpha = 0.22f),
+                            colors.primary.copy(alpha = 0.22f),
+                            colors.primary.copy(alpha = 0.06f),
                         )
                     )
                 ),
