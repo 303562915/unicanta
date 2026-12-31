@@ -84,8 +84,11 @@ import io.github.samolego.canta.ui.component.SettingsChevron
 import io.github.samolego.canta.ui.component.SettingsGroup
 import io.github.samolego.canta.ui.component.SettingsItem
 import io.github.samolego.canta.ui.component.UserAvatar
+import io.github.samolego.canta.ui.component.avatarStoreRead
 import io.github.samolego.canta.ui.component.cacheAvatarBytes
+import io.github.samolego.canta.ui.component.fetchAvatarBytes
 import io.github.samolego.canta.ui.component.personAvatarUrl
+import io.github.samolego.canta.ui.component.rememberAvatarHistory
 import io.github.samolego.canta.util.IdentitySetup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -328,7 +331,7 @@ fun ProfileScreen(
     }
 
     // 相册照片裁剪后再压缩；预设图已经是合适尺寸的 JPEG。两者最后都保存到自己的公开头像地址。
-    fun saveAvatar(prepare: suspend () -> ByteArray?) {
+    fun saveAvatar(removeHistoryKey: String?, prepare: suspend () -> ByteArray?) {
         if (uploading) return
         val who = owner.trim()
         if (who.isEmpty()) {
@@ -344,11 +347,19 @@ fun ProfileScreen(
                     hint = pfCompressFailed
                 } else {
                     val repo = repository
+                    val previous = withContext(Dispatchers.IO) {
+                        avatarStoreRead(shownAvatar) ?: fetchAvatarBytes(shownAvatar)
+                    }?.takeIf { it.isNotEmpty() }
                     val url = repo?.uploadAvatar(who, ready)
                     if (url == null) {
                         hint = repo?.lastError?.takeIf { it.isNotBlank() }
                             ?: txtAvatarFailed
                     } else {
+                        runCatching {
+                            withContext(Dispatchers.IO) {
+                                rememberAvatarHistory(who, previous, ready, removeHistoryKey)
+                            }
+                        }
                         // 头像是覆盖式上传，直链不会变：把刚上传的字节解出来盖掉缓存里那一格，
                         // 否则页面会立刻画出缓存中的旧头像，看起来像没换成功。
                         runCatching { ready.decodeToImageBitmap() }.getOrNull()
@@ -368,10 +379,11 @@ fun ProfileScreen(
 
     if (showAvatarPicker) {
         ProfileAvatarPicker(
+            owner = owner,
             onDismiss = { showAvatarPicker = false },
-            onUsePreset = { bytes ->
+            onUseAvatar = { bytes, historyKey ->
                 showAvatarPicker = false
-                saveAvatar { bytes }
+                saveAvatar(historyKey) { bytes }
             },
             onPickPhoto = {
                 showAvatarPicker = false
@@ -387,7 +399,7 @@ fun ProfileScreen(
             onDismiss = { cropTarget = null },
             onConfirm = { crop ->
                 cropTarget = null
-                saveAvatar { withContext(Dispatchers.Default) { compressAvatar(target.source, crop) } }
+                saveAvatar(null) { withContext(Dispatchers.Default) { compressAvatar(target.source, crop) } }
             },
         )
     }

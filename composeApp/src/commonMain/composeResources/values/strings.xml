@@ -3036,6 +3036,8 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="pf_comments">Comments</string>
     <string name="pf_comments_desc">What I wrote under other people's plans and apps</string>
     <string name="pf_change_avatar">Change avatar</string>
+    <string name="pf_avatar_history">History</string>
+    <string name="pf_avatar_history_empty">Previous avatars appear here after you change yours.</string>
     <string name="pf_avatar_presets">Default avatars</string>
     <string name="pf_avatar_option">Avatar %1$d</string>
     <string name="pf_avatar_presets_failed">Default avatars could not be loaded.</string>

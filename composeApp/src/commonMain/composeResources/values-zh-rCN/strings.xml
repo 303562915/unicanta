@@ -2972,6 +2972,8 @@
     <string name="pf_comments">评论</string>
     <string name="pf_comments_desc">我在别人的方案和应用下写过的</string>
     <string name="pf_change_avatar">换头像</string>
+    <string name="pf_avatar_history">历史头像</string>
+    <string name="pf_avatar_history_empty">换过头像后，之前的头像会出现在这里。</string>
     <string name="pf_avatar_presets">默认头像</string>
     <string name="pf_avatar_option">头像 %1$d</string>
     <string name="pf_avatar_presets_failed">默认头像加载失败。</string>
