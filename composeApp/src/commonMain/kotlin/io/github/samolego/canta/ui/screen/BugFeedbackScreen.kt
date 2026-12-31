@@ -366,6 +366,37 @@ private fun BugFeedbackCard(
             overflow = TextOverflow.Ellipsis,
         )
         if (expanded && report.images.isNotEmpty()) PostImageGrid(report.images)
+        Row(
+            modifier = Modifier.fillMaxWidth().clickable { expanded = !expanded },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = if (expanded) {
+                    remember(report.createdAt) { bugFeedbackTime(report.createdAt) }
+                } else {
+                    relativeStampText(report.createdAt, zone = TimeZone.currentSystemDefault())
+                },
+                style = FlText.caption1,
+                color = scheme.onSurfaceVariant,
+            )
+            if (!expanded && report.images.isNotEmpty()) {
+                Spacer(Modifier.width(14.dp))
+                Icon(
+                    imageVector = Icons.Default.PhotoLibrary,
+                    contentDescription = null,
+                    modifier = Modifier.size(15.dp),
+                    tint = scheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    stringResource(Res.string.bug_feedback_screenshot_count, report.images.size),
+                    style = FlText.caption1,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            ExpandIcon(expanded)
+        }
         if (report.replies.isNotEmpty()) {
             HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.45f))
             report.replies.forEach { reply ->
@@ -429,37 +460,6 @@ private fun BugFeedbackCard(
             }
             replyError?.let { Text(stringResource(it), color = scheme.error, style = FlText.footnote) }
         }
-        Row(
-            modifier = Modifier.fillMaxWidth().clickable { expanded = !expanded },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = if (expanded) {
-                    remember(report.createdAt) { bugFeedbackTime(report.createdAt) }
-                } else {
-                    relativeStampText(report.createdAt, zone = TimeZone.currentSystemDefault())
-                },
-                style = FlText.caption1,
-                color = scheme.onSurfaceVariant,
-            )
-            if (!expanded && report.images.isNotEmpty()) {
-                Spacer(Modifier.width(14.dp))
-                Icon(
-                    imageVector = Icons.Default.PhotoLibrary,
-                    contentDescription = null,
-                    modifier = Modifier.size(15.dp),
-                    tint = scheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    stringResource(Res.string.bug_feedback_screenshot_count, report.images.size),
-                    style = FlText.caption1,
-                    color = scheme.onSurfaceVariant,
-                )
-            }
-            Spacer(Modifier.weight(1f))
-            ExpandIcon(expanded)
-        }
     }
 }
 
@@ -469,13 +469,14 @@ private fun BugFeedbackReplyRow(reply: BugFeedbackReply) {
     val scheme = MaterialTheme.colorScheme
     val bubble = scheme.primaryContainer
     val bubbleText = scheme.onPrimaryContainer
-    Column(
+    Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = reply.body,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.weight(1f)
                 .background(bubble.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
                 .padding(horizontal = 10.dp, vertical = 8.dp),
             style = FlText.subheadline,
@@ -483,9 +484,9 @@ private fun BugFeedbackReplyRow(reply: BugFeedbackReply) {
         )
         Text(
             text = relativeStampText(reply.createdAt, zone = TimeZone.currentSystemDefault()),
-            modifier = Modifier.padding(start = 2.dp),
             style = FlText.caption1,
             color = scheme.onSurfaceVariant,
+            maxLines = 1,
         )
     }
 }
