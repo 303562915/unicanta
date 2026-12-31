@@ -580,9 +580,15 @@ class SettingsViewModel(
 
     private suspend fun applyEmailLoginResult(result: UserEmailLoginResult): UserEmailLoginResult {
         if (!result.success) return result
+        val accountChanged = identityUserId.value != result.userId
         settingsStore.setIdentityToken(result.token)
         settingsStore.setIdentityUserId(result.userId)
-        if (result.displayName.isNotBlank()) settingsStore.setUserName(result.displayName)
+        // A switch must not keep the previous account's display name or custom avatar.
+        settingsStore.setUserName(result.displayName)
+        if (accountChanged) {
+            settingsStore.setAvatarUrl("")
+            settingsStore.setHasAvatar(false)
+        }
         runCatching { DeviceIdentity.current(settingsStore) }
 
         val remote = repository?.identify(

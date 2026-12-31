@@ -221,8 +221,8 @@ fun AccountCenter(
                     onClick = openEmail,
                 )
                 AccountCard(
-                    title = "登录其他设备 / 换邮箱",
-                    description = "用密码或邮箱验证码，登录到另一个账号；之后在本页切换不再重复验证",
+                    title = "登录已有账号 / 换邮箱",
+                    description = "用密码或邮箱验证码登录到另一个账号；之后在同一邮箱下切换无需再次验证",
                     onClick = { showEmail = "login" },
                 )
                 AccountCard(
