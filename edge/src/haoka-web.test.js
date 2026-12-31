@@ -135,24 +135,31 @@ const req = (url, method = "GET", body) => new Request(`https://edge.test${url}`
 });
 
 describe("haoka standalone web", () => {
-  it("returns the catalog with commission fields for the web page", async () => {
+  it("hides commission for visitors and returns agent commission for the agent email", async () => {
     const db = fakeDb();
-    const response = await haokaWeb(req("/api/v1/haoka-web"), env(db));
-    const body = await response.json();
-    expect(response.status).toBe(200);
-    expect(body.products[0]).toMatchObject({
+    const visitorResponse = await haokaWeb(req("/api/v1/haoka-web"), env(db));
+    const visitor = await visitorResponse.json();
+    expect(visitorResponse.status).toBe(200);
+    expect(visitor.products[0]).toMatchObject({ id: "m1", commissionAmount: 0, commissionText: "", commissionType: "" });
+    expect(visitor.products[1]).toMatchObject({ id: "m2", commissionAmount: 0, commissionText: "", maxMoney: 0 });
+    expect(visitor.recentNew[0]).toMatchObject({ id: "m1", commissionAmount: 0, commissionText: "" });
+
+    const agentResponse = await haokaWeb(req("/api/v1/haoka-web?email=123456%40qq.com"), env(db));
+    const agent = await agentResponse.json();
+    expect(agentResponse.status).toBe(200);
+    expect(agent.products[0]).toMatchObject({
       id: "m1",
       commissionAmount: 5,
       commissionText: "¥5.00(次月返)",
       commissionType: "次月返",
     });
-    expect(body.products[1]).toMatchObject({
+    expect(agent.products[1]).toMatchObject({
       id: "m2",
       commissionAmount: 65,
       commissionText: "¥65.00(次月返)",
       maxMoney: 130,
     });
-    expect(body.recentNew[0].name).toBe("测试号卡");
+    expect(agent.recentNew[0]).toMatchObject({ id: "m1", commissionAmount: 5 });
   });
 
   it("subscribes with only an email and unsubscribes with the signed link", async () => {

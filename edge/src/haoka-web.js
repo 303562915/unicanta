@@ -2,7 +2,8 @@ const CATEGORIES = [
   "mobile", "broadband",
   "mobile_added", "mobile_removed", "broadband_added", "broadband_removed",
 ];
-const DEFAULT_PAGE_URL = "https://303562915.github.io/unicanta/haoka/";
+const DEFAULT_PAGE_URL = "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/haoka/index.html";
+const AGENT_EMAILS = new Set(["123456@qq.com"]);
 
 function corsHeaders() {
   return {
@@ -85,7 +86,7 @@ function agentCommission(value) {
   return amount > 50 ? Math.round(amount * 0.65 * 100) / 100 : amount;
 }
 
-function productView(item, fallback = {}, categoryHint = "") {
+function productView(item, fallback = {}, categoryHint = "", showCommission = false) {
   const id = String(item?.id || fallback?.id || "").trim();
   const rawTags = item?.keywords ?? item?.tags ?? fallback?.keywords ?? fallback?.tags ?? "";
   const tags = (Array.isArray(rawTags) ? rawTags : String(rawTags).split(/[,，]/))
@@ -93,10 +94,10 @@ function productView(item, fallback = {}, categoryHint = "") {
     .filter(Boolean)
     .slice(0, 10);
   const rawCommission = Number(item?.commissionAmount ?? fallback?.commissionAmount ?? 0) || 0;
-  const commissionAmount = agentCommission(rawCommission);
-  const commissionType = String(item?.commissionType || fallback?.commissionType || "").trim().slice(0, 40);
-  const originalCommissionText = String(item?.commissionText || fallback?.commissionText || "").trim().slice(0, 80);
-  const commissionText = rawCommission > 50
+  const commissionAmount = showCommission ? agentCommission(rawCommission) : 0;
+  const commissionType = showCommission ? String(item?.commissionType || fallback?.commissionType || "").trim().slice(0, 40) : "";
+  const originalCommissionText = showCommission ? String(item?.commissionText || fallback?.commissionText || "").trim().slice(0, 80) : "";
+  const commissionText = !showCommission ? "" : rawCommission > 50
     ? `¥${commissionAmount.toFixed(2)}${commissionType ? `(${commissionType})` : ""}`
     : (originalCommissionText || (commissionAmount ? `¥${commissionAmount.toFixed(2)}${commissionType ? `(${commissionType})` : ""}` : ""));
   return {
@@ -109,7 +110,7 @@ function productView(item, fallback = {}, categoryHint = "") {
     commissionAmount,
     commissionText,
     commissionType,
-    maxMoney: agentCommission(Number(item?.maxMoney ?? fallback?.maxMoney ?? 0) || 0),
+    maxMoney: showCommission ? agentCommission(Number(item?.maxMoney ?? fallback?.maxMoney ?? 0) || 0) : 0,
     nowPrice: String(item?.nowPrice || fallback?.nowPrice || "").trim().slice(0, 40),
     oldPrice: String(item?.oldPrice || fallback?.oldPrice || "").trim().slice(0, 40),
     priceUnit: String(item?.priceUnit || fallback?.priceUnit || "").trim().slice(0, 40),
@@ -142,7 +143,10 @@ export async function haokaWeb(request, env = {}) {
   if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405);
   if (!env.DB?.prepare) return json({ error: "not_ready" }, 503);
 
-  const rawLimit = Number(new URL(request.url).searchParams.get("limit") || 100);
+  const requestUrl = new URL(request.url);
+  const viewerEmail = normalizeEmail(requestUrl.searchParams.get("email"));
+  const showCommission = AGENT_EMAILS.has(viewerEmail);
+  const rawLimit = Number(requestUrl.searchParams.get("limit") || 100);
   const limit = Number.isFinite(rawLimit) ? Math.min(200, Math.max(1, Math.trunc(rawLimit))) : 100;
   try {
     const [snapshot, recent, meta, events] = await Promise.all([
@@ -170,13 +174,13 @@ export async function haokaWeb(request, env = {}) {
     }
     const products = (Array.isArray(rawProducts) ? rawProducts : [])
       .filter((item) => item?.id)
-      .map((item) => productView(item, {}, categoryById.get(String(item.id)) || ""));
+      .map((item) => productView(item, {}, categoryById.get(String(item.id)) || "", showCommission));
     const productMap = new Map(products.map((item) => [item.id, item]));
 
     const rawRecent = parseJson(recent?.new_products_json, []);
     const recentNew = (Array.isArray(rawRecent) ? rawRecent : [])
       .filter((item) => item?.id)
-      .map((item) => productView(productMap.get(String(item.id)), item, categoryById.get(String(item.id)) || ""));
+      .map((item) => productView(productMap.get(String(item.id)), item, categoryById.get(String(item.id)) || "", showCommission));
 
     const updates = (events?.results || []).map((row) => {
       const productId = String(row.product_id || "");

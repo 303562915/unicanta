@@ -29,6 +29,14 @@
   .pill-btn{border:0;background:var(--primary);color:#fff;padding:7px 12px;border-radius:999px;font-size:13px;font-weight:650;cursor:pointer}
   .pill-btn:hover{filter:brightness(1.05)}
   main{padding:8px 14px 34px}
+  .agent-gate{padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--card);margin-bottom:10px}
+  .agent-gate label{display:block;font-size:12px;color:var(--muted);margin-bottom:7px}
+  .agent-row{display:flex;gap:8px}
+  .agent-row input{flex:1;min-width:0;height:38px;border:1px solid var(--line-strong);border-radius:10px;background:#fff;color:var(--fg);padding:0 11px;outline:none;font-size:13px}
+  .agent-row input:focus{border-color:rgba(0,122,255,.65)}
+  .agent-btn{flex:none;height:38px;padding:0 14px;border:0;border-radius:10px;background:var(--primary);color:#fff;font-size:13px;font-weight:650;cursor:pointer}
+  .agent-hint{margin-top:7px;font-size:11px;color:var(--dim)}
+  .agent-hint.ok{color:var(--green)}
   .search{width:100%;height:44px;border:1px solid var(--line-strong);border-radius:14px;background:var(--card);color:var(--fg);padding:0 14px;outline:none;font-size:14px}
   .search:focus{border-color:rgba(0,122,255,.65)}
   .chips{display:flex;gap:8px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:none}
@@ -118,6 +126,14 @@
   </header>
 
   <main>
+    <div class="agent-gate">
+      <label for="agentEmail">代理邮箱</label>
+      <div class="agent-row">
+        <input id="agentEmail" type="email" inputmode="email" autocomplete="email" placeholder="输入代理邮箱后显示佣金" maxlength="254">
+        <button class="agent-btn" id="saveAgentEmail" type="button">确认</button>
+      </div>
+      <div class="agent-hint" id="agentHint">未输入代理邮箱时，页面不显示佣金。</div>
+    </div>
     <input class="search" id="search" type="search" placeholder="搜索商品名、运营商、标签、地区…">
     <div class="chips" id="operatorChips"></div>
     <div class="summary"><span id="count"></span><span id="checked"></span></div>
@@ -166,8 +182,9 @@
 <script>
 const API = "https://unicanta-edge.pages.dev";
 const $ = (id) => document.getElementById(id);
-const state = { data: null, tab: "added", query: "", operator: "全部", visible: 40 };
+const state = { data: null, tab: "added", query: "", operator: "全部", visible: 40, agentEmail: "" };
 const STORAGE_KEY = "haoka-web-watch";
+const AGENT_STORAGE_KEY = "haoka-web-agent-email";
 const categoryOptions = [
   { id: "catMobileAdded", value: "mobile_added" },
   { id: "catMobileRemoved", value: "mobile_removed" },
@@ -227,6 +244,9 @@ function productCard(product, hotIds, newIds) {
   const order = product.shareUrl
     ? `<a class="btn btn-primary" href="${esc(product.shareUrl)}" target="_blank" rel="noopener noreferrer">立即办理</a>`
     : `<button class="btn btn-primary" type="button" disabled>暂无链接</button>`;
+  const commission = (product.commissionText || product.commissionAmount)
+    ? `<div class="commission"><span>代理佣金 ${esc(commissionOf(product))}</span>${product.maxMoney ? `<small>最高 ${esc(product.maxMoney)}</small>` : ""}</div>`
+    : "";
   return `<article class="card">
     <div class="card-head">
       <h3>${esc(product.name || product.id)}</h3>
@@ -240,7 +260,7 @@ function productCard(product, hotIds, newIds) {
         ${attrHtml}
       </div>
     </div>
-    <div class="commission"><span>代理佣金 ${esc(commissionOf(product))}</span>${product.maxMoney ? `<small>最高 ${esc(product.maxMoney)}</small>` : ""}</div>
+    ${commission}
     ${tags.length ? `<div class="tags">${tags.map((tag) => `<span class="tag">${esc(tag)}</span>`).join("")}</div>` : ""}
     <div class="actions">
       <button class="btn btn-outline" type="button" data-detail="${esc(product.id)}">详情</button>
@@ -321,18 +341,104 @@ function openDetail(productId) {
     ["归属地", product.area],
     ["禁发区域", product.disableArea],
   ].filter(([, value]) => value);
+  const commission = (product.commissionText || product.commissionAmount)
+    ? `<div class="detail-commission">代理佣金 ${esc(commissionOf(product))}</div>`
+    : "";
   $("detailContent").innerHTML = `
     ${product.image ? `<img class="detail-image" src="${esc(product.image)}" alt="" referrerpolicy="no-referrer">` : ""}
     <h3 style="margin:10px 0 6px;font-size:17px">${esc(product.name || product.id)}</h3>
-    <div class="detail-commission">代理佣金 ${esc(commissionOf(product))}</div>
+    ${commission}
     <div class="detail-rows">${attrs.map(([label, value]) => `<div class="detail-row"><b>${esc(label)}</b><span>${esc(value)}</span></div>`).join("")}</div>
     ${tags.length ? `<div class="tags">${tags.map((tag) => `<span class="tag">${esc(tag)}</span>`).join("")}</div>` : ""}
     <div class="actions">${product.shareUrl ? `<a class="btn btn-primary" href="${esc(product.shareUrl)}" target="_blank" rel="noopener noreferrer">立即办理</a>` : ""}</div>`;
   openSheet("detailBackdrop");
 }
+function validEmail(value) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || "").trim());
+}
+function updateAgentHint() {
+  const node = $("agentHint");
+  if (!state.agentEmail) {
+    node.className = "agent-hint";
+    node.textContent = "未输入代理邮箱时，页面不显示佣金。";
+    return;
+  }
+  node.className = "agent-hint ok";
+  node.textContent = `已保存代理邮箱：${state.agentEmail}（下次打开自动读取）`;
+}
+async function applyAgentEmail() {
+  const value = $("agentEmail").value.trim().toLowerCase();
+  if (value && !validEmail(value)) {
+    $("agentHint").className = "agent-hint";
+    $("agentHint").textContent = "邮箱格式不正确。";
+    return;
+  }
+  state.agentEmail = value;
+  if (value) localStorage.setItem(AGENT_STORAGE_KEY, value);
+  else localStorage.removeItem(AGENT_STORAGE_KEY);
+  updateAgentHint();
+  await load();
+}
+function readWatchForm() {
+  return {
+    email: $("email").value.trim(),
+    categories: categoryOptions.filter((option) => $(option.id).checked).map((option) => option.value),
+  };
+}
+function persistWatchPrefs(token) {
+  let old = {};
+  try { old = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") || {}; } catch {}
+  const form = readWatchForm();
+  const emailChanged = String(old.email || "").trim().toLowerCase() !== form.email.toLowerCase();
+  const next = { email: form.email, categories: form.categories };
+  if (!emailChanged && token === undefined && old.token) next.token = old.token;
+  if (token) next.token = token;
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+}
+let watchSaveTimer = null;
+let watchSaving = false;
+async function saveWatchSubscription(auto = false) {
+  const { email, categories } = readWatchForm();
+  if (!email) { if (!auto) setStatus("请输入邮箱", "err"); return false; }
+  if (!validEmail(email)) { if (!auto) setStatus("邮箱格式不正确", "err"); return false; }
+  if (!categories.length) { if (!auto) setStatus("请至少选择一个通知类型", "err"); return false; }
+  if (watchSaving) return false;
+  watchSaving = true;
+  const button = $("subscribeBtn");
+  button.disabled = true;
+  if (!auto) setStatus("正在保存订阅…");
+  try {
+    const response = await fetch(`${API}/api/v1/haoka-web-watch`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, categories }),
+    });
+    const body = await response.json();
+    if (!response.ok || !body.ok) throw new Error(body.error || "subscribe_failed");
+    persistWatchPrefs(body.subscription.unsubscribeToken);
+    const link = `${location.href.split("?")[0]}?unsubscribe=1&email=${encodeURIComponent(email)}&token=${encodeURIComponent(body.subscription.unsubscribeToken)}`;
+    setStatus(auto ? "通知设置已自动保存。" : "订阅成功，有新商品时会发邮件通知。", "ok", link);
+    return true;
+  } catch (error) {
+    if (!auto) setStatus("订阅失败，请检查邮箱或稍后再试。", "err");
+    return false;
+  } finally {
+    button.disabled = false;
+    watchSaving = false;
+  }
+}
+function scheduleWatchAutosave() {
+  persistWatchPrefs();
+  clearTimeout(watchSaveTimer);
+  const { email, categories } = readWatchForm();
+  if (!validEmail(email) || !categories.length) return;
+  watchSaveTimer = setTimeout(() => { saveWatchSubscription(true); }, 800);
+}
 async function load() {
   try {
-    const response = await fetch(`${API}/api/v1/haoka-web?limit=100`, { cache: "no-store" });
+    const query = new URLSearchParams({ limit: "100" });
+    if (state.agentEmail) query.set("email", state.agentEmail);
+    const response = await fetch(`${API}/api/v1/haoka-web?${query}`, { cache: "no-store" });
     const body = await response.json();
     if (!response.ok || !body.ok) throw new Error(body.error || "load_failed");
     state.data = body;
@@ -376,32 +482,24 @@ for (const id of ["watchBackdrop", "updatesBackdrop", "detailBackdrop"]) {
   $(id).addEventListener("click", (event) => { if (event.target === $(id)) closeSheet(id); });
 }
 $("subscribeBtn").addEventListener("click", async () => {
-  const email = $("email").value.trim();
-  const categories = categoryOptions.filter((option) => $(option.id).checked).map((option) => option.value);
-  if (!email) return setStatus("请输入邮箱", "err");
-  if (!categories.length) return setStatus("请至少选择一个通知类型", "err");
-  const button = $("subscribeBtn");
-  button.disabled = true;
-  setStatus("正在保存订阅…");
-  try {
-    const response = await fetch(`${API}/api/v1/haoka-web-watch`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, categories }),
-    });
-    const body = await response.json();
-    if (!response.ok || !body.ok) throw new Error(body.error || "subscribe_failed");
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ email, categories, token: body.subscription.unsubscribeToken }));
-    const link = `${location.href.split("?")[0]}?unsubscribe=1&email=${encodeURIComponent(email)}&token=${encodeURIComponent(body.subscription.unsubscribeToken)}`;
-    setStatus("订阅成功，有新商品时会发邮件通知。", "ok", link);
-  } catch {
-    setStatus("订阅失败，请检查邮箱或稍后再试。", "err");
-  } finally {
-    button.disabled = false;
-  }
+  clearTimeout(watchSaveTimer);
+  persistWatchPrefs();
+  await saveWatchSubscription(false);
 });
+$("saveAgentEmail").addEventListener("click", applyAgentEmail);
+$("agentEmail").addEventListener("keydown", (event) => {
+  if (event.key === "Enter") { event.preventDefault(); applyAgentEmail(); }
+});
+$("email").addEventListener("input", scheduleWatchAutosave);
+for (const option of categoryOptions) {
+  $(option.id).addEventListener("change", scheduleWatchAutosave);
+}
 (async function init() {
   renderChips();
+  const savedAgent = (localStorage.getItem(AGENT_STORAGE_KEY) || "").trim().toLowerCase();
+  state.agentEmail = savedAgent;
+  $("agentEmail").value = savedAgent;
+  updateAgentHint();
   const saved = localStorage.getItem(STORAGE_KEY);
   if (saved) {
     try {
