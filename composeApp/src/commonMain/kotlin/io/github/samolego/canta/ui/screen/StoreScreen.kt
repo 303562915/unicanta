@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.WindowInsets
@@ -45,7 +44,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,6 +57,7 @@ import io.github.samolego.canta.data.community.CdkCheckIn
 import io.github.samolego.canta.data.community.CdkStore
 import io.github.samolego.canta.data.recommend.PointOffer
 import io.github.samolego.canta.data.recommend.PointOrder
+import io.github.samolego.canta.data.recommend.PointsAccount
 import io.github.samolego.canta.ui.component.BottomBarItem
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.CollapsingBottomBar
@@ -118,6 +117,7 @@ import io.github.samolego.canta.generated.resources.store_hero_eyebrow
 import io.github.samolego.canta.generated.resources.store_hero_title
 import io.github.samolego.canta.generated.resources.store_hero_hint
 import io.github.samolego.canta.generated.resources.cdk_checkin_button
+import io.github.samolego.canta.generated.resources.cdk_checkin_done
 import io.github.samolego.canta.generated.resources.store_composer_note
 import io.github.samolego.canta.generated.resources.store_copy_content
 import io.github.samolego.canta.generated.resources.store_earned
@@ -440,7 +440,7 @@ internal fun StoreScreen(
                 state = listState,
                 contentPadding = PaddingValues(top = topContentInset, bottom = 96.dp),
             ) {
-                // 钱包/签到只在「我的」页：商城首页不再摆余额或签到入口。
+                // 钱包详情在「我的」页；首页顶部另有一张轻量余额 / 签到卡。
                 if (tab == 3) {
                     item(key = "wallet") {
                         WalletCard(
@@ -458,7 +458,12 @@ internal fun StoreScreen(
                 when (tab) {
                     0 -> {
                         item(key = "store-hero") {
-                            StoreHeroCard(inset = 16.dp)
+                            StoreHeroCard(
+                                inset = 16.dp,
+                                wallet = wallet,
+                                walletLoading = walletReading,
+                                onOpenCheckIn = { showCheckIn = true },
+                            )
                         }
 
                         item(key = "cdk") {
@@ -734,58 +739,100 @@ internal fun StoreScreen(
 
 /** 商城首页的品牌横幅：让「积分」从普通列表变成有入口感的小店。 */
 @Composable
-private fun StoreHeroCard(inset: Dp) {
+private fun StoreHeroCard(
+    inset: Dp,
+    wallet: CdkAccount?,
+    walletLoading: Boolean,
+    onOpenCheckIn: () -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
-    val endColor = lerp(scheme.primary, scheme.onPrimary, 0.10f)
-    Box(
+    val shape = RoundedCornerShape(22.dp)
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = inset, end = inset, top = 12.dp, bottom = 2.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .background(Brush.linearGradient(listOf(scheme.primary, endColor)))
-            .padding(horizontal = 20.dp, vertical = 18.dp),
+            .padding(start = inset, end = inset, top = 10.dp, bottom = 4.dp)
+            .clip(shape)
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        scheme.primaryContainer.copy(alpha = 0.76f),
+                        scheme.tertiaryContainer.copy(alpha = 0.46f),
+                        FlSurfaceLevel.Card.colorOf(scheme),
+                    ),
+                ),
+            )
+            .border(1.dp, scheme.primary.copy(alpha = 0.16f), shape)
+            .padding(horizontal = 15.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .offset(x = 20.dp, y = (-25).dp)
-                .size(104.dp)
-                .clip(RoundedCornerShape(percent = 50))
-                .background(scheme.onPrimary.copy(alpha = 0.09f)),
-        )
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .offset(x = (-12).dp, y = 19.dp)
-                .size(62.dp)
-                .clip(RoundedCornerShape(percent = 50))
-                .background(scheme.onPrimary.copy(alpha = 0.08f)),
-        )
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                FlGlyphIcon(glyph = FlGlyphs.star, size = 15.dp, tint = scheme.onPrimary)
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = stringResource(Res.string.store_hero_eyebrow),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = scheme.onPrimary.copy(alpha = 0.86f),
-                )
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(scheme.primaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    FlGlyphIcon(glyph = FlGlyphs.star, size = 17.dp, tint = scheme.onPrimaryContainer)
+                }
+                Spacer(modifier = Modifier.width(9.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text(
+                        text = stringResource(Res.string.store_hero_eyebrow),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = stringResource(Res.string.store_hero_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = scheme.onPrimaryContainer,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
             Text(
-                text = stringResource(Res.string.store_hero_title),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.ExtraBold,
-                color = scheme.onPrimary,
-                lineHeight = MaterialTheme.typography.headlineSmall.lineHeight,
-            )
-            Text(
                 text = stringResource(Res.string.store_hero_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = scheme.onPrimary.copy(alpha = 0.82f),
+                style = MaterialTheme.typography.labelSmall,
+                color = scheme.onSurfaceVariant,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+        Spacer(modifier = Modifier.width(10.dp))
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                Text(
+                    text = stringResource(Res.string.store_wallet_label),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant,
+                )
+                Text(
+                    text = wallet?.balance?.toString() ?: if (walletLoading) "…" else "—",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = scheme.primary,
+                    maxLines = 1,
+                )
+            }
+            Button(
+                onClick = onOpenCheckIn,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                modifier = Modifier.height(32.dp),
+                shape = RoundedCornerShape(12.dp),
+            ) {
+                Text(
+                    text = if (wallet?.checkedInToday == true) {
+                        stringResource(Res.string.cdk_checkin_done)
+                    } else {
+                        stringResource(Res.string.cdk_checkin_button, wallet?.reward ?: PointsAccount.DEFAULT_CHECK_IN_REWARD)
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                )
+            }
         }
     }
 }

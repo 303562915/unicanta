@@ -3579,6 +3579,7 @@
     <string name="ah_rank">排行</string>
     <string name="ah_title">机场</string>
     <string name="ah_crowd">众筹</string>
+    <string name="ar_list_caption">认同一票，选出值得看的机场</string>
     <string name="ah_share">分享一个机场</string>
     <string name="ah_start_crowd">发起众筹</string>
     <string name="ab_no_board">这一版的社区后端还没有赞助榜。</string>

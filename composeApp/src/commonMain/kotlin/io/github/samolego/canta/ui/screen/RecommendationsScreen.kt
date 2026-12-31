@@ -1142,8 +1142,9 @@ private fun SuggestedRow(
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = inset, end = inset, top = 4.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(15.dp))
             .background(scheme.surfaceContainerLow)
+            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.28f), RoundedCornerShape(15.dp))
             .clickable(
                 onClickLabel = stringResource(Res.string.recommend_details, app.name),
                 role = Role.Button,
@@ -1497,10 +1498,10 @@ internal fun CategoryChip(
     val scheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(percent = 50))
             .background(if (selected) scheme.primary else FlSurfaceLevel.Page.raised.colorOf(scheme))
             .clickable(role = Role.Tab, onClick = onClick)
-            .padding(horizontal = 11.dp, vertical = 6.dp),
+            .padding(horizontal = 13.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -1529,13 +1530,28 @@ private fun FeaturedRail(
     onClick: (RecommendedApp) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp)) {
-        Text(
-            text = stringResource(Res.string.recommend_featured),
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(Res.string.recommend_featured),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = apps.size.toString(),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(percent = 50))
+                    .background(MaterialTheme.colorScheme.secondaryContainer)
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+            )
+        }
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1556,17 +1572,18 @@ private fun FeaturedAppCard(
     val scheme = MaterialTheme.colorScheme
     Column(
         modifier = Modifier
-            .width(82.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .width(88.dp)
+            .clip(RoundedCornerShape(18.dp))
             .background(scheme.surfaceContainerLow)
+            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.32f), RoundedCornerShape(18.dp))
             .clickable(
                 onClickLabel = stringResource(Res.string.recommend_details, app.name),
                 role = Role.Button,
                 onClick = onClick,
             )
-            .padding(horizontal = 4.dp, vertical = 6.dp),
+            .padding(horizontal = 6.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         AppTile(
             mark = app.tileMark,
@@ -1604,12 +1621,23 @@ private fun RecommendationCard(
     val category = categoryLabel(app.category)
     val canDownload = githubProjectUrl(app.url) != null
 
+    val cardShape = RoundedCornerShape(18.dp)
     Card(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .clip(cardShape)
+            .clickable(
+                onClickLabel = stringResource(Res.string.recommend_details, app.name),
+                role = Role.Button,
+                onClick = onClick,
+            ),
+        shape = cardShape,
         colors = CardDefaults.cardColors(containerColor = scheme.surfaceContainerLow),
+        border = androidx.compose.foundation.BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.32f)),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             AppTile(
@@ -1621,11 +1649,7 @@ private fun RecommendationCard(
             )
             Spacer(modifier = Modifier.width(12.dp))
             Column(
-                modifier = Modifier.weight(1f).clickable(
-                    onClickLabel = stringResource(Res.string.recommend_details, app.name),
-                    role = Role.Button,
-                    onClick = onClick,
-                ),
+                modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(

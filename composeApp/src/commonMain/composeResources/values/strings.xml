@@ -3642,6 +3642,7 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="ah_rank">Ranking</string>
     <string name="ah_title">Airports</string>
     <string name="ah_crowd">Group buys</string>
+    <string name="ar_list_caption">Vote for the airports worth checking out</string>
     <string name="ah_share">Share an airport</string>
     <string name="ah_start_crowd">Start a group buy</string>
     <string name="ab_no_board">This build's community backend has no sponsor board yet.</string>

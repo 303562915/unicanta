@@ -1,6 +1,7 @@
 package io.github.samolego.canta.ui.screen
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -464,11 +465,12 @@ private fun CrowdRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 6.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .padding(start = 16.dp, end = 16.dp, top = 7.dp)
+            .clip(RoundedCornerShape(16.dp))
             .background(scheme.surfaceContainerLow)
+            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.30f), RoundedCornerShape(16.dp))
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 9.dp),
+            .padding(horizontal = 11.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AppTile(
@@ -519,6 +521,12 @@ private fun CrowdRow(
                     maxLines = 1,
                 )
             }
+            androidx.compose.material3.LinearProgressIndicator(
+                progress = { entry.progress },
+                modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(percent = 50)),
+                color = if (funded) scheme.primary else scheme.tertiary,
+                trackColor = scheme.outlineVariant.copy(alpha = 0.35f),
+            )
         }
         Spacer(modifier = Modifier.width(8.dp))
         if (action != null) {
