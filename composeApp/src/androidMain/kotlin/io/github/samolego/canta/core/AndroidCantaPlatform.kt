@@ -1559,27 +1559,47 @@ class AndroidCantaPlatform(
     init {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             kotlin.concurrent.thread(name = "CantaDownloadCleanup") {
-                runCatching { recycleDuplicateDownloads() }
+                runCatching { deleteOldDownloads() }
                     .onFailure { LogUtils.w(TAG, "Download cleanup: ${it.javaClass.simpleName}") }
             }
         }
     }
 
-    /** Keep the newest valid copy of each Canta-generated file family; recycle older snapshots. */
-    private fun recycleDuplicateDownloads() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
-        data class Row(val id: Long, val family: String, val size: Long, val modified: Long)
+    /** Keep the newest valid copy of each Canta-generated file family and permanently delete the rest. */
+    private fun deleteOldDownloads() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        data class Row(
+            val id: Long,
+            val family: String,
+            val size: Long,
+            val modified: Long,
+            val name: String,
+            val path: String?,
+        )
 
         val resolver = context.contentResolver
         val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         val folder = "${Environment.DIRECTORY_DOWNLOADS}/Canta/"
-        val filter = "LOWER(relative_path) IN (LOWER(?),LOWER(?)) " +
-            "AND (owner_package_name=? OR owner_package_name IS NULL) AND is_pending=0 AND is_trashed=0"
+        val trashedFilter = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            " AND ${MediaStore.MediaColumns.IS_TRASHED}=0"
+        } else {
+            ""
+        }
+        val filter = "LOWER(${MediaStore.MediaColumns.RELATIVE_PATH}) IN (LOWER(?),LOWER(?)) " +
+            "AND (${MediaStore.MediaColumns.OWNER_PACKAGE_NAME}=? OR " +
+            "${MediaStore.MediaColumns.OWNER_PACKAGE_NAME} IS NULL) " +
+            "AND ${MediaStore.MediaColumns.IS_PENDING}=0$trashedFilter"
         val args = arrayOf(folder, folder.trimEnd('/'), context.packageName)
         val rows = mutableListOf<Row>()
         resolver.query(
             collection,
-            arrayOf("_id", "_display_name", "_size", "date_modified"),
+            arrayOf(
+                MediaStore.MediaColumns._ID,
+                MediaStore.MediaColumns.DISPLAY_NAME,
+                MediaStore.MediaColumns.SIZE,
+                MediaStore.MediaColumns.DATE_MODIFIED,
+                MediaStore.MediaColumns.DATA,
+            ),
             filter,
             args,
             "date_modified DESC, _id DESC",
@@ -1589,7 +1609,14 @@ class AndroidCantaPlatform(
                 val family = downloadFamily(name) ?: continue
                 val size = cursor.getLong(2)
                 if (size in 1L..1048576L) {
-                    rows += Row(cursor.getLong(0), family, size, cursor.getLong(3))
+                    rows += Row(
+                        cursor.getLong(0),
+                        family,
+                        size,
+                        cursor.getLong(3),
+                        name,
+                        cursor.getString(4),
+                    )
                 }
             }
         }
@@ -1599,16 +1626,73 @@ class AndroidCantaPlatform(
             val uri = ContentUris.withAppendedId(collection, row.id)
             if (!isValidDownloadSnapshot(uri, row.family)) continue
             if (keepers.putIfAbsent(row.family, row.id) == null) continue
-            runCatching {
-                resolver.update(
-                    uri,
-                    ContentValues().apply { put(MediaStore.MediaColumns.IS_TRASHED, 1) },
-                    null,
-                    null,
-                )
-            }.onFailure { LogUtils.w(TAG, "Download cleanup skipped ${row.family}: ${it.javaClass.simpleName}") }
+            deleteDownloadRow(uri, row.path, row.name)
+        }
+        deleteTrashedDownloadRows(collection, folder)
+        deleteTrashedDownloadFiles()
+    }
+
+    private fun deleteDownloadRow(uri: Uri, path: String?, name: String) {
+        val deleted = runCatching { context.contentResolver.delete(uri, null, null) > 0 }
+            .getOrDefault(false)
+        if (deleted) return
+        val file = path?.let(::File) ?: File(
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+            "Canta/$name",
+        )
+        runCatching { if (file.exists()) file.delete() }
+            .onFailure { LogUtils.w(TAG, "Download delete skipped: ${it.javaClass.simpleName}") }
+    }
+
+    /** Previous builds only moved these copies to the recycle bin; remove that backlog too. */
+    private fun deleteTrashedDownloadRows(collection: Uri, folder: String) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        val selection = "LOWER(${MediaStore.MediaColumns.RELATIVE_PATH}) IN (LOWER(?),LOWER(?)) " +
+            "AND (${MediaStore.MediaColumns.OWNER_PACKAGE_NAME}=? OR " +
+            "${MediaStore.MediaColumns.OWNER_PACKAGE_NAME} IS NULL)"
+        val queryArgs = Bundle().apply {
+            putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_ONLY)
+            putString(ContentResolver.QUERY_ARG_SQL_SELECTION, selection)
+            putStringArray(
+                ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS,
+                arrayOf(folder, folder.trimEnd('/'), context.packageName),
+            )
+        }
+        context.contentResolver.query(
+            collection,
+            arrayOf(
+                MediaStore.MediaColumns._ID,
+                MediaStore.MediaColumns.DISPLAY_NAME,
+                MediaStore.MediaColumns.DATA,
+            ),
+            queryArgs,
+            null,
+        )?.use { cursor ->
+            while (cursor.moveToNext()) {
+                val name = cursor.getString(1) ?: continue
+                val original = trashedOriginalName(name) ?: continue
+                if (downloadFamily(original) == null) continue
+                val uri = ContentUris.withAppendedId(collection, cursor.getLong(0))
+                deleteDownloadRow(uri, cursor.getString(2), name)
+            }
         }
     }
+
+    private fun deleteTrashedDownloadFiles() {
+        val directory = File(
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+            "Canta",
+        )
+        runCatching {
+            directory.listFiles()?.forEach { file ->
+                val original = trashedOriginalName(file.name) ?: return@forEach
+                if (downloadFamily(original) != null) runCatching { file.delete() }
+            }
+        }
+    }
+
+    private fun trashedOriginalName(name: String): String? =
+        Regex("""^\.trashed-\d+-(canta-.+)$""").find(name)?.groupValues?.getOrNull(1)
 
     private fun downloadFamily(name: String): String? {
         val batNumber = name.matches(Regex("""canta-restore(?:-all)?\.bat \([0-9]+\)"""))
