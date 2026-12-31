@@ -1872,12 +1872,8 @@ fun ChatScreen(
                     scope.launch { waitForAiReply() }
                 }
             } else {
-                // 没发出去就留着那一条：标成失败，点它可以重发，正文不会丢。
+                // 没发出去：消息留在列表里，左侧显示红色感叹号，点它重发；不再把正文塞回输入框。
                 pendingFailed = pendingFailed + local.id
-                if (local.id == pendingSends.lastOrNull()?.id && local.kind != "image") {
-                    failedDraft = local.body
-                    hasFailedDraft = true
-                }
                 sendFailed = true
             }
         }
@@ -3250,34 +3246,6 @@ fun ChatScreen(
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
                 )
             }
-            if (sendFailed) {
-                // 失败时草稿、@ 名单、引用目标都还在（见 send 里那几条只在成功时清），
-                // 所以「重发」就是再按一次发送，正文不用人重打。
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(Res.string.chat_send_fail_hint),
-                        fontSize = 10.sp,
-                        lineHeight = 13.sp,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        text = stringResource(Res.string.chat_resend),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable(enabled = !sending) { send() }
-                            .padding(horizontal = 8.dp, vertical = 3.dp),
-                    )
-                }
-            }
             if (recallFailed) {
                 Text(
                     text = stringResource(Res.string.chat_recall_fail),
@@ -4443,6 +4411,38 @@ private fun ChatBubble(
             // 这一格固定 8dp：头像有没有下下来都不变，消息正文的左边线保持对齐。
             Spacer(Modifier.width(8.dp))
         }
+        // 发送状态挂在自己这一侧气泡的左边：转圈 = 正在发，红色感叹号 = 没发出去、点一下重发。
+        if (mine && status != ChatSendStatus.SENT) {
+            val failed = status == ChatSendStatus.FAILED
+            Box(
+                modifier = Modifier
+                    .padding(top = 4.dp, end = 6.dp)
+                    .then(
+                        if (failed && onRetry != null) {
+                            Modifier.clickable(role = Role.Button, onClick = onRetry)
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .padding(2.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (failed) {
+                    Text(
+                        text = "!",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.error,
+                    )
+                } else {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(14.dp),
+                        strokeWidth = 1.5.dp,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
+            }
+        }
         // 头像只挂在自己这一侧：截图里对方那条是干净的（没有头像也没有昵称），
         // 自己的每条消息右边都跟着一张圆头像。点自己的头像不跳主页。
         Column(
@@ -4519,23 +4519,6 @@ private fun ChatBubble(
                         objectPath = message.body,
                         cache = imageCache,
                     )
-                    if (status == ChatSendStatus.SENDING) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.align(Alignment.Center).size(24.dp),
-                            strokeWidth = 2.dp,
-                        )
-                    }
-                    if (status == ChatSendStatus.FAILED) {
-                        Text(
-                            text = stringResource(Res.string.chat_send_failed_retry),
-                            color = Color.White,
-                            fontSize = 11.sp,
-                            modifier = Modifier.align(Alignment.BottomCenter)
-                                .background(Color.Black.copy(alpha = 0.58f), RoundedCornerShape(4.dp))
-                                .clickable(onClick = { onRetry?.invoke() })
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
-                        )
-                    }
                     if (menuable) {
                         // 图片的菜单不画「复制」（canCopy = false）：正文是图片地址不是话。
                         ChatBubbleMenu(
@@ -4748,41 +4731,9 @@ private fun ChatBubble(
                     modifier = Modifier.padding(top = 3.dp),
                 )
             }
-            // 发送状态挂在自己这条下面：转圈 = 正在发（后端还没落库），红字 = 没发出去、点一下重发。
-            // 它和回执不同时出现——回执要说的是"对方看到了"，这一条还没到对方那儿。
-            if (status != ChatSendStatus.SENT) {
-                val failed = status == ChatSendStatus.FAILED
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .padding(top = 3.dp)
-                        .then(
-                            if (failed && onRetry != null) {
-                                Modifier.clickable(role = Role.Button, onClick = onRetry)
-                            } else {
-                                Modifier
-                            },
-                        ),
-                ) {
-                    if (!failed) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(10.dp),
-                            strokeWidth = 1.5.dp,
-                            color = colors.primary,
-                        )
-                    }
-                    Text(
-                        text = stringResource(
-                            if (failed) Res.string.chat_send_failed_tap else Res.string.chat_sending,
-                        ),
-                        fontSize = 10.sp,
-                        color = if (failed) colors.error else colors.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 4.dp),
-                    )
-                }
-                if (failed && onDiscard != null) {
-                    TextButton(onClick = onDiscard) { Text(stringResource(Res.string.chat_discard_send), fontSize = 11.sp) }
-                }
+            // 发送状态已移到气泡左侧（转圈 / 红色感叹号），这里不再重复画一行。
+            if (status == ChatSendStatus.FAILED && onDiscard != null) {
+                TextButton(onClick = onDiscard) { Text(stringResource(Res.string.chat_discard_send), fontSize = 11.sp) }
             }
         }
         // 自己那一侧的头像：群聊里别人的名字靠 showSender 那行小字说清，私聊本来只有两个人，
