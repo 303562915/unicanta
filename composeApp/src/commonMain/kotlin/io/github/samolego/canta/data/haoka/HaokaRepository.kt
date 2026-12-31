@@ -14,6 +14,8 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -33,10 +35,14 @@ private const val PAGE_SIZE = 20
 private const val REQUEST_TIMEOUT_MS = 15_000L
 private const val IMAGE_TIMEOUT_MS = 12_000L
 private const val CATALOG_CHECK_INTERVAL_MS = 10 * 60_000L
+private const val PAGE_CACHE_FRESH_MS = 10 * 60_000L
 private const val MAX_CATALOG_PAGES = 10
+private const val MAX_CACHED_PAGES = 24
+private const val MAX_CACHED_DETAILS = 80
 private const val HOT_COUNT = 6
 
 /** 店铺商品列表这次要带上的筛选条件（默认值与 H5 首页的初始状态一致）。 */
+@Serializable
 data class HaokaStoreFilter(
     val title: String = "",
     val province: String = "全部",
@@ -48,6 +54,7 @@ data class HaokaStoreFilter(
 )
 
 /** 店铺接口（ProductEn/Index2）返回的一条商品；shareUrl 就是可以拿去推广 / 办理的链接。 */
+@Serializable
 data class HaokaStoreProduct(
     val productId: String,
     val productIdStr: String,
@@ -71,6 +78,7 @@ data class HaokaStoreProduct(
     val recommended: Boolean = false,
 )
 
+@Serializable
 data class HaokaStorePage(
     val items: List<HaokaStoreProduct>,
     val total: Int,
@@ -94,6 +102,7 @@ data class HaokaLocation(
  * 商品详情（H5OrderEn/Index）。只保留给用户看的内容：套餐、年龄、配送激活、禁发区域等；
  * 接口里的佣金 / 结算信息一律不解析、不展示。
  */
+@Serializable
 data class HaokaProductDetail(
     val name: String = "",
     val image: String = "",
@@ -143,6 +152,28 @@ private data class HaokaCatalogSnapshot(
     val items: List<HaokaCatalogItem> = emptyList(),
 )
 
+@Serializable
+private data class HaokaCachedStorePage(
+    val key: String,
+    val savedAt: Long,
+    val items: List<HaokaStoreProduct> = emptyList(),
+    val total: Int = 0,
+    val hasMore: Boolean = false,
+)
+
+@Serializable
+private data class HaokaCachedDetail(
+    val productId: String,
+    val savedAt: Long,
+    val detail: HaokaProductDetail,
+)
+
+@Serializable
+private data class HaokaPageCache(
+    val pages: List<HaokaCachedStorePage> = emptyList(),
+    val details: List<HaokaCachedDetail> = emptyList(),
+)
+
 /** 简单的返回值包装：成功放 [data]，失败放 [error]（给界面直接展示的文字）。 */
 data class HaokaResponse<T>(
     val data: T? = null,
@@ -172,6 +203,7 @@ fun HaokaStoreProduct.promotionLink(): String = shareUrl.ifBlank {
 class HaokaRepository(
     private val client: HttpClient,
     private val storage: AppBlobStorage? = null,
+    private val pageStorage: AppBlobStorage? = null,
 ) {
     private val shopId = DEFAULT_HAOKA_SHOP_ID
     private val json = Json { ignoreUnknownKeys = true }
@@ -180,6 +212,37 @@ class HaokaRepository(
     private var locationCache: HaokaLocation? = null
     /** 商品主图的内存缓存（最多 60 张、单张不超过 2MB）：列表来回滚动不重复下载。 */
     private val imageCache = LinkedHashMap<String, ByteArray>()
+    private val pageCacheMutex = Mutex()
+
+    private fun pageCacheKey(filter: HaokaStoreFilter, page: Int): String = listOf(
+        page,
+        filter.title,
+        filter.province,
+        filter.city,
+        filter.priceTime,
+        filter.liuLiang,
+        filter.tongHua,
+        filter.operator,
+    ).joinToString("\u001f")
+
+    private fun readPageCache(): HaokaPageCache = runCatching {
+        pageStorage?.read()?.decodeToString()?.let {
+            json.decodeFromString(HaokaPageCache.serializer(), it)
+        }
+    }.getOrNull() ?: HaokaPageCache()
+
+    private suspend fun updatePageCache(transform: (HaokaPageCache) -> HaokaPageCache) {
+        pageCacheMutex.withLock {
+            val next = transform(readPageCache())
+            try {
+                pageStorage?.write(json.encodeToString(HaokaPageCache.serializer(), next).encodeToByteArray())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Cache is best-effort; a failed write never blocks the live result.
+            }
+        }
+    }
 
     /**
      * 店铺商品列表（带 promote 链接）。`Province` / `City` 为空时服务端返回 0 条，所以空值统一落成“全部”。
@@ -187,7 +250,16 @@ class HaokaRepository(
     suspend fun fetchStoreProducts(
         filter: HaokaStoreFilter,
         page: Int,
+        forceRefresh: Boolean = false,
     ): HaokaResponse<HaokaStorePage> {
+        val cacheKey = pageCacheKey(filter, page)
+        val cached = if (forceRefresh) null else readPageCache().pages.firstOrNull { it.key == cacheKey }
+        val cachedResponse = cached?.let {
+            HaokaResponse(data = HaokaStorePage(it.items, it.total, it.hasMore))
+        }
+        if (!forceRefresh && cached != null && currentTimeMillis() - cached.savedAt in 0..PAGE_CACHE_FRESH_MS) {
+            return cachedResponse!!
+        }
         var httpError: String? = null
         val text = try {
             withTimeoutOrNull(REQUEST_TIMEOUT_MS) {
@@ -214,15 +286,32 @@ class HaokaRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            return HaokaResponse(error = e.message?.take(160) ?: "网络连接失败")
+            return cachedResponse ?: HaokaResponse(error = e.message?.take(160) ?: "网络连接失败")
         }
-        val body = text ?: return HaokaResponse(error = httpError ?: "请求超时")
-        return parseStorePage(body, page)
+        val body = text ?: return cachedResponse ?: HaokaResponse(error = httpError ?: "请求超时")
+        val parsed = parseStorePage(body, page)
+        val result = parsed.data
+        if (result != null) {
+            updatePageCache { cache ->
+                val entry = HaokaCachedStorePage(cacheKey, currentTimeMillis(), result.items, result.total, result.hasMore)
+                cache.copy(pages = (cache.pages.filterNot { it.key == cacheKey } + entry).takeLast(MAX_CACHED_PAGES))
+            }
+            return parsed
+        }
+        return cachedResponse ?: parsed
     }
 
     /** 商品详情：给用户看套餐说明、年龄、配送/激活、禁发区域与上下架状态。 */
-    suspend fun fetchProductDetail(productIdStr: String): HaokaResponse<HaokaProductDetail> {
+    suspend fun fetchProductDetail(
+        productIdStr: String,
+        forceRefresh: Boolean = false,
+    ): HaokaResponse<HaokaProductDetail> {
         if (productIdStr.isBlank()) return HaokaResponse(error = "商品编号无效")
+        val cached = if (forceRefresh) null else readPageCache().details.firstOrNull { it.productId == productIdStr }
+        val cachedResponse = cached?.let { HaokaResponse(data = it.detail) }
+        if (!forceRefresh && cached != null && currentTimeMillis() - cached.savedAt in 0..PAGE_CACHE_FRESH_MS) {
+            return cachedResponse!!
+        }
         var httpError: String? = null
         val text = try {
             withTimeoutOrNull(REQUEST_TIMEOUT_MS) {
@@ -246,10 +335,19 @@ class HaokaRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            return HaokaResponse(error = e.message?.take(160) ?: "网络连接失败")
+            return cachedResponse ?: HaokaResponse(error = e.message?.take(160) ?: "网络连接失败")
         }
-        val body = text ?: return HaokaResponse(error = httpError ?: "请求超时")
-        return parseDetail(body)
+        val body = text ?: return cachedResponse ?: HaokaResponse(error = httpError ?: "请求超时")
+        val parsed = parseDetail(body)
+        val detail = parsed.data
+        if (detail != null) {
+            updatePageCache { cache ->
+                val entry = HaokaCachedDetail(productIdStr, currentTimeMillis(), detail)
+                cache.copy(details = (cache.details.filterNot { it.productId == productIdStr } + entry).takeLast(MAX_CACHED_DETAILS))
+            }
+            return parsed
+        }
+        return cachedResponse ?: parsed
     }
 
     /** 商品主图：返回原始字节，解码交给界面层（各端 ImageBitmap 解码方式一致）。 */
@@ -404,7 +502,7 @@ class HaokaRepository(
         val out = mutableListOf<HaokaCatalogItem>()
         val seen = mutableSetOf<String>()
         for (page in 1..MAX_CATALOG_PAGES) {
-            val payload = fetchStoreProducts(HaokaStoreFilter(), page).data ?: return null
+            val payload = fetchStoreProducts(HaokaStoreFilter(), page, forceRefresh = true).data ?: return null
             payload.items.forEach { item ->
                 val id = item.productIdStr.ifBlank { item.productId }
                 if (id.isNotBlank() && seen.add(id)) {

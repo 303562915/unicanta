@@ -237,6 +237,12 @@ object StoredData {
 
     /** 号卡 / 宽带关注的本地缓存；远端按账号身份同步。 */
     const val HAOKA_WATCHES = "haoka_watches.json"
+
+    /** 流量卡列表页与详情的磁盘缓存：进页面先显示上次内容，后台刷新。 */
+    const val HAOKA_PAGES = "haoka_pages_cache.json"
+
+    /** 流量卡上新 / 下架记录的磁盘缓存。 */
+    const val HAOKA_UPDATES = "haoka_updates_cache.json"
 }
 
 /**
@@ -353,10 +359,15 @@ fun cantaAppDependencies(
         postPositions = PostPositionStore(storage(StoredData.POST_POSITIONS)),
         appListSnapshot = AppListSnapshotStore(storage(StoredData.APP_LIST_BY_USER)),
         weeklyRank = WeeklyRankRepository(client, storage(StoredData.WEEKLY_RANK)),
-        haoka = HaokaRepository(client, storage(StoredData.HAOKA_CATALOG)),
+        haoka = HaokaRepository(
+            client,
+            storage(StoredData.HAOKA_CATALOG),
+            storage(StoredData.HAOKA_PAGES),
+        ),
         haokaWatches = HaokaWatchStore(
             client,
             storage(StoredData.HAOKA_WATCHES),
+            updatesStorage = storage(StoredData.HAOKA_UPDATES),
             identityToken = { DeviceIdentity.ensure(settings) },
         ),
         httpClient = client,

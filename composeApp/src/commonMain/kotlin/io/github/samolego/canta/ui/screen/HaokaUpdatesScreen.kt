@@ -93,7 +93,7 @@ internal fun HaokaUpdatesScreen(
     LaunchedEffect(store, reloadKey) {
         loading = updates.isEmpty()
         error = ""
-        val result = store?.loadUpdates()
+        val result = store?.loadUpdates(forceRefresh = reloadKey > 0)
         if (result != null) {
             updates = result.events
             recentNew = result.recentNew

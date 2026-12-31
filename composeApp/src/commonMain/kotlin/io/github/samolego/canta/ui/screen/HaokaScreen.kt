@@ -422,7 +422,11 @@ private fun HaokaStorePane(
         moreError = ""
         // 换了条件 / 刷新后回到顶部，别停在上一次列表的中间。
         if (listState.firstVisibleItemIndex > 0) listState.scrollToItem(0)
-        val result = repository.fetchStoreProducts(filter, 1)
+        val result = repository.fetchStoreProducts(
+            filter,
+            1,
+            forceRefresh = refreshKey > 0 || reload > 0,
+        )
         val payload = result.data
         if (payload != null) {
             products = payload.items
@@ -490,7 +494,7 @@ private fun HaokaStorePane(
         if (orderingId == null) {
             orderingId = product.productIdStr.ifBlank { product.productId }
             scope.launch {
-                val detail = repository.fetchProductDetail(product.productIdStr).data
+                val detail = repository.fetchProductDetail(product.productIdStr, forceRefresh = true).data
                 val url = detail?.orderUrl?.takeIf { it.isNotBlank() } ?: product.promotionLink()
                 when {
                     detail != null && !detail.onShelf -> platform.showMessage(offShelfTip)
