@@ -35,10 +35,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.samolego.canta.data.cache.ScreenCache
 import io.github.samolego.canta.data.community.AccountDevice
 import io.github.samolego.canta.data.community.AccountDevices
 import io.github.samolego.canta.data.community.AccountDevicesResult
 import io.github.samolego.canta.data.community.UserEmailAccount
+import io.github.samolego.canta.data.community.UserEmailAccountSummary
 import io.github.samolego.canta.data.community.UserEmailLoginResult
 import io.github.samolego.canta.data.community.UserEmailStore
 import io.github.samolego.canta.generated.resources.Res
@@ -66,6 +68,9 @@ import org.jetbrains.compose.resources.stringResource
 
 const val AccountRoute = "account"
 
+private fun accountSummaryCacheKey(owner: String) = "account.security.summary.v1:$owner"
+private fun accountDevicesCacheKey(owner: String) = "account.security.devices.v1:$owner"
+
 @Composable
 fun AccountCenter(
     owner: String,
@@ -79,21 +84,27 @@ fun AccountCenter(
     onBack: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val cachedSummary = remember(owner) {
+        owner.takeIf { it.isNotBlank() }?.let { ScreenCache.get<UserEmailAccountSummary>(accountSummaryCacheKey(it)) }
+    }
+    val cachedDevices = remember(owner) {
+        owner.takeIf { it.isNotBlank() }?.let { ScreenCache.get<List<AccountDevice>>(accountDevicesCacheKey(it)) }
+    }
     var currentUserId by remember(owner) { mutableStateOf(owner.toLongOrNull() ?: 0L) }
-    var email by remember { mutableStateOf("") }
-    var emailLoading by remember { mutableStateOf(true) }
+    var email by remember { mutableStateOf(cachedSummary?.email.orEmpty()) }
+    var emailLoading by remember { mutableStateOf(cachedSummary == null) }
     var emailFailed by remember { mutableStateOf(false) }
     var emailReload by remember { mutableIntStateOf(0) }
     var showEmail by remember { mutableStateOf<String?>(null) }
     var showRecovery by remember { mutableStateOf(false) }
-    var recoverySet by remember { mutableStateOf(false) }
+    var recoverySet by remember { mutableStateOf(cachedSummary?.recoveryConfigured == true) }
     var notice by remember { mutableStateOf<String?>(null) }
-    var linkedAccounts by remember { mutableStateOf<List<UserEmailAccount>>(emptyList()) }
-    var linkedLoading by remember { mutableStateOf(false) }
+    var linkedAccounts by remember { mutableStateOf(cachedSummary?.accounts.orEmpty()) }
+    var linkedLoading by remember { mutableStateOf(cachedSummary == null) }
     var switchingTo by remember { mutableStateOf<Long?>(null) }
-    var devicesList by remember { mutableStateOf<List<AccountDevice>>(emptyList()) }
-    var devicesLoading by remember { mutableStateOf(true) }
-    var devicesFailed by remember { mutableStateOf(false) }
+    var devicesList by remember(owner) { mutableStateOf(cachedDevices.orEmpty()) }
+    var devicesLoading by remember(owner) { mutableStateOf(cachedDevices == null) }
+    var devicesFailed by remember(owner) { mutableStateOf(false) }
     var devicesReload by remember { mutableIntStateOf(0) }
     var removeDevice by remember { mutableStateOf<AccountDevice?>(null) }
     var removing by remember { mutableStateOf(false) }
@@ -108,8 +119,8 @@ fun AccountCenter(
     // One summary request on entry / explicit refresh. It carries the stable device key so a
     // reinstall can recover the old account and its email without sending the user to bind again.
     LaunchedEffect(emailStore, emailReload) {
-        emailLoading = email.isBlank()
-        linkedLoading = linkedAccounts.isEmpty()
+        emailLoading = cachedSummary == null && email.isBlank() && linkedAccounts.isEmpty()
+        linkedLoading = cachedSummary == null && linkedAccounts.isEmpty()
         emailFailed = false
         if (emailStore == null) {
             emailLoading = false
@@ -118,26 +129,35 @@ fun AccountCenter(
         }
         val summary = emailStore.accountSummary()
         if (summary == null) {
-            emailFailed = true
+            if (email.isBlank()) emailFailed = true
         } else {
             if (summary.currentUserId > 0L) currentUserId = summary.currentUserId
             email = summary.email
             recoverySet = summary.recoveryConfigured
             linkedAccounts = summary.accounts
+            val cacheOwner = summary.currentUserId.takeIf { it > 0L }?.toString() ?: owner
+            if (cacheOwner.isNotBlank()) {
+                ScreenCache.put(accountSummaryCacheKey(cacheOwner), summary)
+            }
         }
         linkedLoading = false
         emailLoading = false
     }
     LaunchedEffect(owner, devicesReload) {
-        devicesLoading = true
+        devicesLoading = cachedDevices == null && devicesList.isEmpty()
         devicesFailed = false
         if (owner.isBlank()) {
             devicesLoading = false
             return@LaunchedEffect
         }
         when (val result = devices.list()) {
-            is AccountDevicesResult.Success -> devicesList = result.devices
-            AccountDevicesResult.Failed -> devicesFailed = true
+            is AccountDevicesResult.Success -> {
+                devicesList = result.devices
+                ScreenCache.put(accountDevicesCacheKey(owner), result.devices)
+            }
+            AccountDevicesResult.Failed -> {
+                if (devicesList.isEmpty()) devicesFailed = true
+            }
         }
         devicesLoading = false
     }
@@ -185,7 +205,9 @@ fun AccountCenter(
                     removing = true
                     scope.launch {
                         if (devices.revoke(target.id)) {
-                            devicesList = devicesList.filterNot { it.id == target.id }
+                            val updated = devicesList.filterNot { it.id == target.id }
+                            devicesList = updated
+                            if (owner.isNotBlank()) ScreenCache.put(accountDevicesCacheKey(owner), updated)
                             notice = "已移除该设备的登录权限"
                             removeDevice = null
                         } else {
@@ -289,6 +311,15 @@ fun AccountCenter(
                                         switchingTo = null
                                         if (result.success) {
                                             currentUserId = result.userId
+                                            ScreenCache.put(
+                                                accountSummaryCacheKey(result.userId.toString()),
+                                                UserEmailAccountSummary(
+                                                    currentUserId = result.userId,
+                                                    email = email,
+                                                    recoveryConfigured = recoverySet,
+                                                    accounts = linkedAccounts,
+                                                ),
+                                            )
                                             notice = "已切换到 ${result.displayName.ifBlank { "账号 #${result.userId}" }}"
                                         } else {
                                             currentUserId = previousUserId
