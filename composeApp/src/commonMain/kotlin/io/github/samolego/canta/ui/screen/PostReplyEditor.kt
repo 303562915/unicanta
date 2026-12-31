@@ -154,10 +154,15 @@ internal class PostReplyEditor(
         val text = limitPostReplyText(next.text, maxLength)
         val limited = if (text == next.text) next else next.copy(
             text = text,
-            selection = TextRange(
-                next.selection.start.coerceIn(0, text.length),
-                next.selection.end.coerceIn(0, text.length),
-            ),
+            // 空草稿首次粘贴被截断时，默认零选区应落到保留文本末尾。
+            selection = if (value.text.isEmpty() && next.selection == TextRange.Zero) {
+                TextRange(text.length)
+            } else {
+                TextRange(
+                    next.selection.start.coerceIn(0, text.length),
+                    next.selection.end.coerceIn(0, text.length),
+                )
+            },
             composition = null,
         )
         if (value.text != limited.text) {
