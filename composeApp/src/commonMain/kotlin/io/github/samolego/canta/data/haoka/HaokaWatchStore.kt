@@ -2,6 +2,7 @@ package io.github.samolego.canta.data.haoka
 
 import io.github.samolego.canta.data.AppBlobStorage
 import io.github.samolego.canta.data.community.EDGE_API_BASE_URL
+import io.github.samolego.canta.util.currentTimeMillis
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -12,6 +13,7 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -27,6 +29,7 @@ import kotlinx.serialization.json.putJsonArray
 
 const val HAOKA_WATCH_MOBILE = "mobile"
 const val HAOKA_WATCH_BROADBAND = "broadband"
+private const val UPDATES_CACHE_FRESH_MS = 10 * 60_000L
 
 @Serializable
 data class HaokaWatchSubscription(
@@ -36,6 +39,7 @@ data class HaokaWatchSubscription(
     val productIds: List<String> = emptyList(),
 )
 
+@Serializable
 data class HaokaUpdateEvent(
     val id: Long = 0L,
     val category: String = "",
@@ -45,6 +49,7 @@ data class HaokaUpdateEvent(
     val createdAt: String = "",
 )
 
+@Serializable
 data class HaokaRecentProduct(
     val id: String = "",
     val name: String = "",
@@ -52,6 +57,7 @@ data class HaokaRecentProduct(
     val createdAt: String = "",
 )
 
+@Serializable
 data class HaokaUpdates(
     val events: List<HaokaUpdateEvent> = emptyList(),
     val recentNew: List<HaokaRecentProduct> = emptyList(),
@@ -59,10 +65,17 @@ data class HaokaUpdates(
     val checkedAt: String = "",
 )
 
+@Serializable
+private data class HaokaUpdatesCache(
+    val savedAt: Long,
+    val updates: HaokaUpdates,
+)
+
 /** Account-owned category reminders, with the same local fallback pattern as the other favorites. */
 class HaokaWatchStore(
     private val client: HttpClient,
     private val storage: AppBlobStorage? = null,
+    private val updatesStorage: AppBlobStorage? = null,
     private val baseUrl: String = EDGE_API_BASE_URL,
     private val identityToken: suspend () -> String = { "" },
 ) {
@@ -162,9 +175,32 @@ class HaokaWatchStore(
         }.getOrNull() ?: false
     }
 
+    private fun readUpdatesCache(): HaokaUpdatesCache? = runCatching {
+        updatesStorage?.read()?.decodeToString()?.let {
+            json.decodeFromString(HaokaUpdatesCache.serializer(), it)
+        }
+    }.getOrNull()
+
+    private suspend fun saveUpdatesCache(updates: HaokaUpdates) {
+        try {
+            updatesStorage?.write(
+                json.encodeToString(HaokaUpdatesCache.serializer(), HaokaUpdatesCache(currentTimeMillis(), updates))
+                    .encodeToByteArray(),
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Cache is optional; network result still returns normally.
+        }
+    }
+
     /** Recent private-catalog shelf changes; null means offline or endpoint unavailable. */
-    suspend fun loadUpdates(limit: Int = 100): HaokaUpdates? {
-        return runCatching {
+    suspend fun loadUpdates(limit: Int = 100, forceRefresh: Boolean = false): HaokaUpdates? {
+        val cached = readUpdatesCache()
+        if (!forceRefresh && cached != null && currentTimeMillis() - cached.savedAt in 0..UPDATES_CACHE_FRESH_MS) {
+            return cached.updates
+        }
+        val fresh = runCatching {
             withTimeoutOrNull(20_000L) {
                 val response = client.get("${baseUrl.trimEnd('/')}/api/v1/haoka-updates") {
                     parameter("limit", limit.coerceIn(1, 100))
@@ -199,6 +235,11 @@ class HaokaWatchStore(
                 )
             }
         }.getOrNull()
+        if (fresh != null) {
+            saveUpdatesCache(fresh)
+            return fresh
+        }
+        return cached?.updates
     }
 
     suspend fun sendTest(): Boolean {
