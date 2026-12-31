@@ -129,7 +129,7 @@
     <div class="agent-gate">
       <label for="agentEmail">代理邮箱</label>
       <div class="agent-row">
-        <input id="agentEmail" type="email" inputmode="email" autocomplete="email" placeholder="输入代理邮箱后显示佣金" maxlength="254">
+        <input id="agentEmail" type="email" inputmode="email" autocomplete="off" placeholder="输入代理邮箱后显示佣金" maxlength="254">
         <button class="agent-btn" id="saveAgentEmail" type="button">确认</button>
       </div>
       <div class="agent-hint" id="agentHint">未输入代理邮箱时，页面不显示佣金。</div>
@@ -184,7 +184,6 @@ const API = "https://unicanta-edge.pages.dev";
 const $ = (id) => document.getElementById(id);
 const state = { data: null, tab: "added", query: "", operator: "全部", visible: 40, agentEmail: "" };
 const STORAGE_KEY = "haoka-web-watch";
-const AGENT_STORAGE_KEY = "haoka-web-agent-email";
 const categoryOptions = [
   { id: "catMobileAdded", value: "mobile_added" },
   { id: "catMobileRemoved", value: "mobile_removed" },
@@ -364,7 +363,7 @@ function updateAgentHint() {
     return;
   }
   node.className = "agent-hint ok";
-  node.textContent = `已保存代理邮箱：${state.agentEmail}（下次打开自动读取）`;
+  node.textContent = `当前代理邮箱：${state.agentEmail}`;
 }
 async function applyAgentEmail() {
   const value = $("agentEmail").value.trim().toLowerCase();
@@ -374,8 +373,6 @@ async function applyAgentEmail() {
     return;
   }
   state.agentEmail = value;
-  if (value) localStorage.setItem(AGENT_STORAGE_KEY, value);
-  else localStorage.removeItem(AGENT_STORAGE_KEY);
   updateAgentHint();
   await load();
 }
@@ -507,9 +504,9 @@ for (const option of categoryOptions) {
 }
 (async function init() {
   renderChips();
-  const savedAgent = (localStorage.getItem(AGENT_STORAGE_KEY) || "").trim().toLowerCase();
-  state.agentEmail = savedAgent;
-  $("agentEmail").value = savedAgent;
+  localStorage.removeItem("haoka-web-agent-email");
+  state.agentEmail = "";
+  $("agentEmail").value = "";
   updateAgentHint();
   const savedWatchEmail = localStorage.getItem("haoka-web-watch-email") || "";
   if (savedWatchEmail) $("email").value = savedWatchEmail;
