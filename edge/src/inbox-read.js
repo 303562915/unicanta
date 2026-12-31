@@ -163,10 +163,10 @@ function text(value, maximum) {
 // 每条查询都以同一个 ctx 开头：参数只绑一次，其余 CTE 用 `(SELECT … FROM ctx)` 引用。
 // 为什么这么写：`?` 是位置参数，同一个值要在 SQL 里出现四五次时，重复绑定是错位的主要来源。
 
-const CTX_PAGE = "ctx(who, nm, cur) AS (VALUES (?, ?, ?))";
+const CTX_PAGE = "ctx(who, nm, cur, cleared) AS (VALUES (?, ?, ?, ?))";
 
 const CTX_SUMMARY =
-  "ctx(who, nm, cur_reply, cur_plan_comment, cur_comment_heart, cur_plan_heart, cur_post_reply, cur_post_boost) AS (VALUES (?, ?, ?, ?, ?, ?, ?, ?))";
+  "ctx(who, nm, cur_reply, cur_plan_comment, cur_comment_heart, cur_plan_heart, cur_post_reply, cur_post_boost, cleared) AS (VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?))";
 
 /**
  * 我写的评论：本地权威行按 `author_id`；上游影子行**优先也按 `author_id`**（0022 才补上这一列），
@@ -250,6 +250,8 @@ const MYPOST = `mypost(id, title) AS (
   )`;
 
 const BEFORE_FILTER = "(SELECT cur FROM ctx) IS NULL OR k.created_at < (SELECT cur FROM ctx)";
+const AFTER_CLEAR = (alias, column = "created_at") =>
+  `((SELECT cleared FROM ctx) IS NULL OR ${alias}.${column} > (SELECT cleared FROM ctx))`;
 
 /** 「有人回了我」的两种落点：本地评论表与上游影子表，同一条线程同一套 kind/target。 */
 const REPLY_KIDS = `(
@@ -324,7 +326,7 @@ export const INBOX_SQL = Object.freeze({
            k.parent_body AS parent_body, k.created_at AS created_at,
            k.actor AS actor, k.author_name AS author_name, '' AS title
       FROM ${REPLY_KIDS} AS k
-     WHERE ${BEFORE_FILTER}
+     WHERE ${BEFORE_FILTER} AND ${AFTER_CLEAR("k")}
      ORDER BY k.created_at DESC, ${numericKey("k.src_id")} DESC
      LIMIT ? OFFSET ?`,
 
@@ -336,7 +338,7 @@ export const INBOX_SQL = Object.freeze({
            coalesce(p.title, '') AS title
       FROM ${PLAN_KIDS} AS k
       LEFT JOIN myplan p ON p.id = k.target
-     WHERE ${BEFORE_FILTER}
+     WHERE ${BEFORE_FILTER} AND ${AFTER_CLEAR("k")}
      ORDER BY k.created_at DESC, ${numericKey("k.src_id")} DESC
      LIMIT ? OFFSET ?`,
 
@@ -356,7 +358,8 @@ export const INBOX_SQL = Object.freeze({
            '' AS author_name, '' AS title,
            f.likes AS likes
       FROM folded f JOIN mine m ON m.id = f.src_id
-     WHERE (SELECT cur FROM ctx) IS NULL OR f.last_at < (SELECT cur FROM ctx)
+     WHERE ((SELECT cur FROM ctx) IS NULL OR f.last_at < (SELECT cur FROM ctx))
+       AND ${AFTER_CLEAR("f", "last_at")}
      ORDER BY f.last_at DESC, ${numericKey("f.src_id")} DESC
      LIMIT ? OFFSET ?`,
 
@@ -377,7 +380,8 @@ export const INBOX_SQL = Object.freeze({
            '' AS author_name, coalesce(p.title, '') AS title,
            f.likes AS likes
       FROM folded f LEFT JOIN myplan p ON p.id = f.src_id
-     WHERE (SELECT cur FROM ctx) IS NULL OR f.last_at < (SELECT cur FROM ctx)
+     WHERE ((SELECT cur FROM ctx) IS NULL OR f.last_at < (SELECT cur FROM ctx))
+       AND ${AFTER_CLEAR("f", "last_at")}
      ORDER BY f.last_at DESC, ${numericKey("f.src_id")} DESC
      LIMIT ? OFFSET ?`,
 
@@ -389,7 +393,7 @@ export const INBOX_SQL = Object.freeze({
            coalesce(p.title, '') AS title
       FROM ${POST_KIDS} AS k
       LEFT JOIN mypost p ON p.id = k.target
-     WHERE ${BEFORE_FILTER}
+     WHERE ${BEFORE_FILTER} AND ${AFTER_CLEAR("k")}
      ORDER BY k.created_at DESC, ${numericKey("k.src_id")} DESC
      LIMIT ? OFFSET ?`,
 
@@ -401,14 +405,14 @@ export const INBOX_SQL = Object.freeze({
            coalesce(p.title, '') AS title
       FROM ${POST_BOOSTS} AS k
       LEFT JOIN mypost p ON p.id = k.target
-     WHERE ${BEFORE_FILTER}
+     WHERE ${BEFORE_FILTER} AND ${AFTER_CLEAR("k")}
      ORDER BY k.created_at DESC, ${numericKey("k.src_id")} DESC
      LIMIT ? OFFSET ?`,
 });
 
 /** 分页查询的绑定顺序：ctx(who, nm, cur) → LIMIT → OFFSET。导出给探针用，顺序只此一份。 */
-export function pageParams({ who, name = "", cursor = null, limit = DEFAULT_LIMIT, offset = 0 }) {
-  return [String(who), String(name ?? ""), cursor, limit, offset];
+export function pageParams({ who, name = "", cursor = null, cleared = null, limit = DEFAULT_LIMIT, offset = 0 }) {
+  return [String(who), String(name ?? ""), cursor, cleared, limit, offset];
 }
 
 // ---------------------------------------------------------------- 摘要查询（一条）
@@ -424,11 +428,13 @@ export const SUMMARY_SQL = `WITH ${CTX_SUMMARY}, ${MINE}, ${MYPLAN}, ${MYPOST},
     SELECT coalesce(sum(CASE WHEN k.created_at > coalesce((SELECT cur_reply FROM ctx), '') THEN 1 ELSE 0 END), 0) AS unread,
            count(*) AS total, ${NEWEST_KEY("k")} AS newest
       FROM ${REPLY_KIDS} AS k
+     WHERE ${AFTER_CLEAR("k")}
   ),
   c_plan_comment AS (
     SELECT coalesce(sum(CASE WHEN k.created_at > coalesce((SELECT cur_plan_comment FROM ctx), '') THEN 1 ELSE 0 END), 0) AS unread,
            count(*) AS total, ${NEWEST_KEY("k")} AS newest
       FROM ${PLAN_KIDS} AS k
+     WHERE ${AFTER_CLEAR("k")}
   ),
   c_comment_heart AS (
     SELECT coalesce(sum(CASE WHEN g.last_at > coalesce((SELECT cur_comment_heart FROM ctx), '') THEN 1 ELSE 0 END), 0) AS unread,
@@ -458,6 +464,7 @@ export const SUMMARY_SQL = `WITH ${CTX_SUMMARY}, ${MINE}, ${MYPLAN}, ${MYPOST},
           ) AS x
          GROUP BY x.src_id
       ) AS g
+      WHERE ${AFTER_CLEAR("g", "last_at")}
   ),
   c_plan_heart AS (
     SELECT coalesce(sum(CASE WHEN g.last_at > coalesce((SELECT cur_plan_heart FROM ctx), '') THEN 1 ELSE 0 END), 0) AS unread,
@@ -480,12 +487,15 @@ export const SUMMARY_SQL = `WITH ${CTX_SUMMARY}, ${MINE}, ${MYPLAN}, ${MYPOST},
           ) AS x
          GROUP BY x.src_id
       ) AS g
+      WHERE ${AFTER_CLEAR("g", "last_at")}
   ),
   c_post_reply AS (
     SELECT 0 AS unread, count(*) AS total, NULL AS newest FROM ${POST_KIDS} AS k
+     WHERE ${AFTER_CLEAR("k")}
   ),
   c_post_boost AS (
     SELECT 0 AS unread, count(*) AS total FROM ${POST_BOOSTS} AS k
+     WHERE ${AFTER_CLEAR("k")}
   )
   SELECT
     (SELECT unread FROM c_reply)       AS reply_unread,
@@ -505,7 +515,7 @@ export const SUMMARY_SQL = `WITH ${CTX_SUMMARY}, ${MINE}, ${MYPLAN}, ${MYPOST},
 
 
 /** 摘要的绑定顺序：ctx(who, nm, 六个游标)。游标传 null = 从头算。 */
-export function summaryParams({ who, name = "", cursors = {} }) {
+export function summaryParams({ who, name = "", cursors = {}, cleared = null }) {
   return [
     String(who),
     String(name ?? ""),
@@ -515,6 +525,7 @@ export function summaryParams({ who, name = "", cursors = {} }) {
     cursors.plan_heart ?? null,
     cursors.post_reply ?? null,
     cursors.post_boost ?? null,
+    cleared,
   ];
 }
 
@@ -808,6 +819,13 @@ function parseSummaryQuery(url) {
  * 三条结果：`{ you }` / `{ status, error }`。认不出来就 401 —— 没有「匿名看通知」这回事，
  * 通知的定义就是「发生在我写的东西上」。
  */
+async function inboxClearAt(env, userId) {
+  const row = await env.DB.prepare(
+    "SELECT cleared_at FROM inbox_clear WHERE user_id = ?1 LIMIT 1",
+  ).bind(userId).first();
+  return isCanonicalStamp(row?.cleared_at) ? row.cleared_at : null;
+}
+
 async function whoAmI(request, env) {
   if (!env.DB || typeof env.DB.prepare !== "function") {
     return { status: 503, error: "service_unavailable" };
@@ -841,6 +859,7 @@ async function readPage(request, env) {
   if (!query) return jsonResponse({ error: "invalid_query" }, 400);
 
   const { userId, displayName } = auth.you;
+  const cleared = await inboxClearAt(env, userId);
   // 每类各取一窗，再在内存里合并成一条时间线：四类分别是四张表，SQL 层合并只会写出一条
   // 没人敢改的巨语句；窗口都是「按某人的 author_id/owner 等值 + 时间倒序 + LIMIT」。
   const windows = await Promise.all(query.kinds.map(async (src) => {
@@ -848,6 +867,7 @@ async function readPage(request, env) {
       who: userId,
       name: displayName,
       cursor: query.cursor,
+      cleared,
       limit: query.perSource,
       offset: query.offset,
     }));
@@ -880,6 +900,7 @@ async function readSummary(request, env) {
   // 请求带来的游标（客户端本机的）与账号名下存着的游标（重装 / 换设备也还在）取每栏更晚的那个：
   // 本机领先说明是升级前没同步过的旧本地记录，服务端领先说明这次是重装后从服务端恢复。
   const stored = await storedKindSeen(env, userId);
+  const cleared = await inboxClearAt(env, userId);
   const effective = {};
   for (const kind of InboxKindKeys) {
     effective[kind] = laterStamp(query.cursors[kind] ?? null, stored[kind] ?? null);
@@ -887,7 +908,7 @@ async function readSummary(request, env) {
   const cursors = Object.fromEntries(InboxKindKeys.map((kind) => [kind, effective[kind] ?? null]));
   // 摘要缓存：同一用户、同一组游标 20 秒内直接复用上次结果，不再重跑整条 SUMMARY_SQL。
   // 游标（已读位置）一变 key 就不匹配；20 秒内新到的消息最多晚 20 秒体现在红点上。
-  const cursorsKey = InboxKindKeys.map((kind) => cursors[kind] ?? "").join("|");
+  const cursorsKey = InboxKindKeys.map((kind) => cursors[kind] ?? "").join("|") + `|clear:${cleared ?? ""}`;
   const cacheNow = Date.now();
   try {
     const cached = await env.DB.prepare(
@@ -906,6 +927,7 @@ async function readSummary(request, env) {
     who: userId,
     name: displayName,
     cursors,
+    cleared,
   })).first();
 
   const counts = {};
@@ -1004,7 +1026,35 @@ async function markSeen(request, env) {
 }
 
 /**
+ * 清空本人看得到的互动通知：只记录一个清除水位，原评论、赞、票一律不动。
+ */
+async function clearInbox(request, env) {
+  if (request.method !== "POST") {
+    return jsonResponse({ error: "method_not_allowed" }, 405, { Allow: "POST" });
+  }
+  const auth = await whoAmI(request, env);
+  if (!auth.you) return jsonResponse({ error: auth.error }, auth.status);
+  const { userId } = auth.you;
+  const clearedAt = canonicalUtcNow();
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO inbox_clear (user_id, cleared_at) VALUES (?1, ?2)
+       ON CONFLICT(user_id) DO UPDATE SET cleared_at = CASE
+         WHEN excluded.cleared_at > inbox_clear.cleared_at THEN excluded.cleared_at
+         ELSE inbox_clear.cleared_at END`,
+    ).bind(userId, clearedAt),
+    env.DB.prepare("DELETE FROM inbox_summary_cache WHERE user_id = ?1").bind(userId),
+  ]);
+  const stored = await env.DB.prepare(
+    "SELECT cleared_at FROM inbox_clear WHERE user_id = ?1 LIMIT 1",
+  ).bind(userId).first();
+  const actual = isCanonicalStamp(stored?.cleared_at) ? stored.cleared_at : clearedAt;
+  return jsonResponse({ ok: true, cleared_at: actual }, 200);
+}
+
+/**
  * `GET /api/v1/inbox`、`GET /api/v1/inbox-summary`、`GET|POST /api/v1/inbox-seen`。
+ * `POST /api/v1/inbox-clear` 只清本人通知，不改来源内容。
  *
  * 不认识的路径返回 `null`（与 `commentWrite` / `voteWrite` 同一约定：读侧模块只接管自己那段，
  * 前面的路由继续往下走）。
@@ -1028,6 +1078,13 @@ export async function readInbox(request, env) {
   if (url.pathname === "/api/v1/inbox-seen") {
     try {
       return await markSeen(request, env);
+    } catch {
+      return jsonResponse({ error: "write_failed" }, 503);
+    }
+  }
+  if (url.pathname === "/api/v1/inbox-clear") {
+    try {
+      return await clearInbox(request, env);
     } catch {
       return jsonResponse({ error: "write_failed" }, 503);
     }

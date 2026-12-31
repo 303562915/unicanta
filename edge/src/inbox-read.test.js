@@ -77,6 +77,7 @@ function tables() {
     tokens: {},
     inboxSeen: new Map(),
     inboxSeenKinds: new Map(),
+    inboxClear: new Map(),
   };
 }
 
@@ -261,9 +262,9 @@ const KIND_ROWS = {
   post_boost: (t) => postKids(t, "boost"),
 };
 
-function windowRows(rows, cursor, limit, offset) {
+function windowRows(rows, cursor, cleared, limit, offset) {
   return rows
-    .filter((row) => !cursor || row.created_at < cursor)
+    .filter((row) => (!cursor || row.created_at < cursor) && (!cleared || row.created_at > cleared))
     .sort((left, right) => (left.created_at < right.created_at ? 1 : left.created_at > right.created_at ? -1 : 0)
       || (left.src_id < right.src_id ? 1 : left.src_id > right.src_id ? -1 : 0))
     .slice(offset, offset + limit);
@@ -280,9 +281,22 @@ class FakeInboxD1 {
     let args = [];
     const respond = () => {
       db.calls.push({ sql, args });
+      if (sql.includes("DELETE FROM inbox_summary_cache")) {
+        return { results: [], success: true, meta: { changes: 1 } };
+      }
       if (sql.includes("FROM inbox_summary_cache")) return null;
       if (sql.includes("INSERT INTO inbox_summary_cache")) {
         return { results: [], success: true, meta: { changes: 1 } };
+      }
+      if (sql.includes("INSERT INTO inbox_clear")) {
+        const [userId, clearedAt] = args;
+        const previous = db.t.inboxClear.get(String(userId));
+        if (!previous || clearedAt > previous) db.t.inboxClear.set(String(userId), clearedAt);
+        return { results: [], success: true, meta: { changes: 1 } };
+      }
+      if (sql.includes("FROM inbox_clear")) {
+        const clearedAt = db.t.inboxClear.get(String(args[0]));
+        return clearedAt ? { cleared_at: clearedAt } : null;
       }
       if (sql.includes("identity_credential_fingerprint")) {
         const token = db.t.tokens[args[0]];
@@ -316,7 +330,7 @@ class FakeInboxD1 {
       }
       const kind = /\/\* inbox-kind:(\w+) \*\//.exec(sql)?.[1];
       if (kind) {
-        return { results: windowRows(KIND_ROWS[kind](db.t), args[2], args[3], args[4]) };
+        return { results: windowRows(KIND_ROWS[kind](db.t), args[2], args[3], args[4], args[5]) };
       }
       if (sql.includes("INSERT INTO comment_likes_hidden")) {
         const [commentId, voter, hiddenAt] = args;
@@ -381,14 +395,14 @@ class FakeInboxD1 {
 
   /** 摘要：与 `SUMMARY_SQL` 同一套口径（每类未读 / 总数 / 最新 id）。 */
   summary(args) {
-    const [, , curReply, curPlanComment, curHeart, curPlanHeart, curPostReply, curPostBoost] = args;
+    const [, , curReply, curPlanComment, curHeart, curPlanHeart, curPostReply, curPostBoost, cleared] = args;
     const cursors = {
       reply: curReply, plan_comment: curPlanComment,
       comment_heart: curHeart, plan_heart: curPlanHeart, post_reply: curPostReply, post_boost: curPostBoost,
     };
     const row = {};
     for (const kind of ["reply", "plan_comment", "comment_heart", "plan_heart", "post_reply", "post_boost"]) {
-      const rows = KIND_ROWS[kind](this.t);
+      const rows = KIND_ROWS[kind](this.t).filter((entry) => !cleared || entry.created_at > cleared);
       const cursor = cursors[kind] ?? "";
       row[`${kind}_unread`] = rows.filter((entry) => !cursor || entry.created_at > cursor).length;
       row[`${kind}_total`] = rows.length;
@@ -396,8 +410,12 @@ class FakeInboxD1 {
         .filter((entry) => !cursor || entry.created_at > cursor)
         .reduce((max, entry) => (Number(entry.src_id) > max ? Number(entry.src_id) : max), 0) || null;
     }
-    row.reply_newest = replyRows(this.t).reduce((max, entry) => Math.max(max, Number(entry.src_id)), 0) || null;
-    row.plan_comment_newest = planCommentRows(this.t).reduce((max, entry) => Math.max(max, Number(entry.src_id)), 0) || null;
+    row.reply_newest = KIND_ROWS.reply(this.t)
+      .filter((entry) => !cleared || entry.created_at > cleared)
+      .reduce((max, entry) => Math.max(max, Number(entry.src_id)), 0) || null;
+    row.plan_comment_newest = KIND_ROWS.plan_comment(this.t)
+      .filter((entry) => !cleared || entry.created_at > cleared)
+      .reduce((max, entry) => Math.max(max, Number(entry.src_id)), 0) || null;
     return row;
   }
 }
@@ -727,7 +745,7 @@ describe("inbox read over D1 tables", () => {
     for (const statement of pageStatements) {
       expect(statement.sql).toContain("ORDER BY");
       expect(statement.sql).toContain("LIMIT ? OFFSET ?");
-      expect(statement.args).toHaveLength(5);
+      expect(statement.args).toHaveLength(6);
       expect(statement.args[0]).toBe(ME);
     }
   });
@@ -845,6 +863,41 @@ describe("inbox read / 可见性过滤（P1-5/P1-6）", () => {
     expect(byId.get(9502).title).toBe("本机机场");
     expect(byId.get(9503)).toMatchObject({ title: "投影推荐", ref: 71 });
     expect(byId.get(9504)).toMatchObject({ title: "本机推荐", ref: 70 });
+  });
+
+  it("clears only this user's notification view and keeps source rows", async () => {
+    const db = await setup();
+    const sourceCount = db.t.comments.length;
+    expect((await call(db, "/api/v1/inbox-clear")).status).toBe(405);
+
+    const cleared = await call(db, "/api/v1/inbox-clear", { method: "POST", body: {} });
+    expect(cleared.status).toBe(200);
+    expect(cleared.body.ok).toBe(true);
+    expect(db.t.inboxClear.get(ME)).toBe(cleared.body.cleared_at);
+    expect(db.t.comments.length).toBe(sourceCount);
+
+    expect((await call(db, "/api/v1/inbox")).body).toEqual([]);
+    expect((await call(db, "/api/v1/inbox-summary")).body.total).toBe(0);
+
+    const later = new Date(Date.parse(cleared.body.cleared_at) + 1000)
+      .toISOString()
+      .replace(/\.(\d{3})Z$/, ".$1000Z");
+    db.t.comments.push({
+      id: "9901", kind: "plan", target: "56", parent: "9001",
+      author: "小红", authorId: OTHER, body: "清除后的新回复", createdAt: later,
+    });
+    const fresh = await call(db, "/api/v1/inbox?kind=reply");
+    expect(fresh.body.map((row) => row.src_id)).toEqual([9901]);
+  });
+
+  it("never moves the stored clear watermark backwards", async () => {
+    const db = await setup();
+    const future = "2099-01-01T00:00:00.000000Z";
+    db.t.inboxClear.set(ME, future);
+    const cleared = await call(db, "/api/v1/inbox-clear", { method: "POST", body: {} });
+    expect(cleared.status).toBe(200);
+    expect(cleared.body.cleared_at).toBe(future);
+    expect(db.t.inboxClear.get(ME)).toBe(future);
   });
 
   it("reads the visibility-aware SQL sources", async () => {
