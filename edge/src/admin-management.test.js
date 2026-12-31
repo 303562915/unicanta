@@ -164,11 +164,39 @@ describe("admin management — 仪表盘与审计", () => {
        VALUES (?, 'check', 'ok', '1', 'android', 'Pixel', '', 0, 34)`,
       S,
     );
+    env.DB.run(
+      "INSERT INTO discovery_source_surveys (id, source, source_link, created_at) VALUES (?, 'coolapk', '', ?)",
+      "a".repeat(32), S24,
+    );
+    env.DB.run(
+      "INSERT INTO discovery_source_surveys (id, source, source_link, created_at) VALUES (?, 'other', 'https://b23.tv/test', ?)",
+      "b".repeat(32), S24,
+    );
+    env.DB.run(
+      "INSERT INTO discovery_source_surveys (id, source, source_link, created_at) VALUES (?, 'skipped', '', ?)",
+      "c".repeat(32), S24,
+    );
     const dash = await authed(env, "dashboard", { range: "week" });
     expect(dash.status).toBe(200);
     expect(Array.isArray(dash.json.cards)).toBe(true);
     expect(dash.json.cards.find((card) => card.key === "users").value).toBe(8);
     expect(Array.isArray(dash.json.queues)).toBe(true);
+    expect(dash.json.discovery_sources).toMatchObject({
+      available: true,
+      total: 3,
+      valid: 2,
+      skipped: 1,
+      links: 1,
+      recent_links_available: true,
+    });
+    expect(dash.json.discovery_sources.items).toEqual([
+      { source: "coolapk", count: 1, links: 0 },
+      { source: "other", count: 1, links: 1 },
+      { source: "skipped", count: 1, links: 0 },
+    ]);
+    expect(dash.json.discovery_sources.recent_links).toEqual([
+      { id: "b".repeat(32), source: "other", source_link: "https://b23.tv/test", created_at: S24 },
+    ]);
 
     await authed(env, "user-note-save", { user_id: "10001", note: "vip", tags: ["vip"] });
     const audit = await authed(env, "audit-log", { q: "user-note-save", limit: 10, offset: 0 });
@@ -179,6 +207,23 @@ describe("admin management — 仪表盘与审计", () => {
     expect(detail.status).toBe(200);
     expect(detail.json).toBeTruthy();
     expect(detail.text).not.toContain(ADMIN_TOKEN);
+  });
+
+  it("来源问卷表不可用时仪表盘仍返回且标记不可用", async () => {
+    const env = makeEnv();
+    env.DB.run("DROP TABLE discovery_source_surveys");
+    const dash = await authed(env, "dashboard", { range: "week" });
+    expect(dash.status).toBe(200);
+    expect(dash.json.discovery_sources).toMatchObject({
+      available: false,
+      total: 0,
+      valid: 0,
+      skipped: 0,
+      links: 0,
+      items: [],
+      recent_links: [],
+      recent_links_available: false,
+    });
   });
 });
 

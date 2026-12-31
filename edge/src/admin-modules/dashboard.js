@@ -90,6 +90,69 @@ function card(key, label, metric, noteOverride = "") {
   };
 }
 
+async function discoverySourceStats(env) {
+  try {
+    const result = await env.DB.prepare(`
+      SELECT source, count(*) AS count,
+             sum(CASE WHEN source_link <> '' THEN 1 ELSE 0 END) AS links
+        FROM discovery_source_surveys
+       GROUP BY source
+       ORDER BY count DESC, source
+    `).all();
+    const items = (result.results ?? []).map((row) => ({
+      source: String(row.source),
+      count: Number(row.count ?? 0),
+      links: Number(row.links ?? 0),
+    }));
+    const total = items.reduce((sum, item) => sum + item.count, 0);
+    const skipped = items.find((item) => item.source === "skipped")?.count ?? 0;
+    const links = items.reduce((sum, item) => sum + item.links, 0);
+
+    let recentLinks = [];
+    let recentLinksAvailable = true;
+    try {
+      const linkResult = await env.DB.prepare(`
+        SELECT id, source, source_link, created_at
+          FROM discovery_source_surveys
+         WHERE source_link <> ''
+         ORDER BY created_at DESC, id DESC
+         LIMIT 20
+      `).all();
+      recentLinks = (linkResult.results ?? []).map((row) => ({
+        id: String(row.id),
+        source: String(row.source),
+        source_link: String(row.source_link),
+        created_at: String(row.created_at),
+      }));
+    } catch {
+      recentLinks = [];
+      recentLinksAvailable = false;
+    }
+
+    return {
+      available: true,
+      total,
+      valid: total - skipped,
+      skipped,
+      links,
+      items,
+      recent_links: recentLinks,
+      recent_links_available: recentLinksAvailable,
+    };
+  } catch {
+    return {
+      available: false,
+      total: 0,
+      valid: 0,
+      skipped: 0,
+      links: 0,
+      items: [],
+      recent_links: [],
+      recent_links_available: false,
+    };
+  }
+}
+
 export const actions = {
   dashboard: async (env, payload = {}) => {
     const range = dashboardRange(payload);
@@ -173,6 +236,7 @@ export const actions = {
       available: metrics[index].available,
       note: metrics[index].note,
     }));
+    const discoverySources = await discoverySourceStats(env);
     return json({
       generated_at: canonicalUtc(),
       range: { from: range.from, to: range.to },
@@ -181,6 +245,7 @@ export const actions = {
       trend,
       recent_audit: recentAudit,
       sources,
+      discovery_sources: discoverySources,
     });
   },
 };

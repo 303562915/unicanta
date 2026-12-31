@@ -62,6 +62,16 @@ export type DashboardData = {
   queues: Array<{ key: string; label: string; count: number | null; route: string }>;
   trend: Array<{ day: string; users: number; posts: number; comments: number; reviews: number }>;
   recent_audit: AuditRecord[]; sources: Array<Record<string, unknown>>;
+  discovery_sources: {
+    available: boolean;
+    total: number;
+    valid: number;
+    skipped: number;
+    links: number;
+    items: Array<{ source: string; count: number; links: number }>;
+    recent_links: Array<{ id: string; source: string; source_link: string; created_at: string }>;
+    recent_links_available: boolean;
+  };
 };
 export type AuditRecord = { id: string | number; action: string; domain: string; target_id?: string | number; actor?: string; role?: string; result: string; reason?: string; before_json?: string; after_json?: string; created_at: string };
 export type AdminMe = { role: string; actor: string; hash_short: string };
