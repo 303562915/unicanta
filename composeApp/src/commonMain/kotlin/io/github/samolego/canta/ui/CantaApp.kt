@@ -241,6 +241,7 @@ import io.github.samolego.canta.ui.screen.HaokaUpdatesScreen
 import io.github.samolego.canta.ui.screen.CommentJuryScreen
 import io.github.samolego.canta.ui.screen.StoreScreen
 import io.github.samolego.canta.ui.screen.ChatScreen
+import io.github.samolego.canta.ui.screen.resolvedChatIsGroup
 import io.github.samolego.canta.ui.screen.PendingChatImageCache
 import io.github.samolego.canta.ui.screen.CreateGroupScreen
 import io.github.samolego.canta.ui.screen.GroupMembersScreen
@@ -4038,14 +4039,15 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 val cachedChat = remember(chatOwner, conversationId) {
                     // 冷启动时身份还没读出来，owner 是空串；这时用上一份快照兜首帧，
                     // 否则群聊会先按"私聊"画一帧，等网络回来才换成群名和群头像。
-                    (ConversationCache.get(chatOwner) ?: ConversationCache.getRecent())
+                    (if (chatOwner.isBlank()) ConversationCache.getRecent() else ConversationCache.get(chatOwner))
                         ?.conversations?.firstOrNull { it.id == conversationId }
                 }
                 var fetchedChat by remember(chatOwner, conversationId) {
                     mutableStateOf<io.github.samolego.canta.data.community.Conversation?>(null)
                 }
                 val chatRow = fetchedChat ?: cachedChat
-                val chatIsGroup = knownGroup || chatRow?.isGroup == true
+                // 路由只提供初值；列表明确为私聊时，不沿用旧的群聊标记。
+                val chatIsGroup = resolvedChatIsGroup(knownGroup, chatRow?.kind)
                 val chatPeer = chatRow?.peer.orEmpty()
                 // 草稿按会话存：离开这一页再回来，上次没说完的话还在。读取用 StateFlow，
                 // 所以在别处改了草稿这里也会跟着刷新。

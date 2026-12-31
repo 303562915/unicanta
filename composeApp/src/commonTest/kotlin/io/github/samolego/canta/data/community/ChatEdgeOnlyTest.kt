@@ -5,6 +5,7 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.respondError
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.runBlocking
@@ -104,6 +105,27 @@ class ChatEdgeOnlyTest {
         assertEquals(0, supabaseCalls, "主页资料只走边缘，不再回落 user_profile")
         assertNotNull(repo.lastError)
         assertFalse(repo.lastFailureWasNetwork)
+    }
+
+    @Test
+    fun failedChatImageUploadNeverRegistersAnUnverifiedImageUrl() = runBlocking {
+        val requests = mutableListOf<HttpMethod>()
+        val engine = MockEngine { request ->
+            requests += request.method
+            respondError(HttpStatusCode.NotFound)
+        }
+        val repo = repository(engine)
+
+        assertNull(
+            repo.reuseOrUploadChatImage(
+                conversationId = 12L,
+                day = "2026-12-31",
+                digest = "a".repeat(64),
+                bytes = byteArrayOf(1, 2, 3),
+                recentImageUrls = emptyList(),
+            ),
+        )
+        assertEquals(listOf(HttpMethod.Head, HttpMethod.Post, HttpMethod.Head), requests)
     }
 
     @Test
