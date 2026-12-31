@@ -261,8 +261,8 @@
  {
   "no_votes": 0,
   "pkg": "com.aistra.hail",
-  "total_votes": 51,
-  "unknown_votes": 51,
+  "total_votes": 52,
+  "unknown_votes": 52,
   "yes_votes": 0
  },
  {
@@ -322,10 +322,10 @@
   "yes_votes": 5
  },
  {
-  "no_votes": 83,
+  "no_votes": 84,
   "pkg": "com.android.adservices.api",
-  "total_votes": 355,
-  "unknown_votes": 74,
+  "total_votes": 357,
+  "unknown_votes": 75,
   "yes_votes": 198
  },
  {
@@ -583,8 +583,8 @@
  {
   "no_votes": 4,
   "pkg": "com.android.compos.payload",
-  "total_votes": 15,
-  "unknown_votes": 2,
+  "total_votes": 16,
+  "unknown_votes": 3,
   "yes_votes": 9
  },
  {
@@ -618,9 +618,9 @@
  {
   "no_votes": 4,
   "pkg": "com.android.credentialmanager",
-  "total_votes": 19,
+  "total_votes": 20,
   "unknown_votes": 0,
-  "yes_votes": 15
+  "yes_votes": 16
  },
  {
   "no_votes": 0,
@@ -681,9 +681,9 @@
  {
   "no_votes": 0,
   "pkg": "com.android.dreams.basic",
-  "total_votes": 17,
+  "total_votes": 18,
   "unknown_votes": 0,
-  "yes_votes": 17
+  "yes_votes": 18
  },
  {
   "no_votes": 0,
@@ -702,8 +702,8 @@
  {
   "no_votes": 13,
   "pkg": "com.android.egg",
-  "total_votes": 127,
-  "unknown_votes": 7,
+  "total_votes": 128,
+  "unknown_votes": 8,
   "yes_votes": 107
  },
  {
@@ -968,9 +968,9 @@
  {
   "no_votes": 0,
   "pkg": "com.android.microdroid.empty_payload",
-  "total_votes": 44,
+  "total_votes": 45,
   "unknown_votes": 7,
-  "yes_votes": 37
+  "yes_votes": 38
  },
  {
   "no_votes": 4,
@@ -1199,9 +1199,9 @@
  {
   "no_votes": 3,
   "pkg": "com.android.phone",
-  "total_votes": 8,
+  "total_votes": 9,
   "unknown_votes": 0,
-  "yes_votes": 5
+  "yes_votes": 6
  },
  {
   "no_votes": 0,
@@ -1248,8 +1248,8 @@
  {
   "no_votes": 10,
   "pkg": "com.android.privatespace",
-  "total_votes": 57,
-  "unknown_votes": 9,
+  "total_votes": 58,
+  "unknown_votes": 10,
   "yes_votes": 38
  },
  {
@@ -1276,8 +1276,8 @@
  {
   "no_votes": 1,
   "pkg": "com.android.providers.contactkeys",
-  "total_votes": 14,
-  "unknown_votes": 2,
+  "total_votes": 15,
+  "unknown_votes": 3,
   "yes_votes": 11
  },
  {
@@ -1402,9 +1402,9 @@
  {
   "no_votes": 0,
   "pkg": "com.android.role.notes.enabled",
-  "total_votes": 14,
+  "total_votes": 15,
   "unknown_votes": 0,
-  "yes_votes": 14
+  "yes_votes": 15
  },
  {
   "no_votes": 4,
@@ -1421,9 +1421,9 @@
   "yes_votes": 2
  },
  {
-  "no_votes": 2,
+  "no_votes": 3,
   "pkg": "com.android.sdksandbox",
-  "total_votes": 2,
+  "total_votes": 3,
   "unknown_votes": 0,
   "yes_votes": 0
  },
@@ -1463,9 +1463,9 @@
   "yes_votes": 0
  },
  {
-  "no_votes": 0,
+  "no_votes": 1,
   "pkg": "com.android.server.telecomui",
-  "total_votes": 4,
+  "total_votes": 5,
   "unknown_votes": 0,
   "yes_votes": 4
  },
@@ -1528,9 +1528,9 @@
  {
   "no_votes": 0,
   "pkg": "com.android.soundpicker",
-  "total_votes": 2,
+  "total_votes": 4,
   "unknown_votes": 0,
-  "yes_votes": 2
+  "yes_votes": 4
  },
  {
   "no_votes": 2,
@@ -1568,9 +1568,9 @@
   "yes_votes": 1
  },
  {
-  "no_votes": 1,
+  "no_votes": 2,
   "pkg": "com.android.systemui.accessibility.accessibilitymenu",
-  "total_votes": 40,
+  "total_votes": 41,
   "unknown_votes": 7,
   "yes_votes": 32
  },
@@ -1689,8 +1689,8 @@
  {
   "no_votes": 3,
   "pkg": "com.android.theme.font.notoserifsource",
-  "total_votes": 36,
-  "unknown_votes": 2,
+  "total_votes": 37,
+  "unknown_votes": 3,
   "yes_votes": 31
  },
  {
@@ -1717,8 +1717,8 @@
  {
   "no_votes": 0,
   "pkg": "com.android.thememanager.customthemeconfig.config.overlay",
-  "total_votes": 9,
-  "unknown_votes": 0,
+  "total_votes": 10,
+  "unknown_votes": 1,
   "yes_votes": 9
  },
  {
@@ -1771,9 +1771,9 @@
   "yes_votes": 4
  },
  {
-  "no_votes": 14,
+  "no_votes": 15,
   "pkg": "com.android.vending",
-  "total_votes": 45,
+  "total_votes": 46,
   "unknown_votes": 3,
   "yes_votes": 28
  },
@@ -2018,8 +2018,8 @@
  {
   "no_votes": 0,
   "pkg": "com.bbk.appstore",
-  "total_votes": 9,
-  "unknown_votes": 2,
+  "total_votes": 10,
+  "unknown_votes": 3,
   "yes_votes": 7
  },
  {
@@ -2787,6 +2787,13 @@
  },
  {
   "no_votes": 0,
+  "pkg": "com.google.android.apps.carrier.carrierwifi",
+  "total_votes": 1,
+  "unknown_votes": 1,
+  "yes_votes": 0
+ },
+ {
+  "no_votes": 0,
   "pkg": "com.google.android.apps.googleassistant",
   "total_votes": 2,
   "unknown_votes": 0,
@@ -2802,9 +2809,9 @@
  {
   "no_votes": 0,
   "pkg": "com.google.android.apps.messaging",
-  "total_votes": 2,
+  "total_votes": 3,
   "unknown_votes": 0,
-  "yes_votes": 2
+  "yes_votes": 3
  },
  {
   "no_votes": 0,
@@ -2814,9 +2821,9 @@
   "yes_votes": 1
  },
  {
-  "no_votes": 1,
+  "no_votes": 2,
   "pkg": "com.google.android.apps.photos",
-  "total_votes": 2,
+  "total_votes": 3,
   "unknown_votes": 0,
   "yes_votes": 1
  },
@@ -3033,9 +3040,9 @@
  {
   "no_votes": 0,
   "pkg": "com.google.android.googlequicksearchbox",
-  "total_votes": 4,
+  "total_votes": 5,
   "unknown_votes": 0,
-  "yes_votes": 4
+  "yes_votes": 5
  },
  {
   "no_votes": 1,
@@ -3138,8 +3145,8 @@
  {
   "no_votes": 0,
   "pkg": "com.google.android.overlay.gmsconfig.asi",
-  "total_votes": 2,
-  "unknown_votes": 2,
+  "total_votes": 3,
+  "unknown_votes": 3,
   "yes_votes": 0
  },
  {
@@ -3159,8 +3166,8 @@
  {
   "no_votes": 0,
   "pkg": "com.google.android.overlay.gmsconfig.gsa",
-  "total_votes": 2,
-  "unknown_votes": 2,
+  "total_votes": 3,
+  "unknown_votes": 3,
   "yes_votes": 0
  },
  {
@@ -3201,8 +3208,8 @@
  {
   "no_votes": 0,
   "pkg": "com.google.android.overlay.modules.permissioncontroller",
-  "total_votes": 2,
-  "unknown_votes": 2,
+  "total_votes": 3,
+  "unknown_votes": 3,
   "yes_votes": 0
  },
  {
@@ -3214,9 +3221,23 @@
  },
  {
   "no_votes": 0,
+  "pkg": "com.google.android.partnersetup",
+  "total_votes": 1,
+  "unknown_votes": 1,
+  "yes_votes": 0
+ },
+ {
+  "no_votes": 0,
   "pkg": "com.google.android.permissioncontroller.overlay.oplus",
   "total_votes": 2,
   "unknown_votes": 2,
+  "yes_votes": 0
+ },
+ {
+  "no_votes": 0,
+  "pkg": "com.google.android.photopicker",
+  "total_votes": 1,
+  "unknown_votes": 1,
   "yes_votes": 0
  },
  {
@@ -3241,11 +3262,18 @@
   "yes_votes": 0
  },
  {
-  "no_votes": 1,
+  "no_votes": 2,
   "pkg": "com.google.android.setupwizard",
-  "total_votes": 11,
+  "total_votes": 12,
   "unknown_votes": 8,
   "yes_votes": 2
+ },
+ {
+  "no_votes": 0,
+  "pkg": "com.google.android.syncadapters.calendar",
+  "total_votes": 1,
+  "unknown_votes": 0,
+  "yes_votes": 1
  },
  {
   "no_votes": 0,
@@ -3845,9 +3873,9 @@
  {
   "no_votes": 4,
   "pkg": "com.hihonor.hnpanpayservice",
-  "total_votes": 6,
+  "total_votes": 7,
   "unknown_votes": 0,
-  "yes_votes": 2
+  "yes_votes": 3
  },
  {
   "no_votes": 0,
@@ -5210,8 +5238,8 @@
  {
   "no_votes": 11,
   "pkg": "com.miui.guardprovider",
-  "total_votes": 68,
-  "unknown_votes": 12,
+  "total_votes": 69,
+  "unknown_votes": 13,
   "yes_votes": 45
  },
  {
@@ -5287,9 +5315,9 @@
  {
   "no_votes": 16,
   "pkg": "com.miui.misightservice",
-  "total_votes": 164,
+  "total_votes": 166,
   "unknown_votes": 35,
-  "yes_votes": 113
+  "yes_votes": 115
  },
  {
   "no_votes": 5,
@@ -5378,8 +5406,8 @@
  {
   "no_votes": 39,
   "pkg": "com.miui.packageinstaller",
-  "total_votes": 48,
-  "unknown_votes": 5,
+  "total_votes": 49,
+  "unknown_votes": 6,
   "yes_votes": 4
  },
  {
@@ -5390,9 +5418,9 @@
   "yes_votes": 13
  },
  {
-  "no_votes": 13,
+  "no_votes": 14,
   "pkg": "com.miui.personalassistant",
-  "total_votes": 46,
+  "total_votes": 47,
   "unknown_votes": 2,
   "yes_votes": 31
  },
@@ -5425,9 +5453,9 @@
   "yes_votes": 3
  },
  {
-  "no_votes": 9,
+  "no_votes": 10,
   "pkg": "com.miui.powerkeeper",
-  "total_votes": 16,
+  "total_votes": 17,
   "unknown_votes": 0,
   "yes_votes": 7
  },
@@ -5602,9 +5630,9 @@
  {
   "no_votes": 1,
   "pkg": "com.miui.uireporter",
-  "total_votes": 33,
+  "total_votes": 34,
   "unknown_votes": 3,
-  "yes_votes": 29
+  "yes_votes": 30
  },
  {
   "no_votes": 1,
@@ -7560,10 +7588,10 @@
   "yes_votes": 13
  },
  {
-  "no_votes": 0,
+  "no_votes": 1,
   "pkg": "com.osp.app.signin",
   "total_votes": 1,
-  "unknown_votes": 1,
+  "unknown_votes": 0,
   "yes_votes": 0
  },
  {
@@ -7765,8 +7793,8 @@
  {
   "no_votes": 2,
   "pkg": "com.qualcomm.qti.ims",
-  "total_votes": 9,
-  "unknown_votes": 1,
+  "total_votes": 10,
+  "unknown_votes": 2,
   "yes_votes": 6
  },
  {
@@ -8038,8 +8066,8 @@
  {
   "no_votes": 0,
   "pkg": "com.samsung.accessory.budsunitemgr",
-  "total_votes": 2,
-  "unknown_votes": 2,
+  "total_votes": 3,
+  "unknown_votes": 3,
   "yes_votes": 0
  },
  {
@@ -8048,6 +8076,13 @@
   "total_votes": 2,
   "unknown_votes": 0,
   "yes_votes": 2
+ },
+ {
+  "no_votes": 0,
+  "pkg": "com.samsung.advp.imssettings",
+  "total_votes": 1,
+  "unknown_votes": 1,
+  "yes_votes": 0
  },
  {
   "no_votes": 0,
@@ -8064,9 +8099,9 @@
   "yes_votes": 2
  },
  {
-  "no_votes": 2,
+  "no_votes": 3,
   "pkg": "com.samsung.android.app.aodservice",
-  "total_votes": 2,
+  "total_votes": 3,
   "unknown_votes": 0,
   "yes_votes": 0
  },
@@ -8076,6 +8111,13 @@
   "total_votes": 7,
   "unknown_votes": 0,
   "yes_votes": 7
+ },
+ {
+  "no_votes": 0,
+  "pkg": "com.samsung.android.app.dofviewer",
+  "total_votes": 1,
+  "unknown_votes": 1,
+  "yes_votes": 0
  },
  {
   "no_votes": 0,
@@ -8097,6 +8139,13 @@
   "total_votes": 3,
   "unknown_votes": 0,
   "yes_votes": 3
+ },
+ {
+  "no_votes": 0,
+  "pkg": "com.samsung.android.app.smartcapture",
+  "total_votes": 1,
+  "unknown_votes": 1,
+  "yes_votes": 0
  },
  {
   "no_votes": 2,
@@ -8134,9 +8183,9 @@
   "yes_votes": 0
  },
  {
-  "no_votes": 2,
+  "no_votes": 3,
   "pkg": "com.samsung.android.biometrics.app.setting",
-  "total_votes": 2,
+  "total_votes": 3,
   "unknown_votes": 0,
   "yes_votes": 0
  },
@@ -8164,8 +8213,8 @@
  {
   "no_votes": 0,
   "pkg": "com.samsung.android.bluelightfilter",
-  "total_votes": 2,
-  "unknown_votes": 2,
+  "total_votes": 3,
+  "unknown_votes": 3,
   "yes_votes": 0
  },
  {
@@ -8180,6 +8229,13 @@
   "pkg": "com.samsung.android.callassistant",
   "total_votes": 3,
   "unknown_votes": 3,
+  "yes_votes": 0
+ },
+ {
+  "no_votes": 0,
+  "pkg": "com.samsung.android.callbgprovider",
+  "total_votes": 1,
+  "unknown_votes": 1,
   "yes_votes": 0
  },
  {
@@ -8202,6 +8258,13 @@
   "total_votes": 1,
   "unknown_votes": 0,
   "yes_votes": 1
+ },
+ {
+  "no_votes": 0,
+  "pkg": "com.samsung.android.dialer",
+  "total_votes": 1,
+  "unknown_votes": 1,
+  "yes_votes": 0
  },
  {
   "no_votes": 0,
@@ -8234,8 +8297,8 @@
  {
   "no_votes": 0,
   "pkg": "com.samsung.android.forest",
-  "total_votes": 2,
-  "unknown_votes": 2,
+  "total_votes": 3,
+  "unknown_votes": 3,
   "yes_votes": 0
  },
  {
@@ -8262,8 +8325,8 @@
  {
   "no_votes": 0,
   "pkg": "com.samsung.android.internal.overlay.config.default_contextual_search",
-  "total_votes": 2,
-  "unknown_votes": 2,
+  "total_votes": 3,
+  "unknown_votes": 3,
   "yes_votes": 0
  },
  {
@@ -8275,7 +8338,21 @@
  },
  {
   "no_votes": 0,
+  "pkg": "com.samsung.android.kmxservice",
+  "total_votes": 1,
+  "unknown_votes": 1,
+  "yes_votes": 0
+ },
+ {
+  "no_votes": 0,
   "pkg": "com.samsung.android.knox.attestation",
+  "total_votes": 1,
+  "unknown_votes": 1,
+  "yes_votes": 0
+ },
+ {
+  "no_votes": 0,
+  "pkg": "com.samsung.android.knox.er",
   "total_votes": 1,
   "unknown_votes": 1,
   "yes_votes": 0
@@ -8290,15 +8367,22 @@
  {
   "no_votes": 0,
   "pkg": "com.samsung.android.knox.mpos",
-  "total_votes": 2,
-  "unknown_votes": 2,
+  "total_votes": 3,
+  "unknown_votes": 3,
+  "yes_votes": 0
+ },
+ {
+  "no_votes": 0,
+  "pkg": "com.samsung.android.location",
+  "total_votes": 1,
+  "unknown_votes": 1,
   "yes_votes": 0
  },
  {
   "no_votes": 0,
   "pkg": "com.samsung.android.lool",
-  "total_votes": 2,
-  "unknown_votes": 2,
+  "total_votes": 3,
+  "unknown_votes": 3,
   "yes_votes": 0
  },
  {
@@ -8323,6 +8407,13 @@
   "yes_votes": 1
  },
  {
+  "no_votes": 0,
+  "pkg": "com.samsung.android.messageguardsync",
+  "total_votes": 1,
+  "unknown_votes": 1,
+  "yes_votes": 0
+ },
+ {
   "no_votes": 2,
   "pkg": "com.samsung.android.minormode",
   "total_votes": 2,
@@ -8342,6 +8433,20 @@
   "total_votes": 2,
   "unknown_votes": 0,
   "yes_votes": 2
+ },
+ {
+  "no_votes": 0,
+  "pkg": "com.samsung.android.motionphoto.app",
+  "total_votes": 1,
+  "unknown_votes": 1,
+  "yes_votes": 0
+ },
+ {
+  "no_votes": 0,
+  "pkg": "com.samsung.android.mydevice",
+  "total_votes": 1,
+  "unknown_votes": 1,
+  "yes_votes": 0
  },
  {
   "no_votes": 0,
@@ -8366,16 +8471,30 @@
  },
  {
   "no_votes": 0,
+  "pkg": "com.samsung.android.photoremasterservice",
+  "total_votes": 1,
+  "unknown_votes": 1,
+  "yes_votes": 0
+ },
+ {
+  "no_votes": 0,
+  "pkg": "com.samsung.android.privacydashboard",
+  "total_votes": 1,
+  "unknown_votes": 1,
+  "yes_votes": 0
+ },
+ {
+  "no_votes": 0,
   "pkg": "com.samsung.android.provider.filterprovider",
-  "total_votes": 2,
-  "unknown_votes": 2,
+  "total_votes": 3,
+  "unknown_votes": 3,
   "yes_votes": 0
  },
  {
   "no_votes": 0,
   "pkg": "com.samsung.android.providers.factory",
-  "total_votes": 2,
-  "unknown_votes": 2,
+  "total_votes": 3,
+  "unknown_votes": 3,
   "yes_votes": 0
  },
  {
@@ -8394,6 +8513,13 @@
  },
  {
   "no_votes": 0,
+  "pkg": "com.samsung.android.sdk.ocr",
+  "total_votes": 1,
+  "unknown_votes": 1,
+  "yes_votes": 0
+ },
+ {
+  "no_votes": 0,
   "pkg": "com.samsung.android.service.livedrawing",
   "total_votes": 1,
   "unknown_votes": 0,
@@ -8405,6 +8531,13 @@
   "total_votes": 1,
   "unknown_votes": 0,
   "yes_votes": 0
+ },
+ {
+  "no_votes": 0,
+  "pkg": "com.samsung.android.sm.devicesecurity",
+  "total_votes": 1,
+  "unknown_votes": 0,
+  "yes_votes": 1
  },
  {
   "no_votes": 2,
@@ -8429,9 +8562,16 @@
  },
  {
   "no_votes": 0,
+  "pkg": "com.samsung.android.smartface",
+  "total_votes": 1,
+  "unknown_votes": 1,
+  "yes_votes": 0
+ },
+ {
+  "no_votes": 0,
   "pkg": "com.samsung.android.smartface.overlay",
-  "total_votes": 2,
-  "unknown_votes": 2,
+  "total_votes": 3,
+  "unknown_votes": 3,
   "yes_votes": 0
  },
  {
@@ -8463,9 +8603,9 @@
   "yes_votes": 1
  },
  {
-  "no_votes": 0,
+  "no_votes": 1,
   "pkg": "com.samsung.android.themecenter",
-  "total_votes": 4,
+  "total_votes": 5,
   "unknown_votes": 2,
   "yes_votes": 2
  },
@@ -8486,8 +8626,8 @@
  {
   "no_votes": 0,
   "pkg": "com.samsung.android.wallpaper.res",
-  "total_votes": 2,
-  "unknown_votes": 2,
+  "total_votes": 3,
+  "unknown_votes": 3,
   "yes_votes": 0
  },
  {
@@ -8500,8 +8640,8 @@
  {
   "no_votes": 0,
   "pkg": "com.samsung.android.wifi.p2paware.resources",
-  "total_votes": 2,
-  "unknown_votes": 2,
+  "total_votes": 3,
+  "unknown_votes": 3,
   "yes_votes": 0
  },
  {
@@ -8514,9 +8654,9 @@
  {
   "no_votes": 0,
   "pkg": "com.samsung.chn.apps.devicemanagement",
-  "total_votes": 2,
+  "total_votes": 4,
   "unknown_votes": 2,
-  "yes_votes": 0
+  "yes_votes": 2
  },
  {
   "no_votes": 0,
@@ -8528,8 +8668,8 @@
  {
   "no_votes": 0,
   "pkg": "com.samsung.cmh",
-  "total_votes": 2,
-  "unknown_votes": 2,
+  "total_votes": 3,
+  "unknown_votes": 3,
   "yes_votes": 0
  },
  {
@@ -8554,6 +8694,20 @@
   "yes_votes": 2
  },
  {
+  "no_votes": 1,
+  "pkg": "com.samsung.klmsagent",
+  "total_votes": 1,
+  "unknown_votes": 0,
+  "yes_votes": 0
+ },
+ {
+  "no_votes": 0,
+  "pkg": "com.samsung.oda.service",
+  "total_votes": 1,
+  "unknown_votes": 1,
+  "yes_votes": 0
+ },
+ {
   "no_votes": 2,
   "pkg": "com.samsung.preloadapp",
   "total_votes": 2,
@@ -8563,8 +8717,8 @@
  {
   "no_votes": 0,
   "pkg": "com.samsung.sec.android.application.csc",
-  "total_votes": 2,
-  "unknown_votes": 2,
+  "total_votes": 3,
+  "unknown_votes": 3,
   "yes_votes": 0
  },
  {
@@ -8584,8 +8738,8 @@
  {
   "no_votes": 0,
   "pkg": "com.sec.android.app.SecSetupWizard",
-  "total_votes": 2,
-  "unknown_votes": 2,
+  "total_votes": 3,
+  "unknown_votes": 3,
   "yes_votes": 0
  },
  {
@@ -8619,8 +8773,8 @@
  {
   "no_votes": 0,
   "pkg": "com.sec.android.app.qsfastpairoverlay",
-  "total_votes": 2,
-  "unknown_votes": 2,
+  "total_votes": 3,
+  "unknown_votes": 3,
   "yes_votes": 0
  },
  {
@@ -8647,15 +8801,29 @@
  {
   "no_votes": 0,
   "pkg": "com.sec.android.diagmonagent",
-  "total_votes": 2,
-  "unknown_votes": 2,
+  "total_votes": 3,
+  "unknown_votes": 3,
   "yes_votes": 0
  },
  {
   "no_votes": 0,
   "pkg": "com.sec.android.gallery3d",
-  "total_votes": 2,
-  "unknown_votes": 2,
+  "total_votes": 3,
+  "unknown_votes": 3,
+  "yes_votes": 0
+ },
+ {
+  "no_votes": 0,
+  "pkg": "com.sec.android.mimage.photoretouching",
+  "total_votes": 1,
+  "unknown_votes": 1,
+  "yes_votes": 0
+ },
+ {
+  "no_votes": 0,
+  "pkg": "com.sec.android.provider.badge",
+  "total_votes": 1,
+  "unknown_votes": 1,
   "yes_votes": 0
  },
  {
@@ -8666,9 +8834,9 @@
   "yes_votes": 0
  },
  {
-  "no_votes": 4,
+  "no_votes": 5,
   "pkg": "com.sec.android.soagent",
-  "total_votes": 4,
+  "total_votes": 5,
   "unknown_votes": 0,
   "yes_votes": 0
  },
@@ -8677,6 +8845,13 @@
   "pkg": "com.sec.android.yellowpage",
   "total_votes": 3,
   "unknown_votes": 3,
+  "yes_votes": 0
+ },
+ {
+  "no_votes": 0,
+  "pkg": "com.sec.automation",
+  "total_votes": 1,
+  "unknown_votes": 1,
   "yes_votes": 0
  },
  {
@@ -8703,8 +8878,8 @@
  {
   "no_votes": 0,
   "pkg": "com.sec.sve",
-  "total_votes": 1,
-  "unknown_votes": 1,
+  "total_votes": 2,
+  "unknown_votes": 2,
   "yes_votes": 0
  },
  {
@@ -8717,8 +8892,8 @@
  {
   "no_votes": 0,
   "pkg": "com.sec.usbsettings",
-  "total_votes": 2,
-  "unknown_votes": 2,
+  "total_votes": 3,
+  "unknown_votes": 3,
   "yes_votes": 0
  },
  {
@@ -8771,9 +8946,9 @@
   "yes_votes": 11
  },
  {
-  "no_votes": 2,
+  "no_votes": 3,
   "pkg": "com.sonymobile.launcher",
-  "total_votes": 2,
+  "total_votes": 3,
   "unknown_votes": 0,
   "yes_votes": 0
  },
@@ -10262,9 +10437,9 @@
   "yes_votes": 7
  },
  {
-  "no_votes": 6,
+  "no_votes": 7,
   "pkg": "com.xiaomi.mi_connect_service",
-  "total_votes": 26,
+  "total_votes": 27,
   "unknown_votes": 4,
   "yes_votes": 16
  },
@@ -10278,9 +10453,9 @@
  {
   "no_votes": 2,
   "pkg": "com.xiaomi.micloud.sdk",
-  "total_votes": 8,
+  "total_votes": 9,
   "unknown_votes": 1,
-  "yes_votes": 5
+  "yes_votes": 6
  },
  {
   "no_votes": 2,
@@ -10425,8 +10600,8 @@
  {
   "no_votes": 5,
   "pkg": "com.xiaomi.trustservice",
-  "total_votes": 22,
-  "unknown_votes": 1,
+  "total_votes": 23,
+  "unknown_votes": 2,
   "yes_votes": 16
  },
  {
@@ -10647,9 +10822,9 @@
   "yes_votes": 9
  },
  {
-  "no_votes": 9,
+  "no_votes": 10,
   "pkg": "miui.systemui.plugin",
-  "total_votes": 11,
+  "total_votes": 12,
   "unknown_votes": 0,
   "yes_votes": 2
  },
@@ -10717,9 +10892,9 @@
   "yes_votes": 2
  },
  {
-  "no_votes": 30,
+  "no_votes": 31,
   "pkg": "org.ifaa.aidl.manager",
-  "total_votes": 38,
+  "total_votes": 39,
   "unknown_votes": 0,
   "yes_votes": 8
  },

@@ -506,6 +506,17 @@
   "token_count": 0
  },
  {
+  "amount_exact": 6.0,
+  "amount_yuan": 6,
+  "anonymous": true,
+  "created_at": "2026-12-31T07:25:00.000000Z",
+  "id": 1798702000123456,
+  "kind": "money",
+  "name": "",
+  "owner": "wechat-anon-lianhaiyun",
+  "token_count": 0
+ },
+ {
   "amount_exact": 1.0,
   "amount_yuan": 1,
   "anonymous": false,
@@ -856,160 +867,6 @@
   "name": "江海有钱",
   "owner": "15073",
   "token_count": 3000
- },
- {
-  "amount_exact": 11.0,
-  "amount_yuan": 11,
-  "anonymous": false,
-  "created_at": "2026-11-02T08:00:00.000000Z",
-  "id": 889970010001,
-  "kind": "money",
-  "name": "林深",
-  "owner": "990001",
-  "token_count": 0
- },
- {
-  "amount_exact": 12.0,
-  "amount_yuan": 12,
-  "anonymous": false,
-  "created_at": "2026-11-03T08:00:00.000000Z",
-  "id": 889970010002,
-  "kind": "money",
-  "name": "林深",
-  "owner": "990001",
-  "token_count": 0
- },
- {
-  "amount_exact": 13.0,
-  "amount_yuan": 13,
-  "anonymous": false,
-  "created_at": "2026-11-04T08:00:00.000000Z",
-  "id": 889970010003,
-  "kind": "money",
-  "name": "林深",
-  "owner": "990001",
-  "token_count": 0
- },
- {
-  "amount_exact": 11.0,
-  "amount_yuan": 11,
-  "anonymous": false,
-  "created_at": "2026-11-02T08:00:00.000000Z",
-  "id": 889970020001,
-  "kind": "money",
-  "name": "晚风",
-  "owner": "990002",
-  "token_count": 0
- },
- {
-  "amount_exact": 12.0,
-  "amount_yuan": 12,
-  "anonymous": false,
-  "created_at": "2026-11-03T08:00:00.000000Z",
-  "id": 889970020002,
-  "kind": "money",
-  "name": "晚风",
-  "owner": "990002",
-  "token_count": 0
- },
- {
-  "amount_exact": 11.0,
-  "amount_yuan": 11,
-  "anonymous": false,
-  "created_at": "2026-11-02T08:00:00.000000Z",
-  "id": 889970030001,
-  "kind": "money",
-  "name": "Mori",
-  "owner": "990003",
-  "token_count": 0
- },
- {
-  "amount_exact": 11.0,
-  "amount_yuan": 11,
-  "anonymous": false,
-  "created_at": "2026-11-02T08:00:00.000000Z",
-  "id": 889970040001,
-  "kind": "money",
-  "name": "白昼",
-  "owner": "990004",
-  "token_count": 0
- },
- {
-  "amount_exact": 12.0,
-  "amount_yuan": 12,
-  "anonymous": false,
-  "created_at": "2026-11-03T08:00:00.000000Z",
-  "id": 889970040002,
-  "kind": "money",
-  "name": "白昼",
-  "owner": "990004",
-  "token_count": 0
- },
- {
-  "amount_exact": 13.0,
-  "amount_yuan": 13,
-  "anonymous": false,
-  "created_at": "2026-11-04T08:00:00.000000Z",
-  "id": 889970040003,
-  "kind": "money",
-  "name": "白昼",
-  "owner": "990004",
-  "token_count": 0
- },
- {
-  "amount_exact": 14.0,
-  "amount_yuan": 14,
-  "anonymous": false,
-  "created_at": "2026-11-05T08:00:00.000000Z",
-  "id": 889970040004,
-  "kind": "money",
-  "name": "白昼",
-  "owner": "990004",
-  "token_count": 0
- },
- {
-  "amount_exact": 11.0,
-  "amount_yuan": 11,
-  "anonymous": false,
-  "created_at": "2026-11-02T08:00:00.000000Z",
-  "id": 889970050001,
-  "kind": "money",
-  "name": "予安",
-  "owner": "990005",
-  "token_count": 0
- },
- {
-  "amount_exact": 12.0,
-  "amount_yuan": 12,
-  "anonymous": false,
-  "created_at": "2026-11-03T08:00:00.000000Z",
-  "id": 889970050002,
-  "kind": "money",
-  "name": "予安",
-  "owner": "990005",
-  "token_count": 0
- },
- {
-  "amount_exact": 11.0,
-  "amount_yuan": 11,
-  "anonymous": false,
-  "created_at": "2026-11-02T08:00:00.000000Z",
-  "id": 889970060001,
-  "kind": "money",
-  "name": "七弦",
-  "owner": "990006",
-  "token_count": 0
- },
- {
-  "amount_exact": 11.0,
-  "amount_yuan": 11,
-  "anonymous": false,
-  "created_at": "2026-11-02T08:00:00.000000Z",
-  "id": 889970070001,
-  "kind": "money",
-  "name": "尘与星",
-  "owner": "990007",
-  "token_count": 0
  },
  {
   "amount_exact": 0.0,

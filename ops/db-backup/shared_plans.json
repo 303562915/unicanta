@@ -154,5 +154,17 @@
   "summary": "系统优化工具",
   "title": "系统工具",
   "updated_at": "2026-12-31T01:35:32.347000Z"
+ },
+ {
+  "apps_json": "[{\"package\":\"mt.modder.hub\",\"name\":\"Modder Hub\",\"version\":\"2.26.12 (4) (2612046)\",\"source\":\"mt.modder.hub\",\"icon\":\"\",\"url\":\"https://modder-hub.blogspot.com/?m=1\",\"note\":\"\",\"status\":\"\"}]",
+  "author": "Bad_Apple",
+  "author_id": "13874",
+  "created_at": "2026-12-31T06:39:20.832000Z",
+  "id": 1798699160832030,
+  "model": "Xiaomi 15",
+  "rom": "hyperos",
+  "summary": "国外破解MT管理器的大佬做的文件管理器，很好用",
+  "title": "modder hub文件管理器",
+  "updated_at": "2026-12-31T06:39:52.676000Z"
  }
 ]
