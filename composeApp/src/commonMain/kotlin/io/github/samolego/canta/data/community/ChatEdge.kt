@@ -27,6 +27,7 @@ private val CHAT_EDGE_FUNCTIONS: Set<String> = setOf(
     // 群管理
     "dm_open", "group_create", "group_add_members", "group_kick_member", "group_rename",
     "group_set_announcement", "group_set_intro", "group_set_avatar", "group_set_allow_image",
+    "group_set_send_locked",
     "conversation_leave", "conversation_hide", "group_invite_create", "group_invite_join",
     "chat_purge_images",
 )

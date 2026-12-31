@@ -328,6 +328,7 @@ import io.github.samolego.canta.generated.resources.chat_share_plan
 import io.github.samolego.canta.generated.resources.chat_share_recommend
 import io.github.samolego.canta.generated.resources.chat_error_network
 import io.github.samolego.canta.generated.resources.chat_error_backend
+import io.github.samolego.canta.generated.resources.chat_group_muted
 import io.github.samolego.canta.generated.resources.chat_quote_card
 import io.github.samolego.canta.generated.resources.chat_quote_expired
 import io.github.samolego.canta.generated.resources.chat_quote_image
@@ -2388,7 +2389,10 @@ fun ChatScreen(
     // 能不能发图：私聊一直可以；群里看群主那个「允许群成员发图片」开关（detail.allowImage）。
     // 关着的时候后端 `message_send_image` 也会拒，所以这里是把后端那条裁决先说给人听，
     // 不是"偷偷藏一个按钮"。群主自己不受限（后端也放他过）：他要能先把图放进群里。
-    val imagesAllowed = !grouped || detail?.allowImage == true || detail?.isOwner(owner) == true
+    // 群主开启全员禁言后，普通成员只能查看；输入区直接换成一行说明，不再让人打完字才被拒。
+    val sendLocked = grouped && detail?.sendLocked == true && detail?.isOwner(owner) != true
+    val chatGroupMutedHint = stringResource(Res.string.chat_group_muted)
+    val imagesAllowed = !sendLocked && (!grouped || detail?.allowImage == true || detail?.isOwner(owner) == true)
     // 标题：形参空的时候用详情里的群名，都空就叫「私聊」；人数优先用调用方给的，没有数成员。
     val heading = if (grouped) {
         detail?.title.orEmpty().ifBlank { title }.ifBlank { stringResource(Res.string.chat_group_fallback) }
@@ -3056,7 +3060,7 @@ fun ChatScreen(
                     }
                 }
             }
-            if (!blocked && setupGate.ready) {
+            if (!blocked && setupGate.ready && !sendLocked) {
                 if (showMore && imagesAllowed) {
                     ChatRecentPhotos(recentChatPhotos) { id ->
                         if (!sendingImage) selectedRecentPhoto = id
@@ -3184,7 +3188,8 @@ fun ChatScreen(
                 fieldFocus = composerFocus,
                 blocked = blocked,
                 // 没设名字/头像：输入栏整条换成一行说明，和拉黑同一个形状。
-                gateHint = setupGate.prompt,
+                // 群主开启禁言时，普通成员也换成只读说明。
+                gateHint = setupGate.prompt.ifEmpty { if (sendLocked) chatGroupMutedHint else "" },
             )
             if (showEmotions) {
                 // 表情面板：挂在输入栏**下面**，和「更多」面板同一侧——输入栏留在原位，

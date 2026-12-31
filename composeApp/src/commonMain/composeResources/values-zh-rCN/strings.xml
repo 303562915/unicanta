@@ -1051,6 +1051,7 @@
     <string name="chat_send_to_chat">发送到当前聊天</string>
     <string name="chat_empty">还没有消息，打个招呼吧</string>
     <string name="chat_empty_hint">这里只显示你和对方（或群里）说过的话。</string>
+    <string name="chat_group_muted">群主已开启禁言，当前只能查看</string>
     <string name="chat_me">我</string>
     <string name="chat_retracted">该消息已撤回</string>
     <string name="chat_image_expired">图片已过期（只保留 10 天）</string>
@@ -2077,6 +2078,9 @@
     <string name="gs_allow_images">允许群成员发图片</string>
     <string name="gs_allow_images_on">成员可以在群里发图</string>
     <string name="gs_allow_images_off">关着：只有你能发图</string>
+    <string name="gs_send_locked">全员禁言</string>
+    <string name="gs_send_locked_on">已开启：除群主外不能发言</string>
+    <string name="gs_send_locked_off">已关闭：群成员可以发言</string>
     <string name="gs_clear_history">清空聊天记录</string>
     <string name="gs_clear_sub">只清本机，对方那边一条不少</string>
     <string name="gs_report">举报</string>
