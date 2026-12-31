@@ -103,6 +103,8 @@ async function listReports(request, env) {
     binds.push(userId);
   } else if (scope === "fixed") {
     where.push("status = 'fixed'");
+  } else {
+    where.push("status <> 'fixed'");
   }
   if (before !== null) {
     where.push("id < CAST(? AS INTEGER)");

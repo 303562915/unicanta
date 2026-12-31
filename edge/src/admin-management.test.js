@@ -418,7 +418,7 @@ describe("软件反馈 — 客户端与后台共用同一份状态", () => {
     expect((await authed(env, "bug-report-permanent-delete", { id: item.id }, editor)).status).toBe(403);
     expect((await authed(env, "bug-report-restore", { id: item.id }, editor)).status).toBe(200);
 
-    expect((await call(env, { query: "?scope=all" })).json.items).toMatchObject([{ id: item.id }]);
+    expect((await call(env, { query: "?scope=all" })).json.items).toEqual([]);
     expect((await call(env, { query: "?scope=fixed" })).json.items).toMatchObject([{ id: item.id }]);
     expect((await call(env, { query: "?scope=mine", identity: token })).json.items).toMatchObject([{ id: item.id }]);
     expect((await authed(env, "bug-reports-list", {}, reader)).json.total).toBe(1);

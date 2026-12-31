@@ -399,8 +399,16 @@ private fun BugFeedbackCard(
         }
         if (report.replies.isNotEmpty()) {
             HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.45f))
-            report.replies.forEach { reply ->
-                BugFeedbackReplyRow(reply)
+            val visibleReplies = if (expanded) report.replies else listOf(report.replies.last())
+            visibleReplies.forEach { reply ->
+                BugFeedbackReplyRow(
+                    reply = reply,
+                    onClick = if (!expanded && report.replies.size > 1) {
+                        { expanded = true }
+                    } else {
+                        null
+                    },
+                )
             }
         }
         if (expanded && allowReply) {
@@ -465,12 +473,13 @@ private fun BugFeedbackCard(
 
 @OptIn(ExperimentalTime::class)
 @Composable
-private fun BugFeedbackReplyRow(reply: BugFeedbackReply) {
+private fun BugFeedbackReplyRow(reply: BugFeedbackReply, onClick: (() -> Unit)? = null) {
     val scheme = MaterialTheme.colorScheme
     val bubble = scheme.primaryContainer
     val bubbleText = scheme.onPrimaryContainer
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
