@@ -669,12 +669,12 @@ class SocialRepository(
      *
      * 回来的人都算 [SocialPerson.followsMe]：他出现在这个列表里，本来就是因为他关注了 [owner]。
      */
-    suspend fun followersOf(owner: String): List<SocialPerson> =
-        people("followers_of", owner, followsMe = true)
+    suspend fun followersOf(owner: String, notificationsOnly: Boolean = false): List<SocialPerson> =
+        people("followers_of", owner, followsMe = true, notificationsOnly = notificationsOnly)
 
     /** Result and failure category captured for this follower request, independent of later repository calls. */
-    suspend fun followersOfResult(owner: String): PeopleResult =
-        peopleResult("followers_of", owner, followsMe = true, recordStatus = false)
+    suspend fun followersOfResult(owner: String, notificationsOnly: Boolean = false): PeopleResult =
+        peopleResult("followers_of", owner, followsMe = true, recordStatus = false, notificationsOnly = notificationsOnly)
 
     /**
      * [owner] 关注的人，一个一行；拉不到就是空列表。
@@ -2164,8 +2164,9 @@ class SocialRepository(
         owner: String,
         iFollow: Boolean = false,
         followsMe: Boolean = false,
+        notificationsOnly: Boolean = false,
     ): List<SocialPerson> =
-        (peopleResult(name, owner, iFollow, followsMe) as? PeopleResult.Success)?.people.orEmpty()
+        (peopleResult(name, owner, iFollow, followsMe, notificationsOnly = notificationsOnly) as? PeopleResult.Success)?.people.orEmpty()
 
     sealed interface PeopleResult {
         data class Success(val people: List<SocialPerson>) : PeopleResult
@@ -2179,9 +2180,13 @@ class SocialRepository(
         iFollow: Boolean = false,
         followsMe: Boolean = false,
         recordStatus: Boolean = true,
+        notificationsOnly: Boolean = false,
     ): PeopleResult {
         if (owner.isEmpty()) return PeopleResult.Success(emptyList())
-        val body = buildJsonObject { put("p_owner", owner) }.toString()
+        val body = buildJsonObject {
+            put("p_owner", owner)
+            if (notificationsOnly) put("p_notifications", true)
+        }.toString()
         // 只走边缘（`/api/v1/followers` / `/api/v1/following`，POST 收同一份 `p_owner`）：
         // 回**裸数组**，每行就是 `owner` / `name` / `created_at` / `follows_me` / `i_follow`，
         // 与 `followers_of` / `following_of` 逐键相同 —— 所以 [peopleOf] 一份解析两边共用。

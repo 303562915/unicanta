@@ -46,6 +46,7 @@ class FakeD1 {
     this.follows = [];
     this.followsSnapshot = [];
     this.hiddenFollows = new Map();
+    this.inboxClear = new Map();
     this.throttle = new Map();
     this.bans = new Map(banned.map((id) => [id, { user_id: id }]));
     this.plans = [];
@@ -265,10 +266,15 @@ class FakeD1 {
       const edge = (a, b) => (rows.some((row) => row.follower === a && row.followee === b) ? 1 : 0);
       return { rows: [{ i_follow: edge(viewer, owner), follows_me: edge(owner2, viewer2) }], changes: 0 };
     }
+    if (sql.includes("SELECT cleared_at FROM inbox_clear")) {
+      const clearedAt = this.inboxClear.get(String(args[0]));
+      return { rows: clearedAt ? [{ cleared_at: clearedAt }] : [], changes: 0 };
+    }
     if (sql.includes("FROM identity_follow_effective f") && sql.includes("f.follower AS owner")) {
       const owner = args[0];
+      const clearedAt = args[1] ?? null;
       const rows = this.effectiveFollows()
-        .filter((row) => row.followee === owner)
+        .filter((row) => row.followee === owner && (!clearedAt || row.created_at > clearedAt))
         .map((row) => ({
           owner: row.follower,
           name: this.principals.get(row.follower)?.display_name ?? "",
@@ -780,6 +786,35 @@ describe("profile-write / followers_of & following_of", () => {
     const result = await send(db, "/api/v1/followers", { method: "POST", token: BOB_TOKEN, body: { p_owner: ALICE } });
     expect(result.status).toBe(200);
     expect((await send(db, `/api/v1/followers?owner=${BOB}`, { token: ALICE_TOKEN })).status).toBe(403);
+  });
+
+  it("通知视图只隐藏清除前的关注，普通粉丝列表不受影响", async () => {
+    const db = await seeded();
+    db.principals.set("10003", {
+      user_id: "10003", display_name: "Carol", created_at: "2026-12-03T00:00:00.000Z", last_seen_at: "",
+    });
+    db.follows.push(
+      { follower: BOB, followee: ALICE, created_at: "2026-12-10T00:00:00.000000Z" },
+      { follower: "10003", followee: ALICE, created_at: "2027-01-01T00:00:00.000000Z" },
+    );
+    db.inboxClear.set(ALICE, "2026-12-31T00:00:00.000000Z");
+
+    const notifications = await send(db, "/api/v1/followers", {
+      method: "POST", token: ALICE_TOKEN, body: { p_owner: ALICE, p_notifications: true },
+    });
+    expect(notifications.status).toBe(200);
+    expect(notifications.body.map((row) => row.owner)).toEqual(["10003"]);
+
+    const all = await send(db, "/api/v1/followers", {
+      method: "POST", token: ALICE_TOKEN, body: { p_owner: ALICE },
+    });
+    expect(all.status).toBe(200);
+    expect(all.body.map((row) => row.owner).sort()).toEqual([BOB, "10003"].sort());
+
+    const forbidden = await send(db, "/api/v1/followers", {
+      method: "POST", token: BOB_TOKEN, body: { p_owner: ALICE, p_notifications: true },
+    });
+    expect(forbidden.status).toBe(403);
   });
 });
 

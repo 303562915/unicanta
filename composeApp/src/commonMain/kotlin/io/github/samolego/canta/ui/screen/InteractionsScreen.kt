@@ -528,15 +528,18 @@ fun InteractionsScreen(
         if (section == InteractionSection.FOLLOWERS && !interactionCacheFresh(followersAt)) {
             followersLoading = true
             followersError = null
-            val fresh = social.followersOf(owner)
+            val generation = inboxGeneration
+            val fresh = social.followersOf(owner, notificationsOnly = true)
             val failure = interactionErrorOf(social.lastError, social.lastFailureWasNetwork, networkError, reasonTemplate)
-            // 失败不覆盖：缓存里那份关注名单比空列表有用，为什么没刷新由上面那一行说。
-            if (failure == null) {
-                followers = fresh
-                followersAt = currentTimeMillis()
-                commitCache()
+            if (generation == inboxGeneration) {
+                // 失败不覆盖：缓存里那份关注名单比空列表有用，为什么没刷新由上面那一行说。
+                if (failure == null) {
+                    followers = fresh
+                    followersAt = currentTimeMillis()
+                    commitCache()
+                }
+                followersError = failure
             }
-            followersError = failure
             followersLoading = false
         }
     }
@@ -649,6 +652,9 @@ fun InteractionsScreen(
                             inboxOffset = 0
                             summary = InboxSummary.EMPTY
                             inboxAt = currentTimeMillis()
+                            followers = emptyList()
+                            followersAt = currentTimeMillis()
+                            followersError = null
                             loadError = null
                             freshLoaded = false
                             likedRows = emptySet()
