@@ -394,6 +394,8 @@ function persistWatchPrefs(token) {
   if (!emailChanged && token === undefined && old.token) next.token = old.token;
   if (token) next.token = token;
   localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  if (form.email) localStorage.setItem("haoka-web-watch-email", form.email);
+  else localStorage.removeItem("haoka-web-watch-email");
 }
 let watchSaveTimer = null;
 let watchSaving = false;
@@ -471,7 +473,10 @@ $("historyList").addEventListener("click", (event) => {
   const row = event.target.closest("[data-history-product]");
   if (row && row.dataset.historyProduct) openDetail(row.dataset.historyProduct);
 });
-$("watchBtn").addEventListener("click", () => openSheet("watchBackdrop"));
+$("watchBtn").addEventListener("click", () => {
+  $("email").value = localStorage.getItem("haoka-web-watch-email") || $("email").value;
+  openSheet("watchBackdrop");
+});
 $("watchClose").addEventListener("click", () => closeSheet("watchBackdrop"));
 $("updatesBtn").addEventListener("click", () => { renderHistory(); openSheet("updatesBackdrop"); });
 $("updatesClose").addEventListener("click", () => closeSheet("updatesBackdrop"));
@@ -486,7 +491,13 @@ $("subscribeBtn").addEventListener("click", async () => {
   persistWatchPrefs();
   await saveWatchSubscription(false);
 });
+let agentSaveTimer = null;
 $("saveAgentEmail").addEventListener("click", applyAgentEmail);
+$("agentEmail").addEventListener("input", () => {
+  const value = $("agentEmail").value.trim();
+  clearTimeout(agentSaveTimer);
+  if (!value || validEmail(value)) agentSaveTimer = setTimeout(applyAgentEmail, 700);
+});
 $("agentEmail").addEventListener("keydown", (event) => {
   if (event.key === "Enter") { event.preventDefault(); applyAgentEmail(); }
 });
@@ -500,6 +511,8 @@ for (const option of categoryOptions) {
   state.agentEmail = savedAgent;
   $("agentEmail").value = savedAgent;
   updateAgentHint();
+  const savedWatchEmail = localStorage.getItem("haoka-web-watch-email") || "";
+  if (savedWatchEmail) $("email").value = savedWatchEmail;
   const saved = localStorage.getItem(STORAGE_KEY);
   if (saved) {
     try {
