@@ -211,7 +211,7 @@ fun AccountCenter(
             Spacer(Modifier.height(14.dp))
             SettingsGroup(title = "账号找回") {
                 Text(
-                    text = "现在推荐用邮箱找回：通过邮箱验证码即可重置 UniCanta 登录密码。旧版恢复码是老版本留下的备用找回方式，只有以前设置过恢复码的老用户才需要；它不是登录密码。",
+                    text = "现在推荐用邮箱找回：通过邮箱验证码即可重置 UniCanta 登录密码。如果你以前在旧版本个人主页设置过「密码」，那个密码就是现在的旧版恢复码；它不是登录密码。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
@@ -232,7 +232,7 @@ fun AccountCenter(
                 } else {
                     Text(
                         text = if (email.isBlank()) {
-                            "建议先绑定邮箱，用邮箱验证码找回账号；旧版恢复码只保留给以前设置过的老用户。"
+                            "建议先绑定邮箱，用邮箱验证码找回账号；如果你以前在旧版本设置过「密码」，那个密码就是旧版恢复码。"
                         } else {
                             "你已绑定邮箱，可以直接用邮箱找回账号，无需设置旧版恢复码。"
                         },
