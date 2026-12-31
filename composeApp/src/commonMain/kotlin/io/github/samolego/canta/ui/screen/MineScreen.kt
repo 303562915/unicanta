@@ -59,6 +59,7 @@ import io.github.samolego.canta.generated.resources.mine_plan_count
 import io.github.samolego.canta.generated.resources.tab_frozen
 import io.github.samolego.canta.generated.resources.mine_plans
 import io.github.samolego.canta.generated.resources.mine_settings
+import io.github.samolego.canta.generated.resources.account_center_title
 import io.github.samolego.canta.generated.resources.telemetry_guide_title
 import io.github.samolego.canta.generated.resources.mine_setup_no_avatar
 import io.github.samolego.canta.generated.resources.mine_setup_no_name
@@ -140,6 +141,7 @@ fun MineScreen(
      * 整卡点击改成去主页之后，改资料这件事必须留一个明确的手指落点（见 [onOpenMyHome]）。
      */
     onOpenProfile: () -> Unit = {},
+    onOpenAccount: () -> Unit = {},
     /**
      * 打开**我自己的个人主页**（`UserProfileScreen`，也就是别人点我名字看到的那一页）。
      *
@@ -397,6 +399,11 @@ fun MineScreen(
             // 下半截单独一张卡：设置与关于是"改应用本身"的两件事，和上面那几项不是一类。
             // 分开摆之后，它们落在整页最下面，手指找它们时不用在一张五行的卡里挑。
             AppLinkGroup {
+                AppLinkGroupRow(
+                    glyph = FlGlyphs.lock,
+                    title = stringResource(Res.string.account_center_title),
+                    onClick = onOpenAccount,
+                )
                 AppLinkGroupRow(
                     glyph = FlGlyphs.settings,
                     title = stringResource(Res.string.mine_settings),

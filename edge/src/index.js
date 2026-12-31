@@ -41,6 +41,7 @@ import { haokaSync } from "./haoka-sync.js";
 import { runHaokaCron } from "./haoka-catalog.js";
 import { profileEmail } from "./user-email.js";
 import { userEmailAuth } from "./user-email-auth.js";
+import { accountDevices } from "./account-devices.js";
 import { favoriteApps, notifyFavoriteAppComments } from "./favorite-apps.js";
 import { favoriteAirports, notifyFavoriteAirportComments, notifyFavoriteAirportPromos } from "./favorite-airports.js";
 import { favoritesSync } from "./favorites.js";
@@ -131,6 +132,7 @@ function domainOfPath(pathname) {
     || pathname === "/api/v1/profile-avatar"
     || pathname === "/api/v1/profile-bio"
     || pathname === "/api/v1/follow"
+    || pathname === "/api/v1/account-devices"
   ) return "account";
   // 0023 的两个提交口与推荐下载元数据写口归 submit；总闸只拦非 GET。
   if (pathname === "/api/v1/browser-vault") return "browser";
@@ -502,6 +504,7 @@ export default {
     if (url.pathname === "/api/v1/haoka-sync") return haokaSync(request, env);
     if (url.pathname === "/api/v1/profile-email") return profileEmail(request, env);
     if (url.pathname === "/api/v1/email-account") return userEmailAuth(request, env);
+    if (url.pathname === "/api/v1/account-devices") return accountDevices(request, env);
     if (url.pathname === "/api/v1/browser-vault") return browserVault(request, env);
     if (url.pathname === "/api/v1/favorite-apps") return favoriteApps(request, env);
     if (url.pathname === "/api/v1/favorite-airports") return favoriteAirports(request, env);
