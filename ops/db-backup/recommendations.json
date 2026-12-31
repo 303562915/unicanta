@@ -435,7 +435,7 @@
   "url": "https://github.com/WWRJ3321/IRISMusic"
  },
  {
-  "agree": 3,
+  "agree": 4,
   "applied": false,
   "author": "ckdxj",
   "author_id": "38679",
@@ -613,6 +613,21 @@
   "name": "GitApps",
   "summary": "github应用商店，下载文件比komi快",
   "url": "https://github.com/lhjyxy/GitApps"
+ },
+ {
+  "agree": 0,
+  "applied": false,
+  "author": "elias",
+  "author_id": "10003",
+  "category": "tools",
+  "created_at": "2026-12-31T16:27:00.139000Z",
+  "disagree": 0,
+  "icon": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/%E6%8E%A8%E8%8D%90%E5%9B%BE%E6%A0%87/cameleonnbss-dolphy-enhanced.png",
+  "id": 1798734420139034,
+  "license": "",
+  "name": "dolphy-enhanced",
+  "summary": "小海豚渗透软件",
+  "url": "https://github.com/cameleonnbss/dolphy-enhanced"
  },
  {
   "agree": 37,
