@@ -1656,8 +1656,8 @@
   "id": 8,
   "kind": "airport",
   "name": "赔钱机场",
-  "rating_count": 41,
-  "stars": 4.29,
+  "rating_count": 42,
+  "stars": 4.26,
   "summary": "",
   "url": "https://xn--mes358aby2apfg.com/register?code=JEq76N5S&cover=sfw"
  },
@@ -1835,7 +1835,7 @@
    "speed": "",
    "traffic": ""
   },
-  "disagrees": 0,
+  "disagrees": 1,
   "id": 87,
   "kind": "airport",
   "name": "快雷GO",

@@ -576,13 +576,16 @@ fun MessagesScreen(
     // 同档），比"退出再进"快得多，又不至于把每分钟的后端额度吃满（一次刷新是三四个查询）。
     LaunchedEffect(owner) {
         if (owner.isEmpty()) return@LaunchedEffect
+        var pollTicks = 0
         while (true) {
             delay(MessagePollMs)
             // 在后台就一次都不发：回到前台时 ON_RESUME 那一支会立刻补一次全量，漏不掉东西。
             if (!inForeground) continue
             // 上一趟还在走就别戳：戳一下等于把它取消重来，见 loadBusy 的注释。
             if (!loadBusy) {
-                pollSince.value = sinceOf(conversations)
+                pollTicks++
+                // 每 5 分钟一次全量，把已被移出的群从本地列表清掉；其余拍走增量省读行数。
+                pollSince.value = if (pollTicks % 5 == 0) null else sinceOf(conversations)
                 reloads++
             }
         }

@@ -135,6 +135,9 @@ import io.github.samolego.canta.data.community.FavoritesSyncApi
 import io.github.samolego.canta.data.community.MAIL_PREF_AIRPORT_PREFIX
 import io.github.samolego.canta.data.community.MAIL_PREF_APP_PREFIX
 import io.github.samolego.canta.data.community.UserEmailStore
+import io.github.samolego.canta.data.community.AccountDevices
+import io.github.samolego.canta.ui.screen.AccountCenter
+import io.github.samolego.canta.ui.screen.AccountRoute
 import io.github.samolego.canta.data.community.refreshFavoriteAirportUpdates
 import io.github.samolego.canta.data.community.refreshFavoriteAppUpdates
 import io.github.samolego.canta.data.community.refreshFavoriteUpdates
@@ -3210,6 +3213,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onOpenAbout = { navController.navigate(Screen.About.route) },
                     // 身份卡上的**头像**与**右边那支笔**才进改资料那一页：改名与换头像都在那儿。
                     onOpenProfile = { navController.navigate(Screen.Profile.route) },
+                    onOpenAccount = { navController.navigate(AccountRoute) },
                     // 身份卡正文（名字那一片）去**我自己的个人主页**：别人点我名字看到的就是那一页
                     // （作品、收藏、关注、留言）。
                     //
@@ -3326,13 +3330,26 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onOpenProfile = { profileOwner -> navController.navigate(Screen.Uploader.routeFor(profileOwner)) },
                 )
             }
+            backPreviewComposable(route = AccountRoute) {
+                val devices = remember {
+                    AccountDevices(deps.httpClient, { DeviceIdentity.ensure(deps.settings) }, { platform.deviceKey() })
+                }
+                AccountCenter(
+                    owner = writtenIdentity.owner,
+                    emailStore = userEmailStore,
+                    devices = devices,
+                    onEmailLogin = { email, password -> settingsViewModel.loginWithEmail(userEmailStore, email, password) },
+                    onSet = { settingsViewModel.setRecoveryCode(it) },
+                    onRestore = { settingsViewModel.restoreWithRecoveryCode(it) },
+                    onBack = { navController.navigateUp() },
+                )
+            }
             backPreviewComposable(route = Screen.Profile.route) {
                 val profileIdentity = writtenIdentity
                 var profilePlanCount by remember(profileIdentity) { mutableStateOf<Int?>(null) }
                 var profileCommentCount by remember(profileIdentity) { mutableStateOf<Int?>(null) }
                 var profileBio by remember(profileIdentity) { mutableStateOf("") }
                 val myName by settingsViewModel.userName.collectAsStateWithLifecycle()
-                val recoveryCodeSet by settingsViewModel.recoveryCodeSet.collectAsStateWithLifecycle()
                 LaunchedEffect(profileIdentity) {
                     val owner = profileIdentity.owner
                     if (owner.isNotEmpty()) {
@@ -3352,14 +3369,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     }
                 }
                 ProfileScreen(
-                    // 恢复码那一行要显示「已设置 / 未设置」：读的是本机那份副本在不在。
-                    recoveryCodeSet = recoveryCodeSet,
-                    // 设备标识不可用（空/全零/全 F）才劝人设密码：那种机器的身份只靠一份能被删掉的文件。
-                    deviceKeyStable = platform.deviceKeyIsStable(),
-                    // 账号邮箱：绑定后澎湃更新与收藏应用新评论提醒共用它。
-                    emailStore = userEmailStore,
-                    // 弹窗里给用户看一眼原值：读不读得到，就是他这台机器要不要密码的原因。
-                    androidId = deps.platform.androidId(),
+                    onOpenAccount = { navController.navigate(AccountRoute) },
                     // 头像上传走图床，那条路在 SocialRepository 上（PlanRepository 没有上传口）。
                     repository = socialRepository,
                     owner = profileIdentity.owner,
@@ -3384,11 +3394,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onNavigateBack = { navController.navigateUp() },
                     // 没设名字/头像就发不了言，这一页是设它们的地方。
                     setupGate = setupGate,
-                    onSetRecoveryCode = { code -> settingsViewModel.setRecoveryCode(code) },
-                    onRestoreWithCode = { code -> settingsViewModel.restoreWithRecoveryCode(code) },
-                    onEmailLogin = { email, password ->
-                        settingsViewModel.loginWithEmail(userEmailStore, email, password)
-                    },
                 )
             }
             backPreviewComposable(route = Screen.Settings.route) {
