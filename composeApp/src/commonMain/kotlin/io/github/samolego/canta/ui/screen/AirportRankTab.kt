@@ -68,6 +68,7 @@ import io.github.samolego.canta.generated.resources.ar_down
 import io.github.samolego.canta.generated.resources.ar_like_failed
 import io.github.samolego.canta.generated.resources.ar_list_failed
 import io.github.samolego.canta.generated.resources.ar_list_caption
+import io.github.samolego.canta.generated.resources.ah_rank
 import io.github.samolego.canta.generated.resources.ah_rank_n
 import io.github.samolego.canta.generated.resources.ar_no_match
 import io.github.samolego.canta.generated.resources.ar_no_search_match
