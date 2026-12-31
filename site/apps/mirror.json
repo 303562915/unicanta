@@ -442,14 +442,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/thejaustin__ShizukuPlus/latest.apk"
     },
     {
-      "asset": "BiliPai-0.16.2.apk",
+      "asset": "BiliPai-0.16.3.apk",
       "name": "BiliPai",
       "package": "com.android.purebilibili",
       "repo": "jay3-yy/BiliPai",
-      "sha256": "826f108d86f95b9c88cdc5bb6d071c5c9205d3fa35e2c4a942ebaae6dce9c62a",
-      "size": 34278557,
-      "source": "https://github.com/jay3-yy/BiliPai/releases/download/v0.16.2/BiliPai-0.16.2.apk",
-      "tag": "v0.16.2",
+      "sha256": "61f3b4eb1a1352dedbf23ae19e6875745dadff5d6e7dfeea2458755ae06de3ef",
+      "size": 34324485,
+      "source": "https://github.com/jay3-yy/BiliPai/releases/download/v0.16.3/BiliPai-0.16.3.apk",
+      "tag": "v0.16.3",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/jay3-yy__BiliPai/latest.apk"
     },
     {
@@ -541,14 +541,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/rushiranpise__Shizuku-Next/latest.apk"
     },
     {
-      "asset": "SheepSkip-2.6.204.apk",
+      "asset": "SheepSkip-2.6.219.apk",
       "name": "羊跳跳",
       "package": "com.sheepskip.app",
       "repo": "Daoqingjun/SheepSkip",
-      "sha256": "9f7da83116bc0a6d8c9ccf4ba2da75f45275eacbaf79194df5d6089719391a08",
-      "size": 6128046,
-      "source": "https://github.com/Daoqingjun/SheepSkip/releases/download/v2.6.204/SheepSkip-2.6.204.apk",
-      "tag": "v2.6.204",
+      "sha256": "1805fb35d477b945b5b0d6e2b5bcb1c25ce1cb61c599c4f5b76159fdc99fd8e3",
+      "size": 6181294,
+      "source": "https://github.com/Daoqingjun/SheepSkip/releases/download/v2.6.219/SheepSkip-2.6.219.apk",
+      "tag": "v2.6.219",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/Daoqingjun__SheepSkip/latest.apk"
     },
     {
@@ -662,6 +662,17 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/T8RIN__ImageToolboxLite/latest.apk"
     },
     {
+      "asset": "MeKit_5.2.0.apk",
+      "name": "MemeKit",
+      "package": "Dev.MeKit.Tools",
+      "repo": "ShumaMeme/MemeKit",
+      "sha256": "b9e676d835c5d9943d89f6ab72ed86f90f42de111868ce0e5905bb3b0e47d1aa",
+      "size": 81814886,
+      "source": "https://github.com/ShumaMeme/MemeKit/releases/download/V5.2.0/MeKit_5.2.0.apk",
+      "tag": "V5.2.0",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/ShumaMeme__MemeKit/latest.apk"
+    },
+    {
       "asset": "missav-client-v1.0.0.apk",
       "name": "missav_client",
       "package": "com.missav.missav_client",
@@ -749,9 +760,9 @@
     {
       "reason": "too_large",
       "repo": "AndVM-Dev/AndVM",
-      "size": 183814728,
-      "tag": "V0.0.12_BETA"
+      "size": 175745815,
+      "tag": "V0.0.13_BETA"
     }
   ],
-  "updated_at": "2026-12-31T14:46:33Z"
+  "updated_at": "2026-12-31T23:42:46Z"
 }
