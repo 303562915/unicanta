@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -57,7 +59,8 @@ private val presetIds = listOf(
     "lin", "wan", "mori", "bai", "yu", "qi", "chen",
     "extra_01", "extra_02", "extra_03", "extra_04", "extra_05", "extra_06", "extra_07", "extra_08",
     "extra_09", "extra_10", "extra_11", "extra_12", "extra_13", "extra_14", "extra_15", "extra_16",
-    "extra_17",
+    "extra_17", "extra_18", "extra_19", "extra_20", "extra_21", "extra_22", "extra_23", "extra_24",
+    "extra_25",
 )
 
 private data class PresetAvatar(val id: String, val bytes: ByteArray, val preview: ImageBitmap)
@@ -117,41 +120,50 @@ internal fun ProfileAvatarPicker(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
             )
-            else -> Column(
-                modifier = Modifier.fillMaxWidth().selectableGroup(),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                presetChoices.chunked(3).forEachIndexed { rowIndex, row ->
-                    Row(Modifier.fillMaxWidth()) {
-                        row.forEachIndexed { index, preset ->
-                            val isSelected = selectedPreset == preset.id
-                            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                                Box(
-                                    modifier = Modifier.size(64.dp).clip(CircleShape).selectable(
-                                        selected = isSelected,
-                                        role = Role.RadioButton,
-                                        onClick = {
-                                            selectedPreset = preset.id
-                                            selectedHistory = null
-                                        },
-                                    ).border(
-                                        width = if (isSelected) 3.dp else 1.dp,
-                                        color = if (isSelected) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.outlineVariant,
-                                        shape = CircleShape,
-                                    ).padding(5.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Image(
-                                        bitmap = preset.preview,
-                                        contentDescription = stringResource(Res.string.pf_avatar_option, rowIndex * 3 + index + 1),
-                                        modifier = Modifier.size(54.dp).clip(CircleShape),
-                                        contentScale = ContentScale.Crop,
-                                    )
+            else -> {
+                val rows = (presetChoices.size + 4) / 5
+                val visibleRows = rows.coerceAtMost(3)
+                val gridHeight = (visibleRows * 50 + (visibleRows - 1) * 6).dp
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(gridHeight)
+                        .verticalScroll(rememberScrollState())
+                        .selectableGroup(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    presetChoices.chunked(5).forEachIndexed { rowIndex, row ->
+                        Row(Modifier.fillMaxWidth()) {
+                            row.forEachIndexed { index, preset ->
+                                val isSelected = selectedPreset == preset.id
+                                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                    Box(
+                                        modifier = Modifier.size(50.dp).clip(CircleShape).selectable(
+                                            selected = isSelected,
+                                            role = Role.RadioButton,
+                                            onClick = {
+                                                selectedPreset = preset.id
+                                                selectedHistory = null
+                                            },
+                                        ).border(
+                                            width = if (isSelected) 3.dp else 1.dp,
+                                            color = if (isSelected) MaterialTheme.colorScheme.primary
+                                            else MaterialTheme.colorScheme.outlineVariant,
+                                            shape = CircleShape,
+                                        ).padding(4.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Image(
+                                            bitmap = preset.preview,
+                                            contentDescription = stringResource(Res.string.pf_avatar_option, rowIndex * 5 + index + 1),
+                                            modifier = Modifier.size(42.dp).clip(CircleShape),
+                                            contentScale = ContentScale.Crop,
+                                        )
+                                    }
                                 }
                             }
+                            repeat(5 - row.size) { Spacer(Modifier.weight(1f)) }
                         }
-                        repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }
