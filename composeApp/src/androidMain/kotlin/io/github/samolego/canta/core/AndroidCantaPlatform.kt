@@ -1549,14 +1549,96 @@ class AndroidCantaPlatform(
      * 一份本机私有、能活过卸载的随机值。
      */
     private val DEVICE_ANCHOR_FILE = "canta-device-id"
-    private val DEVICE_KEY_FILE = "canta-device-key"
-    private val DEVICE_ANCHOR_LENGTH = 32
-
+    /** MediaStore adds `.txt` to this `text/plain` item; querying without it inserted one per launch. */
+    private val DEVICE_KEY_FILE = "canta-device-key.txt"
     /** 恢复码在公共目录里的文件名（明文副本，见 [recoveryCode]）。 */
     private val RECOVERY_CODE_FILE = "canta-recovery.txt"
-
     /** 更新通道在公共目录里的文件名（见 [savedUpdateChannel] / [saveUpdateChannel]）。 */
     private val UPDATE_CHANNEL_FILE = "canta-update-channel.txt"
+
+    init {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            kotlin.concurrent.thread(name = "CantaDownloadCleanup") {
+                runCatching { recycleDuplicateDownloads() }
+                    .onFailure { LogUtils.w(TAG, "Download cleanup: ${it.javaClass.simpleName}") }
+            }
+        }
+    }
+
+    /** Keep the newest valid copy of each Canta-generated file family; recycle older snapshots. */
+    private fun recycleDuplicateDownloads() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        data class Row(val id: Long, val family: String, val size: Long, val modified: Long)
+
+        val resolver = context.contentResolver
+        val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val folder = "${Environment.DIRECTORY_DOWNLOADS}/Canta/"
+        val filter = "LOWER(relative_path) IN (LOWER(?),LOWER(?)) " +
+            "AND (owner_package_name=? OR owner_package_name IS NULL) AND is_pending=0 AND is_trashed=0"
+        val args = arrayOf(folder, folder.trimEnd('/'), context.packageName)
+        val rows = mutableListOf<Row>()
+        resolver.query(
+            collection,
+            arrayOf("_id", "_display_name", "_size", "date_modified"),
+            filter,
+            args,
+            "date_modified DESC, _id DESC",
+        )?.use { cursor ->
+            while (cursor.moveToNext()) {
+                val name = cursor.getString(1) ?: continue
+                val family = downloadFamily(name) ?: continue
+                val size = cursor.getLong(2)
+                if (size in 1L..1048576L) {
+                    rows += Row(cursor.getLong(0), family, size, cursor.getLong(3))
+                }
+            }
+        }
+
+        val keepers = mutableMapOf<String, Long>()
+        for (row in rows.sortedWith(compareByDescending<Row> { it.modified }.thenByDescending { it.id })) {
+            val uri = ContentUris.withAppendedId(collection, row.id)
+            if (!isValidDownloadSnapshot(uri, row.family)) continue
+            if (keepers.putIfAbsent(row.family, row.id) == null) continue
+            runCatching {
+                resolver.update(
+                    uri,
+                    ContentValues().apply { put(MediaStore.MediaColumns.IS_TRASHED, 1) },
+                    null,
+                    null,
+                )
+            }.onFailure { LogUtils.w(TAG, "Download cleanup skipped ${row.family}: ${it.javaClass.simpleName}") }
+        }
+    }
+
+    private fun downloadFamily(name: String): String? {
+        val batNumber = name.matches(Regex("""canta-restore(?:-all)?\.bat \([0-9]+\)"""))
+        return when {
+            isDuplicateDownloadName(name, DEVICE_KEY_FILE) -> "device-key"
+            isDuplicateDownloadName(name, RECOVERY_CODE_FILE) -> "recovery"
+            isDuplicateDownloadName(name, UPDATE_CHANNEL_FILE) -> "channel"
+            isDuplicateDownloadName(name, "canta-operations.csv") -> "operations"
+            name == "canta-restore-all.bat" || (batNumber && name.startsWith("canta-restore-all.bat")) -> "restore-all"
+            name == "canta-restore.bat" || (batNumber && name.startsWith("canta-restore.bat")) -> "restore"
+            else -> null
+        }
+    }
+
+    private fun isValidDownloadSnapshot(uri: Uri, family: String): Boolean {
+        val text = runCatching {
+            context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+        }.getOrNull()?.trimStart('\uFEFF') ?: return false
+        return when (family) {
+            "device-key" -> text.trim().let { value ->
+                value.length == 64 && value.all { it in '0'..'9' || it in 'a'..'f' }
+            }
+            "recovery" -> text.trim().isNotEmpty()
+            "channel" -> text.trim() == "dev" || text.trim() == "stable"
+            "operations" -> text.startsWith("time,action,result,package")
+            "restore", "restore-all" -> text.startsWith("@echo off")
+            else -> false
+        }
+    }
+    private val DEVICE_ANCHOR_LENGTH = 32
 
     override fun deviceKey(): String = cachedDeviceKey ?: computeDeviceKey().also { cachedDeviceKey = it }
 
@@ -1634,23 +1716,15 @@ class AndroidCantaPlatform(
     /** 设备键只是查找键，token 仍是登录秘密；存到公共目录只为跨清数据/系统升级保持同一身份。 */
     private fun storedDeviceKey(): String? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
-        return runCatching {
-            val resolver = context.contentResolver
-            val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-            val folder = "${Environment.DIRECTORY_DOWNLOADS}/Canta/"
-            val uri = resolver.query(
-                collection,
-                arrayOf(MediaStore.MediaColumns._ID),
-                "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND ${MediaStore.MediaColumns.RELATIVE_PATH} = ?" +
-                    " AND ${MediaStore.MediaColumns.OWNER_PACKAGE_NAME} = ?",
-                arrayOf(DEVICE_KEY_FILE, folder, context.packageName),
-                null,
-            )?.use { cursor ->
-                if (cursor.moveToFirst()) ContentUris.withAppendedId(collection, cursor.getLong(0)) else null
-            } ?: return null
-            val stored = resolver.openInputStream(uri)?.use { it.readBytes().decodeToString().trim() }.orEmpty()
-            stored.takeIf { it.length == 64 && it.all { ch -> ch in '0'..'9' || ch in 'a'..'f' } }
-        }.getOrNull()
+        val resolver = context.contentResolver
+        val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        return namedDownloadUris(resolver, collection, DEVICE_KEY_FILE).asSequence()
+            .mapNotNull { uri ->
+                runCatching {
+                    resolver.openInputStream(uri)?.use { it.readBytes().decodeToString().trim() }
+                }.getOrNull()?.takeIf { it.length == 64 && it.all { ch -> ch in '0'..'9' || ch in 'a'..'f' } }
+            }
+            .firstOrNull()
     }
 
     private fun saveStoredDeviceKey(key: String) {
@@ -1659,23 +1733,49 @@ class AndroidCantaPlatform(
             val resolver = context.contentResolver
             val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
             val folder = "${Environment.DIRECTORY_DOWNLOADS}/Canta/"
-            val existing = resolver.query(
-                collection,
-                arrayOf(MediaStore.MediaColumns._ID),
-                "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND ${MediaStore.MediaColumns.RELATIVE_PATH} = ?" +
-                    " AND ${MediaStore.MediaColumns.OWNER_PACKAGE_NAME} = ?",
-                arrayOf(DEVICE_KEY_FILE, folder, context.packageName),
-                null,
-            )?.use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else null }
-            val uri = if (existing != null) ContentUris.withAppendedId(collection, existing) else {
-                val values = ContentValues().apply {
+            val uri = namedDownloadUris(resolver, collection, DEVICE_KEY_FILE).firstOrNull() ?:
+                resolver.insert(collection, ContentValues().apply {
                     put(MediaStore.MediaColumns.DISPLAY_NAME, DEVICE_KEY_FILE)
                     put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")
                     put(MediaStore.MediaColumns.RELATIVE_PATH, folder)
-                }
-                resolver.insert(collection, values) ?: return
-            }
+                }) ?: return
             resolver.openOutputStream(uri, "wt")?.use { it.write(key.toByteArray()) }
+        }
+    }
+
+    /** Include legacy ownerless rows and MediaStore's numbered filename variants. */
+    private fun namedDownloadUris(resolver: ContentResolver, collection: Uri, fileName: String): List<Uri> {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return emptyList()
+        val folder = "${Environment.DIRECTORY_DOWNLOADS}/Canta/"
+        val dot = fileName.lastIndexOf('.')
+        val base = if (dot >= 0) fileName.substring(0, dot) else fileName
+        val extension = if (dot >= 0) fileName.substring(dot) else ""
+        val trashedFilter = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            " AND ${MediaStore.MediaColumns.IS_TRASHED}=0"
+        } else {
+            ""
+        }
+        // Android 10-14 keep RELATIVE_PATH spelling differences across vendors.
+        val selection = "(LOWER(${MediaStore.MediaColumns.RELATIVE_PATH})=LOWER(?) OR " +
+            "LOWER(${MediaStore.MediaColumns.RELATIVE_PATH})=LOWER(?)) AND " +
+            "(${MediaStore.MediaColumns.DISPLAY_NAME}=? OR ${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ?) AND " +
+            "(${MediaStore.MediaColumns.OWNER_PACKAGE_NAME}=? OR ${MediaStore.MediaColumns.OWNER_PACKAGE_NAME} IS NULL) " +
+            "AND ${MediaStore.MediaColumns.IS_PENDING}=0$trashedFilter"
+        return buildList {
+            resolver.query(
+                collection,
+                arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME),
+                selection,
+                arrayOf(folder, folder.trimEnd('/'), fileName, "$base (%)$extension", context.packageName),
+                "${MediaStore.MediaColumns.DATE_MODIFIED} DESC, ${MediaStore.MediaColumns._ID} DESC",
+            )?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    val name = cursor.getString(1) ?: continue
+                    if (isDuplicateDownloadName(name, fileName)) {
+                        add(ContentUris.withAppendedId(collection, cursor.getLong(0)))
+                    }
+                }
+            }
         }
     }
 
@@ -1773,22 +1873,15 @@ class AndroidCantaPlatform(
      */
     override fun recoveryCode(): String {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return ""
-        return runCatching {
-            val resolver = context.contentResolver
-            val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-            val folder = "${Environment.DIRECTORY_DOWNLOADS}/Canta/"
-            val uri = resolver.query(
-                collection,
-                arrayOf(MediaStore.MediaColumns._ID),
-                "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND ${MediaStore.MediaColumns.RELATIVE_PATH} = ?" +
-                    " AND ${MediaStore.MediaColumns.OWNER_PACKAGE_NAME} = ?",
-                arrayOf(RECOVERY_CODE_FILE, folder, context.packageName),
-                null,
-            )?.use { cursor ->
-                if (cursor.moveToFirst()) ContentUris.withAppendedId(collection, cursor.getLong(0)) else null
-            } ?: return ""
-            resolver.openInputStream(uri)?.use { it.readBytes().decodeToString().trim() }.orEmpty()
-        }.getOrDefault("")
+        val resolver = context.contentResolver
+        val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        return namedDownloadUris(resolver, collection, RECOVERY_CODE_FILE).asSequence()
+            .mapNotNull { uri ->
+                runCatching { resolver.openInputStream(uri)?.use { it.readBytes().decodeToString().trim() } }
+                    .getOrNull()
+            }
+            .firstOrNull { it.isNotBlank() }
+            .orEmpty()
     }
 
     override fun saveRecoveryCode(code: String) {
@@ -1797,25 +1890,12 @@ class AndroidCantaPlatform(
             val resolver = context.contentResolver
             val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
             val folder = "${Environment.DIRECTORY_DOWNLOADS}/Canta/"
-            val existing = resolver.query(
-                collection,
-                arrayOf(MediaStore.MediaColumns._ID),
-                "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND ${MediaStore.MediaColumns.RELATIVE_PATH} = ?" +
-                    " AND ${MediaStore.MediaColumns.OWNER_PACKAGE_NAME} = ?",
-                arrayOf(RECOVERY_CODE_FILE, folder, context.packageName),
-                null,
-            )?.use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else null }
-
-            val uri = if (existing != null) {
-                ContentUris.withAppendedId(collection, existing)
-            } else {
-                val values = ContentValues().apply {
+            val uri = namedDownloadUris(resolver, collection, RECOVERY_CODE_FILE).firstOrNull() ?:
+                resolver.insert(collection, ContentValues().apply {
                     put(MediaStore.MediaColumns.DISPLAY_NAME, RECOVERY_CODE_FILE)
                     put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")
                     put(MediaStore.MediaColumns.RELATIVE_PATH, folder)
-                }
-                resolver.insert(collection, values) ?: return
-            }
+                }) ?: return
             resolver.openOutputStream(uri, "wt")?.use { it.write(code.toByteArray()) }
         }
     }
@@ -1879,22 +1959,7 @@ class AndroidCantaPlatform(
         resolver: ContentResolver,
         collection: Uri,
         folder: String,
-    ): List<Uri> = buildList {
-        resolver.query(
-            collection,
-            arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.RELATIVE_PATH),
-            "${MediaStore.MediaColumns.DISPLAY_NAME} = ?",
-            arrayOf(UPDATE_CHANNEL_FILE),
-            "${MediaStore.MediaColumns.DATE_MODIFIED} DESC",
-        )?.use { cursor ->
-            while (cursor.moveToNext()) {
-                val path = cursor.getString(1)?.trimEnd('/') ?: continue
-                if (path == folder.trimEnd('/')) {
-                    add(ContentUris.withAppendedId(collection, cursor.getLong(0)))
-                }
-            }
-        }
-    }
+    ): List<Uri> = namedDownloadUris(resolver, collection, UPDATE_CHANNEL_FILE)
 
     private fun sha256Hex(text: String): String =
         MessageDigest.getInstance("SHA-256")
@@ -2080,6 +2145,11 @@ class AndroidCantaPlatform(
         // Match both folder spellings, prefer this app's exact row, and remove the app's
         // duplicate rows after the write succeeds.
         val rows = mutableListOf<Triple<Long, String?, String?>>()
+        val trashedFilter = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            " AND ${MediaStore.MediaColumns.IS_TRASHED} = 0"
+        } else {
+            ""
+        }
         resolver.query(
             collection,
             arrayOf(
@@ -2088,19 +2158,20 @@ class AndroidCantaPlatform(
                 MediaStore.MediaColumns.RELATIVE_PATH,
                 MediaStore.MediaColumns.OWNER_PACKAGE_NAME,
             ),
-            "${MediaStore.MediaColumns.RELATIVE_PATH} = ? OR " +
-                "${MediaStore.MediaColumns.RELATIVE_PATH} = ?",
-            arrayOf(folder, canonicalFolder),
+            "(LOWER(${MediaStore.MediaColumns.RELATIVE_PATH}) = LOWER(?) OR " +
+                "LOWER(${MediaStore.MediaColumns.RELATIVE_PATH}) = LOWER(?)) AND " +
+                "(${MediaStore.MediaColumns.OWNER_PACKAGE_NAME} = ? OR " +
+                "${MediaStore.MediaColumns.OWNER_PACKAGE_NAME} IS NULL) AND " +
+                "${MediaStore.MediaColumns.IS_PENDING} = 0$trashedFilter",
+            arrayOf(folder, canonicalFolder, context.packageName),
             null,
         )?.use { cursor ->
             val idColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
             val nameColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
-            val pathColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.RELATIVE_PATH)
             val ownerColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.OWNER_PACKAGE_NAME)
             while (cursor.moveToNext()) {
-                val path = cursor.getString(pathColumn)?.trimEnd('/')
                 val name = cursor.getString(nameColumn) ?: continue
-                if (path == canonicalFolder && isDuplicateDownloadName(name, fileName)) {
+                if (isDuplicateDownloadName(name, fileName)) {
                     rows += Triple(cursor.getLong(idColumn), name, cursor.getString(ownerColumn))
                 }
             }
