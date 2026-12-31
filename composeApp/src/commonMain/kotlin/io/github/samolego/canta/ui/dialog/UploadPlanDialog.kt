@@ -601,7 +601,13 @@ fun UploadPlanDialog(
                             OutlinedTextField(
                                 value = title,
                                 onValueChange = { title = it },
-                                label = { Text(stringResource(Res.string.plan_upload_name_label, PLAN_TITLE_MIN), fontSize = 12.sp) },
+                                label = {
+                                    Text(
+                                        text = stringResource(Res.string.plan_upload_name_label, PLAN_TITLE_MIN),
+                                        color = if (titleOk) successColor() else MaterialTheme.colorScheme.error,
+                                        fontSize = 12.sp,
+                                    )
+                                },
                                 // 名字后面带上本机型号，社区列表里一眼能看出这是哪台机器上的方案。
                                 trailingIcon = if (deviceName.isNotBlank()) {
                                     {
@@ -680,6 +686,7 @@ fun UploadPlanDialog(
                                 supportingText = {
                                     Text(
                                         text = stringResource(Res.string.plan_upload_note_rule, PLAN_NOTE_MIN),
+                                        color = if (noteOk) successColor() else MaterialTheme.colorScheme.error,
                                         fontSize = 11.sp,
                                     )
                                 },
