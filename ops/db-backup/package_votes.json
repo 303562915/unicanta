@@ -324,8 +324,8 @@
  {
   "no_votes": 83,
   "pkg": "com.android.adservices.api",
-  "total_votes": 354,
-  "unknown_votes": 73,
+  "total_votes": 355,
+  "unknown_votes": 74,
   "yes_votes": 198
  },
  {
@@ -387,9 +387,9 @@
  {
   "no_votes": 13,
   "pkg": "com.android.bips",
-  "total_votes": 58,
+  "total_votes": 59,
   "unknown_votes": 8,
-  "yes_votes": 37
+  "yes_votes": 38
  },
  {
   "no_votes": 3,
@@ -716,9 +716,9 @@
  {
   "no_votes": 1,
   "pkg": "com.android.emergency",
-  "total_votes": 29,
+  "total_votes": 30,
   "unknown_votes": 2,
-  "yes_votes": 26
+  "yes_votes": 27
  },
  {
   "no_votes": 0,
@@ -1368,8 +1368,8 @@
   "no_votes": 3,
   "pkg": "com.android.provision",
   "total_votes": 10,
-  "unknown_votes": 1,
-  "yes_votes": 6
+  "unknown_votes": 0,
+  "yes_votes": 7
  },
  {
   "no_votes": 0,
@@ -2368,9 +2368,9 @@
  {
   "no_votes": 0,
   "pkg": "com.coloros.operationManual",
-  "total_votes": 24,
+  "total_votes": 25,
   "unknown_votes": 1,
-  "yes_votes": 23
+  "yes_votes": 24
  },
  {
   "no_votes": 0,
@@ -2438,9 +2438,9 @@
  {
   "no_votes": 0,
   "pkg": "com.coloros.securityguard",
-  "total_votes": 23,
+  "total_votes": 24,
   "unknown_votes": 2,
-  "yes_votes": 21
+  "yes_votes": 22
  },
  {
   "no_votes": 0,
@@ -5014,16 +5014,16 @@
  {
   "no_votes": 2,
   "pkg": "com.miui.accessibility",
-  "total_votes": 31,
+  "total_votes": 32,
   "unknown_votes": 2,
-  "yes_votes": 27
+  "yes_votes": 28
  },
  {
-  "no_votes": 72,
+  "no_votes": 71,
   "pkg": "com.miui.analytics",
-  "total_votes": 349,
-  "unknown_votes": 81,
-  "yes_votes": 196
+  "total_votes": 350,
+  "unknown_votes": 82,
+  "yes_votes": 197
  },
  {
   "no_votes": 11,
@@ -5056,9 +5056,9 @@
  {
   "no_votes": 7,
   "pkg": "com.miui.backup",
-  "total_votes": 31,
+  "total_votes": 32,
   "unknown_votes": 4,
-  "yes_votes": 20
+  "yes_votes": 21
  },
  {
   "no_votes": 13,
@@ -5126,9 +5126,9 @@
  {
   "no_votes": 27,
   "pkg": "com.miui.contentcatcher",
-  "total_votes": 47,
+  "total_votes": 48,
   "unknown_votes": 4,
-  "yes_votes": 16
+  "yes_votes": 17
  },
  {
   "no_votes": 9,
@@ -5210,9 +5210,9 @@
  {
   "no_votes": 11,
   "pkg": "com.miui.guardprovider",
-  "total_votes": 67,
+  "total_votes": 68,
   "unknown_votes": 12,
-  "yes_votes": 44
+  "yes_votes": 45
  },
  {
   "no_votes": 12,
@@ -5735,9 +5735,9 @@
  {
   "no_votes": 67,
   "pkg": "com.mobiletools.systemhelper",
-  "total_votes": 776,
+  "total_votes": 777,
   "unknown_votes": 66,
-  "yes_votes": 643
+  "yes_votes": 644
  },
  {
   "no_votes": 0,
@@ -7142,9 +7142,9 @@
  {
   "no_votes": 0,
   "pkg": "com.oplus.omoji",
-  "total_votes": 13,
+  "total_votes": 14,
   "unknown_votes": 0,
-  "yes_votes": 13
+  "yes_votes": 14
  },
  {
   "no_votes": 0,
@@ -7156,9 +7156,9 @@
  {
   "no_votes": 0,
   "pkg": "com.oplus.onetrace",
-  "total_votes": 13,
+  "total_votes": 14,
   "unknown_votes": 0,
-  "yes_votes": 13
+  "yes_votes": 14
  },
  {
   "no_votes": 5,
@@ -8253,11 +8253,11 @@
   "yes_votes": 3
  },
  {
-  "no_votes": 1,
+  "no_votes": 0,
   "pkg": "com.samsung.android.imagepp",
   "total_votes": 1,
   "unknown_votes": 0,
-  "yes_votes": 0
+  "yes_votes": 1
  },
  {
   "no_votes": 0,
@@ -10341,9 +10341,9 @@
  {
   "no_votes": 4,
   "pkg": "com.xiaomi.payment",
-  "total_votes": 52,
+  "total_votes": 53,
   "unknown_votes": 6,
-  "yes_votes": 42
+  "yes_votes": 43
  },
  {
   "no_votes": 5,
