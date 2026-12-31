@@ -76,6 +76,7 @@ import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.data.community.PlansByOwnerResult
 import io.github.samolego.canta.data.community.PlanUsageDetail
 import io.github.samolego.canta.data.community.PlanUsageDetails
+import io.github.samolego.canta.data.community.PlanUsageSummary
 import io.github.samolego.canta.generated.resources.mp_hero_eyebrow
 import io.github.samolego.canta.generated.resources.mp_hero_helped
 import io.github.samolego.canta.generated.resources.mp_hero_plans
@@ -97,7 +98,9 @@ import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.util.DeviceProfile
 import io.github.samolego.canta.util.currentTimeMillis
 import io.github.samolego.canta.util.romLabelOf
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.cancel
@@ -142,6 +145,49 @@ internal data class MyPlansSnapshot(val plans: List<CommunityPlan>)
  */
 internal fun myPlansCacheKey(owner: String): String? =
     if (owner.isEmpty()) null else "screen:myplans:$owner"
+
+/** 「我的」页会单独预热列表；人数另存，避免预热覆盖。只保存方案 ID 和人数。 */
+internal class MyPlanUsage(owner: String) {
+    private val key = myPlansCacheKey(owner)?.let { "$it:usage" }
+    private var counts by mutableStateOf(key?.let { ScreenCache.get<Map<Long, Int>>(it) }.orEmpty())
+    private val revisions = mutableMapOf<Long, Long>()
+
+    operator fun get(planId: Long): Int = counts[planId] ?: 0
+
+    private fun save(next: Map<Long, Int>) {
+        if (next == counts) return
+        counts = next
+        key?.let { ScreenCache.put(it, next) }
+    }
+
+    fun update(planId: Long, total: Int) {
+        revisions[planId] = (revisions[planId] ?: 0L) + 1L
+        save(counts + (planId to total))
+    }
+
+    fun remove(planId: Long) {
+        revisions[planId] = (revisions[planId] ?: 0L) + 1L
+        save(counts - planId)
+    }
+
+    suspend fun refresh(planIds: List<Long>, fetch: suspend () -> List<PlanUsageSummary>?) {
+        val before = planIds.associateWith { revisions[it] ?: 0L }
+        // 请求失败保留上次人数；成功的空汇总才表示所有方案都是 0。
+        val summary = fetch() ?: return
+        currentCoroutineContext().ensureActive()
+        val fresh = summary.associate { it.planId to it.people }
+        val next = mutableMapOf<Long, Int>()
+        for (id in planIds) {
+            // 汇总等待期间，明细可能已更新人数，或该方案已被删除。
+            if ((revisions[id] ?: 0L) != before.getValue(id)) {
+                counts[id]?.let { next[id] = it }
+            } else {
+                next[id] = fresh[id] ?: 0
+            }
+        }
+        save(next)
+    }
+}
 
 /**
  * 删掉一个方案后，把这份方案名单相关的几处快照一起作废。
@@ -208,7 +254,7 @@ fun MyPlansScreen(
     var usageDetails by remember(owner, token) { mutableStateOf<PlanUsageDetails?>(null) }
     var usageLoading by remember(owner, token) { mutableStateOf(false) }
     var usageLoadingMore by remember(owner, token) { mutableStateOf(false) }
-    var usageByPlan by remember(owner, token) { mutableStateOf<Map<Long, Int>?>(null) }
+    val usageByPlan = remember(owner) { MyPlanUsage(owner) }
     var notice by remember(owner, token) { mutableStateOf<String?>(null) }
     var loadError by remember(owner, token) { mutableStateOf<String?>(null) }
     // 下拉刷新：`PullToRefreshBox` 用它显示转圈指示器；加载结束（LaunchedEffect 末尾）复位。
@@ -244,7 +290,6 @@ fun MyPlansScreen(
         // 不点 loading：点刷新不该把已经画着的列表换成那个「…」，那是后台替换。
         // 「第一次进来什么都没有」由 `loading` 的初值（`cached == null`）管。
         loadError = null
-        usageByPlan = null
         // **「我上传过的方案」只认数据库那一条路。**
         //
         // 以前这里是 `plansByOwner(owner).ifEmpty { plansFor(profile).filter { it.owner == owner } }`，
@@ -263,11 +308,8 @@ fun MyPlansScreen(
                     myPlans = result.plans
                     fetchedAt = currentTimeMillis()
                     cacheKey?.let { key -> ScreenCache.put(key, MyPlansSnapshot(result.plans)) }
-                    val summary = repository.planUsageSummary()
-                    if (summary != null) {
-                        val counts = summary.associate { it.planId to it.people }
-                        usageByPlan = result.plans.associate { it.id to (counts[it.id] ?: 0) }
-                    }
+                    loading = false
+                    usageByPlan.refresh(result.plans.map { it.id }) { repository.planUsageSummary() }
                 }
                 is PlansByOwnerResult.Failed -> {
                     loadError = result.reason
@@ -285,7 +327,7 @@ fun MyPlansScreen(
     usageTarget?.let { plan ->
         PlanUsageDialog(
             plan = plan,
-            helped = usageByPlan?.get(plan.id) ?: usageDetails?.total,
+            helped = usageByPlan[plan.id],
             details = usageDetails,
             loading = usageLoading,
             loadingMore = usageLoadingMore,
@@ -300,7 +342,7 @@ fun MyPlansScreen(
                         val next = repository.planUsageDetails(plan.id, loadedItems.size)
                         if (usageTarget?.id == plan.id && next != null) {
                             usageDetails = next.copy(items = loadedItems + next.items)
-                            usageByPlan = usageByPlan.orEmpty() + (plan.id to next.total)
+                            usageByPlan.update(plan.id, next.total)
                         }
                         if (usageTarget?.id == plan.id) usageLoadingMore = false
                     }
@@ -329,6 +371,7 @@ fun MyPlansScreen(
                         if (ok) {
                             val remaining = myPlans.filterNot { it.id == plan.id }
                             myPlans = remaining
+                            usageByPlan.remove(plan.id)
                             // 这一份名单在好几处都有缓存（这一页、自己主页的作品、上传者主页、
                             // 「我的」页的数量），只更新这一页的快照不够——别的入口下次打开仍会
                             // 先画出已经删掉的方案。整组作废，让它们重新问一次后端。
@@ -477,11 +520,10 @@ fun MyPlansScreen(
                         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 18.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        item(key = "plans-hero") {
+                        item(key = "plans-hero-$owner") {
                             PlansHero(
                                 planCount = myPlans.size,
-                                helpedCount = usageByPlan?.values?.sum() ?: 0,
-                                hasUsage = usageByPlan != null,
+                                helpedCount = myPlans.sumOf { usageByPlan[it.id] },
                                 updatedLabel = ageLabel(now - fetchedAt),
                             )
                         }
@@ -494,7 +536,7 @@ fun MyPlansScreen(
                                     onOpenPlan(plan.id)
                                 },
                                 onDelete = { pendingDelete = plan },
-                                peopleHelped = usageByPlan?.get(plan.id),
+                                peopleHelped = usageByPlan[plan.id],
                                 onUsage = {
                                     usageTarget = plan
                                     usageDetails = null
@@ -504,6 +546,7 @@ fun MyPlansScreen(
                                         val fetched = repository.planUsageDetails(plan.id)
                                         if (usageTarget?.id == plan.id) {
                                             usageDetails = fetched
+                                            if (fetched != null) usageByPlan.update(plan.id, fetched.total)
                                             usageLoading = false
                                         }
                                     }
@@ -533,7 +576,7 @@ private fun MyPlanRow(
     plan: CommunityPlan,
     onOpen: () -> Unit,
     onDelete: () -> Unit,
-    peopleHelped: Int?,
+    peopleHelped: Int,
     onUsage: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -629,28 +672,19 @@ private fun MyPlanRow(
                     Spacer(Modifier.width(9.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.Bottom) {
-                            if (peopleHelped != null) {
-                                RollingNumber(
-                                    value = peopleHelped,
-                                    fontSize = 18.sp,
-                                    color = colors.primary,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Text(
-                                    text = stringResource(Res.string.mp_usage_people_unit),
-                                    fontSize = 10.sp,
-                                    color = colors.primary,
-                                    modifier = Modifier.padding(bottom = 2.dp),
-                                )
-                            } else {
-                                Text(
-                                    text = "—",
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = colors.primary,
-                                )
-                            }
+                            RollingNumber(
+                                value = peopleHelped,
+                                fontSize = 18.sp,
+                                color = colors.primary,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = stringResource(Res.string.mp_usage_people_unit),
+                                fontSize = 10.sp,
+                                color = colors.primary,
+                                modifier = Modifier.padding(bottom = 2.dp),
+                            )
                         }
                         Text(
                             text = stringResource(Res.string.mp_usage_view_details),
@@ -886,7 +920,6 @@ private fun ageLabel(elapsedMillis: Long): String =
 private fun PlansHero(
     planCount: Int,
     helpedCount: Int,
-    hasUsage: Boolean,
     updatedLabel: String,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -929,21 +962,12 @@ private fun PlansHero(
             }
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.Bottom) {
-                if (hasUsage) {
-                    RollingNumber(
-                        value = helpedCount,
-                        fontSize = 42.sp,
-                        color = colors.onSurface,
-                        fontWeight = FontWeight.Black,
-                    )
-                } else {
-                    Text(
-                        text = "—",
-                        fontSize = 42.sp,
-                        fontWeight = FontWeight.Black,
-                        color = colors.onSurface,
-                    )
-                }
+                RollingNumber(
+                    value = helpedCount,
+                    fontSize = 42.sp,
+                    color = colors.onSurface,
+                    fontWeight = FontWeight.Black,
+                )
                 Spacer(Modifier.width(7.dp))
                 Text(
                     text = stringResource(Res.string.mp_hero_helped),
@@ -1021,7 +1045,7 @@ private fun RollingNumber(
 @Composable
 private fun PlanUsageDialog(
     plan: CommunityPlan,
-    helped: Int?,
+    helped: Int,
     details: PlanUsageDetails?,
     loading: Boolean,
     loadingMore: Boolean,
@@ -1081,35 +1105,22 @@ private fun PlanUsageDialog(
                     }
                     Spacer(Modifier.height(12.dp))
                     Row(verticalAlignment = Alignment.Bottom) {
-                        if (helped != null) {
-                            RollingNumber(
-                                value = helped,
-                                fontSize = 38.sp,
-                                color = colors.primary,
-                                fontWeight = FontWeight.Black,
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = stringResource(Res.string.mp_usage_people_unit),
-                                fontSize = 12.sp,
-                                color = colors.onSurfaceVariant,
-                                modifier = Modifier.padding(bottom = 6.dp),
-                            )
-                        } else {
-                            Text(
-                                text = "—",
-                                fontSize = 38.sp,
-                                fontWeight = FontWeight.Black,
-                                color = colors.primary,
-                            )
-                        }
+                        RollingNumber(
+                            value = helped,
+                            fontSize = 38.sp,
+                            color = colors.primary,
+                            fontWeight = FontWeight.Black,
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(Res.string.mp_usage_people_unit),
+                            fontSize = 12.sp,
+                            color = colors.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 6.dp),
+                        )
                     }
                     Text(
-                        text = if (helped != null) {
-                            stringResource(Res.string.mp_people_helped, helped)
-                        } else {
-                            stringResource(Res.string.mp_usage_loading)
-                        },
+                        text = stringResource(Res.string.mp_people_helped, helped),
                         fontSize = 11.sp,
                         color = colors.onSurfaceVariant,
                     )
