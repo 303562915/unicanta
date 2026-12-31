@@ -23,6 +23,8 @@
 // 一处与原文的差异：`private.request_ip()` 在 D1 里没有等价物，这里用
 // `cf-connecting-ip` 头；拿不到就是空串（原文同样容忍空 ip）。
 
+import { notifyChatRoom } from "./chat-room.js";
+
 const MAX_MEMBERS = 100;
 const MAX_TITLE_LENGTH = 120;
 const MAX_ANNOUNCEMENT_LENGTH = 1000;
@@ -317,10 +319,29 @@ async function groupSetSendLocked(env, me, payload) {
   if (!owner?.ok) return jsonResponse(false, 200);
 
   const locked = toBool(payload.locked) ? 1 : 0;
-  await env.DB.prepare(
-    `INSERT INTO conversation_settings (conversation_id, send_locked) VALUES (?1, ?2)
-     ON CONFLICT(conversation_id) DO UPDATE SET send_locked = excluded.send_locked`,
-  ).bind(conversationId, locked).run();
+  const current = await env.DB.prepare(
+    "SELECT send_locked FROM conversation_settings WHERE conversation_id = ?1 LIMIT 1",
+  ).bind(conversationId).first();
+  const wasLocked = Number(current?.send_locked ?? 0) === 1 ? 1 : 0;
+  if (wasLocked === locked) return jsonResponse(true, 200);
+
+  const at = canonicalUtc(Date.now());
+  const messageId = await allocateId(env, "next_message");
+  const body = locked
+    ? "群主开启了全员禁言\n全群禁言，仅群主可发言"
+    : "群主关闭了全员禁言\n群成员可以发言";
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO conversation_settings (conversation_id, send_locked) VALUES (?1, ?2)
+       ON CONFLICT(conversation_id) DO UPDATE SET send_locked = excluded.send_locked`,
+    ).bind(conversationId, locked),
+    env.DB.prepare(
+      `INSERT INTO messages (id, conversation_id, sender, sender_name, body, created_at, removed, kind, mentions_json, reply_to)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, 'system', '[]', NULL)`,
+    ).bind(messageId, conversationId, me, "系统", body, at),
+    env.DB.prepare("UPDATE conversations SET last_message_at = ?1 WHERE id = ?2").bind(at, conversationId),
+  ]);
+  await notifyChatRoom(env, conversationId, { type: "message", conversation_id: conversationId, id: messageId });
   return jsonResponse(true, 200);
 }
 

@@ -2822,6 +2822,15 @@ fun ChatScreen(
                                         maxLines = 1,
                                         modifier = Modifier.fillMaxWidth(),
                                     )
+                                } else if (message.kind == "system") {
+                                    // 群主开关禁言等系统提示：居中灰字，不带头像和气泡。
+                                    Text(
+                                        text = message.body,
+                                        style = FlText.caption2,
+                                        color = MaterialTheme.colorScheme.outline,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                                    )
                                 } else {
                                     val canModerate = grouped && detail?.isOwner(owner) == true &&
                                         message.sender != owner && message.sender.isNotEmpty()
