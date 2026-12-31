@@ -4442,6 +4442,7 @@
     <string name="bug_feedback_tab_mine">我的反馈</string>
     <string name="bug_feedback_new">写反馈</string>
     <string name="bug_feedback_status_pending">待处理</string>
+    <string name="bug_feedback_status_replied">已回复</string>
     <string name="bug_feedback_status_accepted">已采用</string>
     <string name="bug_feedback_status_fixed">已修复</string>
     <string name="bug_feedback_status_rejected">未采用</string>

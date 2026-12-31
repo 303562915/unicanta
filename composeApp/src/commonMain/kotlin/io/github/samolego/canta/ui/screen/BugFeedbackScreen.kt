@@ -105,6 +105,7 @@ import io.github.samolego.canta.generated.resources.bug_feedback_screenshot_coun
 import io.github.samolego.canta.generated.resources.bug_feedback_status_accepted
 import io.github.samolego.canta.generated.resources.bug_feedback_status_fixed
 import io.github.samolego.canta.generated.resources.bug_feedback_status_pending
+import io.github.samolego.canta.generated.resources.bug_feedback_status_replied
 import io.github.samolego.canta.generated.resources.bug_feedback_status_rejected
 import io.github.samolego.canta.generated.resources.bug_feedback_submit
 import io.github.samolego.canta.generated.resources.bug_feedback_submit_failed
@@ -355,7 +356,7 @@ private fun BugFeedbackCard(
                 maxLines = if (expanded) Int.MAX_VALUE else 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            BugFeedbackStatusLabel(report.status)
+            BugFeedbackStatusLabel(bugFeedbackBadge(report))
         }
         Text(
             text = report.body,
@@ -365,8 +366,8 @@ private fun BugFeedbackCard(
             overflow = TextOverflow.Ellipsis,
         )
         if (expanded && report.images.isNotEmpty()) PostImageGrid(report.images)
-        if (expanded && report.replies.isNotEmpty()) {
-            HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.45f))
+        if (report.replies.isNotEmpty()) {
+            HorizontalDivider(color = scheme.tertiary.copy(alpha = 0.35f))
             report.replies.forEach { reply ->
                 BugFeedbackReplyRow(reply)
             }
@@ -476,7 +477,7 @@ private fun BugFeedbackReplyRow(reply: BugFeedbackReply) {
         Text(
             text = "$author · ${bugFeedbackTime(reply.createdAt)}",
             style = FlText.caption1,
-            color = scheme.onSurfaceVariant,
+            color = if (reply.authorType == "admin") scheme.tertiary else scheme.onSurfaceVariant,
         )
         Text(
             text = reply.body,
@@ -486,17 +487,34 @@ private fun BugFeedbackReplyRow(reply: BugFeedbackReply) {
     }
 }
 
+private enum class BugFeedbackBadge {
+    PENDING, REPLIED, ACCEPTED, FIXED, REJECTED,
+}
+
+private fun bugFeedbackBadge(report: BugFeedbackItem): BugFeedbackBadge {
+    if (report.status == BugFeedbackStatus.PENDING && report.replies.any { it.authorType == "admin" }) {
+        return BugFeedbackBadge.REPLIED
+    }
+    return when (report.status) {
+        BugFeedbackStatus.PENDING -> BugFeedbackBadge.PENDING
+        BugFeedbackStatus.ACCEPTED -> BugFeedbackBadge.ACCEPTED
+        BugFeedbackStatus.FIXED -> BugFeedbackBadge.FIXED
+        BugFeedbackStatus.REJECTED -> BugFeedbackBadge.REJECTED
+    }
+}
+
 @Composable
-private fun BugFeedbackStatusLabel(status: BugFeedbackStatus) {
+private fun BugFeedbackStatusLabel(status: BugFeedbackBadge) {
     val scheme = MaterialTheme.colorScheme
     val (label, tint) = when (status) {
-        BugFeedbackStatus.PENDING -> Res.string.bug_feedback_status_pending to warningColor()
-        BugFeedbackStatus.ACCEPTED -> {
+        BugFeedbackBadge.PENDING -> Res.string.bug_feedback_status_pending to warningColor()
+        BugFeedbackBadge.REPLIED -> Res.string.bug_feedback_status_replied to scheme.tertiary
+        BugFeedbackBadge.ACCEPTED -> {
             val blue = if (scheme.isDark) FlPalette.dark else FlPalette.light
             Res.string.bug_feedback_status_accepted to blue.onPrimaryContainer
         }
-        BugFeedbackStatus.FIXED -> Res.string.bug_feedback_status_fixed to successColor()
-        BugFeedbackStatus.REJECTED -> Res.string.bug_feedback_status_rejected to scheme.onSurfaceVariant
+        BugFeedbackBadge.FIXED -> Res.string.bug_feedback_status_fixed to successColor()
+        BugFeedbackBadge.REJECTED -> Res.string.bug_feedback_status_rejected to scheme.onSurfaceVariant
     }
     Text(
         text = stringResource(label),

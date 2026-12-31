@@ -4076,6 +4076,7 @@
     <string name="bug_feedback_tab_mine">我的回饋</string>
     <string name="bug_feedback_new">寫回饋</string>
     <string name="bug_feedback_status_pending">待處理</string>
+    <string name="bug_feedback_status_replied">已回覆</string>
     <string name="bug_feedback_status_accepted">已採用</string>
     <string name="bug_feedback_status_fixed">已修復</string>
     <string name="bug_feedback_status_rejected">未採用</string>

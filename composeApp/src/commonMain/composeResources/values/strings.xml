@@ -4530,6 +4530,7 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="bug_feedback_tab_mine">My reports</string>
     <string name="bug_feedback_new">Report a bug</string>
     <string name="bug_feedback_status_pending">Pending</string>
+    <string name="bug_feedback_status_replied">Replied</string>
     <string name="bug_feedback_status_accepted">Accepted</string>
     <string name="bug_feedback_status_fixed">Fixed</string>
     <string name="bug_feedback_status_rejected">Not accepted</string>
