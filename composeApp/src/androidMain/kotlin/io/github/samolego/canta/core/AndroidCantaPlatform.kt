@@ -1621,16 +1621,53 @@ class AndroidCantaPlatform(
             }
         }
 
-        val keepers = mutableMapOf<String, Long>()
+        val keepers = mutableMapOf<String, Row>()
         for (row in rows.sortedWith(compareByDescending<Row> { it.modified }.thenByDescending { it.id })) {
             val uri = ContentUris.withAppendedId(collection, row.id)
             if (!isValidDownloadSnapshot(uri, row.family)) continue
-            if (keepers.putIfAbsent(row.family, row.id) == null) continue
+            if (keepers.putIfAbsent(row.family, row) == null) continue
             deleteDownloadRow(uri, row.path, row.name)
+        }
+        for (row in keepers.values) {
+            val target = canonicalDownloadName(row.family) ?: continue
+            if (row.name == target) continue
+            renameDownloadRow(
+                ContentUris.withAppendedId(collection, row.id),
+                row.path,
+                row.name,
+                target,
+            )
         }
         deleteTrashedDownloadRows(collection, folder)
         deleteTrashedDownloadFiles()
-        deleteTrashedDownloadFilesWithShizuku()
+        cleanupDownloadFolderWithShizuku()
+    }
+
+    private fun canonicalDownloadName(family: String): String? = when (family) {
+        "device-key" -> DEVICE_KEY_FILE
+        "recovery" -> RECOVERY_CODE_FILE
+        "channel" -> UPDATE_CHANNEL_FILE
+        "operations" -> "canta-operations.csv"
+        "restore-all" -> "canta-restore-all.bat"
+        "restore" -> "canta-restore.bat"
+        else -> null
+    }
+
+    private fun renameDownloadRow(uri: Uri, path: String?, currentName: String, targetName: String): Boolean {
+        val renamed = runCatching {
+            context.contentResolver.update(
+                uri,
+                ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME, targetName) },
+                null,
+                null,
+            ) > 0
+        }.getOrDefault(false)
+        if (renamed) return true
+        val file = path?.let(::File) ?: File(
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+            "Canta/$currentName",
+        )
+        return runCatching { file.renameTo(File(file.parentFile, targetName)) }.getOrDefault(false)
     }
 
     private fun deleteDownloadRow(uri: Uri, path: String?, name: String) {
@@ -1692,16 +1729,31 @@ class AndroidCantaPlatform(
         }
     }
 
-    /** Scoped storage hides ownerless legacy trash from the app; Shizuku can remove that backlog. */
-    private fun deleteTrashedDownloadFilesWithShizuku() {
+    /** Scoped storage hides ownerless legacy files from the app; Shizuku can clean and normalize them. */
+    private fun cleanupDownloadFolderWithShizuku() {
         if (!ShizukuPermission.isRuntimeRunning() || !ShizukuPermission.isCantaAuthorized()) return
-        val directory = "/storage/emulated/0/Download/Canta"
-        val script = "rm -f " +
-            "'$directory'/.trashed-*-canta-device-key* " +
-            "'$directory'/.trashed-*-canta-recovery* " +
-            "'$directory'/.trashed-*-canta-update-channel* " +
-            "'$directory'/.trashed-*-canta-operations* " +
-            "'$directory'/.trashed-*-canta-restore*.bat*"
+        val script = """
+            cd /storage/emulated/0/Download/Canta || exit 0
+            for pattern in 'canta-device-key*.txt' 'canta-recovery*.txt' 'canta-update-channel*.txt' 'canta-operations*.csv' 'canta-restore-all.bat*' 'canta-restore.bat*'; do
+              keep=${'$'}(ls -t ${'$'}pattern 2>/dev/null | head -n 1)
+              [ -n "${'$'}keep" ] || continue
+              case "${'$'}pattern" in
+                canta-device-key*) target='canta-device-key.txt' ;;
+                canta-recovery*) target='canta-recovery.txt' ;;
+                canta-update-channel*) target='canta-update-channel.txt' ;;
+                canta-operations*) target='canta-operations.csv' ;;
+                canta-restore-all*) target='canta-restore-all.bat' ;;
+                canta-restore.bat*) target='canta-restore.bat' ;;
+              esac
+              for f in ${'$'}pattern; do
+                [ -f "${'$'}f" ] || continue
+                [ "${'$'}f" = "${'$'}keep" ] && continue
+                rm -f "${'$'}f"
+              done
+              [ "${'$'}keep" = "${'$'}target" ] || mv -f "${'$'}keep" "${'$'}target"
+            done
+            rm -f .trashed-*-canta-device-key* .trashed-*-canta-recovery* .trashed-*-canta-update-channel* .trashed-*-canta-operations* .trashed-*-canta-restore*.bat*
+        """.trimIndent()
         val result = runCatching {
             kotlinx.coroutines.runBlocking {
                 ShizukuShell.shared(context).run(script, timeoutMs = 10_000L)
