@@ -104,6 +104,14 @@ import io.github.samolego.canta.generated.resources.pf_comments_desc
 import io.github.samolego.canta.generated.resources.pf_email_hint
 import io.github.samolego.canta.generated.resources.pf_email_invalid
 import io.github.samolego.canta.generated.resources.pf_email_label
+import io.github.samolego.canta.generated.resources.pf_email_accounts_loading
+import io.github.samolego.canta.generated.resources.pf_email_choose_account
+import io.github.samolego.canta.generated.resources.pf_email_code_login_hint
+import io.github.samolego.canta.generated.resources.pf_email_login_code
+import io.github.samolego.canta.generated.resources.pf_email_select_account_required
+import io.github.samolego.canta.generated.resources.pf_email_submit_code_login
+import io.github.samolego.canta.generated.resources.pf_email_use_code_login
+import io.github.samolego.canta.generated.resources.pf_email_use_password_login
 import io.github.samolego.canta.generated.resources.pf_email_bind
 import io.github.samolego.canta.generated.resources.pf_email_login
 import io.github.samolego.canta.generated.resources.pf_email_recover

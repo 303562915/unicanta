@@ -7,7 +7,7 @@ const hoisted = vi.hoisted(() => ({ sent: [] }));
 vi.mock("./identity.js", () => ({
   resolveIdentity: async (request) => {
     const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
-    const userId = token === "token-a" ? "10001" : token === "token-b" ? "10002" : "";
+    const userId = token === "token-a-0123456789" ? "10001" : token === "token-b-0123456789" ? "10002" : "";
     return userId ? { userId, displayName: "" } : null;
   },
   identityBindPublic: async () => new Response(JSON.stringify({ userId: "10001" }), { status: 200 }),
@@ -96,38 +96,38 @@ describe("one email with multiple accounts", () => {
     const env = envOf(db);
     const email = "shared@example.com";
 
-    const codeA = await sendCode(env, "token-a", email, "bind");
+    const codeA = await sendCode(env, "token-a-0123456789", email, "bind");
     const boundA = await userEmailAuth(
-      request("token-a", { action: "bind", email, code: codeA, password: "password-a" }),
+      request("token-a-0123456789", { action: "bind", email, code: codeA, password: "password-a" }),
       env,
     );
     expect(boundA.status).toBe(200);
 
-    const codeB = await sendCode(env, "token-b", email, "bind");
+    const codeB = await sendCode(env, "token-b-0123456789", email, "bind");
     const boundB = await userEmailAuth(
-      request("token-b", { action: "bind", email, code: codeB, password: "password-b" }),
+      request("token-b-0123456789", { action: "bind", email, code: codeB, password: "password-b" }),
       env,
     );
     expect(boundB.status).toBe(200);
     expect(db.db.prepare("SELECT count(*) AS n FROM user_email_accounts WHERE email = ?").get(email).n).toBe(2);
 
-    const listed = await userEmailAuth(request("token-a", { action: "accounts", email }), env);
+    const listed = await userEmailAuth(request("token-a-0123456789", { action: "accounts", email }), env);
     expect((await listed.json()).accounts).toHaveLength(2);
 
     const loginA = await userEmailAuth(
-      request("token-a", { action: "login", email, password: "password-a" }),
+      request("token-a-0123456789", { action: "login", email, password: "password-a" }),
       env,
     );
     expect((await loginA.json()).userId).toBe("10001");
     const loginB = await userEmailAuth(
-      request("token-b", { action: "login", email, password: "password-b" }),
+      request("token-b-0123456789", { action: "login", email, password: "password-b" }),
       env,
     );
     expect((await loginB.json()).userId).toBe("10002");
 
-    const loginCode = await sendCode(env, "token-a", email, "login");
+    const loginCode = await sendCode(env, "token-a-0123456789", email, "login");
     const selection = await userEmailAuth(
-      request("token-a", { action: "login_code", email, code: loginCode }),
+      request("token-a-0123456789", { action: "login_code", email, code: loginCode }),
       env,
     );
     expect(selection.status).toBe(409);
@@ -136,7 +136,7 @@ describe("one email with multiple accounts", () => {
     expect(selectionBody.accounts).toHaveLength(2);
 
     const chosen = await userEmailAuth(
-      request("token-a", { action: "login_code", email, code: loginCode, userId: "10002" }),
+      request("token-a-0123456789", { action: "login_code", email, code: loginCode, userId: "10002" }),
       env,
     );
     expect(chosen.status).toBe(200);

@@ -346,8 +346,10 @@ async function recoverPassword(env, body) {
 }
 
 async function completeLogin(env, account, token, deviceKey) {
+  const userId = String(account.user_id ?? account.userId ?? "");
+  if (!userId) return { error: "identity_unavailable", status: 503 };
   const tokenFingerprint = await hmacFingerprint(env.IDENTITY_HMAC_SECRET, "token", token);
-  const banned = await env.DB.prepare("SELECT user_id FROM identity_ban WHERE user_id = ?").bind(String(account.user_id)).first();
+  const banned = await env.DB.prepare("SELECT user_id FROM identity_ban WHERE user_id = ?").bind(userId).first();
   const deviceFingerprint = deviceKey
     ? await hmacFingerprint(env.IDENTITY_HMAC_SECRET, "device_key", deviceKey)
     : null;
@@ -355,7 +357,6 @@ async function completeLogin(env, account, token, deviceKey) {
   if (banned || bannedCredential) return { error: "banned", status: 403 };
 
   const now = new Date().toISOString();
-  const userId = String(account.user_id);
   const adopted = await adoptToken(env, { fingerprint: tokenFingerprint, userId, now, move: true });
   if (!adopted) return { error: "identity_unavailable", status: 503 };
   if (deviceFingerprint) {
