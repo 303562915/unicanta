@@ -2675,6 +2675,12 @@
     <string name="mp_stat_packages">套件</string>
     <string name="mp_stat_votes">讚</string>
     <string name="mp_stat_comments">評論</string>
+    <string name="mp_people_helped">幫助了 %1$d 人 · 查看明細</string>
+    <string name="mp_usage_title">採用明細 · %1$s</string>
+    <string name="mp_usage_loading">正在載入明細…</string>
+    <string name="mp_usage_empty">還沒有人採用這份方案。</string>
+    <string name="mp_usage_recent">最近使用：%1$s</string>
+    <string name="mp_usage_times">使用 %1$d 次</string>
     <string name="mp_test_badge">測試</string>
     <string name="da_just_now">剛剛</string>
     <string name="da_minutes">%1$d分鐘前</string>

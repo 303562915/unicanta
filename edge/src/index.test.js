@@ -249,6 +249,7 @@ describe("总闸覆盖面", () => {
     "/api/v1/package-additions",
     "/api/v1/stamps",
     "/api/v1/plan-submits",
+    "/api/v1/plan-usage",
     "/api/v1/upload-challenge",
     "/api/v1/plans",
     "/api/v1/plan-note",

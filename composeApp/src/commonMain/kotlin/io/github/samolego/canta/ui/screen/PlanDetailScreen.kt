@@ -339,8 +339,8 @@ fun PlanDetailScreen(
     token: String = "",
     /** Opens one app's own page from a package row. */
     onOpenApp: (String) -> Unit = {},
-    /** Selects the plan's packages on the app list and goes there. */
-    onUsePlan: (List<String>) -> Unit = {},
+    /** Selects the confirmed plan's packages on the app list and goes there. */
+    onUsePlan: (CommunityPlan) -> Unit = {},
     /** Shares this plan to the clipboard and, when provided, to a chat conversation. */
     onShare: (CommunityPlan) -> Unit = {},
     social: SocialRepository? = null,
@@ -1055,7 +1055,7 @@ fun PlanDetailScreen(
                 onDismiss = { confirmUse = false },
                 onConfirm = {
                     confirmUse = false
-                    onUsePlan(current.packages)
+                    onUsePlan(current)
                 },
             )
         }

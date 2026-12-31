@@ -2896,6 +2896,12 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="mp_stat_packages">packages</string>
     <string name="mp_stat_votes">likes</string>
     <string name="mp_stat_comments">comments</string>
+    <string name="mp_people_helped">Helped %1$d people · details</string>
+    <string name="mp_usage_title">Adoptions · %1$s</string>
+    <string name="mp_usage_loading">Loading details…</string>
+    <string name="mp_usage_empty">No one has used this plan yet.</string>
+    <string name="mp_usage_recent">Last used %1$s</string>
+    <string name="mp_usage_times">%1$d uses</string>
     <string name="mp_test_badge">Test</string>
     <string name="da_just_now">just now</string>
     <string name="da_minutes">%1$d min ago</string>

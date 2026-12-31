@@ -2832,6 +2832,12 @@
     <string name="mp_stat_packages">包</string>
     <string name="mp_stat_votes">赞</string>
     <string name="mp_stat_comments">评论</string>
+    <string name="mp_people_helped">帮助了 %1$d 人 · 查看明细</string>
+    <string name="mp_usage_title">采用明细 · %1$s</string>
+    <string name="mp_usage_loading">正在加载明细…</string>
+    <string name="mp_usage_empty">还没有人采用这份方案。</string>
+    <string name="mp_usage_recent">最近使用：%1$s</string>
+    <string name="mp_usage_times">使用 %1$d 次</string>
     <string name="mp_test_badge">测试</string>
     <string name="da_just_now">刚刚</string>
     <string name="da_minutes">%1$d分钟前</string>

@@ -66,6 +66,14 @@ import kotlinx.serialization.Serializable
 import io.github.samolego.canta.data.community.CommunityPlan
 import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.data.community.PlansByOwnerResult
+import io.github.samolego.canta.data.community.PlanUsageDetails
+import io.github.samolego.canta.generated.resources.mp_people_helped
+import io.github.samolego.canta.generated.resources.mp_usage_empty
+import io.github.samolego.canta.generated.resources.mp_usage_loading
+import io.github.samolego.canta.generated.resources.mp_usage_recent
+import io.github.samolego.canta.generated.resources.mp_usage_title
+import io.github.samolego.canta.generated.resources.mp_usage_times
+import io.github.samolego.canta.generated.resources.posts_load_more
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.dataAgeLabel
@@ -182,6 +190,11 @@ fun MyPlansScreen(
     var loading by remember(owner) { mutableStateOf(cached == null) }
     var reloads by remember(owner, token) { mutableIntStateOf(0) }
     var pendingDelete by remember(owner, token) { mutableStateOf<CommunityPlan?>(null) }
+    var usageTarget by remember(owner, token) { mutableStateOf<CommunityPlan?>(null) }
+    var usageDetails by remember(owner, token) { mutableStateOf<PlanUsageDetails?>(null) }
+    var usageLoading by remember(owner, token) { mutableStateOf(false) }
+    var usageLoadingMore by remember(owner, token) { mutableStateOf(false) }
+    var usageByPlan by remember(owner, token) { mutableStateOf<Map<Long, Int>?>(null) }
     var notice by remember(owner, token) { mutableStateOf<String?>(null) }
     var loadError by remember(owner, token) { mutableStateOf<String?>(null) }
     // 下拉刷新：`PullToRefreshBox` 用它显示转圈指示器；加载结束（LaunchedEffect 末尾）复位。
@@ -217,6 +230,7 @@ fun MyPlansScreen(
         // 不点 loading：点刷新不该把已经画着的列表换成那个「…」，那是后台替换。
         // 「第一次进来什么都没有」由 `loading` 的初值（`cached == null`）管。
         loadError = null
+        usageByPlan = null
         // **「我上传过的方案」只认数据库那一条路。**
         //
         // 以前这里是 `plansByOwner(owner).ifEmpty { plansFor(profile).filter { it.owner == owner } }`，
@@ -235,6 +249,11 @@ fun MyPlansScreen(
                     myPlans = result.plans
                     fetchedAt = currentTimeMillis()
                     cacheKey?.let { key -> ScreenCache.put(key, MyPlansSnapshot(result.plans)) }
+                    val summary = repository.planUsageSummary()
+                    if (summary != null) {
+                        val counts = summary.associate { it.planId to it.people }
+                        usageByPlan = result.plans.associate { it.id to (counts[it.id] ?: 0) }
+                    }
                 }
                 is PlansByOwnerResult.Failed -> {
                     loadError = result.reason
@@ -246,6 +265,65 @@ fun MyPlansScreen(
         } finally {
             loading = false
             isRefreshing = false
+        }
+    }
+
+    usageTarget?.let { plan ->
+        CantaDialog(
+            onDismissRequest = { usageTarget = null },
+            title = stringResource(Res.string.mp_usage_title, plan.title),
+            widthFraction = 0.92f,
+            scrollable = true,
+            buttons = {
+                TextButton(onClick = { usageTarget = null }) { Text(stringResource(Res.string.cancel)) }
+            },
+        ) {
+            val details = usageDetails
+            Text(
+                text = stringResource(Res.string.mp_people_helped, usageByPlan?.get(plan.id) ?: details?.total ?: 0),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            when {
+                usageLoading -> Text(stringResource(Res.string.mp_usage_loading), fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp))
+                details == null -> Text(stringResource(Res.string.mp_backend_none, txtOffline), fontSize = 11.sp, modifier = Modifier.padding(top = 10.dp))
+                details.items.isEmpty() -> Text(stringResource(Res.string.mp_usage_empty), fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp))
+                else -> details.items.forEach { adopter ->
+                    Column(modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
+                        Text(adopter.name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        if (adopter.device.isNotBlank()) {
+                            Text(adopter.device, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text(
+                            text = stringResource(Res.string.mp_usage_recent, adopter.lastUsedAt.replace('T', ' ').take(19)) +
+                                " · " + stringResource(Res.string.mp_usage_times, adopter.useCount),
+                            fontSize = 10.sp,
+                            color = MaterialTheme.colorScheme.outline,
+                        )
+                    }
+                }
+            }
+            if (details?.hasMore == true) {
+                TextButton(
+                    onClick = {
+                        if (!usageLoadingMore) {
+                            usageLoadingMore = true
+                            scope.launch {
+                                val next = repository.planUsageDetails(plan.id, details.items.size)
+                                if (usageTarget?.id == plan.id && next != null) {
+                                    usageDetails = next.copy(items = details.items + next.items)
+                                    usageByPlan = usageByPlan.orEmpty() + (plan.id to next.total)
+                                }
+                                if (usageTarget?.id == plan.id) usageLoadingMore = false
+                            }
+                        }
+                    },
+                    enabled = !usageLoadingMore,
+                ) {
+                    Text(stringResource(Res.string.posts_load_more))
+                }
+            }
         }
     }
 
@@ -425,6 +503,20 @@ fun MyPlansScreen(
                                     onOpenPlan(plan.id)
                                 },
                                 onDelete = { pendingDelete = plan },
+                                peopleHelped = usageByPlan?.get(plan.id),
+                                onUsage = {
+                                    usageTarget = plan
+                                    usageDetails = null
+                                    usageLoading = true
+                                    usageLoadingMore = false
+                                    scope.launch {
+                                        val fetched = repository.planUsageDetails(plan.id)
+                                        if (usageTarget?.id == plan.id) {
+                                            usageDetails = fetched
+                                            usageLoading = false
+                                        }
+                                    }
+                                },
                             )
                         }
                     }
@@ -445,7 +537,13 @@ fun MyPlansScreen(
  * whether it ever passed a reboot — so the confirmation is not the first time that is visible.
  */
 @Composable
-private fun MyPlanRow(plan: CommunityPlan, onOpen: () -> Unit, onDelete: () -> Unit) {
+private fun MyPlanRow(
+    plan: CommunityPlan,
+    onOpen: () -> Unit,
+    onDelete: () -> Unit,
+    peopleHelped: Int?,
+    onUsage: () -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
     SwipeToDeleteRow(onDelete = onDelete, onClick = onOpen) {
         Card(
@@ -481,6 +579,16 @@ private fun MyPlanRow(plan: CommunityPlan, onOpen: () -> Unit, onDelete: () -> U
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 2.dp),
                     )
+                }
+                // 使用者统计可点开看采用明细；只在后端成功返回统计时出现，避免把离线误显示成 0。
+                if (peopleHelped != null) {
+                    TextButton(onClick = onUsage, modifier = Modifier.padding(top = 2.dp)) {
+                        Text(
+                            text = stringResource(Res.string.mp_people_helped, peopleHelped),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
                 }
                 // 底部那行统计：包数、赞数、评论数都带上图标，比原来「X 包 · Y 赞」的纯文字一眼
                 // 就能分清哪个数字是哪样；日期跟在最后，测试标记还留在最右。

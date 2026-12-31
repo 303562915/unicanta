@@ -4832,7 +4832,8 @@ private fun PlanDetailRoute(
         // is one tap away. 方案是别人那台手机上录的：本机没有的包直接跳过——对着不存在的包跑一遍，
         // 唯一的结果是一条「设备上已经找不到这个包了」的失败记录（OPPO 的清单用在这台小米上就是
         // 这样）。跳过的那几个只报个数，不在记录里留字。
-        onUsePlan = { packages ->
+        onUsePlan = { plan ->
+            val packages = plan.packages
             val onDevice = appListViewModel.apps
                 .filter { !it.isUninstalled }
                 .mapTo(HashSet()) { it.packageName }
@@ -4846,8 +4847,14 @@ private fun PlanDetailRoute(
             appListViewModel.selectedApps.clear()
             appListViewModel.selectedApps.addAll(usable)
             navController.navigate(Screen.Main.route) { launchSingleTop = true }
+            // Record only after the confirmation dialog, before the selection is actually applied.
+            val proof = planIdentity.token
+            if (proof.isNotBlank()) {
+                routeScope.launch { communityRepository.recordPlanUse(plan.id, proof) }
+            }
             if (skipped > 0) platform.showMessage(txtSkipped.replace("%1\$d", skipped.toString()))
         },
+        // The callback receives the plan after the user confirms; the server identifies adopters by token.
         // Sharing hands the plan to the clipboard as a code; the receiver's app reads it at launch
         // and opens this same page. The device line rides along so the message says which phone the
         // plan was proven on, which is the part that makes the code worth opening.
