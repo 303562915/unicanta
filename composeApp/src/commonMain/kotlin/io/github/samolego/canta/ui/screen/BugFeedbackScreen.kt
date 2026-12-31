@@ -367,7 +367,7 @@ private fun BugFeedbackCard(
         )
         if (expanded && report.images.isNotEmpty()) PostImageGrid(report.images)
         if (report.replies.isNotEmpty()) {
-            HorizontalDivider(color = scheme.tertiary.copy(alpha = 0.35f))
+            HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.45f))
             report.replies.forEach { reply ->
                 BugFeedbackReplyRow(reply)
             }
@@ -467,22 +467,25 @@ private fun BugFeedbackCard(
 @Composable
 private fun BugFeedbackReplyRow(reply: BugFeedbackReply) {
     val scheme = MaterialTheme.colorScheme
-    val author = reply.authorName.ifBlank {
-        if (reply.authorType == "admin") "UniCanta 管理员" else "反馈用户"
-    }
+    val bubble = scheme.primaryContainer
+    val bubbleText = scheme.onPrimaryContainer
     Column(
         modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-        verticalArrangement = Arrangement.spacedBy(3.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(
-            text = "$author · ${bugFeedbackTime(reply.createdAt)}",
-            style = FlText.caption1,
-            color = if (reply.authorType == "admin") scheme.tertiary else scheme.onSurfaceVariant,
+            text = reply.body,
+            modifier = Modifier.fillMaxWidth()
+                .background(bubble.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            style = FlText.subheadline,
+            color = bubbleText,
         )
         Text(
-            text = reply.body,
-            style = FlText.subheadline,
-            color = scheme.onSurface,
+            text = relativeStampText(reply.createdAt, zone = TimeZone.currentSystemDefault()),
+            modifier = Modifier.padding(start = 2.dp),
+            style = FlText.caption1,
+            color = scheme.onSurfaceVariant,
         )
     }
 }
@@ -508,7 +511,7 @@ private fun BugFeedbackStatusLabel(status: BugFeedbackBadge) {
     val scheme = MaterialTheme.colorScheme
     val (label, tint) = when (status) {
         BugFeedbackBadge.PENDING -> Res.string.bug_feedback_status_pending to warningColor()
-        BugFeedbackBadge.REPLIED -> Res.string.bug_feedback_status_replied to scheme.tertiary
+        BugFeedbackBadge.REPLIED -> Res.string.bug_feedback_status_replied to scheme.primary
         BugFeedbackBadge.ACCEPTED -> {
             val blue = if (scheme.isDark) FlPalette.dark else FlPalette.light
             Res.string.bug_feedback_status_accepted to blue.onPrimaryContainer
