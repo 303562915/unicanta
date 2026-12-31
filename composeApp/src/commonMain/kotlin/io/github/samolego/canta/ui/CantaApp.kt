@@ -334,6 +334,7 @@ import io.github.samolego.canta.generated.resources.ca_my_records
 import io.github.samolego.canta.generated.resources.ca_new_message
 import io.github.samolego.canta.generated.resources.ca_notify_off
 import io.github.samolego.canta.generated.resources.ca_notify_on
+import io.github.samolego.canta.generated.resources.ca_removed_from_group
 import io.github.samolego.canta.generated.resources.ca_preview_card
 import io.github.samolego.canta.generated.resources.ca_preview_image
 import io.github.samolego.canta.generated.resources.ca_record_unsynced
@@ -884,6 +885,7 @@ private fun CantaNavigation(
     // 这些提示在协程 / 回调里用，那里读不了 stringResource，先在这里取好。
     val txtIdentityPending = stringResource(Res.string.ca_identity_pending)
     val txtInviteFailed = stringResource(Res.string.ca_invite_failed)
+    val txtRemovedFromGroup = stringResource(Res.string.ca_removed_from_group)
     val txtNewMessage = stringResource(Res.string.ca_new_message)
     val txtMentioned = stringResource(Res.string.ca_mentions_you)
     val txtPreviewCard = stringResource(Res.string.ca_preview_card)
@@ -4063,6 +4065,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     initialLastBody = chatRow?.lastBody.orEmpty(),
                     isGroup = chatIsGroup,
                     onNavigateBack = { navController.navigateUp() },
+                    onMembershipLost = { platform.showMessage(txtRemovedFromGroup) },
                     onOpenGroupInfo = {
                         navController.navigate(Screen.GroupInfo.routeFor(conversationId))
                     },

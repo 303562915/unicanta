@@ -472,11 +472,12 @@ SELECT k.member AS member, p.display_name AS display_name
  ORDER BY k.typing_at`;
 
 async function conversationLive(env, me, conversationId) {
-  if (!(await isMember(env, conversationId, me))) return {};
+  if (!(await isMember(env, conversationId, me))) return { is_member: false };
   const reads = await env.DB.prepare(LIVE_READS_SQL).bind(conversationId, me).all();
   const cutoff = canonicalUtc(Date.now() - TYPING_WINDOW_MS);
   const typing = await env.DB.prepare(LIVE_TYPING_SQL).bind(conversationId, me, cutoff).all();
   return {
+    is_member: true,
     reads: (reads?.results ?? []).map((row) => ({
       member: String(row.member),
       last_read_at: String(row.last_read_at ?? ""),
@@ -535,7 +536,7 @@ export async function readChatPayload(payload, env, me) {
 
     if (fn === "conversation_live") {
       const conversationId = toId(payload.conversation);
-      if (conversationId === null) return jsonResponse({}, 200);
+      if (conversationId === null) return jsonResponse({ is_member: false }, 200);
       return jsonResponse(await conversationLive(env, me, conversationId), 200);
     }
 

@@ -59,7 +59,7 @@ object ChatMessageCache {
     fun put(conversationId: Long, messages: List<ChatMessage>) {
         if (conversationId <= 0L) return
         if (messages.isEmpty()) {
-            entries.remove(conversationId)
+            invalidate(conversationId)
             return
         }
         // 先删再塞：LinkedHashMap 对已存在的键不会挪位置，不删的话「刚看过的会话」会停在队首，
@@ -80,7 +80,9 @@ object ChatMessageCache {
 
     /** 丢掉一条会话的缓存（清空聊天记录之后用）。 */
     fun invalidate(conversationId: Long) {
+        if (conversationId <= 0L) return
         entries.remove(conversationId)
+        store?.remove(conversationId)
     }
 
     /** 全扔：退出、清数据这类场景。 */

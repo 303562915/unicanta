@@ -2837,6 +2837,7 @@
     <string name="ca_group_copied">群号已复制</string>
     <string name="ca_identity_pending">还没认出身份，邀请链接没进去：等 App 加载完再点一次</string>
     <string name="ca_invite_failed">邀请链接没进成：链接可能已经失效，或者没连上后端</string>
+    <string name="ca_removed_from_group">你已被移出群聊。</string>
     <string name="ca_new_message">新消息</string>
     <string name="ca_mentions_you">%1$s @了你</string>
     <string name="ca_share_opening">识别到分享码，正在打开方案 #%1$d</string>

@@ -145,15 +145,30 @@ class ChatMessageStore(private val storage: AppBlobStorage) {
 
     /**
      * 把这一屏写回盘上：这个会话排到最前（最近的会话优先留着），其余按时间保留。
+     * 空列表表示清掉该会话缓存，不保留已被移出群的旧消息。
      */
     fun write(conversationId: Long, messages: List<ChatMessage>) {
-        if (conversationId <= 0L || messages.isEmpty()) return
+        if (conversationId <= 0L) return
+        if (messages.isEmpty()) {
+            remove(conversationId)
+            return
+        }
         val rows = messages.sortedBy { it.id }
             .takeLast(ChatMessageDiskLimit)
             .mapNotNull { Row.of(it) }
         if (rows.isEmpty()) return
         // 游标取整份消息里最大的那个，不是 [rows] 的：落不了盘的分享卡片也算「这条我见过了」。
         commit(conversationId, rows, messages.maxOf { it.id })
+    }
+
+    /** 删除一个会话的磁盘缓存；被踢出群后，旧消息不应在冷启动时继续显示。 */
+    fun remove(conversationId: Long) {
+        if (conversationId <= 0L) return
+        val current = blob()
+        val next = Blob(current.conversations.filterNot { it.conversation == conversationId })
+        loaded = next
+        val snapshot = json.encodeToString(Blob.serializer(), next).encodeToByteArray()
+        scope.launch { runCatching { storage.write(snapshot) } }
     }
 
     /**

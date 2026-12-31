@@ -665,10 +665,9 @@ fun MessagesScreen(
             // 以前只看最后一句，结果「关注列表没拉到」也会让会话列表那份缓存不写——下次从聊天页
             // 退回来，内存里还是空的，于是又转一次圈。会话列表拿到就是拿到，跟另外两句无关。
             val chatsFailed = repository.lastError != null
-            // 一句话看出这一趟是不是「请求成功但一端会话都没给」：那一份不能盖掉缓存和现有列表，
-            // 否则断网 / 后端 500 之后的一段空响会把上次那份聊天记录直接抹掉，再重进就真的一片空白。
-            // 第一次装、真的一条都没有时列表本来就是空的，这条判断不动它。
-            val keepLocal = chatsFailed || (chats.isEmpty() && conversations.isNotEmpty())
+            // 失败不能盖掉缓存；增量结果为空只表示「没有新消息」，也保留旧列表。
+            // 成功的全量结果为空则代表会话确实已被移除，必须删掉本地快照，避免被踢用户重启后又看到旧群入口。
+            val keepLocal = chatsFailed || (since != null && chats.isEmpty() && conversations.isNotEmpty())
             if (!keepLocal) {
                 // 按会话号 upsert 而不是整份替换：增量那一趟只回来几个会话，整份替换等于把没动静的
                 // 几十行全删掉。内容没变的行沿用原对象，刷新时那几行不会被当成新行重新组合

@@ -157,6 +157,18 @@ object ConversationCache {
         ChatUnread.set(ChatUnread.total - row.unread)
     }
 
+    /** 从缓存中移除一个已退出 / 被移出的会话，并同步写回磁盘，避免旧群行在冷启动时复活。 */
+    fun removeConversation(owner: String, conversationId: Long) {
+        if (owner.isEmpty() || conversationId <= 0L) return
+        val old = entries[owner]
+        if (old != null) {
+            val next = old.conversations.filterNot { it.id == conversationId }
+            entries[owner] = Entry(next, old.followers, old.summary, currentTimeMillis())
+            if (lastOwner == owner) ChatUnread.from(next)
+        }
+        store?.removeConversation(owner, conversationId)
+    }
+
     /** 扔掉这个身份的快照；下次进来重新走加载。 */
     fun invalidate(owner: String) {
         if (owner.isEmpty()) return

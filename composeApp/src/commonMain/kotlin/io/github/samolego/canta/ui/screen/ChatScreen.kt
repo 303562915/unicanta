@@ -734,6 +734,8 @@ fun ChatScreen(
     title: String,
     isGroup: Boolean,
     onNavigateBack: () -> Unit,
+    /** 后端确认本人已被移出会话时提示一次；留空时只返回上一页。 */
+    onMembershipLost: () -> Unit = {},
     initialPeer: String = "",
     initialGroupAvatar: String = "",
     /**
@@ -2324,6 +2326,20 @@ fun ChatScreen(
     // 节奏分两档（见 [ChatPresencePollMs] / [ChatPresenceIdlePollMs]）：有人正在打字才 5 秒一问，
     // 平时 10 秒。后台整个停掉，回前台由 key 变化重新进来，第一轮立刻问一次。
     var presence by remember(conversationId) { mutableStateOf<LivePresence?>(null) }
+    var membershipLossHandled by remember(conversationId) { mutableStateOf(false) }
+    LaunchedEffect(presence?.isMember, conversationId, owner) {
+        if (presence?.isMember == false && !membershipLossHandled) {
+            membershipLossHandled = true
+            messages = emptyList()
+            detail = null
+            ChatMessageCache.invalidate(conversationId)
+            ConversationCache.removeConversation(owner, conversationId)
+            PendingChatImageCache.write(conversationId, null)
+            ScreenCache.remove(detailKey)
+            onMembershipLost()
+            onNavigateBack()
+        }
+    }
     LaunchedEffect(conversationId, owner, chatInForeground) {
         if (conversationId <= 0L || owner.isEmpty() || !chatInForeground) return@LaunchedEffect
         while (true) {

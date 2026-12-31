@@ -134,7 +134,7 @@ class ConversationStore(private val storage: AppBlobStorage) {
      * 有一个时间戳总比什么都没有强。
      */
     fun write(owner: String, conversations: List<Conversation>) {
-        if (owner.isEmpty() || conversations.isEmpty()) return
+        if (owner.isEmpty()) return
         val blob = Blob(
             owner = owner,
             at = io.github.samolego.canta.util.currentTimeMillis(),
@@ -146,6 +146,20 @@ class ConversationStore(private val storage: AppBlobStorage) {
                 storage.write(json.encodeToString(Blob.serializer(), blob).encodeToByteArray())
             }
         }
+    }
+
+    /** 删除单个会话，并把空列表也写入磁盘；否则旧快照会在下次启动重新出现。 */
+    fun removeConversation(owner: String, conversationId: Long) {
+        if (owner.isEmpty() || conversationId <= 0L) return
+        val current = blob()
+        if (current.owner != owner) return
+        val next = current.copy(
+            at = io.github.samolego.canta.util.currentTimeMillis(),
+            conversations = current.conversations.filterNot { it.id == conversationId },
+        )
+        loaded = next
+        val snapshot = json.encodeToString(Blob.serializer(), next).encodeToByteArray()
+        scope.launch { runCatching { storage.write(snapshot) } }
     }
 }
 

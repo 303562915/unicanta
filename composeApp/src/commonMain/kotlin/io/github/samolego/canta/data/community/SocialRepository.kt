@@ -416,6 +416,8 @@ data class ConversationDetail(
 data class LivePresence(
     val reads: Map<String, String> = emptyMap(),
     val typing: List<String> = emptyList(),
+    /** null 表示旧服务端 / 异常响应没有返回成员状态。 */
+    val isMember: Boolean? = null,
 ) {
 
     /** 正在打字的人那一行字：一个人说名字，几个人说人数，没人就是空串。 */
@@ -931,7 +933,11 @@ class SocialRepository(
             }
         }
 
-        return LivePresence(reads = reads, typing = typing)
+        return LivePresence(
+            reads = reads,
+            typing = typing,
+            isMember = row.flagOf("is_member"),
+        )
     }
 
     /**

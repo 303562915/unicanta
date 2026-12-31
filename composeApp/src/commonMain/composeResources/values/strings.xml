@@ -2901,6 +2901,7 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="ca_group_copied">Group number copied</string>
     <string name="ca_identity_pending">Identity isn't ready yet, so the invite didn't go through: wait for the app to finish loading and tap again</string>
     <string name="ca_invite_failed">The invite didn't go through: the link may have expired, or the backend is unreachable</string>
+    <string name="ca_removed_from_group">You were removed from this group.</string>
     <string name="ca_new_message">New message</string>
     <string name="ca_mentions_you">%1$s mentioned you</string>
     <string name="ca_share_opening">Share code found, opening plan #%1$d</string>
