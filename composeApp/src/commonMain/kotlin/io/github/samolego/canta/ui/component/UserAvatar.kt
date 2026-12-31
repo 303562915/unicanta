@@ -283,13 +283,13 @@ private fun rememberAvatarMiss(url: String) {
  * 空身份、以及那个不是人的 AI 发送者，都回答空串：[UserAvatar] 收到空串连请求都不发，直接画首字。
  */
 private val BuiltInAvatarUrls = mapOf(
-    "990001" to "https://303562915.github.io/unicanta/avatars/demo-lin.png",
-    "990002" to "https://303562915.github.io/unicanta/avatars/demo-wan.png",
-    "990003" to "https://303562915.github.io/unicanta/avatars/demo-mori.png",
-    "990004" to "https://303562915.github.io/unicanta/avatars/demo-bai.png",
-    "990005" to "https://303562915.github.io/unicanta/avatars/demo-yu.png",
-    "990006" to "https://303562915.github.io/unicanta/avatars/demo-qi.png",
-    "990007" to "https://303562915.github.io/unicanta/avatars/demo-chen.png",
+    "39700" to "https://303562915.github.io/unicanta/avatars/demo-lin.png",
+    "39701" to "https://303562915.github.io/unicanta/avatars/demo-wan.png",
+    "39702" to "https://303562915.github.io/unicanta/avatars/demo-mori.png",
+    "39703" to "https://303562915.github.io/unicanta/avatars/demo-bai.png",
+    "39704" to "https://303562915.github.io/unicanta/avatars/demo-yu.png",
+    "39705" to "https://303562915.github.io/unicanta/avatars/demo-qi.png",
+    "39706" to "https://303562915.github.io/unicanta/avatars/demo-chen.png",
 )
 
 fun personAvatarUrl(owner: String): String {
