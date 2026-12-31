@@ -298,11 +298,12 @@ fun MyPlansScreen(
             onLoadMore = {
                 val current = usageDetails
                 if (!usageLoadingMore && current?.hasMore == true) {
+                    val loadedItems = current.items
                     usageLoadingMore = true
                     scope.launch {
-                        val next = repository.planUsageDetails(plan.id, current.items.size)
+                        val next = repository.planUsageDetails(plan.id, loadedItems.size)
                         if (usageTarget?.id == plan.id && next != null) {
-                            usageDetails = next.copy(items = current.items + next.items)
+                            usageDetails = next.copy(items = loadedItems + next.items)
                             usageByPlan = usageByPlan.orEmpty() + (plan.id to next.total)
                         }
                         if (usageTarget?.id == plan.id) usageLoadingMore = false
