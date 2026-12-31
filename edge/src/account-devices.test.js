@@ -7,7 +7,7 @@ import { identityBindPublic, hmacFingerprint } from "./identity.js";
 const SECRET = "fixture-device-session-secret-at-least-32-chars";
 const MIGRATIONS = [
   "../migrations/0005_identity_private.sql",
-  "../migrations/0007_write_throttle.sql",
+  "../migrations/0007_comment_write_authority.sql",
   "../migrations/0021_ban_fingerprint.sql",
   "../migrations/0140_identity_device_sessions.sql",
 ];

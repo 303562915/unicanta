@@ -86,13 +86,8 @@ const FINGERPRINT_TOUCH_SQL = `
 // 那把钥匙，认出来就等于本人，而这台新机的 token 此前已经绑在派生影子号上了。
 // `WHERE kind = 'token'` 是硬条件：这条语句永远不该把一条 device_key 行当成 token 挪走。
 const FINGERPRINT_MOVE_SQL = `
-  UPDATE identity_credential_fingerprint
-     SET user_id = ?1, last_seen_at = ?2
-   WHERE fingerprint = ?3 AND kind = 'token'
-     AND NOT EXISTS (
-       SELECT 1 FROM identity_principal_alias a
-        WHERE a.fingerprint = ?3 AND a.real_user_id <> CAST(?1 AS INTEGER)
-     )
+  UPDATE identity_credential_fingerprint SET user_id = ?, last_seen_at = ?
+   WHERE fingerprint = ? AND kind = 'token'
 `;
 const DEVICE_KEY_MOVE_SQL = `
   UPDATE identity_credential_fingerprint SET user_id = ?, last_seen_at = ?
