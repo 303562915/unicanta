@@ -862,7 +862,7 @@
     <string name="recommend_tab_airport_vote">Ranking</string>
     <string name="recommend_airport_vote_empty">No airports are waiting for votes. Post one under airport votes; once it clears the bar it moves to airport picks.</string>
     <string name="recommend_airport_passed_empty">No airport has cleared the vote yet. Post one under airport votes: 45 votes with 80% agreeing and it shows up here.</string>
-    <string name="recommend_airport_vote_foot">Ranked by agree votes; ties go to the entry with more ratings, then to the older one. Agree or disagree right on the row; open one for ratings, the subscription link and comments.</string>
+    <string name="recommend_airport_vote_foot">Ranked by agree votes; ties go to the entry with more ratings, then to the older one. Agree or disagree right on the row; open one to see ratings and comments.</string>
     <string name="recommend_comment_empty">No comments yet. One sentence from someone who used it saves everyone else the trial.</string>
     <string name="recommend_comment_placeholder">Used it? Say a word</string>
     <string name="recommend_uninstall_hint">Still on this phone — open one to remove it:</string>
@@ -941,7 +941,7 @@
     <string name="airport_detail_worth">Worth a look?</string>
     <string name="airport_detail_subscribe_get">Get the subscription link</string>
     <string name="airport_detail_subscribe_copy">Copy the subscription link</string>
-    <string name="airport_detail_subscribe_note">The subscription link only goes to people who voted or rated this one: the vote is the ticket, which is what voting is for here.</string>
+    <string name="airport_detail_subscribe_note">Use community ratings and reviews to choose a provider that suits your needs. To buy a plan, visit the official website of your chosen provider.</string>
     <string name="airport_detail_open_site">Open the site</string>
     <string name="airport_field_price">Price</string>
     <string name="airport_field_traffic">Traffic</string>
