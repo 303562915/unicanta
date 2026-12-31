@@ -192,14 +192,12 @@ fun AccountCenter(
                     onClick = if (emailLoading) null else if (emailFailed) ({ emailReload++; Unit }) else ({ showEmail = if (email.isBlank()) "bind" else "login"; Unit }),
                     trailing = { SettingsChevron() },
                 )
-                if (email.isNotBlank()) {
-                    SettingsItem(
-                        title = "登录或切换账号",
-                        description = "输入其他账号的邮箱和登录密码，把当前设备切到那个账号",
-                        onClick = { showEmail = "login" },
-                        trailing = { SettingsChevron() },
-                    )
-                }
+                SettingsItem(
+                    title = "登录已有账号 / 切换账号",
+                    description = "输入已有账号的邮箱和登录密码，把这台设备登录到同一个账号",
+                    onClick = { showEmail = "login" },
+                    trailing = { SettingsChevron() },
+                )
                 SettingsItem(
                     title = stringResource(Res.string.pf_email_recover),
                     description = "忘记登录密码时，用邮箱验证码重新设置",
