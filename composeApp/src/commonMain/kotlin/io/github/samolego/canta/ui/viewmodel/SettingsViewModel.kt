@@ -9,6 +9,8 @@ import io.github.samolego.canta.data.community.UserEmailLoginResult
 import io.github.samolego.canta.data.community.UserEmailStore
 import io.github.samolego.canta.data.proto.AppSettingsProto
 import io.github.samolego.canta.ui.component.AvatarLoader
+import io.github.samolego.canta.ui.component.cachedAvatar
+import io.github.samolego.canta.ui.component.loadCachedAvatar
 import io.github.samolego.canta.ui.component.personAvatarUrl
 import io.github.samolego.canta.util.BanRecord
 import io.github.samolego.canta.util.DeviceIdentity
@@ -590,10 +592,13 @@ class SettingsViewModel(
         // A switch must not keep the previous account's display name or custom avatar.
         settingsStore.setUserName(result.displayName)
         if (accountChanged) {
-            settingsStore.setAvatarUrl("")
-            settingsStore.setHasAvatar(false)
+            val avatarUrl = personAvatarUrl(result.userId.toString())
+            val knownAvatar = avatarUrl.isNotEmpty() && cachedAvatar(avatarUrl) != null
+            settingsStore.setAvatarUrl(if (knownAvatar) avatarUrl else "")
+            settingsStore.setHasAvatar(knownAvatar)
         }
         runCatching { DeviceIdentity.current(settingsStore) }
+        viewModelScope.launch { refreshEmailAvatar(result) }
 
         if (deferRemoteSync) {
             viewModelScope.launch { syncEmailIdentity(result) }
@@ -601,6 +606,26 @@ class SettingsViewModel(
             syncEmailIdentity(result)
         }
         return result
+    }
+
+    /** Detect the target account's real avatar instead of leaving the previous account's mark. */
+    private suspend fun refreshEmailAvatar(result: UserEmailLoginResult) {
+        val avatarUrl = personAvatarUrl(result.userId.toString())
+        if (avatarUrl.isEmpty() || identityUserId.value != result.userId) return
+        val cached = loadCachedAvatar(avatarUrl)
+        if (identityUserId.value != result.userId) return
+        if (cached != null) {
+            settingsStore.setAvatarUrl(avatarUrl)
+            settingsStore.setHasAvatar(true)
+            return
+        }
+        if (AvatarLoader.wasMissing(avatarUrl)) return
+        val loaded = withContext(Dispatchers.Default) { AvatarLoader.load(avatarUrl) }
+        if (identityUserId.value != result.userId) return
+        if (loaded != null) {
+            settingsStore.setAvatarUrl(avatarUrl)
+            settingsStore.setHasAvatar(true)
+        }
     }
 
     /** Background metadata sync for an account switch; the server already moved the token. */
