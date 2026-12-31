@@ -691,8 +691,8 @@ async function syncDeviceSession(env, { userId, deviceFingerprint, tokenFingerpr
 
   if (deviceFingerprint) {
     statements.push(env.DB.prepare(
-      `INSERT INTO identity_device_session_credential (fingerprint, kind, device_id, user_id)
-       SELECT ?, 'device_key', ?, ?
+      `INSERT INTO identity_device_session_credential (fingerprint, device_id, user_id, kind)
+       SELECT ?, ?, ?, 'device_key'
         WHERE EXISTS (SELECT 1 FROM identity_device_session WHERE device_id = ? AND user_id = ?)
        ON CONFLICT(fingerprint) DO UPDATE SET device_id = excluded.device_id, user_id = excluded.user_id
         WHERE identity_device_session_credential.kind = 'device_key'
