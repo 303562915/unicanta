@@ -1072,7 +1072,7 @@
     <string name="msg_deleted_local_only">已在本机删掉，没能同步到后端</string>
     <string name="msg_group_no_block">群聊不能拉黑</string>
     <string name="msg_join_failed">没进成，检查代理后再试</string>
-    <string name="official_group_join_rule">入群需满 50 积分（签到 5 天）· 上限 1000 人</string>
+    <string name="official_group_join_rule">入群需满 30 积分（签到 3 天）· 上限 1000 人</string>
     <string name="msg_pin">置顶</string>
     <string name="msg_unpin">取消置顶</string>
     <string name="msg_mute">设为免打扰</string>

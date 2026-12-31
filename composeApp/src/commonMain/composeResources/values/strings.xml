@@ -1137,7 +1137,7 @@
     <string name="msg_deleted_local_only">Deleted on this device, but not synced</string>
     <string name="msg_group_no_block">Group chats can't be blocked</string>
     <string name="msg_join_failed">Couldn't join — check the proxy and retry</string>
-    <string name="official_group_join_rule">Join requires 50+ points (5 days of check-in) · max 1000 members</string>
+    <string name="official_group_join_rule">Join requires 30+ points (3 days of check-in) · max 1000 members</string>
     <string name="msg_pin">Pin</string>
     <string name="msg_unpin">Unpin</string>
     <string name="msg_mute">Mute</string>

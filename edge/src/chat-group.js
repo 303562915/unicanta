@@ -31,10 +31,10 @@ const MAX_AVATAR_LENGTH = 400;
 const INVITE_CODE_LENGTH = 12;
 const INVITE_CODE_TRIES = 4;
 
-// 官方群（12 灰度测试群 / 18 Bug 反馈群）的入群门槛：积分满 50（签到每天 +10，5 天），
+// 官方群（12 灰度测试群 / 18 Bug 反馈群）的入群门槛：积分满 30（签到每天 +10，3 天），
 // 且群成员上限 1000 人。非官方群不受这两条限制。
 const OFFICIAL_GROUP_IDS = new Set([12, 18]);
-const OFFICIAL_JOIN_MIN_POINTS = 50;
+const OFFICIAL_JOIN_MIN_POINTS = 30;
 const OFFICIAL_JOIN_MAX_MEMBERS = 1000;
 
 const GROUP_FUNCTIONS = new Set([
@@ -421,7 +421,7 @@ async function groupInviteJoin(env, me, payload) {
     if (Number(wallet?.balance ?? 0) < OFFICIAL_JOIN_MIN_POINTS) {
       return jsonResponse({
         error: "points_required",
-        message: "入群需要满 50 积分（每天签到 +10，签到 5 天）",
+        message: "入群需要满 30 积分（每天签到 +10，签到 3 天）",
       }, 403);
     }
   }
