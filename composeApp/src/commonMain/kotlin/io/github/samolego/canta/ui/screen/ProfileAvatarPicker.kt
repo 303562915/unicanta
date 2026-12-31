@@ -53,7 +53,12 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import org.jetbrains.compose.resources.stringResource
 
-private val presetIds = listOf("lin", "wan", "mori", "bai", "yu", "qi", "chen")
+private val presetIds = listOf(
+    "lin", "wan", "mori", "bai", "yu", "qi", "chen",
+    "extra_01", "extra_02", "extra_03", "extra_04", "extra_05", "extra_06", "extra_07", "extra_08",
+    "extra_09", "extra_10", "extra_11", "extra_12", "extra_13", "extra_14", "extra_15", "extra_16",
+    "extra_17",
+)
 
 private data class PresetAvatar(val id: String, val bytes: ByteArray, val preview: ImageBitmap)
 
