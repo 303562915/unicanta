@@ -149,10 +149,10 @@
       "name": "unicanta",
       "package": "io.github.a303562915.unicanta",
       "repo": "303562915/unicanta",
-      "sha256": "689aa07929a436e05c35f7b18a1986e022657ad26794ea9f6cc3e9f055de7cbb",
-      "size": 24849995,
-      "source": "https://github.com/303562915/unicanta/releases/download/v4.3.73/androidApp-release.apk",
-      "tag": "v4.3.73",
+      "sha256": "531227e269b26a121599401151b9326eabf8174193f39f570182d5cbfdab8221",
+      "size": 24917743,
+      "source": "https://github.com/303562915/unicanta/releases/download/v4.3.75/androidApp-release.apk",
+      "tag": "v4.3.75",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/303562915__unicanta/latest.apk"
     },
     {
@@ -574,14 +574,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/wxxsfxyzm__InstallerX-Revived/latest.apk"
     },
     {
-      "asset": "MineApp-7.3.1.apk",
+      "asset": "MineApp-7.3.3.apk",
       "name": "MineAPP",
       "package": "com.henry.appmanager",
       "repo": "henry-97/MineApp",
-      "sha256": "876a15e422c266a81b6882a52f8c7d617fb8b6ebe71c9f441aa9b3945544b83b",
-      "size": 365986,
-      "source": "https://github.com/henry-97/MineApp/releases/download/v7.3.1/MineApp-7.3.1.apk",
-      "tag": "v7.3.1",
+      "sha256": "6d550406902e4a47c6aff20eed0b882a55d7ea3d262bf6bc40398a7f3f5ded70",
+      "size": 370082,
+      "source": "https://github.com/henry-97/MineApp/releases/download/v7.3.3/MineApp-7.3.3.apk",
+      "tag": "v7.3.3",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/henry-97__MineApp/latest.apk"
     },
     {
@@ -753,5 +753,5 @@
       "tag": "V0.0.12_BETA"
     }
   ],
-  "updated_at": "2026-12-30T19:37:41Z"
+  "updated_at": "2026-12-31T06:26:15Z"
 }
