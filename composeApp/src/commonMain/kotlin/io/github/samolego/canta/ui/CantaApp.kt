@@ -1633,7 +1633,11 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     val favoritesUpdated = remember(favoriteRevision) { deps.favoriteUpdates.hasUpdates() }
     // 账号邮箱（个人资料里绑定）与收藏应用同步：服务端靠这两样发新评论邮件。
     val userEmailStore = remember {
-        UserEmailStore(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) })
+        UserEmailStore(
+            deps.httpClient,
+            identityToken = { DeviceIdentity.ensure(deps.settings) },
+            deviceKey = { platform.deviceKey() },
+        )
     }
     val favoriteAppsApi = remember {
         FavoriteAppsApi(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) })

@@ -16,7 +16,15 @@ vi.mock("./identity.js", () => ({
     const userId = hoisted.owners[token] || "";
     return userId ? { userId, displayName: "" } : null;
   },
-  identityBindPublic: async () => new Response(JSON.stringify({ userId: "10001" }), { status: 200 }),
+  identityBindPublic: async (request) => {
+    const body = await request.json();
+    const token = String(body?.token || "");
+    const deviceKey = String(body?.deviceKey || "");
+    let userId = hoisted.owners[token] || (deviceKey === "device-a" ? "10001" : "");
+    if (!userId) return new Response(JSON.stringify({ error: "bind_failed" }), { status: 503 });
+    hoisted.owners[token] = userId;
+    return new Response(JSON.stringify({ userId }), { status: 200 });
+  },
   identityConfigured: () => true,
   hmacFingerprint: async (_secret, kind, value) => `${kind}:${value}`,
   bannedFingerprint: async () => false,
@@ -140,6 +148,17 @@ describe("one email with multiple accounts", () => {
     expect(summaryBody.email).toBe(email);
     expect(summaryBody.accounts).toHaveLength(2);
     expect(summaryBody.recoveryConfigured).toBe(false);
+
+    const reinstalledToken = "token-reinstalled-0123456789";
+    const reinstalled = await userEmailAuth(
+      request(reinstalledToken, { action: "linked_accounts", deviceKey: "device-a" }),
+      env,
+    );
+    expect(reinstalled.status).toBe(200);
+    const reinstalledBody = await reinstalled.json();
+    expect(reinstalledBody.currentUserId).toBe("10001");
+    expect(reinstalledBody.email).toBe(email);
+    expect(hoisted.owners[reinstalledToken]).toBe("10001");
 
     const foreign = await userEmailAuth(
       request("token-a-0123456789", { action: "linked_accounts", email: "other@example.com" }),

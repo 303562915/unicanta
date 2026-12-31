@@ -105,13 +105,13 @@ fun AccountCenter(
         else -> ({ showEmail = if (email.isBlank()) "bind" else "login" })
     }
 
-    // This page is re-entered for every account switch. Keep the email/account summary keyed
-    // to explicit refreshes instead of owner, otherwise switching triggers three more requests.
-    LaunchedEffect(owner.isNotBlank(), emailStore, emailReload) {
-        emailLoading = true
-        linkedLoading = true
+    // One summary request on entry / explicit refresh. It carries the stable device key so a
+    // reinstall can recover the old account and its email without sending the user to bind again.
+    LaunchedEffect(emailStore, emailReload) {
+        emailLoading = email.isBlank()
+        linkedLoading = linkedAccounts.isEmpty()
         emailFailed = false
-        if (emailStore == null || owner.isBlank()) {
+        if (emailStore == null) {
             emailLoading = false
             linkedLoading = false
             return@LaunchedEffect
@@ -120,6 +120,7 @@ fun AccountCenter(
         if (summary == null) {
             emailFailed = true
         } else {
+            if (summary.currentUserId > 0L) currentUserId = summary.currentUserId
             email = summary.email
             recoverySet = summary.recoveryConfigured
             linkedAccounts = summary.accounts

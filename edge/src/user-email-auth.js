@@ -461,7 +461,9 @@ async function accountList(env, body) {
 }
 
 async function linkedAccounts(request, env, body) {
-  const identity = await ensureIdentity(request, env);
+  // After a reinstall the token is new; passing the stable device key lets identityBindPublic
+  // recover the old account here instead of creating a fresh identity with no email link.
+  const identity = await ensureIdentity(request, env, { deviceKey: body.deviceKey });
   if (!identity?.userId) return json({ error: "unauthorized" }, 401);
   const userId = String(identity.userId);
   const suppliedEmail = body.email == null ? "" : String(body.email).trim();

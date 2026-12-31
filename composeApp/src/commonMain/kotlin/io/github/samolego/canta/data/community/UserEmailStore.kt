@@ -25,6 +25,7 @@ data class UserEmailAccount(
 )
 
 data class UserEmailAccountSummary(
+    val currentUserId: Long = 0L,
     val email: String = "",
     val recoveryConfigured: Boolean = false,
     val accounts: List<UserEmailAccount> = emptyList(),
@@ -59,6 +60,7 @@ class UserEmailStore(
     private val client: HttpClient,
     private val baseUrl: String = EDGE_API_BASE_URL,
     private val identityToken: suspend () -> String = { "" },
+    private val deviceKey: () -> String = { "" },
 ) {
     private val json = Json { ignoreUnknownKeys = true }
     /** 本次进程里最后一次成功读到的邮箱：页面重进 / 网络抖一下时别把已绑定显示成未绑定。 */
@@ -178,12 +180,17 @@ class UserEmailStore(
     suspend fun accountSummary(): UserEmailAccountSummary? {
         val proof = token()
         if (proof.isBlank()) return null
-        val body = buildJsonObject { put("action", "linked_accounts") }
+        val body = buildJsonObject {
+            put("action", "linked_accounts")
+            val key = runCatching { deviceKey() }.getOrDefault("").trim()
+            if (key.isNotBlank()) put("deviceKey", key)
+        }
         val (payload, error, _) = accountRequest(body, proof)
         if (error.isNotBlank()) return null
         val email = payload?.get("email")?.jsonPrimitive?.contentOrNull.orEmpty()
         cachedEmail = email
         return UserEmailAccountSummary(
+            currentUserId = payload?.get("currentUserId")?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: 0L,
             email = email,
             recoveryConfigured = payload?.get("recoveryConfigured")?.jsonPrimitive?.booleanOrNull == true,
             accounts = parseAccounts(payload),
