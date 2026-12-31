@@ -35,6 +35,9 @@
   .agent-row input{flex:1;min-width:0;height:38px;border:1px solid var(--line-strong);border-radius:10px;background:#fff;color:var(--fg);padding:0 11px;outline:none;font-size:13px}
   .agent-row input:focus{border-color:rgba(0,122,255,.65)}
   .agent-btn{flex:none;height:38px;padding:0 14px;border:0;border-radius:10px;background:var(--primary);color:#fff;font-size:13px;font-weight:650;cursor:pointer}
+  .agent-btn.secondary{background:var(--card-2);color:var(--fg);border:1px solid var(--line)}
+  .login-state{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:var(--muted)}
+  .login-state b{color:var(--fg);font-weight:600;word-break:break-all}
   .search{width:100%;height:44px;border:1px solid var(--line-strong);border-radius:14px;background:var(--card);color:var(--fg);padding:0 14px;outline:none;font-size:14px}
   .search:focus{border-color:rgba(0,122,255,.65)}
   .chips{display:flex;gap:8px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:none}
@@ -84,8 +87,7 @@
   .sheet-close{border:0;background:transparent;color:var(--muted);cursor:pointer;padding:6px 8px;border-radius:8px}
   .sheet-close:hover{background:rgba(24,28,35,.06)}
   .sheet-note{margin:8px 0 14px;color:var(--muted);font-size:13px}
-  .sheet .email{width:100%;height:44px;border:1px solid var(--line-strong);border-radius:12px;background:#fff;color:var(--fg);padding:0 13px;outline:none}
-  .sheet .email:focus{border-color:rgba(0,122,255,.65)}
+  .sheet-email{padding:10px 12px;border:1px solid var(--line);border-radius:11px;background:var(--card-2);font-size:13px;color:var(--muted);word-break:break-all}
   .option-list{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
   .option{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:11px;padding:10px 11px;background:var(--card-2);cursor:pointer;font-size:13px;color:var(--fg)}
   .option input{accent-color:var(--primary);width:16px;height:16px}
@@ -125,10 +127,16 @@
 
   <main>
     <div class="agent-gate">
-      <label for="agentEmail">代理邮箱</label>
-      <div class="agent-row">
-        <input id="agentEmail" type="email" inputmode="email" autocomplete="off" placeholder="代理邮箱" maxlength="254">
-        <button class="agent-btn" id="saveAgentEmail" type="button">确认</button>
+      <div id="loginPane">
+        <label for="agentEmail">邮箱登录</label>
+        <div class="agent-row">
+          <input id="agentEmail" type="email" inputmode="email" autocomplete="off" placeholder="输入邮箱" maxlength="254">
+          <button class="agent-btn" id="saveAgentEmail" type="button">登录</button>
+        </div>
+      </div>
+      <div class="login-state" id="loginState" hidden>
+        <span>已登录：<b id="loggedInEmail"></b></span>
+        <button class="agent-btn secondary" id="logoutBtn" type="button">退出</button>
       </div>
     </div>
     <input class="search" id="search" type="search" placeholder="搜索商品名、运营商、标签、地区…">
@@ -143,8 +151,8 @@
   <section class="sheet" role="dialog" aria-modal="true" aria-label="邮件提醒">
     <div class="sheet-handle"></div>
     <div class="sheet-head"><h2>邮件提醒</h2><button class="sheet-close" id="watchClose" type="button">关闭</button></div>
-    <p class="sheet-note">不用注册 App，填邮箱就能订阅。选择你想接收的通知，后续邮件里带退订链接。</p>
-    <input class="email" id="email" type="email" inputmode="email" autocomplete="email" placeholder="你的邮箱，例如 name@example.com" required maxlength="254">
+    <p class="sheet-note">使用页面登录的邮箱接收提醒。选择你想接收的通知，后续邮件里带退订链接。</p>
+    <div class="sheet-email" id="watchEmail"></div>
     <div class="option-list">
       <label class="option"><input type="checkbox" id="catMobileAdded" checked> 号卡上新</label>
       <label class="option"><input type="checkbox" id="catMobileRemoved" checked> 号卡下架</label>
@@ -181,6 +189,7 @@ const API = "https://unicanta-edge.pages.dev";
 const $ = (id) => document.getElementById(id);
 const state = { data: null, tab: "added", query: "", operator: "全部", visible: 40, agentEmail: "" };
 const STORAGE_KEY = "haoka-web-watch";
+const LOGIN_KEY = "haoka-web-login-email";
 const categoryOptions = [
   { id: "catMobileAdded", value: "mobile_added" },
   { id: "catMobileRemoved", value: "mobile_removed" },
@@ -352,15 +361,35 @@ function openDetail(productId) {
 function validEmail(value) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || "").trim());
 }
+function showLoginState() {
+  const loggedIn = Boolean(state.agentEmail);
+  $("loginPane").hidden = loggedIn;
+  $("loginState").hidden = !loggedIn;
+  $("loggedInEmail").textContent = state.agentEmail;
+  $("watchEmail").textContent = loggedIn ? `通知邮箱：${state.agentEmail}` : "请先登录邮箱";
+}
 async function applyAgentEmail() {
   const value = $("agentEmail").value.trim().toLowerCase();
-  if (value && !validEmail(value)) return;
+  if (!validEmail(value)) return;
   state.agentEmail = value;
+  localStorage.setItem(LOGIN_KEY, value);
+  $("agentEmail").value = "";
+  showLoginState();
+  persistWatchPrefs();
   await load();
+  if (readWatchForm().categories.length) await saveWatchSubscription(true);
+}
+function logout() {
+  state.agentEmail = "";
+  localStorage.removeItem(LOGIN_KEY);
+  $("agentEmail").value = "";
+  persistWatchPrefs();
+  showLoginState();
+  load();
 }
 function readWatchForm() {
   return {
-    email: $("email").value.trim(),
+    email: state.agentEmail,
     categories: categoryOptions.filter((option) => $(option.id).checked).map((option) => option.value),
   };
 }
@@ -373,15 +402,13 @@ function persistWatchPrefs(token) {
   if (!emailChanged && token === undefined && old.token) next.token = old.token;
   if (token) next.token = token;
   localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-  if (form.email) localStorage.setItem("haoka-web-watch-email", form.email);
-  else localStorage.removeItem("haoka-web-watch-email");
 }
 let watchSaveTimer = null;
 let watchSaving = false;
 async function saveWatchSubscription(auto = false) {
   const { email, categories } = readWatchForm();
-  if (!email) { if (!auto) setStatus("请输入邮箱", "err"); return false; }
-  if (!validEmail(email)) { if (!auto) setStatus("邮箱格式不正确", "err"); return false; }
+  if (!email) { if (!auto) setStatus("请先登录邮箱", "err"); return false; }
+  if (!validEmail(email)) { if (!auto) setStatus("登录邮箱无效", "err"); return false; }
   if (!categories.length) { if (!auto) setStatus("请至少选择一个通知类型", "err"); return false; }
   if (watchSaving) return false;
   watchSaving = true;
@@ -453,7 +480,7 @@ $("historyList").addEventListener("click", (event) => {
   if (row && row.dataset.historyProduct) openDetail(row.dataset.historyProduct);
 });
 $("watchBtn").addEventListener("click", () => {
-  $("email").value = localStorage.getItem("haoka-web-watch-email") || $("email").value;
+  showLoginState();
   openSheet("watchBackdrop");
 });
 $("watchClose").addEventListener("click", () => closeSheet("watchBackdrop"));
@@ -470,32 +497,26 @@ $("subscribeBtn").addEventListener("click", async () => {
   persistWatchPrefs();
   await saveWatchSubscription(false);
 });
-let agentSaveTimer = null;
 $("saveAgentEmail").addEventListener("click", applyAgentEmail);
-$("agentEmail").addEventListener("input", () => {
-  const value = $("agentEmail").value.trim();
-  clearTimeout(agentSaveTimer);
-  if (!value || validEmail(value)) agentSaveTimer = setTimeout(applyAgentEmail, 700);
-});
+$("logoutBtn").addEventListener("click", logout);
 $("agentEmail").addEventListener("keydown", (event) => {
   if (event.key === "Enter") { event.preventDefault(); applyAgentEmail(); }
 });
-$("email").addEventListener("input", scheduleWatchAutosave);
 for (const option of categoryOptions) {
   $(option.id).addEventListener("change", scheduleWatchAutosave);
 }
 (async function init() {
   renderChips();
   localStorage.removeItem("haoka-web-agent-email");
-  state.agentEmail = "";
+  localStorage.removeItem("haoka-web-watch-email");
+  const savedLogin = (localStorage.getItem(LOGIN_KEY) || "").trim().toLowerCase();
+  state.agentEmail = validEmail(savedLogin) ? savedLogin : "";
   $("agentEmail").value = "";
-  const savedWatchEmail = localStorage.getItem("haoka-web-watch-email") || "";
-  if (savedWatchEmail) $("email").value = savedWatchEmail;
+  showLoginState();
   const saved = localStorage.getItem(STORAGE_KEY);
   if (saved) {
     try {
       const sub = JSON.parse(saved);
-      if (sub.email) $("email").value = sub.email;
       if (Array.isArray(sub.categories)) {
         for (const option of categoryOptions) {
           const legacy = option.value.split("_")[0];
