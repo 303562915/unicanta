@@ -384,7 +384,8 @@ function logout() {
   $("agentEmail").value = "";
   persistWatchPrefs();
   showLoginState();
-  load();
+  $("productList").innerHTML = `<div class="empty">正在加载…</div>`;
+  return load();
 }
 function readWatchForm() {
   return {
