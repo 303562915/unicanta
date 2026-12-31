@@ -3007,7 +3007,7 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="pf_device_none">not readable</string>
     <string name="pf_recovery_label">Backup account recovery code</string>
     <string name="pf_recovery_desc">A backup way to recover this UniCanta account on this device</string>
-    <string name="pf_recovery_hint">At least 8 characters; keep it somewhere you can retrieve later</string>
+    <string name="pf_recovery_hint">At least 8 characters; a copy is saved to Download/Canta/canta-recovery.txt</string>
     <string name="pf_recovery_set">Set recovery code</string>
     <string name="pf_recovery_on">Set</string>
     <string name="pf_recovery_off">Not set</string>
@@ -4589,5 +4589,7 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="discovery_survey_skip">Skip · don’t ask again</string>
     <string name="discovery_survey_submit">Submit</string>
     <string name="discovery_survey_thanks">Thanks for helping!</string>
+    <string name="account_center_title">Account and security</string>
+    <string name="account_center_desc">Email sign-in password, device recovery code, and signed-in devices</string>
 </resources>
 

@@ -86,8 +86,13 @@ const FINGERPRINT_TOUCH_SQL = `
 // 那把钥匙，认出来就等于本人，而这台新机的 token 此前已经绑在派生影子号上了。
 // `WHERE kind = 'token'` 是硬条件：这条语句永远不该把一条 device_key 行当成 token 挪走。
 const FINGERPRINT_MOVE_SQL = `
-  UPDATE identity_credential_fingerprint SET user_id = ?, last_seen_at = ?
-   WHERE fingerprint = ? AND kind = 'token'
+  UPDATE identity_credential_fingerprint
+     SET user_id = ?1, last_seen_at = ?2
+   WHERE fingerprint = ?3 AND kind = 'token'
+     AND NOT EXISTS (
+       SELECT 1 FROM identity_principal_alias a
+        WHERE a.fingerprint = ?3 AND a.real_user_id <> CAST(?1 AS INTEGER)
+     )
 `;
 const DEVICE_KEY_MOVE_SQL = `
   UPDATE identity_credential_fingerprint SET user_id = ?, last_seen_at = ?
@@ -410,6 +415,14 @@ export async function adoptToken(env, { fingerprint, userId, now, move = false }
     // 恢复码或邮箱密码登录已经证明了账号归属，而这台新机的 token 此前
     // 绑在派生影子号上，不改指的话「换机找回」等于认回一个自己都拿不到的号。
     if (!move) return false;
+    // Imported principals keep their original token mapping. Moving such a token during a
+    // recovery/email login would detach the imported account from its own credential.
+    try {
+      const aliased = await env.DB.prepare(ALIAS_SELECT_SQL).bind(fingerprint).first();
+      if (aliased?.real_user_id) return false;
+    } catch {
+      // Older D1 schemas may not have the alias table; continue with the normal ownership guard.
+    }
     await env.DB.prepare(FINGERPRINT_MOVE_SQL).bind(userId, now, fingerprint).run();
     const moved = await env.DB.prepare(FINGERPRINT_SELECT_SQL).bind(fingerprint).first();
     return Boolean(moved) && moved.kind === "token" && moved.user_id === userId;
@@ -576,6 +589,158 @@ export async function resolveIdentity(request, env) {
   return { userId: row.user_id, displayName: row.display_name ?? "" };
 }
 
+function randomDeviceId() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/** Record one account/device association without persisting or returning any credential fingerprint. */
+async function syncDeviceSession(env, { userId, deviceFingerprint, tokenFingerprint, payload, now }) {
+  const owner = String(userId);
+  if (!tokenFingerprint) return;
+  const clean = (value, max) => {
+    if (typeof value !== "string") return "";
+    const text = value.trim();
+    return text && text.toLowerCase() !== "unknown" ? text.slice(0, max) : "";
+  };
+  const model = clean(payload.model, 100);
+  const rom = clean(payload.rom, 80);
+  const romVersionValue = Number(payload.rom_version ?? payload.romVersion ?? 0);
+  const romVersion = Number.isSafeInteger(romVersionValue) && romVersionValue > 0 ? romVersionValue : 0;
+  const platform = clean(payload.platform ?? payload.client_platform, 40);
+  const name = clean(payload.market_name ?? payload.marketName, 100)
+    || model
+    || clean(payload.brand, 80)
+    || clean(payload.codename, 80)
+    || (platform ? `Canta · ${platform}` : "Canta 设备");
+
+  // A revoked or moved token must never be recreated by a stale bind that raced revocation. The
+  // actual credential row is authoritative; the session index is only its private display mapping.
+  const actualToken = await env.DB.prepare(
+    "SELECT user_id FROM identity_credential_fingerprint WHERE fingerprint = ? AND kind = 'token'",
+  ).bind(tokenFingerprint).first();
+  if (!actualToken || String(actualToken.user_id) !== owner) return;
+  if (deviceFingerprint) {
+    const actualDevice = await env.DB.prepare(
+      "SELECT user_id FROM identity_credential_fingerprint WHERE fingerprint = ? AND kind = 'device_key'",
+    ).bind(deviceFingerprint).first();
+    if (!actualDevice || String(actualDevice.user_id) !== owner) return;
+  }
+
+  const tokenMapping = await env.DB.prepare(
+    "SELECT device_id, user_id FROM identity_device_session_credential WHERE fingerprint = ? AND kind = 'token'",
+  ).bind(tokenFingerprint).first();
+  if (tokenMapping && String(tokenMapping.user_id) !== owner) return;
+  const deviceMapping = deviceFingerprint
+    ? await env.DB.prepare(
+        "SELECT device_id, user_id FROM identity_device_session_credential WHERE fingerprint = ? AND kind = 'device_key'",
+      ).bind(deviceFingerprint).first()
+    : null;
+  if (deviceMapping && String(deviceMapping.user_id) !== owner) return;
+
+  const ownedSession = async (deviceId) => deviceId && await env.DB.prepare(
+    "SELECT 1 AS present FROM identity_device_session WHERE device_id = ? AND user_id = ?",
+  ).bind(deviceId, owner).first();
+  let deviceId = "";
+  if (tokenMapping?.device_id && await ownedSession(tokenMapping.device_id)) deviceId = tokenMapping.device_id;
+  if (!deviceId && deviceMapping?.device_id && await ownedSession(deviceMapping.device_id)) deviceId = deviceMapping.device_id;
+  const fresh = !deviceId;
+  if (fresh) deviceId = randomDeviceId();
+
+  // One D1 batch is the ownership boundary: a concurrent revoke or a second bind cannot observe a
+  // half-created session or move a credential between accounts. Stale mappings are removed only
+  // when their session no longer exists; live mappings are left alone.
+  const statements = [];
+  const staleCleanup = (fingerprint, kind) => env.DB.prepare(
+    `DELETE FROM identity_device_session_credential
+      WHERE fingerprint = ? AND kind = ?
+        AND NOT EXISTS (
+          SELECT 1 FROM identity_device_session s
+           WHERE s.device_id = identity_device_session_credential.device_id
+             AND s.user_id = identity_device_session_credential.user_id
+        )`,
+  ).bind(fingerprint, kind);
+  statements.push(staleCleanup(tokenFingerprint, "token"));
+  if (deviceFingerprint) statements.push(staleCleanup(deviceFingerprint, "device_key"));
+
+  if (fresh) {
+    statements.push(env.DB.prepare(
+      `INSERT INTO identity_device_session
+         (device_id, user_id, device_name, model, rom, rom_version, platform, last_seen_at)
+       SELECT ?, ?, ?, ?, ?, ?, ?, ?
+        WHERE NOT EXISTS (
+          SELECT 1 FROM identity_device_session_credential
+           WHERE fingerprint = ? AND kind = 'token'
+        )
+          AND NOT EXISTS (
+          SELECT 1 FROM identity_device_session_credential
+           WHERE fingerprint = ? AND kind = 'device_key'
+        )`,
+    ).bind(
+      deviceId, owner, name, model, rom, romVersion, platform, now,
+      tokenFingerprint, deviceFingerprint ?? "",
+    ));
+  } else {
+    statements.push(env.DB.prepare(
+      `UPDATE identity_device_session
+          SET device_name = ?, model = CASE WHEN ? <> '' THEN ? ELSE model END,
+              rom = CASE WHEN ? <> '' THEN ? ELSE rom END,
+              rom_version = CASE WHEN ? > 0 THEN ? ELSE rom_version END,
+              platform = CASE WHEN ? <> '' THEN ? ELSE platform END,
+              last_seen_at = ?
+        WHERE device_id = ? AND user_id = ?`,
+    ).bind(
+      name, model, model, rom, rom, romVersion, romVersion, platform, platform, now,
+      deviceId, owner,
+    ));
+  }
+
+  if (deviceFingerprint) {
+    statements.push(env.DB.prepare(
+      `INSERT INTO identity_device_session_credential (fingerprint, kind, device_id, user_id)
+       SELECT ?, 'device_key', ?, ?
+        WHERE EXISTS (SELECT 1 FROM identity_device_session WHERE device_id = ? AND user_id = ?)
+       ON CONFLICT(fingerprint) DO UPDATE SET device_id = excluded.device_id, user_id = excluded.user_id
+        WHERE identity_device_session_credential.kind = 'device_key'
+          AND identity_device_session_credential.user_id = excluded.user_id`,
+    ).bind(deviceFingerprint, deviceId, owner, deviceId, owner));
+  }
+  statements.push(env.DB.prepare(
+    `INSERT INTO identity_device_session_credential (fingerprint, kind, device_id, user_id)
+     SELECT ?, 'token', ?, ?
+      WHERE EXISTS (SELECT 1 FROM identity_device_session WHERE device_id = ? AND user_id = ?)
+     ON CONFLICT(fingerprint) DO UPDATE SET device_id = excluded.device_id, user_id = excluded.user_id
+      WHERE identity_device_session_credential.kind = 'token'
+        AND identity_device_session_credential.user_id = excluded.user_id`,
+  ).bind(tokenFingerprint, deviceId, owner, deviceId, owner));
+  await env.DB.batch(statements);
+  await forgetStaleSessionCredentials(env);
+}
+
+/** Remove session mappings whose real credential was revoked or changed owner. */
+async function forgetStaleSessionCredentials(env) {
+  try {
+    await env.DB.prepare(
+      `DELETE FROM identity_device_session_credential
+        WHERE NOT EXISTS (
+          SELECT 1 FROM identity_credential_fingerprint f
+           WHERE f.fingerprint = identity_device_session_credential.fingerprint
+             AND f.kind = identity_device_session_credential.kind
+             AND f.user_id = identity_device_session_credential.user_id
+        )`,
+    ).run();
+    await env.DB.prepare(
+      `DELETE FROM identity_device_session
+        WHERE NOT EXISTS (
+          SELECT 1 FROM identity_device_session_credential c
+           WHERE c.device_id = identity_device_session.device_id
+             AND c.user_id = identity_device_session.user_id
+        )`,
+    ).run();
+  } catch {
+    // Session management is additive; a missing migration must not break login.
+  }
+}
+
 /**
  * `POST /internal/v1/identity-bind` — body `{ "token": "...", "deviceKey": "..." }` (deviceKey
  * optional), both from the body, never from a query string.
@@ -688,6 +853,22 @@ async function bindHandler(request, env, { allowHeaderCredential }) {
   const answer = async (userId, via, derived, tokenAdopted) => {
     const response = await answerIdentity(env, userId, via, derived, tokenAdopted);
     if (!allowHeaderCredential || response.status !== 200) return response;
+    // Email/recovery login may have moved this token after bindHandler's initial cleanup. Remove
+    // its old-account session mapping again before sync, so the newly authenticated account can
+    // establish this device while all actual credentials remain owner-guarded.
+    await forgetStaleSessionCredentials(env);
+    // 每次成功绑定顺手维护设备会话：账号页据此展示设备并允许撤销某一台。
+    try {
+      await syncDeviceSession(env, {
+        userId: String(userId),
+        deviceFingerprint,
+        tokenFingerprint,
+        payload,
+        now,
+      });
+    } catch {
+      // 会话索引是账号管理的附属数据，短暂写失败不改变登录结果。
+    }
     // 0045 设备 / 属地元数据的持续同步：老客户端只带 token/deviceKey 时，本次缺的字段保留旧值；
     // 带了的字段（含 CF 地区）更新。表缺失 / 写失败不改变 bind 结果。
     try {
@@ -702,6 +883,8 @@ async function bindHandler(request, env, { allowHeaderCredential }) {
     }
     return response;
   };
+
+  await forgetStaleSessionCredentials(env);
 
   try {
     // 封禁先于任何写入判（0021）：token 与 deviceKey 的指纹各查一次，任一命中就拒，一行都不写。

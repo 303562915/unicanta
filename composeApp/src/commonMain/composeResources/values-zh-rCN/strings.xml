@@ -2943,7 +2943,7 @@
     <string name="pf_device_none">取不到</string>
     <string name="pf_recovery_label">备用账号恢复码</string>
     <string name="pf_recovery_desc">在这台设备上找回 UniCanta 账号的备用方式</string>
-    <string name="pf_recovery_hint">至少 8 位；请妥善保存，确保之后能取回</string>
+    <string name="pf_recovery_hint">至少 8 位；应用会在 Download/Canta/canta-recovery.txt 保存一份副本</string>
     <string name="pf_recovery_set">设置恢复码</string>
     <string name="pf_recovery_on">已设置</string>
     <string name="pf_recovery_off">未设置</string>
@@ -4501,4 +4501,6 @@
     <string name="discovery_survey_skip">忽略，不再提示</string>
     <string name="discovery_survey_submit">提交</string>
     <string name="discovery_survey_thanks">感谢参与！</string>
+    <string name="account_center_title">账号与安全</string>
+    <string name="account_center_desc">邮箱登录密码、设备恢复码、已登录设备</string>
 </resources>
