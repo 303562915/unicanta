@@ -91,6 +91,9 @@ import io.github.samolego.canta.generated.resources.gs_ai_tap
 import io.github.samolego.canta.generated.resources.gs_allow_images
 import io.github.samolego.canta.generated.resources.gs_allow_images_off
 import io.github.samolego.canta.generated.resources.gs_allow_images_on
+import io.github.samolego.canta.generated.resources.gs_send_locked
+import io.github.samolego.canta.generated.resources.gs_send_locked_on
+import io.github.samolego.canta.generated.resources.gs_send_locked_off
 import io.github.samolego.canta.generated.resources.gs_announcement
 import io.github.samolego.canta.generated.resources.gs_announcement_field
 import io.github.samolego.canta.generated.resources.gs_announcement_rule
@@ -212,6 +215,8 @@ private data class GroupSettingsSnapshot(
     val pinned: Boolean,
     /** 群主开的「允许群成员发图片」：不进这一页的开关组，但缓存不带它，下一次进来会先画成关着。 */
     val allowImage: Boolean = false,
+    /** 群主是否开启了全员禁言。 */
+    val sendLocked: Boolean = false,
     /** 群头像直链：不带它，从缓存画出来的这一页会先掉回群名首字，像头像丢了。 */
     val avatar: String = "",
     val memberCount: Int = 0,
@@ -232,6 +237,7 @@ private data class GroupSettingsSnapshot(
         // 否则详情对象会说「没折叠」而开关是开着的。
         myFolded = folded,
         allowImage = allowImage,
+        sendLocked = sendLocked,
         memberCount = memberCount,
     )
 }
@@ -255,6 +261,7 @@ private fun settingsSnapshotOf(
     folded = folded,
     pinned = pinned,
     allowImage = detail.allowImage,
+    sendLocked = detail.sendLocked,
     avatar = detail.avatar,
     memberCount = detail.memberCount,
 )
@@ -352,6 +359,9 @@ fun GroupSettingsScreen(
     // 这个开关管的是全群，不是"我怎么对这个群"。
     var allowImage by remember(cacheKey) {
         mutableStateOf(cached?.toDetail(conversationId)?.allowImage ?: false)
+    }
+    var sendLocked by remember(cacheKey) {
+        mutableStateOf(cached?.toDetail(conversationId)?.sendLocked ?: false)
     }
     var toggling by remember { mutableStateOf(false) }
 
@@ -507,6 +517,7 @@ fun GroupSettingsScreen(
         if (loaded != null) {
             detail = loaded
             allowImage = loaded.allowImage
+            sendLocked = loaded.sendLocked
             // 三个开关从列表那一行读：conversation_detail 只回 muted，没有 pinned / folded。
             // 这一行没读到（比如 conversationsFor 挂了）就沿用缓存里那份，不清成「全关」。
             runCatching { repository.conversationsFor(owner) }
@@ -624,6 +635,22 @@ fun GroupSettingsScreen(
             } else {
                 // 详情里那一份也要跟着改：缓存存的是它，不改的话下一次进来先画回旧状态。
                 detail = detail?.copy(allowImage = next)
+                commitCache()
+            }
+            toggling = false
+        }
+    }
+
+    fun toggleSendLocked(next: Boolean) {
+        if (toggling) return
+        sendLocked = next
+        scope.launch {
+            toggling = true
+            if (!repository.setGroupSendLocked(owner, conversationId, next)) {
+                sendLocked = !next
+                onMessage(txtOwnerOnlySwitch)
+            } else {
+                detail = detail?.copy(sendLocked = next)
                 commitCache()
             }
             toggling = false
@@ -839,6 +866,17 @@ fun GroupSettingsScreen(
                                     stringResource(Res.string.gs_allow_images_on)
                                 } else {
                                     stringResource(Res.string.gs_allow_images_off)
+                                },
+                            )
+                            AppToggleCard(
+                                glyph = FlGlyphs.block,
+                                title = stringResource(Res.string.gs_send_locked),
+                                checked = sendLocked,
+                                onCheckedChange = { next -> toggleSendLocked(next) },
+                                subtitle = if (sendLocked) {
+                                    stringResource(Res.string.gs_send_locked_on)
+                                } else {
+                                    stringResource(Res.string.gs_send_locked_off)
                                 },
                             )
                         }
