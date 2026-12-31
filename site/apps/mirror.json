@@ -149,10 +149,10 @@
       "name": "unicanta",
       "package": "io.github.a303562915.unicanta",
       "repo": "303562915/unicanta",
-      "sha256": "531227e269b26a121599401151b9326eabf8174193f39f570182d5cbfdab8221",
-      "size": 24917743,
-      "source": "https://github.com/303562915/unicanta/releases/download/v4.3.75/androidApp-release.apk",
-      "tag": "v4.3.75",
+      "sha256": "034c73afc7ddb7a419d2460e729b7b4379cf00d54e1c3575a47711db7b02d123",
+      "size": 25457352,
+      "source": "https://github.com/303562915/unicanta/releases/download/v4.3.76/androidApp-release.apk",
+      "tag": "v4.3.76",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/303562915__unicanta/latest.apk"
     },
     {
@@ -376,14 +376,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/MuntashirAkon__AppManager/latest.apk"
     },
     {
-      "asset": "iDroid-v0.14.1.apk",
+      "asset": "iDroid-v0.15.1.apk",
       "name": "iDroid",
       "package": "dev.idroid.panel",
       "repo": "tiann/iDroid",
-      "sha256": "9ba070c3219b84fbe05c4b816082b4c075cf97fd69239fcdcf19f40a0f522732",
-      "size": 43142915,
-      "source": "https://github.com/tiann/iDroid/releases/download/v0.14.1/iDroid-v0.14.1.apk",
-      "tag": "v0.14.1",
+      "sha256": "70450952af10d33b318b9e22bfb71b3aa67a6378235a6089bab0df44dbc9384d",
+      "size": 44699164,
+      "source": "https://github.com/tiann/iDroid/releases/download/v0.15.1/iDroid-v0.15.1.apk",
+      "tag": "v0.15.1",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/tiann__iDroid/latest.apk"
     },
     {
@@ -442,14 +442,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/thejaustin__ShizukuPlus/latest.apk"
     },
     {
-      "asset": "BiliPai-0.16.1.apk",
+      "asset": "BiliPai-0.16.2.apk",
       "name": "BiliPai",
       "package": "com.android.purebilibili",
       "repo": "jay3-yy/BiliPai",
-      "sha256": "f879b10dc7fb3837b50ddf3c135b8c03dc9370a0093c45b88210816953ad2d62",
-      "size": 34030907,
-      "source": "https://github.com/jay3-yy/BiliPai/releases/download/v0.16.1/BiliPai-0.16.1.apk",
-      "tag": "v0.16.1",
+      "sha256": "826f108d86f95b9c88cdc5bb6d071c5c9205d3fa35e2c4a942ebaae6dce9c62a",
+      "size": 34278557,
+      "source": "https://github.com/jay3-yy/BiliPai/releases/download/v0.16.2/BiliPai-0.16.2.apk",
+      "tag": "v0.16.2",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/jay3-yy__BiliPai/latest.apk"
     },
     {
@@ -574,14 +574,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/wxxsfxyzm__InstallerX-Revived/latest.apk"
     },
     {
-      "asset": "MineApp-7.3.3.apk",
+      "asset": "MineApp-7.3.6.apk",
       "name": "MineAPP",
       "package": "com.henry.appmanager",
       "repo": "henry-97/MineApp",
-      "sha256": "6d550406902e4a47c6aff20eed0b882a55d7ea3d262bf6bc40398a7f3f5ded70",
+      "sha256": "7e592e83e3e9881e591549adf8e8cf2db200452543f649579f4e21fb29301540",
       "size": 370082,
-      "source": "https://github.com/henry-97/MineApp/releases/download/v7.3.3/MineApp-7.3.3.apk",
-      "tag": "v7.3.3",
+      "source": "https://github.com/henry-97/MineApp/releases/download/v7.3.6/MineApp-7.3.6.apk",
+      "tag": "v7.3.6",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/henry-97__MineApp/latest.apk"
     },
     {
@@ -695,14 +695,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/kurikomi-labs__komi-store/latest.apk"
     },
     {
-      "asset": "Xime-3.8.0-arm64-v8a.apk",
+      "asset": "Xime-3.8.1-arm64-v8a.apk",
       "name": "Xime",
       "package": "com.kingzcheung.xime",
       "repo": "ximeiorg/Xime",
-      "sha256": "31a72fae7d0ddabc298307d96dc70ec20853ae60c6f663fcd0b86affb06e5982",
-      "size": 25075024,
-      "source": "https://github.com/ximeiorg/Xime/releases/download/v3.8.0/Xime-3.8.0-arm64-v8a.apk",
-      "tag": "v3.8.0",
+      "sha256": "26148a00687725d5951323a503081c0225c7aa5c27e2b7451bc175f1fce8e6a0",
+      "size": 25127362,
+      "source": "https://github.com/ximeiorg/Xime/releases/download/v3.8.1/Xime-3.8.1-arm64-v8a.apk",
+      "tag": "v3.8.1",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/ximeiorg__Xime/latest.apk"
     },
     {
@@ -753,5 +753,5 @@
       "tag": "V0.0.12_BETA"
     }
   ],
-  "updated_at": "2026-12-31T06:26:15Z"
+  "updated_at": "2026-12-31T14:46:33Z"
 }
