@@ -57,9 +57,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -371,7 +368,6 @@ fun MyPlansScreen(
         },
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
-            MyPlansAmbientBackground()
             Column(modifier = Modifier.fillMaxSize()) {
             notice?.let { line ->
                 Text(
@@ -560,28 +556,8 @@ private fun MyPlanRow(
                     translationY = (1f - appear) * 14f
                 }
                 .clip(shape)
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(
-                            colors.surfaceContainerHigh.copy(alpha = 0.96f),
-                            colors.surfaceContainer.copy(alpha = 0.94f),
-                            colors.primary.copy(alpha = 0.035f),
-                        ),
-                        start = Offset.Zero,
-                        end = Offset(900f, 420f),
-                    )
-                )
-                .border(
-                    width = 1.dp,
-                    brush = Brush.linearGradient(
-                        listOf(
-                            Color.White.copy(alpha = 0.14f),
-                            colors.primary.copy(alpha = 0.10f),
-                            Color.Transparent,
-                        )
-                    ),
-                    shape = shape,
-                )
+                .background(colors.surfaceContainer)
+                .border(1.dp, colors.outlineVariant.copy(alpha = 0.55f), shape)
                 .animateContentSize(spring(dampingRatio = 0.86f, stiffness = 320f)),
         ) {
             Column(modifier = Modifier.padding(start = 16.dp, top = 14.dp, end = 16.dp, bottom = 14.dp)) {
@@ -590,15 +566,8 @@ private fun MyPlanRow(
                         modifier = Modifier
                             .size(38.dp)
                             .clip(RoundedCornerShape(13.dp))
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(
-                                        colors.primary.copy(alpha = 0.18f),
-                                        colors.primary.copy(alpha = 0.06f),
-                                    )
-                                )
-                            )
-                            .border(1.dp, colors.primary.copy(alpha = 0.16f), RoundedCornerShape(13.dp)),
+                            .background(colors.primary.copy(alpha = 0.12f))
+                            .border(1.dp, colors.primary.copy(alpha = 0.14f), RoundedCornerShape(13.dp)),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -637,15 +606,8 @@ private fun MyPlanRow(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(
-                                    colors.primary.copy(alpha = 0.09f),
-                                    colors.surfaceContainerHigh.copy(alpha = 0.72f),
-                                )
-                            )
-                        )
-                        .border(1.dp, colors.primary.copy(alpha = 0.16f), RoundedCornerShape(16.dp))
+                        .background(colors.surfaceContainerHigh.copy(alpha = 0.72f))
+                        .border(1.dp, colors.outlineVariant.copy(alpha = 0.50f), RoundedCornerShape(16.dp))
                         .clickable(onClick = onUsage)
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -921,37 +883,6 @@ private fun ageLabel(elapsedMillis: Long): String =
     dataAgeText(elapsedMillis) + stringResource(Res.string.mp_updated)
 
 @Composable
-private fun MyPlansAmbientBackground() {
-    val colors = MaterialTheme.colorScheme
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .drawBehind {
-                val radius = size.minDimension * 0.72f
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(colors.primary.copy(alpha = 0.07f), Color.Transparent),
-                        center = Offset(size.width * 0.88f, size.height * 0.05f),
-                        radius = radius,
-                    ),
-                    radius = radius,
-                    center = Offset(size.width * 0.88f, size.height * 0.05f),
-                )
-                val secondRadius = size.minDimension * 0.62f
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(colors.secondary.copy(alpha = 0.05f), Color.Transparent),
-                        center = Offset(size.width * 0.08f, size.height * 0.55f),
-                        radius = secondRadius,
-                    ),
-                    radius = secondRadius,
-                    center = Offset(size.width * 0.08f, size.height * 0.55f),
-                )
-            }
-    )
-}
-
-@Composable
 private fun PlansHero(
     planCount: Int,
     helpedCount: Int,
@@ -975,28 +906,8 @@ private fun PlansHero(
                 translationY = (1f - appear) * 18f
             }
             .clip(shape)
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(
-                        colors.surfaceContainerHigh.copy(alpha = 0.96f),
-                        colors.surfaceContainer.copy(alpha = 0.93f),
-                        colors.primary.copy(alpha = 0.05f),
-                    ),
-                    start = Offset.Zero,
-                    end = Offset(1000f, 460f),
-                )
-            )
-            .border(
-                1.dp,
-                Brush.linearGradient(
-                    listOf(
-                        Color.White.copy(alpha = 0.16f),
-                        colors.primary.copy(alpha = 0.14f),
-                        Color.Transparent,
-                    )
-                ),
-                shape,
-            )
+            .background(colors.surfaceContainerHigh)
+            .border(1.dp, colors.outlineVariant.copy(alpha = 0.55f), shape)
             .padding(18.dp),
     ) {
         Column {
@@ -1138,27 +1049,8 @@ private fun PlanUsageDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(heroShape)
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                colors.surfaceContainerHigh.copy(alpha = 0.96f),
-                                colors.surfaceContainer.copy(alpha = 0.92f),
-                                colors.primary.copy(alpha = 0.06f),
-                            ),
-                            start = Offset.Zero,
-                            end = Offset(900f, 360f),
-                        )
-                    )
-                    .border(
-                        1.dp,
-                        Brush.linearGradient(
-                            listOf(
-                                Color.White.copy(alpha = 0.18f),
-                                colors.primary.copy(alpha = 0.14f),
-                            )
-                        ),
-                        heroShape,
-                    )
+                    .background(colors.surfaceContainerHigh)
+                    .border(1.dp, colors.outlineVariant.copy(alpha = 0.55f), heroShape)
                     .padding(16.dp),
             ) {
                 Column {
@@ -1337,24 +1229,8 @@ private fun UsageAdopterRow(item: PlanUsageDetail, index: Int) {
                 translationY = (1f - progress) * 14f
             }
             .clip(shape)
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        colors.surfaceContainerHigh.copy(alpha = 0.96f),
-                        colors.surfaceContainer.copy(alpha = 0.92f),
-                    )
-                )
-            )
-            .border(
-                1.dp,
-                Brush.linearGradient(
-                    listOf(
-                        Color.White.copy(alpha = 0.12f),
-                        colors.primary.copy(alpha = 0.08f),
-                    )
-                ),
-                shape,
-            )
+            .background(colors.surfaceContainerHigh)
+            .border(1.dp, colors.outlineVariant.copy(alpha = 0.50f), shape)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1362,14 +1238,7 @@ private fun UsageAdopterRow(item: PlanUsageDetail, index: Int) {
             modifier = Modifier
                 .size(34.dp)
                 .clip(RoundedCornerShape(50))
-                .background(
-                    Brush.linearGradient(
-                        listOf(
-                            colors.primary.copy(alpha = 0.22f),
-                            colors.primary.copy(alpha = 0.06f),
-                        )
-                    )
-                ),
+                .background(colors.primary.copy(alpha = 0.14f)),
             contentAlignment = Alignment.Center,
         ) {
             Text(
