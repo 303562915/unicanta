@@ -2957,7 +2957,7 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="pf_email_test_failed">Email saved, but the test message failed to send</string>
     <string name="pf_email_bind">Bind email</string>
     <string name="pf_email_login">Sign in or switch account</string>
-    <string name="pf_email_recover">Reset sign-in password</string>
+    <string name="pf_email_recover">Reset password with email</string>
     <string name="pf_email_intro">Verify your email and set a UniCanta sign-in password. It is separate from your email service password.</string>
     <string name="pf_email_verified_info">Email verification is required. One account can be used on multiple phones.</string>
     <string name="pf_email_code_label">Email code</string>
@@ -3005,13 +3005,13 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="pf_device_label">Device</string>
     <string name="pf_device_desc">ANDROID_ID, the source of the device key</string>
     <string name="pf_device_none">not readable</string>
-    <string name="pf_recovery_label">Backup account recovery code</string>
-    <string name="pf_recovery_desc">A backup way to recover this UniCanta account on this device</string>
-    <string name="pf_recovery_hint">At least 8 characters; a copy is saved to Download/Canta/canta-recovery.txt</string>
+    <string name="pf_recovery_label">Legacy recovery code (old users)</string>
+    <string name="pf_recovery_desc">A legacy backup code for account recovery, not a sign-in password. Use email recovery if your email is bound.</string>
+    <string name="pf_recovery_hint">At least 8 characters; a legacy backup code. A copy is saved to Download/Canta/canta-recovery.txt</string>
     <string name="pf_recovery_set">Set recovery code</string>
     <string name="pf_recovery_on">Set</string>
     <string name="pf_recovery_off">Not set</string>
-    <string name="pf_recovery_need">This device identifier is unavailable. Set a backup account recovery code to help restore your UniCanta account.</string>
+    <string name="pf_recovery_need">This device identifier is unavailable. Bind an email and recover with an email code; the legacy recovery code is only a backup for old users.</string>
     <string name="pf_recovery_device_id">Device identifier: %1$s</string>
     <string name="pf_recovery_device_id_none">Device identifier is unavailable on this device</string>
     <string name="pf_recovery_restore">Recover account</string>
@@ -3019,10 +3019,10 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="pf_recovery_failed">The recovery code was not accepted. Check it and try again when online.</string>
     <string name="pf_recovery_saved">Backup recovery code set</string>
     <string name="pf_recovery_restored">UniCanta account recovered on this device</string>
-    <string name="pf_recovery_set_title">Set backup recovery code</string>
-    <string name="pf_recovery_restore_title">Recover a UniCanta account</string>
-    <string name="pf_recovery_set_description">Create a backup code for recovering your UniCanta account. It is separate from your email sign-in password. Keep it somewhere private and retrievable.</string>
-    <string name="pf_recovery_restore_description">Enter the backup recovery code previously set for the UniCanta account you want to recover on this device.</string>
+    <string name="pf_recovery_set_title">Set legacy recovery code</string>
+    <string name="pf_recovery_restore_title">Recover account with legacy code</string>
+    <string name="pf_recovery_set_description">Create a legacy recovery code for old versions or when email is unavailable. It is not a sign-in password; email recovery is now recommended.</string>
+    <string name="pf_recovery_restore_description">Enter the legacy recovery code set previously. If your email is bound, use email recovery instead.</string>
     <string name="pf_recovery_mode_set">Set code</string>
     <string name="pf_recovery_mode_restore">Recover account</string>
     <string name="pf_recovery_code_label">Backup recovery code</string>
@@ -4592,6 +4592,6 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="discovery_survey_submit">Submit</string>
     <string name="discovery_survey_thanks">Thanks for helping!</string>
     <string name="account_center_title">Account and security</string>
-    <string name="account_center_desc">Email sign-in password, device recovery code, and signed-in devices</string>
+    <string name="account_center_desc">Email recovery, legacy recovery code, and signed-in devices</string>
 </resources>
 

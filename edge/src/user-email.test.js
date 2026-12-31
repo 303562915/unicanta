@@ -287,6 +287,9 @@ describe("userEmailAuth", () => {
     expect(bound.status).toBe(200);
     expect(db.state.accounts.get(email)).toBe(hoisted.userId);
     expect(db.state.challenges.get("bind:" + email).consumed_at).not.toBeNull();
+    const notice = hoisted.sent.find((mail) => mail.subject.includes("登录密码"));
+    expect(notice?.to).toBe(email);
+    expect(notice?.text).toContain("correct-horse-battery");
   });
 });
 

@@ -209,25 +209,38 @@ fun AccountCenter(
                 )
             }
             Spacer(Modifier.height(14.dp))
-            SettingsGroup(title = "登录密码与备用恢复") {
+            SettingsGroup(title = "账号找回") {
                 Text(
-                    text = "「邮箱登录密码」用于登录其他设备或切换账号；「备用恢复码」只用于原账号身份找回，不是登录密码。",
+                    text = "现在推荐用邮箱找回：通过邮箱验证码即可重置 UniCanta 登录密码。旧版恢复码是老版本留下的备用找回方式，只有以前设置过恢复码的老用户才需要；它不是登录密码。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                 )
                 HorizontalDivider()
-                SettingsItem(
-                    title = stringResource(Res.string.pf_recovery_label),
-                    description = stringResource(Res.string.pf_recovery_desc),
-                    onClick = { showRecovery = true },
-                    trailing = {
-                        Text(
-                            text = stringResource(if (recoverySet) Res.string.pf_recovery_on else Res.string.pf_recovery_off),
-                            color = if (recoverySet) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    },
-                )
+                if (recoverySet) {
+                    SettingsItem(
+                        title = stringResource(Res.string.pf_recovery_label),
+                        description = stringResource(Res.string.pf_recovery_desc),
+                        onClick = { showRecovery = true },
+                        trailing = {
+                            Text(
+                                text = stringResource(if (recoverySet) Res.string.pf_recovery_on else Res.string.pf_recovery_off),
+                                color = if (recoverySet) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                    )
+                } else {
+                    Text(
+                        text = if (email.isBlank()) {
+                            "建议先绑定邮箱，用邮箱验证码找回账号；旧版恢复码只保留给以前设置过的老用户。"
+                        } else {
+                            "你已绑定邮箱，可以直接用邮箱找回账号，无需设置旧版恢复码。"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    )
+                }
             }
             Spacer(Modifier.height(14.dp))
             SettingsGroup(title = "已登录设备") {

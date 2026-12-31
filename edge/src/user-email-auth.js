@@ -278,6 +278,17 @@ async function setPasswordAfterChallenge(env, { email, password, purpose, userId
     }
   }
   try {
+    const { sendSmtpMail } = await import("./smtp.js");
+    const action = purpose === "recovery" ? "重置" : "设置";
+    await sendSmtpMail(env, {
+      to: email,
+      subject: `UniCanta 登录密码已${action}`,
+      text: `你的 UniCanta 登录密码已${action}：${password}\r\n\r\n这是 UniCanta 登录密码，不是邮箱服务密码。请妥善保管，避免泄露。\r\n如果这不是你本人操作，请立即通过邮箱验证码重置 UniCanta 登录密码。`,
+    });
+  } catch {
+    // 邮件通知失败不影响密码设置；用户仍可用刚设置的密码登录。
+  }
+  try {
     await env.DB.prepare(
       "UPDATE hyperos_subscriptions SET email = ?, updated_at = ? WHERE user_id = ?",
     ).bind(email, now, String(userId || "")).run();
