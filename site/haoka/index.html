@@ -35,8 +35,6 @@
   .agent-row input{flex:1;min-width:0;height:38px;border:1px solid var(--line-strong);border-radius:10px;background:#fff;color:var(--fg);padding:0 11px;outline:none;font-size:13px}
   .agent-row input:focus{border-color:rgba(0,122,255,.65)}
   .agent-btn{flex:none;height:38px;padding:0 14px;border:0;border-radius:10px;background:var(--primary);color:#fff;font-size:13px;font-weight:650;cursor:pointer}
-  .agent-hint{margin-top:7px;font-size:11px;color:var(--dim)}
-  .agent-hint.ok{color:var(--green)}
   .search{width:100%;height:44px;border:1px solid var(--line-strong);border-radius:14px;background:var(--card);color:var(--fg);padding:0 14px;outline:none;font-size:14px}
   .search:focus{border-color:rgba(0,122,255,.65)}
   .chips{display:flex;gap:8px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:none}
@@ -129,10 +127,9 @@
     <div class="agent-gate">
       <label for="agentEmail">代理邮箱</label>
       <div class="agent-row">
-        <input id="agentEmail" type="email" inputmode="email" autocomplete="off" placeholder="输入代理邮箱后显示佣金" maxlength="254">
+        <input id="agentEmail" type="email" inputmode="email" autocomplete="off" placeholder="代理邮箱" maxlength="254">
         <button class="agent-btn" id="saveAgentEmail" type="button">确认</button>
       </div>
-      <div class="agent-hint" id="agentHint">未输入代理邮箱时，页面不显示佣金。</div>
     </div>
     <input class="search" id="search" type="search" placeholder="搜索商品名、运营商、标签、地区…">
     <div class="chips" id="operatorChips"></div>
@@ -355,25 +352,10 @@ function openDetail(productId) {
 function validEmail(value) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || "").trim());
 }
-function updateAgentHint() {
-  const node = $("agentHint");
-  if (!state.agentEmail) {
-    node.className = "agent-hint";
-    node.textContent = "未输入代理邮箱时，页面不显示佣金。";
-    return;
-  }
-  node.className = "agent-hint ok";
-  node.textContent = `当前代理邮箱：${state.agentEmail}`;
-}
 async function applyAgentEmail() {
   const value = $("agentEmail").value.trim().toLowerCase();
-  if (value && !validEmail(value)) {
-    $("agentHint").className = "agent-hint";
-    $("agentHint").textContent = "邮箱格式不正确。";
-    return;
-  }
+  if (value && !validEmail(value)) return;
   state.agentEmail = value;
-  updateAgentHint();
   await load();
 }
 function readWatchForm() {
@@ -507,7 +489,6 @@ for (const option of categoryOptions) {
   localStorage.removeItem("haoka-web-agent-email");
   state.agentEmail = "";
   $("agentEmail").value = "";
-  updateAgentHint();
   const savedWatchEmail = localStorage.getItem("haoka-web-watch-email") || "";
   if (savedWatchEmail) $("email").value = savedWatchEmail;
   const saved = localStorage.getItem(STORAGE_KEY);
