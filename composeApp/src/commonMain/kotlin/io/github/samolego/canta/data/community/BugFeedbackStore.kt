@@ -36,6 +36,15 @@ internal enum class BugFeedbackStatus {
 }
 
 @Serializable
+internal data class BugFeedbackReply(
+    val id: String,
+    val authorType: String,
+    val authorName: String = "",
+    val body: String,
+    val createdAt: String,
+)
+
+@Serializable
 internal data class BugFeedbackItem(
     val id: String,
     val title: String,
@@ -44,6 +53,7 @@ internal data class BugFeedbackItem(
     val status: BugFeedbackStatus,
     val createdAt: String,
     val updatedAt: String,
+    val replies: List<BugFeedbackReply> = emptyList(),
 )
 
 @Serializable
@@ -62,6 +72,16 @@ private data class BugFeedbackSubmitBody(
 
 @Serializable
 private data class BugFeedbackSubmitResult(val item: BugFeedbackItem)
+
+@Serializable
+private data class BugFeedbackReplyBody(
+    val action: String,
+    val reportId: String,
+    val body: String,
+)
+
+@Serializable
+private data class BugFeedbackReplyResult(val reply: BugFeedbackReply)
 
 internal enum class BugFeedbackError {
     SERVICE, IDENTITY, FORBIDDEN, RATE_LIMITED, CONFLICT, IMAGE,
@@ -86,6 +106,17 @@ internal class BugFeedbackStore(
         }
         if (!response.status.isSuccess()) throw errorFor(response.status.value)
         json.decodeFromString<BugFeedbackPage>(response.bodyAsText())
+    }
+
+    suspend fun reply(reportId: String, body: String): BugFeedbackReply {
+        val token = request(10_000L) { requireIdentity() }
+        return request(12_000L) {
+            val payload = json.encodeToString(BugFeedbackReplyBody(action = "reply", reportId = reportId, body = body.trim()))
+            val response = write.postJsonResponse(PATH, payload, token)
+                ?: throw BugFeedbackException(BugFeedbackError.SERVICE)
+            if (response.statusCode !in 200..299) throw errorFor(response.statusCode)
+            json.decodeFromString<BugFeedbackReplyResult>(response.body).reply
+        }
     }
 
     suspend fun submit(requestId: String, title: String, body: String, images: List<ByteArray>): BugFeedbackItem {

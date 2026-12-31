@@ -121,6 +121,30 @@
             :closable="false"
           />
 
+          <h3 class="detail-heading">留言与回复</h3>
+          <div v-if="detail.replies?.length" class="reply-list">
+            <div v-for="reply in detail.replies" :key="reply.id" class="reply-item">
+              <div class="reply-meta">{{ reply.authorName }} · {{ formatTime(reply.createdAt) }}</div>
+              <p class="reply-body">{{ reply.body }}</p>
+            </div>
+          </div>
+          <el-empty v-else description="暂无留言" :image-size="56" />
+          <template v-if="canUpdate && !detail.deleted_at">
+            <el-input
+              v-model="replyBody"
+              type="textarea"
+              :rows="4"
+              maxlength="4000"
+              show-word-limit
+              placeholder="给反馈用户留言，提交后会显示在客户端；若用户绑定了邮箱，也会收到邮件通知。"
+              :disabled="replying"
+            />
+            <div class="reply-form">
+              <el-button type="primary" :loading="replying" :disabled="!replyBody.trim()" @click="sendReply">发送回复</el-button>
+            </div>
+            <el-alert v-if="replyError" :title="replyError" type="error" show-icon :closable="false" />
+          </template>
+
           <template v-if="canUpdate && !detail.deleted_at">
             <h3 class="detail-heading">更新状态</h3>
             <el-alert v-if="saveError" :title="saveError" type="error" show-icon :closable="false" />
@@ -186,6 +210,9 @@ const nextStatus = ref<BugReportStatus>("pending");
 const saving = ref(false);
 const saveError = ref("");
 const actingId = ref("");
+const replyBody = ref("");
+const replying = ref(false);
+const replyError = ref("");
 let detailRequest = 0;
 
 const images = computed(() => detail.value?.images.filter((url) => screenshotUrl.test(url)) ?? []);
@@ -238,6 +265,8 @@ function searchNow() {
 function openDetail(id: string) {
   detailId.value = id;
   saveError.value = "";
+  replyBody.value = "";
+  replyError.value = "";
   detailOpen.value = true;
   void loadDetail();
 }
@@ -256,6 +285,30 @@ async function loadDetail() {
     if (request === detailRequest) detailError.value = "反馈详情读取失败，请重试。";
   } finally {
     if (request === detailRequest) detailLoading.value = false;
+  }
+}
+
+async function sendReply() {
+  const current = detail.value;
+  const body = replyBody.value.trim();
+  if (!current || !body || replying.value || !canUpdate.value) return;
+  replying.value = true;
+  replyError.value = "";
+  try {
+    const result = await adminPost<{ ok: boolean; item: BugReport }>("bug-report-reply", { id: current.id, body });
+    if (!result.ok) throw new Error("reply_failed");
+    detail.value = result.item;
+    replyBody.value = "";
+    ElMessage.success("回复已发送，反馈用户可在客户端查看；已绑定邮箱的用户会收到邮件通知");
+    await load();
+  } catch (error) {
+    const code = error instanceof Error ? error.message : "";
+    replyError.value = code === "report_deleted"
+      ? "该反馈已删除，请恢复后再回复。"
+      : code === "forbidden" ? "当前账号没有回复反馈的权限。" : "回复发送失败，请重试。";
+    ElMessage.error(replyError.value);
+  } finally {
+    replying.value = false;
   }
 }
 
@@ -434,4 +487,9 @@ onMounted(refresh);
 .report-body { margin: 0; padding: 12px; background: var(--el-fill-color-light); border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
 .image-links { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; padding: 0; list-style: none; }
 .image-links a { color: var(--el-color-primary); text-decoration: underline; }
+.reply-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
+.reply-item { padding: 10px 12px; border-radius: 8px; background: var(--el-fill-color-light); }
+.reply-meta { margin-bottom: 4px; color: var(--el-text-color-secondary); font-size: 12px; }
+.reply-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
+.reply-form { margin-top: 8px; }
 </style>

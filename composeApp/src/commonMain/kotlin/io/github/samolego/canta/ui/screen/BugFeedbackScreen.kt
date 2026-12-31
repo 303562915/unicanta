@@ -70,6 +70,7 @@ import io.github.samolego.canta.data.community.BUG_FEEDBACK_TITLE_LIMIT
 import io.github.samolego.canta.data.community.BugFeedbackError
 import io.github.samolego.canta.data.community.BugFeedbackException
 import io.github.samolego.canta.data.community.BugFeedbackItem
+import io.github.samolego.canta.data.community.BugFeedbackReply
 import io.github.samolego.canta.data.community.BugFeedbackScope
 import io.github.samolego.canta.data.community.BugFeedbackStatus
 import io.github.samolego.canta.data.community.BugFeedbackStore
@@ -95,6 +96,9 @@ import io.github.samolego.canta.generated.resources.bug_feedback_new
 import io.github.samolego.canta.generated.resources.bug_feedback_public_notice
 import io.github.samolego.canta.generated.resources.bug_feedback_rate_limited
 import io.github.samolego.canta.generated.resources.bug_feedback_remove_image
+import io.github.samolego.canta.generated.resources.bug_feedback_reply_placeholder
+import io.github.samolego.canta.generated.resources.bug_feedback_reply_send
+import io.github.samolego.canta.generated.resources.bug_feedback_reply_sending
 import io.github.samolego.canta.generated.resources.bug_feedback_report_title
 import io.github.samolego.canta.generated.resources.bug_feedback_retry
 import io.github.samolego.canta.generated.resources.bug_feedback_screenshot_count
@@ -273,7 +277,7 @@ private fun BugFeedbackList(
             contentPadding = PaddingValues(start = AppCardInset, end = AppCardInset, top = 10.dp, bottom = 88.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            items(reports, key = { it.id }) { report -> BugFeedbackCard(report) }
+            items(reports, key = { it.id }) { report -> BugFeedbackCard(report, store, selected == BugFeedbackScope.MINE, { load() }) }
             item(key = "page-state") {
                 val placement = if (reports.isEmpty()) Modifier.fillParentMaxHeight() else Modifier
                 Column(
@@ -317,14 +321,22 @@ private fun BugFeedbackList(
 
 @OptIn(ExperimentalTime::class)
 @Composable
-private fun BugFeedbackCard(report: BugFeedbackItem) {
+private fun BugFeedbackCard(
+    report: BugFeedbackItem,
+    store: BugFeedbackStore,
+    allowReply: Boolean,
+    onRefresh: () -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
     var expanded by rememberSaveable(report.id) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    var replyText by rememberSaveable(report.id) { mutableStateOf("") }
+    var sendingReply by remember(report.id) { mutableStateOf(false) }
+    var replyError by remember(report.id) { mutableStateOf<StringResource?>(null) }
     Column(
         modifier = Modifier.fillMaxWidth()
             .clip(RoundedCornerShape(AppCardCorner))
             .background(FlSurfaceLevel.Card.colorOf(scheme))
-            .clickable { expanded = !expanded }
             .animateContentSize()
             .padding(horizontal = 15.dp, vertical = 13.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp),
@@ -353,8 +365,71 @@ private fun BugFeedbackCard(report: BugFeedbackItem) {
             overflow = TextOverflow.Ellipsis,
         )
         if (expanded && report.images.isNotEmpty()) PostImageGrid(report.images)
+        if (expanded && report.replies.isNotEmpty()) {
+            HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.45f))
+            report.replies.forEach { reply ->
+                BugFeedbackReplyRow(reply)
+            }
+        }
+        if (expanded && allowReply) {
+            HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.45f))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BasicTextField(
+                    value = replyText,
+                    onValueChange = { if (it.length <= BUG_FEEDBACK_BODY_LIMIT) replyText = it },
+                    modifier = Modifier.weight(1f),
+                    enabled = !sendingReply,
+                    singleLine = true,
+                    cursorBrush = SolidColor(scheme.primary),
+                    textStyle = FlText.subheadline.copy(color = scheme.onSurface),
+                    decorationBox = { input ->
+                        Box(
+                            modifier = Modifier.fillMaxWidth()
+                                .background(FlSurfaceLevel.Card.colorOf(scheme), RoundedCornerShape(10.dp))
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                        ) {
+                            if (replyText.isEmpty()) {
+                                Text(
+                                    stringResource(Res.string.bug_feedback_reply_placeholder),
+                                    style = FlText.subheadline,
+                                    color = scheme.onSurfaceVariant,
+                                )
+                            }
+                            input()
+                        }
+                    },
+                )
+                TextButton(
+                    enabled = replyText.isNotBlank() && !sendingReply,
+                    onClick = {
+                        val text = replyText.trim()
+                        if (text.isBlank() || sendingReply) return@TextButton
+                        sendingReply = true
+                        replyError = null
+                        scope.launch {
+                            try {
+                                store.reply(report.id, text)
+                                replyText = ""
+                                onRefresh()
+                            } catch (failure: BugFeedbackException) {
+                                replyError = failure.reason.message()
+                            } finally {
+                                sendingReply = false
+                            }
+                        }
+                    },
+                ) {
+                    Text(stringResource(if (sendingReply) Res.string.bug_feedback_reply_sending else Res.string.bug_feedback_reply_send))
+                }
+            }
+            replyError?.let { Text(stringResource(it), color = scheme.error, style = FlText.footnote) }
+        }
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().clickable { expanded = !expanded },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -384,6 +459,30 @@ private fun BugFeedbackCard(report: BugFeedbackItem) {
             Spacer(Modifier.weight(1f))
             ExpandIcon(expanded)
         }
+    }
+}
+
+@OptIn(ExperimentalTime::class)
+@Composable
+private fun BugFeedbackReplyRow(reply: BugFeedbackReply) {
+    val scheme = MaterialTheme.colorScheme
+    val author = reply.authorName.ifBlank {
+        if (reply.authorType == "admin") "UniCanta 管理员" else "反馈用户"
+    }
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Text(
+            text = "$author · ${bugFeedbackTime(reply.createdAt)}",
+            style = FlText.caption1,
+            color = scheme.onSurfaceVariant,
+        )
+        Text(
+            text = reply.body,
+            style = FlText.subheadline,
+            color = scheme.onSurface,
+        )
     }
 }
 

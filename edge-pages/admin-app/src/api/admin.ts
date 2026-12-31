@@ -47,6 +47,14 @@ export type BugReport = {
   updated_at: string;
   deleted_at: string | null;
   permanent_deleting_at: string | null;
+  replies: BugReportReply[];
+};
+export type BugReportReply = {
+  id: string;
+  authorType: "admin" | "user";
+  authorName: string;
+  body: string;
+  createdAt: string;
 };
 export type DashboardData = {
   generated_at: string; range: string | { from: string; to: string };
@@ -112,6 +120,7 @@ export type AdminActionPayloads = {
   "bug-reports-list": PageRequest & { status?: BugReportStatus | "all"; deleted?: BugReportDeletedScope };
   "bug-report-detail": { id: string };
   "bug-report-status": { id: string; status: BugReportStatus; expected_status: BugReportStatus };
+  "bug-report-reply": { id: string; body: string };
   "bug-report-soft-delete": { id: string };
   "bug-report-restore": { id: string };
   "bug-report-permanent-delete": { id: string };

@@ -4471,6 +4471,9 @@
     <string name="bug_feedback_forbidden">当前账号无法执行这项反馈操作。</string>
     <string name="bug_feedback_rate_limited">操作过于频繁，请稍后重试。</string>
     <string name="bug_feedback_conflict">这次提交已被使用，请先在「我的反馈」里查看。</string>
+    <string name="bug_feedback_reply_placeholder">补充留言…</string>
+    <string name="bug_feedback_reply_send">回复</string>
+    <string name="bug_feedback_reply_sending">发送中…</string>
     <string name="discovery_survey_title">想问问你从哪里知道 UniCanta</string>
     <string name="discovery_survey_body">你最初是从哪里听说 UniCanta 的？这份一次性匿名回答会保存到 Cloudflare，帮助我们了解大家通过什么渠道找到软件。</string>
     <string name="discovery_survey_douyin">抖音</string>

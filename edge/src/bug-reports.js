@@ -1,4 +1,5 @@
 import { bannedUserId, identityConfigured, resolveIdentity } from "./identity.js";
+import { notifyBugReportUserReply } from "./comment-email.js";
 
 export const BUG_REPORT_STATUSES = new Set(["pending", "accepted", "fixed", "rejected"]);
 export const BUG_REPORT_COLUMNS =
@@ -41,7 +42,7 @@ export function bugReportImageId(value) {
   return relative;
 }
 
-function publicItem(row) {
+function publicItem(row, replies = []) {
   return {
     id: row.id,
     title: row.title,
@@ -50,7 +51,29 @@ function publicItem(row) {
     status: row.status,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    replies,
   };
+}
+
+export function bugReportPublicReply(row) {
+  return {
+    id: String(row.id),
+    authorType: row.author_type,
+    authorName: row.author_name || (row.author_type === "admin" ? "UniCanta 管理员" : "反馈用户"),
+    body: row.body,
+    createdAt: row.created_at,
+  };
+}
+
+export async function bugReportRepliesFor(env, reportId) {
+  const result = await env.DB.prepare(
+    `SELECT id, author_type, author_name, body, created_at
+       FROM bug_report_replies
+      WHERE report_id = ?
+      ORDER BY id ASC
+      LIMIT 200`,
+  ).bind(reportId).all();
+  return (result?.results ?? []).map(bugReportPublicReply);
 }
 
 async function authenticated(request, env) {
@@ -89,7 +112,8 @@ async function listReports(request, env) {
   const { results } = await env.DB.prepare(
     `SELECT ${BUG_REPORT_COLUMNS} FROM bug_reports ${filter} ORDER BY bug_reports.id DESC LIMIT ?`,
   ).bind(...binds, limit + 1).all();
-  const items = results.slice(0, limit).map(publicItem);
+  const rows = results.slice(0, limit);
+  const items = await Promise.all(rows.map(async (row) => publicItem(row, await bugReportRepliesFor(env, row.id))));
   return json({ items, nextBefore: results.length > limit ? items.at(-1).id : null });
 }
 
@@ -141,10 +165,58 @@ function replay(row, input) {
   return json({ item: publicItem(row) });
 }
 
-async function createReport(request, env) {
+function replyPayload(payload) {
+  const reportId = bugReportId(payload?.reportId ?? payload?.report_id);
+  const body = typeof payload?.body === "string" ? payload.body.trim() : "";
+  if (!reportId || !body || body.length > 4000 || body.includes("\0")) return null;
+  return { reportId, body };
+}
+
+async function createReply(request, env, rawPayload = null) {
   const userId = await authenticated(request, env);
   if (userId instanceof Response) return userId;
-  const payload = validate(await readPayload(request));
+  const payload = replyPayload(rawPayload ?? await readPayload(request));
+  if (!payload) return json({ error: "invalid_reply" }, 400);
+  const report = await env.DB.prepare(
+    `SELECT id, user_id, title, deleted_at FROM bug_reports WHERE id = CAST(? AS INTEGER)`,
+  ).bind(payload.reportId).first();
+  if (!report || report.deleted_at || String(report.user_id) !== String(userId)) return json({ error: "not_found" }, 404);
+  const count = await env.DB.prepare(
+    "SELECT COUNT(*) AS n FROM bug_report_replies WHERE report_id = ? AND author_type = 'user'",
+  ).bind(payload.reportId).first();
+  if (Number(count?.n ?? 0) >= 100) return json({ error: "reply_limit" }, 429);
+  const nowMs = Date.now();
+  const windowStart = Math.floor(nowMs / 60000) * 60;
+  const quota = await env.DB.prepare(`
+    INSERT INTO write_throttle (bucket, key, window_start, count) VALUES ('bug_report_reply', ?, ?, 1)
+    ON CONFLICT(bucket, key) DO UPDATE SET
+      count = CASE WHEN write_throttle.window_start = excluded.window_start THEN count + 1 ELSE 1 END,
+      window_start = excluded.window_start
+    RETURNING count
+  `).bind(userId, windowStart).first();
+  if (Number(quota?.count ?? 0) > 20) {
+    return json({ error: "rate_limited" }, 429, { "Retry-After": String(windowStart + 60 - Math.floor(nowMs / 1000)) });
+  }
+  const now = new Date(nowMs).toISOString();
+  const row = await env.DB.prepare(
+    `INSERT INTO bug_report_replies (report_id, author_type, author_id, author_name, body, created_at)
+     VALUES (?, 'user', ?, '反馈用户', ?, ?)
+     RETURNING id, author_type, author_name, body, created_at`,
+  ).bind(payload.reportId, userId, payload.body, now).first();
+  if (!row) return json({ error: "write_failed" }, 503);
+  await env.DB.prepare("UPDATE bug_reports SET updated_at = ? WHERE id = CAST(? AS INTEGER)").bind(now, payload.reportId).run();
+  await notifyBugReportUserReply(env, {
+    userId,
+    title: report.title,
+    body: payload.body,
+  }, typeof env.sendMail === "function" ? { sendMail: env.sendMail } : {}).catch(() => ({ ok: false }));
+  return json({ reply: bugReportPublicReply(row) }, 201);
+}
+
+async function createReport(request, env, rawPayload = null) {
+  const userId = await authenticated(request, env);
+  if (userId instanceof Response) return userId;
+  const payload = validate(rawPayload ?? await readPayload(request));
   if (!payload) return json({ error: "invalid_report" }, 400);
 
   const lookup = env.DB.prepare(
@@ -195,7 +267,10 @@ export async function bugReports(request, env) {
   }
   if (!env?.DB?.prepare) return json({ error: "service_unavailable" }, 503);
   try {
-    return request.method === "GET" ? await listReports(request, env) : await createReport(request, env);
+    if (request.method === "GET") return await listReports(request, env);
+    const payload = await readPayload(request);
+    if (payload?.action === "reply") return await createReply(request, env, payload);
+    return await createReport(request, env, payload);
   } catch {
     return json({ error: "service_unavailable" }, 503);
   }

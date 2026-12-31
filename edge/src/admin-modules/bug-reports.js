@@ -5,8 +5,11 @@ import {
   bugReportId,
   bugReportImageId,
   bugReportImages,
+  bugReportPublicReply,
+  bugReportRepliesFor,
 } from "../bug-reports.js";
 import { deleteImageBedFile } from "../recommend-icon.js";
+import { notifyBugReportReply } from "../comment-email.js";
 
 const COLUMNS = BUG_REPORT_COLUMNS + ", user_id";
 const DELETED_SCOPES = new Set(["active", "deleted", "all"]);
@@ -17,8 +20,12 @@ function permanentDeleteInProgress(row, now = Date.now()) {
   return row.permanent_deleting_at > canonicalUtc(now - PERMANENT_DELETE_LEASE_MS);
 }
 
-function mapReport(row) {
-  return { ...row, images: bugReportImages(row) };
+async function mapReport(env, row) {
+  return {
+    ...row,
+    images: bugReportImages(row),
+    replies: await bugReportRepliesFor(env, row.id),
+  };
 }
 
 async function listReports(env, payload = {}) {
@@ -51,7 +58,7 @@ async function listReports(env, payload = {}) {
     ).bind(...binds, paging.limit, paging.offset).all(),
     env.DB.prepare("SELECT COUNT(*) AS n FROM bug_reports " + filter).bind(...binds).first(),
   ]);
-  return json(paged(rows.results.map(mapReport), count.n, paging));
+  return json(paged(await Promise.all(rows.results.map((row) => mapReport(env, row))), count.n, paging));
 }
 
 function lookup(env, id) {
@@ -62,7 +69,7 @@ async function reportDetail(env, payload = {}) {
   const id = bugReportId(payload.id);
   if (!id) return json({ error: "invalid_id" }, 400);
   const row = await lookup(env, id);
-  return row ? json(mapReport(row)) : json({ error: "not_found" }, 404);
+  return row ? json(await mapReport(env, row)) : json({ error: "not_found" }, 404);
 }
 
 async function updateStatus(env, payload = {}, ctx) {
@@ -84,7 +91,7 @@ async function updateStatus(env, payload = {}, ctx) {
     if (!current) return json({ error: "not_found" }, 404);
     if (current.deleted_at) return json({ error: "report_deleted" }, 409);
     if (current.status !== status) return json({ error: "status_conflict", status: current.status }, 409);
-    return json({ ok: true, item: mapReport(current) });
+    return json({ ok: true, item: await mapReport(env, current) });
   }
 
   await auditEvent(env, ctx, {
@@ -95,7 +102,42 @@ async function updateStatus(env, payload = {}, ctx) {
     after: { status },
     at,
   });
-  return json({ ok: true, item: mapReport(updated) });
+  return json({ ok: true, item: await mapReport(env, updated) });
+}
+
+async function replyToReport(env, payload = {}, ctx) {
+  const id = bugReportId(payload.id);
+  const body = typeof payload.body === "string" ? payload.body.trim() : "";
+  if (!id) return json({ error: "invalid_id" }, 400);
+  if (!body || body.length > 4000 || body.includes("\0")) return json({ error: "invalid_reply" }, 400);
+  const report = await lookup(env, id);
+  if (!report) return json({ error: "not_found" }, 404);
+  if (report.deleted_at) return json({ error: "report_deleted" }, 409);
+  const at = canonicalUtc();
+  const row = await env.DB.prepare(
+    `INSERT INTO bug_report_replies (report_id, author_type, author_id, author_name, body, created_at)
+     VALUES (?, 'admin', ?, 'UniCanta 管理员', ?, ?)
+     RETURNING id, author_type, author_name, body, created_at`,
+  ).bind(id, ctx?.actor || "admin", body, at).first();
+  if (!row) return json({ error: "write_failed" }, 503);
+  await env.DB.prepare("UPDATE bug_reports SET updated_at = ? WHERE id = CAST(? AS INTEGER)").bind(at, id).run();
+  await auditEvent(env, ctx, {
+    action: "bug-report-reply",
+    domain: "bug-reports",
+    targetId: id,
+    after: { body },
+    at,
+  });
+  const notify = notifyBugReportReply(env, {
+    userId: report.user_id,
+    title: report.title,
+    body,
+    authorName: "UniCanta 管理员",
+  }, typeof env.sendMail === "function" ? { sendMail: env.sendMail } : {});
+  if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(notify.catch(() => ({ ok: false })));
+  else await notify.catch(() => ({ ok: false }));
+  const latest = await lookup(env, id);
+  return json({ ok: true, reply: bugReportPublicReply(row), item: await mapReport(env, latest) });
 }
 
 async function softDelete(env, payload = {}, ctx) {
@@ -109,7 +151,7 @@ async function softDelete(env, payload = {}, ctx) {
   if (!updated) {
     const current = await lookup(env, id);
     if (!current) return json({ error: "not_found" }, 404);
-    return json({ ok: true, item: mapReport(current) });
+    return json({ ok: true, item: await mapReport(env, current) });
   }
 
   await auditEvent(env, ctx, {
@@ -120,7 +162,7 @@ async function softDelete(env, payload = {}, ctx) {
     after: { deleted: true, deleted_at: at },
     at,
   });
-  return json({ ok: true, item: mapReport(updated) });
+  return json({ ok: true, item: await mapReport(env, updated) });
 }
 
 async function restore(env, payload = {}, ctx) {
@@ -137,9 +179,9 @@ async function restore(env, payload = {}, ctx) {
   if (!updated) {
     const current = await lookup(env, id);
     if (!current) return json({ error: "not_found" }, 404);
-    if (!current.deleted_at) return json({ ok: true, item: mapReport(current) });
+    if (!current.deleted_at) return json({ ok: true, item: await mapReport(env, current) });
     if (permanentDeleteInProgress(current, now)) return json({ error: "delete_in_progress" }, 409);
-    return json({ ok: true, item: mapReport(current) });
+    return json({ ok: true, item: await mapReport(env, current) });
   }
 
   await auditEvent(env, ctx, {
@@ -150,7 +192,7 @@ async function restore(env, payload = {}, ctx) {
     after: { deleted: false },
     at,
   });
-  return json({ ok: true, item: mapReport(updated) });
+  return json({ ok: true, item: await mapReport(env, updated) });
 }
 
 async function permanentDelete(env, payload = {}, ctx) {
@@ -221,6 +263,9 @@ async function permanentDelete(env, payload = {}, ctx) {
     return json({ error: "delete_conflict" }, 409);
   }
 
+  await env.DB.prepare(
+    "DELETE FROM bug_report_replies WHERE report_id = CAST(? AS INTEGER)",
+  ).bind(id).run();
   await auditEvent(env, ctx, {
     action: "bug-report-permanent-delete",
     domain: "bug-reports",
@@ -236,6 +281,7 @@ export const actions = {
   "bug-reports-list": listReports,
   "bug-report-detail": reportDetail,
   "bug-report-status": updateStatus,
+  "bug-report-reply": replyToReport,
   "bug-report-soft-delete": softDelete,
   "bug-report-restore": restore,
   "bug-report-permanent-delete": permanentDelete,

@@ -339,7 +339,7 @@ describe("软件反馈 — 客户端与后台共用同一份状态", () => {
     }
     const created = await call(env, { body: { ...report, status: "fixed", user_id: "999" }, identity: token });
     expect(created.status).toBe(201);
-    expect(created.json.item).toMatchObject({ status: "pending", images, id: "1" });
+    expect(created.json.item).toMatchObject({ status: "pending", images, id: "1", replies: [] });
     expect(created.json.item).not.toHaveProperty("user_id");
     const repeated = await call(env, { body: report, identity: token });
     expect(repeated).toEqual({ status: 200, json: created.json });
@@ -426,6 +426,37 @@ describe("软件反馈 — 客户端与后台共用同一份状态", () => {
 
     expect(env.DB.get("SELECT count(*) AS n FROM admin_audit_events WHERE action = 'bug-report-soft-delete'").n).toBe(1);
     expect(env.DB.get("SELECT count(*) AS n FROM admin_audit_events WHERE action = 'bug-report-restore'").n).toBe(1);
+  });
+
+  it("后台可回复反馈并通知邮箱，反馈人可继续留言", async () => {
+    const sent = [];
+    const env = await setup({ sendMail: async (_env, mail) => { sent.push(mail); } });
+    env.DB.run("INSERT INTO user_emails (user_id, email, updated_at) VALUES (?, ?, ?)", "10001", "owner@example.com", S24);
+    const { json: { item } } = await call(env, { body: report, identity: token });
+    const editor = "fixture-content-reply-123";
+    const reader = "fixture-readonly-reply-123";
+    seedCredential(env, editor, "content");
+    seedCredential(env, reader, "readonly");
+
+    expect((await authed(env, "bug-report-reply", { id: item.id, body: "已定位" }, reader)).status).toBe(403);
+    const adminReply = await authed(env, "bug-report-reply", { id: item.id, body: "已定位，正在修复" }, editor);
+    expect(adminReply.status).toBe(200);
+    expect(adminReply.json.reply).toMatchObject({ authorType: "admin", body: "已定位，正在修复" });
+    expect(sent).toHaveLength(1);
+    expect(sent[0].to).toBe("owner@example.com");
+    expect(sent[0].subject).toContain("电池页面");
+
+    const userReply = await call(env, { body: { action: "reply", reportId: item.id, body: "补充：只在下拉后出现" }, identity: token });
+    expect(userReply.status).toBe(201);
+    expect(userReply.json.reply).toMatchObject({ authorType: "user", body: "补充：只在下拉后出现" });
+
+    const detail = await authed(env, "bug-report-detail", { id: item.id }, reader);
+    expect(detail.json.replies).toMatchObject([
+      { authorType: "admin", body: "已定位，正在修复" },
+      { authorType: "user", body: "补充：只在下拉后出现" },
+    ]);
+    const listed = await call(env, { query: "?scope=mine", identity: token });
+    expect(listed.json.items[0].replies).toHaveLength(2);
   });
 
   it("永久删除成功后删除全部截图和 D1 记录", async () => {

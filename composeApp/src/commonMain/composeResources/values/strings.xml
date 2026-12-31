@@ -4559,6 +4559,9 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="bug_feedback_forbidden">Your account can’t use this feedback action.</string>
     <string name="bug_feedback_rate_limited">Too many requests. Try again shortly.</string>
     <string name="bug_feedback_conflict">This submission has already been used. Check My reports before trying again.</string>
+    <string name="bug_feedback_reply_placeholder">Add a reply…</string>
+    <string name="bug_feedback_reply_send">Reply</string>
+    <string name="bug_feedback_reply_sending">Sending…</string>
     <string name="discovery_survey_title">Help us learn how UniCanta is found</string>
     <string name="discovery_survey_body">Where did you first hear about UniCanta? This anonymous, one-time answer is stored in Cloudflare to help us understand how people find the app.</string>
     <string name="discovery_survey_douyin">Douyin</string>
