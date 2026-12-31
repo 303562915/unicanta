@@ -1832,6 +1832,11 @@
     <string name="rec_clear_search">清空搜索</string>
     <string name="rec_close_search">收起搜索</string>
     <string name="rec_search_empty">没有匹配「%1$s」的应用。</string>
+    <string name="inter_clear_action">清除通知记录</string>
+    <string name="inter_clear_title">清除通知记录？</string>
+    <string name="inter_clear_body">会清除 D1 中你的互动通知记录。原评论、赞和投票会保留。</string>
+    <string name="inter_clear_done">互动通知记录已清除</string>
+    <string name="inter_clear_failed">清除失败，请检查网络后重试。</string>
     <string name="inter_delete_comment">删除评论</string>
     <string name="inter_deleted">已删除这条评论</string>
     <string name="inter_delete_failed">删不掉：这条评论不是本机写的，或者后端没通。</string>

@@ -455,6 +455,7 @@ export default {
       url.pathname === "/api/v1/inbox"
       || url.pathname === "/api/v1/inbox-summary"
       || url.pathname === "/api/v1/inbox-seen"
+      || url.pathname === "/api/v1/inbox-clear"
     ) {
       const inbox = await readInbox(request, env);
       if (inbox) return inbox;

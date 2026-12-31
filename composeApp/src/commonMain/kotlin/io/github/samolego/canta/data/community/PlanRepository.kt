@@ -5768,6 +5768,16 @@ class PlanRepository(
         return cursors.encode().takeIf { it.isNotEmpty() }
     }
 
+    /** 清除账号名下的互动通知记录（POST `/api/v1/inbox-clear`），原评论、赞和投票不动。 */
+    suspend fun inboxClear(token: String): Boolean {
+        val proof = token.trim().ifEmpty { callerToken() }
+        if (proof.isEmpty()) return false
+        val text = edgeWrite.postJson("/api/v1/inbox-clear", "{}", proof) ?: return false
+        return runCatching {
+            json.parseToJsonElement(text).jsonObject["ok"]?.jsonPrimitive?.booleanOrNull == true
+        }.getOrDefault(false)
+    }
+
     /**
      * 把本机推进过的四栏游标写回服务端（POST `/api/v1/inbox-seen`）。
      *

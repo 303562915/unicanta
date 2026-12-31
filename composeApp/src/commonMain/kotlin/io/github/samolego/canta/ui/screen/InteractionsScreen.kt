@@ -41,6 +41,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -87,6 +88,7 @@ import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlText
 import io.github.samolego.canta.ui.fl.FlTopBarHeight
 import io.github.samolego.canta.util.BeijingTime
+import io.github.samolego.canta.util.currentTimeMillis
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.lifecycle.Lifecycle
@@ -94,6 +96,11 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.samolego.canta.generated.resources.cancel
 import io.github.samolego.canta.generated.resources.delete
 import io.github.samolego.canta.generated.resources.inter_back
+import io.github.samolego.canta.generated.resources.inter_clear_action
+import io.github.samolego.canta.generated.resources.inter_clear_body
+import io.github.samolego.canta.generated.resources.inter_clear_done
+import io.github.samolego.canta.generated.resources.inter_clear_failed
+import io.github.samolego.canta.generated.resources.inter_clear_title
 import io.github.samolego.canta.generated.resources.inter_comment_a11y
 import io.github.samolego.canta.generated.resources.inter_delete_body
 import io.github.samolego.canta.generated.resources.inter_delete_comment
@@ -143,6 +150,12 @@ import io.github.samolego.canta.generated.resources.Res
 /** 一页互动消息从每个来源各取多少行。 */
 private const val INTERACTION_PER_SOURCE = 8
 
+/** 磁盘快照在这段时间内直接复用；过期才刷新，避免每次进入都读 D1。 */
+private const val INTERACTION_CACHE_TTL_MS = 60_000L
+
+private fun interactionCacheFresh(at: Long, now: Long = currentTimeMillis()): Boolean =
+    at > 0L && now - at in 0 until INTERACTION_CACHE_TTL_MS
+
 /** 顶栏现在只有两段：消息（标题带下拉菜单）和关注名单。 */
 private enum class InteractionSection { MESSAGES, FOLLOWERS }
 
@@ -190,6 +203,9 @@ private data class InteractionsSnapshot(
     val followers: List<SocialPerson>,
     val mine: List<MyComment>?,
     val mineHasMore: Boolean,
+    val inboxAt: Long = 0L,
+    val followersAt: Long = 0L,
+    val mineAt: Long = 0L,
 )
 
 /**
@@ -254,6 +270,8 @@ fun InteractionsScreen(
     // 下面这些提示在协程 / 回调里赋值，那里读不了 stringResource，先在这里取好。
     val txtDeleted = stringResource(Res.string.inter_deleted)
     val txtDeleteFailed = stringResource(Res.string.inter_delete_failed)
+    val txtClearDone = stringResource(Res.string.inter_clear_done)
+    val txtClearFailed = stringResource(Res.string.inter_clear_failed)
     val txtNoPage = stringResource(Res.string.inter_no_page)
     val txtNoPageComment = stringResource(Res.string.inter_no_page_comment)
     val networkError = stringResource(Res.string.inter_err_network)
@@ -271,22 +289,40 @@ fun InteractionsScreen(
     val cached = remember(cacheKey) {
         if (cacheKey.isEmpty()) null else ScreenCache.get<InteractionsSnapshot>(cacheKey)
     }
-    // 互动列表必须以本次 CF 响应为准；缓存只保留给关注/我的评论等离线辅助，避免旧通知冒充最新通知。
-    var inbox by remember(cacheKey) { mutableStateOf<Page<InboxItem>>(Page.EMPTY) }
-    var inboxOffset by remember(cacheKey) { mutableIntStateOf(0) }
-    var summary by remember(cacheKey) { mutableStateOf(InboxSummary.EMPTY) }
-    var loading by remember(cacheKey) { mutableStateOf(true) }
+    var inbox by remember(cacheKey) {
+        mutableStateOf(
+            cached?.let { Page(it.inbox, it.inboxHasMore) } ?: Page.EMPTY,
+        )
+    }
+    var inboxOffset by remember(cacheKey) { mutableIntStateOf(cached?.inboxOffset ?: 0) }
+    var summary by remember(cacheKey) { mutableStateOf(cached?.summary ?: InboxSummary.EMPTY) }
+    var inboxAt by remember(cacheKey) { mutableLongStateOf(cached?.inboxAt ?: 0L) }
+    // 清除成功会让在途的旧列表响应作废，避免它晚一步回来又把通知写回缓存。
+    var inboxGeneration by remember(cacheKey) { mutableIntStateOf(0) }
+    var loading by remember(cacheKey) {
+        mutableStateOf(cached == null || !interactionCacheFresh(cached.inboxAt))
+    }
     var reloadTick by remember(cacheKey) { mutableIntStateOf(0) }
     var inForeground by remember { mutableStateOf(true) }
-    LaunchedEffect(owner, token) {
+    LaunchedEffect(owner, token, section, messages, inboxAt) {
+        if (section != InteractionSection.MESSAGES || messages == InteractionMessages.MINE) return@LaunchedEffect
+        val age = if (inboxAt > 0L) (currentTimeMillis() - inboxAt).coerceAtLeast(0L) else 0L
+        val remaining = INTERACTION_CACHE_TTL_MS - age
+        delay(if (remaining in 1L until INTERACTION_CACHE_TTL_MS) remaining else INTERACTION_CACHE_TTL_MS)
+        if (inForeground) reloadTick++
         while (true) {
-            delay(60_000L)
+            delay(INTERACTION_CACHE_TTL_MS)
             if (inForeground) reloadTick++
         }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         inForeground = true
-        reloadTick++
+        if (section == InteractionSection.MESSAGES &&
+            messages != InteractionMessages.MINE &&
+            !interactionCacheFresh(inboxAt)
+        ) {
+            reloadTick++
+        }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { inForeground = false }
     /**
@@ -301,6 +337,7 @@ fun InteractionsScreen(
     var loadError by remember { mutableStateOf<String?>(null) }
 
     var followers by remember(cacheKey) { mutableStateOf(cached?.followers.orEmpty()) }
+    var followersAt by remember(cacheKey) { mutableLongStateOf(cached?.followersAt ?: 0L) }
     var followersLoading by remember { mutableStateOf(false) }
     var followersError by remember { mutableStateOf<String?>(null) }
     // 正在写关注关系的那一行：写的时候按钮先别理手指，免得一次点击写两遍。
@@ -315,11 +352,14 @@ fun InteractionsScreen(
     // 只有读过一次之后，菜单里才写得出条数；没读过就画「我的评论」四个字，不先报一个 0。
     // 缓存里有这一栏就等于读过——那是上一次真读到的结果，不是空的。
     var mineLoaded by remember(cacheKey) { mutableStateOf(cached?.mine != null) }
+    var mineAt by remember(cacheKey) { mutableLongStateOf(cached?.mineAt ?: 0L) }
     var mineLoading by remember { mutableStateOf(false) }
     var mineLoadingMore by remember { mutableStateOf(false) }
     var mineError by remember { mutableStateOf<String?>(null) }
     // 点了垃圾桶的那条：删评论是要收走的，先问一句。
     var pendingDelete by remember { mutableStateOf<MyComment?>(null) }
+    var pendingClear by remember { mutableStateOf(false) }
+    var clearing by remember { mutableStateOf(false) }
     // 删完 / 删不掉的回执，摆在这一栏顶上。
     var notice by remember { mutableStateOf<String?>(null) }
     // 这一趟里我点过赞的评论：后端只回一个总数，这一页不回读，所以先按会话记住自己那条。
@@ -346,6 +386,9 @@ fun InteractionsScreen(
                     followers = followers,
                     mine = if (mineLoaded) mine.items else null,
                     mineHasMore = mineLoaded && mine.hasMore,
+                    inboxAt = inboxAt,
+                    followersAt = followersAt,
+                    mineAt = mineAt,
                 ),
             )
         }
@@ -369,18 +412,19 @@ fun InteractionsScreen(
     // 已读不及时」。
     //
     // 反过来先取页：这一趟真画出来的行先记进送达记录，紧接着的计数才把它们算成本次看过。
-    // 每次进入 / 回前台刷新都先清空旧通知，再以 CF 返回的这一页替换它。
-    LaunchedEffect(owner, token, reloadTick) {
+    // 磁盘快照一分钟内直接展示，不重复打 D1；过期或进入后的定时刷新才用 CF 返回的这一页替换旧页。
+    LaunchedEffect(owner, token, reloadTick, section, messages) {
+        if (section != InteractionSection.MESSAGES || messages == InteractionMessages.MINE) return@LaunchedEffect
         if (owner.isEmpty() && token.isEmpty()) return@LaunchedEffect
+        if (interactionCacheFresh(inboxAt)) return@LaunchedEffect
         loading = true
         freshLoaded = false
         loadError = null
-        inbox = Page.EMPTY
-        inboxOffset = 0
-        summary = InboxSummary.EMPTY
+        val generation = inboxGeneration
         try {
             val freshInbox = repository.inboxPage(owner, token, offset = 0, perSource = INTERACTION_PER_SOURCE)
             val freshSummary = repository.inboxSummary(owner, token, seenAt)
+            if (generation != inboxGeneration) return@LaunchedEffect
             if (freshInbox == null || freshSummary == null) {
                 loadError = networkError
                 return@LaunchedEffect
@@ -388,6 +432,7 @@ fun InteractionsScreen(
             summary = freshSummary
             inbox = freshInbox
             inboxOffset = INTERACTION_PER_SOURCE
+            inboxAt = currentTimeMillis()
             freshLoaded = true
             loadError = null
             commitCache()
@@ -402,6 +447,7 @@ fun InteractionsScreen(
         if (!loadingMore) {
             scope.launch {
                 loadingMore = true
+                val generation = inboxGeneration
                 val next = repository.inboxPage(
                     owner = owner,
                     token = token,
@@ -409,6 +455,10 @@ fun InteractionsScreen(
                     perSource = INTERACTION_PER_SOURCE,
                 )
                 // 翻页失败不并进列表：空页会把 hasMore 改成 false，从此这一栏再不会往下问。
+                if (generation != inboxGeneration) {
+                    loadingMore = false
+                    return@launch
+                }
                 if (next != null) {
                     inbox = Page(
                         items = (inbox.items + next.items)
@@ -417,6 +467,7 @@ fun InteractionsScreen(
                         hasMore = next.hasMore,
                     )
                     inboxOffset += INTERACTION_PER_SOURCE
+                    inboxAt = currentTimeMillis()
                     commitCache()
                     loadError = null
                 } else {
@@ -472,9 +523,9 @@ fun InteractionsScreen(
         onInboxSeen(newestComment, cursors.encode())
     }
 
-    // 关注列表：每次切到这一栏都重新问一次，别人刚关注你那一眼就该在。
+    // 关注列表：缓存过期才重新问，一分钟内的名单直接复用磁盘快照。
     LaunchedEffect(section, owner) {
-        if (section == InteractionSection.FOLLOWERS) {
+        if (section == InteractionSection.FOLLOWERS && !interactionCacheFresh(followersAt)) {
             followersLoading = true
             followersError = null
             val fresh = social.followersOf(owner)
@@ -482,6 +533,7 @@ fun InteractionsScreen(
             // 失败不覆盖：缓存里那份关注名单比空列表有用，为什么没刷新由上面那一行说。
             if (failure == null) {
                 followers = fresh
+                followersAt = currentTimeMillis()
                 commitCache()
             }
             followersError = failure
@@ -489,8 +541,7 @@ fun InteractionsScreen(
         }
     }
 
-    // 我的评论：每次切到这一栏都问一次——这一栏是「我写过什么」，在别处新写的那一条只有在问过
-    // 之后才会出现；一次只一页，和关注列表同一套「进来就拉」的做法。
+    // 我的评论：缓存过期才问一次，新写的那一条刷新后才会出现；一次只一页，和关注列表同一套做法。
     //
     // [mineLoading] 用 try/finally 复位：切走那一栏会把 effect 取消，停在 `true` 的话这一栏就永久
     // 停在「…」上，切回来也再不会拉。
@@ -498,6 +549,7 @@ fun InteractionsScreen(
         if (section != InteractionSection.MESSAGES || messages != InteractionMessages.MINE) {
             return@LaunchedEffect
         }
+        if (interactionCacheFresh(mineAt) && mineLoaded) return@LaunchedEffect
         mineLoading = true
         mineError = null
         try {
@@ -509,12 +561,13 @@ fun InteractionsScreen(
                 reasonTemplate,
             )
             // 失败不覆盖屏幕上那一份（可能是上一次进来留下的缓存），只把原因摆在顶上。
+            mineLoaded = true
             if (failure == null) {
                 mine = fresh
+                mineAt = currentTimeMillis()
                 commitCache()
             }
             mineError = failure
-            mineLoaded = true
         } finally {
             mineLoading = false
         }
@@ -537,6 +590,7 @@ fun InteractionsScreen(
                         items = (mine.items + next.items).distinctBy { it.id },
                         hasMore = next.hasMore,
                     )
+                    mineAt = currentTimeMillis()
                     commitCache()
                 }
                 mineError = failure
@@ -559,6 +613,7 @@ fun InteractionsScreen(
                         // 删完当场从列表里拿掉：等下一次进这一栏太慢，人也看不出来删没删掉。
                         if (ok) {
                             mine = Page(mine.items.filterNot { it.id == comment.id }, mine.hasMore)
+                            mineAt = currentTimeMillis()
                             // 缓存一起改：不改的话下一次进来先画出来的那条还能点，而它其实已经没了。
                             commitCache()
                         }
@@ -570,6 +625,52 @@ fun InteractionsScreen(
         ) {
             Text(
                 text = stringResource(Res.string.inter_delete_body, comment.body.take(40)),
+                fontSize = 12.sp,
+            )
+        }
+    }
+
+    if (pendingClear) {
+        CantaDialog(
+            onDismissRequest = { if (!clearing) pendingClear = false },
+            title = stringResource(Res.string.inter_clear_title),
+            buttons = {
+                TextButton(enabled = !clearing, onClick = { pendingClear = false }) {
+                    Text(stringResource(Res.string.cancel))
+                }
+                TextButton(enabled = !clearing, onClick = {
+                    pendingClear = false
+                    clearing = true
+                    scope.launch {
+                        val ok = repository.inboxClear(token)
+                        if (ok) {
+                            inboxGeneration++
+                            inbox = Page.EMPTY
+                            inboxOffset = 0
+                            summary = InboxSummary.EMPTY
+                            inboxAt = currentTimeMillis()
+                            loadError = null
+                            freshLoaded = false
+                            likedRows = emptySet()
+                            notice = txtClearDone
+                            commitCache()
+                            // 让消息页的未读计数立刻重算（服务端已按清除水位返回 0）。
+                            onInboxSeen(0L, seenAt)
+                        } else {
+                            notice = txtClearFailed
+                        }
+                        clearing = false
+                    }
+                }) {
+                    Text(
+                        text = stringResource(Res.string.delete),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            },
+        ) {
+            Text(
+                text = stringResource(Res.string.inter_clear_body),
                 fontSize = 12.sp,
             )
         }
@@ -625,6 +726,7 @@ fun InteractionsScreen(
                     followers = followers.map { row ->
                         if (row.id == person.id) row.copy(iFollow = following) else row
                     }
+                    followersAt = currentTimeMillis()
                     // 回关是这一栏里唯一会改数据的地方，缓存跟着改，否则切回来先画的还是「回关」。
                     commitCache()
                 } else {
@@ -654,6 +756,8 @@ fun InteractionsScreen(
                         InteractionSection.MESSAGES
                     }
                 },
+                clearing = clearing,
+                onClear = { pendingClear = true },
                 onNavigateBack = onNavigateBack,
             )
         },
@@ -763,9 +867,19 @@ fun InteractionsScreen(
                             Text(stringResource(Res.string.refresh))
                         }
                     }
+                    notice?.let { line ->
+                        Text(
+                            text = line,
+                            fontSize = 10.sp,
+                            lineHeight = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
+                        )
+                    }
                     when {
-                        loading -> Text("…", fontSize = 12.sp, modifier = Modifier.padding(14.dp))
-                        loadError != null -> Unit
+                        loading && inbox.items.isEmpty() ->
+                            Text("…", fontSize = 12.sp, modifier = Modifier.padding(14.dp))
+                        loadError != null && inbox.items.isEmpty() -> Unit
 
                         visibleInbox.isEmpty() -> InteractionEmptyNotice(
                             title = if (messages == InteractionMessages.ALL_MESSAGES) {
@@ -836,6 +950,8 @@ private fun InteractionsTopBar(
     messages: InteractionMessages,
     mineCount: Int?,
     unreadCount: Int,
+    clearing: Boolean,
+    onClear: () -> Unit,
     onSelectMessages: (InteractionMessages) -> Unit,
     onToggleSection: () -> Unit,
     onNavigateBack: () -> Unit,
@@ -851,7 +967,7 @@ private fun InteractionsTopBar(
             // 左侧返回键和未读数占用空间；双栏整体略向中间收，标签中心避开左侧徽标。
             Row(
                 modifier = Modifier
-                    .fillMaxWidth(0.78f)
+                    .fillMaxWidth(0.72f)
                     .height(FlTopBarHeight)
                     .align(Alignment.Center),
                 verticalAlignment = Alignment.CenterVertically,
@@ -958,6 +1074,16 @@ private fun InteractionsTopBar(
                     }
                 }
             }
+            FlBarButton(
+                glyph = FlGlyphs.delete,
+                contentDescription = stringResource(Res.string.inter_clear_action),
+                onClick = onClear,
+                modifier = Modifier.align(Alignment.CenterEnd).padding(end = 4.dp),
+                size = 40.dp,
+                iconSize = 18.dp,
+                filled = false,
+                enabled = !clearing,
+            )
         }
         HorizontalDivider(thickness = 0.5.dp, color = colors.outlineVariant.copy(alpha = 0.6f))
     }

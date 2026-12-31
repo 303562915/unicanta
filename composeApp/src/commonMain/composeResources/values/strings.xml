@@ -1897,6 +1897,11 @@
     <string name="rec_clear_search">Clear search</string>
     <string name="rec_close_search">Close search</string>
     <string name="rec_search_empty">No app matches 「%1$s」.</string>
+    <string name="inter_clear_action">Clear notification history</string>
+    <string name="inter_clear_title">Clear notification history?</string>
+    <string name="inter_clear_body">Clears your interaction notification history in D1. Comments, likes and votes stay unchanged.</string>
+    <string name="inter_clear_done">Interaction notification history cleared</string>
+    <string name="inter_clear_failed">Could not clear history. Check the network and try again.</string>
     <string name="inter_delete_comment">Delete comment</string>
     <string name="inter_deleted">Comment deleted</string>
     <string name="inter_delete_failed">Can't delete: this comment wasn't written on this device, or the backend is down.</string>
