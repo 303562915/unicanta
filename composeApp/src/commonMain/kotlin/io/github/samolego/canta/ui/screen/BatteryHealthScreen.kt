@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -50,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.data.battery.BatteryHealthStore
+import io.github.samolego.canta.data.cache.ScreenCache
 import io.github.samolego.canta.data.battery.BatteryHistoryRow
 import io.github.samolego.canta.data.battery.BatteryLogParser
 import io.github.samolego.canta.data.battery.BatteryRanking
@@ -121,13 +123,24 @@ import io.github.samolego.canta.ui.fl.FlGlyph
 import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlGlyphIcon
 import io.github.samolego.canta.util.BeijingTime
+import io.github.samolego.canta.util.currentTimeMillis
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.toLocalDateTime
+import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
+
+@Serializable
+private data class BatteryHealthSnapshot(
+    val history: List<BatteryHistoryRow> = emptyList(),
+    val ranking: BatteryRanking? = null,
+    val historyAt: Long = 0L,
+    val rankingAt: Long = 0L,
+    val rankingNoReport: Boolean = false,
+)
 
 /**
  * 电池健康：报告列表、排名与报告详情共用简洁白底布局，密度和视觉层级对齐小米参考图。
@@ -136,22 +149,37 @@ import kotlin.time.Instant
 fun BatteryHealthScreen(
     platform: CantaPlatform,
     store: BatteryHealthStore,
+    owner: String = "",
     onNavigateBack: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    var page by remember { mutableStateOf(BatteryPage.HOME) }
-    var selected by remember { mutableStateOf<BatteryHistoryRow?>(null) }
-    var filterBrand by remember { mutableStateOf<String?>(null) }
+    var page by remember(owner) { mutableStateOf(BatteryPage.HOME) }
+    var selected by remember(owner) { mutableStateOf<BatteryHistoryRow?>(null) }
+    var filterBrand by remember(owner) { mutableStateOf<String?>(null) }
     var parsing by remember { mutableStateOf(false) }
     var uploading by remember { mutableStateOf(false) }
-    var history by remember { mutableStateOf<List<BatteryHistoryRow>>(emptyList()) }
-    var historyLoaded by remember { mutableStateOf(false) }
-    var historyFailed by remember { mutableStateOf(false) }
-    var refreshTick by remember { mutableIntStateOf(0) }
-    var ranking by remember { mutableStateOf<BatteryRanking?>(null) }
-    var rankingLoaded by remember { mutableStateOf(false) }
-    var rankingFailed by remember { mutableStateOf(false) }
-    var rankingNoReport by remember { mutableStateOf(false) }
+    val cacheKey = pageCacheOwner(owner)?.let { "screen:battery:$it" }
+    val cached = remember(cacheKey) { cacheKey?.let { ScreenCache.get<BatteryHealthSnapshot>(it) } }
+    var history by remember(cacheKey) { mutableStateOf(cached?.history.orEmpty()) }
+    var historyLoaded by remember(cacheKey) { mutableStateOf((cached?.historyAt ?: 0L) > 0L) }
+    var historyFailed by remember(owner) { mutableStateOf(false) }
+    var historyAt by remember(cacheKey) { mutableLongStateOf(cached?.historyAt ?: 0L) }
+    var refreshTick by remember(owner) { mutableIntStateOf(0) }
+    var ranking by remember(cacheKey) { mutableStateOf(cached?.ranking) }
+    var rankingLoaded by remember(cacheKey) {
+        mutableStateOf(cached?.let { it.ranking != null || it.rankingNoReport || it.rankingAt > 0L } == true)
+    }
+    var rankingFailed by remember(owner) { mutableStateOf(false) }
+    var rankingNoReport by remember(cacheKey) { mutableStateOf(cached?.rankingNoReport == true) }
+    var rankingAt by remember(cacheKey) { mutableLongStateOf(cached?.rankingAt ?: 0L) }
+
+    fun saveBatteryCache() {
+        if (cacheKey == null) return
+        ScreenCache.put(
+            cacheKey,
+            BatteryHealthSnapshot(history, ranking, historyAt, rankingAt, rankingNoReport),
+        )
+    }
 
     val readFailed = stringResource(Res.string.battery_read_failed)
     val parseFailed = stringResource(Res.string.battery_parse_failed)
@@ -160,6 +188,11 @@ fun BatteryHealthScreen(
     val noIdentity = stringResource(Res.string.battery_no_identity)
 
     suspend fun refreshHistory() {
+        val now = currentTimeMillis()
+        if (pageSnapshotFresh(historyAt, now)) {
+            historyLoaded = true
+            return
+        }
         val rows = store.history()
         if (rows == null) {
             historyFailed = true
@@ -167,26 +200,38 @@ fun BatteryHealthScreen(
             history = rows
             historyFailed = false
             historyLoaded = true
+            historyAt = now
+            saveBatteryCache()
         }
     }
 
-    suspend fun refreshRanking() {
+    suspend fun refreshRanking(force: Boolean = false) {
+        val now = currentTimeMillis()
+        if (!force && pageSnapshotFresh(rankingAt, now)) {
+            rankingLoaded = true
+            return
+        }
         val value = store.ranking()
         if (value == null) {
-            ranking = null
             if (store.lastError == "no_report") {
+                ranking = null
                 rankingNoReport = true
                 rankingFailed = false
+                rankingLoaded = true
+                rankingAt = now
+                saveBatteryCache()
             } else {
                 rankingNoReport = false
                 rankingFailed = true
+                rankingLoaded = true
             }
-            rankingLoaded = true
         } else {
             ranking = value
             rankingNoReport = false
             rankingFailed = false
             rankingLoaded = true
+            rankingAt = now
+            saveBatteryCache()
         }
     }
 
@@ -210,7 +255,12 @@ fun BatteryHealthScreen(
                 try {
                     if (store.upload(record)) {
                         platform.showMessage(uploaded)
-                        refreshHistory()
+                        historyAt = 0L
+                        rankingAt = 0L
+                        ranking = null
+                        rankingNoReport = false
+                        rankingLoaded = false
+                        saveBatteryCache()
                         refreshTick += 1
                         selected = record.toHistoryRow()
                     } else {
@@ -225,8 +275,10 @@ fun BatteryHealthScreen(
         }
     }
 
-    LaunchedEffect(Unit) { refreshHistory() }
-    LaunchedEffect(page, refreshTick) { if (page == BatteryPage.RANKING) refreshRanking() }
+    LaunchedEffect(owner, refreshTick) { refreshHistory() }
+    LaunchedEffect(page, refreshTick, owner) {
+        if (page == BatteryPage.RANKING) refreshRanking()
+    }
 
     fun switchPage(target: BatteryPage) {
         selected = null
@@ -288,7 +340,7 @@ fun BatteryHealthScreen(
                     scope.launch {
                         rankingFailed = false
                         rankingLoaded = false
-                        refreshRanking()
+                        refreshRanking(force = true)
                     }
                 },
                 onHealth = { switchPage(BatteryPage.HOME) },

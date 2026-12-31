@@ -64,6 +64,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.core.CantaPlatform
+import io.github.samolego.canta.data.cache.ScreenCache
 import io.github.samolego.canta.data.community.BUG_FEEDBACK_BODY_LIMIT
 import io.github.samolego.canta.data.community.BUG_FEEDBACK_MAX_IMAGES
 import io.github.samolego.canta.data.community.BUG_FEEDBACK_TITLE_LIMIT
@@ -134,11 +135,13 @@ import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.ui.fl.isDark
 import io.github.samolego.canta.ui.fl.successColor
 import io.github.samolego.canta.ui.fl.warningColor
+import io.github.samolego.canta.util.currentTimeMillis
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.StringResource
@@ -164,6 +167,7 @@ internal fun BugFeedbackScreen(
             store = store,
             onClose = { composing = false },
             onSubmitted = {
+                invalidateBugFeedback(identityUserId)
                 selectedIndex = BugFeedbackScope.MINE.ordinal
                 composing = false
                 platform.showMessage(submitted)
@@ -189,6 +193,23 @@ internal fun BugFeedbackScreen(
 
 private data class BugFeedbackLoad(val before: String? = null, val serial: Int = 0)
 
+@Serializable
+private data class BugFeedbackSnapshot(
+    val reports: List<BugFeedbackItem> = emptyList(),
+    val nextBefore: String? = null,
+    val at: Long = 0L,
+)
+
+private fun bugFeedbackCacheKey(identityUserId: Long?, scope: BugFeedbackScope): String =
+    if (scope == BugFeedbackScope.MINE && (identityUserId ?: 0L) <= 0L) ""
+    else "screen:bug_feedback:${identityUserId ?: 0}:${scope.query}"
+
+private fun invalidateBugFeedback(identityUserId: Long?) {
+    ScreenCache.remove(bugFeedbackCacheKey(identityUserId, BugFeedbackScope.MINE))
+    ScreenCache.remove(bugFeedbackCacheKey(null, BugFeedbackScope.ALL))
+    ScreenCache.remove(bugFeedbackCacheKey(null, BugFeedbackScope.FIXED))
+}
+
 @Composable
 private fun BugFeedbackList(
     store: BugFeedbackStore,
@@ -199,24 +220,34 @@ private fun BugFeedbackList(
     onCompose: () -> Unit,
     onNavigateBack: () -> Unit,
 ) {
-    var reports by remember(identityUserId) { mutableStateOf(emptyList<BugFeedbackItem>()) }
-    var nextBefore by remember(identityUserId) { mutableStateOf<String?>(null) }
-    var request by remember(identityUserId) { mutableStateOf(BugFeedbackLoad()) }
-    var loading by remember(identityUserId) { mutableStateOf(true) }
-    var error by remember(identityUserId) { mutableStateOf<BugFeedbackError?>(null) }
+    val cacheKey = bugFeedbackCacheKey(identityUserId, selected)
+    val cached = remember(cacheKey) {
+        ScreenCache.get<BugFeedbackSnapshot>(cacheKey)?.takeIf { pageSnapshotFresh(it.at) }
+    }
+    var reports by remember(cacheKey) { mutableStateOf(cached?.reports.orEmpty()) }
+    var nextBefore by remember(cacheKey) { mutableStateOf(cached?.nextBefore) }
+    var request by remember(cacheKey) { mutableStateOf(BugFeedbackLoad()) }
+    var loading by remember(cacheKey) { mutableStateOf(cached == null) }
+    var error by remember(cacheKey) { mutableStateOf<BugFeedbackError?>(null) }
 
     fun load(before: String? = null) {
         loading = true
         request = BugFeedbackLoad(before, request.serial + 1)
     }
 
-    LaunchedEffect(store, request, identityUserId) {
+    LaunchedEffect(store, request, identityUserId, selected) {
+        val before = request.before
+        if (before == null && request.serial == 0 && cached != null && pageSnapshotFresh(cached.at)) {
+            loading = false
+            return@LaunchedEffect
+        }
         try {
             error = null
-            val before = request.before
             val page = store.page(selected, before)
             reports = if (before == null) page.items else (reports + page.items).distinctBy { it.id }
             nextBefore = page.nextBefore
+            // 只保存首屏和它的游标，翻页不续期，也不把整本历史塞进快照。
+            if (before == null) ScreenCache.put(cacheKey, BugFeedbackSnapshot(reports, nextBefore, currentTimeMillis()))
         } catch (failure: BugFeedbackException) {
             error = failure.reason
         } finally {
@@ -278,7 +309,7 @@ private fun BugFeedbackList(
             contentPadding = PaddingValues(start = AppCardInset, end = AppCardInset, top = 10.dp, bottom = 88.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            items(reports, key = { it.id }) { report -> BugFeedbackCard(report, store, selected == BugFeedbackScope.MINE, { load() }) }
+            items(reports, key = { it.id }) { report -> BugFeedbackCard(report, store, selected == BugFeedbackScope.MINE, { invalidateBugFeedback(identityUserId); load() }) }
             item(key = "page-state") {
                 val placement = if (reports.isEmpty()) Modifier.fillParentMaxHeight() else Modifier
                 Column(

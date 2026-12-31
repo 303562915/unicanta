@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -40,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.data.app.AppBadgeInfo
+import io.github.samolego.canta.data.cache.ScreenCache
 import io.github.samolego.canta.data.community.LevelBallotChoices
 import io.github.samolego.canta.data.community.LevelBallotDimensions
 import io.github.samolego.canta.data.community.LevelBallotEntry
@@ -128,8 +130,19 @@ import io.github.samolego.canta.ui.fl.FlText
 import io.github.samolego.canta.ui.fl.FlTopBarCompactHeight
 import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.util.IdentitySetup
+import io.github.samolego.canta.util.currentTimeMillis
 import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
+
+@Serializable
+private data class LevelFixScreenSnapshot(
+    val ballots: LevelBallots? = null,
+    val stamps: StampSummary? = null,
+    val history: List<LevelBallotEntry> = emptyList(),
+    val proposals: List<LevelFix> = emptyList(),
+    val at: Long = 0L,
+)
 
 /**
  * 「这个包该被标成什么级别」：投票页、投票历史、真正通过的修正历史。
@@ -181,43 +194,63 @@ fun LevelFixScreen(
     val txtReasonFailed = stringResource(Res.string.lf_reason_failed)
 
     val scheme = MaterialTheme.colorScheme
+    val cacheKey = pageCacheOwner(authorId)?.let { "screen:level_fix:$it:$packageName" }.orEmpty()
+    val cached = remember(cacheKey, packageName, authorId) {
+        ScreenCache.get<LevelFixScreenSnapshot>(cacheKey)?.takeIf { pageSnapshotFresh(it.at) }
+    }
     var page by remember(packageName) { mutableStateOf(LevelFixPage.VOTE) }
     var singleColumn by remember(packageName) { mutableStateOf(false) }
-    var ballots by remember(packageName) { mutableStateOf<LevelBallots?>(null) }
+    var ballots by remember(cacheKey, packageName, authorId) { mutableStateOf(cached?.ballots) }
     // 印章那一路：与三组投票分开一趟（后端也是两张表），失败不影响上面三组正常画。
-    var stamps by remember(packageName) { mutableStateOf<StampSummary?>(null) }
-    var history by remember(packageName) { mutableStateOf<List<LevelBallotEntry>>(emptyList()) }
+    var stamps by remember(cacheKey, packageName, authorId) { mutableStateOf(cached?.stamps) }
+    var history by remember(cacheKey, packageName, authorId) { mutableStateOf(cached?.history.orEmpty()) }
     // 「提案」（`level_fixes`：谁提过什么）。先用手上那份缓存画，进页面再真去拿一次。
-    var proposals by remember(packageName) {
-        mutableStateOf(repository.cachedLevelFixes(packageName))
+    var proposals by remember(cacheKey, packageName, authorId) {
+        mutableStateOf(cached?.proposals ?: repository.cachedLevelFixes(packageName).map { it.copy(mine = null) })
     }
-    var loading by remember(packageName) { mutableStateOf(true) }
-    var reloads by remember { mutableIntStateOf(0) }
-    var note by remember { mutableStateOf("") }
-    var votingBallot by remember { mutableStateOf(false) }
-    var notice by remember { mutableStateOf<String?>(null) }
+    var cachedAt by remember(cacheKey, packageName, authorId) { mutableLongStateOf(cached?.at ?: 0L) }
+    var loading by remember(cacheKey, packageName, authorId) { mutableStateOf(cached == null) }
+    var reloads by remember(cacheKey, packageName) { mutableIntStateOf(0) }
+    var note by remember(cacheKey, packageName) { mutableStateOf("") }
+    var votingBallot by remember(cacheKey, packageName) { mutableStateOf(false) }
+    var notice by remember(cacheKey, packageName) { mutableStateOf<String?>(null) }
     // 提示是「出错」还是「成功」：文案已经走资源，不能再靠前缀判断。
-    var noticeError by remember { mutableStateOf(false) }
-    var loadError by remember { mutableStateOf<String?>(null) }
+    var noticeError by remember(cacheKey, packageName) { mutableStateOf(false) }
+    var loadError by remember(cacheKey, packageName) { mutableStateOf<String?>(null) }
+
+    fun saveLevelCache(at: Long) {
+        ScreenCache.put(cacheKey, LevelFixScreenSnapshot(ballots, stamps, history, proposals, at))
+    }
 
     LaunchedEffect(packageName, authorId, reloads) {
-        // 两个请求一起发：一个给三组的票数与"我投了什么"，一个给「投票历史」里的人和依据。
-        val freshBallots = repository.ballots(packageName, authorId)
-        if (freshBallots == null) {
-            loadError = txtLoadFailed
-        } else {
-            ballots = freshBallots
-            loadError = null
+        if (reloads == 0 && cacheKey.isNotEmpty() && pageSnapshotFresh(cachedAt)) {
+            loading = false
+            return@LaunchedEffect
         }
-        history = repository.history(packageName) ?: history
-        // 印章这一路失败就保持上一次的样子（没投过就是全 0）：它只是标签，不该把整页拖成"没拉到"。
-        stamps = repository.stamps(packageName, authorId) ?: stamps
-        // 修正历史的数据；读不到就保留手上那份，不把整页判成失败。
-        repository.fixes(packageName, authorId)?.let { fresh ->
-            proposals = fresh
-            repository.remember(packageName, fresh)
+        try {
+            val freshBallots = repository.ballots(packageName, authorId)
+            if (freshBallots != null) ballots = freshBallots
+            loadError = if (freshBallots == null) txtLoadFailed else null
+            val freshHistory = repository.history(packageName)
+            if (freshHistory != null) history = freshHistory
+            // 这里的 mine 是按账号返回的，不能复用仅按包名存着的内存章票。
+            val freshStamps = repository.stamps(packageName, authorId, force = true)
+            if (freshStamps != null) stamps = freshStamps
+            val freshFixes = repository.fixes(packageName, authorId)
+            if (freshFixes != null) {
+                proposals = freshFixes
+                repository.remember(packageName, freshFixes)
+            }
+            // 部分成功可以垫首帧，但失败的分支不能一起获得一分钟的新鲜期。
+            cachedAt = if (freshBallots != null && freshHistory != null &&
+                freshStamps != null && freshFixes != null
+            ) currentTimeMillis() else 0L
+            if (freshBallots != null || freshHistory != null || freshStamps != null || freshFixes != null) {
+                saveLevelCache(cachedAt)
+            }
+        } finally {
+            loading = false
         }
-        loading = false
     }
 
     // 门槛由后端给（同一个包统一），这里只用来把"还差多少"说清楚。
@@ -257,6 +290,8 @@ fun LevelFixScreen(
             when (result) {
                 is LevelFixResult.Ok -> {
                     ballots = result.value
+                    cachedAt = 0L
+                    saveLevelCache(0L)
                     if (dimension == LevelBallotDimensions.LEVEL) {
                         // 「不知道」不是一档，别再说"记下你选的一档"——那句话只对真实档位成立。
                         notice = if (choice == LevelBallotChoices.UNKNOWN) {
@@ -299,6 +334,8 @@ fun LevelFixScreen(
             when (val result = repository.voteStamp(packageName, title, authorId, author)) {
                 is LevelFixResult.Ok -> {
                     stamps = result.value
+                    cachedAt = 0L
+                    saveLevelCache(0L)
                     notice = if (result.value.applied == title) {
                         txtStampAlready.replace("%1\$s", title)
                     } else {
@@ -355,6 +392,8 @@ fun LevelFixScreen(
             )) {
                 is LevelFixResult.Ok -> {
                     ballots = result.value
+                    cachedAt = 0L
+                    saveLevelCache(0L)
                     notice = txtReasonSubmitted
                     noticeError = false
                     // 历史里那条记录现在带着依据，重新拉一趟让它显示出来。

@@ -1981,6 +1981,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
             LocalGlassMenuHost provides glassMenuHost,
             LocalReportComment provides { kind, target, comment ->
                 val result = communityRepository.reportComment(kind, target, comment.id)
+                if (result != null) ScreenCache.removeWithPrefix("screen:comment_jury:")
                 platform.showMessage(
                     if (result != null) txtReportSubmitted else (communityRepository.lastError ?: txtReportFailed),
                 )
@@ -2282,7 +2283,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 // description corrections and the comments are; the arrangement is a stored setting,
                 // so the page opens the way it was left rather than resetting to the grid.
                 var recommendAuthor by remember { mutableStateOf("") }
-                var recommendIdentity by remember { mutableStateOf("") }
+                var recommendIdentity by remember(writtenIdentity) { mutableStateOf(writtenIdentity.owner.ifEmpty { writtenIdentity.token }) }
                 // 分享方案要写机型与 ROM：读的人靠这两个字段判断这份清单能不能照抄。
                 var recommendModel by remember { mutableStateOf("") }
                 var recommendRom by remember { mutableStateOf("") }
@@ -2471,7 +2472,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     runCatching { a.read { if (contains("planId")) getString("planId") else null } }.getOrNull()
                 }?.toLongOrNull() ?: 0L
                 var planAuthor by remember { mutableStateOf("") }
-                var planIdentity by remember { mutableStateOf("") }
+                var planIdentity by remember(writtenIdentity) { mutableStateOf(writtenIdentity.owner.ifEmpty { writtenIdentity.token }) }
                 LaunchedEffect(Unit) {
                     planAuthor = DeviceIdentity.displayName(deps.settings)
                     val identity = DeviceIdentity.current(deps.settings)
@@ -3023,14 +3024,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 )
             }
             backPreviewComposable(route = Screen.CommentJury.route) {
-                var juryVoter by remember { mutableStateOf("") }
-                LaunchedEffect(Unit) {
-                    val identity = DeviceIdentity.current(deps.settings)
-                    juryVoter = identity.owner.ifEmpty { identity.token }
-                }
                 CommentJuryScreen(
                     repository = communityRepository,
-                    viewer = juryVoter,
+                    viewer = writtenIdentity.owner,
                     onNavigateBack = { navController.navigateUp() },
                     onMessage = { line -> platform.showMessage(line) },
                     onPendingSeen = { reportId -> settingsViewModel.saveCommentJurySeenReportId(reportId) },
@@ -3316,6 +3312,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 BatteryHealthScreen(
                     platform = platform,
                     store = batteryHealthStore,
+                    owner = writtenIdentity.owner,
                     onNavigateBack = { navController.navigateUp() },
                 )
             }
@@ -3716,6 +3713,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     }.orEmpty()
                 DeletionRecordScreen(
                     repository = communityRepository,
+                    viewer = writtenIdentity.owner,
                     owner = owner,
                     onNavigateBack = { navController.navigateUp() },
                     // 图标与名称按本机应用列表查；本机没有的包退成包名。点进那个包的应用详情页。
@@ -3761,7 +3759,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                         }.getOrNull()
                     }.orEmpty()
                 var levelAuthor by remember { mutableStateOf("") }
-                var levelIdentity by remember { mutableStateOf("") }
+                var levelIdentity by remember(writtenIdentity) { mutableStateOf(writtenIdentity.owner.ifEmpty { writtenIdentity.token }) }
                 LaunchedEffect(packageName) {
                     levelAuthor = DeviceIdentity.displayName(deps.settings)
                     val identity = DeviceIdentity.current(deps.settings)

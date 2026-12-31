@@ -45,6 +45,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -61,6 +62,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.data.app.AppInfo
+import io.github.samolego.canta.data.cache.ScreenCache
 import io.github.samolego.canta.data.community.SharedPlan
 import io.github.samolego.canta.data.community.SharedPlanApp
 import io.github.samolego.canta.data.community.SharedPlanStore
@@ -95,11 +97,22 @@ import io.github.samolego.canta.ui.component.personAvatarUrl
 import io.github.samolego.canta.ui.fl.FlGlyphIcon
 import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlText
+import io.github.samolego.canta.util.currentTimeMillis
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
+
+@Serializable
+internal data class SharedPlanListSnapshot(
+    val plans: List<SharedPlan> = emptyList(),
+    val at: Long = 0L,
+)
+
+internal fun sharedPlanListCacheKey(voter: String): String? =
+    pageCacheOwner(voter)?.let { "screen:shared_plans:list:$it" }
 
 /**
  * 推荐页的第三格「推荐分享集」：用户把手机上已安装并留下的软件整理为集合，其他人查看、评论和推荐。
@@ -148,22 +161,37 @@ fun SharePlanSection(
     val txtFailed = stringResource(Res.string.share_send_failed)
     val txtDeleted = stringResource(Res.string.share_manage_deleted)
 
-    var plans by remember { mutableStateOf<List<SharedPlan>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
+    val voter = authorId.ifEmpty { author }
+    val cacheKey = sharedPlanListCacheKey(authorId)
+    val cached = remember(cacheKey, authorId) {
+        cacheKey?.let { ScreenCache.get<SharedPlanListSnapshot>(it) }?.takeIf { pageSnapshotFresh(it.at) }
+    }
+    var plans by remember(cacheKey, authorId) { mutableStateOf(cached?.plans.orEmpty()) }
+    var cacheAt by remember(cacheKey, authorId) { mutableLongStateOf(cached?.at ?: 0L) }
+    var loadedReload by remember(cacheKey, authorId) { mutableIntStateOf(0) }
+    var loading by remember(cacheKey, authorId) { mutableStateOf(cached == null) }
     var refreshing by remember { mutableStateOf(false) }
     var loadError by remember { mutableStateOf<String?>(null) }
-    var reloads by remember { mutableIntStateOf(0) }
+    var reloads by remember(cacheKey, authorId) { mutableIntStateOf(0) }
     var votingId by remember { mutableStateOf(0L) }
     var confirmation by remember { mutableStateOf<SharedPlan?>(null) }
 
-    val voter = authorId.ifEmpty { author }
-
-    LaunchedEffect(reloads, voter, mineOnly) {
+    LaunchedEffect(reloads, voter, mineOnly, store) {
+        if (reloads == loadedReload && cacheKey != null && pageSnapshotFresh(cacheAt) &&
+            ScreenCache.get<SharedPlanListSnapshot>(cacheKey)?.at == cacheAt
+        ) {
+            loading = false
+            refreshing = false
+            return@LaunchedEffect
+        }
         try {
-            loading = true
+            loading = plans.isEmpty()
             val fresh = store.list(voter)
             if (fresh != null) {
                 plans = fresh
+                cacheAt = currentTimeMillis()
+                loadedReload = reloads
+                cacheKey?.let { ScreenCache.put(it, SharedPlanListSnapshot(fresh, cacheAt)) }
                 loadError = null
             } else {
                 loadError = store.lastError
@@ -332,6 +360,8 @@ fun SharePlanSection(
                         val ok = onDeletePlan(plan.id)
                         if (ok) {
                             plans = plans.filterNot { it.id == plan.id }
+                            cacheAt = currentTimeMillis()
+                            cacheKey?.let { ScreenCache.put(it, SharedPlanListSnapshot(plans, cacheAt)) }
                             reloads++
                             platform.showMessage(txtDeleted)
                         } else {

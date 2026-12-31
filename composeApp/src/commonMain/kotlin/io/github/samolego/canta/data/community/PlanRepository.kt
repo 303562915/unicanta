@@ -630,6 +630,7 @@ sealed interface DeletionSyncResult {
     data object NetworkFailure : DeletionSyncResult
 }
 
+@Serializable
 data class DeletionRecord(
     val owner: String = "",
     val uninstall: List<String> = emptyList(),

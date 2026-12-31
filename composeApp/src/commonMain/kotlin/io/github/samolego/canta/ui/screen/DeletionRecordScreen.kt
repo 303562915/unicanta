@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import io.github.samolego.canta.data.app.AppBadgeInfo
 import io.github.samolego.canta.data.app.AppInfo
 import io.github.samolego.canta.data.bloat.BloatData
+import io.github.samolego.canta.data.cache.ScreenCache
 import io.github.samolego.canta.data.community.DeletionRecord
 import io.github.samolego.canta.data.community.DeletionRecordResult
 import io.github.samolego.canta.data.community.PlanRepository
@@ -52,8 +53,16 @@ import io.github.samolego.canta.generated.resources.dr_load_failed
 import io.github.samolego.canta.generated.resources.dr_invalid_response
 import io.github.samolego.canta.generated.resources.dr_uninstalled
 import io.github.samolego.canta.generated.resources.dr_unlabelled
+import io.github.samolego.canta.util.currentTimeMillis
+import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
 import io.github.samolego.canta.generated.resources.Res
+
+@Serializable
+private data class DeletionRecordSnapshot(
+    val record: DeletionRecord? = null,
+    val at: Long = 0L,
+)
 
 /**
  * 「卸载记录」详情：某人同步到云端的那份名单。样式照应用列表——每行图标 + 名称 + 包名，行尾只有
@@ -73,25 +82,57 @@ fun DeletionRecordScreen(
      * 按**包名**查，所以本机没装的那些包（别人的记录）也有级别，不依赖本机安装。
      */
     loadBadges: suspend () -> Map<String, BloatData> = { emptyMap() },
+    viewer: String = "",
 ) {
     val scheme = MaterialTheme.colorScheme
-    var result by remember(owner) { mutableStateOf<DeletionRecordResult>(DeletionRecordResult.Empty) }
+    val cacheKey = pageCacheOwner(viewer)?.takeIf { pageCacheOwner(owner) != null }
+        ?.let { "screen:deletion_record:$owner:$it" }
+    val cached = remember(cacheKey, owner) {
+        cacheKey?.let { ScreenCache.get<DeletionRecordSnapshot>(it) }?.takeIf { pageSnapshotFresh(it.at) }
+    }
+    var result by remember(cacheKey, owner) {
+        mutableStateOf<DeletionRecordResult>(
+            cached?.record?.let { DeletionRecordResult.Found(it) } ?: DeletionRecordResult.Empty,
+        )
+    }
     var badges by remember { mutableStateOf<Map<String, BloatData>>(emptyMap()) }
-    var loading by remember(owner) { mutableStateOf(true) }
-    var reloads by remember(owner) { mutableIntStateOf(0) }
+    var loading by remember(cacheKey, owner) { mutableStateOf(cached == null) }
+    var reloads by remember(cacheKey, owner) { mutableIntStateOf(0) }
     val networkFailure = stringResource(Res.string.dr_load_failed)
     val invalidResponse = stringResource(Res.string.dr_invalid_response)
     val byPackage = remember(apps) { apps.associateBy { it.packageName } }
 
-    LaunchedEffect(owner, reloads) {
-        loading = true
+    LaunchedEffect(owner, viewer, reloads) {
+        val useCache = reloads == 0 && cached != null
+        loading = cached == null
         try {
-            try {
-                result = repository.deletionGetResult(owner)
-            } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                throw cancelled
-            } catch (_: Throwable) {
-                result = DeletionRecordResult.NetworkFailure
+            if (!useCache) {
+                val fresh = try {
+                    repository.deletionGetResult(owner)
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (_: Throwable) {
+                    DeletionRecordResult.NetworkFailure
+                }
+                when (fresh) {
+                    is DeletionRecordResult.Found -> {
+                        result = fresh
+                        cacheKey?.let {
+                            if ((fresh.record.isPublic || viewer == owner) && fresh.record.owner == owner) {
+                                ScreenCache.put(it, DeletionRecordSnapshot(fresh.record, currentTimeMillis()))
+                            } else {
+                                ScreenCache.removeWithPrefix("screen:deletion_record:$owner:")
+                            }
+                        }
+                    }
+                    DeletionRecordResult.Empty -> {
+                        result = fresh
+                        cacheKey?.let {
+                            ScreenCache.put(it, DeletionRecordSnapshot(null, currentTimeMillis()))
+                        }
+                    }
+                    else -> if (cached == null) result = fresh
+                }
             }
             // 级别徽标放在名单后面读：名单决定这一页能不能画出来，徽标只是行尾那几个字。
             badges = try {
