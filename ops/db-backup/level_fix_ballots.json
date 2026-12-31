@@ -459,7 +459,7 @@
   "choice": "bootloop",
   "dimension": "impact",
   "pkg": "com.android.packageinstaller",
-  "votes": 3
+  "votes": 4
  },
  {
   "choice": "unknown",
@@ -477,7 +477,7 @@
   "choice": "Recommended",
   "dimension": "level",
   "pkg": "com.android.packageinstaller",
-  "votes": 3
+  "votes": 4
  },
  {
   "choice": "Unsafe",
@@ -1314,6 +1314,12 @@
   "votes": 1
  },
  {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.heytap.quicksearchbox",
+  "votes": 1
+ },
+ {
   "choice": "breaks",
   "dimension": "impact",
   "pkg": "com.heytap.speechassist",
@@ -1900,6 +1906,30 @@
   "dimension": "system",
   "pkg": "com.mobiletools.systemhelper",
   "votes": 9
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.motorola.launcher.themepack.campingtime",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.motorola.launcher.themepack.campingtime",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.motorola.launcher.themepack.motocsapling",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.motorola.launcher.themepack.motocsapling",
+  "votes": 1
  },
  {
   "choice": "Recommended",
@@ -2568,6 +2598,18 @@
   "votes": 1
  },
  {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.vivo.networkimprove",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.vivo.networkimprove",
+  "votes": 1
+ },
+ {
   "choice": "Recommended",
   "dimension": "level",
   "pkg": "com.vivo.networkimprove",
@@ -2766,10 +2808,16 @@
   "votes": 1
  },
  {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.xiaomi.macro",
+  "votes": 1
+ },
+ {
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.xiaomi.macro",
-  "votes": 1
+  "votes": 2
  },
  {
   "choice": "Recommended",
@@ -2799,6 +2847,18 @@
   "choice": "yes",
   "dimension": "system",
   "pkg": "com.xiaomi.metoknlp",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.xiaomi.migameservice",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.xiaomi.migameservice",
   "votes": 1
  },
  {
