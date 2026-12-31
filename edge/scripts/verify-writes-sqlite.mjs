@@ -476,7 +476,7 @@ async function main() {
   if (nonce) {
     const planBody = {
       brand: "Probe", model: "Probe", market_name: "Probe", codename: "probe", rom: "probe",
-      rom_version: 1, rom_build: "probe", sdk: 34, title: "probe plan",
+      rom_version: 1, rom_build: "probe", sdk: 34, title: "probe plan 1",
       note: "这是一份用于验证方案上传冷却和说明长度校验的探针说明。",
       packages: ["com.aistra.hail"], reboot_verified: true, rebooted_at: new Date().toISOString(),
       reporter: "probe", owner: userId, test: false,
