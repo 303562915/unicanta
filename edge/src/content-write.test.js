@@ -474,7 +474,7 @@ const planBody = (overrides = {}) => {
     rom_version: 16,
     rom_build: "16.0.3",
     sdk: 36,
-    title: "精简后的方案",
+    title: "三星手机日常使用精简方案",
     note: "这是一份超过二十个字的测试方案说明，用来验证上传校验。",
     packages: ["com.samsung.android.app.spage", "com.samsung.android.bixby.agent"],
     reboot_verified: true,
@@ -801,7 +801,7 @@ describe("content write — 上传方案", () => {
     expect(db.plans.get(id)).toMatchObject({
       brand: "samsung",
       model: "SM-F9710",
-      title: "精简后的方案",
+      title: "三星手机日常使用精简方案",
       owner: USER_ID,
       reporter: "示例用户",
       // 没带挑战 = 老的「自报」路径，照收但留痕。
@@ -822,10 +822,21 @@ describe("content write — 上传方案", () => {
     expect(db.plans.size).toBe(1);
   });
 
-  it("rejects a plan title longer than 12 characters", async () => {
+  it.each([[12, 22], [13, 201], [30, 2001]])("stores all %i title and %i note characters", async (nameSize, noteSize) => {
+    const db = new FakeD1();
+    const title = "名".repeat(nameSize);
+    const note = "说".repeat(noteSize);
+    const response = await call(db, PLANS, {
+      body: planBody({ plan: { title: ` ${title} `, note: ` ${note} ` } }),
+    });
+    expect(response.status).toBe(200);
+    expect(db.plans.get(await response.text())).toMatchObject({ title, note });
+  });
+
+  it("rejects a plan title shorter than 12 characters after trimming", async () => {
     const db = new FakeD1();
     const response = await call(db, PLANS, {
-      body: planBody({ plan: { title: "1234567890123" } }),
+      body: planBody({ plan: { title: " 12345678901 " } }),
     });
 
     expect(response.status).toBe(400);
@@ -833,10 +844,10 @@ describe("content write — 上传方案", () => {
     expect(db.plans.size).toBe(0);
   });
 
-  it("requires more than 20 characters of notes", async () => {
+  it("requires more than 21 characters of notes after trimming", async () => {
     const db = new FakeD1();
     const response = await call(db, PLANS, {
-      body: planBody({ plan: { note: "12345678901234567890" } }),
+      body: planBody({ plan: { note: ` ${"字".repeat(21)} ` } }),
     });
 
     expect(response.status).toBe(400);
@@ -879,12 +890,12 @@ describe("content write — 上传方案", () => {
     const db = new FakeD1();
     const id = db.seedPlan({ owner: USER_ID });
 
-    const response = await call(db, PLANS, { body: planBody({ top: { p_id: Number(id) }, plan: { title: "新标题" } }) });
+    const response = await call(db, PLANS, { body: planBody({ top: { p_id: Number(id) }, plan: { title: "三星手机日常使用精简方案新版" } }) });
 
     expect(response.status).toBe(200);
     expect(await response.text()).toBe(id);
     expect(db.plans.size).toBe(1);
-    expect(db.plans.get(id)).toMatchObject({ title: "新标题", owner: USER_ID });
+    expect(db.plans.get(id)).toMatchObject({ title: "三星手机日常使用精简方案新版", owner: USER_ID });
   });
 
   it("creates a second plan for the same build when no id is given", async () => {
@@ -893,7 +904,7 @@ describe("content write — 上传方案", () => {
     const firstId = await first.text();
 
     const again = await call(db, PLANS, {
-      body: planBody({ plan: { title: "第二次精简", packages: ["com.samsung.android.app.spage"] } }),
+      body: planBody({ plan: { title: "三星手机日常使用第二次精简", packages: ["com.samsung.android.app.spage"] } }),
     });
 
     expect(again.status).toBe(200);
@@ -901,9 +912,9 @@ describe("content write — 上传方案", () => {
     const secondId = await again.text();
     expect(secondId).not.toBe(firstId);
     expect(db.plans.size).toBe(2);
-    expect(db.plans.get(secondId)).toMatchObject({ title: "第二次精简", owner: USER_ID });
+    expect(db.plans.get(secondId)).toMatchObject({ title: "三星手机日常使用第二次精简", owner: USER_ID });
     expect(JSON.parse(db.plans.get(secondId).packages_json)).toHaveLength(1);
-    expect(db.plans.get(firstId).title).toBe("精简后的方案");
+    expect(db.plans.get(firstId).title).toBe("三星手机日常使用精简方案");
   });
 
   it("keeps a different build as its own plan too", async () => {
@@ -927,7 +938,7 @@ describe("content write — 上传方案", () => {
     });
 
     const response = await call(db, PLANS, {
-      body: planBody({ top: { p_id: Number(id) }, plan: { title: "更新后的标题", packages: ["com.new.pkg"] } }),
+      body: planBody({ top: { p_id: Number(id) }, plan: { title: "更新后的三星手机精简方案", packages: ["com.new.pkg"] } }),
     });
 
     expect(response.status).toBe(200);
@@ -936,7 +947,7 @@ describe("content write — 上传方案", () => {
     const override = db.edits.get(`plan\u0000${id}`);
     expect(override).toBeTruthy();
     const payload = JSON.parse(override.payload_json);
-    expect(payload.title).toBe("更新后的标题");
+    expect(payload.title).toBe("更新后的三星手机精简方案");
     expect(payload.packages_json).toBe(JSON.stringify(["com.new.pkg"]));
     expect(payload.owner).toBeUndefined();
   });
@@ -961,12 +972,12 @@ describe("content write — 上传方案", () => {
       // 每次换一个 build：同一个系统版本的重复提交会原地更新（见上一条用例），
       // 这一条要的是 5 次**真正的写入**，都用同一个 build 只会把它们合并成一条。
       const ok = await call(db, PLANS, {
-        body: planBody({ plan: { title: `方案 ${index}`, rom_build: `16.0.${index}` } }),
+        body: planBody({ plan: { title: `三星手机日常使用精简方案 ${index}`, rom_build: `16.0.${index}` } }),
       });
       expect(ok.status).toBe(200);
     }
 
-    const limited = await call(db, PLANS, { body: planBody({ plan: { title: "第 6 份", rom_build: "16.1.0" } }) });
+    const limited = await call(db, PLANS, { body: planBody({ plan: { title: "三星手机日常使用精简方案第 6 份", rom_build: "16.1.0" } }) });
     expect(limited.status).toBe(429);
     expect((await limited.json()).error).toBe("rate_limited");
     expect(db.plans.size).toBe(5);
@@ -1003,7 +1014,7 @@ describe("content write — 上传方案", () => {
     const id = db.seedPlan({ owner: USER_ID });
 
     const response = await call(db, PLANS, {
-      body: planBody({ top: { p_id: Number(id) }, plan: { market_name: "", title: "新标题" } }),
+      body: planBody({ top: { p_id: Number(id) }, plan: { market_name: "", title: "三星手机日常使用精简方案新版" } }),
     });
 
     expect(await response.text()).toBe(id);
@@ -1021,7 +1032,7 @@ describe("content write — 上传方案", () => {
     });
 
     const response = await call(db, PLANS, {
-      body: planBody({ top: { p_id: Number(id) }, plan: { market_name: undefined, title: "更新后的标题" } }),
+      body: planBody({ top: { p_id: Number(id) }, plan: { market_name: undefined, title: "更新后的三星手机精简方案" } }),
     });
 
     expect(await response.text()).toBe(id);
@@ -1044,9 +1055,9 @@ describe("content write — 上传方案", () => {
     const db = new FakeD1();
     db.planSeq = 1301;
 
-    const first = await call(db, PLANS, { body: planBody({ plan: { title: "短号一", rom_build: "16.0.1" } }) });
+    const first = await call(db, PLANS, { body: planBody({ plan: { title: "三星手机日常使用精简方案短号一", rom_build: "16.0.1" } }) });
     const firstId = await first.text();
-    const second = await call(db, PLANS, { body: planBody({ plan: { title: "短号二", rom_build: "16.0.2" } }) });
+    const second = await call(db, PLANS, { body: planBody({ plan: { title: "三星手机日常使用精简方案短号二", rom_build: "16.0.2" } }) });
     const secondId = await second.text();
 
     expect(first.status).toBe(200);
@@ -1174,7 +1185,7 @@ describe("content write — 改方案的说明", () => {
 
     expect(response.status).toBe(200);
     expect(await response.text()).toBe("true");
-    // 说明只截不 trim（原文 `left(coalesce(p_note,''), 2000)`）。
+    // 说明保留原文，不做长度截断。
     expect(db.plans.get(id).note).toBe(" 重启后等两分钟 ");
     // 凭据一个字节都不落库。
     expect(JSON.stringify(db.plans.get(id))).not.toContain(TOKEN);

@@ -92,9 +92,8 @@ const STAMP_SHARE_VALUE = 0.55;
 const MAX_VOTER_NAME_LENGTH = 40;
 
 // ---------------------------------------------------------------- 方案
-const MAX_PLAN_TITLE_LENGTH = 12;
-const MIN_PLAN_NOTE_LENGTH = 21;
-const MAX_PLAN_NOTE_LENGTH = 2000;
+const MIN_PLAN_TITLE_LENGTH = 12;
+const MIN_PLAN_NOTE_LENGTH = 22;
 const MAX_PLAN_PACKAGES = 200;
 const MAX_PACKAGE_NAME_LENGTH = 200;
 const MAX_BRAND_LENGTH = 60;
@@ -596,14 +595,10 @@ function parsePlanPayload(payload, now) {
   // 没带的字段留 null：更新那条路靠 SQL 的 coalesce 保留旧值（原函数也是 coalesce），
   // 插入那条路在 submitPlan 里补默认值（'unknown' / 'Untitled' / 0）。
   const optional = (value, limit) => (typeof value === "string" ? value.trim().slice(0, limit) : null);
-  const title = optional(plan.title, MAX_PLAN_TITLE_LENGTH + 1);
-  if (title === null || title.length === 0 || title.length > MAX_PLAN_TITLE_LENGTH) {
-    return { field: "title" };
-  }
-  const note = optional(plan.note, MAX_PLAN_NOTE_LENGTH + 1);
-  if (note === null || note.length < MIN_PLAN_NOTE_LENGTH || note.length > MAX_PLAN_NOTE_LENGTH) {
-    return { field: "note" };
-  }
+  const title = typeof plan.title === "string" ? plan.title.trim() : "";
+  if (title.length < MIN_PLAN_TITLE_LENGTH) return { field: "title" };
+  const note = typeof plan.note === "string" ? plan.note.trim() : "";
+  if (note.length < MIN_PLAN_NOTE_LENGTH) return { field: "note" };
 
   return {
     value: {
@@ -630,7 +625,7 @@ function parsePlanPayload(payload, now) {
 /**
  * 改自己方案的说明：`p_id` + `p_note`（客户端同时带着 `p_owner` / `p_token`）。
  *
- * 原文只改 `note`、只截 2000 字；`p_owner` 与 `p_token` 两样必须同时对上 `canta_users` 那一行。
+ * 只改 `note`，与上传一样保留完整说明；`p_owner` 与 `p_token` 两样必须同时对上 `canta_users` 那一行。
  * 这里秘密换成请求头 token（身份的唯一来源），`p_owner` 只作一致性核对：对不上就是别人的号码，
  * 按原文口径什么也不改。`p_token` 一律不读、不存、不回显。
  */
@@ -647,8 +642,8 @@ function parsePlanNotePayload(payload) {
     value: {
       planId,
       owner: typeof payload.owner === "string" && payload.owner.trim() !== "" ? payload.owner.trim() : null,
-      // 原文是 `left(coalesce(p_note,''), 2000)`：只截不 trim，空串也是合法值（清空说明）。
-      note: String(payload.note ?? "").slice(0, MAX_PLAN_NOTE_LENGTH),
+      // 编辑时保留完整原文，空串表示清空说明。
+      note: payload.note ?? "",
     },
   };
 }

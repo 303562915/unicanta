@@ -105,7 +105,6 @@ import io.github.samolego.canta.data.community.commentDiskCacheKeyFor
 import io.github.samolego.canta.data.community.DeviceCoverage
 import io.github.samolego.canta.data.community.FIRST_REPLY_BATCH
 import io.github.samolego.canta.data.community.NEXT_REPLY_BATCH
-import io.github.samolego.canta.data.community.NOTE_MAX_LENGTH
 import io.github.samolego.canta.data.community.PlanComment
 import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.data.community.inOrder
@@ -739,7 +738,7 @@ fun PlanDetailScreen(
             )
             BasicTextField(
                 value = noteDraft,
-                onValueChange = { noteDraft = it.take(NOTE_MAX_LENGTH) },
+                onValueChange = { noteDraft = it },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 8.dp)

@@ -50,12 +50,6 @@ fun recommendCommentTarget(url: String): String = url.trim().trimEnd('/')
 const val INBOX_PAGE_SIZE: Int = 20
 
 /**
- * The longest plan note the backend keeps: `plan_set_note` stores `left(p_note, 2000)`, the same
- * cap the upload path has had since the table was created.
- */
-const val NOTE_MAX_LENGTH: Int = 2000
-
-/**
  * How many answers a thread shows the first time it is opened, and how many each later "展开更多"
  * adds. Three is enough to judge whether the conversation is worth reading; ten is a page of it.
  */
