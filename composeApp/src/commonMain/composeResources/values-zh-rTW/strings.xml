@@ -2765,6 +2765,12 @@
     <string name="pf_comments">評論</string>
     <string name="pf_comments_desc">我在別人的方案和應用下寫過的</string>
     <string name="pf_change_avatar">換頭像</string>
+    <string name="pf_avatar_history">歷史頭像</string>
+    <string name="pf_avatar_history_empty">換過頭像後，之前的頭像會出現在這裡。</string>
+    <string name="pf_avatar_presets">預設頭像</string>
+    <string name="pf_avatar_option">頭像 %1$d</string>
+    <string name="pf_avatar_presets_failed">預設頭像載入失敗。</string>
+    <string name="pf_avatar_upload_photo">上傳自己的照片</string>
     <string name="ts_title">稱號</string>
     <string name="ts_intro">稱號掛在名字後面，點名字旁邊那枚小標籤就能看到它的來歷。</string>
     <string name="ts_auto_note">除了「維護者」，其餘都是按行為自動算的：贊助、上傳方案、寫評價。評價一小時最多 10 則；「評價家」還要求評價分散在至少 15 個不同頁面，在同一個套件下面刷 50 則拿不到的。</string>

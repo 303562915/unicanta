@@ -108,11 +108,22 @@ export async function profileEmail(request, env = {}) {
         }
       }
     }
-    return json({
+    let recoveryConfigured = false;
+    try {
+      const recovery = await env.DB.prepare(
+        "SELECT 1 AS configured FROM identity_recovery_code WHERE user_id = ? LIMIT 1",
+      ).bind(String(identity.userId)).first();
+      recoveryConfigured = Boolean(recovery?.configured);
+    } catch {
+      // Older D1 instances may not have the recovery table yet.
+    }
+    const response = {
       email,
       loginEnabled: Boolean(loginAccount?.email),
       loginEmail: String(loginAccount?.email || "").trim().toLowerCase(),
-    });
+    };
+    if (recoveryConfigured) response.recoveryConfigured = true;
+    return json(response);
   }
 
   let payload;

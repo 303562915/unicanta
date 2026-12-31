@@ -142,5 +142,17 @@
   "summary": "Android 双面板文件管理器与逆向工程工具\n\nMT 管理器的自由替代品：开源、无广告、没有付费功能",
   "title": "MT管理器开源替代",
   "updated_at": "2026-12-30T08:26:04.107000Z"
+ },
+ {
+  "apps_json": "[{\"package\":\"moe.shizuku.privileged.api\",\"name\":\"Shizuku-Next\",\"version\":\"14.0.48-next (2445)\",\"source\":\"com.android.packageinstaller\",\"icon\":\"\",\"url\":\"https://github.com/RikkaApps/Shizuku\",\"note\":\"第三方shizuku客户端\",\"status\":\"\"},{\"package\":\"com.rosan.dhizuku\",\"name\":\"Dhizuku\",\"version\":\"2.14.0 (22)\",\"source\":\"com.android.packageinstaller\",\"icon\":\"\",\"url\":\"https://github.com/iamr0s/Dhizuku\",\"note\":\"共享设备所有者权限\",\"status\":\"\"},{\"package\":\"com.jin.freeze\",\"name\":\"凚\",\"version\":\"2.30.18 (568)\",\"source\":\"com.android.packageinstaller\",\"icon\":\"\",\"url\":\"https://github.com/by32mu/JIN-Freeze\",\"note\":\"软件冻结工具\",\"status\":\"pending\"},{\"package\":\"com.haoze.diting\",\"name\":\"谛听\",\"version\":\"2.11.0 (21100)\",\"source\":\"com.android.packageinstaller\",\"icon\":\"\",\"url\":\"https://github.com/haoze-evolluling/DITING\",\"note\":\"dns加速降低网络延迟\",\"status\":\"pending\"},{\"package\":\"top.nkbe.appmarket\",\"name\":\"应用商店\",\"version\":\"2.4.2 (284)\",\"source\":\"com.android.packageinstaller\",\"icon\":\"\",\"url\":\"https://github.com/HSSkyBoy/AppMarket\",\"note\":\"第三方集成多个软件源仓库\",\"status\":\"\"},{\"package\":\"com.samruston.buzzkill\",\"name\":\"Buzzkill\",\"version\":\"40.0.0 (364)\",\"source\":\"com.vivo.easyshare\",\"icon\":\"\",\"url\":\"\",\"note\":\"移除通知栏不可移除通知\",\"status\":\"\"},{\"package\":\"com.ybblab.jiumi\",\"name\":\"揪咪\",\"version\":\"0.9.4 (24)\",\"source\":\"com.android.packageinstaller\",\"icon\":\"\",\"url\":\"https://github.com/ybblab/Jiumi\",\"note\":\"监控软件使用权限记录并修改\",\"status\":\"\"},{\"package\":\"com.henry.appmanager.multi\",\"name\":\"Mine App\",\"version\":\"7.3.1 (460)\",\"source\":\"\",\"icon\":\"\",\"url\":\"https://github.com/henry-97/MineApp\",\"note\":\"安卓软件后台，冻结工具\",\"status\":\"\"},{\"package\":\"com.modlab.sandbox\",\"name\":\"ModLab Sandbox\",\"version\":\"1.4.0 (140)\",\"source\":\"com.android.packageinstaller\",\"icon\":\"\",\"url\":\"https://github.com/laoxinH/modlab-sandbox\",\"note\":\"容器虚拟机工具\",\"status\":\"\"},{\"package\":\"com.reathin.adbassist\",\"name\":\"ADB助手\",\"version\":\"1.2.3 (23)\",\"source\":\"com.android.packageinstaller\",\"icon\":\"\",\"url\":\"\",\"note\":\"adb工具\",\"status\":\"\"},{\"package\":\"com.sheepskip.app\",\"name\":\"羊跳跳\",\"version\":\"2.6.204 (2026122705)\",\"source\":\"com.android.packageinstaller\",\"icon\":\"\",\"url\":\"https://github.com/Daoqingjun/SheepSkip\",\"note\":\"开屏广告跳过工具\",\"status\":\"\"},{\"package\":\"com.xychr.ghostdownloader\",\"name\":\"Ghost Downloader\",\"version\":\"4.7.3 (40703)\",\"source\":\"com.android.packageinstaller\",\"icon\":\"\",\"url\":\"https://github.com/XiaoYouChR/Ghost-Downloader-3/\",\"note\":\"安卓多线程下载工具\",\"status\":\"\"},{\"package\":\"org.blueFrontier.devSideCar.next.android\",\"name\":\"DS NEXT\",\"version\":\"0.7.0 (700)\",\"source\":\"com.vivo.easyshare\",\"icon\":\"\",\"url\":\"https://github.com/Blue-Frontier/ds-next-android\",\"note\":\"github打不开用这个可以浏览\",\"status\":\"pending\"}]",
+  "author": "nebula",
+  "author_id": "28717",
+  "created_at": "2026-12-31T01:28:55.939000Z",
+  "id": 1798680535939103,
+  "model": "iQOO Z8",
+  "rom": "funtouch",
+  "summary": "系统优化工具",
+  "title": "系统工具",
+  "updated_at": "2026-12-31T01:35:32.347000Z"
  }
 ]
