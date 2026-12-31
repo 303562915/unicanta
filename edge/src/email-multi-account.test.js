@@ -25,6 +25,7 @@ vi.mock("./identity.js", () => ({
     return true;
   },
   adoptDeviceKey: async () => true,
+  syncDeviceSession: async () => {},
 }));
 
 vi.mock("./smtp.js", () => ({
@@ -129,6 +130,16 @@ describe("one email with multiple accounts", () => {
     );
     expect(linked.status).toBe(200);
     expect((await linked.json()).accounts).toHaveLength(2);
+
+    const summary = await userEmailAuth(
+      request("token-a-0123456789", { action: "linked_accounts" }),
+      env,
+    );
+    expect(summary.status).toBe(200);
+    const summaryBody = await summary.json();
+    expect(summaryBody.email).toBe(email);
+    expect(summaryBody.accounts).toHaveLength(2);
+    expect(summaryBody.recoveryConfigured).toBe(false);
 
     const foreign = await userEmailAuth(
       request("token-a-0123456789", { action: "linked_accounts", email: "other@example.com" }),

@@ -8,6 +8,7 @@ vi.mock("./identity.js", () => ({
   hmacFingerprint: async (_secret, kind, value) => `${kind}:${value}`,
   bannedFingerprint: async () => false,
   adoptToken: async () => true,
+  syncDeviceSession: async () => {},
   adoptDeviceKey: async () => true,
   identityBindPublic: async () => new Response(
     JSON.stringify({ userId: hoisted.userId, displayName: "" }),

@@ -575,10 +575,14 @@ class SettingsViewModel(
         email: String,
         userId: Long,
     ): UserEmailLoginResult {
-        return applyEmailLoginResult(emailStore.switchAccount(email, userId, deviceKey))
+        val result = emailStore.switchAccount(email, userId, deviceKey)
+        return applyEmailLoginResult(result, deferRemoteSync = true)
     }
 
-    private suspend fun applyEmailLoginResult(result: UserEmailLoginResult): UserEmailLoginResult {
+    private suspend fun applyEmailLoginResult(
+        result: UserEmailLoginResult,
+        deferRemoteSync: Boolean = false,
+    ): UserEmailLoginResult {
         if (!result.success) return result
         val accountChanged = identityUserId.value != result.userId
         settingsStore.setIdentityToken(result.token)
@@ -591,19 +595,27 @@ class SettingsViewModel(
         }
         runCatching { DeviceIdentity.current(settingsStore) }
 
+        if (deferRemoteSync) {
+            viewModelScope.launch { syncEmailIdentity(result) }
+        } else {
+            syncEmailIdentity(result)
+        }
+        return result
+    }
+
+    /** Background metadata sync for an account switch; the server already moved the token. */
+    private suspend fun syncEmailIdentity(result: UserEmailLoginResult) {
         val remote = repository?.identify(
             result.token,
             deviceKey,
             runCatching { deviceProfile() }.getOrNull(),
             privilege(),
             androidId,
-        )
-        if (remote?.userId == result.userId) {
-            if (remote.name.isNotBlank()) settingsStore.setUserName(remote.name)
-            if (remote.hasAvatar) settingsStore.setHasAvatar(true)
-        }
+        ) ?: return
+        if (identityUserId.value != result.userId || remote.userId != result.userId) return
+        if (remote.name.isNotBlank()) settingsStore.setUserName(remote.name)
+        if (remote.hasAvatar) settingsStore.setHasAvatar(true)
         runCatching { DeviceIdentity.current(settingsStore) }
-        return result
     }
 
     /** Records the onboarding choice; [contribute] is the analytics opt-in. */

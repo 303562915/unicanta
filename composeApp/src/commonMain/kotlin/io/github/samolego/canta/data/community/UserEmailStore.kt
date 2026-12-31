@@ -24,6 +24,12 @@ data class UserEmailAccount(
     val displayName: String = "",
 )
 
+data class UserEmailAccountSummary(
+    val email: String = "",
+    val recoveryConfigured: Boolean = false,
+    val accounts: List<UserEmailAccount> = emptyList(),
+)
+
 data class UserEmailActionResult(
     val error: String = "",
     val status: Int = 0,
@@ -166,6 +172,22 @@ class UserEmailStore(
         val (payload, error, _) = accountRequest(body, proof)
         if (error.isNotBlank()) return null
         return parseAccounts(payload)
+    }
+
+    /** One request for the current email, recovery flag and all accounts linked to it. */
+    suspend fun accountSummary(): UserEmailAccountSummary? {
+        val proof = token()
+        if (proof.isBlank()) return null
+        val body = buildJsonObject { put("action", "linked_accounts") }
+        val (payload, error, _) = accountRequest(body, proof)
+        if (error.isNotBlank()) return null
+        val email = payload?.get("email")?.jsonPrimitive?.contentOrNull.orEmpty()
+        cachedEmail = email
+        return UserEmailAccountSummary(
+            email = email,
+            recoveryConfigured = payload?.get("recoveryConfigured")?.jsonPrimitive?.booleanOrNull == true,
+            accounts = parseAccounts(payload),
+        )
     }
 
     suspend fun login(email: String, password: String, deviceKey: String, userId: Long = 0L): UserEmailLoginResult {

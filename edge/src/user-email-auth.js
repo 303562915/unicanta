@@ -1,4 +1,4 @@
-import { adoptDeviceKey, adoptToken, bannedFingerprint, hmacFingerprint, identityConfigured } from "./identity.js";
+import { adoptDeviceKey, adoptToken, bannedFingerprint, hmacFingerprint, identityConfigured, syncDeviceSession } from "./identity.js";
 import { ensureIdentity } from "./user-email.js";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -363,6 +363,13 @@ async function completeLogin(env, account, token, deviceKey) {
     const deviceAdopted = await adoptDeviceKey(env, { fingerprint: deviceFingerprint, userId, now });
     if (!deviceAdopted) return { error: "identity_unavailable", status: 503 };
   }
+  // Record the current device before answering so the client can refresh its device list
+  // immediately, without waiting for a second identity-bind round trip.
+  try {
+    await syncDeviceSession(env, { userId, deviceFingerprint, tokenFingerprint, now });
+  } catch {
+    // Session history is additive; login and switching must still succeed.
+  }
   const principal = await env.DB.prepare(
     "SELECT display_name FROM identity_principal WHERE user_id = ?",
   ).bind(userId).first();
@@ -454,17 +461,41 @@ async function accountList(env, body) {
 }
 
 async function linkedAccounts(request, env, body) {
-  const email = normalizedEmail(body.email);
-  if (!email) return json({ error: "invalid_request" }, 400);
   const identity = await ensureIdentity(request, env);
   if (!identity?.userId) return json({ error: "unauthorized" }, 401);
-  const linked = await env.DB.prepare(
-    "SELECT 1 AS linked FROM user_email_accounts WHERE user_id = ? AND email = ? COLLATE NOCASE",
-  ).bind(String(identity.userId), email).first();
-  if (!linked) return json({ error: "email_not_linked" }, 403);
+  const userId = String(identity.userId);
+  const suppliedEmail = body.email == null ? "" : String(body.email).trim();
+  let email = normalizedEmail(suppliedEmail);
+  if (suppliedEmail && !email) return json({ error: "invalid_request" }, 400);
+  if (!email) {
+    try {
+      const account = await env.DB.prepare(
+        "SELECT email FROM user_email_accounts WHERE user_id = ?",
+      ).bind(userId).first();
+      email = normalizedEmail(account?.email);
+    } catch {
+      email = "";
+    }
+  } else {
+    const linked = await env.DB.prepare(
+      "SELECT 1 AS linked FROM user_email_accounts WHERE user_id = ? AND email = ? COLLATE NOCASE",
+    ).bind(userId, email).first();
+    if (!linked) return json({ error: "email_not_linked" }, 403);
+  }
+  let recoveryConfigured = false;
+  try {
+    const recovery = await env.DB.prepare(
+      "SELECT 1 AS configured FROM identity_recovery_code WHERE user_id = ? LIMIT 1",
+    ).bind(userId).first();
+    recoveryConfigured = Boolean(recovery?.configured);
+  } catch {
+    // Before the recovery-code migration the account simply has no recovery code.
+  }
   return json({
-    currentUserId: String(identity.userId),
-    accounts: await accountsForEmail(env, email),
+    currentUserId: userId,
+    email,
+    recoveryConfigured,
+    accounts: email ? await accountsForEmail(env, email) : [],
   });
 }
 

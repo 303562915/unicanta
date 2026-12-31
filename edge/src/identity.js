@@ -589,7 +589,7 @@ function randomDeviceId() {
 }
 
 /** Record one account/device association without persisting or returning any credential fingerprint. */
-async function syncDeviceSession(env, { userId, deviceFingerprint, tokenFingerprint, payload, now }) {
+export async function syncDeviceSession(env, { userId, deviceFingerprint, tokenFingerprint, payload = {}, now }) {
   const owner = String(userId);
   if (!tokenFingerprint) return;
   const clean = (value, max) => {

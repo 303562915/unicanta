@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
@@ -60,6 +59,8 @@ import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.PasswordDialog
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.SettingsChevron
+import io.github.samolego.canta.ui.component.UserAvatar
+import io.github.samolego.canta.ui.component.personAvatarUrl
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -104,15 +105,26 @@ fun AccountCenter(
         else -> ({ showEmail = if (email.isBlank()) "bind" else "login" })
     }
 
-    LaunchedEffect(owner, emailStore, emailReload) {
+    // This page is re-entered for every account switch. Keep the email/account summary keyed
+    // to explicit refreshes instead of owner, otherwise switching triggers three more requests.
+    LaunchedEffect(owner.isNotBlank(), emailStore, emailReload) {
         emailLoading = true
+        linkedLoading = true
         emailFailed = false
         if (emailStore == null || owner.isBlank()) {
             emailLoading = false
+            linkedLoading = false
             return@LaunchedEffect
         }
-        val loaded = emailStore.email()
-        if (loaded == null) emailFailed = true else email = loaded
+        val summary = emailStore.accountSummary()
+        if (summary == null) {
+            emailFailed = true
+        } else {
+            email = summary.email
+            recoverySet = summary.recoveryConfigured
+            linkedAccounts = summary.accounts
+        }
+        linkedLoading = false
         emailLoading = false
     }
     LaunchedEffect(owner, devicesReload) {
@@ -128,20 +140,6 @@ fun AccountCenter(
         }
         devicesLoading = false
     }
-    LaunchedEffect(owner, emailStore, email, emailReload) {
-        if (owner.isNotBlank() && email.isNotBlank() && emailStore != null) {
-            linkedLoading = true
-            linkedAccounts = emailStore.linkedAccounts(email).orEmpty()
-            linkedLoading = false
-        } else {
-            linkedAccounts = emptyList()
-        }
-    }
-    LaunchedEffect(owner, emailStore) {
-        if (owner.isNotBlank()) {
-            emailStore?.recoveryConfigured()?.let { recoverySet = it }
-        }
-    }
 
     showEmail?.let { mode ->
         EmailDialog(
@@ -153,6 +151,7 @@ fun AccountCenter(
                 email = it
                 notice = boundNotice
                 showEmail = null
+                emailReload++
             },
             onLogin = onEmailLogin,
             onLoginCode = onEmailCodeLogin,
@@ -279,7 +278,10 @@ fun AccountCenter(
                                 enabled = switchingTo == null && linkedAccounts.size > 1,
                                 onClick = {
                                     if (account.userId == currentUserId || switchingTo != null) return@LinkedAccountRow
+                                    val previousUserId = currentUserId
+                                    currentUserId = account.userId
                                     switchingTo = account.userId
+                                    notice = null
                                     scope.launch {
                                         val result = runCatching { onEmailSwitch(email, account.userId) }
                                             .getOrElse { UserEmailLoginResult(error = "service_unavailable") }
@@ -287,9 +289,8 @@ fun AccountCenter(
                                         if (result.success) {
                                             currentUserId = result.userId
                                             notice = "已切换到 ${result.displayName.ifBlank { "账号 #${result.userId}" }}"
-                                            emailReload++
-                                            devicesReload++
                                         } else {
+                                            currentUserId = previousUserId
                                             notice = switchError(result.error)
                                         }
                                     }
@@ -397,15 +398,11 @@ private fun LinkedAccountRow(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier.size(36.dp).clip(CircleShape)
-                    .background(if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text((account.displayName.ifBlank { "C" }).take(1).uppercase(),
-                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = FontWeight.SemiBold)
-            }
+            UserAvatar(
+                name = account.displayName.ifBlank { "C" },
+                url = personAvatarUrl(account.userId.toString()),
+                size = 36.dp,
+            )
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Text(account.displayName.ifBlank { "账号 #${account.userId}" }, style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
