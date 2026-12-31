@@ -2893,7 +2893,7 @@
     <string name="pf_email_test_failed">邮箱已绑定，但测试邮件发送失败</string>
     <string name="pf_email_bind">绑定邮箱</string>
     <string name="pf_email_login">登录或切换账号</string>
-    <string name="pf_email_recover">重置登录密码</string>
+    <string name="pf_email_recover">用邮箱重置登录密码</string>
     <string name="pf_email_intro">验证邮箱并设置 UniCanta 登录密码。它与邮箱服务本身的密码不同。</string>
     <string name="pf_email_verified_info">绑定和找回密码都需要邮箱验证码；同一账号可在多台手机登录。</string>
     <string name="pf_email_code_label">邮箱验证码</string>
@@ -2941,13 +2941,13 @@
     <string name="pf_device_label">设备</string>
     <string name="pf_device_desc">ANDROID_ID，设备键就是按它算的</string>
     <string name="pf_device_none">取不到</string>
-    <string name="pf_recovery_label">备用账号恢复码</string>
-    <string name="pf_recovery_desc">在这台设备上找回 UniCanta 账号的备用方式</string>
-    <string name="pf_recovery_hint">至少 8 位；应用会在 Download/Canta/canta-recovery.txt 保存一份副本</string>
+    <string name="pf_recovery_label">旧版恢复码（老用户）</string>
+    <string name="pf_recovery_desc">老版本用于找回账号的备用码，不是登录密码；已绑定邮箱时请直接用邮箱找回</string>
+    <string name="pf_recovery_hint">至少 8 位；旧版备用码，应用会在 Download/Canta/canta-recovery.txt 保存一份副本</string>
     <string name="pf_recovery_set">设置恢复码</string>
     <string name="pf_recovery_on">已设置</string>
     <string name="pf_recovery_off">未设置</string>
-    <string name="pf_recovery_need">这台设备的标识不可用。设置备用账号恢复码，可帮助你找回 UniCanta 账号。</string>
+    <string name="pf_recovery_need">这台设备的标识不可用。建议先绑定邮箱，用邮箱验证码找回账号；旧版恢复码只作为老用户的备用方式。</string>
     <string name="pf_recovery_device_id">设备标识：%1$s</string>
     <string name="pf_recovery_device_id_none">这台设备的标识不可用</string>
     <string name="pf_recovery_restore">找回账号</string>
@@ -2955,10 +2955,10 @@
     <string name="pf_recovery_failed">恢复码未通过验证，请检查后在联网时重试。</string>
     <string name="pf_recovery_saved">备用账号恢复码已设置</string>
     <string name="pf_recovery_restored">已在本设备找回 UniCanta 账号</string>
-    <string name="pf_recovery_set_title">设置备用账号恢复码</string>
-    <string name="pf_recovery_restore_title">找回 UniCanta 账号</string>
-    <string name="pf_recovery_set_description">创建用于找回 UniCanta 账号的备用码。它与邮箱登录密码不同，请妥善保管，确保之后能取回。</string>
-    <string name="pf_recovery_restore_description">输入此前为需要找回的 UniCanta 账号设置的备用恢复码。</string>
+    <string name="pf_recovery_set_title">设置旧版恢复码</string>
+    <string name="pf_recovery_restore_title">用旧版恢复码找回账号</string>
+    <string name="pf_recovery_set_description">创建旧版恢复码，供老版本或无法使用邮箱时找回账号。它不是登录密码；现在推荐绑定邮箱并用邮箱验证码找回。</string>
+    <string name="pf_recovery_restore_description">输入此前设置的旧版恢复码。已绑定邮箱时，建议直接用邮箱找回账号。</string>
     <string name="pf_recovery_mode_set">设置恢复码</string>
     <string name="pf_recovery_mode_restore">找回账号</string>
     <string name="pf_recovery_code_label">备用恢复码</string>
@@ -4502,5 +4502,5 @@
     <string name="discovery_survey_submit">提交</string>
     <string name="discovery_survey_thanks">感谢参与！</string>
     <string name="account_center_title">账号与安全</string>
-    <string name="account_center_desc">邮箱登录密码、设备恢复码、已登录设备</string>
+    <string name="account_center_desc">邮箱找回、旧版恢复码、已登录设备</string>
 </resources>
