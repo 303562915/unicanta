@@ -2902,6 +2902,12 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="mp_usage_empty">No one has used this plan yet.</string>
     <string name="mp_usage_recent">Last used %1$s</string>
     <string name="mp_usage_times">%1$d uses</string>
+    <string name="mp_hero_eyebrow">Creator insights</string>
+    <string name="mp_hero_helped">Total helped</string>
+    <string name="mp_hero_plans">%1$d plans</string>
+    <string name="mp_usage_people_unit">people</string>
+    <string name="mp_usage_sorted">Sorted by recent use</string>
+    <string name="mp_usage_view_details">View adoption details</string>
     <string name="mp_test_badge">Test</string>
     <string name="da_just_now">just now</string>
     <string name="da_minutes">%1$d min ago</string>

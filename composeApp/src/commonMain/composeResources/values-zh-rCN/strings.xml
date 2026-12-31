@@ -2838,6 +2838,12 @@
     <string name="mp_usage_empty">还没有人采用这份方案。</string>
     <string name="mp_usage_recent">最近使用：%1$s</string>
     <string name="mp_usage_times">使用 %1$d 次</string>
+    <string name="mp_hero_eyebrow">创作数据</string>
+    <string name="mp_hero_helped">累计帮助</string>
+    <string name="mp_hero_plans">%1$d 个方案</string>
+    <string name="mp_usage_people_unit">人</string>
+    <string name="mp_usage_sorted">按最近使用排序</string>
+    <string name="mp_usage_view_details">查看采用明细</string>
     <string name="mp_test_badge">测试</string>
     <string name="da_just_now">刚刚</string>
     <string name="da_minutes">%1$d分钟前</string>
