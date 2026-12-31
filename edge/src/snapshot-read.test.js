@@ -95,7 +95,28 @@ const VIEWS = {
 };
 
 class FakeD1 {
-  constructor({ rows = rowsByTable, rowCountMismatch = false, emptyTables = [], localRows = {}, userId = null, myChoice = undefined } = {}) { this.rows = rows; this.rowCountMismatch = rowCountMismatch; this.emptyTables = new Set(emptyTables); this.localRows = localRows; this.userId = userId; this.myChoice = myChoice; this.calls = []; }
+  constructor({
+    rows = rowsByTable,
+    rowCountMismatch = false,
+    emptyTables = [],
+    localRows = {},
+    userId = null,
+    myChoice = undefined,
+    commentBoosts = [],
+    commentBoostPosts = [],
+    commentBoostComments = [],
+  } = {}) {
+    this.rows = rows;
+    this.rowCountMismatch = rowCountMismatch;
+    this.emptyTables = new Set(emptyTables);
+    this.localRows = localRows;
+    this.userId = userId;
+    this.myChoice = myChoice;
+    this.commentBoosts = commentBoosts;
+    this.commentBoostPosts = commentBoostPosts;
+    this.commentBoostComments = commentBoostComments;
+    this.calls = [];
+  }
 
   /**
    * `identity.js` 的 `hasD1` 也看 `batch`：读侧一条批处理都不发，但替身得像个 D1，
@@ -149,6 +170,40 @@ class FakeD1 {
       },
       async all() {
         db.calls.push({ sql, args });
+        if (sql.includes("FROM post_comment_boosts b")) {
+          const [post, maxId, visiblePostId, limit] = args;
+          const postVisible = db.commentBoostPosts.some((row) =>
+            String(row.id) === String(visiblePostId) && row.deleted_at == null);
+          const visibleComments = new Map(
+            db.commentBoostComments
+              .filter((row) => row.deleted_at == null)
+              .map((row) => [`${String(row.id)}\u0000${String(row.post_id)}`, row]),
+          );
+          const results = db.commentBoosts
+            .filter((boost) =>
+              String(boost.post_id) === String(post)
+              && BigInt(boost.id) <= BigInt(maxId)
+              && postVisible
+              && visibleComments.has(`${String(boost.comment_id)}\u0000${String(boost.post_id)}`),
+            )
+            .sort((left, right) => {
+              const leftId = BigInt(left.id);
+              const rightId = BigInt(right.id);
+              if (leftId === rightId) return 0;
+              return leftId > rightId ? -1 : 1;
+            })
+            .slice(0, Number(limit))
+            .map((boost) => ({
+              id: String(boost.id),
+              post_id: String(boost.post_id),
+              comment_id: String(boost.comment_id),
+              body: boost.body,
+              author: boost.author,
+              author_id: boost.author_id,
+              created_at: boost.created_at,
+            }));
+          return { results };
+        }
         // 视图名先认：`FROM plans_visible` 里不含任何投影表名，认不出来就会被当成「空表」。
         // `plans_order_keys` 是触发器维护的可见方案排序键表，替身按视图同口径投影。
         const keyView = sql.includes("plans_order_keys") ? "plans_visible" : null;
@@ -1087,6 +1142,338 @@ describe("write-readback union (0015)", () => {
       expect(counts).toHaveLength(1);
       expect(counts[0]).toMatch(/_snapshot/);
       expect(counts[0]).not.toMatch(/_visible/);
+    }
+  });
+});
+
+describe("post comment boosts read route", () => {
+  const boost = (id, { postId = "7", commentId = "70", body = `boost ${id}` } = {}) => ({
+    id,
+    post_id: postId,
+    comment_id: commentId,
+    body,
+    author: "Author",
+    author_id: "10003",
+    created_at: "2026-12-15T08:00:00.000000Z",
+  });
+
+  it("returns only boosts for the requested post and a matching comment", async () => {
+    const db = new FakeD1({
+      commentBoosts: [
+        boost("1", { postId: "7", commentId: "70", body: "visible" }),
+        boost("2", { postId: "7", commentId: "80", body: "cross-post comment" }),
+        boost("3", { postId: "8", commentId: "80", body: "other post" }),
+      ],
+      commentBoostPosts: [{ id: "7" }, { id: "8" }],
+      commentBoostComments: [{ id: "70", post_id: "7" }, { id: "80", post_id: "8" }],
+    });
+
+    const response = await request("/api/v1/post-comment-boosts?post=7", "GET", db);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(await response.json()).toEqual({
+      items: [{
+        id: "1",
+        post_id: "7",
+        comment_id: "70",
+        body: "visible",
+        author: "Author",
+        author_id: "10003",
+        created_at: "2026-12-15T08:00:00.000000Z",
+      }],
+      nextBefore: null,
+    });
+  });
+
+  it("hides boosts when either the post or the comment has a tombstone", async () => {
+    const db = new FakeD1({
+      commentBoosts: [
+        boost("1", { postId: "7", commentId: "70", body: "deleted post" }),
+        boost("2", { postId: "9", commentId: "90", body: "deleted comment" }),
+        boost("3", { postId: "8", commentId: "80", body: "visible" }),
+      ],
+      commentBoostPosts: [
+        { id: "7", deleted_at: "2026-12-15T09:00:00.000000Z" },
+        { id: "9" },
+        { id: "8" },
+      ],
+      commentBoostComments: [
+        { id: "70", post_id: "7" },
+        { id: "90", post_id: "9", deleted_at: "2026-12-15T09:00:00.000000Z" },
+        { id: "80", post_id: "8" },
+      ],
+    });
+
+    const deletedPost = await (await request("/api/v1/post-comment-boosts?post=7", "GET", db)).json();
+    expect(deletedPost).toEqual({ items: [], nextBefore: null });
+
+    const deletedComment = await (await request("/api/v1/post-comment-boosts?post=9", "GET", db)).json();
+    expect(deletedComment).toEqual({ items: [], nextBefore: null });
+
+    const visible = await (await request("/api/v1/post-comment-boosts?post=8", "GET", db)).json();
+    expect(visible.items.map((item) => item.id)).toEqual(["3"]);
+  });
+
+  it("orders numeric ids descending and returns string ids with a bounded page", async () => {
+    const db = new FakeD1({
+      commentBoosts: [
+        boost("2", { commentId: "72" }),
+        boost("10", { commentId: "710" }),
+        boost("9", { commentId: "79" }),
+      ],
+      commentBoostPosts: [{ id: "7" }],
+      commentBoostComments: [
+        { id: "72", post_id: "7" },
+        { id: "710", post_id: "7" },
+        { id: "79", post_id: "7" },
+      ],
+    });
+
+    const response = await request("/api/v1/post-comment-boosts?post=7&limit=2", "GET", db);
+    const body = await response.json();
+    expect(response.status).toBe(200);
+    expect(body.items.map((item) => item.id)).toEqual(["10", "9"]);
+    expect(body.items.every((item) => typeof item.id === "string")).toBe(true);
+    expect(body.nextBefore).toBe("9");
+    expect(db.calls[0].args[3]).toBe(3);
+  });
+
+  it("pages through comment boosts without duplicates or omissions", async () => {
+    const ids = ["100", "11", "10", "9", "2"];
+    const db = new FakeD1({
+      commentBoosts: ids.map((id) => boost(id, { commentId: String(1000 + Number(id)) })),
+      commentBoostPosts: [{ id: "7" }],
+      commentBoostComments: ids.map((id) => ({ id: String(1000 + Number(id)), post_id: "7" })),
+    });
+
+    const seen = [];
+    let cursor = null;
+    let pages = 0;
+    do {
+      const suffix = cursor === null ? "" : `&before=${encodeURIComponent(cursor)}`;
+      const body = await (await request(
+        `/api/v1/post-comment-boosts?post=7&limit=2${suffix}`,
+        "GET",
+        db,
+      )).json();
+      seen.push(...body.items.map((item) => item.id));
+      cursor = body.nextBefore;
+      pages += 1;
+    } while (cursor !== null && pages < 10);
+
+    expect(seen).toEqual(ids);
+    expect(new Set(seen).size).toBe(seen.length);
+    expect(pages).toBe(3);
+  });
+
+  it("accepts a 20-digit post id on comment and boost routes without converting it to a number and rejects 21 digits", async () => {
+    const postId = "12345678901234567890";
+    const db = new FakeD1({
+      commentBoosts: [boost("5", { postId, commentId: "42" })],
+      commentBoostPosts: [{ id: postId }],
+      commentBoostComments: [{ id: "42", post_id: postId }],
+    });
+
+    const response = await request(`/api/v1/post-comment-boosts?post=${postId}`, "GET", db);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      items: [{ id: "5", post_id: postId, comment_id: "42" }],
+      nextBefore: null,
+    });
+    expect(db.calls[0].args[0]).toBe(postId);
+    expect(typeof db.calls[0].args[0]).toBe("string");
+    expect(db.calls[0].args[2]).toBe(postId);
+    expect(typeof db.calls[0].args[2]).toBe("string");
+
+    const commentsDb = new FakeD1({
+      rows: {
+        ...rowsByTable,
+        post_comments_snapshot: [{
+          id: "43",
+          source_id_order: "43".padStart(128, "0"),
+          post_id: postId,
+          body: "twenty-digit thread",
+          author: "A",
+          author_id: "10003",
+          reply_to_id: null,
+          reply_to_author: "",
+          created_at: "2026-12-15T02:00:00.000000Z",
+          snapshot_generation: "g3",
+        }],
+      },
+    });
+    const comments = await request(`/api/v1/post-comments?post=${postId}`, "GET", commentsDb);
+    expect(comments.status).toBe(200);
+    expect(await comments.json()).toMatchObject({
+      items: [{ id: "43", post_id: postId }],
+      nextBefore: null,
+    });
+    const commentFilterCalls = commentsDb.calls.filter((call) => call.sql.includes("post_id = ?"));
+    expect(commentFilterCalls.map((call) => call.args)).toEqual([[postId, 31], ["43", postId]]);
+
+    for (const path of ["/api/v1/post-comments", "/api/v1/post-comment-boosts"]) {
+      const rejectedDb = new FakeD1();
+      const rejected = await request(`${path}?post=${postId}1`, "GET", rejectedDb);
+      expect(rejected.status).toBe(400);
+      expect(await rejected.json()).toEqual({ error: "invalid_query" });
+      expect(rejectedDb.calls).toEqual([]);
+    }
+  });
+
+  it("accepts the largest safe cursor and rejects the first unsafe one", async () => {
+    const db = new FakeD1({
+      commentBoosts: [boost("10")],
+      commentBoostPosts: [{ id: "7" }],
+      commentBoostComments: [{ id: "70", post_id: "7" }],
+    });
+
+    const response = await request(
+      "/api/v1/post-comment-boosts?post=7&before=9007199254740991",
+      "GET",
+      db,
+    );
+    expect(response.status).toBe(200);
+    expect((await response.json()).items.map((item) => item.id)).toEqual(["10"]);
+    expect(db.calls[0].args[1]).toBe(9007199254740990);
+
+    const rejectedDb = new FakeD1();
+    const rejected = await request(
+      "/api/v1/post-comment-boosts?post=7&before=9007199254740992",
+      "GET",
+      rejectedDb,
+    );
+    expect(rejected.status).toBe(400);
+    expect(await rejected.json()).toEqual({ error: "invalid_query" });
+    expect(rejectedDb.calls).toEqual([]);
+  });
+
+  it("rejects every malformed or unsupported query before touching D1", async () => {
+    const db = new FakeD1();
+    const queries = [
+      "",
+      "post=",
+      "post=0",
+      "post=123456789012345678901",
+      "post=7&post=7",
+      "post=7&extra=1",
+      "post=7&limit=0",
+      "post=7&limit=101",
+      "post=7&before=0",
+      "post=7&before=abc",
+      "post=7&before=9007199254740992",
+    ];
+
+    for (const query of queries) {
+      const suffix = query === "" ? "" : `?${query}`;
+      const response = await request(`/api/v1/post-comment-boosts${suffix}`, "GET", db);
+      expect(response.status).toBe(400);
+      expect(response.headers.get("Cache-Control")).toBe("no-store");
+      expect(await response.text()).toBe('{"error":"invalid_query"}');
+    }
+    expect(db.calls).toEqual([]);
+  });
+
+  it("answers GET with limit plus one and HEAD with LIMIT 0, both no-store", async () => {
+    const getDb = new FakeD1({
+      commentBoosts: [boost("10"), boost("9", { commentId: "79" })],
+      commentBoostPosts: [{ id: "7" }],
+      commentBoostComments: [{ id: "70", post_id: "7" }, { id: "79", post_id: "7" }],
+    });
+    const get = await request("/api/v1/post-comment-boosts?post=7&limit=1", "GET", getDb);
+    expect(get.status).toBe(200);
+    expect(get.headers.get("Cache-Control")).toBe("no-store");
+    expect(await get.json()).toMatchObject({ items: [{ id: "10" }], nextBefore: "10" });
+    expect(getDb.calls[0].args).toEqual(["7", Number.MAX_SAFE_INTEGER, "7", 2]);
+
+    const headDb = new FakeD1({
+      commentBoosts: [boost("10")],
+      commentBoostPosts: [{ id: "7" }],
+      commentBoostComments: [{ id: "70", post_id: "7" }],
+    });
+    const head = await request("/api/v1/post-comment-boosts?post=7&limit=1", "HEAD", headDb);
+    expect(head.status).toBe(200);
+    expect(head.headers.get("Cache-Control")).toBe("no-store");
+    expect(await head.text()).toBe("");
+    expect(headDb.calls[0].args).toEqual(["7", Number.MAX_SAFE_INTEGER, "7", 0]);
+  });
+
+  it("issues one direct authoritative query and bypasses manifests, counts, and old boost tables", async () => {
+    const db = new FakeD1({
+      commentBoosts: [boost("10")],
+      commentBoostPosts: [{ id: "7" }],
+      commentBoostComments: [{ id: "70", post_id: "7" }],
+    });
+
+    const response = await request("/api/v1/post-comment-boosts?post=7", "GET", db);
+    expect(response.status).toBe(200);
+    expect(db.calls).toHaveLength(1);
+    const [{ sql, args }] = db.calls;
+    expect(args).toEqual(["7", Number.MAX_SAFE_INTEGER, "7", 31]);
+    expect(sql).toContain("FROM post_comment_boosts b");
+    expect(sql).toContain("FROM posts_visible p");
+    expect(sql).toContain("FROM post_comments_visible c");
+    expect(sql).toContain("ORDER BY b.id DESC");
+    expect(sql).not.toContain("snapshot_metadata");
+    expect(sql).not.toContain("count(*)");
+    expect(sql).not.toContain("post_boosts_visible");
+    expect(sql).not.toContain("post_boosts_snapshot");
+  });
+
+  it("never reads or writes the shared edge cache", async () => {
+    let matches = 0;
+    let puts = 0;
+    globalThis.caches = {
+      default: {
+        async match() {
+          matches += 1;
+          return null;
+        },
+        async put() {
+          puts += 1;
+        },
+      },
+    };
+    try {
+      const db = new FakeD1({
+        commentBoosts: [boost("10")],
+        commentBoostPosts: [{ id: "7" }],
+        commentBoostComments: [{ id: "70", post_id: "7" }],
+      });
+      expect((await request("/api/v1/post-comment-boosts?post=7", "GET", db)).status).toBe(200);
+      expect((await request("/api/v1/post-comment-boosts?post=7", "HEAD", db)).status).toBe(200);
+      expect(matches).toBe(0);
+      expect(puts).toBe(0);
+    } finally {
+      delete globalThis.caches;
+    }
+  });
+
+  it("fails closed with no-store when D1 throws or returns anything other than an array", async () => {
+    const failures = [
+      { throws: true },
+      { result: null },
+      { result: { success: true, results: null } },
+      { result: { success: true, results: {} } },
+    ];
+    for (const failure of failures) {
+      const db = {
+        prepare() {
+          return {
+            bind() {
+              return this;
+            },
+            async all() {
+              if (failure.throws) throw new Error("fixture D1 failure");
+              return failure.result;
+            },
+          };
+        },
+      };
+      const response = await request("/api/v1/post-comment-boosts?post=7", "GET", db);
+      expect(response.status).toBe(503);
+      expect(response.headers.get("Cache-Control")).toBe("no-store");
+      expect(response.headers.get("X-Snapshot-Stale")).toBeNull();
+      expect(await response.json()).toEqual({ error: "not_ready" });
     }
   });
 });

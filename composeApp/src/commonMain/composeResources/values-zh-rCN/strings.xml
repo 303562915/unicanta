@@ -1368,11 +1368,15 @@
     <string name="posts_boost_title">发一条 boost</string>
     <string name="posts_boost_hint">一句话，最多 %1$d 个字；长一点的内容请回帖。</string>
     <string name="posts_boost_placeholder">说一句…</string>
+    <string name="posts_boost_input_reply">转为回复继续编辑</string>
+    <string name="posts_boost_delete_confirm_title">撤回这条 boost？</string>
+    <string name="posts_boost_delete_confirm_body">撤回后，它会从帖子或评论中移除，其他人都看不到了。</string>
     <string name="posts_boost_sending">发出中…</string>
     <string name="posts_boost_send">发出</string>
     <string name="posts_quick_actions">快捷动作</string>
     <string name="posts_floor_scrubber">%1$d / %2$d 层</string>
     <string name="posts_reply_hint">写下你的回复…</string>
+    <string name="posts_reply_too_long">回复内容太长了，先精简一点再试。</string>
     <string name="posts_preview_toggle">退出预览</string>
     <string name="posts_preview_open">点击查看预览</string>
     <string name="posts_draft_autosave">草稿自动保存</string>

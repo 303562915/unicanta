@@ -187,6 +187,38 @@ describe("远端总闸 EDGE_WRITE_KILL", () => {
     expect(await killed.json()).toEqual({ error: "write_disabled", domain: "comments" });
   });
 
+  it.each([
+    "/api/v1/post-comment-boosts",
+    "/api/v1/post-comment-boost-deletes",
+  ])("kills the post comment boost write route %s with the posts domain", async (path) => {
+    const response = await request(path, "POST", {}, { EDGE_WRITE_KILL: "posts" });
+    expect(response.status).toBe(503);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(await response.json()).toEqual({ error: "write_disabled", domain: "posts" });
+  });
+
+  it.each(["posts", "all"])("keeps post comment boost GET and HEAD readable when %s writes are killed", async (domain) => {
+    const getDb = new FakeReadD1([], readyMetadata());
+    const get = await request("/api/v1/post-comment-boosts?post=7", "GET", {}, {
+      EDGE_WRITE_KILL: domain,
+      DB: getDb,
+    });
+    expect(get.status).toBe(200);
+    expect(get.headers.get("Cache-Control")).toBe("no-store");
+    expect(await get.json()).toEqual({ items: [], nextBefore: null });
+    expect(getDb.calls).toHaveLength(1);
+
+    const headDb = new FakeReadD1([], readyMetadata());
+    const head = await request("/api/v1/post-comment-boosts?post=7", "HEAD", {}, {
+      EDGE_WRITE_KILL: domain,
+      DB: headDb,
+    });
+    expect(head.status).toBe(200);
+    expect(head.headers.get("Cache-Control")).toBe("no-store");
+    expect(await head.text()).toBe("");
+    expect(headDb.calls).toHaveLength(1);
+  });
+
   it("does not touch reads, and does not touch other domains", async () => {
     const env = { EDGE_WRITE_KILL: "comments" };
     // 读口不是写路径，`domainOfPath` 认不出来，闸对它无效。
@@ -241,11 +273,13 @@ describe("总闸覆盖面", () => {
     "/api/v1/posts",
     "/api/v1/post-comments",
     "/api/v1/post-boosts",
+    "/api/v1/post-comment-boosts",
     "/api/v1/sponsor-entries",
     "/api/v1/post-likes",
     "/api/v1/post-deletes",
     "/api/v1/post-comment-deletes",
     "/api/v1/post-boost-deletes",
+    "/api/v1/post-comment-boost-deletes",
     "/api/v1/package-additions",
     "/api/v1/stamps",
     "/api/v1/plan-submits",

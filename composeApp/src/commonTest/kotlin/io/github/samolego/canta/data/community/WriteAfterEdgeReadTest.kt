@@ -188,7 +188,7 @@ class WriteAfterEdgeReadTest {
                     respond("""{"items":[$items]}""", HttpStatusCode.OK, jsonHeaders)
                 }
 
-                path == "/api/v1/post-boosts" ->
+                path == "/api/v1/post-boosts" || path == "/api/v1/post-comment-boosts" ->
                     respond("""{"items":[]}""", HttpStatusCode.OK, jsonHeaders)
 
                 else -> {

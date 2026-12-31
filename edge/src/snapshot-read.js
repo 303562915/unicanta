@@ -740,10 +740,52 @@ async function fetchListRows(env, source, route, where, binds, limit, orderBy, k
   return { results: ordered, hasMore };
 }
 
+function noStoreJson(value, status = 200) {
+  return new Response(JSON.stringify(value), { status, headers: NO_STORE_HEADERS });
+}
+
+// 楼层 Boost 只有 D1 权威表，按帖查一次覆盖所有楼层。主帖和回帖的可见性分别受墓碑控制。
+// 直接用 (post_id, id DESC) 翻页，不借用主帖 Boost 的投影清单或公共缓存。
+async function readPostCommentBoosts(request, env) {
+  const url = new URL(request.url);
+  const post = url.searchParams.get("post");
+  const limit = parseLimit(url);
+  const before = validateCursor(url.searchParams.get("before"));
+  if (!/^[1-9][0-9]{0,19}$/.test(post ?? "") || limit === null || before === false ||
+      (before !== null && !Number.isSafeInteger(Number(before)))) {
+    return noStoreJson({ error: "invalid_query" }, 400);
+  }
+  for (const key of url.searchParams.keys()) {
+    if (!BOOST_PARAMS.includes(key) || url.searchParams.getAll(key).length !== 1) {
+      return noStoreJson({ error: "invalid_query" }, 400);
+    }
+  }
+  const maxId = before === null ? Number.MAX_SAFE_INTEGER : Number(before) - 1;
+  const head = request.method === "HEAD";
+  try {
+    const { results } = await env.DB.prepare(
+      `SELECT CAST(b.id AS TEXT) AS id, b.post_id, b.comment_id, b.body, b.author, b.author_id, b.created_at
+         FROM post_comment_boosts b
+        WHERE b.post_id = ? AND b.id <= ?
+          AND EXISTS (SELECT 1 FROM posts_visible p WHERE p.id = ?)
+          AND EXISTS (SELECT 1 FROM post_comments_visible c WHERE c.id = b.comment_id AND c.post_id = b.post_id)
+        ORDER BY b.id DESC LIMIT ?`,
+    ).bind(post, maxId, post, head ? 0 : limit + 1).all();
+    if (!Array.isArray(results)) return unavailable(request, { allowStale: false });
+    if (head) return new Response(null, { headers: NO_STORE_HEADERS });
+    const items = results.slice(0, limit);
+    const nextBefore = results.length > limit ? items.at(-1).id : null;
+    return new Response(JSON.stringify({ items, nextBefore }), { headers: NO_STORE_HEADERS });
+  } catch {
+    return unavailable(request, { allowStale: false });
+  }
+}
+
 export async function readSnapshot(request, env, kind) {
   if (request.method !== "GET" && request.method !== "HEAD") {
     return json({ error: "method_not_allowed" }, 405);
   }
+  if (kind === "postCommentBoosts") return readPostCommentBoosts(request, env);
   const route = ROUTES[kind];
   if (!route) return unavailable(request);
   const url = new URL(request.url);
@@ -871,7 +913,7 @@ export async function readSnapshot(request, env, kind) {
         if (!value) continue;
         // `post` addresses a row by upstream id; anything non-numeric cannot match and is a 400 so the
         // caller does not read "no rows" as "that post has no replies".
-        if (param === "post" && !/^[1-9][0-9]{0,18}$/.test(value)) return json({ error: "invalid_query" }, 400);
+        if (param === "post" && !/^[1-9][0-9]{0,19}$/.test(value)) return json({ error: "invalid_query" }, 400);
         filters.push(`${column} = ?`);
         binds.push(value);
       }

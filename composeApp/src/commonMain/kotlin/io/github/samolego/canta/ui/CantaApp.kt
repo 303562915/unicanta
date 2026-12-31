@@ -2802,6 +2802,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     },
                     social = socialRepository,
                     shareOwner = postsOwner.ifBlank { postsIdentity },
+                    onOpenProfile = { owner -> navController.navigate(Screen.Uploader.routeFor(owner)) },
                     // 列表顶上那张「GitHub AI 开源周榜」卡片：数据现拉 GitHub，点开是榜单详情。
                     weeklyRank = deps.weeklyRank,
                     onOpenWeeklyRank = { navController.navigate(Screen.WeeklyRank.route) },
@@ -2968,6 +2969,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     },
                     social = socialRepository,
                     shareOwner = detailOwner.ifBlank { detailIdentity },
+                    onOpenProfile = { owner -> navController.navigate(Screen.Uploader.routeFor(owner)) },
                     weeklyRank = deps.weeklyRank,
                     onOpenWeeklyRank = null,
                     setupGate = setupGate,

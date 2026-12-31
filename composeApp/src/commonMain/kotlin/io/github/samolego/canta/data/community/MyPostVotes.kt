@@ -148,16 +148,9 @@ object MyPostVotes {
         write(KIND_POST_MINE, viewer(), id, YES)
     }
 
-    /**
-     * 我给这条帖子发过 boost。
-     *
-     * 后端对「同一个人 + 同一条帖子」只留一条，重复发答 `already`；所以这一格只回答「还能不能再发」。
-     * 撤销（[PostStore.deleteBoost]）拿的是 boost 自己的 id、手上没有帖子 id，这里**不反写**：
-     * 撤销之后本机仍记着「发过」，界面上最多是把「＋ boost」按钮当作已经发过——而气泡本身来自投影里
-     * 那份 boost 列表（那是真值），看得到、撤得掉，不会因此画错。
-     */
-    fun markPostBoosted(id: Long) {
-        write(KIND_POST_BOOST, viewer(), id, YES)
+    /** 只记主帖气泡。发出和撤回都以请求发起时的身份为准，楼层气泡独立计算。 */
+    fun markPostBoosted(id: Long, boosted: Boolean = true, forViewer: String = viewer()) {
+        write(KIND_POST_BOOST, forViewer, id, if (boosted) YES else NO)
     }
 
     /**

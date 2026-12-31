@@ -112,6 +112,7 @@ function domainOfPath(pathname) {
     pathname === "/api/v1/posts"
     || pathname === "/api/v1/post-comments"
     || pathname === "/api/v1/post-boosts"
+    || pathname === "/api/v1/post-comment-boosts"
     || pathname === "/api/v1/sponsor-entries"
     || pathname === "/api/v1/sponsor-entries/mine" || pathname === "/api/v1/sponsor-entries/hide"
   ) return "posts";
@@ -145,7 +146,8 @@ function domainOfPath(pathname) {
   if (pathname === "/api/v1/post-likes" || pathname === "/api/v1/post-deletes"
     || pathname === "/api/v1/post-comment-deletes"
     // 撤 boost 与 `post_boost_add` 同一个域：`EDGE_WRITE_KILL=posts` 应该把它们一起关掉。
-    || pathname === "/api/v1/post-boost-deletes") return "posts";
+    || pathname === "/api/v1/post-boost-deletes"
+    || pathname === "/api/v1/post-comment-boost-deletes") return "posts";
   // 0029 + 0035：分享方案与它下面的评论。评论读写归同一个域：关掉 `sharedplans` 就该一起关掉。
   if (pathname === "/api/v1/shared-plans" || pathname === "/api/v1/shared-plans/add"
     || pathname === "/api/v1/shared-plans/vote"
@@ -342,11 +344,12 @@ export default {
     }
 
     // 帖子域写侧（0011）：D1 是权威写入点。POST 归这里；GET/HEAD 返回 null（不接管），
-    // 于是这四个路径的读请求照旧落到下面的快照路由表。
+    // 读请求由下面的快照路由表分发。
     if (
       url.pathname === "/api/v1/posts"
       || url.pathname === "/api/v1/post-comments"
       || url.pathname === "/api/v1/post-boosts"
+      || url.pathname === "/api/v1/post-comment-boosts"
       || url.pathname === "/api/v1/sponsor-entries"
       || url.pathname === "/api/v1/sponsor-entries/mine"
       || url.pathname === "/api/v1/sponsor-entries/hide"
@@ -356,6 +359,7 @@ export default {
       || url.pathname === "/api/v1/post-comment-deletes"
       // 撤自己发的那条 boost（`post_boost_delete`）。
       || url.pathname === "/api/v1/post-boost-deletes"
+      || url.pathname === "/api/v1/post-comment-boost-deletes"
     ) {
       const written = await postWrite(request, env, ctx);
       if (written) return written;
@@ -533,6 +537,7 @@ export default {
       ["/api/v1/posts", "posts"],
       ["/api/v1/post-comments", "postComments"],
       ["/api/v1/post-boosts", "postBoosts"],
+      ["/api/v1/post-comment-boosts", "postCommentBoosts"],
       ["/api/v1/sponsor-entries", "sponsorEntries"],
       ["/api/v1/package-additions", "packageAdditions"],
     ]);

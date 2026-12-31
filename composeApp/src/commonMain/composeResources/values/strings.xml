@@ -1433,11 +1433,15 @@
     <string name="posts_boost_title">Send a boost</string>
     <string name="posts_boost_hint">One line, up to %1$d characters; longer thoughts belong in a reply.</string>
     <string name="posts_boost_placeholder">Say something…</string>
+    <string name="posts_boost_input_reply">Continue as a reply</string>
+    <string name="posts_boost_delete_confirm_title">Remove this boost?</string>
+    <string name="posts_boost_delete_confirm_body">Once removed, it will disappear from the post or comment for everyone.</string>
     <string name="posts_boost_sending">Sending…</string>
     <string name="posts_boost_send">Send</string>
     <string name="posts_quick_actions">Quick actions</string>
     <string name="posts_floor_scrubber">%1$d / %2$d</string>
     <string name="posts_reply_hint">Write your reply…</string>
+    <string name="posts_reply_too_long">This reply is too long. Shorten it and try again.</string>
     <string name="posts_preview_toggle">Close preview</string>
     <string name="posts_preview_open">Preview</string>
     <string name="posts_draft_autosave">Draft saved automatically</string>

@@ -148,6 +148,7 @@ jobs:
                            'package_additions_snapshot','posts_snapshot_category_idx',
                            'post_comments_snapshot_post_idx','package_additions_snapshot_removal_idx',
                            'post_boosts_snapshot','post_boosts_snapshot_post_idx',
+                           'post_comment_boosts','post_comment_boosts_page_idx',
                            -- 0007..0015 的写侧权威表与并集视图：这些是 D1 作为写入权威的落点，
                            -- 缺任何一个都不该让 CI 绿（历史上视图被人改坏是不会报错的）。
                            'comments','comment_likes','write_throttle','comment_local_writes','comments_visible',
@@ -227,6 +228,8 @@ jobs:
               "package_additions_snapshot_removal_idx",
               "post_boosts_snapshot",
               "post_boosts_snapshot_post_idx",
+              "post_comment_boosts",
+              "post_comment_boosts_page_idx",
               // 0007..0015：写侧权威表 + 并集视图。缺任何一个都不该绿。
               "comments",
               "comment_likes",
@@ -329,6 +332,7 @@ jobs:
                    (SELECT count(*) FROM plans_visible)           AS plans_visible,
                    (SELECT count(*) FROM community_posts)         AS posts,
                    (SELECT count(*) FROM posts_visible)           AS posts_visible,
+                   (SELECT count(*) FROM post_comment_boosts)     AS comment_boosts,
                    (SELECT count(*) FROM package_additions)       AS additions,
                    (SELECT count(*) FROM package_additions_visible) AS additions_visible,
                    (SELECT count(*) FROM update_reports)          AS reports,

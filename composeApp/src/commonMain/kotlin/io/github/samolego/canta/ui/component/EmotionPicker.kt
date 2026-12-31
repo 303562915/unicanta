@@ -101,8 +101,15 @@ fun rememberEmotionPick(key: String) {
 /** One run of a comment body: words, or one sticker standing where its key was written. */
 sealed interface EmotionSpan {
     data class Words(val text: String) : EmotionSpan
-    data class Sticker(val emotion: Emotion) : EmotionSpan
+    data class Sticker(
+        val emotion: Emotion,
+        /** The bracketed text actually present in the body; legacy bodies may carry the file key. */
+        val sourceToken: String = emotion.token,
+    ) : EmotionSpan
 }
+
+private val EmotionSpan.Sticker.sourceTokenOrCanonical: String
+    get() = sourceToken.takeIf { it.endsWith(']') } ?: emotion.token
 
 /**
  * Splits a comment body into the words it is and the stickers it carries.
@@ -140,7 +147,7 @@ fun parseEmotionBody(body: String): List<EmotionSpan> {
             spans += EmotionSpan.Words(words.toString())
             words.clear()
         }
-        spans += EmotionSpan.Sticker(emotion)
+        spans += EmotionSpan.Sticker(emotion, body.substring(open, close + 1))
         index = close + 1
     }
     if (words.isNotEmpty()) spans += EmotionSpan.Words(words.toString())
@@ -192,7 +199,8 @@ internal fun rememberEmotionDocument(
             spans.forEachIndexed { index, span ->
                 when (span) {
                     is EmotionSpan.Words -> append(span.text)
-                    is EmotionSpan.Sticker -> appendInlineContent(EmotionInlineId(index), span.emotion.token)
+                    is EmotionSpan.Sticker ->
+                        appendInlineContent(EmotionInlineId(index), span.sourceTokenOrCanonical)
                 }
             }
         }
@@ -535,7 +543,7 @@ internal fun emotionFieldDisplayOf(body: String): EmotionFieldDisplay {
     spans.forEachIndexed { index, span ->
         val words = (span as? EmotionSpan.Words)?.text
         val sticker = span as? EmotionSpan.Sticker
-        val length = words?.length ?: sticker!!.emotion.token.length
+        val length = words?.length ?: sticker!!.sourceTokenOrCanonical.length
         bodyStarts[index] = bodyAt
         bodyLengths[index] = length
         shownStarts[index] = shownAt

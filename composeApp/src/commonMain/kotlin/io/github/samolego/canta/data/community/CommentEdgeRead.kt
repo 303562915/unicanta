@@ -170,7 +170,7 @@ const val POSTS_SNAPSHOT_CACHE_KEY: String = "community:snapshot:posts"
  */
 const val POST_COMMENTS_SNAPSHOT_CACHE_KEY: String = "community:snapshot:post-comments"
 
-/** 顶一下（`post_boosts`）的落盘键；分片策略与 [POST_COMMENTS_SNAPSHOT_CACHE_KEY] 相同。 */
+/** 主帖和楼层 Boost 共享的缓存前缀，每个查看者按气泡类型各存一张表，按帖整组替换。 */
 const val POST_BOOSTS_SNAPSHOT_CACHE_KEY: String = "community:snapshot:post-boosts"
 
 /**

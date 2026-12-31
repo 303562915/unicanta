@@ -33,6 +33,7 @@ class FakeD1 {
     this.posts = new Map();
     this.comments = new Map();
     this.boosts = new Map();
+    this.commentBoosts = new Map();
     this.sponsors = new Map();
     this.postsSnapshot = new Map();
     this.commentsSnapshot = new Map();
@@ -245,11 +246,62 @@ class FakeD1 {
       }
       return { rows: [], changes };
     }
+    // ------------------------------------------------ 楼层 boost（post_comment_boosts）
+    if (sql.includes("INSERT INTO post_comment_boosts")) {
+      const [id, body, author, actorId, createdAt, commentId, postId, commentOwnerId] = args;
+      if (
+        this.tombstones.has(`post\u0000${String(postId)}`) ||
+        this.tombstones.has(`post_comment\u0000${String(commentId)}`)
+      ) {
+        return { rows: [], changes: 0 };
+      }
+      const comment = this.comments.get(String(commentId)) ?? this.commentsSnapshot.get(String(commentId));
+      const post = this.posts.get(String(postId)) ?? this.postsSnapshot.get(String(postId));
+      if (
+        !comment ||
+        !post ||
+        String(comment.post_id ?? "") !== String(postId) ||
+        String(comment.author_id ?? "") === String(commentOwnerId) ||
+        Number(post.locked ?? 0) !== 0
+      ) {
+        return { rows: [], changes: 0 };
+      }
+      const key = `${String(commentId)}\u0000${String(actorId)}`;
+      if (this.commentBoosts.has(key)) return { rows: [], changes: 0 };
+      this.commentBoosts.set(key, {
+        id,
+        post_id: String(comment.post_id),
+        comment_id: String(comment.id),
+        body,
+        author,
+        author_id: String(actorId),
+        created_at: createdAt,
+      });
+      return { rows: [], changes: 1 };
+    }
+    if (sql.includes("SELECT author_id FROM post_comment_boosts WHERE id")) {
+      const row = [...this.commentBoosts.values()]
+        .find((boost) => String(boost.id) === String(args[0]));
+      return { rows: row ? [{ author_id: row.author_id }] : [], changes: 0 };
+    }
+    if (sql.includes("DELETE FROM post_comment_boosts WHERE id")) {
+      const [id, authorId] = args;
+      let changes = 0;
+      for (const [key, row] of [...this.commentBoosts.entries()]) {
+        if (String(row.id) !== String(id) || String(row.author_id) !== String(authorId)) continue;
+        this.commentBoosts.delete(key);
+        changes += 1;
+      }
+      return { rows: [], changes };
+    }
     if (sql.includes("DELETE FROM community_posts")) {
       const [id, authorId] = args;
       const row = this.posts.get(id);
       if (!row || row.author_id !== authorId) return { rows: [], changes: 0 };
       this.posts.delete(id);
+      for (const [key, boost] of [...this.commentBoosts.entries()]) {
+        if (String(boost.post_id) === String(row.id)) this.commentBoosts.delete(key);
+      }
       return { rows: [], changes: 1 };
     }
     if (sql.includes("DELETE FROM post_comments")) {
@@ -257,6 +309,14 @@ class FakeD1 {
       const row = this.comments.get(id);
       if (!row || row.author_id !== authorId) return { rows: [], changes: 0 };
       this.comments.delete(id);
+      for (const [key, boost] of [...this.commentBoosts.entries()]) {
+        if (
+          String(boost.comment_id) === String(row.id) &&
+          String(boost.post_id) === String(row.post_id)
+        ) {
+          this.commentBoosts.delete(key);
+        }
+      }
       return { rows: [], changes: 1 };
     }
     if (sql.includes("UPDATE community_posts")) {
@@ -452,6 +512,15 @@ class FakeD1 {
     return id;
   }
 
+  /** 直接铺一行本地楼层（楼层 Boost 的写入和硬删联动用）。 */
+  seedLocalComment({ id = "1800000000000061", postId = "7", authorId = OTHER_ID, body = "一楼" } = {}) {
+    this.comments.set(id, {
+      id, post_id: postId, body, author: "某人", author_id: authorId,
+      reply_to_id: null, reply_to_author: "", origin: "local", created_at: utcMicros(Date.now()),
+    });
+    return id;
+  }
+
   /** 直接铺一行历史 boost / 赞助（只为测「已存在」「重复」，不经过端点）。 */
   seedBoost(postId, authorId) {
     this.boostsSnapshot.add(`${postId}\u0000${authorId}`);
@@ -462,6 +531,17 @@ class FakeD1 {
     this.boosts.set(`${postId}\u0000${authorId}`, {
       id, post_id: postId, body: "顶", author: "某人", author_id: authorId,
       origin: "local", created_at: utcMicros(Date.now()),
+    });
+    return id;
+  }
+
+  /** 本机的一条楼层 boost：撤 boost 与越权用例按 id 认主人。 */
+  seedLocalCommentBoost({
+    id = "1800000000000301", postId = "7", commentId = "9", authorId = USER_ID,
+  } = {}) {
+    this.commentBoosts.set(`${String(commentId)}\u0000${String(authorId)}`, {
+      id, post_id: postId, comment_id: commentId, body: "顶", author: "某人", author_id: authorId,
+      created_at: utcMicros(Date.now()),
     });
     return id;
   }
@@ -519,6 +599,8 @@ const POSTS = "/api/v1/posts";
 const COMMENTS = "/api/v1/post-comments";
 const BOOSTS = "/api/v1/post-boosts";
 const BOOST_DELETES = "/api/v1/post-boost-deletes";
+const COMMENT_BOOSTS = "/api/v1/post-comment-boosts";
+const COMMENT_BOOST_DELETES = "/api/v1/post-comment-boost-deletes";
 const SPONSORS = "/api/v1/sponsor-entries";
 const SPONSOR_MINES = "/api/v1/sponsor-entries/mine";
 const SPONSOR_HIDES = "/api/v1/sponsor-entries/hide";
@@ -539,7 +621,7 @@ describe("post write routes", () => {
 
   it("answers null on GET so the snapshot read side keeps serving", async () => {
     const db = new FakeD1();
-    for (const path of [POSTS, COMMENTS, BOOSTS, SPONSORS]) {
+    for (const path of [POSTS, COMMENTS, BOOSTS, COMMENT_BOOSTS, COMMENT_BOOST_DELETES, SPONSORS]) {
       expect(await postWrite(new Request(`https://edge.test${path}`, { method: "GET" }), env(db))).toBeNull();
     }
   });
@@ -863,6 +945,39 @@ describe("replying to a thread", () => {
 });
 
 describe("boosting a thread", () => {
+  it("rejects boosts on locked threads and returns the public row only when requested", async () => {
+    const db = new FakeD1();
+    db.seedSnapshotPost("7", { locked: 1, authorId: OTHER_ID });
+    db.seedSnapshotPost("8", { authorId: OTHER_ID });
+    const body = { p_post_id: "7", p_body: " 顶 ", p_author: "张三", p_author_id: OTHER_ID, p_return_boost: true };
+    const locked = await call(db, BOOSTS, { body });
+    expect(await locked.json()).toEqual({ ok: false, reason: "locked" });
+    expect(db.boosts.size).toBe(0);
+    const created = await call(db, BOOSTS, { body: { ...body, p_post_id: "8" } });
+    expect(await created.json()).toEqual({
+      ok: true,
+      boost: { id: expect.any(String), post_id: "8", body: "顶", author: "张三", author_id: USER_ID, created_at: expect.any(String) },
+    });
+  });
+
+  it("keeps comment boosts and their authentication separate from the post target", async () => {
+    const db = new FakeD1();
+    db.seedSnapshotPost("7");
+    const body = { p_post_id: "7", p_comment_id: "9", p_body: "顶" };
+    for (const path of [COMMENT_BOOSTS, COMMENT_BOOST_DELETES]) {
+      expect((await call(db, path, { token: null, body })).status).toBe(401);
+      expect((await call(new FakeD1({ banned: true }), path, { body })).status).toBe(403);
+    }
+    expect((await call(db, BOOSTS, { body })).status).toBe(400);
+    for (const p_comment_id of [undefined, null, 0, 1.5, "abc", "0123", "100000000000000000000", 9007199254740992]) {
+      const invalid = await call(db, COMMENT_BOOSTS, { body: { ...body, p_comment_id } });
+      expect(invalid.status).toBe(400);
+      expect(await invalid.json()).toEqual({ error: "invalid_body", field: "commentId" });
+    }
+    expect(db.commentBoosts.size).toBe(0);
+    expect(db.boosts.size).toBe(0);
+  });
+
   it("refuses an unauthenticated boost", async () => {
     const db = new FakeD1();
     db.seedSnapshotPost("7");
@@ -975,6 +1090,255 @@ describe("boosting a thread", () => {
     const limited = await call(db, BOOSTS, { body: { p_post_id: 7, p_body: "顶" } });
     expect(limited.status).toBe(429);
     expect((await limited.json()).error).toBe("rate_limited");
+  });
+});
+
+describe("boosting a reply", () => {
+  it("records a reply boost and returns the public row when requested", async () => {
+    const db = new FakeD1();
+    db.seedSnapshotPost("7", { authorId: OTHER_ID });
+    db.seedSnapshotComment("9", { postId: "7", author: "老楼", authorId: OTHER_ID });
+
+    const response = await call(db, COMMENT_BOOSTS, {
+      body: {
+        p_post_id: 7,
+        p_comment_id: 9,
+        p_body: "  顶一下  ",
+        p_author: "  张三  ",
+        p_author_id: OTHER_ID,
+        p_return_boost: true,
+      },
+    });
+
+    expect(response.status).toBe(200);
+    const answer = await response.json();
+    expect(answer).toEqual({
+      ok: true,
+      boost: {
+        id: expect.any(String),
+        post_id: "7",
+        comment_id: "9",
+        body: "顶一下",
+        author: "张三",
+        author_id: USER_ID,
+        created_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}000Z$/),
+      },
+    });
+    expect(Number.isSafeInteger(Number(answer.boost.id))).toBe(true);
+    expect(db.boosts.size).toBe(0);
+    expect(db.commentBoosts.get(`9\u0000${USER_ID}`)).toEqual(answer.boost);
+  });
+
+  it("distinguishes duplicate, self, locked, missing and mismatched targets", async () => {
+    const db = new FakeD1();
+    db.seedSnapshotPost("7", { authorId: OTHER_ID });
+    db.seedSnapshotPost("8", { authorId: OTHER_ID });
+    db.seedSnapshotPost("9", { authorId: OTHER_ID, locked: 1 });
+    db.seedSnapshotComment("21", { postId: "7", authorId: OTHER_ID });
+    db.seedSnapshotComment("22", { postId: "7", authorId: USER_ID });
+    db.seedSnapshotComment("23", { postId: "8", authorId: OTHER_ID });
+    db.seedSnapshotComment("24", { postId: "9", authorId: OTHER_ID });
+
+    const first = await call(db, COMMENT_BOOSTS, {
+      body: { p_post_id: 7, p_comment_id: 21, p_body: "顶" },
+    });
+    expect(await first.json()).toEqual({ ok: true });
+
+    for (const [body, reason] of [
+      [{ p_post_id: 7, p_comment_id: 21, p_body: "再顶" }, "already"],
+      [{ p_post_id: 7, p_comment_id: 22, p_body: "顶" }, "own_comment"],
+      [{ p_post_id: 9, p_comment_id: 24, p_body: "顶" }, "locked"],
+      [{ p_post_id: 999, p_comment_id: 21, p_body: "顶" }, "no_post"],
+      [{ p_post_id: 7, p_comment_id: 999, p_body: "顶" }, "no_comment"],
+      [{ p_post_id: 7, p_comment_id: 23, p_body: "顶" }, "no_comment"],
+    ]) {
+      const response = await call(db, COMMENT_BOOSTS, { body });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ ok: false, reason });
+    }
+    expect(db.commentBoosts.size).toBe(1);
+  });
+
+  it("treats tombstoned posts and replies as unboostable", async () => {
+    const db = new FakeD1();
+    db.seedSnapshotPost("7", { authorId: OTHER_ID });
+    db.seedSnapshotPost("8", { authorId: OTHER_ID });
+    db.seedSnapshotComment("21", { postId: "7", authorId: OTHER_ID });
+    db.seedSnapshotComment("22", { postId: "8", authorId: OTHER_ID });
+    db.seedTombstone("post", "7");
+    db.seedTombstone("post_comment", "22");
+
+    const deletedPost = await call(db, COMMENT_BOOSTS, {
+      body: { p_post_id: 7, p_comment_id: 21, p_body: "顶" },
+    });
+    expect(await deletedPost.json()).toEqual({ ok: false, reason: "no_post" });
+
+    const deletedReply = await call(db, COMMENT_BOOSTS, {
+      body: { p_post_id: 8, p_comment_id: 22, p_body: "顶" },
+    });
+    expect(await deletedReply.json()).toEqual({ ok: false, reason: "no_comment" });
+    expect(db.commentBoosts.size).toBe(0);
+  });
+
+  it("normalizes numeric D1 ids and owners before checking or returning them", async () => {
+    const db = new FakeD1();
+    db.postsSnapshot.set("7", {
+      id: 7, locked: 0, comments: 0, likes: 0, author_id: Number(OTHER_ID),
+    });
+    db.commentsSnapshot.set("9", {
+      id: 9, post_id: 7, author_id: Number(OTHER_ID), author: "老楼", body: "一楼",
+    });
+
+    const created = await call(db, COMMENT_BOOSTS, {
+      body: { p_post_id: 7, p_comment_id: 9, p_body: "顶", p_return_boost: true },
+    });
+    const answer = await created.json();
+    expect(answer).toMatchObject({
+      ok: true,
+      boost: { post_id: "7", comment_id: "9", author_id: USER_ID },
+    });
+    expect(answer.boost.id).toEqual(expect.any(String));
+    expect(db.commentBoosts.get(`9\u0000${USER_ID}`)).toMatchObject({
+      post_id: "7",
+      comment_id: "9",
+      author_id: USER_ID,
+    });
+
+    const duplicate = await call(db, COMMENT_BOOSTS, {
+      body: { p_post_id: "7", p_comment_id: "9", p_body: "再顶" },
+    });
+    expect(await duplicate.json()).toEqual({ ok: false, reason: "already" });
+  });
+
+  it("keeps 20-digit post and reply ids as decimal strings", async () => {
+    const db = new FakeD1();
+    const postId = "9007199254740992";
+    const commentId = "99999999999999999999";
+    db.seedSnapshotPost(postId, { authorId: OTHER_ID });
+    db.seedSnapshotComment(commentId, { postId, authorId: OTHER_ID });
+
+    const response = await call(db, COMMENT_BOOSTS, {
+      body: { p_post_id: postId, p_comment_id: commentId, p_body: "顶", p_return_boost: true },
+    });
+    expect(await response.json()).toMatchObject({
+      ok: true,
+      boost: { post_id: postId, comment_id: commentId },
+    });
+    expect(db.commentBoosts.has(`${commentId}\u0000${USER_ID}`)).toBe(true);
+  });
+
+  it("allows only the token owner to delete a reply boost and stays idempotent", async () => {
+    const db = new FakeD1();
+    const foreignId = db.seedLocalCommentBoost({
+      id: "1800000000000301", postId: "7", commentId: "9", authorId: OTHER_ID,
+    });
+    const foreign = await call(db, COMMENT_BOOST_DELETES, {
+      body: { p_boost_id: Number(foreignId), p_author_id: OTHER_ID },
+    });
+    expect(foreign.status).toBe(403);
+    expect(await foreign.json()).toEqual({ ok: false, error: "只能撤掉自己发的 boost" });
+    expect(db.commentBoosts.has(`9\u0000${OTHER_ID}`)).toBe(true);
+
+    const ownId = db.seedLocalCommentBoost({
+      id: 301, postId: 7, commentId: 10, authorId: Number(USER_ID),
+    });
+    const deleted = await call(db, COMMENT_BOOST_DELETES, { body: { p_boost_id: ownId } });
+    expect(deleted.status).toBe(200);
+    expect(await deleted.json()).toEqual({ ok: true });
+    expect(db.commentBoosts.has(`10\u0000${USER_ID}`)).toBe(false);
+    expect(db.commentBoosts.size).toBe(1);
+
+    expect(await (await call(db, COMMENT_BOOST_DELETES, { body: { p_boost_id: ownId } })).json())
+      .toEqual({ ok: true });
+    expect(await (await call(db, COMMENT_BOOST_DELETES, { body: { p_boost_id: 999 } })).json())
+      .toEqual({ ok: true });
+  });
+
+  it("rejects unsafe reply boost ids while accepting the maximum safe integer", async () => {
+    const db = new FakeD1();
+    for (const p_boost_id of [undefined, 0, "0", 9007199254740992, "9007199254740992"]) {
+      const response = await call(db, COMMENT_BOOST_DELETES, { body: { p_boost_id } });
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: "invalid_body", field: "boostId" });
+    }
+
+    const maxSafe = await call(db, COMMENT_BOOST_DELETES, {
+      body: { p_boost_id: "9007199254740991" },
+    });
+    expect(maxSafe.status).toBe(200);
+    expect(await maxSafe.json()).toEqual({ ok: true });
+  });
+
+  it("removes reply boosts with local hard-deleted posts and replies", async () => {
+    const byPost = new FakeD1();
+    const postId = byPost.seedLocalPost({ authorId: USER_ID });
+    const postReply = byPost.seedLocalComment({ postId, authorId: OTHER_ID });
+    expect(await (await call(byPost, COMMENT_BOOSTS, {
+      body: { p_post_id: postId, p_comment_id: postReply, p_body: "顶" },
+    })).json()).toEqual({ ok: true });
+    expect(byPost.commentBoosts.size).toBe(1);
+
+    const postDeleted = await call(byPost, POST_DELETES, { body: { p_id: Number(postId) } });
+    expect(await postDeleted.json()).toEqual({ ok: true });
+    expect(byPost.posts.has(postId)).toBe(false);
+    expect(byPost.tombstones.has(`post_comment\u0000${postReply}`)).toBe(true);
+    expect(byPost.commentBoosts.size).toBe(0);
+
+    const byReply = new FakeD1();
+    const localPost = byReply.seedLocalPost({ authorId: USER_ID });
+    const replyId = byReply.seedLocalComment({ postId: localPost, authorId: OTHER_ID });
+    expect(await (await call(byReply, COMMENT_BOOSTS, {
+      body: { p_post_id: localPost, p_comment_id: replyId, p_body: "顶" },
+    })).json()).toEqual({ ok: true });
+
+    const denied = await call(byReply, COMMENT_DELETES, { body: { p_id: Number(replyId) } });
+    expect(denied.status).toBe(403);
+    expect(byReply.commentBoosts.size).toBe(1);
+
+    const replyDeleted = await call(byReply, COMMENT_DELETES, {
+      token: OTHER_TOKEN,
+      body: { p_id: Number(replyId) },
+    });
+    expect(await replyDeleted.json()).toEqual({ ok: true });
+    expect(byReply.comments.has(replyId)).toBe(false);
+    expect(byReply.tombstones.has(`post_comment\u0000${replyId}`)).toBe(true);
+    expect(byReply.commentBoosts.size).toBe(0);
+  });
+
+  it("preserves an existing boost row when a snapshot reply is tombstoned", async () => {
+    const db = new FakeD1();
+    db.seedSnapshotPost("7", { authorId: OTHER_ID });
+    const replyId = db.seedSnapshotComment("31", { postId: "7", authorId: OTHER_ID });
+    expect(await (await call(db, COMMENT_BOOSTS, {
+      body: { p_post_id: 7, p_comment_id: Number(replyId), p_body: "顶" },
+    })).json()).toEqual({ ok: true });
+
+    const deleted = await call(db, COMMENT_DELETES, {
+      token: OTHER_TOKEN,
+      body: { p_id: Number(replyId) },
+    });
+    expect(await deleted.json()).toEqual({ ok: true });
+    expect(db.tombstones.has(`post_comment\u0000${replyId}`)).toBe(true);
+    expect(db.commentsSnapshot.has(replyId)).toBe(true);
+    expect(db.commentBoosts.size).toBe(1);
+
+    const again = await call(db, COMMENT_BOOSTS, {
+      body: { p_post_id: 7, p_comment_id: Number(replyId), p_body: "再顶" },
+    });
+    expect(await again.json()).toEqual({ ok: false, reason: "no_comment" });
+    expect(db.commentBoosts.size).toBe(1);
+  });
+
+  it("returns 405 with the route's exact Allow header for unsupported methods", async () => {
+    const db = new FakeD1();
+    for (const [path, allow] of [[COMMENT_BOOSTS, "GET, POST"], [COMMENT_BOOST_DELETES, "POST"]]) {
+      const response = await postWrite(
+        new Request(`https://edge.test${path}`, { method: "DELETE" }),
+        env(db),
+      );
+      expect(response.status).toBe(405);
+      expect(response.headers.get("Allow")).toBe(allow);
+    }
   });
 });
 

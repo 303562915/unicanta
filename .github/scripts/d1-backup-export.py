@@ -21,6 +21,8 @@
   * community_posts / post_comments / post_boosts / sponsor_entries / package_additions /
     package_votes / level_fix_ballots 只读对应的 *_visible 公开并集视图（已处理删除墓碑、
     编辑覆盖、hidden overlay、本地隐藏行）；输出仍是固定显式列清单。
+  * post_comment_boosts 没有单独的并集视图，显式读取权威表，并且只保留同时挂在 posts_visible
+    与 post_comments_visible 上的行。
   * post_likes / comment_likes / package_addition_votes / level_fix_votes 没有聚合视图，使用显式
     列并只保留仍挂在公开对象上的行（post_likes.active=1、评论仍在 comments_visible、票的目标仍在
     对应 visible 视图）；只带身份编号 voter/actor，不导出 voter_name、note、baseline_*、origin 等内部列。
@@ -301,6 +303,7 @@ _ALL_SOURCE_OBJECTS = (
     "posts_visible",
     "post_comments_visible",
     "post_boosts_visible",
+    "post_comment_boosts",
     "post_likes",
     "sponsor_entries_visible",
     "package_additions_visible",
@@ -444,6 +447,30 @@ def _build_new_table_specs(caps: dict) -> tuple:
                 "post_boosts",
                 ("id", "post_id", "body", "author", "author_id", "created_at"),
                 "post_boosts_visible b",
+                "b.id",
+                "b",
+            )
+        )
+    # 楼层 Boost 是独立权威表，没有 post_*_visible 并集视图。帖子和目标楼层任一被墓碑隐藏
+    # 或覆盖隐藏时都不进公开归档，口径与 /api/v1/post-comment-boosts 的读取一致。
+    if (
+        has("post_comment_boosts")
+        and has("posts_visible")
+        and has("post_comments_visible")
+    ):
+        specs.append(
+            _new_table_spec(
+                "post_comment_boosts",
+                (
+                    "id", "post_id", "comment_id", "body", "author", "author_id",
+                    "created_at",
+                ),
+                "post_comment_boosts b WHERE EXISTS ("
+                "SELECT 1 FROM posts_visible p WHERE p.id = b.post_id"
+                ") AND EXISTS ("
+                "SELECT 1 FROM post_comments_visible c "
+                "WHERE c.id = b.comment_id AND c.post_id = b.post_id"
+                ")",
                 "b.id",
                 "b",
             )
@@ -661,6 +688,18 @@ def project_new_table(name: str, rows: list) -> list:
                 {
                     "id": id_value(row.get("id")),
                     "post_id": id_value(row.get("post_id")),
+                    "body": text(row.get("body")),
+                    "author": text(row.get("author")),
+                    "author_id": text(row.get("author_id")),
+                    "created_at": text(row.get("created_at")),
+                }
+            )
+        elif name == "post_comment_boosts":
+            out.append(
+                {
+                    "id": id_value(row.get("id")),
+                    "post_id": id_value(row.get("post_id")),
+                    "comment_id": id_value(row.get("comment_id")),
                     "body": text(row.get("body")),
                     "author": text(row.get("author")),
                     "author_id": text(row.get("author_id")),

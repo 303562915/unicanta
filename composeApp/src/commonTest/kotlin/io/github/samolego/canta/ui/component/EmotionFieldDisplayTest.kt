@@ -80,4 +80,23 @@ class EmotionFieldDisplayTest {
         assertEquals("[not_a_sticker]", display.shown.text)
         assertTrue(display.cells.isEmpty())
     }
+
+    @Test
+    fun aLegacyKeyAliasUsesItsWrittenSpanForCaretMapping() {
+        val body = "a[weixiao]b"
+        val tokenEnd = "a[weixiao]".length
+        val display = emotionFieldDisplayOf(body)
+        val sticker = parseEmotionBody(body).filterIsInstance<EmotionSpan.Sticker>().single()
+
+        assertEquals("微笑", sticker.emotion.name)
+        assertEquals("[微笑]", sticker.emotion.token)
+        assertEquals("[weixiao]", sticker.sourceToken)
+        assertEquals("a${EmotionFieldCell}b", display.shown.text)
+        assertEquals(1, display.mapping.originalToTransformed(5))
+        assertEquals(2, display.mapping.originalToTransformed(6))
+        assertEquals(2, display.mapping.originalToTransformed(tokenEnd))
+        assertEquals(tokenEnd, display.mapping.transformedToOriginal(2))
+        assertEquals(3, display.mapping.originalToTransformed(body.length))
+        assertEquals(body.length, display.mapping.transformedToOriginal(3))
+    }
 }

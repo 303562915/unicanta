@@ -92,6 +92,9 @@ async function main() {
   console.log(`# edge live verify → ${BASE}${READ_ONLY ? " (read-only)" : ""}\n`);
 
   // ---------- 1. 读侧：13 个快照域 ----------
+  record("read", "快照路由固定为 13 项（楼层 Boost 独立）",
+    SNAPSHOT_ROUTES.length === 13 && !SNAPSHOT_ROUTES.includes("post-comment-boosts"),
+    `count=${SNAPSHOT_ROUTES.length}`);
   for (const route of SNAPSHOT_ROUTES) {
     const result = await call(`/api/v1/${route}?limit=1`);
     const kind = classify(result);
@@ -120,9 +123,15 @@ async function main() {
   // ---------- 3. 身份 ----------
   const tokenA = `${PROBE}token${crypto.randomUUID().replace(/-/g, "")}`;
   const tokenB = `${PROBE}token${crypto.randomUUID().replace(/-/g, "")}`;
+  const tokenC = `${PROBE}token${crypto.randomUUID().replace(/-/g, "")}`;
   const deviceKey = `${PROBE}device${crypto.randomUUID().replace(/-/g, "")}`;
+  const deviceKeyC = `${PROBE}device${crypto.randomUUID().replace(/-/g, "")}`;
+  const credentials = [tokenA, tokenB, tokenC, deviceKey, deviceKeyC];
+  let userId = null;
+  let boosterUserId = null;
+  try {
   const bindA = await call("/api/v1/identity-bind", { method: "POST", body: { token: tokenA, deviceKey } });
-  const userId = bindA.json?.userId ?? null;
+  userId = bindA.json?.userId ?? null;
   const bindKind = classify(bindA);
   record("identity", "bind(new token + new device)", bindKind === "pass" && Boolean(userId),
     bindKind === "quota" ? "503 额度" : `userId=${userId ?? "-"}`);
@@ -144,13 +153,15 @@ async function main() {
 
   if (!userId) {
     console.log("\n# 身份没建起来，写侧全部跳过");
-    report();
     return;
   }
 
   // ---------- 4. 隐私：响应里不许出现凭据 ----------
-  for (const [label, result] of [["bind", bindA], ["resolve", resolveA], ["bindB", bindB]]) {
-    const leaked = result.text.includes(tokenA) || result.text.includes(tokenB) || result.text.includes(deviceKey);
+  for (const [label, result] of [
+    ["bindA", bindA], ["resolveA", resolveA],
+    ["bindB", bindB], ["resolveB", resolveB],
+  ]) {
+    const leaked = credentials.some((value) => result.text.includes(value));
     record("privacy", `${label} 不回显凭据`, !leaked, leaked ? "响应里出现了 token/deviceKey" : "ok");
   }
 
@@ -182,8 +193,26 @@ async function main() {
     classify(followers) === "quota" ? "503 额度" : `200 len=${Array.isArray(followers.json) ? followers.json.length : "-"}`);
   if (READ_ONLY) {
     console.log("\n# 身份与读侧走完（只读模式不再继续）");
-    report();
     return;
+  }
+
+  // 独立设备与 token：楼层 Boost 要验「另一个人只能写、不能撤」。
+  const bindC = await call("/api/v1/identity-bind", { method: "POST", body: { token: tokenC, deviceKey: deviceKeyC } });
+  boosterUserId = bindC.json?.userId ?? null;
+  record("identity", "bind(independent booster identity)",
+    classify(bindC) === "pass" && Boolean(boosterUserId) && boosterUserId !== userId,
+    classify(bindC) === "quota" ? "503 额度" : `userId=${boosterUserId ?? "-"}`);
+  const resolveC = await call("/api/v1/identity-resolve", { token: tokenC });
+  record("identity", "resolve(independent booster identity)",
+    boosterUserId !== null && resolveC.json?.userId === boosterUserId,
+    boosterUserId === null ? "skip: 独立身份没建起来" : `userId=${resolveC.json?.userId ?? "-"}`);
+  if (!boosterUserId || boosterUserId === userId) {
+    console.log("\n# 独立 Boost 身份没建齐，写侧全部跳过");
+    return;
+  }
+  for (const [label, result] of [["bindC", bindC], ["resolveC", resolveC]]) {
+    const leaked = credentials.some((value) => result.text.includes(value));
+    record("privacy", `${label} 不回显凭据`, !leaked, leaked ? "响应里出现了 token/deviceKey" : "ok");
   }
 
   // ---------- 5. 写侧：评论增删赞 ----------
@@ -243,7 +272,99 @@ async function main() {
 
   if (postId !== null) {
     const reply = await call("/api/v1/post-comments", { method: "POST", token: tokenB, body: { p_post_id: postId, p_body: `${PROBE} reply` } });
-    record("write", "post-comments", classify(reply) === "pass" && reply.json !== null, `id=${reply.json?.id ?? "-"}`);
+    const replyId = reply.json?.id ?? null;
+    record("write", "post-comments", classify(reply) === "pass" && replyId !== null, `id=${replyId ?? "-"}`);
+    if (replyId !== null) {
+      const commentBoostRoute = "/api/v1/post-comment-boosts";
+      const commentBoostPage = `${commentBoostRoute}?post=${encodeURIComponent(String(postId))}`;
+      const commentBoostAdd = await call(commentBoostRoute, {
+        method: "POST",
+        token: tokenC,
+        body: {
+          p_post_id: postId,
+          p_comment_id: replyId,
+          p_body: `  ${PROBE} 楼层 Boost  `,
+          p_author_id: userId,
+          p_return_boost: true,
+        },
+      });
+      const createdBoost = commentBoostAdd.json?.boost;
+      record("write", "post-comment-boosts 创建且忽略伪造作者",
+        classify(commentBoostAdd) === "pass" &&
+          typeof createdBoost?.id === "string" &&
+          createdBoost?.post_id === String(postId) &&
+          createdBoost?.comment_id === String(replyId) &&
+          createdBoost?.author_id === boosterUserId &&
+          createdBoost?.body === `${PROBE} 楼层 Boost`,
+        `id=${createdBoost?.id ?? "-"} author=${createdBoost?.author_id ?? "-"}`);
+      const commentBoostAgain = await call(commentBoostRoute, {
+        method: "POST",
+        token: tokenC,
+        body: {
+          p_post_id: postId,
+          p_comment_id: replyId,
+          p_body: `${PROBE} 楼层 Boost`,
+          p_return_boost: true,
+        },
+      });
+      record("write", "post-comment-boosts 重复提交幂等",
+        commentBoostAgain.json?.reason === "already", `reason=${commentBoostAgain.json?.reason ?? "-"}`);
+      const commentBoostRead = await call(commentBoostPage);
+      const boosts = commentBoostRead.json?.items;
+      record("read", "post-comment-boosts GET",
+        commentBoostRead.status === 200 &&
+          commentBoostRead.headers.get("Cache-Control") === "no-store" &&
+          Array.isArray(boosts) &&
+          boosts.some((row) => row?.id === createdBoost?.id),
+        `status=${commentBoostRead.status} len=${Array.isArray(boosts) ? boosts.length : "-"}`);
+      const foreignBoostDeletes = [];
+      const afterForeignDeletes = [];
+      for (const [label, token] of [["A", tokenA], ["B", tokenB]]) {
+        const foreignBoostDelete = await call("/api/v1/post-comment-boost-deletes", {
+          method: "POST",
+          token,
+          body: { p_boost_id: createdBoost?.id, p_author_id: boosterUserId },
+        });
+        foreignBoostDeletes.push(foreignBoostDelete);
+        record("write", `post-comment-boost-deletes 身份 ${label} 不能撤别人的 Boost`,
+          foreignBoostDelete.status === 403, `status=${foreignBoostDelete.status}`);
+        const afterForeignDelete = await call(commentBoostPage);
+        afterForeignDeletes.push(afterForeignDelete);
+        record("read", `身份 ${label} 越权删除后楼层 Boost 仍在`,
+          Array.isArray(afterForeignDelete.json?.items) &&
+            afterForeignDelete.json.items.some((row) => row?.id === createdBoost?.id));
+      }
+      const ownBoostDelete = await call("/api/v1/post-comment-boost-deletes", {
+        method: "POST",
+        token: tokenC,
+        body: { p_boost_id: createdBoost?.id, p_author_id: userId },
+      });
+      record("write", "post-comment-boost-deletes 撤自己的 Boost",
+        classify(ownBoostDelete) === "pass" && ownBoostDelete.json?.ok === true,
+        `status=${ownBoostDelete.status} ok=${ownBoostDelete.json?.ok ?? "-"}`);
+      const ownBoostDeleteAgain = await call("/api/v1/post-comment-boost-deletes", {
+        method: "POST",
+        token: tokenC,
+        body: { p_boost_id: createdBoost?.id, p_author_id: userId },
+      });
+      record("write", "post-comment-boost-deletes 重复删除幂等",
+        ownBoostDeleteAgain.status === 200 && ownBoostDeleteAgain.json?.ok === true);
+      const afterOwnDelete = await call(commentBoostPage);
+      record("read", "撤回后楼层 Boost GET 不再包含",
+        Array.isArray(afterOwnDelete.json?.items) &&
+          !afterOwnDelete.json.items.some((row) => row?.id === createdBoost?.id));
+      const missingPost = await call(commentBoostRoute);
+      record("read", "post-comment-boosts 缺 post 参数 → 400 no-store",
+        missingPost.status === 400 && missingPost.headers.get("Cache-Control") === "no-store",
+        `status=${missingPost.status}`);
+      const boostLeaked = [
+        commentBoostAdd, commentBoostAgain, commentBoostRead,
+        ...foreignBoostDeletes, ...afterForeignDeletes,
+        ownBoostDelete, ownBoostDeleteAgain, afterOwnDelete, missingPost,
+      ].some((result) => result.text.includes(tokenC) || result.text.includes(deviceKeyC));
+      record("privacy", "post-comment-boosts 全链路不回显凭据",
+        !boostLeaked, boostLeaked ? "响应里出现了 token/deviceKey" : "ok");
+    }
     const boost = await call("/api/v1/post-boosts", { method: "POST", token: tokenB, body: { p_post_id: postId, p_body: `${PROBE} 顶` } });
     record("write", "post-boosts", boost.json?.ok === true, `ok=${boost.json?.ok ?? "-"}`);
     const boostAgain = await call("/api/v1/post-boosts", { method: "POST", token: tokenB, body: { p_post_id: postId, p_body: `${PROBE} 顶` } });
@@ -548,15 +669,31 @@ async function main() {
     body: { payload: JSON.stringify({ v: 1, kind: "uninstall", pkg: `${PROBE}.pkg`, message: `${PROBE} 失败`, reason: PROBE, advice: PROBE, appVersion: "0.0.0", codename: PROBE }) },
   });
   record("write", "operation-failures（匿名）", classify(opFail) === "pass" && opFail.json?.ok === true, `ok=${opFail.json?.ok ?? "-"}`);
-  report();
+  } catch (error) {
+    const raw = String(error?.message ?? error);
+    const detail = credentials.reduce((text, value) => text.replaceAll(value, "[redacted]"), raw);
+    record("run", "线上探针异常", false, detail);
+  } finally {
   // `--clean` 时顺手把探针行删掉：这段 SQL 以前只印给人抄，而抄错一次就会伤到真实数据
   // （上一版里有两句 `delete from content_deletions; delete from content_edits;` 是整表删除 —— 那两张表存的是
   // 真实用户删自己内容留下的墓碑，整表清等于撤销他们的删除）。所以改成默认自己执行，且只删探针前缀。
-  if (WRITE && CLEAN) await cleanProbes(userId);
-  const cleanup = cleanupStatements(userId);
-  console.log("\n# 清理（线上 D1，逐条打）：");
-  for (const sql of cleanup) console.log(`${sql}`);
-  if (!CLEAN) console.log("-- 带 --clean 重跑，或把上面几句原样打到线上 D1。");
+    if (WRITE && (userId || boosterUserId)) {
+      if (CLEAN) {
+        try {
+          await cleanProbes([userId, boosterUserId]);
+        } catch (error) {
+          const raw = String(error?.message ?? error);
+          const detail = credentials.reduce((text, value) => text.replaceAll(value, "[redacted]"), raw);
+          record("write", "写侧探针清理异常", false, detail);
+        }
+      }
+      const cleanup = cleanupStatements([userId, boosterUserId]);
+      console.log("\n# 清理（线上 D1，逐条打）：");
+      for (const sql of cleanup) console.log(`${sql}`);
+      if (!CLEAN) console.log("-- 带 --clean 重跑，或把上面几句原样打到线上 D1。");
+    }
+    report();
+  }
 }
 
 /**
@@ -567,8 +704,19 @@ async function main() {
  * 已经删掉的帖子/回帖/方案会重新出现在列表里。而这段 SQL 是印给人抄的，抄错一次就伤到真实数据。
  * 现在语句只在这里定义一次，打印和 `--clean` 执行用的是同一份，不会两处走样。
  */
-function cleanupStatements(userId) {
+function cleanupStatements(userIds) {
+  const ids = [
+    ...new Set(
+      (Array.isArray(userIds) ? userIds : [userIds])
+        .map((id) => String(id ?? "").trim())
+        .filter(Boolean),
+    ),
+  ];
+  const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
+  const idList = ids.map(quote).join(", ") || "null";
+  const principalKeyList = ids.map((id) => quote(`principal:${id}`)).join(", ") || "null";
   return [
+    `delete from post_comment_boosts where body like '${PROBE}%';`,
     `delete from comments where body like '${PROBE}%';`,
     `delete from community_posts where title like '${PROBE}%';`,
     `delete from post_comments where body like '${PROBE}%';`,
@@ -581,7 +729,7 @@ function cleanupStatements(userId) {
     `delete from crowd_airports where name like '${PROBE}%';`,
     `delete from crowd_airports_snapshot where name like '${PROBE}%';`,
     // 印章验收用合成包名（以前用 com.aistra.hail，每次探针都投一票，攒满门槛把「广告」真盖到了 Hail 上）。
-    `delete from package_stamp_votes where pkg = 'com.probe.canta.stamp' and voter = '${userId}';`,
+    `delete from package_stamp_votes where pkg = 'com.probe.canta.stamp' and voter in (${idList});`,
     `delete from package_stamps where pkg = 'com.probe.canta.stamp';`,
     // 分享方案（0029/0035）：以前这张表**不在清理清单里**，于是每次写侧验收都往线上榜里塞一份
     // `__probe share`（还自投两票，按「推荐多的在前」挤在推荐页第三格最前面）。0036 一次性清过存量，
@@ -595,27 +743,29 @@ function cleanupStatements(userId) {
     `delete from recommend_suggestions where name like '${PROBE}%';`,
     `delete from description_fixes where pkg like '${PROBE}%';`,
     `delete from crash_reports where model = '${PROBE}';`,
-    `delete from deletion_records where owner = '${userId}';`,
+    `delete from deletion_records where owner in (${idList});`,
     // 限速表按 principal 记一行一个桶。不清的话，「plan_vote 有 22 次计数、plan_votes 却 0 行」会被
     // 读成「投票在跑但没落库」——2026-12-16 就是这么把自己骗了一轮。探针自己投完又撤票，票本来
     // 就该是 0 行；留着计数只会误导下一次排查。
-    `delete from write_throttle where key = 'principal:${userId}';`,
+    `delete from write_throttle where key in (${principalKeyList});`,
     // 积分探针：签到、挂单、商品码、对应账本流水都要清（否则货架会留下 __probe offer）。
-    `delete from points_ledger where user_id = '${userId}';`,
-    `delete from points_ledger where ref like 'code:%' and cast(substr(ref, 6) as integer) in (select id from point_offer_codes where offer_id in (select id from point_offers where seller_id = '${userId}'));`,
-    `delete from points_checkins where user_id = '${userId}';`,
-    `delete from point_offer_codes where offer_id in (select id from point_offers where seller_id = '${userId}');`,
-    `delete from point_offers where seller_id = '${userId}';`,
-    `delete from identity_recovery_code where user_id = '${userId}';`,
-    `delete from identity_credential_fingerprint where user_id = '${userId}';`,
-    `delete from identity_principal where user_id = '${userId}';`,
+    `delete from points_ledger where user_id in (${idList});`,
+    `delete from points_ledger where ref like 'code:%' and cast(substr(ref, 6) as integer) in (select id from point_offer_codes where offer_id in (select id from point_offers where seller_id in (${idList})));`,
+    `delete from points_checkins where user_id in (${idList});`,
+    `delete from point_offer_codes where offer_id in (select id from point_offers where seller_id in (${idList}));`,
+    `delete from point_offers where seller_id in (${idList});`,
+    `delete from identity_recovery_code where user_id in (${idList});`,
+    `delete from identity_credential_fingerprint where user_id in (${idList});`,
+    `delete from identity_device_session_credential where user_id in (${idList});`,
+    `delete from identity_device_session where user_id in (${idList});`,
+    `delete from identity_principal where user_id in (${idList});`,
     // content_deletions / content_edits 刻意不在上面：里面是真实用户的墓碑与覆盖，整表删等于撤销他们的删除。
     // 探针在这两张表里留下的行只指向已经被删掉的探针内容，留着无害。
   ];
 }
 
 /** `--clean`：把上面那份语句真的打到线上 D1（只删探针前缀，不碰任何整表）。 */
-async function cleanProbes(userId) {
+async function cleanProbes(userIds) {
   const token = (process.env.CLOUDFLARE_D1_TOKEN || process.env.CLOUDFLARE_API_TOKEN || "").trim();
   const account = process.env.CLOUDFLARE_ACCOUNT_ID ?? "";
   const database = process.env.CLOUDFLARE_D1_DATABASE_ID ?? "";
@@ -623,7 +773,7 @@ async function cleanProbes(userId) {
     console.log("# --clean 跳过：没给 CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID / CLOUDFLARE_D1_DATABASE_ID");
     return;
   }
-  for (const sql of cleanupStatements(userId)) {
+  for (const sql of cleanupStatements(userIds)) {
     try {
       const response = await fetch(
         `https://api.cloudflare.com/client/v4/accounts/${account}/d1/database/${database}/query`,
