@@ -3035,6 +3035,10 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="pf_comments">Comments</string>
     <string name="pf_comments_desc">What I wrote under other people's plans and apps</string>
     <string name="pf_change_avatar">Change avatar</string>
+    <string name="pf_avatar_presets">Default avatars</string>
+    <string name="pf_avatar_option">Avatar %1$d</string>
+    <string name="pf_avatar_presets_failed">Default avatars could not be loaded.</string>
+    <string name="pf_avatar_upload_photo">Upload my own photo</string>
     <string name="ts_title">Titles</string>
     <string name="ts_intro">Titles sit after your name; tap the little badge next to a name to see where it came from.</string>
     <string name="ts_auto_note">Everything except Maintainer is computed from behaviour: sponsoring, uploading plans, writing reviews. Reviews are capped at 10 an hour; Reviewer also needs them spread across at least 15 different pages — 50 reviews under one package won't earn it.</string>
