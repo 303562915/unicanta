@@ -251,7 +251,10 @@ class FakeD1 {
     }
     if (sql.includes("INSERT INTO description_fixes")) {
       const [id, pkg, body, note, author, author_id, createdAt, updatedAt] = args;
-      this.descriptions.set(id, {
+      if (this.descriptions.has(String(id))) {
+        throw new Error("UNIQUE constraint failed: description_fixes.id");
+      }
+      this.descriptions.set(String(id), {
         id, pkg, body, note, author, author_id, applied: 0, created_at: createdAt, updated_at: updatedAt,
       });
       return { rows: [], changes: 1 };
