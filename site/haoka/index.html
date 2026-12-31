@@ -377,7 +377,6 @@ async function applyAgentEmail() {
   showLoginState();
   persistWatchPrefs();
   await load();
-  if (readWatchForm().categories.length) await saveWatchSubscription(true);
 }
 function logout() {
   state.agentEmail = "";
