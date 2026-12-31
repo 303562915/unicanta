@@ -278,6 +278,7 @@ fun ProfileScreen(
     var showRename by rememberSaveable { mutableStateOf(false) }
     var showRecovery by rememberSaveable { mutableStateOf(false) }
     var showBio by rememberSaveable { mutableStateOf(false) }
+    var showAvatarPicker by rememberSaveable(owner) { mutableStateOf(false) }
     var showEmail by rememberSaveable { mutableStateOf(false) }
     var boundEmail by remember { mutableStateOf("") }
     var emailNotice by remember { mutableStateOf<String?>(null) }
@@ -412,7 +413,7 @@ fun ProfileScreen(
     val pfIdentityPending = stringResource(Res.string.pf_identity_pending)
     val pfImageBad = stringResource(Res.string.pf_image_bad)
     val pfCompressFailed = stringResource(Res.string.pf_image_compress)
-    val changeAvatar: () -> Unit = {
+    val pickAvatarPhoto: () -> Unit = {
         if (!uploading) {
             if (owner.isBlank()) {
                 // 没有身份号就没有对象名：头像是 `unicanta/头像/<owner>.jpg`，这时候上传只会
@@ -447,23 +448,24 @@ fun ProfileScreen(
         }
     }
 
-    /**
-     * 裁完之后真正落地的那一半：压 + 传 + 记直链。
-     *
-     * 单独拎出来是因为它要等对话框的「确定」：那一步之后 [uploading] 才再次点亮，人在裁剪期间不会
-     * 看见头像转圈。
-     */
-    fun uploadCropped(source: ByteArray, crop: ImageCrop) {
+    // 相册照片裁剪后再压缩；预设图已经是合适尺寸的 JPEG。两者最后都保存到自己的公开头像地址。
+    fun saveAvatar(prepare: suspend () -> ByteArray?) {
+        if (uploading) return
+        val who = owner.trim()
+        if (who.isEmpty()) {
+            hint = pfIdentityPending
+            return
+        }
+        uploading = true
+        hint = null
         scope.launch {
-            uploading = true
-            hint = null
             try {
-                val ready = withContext(Dispatchers.Default) { compressAvatar(source, crop) }
-                if (ready == null || ready.size > ImageBed.AVATAR_MAX_BYTES) {
+                val ready = prepare()
+                if (ready == null || ready.size !in 1..ImageBed.AVATAR_MAX_BYTES) {
                     hint = pfCompressFailed
                 } else {
                     val repo = repository
-                    val url = repo?.uploadAvatar(owner.trim(), ready)
+                    val url = repo?.uploadAvatar(who, ready)
                     if (url == null) {
                         hint = repo?.lastError?.takeIf { it.isNotBlank() }
                             ?: txtAvatarFailed
@@ -485,14 +487,28 @@ fun ProfileScreen(
         }
     }
 
-    // 裁剪框：确定之后才真正压图、上传（见 [uploadCropped]）。
+    if (showAvatarPicker) {
+        ProfileAvatarPicker(
+            onDismiss = { showAvatarPicker = false },
+            onUsePreset = { bytes ->
+                showAvatarPicker = false
+                saveAvatar { bytes }
+            },
+            onPickPhoto = {
+                showAvatarPicker = false
+                pickAvatarPhoto()
+            },
+        )
+    }
+
+    // 裁剪框：确定之后才真正压图、上传。
     cropTarget?.let { target ->
         AvatarCropDialog(
             bitmap = target.preview,
             onDismiss = { cropTarget = null },
             onConfirm = { crop ->
                 cropTarget = null
-                uploadCropped(target.source, crop)
+                saveAvatar { withContext(Dispatchers.Default) { compressAvatar(target.source, crop) } }
             },
         )
     }
@@ -519,7 +535,9 @@ fun ProfileScreen(
                     url = shownAvatar,
                     version = avatarVersion,
                     uploading = uploading,
-                    onChangeAvatar = changeAvatar,
+                    onChangeAvatar = {
+                        if (owner.isBlank()) hint = pfIdentityPending else showAvatarPicker = true
+                    },
                     onPhotoClick = { photoPreview = it },
                 )
             }
