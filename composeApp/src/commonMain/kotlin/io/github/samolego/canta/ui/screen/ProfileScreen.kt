@@ -65,6 +65,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.core.ImageCrop
 import io.github.samolego.canta.data.community.SocialRepository
+import io.github.samolego.canta.data.community.UserEmailAccount
 import io.github.samolego.canta.data.community.UserEmailActionResult
 import io.github.samolego.canta.data.community.UserEmailLoginResult
 import io.github.samolego.canta.data.community.UserEmailStore
@@ -657,7 +658,8 @@ internal fun EmailDialog(
     store: UserEmailStore?,
     onDismiss: () -> Unit,
     onBindSuccess: (String) -> Unit,
-    onLogin: suspend (String, String) -> UserEmailLoginResult,
+    onLogin: suspend (String, String, Long) -> UserEmailLoginResult,
+    onLoginCode: suspend (String, String, Long) -> UserEmailLoginResult,
     onLoginSuccess: (String) -> Unit,
 ) {
     var mode by remember(initialMode) { mutableStateOf(initialMode) }
@@ -671,6 +673,9 @@ internal fun EmailDialog(
     var cooldown by rememberSaveable { mutableStateOf(0) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+    var accounts by remember { mutableStateOf<List<UserEmailAccount>>(emptyList()) }
+    var selectedUserId by remember { mutableStateOf(0L) }
+    var accountsLoading by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val invalidEmail = stringResource(Res.string.pf_email_invalid)
     val passwordMismatch = stringResource(Res.string.pf_email_password_mismatch)
@@ -687,19 +692,25 @@ internal fun EmailDialog(
     val errorSave = stringResource(Res.string.pf_email_error_save)
     val errorPasswordHash = stringResource(Res.string.pf_email_error_password_hash)
     val errorUnavailable = stringResource(Res.string.pf_email_error_unavailable)
+    val selectAccountRequired = stringResource(Res.string.pf_email_select_account_required)
     val resendWait = stringResource(Res.string.pf_email_resend_wait)
     val sendCodeText = stringResource(Res.string.pf_email_send_code)
     val bindText = stringResource(Res.string.pf_email_bind)
     val loginText = stringResource(Res.string.pf_email_login)
+    val loginCodeText = stringResource(Res.string.pf_email_login_code)
     val recoverText = stringResource(Res.string.pf_email_recover)
     val submitBind = stringResource(Res.string.pf_email_submit_bind)
     val submitLogin = stringResource(Res.string.pf_email_submit_login)
+    val submitLoginCode = stringResource(Res.string.pf_email_submit_code_login)
     val submitRecover = stringResource(Res.string.pf_email_submit_recover)
     val recoveryDone = stringResource(Res.string.pf_email_recovery_done)
     val codeSentTo = stringResource(Res.string.pf_email_code_sent_to)
+    val chooseAccount = stringResource(Res.string.pf_email_choose_account)
+    val accountsLoadingText = stringResource(Res.string.pf_email_accounts_loading)
     val modeHint = when (mode) {
         "bind" -> stringResource(Res.string.pf_email_bind_hint)
         "recover" -> stringResource(Res.string.pf_email_recover_hint)
+        "login_code" -> stringResource(Res.string.pf_email_code_login_hint)
         else -> stringResource(Res.string.pf_email_login_hint)
     }
     val fieldColors = OutlinedTextFieldDefaults.colors(
@@ -716,6 +727,21 @@ internal fun EmailDialog(
             cooldown -= 1
         }
     }
+    LaunchedEffect(email, mode) {
+        if (mode == "bind" || !EMAIL_PATTERN.matches(email.trim())) {
+            accounts = emptyList()
+            selectedUserId = 0L
+            accountsLoading = false
+            return@LaunchedEffect
+        }
+        accountsLoading = true
+        delay(350)
+        val loaded = runCatching { store?.accounts(email.trim()) }.getOrNull().orEmpty()
+        accounts = loaded
+        selectedUserId = if (loaded.size == 1) loaded.first().userId
+            else if (loaded.any { it.userId == selectedUserId }) selectedUserId else 0L
+        accountsLoading = false
+    }
 
     fun errorText(error: String): String = when (error) {
         "invalid_code" -> errorCode
@@ -731,7 +757,21 @@ internal fun EmailDialog(
         "invalid_credentials" -> errorCredentials
         "rate_limited" -> errorRate
         "password_too_short" -> errorPassword
+        "account_selection_required" -> selectAccountRequired
         else -> errorUnavailable
+    }
+
+    fun switchMode(next: String) {
+        if (busy || mode == next) return
+        mode = next
+        code = ""
+        password = ""
+        passwordAgain = ""
+        passwordVisible = false
+        passwordAgainVisible = false
+        codeSentFor = ""
+        cooldown = 0
+        message = null
     }
 
     fun sendCode(purpose: String) {
@@ -764,6 +804,10 @@ internal fun EmailDialog(
             return
         }
         if (busy) return
+        if (mode != "bind" && accounts.size > 1 && selectedUserId <= 0L) {
+            message = selectAccountRequired
+            return
+        }
         when (mode) {
             "login" -> {
                 if (password.isBlank()) {
@@ -773,10 +817,40 @@ internal fun EmailDialog(
                 scope.launch {
                     busy = true
                     message = null
-                    val result = runCatching { onLogin(cleanEmail, password) }
+                    val result = runCatching { onLogin(cleanEmail, password, selectedUserId) }
                         .getOrElse { UserEmailLoginResult(error = "service_unavailable") }
                     busy = false
-                    if (result.success) onLoginSuccess(cleanEmail.lowercase()) else message = errorText(result.error)
+                    if (result.needsAccountSelection) {
+                        accounts = result.accounts
+                        selectedUserId = 0L
+                        message = selectAccountRequired
+                    } else if (result.success) {
+                        onLoginSuccess(cleanEmail.lowercase())
+                    } else {
+                        message = errorText(result.error)
+                    }
+                }
+            }
+            "login_code" -> {
+                if (codeSentFor != "login:${cleanEmail.lowercase()}" || !Regex("^\\d{6}$").matches(code.trim())) {
+                    message = errorExpired
+                    return
+                }
+                scope.launch {
+                    busy = true
+                    message = null
+                    val result = runCatching { onLoginCode(cleanEmail, code.trim(), selectedUserId) }
+                        .getOrElse { UserEmailLoginResult(error = "service_unavailable") }
+                    busy = false
+                    if (result.needsAccountSelection) {
+                        accounts = result.accounts
+                        selectedUserId = 0L
+                        message = selectAccountRequired
+                    } else if (result.success) {
+                        onLoginSuccess(cleanEmail.lowercase())
+                    } else {
+                        message = errorText(result.error)
+                    }
                 }
             }
             "bind", "recover" -> {
@@ -798,10 +872,14 @@ internal fun EmailDialog(
                     message = null
                     val result = runCatching {
                         if (mode == "bind") store?.bind(cleanEmail, code.trim(), password)
-                        else store?.recover(cleanEmail, code.trim(), password)
+                        else store?.recover(cleanEmail, code.trim(), password, selectedUserId)
                     }.getOrNull() ?: UserEmailActionResult("service_unavailable")
                     busy = false
-                    if (result.success) {
+                    if (result.needsAccountSelection) {
+                        accounts = result.accounts
+                        selectedUserId = 0L
+                        message = selectAccountRequired
+                    } else if (result.success) {
                         if (mode == "bind") onBindSuccess(cleanEmail.lowercase())
                         else {
                             mode = "login"
@@ -821,9 +899,28 @@ internal fun EmailDialog(
         }
     }
 
-    val title = when (mode) { "bind" -> bindText; "recover" -> recoverText; else -> loginText }
+    val codePurpose = when (mode) {
+        "bind" -> "bind"
+        "recover" -> "recovery"
+        "login_code" -> "login"
+        else -> ""
+    }
+    val title = when (mode) {
+        "bind" -> bindText
+        "recover" -> recoverText
+        "login_code" -> loginCodeText
+        else -> loginText
+    }
     val needsCode = mode != "login"
-    val sent = codeSentFor == "${if (mode == "bind") "bind" else "recovery"}:${email.trim().lowercase()}"
+    val sent = codePurpose.isNotEmpty() && codeSentFor == "$codePurpose:${email.trim().lowercase()}"
+    val showPassword = mode == "login" || ((mode == "bind" || mode == "recover") && sent && code.length == 6)
+    val showAccountChooser = mode != "bind" && (accountsLoading || accounts.isNotEmpty())
+    val submitEnabled = !busy && when {
+        mode == "login" -> password.isNotBlank() && (accounts.size <= 1 || selectedUserId > 0L)
+        mode == "login_code" -> sent && code.length == 6 && (accounts.size <= 1 || selectedUserId > 0L)
+        else -> sent && code.length == 6 && (accounts.size <= 1 || selectedUserId > 0L)
+    }
+
     ModalBottomSheet(
         onDismissRequest = { if (!busy) onDismiss() },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { !busy }),
@@ -866,6 +963,25 @@ internal fun EmailDialog(
                 colors = fieldColors,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
             )
+            if (showAccountChooser) {
+                Text(chooseAccount, style = MaterialTheme.typography.labelLarge)
+                if (accountsLoading) {
+                    Text(accountsLoadingText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                accounts.forEach { account ->
+                    val label = if (account.displayName.isNotBlank()) {
+                        "${account.displayName}  #${account.userId}"
+                    } else {
+                        "#${account.userId}"
+                    }
+                    TextButton(
+                        onClick = { selectedUserId = account.userId },
+                        enabled = !busy,
+                    ) {
+                        Text((if (selectedUserId == account.userId) "● " else "○ ") + label)
+                    }
+                }
+            }
             if (needsCode && sent) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -885,7 +1001,7 @@ internal fun EmailDialog(
                     )
                     Spacer(Modifier.width(8.dp))
                     Button(
-                        onClick = { sendCode(if (mode == "bind") "bind" else "recovery") },
+                        onClick = { sendCode(codePurpose) },
                         enabled = !busy && cooldown == 0 && EMAIL_PATTERN.matches(email.trim()),
                         modifier = Modifier.height(56.dp),
                         shape = RoundedCornerShape(16.dp),
@@ -899,72 +1015,73 @@ internal fun EmailDialog(
                 }
                 Text("$codeSentTo ${email.trim()}", style = MaterialTheme.typography.bodySmall)
             }
-            if (!needsCode || (sent && code.length == 6)) {
-            OutlinedTextField(
-                value = password,
-                enabled = !busy,
-                onValueChange = { if (it.length <= 128) password = it },
-                modifier = Modifier.fillMaxWidth(),
-                textStyle = MaterialTheme.typography.bodyMedium,
-                shape = RoundedCornerShape(16.dp),
-                singleLine = true,
-                label = { Text(stringResource(Res.string.pf_email_password_label)) },
-                placeholder = { Text(stringResource(Res.string.pf_email_password_hint)) },
-                visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                trailingIcon = {
-                    IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                        Icon(
-                            imageVector = if (passwordVisible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                            contentDescription = stringResource(
-                                if (passwordVisible) Res.string.pf_email_hide_password else Res.string.pf_email_show_password,
-                            ),
-                        )
-                    }
-                },
-                colors = fieldColors,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = if (mode == "login") ImeAction.Done else ImeAction.Next),
-                keyboardActions = KeyboardActions(onDone = { submit() }),
-            )
-
-            if (mode != "login") {
+            if (showPassword) {
                 OutlinedTextField(
-                    value = passwordAgain,
+                    value = password,
                     enabled = !busy,
-                    onValueChange = { if (it.length <= 128) passwordAgain = it },
+                    onValueChange = { if (it.length <= 128) password = it },
                     modifier = Modifier.fillMaxWidth(),
                     textStyle = MaterialTheme.typography.bodyMedium,
                     shape = RoundedCornerShape(16.dp),
                     singleLine = true,
-                    label = { Text(stringResource(Res.string.pf_email_password_again)) },
-                    visualTransformation = if (passwordAgainVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                    label = { Text(stringResource(Res.string.pf_email_password_label)) },
+                    placeholder = { Text(stringResource(Res.string.pf_email_password_hint)) },
+                    visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                     trailingIcon = {
-                        IconButton(onClick = { passwordAgainVisible = !passwordAgainVisible }) {
+                        IconButton(onClick = { passwordVisible = !passwordVisible }) {
                             Icon(
-                                imageVector = if (passwordAgainVisible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                imageVector = if (passwordVisible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
                                 contentDescription = stringResource(
-                                    if (passwordAgainVisible) Res.string.pf_email_hide_password else Res.string.pf_email_show_password,
+                                    if (passwordVisible) Res.string.pf_email_hide_password else Res.string.pf_email_show_password,
                                 ),
                             )
                         }
                     },
                     colors = fieldColors,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = if (mode == "login") ImeAction.Done else ImeAction.Next),
                     keyboardActions = KeyboardActions(onDone = { submit() }),
                 )
+                if (mode == "bind" || mode == "recover") {
+                    OutlinedTextField(
+                        value = passwordAgain,
+                        enabled = !busy,
+                        onValueChange = { if (it.length <= 128) passwordAgain = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        textStyle = MaterialTheme.typography.bodyMedium,
+                        shape = RoundedCornerShape(16.dp),
+                        singleLine = true,
+                        label = { Text(stringResource(Res.string.pf_email_password_again)) },
+                        visualTransformation = if (passwordAgainVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = {
+                            IconButton(onClick = { passwordAgainVisible = !passwordAgainVisible }) {
+                                Icon(
+                                    imageVector = if (passwordAgainVisible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                    contentDescription = stringResource(
+                                        if (passwordAgainVisible) Res.string.pf_email_hide_password else Res.string.pf_email_show_password,
+                                    ),
+                                )
+                            }
+                        },
+                        colors = fieldColors,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { submit() }),
+                    )
+                }
             }
+            if (mode == "login") {
+                TextButton(enabled = !busy, onClick = { switchMode("login_code") }) {
+                    Text(stringResource(Res.string.pf_email_use_code_login))
+                }
             }
-            if (!needsCode) {
-                TextButton(enabled = !busy, onClick = {
-                    mode = "recover"
-                    code = ""
-                    password = ""
-                    passwordAgain = ""
-                    passwordVisible = false
-                    passwordAgainVisible = false
-                    codeSentFor = ""
-                    cooldown = 0
-                    message = null
-                }) { Text(recoverText) }
+            if (mode == "login_code") {
+                TextButton(enabled = !busy, onClick = { switchMode("login") }) {
+                    Text(stringResource(Res.string.pf_email_use_password_login))
+                }
+            }
+            if (mode == "login" || mode == "login_code") {
+                TextButton(enabled = !busy, onClick = { switchMode("recover") }) {
+                    Text(recoverText)
+                }
             }
             message?.let { line ->
                 val positive = line == recoveryDone
@@ -990,23 +1107,30 @@ internal fun EmailDialog(
                 Button(
                     modifier = Modifier.fillMaxWidth().height(52.dp),
                     enabled = !busy && cooldown == 0 && EMAIL_PATTERN.matches(email.trim()),
-                    onClick = { sendCode(if (mode == "bind") "bind" else "recovery") },
+                    onClick = { sendCode(codePurpose) },
                 ) { Text(if (cooldown > 0) "$resendWait ${cooldown}s" else sendCodeText) }
-            } else if (!needsCode || code.length == 6) {
-            Button(
-                onClick = { submit() },
-                enabled = !busy,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp),
-                shape = RoundedCornerShape(18.dp),
-            ) {
-                if (busy) {
-                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                    Spacer(Modifier.width(10.dp))
+            } else {
+                Button(
+                    onClick = { submit() },
+                    enabled = submitEnabled,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp),
+                    shape = RoundedCornerShape(18.dp),
+                ) {
+                    if (busy) {
+                        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(10.dp))
+                    }
+                    Text(
+                        when (mode) {
+                            "bind" -> submitBind
+                            "recover" -> submitRecover
+                            "login_code" -> submitLoginCode
+                            else -> submitLogin
+                        },
+                    )
                 }
-                Text(when (mode) { "bind" -> submitBind; "recover" -> submitRecover; else -> submitLogin })
-            }
             }
         }
     }

@@ -63,7 +63,8 @@ fun AccountCenter(
     owner: String,
     emailStore: UserEmailStore?,
     devices: AccountDevices,
-    onEmailLogin: suspend (String, String) -> UserEmailLoginResult,
+    onEmailLogin: suspend (String, String, Long) -> UserEmailLoginResult,
+    onEmailCodeLogin: suspend (String, String, Long) -> UserEmailLoginResult,
     onSet: suspend (String) -> Boolean,
     onRestore: suspend (String) -> Boolean,
     onBack: () -> Unit,
@@ -128,6 +129,7 @@ fun AccountCenter(
                 showEmail = null
             },
             onLogin = onEmailLogin,
+            onLoginCode = onEmailCodeLogin,
             onLoginSuccess = {
                 email = it
                 notice = loginNotice

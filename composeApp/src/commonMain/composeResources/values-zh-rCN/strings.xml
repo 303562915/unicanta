@@ -4509,4 +4509,12 @@
     <string name="discovery_survey_thanks">感谢参与！</string>
     <string name="account_center_title">账号与安全</string>
     <string name="account_center_desc">邮箱找回、旧版恢复码、已登录设备</string>
+    <string name="pf_email_choose_account">选择账号</string>
+    <string name="pf_email_login_code">邮箱验证码登录</string>
+    <string name="pf_email_use_code_login">改用邮箱验证码登录</string>
+    <string name="pf_email_use_password_login">改用密码登录</string>
+    <string name="pf_email_code_login_hint">输入邮箱并获取验证码，验证后选择要登录的账号。</string>
+    <string name="pf_email_submit_code_login">验证码登录</string>
+    <string name="pf_email_select_account_required">请选择要登录的账号</string>
+    <string name="pf_email_accounts_loading">正在查找邮箱关联的账号…</string>
 </resources>

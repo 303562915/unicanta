@@ -240,7 +240,7 @@ describe("profileEmail", () => {
 });
 
 describe("userEmailAuth", () => {
-  it("does not send a bind code to an email already owned by another profile", async () => {
+  it("allows another account to bind an email already linked to an account", async () => {
     const db = fakeDb();
     db.state.accounts.set("taken@example.com", "20004");
     hoisted.sent.length = 0;
@@ -252,9 +252,9 @@ describe("userEmailAuth", () => {
       }),
       envOf(db),
     );
-    expect(response.status).toBe(409);
-    expect(await response.json()).toEqual({ error: "email_taken" });
-    expect(hoisted.sent).toHaveLength(0);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true });
+    expect(hoisted.sent).toHaveLength(1);
   });
 
   it("binds a verified address and only consumes the code with the account write", async () => {

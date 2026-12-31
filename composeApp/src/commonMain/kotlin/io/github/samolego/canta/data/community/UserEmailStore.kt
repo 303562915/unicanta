@@ -14,15 +14,23 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
+data class UserEmailAccount(
+    val userId: Long,
+    val displayName: String = "",
+)
+
 data class UserEmailActionResult(
     val error: String = "",
     val status: Int = 0,
+    val accounts: List<UserEmailAccount> = emptyList(),
 ) {
     val success: Boolean get() = error.isBlank()
+    val needsAccountSelection: Boolean get() = error == "account_selection_required"
 }
 
 data class UserEmailLoginResult(
@@ -30,8 +38,10 @@ data class UserEmailLoginResult(
     val userId: Long = 0L,
     val displayName: String = "",
     val error: String = "",
+    val accounts: List<UserEmailAccount> = emptyList(),
 ) {
     val success: Boolean get() = token.isNotBlank() && userId > 0L && error.isBlank()
+    val needsAccountSelection: Boolean get() = error == "account_selection_required"
 }
 
 /**
@@ -86,7 +96,7 @@ class UserEmailStore(
 
     suspend fun requestCode(email: String, purpose: String): UserEmailActionResult {
         val proof = if (purpose == "bind") token() else ""
-        if (purpose != "bind" && purpose != "recovery") return UserEmailActionResult("invalid_action")
+        if (purpose !in setOf("bind", "recovery", "login")) return UserEmailActionResult("invalid_action")
         if (purpose == "bind" && proof.isBlank()) return UserEmailActionResult("unauthorized")
         val body = buildJsonObject {
             put("action", "request_code")
@@ -118,21 +128,34 @@ class UserEmailStore(
         return result
     }
 
-    suspend fun recover(email: String, code: String, password: String): UserEmailActionResult {
+    suspend fun recover(email: String, code: String, password: String, userId: Long = 0L): UserEmailActionResult {
         val body = buildJsonObject {
             put("action", "recover")
             put("email", email.trim())
             put("code", code.trim())
             put("password", password)
+            if (userId > 0L) put("userId", userId)
         }
         val (payload, error, status) = accountRequest(body)
+        val accounts = parseAccounts(payload)
         return UserEmailActionResult(
             error = error.ifBlank { if (payload?.get("ok")?.jsonPrimitive?.contentOrNull == "true") "" else "service_unavailable" },
             status = status,
+            accounts = accounts,
         )
     }
 
-    suspend fun login(email: String, password: String, deviceKey: String): UserEmailLoginResult {
+    suspend fun accounts(email: String): List<UserEmailAccount>? {
+        val body = buildJsonObject {
+            put("action", "accounts")
+            put("email", email.trim())
+        }
+        val (payload, error, _) = accountRequest(body)
+        if (error.isNotBlank()) return null
+        return parseAccounts(payload)
+    }
+
+    suspend fun login(email: String, password: String, deviceKey: String, userId: Long = 0L): UserEmailLoginResult {
         val deviceToken = token()
         if (deviceToken.isBlank()) return UserEmailLoginResult(error = "identity_unavailable")
         val body = buildJsonObject {
@@ -141,17 +164,52 @@ class UserEmailStore(
             put("password", password)
             put("token", deviceToken)
             put("deviceKey", deviceKey.trim())
+            if (userId > 0L) put("userId", userId)
         }
         val (payload, error, _) = accountRequest(body)
-        if (error.isNotBlank()) return UserEmailLoginResult(error = error)
-        val userId = payload?.get("userId")?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: 0L
-        if (userId <= 0L) return UserEmailLoginResult(error = "service_unavailable")
+        val accounts = parseAccounts(payload)
+        if (error.isNotBlank()) return UserEmailLoginResult(error = error, accounts = accounts)
+        val userIdValue = payload?.get("userId")?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: 0L
+        if (userIdValue <= 0L) return UserEmailLoginResult(error = "service_unavailable")
         return UserEmailLoginResult(
             token = deviceToken,
-            userId = userId,
+            userId = userIdValue,
             displayName = payload?.get("displayName")?.jsonPrimitive?.contentOrNull.orEmpty(),
         )
     }
+
+    suspend fun loginWithCode(email: String, code: String, deviceKey: String, userId: Long = 0L): UserEmailLoginResult {
+        val deviceToken = token()
+        if (deviceToken.isBlank()) return UserEmailLoginResult(error = "identity_unavailable")
+        val body = buildJsonObject {
+            put("action", "login_code")
+            put("email", email.trim())
+            put("code", code.trim())
+            put("token", deviceToken)
+            put("deviceKey", deviceKey.trim())
+            if (userId > 0L) put("userId", userId)
+        }
+        val (payload, error, _) = accountRequest(body)
+        val accounts = parseAccounts(payload)
+        if (error.isNotBlank()) return UserEmailLoginResult(error = error, accounts = accounts)
+        val userIdValue = payload?.get("userId")?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: 0L
+        if (userIdValue <= 0L) return UserEmailLoginResult(error = "service_unavailable")
+        return UserEmailLoginResult(
+            token = deviceToken,
+            userId = userIdValue,
+            displayName = payload?.get("displayName")?.jsonPrimitive?.contentOrNull.orEmpty(),
+        )
+    }
+
+    private fun parseAccounts(payload: kotlinx.serialization.json.JsonObject?): List<UserEmailAccount> =
+        payload?.get("accounts")?.jsonArray?.mapNotNull { element ->
+            val row = element.jsonObject
+            val id = row["userId"]?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: 0L
+            if (id <= 0L) null else UserEmailAccount(
+                userId = id,
+                displayName = row["displayName"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+            )
+        }.orEmpty()
 
     private suspend fun accountRequest(
         body: kotlinx.serialization.json.JsonObject,
@@ -172,7 +230,7 @@ class UserEmailStore(
                     Triple(payload, "", status)
                 } else {
                     Triple(
-                        null,
+                        payload,
                         payload?.get("error")?.jsonPrimitive?.contentOrNull
                             ?: when (status) {
                                 401 -> "unauthorized"

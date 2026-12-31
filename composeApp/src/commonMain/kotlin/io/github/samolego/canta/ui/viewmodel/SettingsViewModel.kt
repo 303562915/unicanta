@@ -555,10 +555,22 @@ class SettingsViewModel(
         emailStore: UserEmailStore,
         email: String,
         password: String,
+        userId: Long = 0L,
     ): UserEmailLoginResult {
-        val result = emailStore.login(email, password, deviceKey)
-        if (!result.success) return result
+        return applyEmailLoginResult(emailStore.login(email, password, deviceKey, userId))
+    }
 
+    suspend fun loginWithEmailCode(
+        emailStore: UserEmailStore,
+        email: String,
+        code: String,
+        userId: Long = 0L,
+    ): UserEmailLoginResult {
+        return applyEmailLoginResult(emailStore.loginWithCode(email, code, deviceKey, userId))
+    }
+
+    private suspend fun applyEmailLoginResult(result: UserEmailLoginResult): UserEmailLoginResult {
+        if (!result.success) return result
         settingsStore.setIdentityToken(result.token)
         settingsStore.setIdentityUserId(result.userId)
         if (result.displayName.isNotBlank()) settingsStore.setUserName(result.displayName)

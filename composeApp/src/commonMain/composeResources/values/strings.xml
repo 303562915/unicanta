@@ -4597,5 +4597,13 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="discovery_survey_thanks">Thanks for helping!</string>
     <string name="account_center_title">Account and security</string>
     <string name="account_center_desc">Email recovery, legacy recovery code, and signed-in devices</string>
+    <string name="pf_email_choose_account">Choose account</string>
+    <string name="pf_email_login_code">Email code sign-in</string>
+    <string name="pf_email_use_code_login">Use email code instead</string>
+    <string name="pf_email_use_password_login">Use password instead</string>
+    <string name="pf_email_code_login_hint">Enter your email and get a code, then choose the account to sign in to.</string>
+    <string name="pf_email_submit_code_login">Sign in with code</string>
+    <string name="pf_email_select_account_required">Choose the account to sign in to</string>
+    <string name="pf_email_accounts_loading">Finding accounts linked to this email…</string>
 </resources>
 
