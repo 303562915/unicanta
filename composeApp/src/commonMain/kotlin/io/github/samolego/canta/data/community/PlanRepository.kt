@@ -5867,15 +5867,6 @@ class PlanRepository(
      * 服务端只往前推（每栏取更晚的），所以重复写不会让位置倒退。写失败答 false，下次推进再写；
      * 这一步只备份已读位置，失败的后果只是下次重装还会把那些通知算成未读。
      */
-    suspend fun inboxClear(token: String): Boolean {
-        val proof = token.trim().ifEmpty { callerToken() }
-        if (proof.isEmpty()) return false
-        val text = edgeWrite.postJson("/api/v1/inbox-clear", "{}", proof) ?: return false
-        return runCatching {
-            json.parseToJsonElement(text).jsonObject["ok"]?.jsonPrimitive?.booleanOrNull == true
-        }.getOrDefault(false)
-    }
-
     suspend fun inboxSeenMark(token: String, seenAt: String): Boolean {
         val proof = token.trim().ifEmpty { callerToken() }
         val cursors = InboxCursors.decode(seenAt)
