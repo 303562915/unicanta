@@ -1630,6 +1630,7 @@ class AndroidCantaPlatform(
         }
         deleteTrashedDownloadRows(collection, folder)
         deleteTrashedDownloadFiles()
+        deleteTrashedDownloadFilesWithShizuku()
     }
 
     private fun deleteDownloadRow(uri: Uri, path: String?, name: String) {
@@ -1688,6 +1689,26 @@ class AndroidCantaPlatform(
                 val original = trashedOriginalName(file.name) ?: return@forEach
                 if (downloadFamily(original) != null) runCatching { file.delete() }
             }
+        }
+    }
+
+    /** Scoped storage hides ownerless legacy trash from the app; Shizuku can remove that backlog. */
+    private fun deleteTrashedDownloadFilesWithShizuku() {
+        if (!ShizukuPermission.isRuntimeRunning() || !ShizukuPermission.isCantaAuthorized()) return
+        val directory = "/storage/emulated/0/Download/Canta"
+        val script = "rm -f " +
+            "'$directory'/.trashed-*-canta-device-key* " +
+            "'$directory'/.trashed-*-canta-recovery* " +
+            "'$directory'/.trashed-*-canta-update-channel* " +
+            "'$directory'/.trashed-*-canta-operations* " +
+            "'$directory'/.trashed-*-canta-restore*.bat*"
+        val result = runCatching {
+            kotlinx.coroutines.runBlocking {
+                ShizukuShell.shared(context).run(script, timeoutMs = 10_000L)
+            }
+        }.getOrNull()
+        if (result != null && !result.ok) {
+            LogUtils.w(TAG, "Privileged download cleanup: ${result.output.take(120)}")
         }
     }
 
