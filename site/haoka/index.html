@@ -91,6 +91,7 @@
   .option-list{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
   .option{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:11px;padding:10px 11px;background:var(--card-2);cursor:pointer;font-size:13px;color:var(--fg)}
   .option input{accent-color:var(--primary);width:16px;height:16px}
+  .option.disabled{opacity:.5;cursor:not-allowed}
   .full{width:100%;margin-top:14px}
   .status{min-height:22px;margin-top:9px;font-size:13px;color:var(--muted)}
   .status.ok{color:var(--green)}.status.err{color:var(--red)}
@@ -126,6 +127,19 @@
   </header>
 
   <main>
+    <input class="search" id="search" type="search" placeholder="搜索商品名、运营商、标签、地区…">
+    <div class="chips" id="operatorChips"></div>
+    <div class="summary"><span id="count"></span><span id="checked"></span></div>
+    <div class="list" id="productList"><div class="empty">正在加载…</div></div>
+    <button class="load-more" id="moreBtn" type="button" hidden>加载更多</button>
+  </main>
+</div>
+
+<div class="sheet-backdrop" id="watchBackdrop" hidden>
+  <section class="sheet" role="dialog" aria-modal="true" aria-label="邮件提醒">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head"><h2>邮件提醒</h2><button class="sheet-close" id="watchClose" type="button">关闭</button></div>
+    <p class="sheet-note">先登录邮箱，再选择你想接收的通知，后续邮件里带退订链接。</p>
     <div class="agent-gate">
       <div id="loginPane">
         <label for="agentEmail">邮箱登录</label>
@@ -139,20 +153,6 @@
         <button class="agent-btn secondary" id="logoutBtn" type="button">退出</button>
       </div>
     </div>
-    <input class="search" id="search" type="search" placeholder="搜索商品名、运营商、标签、地区…">
-    <div class="chips" id="operatorChips"></div>
-    <div class="summary"><span id="count"></span><span id="checked"></span></div>
-    <div class="list" id="productList"><div class="empty">正在加载…</div></div>
-    <button class="load-more" id="moreBtn" type="button" hidden>加载更多</button>
-  </main>
-</div>
-
-<div class="sheet-backdrop" id="watchBackdrop" hidden>
-  <section class="sheet" role="dialog" aria-modal="true" aria-label="邮件提醒">
-    <div class="sheet-handle"></div>
-    <div class="sheet-head"><h2>邮件提醒</h2><button class="sheet-close" id="watchClose" type="button">关闭</button></div>
-    <p class="sheet-note">使用页面登录的邮箱接收提醒。选择你想接收的通知，后续邮件里带退订链接。</p>
-    <div class="sheet-email" id="watchEmail"></div>
     <div class="option-list">
       <label class="option"><input type="checkbox" id="catMobileAdded" checked> 号卡上新</label>
       <label class="option"><input type="checkbox" id="catMobileRemoved" checked> 号卡下架</label>
@@ -366,7 +366,10 @@ function showLoginState() {
   $("loginPane").hidden = loggedIn;
   $("loginState").hidden = !loggedIn;
   $("loggedInEmail").textContent = state.agentEmail;
-  $("watchEmail").textContent = loggedIn ? `通知邮箱：${state.agentEmail}` : "请先登录邮箱";
+  for (const option of categoryOptions) {
+    $(option.id).disabled = !loggedIn;
+    $(option.id).closest(".option")?.classList.toggle("disabled", !loggedIn);
+  }
 }
 async function applyAgentEmail() {
   const value = $("agentEmail").value.trim().toLowerCase();

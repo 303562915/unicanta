@@ -60,7 +60,7 @@ title: 号卡与宽带私域商品同步
 
 独立页面地址（图床）：`https://cloudflare-imgbed-erh.pages.dev/file/unicanta/haoka/index.html`。
 
-- 页面使用一个邮箱登录入口，同时作为邮件提醒接收邮箱；登录后可选择号卡上新 / 号卡下架 / 宽带上新 / 宽带下架，订阅保存到 `haoka_web_watch_subscriptions` 和 `haoka_web_watch_categories`。通知选项会写入浏览器 `localStorage`，修改后自动保存到服务端。
+- 邮箱登录入口放在「邮件提醒」弹窗里，登录邮箱同时作为邮件提醒接收邮箱；登录后可选择号卡上新 / 号卡下架 / 宽带上新 / 宽带下架，订阅保存到 `haoka_web_watch_subscriptions` 和 `haoka_web_watch_categories`。通知选项会写入浏览器 `localStorage`，修改后自动保存到服务端。
 - 佣金只在登录邮箱为 `123456@qq.com` 时由 `/api/v1/haoka-web?email=...` 返回；未登录或登录其他邮箱时接口不返回佣金字段。邮箱登录状态保存在浏览器 `localStorage`，页面提供退出按钮。
 - 页面使用与 App 一致的浅色 Material 主题（浅灰背景、白色卡片、蓝色主按钮），不再使用黑色主题。
 - 网页数据接口 `/api/v1/haoka-web` 返回当前在售商品、最新新品、上架 / 下架记录，以及给代理看的佣金字段（`sPrice`、`sPriceRead`、`backMoneyType`、`maxMoney`）。佣金大于 50 元时网页按 65% 展示，剩余 35% 归平台；不超过 50 元原样展示。
