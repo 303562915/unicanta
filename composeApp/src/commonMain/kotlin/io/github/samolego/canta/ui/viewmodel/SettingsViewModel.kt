@@ -569,6 +569,15 @@ class SettingsViewModel(
         return applyEmailLoginResult(emailStore.loginWithCode(email, code, deviceKey, userId))
     }
 
+    /** Switch between accounts already linked to the signed-in email; no second verification. */
+    suspend fun switchLinkedAccount(
+        emailStore: UserEmailStore,
+        email: String,
+        userId: Long,
+    ): UserEmailLoginResult {
+        return applyEmailLoginResult(emailStore.switchAccount(email, userId, deviceKey))
+    }
+
     private suspend fun applyEmailLoginResult(result: UserEmailLoginResult): UserEmailLoginResult {
         if (!result.success) return result
         settingsStore.setIdentityToken(result.token)

@@ -453,6 +453,45 @@ async function accountList(env, body) {
   return json({ accounts: await accountsForEmail(env, email) });
 }
 
+async function linkedAccounts(request, env, body) {
+  const email = normalizedEmail(body.email);
+  if (!email) return json({ error: "invalid_request" }, 400);
+  const identity = await ensureIdentity(request, env);
+  if (!identity?.userId) return json({ error: "unauthorized" }, 401);
+  const linked = await env.DB.prepare(
+    "SELECT 1 AS linked FROM user_email_accounts WHERE user_id = ? AND email = ? COLLATE NOCASE",
+  ).bind(String(identity.userId), email).first();
+  if (!linked) return json({ error: "email_not_linked" }, 403);
+  return json({
+    currentUserId: String(identity.userId),
+    accounts: await accountsForEmail(env, email),
+  });
+}
+
+async function switchAccount(request, env, body) {
+  const email = normalizedEmail(body.email);
+  const targetUserId = String(body.userId ?? "").trim();
+  const token = request.headers.get("Authorization")?.replace(/^Bearer\s+/i, "").trim()
+    || request.headers.get("X-Canta-Token")?.trim()
+    || "";
+  const deviceKey = String(body.deviceKey ?? "").trim().slice(0, 128);
+  if (!email || !/^\d{1,20}$/.test(targetUserId) || token.length < 8 || token.length > 120) {
+    return json({ error: "invalid_request" }, 400);
+  }
+  const identity = await ensureIdentity(request, env);
+  if (!identity?.userId) return json({ error: "unauthorized" }, 401);
+  const links = await env.DB.prepare(
+    `SELECT user_id FROM user_email_accounts
+      WHERE email = ? COLLATE NOCASE AND user_id IN (?, ?)`
+  ).bind(email, String(identity.userId), targetUserId).all();
+  const linkedIds = new Set((links?.results ?? []).map((row) => String(row.user_id)));
+  if (!linkedIds.has(String(identity.userId))) return json({ error: "email_not_linked" }, 403);
+  if (!linkedIds.has(targetUserId)) return json({ error: "account_not_linked" }, 404);
+
+  const result = await completeLogin(env, { user_id: targetUserId }, token, deviceKey);
+  return json(result, result.status ?? 200);
+}
+
 export async function userEmailAuth(request, env = {}) {
   if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405, { Allow: "POST" });
   if (!env.DB?.prepare || typeof env.DB.batch !== "function") return json({ error: "not_ready" }, 503);
@@ -481,6 +520,8 @@ export async function userEmailAuth(request, env = {}) {
       case "login": return await login(request, env, body);
       case "login_code": return await loginCode(request, env, body);
       case "accounts": return await accountList(env, body);
+      case "linked_accounts": return await linkedAccounts(request, env, body);
+      case "switch": return await switchAccount(request, env, body);
       default: return json({ error: "invalid_action" }, 400);
     }
   } catch {

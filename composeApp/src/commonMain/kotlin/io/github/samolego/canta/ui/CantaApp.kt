@@ -3344,6 +3344,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onEmailCodeLogin = { email, code, userId ->
                         settingsViewModel.loginWithEmailCode(userEmailStore, email, code, userId)
                     },
+                    onEmailSwitch = { email, userId ->
+                        settingsViewModel.switchLinkedAccount(userEmailStore, email, userId)
+                    },
                     onSet = { settingsViewModel.setRecoveryCode(it) },
                     onRestore = { settingsViewModel.restoreWithRecoveryCode(it) },
                     onBack = { navController.navigateUp() },

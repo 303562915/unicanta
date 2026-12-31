@@ -2,19 +2,28 @@ import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it, vi } from "vitest";
 
-const hoisted = vi.hoisted(() => ({ sent: [] }));
+const hoisted = vi.hoisted(() => ({
+  sent: [],
+  owners: {
+    "token-a-0123456789": "10001",
+    "token-b-0123456789": "10002",
+  },
+}));
 
 vi.mock("./identity.js", () => ({
   resolveIdentity: async (request) => {
     const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
-    const userId = token === "token-a-0123456789" ? "10001" : token === "token-b-0123456789" ? "10002" : "";
+    const userId = hoisted.owners[token] || "";
     return userId ? { userId, displayName: "" } : null;
   },
   identityBindPublic: async () => new Response(JSON.stringify({ userId: "10001" }), { status: 200 }),
   identityConfigured: () => true,
   hmacFingerprint: async (_secret, kind, value) => `${kind}:${value}`,
   bannedFingerprint: async () => false,
-  adoptToken: async () => true,
+  adoptToken: async (_env, { fingerprint, userId }) => {
+    hoisted.owners[fingerprint.replace(/^token:/, "")] = String(userId);
+    return true;
+  },
   adoptDeviceKey: async () => true,
 }));
 
@@ -113,6 +122,44 @@ describe("one email with multiple accounts", () => {
 
     const listed = await userEmailAuth(request("token-a-0123456789", { action: "accounts", email }), env);
     expect((await listed.json()).accounts).toHaveLength(2);
+
+    const linked = await userEmailAuth(
+      request("token-a-0123456789", { action: "linked_accounts", email }),
+      env,
+    );
+    expect(linked.status).toBe(200);
+    expect((await linked.json()).accounts).toHaveLength(2);
+
+    const foreign = await userEmailAuth(
+      request("token-a-0123456789", { action: "linked_accounts", email: "other@example.com" }),
+      env,
+    );
+    expect(foreign.status).toBe(403);
+
+    const switched = await userEmailAuth(
+      request("token-a-0123456789", { action: "switch", email, userId: "10002" }),
+      env,
+    );
+    expect(switched.status).toBe(200);
+    expect((await switched.json()).userId).toBe("10002");
+    const switchedList = await userEmailAuth(
+      request("token-a-0123456789", { action: "linked_accounts", email }),
+      env,
+    );
+    expect((await switchedList.json()).currentUserId).toBe("10002");
+
+    const notLinked = await userEmailAuth(
+      request("token-a-0123456789", { action: "switch", email, userId: "10003" }),
+      env,
+    );
+    expect(notLinked.status).toBe(404);
+
+    const switchedBack = await userEmailAuth(
+      request("token-a-0123456789", { action: "switch", email, userId: "10001" }),
+      env,
+    );
+    expect(switchedBack.status).toBe(200);
+    expect((await switchedBack.json()).userId).toBe("10001");
 
     const loginA = await userEmailAuth(
       request("token-a-0123456789", { action: "login", email, password: "password-a" }),

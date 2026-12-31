@@ -155,6 +155,19 @@ class UserEmailStore(
         return parseAccounts(payload)
     }
 
+    /** Linked accounts are only listed after proving the signed-in session owns this email. */
+    suspend fun linkedAccounts(email: String): List<UserEmailAccount>? {
+        val proof = token()
+        if (proof.isBlank()) return null
+        val body = buildJsonObject {
+            put("action", "linked_accounts")
+            put("email", email.trim())
+        }
+        val (payload, error, _) = accountRequest(body, proof)
+        if (error.isNotBlank()) return null
+        return parseAccounts(payload)
+    }
+
     suspend fun login(email: String, password: String, deviceKey: String, userId: Long = 0L): UserEmailLoginResult {
         val deviceToken = token()
         if (deviceToken.isBlank()) return UserEmailLoginResult(error = "identity_unavailable")
@@ -197,6 +210,27 @@ class UserEmailStore(
         return UserEmailLoginResult(
             token = deviceToken,
             userId = userIdValue,
+            displayName = payload?.get("displayName")?.jsonPrimitive?.contentOrNull.orEmpty(),
+        )
+    }
+
+    /** Switch to an account already linked to the verified email on this signed-in session. */
+    suspend fun switchAccount(email: String, userId: Long, deviceKey: String): UserEmailLoginResult {
+        val proof = token()
+        if (proof.isBlank()) return UserEmailLoginResult(error = "identity_unavailable")
+        val body = buildJsonObject {
+            put("action", "switch")
+            put("email", email.trim())
+            put("userId", userId)
+            put("deviceKey", deviceKey.trim())
+        }
+        val (payload, error, _) = accountRequest(body, proof)
+        if (error.isNotBlank()) return UserEmailLoginResult(error = error)
+        val switchedUserId = payload?.get("userId")?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: 0L
+        if (switchedUserId <= 0L) return UserEmailLoginResult(error = "service_unavailable")
+        return UserEmailLoginResult(
+            token = proof,
+            userId = switchedUserId,
             displayName = payload?.get("displayName")?.jsonPrimitive?.contentOrNull.orEmpty(),
         )
     }
