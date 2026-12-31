@@ -1116,6 +1116,7 @@
     <string name="chat_send_to_chat">Send to this chat</string>
     <string name="chat_empty">No messages yet — say hi</string>
     <string name="chat_empty_hint">Only what you and the other side (or the group) said shows here.</string>
+    <string name="chat_group_muted">The group owner muted this group. You can only read.</string>
     <string name="chat_me">Me</string>
     <string name="chat_retracted">Message recalled</string>
     <string name="chat_image_expired">Image expired (kept 10 days)</string>
@@ -2142,6 +2143,9 @@
     <string name="gs_allow_images">Let members send images</string>
     <string name="gs_allow_images_on">Members can post images in the group</string>
     <string name="gs_allow_images_off">Off: only you can post images</string>
+    <string name="gs_send_locked">Mute all members</string>
+    <string name="gs_send_locked_on">On: only the owner can speak</string>
+    <string name="gs_send_locked_off">Off: members can speak</string>
     <string name="gs_clear_history">Clear chat history</string>
     <string name="gs_clear_sub">Only on this phone; the other side keeps everything</string>
     <string name="gs_report">Report</string>

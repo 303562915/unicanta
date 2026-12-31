@@ -47,6 +47,7 @@ const GROUP_FUNCTIONS = new Set([
   "group_set_intro",
   "group_set_avatar",
   "group_set_allow_image",
+  "group_set_send_locked",
   "conversation_leave",
   "conversation_hide",
   "group_invite_create",
@@ -303,6 +304,27 @@ async function groupSetAvatar(env, me, payload, ip) {
 }
 
 // ---------------------------------------------------------------------------------------------
+// 群主开关：全员禁言（conversation_settings.send_locked）
+// ---------------------------------------------------------------------------------------------
+
+async function groupSetSendLocked(env, me, payload) {
+  const conversationId = toId(payload.conversation);
+  if (conversationId === null) return jsonResponse(false, 200);
+
+  const owner = await env.DB.prepare(
+    "SELECT 1 AS ok FROM conversations WHERE id = ?1 AND kind = 'group' AND created_by = ?2 LIMIT 1",
+  ).bind(conversationId, me).first();
+  if (!owner?.ok) return jsonResponse(false, 200);
+
+  const locked = toBool(payload.locked) ? 1 : 0;
+  await env.DB.prepare(
+    `INSERT INTO conversation_settings (conversation_id, send_locked) VALUES (?1, ?2)
+     ON CONFLICT(conversation_id) DO UPDATE SET send_locked = excluded.send_locked`,
+  ).bind(conversationId, locked).run();
+  return jsonResponse(true, 200);
+}
+
+// ---------------------------------------------------------------------------------------------
 // 其余群主开关
 // ---------------------------------------------------------------------------------------------
 
@@ -479,6 +501,7 @@ export async function groupChatPayload(payload, env, me, ip = "") {
   if (fn === "group_set_allow_image") {
     return ownerSetColumn(env, me, payload, "allow_image", toBool(payload.allowed) ? 1 : 0);
   }
+  if (fn === "group_set_send_locked") return groupSetSendLocked(env, me, payload);
 
   if (fn === "conversation_leave") return conversationLeave(env, me, payload);
   // 原文 `conversation_hide` 与 `conversation_leave` 函数体逐字相同：删掉自己那行成员，最后一人走了连会话一起删。

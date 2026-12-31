@@ -378,6 +378,8 @@ data class ConversationDetail(
      * 私聊没有这个开关，恒为 true 的那一侧由调用方判（见 [isGroup]）。
      */
     val allowImage: Boolean = false,
+    /** 群主是否开启了全员禁言（只有群主能发言）。 */
+    val sendLocked: Boolean = false,
     /**
      * 群里**一共**多少人。
      *
@@ -897,6 +899,7 @@ class SocialRepository(
             myNickname = row.textOf("my_nickname"),
             myFolded = row.flagOf("my_folded") ?: false,
             allowImage = row.flagOf("allow_image") ?: false,
+            sendLocked = row.flagOf("send_locked") ?: false,
             memberCount = row.intOf("member_count"),
         )
     }
@@ -1515,6 +1518,20 @@ class SocialRepository(
         }.toString()
         val response = rpc("group_set_allow_image", body) ?: return false
         return booleanFrom(response, "group_set_allow_image") ?: false
+    }
+
+    /** 群主开关全员禁言；只有建群的人能改，后端返回 false 表示被拒。 */
+    suspend fun setGroupSendLocked(owner: String, conversation: Long, locked: Boolean): Boolean {
+        if (owner.isEmpty() || conversation <= 0L) return false
+        val proof = callerToken()
+        val body = buildJsonObject {
+            put("p_owner", owner)
+            put("p_conversation", conversation)
+            put("p_locked", locked)
+            if (proof.isNotEmpty()) put("p_token", proof)
+        }.toString()
+        val response = rpc("group_set_send_locked", body) ?: return false
+        return booleanFrom(response, "group_set_send_locked") ?: false
     }
 
     /**

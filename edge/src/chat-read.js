@@ -238,6 +238,10 @@ async function conversationDetail(env, me, conversationId) {
        FROM conversation_members WHERE conversation_id = ?1 AND member = ?2 LIMIT 1`,
   ).bind(conversationId, me).first();
 
+  const settings = await env.DB.prepare(
+    "SELECT send_locked FROM conversation_settings WHERE conversation_id = ?1 LIMIT 1",
+  ).bind(conversationId).first();
+
   const membersResult = await env.DB.prepare(DETAIL_MEMBERS_SQL)
     .bind(conversationId).all();
   const memberRows = Array.isArray(membersResult?.results) ? membersResult.results : [];
@@ -274,6 +278,7 @@ async function conversationDetail(env, me, conversationId) {
     intro: String(conversation.intro ?? ""),
     avatar: String(conversation.avatar ?? ""),
     allow_image: Number(conversation.allow_image ?? 0) === 1,
+    send_locked: Number(settings?.send_locked ?? 0) === 1,
     muted: Number(row?.muted ?? 0) === 1,
     my_nickname: String(row?.nickname ?? ""),
     my_folded: Number(row?.folded ?? 0) === 1,
