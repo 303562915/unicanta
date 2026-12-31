@@ -11,6 +11,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
@@ -65,6 +66,22 @@ class UserEmailStore(
         }.getOrNull()
         if (fetched != null) cachedEmail = fetched
         return fetched ?: cachedEmail
+    }
+
+    /** Read whether this account has an offline identity recovery code configured. */
+    suspend fun recoveryConfigured(): Boolean? {
+        val proof = token()
+        if (proof.isBlank()) return null
+        return runCatching {
+            withTimeoutOrNull(20_000L) {
+                val response = client.get("${baseUrl.trimEnd('/')}/api/v1/profile-email") {
+                    header(HttpHeaders.Authorization, "Bearer $proof")
+                }
+                if (!response.status.isSuccess()) return@withTimeoutOrNull null
+                json.parseToJsonElement(response.bodyAsText()).jsonObject["recoveryConfigured"]
+                    ?.jsonPrimitive?.booleanOrNull
+            }
+        }.getOrNull()
     }
 
     suspend fun requestCode(email: String, purpose: String): UserEmailActionResult {

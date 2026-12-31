@@ -801,7 +801,7 @@
     <string name="recommend_tab_airport_vote">机场投票</string>
     <string name="recommend_airport_vote_empty">没有待投票的机场。在「机场投票」里贴一个，票数够了它会进「机场推荐」。</string>
     <string name="recommend_airport_passed_empty">还没有投票过线的机场。去「机场投票」贴一个、投几票，够 45 票且认同率 80% 就会出现在这里。</string>
-    <string name="recommend_airport_vote_foot">按认同票排名：票一样多时看评分人数，再看谁先来。认同 / 不认同在这一行就能按；点开一条还有打分、订阅和评论。</string>
+    <string name="recommend_airport_vote_foot">按认同票排名：票一样多时看评分人数，再看谁先来。认同 / 不认同在这一行就能按；点开即可查看评分和评论。</string>
     <string name="recommend_comment_empty">还没有人评论。用过的人说一句，别人就不用一个个试。</string>
     <string name="recommend_comment_placeholder">用过吗？说一句</string>
     <string name="recommend_uninstall_hint">这台手机还装着这些，点开就能处理：</string>
@@ -880,7 +880,7 @@
     <string name="airport_detail_worth">这条值不值得看</string>
     <string name="airport_detail_subscribe_get">取订阅链接</string>
     <string name="airport_detail_subscribe_copy">复制订阅链接</string>
-    <string name="airport_detail_subscribe_note">订阅链接只给投过票、打过分的人：票是入场券，这就是投票在这里的实际作用。</string>
+    <string name="airport_detail_subscribe_note">参考社区评分和评论，选择适合自己的机场。如需购买套餐，请前往机场官网自行下单。</string>
     <string name="airport_detail_open_site">打开官网</string>
     <string name="airport_field_price">价格</string>
     <string name="airport_field_traffic">流量</string>
@@ -2943,7 +2943,7 @@
     <string name="pf_device_none">取不到</string>
     <string name="pf_recovery_label">备用账号恢复码</string>
     <string name="pf_recovery_desc">在这台设备上找回 UniCanta 账号的备用方式</string>
-    <string name="pf_recovery_hint">至少 8 位；请妥善保存，确保之后能取回</string>
+    <string name="pf_recovery_hint">至少 8 位；应用会在 Download/Canta/canta-recovery.txt 保存一份副本</string>
     <string name="pf_recovery_set">设置恢复码</string>
     <string name="pf_recovery_on">已设置</string>
     <string name="pf_recovery_off">未设置</string>
@@ -2972,6 +2972,10 @@
     <string name="pf_comments">评论</string>
     <string name="pf_comments_desc">我在别人的方案和应用下写过的</string>
     <string name="pf_change_avatar">换头像</string>
+    <string name="pf_avatar_presets">默认头像</string>
+    <string name="pf_avatar_option">头像 %1$d</string>
+    <string name="pf_avatar_presets_failed">默认头像加载失败。</string>
+    <string name="pf_avatar_upload_photo">上传自己的照片</string>
     <string name="ts_title">我的称号</string>
     <string name="ts_intro">称号挂在名字后面，点名字旁边那枚小标签就能看到它的来历。</string>
     <string name="ts_auto_note">除了「维护者」，其余都是按行为自动算的：赞助、上传方案、写评价。评价一小时最多 10 条；「评价家」还要求评价分散在至少 15 个不同页面，在同一个包下面刷 50 条是拿不到的。</string>
@@ -4497,4 +4501,6 @@
     <string name="discovery_survey_skip">忽略，不再提示</string>
     <string name="discovery_survey_submit">提交</string>
     <string name="discovery_survey_thanks">感谢参与！</string>
+    <string name="account_center_title">账号与安全</string>
+    <string name="account_center_desc">邮箱登录密码、设备恢复码、已登录设备</string>
 </resources>
