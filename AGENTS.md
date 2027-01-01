@@ -18,7 +18,7 @@
 
 ## 0. 铁律：只改代码，构建全部交给 GitHub Actions
 
-本仓库**不提供也不支持本地构建**。每次完成用户要求的修改后，检查改动、提交并推送到远端——**推送是必做动作，不是可选项**。
+本仓库**不提供也不支持本地构建**。用户明确要求提交、推送或自动提交合并时，按授权范围执行；否则仅做本地修改与静态检查。交付走独立分支 → PR → 当前提交的构建与独立审查 → 主控记录回执并重跑 Guard → 按授权 squash 合并，禁止直推 master。
 
 **每次触发 GitHub Actions（GA）后都必须派子智能体监控**，包括推送、手动触发和修复后再次触发。异常要排查并修复，修完再次触发 GA，再由子智能体验证；确认成功才算完成。具体流程见第 3.1 节。
 
@@ -74,8 +74,9 @@ Gradle 模块：`:composeApp`（共享 UI/逻辑）、`:androidApp`、`:desktopA
 | 文件 | 触发 | 干什么 | 产物 artifact |
 |---|---|---|---|
 | `development-release.yml` 🧪 Development APK | `push` 到 `master` | 构建签名 APK 并发布滚动开发版 | GitHub prerelease `dev` |
-| `build.yml` 🏗️ Push Build | `push`（任意分支）、`workflow_dispatch` | 测试 → debug APK → release APK（有签名 secret 才做；**master 上跳过**，签名 APK 由 dev release 出，避免同一份编译两次） | `test-reports`、`app-debug`（master 上无 `app-release`） |
-| `fork-ci.yml` 🔧 Fork CI | `push`（**非 master** 分支）、`workflow_dispatch` | 先跑 `composeApp/util` 测试，再全量 desktopTest，然后 debug + minified release | `test-reports`、`app-debug`、`app-release` |
+| `build.yml` 🏗️ Push Build | `push` 至 master、`workflow_dispatch` | 测试 → debug APK → release APK（有签名 secret 才做；**master 上跳过**，签名 APK 由 dev release 出，避免同一份编译两次） | `test-reports`、`app-debug`（master 上无 `app-release`） |
+| `fork-ci.yml` 🔧 Fork CI | 非 master 分支：fork 推送或手动触发，本仓库分支推送跳过 jobs | 先跑 `composeApp/util` 测试，再全量 desktopTest，然后 debug + minified release | `test-reports`、`app-debug`、`app-release` |
+| `autopilot-pr-guard.yml` | PR → master；主控登记独立 PASS 后重跑当前 Guard | 核对 PR 状态、head/base、仓库 owner 回执与构建 run | `Autopilot PR Gate` |
 | `pull_request_build.yml` 🔍 PR Check | `pull_request` → `master`（opened / synchronize / reopened） | `:packages:desktopTest` + `:composeApp:desktopTest`，再 assembleDebug、desktopJar、wasm 分发 | `app-debug` |
 | `release.yml` 📦🚀 | `push: tags: v*`、`workflow_dispatch` | 签名 release APK → 校验和 → attestation → 建 GitHub release（tag push 直接发布；dispatch 传 `keep_draft=true` 才是 draft） | 上传到 release（tag 用推上来的 `v*` tag 名，dispatch 时才用 `v$version_name`） |
 | `docs.yml` | `push` 到 `master` 且改 `docs/**`、`release: published`、`workflow_dispatch` | 用最新 `v*` tag 的源码编 WASM，**只验证文档站能构建**（不部署，Pages 归 `pages.yml`） | `docs-site` |
@@ -142,13 +143,15 @@ gh api repos/303562915/unicanta/releases \
 ```bash
 cd /g/trae/respositories/unicanta   # 当前检出（Windows 上就是仓库根，别照抄旧笔记的 /sdcard 路径）
 
-git status --short                 # 先确认改了什么
-git add -A
+# 仅在获准提交推送的独立工作树和任务分支执行；占位符换为实际路径与分支。
+git status --short
+git add -- <本任务文件>
+git diff --cached --check
 git commit -m "fix: <一句话，说清修了什么编译/行为问题>"
-git push origin master             # 不要 --force，不要推空提交试探
+git push -u origin HEAD:refs/heads/<任务分支>
 ```
 
-推送后由 CI 跑 `build.yml`：master 上只跑这一套（`fork-ci.yml` 的 job 带 `if: github.ref != 'refs/heads/master'`，只在其他分支跑，见第 6 节）。
+创建或复用目标为 master 的 ready PR。`Pull Request Check` 通过后独立审查，主控按 `merge-controller` 记录回执并重跑当前 Guard。只有获准合并且两个 required checks 均通过后才按审核 SHA 请求 squash auto-merge。合并到 master 后跟踪 `build.yml` 与 `development-release.yml`。
 
 约定：
 

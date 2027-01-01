@@ -13,4 +13,4 @@ description: "Autopilot 独立 PR reviewer：只读检查当前 head 的契约�
 3. 对每个发现给出文件、触发条件、预期/实际、证据和最小复现；区分新增问题、旧问题和推断。
 4. 核对对应 SHA 的 PR CI，不把旧 SHA 绿灯当当前结果；没有实机或运行证据就写 `UNVERIFIED`。
 
-只输出：`PASS <head-sha> <evidence>` 或 `ISSUES <head-sha> ...`。若 head 变了，旧 verdict 立即失效。
+只输出：`PASS <head-sha> <evidence>` 或 `ISSUES <head-sha> ...`。若 head 变了，旧 verdict 立即失效。reviewer 不创建或批准 GitHub review（本人可能与 PR owner 使用同一 GitHub 账号）；将 PASS/ISSUES、检查过的 SHA 和 run URL 直接返回给主控。

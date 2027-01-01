@@ -26,8 +26,8 @@
 3. 创建 ready PR 到 `master`，PR 描述简要写 `Why`、`What changed`、`Scope`、`Verification`。记录 PR number 和 head SHA。
 4. 运行本仓库现有 `Pull Request Check`，由 GA 检查 `:packages:desktopTest`、`:composeApp:desktopTest`、debug APK、desktopJar、WASM。feature branch push 不额外触发 push build；PR 检查不可缺失。监控并回报该 SHA 的 workflow/run/job 链接。不得在本机跑 Gradle。
 5. 如该 SHA 有失败，读取该 run 的失败日志，比较 base 与 head，修根因并仅更新自身 PR 分支。每次 push 后用新 head SHA 重新验证；旧 head 的绿灯不代替。失败两轮且是同一原因时停止循环，给出反证与恢复条件。
-6. GA 全绿后请求一名与 owner 不同的独立 reviewer。reviewer 只读核对要求、实际 diff、旧 API/客户端兼容、异常路径与 PR CI 证据。reviewer 只报 `PASS` 或 `ISSUES`，必须指向所审 head SHA。任何修改导致 head 变了，旧 review 失效，重新 review 新 SHA。
-7. 只有 `PASS` 对应当前 head、PR 所有 required checks 成功且无冲突/阻塞 review thread，owner 才调用：`gh pr merge <PR> --squash --auto --delete-branch`。这个命令只设置 GitHub 的 auto-merge 请求，最终合并由 GitHub 在保护条件满足时执行，不代表已合并。owner 随后检查 PR state 与 mergedAt；只接受 `MERGED`。
+6. 先等 `Pull Request Check` 三个平台和汇总检查成功，**不等待尚缺回执的 Guard 成功**。仅 `Awaiting controller receipt` 是预期等待；其余失败按日志处理。独立 reviewer 必须不是本次实现者，只读核查契约、实际 diff、兼容性、异常路径和当前 CI，直接向主控返回 `PASS <完整 SHA> <证据>` 或 `ISSUES`。head 或基线改变时旧结论失效。
+7. 主控确认 PASS、写集、依赖顺序和当前 head/base 后，按 `merge-controller` 技能记录回执，重跑本 PR 当前 SHA 的 Guard。待两项 required checks 均成功，确认无冲突或阻塞讨论后，才请求绑定该完整 SHA 的 squash auto-merge。GitHub 可能立即合并，也可能排队；以 `MERGED` 和 `mergedAt` 为准。清理分支须等对应开发版发布成功。
 8. 支持自动合并的 GitHub 设置未开、PR gate 缺失、approval 等待或 API 拒绝时停止，并报告所需操作；不得用普通 `gh pr merge --squash` 绕过保护门槛。
 
 ## 3. 主控整合、审查和冲突处理
