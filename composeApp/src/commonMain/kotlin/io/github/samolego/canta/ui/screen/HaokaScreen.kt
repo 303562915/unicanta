@@ -96,6 +96,7 @@ import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.colorOf
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -368,6 +369,7 @@ private fun HaokaStorePane(
     val listState = rememberLazyListState()
     val offShelfTip = stringResource(Res.string.haoka_off_shelf_tip)
     val noLinkText = stringResource(Res.string.haoka_no_link)
+    val loadFailed = stringResource(Res.string.haoka_load_failed)
     var titleInput by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable(stateSaver = HaokaFilterSaver) {
         mutableStateOf(HaokaStoreFilter())
@@ -383,6 +385,10 @@ private fun HaokaStorePane(
     var hotIds by remember { mutableStateOf(emptySet<String>()) }
     var showChanges by remember { mutableStateOf(false) }
     var products by remember { mutableStateOf(emptyList<HaokaStoreProduct>()) }
+    var displayedFilter by remember { mutableStateOf<HaokaStoreFilter?>(null) }
+    val motion = rememberHaokaMotion(products, listState) { item ->
+        item.productIdStr.ifBlank { item.productId }.ifBlank { item.name }
+    }
     var total by remember { mutableIntStateOf(0) }
     var page by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(true) }
@@ -393,6 +399,7 @@ private fun HaokaStorePane(
     var orderingId by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf("") }
     var moreError by remember { mutableStateOf("") }
+    val retryText = stringResource(Res.string.haoka_retry)
     var reload by remember { mutableIntStateOf(0) }
 
     // 地区列表（省份 → 城市）：给地区选择弹层用。
@@ -416,23 +423,32 @@ private fun HaokaStorePane(
         loadMoreJob?.cancel()
         loadMoreJob = null
         loadingMore = false
-        ticket++
+        val requestTicket = ++ticket
+        val requestedFilter = filter
         loading = true
         error = ""
         moreError = ""
+        // 下拉时保留同一筛选的列表，避免先卸载整屏，把请求失败误表现成全部下架。
+        val keepRows = displayedFilter == filter && products.isNotEmpty()
+        if (!keepRows) products = emptyList()
         // 换了条件 / 刷新后回到顶部，别停在上一次列表的中间。
         if (listState.firstVisibleItemIndex > 0) listState.scrollToItem(0)
         val result = repository.fetchStoreProducts(
-            filter,
+            requestedFilter,
             1,
             forceRefresh = refreshKey > 0 || reload > 0,
         )
+        ensureActive()
+        if (requestTicket != ticket || requestedFilter != filter) return@LaunchedEffect
         val payload = result.data
         if (payload != null) {
+            displayedFilter = requestedFilter
             products = payload.items
             total = payload.total
             page = 1
             hasMore = payload.hasMore
+        } else if (keepRows) {
+            platform.showMessage(loadFailed.replace("%1\$s", result.error.orEmpty()))
         } else {
             products = emptyList()
             total = 0
@@ -444,7 +460,7 @@ private fun HaokaStorePane(
         onRefreshFinished()
     }
 
-    // 全店快照对比：首次进入（10 分钟节流）和点右上角刷新时检查新上架 / 已下架，并算热销前几名。
+    // 全店快照对比：首次进入（10 分钟节流）和下拉刷新时检查新上架 / 已下架，并算热销前几名。
     LaunchedEffect(refreshKey) {
         val result = repository.checkCatalogChanges(force = refreshKey > 0) ?: return@LaunchedEffect
         hotIds = result.hotIds
@@ -481,7 +497,7 @@ private fun HaokaStorePane(
                             hasMore = payload.hasMore
                         }
                     } else {
-                        moreError = result.error.orEmpty()
+                        moreError = result.error.orEmpty().ifBlank { retryText }
                     }
                     loadingMore = false
                 }
@@ -510,10 +526,13 @@ private fun HaokaStorePane(
     LaunchedEffect(listState) {
         snapshotFlow {
             val info = listState.layoutInfo
-            val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: -1
-            info.totalItemsCount > 0 &&
-                lastVisible >= info.totalItemsCount - 3 &&
-                hasMore && !loading && !loadingMore
+            // 等新一页真正排版后再触发，避免用上一帧的加载行位置连续翻页。
+            val rows = motion.rows
+            hasMore && !loading && !loadingMore && moreError.isBlank() &&
+                rows.isNotEmpty() && rows.size == products.size && rows.last().item == products.lastOrNull() &&
+                info.visibleItemsInfo.any { visible ->
+                    visible.key == rows.last().key || visible.key == rows.getOrNull(rows.lastIndex - 1)?.key
+                }
         }
             .distinctUntilChanged()
             .collect { shouldLoad -> if (shouldLoad) loadMore() }
@@ -611,9 +630,9 @@ private fun HaokaStorePane(
             }
         }
 
-        if (loading) {
+        if ((loading && products.isEmpty()) || (products.isNotEmpty() && motion.rows.isEmpty())) {
             item { HaokaLoadingRow() }
-        } else if (products.isEmpty()) {
+        } else if (motion.rows.isEmpty()) {
             item {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(top = 32.dp),
@@ -646,21 +665,24 @@ private fun HaokaStorePane(
                     color = scheme.onSurfaceVariant,
                 )
             }
-            items(products) { product ->
+            items(motion.rows, key = { it.key }) { row ->
+                val product = row.item
                 val productKey = product.productIdStr.ifBlank { product.productId }
-                HaokaStoreProductCard(
-                    product = product,
-                    repository = repository,
-                    ordering = orderingId == productKey,
-                    isNew = productKey in addedIds,
-                    isHot = productKey in hotIds,
-                    hasActivity = haokaHasPromo(product),
-                    watched = productKey in watchedProductIds,
-                    watchBusy = watchBusy,
-                    onToggleWatch = { onToggleWatch(product) },
-                    onOpenDetail = { onOpenDetail(product) },
-                    onOrder = { openOrder(product) },
-                )
+                HaokaMotionCard(motion, row.key) {
+                    HaokaStoreProductCard(
+                        product = product,
+                        repository = repository,
+                        ordering = orderingId == productKey,
+                        isNew = productKey in addedIds,
+                        isHot = productKey in hotIds,
+                        hasActivity = haokaHasPromo(product),
+                        watched = productKey in watchedProductIds,
+                        watchBusy = watchBusy,
+                        onToggleWatch = { if (!motion.departing(row.key)) onToggleWatch(product) },
+                        onOpenDetail = { if (!motion.departing(row.key)) onOpenDetail(product) },
+                        onOrder = { if (!motion.departing(row.key)) openOrder(product) },
+                    )
+                }
             }
             if (moreError.isNotBlank()) {
                 item {
