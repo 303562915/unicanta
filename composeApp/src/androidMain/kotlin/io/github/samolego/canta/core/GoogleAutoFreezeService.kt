@@ -1,6 +1,5 @@
 package io.github.samolego.canta.core
 
-import android.app.ForegroundServiceStartNotAllowedException
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
@@ -11,6 +10,7 @@ import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import io.github.samolego.canta.data.app.googleServiceApps
 import io.github.samolego.canta.util.LogUtils
@@ -124,10 +124,20 @@ class GoogleAutoFreezeService : Service() {
             startForeground(NOTIFICATION_ID, notification)
         }
         true
-    } catch (error: ForegroundServiceStartNotAllowedException) {
+    } catch (error: RuntimeException) {
+        // Keep the API 31-only exception isolated so API 28-30 never load its class.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !ForegroundStartFailure.isStartNotAllowed(error)) {
+            throw error
+        }
         // Android 12+ may revoke foreground eligibility between the request and onCreate.
         LogUtils.w("GoogleAutoFreezeService", "系统拒绝启动前台服务：${error.message}")
         false
+    }
+
+    @RequiresApi(Build.VERSION_CODES.S)
+    private object ForegroundStartFailure {
+        fun isStartNotAllowed(error: RuntimeException): Boolean =
+            error is android.app.ForegroundServiceStartNotAllowedException
     }
 
     private fun stopForegroundCompat() {
