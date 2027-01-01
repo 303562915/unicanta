@@ -149,34 +149,73 @@ const NO_COUNTS = Object.freeze({ sponsor: 0, plans: 0, comments: 0, targets: 0,
 // 目录：key / 文案 / need / unit 逐字照抄原文 `titles_for` 的 items，顺序也一样。
 // ---------------------------------------------------------------------------------------------
 
-const SCORE_WEIGHTS = Object.freeze({ plans: 4, comments: 1, fixes: 3, posts: 2, sponsors: 5 });
+const SCORE_WEIGHTS = Object.freeze({
+  plans: 4, comments: 1, fixes: 3, posts: 2, sponsors: 5,
+  feedback: 5, shared_plans: 4, recommendations: 3, post_replies: 1,
+});
+// 评论、修正的明细仅展示，计分只用上面的合计字段。
+const BOARD_COUNTS = [
+  ...Object.keys(SCORE_WEIGHTS),
+  "plan_comments", "app_comments", "recommend_comments", "airport_comments",
+  "description_fixes", "level_fixes", "package_additions",
+];
 const SCORE_SQL = Object.entries(SCORE_WEIGHTS).map(([key, weight]) => `t.${key} * ${weight}`).join(" + ");
 const BOARD_LIMIT = 20;
 
 // 先在全部有昵称的贡献者中排名，再取公开榜和当前身份。没有昵称也能查看自己的分项。
 const LEADERBOARD_SQL = `
   WITH plan_counts AS (
-    SELECT owner AS owner, count(*) AS n FROM plans WHERE owner <> '' GROUP BY owner
+    SELECT owner, count(*) AS n FROM plans p WHERE owner <> ''
+      AND NOT EXISTS (SELECT 1 FROM content_deletions d WHERE d.kind = 'plan' AND d.id = p.id)
+     GROUP BY owner
   ),
   comment_counts AS (
-    SELECT author_id AS owner, count(*) AS n FROM comments
-     WHERE deleted_at IS NULL AND author_id <> '' GROUP BY author_id
+    SELECT author_id AS owner, count(*) AS n,
+           sum(kind = 'plan') AS plan_comments, sum(kind = 'app') AS app_comments,
+           sum(kind = 'recommend') AS recommend_comments, sum(kind = 'airport') AS airport_comments
+      FROM comments WHERE deleted_at IS NULL AND author_id <> '' GROUP BY author_id
   ),
   fix_counts AS (
-    SELECT owner, sum(n) AS n FROM (
-      SELECT author_id AS owner, count(*) AS n FROM description_fixes WHERE author_id <> '' GROUP BY author_id
-      UNION ALL
-      SELECT author_id AS owner, count(*) AS n FROM level_fixes WHERE author_id <> '' GROUP BY author_id
-      UNION ALL
-      SELECT author_id AS owner, count(*) AS n FROM package_additions WHERE author_id <> '' GROUP BY author_id
-    ) GROUP BY owner
+    SELECT owner, sum(n) AS n,
+           sum(n) FILTER (WHERE kind = 'description') AS description_fixes,
+           sum(n) FILTER (WHERE kind = 'level') AS level_fixes,
+           sum(n) FILTER (WHERE kind = 'package') AS package_additions
+      FROM (
+        SELECT author_id AS owner, 'description' AS kind, count(*) AS n FROM description_fixes WHERE author_id <> '' GROUP BY author_id
+        UNION ALL
+        SELECT author_id, 'level', count(*) FROM level_fixes WHERE author_id <> '' GROUP BY author_id
+        UNION ALL
+        SELECT author_id, 'package', count(*) FROM package_additions WHERE author_id <> '' GROUP BY author_id
+      ) GROUP BY owner
   ),
   post_counts AS (
-    SELECT author_id AS owner, count(*) AS n FROM community_posts WHERE author_id <> '' GROUP BY author_id
+    SELECT author_id AS owner, count(*) AS n FROM community_posts p WHERE author_id <> ''
+      AND NOT EXISTS (SELECT 1 FROM content_deletions d WHERE d.kind = 'post' AND d.id = p.id)
+     GROUP BY author_id
   ),
   sponsor_counts AS (
     SELECT owner, count(*) AS n FROM sponsor_entries
      WHERE hidden = 0 AND anonymous = 0 AND owner <> '' GROUP BY owner
+  ),
+  feedback_counts AS (
+    SELECT user_id AS owner, count(*) AS n FROM bug_reports
+     WHERE deleted_at IS NULL AND user_id <> '' GROUP BY user_id
+  ),
+  shared_counts AS (
+    SELECT p.author_id AS owner, count(*) AS n FROM shared_plans p
+      LEFT JOIN shared_plan_settings x ON x.plan_id = p.id
+      LEFT JOIN admin_shared_plan_moderation m ON m.plan_id = p.id
+     WHERE p.author_id <> '' AND coalesce(x.visibility, 'public') = 'public' AND coalesce(m.hidden, 0) = 0
+     GROUP BY p.author_id
+  ),
+  recommendation_counts AS (
+    SELECT r.author_id AS owner, count(*) AS n FROM recommendations_visible r
+     WHERE r.applied = 1 AND r.author_id <> '' GROUP BY r.author_id
+  ),
+  reply_counts AS (
+    SELECT r.author_id AS owner, count(DISTINCT r.id) AS n FROM post_comments_visible r
+     WHERE r.author_id <> '' AND EXISTS (SELECT 1 FROM posts_visible p WHERE p.id = r.post_id)
+     GROUP BY r.author_id
   ),
   owners AS (
     SELECT owner FROM plan_counts
@@ -184,20 +223,39 @@ const LEADERBOARD_SQL = `
     UNION SELECT owner FROM fix_counts
     UNION SELECT owner FROM post_counts
     UNION SELECT owner FROM sponsor_counts
+    UNION SELECT owner FROM feedback_counts
+    UNION SELECT owner FROM shared_counts
+    UNION SELECT owner FROM recommendation_counts
+    UNION SELECT owner FROM reply_counts
   ),
   totals AS (
     SELECT o.owner,
            coalesce(p.n, 0) AS plans,
            coalesce(c.n, 0) AS comments,
+           coalesce(c.plan_comments, 0) AS plan_comments,
+           coalesce(c.app_comments, 0) AS app_comments,
+           coalesce(c.recommend_comments, 0) AS recommend_comments,
+           coalesce(c.airport_comments, 0) AS airport_comments,
            coalesce(f.n, 0) AS fixes,
+           coalesce(f.description_fixes, 0) AS description_fixes,
+           coalesce(f.level_fixes, 0) AS level_fixes,
+           coalesce(f.package_additions, 0) AS package_additions,
            coalesce(b.n, 0) AS posts,
-           coalesce(s.n, 0) AS sponsors
+           coalesce(s.n, 0) AS sponsors,
+           coalesce(g.n, 0) AS feedback,
+           coalesce(h.n, 0) AS shared_plans,
+           coalesce(a.n, 0) AS recommendations,
+           coalesce(r.n, 0) AS post_replies
       FROM owners o
       LEFT JOIN plan_counts p ON p.owner = o.owner
       LEFT JOIN comment_counts c ON c.owner = o.owner
       LEFT JOIN fix_counts f ON f.owner = o.owner
       LEFT JOIN post_counts b ON b.owner = o.owner
       LEFT JOIN sponsor_counts s ON s.owner = o.owner
+      LEFT JOIN feedback_counts g ON g.owner = o.owner
+      LEFT JOIN shared_counts h ON h.owner = o.owner
+      LEFT JOIN recommendation_counts a ON a.owner = o.owner
+      LEFT JOIN reply_counts r ON r.owner = o.owner
   ),
   scored AS (
     SELECT t.*, coalesce(i.display_name, '') AS name, (${SCORE_SQL}) AS score,
@@ -236,14 +294,10 @@ function leaderboardEntry(row, titles) {
     name: String(row.name ?? ""),
     avatar_url: String(row.avatar_url ?? ""),
     bio: String(row.bio ?? ""),
-    plans: Math.max(0, Number(row.plans ?? 0) || 0),
-    comments: Math.max(0, Number(row.comments ?? 0) || 0),
-    fixes: Math.max(0, Number(row.fixes ?? 0) || 0),
-    posts: Math.max(0, Number(row.posts ?? 0) || 0),
-    sponsors: Math.max(0, Number(row.sponsors ?? 0) || 0),
     titles,
     demo: false,
   };
+  for (const key of BOARD_COUNTS) entry[key] = Math.max(0, Number(row[key] ?? 0) || 0);
   return { ...entry, score: leaderboardScore(entry) };
 }
 
