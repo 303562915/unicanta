@@ -1,8 +1,10 @@
 package io.github.samolego.canta.core.root
 
 import android.content.Context
+import android.os.Process
 import io.github.samolego.canta.core.Occupancy
 import io.github.samolego.canta.core.OccupancyProbe
+import io.github.samolego.canta.core.LauncherIconController
 import io.github.samolego.canta.core.PrivilegeKind
 import io.github.samolego.canta.core.TweakFailure
 import io.github.samolego.canta.core.TweakRun
@@ -28,6 +30,29 @@ class RootCantaHandler(
 
     /** What the phone is currently using; the same probe the Shizuku handler reads. */
     private val occupancyProbe = OccupancyProbe(context)
+    private val launcherIconController by lazy { LauncherIconController(context) }
+
+    override val supportsLauncherIconControl: Boolean
+        get() = canControlLauncherIcons(selectedUserId)
+
+    override suspend fun launcherIconHidden(packageName: String): Boolean? {
+        val userId = selectedUserId
+        return if (canControlLauncherIcons(userId)) launcherIconController.hidden(packageName) else null
+    }
+
+    override suspend fun setLauncherIconHidden(packageName: String, hidden: Boolean): TweakRun {
+        val userId = selectedUserId
+        if (!canControlLauncherIcons(userId)) {
+            return TweakRun(ok = false, failure = TweakFailure.Unsupported)
+        }
+        if (!prepare()) return TweakRun(ok = false, failure = TweakFailure.NoPrivilege)
+        return launcherIconController.setHidden(packageName, userId, hidden) { script ->
+            runTweakCommand(script)
+        }
+    }
+
+    private fun canControlLauncherIcons(userId: Int): Boolean =
+        userId == 0 && Process.myUid() / 100_000 == 0
 
     private companion object {
         const val TAG = "RootCantaHandler"
@@ -127,7 +152,9 @@ class RootCantaHandler(
      */
     override suspend fun runTweakCommand(script: String, timeoutMs: Long?): TweakRun {
         if (!prepare()) return TweakRun(ok = false, failure = TweakFailure.NoPrivilege)
-        return super.runTweakCommand(script, timeoutMs)
+        val result = super.runTweakCommand(script, timeoutMs)
+        val timedOut = result.output.contains("超时", ignoreCase = true) && !result.ok
+        return if (timedOut) result.copy(failure = TweakFailure.Timeout) else result
     }
 
     override suspend fun requestAuthorization() {

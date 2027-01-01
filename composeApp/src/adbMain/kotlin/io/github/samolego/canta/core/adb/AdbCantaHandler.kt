@@ -137,12 +137,17 @@ abstract class AdbCantaHandler(private val transport: AdbTransport) : CantaHandl
             // a multi-line script needs no extra quoting here. The ADB path is unbounded today;
             // timeoutMs is accepted here so all routes share one handler contract.
             val result = transport.shell(script, timeoutMs)
+            val timedOut = result.exitCode == -1 &&
+                (result.stderr.contains("timeout", ignoreCase = true) ||
+                    result.stderr.contains("超时", ignoreCase = true))
             TweakRun(
                 ok = result.exitCode == 0,
                 output = listOf(result.stdout, result.stderr)
                     .filter { it.isNotBlank() }
                     .joinToString("\n")
                     .trim(),
+                failure = if (timedOut) TweakFailure.Timeout else null,
+                mayStillRun = timedOut,
             )
         } catch (e: CancellationException) {
             throw e

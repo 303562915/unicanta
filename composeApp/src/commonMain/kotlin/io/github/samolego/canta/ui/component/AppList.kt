@@ -23,9 +23,11 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -45,6 +47,7 @@ import io.github.samolego.canta.data.app.capabilityOf
 import io.github.samolego.canta.data.community.LevelFixResult
 import io.github.samolego.canta.data.community.PackageAdditionsRepository
 import io.github.samolego.canta.data.community.PlanRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
@@ -61,6 +64,14 @@ import io.github.samolego.canta.generated.resources.num_selected_apps
 import io.github.samolego.canta.generated.resources.package_name_copied
 import io.github.samolego.canta.generated.resources.package_report_already
 import io.github.samolego.canta.generated.resources.package_report_ok
+import io.github.samolego.canta.generated.resources.app_launcher_icon_action_hint
+import io.github.samolego.canta.generated.resources.app_launcher_icon_failed
+import io.github.samolego.canta.generated.resources.app_launcher_icon_hidden
+import io.github.samolego.canta.generated.resources.app_launcher_icon_restored
+import io.github.samolego.canta.generated.resources.app_launcher_icon_unavailable
+import io.github.samolego.canta.generated.resources.app_restore_launcher_icon
+import io.github.samolego.canta.generated.resources.app_hide_launcher_icon
+import io.github.samolego.canta.generated.resources.cancel
 import io.github.samolego.canta.generated.resources.select_all
 import io.github.samolego.canta.generated.resources.selected_apps
 import io.github.samolego.canta.ui.AppSort
@@ -131,6 +142,20 @@ fun AppList(
     guideAnchors: MainGuideAnchors? = null,
 ) {
     var showAppDialog by remember { mutableStateOf<AppInfo?>(null) }
+    var launcherActionApp by remember { mutableStateOf<AppInfo?>(null) }
+    var launcherIconHidden by remember { mutableStateOf<Boolean?>(null) }
+    var launcherActionBusy by remember { mutableStateOf(false) }
+
+    LaunchedEffect(launcherActionApp, handler) {
+        val app = launcherActionApp ?: return@LaunchedEffect
+        launcherIconHidden = try {
+            handler.launcherIconHidden(app.packageName)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     // 存的是"弹窗"，所以这里读的是它的反：出厂是"点一下直接进详情页"。
     val appTapOpensDialog by settingsViewModel.appTapOpensDialog.collectAsStateWithLifecycle()
@@ -233,6 +258,73 @@ fun AppList(
                 platform = platform,
                 handler = handler,
                 onDismiss = { showAppDialog = null },
+            )
+        }
+        launcherActionApp?.let { app ->
+            val hidden = launcherIconHidden
+            val launcherControlAvailable = handler.supportsLauncherIconControl && handler.isAuthorized
+            AlertDialog(
+                onDismissRequest = { if (!launcherActionBusy) launcherActionApp = null },
+                title = { Text(app.name) },
+                text = {
+                    Text(
+                        stringResource(
+                            if (hidden == null || !launcherControlAvailable) Res.string.app_launcher_icon_unavailable
+                            else Res.string.app_launcher_icon_action_hint
+                        )
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = hidden != null && launcherControlAvailable && !launcherActionBusy,
+                        onClick = {
+                            val shouldHide = hidden != true
+                            launcherActionBusy = true
+                            scope.launch {
+                                try {
+                                    val result = handler.setLauncherIconHidden(app.packageName, shouldHide)
+                                    if (result.ok) {
+                                        launcherIconHidden = shouldHide
+                                        platform.showMessage(
+                                            getString(
+                                                if (shouldHide) Res.string.app_launcher_icon_hidden
+                                                else Res.string.app_launcher_icon_restored
+                                            )
+                                        )
+                                        launcherActionApp = null
+                                    } else {
+                                        launcherIconHidden = runCatching {
+                                            handler.launcherIconHidden(app.packageName)
+                                        }.getOrNull()
+                                        platform.showMessage(getString(Res.string.app_launcher_icon_failed))
+                                    }
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (_: Exception) {
+                                    launcherIconHidden = runCatching {
+                                        handler.launcherIconHidden(app.packageName)
+                                    }.getOrNull()
+                                    platform.showMessage(getString(Res.string.app_launcher_icon_failed))
+                                } finally {
+                                    launcherActionBusy = false
+                                }
+                            }
+                        },
+                    ) {
+                        Text(
+                            stringResource(
+                                if (hidden == true) Res.string.app_restore_launcher_icon
+                                else Res.string.app_hide_launcher_icon
+                            )
+                        )
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        enabled = !launcherActionBusy,
+                        onClick = { launcherActionApp = null },
+                    ) { Text(stringResource(Res.string.cancel)) }
+                },
             )
         }
 
@@ -433,6 +525,17 @@ fun AppList(
                                 }
                             },
                             onOpen = { openApp(appInfo) },
+                            onLongPress = if (
+                                appType == AppsType.INSTALLED && handler.supportsLauncherIconControl &&
+                                handler.isAuthorized
+                            ) {
+                                {
+                                    launcherIconHidden = null
+                                    launcherActionApp = appInfo
+                                }
+                            } else {
+                                null
+                            },
                             // 只在「已安装」这一格说这件事：另外两格做的是恢复 / 启用，拿卸载与
                             // 停用的判断贴在那两行上只会说错话。而且出厂不画——要它的人在菜单里
                             // 打开那一条（见 [showCapabilityBadges]）。

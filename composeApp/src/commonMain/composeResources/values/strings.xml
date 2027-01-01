@@ -11,6 +11,13 @@
     <string
         name="copy_package_name_to_clipboard"
     >Copy package name to clipboard</string>
+    <string name="app_hide_launcher_icon">Hide home-screen icon</string>
+    <string name="app_restore_launcher_icon">Restore home-screen icon</string>
+    <string name="app_launcher_icon_action_hint">This hides or restores the app’s launcher entry. The app itself stays installed and enabled.</string>
+    <string name="app_launcher_icon_unavailable">No controllable launcher entry was found for this app.</string>
+    <string name="app_launcher_icon_hidden">Home-screen icon hidden</string>
+    <string name="app_launcher_icon_restored">Home-screen icon restored</string>
+    <string name="app_launcher_icon_failed">Could not change the home-screen icon. Check the privileged service and try again.</string>
     <string name="no_description_available">No description available</string>
     <string name="app_settings">App info</string>
     <string name="app_icon">%1$s icon</string>
