@@ -2698,6 +2698,12 @@
     <string name="mp_usage_empty">還沒有人採用這份方案。</string>
     <string name="mp_usage_recent">最近使用：%1$s</string>
     <string name="mp_usage_times">使用 %1$d 次</string>
+    <string name="mp_hero_eyebrow">創作數據</string>
+    <string name="mp_hero_helped">累計幫助</string>
+    <string name="mp_hero_plans">%1$d 個方案</string>
+    <string name="mp_usage_people_unit">人</string>
+    <string name="mp_usage_sorted">依最近使用排序</string>
+    <string name="mp_usage_view_details">查看採用明細</string>
     <string name="mp_test_badge">測試</string>
     <string name="da_just_now">剛剛</string>
     <string name="da_minutes">%1$d分鐘前</string>
@@ -2788,6 +2794,8 @@
     <string name="pf_comments">評論</string>
     <string name="pf_comments_desc">我在別人的方案和應用下寫過的</string>
     <string name="pf_change_avatar">換頭像</string>
+    <string name="pf_avatar_history">歷史頭像</string>
+    <string name="pf_avatar_history_empty">換過頭像後，之前的頭像會出現在這裡。</string>
     <string name="pf_avatar_presets">預設頭像</string>
     <string name="pf_avatar_option">頭像 %1$d</string>
     <string name="pf_avatar_presets_failed">預設頭像載入失敗。</string>

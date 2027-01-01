@@ -3343,7 +3343,15 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     owner = writtenIdentity.owner,
                     emailStore = userEmailStore,
                     devices = devices,
-                    onEmailLogin = { email, password -> settingsViewModel.loginWithEmail(userEmailStore, email, password) },
+                    onEmailLogin = { email, password, userId ->
+                        settingsViewModel.loginWithEmail(userEmailStore, email, password, userId)
+                    },
+                    onEmailCodeLogin = { email, code, userId ->
+                        settingsViewModel.loginWithEmailCode(userEmailStore, email, code, userId)
+                    },
+                    onEmailSwitch = { email, userId ->
+                        settingsViewModel.switchLinkedAccount(userEmailStore, email, userId)
+                    },
                     onSet = { settingsViewModel.setRecoveryCode(it) },
                     onRestore = { settingsViewModel.restoreWithRecoveryCode(it) },
                     onBack = { navController.navigateUp() },
