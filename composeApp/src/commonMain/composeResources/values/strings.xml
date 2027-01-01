@@ -1560,6 +1560,8 @@
     <string name="store_append_codes">Add redemption codes</string>
     <string name="store_codes_hint">%1$d unique codes. Add 1–200 codes at a time, up to 600 characters each.</string>
     <string name="store_sales">Sales history</string>
+    <string name="store_units_sold">Sold</string>
+    <string name="store_points_earned">Points earned</string>
     <string name="store_sales_total">Sold: %1$d · Earned: %2$d points</string>
     <string name="store_sales_empty">No sales yet.</string>
     <string name="store_sales_failed">Could not load sales history.</string>
@@ -3122,6 +3124,17 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="ts_rank_fixes">Fixes</string>
     <string name="ts_rank_posts">Posts</string>
     <string name="ts_rank_sponsors">Sponsors</string>
+    <string name="ts_rank_feedback">Feedback submissions</string>
+    <string name="ts_rank_shared_plans">Public app lists</string>
+    <string name="ts_rank_recommendations">Accepted recommendations</string>
+    <string name="ts_rank_post_replies">Post replies</string>
+    <string name="ts_rank_plan_comments">Plan comments</string>
+    <string name="ts_rank_app_comments">App reviews</string>
+    <string name="ts_rank_recommend_comments">Recommendation comments</string>
+    <string name="ts_rank_airport_comments">Airport comments</string>
+    <string name="ts_rank_description_fixes">Description fixes</string>
+    <string name="ts_rank_level_fixes">Level fixes</string>
+    <string name="ts_rank_package_additions">App additions</string>
     <string name="ts_rank_people">%1$d contributors</string>
     <string name="ts_rank_you">My contribution</string>
     <string name="ts_rank_not_listed">Not ranked yet</string>
@@ -3132,7 +3145,10 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="ts_rank_name_hint">Set a display name to join the public ranking</string>
     <string name="ts_rank_details">View score breakdown</string>
     <string name="ts_rank_detail_title">Contribution score breakdown</string>
-    <string name="ts_rank_detail_rule">Each contribution count multiplied by its weight</string>
+    <string name="ts_rank_detail_rule">Points = count × points per contribution</string>
+    <string name="ts_rank_item">Activity</string>
+    <string name="ts_rank_legacy_comments">Other reviews</string>
+    <string name="ts_rank_legacy_fixes">Other fixes</string>
     <string name="ts_rank_count">Count</string>
     <string name="ts_rank_weight">Each</string>
     <string name="ts_rank_subtotal">Points</string>
