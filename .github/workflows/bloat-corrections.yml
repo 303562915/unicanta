@@ -88,7 +88,7 @@ jobs:
           echo "$RESP"
           # D1 回的是 {success, result:[{results:[...]}]}；把 rows 摘出来，形状对齐 level_fixes.json 的条目。
           ROWS=$(printf '%s' "$RESP" | jq -c '[.result[0].results[]? | {id: .id, pkg: .pkg, removal: .removal, notes: (try ((.notes_json // "{}") | fromjson) catch {})}]')
-          echo "rows=$ROWS" >> "$GITHUB_OUTPUT"
+          printf '%s' "$ROWS" > "$RUNNER_TEMP/vote-rows.json"
 
       # ---------------------------------------------------------------- 新增包那条腿
       # 名单里没有、用户从应用里上报、票够了的包。与级别修正同一个出口（静态文件），
@@ -122,7 +122,7 @@ jobs:
           echo "--- pending additions ---"
           echo "$RESP"
           ROWS=$(printf '%s' "$RESP" | jq -c '[.result[0].results[]? | {id: .id, pkg: .pkg, name: .name, removal: .removal, notes: .notes, author: .author, device: .device, snapshot_generation: .snapshot_generation, published: .published}]')
-          echo "rows=$ROWS" >> "$GITHUB_OUTPUT"
+          printf '%s' "$ROWS" > "$RUNNER_TEMP/addition-rows.json"
 
       # 不再回源 Supabase 取快照行缺失的 device 标签；D1 有就用 D1，没有就留空。
       # ---------------------------------------------------------------- issue 那条腿
@@ -195,8 +195,6 @@ jobs:
       - name: 🧩 Merge into level_fixes.json
         env:
           ISSUE: ${{ github.event.issue.number || inputs.issue }}
-          VOTE_ROWS: ${{ steps.votes.outputs.rows }}
-          ADDITION_ROWS: ${{ steps.additions.outputs.rows }}
           ADDITION_DEVICES: '{}'
         run: |
           set -euo pipefail
@@ -212,7 +210,7 @@ jobs:
           merged_any = False
 
           # ---- 投票通过的（数据库那条腿）
-          rows = json.loads(os.environ.get('VOTE_ROWS') or '[]')
+          rows = json.load(open(os.path.join(os.environ['RUNNER_TEMP'], 'vote-rows.json'), encoding='utf-8'))
           for row in rows:
               pkg = (row.get('pkg') or '').strip()
               removal = (row.get('removal') or '').strip()
@@ -273,7 +271,7 @@ jobs:
           #      （后端票够了 → 静态文件 → 手机下一次核对）本来就走 level_fixes.json。客户端把
           #      「修正表里有、名单里没有」的包当成社区收录的条目画出来（见 BloatOverrides /
           #      withOverrides），所以一份文件就够，不需要第二个源、也不需要多一次联网。
-          additions = json.loads(os.environ.get('ADDITION_ROWS') or '[]')
+          additions = json.load(open(os.path.join(os.environ['RUNNER_TEMP'], 'addition-rows.json'), encoding='utf-8'))
           list_data = json.load(open(os.environ['LIST'], encoding='utf-8'))
 
           def mark_addition(row):
