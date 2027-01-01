@@ -60,6 +60,14 @@ data class InstallAttempt(
     /** 装上了。 */
     val succeeded: Boolean get() = failure == null
 
+    // USER_RESTRICTED alone can also mean a ROM policy refusal, not a user decision.
+    internal val cancelledByUser: Boolean
+        get() = !handedOff && failure != null && (
+            failure.contains("Install canceled by user", ignoreCase = true) ||
+                failure.contains("Install cancelled by user", ignoreCase = true) ||
+                failure.contains("User rejected permissions", ignoreCase = true)
+            )
+
     companion object {
         /** The APK replaced this app. */
         val Success = InstallAttempt()

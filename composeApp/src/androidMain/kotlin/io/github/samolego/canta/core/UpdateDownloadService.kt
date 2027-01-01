@@ -37,11 +37,16 @@ class UpdateDownloadService : Service() {
         private const val ACTION_STOP = "io.github.samolego.canta.action.UPDATE_DOWNLOAD_STOP"
     }
 
+    private var foregroundStarted = false
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
-        runCatching { startDownloadNotification() }.onFailure {
+        runCatching {
+            startDownloadNotification()
+            foregroundStarted = true
+        }.onFailure {
             LogUtils.w(TAG, "启动更新下载前台服务失败：${it.message}")
             stopSelf()
         }
@@ -84,8 +89,14 @@ class UpdateDownloadService : Service() {
         return START_NOT_STICKY
     }
 
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        // Android 15+ can exhaust the dataSync foreground quota while the app is in the background.
+        LogUtils.w(TAG, "下载前台服务达到系统时间限制")
+        stopSelf()
+    }
+
     override fun onDestroy() {
-        stopForeground(STOP_FOREGROUND_REMOVE)
+        if (foregroundStarted) stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
     }
 }
