@@ -148,6 +148,37 @@ describe("title leaderboard", () => {
     expect(board.items[0].titles[0]).toMatchObject({ key: "author", label: "方案作者" });
   });
 
+  it("returns both ranking and recent grants under D1 compound SELECT limits", async ({ onTestFinished }) => {
+    // node:sqlite 的复合查询上限比 D1 高；在 workerd 中执行真实查询。
+    const { Miniflare } = await import("miniflare");
+    const mf = new Miniflare({ modules: true, script: "export default {}", d1Databases: ["DB"] });
+    onTestFinished(() => mf.dispose());
+    const db = await mf.getD1Database("DB");
+    const sqlite = new DatabaseSync(":memory:");
+    onTestFinished(() => sqlite.close());
+    const migrations = new URL("../migrations/", import.meta.url);
+    for (const file of readdirSync(migrations).filter((name) => name.endsWith(".sql")).sort()) {
+      sqlite.exec(readFileSync(new URL(file, migrations), "utf8"));
+    }
+    const schema = sqlite.prepare(`SELECT sql FROM sqlite_schema
+      WHERE type IN ('table','view','index') AND sql IS NOT NULL AND name NOT LIKE 'sqlite_%' ORDER BY rowid`).all();
+    for (let i = 0; i < schema.length; i += 50) {
+      await db.batch(schema.slice(i, i + 50).map(({ sql }) => db.prepare(sql)));
+    }
+    const now = "2026-12-16T00:00:00.000000Z";
+    const stamp = "2026-12-16T00:00:00.000Z";
+    await db.batch([
+      db.prepare("INSERT INTO identity_principal(user_id, display_name, created_at, last_seen_at) VALUES (?, 'Alice', ?, ?)").bind(USER, stamp, stamp),
+      db.prepare("INSERT INTO comments(id, author_id, kind, target, body, created_at) VALUES (1, ?, 'app', 'target', 'text', ?)").bind(USER, now),
+      db.prepare("INSERT INTO shared_plans(id, title, apps_json, author_id, created_at, updated_at) VALUES ('1', 'list', '[{}]', ?, ?, ?)").bind(USER, now, now),
+      db.prepare("INSERT INTO title_grant(owner, title, granted_at) VALUES (?, 'staff', ?)").bind(USER, now),
+    ]);
+    const { status, body } = await get(db, "/api/v1/title-leaderboard");
+    expect(status).toBe(200);
+    expect(body.items).toMatchObject([{ owner: USER, rank: 1, score: 5 }]);
+    expect(body.recent_grants).toMatchObject([{ owner: USER, title: "staff" }]);
+  }, 15000);
+
   it("scores only visible contributions and ranks feedback-only users with the real SQLite query", async ({ onTestFinished }) => {
     const sqlite = new DatabaseSync(":memory:");
     onTestFinished(() => sqlite.close());
