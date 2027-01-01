@@ -6,7 +6,10 @@ import io.github.samolego.canta.ui.screen.salesByDay
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -15,7 +18,11 @@ class OfferSalesTest {
     private suspend fun load(body: String, status: Int = 200, before: Long? = null): SalesResult {
         val client = HttpClient(MockEngine { request ->
             assertEquals("/api/v1/point-offers/manage", request.url.encodedPath)
-            respond(body, HttpStatusCode.fromValue(status))
+            respond(
+                body,
+                HttpStatusCode.fromValue(status),
+                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+            )
         })
         return try {
             CdkStore(CommunityRpc(client, identityToken = { "fixture" })).loadSales(7, before)
