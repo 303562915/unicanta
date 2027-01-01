@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
 // 线上边缘 API 的**逐域验收脚本**：读、身份、写、隐私四项一次跑完。
 //
 // 为什么要有它：这套东西的验收标准是「每域读写/身份/隐私/回滚都有证据」，靠手敲 curl 一次一次贴不现实，
@@ -740,7 +742,7 @@ function cleanupStatements(userIds) {
     // 诊断探针：匹配写入载荷。SQL LIKE 里的下划线是通配符，不能用前缀猜测。
     `delete from update_reports where code = '${PROBE}' and stage = 'check' and outcome = 'ok' and channel = 'dev' and version = '0.0.0' and model = '${PROBE}';`,
     `delete from operation_failures where pkg = '${PROBE}.pkg' and kind = 'uninstall' and app_version = '0.0.0' and message = '${PROBE} 失败' and reason = '${PROBE}' and advice = '${PROBE}';`,
-    `delete from crash_reports where signature = '${PROBE}-sig' and stack = 'at probe' and canta_version = '0.0.0' and platform = 'unknown';`,
+    `delete from crash_reports where signature = '${PROBE}-sig' and stack = 'at probe' and canta_version = '0.0.0' and platform = 'unknown' and os = 'android' and crashed_at = '2026-12-16T00:00:00Z';`,
     `delete from tweak_reports where tweak = '${PROBE}' and code = '${PROBE}' and output = '${PROBE}' and diagnostics = '${PROBE}' and canta_version = '0.0.0' and platform = 'unknown' and stage = 'run' and outcome = 'failed' and level = 'root';`,
     `delete from comment_local_writes where id not in (select id from comments);`,
     `delete from post_likes where post_id in (select id from community_posts where title like '${PROBE}%');`,
@@ -813,7 +815,40 @@ function report() {
   process.exitCode = fail > 0 ? 1 : 0;
 }
 
-main().catch((error) => {
-  console.error(`FAILED: ${error?.message ?? error}`);
-  process.exitCode = 1;
-});
+function testCrashCleanup() {
+  const db = new DatabaseSync(":memory:");
+  try {
+    db.exec(`CREATE TABLE crash_reports (
+      id INTEGER PRIMARY KEY, signature TEXT NOT NULL, stack TEXT NOT NULL,
+      canta_version TEXT NOT NULL, platform TEXT NOT NULL, os TEXT NOT NULL,
+      crashed_at TEXT NOT NULL
+    )`);
+    const insert = db.prepare(`INSERT INTO crash_reports
+      (signature, stack, canta_version, platform, os, crashed_at) VALUES (?, ?, ?, ?, ?, ?)`);
+    const probe = [`${PROBE}-sig`, "at probe", "0.0.0", "unknown", "android", "2026-12-16T00:00:00Z"];
+    insert.run(...probe);
+    insert.run(probe[0], probe[1], probe[2], probe[3], "ios", probe[5]);
+    insert.run(probe[0], probe[1], probe[2], probe[3], probe[4], "2026-12-17T00:00:00Z");
+    const sql = cleanupStatements([]).find((statement) => statement.startsWith("delete from crash_reports "));
+    assert.ok(sql, "cleanup statement exists");
+    db.exec(sql);
+    const rows = db.prepare(`SELECT os, crashed_at FROM crash_reports ORDER BY id`).all()
+      .map((row) => ({ os: row.os, crashed_at: row.crashed_at }));
+    assert.deepEqual(rows, [
+      { os: "ios", crashed_at: "2026-12-16T00:00:00Z" },
+      { os: "android", crashed_at: "2026-12-17T00:00:00Z" },
+    ]);
+    console.log("PASS crash probe cleanup deletes only the exact synthetic payload");
+  } finally {
+    db.close();
+  }
+}
+
+if (args.includes("--test-cleanup")) {
+  testCrashCleanup();
+} else {
+  main().catch((error) => {
+    console.error(`FAILED: ${error?.message ?? error}`);
+    process.exitCode = 1;
+  });
+}
