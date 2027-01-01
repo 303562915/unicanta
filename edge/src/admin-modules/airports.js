@@ -117,7 +117,7 @@ async function airportsV2(env, payload, ctx) {
       stars: Number(row.stars ?? 0), rating_count: Number(row.rating_count ?? 0), source: row.source,
       created_at: row.created_at ?? "", updated_at: row.updated_at ?? "",
       position: row.position === null || row.position === undefined ? null : Number(row.position),
-    })), total?.n ?? 0, paging, { meta: { invite_detection: "仅按 url 字段匹配 code=/aff=/invite=/invite_code= 或 /i/ /r/" } }));
+    })), total?.n ?? 0, paging, { meta: { invite_detection: "仅按 url 字段匹配 code=/aff=/invite=/invite_code= 或 /i/ /r/ /r?c=" } }));
   } catch {
     return unavailable();
   }
