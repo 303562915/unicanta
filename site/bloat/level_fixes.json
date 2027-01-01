@@ -1,6 +1,6 @@
 {
   "about": "Removal-level corrections for the package list, published here so a fix reaches every phone within a week without a release. Same shape as the bundled files/bloat_overrides.json: packages -> {removal, notes{lang}, source, issue}. source=maintainer means we wrote it after confirming on real hardware; source=community means it came in through the level-correction issue form and bloat-corrections.yml checked it. The app lays this file over the bundled table, so an entry here wins.",
-  "version": 56,
+  "version": 57,
   "updated": "2027-01-01",
   "packages": {
     "com.qualcomm.location": {
@@ -2956,6 +2956,96 @@
       "notes": {
         "zh": "Moto 换机：com.motorola.cn.devicemigration\n \n类型：摩托罗拉国行系统应用，不是 RRO。\n​\n对应功能：Moto 换机 / 设备迁移。\n​\n作用：在新旧手机之间迁移联系人、短信、通话记录、照片、视频、音乐、文档和已安装应用；也可能出现在开机设置向导里。\n\n卸载后果：Moto 换机入口可能消失，无法再用它迁移数据。\n​\n日常通话、短信、Wi‑Fi 一般不受影响。\n​\n开机向导里的“从旧手机复制数据”也可能不可用。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
         "en": "Moto 换机：com.motorola.cn.devicemigration\n \n类型：摩托罗拉国行系统应用，不是 RRO。\n​\n对应功能：Moto 换机 / 设备迁移。\n​\n作用：在新旧手机之间迁移联系人、短信、通话记录、照片、视频、音乐、文档和已安装应用；也可能出现在开机设置向导里。\n\n卸载后果：Moto 换机入口可能消失，无法再用它迁移数据。\n​\n日常通话、短信、Wi‑Fi 一般不受影响。\n​\n开机向导里的“从旧手机复制数据”也可能不可用。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.qualcomm.qti.gpudrivers.taro.api32": {
+      "removal": "Unsafe",
+      "source": "community",
+      "issue": 0,
+      "name": "高通 Taro 平台 Adreno GPU 驱动声明包（API32），8KB 但系统图形驱动依赖，不建议卸载或停用。",
+      "notes": {
+        "zh": "高通 Taro 平台 Adreno GPU 驱动声明包（API32），8KB 但系统图形驱动依赖，不建议卸载或停用。：总库没有（Redmi Note 12 Turbo · HyperOS 3.0.5 · Android 15；社区上报 by zh）",
+        "en": "高通 Taro 平台 Adreno GPU 驱动声明包（API32），8KB 但系统图形驱动依赖，不建议卸载或停用。：总库没有（Redmi Note 12 Turbo · HyperOS 3.0.5 · Android 15；社区上报 by zh）"
+      }
+    },
+    "com.probe.canta.missing": {
+      "removal": "Unsafe",
+      "source": "community",
+      "issue": 0,
+      "name": "__probe name",
+      "notes": {
+        "zh": "__probe name：__probe 说明文字（社区上报 by anonymous）",
+        "en": "__probe name：__probe 说明文字（社区上报 by anonymous）"
+      }
+    },
+    "com.xiaomi.app.toolbox": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "Toolbox",
+      "notes": {
+        "zh": "Toolbox：com.xiaomi.app.toolbox （小米 / HyperOS）\n \n类型：小米 OEM 预装组件，不是 RRO。\n\n可能功能：应用 / 侧边工具箱，可能参与应用快捷入口、侧边栏、游戏 / 视频 / 通话工具箱。\n\n卸载后果：侧边栏、应用快捷方式、游戏 / 视频 / 通话工具箱可能消失或异常。（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）",
+        "en": "Toolbox：com.xiaomi.app.toolbox （小米 / HyperOS）\n \n类型：小米 OEM 预装组件，不是 RRO。\n\n可能功能：应用 / 侧边工具箱，可能参与应用快捷入口、侧边栏、游戏 / 视频 / 通话工具箱。\n\n卸载后果：侧边栏、应用快捷方式、游戏 / 视频 / 通话工具箱可能消失或异常。（Xiaomi 15 · HyperOS 4.0.5 · Android 17；社区上报 by 小米15 HyperOS 4.0.5.0）"
+      }
+    },
+    "com.vivo.gamelib": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "GameLib",
+      "notes": {
+        "zh": "GameLib：这是iQOO 游戏调度优化用的（iQOO 15 · Funtouch OS 17.0 · Android 17；社区上报 by Yanni）",
+        "en": "GameLib：这是iQOO 游戏调度优化用的（iQOO 15 · Funtouch OS 17.0 · Android 17；社区上报 by Yanni）"
+      }
+    },
+    "com.vivo.aiservice": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "AIService",
+      "notes": {
+        "zh": "AIService：com.vivo.aiservice  是 vivo 的 AI 服务组件。\n \n作用\n \n- 提供系统级智能能力，例如应用学习、场景识别、智能推荐、AI 辅助等\n​\n- 可能配合  com.vivo.aiengine 、蓝心小 V、原子通知等功能使用\n​\n- 它本身不是一个普通桌面应用，主要在后台运行\n \n禁用影响\n \n- 基础通话、上网、应用使用通常不受影响\n​\n- 智能推荐、应用学习、部分 AI 功能可能失效\n​\n- 可能减少后台分析、耗电和发热\n​\n- 但部分系统功能或 AI 助手体验可能异常（iQOO Z8x · Funtouch OS 13.5 · Android 13；社区上报 by #40862）",
+        "en": "AIService：com.vivo.aiservice  是 vivo 的 AI 服务组件。\n \n作用\n \n- 提供系统级智能能力，例如应用学习、场景识别、智能推荐、AI 辅助等\n​\n- 可能配合  com.vivo.aiengine 、蓝心小 V、原子通知等功能使用\n​\n- 它本身不是一个普通桌面应用，主要在后台运行\n \n禁用影响\n \n- 基础通话、上网、应用使用通常不受影响\n​\n- 智能推荐、应用学习、部分 AI 功能可能失效\n​\n- 可能减少后台分析、耗电和发热\n​\n- 但部分系统功能或 AI 助手体验可能异常（iQOO Z8x · Funtouch OS 13.5 · Android 13；社区上报 by #40862）"
+      }
+    },
+    "com.mediatek.op01.telecom": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "OP01Telecom",
+      "notes": {
+        "zh": "OP01Telecom：怀疑是移动reg冻结后云端下发的新的（Xiaomi 12 Pro Dimensity · MIUI 130 · Android 12；社区上报 by #41341）",
+        "en": "OP01Telecom：怀疑是移动reg冻结后云端下发的新的（Xiaomi 12 Pro Dimensity · MIUI 130 · Android 12；社区上报 by #41341）"
+      }
+    },
+    "com.mediatek.op09clib.telecom": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "OP09ClibTelecom",
+      "notes": {
+        "zh": "OP09ClibTelecom：怀疑是移动reg冻结后云端下发的新的（Xiaomi 12 Pro Dimensity · MIUI 130 · Android 12；社区上报 by #41341）",
+        "en": "OP09ClibTelecom：怀疑是移动reg冻结后云端下发的新的（Xiaomi 12 Pro Dimensity · MIUI 130 · Android 12；社区上报 by #41341）"
+      }
+    },
+    "com.mediatek.op09clib.phone.plugin": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "OP09ClibTeleService",
+      "notes": {
+        "zh": "OP09ClibTeleService：怀疑是移动reg冻结后云端下发的新的（Xiaomi 12 Pro Dimensity · MIUI 130 · Android 12；社区上报 by #41341）",
+        "en": "OP09ClibTeleService：怀疑是移动reg冻结后云端下发的新的（Xiaomi 12 Pro Dimensity · MIUI 130 · Android 12；社区上报 by #41341）"
+      }
+    },
+    "com.mediatek.op01.phone.plugin": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "OperatorPlugin",
+      "notes": {
+        "zh": "OperatorPlugin：怀疑是移动reg冻结后云端下发的新的（Xiaomi 12 Pro Dimensity · MIUI 130 · Android 12；社区上报 by #41341）",
+        "en": "OperatorPlugin：怀疑是移动reg冻结后云端下发的新的（Xiaomi 12 Pro Dimensity · MIUI 130 · Android 12；社区上报 by #41341）"
       }
     }
   }
