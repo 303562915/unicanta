@@ -9,6 +9,7 @@ import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.Process
 import android.provider.Settings
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -377,6 +378,30 @@ class AndroidCantaHandler(
 
     /** The tools page's scripts need a shell; Shizuku's user service is the only one Canta has. */
     private val shell by lazy { ShizukuShell.shared(context) }
+    private val launcherIconController by lazy { LauncherIconController(context) }
+
+    override val supportsLauncherIconControl: Boolean
+        get() = canControlLauncherIcons(selectedUserId)
+
+    override suspend fun launcherIconHidden(packageName: String): Boolean? {
+        val userId = selectedUserId
+        return if (canControlLauncherIcons(userId)) launcherIconController.hidden(packageName) else null
+    }
+
+    override suspend fun setLauncherIconHidden(packageName: String, hidden: Boolean): TweakRun {
+        val userId = selectedUserId
+        if (!canControlLauncherIcons(userId)) {
+            return TweakRun(ok = false, failure = TweakFailure.Unsupported)
+        }
+        if (!isAuthorized) return TweakRun(ok = false, failure = TweakFailure.NoPrivilege)
+        return launcherIconController.setHidden(packageName, userId, hidden) { script ->
+            runTweakCommand(script)
+        }
+    }
+
+    private fun canControlLauncherIcons(userId: Int): Boolean =
+        userId == 0 && Process.myUid() / 100_000 == 0 &&
+            runCatching { Shizuku.getUid() == 0 }.getOrDefault(false)
 
     override val supportsTweakCommands: Boolean get() = true
 

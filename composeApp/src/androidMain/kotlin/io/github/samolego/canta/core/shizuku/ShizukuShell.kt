@@ -9,7 +9,9 @@ import io.github.samolego.canta.core.TweakFailure
 import io.github.samolego.canta.core.TweakRun
 import io.github.samolego.canta.util.LogUtils
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
@@ -101,6 +103,12 @@ class ShizukuShell private constructor(private val context: Context) {
      * 的 scope 会等所有子协程结束——那正好是这里唯一不能做的事。
      */
     private val callScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private val runLock = Mutex()
+    private val commandLock = Mutex()
+    @Volatile
+    private var outstandingCall: Deferred<TweakRun>? = null
+    @Volatile
+    private var outstandingScript: String? = null
 
     private val args: Shizuku.UserServiceArgs by lazy {
         Shizuku.UserServiceArgs(ComponentName(context.packageName, ShellUserService::class.java.name))
@@ -138,7 +146,37 @@ class ShizukuShell private constructor(private val context: Context) {
      * busy phone legitimately takes a minute, while a shell whose user service died never answers at
      * all. Callers that run something long pass their own number; everything else keeps the default.
      */
-    suspend fun run(script: String, timeoutMs: Long = RUN_TIMEOUT_MS): TweakRun {
+    suspend fun run(script: String, timeoutMs: Long = RUN_TIMEOUT_MS): TweakRun =
+        runLock.withLock { runLocked(script, timeoutMs) }
+
+    private suspend fun runLocked(script: String, timeoutMs: Long): TweakRun {
+        var replayed: TweakRun? = null
+        if (outstandingCall != null) {
+            val oldCall = outstandingCall
+            val oldScript = outstandingScript
+            if (oldCall != null && !oldCall.isCompleted) {
+                val finished = withTimeoutOrNull(timeoutMs) {
+                    runCatching { oldCall.await() }
+                    true
+                } == true
+                if (!finished) {
+                    return TweakRun(
+                        ok = false,
+                        output = "Previous Shizuku command is still running",
+                        failure = TweakFailure.Timeout,
+                        mayStillRun = true,
+                    )
+                }
+            }
+            if (oldCall != null && oldScript == script) {
+                replayed = runCatching { oldCall.await() }.getOrNull()
+            }
+            outstandingCall = null
+            outstandingScript = null
+            if (replayed != null) {
+                return replayed.copy(replayedPriorCall = true)
+            }
+        }
         val remote = binder ?: run {
             // Shizuku 根本没在运行（没启动 / 用户关掉了）：连 `bindUserService` 都不必试。
             //
@@ -172,16 +210,27 @@ class ShizukuShell private constructor(private val context: Context) {
             )
         }
         // 在单独的 scope 上等：超时之后这次调用就此作废，不会再挂着界面。
-        val call = callScope.async { transact(remote, script) }
+        val call = callScope.async {
+            commandLock.withLock { transact(remote, script) }
+        }
+        outstandingCall = call
+        outstandingScript = script
         val answer = withTimeoutOrNull(timeoutMs) { call.await() }
         if (answer == null) {
-            // 这次没答上来：丢掉这个 binder，下一次重新绑（绑不上的话就是我们自己给的那句
-            // 「没有响应」，而不是一条永远转不完的进度）。
+            // Binder.transact cannot be cancelled by the waiting caller. Keep its deferred so the
+            // next operation waits for completion instead of overtaking this command.
             binder = null
             lastBindError = "${timeoutMs / 1000} 秒内没有回复"
             LogUtils.w(TAG, "The shell service did not answer within ${timeoutMs}ms")
-            return TweakRun(ok = false, output = lastBindError, failure = TweakFailure.Timeout)
+            return TweakRun(
+                ok = false,
+                output = lastBindError,
+                failure = TweakFailure.Timeout,
+                mayStillRun = true,
+            )
         }
+        outstandingCall = null
+        outstandingScript = null
         return answer
     }
 

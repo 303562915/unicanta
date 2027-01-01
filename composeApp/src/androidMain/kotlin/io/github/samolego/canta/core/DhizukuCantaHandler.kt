@@ -163,6 +163,13 @@ class DhizukuCantaHandler(
     /** The tools page needs a shell; a device owner is not one. The page hides itself on this flag. */
     override val supportsTweakCommands: Boolean get() = false
 
+    override val supportsLauncherIconControl: Boolean get() = false
+
+    override suspend fun launcherIconHidden(packageName: String): Boolean? = null
+
+    override suspend fun setLauncherIconHidden(packageName: String, hidden: Boolean): TweakRun =
+        TweakRun(ok = false, failure = TweakFailure.Unsupported)
+
     override suspend fun runTweakCommand(script: String, timeoutMs: Long?): TweakRun =
         TweakRun(ok = false, failure = TweakFailure.Unsupported)
 
