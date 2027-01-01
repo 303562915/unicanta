@@ -2468,9 +2468,10 @@ class AndroidCantaPlatform(
         downloadUpdateLocked(url, fileName, onProgress, partSuffix, cacheKey)
     }
 
+    override val supportsApkDownload: Boolean get() = true
+
     /**
-     * 推荐应用的安装包：先试分段并发（见 [downloadSegmented]），这条路不通就安静地退回单流
-     * [downloadUpdate]。
+     * 推荐应用的安装包：先试分段并发（见 [downloadSegmented]），这条路不通就安静地退回单流。
      *
      * 为什么要分开：推荐榜里有一批几十上百兆的包（Bitwarden 98 MB、CyIME 83 MB、syncthing
      * 51 MB），单连接在移动网络上跑不满带宽；而自更新包只有十几兆，多连接带来的收益抵不过
@@ -2486,12 +2487,16 @@ class AndroidCantaPlatform(
         partSuffix: String,
     ): UpdateDownload {
         val segmented = downloadSegmented(url, fileName, onProgress, partSuffix)
-        if (segmented != null) {
+        val result = if (segmented != null) {
             LogUtils.i(LogUtils.UPDATE_TAG, "分段下载完成：$fileName")
-            return segmented
+            segmented
+        } else updateDownload.withLock {
+            LogUtils.i(LogUtils.UPDATE_TAG, "分段下载不可用，退回单流：$fileName")
+            downloadUpdateLocked(url, fileName, onProgress, partSuffix, heartbeat = true)
         }
-        LogUtils.i(LogUtils.UPDATE_TAG, "分段下载不可用，退回单流：$url")
-        return downloadUpdate(url, fileName, onProgress, partSuffix)
+        // 只在完整落盘后才清理其它源留下的临时文件。
+        if (result is UpdateDownload.Done) withContext(Dispatchers.IO) { discardApkPartial(fileName) }
+        return result
     }
 
     /**
@@ -2600,13 +2605,19 @@ class AndroidCantaPlatform(
                 }
             }
             val received = AtomicLong(offsets.sum())
-            val reported = AtomicLong(-1L)
-            // 四个协程会同时回调：进度写的是界面状态，串起来再报，免得同一帧被写四次。
+            var reported = -1L
+            var lastReportAt = 0L
+            // 四个协程会同时回调；大 APK 不到下一个百分点也要定期报告字节数，避免误判停滞。
             val reporter = Any()
             fun report() = synchronized(reporter) {
                 val have = received.get()
                 val step = (have * 100) / total
-                if (reported.getAndSet(step) != step) onProgress(have, total)
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (step != reported || now - lastReportAt >= 250L) {
+                    reported = step
+                    lastReportAt = now
+                    onProgress(have, total)
+                }
             }
             onProgress(received.get(), total)
             coroutineScope {
@@ -2692,6 +2703,7 @@ class AndroidCantaPlatform(
         onProgress: (received: Long, total: Long) -> Unit,
         partSuffix: String = "",
         cacheKey: String = "",
+        heartbeat: Boolean = false,
     ): UpdateDownload = withContext(Dispatchers.IO) {
         val directory = context.getExternalFilesDir("updates") ?: context.filesDir
         if (!directory.exists() && !directory.mkdirs() && !directory.isDirectory) {
@@ -2764,7 +2776,7 @@ class AndroidCantaPlatform(
             for (attempt in 1..DOWNLOAD_ATTEMPTS) {
                 coroutineContext.ensureActive()
                 try {
-                    val written = transferOnce(client, url, partial, onProgress)
+                    val written = transferOnce(client, url, partial, onProgress, heartbeat)
                     coroutineContext.ensureActive()
                     if (!isCompleteApk(partial)) {
                         // A resumed file can be a good prefix with a bad tail: a proxy that
@@ -2854,6 +2866,7 @@ class AndroidCantaPlatform(
         url: String,
         partial: File,
         onProgress: (received: Long, total: Long) -> Unit,
+        heartbeat: Boolean,
     ): Long {
         val have = if (partial.isFile) partial.length() else 0L
         return client.prepareGet(url) {
@@ -2901,6 +2914,7 @@ class AndroidCantaPlatform(
             val buffer = ByteArray(DOWNLOAD_CHUNK_BYTES)
             var received = if (resumed) have else 0L
             var reported = -1L
+            var lastReportAt = 0L
             FileOutputStream(partial, resumed).use { out ->
                 // Say where the transfer starts before the first byte: after a retry the page keeps
                 // the percentage it had instead of falling back to a spinner.
@@ -2915,8 +2929,10 @@ class AndroidCantaPlatform(
                     // Report once per percent of an announced size, and once per chunk when there
                     // is no size to divide by; a per-byte callback is just churn.
                     val step = if (total > 0) (received * 100) / total else received / DOWNLOAD_CHUNK_BYTES
-                    if (step != reported) {
+                    val now = if (heartbeat) android.os.SystemClock.elapsedRealtime() else 0L
+                    if (step != reported || (heartbeat && now - lastReportAt >= 250L)) {
                         reported = step
+                        lastReportAt = now
                         onProgress(received, total)
                     }
                 }

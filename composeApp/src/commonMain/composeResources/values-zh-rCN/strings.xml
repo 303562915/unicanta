@@ -2292,6 +2292,8 @@
     <string name="rd_apk_offline">社区后端没连上，这个仓库的 APK 查不了。</string>
     <string name="rd_apk_no_version">这个通道里没有版本，换上面那一格再选。</string>
     <string name="rd_apk_no_package">这一版没有可安装的包，换一个版本。</string>
+    <string name="rd_switch_route">换源</string>
+    <string name="rd_testing_routes">正在测速…</string>
     <string name="rd_mirror">图床 · %1$s</string>
     <string name="rd_image_failed">图片加载失败</string>
     <string name="rd_loading_short">加载中…</string>

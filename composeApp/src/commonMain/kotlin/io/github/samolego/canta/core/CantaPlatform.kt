@@ -439,6 +439,9 @@ interface CantaPlatform {
         cacheKey: String = "",
     ): UpdateDownload = UpdateDownload.Failed(UpdateDownloadFailure.UNSUPPORTED)
 
+    /** 是否支持原生推荐 APK 下载；不支持的平台也不应向下载源发测速请求。 */
+    val supportsApkDownload: Boolean get() = false
+
     /**
      * 下载一个**第三方应用**的安装包（社区推荐页直装用这条）。
      *
