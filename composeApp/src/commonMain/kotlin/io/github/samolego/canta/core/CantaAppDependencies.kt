@@ -26,6 +26,7 @@ import io.github.samolego.canta.data.community.ConversationCache
 import io.github.samolego.canta.data.community.ConversationStore
 import io.github.samolego.canta.data.community.FavoriteUpdateStore
 import io.github.samolego.canta.data.community.ImageStore
+import io.github.samolego.canta.data.community.InboxSummaryStore
 import io.github.samolego.canta.data.community.PlanCache
 import io.github.samolego.canta.data.community.PlanSavedStore
 import io.github.samolego.canta.data.community.SharedPlanSavedStore
@@ -118,6 +119,7 @@ class CantaAppDependencies(
     val httpClient: HttpClient,
     /** Local-only language-learning progress; constructed lazily only when the opt-in mode is used. */
     val learningStorage: AppBlobStorage? = null,
+    val inboxSummaryStore: InboxSummaryStore? = null,
 )
 
 /** Names of the persisted blobs; each platform maps them to a file or storage key. */
@@ -150,6 +152,7 @@ object StoredData {
 
     /** 消息页上一次画出来的那份会话列表：冷启动时先画它，不等网络（见 [ConversationStore]）。 */
     const val CONVERSATIONS = "conversations.json"
+    const val INBOX_SUMMARY = "inbox_summary.json"
 
     /** 最近几个会话的最后几条消息：点进会话时先画它（见 [ChatMessageStore]）。 */
     const val CHAT_MESSAGES = "chat_messages.json"
@@ -339,6 +342,7 @@ fun cantaAppDependencies(
         packageTelemetry = PackageTelemetry(cantaHandler, telemetry, settings),
         notes = AppNoteStore(storage(StoredData.APP_NOTES)),
         planCache = PlanCache(storage(StoredData.PLAN_CACHE)),
+        inboxSummaryStore = InboxSummaryStore(storage(StoredData.INBOX_SUMMARY)),
         history = history,
         deletionList = DeletionListStore(
             storage(StoredData.DELETION_LIST),

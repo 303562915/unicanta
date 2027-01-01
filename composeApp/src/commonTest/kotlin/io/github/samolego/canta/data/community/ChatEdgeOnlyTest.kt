@@ -5,6 +5,7 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.respondError
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.runBlocking
@@ -24,6 +25,17 @@ import kotlin.test.assertTrue
 class ChatEdgeOnlyTest {
 
     private val jsonHeaders = headersOf(HttpHeaders.ContentType, "application/json")
+
+    @Test
+    fun conversationRefreshDistinguishesOfflineFromAuthoritativeEmpty() = runBlocking {
+        val offline = repository(MockEngine { throw IllegalStateException("offline") })
+        assertNull(offline.conversationsForOrNull("10001"))
+        fun reply(body: String) = repository(MockEngine { respond(body, HttpStatusCode.OK, jsonHeaders) })
+        assertNull(reply("{}").conversationsForOrNull("10001"))
+        assertNull(reply("not-json").conversationsForOrNull("10001"))
+        assertEquals(emptyList<Conversation>(), reply("[]").conversationsForOrNull("10001"))
+        assertEquals(12L, reply("""[{"id":12,"kind":"group"}]""").conversationsForOrNull("10001")?.single()?.id)
+    }
 
     private fun repository(engine: MockEngine): SocialRepository =
         SocialRepository(
@@ -104,6 +116,27 @@ class ChatEdgeOnlyTest {
         assertEquals(0, supabaseCalls, "主页资料只走边缘，不再回落 user_profile")
         assertNotNull(repo.lastError)
         assertFalse(repo.lastFailureWasNetwork)
+    }
+
+    @Test
+    fun failedChatImageUploadNeverRegistersAnUnverifiedImageUrl() = runBlocking {
+        val requests = mutableListOf<HttpMethod>()
+        val engine = MockEngine { request ->
+            requests += request.method
+            respondError(HttpStatusCode.NotFound)
+        }
+        val repo = repository(engine)
+
+        assertNull(
+            repo.reuseOrUploadChatImage(
+                conversationId = 12L,
+                day = "2026-12-31",
+                digest = "a".repeat(64),
+                bytes = byteArrayOf(1, 2, 3),
+                recentImageUrls = emptyList(),
+            ),
+        )
+        assertEquals(listOf(HttpMethod.Head, HttpMethod.Post, HttpMethod.Head), requests)
     }
 
     @Test

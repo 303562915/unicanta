@@ -135,6 +135,9 @@ import io.github.samolego.canta.data.community.FavoritesSyncApi
 import io.github.samolego.canta.data.community.MAIL_PREF_AIRPORT_PREFIX
 import io.github.samolego.canta.data.community.MAIL_PREF_APP_PREFIX
 import io.github.samolego.canta.data.community.UserEmailStore
+import io.github.samolego.canta.data.community.AccountDevices
+import io.github.samolego.canta.ui.screen.AccountCenter
+import io.github.samolego.canta.ui.screen.AccountRoute
 import io.github.samolego.canta.data.community.refreshFavoriteAirportUpdates
 import io.github.samolego.canta.data.community.refreshFavoriteAppUpdates
 import io.github.samolego.canta.data.community.refreshFavoriteUpdates
@@ -238,6 +241,7 @@ import io.github.samolego.canta.ui.screen.HaokaUpdatesScreen
 import io.github.samolego.canta.ui.screen.CommentJuryScreen
 import io.github.samolego.canta.ui.screen.StoreScreen
 import io.github.samolego.canta.ui.screen.ChatScreen
+import io.github.samolego.canta.ui.screen.resolvedChatIsGroup
 import io.github.samolego.canta.ui.screen.PendingChatImageCache
 import io.github.samolego.canta.ui.screen.CreateGroupScreen
 import io.github.samolego.canta.ui.screen.GroupMembersScreen
@@ -1425,8 +1429,10 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     //
     // A backend older than that function still answers `comments_replies_to`, so the fallback counts
     // one page of replies and keeps the dot's old meaning instead of never lighting up.
-    var inboxSummary by remember { mutableStateOf<InboxSummary?>(null) }
-    var inboxSummaryError by remember { mutableStateOf(false) }
+    val identityUserId = myOwner
+    var inboxSeenAt by remember { mutableStateOf("") }
+    var inboxSummary by remember(identityUserId, inboxSeenAt) { mutableStateOf<InboxSummary?>(null) }
+    var inboxSummaryError by remember(identityUserId, inboxSeenAt) { mutableStateOf(false) }
     var inboxSummaryRetry by remember { mutableIntStateOf(0) }
     val unreadReplies = inboxSummary?.total ?: 0
     // Unread direct messages and group messages, counted apart from the news above: the bar entry
@@ -1447,7 +1453,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     var chatsCountedAt by remember { mutableStateOf(0L) }
     // 上一次那一趟计数是在哪个页面上跑的：切页之后不能因为「十秒内」就沿用上一页那份。
     var chatsCountedOn by remember { mutableStateOf<String?>(null) }
-    var inboxSeenAt by remember { mutableStateOf("") }
     LaunchedEffect(Unit) {
         deps.notes.ensureReady()
         inboxSeenAt = deps.notes.inboxSeenAt.value
@@ -1484,7 +1489,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     // 里没有它 —— 消息页就一直挂着「CF inbox refresh failed」直到三分钟那一拍。
     // `identity.known` 为假时这一趟干脆不请求：未登记的 token 必然 401，等 identityUserId
     // 写下来这个 effect 自己会重跑；请求本身也留了重试，冷启动的网络抖动不会立刻变成报错。
-    val identityUserId by settingsViewModel.identityUserId.collectAsStateWithLifecycle()
     // 互动消息的已读游标：账号名下存了一份（D1 `inbox_seen_kinds`），本机也存一份。
     // 身份确定后对一次账：先把服务端的四栏游标并进本机（只前进），本机更新过位置后再推回服务端
     // （升级前没同步过的本地游标、别的设备读到的位置靠这一下补齐）。重装 / 清数据后本机是空的，
@@ -1522,10 +1526,16 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
         if (!countsHere) return@LaunchedEffect
         deps.notes.ensureReady()
         val identity = DeviceIdentity.current(deps.settings)
-        if (!identity.known) return@LaunchedEffect
+        if (!identity.known || identity.userId != identityUserId) return@LaunchedEffect
         val owner = identity.owner
         val seenAt = deps.notes.inboxSeenAt.value
-        inboxSeenAt = seenAt
+        if (inboxSeenAt != seenAt) {
+            inboxSeenAt = seenAt
+            return@LaunchedEffect // 游标更新后由新 effect 恢复对应快照。
+        }
+        if (inboxSummary == null) {
+            inboxSummary = deps.inboxSummaryStore?.read(identityUserId, seenAt)
+        }
         inboxSummaryError = false
         var freshSummary: InboxSummary? = null
         var attempt = 0
@@ -1537,6 +1547,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
         if (freshSummary != null) {
             inboxSummary = freshSummary
             inboxSummaryError = false
+            deps.inboxSummaryStore?.save(identityUserId, seenAt, freshSummary)
         } else {
             // 拉不到不抹掉上一份摘要（有的话）：一次失败不改已经显示的数字，只把错误挂出来。
             inboxSummaryError = true
@@ -1554,12 +1565,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
             } else {
                 chatsCountedAt = now
                 chatsCountedOn = currentRoute
-                val rows = socialRepository.conversationsFor(owner)
-                // 拉失败时它回的是空列表，不是「一个会话都没有」。照它写等于把消息页刚推上来的
-                // 真数字擦成 0，而且同一个页面十秒内不会再问一次——只在请求真的成功时才写。
-                if (socialRepository.lastError == null && !socialRepository.lastFailureWasNetwork) {
-                    ChatUnread.from(rows)
-                }
+                socialRepository.conversationsForOrNull(owner)?.let { rows -> ChatUnread.from(rows) }
             }
         }
     }
@@ -1973,6 +1979,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
             LocalGlassMenuHost provides glassMenuHost,
             LocalReportComment provides { kind, target, comment ->
                 val result = communityRepository.reportComment(kind, target, comment.id)
+                if (result != null) ScreenCache.removeWithPrefix("screen:comment_jury:")
                 platform.showMessage(
                     if (result != null) txtReportSubmitted else (communityRepository.lastError ?: txtReportFailed),
                 )
@@ -2274,7 +2281,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 // description corrections and the comments are; the arrangement is a stored setting,
                 // so the page opens the way it was left rather than resetting to the grid.
                 var recommendAuthor by remember { mutableStateOf("") }
-                var recommendIdentity by remember { mutableStateOf("") }
+                var recommendIdentity by remember(writtenIdentity) { mutableStateOf(writtenIdentity.owner.ifEmpty { writtenIdentity.token }) }
                 // 分享方案要写机型与 ROM：读的人靠这两个字段判断这份清单能不能照抄。
                 var recommendModel by remember { mutableStateOf("") }
                 var recommendRom by remember { mutableStateOf("") }
@@ -2463,7 +2470,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     runCatching { a.read { if (contains("planId")) getString("planId") else null } }.getOrNull()
                 }?.toLongOrNull() ?: 0L
                 var planAuthor by remember { mutableStateOf("") }
-                var planIdentity by remember { mutableStateOf("") }
+                var planIdentity by remember(writtenIdentity) { mutableStateOf(writtenIdentity.owner.ifEmpty { writtenIdentity.token }) }
                 LaunchedEffect(Unit) {
                     planAuthor = DeviceIdentity.displayName(deps.settings)
                     val identity = DeviceIdentity.current(deps.settings)
@@ -3013,14 +3020,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 )
             }
             backPreviewComposable(route = Screen.CommentJury.route) {
-                var juryVoter by remember { mutableStateOf("") }
-                LaunchedEffect(Unit) {
-                    val identity = DeviceIdentity.current(deps.settings)
-                    juryVoter = identity.owner.ifEmpty { identity.token }
-                }
                 CommentJuryScreen(
                     repository = communityRepository,
-                    viewer = juryVoter,
+                    viewer = writtenIdentity.owner,
                     onNavigateBack = { navController.navigateUp() },
                     onMessage = { line -> platform.showMessage(line) },
                     onPendingSeen = { reportId -> settingsViewModel.saveCommentJurySeenReportId(reportId) },
@@ -3210,6 +3212,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onOpenAbout = { navController.navigate(Screen.About.route) },
                     // 身份卡上的**头像**与**右边那支笔**才进改资料那一页：改名与换头像都在那儿。
                     onOpenProfile = { navController.navigate(Screen.Profile.route) },
+                    onOpenAccount = { navController.navigate(AccountRoute) },
                     // 身份卡正文（名字那一片）去**我自己的个人主页**：别人点我名字看到的就是那一页
                     // （作品、收藏、关注、留言）。
                     //
@@ -3305,6 +3308,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 BatteryHealthScreen(
                     platform = platform,
                     store = batteryHealthStore,
+                    owner = writtenIdentity.owner,
                     onNavigateBack = { navController.navigateUp() },
                 )
             }
@@ -3326,13 +3330,26 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onOpenProfile = { profileOwner -> navController.navigate(Screen.Uploader.routeFor(profileOwner)) },
                 )
             }
+            backPreviewComposable(route = AccountRoute) {
+                val devices = remember {
+                    AccountDevices(deps.httpClient, { DeviceIdentity.ensure(deps.settings) }, { platform.deviceKey() })
+                }
+                AccountCenter(
+                    owner = writtenIdentity.owner,
+                    emailStore = userEmailStore,
+                    devices = devices,
+                    onEmailLogin = { email, password -> settingsViewModel.loginWithEmail(userEmailStore, email, password) },
+                    onSet = { settingsViewModel.setRecoveryCode(it) },
+                    onRestore = { settingsViewModel.restoreWithRecoveryCode(it) },
+                    onBack = { navController.navigateUp() },
+                )
+            }
             backPreviewComposable(route = Screen.Profile.route) {
                 val profileIdentity = writtenIdentity
                 var profilePlanCount by remember(profileIdentity) { mutableStateOf<Int?>(null) }
                 var profileCommentCount by remember(profileIdentity) { mutableStateOf<Int?>(null) }
                 var profileBio by remember(profileIdentity) { mutableStateOf("") }
                 val myName by settingsViewModel.userName.collectAsStateWithLifecycle()
-                val recoveryCodeSet by settingsViewModel.recoveryCodeSet.collectAsStateWithLifecycle()
                 LaunchedEffect(profileIdentity) {
                     val owner = profileIdentity.owner
                     if (owner.isNotEmpty()) {
@@ -3352,14 +3369,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     }
                 }
                 ProfileScreen(
-                    // 恢复码那一行要显示「已设置 / 未设置」：读的是本机那份副本在不在。
-                    recoveryCodeSet = recoveryCodeSet,
-                    // 设备标识不可用（空/全零/全 F）才劝人设密码：那种机器的身份只靠一份能被删掉的文件。
-                    deviceKeyStable = platform.deviceKeyIsStable(),
-                    // 账号邮箱：绑定后澎湃更新与收藏应用新评论提醒共用它。
-                    emailStore = userEmailStore,
-                    // 弹窗里给用户看一眼原值：读不读得到，就是他这台机器要不要密码的原因。
-                    androidId = deps.platform.androidId(),
+                    onOpenAccount = { navController.navigate(AccountRoute) },
                     // 头像上传走图床，那条路在 SocialRepository 上（PlanRepository 没有上传口）。
                     repository = socialRepository,
                     owner = profileIdentity.owner,
@@ -3384,11 +3394,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onNavigateBack = { navController.navigateUp() },
                     // 没设名字/头像就发不了言，这一页是设它们的地方。
                     setupGate = setupGate,
-                    onSetRecoveryCode = { code -> settingsViewModel.setRecoveryCode(code) },
-                    onRestoreWithCode = { code -> settingsViewModel.restoreWithRecoveryCode(code) },
-                    onEmailLogin = { email, password ->
-                        settingsViewModel.loginWithEmail(userEmailStore, email, password)
-                    },
                 )
             }
             backPreviewComposable(route = Screen.Settings.route) {
@@ -3696,6 +3701,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     }.orEmpty()
                 DeletionRecordScreen(
                     repository = communityRepository,
+                    viewer = writtenIdentity.owner,
                     owner = owner,
                     onNavigateBack = { navController.navigateUp() },
                     // 图标与名称按本机应用列表查；本机没有的包退成包名。点进那个包的应用详情页。
@@ -3741,7 +3747,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                         }.getOrNull()
                     }.orEmpty()
                 var levelAuthor by remember { mutableStateOf("") }
-                var levelIdentity by remember { mutableStateOf("") }
+                var levelIdentity by remember(writtenIdentity) { mutableStateOf(writtenIdentity.owner.ifEmpty { writtenIdentity.token }) }
                 LaunchedEffect(packageName) {
                     levelAuthor = DeviceIdentity.displayName(deps.settings)
                     val identity = DeviceIdentity.current(deps.settings)
@@ -4019,14 +4025,15 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 val cachedChat = remember(chatOwner, conversationId) {
                     // 冷启动时身份还没读出来，owner 是空串；这时用上一份快照兜首帧，
                     // 否则群聊会先按"私聊"画一帧，等网络回来才换成群名和群头像。
-                    (ConversationCache.get(chatOwner) ?: ConversationCache.getRecent())
+                    (if (chatOwner.isBlank()) ConversationCache.getRecent() else ConversationCache.get(chatOwner))
                         ?.conversations?.firstOrNull { it.id == conversationId }
                 }
                 var fetchedChat by remember(chatOwner, conversationId) {
                     mutableStateOf<io.github.samolego.canta.data.community.Conversation?>(null)
                 }
                 val chatRow = fetchedChat ?: cachedChat
-                val chatIsGroup = knownGroup || chatRow?.isGroup == true
+                // 路由只提供初值；列表明确为私聊时，不沿用旧的群聊标记。
+                val chatIsGroup = resolvedChatIsGroup(knownGroup, chatRow?.kind)
                 val chatPeer = chatRow?.peer.orEmpty()
                 // 草稿按会话存：离开这一页再回来，上次没说完的话还在。读取用 StateFlow，
                 // 所以在别处改了草稿这里也会跟着刷新。
@@ -4822,7 +4829,8 @@ private fun PlanDetailRoute(
         // is one tap away. 方案是别人那台手机上录的：本机没有的包直接跳过——对着不存在的包跑一遍，
         // 唯一的结果是一条「设备上已经找不到这个包了」的失败记录（OPPO 的清单用在这台小米上就是
         // 这样）。跳过的那几个只报个数，不在记录里留字。
-        onUsePlan = { packages ->
+        onUsePlan = { plan ->
+            val packages = plan.packages
             val onDevice = appListViewModel.apps
                 .filter { !it.isUninstalled }
                 .mapTo(HashSet()) { it.packageName }
@@ -4836,8 +4844,14 @@ private fun PlanDetailRoute(
             appListViewModel.selectedApps.clear()
             appListViewModel.selectedApps.addAll(usable)
             navController.navigate(Screen.Main.route) { launchSingleTop = true }
+            // Record only after the confirmation dialog, before the selection is actually applied.
+            val proof = planIdentity.token
+            if (proof.isNotBlank()) {
+                routeScope.launch { communityRepository.recordPlanUse(plan.id, proof) }
+            }
             if (skipped > 0) platform.showMessage(txtSkipped.replace("%1\$d", skipped.toString()))
         },
+        // The callback receives the plan after the user confirms; the server identifies adopters by token.
         // Sharing hands the plan to the clipboard as a code; the receiver's app reads it at launch
         // and opens this same page. The device line rides along so the message says which phone the
         // plan was proven on, which is the part that makes the code worth opening.

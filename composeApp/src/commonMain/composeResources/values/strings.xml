@@ -800,6 +800,7 @@
     <string name="recommend_by">by %1$s</string>
     <string name="recommend_open">Open %1$s in the browser</string>
     <string name="recommend_empty">The recommendation list is empty right now.</string>
+    <string name="rec_catalog_load_failed">Could not load recommendations. Check your connection and retry.</string>
     <string name="recommend_cat_system">System and performance</string>
     <string name="recommend_cat_tools">Utilities</string>
     <string name="recommend_cat_media">Media</string>
@@ -862,7 +863,7 @@
     <string name="recommend_tab_airport_vote">Ranking</string>
     <string name="recommend_airport_vote_empty">No airports are waiting for votes. Post one under airport votes; once it clears the bar it moves to airport picks.</string>
     <string name="recommend_airport_passed_empty">No airport has cleared the vote yet. Post one under airport votes: 45 votes with 80% agreeing and it shows up here.</string>
-    <string name="recommend_airport_vote_foot">Ranked by agree votes; ties go to the entry with more ratings, then to the older one. Agree or disagree right on the row; open one for ratings, the subscription link and comments.</string>
+    <string name="recommend_airport_vote_foot">Ranked by agree votes; ties go to the entry with more ratings, then to the older one. Agree or disagree right on the row; open one to see ratings and comments.</string>
     <string name="recommend_comment_empty">No comments yet. One sentence from someone who used it saves everyone else the trial.</string>
     <string name="recommend_comment_placeholder">Used it? Say a word</string>
     <string name="recommend_uninstall_hint">Still on this phone — open one to remove it:</string>
@@ -941,7 +942,7 @@
     <string name="airport_detail_worth">Worth a look?</string>
     <string name="airport_detail_subscribe_get">Get the subscription link</string>
     <string name="airport_detail_subscribe_copy">Copy the subscription link</string>
-    <string name="airport_detail_subscribe_note">The subscription link only goes to people who voted or rated this one: the vote is the ticket, which is what voting is for here.</string>
+    <string name="airport_detail_subscribe_note">Use community ratings and reviews to choose a provider that suits your needs. To buy a plan, visit the official website of your chosen provider.</string>
     <string name="airport_detail_open_site">Open the site</string>
     <string name="airport_field_price">Price</string>
     <string name="airport_field_traffic">Traffic</string>
@@ -1304,6 +1305,9 @@
     <string name="msg_search_rejected">Backend refused: %1$s</string>
     <string name="msg_search_no_new">Nothing new this time</string>
     <string name="msg_inbox_empty">No new interactions</string>
+    <string name="msg_inbox_overview">Replies, comments and likes</string>
+    <string name="msg_inbox_cached">Refresh failed. Showing saved interaction counts.</string>
+    <string name="msg_inbox_unavailable">Could not refresh interactions. Try again later.</string>
     <string name="msg_inbox_replies">%1$d replies</string>
     <string name="msg_inbox_plan_comments">%1$d comments</string>
     <string name="msg_inbox_plan_hearts">%1$d agreed with your plan</string>
@@ -1542,6 +1546,11 @@
     <string name="store_me_sold_hint">My listings and code pool</string>
     <string name="store_offer_offline">Community backend unreachable — the listing wasn't sent.</string>
     <string name="store_listed">Listed</string>
+    <string name="store_unlisted">Unlisted</string>
+    <string name="store_unlist">Unlist</string>
+    <string name="store_relist">Relist</string>
+    <string name="store_unlist_confirm">Unlist “%1$s”? New redemptions will stop. Existing orders and remaining stock will be kept.</string>
+    <string name="store_status_failed">Could not confirm the change. Refresh and try again.</string>
     <string name="store_offer_failed">Not sent: check the network and retry</string>
     <string name="store_kind_subscription">Subscription</string>
     <string name="store_kind_invite">Invite code</string>
@@ -2616,6 +2625,7 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="ac_joined">Joined «%1$s»</string>
     <string name="ac_empty">No one has started a group buy yet.</string>
     <string name="ac_enter_group">Enter group</string>
+    <string name="ac_enter_failed">Could not enter the group. Check that you are using the account that started or joined this group buy and try again.</string>
     <string name="ac_join">Join</string>
     <string name="ac_offline_publish">Community backend unreachable — the submission wasn't sent.</string>
     <string name="ac_published">Submitted — the group buy chat is ready too</string>
@@ -2901,6 +2911,12 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="mp_stat_packages">packages</string>
     <string name="mp_stat_votes">likes</string>
     <string name="mp_stat_comments">comments</string>
+    <string name="mp_people_helped">Helped %1$d people · details</string>
+    <string name="mp_usage_title">Adoptions · %1$s</string>
+    <string name="mp_usage_loading">Loading details…</string>
+    <string name="mp_usage_empty">No one has used this plan yet.</string>
+    <string name="mp_usage_recent">Last used %1$s</string>
+    <string name="mp_usage_times">%1$d uses</string>
     <string name="mp_test_badge">Test</string>
     <string name="da_just_now">just now</string>
     <string name="da_minutes">%1$d min ago</string>
@@ -3016,7 +3032,7 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="pf_device_none">not readable</string>
     <string name="pf_recovery_label">Backup account recovery code</string>
     <string name="pf_recovery_desc">A backup way to recover this UniCanta account on this device</string>
-    <string name="pf_recovery_hint">At least 8 characters; keep it somewhere you can retrieve later</string>
+    <string name="pf_recovery_hint">At least 8 characters; a copy is saved to Download/Canta/canta-recovery.txt</string>
     <string name="pf_recovery_set">Set recovery code</string>
     <string name="pf_recovery_on">Set</string>
     <string name="pf_recovery_off">Not set</string>
@@ -3045,6 +3061,10 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="pf_comments">Comments</string>
     <string name="pf_comments_desc">What I wrote under other people's plans and apps</string>
     <string name="pf_change_avatar">Change avatar</string>
+    <string name="pf_avatar_presets">Default avatars</string>
+    <string name="pf_avatar_option">Avatar %1$d</string>
+    <string name="pf_avatar_presets_failed">Default avatars could not be loaded.</string>
+    <string name="pf_avatar_upload_photo">Upload my own photo</string>
     <string name="ts_title">Titles</string>
     <string name="ts_intro">Titles sit after your name; tap the little badge next to a name to see where it came from.</string>
     <string name="ts_auto_note">Everything except Maintainer is computed from behaviour: sponsoring, uploading plans, writing reviews. Reviews are capped at 10 an hour; Reviewer also needs them spread across at least 15 different pages — 50 reviews under one package won't earn it.</string>
@@ -4594,5 +4614,7 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="discovery_survey_skip">Skip · don’t ask again</string>
     <string name="discovery_survey_submit">Submit</string>
     <string name="discovery_survey_thanks">Thanks for helping!</string>
+    <string name="account_center_title">Account and security</string>
+    <string name="account_center_desc">Email sign-in password, device recovery code, and signed-in devices</string>
 </resources>
 

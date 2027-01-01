@@ -861,14 +861,23 @@ class SocialRepository(
      * 后端默认值是 null，走全量，和这一版之前的行为逐字一致。服务端还没上线新签名时，不带这个键
      * 的请求也照样命中老函数——灰度的顺序是服务端先、客户端后（见 AGENTS 10.5）。
      */
-    suspend fun conversationsFor(owner: String, since: String? = null): List<Conversation> {
-        if (owner.isEmpty()) return emptyList()
+    suspend fun conversationsFor(owner: String, since: String? = null): List<Conversation> =
+        conversationsForOrNull(owner, since).orEmpty()
+
+    /** 只有明确返回 [] 才能清空全量快照。失败随本次请求返回，不靠共享的 lastError 判定。 */
+    internal suspend fun conversationsForOrNull(owner: String, since: String? = null): List<Conversation>? {
+        if (owner.isBlank()) return null
         val body = buildJsonObject {
             put("p_owner", owner)
             if (!since.isNullOrBlank()) put("p_since", since)
         }.toString()
-        val text = rpc("conversations_for", body) ?: return emptyList()
-        return rowsOf(text).mapNotNull { row -> conversationOf(row) }
+        val text = rpc("conversations_for", body) ?: return null
+        val rows = when (val root = parse(text)) {
+            is JsonArray -> root
+            is JsonObject -> listOf(root)
+            else -> return null
+        }
+        return rows.map { row -> conversationOf(row as? JsonObject ?: return null) ?: return null }
     }
 
     /**
@@ -1961,10 +1970,8 @@ class SocialRepository(
         // 内容类型按字节说实话：直传的可能是 PNG 截图，标成 jpeg 会被带 nosniff 的 CDN 挡掉。
         val uploaded = uploadChatImageToImageBed(id, bytes, contentType = ImageBed.contentTypeOf(bytes))
         if (uploaded != null) return uploaded
-        // 文件名就是内容指纹：上传被拒（图床对同名对象回 409）说明这张图已经在了，
-        // 直接用它的公开地址，不必再传一份。
-        if (chatImageExists(today)) return today
-        return if (lastError != null && !lastFailureWasNetwork) today else null
+        // 上传被拒不一定是重名。只有确认对象存在才复用，避免把失效地址登记成已发送。
+        return today.takeIf { chatImageExists(it) }
     }
 
     private suspend fun chatImageExists(url: String): Boolean = withTimeoutOrNull(2_500L) {

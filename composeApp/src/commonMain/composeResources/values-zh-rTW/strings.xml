@@ -761,6 +761,10 @@
     <string name="recommend_by">作者 %1$s</string>
     <string name="recommend_open">在瀏覽器裡開啟 %1$s</string>
     <string name="recommend_empty">推薦列表暫時是空的。</string>
+    <string name="rec_catalog_load_failed">推薦目錄載入失敗，請檢查網路後重試。</string>
+    <string name="app_community_retry">重試</string>
+    <string name="recommend_cat_ai">AI 工具</string>
+    <string name="recommend_cat_root">Root 工具</string>
     <string name="recommend_cat_system">系統與效能</string>
     <string name="recommend_cat_tools">實用工具</string>
     <string name="recommend_cat_media">媒體</string>
@@ -1244,6 +1248,9 @@
     <string name="msg_search_rejected">後端拒絕：%1$s</string>
     <string name="msg_search_no_new">這次沒拿到新結果</string>
     <string name="msg_inbox_empty">還沒有新的互動</string>
+    <string name="msg_inbox_overview">回覆、留言和按讚</string>
+    <string name="msg_inbox_cached">重新整理失敗，正在顯示上次的互動統計</string>
+    <string name="msg_inbox_unavailable">暫時無法重新整理互動訊息，請稍後重試</string>
     <string name="msg_inbox_replies">%1$d 則回覆</string>
     <string name="msg_inbox_plan_comments">%1$d 則評論</string>
     <string name="msg_inbox_plan_hearts">%1$d 人認同了你的方案</string>
@@ -1480,6 +1487,11 @@
     <string name="store_me_sold_hint">我發佈的商品與碼池</string>
     <string name="store_offer_offline">社群後端沒連上，發佈沒發出去。</string>
     <string name="store_listed">已上架</string>
+    <string name="store_unlisted">已下架</string>
+    <string name="store_unlist">下架</string>
+    <string name="store_relist">重新上架</string>
+    <string name="store_unlist_confirm">確認下架「%1$s」？下架後將停止新兌換，保留已有訂單和剩餘庫存。</string>
+    <string name="store_status_failed">未能確認商品狀態，請重新整理後再試。</string>
     <string name="store_offer_failed">沒發出去：檢查網路後再試</string>
     <string name="store_kind_subscription">訂閱</string>
     <string name="store_kind_invite">邀請碼</string>
@@ -2430,6 +2442,7 @@
     <string name="ac_joined">已加入「%1$s」</string>
     <string name="ac_empty">還沒有人發起合購。</string>
     <string name="ac_enter_group">進群</string>
+    <string name="ac_enter_failed">進群失敗，請確認使用的是發起或認購時的帳號，再重試。</string>
     <string name="ac_join">加入</string>
     <string name="ac_offline_publish">社群後端沒連上，提交沒發出去。</string>
     <string name="ac_published">已發起，合購群也建好了</string>
@@ -2675,6 +2688,12 @@
     <string name="mp_stat_packages">套件</string>
     <string name="mp_stat_votes">讚</string>
     <string name="mp_stat_comments">評論</string>
+    <string name="mp_people_helped">幫助了 %1$d 人 · 查看明細</string>
+    <string name="mp_usage_title">採用明細 · %1$s</string>
+    <string name="mp_usage_loading">正在載入明細…</string>
+    <string name="mp_usage_empty">還沒有人採用這份方案。</string>
+    <string name="mp_usage_recent">最近使用：%1$s</string>
+    <string name="mp_usage_times">使用 %1$d 次</string>
     <string name="mp_test_badge">測試</string>
     <string name="da_just_now">剛剛</string>
     <string name="da_minutes">%1$d分鐘前</string>
@@ -2765,6 +2784,10 @@
     <string name="pf_comments">評論</string>
     <string name="pf_comments_desc">我在別人的方案和應用下寫過的</string>
     <string name="pf_change_avatar">換頭像</string>
+    <string name="pf_avatar_presets">預設頭像</string>
+    <string name="pf_avatar_option">頭像 %1$d</string>
+    <string name="pf_avatar_presets_failed">預設頭像載入失敗。</string>
+    <string name="pf_avatar_upload_photo">上傳自己的照片</string>
     <string name="ts_title">稱號</string>
     <string name="ts_intro">稱號掛在名字後面，點名字旁邊那枚小標籤就能看到它的來歷。</string>
     <string name="ts_auto_note">除了「維護者」，其餘都是按行為自動算的：贊助、上傳方案、寫評價。評價一小時最多 10 則；「評價家」還要求評價分散在至少 15 個不同頁面，在同一個套件下面刷 50 則拿不到的。</string>
