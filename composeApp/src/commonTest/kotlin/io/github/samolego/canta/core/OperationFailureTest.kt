@@ -94,6 +94,18 @@ class OperationFailureTest {
     }
 
     @Test
+    fun aTimedOutUserServiceIsNotAnUnknownPackageOrAnUnknownStatus() {
+        val explanation = assertNotNull(
+            failed(
+                OperationResult.STATUS_NEGATIVE_RESPONSE,
+                "用户服务 10 秒内没连上（第 3 轮）；Shizuku uid=2000 ping=true",
+            ).explainFailure()
+        )
+        assertTrue("Shizuku" in explanation.reason)
+        assertTrue("重启" in explanation.advice)
+    }
+
+    @Test
     fun aMissingResultStillSaysWhatToDo() {
         val explanation = assertNotNull(failed(OperationResult.STATUS_NO_RESULT).explainFailure())
         assertTrue(explanation.advice.isNotBlank())

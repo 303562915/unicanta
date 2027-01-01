@@ -737,12 +737,15 @@ function cleanupStatements(userIds) {
     `delete from shared_plan_comments where plan_id in (select id from shared_plans where title like '${PROBE}%');`,
     `delete from shared_plan_votes where plan_id in (select id from shared_plans where title like '${PROBE}%');`,
     `delete from shared_plans where title like '${PROBE}%';`,
-    `delete from update_reports where code like '${PROBE}%';`,
+    // 诊断探针：匹配写入载荷。SQL LIKE 里的下划线是通配符，不能用前缀猜测。
+    `delete from update_reports where code = '${PROBE}' and stage = 'check' and outcome = 'ok' and channel = 'dev' and version = '0.0.0' and model = '${PROBE}';`,
+    `delete from operation_failures where pkg = '${PROBE}.pkg' and kind = 'uninstall' and app_version = '0.0.0' and message = '${PROBE} 失败' and reason = '${PROBE}' and advice = '${PROBE}';`,
+    `delete from crash_reports where signature = '${PROBE}-sig' and stack = 'at probe' and canta_version = '0.0.0' and platform = 'unknown' and os = 'android' and crashed_at = '2026-12-16T00:00:00Z' and model = '';`,
+    `delete from tweak_reports where tweak = '${PROBE}' and code = '${PROBE}' and output = '${PROBE}' and diagnostics = '${PROBE}' and canta_version = '0.0.0' and platform = 'unknown' and stage = 'run' and outcome = 'failed' and level = 'root';`,
     `delete from comment_local_writes where id not in (select id from comments);`,
     `delete from post_likes where post_id in (select id from community_posts where title like '${PROBE}%');`,
     `delete from recommend_suggestions where name like '${PROBE}%';`,
     `delete from description_fixes where pkg like '${PROBE}%';`,
-    `delete from crash_reports where model = '${PROBE}';`,
     `delete from deletion_records where owner in (${idList});`,
     // 限速表按 principal 记一行一个桶。不清的话，「plan_vote 有 22 次计数、plan_votes 却 0 行」会被
     // 读成「投票在跑但没落库」——2026-12-16 就是这么把自己骗了一轮。探针自己投完又撤票，票本来
@@ -784,10 +787,13 @@ async function cleanProbes(userIds) {
         },
       );
       const body = await response.json().catch(() => null);
-      const changes = body?.result?.[0]?.meta?.changes ?? 0;
+      const changes = body?.result?.[0]?.meta?.changes;
+      if (!response.ok || !body?.success || !body?.result?.[0]?.success || !Number.isInteger(changes)) {
+        throw new Error(`HTTP ${response.status}, D1 ${body?.errors?.[0]?.code ?? 'invalid_response'}`);
+      }
       console.log(`CLEAN changes=${changes}  ${sql.slice(0, 64)}`);
     } catch (error) {
-      console.log(`CLEAN FAILED  ${sql.slice(0, 64)} — ${error?.message ?? error}`);
+      record("write", `清理探针 ${sql.split(" ")[2]}`, false, error?.message ?? "request failed");
     }
   }
 }
@@ -807,7 +813,49 @@ function report() {
   process.exitCode = fail > 0 ? 1 : 0;
 }
 
-main().catch((error) => {
-  console.error(`FAILED: ${error?.message ?? error}`);
-  process.exitCode = 1;
-});
+async function testCrashCleanup() {
+  // node:sqlite is available in Node 22+, but live Edge smoke workflows use Node 20.
+  // Load it only for the explicitly requested local cleanup test mode.
+  const assert = (await import("node:assert/strict")).default;
+  const { DatabaseSync } = await import("node:sqlite");
+  const db = new DatabaseSync(":memory:");
+  try {
+    db.exec(`CREATE TABLE crash_reports (
+      id INTEGER PRIMARY KEY, signature TEXT NOT NULL, stack TEXT NOT NULL,
+      canta_version TEXT NOT NULL, platform TEXT NOT NULL, os TEXT NOT NULL,
+      crashed_at TEXT NOT NULL, model TEXT NOT NULL DEFAULT ''
+    )`);
+    const insert = db.prepare(`INSERT INTO crash_reports
+      (signature, stack, canta_version, platform, os, crashed_at, model) VALUES (?, ?, ?, ?, ?, ?, ?)`);
+    const probe = [`${PROBE}-sig`, "at probe", "0.0.0", "unknown", "android", "2026-12-16T00:00:00Z", ""];
+    insert.run(...probe);
+    insert.run(probe[0], probe[1], probe[2], probe[3], probe[4], probe[5], "other-device");
+    insert.run(probe[0], probe[1], probe[2], probe[3], "ios", probe[5], probe[6]);
+    insert.run(probe[0], probe[1], probe[2], probe[3], probe[4], "2026-12-17T00:00:00Z", probe[6]);
+    const sql = cleanupStatements([]).find((statement) => statement.startsWith("delete from crash_reports "));
+    assert.ok(sql, "cleanup statement exists");
+    db.exec(sql);
+    const rows = db.prepare(`SELECT os, crashed_at, model FROM crash_reports ORDER BY id`).all()
+      .map((row) => ({ os: row.os, crashed_at: row.crashed_at, model: row.model }));
+    assert.deepEqual(rows, [
+      { os: "android", crashed_at: "2026-12-16T00:00:00Z", model: "other-device" },
+      { os: "ios", crashed_at: "2026-12-16T00:00:00Z", model: "" },
+      { os: "android", crashed_at: "2026-12-17T00:00:00Z", model: "" },
+    ]);
+    console.log("PASS crash probe cleanup deletes only the exact synthetic payload");
+  } finally {
+    db.close();
+  }
+}
+
+if (args.includes("--test-cleanup")) {
+  testCrashCleanup().catch((error) => {
+    console.error(`FAILED: ${error?.message ?? error}`);
+    process.exitCode = 1;
+  });
+} else {
+  main().catch((error) => {
+    console.error(`FAILED: ${error?.message ?? error}`);
+    process.exitCode = 1;
+  });
+}

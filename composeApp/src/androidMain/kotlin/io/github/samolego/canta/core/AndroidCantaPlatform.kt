@@ -1565,6 +1565,11 @@ class AndroidCantaPlatform(
         }
     }
 
+    /** The primary Downloads volume is absent on some ROMs; treat it as an unavailable store. */
+    private fun externalDownloadsCollection(): Uri? = runCatching {
+        MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+    }.getOrNull()
+
     /** Keep the newest valid copy of each Canta-generated file family and permanently delete the rest. */
     private fun deleteOldDownloads() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
@@ -1578,7 +1583,7 @@ class AndroidCantaPlatform(
         )
 
         val resolver = context.contentResolver
-        val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val collection = externalDownloadsCollection() ?: return
         val folder = "${Environment.DIRECTORY_DOWNLOADS}/Canta/"
         val trashedFilter = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             " AND ${MediaStore.MediaColumns.IS_TRASHED}=0"
@@ -1797,7 +1802,10 @@ class AndroidCantaPlatform(
     }
     private val DEVICE_ANCHOR_LENGTH = 32
 
-    override fun deviceKey(): String = cachedDeviceKey ?: computeDeviceKey().also { cachedDeviceKey = it }
+    @Synchronized
+    override fun deviceKey(): String = cachedDeviceKey ?: computeDeviceKey().also {
+        if (it.isNotBlank()) cachedDeviceKey = it
+    }
 
     /** 算一次就够：这台机器的键在一次进程里不会变，而 [deviceAnchor] 要碰存储。 */
     private var cachedDeviceKey: String? = null
@@ -1842,7 +1850,14 @@ class AndroidCantaPlatform(
         // 清数据会删掉应用私有设置，但 Download/Canta 里这份只含查找键（不是登录 token）
         // 的文件会留下。系统升级会改变 Build.FINGERPRINT，若每次重新计算就会得到新 key；
         // 先复用已经绑定的 key，避免更新系统/清数据后被服务端当成新账号。
-        storedDeviceKey()?.let { return it }
+        try {
+            storedDeviceKey()?.let { return it }
+        } catch (e: Exception) {
+            // MediaStore may throw at query time while external_primary is still mounting.
+            // This is not a missing key: don't generate or persist a replacement on this launch.
+            LogUtils.w(TAG, "Device key lookup unavailable: ${e.javaClass.simpleName}")
+            return ""
+        }
         val androidId = androidIdOrEmpty()
         // 兼容 4.3.0 之前 ANDROID_ID 读不到时写下的公共锚点：如果它还在，必须优先继续用
         // 原来的 key。否则系统后来又能读到 ANDROID_ID 时，清数据/重装会把同一台手机拆成新号。
@@ -1867,37 +1882,58 @@ class AndroidCantaPlatform(
                 listOf("mediadrm", mediaId, context.packageName)
             }
         }
-        return sha256Hex(raw.joinToString("|")).also { saveStoredDeviceKey(it) }
+        return saveStoredDeviceKey(sha256Hex(raw.joinToString("|")))
     }
 
     /** 设备键只是查找键，token 仍是登录秘密；存到公共目录只为跨清数据/系统升级保持同一身份。 */
     private fun storedDeviceKey(): String? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
         val resolver = context.contentResolver
-        val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-        return namedDownloadUris(resolver, collection, DEVICE_KEY_FILE).asSequence()
-            .mapNotNull { uri ->
-                runCatching {
-                    resolver.openInputStream(uri)?.use { it.readBytes().decodeToString().trim() }
-                }.getOrNull()?.takeIf { it.length == 64 && it.all { ch -> ch in '0'..'9' || ch in 'a'..'f' } }
-            }
-            .firstOrNull()
+        val collection = externalDownloadsCollection() ?: return null
+        val candidates = namedDownloadUris(resolver, collection, DEVICE_KEY_FILE)
+        if (candidates.isEmpty()) return null
+        for (uri in candidates) {
+            val key = runCatching {
+                resolver.openInputStream(uri)?.use { it.readBytes().decodeToString().trim() }
+            }.getOrNull() ?: continue
+            if (key.length == 64 && key.all { it in '0'..'9' || it in 'a'..'f' }) return key
+        }
+        // A row exists, but none of the copies is readable as a valid key.
+        return ""
     }
 
-    private fun saveStoredDeviceKey(key: String) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
-        runCatching {
-            val resolver = context.contentResolver
-            val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-            val folder = "${Environment.DIRECTORY_DOWNLOADS}/Canta/"
-            val uri = namedDownloadUris(resolver, collection, DEVICE_KEY_FILE).firstOrNull() ?:
-                resolver.insert(collection, ContentValues().apply {
-                    put(MediaStore.MediaColumns.DISPLAY_NAME, DEVICE_KEY_FILE)
-                    put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")
-                    put(MediaStore.MediaColumns.RELATIVE_PATH, folder)
-                }) ?: return
-            resolver.openOutputStream(uri, "wt")?.use { it.write(key.toByteArray()) }
+    private fun saveStoredDeviceKey(key: String): String {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return key
+        // Prefer a key that appeared since the first read. Never truncate an existing row.
+        val existing = try {
+            storedDeviceKey()
+        } catch (e: Exception) {
+            LogUtils.w(TAG, "Device key lookup unavailable: ${e.javaClass.simpleName}")
+            return ""
         }
+        if (existing != null) return existing
+        val resolver = context.contentResolver
+        val collection = externalDownloadsCollection() ?: return key
+        val folder = "${Environment.DIRECTORY_DOWNLOADS}/Canta/"
+        val uri = try {
+            resolver.insert(collection, ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, DEVICE_KEY_FILE)
+                put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")
+                put(MediaStore.MediaColumns.RELATIVE_PATH, folder)
+            })
+        } catch (e: Exception) {
+            LogUtils.w(TAG, "Device key storage unavailable: ${e.javaClass.simpleName}")
+            return key
+        } ?: return key
+        try {
+            resolver.openOutputStream(uri, "wt")?.use { it.write(key.toByteArray()) } ?: run {
+                resolver.delete(uri, null, null)
+            }
+        } catch (e: Exception) {
+            LogUtils.w(TAG, "Device key write unavailable: ${e.javaClass.simpleName}")
+            runCatching { resolver.delete(uri, null, null) }
+        }
+        return key
     }
 
     /** Include legacy ownerless rows and MediaStore's numbered filename variants. */
@@ -1919,13 +1955,14 @@ class AndroidCantaPlatform(
             "(${MediaStore.MediaColumns.OWNER_PACKAGE_NAME}=? OR ${MediaStore.MediaColumns.OWNER_PACKAGE_NAME} IS NULL) " +
             "AND ${MediaStore.MediaColumns.IS_PENDING}=0$trashedFilter"
         return buildList {
-            resolver.query(
+            val rows = resolver.query(
                 collection,
                 arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME),
                 selection,
                 arrayOf(folder, folder.trimEnd('/'), fileName, "$base (%)$extension", context.packageName),
                 "${MediaStore.MediaColumns.DATE_MODIFIED} DESC, ${MediaStore.MediaColumns._ID} DESC",
-            )?.use { cursor ->
+            ) ?: error("Downloads provider unavailable")
+            rows.use { cursor ->
                 while (cursor.moveToNext()) {
                     val name = cursor.getString(1) ?: continue
                     if (isDuplicateDownloadName(name, fileName)) {
@@ -1974,7 +2011,7 @@ class AndroidCantaPlatform(
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
         return runCatching {
             val resolver = context.contentResolver
-            val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            val collection = externalDownloadsCollection() ?: return null
             val folder = "${Environment.DIRECTORY_DOWNLOADS}/Canta/"
 
             // 只认本包自己的那一行：公共下载目录里别人的同名文件既选不中，系统也不许我们读写。
@@ -2031,8 +2068,14 @@ class AndroidCantaPlatform(
     override fun recoveryCode(): String {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return ""
         val resolver = context.contentResolver
-        val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-        return namedDownloadUris(resolver, collection, RECOVERY_CODE_FILE).asSequence()
+        val candidates = try {
+            val collection = externalDownloadsCollection() ?: return ""
+            namedDownloadUris(resolver, collection, RECOVERY_CODE_FILE)
+        } catch (e: Exception) {
+            LogUtils.w(TAG, "Recovery lookup unavailable: ${e.javaClass.simpleName}")
+            return ""
+        }
+        return candidates.asSequence()
             .mapNotNull { uri ->
                 runCatching { resolver.openInputStream(uri)?.use { it.readBytes().decodeToString().trim() } }
                     .getOrNull()
@@ -2045,7 +2088,7 @@ class AndroidCantaPlatform(
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
         runCatching {
             val resolver = context.contentResolver
-            val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            val collection = externalDownloadsCollection() ?: return
             val folder = "${Environment.DIRECTORY_DOWNLOADS}/Canta/"
             val uri = namedDownloadUris(resolver, collection, RECOVERY_CODE_FILE).firstOrNull() ?:
                 resolver.insert(collection, ContentValues().apply {
@@ -2067,7 +2110,7 @@ class AndroidCantaPlatform(
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return ""
         return runCatching {
             val resolver = context.contentResolver
-            val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            val collection = externalDownloadsCollection() ?: return@runCatching ""
             val folder = "${Environment.DIRECTORY_DOWNLOADS}/Canta/"
             updateChannelUris(resolver, collection, folder)
                 .asSequence()
@@ -2086,7 +2129,7 @@ class AndroidCantaPlatform(
         val value = if (channel == "dev") "dev" else "stable"
         runCatching {
             val resolver = context.contentResolver
-            val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            val collection = externalDownloadsCollection() ?: return
             val folder = "${Environment.DIRECTORY_DOWNLOADS}/Canta/"
             val existing = updateChannelUris(resolver, collection, folder).firstOrNull()
             val wroteExisting = existing != null && runCatching {
@@ -2189,14 +2232,17 @@ class AndroidCantaPlatform(
     /** 起停锁屏自动冻结 Google 服务的前台服务；设置页那个开关调它。 */
     override fun setGoogleAutoFreeze(enabled: Boolean) {
         val intent = Intent(context, GoogleAutoFreezeService::class.java)
-        if (enabled) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
-            }
-        } else {
+        if (!enabled) {
             context.stopService(intent)
+            return
+        }
+        try {
+            // Both callers are visible UI. Promote immediately in Service.onCreate, without
+            // leaving a pending foreground-start deadline if the switch is turned off first.
+            context.startService(intent)
+        } catch (error: RuntimeException) {
+            LogUtils.w(TAG, "自动冻结服务切换失败：${error.javaClass.simpleName}")
+            showMessage("自动冻结服务切换失败，请回到前台后重试")
         }
     }
 
@@ -2293,7 +2339,7 @@ class AndroidCantaPlatform(
 
     private fun writeDownload(fileName: String, content: String, mimeType: String): Uri? {
         val resolver = context.contentResolver
-        val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val collection = externalDownloadsCollection() ?: return null
         val folder = "${Environment.DIRECTORY_DOWNLOADS}/Canta/"
         val canonicalFolder = folder.trimEnd('/')
 
@@ -2657,7 +2703,7 @@ class AndroidCantaPlatform(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             runCatching {
                 val resolver = context.contentResolver
-                val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                val collection = externalDownloadsCollection() ?: return@runCatching
                 sweepStagedApks(
                     resolver = resolver,
                     collection = collection,
@@ -3430,6 +3476,7 @@ class AndroidCantaPlatform(
         // 自更新的顺序不变：Shizuku 各通道 → root → 系统安装器。每条失败各自留一行，"装不上" 不可
         // 操作，"Shizuku 读不到这个目录 / root 没授权" 可操作 —— 调用方把它们全部打出来。
         val attempts = linkedMapOf<String, String>()
+        var userCancellation: InstallAttempt? = null
 
         /** 从 IO 线程弹一句 toast：`showMessage` 经 `tryEmit` 进 snackbar 队列，线程安全，直接调即可。 */
         fun toast(message: String) {
@@ -3463,6 +3510,7 @@ class AndroidCantaPlatform(
             quiet: Boolean = false,
             install: suspend () -> String?,
         ): Boolean {
+            if (userCancellation != null) return false
             // A channel that throws is a channel that failed: an out-of-memory base64 push or a
             // runtime that dies mid-call must become one report line, not an aborted batch.
             updatePendingUpdateInstallChannel(channel)
@@ -3481,6 +3529,15 @@ class AndroidCantaPlatform(
                 return true
             }
             attempts[channel] = summarized(failure)
+            if (allowForeign && InstallAttempt.refused(failure).cancelledByUser) {
+                // Keep the explicit decision even if it followed a long installer warning.
+                attempts[channel] = "Install canceled by user"
+                userCancellation = InstallAttempt.refused(
+                    attempts.entries.joinToString("\n") { (name, error) -> "$name：$error" },
+                )
+                LogUtils.i(LogUtils.UPDATE_TAG, "$channel：用户取消了安装")
+                return false
+            }
             // 这一条通道没成，用户要看得见：以前只写 LogUtils（"print"），屏幕上什么也没有，
             // 于是整个安装过程像卡住。一句话说完一条通道，下一条通道接着试。
             LogUtils.w(LogUtils.UPDATE_TAG, "$channel 装不上：$failure")
@@ -3503,6 +3560,7 @@ class AndroidCantaPlatform(
             }
         }
 
+        userCancellation?.let { return@withContext it }
         // Shizuku 没在运行（被关掉 / 没启动）：那三条通道**一条都不用试**。
         //
         // 以前是硬试三条，每条都抛 `requires permission`（服务端任何拒绝都是这个文案），于是：
@@ -3616,6 +3674,7 @@ class AndroidCantaPlatform(
             }
         }
 
+        userCancellation?.let { return@withContext it }
         // 交给本机的「安装器」App（InstallerX / InstallerX-Revived）：只在推荐页装**第三方**时走。
         // 它本来就是为接管 APK 而生的，用户已经把 Shizuku / root 配给它，一次 startActivity 就能
         // 装完。排在 root / Shizuku 之后：先试最强的特权，都不成才交给它。自更新不交给它——
@@ -3759,6 +3818,7 @@ class AndroidCantaPlatform(
     ): String? = withContext(Dispatchers.IO) {
         val direct = runRootInstall(path, allowForeign)
         if (direct == null) return@withContext null
+        if (allowForeign && InstallAttempt.refused(direct).cancelledByUser) return@withContext direct
         val staged = copyIntoCache(File(path)) ?: return@withContext direct
         try {
             val copied = RootShell.session.run(
@@ -3855,7 +3915,7 @@ class AndroidCantaPlatform(
     } else {
         runCatching {
             val resolver = context.contentResolver
-            val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            val collection = externalDownloadsCollection() ?: return@runCatching null
             val folder = "${Environment.DIRECTORY_DOWNLOADS}/Canta/"
 
             // 先把以前留下的旧包清掉：更新装上之后本进程会被系统杀掉，`finally` 里那条删除

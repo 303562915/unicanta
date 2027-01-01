@@ -49,13 +49,6 @@ class MainActivity : FragmentActivity() {
         // 也可能是点了群邀请链接（`unicanta://group/<code>`）进来的，同一个入口一起交。
         app.platform.takeInviteIntent(intent)
 
-        // 进程被杀、重启之后把「锁屏自动冻结」的前台服务接回来；服务本身是 START_STICKY。
-        lifecycleScope.launch {
-            if (app.dependencies.settings.autoFreezeGoogleFlow.first()) {
-                app.platform.setGoogleAutoFreeze(true)
-            }
-        }
-
         setContent {
             CantaApp(
                 deps = app.dependencies,
@@ -82,6 +75,13 @@ class MainActivity : FragmentActivity() {
     override fun onResume() {
         super.onResume()
         app.platform.reportSponsorActivityResumed()
+        // Restarts after a process death must wait until the user is visibly in the app;
+        // Android 12+ rejects background foreground-service starts before this point.
+        lifecycleScope.launch {
+            if (app.dependencies.settings.autoFreezeGoogleFlow.first()) {
+                app.platform.setGoogleAutoFreeze(true)
+            }
+        }
     }
 
     override fun onPause() {

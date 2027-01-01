@@ -54,6 +54,12 @@ private fun keywordFailure(message: String): FailureExplanation? {
                     "等 Canta 显示已授权再试一次。用无线调试启动的，需要重新 adb 连接后再启动它。",
             )
 
+        "用户服务" in text && "秒内没连上" in text ->
+            FailureExplanation(
+                reason = "连接 Shizuku 用户服务超时，这次操作没有执行。",
+                advice = "确认 Shizuku 仍在运行且已授权，重启 Shizuku 后再试。",
+            )
+
         // The helper never answered: nothing was tried on the phone at all.
         mentions("helper unavailable", "no result from helper", "helper") ->
             FailureExplanation(
