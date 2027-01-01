@@ -109,11 +109,11 @@ data class RecommendedApp(
      *
      * [aliases] 也算：中文社区里的叫法（「雹」= Hail）不是官方名，但用户就是按那个词来搜的。
      */
-    fun matches(needle: String): Boolean {
+    fun matches(needle: String, categoryLabel: String = ""): Boolean {
         val lower = needle.lowercase()
         fun has(value: String) = value.lowercase().contains(lower)
         return has(name) || has(author) || has(summary) || has(license) ||
-            replacesPackages.any(::has) || aliases.any(::has) || has(category)
+            replacesPackages.any(::has) || aliases.any(::has) || has(category) || has(categoryLabel)
     }
 
     /**
@@ -141,7 +141,8 @@ data class RecommendAppMetadata(
 data class RecommendedAppSet(
     val version: Int = 1,
     val updated: String = "",
-    val apps: List<RecommendedApp> = emptyList(),
+    // 只接受明确给出的列表，避免把缺少 apps 的错误响应当成空目录写入缓存。
+    @kotlinx.serialization.Required val apps: List<RecommendedApp> = emptyList(),
 )
 
 /**
@@ -149,6 +150,11 @@ data class RecommendedAppSet(
  * [CATEGORIES] order, so a reader looking for a file manager is not walked past six video players.
  */
 class Recommendations(private val set: RecommendedAppSet) {
+
+    sealed interface LoadResult {
+        data class Available(val catalog: Recommendations) : LoadResult
+        data object Unavailable : LoadResult
+    }
 
     constructor(json: String) : this(
         Json { ignoreUnknownKeys = true }.decodeFromString(RecommendedAppSet.serializer(), json)
@@ -220,27 +226,26 @@ class Recommendations(private val set: RecommendedAppSet) {
          * 没有网络也没有缓存（首次安装）时返回空目录，不再读取随包的 JSON。
          */
         suspend fun load(force: Boolean = false): Recommendations =
+            when (val result = loadResult(force)) {
+                is LoadResult.Available -> result.catalog
+                LoadResult.Unavailable -> Recommendations(RecommendedAppSet())
+            }
+
+        /** Keeps a successful empty catalog distinct from a failed request with no fallback. */
+        suspend fun loadResult(force: Boolean = false): LoadResult =
             loadMutex.withLock {
-                if (!force) {
-                    cached?.let { if (currentTimeMillis() - cachedAt < CACHE_TTL_MS) return@withLock it }
-                    if (failedAt != 0L && currentTimeMillis() - failedAt < RETRY_BACKOFF_MS) {
-                        cached?.let { return@withLock it }
-                        diskCached()?.let {
-                            cached = it
-                            cachedEtag = null
-                            return@withLock it
-                        }
-                        return@withLock Recommendations(RecommendedAppSet())
-                    }
+                val now = currentTimeMillis()
+                val fresh = cached != null && now - cachedAt < CACHE_TTL_MS
+                val backingOff = failedAt != 0L && now - failedAt < RETRY_BACKOFF_MS
+                if (force || (!fresh && !backingOff)) {
+                    fetchOnline()?.let { return@withLock LoadResult.Available(it) }
                 }
-                fetchOnline()?.let { return@withLock it }
-                val fallback = diskCached()
-                if (fallback != null) {
-                    cached = fallback
-                    cachedEtag = null
-                    return@withLock fallback
-                }
-                Recommendations(RecommendedAppSet())
+                // 内存里可能有比磁盘更新的目录（例如上一次写盘失败）。
+                cached?.let { return@withLock LoadResult.Available(it) }
+                val fallback = diskCached() ?: return@withLock LoadResult.Unavailable
+                cached = fallback
+                cachedEtag = null
+                LoadResult.Available(fallback)
             }
 
         /** 网络优先读取；成功就写内存、落盘并返回，失败返回 null。 */
@@ -292,10 +297,9 @@ class Recommendations(private val set: RecommendedAppSet) {
             return fresh
         }
 
-        private fun parse(text: String): Recommendations? =
+        internal fun parse(text: String): Recommendations? =
             runCatching { Recommendations(json.decodeFromString(RecommendedAppSet.serializer(), text)) }
                 .getOrNull()
-                ?.takeIf { it.apps.isNotEmpty() }
 
         private fun diskCached(): Recommendations? {
             val bytes = runCatching { storage?.read() }.getOrNull() ?: return null
