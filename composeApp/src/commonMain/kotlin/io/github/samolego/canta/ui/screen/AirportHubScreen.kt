@@ -122,7 +122,7 @@ fun AirportHubScreen(
     /** 0 排行 / 1 众筹。存着它，从这里进详情再回来还停在原来那一格。 */
     var tab by rememberSaveable { mutableIntStateOf(0) }
     /** 榜单的筛选条件：右上角按钮打开底部面板改它，切 tab 也还在。 */
-    var filters by rememberSaveable(saver = AirportFiltersSaver) { mutableStateOf(AirportFilters()) }
+    var filters by rememberSaveable(stateSaver = AirportFiltersSaver) { mutableStateOf(AirportFilters()) }
     var filtersSheetVisible by rememberSaveable { mutableStateOf(false) }
     /** 顶部搜索词：按机场名 / 套餐名 / 地区过滤榜单；切 tab 回来仍然保留。 */
     var query by rememberSaveable { mutableStateOf("") }
