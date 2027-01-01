@@ -9,7 +9,7 @@
 1. 复述本轮**明确纳入**自动范围的任务；未列入的 PR 和用户亲自保留的工作不动。主 Agent 先用 GitHub API 确认仓库 `allow_auto_merge=true`，并确认 `master` ruleset/branch protection 有 `pull_request` gate、必需 CI 检查及 bypass actor 白名单。缺配置时进入挂起态并报告精确缺项，不能自行更改仓库设置或绕过保护来启动合并。
 2. 工作树含用户未提交改动、来源不清，或 PR 混入范围外差异时：停止该工作树操作。把自动任务迁入独立 worktree / 分支。不得 `git clean`、stash、覆盖或把现有修改一起推入 PR。
 3. 已存在则复用符合本轮授权的开放 PR，不重复创建；对每个任务记录 `owner + 独立分支 + PR + base SHA`。一般小项目一次开最多 3 个 PR；彼此依赖、改到同文件或同一协议的任务串行。失败/外部不确定时禁止扩大队列。
-4. 新代码 PR 目标必须是 `master`，保持 Ready for review。禁止 stacked PR、直接写 master、force push 和合并提交；一律 squash。禁止改签名 workflow、保护规则、required check 或 bypass scope；只有用户明确把其中具体项加入范围，才能另行研究。
+4. 新代码 PR 目标必须是 `master`，保持 Ready for review。禁止 stacked PR、直接写 master、force push。合入 master 一律 squash。仅为同步过期基线，可在任务分支合入已核实的 origin/master，不重写已推送历史；同步后核对相对新基线的写集、重跑 CI 和审核。禁止改签名 workflow、保护规则、required check 或 bypass scope；只有用户明确把其中具体项加入范围，才能另行研究。
 
 ## 1. 依赖图和负责人
 
