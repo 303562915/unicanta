@@ -141,6 +141,8 @@ import io.github.samolego.canta.generated.resources.recommend_cat_video
 import io.github.samolego.canta.generated.resources.recommend_cat_vpn
 import io.github.samolego.canta.generated.resources.recommend_details
 import io.github.samolego.canta.generated.resources.recommend_empty
+import io.github.samolego.canta.generated.resources.rec_catalog_load_failed
+import io.github.samolego.canta.generated.resources.app_community_retry
 import io.github.samolego.canta.generated.resources.recommend_featured
 import io.github.samolego.canta.generated.resources.recommend_tab_list
 import io.github.samolego.canta.generated.resources.recommend_tab_share
@@ -421,8 +423,12 @@ fun RecommendationsScreen(
     // 首帧先取**进程里已经解好的那份**（启动时预热，见 `Recommendations.warmUp`）：以前初值是 null，
     // 每次都先空一屏，用户第一下滑的就是一条空列表——只有 overscroll 的"一点点"。
     var catalog by remember(cacheKey) { mutableStateOf(Recommendations.peek()) }
-    /** What the search box holds; empty shows the whole catalog, categories and all. */
-    var query by rememberSaveable { mutableStateOf("") }
+    var catalogLoading by remember(cacheKey) { mutableStateOf(catalog == null) }
+    var catalogReloads by remember(cacheKey) { mutableIntStateOf(0) }
+    // null 表示收起，空串表示展开但未输入。恢复页面时输入框和筛选条件一起恢复。
+    var searchText by rememberSaveable { mutableStateOf<String?>(null) }
+    val searchExpanded = searchText != null
+    val query = searchText.orEmpty()
     /**
      * 选中的分类。默认是「全部」（空串）：一进来就看整个目录，想只看一类再点那颗 chip。
      * 「全部」在横条**第一个**，与下面按分类分的组标题对得上。
@@ -436,7 +442,6 @@ fun RecommendationsScreen(
     // （输入框空着时那颗 X）收起。往上滑（内容往下滚）且没在输入时也自动收起。
     val searchFocus = remember { FocusRequester() }
     var requestSearchFocus by remember { mutableStateOf(false) }
-    var searchExpanded by remember { mutableStateOf(false) }
     // 「曾经聚焦过」标记：展开那一帧 onFocusChanged 会先报一次 false，不能当成用户点走了。
     // 收起时清掉，避免下次展开被残留状态误收起。
     var searchFocusHeld by remember { mutableStateOf(false) }
@@ -447,9 +452,9 @@ fun RecommendationsScreen(
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 if (selectedTab != TAB_LIST) return Offset.Zero
-                if (!searchExpanded || query.isNotBlank()) return Offset.Zero
+                if (searchText?.isBlank() != true) return Offset.Zero
                 // 手指上滑（available.y < 0）：收起搜索框，把那一行让回给内容。
-                if (available.y < 0f) searchExpanded = false
+                if (available.y < 0f) searchText = null
                 return Offset.Zero
             }
         }
@@ -459,8 +464,8 @@ fun RecommendationsScreen(
     // 底栏选中态跟随 currentPage，避免 tab state 与 pager state 分别更新而出现错页。
     LaunchedEffect(tabs) {
         snapshotFlow { tabs.currentPage to tabs.isScrollInProgress }.collect { (page, scrolling) ->
-            if (!scrolling && page == TAB_LIST && searchExpanded && query.isBlank()) {
-                searchExpanded = false
+            if (!scrolling && page == TAB_LIST && searchText?.isBlank() == true) {
+                searchText = null
             }
         }
     }
@@ -493,8 +498,16 @@ fun RecommendationsScreen(
     var submitError by remember { mutableStateOf<String?>(null) }
 
     // 首帧先用内存 / 磁盘缓存，随后统一走远端 D1 优先的 load。
-    LaunchedEffect(cacheKey) {
-        catalog = Recommendations.load()
+    LaunchedEffect(cacheKey, catalogReloads) {
+        catalogLoading = catalog == null
+        try {
+            when (val result = Recommendations.loadResult(force = catalogReloads > 0)) {
+                is Recommendations.LoadResult.Available -> catalog = result.catalog
+                Recommendations.LoadResult.Unavailable -> Unit
+            }
+        } finally {
+            catalogLoading = false
+        }
     }
 
     LaunchedEffect(repository, cacheOwner, suggestReloads) {
@@ -556,19 +569,23 @@ fun RecommendationsScreen(
         Recommendations.CATEGORIES.mapNotNull { key -> byCategory[key]?.let { key to it } }
     }
     // 选中某个分类就只留那一组；分类横条（[CategoryRail]）改的就是这一个键。
-    val groups = remember(allGroups, categoryPick) {
-        if (categoryPick.isEmpty()) allGroups else allGroups.filter { it.first == categoryPick }
-    }
-    /** 每个分类有几个条目：分类横条上的数字从这一份来，不另算一遍。 */
     val categoryCounts = remember(allGroups) { allGroups.associate { (key, apps) -> key to apps.size } }
+    // 刷新后旧分类可能已下架，列表和分类栏都回退到「全部」。
+    val activeCategory = categoryPick.takeIf { it in categoryCounts }.orEmpty()
+    val groups = remember(allGroups, activeCategory) {
+        if (activeCategory.isEmpty()) allGroups else allGroups.filter { it.first == activeCategory }
+    }
     // 顶部分类筛选决定下面两种排列里实际展示的条目；分类标题和数量不再重复插入列表。
     val visibleApps = remember(groups) { groups.flatMap { it.second } }
     val featuredApps = remember(visibleApps) { visibleApps.filter { it.featured } }
     val regularApps = remember(visibleApps) { visibleApps.filterNot { it.featured } }
-    // 搜索覆盖完整列表（目录 + 已上榜的社区条目），不受当前分类筛选限制。
-    val found = remember(mergedApps, query) {
+    // 搜索覆盖目录与已上榜社区条目；分类名按界面当前语言也能搜。
+    val categoryLabels = Recommendations.CATEGORIES.associateWith { categoryLabel(it) }
+    val found = remember(mergedApps, query, categoryLabels) {
         val needle = query.trim()
-        if (needle.isEmpty()) emptyList() else mergedApps.filter { it.matches(needle) }
+        if (needle.isEmpty()) emptyList() else mergedApps.filter { app ->
+            app.matches(needle, categoryLabels[app.category].orEmpty())
+        }
     }
     val searching = query.isNotBlank()
     val metadataRows = if (searching) found.filterNot { it.featured } else regularApps
@@ -716,9 +733,9 @@ fun RecommendationsScreen(
                                 onClick = {
                                     // 再点一下就是收起：这颗搜索图标是"显示 / 收起"同一个开关。
                                     if (searchExpanded) {
-                                        searchExpanded = false
+                                        searchText = null
                                     } else {
-                                        searchExpanded = true
+                                        searchText = ""
                                         requestSearchFocus = true
                                     }
                                 },
@@ -756,7 +773,7 @@ fun RecommendationsScreen(
                     ) {
                         CatalogSearchField(
                             query = query,
-                            onQueryChange = { query = it },
+                            onQueryChange = { searchText = it },
                             focusRequester = searchFocus,
                             requestFocus = requestSearchFocus,
                             onFocusRequested = { requestSearchFocus = false },
@@ -765,10 +782,10 @@ fun RecommendationsScreen(
                                 if (focused) {
                                     searchFocusHeld = true
                                 } else if (searchFocusHeld && query.isBlank()) {
-                                    searchExpanded = false
+                                    searchText = null
                                 }
                             },
-                            onDismiss = { searchExpanded = false },
+                            onDismiss = { searchText = null },
                             modifier = Modifier.fillMaxWidth().height(40.dp),
                         )
                     }
@@ -776,13 +793,6 @@ fun RecommendationsScreen(
             }
         },
     ) { padding ->
-        if (loaded == null) {
-            Box(modifier = Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
-            return@Scaffold
-        }
-
         // 点开一个条目：这一页只说出「来源 + id」，详情那一整页由调用方导航过去
         // （见 [Screen.RecommendDetail]）。这里不再留 detail / suggestionDetail 两个开关。
         //
@@ -925,22 +935,48 @@ fun RecommendationsScreen(
                     state = listColumnState,
                     contentPadding = PaddingValues(bottom = BarRoom),
                 ) {
-                    item(key = "categories") {
-                        CategoryRail(
-                            selected = categoryPick,
-                            counts = categoryCounts,
-                            onSelect = { categoryPick = it },
-                        )
+                    if (loaded == null) {
+                        item(key = "catalog-status") {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                if (catalogLoading) {
+                                    CircularProgressIndicator()
+                                } else {
+                                    Text(
+                                        text = stringResource(Res.string.rec_catalog_load_failed),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    TextButton(onClick = {
+                                        if (!catalogLoading) {
+                                            catalogLoading = true
+                                            catalogReloads++
+                                        }
+                                    }) { Text(stringResource(Res.string.app_community_retry)) }
+                                }
+                            }
+                        }
                     }
-
-                    if (!searching && visibleApps.isEmpty()) {
+                    // 全局搜索期间不展示分类选中态，清空后仍回到原分类。
+                    if (!searching && categoryCounts.isNotEmpty()) {
+                        item(key = "categories") {
+                            CategoryRail(
+                                selected = activeCategory,
+                                counts = categoryCounts,
+                                onSelect = { categoryPick = it },
+                            )
+                        }
+                    }
+                    if (!searching && loaded != null && visibleApps.isEmpty()) {
                         item(key = "empty") { EmptyNote() }
                     }
 
                     if (searching) {
-                        if (found.isEmpty()) {
+                        if (found.isEmpty() && loaded != null) {
                             item(key = "no-hits") {
-                                NoHits(query = query, inset = 16.dp, onClear = { query = "" })
+                                NoHits(query = query, inset = 16.dp, onClear = { searchText = "" })
                             }
                         } else {
                             val foundFeatured = found.filter { it.featured }.map { app ->

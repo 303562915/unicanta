@@ -861,14 +861,23 @@ class SocialRepository(
      * 后端默认值是 null，走全量，和这一版之前的行为逐字一致。服务端还没上线新签名时，不带这个键
      * 的请求也照样命中老函数——灰度的顺序是服务端先、客户端后（见 AGENTS 10.5）。
      */
-    suspend fun conversationsFor(owner: String, since: String? = null): List<Conversation> {
-        if (owner.isEmpty()) return emptyList()
+    suspend fun conversationsFor(owner: String, since: String? = null): List<Conversation> =
+        conversationsForOrNull(owner, since).orEmpty()
+
+    /** 只有明确返回 [] 才能清空全量快照。失败随本次请求返回，不靠共享的 lastError 判定。 */
+    internal suspend fun conversationsForOrNull(owner: String, since: String? = null): List<Conversation>? {
+        if (owner.isBlank()) return null
         val body = buildJsonObject {
             put("p_owner", owner)
             if (!since.isNullOrBlank()) put("p_since", since)
         }.toString()
-        val text = rpc("conversations_for", body) ?: return emptyList()
-        return rowsOf(text).mapNotNull { row -> conversationOf(row) }
+        val text = rpc("conversations_for", body) ?: return null
+        val rows = when (val root = parse(text)) {
+            is JsonArray -> root
+            is JsonObject -> listOf(root)
+            else -> return null
+        }
+        return rows.map { row -> conversationOf(row as? JsonObject ?: return null) ?: return null }
     }
 
     /**

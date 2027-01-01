@@ -26,6 +26,17 @@ class ChatEdgeOnlyTest {
 
     private val jsonHeaders = headersOf(HttpHeaders.ContentType, "application/json")
 
+    @Test
+    fun conversationRefreshDistinguishesOfflineFromAuthoritativeEmpty() = runBlocking {
+        val offline = repository(MockEngine { throw IllegalStateException("offline") })
+        assertNull(offline.conversationsForOrNull("10001"))
+        fun reply(body: String) = repository(MockEngine { respond(body, HttpStatusCode.OK, jsonHeaders) })
+        assertNull(reply("{}").conversationsForOrNull("10001"))
+        assertNull(reply("not-json").conversationsForOrNull("10001"))
+        assertEquals(emptyList<Conversation>(), reply("[]").conversationsForOrNull("10001"))
+        assertEquals(12L, reply("""[{"id":12,"kind":"group"}]""").conversationsForOrNull("10001")?.single()?.id)
+    }
+
     private fun repository(engine: MockEngine): SocialRepository =
         SocialRepository(
             client = HttpClient(engine),

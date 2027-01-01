@@ -1429,8 +1429,10 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     //
     // A backend older than that function still answers `comments_replies_to`, so the fallback counts
     // one page of replies and keeps the dot's old meaning instead of never lighting up.
-    var inboxSummary by remember { mutableStateOf<InboxSummary?>(null) }
-    var inboxSummaryError by remember { mutableStateOf(false) }
+    val identityUserId = myOwner
+    var inboxSeenAt by remember { mutableStateOf("") }
+    var inboxSummary by remember(identityUserId, inboxSeenAt) { mutableStateOf<InboxSummary?>(null) }
+    var inboxSummaryError by remember(identityUserId, inboxSeenAt) { mutableStateOf(false) }
     var inboxSummaryRetry by remember { mutableIntStateOf(0) }
     val unreadReplies = inboxSummary?.total ?: 0
     // Unread direct messages and group messages, counted apart from the news above: the bar entry
@@ -1451,7 +1453,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     var chatsCountedAt by remember { mutableStateOf(0L) }
     // 上一次那一趟计数是在哪个页面上跑的：切页之后不能因为「十秒内」就沿用上一页那份。
     var chatsCountedOn by remember { mutableStateOf<String?>(null) }
-    var inboxSeenAt by remember { mutableStateOf("") }
     LaunchedEffect(Unit) {
         deps.notes.ensureReady()
         inboxSeenAt = deps.notes.inboxSeenAt.value
@@ -1488,7 +1489,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     // 里没有它 —— 消息页就一直挂着「CF inbox refresh failed」直到三分钟那一拍。
     // `identity.known` 为假时这一趟干脆不请求：未登记的 token 必然 401，等 identityUserId
     // 写下来这个 effect 自己会重跑；请求本身也留了重试，冷启动的网络抖动不会立刻变成报错。
-    val identityUserId by settingsViewModel.identityUserId.collectAsStateWithLifecycle()
     // 互动消息的已读游标：账号名下存了一份（D1 `inbox_seen_kinds`），本机也存一份。
     // 身份确定后对一次账：先把服务端的四栏游标并进本机（只前进），本机更新过位置后再推回服务端
     // （升级前没同步过的本地游标、别的设备读到的位置靠这一下补齐）。重装 / 清数据后本机是空的，
@@ -1526,10 +1526,16 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
         if (!countsHere) return@LaunchedEffect
         deps.notes.ensureReady()
         val identity = DeviceIdentity.current(deps.settings)
-        if (!identity.known) return@LaunchedEffect
+        if (!identity.known || identity.userId != identityUserId) return@LaunchedEffect
         val owner = identity.owner
         val seenAt = deps.notes.inboxSeenAt.value
-        inboxSeenAt = seenAt
+        if (inboxSeenAt != seenAt) {
+            inboxSeenAt = seenAt
+            return@LaunchedEffect // 游标更新后由新 effect 恢复对应快照。
+        }
+        if (inboxSummary == null) {
+            inboxSummary = deps.inboxSummaryStore?.read(identityUserId, seenAt)
+        }
         inboxSummaryError = false
         var freshSummary: InboxSummary? = null
         var attempt = 0
@@ -1541,6 +1547,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
         if (freshSummary != null) {
             inboxSummary = freshSummary
             inboxSummaryError = false
+            deps.inboxSummaryStore?.save(identityUserId, seenAt, freshSummary)
         } else {
             // 拉不到不抹掉上一份摘要（有的话）：一次失败不改已经显示的数字，只把错误挂出来。
             inboxSummaryError = true
@@ -1558,12 +1565,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
             } else {
                 chatsCountedAt = now
                 chatsCountedOn = currentRoute
-                val rows = socialRepository.conversationsFor(owner)
-                // 拉失败时它回的是空列表，不是「一个会话都没有」。照它写等于把消息页刚推上来的
-                // 真数字擦成 0，而且同一个页面十秒内不会再问一次——只在请求真的成功时才写。
-                if (socialRepository.lastError == null && !socialRepository.lastFailureWasNetwork) {
-                    ChatUnread.from(rows)
-                }
+                socialRepository.conversationsForOrNull(owner)?.let { rows -> ChatUnread.from(rows) }
             }
         }
     }
@@ -3324,12 +3326,11 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                             args.read { if (contains("owner")) getString("owner") else null }
                         }.getOrNull()
                     }.orEmpty()
-                var titlesViewer by remember { mutableStateOf(Identity("")) }
-                LaunchedEffect(Unit) { titlesViewer = DeviceIdentity.current(deps.settings) }
                 TitlesScreen(
                     store = titleStore,
-                    // 从「我的」进来时路由里已经是自己的号码；万一为空（还没绑号），就地补一次。
-                    owner = (if (raw == "-") "" else raw).ifEmpty { titlesViewer.owner },
+                    // 称号归路由中的用户；个人排行始终跟随当前登录账号。
+                    owner = (if (raw == "-") "" else raw).ifEmpty { writtenIdentity.owner },
+                    viewer = writtenIdentity.owner,
                     onNavigateBack = { navController.navigateUp() },
                     onOpenProfile = { profileOwner -> navController.navigate(Screen.Uploader.routeFor(profileOwner)) },
                 )

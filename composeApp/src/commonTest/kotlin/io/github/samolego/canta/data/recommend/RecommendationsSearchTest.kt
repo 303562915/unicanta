@@ -104,6 +104,23 @@ class RecommendationsSearchTest {
     }
 
     @Test
+    fun aDisplayedCategoryMatchesAlongsideTheOriginalKey() {
+        val app = catalog.apps.first()
+        assertTrue(app.matches("隐私", categoryLabel = "隐私与安全"))
+        assertTrue(app.matches("SECURITY", categoryLabel = "Privacy and security"))
+        assertTrue(app.matches("privacy", categoryLabel = "隱私與安全"))
+        assertTrue(!app.matches("视频", categoryLabel = "隐私与安全"))
+    }
+
+    @Test
+    fun onlyAnExplicitEmptyListIsAnEmptyCatalog() {
+        assertEquals(emptyList(), Recommendations.parse("""{"apps":[]}""")?.apps)
+        assertEquals(null, Recommendations.parse("""{"error":"offline"}"""))
+        assertEquals(null, Recommendations.parse("""{"apps":null}"""))
+        assertEquals(null, Recommendations.parse("not JSON"))
+    }
+
+    @Test
     fun anImaginaryQueryMatchesNothing() {
         assertTrue(ids("这东西不存在").isEmpty())
     }
