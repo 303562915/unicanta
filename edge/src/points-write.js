@@ -7,11 +7,13 @@
 // `identity_ban` 命中就 403，限速走 0007 的 `write_throttle`（principal + IP 双 key 各记一次）。
 // identity.js 只 import，不改。
 //
-// 八条路由（都是 POST；GET/HEAD 返回 null，好让 index.js 把读请求照旧交给后面的路由表）：
+// 路由（都是 POST；GET/HEAD 返回 null，好让 index.js 把读请求照旧交给后面的路由表）：
 //   POST /api/v1/points-account        ← `points_account`       （余额 + 签到状态）
 //   POST /api/v1/points-check-in       ← `points_check_in`      （每天 +10，幂等）
 //   POST /api/v1/point-offers          ← `point_offers`         （货架 + 余额）
 //   POST /api/v1/point-offers/publish  ← `point_offer_publish_codes` / `point_offer_publish`
+//   POST /api/v1/point-offers/status   （卖家上下架）
+//   POST /api/v1/point-offers/manage   （编辑、补货、删除、成交明细）
 //   POST /api/v1/point-offers/redeem   ← `point_offer_redeem`
 //   POST /api/v1/point-my-codes        ← `point_my_codes`       （我取走的码，顶层是数组）
 //   POST /api/v1/point-my-orders       ← `point_orders`         （我兑换过的，顶层是数组）
@@ -47,6 +49,7 @@ const ACCOUNT_PATH = "/api/v1/points-account";
 const CHECK_IN_PATH = "/api/v1/points-check-in";
 const OFFERS_PATH = "/api/v1/point-offers";
 const PUBLISH_PATH = "/api/v1/point-offers/publish";
+const MANAGE_PATH = "/api/v1/point-offers/manage";
 const REDEEM_PATH = "/api/v1/point-offers/redeem";
 const MY_CODES_PATH = "/api/v1/point-my-codes";
 const MY_ORDERS_PATH = "/api/v1/point-my-orders";
@@ -64,6 +67,7 @@ const ROUTES = new Map([
   [OFFERS_PATH, { action: "offers", bucket: "point_offers", identity: false }],
   [PUBLISH_PATH, { action: "publish", bucket: "point_offer_publish_codes", identity: true }],
   ["/api/v1/point-offers/status", { action: "status", bucket: "point_offer_status", identity: true }],
+  [MANAGE_PATH, { action: "manage", bucket: "point_offer_manage", identity: true }],
   [REDEEM_PATH, { action: "redeem", bucket: "point_offer_redeem", identity: true }],
   [MY_CODES_PATH, { action: "myCodes", bucket: "point_my_codes", identity: false }],
   [MY_ORDERS_PATH, { action: "myOrders", bucket: "point_my_orders", identity: false }],
@@ -78,6 +82,7 @@ const QUOTA = new Map([
   ["point_offer_publish_codes", 6],
   ["point_offer_redeem", 30],
   ["point_offer_status", 20],
+  ["point_offer_manage", 20],
   ["points_check_in", 6],
   ["points_account", 20],
   ["point_offers", 20],
@@ -171,14 +176,70 @@ const SHELF_SQL = `
    ORDER BY price ASC, created_at DESC, id DESC
    LIMIT ${SHELF_LIMIT}
 `;
+// 已领完或全部作废仍是码池，不能当作可重复交付的商品直接加库存。
+const HAS_POOL = `EXISTS (SELECT 1 FROM point_offer_codes c WHERE c.offer_id = point_offers.id)`;
 const MY_OFFERS_SQL = `
-  SELECT id, title, detail, price, stock, kind, seller, seller_id, ${LISTED} AS active, sold, created_at
+  SELECT id, title, detail, price, stock, kind, seller, seller_id, ${LISTED} AS active, sold, created_at,
+         ${HAS_POOL} AS has_pool,
+         (SELECT coalesce(sum(p.price), 0) FROM point_orders p
+           WHERE p.offer_id = point_offers.id AND p.seller_id = point_offers.seller_id
+             AND p.status = 'completed') AS earned
     FROM point_offers WHERE seller_id = ? AND active = 1 ORDER BY id DESC
 `;
 const SET_LISTED_SQL = `
   INSERT INTO point_offer_listing (listed, updated_at, offer_id)
   SELECT ?, ?, id FROM point_offers WHERE id = ? AND seller_id = ? AND active = 1
   ON CONFLICT(offer_id) DO UPDATE SET listed = excluded.listed, updated_at = excluded.updated_at
+`;
+
+// 卖家自己下架后仍可管理；每条写语句都重新核对归属及管理员的 active。
+const OWNED = `id = ? AND seller_id = ? AND active = 1`;
+const EDIT_OFFER_SQL = `
+  UPDATE point_offers SET title = ?, detail = ?, price = ?, updated_at = ? WHERE ${OWNED}
+`;
+const DELETE_OFFER_SQL = `
+  INSERT INTO point_offer_deletions (offer_id, deleted_at)
+  SELECT id, ? FROM point_offers WHERE ${OWNED}
+`;
+const ADD_STOCK_SQL = `
+  UPDATE point_offers SET stock = stock + ?, updated_at = ?
+   WHERE ${OWNED} AND stock = ? AND stock + ? <= ${STOCK_MAX}
+     AND deliverable <> '' AND NOT ${HAS_POOL}
+`;
+// 与库存增量放在同一 D1 batch 内。物化待补的码，按去重后的数量整批校验库存上限；
+// 不仅排除池中所有码（含已领、作废），也排除只有历史订单记录的已交付码。
+const ADD_CODES_SQL = `
+  WITH owned AS (
+    SELECT id, stock FROM point_offers WHERE ${OWNED} AND ${HAS_POOL}
+  ), fresh AS MATERIALIZED (
+    SELECT value AS code FROM json_each(?)
+     WHERE value NOT IN (SELECT c.code FROM point_offer_codes c JOIN owned ON owned.id = c.offer_id)
+       AND value NOT IN (SELECT p.deliverable FROM point_orders p JOIN owned ON owned.id = p.offer_id
+                          WHERE p.status = 'completed')
+  )
+  INSERT INTO point_offer_codes (offer_id, code)
+  SELECT owned.id, fresh.code FROM owned CROSS JOIN fresh
+   WHERE owned.stock + (SELECT count(*) FROM fresh) <= ${STOCK_MAX}
+`;
+const ADD_CODES_STOCK_SQL = `
+  UPDATE point_offers SET stock = stock + changes(), updated_at = ?
+   WHERE ${OWNED} AND changes() > 0
+`;
+// 同一个快照取总数、收益和当前页；空页仍带总计，查不到商品才没有结果行。
+const SALES_LIMIT = 50;
+const SALES_SQL = `
+  WITH owned AS (SELECT id, seller_id FROM point_offers WHERE ${OWNED}),
+  sales AS NOT MATERIALIZED (
+    SELECT p.id, p.price, p.created_at FROM point_orders p
+      JOIN owned ON owned.id = p.offer_id AND owned.seller_id = p.seller_id
+     WHERE p.status = 'completed'
+  ), totals AS (
+    SELECT count(*) AS count, coalesce(sum(price), 0) AS earned FROM sales
+  ), page AS (
+    SELECT id, price, created_at FROM sales WHERE ? IS NULL OR id < ? ORDER BY id DESC LIMIT ${SALES_LIMIT + 1}
+  )
+  SELECT page.id, page.price, page.created_at, totals.count, totals.earned
+    FROM owned CROSS JOIN totals LEFT JOIN page ON 1 ORDER BY page.id DESC
 `;
 
 const OFFER_INSERT_SQL = `
@@ -211,7 +272,8 @@ const OFFER_ROW_SQL = `
            SELECT 1 FROM point_offer_codes c
             WHERE c.offer_id = o.id
               AND NOT EXISTS (SELECT 1 FROM admin_point_code_voids v WHERE v.code_id = c.id)
-         ) AS has_pool
+         ) AS has_pool,
+         EXISTS (SELECT 1 FROM point_offer_repriced r WHERE r.offer_id = o.id) AS repriced
     FROM point_offers o
    WHERE o.id = ?
 `;
@@ -266,6 +328,12 @@ const LEDGER_DEBIT_SQL = `
   SELECT ?, ?, 'redeem', ?, ?
     FROM (SELECT 1 AS one)
    WHERE (SELECT coalesce(sum(delta), 0) FROM points_ledger WHERE user_id = ?) >= ?
+     AND EXISTS (
+       SELECT 1 FROM point_offers
+        WHERE id = ? AND seller_id = ? AND active = 1
+          AND price = ? AND title = ? AND detail = ?
+          AND ${LISTED}
+     )
   RETURNING id
 `;
 // 扣分回包丢了：按本次请求的 ref + created_at 找回那一笔还没挂订单的 redeem 流水。
@@ -374,8 +442,7 @@ function failure(status, code, message, body = {}, headers = {}) {
 function hasD1(env) {
   return Boolean(env)
     && typeof env.DB?.prepare === "function"
-    // `batch` 本轮一次都不用（D1 没有跨语句事务，见文件头），但 `identity.js` 的 hasD1 要求它，
-    // 少一个就会把「身份认不出来」当成「这台设备没绑定」，所以这里同口径判。
+    // 补码与库存增量依赖同一批次的原子提交。
     && typeof env.DB?.batch === "function";
 }
 
@@ -574,10 +641,56 @@ function parsePublishPayload(payload) {
   };
 }
 
+function validPrice(price) {
+  return Number.isInteger(price) && price >= PRICE_MIN && price <= PRICE_MAX;
+}
+
+function parseManagePayload(payload) {
+  const id = parseId(payload.offerId);
+  if (!Number.isSafeInteger(id)) return { field: "offerId" };
+  const action = payload.p_action;
+  const value = { id, action };
+  if (action === "edit") {
+    const title = typeof payload.title === "string" ? payload.title.trim() : "";
+    const detail = typeof payload.detail === "string" ? payload.detail.trim() : null;
+    if (!title || title.includes("\0") || Array.from(title).length > MAX_TITLE_LENGTH) return { field: "p_title" };
+    if (detail === null || detail.includes("\0") || Array.from(detail).length > MAX_DETAIL_LENGTH) return { field: "p_detail" };
+    if (!validPrice(payload.price)) return { field: "p_price" };
+    return { value: { ...value, title, detail, price: payload.price } };
+  }
+  if (action === "stock") {
+    const stock = payload.stock;
+    const expected = payload.p_expected_stock;
+    if (!Number.isInteger(stock) || stock <= 0 || stock > STOCK_MAX) return { field: "p_stock" };
+    if (!Number.isInteger(expected) || expected < STOCK_MIN || expected > STOCK_MAX) return { field: "p_expected_stock" };
+    return { value: { ...value, stock, expected } };
+  }
+  if (action === "codes") {
+    const raw = payload.codes;
+    if (!Array.isArray(raw) || !raw.length || raw.length > MAX_CODES) return { field: "p_codes" };
+    const codes = new Set();
+    for (const item of raw) {
+      const code = typeof item === "string" ? item.trim() : "";
+      if (!code || code.includes("\0") || Array.from(code).length > MAX_CODE_LENGTH) return { field: "p_codes" };
+      codes.add(code);
+    }
+    return { value: { ...value, codes: [...codes] } };
+  }
+  if (action === "sales") {
+    const before = payload.p_before == null ? null : parseId(payload.p_before);
+    if (payload.p_before != null && !Number.isSafeInteger(before)) return { field: "p_before" };
+    return { value: { ...value, before } };
+  }
+  if (action === "delete") return { value };
+  return { field: "p_action" };
+}
+
 function parseRedeemPayload(payload) {
   const offerId = parseId(payload.offerId);
-  if (!offerId) return { field: "offerId" };
-  return { value: { offerId } };
+  if (!Number.isSafeInteger(offerId)) return { field: "offerId" };
+  const expectedPrice = payload.p_expected_price;
+  if (expectedPrice !== undefined && !validPrice(expectedPrice)) return { field: "p_expected_price" };
+  return { value: { offerId, expectedPrice } };
 }
 
 /** 钱包 + 签到状态：`points_account` 的形状逐字照原函数。 */
@@ -716,8 +829,58 @@ async function checkIn(env, identity, now) {
   return {
     balance: Number(wallet?.balance ?? 0),
     offers: (rows?.results ?? []).map(toOffer),
-    my_offers: (mine?.results ?? []).map(toOffer),
+    my_offers: (mine?.results ?? []).map((row) => ({
+      ...toOffer(row),
+      has_pool: Number(row.has_pool) === 1,
+      earned: Number(row.earned ?? 0),
+    })),
   };
+}
+
+async function manageOffer(env, userId, parsed, now) {
+  const { id, action } = parsed;
+  const missing = () => failure(404, "offer_not_found", "商品不存在或已被管理员下架");
+  const success = { ok: true, id };
+  const db = env.DB;
+  if (action === "sales") {
+    const { results } = await db.prepare(SALES_SQL).bind(id, userId, parsed.before, parsed.before).all();
+    if (!results.length) return missing();
+    const sales = results.slice(0, SALES_LIMIT).filter((row) => row.id != null).map((row) => ({
+      id: Number(row.id), price: Number(row.price), created_at: String(row.created_at),
+    }));
+    return reply({
+      ...success, sales, count: Number(results[0].count), earned: Number(results[0].earned),
+      more: results.length > SALES_LIMIT,
+    }, 200);
+  }
+
+  const stamp = canonicalUtc(now);
+  if (action === "edit" || action === "delete") {
+    const statement = action === "edit"
+      ? db.prepare(EDIT_OFFER_SQL).bind(parsed.title, parsed.detail, parsed.price, stamp, id, userId)
+      : db.prepare(DELETE_OFFER_SQL).bind(stamp, id, userId);
+    const result = await statement.run();
+    return Number(result.meta.changes) > 0 ? reply(success, 200) : missing();
+  }
+
+  if (action === "stock") {
+    const result = await db.prepare(ADD_STOCK_SQL)
+      .bind(parsed.stock, stamp, id, userId, parsed.expected, parsed.stock).run();
+    if (Number(result.meta.changes) === 1) return reply(success, 200);
+  } else if (action === "codes") {
+    const [inserted, stocked] = await db.batch([
+      db.prepare(ADD_CODES_SQL).bind(id, userId, JSON.stringify(parsed.codes)),
+      db.prepare(ADD_CODES_STOCK_SQL).bind(stamp, id, userId),
+    ]);
+    const added = Number(inserted.meta.changes);
+    if (added > 0 && Number(stocked.meta.changes) === 1) return reply({ ...success, added }, 200);
+  }
+  // 条件写没有命中：只对本人可管理的商品提示冲突，不暴露别人的库存和码池状态。
+  const owned = await db.prepare(`SELECT id FROM point_offers WHERE ${OWNED}`).bind(id, userId).first();
+  if (!owned) return missing();
+  return action === "stock"
+    ? failure(409, "stock_conflict", "请刷新库存，仅固定交付商品可直接补货，库存最多 999 份")
+    : failure(409, "codes_conflict", "请确认是码池商品、有新码且补货后库存不超过 999 份");
 }
 
 /** 我的码：顶层是**数组**（客户端 `jsonArray.map`），不是 `{codes}`。 */
@@ -913,6 +1076,12 @@ async function redeemOffer(env, identity, parsed, now) {
   if (Number(offer.stock ?? 0) <= 0) return refusal({ error: "卖完了" });
 
   const price = Number(offer.price ?? 0);
+  if (parsed.expectedPrice === undefined && Number(offer.repriced) === 1) {
+    return refusal({ error: "该商品已改价，请升级客户端后确认价格再兑换" });
+  }
+  if (parsed.expectedPrice !== undefined && price !== parsed.expectedPrice) {
+    return refusal({ error: "商品价格已变动，请刷新后再兑换" });
+  }
   const title = String(offer.title ?? "");
   // 成交快照的另一半：卖家署名 / 卖家身份 / 说明 / 类型。统一在商品行读回来这一刻定下来，
   // 之后写进 point_orders，卖家再改商品不会影响这笔订单。
@@ -985,13 +1154,15 @@ async function redeemOffer(env, identity, parsed, now) {
   const ref = hasPool ? `code:${codeId}` : `offer:${parsed.offerId}:${claimedAt}`;
 
   let debitId = 0;
+  let debitFailed = false;
   try {
-    // `RETURNING id`：`.all()` 读结果行（与领码同一口径；node:sqlite / D1 都回 results）。
+    // 扣分是成交价的确定时点：这里同时复核商品快照和在架状态，之后的编辑不影响本单。
     const debit = await env.DB.prepare(LEDGER_DEBIT_SQL)
-      .bind(buyer, -price, ref, claimedAt, buyer, price)
+      .bind(buyer, -price, ref, claimedAt, buyer, price, parsed.offerId, sellerId, price, title, detail)
       .all();
     debitId = Number(debit?.results?.[0]?.id ?? 0);
   } catch (error) {
+    debitFailed = true;
     // 扣分写成功但回包丢了：找回本次请求那一笔，不能当成「没扣」把码 / 库存直接放回去。
     try {
       const recovered = await env.DB.prepare(DEBIT_RECOVER_SQL)
@@ -1014,8 +1185,8 @@ async function redeemOffer(env, identity, parsed, now) {
     if (hasPool) await releaseCode(env, codeId, buyer, { offerId: parsed.offerId });
     const latest = await baselineFirst(env, BALANCE_SQL, [buyer]);
     const balance = Number(latest?.balance ?? 0);
-    // 余额还够却一个 id 都没拿到：是扣分写失败，不是「积分不够」。
     if (balance < price) return refusal({ error: `积分不够：还差 ${price - balance} 分`, balance });
+    if (!debitFailed) return refusal({ error: "商品信息或上架状态已变动，请刷新后再兑换", balance });
     return failure(503, "write_failed", "兑换没写成，稍后再试");
   }
 
@@ -1220,10 +1391,7 @@ async function compensateRedeem(env, { buyer, price, ref, orderId, offerId, code
 }
 
 /**
- * 七条路由的入口。
- *
- * 返回 null 表示「这条请求不归我」：只有这七个路径上的 GET/HEAD 会这样，好让 index.js 把读请求
- * 照旧交给后面的路由表。
+ * 返回 null 表示不匹配，或 GET/HEAD 读请求交给 index.js 后面的路由表。
  */
 export async function pointsWrite(request, env) {
   const { pathname } = new URL(request.url);
@@ -1277,6 +1445,8 @@ export async function pointsWrite(request, env) {
     if (!Number.isSafeInteger(offerId)) validated = { field: "offerId" };
     else if (typeof payload.p_active !== "boolean") validated = { field: "p_active" };
     else validated = { value: { id: offerId, active: payload.p_active } };
+  } else if (route.action === "manage") {
+    validated = parseManagePayload(payload);
   } else if (route.action === "redeem") {
     validated = parseRedeemPayload(payload);
   }
@@ -1327,6 +1497,9 @@ export async function pointsWrite(request, env) {
       }
       return reply({ ok: true, id: validated.value.id, active: validated.value.active }, 200);
     }
+    if (route.action === "manage") {
+      return await manageOffer(env, identity.userId, validated.value, now);
+    }
     return await redeemOffer(env, identity, validated.value, now);
   } catch (error) {
     logPointsFailure("route_failed", { action: route.action }, error);
@@ -1340,6 +1513,7 @@ export const POINTS_ROUTES = Object.freeze({
   CHECK_IN_PATH,
   OFFERS_PATH,
   PUBLISH_PATH,
+  MANAGE_PATH,
   REDEEM_PATH,
   MY_CODES_PATH,
   MY_ORDERS_PATH,

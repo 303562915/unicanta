@@ -231,6 +231,8 @@ data class PointOffer(
     val mine: Boolean = false,
     val soldOut: Boolean = false,
     val createdAt: String = "",
+    val hasPool: Boolean = false,
+    val earned: Long? = null,
 ) {
     val kindLabel: String get() = when (kind.lowercase()) {
         "airport" -> "订阅"

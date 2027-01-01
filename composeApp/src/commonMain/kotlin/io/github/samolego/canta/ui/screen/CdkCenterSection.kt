@@ -320,7 +320,7 @@ internal fun CdkCenterSection(
         if (busyKey != null) return@redeem
         busyKey = "redeem:${offer.id}"
         scope.launch {
-            val result = s.redeem(offer.id)
+            val result = s.redeem(offer.id, offer.price)
             busyKey = null
             when {
                 result == null -> platform.showMessage(txtRedeemFailed.replace("%1\$s", s.lastError ?: txtCheckNetwork))
