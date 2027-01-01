@@ -2921,6 +2921,12 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="mp_usage_empty">No one has used this plan yet.</string>
     <string name="mp_usage_recent">Last used %1$s</string>
     <string name="mp_usage_times">%1$d uses</string>
+    <string name="mp_hero_eyebrow">Creator insights</string>
+    <string name="mp_hero_helped">Total helped</string>
+    <string name="mp_hero_plans">%1$d plans</string>
+    <string name="mp_usage_people_unit">people</string>
+    <string name="mp_usage_sorted">Sorted by recent use</string>
+    <string name="mp_usage_view_details">View adoption details</string>
     <string name="mp_test_badge">Test</string>
     <string name="da_just_now">just now</string>
     <string name="da_minutes">%1$d min ago</string>
@@ -3065,6 +3071,8 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="pf_comments">Comments</string>
     <string name="pf_comments_desc">What I wrote under other people's plans and apps</string>
     <string name="pf_change_avatar">Change avatar</string>
+    <string name="pf_avatar_history">History</string>
+    <string name="pf_avatar_history_empty">Previous avatars appear here after you change yours.</string>
     <string name="pf_avatar_presets">Default avatars</string>
     <string name="pf_avatar_option">Avatar %1$d</string>
     <string name="pf_avatar_presets_failed">Default avatars could not be loaded.</string>
@@ -4634,5 +4642,13 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="discovery_survey_thanks">Thanks for helping!</string>
     <string name="account_center_title">Account and security</string>
     <string name="account_center_desc">Email sign-in password, device recovery code, and signed-in devices</string>
+    <string name="pf_email_choose_account">Choose account</string>
+    <string name="pf_email_login_code">Email code sign-in</string>
+    <string name="pf_email_use_code_login">Use email code instead</string>
+    <string name="pf_email_use_password_login">Use password instead</string>
+    <string name="pf_email_code_login_hint">Enter your email and get a code, then choose the account to sign in to.</string>
+    <string name="pf_email_submit_code_login">Sign in with code</string>
+    <string name="pf_email_select_account_required">Choose the account to sign in to</string>
+    <string name="pf_email_accounts_loading">Finding accounts linked to this email…</string>
 </resources>
 

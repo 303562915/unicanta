@@ -2857,6 +2857,12 @@
     <string name="mp_usage_empty">还没有人采用这份方案。</string>
     <string name="mp_usage_recent">最近使用：%1$s</string>
     <string name="mp_usage_times">使用 %1$d 次</string>
+    <string name="mp_hero_eyebrow">创作数据</string>
+    <string name="mp_hero_helped">累计帮助</string>
+    <string name="mp_hero_plans">%1$d 个方案</string>
+    <string name="mp_usage_people_unit">人</string>
+    <string name="mp_usage_sorted">按最近使用排序</string>
+    <string name="mp_usage_view_details">查看采用明细</string>
     <string name="mp_test_badge">测试</string>
     <string name="da_just_now">刚刚</string>
     <string name="da_minutes">%1$d分钟前</string>
@@ -3001,6 +3007,8 @@
     <string name="pf_comments">评论</string>
     <string name="pf_comments_desc">我在别人的方案和应用下写过的</string>
     <string name="pf_change_avatar">换头像</string>
+    <string name="pf_avatar_history">历史头像</string>
+    <string name="pf_avatar_history_empty">换过头像后，之前的头像会出现在这里。</string>
     <string name="pf_avatar_presets">默认头像</string>
     <string name="pf_avatar_option">头像 %1$d</string>
     <string name="pf_avatar_presets_failed">默认头像加载失败。</string>
@@ -4546,4 +4554,12 @@
     <string name="discovery_survey_thanks">感谢参与！</string>
     <string name="account_center_title">账号与安全</string>
     <string name="account_center_desc">邮箱登录密码、设备恢复码、已登录设备</string>
+    <string name="pf_email_choose_account">选择账号</string>
+    <string name="pf_email_login_code">邮箱验证码登录</string>
+    <string name="pf_email_use_code_login">改用邮箱验证码登录</string>
+    <string name="pf_email_use_password_login">改用密码登录</string>
+    <string name="pf_email_code_login_hint">输入邮箱并获取验证码，验证后选择要登录的账号。</string>
+    <string name="pf_email_submit_code_login">验证码登录</string>
+    <string name="pf_email_select_account_required">请选择要登录的账号</string>
+    <string name="pf_email_accounts_loading">正在查找邮箱关联的账号…</string>
 </resources>
