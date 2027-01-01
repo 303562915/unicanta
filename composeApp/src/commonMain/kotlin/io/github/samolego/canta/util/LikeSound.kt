@@ -1,6 +1,7 @@
 package io.github.samolego.canta.util
 
 import androidx.compose.runtime.Composable
+import kotlin.concurrent.Volatile
 
 /**
  * 点赞成功那一下的「叮」。

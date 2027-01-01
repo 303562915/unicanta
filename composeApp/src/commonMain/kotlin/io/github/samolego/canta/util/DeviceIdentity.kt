@@ -1,6 +1,7 @@
 package io.github.samolego.canta.util
 
 import io.github.samolego.canta.data.CantaSettings
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.flow.first
 import kotlin.random.Random
 

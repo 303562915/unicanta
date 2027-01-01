@@ -1,9 +1,10 @@
 package io.github.samolego.canta.data.community
 
+import io.github.samolego.canta.util.ioDispatcher
+
 import io.github.samolego.canta.data.AppBlobStorage
 import io.github.samolego.canta.util.currentTimeMillis
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -111,7 +112,7 @@ class ChatMessageStore(private val storage: AppBlobStorage) {
      * 一律退回空，不把异常抛到界面上去。
      */
     private var loaded: Blob? = null
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
 
     private fun blob(): Blob {
         loaded?.let { return it }

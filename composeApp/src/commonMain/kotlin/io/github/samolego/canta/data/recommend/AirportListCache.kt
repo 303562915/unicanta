@@ -1,10 +1,11 @@
 package io.github.samolego.canta.data.recommend
 
+import io.github.samolego.canta.util.ioDispatcher
+
 import io.github.samolego.canta.data.AppBlobStorage
 import io.github.samolego.canta.util.LogUtils
 import io.github.samolego.canta.util.currentTimeMillis
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.serialization.KSerializer
@@ -46,7 +47,7 @@ object AirportListCache {
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
 
     private var airportStorage: AppBlobStorage? = null
 

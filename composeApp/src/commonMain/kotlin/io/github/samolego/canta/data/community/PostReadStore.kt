@@ -1,9 +1,10 @@
 package io.github.samolego.canta.data.community
 
+import io.github.samolego.canta.util.ioDispatcher
+
 import io.github.samolego.canta.data.AppBlobStorage
 import io.github.samolego.canta.util.currentTimeMillis
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -44,7 +45,7 @@ class PostReadStore(private val storage: AppBlobStorage) {
     /** 盘上那一份，解码一次就留在内存里；null 表示还没读过。 */
     private var loaded: Blob? = null
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
 
     private fun blob(): Blob {
         loaded?.let { return it }

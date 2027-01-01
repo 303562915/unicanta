@@ -1,6 +1,7 @@
 package io.github.samolego.canta.ui.component
 
 import androidx.compose.runtime.Composable
+import kotlin.concurrent.Volatile
 import kotlin.math.abs
 import kotlin.math.sqrt
 

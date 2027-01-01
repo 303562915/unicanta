@@ -1,6 +1,7 @@
 package io.github.samolego.canta.data.community
 
 import io.github.samolego.canta.util.currentTimeMillis
+import io.github.samolego.canta.util.platformSynchronized
 import kotlinx.serialization.Serializable
 
 /**
@@ -88,19 +89,20 @@ internal object StampCache {
 
     private class Entry(val at: Long, val summary: StampSummary)
 
-    private val entries = LinkedHashMap<String, Entry>(MAX_PACKAGES, 0.75f, true)
+    private val entries = LinkedHashMap<String, Entry>(MAX_PACKAGES)
 
-    fun get(packageName: String): StampSummary? = synchronized(entries) {
-        val entry = entries[packageName] ?: return null
+    fun get(packageName: String): StampSummary? = platformSynchronized(entries) {
+        val entry = entries.remove(packageName) ?: return@platformSynchronized null
         if (currentTimeMillis() - entry.at > TTL_MS) {
-            entries.remove(packageName)
             null
         } else {
+            entries[packageName] = entry
             entry.summary
         }
     }
 
-    fun put(packageName: String, summary: StampSummary) = synchronized(entries) {
+    fun put(packageName: String, summary: StampSummary) = platformSynchronized(entries) {
+        entries.remove(packageName)
         entries[packageName] = Entry(currentTimeMillis(), summary)
         while (entries.size > MAX_PACKAGES) {
             val oldest = entries.keys.firstOrNull() ?: break
