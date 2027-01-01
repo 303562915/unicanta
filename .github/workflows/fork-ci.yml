@@ -1,9 +1,9 @@
 name: 🔧 Fork CI — tests + debug APK
 
-# Runs on every branch of the fork, so the fork can validate changes without
-# waiting for upstream (upstream's PR check only triggers on PRs against master).
+# Feature branches are validated by Pull Request Check once a ready PR targets
+# master. Keep a manual entry point for diagnostics, but do not build the same
+# head on both branch push and pull_request events.
 on:
-  push:
   workflow_dispatch:
     inputs:
       telemetry_base_url:

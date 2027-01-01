@@ -40,6 +40,8 @@
 - `gh` 查 run、看日志、下 artifact（见第 4、5 节）。
 - 如果需要理解某个编译错误，读云端日志，而不是重建本地环境。
 
+**DSH Autopilot**：用户明确要求并行 PR、自动完成或自动合并时，按 `DSH_WORKFLOW.md` 路由到 `.dsh/skills/poteto-mode/playbooks/autopilot-full.md`。Autopilot 只操作范围明确的独立 PR：独立 owner + 不同写集，PR 指向 `master`，PR workflow 当前 head 绿灯、另一 Agent 对同一 SHA 审核通过后才请求 GitHub squash auto-merge。无用户列明的范围不批量处理；不开直推主分支，不动用户未提交工作，不改权限/保护设置来绕过门槛。feature branch 只跑 PR 检查；合并后的 master 才触发开发版发布，需另核对应 run。
+
 > 环境事实：`gradlew` 无可执行位，且 `ANDROID_HOME` 为空、没有 Android SDK。这是**设计状态**，不是待修的 bug。别去"修复"它。
 > 早前笔记里的 `/sdcard/...` 是那台**安卓设备**上的路径（FUSE 挂载）；当前检出在 Windows 上，路径见第 1 节。
 
