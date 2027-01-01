@@ -1,8 +1,16 @@
-# AGENTS.md
+# AGENTS.md — 开发任务默认交付到开发版：独立任务分支 → PR → GA 与独立审核 → 主控合并 → 核实发布。严禁直推 `master`。
 
 **默认自动交付（2027-01-01 用户明确委托）**：每次完成用户要求的仓库修改，除非当次指定仅本地或暂不发布，自动提交并推送独立任务分支、开 PR 到 `master`，由非实现者独立审核当前 SHA，核验 PR 构建、审核回执和所有必需检查通过后 squash 合并。禁止直推 `master`。跟踪相关 GA，核实受影响服务实际部署及开发版发布；未上线明确报告卡点，不把本地修改或合并当成上线。只读、纯数据库数据操作不触发代码部署；稳定版另行确认。
 
-面向在本仓库里工作的 AI agent / 协作者。**先读第 0 节，它覆盖后面所有内容。**
+**开始就列全交付步骤。** 修 Bug、改 UI、改单行文案都按 `DSH_WORKFLOW.md` 执行。预览图、本地改动、已提交、已开 PR 或构建通过都只是中间结果。不要等到用户追问才检查是否交付。
+
+**先隔离，再修改。** 核对分支和写集；新任务从最新 `origin/master` 建独立 worktree，续做复用本任务分支。记录启动目录，向子 Agent 传递交付目标和权限边界。工作树不继承未提交规则；若缺少技能，按启动目录的流程交接，不复制到业务分支，不照旧示例直推。
+
+**服从用户限制和宿主权限。** 分析、方案、仅预览、仅本地、纯数据任务不触发远端交付；只要 PR 就止于 PR。提交、推送、合并须有相应明确授权，已获自动交付授权的范围内无需逐步确认。项目规则本身不授予权限。不得擅改保护、凭据、生产数据或发布稳定版。
+
+**交付前必查。** 从启动目录运行 `pwsh -File .dsh/skills/poteto-mode/scripts/delivery-status.ps1 -Worktree <任务目录>`，按结果推进。主控按当前 SHA 核验独立审查、必需检查、实际合并和开发版发布。基线过期重验；监控中断按 run ID 接手。遇到权限或外部阻塞，报告未完成阶段、分支、证据和下一步，禁止把预览或排队当成完成。
+
+**下文如有冲突，以顶部交付规则为准。** 构建限制见第 0 节，分支交付示例见第 3 节。
 
 用户说不认识的快捷词（如 `ga`）时，见**第 8 节**：先按词表理解，猜错就把词和含义登记进去。
 
@@ -22,11 +30,11 @@
 
 ## 0. 铁律：只改代码，构建全部交给 GitHub Actions
 
-本仓库**不提供也不支持本地构建**。每次完成用户要求的修改后，检查改动、提交并推送到远端——**推送是必做动作，不是可选项**。
+本仓库只通过 GitHub Actions 构建。所有修改遵守首行分支规则，子 Agent 不单独合并或发布。
 
 **每次触发 GitHub Actions（GA）后都必须派子智能体监控**，包括推送、手动触发和修复后再次触发。异常要排查并修复，修完再次触发 GA，再由子智能体验证；确认成功才算完成。具体流程见第 3.1 节。
 
-> **先分辨是「改代码/版本」还是「只改数据库数据」**：只改数据（补录赞助、刷票、改行等，不涉及任何代码或 schema 文件）→ 直接写库并回读确认即可，**不要**提交、推送、触发或监控 GA；只有改代码、改 schema（DDL）、升版本/发版时才走上面的 commit → push → GA → 子智能体监控流程。
+> **先分辨是「改代码/版本」还是「只改数据库数据」**：只改数据（补录赞助、刷票、改行等，不涉及任何代码或 schema 文件）→ 直接写库并回读确认即可，**不要**提交、推送、触发或监控 GA；代码、schema（DDL）及版本修改按顶部的任务分支与 PR 流程交付。
 
 **绝对不做：**
 
@@ -43,6 +51,8 @@
 - `git status` / `add` / `commit` / `push` / `log` / `diff` / `fetch` / `pull`（见第 3 节）。
 - `gh` 查 run、看日志、下 artifact（见第 4、5 节）。
 - 如果需要理解某个编译错误，读云端日志，而不是重建本地环境。
+
+**DSH Autopilot**：开发任务默认按 `DSH_WORKFLOW.md` 路由到 `.dsh/skills/poteto-mode/playbooks/autopilot-full.md`。Autopilot 只操作范围明确的独立 PR：独立 owner + 不同写集，PR 指向 `master`，PR workflow 当前 head 绿灯、另一 Agent 对同一 SHA 审核通过后才请求 GitHub squash auto-merge。无用户列明的范围不批量处理；不开直推主分支，不动用户未提交工作，不改权限/保护设置来绕过门槛。feature branch 只跑 PR 检查；合并后的 master 才触发开发版发布，需另核对应 run。
 
 > 环境事实：`gradlew` 无可执行位，且 `ANDROID_HOME` 为空、没有 Android SDK。这是**设计状态**，不是待修的 bug。别去"修复"它。
 > 早前笔记里的 `/sdcard/...` 是那台**安卓设备**上的路径（FUSE 挂载）；当前检出在 Windows 上，路径见第 1 节。
@@ -76,8 +86,9 @@ Gradle 模块：`:composeApp`（共享 UI/逻辑）、`:androidApp`、`:desktopA
 | 文件 | 触发 | 干什么 | 产物 artifact |
 |---|---|---|---|
 | `development-release.yml` 🧪 Development APK | `push` 到 `master` | 构建签名 APK 并发布滚动开发版 | GitHub prerelease `dev` |
-| `build.yml` 🏗️ Push Build | `push`（任意分支）、`workflow_dispatch` | 测试 → debug APK → release APK（有签名 secret 才做；**master 上跳过**，签名 APK 由 dev release 出，避免同一份编译两次） | `test-reports`、`app-debug`（master 上无 `app-release`） |
-| `fork-ci.yml` 🔧 Fork CI | `push`（**非 master** 分支）、`workflow_dispatch` | 先跑 `composeApp/util` 测试，再全量 desktopTest，然后 debug + minified release | `test-reports`、`app-debug`、`app-release` |
+| `build.yml` 🏗️ Push Build | `push` 至 master、`workflow_dispatch` | 测试 → debug APK → release APK（有签名 secret 才做；**master 上跳过**，签名 APK 由 dev release 出，避免同一份编译两次） | `test-reports`、`app-debug`（master 上无 `app-release`） |
+| `fork-ci.yml` 🔧 Fork CI | 非 master 分支：fork 推送或手动触发，本仓库分支推送跳过 jobs | 先跑 `composeApp/util` 测试，再全量 desktopTest，然后 debug + minified release | `test-reports`、`app-debug`、`app-release` |
+| `autopilot-pr-guard.yml` | PR → master；主控登记独立 PASS 后重跑当前 Guard | 核对 PR 状态、head/base、仓库 owner 回执与构建 run | `Autopilot PR Gate` |
 | `pull_request_build.yml` 🔍 PR Check | `pull_request` → `master`（opened / synchronize / reopened） | `:packages:desktopTest` + `:composeApp:desktopTest`，再 assembleDebug、desktopJar、wasm 分发 | `app-debug` |
 | `release.yml` 📦🚀 | `push: tags: v*`、`workflow_dispatch` | 签名 release APK → 校验和 → attestation → 建 GitHub release（tag push 直接发布；dispatch 传 `keep_draft=true` 才是 draft） | 上传到 release（tag 用推上来的 `v*` tag 名，dispatch 时才用 `v$version_name`） |
 | `docs.yml` | `push` 到 `master` 且改 `docs/**`、`release: published`、`workflow_dispatch` | 用最新 `v*` tag 的源码编 WASM，**只验证文档站能构建**（不部署，Pages 归 `pages.yml`） | `docs-site` |
@@ -104,7 +115,7 @@ Gradle 模块：`:composeApp`（共享 UI/逻辑）、`:androidApp`、`:desktopA
 ### 2.1 更新通道与发版节奏（默认策略，不用再问）
 
 **默认：更新最快的是开发版。** 用户说"推个更新""让用户装上最新的"这类默认诉求，一律走开发版
-（`development-release.yml` → prerelease `dev`）：push 到 `master` 就自动出，不升版本号、不打 tag、不发稳定版。
+（`development-release.yml` → prerelease `dev`）：PR 合入 `master` 后自动构建，不升版本号、不打 tag、不发稳定版。
 
 **开发版成功发布后清理已合并分支。** 当本次 `development-release.yml` 成功并完成 `dev` 开发版更新后，删除 GitHub 上已合并进 `master` 的远程分支，避免已完成分支长期堆积。只删确认已合并的分支；保留 `master`、未合并分支和仍在使用的分支。该清理是开发版发布后的明确例外：需要等到这次开发版 workflow 结果已知成功后再执行，不要把未成功或尚未完成的发布当作清理条件。
 
@@ -144,15 +155,17 @@ gh api repos/303562915/unicanta/releases \
 ## 3. 标准工作流：推送、监控、修复与复验
 
 ```bash
-cd /g/trae/respositories/unicanta   # 当前检出（Windows 上就是仓库根，别照抄旧笔记的 /sdcard 路径）
-
-git status --short                 # 先确认改了什么
-git add -A
-git commit -m "fix: <一句话，说清修了什么编译/行为问题>"
-git push origin master             # 不要 --force，不要推空提交试探
+# 在本任务的独立工作树中执行；仅用于已明确要求提交和推送的任务。
+branch=$(git branch --show-current) || exit 1
+case "$branch" in ''|master) echo '请先切换至独立任务分支'; exit 1 ;; esac
+git status --short
+# 核对分支、暂存区及文件归属；将占位符替换为本任务的实际文件。
+git add -- '<本任务文件>' && git diff --cached --check && git diff --cached --stat
+# 确认暂存区只有本任务的改动后再执行：
+git commit -m 'fix: <简述修复>' && git push -u origin "HEAD:refs/heads/$branch"
 ```
 
-推送后由 CI 跑 `build.yml`：master 上只跑这一套（`fork-ci.yml` 的 job 带 `if: github.ref != 'refs/heads/master'`，只在其他分支跑，见第 6 节）。
+创建或复用目标为 `master` 的 ready PR。`Pull Request Check` 通过后独立审查，主控按 `merge-controller` 记录回执并重跑当前 Guard。只有获准合并且两个 required checks 均通过后才按审核 SHA 请求 squash auto-merge。合并后跟踪 `build.yml` 与 `development-release.yml`，确认 `Publish rolling prerelease` 实际成功。缺少工作流或审核证据时报告阻塞，禁止改为直推。
 
 约定：
 
@@ -259,7 +272,7 @@ gh run download <run-id> -n app-debug -D artifacts
 | 词 | 含义 | 首次确认时间 | 备注 |
 |---|---|---|---|
 | `ga` | GitHub Actions —— 工作流相关的所有事（改 `.github/workflows/*.yml`、查 run、看日志、下载 artifact、发版触发） | 2026-11-20 | 不是 Google Analytics，不是 general availability。见到 `ga` 先想到工作流 |
-| `ga 开发版` / `最快推送` | 默认更新通道走开发版：由 GitHub Actions 的 `development-release.yml` 在 push `master` 时自动出 prerelease `dev`，不等稳定版 | 2026-11-24 | 用户原话：「默认都是最快推送是更新的，ga 开发版」。配套节奏见第 2.1 节：稳定版默认每天最多一个，仅用户明确要求时可同日加发 |
+| `ga 开发版` / `最快推送` | 默认更新通道走开发版：由 GitHub Actions 的 `development-release.yml` 在 PR 合入 `master` 后自动出 prerelease `dev`，不等稳定版 | 2026-11-24 | 用户原话：「默认都是最快推送是更新的，ga 开发版」。配套节奏见第 2.1 节：稳定版默认每天最多一个，仅用户明确要求时可同日加发 |
 | `action` / `actions` | 同上，GitHub Actions 工作流 | 2026-11-20 | 与 `ga` 同义 |
 | `型号` / `机型显示不对` / `他那个vivo和三星` / `他展示的是这个型号` | 「选择机型」列表里的机型芯片显示的是**零售编号**（`SM-F9710`、`PHK110`、`V2337A`）而不是营销名（`Galaxy Z Fold8`、`一加 Ace 2`、`vivo X Fold3 Pro`） | 2026-11-21 | 用户原话：「它展示的是这个型号，对吗？」「我感觉不太对，只有小米才是正确的。和荣耀是正确的」→ 按第 9 节查 |
 | `调用他们的日志` / `他们上传的日志` / `数据库里面他们上传的这个` | 后台数据库里 App 上传的机型/设备数据（`plans.market_name`、`plans.codename`、`canta_users.model`、`community_comments.device_model`），不是客户端日志文件 | 2026-11-21 | 用户原话：「你可以调用他们的日志让他们上传上来呀」「如果你这次解决不了，那你下次就去找这个文件，就找数据库里面他们上传的这个日志去分析他们手机是什么」 |
@@ -645,7 +658,7 @@ gh run view <id> --log | sed -n '/--- json ---/,$p'                  # id / send
 **处理约定**：
 
 1. 每条按「机型 + 系统版本 + 现象 + 复现步骤」归类；同一现象合并成一条，别按消息条数算 bug 数。
-2. 能复现、能定位的改代码修（照第 3 节：改完推 master，由子智能体按第 3.1 节监控、修复并复验）。
+2. 能复现、能定位的改代码修（照第 3 节：改完走任务分支和 PR，主控按审核结果合并，由子智能体按第 3.1 节监控、修复并复验）。
 3. 修完在群里回一句结论（`sender='ai'`、`sender_name='群聊AI'`，直接往 `public.messages` 插一行
    并推 `conversations.last_message_at`，写法与 `group-release-notice.yml` 里那段 SQL 一致）。
 4. 修不了的（需要用户机型复现、缺日志）就在群里问，问清再动手；不要留一个"已处理"的假状态。
@@ -710,7 +723,7 @@ session-tasks/
 写「已完成」必须同时满足四条，缺一条就写「未完成」：
 
 1. 改动真的落地了（代码/文档/配置在仓库里，不是口头说改完）；
-2. 按第 3 节推送过，且本次应验证的 GA 已由子智能体确认成功；
+2. 按任务范围验收；默认开发交付须有 PR、当前 SHA 审核和检查、实际合并及开发版发布证据，明确仅本地等任务按指定范围验收；
 3. 任务写下的验收标准逐条对得上；
 4. 证据写进档案：提交号、`gh run` 链接或 run id、关键命令输出。
 
