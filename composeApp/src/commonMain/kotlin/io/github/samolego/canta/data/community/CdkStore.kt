@@ -52,6 +52,11 @@ private const val OFFERS_PATH = "/api/v1/point-offers"
 data class OfferSale(val id: Long, val price: Int, val createdAt: String)
 data class OfferSales(val sales: List<OfferSale>, val earned: Long, val count: Int, val more: Boolean)
 
+internal sealed interface SalesResult {
+    data class Page(val value: OfferSales) : SalesResult
+    enum class Failure : SalesResult { IDENTITY, UNAVAILABLE, RATE_LIMIT, NETWORK, SERVICE, INVALID }
+}
+
 private const val PUBLISH_PATH = "/api/v1/point-offers/publish"
 private const val REDEEM_PATH = "/api/v1/point-offers/redeem"
 private const val MY_CODES_PATH = "/api/v1/point-my-codes"
@@ -382,20 +387,25 @@ class CdkStore(private val rpc: CommunityRpc) {
     private suspend fun manageOffer(
         id: Long,
         action: String,
+        onStatus: (Int) -> Unit = {},
         fields: JsonObjectBuilder.() -> Unit = {},
     ): JsonObject? {
         val proof = rpc.token()
-        if (proof.isBlank() || id <= 0) return null
+        if (proof.isBlank() || id <= 0) {
+            onStatus(if (proof.isBlank()) 401 else 404)
+            return null
+        }
         val body = buildJsonObject {
             put("p_offer_id", id)
             put("p_action", action)
             fields()
         }.toString()
-        return fetch("$OFFERS_PATH/manage", body, proof) { text ->
+        val text = edgePost("$OFFERS_PATH/manage", body, proof, onStatus) ?: return null
+        return runCatching {
             json.parseToJsonElement(text).jsonObject.takeIf {
                 it["ok"]?.jsonPrimitive?.booleanOrNull == true && it["id"]?.jsonPrimitive?.longOrNull == id
             }
-        }
+        }.getOrNull()
     }
 
     suspend fun editOffer(id: Long, title: String, detail: String, price: Int): Boolean =
@@ -418,25 +428,45 @@ class CdkStore(private val rpc: CommunityRpc) {
 
     suspend fun deleteOffer(id: Long): Boolean = manageOffer(id, "delete") != null
 
-    suspend fun offerSales(id: Long, before: Long?): OfferSales? {
-        val page = manageOffer(id, "sales") {
+    suspend fun offerSales(id: Long, before: Long?): OfferSales? =
+        (loadSales(id, before) as? SalesResult.Page)?.value
+
+    internal suspend fun loadSales(id: Long, before: Long?): SalesResult {
+        // 与货架刷新可能并发，不能从共享的 lastError 推断这次明细请求的结果。
+        var status = 0
+        val page = manageOffer(id, "sales", onStatus = { status = it }) {
             if (before != null) put("p_before", before)
-        } ?: return null
-        return runCatching {
-            OfferSales(
-                sales = page.getValue("sales").jsonArray.map { element ->
-                    val row = element.jsonObject
-                    OfferSale(
-                        id = row.getValue("id").jsonPrimitive.content.toLong(),
-                        price = row.getValue("price").jsonPrimitive.content.toInt(),
-                        createdAt = row.getValue("created_at").jsonPrimitive.content,
-                    )
-                },
-                earned = page.getValue("earned").jsonPrimitive.content.toLong(),
-                count = page.getValue("count").jsonPrimitive.content.toInt(),
-                more = page.getValue("more").jsonPrimitive.content.toBooleanStrict(),
-            )
-        }.getOrNull()
+        } ?: return when (status) {
+            0 -> SalesResult.Failure.NETWORK
+            401, 403 -> SalesResult.Failure.IDENTITY
+            404, 405 -> SalesResult.Failure.UNAVAILABLE
+            429 -> SalesResult.Failure.RATE_LIMIT
+            in 200..299 -> SalesResult.Failure.INVALID
+            else -> SalesResult.Failure.SERVICE
+        }
+        return try {
+            var cursor = before
+            val rows = page.getValue("sales").jsonArray.map { element ->
+                val row = element.jsonObject
+                val order = row.getValue("id").jsonPrimitive.content.toLong()
+                require(order > 0 && order < (cursor ?: Long.MAX_VALUE))
+                cursor = order
+                OfferSale(
+                    id = order,
+                    price = row.getValue("price").jsonPrimitive.content.toInt(),
+                    createdAt = row.getValue("created_at").jsonPrimitive.contentOrNull.orEmpty(),
+                )
+            }
+            val count = page.getValue("count").jsonPrimitive.content.toInt()
+            val earned = page.getValue("earned").jsonPrimitive.content.toLong()
+            val more = page.getValue("more").jsonPrimitive.content.toBooleanStrict()
+            require(count >= rows.size && earned >= 0 && rows.all { it.price >= 0 })
+            require(!more || rows.isNotEmpty())
+            if (before == null) require(more == (count > rows.size))
+            SalesResult.Page(OfferSales(rows, earned, count, more))
+        } catch (_: Exception) {
+            SalesResult.Failure.INVALID
+        }
     }
 
     suspend fun setListed(offerId: Long, listed: Boolean): Boolean {
@@ -566,7 +596,9 @@ class CdkStore(private val rpc: CommunityRpc) {
      * **2xx 才答正文**；400 / 401 / 403 / 429 / 503、超时、连不上、读正文出错一律答 null，
      * 唯一含义是「这一趟没拿到，请走原来那条 RPC」。非 2xx 正文里的 `message` 记进 [edgeRefusal]。
      */
-    private suspend fun edgePost(path: String, body: String, token: String): String? {
+    private suspend fun edgePost(
+        path: String, body: String, token: String, onStatus: (Int) -> Unit = {},
+    ): String? {
         edgeRefusal = null
         return try {
             // 超时（TimeoutCancellationException）由 withTimeoutOrNull 自己收掉，这里拿到 null。
@@ -582,8 +614,9 @@ class CdkStore(private val rpc: CommunityRpc) {
                     setBody(body)
                 }
                 if (response.status.isSuccess()) {
-                    response.bodyAsText()
+                    response.bodyAsText().also { onStatus(response.status.value) }
                 } else {
+                    onStatus(response.status.value)
                     // 非 2xx 的正文带 `message`（后端写给用户的一句话），别让页面显示一段 JSON。
                     edgeRefusal = runCatching {
                         json.parseToJsonElement(response.bodyAsText())

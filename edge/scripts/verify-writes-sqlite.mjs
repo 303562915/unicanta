@@ -953,6 +953,55 @@ async function main() {
           && Number(legacyCount?.n) === 1,
         `changes=${Number(firstLegacyInsert.changes)}/${Number(secondLegacyInsert.changes)} rows=${Number(legacyCount?.n)}`);
 
+      // 销售明细：独立商品，连同模拟订单和请求限速计数一起回滚，避免影响后续兑换探针。
+      db.exec("SAVEPOINT seller_sales");
+      try {
+        const fresh = await send(env, "/api/v1/point-offers/publish", {
+          method: "POST", token: TOKEN,
+          body: { p_title: "probe sales", p_price: 99, p_stock: 1, p_kind: "other", p_deliverable: "probe" },
+        });
+        const id = fresh.json?.id;
+        check("销售明细：上架独立商品", fresh.status === 200 && id != null, `status=${fresh.status}`);
+        if (id != null) {
+          // 走客户端实际使用的 Pages 文件入口，不能只覆盖 Worker 的前缀分发。
+          const { onRequest } = await import("../../edge-pages/functions/api/v1/point-offers/manage.js");
+          const readSales = async (before) => {
+            const request = jsonRequest("/api/v1/point-offers/manage", {
+              method: "POST", token: TOKEN, body: { p_offer_id: id, p_action: "sales", p_before: before },
+            });
+            const response = await onRequest({ request, env });
+            return { status: response.status, json: await response.json() };
+          };
+          const empty = await readSales();
+          check("销售明细：首次无订单返回空列表和零总计", empty.status === 200 && empty.json?.ok &&
+            empty.json.id === id && Array.isArray(empty.json.sales) && empty.json.sales.length === 0 &&
+            empty.json.count === 0 && empty.json.earned === 0 && empty.json.more === false,
+            `status=${empty.status} count=${empty.json?.count} earned=${empty.json?.earned}`);
+
+          const insert = db.db.prepare(legacyInsertSql);
+          const expected = [];
+          const stamp = "2026-11-30T08:39:55.277452Z";
+          for (let i = 0; i < 51; i++) {
+            const price = i % 2 === 0 ? 5 : 12;
+            const row = insert.run(id, "旧售价", price, userId, buyerId, "旧交付", stamp, `probe:sales:${i}`);
+            expected.unshift({ id: Number(row.lastInsertRowid), price });
+          }
+          const first = await readSales();
+          const cursor = first.json?.sales?.at(-1)?.id;
+          const matches = ({ status, json }, rows, more) => status === 200 && json?.ok && json.id === id &&
+            json.count === 51 && json.earned === 26 * 5 + 25 * 12 && json.more === more && Array.isArray(json.sales) &&
+            json.sales.length === rows.length && json.sales.every((sale, i) =>
+              sale.id === rows[i].id && sale.price === rows[i].price && sale.created_at === stamp);
+          const summary = ({ status, json }) =>
+            `status=${status} rows=${json?.sales?.length} count=${json?.count} earned=${json?.earned} more=${json?.more}`;
+          check("销售明细：按 ID 倒序取最新 50 笔，成交价总计含下一页", matches(first, expected.slice(0, 50), true), summary(first));
+          const next = await readSales(cursor);
+          check("销售明细：以末笔 ID 翻页无重漏，历史价格与总计不变", matches(next, expected.slice(50), false), summary(next));
+        }
+      } finally {
+        db.exec("ROLLBACK TO seller_sales; RELEASE seller_sales");
+      }
+
       // 积分明细（`/api/v1/point-ledger`）：买家一共三笔 —— 签到 +10、兑换码 -5、兑换交付内容 -5。
       const ledger = await send(env, "/api/v1/point-ledger", { method: "POST", token: buyerToken, body: {} });
       check("积分明细：只出买家的流水，最近的在前（三笔）",

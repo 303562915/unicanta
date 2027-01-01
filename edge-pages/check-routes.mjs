@@ -39,8 +39,8 @@ let missing = 0;
 for (const [path, sources] of [...wanted].sort()) {
   const target = join(FUNCTIONS_DIR, `${path}.js`);
   if (existsSync(target)) continue;
-  // 有文件就不报；没有文件时，只有当它确实是一条前缀（被 startsWith 覆盖）才放过。
-  if ([...prefixes].some((prefix) => path.startsWith(prefix))) continue;
+  // Worker 的前缀分发不代表 Pages 挂载了子路径；只豁免前缀本身。
+  if (prefixes.has(path) || prefixes.has(`${path}/`)) continue;
   missing += 1;
   console.log(`MISSING ${path}`);
   for (const source of sources) console.log(`        ← ${source}`);
