@@ -35,7 +35,7 @@ function parseBinary(value, fallback = "all") {
 
 function airportInviteExpr(alias = "v") {
   const url = `lower(coalesce(${alias}.url, ''))`;
-  return `(instr(${url}, 'code=') > 0 OR instr(${url}, 'aff=') > 0 OR instr(${url}, 'invite=') > 0 OR instr(${url}, 'invite_code=') > 0 OR instr(${url}, '/i/') > 0 OR instr(${url}, '/r/') > 0)`;
+  return `(instr(${url}, 'code=') > 0 OR instr(${url}, 'aff=') > 0 OR instr(${url}, 'invite=') > 0 OR instr(${url}, 'invite_code=') > 0 OR instr(${url}, '/i/') > 0 OR instr(${url}, '/r/') > 0 OR instr(${url}, '/r?c=') > 0)`;
 }
 
 function airportFrom() {
