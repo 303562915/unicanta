@@ -1,5 +1,7 @@
 # AGENTS.md — 开发任务默认交付到开发版：独立任务分支 → PR → GA 与独立审核 → 主控合并 → 核实发布。严禁直推 `master`。
 
+**默认自动交付（2027-01-01 用户明确委托）**：每次完成用户要求的仓库修改，除非当次指定仅本地或暂不发布，自动提交并推送独立任务分支、开 PR 到 `master`，由非实现者独立审核当前 SHA，核验 PR 构建、审核回执和所有必需检查通过后 squash 合并。禁止直推 `master`。跟踪相关 GA，核实受影响服务实际部署及开发版发布；未上线明确报告卡点，不把本地修改或合并当成上线。只读、纯数据库数据操作不触发代码部署；稳定版另行确认。
+
 **开始就列全交付步骤。** 修 Bug、改 UI、改单行文案都按 `DSH_WORKFLOW.md` 执行。预览图、本地改动、已提交、已开 PR 或构建通过都只是中间结果。不要等到用户追问才检查是否交付。
 
 **先隔离，再修改。** 核对分支和写集；新任务从最新 `origin/master` 建独立 worktree，续做复用本任务分支。记录启动目录，向子 Agent 传递交付目标和权限边界。工作树不继承未提交规则；若缺少技能，按启动目录的流程交接，不复制到业务分支，不照旧示例直推。
@@ -18,6 +20,8 @@
 > |---|---|
 > | 赞助申报、审核、上墙、赞助榜明细 | **Cloudflare D1**：`sponsor_claims` / `sponsor_entries`，查询走 `cloudflare-d1-ops.yml` 的 `query`（database id `3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b`），见第 20 节 |
 > | `server/supabase/migrations` 里的 `sponsor_*` | 历史补录/旧实现，不再作为审核与赞助明细的来源 |
+> | D1 本地入口 | 先读 `git rev-parse --path-format=absolute --git-common-dir` 返回目录下的 `unicanta-d1.local.md`（若存在）。优先用 `CLOUDFLARE_D1_TOKEN`，备选 `CLOUDFLARE_API_TOKEN`，二选一。GitHub Secrets 不等于本地环境变量；只记名称，不落明文。 |
+> | 加入机场（2027-01-01 用户确认） | 默认同时写 Cloudflare D1 `airport_entries`、在线价目 `site/airports/catalog.json` 和内置价目 `composeApp/src/commonMain/composeResources/files/airports_catalog.json`。先查重，已有则更新；邀请链接填 D1 `url` 和两份目录的 `signupUrl`。回读核对，分别报告入库与发布状态。 |
 > | Supabase API / 迁移 / 旧表 | 查 `SUPABASE.local.md`，见第 10 节 |
 >
 > 遇到「赞助 / 审核 / 打赏 / 申报」先默认为 CF D1，不要先查 Supabase。

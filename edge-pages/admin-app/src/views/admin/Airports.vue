@@ -81,7 +81,6 @@
         <el-table-column label="操作" width="340" fixed="right">
           <template #default="scope">
             <el-switch
-              v-if="hasInvite(scope.row)"
               :model-value="Boolean(scope.row.approved)"
               inline-prompt
               active-text="已审"
@@ -89,7 +88,6 @@
               size="small"
               @change="onApproveChange(scope.row, $event)"
             />
-            <el-tag v-else type="info" effect="light" size="small">未审核</el-tag>
             <el-button v-if="!hasFilter && sort === 'order'" link :disabled="scope.$index === 0" @click="move(scope.row, -1)">上移</el-button>
             <el-button v-if="!hasFilter && sort === 'order'" link :disabled="scope.$index === rows.length - 1" @click="move(scope.row, 1)">下移</el-button>
             <el-button link type="primary" @click="openEdit(scope.row)">编辑</el-button>
@@ -267,14 +265,9 @@ async function loadCatalogSignups() {
   return {};
 }
 
-const INVITE_URL_RE = /([?&#](code|aff|invite|invite_code)=|\/i\/|\/r\/)/i;
+const INVITE_URL_RE = /([?&#](code|aff|invite|invite_code)=|\/i\/|\/r\/|\/r\?c=)/i;
 function isInviteUrl(value?: string) {
   return INVITE_URL_RE.test(String(value || ""));
-}
-
-function hasInvite(row: AirportItem) {
-  if (isInviteUrl(row.url)) return true;
-  return Boolean(catalogSignups.value[String(row.name || "").trim().toLowerCase()]);
 }
 
 function registerUrl(row: AirportItem) {
