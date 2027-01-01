@@ -564,9 +564,14 @@ private data class RankEntry(val community: CommunityAirport?, val catalog: Cata
     /** 社区那一行小字（星级、票数）；没有社区条目就是空串。 */
     val communityLine: String get() = community?.metaLine.orEmpty()
 
-    /** 价目那一行小字（价格、流量、速度、设备）；没有价目条目就是空串。 */
+    /** 榜单只保留最有用的比较项：月价和流量；速度、设备放到详情页。 */
     @Composable
-    fun priceLineText(): String = catalog?.metaText().orEmpty()
+    fun priceLineText(): String = catalog?.let { item ->
+        listOfNotNull(
+            item.priceText(),
+            item.trafficText().ifEmpty { null },
+        ).joinToString(" · ")
+    }.orEmpty()
 
     /** 图标：价目那边带的 `files/airport_icons/<slug>.png`；没有就是 null，格子退回首字色块。 */
     val iconPath: String? get() = catalog?.icon?.ifBlank { null }
@@ -706,13 +711,9 @@ private fun RankRow(
                     text = priceLine,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Medium,
-                    color = scheme.onSecondaryContainer,
-                    maxLines = 2,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(scheme.secondaryContainer.copy(alpha = 0.56f))
-                        .padding(horizontal = 7.dp, vertical = 3.dp),
                 )
             }
             if (community == null) {
