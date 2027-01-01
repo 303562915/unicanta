@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -36,12 +37,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -984,6 +987,7 @@ private fun RankingRow(entry: TitleLeaderboardEntry, topScore: Int, onClick: () 
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun RankingScoreDialog(
     entry: TitleLeaderboardEntry,
@@ -993,57 +997,61 @@ private fun RankingScoreDialog(
 ) {
     val scheme = MaterialTheme.colorScheme
     val groups = remember(entry, weights) { entry.scoreDetailGroups(weights) }
-    AlertDialog(
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        title = {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(stringResource(Res.string.ts_rank_detail_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text(stringResource(Res.string.ts_rank_detail_rule), style = MaterialTheme.typography.labelSmall, color = titleMutedColor())
-            }
-        },
-        text = {
-            Column(
-                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false),
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        containerColor = scheme.surface,
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().heightIn(max = 720.dp)
+                .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(stringResource(Res.string.ts_rank_detail_title),
+                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(stringResource(Res.string.ts_rank_detail_rule),
+                style = MaterialTheme.typography.labelSmall, color = titleMutedColor())
+            Row(
+                modifier = Modifier.fillMaxWidth().background(scheme.primaryContainer.copy(alpha = 0.5f), RoundedCornerShape(18.dp))
+                    .padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().background(scheme.primaryContainer.copy(alpha = 0.5f), RoundedCornerShape(18.dp))
-                        .padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    LeaderboardAvatar(entry.name, entry.owner, entry.avatarUrl, 38.dp, scheme.primary)
-                    Spacer(Modifier.width(9.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = entry.name.ifBlank { entry.owner },
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = scheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(status, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
-                    }
-                    Spacer(Modifier.width(6.dp))
-                    Column(horizontalAlignment = Alignment.End, modifier = Modifier.weight(0.72f)) {
-                        Text(stringResource(Res.string.ts_rank_score), style = MaterialTheme.typography.labelSmall,
-                            color = scheme.onSurfaceVariant)
-                        Text("${entry.score} ${stringResource(Res.string.ts_rank_points_unit)}",
-                            style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = scheme.primary)
-                    }
+                LeaderboardAvatar(entry.name, entry.owner, entry.avatarUrl, 38.dp, scheme.primary)
+                Spacer(Modifier.width(9.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = entry.name.ifBlank { entry.owner },
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = scheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(status, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
                 }
-                groups.forEach { (heading, rows) ->
-                    Column(Modifier.fillMaxWidth().background(scheme.surface, RoundedCornerShape(16.dp))
-                        .padding(horizontal = 12.dp, vertical = 5.dp)) {
-                        ScoreDetailRow(heading, null)
-                        HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.45f))
-                        rows.forEach { row -> ScoreDetailRow(row.label, row) }
-                    }
+                Spacer(Modifier.width(6.dp))
+                Column(horizontalAlignment = Alignment.End, modifier = Modifier.weight(0.72f)) {
+                    Text(stringResource(Res.string.ts_rank_score), style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onSurfaceVariant)
+                    Text("${entry.score} ${stringResource(Res.string.ts_rank_points_unit)}",
+                        style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = scheme.primary)
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.pi_close)) } },
-    )
+            groups.forEach { (heading, rows) ->
+                Column(Modifier.fillMaxWidth().background(scheme.surfaceContainerLow, RoundedCornerShape(16.dp))
+                    .padding(horizontal = 12.dp, vertical = 5.dp)) {
+                    ScoreDetailRow(heading, null)
+                    HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.45f))
+                    rows.forEach { row -> ScoreDetailRow(row.label, row) }
+                }
+            }
+            TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
+                Text(stringResource(Res.string.pi_close))
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+    }
 }
 
 internal data class ScoreDetail(val label: StringResource, val count: Int, val weight: Int) {
