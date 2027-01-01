@@ -63,7 +63,6 @@ internal class LauncherIconController(context: Context) {
                     if (!persistManagedComponents(key, managed)) {
                         return@withLock TweakRun(ok = false, failure = TweakFailure.Broken)
                     }
-                    continue
                 }
                 val previous = existing?.previousState ?: current.takeIf {
                     it == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT ||
