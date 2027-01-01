@@ -43,7 +43,7 @@ $master = @($refs | Where-Object { $_.EndsWith("`trefs/heads/master") })
 $task = @($refs | Where-Object { $_.EndsWith("`trefs/heads/$Branch") })
 if ($master.Count -ne 1) { throw 'Missing master' }
 $base = ($master[0] -split '\s+')[0]
-$open = @(GitHubTask pr list -R $repo --state open --base master --head $Branch --json number,headRefOid,isDraft,isCrossRepository | ConvertFrom-Json | ForEach-Object { $_ })
+$open = @(GitHubTask pr list -R $repo --state open --base master --head $Branch --json 'number,headRefOid,isDraft,isCrossRepository' | ConvertFrom-Json | ForEach-Object { $_ })
 if (!$task.Count) {
     if ($open.Count -or $base -cne $ExpectedHead) { throw 'New branch must start at current master without an existing PR' }
 } else {
@@ -65,7 +65,7 @@ if (!$open.Count) {
     $body = "## Why`n$Why`n`n## What changed`n$Title`n`n## Scope`n- $($Files -join "`n- ")`n`n## Verification`n$Verification`n`nCI and independent review pending for $sha."
     GitHubTask pr create -R $repo --base master --head $Branch --title $Title --body $body | Out-Null
 }
-$pr = GitHubTask pr view $Branch -R $repo --json state,url,headRefOid,baseRefName,isDraft,isCrossRepository | ConvertFrom-Json
+$pr = GitHubTask pr view $Branch -R $repo --json 'state,url,headRefOid,baseRefName,isDraft,isCrossRepository' | ConvertFrom-Json
 if ($pr.state -ne 'OPEN' -or $pr.isDraft -or $pr.isCrossRepository -or $pr.headRefOid -cne $sha -or $pr.baseRefName -cne 'master') { throw 'PR head not confirmed; inspect existing PR, do not duplicate' }
 $plan.head = $sha
 $plan.pr = $pr.url
