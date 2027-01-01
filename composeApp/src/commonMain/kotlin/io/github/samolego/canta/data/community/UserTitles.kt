@@ -9,6 +9,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -124,6 +125,17 @@ data class TitleLeaderboardEntry(
     val sponsors: Int = 0,
     val titles: List<UserTitle> = emptyList(),
     val demo: Boolean = false,
+    val feedback: Int = 0,
+    val sharedPlans: Int = 0,
+    val recommendations: Int = 0,
+    val postReplies: Int = 0,
+    val planComments: Int = 0,
+    val appComments: Int = 0,
+    val recommendComments: Int = 0,
+    val airportComments: Int = 0,
+    val descriptionFixes: Int = 0,
+    val levelFixes: Int = 0,
+    val packageAdditions: Int = 0,
 )
 
 /** 社区最近一次手工授予称号的记录。 */
@@ -145,6 +157,10 @@ data class TitleScoreWeights(
     val fixes: Int = 3,
     val posts: Int = 2,
     val sponsors: Int = 5,
+    val feedback: Int = 5,
+    @SerialName("shared_plans") val sharedPlans: Int = 4,
+    val recommendations: Int = 3,
+    @SerialName("post_replies") val postReplies: Int = 1,
 )
 
 /** 称号页排行榜一次返回的完整数据。 */
@@ -283,6 +299,12 @@ class TitleStore(private val rpc: CommunityRpc) {
             rank = num("rank"), owner = str("owner"), name = str("name"), avatarUrl = str("avatar_url"),
             bio = str("bio"), score = num("score"), plans = num("plans"), comments = num("comments"),
             fixes = num("fixes"), posts = num("posts"), sponsors = num("sponsors"),
+            feedback = num("feedback"), sharedPlans = num("shared_plans"),
+            recommendations = num("recommendations"), postReplies = num("post_replies"),
+            planComments = num("plan_comments"), appComments = num("app_comments"),
+            recommendComments = num("recommend_comments"), airportComments = num("airport_comments"),
+            descriptionFixes = num("description_fixes"), levelFixes = num("level_fixes"),
+            packageAdditions = num("package_additions"),
             titles = titles, demo = flag("demo"),
         )
     }

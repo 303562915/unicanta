@@ -1,7 +1,7 @@
 {
   "about": "Removal-level corrections for the package list, published here so a fix reaches every phone within a week without a release. Same shape as the bundled files/bloat_overrides.json: packages -> {removal, notes{lang}, source, issue}. source=maintainer means we wrote it after confirming on real hardware; source=community means it came in through the level-correction issue form and bloat-corrections.yml checked it. The app lays this file over the bundled table, so an entry here wins.",
-  "version": 55,
-  "updated": "2026-12-27",
+  "version": 56,
+  "updated": "2027-01-01",
   "packages": {
     "com.qualcomm.location": {
       "removal": "Expert",
@@ -2646,6 +2646,316 @@
       "notes": {
         "zh": "com.oplus.nas.acc：能否卸载（一加 12 · ColorOS 17.0.0 · Android 17；社区上报 by #31757）",
         "en": "com.oplus.nas.acc：能否卸载（一加 12 · ColorOS 17.0.0 · Android 17；社区上报 by #31757）"
+      }
+    },
+    "com.motorola.android.server.telecom.overlay.jp": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "com.motorola.android.server.telecom.overlay.jp",
+      "notes": {
+        "zh": "com.motorola.android.server.telecom.overlay.jp：com.motorola.android.server.telecom.overlay.jp （摩托罗拉）\n \n类型：RRO 资源叠加包， jp  对应日本地区配置；体积很小（约 12 KB），无桌面图标。\n​\n作用：给  com.android.server.telecom （Android 电信框架）叠加日本地区相关资源，例如通话提示、文案、布局等。\n​\n不是：\n​com.android.server.telecom ：核心通话服务。\n\n卸载后果：可能出现通话界面、提示文案异常；普通通话、短信、上网通常不受影响。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.motorola.android.server.telecom.overlay.jp：com.motorola.android.server.telecom.overlay.jp （摩托罗拉）\n \n类型：RRO 资源叠加包， jp  对应日本地区配置；体积很小（约 12 KB），无桌面图标。\n​\n作用：给  com.android.server.telecom （Android 电信框架）叠加日本地区相关资源，例如通话提示、文案、布局等。\n​\n不是：\n​com.android.server.telecom ：核心通话服务。\n\n卸载后果：可能出现通话界面、提示文案异常；普通通话、短信、上网通常不受影响。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.android.settings.overlay.prc.wallet": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "com.motorola.android.settings.overlay.prc.wallet",
+      "notes": {
+        "zh": "com.motorola.android.settings.overlay.prc.wallet：com.motorola.android.settings.overlay.prc.wallet （摩托罗拉国行）\n \n类型：RRO 资源叠加包， overlay  后缀； prc  指中国区， wallet  指向钱包 / NFC 支付相关设置资源。\n​\n作用：给设置里的钱包、NFC、支付相关页面提供国行版文案、布局或配置资源；它只是资源包，不是钱包主程序，也不是 NFC 驱动。\n\n卸载后果：可能出现设置中钱包 / NFC 相关入口文案异常、布局错乱，或入口显示异常。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.motorola.android.settings.overlay.prc.wallet：com.motorola.android.settings.overlay.prc.wallet （摩托罗拉国行）\n \n类型：RRO 资源叠加包， overlay  后缀； prc  指中国区， wallet  指向钱包 / NFC 支付相关设置资源。\n​\n作用：给设置里的钱包、NFC、支付相关页面提供国行版文案、布局或配置资源；它只是资源包，不是钱包主程序，也不是 NFC 驱动。\n\n卸载后果：可能出现设置中钱包 / NFC 相关入口文案异常、布局错乱，或入口显示异常。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.android.settings.overlay.webcam": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "com.motorola.android.settings.overlay.webcam",
+      "notes": {
+        "zh": "com.motorola.android.settings.overlay.webcam：com.motorola.android.settings.overlay.webcam （摩托罗拉）\n \n类型：RRO 资源叠加包， overlay  后缀；大概率给  com.android.settings （系统设置）提供资源\n​\n作用：对应 USB / Smart Connect「手机当电脑摄像头（Webcam）」的设置页面，提供文案、布局、选项资源。\n\n卸载后果：设置里 Webcam / USB 摄像头入口可能文案异常、布局错乱或消失。\n​\n通常不会直接让相机硬件失效，但可能影响相关设置展示。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.motorola.android.settings.overlay.webcam：com.motorola.android.settings.overlay.webcam （摩托罗拉）\n \n类型：RRO 资源叠加包， overlay  后缀；大概率给  com.android.settings （系统设置）提供资源\n​\n作用：对应 USB / Smart Connect「手机当电脑摄像头（Webcam）」的设置页面，提供文案、布局、选项资源。\n\n卸载后果：设置里 Webcam / USB 摄像头入口可能文案异常、布局错乱或消失。\n​\n通常不会直接让相机硬件失效，但可能影响相关设置展示。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.cn.emergency.auto_generated_rro_product__": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "name": "com.motorola.cn.emergency.auto_generated_rro_product__",
+      "notes": {
+        "zh": "com.motorola.cn.emergency.auto_generated_rro_product__：com.motorola.cn.emergency.auto_generated_rro_product__ （摩托罗拉国行）\n \n类型：构建自动生成的 RRO 资源叠加包， product  表示位于 product 分区，无桌面图标。\n\n作用：给紧急信息应用提供国行版本的文案、布局、配置等资源；它只是资源包，不是紧急信息主程序。\n\n卸载后果：可能导致紧急信息页面显示异常，甚至影响紧急呼叫相关界面。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.motorola.cn.emergency.auto_generated_rro_product__：com.motorola.cn.emergency.auto_generated_rro_product__ （摩托罗拉国行）\n \n类型：构建自动生成的 RRO 资源叠加包， product  表示位于 product 分区，无桌面图标。\n\n作用：给紧急信息应用提供国行版本的文案、布局、配置等资源；它只是资源包，不是紧急信息主程序。\n\n卸载后果：可能导致紧急信息页面显示异常，甚至影响紧急呼叫相关界面。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.airgesture": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "MotoAirGesture",
+      "notes": {
+        "zh": "MotoAirGesture：com.motorola.airgesture （摩托罗拉）\n \n显示名：MotoAirGesture\n​\n类型：摩托罗拉原厂独立应用，不是 RRO，也不是系统核心服务\n​\n作用：提供隔空手势功能，例如隔空操作、挥手相关交互。\n\n卸载后果：隔空手势相关功能可能失效。\n​\n普通通话、短信、移动网络、指纹和人脸解锁通常不受影响。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "MotoAirGesture：com.motorola.airgesture （摩托罗拉）\n \n显示名：MotoAirGesture\n​\n类型：摩托罗拉原厂独立应用，不是 RRO，也不是系统核心服务\n​\n作用：提供隔空手势功能，例如隔空操作、挥手相关交互。\n\n卸载后果：隔空手势相关功能可能失效。\n​\n普通通话、短信、移动网络、指纹和人脸解锁通常不受影响。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.dts.freefiremax": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "Free Fire MAX",
+      "notes": {
+        "zh": "Free Fire MAX：FPS 144（SM-A175F · One UI 9.0 · Android 17；社区上报 by #36353）",
+        "en": "Free Fire MAX：FPS 144（SM-A175F · One UI 9.0 · Android 17；社区上报 by #36353）"
+      }
+    },
+    "com.oplus.appsense": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "com.oplus.appsense",
+      "notes": {
+        "zh": "com.oplus.appsense：这是什么（一加 12 · ColorOS 17.0.0 · Android 17；社区上报 by #31757）",
+        "en": "com.oplus.appsense：这是什么（一加 12 · ColorOS 17.0.0 · Android 17；社区上报 by #31757）"
+      }
+    },
+    "com.oplus.gleanerservice": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "智慧数据感知",
+      "notes": {
+        "zh": "智慧数据感知：这是什么（一加 12 · ColorOS 17.0.0 · Android 17；社区上报 by #31757）",
+        "en": "智慧数据感知：这是什么（一加 12 · ColorOS 17.0.0 · Android 17；社区上报 by #31757）"
+      }
+    },
+    "com.oplus.devicehub": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "三方设备管理",
+      "notes": {
+        "zh": "三方设备管理：可以卸载吗（一加 12 · ColorOS 17.0.0 · Android 17；社区上报 by #31757）",
+        "en": "三方设备管理：可以卸载吗（一加 12 · ColorOS 17.0.0 · Android 17；社区上报 by #31757）"
+      }
+    },
+    "com.oplus.framework.res.overlay": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "com.oplus.framework.res.overlay",
+      "notes": {
+        "zh": "com.oplus.framework.res.overlay：这是什么（一加 12 · ColorOS 17.0.0 · Android 17；社区上报 by #31757）",
+        "en": "com.oplus.framework.res.overlay：这是什么（一加 12 · ColorOS 17.0.0 · Android 17；社区上报 by #31757）"
+      }
+    },
+    "com.google.android.overlay.modules.ext.services.cn": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "com.google.android.overlay.modules.ext.services.cn",
+      "notes": {
+        "zh": "com.google.android.overlay.modules.ext.services.cn：不知道是什么（Xiaomi 12 · HyperOS 3.0.3 · Android 15；社区上报 by #35830）",
+        "en": "com.google.android.overlay.modules.ext.services.cn：不知道是什么（Xiaomi 12 · HyperOS 3.0.3 · Android 15；社区上报 by #35830）"
+      }
+    },
+    "com.samsung.android.ssco": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "name": "Samsung Semantic Core",
+      "notes": {
+        "zh": "Samsung Semantic Core：oneui9新出现的东西，不知道是干啥的（SM-S9280 · One UI 9.0 · Android 17；社区上报 by 达维多维奇）",
+        "en": "Samsung Semantic Core：oneui9新出现的东西，不知道是干啥的（SM-S9280 · One UI 9.0 · Android 17；社区上报 by 达维多维奇）"
+      }
+    },
+    "com.vivo.permissionmanager": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "权限管理",
+      "notes": {
+        "zh": "权限管理：vivo的权限管理，限制app读取特定照片用到它，删除后只能选择同意访问所有照片或者不同意访问，没有精细的访问图片视频限制，非常有用的功能，删除不会卡开机（iQOO Z7x · Funtouch OS 13.5 · Android 13；社区上报 by iqoo z7x）",
+        "en": "权限管理：vivo的权限管理，限制app读取特定照片用到它，删除后只能选择同意访问所有照片或者不同意访问，没有精细的访问图片视频限制，非常有用的功能，删除不会卡开机（iQOO Z7x · Funtouch OS 13.5 · Android 13；社区上报 by iqoo z7x）"
+      }
+    },
+    "com.coloros.gamesettings": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "游戏",
+      "notes": {
+        "zh": "游戏：删掉后游戏空间里的相关辅助插件无法调用，游戏中的快捷录屏截屏、免打扰、息屏挂机、触控优化等会报错或者消失，不玩游戏或者不用这些功能的放心删（一加 Turbo 6V · ColorOS 16.1.0 · Android 16；社区上报 by #40222）",
+        "en": "游戏：删掉后游戏空间里的相关辅助插件无法调用，游戏中的快捷录屏截屏、免打扰、息屏挂机、触控优化等会报错或者消失，不玩游戏或者不用这些功能的放心删（一加 Turbo 6V · ColorOS 16.1.0 · Android 16；社区上报 by #40222）"
+      }
+    },
+    "com.lenovo.leos.cloud.sync.overlay": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "com.lenovo.leos.cloud.sync.overlay",
+      "notes": {
+        "zh": "com.lenovo.leos.cloud.sync.overlay：com.lenovo.leos.cloud.sync.overlay\n \n类型：RRO 资源叠加包，无桌面图标\n​\n对应主包： com.lenovo.leos.cloud.sync ，也就是联想乐云 / 乐同步，负责联系人、短信、照片等云端备份。\n​\n作用：大概率给乐云 / 乐同步提供文案、布局、主题等资源。\n\n卸载后果：乐云相关页面可能出现文案缺失、布局异常。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.lenovo.leos.cloud.sync.overlay：com.lenovo.leos.cloud.sync.overlay\n \n类型：RRO 资源叠加包，无桌面图标\n​\n对应主包： com.lenovo.leos.cloud.sync ，也就是联想乐云 / 乐同步，负责联系人、短信、照片等云端备份。\n​\n作用：大概率给乐云 / 乐同步提供文案、布局、主题等资源。\n\n卸载后果：乐云相关页面可能出现文案缺失、布局异常。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.faceunlock.prc.overlay": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "com.motorola.faceunlock.prc.overlay",
+      "notes": {
+        "zh": "com.motorola.faceunlock.prc.overlay：com.motorola.faceunlock.prc.overlay\n \n类型：RRO 资源叠加包， prc  指中国区， overlay  表示资源包，无桌面图标。\n​\n对应主包：大概率是  com.motorola.faceunlock （Moto 人脸解锁）\n​\n作用：给人脸解锁提供国行版文案、布局、配置等资源。\n\n不是：\n​\ncom.motorola.faceunlock ：人脸解锁主程序。\n​\n指纹、密钥、相机底层。\n​\n它只改资源，不包含人脸验证代码。\n\n卸载后果：人脸录入、解锁提示等界面可能文案异常或布局错乱。\n​\n一般不会直接让人脸解锁失效。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.motorola.faceunlock.prc.overlay：com.motorola.faceunlock.prc.overlay\n \n类型：RRO 资源叠加包， prc  指中国区， overlay  表示资源包，无桌面图标。\n​\n对应主包：大概率是  com.motorola.faceunlock （Moto 人脸解锁）\n​\n作用：给人脸解锁提供国行版文案、布局、配置等资源。\n\n不是：\n​\ncom.motorola.faceunlock ：人脸解锁主程序。\n​\n指纹、密钥、相机底层。\n​\n它只改资源，不包含人脸验证代码。\n\n卸载后果：人脸录入、解锁提示等界面可能文案异常或布局错乱。\n​\n一般不会直接让人脸解锁失效。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.fmplayer.prc": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "com.motorola.fmplayer.prc",
+      "notes": {
+        "zh": "com.motorola.fmplayer.prc：com.motorola.fmplayer.prc\n \n类型：摩托罗拉国行 FM 相关组件，体积很小（约 6 KB）\n​\n对应主包： com.motorola.fmplayer （FM 收音机）\n​\n作用：大概率是国行版本的配套 / 资源 / 配置组件；主包  com.motorola.fmplayer  才是 FM 收音机本体。\n​\n功能：收听本地调频广播，通常需要有线耳机作为天线。\n\n卸载后果：FM 收音机可能无法启动或相关功能异常。\n​\n普通通话、短信、移动网络一般不受影响。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.motorola.fmplayer.prc：com.motorola.fmplayer.prc\n \n类型：摩托罗拉国行 FM 相关组件，体积很小（约 6 KB）\n​\n对应主包： com.motorola.fmplayer （FM 收音机）\n​\n作用：大概率是国行版本的配套 / 资源 / 配置组件；主包  com.motorola.fmplayer  才是 FM 收音机本体。\n​\n功能：收听本地调频广播，通常需要有线耳机作为天线。\n\n卸载后果：FM 收音机可能无法启动或相关功能异常。\n​\n普通通话、短信、移动网络一般不受影响。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.mobiledesktop.rro": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "com.motorola.mobiledesktop.rro",
+      "notes": {
+        "zh": "com.motorola.mobiledesktop.rro：com.motorola.mobiledesktop.rro\n \n类型：RRO 资源叠加包，名称带  .rro ，无桌面图标。\n​\n对应主包： com.motorola.mobiledesktop ，也就是 Smart Connect / 超级互联（旧称 Ready For）\n​\n作用：大概率给超级互联提供界面文案、布局、主题等资源。\n\n主包功能：手机连接电脑 / 平板，支持跨屏、文件共享、剪贴板、副屏、网络摄像头、Mobile Desktop 桌面模式。\n​\n不是：\n​\ncom.motorola.mobiledesktop ：超级互联主程序 \n​com.motorola.mobiledesktop.core ：Ready For 底层引擎\n​\n相机、USB、通话核心组件。\n\n卸载后果：超级互联相关页面可能出现文案缺失、布局异常。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.motorola.mobiledesktop.rro：com.motorola.mobiledesktop.rro\n \n类型：RRO 资源叠加包，名称带  .rro ，无桌面图标。\n​\n对应主包： com.motorola.mobiledesktop ，也就是 Smart Connect / 超级互联（旧称 Ready For）\n​\n作用：大概率给超级互联提供界面文案、布局、主题等资源。\n\n主包功能：手机连接电脑 / 平板，支持跨屏、文件共享、剪贴板、副屏、网络摄像头、Mobile Desktop 桌面模式。\n​\n不是：\n​\ncom.motorola.mobiledesktop ：超级互联主程序 \n​com.motorola.mobiledesktop.core ：Ready For 底层引擎\n​\n相机、USB、通话核心组件。\n\n卸载后果：超级互联相关页面可能出现文案缺失、布局异常。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.overlay.voicetranslation": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "com.motorola.overlay.voicetranslation",
+      "notes": {
+        "zh": "com.motorola.overlay.voicetranslation：com.motorola.overlay.voicetranslation\n \n类型：RRO 资源叠加包，名称带  overlay ，无桌面图标。\n​\n对应功能：语音翻译 / 实时字幕（Live Caption）\n​\n主包参考： com.motorola.cn.voicetranslation （Live Caption / 语音翻译）\n​\n作用：大概率给语音翻译、实时字幕界面提供文案、布局、主题等资源。\n\n卸载后果：实时字幕 / 语音翻译页面可能文案缺失、布局异常，或相关入口消失。\n​\n普通通话、短信、上网一般不受影响。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "com.motorola.overlay.voicetranslation：com.motorola.overlay.voicetranslation\n \n类型：RRO 资源叠加包，名称带  overlay ，无桌面图标。\n​\n对应功能：语音翻译 / 实时字幕（Live Caption）\n​\n主包参考： com.motorola.cn.voicetranslation （Live Caption / 语音翻译）\n​\n作用：大概率给语音翻译、实时字幕界面提供文案、布局、主题等资源。\n\n卸载后果：实时字幕 / 语音翻译页面可能文案缺失、布局异常，或相关入口消失。\n​\n普通通话、短信、上网一般不受影响。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.android.theme.font.hanyiqiheisource": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "HanYiQiHei",
+      "notes": {
+        "zh": "HanYiQiHei：com.android.theme.font.hanyiqiheisource\n \n类型：系统字体 RRO（资源叠加包），无桌面图标\n​\n对应字体：汉仪旗黑（HYQiHei）， source  表示系统可选字体。\n​\n作用：在「设置 → 个性化 → 字体」里提供「汉仪旗黑」这一系统字体选项。\n\n卸载后果：字体列表里可能少「汉仪旗黑」，当前文字会变回默认字体。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "HanYiQiHei：com.android.theme.font.hanyiqiheisource\n \n类型：系统字体 RRO（资源叠加包），无桌面图标\n​\n对应字体：汉仪旗黑（HYQiHei）， source  表示系统可选字体。\n​\n作用：在「设置 → 个性化 → 字体」里提供「汉仪旗黑」这一系统字体选项。\n\n卸载后果：字体列表里可能少「汉仪旗黑」，当前文字会变回默认字体。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.hce": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "name": "Moto HCE Service",
+      "notes": {
+        "zh": "Moto HCE Service：com.motorola.hce\n \n显示名：Moto HCE Service\n​\n类型：摩托罗拉 OEM 后台服务，无桌面图标，不是 RRO。\n​\nHCE：Host-based Card Emulation，即「主机型卡片模拟」 \n​\n作用：配合 NFC，让手机模拟银行卡、会员卡等，由应用通过 HCE 服务和 NFC 读卡器通信 ；属于摩托罗拉侧的 HCE 支持 / 配套服务。\n\n不是：\n​\ncom.android.nfc ：NFC 系统服务。\n​\n钱包主程序、公交卡 / 门禁卡 App。\n​\n安全元件（SE）底层。\n\n卸载后果：NFC 刷卡 / HCE 支付、会员卡模拟可能异常。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "Moto HCE Service：com.motorola.hce\n \n显示名：Moto HCE Service\n​\n类型：摩托罗拉 OEM 后台服务，无桌面图标，不是 RRO。\n​\nHCE：Host-based Card Emulation，即「主机型卡片模拟」 \n​\n作用：配合 NFC，让手机模拟银行卡、会员卡等，由应用通过 HCE 服务和 NFC 读卡器通信 ；属于摩托罗拉侧的 HCE 支持 / 配套服务。\n\n不是：\n​\ncom.android.nfc ：NFC 系统服务。\n​\n钱包主程序、公交卡 / 门禁卡 App。\n​\n安全元件（SE）底层。\n\n卸载后果：NFC 刷卡 / HCE 支付、会员卡模拟可能异常。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.motointelligence": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "Moto Intelligence",
+      "notes": {
+        "zh": "Moto Intelligence：com.motorola.motointelligence\n \n显示名：Moto Intelligence\n​\n类型：摩托罗拉系统应用，不是 RRO。\n​\n作用：属于 Moto 智能 / AI 相关组件，可能为 Moto AI、智能建议、通知摘要、场景化推荐等功能提供支持。\n\n卸载后果：Moto AI、智能建议、通知摘要、场景推荐等可能失效。\n​\n普通通话、短信、移动数据一般不受影响。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "Moto Intelligence：com.motorola.motointelligence\n \n显示名：Moto Intelligence\n​\n类型：摩托罗拉系统应用，不是 RRO。\n​\n作用：属于 Moto 智能 / AI 相关组件，可能为 Moto AI、智能建议、通知摘要、场景化推荐等功能提供支持。\n\n卸载后果：Moto AI、智能建议、通知摘要、场景推荐等可能失效。\n​\n普通通话、短信、移动数据一般不受影响。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.wireless": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "MotoWireless",
+      "notes": {
+        "zh": "MotoWireless：com.motorola.wireless\n \n类型：摩托罗拉 OEM 系统应用，不是 RRO。\n​\n初步判断：大概率属于无线相关配套，可能涉及 Wi‑Fi、蓝牙、无线投屏 / 无线共享等厂商功能。\n\n它名字带  wireless ，但不等于安卓原生 Wi‑Fi / 蓝牙；也不能直接认定为广告。\n​\n卸载后果：可能影响厂商的无线设置、投屏、热点、无线连接辅助功能。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "MotoWireless：com.motorola.wireless\n \n类型：摩托罗拉 OEM 系统应用，不是 RRO。\n​\n初步判断：大概率属于无线相关配套，可能涉及 Wi‑Fi、蓝牙、无线投屏 / 无线共享等厂商功能。\n\n它名字带  wireless ，但不等于安卓原生 Wi‑Fi / 蓝牙；也不能直接认定为广告。\n​\n卸载后果：可能影响厂商的无线设置、投屏、热点、无线连接辅助功能。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.launcher.iconpack.motoadaptive": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "Moto 随心变",
+      "notes": {
+        "zh": "Moto 随心变：com.motorola.launcher.iconpack.motoadaptive\n \n类型：摩托罗拉启动器的自适应图标包，名称里带  iconpack ，通常没有桌面图标。\n​\n作用：给系统自带应用提供 Moto 风格的自适应图标（前景 / 背景分层），供桌面启动器使用。\n\n不是：\n​\ncom.motorola.launcher3  /  com.motorola.android.launcher ：启动器主程序。\n​\n图标遮罩 RRO（如  com.android.theme.icon.teardrop ）\n\n卸载后果：部分系统应用图标可能变回默认样式。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "Moto 随心变：com.motorola.launcher.iconpack.motoadaptive\n \n类型：摩托罗拉启动器的自适应图标包，名称里带  iconpack ，通常没有桌面图标。\n​\n作用：给系统自带应用提供 Moto 风格的自适应图标（前景 / 背景分层），供桌面启动器使用。\n\n不是：\n​\ncom.motorola.launcher3  /  com.motorola.android.launcher ：启动器主程序。\n​\n图标遮罩 RRO（如  com.android.theme.icon.teardrop ）\n\n卸载后果：部分系统应用图标可能变回默认样式。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.stylus": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "Moto 笔记",
+      "notes": {
+        "zh": "Moto 笔记：com.motorola.stylus\n \n显示名：Moto Note / 手写笔记\n​\n类型：摩托罗拉系统应用，不是 RRO\n​\n作用：手写笔记、涂鸦、绘图；在支持手写笔的机型上，还可能提供息屏速记、压感、笔按钮快捷操作。\n\n卸载后果：Moto Note 可能无法打开，息屏手写、涂鸦等功能失效。\n​\n通话、短信、移动网络一般不受影响。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "Moto 笔记：com.motorola.stylus\n \n显示名：Moto Note / 手写笔记\n​\n类型：摩托罗拉系统应用，不是 RRO\n​\n作用：手写笔记、涂鸦、绘图；在支持手写笔的机型上，还可能提供息屏速记、压感、笔按钮快捷操作。\n\n卸载后果：Moto Note 可能无法打开，息屏手写、涂鸦等功能失效。\n​\n通话、短信、移动网络一般不受影响。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.cn.nfcagent": {
+      "removal": "Expert",
+      "source": "community",
+      "issue": 0,
+      "name": "Nfc Agent",
+      "notes": {
+        "zh": "Nfc Agent：com.motorola.cn.nfcagent\n \n显示名：Nfc Agent\n​\n类型：摩托罗拉国行 NFC 配套服务，不是 RRO。\n​\n作用：属于国行 NFC / 钱包体系的配套组件，可能参与 Moto 钱包、交通卡、门禁卡、eSE 安全芯片路由及 NFC 业务调度。\n\n卸载后果：Moto 钱包、交通卡、门禁卡、NFC 支付可能异常，甚至无法刷卡。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "Nfc Agent：com.motorola.cn.nfcagent\n \n显示名：Nfc Agent\n​\n类型：摩托罗拉国行 NFC 配套服务，不是 RRO。\n​\n作用：属于国行 NFC / 钱包体系的配套组件，可能参与 Moto 钱包、交通卡、门禁卡、eSE 安全芯片路由及 NFC 业务调度。\n\n卸载后果：Moto 钱包、交通卡、门禁卡、NFC 支付可能异常，甚至无法刷卡。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.android.theme.font.pangyaersource": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "Pangyaer",
+      "notes": {
+        "zh": "Pangyaer：com.android.theme.font.pangyaersource\n \n类型：系统字体 RRO（资源叠加包），无桌面图标。\n​\n对应字体： pangyaer ，大概率是「胖丫儿 / AaPangYaer（奇思胖丫儿）」，属于偏可爱风格的中文字体。\n​\n作用：在「设置 → 个性化 → 字体」里提供「PangYaer / 胖丫儿」这个字体选项。\n\n卸载后果：字体列表里少「胖丫儿」，当前文字恢复默认。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "Pangyaer：com.android.theme.font.pangyaersource\n \n类型：系统字体 RRO（资源叠加包），无桌面图标。\n​\n对应字体： pangyaer ，大概率是「胖丫儿 / AaPangYaer（奇思胖丫儿）」，属于偏可爱风格的中文字体。\n​\n作用：在「设置 → 个性化 → 字体」里提供「PangYaer / 胖丫儿」这个字体选项。\n\n卸载后果：字体列表里少「胖丫儿」，当前文字恢复默认。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.cn.searchintelligence": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "全局搜索",
+      "notes": {
+        "zh": "全局搜索：com.motorola.cn.searchintelligence\n \n类型：摩托罗拉国行系统应用，不是 RRO。\n​\n作用：大概率为桌面搜索、全局搜索、AI 搜索、应用 / 设置 / 联系人检索，以及搜索结果的智能推荐提供支持。\n\n卸载后果：桌面搜索框、AI 搜索、全局检索、智能建议可能失效。 \n​\n普通通话、短信、移动网络一般不受影响。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "全局搜索：com.motorola.cn.searchintelligence\n \n类型：摩托罗拉国行系统应用，不是 RRO。\n​\n作用：大概率为桌面搜索、全局搜索、AI 搜索、应用 / 设置 / 联系人检索，以及搜索结果的智能推荐提供支持。\n\n卸载后果：桌面搜索框、AI 搜索、全局检索、智能建议可能失效。 \n​\n普通通话、短信、移动网络一般不受影响。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.cn.voicetranslation": {
+      "removal": "Advanced",
+      "source": "community",
+      "issue": 0,
+      "name": "实时字幕",
+      "notes": {
+        "zh": "实时字幕：com.motorola.cn.voicetranslation\n \n类型：国行系统应用，不是 RRO。\n​\n作用：语音翻译 / AI 翻译主程序，提供面对面翻译、实时语音翻译，部分机型还支持通话字幕、AI 通话翻译。\n\n卸载后果：语音翻译、实时字幕、通话翻译入口可能消失或无法使用。\n​\n普通通话、短信、上网一般不受影响。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "实时字幕：com.motorola.cn.voicetranslation\n \n类型：国行系统应用，不是 RRO。\n​\n作用：语音翻译 / AI 翻译主程序，提供面对面翻译、实时语音翻译，部分机型还支持通话字幕、AI 通话翻译。\n\n卸载后果：语音翻译、实时字幕、通话翻译入口可能消失或无法使用。\n​\n普通通话、短信、上网一般不受影响。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.energypayment": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "能量中心",
+      "notes": {
+        "zh": "能量中心：com.motorola.energypayment\n \n类型：摩托罗拉系统应用，不是 RRO。\n\n摩托罗拉的「能量中心」是 AI 百宝箱里的 AI 能量管理页面，不是电池管理，也不是充电支付 。\n\n位置：设置 → 联想账号 → 能量中心；部分版本也可从 AI 百宝箱进入。\n​\n作用：查看 AI 能量余额、消耗记录，以及购买 / 充值 AI 能量。\n​\n关联功能：联想小天、AI 画师、慧眼识屏等云端 AI 功能。\n\n卸载后果：AI 百宝箱、联想账号、AI 能量购买页面，以及是否出现弹窗报错 。\n\n通话、短信、Wi‑Fi 和充电一般不受影响 。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "能量中心：com.motorola.energypayment\n \n类型：摩托罗拉系统应用，不是 RRO。\n\n摩托罗拉的「能量中心」是 AI 百宝箱里的 AI 能量管理页面，不是电池管理，也不是充电支付 。\n\n位置：设置 → 联想账号 → 能量中心；部分版本也可从 AI 百宝箱进入。\n​\n作用：查看 AI 能量余额、消耗记录，以及购买 / 充值 AI 能量。\n​\n关联功能：联想小天、AI 画师、慧眼识屏等云端 AI 功能。\n\n卸载后果：AI 百宝箱、联想账号、AI 能量购买页面，以及是否出现弹窗报错 。\n\n通话、短信、Wi‑Fi 和充电一般不受影响 。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
+      }
+    },
+    "com.motorola.cn.devicemigration": {
+      "removal": "Recommended",
+      "source": "community",
+      "issue": 0,
+      "name": "Moto 换机",
+      "notes": {
+        "zh": "Moto 换机：com.motorola.cn.devicemigration\n \n类型：摩托罗拉国行系统应用，不是 RRO。\n​\n对应功能：Moto 换机 / 设备迁移。\n​\n作用：在新旧手机之间迁移联系人、短信、通话记录、照片、视频、音乐、文档和已安装应用；也可能出现在开机设置向导里。\n\n卸载后果：Moto 换机入口可能消失，无法再用它迁移数据。\n​\n日常通话、短信、Wi‑Fi 一般不受影响。\n​\n开机向导里的“从旧手机复制数据”也可能不可用。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）",
+        "en": "Moto 换机：com.motorola.cn.devicemigration\n \n类型：摩托罗拉国行系统应用，不是 RRO。\n​\n对应功能：Moto 换机 / 设备迁移。\n​\n作用：在新旧手机之间迁移联系人、短信、通话记录、照片、视频、音乐、文档和已安装应用；也可能出现在开机设置向导里。\n\n卸载后果：Moto 换机入口可能消失，无法再用它迁移数据。\n​\n日常通话、短信、Wi‑Fi 一般不受影响。\n​\n开机向导里的“从旧手机复制数据”也可能不可用。（XT2241-1 · Android · Android 15；社区上报 by 摩托罗拉moto X30Pro MYUI 7.0）"
       }
     }
   }

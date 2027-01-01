@@ -45,7 +45,9 @@ import io.github.samolego.canta.util.LogUtils
 import io.github.samolego.canta.util.PackageTelemetry
 import io.github.samolego.canta.util.UpdateReport
 import io.github.samolego.canta.util.currentTimeMillis
+import io.github.samolego.canta.util.platformSynchronized
 import io.ktor.client.HttpClient
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -92,7 +94,7 @@ internal class UpdateCenter(
             settings: CantaSettings,
             telemetry: PackageTelemetry?,
             client: HttpClient,
-        ): UpdateCenter = instance ?: synchronized(this) {
+        ): UpdateCenter = instance ?: platformSynchronized(this) {
             instance ?: UpdateCenter(platform, settings, telemetry, client, sharedScope).also { instance = it }
         }
     }

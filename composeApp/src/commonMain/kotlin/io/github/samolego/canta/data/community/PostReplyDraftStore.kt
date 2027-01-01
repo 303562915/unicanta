@@ -1,9 +1,10 @@
 package io.github.samolego.canta.data.community
 
+import io.github.samolego.canta.util.ioDispatcher
+
 import io.github.samolego.canta.data.AppBlobStorage
 import io.github.samolego.canta.util.currentTimeMillis
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
@@ -40,7 +41,7 @@ class PostReplyDraftStore(private val storage: AppBlobStorage) {
     private var pendingWrite: Job? = null
     private var writeRevision: Long = 0L
     private val writeMutex = Mutex()
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
 
     private fun blob(): Blob {
         loaded?.let { return it }

@@ -1,5 +1,6 @@
 package io.github.samolego.canta.data.community
 
+import io.github.samolego.canta.util.platformSynchronized
 import io.ktor.client.HttpClient
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -520,13 +521,14 @@ class LevelFixRepository(private val repository: PlanRepository) {
 internal object LevelFixCache {
     private const val MAX_PACKAGES = 64
 
-    private val entries = LinkedHashMap<String, List<LevelFix>>(MAX_PACKAGES, 0.75f, true)
+    private val entries = LinkedHashMap<String, List<LevelFix>>(MAX_PACKAGES)
 
-    fun get(packageName: String): List<LevelFix> = synchronized(entries) {
-        entries[packageName].orEmpty()
+    fun get(packageName: String): List<LevelFix> = platformSynchronized(entries) {
+        entries.remove(packageName)?.also { entries[packageName] = it }.orEmpty()
     }
 
-    fun put(packageName: String, fixes: List<LevelFix>) = synchronized(entries) {
+    fun put(packageName: String, fixes: List<LevelFix>) = platformSynchronized(entries) {
+        entries.remove(packageName)
         entries[packageName] = fixes
         while (entries.size > MAX_PACKAGES) {
             val oldest = entries.keys.firstOrNull() ?: break

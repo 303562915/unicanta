@@ -1,21 +1,38 @@
 package io.github.samolego.canta.ui.screen
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,7 +41,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -50,21 +71,30 @@ import io.github.samolego.canta.generated.resources.store_edit
 import io.github.samolego.canta.generated.resources.store_edit_hint
 import io.github.samolego.canta.generated.resources.store_field_desc
 import io.github.samolego.canta.generated.resources.store_field_price
+import io.github.samolego.canta.generated.resources.store_field_stock
 import io.github.samolego.canta.generated.resources.store_field_title
-import io.github.samolego.canta.generated.resources.store_manage
-import io.github.samolego.canta.generated.resources.store_offer_meta
+import io.github.samolego.canta.generated.resources.store_listed
+import io.github.samolego.canta.generated.resources.store_offer_price
 import io.github.samolego.canta.generated.resources.store_order_price
+import io.github.samolego.canta.generated.resources.store_points_earned
 import io.github.samolego.canta.generated.resources.store_relist
 import io.github.samolego.canta.generated.resources.store_sales
 import io.github.samolego.canta.generated.resources.store_sales_empty
 import io.github.samolego.canta.generated.resources.store_sales_failed
 import io.github.samolego.canta.generated.resources.store_sales_total
+import io.github.samolego.canta.generated.resources.store_sold_out
 import io.github.samolego.canta.generated.resources.store_status_failed
 import io.github.samolego.canta.generated.resources.store_stock_amount
 import io.github.samolego.canta.generated.resources.store_stock_hint
+import io.github.samolego.canta.generated.resources.store_units_sold
 import io.github.samolego.canta.generated.resources.store_unlist
+import io.github.samolego.canta.generated.resources.store_unlisted
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
+import io.github.samolego.canta.ui.fl.FlBarButton
+import io.github.samolego.canta.ui.fl.FlGlyph
+import io.github.samolego.canta.ui.fl.FlGlyphIcon
+import io.github.samolego.canta.ui.fl.FlGlyphs
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
@@ -91,34 +121,120 @@ internal fun SellerManagement(
         var selected by remember { mutableStateOf<SellerAction?>(null) }
         val back = { selected = null }
         when (val action = selected) {
-            null -> CantaDialog(
-                title = stringResource(Res.string.store_manage),
-                onDismissRequest = onDismiss,
-                scrollable = true,
-                buttons = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) } },
-            ) {
-                SellerTitle(offer)
-                Text(
-                    stringResource(Res.string.store_offer_meta, offer.price, offer.stock),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                val restock = if (offer.hasPool) SellerAction.CODES else SellerAction.STOCK
-                for (item in listOf(SellerAction.EDIT, restock, SellerAction.SALES)) {
-                    TextButton(onClick = { selected = item }, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(item.label))
-                    }
-                }
-                TextButton(onClick = onToggle, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(if (offer.active) Res.string.store_unlist else Res.string.store_relist))
-                }
-                TextButton(onClick = { selected = SellerAction.DELETE }, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(Res.string.store_delete), color = MaterialTheme.colorScheme.error)
-                }
-            }
+            null -> SellerMenu(offer, onDismiss, onToggle) { selected = it }
             SellerAction.SALES -> SellerSales(offer, cdk, back)
             else -> SellerForm(offer, cdk, action, back, onSaved)
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun SellerMenu(
+    offer: PointOffer,
+    onDismiss: () -> Unit,
+    onToggle: () -> Unit,
+    onAction: (SellerAction) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = scheme.surface,
+    ) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        offer.title, style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            stringResource(Res.string.store_offer_price, offer.price),
+                            style = MaterialTheme.typography.titleMedium, color = scheme.primary,
+                        )
+                        val listed = offer.active && !offer.soldOut
+                        Text(
+                            stringResource(when {
+                                !offer.active -> Res.string.store_unlisted
+                                offer.soldOut -> Res.string.store_sold_out
+                                else -> Res.string.store_listed
+                            }),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (listed) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
+                            modifier = Modifier.background(
+                                if (listed) scheme.primaryContainer else scheme.surfaceContainerHigh, CircleShape,
+                            ).padding(horizontal = 10.dp, vertical = 3.dp),
+                        )
+                    }
+                }
+                FlBarButton(FlGlyphs.close, stringResource(Res.string.close), onDismiss, size = 36.dp, iconSize = 20.dp)
+            }
+            Spacer(Modifier.height(18.dp))
+            Row(
+                Modifier.fillMaxWidth().background(scheme.surfaceContainerLow, RoundedCornerShape(18.dp))
+                    .padding(horizontal = 8.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SellerMetric(Res.string.store_field_stock, offer.stock.toString(), Modifier.weight(1f))
+                VerticalDivider(Modifier.height(28.dp))
+                SellerMetric(Res.string.store_units_sold, offer.sold.toString(), Modifier.weight(1f))
+                VerticalDivider(Modifier.height(28.dp))
+                // 旧缓存没有成交总额，不能用现价推算历史收入。
+                SellerMetric(Res.string.store_points_earned, offer.earned?.toString() ?: "—", Modifier.weight(1.6f))
+            }
+            Spacer(Modifier.height(10.dp))
+            SellerMenuRow(SellerAction.EDIT, FlGlyphs.edit, onAction)
+            if (offer.hasPool) {
+                SellerMenuRow(SellerAction.CODES, FlGlyphs.key, onAction)
+            } else {
+                SellerMenuRow(SellerAction.STOCK, FlGlyphs.addCircle, onAction)
+            }
+            SellerMenuRow(SellerAction.SALES, FlGlyphs.requests, onAction)
+            HorizontalDivider(Modifier.padding(vertical = 10.dp), color = scheme.outlineVariant.copy(alpha = 0.6f))
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                TextButton(
+                    onClick = { onAction(SellerAction.DELETE) },
+                    colors = ButtonDefaults.textButtonColors(contentColor = scheme.error),
+                ) {
+                    FlGlyphIcon(FlGlyphs.delete, size = 18.dp)
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(Res.string.store_delete))
+                }
+                FilledTonalButton(onClick = onToggle) {
+                    FlGlyphIcon(if (offer.active) FlGlyphs.eyeOff else FlGlyphs.eye, size = 18.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(if (offer.active) Res.string.store_unlist else Res.string.store_relist))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SellerMetric(label: StringResource, value: String, modifier: Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(label), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun SellerMenuRow(action: SellerAction, icon: FlGlyph, onAction: (SellerAction) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+            .clickable(role = Role.Button) { onAction(action) }.heightIn(min = 56.dp).padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        FlGlyphIcon(icon, size = 22.dp, tint = scheme.primary)
+        Text(stringResource(action.label), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        FlGlyphIcon(FlGlyphs.chevronForward, size = 18.dp, tint = scheme.outline)
     }
 }
 
@@ -233,34 +349,37 @@ private fun SellerForm(
             ) { Text(stringResource(if (deleting) Res.string.store_delete else Res.string.save)) }
         },
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (!deleting) SellerTitle(offer)
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            val fieldShape = RoundedCornerShape(14.dp)
+            if (action == SellerAction.STOCK || action == SellerAction.CODES) SellerTitle(offer)
             when (action) {
                 SellerAction.EDIT -> {
-                    Text(stringResource(Res.string.store_edit_hint), style = MaterialTheme.typography.bodySmall)
                     OutlinedTextField(
+                        shape = fieldShape,
                         value = title, onValueChange = { title = it; error = null },
                         modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true,
                         label = { Text(stringResource(Res.string.store_field_title)) },
                         isError = title.trim().length !in 1..80,
                     )
                     OutlinedTextField(
+                        shape = fieldShape,
+                        value = detail, onValueChange = { detail = it; error = null },
+                        modifier = Modifier.fillMaxWidth(), enabled = !busy, minLines = 2, maxLines = 6,
+                        label = { Text(stringResource(Res.string.store_field_desc)) },
+                        isError = detail.trim().length > 400,
+                    )
+                    OutlinedTextField(
+                        shape = fieldShape,
                         value = price, onValueChange = { price = it; error = null },
                         modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true,
                         label = { Text(stringResource(Res.string.store_field_price)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         isError = priceValue !in 1..5000,
                     )
-                    OutlinedTextField(
-                        value = detail, onValueChange = { detail = it; error = null },
-                        modifier = Modifier.fillMaxWidth(), enabled = !busy, minLines = 2, maxLines = 6,
-                        label = { Text(stringResource(Res.string.store_field_desc)) },
-                        isError = detail.trim().length > 400,
-                    )
                 }
                 SellerAction.STOCK -> {
-                    Text(stringResource(Res.string.store_stock_hint, offer.stock), style = MaterialTheme.typography.bodySmall)
                     OutlinedTextField(
+                        shape = fieldShape,
                         value = input, onValueChange = { input = it; error = null },
                         modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true,
                         label = { Text(stringResource(Res.string.store_stock_amount)) },
@@ -269,8 +388,8 @@ private fun SellerForm(
                     )
                 }
                 SellerAction.CODES -> {
-                    Text(stringResource(Res.string.store_codes_hint, codes.size), style = MaterialTheme.typography.bodySmall)
                     OutlinedTextField(
+                        shape = fieldShape,
                         value = input, onValueChange = { input = it; error = null },
                         modifier = Modifier.fillMaxWidth(), enabled = !busy, minLines = 5, maxLines = 10,
                         label = { Text(stringResource(Res.string.cdk_field_codes)) },
@@ -280,6 +399,13 @@ private fun SellerForm(
                 SellerAction.DELETE -> Text(stringResource(Res.string.store_delete_confirm, offer.title))
                 SellerAction.SALES -> Unit
             }
+            val hint = when (action) {
+                SellerAction.EDIT -> stringResource(Res.string.store_edit_hint)
+                SellerAction.STOCK -> stringResource(Res.string.store_stock_hint, offer.stock)
+                SellerAction.CODES -> stringResource(Res.string.store_codes_hint, codes.size)
+                else -> null
+            }
+            if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             error?.let { Text(it, color = scheme.error, style = MaterialTheme.typography.bodySmall) }
         }

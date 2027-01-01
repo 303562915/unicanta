@@ -803,6 +803,11 @@ export async function readSnapshot(request, env, kind) {
   for (const [key] of url.searchParams) if (!allowed.has(key)) return json({ error: "invalid_query" }, 400);
   const before = validateCursor(url.searchParams.get("before"));
   if (before === false) return json({ error: "invalid_query" }, 400);
+  // Reject malformed post filters before cache lookup or snapshot metadata reads.
+  const post = url.searchParams.get("post");
+  if (route.filters?.post && post && !/^[1-9][0-9]{0,19}$/.test(post)) {
+    return json({ error: "invalid_query" }, 400);
+  }
   let airportIds = null;
   if (kind === "airportEntries") {
     const rawIds = url.searchParams.get("ids");
@@ -911,9 +916,6 @@ export async function readSnapshot(request, env, kind) {
           continue;
         }
         if (!value) continue;
-        // `post` addresses a row by upstream id; anything non-numeric cannot match and is a 400 so the
-        // caller does not read "no rows" as "that post has no replies".
-        if (param === "post" && !/^[1-9][0-9]{0,19}$/.test(value)) return json({ error: "invalid_query" }, 400);
         filters.push(`${column} = ?`);
         binds.push(value);
       }

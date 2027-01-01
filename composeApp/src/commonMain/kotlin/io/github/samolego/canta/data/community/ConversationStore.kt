@@ -1,8 +1,9 @@
 package io.github.samolego.canta.data.community
 
+import io.github.samolego.canta.util.ioDispatcher
+
 import io.github.samolego.canta.data.AppBlobStorage
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -105,7 +106,7 @@ class ConversationStore(private val storage: AppBlobStorage) {
      */
     private var loaded: Blob? = null
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
 
     private fun blob(): Blob {
         loaded?.let { return it }

@@ -1501,6 +1501,8 @@
     <string name="store_append_codes">追加兌換碼</string>
     <string name="store_codes_hint">去除重複後共 %1$d 筆。每次可追加 1–200 筆，每筆最多 600 字。</string>
     <string name="store_sales">銷售紀錄</string>
+    <string name="store_units_sold">已售</string>
+    <string name="store_points_earned">累計收益（積分）</string>
     <string name="store_sales_total">已售 %1$d 份 · 累計收入 %2$d 積分</string>
     <string name="store_sales_empty">尚無銷售紀錄。</string>
     <string name="store_sales_failed">銷售紀錄載入失敗。</string>
@@ -2845,6 +2847,17 @@
     <string name="ts_rank_fixes">修正</string>
     <string name="ts_rank_posts">貼文</string>
     <string name="ts_rank_sponsors">贊助</string>
+    <string name="ts_rank_feedback">提交意見回饋</string>
+    <string name="ts_rank_shared_plans">公開分享清單</string>
+    <string name="ts_rank_recommendations">推薦獲採納</string>
+    <string name="ts_rank_post_replies">貼文回覆</string>
+    <string name="ts_rank_plan_comments">方案評價</string>
+    <string name="ts_rank_app_comments">應用評價</string>
+    <string name="ts_rank_recommend_comments">推薦評價</string>
+    <string name="ts_rank_airport_comments">機場評價</string>
+    <string name="ts_rank_description_fixes">描述修正</string>
+    <string name="ts_rank_level_fixes">級別修正</string>
+    <string name="ts_rank_package_additions">新增應用</string>
     <string name="ts_rank_people">共 %1$d 位貢獻者</string>
     <string name="ts_rank_you">我的貢獻</string>
     <string name="ts_rank_not_listed">尚未上榜</string>
@@ -2855,7 +2868,10 @@
     <string name="ts_rank_name_hint">設定暱稱後參與公開排名</string>
     <string name="ts_rank_details">查看計分明細</string>
     <string name="ts_rank_detail_title">貢獻分明細</string>
-    <string name="ts_rank_detail_rule">各項數量乘以單項權重後相加</string>
+    <string name="ts_rank_detail_rule">每項得分 = 數量 × 單項分</string>
+    <string name="ts_rank_item">貢獻項目</string>
+    <string name="ts_rank_legacy_comments">未分類評價</string>
+    <string name="ts_rank_legacy_fixes">未分類修正</string>
     <string name="ts_rank_count">數量</string>
     <string name="ts_rank_weight">單項分</string>
     <string name="ts_rank_subtotal">得分</string>
