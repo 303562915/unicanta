@@ -146,7 +146,7 @@ class FakeD1 {
       return { rows: [{ count }], changes: 1 };
     }
     // 钱包：余额 / 收支 / 单看余额
-    if (sql.includes("AS earned") || sql.includes("AS spent")) {
+    if (sql.includes("FROM points_ledger") && (sql.includes("AS earned") || sql.includes("AS spent"))) {
       const userId = args[0];
       const rows = this.ledger.filter((row) => row.user_id === userId);
       return {
@@ -568,6 +568,41 @@ describe("point-offers 货架", () => {
     expect(mine.mine).toBe(true);
     // 交付内容永远不出现在列表里
     expect(JSON.stringify(result.json)).not.toContain("\"code\"");
+  });
+});
+
+describe("point-offers/manage", () => {
+  it("缺少身份或管理参数非法时不写商品", async () => {
+    const db = new FakeD1();
+    const id = db.seedOffer({ codes: ["A"] });
+    const path = "/api/v1/point-offers/manage";
+    const body = { p_offer_id: id, p_action: "delete" };
+    expect((await send(db, path, { body })).status).toBe(401);
+    for (const fields of [
+      { p_action: "edit", p_title: "  ", p_price: 10, p_detail: "" },
+      { p_action: "edit", p_title: "A", p_price: 5001, p_detail: "" },
+      { p_action: "stock", p_stock: -1, p_expected_stock: 1 },
+      { p_action: "codes", p_codes: [] },
+      { p_action: "sales", p_before: -1 },
+      { p_action: "other" },
+    ]) {
+      const result = await send(db, path, { token: SELLER_TOKEN, body: { ...body, ...fields } });
+      expect(result.status).toBe(400);
+    }
+    expect(db.offers.get(id).stock).toBe(1);
+  });
+
+  it("卖家改价后不按新价直接扣款或发码", async () => {
+    const db = new FakeD1();
+    const id = db.seedOffer({ codes: ["A"], price: 100 });
+    db.grant(USER_ID, 200);
+    const result = await send(db, "/api/v1/point-offers/redeem", {
+      token: TOKEN, body: { p_offer_id: id, p_expected_price: 50 },
+    });
+    expect(result.json.ok).toBe(false);
+    expect(db.balanceOf(USER_ID)).toBe(200);
+    expect(db.offers.get(id).stock).toBe(1);
+    expect(db.orders).toHaveLength(0);
   });
 });
 

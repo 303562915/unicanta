@@ -108,7 +108,8 @@ class SqliteD1 {
       // 而 `comment-write.js` 正是靠 `results[0].meta.changes === 1` 判「写进去了」——
       // 不分开就会误判成失败、换 id 重试三次，最后 503。
       const sql = String(statement?.sql ?? "");
-      const isRead = /^\s*(select|with)\b/i.test(sql) && !/\breturning\b/i.test(sql);
+      // WITH 也可能引出写语句（例如卖家追加码池），此时同样需要 meta.changes。
+      const isRead = /^\s*(select|with)\b/i.test(sql) && !/\b(returning|insert|update|delete|replace\s+into)\b/i.test(sql);
       results.push(isRead ? await statement.all() : await statement.run());
     }
     return results;
@@ -871,6 +872,54 @@ async function main() {
             && typeof row.taken_at === "string" && row.taken_at.length === 27
             && row.status === "completed" && row.seller_id === userId),
         `len=${Array.isArray(orders.json) ? orders.json.length : "-"} rows=${JSON.stringify(orders.json ?? []).slice(0, 200)}`);
+
+      const manage = (id, action, fields = {}, token = TOKEN) => send(env, "/api/v1/point-offers/manage", {
+        method: "POST", token, body: { p_offer_id: id, p_action: action, ...fields },
+      });
+      const edit = { p_title: "更新标题", p_detail: "更新说明", p_price: 12 };
+      const stock = { p_stock: 3, p_expected_stock: 1 };
+      const codes = { p_codes: ["PROBE-CODE-1", "PROBE-CODE-2", "PROBE-CODE-2"] };
+      for (const [id, action, fields] of [
+        [offerId, "edit", edit], [deliverId, "stock", stock], [offerId, "codes", codes],
+        [offerId, "sales", {}], [offerId, "delete", {}],
+      ]) {
+        const denied = await manage(id, action, fields, buyerToken);
+        check(`非发布者无权管理 ${action}`, denied.status === 404, `status=${denied.status}`);
+      }
+      const toggle = (active) => send(env, "/api/v1/point-offers/status", {
+        method: "POST", token: TOKEN, body: { p_offer_id: offerId, p_active: active },
+      });
+      await toggle(false);
+      const edited = await manage(offerId, "edit", edit);
+      const appended = await manage(offerId, "codes", codes);
+      const repeated = await manage(offerId, "codes", codes);
+      check("追加兑换码略过已售、批内重复和重复请求", appended.json?.added === 1 && repeated.status === 409,
+        `added=${appended.json?.added} retry=${repeated.status}`);
+      const replenished = await manage(deliverId, "stock", stock);
+      const stale = await manage(deliverId, "stock", stock);
+      check("普通商品补库存，旧库存请求不得重复增加", replenished.json?.ok && stale.status === 409 &&
+        db.rawOne("select stock from point_offers where id = ?", deliverId).stock === 4, `status=${stale.status}`);
+      const sellerShelf = await send(env, "/api/v1/point-offers", { method: "POST", token: TOKEN, body: {} });
+      const managed = sellerShelf.json?.my_offers?.find(o => o.id === offerId);
+      check("下架仍可编辑补码，不自动上架且收益按成交价", edited.json?.ok && managed?.title === edit.p_title &&
+        managed.detail === edit.p_detail && managed.price === 12 && managed.has_pool === true && managed.stock === 1 &&
+        managed.earned === 5 && managed.active === false && !sellerShelf.json.offers.some(o => o.id === offerId),
+        `edit=${edited.status} stock=${managed?.stock} earned=${managed?.earned}`);
+      const sales = (await manage(offerId, "sales")).json;
+      check("只返回该商品成交快照，不泄露买家和交付内容", sales?.ok && sales.id === offerId && sales.count === 1 &&
+        sales.earned === 5 && sales.more === false && sales.sales.length === 1 && sales.sales[0].price === 5 &&
+        Object.keys(sales.sales[0]).sort().join() === "created_at,id,price", `count=${sales?.count}`);
+      await toggle(true);
+      const legacyBuyer = await send(env, "/api/v1/point-offers/redeem", {
+        method: "POST", token: buyerToken, body: { p_offer_id: offerId },
+      });
+      check("改价后旧客户端需升级确认价格", legacyBuyer.json?.ok === false && legacyBuyer.json.error.includes("升级"),
+        `error=${legacyBuyer.json?.error}`);
+      const deleted = await manage(offerId, "delete");
+      const relist = await toggle(true);
+      const afterDelete = await send(env, "/api/v1/point-offers", { method: "POST", token: TOKEN, body: {} });
+      check("删除后不能重新上架，公共和卖家列表都移除", deleted.json?.ok && relist.status === 404 &&
+        ![...afterDelete.json.offers, ...afterDelete.json.my_offers].some(o => o.id === offerId), `status=${deleted.status}`);
 
       // 卖家改标题 / 价格 / 交付内容 / 署名后，历史订单展示必须保持成交那一刻的快照。
       db.rawAll("update point_offers set title = ?, price = ?, deliverable = ?, seller = ?, detail = ?, kind = ? where id = ?",

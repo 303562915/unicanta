@@ -13,6 +13,10 @@ import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -44,6 +48,10 @@ const val AIRPORT_UNLOCK_REQUIRED: Boolean =
 private const val ACCOUNT_PATH = "/api/v1/points-account"
 private const val CHECK_IN_PATH = "/api/v1/points-check-in"
 private const val OFFERS_PATH = "/api/v1/point-offers"
+
+data class OfferSale(val id: Long, val price: Int, val createdAt: String)
+data class OfferSales(val sales: List<OfferSale>, val earned: Long, val count: Int, val more: Boolean)
+
 private const val PUBLISH_PATH = "/api/v1/point-offers/publish"
 private const val REDEEM_PATH = "/api/v1/point-offers/redeem"
 private const val MY_CODES_PATH = "/api/v1/point-my-codes"
@@ -294,11 +302,12 @@ class CdkStore(private val rpc: CommunityRpc) {
      * 拒绝（分不够、码已经发完了、自己挂的、已下架）不是网络失败：边缘与 RPC 都是
      * **200 + `{ok:false,error}`**，这里原样带回去给页面显示。
      */
-    suspend fun redeem(offerId: Long): CdkRedeemResult? {
+    suspend fun redeem(offerId: Long, expectedPrice: Int? = null): CdkRedeemResult? {
         if (offerId <= 0L) return null
         val proof = rpc.token()
         val body = buildJsonObject {
             put("p_offer_id", offerId)
+            if (expectedPrice != null) put("p_expected_price", expectedPrice)
             put("p_owner", "")
             if (proof.isNotEmpty()) put("p_token", proof)
         }.toString()
@@ -368,6 +377,66 @@ class CdkStore(private val rpc: CommunityRpc) {
                 myOffers = (o["my_offers"]?.jsonArray?.map(::parseShelfOffer) ?: offers).filter { it.mine },
             )
         }
+    }
+
+    private suspend fun manageOffer(
+        id: Long,
+        action: String,
+        fields: JsonObjectBuilder.() -> Unit = {},
+    ): JsonObject? {
+        val proof = rpc.token()
+        if (proof.isBlank() || id <= 0) return null
+        val body = buildJsonObject {
+            put("p_offer_id", id)
+            put("p_action", action)
+            fields()
+        }.toString()
+        return fetch("$OFFERS_PATH/manage", body, proof) { text ->
+            json.parseToJsonElement(text).jsonObject.takeIf {
+                it["ok"]?.jsonPrimitive?.booleanOrNull == true && it["id"]?.jsonPrimitive?.longOrNull == id
+            }
+        }
+    }
+
+    suspend fun editOffer(id: Long, title: String, detail: String, price: Int): Boolean =
+        manageOffer(id, "edit") {
+            put("p_title", title.trim())
+            put("p_detail", detail.trim())
+            put("p_price", price)
+        } != null
+
+    suspend fun addStock(id: Long, amount: Int, expectedStock: Int): Boolean =
+        manageOffer(id, "stock") {
+            put("p_stock", amount)
+            put("p_expected_stock", expectedStock)
+        } != null
+
+    suspend fun appendCodes(id: Long, codes: List<String>): Int? =
+        manageOffer(id, "codes") {
+            put("p_codes", JsonArray(codes.map { JsonPrimitive(it) }))
+        }?.get("added")?.jsonPrimitive?.longOrNull?.toInt()?.takeIf { it in 1..codes.size }
+
+    suspend fun deleteOffer(id: Long): Boolean = manageOffer(id, "delete") != null
+
+    suspend fun offerSales(id: Long, before: Long?): OfferSales? {
+        val page = manageOffer(id, "sales") {
+            if (before != null) put("p_before", before)
+        } ?: return null
+        return runCatching {
+            OfferSales(
+                sales = page.getValue("sales").jsonArray.map { element ->
+                    val row = element.jsonObject
+                    OfferSale(
+                        id = row.getValue("id").jsonPrimitive.content.toLong(),
+                        price = row.getValue("price").jsonPrimitive.content.toInt(),
+                        createdAt = row.getValue("created_at").jsonPrimitive.content,
+                    )
+                },
+                earned = page.getValue("earned").jsonPrimitive.content.toLong(),
+                count = page.getValue("count").jsonPrimitive.content.toInt(),
+                more = page.getValue("more").jsonPrimitive.content.toBooleanStrict(),
+            )
+        }.getOrNull()
     }
 
     suspend fun setListed(offerId: Long, listed: Boolean): Boolean {
@@ -551,6 +620,8 @@ class CdkStore(private val rpc: CommunityRpc) {
             sold = o["sold"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
             mine = o["mine"]?.jsonPrimitive?.booleanOrNull == true,
             soldOut = o["sold_out"]?.jsonPrimitive?.booleanOrNull == true,
+            hasPool = o["has_pool"]?.jsonPrimitive?.booleanOrNull == true,
+            earned = o["earned"]?.jsonPrimitive?.longOrNull,
             createdAt = o["created_at"]?.jsonPrimitive?.contentOrNull.orEmpty(),
         )
     }
