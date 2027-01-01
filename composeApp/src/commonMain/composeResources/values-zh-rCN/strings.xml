@@ -1495,6 +1495,8 @@
     <string name="store_append_codes">追加兑换码</string>
     <string name="store_codes_hint">去重后共 %1$d 条。每次可追加 1–200 条，每条最多 600 字。</string>
     <string name="store_sales">销售记录</string>
+    <string name="store_units_sold">已售</string>
+    <string name="store_points_earned">累计收益（积分）</string>
     <string name="store_sales_total">已售 %1$d 份 · 累计收入 %2$d 积分</string>
     <string name="store_sales_empty">还没有销售记录。</string>
     <string name="store_sales_failed">销售记录加载失败。</string>
