@@ -1,5 +1,7 @@
 package io.github.samolego.canta.data.rank
 
+import io.github.samolego.canta.util.ioDispatcher
+
 import io.github.samolego.canta.data.AppBlobStorage
 import io.github.samolego.canta.util.currentTimeMillis
 import io.ktor.client.HttpClient
@@ -9,7 +11,6 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -130,7 +131,7 @@ class WeeklyRankRepository(
     /** 盘上那一份，解码一次就留在内存里。 */
     private var loaded: Blob? = null
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
 
     /** 上一次刷新为什么没成：GitHub 自己的一句话、或者"没连上"。 */
     var lastError: String? = null

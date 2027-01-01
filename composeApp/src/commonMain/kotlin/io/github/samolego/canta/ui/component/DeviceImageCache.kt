@@ -1,5 +1,7 @@
 package io.github.samolego.canta.ui.component
 
+import io.github.samolego.canta.util.ioDispatcher
+
 import androidx.compose.ui.graphics.ImageBitmap
 import io.github.samolego.canta.data.AppBlobStorage
 import io.github.samolego.canta.data.community.ImageStore
@@ -34,7 +36,7 @@ internal object DeviceImageCache {
     private val memory = LinkedHashMap<String, ImageBitmap>()
     private val shards = arrayOfNulls<ImageStore>(SHARD_COUNT)
     private val storeMutex = Mutex()
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
 
     /**
      * Wires up the per-shard files. [legacyStorage] is the old single-blob file; it is truncated

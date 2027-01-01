@@ -20,6 +20,7 @@ import io.github.samolego.canta.generated.resources.ct_traffic
 import io.github.samolego.canta.generated.resources.ct_until
 import io.github.samolego.canta.util.LogUtils
 import io.github.samolego.canta.util.currentTimeMillis
+import io.github.samolego.canta.util.ioDispatcher
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
@@ -36,6 +37,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlin.concurrent.Volatile
 import kotlin.math.round
 import androidx.compose.runtime.Composable
 import org.jetbrains.compose.resources.stringResource
@@ -437,7 +439,7 @@ data class CatalogPlan(
         private var storage: AppBlobStorage? = null
 
         /** 后台刷新用的作用域：与调用方的生命周期无关，页面切走也让它跑完（结果进缓存）。 */
-        private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
 
         /** 后台刷新是否正在跑（单飞）。 */
         @Volatile

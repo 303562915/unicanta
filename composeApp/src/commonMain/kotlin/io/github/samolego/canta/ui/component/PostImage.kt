@@ -1,5 +1,7 @@
 package io.github.samolego.canta.ui.component
 
+import io.github.samolego.canta.util.ioDispatcher
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -1168,7 +1170,7 @@ internal object PostImageCache {
         if (!url.startsWith("http://") && !url.startsWith("https://")) return null
         // 读盘是同步文件 IO + base64 解码，放 IO 线程：列表滚动时每行都可能在组合里调到这里，
         // 留在主线程就是一行一行地卡帧。
-        val stored = withContext(Dispatchers.IO) { store?.read(url) }
+        val stored = withContext(ioDispatcher) { store?.read(url) }
         if (stored != null) {
             decode(stored)?.let { return cache(url, it) }
         }
@@ -1186,7 +1188,7 @@ internal object PostImageCache {
         val bitmap = decode(bytes) ?: return null
         cache(url, bitmap)
         // 写盘同样挪出主线程（base64 编码 + 整份 blob 重写）。
-        withContext(Dispatchers.IO) { store?.write(url, bytes) }
+        withContext(ioDispatcher) { store?.write(url, bytes) }
         return bitmap
     }
 

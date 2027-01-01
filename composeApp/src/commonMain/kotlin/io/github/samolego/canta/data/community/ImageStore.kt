@@ -1,8 +1,9 @@
 package io.github.samolego.canta.data.community
 
 import io.github.samolego.canta.data.AppBlobStorage
+import io.github.samolego.canta.util.ioDispatcher
+import io.github.samolego.canta.util.platformSynchronized
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
@@ -52,7 +53,7 @@ class ImageStore(
      */
     private var loaded: Blob? = null
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
 
     /** Pending flush; rapid writes collapse into one write of the latest blob. */
     private var writeJob: Job? = null
@@ -77,20 +78,20 @@ class ImageStore(
     }
 
     /** 这个地址上次拿回来的字节；盘上没有（或解不出来）就是 null。 */
-    fun read(url: String): ByteArray? = synchronized(this) {
+    fun read(url: String): ByteArray? = platformSynchronized(this) {
         val key = url.trim()
-        if (key.isEmpty()) return@synchronized null
-        val data = blob().entries.firstOrNull { it.url == key }?.data ?: return@synchronized null
+        if (key.isEmpty()) return@platformSynchronized null
+        val data = blob().entries.firstOrNull { it.url == key }?.data ?: return@platformSynchronized null
         runCatching { Base64.decode(data) }.getOrNull()
     }
 
     /** 移除缓存中的字节；用于释放已经成功发送或主动丢弃的待发送图片。 */
     fun remove(url: String) {
-        synchronized(this) {
+        platformSynchronized(this) {
             val key = url.trim()
-            if (key.isEmpty()) return@synchronized
+            if (key.isEmpty()) return@platformSynchronized
             val next = blob().entries.filterNot { it.url == key }
-            if (next.size == blob().entries.size) return@synchronized
+            if (next.size == blob().entries.size) return@platformSynchronized
             loaded = Blob(next)
             scheduleWrite(loaded!!)
         }
@@ -98,12 +99,12 @@ class ImageStore(
 
     /** 记下这份字节（后台写盘）。新写的排最前，超预算的从队尾丢：最近看的留下，最旧的先走。 */
     fun write(url: String, bytes: ByteArray) {
-        synchronized(this) {
+        platformSynchronized(this) {
             val key = url.trim()
-            if (key.isEmpty() || bytes.isEmpty()) return@synchronized
+            if (key.isEmpty() || bytes.isEmpty()) return@platformSynchronized
             val data = Base64.encode(bytes)
             // 单张太大就不落盘：它自己占满整份还会拖慢冷启动读盘，交给网络更划算。
-            if (data.length > maxEntryBase64Bytes) return@synchronized
+            if (data.length > maxEntryBase64Bytes) return@platformSynchronized
             val kept = mutableListOf(Entry(key, data))
             var total = data.length
             for (entry in blob().entries) {

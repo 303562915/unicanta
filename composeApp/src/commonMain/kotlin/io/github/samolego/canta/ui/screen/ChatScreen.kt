@@ -1,5 +1,7 @@
 package io.github.samolego.canta.ui.screen
 
+import io.github.samolego.canta.util.ioDispatcher
+
 import kotlinx.datetime.toLocalDateTime
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -5394,7 +5396,7 @@ private fun ChatImageViewer(
                                 saveHint = null
                                 // 优先用盘上那份原始字节（本机之前下载/发出去的那一张），没有就现拉一次。
                                 // bytesOf 会读盘，别放在主线程上。
-                                val bytes = withContext(Dispatchers.IO) {
+                                val bytes = withContext(ioDispatcher) {
                                     ChatImagePreviewCache.bytesOf(path) ?: repository.downloadChatImage(path)
                                 }
                                 val ok = bytes != null &&
