@@ -1484,6 +1484,11 @@
     <string name="store_me_sold_hint">我發佈的商品與碼池</string>
     <string name="store_offer_offline">社群後端沒連上，發佈沒發出去。</string>
     <string name="store_listed">已上架</string>
+    <string name="store_unlisted">已下架</string>
+    <string name="store_unlist">下架</string>
+    <string name="store_relist">重新上架</string>
+    <string name="store_unlist_confirm">確認下架「%1$s」？下架後將停止新兌換，保留已有訂單和剩餘庫存。</string>
+    <string name="store_status_failed">未能確認商品狀態，請重新整理後再試。</string>
     <string name="store_offer_failed">沒發出去：檢查網路後再試</string>
     <string name="store_kind_subscription">訂閱</string>
     <string name="store_kind_invite">邀請碼</string>

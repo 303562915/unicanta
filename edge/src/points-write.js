@@ -63,6 +63,7 @@ const ROUTES = new Map([
   [CHECK_IN_PATH, { action: "checkIn", bucket: "points_check_in", identity: true }],
   [OFFERS_PATH, { action: "offers", bucket: "point_offers", identity: false }],
   [PUBLISH_PATH, { action: "publish", bucket: "point_offer_publish_codes", identity: true }],
+  ["/api/v1/point-offers/status", { action: "status", bucket: "point_offer_status", identity: true }],
   [REDEEM_PATH, { action: "redeem", bucket: "point_offer_redeem", identity: true }],
   [MY_CODES_PATH, { action: "myCodes", bucket: "point_my_codes", identity: false }],
   [MY_ORDERS_PATH, { action: "myOrders", bucket: "point_my_orders", identity: false }],
@@ -76,6 +77,7 @@ const WINDOW_SECONDS = 60;
 const QUOTA = new Map([
   ["point_offer_publish_codes", 6],
   ["point_offer_redeem", 30],
+  ["point_offer_status", 20],
   ["points_check_in", 6],
   ["points_account", 20],
   ["point_offers", 20],
@@ -161,12 +163,22 @@ const CHECKIN_ROW_SQL = `
 `;
 
 // 货架：排序照原函数（`where active order by price asc, created_at desc limit 120`）。
+const LISTED = `NOT EXISTS (SELECT 1 FROM point_offer_listing l WHERE l.offer_id = point_offers.id AND l.listed = 0)`;
 const SHELF_SQL = `
   SELECT id, title, detail, price, stock, kind, seller, seller_id, active, sold, created_at
     FROM point_offers
-   WHERE active = 1
+   WHERE active = 1 AND ${LISTED}
    ORDER BY price ASC, created_at DESC, id DESC
    LIMIT ${SHELF_LIMIT}
+`;
+const MY_OFFERS_SQL = `
+  SELECT id, title, detail, price, stock, kind, seller, seller_id, ${LISTED} AS active, sold, created_at
+    FROM point_offers WHERE seller_id = ? AND active = 1 ORDER BY id DESC
+`;
+const SET_LISTED_SQL = `
+  INSERT INTO point_offer_listing (listed, updated_at, offer_id)
+  SELECT ?, ?, id FROM point_offers WHERE id = ? AND seller_id = ? AND active = 1
+  ON CONFLICT(offer_id) DO UPDATE SET listed = excluded.listed, updated_at = excluded.updated_at
 `;
 
 const OFFER_INSERT_SQL = `
@@ -193,7 +205,7 @@ const OFFER_STOCK_SYNC_SQL = `
 // 两条路都得知道池子在不在，所以跟商品行一起读回来，省一次往返。
 const OFFER_ROW_SQL = `
   SELECT o.id AS id, o.title AS title, o.detail AS detail, o.price AS price, o.kind AS kind,
-         o.seller AS seller, o.seller_id AS seller_id, o.active AS active, o.stock AS stock,
+         o.seller AS seller, o.seller_id AS seller_id, (o.active AND NOT EXISTS (SELECT 1 FROM point_offer_listing l WHERE l.offer_id = o.id AND l.listed = 0)) AS active, o.stock AS stock,
          o.deliverable AS deliverable,
          EXISTS (
            SELECT 1 FROM point_offer_codes c
@@ -281,7 +293,7 @@ const LEDGER_ROW_EXISTS_SQL = `
 `;
 const OFFER_STOCK_SQL = `
   UPDATE point_offers SET stock = stock - 1, sold = sold + 1, updated_at = ?
-   WHERE id = ? AND stock > 0
+   WHERE id = ? AND stock > 0 AND active = 1 AND ${LISTED}
 `;
 // 交付式商品（没有码池）兑换半途失败时的补偿：把刚占下的那一份放回去。
 // 为什么必须先占库存再扣分（不是反过来）：先扣分的话，库存被并发买空时得退一笔钱，
@@ -679,7 +691,8 @@ async function checkIn(env, identity, now) {
 /** 货架 + 余额。**不带**交付内容：码只在兑换成功的那一次回答里出现。 */async function offersView(env, userId, now) {
   const wallet = userId ? await baselineFirst(env, BALANCE_SQL, [userId]) : null;
   const rows = await env.DB.prepare(SHELF_SQL).all();
-  const offers = (rows?.results ?? []).map((row) => {
+  const mine = userId ? await env.DB.prepare(MY_OFFERS_SQL).bind(userId).all() : null;
+  const toOffer = (row) => {
     const stock = Number(row.stock ?? 0);
     return {
       id: Number(row.id),
@@ -699,8 +712,12 @@ async function checkIn(env, identity, now) {
       mine: userId !== "" && String(row.seller_id ?? "") === userId,
       sold_out: stock <= 0,
     };
-  });
-  return { balance: Number(wallet?.balance ?? 0), offers };
+  };
+  return {
+    balance: Number(wallet?.balance ?? 0),
+    offers: (rows?.results ?? []).map(toOffer),
+    my_offers: (mine?.results ?? []).map(toOffer),
+  };
 }
 
 /** 我的码：顶层是**数组**（客户端 `jsonArray.map`），不是 `{codes}`。 */
@@ -1255,6 +1272,11 @@ export async function pointsWrite(request, env) {
   let validated = { value: {} };
   if (route.action === "publish") {
     validated = parsePublishPayload(payload);
+  } else if (route.action === "status") {
+    const offerId = parseId(payload.offerId);
+    if (!Number.isSafeInteger(offerId)) validated = { field: "offerId" };
+    else if (typeof payload.p_active !== "boolean") validated = { field: "p_active" };
+    else validated = { value: { id: offerId, active: payload.p_active } };
   } else if (route.action === "redeem") {
     validated = parseRedeemPayload(payload);
   }
@@ -1295,6 +1317,15 @@ export async function pointsWrite(request, env) {
     }
     if (route.action === "publish") {
       return await publishOffer(env, identity, validated.value, now);
+    }
+    if (route.action === "status") {
+      const result = await env.DB.prepare(SET_LISTED_SQL)
+        .bind(validated.value.active ? 1 : 0, canonicalUtc(now), validated.value.id, identity.userId)
+        .run();
+      if (Number(result?.meta?.changes ?? 0) !== 1) {
+        return failure(404, "offer_not_found", "商品不存在或已被管理员下架");
+      }
+      return reply({ ok: true, id: validated.value.id, active: validated.value.active }, 200);
     }
     return await redeemOffer(env, identity, validated.value, now);
   } catch (error) {
