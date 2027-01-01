@@ -1,6 +1,10 @@
 package io.github.samolego.canta.ui.screen
 
+import io.github.samolego.canta.core.UpdateDownload
+import io.github.samolego.canta.core.UpdateDownloadFailure
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
@@ -85,5 +89,53 @@ class ApkRoutesTest {
             listOf("direct", "mirror")
         }
         assertEquals(ApkRoutePlan.Ready(listOf("direct", "mirror")), routes)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun autoCancelledZeroByteSourceIsRetriedAfterBackupFailure() = runTest {
+        val queue = ApkRouteQueue(listOf("A", "B"))
+        val attempts = mutableListOf<ApkRouteAttempt>()
+        val completed = UpdateDownload.Done("fake.apk")
+        var result: UpdateDownload? = null
+        while (true) {
+            val attempt = queue.next() ?: break
+            attempts += attempt
+            val signal = CompletableDeferred<ApkRouteSwitch>()
+            val progress = MutableStateFlow(0L to 0L)
+            when (val outcome = runApkRoute(signal, progress, attempt.autoSwitch, testScheduler.timeSource) {
+                if (attempt.url == "B") UpdateDownload.Failed(UpdateDownloadFailure.NETWORK) else {
+                    delay(4000)
+                    progress.value = 1L to 1L
+                    completed
+                }
+            }) {
+                is ApkRouteResult.Switched -> {
+                    assertEquals(ApkRouteSwitch.AUTO, outcome.cause)
+                    assertEquals(0L, progress.value.first)
+                    queue.switched(attempt, outcome.cause)
+                }
+                is ApkRouteResult.Finished -> if (outcome.download is UpdateDownload.Done) {
+                    result = outcome.download
+                    break
+                }
+            }
+        }
+        assertEquals(completed, result)
+        assertEquals(listOf(ApkRouteAttempt("A", true), ApkRouteAttempt("B", false), ApkRouteAttempt("A", false)), attempts)
+        assertEquals(null, queue.next())
+    }
+
+    @Test fun allSkippedSourcesGetOneFullRetryAndManualCanRevisit() {
+        val queue = ApkRouteQueue(listOf("A", "B", "C"))
+        queue.switched(checkNotNull(queue.next()), ApkRouteSwitch.AUTO)
+        queue.switched(checkNotNull(queue.next()), ApkRouteSwitch.AUTO)
+        assertEquals(ApkRouteAttempt("C", false), queue.next())
+        assertEquals(ApkRouteAttempt("A", false), queue.next())
+        assertEquals(ApkRouteAttempt("B", false), queue.next())
+        assertEquals(null, queue.next())
+        queue.switched(ApkRouteAttempt("B", false), ApkRouteSwitch.MANUAL)
+        assertEquals(ApkRouteAttempt("A", false), queue.next())
+        assertEquals(ApkRouteAttempt("C", false), queue.next())
+        assertEquals(null, queue.next())
     }
 }

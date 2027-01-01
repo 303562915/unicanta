@@ -107,6 +107,32 @@ internal class ApkRouteWatch {
 
 internal enum class ApkRouteSwitch { MANUAL, AUTO }
 
+internal data class ApkRouteAttempt(val url: String, val autoSwitch: Boolean)
+
+/** Try unvisited sources first, then give each auto-skipped source a full download attempt. */
+internal class ApkRouteQueue(urls: List<String>, manualOrder: List<String> = urls) {
+    private val pending = ArrayDeque(urls.distinct())
+    private val fallback = ArrayDeque<String>()
+    private val manualUrls = manualOrder.distinct()
+
+    fun next(): ApkRouteAttempt? {
+        pending.removeFirstOrNull()?.let { return ApkRouteAttempt(it, pending.isNotEmpty()) }
+        return fallback.removeFirstOrNull()?.let { ApkRouteAttempt(it, autoSwitch = false) }
+    }
+
+    fun switched(attempt: ApkRouteAttempt, cause: ApkRouteSwitch) {
+        when (cause) {
+            // Even a source that has not delivered its first byte might succeed with more time.
+            ApkRouteSwitch.AUTO -> if (attempt.autoSwitch) fallback.addLast(attempt.url) else Unit
+            // An explicit click may revisit a source after the queue is exhausted; these attempts
+            // also use the platform timeout instead of starting another automatic cycle.
+            ApkRouteSwitch.MANUAL -> if (pending.isEmpty() && fallback.isEmpty()) {
+                fallback.addAll(manualUrls.filterNot { it == attempt.url })
+            } else Unit
+        }
+    }
+}
+
 internal sealed interface ApkRouteResult {
     data class Finished(val download: UpdateDownload) : ApkRouteResult
     data class Switched(val cause: ApkRouteSwitch) : ApkRouteResult
@@ -118,10 +144,11 @@ internal suspend fun runApkRoute(
     switch: CompletableDeferred<ApkRouteSwitch>?,
     progress: StateFlow<Pair<Long, Long>>,
     autoSwitch: Boolean,
+    clock: TimeSource = TimeSource.Monotonic,
     transfer: suspend () -> UpdateDownload,
 ): ApkRouteResult = coroutineScope {
     if (switch == null) return@coroutineScope ApkRouteResult.Finished(transfer())
-    val start = TimeSource.Monotonic.markNow()
+    val start = clock.markNow()
     val task = async { transfer() }
     val monitor = if (autoSwitch) launch {
         val watch = ApkRouteWatch()

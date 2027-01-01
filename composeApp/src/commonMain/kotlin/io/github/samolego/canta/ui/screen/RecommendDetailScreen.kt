@@ -1129,13 +1129,13 @@ fun RecommendDetailScreen(
                                     apk.flow = ApkFlow.Failed(downloadFailures[UpdateDownloadFailure.UNSUPPORTED] ?: otherDownloadLabel)
                                     return
                                 }
-                                is ApkRoutePlan.Ready -> plan.urls.toMutableList()
+                                is ApkRoutePlan.Ready -> ApkRouteQueue(plan.urls, manualOrder = downloadUrls)
                             }
                             var landed: String? = null
                             var lastFailure: UpdateDownloadFailure? = null
-                            var retrySlowSource = true
-                            while (routes.isNotEmpty()) {
-                                val url = routes.removeAt(0)
+                            while (true) {
+                                val route = routes.next() ?: break
+                                val url = route.url
                                 val source = url.substringAfter("://").substringBefore('/').substringBefore('?').substringAfterLast('@')
                                 val progress = MutableStateFlow(0L to 0L)
                                 val switch = if (downloadUrls.size > 1) CompletableDeferred<ApkRouteSwitch>() else null
@@ -1151,7 +1151,7 @@ fun RecommendDetailScreen(
                                 var lastAt = 0L
                                 var lastBytes = -1L
                                 var speed = 0.0
-                                val result = runApkRoute(switch, progress, autoSwitch = routes.isNotEmpty()) {
+                                val result = runApkRoute(switch, progress, autoSwitch = route.autoSwitch) {
                                     val transfer = kotlin.coroutines.coroutineContext[Job]
                                     platform.downloadApk(
                                         url = url,
@@ -1192,16 +1192,7 @@ fun RecommendDetailScreen(
                                 val download = when (result) {
                                     is ApkRouteResult.Finished -> result.download
                                     is ApkRouteResult.Switched -> {
-                                        when (result.cause) {
-                                            ApkRouteSwitch.MANUAL -> if (routes.isEmpty()) {
-                                                routes.addAll(downloadUrls.filterNot { it == url })
-                                            }
-                                            ApkRouteSwitch.AUTO -> if (retrySlowSource && progress.value.first > 0L) {
-                                                // 其它源若都失效，可回到已传过数据的线路续传，最多一次。
-                                                routes.add(url)
-                                                retrySlowSource = false
-                                            }
-                                        }
+                                        routes.switched(route, result.cause)
                                         lastFailure = UpdateDownloadFailure.TIMEOUT
                                         continue
                                     }
