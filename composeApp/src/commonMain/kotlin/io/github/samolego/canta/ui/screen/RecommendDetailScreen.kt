@@ -1244,6 +1244,18 @@ fun RecommendDetailScreen(
                             )
                             return
                         }
+                        if (attempt.cancelledByUser) {
+                            // 用户已在系统对话框选择取消，保留缓存，不再拉起另一个安装器。
+                            apk.flow = ApkFlow.Idle
+                            telemetry?.recordUpdate(
+                                stage = UpdateReport.STAGE_INSTALL,
+                                outcome = UpdateReport.OUTCOME_CANCELLED,
+                                version = tag,
+                                code = "FOREIGN_APK",
+                                detail = attempt.failure.orEmpty(),
+                            )
+                            return
+                        }
                         if (attempt.handedOff) {
                             // 平台层已经把包交给本机安装器（InstallerX 这类）：安装在那边的界面上
                             // 完成，这里既不报错也不显示"已安装"。包留在更新目录里由它读，所以也
@@ -1275,30 +1287,17 @@ fun RecommendDetailScreen(
                             // 特权通道都装不上：把包交给系统安装器兜底，用户自己确认安装，至少留下一条能
                             // 走完的路，而不是让人对着红字反复重试（保底系统安装器）。
                             val handedOver = platform.requestInstall(path)
-                            apk.flow = ApkFlow.Failed(
-                                installFailureText(reason, txtInstallUnknown, txtInstallIncompatible, txtInstallBlocked) + if (handedOver) {
-                                    txtHandedOff
-                                } else {
-                                    ""
-                                },
-                            )
-                            // 异步上报失败日志：一个渠道一条，原始报错（`Shizuku·临时目录：…`、`avc: denied …` 那些）
-                            // 进 detail，release tag 进 version，统一 code=FOREIGN_APK 复用自更新的 update_report 通道。
-                            // 下次 `where code='FOREIGN_APK'` 就能按机型 + 渠道把这一批安装失败捞出来分析，不用再问用户要截图。
                             val pageText = installFailureText(reason, txtInstallUnknown, txtInstallIncompatible, txtInstallBlocked)
-                            reason.lineSequence()
-                                .map { it.trim() }
-                                .filter { it.isNotEmpty() }
-                                .forEach { line ->
-                                    telemetry?.recordUpdate(
-                                        stage = UpdateReport.STAGE_INSTALL,
-                                        outcome = UpdateReport.OUTCOME_FAILED,
-                                        version = tag,
-                                        code = "FOREIGN_APK",
-                                        reason = pageText,
-                                        detail = line,
-                                    )
-                                }
+                            apk.flow = ApkFlow.Failed(pageText + if (handedOver) txtHandedOff else "")
+                            // 一次安装只报一次；每条通道的原文按尝试顺序留在同一份 detail 里。
+                            telemetry?.recordUpdate(
+                                stage = UpdateReport.STAGE_INSTALL,
+                                outcome = UpdateReport.OUTCOME_FAILED,
+                                version = tag,
+                                code = "FOREIGN_APK",
+                                reason = pageText,
+                                detail = reason,
+                            )
                         }
                     }
 

@@ -1,5 +1,6 @@
 package io.github.samolego.canta.core
 
+import android.app.ForegroundServiceStartNotAllowedException
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
@@ -12,6 +13,7 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import io.github.samolego.canta.data.app.googleServiceApps
+import io.github.samolego.canta.util.LogUtils
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -46,19 +48,27 @@ class GoogleAutoFreezeService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    private var foregroundStarted = false
+
     override fun onCreate() {
         super.onCreate()
-        createChannel()
-        startForegroundCompat()
+        foregroundStarted = startForegroundCompat()
+        if (!foregroundStarted) {
+            stopSelf()
+            return
+        }
         registerReceiver(screenReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int =
+        if (foregroundStarted) START_STICKY else START_NOT_STICKY
 
     override fun onDestroy() {
-        runCatching { unregisterReceiver(screenReceiver) }
+        if (foregroundStarted) {
+            runCatching { unregisterReceiver(screenReceiver) }
+            stopForegroundCompat()
+        }
         scope.cancel()
-        stopForegroundCompat()
         super.onDestroy()
     }
 
@@ -99,7 +109,8 @@ class GoogleAutoFreezeService : Service() {
         manager.createNotificationChannel(channel)
     }
 
-    private fun startForegroundCompat() {
+    private fun startForegroundCompat(): Boolean = try {
+        createChannel()
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_lock)
             .setContentTitle(CHANNEL_NAME)
@@ -112,6 +123,11 @@ class GoogleAutoFreezeService : Service() {
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
+        true
+    } catch (error: ForegroundServiceStartNotAllowedException) {
+        // Android 12+ may revoke foreground eligibility between the request and onCreate.
+        LogUtils.w("GoogleAutoFreezeService", "系统拒绝启动前台服务：${error.message}")
+        false
     }
 
     private fun stopForegroundCompat() {
