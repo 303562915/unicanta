@@ -1501,6 +1501,8 @@
     <string name="store_append_codes">追加兌換碼</string>
     <string name="store_codes_hint">去除重複後共 %1$d 筆。每次可追加 1–200 筆，每筆最多 600 字。</string>
     <string name="store_sales">銷售紀錄</string>
+    <string name="store_units_sold">已售</string>
+    <string name="store_points_earned">累計收益（積分）</string>
     <string name="store_sales_total">已售 %1$d 份 · 累計收入 %2$d 積分</string>
     <string name="store_sales_empty">尚無銷售紀錄。</string>
     <string name="store_sales_failed">銷售紀錄載入失敗。</string>

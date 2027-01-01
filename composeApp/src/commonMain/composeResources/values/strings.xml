@@ -1560,6 +1560,8 @@
     <string name="store_append_codes">Add redemption codes</string>
     <string name="store_codes_hint">%1$d unique codes. Add 1–200 codes at a time, up to 600 characters each.</string>
     <string name="store_sales">Sales history</string>
+    <string name="store_units_sold">Sold</string>
+    <string name="store_points_earned">Points earned</string>
     <string name="store_sales_total">Sold: %1$d · Earned: %2$d points</string>
     <string name="store_sales_empty">No sales yet.</string>
     <string name="store_sales_failed">Could not load sales history.</string>
