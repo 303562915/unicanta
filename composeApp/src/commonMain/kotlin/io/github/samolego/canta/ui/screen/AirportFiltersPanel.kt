@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -20,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.foundation.lazy.LazyRow
@@ -95,6 +98,20 @@ data class AirportFilters(
         get() = period != "all" || bandIndex != 0 || minTraffic != 0 || sort != "votes" || tag.isNotEmpty()
 }
 
+/** 让筛选条件在配置重建后与面板显隐一起保留。 */
+val AirportFiltersSaver = listSaver<AirportFilters, Any>(
+    save = { listOf(it.period, it.bandIndex, it.minTraffic, it.sort, it.tag) },
+    restore = {
+        AirportFilters(
+            period = it[0] as String,
+            bandIndex = it[1] as Int,
+            minTraffic = it[2] as Int,
+            sort = it[3] as String,
+            tag = it[4] as String,
+        )
+    },
+)
+
 /** 价格档：下标 0 是「不限」，其余是左闭右开区间。 */
 data class AirportPriceBand(val labelRes: StringResource, val min: Double, val max: Double?)
 
@@ -159,6 +176,7 @@ internal fun AirportFiltersSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
@@ -275,7 +293,7 @@ private fun FilterChip(text: String, selected: Boolean, onClick: () -> Unit) {
         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
         color = if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
         modifier = Modifier
-            .clip(RoundedCornerShape(percent = 50))
+            .clip(RoundedCornerShape(8.dp))
             .background(if (selected) scheme.primary else scheme.surfaceContainerHigh)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 4.dp),

@@ -17,6 +17,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.ui.draw.clip
@@ -75,13 +76,14 @@ import io.github.samolego.canta.generated.resources.ar_search_placeholder
 import io.github.samolego.canta.generated.resources.clear_search
 import org.jetbrains.compose.resources.stringResource
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.af_title
 
 /**
  * 「机场」独立页：**排行 / 众筹**两格（点开一条是第三页：机场详情）。
  *
  * 为什么只剩两格：机场不再有"候选池 → 过线才上推荐"这一套——所有机场直接上，认同一票就是点赞，
  * 票数只说明多少人觉得它值得看。所以「推荐」和「投票」合成一张榜（[AirportRankTab]），
- * 价目也不再单独一格：价格 / 流量 / 速度 / 设备按名字并在同一条里，筛选项就摆在榜上面。
+ * 价目也不再单独一格：列表只突出月价 / 流量，速度与设备留在详情；筛选收进右上角面板。
  *
  * 两格共用一个 [AirportTabState]：榜上点的一票、详情页里投的票与取到的订阅，回来都是同一份。
  *
@@ -119,8 +121,9 @@ fun AirportHubScreen(
 ) {
     /** 0 排行 / 1 众筹。存着它，从这里进详情再回来还停在原来那一格。 */
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    /** 榜单的筛选条件：右上角那颗按钮打开底部面板改它，切 tab 也还在。 */
-    var filters by remember { mutableStateOf(AirportFilters()) }
+    /** 榜单的筛选条件：右上角按钮打开底部面板改它，切 tab 也还在。 */
+    var filters by rememberSaveable(saver = AirportFiltersSaver) { mutableStateOf(AirportFilters()) }
+    var filtersSheetVisible by rememberSaveable { mutableStateOf(false) }
     /** 顶部搜索词：按机场名 / 套餐名 / 地区过滤榜单；切 tab 回来仍然保留。 */
     var query by rememberSaveable { mutableStateOf("") }
     /** 右下角那颗按钮：「分享一个机场」/「发起众筹」。用递增计数把动作分别传给两个 tab。 */
@@ -151,30 +154,47 @@ fun AirportHubScreen(
     val dockBackdrop = rememberDockBackdrop(glass)
     val dockedSpace = if (dockedNavBar) dockedBarInset() else 0.dp
 
-    Scaffold(
-        topBar = {
-            Column {
-                ScreenTopBar(
-                    onNavigateBack = onNavigateBack,
-                    title = stringResource(Res.string.ah_title),
-                    // 机场页内容多，顶栏比默认的 56dp 收一点；返回按钮仍是 44dp，不会挤。
-                    height = 48.dp,
-                )
-                // 条件条：与「应用推荐」页同一副样子——平时一行（横滑），最前面一颗「展开」，
-                // 点开铺成多行把全部条件看全。分类、排序、月价、周期都在这一条里。
-                // 只在「排行」那一格画：众筹走的是另一条数据线，不吃这些条件。
-                if (tab == 0) {
-                    AirportSearchField(
-                        value = query,
-                        onValueChange = { query = it },
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            topBar = {
+                Column {
+                    ScreenTopBar(
+                        onNavigateBack = onNavigateBack,
+                        title = stringResource(Res.string.ah_title),
+                        actions = {
+                            if (tab == 0) {
+                                Box(contentAlignment = Alignment.TopEnd) {
+                                    Icon(
+                                        imageVector = Icons.Default.Tune,
+                                        contentDescription = stringResource(Res.string.af_title),
+                                        tint = if (filters.active) scheme.primary else scheme.onSurface,
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clickable(role = Role.Button) { filtersSheetVisible = true }
+                                            .padding(10.dp),
+                                    )
+                                    if (filters.active) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(7.dp)
+                                                .clip(RoundedCornerShape(percent = 50))
+                                                .background(scheme.primary),
+                                        )
+                                    }
+                                }
+                            }
+                        },
+                        // 机场页内容多，顶栏比默认的 56dp 收一点；返回按钮仍是 44dp，不会挤。
+                        height = 48.dp,
                     )
-                    AirportFilterRail(
-                        filters = filters,
-                        onChange = { filters = it },
-                    )
+                    if (tab == 0) {
+                        AirportSearchField(
+                            value = query,
+                            onValueChange = { query = it },
+                        )
+                    }
                 }
-            }
-        },
+            },
         // 状态栏那一层屏幕已经让过位了：Scaffold 再让一次就会把 topBar 顶下去一大截。
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         // 底部那颗按钮跟帖子页同一套：垫 96dp，绕开底栏。
@@ -257,9 +277,15 @@ fun AirportHubScreen(
                 )
             }
         }
+        if (filtersSheetVisible && tab == 0) {
+            AirportFiltersSheet(
+                filters = filters,
+                onChange = { filters = it },
+                onDismiss = { filtersSheetVisible = false },
+            )
+        }
     }
-
-
+}
 }
 
 /**
