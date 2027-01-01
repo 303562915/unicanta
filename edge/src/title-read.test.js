@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import { hmacFingerprint } from "./identity.js";
 import { leaderboardBody, readTitles } from "./title-read.js";
@@ -146,22 +148,102 @@ describe("title leaderboard", () => {
     expect(board.items[0].titles[0]).toMatchObject({ key: "author", label: "方案作者" });
   });
 
+  it("scores only visible contributions and ranks feedback-only users with the real SQLite query", async ({ onTestFinished }) => {
+    const sqlite = new DatabaseSync(":memory:");
+    onTestFinished(() => sqlite.close());
+    const migrations = new URL("../migrations/", import.meta.url);
+    for (const file of readdirSync(migrations).filter((name) => name.endsWith(".sql")).sort()) {
+      sqlite.exec(readFileSync(new URL(file, migrations), "utf8"));
+    }
+    const now = "2026-12-16T00:00:00.000000Z";
+    const stamp = "2026-12-16T00:00:00.000Z";
+    sqlite.exec(`
+      -- 迁移也带种子数据，只有下面两位测试用户可参与公开排名。
+      UPDATE identity_principal SET display_name = '';
+      INSERT INTO identity_principal(user_id, display_name, created_at, last_seen_at) VALUES
+        ('${USER}', 'Alice', '${stamp}', '${stamp}'), ('${OTHER_USER}', 'Bob', '${stamp}', '${stamp}');
+      INSERT INTO identity_credential_fingerprint(fingerprint, user_id, kind, created_at, last_seen_at)
+        VALUES ('${await fingerprintOf(TOKEN)}', '${USER}', 'token', '${stamp}', '${stamp}');
+      INSERT INTO bug_reports(user_id, request_id, title, body, images, status, created_at, updated_at, deleted_at)
+        SELECT '${OTHER_USER}', printf('%036d', key), 'bug', 'details', '[]', value, '${now}', '${now}', NULL
+        FROM json_each('["pending","accepted","fixed","rejected","pending","fixed"]');
+      INSERT INTO bug_reports(user_id, request_id, title, body, images, created_at, updated_at, deleted_at)
+        VALUES ('${USER}', printf('%036d', 5), 'bug', 'details', '[]', '${now}', '${now}', '${now}');
+      INSERT INTO bug_report_replies(report_id, author_type, author_id, body, created_at)
+        VALUES (1, 'user', '${OTHER_USER}', 'reply', '${now}');
+      INSERT INTO comments(id, author_id, kind, target, body, created_at, deleted_at)
+        SELECT key + 1, '${USER}', value, 'target', 'text', '${now}', CASE WHEN key = 5 THEN '${now}' END
+        FROM json_each('["plan","app","app","recommend","airport","airport"]');
+      INSERT INTO description_fixes(id, pkg, body, author_id, created_at, updated_at)
+        VALUES ('1', 'a.b', 'text', '${USER}', '${now}', '${now}');
+      INSERT INTO level_fixes(id, pkg, removal, author_id, created_at, updated_at)
+        VALUES ('1', 'a.b', 'Expert', '${USER}', '${now}', '${now}');
+      INSERT INTO package_additions(id, pkg, name, removal, notes, author_id, created_at, updated_at)
+        VALUES ('1', 'a.b', 'App', 'Expert', 'text', '${USER}', '${now}', '${now}');
+      INSERT INTO shared_plans(id, title, apps_json, author_id, created_at, updated_at)
+        SELECT value, 'list', '[{}]', '${USER}', '${now}', '${now}' FROM json_each('[1,2,3,4]');
+      INSERT INTO shared_plan_settings(plan_id, visibility) VALUES ('2', 'private'), ('3', 'public');
+      INSERT INTO admin_shared_plan_moderation(plan_id, hidden, updated_at) VALUES ('4', 1, '${now}');
+      INSERT INTO recommend_suggestions(id, name, url, author_id, applied, created_at, updated_at)
+        SELECT key + 1, 'App', 'url' || key, '${USER}', value, '${now}', '${now}' FROM json_each('[0,1]');
+      INSERT INTO community_posts(id, title, body, author_id, created_at, updated_at)
+        SELECT value, 'post', 'text', '30000', '${now}', '${now}' FROM json_each('[1,2]');
+      INSERT INTO post_comments(id, post_id, body, author_id, created_at)
+        SELECT key + 1, value, 'reply', '${USER}', '${now}' FROM json_each('[1,1,2,3]');
+      INSERT INTO content_deletions(kind, id, created_at) VALUES ('post_comment', '2', '${now}'), ('post', '2', '${now}');
+    `);
+    const db = {
+      batch: (statements) => Promise.all(statements.map((stmt) => stmt.run())),
+      prepare(sql) {
+        const stmt = sqlite.prepare(sql);
+        let args = [];
+        return {
+          bind(...values) {
+            args = sql.includes("?1") ? [Object.fromEntries(values.map((v, i) => [i + 1, v]))] : values;
+            return this;
+          },
+          first: () => stmt.get(...args),
+          all: () => ({ results: stmt.all(...args) }),
+          run: () => stmt.run(...args),
+        };
+      },
+    };
+    const { status, body } = await get(db, "/api/v1/title-leaderboard", { token: TOKEN });
+    expect(status).toBe(200);
+    expect(body.total).toBe(2);
+    expect(body.items[0]).toMatchObject({ owner: OTHER_USER, rank: 1, feedback: 6, score: 30 });
+    expect(body.me).toEqual(body.items[1]);
+    expect(body.me).toMatchObject({
+      owner: USER, rank: 2, score: 26, feedback: 0, shared_plans: 2, recommendations: 1, post_replies: 1,
+      comments: 5, plan_comments: 1, app_comments: 2, recommend_comments: 1, airport_comments: 1,
+      fixes: 3, description_fixes: 1, level_fixes: 1, package_additions: 1,
+    });
+  });
+
   it("includes the current user's complete breakdown and true rank outside the public top 20", () => {
     const base = Array.from({ length: 25 }, (_, index) => ({
       owner: String(10000 + index), name: `User ${index}`, rank: index + 1, total: 27,
-      plans: index === 24 ? 1 : 25 - index, comments: index === 24 ? 1 : 0,
-      fixes: 0, posts: 0, sponsors: 0,
+      plans: 25 - index, comments: 0, fixes: 0, posts: 0, sponsors: 0,
     }));
+    Object.assign(base[24], { plans: 0, feedback: 1, comments: 1, app_comments: 1 });
     base.push({ owner: "99999", name: "", rank: 0, total: 27, plans: 500, comments: 0, fixes: 0, posts: 0, sponsors: 0 });
     const board = leaderboardBody(base, new Map(), [], "10024");
     expect(board.total).toBe(27);
     expect(board.items).toHaveLength(20);
     expect(board.items.some((entry) => entry.owner === "10024")).toBe(false);
-    expect(board.me).toMatchObject({ owner: "10024", rank: 25, score: 5, plans: 1, comments: 1 });
-    expect(board.weights).toEqual({ plans: 4, comments: 1, fixes: 3, posts: 2, sponsors: 5 });
+    expect(board.me).toMatchObject({ owner: "10024", rank: 25, score: 6, plans: 0, comments: 1, app_comments: 1, feedback: 1 });
+    expect(board.weights).toEqual({
+      plans: 4, comments: 1, fixes: 3, posts: 2, sponsors: 5,
+      feedback: 5, shared_plans: 4, recommendations: 3, post_replies: 1,
+    });
     expect(leaderboardBody(base, new Map(), [], "").me).toBeNull();
     const empty = leaderboardBody([{ owner: "10001", name: "Alice", rank: 1, total: 1 }], new Map(), [], "10002");
-    expect(empty.me).toMatchObject({ owner: "10002", rank: 0, score: 0 });
+    expect(empty.me).toMatchObject({
+      owner: "10002", rank: 0, score: 0, plans: 0, comments: 0, fixes: 0, posts: 0, sponsors: 0,
+      feedback: 0, shared_plans: 0, recommendations: 0, post_replies: 0,
+      plan_comments: 0, app_comments: 0, recommend_comments: 0, airport_comments: 0,
+      description_fixes: 0, level_fixes: 0, package_additions: 0,
+    });
   });
 
   it("reports a failed ranking query instead of returning a zero-score profile", async () => {

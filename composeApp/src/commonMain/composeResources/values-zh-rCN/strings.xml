@@ -3058,6 +3058,17 @@
     <string name="ts_rank_fixes">修正</string>
     <string name="ts_rank_posts">帖子</string>
     <string name="ts_rank_sponsors">赞助</string>
+    <string name="ts_rank_feedback">提交意见反馈</string>
+    <string name="ts_rank_shared_plans">公开分享清单</string>
+    <string name="ts_rank_recommendations">推荐被采纳</string>
+    <string name="ts_rank_post_replies">帖子回复</string>
+    <string name="ts_rank_plan_comments">方案评价</string>
+    <string name="ts_rank_app_comments">应用评价</string>
+    <string name="ts_rank_recommend_comments">推荐评价</string>
+    <string name="ts_rank_airport_comments">机场评价</string>
+    <string name="ts_rank_description_fixes">描述修正</string>
+    <string name="ts_rank_level_fixes">级别修正</string>
+    <string name="ts_rank_package_additions">新增应用</string>
     <string name="ts_rank_people">共 %1$d 位贡献者</string>
     <string name="ts_rank_you">我的贡献</string>
     <string name="ts_rank_not_listed">暂未上榜</string>
@@ -3068,7 +3079,10 @@
     <string name="ts_rank_name_hint">设置昵称后参与公开排名</string>
     <string name="ts_rank_details">查看计分明细</string>
     <string name="ts_rank_detail_title">贡献分明细</string>
-    <string name="ts_rank_detail_rule">各项数量乘以单项权重后相加</string>
+    <string name="ts_rank_detail_rule">每项得分 = 数量 × 单项分</string>
+    <string name="ts_rank_item">贡献项目</string>
+    <string name="ts_rank_legacy_comments">未分类评价</string>
+    <string name="ts_rank_legacy_fixes">未分类修正</string>
     <string name="ts_rank_count">数量</string>
     <string name="ts_rank_weight">单项分</string>
     <string name="ts_rank_subtotal">得分</string>
