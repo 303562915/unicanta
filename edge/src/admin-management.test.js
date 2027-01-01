@@ -329,7 +329,10 @@ describe("admin management — 称号贡献排行榜", () => {
     };
     const empty = await board();
     expect(empty.me).toMatchObject({ owner: "10001", name: "Alice", rank: 0, score: 0 });
-    expect(empty.weights).toEqual({ plans: 4, comments: 1, fixes: 3, posts: 2, sponsors: 5 });
+    expect(empty.weights).toEqual({
+      plans: 4, comments: 1, fixes: 3, posts: 2, sponsors: 5,
+      feedback: 5, shared_plans: 4, recommendations: 3, post_replies: 1,
+    });
     env.DB.run(`INSERT INTO comments (id, kind, target, author, author_id, device_model, system_name, body, created_at, origin)
                 VALUES ('990001', 'plan', '1', 'Alice', '10001', 'Pixel', 'Android', 'hello', ?, 'local')`, S);
     const listed = await board();
