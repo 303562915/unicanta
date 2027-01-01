@@ -193,6 +193,29 @@ fun AccountCenter(
             onRestore = { code -> onRestore(code).also { if (it) recoverySet = true } },
         )
     }
+    var showDevices by remember(owner) { mutableStateOf(false) }
+    var revokeFailed by remember(removeDevice) { mutableStateOf(false) }
+    val deviceLabel = when {
+        devicesList.isNotEmpty() -> "${devicesList.size} 台设备"
+        else -> "登录设备"
+    }
+    if (showDevices && removeDevice == null) {
+        CantaDialog(
+            onDismissRequest = { showDevices = false },
+            title = "登录设备",
+            scrollable = true,
+            buttons = { TextButton(onClick = { showDevices = false }) { Text("关闭") } },
+        ) {
+            when {
+                devicesLoading -> LoadingLine("正在读取设备")
+                devicesFailed -> TextButton(onClick = { devicesReload++ }) { Text("读取失败，点此重试") }
+                devicesList.isEmpty() -> EmptyLine("暂无设备记录")
+                else -> devicesList.forEachIndexed { index, device ->
+                    DeviceRow(device, canRemove = !device.current, onRemove = { removeDevice = device }, last = index == devicesList.lastIndex)
+                }
+            }
+        }
+    }
     removeDevice?.let { target ->
         CantaDialog(
             onDismissRequest = { if (!removing) removeDevice = null },
@@ -211,14 +234,15 @@ fun AccountCenter(
                             notice = "已移除该设备的登录权限"
                             removeDevice = null
                         } else {
-                            notice = "移除失败，请稍后重试"
+                            revokeFailed = true
                         }
                         removing = false
                     }
                 }) { Text(stringResource(Res.string.ok)) }
             },
         ) {
-            Text("「${target.name}」将不能再使用当前账号；这台设备上的本地数据仍会保留。")
+            Text("「${target.name}」将退出当前账号，本地数据仍会保留。")
+            if (revokeFailed) Text("移除失败，请稍后重试", color = MaterialTheme.colorScheme.error)
         }
     }
 
@@ -244,7 +268,7 @@ fun AccountCenter(
                 )
                 AccountCard(
                     title = "登录已有账号 / 换邮箱",
-                    description = "用密码或邮箱验证码登录到另一个账号；之后在同一邮箱下切换无需再次验证",
+                    description = "使用密码或邮箱验证码登录",
                     onClick = { showEmail = "login" },
                 )
                 AccountCard(
@@ -282,25 +306,29 @@ fun AccountCenter(
                 }
             }
 
-            AccountPanel(
-                title = "已登录设备",
-                subtitle = if (email.isNotBlank()) "已登录的邮箱账号可免验证切换；设备可单独移除" else "查看并管理当前账号登录过的设备",
-            ) {
-                if (email.isNotBlank()) {
-                    SectionLabel("当前邮箱下的账号")
-                    if (linkedLoading) {
-                        LoadingLine("正在加载账号")
-                    } else if (linkedAccounts.isEmpty()) {
-                        EmptyLine("暂时没有读取到关联账号")
-                    } else {
-                        linkedAccounts.forEachIndexed { index, account ->
+            AccountPanel(title = "账号与设备") {
+                val accounts = linkedAccounts.takeIf { email.isNotBlank() }.orEmpty()
+                if (linkedLoading && accounts.isEmpty()) {
+                    LoadingLine("正在加载账号")
+                } else {
+                    if (accounts.none { it.userId == currentUserId }) {
+                        TextButton(enabled = switchingTo == null, onClick = { showDevices = true }) {
+                            Text("登录设备" + if (devicesList.isEmpty()) "" else " · $deviceLabel")
+                        }
+                    }
+                    accounts.forEachIndexed { index, account ->
                             LinkedAccountRow(
                                 account = account,
                                 selected = account.userId == currentUserId,
                                 switching = switchingTo == account.userId,
-                                enabled = switchingTo == null && linkedAccounts.size > 1,
+                                enabled = switchingTo == null,
+                                deviceLabel = deviceLabel,
                                 onClick = {
-                                    if (account.userId == currentUserId || switchingTo != null) return@LinkedAccountRow
+                                    if (switchingTo != null) return@LinkedAccountRow
+                                    if (account.userId == currentUserId) {
+                                        showDevices = true
+                                        return@LinkedAccountRow
+                                    }
                                     val previousUserId = currentUserId
                                     currentUserId = account.userId
                                     switchingTo = account.userId
@@ -327,22 +355,8 @@ fun AccountCenter(
                                         }
                                     }
                                 },
-                                last = index == linkedAccounts.lastIndex,
+                                last = index == accounts.lastIndex,
                             )
-                        }
-                    }
-                    SectionLabel("此账号登录过的设备", divider = true)
-                }
-                when {
-                    devicesLoading -> LoadingLine("正在读取设备")
-                    devicesFailed -> Text(
-                        "设备列表读取失败，点此重试",
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.fillMaxWidth().clickable { devicesReload++ }.padding(16.dp),
-                    )
-                    devicesList.isEmpty() -> EmptyLine("暂无设备记录")
-                    else -> devicesList.forEachIndexed { index, device ->
-                        DeviceRow(device, canRemove = !device.current, onRemove = { removeDevice = device }, last = index == devicesList.lastIndex)
                     }
                 }
             }
@@ -360,11 +374,11 @@ fun AccountCenter(
 }
 
 @Composable
-private fun AccountPanel(title: String, subtitle: String, content: @Composable () -> Unit) {
+private fun AccountPanel(title: String, subtitle: String = "", content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.padding(horizontal = 4.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Column(
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
@@ -372,18 +386,6 @@ private fun AccountPanel(title: String, subtitle: String, content: @Composable (
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), RoundedCornerShape(24.dp)),
         ) { content() }
     }
-}
-
-@Composable
-private fun SectionLabel(text: String, divider: Boolean = false) {
-    if (divider) SoftDivider()
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.primary,
-        fontWeight = FontWeight.Medium,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp),
-    )
 }
 
 @Composable
@@ -421,6 +423,7 @@ private fun LinkedAccountRow(
     selected: Boolean,
     switching: Boolean,
     enabled: Boolean,
+    deviceLabel: String,
     onClick: () -> Unit,
     last: Boolean,
 ) {
@@ -438,12 +441,19 @@ private fun LinkedAccountRow(
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Text(account.displayName.ifBlank { "账号 #${account.userId}" }, style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("#${account.userId}", style = MaterialTheme.typography.labelSmall,
+                val detail = listOfNotNull(
+                    if (selected && !switching) "当前" else null,
+                    if (account.displayName.isNotBlank()) "#${account.userId}" else null,
+                ).joinToString(" · ")
+                if (detail.isNotEmpty()) Text(detail, style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             when {
                 switching -> CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                selected -> Text("当前", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                selected -> {
+                    Text(deviceLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    SettingsChevron()
+                }
                 enabled -> Text("切换", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -460,7 +470,7 @@ private fun DeviceRow(device: AccountDevice, canRemove: Boolean, onRemove: () ->
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = device.name + if (device.current) "（当前设备）" else "",
+                    text = device.name,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
