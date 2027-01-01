@@ -90,7 +90,7 @@ import io.github.samolego.canta.generated.resources.store_err_shelf
 import io.github.samolego.canta.generated.resources.store_listed
 import io.github.samolego.canta.generated.resources.store_unlisted
 import io.github.samolego.canta.generated.resources.store_unlist
-import io.github.samolego.canta.generated.resources.store_relist
+import io.github.samolego.canta.generated.resources.store_manage
 import io.github.samolego.canta.generated.resources.store_unlist_confirm
 import io.github.samolego.canta.generated.resources.store_status_failed
 import io.github.samolego.canta.generated.resources.store_sold_out
@@ -325,10 +325,31 @@ internal fun StoreScreen(
             changing = null
         }
     }
+    var managing by remember(who, cdk) { mutableStateOf<PointOffer?>(null) }
     val onManage: (PointOffer) -> Unit = { offer ->
-        if (changing == null && offer.mine) {
-            if (offer.active) pendingUnlist = offer else changing = offer
-        }
+        if (changing == null && offer.mine) managing = offer
+    }
+    managing?.let { offer ->
+        if (cdk != null) SellerManagement(
+            offer = offer,
+            cdk = cdk,
+            onDismiss = { managing = null },
+            onToggle = {
+                managing = null
+                if (offer.active) pendingUnlist = offer else changing = offer
+            },
+            onSaved = { updated ->
+                managing = null
+                // 已确认的修改先写入两处缓存；即使随后断网，删除的商品也不会重新出现。
+                fun replace(items: List<PointOffer>) = items.mapNotNull {
+                    if (it.id == offer.id) updated else it
+                }
+                mineOffers = replace(mineOffers)
+                offers = replace(offers)
+                ScreenCache.put(storeCacheKey(who), StoreSnapshot(balance, offers, orders, mineOffers))
+                reloadKey++
+            },
+        )
     }
     pendingUnlist?.let { offer ->
         CantaDialog(
@@ -1130,7 +1151,8 @@ private fun SellerOfferCard(
     onManage: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val earned = offer.price * offer.sold
+    // 改价不追溯历史订单；旧缓存没有成交总额时等服务器回包。
+    val earned = offer.earned ?: 0L
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -1173,7 +1195,7 @@ private fun SellerOfferCard(
                 modifier = Modifier.weight(1f),
             )
             TextButton(enabled = !busy && offer.mine, onClick = onManage) {
-                Text(stringResource(if (offer.active) Res.string.store_unlist else Res.string.store_relist))
+                Text(stringResource(Res.string.store_manage))
             }
         }
         Text(
