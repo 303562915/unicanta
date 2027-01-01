@@ -20,8 +20,11 @@ name: 🛠️ Bloat corrections
 # 工作流**只写 community 那部分**，maintainer 的条目一个字都不改。
 
 on:
+  push:
+    branches: [master]
+    paths: [site/bloat/level_fixes.json]
   schedule:
-    # 每小时一次：投票通过之后最多一小时就落到文件里，手机下一次核对（或打开详情页时按天补拉）取到。
+    # 每小时生成候选；受保护的 master 需审核合入后才算已下发。
     - cron: "23 * * * *"
   issues:
     types: [labeled]
@@ -40,6 +43,7 @@ on:
 permissions:
   contents: write
   issues: write
+  pull-requests: read
 
 concurrency:
   group: bloat-corrections
@@ -91,9 +95,7 @@ jobs:
           printf '%s' "$ROWS" > "$RUNNER_TEMP/vote-rows.json"
 
       # ---------------------------------------------------------------- 新增包那条腿
-      # 名单里没有、用户从应用里上报、票够了的包。与级别修正同一个出口（静态文件），
-      # 但落点是 `site/bloat/bloat_extra.json`：`bloat-list-sync.yml` 每周用上游名单覆盖
-      # bloat_list.json，再把 extra 里缺的补进去，所以写在这里的包不会被同步冲掉。
+      # 名单里没有、用户从应用里上报且票够的包，和级别修正一起写入 level_fixes.json。
       - name: 📦 Fetch approved new packages from the backend
         id: additions
         env:
@@ -105,7 +107,7 @@ jobs:
           D1_URL="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/$CLOUDFLARE_D1_DATABASE_ID/query"
           # snapshot 行没有 device 列（0006 故意不投影：那是提交人自由文本），只有本地 0014 行才有；
           # 按 pkg 左连本地表取（同一条上报可能本地先提交、后来上游也收录，id 会不同），
-          # 快照来源且仍为空的 device 由下一步从源表只读补齐。
+          # 老快照缺少 device 时保留已有说明，新收录时省略空标签。
           # published 的行也一起取：`site/bloat/level_fixes.json` 一旦被后来的提交整份覆盖回旧版本，
           # 这些条目就会「已标下发、文件里却没有」，而 published=1 让它们永远排不进待下发队列。
           # 取全量、由 Python 按「文件里有没有」判断，才能把被回退丢掉的条目自动补回来（已发布的行
@@ -195,7 +197,6 @@ jobs:
       - name: 🧩 Merge into level_fixes.json
         env:
           ISSUE: ${{ github.event.issue.number || inputs.issue }}
-          ADDITION_DEVICES: '{}'
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -205,12 +206,19 @@ jobs:
           data = json.load(open(path, encoding='utf-8'))
           packages = data.setdefault('packages', {})
           allowed = {'Recommended', 'Advanced', 'Expert', 'Unsafe', 'System'}
-          published_ids = []
-          published_addition_ids = []
-          merged_any = False
+          # 保留未修改的 master 快照；候选分支中的新增/改级不算已发布。
+          import copy
+          live = copy.deepcopy(packages)
+          def has_description(entry):
+              notes = entry.get('notes') or {}
+              return any((notes.get(lang) or '').strip() for lang in ('zh', 'en'))
 
           # ---- 投票通过的（数据库那条腿）
           rows = json.load(open(os.path.join(os.environ['RUNNER_TEMP'], 'vote-rows.json'), encoding='utf-8'))
+          def valid(row):
+              return row.get('id') and (row.get('pkg') or '').strip() and (row.get('removal') or '').strip() in allowed
+
+          levels = {r['pkg'].strip(): r['removal'].strip() for r in rows if valid(r)}
           for row in rows:
               pkg = (row.get('pkg') or '').strip()
               removal = (row.get('removal') or '').strip()
@@ -226,12 +234,9 @@ jobs:
                       print(f'::warning::{pkg} 不是 community 条目（source={existing.get("source")!r}），投票结果不覆盖它；只标记该投票结果已处理')
                   elif existing.get('removal') != removal:
                       existing['removal'] = removal
-                      merged_any = True
                       print(f'merged by vote (level only, kept existing entry): {pkg} -> {removal}')
                   else:
                       print(f'skipped (already in level_fixes.json with the same level): {pkg}')
-                  if row.get('id'):
-                      published_ids.append(int(row['id']))
                   continue
               notes = row.get('notes') or {}
               if isinstance(notes, str):
@@ -242,9 +247,6 @@ jobs:
                   'issue': 0,
                   'notes': notes,
               }
-              if row.get('id'):
-                  published_ids.append(int(row['id']))
-              merged_any = True
               print(f'merged by vote: {pkg} -> {removal}')
 
           # ---- issue 那条腿
@@ -254,16 +256,19 @@ jobs:
               existing = packages.get(pkg)
               if existing and existing.get('source') == 'maintainer':
                   sys.exit(f'{pkg} 是我们自己写下的一条（source=maintainer），工作流不动它。')
+              # 不能让 Issue 掩盖未下发的投票，否则下轮又会改回旧档位。
+              if pkg in levels and levels[pkg] != entry_in['proposed']:
+                  sys.exit(f'::error::{pkg} 的待处理投票与 Issue 档位冲突。请先完成投票批次，再复核并重试 Issue。')
               issue = int(os.environ.get('ISSUE') or 0)
               who = entry_in.get('device') or 'user report'
               note = f"{entry_in['why']}（依据：issue #{issue}，{who}）"
               packages[pkg] = {
+                  **(existing or {}),
                   'removal': entry_in['proposed'],
                   'source': 'community',
                   'issue': issue,
                   'notes': {'zh': note, 'en': note},
               }
-              merged_any = True
               print(f'merged by issue: {pkg} -> {entry_in["proposed"]}')
 
           # ---- 新增包那条腿：**也写进 level_fixes.json**。
@@ -274,11 +279,6 @@ jobs:
           additions = json.load(open(os.path.join(os.environ['RUNNER_TEMP'], 'addition-rows.json'), encoding='utf-8'))
           list_data = json.load(open(os.environ['LIST'], encoding='utf-8'))
 
-          def mark_addition(row):
-              # 已经 published 的行不再重标：标已下发那步是 insert or replace，会把 published_at 刷成现在。
-              if row.get('id') and not row.get('published'):
-                  published_addition_ids.append(int(row['id']))
-
           for row in additions:
               pkg = (row.get('pkg') or '').strip()
               removal = (row.get('removal') or '').strip()
@@ -288,47 +288,41 @@ jobs:
               if pkg in list_data:
                   # 名单里已经有这个包了：上报本身没有意义，只把它标成已处理。
                   print(f'skipped (already in the bloat list): {pkg}')
-                  mark_addition(row)
                   continue
               existing = packages.get(pkg)
-              if existing:
-                  # 修正表里已经有这个包（maintainer 或之前合并的 community 条目）：保留原条目不动。
-                  # 真实数据里曾出现 55 条已发布条目仍留在待下发集合（旧运行的 published 标记被跳过），
-                  # 这里覆盖会改写 notes（还会因快照没有 device 丢掉设备标签）；只把它标成已处理。
+              if existing and (existing.get('source') != 'community' or has_description(existing)):
+                  # 不覆盖维护者条目和已有说明；只有等级、没有说明的社区条目仍需补齐。
                   print(f'skipped (already in level_fixes.json, keeping existing entry): {pkg}')
-                  mark_addition(row)
                   continue
               name = (row.get('name') or '').strip() or pkg
               why = (row.get('notes') or '').strip()
               who = (row.get('author') or '').strip() or 'anonymous'
               device = (row.get('device') or '').strip()
-              if not device and (row.get('snapshot_generation') or '') != 'local':
-                  # 快照没投影 device：用上一步从源表按 id 只读补回来的值。源表也查不到就整轮失败，
-                  # 不写出一条缺设备标签的条目（此时文件还没开始写，published 标记也不会写）。
-                  devices = json.loads(os.environ.get('ADDITION_DEVICES') or '{}')
-                  rid = str(row.get('id') or '')
-                  if rid not in devices:
-                      sys.exit(f'拒绝写入：新增包 {pkg}（id={rid}）来自快照，源表未返回 device，无法保留设备标签')
-                  device = (devices.get(rid) or '').strip()
               note = name if not why else f'{name}：{why}'
               tails = [x for x in (device, f'社区上报 by {who}') if x]
               if tails:
                   note += '（' + '；'.join(tails) + '）'
-              packages[pkg] = {
-                  'removal': removal,
-                  'source': 'community',
-                  'issue': 0,
-                  'name': name,
-                  'notes': {'zh': note, 'en': note},
-              }
-              mark_addition(row)
-              merged_any = True
+              entry = packages.setdefault(pkg, {'removal': removal, 'source': 'community', 'issue': 0})
+              entry['name'] = entry.get('name') or name
+              entry['notes'] = {**(entry.get('notes') or {}), 'zh': note, 'en': note}
               print(f'added by report: {pkg} -> {removal}')
+
+          # 回写与本次是否还有新候选解耦，防止新上报一直阻塞上一批回写。
+          # 以改写前的文件核对；同包多票以最后有效档位为准，保留维护者优先规则。
+          def already_listed(pkg):
+              return pkg in list_data or (pkg in live and (
+                  live[pkg].get('source') != 'community' or has_description(live[pkg])))
+
+          applied = {p for p, level in levels.items() if p in live and (
+              live[p].get('source') != 'community' or live[p].get('removal') == level)}
+          published_ids = [int(r['id']) for r in rows if valid(r) and r['pkg'].strip() in applied]
+          published_addition_ids = [int(r['id']) for r in additions if valid(r) and not r.get('published')
+                                    and already_listed(r['pkg'].strip())]
 
           # 一条都没合并就别动文件。以前 version/updated 是无条件改的，于是"没有新修正"也会
           # 产生一个只把 version 加一的提交（012e1ed 就是这样），`git diff --cached --quiet`
           # 那个"没变化就不提交"的闸门永远不生效。
-          if merged_any:
+          if packages != live:
               data['version'] = int(data.get('version', 1)) + 1
               data['updated'] = datetime.date.today().isoformat()
               json.dump(data, open(path, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
@@ -342,20 +336,6 @@ jobs:
           if published_addition_ids:
               open('/tmp/published_addition_ids.json', 'w').write(json.dumps(sorted(set(published_addition_ids))))
           PY
-
-      - name: 🚀 Commit & push
-        if: ${{ !inputs.dry_run }}
-        run: |
-          set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "$TARGET"
-          if git diff --cached --quiet; then
-            echo "修正表（含用户上报的新包）没变化，不提交。"
-            exit 0
-          fi
-          git commit -m "fix(bloat): 合并级别修正与用户上报的新包（投票通过的与 issue 确认的）"
-          git push origin HEAD:master
 
       - name: ✅ Mark them published
         if: ${{ !inputs.dry_run }}
@@ -419,17 +399,85 @@ jobs:
           d1 "update package_additions set published = 1, published_at = coalesce(published_at, '$NOW'), updated_at = '$NOW' where id in (select cast(value as text) from json_each('$IDS')) and applied = 1 and published = 0"
           echo "marked published additions: $IDS"
 
+      # 默认令牌可推候选分支，但仓库禁止它开 PR。专用机器人仅需本仓库
+      # Contents:read / Pull requests:write；由它创建 PR 才能正常触发两项必需检查。
+      - name: 🚀 Propose changes to protected master
+        id: propose
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_TOKEN: ${{ secrets.BLOAT_PR_TOKEN }}
+          ISSUE: ${{ github.event.issue.number || inputs.issue }}
+        run: |
+          set -euo pipefail
+          git add -- "$TARGET"
+          if git diff --cached --quiet -- "$TARGET"; then
+            echo '总库没有变更，无需新建 PR。'
+            exit 0
+          fi
+          [[ -z "$ISSUE" || "$ISSUE" =~ ^[0-9]+$ ]]
+          # 候选按内容去重，排除运行日期；已有批次待审时不覆盖它，也不重复开 PR。
+          prefix="bot/bloat-corrections-${ISSUE:-db}-"
+          fingerprint() { jq -cS 'del(.updated)' | git hash-object --stdin; }
+          branch="$prefix$(fingerprint < "$TARGET")"
+          pending=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?base=master&state=open&per_page=100" \
+            --jq ".[] | select(.head.repo.full_name == \"$GITHUB_REPOSITORY\" and (.head.ref | startswith(\"$prefix\"))) | .head.ref")
+          if [[ -n "$pending" && "$pending" != "$branch" ]]; then
+            if [[ -n "$ISSUE" ]]; then
+              echo '::error::该 Issue 已有不同内容的候选，请先处理旧 PR 再重试。'
+              exit 1
+            fi
+            echo '已有总库批次在审核，后续上报留在 D1，合入后重新生成。' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          previous=$(gh pr list --repo "$GITHUB_REPOSITORY" --base master --head "$branch" \
+            --state all --limit 1 --json state,url --jq '.[0] // {}')
+          url=$(jq -r '.url // empty' <<< "$previous")
+          if [[ -n "$url" && $(jq -r .state <<< "$previous") != OPEN ]]; then
+            echo "::error::同一候选已关闭或合入，请人工核对，不重复提交：$url"
+            exit 1
+          fi
+          if [[ -z "$url" ]]; then
+            remote=$(git ls-remote --heads origin "refs/heads/$branch")
+            if [[ -n "$remote" ]]; then
+              git fetch --no-tags origin "refs/heads/$branch"
+              if [[ "$prefix$(git show "FETCH_HEAD:$TARGET" | fingerprint)" != "$branch" ]]; then
+                echo '::error::远程候选内容已改变，停止自动提交。'
+                exit 1
+              fi
+            else
+              git config user.name 'github-actions[bot]'
+              git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+              git commit -m 'fix(bloat): 发布总库新包说明和等级修正' -- "$TARGET"
+              git push origin "HEAD:refs/heads/$branch"
+            fi
+            compare="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/master...$branch?expand=1"
+            echo "[查看待审核分支]($compare)" >> "$GITHUB_STEP_SUMMARY"
+            if [[ -z "$PR_TOKEN" ]]; then
+              echo "::error::未配置 BLOAT_PR_TOKEN，候选未发布。请从运行摘要创建 PR。"
+              exit 1
+            fi
+            url=$(GH_TOKEN="$PR_TOKEN" gh pr create --repo "$GITHUB_REPOSITORY" --base master --head "$branch" \
+              --title 'fix(bloat): 发布总库新包说明和等级修正' \
+              --body "总库候选批次 ${ISSUE:-db}。请按现有检查和独立审核流程合入，合入后自动核对并回写 D1。")
+          fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "等待审核：$url" >> "$GITHUB_STEP_SUMMARY"
+
       - name: 💬 Tell the reporter
         if: always() && github.event.issue.number
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ISSUE: ${{ github.event.issue.number }}
           OUTCOME: ${{ job.status }}
+          PR_URL: ${{ steps.propose.outputs.url }}
         run: |
           set -euo pipefail
-          if [ "$OUTCOME" = "success" ]; then
-            BODY='这条修正已合并进 `site/bloat/level_fixes.json`，所有手机在下一次核对（一周内）就会拿到新档位，不需要等发版。谢谢。'
+          if [ "$OUTCOME" != "success" ]; then
+            BODY="这次总库同步未完成，请维护者查看运行记录：$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          elif [ -n "$PR_URL" ]; then
+            BODY="总库修正正在等待审核，尚未下发。进度：$PR_URL"
           else
-            BODY='这条修正没有合并成功，原因见上面的 Actions 日志（通常是包名、档位或「为什么」不合格）。改好之后请维护者重新打 `level-fix-confirm` 标签。'
+            BODY='主分支已有这条修正，无需重复提交。客户端下次刷新总库时读取。'
           fi
           gh api -X POST "repos/${GITHUB_REPOSITORY}/issues/${ISSUE}/comments" -f body="$BODY" > /dev/null
