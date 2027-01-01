@@ -217,12 +217,16 @@ const LEADERBOARD_SQL = `
      WHERE r.author_id <> '' AND EXISTS (SELECT 1 FROM posts_visible p WHERE p.id = r.post_id)
      GROUP BY r.author_id
   ),
-  owners AS (
+  -- D1 单个复合 SELECT 最多 5 项；分组后仍由外层 UNION 跨组去重。
+  core_owners AS (
     SELECT owner FROM plan_counts
     UNION SELECT owner FROM comment_counts
     UNION SELECT owner FROM fix_counts
     UNION SELECT owner FROM post_counts
     UNION SELECT owner FROM sponsor_counts
+  ),
+  owners AS (
+    SELECT owner FROM core_owners
     UNION SELECT owner FROM feedback_counts
     UNION SELECT owner FROM shared_counts
     UNION SELECT owner FROM recommendation_counts
