@@ -18,7 +18,8 @@ jobs:
   build:
     name: PR / ${{ matrix.platform }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # WASM production optimization alone can take over 38 minutes.
+    timeout-minutes: ${{ matrix.platform == 'wasm' && 90 || 45 }}
     strategy:
       fail-fast: false
       matrix:

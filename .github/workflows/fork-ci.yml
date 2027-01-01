@@ -1,9 +1,12 @@
 name: 🔧 Fork CI — tests + debug APK
 
-# Runs on every branch of the fork, so the fork can validate changes without
-# waiting for upstream (upstream's PR check only triggers on PRs against master).
+# Feature branches are validated by Pull Request Check after opening a PR.
+# Keep push builds for fork branches that still need pre-PR feedback; forks do
+# not run our upstream master PR workflow. Pull-request branches in this
+# repository skip this workflow so each head builds only once.
 on:
   push:
+    branches-ignore: [master]
   workflow_dispatch:
     inputs:
       telemetry_base_url:
@@ -24,7 +27,7 @@ jobs:
     name: 🧪 Common tests
     # master is covered by build.yml; only run the fork-style full CI on other
     # branches to avoid running the same build twice on every push.
-    if: github.ref != 'refs/heads/master'
+    if: github.ref != 'refs/heads/master' && (github.event_name != 'push' || github.repository != '303562915/unicanta')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:

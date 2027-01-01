@@ -9,7 +9,10 @@ name: 🏗️ Push Build
 # (org.gradle.caching) lets the two APK jobs reuse the compilation done here.
 
 on:
+  # Master builds are required after merge. Feature branches use PR Check so
+  # they do not run both this and Fork CI before opening a PR.
   push:
+    branches: [master]
   workflow_dispatch:
 
 concurrency:
