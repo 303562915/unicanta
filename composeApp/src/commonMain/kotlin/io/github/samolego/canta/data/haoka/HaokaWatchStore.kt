@@ -196,8 +196,9 @@ class HaokaWatchStore(
 
     /** Recent private-catalog shelf changes; null means offline or endpoint unavailable. */
     suspend fun loadUpdates(limit: Int = 100, forceRefresh: Boolean = false): HaokaUpdates? {
-        val cached = readUpdatesCache()
-        if (!forceRefresh && cached != null && currentTimeMillis() - cached.savedAt in 0..UPDATES_CACHE_FRESH_MS) {
+        // 主动刷新失败由页面保留内存中的结果；磁盘写入失败时，旧缓存可能比它更早。
+        val cached = if (forceRefresh) null else readUpdatesCache()
+        if (cached != null && currentTimeMillis() - cached.savedAt in 0..UPDATES_CACHE_FRESH_MS) {
             return cached.updates
         }
         val fresh = runCatching {

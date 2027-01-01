@@ -1,7 +1,7 @@
 {
  "source": "catalog",
- "updatedAt": "2026-12-30T17:53:28.336Z",
- "count": 74,
+ "updatedAt": "2027-01-01T05:34:16.991Z",
+ "count": 75,
  "entries": [
   {
    "name": "69云",
@@ -1823,6 +1823,116 @@
     "note": "🫸🫸 红杏云｜新版客户端内测招募🫸🫸 抢先体验全新客户端，参与内测赢取 50 GB 流量奖励！ 为进一步提升客户端的稳定性、兼容性及使用体验，红杏云现正式开启新版客户端内测招募，诚邀各位用户参与测试、反馈问题，与我们共同完善新版客户"
    },
    "signupUrl": "https://hongxingdl.one/web/#/login?code=JGmsKGPT"
+  },
+  {
+   "name": "厚道云",
+   "trafficGb": 100,
+   "speed": "",
+   "devices": "",
+   "price": 12,
+   "period": "half",
+   "slug": "houdao",
+   "icon": "",
+   "plans": [
+    {
+     "name": "100G",
+     "trafficGb": 100,
+     "speed": "",
+     "devices": "",
+     "price": 12,
+     "period": "half"
+    },
+    {
+     "name": "500G",
+     "trafficGb": 500,
+     "speed": "",
+     "devices": "",
+     "price": 4,
+     "period": "month"
+    },
+    {
+     "name": "1000G(王牌)",
+     "trafficGb": 1000,
+     "speed": "",
+     "devices": "",
+     "price": 6,
+     "period": "month"
+    },
+    {
+     "name": "1000G·一次性(永久)",
+     "trafficGb": 1000,
+     "speed": "",
+     "devices": "",
+     "price": 21,
+     "period": "once"
+    },
+    {
+     "name": "5000G",
+     "trafficGb": 5000,
+     "speed": "",
+     "devices": "",
+     "price": 20,
+     "period": "month"
+    },
+    {
+     "name": "5000G·一次性(永久)",
+     "trafficGb": 5000,
+     "speed": "",
+     "devices": "",
+     "price": 89,
+     "period": "once"
+    },
+    {
+     "name": "10000G(团队)",
+     "trafficGb": 10000,
+     "speed": "",
+     "devices": "",
+     "price": 30,
+     "period": "month"
+    },
+    {
+     "name": "10000G·一次性(永久)",
+     "trafficGb": 10000,
+     "speed": "",
+     "devices": "",
+     "price": 149,
+     "period": "once"
+    },
+    {
+     "name": "20000G·一次性(永久)",
+     "trafficGb": 20000,
+     "speed": "",
+     "devices": "",
+     "price": 249,
+     "period": "once"
+    },
+    {
+     "name": "50000G(团队)·一次性(永久)",
+     "trafficGb": 50000,
+     "speed": "",
+     "devices": "",
+     "price": 499,
+     "period": "once"
+    },
+    {
+     "name": "100000G(尊享)",
+     "trafficGb": 100000,
+     "speed": "",
+     "devices": "",
+     "price": 260,
+     "period": "month"
+    },
+    {
+     "name": "100000G(尊享)·一次性(永久)",
+     "trafficGb": 100000,
+     "speed": "",
+     "devices": "",
+     "price": 888,
+     "period": "once"
+    }
+   ],
+   "promo": null,
+   "signupUrl": "https://www.xn--9kqp6jp46d.com/r?c=G4R4URS"
   },
   {
    "name": "iKuuu",
