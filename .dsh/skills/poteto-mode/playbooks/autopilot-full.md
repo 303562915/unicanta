@@ -1,8 +1,10 @@
 # UniCanta · Autopilot-full
 
-这是用户明确要求后执行的自动交付流程，不由普通“继续”“做一下”或一般代码修改触发。目标是并行完成多个小 PR，让每项修改由独立验证者审查，经现有 GitHub Actions 检查后再 squash auto-merge。主 Agent 对所有 PR、验证和合并结果负责。
+这是本仓库实现类任务的默认交付流程，覆盖代码、UI、资源、测试和工作流修复。用户要求解决问题、完成改动即进入该流程，无需重复要求提交或合并；只读分析、仅方案、仅预览、仅本地和用户明确暂停的任务除外。“继续”沿用原范围和已有证据。主 Agent 对各 PR 的复核、GA、串行合并、开发版实际发布负责。
 
 ## 0. 开始前的门槛
+
+默认交付目标不等于权限。严格遵守用户限定及宿主对提交、推送、合并和发布的要求。若缺权限，停在相应步骤，报告未完成及恢复条件。只交 PR 时不执行合并。单个 UI 改动也由主控跨工作树保留 DSH_WORKFLOW.md 的四阶段清单。
 
 1. 复述本轮**明确纳入**自动范围的任务；未列入的 PR 和用户亲自保留的工作不动。主 Agent 先用 GitHub API 确认仓库 `allow_auto_merge=true`，并确认 `master` ruleset/branch protection 有 `pull_request` gate、必需 CI 检查及 bypass actor 白名单。缺配置时进入挂起态并报告精确缺项，不能自行更改仓库设置或绕过保护来启动合并。
 2. 工作树含用户未提交改动、来源不清，或 PR 混入范围外差异时：停止该工作树操作。把自动任务迁入独立 worktree / 分支。不得 `git clean`、stash、覆盖或把现有修改一起推入 PR。
@@ -19,7 +21,18 @@
 
 ## 2. Owner 的交付步骤
 
-每个 owner 只操作自己的 PR：
+每个 owner 只操作自己的 PR。工作树内完成预览或静态验证后，执行 [任务提交器](../scripts/submit-task.ps1)，不要把建 PR 留给下一次对话。使用启动目录下的脚本，文件清单来自人工或主控核准的任务范围，不能从全部未提交改动自动推导。先检查差异和计划；只有明确获准提交、推送和创建 PR，且当前检查通过，才能加 `-Apply`。示例为 PowerShell，`$files` 是逐文件相对路径数组。
+
+```powershell
+$submit = Join-Path $launcher '.dsh/skills/poteto-mode/scripts/submit-task.ps1'
+$task = @{ Worktree=$tree; Branch=$branch; ExpectedHead=$reviewedLocalHead; Files=$files; Title=$title; Why=$why; Verification=$verification }
+& $submit @task                  # DRY_RUN：只检查本地计划
+# 满足上述权限、范围和预检条件后执行；启动独立监控者接收新 SHA
+& $submit @task -Apply           # AWAITING_CI_AND_REVIEW 不是合并成功
+```
+
+提交器仅适用于从当前 master 新开的干净基线，或本地 HEAD 与同仓库 ready PR 一致且包含最新基线的增量修复。它承接下列第 2–3 步，不会批准或合并。若中断，先查交付状态：已有本地提交只续推、已有远端分支只补 PR、已开 PR 只续查 CI；不得重复提交或强推。
+
 
 1. 基于已约定的 `origin/master` commit SHA 开隔离 branch/worktree，并保持工作区只包含本任务 diff。
 2. 锁定文件内容与数据契约。完成后检查改动和必需本地静态步骤，使用 conventional commit。提交到自己的同名远端 feature branch；禁止写 master 和修改 PR 以外的 branch。
@@ -36,12 +49,12 @@
 
 PR 并行完成后先检查它们是否互相影响共享调用者、类型、schema、资源或 workflow。不同文件不自动代表可无序合并。按依赖顺序串行设置 auto-merge；只有上一 PR 已 merged、下一 PR 的 head/base 仍有效且当前 PR 检查通过，才为下一项启动合并。发生冲突或 trunk 修改到相同接口时，暂停该 owner，让 owner 在自己的 branch 处理；用新 SHA 重新跑检查、重新独立 review。base 变化导致 GitHub 更新 PR merge SHA 时，以 GitHub 对最新 PR 检查的结论为准。
 
-主控不得自行运行一个会合并未经检查 PR 的 shell 大循环。对每个 PR 单独设置 auto-merge、观察实际状态并继续到下一项。停止条件是指定 PR 都合并或各自给出明确阻塞；收到用户暂停后不继续写入。
+主控不得自行运行一个会合并未经检查 PR 的 shell 大循环。对每个 PR 单独设置 auto-merge、观察实际状态并继续到下一项。停止条件是逐项满足约定交付目标（默认含实际开发版发布）或各自给出明确阻塞；收到用户暂停后不继续写入。
 
 ## 4. 恢复与结果
 
 每轮在本地现有任务台账或本轮报告中记录 PR、owner、head SHA、CI run、reviewer verdict、auto-merge 是否已设置、最终 state 和下一步。只记可审计结果，不收录凭据。
 
-只按 GitHub 实际 `mergedAt` 报告 PR 合并成功。PR 合并后 root master 构建由 `development-release.yml` 自动触发；要求最终发布时需再确认该 workflow 的具体 run 基于当前 master SHA，并查看 Publish rolling prerelease 是否成功执行。仅 `build.yml` 或 PR workflow 绿灯不代表 `dev` 发布成功。
+只按 GitHub 实际 `mergedAt` 报告 PR 合并成功。PR 合并后 root master 构建由 `development-release.yml` 自动触发；默认核实该 workflow 的 run 来自合并 SHA 或包含它的后继 master SHA，查看 `Publish rolling prerelease` 实际成功并核对对应 APK。若后继提交触及本次文件，另核实变更未被撤销。仅 `build.yml` 或 PR workflow 绿灯不代表 `dev` 发布成功。
 
 交付逐 PR 报告：合并 / 失败 / 等待、链接、最终 SHA、检查结果、独立审查结果、以及项目发布 run 状态。存在失败或人工设置门槛时，将剩余部分报告为未完成，禁止降低验收标准。

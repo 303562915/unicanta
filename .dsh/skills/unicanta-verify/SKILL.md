@@ -33,4 +33,6 @@ description: "交付前核对 UniCanta 行为、兼容性及证据；区分源�
 
 ## 交付
 
+实现任务交付前按 DSH_WORKFLOW.md 运行 [只读交付检查](../poteto-mode/scripts/delivery-status.ps1)。`UNCOMMITTED` 包括已暂存但还没提交的修改；预览图、静态审查、旧 SHA 的绿灯均不得代替交付。`PUBLISH_STEP_VERIFIED` 也只证明发布步骤，仍需审核记录、实际附件及功能验收。只读或限定范围的任务按原目标验收。
+
 按契约给每条断言结论 `PASS`、`FAIL` 或 `UNVERIFIED`，带最短证据来源。除非用户要求，只报告未决风险，不增加修复任务。

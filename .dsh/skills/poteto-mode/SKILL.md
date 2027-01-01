@@ -1,6 +1,6 @@
 ---
 name: poteto-mode
-description: "UniCanta 土豆模式：修复实际故障、开发功能、跨模块重构、性能优化、持续跟进或明确要求用 pstack；只问用法和单点文案不触发。"
+description: "UniCanta 土豆模式：修复实际故障、开发功能、跨模块重构、性能优化、持续跟进或明确要求用 pstack；含 UI、单点文案修改；只问用法不触发。"
 ---
 # UniCanta · poteto-mode
 
@@ -8,11 +8,11 @@ description: "UniCanta 土豆模式：修复实际故障、开发功能、跨模
 
 ## 先选任务，再执行
 
-读取仓库根 DSH_WORKFLOW.md 中的任务契约。只读问题不产生修改。核对目标文件当前状态，隔离其他会话已有改动；目标、保持不变项、验收用例、证据来源各取最少必要信息。多步用 `todo_write`，只选下列命中的一条路径起步。遇到新证据再切换。用户只要方案时停在方案。
+读取启动仓库根 DSH_WORKFLOW.md 中的任务契约。只读问题不产生修改；仅方案、仅预览、仅本地按指定范围交付。实现任务先列完整交付清单，按下表选实现路径，再进入共同交付流程。续做实现任务和交付前，针对任务工作树运行 [交付状态检查](scripts/delivery-status.ps1)，从实际缺失的节点继续，不重复完成的步骤。不得扩大原授权或绕过宿主限制。
 
 | 任务 | 动作与过关条件 |
 |---|---|
-| 并行 PR / 自动完成 / 自动合并 | 读 [Autopilot-full](playbooks/autopilot-full.md)。仅用户明确授予自动合并流程时启用；独立 PR、当前 SHA CI、独立 review 到位后，才请求 GitHub auto-merge。 |
+| 共同交付（含单行修改） | 实现类任务默认读 [Autopilot-full](playbooks/autopilot-full.md)，覆盖任务分支提交、推送、创建 PR、CI、独立 review、自动合并和发布确认。仅要求只读、方案、预览或仅本地的任务不触发。 |
 | Bug / 回归 | 读 [修复流程](playbooks/bug-fix.md)。失败场景 → 最早偏差 → 最小修复 → 同场景和正常路径。 |
 | 新功能 / 重构 / 接口变更 | 读 [功能流程](playbooks/feature.md)。先明确数据所有者、依赖和兼容边界，再分工；纯重构以原行为不变为验收。 |
 | 性能 / 卡顿 | 对齐版本、设备、输入、网络与冷热缓存，按 `benchmark-checklist` 定基线。实测热点后每次只改一个变量；没有同口径对照只报告假设。 |
@@ -24,5 +24,5 @@ description: "UniCanta 土豆模式：修复实际故障、开发功能、跨模
 
 - 两个设计难取舍用 `arena`；不同子任务的并行用 `swarm`；已实现的复杂变更用 `interrogate` 独立只读复核。子任务目标、写集、证据和禁止项一次交代清楚，主控保留最终验收责任。
 - 原则按问题取用：状态散乱读 `principle-model-the-domain`；重试读 `principle-make-operations-idempotent`；假设两次失败读 `principle-attack-the-premise`；其余查 [移植索引](PORT.md)。
-- 不本地构建、不运行 Gradle、不安装工具链。只在用户明确要求时提交、推送或发布，不夹带已有变更。触发 GA 后由独立子代理逐 run 跟踪；不凭绿色总状态判断发布成功。
+- 不本地构建、不运行 Gradle、不安装工具链。提交/推送/PR 仅限任务分支与目标写集，不夹带已有变更。普通实现任务不得停在本地 diff 或待提交。触发 GA 后由独立子代理逐 run 跟踪；不凭绿色总状态判断发布成功。
 - 实现后按 `unicanta-verify` 对照原始目标。结论写清改了什么、实际验证结果和缺口；缺运行环境就标未验证。达到目标即停。

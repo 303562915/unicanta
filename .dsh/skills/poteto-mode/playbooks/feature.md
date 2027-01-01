@@ -5,4 +5,4 @@
 3. 只有产物可独立验收才用 `swarm`。任务图例：字段契约 →（Edge 响应及测试 ∥ Compose 解析与状态）→ 主控核对样本 → 独立审查 → 验收。若只是 UI，跳过后端步骤。
 4. 每个节点留输入、输出、证据；上游变化，重开受影响节点。新增 Compose 字符串核对资源键、各语言占位符、生成属性 import；UI 检查入口、交互、返回和状态恢复。
 5. 最终 diff 只保留目标范围，按 `unicanta-verify` 分开记录静态、构建、行为与发布结论。
-6. 用户明确要求全自动 PR 流程时，完成隔离 feature branch 和 ready PR 交接，切入 [Autopilot-full](autopilot-full.md)。否则只交付修改和证据，不自动提交/推送/发版。
+6. 功能/UI 改动默认切入 [Autopilot-full](autopilot-full.md)：提交、明确目标分支推送、创建 ready PR、由子 Agent 跟踪 GA、独立复核、主控完成保护规则下的 squash 自动合并和开发版发布确认。截图和本地预览是中间证据。用户仅要求预览、分析或明确限制提交范围时服从该限制。
