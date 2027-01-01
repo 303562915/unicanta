@@ -47,6 +47,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -831,26 +832,29 @@ private fun SwipeToDeleteRow(
         }
     }
 
+    // 卡片入场时从透明淡入；按前景的实际像素位移显示删除层，避免静止时透出红底。
+    val showDelete by remember { derivedStateOf { offsetX.value.roundToInt() < 0 } }
     Box(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))) {
-        // 背景整块红：卡片往左移，右缘露出的就是它；删除按钮本身只占右缘那一条。
-        Box(modifier = Modifier.matchParentSize().background(colors.error)) {
-            Row(
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .fillMaxHeight()
-                    .width(DeleteRevealWidth)
-                    .clickable(onClick = onDelete),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.White)
-                Spacer(Modifier.width(4.dp))
-                Text(
-            stringResource(Res.string.delete),
-            color = Color.White,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-        )
+        if (showDelete) {
+            Box(modifier = Modifier.matchParentSize().background(colors.error)) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .fillMaxHeight()
+                        .width(DeleteRevealWidth)
+                        .clickable(onClick = onDelete),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.White)
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        stringResource(Res.string.delete),
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
             }
         }
         // 前景：卡片跟着手指平移；点击时已露出就先收回，否则交给外层打开方案。
