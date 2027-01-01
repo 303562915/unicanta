@@ -241,6 +241,7 @@ import io.github.samolego.canta.ui.screen.HaokaUpdatesScreen
 import io.github.samolego.canta.ui.screen.CommentJuryScreen
 import io.github.samolego.canta.ui.screen.StoreScreen
 import io.github.samolego.canta.ui.screen.ChatScreen
+import io.github.samolego.canta.ui.screen.ChatSettingsAction
 import io.github.samolego.canta.ui.screen.resolvedChatIsGroup
 import io.github.samolego.canta.ui.screen.PendingChatImageCache
 import io.github.samolego.canta.ui.screen.CreateGroupScreen
@@ -4015,6 +4016,8 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
             // 同一套聊天页挂两条路由（见 [Screen.ChatGroup]）：`chat/{id}` 是「不知道是不是群」的老入口，
             // `chat-group/{id}` 是消息页/折叠群页/官方群把「这是群」这个结论一起带进来的入口。
             // 两条共用下面这一整段，只有 `knownGroup` 一个初值不同——群身份一旦定下就不再等第二个请求。
+            val chatActionKey = "chat.settingsAction"
+            val directChatKey = "chat.directInfo"
             fun chatRoute(route: String, knownGroup: Boolean) = backPreviewComposable(
                 route = route,
                 // 两条路由共用这一个 builder：`popUpTo` / `launchSingleTop` 之类是按条目算的，
@@ -4072,7 +4075,10 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                             ?.let { fetchedChat = it }
                     }
                 }
+                val actionName by entry.savedStateHandle.getStateFlow(chatActionKey, "").collectAsStateWithLifecycle()
                 ChatScreen(
+                    settingsAction = ChatSettingsAction.entries.firstOrNull { it.name == actionName },
+                    onSettingsActionHandled = { entry.savedStateHandle[chatActionKey] = "" },
                     repository = socialRepository,
                     owner = chatOwner,
                     userName = chatName,
@@ -4086,7 +4092,8 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     isGroup = chatIsGroup,
                     onNavigateBack = { navController.navigateUp() },
                     onMembershipLost = { platform.showMessage(txtRemovedFromGroup) },
-                    onOpenGroupInfo = {
+                    onOpenChatInfo = { isGroup ->
+                        entry.savedStateHandle[directChatKey] = !isGroup
                         navController.navigate(Screen.GroupInfo.routeFor(conversationId))
                     },
                     // 成员列表只从群设置的「更多」进，聊天顶栏不再单独放一格。
@@ -4243,7 +4250,11 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     ?.toLongOrNull() ?: 0L
                 var infoIdentity by remember { mutableStateOf(Identity("")) }
                 LaunchedEffect(Unit) { infoIdentity = DeviceIdentity.current(deps.settings) }
+                val initialDirectChat = remember(entry) {
+                    navController.previousBackStackEntry?.savedStateHandle?.get<Boolean>(directChatKey) == true
+                }
                 GroupSettingsScreen(
+                    initialDirectChat = initialDirectChat,
                     repository = socialRepository,
                     owner = infoIdentity.owner.ifEmpty { infoIdentity.token },
                     conversationId = groupId,
@@ -4254,7 +4265,14 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     },
                     onOpenMembers = { navController.navigate(Screen.GroupMembers.routeFor(groupId)) },
                     onMessage = { line -> coroutineScope.launch { platform.showMessage(line) } },
-                    // 「查找聊天内容」：回到消息页，那里有搜索框（会话 / 联系人 / 消息三段）。
+                    // 私聊从聊天信息返回原会话，操作只交给这个返回栈条目消费一次。
+                    onDirectChatAction = { action ->
+                        if (navController.currentBackStackEntry == entry) {
+                            navController.previousBackStackEntry?.savedStateHandle?.set(chatActionKey, action.name)
+                            navController.navigateUp()
+                        }
+                    },
+                    // 群聊「查找聊天内容」：回到消息页，那里有搜索框（会话 / 联系人 / 消息三段）。
                     // 不把搜索词带过去——从群资料页出发时还没有词，人是要去**开始**找。
                     onOpenSearch = {
                         navController.navigate(Screen.Messages.route) { launchSingleTop = true }

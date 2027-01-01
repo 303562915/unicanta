@@ -102,6 +102,7 @@ import io.github.samolego.canta.generated.resources.gs_avatar_updated
 import io.github.samolego.canta.generated.resources.gs_change_avatar_a11y
 import io.github.samolego.canta.generated.resources.gs_change_failed
 import io.github.samolego.canta.generated.resources.chat_account
+import io.github.samolego.canta.generated.resources.chat_saved_title
 import io.github.samolego.canta.generated.resources.gs_chat_info
 import io.github.samolego.canta.generated.resources.gs_clear
 import io.github.samolego.canta.generated.resources.gs_clear_body
@@ -276,6 +277,22 @@ private fun settingsSnapshotOf(
 internal fun groupSettingsCacheKey(conversationId: Long): String =
     if (conversationId <= 0L) "" else "screen:groupsettings:$conversationId"
 
+@Composable
+private fun DirectChatActions(onAction: (ChatSettingsAction) -> Unit) {
+    AppLinkCard(
+        glyph = FlGlyphs.search,
+        title = stringResource(Res.string.gs_find_content),
+        subtitle = "",
+        onClick = { onAction(ChatSettingsAction.Search) },
+    )
+    AppLinkCard(
+        glyph = FlGlyphs.star,
+        title = stringResource(Res.string.chat_saved_title),
+        subtitle = "",
+        onClick = { onAction(ChatSettingsAction.Saved) },
+    )
+}
+
 /**
  * 一个群里能改的所有东西，按抖音「聊天信息」那一页的顺序排。
  *
@@ -298,6 +315,8 @@ fun GroupSettingsScreen(
     onMessage: (String) -> Unit,
     /** 查找聊天内容：跳到消息页并把搜索框打开。null 表示这一处不给入口（比如从别处直接进来）。 */
     onOpenSearch: (() -> Unit)? = null,
+    initialDirectChat: Boolean = false,
+    onDirectChatAction: ((ChatSettingsAction) -> Unit)? = null,
     /**
      * 换群头像要用的三件事：挑图、压预览、按裁剪框裁方并压到 20–200KB。
      *
@@ -838,15 +857,16 @@ fun GroupSettingsScreen(
                             subtitle = stringResource(Res.string.gs_ai_sub),
                             onClick = { onMessage(txtAiTap) },
                         )
-                        AppLinkCard(
-                            glyph = FlGlyphs.search,
-                            title = stringResource(Res.string.gs_find_content),
-                            subtitle = "",
-                            onClick = {
-                                val jump = onOpenSearch
-                                if (jump != null) jump() else onMessage(txtFindHint)
-                            },
-                        )
+                        if (!current.isGroup && onDirectChatAction != null) {
+                            DirectChatActions(onDirectChatAction)
+                        } else {
+                            AppLinkCard(
+                                glyph = FlGlyphs.search,
+                                title = stringResource(Res.string.gs_find_content),
+                                subtitle = "",
+                                onClick = { onOpenSearch?.invoke() ?: onMessage(txtFindHint) },
+                            )
+                        }
                         AppToggleCard(
                             glyph = FlGlyphs.block,
                             title = stringResource(Res.string.gs_mute),
@@ -927,6 +947,17 @@ fun GroupSettingsScreen(
                         }
                     })
                 }
+            }
+
+            // 单聊的本地搜索和收藏不依赖详情请求，首次离线也要能打开。
+            initialDirectChat && onDirectChatAction != null -> Column(Modifier.fillMaxSize().padding(padding)) {
+                DirectChatActions(onDirectChatAction)
+                Text(
+                    text = if (loading) "…" else loadError ?: stringResource(Res.string.gs_missing),
+                    style = FlText.footnote,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.padding(16.dp),
+                )
             }
 
             loading -> Text(
