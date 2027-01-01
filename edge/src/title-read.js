@@ -149,6 +149,11 @@ const NO_COUNTS = Object.freeze({ sponsor: 0, plans: 0, comments: 0, targets: 0,
 // 目录：key / 文案 / need / unit 逐字照抄原文 `titles_for` 的 items，顺序也一样。
 // ---------------------------------------------------------------------------------------------
 
+const SCORE_WEIGHTS = Object.freeze({ plans: 4, comments: 1, fixes: 3, posts: 2, sponsors: 5 });
+const SCORE_SQL = Object.entries(SCORE_WEIGHTS).map(([key, weight]) => `t.${key} * ${weight}`).join(" + ");
+const BOARD_LIMIT = 20;
+
+// 先在全部有昵称的贡献者中排名，再取公开榜和当前身份。没有昵称也能查看自己的分项。
 const LEADERBOARD_SQL = `
   WITH plan_counts AS (
     SELECT owner AS owner, count(*) AS n FROM plans WHERE owner <> '' GROUP BY owner
@@ -193,15 +198,23 @@ const LEADERBOARD_SQL = `
       LEFT JOIN fix_counts f ON f.owner = o.owner
       LEFT JOIN post_counts b ON b.owner = o.owner
       LEFT JOIN sponsor_counts s ON s.owner = o.owner
+  ),
+  scored AS (
+    SELECT t.*, coalesce(i.display_name, '') AS name, (${SCORE_SQL}) AS score,
+           trim(coalesce(i.display_name, ''), char(9, 10, 13, 32, 160, 12288)) <> '' AS eligible
+      FROM totals t LEFT JOIN identity_principal i ON i.user_id = t.owner
+  ),
+  ranked AS (
+    SELECT s.*, sum(CASE WHEN eligible THEN 1 ELSE 0 END) OVER () AS total,
+           CASE WHEN eligible THEN row_number() OVER (
+             PARTITION BY eligible ORDER BY score DESC, comments DESC, name COLLATE NOCASE, owner
+           ) ELSE 0 END AS rank
+    FROM scored s
   )
-  SELECT t.owner, coalesce(i.display_name, '') AS name, coalesce(x.bio, '') AS bio,
-         t.plans, t.comments, t.fixes, t.posts, t.sponsors
-    FROM totals t
-    LEFT JOIN identity_principal i ON i.user_id = t.owner
-    LEFT JOIN identity_profile_extra x ON x.user_id = t.owner
-   ORDER BY (t.plans * 4 + t.comments + t.fixes * 3 + t.posts * 2 + t.sponsors * 5) DESC,
-            t.comments DESC, t.owner ASC
-   LIMIT 20
+  SELECT r.*, coalesce(x.bio, '') AS bio
+    FROM ranked r LEFT JOIN identity_profile_extra x ON x.user_id = r.owner
+   WHERE r.rank BETWEEN 1 AND ${BOARD_LIMIT} OR r.owner = ?
+   ORDER BY r.rank
 `;
 
 const RECENT_TITLE_GRANTS_SQL = `
@@ -214,7 +227,7 @@ const RECENT_TITLE_GRANTS_SQL = `
 `;
 
 function leaderboardScore(entry) {
-  return entry.plans * 4 + entry.comments + entry.fixes * 3 + entry.posts * 2 + entry.sponsors * 5;
+  return Object.entries(SCORE_WEIGHTS).reduce((sum, [key, weight]) => sum + entry[key] * weight, 0);
 }
 
 function leaderboardEntry(row, titles) {
@@ -234,14 +247,18 @@ function leaderboardEntry(row, titles) {
   return { ...entry, score: leaderboardScore(entry) };
 }
 
-export function leaderboardBody(realRows = [], titlesByOwner = new Map(), grantRows = []) {
-  const real = realRows
-    .filter((row) => String(row.name ?? "").trim() !== "")
-    .map((row) => leaderboardEntry(row, titlesByOwner.get(String(row.owner ?? "")) ?? []));
-  const items = real
-    .sort((left, right) => right.score - left.score || right.comments - left.comments || left.name.localeCompare(right.name))
-    .slice(0, 20)
-    .map((entry, index) => ({ ...entry, rank: index + 1 }));
+export function leaderboardBody(realRows = [], titlesByOwner = new Map(), grantRows = [], viewer = "") {
+  // SQL 已按全榜名次排序。不得将榜外的本人行重新截成第 21 位或混入公开列表。
+  const items = realRows
+    .filter((row) => String(row.name ?? "").trim() && (row.rank == null || (row.rank > 0 && row.rank <= BOARD_LIMIT)))
+    .slice(0, BOARD_LIMIT)
+    .map((row, index) => ({
+      ...leaderboardEntry(row, titlesByOwner.get(String(row.owner)) ?? []), rank: row.rank ?? index + 1,
+    }));
+  const ownRow = viewer && realRows.find((row) => String(row.owner) === viewer);
+  const me = viewer ? items.find((item) => item.owner === viewer) ?? {
+    ...leaderboardEntry(ownRow ?? { owner: viewer }, []), rank: ownRow?.rank ?? 0,
+  } : null;
   const recent_grants = grantRows.map((row) => {
     const title = String(row.title ?? "");
     const known = CATALOG.find((entry) => entry.key === title || entry.label === title);
@@ -254,7 +271,8 @@ export function leaderboardBody(realRows = [], titlesByOwner = new Map(), grantR
       granted_at: String(row.granted_at ?? ""),
     };
   });
-  return { updated_at: new Date().toISOString(), total: items.length, items, recent_grants };
+  const total = Math.max(0, Number(realRows[0]?.total ?? items.length) || 0);
+  return { updated_at: new Date().toISOString(), total, items, recent_grants, me, weights: SCORE_WEIGHTS };
 }
 
 const CATALOG = Object.freeze([
@@ -626,14 +644,17 @@ export async function titlesOfOwners(env, owners, now = canonicalUtcNow()) {
   return out;
 }
 
-async function loadLeaderboard(env, now) {
-  let rows = [];
+async function loadLeaderboard(env, now, identity) {
+  const viewer = identity?.userId ?? "";
+  let rows;
   let grantRows = [];
   try {
-    const result = await env.DB.prepare(LEADERBOARD_SQL).all();
-    rows = Array.isArray(result?.results) ? result.results : [];
+    const result = await env.DB.prepare(LEADERBOARD_SQL).bind(viewer).all();
+    if (result?.success === false || !Array.isArray(result?.results)) return null;
+    rows = result.results;
   } catch {
-    rows = [];
+    // 读取失败不能被当作本人 0 分，客户端应保留上次的榜单。
+    return null;
   }
   try {
     const result = await env.DB.prepare(RECENT_TITLE_GRANTS_SQL).bind(now).all();
@@ -641,9 +662,12 @@ async function loadLeaderboard(env, now) {
   } catch {
     grantRows = [];
   }
-  const owners = rows.map((row) => String(row.owner ?? "")).filter(Boolean);
+  const owners = rows.filter((row) => row.rank > 0 && row.rank <= BOARD_LIMIT).map((row) => String(row.owner));
   const titlesByOwner = owners.length > 0 ? await titlesOfOwners(env, owners, now) : new Map();
-  return leaderboardBody(rows, titlesByOwner, grantRows);
+  const board = leaderboardBody(rows, titlesByOwner, grantRows, viewer);
+  // 零贡献的用户没有聚合行，仍显示已验证身份的昵称。
+  if (board.me?.score === 0) board.me.name = identity.displayName ?? "";
+  return board;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -739,7 +763,8 @@ export async function readTitles(request, env) {
   const now = canonicalUtcNow();
 
   if (route === "leaderboard") {
-    const board = await loadLeaderboard(env, now);
+    const board = await loadLeaderboard(env, now, identity);
+    if (!board) return jsonResponse({ error: "read_failed" }, 503);
     return jsonResponse(request.method === "HEAD" ? null : board, 200);
   }
 

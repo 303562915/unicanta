@@ -3324,12 +3324,11 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                             args.read { if (contains("owner")) getString("owner") else null }
                         }.getOrNull()
                     }.orEmpty()
-                var titlesViewer by remember { mutableStateOf(Identity("")) }
-                LaunchedEffect(Unit) { titlesViewer = DeviceIdentity.current(deps.settings) }
                 TitlesScreen(
                     store = titleStore,
-                    // 从「我的」进来时路由里已经是自己的号码；万一为空（还没绑号），就地补一次。
-                    owner = (if (raw == "-") "" else raw).ifEmpty { titlesViewer.owner },
+                    // 称号归路由中的用户；个人排行始终跟随当前登录账号。
+                    owner = (if (raw == "-") "" else raw).ifEmpty { writtenIdentity.owner },
+                    viewer = writtenIdentity.owner,
                     onNavigateBack = { navController.navigateUp() },
                     onOpenProfile = { profileOwner -> navController.navigate(Screen.Uploader.routeFor(profileOwner)) },
                 )
