@@ -15,6 +15,8 @@ import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.core.sim.SimCarrierConfig
 import io.github.samolego.canta.core.sim.SimCardInfo
+import io.github.samolego.canta.util.ioDispatcher
+import io.github.samolego.canta.util.platformSynchronized
 import io.github.samolego.canta.core.sim.SimSlots
 import io.github.samolego.canta.core.sim.SimBlock
 import io.github.samolego.canta.core.sim.SimWrite
@@ -37,7 +39,6 @@ import io.github.samolego.canta.generated.resources.sim_section_target
 import io.github.samolego.canta.generated.resources.sim_section_override
 import io.github.samolego.canta.generated.resources.common_cancel
 import io.github.samolego.canta.generated.resources.common_confirm
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
@@ -62,8 +63,12 @@ private fun draftFromSimConfig(sim: SimCardInfo): SlotFormDraft {
 
 private object SimOperationState {
     private var running = false
-    @Synchronized fun begin(): Boolean { if (running) return false; running = true; return true }
-    @Synchronized fun end() { running = false }
+    fun begin(): Boolean = platformSynchronized(this) {
+        if (running) return@platformSynchronized false
+        running = true
+        true
+    }
+    fun end() = platformSynchronized(this) { running = false }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -123,7 +128,7 @@ fun SimCountryScreen(onNavigateBack: () -> Unit, platform: CantaPlatform) {
     }
     LaunchedEffect(refreshTrigger) {
         isLoadingSimCards = true; simCardsError = null
-        runCatching { withContext(Dispatchers.IO) { SimCarrierConfig.slots() } }
+        runCatching { withContext(ioDispatcher) { SimCarrierConfig.slots() } }
             .onSuccess { result -> when (result) {
                 is SimSlots.Loaded -> { simCards = result.slots; simCardsError = if (result.slots.isEmpty()) noUsableCardText else null }
                 is SimSlots.Blocked -> { simCards = emptyList(); simCardsError = when (result.reason) {
@@ -153,7 +158,7 @@ fun SimCountryScreen(onNavigateBack: () -> Unit, platform: CantaPlatform) {
             val countryCode = if (isCustomCountryCode) customCountryCode.takeIf { it.length == 2 } else selectedCountryCode
             coroutineScope.launch {
                 isApplyingConfig = true; activeAction = "save"
-                try { when (val result = withContext(Dispatchers.IO) { SimCarrierConfig.apply(sim.subId, countryCode, carrierName) }) {
+                try { when (val result = withContext(ioDispatcher) { SimCarrierConfig.apply(sim.subId, countryCode, carrierName) }) {
                     SimWrite.Ok -> { slotDrafts[sim.slot] = currentDraft(); pendingStatusMessage = savedText; refreshSimCards() }
                     is SimWrite.Refused -> error(result.message)
                 } } catch (e: Exception) {
@@ -167,7 +172,7 @@ fun SimCountryScreen(onNavigateBack: () -> Unit, platform: CantaPlatform) {
     val resetSim: (SimCardInfo) -> Unit = { sim ->
         if (!isApplyingConfig && SimOperationState.begin()) coroutineScope.launch {
             isApplyingConfig = true; activeAction = "reset"
-            try { when (val result = withContext(Dispatchers.IO) { SimCarrierConfig.reset(sim.subId) }) {
+            try { when (val result = withContext(ioDispatcher) { SimCarrierConfig.reset(sim.subId) }) {
                 SimWrite.Ok -> { pendingStatusMessage = resetDoneText; refreshSimCards(); slotDrafts.remove(sim.slot); selectedCountryCode = ""; customCountryCode = ""; isCustomCountryCode = false; selectedCarrier = null; customCarrierName = "" }
                 is SimWrite.Refused -> error(result.message)
             } } catch (e: Exception) {

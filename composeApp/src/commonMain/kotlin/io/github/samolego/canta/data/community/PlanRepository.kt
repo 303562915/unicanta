@@ -60,6 +60,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.encodeURLPathPart
 import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
