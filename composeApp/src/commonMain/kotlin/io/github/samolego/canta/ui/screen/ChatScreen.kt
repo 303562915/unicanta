@@ -187,6 +187,7 @@ import io.github.samolego.canta.generated.resources.chat_retracted
 import io.github.samolego.canta.generated.resources.chat_image_expired
 import io.github.samolego.canta.generated.resources.chat_scroll_latest
 import io.github.samolego.canta.generated.resources.chat_back
+import io.github.samolego.canta.generated.resources.gs_chat_info
 import io.github.samolego.canta.generated.resources.chat_search_open
 import io.github.samolego.canta.generated.resources.chat_search_close
 import io.github.samolego.canta.generated.resources.chat_search_hint
@@ -750,7 +751,7 @@ fun ChatScreen(
      */
     initialLastBody: String = "",
     memberCount: Int = 0,
-    onOpenGroupInfo: () -> Unit = {},
+    onOpenChatInfo: (isGroup: Boolean) -> Unit = {},
 
     /** 点头像/顶栏抬头，打开那个人的主页。 */
     onOpenProfile: (owner: String) -> Unit = {},
@@ -839,7 +840,7 @@ fun ChatScreen(
     /**
      * 本机收藏的这个会话的消息，收得最晚的在最后（见 `CantaSettings.chatSavedFlow`）。
      *
-     * 收藏只对自己可见：不进后端、不在群设置里，入口是长按菜单和顶栏那排的「收藏」格子。
+     * 收藏只对自己可见：长按消息收藏，私聊从聊天信息查看，群聊从顶栏的「收藏」查看。
      */
     savedMessages: List<ChatMessage> = emptyList(),
     /** 定位置顶/收藏消息到聊天记录中的原位置。 */
@@ -854,6 +855,8 @@ fun ChatScreen(
     noticeSeen: String = "",
     /** 点了公告的「知道了」或者关掉过横幅：把这条公告的指纹记到本机（由上层落盘）。 */
     onNoticeSeen: (String) -> Unit = {},
+    settingsAction: ChatSettingsAction? = null,
+    onSettingsActionHandled: () -> Unit = {},
 ) {
     // 下面这些提示都在点击回调 / 协程里赋值，那里读不了 stringResource，先在这里取好。
     val hintPinned = stringResource(Res.string.chat_hint_pinned)
@@ -941,6 +944,15 @@ fun ChatScreen(
     var showMore by remember { mutableStateOf(false) }
     var chatSearchOpen by rememberSaveable(conversationId) { mutableStateOf(false) }
     var chatSearchQuery by rememberSaveable(conversationId) { mutableStateOf("") }
+    var showSaved by rememberSaveable(conversationId) { mutableStateOf(false) }
+    LaunchedEffect(conversationId, settingsAction) {
+        when (settingsAction) {
+            ChatSettingsAction.Search -> chatSearchOpen = true
+            ChatSettingsAction.Saved -> showSaved = true
+            null -> return@LaunchedEffect
+        }
+        onSettingsActionHandled()
+    }
     /** 表情面板开没开：和 [showMore] 互斥，拉开一个就把另一个收回去。 */
     var showEmotions by remember { mutableStateOf(false) }
     /** @ 面板开没开：只有群聊才给这个入口，私聊 @ 谁都没有意义。 */
@@ -2593,7 +2605,7 @@ fun ChatScreen(
                 },
                 onSearchQueryChange = { chatSearchQuery = it },
                 onNavigateBack = onNavigateBack,
-                onOpenGroupInfo = onOpenGroupInfo,
+                onOpenGroupInfo = { onOpenChatInfo(grouped) },
 
                 onOpenProfile = onOpenProfile,
                 pinned = pinned,
@@ -3402,6 +3414,25 @@ fun ChatScreen(
             }
         }
     }
+    if (showSaved) {
+        Dialog(onDismissRequest = { showSaved = false }) {
+            Column(Modifier.clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface).padding(8.dp)) {
+                ChatMessageListCard(
+                    title = stringResource(Res.string.chat_saved_title),
+                    messages = savedMessages,
+                    emptyText = stringResource(Res.string.chat_saved_empty),
+                    onOpenMessage = { id ->
+                        showSaved = false
+                        jumpToMessage(id)
+                    },
+                    actionLabel = stringResource(Res.string.chat_jump_to_original),
+                )
+                TextButton(onClick = { showSaved = false }, modifier = Modifier.align(Alignment.End)) {
+                    Text(stringResource(Res.string.cancel))
+                }
+            }
+        }
+    }
     // 公告全文：横幅只放两三行，点开看完整那份。和群设置里编辑的是同一段文字。
     if (showAnnouncement) {
         Dialog(onDismissRequest = { showAnnouncement = false }) {
@@ -3475,11 +3506,11 @@ fun ChatScreen(
  */
 private enum class ChatHeaderSection { Chat, Announcement, Pinned, Saved }
 
+enum class ChatSettingsAction { Search, Saved }
+
 /**
- * 顶栏：回去的箭头 + 圆头像 + 名字（群聊挂人数）+ 右边一颗折叠按钮。
- *
- * 右边以前是两个圆按钮（通话 / 更多），现在合成一颗：灰底圆里一个实心三角，收着时朝下、展开时朝上。
- * 点开在顶栏下面铺一排入口——聊天 / 公告 / 置顶消息 / 收藏 / 设置，照微信、抖音的群聊：
+ * 私聊右侧只有三横线，直达聊天信息；查找和收藏从聊天信息返回当前会话处理。
+ * 群聊保留搜索和三角按钮，点开在顶栏下面铺一排入口——聊天 / 公告 / 置顶消息 / 收藏 / 设置：
  * 群公告、置顶消息这类"整个群都该看见"的东西从顶栏进，而不是藏在右上角某个菜单的第三项里。
  *
  * 公告、置顶、收藏三格右上角各有一颗红点：有内容就亮，一眼看出这个群有没有新公告、有没有置顶。
@@ -3535,7 +3566,7 @@ private fun ChatTopBar(
     val density = LocalDensity.current
     val compactHeader = with(density) { LocalWindowInfo.current.containerSize.width.toDp() < 380.dp }
     // 入口行开没开：那颗三角按钮是它的唯一开关。
-    var entriesOpen by rememberSaveable(conversationId) { mutableStateOf(false) }
+    var entriesOpen by rememberSaveable(conversationId, isGroup) { mutableStateOf(false) }
     // 入口行开着时，下面展开的是哪一块。默认 [ChatHeaderSection.Chat]＝什么都不展开。
     var section by rememberSaveable(conversationId, isGroup) { mutableStateOf(ChatHeaderSection.Chat) }
     val heading = if (isGroup && memberCount > 0) "$title ($memberCount)" else title
@@ -3610,50 +3641,69 @@ private fun ChatTopBar(
                     )
                 }
             }
-            FlBarButton(
-                glyph = FlGlyphs.search,
-                contentDescription = stringResource(
-                    if (searchOpen) Res.string.chat_search_close else Res.string.chat_search_open,
-                ),
-                onClick = { onSearchOpenChange(!searchOpen) },
-                size = 36.dp,
-                iconSize = 18.dp,
-                filled = false,
-            )
-            ChatFoldButton(
-                expanded = entriesOpen,
-                size = if (compactHeader) 32.dp else 36.dp,
-                dot = announcement.isNotBlank() ||
-                    pinnedMessages.isNotEmpty() ||
-                    savedMessages.isNotEmpty(),
-                onClick = {
-                    entriesOpen = !entriesOpen
-                    // 收起来时连展开的那一块也一起收掉：下次点开是干净的一排入口。
-                    if (!entriesOpen) section = ChatHeaderSection.Chat
-                },
-            )
+            if (isGroup) {
+                FlBarButton(
+                    glyph = FlGlyphs.search,
+                    contentDescription = stringResource(
+                        if (searchOpen) Res.string.chat_search_close else Res.string.chat_search_open,
+                    ),
+                    onClick = { onSearchOpenChange(!searchOpen) },
+                    size = 36.dp,
+                    iconSize = 18.dp,
+                    filled = false,
+                )
+                ChatFoldButton(
+                    expanded = entriesOpen,
+                    size = if (compactHeader) 32.dp else 36.dp,
+                    dot = announcement.isNotBlank() || pinnedMessages.isNotEmpty() || savedMessages.isNotEmpty(),
+                    onClick = {
+                        entriesOpen = !entriesOpen
+                        if (!entriesOpen) section = ChatHeaderSection.Chat
+                    },
+                )
+            } else {
+                FlBarButton(
+                    glyph = FlGlyphs.menu,
+                    contentDescription = stringResource(Res.string.gs_chat_info),
+                    onClick = onOpenGroupInfo,
+                    size = 44.dp,
+                    iconSize = 24.dp,
+                    filled = false,
+                )
+            }
         }
         AnimatedVisibility(visible = searchOpen) {
-            BasicTextField(
-                value = searchQuery,
-                onValueChange = onSearchQueryChange,
-                singleLine = true,
-                textStyle = TextStyle(fontSize = 14.sp, color = scheme.onSurface),
-                cursorBrush = SolidColor(ChatSendPink),
-                decorationBox = { inner ->
-                    Box {
-                        if (searchQuery.isEmpty()) Text(stringResource(Res.string.chat_search_hint), color = scheme.onSurfaceVariant, fontSize = 13.sp)
-                        inner()
-                    }
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .minimumInteractiveComponentSize()
-                    .semantics { contentDescription = Res.string.chat_search_hint.toString() }
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-            )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                val hint = stringResource(Res.string.chat_search_hint)
+                BasicTextField(
+                    value = searchQuery,
+                    onValueChange = onSearchQueryChange,
+                    singleLine = true,
+                    textStyle = TextStyle(fontSize = 14.sp, color = scheme.onSurface),
+                    cursorBrush = SolidColor(ChatSendPink),
+                    decorationBox = { inner ->
+                        Box {
+                            if (searchQuery.isEmpty()) Text(hint, color = scheme.onSurfaceVariant, fontSize = 13.sp)
+                            inner()
+                        }
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .minimumInteractiveComponentSize()
+                        .semantics { contentDescription = hint }
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                )
+                if (!isGroup) FlBarButton(
+                    glyph = FlGlyphs.close,
+                    contentDescription = stringResource(Res.string.chat_search_close),
+                    onClick = { onSearchOpenChange(false) },
+                    size = 44.dp,
+                    iconSize = 18.dp,
+                    filled = false,
+                )
+            }
         }
-        AnimatedVisibility(visible = entriesOpen) {
+        AnimatedVisibility(visible = isGroup && entriesOpen) {
             ChatHeaderEntries(
                 isGroup = isGroup,
                 section = section,
@@ -3683,7 +3733,7 @@ private fun ChatTopBar(
         }
         // 展开区的正文：公告全文、置顶消息、收藏，三块共用同一个位置，选哪块显示哪块。
         // 只在入口行开着时画——入口行收起来，下面这一块跟着一起收，不留一条没来由的卡片。
-        if (entriesOpen) {
+        if (isGroup && entriesOpen) {
             when (section) {
                 ChatHeaderSection.Announcement -> ChatAnnouncementCard(
                     text = announcement,
