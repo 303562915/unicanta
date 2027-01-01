@@ -3159,6 +3159,10 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="ts_rank_detail_title">Contribution score breakdown</string>
     <string name="ts_rank_detail_rule">Points = count × points per contribution</string>
     <string name="ts_rank_item">Activity</string>
+    <string name="ts_rank_group_content">Content</string>
+    <string name="ts_rank_group_community">Community</string>
+    <string name="ts_rank_group_fixes">Corrections</string>
+    <string name="ts_rank_group_support">Support</string>
     <string name="ts_rank_legacy_comments">Other reviews</string>
     <string name="ts_rank_legacy_fixes">Other fixes</string>
     <string name="ts_rank_count">Count</string>

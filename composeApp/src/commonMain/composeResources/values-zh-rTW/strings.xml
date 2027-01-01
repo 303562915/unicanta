@@ -2882,6 +2882,10 @@
     <string name="ts_rank_detail_title">貢獻分明細</string>
     <string name="ts_rank_detail_rule">每項得分 = 數量 × 單項分</string>
     <string name="ts_rank_item">貢獻項目</string>
+    <string name="ts_rank_group_content">內容貢獻</string>
+    <string name="ts_rank_group_community">社群互動</string>
+    <string name="ts_rank_group_fixes">修正貢獻</string>
+    <string name="ts_rank_group_support">支持項目</string>
     <string name="ts_rank_legacy_comments">未分類評價</string>
     <string name="ts_rank_legacy_fixes">未分類修正</string>
     <string name="ts_rank_count">數量</string>
