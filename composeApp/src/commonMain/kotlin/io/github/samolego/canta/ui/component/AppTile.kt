@@ -80,6 +80,8 @@ fun AppTile(
     onCheckChanged: (Boolean) -> Unit,
     /** 点这一行：弹详情小窗，还是直接开这个应用的详情页，由设置里的开关决定。 */
     onOpen: () -> Unit,
+    /** 长按应用卡片的非包名区域；包名自身仍保留长按复制。 */
+    onLongPress: (() -> Unit)? = null,
     /**
      * 点包名就复制它：列表里最常被拿去用的就是这串包名（贴到 AI 里问「这个能不能删」）。
      * 给了回调才画复制小图标，没给就还是一行纯文字。
@@ -131,7 +133,10 @@ fun AppTile(
         Row(
             modifier =
                     Modifier.fillMaxWidth()
-                            .clickable(onClick = onOpen)
+                            .combinedClickable(
+                                onClick = onOpen,
+                                onLongClick = onLongPress,
+                            )
                             .padding(
                                     start = 10.dp,
                                     end = 2.dp,

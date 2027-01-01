@@ -306,6 +306,15 @@ class PrivilegeChain(
 
     override val supportsTweakCommands: Boolean get() = active.supportsTweakCommands
 
+    override val supportsLauncherIconControl: Boolean
+        get() = active.supportsLauncherIconControl
+
+    override suspend fun launcherIconHidden(packageName: String): Boolean? =
+        active.launcherIconHidden(packageName)
+
+    override suspend fun setLauncherIconHidden(packageName: String, hidden: Boolean): TweakRun =
+        active.setLauncherIconHidden(packageName, hidden)
+
     override suspend fun runTweakCommand(script: String, timeoutMs: Long?): TweakRun =
         picked().runTweakCommand(script, timeoutMs)
 

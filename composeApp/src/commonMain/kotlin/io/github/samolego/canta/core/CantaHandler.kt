@@ -291,11 +291,20 @@ interface CantaHandler {
 
     /**
      * Runs [script] with `sh -c` as the privileged user (shell, or root when Shizuku/Sui runs as
-     * root) and returns what it printed. Only the tools pages call it, with fixed scripts shipped
-     * in `rom_tweaks.json` or the partition backup module; nothing typed by the user ever reaches it.
+     * root) and returns what it printed. Only fixed, app-generated commands reach this operation.
      * [timeoutMs] is an optional per-command ceiling; null keeps the route's default.
      */
     suspend fun runTweakCommand(script: String, timeoutMs: Long? = null): TweakRun =
+        TweakRun(ok = false, failure = TweakFailure.Unsupported)
+
+    /** Whether launcher component visibility can be changed through this handler. */
+    val supportsLauncherIconControl: Boolean get() = false
+
+    /** Current launcher-icon state; null when this package has no visible launcher component. */
+    suspend fun launcherIconHidden(packageName: String): Boolean? = null
+
+    /** Hides or restores launcher components without freezing or disabling the package itself. */
+    suspend fun setLauncherIconHidden(packageName: String, hidden: Boolean): TweakRun =
         TweakRun(ok = false, failure = TweakFailure.Unsupported)
 
     /**
