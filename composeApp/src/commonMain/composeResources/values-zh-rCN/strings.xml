@@ -1481,6 +1481,11 @@
     <string name="store_me_sold_hint">我发布的商品与码池</string>
     <string name="store_offer_offline">社区后端没连上，发布没发出去。</string>
     <string name="store_listed">已上架</string>
+    <string name="store_unlisted">已下架</string>
+    <string name="store_unlist">下架</string>
+    <string name="store_relist">重新上架</string>
+    <string name="store_unlist_confirm">确认下架「%1$s」？下架后将停止新兑换，保留已有订单和剩余库存。</string>
+    <string name="store_status_failed">未能确认商品状态，请刷新后重试。</string>
     <string name="store_offer_failed">没发出去：检查一下网络再试</string>
     <string name="store_kind_subscription">订阅</string>
     <string name="store_kind_invite">邀请码</string>
@@ -2556,6 +2561,7 @@
     <string name="ac_joined">已加入「%1$s」</string>
     <string name="ac_empty">还没有人发起众筹。</string>
     <string name="ac_enter_group">进群</string>
+    <string name="ac_enter_failed">进群失败，请确认使用的是发起或认筹时的账号，再重试。</string>
     <string name="ac_join">加入</string>
     <string name="ac_offline_publish">社区后端没连上，提交没发出去。</string>
     <string name="ac_published">已发起，合买群也建好了</string>

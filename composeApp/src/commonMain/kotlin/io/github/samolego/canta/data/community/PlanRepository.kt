@@ -3400,7 +3400,7 @@ class PlanRepository(
         if (viewer.isBlank() || rows.isEmpty()) return rows
         return rows.map { row ->
             val pledged = MySnapshotVotes.crowdPledged(viewer, row.id) == true
-            val created = MySnapshotVotes.crowdMine(viewer, row.id) == true
+            val created = row.authorId == viewer || MySnapshotVotes.crowdMine(viewer, row.id) == true
             if (!pledged && !created) row else row.copy(
                 pledged = row.pledged || pledged,
                 mine = row.mine || created,
@@ -5652,6 +5652,19 @@ class PlanRepository(
             invalidateCrowdSnapshot()
         }
         return edgeAnswer
+    }
+
+    /** 进群独立于认筹：不增加人数，只接受服务端确认过的会话号。 */
+    suspend fun enterCrowdGroup(id: Long): Long? {
+        if (id <= 0L) return null
+        val payload = buildJsonObject {
+            put("action", "enter")
+            put("p_id", id)
+        }.toString()
+        val text = edgeWrite.postJson("/api/v1/crowd-airports", payload, callerToken()) ?: return null
+        return runCatching {
+            json.parseToJsonElement(text).jsonObject["group_id"]?.jsonPrimitive?.longOrNull
+        }.getOrNull()?.takeIf { it > 0L }
     }
 
     /** 一行众筹；字段缺了就退回默认值，老回答仍然画得出来。 */

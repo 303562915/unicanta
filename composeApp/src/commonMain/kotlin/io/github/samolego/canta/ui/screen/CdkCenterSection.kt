@@ -224,6 +224,8 @@ internal fun CdkCenterSection(
     onShelfChanged: (() -> Unit)? = null,
     /** 宿主下拉刷新时递增；变化后重拉我的码与积分明细。 */
     refreshKey: Int = 0,
+    sellerCard: (@Composable (PointOffer) -> Unit)? = null,
+    sellerOffers: List<PointOffer>? = null,
 ) {
     val txtOfflineNote = stringResource(Res.string.cdk_offline_note)
     val scope = rememberCoroutineScope()
@@ -367,7 +369,7 @@ internal fun CdkCenterSection(
 
     // 「我发布的」那一栏：自己挂的（卖家视角，卡上显示「你的」「已兑 N」）。
     // 「商城商品」那一栏：只列别人挂的——自己挂的归发布侧，不在两处重复出现。
-    val mineOffers = displayOffers.filter { it.mine }
+    val mineOffers = sellerOffers ?: displayOffers.filter { it.mine }
     val visibleOffers = if (pane == CdkPane.SHOP) displayOffers.filter { !it.mine } else displayOffers
 
     Column(
@@ -479,7 +481,7 @@ internal fun CdkCenterSection(
                 )
 
                 else -> mineOffers.forEach { offer ->
-                    CdkOfferCard(
+                    if (sellerCard != null) sellerCard(offer) else CdkOfferCard(
                         offer = offer,
                         balance = shownBalance,
                         // 自己挂的不可能兑换自己：卡上走的是 offer.mine 那一支，按钮根本不出现。

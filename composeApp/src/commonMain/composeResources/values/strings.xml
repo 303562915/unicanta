@@ -1546,6 +1546,11 @@
     <string name="store_me_sold_hint">My listings and code pool</string>
     <string name="store_offer_offline">Community backend unreachable — the listing wasn't sent.</string>
     <string name="store_listed">Listed</string>
+    <string name="store_unlisted">Unlisted</string>
+    <string name="store_unlist">Unlist</string>
+    <string name="store_relist">Relist</string>
+    <string name="store_unlist_confirm">Unlist “%1$s”? New redemptions will stop. Existing orders and remaining stock will be kept.</string>
+    <string name="store_status_failed">Could not confirm the change. Refresh and try again.</string>
     <string name="store_offer_failed">Not sent: check the network and retry</string>
     <string name="store_kind_subscription">Subscription</string>
     <string name="store_kind_invite">Invite code</string>
@@ -2620,6 +2625,7 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="ac_joined">Joined «%1$s»</string>
     <string name="ac_empty">No one has started a group buy yet.</string>
     <string name="ac_enter_group">Enter group</string>
+    <string name="ac_enter_failed">Could not enter the group. Check that you are using the account that started or joined this group buy and try again.</string>
     <string name="ac_join">Join</string>
     <string name="ac_offline_publish">Community backend unreachable — the submission wasn't sent.</string>
     <string name="ac_published">Submitted — the group buy chat is ready too</string>

@@ -88,6 +88,12 @@ import io.github.samolego.canta.generated.resources.store_checkin_failed
 import io.github.samolego.canta.generated.resources.store_copied
 import io.github.samolego.canta.generated.resources.store_err_shelf
 import io.github.samolego.canta.generated.resources.store_listed
+import io.github.samolego.canta.generated.resources.store_unlisted
+import io.github.samolego.canta.generated.resources.store_unlist
+import io.github.samolego.canta.generated.resources.store_relist
+import io.github.samolego.canta.generated.resources.store_unlist_confirm
+import io.github.samolego.canta.generated.resources.store_status_failed
+import io.github.samolego.canta.generated.resources.store_sold_out
 import io.github.samolego.canta.generated.resources.store_loading_mine
 import io.github.samolego.canta.generated.resources.store_loading_orders
 import io.github.samolego.canta.generated.resources.store_mine_empty
@@ -172,6 +178,7 @@ private data class StoreSnapshot(
     val balance: Long = 0L,
     val offers: List<PointOffer> = emptyList(),
     val orders: List<PointOrder> = emptyList(),
+    val myOffers: List<PointOffer> = offers.filter { it.mine },
 )
 
 /** 商城这一屏在 [ScreenCache] 里的键：每人一格。 */
@@ -283,9 +290,10 @@ internal fun StoreScreen(
         // 切过去回顶部后，底栏该露出来，别停在上一 tab 藏起来的状态。
         dock.show()
     }
-    // 货架按「谁挂的」分出一份自己挂的（卖家视角，只在「我发布的」那一栏画）：在 LazyColumn 里
-    // 现 filter 会每次重组都新建一份。买家侧那一份不再由这一屏画，归下面 `CdkCenterSection(SHOP)`。
-    val mineOffers = remember(offers) { offers.filter { it.mine } }
+    // 管理列表包含本人主动下架的商品，不受公共货架排序和数量限制。
+    var mineOffers by remember(who) { mutableStateOf(cached?.myOffers.orEmpty()) }
+    var pendingUnlist by remember(who, cdk) { mutableStateOf<PointOffer?>(null) }
+    var changing by remember(who, cdk) { mutableStateOf<PointOffer?>(null) }
 
     // 下面这些提示在协程 / 回调里赋值，那里读不了 stringResource，先在这里取好。
     val txtErrShelf = stringResource(Res.string.store_err_shelf)
@@ -298,6 +306,43 @@ internal fun StoreScreen(
     val txtOfferOffline = stringResource(Res.string.store_offer_offline)
     val txtListed = stringResource(Res.string.store_listed)
     val txtOfferFailed = stringResource(Res.string.store_offer_failed)
+    val txtUnlisted = stringResource(Res.string.store_unlisted)
+    val txtStatusFailed = stringResource(Res.string.store_status_failed)
+    LaunchedEffect(who, cdk, changing) {
+        val offer = changing ?: return@LaunchedEffect
+        val listed = !offer.active
+        try {
+            if (cdk?.setListed(offer.id, listed) == true) {
+                mineOffers = mineOffers.map { if (it.id == offer.id) it.copy(active = listed) else it }
+                if (!listed) offers = offers.filterNot { it.id == offer.id }
+                ScreenCache.put(storeCacheKey(who), StoreSnapshot(balance, offers, orders, mineOffers))
+                platform.showMessage(if (listed) txtListed else txtUnlisted)
+            } else {
+                platform.showMessage(txtStatusFailed)
+            }
+            reloadKey++
+        } finally {
+            changing = null
+        }
+    }
+    val onManage: (PointOffer) -> Unit = { offer ->
+        if (changing == null && offer.mine) {
+            if (offer.active) pendingUnlist = offer else changing = offer
+        }
+    }
+    pendingUnlist?.let { offer ->
+        CantaDialog(
+            title = stringResource(Res.string.store_unlist),
+            onDismissRequest = { pendingUnlist = null },
+            buttons = {
+                TextButton(onClick = { pendingUnlist = null }) { Text(stringResource(Res.string.cancel)) }
+                Button(onClick = {
+                    pendingUnlist = null
+                    changing = offer
+                }) { Text(stringResource(Res.string.store_unlist)) }
+            },
+        ) { Text(stringResource(Res.string.store_unlist_confirm, offer.title)) }
+    }
     // 余额 / 签到状态 / 奖励值只读一次；用户从「每日签到」页点按钮后，才调用 checkIn 写入。
     LaunchedEffect(cdk, who, walletKey) {
         val store = cdk
@@ -345,6 +390,8 @@ internal fun StoreScreen(
                 // 就地合并：价格、库存没变的商品沿用旧实例，货架不整块重画。
                 val merged = stableMerge(offers, shelf.offers) { it.id }
                 if (merged !== offers) offers = merged
+                val mergedMine = stableMerge(mineOffers, shelf.myOffers) { it.id }
+                if (mergedMine !== mineOffers) mineOffers = mergedMine
                 error = null
             } else {
                 // 这一趟挂了要留一句话：空货架照画就成了「还没有人挂东西」，那是假话（与 CDK 那块同一个口径）。
@@ -354,9 +401,9 @@ internal fun StoreScreen(
             // 所以只在真答了的时候替换。
             store.myOrders()?.let { orders = it }
             // 存回本地：下次进来先画这一份，再等网络顶上去。
-            // 空货架不写：一次失败/空响应不该把已经看到的商品从本地抹掉。
-            if (offers.isNotEmpty()) {
-                ScreenCache.put(storeCacheKey(who), StoreSnapshot(balance, offers, orders))
+            // 成功的空货架也要保存：最后一件商品可能刚被下架。
+            if (shelf != null || offers.isNotEmpty()) {
+                ScreenCache.put(storeCacheKey(who), StoreSnapshot(balance, offers, orders, mineOffers))
             }
         } finally {
             loading = false
@@ -592,7 +639,12 @@ internal fun StoreScreen(
                             }
 
                             items(mineOffers, key = { "mine-${it.id}" }) { offer ->
-                                SellerOfferCard(offer = offer, inset = 16.dp)
+                                SellerOfferCard(
+                                    offer = offer,
+                                    inset = 16.dp,
+                                    busy = changing != null || cdk == null,
+                                    onManage = { onManage(offer) },
+                                )
                             }
 
                             // 一件没挂的时候不画这句：上面的空状态和下面 CDK 的空状态已经把「贴上来换积分」
@@ -619,6 +671,15 @@ internal fun StoreScreen(
                                     wallet = wallet,
                                     onWalletChanged = { walletKey++ },
                                     shelfOffers = offers,
+                                    sellerOffers = mineOffers,
+                                    sellerCard = { offer ->
+                                        SellerOfferCard(
+                                            offer = offer,
+                                            inset = 0.dp,
+                                            busy = changing != null || cdk == null,
+                                            onManage = { onManage(offer) },
+                                        )
+                                    },
                                     shelfLoading = shelfLoading,
                                     shelfError = error,
                                     onShelfChanged = { reloadKey++ },
@@ -1062,7 +1123,12 @@ private fun Note(text: String, inset: Dp) {
  * 换成一行「已进账」：挂上去之后能一眼看出这件东西值不值得补货。
  */
 @Composable
-private fun SellerOfferCard(offer: PointOffer, inset: Dp) {
+private fun SellerOfferCard(
+    offer: PointOffer,
+    inset: Dp,
+    busy: Boolean,
+    onManage: () -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
     val earned = offer.price * offer.sold
     Column(
@@ -1094,6 +1160,21 @@ private fun SellerOfferCard(offer: PointOffer, inset: Dp) {
                     .background(scheme.secondaryContainer)
                     .padding(horizontal = 5.dp, vertical = 1.dp),
             )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(when {
+                    !offer.active -> Res.string.store_unlisted
+                    offer.soldOut -> Res.string.store_sold_out
+                    else -> Res.string.store_listed
+                }),
+                style = MaterialTheme.typography.labelSmall,
+                color = if (offer.active) scheme.primary else scheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(enabled = !busy && offer.mine, onClick = onManage) {
+                Text(stringResource(if (offer.active) Res.string.store_unlist else Res.string.store_relist))
+            }
         }
         Text(
             text = buildString {

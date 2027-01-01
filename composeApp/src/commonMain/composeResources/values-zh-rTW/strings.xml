@@ -1484,6 +1484,11 @@
     <string name="store_me_sold_hint">我發佈的商品與碼池</string>
     <string name="store_offer_offline">社群後端沒連上，發佈沒發出去。</string>
     <string name="store_listed">已上架</string>
+    <string name="store_unlisted">已下架</string>
+    <string name="store_unlist">下架</string>
+    <string name="store_relist">重新上架</string>
+    <string name="store_unlist_confirm">確認下架「%1$s」？下架後將停止新兌換，保留已有訂單和剩餘庫存。</string>
+    <string name="store_status_failed">未能確認商品狀態，請重新整理後再試。</string>
     <string name="store_offer_failed">沒發出去：檢查網路後再試</string>
     <string name="store_kind_subscription">訂閱</string>
     <string name="store_kind_invite">邀請碼</string>
@@ -2434,6 +2439,7 @@
     <string name="ac_joined">已加入「%1$s」</string>
     <string name="ac_empty">還沒有人發起合購。</string>
     <string name="ac_enter_group">進群</string>
+    <string name="ac_enter_failed">進群失敗，請確認使用的是發起或認購時的帳號，再重試。</string>
     <string name="ac_join">加入</string>
     <string name="ac_offline_publish">社群後端沒連上，提交沒發出去。</string>
     <string name="ac_published">已發起，合購群也建好了</string>
