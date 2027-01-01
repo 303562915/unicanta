@@ -162,8 +162,11 @@ internal fun HaokaUpdatesScreen(
             PullToRefreshBox(
                 isRefreshing = isRefreshing,
                 onRefresh = {
-                    isRefreshing = true
-                    reloadKey++
+                    // 首次加载仍可能回退到磁盘缓存，不用强刷取消它。
+                    if (!loading && !isRefreshing) {
+                        isRefreshing = true
+                        reloadKey++
+                    }
                 },
                 state = pullState,
                 modifier = Modifier.fillMaxWidth().weight(1f),
