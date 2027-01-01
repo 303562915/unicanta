@@ -361,11 +361,28 @@ class CdkStore(private val rpc: CommunityRpc) {
         }.toString()
         return fetch(OFFERS_PATH, body, proof) { text ->
             val o = json.parseToJsonElement(text).jsonObject
+            val offers = o["offers"]?.jsonArray?.map(::parseShelfOffer) ?: return@fetch null
             PointShelf(
                 balance = o["balance"]?.jsonPrimitive?.longOrNull ?: 0L,
-                offers = o["offers"]?.jsonArray?.map(::parseShelfOffer).orEmpty(),
+                offers = offers,
+                myOffers = (o["my_offers"]?.jsonArray?.map(::parseShelfOffer) ?: offers).filter { it.mine },
             )
         }
+    }
+
+    suspend fun setListed(offerId: Long, listed: Boolean): Boolean {
+        val proof = rpc.token()
+        if (proof.isBlank() || offerId <= 0) return false
+        val body = buildJsonObject {
+            put("p_offer_id", offerId)
+            put("p_active", listed)
+        }.toString()
+        return fetch("$OFFERS_PATH/status", body, proof) { text ->
+            val o = json.parseToJsonElement(text).jsonObject
+            o["ok"]?.jsonPrimitive?.booleanOrNull == true &&
+                o["id"]?.jsonPrimitive?.longOrNull == offerId &&
+                o["active"]?.jsonPrimitive?.booleanOrNull == listed
+        } == true
     }
 
     /**

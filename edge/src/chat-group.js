@@ -319,29 +319,10 @@ async function groupSetSendLocked(env, me, payload) {
   if (!owner?.ok) return jsonResponse(false, 200);
 
   const locked = toBool(payload.locked) ? 1 : 0;
-  const current = await env.DB.prepare(
-    "SELECT send_locked FROM conversation_settings WHERE conversation_id = ?1 LIMIT 1",
-  ).bind(conversationId).first();
-  const wasLocked = Number(current?.send_locked ?? 0) === 1 ? 1 : 0;
-  if (wasLocked === locked) return jsonResponse(true, 200);
-
-  const at = canonicalUtc(Date.now());
-  const messageId = await allocateId(env, "next_message");
-  const body = locked
-    ? "群主开启了全员禁言\n全群禁言，仅群主可发言"
-    : "群主关闭了全员禁言\n群成员可以发言";
-  await env.DB.batch([
-    env.DB.prepare(
-      `INSERT INTO conversation_settings (conversation_id, send_locked) VALUES (?1, ?2)
-       ON CONFLICT(conversation_id) DO UPDATE SET send_locked = excluded.send_locked`,
-    ).bind(conversationId, locked),
-    env.DB.prepare(
-      `INSERT INTO messages (id, conversation_id, sender, sender_name, body, created_at, removed, kind, mentions_json, reply_to)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, 'system', '[]', NULL)`,
-    ).bind(messageId, conversationId, me, "系统", body, at),
-    env.DB.prepare("UPDATE conversations SET last_message_at = ?1 WHERE id = ?2").bind(at, conversationId),
-  ]);
-  await notifyChatRoom(env, conversationId, { type: "message", conversation_id: conversationId, id: messageId });
+  await env.DB.prepare(
+    `INSERT INTO conversation_settings (conversation_id, send_locked) VALUES (?1, ?2)
+     ON CONFLICT(conversation_id) DO UPDATE SET send_locked = excluded.send_locked`,
+  ).bind(conversationId, locked).run();
   return jsonResponse(true, 200);
 }
 
@@ -380,6 +361,11 @@ async function conversationLeave(env, me, payload) {
     "SELECT count(*) AS n FROM conversation_members WHERE conversation_id = ?1",
   ).bind(conversationId).first();
   if ((Number(remaining?.n ?? 0) || 0) === 0) {
+    // 众筹仍引用这个群号：只退出本人，保留空群、设置和历史消息。
+    const crowd = await env.DB.prepare(
+      'SELECT 1 AS ok FROM crowd_airports_visible WHERE group_id = ?1 LIMIT 1',
+    ).bind(String(conversationId)).first();
+    if (crowd?.ok) return jsonResponse(true, 200);
     await env.DB.batch([
       env.DB.prepare("DELETE FROM message_hidden WHERE message_id IN (SELECT id FROM messages WHERE conversation_id = ?1)").bind(conversationId),
       env.DB.prepare("DELETE FROM messages WHERE conversation_id = ?1").bind(conversationId),

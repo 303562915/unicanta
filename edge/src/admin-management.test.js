@@ -314,6 +314,50 @@ describe("admin management — 用户修正提交筛选", () => {
 });
 
 describe("admin management — 称号贡献排行榜", () => {
+  it("个人名次覆盖前 20 名之外，公开榜不泄露榜外记录，也不为零分编造排名", async () => {
+    const env = makeEnv({ IDENTITY_HMAC_SECRET: "fixture-title-ranking-identity-secret-12345" });
+    seedUser(env);
+    const token = "fixture-ranking-viewer-token";
+    const fingerprint = await hmacFingerprint(env.IDENTITY_HMAC_SECRET, "token", token);
+    env.DB.run("UPDATE identity_credential_fingerprint SET fingerprint = ? WHERE user_id = '10001'", fingerprint);
+    const board = async (signed = true) => {
+      const response = await readTitles(new Request("https://edge.test/api/v1/title-leaderboard", {
+        headers: signed ? { "X-Canta-Token": token } : {},
+      }), env);
+      expect(response.status).toBe(200);
+      return response.json();
+    };
+    const empty = await board();
+    expect(empty.me).toMatchObject({ owner: "10001", name: "Alice", rank: 0, score: 0 });
+    expect(empty.weights).toEqual({ plans: 4, comments: 1, fixes: 3, posts: 2, sponsors: 5 });
+    env.DB.run(`INSERT INTO comments (id, kind, target, author, author_id, device_model, system_name, body, created_at, origin)
+                VALUES ('990001', 'plan', '1', 'Alice', '10001', 'Pixel', 'Android', 'hello', ?, 'local')`, S);
+    const listed = await board();
+    expect(listed.me).toEqual(listed.items.find((item) => item.owner === "10001"));
+    expect(listed.me).toMatchObject({ score: 1, comments: 1 });
+    for (let i = 0; i < 24; i++) {
+      const owner = String(80000 + i);
+      env.DB.run("INSERT INTO identity_principal (user_id, display_name, created_at, last_seen_at) VALUES (?, ?, ?, ?)",
+        owner, i === 0 ? "   " : `Person ${i}`, S24, S24);
+      env.DB.run(`INSERT INTO description_fixes (id, pkg, body, note, author, author_id, applied, created_at, updated_at)
+                  VALUES (?, ?, 'body', '', 'Person', ?, 0, ?, ?)`, owner, `pkg.${i}`, owner, S, S);
+    }
+    const outside = await board();
+    expect(outside.me).toMatchObject({ rank: listed.me.rank + 23, score: 1, comments: 1 });
+    expect(outside.items).toHaveLength(20);
+    expect(outside.items.some((item) => item.owner === "10001")).toBe(false);
+    const anonymous = await board(false);
+    expect(anonymous.me).toBeNull();
+    expect(anonymous.items).toEqual(outside.items);
+    expect(outside.total).toBe(listed.total + 23);
+    expect(anonymous.total).toBe(outside.total);
+    env.DB.run("UPDATE identity_principal SET display_name = '　' WHERE user_id = '10001'");
+    const unnamed = await board();
+    expect(unnamed.me).toMatchObject({ rank: 0, comments: 1, score: 1 });
+    expect(unnamed.total).toBe(outside.total - 1);
+    expect(unnamed.items).toEqual(outside.items);
+  });
+
   it("真实 D1 schema 上聚合贡献者并混入榜单示例账号", async () => {
     const env = makeEnv();
     seedUser(env);

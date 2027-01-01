@@ -173,6 +173,9 @@ import io.github.samolego.canta.generated.resources.msg_search_no_update
 import io.github.samolego.canta.generated.resources.msg_followed_person
 import io.github.samolego.canta.generated.resources.msg_inbox_comment_hearts
 import io.github.samolego.canta.generated.resources.msg_inbox_empty
+import io.github.samolego.canta.generated.resources.msg_inbox_cached
+import io.github.samolego.canta.generated.resources.msg_inbox_overview
+import io.github.samolego.canta.generated.resources.msg_inbox_unavailable
 import io.github.samolego.canta.generated.resources.msg_inbox_plan_comments
 import io.github.samolego.canta.generated.resources.msg_inbox_plan_hearts
 import io.github.samolego.canta.generated.resources.msg_inbox_replies
@@ -475,24 +478,16 @@ fun MessagesScreen(
     // 这一页每次被导航进来都是新实例，`remember` 跟着一起没了——所以快照放在
     // [ConversationCache] 那个进程级对象里，而不是这里的 `remember` 中。
     //
-    // `getRecent()` 兜第一帧：调用方是从 `DeviceIdentity.current(...)` 异步取身份的，
-    // 第一帧的 `owner` 是空串，按它查必然查不到。这台设备的身份是它自己生成的，
-    // 缓存里通常只有一份，拿它顶上是对的。
-    val cached = remember { ConversationCache.get(owner) ?: ConversationCache.getRecent() }
-    // `loading` 只看「手上有没有东西可画」，不看「第一趟请求回来没有」：缓存里已经有会话时，
-    // 断网也照样立刻画出来（见下面那份 `cached`），不再顶着加载态等一个永远不会成功的请求。
-    // 真正空手时才走加载态，那一段只画顶栏和互动消息那一行，不画那两个群。
-    var loading by remember {
+    // 等本机身份就绪后只读该账号的快照，避免离线换号时保留上一人的列表。
+    val cached = remember(owner) { ConversationCache.get(owner) }
+    var loading by remember(owner) {
         mutableStateOf(cached == null || cached.conversations.isEmpty())
     }
-    var conversations by remember {
+    var conversations by remember(owner) {
         mutableStateOf(sortedConversations(cached?.conversations.orEmpty()))
     }
     var followers by remember(owner) {
-        mutableStateOf(
-            if (owner.isNotEmpty()) ConversationCache.get(owner)?.followers.orEmpty()
-            else emptyList(),
-        )
+        mutableStateOf(cached?.followers.orEmpty())
     }
     var followersLoadError by remember(owner) { mutableStateOf<String?>(null) }
     var contactsCacheStale by remember(owner) { mutableStateOf(false) }
@@ -647,15 +642,6 @@ fun MessagesScreen(
         loadBusy = true
         // Refresh keeps cached contacts visible; retain their stale context until this request resolves.
         try {
-            // 首帧读到的那份可能来自 `getRecent()`，也可能什么都没读到（第一次装、刚清过缓存）。
-            // 这里再按真正的 owner 补一次：补到了就先铺上，画面不闪；补不到才转圈。
-            if (reloads == 0 && conversations.isEmpty()) {
-                ConversationCache.get(owner)?.let { snapshot ->
-                    conversations = sortedConversations(snapshot.conversations)
-                    followers = snapshot.followers
-                }
-                loading = conversations.isEmpty()
-            }
             // 页面会继续使用上一份联系人缓存，因此刷新期间保留 stale/error 标记，等关注请求的本轮
             // 结果出来后再统一替换，避免提示闪空。
             // `loadError` 不在这里清：清了的话，一次持续的失败会让那行原因在每次刷新开头先消失、
@@ -663,15 +649,11 @@ fun MessagesScreen(
             //
             // 轮询那一趟带 since（本地列表里最新的那个最后活跃时间），后端只回有动静的会话。
             // 列表还是空的（第一次装、刚清过缓存）时 since 是 null，那就是全量。
-            val chats = repository.conversationsFor(owner, since)
-            // 逐句判成败：三个请求共用一个 `lastError`，最后一句的结果会盖掉前面的。
-            // 以前只看最后一句，结果「关注列表没拉到」也会让会话列表那份缓存不写——下次从聊天页
-            // 退回来，内存里还是空的，于是又转一次圈。会话列表拿到就是拿到，跟另外两句无关。
-            val chatsFailed = repository.lastError != null
+            // 断网时 lastError 也是 null；只认本次返回值，避免把断网当成全量空列表落盘。
+            val chats = repository.conversationsForOrNull(owner, since)
             // 失败不能盖掉缓存；增量结果为空只表示「没有新消息」，也保留旧列表。
             // 成功的全量结果为空则代表会话确实已被移除，必须删掉本地快照，避免被踢用户重启后又看到旧群入口。
-            val keepLocal = chatsFailed || (since != null && chats.isEmpty() && conversations.isNotEmpty())
-            if (!keepLocal) {
+            if (chats != null && (since == null || chats.isNotEmpty())) {
                 // 按会话号 upsert 而不是整份替换：增量那一趟只回来几个会话，整份替换等于把没动静的
                 // 几十行全删掉。内容没变的行沿用原对象，刷新时那几行不会被当成新行重新组合
                 // （长按菜单开着、手指正按着的时候尤其要紧）。
@@ -1207,6 +1189,7 @@ fun MessagesScreen(
                     dragPx = travelPx
                     refreshing = true
                     loadBusy = true
+                    onRetryInboxSummary()
                     reloads++
                 } else if (dragPx > 0f) {
                     animate(initialValue = dragPx, targetValue = 0f) { value, _ -> dragPx = value }
@@ -1296,11 +1279,8 @@ fun MessagesScreen(
                                     circle = UnreadRed,
                                     title = stringResource(Res.string.msg_interactions),
                                     subtitle = inboxPreview.ifBlank {
-                                        when {
-                                            inboxSummaryError -> stringResource(Res.string.msg_backend_no_messages, "CF inbox refresh failed")
-                                            inboxSummary != null -> inboxLine(inboxSummary ?: InboxSummary.EMPTY)
-                                            else -> stringResource(Res.string.msg_inbox_empty)
-                                        }
+                                        if (inboxSummary != null) inboxLine(inboxSummary)
+                                        else stringResource(Res.string.msg_inbox_overview)
                                     },
                                     unread = inboxUnread,
                                     // 有未读时这一行**不消失**：删了它，等于把"有人回复我"这件事藏起来。
@@ -1319,9 +1299,12 @@ fun MessagesScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(
-                                        text = stringResource(Res.string.msg_backend_no_messages, "CF inbox refresh failed"),
+                                        text = stringResource(
+                                            if (inboxSummary != null) Res.string.msg_inbox_cached
+                                            else Res.string.msg_inbox_unavailable,
+                                        ),
                                         fontSize = 10.sp,
-                                        color = scheme.error,
+                                        color = scheme.onSurfaceVariant,
                                         modifier = Modifier.weight(1f),
                                     )
                                     TextButton(onClick = onRetryInboxSummary) {

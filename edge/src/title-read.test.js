@@ -146,6 +146,36 @@ describe("title leaderboard", () => {
     expect(board.items[0].titles[0]).toMatchObject({ key: "author", label: "方案作者" });
   });
 
+  it("includes the current user's complete breakdown and true rank outside the public top 20", () => {
+    const base = Array.from({ length: 25 }, (_, index) => ({
+      owner: String(10000 + index), name: `User ${index}`, rank: index + 1, total: 27,
+      plans: index === 24 ? 1 : 25 - index, comments: index === 24 ? 1 : 0,
+      fixes: 0, posts: 0, sponsors: 0,
+    }));
+    base.push({ owner: "99999", name: "", rank: 0, total: 27, plans: 500, comments: 0, fixes: 0, posts: 0, sponsors: 0 });
+    const board = leaderboardBody(base, new Map(), [], "10024");
+    expect(board.total).toBe(27);
+    expect(board.items).toHaveLength(20);
+    expect(board.items.some((entry) => entry.owner === "10024")).toBe(false);
+    expect(board.me).toMatchObject({ owner: "10024", rank: 25, score: 5, plans: 1, comments: 1 });
+    expect(board.weights).toEqual({ plans: 4, comments: 1, fixes: 3, posts: 2, sponsors: 5 });
+    expect(leaderboardBody(base, new Map(), [], "").me).toBeNull();
+    const empty = leaderboardBody([{ owner: "10001", name: "Alice", rank: 1, total: 1 }], new Map(), [], "10002");
+    expect(empty.me).toMatchObject({ owner: "10002", rank: 0, score: 0 });
+  });
+
+  it("reports a failed ranking query instead of returning a zero-score profile", async () => {
+    const db = await boundDb();
+    const prepare = db.prepare.bind(db);
+    db.prepare = (sql) => {
+      if (sql.includes("WITH plan_counts")) throw new Error("ranking unavailable");
+      return prepare(sql);
+    };
+    const { status, body } = await get(db, "/api/v1/title-leaderboard", { token: TOKEN });
+    expect(status).toBe(503);
+    expect(body).toEqual({ error: "read_failed" });
+  });
+
   it("rejects unknown query parameters on the leaderboard", async () => {
     const db = new FakeTitlesD1();
     expect((await get(db, "/api/v1/title-leaderboard?owner=10000")).status).toBe(400);

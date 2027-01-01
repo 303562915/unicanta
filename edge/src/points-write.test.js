@@ -213,6 +213,14 @@ class FakeD1 {
       });
       return { rows: [{ id }], changes: 1 };
     }
+    if (sql.includes("INSERT INTO point_offer_listing")) {
+      const [active, updatedAt, id, sellerId] = args;
+      const offer = this.offers.get(Number(id));
+      if (!offer?.active || offer.seller_id !== sellerId) return { rows: [], changes: 0 };
+      this.listings ??= new Map();
+      this.listings.set(Number(id), { listed: Number(active), updated_at: updatedAt });
+      return { rows: [{ offer_id: Number(id) }], changes: 1 };
+    }
     if (sql.includes("INSERT INTO point_offer_codes")) {
       const [offerId, json] = args;
       let changes = 0;
@@ -239,15 +247,24 @@ class FakeD1 {
       const offer = this.offers.get(Number(args[0]));
       if (!offer) return { rows: [], changes: 0 };
       const hasPool = [...this.codes.values()].some((row) => row.offer_id === offer.id) ? 1 : 0;
-      return { rows: [{ ...offer, has_pool: hasPool }], changes: 0 };
+      const listed = this.listings?.get(offer.id)?.listed !== 0;
+      return { rows: [{ ...offer, active: offer.active && listed, has_pool: hasPool }], changes: 0 };
     }
-    if (sql.includes("FROM point_offers") && sql.includes("WHERE active = 1")) {
+    if (sql.includes("FROM point_offers") && sql.includes("WHERE active = 1") && sql.includes("ORDER BY price ASC")) {
       const rows = [...this.offers.values()]
-        .filter((offer) => offer.active === 1)
+        .filter((offer) => offer.active === 1 && this.listings?.get(offer.id)?.listed !== 0)
         .sort((left, right) => (left.price - right.price)
           || (left.created_at < right.created_at ? 1 : left.created_at > right.created_at ? -1 : 0)
           || (right.id - left.id))
         .map((offer) => ({ ...offer }));
+      return { rows, changes: 0 };
+    }
+    if (sql.includes("FROM point_offers") && sql.includes("WHERE seller_id = ?")) {
+      const sellerId = args[0];
+      const rows = [...this.offers.values()]
+        .filter((offer) => offer.seller_id === sellerId && offer.active === 1)
+        .sort((left, right) => right.id - left.id)
+        .map((offer) => ({ ...offer, active: this.listings?.get(offer.id)?.listed !== 0 }));
       return { rows, changes: 0 };
     }
     if (sql.includes("UPDATE point_offer_codes") && sql.includes("SET claimed_by = ?")) {
@@ -554,6 +571,41 @@ describe("point-offers 货架", () => {
   });
 });
 
+describe("point-offers/status", () => {
+  const path = "/api/v1/point-offers/status";
+  it("本人下架后仅自己可管理，重复下架不改库存，重新上架可兑换", async () => {
+    const db = new FakeD1();
+    const id = db.seedOffer({ codes: ["POOL-A", "POOL-B"] });
+    db.grant(USER_ID, 200);
+    const change = (active) => send(db, path, { token: SELLER_TOKEN, body: { p_offer_id: id, p_active: active } });
+    const shelf = (token) => send(db, "/api/v1/point-offers", { token, body: {} });
+    const buy = () => send(db, "/api/v1/point-offers/redeem", { token: TOKEN, body: { p_offer_id: id } });
+    expect((await buy()).json.ok).toBe(true);
+    for (let i = 0; i < 2; i++) expect((await change(false)).json).toEqual({ ok: true, id, active: false });
+    expect((await shelf(TOKEN)).json).toMatchObject({ offers: [], my_offers: [] });
+    const mine = (await shelf(SELLER_TOKEN)).json.my_offers;
+    expect(mine).toMatchObject([{ id, mine: true, active: false, stock: 1, sold: 1 }]);
+    expect(mine[0]).not.toHaveProperty('deliverable');
+    expect((await buy()).json.ok).toBe(false);
+    expect(db.balanceOf(USER_ID)).toBe(100);
+    expect(db.orders[0].deliverable).toBe('POOL-A');
+    expect((await change(true)).json.active).toBe(true);
+    expect((await shelf(TOKEN)).json.offers[0].id).toBe(id);
+    expect((await buy()).json.code).toBe('POOL-B');
+  });
+  it("校验本人、参数和管理员下架状态", async () => {
+    const db = new FakeD1();
+    const id = db.seedOffer({ codes: ['A'] });
+    const body = { p_offer_id: id, p_active: false, p_owner: SELLER_ID };
+    expect((await send(db, path, { body })).status).toBe(401);
+    expect((await send(db, path, { token: TOKEN, body })).status).toBe(404);
+    expect((await send(db, path, { token: SELLER_TOKEN, body: { ...body, p_active: 'false' } })).status).toBe(400);
+    db.offers.get(id).active = 0;
+    expect((await send(db, path, { token: SELLER_TOKEN, body: { ...body, p_active: true } })).status).toBe(404);
+    expect(db.offers.get(id).active).toBe(0);
+  });
+});
+
 describe("point-offers/publish", () => {
   const body = (overrides = {}) => ({
     p_title: "机场一个月",
@@ -660,8 +712,8 @@ describe("兑换的记账顺序（不能凭空造分）", () => {
   // 替身上没有这个钩子，造出来的绿也是假的。所以改为把**顺序**本身钉住。
   it("先扣库存、再给卖家记账", async () => {
     const source = readFileSync(new URL("./points-write.js", import.meta.url), "utf8");
-    const stockAt = source.indexOf("OFFER_STOCK_SQL).bind(claimedAt");
-    const creditAt = source.indexOf("LEDGER_CREDIT_SQL)\n        .bind(sellerId");
+    const stockAt = source.lastIndexOf("OFFER_STOCK_SQL).bind(claimedAt");
+    const creditAt = source.search(/LEDGER_CREDIT_SQL\)\s*\.bind\(sellerId/);
     expect(stockAt).toBeGreaterThan(-1);
     expect(creditAt).toBeGreaterThan(-1);
     expect(stockAt).toBeLessThan(creditAt);

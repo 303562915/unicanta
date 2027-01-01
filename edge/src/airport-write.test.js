@@ -128,6 +128,16 @@ class FakeD1 {
       this.chatSeq.next_conversation += 1;
       return { rows: [{ id }], changes: 1 };
     }
+    if (sql.includes("SELECT c.id FROM conversations c JOIN conversation_members")) {
+      const [id, author, member] = args;
+      const group = this.conversations.get(String(id));
+      const ok = group?.kind === 'group' && group.created_by === author && this.conversationMembers.has(`${id}\u0000${member}`);
+      return { rows: ok ? [{ id }] : [], changes: 0 };
+    }
+    if (sql.includes('SELECT 1 AS ok FROM crowd_airport_pledges')) {
+      const ok = this.pledges.has(`${args[0]}\u0000${args[1]}`);
+      return { rows: ok ? [{ ok: 1 }] : [], changes: 0 };
+    }
     if (sql.includes("INSERT INTO conversations")) {
       const [id, title, createdBy, at] = args;
       if (this.conversations.has(String(id))) return { rows: [], changes: 0 };
@@ -323,6 +333,12 @@ class FakeD1 {
       row.total_price = total === null ? row.total_price : total;
       row.details = details; row.updated_at = updatedAt;
       return { rows: [], changes: 1 };
+    }
+    if (sql.includes("FROM crowd_airports_visible WHERE id = ?")) {
+      const local = this.crowds.get(String(args[0]));
+      const snapshot = this.crowdsSnapshot.get(String(args[0]));
+      const crowd = local ?? snapshot;
+      return { rows: crowd ? [{ ...crowd, id: String(args[0]), group_id: crowd.group_id ?? null }] : [], changes: 0 };
     }
     if (sql.includes("FROM crowd_airports")) {
       if (sql.includes("author_id = ?")) {
@@ -966,6 +982,29 @@ describe("starting a crowd buy", () => {
       // total 留空 = 这次不动它。
       total_price: 40,
     });
+  });
+
+  it("repairs a missing conversation on reentry without editing the crowd or pledging", async () => {
+    const db = new FakeD1();
+    const first = await (await call(db, CROWDS, { body: { p_name: "原团", p_target: 1 } })).json();
+    const body = { action: "enter", p_id: first.id };
+    db.conversationMembers.clear();
+    db.conversations.clear();
+    expect((await call(db, CROWDS, { token: OTHER_TOKEN, body })).status).toBe(403);
+    expect(db.conversations.size).toBe(0);
+    for (let i = 0; i < 2; i++) {
+      expect(await (await call(db, CROWDS, { body })).json()).toEqual({ group_id: first.group_id });
+    }
+    expect(db.conversations.get("1")).toMatchObject({ kind: "group", created_by: USER_ID });
+    expect(db.conversationMembers.size).toBe(1);
+    expect(db.pledges.size).toBe(0);
+    await call(db, PLEDGES, { token: OTHER_TOKEN, body: { p_id: first.id } });
+    db.conversationMembers.delete(`1\u0000${OTHER_ID}`);
+    expect(await (await call(db, CROWDS, { token: OTHER_TOKEN, body })).json()).toEqual({ group_id: 1 });
+    expect(db.conversationMembers.size).toBe(2);
+    expect(db.pledges.size).toBe(1);
+    db.conversations.get("1").kind = "dm";
+    expect((await call(db, CROWDS, { body })).status).not.toBe(200);
   });
 
   it("rate limits the 6th start in the same minute", async () => {

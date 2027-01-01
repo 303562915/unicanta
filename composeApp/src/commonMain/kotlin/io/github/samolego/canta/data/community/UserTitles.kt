@@ -11,6 +11,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -27,7 +29,7 @@ import kotlinx.serialization.json.put
  * 页面会白等半分钟。
  */
 private const val TITLE_EDGE_TIMEOUT_MS = 12_000L
-private const val TITLE_LEADERBOARD_CACHE_KEY = "community:titles:leaderboard:v2"
+private fun leaderboardCacheKey(viewer: String) = "community:titles:leaderboard:v3:${viewer.trim()}"
 
 private fun titleSheetCacheKey(owner: String): String =
     "community:titles:sheet:v2:${owner.trim().ifBlank { "_self" }}"
@@ -135,12 +137,24 @@ data class TitleGrantRecord(
     val grantedAt: String = "",
 )
 
+/** 优先使用当次排行的计分规则；旧服务端只给前 20 名及计数，使用原权重。 */
+@Serializable
+data class TitleScoreWeights(
+    val plans: Int = 4,
+    val comments: Int = 1,
+    val fixes: Int = 3,
+    val posts: Int = 2,
+    val sponsors: Int = 5,
+)
+
 /** 称号页排行榜一次返回的完整数据。 */
 @Serializable
 data class TitleLeaderboard(
     val total: Int = 0,
     val items: List<TitleLeaderboardEntry> = emptyList(),
     val recentGrants: List<TitleGrantRecord> = emptyList(),
+    val me: TitleLeaderboardEntry? = null,
+    val weights: TitleScoreWeights = TitleScoreWeights(),
 )
 
 /**
@@ -258,8 +272,24 @@ class TitleStore(private val rpc: CommunityRpc) {
     /** 冷启动先画上一次的称号目录；没有缓存时返回 null。 */
     fun cachedTitles(owner: String): TitleSheet? = ScreenCache.get(titleSheetCacheKey(owner))
 
-    /** 贡献排行榜；接口不可达或结构异常时返回 null，页面走失败提示。 */
-    suspend fun leaderboard(): TitleLeaderboard? {
+    private fun JsonObject.toTitleLeaderboardEntry(): TitleLeaderboardEntry {
+        val titles = get("titles")?.let { element -> runCatching { element.jsonArray }.getOrNull() }.orEmpty().mapNotNull { element ->
+            runCatching {
+                val row = element.jsonObject
+                UserTitle(key = row.str("key"), label = row.str("label"), variant = row.str("variant"))
+            }.getOrNull()?.takeIf { it.label.isNotEmpty() }
+        }
+        return TitleLeaderboardEntry(
+            rank = num("rank"), owner = str("owner"), name = str("name"), avatarUrl = str("avatar_url"),
+            bio = str("bio"), score = num("score"), plans = num("plans"), comments = num("comments"),
+            fixes = num("fixes"), posts = num("posts"), sponsors = num("sponsors"),
+            titles = titles, demo = flag("demo"),
+        )
+    }
+
+    /** 服务端按凭据识别本人，viewer 仅用于隔离缓存和核对返回身份。 */
+    suspend fun leaderboard(viewer: String): TitleLeaderboard? {
+        val owner = viewer.trim()
         val text = try {
             withTimeoutOrNull(TITLE_EDGE_TIMEOUT_MS) {
                 val proof = rpc.token()
@@ -280,35 +310,12 @@ class TitleStore(private val rpc: CommunityRpc) {
         val board = runCatching {
             val root = json.parseToJsonElement(text).jsonObject
             val items = root["items"]?.jsonArray?.mapNotNull { element ->
-                runCatching {
-                    val row = element.jsonObject
-                    val titles = row["titles"]?.jsonArray?.mapNotNull { titleElement ->
-                        runCatching {
-                            val title = titleElement.jsonObject
-                            UserTitle(
-                                key = title.str("key"),
-                                label = title.str("label"),
-                                variant = title.str("variant"),
-                            )
-                        }.getOrNull()?.takeIf { it.label.isNotEmpty() }
-                    }.orEmpty()
-                    TitleLeaderboardEntry(
-                        rank = row.num("rank"),
-                        owner = row.str("owner"),
-                        name = row.str("name"),
-                        avatarUrl = row.str("avatar_url"),
-                        bio = row.str("bio"),
-                        score = row.num("score"),
-                        plans = row.num("plans"),
-                        comments = row.num("comments"),
-                        fixes = row.num("fixes"),
-                        posts = row.num("posts"),
-                        sponsors = row.num("sponsors"),
-                        titles = titles,
-                        demo = row.flag("demo"),
-                    )
-                }.getOrNull()
+                runCatching { element.jsonObject.toTitleLeaderboardEntry() }.getOrNull()
             }.orEmpty()
+            val me = (root["me"] as? JsonObject)?.takeIf { owner.isNotEmpty() && it.str("owner") == owner }
+                ?.toTitleLeaderboardEntry() ?: items.find { owner.isNotEmpty() && it.owner == owner }
+            val weights = (root["weights"] as? JsonObject)?.let { json.decodeFromJsonElement<TitleScoreWeights>(it) }
+                ?: TitleScoreWeights()
             val grants = root["recent_grants"]?.jsonArray?.mapNotNull { element ->
                 runCatching {
                     val row = element.jsonObject
@@ -322,14 +329,14 @@ class TitleStore(private val rpc: CommunityRpc) {
                     )
                 }.getOrNull()
             }.orEmpty()
-            TitleLeaderboard(total = root.num("total"), items = items, recentGrants = grants)
+            TitleLeaderboard(total = root.num("total"), items = items, recentGrants = grants, me = me, weights = weights)
         }.getOrNull()
-        if (board != null) ScreenCache.put(TITLE_LEADERBOARD_CACHE_KEY, board)
+        if (board != null) ScreenCache.put(leaderboardCacheKey(owner), board)
         return board
     }
 
-    /** 冷启动先画上一次的贡献榜；没有缓存时返回 null。 */
-    fun cachedLeaderboard(): TitleLeaderboard? = ScreenCache.get(TITLE_LEADERBOARD_CACHE_KEY)
+    /** 冷启动先画上一次、与当前身份匹配的贡献榜；不复用其他身份的本人名次。 */
+    fun cachedLeaderboard(viewer: String): TitleLeaderboard? = ScreenCache.get(leaderboardCacheKey(viewer))
 
     /**
      * 边缘的一份赞助明细（`GET /api/v1/sponsor-owner?owner=…`）：2xx 才答正文，别的都答 null。

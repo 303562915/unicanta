@@ -247,6 +247,7 @@ data class PointOffer(
 data class PointShelf(
     val balance: Long = 0L,
     val offers: List<PointOffer> = emptyList(),
+    val myOffers: List<PointOffer> = offers.filter { it.mine },
 )
 
 /** 兑换的结果：失败时说人话的 [error]，成功时给出交付内容。 */
