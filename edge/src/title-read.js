@@ -165,7 +165,9 @@ const BOARD_LIMIT = 20;
 // 先在全部有昵称的贡献者中排名，再取公开榜和当前身份。没有昵称也能查看自己的分项。
 const LEADERBOARD_SQL = `
   WITH plan_counts AS (
-    SELECT owner AS owner, count(*) AS n FROM plans WHERE owner <> '' GROUP BY owner
+    SELECT owner, count(*) AS n FROM plans p WHERE owner <> ''
+      AND NOT EXISTS (SELECT 1 FROM content_deletions d WHERE d.kind = 'plan' AND d.id = p.id)
+     GROUP BY owner
   ),
   comment_counts AS (
     SELECT author_id AS owner, count(*) AS n,
@@ -187,7 +189,9 @@ const LEADERBOARD_SQL = `
       ) GROUP BY owner
   ),
   post_counts AS (
-    SELECT author_id AS owner, count(*) AS n FROM community_posts WHERE author_id <> '' GROUP BY author_id
+    SELECT author_id AS owner, count(*) AS n FROM community_posts p WHERE author_id <> ''
+      AND NOT EXISTS (SELECT 1 FROM content_deletions d WHERE d.kind = 'post' AND d.id = p.id)
+     GROUP BY author_id
   ),
   sponsor_counts AS (
     SELECT owner, count(*) AS n FROM sponsor_entries
@@ -205,8 +209,8 @@ const LEADERBOARD_SQL = `
      GROUP BY p.author_id
   ),
   recommendation_counts AS (
-    SELECT author_id AS owner, count(*) AS n FROM recommend_suggestions
-     WHERE applied = 1 AND author_id <> '' GROUP BY author_id
+    SELECT r.author_id AS owner, count(*) AS n FROM recommendations_visible r
+     WHERE r.applied = 1 AND r.author_id <> '' GROUP BY r.author_id
   ),
   reply_counts AS (
     SELECT r.author_id AS owner, count(DISTINCT r.id) AS n FROM post_comments_visible r

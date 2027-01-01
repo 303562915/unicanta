@@ -186,8 +186,15 @@ describe("title leaderboard", () => {
       INSERT INTO admin_shared_plan_moderation(plan_id, hidden, updated_at) VALUES ('4', 1, '${now}');
       INSERT INTO recommend_suggestions(id, name, url, author_id, applied, created_at, updated_at)
         SELECT key + 1, 'App', 'url' || key, '${USER}', value, '${now}', '${now}' FROM json_each('[0,1]');
+      INSERT INTO recommendations_snapshot(id, source_id_order, name, url, category, summary, license,
+        author, author_id, icon, applied, created_at, updated_at, agrees, disagrees, snapshot_generation)
+        SELECT key + 101, printf('%0128d', key + 101), 'App', 'legacy' || key, '', '', '',
+          'Alice', '${USER}', '', value, '${now}', '${now}', key * 10, 0, 'fixture' FROM json_each('[1,0]');
+      INSERT INTO plans(id, brand, model, rom, title, packages_json, rebooted_at, owner, created_at, updated_at)
+        VALUES ('1', 'brand', 'model', 'rom', 'plan', '[]', '${now}', '${USER}', '${now}', '${now}');
+      INSERT INTO content_deletions(kind, id, created_at) VALUES ('plan', '1', '${now}');
       INSERT INTO community_posts(id, title, body, author_id, created_at, updated_at)
-        SELECT value, 'post', 'text', '30000', '${now}', '${now}' FROM json_each('[1,2]');
+        SELECT value, 'post', 'text', CASE WHEN value = 2 THEN '${USER}' ELSE '30000' END, '${now}', '${now}' FROM json_each('[1,2]');
       INSERT INTO post_comments(id, post_id, body, author_id, created_at)
         SELECT key + 1, value, 'reply', '${USER}', '${now}' FROM json_each('[1,1,2,3]');
       INSERT INTO content_deletions(kind, id, created_at) VALUES ('post_comment', '2', '${now}'), ('post', '2', '${now}');
@@ -211,10 +218,11 @@ describe("title leaderboard", () => {
     const { status, body } = await get(db, "/api/v1/title-leaderboard", { token: TOKEN });
     expect(status).toBe(200);
     expect(body.total).toBe(2);
-    expect(body.items[0]).toMatchObject({ owner: OTHER_USER, rank: 1, feedback: 6, score: 30 });
-    expect(body.me).toEqual(body.items[1]);
+    expect(body.items[1]).toMatchObject({ owner: OTHER_USER, rank: 2, feedback: 6, score: 30 });
+    expect(body.me).toEqual(body.items[0]);
     expect(body.me).toMatchObject({
-      owner: USER, rank: 2, score: 26, feedback: 0, shared_plans: 2, recommendations: 1, post_replies: 1,
+      owner: USER, rank: 1, score: 32, plans: 0, posts: 0,
+      feedback: 0, shared_plans: 2, recommendations: 3, post_replies: 1,
       comments: 5, plan_comments: 1, app_comments: 2, recommend_comments: 1, airport_comments: 1,
       fixes: 3, description_fixes: 1, level_fixes: 1, package_additions: 1,
     });
