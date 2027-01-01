@@ -64,7 +64,8 @@ data class InstallAttempt(
     internal val cancelledByUser: Boolean
         get() = !handedOff && failure != null && (
             failure.contains("Install canceled by user", ignoreCase = true) ||
-                failure.contains("Install cancelled by user", ignoreCase = true)
+                failure.contains("Install cancelled by user", ignoreCase = true) ||
+                failure.contains("User rejected permissions", ignoreCase = true)
             )
 
     companion object {

@@ -10,6 +10,11 @@ class InstallAttemptTest {
         val report = "root：Permission denied\nShizuku·临时目录：Failure [INSTALL_FAILED_USER_RESTRICTED: Install canceled by user]"
         assertTrue(InstallAttempt.refused(report).cancelledByUser)
         assertTrue(InstallAttempt.refused(report.replace("canceled", "cancelled")).cancelledByUser)
+        assertTrue(
+            InstallAttempt.refused(
+                "Failure [INSTALL_FAILED_USER_RESTRICTED: User rejected permissions]",
+            ).cancelledByUser,
+        )
     }
 
     @Test
