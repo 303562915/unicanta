@@ -118,6 +118,8 @@ import io.github.samolego.canta.generated.resources.ac_summary
 import io.github.samolego.canta.generated.resources.ac_total
 import io.github.samolego.canta.generated.resources.ac_untitled
 import io.github.samolego.canta.generated.resources.cancel
+import io.github.samolego.canta.generated.resources.ac_enter_failed
+import kotlinx.coroutines.ensureActive
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -231,6 +233,26 @@ internal fun AirportCrowdTab(
         loading = false
     }
 
+    val enterFailed = stringResource(Res.string.ac_enter_failed)
+    fun enterGroup(entry: CrowdAirport) {
+        if (pledgingId != 0L || !identityReady) return
+        pledgingId = entry.id
+        scope.launch {
+            try {
+                val group = repository?.enterCrowdGroup(entry.id)
+                ensureActive()
+                if (group == null) {
+                    platform.showMessage(if (repository == null) txtOffline else enterFailed)
+                } else {
+                    sheetEntry = null
+                    onOpenGroup(group)
+                }
+            } finally {
+                pledgingId = 0L
+            }
+        }
+    }
+
     val pledge: (CrowdAirport) -> Unit = pledge@{ entry ->
         val repo = repository
         if (repo == null) {
@@ -255,7 +277,7 @@ internal fun AirportCrowdTab(
                     target = fresh.target,
                     status = fresh.status,
                     pledged = fresh.pledged,
-                    groupId = fresh.groupId ?: entry.groupId,
+                    groupId = fresh.groupId?.takeIf { it > 0L },
                 )
                 entries = entries.map { if (it.id == entry.id) updated else it }
                 if (sheetEntry?.id == entry.id) sheetEntry = updated
@@ -263,7 +285,7 @@ internal fun AirportCrowdTab(
                 sheetEntry = null
                 // 加入即入群：后端在认筹那一刻就把人加进群了，这里直接把人送进群，
                 // 不用再回来点一次「进群」。
-                val joinedGroupId = fresh.groupId ?: entry.groupId
+                val joinedGroupId = fresh.groupId?.takeIf { it > 0L }
                 if (joinedGroupId != null) {
                     platform.showMessage(txtJoinedGroup.replace("%1\$s", entry.name))
                     onOpenGroup(joinedGroupId)
@@ -316,7 +338,7 @@ internal fun AirportCrowdTab(
                         icon = iconByName[normalizeAirportName(entry.name)].orEmpty().takeIf { it.isNotBlank() },
                         onAction = {
                             when {
-                                joinedGroup != null && (entry.mine || entry.pledged) -> onOpenGroup(joinedGroup)
+                                joinedGroup != null && (entry.mine || entry.pledged) -> enterGroup(entry)
                                 entry.pledged -> platform.showMessage(txtJoined.replace("%1\$s", entry.name))
                                 else -> pledge(entry)
                             }
@@ -337,7 +359,7 @@ internal fun AirportCrowdTab(
             CrowdDetailSheet(
                 entry = shown,
                 pledging = pledgingId == shown.id,
-                onOpenGroup = onOpenGroup,
+                onOpenGroup = { enterGroup(shown) },
                 onPledge = { pledge(shown) },
             )
         }
@@ -617,9 +639,9 @@ private fun CrowdDetailSheet(
 
         Spacer(modifier = Modifier.height(2.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            // 筹够才给群：没满员就只说还差多少，不给进群入口（群里此刻也只有发起人）。
-            if (group != null && entry.isFunded) {
-                TextButton(onClick = { onOpenGroup(group) }) { Text(stringResource(Res.string.ac_enter_group)) }
+            // 清数据后本机可能没有认筹标记，已成团仍允许向服务端核实资格。
+            if (group != null && (entry.mine || entry.pledged || entry.isFunded)) {
+                TextButton(enabled = !pledging, onClick = { onOpenGroup(group) }) { Text(stringResource(Res.string.ac_enter_group)) }
             } else {
                 Text(
                     text = if (group == null) {

@@ -2439,6 +2439,7 @@
     <string name="ac_joined">已加入「%1$s」</string>
     <string name="ac_empty">還沒有人發起合購。</string>
     <string name="ac_enter_group">進群</string>
+    <string name="ac_enter_failed">進群失敗，請確認使用的是發起或認購時的帳號，再重試。</string>
     <string name="ac_join">加入</string>
     <string name="ac_offline_publish">社群後端沒連上，提交沒發出去。</string>
     <string name="ac_published">已發起，合購群也建好了</string>

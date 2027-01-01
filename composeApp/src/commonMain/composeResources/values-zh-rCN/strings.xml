@@ -2561,6 +2561,7 @@
     <string name="ac_joined">已加入「%1$s」</string>
     <string name="ac_empty">还没有人发起众筹。</string>
     <string name="ac_enter_group">进群</string>
+    <string name="ac_enter_failed">进群失败，请确认使用的是发起或认筹时的账号，再重试。</string>
     <string name="ac_join">加入</string>
     <string name="ac_offline_publish">社区后端没连上，提交没发出去。</string>
     <string name="ac_published">已发起，合买群也建好了</string>
