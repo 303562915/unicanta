@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -50,7 +52,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.data.community.CdkStore
+import io.github.samolego.canta.data.community.OfferSale
 import io.github.samolego.canta.data.community.OfferSales
+import io.github.samolego.canta.data.community.SalesResult
+import io.github.samolego.canta.util.BeijingTime
 import io.github.samolego.canta.data.recommend.PointOffer
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.back
@@ -81,7 +86,19 @@ import io.github.samolego.canta.generated.resources.store_relist
 import io.github.samolego.canta.generated.resources.store_sales
 import io.github.samolego.canta.generated.resources.store_sales_empty
 import io.github.samolego.canta.generated.resources.store_sales_failed
-import io.github.samolego.canta.generated.resources.store_sales_total
+import io.github.samolego.canta.generated.resources.refresh
+import io.github.samolego.canta.generated.resources.store_sales_group
+import io.github.samolego.canta.generated.resources.store_sales_identity
+import io.github.samolego.canta.generated.resources.store_sales_invalid
+import io.github.samolego.canta.generated.resources.store_sales_limit
+import io.github.samolego.canta.generated.resources.store_sales_loaded
+import io.github.samolego.canta.generated.resources.store_sales_network
+import io.github.samolego.canta.generated.resources.store_sales_no_match
+import io.github.samolego.canta.generated.resources.store_sales_order
+import io.github.samolego.canta.generated.resources.store_sales_search
+import io.github.samolego.canta.generated.resources.store_sales_subtotal
+import io.github.samolego.canta.generated.resources.store_sales_unavailable
+import io.github.samolego.canta.generated.resources.store_sales_unknown_time
 import io.github.samolego.canta.generated.resources.store_sold_out
 import io.github.samolego.canta.generated.resources.store_status_failed
 import io.github.samolego.canta.generated.resources.store_stock_amount
@@ -421,59 +438,159 @@ private fun SellerForm(
     }
 }
 
+private enum class SalesLoad { REFRESH, MORE }
+
+// 游标只会读到更早的订单。翻页期间新增的成交和收益留到下次刷新时一起显示。
+internal fun OfferSales.appendOlder(page: OfferSales): OfferSales =
+    copy(sales = sales + page.sales, more = page.more)
+
+private fun SalesResult.Failure.messageKey(): StringResource = when (this) {
+    SalesResult.Failure.IDENTITY -> Res.string.store_sales_identity
+    SalesResult.Failure.UNAVAILABLE -> Res.string.store_sales_unavailable
+    SalesResult.Failure.RATE_LIMIT -> Res.string.store_sales_limit
+    SalesResult.Failure.NETWORK -> Res.string.store_sales_network
+    SalesResult.Failure.INVALID -> Res.string.store_sales_invalid
+    SalesResult.Failure.SERVICE -> Res.string.store_sales_failed
+}
+
+@OptIn(kotlin.time.ExperimentalTime::class)
+internal fun salesByDay(rows: List<OfferSale>): Map<String, List<OfferSale>> =
+    rows.map { it to BeijingTime.instantOf(it.createdAt) }
+        .sortedByDescending { it.second }
+        .groupBy({ BeijingTime.fullStamp(it.first.createdAt).take(10) }, { it.first })
+
+internal fun Map<String, List<OfferSale>>.filterSales(query: String): Map<String, List<OfferSale>> {
+    val term = query.trim()
+    if (term.isEmpty()) return this
+    return mapValues { (date, sales) ->
+        if ('-' in term) {
+            if (date.contains(term)) sales else emptyList()
+        } else sales.filter { "#${it.id}".contains(term) }
+    }.filterValues { it.isNotEmpty() }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SellerSales(offer: PointOffer, cdk: CdkStore, onBack: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val list = rememberLazyListState()
     var history by remember { mutableStateOf<OfferSales?>(null) }
-    var loading by remember { mutableStateOf(true) }
-    var failed by remember { mutableStateOf(false) }
-    LaunchedEffect(loading) {
-        if (!loading) return@LaunchedEffect
-        failed = false
-        val previous = history?.sales.orEmpty()
-        val before = previous.lastOrNull()?.id
-        val page = sellerRequest { cdk.offerSales(offer.id, before) }
-        val merged = (previous + page?.sales.orEmpty()).distinctBy { it.id }
-        if (page == null || (page.more && merged.size == previous.size)) {
-            failed = true
-        } else {
-            history = page.copy(sales = merged)
-        }
-        loading = false
-    }
-    val current = history
-    CantaDialog(
-        title = stringResource(Res.string.store_sales),
-        widthFraction = WIDE_DIALOG_WIDTH,
-        onDismissRequest = onBack,
-        buttons = {
-            TextButton(onClick = onBack) { Text(stringResource(Res.string.back)) }
-            if (!loading && (failed || current?.more == true)) {
-                TextButton(onClick = { loading = true }) {
-                    Text(stringResource(if (failed) Res.string.checkin_retry else Res.string.posts_load_more))
+    var pending by remember { mutableStateOf<SalesLoad?>(SalesLoad.REFRESH) }
+    var failed by remember { mutableStateOf<SalesResult.Failure?>(null) }
+    var retry by remember { mutableStateOf(SalesLoad.REFRESH) }
+    var query by remember { mutableStateOf("") }
+    LaunchedEffect(pending) {
+        val action = pending ?: return@LaunchedEffect
+        failed = null
+        val previous = if (action == SalesLoad.MORE) history else null
+        val before = previous?.sales?.lastOrNull()?.id
+        when (val result = sellerRequest { cdk.loadSales(offer.id, before) } ?: SalesResult.Failure.NETWORK) {
+            is SalesResult.Failure -> {
+                failed = result
+                retry = action
+                if (result == SalesResult.Failure.IDENTITY || result == SalesResult.Failure.UNAVAILABLE) {
+                    history = null
+                    retry = SalesLoad.REFRESH
                 }
             }
-        },
+            is SalesResult.Page -> {
+                // 翻页始终取原始 ID 序列的末项，不使用筛选或按成交日期排序后的列表。
+                history = previous?.appendOlder(result.value) ?: result.value
+                if (action == SalesLoad.REFRESH) list.requestScrollToItem(0)
+            }
+        }
+        pending = null
+    }
+    val current = history
+    val error = failed
+    val days = remember(current) { salesByDay(current?.sales.orEmpty()) }
+    val groups = remember(days, query) { days.filterSales(query) }
+    ModalBottomSheet(
+        onDismissRequest = onBack,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = scheme.surface,
     ) {
-        SellerTitle(offer)
-        if (current != null) {
-            Text(
-                stringResource(Res.string.store_sales_total, current.count, current.earned),
-                color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge,
-            )
-            if (current.sales.isEmpty()) Text(stringResource(Res.string.store_sales_empty))
-            LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = 400.dp)) {
-                items(current.sales, key = { it.id }) { sale ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Column(Modifier.weight(1f)) {
-                            Text("#${sale.id}", style = MaterialTheme.typography.labelMedium)
-                            Text(sale.createdAt, style = MaterialTheme.typography.bodySmall)
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            FlBarButton(FlGlyphs.chevronBack, stringResource(Res.string.back), onBack)
+            Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                Text(stringResource(Res.string.store_sales), style = MaterialTheme.typography.titleLarge)
+                Text(offer.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+            }
+            TextButton(enabled = pending == null, onClick = { pending = SalesLoad.REFRESH }) {
+                FlGlyphIcon(FlGlyphs.refresh, size = 18.dp)
+                Spacer(Modifier.width(4.dp))
+                Text(stringResource(Res.string.refresh))
+            }
+        }
+        if (pending != null) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (error != null && pending == null) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(error.messageKey()), Modifier.weight(1f), color = scheme.error,
+                    style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick = { pending = retry }) { Text(stringResource(Res.string.checkin_retry)) }
+            }
+        }
+        LazyColumn(state = list, modifier = Modifier.fillMaxWidth().weight(1f, fill = false).padding(horizontal = 20.dp)) {
+            if (current != null) {
+                item(key = "summary") {
+                    Row(Modifier.fillMaxWidth().padding(vertical = 14.dp)
+                        .background(scheme.primaryContainer, RoundedCornerShape(20.dp)).padding(vertical = 16.dp)) {
+                        SellerMetric(Res.string.store_units_sold, current.count.toString(), Modifier.weight(1f))
+                        SellerMetric(Res.string.store_points_earned, current.earned.toString(), Modifier.weight(1.3f))
+                    }
+                    if (current.sales.isNotEmpty()) {
+                        OutlinedTextField(
+                            value = query, onValueChange = { query = it }, singleLine = true,
+                            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
+                            leadingIcon = { FlGlyphIcon(FlGlyphs.search, size = 20.dp) },
+                            label = { Text(stringResource(Res.string.store_sales_search)) },
+                        )
+                        Text(stringResource(Res.string.store_sales_loaded, current.sales.size, current.count),
+                            Modifier.padding(top = 10.dp), style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+                        if (query.isNotBlank() || current.more) {
+                            Text(stringResource(Res.string.store_sales_subtotal), style = MaterialTheme.typography.bodySmall,
+                                color = scheme.onSurfaceVariant)
                         }
-                        Text(stringResource(Res.string.store_order_price, sale.price), style = MaterialTheme.typography.labelLarge)
+                    }
+                    if (groups.isEmpty()) {
+                        Text(stringResource(if (current.sales.isEmpty()) Res.string.store_sales_empty else Res.string.store_sales_no_match),
+                            Modifier.padding(vertical = 24.dp), color = scheme.onSurfaceVariant)
+                    }
+                }
+                groups.forEach { (date, sales) ->
+                    item(key = "day:$date") {
+                        Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(if (date.isEmpty()) stringResource(Res.string.store_sales_unknown_time) else date,
+                                Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                            Text(stringResource(Res.string.store_sales_group, sales.size, sales.sumOf { it.price.toLong() }),
+                                style = MaterialTheme.typography.labelLarge, color = scheme.primary)
+                        }
+                    }
+                    items(sales, key = { it.id }) { sale ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                SelectionContainer {
+                                    Text(stringResource(Res.string.store_sales_order, sale.id), style = MaterialTheme.typography.bodyLarge)
+                                }
+                                if (date.isNotEmpty()) Text(BeijingTime.clock(sale.createdAt),
+                                    style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                            }
+                            Text("+" + stringResource(Res.string.store_order_price, sale.price),
+                                style = MaterialTheme.typography.titleMedium, color = scheme.primary)
+                        }
+                        HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.5f))
+                    }
+                }
+                if (current.more && pending == null && error == null) {
+                    item(key = "more") {
+                        FilledTonalButton(onClick = { pending = SalesLoad.MORE }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                            Text(stringResource(Res.string.posts_load_more))
+                        }
                     }
                 }
             }
+            item { Spacer(Modifier.height(24.dp)) }
         }
-        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (failed && !loading) Text(stringResource(Res.string.store_sales_failed), color = MaterialTheme.colorScheme.error)
     }
 }
