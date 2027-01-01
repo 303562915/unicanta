@@ -122,17 +122,19 @@ Gradle 模块：`:composeApp`（共享 UI/逻辑）、`:androidApp`、`:desktopA
 > （`CantaPlatform.savedUpdateChannel` / `saveUpdateChannel`），清应用数据后按那份恢复，不会掉回默认通道。
 > 上面"发版节奏"讲的是**你往哪个通道发**，这里是**客户端默认跟哪个通道**，两者别混。
 
-**稳定版：每个自然日（Asia/Shanghai）最多一个。** 要做发版动作前，先查当天有没有已发布的稳定版：
+**稳定版：默认每个自然日（Asia/Shanghai）最多发一个。只有用户明确要求，才可在同一天加发稳定版。** 发版前先查发布记录：
 
 ```bash
 gh api repos/303562915/unicanta/releases \
   --jq '.[] | select(.prerelease==false and .draft==false) | [.tag_name, .published_at] | @tsv'
 ```
 
-- 当天**已经发过**稳定版 → 这一轮**不再发**，只保留开发版通道。
-- 当天**还没发过**稳定版 → 发一个：`gh workflow run release.yml`（`keep_draft` 默认 false，即直接发布；只预演才传 `keep_draft=true`）。发完在同一轮把日期记下来，别在同一天发第二次。
+按 `published_at` 换算到上海时间，只统计已发布的正式版（`prerelease=false` 且 `draft=false`）。
 
-判据是"发布日期 + `prerelease=false`"，不是版本号有没有涨：同一天即使 `version_name` 又变了，也不追加第二个稳定版。
+- 当天**还没发过**稳定版：按本次发版要求发布一个。每日上限不是自动发版指令。
+- 当天**已经发过**稳定版：默认只更新开发版。仅当用户明确要求再发稳定版时，才按本次要求加发；未指定数量时只加发一个。普通「推个更新」、版本号变更或之前的发版要求都不算新的加发指令。
+
+每次发布前确认版本号递增、标签未占用且没有同版本发布正在进行，再执行 `gh workflow run release.yml`（仅预演时传 `-f keep_draft=true`）。发布后记录上海日期和版本号。
 稳定版发布后 `pages.yml` / `docs.yml` 会随 `release: published` 触发，这是预期行为，不用手动补。
 
 **连续 push 会让开发版一次都发不出来（2026-12-15 实测）。** `development-release.yml` 用固定 group
@@ -190,7 +192,7 @@ gh run download <run-id> -n app-debug -D artifacts
 ```
 
 - 下载后看 `artifacts/app-debug/SHA256SUMS.txt` 与 `*.apk`。
-- 需要发版：先按**第 2.1 节**确认当天还没发过稳定版；没发过才 `gh workflow run release.yml`（`keep_draft` 默认 false → 直接发布；只预演才传 `keep_draft=true`）。
+- 发布稳定版：按**第 2.1 节**核对当日记录与用户要求。默认每天最多一个，仅用户明确要求时可同日加发。
 - 需要只跑构建不跑其它：`gh workflow run build.yml`（`workflow_dispatch` 手动触发）。
 
 ---
@@ -266,7 +268,7 @@ gh run download <run-id> -n app-debug -D artifacts
 | 词 | 含义 | 首次确认时间 | 备注 |
 |---|---|---|---|
 | `ga` | GitHub Actions —— 工作流相关的所有事（改 `.github/workflows/*.yml`、查 run、看日志、下载 artifact、发版触发） | 2026-11-20 | 不是 Google Analytics，不是 general availability。见到 `ga` 先想到工作流 |
-| `ga 开发版` / `最快推送` | 默认更新通道走开发版：由 GitHub Actions 的 `development-release.yml` 在 PR 合入 `master` 后自动出 prerelease `dev`，不等稳定版 | 2026-11-24 | 用户原话：「默认都是最快推送是更新的，ga 开发版」。配套节奏见第 2.1 节：稳定版每天最多一个 |
+| `ga 开发版` / `最快推送` | 默认更新通道走开发版：由 GitHub Actions 的 `development-release.yml` 在 PR 合入 `master` 后自动出 prerelease `dev`，不等稳定版 | 2026-11-24 | 用户原话：「默认都是最快推送是更新的，ga 开发版」。配套节奏见第 2.1 节：稳定版默认每天最多一个，仅用户明确要求时可同日加发 |
 | `action` / `actions` | 同上，GitHub Actions 工作流 | 2026-11-20 | 与 `ga` 同义 |
 | `型号` / `机型显示不对` / `他那个vivo和三星` / `他展示的是这个型号` | 「选择机型」列表里的机型芯片显示的是**零售编号**（`SM-F9710`、`PHK110`、`V2337A`）而不是营销名（`Galaxy Z Fold8`、`一加 Ace 2`、`vivo X Fold3 Pro`） | 2026-11-21 | 用户原话：「它展示的是这个型号，对吗？」「我感觉不太对，只有小米才是正确的。和荣耀是正确的」→ 按第 9 节查 |
 | `调用他们的日志` / `他们上传的日志` / `数据库里面他们上传的这个` | 后台数据库里 App 上传的机型/设备数据（`plans.market_name`、`plans.codename`、`canta_users.model`、`community_comments.device_model`），不是客户端日志文件 | 2026-11-21 | 用户原话：「你可以调用他们的日志让他们上传上来呀」「如果你这次解决不了，那你下次就去找这个文件，就找数据库里面他们上传的这个日志去分析他们手机是什么」 |
