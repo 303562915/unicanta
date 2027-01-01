@@ -1,8 +1,9 @@
 package io.github.samolego.canta.data.community
 
+import io.github.samolego.canta.util.ioDispatcher
+
 import io.github.samolego.canta.data.AppBlobStorage
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
@@ -36,7 +37,7 @@ class AvatarMissStore(private val storage: AppBlobStorage) {
     private val pendingWrites = Channel<Blob>(Channel.CONFLATED)
 
     init {
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+        CoroutineScope(SupervisorJob() + ioDispatcher).launch {
             for (snapshot in pendingWrites) {
                 runCatching {
                     storage.write(json.encodeToString(Blob.serializer(), snapshot).encodeToByteArray())

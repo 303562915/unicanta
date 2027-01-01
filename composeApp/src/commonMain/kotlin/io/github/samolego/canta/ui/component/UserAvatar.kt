@@ -32,6 +32,8 @@ import io.github.samolego.canta.data.community.BannedUsers
 import io.github.samolego.canta.data.community.ImageStore
 import io.github.samolego.canta.data.imagebed.ImageBed
 import io.github.samolego.canta.util.LogUtils
+import io.github.samolego.canta.util.ioDispatcher
+import io.github.samolego.canta.util.platformSynchronized
 import io.github.samolego.canta.util.currentTimeMillis
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -180,7 +182,7 @@ private object AvatarCache {
      * 盘读是同步的（见 [ImageStore.read]），为的是首帧就能画照片、不闪首字；那一层自己会懒读并
      * 缓存整份 blob，所以这里的开销只在冷启动第一次访问时付一次。
      */
-    fun peek(url: String): ImageBitmap? = synchronized(map) { map[url.trim()] }
+    fun peek(url: String): ImageBitmap? = platformSynchronized(map) { map[url.trim()] }
 
     /** 只读磁盘字节；磁盘读取由调用方放到后台线程。 */
     fun readBytes(url: String): ByteArray? {
@@ -193,7 +195,7 @@ private object AvatarCache {
     fun putIfAbsent(url: String, bitmap: ImageBitmap) {
         val key = url.trim()
         if (key.isEmpty()) return
-        synchronized(map) {
+        platformSynchronized(map) {
             if (map[key] == null) {
                 if (map.size >= AVATAR_CACHE_ENTRIES) map.clear()
                 map[key] = bitmap
@@ -203,10 +205,10 @@ private object AvatarCache {
 
     fun read(url: String): ImageBitmap? {
         val key = url.trim()
-        synchronized(map) { map[key] }?.let { return it }
+        platformSynchronized(map) { map[key] }?.let { return it }
         val bytes = store?.read(key) ?: return null
         val decoded = runCatching { bytes.decodeToImageBitmap() }.getOrNull() ?: return null
-        synchronized(map) { if (map[key] == null) map[key] = decoded }
+        platformSynchronized(map) { if (map[key] == null) map[key] = decoded }
         return decoded
     }
 
@@ -217,7 +219,7 @@ private object AvatarCache {
         // 拿到图说明这个人现在有头像了：盘上那笔负缓存必须一起清掉，否则下次冷启动还会跳过这张。
         // 只有真的记过一笔才回写盘，别让每次下载成功都去重写一遍文件。
         if (misses.remove(key) != null) scheduleFlush()
-        synchronized(map) {
+        platformSynchronized(map) {
             if (map.size >= AVATAR_CACHE_ENTRIES) map.clear()
             map[key] = bitmap
         }
@@ -320,7 +322,7 @@ internal suspend fun loadCachedAvatar(url: String): ImageBitmap? {
     if (key.isEmpty()) return null
     peekCachedAvatar(key)?.let { return it }
     return avatarCacheReadSlots.withPermit {
-        val bytes = withContext(Dispatchers.IO) { AvatarCache.readBytes(key) } ?: return@withPermit null
+        val bytes = withContext(ioDispatcher) { AvatarCache.readBytes(key) } ?: return@withPermit null
         val decoded = withContext(Dispatchers.Default) {
             runCatching { bytes.decodeToImageBitmap() }.getOrNull()
         } ?: return@withPermit null
@@ -455,7 +457,7 @@ internal object AvatarLoader {
             if (decoded != null) {
                 lock.withLock { missing.remove(key) }
                 // 解码在后台；落盘再切到 IO，避免大段 Base64 编码和文件写入拖住界面线程。
-                withContext(Dispatchers.IO) { persist(key, bytes) }
+                withContext(ioDispatcher) { persist(key, bytes) }
             } else {
                 LogUtils.w(AVATAR_TAG, "头像不是图（${bytes.size} 字节）：$key")
             }

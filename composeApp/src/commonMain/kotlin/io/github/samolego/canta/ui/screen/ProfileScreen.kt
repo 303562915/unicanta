@@ -1,5 +1,7 @@
 package io.github.samolego.canta.ui.screen
 
+import io.github.samolego.canta.util.ioDispatcher
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -356,7 +358,7 @@ fun ProfileScreen(
                     hint = pfCompressFailed
                 } else {
                     val repo = repository
-                    val previous = withContext(Dispatchers.IO) {
+                    val previous = withContext(ioDispatcher) {
                         avatarStoreRead(shownAvatar) ?: fetchAvatarBytes(shownAvatar)
                     }?.takeIf { it.isNotEmpty() }
                     val url = repo?.uploadAvatar(who, ready)
@@ -365,7 +367,7 @@ fun ProfileScreen(
                             ?: txtAvatarFailed
                     } else {
                         runCatching {
-                            withContext(Dispatchers.IO) {
+                            withContext(ioDispatcher) {
                                 rememberAvatarHistory(who, previous, ready, removeHistoryKey)
                             }
                         }

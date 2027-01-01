@@ -545,8 +545,11 @@ class OperationLogStore(
                     .distinctBy { "${it.user ?: 0}:${it.timestamp}:${it.batchId}:${it.batchIndex}:${it.packageName}:${it.kind}" }
                     .sortedByDescending { it.timestamp }
                     .groupBy { it.user ?: 0 }
-                    .toSortedMap()
-                    .values.flatMap { it.take(MAX_RECORDS) }
+                    // Keep the deterministic numeric user-key order without SortedMap APIs,
+                    // which are not available across every common/WASM stdlib target.
+                    .entries
+                    .sortedBy { (user, _) -> user }
+                    .flatMap { (_, userRecords) -> userRecords.take(MAX_RECORDS) }
                     .sortedByDescending { it.timestamp }
                 storage.write(
                     json.encodeToString(

@@ -1,8 +1,9 @@
 package io.github.samolego.canta.data.cache
 
+import io.github.samolego.canta.util.ioDispatcher
+
 import io.github.samolego.canta.data.AppBlobStorage
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
@@ -52,7 +53,7 @@ object ScreenCache {
 
     private var storage: AppBlobStorage? = null
     private var loadedFromDisk = false
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
 
     /** 待写的那一次。新的一次进来就把上一次取消掉，等于「停手 800ms 再写」。 */
     private var flushJob: Job? = null
@@ -159,7 +160,7 @@ object ScreenCache {
     internal fun scheduleFlush() {
         val target = storage ?: return
         flushJob?.cancel()
-        // 快照必须在调用线程（通常是 Compose 主线程）先拍好：落盘协程跑在 Dispatchers.IO，
+        // 快照必须在调用线程（通常是 Compose 主线程）先拍好：落盘协程跑在 ioDispatcher，
         // 让它在后台直接 texts.toMap() 会与主线程的 put/remove 并发改同一个 LinkedHashMap。
         val snapshot = texts.toMap()
         flushJob = scope.launch {
