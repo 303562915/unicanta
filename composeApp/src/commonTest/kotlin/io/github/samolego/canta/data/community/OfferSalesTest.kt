@@ -10,6 +10,8 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -25,7 +27,9 @@ class OfferSalesTest {
             )
         })
         return try {
-            CdkStore(CommunityRpc(client, identityToken = { "fixture" })).loadSales(7, before)
+            withContext(Dispatchers.Default) {
+                CdkStore(CommunityRpc(client, identityToken = { "fixture" })).loadSales(7, before)
+            }
         } finally {
             client.close()
         }
