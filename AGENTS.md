@@ -1,5 +1,7 @@
 # AGENTS.md
 
+**默认自动交付（2027-01-01 用户明确委托）**：每次完成用户要求的仓库修改，除非当次指定仅本地或暂不发布，自动提交并推送独立任务分支、开 PR 到 `master`，由非实现者独立审核当前 SHA，核验 PR 构建、审核回执和所有必需检查通过后 squash 合并。禁止直推 `master`。跟踪相关 GA，核实受影响服务实际部署及开发版发布；未上线明确报告卡点，不把本地修改或合并当成上线。只读、纯数据库数据操作不触发代码部署；稳定版另行确认。
+
 面向在本仓库里工作的 AI agent / 协作者。**先读第 0 节，它覆盖后面所有内容。**
 
 用户说不认识的快捷词（如 `ga`）时，见**第 8 节**：先按词表理解，猜错就把词和含义登记进去。
@@ -10,6 +12,8 @@
 > |---|---|
 > | 赞助申报、审核、上墙、赞助榜明细 | **Cloudflare D1**：`sponsor_claims` / `sponsor_entries`，查询走 `cloudflare-d1-ops.yml` 的 `query`（database id `3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b`），见第 20 节 |
 > | `server/supabase/migrations` 里的 `sponsor_*` | 历史补录/旧实现，不再作为审核与赞助明细的来源 |
+> | D1 本地入口 | 先读 `git rev-parse --path-format=absolute --git-common-dir` 返回目录下的 `unicanta-d1.local.md`（若存在）。优先用 `CLOUDFLARE_D1_TOKEN`，备选 `CLOUDFLARE_API_TOKEN`，二选一。GitHub Secrets 不等于本地环境变量；只记名称，不落明文。 |
+> | 加入机场（2027-01-01 用户确认） | 默认同时写 Cloudflare D1 `airport_entries`、在线价目 `site/airports/catalog.json` 和内置价目 `composeApp/src/commonMain/composeResources/files/airports_catalog.json`。先查重，已有则更新；邀请链接填 D1 `url` 和两份目录的 `signupUrl`。回读核对，分别报告入库与发布状态。 |
 > | Supabase API / 迁移 / 旧表 | 查 `SUPABASE.local.md`，见第 10 节 |
 >
 > 遇到「赞助 / 审核 / 打赏 / 申报」先默认为 CF D1，不要先查 Supabase。
