@@ -348,8 +348,6 @@ import io.github.samolego.canta.generated.resources.posts_empty_saved
 import io.github.samolego.canta.generated.resources.posts_empty_filtered
 import io.github.samolego.canta.generated.resources.posts_empty_first
 import io.github.samolego.canta.generated.resources.posts_empty_offline
-import io.github.samolego.canta.generated.resources.posts_boost_failed
-import io.github.samolego.canta.generated.resources.posts_boosted
 import io.github.samolego.canta.generated.resources.posts_check_network
 import io.github.samolego.canta.generated.resources.posts_copied
 import io.github.samolego.canta.generated.resources.posts_copied_short
@@ -377,14 +375,13 @@ import io.github.samolego.canta.generated.resources.posts_published
 import io.github.samolego.canta.generated.resources.posts_reached_end
 import io.github.samolego.canta.generated.resources.posts_reply_deleted
 import io.github.samolego.canta.generated.resources.posts_reply_failed
+import io.github.samolego.canta.generated.resources.posts_reply_too_long
 import io.github.samolego.canta.generated.resources.posts_report_copied
 import io.github.samolego.canta.generated.resources.posts_saved
 import io.github.samolego.canta.generated.resources.posts_saved_draft
 import io.github.samolego.canta.generated.resources.posts_saved_edit
 import io.github.samolego.canta.generated.resources.posts_tag_too_long
 import io.github.samolego.canta.generated.resources.posts_tag_too_many
-import io.github.samolego.canta.generated.resources.posts_unboost_failed
-import io.github.samolego.canta.generated.resources.posts_unboosted
 import io.github.samolego.canta.generated.resources.posts_unsaved
 import io.github.samolego.canta.generated.resources.posts_wait_storage
 import io.github.samolego.canta.generated.resources.common_more
@@ -440,11 +437,6 @@ import io.github.samolego.canta.generated.resources.posts_untitled
 import io.github.samolego.canta.generated.resources.common_done
 import io.github.samolego.canta.generated.resources.common_submit
 import io.github.samolego.canta.generated.resources.delete
-import io.github.samolego.canta.generated.resources.posts_boost_hint
-import io.github.samolego.canta.generated.resources.posts_boost_placeholder
-import io.github.samolego.canta.generated.resources.posts_boost_send
-import io.github.samolego.canta.generated.resources.posts_boost_sending
-import io.github.samolego.canta.generated.resources.posts_boost_title
 import io.github.samolego.canta.generated.resources.posts_delete_confirm_body
 import io.github.samolego.canta.generated.resources.posts_delete_confirm_title
 import io.github.samolego.canta.generated.resources.posts_deleting
@@ -496,12 +488,6 @@ import io.github.samolego.canta.generated.resources.common_cancel
 import io.github.samolego.canta.generated.resources.chat_got_it
 import io.github.samolego.canta.generated.resources.chat_send
 import io.github.samolego.canta.generated.resources.posts_anon_hint
-import io.github.samolego.canta.generated.resources.posts_boost_add
-import io.github.samolego.canta.generated.resources.posts_boost_collapse
-import io.github.samolego.canta.generated.resources.posts_boost_expand
-import io.github.samolego.canta.generated.resources.posts_boost_group
-import io.github.samolego.canta.generated.resources.posts_boost_remove
-import io.github.samolego.canta.generated.resources.posts_boost_view
 import io.github.samolego.canta.generated.resources.posts_close
 import io.github.samolego.canta.generated.resources.posts_collapse
 import io.github.samolego.canta.generated.resources.posts_collapse_reply
@@ -627,14 +613,6 @@ private const val BODY_TYPING_GROUP_MS = 800L
  * `FLOORS_FIRST + i`，与跨天分隔的条数无关。哪天往楼层前面再插一项，改这个数就行。
  */
 private const val FLOORS_FIRST = 3
-
-/**
- * 一条 boost 最多几个字。
- *
- * 16 是 fluxdo 那边的口径（`boost_input.dart:57` 的 `_maxVisibleLength = 16`）：超过就不是
- * "补一句"而是"回一帖"了，那边也是超过就转成回复。本仓在输入框里直接截断到这个数。
- */
-private const val BOOST_LIMIT = 16
 
 /**
  * 底栏那一格「N / M 层」按住多久算长按（毫秒）。
@@ -1574,6 +1552,7 @@ internal fun PostsScreen(
     installedPackages: (suspend () -> List<Pair<String, String>>)? = null,
     /** 帖子详情的群聊分享目标会按会话列表选取。 */
     shareOwner: String = "",
+    onOpenProfile: ((String) -> Unit)? = null,
     /** 列表里点一条帖子要去的去处；null 时退回页内切换（老行为）。
      *
      * 传进来的话，这一页只负责列表：点一条交给外面导航到 `Screen.PostDetail/{id}`，
@@ -1636,11 +1615,8 @@ internal fun PostsScreen(
     val txtActionFailed = stringResource(Res.string.posts_action_failed)
     val txtCheckNetwork = stringResource(Res.string.posts_check_network)
     val txtReachedEnd = stringResource(Res.string.posts_reached_end)
-    val txtBoosted = stringResource(Res.string.posts_boosted)
-    val txtBoostFailed = stringResource(Res.string.posts_boost_failed)
-    val txtUnboosted = stringResource(Res.string.posts_unboosted)
-    val txtUnboostFailed = stringResource(Res.string.posts_unboost_failed)
     val txtReplyFailed = stringResource(Res.string.posts_reply_failed)
+    val txtReplyTooLong = stringResource(Res.string.posts_reply_too_long)
     val txtDeleted = stringResource(Res.string.posts_deleted)
     val txtReplyDeleted = stringResource(Res.string.posts_reply_deleted)
     val txtDeleteFailed = stringResource(Res.string.posts_delete_failed)
@@ -1681,8 +1657,6 @@ internal fun PostsScreen(
     var reloadKey by remember { mutableIntStateOf(0) }
     /** 正在进行的那一件事：`like:7` / `reply:7` / `delete:7`。 */
     var busyKey by remember { mutableStateOf<String?>(null) }
-    /** 正在发 boost：与 [busyKey] 分开，它只挡 boost 输入框那颗提交钮。 */
-    var boostBusy by remember { mutableStateOf(false) }
     /**
      * 已读 / 收藏变了就 +1。
      *
@@ -2105,6 +2079,7 @@ internal fun PostsScreen(
     var thread by remember { mutableStateOf<PostThread?>(null) }
     var threadLoading by remember { mutableStateOf(false) }
     var threadError by remember { mutableStateOf<String?>(null) }
+    var boostDialog by remember(openId, authorId) { mutableStateOf<PostBoostDialog?>(null) }
     val replyEditor = remember(openId, authorId, replyDrafts) {
         PostReplyEditor(authorId, openId, replyDrafts, POST_BODY_LIMIT)
     }
@@ -2177,7 +2152,7 @@ internal fun PostsScreen(
     }
 
     // 详情：打开哪条拉哪条；回帖/点赞之后 reloadKey 变了也跟着刷一遍，数字与后端一致。
-    LaunchedEffect(store, openId, reloadKey) {
+    LaunchedEffect(store, openId, authorId, reloadKey) {
         val current = store
         if (current == null || openId <= 0L) return@LaunchedEffect
         threadLoading = true
@@ -2619,53 +2594,14 @@ internal fun PostsScreen(
         }
     }
 
-    /**
-     * 发一条 boost（微反应气泡）：一句话，十几个字以内。
-     *
-     * 与点赞同一个落点：成功后 `reloadKey++` 让详情重新拉一遍（boost 在后端是独立一行，
-     * 本地不拼一份假数据），失败把后端那句理由原样弹出来。
-     */
-    val sendBoost: (String) -> Unit = boost@{ body ->
-        val current = store ?: return@boost
-        val open = thread?.post ?: return@boost
-        val text = body.trim()
-        if (text.isEmpty() || boostBusy) return@boost
-        boostBusy = true
-        scope.launch {
-            val ok = current.boost(open.id, text, author)
-            boostBusy = false
-            if (ok) {
-                reloadKey++
-                platform.showMessage(txtBoosted)
-            } else {
-                platform.showMessage(current.reason ?: txtBoostFailed)
-            }
-        }
-    }
-
-    /**
-     * 撤掉自己发的一条 boost：长按气泡触发（入口在 [BoostRow]）。
-     *
-     * 与 [sendBoost] 同一个落点：成功后 `reloadKey++` 让详情重拉，失败把后端那句理由弹出来
-     * （"只能撤掉自己发的 boost" 就是从这里来的）。
-     */
-    val deleteBoost: (PostBoost) -> Unit = del@{ boost ->
-        val current = store ?: return@del
-        scope.launch {
-            val ok = current.deleteBoost(boost.id)
-            if (ok) {
-                reloadKey++
-                platform.showMessage(txtUnboosted)
-            } else {
-                platform.showMessage(current.reason ?: txtUnboostFailed)
-            }
-        }
-    }
-
     val sendReply: () -> Unit = send@{
         val current = store ?: return@send
         if (busyKey != null) return@send
         val submission = replyEditor.submission() ?: return@send
+        if (postReplyCodePointCount(submission.body.trim()) > 4000) {
+            platform.showMessage(txtReplyTooLong)
+            return@send
+        }
         busyKey = "reply:$openId"
         scope.launch {
             val count = current.comment(
@@ -3230,11 +3166,8 @@ internal fun PostsScreen(
                 // 它才拿着 `listState` —— 与目录面板、帖内搜索同一个理由（那一层拿得到状态才动）。
                 positions = positions,
                 saved = reads?.isSaved(openId) == true,
-                // Boost 气泡：跟详情一起回来（`PostStore.get` 顺手拉一次 `post_boosts_for`）。
                 boosts = thread?.boosts.orEmpty(),
-                boostBusy = boostBusy,
-                onBoost = sendBoost,
-                onDeleteBoost = deleteBoost,
+                onBoostDialog = { boostDialog = it },
                 // 续读条只在「打开之前确实有新的回帖」时才出现（见 [resumeUnread]）；
                 // `null`（还没问过）与 `false` 都是"不出现"——没有未读时那一格一个组合项都不建。
                 resumeUnread = resumeUnread == true,
@@ -3415,6 +3348,28 @@ internal fun PostsScreen(
 
     if (openId > 0L && !composing && !draftsOnly) {
         key(replyEditor) {
+            val current = thread
+            val dialog = boostDialog
+            if (dialog != null && current != null && store != null) {
+                PostBoostActions(
+                    dialog = dialog,
+                    thread = current,
+                    store = store,
+                    author = author,
+                    authorId = authorId,
+                    platform = platform,
+                    replyEditor = replyEditor,
+                    onOpenProfile = onOpenProfile,
+                    onDialogChange = { boostDialog = it },
+                    onChanged = {
+                        val latest = thread
+                        if (latest != null && latest.post.id == current.post.id) {
+                            val updated = store.cachedBoosts(current.post.id)
+                            if (updated != null) thread = latest.copy(boosts = updated) else reloadKey++
+                        }
+                    },
+                )
+            }
             PostQuickReplyOverlay(
                 open = replyEditor.open,
                 anchor = replyAnchor,
@@ -4756,14 +4711,8 @@ private fun PostThreadPane(
     onReplyToTopic: () -> Unit,
     onToggleLike: () -> Unit,
     onToggleSave: () -> Unit,
-    /** 帖子下面的 boost 气泡（见 [PostBoost]）。老后端没有这张表时是空表。 */
-    boosts: List<PostBoost> = emptyList(),
-    /** 正在发 boost：挡住输入框里那颗提交钮，避免连点发两条。 */
-    boostBusy: Boolean = false,
-    /** 发一条 boost；正文已在 [PostsScreen] 里 trim 过一遍。 */
-    onBoost: (String) -> Unit = {},
-    /** 撤掉自己发的一条 boost（长按气泡）；由 [PostsScreen] 落地。 */
-    onDeleteBoost: (PostBoost) -> Unit = {},
+    boosts: List<PostBoost>,
+    onBoostDialog: (PostBoostDialog) -> Unit,
     onReplyToComment: (PostComment) -> Unit,
     onCopy: () -> Unit,
     /**
@@ -4829,11 +4778,8 @@ private fun PostThreadPane(
     // 下拉刷新控件自己的状态（阈值、回弹动画）。与列表状态分开：`listState` 还管着跳楼、
     // 目录/搜索的"现在第几层"、「回到最新」浮钮，掺进刷新状态会让那几处跟着指示器一起重组。
     val pullState = rememberPullToRefreshState()
-    // 回复面板开着没有。放在这一层是为了让**动作行左侧那颗「N 条回复」胶囊**也能打开它
-    // （fluxdo `post_action_bar.dart:270` 的 `leftButton` 就是那颗回复胶囊）：
-    // 两处各自 remember 一份，就会出现"点了胶囊、底下的面板没反应"。
-    /** boost 输入对话框开着没有。换帖时收起（与 `composerOpen` 同一个理由）。 */
-    var boostDialogOpen by remember(post?.id) { mutableStateOf(false) }
+    // 按服务端 id 分组，过滤、展开父链和删除前面的楼层都不会改变气泡归属。
+    val boostsByTarget = remember(boosts) { boosts.groupBy { it.commentId } }
     /** 长按楼层提示弹出的快捷动作面板。 */
     var quickActionsOpen by remember(post?.id) { mutableStateOf(false) }
     // 换到另一条帖子时把面板收掉：`remember` 会跟着这个 composable 活到下一次换帖，
@@ -5473,84 +5419,78 @@ private fun PostThreadPane(
                             // 主楼正文里的 `#N` 也可点：编辑过的主楼可能包含楼层引用。
                             onFloorRef = onFloorRef,
                             footer = {
-                                // 顺序照 fluxdo `post_action_bar.dart:263-281`：
-                                //   Row { [leftButton = 回复胶囊] + 12, Expanded(Wrap(end){ 其它动作 }) }
-                                // 也就是**回复胶囊在左、其余动作靠右**。上一版是"赞在最左"，与源码相反。
-                                //
-                                // fluxdo 那颗左胶囊点开的是"内联回复"；本仓没有内联回复，
-                                // 所以它的 `onClick` 直接打开底部的回复面板 —— 位置照抄，行为落到
-                                // 本仓真实有的功能上，不做成点了没反应的装饰。
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    FloorPill(
-                                        label = stringResource(Res.string.posts_reply_count, shown.comments),
-                                        icon = {
-                                            Icon(
-                                                imageVector = Icons.Rounded.ChatBubble,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(15.dp),
-                                                tint = scheme.onSurfaceVariant,
-                                            )
-                                        },
-                                        active = replyComposerOpen,
-                                        // 锁帖 / 认不出身份时不能开面板：胶囊跟着置灰，
-                                        // 而不是点下去弹一个"回不了"。
-                                        enabled = !shown.locked && authorId.isNotBlank(),
-                                        onClick = onReplyToTopic,
-                                    )
-                                    Spacer(Modifier.weight(1f))
-                                    // 赞帖子也放礼花：和方案、评论那两处同一套（[LikeBurstOverlay]），
-                                    // 只在「本来没赞、这一下赞上」时放；刷新回来的旧点赞与取消都不放。
-                                    val likeBurst = rememberLikeBurstState()
-                                    val likeSound = rememberLikeSound()
-                                    var wasLiked by remember { mutableStateOf(shown.mineLike) }
-                                    LaunchedEffect(shown.mineLike) {
-                                        if (shown.mineLike && !wasLiked) {
-                                            likeSound.play()
-                                            likeBurst.play()
-                                        }
-                                        wasLiked = shown.mineLike
-                                    }
-                                    Box(contentAlignment = Alignment.Center) {
-                                        LikeBurstOverlay(likeBurst, POST_LIKE_BURST)
+                                PostFloorActions(
+                                    post = shown,
+                                    comment = null,
+                                    authorId = authorId,
+                                    boosts = boostsByTarget[null].orEmpty(),
+                                    onBoostDialog = onBoostDialog,
+                                    onReply = onReplyToTopic,
+                                    leading = {
                                         FloorPill(
-                                            label = if (busyKey == "like:${shown.id}") "…" else shown.likes.takeIf { it > 0 }?.toString().orEmpty(),
+                                            label = stringResource(Res.string.posts_reply_count, shown.comments),
                                             icon = {
                                                 Icon(
-                                                    imageVector = if (shown.mineLike) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,
+                                                    imageVector = Icons.Rounded.ChatBubble,
                                                     contentDescription = null,
-                                                    // 心形 **20dp**（`post_action_bar.dart:538-541` 的
-                                                    // `Icon(Symbols.favorite_rounded, size: 20)`）：
-                                                    // 参考里回复胶囊的聊天图标是 15、赞这颗是 20 —— 心形本来
-                                                    // 就比气泡饱满，同一个尺寸会显得小一圈。上一版两颗都写 15。
-                                                    modifier = Modifier.size(20.dp),
-                                                    tint = if (shown.mineLike) {
-                                                        scheme.primary
-                                                    } else {
-                                                        scheme.onSurfaceVariant
-                                                    },
+                                                    modifier = Modifier.size(15.dp),
+                                                    tint = scheme.onSurfaceVariant,
                                                 )
                                             },
-                                            active = shown.mineLike,
-                                            enabled = busyKey == null,
-                                            onClick = onToggleLike,
-                                        )
-                                    }
-                                    if (!shown.locked && authorId.isNotBlank()) {
-                                        Spacer(Modifier.width(8.dp))
-                                        FloorCircleButton(
-                                            label = stringResource(Res.string.posts_reply),
-                                            tint = scheme.onSurfaceVariant,
+                                            active = replyComposerOpen,
+                                            // 锁帖 / 认不出身份时不能开面板：胶囊跟着置灰，
+                                            // 而不是点下去弹一个"回不了"。
+                                            enabled = !shown.locked && authorId.isNotBlank(),
                                             onClick = onReplyToTopic,
-                                        ) {
-                                            Icon(Icons.AutoMirrored.Rounded.Reply, null, Modifier.size(18.dp))
+                                        )
+                                    },
+                                    like = {
+                                        // 赞帖子也放礼花：和方案、评论那两处同一套（[LikeBurstOverlay]），
+                                        // 只在「本来没赞、这一下赞上」时放；刷新回来的旧点赞与取消都不放。
+                                        val likeBurst = rememberLikeBurstState()
+                                        val likeSound = rememberLikeSound()
+                                        var wasLiked by remember { mutableStateOf(shown.mineLike) }
+                                        LaunchedEffect(shown.mineLike) {
+                                            if (shown.mineLike && !wasLiked) {
+                                                likeSound.play()
+                                                likeBurst.play()
+                                            }
+                                            wasLiked = shown.mineLike
                                         }
-                                    }
-                                    Spacer(Modifier.width(8.dp))
+                                        Box(contentAlignment = Alignment.Center) {
+                                            LikeBurstOverlay(likeBurst, POST_LIKE_BURST)
+                                            FloorPill(
+                                                label = if (busyKey == "like:${shown.id}") "…" else shown.likes.takeIf { it > 0 }?.toString().orEmpty(),
+                                                icon = {
+                                                    Icon(
+                                                        imageVector = if (shown.mineLike) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,
+                                                        contentDescription = null,
+                                                        // 心形 **20dp**（`post_action_bar.dart:538-541` 的
+                                                        // `Icon(Symbols.favorite_rounded, size: 20)`）：
+                                                        // 参考里回复胶囊的聊天图标是 15、赞这颗是 20 —— 心形本来
+                                                        // 就比气泡饱满，同一个尺寸会显得小一圈。上一版两颗都写 15。
+                                                        modifier = Modifier.size(20.dp),
+                                                        tint = if (shown.mineLike) {
+                                                            scheme.primary
+                                                        } else {
+                                                            scheme.onSurfaceVariant
+                                                        },
+                                                    )
+                                                },
+                                                active = shown.mineLike,
+                                                enabled = busyKey == null,
+                                                onClick = onToggleLike,
+                                            )
+                                        }
+                                    },
+                                ) {
                                     var actionsOpen by remember { mutableStateOf(false) }
                                     Box {
                                         FloorCircleButton(
-                                stringResource(Res.string.common_more),
-                                scheme.onSurfaceVariant, onClick = { actionsOpen = true }) {
+                                            label = stringResource(Res.string.common_more),
+                                            tint = scheme.onSurfaceVariant,
+                                            onClick = { actionsOpen = true },
+                                        ) {
                                             Icon(Icons.Rounded.MoreHoriz, null, Modifier.size(18.dp))
                                         }
                                         GlassDropdownMenu(expanded = actionsOpen, onDismissRequest = { actionsOpen = false }) {
@@ -5559,19 +5499,6 @@ private fun PostThreadPane(
                                                 onCopy()
                                             })
                                         }
-                                    }
-                                    // Boost 气泡：动作行下面一排"头像 + 一句话"，末尾一颗「＋ boost」。
-                                    // 一条都没有、也写不了的时候整块不建 —— 高度与没有这个功能时一样。
-                                    if (boosts.isNotEmpty() || (authorId.isNotBlank() && !shown.locked)) {
-                                        Spacer(modifier = Modifier.height(10.dp))
-                                        BoostRow(
-                                            boosts = boosts,
-                                            canAdd = authorId.isNotBlank() && !shown.locked,
-                                            busy = boostBusy,
-                                            myAuthorId = authorId,
-                                            onDelete = onDeleteBoost,
-                                            onAdd = { boostDialogOpen = true },
-                                        )
                                     }
                                 }
                             },
@@ -5817,78 +5744,61 @@ private fun PostThreadPane(
                             },
                             onFloorRef = onFloorRef,
                             footer = {
-                                // 动作行左起：**「N 条回复」胶囊**（有子回复时才有）+ 「回复」圆钮，
-                                // 右端一颗「更多」（`MoreVert`）。
-                                // 参考里"查看直接回复"是动作行上单独一颗按钮（`post_action_bar.dart`
-                                // 的 replies 按钮 + `post_replies_list.dart` 的收起按钮），
-                                // 本仓用同一颗胶囊管开关：数量文案始终保留，只切换箭头与 `active` 底色。
-                                //
-                                // 右端那颗「更多」的位置照 `post_action_bar.dart:263-281` 的左右分组：
-                                // `Row { [左组] + Expanded { 右组靠 end } }` —— 所以这里用
-                                // `Spacer(weight(1f))` 把右侧动作顶到行尾（主楼的动作行也是这么写的）。
                                 val kids = repliesOf[comment.id].orEmpty()
                                 val expanded = comment.id in expandedRepliesFloors
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    if (kids.isNotEmpty()) {
-                                        FloorPill(
-                                            label = stringResource(Res.string.posts_reply_count, kids.size),
-                                            icon = {
-                                                Icon(
-                                                    imageVector = Icons.Rounded.ChatBubble,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(15.dp),
-                                                    tint = if (expanded) {
-                                                        scheme.primary
+                                PostFloorActions(
+                                    post = shown,
+                                    comment = comment,
+                                    authorId = authorId,
+                                    boosts = boostsByTarget[comment.id].orEmpty(),
+                                    onBoostDialog = onBoostDialog,
+                                    onReply = { onReplyToComment(comment) },
+                                    leading = {
+                                        if (kids.isNotEmpty()) {
+                                            FloorPill(
+                                                label = stringResource(Res.string.posts_reply_count, kids.size),
+                                                icon = {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.ChatBubble,
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(15.dp),
+                                                        tint = if (expanded) {
+                                                            scheme.primary
+                                                        } else {
+                                                            scheme.onSurfaceVariant
+                                                        },
+                                                    )
+                                                },
+                                                visualLabel = kids.size.toString(),
+                                                trailingIcon = {
+                                                    Icon(
+                                                        imageVector = if (expanded) {
+                                                            Icons.Rounded.KeyboardArrowUp
+                                                        } else {
+                                                            Icons.Rounded.KeyboardArrowDown
+                                                        },
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(18.dp),
+                                                        tint = if (expanded) {
+                                                            scheme.primary
+                                                        } else {
+                                                            scheme.onSurfaceVariant
+                                                        },
+                                                    )
+                                                },
+                                                active = expanded,
+                                                enabled = true,
+                                                onClick = {
+                                                    if (expanded) {
+                                                        collapseReplies()
                                                     } else {
-                                                        scheme.onSurfaceVariant
-                                                    },
-                                                )
-                                            },
-                                            visualLabel = kids.size.toString(),
-                                            trailingIcon = {
-                                                Icon(
-                                                    imageVector = if (expanded) {
-                                                        Icons.Rounded.KeyboardArrowUp
-                                                    } else {
-                                                        Icons.Rounded.KeyboardArrowDown
-                                                    },
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(18.dp),
-                                                    tint = if (expanded) {
-                                                        scheme.primary
-                                                    } else {
-                                                        scheme.onSurfaceVariant
-                                                    },
-                                                )
-                                            },
-                                            active = expanded,
-                                            enabled = true,
-                                            onClick = {
-                                                if (expanded) {
-                                                    collapseReplies()
-                                                } else {
-                                                    expandedRepliesFloors = expandedRepliesFloors + comment.id
-                                                }
-                                            },
-                                        )
-                                        Spacer(modifier = Modifier.width(12.dp))
-                                    }
-                                    Spacer(modifier = Modifier.weight(1f))
-                                    if (!shown.locked && authorId.isNotBlank()) {
-                                        FloorCircleButton(
-                                            label = stringResource(Res.string.posts_reply),
-                                            tint = scheme.onSurfaceVariant,
-                                            onClick = {
-                                                onReplyToComment(comment)
-                                            },
-                                        ) {
-                                            Icon(Icons.AutoMirrored.Rounded.Reply, null, Modifier.size(18.dp))
+                                                        expandedRepliesFloors = expandedRepliesFloors + comment.id
+                                                    }
+                                                },
+                                            )
                                         }
-                                        Spacer(Modifier.width(8.dp))
-                                    }
+                                    },
+                                ) {
                                     // 「更多」：复制本楼 / 跳到本楼顶部 / 只看此人（看全部）/ 举报。
                                     // 前三种动作是**只读**的，所以锁帖也照给 —— 与顶栏那颗
                                     // `DetailMoreMenu` 同一个口径（锁帖只挡编辑与删除）；
@@ -6003,19 +5913,6 @@ private fun PostThreadPane(
                 saved = saved,
                 onToggleSave = onToggleSave.takeIf { authorId.isNotBlank() },
             )
-
-            // boost 输入框：一句话，十几个字。发出去了由上层 `reloadKey++` 重新拉一遍，
-            // 这里不等结果就关掉（失败理由走 toast，和点赞/回帖同一条路）。
-            if (boostDialogOpen) {
-                BoostDialog(
-                    busy = boostBusy,
-                    onDismiss = { boostDialogOpen = false },
-                    onSubmit = { text ->
-                        boostDialogOpen = false
-                        onBoost(text)
-                    },
-                )
-            }
 
             // 长按楼层提示弹出的快捷动作：只用本仓真有的四件事。
             if (quickActionsOpen) {
@@ -6781,7 +6678,7 @@ private fun DetailMoreMenu(
  * 都由 M3 默认值决定（24dp 图标），而 fluxdo 这里是 **20dp + 12dp**。
  */
 @Composable
-private fun MenuRow(
+internal fun MenuRow(
     icon: ImageVector,
     label: String,
     tint: Color,
@@ -8516,7 +8413,7 @@ private class FloorReportTarget(val comment: PostComment, val floor: Int)
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FloorReportSheet(
+internal fun FloorReportSheet(
     /** 这一层的楼层号（`#N`）。 */
     floorLabel: String,
     author: String,
@@ -9318,386 +9215,6 @@ private fun ReplyBar(
         }
     }
 
-}
-
-/** 同文本的 boost 合并成一组（对应 fluxdo `groupBoostsByContent` 的结果）。 */
-private data class BoostGroup(val text: String, val boosts: List<PostBoost>)
-
-/** 空白压成一颗空格：`" 好 耶 "` 与 `"好 耶"` 是同一句，应该并进同一组。 */
-private val BoostSpaces = Regex("""\s+""")
-
-/**
- * 把 boost 按**文本**分组：同一句话被很多人发，就并成一颗带数字的气泡。
- *
- * 照 fluxdo `boost_content.dart:33-56` 的 `groupBoostsByContent`：顺序按**第一次出现**，
- * 不按数量重排 —— 一颗气泡的位置突然换到前面，人会对不上刚才看的是哪一句。
- * 那边拿 HTML 解析后的可见文本做键，本仓的 `body` 就是纯文本，所以只压空白。
- */
-private fun groupBoosts(boosts: List<PostBoost>): List<BoostGroup> {
-    val order = LinkedHashMap<String, MutableList<PostBoost>>()
-    boosts.forEach { boost ->
-        val key = boost.body.trim().replace(BoostSpaces, " ")
-        if (key.isEmpty()) return@forEach
-        order.getOrPut(key) { mutableListOf() }.add(boost)
-    }
-    return order.map { (text, items) -> BoostGroup(text = text, boosts = items) }
-}
-
-/**
- * 帖子下面的 Boost 气泡行，逐项照 fluxdo `boost_list.dart:448-535` + `boost_bubble.dart`：
- *
- * - **同文本合并**：一条只有一个作者时是「头像 + 一句话」；被多人发过就变成
- *   「叠头像（最多 3）+ 一句话 + 数字」——数字是主色小药丸，后面跟一颗箭头（点开看这一组是谁）
- * - **两行折叠**：超过两行给一颗 `›` 小方块，点一下全部展开
- * - **末尾一颗 28dp 的圆形火箭钮**发新 boost（不是文字按钮：那一排里全是气泡，
- *   一颗文字按钮会读成"另一个气泡"）
- *
- * 尺寸照源码：气泡左 3 / 右 6 / 上下 3 的内边距、圆角 12、`surfaceContainerHighest α0.4` 底、
- * 头像 20dp（叠的时候步进 12dp）、单条文字最大 220、分组文字最大 180、数字药丸字号 10。
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun BoostRow(
-    boosts: List<PostBoost>,
-    canAdd: Boolean,
-    busy: Boolean,
-    /** 我自己的身份码：用来判断哪一条能撤（只有本人能撤）。 */
-    myAuthorId: String = "",
-    /** 撤掉某一条（长按触发）。 */
-    onDelete: (PostBoost) -> Unit = {},
-    onAdd: () -> Unit,
-) {
-    val groups = remember(boosts) { groupBoosts(boosts) }
-    if (groups.isEmpty() && !canAdd) return
-    // 展开状态按 boost 列表重建：换帖 / 刷新后回到"收着"，不把上一帖的展开状态带过来。
-    var expanded by remember(boosts) { mutableStateOf(false) }
-    var openGroup by remember(boosts) { mutableStateOf<BoostGroup?>(null) }
-    // 两行大概放得下 4 颗；再多才给折叠钮。不做逐颗测量（那是 fluxdo 的性能补丁，
-    // 本仓一帖的 boost 量远小于那边），少一颗按钮比多算一遍宽度划算。
-    val overflow = groups.size > 4
-
-    Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-            maxLines = if (expanded || !overflow) Int.MAX_VALUE else 2,
-        ) {
-            groups.forEach { group ->
-                // 单条：点开看是谁（分组才有更多内容）；长按**自己的**那一条 = 撤掉。
-                // 分组里不给长按删除：一组可能是好几个人发的同一句话，长按删掉谁并不明确。
-                val mine = group.boosts.singleOrNull()?.takeIf {
-                    myAuthorId.isNotBlank() && it.authorId == myAuthorId
-                }
-                BoostChip(
-                    group = group,
-                    onClick = if (group.boosts.size > 1) {
-                        { openGroup = group }
-                    } else {
-                        null
-                    },
-                    onLongPress = mine?.let { target -> { onDelete(target) } },
-                )
-            }
-            if (overflow) {
-                BoostToggleChip(expanded = expanded, onClick = { expanded = !expanded })
-            }
-            if (canAdd) BoostAddButton(busy = busy, onAdd = onAdd)
-        }
-    }
-
-    openGroup?.let { group ->
-        BoostGroupDialog(group = group, onDismiss = { openGroup = null })
-    }
-}
-
-/** 一颗 boost 气泡：单条是「头像 + 文字」，分组是「叠头像 + 文字 + 数字 + 箭头」。 */
-@Composable
-private fun BoostChip(
-    group: BoostGroup,
-    onClick: (() -> Unit)?,
-    /** 长按：撤掉自己发的这一条（null = 不挂长按）。 */
-    onLongPress: (() -> Unit)? = null,
-) {
-    val scheme = MaterialTheme.colorScheme
-    val grouped = group.boosts.size > 1
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(scheme.surfaceContainerHighest.copy(alpha = 0.4f))
-            .then(
-                if (onLongPress != null) {
-                    // 有长按就必须用 `combinedClickable`：`clickable` 不认长按。
-                    Modifier.combinedClickable(
-                        role = Role.Button,
-                        onClickLabel = if (onClick != null) stringResource(Res.string.posts_boost_view) else null,
-                        onLongClickLabel = stringResource(Res.string.posts_boost_remove),
-                        onLongClick = onLongPress,
-                        onClick = onClick ?: {},
-                    )
-                } else if (onClick != null) {
-                    Modifier.clickable(role = Role.Button, onClickLabel = stringResource(Res.string.posts_boost_view), onClick = onClick)
-                } else {
-                    Modifier
-                },
-            )
-            .padding(start = 3.dp, top = 3.dp, bottom = 3.dp, end = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (grouped) {
-            BoostAvatarStack(group.boosts)
-        } else {
-            val one = group.boosts.first()
-            PostAvatar(
-                name = one.author.ifBlank { stringResource(Res.string.posts_anon_short) },
-                seed = one.authorId.ifEmpty { one.author },
-                size = 20.dp,
-            )
-        }
-        Spacer(modifier = Modifier.width(4.dp))
-        Text(
-            text = group.text,
-            // `bodySmall` + 行高 1.2：源码 `boost_bubble.dart:96-99`。
-            style = MaterialTheme.typography.bodySmall.copy(lineHeight = 14.sp),
-            color = scheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(max = if (grouped) 180.dp else 220.dp),
-        )
-        if (grouped) {
-            Spacer(modifier = Modifier.width(6.dp))
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(scheme.primary)
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
-            ) {
-                Text(
-                    text = "${group.boosts.size}",
-                    fontSize = 10.sp,
-                    lineHeight = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = scheme.onPrimary,
-                    maxLines = 1,
-                )
-            }
-            Spacer(modifier = Modifier.width(4.dp))
-            Icon(
-                imageVector = Icons.Rounded.ExpandMore,
-                contentDescription = null,
-                modifier = Modifier.size(14.dp),
-                tint = scheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-/**
- * 分组气泡左边那摞头像：最多 3 颗、每颗 20dp、按 12dp 步进叠压，最右那颗压在最上面。
- *
- * 与源码 `_AvatarStack`（`boost_bubble.dart:215-265`）同一个摆法：描边靠 `PostAvatar` 自己
- * 的底色，不额外画一圈 `surface` 描边 —— 那边画描边是因为头像是网图，压上去会糊；
- * 本仓是纯色字母头像，再加一圈反而显脏。
- */
-@Composable
-private fun BoostAvatarStack(boosts: List<PostBoost>) {
-    val users = remember(boosts) {
-        boosts.map { it.authorId.ifEmpty { it.author } }
-            .filter { it.isNotBlank() }
-            .distinct()
-            .take(3)
-            .map { seed ->
-                seed to (boosts.firstOrNull { it.authorId.ifEmpty { it.author } == seed }?.author.orEmpty())
-            }
-    }
-    if (users.isEmpty()) return
-    val step = 12.dp
-    Box(
-        modifier = Modifier
-            .width(20.dp + step * (users.size - 1))
-            .height(20.dp),
-    ) {
-        users.forEachIndexed { index, (seed, name) ->
-            Box(modifier = Modifier.offset(x = step * index)) {
-                PostAvatar(name = name.ifBlank { seed.take(1) }, seed = seed, size = 20.dp)
-            }
-        }
-    }
-}
-
-/** 折叠 / 展开那颗 28dp 的小方块（源码 `_InlineControlChip`）。 */
-@Composable
-private fun BoostToggleChip(expanded: Boolean, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    Box(
-        modifier = Modifier
-            .width(28.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(scheme.surfaceContainerHighest.copy(alpha = 0.4f))
-            .clickable(
-                role = Role.Button,
-                onClickLabel = stringResource(
-            if (expanded) Res.string.posts_boost_collapse else Res.string.posts_boost_expand,
-        ),
-                onClick = onClick,
-            )
-            .padding(vertical = 4.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = if (expanded) Icons.Rounded.KeyboardArrowLeft else Icons.Rounded.KeyboardArrowRight,
-            contentDescription = null,
-            modifier = Modifier.size(16.dp),
-            tint = scheme.onSurfaceVariant,
-        )
-    }
-}
-
-/** 末尾那颗发 boost 的圆钮：28dp，里面一颗火箭（源码 `_buildAddButton` 的 `rocket_launch`）。 */
-@Composable
-private fun BoostAddButton(busy: Boolean, onAdd: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    Box(
-        modifier = Modifier
-            .size(28.dp)
-            .clip(CircleShape)
-            .background(scheme.surfaceContainerHighest.copy(alpha = 0.3f))
-            .clickable(
-                enabled = !busy,
-                role = Role.Button,
-                onClickLabel = stringResource(Res.string.posts_boost_add),
-                onClick = onAdd,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = Icons.Rounded.Rocket,
-            contentDescription = null,
-            modifier = Modifier.size(14.dp),
-            tint = scheme.onSurfaceVariant,
-        )
-    }
-}
-
-/**
- * 点开一组 boost 之后的面板：这一组里每一条「谁 + 说了什么」。
- *
- * 源码用的是 `showPopover`（贴着气泡弹出的小浮层，最多 30% 屏高）；本仓没有 popover 组件，
- * 用一格 `BasicAlertDialog` 代替 —— 内容一样、位置不同，但不会多引一个第三方库。
- */
-@Composable
-@OptIn(ExperimentalMaterial3Api::class)
-private fun BoostGroupDialog(group: BoostGroup, onDismiss: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    BasicAlertDialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = FlSurfaceLevel.Block.colorOf(scheme),
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text(
-                    text = stringResource(Res.string.posts_boost_group, group.text, group.boosts.size),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = scheme.onSurface,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-                Column(
-                    modifier = Modifier
-                        .heightIn(max = 320.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    group.boosts.forEach { boost ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            PostAvatar(
-                                name = boost.author.ifBlank { stringResource(Res.string.posts_anon_short) },
-                                seed = boost.authorId.ifEmpty { boost.author },
-                                size = 20.dp,
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = boost.author.ifBlank { stringResource(Res.string.posts_anon) },
-                                style = MaterialTheme.typography.labelMedium,
-                                color = scheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
-                Spacer(modifier = Modifier.height(12.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text(stringResource(Res.string.chat_got_it)) }
-                }
-            }
-        }
-    }
-}
-
-/**
- * Boost 输入框：一句话，最多 [BOOST_LIMIT] 个字。
- *
- * 为什么不做成底部浮层（fluxdo 那个 `showBoostInputSheet` 带表情面板、键盘顶起）：
- * 本仓这条只是"补一句短评"，一格的 `BasicAlertDialog` 就够，也不会和回复面板抢键盘高度。
- * 超过上限时**就地截断**而不是弹错：`take` 之后输入框里就是最终会发出去的那一份，
- * 不会出现"看着写了 30 字、发出去只剩 16 字"。
- */
-@Composable
-@OptIn(ExperimentalMaterial3Api::class)
-private fun BoostDialog(
-    busy: Boolean,
-    onDismiss: () -> Unit,
-    onSubmit: (String) -> Unit,
-) {
-    val scheme = MaterialTheme.colorScheme
-    var text by remember { mutableStateOf("") }
-    BasicAlertDialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = FlSurfaceLevel.Block.colorOf(scheme),
-        ) {
-            Column(modifier = Modifier.padding(18.dp)) {
-                Text(
-                    text = stringResource(Res.string.posts_boost_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = scheme.onSurface,
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = stringResource(Res.string.posts_boost_hint, BOOST_LIMIT),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = scheme.onSurfaceVariant,
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { next -> text = next.take(BOOST_LIMIT) },
-                    singleLine = true,
-                    placeholder = { Text(stringResource(Res.string.posts_boost_placeholder)) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                ) {
-                    TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
-                    TextButton(
-                        onClick = { onSubmit(text.trim()) },
-                        enabled = text.isNotBlank() && !busy,
-                    ) { Text(
-                    stringResource(
-                        if (busy) Res.string.posts_boost_sending else Res.string.posts_boost_send,
-                    ),
-                ) }
-                }
-            }
-        }
-    }
 }
 
 /** 快捷动作面板里的一项。 */

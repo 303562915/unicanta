@@ -41,6 +41,8 @@ import { haokaSync } from "./haoka-sync.js";
 import { runHaokaCron } from "./haoka-catalog.js";
 import { profileEmail } from "./user-email.js";
 import { userEmailAuth } from "./user-email-auth.js";
+import { accountDevices } from "./account-devices.js";
+import { planUsage } from "./plan-usage.js";
 import { favoriteApps, notifyFavoriteAppComments } from "./favorite-apps.js";
 import { favoriteAirports, notifyFavoriteAirportComments, notifyFavoriteAirportPromos } from "./favorite-airports.js";
 import { favoritesSync } from "./favorites.js";
@@ -110,6 +112,7 @@ function domainOfPath(pathname) {
     pathname === "/api/v1/posts"
     || pathname === "/api/v1/post-comments"
     || pathname === "/api/v1/post-boosts"
+    || pathname === "/api/v1/post-comment-boosts"
     || pathname === "/api/v1/sponsor-entries"
     || pathname === "/api/v1/sponsor-entries/mine" || pathname === "/api/v1/sponsor-entries/hide"
   ) return "posts";
@@ -131,9 +134,11 @@ function domainOfPath(pathname) {
     || pathname === "/api/v1/profile-avatar"
     || pathname === "/api/v1/profile-bio"
     || pathname === "/api/v1/follow"
+    || pathname === "/api/v1/account-devices"
   ) return "account";
   // 0023 的两个提交口与推荐下载元数据写口归 submit；总闸只拦非 GET。
   if (pathname === "/api/v1/browser-vault") return "browser";
+  if (pathname === "/api/v1/plan-usage") return "content";
   if (pathname === "/api/v1/recommendations" || pathname === "/api/v1/description-fixes"
     || pathname === "/api/v1/description-fix-deletes"
     || pathname === "/api/v1/recommend-app-meta") return "submit";
@@ -141,7 +146,8 @@ function domainOfPath(pathname) {
   if (pathname === "/api/v1/post-likes" || pathname === "/api/v1/post-deletes"
     || pathname === "/api/v1/post-comment-deletes"
     // 撤 boost 与 `post_boost_add` 同一个域：`EDGE_WRITE_KILL=posts` 应该把它们一起关掉。
-    || pathname === "/api/v1/post-boost-deletes") return "posts";
+    || pathname === "/api/v1/post-boost-deletes"
+    || pathname === "/api/v1/post-comment-boost-deletes") return "posts";
   // 0029 + 0035：分享方案与它下面的评论。评论读写归同一个域：关掉 `sharedplans` 就该一起关掉。
   if (pathname === "/api/v1/shared-plans" || pathname === "/api/v1/shared-plans/add"
     || pathname === "/api/v1/shared-plans/vote"
@@ -338,11 +344,12 @@ export default {
     }
 
     // 帖子域写侧（0011）：D1 是权威写入点。POST 归这里；GET/HEAD 返回 null（不接管），
-    // 于是这四个路径的读请求照旧落到下面的快照路由表。
+    // 读请求由下面的快照路由表分发。
     if (
       url.pathname === "/api/v1/posts"
       || url.pathname === "/api/v1/post-comments"
       || url.pathname === "/api/v1/post-boosts"
+      || url.pathname === "/api/v1/post-comment-boosts"
       || url.pathname === "/api/v1/sponsor-entries"
       || url.pathname === "/api/v1/sponsor-entries/mine"
       || url.pathname === "/api/v1/sponsor-entries/hide"
@@ -352,6 +359,7 @@ export default {
       || url.pathname === "/api/v1/post-comment-deletes"
       // 撤自己发的那条 boost（`post_boost_delete`）。
       || url.pathname === "/api/v1/post-boost-deletes"
+      || url.pathname === "/api/v1/post-comment-boost-deletes"
     ) {
       const written = await postWrite(request, env, ctx);
       if (written) return written;
@@ -503,6 +511,8 @@ export default {
     if (url.pathname === "/api/v1/haoka-sync") return haokaSync(request, env);
     if (url.pathname === "/api/v1/profile-email") return profileEmail(request, env);
     if (url.pathname === "/api/v1/email-account") return userEmailAuth(request, env);
+    if (url.pathname === "/api/v1/account-devices") return accountDevices(request, env);
+    if (url.pathname === "/api/v1/plan-usage") return planUsage(request, env);
     if (url.pathname === "/api/v1/browser-vault") return browserVault(request, env);
     if (url.pathname === "/api/v1/favorite-apps") return favoriteApps(request, env);
     if (url.pathname === "/api/v1/favorite-airports") return favoriteAirports(request, env);
@@ -527,6 +537,7 @@ export default {
       ["/api/v1/posts", "posts"],
       ["/api/v1/post-comments", "postComments"],
       ["/api/v1/post-boosts", "postBoosts"],
+      ["/api/v1/post-comment-boosts", "postCommentBoosts"],
       ["/api/v1/sponsor-entries", "sponsorEntries"],
       ["/api/v1/package-additions", "packageAdditions"],
     ]);

@@ -44,6 +44,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -59,6 +60,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.core.CantaPlatform
+import io.github.samolego.canta.data.cache.ScreenCache
 import io.github.samolego.canta.data.community.SharedPlan
 import io.github.samolego.canta.data.community.SharedPlanApp
 import io.github.samolego.canta.data.community.SharedPlanComment
@@ -106,6 +108,7 @@ import io.github.samolego.canta.generated.resources.share_status_pending
 import io.github.samolego.canta.generated.resources.share_status_unlisted
 import io.github.samolego.canta.ui.component.shortStamp
 import io.github.samolego.canta.ui.component.PostImageCache
+import io.github.samolego.canta.util.currentTimeMillis
 import io.github.samolego.canta.ui.fl.FlGlyphIcon
 import io.github.samolego.canta.ui.fl.FlGlyphs
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
@@ -113,6 +116,7 @@ import io.github.samolego.canta.ui.fl.FlText
 import io.github.samolego.canta.ui.fl.FlTopBar
 import io.github.samolego.canta.ui.fl.colorOf
 import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
 
 /** 详情页三栏的编号：应用 / 评论 / 点赞。 */
@@ -141,6 +145,24 @@ private const val TAB_LIKES = 2
  * 为什么有这一页：列表卡上塞不下一百多个软件，而每行都摆一排按钮又没人看得懂点哪个。
  * 与机场那一格同一个规矩——列表只说"有哪几份"，点进去才是这份的全部内容与投票。
  */
+@Serializable
+private data class SharedPlanCommentsSnapshot(
+    val comments: List<SharedPlanComment> = emptyList(),
+    val at: Long = 0L,
+)
+
+@Serializable
+private data class SharedPlanVotersSnapshot(
+    val voters: List<SharedPlanVoter> = emptyList(),
+    val at: Long = 0L,
+)
+
+private fun sharedPlanCommentsCacheKey(planId: Long, owner: String): String =
+    pageCacheOwner(owner)?.let { "screen:shared_plans:comments:$planId:$it" }.orEmpty()
+
+private fun sharedPlanVotersCacheKey(planId: Long, owner: String): String =
+    pageCacheOwner(owner)?.let { "screen:shared_plans:voters:$planId:$it" }.orEmpty()
+
 @Composable
 fun SharedPlanDetailScreen(
     planId: Long,
@@ -165,36 +187,80 @@ fun SharedPlanDetailScreen(
     val txtInstalled = stringResource(Res.string.share_app_installed)
     val txtDeleted = stringResource(Res.string.share_manage_deleted)
 
-    var plan by remember(planId) { mutableStateOf<SharedPlan?>(null) }
+    val listCacheKey = sharedPlanListCacheKey(authorId)
+    val cachedList = remember(listCacheKey, planId, authorId) {
+        listCacheKey?.let { ScreenCache.get<SharedPlanListSnapshot>(it) }
+            ?.takeIf { pageSnapshotFresh(it.at) }
+    }
+    val cachedPlan = cachedList?.plans?.firstOrNull { it.id == planId }
+    var plan by remember(listCacheKey, planId, authorId) { mutableStateOf(cachedPlan) }
+    var listAt by remember(listCacheKey, planId, authorId) { mutableLongStateOf(cachedList?.at ?: 0L) }
+    var listReload by remember(listCacheKey, planId, authorId) { mutableIntStateOf(0) }
     var catalog by remember { mutableStateOf(Recommendations.peek()) }
-    var loading by remember(planId) { mutableStateOf(true) }
-    var loadError by remember(planId) { mutableStateOf<String?>(null) }
-    var reloads by remember(planId) { mutableIntStateOf(0) }
-    var voting by remember(planId) { mutableStateOf(false) }
-    var tab by remember(planId) { mutableIntStateOf(TAB_APPS) }
-    var comments by remember(planId) { mutableStateOf<List<SharedPlanComment>>(emptyList()) }
+    var loading by remember(listCacheKey, planId, authorId) { mutableStateOf(cachedPlan == null) }
+    var loadError by remember(planId, authorId) { mutableStateOf<String?>(null) }
+    var reloads by remember(planId, authorId) { mutableIntStateOf(0) }
+    var voting by remember(planId, authorId) { mutableStateOf(false) }
+    var tab by remember(planId, authorId) { mutableIntStateOf(TAB_APPS) }
+    val commentsKey = sharedPlanCommentsCacheKey(planId, authorId)
+    val cachedComments = remember(commentsKey, planId, authorId) {
+        ScreenCache.get<SharedPlanCommentsSnapshot>(commentsKey)?.takeIf { pageSnapshotFresh(it.at) }
+    }
+    var comments by remember(commentsKey, planId, authorId) { mutableStateOf(cachedComments?.comments.orEmpty()) }
+    var commentsAt by remember(commentsKey, planId, authorId) { mutableLongStateOf(cachedComments?.at ?: 0L) }
+    var commentsReload by remember(commentsKey, planId, authorId) { mutableIntStateOf(0) }
     // 评论成功拉过一次没有：没拉过时 tab 上的数字先用榜单给的计数；拉成功之后以实际列表为准，
     // 两者不一致（榜单计数旧了）也不至于「标签说 1 条、点进去 0 条」。
-    var commentsLoaded by remember(planId) { mutableStateOf(false) }
+    var commentsLoaded by remember(commentsKey, planId, authorId) { mutableStateOf(cachedComments != null) }
     // 拉评论失败的原因：失败时不能显示成「还没有评论」，那是把没拿到说成没有。
-    var commentsError by remember(planId) { mutableStateOf<String?>(null) }
-    var voters by remember(planId) { mutableStateOf<List<SharedPlanVoter>>(emptyList()) }
-    var votersLoaded by remember(planId) { mutableStateOf(false) }
-    var votersError by remember(planId) { mutableStateOf<String?>(null) }
-    var draft by remember(planId) { mutableStateOf("") }
-    var sending by remember(planId) { mutableStateOf(false) }
+    var commentsError by remember(planId, authorId) { mutableStateOf<String?>(null) }
+    val votersKey = sharedPlanVotersCacheKey(planId, authorId)
+    val cachedVoters = remember(votersKey, planId, authorId) {
+        ScreenCache.get<SharedPlanVotersSnapshot>(votersKey)?.takeIf { pageSnapshotFresh(it.at) }
+    }
+    var voters by remember(votersKey, planId, authorId) { mutableStateOf(cachedVoters?.voters.orEmpty()) }
+    var votersAt by remember(votersKey, planId, authorId) { mutableLongStateOf(cachedVoters?.at ?: 0L) }
+    var votersReload by remember(votersKey, planId, authorId) { mutableIntStateOf(0) }
+    var votersLoaded by remember(votersKey, planId, authorId) { mutableStateOf(cachedVoters != null) }
+    var votersError by remember(planId, authorId) { mutableStateOf<String?>(null) }
+    var draft by remember(planId, authorId) { mutableStateOf("") }
+    var sending by remember(planId, authorId) { mutableStateOf(false) }
     // 本机收藏状态：收藏只写入 [SharedPlanSavedStore]，不改分享者关注关系。
     var saved by remember(planId, savedPlans) { mutableStateOf(savedPlans?.isSaved(planId) == true) }
-    var saveBusy by remember(planId) { mutableStateOf(false) }
-    var manageMenu by remember(planId) { mutableStateOf(false) }
-    var pendingDelete by remember(planId) { mutableStateOf(false) }
+    var saveBusy by remember(planId, authorId) { mutableStateOf(false) }
+    var manageMenu by remember(planId, authorId) { mutableStateOf(false) }
+    var pendingDelete by remember(planId, authorId) { mutableStateOf(false) }
 
-    LaunchedEffect(planId, voter, reloads) {
-        loading = true
-        val rows = store.list(voter)
-        plan = rows?.firstOrNull { it.id == planId }
-        loadError = if (rows == null) store.lastError else null
-        loading = false
+    LaunchedEffect(planId, voter, reloads, store) {
+        if (reloads == listReload && plan != null && listCacheKey != null && pageSnapshotFresh(listAt) &&
+            ScreenCache.get<SharedPlanListSnapshot>(listCacheKey)?.at == listAt
+        ) {
+            loading = false
+            return@LaunchedEffect
+        }
+        loading = plan == null
+        try {
+            val rows = store.list(voter)
+            if (rows != null) {
+                plan = rows.firstOrNull { it.id == planId }
+                listAt = currentTimeMillis()
+                listReload = reloads
+                listCacheKey?.let { ScreenCache.put(it, SharedPlanListSnapshot(rows, listAt)) }
+                // 有效列表已经没有该清单：旧的私有评论也一并撤下。
+                if (plan == null) {
+                    comments = emptyList()
+                    voters = emptyList()
+                    ScreenCache.remove(commentsKey)
+                    ScreenCache.remove(votersKey)
+                }
+                loadError = null
+            } else {
+                // 离线时保留先前已显示的快照。
+                loadError = store.lastError
+            }
+        } finally {
+            loading = false
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -202,37 +268,51 @@ fun SharedPlanDetailScreen(
     }
 
     // 已上传的封面异步读取；没有封面时详情退回应用图标拼图。
-    var coverBitmap by remember(planId) { mutableStateOf<ImageBitmap?>(null) }
+    var coverBitmap by remember(planId, authorId) { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(plan?.coverImage) {
         val address = plan?.coverImage.orEmpty()
         coverBitmap = if (address.startsWith("http://") || address.startsWith("https://")) PostImageCache.load(address) else null
     }
 
     // 评论按需拉：先看「应用」那一栏的人不必多等一次往返；点开「评论」或刚发完一条才读。
-    LaunchedEffect(planId, tab, reloads) {
+    LaunchedEffect(planId, authorId, tab, reloads, store) {
         if (tab != TAB_LIKES) return@LaunchedEffect
+        if (reloads == votersReload && votersKey.isNotEmpty() && pageSnapshotFresh(votersAt) &&
+            ScreenCache.get<SharedPlanVotersSnapshot>(votersKey)?.at == votersAt
+        ) return@LaunchedEffect
         val loaded = store.voters(planId)
         if (loaded != null) {
             voters = loaded
+            votersAt = currentTimeMillis()
+            votersReload = reloads
+            ScreenCache.put(votersKey, SharedPlanVotersSnapshot(loaded, votersAt))
             votersLoaded = true
             votersError = null
         } else {
-            votersError = store.lastError ?: ""
-            votersLoaded = false
+            if (!votersLoaded) {
+                votersError = store.lastError ?: ""
+            }
         }
     }
 
-    LaunchedEffect(planId, tab, reloads) {
+    LaunchedEffect(planId, authorId, tab, reloads, store) {
         if (tab != TAB_COMMENTS) return@LaunchedEffect
+        if (reloads == commentsReload && commentsKey.isNotEmpty() && pageSnapshotFresh(commentsAt) &&
+            ScreenCache.get<SharedPlanCommentsSnapshot>(commentsKey)?.at == commentsAt
+        ) return@LaunchedEffect
         val loaded = store.comments(planId)
         if (loaded != null) {
             comments = loaded
+            commentsAt = currentTimeMillis()
+            commentsReload = reloads
+            ScreenCache.put(commentsKey, SharedPlanCommentsSnapshot(loaded, commentsAt))
             commentsLoaded = true
             commentsError = null
         } else {
-            // 清单不在了（正文 null）或这次没拿到：都别显示成「还没有评论」。
-            commentsError = store.lastError ?: ""
-            commentsLoaded = false
+            if (!commentsLoaded) {
+                // 首次读取失败时说明原因；已经读到的空列表仍然是有效结果，不被失败覆盖。
+                commentsError = store.lastError ?: ""
+            }
         }
     }
 

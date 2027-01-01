@@ -164,11 +164,39 @@ describe("admin management — 仪表盘与审计", () => {
        VALUES (?, 'check', 'ok', '1', 'android', 'Pixel', '', 0, 34)`,
       S,
     );
+    env.DB.run(
+      "INSERT INTO discovery_source_surveys (id, source, source_link, created_at) VALUES (?, 'coolapk', '', ?)",
+      "a".repeat(32), S24,
+    );
+    env.DB.run(
+      "INSERT INTO discovery_source_surveys (id, source, source_link, created_at) VALUES (?, 'other', 'https://b23.tv/test', ?)",
+      "b".repeat(32), S24,
+    );
+    env.DB.run(
+      "INSERT INTO discovery_source_surveys (id, source, source_link, created_at) VALUES (?, 'skipped', '', ?)",
+      "c".repeat(32), S24,
+    );
     const dash = await authed(env, "dashboard", { range: "week" });
     expect(dash.status).toBe(200);
     expect(Array.isArray(dash.json.cards)).toBe(true);
     expect(dash.json.cards.find((card) => card.key === "users").value).toBe(8);
     expect(Array.isArray(dash.json.queues)).toBe(true);
+    expect(dash.json.discovery_sources).toMatchObject({
+      available: true,
+      total: 3,
+      valid: 2,
+      skipped: 1,
+      links: 1,
+      recent_links_available: true,
+    });
+    expect(dash.json.discovery_sources.items).toEqual([
+      { source: "coolapk", count: 1, links: 0 },
+      { source: "other", count: 1, links: 1 },
+      { source: "skipped", count: 1, links: 0 },
+    ]);
+    expect(dash.json.discovery_sources.recent_links).toEqual([
+      { id: "b".repeat(32), source: "other", source_link: "https://b23.tv/test", created_at: S24 },
+    ]);
 
     await authed(env, "user-note-save", { user_id: "10001", note: "vip", tags: ["vip"] });
     const audit = await authed(env, "audit-log", { q: "user-note-save", limit: 10, offset: 0 });
@@ -179,6 +207,23 @@ describe("admin management — 仪表盘与审计", () => {
     expect(detail.status).toBe(200);
     expect(detail.json).toBeTruthy();
     expect(detail.text).not.toContain(ADMIN_TOKEN);
+  });
+
+  it("来源问卷表不可用时仪表盘仍返回且标记不可用", async () => {
+    const env = makeEnv();
+    env.DB.run("DROP TABLE discovery_source_surveys");
+    const dash = await authed(env, "dashboard", { range: "week" });
+    expect(dash.status).toBe(200);
+    expect(dash.json.discovery_sources).toMatchObject({
+      available: false,
+      total: 0,
+      valid: 0,
+      skipped: 0,
+      links: 0,
+      items: [],
+      recent_links: [],
+      recent_links_available: false,
+    });
   });
 });
 
@@ -257,7 +302,7 @@ describe("admin management — 用户修正提交筛选", () => {
     expect(submitted.status).toBe(200);
     const submittedIds = submitted.json.items.map((row) => row.id);
     expect(submittedIds).toEqual(expect.arrayContaining([
-      "10001", "10002", "990001", "990002", "990003", "990004", "990005", "990006", "990007",
+      "10001", "10002", "39700", "39701", "39702", "39703", "39704", "39705", "39706",
     ]));
     expect(submittedIds).not.toContain("10003");
     expect(submitted.json.total).toBe(submittedIds.length);
@@ -269,6 +314,50 @@ describe("admin management — 用户修正提交筛选", () => {
 });
 
 describe("admin management — 称号贡献排行榜", () => {
+  it("个人名次覆盖前 20 名之外，公开榜不泄露榜外记录，也不为零分编造排名", async () => {
+    const env = makeEnv({ IDENTITY_HMAC_SECRET: "fixture-title-ranking-identity-secret-12345" });
+    seedUser(env);
+    const token = "fixture-ranking-viewer-token";
+    const fingerprint = await hmacFingerprint(env.IDENTITY_HMAC_SECRET, "token", token);
+    env.DB.run("UPDATE identity_credential_fingerprint SET fingerprint = ? WHERE user_id = '10001'", fingerprint);
+    const board = async (signed = true) => {
+      const response = await readTitles(new Request("https://edge.test/api/v1/title-leaderboard", {
+        headers: signed ? { "X-Canta-Token": token } : {},
+      }), env);
+      expect(response.status).toBe(200);
+      return response.json();
+    };
+    const empty = await board();
+    expect(empty.me).toMatchObject({ owner: "10001", name: "Alice", rank: 0, score: 0 });
+    expect(empty.weights).toEqual({ plans: 4, comments: 1, fixes: 3, posts: 2, sponsors: 5 });
+    env.DB.run(`INSERT INTO comments (id, kind, target, author, author_id, device_model, system_name, body, created_at, origin)
+                VALUES ('990001', 'plan', '1', 'Alice', '10001', 'Pixel', 'Android', 'hello', ?, 'local')`, S);
+    const listed = await board();
+    expect(listed.me).toEqual(listed.items.find((item) => item.owner === "10001"));
+    expect(listed.me).toMatchObject({ score: 1, comments: 1 });
+    for (let i = 0; i < 24; i++) {
+      const owner = String(80000 + i);
+      env.DB.run("INSERT INTO identity_principal (user_id, display_name, created_at, last_seen_at) VALUES (?, ?, ?, ?)",
+        owner, i === 0 ? "   " : `Person ${i}`, S24, S24);
+      env.DB.run(`INSERT INTO description_fixes (id, pkg, body, note, author, author_id, applied, created_at, updated_at)
+                  VALUES (?, ?, 'body', '', 'Person', ?, 0, ?, ?)`, owner, `pkg.${i}`, owner, S, S);
+    }
+    const outside = await board();
+    expect(outside.me).toMatchObject({ rank: listed.me.rank + 23, score: 1, comments: 1 });
+    expect(outside.items).toHaveLength(20);
+    expect(outside.items.some((item) => item.owner === "10001")).toBe(false);
+    const anonymous = await board(false);
+    expect(anonymous.me).toBeNull();
+    expect(anonymous.items).toEqual(outside.items);
+    expect(outside.total).toBe(listed.total + 23);
+    expect(anonymous.total).toBe(outside.total);
+    env.DB.run("UPDATE identity_principal SET display_name = '　' WHERE user_id = '10001'");
+    const unnamed = await board();
+    expect(unnamed.me).toMatchObject({ rank: 0, comments: 1, score: 1 });
+    expect(unnamed.total).toBe(outside.total - 1);
+    expect(unnamed.items).toEqual(outside.items);
+  });
+
   it("真实 D1 schema 上聚合贡献者并混入榜单示例账号", async () => {
     const env = makeEnv();
     seedUser(env);
@@ -287,7 +376,7 @@ describe("admin management — 称号贡献排行榜", () => {
     expect(body.items.length).toBeGreaterThanOrEqual(8);
     expect(body.items.some((item) => item.name === "Alice" && item.comments === 1)).toBe(true);
     expect(body.items.find((item) => item.name === "林深")).toMatchObject({
-      owner: "990001", plans: 0, comments: 216, fixes: 34, posts: 9, sponsors: 3, score: 351, demo: false,
+      owner: "39700", plans: 0, comments: 0, fixes: 34, posts: 9, sponsors: 0, score: 120, demo: false,
     });
     expect(body.items.map((item) => item.rank)).toEqual(body.items.map((_, index) => index + 1));
     expect(body.recent_grants).toContainEqual(expect.objectContaining({ name: "Alice", label: "维护者" }));

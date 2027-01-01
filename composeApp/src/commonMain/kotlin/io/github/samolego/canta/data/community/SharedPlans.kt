@@ -4,6 +4,7 @@ import io.github.samolego.canta.data.imagebed.ImageBed
 import io.github.samolego.canta.data.recommend.Recommendations
 import io.github.samolego.canta.data.recommend.RecommendedApp
 import io.github.samolego.canta.data.recommend.SuggestedApp
+import io.github.samolego.canta.data.cache.ScreenCache
 import io.github.samolego.canta.data.recommend.ApprovedSuggestionsCache
 import io.github.samolego.canta.data.recommend.recommendProjectKey
 import io.github.samolego.canta.util.currentTimeMillis
@@ -328,6 +329,11 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
 
     fun cachedList(): List<SharedPlan>? = lastList
 
+    /** 发布、改可见性、删帖、投票、评论都会改变列表或详情；各账号旧快照一并失效。 */
+    private fun invalidatePageSnapshots() {
+        ScreenCache.removeWithPrefix("screen:shared_plans:")
+    }
+
     suspend fun list(viewer: String = ""): List<SharedPlan>? {
         val body = buildJsonObject { put("p_voter", viewer) }.toString()
         // 只走边缘（`/api/v1/shared-plans`）：Supabase 的 `shared_plans` 整体 402，不再回落。
@@ -406,6 +412,7 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
             json.parseToJsonElement(text).jsonObject["id"]?.jsonPrimitive?.longOrNull
         }.getOrNull()
         if (id != null) {
+            invalidatePageSnapshots()
             lastList = lastList.orEmpty() + SharedPlan(
                 id = id,
                 title = title,
@@ -473,6 +480,7 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
         val text = edgeWrite.postJson("/api/v1/shared-plans/add", body, token) ?: return null
         val id = runCatching { json.parseToJsonElement(text).jsonObject["id"]?.jsonPrimitive?.longOrNull }.getOrNull()
         if (id != null) {
+            invalidatePageSnapshots()
             lastList = lastList.orEmpty() + SharedPlan(
                 id = id,
                 title = title,
@@ -497,9 +505,11 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
     private suspend fun writeManage(path: String, payload: String): Boolean {
         val token = rpc.token()
         val text = edgeWrite.postJson(path, payload, token) ?: return false
-        return text.trim() != "null" && runCatching {
+        val ok = text.trim() != "null" && runCatching {
             json.parseToJsonElement(text).jsonObject["id"]?.jsonPrimitive?.longOrNull != null
         }.getOrDefault(false)
+        if (ok) invalidatePageSnapshots()
+        return ok
     }
 
     suspend fun update(
@@ -628,7 +638,7 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
         ) ?: return null
         return runCatching {
             json.parseToJsonElement(text).jsonObject["recommends"]?.jsonPrimitive?.longOrNull?.toInt()
-        }.getOrNull()
+        }.getOrNull()?.also { invalidatePageSnapshots() }
     }
 
     /**
@@ -695,7 +705,7 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
         if (text.trim() == "null") return null
         return runCatching {
             json.parseToJsonElement(text).jsonObject["comments"]?.jsonPrimitive?.longOrNull?.toInt()
-        }.getOrNull()
+        }.getOrNull()?.also { invalidatePageSnapshots() }
     }
 
     /**

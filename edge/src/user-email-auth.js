@@ -1,4 +1,4 @@
-import { adoptDeviceKey, adoptToken, bannedFingerprint, hmacFingerprint, identityConfigured } from "./identity.js";
+import { adoptDeviceKey, adoptToken, bannedFingerprint, hmacFingerprint, identityConfigured, syncDeviceSession } from "./identity.js";
 import { ensureIdentity } from "./user-email.js";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -142,32 +142,49 @@ async function challengeFingerprint(env, purpose, email, code) {
   return keyedFingerprint(env, "email-auth-code", `${purpose}\u0000${email}\u0000${code}`);
 }
 
+async function accountsForEmail(env, email) {
+  try {
+    const result = await env.DB.prepare(
+      `SELECT a.user_id, COALESCE(p.display_name, '') AS display_name
+         FROM user_email_accounts a
+         LEFT JOIN identity_principal p ON p.user_id = a.user_id
+        WHERE a.email = ? COLLATE NOCASE
+        ORDER BY a.created_at, a.user_id`,
+    ).bind(email).all();
+    return (result?.results ?? []).map((row) => ({
+      userId: String(row.user_id ?? ""),
+      displayName: String(row.display_name ?? ""),
+    })).filter((row) => row.userId !== "");
+  } catch {
+    return [];
+  }
+}
+
+function accountSelectionError(accounts) {
+  return { error: "account_selection_required", accounts };
+}
+
 async function requestCode(request, env, body) {
   const email = normalizedEmail(body.email);
-  const purpose = body.purpose === "recovery" ? "recovery" : body.purpose === "bind" ? "bind" : "";
+  const purpose = body.purpose === "recovery" ? "recovery"
+    : body.purpose === "bind" ? "bind"
+      : body.purpose === "login" ? "login" : "";
   if (!email || !purpose) return json({ error: "invalid_request" }, 400);
 
-  let userId = null;
+  let userId = "";
   if (purpose === "bind") {
     const identity = await ensureIdentity(request, env);
     if (!identity?.userId) return json({ error: "unauthorized" }, 401);
     userId = String(identity.userId);
+  } else {
     const account = await env.DB.prepare(
-      "SELECT user_id FROM user_email_accounts WHERE email = ? COLLATE NOCASE",
+      "SELECT user_id FROM user_email_accounts WHERE email = ? COLLATE NOCASE LIMIT 1",
     ).bind(email).first();
-    if (account && String(account.user_id) !== userId) return json({ error: "email_taken" }, 409);
+    if (!account) return json({ ok: true });
   }
 
   if (await rateLimit(env, request, "send", email, 3)) {
     return json({ error: "rate_limited" }, 429, { "Retry-After": "3600" });
-  }
-
-  let account = null;
-  if (purpose === "recovery") {
-    account = await env.DB.prepare(
-      "SELECT user_id FROM user_email_accounts WHERE email = ? COLLATE NOCASE",
-    ).bind(email).first();
-    if (!account) return json({ ok: true });
   }
 
   const code = randomCode();
@@ -177,47 +194,44 @@ async function requestCode(request, env, body) {
     `INSERT INTO user_email_challenges
        (email, purpose, user_id, code_fingerprint, created_at, expires_at, attempts, consumed_at)
      VALUES (?, ?, ?, ?, ?, ?, 0, NULL)
-     ON CONFLICT(purpose, email) DO UPDATE SET
-       user_id = excluded.user_id, code_fingerprint = excluded.code_fingerprint,
+     ON CONFLICT(purpose, email, user_id) DO UPDATE SET
+       code_fingerprint = excluded.code_fingerprint,
        created_at = excluded.created_at, expires_at = excluded.expires_at, attempts = 0, consumed_at = NULL`,
-  ).bind(email, purpose, purpose === "recovery" ? String(account.user_id) : userId, codeFingerprint, now, now + CODE_TTL_SECONDS).run();
+  ).bind(email, purpose, userId, codeFingerprint, now, now + CODE_TTL_SECONDS).run();
 
   const { sendSmtpMail } = await import("./smtp.js");
   try {
     await sendSmtpMail(env, {
       to: email,
-      subject: "UniCanta 邮箱验证码",
+      subject: purpose === "login" ? "UniCanta 登录验证码" : "UniCanta 邮箱验证码",
       text: `你的验证码是：${code}\r\n\r\n验证码 10 分钟内有效。若不是你本人操作，请忽略此邮件。`,
     });
   } catch {
     await env.DB.prepare(
-      "DELETE FROM user_email_challenges WHERE email = ? COLLATE NOCASE AND purpose = ?",
-    ).bind(email, purpose).run();
+      "DELETE FROM user_email_challenges WHERE email = ? COLLATE NOCASE AND purpose = ? AND user_id = ?",
+    ).bind(email, purpose, userId).run();
     return json({ error: "email_delivery_failed" }, 502);
   }
   return json({ ok: true });
 }
 
-async function verifyChallenge(env, { email, purpose, userId, code }) {
+async function verifyChallenge(env, { email, purpose, userId = "", code }) {
   const challenge = await env.DB.prepare(
     `SELECT user_id, code_fingerprint, expires_at, attempts, consumed_at
-       FROM user_email_challenges WHERE email = ? COLLATE NOCASE AND purpose = ?`,
-  ).bind(email, purpose).first();
+       FROM user_email_challenges WHERE email = ? COLLATE NOCASE AND purpose = ? AND user_id = ?`,
+  ).bind(email, purpose, userId).first();
   const now = Math.floor(Date.now() / 1000);
   if (!challenge || challenge.consumed_at != null || Number(challenge.expires_at) <= now) {
     return { error: "code_expired" };
   }
   if (Number(challenge.attempts) >= MAX_ATTEMPTS) return { error: "too_many_attempts" };
-  if (purpose === "bind" && String(challenge.user_id || "") !== String(userId)) {
-    return { error: "code_expired" };
-  }
   const suppliedFingerprint = await challengeFingerprint(env, purpose, email, code);
   if (!constantTimeHexEqual(challenge.code_fingerprint, suppliedFingerprint)) {
     await env.DB.prepare(
       `UPDATE user_email_challenges SET attempts = attempts + 1
-        WHERE email = ? COLLATE NOCASE AND purpose = ? AND code_fingerprint = ?
+        WHERE email = ? COLLATE NOCASE AND purpose = ? AND user_id = ? AND code_fingerprint = ?
           AND consumed_at IS NULL AND expires_at > ? AND attempts < ?`,
-    ).bind(email, purpose, challenge.code_fingerprint, now, MAX_ATTEMPTS).run();
+    ).bind(email, purpose, userId, challenge.code_fingerprint, now, MAX_ATTEMPTS).run();
     return { error: "invalid_code" };
   }
   return { ok: true, userId: String(challenge.user_id || ""), codeFingerprint: suppliedFingerprint };
@@ -230,6 +244,7 @@ async function setPasswordAfterChallenge(env, { email, password, purpose, userId
   const { salt, hash } = credential;
   const now = new Date().toISOString();
   const nowSeconds = Math.floor(Date.now() / 1000);
+  const challengeUserId = purpose === "recovery" ? "" : String(userId);
   try {
     const challengeUpdate = purpose === "recovery"
       ? `UPDATE user_email_challenges SET consumed_at = ?
@@ -240,8 +255,8 @@ async function setPasswordAfterChallenge(env, { email, password, purpose, userId
            WHERE email = ? COLLATE NOCASE AND purpose = ? AND user_id = ? AND code_fingerprint = ?
              AND consumed_at IS NULL AND expires_at > ? AND attempts < ?`;
     const challengeBindings = purpose === "recovery"
-      ? [nowSeconds, email, purpose, String(userId), codeFingerprint, nowSeconds, MAX_ATTEMPTS, email, String(userId)]
-      : [nowSeconds, email, purpose, String(userId), codeFingerprint, nowSeconds, MAX_ATTEMPTS];
+      ? [nowSeconds, email, purpose, challengeUserId, codeFingerprint, nowSeconds, MAX_ATTEMPTS, email, String(userId)]
+      : [nowSeconds, email, purpose, challengeUserId, codeFingerprint, nowSeconds, MAX_ATTEMPTS];
     const accountWrite = purpose === "recovery"
       ? env.DB.prepare(
         `UPDATE user_email_accounts SET password_salt = ?, password_hash = ?, updated_at = ?
@@ -260,12 +275,6 @@ async function setPasswordAfterChallenge(env, { email, password, purpose, userId
     if (Number(results?.[0]?.meta?.changes ?? 0) !== 1) return { error: "code_expired" };
     if (Number(results?.[1]?.meta?.changes ?? 0) !== 1) return { error: "database_write_failed" };
   } catch {
-    if (purpose === "bind") {
-      const owner = await env.DB.prepare(
-        "SELECT user_id FROM user_email_accounts WHERE email = ? COLLATE NOCASE",
-      ).bind(email).first().catch(() => null);
-      if (owner && String(owner.user_id) !== String(userId)) return { error: "email_taken" };
-    }
     return { error: "database_write_failed" };
   }
   if (purpose === "bind") {
@@ -276,6 +285,17 @@ async function setPasswordAfterChallenge(env, { email, password, purpose, userId
       ).bind(String(userId), email, now).run();
     } catch {
     }
+  }
+  try {
+    const { sendSmtpMail } = await import("./smtp.js");
+    const action = purpose === "recovery" ? "重置" : "设置";
+    await sendSmtpMail(env, {
+      to: email,
+      subject: `UniCanta 登录密码已${action}`,
+      text: `你的 UniCanta 登录密码已${action}：${password}\r\n\r\n这是 UniCanta 登录密码，不是邮箱服务密码。请妥善保管，避免泄露。\r\n如果这不是你本人操作，请立即通过邮箱验证码重置 UniCanta 登录密码。`,
+    });
+  } catch {
+    // 邮件通知失败不影响密码设置；用户仍可用刚设置的密码登录。
   }
   try {
     await env.DB.prepare(
@@ -295,16 +315,12 @@ async function bindEmail(request, env, body) {
   const password = String(body.password ?? "");
   if (!email || !/^\d{6}$/.test(code)) return json({ error: "invalid_request" }, 400);
   if (password.length < PASSWORD_MIN_LENGTH || password.length > 128) return json({ error: "password_too_short" }, 400);
-  const owner = await env.DB.prepare(
-    "SELECT user_id FROM user_email_accounts WHERE email = ? COLLATE NOCASE",
-  ).bind(email).first();
-  if (owner && String(owner.user_id) !== String(identity.userId)) return json({ error: "email_taken" }, 409);
   const challenge = await verifyChallenge(env, { email, purpose: "bind", userId: identity.userId, code });
   if (challenge.error) return json({ error: challenge.error }, challenge.error === "too_many_attempts" ? 429 : 400);
   const result = await setPasswordAfterChallenge(env, {
     email, password, purpose: "bind", userId: String(identity.userId), codeFingerprint: challenge.codeFingerprint,
   });
-  if (result.error) return json(result, result.error === "email_taken" ? 409 : 400);
+  if (result.error) return json(result, 400);
   return json({ ok: true, email });
 }
 
@@ -314,17 +330,50 @@ async function recoverPassword(env, body) {
   const password = String(body.password ?? "");
   if (!email || !/^\d{6}$/.test(code)) return json({ error: "invalid_request" }, 400);
   if (password.length < PASSWORD_MIN_LENGTH || password.length > 128) return json({ error: "password_too_short" }, 400);
-  const challenge = await verifyChallenge(env, { email, purpose: "recovery", userId: null, code });
+  const challenge = await verifyChallenge(env, { email, purpose: "recovery", userId: "", code });
   if (challenge.error) return json({ error: challenge.error }, challenge.error === "too_many_attempts" ? 429 : 400);
-  const account = await env.DB.prepare(
-    "SELECT user_id FROM user_email_accounts WHERE email = ? COLLATE NOCASE",
-  ).bind(email).first();
-  if (!account || String(account.user_id) !== challenge.userId) return json({ error: "code_expired" }, 400);
+  const accounts = await accountsForEmail(env, email);
+  if (!accounts.length) return json({ error: "code_expired" }, 400);
+  const requestedUserId = String(body.userId ?? "").trim();
+  if (!requestedUserId && accounts.length > 1) return json(accountSelectionError(accounts), 409);
+  const account = requestedUserId ? accounts.find((row) => row.userId === requestedUserId) : accounts[0];
+  if (!account) return json({ error: "invalid_request" }, 400);
   const result = await setPasswordAfterChallenge(env, {
-    email, password, purpose: "recovery", userId: String(account.user_id), codeFingerprint: challenge.codeFingerprint,
+    email, password, purpose: "recovery", userId: account.userId, codeFingerprint: challenge.codeFingerprint,
   });
   if (result.error) return json(result, 400);
-  return json({ ok: true });
+  return json({ ok: true, userId: account.userId });
+}
+
+async function completeLogin(env, account, token, deviceKey) {
+  const userId = String(account.user_id ?? account.userId ?? "");
+  if (!userId) return { error: "identity_unavailable", status: 503 };
+  const tokenFingerprint = await hmacFingerprint(env.IDENTITY_HMAC_SECRET, "token", token);
+  const banned = await env.DB.prepare("SELECT user_id FROM identity_ban WHERE user_id = ?").bind(userId).first();
+  const deviceFingerprint = deviceKey
+    ? await hmacFingerprint(env.IDENTITY_HMAC_SECRET, "device_key", deviceKey)
+    : null;
+  const bannedCredential = await bannedFingerprint(env, [tokenFingerprint, deviceFingerprint]);
+  if (banned || bannedCredential) return { error: "banned", status: 403 };
+
+  const now = new Date().toISOString();
+  const adopted = await adoptToken(env, { fingerprint: tokenFingerprint, userId, now, move: true });
+  if (!adopted) return { error: "identity_unavailable", status: 503 };
+  if (deviceFingerprint) {
+    const deviceAdopted = await adoptDeviceKey(env, { fingerprint: deviceFingerprint, userId, now });
+    if (!deviceAdopted) return { error: "identity_unavailable", status: 503 };
+  }
+  // Record the current device before answering so the client can refresh its device list
+  // immediately, without waiting for a second identity-bind round trip.
+  try {
+    await syncDeviceSession(env, { userId, deviceFingerprint, tokenFingerprint, now });
+  } catch {
+    // Session history is additive; login and switching must still succeed.
+  }
+  const principal = await env.DB.prepare(
+    "SELECT display_name FROM identity_principal WHERE user_id = ?",
+  ).bind(userId).first();
+  return { ok: true, userId, displayName: String(principal?.display_name || "") };
 }
 
 async function login(request, env, body) {
@@ -341,39 +390,139 @@ async function login(request, env, body) {
     return json({ error: "rate_limited" }, 429, { "Retry-After": "3600" });
   }
 
-  const account = await env.DB.prepare(
-    "SELECT user_id, password_salt, password_hash FROM user_email_accounts WHERE email = ? COLLATE NOCASE",
-  ).bind(email).first();
-  const salt = String(account?.password_salt || "00000000000000000000000000000000");
-  const expected = String(account?.password_hash || "0".repeat(64));
-  let supplied;
+  const result = await env.DB.prepare(
+    `SELECT a.user_id, a.password_salt, a.password_hash, COALESCE(p.display_name, '') AS display_name
+       FROM user_email_accounts a
+       LEFT JOIN identity_principal p ON p.user_id = a.user_id
+      WHERE a.email = ? COLLATE NOCASE
+      ORDER BY a.created_at, a.user_id`,
+  ).bind(email).all();
+  const rows = result?.results ?? [];
+  const requestedUserId = String(body.userId ?? "").trim();
+  const matches = [];
+  for (const account of rows) {
+    if (requestedUserId && String(account.user_id) !== requestedUserId) continue;
+    const salt = String(account.password_salt || "00000000000000000000000000000000");
+    const expected = String(account.password_hash || "0".repeat(64));
+    try {
+      const supplied = await passwordDigest(password, salt);
+      if (constantTimeHexEqual(expected, supplied)) matches.push(account);
+    } catch {
+      // Ignore malformed credential rows and keep checking the remaining accounts.
+    }
+  }
+  if (matches.length === 0) return json({ error: "invalid_credentials" }, 401);
+  if (!requestedUserId && matches.length > 1) {
+    return json(accountSelectionError(matches.map((row) => ({
+      userId: String(row.user_id),
+      displayName: String(row.display_name || ""),
+    }))), 409);
+  }
+  const completed = await completeLogin(env, matches[0], token, deviceKey);
+  return json(completed, completed.status ?? 200);
+}
+
+async function loginCode(request, env, body) {
+  const email = normalizedEmail(body.email);
+  const code = String(body.code ?? "").trim();
+  const token = request.headers.get("Authorization")?.replace(/^Bearer\s+/i, "").trim()
+    || request.headers.get("X-Canta-Token")?.trim()
+    || String(body.token ?? "").trim();
+  const deviceKey = String(body.deviceKey ?? "").trim().slice(0, 128);
+  if (!email || !/^\d{6}$/.test(code) || token.length < 8 || token.length > 120) {
+    return json({ error: "invalid_request" }, 400);
+  }
+  if (await rateLimit(env, request, "login", email, 8)) {
+    return json({ error: "rate_limited" }, 429, { "Retry-After": "3600" });
+  }
+  const challenge = await verifyChallenge(env, { email, purpose: "login", userId: "", code });
+  if (challenge.error) return json({ error: challenge.error }, challenge.error === "too_many_attempts" ? 429 : 400);
+  const accounts = await accountsForEmail(env, email);
+  if (!accounts.length) return json({ error: "code_expired" }, 400);
+  const requestedUserId = String(body.userId ?? "").trim();
+  if (!requestedUserId && accounts.length > 1) return json(accountSelectionError(accounts), 409);
+  const account = requestedUserId ? accounts.find((row) => row.userId === requestedUserId) : accounts[0];
+  if (!account) return json({ error: "invalid_request" }, 400);
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  const consumed = await env.DB.prepare(
+    `UPDATE user_email_challenges SET consumed_at = ?
+      WHERE email = ? COLLATE NOCASE AND purpose = 'login' AND user_id = ''
+        AND code_fingerprint = ? AND consumed_at IS NULL AND expires_at > ? AND attempts < ?`,
+  ).bind(nowSeconds, email, challenge.codeFingerprint, nowSeconds, MAX_ATTEMPTS).run();
+  if (Number(consumed?.meta?.changes ?? 0) !== 1) return json({ error: "code_expired" }, 400);
+  const completed = await completeLogin(env, account, token, deviceKey);
+  return json(completed, completed.status ?? 200);
+}
+
+async function accountList(env, body) {
+  const email = normalizedEmail(body.email);
+  if (!email) return json({ error: "invalid_request" }, 400);
+  return json({ accounts: await accountsForEmail(env, email) });
+}
+
+async function linkedAccounts(request, env, body) {
+  // After a reinstall the token is new; passing the stable device key lets identityBindPublic
+  // recover the old account here instead of creating a fresh identity with no email link.
+  const identity = await ensureIdentity(request, env, { deviceKey: body.deviceKey });
+  if (!identity?.userId) return json({ error: "unauthorized" }, 401);
+  const userId = String(identity.userId);
+  const suppliedEmail = body.email == null ? "" : String(body.email).trim();
+  let email = normalizedEmail(suppliedEmail);
+  if (suppliedEmail && !email) return json({ error: "invalid_request" }, 400);
+  if (!email) {
+    try {
+      const account = await env.DB.prepare(
+        "SELECT email FROM user_email_accounts WHERE user_id = ?",
+      ).bind(userId).first();
+      email = normalizedEmail(account?.email);
+    } catch {
+      email = "";
+    }
+  } else {
+    const linked = await env.DB.prepare(
+      "SELECT 1 AS linked FROM user_email_accounts WHERE user_id = ? AND email = ? COLLATE NOCASE",
+    ).bind(userId, email).first();
+    if (!linked) return json({ error: "email_not_linked" }, 403);
+  }
+  let recoveryConfigured = false;
   try {
-    supplied = await passwordDigest(password, salt);
+    const recovery = await env.DB.prepare(
+      "SELECT 1 AS configured FROM identity_recovery_code WHERE user_id = ? LIMIT 1",
+    ).bind(userId).first();
+    recoveryConfigured = Boolean(recovery?.configured);
   } catch {
-    return json({ error: "invalid_credentials" }, 401);
+    // Before the recovery-code migration the account simply has no recovery code.
   }
-  if (!account || !constantTimeHexEqual(expected, supplied)) return json({ error: "invalid_credentials" }, 401);
+  return json({
+    currentUserId: userId,
+    email,
+    recoveryConfigured,
+    accounts: email ? await accountsForEmail(env, email) : [],
+  });
+}
 
-  const tokenFingerprint = await hmacFingerprint(env.IDENTITY_HMAC_SECRET, "token", token);
-  const banned = await env.DB.prepare("SELECT user_id FROM identity_ban WHERE user_id = ?").bind(String(account.user_id)).first();
-  const deviceFingerprint = deviceKey
-    ? await hmacFingerprint(env.IDENTITY_HMAC_SECRET, "device_key", deviceKey)
-    : null;
-  const bannedCredential = await bannedFingerprint(env, [tokenFingerprint, deviceFingerprint]);
-  if (banned || bannedCredential) return json({ error: "banned" }, 403);
-
-  const now = new Date().toISOString();
-  const userId = String(account.user_id);
-  const adopted = await adoptToken(env, { fingerprint: tokenFingerprint, userId, now, move: true });
-  if (!adopted) return json({ error: "identity_unavailable" }, 503);
-  if (deviceFingerprint) {
-    const deviceAdopted = await adoptDeviceKey(env, { fingerprint: deviceFingerprint, userId, now });
-    if (!deviceAdopted) return json({ error: "identity_unavailable" }, 503);
+async function switchAccount(request, env, body) {
+  const email = normalizedEmail(body.email);
+  const targetUserId = String(body.userId ?? "").trim();
+  const token = request.headers.get("Authorization")?.replace(/^Bearer\s+/i, "").trim()
+    || request.headers.get("X-Canta-Token")?.trim()
+    || "";
+  const deviceKey = String(body.deviceKey ?? "").trim().slice(0, 128);
+  if (!email || !/^\d{1,20}$/.test(targetUserId) || token.length < 8 || token.length > 120) {
+    return json({ error: "invalid_request" }, 400);
   }
-  const principal = await env.DB.prepare(
-    "SELECT display_name FROM identity_principal WHERE user_id = ?",
-  ).bind(userId).first();
-  return json({ ok: true, userId, displayName: String(principal?.display_name || "") });
+  const identity = await ensureIdentity(request, env);
+  if (!identity?.userId) return json({ error: "unauthorized" }, 401);
+  const links = await env.DB.prepare(
+    `SELECT user_id FROM user_email_accounts
+      WHERE email = ? COLLATE NOCASE AND user_id IN (?, ?)`
+  ).bind(email, String(identity.userId), targetUserId).all();
+  const linkedIds = new Set((links?.results ?? []).map((row) => String(row.user_id)));
+  if (!linkedIds.has(String(identity.userId))) return json({ error: "email_not_linked" }, 403);
+  if (!linkedIds.has(targetUserId)) return json({ error: "account_not_linked" }, 404);
+
+  const result = await completeLogin(env, { user_id: targetUserId }, token, deviceKey);
+  return json(result, result.status ?? 200);
 }
 
 export async function userEmailAuth(request, env = {}) {
@@ -402,6 +551,10 @@ export async function userEmailAuth(request, env = {}) {
       case "bind": return await bindEmail(request, env, body);
       case "recover": return await recoverPassword(env, body);
       case "login": return await login(request, env, body);
+      case "login_code": return await loginCode(request, env, body);
+      case "accounts": return await accountList(env, body);
+      case "linked_accounts": return await linkedAccounts(request, env, body);
+      case "switch": return await switchAccount(request, env, body);
       default: return json({ error: "invalid_action" }, 400);
     }
   } catch {

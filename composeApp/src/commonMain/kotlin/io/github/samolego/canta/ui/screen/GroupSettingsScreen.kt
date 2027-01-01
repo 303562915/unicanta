@@ -101,6 +101,7 @@ import io.github.samolego.canta.generated.resources.gs_avatar_failed
 import io.github.samolego.canta.generated.resources.gs_avatar_updated
 import io.github.samolego.canta.generated.resources.gs_change_avatar_a11y
 import io.github.samolego.canta.generated.resources.gs_change_failed
+import io.github.samolego.canta.generated.resources.chat_account
 import io.github.samolego.canta.generated.resources.gs_chat_info
 import io.github.samolego.canta.generated.resources.gs_clear
 import io.github.samolego.canta.generated.resources.gs_clear_body
@@ -689,7 +690,20 @@ fun GroupSettingsScreen(
                 contentPadding = PaddingValues(bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                item(key = "head") {
+                // 私聊和群聊共用「聊天信息」，但私聊只展示对方和通用会话选项。
+                if (!current.isGroup) {
+                    val peer = current.members.firstOrNull { it.owner.isNotBlank() && it.owner != owner }
+                    if (peer != null && owner.isNotBlank()) {
+                        item(key = "peer") {
+                            AppLinkCard(
+                                glyph = FlGlyphs.profiles,
+                                title = peer.label,
+                                subtitle = stringResource(Res.string.chat_account, peer.owner),
+                                onClick = { onOpenProfile(peer.owner) },
+                            )
+                        }
+                    }
+                } else item(key = "head") {
                     GroupHeadCard(
                         detail = current,
                         conversationId = conversationId,
@@ -723,7 +737,7 @@ fun GroupSettingsScreen(
                         )
                     }
                 }
-                if (adding) {
+                if (current.isGroup && adding) {
                     item(key = "add-panel") {
                         AddMembersCard(
                             candidates = candidates,
@@ -756,7 +770,7 @@ fun GroupSettingsScreen(
                         )
                     }
                 }
-                item(key = "rows") {
+                if (current.isGroup) item(key = "rows") {
                     Column {
                         AppLinkCard(
                             glyph = FlGlyphs.edit,
@@ -816,7 +830,7 @@ fun GroupSettingsScreen(
                 }
                 item(key = "toggles") {
                     Column {
-                        AppLinkCard(
+                        if (current.isGroup) AppLinkCard(
                             glyph = FlGlyphs.iconTile,
                             title = stringResource(Res.string.gs_ai),
                             // 没有配置 key 时写「未配置」而不是「已关闭」：这两件事不一样，
@@ -840,7 +854,7 @@ fun GroupSettingsScreen(
                             onCheckedChange = { next -> toggleMute(next) },
                             subtitle = if (muted) stringResource(Res.string.gs_mute_sub) else "",
                         )
-                        AppToggleCard(
+                        if (current.isGroup) AppToggleCard(
                             glyph = FlGlyphs.importFile,
                             title = stringResource(Res.string.gs_fold),
                             checked = folded,
@@ -895,7 +909,7 @@ fun GroupSettingsScreen(
                         )
                     }
                 }
-                item(key = "leave") {
+                if (current.isGroup) item(key = "leave") {
                     LeaveRow(busy = leaving, onLeave = {
                         if (!leaving) {
                             scope.launch {
@@ -1002,7 +1016,7 @@ fun GroupSettingsScreen(
             },
         ) {
             Text(
-                text = stringResource(Res.string.gs_clear_body),
+                text = stringResource(if (current?.isGroup == true) Res.string.gs_clear_body else Res.string.gs_clear_sub),
                 fontSize = 13.sp,
                 lineHeight = 19.sp,
                 color = colors.onSurfaceVariant,

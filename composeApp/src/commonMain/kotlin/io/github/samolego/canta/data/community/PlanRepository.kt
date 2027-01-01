@@ -469,6 +469,28 @@ private const val RECOMMEND_APP_META_PATH = "/api/v1/recommend-app-meta"
 private const val RECOMMEND_APP_META_BATCH_SIZE = 30
 private const val RECOMMEND_APP_META_CACHE_TTL_MS = 60_000L
 
+/** Adoption statistics for one community plan. */
+@Serializable
+data class PlanUsageSummary(
+    val planId: Long,
+    val people: Int,
+)
+
+@Serializable
+data class PlanUsageDetail(
+    val name: String,
+    val device: String,
+    val lastUsedAt: String,
+    val useCount: Int,
+)
+
+@Serializable
+data class PlanUsageDetails(
+    val total: Int,
+    val items: List<PlanUsageDetail>,
+    val hasMore: Boolean = false,
+)
+
 /** One community plan: a set of packages someone removed and confirmed by a reboot. */
 @Serializable
 data class CommunityPlan(
@@ -608,6 +630,7 @@ sealed interface DeletionSyncResult {
     data object NetworkFailure : DeletionSyncResult
 }
 
+@Serializable
 data class DeletionRecord(
     val owner: String = "",
     val uninstall: List<String> = emptyList(),
@@ -2759,6 +2782,67 @@ class PlanRepository(
         return removed
     }
 
+    /** 用户在方案确认框点击「使用方案」后登记一次采用；边缘按 token 识别使用者。 */
+    suspend fun recordPlanUse(planId: Long, token: String = ""): Boolean {
+        if (planId <= 0L) return false
+        val proof = token.trim().ifEmpty { callerToken() }
+        if (proof.isBlank()) return false
+        val payload = buildJsonObject {
+            put("action", "record")
+            put("planId", planId)
+        }.toString()
+        val text = edgeWrite.postJson("/api/v1/plan-usage", payload, proof) ?: return false
+        return runCatching {
+            json.parseToJsonElement(text).jsonObject["ok"]?.jsonPrimitive?.booleanOrNull == true
+        }.getOrDefault(false)
+    }
+
+    /** Owner-only adoption summary for the current account; null means the endpoint did not answer. */
+    suspend fun planUsageSummary(): List<PlanUsageSummary>? {
+        val proof = callerToken()
+        if (proof.isBlank()) return null
+        val payload = "{\"action\":\"summary\"}"
+        val text = edgeWrite.postJson("/api/v1/plan-usage", payload, proof) ?: return null
+        return runCatching {
+            val rows = json.parseToJsonElement(text).jsonObject["items"]?.jsonArray ?: return null
+            rows.mapNotNull { element ->
+                val row = element.jsonObject
+                val id = row["planId"]?.jsonPrimitive?.longOrNull ?: return@mapNotNull null
+                PlanUsageSummary(id, row["people"]?.jsonPrimitive?.intOrNull ?: 0)
+            }
+        }.getOrNull()
+    }
+
+    /** Owner-only adopter detail for one plan. */
+    suspend fun planUsageDetails(planId: Long, offset: Int = 0): PlanUsageDetails? {
+        if (planId <= 0L || offset < 0) return null
+        val proof = callerToken()
+        if (proof.isBlank()) return null
+        val payload = buildJsonObject {
+            put("action", "detail")
+            put("planId", planId)
+            put("offset", offset)
+        }.toString()
+        val text = edgeWrite.postJson("/api/v1/plan-usage", payload, proof) ?: return null
+        return runCatching {
+            val obj = json.parseToJsonElement(text).jsonObject
+            val rows = obj["items"]?.jsonArray ?: return null
+            PlanUsageDetails(
+                total = obj["total"]?.jsonPrimitive?.intOrNull ?: rows.size,
+                items = rows.mapNotNull { element ->
+                    val row = element.jsonObject
+                    PlanUsageDetail(
+                        name = row["name"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                        device = row["device"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                        lastUsedAt = row["lastUsedAt"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                        useCount = row["useCount"]?.jsonPrimitive?.intOrNull ?: 0,
+                    )
+                },
+                hasMore = obj["hasMore"]?.jsonPrimitive?.booleanOrNull ?: false,
+            )
+        }.getOrNull()
+    }
+
     suspend fun vote(planId: Long, voter: String): Int? {
         val proof = callerToken()
         // 只走边缘（`POST /api/v1/plan-votes`）：回包是**裸数字**票数；边缘按请求头里的 token
@@ -3315,7 +3399,7 @@ class PlanRepository(
         if (viewer.isBlank() || rows.isEmpty()) return rows
         return rows.map { row ->
             val pledged = MySnapshotVotes.crowdPledged(viewer, row.id) == true
-            val created = MySnapshotVotes.crowdMine(viewer, row.id) == true
+            val created = row.authorId == viewer || MySnapshotVotes.crowdMine(viewer, row.id) == true
             if (!pledged && !created) row else row.copy(
                 pledged = row.pledged || pledged,
                 mine = row.mine || created,
@@ -5567,6 +5651,19 @@ class PlanRepository(
             invalidateCrowdSnapshot()
         }
         return edgeAnswer
+    }
+
+    /** 进群独立于认筹：不增加人数，只接受服务端确认过的会话号。 */
+    suspend fun enterCrowdGroup(id: Long): Long? {
+        if (id <= 0L) return null
+        val payload = buildJsonObject {
+            put("action", "enter")
+            put("p_id", id)
+        }.toString()
+        val text = edgeWrite.postJson("/api/v1/crowd-airports", payload, callerToken()) ?: return null
+        return runCatching {
+            json.parseToJsonElement(text).jsonObject["group_id"]?.jsonPrimitive?.longOrNull
+        }.getOrNull()?.takeIf { it > 0L }
     }
 
     /** 一行众筹；字段缺了就退回默认值，老回答仍然画得出来。 */

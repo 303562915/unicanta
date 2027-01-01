@@ -375,7 +375,8 @@ class NewPublicTablesProjectionTest(unittest.TestCase):
             exporter.NEW_PUBLIC_TABLE_NAMES,
             (
                 "shared_plans", "shared_plan_comments", "shared_plan_votes",
-                "community_posts", "post_comments", "post_boosts", "post_likes",
+                "community_posts", "post_comments", "post_boosts", "post_comment_boosts",
+                "post_likes",
                 "sponsor_entries", "package_additions", "package_addition_votes",
                 "level_fix_votes", "level_fix_ballots", "package_votes", "comment_likes",
             ),
@@ -416,6 +417,13 @@ class NewPublicTablesProjectionTest(unittest.TestCase):
         self.assertIn("comments_visible", specs["comment_likes"]["from_sql"])
         self.assertIn("package_additions_visible", specs["package_addition_votes"]["from_sql"])
         self.assertIn("level_fixes_visible", specs["level_fix_votes"]["from_sql"])
+        floor_boosts_sql = specs["post_comment_boosts"]["from_sql"]
+        self.assertIn("FROM post_comment_boosts b", floor_boosts_sql)
+        self.assertIn("posts_visible p WHERE p.id = b.post_id", floor_boosts_sql)
+        self.assertIn(
+            "post_comments_visible c WHERE c.id = b.comment_id AND c.post_id = b.post_id",
+            floor_boosts_sql,
+        )
 
     def test_projection_strips_every_sensitive_and_internal_column(self) -> None:
         for spec in exporter.NEW_PUBLIC_TABLE_SPECS:
@@ -476,6 +484,14 @@ class NewPublicTablesProjectionTest(unittest.TestCase):
         )[0]
         self.assertEqual(sponsor["amount_exact"], 1.5)
         self.assertIs(sponsor["anonymous"], True)
+        floor_boost = exporter.project_new_table(
+            "post_comment_boosts",
+            [{**self._row(specs["post_comment_boosts"]["fields"]),
+              "comment_id": "12345678901234567890"}],
+        )[0]
+        self.assertEqual(floor_boost["post_id"], 1234567890123456)
+        self.assertEqual(floor_boost["comment_id"], "12345678901234567890")
+        self.assertNotIn("origin", floor_boost)
 
 
     def _caps(self, *, missing=(), columns=None) -> dict:
@@ -534,10 +550,17 @@ class NewPublicTablesProjectionTest(unittest.TestCase):
         )
         specs = {spec["name"]: spec for spec in exporter._build_new_table_specs(caps)}
         self.assertNotIn("post_comments", specs)
+        self.assertNotIn("post_comment_boosts", specs)
         self.assertNotIn("comment_likes", specs)
         self.assertNotIn("shared_plan_comments", specs)
         self.assertIn("community_posts", specs)
         self.assertIn("shared_plans", specs)
+
+    def test_omits_comment_boosts_when_other_required_objects_are_missing(self) -> None:
+        for missing in ("posts_visible", "post_comment_boosts"):
+            caps = self._caps(missing=(missing,))
+            specs = {spec["name"]: spec for spec in exporter._build_new_table_specs(caps)}
+            self.assertNotIn("post_comment_boosts", specs, missing)
 
     def test_export_probe_failure_skips_only_new_tables(self) -> None:
         with mock.patch.object(exporter, "d1_query", side_effect=SystemExit("offline")):

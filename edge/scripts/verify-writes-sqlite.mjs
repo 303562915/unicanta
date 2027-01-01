@@ -153,7 +153,98 @@ async function send(env, path, options) {
   const text = await response.text();
   let json = null;
   try { json = text.length ? JSON.parse(text) : null; } catch { /* 非 JSON */ }
-  return { status: response.status, json, text };
+  return { status: response.status, json, text, headers: response.headers };
+}
+
+// 实际走 Worker 和 SQLite，验证楼层归属、单条撤回和游标。同一帖子混合本地与快照楼层。
+async function verifyCommentBoosts(env, postId, userId, peerToken, peerId) {
+  const db = env.DB;
+  const local = db.rawOne("SELECT id FROM post_comments WHERE post_id = ? AND author_id = ?", postId, userId);
+  if (!local) {
+    check("楼层 Boost 探针找到本地楼层", false, `post_id=${postId} author_id=${userId}`);
+    return;
+  }
+  const localId = String(local.id);
+  const legacyId = "270127011";
+  const route = "/api/v1/post-comment-boosts";
+  const page = route + "?post=" + postId;
+  const add = (commentId, token = peerToken) => send(env, route, {
+    method: "POST", token,
+    body: { p_post_id: postId, p_comment_id: commentId, p_body: " 赞同 ", p_author_id: userId, p_return_boost: true },
+  });
+  db.db.prepare(
+    `INSERT INTO post_comments_snapshot
+       (id, source_id_order, post_id, body, author, author_id, reply_to_author, created_at, snapshot_generation)
+     VALUES (?, ?, ?, '回帖', '作者', ?, '', '2026-12-16T00:00:00.000000Z', 'probe')`,
+  ).run(legacyId, legacyId.padStart(128, "0"), postId, userId);
+  check("本人不能顶自己的楼层", (await add(localId, TOKEN)).json?.reason === "own_comment");
+  db.db.prepare("UPDATE community_posts SET locked = 1 WHERE id = ?").run(postId);
+  check("锁帖时不能顶楼层", (await add(legacyId)).json?.reason === "locked");
+  db.db.prepare("UPDATE community_posts SET locked = 0 WHERE id = ?").run(postId);
+  db.db.prepare("UPDATE post_comments_snapshot SET post_id = '123' WHERE id = ?").run(legacyId);
+  check("跨帖楼层不可写", (await add(legacyId)).json?.reason === "no_comment");
+  db.db.prepare("UPDATE post_comments_snapshot SET post_id = ? WHERE id = ?").run(postId, legacyId);
+  const createResponse = await add(localId);
+  const created = createResponse.json?.boost;
+  check("楼层 Boost 创建成功", createResponse.status === 200 && createResponse.json?.ok === true);
+  check("楼层 Boost 回传身份与已裁剪正文", created?.author_id === peerId && created?.body === "赞同");
+  check("楼层 Boost 回传目标与字符串 ID",
+    created?.post_id === postId && created?.comment_id === localId && typeof created?.id === "string");
+  check("同一人同一楼层不能重复顶", (await add(localId)).json?.reason === "already");
+  check("同一人还能顶另一历史楼层", (await add(legacyId)).json?.ok === true);
+  check("楼层气泡不进入旧主帖列表", db.rawOne("SELECT count(*) AS n FROM post_boosts_visible WHERE post_id = ?", postId).n === 1);
+  const firstResponse = await send(env, page + "&limit=1");
+  const first = firstResponse.json;
+  const secondResponse = await send(env, page + "&limit=1&before=" + first?.nextBefore);
+  const second = secondResponse.json;
+  const pages = [...(first?.items ?? []), ...(second?.items ?? [])];
+  check("楼层 Boost 有效 GET 返回 200 且 no-store",
+    firstResponse.status === 200 && secondResponse.status === 200 &&
+      firstResponse.headers.get("Cache-Control") === "no-store" &&
+      secondResponse.headers.get("Cache-Control") === "no-store");
+  check("按帖翻页无重复、无遗漏", first?.nextBefore === first?.items?.[0]?.id && second?.nextBefore === null &&
+    pages.length === 2 && pages.some((row) => row.comment_id === legacyId) && pages.some((row) => row.id === created?.id));
+  check("楼层 Boost GET 的数字 ID 都是字符串",
+    pages.length === 2 && pages.every((row) =>
+      ["id", "post_id", "comment_id", "author_id"].every((field) => typeof row?.[field] === "string")));
+  check("其他帖子读不到这些气泡", (await send(env, route + "?post=123")).json?.items?.length === 0);
+  for (const suffix of ["", "?post=0", "?post=1&before=0", "?post=1&limit=101", "?post=1&post=2", "?post=1&author=2"]) {
+    const invalid = await send(env, route + suffix);
+    check("楼层 Boost 拒绝无效查询 " + suffix,
+      invalid.status === 400 && invalid.headers.get("Cache-Control") === "no-store");
+  }
+  const remove = (token) => send(env, "/api/v1/post-comment-boost-deletes", {
+    method: "POST", token, body: { p_boost_id: created?.id, p_author_id: peerId },
+  });
+  check("不能撤别人的楼层气泡", (await remove(TOKEN)).status === 403);
+  check("越权撤回不会改动气泡", (await send(env, page)).json?.items?.length === 2);
+  check("第一次撤自己的楼层气泡成功", (await remove(peerToken)).json?.ok === true);
+  check("重复撤自己的楼层气泡仍幂等", (await remove(peerToken)).json?.ok === true);
+  check("撤回后 GET 不再包含该气泡", (await send(env, page)).json?.items?.length === 1);
+  const maxSafeDelete = await send(env, "/api/v1/post-comment-boost-deletes", {
+    method: "POST", token: peerToken, body: { p_boost_id: "9007199254740991", p_author_id: peerId },
+  });
+  check("楼层 Boost 删除接受 MAX_SAFE_INTEGER 并保持幂等",
+    maxSafeDelete.status === 200 && maxSafeDelete.json?.ok === true);
+  const unsafeDelete = await send(env, "/api/v1/post-comment-boost-deletes", {
+    method: "POST", token: peerToken, body: { p_boost_id: "9007199254740992", p_author_id: peerId },
+  });
+  check("楼层 Boost 删除拒绝超出安全整数范围的 ID",
+    unsafeDelete.status === 400 && unsafeDelete.json?.error === "invalid_body" &&
+      unsafeDelete.json?.field === "boostId");
+  check("撤回后可重顶", (await add(localId)).json?.ok === true);
+  const deleted = await send(env, "/api/v1/post-comment-deletes", { method: "POST", token: TOKEN, body: { p_id: localId } });
+  check("删本地楼层成功", deleted.json?.ok === true);
+  check("删本地楼层清理对应气泡",
+    !db.rawOne("SELECT id FROM post_comment_boosts WHERE comment_id = ?", localId));
+  const hidden = await send(env, "/api/v1/post-comment-deletes", { method: "POST", token: TOKEN, body: { p_id: legacyId } });
+  check("历史楼层删除成功", hidden.json?.ok === true);
+  check("历史楼层投影原始行仍保留",
+    Number(db.rawOne("SELECT count(*) AS n FROM post_comments_snapshot WHERE id = ?", legacyId)?.n) === 1);
+  check("历史楼层墓碑后可见视图为 0",
+    Number(db.rawOne("SELECT count(*) AS n FROM post_comments_visible WHERE id = ?", legacyId)?.n) === 0);
+  check("历史楼层墓碑后 GET 读不到", (await send(env, page)).json?.items?.length === 0);
+  check("历史楼层墓碑后写侧返回 no_comment", (await add(legacyId)).json?.reason === "no_comment");
 }
 
 async function main() {
@@ -932,6 +1023,7 @@ async function main() {
     `len=${Array.isArray(followers.json) ? followers.json.length : "-"}`);
   // ---------- 自己的内容（0025）：点赞 / 改 / 删 ----------
   if (postId !== null) {
+    await verifyCommentBoosts(env, String(postId), String(userId), peerToken, String(peerId));
     const like = await send(env, "/api/v1/post-likes", { method: "POST", token: TOKEN, body: { p_post_id: postId, p_like: true } });
     check("post-likes 点赞落库", like.status === 200 && like.json?.mine_like === true, JSON.stringify(like.json ?? null).slice(0, 60));
     const likeAgain = await send(env, "/api/v1/post-likes", { method: "POST", token: TOKEN, body: { p_post_id: postId, p_like: true } });
@@ -951,6 +1043,7 @@ async function main() {
     check("删自己的帖", deleted.status === 200 && deleted.json?.ok === true, JSON.stringify(deleted.json ?? null).slice(0, 60));
     const afterDelete = db.rawAll("select id from posts_visible where id = ?", String(postId));
     check("删完读不回（视图里消失）", afterDelete.length === 0, `rows=${afterDelete.length}`);
+    check("删帖清理历史楼层气泡", !db.rawOne("SELECT id FROM post_comment_boosts WHERE post_id = ?", String(postId)));
   }
 
   // 方案备注与删除：找一条我自己名下的方案（方案改/删都只认 owner）。

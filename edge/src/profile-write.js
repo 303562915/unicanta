@@ -214,7 +214,8 @@ const FOLLOWERS_SQL = `
          f.created_at AS created_at
     FROM identity_follow_effective f
     LEFT JOIN identity_principal p ON p.user_id = f.follower
-   WHERE f.followee = ?
+   WHERE f.followee = ?1
+     AND (?2 IS NULL OR f.created_at > ?2)
    ORDER BY f.created_at DESC, f.follower DESC
    LIMIT ${MAX_LIST_ROWS}
 `;
@@ -956,11 +957,20 @@ async function fansOf(env, owner) {
 async function followList(request, env, direction) {
   if (!hasD1(env)) return reply({ error: "service_unavailable" }, 503);
 
-  const parsed = await readParams(request, { owner: ["owner", "p_owner"] });
+  const parsed = await readParams(request, {
+    owner: ["owner", "p_owner"],
+    notifications: ["notifications", "p_notifications"],
+  });
   if (parsed.response) return parsed.response;
   const owner = normalizeId(parsed.params.owner);
   if (owner.invalid) return reply({ error: "invalid_query", field: "owner" }, 400);
   if (owner.value === "") return reply([], 200);
+  const rawNotifications = parsed.params.notifications;
+  const notificationsOnly = direction === "followers_of"
+    && (rawNotifications === true || rawNotifications === 1 || rawNotifications === "1" || rawNotifications === "true");
+  if (rawNotifications !== undefined && direction !== "followers_of") {
+    return reply({ error: "invalid_query", field: "notifications" }, 400);
+  }
 
   let identity = null;
   if (tokenFromRequest(request) !== "" && identityConfigured(env)) {
@@ -976,15 +986,31 @@ async function followList(request, env, direction) {
     }
   }
 
+  if (notificationsOnly && identity === null) {
+    return reply({ error: "identity_required" }, 401);
+  }
+  if (notificationsOnly && identity !== owner.value) {
+    return reply({ error: "forbidden" }, 403);
+  }
+
   const now = Date.now();
   const throttled = await limited(request, env, direction, identity ?? owner.value, now, true);
   if (throttled) return throttled;
 
   let rows = [];
   try {
-    const result = await env.DB.prepare(direction === "followers_of" ? FOLLOWERS_SQL : FOLLOWING_SQL)
-      .bind(owner.value)
-      .all();
+    let clearedAt = null;
+    if (notificationsOnly) {
+      const marker = await env.DB.prepare(
+        "SELECT cleared_at FROM inbox_clear WHERE user_id = ?1 LIMIT 1",
+      ).bind(owner.value).first();
+      clearedAt = typeof marker?.cleared_at === "string" && marker.cleared_at.length > 0
+        ? marker.cleared_at
+        : null;
+    }
+    const result = direction === "followers_of"
+      ? await env.DB.prepare(FOLLOWERS_SQL).bind(owner.value, clearedAt).all()
+      : await env.DB.prepare(FOLLOWING_SQL).bind(owner.value).all();
     rows = Array.isArray(result?.results) ? result.results : [];
   } catch {
     return reply({ error: "read_failed" }, 503);

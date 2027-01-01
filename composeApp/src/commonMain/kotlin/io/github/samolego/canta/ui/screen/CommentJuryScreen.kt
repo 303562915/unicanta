@@ -55,6 +55,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.samolego.canta.data.cache.ScreenCache
 import io.github.samolego.canta.data.community.COMMENT_REPORT_BAN_THRESHOLD
 import io.github.samolego.canta.data.community.CommentReportCase
 import io.github.samolego.canta.data.community.CommentReportVote
@@ -125,6 +126,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import io.github.samolego.canta.util.currentTimeMillis
+import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
 
 private fun CommentReportCase.withVote(result: CommentReportVoteResult): CommentReportCase = copy(
@@ -134,6 +136,13 @@ private fun CommentReportCase.withVote(result: CommentReportVoteResult): Comment
     myVote = result.myVote,
     resolvedAt = result.resolvedAt.ifBlank { resolvedAt },
     resolvedUserId = result.resolvedUserId.ifBlank { resolvedUserId },
+)
+
+@Serializable
+private data class CommentJurySnapshot(
+    val pending: List<CommentReportCase> = emptyList(),
+    val processed: List<CommentReportCase> = emptyList(),
+    val at: Long = 0L,
 )
 
 /**
@@ -156,19 +165,23 @@ internal fun CommentJuryScreen(
     val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
+    val cacheKey = pageCacheOwner(viewer)?.let { "screen:comment_jury:$it" }
+    val cached = remember(cacheKey) {
+        cacheKey?.let { ScreenCache.get<CommentJurySnapshot>(it) }?.takeIf { pageSnapshotFresh(it.at) }
+    }
     var tab by remember { mutableIntStateOf(0) }
-    var pending by remember { mutableStateOf<List<CommentReportCase>>(emptyList()) }
-    var processed by remember { mutableStateOf<List<CommentReportCase>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
+    var pending by remember(cacheKey) { mutableStateOf(cached?.pending.orEmpty()) }
+    var processed by remember(cacheKey) { mutableStateOf(cached?.processed.orEmpty()) }
+    var loading by remember(cacheKey) { mutableStateOf(cached == null) }
     var refreshing by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var busyId by remember { mutableStateOf<Long?>(null) }
-    var detail by remember { mutableStateOf<CommentReportCase?>(null) }
-    var reloadKey by remember { mutableIntStateOf(0) }
+    var detail by remember(viewer) { mutableStateOf<CommentReportCase?>(null) }
+    var reloadKey by remember(cacheKey) { mutableIntStateOf(0) }
     var nowMillis by remember { mutableStateOf(currentTimeMillis()) }
     var lastExpiryReloadAt by remember { mutableStateOf(0L) }
     val latestPending by rememberUpdatedState(pending)
-    LaunchedEffect(Unit) {
+    LaunchedEffect(viewer) {
         while (true) {
             delay(60_000L)
             val tick = currentTimeMillis()
@@ -184,12 +197,21 @@ internal fun CommentJuryScreen(
     val txtVoteFailed = stringResource(Res.string.jury_vote_failed)
     val txtVoteBanned = stringResource(Res.string.jury_vote_banned)
 
-    LaunchedEffect(repository, reloadKey) {
+    LaunchedEffect(repository, reloadKey, viewer) {
         val repo = repository
         if (repo == null) {
             loading = false
             refreshing = false
             error = txtLoadFailed
+            return@LaunchedEffect
+        }
+        if (reloadKey == 0 && cached != null && pageSnapshotFresh(cached.at) &&
+            pending.none { (it.expiresAtMillis ?: Long.MAX_VALUE) <= currentTimeMillis() }
+        ) {
+            pending.maxOfOrNull { it.id }?.takeIf { it > 0L }?.let(onPendingSeen)
+            CommentReportUiState.sync(pending + processed, currentTimeMillis())
+            loading = false
+            refreshing = false
             return@LaunchedEffect
         }
         if (pending.isEmpty() && processed.isEmpty()) loading = true
@@ -203,7 +225,11 @@ internal fun CommentJuryScreen(
             freshPending.maxOfOrNull { it.id }?.takeIf { it > 0L }?.let(onPendingSeen)
         }
         if (freshProcessed != null) processed = freshProcessed
-        CommentReportUiState.sync((freshPending ?: emptyList()) + (freshProcessed ?: emptyList()), currentTimeMillis())
+        CommentReportUiState.sync(pending + processed, currentTimeMillis())
+        if (freshPending != null || freshProcessed != null) {
+            val at = if (freshPending != null && freshProcessed != null) currentTimeMillis() else 0L
+            cacheKey?.let { ScreenCache.put(it, CommentJurySnapshot(pending, processed, at)) }
+        }
         error = if (freshPending == null && freshProcessed == null) repo.lastError ?: txtLoadFailed else null
         loading = false
         refreshing = false
@@ -213,6 +239,8 @@ internal fun CommentJuryScreen(
         pending = pending.map { if (it.id == caseId) it.withVote(result) else it }
         processed = processed.map { if (it.id == caseId) it.withVote(result) else it }
         detail = detail?.let { if (it.id == caseId) it.withVote(result) else it }
+        // 投票可能让案例跨队列，旧快照失效，不能给两张列表一起续期。
+        ScreenCache.removeWithPrefix("screen:comment_jury:")
     }
 
     val vote: (CommentReportCase, Boolean) -> Unit = { case, agree ->

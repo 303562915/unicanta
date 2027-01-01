@@ -1,6 +1,7 @@
 package io.github.samolego.canta.ui.screen
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -66,6 +67,9 @@ import io.github.samolego.canta.generated.resources.ar_check_network
 import io.github.samolego.canta.generated.resources.ar_down
 import io.github.samolego.canta.generated.resources.ar_like_failed
 import io.github.samolego.canta.generated.resources.ar_list_failed
+import io.github.samolego.canta.generated.resources.ar_list_caption
+import io.github.samolego.canta.generated.resources.ah_rank
+import io.github.samolego.canta.generated.resources.ah_rank_n
 import io.github.samolego.canta.generated.resources.ar_no_match
 import io.github.samolego.canta.generated.resources.ar_no_search_match
 import io.github.samolego.canta.generated.resources.ar_not_in_community
@@ -372,6 +376,47 @@ val txtUntitled = stringResource(Res.string.ar_untitled)
                     state = listState,
                     contentPadding = PaddingValues(bottom = 96.dp),
                 ) {
+                    item(key = "rank-head") {
+                        val scheme = MaterialTheme.colorScheme
+                        val shape = RoundedCornerShape(20.dp)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 3.dp)
+                                .clip(shape)
+                                .background(scheme.primaryContainer.copy(alpha = 0.52f))
+                                .border(1.dp, scheme.primary.copy(alpha = 0.15f), shape)
+                                .padding(horizontal = 14.dp, vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = stringResource(Res.string.ah_rank),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = scheme.onPrimaryContainer,
+                                )
+                                Text(
+                                    text = stringResource(Res.string.ar_list_caption),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = scheme.onPrimaryContainer.copy(alpha = 0.72f),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = stringResource(Res.string.ah_rank_n, filtered.size),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = scheme.onPrimaryContainer,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(percent = 50))
+                                    .background(scheme.surface.copy(alpha = 0.62f))
+                                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                            )
+                        }
+                    }
                     // 「没有符合条件的」只在两种情况下才是真的：数据已经在手上但被筛空了，
                     // 或者这一次没拉到（那种情况上面那行红字已经说清原因，不必再补一句）。
                     // 数据还在路上时不能这么说——用户第一眼应当看到"还在拉"，而不是一个结论。
@@ -541,10 +586,11 @@ private fun ShareRow(onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = 16.dp, end = 16.dp, top = 10.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(FlSurfaceLevel.Block.colorOf(scheme))
+            .clip(RoundedCornerShape(16.dp))
+            .background(FlSurfaceLevel.Card.colorOf(scheme))
+            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 13.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -591,10 +637,11 @@ private fun RankRow(
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = 16.dp, end = 16.dp, top = 6.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(scheme.surfaceContainerLow)
+            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.28f), RoundedCornerShape(16.dp))
             .clickable(enabled = community != null, role = Role.Button, onClick = onOpen)
-            .padding(horizontal = 10.dp, vertical = 9.dp),
+            .padding(horizontal = 11.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -654,13 +701,18 @@ private fun RankRow(
                 )
             }
             val priceLine = row.priceLineText()
-                if (priceLine.isNotEmpty()) {
+            if (priceLine.isNotEmpty()) {
                 Text(
                     text = priceLine,
                     style = MaterialTheme.typography.labelSmall,
-                    color = scheme.primary,
+                    fontWeight = FontWeight.Medium,
+                    color = scheme.onSecondaryContainer,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(scheme.secondaryContainer.copy(alpha = 0.56f))
+                        .padding(horizontal = 7.dp, vertical = 3.dp),
                 )
             }
             if (community == null) {

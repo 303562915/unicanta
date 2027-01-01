@@ -1636,7 +1636,11 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     val favoritesUpdated = remember(favoriteRevision) { deps.favoriteUpdates.hasUpdates() }
     // 账号邮箱（个人资料里绑定）与收藏应用同步：服务端靠这两样发新评论邮件。
     val userEmailStore = remember {
-        UserEmailStore(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) })
+        UserEmailStore(
+            deps.httpClient,
+            identityToken = { DeviceIdentity.ensure(deps.settings) },
+            deviceKey = { platform.deviceKey() },
+        )
     }
     val favoriteAppsApi = remember {
         FavoriteAppsApi(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) })
@@ -2802,6 +2806,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     },
                     social = socialRepository,
                     shareOwner = postsOwner.ifBlank { postsIdentity },
+                    onOpenProfile = { owner -> navController.navigate(Screen.Uploader.routeFor(owner)) },
                     // 列表顶上那张「GitHub AI 开源周榜」卡片：数据现拉 GitHub，点开是榜单详情。
                     weeklyRank = deps.weeklyRank,
                     onOpenWeeklyRank = { navController.navigate(Screen.WeeklyRank.route) },
@@ -2968,6 +2973,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     },
                     social = socialRepository,
                     shareOwner = detailOwner.ifBlank { detailIdentity },
+                    onOpenProfile = { owner -> navController.navigate(Screen.Uploader.routeFor(owner)) },
                     weeklyRank = deps.weeklyRank,
                     onOpenWeeklyRank = null,
                     setupGate = setupGate,
@@ -3320,12 +3326,11 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                             args.read { if (contains("owner")) getString("owner") else null }
                         }.getOrNull()
                     }.orEmpty()
-                var titlesViewer by remember { mutableStateOf(Identity("")) }
-                LaunchedEffect(Unit) { titlesViewer = DeviceIdentity.current(deps.settings) }
                 TitlesScreen(
                     store = titleStore,
-                    // 从「我的」进来时路由里已经是自己的号码；万一为空（还没绑号），就地补一次。
-                    owner = (if (raw == "-") "" else raw).ifEmpty { titlesViewer.owner },
+                    // 称号归路由中的用户；个人排行始终跟随当前登录账号。
+                    owner = (if (raw == "-") "" else raw).ifEmpty { writtenIdentity.owner },
+                    viewer = writtenIdentity.owner,
                     onNavigateBack = { navController.navigateUp() },
                     onOpenProfile = { profileOwner -> navController.navigate(Screen.Uploader.routeFor(profileOwner)) },
                 )

@@ -1,22 +1,5 @@
 [
  {
-  "author": "giwet66",
-  "author_id": "22032",
-  "created_at": "2026-12-28T04:08:18.703000Z",
-  "details": "剩一个月，进来发良心云，zfb口令红包",
-  "group_id": 125,
-  "id": 1798430898703160,
-  "joined": 3,
-  "name": "顶级机场",
-  "period": "month",
-  "share": "0.7",
-  "status": "open",
-  "summary": "剩一个月，进来发良心云，zfb口令红包",
-  "target": 4,
-  "total_price": 2,
-  "url": ""
- },
- {
   "author": "示例",
   "author_id": "10003",
   "created_at": "2026-12-17T14:00:00.000000Z",
@@ -81,6 +64,23 @@
   "status": "funded",
   "summary": "群我点退出进不去了，你们重新进来顶级那里",
   "target": 3,
+  "total_price": 2,
+  "url": ""
+ },
+ {
+  "author": "giwet66",
+  "author_id": "22032",
+  "created_at": "2026-12-28T04:08:18.703000Z",
+  "details": "剩一个月，进来发良心云，zfb口令红包",
+  "group_id": 125,
+  "id": 1798430898703160,
+  "joined": 4,
+  "name": "顶级机场",
+  "period": "month",
+  "share": "0.7",
+  "status": "funded",
+  "summary": "剩一个月，进来发良心云，zfb口令红包",
+  "target": 4,
   "total_price": 2,
   "url": ""
  }

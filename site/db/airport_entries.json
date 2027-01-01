@@ -177,11 +177,11 @@
    "speed": "",
    "traffic": ""
   },
-  "id": 87,
+  "id": 86,
   "kind": "airport",
-  "name": "快雷GO",
+  "name": "念云",
   "summary": "",
-  "url": "https://www.kuaileigo.top/register?code=lzcqIIzs"
+  "url": "https://xnyun.wiki/#register?code=D6Cc4RiM"
  },
  {
   "approved": true,
@@ -196,11 +196,11 @@
    "speed": "",
    "traffic": ""
   },
-  "id": 86,
+  "id": 87,
   "kind": "airport",
-  "name": "念云",
+  "name": "快雷GO",
   "summary": "",
-  "url": "https://xnyun.wiki/#register?code=D6Cc4RiM"
+  "url": "https://www.kuaileigo.top/register?code=lzcqIIzs"
  },
  {
   "approved": true,
@@ -285,25 +285,6 @@
   "name": "Nano",
   "summary": "",
   "url": "https://v2.nanoport.xyz/app#/register?code=LPslMroN"
- },
- {
-  "approved": false,
-  "author": "",
-  "author_id": "10003",
-  "created_at": "2026-11-26T09:24:40.825292Z",
-  "detail": {
-   "devices": "",
-   "note": "",
-   "price": "¥1 / daily",
-   "protocols": "shadowsocks,vmess",
-   "speed": "",
-   "traffic": "30GB套餐"
-  },
-  "id": 39,
-  "kind": "airport",
-  "name": "iKuuu",
-  "summary": "",
-  "url": "https://ikuuu.org/"
  },
  {
   "approved": true,
@@ -413,6 +394,25 @@
   "url": "https://gw-2.smjc2.com/#/register?code=QKlXcNKs"
  },
  {
+  "approved": false,
+  "author": "",
+  "author_id": "10003",
+  "created_at": "2026-11-26T09:24:40.825292Z",
+  "detail": {
+   "devices": "",
+   "note": "",
+   "price": "¥1 / daily",
+   "protocols": "shadowsocks,vmess",
+   "speed": "",
+   "traffic": "30GB套餐"
+  },
+  "id": 39,
+  "kind": "airport",
+  "name": "iKuuu",
+  "summary": "",
+  "url": "https://ikuuu.org/"
+ },
+ {
   "approved": true,
   "author": "",
   "author_id": "10003",
@@ -487,6 +487,25 @@
   "name": "kky",
   "summary": "注册立即免费赠送5G流量",
   "url": "https://kky11.com/zh/"
+ },
+ {
+  "approved": false,
+  "author": "",
+  "author_id": "10003",
+  "created_at": "2026-11-26T09:24:40.825292Z",
+  "detail": {
+   "devices": "1 台",
+   "note": "",
+   "price": "¥0 / 按量",
+   "protocols": "",
+   "speed": "",
+   "traffic": "2GB总量"
+  },
+  "id": 24,
+  "kind": "airport",
+  "name": "猫熊网络加速器",
+  "summary": "",
+  "url": "https://mxwljsq.xyz/"
  },
  {
   "approved": true,
@@ -564,6 +583,18 @@
  },
  {
   "approved": false,
+  "author": "阿方",
+  "author_id": "10543",
+  "created_at": "2026-12-30T01:07:53.656000Z",
+  "detail": {},
+  "id": 1798592873656313,
+  "kind": "airport",
+  "name": "樱京云",
+  "summary": "🌲(圣诞节2元1000G不限时流量)",
+  "url": ""
+ },
+ {
+  "approved": false,
   "author": "",
   "author_id": "10003",
   "created_at": "2026-11-26T09:24:40.825292Z",
@@ -587,18 +618,18 @@
   "author_id": "10003",
   "created_at": "2026-11-26T09:24:40.825292Z",
   "detail": {
-   "devices": "1 台",
+   "devices": "2 台",
    "note": "",
-   "price": "¥0 / 按量",
+   "price": "¥34 / 月付",
    "protocols": "",
    "speed": "",
-   "traffic": "2GB总量"
+   "traffic": "50GB/月"
   },
-  "id": 24,
+  "id": 45,
   "kind": "airport",
-  "name": "猫熊网络加速器",
+  "name": "Kuromis 库洛米机场",
   "summary": "",
-  "url": "https://mxwljsq.xyz/"
+  "url": "https://www.kuromis.com/"
  },
  {
   "approved": true,
@@ -618,18 +649,6 @@
   "name": "超实惠机场",
   "summary": "月付：15元400G/月，21元600G/月(赠送100TB独家EMBY)，27元900G/月(赠送100TB独家EMBY)\n季付：38元250G/月(赠送100TB独家EMBY)\n年付：63元160G/月，207元600G/月(赠送100TB独家EMBY)\n不限时：51元666G，90元1200G",
   "url": "https://cshjc.net/register?code=rwE0b1zi"
- },
- {
-  "approved": false,
-  "author": "阿方",
-  "author_id": "10543",
-  "created_at": "2026-12-30T01:07:53.656000Z",
-  "detail": {},
-  "id": 1798592873656313,
-  "kind": "airport",
-  "name": "樱京云",
-  "summary": "🌲(圣诞节2元1000G不限时流量)",
-  "url": ""
  },
  {
   "approved": true,
@@ -725,25 +744,6 @@
   "name": "Superbiu",
   "summary": "",
   "url": "https://biubiux.online/"
- },
- {
-  "approved": false,
-  "author": "",
-  "author_id": "10003",
-  "created_at": "2026-11-26T09:24:40.825292Z",
-  "detail": {
-   "devices": "2 台",
-   "note": "",
-   "price": "¥34 / 月付",
-   "protocols": "",
-   "speed": "",
-   "traffic": "50GB/月"
-  },
-  "id": 45,
-  "kind": "airport",
-  "name": "Kuromis 库洛米机场",
-  "summary": "",
-  "url": "https://www.kuromis.com/"
  },
  {
   "approved": true,
@@ -953,6 +953,25 @@
   "name": "哆啦A梦",
   "summary": "",
   "url": "https://web1.yyds2-doraemon.site/login/register?invite_code=RFd4ZWTT"
+ },
+ {
+  "approved": true,
+  "author": "",
+  "author_id": "10003",
+  "created_at": "2026-11-26T09:24:40.825292Z",
+  "detail": {
+   "devices": "5 台",
+   "note": "",
+   "price": "¥66 / 季付",
+   "protocols": "shadowsocks",
+   "speed": "",
+   "traffic": "100GB/月"
+  },
+  "id": 25,
+  "kind": "airport",
+  "name": "白月光机场",
+  "summary": "",
+  "url": "https://www.sibker.com/register?invite_code=sfu8yN3N"
  },
  {
   "approved": false,
@@ -1414,25 +1433,6 @@
   "name": "linkcube 绿叶",
   "summary": "",
   "url": "https://www.linkcube.org/"
- },
- {
-  "approved": true,
-  "author": "",
-  "author_id": "10003",
-  "created_at": "2026-11-26T09:24:40.825292Z",
-  "detail": {
-   "devices": "5 台",
-   "note": "",
-   "price": "¥66 / 季付",
-   "protocols": "shadowsocks",
-   "speed": "",
-   "traffic": "100GB/月"
-  },
-  "id": 25,
-  "kind": "airport",
-  "name": "白月光机场",
-  "summary": "",
-  "url": "https://www.sibker.com/register?invite_code=sfu8yN3N"
  },
  {
   "approved": false,

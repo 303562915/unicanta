@@ -27,15 +27,21 @@ internal class PendingChatImageStore(private val storage: AppBlobStorage) {
         return runCatching { Base64.decode(encoded) }.getOrNull()
     }
 
-    fun write(conversationId: Long, bytes: ByteArray?) {
+    // 调用方在 UI 线程更新内存快照；挂起写盘也必须按入队顺序完成，避免旧图覆盖清除操作。
+    private var lastWrite: kotlinx.coroutines.Job? = null
+
+    fun write(conversationId: Long, bytes: ByteArray?): kotlinx.coroutines.Job {
         val entries = blob().entries.filterNot { it.conversationId == conversationId }.toMutableList()
         if (bytes != null && bytes.isNotEmpty() && bytes.size <= MAX_IMAGE_BYTES) {
             entries.add(0, Entry(conversationId, Base64.encode(bytes)))
         }
         val next = Blob(entries.take(MAX_PENDING_IMAGES))
         loaded = next
-        val snapshot = json.encodeToString(Blob.serializer(), next).encodeToByteArray()
-        scope.launch { runCatching { storage.write(snapshot) } }
+        val previous = lastWrite
+        return scope.launch {
+            previous?.join()
+            runCatching { storage.write(json.encodeToString(Blob.serializer(), next).encodeToByteArray()) }
+        }.also { lastWrite = it }
     }
 
     private fun blob(): Blob {

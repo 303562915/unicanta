@@ -149,10 +149,10 @@
       "name": "unicanta",
       "package": "io.github.a303562915.unicanta",
       "repo": "303562915/unicanta",
-      "sha256": "689aa07929a436e05c35f7b18a1986e022657ad26794ea9f6cc3e9f055de7cbb",
-      "size": 24849995,
-      "source": "https://github.com/303562915/unicanta/releases/download/v4.3.73/androidApp-release.apk",
-      "tag": "v4.3.73",
+      "sha256": "034c73afc7ddb7a419d2460e729b7b4379cf00d54e1c3575a47711db7b02d123",
+      "size": 25457352,
+      "source": "https://github.com/303562915/unicanta/releases/download/v4.3.76/androidApp-release.apk",
+      "tag": "v4.3.76",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/303562915__unicanta/latest.apk"
     },
     {
@@ -376,14 +376,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/MuntashirAkon__AppManager/latest.apk"
     },
     {
-      "asset": "iDroid-v0.14.1.apk",
+      "asset": "iDroid-v0.15.1.apk",
       "name": "iDroid",
       "package": "dev.idroid.panel",
       "repo": "tiann/iDroid",
-      "sha256": "9ba070c3219b84fbe05c4b816082b4c075cf97fd69239fcdcf19f40a0f522732",
-      "size": 43142915,
-      "source": "https://github.com/tiann/iDroid/releases/download/v0.14.1/iDroid-v0.14.1.apk",
-      "tag": "v0.14.1",
+      "sha256": "70450952af10d33b318b9e22bfb71b3aa67a6378235a6089bab0df44dbc9384d",
+      "size": 44699164,
+      "source": "https://github.com/tiann/iDroid/releases/download/v0.15.1/iDroid-v0.15.1.apk",
+      "tag": "v0.15.1",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/tiann__iDroid/latest.apk"
     },
     {
@@ -442,14 +442,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/thejaustin__ShizukuPlus/latest.apk"
     },
     {
-      "asset": "BiliPai-0.16.1.apk",
+      "asset": "BiliPai-0.16.3.apk",
       "name": "BiliPai",
       "package": "com.android.purebilibili",
       "repo": "jay3-yy/BiliPai",
-      "sha256": "f879b10dc7fb3837b50ddf3c135b8c03dc9370a0093c45b88210816953ad2d62",
-      "size": 34030907,
-      "source": "https://github.com/jay3-yy/BiliPai/releases/download/v0.16.1/BiliPai-0.16.1.apk",
-      "tag": "v0.16.1",
+      "sha256": "61f3b4eb1a1352dedbf23ae19e6875745dadff5d6e7dfeea2458755ae06de3ef",
+      "size": 34324485,
+      "source": "https://github.com/jay3-yy/BiliPai/releases/download/v0.16.3/BiliPai-0.16.3.apk",
+      "tag": "v0.16.3",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/jay3-yy__BiliPai/latest.apk"
     },
     {
@@ -541,14 +541,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/rushiranpise__Shizuku-Next/latest.apk"
     },
     {
-      "asset": "SheepSkip-2.6.204.apk",
+      "asset": "SheepSkip-2.6.219.apk",
       "name": "羊跳跳",
       "package": "com.sheepskip.app",
       "repo": "Daoqingjun/SheepSkip",
-      "sha256": "9f7da83116bc0a6d8c9ccf4ba2da75f45275eacbaf79194df5d6089719391a08",
-      "size": 6128046,
-      "source": "https://github.com/Daoqingjun/SheepSkip/releases/download/v2.6.204/SheepSkip-2.6.204.apk",
-      "tag": "v2.6.204",
+      "sha256": "1805fb35d477b945b5b0d6e2b5bcb1c25ce1cb61c599c4f5b76159fdc99fd8e3",
+      "size": 6181294,
+      "source": "https://github.com/Daoqingjun/SheepSkip/releases/download/v2.6.219/SheepSkip-2.6.219.apk",
+      "tag": "v2.6.219",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/Daoqingjun__SheepSkip/latest.apk"
     },
     {
@@ -574,14 +574,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/wxxsfxyzm__InstallerX-Revived/latest.apk"
     },
     {
-      "asset": "MineApp-7.3.1.apk",
+      "asset": "MineApp-7.3.6.apk",
       "name": "MineAPP",
       "package": "com.henry.appmanager",
       "repo": "henry-97/MineApp",
-      "sha256": "876a15e422c266a81b6882a52f8c7d617fb8b6ebe71c9f441aa9b3945544b83b",
-      "size": 365986,
-      "source": "https://github.com/henry-97/MineApp/releases/download/v7.3.1/MineApp-7.3.1.apk",
-      "tag": "v7.3.1",
+      "sha256": "7e592e83e3e9881e591549adf8e8cf2db200452543f649579f4e21fb29301540",
+      "size": 370082,
+      "source": "https://github.com/henry-97/MineApp/releases/download/v7.3.6/MineApp-7.3.6.apk",
+      "tag": "v7.3.6",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/henry-97__MineApp/latest.apk"
     },
     {
@@ -662,6 +662,17 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/T8RIN__ImageToolboxLite/latest.apk"
     },
     {
+      "asset": "MeKit_5.2.0.apk",
+      "name": "MemeKit",
+      "package": "Dev.MeKit.Tools",
+      "repo": "ShumaMeme/MemeKit",
+      "sha256": "b9e676d835c5d9943d89f6ab72ed86f90f42de111868ce0e5905bb3b0e47d1aa",
+      "size": 81814886,
+      "source": "https://github.com/ShumaMeme/MemeKit/releases/download/V5.2.0/MeKit_5.2.0.apk",
+      "tag": "V5.2.0",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/ShumaMeme__MemeKit/latest.apk"
+    },
+    {
       "asset": "missav-client-v1.0.0.apk",
       "name": "missav_client",
       "package": "com.missav.missav_client",
@@ -695,14 +706,14 @@
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/kurikomi-labs__komi-store/latest.apk"
     },
     {
-      "asset": "Xime-3.8.0-arm64-v8a.apk",
+      "asset": "Xime-3.8.1-arm64-v8a.apk",
       "name": "Xime",
       "package": "com.kingzcheung.xime",
       "repo": "ximeiorg/Xime",
-      "sha256": "31a72fae7d0ddabc298307d96dc70ec20853ae60c6f663fcd0b86affb06e5982",
-      "size": 25075024,
-      "source": "https://github.com/ximeiorg/Xime/releases/download/v3.8.0/Xime-3.8.0-arm64-v8a.apk",
-      "tag": "v3.8.0",
+      "sha256": "26148a00687725d5951323a503081c0225c7aa5c27e2b7451bc175f1fce8e6a0",
+      "size": 25127362,
+      "source": "https://github.com/ximeiorg/Xime/releases/download/v3.8.1/Xime-3.8.1-arm64-v8a.apk",
+      "tag": "v3.8.1",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/ximeiorg__Xime/latest.apk"
     },
     {
@@ -749,9 +760,9 @@
     {
       "reason": "too_large",
       "repo": "AndVM-Dev/AndVM",
-      "size": 183814728,
-      "tag": "V0.0.12_BETA"
+      "size": 175745815,
+      "tag": "V0.0.13_BETA"
     }
   ],
-  "updated_at": "2026-12-30T19:37:41Z"
+  "updated_at": "2026-12-31T23:42:46Z"
 }

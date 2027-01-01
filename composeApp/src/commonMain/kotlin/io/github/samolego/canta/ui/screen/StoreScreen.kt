@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.WindowInsets
@@ -45,7 +44,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,6 +57,7 @@ import io.github.samolego.canta.data.community.CdkCheckIn
 import io.github.samolego.canta.data.community.CdkStore
 import io.github.samolego.canta.data.recommend.PointOffer
 import io.github.samolego.canta.data.recommend.PointOrder
+import io.github.samolego.canta.data.recommend.PointsAccount
 import io.github.samolego.canta.ui.component.BottomBarItem
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.CollapsingBottomBar
@@ -89,6 +88,12 @@ import io.github.samolego.canta.generated.resources.store_checkin_failed
 import io.github.samolego.canta.generated.resources.store_copied
 import io.github.samolego.canta.generated.resources.store_err_shelf
 import io.github.samolego.canta.generated.resources.store_listed
+import io.github.samolego.canta.generated.resources.store_unlisted
+import io.github.samolego.canta.generated.resources.store_unlist
+import io.github.samolego.canta.generated.resources.store_relist
+import io.github.samolego.canta.generated.resources.store_unlist_confirm
+import io.github.samolego.canta.generated.resources.store_status_failed
+import io.github.samolego.canta.generated.resources.store_sold_out
 import io.github.samolego.canta.generated.resources.store_loading_mine
 import io.github.samolego.canta.generated.resources.store_loading_orders
 import io.github.samolego.canta.generated.resources.store_mine_empty
@@ -118,6 +123,7 @@ import io.github.samolego.canta.generated.resources.store_hero_eyebrow
 import io.github.samolego.canta.generated.resources.store_hero_title
 import io.github.samolego.canta.generated.resources.store_hero_hint
 import io.github.samolego.canta.generated.resources.cdk_checkin_button
+import io.github.samolego.canta.generated.resources.cdk_checkin_done
 import io.github.samolego.canta.generated.resources.store_composer_note
 import io.github.samolego.canta.generated.resources.store_copy_content
 import io.github.samolego.canta.generated.resources.store_earned
@@ -172,6 +178,7 @@ private data class StoreSnapshot(
     val balance: Long = 0L,
     val offers: List<PointOffer> = emptyList(),
     val orders: List<PointOrder> = emptyList(),
+    val myOffers: List<PointOffer> = offers.filter { it.mine },
 )
 
 /** 商城这一屏在 [ScreenCache] 里的键：每人一格。 */
@@ -283,9 +290,10 @@ internal fun StoreScreen(
         // 切过去回顶部后，底栏该露出来，别停在上一 tab 藏起来的状态。
         dock.show()
     }
-    // 货架按「谁挂的」分出一份自己挂的（卖家视角，只在「我发布的」那一栏画）：在 LazyColumn 里
-    // 现 filter 会每次重组都新建一份。买家侧那一份不再由这一屏画，归下面 `CdkCenterSection(SHOP)`。
-    val mineOffers = remember(offers) { offers.filter { it.mine } }
+    // 管理列表包含本人主动下架的商品，不受公共货架排序和数量限制。
+    var mineOffers by remember(who) { mutableStateOf(cached?.myOffers.orEmpty()) }
+    var pendingUnlist by remember(who, cdk) { mutableStateOf<PointOffer?>(null) }
+    var changing by remember(who, cdk) { mutableStateOf<PointOffer?>(null) }
 
     // 下面这些提示在协程 / 回调里赋值，那里读不了 stringResource，先在这里取好。
     val txtErrShelf = stringResource(Res.string.store_err_shelf)
@@ -298,6 +306,43 @@ internal fun StoreScreen(
     val txtOfferOffline = stringResource(Res.string.store_offer_offline)
     val txtListed = stringResource(Res.string.store_listed)
     val txtOfferFailed = stringResource(Res.string.store_offer_failed)
+    val txtUnlisted = stringResource(Res.string.store_unlisted)
+    val txtStatusFailed = stringResource(Res.string.store_status_failed)
+    LaunchedEffect(who, cdk, changing) {
+        val offer = changing ?: return@LaunchedEffect
+        val listed = !offer.active
+        try {
+            if (cdk?.setListed(offer.id, listed) == true) {
+                mineOffers = mineOffers.map { if (it.id == offer.id) it.copy(active = listed) else it }
+                if (!listed) offers = offers.filterNot { it.id == offer.id }
+                ScreenCache.put(storeCacheKey(who), StoreSnapshot(balance, offers, orders, mineOffers))
+                platform.showMessage(if (listed) txtListed else txtUnlisted)
+            } else {
+                platform.showMessage(txtStatusFailed)
+            }
+            reloadKey++
+        } finally {
+            changing = null
+        }
+    }
+    val onManage: (PointOffer) -> Unit = { offer ->
+        if (changing == null && offer.mine) {
+            if (offer.active) pendingUnlist = offer else changing = offer
+        }
+    }
+    pendingUnlist?.let { offer ->
+        CantaDialog(
+            title = stringResource(Res.string.store_unlist),
+            onDismissRequest = { pendingUnlist = null },
+            buttons = {
+                TextButton(onClick = { pendingUnlist = null }) { Text(stringResource(Res.string.cancel)) }
+                Button(onClick = {
+                    pendingUnlist = null
+                    changing = offer
+                }) { Text(stringResource(Res.string.store_unlist)) }
+            },
+        ) { Text(stringResource(Res.string.store_unlist_confirm, offer.title)) }
+    }
     // 余额 / 签到状态 / 奖励值只读一次；用户从「每日签到」页点按钮后，才调用 checkIn 写入。
     LaunchedEffect(cdk, who, walletKey) {
         val store = cdk
@@ -345,6 +390,8 @@ internal fun StoreScreen(
                 // 就地合并：价格、库存没变的商品沿用旧实例，货架不整块重画。
                 val merged = stableMerge(offers, shelf.offers) { it.id }
                 if (merged !== offers) offers = merged
+                val mergedMine = stableMerge(mineOffers, shelf.myOffers) { it.id }
+                if (mergedMine !== mineOffers) mineOffers = mergedMine
                 error = null
             } else {
                 // 这一趟挂了要留一句话：空货架照画就成了「还没有人挂东西」，那是假话（与 CDK 那块同一个口径）。
@@ -354,9 +401,9 @@ internal fun StoreScreen(
             // 所以只在真答了的时候替换。
             store.myOrders()?.let { orders = it }
             // 存回本地：下次进来先画这一份，再等网络顶上去。
-            // 空货架不写：一次失败/空响应不该把已经看到的商品从本地抹掉。
-            if (offers.isNotEmpty()) {
-                ScreenCache.put(storeCacheKey(who), StoreSnapshot(balance, offers, orders))
+            // 成功的空货架也要保存：最后一件商品可能刚被下架。
+            if (shelf != null || offers.isNotEmpty()) {
+                ScreenCache.put(storeCacheKey(who), StoreSnapshot(balance, offers, orders, mineOffers))
             }
         } finally {
             loading = false
@@ -440,7 +487,7 @@ internal fun StoreScreen(
                 state = listState,
                 contentPadding = PaddingValues(top = topContentInset, bottom = 96.dp),
             ) {
-                // 钱包/签到只在「我的」页：商城首页不再摆余额或签到入口。
+                // 钱包详情在「我的」页；首页顶部另有一张轻量余额 / 签到卡。
                 if (tab == 3) {
                     item(key = "wallet") {
                         WalletCard(
@@ -458,7 +505,12 @@ internal fun StoreScreen(
                 when (tab) {
                     0 -> {
                         item(key = "store-hero") {
-                            StoreHeroCard(inset = 16.dp)
+                            StoreHeroCard(
+                                inset = 16.dp,
+                                wallet = wallet,
+                                walletLoading = walletReading,
+                                onOpenCheckIn = { showCheckIn = true },
+                            )
                         }
 
                         item(key = "cdk") {
@@ -587,7 +639,12 @@ internal fun StoreScreen(
                             }
 
                             items(mineOffers, key = { "mine-${it.id}" }) { offer ->
-                                SellerOfferCard(offer = offer, inset = 16.dp)
+                                SellerOfferCard(
+                                    offer = offer,
+                                    inset = 16.dp,
+                                    busy = changing != null || cdk == null,
+                                    onManage = { onManage(offer) },
+                                )
                             }
 
                             // 一件没挂的时候不画这句：上面的空状态和下面 CDK 的空状态已经把「贴上来换积分」
@@ -614,6 +671,15 @@ internal fun StoreScreen(
                                     wallet = wallet,
                                     onWalletChanged = { walletKey++ },
                                     shelfOffers = offers,
+                                    sellerOffers = mineOffers,
+                                    sellerCard = { offer ->
+                                        SellerOfferCard(
+                                            offer = offer,
+                                            inset = 0.dp,
+                                            busy = changing != null || cdk == null,
+                                            onManage = { onManage(offer) },
+                                        )
+                                    },
                                     shelfLoading = shelfLoading,
                                     shelfError = error,
                                     onShelfChanged = { reloadKey++ },
@@ -734,58 +800,100 @@ internal fun StoreScreen(
 
 /** 商城首页的品牌横幅：让「积分」从普通列表变成有入口感的小店。 */
 @Composable
-private fun StoreHeroCard(inset: Dp) {
+private fun StoreHeroCard(
+    inset: Dp,
+    wallet: CdkAccount?,
+    walletLoading: Boolean,
+    onOpenCheckIn: () -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
-    val endColor = lerp(scheme.primary, scheme.onPrimary, 0.10f)
-    Box(
+    val shape = RoundedCornerShape(22.dp)
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = inset, end = inset, top = 12.dp, bottom = 2.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .background(Brush.linearGradient(listOf(scheme.primary, endColor)))
-            .padding(horizontal = 20.dp, vertical = 18.dp),
+            .padding(start = inset, end = inset, top = 10.dp, bottom = 4.dp)
+            .clip(shape)
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        scheme.primaryContainer.copy(alpha = 0.76f),
+                        scheme.tertiaryContainer.copy(alpha = 0.46f),
+                        FlSurfaceLevel.Card.colorOf(scheme),
+                    ),
+                ),
+            )
+            .border(1.dp, scheme.primary.copy(alpha = 0.16f), shape)
+            .padding(horizontal = 15.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .offset(x = 20.dp, y = (-25).dp)
-                .size(104.dp)
-                .clip(RoundedCornerShape(percent = 50))
-                .background(scheme.onPrimary.copy(alpha = 0.09f)),
-        )
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .offset(x = (-12).dp, y = 19.dp)
-                .size(62.dp)
-                .clip(RoundedCornerShape(percent = 50))
-                .background(scheme.onPrimary.copy(alpha = 0.08f)),
-        )
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                FlGlyphIcon(glyph = FlGlyphs.star, size = 15.dp, tint = scheme.onPrimary)
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = stringResource(Res.string.store_hero_eyebrow),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = scheme.onPrimary.copy(alpha = 0.86f),
-                )
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(scheme.primaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    FlGlyphIcon(glyph = FlGlyphs.star, size = 17.dp, tint = scheme.onPrimaryContainer)
+                }
+                Spacer(modifier = Modifier.width(9.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text(
+                        text = stringResource(Res.string.store_hero_eyebrow),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = stringResource(Res.string.store_hero_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = scheme.onPrimaryContainer,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
             Text(
-                text = stringResource(Res.string.store_hero_title),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.ExtraBold,
-                color = scheme.onPrimary,
-                lineHeight = MaterialTheme.typography.headlineSmall.lineHeight,
-            )
-            Text(
                 text = stringResource(Res.string.store_hero_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = scheme.onPrimary.copy(alpha = 0.82f),
+                style = MaterialTheme.typography.labelSmall,
+                color = scheme.onSurfaceVariant,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+        Spacer(modifier = Modifier.width(10.dp))
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                Text(
+                    text = stringResource(Res.string.store_wallet_label),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant,
+                )
+                Text(
+                    text = wallet?.balance?.toString() ?: if (walletLoading) "…" else "—",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = scheme.primary,
+                    maxLines = 1,
+                )
+            }
+            Button(
+                onClick = onOpenCheckIn,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                modifier = Modifier.height(32.dp),
+                shape = RoundedCornerShape(12.dp),
+            ) {
+                Text(
+                    text = if (wallet?.checkedInToday == true) {
+                        stringResource(Res.string.cdk_checkin_done)
+                    } else {
+                        stringResource(Res.string.cdk_checkin_button, wallet?.reward ?: PointsAccount.DEFAULT_CHECK_IN_REWARD)
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                )
+            }
         }
     }
 }
@@ -1015,7 +1123,12 @@ private fun Note(text: String, inset: Dp) {
  * 换成一行「已进账」：挂上去之后能一眼看出这件东西值不值得补货。
  */
 @Composable
-private fun SellerOfferCard(offer: PointOffer, inset: Dp) {
+private fun SellerOfferCard(
+    offer: PointOffer,
+    inset: Dp,
+    busy: Boolean,
+    onManage: () -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
     val earned = offer.price * offer.sold
     Column(
@@ -1047,6 +1160,21 @@ private fun SellerOfferCard(offer: PointOffer, inset: Dp) {
                     .background(scheme.secondaryContainer)
                     .padding(horizontal = 5.dp, vertical = 1.dp),
             )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(when {
+                    !offer.active -> Res.string.store_unlisted
+                    offer.soldOut -> Res.string.store_sold_out
+                    else -> Res.string.store_listed
+                }),
+                style = MaterialTheme.typography.labelSmall,
+                color = if (offer.active) scheme.primary else scheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(enabled = !busy && offer.mine, onClick = onManage) {
+                Text(stringResource(if (offer.active) Res.string.store_unlist else Res.string.store_relist))
+            }
         }
         Text(
             text = buildString {

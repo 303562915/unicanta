@@ -283,13 +283,13 @@ private fun rememberAvatarMiss(url: String) {
  * 空身份、以及那个不是人的 AI 发送者，都回答空串：[UserAvatar] 收到空串连请求都不发，直接画首字。
  */
 private val BuiltInAvatarUrls = mapOf(
-    "990001" to "https://303562915.github.io/unicanta/avatars/demo-lin.png",
-    "990002" to "https://303562915.github.io/unicanta/avatars/demo-wan.png",
-    "990003" to "https://303562915.github.io/unicanta/avatars/demo-mori.png",
-    "990004" to "https://303562915.github.io/unicanta/avatars/demo-bai.png",
-    "990005" to "https://303562915.github.io/unicanta/avatars/demo-yu.png",
-    "990006" to "https://303562915.github.io/unicanta/avatars/demo-qi.png",
-    "990007" to "https://303562915.github.io/unicanta/avatars/demo-chen.png",
+    "39700" to "https://303562915.github.io/unicanta/avatars/demo-lin.png",
+    "39701" to "https://303562915.github.io/unicanta/avatars/demo-wan.png",
+    "39702" to "https://303562915.github.io/unicanta/avatars/demo-mori.png",
+    "39703" to "https://303562915.github.io/unicanta/avatars/demo-bai.png",
+    "39704" to "https://303562915.github.io/unicanta/avatars/demo-yu.png",
+    "39705" to "https://303562915.github.io/unicanta/avatars/demo-qi.png",
+    "39706" to "https://303562915.github.io/unicanta/avatars/demo-chen.png",
 )
 
 fun personAvatarUrl(owner: String): String {
@@ -343,6 +343,11 @@ internal fun cacheAvatarBytes(url: String, bitmap: ImageBitmap, bytes: ByteArray
 
 /** 接上头像的磁盘缓存（见 [ImageStore]）。App 启动时调一次。 */
 internal fun bindAvatarStore(store: ImageStore) = AvatarCache.bind(store)
+
+/** 读当前头像已经缓存的原图字节；保存新头像前把它留给本地历史。 */
+internal fun avatarStoreRead(key: String): ByteArray? = AvatarCache.readBytes(key.trim())
+
+internal suspend fun fetchAvatarBytes(url: String): ByteArray? = AvatarLoader.loadBytes(url.trim())
 
 /**
  * 接上「这个地址 404 了」那一笔的磁盘那一份（见 [AvatarMissStore]）。
@@ -432,6 +437,9 @@ internal object AvatarLoader {
 
     /** 上一次 [load] 的结果是不是「服务器明确说没有这张图」。 */
     suspend fun wasMissing(url: String): Boolean = lock.withLock { missing[url.trim()] == true }
+
+    /** 取原图字节；保存历史头像时可能需要把当前头像连同字节一起留下。 */
+    suspend fun loadBytes(url: String): ByteArray? = bytesOf(url.trim())
 
     /** [inFlight] / [missing] 会在多个下载线程之间读写，统一由这把锁保护。 */
     private val lock = Mutex()

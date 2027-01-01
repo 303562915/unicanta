@@ -23,6 +23,8 @@
 // 一处与原文的差异：`private.request_ip()` 在 D1 里没有等价物，这里用
 // `cf-connecting-ip` 头；拿不到就是空串（原文同样容忍空 ip）。
 
+import { notifyChatRoom } from "./chat-room.js";
+
 const MAX_MEMBERS = 100;
 const MAX_TITLE_LENGTH = 120;
 const MAX_ANNOUNCEMENT_LENGTH = 1000;
@@ -359,6 +361,11 @@ async function conversationLeave(env, me, payload) {
     "SELECT count(*) AS n FROM conversation_members WHERE conversation_id = ?1",
   ).bind(conversationId).first();
   if ((Number(remaining?.n ?? 0) || 0) === 0) {
+    // 众筹仍引用这个群号：只退出本人，保留空群、设置和历史消息。
+    const crowd = await env.DB.prepare(
+      'SELECT 1 AS ok FROM crowd_airports_visible WHERE group_id = ?1 LIMIT 1',
+    ).bind(String(conversationId)).first();
+    if (crowd?.ok) return jsonResponse(true, 200);
     await env.DB.batch([
       env.DB.prepare("DELETE FROM message_hidden WHERE message_id IN (SELECT id FROM messages WHERE conversation_id = ?1)").bind(conversationId),
       env.DB.prepare("DELETE FROM messages WHERE conversation_id = ?1").bind(conversationId),

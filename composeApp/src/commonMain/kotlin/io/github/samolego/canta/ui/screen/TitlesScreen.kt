@@ -32,6 +32,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -65,6 +67,7 @@ import io.github.samolego.canta.data.community.TitleGrantRecord
 import io.github.samolego.canta.data.community.TitleItem
 import io.github.samolego.canta.data.community.TitleLeaderboard
 import io.github.samolego.canta.data.community.TitleLeaderboardEntry
+import io.github.samolego.canta.data.community.TitleScoreWeights
 import io.github.samolego.canta.data.community.TitleSheet
 import io.github.samolego.canta.data.community.TitleStore
 import io.github.samolego.canta.data.community.UserTitle
@@ -83,7 +86,6 @@ import io.github.samolego.canta.generated.resources.ts_load_failed
 import io.github.samolego.canta.generated.resources.ts_loading
 import io.github.samolego.canta.generated.resources.ts_no_identity
 import io.github.samolego.canta.generated.resources.ts_not_have
-import io.github.samolego.canta.generated.resources.ts_profile_preview
 import io.github.samolego.canta.generated.resources.ts_no_recent_grants
 import io.github.samolego.canta.generated.resources.ts_progress_label
 import io.github.samolego.canta.generated.resources.ts_recent_grants
@@ -99,8 +101,21 @@ import io.github.samolego.canta.generated.resources.ts_rank_points_unit
 import io.github.samolego.canta.generated.resources.ts_rank_posts
 import io.github.samolego.canta.generated.resources.ts_rank_sponsors
 import io.github.samolego.canta.generated.resources.ts_rank_subtitle
-import io.github.samolego.canta.ui.fl.isDark
 import io.github.samolego.canta.generated.resources.ts_rank_title
+import io.github.samolego.canta.generated.resources.ts_rank_you
+import io.github.samolego.canta.generated.resources.ts_rank_not_listed
+import io.github.samolego.canta.generated.resources.ts_rank_rank_n
+import io.github.samolego.canta.generated.resources.ts_rank_zero_hint
+import io.github.samolego.canta.generated.resources.ts_rank_name_hint
+import io.github.samolego.canta.generated.resources.ts_rank_details
+import io.github.samolego.canta.generated.resources.ts_rank_detail_title
+import io.github.samolego.canta.generated.resources.ts_rank_detail_rule
+import io.github.samolego.canta.generated.resources.ts_rank_count
+import io.github.samolego.canta.generated.resources.ts_rank_weight
+import io.github.samolego.canta.generated.resources.ts_rank_subtotal
+import io.github.samolego.canta.generated.resources.ts_rank_outside
+import io.github.samolego.canta.generated.resources.ts_rank_unavailable
+import io.github.samolego.canta.generated.resources.ts_rank_score
 import io.github.samolego.canta.generated.resources.ts_section_auto
 import io.github.samolego.canta.generated.resources.ts_section_manual
 import io.github.samolego.canta.generated.resources.ts_tab_rank
@@ -132,6 +147,7 @@ private enum class TitlesTab { Collection, Ranking, Recent }
 fun TitlesScreen(
     store: TitleStore?,
     owner: String,
+    viewer: String,
     onNavigateBack: () -> Unit,
     onOpenProfile: (String) -> Unit = {},
 ) {
@@ -140,12 +156,13 @@ fun TitlesScreen(
     var loading by remember(owner, store) { mutableStateOf(cachedSheet == null) }
     var failed by remember(owner, store) { mutableStateOf(false) }
     var selectedTab by remember { mutableStateOf(TitlesTab.Collection) }
-    val cachedLeaderboard = remember(store) { store?.cachedLeaderboard() }
-    var leaderboard by remember(store) { mutableStateOf<TitleLeaderboard?>(cachedLeaderboard) }
-    var leaderboardLoading by remember(store) { mutableStateOf(false) }
-    var leaderboardFailed by remember(store) { mutableStateOf(false) }
-    var leaderboardLoaded by remember(store) { mutableStateOf(false) }
+    val cachedLeaderboard = remember(store, viewer) { store?.cachedLeaderboard(viewer) }
+    var leaderboard by remember(store, viewer) { mutableStateOf<TitleLeaderboard?>(cachedLeaderboard) }
+    var leaderboardLoading by remember(store, viewer) { mutableStateOf(false) }
+    var leaderboardFailed by remember(store, viewer) { mutableStateOf(false) }
+    var leaderboardLoaded by remember(store, viewer) { mutableStateOf(false) }
     var pendingUnlocks by remember(owner) { mutableStateOf<List<TitleItem>>(emptyList()) }
+    var detailOpen by remember(store, viewer) { mutableStateOf(false) }
 
     LaunchedEffect(store, owner) {
         loading = sheet == null
@@ -165,12 +182,12 @@ fun TitlesScreen(
         loading = false
     }
 
-    LaunchedEffect(selectedTab, store) {
+    LaunchedEffect(selectedTab != TitlesTab.Collection, store, viewer) {
         if (selectedTab != TitlesTab.Collection && !leaderboardLoaded) {
-            leaderboardLoaded = true
             leaderboardLoading = leaderboard == null
             leaderboardFailed = false
-            val fresh = store?.leaderboard()
+            val fresh = store?.leaderboard(viewer)
+            leaderboardLoaded = fresh != null
             if (fresh != null) leaderboard = fresh
             leaderboardFailed = fresh == null && leaderboard == null
             leaderboardLoading = false
@@ -235,7 +252,11 @@ fun TitlesScreen(
                         leaderboard = leaderboard,
                         loading = leaderboardLoading,
                         failed = leaderboardFailed,
-                        onOpenEntry = { entry -> if (entry.owner.isNotBlank()) onOpenProfile(entry.owner) },
+                        hasIdentity = viewer.isNotBlank(),
+                        onOpenEntry = { entry ->
+                            if (entry.owner == viewer.trim()) detailOpen = true
+                            else if (entry.owner.isNotBlank()) onOpenProfile(entry.owner)
+                        },
                     )
 
                     TitlesTab.Recent -> TitlesRecentGrantsTab(
@@ -250,6 +271,13 @@ fun TitlesScreen(
     }
     if (pendingUnlocks.isNotEmpty()) {
         TitleUnlockOverlay(titles = pendingUnlocks, onDismiss = { pendingUnlocks = emptyList() })
+    }
+    val board = leaderboard
+    val me = board?.me
+    if (detailOpen && board != null && me != null) {
+        RankingScoreDialog(me, board.weights, rankingStatus(me, board.items.size)) {
+            detailOpen = false
+        }
     }
 }
 
@@ -305,6 +333,7 @@ private fun TitlesRankingTab(
     loading: Boolean,
     failed: Boolean,
     onOpenEntry: (TitleLeaderboardEntry) -> Unit,
+    hasIdentity: Boolean,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -312,6 +341,19 @@ private fun TitlesRankingTab(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item(key = "rank-head") { RankingHero(total = leaderboard?.total ?: 0) }
+        if (leaderboard != null) {
+            item(key = "own-ranking") {
+                val me = leaderboard.me
+                if (me != null) {
+                    OwnRankingCard(me, rankingStatus(me, leaderboard.items.size)) { onOpenEntry(me) }
+                } else {
+                    StateCard(
+                        stringResource(if (hasIdentity) Res.string.ts_rank_unavailable else Res.string.ts_no_identity),
+                        isError = false,
+                    )
+                }
+            }
+        }
 
         if (loading && leaderboard == null) {
             item(key = "rank-loading") { StateCard(stringResource(Res.string.ts_rank_loading), isError = false) }
@@ -480,6 +522,56 @@ private fun TitlesNote() {
             style = MaterialTheme.typography.labelSmall,
             color = titleMutedColor(),
         )
+    }
+}
+
+@Composable
+private fun rankingStatus(entry: TitleLeaderboardEntry, visibleCount: Int): String = when {
+    entry.rank <= 0 -> stringResource(Res.string.ts_rank_not_listed)
+    entry.rank > visibleCount -> stringResource(Res.string.ts_rank_outside, visibleCount, entry.rank)
+    else -> stringResource(Res.string.ts_rank_rank_n, entry.rank)
+}
+
+@Composable
+private fun OwnRankingCard(entry: TitleLeaderboardEntry, status: String, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(22.dp)
+    val details = stringResource(Res.string.ts_rank_details)
+    Row(
+        modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth()
+            .clip(shape)
+            .background(scheme.surfaceContainerHigh.copy(alpha = 0.88f))
+            .border(1.dp, scheme.primary.copy(alpha = 0.22f), shape)
+            .clickable(onClickLabel = details, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        LeaderboardAvatar(entry.name, entry.owner, entry.avatarUrl, 46.dp, scheme.primary)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = stringResource(Res.string.ts_rank_you),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = scheme.onSurface,
+            )
+            Text(status, style = MaterialTheme.typography.labelMedium, color = scheme.primary)
+            if (entry.rank == 0) {
+                Text(
+                    text = stringResource(if (entry.score == 0) Res.string.ts_rank_zero_hint else Res.string.ts_rank_name_hint),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = titleMutedColor(),
+                )
+            }
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RollingNumber(entry.score, MaterialTheme.typography.titleLarge, scheme.primary)
+                Spacer(Modifier.width(4.dp))
+                Text(stringResource(Res.string.ts_rank_points_unit), style = MaterialTheme.typography.labelSmall, color = titleMutedColor())
+            }
+            Text(details, style = MaterialTheme.typography.labelSmall, color = scheme.primary)
+        }
     }
 }
 
@@ -875,100 +967,109 @@ private fun RankingRow(entry: TitleLeaderboardEntry, topScore: Int, onClick: () 
 }
 
 @Composable
-private fun DemoProfileDialog(entry: TitleLeaderboardEntry, onDismiss: () -> Unit) {
+private fun RankingScoreDialog(
+    entry: TitleLeaderboardEntry,
+    weights: TitleScoreWeights,
+    status: String,
+    onDismiss: () -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
-    val plansLabel = stringResource(Res.string.ts_rank_plans)
-    val commentsLabel = stringResource(Res.string.ts_rank_comments)
-    val fixesLabel = stringResource(Res.string.ts_rank_fixes)
-    val postsLabel = stringResource(Res.string.ts_rank_posts)
-    val sponsorsLabel = stringResource(Res.string.ts_rank_sponsors)
-    val stats = listOfNotNull(
-        entry.plans.takeIf { it > 0 }?.let { "$plansLabel $it" },
-        entry.comments.takeIf { it > 0 }?.let { "$commentsLabel $it" },
-        entry.fixes.takeIf { it > 0 }?.let { "$fixesLabel $it" },
-        entry.posts.takeIf { it > 0 }?.let { "$postsLabel $it" },
-        entry.sponsors.takeIf { it > 0 }?.let { "$sponsorsLabel $it" },
-    ).joinToString("  ·  ")
+    val rows = listOf(
+        ScoreDetail(stringResource(Res.string.ts_rank_plans), entry.plans, weights.plans),
+        ScoreDetail(stringResource(Res.string.ts_rank_comments), entry.comments, weights.comments),
+        ScoreDetail(stringResource(Res.string.ts_rank_fixes), entry.fixes, weights.fixes),
+        ScoreDetail(stringResource(Res.string.ts_rank_posts), entry.posts, weights.posts),
+        ScoreDetail(stringResource(Res.string.ts_rank_sponsors), entry.sponsors, weights.sponsors),
+    )
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(
-                text = stringResource(Res.string.ts_profile_preview),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(stringResource(Res.string.ts_rank_detail_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(stringResource(Res.string.ts_rank_detail_rule), style = MaterialTheme.typography.labelSmall, color = titleMutedColor())
+            }
         },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
-                LeaderboardAvatar(name = entry.name, owner = entry.owner, avatarUrl = entry.avatarUrl, size = 72.dp, accent = podiumColor(entry.rank))
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    text = entry.name,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = scheme.onSurface,
-                )
-                if (entry.bio.isNotBlank()) {
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = entry.bio,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = titleMutedColor(),
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RollingNumber(
-                        value = entry.score,
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = scheme.primary,
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        text = stringResource(Res.string.ts_rank_points_unit),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = titleMutedColor(),
-                    )
-                }
-                if (stats.isNotEmpty()) {
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = stats,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = titleMutedColor(),
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                if (entry.titles.isNotEmpty()) {
-                    Spacer(Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center,
-                    ) {
-                        entry.titles.take(3).forEach { title ->
-                            TitleChip(title = title, fontSize = 9.sp)
-                            Spacer(Modifier.width(5.dp))
-                        }
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 8.dp)) {
+                    LeaderboardAvatar(entry.name, entry.owner, entry.avatarUrl, 42.dp, scheme.primary)
+                    Spacer(Modifier.width(9.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = entry.name.ifBlank { entry.owner },
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = scheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(status, style = MaterialTheme.typography.labelMedium, color = scheme.primary)
                     }
                 }
+                ScoreDetailRow(null)
+                rows.forEach { row -> ScoreDetailRow(row) }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 7.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(scheme.primaryContainer.copy(alpha = 0.54f))
+                        .padding(horizontal = 10.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(Res.string.ts_rank_score),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = scheme.onPrimaryContainer,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = "${entry.score} ${stringResource(Res.string.ts_rank_points_unit)}",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = scheme.onPrimaryContainer,
+                    )
+                }
             }
         },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(Res.string.pi_close))
-            }
-        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.pi_close)) } },
     )
+}
+
+private data class ScoreDetail(val label: String, val count: Int, val weight: Int)
+
+@Composable
+private fun ScoreDetailRow(row: ScoreDetail?) {
+    val scheme = MaterialTheme.colorScheme
+    val muted = titleMutedColor()
+    val style = if (row == null) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodySmall
+    val color = if (row == null) muted else scheme.onSurface
+    Row(
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+            .background(if (row == null) Color.Transparent else scheme.surfaceContainerHigh.copy(alpha = 0.48f))
+            .padding(horizontal = 8.dp, vertical = if (row == null) 2.dp else 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(row?.label.orEmpty(), style = style, color = color, modifier = Modifier.weight(1.6f))
+        Text(row?.count?.toString() ?: stringResource(Res.string.ts_rank_count),
+            style = style, color = color, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
+        Text("×", style = style, color = muted, textAlign = TextAlign.Center, modifier = Modifier.width(16.dp))
+        Text(row?.weight?.toString() ?: stringResource(Res.string.ts_rank_weight),
+            style = style, color = color, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+        Text("=", style = style, color = muted, textAlign = TextAlign.Center, modifier = Modifier.width(16.dp))
+        Text(
+            text = if (row == null) stringResource(Res.string.ts_rank_subtotal) else (row.count * row.weight).toString(),
+            style = style,
+            fontWeight = if (row == null) FontWeight.Normal else FontWeight.Bold,
+            color = if (row == null) muted else scheme.primary,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(1.1f),
+        )
+    }
 }
 
 @Composable

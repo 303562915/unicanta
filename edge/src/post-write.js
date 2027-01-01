@@ -12,6 +12,8 @@
 //   POST   /api/v1/post-comment-deletes ← `post_comment_delete`（客户端今天只会 POST，见下）
 //   POST   /api/v1/post-boosts          ← `post_boost_add`
 //   POST   /api/v1/post-boost-deletes   ← `post_boost_delete`（撤掉自己发的那一条 boost）
+//   POST   /api/v1/post-comment-boosts  ← 对某一楼发 Boost，独立路径防止旧服务误写到主帖
+//   POST   /api/v1/post-comment-boost-deletes ← 撤掉自己的楼层 Boost
 //   POST   /api/v1/post-likes           ← `post_like`（一次性：再点还是那一个赞；`p_like=false` 取消）
 //   POST   /api/v1/post-deletes         ← `post_delete`
 //   DELETE /api/v1/post-deletes         ← `post_delete`（同一条，动词换一下罢了）
@@ -38,6 +40,8 @@ import { notifyCommentReply } from "./comment-email.js";
 const POSTS_PATH = "/api/v1/posts";
 const POST_COMMENTS_PATH = "/api/v1/post-comments";
 const POST_BOOSTS_PATH = "/api/v1/post-boosts";
+const POST_COMMENT_BOOSTS_PATH = "/api/v1/post-comment-boosts";
+const POST_COMMENT_BOOST_DELETES_PATH = "/api/v1/post-comment-boost-deletes";
 const SPONSOR_PATH = "/api/v1/sponsor-entries";
 const POST_LIKES_PATH = "/api/v1/post-likes";
 const POST_DELETES_PATH = "/api/v1/post-deletes";
@@ -65,6 +69,14 @@ const ROUTES = new Map([
   [POST_BOOSTS_PATH, {
     allow: "GET, POST",
     post: { action: "boost", bucket: "post_boost_add" },
+  }],
+  [POST_COMMENT_BOOSTS_PATH, {
+    allow: "GET, POST",
+    post: { action: "boost", bucket: "post_boost_add", comment: true },
+  }],
+  [POST_COMMENT_BOOST_DELETES_PATH, {
+    allow: "POST",
+    post: { action: "boostDelete", bucket: "post_boost_add", comment: true },
   }],
   // 撤自己的 boost（原文 `post_boost_delete`）：只认请求头里的 token，额度与「顶一下」同一档
   // （40/分钟）—— 发与撤是同一种动作的两个方向，分开算反而给了「撤了再发」翻倍的机会。
@@ -183,6 +195,18 @@ const BOOST_INSERT_SQL = `
   VALUES (?, ?, ?, ?, ?, ?, 'local')
   ON CONFLICT(post_id, author_id) DO NOTHING
 `;
+// 同一条语句确认帖子和楼层可见、归属正确、允许发送，避免与删楼或锁帖并发时写入孤立气泡。
+const COMMENT_BOOST_INSERT_SQL = `
+  INSERT INTO post_comment_boosts (id, post_id, comment_id, body, author, author_id, created_at)
+  SELECT ?, c.post_id, c.id, ?, ?, ?, ?
+    FROM post_comments_visible c
+   WHERE c.id = ? AND c.post_id = ? AND c.author_id <> ?
+     AND EXISTS (SELECT 1 FROM posts_visible p WHERE p.id = c.post_id AND p.locked = 0)
+   LIMIT 1
+  ON CONFLICT(comment_id, author_id) DO NOTHING
+`;
+const COMMENT_BOOST_OWNER_SQL = `SELECT author_id FROM post_comment_boosts WHERE id = ?`;
+const COMMENT_BOOST_DELETE_SQL = `DELETE FROM post_comment_boosts WHERE id = ? AND author_id = ?`;
 // 「投影里已经顶过」的查重：0034 的 overlay **必须叠上**。
 //
 // 为什么（已知 bug）：03xx 之前这一句只查 `post_boosts_snapshot`，而撤掉一条历史 boost 走的是
@@ -472,6 +496,8 @@ const PARAM_ALIASES = {
   category: ["p_category"],
   tags: ["p_tags"],
   postId: ["p_post_id"],
+  commentId: ["p_comment_id"],
+  returnBoost: ["p_return_boost"],
   replyToId: ["p_reply_to_id"],
   // 0025：改帖 / 删帖 / 删回帖都按 `p_id` 认目标；`p_like` 只有点赞那条用。
   id: ["p_id"],
@@ -608,9 +634,11 @@ function parseCommentPayload(payload) {
   };
 }
 
-function parseBoostPayload(payload) {
+function parseBoostPayload(payload, forComment) {
   const postId = parseId(payload.postId);
   if (!postId) return { field: "postId" };
+  const commentId = forComment ? parseId(payload.commentId) : null;
+  if (forComment ? !commentId : payload.commentId != null) return { field: "commentId" };
   if (payload.body !== undefined && payload.body !== null && typeof payload.body !== "string") {
     return { field: "body" };
   }
@@ -620,6 +648,8 @@ function parseBoostPayload(payload) {
   return {
     value: {
       postId,
+      commentId,
+      returnBoost: payload.returnBoost === true,
       body: (payload.body ?? "").trim(),
       author: leftChars((payload.author ?? "").trim(), MAX_AUTHOR_LENGTH),
     },
@@ -627,9 +657,11 @@ function parseBoostPayload(payload) {
 }
 
 /** 撤 boost：只认目标 boost 的 id（原文签名就是 `(p_boost_id, p_token)`）。 */
-function parseBoostDeletePayload(payload) {
+function parseBoostDeletePayload(payload, forComment = false) {
   const boostId = parseId(payload.boostId);
-  if (!boostId) return { field: "boostId" };
+  if (!boostId || (forComment && !Number.isSafeInteger(Number(boostId)))) {
+    return { field: "boostId" };
+  }
   return { value: { boostId } };
 }
 
@@ -777,32 +809,80 @@ async function addPostComment(env, identity, parsed, now, ctx = null) {
   return reply({ error: "write_failed" }, 503);
 }
 
-/** 顶一下：`{ok:true}` / `{ok:false,reason}`（`already` / `too_long` / `empty` / `no_post`）。 */
+/** 旧端只收成功标志。新端可直接合并这条公开记录，不必等下一次网络回读。 */
+function boostCreated(parsed, id, authorId, createdAt) {
+  if (!parsed.returnBoost) return reply({ ok: true }, 200);
+  return reply({
+    ok: true,
+    boost: {
+      id,
+      post_id: parsed.postId,
+      ...(parsed.commentId ? { comment_id: parsed.commentId } : {}),
+      body: parsed.body,
+      author: parsed.author,
+      author_id: authorId,
+      created_at: createdAt,
+    },
+  }, 200);
+}
+
+/** 仅在条件插入没有落行时，区分目标不可用与本人重复操作。 */
+async function commentBoostRefusal(env, identity, parsed) {
+  const post = await env.DB.prepare(POST_VIEW_SQL).bind(parsed.postId).first();
+  if (!post) return refusal({ reason: "no_post" });
+  if (Number(post.locked) === 1) return refusal({ reason: "locked" });
+  const comment = await env.DB.prepare(COMMENT_VIEW_SQL).bind(parsed.commentId).first();
+  if (!comment || String(comment.post_id ?? "") !== String(parsed.postId)) {
+    return refusal({ reason: "no_comment" });
+  }
+  if (String(comment.author_id ?? "") === String(identity.userId)) {
+    return refusal({ reason: "own_comment" });
+  }
+  return refusal({ reason: "already" });
+}
+
 async function addPostBoost(env, identity, parsed, now) {
-  const target = await findPost(env, parsed.postId);
-  if (!target) return refusal({ reason: "no_post" });
+  if (!parsed.commentId) {
+    const target = await findPost(env, parsed.postId);
+    if (!target) return refusal({ reason: "no_post" });
+    if (Number(target.locked) === 1) return refusal({ reason: "locked" });
+  }
   if (parsed.body === "") return refusal({ reason: "empty" });
   if (charCount(parsed.body) > MAX_BOOST_LENGTH) return refusal({ reason: "too_long" });
 
   // 投影里已经有这一条 = 他在 Supabase 时代顶过：唯一索引的语义要跨两边一起成立。
-  const seen = await baselineFirst(env, BOOST_SNAPSHOT_SQL, [parsed.postId, identity.userId]);
-  if (seen) return refusal({ reason: "already" });
+  if (!parsed.commentId) {
+    const seen = await baselineFirst(env, BOOST_SNAPSHOT_SQL, [parsed.postId, identity.userId]);
+    if (seen) return refusal({ reason: "already" });
+  }
 
   const createdAt = canonicalUtc(now);
   for (let attempt = 0; attempt < ID_ATTEMPTS; attempt += 1) {
     const id = newLocalId(now);
     try {
-      const result = await env.DB.prepare(BOOST_INSERT_SQL)
-        .bind(id, parsed.postId, parsed.body, parsed.author, identity.userId, createdAt)
-        .run();
-      const changes = Number(result?.meta?.changes ?? 0);
-      // changes = 0 是 ON CONFLICT DO NOTHING 命中了 (post_id, author_id)：同一个人只留一条。
-      return changes === 1 ? reply({ ok: true }, 200) : refusal({ reason: "already" });
+      const statement = parsed.commentId
+        ? env.DB.prepare(COMMENT_BOOST_INSERT_SQL).bind(
+            id, parsed.body, parsed.author, identity.userId, createdAt, parsed.commentId, parsed.postId, identity.userId,
+          )
+        : env.DB.prepare(BOOST_INSERT_SQL).bind(id, parsed.postId, parsed.body, parsed.author, identity.userId, createdAt);
+      const result = await statement.run();
+      if (Number(result?.meta?.changes) === 1) return boostCreated(parsed, id, identity.userId, createdAt);
+      if (parsed.commentId) return commentBoostRefusal(env, identity, parsed);
+      return refusal({ reason: "already" });
     } catch {
       // 撞 id 就重试。
     }
   }
   return reply({ error: "write_failed" }, 503);
+}
+
+async function deleteCommentBoost(env, identity, parsed) {
+  const target = await env.DB.prepare(COMMENT_BOOST_OWNER_SQL).bind(parsed.boostId).first();
+  if (target && String(target.author_id ?? "") !== String(identity.userId)) {
+    return forbidden("只能撤掉自己发的 boost");
+  }
+  if (target) await env.DB.prepare(COMMENT_BOOST_DELETE_SQL).bind(parsed.boostId, identity.userId).run();
+  return reply({ ok: true }, 200);
 }
 
 /**
@@ -1106,7 +1186,7 @@ export async function postWrite(request, env, ctx = null) {
     : route.action === "comment"
       ? parseCommentPayload(payload)
       : route.action === "boost"
-        ? parseBoostPayload(payload)
+        ? parseBoostPayload(payload, route.comment)
         : route.action === "like"
           ? parseLikePayload(payload)
           : route.action === "sponsor"
@@ -1116,7 +1196,7 @@ export async function postWrite(request, env, ctx = null) {
               ? { value: {} }
               // 撤 boost 认的是 boost 自己的 id（`p_boost_id`），不是帖子 id。
               : route.action === "boostDelete"
-                ? parseBoostDeletePayload(payload)
+                ? parseBoostDeletePayload(payload, route.comment)
                 : parseDeletePayload(payload);
   if (validated.field) return invalid(validated.field);
 
@@ -1143,6 +1223,7 @@ export async function postWrite(request, env, ctx = null) {
     }
     if (route.action === "comment") return await addPostComment(env, identity, validated.value, now, ctx);
     if (route.action === "boost") return await addPostBoost(env, identity, validated.value, now);
+    if (route.action === "boostDelete" && route.comment) return await deleteCommentBoost(env, identity, validated.value);
     if (route.action === "boostDelete") return await deletePostBoost(env, identity, validated.value, now);
     if (route.action === "like") return await likePost(env, identity, validated.value, now);
     if (route.action === "postDelete") return await deletePost(env, identity, validated.value, now);

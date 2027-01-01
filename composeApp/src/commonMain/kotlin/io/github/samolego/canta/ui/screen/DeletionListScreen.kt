@@ -47,6 +47,7 @@ import io.github.samolego.canta.data.app.DeletionSnapshot
 import io.github.samolego.canta.data.app.ImportedBackup
 import io.github.samolego.canta.data.history.OperationKind
 import io.github.samolego.canta.data.history.RestoreMode
+import io.github.samolego.canta.data.cache.ScreenCache
 import io.github.samolego.canta.data.community.DeletionRecordResult
 import io.github.samolego.canta.data.community.DeletionSyncResult
 import io.github.samolego.canta.data.community.PlanRepository
@@ -255,6 +256,7 @@ fun DeletionListScreen(
             )
             when {
                 outcome is DeletionSyncResult.Answered && outcome.accepted -> {
+                    ScreenCache.removeWithPrefix("screen:deletion_record:$owner:")
                     synced = enabled
                     platform.showMessage(if (enabled) txtSynced else txtPrivate)
                 }

@@ -252,7 +252,8 @@ for (const u of users) {
 // User-keyed content that makes a derived id unsafe to merge automatically.
 const CONTENT = [
   ["plans", "owner"], ["plan_votes", "voter"], ["comments", "author_id"], ["comment_likes", "voter"],
-  ["community_posts", "author_id"], ["post_comments", "author_id"], ["post_likes", "actor"], ["post_boosts", "author_id"],
+  ["community_posts", "author_id"], ["post_comments", "author_id"], ["post_likes", "actor"],
+  ["post_boosts", "author_id"], ["post_comment_boosts", "author_id"],
   ["shared_plans", "author_id"], ["shared_plan_votes", "voter"], ["shared_plan_comments", "author_id"],
   ["recommend_suggestions", "author_id"], ["recommend_votes", "voter"], ["description_fixes", "author_id"],
   ["description_fix_votes", "voter"], ["airport_entries", "author_id"], ["airport_votes", "voter"],

@@ -885,18 +885,36 @@ async function createCrowdGroup(env, title, author, at, basisAt = at) {
   }
 }
 
-/** 把人加进合买群；已经在群里就什么都不做。 */
-async function addCrowdMember(env, groupId, member, at) {
+/** 只复用众筹自身绑定的群号。旧空群被清理后原号补建，保留现有成员和设置。 */
+async function addCrowdMember(env, groupId, member, at, crowd) {
   const id = Number(groupId);
-  if (!Number.isSafeInteger(id) || id <= 0 || !member) return;
-  try {
-    await env.DB.prepare(
-      `INSERT INTO conversation_members (conversation_id, member, member_name, joined_at, last_read_at, pinned_at, muted, nickname, folded, typing_at)
-       VALUES (?1, ?2, ?3, ?4, ?4, NULL, 0, '', 0, NULL) ON CONFLICT(conversation_id, member) DO NOTHING`,
-    ).bind(id, member, await principalName(env, member), at).run();
-  } catch {
-    // 群成员写不进去不影响认筹本身；下次再点认筹还会补。
+  const author = String(crowd.author_id ?? '');
+  if (!Number.isSafeInteger(id) || id <= 0 || !member || !author) throw new Error('invalid crowd group');
+  const created = normalizeUtc(crowd.created_at, at);
+  const title = `${crowd.name || '合买群'} ${beijingDate(created)}`.slice(0, 120);
+  await env.DB.batch([
+    env.DB.prepare(`INSERT INTO conversations (id, kind, title, created_by, created_at, last_message_at)
+      VALUES (?1, 'group', ?2, ?3, ?4, ?5) ON CONFLICT(id) DO NOTHING`).bind(id, title, author, created, at),
+    env.DB.prepare(`INSERT INTO conversation_members (conversation_id, member, member_name, joined_at, last_read_at)
+      SELECT ?1, ?2, ?3, ?4, ?4 FROM conversations WHERE id = ?1 AND kind = 'group' AND created_by = ?5
+      ON CONFLICT(conversation_id, member) DO NOTHING`).bind(id, member, await principalName(env, member), at, author),
+  ]);
+  const confirmed = await env.DB.prepare(`SELECT c.id FROM conversations c JOIN conversation_members m ON m.conversation_id = c.id
+    WHERE c.id = ?1 AND c.kind = 'group' AND c.created_by = ?2 AND m.member = ?3`).bind(id, author, member).first();
+  if (!confirmed) throw new Error('crowd group unavailable');
+  return id;
+}
+
+async function enterCrowd(env, identity, parsed, now) {
+  const crowd = await env.DB.prepare('SELECT * FROM crowd_airports_visible WHERE id = ?').bind(parsed.id).first();
+  if (!crowd?.group_id) return reply({ error: 'group_unavailable' }, 404);
+  const me = identity.userId;
+  if (String(crowd.author_id) !== me) {
+    const pledge = await env.DB.prepare('SELECT 1 AS ok FROM crowd_airport_pledges WHERE crowd_id = ? AND owner = ?').bind(parsed.id, me).first();
+    if (!pledge?.ok) return reply({ error: 'not_participant' }, 403);
   }
+  const id = await addCrowdMember(env, crowd.group_id, me, canonicalUtc(now), crowd);
+  return reply({ group_id: id }, 200);
 }
 
 /** 只有投影里有的老团：把这一行认领进 `crowd_airports`（group_id 先留空，随后写入）。 */
@@ -941,7 +959,7 @@ async function addCrowd(env, identity, parsed, now) {
       }
     } else {
       // 已有团可能是发起人退群后再次编辑：复用群号时也要恢复成员关系，聊天列表才能显示。
-      await addCrowdMember(env, groupId, identity.userId, stamp);
+      await addCrowdMember(env, groupId, identity.userId, stamp, { ...existing, author_id: identity.userId, name: parsed.name });
     }
     return reply({ id: Number(id), group_id: groupId });
   }
@@ -970,12 +988,15 @@ async function addCrowd(env, identity, parsed, now) {
             }
           }
         } else {
-          await addCrowdMember(env, groupId, identity.userId, stamp);
+          await env.DB.prepare(CROWD_SET_GROUP_SQL).bind(String(groupId), id).run();
+          return reply({ id: Number(id), group_id: await addCrowdMember(env, groupId, identity.userId, stamp,
+            { ...historical, author_id: identity.userId, name: parsed.name }) });
         }
         return reply({ id: Number(id), group_id: groupId });
       }
     } catch {
-      // 同上：认领失败就照新的一团走。
+      // 已有同名历史团，绑定失败不能再创建一团。
+      return reply({ error: 'write_failed' }, 503);
     }
   }
 
@@ -1058,7 +1079,7 @@ async function addPledge(env, identity, parsed, now) {
   }
   if (groupId !== null && groupId !== undefined) {
     // 导入的老群（如 101）里只有旧成员：认筹的人现在补进去，否则进群发不了消息。
-    await addCrowdMember(env, groupId, identity.userId, stamp);
+    await addCrowdMember(env, groupId, identity.userId, stamp, local ?? base);
     if (local && (local.group_id === null || local.group_id === undefined)) {
       try {
         await env.DB.prepare(CROWD_SET_GROUP_SQL).bind(String(groupId), parsed.id).run();
@@ -1207,12 +1228,13 @@ export async function airportWrite(request, env, ctx = null) {
     // 封禁表读不出来就当没封：写侧不该因为一张附表挂掉而整片写不进去。
   }
 
-  const validated = PARSERS.get(route.action)(payload);
+  const entering = route.action === 'crowd' && payload.action === 'enter';
+  const validated = entering ? parseIdPayload(payload) : PARSERS.get(route.action)(payload);
   if (validated.field) return invalid(validated.field);
 
   const now = Date.now();
   try {
-    const retryAfter = await throttle(env, route.bucket, [
+    const retryAfter = await throttle(env, entering ? 'crowd_airport_pledge' : route.bucket, [
       `principal:${identity.userId}`,
       `ip:${clientIp(request)}`,
     ], now);
@@ -1226,6 +1248,7 @@ export async function airportWrite(request, env, ctx = null) {
     if (route.action === "vote") return await writeVote(env, identity, validated.value, now);
     if (route.action === "rating") return await writeRating(env, identity, validated.value, now);
     if (route.action === "subscription") return await readSubscription(env, identity, validated.value, now);
+    if (entering) return await enterCrowd(env, identity, validated.value, now);
     if (route.action === "crowd") return await addCrowd(env, identity, validated.value, now);
     if (route.action === "pledge") return await addPledge(env, identity, validated.value, now);
     if (route.action === "tag") return await writeTag(env, identity, validated.value, now);

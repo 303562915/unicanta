@@ -1,5 +1,7 @@
 package io.github.samolego.canta.data.community
 
+import kotlinx.serialization.Serializable
+
 /**
  * 级别修正的三个维度：级别、后果、系统应用。
  *
@@ -28,6 +30,7 @@ object LevelBallotChoices {
 }
 
 /** 一条投票记录：谁、在哪个维度、投了什么、写了什么依据。 */
+@Serializable
 data class LevelBallotEntry(
     /** level / impact / system。 */
     val dimension: String,
@@ -47,6 +50,7 @@ data class LevelBallotEntry(
  * 后端只返回有票的选项（没有票的不会出现），所以取票数一律用 [votesOf]，缺项按 0 算；
  * 页面按固定选项列表渲染，不依赖后端返回顺序。
  */
+@Serializable
 data class LevelBallots(
     /** dimension -> (choice -> votes)。 */
     val votes: Map<String, Map<String, Int>> = emptyMap(),

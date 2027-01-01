@@ -1,6 +1,7 @@
 package io.github.samolego.canta.data.community
 
 import io.github.samolego.canta.util.currentTimeMillis
+import kotlinx.serialization.Serializable
 
 /**
  * 社区给一个包盖的「章」：两字定罪，比如 毒瘤 / 病毒 / 远控 / 广告。
@@ -36,6 +37,7 @@ object Stamps {
 }
 
 /** 某一个章在这个包上拿了多少票。 */
+@Serializable
 data class StampCount(
     val title: String = "",
     val votes: Int = 0,
@@ -51,6 +53,7 @@ data class StampCount(
  * [applied] 非空表示这枚已经盖到详情页上了（票够了）；[appliedVotes] 是盖章那一刻的票数，
  * 后面还在涨，但章不会因为涨票换一枚。
  */
+@Serializable
 data class StampSummary(
     val counts: List<StampCount> = emptyList(),
     val applied: String = "",

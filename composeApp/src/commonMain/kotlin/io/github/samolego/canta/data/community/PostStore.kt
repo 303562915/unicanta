@@ -9,11 +9,14 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
@@ -108,7 +111,7 @@ data class PostComment(
 )
 
 /**
- * 一条 Boost：挂在帖子下面的一句话（微反应气泡）。
+ * 一条 Boost：挂在主帖或某条回帖下面的一句话（微反应气泡）。
  *
  * 字段缺了退回默认值，理由与 [CommunityPost] 一样：老后端没有这张表、或者这次没发，
  * 画面上只是没有气泡，不该整条帖子画不出来。
@@ -121,18 +124,15 @@ data class PostBoost(
     val authorId: String = "",
     val body: String = "",
     val createdAt: String = "",
+    /** null 表示主帖，旧缓存没有这个字段。回帖用服务端 id，不用显示楼层号。 */
+    val commentId: Long? = null,
 )
 
 /** 一条帖子的详情：正文全文、回帖（后端按时间正序，最多 200 条）和汇总数。 */
 data class PostThread(
     val post: CommunityPost,
     val comments: List<PostComment> = emptyList(),
-    /**
-     * 帖子下面的 Boost 气泡（见 [PostBoost]）。
-     *
-     * 老后端没有 `post_boosts_for` 时是空表 —— 拉不到不等于"没人 boost"，但页面对这两种情况
-     * 都是"不画气泡"，所以不做区分。
-     */
+    /** 该帖全部 Boost，按 [PostBoost.commentId] 分给主帖与各楼层。 */
     val boosts: List<PostBoost> = emptyList(),
 )
 
@@ -213,14 +213,10 @@ class PostStore(
     // -------------------------------------------------- 公开快照（读）
 
     /**
-     * 三个域各自「从 CF 真读到过」的时刻，配合 [SNAPSHOT_READ_FRESH_MS] 判要不要再刷一次。
-     *
-     * 三个域都**没有**写窗口了：`posts_visible` / `post_comments_visible` / `post_boosts_visible`
-     * 都是「投影 ∪ 本机写行」的并集视图，刚写的行立刻读得到；写后绕开投影只会去问 402 的 RPC。
+     * 帖子和回帖的整表读取时间。Boost 按帖刷新，逐次替换该帖的完整结果。
      */
     private var postSnapshotReadAt: Long = 0L
     private var commentSnapshotReadAt: Long = 0L
-    private var boostSnapshotReadAt: Long = 0L
 
     /** 帖子域写成功后作废本机有效标记与落盘快照缓存，下一次读必须重新问 D1。 */
     private fun invalidatePostSnapshot() {
@@ -232,12 +228,6 @@ class PostStore(
     private fun invalidateCommentSnapshot() {
         commentSnapshotReadAt = 0L
         invalidateSnapshotCache(POST_COMMENTS_SNAPSHOT_CACHE_KEY)
-    }
-
-    /** boost 域写成功后作废本机有效标记与落盘快照缓存。 */
-    private fun invalidateBoostSnapshot() {
-        boostSnapshotReadAt = 0L
-        invalidateSnapshotCache(POST_BOOSTS_SNAPSHOT_CACHE_KEY)
     }
 
     /**
@@ -283,24 +273,8 @@ class PostStore(
         )
     }
 
-    /** boost 的公开快照快源（`GET /api/v1/post-boosts`）；规矩与 [edgePostSnapshot] 一致。 */
-    private val edgePostBoostSnapshot: PublicSnapshotAdapter<PostBoost> by lazy {
-        PublicSnapshotAdapter(
-            client = rpc.httpClient,
-            baseUrl = COMMUNITY_SNAPSHOT_BASE_URL,
-            route = "/api/v1/post-boosts",
-            enabled = { POST_BOOSTS_SNAPSHOT_READ_ENABLED },
-            readCache = { seg -> ScreenCache.get(snapshotCacheKeyForSegment(POST_BOOSTS_SNAPSHOT_CACHE_KEY, seg)) },
-            writeCache = { seg, rows -> ScreenCache.put(snapshotCacheKeyForSegment(POST_BOOSTS_SNAPSHOT_CACHE_KEY, seg), rows) },
-            decodePage = ::decodePostBoostSnapshotPage,
-            combine = { older, newer -> mergeById(older, newer) { it.id.toString() } },
-            token = { rpc.token() },
-            viewer = { viewerKey() },
-            // 帖子域只读 CF 边缘的并集视图（投影 ∪ 本机写行），不回落 Supabase：
-            // 快照的 12 小时新鲜度门槛会把刚写进 D1 的帖子挡掉，这里直接取边缘当前那份。
-            maxAgeSeconds = Long.MAX_VALUE,
-        )
-    }
+    private val postBoosts by lazy { PostBoostSnapshot(rpc, forComments = false) }
+    private val commentBoosts by lazy { PostBoostSnapshot(rpc, forComments = true) }
 
     /**
      * 列表的排序：照 `posts_list` 的 `order by pinned desc, created_at desc`（投影只按 id 倒序发，
@@ -349,21 +323,6 @@ class PostStore(
         return edgePostCommentSnapshot.cached()?.takeIf { it.isNotEmpty() }
     }
 
-    /** boost 快照的整表读；同上。 */
-    private suspend fun boostSnapshotRows(): List<PostBoost>? {
-        if (snapshotReadIsFresh(boostSnapshotReadAt)) {
-            edgePostBoostSnapshot.cached()?.let { return it }
-        }
-        when (val edge = edgePostBoostSnapshot.refreshResult(limit = SNAPSHOT_ROWS_PER_PAGE)) {
-            is SnapshotRefreshResult.Success -> {
-                boostSnapshotReadAt = currentTimeMillis()
-                return edge.rows
-            }
-            SnapshotRefreshResult.Unavailable -> Unit
-        }
-        return edgePostBoostSnapshot.cached()?.takeIf { it.isNotEmpty() }
-    }
-
     /** 最近公开回帖：一次快照请求后在本地按时间倒序取前 [limit] 条，避免逐帖详情请求。 */
     suspend fun recentComments(limit: Int = 50): List<PostComment>? {
         if (!POST_COMMENTS_SNAPSHOT_READ_ENABLED) return null
@@ -390,12 +349,43 @@ class PostStore(
             .take(POST_COMMENT_PAGE_LIMIT)
     }
 
-    /** 一条帖子的 boost，从快照里筛；规矩与 [commentsFromSnapshot] 相同（只不过 boost 没有条数上限）。 */
-    private suspend fun boostsFromSnapshot(postId: Long): List<PostBoost>? {
+    /** 写入已确认时先刷新当前界面的气泡，下一轮详情再按帖校准。 */
+    fun cachedBoosts(postId: Long): List<PostBoost>? = cachedBoosts(postId, viewerKey())
+
+    private fun cachedBoosts(postId: Long, viewer: String): List<PostBoost>? {
         if (!POST_BOOSTS_SNAPSHOT_READ_ENABLED) return null
-        val rows = boostSnapshotRows() ?: return null
-        return rows.filter { it.postId == postId }
-            .sortedWith(compareBy<PostBoost>({ it.createdAt }, { it.id }))
+        val main = postBoosts.cached(postId, viewer) ?: return null
+        val replies = commentBoosts.cached(postId, viewer) ?: return null
+        return main + replies
+    }
+
+    private fun hasCompleteBoostCache(viewer: String): Boolean =
+        postBoosts.hasCache(viewer) && commentBoosts.hasCache(viewer)
+
+    private fun discardBoostCaches(viewer: String) {
+        postBoosts.discard(viewer)
+        commentBoosts.discard(viewer)
+    }
+
+    /**
+     * 两份缓存不齐时按当前帖完整重读。写入已经确认，读失败不能让调用方误以为写入失败；
+     * 只留半份缓存会让界面长期缺一类气泡，所以刷新不完整时两份都保持作废。
+     */
+    private suspend fun refreshBoostCaches(postId: Long, viewer: String) {
+        try {
+            coroutineScope {
+                val main = async { postBoosts.read(postId, viewer) }
+                val replies = async { commentBoosts.read(postId, viewer) }
+                main.await()
+                replies.await()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // 服务端写入已成功；缓存留给下一次详情读取重建。
+        } finally {
+            if (!hasCompleteBoostCache(viewer)) discardBoostCaches(viewer)
+        }
     }
 
     /**
@@ -587,18 +577,22 @@ class PostStore(
      * 一条帖子的详情：[PostThread.post] 带正文全文，[PostThread.comments] 是回帖。
      * 帖子不在了 / 边缘没拿到返回 null。
      *
-     * 只走 CF 边缘：帖子行 / 回帖 / boost 三份都从 `*_visible` 并集视图里取（本机刚写的行立刻在里面），
-     * 不再回落 Supabase 的 `post_get` / `post_boosts_for`（那边数据面 402）。
+     * 只走 CF 边缘。主帖与楼层的 Boost 分开分页，任一路不可用时只回退对应种类的缓存。
      */
     suspend fun get(id: Long): PostThread? {
         if (id <= 0L) return null
         lastError = null
         val post = postFromSnapshot(id) ?: return null
-        return PostThread(
-            post = post,
-            comments = commentsFromSnapshot(id).orEmpty(),
-            boosts = boostsFromSnapshot(id).orEmpty(),
-        )
+        val viewer = viewerKey()
+        return coroutineScope {
+            val main = async { postBoosts.read(id, viewer) }
+            val replies = async { commentBoosts.read(id, viewer) }
+            val comments = commentsFromSnapshot(id).orEmpty()
+            val fetched = main.await() + replies.await()
+            // 较快的一路完成后，等待另一请求期间可能已经发出或撤回了气泡。
+            val latest = if (viewer.isNotBlank()) cachedBoosts(id, viewer) else null
+            PostThread(post = post, comments = comments, boosts = latest ?: fetched)
+        }
     }
 
     // ---------------------------------------------------------------- 写
@@ -727,45 +721,65 @@ class PostStore(
         return likes to mineLike
     }
 
-    /**
-     * 给这条帖子发一句 boost（微反应气泡）：一句话，默认十几字以内。
-     *
-     * 成功 true；同一个人对同一条帖子只能留一条（后端唯一索引），重复发会落成
-     * `already`，[lastError] 里写着理由。认不出身份、帖子不在、正文空都是 false。
-     */
-    suspend fun boost(postId: Long, body: String, author: String): Boolean {
+    /** 一个身份在主帖和每条回帖下各可留一句。楼层由服务端 id 定位。 */
+    suspend fun boost(postId: Long, body: String, author: String, commentId: Long? = null): Boolean {
         lastError = null
-        if (postId <= 0L || body.isBlank()) return false
+        if (postId <= 0L || body.isBlank() || (commentId != null && commentId <= 0L)) return false
+        val target = if (commentId == null) postBoosts else commentBoosts
+        val viewer = viewerKey()
         val proof = rpc.token()
         val payload = buildJsonObject {
-            put("p_post_id", postId)
+            put("p_post_id", postId.toString())
+            if (commentId != null) put("p_comment_id", commentId.toString())
             put("p_body", body.trim())
             put("p_author", author)
-            if (proof.isNotEmpty()) put("p_token", proof)
+            put("p_return_boost", true)
         }.toString()
-        // 只走 CF 边缘（`POST /api/v1/post-boosts`，回 `{ok:true}` / `{ok:false,reason}`）：
-        // 不再回落 Supabase 的 `post_boost_add`（数据面 402），下面那串 `reason` 映射原样沿用。
-        val text = edgeWrite.postJson("/api/v1/post-boosts", payload, proof) ?: run {
-            lastError = EDGE_UNAVAILABLE_MESSAGE
-            return false
+        val text = when (val response = rpc.httpClient.edgePostChecked(target.route, payload, proof)) {
+            is EdgePostResult.Ok -> response.text
+            is EdgePostResult.Refused -> {
+                lastError = response.error
+                return false
+            }
+            EdgePostResult.Miss -> {
+                lastError = EDGE_UNAVAILABLE_MESSAGE
+                return false
+            }
         }
         val answer = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return false
-        answer["error"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let { lastError = it }
-        when (answer["reason"]?.jsonPrimitive?.contentOrNull) {
-            "already" -> lastError = "这条帖子你已经 boost 过了"
-            "too_long" -> lastError = "boost 最多十几个字，长一点的内容去回帖"
-            "empty" -> lastError = "写一句再发"
-            "no_identity" -> lastError = "认不出身份，boost 记不上"
-            "no_post" -> lastError = "这条帖子不在了"
+        if (!answer.snapshotBool("ok")) {
+            lastError = when (answer.snapshotText("reason")) {
+                "already" -> if (commentId == null) "这条帖子你已经 boost 过了" else "这条回帖你已经 boost 过了"
+                "too_long" -> "内容太长，请转为回复"
+                "empty" -> "写一句再发"
+                "no_identity" -> "认不出身份，boost 记不上"
+                "no_post" -> "这条帖子不在了"
+                "no_comment" -> "这条回帖不在了"
+                "own_post" -> "不能给自己的帖子发 boost"
+                "own_comment" -> "不能给自己的回帖发 boost"
+                "locked" -> "这个帖子已锁定"
+                else -> answer.snapshotText("error").ifBlank { EDGE_UNAVAILABLE_MESSAGE }
+            }
+            return false
         }
-        val ok = answer["ok"]?.jsonPrimitive?.booleanOrNull == true
-        // 发成功后读路径仍优先走边缘投影（`post_boosts_visible` 立刻包含这一条），写后作废旧缓存。
-        if (ok) {
-            // 投影里没有「这条我 boost 过」这一格：记在本机（一人一帖只有一条，见 [MyPostVotes]）。
-            MyPostVotes.markPostBoosted(postId)
-            invalidateBoostSnapshot()
+        if (commentId == null) MyPostVotes.markPostBoosted(postId, true, viewer)
+        val created = (answer["boost"] as? JsonObject)?.let(target::decode)
+        if (snapshotCacheAllowed(viewer, proof)) {
+            if (created != null && created.postId == postId && created.commentId == commentId) {
+                val updatedLocally = hasCompleteBoostCache(viewer) && target.added(created, viewer)
+                if (!updatedLocally) {
+                    discardBoostCaches(viewer)
+                    refreshBoostCaches(postId, viewer)
+                }
+            } else if (hasCompleteBoostCache(viewer)) {
+                // 旧服务端仅回 ok，按帖补读，不能自行生成可用于撤回的 id。
+                target.read(postId, viewer)
+            } else {
+                discardBoostCaches(viewer)
+                refreshBoostCaches(postId, viewer)
+            }
         }
-        return ok
+        return true
     }
 
     /**
@@ -776,27 +790,42 @@ class PostStore(
      * overlay 里记一行，`post_boosts_visible` 据此滤掉它 —— 与本机行一样立刻从详情里消失。
      * 所以再没有「历史投影，撤不了」这一支；只有后端还是老版本时才会落到 `not_found`。
      *
-     * 成功 true；boost 已经被撤/不在了、不是自己发的、认不出身份都是 false，理由写进 [lastError]。
+     * 重试撤回已不存在的气泡也算成功。不是自己发的、认不出身份则返回 false，理由写进 [lastError]。
      * 与 [boost] 同一套口径：只带 [CommunityRpc.token]，不发"我是谁"。
      */
-    suspend fun deleteBoost(boostId: Long): Boolean {
+    suspend fun deleteBoost(boost: PostBoost): Boolean = deleteBoost(boost.id, boost.postId, boost.commentId)
+
+    /** 旧调用只持有主帖气泡 id。 */
+    suspend fun deleteBoost(boostId: Long): Boolean = deleteBoost(boostId, null, null)
+
+    private suspend fun deleteBoost(boostId: Long, postId: Long?, commentId: Long?): Boolean {
         lastError = null
-        if (boostId <= 0L) return false
+        if (boostId <= 0L || (commentId != null && commentId <= 0L)) return false
+        val target = if (commentId == null) postBoosts else commentBoosts
+        val viewer = viewerKey()
         val proof = rpc.token()
         val payload = buildJsonObject {
-            put("p_boost_id", boostId)
-            if (proof.isNotEmpty()) put("p_token", proof)
+            put("p_boost_id", boostId.toString())
         }.toString()
-        // 只走 CF 边缘（`POST /api/v1/post-boost-deletes`，回 `{ok:true}`）。撤别人的那条是 403 + 一句话：
-        // [edgeWroteOwnContent] 已经把那句写进 [lastError] 并落定。不再回落 Supabase 的
-        // `post_boost_delete`（数据面 402）。与 [delete] / [deleteComment] 同一套形状。
-        val edgeOk = edgeWroteOwnContent("/api/v1/post-boost-deletes", payload, proof)
+        val edgeOk = edgeWroteOwnContent(target.deleteRoute, payload, proof)
         if (edgeOk == null) {
             lastError = EDGE_UNAVAILABLE_MESSAGE
             return false
         }
-        // 撤掉的这条立刻从 `post_boosts_visible` 消失；作废旧缓存，下一次读去 D1。
-        if (edgeOk) invalidateBoostSnapshot()
+        if (edgeOk && snapshotCacheAllowed(viewer, proof)) {
+            val parentId = target.findPostId(boostId, postId, viewer)
+            if (commentId == null && parentId != null) MyPostVotes.markPostBoosted(parentId, false, viewer)
+            if (hasCompleteBoostCache(viewer)) {
+                val removal = target.removed(boostId, parentId, viewer)
+                if (!removal.cacheUpdated) {
+                    discardBoostCaches(viewer)
+                    removal.postId?.let { refreshBoostCaches(it, viewer) }
+                }
+            } else {
+                discardBoostCaches(viewer)
+                parentId?.let { refreshBoostCaches(it, viewer) }
+            }
+        }
         return edgeOk
     }
 
@@ -820,7 +849,11 @@ class PostStore(
             return false
         }
         // 删掉的那条立刻从 `posts_visible` 消失（本机行硬删 + 投影行有墓碑），写后作废旧缓存。
-        if (edgeOk) invalidatePostSnapshot()
+        if (edgeOk) {
+            invalidatePostSnapshot()
+            postBoosts.discardAll()
+            commentBoosts.discardAll()
+        }
         return edgeOk
     }
 
@@ -845,6 +878,7 @@ class PostStore(
         if (edgeOk) {
             invalidateCommentSnapshot()
             invalidatePostSnapshot()
+            commentBoosts.discardComment(id, viewerKey())
         }
         return edgeOk
     }
@@ -969,28 +1003,6 @@ class PostStore(
                 createdAt = row.snapshotText("created_at"),
                 replyToId = row.snapshotLong("reply_to_id"),
                 replyToAuthor = row.snapshotText("reply_to_author"),
-            )
-        }
-        if (items.isEmpty()) emptyList() else rows.ifEmpty { null }
-    }.getOrNull()
-
-    /**
-     * 一行 `post_boosts` 投影 → [PostBoost]。
-     *
-     * 投影带 `id,post_id,body,author,author_id,created_at`，与 [PostBoost] 逐格对齐，没有落不进的格子。
-     */
-    private fun decodePostBoostSnapshotPage(text: String): List<PostBoost>? = runCatching {
-        val items = snapshotItems(text) ?: return@runCatching null
-        val rows = items.mapNotNull { row ->
-            val id = row.snapshotLong("id")
-            if (id <= 0L) return@mapNotNull null
-            PostBoost(
-                id = id,
-                postId = row.snapshotLong("post_id"),
-                author = row.snapshotText("author"),
-                authorId = row.snapshotText("author_id"),
-                body = row.snapshotText("body"),
-                createdAt = row.snapshotText("created_at"),
             )
         }
         if (items.isEmpty()) emptyList() else rows.ifEmpty { null }

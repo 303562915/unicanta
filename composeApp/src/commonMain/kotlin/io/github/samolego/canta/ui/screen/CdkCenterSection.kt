@@ -224,6 +224,8 @@ internal fun CdkCenterSection(
     onShelfChanged: (() -> Unit)? = null,
     /** 宿主下拉刷新时递增；变化后重拉我的码与积分明细。 */
     refreshKey: Int = 0,
+    sellerCard: (@Composable (PointOffer) -> Unit)? = null,
+    sellerOffers: List<PointOffer>? = null,
 ) {
     val txtOfflineNote = stringResource(Res.string.cdk_offline_note)
     val scope = rememberCoroutineScope()
@@ -367,7 +369,7 @@ internal fun CdkCenterSection(
 
     // 「我发布的」那一栏：自己挂的（卖家视角，卡上显示「你的」「已兑 N」）。
     // 「商城商品」那一栏：只列别人挂的——自己挂的归发布侧，不在两处重复出现。
-    val mineOffers = displayOffers.filter { it.mine }
+    val mineOffers = sellerOffers ?: displayOffers.filter { it.mine }
     val visibleOffers = if (pane == CdkPane.SHOP) displayOffers.filter { !it.mine } else displayOffers
 
     Column(
@@ -479,7 +481,7 @@ internal fun CdkCenterSection(
                 )
 
                 else -> mineOffers.forEach { offer ->
-                    CdkOfferCard(
+                    if (sellerCard != null) sellerCard(offer) else CdkOfferCard(
                         offer = offer,
                         balance = shownBalance,
                         // 自己挂的不可能兑换自己：卡上走的是 offer.mine 那一支，按钮根本不出现。
@@ -739,15 +741,15 @@ private fun CdkOfferCard(
             .fillMaxWidth()
             .clip(shape)
             .background(scheme.surfaceContainerLow)
-            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.45f), shape)
-            .padding(horizontal = 14.dp, vertical = 13.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.34f), shape)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier
-                    .size(42.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .size(38.dp)
+                    .clip(RoundedCornerShape(12.dp))
                     .background(scheme.secondaryContainer),
                 contentAlignment = Alignment.Center,
             ) {
@@ -760,8 +762,8 @@ private fun CdkOfferCard(
                     textAlign = TextAlign.Center,
                 )
             }
-            Spacer(modifier = Modifier.width(11.dp))
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = offer.title,
                     style = MaterialTheme.typography.titleSmall,
@@ -810,50 +812,55 @@ private fun CdkOfferCard(
                 )
             }
         }
+        if (offer.detail.isNotBlank()) {
+            Text(
+                text = offer.detail,
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Bottom,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                if (offer.detail.isNotBlank()) {
+            Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                if (offer.seller.isNotBlank() || offer.sellerId.isNotBlank()) {
+                    PersonAvatar(
+                        name = sellerName,
+                        owner = offer.sellerId,
+                        size = 20.dp,
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = offer.detail,
-                        style = MaterialTheme.typography.bodySmall,
+                        text = stringResource(Res.string.store_seller_by, sellerName),
+                        style = MaterialTheme.typography.labelSmall,
                         color = scheme.onSurfaceVariant,
-                        maxLines = 2,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                if (offer.seller.isNotBlank() || offer.sellerId.isNotBlank()) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        PersonAvatar(
-                            name = sellerName,
-                            owner = offer.sellerId,
-                            size = 22.dp,
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = stringResource(Res.string.store_seller_by, sellerName),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = scheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
             }
             Spacer(modifier = Modifier.width(8.dp))
-            Column(horizontalAlignment = Alignment.End) {
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(percent = 50))
+                    .background(if (short && !offer.mine) scheme.errorContainer else scheme.secondaryContainer)
+                    .padding(horizontal = 9.dp, vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
                     text = offer.price.toString(),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.ExtraBold,
                     color = accent,
                 )
+                Spacer(modifier = Modifier.width(3.dp))
                 Text(
                     text = stringResource(Res.string.cdk_points),
                     style = MaterialTheme.typography.labelSmall,
-                    color = scheme.onSurfaceVariant,
+                    color = accent.copy(alpha = 0.8f),
                 )
             }
         }

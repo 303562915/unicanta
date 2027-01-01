@@ -289,7 +289,6 @@ import io.github.samolego.canta.generated.resources.chat_hint_group_image_off
 import io.github.samolego.canta.generated.resources.chat_hint_image_failed
 import io.github.samolego.canta.generated.resources.chat_hint_image_loading
 import io.github.samolego.canta.generated.resources.chat_hint_image_preview_failed
-import io.github.samolego.canta.generated.resources.chat_hint_image_retry
 import io.github.samolego.canta.generated.resources.chat_hint_image_too_big
 import io.github.samolego.canta.generated.resources.chat_hint_original_failed
 import io.github.samolego.canta.generated.resources.chat_hint_original_hidden
@@ -860,7 +859,6 @@ fun ChatScreen(
     val hintPinFailed = stringResource(Res.string.chat_hint_pin_failed)
     val hintImageFailed = stringResource(Res.string.chat_hint_image_failed)
     val hintImageLoading = stringResource(Res.string.chat_hint_image_loading)
-    val hintImageRetry = stringResource(Res.string.chat_hint_image_retry)
     val hintImageTooBig = stringResource(Res.string.chat_hint_image_too_big)
     val hintImagePreviewFailed = stringResource(Res.string.chat_hint_image_preview_failed)
     val hintPhotoGone = stringResource(Res.string.chat_hint_photo_gone)
@@ -918,7 +916,7 @@ fun ChatScreen(
      * `Key ... was already used` 把整页带走（2026-11-28 就是这么崩的）。
      */
     var pendingSends by remember(conversationId) { mutableStateOf<List<ChatMessage>>(emptyList()) }
-    /** 上面那几条里，服务端已经明确拒了的那些（id 为负）。点了重发就从这里拿掉。 */
+    /** 本次发送失败或从缓存恢复的消息（id 为负）。开始重试时才从这里拿掉。 */
     var pendingFailed by remember(conversationId) { mutableStateOf<Set<Long>>(emptySet()) }
     /** 本机临时 id 的发号器：只增不减，换会话也接着用，不会因为重进页面就重号。 */
     var pendingSeq by remember { mutableStateOf(0L) }
@@ -1096,11 +1094,11 @@ fun ChatScreen(
     var sendingImage by remember { mutableStateOf(false) }
     var selectedRecentPhoto by remember(conversationId) { mutableStateOf<String?>(null) }
     var pendingImage by remember(conversationId) { mutableStateOf<PendingChatImage?>(null) }
-    var pendingImageFailed by remember(conversationId) { mutableStateOf(false) }
-    val initialPendingImageState = remember(conversationId) { initialPendingImage?.copyOf() }
-    LaunchedEffect(pendingImage) {
-        onPendingImagePersist?.invoke(pendingImage?.bytes)
+    // 只在入队、发出或丢弃时写缓存。首帧的 null 不是丢弃，不能抢在恢复前清空图片。
+    val initialPendingImageState = remember(conversationId) {
+        initialPendingImage?.takeIf { it.isNotEmpty() && it.size <= ImageBed.MAX_BYTES }
     }
+    var restoringImage by remember(conversationId) { mutableStateOf(initialPendingImageState != null) }
     /**
      * 更多面板那四个钮的一句话反馈：图片没传成/没发出去、别的钮点了不该动，
      * 都借输入框下面这一行说，2 秒后自己灭掉。
@@ -1110,7 +1108,8 @@ fun ChatScreen(
     var detail by remember(detailKey) {
         mutableStateOf(if (owner.isNotBlank()) ScreenCache.get<ConversationDetail>(detailKey) else null)
     }
-    val grouped = isGroup || detail?.isGroup == true
+    // 路由只提供首帧提示；详情明确为私聊时必须覆盖旧的群标记。
+    val grouped = resolvedChatIsGroup(isGroup, detail?.kind)
     val peerMember = if (grouped) null else detail?.members?.firstOrNull { it.owner != owner }
     val peerOwner = if (grouped) "" else peerMember?.owner.orEmpty().ifBlank { initialPeer }
     /**
@@ -1236,31 +1235,23 @@ fun ChatScreen(
     /** 解码图片在消息页与聊天页之间共用，且由 [ChatImagePreviewCache] 限制内存占用。 */
     val decodedImages = remember { mutableStateMapOf<String, ImageBitmap>() }
 
-    // 草稿回填：只在本地还空着的时候接受一次。人在打字时存储里那个旧值不该把它盖掉。
+    // 上次退出时仍在队列里的图片已没有上传任务，恢复后直接允许重试或丢弃。
     LaunchedEffect(conversationId, initialPendingImageState) {
-        val bytes = initialPendingImageState?.takeIf { it.isNotEmpty() && it.size <= ImageBed.MAX_BYTES }
-            ?: return@LaunchedEffect
-        val pending = PendingChatImage(
-            bytes = bytes,
-            stamp = currentTimeMillis(),
-            peerAccount = if (grouped) null else peerOwner,
-            digest = withContext(Dispatchers.Default) { ImageBed.sha256Hex(bytes) },
-            message = ChatMessage(
-                id = -(pendingSeq + 1),
-                sender = owner,
-                senderName = userName,
-                body = "pending-image-${pendingSeq + 1}",
-                createdAt = "",
-                kind = "image",
-            ),
-        )
-        pendingSeq += 1
-        pendingImage = pending
-        pendingImageFailed = true
-        pendingSends = pendingSends + pending.message
-        withContext(Dispatchers.Default) {
-            runCatching { bytes.decodeToImageBitmap() }.getOrNull()
-        }?.let { decodedImages[pending.message.body] = it }
+        val bytes = initialPendingImageState ?: return@LaunchedEffect
+        try {
+            val (digest, preview) = withContext(Dispatchers.Default) {
+                ImageBed.sha256Hex(bytes) to runCatching { bytes.decodeToImageBitmap() }.getOrNull()
+            }
+            pendingSeq += 1
+            val pending = pendingChatImage(bytes, digest, pendingSeq, owner, userName)
+            // 气泡只在首次显示时查缓存，先放预览再加入列表。
+            if (preview != null) decodedImages[pending.message.body] = preview
+            pendingImage = pending
+            pendingFailed = pendingFailed + pending.message.id
+            pendingSends = pendingSends + pending.message
+        } finally {
+            restoringImage = false
+        }
     }
     LaunchedEffect(conversationId, initialDraft) {
         if (draft.isEmpty() && hasFailedDraft) {
@@ -1868,16 +1859,12 @@ fun ChatScreen(
                     animateFxId = fx
                 }
                 // 这条点到了 @群聊AI：自己催几次，别等 cron 那一分钟。
-                if (isGroup && ChatAiTrigger.containsMatchIn(local.body)) {
+                if (grouped && ChatAiTrigger.containsMatchIn(local.body)) {
                     scope.launch { waitForAiReply() }
                 }
             } else {
-                // 没发出去就留着那一条：标成失败，点它可以重发，正文不会丢。
+                // 没发出去：消息留在列表里，左侧显示红色感叹号，点它重发；不再把正文塞回输入框。
                 pendingFailed = pendingFailed + local.id
-                if (local.id == pendingSends.lastOrNull()?.id && local.kind != "image") {
-                    failedDraft = local.body
-                    hasFailedDraft = true
-                }
                 sendFailed = true
             }
         }
@@ -1988,48 +1975,57 @@ fun ChatScreen(
      * 上了，这一层没有删它的接口，所以只提示，不假装撤回过。
      */
     val uploadPendingImage: (PendingChatImage) -> Unit = { pending ->
-        if (!sendingImage) {
-            scope.launch {
+        if (!sendingImage && !restoringImage) {
+            // 恢复图片时对方资料可能尚未到达，重试时再计算目录，不固化一个空账号。
+            val imagePeer = if (grouped) null else peerOwner.takeIf { it.isNotBlank() }
+            if (!grouped && imagePeer == null) {
+                imageHint = hintImageLoading
+            } else {
                 sendingImage = true
-                pendingImageFailed = false
-                imageHint = null
-                try {
-                    val url = repository.reuseOrUploadChatImage(
-                        conversationId = conversationId,
-                        day = BeijingTime.dayKey(Instant.fromEpochMilliseconds(pending.stamp).toString()),
-                        peerAccount = pending.peerAccount,
-                        digest = pending.digest,
-                        bytes = pending.bytes,
-                        recentImageUrls = messages.asReversed().asSequence()
-                            .filter { it.kind == "image" && !it.removed }
-                            .map { it.body }
-                            .filter { ImageBed.isChatImageOf(it, conversationId, pending.digest, pending.peerAccount) }
-                            .distinct().take(3).toList(),
-                    )
-                    val sent = url?.let { repository.sendImageMessage(owner, conversationId, it) }
-                    if (sent != null) {
-                        pendingSends = pendingSends.filterNot { it.id == pending.message.id }
-                        pendingFailed = pendingFailed - pending.message.id
-                        decodedImages.remove(pending.message.body)
-                        bottomScrollTick++
-                        messages = chatAppend(messages, sent)
-                        pendingImage = null
-                        onPendingImagePersist?.invoke(null)
-                        showMore = false
-                    } else {
-                        pendingImageFailed = true
+                pendingFailed = pendingFailed - pending.message.id
+                scope.launch {
+                    imageHint = null
+                    try {
+                        val url = repository.reuseOrUploadChatImage(
+                            conversationId = conversationId,
+                            day = BeijingTime.dayKey(Instant.fromEpochMilliseconds(pending.stamp).toString()),
+                            peerAccount = imagePeer,
+                            digest = pending.digest,
+                            bytes = pending.bytes,
+                            recentImageUrls = messages.asReversed().asSequence()
+                                .filter { it.kind == "image" && !it.removed }
+                                .map { it.body }
+                                .filter { ImageBed.isChatImageOf(it, conversationId, pending.digest, imagePeer) }
+                                .distinct().take(3).toList(),
+                        )
+                        val sent = url?.let { repository.sendImageMessage(owner, conversationId, it) }
+                        if (sent != null) {
+                            pendingSends = pendingSends.filterNot { it.id == pending.message.id }
+                            pendingFailed = pendingFailed - pending.message.id
+                            // 上传前的本地预览沿用到服务器地址，不必立刻重新下载刚发出的图。
+                            decodedImages.remove(pending.message.body)?.let { preview ->
+                                decodedImages[sent.body] = preview
+                                ChatImagePreviewCache.put(sent.body, preview)
+                            }
+                            ChatImagePreviewCache.persist(sent.body, pending.bytes)
+                            bottomScrollTick++
+                            messages = chatAppend(messages, sent)
+                            pendingImage = null
+                            onPendingImagePersist?.invoke(null)
+                            showMore = false
+                        } else {
+                            pendingFailed = pendingFailed + pending.message.id
+                            imageHint = hintImageFailed
+                        }
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        // 网络、图床或登记阶段抛异常时也保留本地图片，让气泡进入可重试状态。
                         pendingFailed = pendingFailed + pending.message.id
                         imageHint = hintImageFailed
+                    } finally {
+                        sendingImage = false
                     }
-                } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    // 网络、图床或登记阶段抛异常时也保留本地图片，让气泡进入可重试状态。
-                    pendingImageFailed = true
-                    pendingFailed = pendingFailed + pending.message.id
-                    imageHint = hintImageFailed
-                } finally {
-                    sendingImage = false
                 }
             }
         }
@@ -2040,9 +2036,7 @@ fun ChatScreen(
             imageHint = setupGate.refusal
         } else if (!grouped && peerOwner.isBlank()) {
             imageHint = hintImageLoading
-        } else if (!sendingImage && pendingImage != null) {
-            imageHint = hintImageRetry
-        } else if (!sendingImage) {
+        } else if (!sendingImage && !restoringImage) {
             scope.launch {
                 sendingImage = true
                 imageHint = null
@@ -2075,24 +2069,17 @@ fun ChatScreen(
                                 imageHint = hintImagePreviewFailed
                                 return@launch
                             }
-                            val pending = PendingChatImage(
-                                bytes = bytes,
-                                stamp = currentTimeMillis(),
-                                peerAccount = if (grouped) null else peerOwner,
-                                digest = withContext(Dispatchers.Default) { ImageBed.sha256Hex(bytes) },
-                                message = ChatMessage(
-                                    id = -(pendingSeq + 1),
-                                    sender = owner,
-                                    senderName = userName,
-                                    body = "pending-image-${pendingSeq + 1}",
-                                    createdAt = "",
-                                    kind = "image",
-                                ),
-                            )
+                            val digest = withContext(Dispatchers.Default) { ImageBed.sha256Hex(bytes) }
                             pendingSeq += 1
+                            val pending = pendingChatImage(bytes, digest, pendingSeq, owner, userName)
+                            // 新图准备好才替换失败项；取消选图或处理失败仍保留原图。
+                            pendingImage?.let { previous ->
+                                pendingSends = pendingSends.filterNot { it.id == previous.message.id }
+                                pendingFailed = pendingFailed - previous.message.id
+                                decodedImages.remove(previous.message.body)
+                            }
                             decodedImages[pending.message.body] = preview
                             pendingImage = pending
-                            pendingImageFailed = false
                             pendingSends = pendingSends + pending.message
                             onPendingImagePersist?.invoke(bytes)
                             showMore = false
@@ -2755,12 +2742,10 @@ fun ChatScreen(
                                 myAvatarLetterColor = Color.White,
                                 showSender = false,
                                 status = if (failed) ChatSendStatus.FAILED else ChatSendStatus.SENDING,
-                                onRetry = if (failed) {
+                                onRetry = if (failed && (local.kind != "image" || !sendingImage)) {
                                     {
                                         val image = pendingImage
                                         if (image?.message?.id == local.id) {
-                                            pendingFailed = pendingFailed - local.id
-                                            pendingImageFailed = false
                                             uploadPendingImage(image)
                                         } else {
                                             pendingFailed = pendingFailed - local.id
@@ -2770,7 +2755,7 @@ fun ChatScreen(
                                 } else {
                                     null
                                 },
-                                onDiscard = if (failed && local.kind == "image") ({
+                                onDiscard = if (failed && local.kind == "image" && !sendingImage) ({
                                     pendingSends = pendingSends.filterNot { it.id == local.id }
                                     pendingFailed = pendingFailed - local.id
                                     decodedImages.remove(local.body)
@@ -2825,6 +2810,15 @@ fun ChatScreen(
                                         textAlign = TextAlign.Center,
                                         maxLines = 1,
                                         modifier = Modifier.fillMaxWidth(),
+                                    )
+                                } else if (message.kind == "system") {
+                                    // 群主开关禁言等系统提示：居中灰字，不带头像和气泡。
+                                    Text(
+                                        text = message.body,
+                                        style = FlText.caption2,
+                                        color = MaterialTheme.colorScheme.outline,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
                                     )
                                 } else {
                                     val canModerate = grouped && detail?.isOwner(owner) == true &&
@@ -3250,34 +3244,6 @@ fun ChatScreen(
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
                 )
             }
-            if (sendFailed) {
-                // 失败时草稿、@ 名单、引用目标都还在（见 send 里那几条只在成功时清），
-                // 所以「重发」就是再按一次发送，正文不用人重打。
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(Res.string.chat_send_fail_hint),
-                        fontSize = 10.sp,
-                        lineHeight = 13.sp,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        text = stringResource(Res.string.chat_resend),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable(enabled = !sending) { send() }
-                            .padding(horizontal = 8.dp, vertical = 3.dp),
-                    )
-                }
-            }
             if (recallFailed) {
                 Text(
                     text = stringResource(Res.string.chat_recall_fail),
@@ -3569,7 +3535,7 @@ private fun ChatTopBar(
     // 入口行开没开：那颗三角按钮是它的唯一开关。
     var entriesOpen by rememberSaveable(conversationId) { mutableStateOf(false) }
     // 入口行开着时，下面展开的是哪一块。默认 [ChatHeaderSection.Chat]＝什么都不展开。
-    var section by rememberSaveable(conversationId) { mutableStateOf(ChatHeaderSection.Chat) }
+    var section by rememberSaveable(conversationId, isGroup) { mutableStateOf(ChatHeaderSection.Chat) }
     val heading = if (isGroup && memberCount > 0) "$title ($memberCount)" else title
     // 私聊的入口需要一个具体的人：拿不到身份（空串）就返回 null，整块不响应。
     val openPeer: (() -> Unit)? = if (!isGroup && peerOwner.isNotEmpty()) {
@@ -3687,6 +3653,7 @@ private fun ChatTopBar(
         }
         AnimatedVisibility(visible = entriesOpen) {
             ChatHeaderEntries(
+                isGroup = isGroup,
                 section = section,
                 hasAnnouncement = announcement.isNotBlank(),
                 pinnedCount = pinnedMessages.size,
@@ -3822,6 +3789,7 @@ private fun ChatFoldButton(
  */
 @Composable
 private fun ChatHeaderEntries(
+    isGroup: Boolean,
     section: ChatHeaderSection,
     hasAnnouncement: Boolean,
     pinnedCount: Int,
@@ -3849,14 +3817,14 @@ private fun ChatHeaderEntries(
             modifier = Modifier.weight(1f),
             onClick = { onPick(ChatHeaderSection.Chat) },
         )
-        ChatEntryCell(
+        if (isGroup) ChatEntryCell(
             label = stringResource(Res.string.chat_tab_announcement),
             selected = section == ChatHeaderSection.Announcement,
             dot = hasAnnouncement,
             modifier = Modifier.weight(1f),
             onClick = { onPick(ChatHeaderSection.Announcement) },
         )
-        ChatEntryCell(
+        if (isGroup) ChatEntryCell(
             label = stringResource(Res.string.chat_tab_pinned),
             selected = section == ChatHeaderSection.Pinned,
             dot = pinnedCount > 0,
@@ -4443,6 +4411,38 @@ private fun ChatBubble(
             // 这一格固定 8dp：头像有没有下下来都不变，消息正文的左边线保持对齐。
             Spacer(Modifier.width(8.dp))
         }
+        // 发送状态挂在自己这一侧气泡的左边：转圈 = 正在发，红色感叹号 = 没发出去、点一下重发。
+        if (mine && status != ChatSendStatus.SENT) {
+            val failed = status == ChatSendStatus.FAILED
+            Box(
+                modifier = Modifier
+                    .padding(top = 4.dp, end = 6.dp)
+                    .then(
+                        if (failed && onRetry != null) {
+                            Modifier.clickable(role = Role.Button, onClick = onRetry)
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .padding(2.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (failed) {
+                    Text(
+                        text = "!",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.error,
+                    )
+                } else {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(14.dp),
+                        strokeWidth = 1.5.dp,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
+            }
+        }
         // 头像只挂在自己这一侧：截图里对方那条是干净的（没有头像也没有昵称），
         // 自己的每条消息右边都跟着一张圆头像。点自己的头像不跳主页。
         Column(
@@ -4519,23 +4519,6 @@ private fun ChatBubble(
                         objectPath = message.body,
                         cache = imageCache,
                     )
-                    if (status == ChatSendStatus.SENDING) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.align(Alignment.Center).size(24.dp),
-                            strokeWidth = 2.dp,
-                        )
-                    }
-                    if (status == ChatSendStatus.FAILED) {
-                        Text(
-                            text = stringResource(Res.string.chat_send_failed_retry),
-                            color = Color.White,
-                            fontSize = 11.sp,
-                            modifier = Modifier.align(Alignment.BottomCenter)
-                                .background(Color.Black.copy(alpha = 0.58f), RoundedCornerShape(4.dp))
-                                .clickable(onClick = { onRetry?.invoke() })
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
-                        )
-                    }
                     if (menuable) {
                         // 图片的菜单不画「复制」（canCopy = false）：正文是图片地址不是话。
                         ChatBubbleMenu(
@@ -4748,41 +4731,9 @@ private fun ChatBubble(
                     modifier = Modifier.padding(top = 3.dp),
                 )
             }
-            // 发送状态挂在自己这条下面：转圈 = 正在发（后端还没落库），红字 = 没发出去、点一下重发。
-            // 它和回执不同时出现——回执要说的是"对方看到了"，这一条还没到对方那儿。
-            if (status != ChatSendStatus.SENT) {
-                val failed = status == ChatSendStatus.FAILED
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .padding(top = 3.dp)
-                        .then(
-                            if (failed && onRetry != null) {
-                                Modifier.clickable(role = Role.Button, onClick = onRetry)
-                            } else {
-                                Modifier
-                            },
-                        ),
-                ) {
-                    if (!failed) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(10.dp),
-                            strokeWidth = 1.5.dp,
-                            color = colors.primary,
-                        )
-                    }
-                    Text(
-                        text = stringResource(
-                            if (failed) Res.string.chat_send_failed_tap else Res.string.chat_sending,
-                        ),
-                        fontSize = 10.sp,
-                        color = if (failed) colors.error else colors.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 4.dp),
-                    )
-                }
-                if (failed && onDiscard != null) {
-                    TextButton(onClick = onDiscard) { Text(stringResource(Res.string.chat_discard_send), fontSize = 11.sp) }
-                }
+            // 发送状态已移到气泡左侧（转圈 / 红色感叹号），这里不再重复画一行。
+            if (status == ChatSendStatus.FAILED && onDiscard != null) {
+                TextButton(onClick = onDiscard) { Text(stringResource(Res.string.chat_discard_send), fontSize = 11.sp) }
             }
         }
         // 自己那一侧的头像：群聊里别人的名字靠 showSender 那行小字说清，私聊本来只有两个人，
@@ -6512,11 +6463,36 @@ private fun chatErrorOf(
  */
 private enum class ChatSendStatus { SENT, SENDING, FAILED }
 
-private data class PendingChatImage(
+internal fun resolvedChatIsGroup(routeHint: Boolean, kind: String?): Boolean = when (kind) {
+    "group" -> true
+    "dm" -> false
+    else -> routeHint
+}
+
+internal fun pendingChatImage(
+    bytes: ByteArray,
+    digest: String,
+    sequence: Long,
+    owner: String,
+    userName: String,
+): PendingChatImage = PendingChatImage(
+    bytes = bytes,
+    stamp = currentTimeMillis(),
+    digest = digest,
+    message = ChatMessage(
+        id = -sequence,
+        sender = owner,
+        senderName = userName,
+        body = "pending-image-$sequence",
+        createdAt = "",
+        kind = "image",
+    ),
+)
+
+internal data class PendingChatImage(
     val bytes: ByteArray,
     val stamp: Long,
     val digest: String,
-    val peerAccount: String?,
     val message: ChatMessage,
 )
 

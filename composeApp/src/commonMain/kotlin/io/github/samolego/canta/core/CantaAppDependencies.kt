@@ -44,6 +44,7 @@ import io.github.samolego.canta.util.PackageTelemetry
 import io.github.samolego.canta.util.Telemetry
 import io.github.samolego.canta.ui.component.DeviceImageCache
 import io.github.samolego.canta.ui.component.PostImageCache
+import io.github.samolego.canta.ui.component.bindAvatarHistoryStore
 import io.github.samolego.canta.ui.component.bindAvatarMissStore
 import io.github.samolego.canta.ui.component.bindAvatarStore
 import io.github.samolego.canta.ui.screen.ChatImagePreviewCache
@@ -160,6 +161,9 @@ object StoredData {
     /** 头像落盘的那一份：冷启动先画照片、不等网络（见 [ImageStore]）。 */
     const val AVATARS = "avatars.json"
 
+    /** 自己换过的历史头像，单独一份，避免被普通头像缓存挤掉。 */
+    const val AVATAR_HISTORY = "avatar_history.json"
+
     /**
      * 「这个头像地址 404 了」那一笔的落盘那份（见 [AvatarMissStore]）。
      *
@@ -274,6 +278,7 @@ fun cantaAppDependencies(
     ChatMessageCache.bind(ChatMessageStore(storage(StoredData.CHAT_MESSAGES)))
     // 头像也落一份：个人头像/群头像都走同一套 URL→字节，冷启动先画照片再谈网络。
     bindAvatarStore(ImageStore(storage(StoredData.AVATARS)))
+    bindAvatarHistoryStore(ImageStore(storage(StoredData.AVATAR_HISTORY), maxBase64Bytes = 4 * 1024 * 1024))
     // 机型渲染图分片存：旧的单文件 42MB blob 冷启动解析、每张图重写整份都太慢。
     DeviceImageCache.bind(
         shardStorage = { name -> storage(name) },
