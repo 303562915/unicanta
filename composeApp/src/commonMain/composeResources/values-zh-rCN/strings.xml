@@ -3083,6 +3083,10 @@
     <string name="ts_rank_detail_title">贡献分明细</string>
     <string name="ts_rank_detail_rule">每项得分 = 数量 × 单项分</string>
     <string name="ts_rank_item">贡献项目</string>
+    <string name="ts_rank_group_content">内容贡献</string>
+    <string name="ts_rank_group_community">社区互动</string>
+    <string name="ts_rank_group_fixes">修正贡献</string>
+    <string name="ts_rank_group_support">支持项目</string>
     <string name="ts_rank_legacy_comments">未分类评价</string>
     <string name="ts_rank_legacy_fixes">未分类修正</string>
     <string name="ts_rank_count">数量</string>

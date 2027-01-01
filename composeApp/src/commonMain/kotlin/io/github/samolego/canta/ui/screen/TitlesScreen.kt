@@ -19,7 +19,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -39,7 +38,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -98,7 +96,10 @@ import io.github.samolego.canta.generated.resources.ts_rank_app_comments
 import io.github.samolego.canta.generated.resources.ts_rank_comments
 import io.github.samolego.canta.generated.resources.ts_rank_description_fixes
 import io.github.samolego.canta.generated.resources.ts_rank_feedback
-import io.github.samolego.canta.generated.resources.ts_rank_item
+import io.github.samolego.canta.generated.resources.ts_rank_group_content
+import io.github.samolego.canta.generated.resources.ts_rank_group_community
+import io.github.samolego.canta.generated.resources.ts_rank_group_fixes
+import io.github.samolego.canta.generated.resources.ts_rank_group_support
 import io.github.samolego.canta.generated.resources.ts_rank_legacy_comments
 import io.github.samolego.canta.generated.resources.ts_rank_legacy_fixes
 import io.github.samolego.canta.generated.resources.ts_rank_level_fixes
@@ -991,8 +992,7 @@ private fun RankingScoreDialog(
     onDismiss: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val rows = remember(entry, weights) { entry.scoreDetails(weights) }
-    val tableShape = RoundedCornerShape(12.dp)
+    val groups = remember(entry, weights) { entry.scoreDetailGroups(weights) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -1004,10 +1004,14 @@ private fun RankingScoreDialog(
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 8.dp)) {
-                    LeaderboardAvatar(entry.name, entry.owner, entry.avatarUrl, 42.dp, scheme.primary)
+                Row(
+                    modifier = Modifier.fillMaxWidth().background(scheme.primaryContainer.copy(alpha = 0.5f), RoundedCornerShape(18.dp))
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    LeaderboardAvatar(entry.name, entry.owner, entry.avatarUrl, 38.dp, scheme.primary)
                     Spacer(Modifier.width(9.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
@@ -1018,34 +1022,22 @@ private fun RankingScoreDialog(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        Text(status, style = MaterialTheme.typography.labelMedium, color = scheme.primary)
+                        Text(status, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    Column(horizontalAlignment = Alignment.End, modifier = Modifier.weight(0.72f)) {
+                        Text(stringResource(Res.string.ts_rank_score), style = MaterialTheme.typography.labelSmall,
+                            color = scheme.onSurfaceVariant)
+                        Text("${entry.score} ${stringResource(Res.string.ts_rank_points_unit)}",
+                            style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = scheme.primary)
                     }
                 }
-                Column(Modifier.fillMaxWidth().clip(tableShape).border(1.dp, scheme.outlineVariant, tableShape)) {
-                    ScoreDetailRow(null, scheme.secondaryContainer)
-                    rows.forEachIndexed { index, row ->
-                        HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.55f))
-                        ScoreDetailRow(row, if (index % 2 == 0) scheme.surface else scheme.surfaceContainerLow)
-                    }
-                    HorizontalDivider(color = scheme.outlineVariant)
-                    Row(
-                        modifier = Modifier.fillMaxWidth().background(scheme.primaryContainer)
-                            .padding(horizontal = 10.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = stringResource(Res.string.ts_rank_score),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = scheme.onPrimaryContainer,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Text(
-                            text = "${entry.score} ${stringResource(Res.string.ts_rank_points_unit)}",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = scheme.onPrimaryContainer,
-                        )
+                groups.forEach { (heading, rows) ->
+                    Column(Modifier.fillMaxWidth().background(scheme.surface, RoundedCornerShape(16.dp))
+                        .padding(horizontal = 12.dp, vertical = 5.dp)) {
+                        ScoreDetailRow(heading, null)
+                        HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.45f))
+                        rows.forEach { row -> ScoreDetailRow(row.label, row) }
                     }
                 }
             }
@@ -1080,36 +1072,53 @@ internal fun TitleLeaderboardEntry.scoreDetails(weights: TitleScoreWeights): Lis
     add(ScoreDetail(Res.string.ts_rank_sponsors, sponsors, weights.sponsors))
 }
 
-@Composable
-private fun ScoreDetailRow(row: ScoreDetail?, background: Color) {
-    val scheme = MaterialTheme.colorScheme
-    val style = if (row == null) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodySmall
-    val color = when {
-        row == null -> scheme.onSecondaryContainer
-        row.count == 0 -> scheme.onSurfaceVariant
-        else -> scheme.onSurface
+private fun TitleLeaderboardEntry.scoreDetailGroups(weights: TitleScoreWeights): List<Pair<StringResource, List<ScoreDetail>>> {
+    val rows = scoreDetails(weights)
+    return listOf(
+        Res.string.ts_rank_group_content to setOf(
+            Res.string.ts_rank_plans, Res.string.ts_rank_shared_plans,
+            Res.string.ts_rank_recommendations, Res.string.ts_rank_posts,
+        ),
+        Res.string.ts_rank_group_community to setOf(
+            Res.string.ts_rank_post_replies, Res.string.ts_rank_plan_comments, Res.string.ts_rank_app_comments,
+            Res.string.ts_rank_recommend_comments, Res.string.ts_rank_airport_comments, Res.string.ts_rank_legacy_comments,
+        ),
+        Res.string.ts_rank_group_fixes to setOf(
+            Res.string.ts_rank_description_fixes, Res.string.ts_rank_level_fixes,
+            Res.string.ts_rank_package_additions, Res.string.ts_rank_legacy_fixes,
+        ),
+        Res.string.ts_rank_group_support to setOf(Res.string.ts_rank_feedback, Res.string.ts_rank_sponsors),
+    ).mapNotNull { (heading, labels) ->
+        rows.filter { it.label in labels }.takeIf { it.isNotEmpty() }?.let { heading to it }
     }
-    val line = scheme.outlineVariant.copy(alpha = 0.55f)
+}
+
+@Composable
+private fun ScoreDetailRow(label: StringResource, row: ScoreDetail?) {
+    val scheme = MaterialTheme.colorScheme
+    val earned = (row?.points ?: 0) > 0
+    val style = if (row == null) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodySmall
+    val color = if (earned) scheme.onSurface else scheme.onSurfaceVariant
     Row(
-        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min).background(background),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(stringResource(row?.label ?: Res.string.ts_rank_item), style = style, color = color,
-            modifier = Modifier.weight(2.4f).padding(horizontal = 8.dp, vertical = 8.dp))
-        VerticalDivider(color = line)
+        Text(stringResource(label), style = style, color = if (row == null) scheme.primary else color,
+            fontWeight = if (row == null || earned) FontWeight.SemiBold else FontWeight.Normal,
+            modifier = Modifier.weight(2.6f).padding(end = 4.dp))
         Text(row?.count?.toString() ?: stringResource(Res.string.ts_rank_count),
             style = style, color = color, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
-        VerticalDivider(color = line)
         Text(row?.weight?.toString() ?: stringResource(Res.string.ts_rank_weight),
             style = style, color = color, textAlign = TextAlign.Center, modifier = Modifier.weight(1.1f))
-        VerticalDivider(color = line)
         Text(
             text = row?.points?.toString() ?: stringResource(Res.string.ts_rank_subtotal),
             style = style,
-            fontWeight = FontWeight.Bold,
-            color = if (row != null && row.points > 0) scheme.primary else color,
-            textAlign = TextAlign.End,
-            modifier = Modifier.weight(1.2f).padding(end = 8.dp),
+            fontWeight = if (earned) FontWeight.Bold else FontWeight.Medium,
+            color = if (earned) scheme.onPrimaryContainer else color,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.weight(1.2f)
+                .background(if (earned) scheme.primaryContainer else Color.Transparent, RoundedCornerShape(9.dp))
+                .padding(vertical = 2.dp),
         )
     }
 }
