@@ -1,6 +1,4 @@
 #!/usr/bin/env node
-import assert from "node:assert/strict";
-import { DatabaseSync } from "node:sqlite";
 // 线上边缘 API 的**逐域验收脚本**：读、身份、写、隐私四项一次跑完。
 //
 // 为什么要有它：这套东西的验收标准是「每域读写/身份/隐私/回滚都有证据」，靠手敲 curl 一次一次贴不现实，
@@ -815,7 +813,11 @@ function report() {
   process.exitCode = fail > 0 ? 1 : 0;
 }
 
-function testCrashCleanup() {
+async function testCrashCleanup() {
+  // node:sqlite is available in Node 22+, but live Edge smoke workflows use Node 20.
+  // Load it only for the explicitly requested local cleanup test mode.
+  const assert = (await import("node:assert/strict")).default;
+  const { DatabaseSync } = await import("node:sqlite");
   const db = new DatabaseSync(":memory:");
   try {
     db.exec(`CREATE TABLE crash_reports (
@@ -845,7 +847,10 @@ function testCrashCleanup() {
 }
 
 if (args.includes("--test-cleanup")) {
-  testCrashCleanup();
+  testCrashCleanup().catch((error) => {
+    console.error(`FAILED: ${error?.message ?? error}`);
+    process.exitCode = 1;
+  });
 } else {
   main().catch((error) => {
     console.error(`FAILED: ${error?.message ?? error}`);
