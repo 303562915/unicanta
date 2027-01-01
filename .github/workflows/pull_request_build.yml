@@ -2,21 +2,32 @@ name: 🔍 Pull Request Check
 
 on:
   pull_request:
-    branches:
-      - master
-    types:
-      - opened
-      - synchronize
-      - reopened
+    branches: [master]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-build-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
-  validateAndroid:
-    name: 🤖 Validate Android Build
+  # Android and WASM previously exhausted the same Kotlin compiler heap.
+  # Separate runners isolate their daemons, while keeping desktop tests and Jar together.
+  build:
+    name: PR / ${{ matrix.platform }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [desktop, android, wasm]
     steps:
       - name: ⬇️ Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: ⚙️ Setup Java
         uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
@@ -28,15 +39,34 @@ jobs:
       - name: 🔧 Make gradlew executable
         run: chmod +x gradlew
 
-      - name: 🔍 Run tests
-        run: ./gradlew :packages:desktopTest :composeApp:desktopTest
+      - name: 🔍 Run tests and build desktop Jar
+        if: matrix.platform == 'desktop'
+        run: ./gradlew :packages:desktopTest :composeApp:desktopTest :desktopApp:desktopJar --no-daemon --stacktrace
 
       - name: 🏗️ Verify debug build
-        run: ./gradlew :androidApp:assembleDebug :desktopApp:desktopJar :webApp:wasmJsBrowserDistribution
+        if: matrix.platform == 'android'
+        run: ./gradlew :androidApp:assembleDebug --no-daemon --stacktrace
+
+      - name: Build WASM distribution
+        if: matrix.platform == 'wasm'
+        run: ./gradlew :webApp:wasmJsBrowserDistribution --no-daemon --stacktrace --no-parallel -Pkotlin.daemon.jvmargs=-Xmx6144m
 
       - name: 📦 Upload debug APK
+        if: matrix.platform == 'android'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: app-debug
           path: androidApp/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
           retention-days: 7
+
+  # Preserve the required check name. Do not let skipped dependencies pass.
+  validateAndroid:
+    name: 🤖 Validate Android Build
+    needs: build
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require all platforms
+        run: test "${{ needs.build.result }}" = success
