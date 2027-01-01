@@ -2,25 +2,44 @@
 
 package io.github.samolego.canta.ui.screen
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -37,7 +56,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -66,10 +87,17 @@ import io.github.samolego.canta.generated.resources.haoka_details
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.colorOf
+import kotlinx.coroutines.ensureActive
 import org.jetbrains.compose.resources.stringResource
 
 private const val TAB_ADDED = 0
 private const val TAB_REMOVED = 1
+
+internal fun haokaUpdateRowKey(event: HaokaUpdateEvent): String = when {
+    event.kind != "removed" -> "${event.kind}:${event.productId}"
+    event.id != 0L -> "removed:${event.id}"
+    else -> "removed:${event.productId}:${event.createdAt}"
+}
 
 @Composable
 internal fun HaokaUpdatesScreen(
@@ -91,33 +119,36 @@ internal fun HaokaUpdatesScreen(
     val failedTemplate = stringResource(Res.string.haoka_updates_failed)
 
     LaunchedEffect(store, reloadKey) {
-        loading = updates.isEmpty()
+        loading = updates.isEmpty() && recentNew.isEmpty()
         error = ""
         val result = store?.loadUpdates(forceRefresh = reloadKey > 0)
+        ensureActive() // 被新一轮刷新取消时，不用旧请求回退的缓存覆盖当前列表。
         if (result != null) {
             updates = result.events
             recentNew = result.recentNew
         } else {
             error = "网络连接失败"
+            if (updates.isNotEmpty() || recentNew.isNotEmpty()) {
+                platform.showMessage(failedTemplate.replace("%1\$s", error))
+            }
         }
         loading = false
         isRefreshing = false
     }
 
-    val addedEvents = (
-        updates.filter { it.kind == "added" } +
-            recentNew.filter { it.id.isNotBlank() }.map { item ->
-                HaokaUpdateEvent(
-                    category = item.category,
-                    kind = "added",
-                    productId = item.id,
-                    name = item.name,
-                    createdAt = item.createdAt,
-                )
-            }
-        ).distinctBy { it.productId }
-    val removedEvents = updates.filter { it.kind == "removed" }
-    val selectedEvents = if (selectedTab == TAB_ADDED) addedEvents else removedEvents
+    val addedEvents = remember(updates, recentNew) {
+        val recent = recentNew.filter { it.id.isNotBlank() }.map { item ->
+            HaokaUpdateEvent(
+                category = item.category,
+                kind = "added",
+                productId = item.id,
+                name = item.name,
+                createdAt = item.createdAt,
+            )
+        }
+        (updates.filter { it.kind == "added" } + recent).distinctBy { it.productId }
+    }
+    val removedEvents = remember(updates) { updates.filter { it.kind == "removed" } }
     Scaffold(
         topBar = {
             ScreenTopBar(
@@ -126,102 +157,40 @@ internal fun HaokaUpdatesScreen(
             )
         },
     ) { padding ->
-        PullToRefreshBox(
-            isRefreshing = isRefreshing,
-            onRefresh = {
-                isRefreshing = true
-                reloadKey++
-            },
-            state = pullState,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-        ) {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(FlSurfaceLevel.Page.colorOf(scheme)),
-                contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+        Column(Modifier.fillMaxSize().padding(padding).background(FlSurfaceLevel.Page.colorOf(scheme))) {
+            HaokaUpdateTabs(selectedTab, addedEvents.size, removedEvents.size) { selectedTab = it }
+            PullToRefreshBox(
+                isRefreshing = isRefreshing,
+                onRefresh = {
+                    // 首次加载仍可能回退到磁盘缓存，不用强刷取消它。
+                    if (!loading && !isRefreshing) {
+                        isRefreshing = true
+                        reloadKey++
+                    }
+                },
+                state = pullState,
+                modifier = Modifier.fillMaxWidth().weight(1f),
             ) {
-                item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        HaokaUpdateTab(
-                            label = stringResource(Res.string.haoka_updates_tab_added),
-                            count = addedEvents.size,
-                            selected = selectedTab == TAB_ADDED,
-                            activeColor = Color(0xFF16A34A),
-                            onClick = { selectedTab = TAB_ADDED },
-                            modifier = Modifier.weight(1f),
-                        )
-                        HaokaUpdateTab(
-                            label = stringResource(Res.string.haoka_updates_tab_removed),
-                            count = removedEvents.size,
-                            selected = selectedTab == TAB_REMOVED,
-                            activeColor = scheme.error,
-                            onClick = { selectedTab = TAB_REMOVED },
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
-                when {
-                    loading -> item {
-                        Box(modifier = Modifier.fillMaxWidth().padding(top = 36.dp), contentAlignment = Alignment.Center) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
-                                Text(
-                                    text = stringResource(Res.string.haoka_updates_loading),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = scheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-                    error.isNotBlank() -> item {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(top = 32.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Text(
-                                text = failedTemplate.replace("%1\$s", error),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = scheme.error,
-                            )
-                            Text(
-                                text = stringResource(Res.string.haoka_pull_refresh),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = scheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    selectedEvents.isEmpty() -> item {
-                        Text(
-                            text = stringResource(
-                                if (selectedTab == TAB_ADDED) {
-                                    Res.string.haoka_updates_empty_added
-                                } else {
-                                    Res.string.haoka_updates_empty_removed
-                                },
-                            ),
-                            modifier = Modifier.fillMaxWidth().padding(top = 36.dp),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = scheme.onSurfaceVariant,
-                        )
-                    }
-                    else -> items(selectedEvents, key = { "${it.kind}-${it.productId}" }) { event ->
-                        HaokaUpdateCard(
-                            event = event,
-                            repository = repository,
-                            platform = platform,
-                            onOpenDetail = { detailEvent = event },
-                        )
-                    }
+                AnimatedContent(
+                    targetState = selectedTab,
+                    transitionSpec = {
+                        val direction = if (targetState > initialState) 1 else -1
+                        (slideInHorizontally(tween(260)) { direction * it / 5 } + fadeIn(tween(200)))
+                            .togetherWith(slideOutHorizontally(tween(180)) { -direction * it / 6 } + fadeOut(tween(140)))
+                    },
+                    label = "haoka-tab",
+                ) { tab ->
+                    HaokaEventList(
+                        tab = tab,
+                        active = tab == selectedTab,
+                        events = if (tab == TAB_ADDED) addedEvents else removedEvents,
+                        loading = loading,
+                        error = error,
+                        failedTemplate = failedTemplate,
+                        repository = repository,
+                        platform = platform,
+                        onOpenDetail = { detailEvent = it },
+                    )
                 }
             }
         }
@@ -238,35 +207,160 @@ internal fun HaokaUpdatesScreen(
 }
 
 @Composable
-private fun HaokaUpdateTab(
-    label: String,
-    count: Int,
-    selected: Boolean,
-    activeColor: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
+private fun HaokaEventList(
+    tab: Int,
+    active: Boolean,
+    events: List<HaokaUpdateEvent>,
+    loading: Boolean,
+    error: String,
+    failedTemplate: String,
+    repository: HaokaRepository,
+    platform: CantaPlatform,
+    onOpenDetail: (HaokaUpdateEvent) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    Box(
-        modifier = modifier
-            .height(34.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (selected) activeColor.copy(alpha = 0.14f) else scheme.surfaceContainerLow)
-            .border(
-                1.dp,
-                if (selected) activeColor.copy(alpha = 0.55f) else scheme.outlineVariant.copy(alpha = 0.35f),
-                RoundedCornerShape(10.dp),
-            )
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
+    val listState = rememberLazyListState()
+    // 上架合并两种来源，使用商品身份；同一商品多次下架则保留独立事件。
+    val motion = rememberHaokaMotion(events, listState, ::haokaUpdateRowKey)
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        state = listState,
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(
-            text = "$label  $count",
-            color = if (selected) activeColor else scheme.onSurfaceVariant,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-            maxLines = 1,
+        when {
+            loading || (motion.rows.isEmpty() && events.isNotEmpty()) -> item {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(top = 36.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                    Text(
+                        text = stringResource(Res.string.haoka_updates_loading),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                    )
+                }
+            }
+            error.isNotBlank() && motion.rows.isEmpty() -> item {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(top = 32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = failedTemplate.replace("%1\$s", error),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.error,
+                    )
+                    Text(
+                        text = stringResource(Res.string.haoka_pull_refresh),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onSurfaceVariant,
+                    )
+                }
+            }
+            motion.rows.isEmpty() -> item {
+                Text(
+                    text = stringResource(
+                        if (tab == TAB_ADDED) Res.string.haoka_updates_empty_added
+                        else Res.string.haoka_updates_empty_removed,
+                    ),
+                    modifier = Modifier.fillMaxWidth().padding(top = 36.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
+            else -> items(motion.rows, key = { it.key }) { row ->
+                HaokaMotionCard(motion, row.key, fromLeft = tab == TAB_REMOVED) {
+                    HaokaUpdateCard(
+                        event = row.item,
+                        repository = repository,
+                        platform = platform,
+                        enabled = active && !motion.departing(row.key),
+                        onOpenDetail = { onOpenDetail(row.item) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HaokaUpdateTabs(selected: Int, added: Int, removed: Int, onSelect: (Int) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val position by animateFloatAsState(
+        targetValue = selected.toFloat(),
+        animationSpec = spring(dampingRatio = 0.79f, stiffness = 520f),
+        label = "haoka-thumb",
+    )
+    val tint by animateColorAsState(
+        targetValue = if (selected == TAB_ADDED) Color(0xFF16A34A) else scheme.error,
+        animationSpec = tween(210),
+        label = "haoka-tint",
+    )
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+            .height(38.dp).clip(CircleShape).background(scheme.surfaceContainerHigh).padding(3.dp),
+    ) {
+        val slot = maxWidth / 2
+        Box(
+            Modifier.offset(x = slot * position).width(slot).height(32.dp)
+                .background(scheme.surface, CircleShape)
+                .background(
+                    Brush.verticalGradient(listOf(tint.copy(alpha = 0.06f), tint.copy(alpha = 0.18f))),
+                    CircleShape,
+                )
+                .border(
+                    1.dp,
+                    Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.52f), tint.copy(alpha = 0.32f))),
+                    CircleShape,
+                ),
         )
+        Row(Modifier.fillMaxSize().selectableGroup()) {
+            for (index in TAB_ADDED..TAB_REMOVED) {
+                val active = index == selected
+                val color by animateColorAsState(
+                    if (active) scheme.onSurface else scheme.onSurfaceVariant,
+                    label = "haoka-label",
+                )
+                Row(
+                    modifier = Modifier.weight(1f).height(32.dp).clip(CircleShape)
+                        .selectable(selected = active, role = Role.Tab, onClick = { onSelect(index) }),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(
+                            if (index == TAB_ADDED) Res.string.haoka_updates_tab_added
+                            else Res.string.haoka_updates_tab_removed,
+                        ),
+                        color = color,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
+                    AnimatedContent(
+                        targetState = if (index == TAB_ADDED) added else removed,
+                        transitionSpec = {
+                            val direction = if (targetState > initialState) 1 else -1
+                            (slideInVertically(tween(225)) { direction * it } + fadeIn(tween(150)))
+                                .togetherWith(slideOutVertically(tween(180)) { -direction * it } + fadeOut(tween(130)))
+                        },
+                        label = "haoka-count",
+                    ) { count ->
+                        Text(
+                            text = count.toString(),
+                            color = color,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -275,6 +369,7 @@ private fun HaokaUpdateCard(
     event: HaokaUpdateEvent,
     repository: HaokaRepository,
     platform: CantaPlatform,
+    enabled: Boolean,
     onOpenDetail: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -305,7 +400,8 @@ private fun HaokaUpdateCard(
             .clip(RoundedCornerShape(16.dp))
             .background(FlSurfaceLevel.Card.colorOf(scheme))
             .border(0.5.dp, scheme.outlineVariant.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
-            .clickable { onOpenDetail() }
+            .clickable(enabled = enabled, onClick = onOpenDetail)
+            .animateContentSize(tween(210))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -382,6 +478,7 @@ private fun HaokaUpdateCard(
         ) {
             OutlinedButton(
                 onClick = onOpenDetail,
+                enabled = enabled,
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(percent = 50),
             ) {
@@ -392,7 +489,7 @@ private fun HaokaUpdateCard(
                     val url = d?.orderUrl.orEmpty()
                     if (url.isNotBlank()) platform.openUrl(url)
                 },
-                enabled = d?.onShelf == true && d?.orderUrl?.isNotBlank() == true,
+                enabled = enabled && d?.onShelf == true && d?.orderUrl?.isNotBlank() == true,
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(percent = 50),
             ) {
