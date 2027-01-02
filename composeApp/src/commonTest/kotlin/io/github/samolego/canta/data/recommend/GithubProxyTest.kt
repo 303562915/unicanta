@@ -9,6 +9,10 @@ class GithubProxyTest {
     private val mirrorUrl = "https://mirror.example/app.apk"
     private val orgUrl = "https://gh-proxy.org/$githubUrl"
     private val comUrl = "https://gh-proxy.com/$githubUrl"
+    private val v4Url = "https://v4.gh-proxy.org/$githubUrl"
+    private val v6Url = "https://v6.gh-proxy.org/$githubUrl"
+    private val cdnUrl = "https://cdn.gh-proxy.org/$githubUrl"
+    private val proxyUrls = listOf(v4Url, orgUrl, v6Url, cdnUrl, comUrl)
 
     @Test
     fun existingProxyKeepsEverySupportedDomainOnCom() {
@@ -23,15 +27,29 @@ class GithubProxyTest {
         for (url in urls) {
             assertEquals("https://gh-proxy.com/$url", githubProxyUrl("  $url  "))
             assertEquals(
-                listOf("https://gh-proxy.org/$url", "https://gh-proxy.com/$url"),
+                listOf(
+                    "https://v4.gh-proxy.org/$url",
+                    "https://gh-proxy.org/$url",
+                    "https://v6.gh-proxy.org/$url",
+                    "https://cdn.gh-proxy.org/$url",
+                    "https://gh-proxy.com/$url",
+                ),
                 githubDownloadProxyUrls(url),
             )
         }
     }
 
     @Test
-    fun downloadProxiesUseOrgThenComAndTrimInput() {
-        assertEquals(listOf(orgUrl, comUrl), githubDownloadProxyUrls("  $githubUrl  "))
+    fun downloadProxiesUseOfficialRecommendedRouteFirstAndTrimInput() {
+        assertEquals(proxyUrls, githubDownloadProxyUrls("  $githubUrl  "))
+    }
+
+    @Test
+    fun browserAcceleratorPreservesTheOriginalProjectAndReleaseUrls() {
+        val project = "https://github.com/owner/repo"
+        val releases = "$project/releases?expanded=true#latest"
+        assertEquals("https://gh-proxy.com/$project", githubProxyUrl(project))
+        assertEquals("https://gh-proxy.com/$releases", githubProxyUrl(releases))
     }
 
     @Test
@@ -54,7 +72,7 @@ class GithubProxyTest {
     @Test
     fun activeProxyPrioritizesGithubThenMirrorAndAccelerators() {
         assertEquals(
-            listOf(githubUrl, mirrorUrl, orgUrl, comUrl),
+            listOf(githubUrl, mirrorUrl) + proxyUrls,
             githubApkDownloadUrls("  $githubUrl  ", "  $mirrorUrl  ", proxyActive = true),
         )
     }
@@ -62,7 +80,7 @@ class GithubProxyTest {
     @Test
     fun noProxyPrioritizesMirrorThenAcceleratorsAndGithub() {
         assertEquals(
-            listOf(mirrorUrl, orgUrl, comUrl, githubUrl),
+            listOf(mirrorUrl) + proxyUrls + githubUrl,
             githubApkDownloadUrls(githubUrl, mirrorUrl, proxyActive = false),
         )
     }
@@ -70,11 +88,11 @@ class GithubProxyTest {
     @Test
     fun absentMirrorLeavesOnlyAvailableRoutes() {
         assertEquals(
-            listOf(githubUrl, orgUrl, comUrl),
+            listOf(githubUrl) + proxyUrls,
             githubApkDownloadUrls(githubUrl, null, proxyActive = true),
         )
         assertEquals(
-            listOf(orgUrl, comUrl, githubUrl),
+            proxyUrls + githubUrl,
             githubApkDownloadUrls(githubUrl, "  ", proxyActive = false),
         )
         assertEquals(emptyList(), githubApkDownloadUrls("  ", null, proxyActive = false))
@@ -84,15 +102,15 @@ class GithubProxyTest {
     @Test
     fun duplicateRoutesKeepTheirFirstPosition() {
         assertEquals(
-            listOf(githubUrl, orgUrl, comUrl),
+            listOf(githubUrl) + proxyUrls,
             githubApkDownloadUrls(githubUrl, "  $githubUrl  ", proxyActive = true),
         )
         assertEquals(
-            listOf(githubUrl, orgUrl, comUrl),
+            listOf(githubUrl) + proxyUrls,
             githubApkDownloadUrls(githubUrl, githubUrl, proxyActive = false),
         )
         assertEquals(
-            listOf(orgUrl, comUrl, githubUrl),
+            listOf(orgUrl, v4Url, v6Url, cdnUrl, comUrl, githubUrl),
             githubApkDownloadUrls(githubUrl, orgUrl, proxyActive = false),
         )
     }

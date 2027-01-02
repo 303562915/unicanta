@@ -1,11 +1,21 @@
 package io.github.samolego.canta.ui.screen
 
 import kotlin.test.Test
+import io.github.samolego.canta.data.recommend.githubApkDownloadUrls
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class ApkFilesTest {
+    @Test fun everyDownloadRouteKeepsItsOwnPartialFile() {
+        val url = "https://github.com/owner/repo/releases/download/v1/app.apk"
+        val routes = githubApkDownloadUrls(url, "https://mirror.example/app.apk", proxyActive = true)
+        val suffixes = routes.map(::apkRoutePartSuffix)
+        assertEquals(routes.size, suffixes.toSet().size)
+        assertTrue(suffixes.all { Regex("s[0-9a-f]{64}").matches(it) })
+        assertEquals(suffixes.reversed(), routes.reversed().map(::apkRoutePartSuffix))
+    }
+
     @Test fun projectsWithTheSameReleaseAndAssetHaveSeparateFiles() {
         val first = apkFileName("v1", "app-release.apk", "https://github.com/first/app/releases/download/v1/app-release.apk")
         val second = apkFileName("v1", "app-release.apk", "https://github.com/second/app/releases/download/v1/app-release.apk")
