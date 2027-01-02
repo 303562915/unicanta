@@ -1,7 +1,67 @@
-<template><AdminWorkbench title="赞助审核与榜单" subtitle="表格里可直接通过/驳回/重开申报、隐藏/显示榜单条目；其他操作只需选中行后填表" :views="views" :actions="actions" /></template>
+<template>
+  <section>
+    <el-radio-group v-if="canReviewAmbassadors" v-model="section" :disabled="reviewBusy" class="sponsor-sections">
+      <el-radio-button value="sponsors">赞助审核与榜单</el-radio-button>
+      <el-radio-button value="ambassadors">推广大使审核</el-radio-button>
+    </el-radio-group>
+    <el-alert v-if="roleError" :title="roleError" type="warning" :closable="false" show-icon>
+      <el-button link type="primary" :loading="roleLoading" @click="loadRole">重试权限检查</el-button>
+    </el-alert>
+    <PromotionAmbassadorReview
+      v-if="section === 'ambassadors' && canReviewAmbassadors"
+      @busy-change="reviewBusy = $event"
+      @forbidden="onAmbassadorForbidden"
+    />
+    <AdminWorkbench v-else title="赞助审核与榜单" subtitle="表格里可直接通过/驳回/重开申报、隐藏/显示榜单条目；其他操作只需选中行后填表" :views="views" :actions="actions" />
+  </section>
+</template>
 <script setup lang="ts">
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { adminPost, type AdminActionSpec, type AdminMe, type AdminRowAction, type AdminViewSpec } from '@/api/admin';
 import AdminWorkbench from '@/components/admin/AdminWorkbench.vue';
-import type { AdminActionSpec, AdminRowAction, AdminViewSpec } from '@/api/admin';
+import useUserStore from '@/stores/modules/user';
+import PromotionAmbassadorReview from './PromotionAmbassadorReview.vue';
+
+const userStore = useUserStore();
+const section = ref('sponsors');
+const reviewBusy = ref(false);
+const adminRole = ref('');
+const roleError = ref('');
+const roleLoading = ref(false);
+const canReviewAmbassadors = computed(() => ['sponsor', 'superadmin'].includes(adminRole.value));
+let roleRequest = 0;
+async function loadRole() {
+  const request = ++roleRequest;
+  roleLoading.value = true;
+  roleError.value = '';
+  try {
+    const result = await adminPost<AdminMe>('admin-me');
+    if (request !== roleRequest) return;
+    adminRole.value = result.role;
+    if (!canReviewAmbassadors.value) section.value = 'sponsors';
+  } catch {
+    if (request !== roleRequest) return;
+    adminRole.value = '';
+    section.value = 'sponsors';
+    roleError.value = '推广大使审核权限读取失败，请重试。';
+  } finally {
+    if (request === roleRequest) roleLoading.value = false;
+  }
+}
+function onAmbassadorForbidden() {
+  adminRole.value = '';
+  section.value = 'sponsors';
+  reviewBusy.value = false;
+  roleError.value = '当前账号没有推广大使审核权限，请联系管理员或重新检查权限。';
+}
+watch(() => userStore.token, () => {
+  adminRole.value = '';
+  section.value = 'sponsors';
+  reviewBusy.value = false;
+  void loadRole();
+}, { immediate: true });
+onBeforeUnmount(() => { roleRequest++; });
+
 const claimStatus = [{ label: '待核对', value: 'pending' }, { label: '已通过', value: 'approved' }, { label: '已驳回', value: 'rejected' }, { label: '全部', value: 'all' }];
 const reasonOptions = [
   { label: '常规核对通过', value: '后台核对通过' }, { label: '金额已核实', value: '金额已核实' }, { label: '资料已核实', value: '资料已核实' },
@@ -35,3 +95,6 @@ const views: AdminViewSpec[] = [
 ];
 const actions: AdminActionSpec[] = [];
 </script>
+<style scoped>
+.sponsor-sections { margin: 14px 14px 0; }
+</style>

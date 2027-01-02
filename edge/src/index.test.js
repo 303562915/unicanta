@@ -275,6 +275,7 @@ describe("总闸覆盖面", () => {
     "/api/v1/post-boosts",
     "/api/v1/post-comment-boosts",
     "/api/v1/sponsor-entries",
+    "/api/v1/promotion-ambassadors",
     "/api/v1/post-likes",
     "/api/v1/post-deletes",
     "/api/v1/post-comment-deletes",
@@ -337,7 +338,7 @@ describe("总闸覆盖面", () => {
     // 读口一律不走闸（全站一起关等于所有人白屏）。这里只验「没被 write_disabled 挡掉」，
     // 至于它自己因为没 D1 而回 503 service_unavailable，是另一回事。
     for (const path of ["/api/v1/plans", "/api/v1/posts", "/api/v1/airport-entries", "/api/v1/comments?kind=plan&target=1",
-      "/api/v1/titles?owner=1", "/api/v1/inbox", "/api/v1/profile", "/api/v1/followers?owner=1", "/health"]) {
+      "/api/v1/titles?owner=1", "/api/v1/promotion-ambassadors", "/api/v1/inbox", "/api/v1/profile", "/api/v1/followers?owner=1", "/health"]) {
       const response = await request(path, "GET", {}, { EDGE_WRITE_KILL: "all" });
       const body = await response.json().catch(() => ({}));
       expect(body.error).not.toBe("write_disabled");
