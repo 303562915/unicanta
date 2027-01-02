@@ -12,6 +12,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -121,21 +122,69 @@ class ApkRoutesTest {
             }
         }
         assertEquals(completed, result)
-        assertEquals(listOf(ApkRouteAttempt("A", true), ApkRouteAttempt("B", false), ApkRouteAttempt("A", false)), attempts)
+        assertEquals(listOf(ApkRouteAttempt("A", true), ApkRouteAttempt("B", true), ApkRouteAttempt("A", false)), attempts)
         assertEquals(null, queue.next())
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun stalledLastNewSourceDoesNotBlockEarlierSourceRetry() = runTest {
+        val queue = ApkRouteQueue(listOf("mirror", "direct"))
+        val attempts = mutableListOf<ApkRouteAttempt>()
+        val completed = UpdateDownload.Done("fake.apk")
+        var result: UpdateDownload? = null
+        withTimeout(11000L) {
+            while (true) {
+                val attempt = queue.next() ?: break
+                attempts += attempt
+                val signal = CompletableDeferred<ApkRouteSwitch>()
+                val progress = MutableStateFlow(0L to 0L)
+                when (val outcome = runApkRoute(signal, progress, attempt.autoSwitch, testScheduler.timeSource) {
+                    if (attempt.url == "direct") awaitCancellation()
+                    delay(4000)
+                    progress.value = 1L to 1L
+                    completed
+                }) {
+                    is ApkRouteResult.Switched -> {
+                        assertEquals(ApkRouteSwitch.AUTO, outcome.cause)
+                        queue.switched(attempt, outcome.cause)
+                    }
+                    is ApkRouteResult.Finished -> {
+                        result = outcome.download
+                        break
+                    }
+                }
+            }
+        }
+        assertEquals(completed, result)
+        assertEquals(listOf(ApkRouteAttempt("mirror", true), ApkRouteAttempt("direct", true), ApkRouteAttempt("mirror", false)), attempts)
+        assertEquals(ApkRouteAttempt("direct", false), queue.next())
+        assertEquals(null, queue.next())
+    }
+
+    @Test fun lastNewSourceWithoutSkippedAlternativesGetsFullAttempt() {
+        val queue = ApkRouteQueue(listOf("failed", "remaining"))
+        assertEquals(ApkRouteAttempt("failed", true), queue.next())
+        assertEquals(ApkRouteAttempt("remaining", false), queue.next())
+        assertEquals(null, queue.next())
+        assertEquals(ApkRouteAttempt("only", false), ApkRouteQueue(listOf("only")).next())
     }
 
     @Test fun allSkippedSourcesGetOneFullRetryAndManualCanRevisit() {
         val queue = ApkRouteQueue(listOf("A", "B", "C"))
-        queue.switched(checkNotNull(queue.next()), ApkRouteSwitch.AUTO)
-        queue.switched(checkNotNull(queue.next()), ApkRouteSwitch.AUTO)
-        assertEquals(ApkRouteAttempt("C", false), queue.next())
+        for (url in listOf("A", "B", "C")) {
+            val attempt = checkNotNull(queue.next())
+            assertEquals(ApkRouteAttempt(url, true), attempt)
+            queue.switched(attempt, ApkRouteSwitch.AUTO)
+        }
+        for (url in listOf("A", "B", "C")) {
+            val attempt = checkNotNull(queue.next())
+            assertEquals(ApkRouteAttempt(url, false), attempt)
+            queue.switched(attempt, ApkRouteSwitch.AUTO)
+        }
+        assertEquals(null, queue.next())
+        queue.switched(ApkRouteAttempt("C", false), ApkRouteSwitch.MANUAL)
         assertEquals(ApkRouteAttempt("A", false), queue.next())
         assertEquals(ApkRouteAttempt("B", false), queue.next())
-        assertEquals(null, queue.next())
-        queue.switched(ApkRouteAttempt("B", false), ApkRouteSwitch.MANUAL)
-        assertEquals(ApkRouteAttempt("A", false), queue.next())
-        assertEquals(ApkRouteAttempt("C", false), queue.next())
         assertEquals(null, queue.next())
     }
 }
