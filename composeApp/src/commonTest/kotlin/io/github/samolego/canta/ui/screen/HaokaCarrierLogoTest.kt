@@ -41,4 +41,22 @@ class HaokaCarrierLogoTest {
         assertNull(haokaCarrierOf("宽带"))
         assertNull(haokaCarrierOf(""))
     }
+
+    @Test
+    fun tongchaUsesOfficialChannelsDistinctFromOrderLookup() {
+        assertEquals("https://getsimnum.caict.ac.cn/m/#/", HaokaOfficialLinks.SIM_CARD_COUNT)
+        assertEquals(
+            listOf("移动", "联通", "电信"),
+            HaokaOfficialOrderChannels.map { it.label },
+        )
+        assertEquals(
+            listOf("联通", "电信"),
+            HaokaOfficialCancelChannels.map { it.label },
+        )
+        assertEquals(
+            "https://dev.coc.10086.cn/coc/web/coc2020/cardqueryorder/",
+            HaokaOfficialOrderChannels.first().url,
+        )
+        assert(HaokaOfficialLinks.SIM_CARD_COUNT != HAOKA_STORE_ORDER_LOOKUP_URL)
+    }
 }

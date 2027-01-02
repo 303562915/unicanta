@@ -157,7 +157,7 @@ for (const action of [
   "crowd-airport-save", "crowd-airport-archive", "crowd-airport-restore",
 ]) allow(action, ["airport"]);
 
-for (const action of ["sponsor-claim-review", "sponsor-claim-review-v2", "sponsor-entry-update", "sponsor-claim-reopen"]) {
+for (const action of ["sponsor-claim-review", "sponsor-claim-review-v2", "sponsor-entry-update", "sponsor-entry-delete", "sponsor-claim-reopen"]) {
   allow(action, ["sponsor"]);
 }
 
