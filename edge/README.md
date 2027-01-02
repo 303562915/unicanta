@@ -30,6 +30,22 @@ D1 绑定名为 `DB`，数据库 ID 见 `wrangler.jsonc`；Pages 使用 `../edge
 
 按照仓库 `AGENTS.md`，本地只编辑和静态检查源码；构建、测试和部署全部由 GitHub Actions 执行。Worker 与 Pages 的测试和部署流程由 `.github/workflows/` 中相应的 Cloudflare 工作流承担。
 
+## 科研申请独立审核
+
+`https://unicanta-edge.pages.dev/research-review#key=<专用密钥>` 是独立审核入口，打开后无需登录统一后台。链接的持有者只能查看待审核申请、查看单条应用清单以及通过或驳回；完整后台仍使用原有管理员认证。专用链接应按私密审核凭证保管，不放进公开源码、工单或日志。
+
+专用密钥为 32 随机字节的 base64url 编码（无填充，共 43 字符）。仅将其 SHA-256 十六进制摘要配置为 GitHub secret `RESEARCH_REVIEW_KEY_SHA256`，由 Pages 和 Worker 各自的部署工作流同步；不要配置原文密钥。缺失或格式错误时接口拒绝服务。需要更换链接时生成新的随机值，更新摘要并重新部署两个入口；旧链接随之失效，不影响管理员凭据。
+
+页面仅从 URL fragment 读取密钥，保留在内存，通过同源请求头 `X-Research-Review-Key` 发送。以下接口均为 `POST application/json`，响应禁止缓存，拒绝跨源调用：
+
+| 路径 | 请求 | 返回 |
+| --- | --- | --- |
+| `/api/v1/research-review/list` | `{q?, limit?, offset?}` | `{items, total, limit, offset, has_more}`；列表不含应用清单 |
+| `/api/v1/research-review/detail` | `{id}` | `{id, apps: [{name, packageName}]}`；仅限仍待审核的申请 |
+| `/api/v1/research-review/review` | `{id, action: "approve"或"reject"}` | `{ok: true, id, status}` |
+
+错误响应为 `{error: <错误码>}`；`401 unauthorized` 表示专用链接无效，`409 application_not_pending` 表示申请已处理或已重新申请，`429 rate_limited` 需稍后重试。审核复用后台的条件更新：只有待审核申请可以处理，状态更新与清除应用清单同时完成；审计仅记录科研审核身份、申请编号及状态，不记录密钥或应用清单。
+
 ## 历史兼容
 
 D1 已应用迁移和现存数据中的 `source_system='supabase'`、`supabase:<id>`、旧身份别名等是历史来源或身份键。它们没有网络依赖，继续用于原内容的归属、去重、编辑与删除授权；不能通过替换字符串来移除。管理页面把这类内容显示为“历史导入”。

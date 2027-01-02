@@ -63,6 +63,7 @@ jobs:
         run: |
           node edge-pages/check-routes.mjs
           node edge-pages/check-imports.mjs
+          node --check edge-pages/public/research-review.js
 
       - name: Build Koi UI admin and assemble Pages output
         working-directory: edge-pages/admin-app
@@ -82,6 +83,9 @@ jobs:
           test -s ../.pages-dist/index.html
           test -s ../.pages-dist/_headers
           test -s ../.pages-dist/_redirects
+          test -s ../.pages-dist/research-review.html
+          test -s ../.pages-dist/research-review.js
+          test -s ../.pages-dist/research-review.css
 
       - name: Build Pages functions bundle
         working-directory: edge-pages
@@ -105,6 +109,7 @@ jobs:
           FOXMAIL_USER: ${{ secrets.FOXMAIL_USER }}
           FOXMAIL_AUTH_CODE: ${{ secrets.FOXMAIL_AUTH_CODE }}
           HAOKA_SYNC_SECRET: ${{ secrets.HAOKA_SYNC_SECRET }}
+          RESEARCH_REVIEW_KEY_SHA256: ${{ secrets.RESEARCH_REVIEW_KEY_SHA256 }}
         working-directory: edge-pages
         run: |
           set -euo pipefail
@@ -117,6 +122,12 @@ jobs:
           printf '%s' "$FOXMAIL_AUTH_CODE" | npx --yes wrangler@4 pages secret put FOXMAIL_AUTH_CODE --project-name unicanta-edge
           if [ -n "$HAOKA_SYNC_SECRET" ]; then
             printf '%s' "$HAOKA_SYNC_SECRET" | npx --yes wrangler@4 pages secret put HAOKA_SYNC_SECRET --project-name unicanta-edge
+          fi
+          # Dedicated review links carry a separate capability; only its digest
+          # is configured here. Existing admin credentials remain independent.
+          if [ -n "$RESEARCH_REVIEW_KEY_SHA256" ]; then
+            [[ "$RESEARCH_REVIEW_KEY_SHA256" =~ ^[0-9a-fA-F]{64}$ ]] || { echo "::error::Invalid research review digest"; exit 1; }
+            printf '%s' "$RESEARCH_REVIEW_KEY_SHA256" | npx --yes wrangler@4 pages secret put RESEARCH_REVIEW_KEY_SHA256 --project-name unicanta-edge
           fi
           ACCT="${CLOUDFLARE_ACCOUNT_ID}"
           AUTH="Authorization: Bearer ${CLOUDFLARE_API_TOKEN:?no Cloudflare token in this repo}"
