@@ -38,6 +38,9 @@ private fun Context.hasInstalledAppsPermission(): Boolean =
 private fun Context.supportsInstalledAppsPermission(): Boolean =
     runCatching { packageManager.getPermissionInfo(GET_INSTALLED_APPS, 0) }.isSuccess
 
+internal fun Context.canReadInstalledApps(): Boolean =
+    !supportsInstalledAppsPermission() || hasInstalledAppsPermission()
+
 @Composable
 actual fun rememberAppListAccess(): AppListAccess {
     val context = LocalContext.current

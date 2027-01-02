@@ -131,6 +131,7 @@ import io.github.samolego.canta.data.community.PromotionAmbassadorStore
 import io.github.samolego.canta.data.community.InboxSummary
 import io.github.samolego.canta.data.community.FAVORITE_APP_MINE_CHECK_INTERVAL_MS
 import io.github.samolego.canta.data.community.FavoriteAirportsApi
+import io.github.samolego.canta.data.community.ResearchStatus
 import io.github.samolego.canta.data.community.FavoriteAppsApi
 import io.github.samolego.canta.data.community.FavoritesSyncApi
 import io.github.samolego.canta.data.community.MAIL_PREF_AIRPORT_PREFIX
@@ -286,6 +287,7 @@ import io.github.samolego.canta.ui.screen.TelemetryGuideScreen
 import io.github.samolego.canta.ui.screen.rememberTelemetryPermissionProbe
 import io.github.samolego.canta.ui.screen.TitlesScreen
 import io.github.samolego.canta.ui.screen.MineScreen
+import io.github.samolego.canta.ui.screen.ResearchApplicationScreen
 import io.github.samolego.canta.ui.screen.ProfileScreen
 import io.github.samolego.canta.ui.screen.LanguageLearningScreen
 import io.github.samolego.canta.ui.screen.SettingsScreen
@@ -1213,7 +1215,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     val showPostsTab by settingsViewModel.showPostsTab.collectAsStateWithLifecycle()
     val bottomBarOrder by settingsViewModel.bottomBarOrder.collectAsStateWithLifecycle()
     // 「应用推荐」与「机场」不再读 `showRecommendTab` / `showAirportTab`：两页已经整页搬出底栏，
-    // 入口在「我的」页（见 [MineScreen] 的 onOpenRecommendations / onOpenAirports）。
+    // 入口在「我的」页（见 [MineScreen] 的 onOpenRecommendations / onOpenResearch）。
     // 存着的两个字段留着——老安装的设置文件里那两个值不必迁移。
     // 商城那一格不再读：它已经从底栏挪到「我的」页（见 [MineScreen] 的 onOpenStore），
     // 存着的 `showStoreTab` 因此没有读者，但字段留着——老安装的设置文件里那个值不必迁移。
@@ -1266,6 +1268,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
 
     val currentEntry = navController.currentBackStackEntryAsState().value
     val currentRoute = currentEntry?.destination?.route
+    val research = rememberResearchAccess(deps.httpClient, writtenIdentity, currentRoute, appVisible)
 
     val discoverySurveySeen by deps.settings.discoverySurveySeenFlow.collectAsStateWithLifecycle(false)
     val discoverySurveyPendingSource by deps.settings.discoverySurveyPendingSourceFlow.collectAsStateWithLifecycle("")
@@ -1639,7 +1642,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
     // 和分享集榜，比只看未读数贵；红点不是聊天消息，晚几分钟不算错。
     // 基线落盘在 FavoriteUpdateStore，检查失败不动已有红点，第一次看到只建基线不误报。
     // 机场跨页快照要在这里之前：收藏同步要从列表里取机场名。
-    val airportTabState = remember { AirportTabState() }
+    val airportTabState = remember(research) { AirportTabState() }
     val favoriteRevision by deps.favoriteUpdates.revision.collectAsStateWithLifecycle()
     val favoritesUpdated = remember(favoriteRevision) { deps.favoriteUpdates.hasUpdates() }
     // 账号邮箱（个人资料里绑定）与收藏应用同步：服务端靠这两样发新评论邮件。
@@ -2650,7 +2653,34 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     focusCommentId = commentId,
                 )
             }
-            backPreviewComposable(route = Screen.AirportDetail.route) { entry ->
+            // Saved links, comment links and restored routes must pass the same check as the hub.
+            fun NavGraphBuilder.researchDestination(
+                route: String,
+                content: @Composable (NavBackStackEntry) -> Unit,
+            ) {
+                backPreviewComposable(route) { entry ->
+                    key(research) {
+                        if (research.status == ResearchStatus.APPROVED) {
+                            content(entry)
+                        } else {
+                            ResearchApplicationScreen(
+                                platform = platform,
+                                status = research.status,
+                                onSubmit = research::submit,
+                                onBack = { navController.navigateUp() },
+                                onRetry = if (research.loadFailed) research::retry else null,
+                            )
+                        }
+                    }
+                }
+            }
+            researchDestination(Screen.ResearchApplication.route) { entry ->
+                // Return to the renamed tile so opening materials still honors the user's local lock.
+                LaunchedEffect(entry) {
+                    if (navController.currentBackStackEntry == entry) navController.popBackStack()
+                }
+            }
+            researchDestination(Screen.AirportDetail.route) { entry ->
                 // 一条机场的整页：id 是路径参数。
                 val airportId = entry.arguments?.let { a ->
                     runCatching {
@@ -2695,7 +2725,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onSavedAirportsChanged = syncSavedAirports,
                 )
             }
-            backPreviewComposable(route = Screen.AirportComment.route) { entry ->
+            researchDestination(Screen.AirportComment.route) { entry ->
                 // 一条机场评论：「我的评论 / 最近评论」点进来，落在写它的那一行上。
                 // 参数与上面那一块同源，只是多一个 commentId 交给页面去滚与闪。
                 val airportId = entry.arguments?.let { a ->
@@ -2742,7 +2772,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onSavedAirportsChanged = syncSavedAirports,
                 )
             }
-            backPreviewComposable(route = Screen.Airports.route) { entry ->
+            researchDestination(Screen.Airports.route) { entry ->
                 // 机场独立页（排行 / 众筹）：从设置页那一行进来，不再占底栏，所以顶栏带返回箭头。
                 // 快照与机场详情页共用同一个实例，详情里投的票 / 取到的订阅回来直接是新的。
                 var hubAuthor by remember { mutableStateOf("") }
@@ -2817,7 +2847,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                         }
                         if (mine.isNotEmpty()) mine else communityRepository.plansAll(limit = 50).orEmpty()
                     },
-                    loadAirports = { communityRepository.airports(postsOwner) },
+                    loadAirports = {
+                        if (research.canReadMaterials()) communityRepository.airports(postsOwner) else emptyList()
+                    },
                     loadSharedPlans = { sharedPlanStore.list(postsOwner) },
                     installedPackages = {
                         handler.loadApps().map { app -> app.packageName to app.name }
@@ -2873,7 +2905,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                         val mine = if (draftsOwner.isNotBlank()) communityRepository.plansByOwner(draftsOwner) else emptyList()
                         if (mine.isNotEmpty()) mine else communityRepository.plansAll(limit = 50).orEmpty()
                     },
-                    loadAirports = { communityRepository.airports(draftsOwner) },
+                    loadAirports = {
+                        if (research.canReadMaterials()) communityRepository.airports(draftsOwner) else emptyList()
+                    },
                     weeklyRank = deps.weeklyRank,
                     onOpenWeeklyRank = null,
                     setupGate = setupGate,
@@ -2924,7 +2958,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                         }
                         if (mine.isNotEmpty()) mine else communityRepository.plansAll(limit = 50).orEmpty()
                     },
-                    loadAirports = { communityRepository.airports(editorOwner) },
+                    loadAirports = {
+                        if (research.canReadMaterials()) communityRepository.airports(editorOwner) else emptyList()
+                    },
                     loadSharedPlans = { sharedPlanStore.list(editorOwner) },
                     installedPackages = {
                         handler.loadApps().map { app -> app.packageName to app.name }
@@ -2984,7 +3020,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                         }
                         if (mine.isNotEmpty()) mine else communityRepository.plansAll(limit = 50).orEmpty()
                     },
-                    loadAirports = { communityRepository.airports(detailOwner) },
+                    loadAirports = {
+                        if (research.canReadMaterials()) communityRepository.airports(detailOwner) else emptyList()
+                    },
                     loadSharedPlans = { sharedPlanStore.list(detailOwner) },
                     installedPackages = {
                         handler.loadApps().map { app -> app.packageName to app.name }
@@ -3259,7 +3297,19 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onOpenRecommendations = {
                         navController.navigate(Screen.Recommendations.route) { launchSingleTop = true }
                     },
-                    onOpenAirports = {
+                    researchStatus = research.status,
+                    onOpenResearch = openResearch@{
+                        when (research.status) {
+                            null, ResearchStatus.LOCKED -> {
+                                research.retry()
+                                return@openResearch
+                            }
+                            ResearchStatus.APPROVED -> Unit
+                            else -> {
+                                navController.navigate(Screen.ResearchApplication.route) { launchSingleTop = true }
+                                return@openResearch
+                            }
+                        }
                         val openAirport = {
                             navController.navigate(Screen.Airports.route) { launchSingleTop = true }
                         }
@@ -3280,7 +3330,6 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                             openAirport()
                         }
                     },
-                    cdk = cdkStore,
                     onOpenHyperOSCatalog = {
                         navController.navigate(Screen.HyperOSCatalog.route) { launchSingleTop = true }
                     },
@@ -3856,12 +3905,17 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     lookupAirportName = { id ->
                         airportTabState.airports.firstOrNull { it.id == id }?.name
                     },
+                    canReadAirportMaterials = research.status == ResearchStatus.APPROVED,
                     loadAirportDetails = { ids ->
-                        val identity = DeviceIdentity.current(deps.settings)
-                        communityRepository.airportsByIds(
-                            ids,
-                            identity.owner.ifEmpty { identity.token },
-                        )
+                        if (research.canReadMaterials()) {
+                            val identity = DeviceIdentity.current(deps.settings)
+                            communityRepository.airportsByIds(
+                                ids,
+                                identity.owner.ifEmpty { identity.token },
+                            )
+                        } else {
+                            emptyMap()
+                        }
                     },
                     onOpenApp = { pkg -> navController.navigate(Screen.AppDetail.routeForApp(pkg)) },
                     onSavedAppsChanged = syncSavedApps,

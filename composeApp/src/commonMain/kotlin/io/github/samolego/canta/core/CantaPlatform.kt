@@ -1,5 +1,6 @@
 package io.github.samolego.canta.core
 
+import io.github.samolego.canta.data.community.ResearchApp
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 
@@ -521,6 +522,9 @@ interface CantaPlatform {
 
     /** 这台手机上装着的 [packageName]；没装返回 null。 */
     fun installedApp(packageName: String): InstalledApp? = null
+
+    /** 用户主动预览科研助手申请时读取本机非系统应用。平台不支持或清单受限时返回 null。 */
+    suspend fun loadResearchApps(): List<ResearchApp>? = null
 
     /**
      * 打开 [packageName] 这个应用的主界面。
