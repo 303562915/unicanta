@@ -18,13 +18,13 @@ paket adı `io.github.a303562915.unicanta`, dahili kod adı **unicanta**.
 Upstream Canta "uygulamayı seç → çöp kutusu simgesine bas → kaldır"dan ibarettir. Bu dal bunun üzerine
 **kaldırma öncesi ve sonrası** üç şeyi tamamlar: neyi sildiğini bilmek (cihaz kuralları + topluluk planları),
 yanlış silindiğinde fark etmek (kurtarma sinyali + toplu kaldırma koruması) ve
-**upstream sunucularına bağımlı olmamak** (kendi telemetri arka ucu, tamamen çevrimdışı barındırılabilir).
+**upstream sunucularına bağımlı olmamak** (isteğe bağlı telemetri ve topluluk özellikleri için bu projenin Cloudflare hizmeti).
 
 | Alan | Upstream | Bu fork |
 |---|---|---|
 | Arayüz dili | ağırlıklı İngilizce | eksiksiz Çince çeviri, uygulama adları ve ayar öğeleri de Çince |
 | Uygulama kimliği | `io.github.samolego.canta` | `io.github.a303562915.unicanta` |
-| Telemetri arka ucu | upstream sunucusu | Cloudflare Workers + D1; `server/node` altında bağımsız başvuru uygulaması |
+| Telemetri arka ucu | upstream sunucusu | Cloudflare Workers + D1 |
 | Kaldırma önerisi | genel debloat listesi | **marka / model / ROM sürümü**ne göre belirlenen güvenlik kuralları |
 | Kurtarma sinyali | yok | yeni `restored` olayı (build değişmediği hâlde geri kuruldu = elle kurtarma), ayrı puanlanır |
 | Toplu kaldırma | doğrudan yürütür | büyük partilerden önce uyarı gösterir, "önceki partiden sonra yeni kurulan paketler"i listeler |
@@ -46,8 +46,6 @@ yanlış silindiğinde fark etmek (kurtarma sinyali + toplu kaldırma koruması)
 | `GET /api/v1/package-scores` | D1 üzerinden paketlerin küresel toplu puanlarını okumak |
 
 ROM'a özel puanlar, herkese açık çevrimdışı anlık görüntüleri de kullanır. İstemcide artık eski veritabanı uç noktası veya API anahtarı derleme ayarı yoktur. Derleme ve doğrulama GitHub Actions üzerinde yapılır.
-
-[`server/node/`](server/node/), özgün telemetri protokolünün bağımsız SQLite uygulaması ve ayrı kurulumlar için başvuru olarak korunur; mevcut uygulama yukarıdaki Cloudflare yollarını kullanır.
 
 **Proof of Work istemcideki `util/Pow.kt` ile aynıdır**, sunucunun istemcinin bildirdiğine güvenmesi gerekmez:
 
@@ -116,7 +114,7 @@ test amaçlı yüklemeler işaretlenir ve normal sıralamaya girmez. Topluluk i�
 
 - Kendi `applicationId` değeri var, release'te R8 küçültme açık ve eksik keep kuralları tamamlandı;
 - Gradle wrapper indirmesine zaman aşımı eklendi, CI'ın distribution çekerken takılmasını önler;
-- `pull_request_build.yml` — PR'ler için ortak testleri ve Android, masaüstü ve WASM derlemelerini denetler.
+- `pull_request_build.yml` — PR'ler için ortak JVM testlerini ve Android APK derlemesini denetler.
 - `build.yml` — `master` değişikliklerinin testlerini çalıştırır ve Debug APK üretir.
 - `development-release.yml` — `master` dalına push yapıldığında sürekli güncellenen imzalı `dev` ön sürümünü yayımlar.
 - `release.yml` — `v*` etiketi veya elle başlatma yoluyla imzalı kararlı sürümü, sağlama toplamlarını ve kaynak doğrulamasını yayımlar.
@@ -140,7 +138,7 @@ Upstream ile aynı: Shizuku gerekir (Android 16 için [fork sürümü](https://g
 
 **Yerel derleme yoktur**: tüm derlemeler ve doğrulamalar GitHub Actions üzerinde yapılır. Yerelde JDK veya Gradle önbelleği hazırlamak gerekmez.
 
-- `pull_request_build.yml` — PR'ler için ortak testleri ve Android, masaüstü ve WASM derlemelerini denetler.
+- `pull_request_build.yml` — PR'ler için ortak JVM testlerini ve Android APK derlemesini denetler.
 - `build.yml` — `master` değişikliklerinin testlerini çalıştırır ve Debug APK üretir.
 - `development-release.yml` — `master` dalına push yapıldığında sürekli güncellenen imzalı `dev` ön sürümünü yayımlar.
 - `release.yml` — `v*` etiketi veya elle başlatma yoluyla imzalı kararlı sürümü, sağlama toplamlarını ve kaynak doğrulamasını yayımlar.
@@ -165,8 +163,8 @@ Topluluk, kimlik ve güncelleme raporu özelliklerinin veri alanları ve erişim
 |---|---|
 | `composeApp/` | paylaşılan UI ve iş mantığı (Compose Multiplatform) |
 | `androidApp/` | Android kabuğu, manifest, simgeler |
-| `desktopApp/` `webApp/` | masaüstü ve web kabuğu |
-| `server/node/` | tek dosyalık kendi barındırılan arka uç + e2e testi |
+| `webApp/` | eski Kotlin/Wasm tarayıcı kaynak kodu; şu anda bakımı ve sürüm yayını yapılmıyor |
+| `edge/` `edge-pages/` | Cloudflare Worker, D1 API ve Pages yolları |
 | `docs/` | VitePress dokümantasyon sitesi |
 | `packages/` | platforma özel yardımcı paketler |
 

@@ -18,14 +18,13 @@ nom de paquet `io.github.a303562915.unicanta`, nom de code interne **unicanta**.
 Le Canta amont, c'est « choisir une app → appuyer sur la corbeille → désinstaller ». Cette branche ajoute
 trois choses **avant et après la désinstallation** : savoir ce que vous supprimez (règles par appareil +
 plans de la communauté), pouvoir repérer une erreur (signaux de sauvetage en cas de bootloop + garde-fous
-pour les lots), et **ne pas dépendre des serveurs amont** (backend de télémétrie maison, entièrement
-auto-hébergeable hors ligne).
+pour les lots), et **ne pas dépendre des serveurs amont** (service Cloudflare propre au projet pour la télémétrie facultative et les fonctions communautaires).
 
 | Axe | Amont | Ce fork |
 |---|---|---|
 | Langue de l'interface | Surtout l'anglais | Traduction complète en chinois, noms d'applications et libellés de réglages en chinois |
 | ID de l'application | `io.github.samolego.canta` | `io.github.a303562915.unicanta` |
-| Backend de télémétrie | Serveur amont | Cloudflare Workers + D1 ; référence autonome dans `server/node` |
+| Backend de télémétrie | Serveur amont | Cloudflare Workers + D1 |
 | Recommandations de désinstallation | Listes de debloat génériques | Règles de sécurité selon **marque / modèle / version de ROM** |
 | Signal de sauvetage | Aucun | Nouvel événement `restored` (build inchangé mais paquet réinstallé = sauvetage manuel), compté à part dans le score |
 | Désinstallation en masse | Exécution directe | Alerte avant les gros lots, avec la liste des « paquets installés depuis le lot précédent » |
@@ -47,8 +46,6 @@ Le client (`util/Telemetry.kt`) envoie les analyses facultatives des paquets au 
 | `GET /api/v1/package-scores` | Lire les scores globaux agrégés des paquets dans D1 |
 
 Les scores propres à chaque ROM utilisent aussi les instantanés publics hors ligne. Le client ne possède plus d'ancien endpoint de base de données ni de paramètre de compilation pour une clé API. La compilation et la validation passent par GitHub Actions.
-
-[`server/node/`](server/node/) reste une implémentation SQLite autonome du protocole de télémétrie d'origine, destinée à servir de référence pour des déploiements séparés. L'application actuelle utilise les routes Cloudflare ci-dessus.
 
 **La Proof of Work est identique à celle du client dans `util/Pow.kt`**, le serveur n'a pas besoin de faire
 confiance à ce que rapporte le client :
@@ -121,7 +118,7 @@ pas dans le classement normal. Le contenu de la communauté est fourni par Cloud
 
 - `applicationId` propre, R8 activé en release avec les règles keep manquantes ajoutées ;
 - Délai ajouté au téléchargement du wrapper Gradle pour éviter que la CI reste bloquée sur la distribution ;
-- `pull_request_build.yml` — vérifie les tests partagés et les compilations Android, desktop et WASM des PR.
+- `pull_request_build.yml` — vérifie les tests JVM partagés et la compilation de l’APK Android des PR.
 - `build.yml` — lance les tests et produit le Debug APK pour les changements sur `master`.
 - `development-release.yml` — publie la préversion continue `dev` signée à chaque push sur `master`.
 - `release.yml` — publie une version stable signée avec sommes de contrôle et attestation via un tag `v*` ou un lancement manuel.
@@ -147,7 +144,7 @@ Comme en amont : Shizuku est nécessaire (sur Android 16, la [version fork](http
 
 **Aucune compilation locale** : toutes les compilations et validations s'exécutent dans GitHub Actions. Il n'est pas nécessaire de préparer un JDK ou un cache Gradle en local.
 
-- `pull_request_build.yml` — vérifie les tests partagés et les compilations Android, desktop et WASM des PR.
+- `pull_request_build.yml` — vérifie les tests JVM partagés et la compilation de l’APK Android des PR.
 - `build.yml` — lance les tests et produit le Debug APK pour les changements sur `master`.
 - `development-release.yml` — publie la préversion continue `dev` signée à chaque push sur `master`.
 - `release.yml` — publie une version stable signée avec sommes de contrôle et attestation via un tag `v*` ou un lancement manuel.
@@ -172,8 +169,8 @@ figurent dans l'implémentation actuelle sous [`edge/src/`](edge/src/).
 |---|---|
 | `composeApp/` | UI et logique métier partagées (Compose Multiplatform) |
 | `androidApp/` | Enveloppe Android, manifeste, icônes |
-| `desktopApp/` `webApp/` | Enveloppe bureau et web |
-| `server/node/` | Backend auto-hébergé en un seul fichier + tests e2e |
+| `webApp/` | sources historiques du navigateur (Kotlin/Wasm), actuellement sans maintenance ni nouvelle version |
+| `edge/` `edge-pages/` | Worker Cloudflare, API D1 et routes Pages |
 | `docs/` | Site de documentation VitePress |
 | `packages/` | Paquets auxiliaires liés à la plateforme |
 

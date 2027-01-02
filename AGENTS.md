@@ -1,16 +1,16 @@
 # AGENTS.md — 开发任务默认交付到开发版：独立任务分支 → PR → GA 与独立审核 → 主控合并 → 核实发布。严禁直推 `master`。
 
-**应用端范围：只做 Android（2027-01-02 用户明确要求）。** 仅维护、构建、验收和发布安卓应用。不要开发或打包 Desktop 桌面应用（JAR、EXE、DEB 等），不要开发或构建 WASM 浏览器应用；未经用户明确重新授权，不得恢复这两个应用端的 CI、发版或锁文件维护。仓库里保留的相关模块是历史代码，不代表交付目标。`:packages:desktopTest` 和 `:composeApp:desktopTest` 是安卓共享代码的 JVM 单元测试，必须保留；名称中的 `desktop` 不代表要交付电脑端。安卓下载页、静态文档及安卓业务所需的后端照常维护。
+**应用端范围：只做 Android（2027-01-02 用户明确要求）。** 仅维护、构建、验收和发布安卓应用。不要开发或打包 Desktop 桌面应用（JAR、EXE、DEB 等），不要开发或构建 WASM 浏览器应用；未经用户明确重新授权，不得恢复这两个应用端的 CI、发版或锁文件维护。桌面启动模块已移至本地备份；仓库保留的 Web 模块是历史源码，不代表交付目标。`:packages:desktopTest` 和 `:composeApp:desktopTest` 是安卓共享代码的 JVM 单元测试，必须保留；名称中的 `desktop` 不代表要交付电脑端。安卓下载页、静态文档及安卓业务所需的后端照常维护。
 
 **默认自动交付（2027-01-01 用户明确委托）**：每次完成用户要求的仓库修改，除非当次指定仅本地或暂不发布，自动提交并推送独立任务分支、开 PR 到 `master`，由非实现者独立审核当前 SHA，核验 PR 构建、审核回执和所有必需检查通过后 squash 合并。禁止直推 `master`。跟踪相关 GA，核实受影响服务实际部署及开发版发布；未上线明确报告卡点，不把本地修改或合并当成上线。只读、纯数据库数据操作不触发代码部署；稳定版另行确认。
 
-**开始就列全交付步骤。** 修 Bug、改 UI、改单行文案都按 `DSH_WORKFLOW.md` 执行。预览图、本地改动、已提交、已开 PR 或构建通过都只是中间结果。不要等到用户追问才检查是否交付。
+**开始就列全交付步骤。** 修 Bug、改 UI、改单行文案都按第 3 节的分支提交、PR 构建与独立审核、受保护合并、开发版发布四个阶段执行。预览图、本地改动、已提交、已开 PR 或构建通过都只是中间结果。不要等到用户追问才检查是否交付。
 
 **先隔离，再修改。** 核对分支和写集；新任务从最新 `origin/master` 建独立 worktree，续做复用本任务分支。记录启动目录，向子 Agent 传递交付目标和权限边界。工作树不继承未提交规则；若缺少技能，按启动目录的流程交接，不复制到业务分支，不照旧示例直推。
 
 **服从用户限制和宿主权限。** 分析、方案、仅预览、仅本地、纯数据任务不触发远端交付；只要 PR 就止于 PR。提交、推送、合并须有相应明确授权，已获自动交付授权的范围内无需逐步确认。项目规则本身不授予权限。不得擅改保护、凭据、生产数据或发布稳定版。
 
-**交付前必查。** 从启动目录运行 `pwsh -File .dsh/skills/poteto-mode/scripts/delivery-status.ps1 -Worktree <任务目录>`，按结果推进。主控按当前 SHA 核验独立审查、必需检查、实际合并和开发版发布。基线过期重验；监控中断按 run ID 接手。遇到权限或外部阻塞，报告未完成阶段、分支、证据和下一步，禁止把预览或排队当成完成。
+**交付前必查。** 主控按当前 SHA 核验独立审查、必需检查、实际合并和开发版发布，并把 PR、审核者、run ID 与发布附件记入本地台账。协作技能与辅助脚本保留在本地，公开仓库的交付规则以本文为准。基线过期重验；监控中断按 run ID 接手。遇到权限或外部阻塞，报告未完成阶段、分支、证据和下一步，禁止把预览或排队当成完成。
 
 **下文如有冲突，以顶部交付规则为准。** 构建限制见第 0 节，分支交付示例见第 3 节。
 
@@ -54,7 +54,7 @@
 - `gh` 查 run、看日志、下 artifact（见第 4、5 节）。
 - 如果需要理解某个编译错误，读云端日志，而不是重建本地环境。
 
-**DSH Autopilot**：开发任务默认按 `DSH_WORKFLOW.md` 路由到 `.dsh/skills/poteto-mode/playbooks/autopilot-full.md`。Autopilot 只操作范围明确的独立 PR：独立 owner + 不同写集，PR 指向 `master`，PR workflow 当前 head 绿灯、另一 Agent 对同一 SHA 审核通过后才请求 GitHub squash auto-merge。无用户列明的范围不批量处理；不开直推主分支，不动用户未提交工作，不改权限/保护设置来绕过门槛。feature branch 只跑 PR 检查；合并后的 master 才触发开发版发布，需另核对应 run。
+**自动交付**：只操作范围明确的独立 PR：独立 owner + 不同写集，PR 指向 `master`，PR workflow 当前 head 绿灯、另一 Agent 对同一 SHA 审核通过后才请求 GitHub squash auto-merge。无用户列明的范围不批量处理；不开直推主分支，不动用户未提交工作，不改权限/保护设置来绕过门槛。feature branch 只跑 PR 检查；合并后的 master 才触发开发版发布，需另核对应 run。
 
 > 环境事实：`gradlew` 无可执行位，且 `ANDROID_HOME` 为空、没有 Android SDK。这是**设计状态**，不是待修的 bug。别去"修复"它。
 > 早前笔记里的 `/sdcard/...` 是那台**安卓设备**上的路径（FUSE 挂载）；当前检出在 Windows 上，路径见第 1 节。
@@ -70,7 +70,7 @@
 | 默认分支 | `master`                                                                                                                                                                                                                           |
 | 构建身份 | `gh` 已登录 `303562915`（scopes: repo, workflow, read:org, gist）                                                                                                                                                                       |
 
-安卓应用及共享模块：`:androidApp`、`:composeApp`（共享 UI/逻辑）、`:packages`、`:helper`、`:hiddenApiStubs`。历史模块 `:desktopApp`、`:webApp`（wasmJs）不在维护与交付范围内，勿因源码仍在就构建或扩展它们。
+安卓应用及共享模块：`:androidApp`、`:composeApp`（共享 UI/逻辑）、`:packages`、`:helper`、`:hiddenApiStubs`。桌面启动模块仅保留本地备份。历史 `:webApp`（wasmJs）源码是通过 WebUSB / ADB 连接 Android 的 Kotlin/Wasm 浏览器入口，`site/` 是下载站；勿因 Web 源码仍在就构建或扩展它。共享源码中的 `desktopMain` 与 `desktopTest` 用于 JVM 实现和测试，继续保留。AI 协作资料和退役后端仅在本地归档，不重新提交。
 版本号在 `gradle.properties`（当前 `version_code=239` / `version_name=4.3.0`）；发版前以文件为准，别抄这里的数字。
 
 ### 当前后端入口
@@ -116,7 +116,7 @@
 > 当前后端源码与 D1 迁移在 `edge/`，Pages 入口在 `edge-pages/`。查询用 `cloudflare-d1-ops.yml`，迁移用 `edge-d1-migrate.yml`；具体见第 10 节。旧本地档案继续被忽略，不作为现行操作入口。
 
 关键 task（云端跑的，你**不要**在本地跑）：
-`:composeApp:desktopTest`、`:packages:desktopTest`、`:androidApp:assembleDebug`、`:androidApp:assembleRelease`。前两项是共享代码测试；不运行 `:desktopApp:desktopJar` 或 `:webApp:wasmJsBrowserDistribution`。
+`:composeApp:desktopTest`、`:packages:desktopTest`、`:androidApp:assembleDebug`、`:androidApp:assembleRelease`。前两项是共享代码测试；不构建已归档的桌面启动模块或历史 Web 应用。
 
 产物落点：`androidApp/build/outputs/apk/{debug,release}/`（含 `SHA256SUMS.txt`）。
 
@@ -173,7 +173,13 @@ git add -- '<本任务文件>' && git diff --cached --check && git diff --cached
 git commit -m 'fix: <简述修复>' && git push -u origin "HEAD:refs/heads/$branch"
 ```
 
-创建或复用目标为 `master` 的 ready PR。`Pull Request Check` 通过后独立审查，主控按 `merge-controller` 记录回执并重跑当前 Guard。只有获准合并且两个 required checks 均通过后才按审核 SHA 请求 squash auto-merge。合并后跟踪 `build.yml` 与 `development-release.yml`，确认 `Publish rolling prerelease` 实际成功。缺少工作流或审核证据时报告阻塞，禁止改为直推。
+创建或复用目标为 `master` 的 ready PR，按以下步骤完成交付：
+
+1. 确认仓库允许 auto-merge，`master` 仍受 PR gate 与必需检查保护；不更改保护设置。核对当前 PR 的 head/base SHA、写集和未解决讨论。
+2. 等待同一 SHA 的 `Pull Request Check` 共享 JVM 测试、Android 构建与汇总检查全部成功。另一名未参与实现的 Agent 只读审核该 SHA，向主控返回 `PASS <完整 SHA>` 或 `ISSUES`；基线或 head 变化后重新验证。
+3. 主控获得 PASS 后，以仓库 owner 身份发布三行回执：`DSH-REVIEW PASS <完整 SHA>`、`Reviewer: <独立审核者>`、`Run: <成功的 PR 构建 run ID>`。这是现行 Guard 的回执格式。首次 Guard 仅因缺回执失败时，记录回执后重跑同一 run，子 Agent 跟踪新 attempt。
+4. 再核验 `🤖 Validate Android Build` 与 `Autopilot PR Gate` 两项 required checks 均为 success，head/base 未变且 mergeStateStatus 为 CLEAN，才执行 `gh pr merge <PR> -R 303562915/unicanta --squash --auto --match-head-commit <审核 SHA>`。以实际 `MERGED`、`mergedAt` 和 merge commit 为准。
+5. 合并后由子 Agent 跟踪 `build.yml`、`development-release.yml` 及相关部署；确认 `Publish rolling prerelease` 实际成功，并核对 APK 附件包含本次提交。缺少工作流、审核或发布证据时报告阻塞。
 
 约定：
 
@@ -621,7 +627,7 @@ session-tasks/
 4. 读公开列表有问题时核对 `snapshot_metadata`、相应 `*_visible` 视图、本机权威行及客户端离线快照。历史基线不能从已退役后端重新覆盖。
 5. 失败日志与 Actions artifacts 按平台保留期保存；不要恢复每日删除所有 run 的工作流。
 
-`docs/backend-incident-2026-11.md` 仅是旧后端事故档案，其 PostgreSQL 参数、探针与连接方法不适用于当前服务。
+旧后端事故档案仅在本地备份，其 PostgreSQL 参数、探针与连接方法不适用于当前服务。
 
 ---
 

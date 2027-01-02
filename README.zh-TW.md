@@ -17,13 +17,13 @@
 
 上游 Canta 是「選擇應用程式 → 點垃圾桶 → 卸載」。本分支在此基礎上補齊了**卸載前後**的三件事：
 知道自己刪的是什麼（裝置規則 + 社群方案）、刪錯了能看出來（救磚訊號 + 批次護欄）、
-以及**不依賴上游伺服器**（自建遙測後端，可完全離線自託管）。
+以及**不依賴上游伺服器**（本專案使用 Cloudflare 服務提供選用遙測與社群功能）。
 
 | 方向 | 上游 | 本 fork |
 |---|---|---|
 | 介面語言 | 英文為主 | 中文全量翻譯，應用程式名稱與設定項目都是中文 |
 | 應用程式 ID | `io.github.samolego.canta` | `io.github.a303562915.unicanta` |
-| 遙測後端 | 上游伺服器 | Cloudflare Workers + D1；`server/node` 保留為獨立參考實作 |
+| 遙測後端 | 上游伺服器 | Cloudflare Workers + D1 |
 | 卸載建議 | 通用 debloat 清單 | 按 **品牌 / 機型 / ROM 版本** 判定的安全規則 |
 | 救磚訊號 | 無 | 新增 `restored` 事件（build 未變卻被裝回 = 人工救磚），單獨計入評分 |
 | 批次卸載 | 直接執行 | 大批次前彈出警告，列出「上一批之後新裝的套件」 |
@@ -45,8 +45,6 @@
 | `GET /api/v1/package-scores` | 從 D1 讀取全域彙總的應用程式套件評分 |
 
 按 ROM 區分的評分也會使用公開的離線快照。用戶端不再提供舊資料庫端點或 API key 建置參數；建置與驗證統一在 GitHub Actions 執行。
-
-[`server/node/`](server/node/) 保留為原遙測協定的獨立 SQLite 實作，供個別部署時參考；目前應用程式使用上面的 Cloudflare 介面。
 
 **Proof of Work 與用戶端 `util/Pow.kt` 一致**，伺服器端不需要信任用戶端上報：
 
@@ -114,7 +112,7 @@ survived >= 50% 且上面 <= 2%                -> SAFE
 
 - 自有 `applicationId`，release 開 R8 壓縮並補齊缺失的 keep 規則；
 - Gradle wrapper 下載加逾時，避免 CI 卡死在拉 distribution；
-- `pull_request_build.yml` — 為 PR 檢查共用測試及 Android、桌面與 WASM 建置。
+- `pull_request_build.yml` — 為 PR 檢查共用 JVM 測試及 Android APK 建置。
 - `build.yml` — 為 `master` 上的變更執行測試並產生 Debug APK。
 - `development-release.yml` — push 到 `master` 後發布持續更新的簽章 `dev` 開發版。
 - `release.yml` — 透過 `v*` tag 或手動觸發發布簽章穩定版、校驗和與來源證明。
@@ -138,7 +136,7 @@ survived >= 50% 且上面 <= 2%                -> SAFE
 
 **不在本機建置**：所有建置與驗證都在 GitHub Actions 執行，無須在本機準備 JDK 或 Gradle 快取。
 
-- `pull_request_build.yml` — 為 PR 檢查共用測試及 Android、桌面與 WASM 建置。
+- `pull_request_build.yml` — 為 PR 檢查共用 JVM 測試及 Android APK 建置。
 - `build.yml` — 為 `master` 上的變更執行測試並產生 Debug APK。
 - `development-release.yml` — push 到 `master` 後發布持續更新的簽章 `dev` 開發版。
 - `release.yml` — 透過 `v*` tag 或手動觸發發布簽章穩定版、校驗和與來源證明。
@@ -156,12 +154,16 @@ Cloudflare 後端測試。目前後端結構與維運說明見 [`edge/README.md`
 
 ## 目錄
 
+目前官方建置與發佈僅面向 Android（`androidApp/`）。`webApp/` 保留歷史 Kotlin/Wasm
+瀏覽器介面的原始碼，透過 WebUSB 與 ADB 管理 USB 連接的 Android 裝置；這套瀏覽器實作
+目前不維護、不發佈應用程式。APK 下載頁與公開資料快照位於 `site/`。
+
 | 路徑 | 內容 |
 |---|---|
 | `composeApp/` | 共享 UI 與業務邏輯（Compose Multiplatform） |
 | `androidApp/` | Android 殼、清單、圖示 |
-| `desktopApp/` `webApp/` | 桌面與 web 殼 |
-| `server/node/` | 單檔案自託管後端 + e2e 測試 |
+| `webApp/` | 歷史 Kotlin/Wasm 瀏覽器原始碼，目前不維護、不發佈應用程式 |
+| `edge/` `edge-pages/` | Cloudflare Worker、D1 API 與 Pages 路由 |
 | `docs/` | VitePress 文件站 |
 | `packages/` | 平台相關輔助套件 |
 
