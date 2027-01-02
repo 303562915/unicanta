@@ -302,9 +302,11 @@ const ROUTES = {
     domain: "crowd_airports",
     table: "crowd_airports_snapshot",
     view: "crowd_airports_visible",
+    cache: false,
     select: `id,name,url,summary,share,author,author_id,target,status,created_at,updated_at,period,total_price,details,group_id,joined`,
     orderBy: "source_id_order DESC",
     params: SNAPSHOT_PARAMS,
+    failClosedOnViewError: true,
   },
   // "Can this package be removed?" — three counts per package, no voter and no device column.
   packageVotes: {
@@ -938,8 +940,9 @@ export async function readSnapshot(request, env, kind) {
     try {
       result = await fetchListRows(env, source, route, where, binds, limit, route.orderBy, planKeySource);
     } catch (error) {
-      // 0015 还没应用时视图不存在。这个顺序问题是真实存在的：代码先上、迁移在额度恢复后才跑，
-      // 而「视图不存在」不该把整个域变成 503 —— 退回投影表即可，只是暂时看不见本机刚写的行。
+      // 机场归档依赖合并视图过滤，退回原始投影会重新公开已归档项。
+      if (route.failClosedOnViewError) return unavailable(request, { allowStale: false });
+      // 0015 还没应用时视图不存在。对没有额外管理过滤的旧域，可以暂时退回投影表。
       if (!route.view) throw error;
       // 0101 之前没有 airport_entry_order 表时退回旧排序，避免机场列表整页 503。
       const fallbackOrderBy = kind === "airportEntries" ? "source_id_order DESC" : route.orderBy;

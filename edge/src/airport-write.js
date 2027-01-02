@@ -202,19 +202,28 @@ const SUBSCRIPTION_SEEN_SQL = `
 `;
 
 const CROWD_LOCAL_SQL = `SELECT id, name, author_id, status, target, group_id, created_at FROM crowd_airports WHERE id = ?`;
-const CROWD_SNAPSHOT_SQL = `
-  SELECT id, name, author_id, status, target, "joined" AS joined_count, group_id, created_at
-    FROM crowd_airports_snapshot WHERE id = ?
+const CROWD_STATE_SQL = `
+  SELECT id, name, author_id, status, target, joined, group_id, created_at
+    FROM crowd_airports_visible WHERE id = ?
 `;
+const CROWD_NAME_MATCH = `(lower(c.name) = lower(?)
+  OR EXISTS (SELECT 1 FROM crowd_airports raw WHERE raw.id = c.id AND lower(raw.name) = lower(?))
+  OR EXISTS (SELECT 1 FROM crowd_airports_snapshot raw WHERE raw.id = c.id AND lower(raw.name) = lower(?)))`;
 const CROWD_BY_NAME_SQL = `
-  SELECT id, group_id, created_at FROM crowd_airports
-   WHERE author_id = ? AND lower(name) = lower(?)
-   ORDER BY created_at DESC LIMIT 1
+  SELECT c.id, c.group_id, c.created_at, c.archived,
+         EXISTS (SELECT 1 FROM crowd_airport_admin_overrides o WHERE o.crowd_id = c.id) AS managed
+    FROM crowd_airports_admin_visible c
+   WHERE c.author_id = ? AND ${CROWD_NAME_MATCH}
+     AND EXISTS (SELECT 1 FROM crowd_airports local WHERE local.id = c.id)
+   ORDER BY c.created_at DESC LIMIT 1
 `;
 const CROWD_HISTORICAL_SQL = `
-  SELECT id, group_id, created_at FROM crowd_airports_snapshot
-   WHERE author_id = ? AND lower(name) = lower(?)
-   ORDER BY created_at DESC LIMIT 1
+  SELECT c.id, c.group_id, c.created_at, c.archived,
+         EXISTS (SELECT 1 FROM crowd_airport_admin_overrides o WHERE o.crowd_id = c.id) AS managed
+    FROM crowd_airports_admin_visible c
+   WHERE c.author_id = ? AND ${CROWD_NAME_MATCH}
+     AND NOT EXISTS (SELECT 1 FROM crowd_airports local WHERE local.id = c.id)
+   ORDER BY c.created_at DESC LIMIT 1
 `;
 // 合买群在 D1 的 `conversations` 里（见下面 createCrowdGroup）；这里存 `group_id`。
 const CROWD_INSERT_SQL = `
@@ -223,24 +232,38 @@ const CROWD_INSERT_SQL = `
     details, group_id, created_at, updated_at
   ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?, ?)
 `;
+const CROWD_CLAIM_SQL = `
+  INSERT INTO crowd_airports (
+    id, name, url, share, summary, author, author_id, target, status, period, total_price,
+    details, group_id, created_at, updated_at
+  ) SELECT ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?, ?
+     WHERE NOT EXISTS (SELECT 1 FROM crowd_airport_admin_overrides o WHERE o.crowd_id = ?)
+       AND NOT EXISTS (SELECT 1 FROM crowd_airport_admin_archive a WHERE a.crowd_id = ? AND a.archived = 1)
+`;
 const CROWD_SET_GROUP_SQL = `UPDATE crowd_airports SET group_id = ? WHERE id = ?`;
 const CROWD_UPDATE_SQL = `
   UPDATE crowd_airports
      SET url = ?, share = ?, summary = ?, author = ?, target = ?, period = ?,
          total_price = coalesce(?, total_price), details = ?, updated_at = ?
    WHERE id = ?
+     AND NOT EXISTS (SELECT 1 FROM crowd_airport_admin_overrides o WHERE o.crowd_id = crowd_airports.id)
+     AND NOT EXISTS (SELECT 1 FROM crowd_airport_admin_archive a WHERE a.crowd_id = crowd_airports.id AND a.archived = 1)
 `;
+// 旧同步桥读取原表。只固化未托管团的成团状态，写入时再次确认可见性和人数。
 const CROWD_FUND_SQL = `
-  UPDATE crowd_airports SET status = 'funded', updated_at = ? WHERE id = ? AND status = 'open'
+  UPDATE crowd_airports SET status = 'funded', updated_at = ?
+   WHERE id = ? AND status = 'open'
+     AND NOT EXISTS (SELECT 1 FROM crowd_airport_admin_overrides o WHERE o.crowd_id = crowd_airports.id)
+     AND EXISTS (SELECT 1 FROM crowd_airports_visible c
+                  WHERE c.id = crowd_airports.id AND c.status = 'funded' AND c.joined >= c.target)
 `;
 const PLEDGE_INSERT_SQL = `
-  INSERT INTO crowd_airport_pledges (crowd_id, owner, created_at) VALUES (?, ?, ?)
+  INSERT INTO crowd_airport_pledges (crowd_id, owner, created_at)
+  SELECT ?, ?, ? WHERE EXISTS (
+    SELECT 1 FROM crowd_airports_visible c
+     WHERE c.id = ? AND c.status <> 'closed'
+  )
   ON CONFLICT(crowd_id, owner) DO NOTHING
-`;
-// 认筹净增量：当前 local 认筹数减去属于快照基线的 local 认筹数（`baseline_present = 1`）。
-const PLEDGE_COUNT_SQL = `
-  SELECT count(*) - coalesce(sum(baseline_present), 0) AS joined
-    FROM crowd_airport_pledges WHERE crowd_id = ?
 `;
 
 // 父评论可能在本地 `comments`，也可能只在上游影子表里（机场评论在 Supabase 时代就有人写过）。
@@ -861,7 +884,7 @@ function beijingDate(value) {
  * 客户端拿不到群，或者拿到的旧群（导入的 101）里没有自己 → 进群后发不了消息。
  * 失败返回 null，众筹本身照常成功。
  */
-async function createCrowdGroup(env, title, author, at, basisAt = at) {
+async function createCrowdGroup(env, title, author, at, basisAt = at, crowdId) {
   try {
     const id = await allocateChatId(env, "next_conversation");
     const name = String(title ?? "").trim() || "合买群";
@@ -869,17 +892,21 @@ async function createCrowdGroup(env, title, author, at, basisAt = at) {
     const statements = [
       env.DB.prepare(
         `INSERT INTO conversations (id, kind, title, created_by, created_at, last_message_at, announcement, invite_code, intro, allow_image, avatar)
-         VALUES (?1, 'group', ?2, ?3, ?4, ?4, '', NULL, '', 0, '')`,
-      ).bind(id, clean, author || "", at),
+         SELECT ?1, 'group', ?2, ?3, ?4, ?4, '', NULL, '', 0, ''
+          WHERE EXISTS (SELECT 1 FROM crowd_airports_visible WHERE id = ?5)`,
+      ).bind(id, clean, author || "", at, crowdId),
     ];
     if (author) {
       statements.push(env.DB.prepare(
         `INSERT INTO conversation_members (conversation_id, member, member_name, joined_at, last_read_at, pinned_at, muted, nickname, folded, typing_at)
-         VALUES (?1, ?2, ?3, ?4, ?4, NULL, 0, '', 0, NULL) ON CONFLICT(conversation_id, member) DO NOTHING`,
-      ).bind(id, author, await principalName(env, author), at));
+         SELECT ?1, ?2, ?3, ?4, ?4, NULL, 0, '', 0, NULL
+          WHERE EXISTS (SELECT 1 FROM conversations WHERE id = ?1)
+            AND EXISTS (SELECT 1 FROM crowd_airports_visible WHERE id = ?5)
+         ON CONFLICT(conversation_id, member) DO NOTHING`,
+      ).bind(id, author, await principalName(env, author), at, crowdId));
     }
-    await env.DB.batch(statements);
-    return id;
+    const results = await env.DB.batch(statements);
+    return Number(results?.[0]?.meta?.changes ?? 0) === 1 ? id : null;
   } catch {
     return null;
   }
@@ -894,10 +921,13 @@ async function addCrowdMember(env, groupId, member, at, crowd) {
   const title = `${crowd.name || '合买群'} ${beijingDate(created)}`.slice(0, 120);
   await env.DB.batch([
     env.DB.prepare(`INSERT INTO conversations (id, kind, title, created_by, created_at, last_message_at)
-      VALUES (?1, 'group', ?2, ?3, ?4, ?5) ON CONFLICT(id) DO NOTHING`).bind(id, title, author, created, at),
+      SELECT ?1, 'group', ?2, ?3, ?4, ?5
+       WHERE EXISTS (SELECT 1 FROM crowd_airports_visible WHERE id = ?6)
+      ON CONFLICT(id) DO NOTHING`).bind(id, title, author, created, at, String(crowd.id)),
     env.DB.prepare(`INSERT INTO conversation_members (conversation_id, member, member_name, joined_at, last_read_at)
       SELECT ?1, ?2, ?3, ?4, ?4 FROM conversations WHERE id = ?1 AND kind = 'group' AND created_by = ?5
-      ON CONFLICT(conversation_id, member) DO NOTHING`).bind(id, member, await principalName(env, member), at, author),
+        AND EXISTS (SELECT 1 FROM crowd_airports_visible WHERE id = ?6)
+      ON CONFLICT(conversation_id, member) DO NOTHING`).bind(id, member, await principalName(env, member), at, author, String(crowd.id)),
   ]);
   const confirmed = await env.DB.prepare(`SELECT c.id FROM conversations c JOIN conversation_members m ON m.conversation_id = c.id
     WHERE c.id = ?1 AND c.kind = 'group' AND c.created_by = ?2 AND m.member = ?3`).bind(id, author, member).first();
@@ -935,21 +965,34 @@ async function claimCrowdRow(env, id, at) {
 }
 
 /** 发起一团众筹：`{id, group_id}` / `null`（名字空）。同一发起人 + 同名是改，不是又挂一团。 */
+async function crowdByName(env, sql, owner, name) {
+  return env.DB.prepare(sql).bind(owner, name, name, name).first();
+}
+
+function crowdEditConflict(row) {
+  if (row?.archived) return reply({ error: "crowd_archived", message: "该众筹已归档，请联系管理员恢复后再修改" }, 409);
+  if (row?.managed) return reply({ error: "crowd_managed", message: "该众筹已由管理员调整，请联系管理员修改" }, 409);
+  return null;
+}
+
 async function addCrowd(env, identity, parsed, now) {
   if (parsed.name === "") return literalReply("null");
   const stamp = canonicalUtc(now);
 
-  const existing = await baselineFirst(env, CROWD_BY_NAME_SQL, [identity.userId, parsed.name]);
+  const existing = await crowdByName(env, CROWD_BY_NAME_SQL, identity.userId, parsed.name);
   if (existing) {
+    const conflict = crowdEditConflict(existing);
+    if (conflict) return conflict;
     const id = String(existing.id);
-    await env.DB.prepare(CROWD_UPDATE_SQL).bind(
+    const update = await env.DB.prepare(CROWD_UPDATE_SQL).bind(
       parsed.url, parsed.share, parsed.summary, parsed.author, parsed.target, parsed.period,
       parsed.total, parsed.details, stamp, id,
     ).run();
+    if (Number(update?.meta?.changes ?? 0) !== 1) return reply({ error: "crowd_managed", message: "众筹状态已改变，请刷新后联系管理员" }, 409);
     let groupId = existing.group_id === null || existing.group_id === undefined ? null : Number(existing.group_id);
     if (groupId === null) {
       // 老团（D1 时代之前 / 还没建群）：改的时候顺手把群补上，发起人进去。
-      groupId = await createCrowdGroup(env, parsed.name, identity.userId, stamp, existing.created_at ?? stamp);
+      groupId = await createCrowdGroup(env, parsed.name, identity.userId, stamp, existing.created_at ?? stamp, id);
       if (groupId !== null) {
         try {
           await env.DB.prepare(CROWD_SET_GROUP_SQL).bind(String(groupId), id).run();
@@ -965,21 +1008,26 @@ async function addCrowd(env, identity, parsed, now) {
   }
 
   // 投影里同名的老团：同 `addEntry`，认领它的 id，读侧由并集视图盖住投影那条。
-  const historical = await baselineFirst(env, CROWD_HISTORICAL_SQL, [identity.userId, parsed.name]);
+  const historical = await crowdByName(env, CROWD_HISTORICAL_SQL, identity.userId, parsed.name);
   if (historical) {
+    const conflict = crowdEditConflict(historical);
+    if (conflict) return conflict;
     const id = String(historical.id);
     try {
-      const result = await env.DB.prepare(CROWD_INSERT_SQL).bind(
+      const result = await env.DB.prepare(CROWD_CLAIM_SQL).bind(
         id, parsed.name, parsed.url, parsed.share, parsed.summary, parsed.author, identity.userId,
         parsed.target, parsed.period, parsed.total, parsed.details, null,
-        normalizeUtc(historical.created_at, stamp), stamp,
+        normalizeUtc(historical.created_at, stamp), stamp, id, id,
       ).run();
+      if (Number(result?.meta?.changes ?? 0) !== 1) {
+        return reply({ error: "crowd_managed", message: "众筹状态已改变，请刷新后联系管理员" }, 409);
+      }
       if (Number(result?.meta?.changes ?? 0) === 1) {
         let groupId = historical.group_id === null || historical.group_id === undefined
           ? null
           : Number(historical.group_id);
         if (groupId === null) {
-          groupId = await createCrowdGroup(env, parsed.name, identity.userId, stamp, historical.created_at ?? stamp);
+          groupId = await createCrowdGroup(env, parsed.name, identity.userId, stamp, historical.created_at ?? stamp, id);
           if (groupId !== null) {
             try {
               await env.DB.prepare(CROWD_SET_GROUP_SQL).bind(String(groupId), id).run();
@@ -1009,7 +1057,7 @@ async function addCrowd(env, identity, parsed, now) {
       ).run();
       if (Number(result?.meta?.changes ?? 0) === 1) {
         // 发起时就建群、发起人先在里面（与 Supabase 原文 20261130200000 一致）。
-        const groupId = await createCrowdGroup(env, parsed.name, identity.userId, stamp);
+        const groupId = await createCrowdGroup(env, parsed.name, identity.userId, stamp, stamp, id);
         if (groupId !== null) {
           try {
             await env.DB.prepare(CROWD_SET_GROUP_SQL).bind(String(groupId), id).run();
@@ -1031,44 +1079,52 @@ async function addCrowd(env, identity, parsed, now) {
  * 同一个身份重复点是**一次**（主键挡着）；凑够人数就把这一团标成 funded。
  * 认筹成功立刻进合买群（没有群就现建），和 Supabase 原文一致。
  */
+async function crowdAdminState(env, id) {
+  // Both pre-migration and current public views exist. Unexpected view errors must fail closed.
+  return env.DB.prepare(CROWD_STATE_SQL).bind(id).first();
+}
+
+async function insertCrowdPledge(env, id, owner, at) {
+  const result = await env.DB.prepare(PLEDGE_INSERT_SQL).bind(id, owner, at, id).run();
+  const existing = await env.DB.prepare("SELECT 1 AS ok FROM crowd_airport_pledges WHERE crowd_id = ? AND owner = ?")
+    .bind(id, owner).first();
+  return { accepted: Boolean(existing?.ok), inserted: Number(result?.meta?.changes ?? 0) > 0 };
+}
+
 async function addPledge(env, identity, parsed, now) {
+  // 认筹和管理端列表共用合并视图：管理员改过目标/状态时采用有效值，归档项直接视为不存在。
+  const effective = await crowdAdminState(env, parsed.id);
+  if (!effective || effective.archived) return literalReply("null");
+  if (String(effective.status) === "closed") return literalReply("null");
+
   const local = await baselineFirst(env, CROWD_LOCAL_SQL, [parsed.id]);
-  // 投影也查：认领过的团本机也有一行，但状态 / 基线人数以投影那份为准。
-  const base = await baselineFirst(env, CROWD_SNAPSHOT_SQL, [parsed.id]);
-  if (!local && !base) return literalReply("null");
-
-  const localClosed = local && String(local.status) === "closed";
-  const baseClosed = base && String(base.status) === "closed";
-  if (localClosed || baseClosed) return literalReply("null");
-
   const stamp = canonicalUtc(now);
-  await env.DB.prepare(PLEDGE_INSERT_SQL).bind(parsed.id, identity.userId, stamp).run();
-
-  const mine = await env.DB.prepare(PLEDGE_COUNT_SQL).bind(parsed.id).first();
-  const localCount = Number(mine?.joined ?? 0);
-  // localCount 已是净增量（0044）：认领过的投影团叠加投影基线，基线旧认筹不会重复计。
-  const joined = (base === null || base === undefined ? 0 : Number(base.joined_count ?? 0)) + localCount;
-  const target = Number(local?.target ?? base?.target ?? 0);
-
-  let status = local && String(local.status) !== "open" ? String(local.status) : String(base?.status ?? "open");
-  if (status === "open" && joined >= target) {
-    status = "funded";
-    if (local) {
-      try {
-        await env.DB.prepare(CROWD_FUND_SQL).bind(stamp, parsed.id).run();
-      } catch {
-        // 状态写不进去也要照实回 funded：客户端据此把按钮换成「进群」。
-      }
+  const insertion = await insertCrowdPledge(env, parsed.id, identity.userId, stamp);
+  if (!insertion.accepted) return literalReply("null");
+  const current = await crowdAdminState(env, parsed.id);
+  if (!current || current.archived || String(current.status) === "closed") {
+    if (insertion.inserted) {
+      await env.DB.prepare("DELETE FROM crowd_airport_pledges WHERE crowd_id = ? AND owner = ? AND baseline_present = 0")
+        .bind(parsed.id, identity.userId).run();
     }
+    return literalReply("null");
   }
 
-  let groupId = local?.group_id ?? base?.group_id ?? null;
+  const joined = Number(current.joined ?? 0);
+  const target = Number(current.target ?? 0);
+  const status = String(current.status ?? (joined >= target ? "funded" : "open"));
+  if (local?.status === "open" && status === "funded") {
+    try {
+      await env.DB.prepare(CROWD_FUND_SQL).bind(stamp, parsed.id).run();
+    } catch {
+      // 认筹已落库，兼容写回失败仍按公开视图返回实际进度。
+    }
+  }
+  let groupId = current.group_id ?? null;
   if (groupId === null || groupId === undefined) {
-    // 只有投影里有的老团先认领进 crowd_airports，否则群号没地方记，每认筹一次都会再建一个群。
+    // 只有投影里的老团需要认领本地行来保存新建/复用的群号。
     if (!local) await claimCrowdRow(env, parsed.id, stamp);
-    const title = String(local?.name ?? base?.name ?? "合买群");
-    const author = String(local?.author_id ?? base?.author_id ?? "");
-    groupId = await createCrowdGroup(env, title, author, stamp, String(local?.created_at ?? base?.created_at ?? stamp));
+    groupId = await createCrowdGroup(env, current.name, current.author_id, stamp, current.created_at ?? stamp, parsed.id);
     if (groupId !== null) {
       try {
         await env.DB.prepare(CROWD_SET_GROUP_SQL).bind(String(groupId), parsed.id).run();
@@ -1079,7 +1135,7 @@ async function addPledge(env, identity, parsed, now) {
   }
   if (groupId !== null && groupId !== undefined) {
     // 导入的老群（如 101）里只有旧成员：认筹的人现在补进去，否则进群发不了消息。
-    await addCrowdMember(env, groupId, identity.userId, stamp, local ?? base);
+    await addCrowdMember(env, groupId, identity.userId, stamp, current);
     if (local && (local.group_id === null || local.group_id === undefined)) {
       try {
         await env.DB.prepare(CROWD_SET_GROUP_SQL).bind(String(groupId), parsed.id).run();
