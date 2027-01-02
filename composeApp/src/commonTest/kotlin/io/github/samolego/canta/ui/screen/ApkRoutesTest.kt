@@ -8,6 +8,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
@@ -37,6 +38,117 @@ class ApkRoutesTest {
 
     @Test fun fastRouteMovesFirstWithoutDroppingFallbacks() {
         assertEquals(listOf("direct", "mirror", "proxy"), prioritizeApkRoute(listOf("mirror", "proxy", "direct"), "direct"))
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun preferredReachableRouteWinsWithinItsPriorityWindow() = runTest {
+        val urls = listOf("direct", "proxy", "mirror")
+        val routes = raceApkRoutes(urls) { url ->
+            delay(if (url == "direct") 300L else 50L)
+            true
+        }
+        assertEquals(urls, routes)
+        assertEquals(300L, testScheduler.currentTime)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun hangingPreferredRouteOnlyDelaysReachableBackupForPriorityWindow() = runTest {
+        val cancelled = mutableSetOf<String>()
+        val routes = raceApkRoutes(listOf("direct", "proxy", "mirror")) { url ->
+            if (url == "proxy") {
+                delay(50L)
+                true
+            } else {
+                try {
+                    awaitCancellation()
+                } finally {
+                    cancelled += url
+                }
+            }
+        }
+        assertEquals(listOf("proxy", "direct", "mirror"), routes)
+        assertEquals(450L, testScheduler.currentTime)
+        assertEquals(setOf("direct", "mirror"), cancelled)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun priorityWindowStartsWhenTheFirstBackupBecomesReachable() = runTest {
+        val urls = listOf("direct", "proxy")
+        val routes = raceApkRoutes(urls) { url ->
+            delay(if (url == "direct") 700L else 500L)
+            true
+        }
+        assertEquals(urls, routes)
+        assertEquals(700L, testScheduler.currentTime)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun reachableBackupSurvivesTheOverallProbeDeadline() = runTest {
+        val routes = raceApkRoutes(listOf("direct", "proxy")) { url ->
+            if (url == "proxy") {
+                delay(2900L)
+                true
+            } else {
+                awaitCancellation()
+            }
+        }
+        assertEquals(listOf("proxy", "direct"), routes)
+        assertEquals(3000L, testScheduler.currentTime)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun failedPreferredRouteReleasesItsPriorityWindowImmediately() = runTest {
+        val routes = raceApkRoutes(listOf("direct", "proxy")) { url ->
+            delay(if (url == "direct") 25L else 50L)
+            url == "proxy"
+        }
+        assertEquals(listOf("proxy", "direct"), routes)
+        assertEquals(50L, testScheduler.currentTime)
+    }
+
+    @Test fun noReachableProbeKeepsOriginalRouteOrder() = runTest {
+        val urls = listOf("direct", "proxy", "mirror")
+        assertEquals(urls, raceApkRoutes(urls) { false })
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun probeBudgetIncludesPriorityWindowAndCancelsAllProbes() = runTest {
+        val urls = listOf("direct", "proxy", "mirror")
+        val cancelled = mutableSetOf<String>()
+        val routes = raceApkRoutes(urls) { url ->
+            try {
+                awaitCancellation()
+            } finally {
+                cancelled += url
+            }
+        }
+        assertEquals(urls, routes)
+        assertEquals(3000L, testScheduler.currentTime)
+        assertEquals(urls.toSet(), cancelled)
+    }
+
+    @Test fun cancellingRouteRaceWaitsForProbeCleanup() = runTest {
+        val urls = listOf("direct", "proxy")
+        val started = mutableSetOf<String>()
+        val cancelled = mutableSetOf<String>()
+        val allStarted = CompletableDeferred<Unit>()
+        val result = async {
+            raceApkRoutes(urls) { url ->
+                started += url
+                if (started.size == urls.size) allStarted.complete(Unit)
+                try {
+                    awaitCancellation()
+                } finally {
+                    withContext(NonCancellable) {
+                        delay(25L)
+                        cancelled += url
+                    }
+                }
+            }
+        }
+        allStarted.await()
+        result.cancelAndJoin()
+        assertEquals(urls.toSet(), cancelled)
     }
 
     @Test fun lateManualClickCannotOverrideAutomaticSwitchDuringTransferCleanup() = runTest {

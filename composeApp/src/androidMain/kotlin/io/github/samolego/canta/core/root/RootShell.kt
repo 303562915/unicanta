@@ -6,6 +6,7 @@ import io.github.samolego.canta.util.LogUtils
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
@@ -182,7 +183,10 @@ class RootShellSession {
                 val timedOut = AtomicBoolean(false)
                 // The read below blocks, so a timeout has to close the pipe rather than wrap the
                 // read: a watchdog ends it, and the caller hears "no answer" instead of hanging.
-                val watchdog = launch(Dispatchers.IO) {
+                // A cancelled caller can still be blocked in readLine. Keep its deadline alive
+                // until that read finishes, as the streaming command path below does.
+                val watchdogScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+                val watchdog = watchdogScope.launch {
                     delay(timeoutMs)
                     timedOut.set(true)
                     closeIfSame(started)
@@ -223,7 +227,10 @@ class RootShellSession {
                     close()
                     ShellResult(-1, "", e.toString())
                 } finally {
-                    watchdog.cancel()
+                    watchdogScope.cancel()
+                    // Finish a timeout already closing this process before releasing the command
+                    // lock, so a later command can safely reuse the same root session.
+                    withContext(NonCancellable) { watchdog.join() }
                 }
             }
         }
