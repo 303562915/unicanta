@@ -1266,16 +1266,21 @@ describe("content write — 改方案的说明", () => {
   });
 
   it("rate limits the 21st note write in the same minute", async () => {
-    const db = new FakeD1();
-    const id = db.seedPlan();
-    for (let index = 0; index < 20; index += 1) {
-      const ok = await call(db, PLAN_NOTE, { body: { p_id: Number(id), p_note: `第 ${index} 版` } });
-      expect(ok.status).toBe(200);
-    }
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2027-01-02T10:00:30.000Z"));
+    try {
+      const db = new FakeD1();
+      const id = db.seedPlan();
+      for (let index = 0; index < 20; index += 1) {
+        const ok = await call(db, PLAN_NOTE, { body: { p_id: Number(id), p_note: `第 ${index} 版` } });
+        expect(ok.status).toBe(200);
+      }
 
-    const limited = await call(db, PLAN_NOTE, { body: { p_id: Number(id), p_note: "第 21 版" } });
-    expect(limited.status).toBe(429);
-    expect((await limited.json()).error).toBe("rate_limited");
+      const limited = await call(db, PLAN_NOTE, { body: { p_id: Number(id), p_note: "第 21 版" } });
+      expect(limited.status).toBe(429);
+      expect((await limited.json()).error).toBe("rate_limited");
+    } finally {
+      clock.mockRestore();
+    }
   });
 });
 

@@ -8,6 +8,7 @@ const MIGRATIONS = readdirSync(new URL("../migrations/", import.meta.url))
   .filter(name => name.endsWith(".sql")).sort()
   .map(name => readFileSync(new URL(`../migrations/${name}`, import.meta.url), "utf8"));
 const NOW = Date.parse("2027-01-02T10:00:00.000Z");
+const APPLICATION_CREATED = "2027-01-02T10:00:00.000Z";
 const STAMP = "2027-01-02T10:00:00.000000Z";
 const OWNER = "10001";
 const APPS = [{ name: "私人文献阅读器", packageName: "org.example.private.reader" }];
@@ -132,7 +133,7 @@ describe("research review notifications — real migrated SQLite", () => {
       .run(OWNER, "legacy-notification@example.com", STAMP);
     if (condition !== "missing") account(OWNER, condition === "blank" ? "   "
       : condition === "header_injection" ? "user@example.com\r\nBcc: other@example.com" : "verified@example.com");
-    if (condition === "banned") db.prepare("INSERT INTO identity_ban (user_id, created_at) VALUES (?, ?)").run(OWNER, STAMP);
+    if (condition === "banned") db.prepare("INSERT INTO identity_ban (user_id, created_at) VALUES (?, ?)").run(OWNER, APPLICATION_CREATED);
     const sendMail = vi.fn();
     expect(await deliver(sendMail)).toEqual({ sent: 0, failed: 1 });
     expect(sendMail).not.toHaveBeenCalled();
