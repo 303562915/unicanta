@@ -18,9 +18,8 @@ hero:
       text: View on GitHub
       link: https://github.com/303562915/unicanta
     - theme: brand
-      text: Open web app
-      link: /app/
-      target: _self
+      text: Download Android APK
+      link: /download
 
 features:
   - icon: 🛡️

@@ -13,17 +13,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Android and WASM previously exhausted the same Kotlin compiler heap.
-  # Separate runners isolate their daemons, while keeping desktop tests and Jar together.
+  # Keep shared JVM tests and Android APK compilation on separate runners.
+  # desktopTest is a shared-code test target, not a desktop application build.
   build:
     name: PR / ${{ matrix.platform }}
     runs-on: ubuntu-latest
-    # WASM production optimization alone can take over 38 minutes.
-    timeout-minutes: ${{ matrix.platform == 'wasm' && 90 || 45 }}
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        platform: [desktop, android, wasm]
+        platform: [tests, android]
     steps:
       - name: ⬇️ Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -40,17 +39,13 @@ jobs:
       - name: 🔧 Make gradlew executable
         run: chmod +x gradlew
 
-      - name: 🔍 Run tests and build desktop Jar
-        if: matrix.platform == 'desktop'
-        run: ./gradlew :packages:desktopTest :composeApp:desktopTest :desktopApp:desktopJar --no-daemon --stacktrace
+      - name: 🔍 Run shared JVM unit tests
+        if: matrix.platform == 'tests'
+        run: ./gradlew :packages:desktopTest :composeApp:desktopTest --no-daemon --stacktrace
 
       - name: 🏗️ Verify debug build
         if: matrix.platform == 'android'
         run: ./gradlew :androidApp:assembleDebug --no-daemon --stacktrace
-
-      - name: Build WASM distribution
-        if: matrix.platform == 'wasm'
-        run: ./gradlew :webApp:wasmJsBrowserDistribution --no-daemon --stacktrace --no-parallel -Pkotlin.daemon.jvmargs=-Xmx6144m
 
       - name: 📦 Upload debug APK
         if: matrix.platform == 'android'
@@ -69,5 +64,5 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - name: Require all platforms
+      - name: Require shared tests and Android build
         run: test "${{ needs.build.result }}" = success
