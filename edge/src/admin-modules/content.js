@@ -599,7 +599,7 @@ async function sharedPlanModerate(env, payload, ctx) {
     reason, before: { hidden: Boolean(before?.hidden), reason: before?.reason ?? "" },
     after: { hidden, reason, title: String(existing.title ?? "").slice(0, 60) },
   });
-  return json({ ok: true, id, hidden, note: "客户端读路径的隐藏接入由主代理处理；本动作仅写后台审核表。" });
+  return json({ ok: true, id, hidden, note: "方案审核状态已保存。" });
 }
 
 async function sharedPlanCommentModerate(env, payload, ctx) {

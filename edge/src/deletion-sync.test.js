@@ -3,8 +3,7 @@ import { deletionSyncWrite } from "./deletion-sync.js";
 import { hmacFingerprint } from "./identity.js";
 
 // 这个替身只验证「分支、参数绑定、返回形状」，不证明 SQL 本身 ——
-// 表结构、CHECK、去重与可见性口径由 session-tasks/edge-deletion-sync-probe.mjs 用真实 SQLite
-// （node:sqlite，与 D1 同引擎）跑 0001…0028 来验。
+// 表结构、CHECK、去重与可见性口径需要由真实 SQLite 集成检查另行验证。
 
 const HMAC_SECRET = "fixture-identity-hmac-secret-at-least-32-chars";
 const TOKEN = "0123456789abcdef0123456789abcdef";

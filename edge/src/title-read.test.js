@@ -5,8 +5,7 @@ import { hmacFingerprint } from "./identity.js";
 import { leaderboardBody, readTitles } from "./title-read.js";
 
 // 这个替身只验证「分支、参数绑定、返回形状」，不证明 SQL 本身 ——
-// 原函数的判定口径、索引与那条 `min(cast(user_id AS INTEGER)) + 499` 由
-// session-tasks/edge-title-read-probe.mjs 用真实 SQLite（node:sqlite）跑原文 SQL 验证。
+// 判定口径、索引与 `min(cast(user_id AS INTEGER)) + 499` 需要由真实 SQLite 执行查询原文验证。
 
 const HMAC_SECRET = "fixture-identity-hmac-secret-at-least-32-chars";
 const TOKEN = "0123456789abcdef0123456789abcdef";

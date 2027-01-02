@@ -195,10 +195,8 @@ export default {
       return writeReadiness(request, env);
     }
 
-    // Identity shadow: private D1 fingerprint mapping. Same service gate as the comment routes, and
-    // no `/api/v1/*` equivalent — nothing public may reveal whether a token exists. Both routes do
-    // nothing until IDENTITY_HMAC_SECRET is configured, and neither participates in any read or
-    // write path yet (see IDENTITY.md).
+    // Internal D1 identity fingerprint mapping. These routes use the service gate and require
+    // IDENTITY_HMAC_SECRET; they do not expose credential-existence lookups through `/api/v1/*`.
     if (url.pathname === "/internal/v1/identity-bind") {
       return identityBind(request, env);
     }

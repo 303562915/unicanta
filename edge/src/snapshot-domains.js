@@ -56,7 +56,7 @@ function idOrder(value) {
 // 无上游 id 的汇总行（包投票、级别修正、票型统计）用行身份的 sha256 当分页键。这里必须自己实现：
 // `node:crypto` 在 Worker 里不存在，而 `crypto.subtle.digest` 是异步的，会把同步的 `map` 变成
 // await 链。算法是标准 SHA-256，输入 UTF-8 编码后的字节，输出与 `createHash("sha256")` 一致
-// （Node 侧历史上写进 D1 的键因此不用重算，见 `session-tasks/edge-snapshot-refresh-cron.md`）。
+// （Node 侧历史上写进 D1 的键因此不用重算）。
 
 const SHA256_K = new Uint32Array([
   0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,

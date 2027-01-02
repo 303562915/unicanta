@@ -308,7 +308,7 @@ const val BED_APP_MIRROR_URL = "$BED_DB_BASE_URL/app_mirror.json"
 const val PAGES_APP_MIRROR_URL = "https://303562915.github.io/unicanta/apps/mirror.json"
 
 /**
- * 机型图片清单的图床地址（`tools/device_images/crawl.py` 生成，传 `unicanta/db/device_images.json`）。
+ * 机型图片清单的图床地址（`unicanta/db/device_images.json`，公开副本见 `site/db/device_images.json`）。
  *
  * 这是「别人主页 / 方案卡上那台手机长什么样」的图源：按零售编号（`model`）查一张图。
  * 与方案快照同一套 图床 → Pages → raw 顺序（见 [BED_DEVICE_IMAGES_URL] 的读法 [deviceImage]）。

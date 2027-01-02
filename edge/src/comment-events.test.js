@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyCommentEvents } from "./comment-events.js";
 
 // FakeD1：只证明「payload 解析 → 绑定 → 落哪一列」这条链路。
-// 真引擎（SQLite）上的列、CHECK、`ON CONFLICT` 与重放由 session-tasks 里的 node:sqlite 探针证明。
+// SQLite 的列约束、CHECK、`ON CONFLICT` 与重放语义需要真实引擎覆盖。
 
 const SECRET = "fixture-sync-secret-with-more-than-32-characters";
 const SOURCE_ID = "9007199254740993";

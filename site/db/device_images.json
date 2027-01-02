@@ -1,5 +1,5 @@
 {
-  "_about": "机型图片清单：key 是 model（零售编号）。coolapk_logo 是酷安原始链接（优先显示），image 是图床直链 unicanta/机型/<model>.jpg（酷安不可用时保底）。由 tools/device_images/crawl.py 生成。",
+  "_about": "机型图片清单：key 是 model（零售编号）。coolapk_logo 是酷安原始链接（优先显示），image 是图床直链 unicanta/机型/<model>.jpg（酷安不可用时保底）。",
   "updated_at": "2026-12-08T11:44:36Z",
   "images": [
     {
