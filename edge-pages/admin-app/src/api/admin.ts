@@ -32,6 +32,31 @@ export type AirportComment = { id: string; source: string; airport_id: string; a
 export type AirportReviewAirport = { id: string; name: string; kind: string; comment_count: number };
 export type AirportItem = { id: string; name: string; kind: string; url: string; subscribe_url?: string; summary?: string; author?: string; author_id?: string; approved?: boolean; detail_json?: string; has_subscription?: boolean; source?: string; created_at?: string; updated_at?: string; position?: number | null; agrees?: number; disagrees?: number; reason?: string; actor?: string; archived_at?: string };
 export type SponsorClaim = { id: string; owner?: string; claimed_amount?: number; confirmed_amount?: number; name?: string; anonymous?: boolean; status: string; created_at?: string; payment_time?: string; reviewed_at?: string };
+export type PromotionAmbassadorLevel = 1 | 2 | 3;
+export type PromotionAmbassadorStatus = "pending" | "approved" | "rejected";
+export type PromotionAmbassadorClaim = {
+  id: string;
+  owner: string;
+  name: string;
+  platform: "coolapk" | "bilibili" | "douyin" | "other";
+  post_url: string;
+  evidence_url: string;
+  views: number;
+  favorites: number;
+  likes: number;
+  note: string;
+  status: PromotionAmbassadorStatus;
+  requested_level: PromotionAmbassadorLevel;
+  reviewed_level: PromotionAmbassadorLevel | null;
+  review_note: string | null;
+  created_at: string;
+  reviewed_at: string | null;
+  reviewer: string | null;
+};
+export type PromotionAmbassadorReviewRequest =
+  | { id: string | number; action: "approve"; level: PromotionAmbassadorLevel; note?: string }
+  | { id: string | number; action: "reject"; note: string };
+export type PromotionAmbassadorReviewResult = { ok: boolean; id: string; status: "approved" | "rejected"; level: PromotionAmbassadorLevel | null; title: string; reviewed_at: string };
 export type PageRequest = { q?: string; limit?: number; offset?: number; from?: string; to?: string; status?: string };
 export type PageResult<T> = { items: T[]; total: number; limit: number; offset: number; has_more: boolean };
 export type BugReportStatus = "pending" | "accepted" | "fixed" | "rejected";
@@ -161,6 +186,8 @@ export type AdminActionPayloads = {
   "sponsor-claims-v2": PageRequest & { min_amount?: number; max_amount?: number };
   "sponsor-claim-detail": { id: string | number };
   "sponsor-claim-review-v2": { id: string | number; action: "approve" | "reject"; confirmed_amount?: number; payment_time?: string; note?: string };
+  "promotion-ambassador-claims": PageRequest & { id?: string | number };
+  "promotion-ambassador-review": PromotionAmbassadorReviewRequest;
   "sponsor-claim-reopen": { id: string | number; reason: string };
   "sponsor-entries": PageRequest & { kind?: string; hidden?: boolean; anonymous?: boolean; min_amount?: number; max_amount?: number };
   "sponsor-entry-detail": { id: string | number };

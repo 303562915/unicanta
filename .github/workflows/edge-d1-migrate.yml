@@ -10,9 +10,11 @@ name: 🧱 Edge D1 migrate
 # 只做 apply，不做任何 schema 内容判断 —— 判断在迁移文件自己身上（全 IF NOT EXISTS / drop+create）。
 
 on:
-  # 新迁移一进仓库就立刻打，别等第二天的定时 —— 只在**改了 migrations 目录**时触发，
+  # 新迁移通过 PR 合入 master 后立刻应用，任务分支只验证、不写线上库。
+  # 只在**改了 migrations 目录**时触发，
   # 平时推代码不会跑。撞上额度耗尽时脚本会降级成 warning（exit 0），所以这条不会把 CI 弄红。
   push:
+    branches: [master]
     paths:
       - "edge/migrations/**"
   schedule:

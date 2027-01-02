@@ -44,9 +44,14 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import io.github.samolego.canta.core.CantaPlatform
+import io.github.samolego.canta.data.community.AmbassadorOverview
+import io.github.samolego.canta.data.community.PromotionAmbassadorStore
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -139,6 +144,8 @@ import io.github.samolego.canta.generated.resources.ts_rank_unavailable
 import io.github.samolego.canta.generated.resources.ts_rank_score
 import io.github.samolego.canta.generated.resources.ts_section_auto
 import io.github.samolego.canta.generated.resources.ts_section_manual
+import io.github.samolego.canta.generated.resources.ts_ambassador_tab
+import io.github.samolego.canta.generated.resources.ts_ambassador_title
 import io.github.samolego.canta.generated.resources.ts_tab_rank
 import io.github.samolego.canta.generated.resources.ts_tab_titles
 import io.github.samolego.canta.generated.resources.ts_title
@@ -157,7 +164,7 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
-private enum class TitlesTab { Collection, Ranking, Recent }
+private enum class TitlesTab { Collection, Ambassador, Ranking, Recent }
 
 /**
  * 称号页：称号图鉴、收集进度和社区贡献排行榜。
@@ -172,6 +179,8 @@ fun TitlesScreen(
     viewer: String,
     onNavigateBack: () -> Unit,
     onOpenProfile: (String) -> Unit = {},
+    ambassadorStore: PromotionAmbassadorStore? = null,
+    platform: CantaPlatform? = null,
 ) {
     val cachedSheet = remember(owner, store) { store?.cachedTitles(owner) }
     var sheet by remember(owner, store) { mutableStateOf<TitleSheet?>(cachedSheet) }
@@ -185,8 +194,18 @@ fun TitlesScreen(
     var leaderboardLoaded by remember(store, viewer) { mutableStateOf(false) }
     var pendingUnlocks by remember(owner) { mutableStateOf<List<TitleItem>>(emptyList()) }
     var detailOpen by remember(store, viewer) { mutableStateOf(false) }
+    var ambassador by remember(ambassadorStore, viewer) { mutableStateOf<AmbassadorOverview?>(null) }
+    var ambassadorLoading by remember(ambassadorStore, viewer) { mutableStateOf(false) }
+    var ambassadorFailed by remember(ambassadorStore, viewer) { mutableStateOf(false) }
+    var ambassadorRefresh by remember(ambassadorStore, viewer) { mutableStateOf(0) }
+    var rulesOpen by remember(ambassadorStore) { mutableStateOf(false) }
+    var submitOpen by remember(ambassadorStore, viewer) { mutableStateOf(false) }
+    var selectedAmbassadorLevel by remember(ambassadorStore) { mutableStateOf<Int?>(null) }
 
-    LaunchedEffect(store, owner) {
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { ambassadorRefresh += 1 }
+
+    LaunchedEffect(store, owner, selectedTab == TitlesTab.Collection, ambassadorRefresh) {
+        if (selectedTab != TitlesTab.Collection) return@LaunchedEffect
         loading = sheet == null
         failed = false
         val cached = store?.cachedTitles(owner)
@@ -204,8 +223,22 @@ fun TitlesScreen(
         loading = false
     }
 
-    LaunchedEffect(selectedTab != TitlesTab.Collection, store, viewer) {
-        if (selectedTab != TitlesTab.Collection && !leaderboardLoaded) {
+    LaunchedEffect(selectedTab, ambassadorStore, viewer, ambassadorRefresh, submitOpen) {
+        if (selectedTab == TitlesTab.Ambassador && !submitOpen) {
+            ambassadorLoading = true
+            ambassadorFailed = false
+            try {
+                val fresh = ambassadorStore?.overview()
+                if (fresh != null) ambassador = fresh
+                ambassadorFailed = fresh == null
+            } finally {
+                ambassadorLoading = false
+            }
+        }
+    }
+
+    LaunchedEffect(selectedTab != TitlesTab.Collection && selectedTab != TitlesTab.Ambassador, store, viewer) {
+        if (selectedTab != TitlesTab.Collection && selectedTab != TitlesTab.Ambassador && !leaderboardLoaded) {
             leaderboardLoading = leaderboard == null
             leaderboardFailed = false
             val fresh = store?.leaderboard(viewer)
@@ -217,7 +250,9 @@ fun TitlesScreen(
     }
 
     val allItems = sheet?.items.orEmpty()
-    val auto = allItems.filter { it.key != "staff" }
+    val promotionKeys = setOf("promotion_ambassador_l1", "promotion_ambassador_l2", "promotion_ambassador_l3")
+    val auto = allItems.filter { it.key != "staff" && it.key !in promotionKeys }
+    val promotion = allItems.filter { it.key in promotionKeys }
     val manual = allItems.filter { it.key == "staff" }
     val tabPosition by animateFloatAsState(
         targetValue = selectedTab.ordinal.toFloat(),
@@ -236,6 +271,7 @@ fun TitlesScreen(
             FlSegmentedControl(
                 segments = listOf(
                     FlSegment("collection", stringResource(Res.string.ts_tab_titles)),
+                    FlSegment("ambassador", stringResource(Res.string.ts_ambassador_tab)),
                     FlSegment("ranking", stringResource(Res.string.ts_tab_rank)),
                     FlSegment("recent", stringResource(Res.string.ts_recent_grants)),
                 ),
@@ -267,7 +303,23 @@ fun TitlesScreen(
                         failed = failed,
                         owner = owner,
                         auto = auto,
+                        promotion = promotion,
                         manual = manual,
+                    )
+
+                    TitlesTab.Ambassador -> PromotionAmbassadorTab(
+                        overview = ambassador,
+                        loading = ambassadorLoading,
+                        failed = ambassadorFailed,
+                        functionMissing = ambassadorStore?.functionMissing == true,
+                        hasIdentity = viewer.isNotBlank(),
+                        canSubmit = ambassadorStore != null && platform != null,
+                        onRules = { rulesOpen = true },
+                        onLevel = { selectedAmbassadorLevel = it },
+                        onSubmit = { submitOpen = true },
+                        onRefresh = { ambassadorRefresh += 1 },
+                        onOpenProfile = onOpenProfile,
+                        onOpenPost = { platform?.openUrl(it) },
                     )
 
                     TitlesTab.Ranking -> TitlesRankingTab(
@@ -301,6 +353,24 @@ fun TitlesScreen(
             detailOpen = false
         }
     }
+    if (rulesOpen) {
+        AmbassadorRulesSheet(ambassador?.rules.orEmpty()) { rulesOpen = false }
+    }
+    if (selectedAmbassadorLevel != null) {
+        AmbassadorLevelSheet(selectedAmbassadorLevel ?: 1, ambassador?.rules.orEmpty()) { selectedAmbassadorLevel = null }
+    }
+    if (submitOpen && ambassadorStore != null && platform != null && viewer.isNotBlank()) {
+        AmbassadorSubmitSheet(
+            store = ambassadorStore,
+            platform = platform,
+            onDismiss = { submitOpen = false },
+            onSubmitted = {
+                submitOpen = false
+                ambassadorRefresh += 1
+                selectedTab = TitlesTab.Ambassador
+            },
+        )
+    }
 }
 
 @Composable
@@ -311,6 +381,7 @@ private fun TitlesCollectionTab(
     failed: Boolean,
     owner: String,
     auto: List<TitleItem>,
+    promotion: List<TitleItem>,
     manual: List<TitleItem>,
 ) {
     LazyColumn(
@@ -338,6 +409,12 @@ private fun TitlesCollectionTab(
             item(key = "auto-head") { SectionHead(stringResource(Res.string.ts_section_auto), auto.size) }
             itemsIndexed(auto, key = { _, title -> title.key }) { index, title ->
                 AnimatedTitleCard(title = title, sheet = sheet, index = index)
+            }
+        }
+        if (promotion.isNotEmpty()) {
+            item(key = "promotion-head") { SectionHead(stringResource(Res.string.ts_ambassador_title), promotion.size) }
+            itemsIndexed(promotion, key = { _, title -> title.key }) { index, title ->
+                AnimatedTitleCard(title = title, sheet = sheet, index = index + auto.size)
             }
         }
         if (manual.isNotEmpty()) {

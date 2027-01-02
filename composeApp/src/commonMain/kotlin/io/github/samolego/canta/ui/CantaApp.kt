@@ -127,6 +127,7 @@ import io.github.samolego.canta.data.community.SocialRepository
 import io.github.samolego.canta.data.community.Conversation
 import io.github.samolego.canta.data.community.SponsorStore
 import io.github.samolego.canta.data.community.TitleStore
+import io.github.samolego.canta.data.community.PromotionAmbassadorStore
 import io.github.samolego.canta.data.community.InboxSummary
 import io.github.samolego.canta.data.community.FAVORITE_APP_MINE_CHECK_INTERVAL_MS
 import io.github.samolego.canta.data.community.FavoriteAirportsApi
@@ -530,6 +531,9 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
     val titleStore = remember {
         TitleStore(CommunityRpc(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) }))
     }
+    val promotionAmbassadorStore = remember {
+        PromotionAmbassadorStore(CommunityRpc(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) }))
+    }
     // 分享方案：把自己留下的一套软件晒出去。同样是自己的文件、自己的 RPC（`shared_plans` 那三个
     // 函数），不往 PlanRepository 里挤。
     val sharedPlanStore = remember {
@@ -809,6 +813,7 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
                             postStore = postStore,
                             sponsorStore = sponsorStore,
                             titleStore = titleStore,
+                            promotionAmbassadorStore = promotionAmbassadorStore,
                             sharedPlanStore = sharedPlanStore,
                             hyperOSCatalogStore = hyperOSCatalogStore,
                             batteryHealthStore = batteryHealthStore,
@@ -857,6 +862,7 @@ private fun CantaNavigation(
     sponsorStore: SponsorStore,
     /** 称号页的数据层：一次只读调用，构造理由同上。 */
     titleStore: TitleStore,
+    promotionAmbassadorStore: PromotionAmbassadorStore,
     /** 分享方案页的数据层：构造理由与 [cdkStore] 相同（在 [CantaApp] 里 remember，这个函数看不到）。 */
     sharedPlanStore: SharedPlanStore,
     hyperOSCatalogStore: HyperOSCatalogStore,
@@ -3334,6 +3340,8 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     viewer = writtenIdentity.owner,
                     onNavigateBack = { navController.navigateUp() },
                     onOpenProfile = { profileOwner -> navController.navigate(Screen.Uploader.routeFor(profileOwner)) },
+                    ambassadorStore = promotionAmbassadorStore,
+                    platform = platform,
                 )
             }
             backPreviewComposable(route = AccountRoute) {
