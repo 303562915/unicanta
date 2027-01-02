@@ -710,7 +710,7 @@ async function additionState(env, record, identity, baseline) {
  *
  * 上游档案（`package_additions_snapshot` 里有这个 pkg）不归我们改，直接把现状答回去 ——
  * 原函数在 `existing.published` 时也是这个分支，只是它还允许改写未 published 的上游行；
- * 投影是只读的，这里改写不了，落实差异写进 session-tasks 档案。
+ * 投影是只读的，本分支返回现状，不改写快照。
  */
 async function addAddition(env, identity, parsed, now) {
   const stamp = canonicalUtc(now);

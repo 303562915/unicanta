@@ -15,9 +15,8 @@
 //     10 次/分钟/IP；IP 先用 SHA-256 摘要再当 key，不把原始 IP 落库；
 //   * 本文件没有任何 console.* 调用，响应里也不回显 token、digest 或 SQL 错误文本。
 //
-// 未覆盖（D1 没有对应表，无法在边缘重建）：
-//   * `admin_groups` / `admin_messages` / `admin_remove_message`：聊天域（conversations / messages）
-//     没搬到 D1，见 edge/COVERAGE.md 第 1 节；控制台里明确标为不可用；
+// 数据范围：
+//   * 聊天管理由 `admin-modules/chat.js` 注册，读写 D1 聊天数据；
 //   * token 明文、设备键明文：D1 只有 HMAC 指纹与设备键前 16 位（identity_credential_fingerprint /
 //     identity_public_device）；用户详情只展示指纹前缀与设备键前 16 位；
 //   * 旧 admin_ban 的「硬删 canta_users + 移出群聊」：D1 版保留 principal 以便审计与解封，

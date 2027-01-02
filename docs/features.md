@@ -67,14 +67,11 @@ Presets are stored locally and can be exported as JSON for easy sharing. When im
 
 ## Privacy & Security
 
-### Privacy-Focused
-Canta can operate without internet connection and collects no data whatsoever.
-There's no analytics or tracking built into the app.
+### Data and network features
+Package operations run on your device. Community, account, chat, update and diagnostic features use network services.
+Package analytics is opt-in and has its own setting; that setting does not control community or diagnostic reporting.
 
-::: warning NOTE
-Badges information and app descriptions are fetched from GitHub repository if connected to the internet.
-No data is uploaded whatsoever.
-:::
+See the [Privacy Policy](https://github.com/303562915/unicanta/blob/master/privacy_policy.md) for the data sent by each feature and the available controls.
 
 ### Open Source
 Canta is licensed under LGPL-3.0, with its complete source code available on [GitHub](https://github.com/303562915/unicanta). This transparency ensures you can verify the app's functionality and contribute to its development if you wish.

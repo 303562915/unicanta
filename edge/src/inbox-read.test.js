@@ -3,9 +3,8 @@ import { readInbox } from "./inbox-read.js";
 import { hmacFingerprint } from "./identity.js";
 
 // FakeD1：只证明「分支、参数绑定、行形状、合并与游标语义」。
-// SQL 的语法/约束/索引路径由真引擎证明 —— `session-tasks/inbox-read-probe.mjs` 用 `node:sqlite`
-// （与 D1 同引擎）跑 `INBOX_SQL` / `SUMMARY_SQL` 的**原文**。这里是它的 JS 镜像，镜像与原文如果
-// 分道扬镳，探针会先炸（它跑原文）。
+// SQL 的语法、约束与索引路径需要由真实 SQLite 集成检查执行查询原文验证；
+// 这里的 JS 替身不承担真实引擎验证。
 const SECRET = "fixture-inbox-identity-hmac-secret-at-least-32";
 const TOKEN = "inbox-fixture-token-value";
 const UNKNOWN_TOKEN = "inbox-fixture-token-nobody";

@@ -3878,7 +3878,7 @@ private fun ApkFlowStatus(flow: ApkFlow, onOpen: (String) -> Unit = {}, onCancel
     when (flow) {
         ApkFlow.Idle, ApkFlow.Looking, is ApkFlow.VersionPick -> Unit
         is ApkFlow.Downloading -> {
-            // 百分比在代码里拼：资源里写 `%%` 在 Compose 的格式化器里不会转义（AGENTS.md 12.2）。
+            // 百分比在代码里拼：资源里写 `%%` 在 Compose 的格式化器里不会转义。
             // 每段都只在自己说得清的时候出现：不知道总长就不写百分比、不写剩余时间，
             // 速度还测不出来就只写已收字节——数字越少越可信。
             val parts = mutableListOf<String>()

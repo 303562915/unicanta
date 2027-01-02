@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 //
 // FakeD1 和 comment-write.test.js / post-write.test.js 里那个同源，是「协议/状态机替身」，不是 SQLite
 // 模拟器：它只证明 Worker 的分支、参数绑定与语句顺序，不证明真实 D1 的 SQL 语法、约束或并发。
-// 后两件事由 `node:sqlite` 的一次性探针负责（见 session-tasks/edge-points-write.md）。
+// 真实 SQL 的语法、约束与并发需要由真实 SQLite 集成检查另行验证。
 //
 // 这个替身比同门前几个多做了两件事，因为兑换的语义就在这两处：
 //   * 余额由账本求和现算（`points_ledger` 是唯一真相，没有余额列）；
