@@ -710,15 +710,18 @@ private fun ToolRow(
     Card(
         modifier = Modifier
             .fillMaxWidth(if (compact) 0.48f else 1f)
-            .height(54.dp)
+            .height(if (compact) 48.dp else 54.dp)
             .clickable(enabled = enabled, onClick = onClick),
         shape = RoundedCornerShape(10.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 7.dp),
+            modifier = Modifier.fillMaxSize().padding(horizontal = 9.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            horizontalArrangement = Arrangement.spacedBy(
+                7.dp,
+                if (compact) Alignment.CenterHorizontally else Alignment.Start,
+            ),
         ) {
             Icon(
                 imageVector = icon,
@@ -731,7 +734,7 @@ private fun ToolRow(
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f, fill = !compact),
             )
             if (running) {
                 CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
