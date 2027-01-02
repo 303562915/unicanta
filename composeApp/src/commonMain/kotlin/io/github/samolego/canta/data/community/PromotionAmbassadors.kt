@@ -35,6 +35,9 @@ internal fun validAmbassadorPostUrl(value: String): Boolean {
     val text = value.trim()
     if (text.length !in 8..500 || text.any { it.isWhitespace() || it.code < 32 || it.code == 127 }) return false
     if (!text.startsWith("https://", ignoreCase = true) && !text.startsWith("http://", ignoreCase = true)) return false
+    // Ktor fills an omitted host with localhost, so validate the raw authority first.
+    val authority = text.substringAfter("://").substringBefore('/').substringBefore('?').substringBefore('#')
+    if (authority.isEmpty()) return false
     return runCatching {
         val url = Url(text)
         (url.protocol == URLProtocol.HTTP || url.protocol == URLProtocol.HTTPS) &&

@@ -36,11 +36,14 @@ class PromotionAmbassadorStoreTest {
         listOf("2000000001", "9999999999999999999", "-1", "1.5", "+1", "１２").forEach {
             assertNull(ambassadorCount(it), it)
         }
-        assertTrue(validAmbassadorPostUrl(" $postUrl "))
-        assertTrue(validAmbassadorPostUrl("http://example.com/post"))
         listOf(
-            "example.com/post", "javascript:alert(1)", "https://user:secret@example.com/post",
-            "https://example.com/line\nbreak", "https://example.com/has space", "https://",
+            " $postUrl ", "http://example.com/post", "HTTPS://example.com/post?q=one#part",
+            "https://example.com/post%20title", "https://example.com:8443/post", "http://127.0.0.1/post",
+        ).forEach { assertTrue(validAmbassadorPostUrl(it), it) }
+        listOf(
+            "example.com/post", "javascript:alert(1)", "https://user:secret@example.com/post", "https://user@example.com/post",
+            "https://example.com/line\nbreak", "https://example.com/has space", "https://", "http://",
+            "https://?query", "https://#fragment", "http://?query", "http://#fragment", "https:///post", "http:///post",
             "https://example.com/" + "x".repeat(500),
         ).forEach { assertFalse(validAmbassadorPostUrl(it), it) }
     }
