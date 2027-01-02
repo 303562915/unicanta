@@ -46,8 +46,8 @@ features:
     link: https://github.com/303562915/unicanta
 
   - icon: 🪙
-    title: 自建后端
-    details: 遥测后端由本项目自己托管，可完全离线自部署（`server/node`），不依赖上游服务器。
-    link: https://github.com/303562915/unicanta/tree/master/server
+    title: Cloudflare 后端
+    details: 遥测服务由本项目的 Cloudflare Workers + D1 后端提供，源码在 `edge/` 公开维护。
+    link: https://github.com/303562915/unicanta/tree/master/edge
 
 ---

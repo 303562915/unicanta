@@ -17,14 +17,13 @@ tên gói `io.github.a303562915.unicanta`, mật danh nội bộ **unicanta**.
 
 Canta thượng nguồn là «chọn ứng dụng → bấm thùng rác → gỡ cài đặt». Nhánh này bổ sung thêm ba việc **trước và sau khi
 gỡ**: biết mình đang xoá cái gì (quy tắc thiết bị + phương án cộng đồng), phát hiện khi gỡ sai (tín hiệu cứu máy +
-hàng rào gỡ hàng loạt), và **không phụ thuộc máy chủ thượng nguồn** (backend telemetry tự dựng, có thể tự lưu trữ hoàn
-toàn ngoại tuyến).
+hàng rào gỡ hàng loạt), và **không phụ thuộc máy chủ thượng nguồn** (dịch vụ Cloudflare riêng cho telemetry tùy chọn và các tính năng cộng đồng).
 
 | Hạng mục | Thượng nguồn | Bản fork này |
 |---|---|---|
 | Ngôn ngữ giao diện | chủ yếu tiếng Anh | dịch toàn bộ sang tiếng Trung, tên ứng dụng và mục cài đặt đều bằng tiếng Trung |
 | ID ứng dụng | `io.github.samolego.canta` | `io.github.a303562915.unicanta` |
-| Backend telemetry | máy chủ thượng nguồn | Cloudflare Workers + D1; bản tham chiếu độc lập tại `server/node` |
+| Backend telemetry | máy chủ thượng nguồn | Cloudflare Workers + D1 |
 | Gợi ý gỡ cài đặt | danh sách debloat chung | quy tắc an toàn theo **hãng / model / phiên bản ROM** |
 | Tín hiệu cứu máy | không có | sự kiện `restored` mới (build không đổi mà vẫn được cài lại = cứu máy thủ công), tính riêng vào điểm |
 | Gỡ hàng loạt | thực thi trực tiếp | cảnh báo trước lô lớn, liệt kê «các gói mới cài sau lô trước» |
@@ -46,8 +45,6 @@ Client (`util/Telemetry.kt`) gửi dữ liệu phân tích gói tùy chọn đ�
 | `GET /api/v1/package-scores` | Đọc điểm tổng hợp toàn cục của gói từ D1 |
 
 Điểm riêng theo ROM cũng sử dụng các snapshot công khai dùng ngoại tuyến. Client không còn endpoint cơ sở dữ liệu cũ hay thiết lập key API khi build. Việc build và xác minh chạy trên GitHub Actions.
-
-[`server/node/`](server/node/) được giữ làm bản triển khai SQLite độc lập của giao thức telemetry ban đầu, dùng để tham khảo cho các triển khai riêng; ứng dụng hiện tại dùng các đường dẫn Cloudflare ở trên.
 
 **Proof of Work khớp với client `util/Pow.kt`**, máy chủ không cần tin dữ liệu client báo lên:
 
@@ -119,7 +116,7 @@ phương án của mình; bản đăng thử nghiệm sẽ bị đánh dấu và
 
 - `applicationId` riêng, release bật nén R8 và bổ sung các quy tắc keep còn thiếu;
 - thêm timeout khi tải Gradle wrapper, tránh CI treo ở bước kéo distribution;
-- `pull_request_build.yml` — kiểm tra các bài kiểm thử chung và bản build Android, desktop, WASM cho PR.
+- `pull_request_build.yml` — kiểm tra các bài kiểm thử JVM chung và bản build APK Android cho PR.
 - `build.yml` — chạy kiểm thử và tạo Debug APK cho thay đổi trên `master`.
 - `development-release.yml` — xuất bản bản thử nghiệm `dev` có chữ ký và được cập nhật liên tục khi push lên `master`.
 - `release.yml` — xuất bản bản ổn định có chữ ký, checksum và chứng thực qua tag `v*` hoặc chạy thủ công.
@@ -143,7 +140,7 @@ Giống thượng nguồn: cần Shizuku (Android 16 nên dùng [bản fork](htt
 
 **Không build cục bộ**: mọi bản build và bước xác minh đều chạy trên GitHub Actions. Không cần chuẩn bị JDK hoặc bộ nhớ đệm Gradle trên máy cục bộ.
 
-- `pull_request_build.yml` — kiểm tra các bài kiểm thử chung và bản build Android, desktop, WASM cho PR.
+- `pull_request_build.yml` — kiểm tra các bài kiểm thử JVM chung và bản build APK Android cho PR.
 - `build.yml` — chạy kiểm thử và tạo Debug APK cho thay đổi trên `master`.
 - `development-release.yml` — xuất bản bản thử nghiệm `dev` có chữ ký và được cập nhật liên tục khi push lên `master`.
 - `release.yml` — xuất bản bản ổn định có chữ ký, checksum và chứng thực qua tag `v*` hoặc chạy thủ công.
@@ -168,8 +165,8 @@ mã triển khai hiện tại tại [`edge/src/`](edge/src/).
 |---|---|
 | `composeApp/` | UI và logic nghiệp vụ dùng chung (Compose Multiplatform) |
 | `androidApp/` | vỏ Android, manifest, biểu tượng |
-| `desktopApp/` `webApp/` | vỏ desktop và web |
-| `server/node/` | backend tự lưu trữ một tệp + kiểm thử e2e |
+| `webApp/` | mã nguồn giao diện trình duyệt cũ (Kotlin/Wasm), hiện không được bảo trì hoặc phát hành |
+| `edge/` `edge-pages/` | Cloudflare Worker, API D1 và các tuyến Pages |
 | `docs/` | trang tài liệu VitePress |
 | `packages/` | các gói hỗ trợ theo nền tảng |
 
