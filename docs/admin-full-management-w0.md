@@ -30,7 +30,7 @@
 | 层 | 位置 | 作用 | 证据 |
 |---|---|---|---|
 | D1 权威写入表 | `edge/migrations/*.sql` | 评论、帖子、方案、投票、机场、赞助、积分、聊天、HyperOS 评价等本地权威行 | `0007`、`0010`、`0011`、`0014`、`0016`、`0020`、`0029`、`0089`、`0091` |
-| D1 公开快照 | `*_snapshot` 表 + `snapshot-domains.js` | 从 Supabase 旧库投影的公开基线；`snapshot-refresh` 整表覆盖 | `edge/src/snapshot-domains.js:155-831`；`0002`、`0003`、`0006`、`0043`、`0067`、`0089` |
+| D1 公开快照 | `*_snapshot` 表 + `snapshot-domains.js` | 已导入的历史公开基线继续保留；`snapshot-refresh` 只维护 D1 遥测聚合，不再连接旧库覆盖基线 | `edge/src/snapshot-domains.js`、`edge/src/snapshot-refresh.js`；`0002`、`0003`、`0006`、`0043`、`0067`、`0089` |
 | D1 读侧并集视图 | `*_visible`、`comments_visible`、`airport_entries_visible` 等 | 快照基线 + 本机权威行/投票/overlay 的读侧并集 | `0015`、`0023`、`0025`、`0042`、`0046`、`0050`、`0058`、`0067`、`0073`、`0075`、`0076`、`0102`、`0103` |
 | 本地 overlay | `comment_hidden_overlay`、`airport_comment_hidden_overlay`、`airport_admin_approval`、`airport_admin_votes`、`airport_entry_order`、`sponsor_hidden_overlay`、`content_deletions`、`admin_*_moderation` | 后台动作保持快照原样，只叠状态 | `0031`、`0032`、`0034`、`0042`、`0100`、`0101`、`0102`、`0103`、`0110` |
 | 静态 JSON | `site/airports/catalog.json`、`site/apps/mirror.json`、`site/db/*.json` | 机场目录邀请链接、应用镜像、公开快照导出 | `site/airports/catalog.json`；`edge/src/admin-console.js:1123-1147` |

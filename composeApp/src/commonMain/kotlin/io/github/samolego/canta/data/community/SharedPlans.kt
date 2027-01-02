@@ -83,8 +83,7 @@ const val SHARED_PLAN_ICON_MAX_APPS = 12
 /**
  * 「我关注了谁」这条边缘读最多等这么久（与 `TitleStore` 的边缘读同值、同理由）。
  *
- * 边缘是**候选快源**：等不到就退回 Supabase 的 `following_of`。反过来让它卡 30 秒，一个只是
- * 拼一下「关注」按钮状态的调用会白白拖住整屏。
+ * 超时后保留页面已有状态，避免一个拼「关注」按钮状态的调用拖住整屏。
  */
 private const val FOLLOWING_READ_TIMEOUT_MS = 12_000L
 
@@ -288,37 +287,24 @@ data class SharedPlanComment(
 /**
  * 「分享方案」那一页的后端：一份清单的读写。
  *
- * 与帖子/兑换那些一样走 [CommunityRpc]（同一个后台、同一份身份凭据），不再往 `PlanRepository`
- * 里挤——那个类已经四千多行，再加一块必然撞车。
- *
- * 每个调用各自对应一个 Postgres 函数：`shared_plans` / `shared_plan_add` / `shared_plan_vote`
- * / `shared_plan_comments` / `shared_plan_comment`，关注那两个是社交侧的 `following_of` / `follow_set`
- * （边缘那两条 `GET /api/v1/following` / `POST /api/v1/follow` 先手）。
- * 老后端没有这几个函数时 [functionMissing] 为真，页面据此说「这个版本的服务端还不支持」而不是
- * 报一个红字。
+ * 清单与评论只访问 Cloudflare 接口；[CommunityClient] 复用连接池和身份凭据。
  */
-class SharedPlanStore(private val rpc: CommunityRpc) {
+class SharedPlanStore(private val rpc: CommunityClient) {
 
     private val json = Json { ignoreUnknownKeys = true }
 
     /**
      * 边缘那几条（见 [EdgeWrite] / [EDGE_WRITE_ENABLED]）：与 RPC 同一个 client，不多开连接。
      *
-     * 只认 2xx，其余一律答 null —— 正好是「这次没拿到，走原来那趟」的意思；`lazy` 是为了
-     * 开关关着时一行都不碰它。
+     * 只认 2xx，其余一律答 null；业务拒绝的说明留在 [lastError]。
      */
     private val edgeWrite: EdgeWrite by lazy {
         EdgeWrite(rpc.httpClient, EDGE_API_BASE_URL)
     }
 
-    /** 上一次为什么没成：后端的一句话，或 null（网络没通）。 */
-    val lastError: String? get() = rpc.lastError
-
-    /** 上一次失败是不是因为「这个部署还没有这几个函数」。 */
-    val functionMissing: Boolean get() = rpc.functionMissing
-
-    /** 上一次失败是不是根本没答（超时、断网），而不是后端拒绝。 */
-    val lastFailureWasNetwork: Boolean get() = rpc.lastFailureWasNetwork
+    /** 最近一次清单请求的业务拒绝说明；网络错误时由页面显示通用提示。 */
+    var lastError: String? = null
+        private set
 
     /**
      * 读整张榜；读不到返回 null（调用方把 [lastError] 原样说出来）。
@@ -338,8 +324,8 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
         val body = buildJsonObject { put("p_voter", viewer) }.toString()
         // 只走边缘（`/api/v1/shared-plans`）：Supabase 的 `shared_plans` 整体 402，不再回落。
         // 凭据只放请求头（[EdgeWrite] 那两个头读）；匿名也读得动，带了 token 才可能把这台手机
-        // 投过的标成 `mine=true`，所以这一趟必须带上 [CommunityRpc.token]。
-        val edgeText = edgeWrite.postJson("/api/v1/shared-plans", body, rpc.token()) ?: return null
+        // 投过的标成 `mine=true`，所以这一趟必须带上 [CommunityClient.token]。
+        val edgeText = postSharedPlan("/api/v1/shared-plans", body, rpc.token()) ?: return null
         val plans = runCatching {
             json.decodeFromString(ListSerializer(SharedPlan.serializer()), edgeText)
         }.getOrNull() ?: return null
@@ -407,7 +393,7 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
         }.toString()
         // 只走边缘（`/api/v1/shared-plans/add`）：正文原样共用（边缘只认请求头里的 token）。
         // **200 + 字面量 `null` 是业务拒绝**（标题空 / 清单清洗后为空），不是没打通，如实答 null。
-        val text = edgeWrite.postJson("/api/v1/shared-plans/add", body, token) ?: return null
+        val text = postSharedPlan("/api/v1/shared-plans/add", body, token) ?: return null
         val id = runCatching {
             json.parseToJsonElement(text).jsonObject["id"]?.jsonPrimitive?.longOrNull
         }.getOrNull()
@@ -477,7 +463,7 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
             put("p_cover_image", coverImage)
             if (token.isNotEmpty()) put("p_token", token)
         }.toString()
-        val text = edgeWrite.postJson("/api/v1/shared-plans/add", body, token) ?: return null
+        val text = postSharedPlan("/api/v1/shared-plans/add", body, token) ?: return null
         val id = runCatching { json.parseToJsonElement(text).jsonObject["id"]?.jsonPrimitive?.longOrNull }.getOrNull()
         if (id != null) {
             invalidatePageSnapshots()
@@ -504,7 +490,7 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
      */
     private suspend fun writeManage(path: String, payload: String): Boolean {
         val token = rpc.token()
-        val text = edgeWrite.postJson(path, payload, token) ?: return false
+        val text = postSharedPlan(path, payload, token) ?: return false
         val ok = text.trim() != "null" && runCatching {
             json.parseToJsonElement(text).jsonObject["id"]?.jsonPrimitive?.longOrNull != null
         }.getOrDefault(false)
@@ -616,9 +602,15 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
         payload: String,
         token: String,
     ): String? {
+        lastError = null
         val edge = edgeWrite.postJsonResponse(path, payload, token) ?: return null
-        if (edge.statusCode !in 200..299 || edge.body.isBlank()) return null
-        rpc.clearFailure()
+        if (edge.statusCode !in 200..299) {
+            lastError = runCatching {
+                json.parseToJsonElement(edge.body).jsonObject["message"]?.jsonPrimitive?.contentOrNull
+            }.getOrNull()?.takeIf { it.isNotBlank() }
+            return null
+        }
+        if (edge.body.isBlank()) return null
         return edge.body
     }
 
@@ -649,11 +641,11 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
     suspend fun voters(planId: Long): List<SharedPlanVoter>? {
         if (planId <= 0L || !EDGE_WRITE_ENABLED) return null
         val body = buildJsonObject { put("p_id", planId) }.toString()
-        val text = edgeWrite.postJson("/api/v1/shared-plans/voters", body, rpc.token()) ?: return null
+        val text = postSharedPlan("/api/v1/shared-plans/voters", body, rpc.token()) ?: return null
         if (text.trim() == "null") return null
         return runCatching {
             json.decodeFromString(ListSerializer(SharedPlanVoter.serializer()), text)
-        }.getOrNull()?.also { rpc.clearFailure() }
+        }.getOrNull()
     }
 
     /**
@@ -715,7 +707,7 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
      * 关注」，界面就会把已经关注过的人重新画成「关注」按钮，人一点就变成了两次写入。
      *
      * 读口是边缘的 `GET /api/v1/following?owner=…`：`EdgeWrite` 只有 `postJson`，所以这一条直接
-     * 用 [CommunityRpc.httpClient] 自己发（**同一个 client**，不新开连接池）。拿不到就是 null，
+     * 用 [CommunityClient.httpClient] 自己发（**同一个 client**，不新开连接池）。拿不到就是 null，
      * 不再回落 Supabase 的 `following_of`。
      */
     suspend fun followingIds(owner: String): Set<String>? {
@@ -723,9 +715,6 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
         if (who.isEmpty()) return null
         val proof = rpc.token()
         val edgeText = followingViaEdge(who, proof) ?: return null
-        // 边缘成功要清掉残留的失败痕迹：`lastError` / `functionMissing` 直接转发
-        // `CommunityRpc` 的同名成员，留着旧值会让一个刚拿到手的名单被当成「后端还没这一版」。
-        rpc.clearFailure()
         return parseFollowingIds(edgeText)
     }
 
@@ -746,21 +735,21 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
             put("p_target", who)
             put("p_follow", follow)
         }.toString()
-        val edgeText = edgeWrite.postJson("/api/v1/follow", payload, proof) ?: return false
+        val edgeText = postSharedPlan("/api/v1/follow", payload, proof) ?: return false
         val following = parseFollowingFlag(edgeText) ?: return false
-        rpc.clearFailure()
         return following
     }
 
     /**
      * 边缘的关注名单读口：`GET /api/v1/following?owner=…`，2xx 才答正文，别的都答 null。
      *
-     * null 只有一个含义 —— 这次没拿到，请走原来那条 `following_of`。`owner` 交给 ktor 的
+     * null 表示这次没拿到。`owner` 交给 ktor 的
      * [parameter] 拼（它自己按 URL 规则转义），不手拼 `?owner=`：手拼时容易对已经是 `%xx` 的
      * 串二次编码，也容易漏掉 `&` / `#` 这类字符。`owner` 为空就不发（边缘对这种请求只回 `[]`，
      * 那是「这个号没人关注」，和「读不到」混在一起会误判）。
      */
     private suspend fun followingViaEdge(owner: String, token: String): String? {
+        lastError = null
         if (!EDGE_WRITE_ENABLED) return null
         if (owner.isEmpty()) return null
         return try {
@@ -769,13 +758,19 @@ class SharedPlanStore(private val rpc: CommunityRpc) {
                 val response = rpc.httpClient.get("$EDGE_API_BASE_URL/api/v1/following") {
                     // 只发边缘认识的那一个参数：多一个未知参数它整条判 400。
                     parameter("owner", owner)
-                    // token 为空就不带：那种请求边缘必然 401，正好落回 `following_of` 那趟。
+                    // token 为空就不带，由后端决定该次读取是否允许。
                     if (token.isNotEmpty()) {
                         header(HttpHeaders.Authorization, "Bearer $token")
                         header("X-Canta-Token", token)
                     }
                 }
-                if (response.status.isSuccess()) response.bodyAsText() else null
+                val body = response.bodyAsText()
+                if (response.status.isSuccess()) body else {
+                    lastError = runCatching {
+                        json.parseToJsonElement(body).jsonObject["message"]?.jsonPrimitive?.contentOrNull
+                    }.getOrNull()?.takeIf { it.isNotBlank() }
+                    null
+                }
             }
         } catch (e: CancellationException) {
             // 调用方取消（页面关掉、协程被替掉）不是「边缘没答」，得照原样往上传。

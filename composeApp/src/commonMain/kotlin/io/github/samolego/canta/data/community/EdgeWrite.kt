@@ -14,15 +14,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * 社区**写**路径（身份绑定 + 评论增 / 删 / 赞）走不走 Cloudflare：**默认开**。
- *
- * 为什么开：Supabase 数据面整体 402（`exceed_egress_quota`），`canta_users` / `community_comments`
- * 已经连着几天零写入。边缘那三个端点线上验过（`POST /api/v1/identity-bind`、
- * `POST|DELETE /api/v1/comments`、`POST /api/v1/comments/like`），不经过 Supabase。
- *
- * 但**关掉它不能比现在更糟**：下面每个调用点都是「先试边缘，拿不到就原样走 Supabase RPC」，
- * 那几行一行没删。边缘挂了 / 限速 / 超时 / 返回体解析不动，都只是多花一次超时，然后回到今天的行为。
- * 开关为 false 时边缘那几支一行都不执行。
+ * 启用社区写入的 Cloudflare 接口。关闭时不发送这些写请求。
  */
 const val EDGE_WRITE_ENABLED: Boolean = true
 
@@ -35,24 +27,18 @@ const val EDGE_WRITE_ENABLED: Boolean = true
 const val EDGE_API_BASE_URL: String = COMMUNITY_SNAPSHOT_BASE_URL
 
 /**
- * 一次边缘写最多等这么久。
- *
- * 比 Supabase 的 30 秒短得多，理由与 [CommentEdgeRead] 那条读超时一样：边缘是**候选**快源，
- * 等不到就回 Supabase 那趟（`rpc` 自己有 30 秒且会重试一次）。反过来，边缘卡 10 秒再等 60 秒
- * 的 Supabase，才是一次「点了发送转半天」的完整来源。
+ * 一次边缘写的超时，避免连接无响应时长时间卡住页面。
  */
 private const val EDGE_WRITE_TIMEOUT_MS = 10_000L
 
 /**
  * 边缘写接口的最小客户端：一次请求、一段正文，**拿不到就答 null**。
  *
- * 这个类不判断「成功/失败该往哪儿走」——那是调用方的事：null 一律表示「这次没拿到，请走原来的路」，
- * 于是调用方的 Supabase 分支可以原样保留。它也不写 `lastError` / `lastFailureWasNetwork`：
- * 那两个字段说的是「这一次调用的结论」，而边缘只是其中一次尝试；抢着写只会让一次成功的
- * Supabase 回退看起来像失败（`rpc` 成功时会自己清掉）。
+ * null 表示本次请求没有取得成功正文，由调用方保留缓存或显示失败。
+ * 需要区分业务拒绝与传输失败时使用 [EdgeWrite.postJsonResponse]。
  *
  * 鉴权只认请求头里的 token（`Authorization: Bearer` / `X-Canta-Token`，两个都发，谁先被读到都行）；
- * token 为空就不带鉴权头——那种调用后端必然 401，正好落回 Supabase 那趟。
+ * token 为空就不带鉴权头，由端点执行对应的访问规则。
  */
 internal data class EdgeWriteResponse(val statusCode: Int, val body: String)
 
@@ -101,11 +87,9 @@ internal class EdgeWrite(
                         setBody(body)
                     }
                 }
-                // 只有 2xx 才算写进去了。503 / 429 / 401 / 400 都不是「写成功」，也不是「没有这件事」，
-                // 所以既不用它、也不记成失败——让调用方回 Supabase。
+                // 只有 2xx 才算成功；业务拒绝不应被当成空数据。
                 if (response.status.isSuccess()) {
-                    // 边缘收下了这一笔 = 社区服务可用。清掉「Supabase 402 → 社区暂停」那张卡片，
-                    // 否则新版写全走边缘、明明发得出去，界面却还挂着「本月出口流量已用尽」。
+                    // 边缘已响应本次请求，标记社区链路可用。
                     BackendHealth.reportReachable()
                     response.bodyAsText()
                 } else {

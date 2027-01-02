@@ -198,29 +198,15 @@ data class SponsorOwnerDetail(
 )
 
 /**
- * 称号的数据层：一个 [CommunityRpc] 加一次只读调用。
- *
- * 与 `SponsorStore` 一样是薄壳：失败返回 null，原因留在 [lastError] /
- * [lastFailureWasNetwork]；后端还没上这一版函数时 [functionMissing] 为真，页面据此
- * 藏起这一块，而不是弹一句红字。
+ * 称号的数据层：使用 [CommunityClient] 访问 Cloudflare，失败返回 null。
  */
-class TitleStore(private val rpc: CommunityRpc) {
+class TitleStore(private val rpc: CommunityClient) {
     private val json = Json { ignoreUnknownKeys = true }
-
-    val lastError: String?
-        get() = rpc.lastError
-
-    val lastFailureWasNetwork: Boolean
-        get() = rpc.lastFailureWasNetwork
-
-    val functionMissing: Boolean
-        get() = rpc.functionMissing
 
     /**
      * 边缘的一份称号目录（`GET /api/v1/titles`）：2xx 才答正文，别的都答 null。
      *
-     * null 只有一个含义 —— 这次没拿到，请走原来那条 `titles_for` RPC。所以 `titlesFor` 的回落
-     * 分支可以原样保留。鉴权与 `EdgeWrite` 同一套两个头；`owner` 为空就不带参数（那是「查自己」）。
+     * null 表示这次没拿到。鉴权与 `EdgeWrite` 同一套两个头；`owner` 为空就不带参数（查自己）。
      */
     private suspend fun edgeTitles(owner: String): String? = try {
         // 超时（TimeoutCancellationException）由 withTimeoutOrNull 自己收掉，这里拿到 null。
@@ -229,7 +215,7 @@ class TitleStore(private val rpc: CommunityRpc) {
             val response = rpc.httpClient.get("$EDGE_API_BASE_URL/api/v1/titles") {
                 // 只发边缘认识的两个参数：多一个未知参数它整条判 400。
                 if (owner.isNotBlank()) parameter("owner", owner)
-                // token 为空就不带：那种请求边缘必然 401，正好落回 RPC 那趟。
+                // token 为空就不带，由后端决定该次读取是否允许。
                 if (proof.isNotEmpty()) {
                     header(HttpHeaders.Authorization, "Bearer $proof")
                     header("X-Canta-Token", proof)
@@ -253,9 +239,6 @@ class TitleStore(private val rpc: CommunityRpc) {
         // `owner` 的处理与原文一致：**查别人以参数为准**，查自己（空串）就不带这个参数，让边缘按
         // 请求头里的身份答 —— 原文 `titles_for('')` 也是「看自己」。
         val edgeText = edgeTitles(owner) ?: return null
-        // 边缘成功要清掉残留的失败痕迹：`TitleStore.lastError` / `functionMissing` 直接转发
-        // `CommunityRpc` 的同名成员，留着旧值会让一个刚拿到手的目录被当成「后端还没这一版」。
-        rpc.clearFailure()
         val text = edgeText
         val sheet = runCatching {
             val o = json.parseToJsonElement(text).jsonObject
@@ -328,7 +311,6 @@ class TitleStore(private val rpc: CommunityRpc) {
         } catch (_: Exception) {
             null
         } ?: return null
-        rpc.clearFailure()
         val board = runCatching {
             val root = json.parseToJsonElement(text).jsonObject
             val items = root["items"]?.jsonArray?.mapNotNull { element ->
@@ -402,9 +384,6 @@ class TitleStore(private val rpc: CommunityRpc) {
      */
     suspend fun sponsorByOwner(owner: String): SponsorOwnerDetail? {
         val edgeText = edgeSponsorOwner(owner) ?: return null
-        // 边缘成功要清掉残留的失败痕迹（`functionMissing` / `lastError` 直接转发 `CommunityRpc`），
-        // 否则一个刚拿到手的明细会被页面当成「后端还没这一版」。
-        rpc.clearFailure()
         return parseSponsorOwner(edgeText)
     }
 

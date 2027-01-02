@@ -36,7 +36,7 @@ class SharedPlanFallbackTest {
                 respond("null", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
             }
         })
-        val rpc = CommunityRpc(client, baseUrl = "https://rpc.test/", identityToken = { "fixture-token" })
+        val rpc = CommunityClient(client, identityToken = { "fixture-token" })
         return Fixture(SharedPlanStore(rpc), client, rpcCalls)
     }
 
@@ -67,6 +67,36 @@ class SharedPlanFallbackTest {
     }
 
     @Test
+    fun edgeRefusalIsReportedAndClearedBySuccessfulRequest() = runBlocking {
+        var refused = true
+        var calls = 0
+        val client = HttpClient(MockEngine { request ->
+            assertEquals("unicanta-edge.pages.dev", request.url.host)
+            calls++
+            if (refused) {
+                respond(
+                    """{"error":"forbidden","message":"只有作者本人能改"}""",
+                    HttpStatusCode.Forbidden,
+                    headersOf(HttpHeaders.ContentType, "application/json"),
+                )
+            } else {
+                respond("[]", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+            }
+        })
+        val store = SharedPlanStore(CommunityClient(client))
+        try {
+            assertNull(store.comments(10))
+            assertEquals("只有作者本人能改", store.lastError)
+            refused = false
+            assertEquals(emptyList(), store.comments(10))
+            assertNull(store.lastError)
+            assertEquals(2, calls)
+        } finally {
+            client.close()
+        }
+    }
+
+    @Test
     fun edgeSuccessStillParses() = runBlocking {
         val rpcCalls = mutableListOf<String>()
         val client = HttpClient(MockEngine { request ->
@@ -81,7 +111,7 @@ class SharedPlanFallbackTest {
             respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
         })
         val store = SharedPlanStore(
-            CommunityRpc(client, baseUrl = "https://rpc.test/", identityToken = { "fixture-token" }),
+            CommunityClient(client, identityToken = { "fixture-token" }),
         )
         try {
             assertEquals(emptyList(), store.comments(10))

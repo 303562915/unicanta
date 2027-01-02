@@ -10,9 +10,7 @@ import kotlinx.serialization.json.put
 /**
  * 聊天域只走 Cloudflare（`POST /api/v1/chat`，按 body 里的 `fn` 分发）。
  *
- * Supabase 数据面整体 402（`exceed_egress_quota`），聊天数据已经全部在 D1。客户端不再保留
- * 「边缘失败就回落 Supabase」：那条回落只会把一次边缘失败变成一次 402，还会把全局的
- * 「本月出口流量已用尽」提示点亮（该提示已一并移除）。边缘失败就按失败交给页面。
+ * 聊天数据存放在 D1，失败由页面按该次请求的结果处理。
  */
 private val CHAT_EDGE_FUNCTIONS: Set<String> = setOf(
     // 读
@@ -35,7 +33,7 @@ private val CHAT_EDGE_FUNCTIONS: Set<String> = setOf(
 fun isChatEdgeFunction(name: String): Boolean = name in CHAT_EDGE_FUNCTIONS
 
 /**
- * 把 Supabase 那套 `{"p_conversation":12,...}` 的正文加上 `fn`，变成边缘那一条的入参。
+ * 为 `{"p_conversation":12,...}` 的正文加上 `fn`，变成聊天入口的入参。
  *
  * 不删 `p_` 前缀：边缘入口会把 `p_xxx` 拆一份短名出来（`chat-route.js` 的 `normalizePayload`），
  * 两种写法都认。这里只负责「加一个字段」，原样保留调用方给的东西，少一层解释就少一处走岔。

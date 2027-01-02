@@ -24,7 +24,7 @@ import kotlinx.serialization.json.longOrNull
 /**
  * 边缘实时通道：`wss://<edge>/api/v1/chat/socket?conversation=N`。
  *
- * 协议比 Supabase 那套裸得多：连上之后服务端先发一条 `{"type":"ready"}`，之后每次有新消息发
+ * 连上之后服务端先发一条 `{"type":"ready"}`，之后每次有新消息发
  * `{"type":"message","id":123}`。**没有正文** —— 变化本身仍由页面拿 token 去 `messages_after` 拉。
  *
  * 鉴权在握手时用请求头带 token（Ktor 的 WebSocket 客户端能加头，浏览器那边不行，所以服务端也

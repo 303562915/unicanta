@@ -22,7 +22,7 @@
 > | `server/supabase/migrations` 里的 `sponsor_*` | 历史补录/旧实现，不再作为审核与赞助明细的来源 |
 > | D1 本地入口 | 先读 `git rev-parse --path-format=absolute --git-common-dir` 返回目录下的 `unicanta-d1.local.md`（若存在）。优先用 `CLOUDFLARE_D1_TOKEN`，备选 `CLOUDFLARE_API_TOKEN`，二选一。GitHub Secrets 不等于本地环境变量；只记名称，不落明文。 |
 > | 加入机场（2027-01-01 用户确认） | 默认同时写 Cloudflare D1 `airport_entries`、在线价目 `site/airports/catalog.json` 和内置价目 `composeApp/src/commonMain/composeResources/files/airports_catalog.json`。先查重，已有则更新；邀请链接填 D1 `url` 和两份目录的 `signupUrl`。回读核对，分别报告入库与发布状态。 |
-> | Supabase API / 迁移 / 旧表 | 查 `SUPABASE.local.md`，见第 10 节 |
+> | 社区、身份、聊天、遥测与迁移 | **Cloudflare D1 / Workers / Durable Objects**，见 `edge/` 与第 10 节；旧 Supabase 已退役 |
 >
 > 遇到「赞助 / 审核 / 打赏 / 申报」先默认为 CF D1，不要先查 Supabase。
 
@@ -71,42 +71,48 @@
 Gradle 模块：`:composeApp`（共享 UI/逻辑）、`:androidApp`、`:desktopApp`、`:webApp`（wasmJs）、`:packages`、`:helper`、`:hiddenApiStubs`。
 版本号在 `gradle.properties`（当前 `version_code=239` / `version_name=4.3.0`）；发版前以文件为准，别抄这里的数字。
 
-### Supabase 本地入口
+### 当前后端入口
 
-涉及 Supabase API、数据库访问或迁移时，先查阅仓库根目录的 `SUPABASE.local.md`。该文档仅保留在本地，已由 `.gitignore` 排除；其他检出中缺少该文件是正常的。操作所需凭据从环境变量或密钥管理器获取，避免写入文档、源码或日志。
-
-> 赞助业务不在这里：赞助申报、审核、榜单的数据源是 **Cloudflare D1**，见第 20 节。
-
+业务与运维统一使用 Cloudflare。D1 连接见第 10 节；旧本地凭据档案继续忽略，不再作为数据源。
 ---
 
 ## 2. 工作流清单（唯一的构建入口）
 
-全部在 `.github/workflows/` 下。
+全部在 `.github/workflows/` 下。当前保留 29 个；旧 Supabase 运维、已完成的一次性导入、停用的群消息任务、重复 CI 和退役 Guard 空壳已删除。现行 `autopilot-pr-guard-v2.yml` 与必需检查保持完整。
 
-| 文件 | 触发 | 干什么 | 产物 artifact |
-|---|---|---|---|
-| `development-release.yml` 🧪 Development APK | `push` 到 `master` | 构建签名 APK 并发布滚动开发版 | GitHub prerelease `dev` |
-| `build.yml` 🏗️ Push Build | `push` 至 master、`workflow_dispatch` | 测试 → debug APK → release APK（有签名 secret 才做；**master 上跳过**，签名 APK 由 dev release 出，避免同一份编译两次） | `test-reports`、`app-debug`（master 上无 `app-release`） |
-| `fork-ci.yml` 🔧 Fork CI | 非 master 分支：fork 推送或手动触发，本仓库分支推送跳过 jobs | 先跑 `composeApp/util` 测试，再全量 desktopTest，然后 debug + minified release | `test-reports`、`app-debug`、`app-release` |
-| `autopilot-pr-guard.yml` | PR → master；主控登记独立 PASS 后重跑当前 Guard | 核对 PR 状态、head/base、仓库 owner 回执与构建 run | `Autopilot PR Gate` |
-| `pull_request_build.yml` 🔍 PR Check | `pull_request` → `master`（opened / synchronize / reopened） | `:packages:desktopTest` + `:composeApp:desktopTest`，再 assembleDebug、desktopJar、wasm 分发 | `app-debug` |
-| `release.yml` 📦🚀 | `push: tags: v*`、`workflow_dispatch` | 签名 release APK → 校验和 → attestation → 建 GitHub release（tag push 直接发布；dispatch 传 `keep_draft=true` 才是 draft） | 上传到 release（tag 用推上来的 `v*` tag 名，dispatch 时才用 `v$version_name`） |
-| `docs.yml` | `push` 到 `master` 且改 `docs/**`、`release: published`、`workflow_dispatch` | 用最新 `v*` tag 的源码编 WASM，**只验证文档站能构建**（不部署，Pages 归 `pages.yml`） | `docs-site` |
-| `pages.yml` 🌐 Deploy download page | `push` 改 `site/**` 或本文件、`release: published`、`workflow_run`（🧪 Development APK 成功）、`workflow_dispatch` | 把 `site/` + `latest.json` + `development.json` 推到 `gh-pages` 分支 | GitHub Pages：<https://303562915.github.io/unicanta/> |
-| `apk-handoff.yml` 📤 APK Handoff | 仅 `workflow_dispatch`（`run_id`，`tag` 必须以 `ci-` 开头） | 把某个 run 的 `app-debug` 复制成预发布资产，不构建任何东西 | release 资产 |
-| `daily-device-report.yml` 📊 Daily device report | 定时 + `workflow_dispatch` | 钉钉日报（读 `canta_users`；识别率口径见第 9 节）；也被 `pages.yml` 在部署完成后 `workflow_call` 调来发「已发布」通知（带本次更新内容） | — |
-| `group-release-notice.yml` 📣 Group release notice | 仅 `workflow_call`（**只被 `pages.yml` 调**） | 下载页部署完成后用 `sender='ai'`（群聊AI）在内测灰度群插一条公告：版本、提交、本次更新、下载页、APK 直链、校验和；同时推 `last_message_at` | — |
-| `bug-inbox.yml` 🐞 Bug inbox | `workflow_dispatch`（`conversation_id` / `limit` / `since_id`） | 读 Bug 反馈群的消息（JSON 打日志 + run summary），供 AI 整理问题；见第 13 节 | — |
-| `bootstrap-bug-group.yml` 🐞 | `workflow_dispatch` | 一次性/幂等：建「UniCanta Bug 反馈」群并生成邀请码（已跑过，重复跑只会把群号与邀请码再打一遍） | — |
-| `db-backup.yml` 🗃️ Community DB backup | 每小时 17 分（UTC，兜底）+ `workflow_dispatch`；真实节奏由外部 cron 打 dispatch（2026-12-02 实测 `gh run list`：**每 2 分钟一次**，`ops/cron-job-org-db-backup.json` 里那份“每天 05:00”已过期）。**但真查库不是 2 分钟**：2026-12-07 加的最小间隔守卫（`⏱️ 最小间隔守卫`）认「最近一轮 Dump 真的 success」的时间，不到 8 分钟就整轮跳过、连 checkout 都不跑——原因是每趟全量导出实测 avg 22 s / max 64 s，每 2 分钟一趟会把 426 MB 免费实例的 CPU 吃满，聊天写入排队（客户端现象就是「发消息转半天」） | 把**用户贡献的社区内容**（**八张表**：方案/票/评论/推荐条目/两项修正/**机场列表与众筹**）导出成 JSON 提交进仓库、给客户端发一份快照，**并镜像到图床**；**内容没变不提交、不镜像**；见**第 16 节**，机场两张的隐私口径见 16.3 | `db-backup`（14 天）+ 仓库里的 `ops/db-backup/`、`site/db/*.json` + 图床 `unicanta/db/` |
-| `airport-catalog-sync.yml` ✈️ Airport catalog sync | 每天 UTC 03:23（北京 11:23）+ `workflow_dispatch` | 抓机场价目目录写 `site/airports/catalog.json`，**内容变了才提交**，但**每天都传一次图床**；客户端读序见 16.5 | — |
-| `retention-cleanup.yml` 🧹 Release and deployment retention | 每天 UTC 03:00 + `workflow_dispatch` | 仅保留最新正式版、`dev` 开发版和最新成功 GitHub Pages 部署；保留 Git tags、活跃部署和进行中的部署 | — |
-| `crowdin_escapes.yml` 🧹 | `push` 到 `l10n_master` | 清 Crowdin 转义后自动提交推送 | — |
+| 文件 | 用途 |
+|---|---|
+| `airport-catalog-sync.yml` | 每日抓取机场价格目录，更新客户端目录并镜像图床 |
+| `apk-handoff.yml` | 手动把已有 debug artifact 转成 `ci-*` 预发布资产，不重复构建 |
+| `app-mirror.yml` | 推荐应用 APK 与图床镜像 |
+| `autopilot-pr-guard-v2.yml` | 当前 PR Guard，核验当前 SHA 的独立审核回执与构建 |
+| `bloat-corrections.yml` | 从 D1 用户修正生成精简列表 PR，遵守分支保护 |
+| `bloat-list-sync.yml` | 同步上游精简与应用分类名单 |
+| `build.yml` | master 推送后的完整测试与 debug 构建，保留手动构建入口 |
+| `cloudflare-d1-ops.yml` | D1 查询与运维操作入口 |
+| `crowdin_escapes.yml` | 翻译分支 Crowdin 转义清理 |
+| `daily-device-report.yml` | D1 设备日报，以及下载页发布后的钉钉通知 |
+| `db-backup.yml` | D1 社区公开内容归档、客户端快照与图床镜像 |
+| `development-release.yml` | master 滚动开发版签名 APK 发布至 `dev` |
+| `docs.yml` | 文档站 / Wasm 云端构建校验，不负责部署 |
+| `edge-d1-migrate.yml` | 部署 D1 schema 迁移 |
+| `edge-d1-test.yml` | Worker 全量测试及 D1 集成、真实 SQLite / HTTP 验证 |
+| `edge-live-smoke.yml` | 生产 API 只读冒烟验证 |
+| `edge-live-writes.yml` | 手动生产受控写入验证 |
+| `edge-pages-deploy.yml` | 部署 Pages 后端 |
+| `edge-snapshot-refresh.yml` | 从 D1 维护公开聚合快照并独立核验，保留历史内容基线 |
+| `edge-worker-deploy.yml` | 部署 Edge Worker |
+| `haoka-private-sync.yml` | 把私有号卡目录同步至当前 Edge 端点 |
+| `pages.yml` | 部署下载页、版本元数据与客户端快照 |
+| `pull_request_build.yml` | 必需 PR 测试与 Android / Desktop / Wasm 编译验证，产出 `app-debug` |
+| `recommend-catalog-refresh.yml` | 刷新推荐应用仓库与 README 元数据到 ops JSON 和 D1 |
+| `recommend-catalog-sync.yml` | 把 ops 推荐目录变更同步至 D1 |
+| `recommend-icons.yml` | 推荐应用图标同步 |
+| `retention-cleanup.yml` | 每日 UTC 03:00 或手动触发；仅保留最新正式版、`dev` 开发版和最新成功 GitHub Pages 部署，不删 Git tags，并保留活跃或进行中的部署 |
+| `release.yml` | tag / 手动触发稳定签名版发布；稳定版须另获明确要求 |
+| `wasm-lock-upgrade.yml` | 手动在云端更新 Kotlin / Wasm yarn lock |
 
-> 数据库那一侧（`server/supabase/**`、`server/test/**`、`server/README.md`）
-> **只留在本地**，已在 `.gitignore` 里排除，不进公开仓库；迁移与查库在本地做，凭据见 `SUPABASE.local.md`。
-> **推迁移没有 CI，唯一路径是手工走 Management API，步骤见第 10 节。**
-> 本地备份在 `backups/db-local-only/`。**钉钉日报 `daily-device-report.yml` 照旧留在仓库里跑，不要删。**
+> 当前后端源码与 D1 迁移在 `edge/`，Pages 入口在 `edge-pages/`。查询用 `cloudflare-d1-ops.yml`，迁移用 `edge-d1-migrate.yml`；具体见第 10 节。旧本地档案继续被忽略，不作为现行操作入口。
 
 关键 task（云端跑的，你**不要**在本地跑）：
 `:composeApp:desktopTest`、`:packages:desktopTest`、`:androidApp:assembleDebug`、`:androidApp:assembleRelease`、`:desktopApp:desktopJar`、`:webApp:wasmJsBrowserDistribution`。
@@ -215,13 +221,9 @@ gh run download <run-id> -n app-debug -D artifacts
 
 下面第 1–5 条是历史上记在这里的坑，**现在都已经在仓库里修好**，留作对照：再看到别处的旧笔记说"会失败"，以这里的现状为准。
 
-1. **重复构建（已修）**：`fork-ci.yml` 的 job 带 `if: github.ref != 'refs/heads/master'`，master 推送只由 `build.yml` 跑一遍，不再双跑。
+1. **重复构建（已清理）**：已删除重复的 `fork-ci.yml`；PR 由 `pull_request_build.yml` 验证，master 由 `build.yml` 与 `development-release.yml` 分别负责检查和开发版发布。
 2. **`release.yml` 的 secret 名（已对齐）**：它现在读 `CANTA_KEYSTORE_BASE64` / `KEYSTORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD`，与仓库已配置的 secrets 一致，发版不再因 keystore 为空而失败。
-3. **数据库那一侧不进仓库（已迁出）**：`server/supabase/**`、`server/test/**`、`server/README.md`
-   只留在本地并已 gitignore。`supabase_migrations.yml` **已经不存在了**（2026-11-22 核实：磁盘上没有、
-   索引里也没有，只剩 `.gitignore` 里一条过时规则），所以任何"推送自动 `db push`"的说法都不成立；
-   改 schema 只能手工推，步骤见**第 10 节**。
-   **`daily-device-report.yml`（每日钉钉日报）不在此列，它留在仓库里正常跑。**
+3. **后端已统一到 Cloudflare**：D1 迁移与 Worker 源码随仓库发布；旧数据库凭据档案继续被 `.gitignore` 排除，不再使用。`daily-device-report.yml` 读取 D1，继续保留。
 4. **action 版本（已统一）**：所有 workflow 都是 `actions/checkout@v4` + `actions/setup-java@v4` + `distribution: temurin`。
 5. **`::set-output`（已移除）**：仓库里已无该写法，`VERSION_NAME` 走 `$GITHUB_ENV`。
 6. **本地不可构建是刻意的**：没有 SDK、没有 `ANDROID_HOME`、`gradlew` 无执行位。别提交"修 gradlew 权限""加 local.properties""装 SDK"这类补丁。（旧笔记里的 `/sdcard` 挂载限制是**安卓设备**上的事，与当前 Windows 检出无关。）
@@ -314,181 +316,39 @@ gh run download <run-id> -n app-debug -D artifacts
 
 ## 9. 机型名显示：零售编号 vs 营销名
 
-用户说的「型号不对」「怎么显示的是这个型号」，指的是**机型芯片标题显示零售编号而不是营销名**。链路如下，四层依次回退：
+用户说「型号不对」通常指机型芯片显示 `SM-xxxx` 等零售编号。先查当前 D1 数据与公开 API，别先找客户端日志。
 
-1. **UI**：`CatalogModel.label` / `Plan.deviceLabel` / `DeviceProfile.displayModel` 都是 `marketName.ifBlank { model }`
-   （[DeviceCatalog.kt](composeApp/src/commonMain/kotlin/io/github/samolego/canta/data/community/DeviceCatalog.kt)）。
-2. **后端** `plan_catalog()`：`plans.market_name` → `private.model_names`（评论区学到的名字）→
-   `private.device_names`（人工/迁移种下的名字）→ 同 codename 的别的行借一个 → `''`
-   （种子迁移 `20261121150000_device_name_seed.sql`，只在本地 `server/supabase/migrations/` 下）。
-3. **上传**：`plans.market_name` 只有上传那台手机自己报才有，由 `marketNameOf(props)` 读系统属性
-   （[DeviceContext.kt](composeApp/src/commonMain/kotlin/io/github/samolego/canta/util/DeviceContext.kt) 的 `MARKET_NAME_PROP_KEYS`）。
-4. **各厂属性不同**：
-   - 小米 / 荣耀：`ro.product.marketname` 有 → 正常，芯片显示名字。
-   - vivo / iQOO：`ro.vivo.market.name`；OPPO / realme / 一加：`ro.oppo.market.name`、`ro.vendor.oplus.market.name`（中）、`ro.vendor.oplus.market.enname`（英）。这些键不读，上传就是空。
-   - 三星 One UI：**没有名字属性**，机器里只有 `SM-xxxx`；只能靠查表。
-
-**再遇到「某台机器显示编号」，按这个顺序处理**（不要先去翻客户端日志，那里没有）：
-
-```sql
--- 1. 谁没有名字（凭据与连法见 SUPABASE.local.md + 第 10.1 节）
-select brand, model, coalesce(codename,'') as codename, rom, rom_version, sdk
-  from plans where coalesce(market_name,'') = '' order by brand, model;
-```
-
-2. 有 codename / 型号 → 查这台机器到底是什么（三星型号可查 `doc.samsungmobile.com/SM-XXXX`）。
-3. 没属性可读的（三星这类）：往 `private.device_names` 插一行即可，**不用发版**：
-
-```sql
-insert into private.device_names (model, market_name, source)
-values ('sm-xxxx', 'Galaxy ...', 'manual')
-on conflict (model) do update set market_name = excluded.market_name, updated_at = now();
-update plans p set market_name = d.market_name
-  from private.device_names d
- where coalesce(p.market_name,'') = '' and lower(p.model) = d.model;
-```
-
-4. 属性名对不上（vivo/一加这类）：改 `MARKET_NAME_PROP_KEYS`，手机下次上传/评论就自带名字；
-   已上传的旧行靠第 3 步补。
-5. 验证：`select brand, model, market_name from plan_catalog() where model in (...);`
-
-**日报「总人数 / 有型号」怎么读**：这两个数出自 `canta_users`，不是 `plans`。`canta_users.model`
-以前只有打开「社区/安全规则」页触发 `user_login` 才写，所以 2026-11-21 实测 594 人里 549 人空
-（92%），那个「有型号 45」= 打开过社区页的人数，**不是**识别率。从 `20261121160000_identity_bind_model.sql` 起 `identity_bind` 随身份一起收 `model`/`codename`，装机即上报（迁移只在本地）。识别率要看 `plans`：
-`select count(distinct model) filter (where coalesce(market_name,'') <> '')::float / count(distinct model) from plans;`
+- UI 的 `CatalogModel.label` / `Plan.deviceLabel` / `DeviceProfile.displayModel` 使用 `marketName.ifBlank { model }`。
+- 上传机型属性在 `util/DeviceContext.kt` 的 `MARKET_NAME_PROP_KEYS`：小米/荣耀常有 `ro.product.marketname`，vivo/iQOO 和 OPPO/一加/realme 有各自属性。三星通常需要人工映射。
+- D1 的 `device_names` 保存 `model`（小写）→ `market_name`；`plans_visible` 在原名为空时回退查表，定义见 `edge/migrations/0076_device_names.sql`。
+- 查询缺名用第 10 节的 D1 入口：`SELECT brand,model,market_name FROM plans_visible WHERE coalesce(market_name,'')='' ORDER BY brand,model`。补映射前核实真实营销名；纯数据修正回读确认，schema/代码走 PR。
+- 日报人数来自 `identity_principal`，有型号人数来自 `identity_profile`。它与方案营销名完整率是不同口径；以 `daily-device-report.yml` 当前 SQL 为准。
 
 ---
 
-## 10. 数据库迁移：没有 CI，只有手工一条路
+## 10. 数据库：仅使用 Cloudflare D1
 
-`.github/workflows/supabase_migrations.yml` **不存在**（2026-11-22 核实：磁盘上没有、git 索引里也没有），
-`server/supabase/**` 整个不进仓库。所以「推送迁移 → CI 自动 `db push`」这件事**从来没有发生，也不会发生**。
-改 schema 的唯一路径是手工推，下面是实际用过、验证过的那一套。
+现行业务的读写、运维、备份与迁移均使用 Cloudflare。旧 Supabase 连接、RPC、同步桥、一次性导入及运维工作流已退役，不再读取旧凭据或向旧库请求。
 
-### 10.1 连上去（本机没有 supabase CLI / psql / docker）
+### 10.1 查数据与凭据
 
-```powershell
-$root = 'G:\trae\respositories\unicanta'
-$txt  = Get-Content (Join-Path $root 'SUPABASE.local.md') -Raw
-$pat  = [regex]::Match($txt,'sbp_[0-9a-f]+').Value
-$ref  = [regex]::Match($txt,'Project Ref\s*\|\s*`([a-z0-9]+)`').Groups[1].Value
-$h    = @{ Authorization = "Bearer $pat"; 'Content-Type' = 'application/json' }
-function Q($sql) {
-  $b = @{ query = $sql } | ConvertTo-Json -Compress
-  Invoke-RestMethod -Uri "https://api.supabase.com/v1/projects/$ref/database/query" `
-    -Method Post -Headers $h -Body $b -Proxy $env:HTTPS_PROXY
-}
-Q 'select 1 as ok'   # 先证明：地址通、token 对、代理没坏
-```
+- 只读查询走 `cloudflare-d1-ops.yml` 的 `query`，数据库 id 为 `3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b`。支持 `SELECT` / `WITH` / `PRAGMA` / `EXPLAIN`；该工作流不支持写入。
+- 本地有凭据时先查 git common dir 下的 `unicanta-d1.local.md`；优先 `CLOUDFLARE_D1_TOKEN`，备选 `CLOUDFLARE_API_TOKEN`。不把密钥、token、设备指纹写进公开文件或日志。
+- 示例：`gh workflow run cloudflare-d1-ops.yml -f action=query -f database_id=3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b -f sql='SELECT count(*) FROM plans_visible'`。触发后按第 3.1 节安排子 Agent 监控。
 
-`api.supabase.com` 必须走 `$env:HTTPS_PROXY`，否则报 SSL 握手失败。
+### 10.2 迁移与数据修改
 
-**多语句是支持的，而且走隐式事务（2026-11-23 实测）**：把整段 SQL 拼成一条 `query` 发过去，Postgres 在
-simple query protocol 下把它们当**一个隐式事务**执行——中途任一条报错则全部回滚。实测：发
-`create table _atomic_probe; select 1/0;` 之后表不存在，证明原子。所以推迁移时**整包发一次**，
-不要逐条发：逐条发会在 `drop function` 和 `create function` 之间留出空窗，那段时间线上调这个函数就是 404。
-整包发没有空窗，也不可能留下半成品。
+- Schema 在 `edge/migrations/*.sql`，由 `edge-d1-migrate.yml` 应用；已应用迁移不改名、不删除、不重写，用新迁移修正。
+- 新迁移需核对幂等、现有行兼容性和隐私边界，由云端 `edge-d1-test.yml` 验证；部署后仍要核对迁移实际应用结果。
+- 修改线上数据前先核对对象、影响行数和恢复材料；仅改数据不提交、不触发构建，完成后回读确认。不得用删除重建方式重置真实社区数据。
+- `*_snapshot` 是已导入的历史基线，`*_visible` 合并 D1 本机权威行。快照维护只从 D1 聚合评分，禁止恢复旧远端整表覆盖以免抹掉本机写入。
+- 迁移历史里保留的 `supabase:` 来源 ID、兼容字段和指纹映射是已有数据的关联键，不能按字符串清理破坏它们。旧本地凭据/迁移档案继续被 `.gitignore` 排除。
 
-> 早前这一节写的是「一次请求只能带一条语句」，那是错的（从未验证过）。真正需要注意的是**拆语句用于核对**
-> （看每条边界对不对），不是用于发送。
+### 10.3 身份、限速与封禁
 
-### 10.2 推一个迁移：七步，顺序不能换
-
-1. **备份要被替换的东西**：函数就
-   `Q "select pg_get_functiondef('public.xxx(sig)'::regprocedure) as d"`，写进
-   `backups/db-local-only/<name>_before_<date>.sql`。
-2. **数行数**：`Q 'select count(*) from public.<table>'`，把数字记下来。
-3. **核对语句边界**：带 `$$ … $$` 的 `create or replace function` **不能按分号硬拆**。
-   按顶层关键字切块（`create or replace function …` / `revoke …` / `do $$ … $$;`）**只是为了核对**
-   每条边界对不对、有没有漏掉 `grant`、`$$` 是否配成对——**不是**为了逐条发送。
-4. **整包发一次**（见 10.1）：把整个文件当一条 `query` 发过去。隐式事务保证要么全成、要么全回滚，
-   中间没有 `drop → create` 的空窗。**不要逐条发**，那会把空窗留到线上。
-5. **再数一遍行数**，必须和步骤 2 一样。不一样就是出事了，立刻用步骤 1 的备份回滚。
-   `canta_users` 例外：它是真实装机表，会自己增长，要按 `created_at` 判断是注册还是迁移副作用。
-6. **验定义真的换了**：`pg_get_functiondef(...)` 里能搜到新逻辑的关键字；或查
-   `pg_proc` 的 `pg_get_function_identity_arguments` 看新参数在不在。
-7. **空跑一次**：拿明显无效的入参调一次，确认走的是拒绝分支、不抛异常。
-   注意有些函数对空参数是 `raise exception` 而不是返回 false（比如 `message_send` 的空正文），
-   那也算走对了分支，但要看清异常是不是**你自己改出来的**。挑无副作用的入参（假号码 + 不存在的 id）。
-
-### 10.3 不要做的事
-
-- 不用 `delete` / `drop` 来「重置后重建」：`plans`、`community_comments`、`canta_users` 是真数据。
-- 不把 `server/supabase/**` 加进仓库来「让 CI 推」——那是把 live 服务的 schema 公开。
-  真要走那条路是独立决定，先算清代价：git 历史永久留痕，推上去撤不回来。
-- `server/supabase/ops/` 里的脚本会删数据（`purge_plans` 清空全部方案与方案评论），
-  只在明确要清空时手工跑。
-
-### 10.4 写接口限速（2026-11-22 已上线）
-
-`private.write_rate` + `private.throttle_write(bucket, max, window_seconds)`，按**来源 IP**
-计数（`x-forwarded-for`，取不到就 `cf-connecting-ip`，都没有记成 `unknown`）。
-
-九个写函数开头各多了一行 `perform private.throttle_write('<bucket>', <max>, 60)`：
-`plan_submit` 5、`comment_add`/`comment_delete`/`description_fix_vote`/`recommend_suggestion_vote`
-各 20、`plan_vote`/`package_vote` 各 30、`comment_like` 40、`inbox_seen_mark` 60（每分钟）。
-
-要点：
-
-- **按 IP 不按自报身份**：九个函数的身份全是客户端自报（`p_voter` / `p_owner` / `p_author_id`
-  / `p_plan->>'owner'`），按自报值限速等于没限。
-- **不改签名、不改返回、不改既有分支**，所以现有客户端一行不用动。
-- **只管 RPC 层**：直接连库灌行（手动运维、`insert`）不受影响——那些没有 `request.headers`。
-- 变量不能叫 `ip`：`private.write_rate` 有同名列，PL/pgSQL 报 42702 ambiguous。
-- 改函数的做法：先用 `pg_get_functiondef` 取线上原文、插一行、再 `create or replace` 回去；
-  原文备份在 `backups/db-local-only/functions-before-throttle/`。
-
-### 10.5 身份 token 收口（2026-11-23 第一批已上线）
-
-`20261123110000_identity_token_write.sql`：`private.identity_of(token)` + 17 个写函数（社交 14 + 方案/投票/评论 3）
-末尾加 `p_token text default ''`，身份取 `coalesce(private.identity_of(p_token), 自报值)`。
-
-- **必须是 drop 旧签名再建新的**，不能用 `create or replace`：多一个参数就是新重载，PostgREST 会报
-  `Could not choose the best candidate function`。drop 带走 grant，末尾的 DO 块会重发 anon/authenticated。
-- **灰度靠两件事撑着**：`p_token` 有默认值（老客户端不带也能调）、`identity_of` 查不到返回 **null 而不是抛错**
-  （认不出来就退回自报）。**别把这两条改掉**，否则线上老客户端直接挂。
-- **顺序固定：服务端先、客户端后**。客户端接线在 `CantaApp.kt` 的两个仓储构造（`identityToken = { DeviceIdentity.ensure(...) }`，
-  提交 `7cc728c`）。反序会让新客户端在旧库上报 `function ... does not exist`。
-- **还没收的**：`comment_like`、`package_vote`、`description_fix_add`、`description_fix_vote`、
-  `recommend_suggestion_add`、`recommend_suggestion_vote` 六个仍信自报，配方同上。
-- **还没做"强制"**：现在认不出仍退回自报。要收紧得等所有在线客户端都升级完之后单独一轮。
-- 回滚材料：`backups/db-local-only/functions-before-identity-token/functions_before_20261123.sql`（17 个函数原文）。
-
-### 10.6 封号 + 社区内容码住（2026-12-07 上线）
-
-**一张表管两件事**：`private.canta_bans` 一行封一个目标，`token` / `device_key` / `user_id` 至少一个非空。
-
-- 有 `token` / `device_key` → `identity_of` 抛 `account banned`、`identity_bind` 拒绝，那台机器停在 `BannedScreen`（离线生效）；
-- 有 `user_id` → 社区侧把这个人写的评论与方案码住（只影响别人的界面，不删数据）。
-
-**公开名单**：`public.banned_identities()`（anon 可调，`20261207010000_public_banned_identities.sql`）
-只输出 `id / reason / at`，**不带 token 与 device_key**。客户端 `data/community/BannedUsers.kt` 启动拉一次、
-缓存 10 分钟，`flow` 驱动重组；没拉到就继续用手上那份，不清空。
-
-**客户端三处表现**（封了谁自动生效，不用逐页接线）：
-
-| 位置 | 文件 | 表现 |
-|---|---|---|
-| 头像 | `ui/component/UserAvatar.kt` + `BannedMark.kt` | `PersonAvatar` 自己查名单 → 红圈 + 斜杠 + 角上「封」字章，全站头像一致 |
-| 评论 | `ui/component/CommentThread.kt` | `CommentRow` / `MyCommentRow` 正文换灰条骨架 + 名字旁「已封」章，不给「展开」 |
-| 方案 | `ui/screen/SafetyRulesScreen.kt`（`PlanCard`）、`PlanDetailScreen.kt` | 列表换骨架卡（不可点）；详情页整页只留封禁说明 |
-
-**封一个人**（连库见 10.1；`device_key` 按 token 从 `canta_device_keys` 取，换 token 也绕不过）：
-
-```sql
-insert into private.canta_bans (token, device_key, user_id, name, reason)
-select left(u.token,120), k.device_key, u.id, coalesce(u.name,''), '社区违规：…'
-  from public.canta_users u
-  left join public.canta_device_keys k on k.token = u.token
- where u.id = <ID>
-   and not exists (select 1 from private.canta_bans b where b.user_id = <ID>);
-notify pgrst, 'reload schema';
-```
-
-**解封**：`delete from private.canta_bans where user_id = <ID>;` → 客户端下次启动清掉本机档案，名单里也不再码住。
-
-坑：`canta_bans_user_idx` 是**普通**索引，不能建唯一索引——线上已有同一 `user_id` 的两行（换过 token 记了两次），
-名单那边用 `distinct on (user_id)` 去重。
+- 现行身份与凭据指纹逻辑见 `edge/src/identity.js`；业务写口在各自 `*-write.js` / `admin-modules/`。不要根据旧 PostgreSQL 函数修改现行接口。
+- 保持身份校验、IP/身份限速、现有数据及失败行为；不能为了去旧后端而放宽鉴权或删掉检查。
+- 封禁见第 17 节；公开名单只允许身份编号、理由、时间，不能返回 token / device_key。
 
 ---
 
@@ -538,7 +398,7 @@ notify pgrst, 'reload schema';
 - `core/CantaPlatform.kt`：`downloadUpdate` / `installUpdate(path, onStage)` / `requestInstall`、`InstallStage`。
 - `androidMain/.../AndroidCantaPlatform.kt`：真下载（断点续传、重试）与 `pm install` 四条通道。
 - `util/UpdateReport.kt` + `util/PackageTelemetry.recordUpdate`：上报载荷与发送入口。
-- `server/supabase/migrations/20261124140000_update_reports.sql`：`update_reports` 表 + RPC + 视图（本地文件，手工推）。
+- `edge/src/telemetry-write.js` + `edge/src/telemetry-extra.js` + `edge/migrations/`：Cloudflare 诊断写口与 D1 表；以当前模块和迁移为准。
 
 ### 12.2 文案与进度：百分号在代码里拼，安装只有阶段
 
@@ -561,16 +421,17 @@ Compose Multiplatform 的格式化**只认 `%N$s` / `%N$d`**（`replaceWithArgs`
 ### 12.4 诊断上报：每一步结束写一行到 `update_reports`
 
 每次检查/下载/安装结束都上报：`PackageTelemetry.recordUpdate(stage, outcome, channel, version, code,
-reason, detail, progress, bytes, elapsedMs)` → `POST /rest/v1/rpc/update_report`；上报点在 `AboutScreen`
+reason, detail, progress, bytes, elapsedMs)` → `POST /api/v1/update-reports`；上报点在 `AboutScreen`
 与 `CantaApp`。**不受「分享匿名卸载数据」开关控制**（只含应用版本、失败 code、阶段、机型、ROM，没有
 token/账号/包列表），所以照发、别加 `analyticsEnabled` 判断。载荷 `v=1`，后端校验 stage/outcome 并截断
-文本（reason 400 / detail 2000）；表只经 RPC 写（RLS 开、无 policy、`revoke all from anon/authenticated`）。
+文本（reason 400 / detail 2000）；存入 D1，不能将诊断明细写入公开备份。
 
 ```sql
 -- 连库见 10.1
 select received_at, stage, outcome, code, model, rom, rom_version, sdk, canta_version, reason
   from update_reports where outcome='failed' order by received_at desc limit 50;
-select * from update_failure_summary where outcome='failed' order by reports desc limit 50;
+select stage, code, count(*) as reports from update_reports where outcome='failed'
+  group by stage, code order by reports desc limit 50;
 ```
 
 code：检查 `UpdateFailure`（RATE_LIMITED/TIMEOUT/NETWORK/SERVER/NO_RELEASE/MALFORMED）、下载
@@ -641,43 +502,14 @@ code：检查 `UpdateFailure`（RATE_LIMITED/TIMEOUT/NETWORK/SERVER/NO_RELEASE/M
 
 ---
 
-## 13. Bug 反馈群：用户贴问题，AI 自己读、自己修
+## 13. Bug 反馈群与消息运维
 
-群：`conversations.id = 18`「UniCanta Bug 反馈」，邀请码 `ceaeb0a30182`，群主 `created_by = 10003`。
-客户端里它在 `OfficialGroup.kt` 的 `OfficialGroups.entries` 第二项 —— 消息页最上面那一行，点一下
-`group_invite_join`（幂等）就进群。灰度测试群是 `id = 12`，发版公告也发在那里（见第 2 节
-`group-release-notice.yml`）。
+群聊与私聊使用 Cloudflare D1 / Durable Objects。官方群定义以客户端 `OfficialGroups.entries` 和 `edge/src/chat-group.js` 为准，不能套用旧库的群号或 PostgreSQL 触发器。
 
-**读群消息**（本机到 `api.supabase.com` 不通，所以一律走 CI）：
-
-```bash
-gh workflow run bug-inbox.yml -f conversation_id=18 -f limit=50      # 增量：再加 -f since_id=<上次最大 id>
-sleep 20; gh run list --workflow bug-inbox.yml --limit 1 --json databaseId,status,conclusion --jq '.[0]'
-gh run view <id> --log | sed -n '/--- json ---/,$p'                  # id / sender / sender_name / kind / created_at / body
-```
-
-**处理约定**：
-
-1. 每条按「机型 + 系统版本 + 现象 + 复现步骤」归类；同一现象合并成一条，别按消息条数算 bug 数。
-2. 能复现、能定位的改代码修（照第 3 节：改完走任务分支和 PR，主控按审核结果合并，由子智能体按第 3.1 节监控、修复并复验）。
-3. 修完在群里回一句结论（`sender='ai'`、`sender_name='群聊AI'`，直接往 `public.messages` 插一行
-   并推 `conversations.last_message_at`，写法与 `group-release-notice.yml` 里那段 SQL 一致）。
-4. 修不了的（需要用户机型复现、缺日志）就在群里问，问清再动手；不要留一个"已处理"的假状态。
-
-**建群/换群**：`bootstrap-bug-group.yml` 是幂等的（群名存在就只读回群号与邀请码），改名或重建时
-改它里面那句 `title` 再跑一次，然后把新邀请码同步进 `OfficialGroups.entries`。
-
-### 13.1 所有注册的人默认都在两个官方群里，且默认置顶（2026-11-24 上线）
-
-- **存量**：`auto-join-official-groups.yml` 把 `canta_users` 每个身份都补进 `12`（灰度）和 `18`（Bug 反馈），
-  `conversation_members.pinned_at = now()`。跑完实测：用户 2328 人，两群各 2328 成员、2328 置顶。
-- **以后新人**：`canta_users` 上挂了 `AFTER INSERT` 触发器 `canta_users_auto_join` →
-  `private.auto_join_official_groups()`，注册即入两群并置顶。整块吞异常，入群失败不会让注册失败。
-  用触发器而不是改 `identity_bind`，是为了不动既有登录函数。
-- 「置顶」就是 `conversation_members.pinned_at` 非空，`conversations_for` 的排序是
-  `pinned desc, last_message_at desc`，所以客户端不用改。
-- 再要加官方群：改 `auto-join-official-groups.yml` 里那两处 `values (12::bigint), (18::bigint)` 再跑一次。
-
+- 读反馈优先使用现行管理后台或第 10 节 D1 只读查询，并核对当前会话 ID。旧 `bug-inbox.yml`、建群、自动入群和群公告工作流已退役。
+- 反馈按「机型 + 系统版本 + 现象 + 复现步骤」归类，同一现象合并处理；定位后按任务分支 → PR → 独立审核 → 合并 → 实际发布闭环。
+- 群消息写入与群成员管理必须使用现行聊天接口/管理模块，并遵守用户对发送消息的授权。不要往旧消息表写行模拟发送。
+- 下载页发布通知仍由 `pages.yml` 调用 `daily-device-report.yml` 发送钉钉报告。修改群配置前检查 `chat-group.js`、`chat-write.js` 和管理模块的鉴权与 DO 广播行为。
 
 ---
 
@@ -787,271 +619,59 @@ session-tasks/
 
 ---
 
-## 15. 后端容量：全站「一片空白」怎么看
+## 15. 后端不可用：按 Cloudflare 当前链路排查
 
-**遇到「页面全空」，先在本地读备案文档，别先怀疑客户端：**
-`ops-notes/backend-incident-2026-11-25.md`（**本地文件，已 gitignore，不在公开仓库里**；
-换机器/新检出没有它是正常的）。根因、实测数据、验过的查询配方、备份纪律、时间线全在那里，本节只留速查。
+1. 对齐出问题版本、时间、路由与 HTTP 状态，区分客户端网络失败、Pages 转发、Worker 错误和 D1/DO 故障。
+2. 查 `edge-worker-deploy.yml` / `edge-pages-deploy.yml` 对应提交的部署结果；成功后仍核对实际路由，不能把构建通过当部署生效。
+3. 用 `cloudflare-d1-ops.yml` 的 `analytics` / `insights` / `workers` / `pages` 查看用量与慢查询；读取额度耗尽时减少扫描、等待额度恢复，不盲目重跑。
+4. 读公开列表有问题时核对 `snapshot_metadata`、相应 `*_visible` 视图、本机权威行及客户端离线快照。历史基线不能从已退役后端重新覆盖。
+5. 失败日志与 Actions artifacts 按平台保留期保存；不要恢复每日删除所有 run 的工作流。
 
-### 15.1 一句话根因
-
-2026-11-24/25 三次全站不可用的真因是**资源耗尽**，不是磁盘坏：
-
-```
-swap peaked at 557 MB on an instance with 426 MB of memory
-burst balance reached 0%, I/O wait peaked at 118.6%
-```
-
-`shared_buffers 224MB` 塞不进 426 MB 内存 → swap（swap 就在数据盘上）→ checkpoint `write=` 从毫秒变
-60–148 秒 → 查询超 8 秒 `statement timeout` → 连接占满 → PostgREST 对所有人 500/503/504。
-
-**当时误判成盘坏**：SQL 日志只见 `write()` 卡住、`sync` 仅 3 ms —— 这形状也可能是 swap 拖累。
-判别证据在 Dashboard **Observability → Compute**，不在 SQL 日志。
-**小算力的 Disk IOPS 图只统计数据盘，swap 卡顿在图上可能正常**，要看 CPU iowait 与 memory/swap。
-
-### 15.2 已改的免费参数（会影响将来判断基线）
-
-| 参数 | 现在 |
-|---|---|
-| `shared_buffers` | **64MB**（线上 `GET /config/database/postgres` 实测；本文早前写的 96MB 已过期） |
-| `max_connections` | **30**（原 60） |
-| `checkpoint_timeout` | **15min**（原 5min） |
-| `max_wal_size` | **2GB**（原 1GB） |
-| `work_mem` | **4MB**（原 8MB；2026-12-10 压内存时降的，见下） |
-| `idle_in_transaction_session_timeout` | **300s**（原 0 = 永不超时；卡死的事务会一直占着 backend 和内存） |
-
-`work_mem` / `idle_in_transaction_session_timeout` 是走**库级 + 角色级**下发的，**没有重启实例**：
-
-```sql
-alter database postgres set work_mem = '4MB';
-alter database postgres set idle_in_transaction_session_timeout = '300s';
-alter role authenticator set work_mem = '4MB';   -- PostgREST 的登录角色，另有 anon / authenticated
-```
-
-原因：`ALTER SYSTEM` 在这台机器上被 supautils 拒（`permission denied to set parameter "maintenance_work_mem"`），
-而 `PATCH /config/database/postgres` 会**重启实例**。库级 `ALTER DATABASE ... SET` 存在 catalog 里，
-重启也不会丢，是这里唯一「不重启又能生效」的路。生效范围要记清：**只对该库的新连接**，
-老连接要等它们自己重连（PostgREST 的 idle backend 可以直接 `pg_terminate_backend` 掉，它会自己连回来）。
-
-改内存参数会**自动重启实例**（`FATAL: 57P03: shutting down` + `terminating connection due to administrator command`
-属正常，别当成故障）。只走 `PATCH /v1/projects/{ref}/config/database/postgres`；
-`bgwriter_*` / `checkpoint_completion_target` 改不了（`Unrecognized keys`），别浪费时间。
-
-> **仍未根治**：参数压到 Free 档极限后，checkpoint `write=` 仍会回到 50 秒级。
-> 真正的治本是**降请求量**（客户端侧，见 15.3）。
-
-### 15.3 待办：客户端降请求量（根治项）
-
-24h 实测 49.6 万请求 / 41.7 MB 出口（出口远低于 5GB 免费额度 → 瓶颈是次数不是流量）：
-
-| 路径 | 次数/24h | 要做的事 |
-|---|---|---|
-| `HEAD /rpc/` | **105,330** | 后端探测 → 改「出错后才探」，别常驻 |
-| `inbox_summary_kinds` | 44,941 | 轮询 30s → 60~90s |
-| `inbox_seen_mark` | 40,932 | 每会话一次 → **合并批量** |
-| `conversations_for` / `package_vote_counts` / `plans_for` / `recommend_suggestions` / `comments_for` | 2.4–3.6 万 | 一律轮询放慢 |
-
-聊天已有 Realtime 广播（`ef2230d`），轮询只是兜底，可放很慢；**别**在 `onResume`/切 tab 重拉，先看缓存。
-另需：`package_scores()`（194ms）、`plan_catalog()`（74ms）加热点结果缓存；前端加「后端忙」态而不是白页。
-
-### 15.4 判定五步（顺序别乱）
-
-1. Dashboard → Compute：Memory / Swap / CPU iowait —— swap 非零或 iowait 高 = 资源耗尽，不是代码。
-2. `postgres_logs` 搜 `checkpoint complete` —— `write=` 两位数秒 = 盘/swap 拖累。
-3. Management API 跑 `select 1` —— 超 8 秒 = 连接池被慢查询拖住。
-4. `postgrest_logs` 按 `source='postgrest_logs'` 过滤 —— **有请求 + 5xx = 后端问题；没请求 = 客户端/链路**。
-5. 本机连不上时走 CI：`gh workflow run supabase-log-probe.yml -f source=postgrest_logs -f minutes=15`。
-
-**别**因为「页面空」先怀疑 `ScreenCache` / `AppListSnapshotStore`：它们只造成「先画旧数据再刷新」。
-
-### 15.5 看门狗：留，但别指望它
-
-`backend-watchdog.yml` 保留（断路器：挂了自动重启，把「4 小时白屏」压到「几分钟」）。
-钉钉正文**必须**带关键词 `uni`（2026-12-06 起，机器人安全设置从 `rr` 改为 `uni`，webhook 也换了新的），
-否则 `errcode 310000` 丢弃。`backend-watchdog.yml` 两条消息末尾、`daily-device-report.yml` 正文末尾各带一处。
-
-但 GitHub 的 `schedule` 会**静默丢弃**——两次事故分别 5 小时和 20 小时零触发，而 `state` 一直 `active`。
-真实触发靠**外部 cron 每 10–15 分钟**打 dispatch（`POST .../actions/workflows/backend-watchdog.yml/dispatches`，
-body `{"ref":"master"}`，成功返回 204）。它**不解决根因**。
+`docs/backend-incident-2026-11.md` 仅是旧后端事故档案，其 PostgreSQL 参数、探针与连接方法不适用于当前服务。
 
 ---
 
-## 16. 社区数据库备份：定时进 GitHub + 客户端离线快照（2026-11-26 落地）
+## 16. 社区备份与客户端离线快照
 
-用户要求「把我们数据库方案定时上传到 GitHub，减小用户损失」。落地成 **`db-backup.yml`（🗃️ Community DB backup）**，
-现在 GitHub 上已注册、状态 `active`。
+`db-backup.yml` 只读 Cloudflare D1，通过 `.github/scripts/d1-backup-export.py` 导出公开社区内容，再生成 `ops/db-backup/` 存档和 `site/db/` 客户端快照。数据源没有旧库回退。
 
-**调度（多久同步一次，以文件为准）**：
+### 16.1 调度与内容
 
-- 仓库自带 `schedule: - cron: "17 * * * *"`（每小时 17 分，UTC）只作**兜底**——GitHub 的 schedule 会静默丢触发。
-- **真实节奏由外部 cron 打 dispatch**，但**仓库里那份 `ops/cron-job-org-db-backup.json` 已经过期**
-  （它写的是每天 05:00，线上早就不是这个频率了）。**以 Actions 的实跑记录为准**：
-  `gh run list --workflow db-backup.yml --limit 12` —— 2026-12-02 实测是**每 2 分钟一次**
-  （09:02 / 09:04 / 09:06 …，全是 `workflow_dispatch`）。要改频率只能去 cron-job.org 面板改，
-  改完顺手更新那个 json。
-- 所以**数据一变，最多两分钟就同步出去**；没变就什么都不写不传（见 16.0 与 16.5）。
-- 不管多频繁，都必须配合下面的「内容没变不提交」——否则一天会堆一堆只改时间戳的 commit。
+- 仓库每小时 17 分（UTC）调度，也支持外部 dispatch；最小间隔守卫按真正完成导出的步骤判断，避免高频扫描。外部 cron 的线上频率不能从旧模板推断。
+- 内容白名单以导出脚本为准：方案/票/评论/推荐/描述修正/档位修正/机场/众筹/公开分享/帖子/赞助/包收录等公开投影，以及包评分聚合。
+- 只比较内容指纹；没变化不提交、不重复镜像。`_meta.json` 和 `LATEST.md` 的时间表示最近内容变化。
+- 本仓库 master 受 PR 保护。自动任务直接推 master 被拒时，必须如实报告仓库快照未更新；导出 artifact 不等于仓库提交成功。不得放宽保护、扩大 token 权限或伪报发布成功。
 
-### 16.0 内容没变就不提交（2026-11-26 改）
+### 16.2 隐私与数据保护
 
-判断只看**数据本身**：每张表各自的 sha256 指纹（对排序后的 JSON 算）拼成一串，和上一版 `_meta.json` 里记的那串比。
-一样 → 这一步直接退出，**连 `_meta.json` 和 `LATEST.md` 都不写**，后面的客户端快照步骤也整个跳过（`if:` 挂在
-`steps.content.outputs.changed`），提交步骤再挡一次。所以：
+1. 严格使用脚本的公开列白名单；身份凭据、设备指纹、邮箱、私聊、诊断明细及其他私有表禁止导出。
+2. 方案 `owner`、评论 `author` 等只可输出公开身份编号，绝不输出 token。
+3. 机场 `subscribe_url` 是用户订阅凭证，永不进入公开静态快照；按身份从在线接口取得。私有分享与非公开内容也不得导出。
+4. 空数据不能默默清空已有非空存档；导出和合并的校验/测试必须保留。恢复只在明确授权后手工执行，CI 不自动恢复。
 
-- 「今天没有新 commit」= **数据确实没变**，不是没跑。
-- `LATEST.md` 里的「最近一次导出」= **最近一次内容真的变了**的时间点。
-- 提交信息会带变化的那几张表（`（变化：plan_votes,comments）`），一眼能看出这轮动了什么。
-- 第一次跑、或上一版 `_meta.json` 缺 `digests` 字段（老格式）→ 一律当作「变了」，保证第一次能落地。
+### 16.3 分发与排查
 
-**改这里前必须知道**：`site/db/plans.json` 那一步会**覆盖工作区里的文件**。如果内容没变仍让它跑，
-`git add` 就会看到一个只差格式的脏文件，等于把「不提交」又绕开了。所以它的 `if:` 条件不是装饰。
+客户端公开快照依次读图床 → Pages → raw → 磁盘 → 随包，具体超时与缓存以当前客户端为准。写操作仍需在线确认，不能用离线内容伪造成功。
 
-### 16.1 它导出什么
-
-只导**用户贡献的社区内容**，六个文件，一个表一个（diff 才读得懂）：
-
-| 文件 | 表 | 内容 |
-|---|---|---|
-| `ops/db-backup/plans.json` | `plans` | 方案：标题、备注、包列表、机型、ROM/版本/build、sdk、owner（身份编号）、验证状态 |
-| `ops/db-backup/plan_votes.json` | `plan_votes` | 方案点赞（`plan_id` + `voter` + 时间） |
-| `ops/db-backup/comments.json` | `community_comments` | 评论：kind/target/parent、作者编号、机型、正文 |
-| `ops/db-backup/recommendations.json` | `recommend_suggestions` | 推荐条 + 赞成/反对数 |
-| `ops/db-backup/description_fixes.json` | `description_fixes` | 描述修正 + 赞成/反对数 |
-| `ops/db-backup/level_fixes.json` | `level_fixes` | 档位修正提案 + 票数 |
-| `ops/db-backup/airport_entries.json` | `airport_entries` | 社区机场条目：名字、类型、官网/订阅入口、介绍、作者编号、票数、评价、`approved`、详情六格；**订阅链接不导出** |
-| `ops/db-backup/crowd_airports.json` | `crowd_airports` | 众筹机场条目：名字、人均价、目标人数、已凑人数、状态、周期、发车细节、群 id、作者编号 |
-
-另有两份汇总：`ops/db-backup/_meta.json`（导出时间、project ref、各表条数、sha256 前 16 位指纹、上一版条数）、
-`ops/db-backup/LATEST.md`（人看的清单：时间、条数、比上次多了多少）。
-
-### 16.2 客户端读的那一份
-
-`site/db/plans.json` —— **只含重启验证通过的方案**，列名与 `plans_for` / `plans_all` 的返回一致、点赞已算好、
-按点赞排序。`pages.yml` 会把它随全站发到 gh-pages，所以两个地址都可用：
-
-- `https://github.io/unicanta/db/plans.json`（Pages，国内 CDN，第二渠道）
-- `https://raw.githubusercontent.com/303562915/unicanta/master/site/db/plans.json`（raw，第三渠道）
-- `https://cloudflare-imgbed-erh.pages.dev/file/unicanta/db/plans.json`（**图床，第一渠道**，见 16.5）
-
-客户端接线在 `PlanRepository`：`offlinePlans()` 按 **图床 → Pages → raw** 的顺序试（图床 6 秒超时、
-GitHub 两个源 15 秒）、读到一次就缓存 30 秒；都读不到才走磁盘落盘 → APK 内置。
-推荐条目（`offlineSuggestions()`）与包分数（`Telemetry.deviceScoresFromSnapshot()`）同一套顺序，
-只是换成 `recommendations.json` / `package_scores.json`。
-调用点两处——`plansAll()`（`lastFailureWasNetwork` 为真时退回快照）与 `plansFor()`（按型号 + ROM + 主版本本地筛）。
-**兜底不改写 `lastError` / `lastFailureWasNetwork`**：后端挂了仍旧如实报"没通"，快照只负责"还有内容可看"。
-写操作（上传/投票/评论）没有兜底，那本来就得连库。
-
-**机场列表快照同一条路（2026-12-06 起）**：`site/db/airport_entries.json` / `crowd_airports.json`，客户端
-`airports()` / `crowdAirports()` 后端没答时读：图床 → Pages → raw → 盘上那份（`AirportListCache`）→
-随包 `files/airports_snapshot.json` / `crowd_airports_snapshot.json`。快照里不含订阅链接、动态票数 / 评分与「我投过什么」，
-票数和「我投过什么」按身份从线上现发 / 客户端自己回答。**机场条目（社区分享）与机场价目（抓取目录）是两套数据**，别混。
-
-### 16.3 隐私红线（改这个工作流前必读）
-
-仓库是 **public**，所以：
-
-1. **只按白名单导**：`canta_users`、`canta_device_keys`、`update_reports`、`operation_failures`、`inbox_seen`、
-   `messages`、`point_*`、`private.*` 一律**不导**——里面是 token、IP、设备指纹、失败明细、私聊内容。
-2. 方案 `owner` 与评论 `author` 是**身份编号**（`canta_users.id`），不是 `token`；token 在 `canta_users.token`，那张表永不导出。
-   由于名字表不导出，离线快照里 `owner_name` 是空串，卡片只显示 `#10000` 这种编号——这是有意的取舍。
-3. 新增一张表先想清楚"它能不能公开"，再决定要不要加进白名单。
-4. 恢复是**手工**的（把 JSON 读回对应表），别在 CI 里写自动恢复。
-5. `airport_entries.subscribe_url` 是用户订阅凭证，**永不导出**：静态快照只带公开内容（详情六格），
-   动态票数 / 评分不进静态 JSON；订阅原文走 `airport_subscription` 按身份现发。`author_id` 同样是身份编号，与 `owner` 同口径。
-
-### 16.4 排查
-
-```bash
-gh run list --workflow db-backup.yml --limit 3        # 最近几次
-gh run view <id> --log-failed                         # 失败就看这条
-```
-
-- 常见失败：`SUPABASE_ACCESS_TOKEN` 失效、Management API 超时（第 15 节那套资源耗尽的余波）、
-  某张表被改名/加列导致 SQL 报 `column ... does not exist`。
-- 内容没变时它**不提交**（`git diff --cached --quiet` 直接退出），所以「今天没有新 commit」不等于「没跑」。
-- Actions artifact `db-backup` 保留 14 天，仓库文件被改坏时可以从那儿捞回来。
-
-### 16.5 图床是「国内第一渠道」：传什么、多久传一次（2026-12-02 加）
-
-三个渠道，顺序固定：**图床 → GitHub → 本地**。
-
-| 顺位 | 渠道 | 有什么 | 谁写 |
-|---|---|---|---|
-| ① | 图床 `unicanta/db` | 客户端快照（方案/推荐/包分数/机场列表与众筹）+ 完整存档 + 机场目录 | `db-backup.yml` / `airport-catalog-sync.yml` 的 🪞 步骤 |
-| ② | GitHub | `site/db/*.json`、`ops/db-backup/*`、`site/airports/catalog.json` | 同两条工作流的提交步骤 |
-| ③ | 本地 | 磁盘落盘那份 + APK 内置快照（`composeResources/files/*_snapshot.json`） | 客户端自己 |
-
-**多久同步一次（照抄这张表，别再猜）**：
-
-| 对象 | 频率 | 出处 |
-|---|---|---|
-| `unicanta/db/{plans,recommendations,package_scores}.json` + `unicanta/db/archive/*` | **跟着「内容变了」那一轮**（数据不变不传）；正常一天最多 1 次（05:00），另有 GitHub 每小时兜底 | `db-backup.yml` 的 `if: changed == 'true'` |
-| `unicanta/db/airports.json` | **每天 1 次**（UTC 03:23 / 北京 11:23 抓完就传），不挂「内容变了」——第一份和被删掉的那份靠它补 | `airport-catalog-sync.yml` 的 🪞 步骤 |
-
-要点：
-
-- 地址 / Token / 根目录都从 `ImageBed.kt` 的常量 `sed` 出来，**不要在 workflow 里另抄一份**。
-- 每个文件传完**回读比对 sha256**，对不上按失败算；失败只写 `::warning::`，**不让备份/同步那次提交变红**
-  （图床是镜像，仓库那份才是权威）。
-- 客户端读这些快照的顺序见 16.2：图床（6 秒超时）→ Pages（15 秒）→ raw（15 秒）→ 磁盘 → 随包。
-  机场目录以前只读随包，现在也走这条路（`AirportCatalog.load()`），所以新机场/调价不用发版。
-- 图床上传**立刻生效**；客户端优先读图床要**装了这一版之后**才生效，旧版仍读 GitHub。
-- 存档（`unicanta/db/archive/`）是恢复用的完整备份，恢复仍是手工（见 16.3 第 4 条），别在 CI 里写自动恢复。
+- 图床 `unicanta/db/`、仓库 `site/db/` 与 `ops/db-backup/` 是不同分发/存档位置，需分别确认；图床地址/配置从现有 `ImageBed.kt` 读取，勿另抄凭据。
+- `airport-catalog-sync.yml` 管价目目录，社区机场快照由备份工作流管理，两套数据别混。
+- `gh run list --workflow db-backup.yml --limit 3` 查看最近运行，失败读对应 run 的日志。常见卡点包括 D1 配额、Cloudflare token、SQL/schema 漂移及受保护分支拒绝推送。
+- Actions artifact `db-backup` 保留 14 天；只有仓库提交/镜像步骤实际成功才表示对应渠道已更新。
 
 ---
 
-## 17. 封号：服务端拦 + 客户端离线拦（2026-12-03 落地）
+## 17. 封禁：服务端校验与客户端离线档案
 
-**目标**：封了的那台机器，**断网也打不开**，打开就是「你已经被封号 / 解封联系 QQ 群 913795959」。
+目标：命中本机的封禁离线仍生效，封禁页替代正常导航，避免底下继续轮询、上报。
 
-### 17.1 两层，各管一半
+- 服务端依据 D1 `identity_ban` 和 `identity_ban_fingerprint` 校验身份/凭据指纹；实现见 `identity.js`、`account-write.js` 和 `admin-modules/users.js`。运维使用当前管理入口，不再执行旧库 `private.canta_bans` SQL。
+- `GET/POST /api/v1/ban-status` 只答当前请求凭据命中的状态，响应不回显 token/device_key。公开封禁名单只含编号、理由和时间。
+- 客户端 `BanRecord.kt`、`BannedScreen.kt`、`CantaApp.kt` 只保存命中本机的那一条。身份绑定被拒时可补查封禁状态。
+- **读取失败/断网返回 null 时保留已有封禁档案**，只有明确的未封禁响应才可清除，不能把「没问到」当「没封」。
+- 不向客户端下发整张私有凭据或封禁指纹表；状态查询须能向已封用户返回其自身结论，不能复用会提前拒绝该用户的普通鉴权路径。
+- 封/解封前核对身份与指纹影响，完成后回读并分别验证在线状态与本机缓存；只改数据不触发构建。
 
-| 层 | 管什么 | 在哪 |
-|---|---|---|
-| 服务端 | 所有**写操作**（`identity_of` 见被封 token 直接抛 `account banned`）+ 登录/注册（`identity_bind` 拒绝） | `private.canta_bans`、`private.token_banned`、`private.device_key_banned` |
-| 客户端 | **打不开**：启动时用本机档案比对 token / 设备指纹，命中就整页停在封禁页，**一个请求都不发** | `AppSettingsProto.banRecord`、`util/BanRecord.kt`、`ui/screen/BannedScreen.kt`、`ui/CantaApp.kt` 的闸门 |
-
-客户端那份档案**不是**整张黑名单，只存**命中本机**的那一条（token、设备指纹、身份号、理由、时间）。
-整张名单既没必要（别人的封号与本机无关）也不该下发。
-
-### 17.2 档案怎么进来（只有两条路，都只写「命中本机」）
-
-1. `public.ban_status(p_token, p_device_key)`：新的公开 RPC（`20261203004000_ban_status.sql`），
-   不登录、不依赖身份，按 token / 设备指纹 / token 绑定的设备指纹任一命中就回那一行的理由与时间。
-   `CantaApp` 每次启动（身份已知时）问一次：`banned` → 写档案；`false` → 清档案（＝解封）。
-2. `identity_bind` 被拒、错误文本里有 `account banned`（`SettingsViewModel.rememberBanIfRefused`）：
-   记下档案，再调 `ban_status` 补理由。
-
-**铁律：`ban_status` 返回 null（断网 / 老后端没这个函数）时什么都不做**——本机已有档案继续生效，
-绝不能把「没问到」当成「没封」。
-
-### 17.3 封 / 解封怎么做（运维）
-
-```sql
--- 封：至少给 token 或 device_key 之一；两个都给最稳（换号重装也拦得住）
-insert into private.canta_bans (token, device_key, user_id, name, reason)
-values ('<token>', '<device_key>', 17523, '<名字>', 'spam 劝退刷屏');
-
--- 解封：删掉那一行；客户端下一次联网启动会把本机档案清空
-delete from private.canta_bans where id = <id>;
-
--- 自查（等价于客户端拿到的那一条）
-select public.ban_status('<token>', '<device_key>');
-```
-
-`notify pgrst, 'reload schema'` 已在迁移里发过；只改数据不用重发。
-
-### 17.4 不要做的事
-
-- **不要**把整张 `private.canta_bans` 下发给客户端，也不要让 `ban_status` 接受空参数空答案之外的查询
-  （它只回答「本机这一条」）。
-- **不要**在 `ban_status` 里调用 `private.identity_of`：那条路径对封号者是抛错，而 `ban_status`
-  必须是唯一一个「被封也答得出来」的函数。
-- **不要**在客户端把档案失败当成「解封」：`decodeBan` 读不懂的 JSON 当「没被封」，但路由层（
-  `ban_status` 的 null）必须保留档案——两者是不同的失败，别合并。
-- 封禁页**代替**导航（不是盖在上面）：不许进去的应用，不该在底下继续轮询、上报、刷数据。
-- 换机 / 恢复出厂会换 token 与设备指纹，这是设备指纹方案固有的边界（见 17.1 那一节的
-  `20261201170000_canta_bans.sql` 注释）；要进一步封死得加 IP / 行为信号，不在当前范围。
+---
 
 ## 18. 开发协作补充规则
 
