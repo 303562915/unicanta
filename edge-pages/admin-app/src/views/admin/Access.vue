@@ -80,7 +80,7 @@ import { adminPost, type AdminRow, type PageResult } from '@/api/admin';
 type RoleItem = { role: string; description: string };
 const roles = ref<RoleItem[]>([
   { role: 'superadmin', description: '完整管理权限' }, { role: 'system', description: '系统配置/诊断/积分/工具' },
-  { role: 'content', description: '社区内容/推荐/修正' }, { role: 'airport', description: '机场与评价' },
+  { role: 'content', description: '社区内容/推荐/修正' }, { role: 'airport', description: '机场、评价与科研助手申请审核（含非系统应用清单）' },
   { role: 'sponsor', description: '赞助审核与榜单' }, { role: 'readonly', description: '只读查看' },
 ]);
 const loading = ref(false), saving = ref(false), error = ref('');

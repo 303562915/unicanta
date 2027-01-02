@@ -1766,7 +1766,7 @@ internal fun PostsScreen(
                 }
             }
             airports.forEach { airport ->
-                val url = airport.url.ifBlank { "https://303562915.github.io/unicanta/#airport/${airport.id}" }
+                val url = "https://303562915.github.io/unicanta/#airport/${airport.id}"
                 add(CardChoice("梯子", airport.name, airport.summary, url))
             }
         }

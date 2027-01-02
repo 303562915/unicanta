@@ -4,7 +4,8 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import {
-  READINESS_PROBES, READINESS_SQL, REQUIRED_MIGRATION, REQUIRED_PROMOTION_MIGRATION, waitForD1Readiness,
+  READINESS_PROBES, READINESS_SQL, REQUIRED_MIGRATION, REQUIRED_RESEARCH_MIGRATION,
+  REQUIRED_PROMOTION_MIGRATION, waitForD1Readiness,
 } from "../scripts/check-d1-readiness.mjs";
 import { splitStatements } from "../scripts/sql-statements.mjs";
 
@@ -15,6 +16,7 @@ const ENV = {
 };
 const readyFlags = () => ({
   migration_applied: 1, overrides_ready: 1, archive_ready: 1, admin_view_ready: 1, public_view_ready: 1,
+  research_migration_applied: 1, research_table_ready: 1,
   promotion_migration_applied: 1, promotion_claims_ready: 1, promotion_pending_index_ready: 1,
   promotion_owner_index_ready: 1, promotion_status_index_ready: 1,
 });
@@ -38,7 +40,7 @@ function options(fetchImpl) {
 }
 
 describe("D1 production deployment readiness gate", () => {
-  it("requires both migrations, their schema and queryable columns, using SELECT only", async () => {
+  it("requires all three migration records, their schema and queryable columns, using SELECT only", async () => {
     const fetchImpl = readyFetch();
     const config = options(fetchImpl);
     await expect(waitForD1Readiness(config)).resolves.toEqual({ ready: true, attempts: 1 });
@@ -55,11 +57,13 @@ describe("D1 production deployment readiness gate", () => {
     }
     for (const probe of READINESS_PROBES) expect(probe.sql).toMatch(/LIMIT 0$/);
     expect(config.log).toHaveBeenCalledWith(expect.stringContaining(REQUIRED_MIGRATION));
+    expect(config.log).toHaveBeenCalledWith(expect.stringContaining(REQUIRED_RESEARCH_MIGRATION));
     expect(config.log).toHaveBeenCalledWith(expect.stringContaining(REQUIRED_PROMOTION_MIGRATION));
   });
 
   it.each([
     "migration_applied", "overrides_ready", "archive_ready", "admin_view_ready", "public_view_ready",
+    "research_migration_applied", "research_table_ready",
     "promotion_migration_applied", "promotion_claims_ready", "promotion_pending_index_ready",
     "promotion_owner_index_ready", "promotion_status_index_ready",
   ])(
@@ -74,7 +78,10 @@ describe("D1 production deployment readiness gate", () => {
     },
   );
 
-  it.each(["migration_applied", "promotion_migration_applied", "promotion_claims_ready"])(
+  it.each([
+    "migration_applied", "research_migration_applied", "research_table_ready",
+    "promotion_migration_applied", "promotion_claims_ready",
+  ])(
     "bounds polling and blocks deployment while %s is missing", async (flag) => {
       const fetchImpl = vi.fn(async () => queryResponse([{ ...readyFlags(), [flag]: 0 }]));
       const config = options(fetchImpl);
@@ -153,6 +160,21 @@ describe("D1 production deployment readiness gate", () => {
     expect(config.wait).not.toHaveBeenCalled();
   });
 
+  it("blocks deployment when an applicant inventory column is unavailable", async () => {
+    const fetchImpl = readyFetch().mockImplementation(async (_url, request) => {
+      const sql = JSON.parse(request.body).sql;
+      if (sql.includes("FROM research_applications LIMIT 0")) {
+        return apiResponse({ success: true, result: [{ success: false, error: "no such column: apps_json", results: [] }] });
+      }
+      return queryResponse(sql === READINESS_SQL ? [readyFlags()] : []);
+    });
+    const config = options(fetchImpl);
+    await expect(waitForD1Readiness(config)).rejects.toThrow(/research_applications: API error.*deployment blocked/);
+    expect(fetchImpl).toHaveBeenCalledTimes(1 + READINESS_PROBES.length);
+    expect(config.wait).not.toHaveBeenCalled();
+    expect(config.log).not.toHaveBeenCalled();
+  });
+
   it("dry run never reads credentials or makes a production request", async () => {
     const env = new Proxy({}, { get() { throw new Error("dry run accessed credentials"); } });
     const fetchImpl = vi.fn();
@@ -183,13 +205,23 @@ describe("D1 production deployment readiness gate", () => {
       }
       db.exec("CREATE TABLE d1_migrations (name TEXT PRIMARY KEY)");
       expect(db.prepare(READINESS_SQL).get()).toMatchObject({
-        ...readyFlags(), migration_applied: 0, promotion_migration_applied: 0,
+        ...readyFlags(), migration_applied: 0, research_migration_applied: 0, promotion_migration_applied: 0,
       });
       db.prepare("INSERT INTO d1_migrations (name) VALUES (?)").run(REQUIRED_MIGRATION);
-      expect(db.prepare(READINESS_SQL).get()).toMatchObject({ ...readyFlags(), promotion_migration_applied: 0 });
+      expect(db.prepare(READINESS_SQL).get()).toMatchObject({
+        ...readyFlags(), research_migration_applied: 0, promotion_migration_applied: 0,
+      });
       db.prepare("INSERT INTO d1_migrations (name) VALUES (?)").run(REQUIRED_PROMOTION_MIGRATION);
+      expect(db.prepare(READINESS_SQL).get()).toMatchObject({ ...readyFlags(), research_migration_applied: 0 });
+      db.prepare("INSERT INTO d1_migrations (name) VALUES (?)").run(REQUIRED_RESEARCH_MIGRATION);
       expect(db.prepare(READINESS_SQL).get()).toMatchObject(readyFlags());
       for (const probe of READINESS_PROBES) expect(db.prepare(probe.sql).all()).toEqual([]);
+
+      db.exec("ALTER TABLE research_applications RENAME COLUMN apps_json TO inventory");
+      expect(db.prepare(READINESS_SQL).get()).toMatchObject(readyFlags());
+      const researchProbe = READINESS_PROBES.find((probe) => probe.name === "research_applications");
+      expect(() => db.prepare(researchProbe.sql).all()).toThrow(/apps_json/);
+      db.exec("ALTER TABLE research_applications RENAME COLUMN inventory TO apps_json");
 
       const promotionProbe = READINESS_PROBES.find((probe) => probe.name === "promotion_ambassador_claims");
       db.exec("ALTER TABLE promotion_ambassador_claims RENAME COLUMN reviewed_level TO legacy_reviewed_level");

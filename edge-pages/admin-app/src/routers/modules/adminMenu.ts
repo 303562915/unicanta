@@ -10,7 +10,7 @@ import type { RouteRecordRaw } from "vue-router";
 export const ADMIN_MENU_GROUPS = [
   { key: "users-security", title: "用户与安全", icon: "UserFilled", menuId: "-101", paths: ["/users", "/bans"] },
   { key: "community-chat", title: "社区与聊天", icon: "ChatDotRound", menuId: "-102", paths: ["/content", "/bug-reports", "/comment-reports", "/shared-plans", "/chat", "/chat-messages"] },
-  { key: "airports", title: "机场", icon: "Position", menuId: "-103", paths: ["/airports", "/crowd-airports", "/airport-reviews"] },
+  { key: "airports", title: "机场", icon: "Position", menuId: "-103", paths: ["/airports", "/crowd-airports", "/airport-reviews", "/research-applications"] },
   { key: "recommend-fixes", title: "推荐与修正", icon: "List", menuId: "-104", paths: ["/recommendations", "/fixes"] },
   { key: "operations-business", title: "运营与商业", icon: "Money", menuId: "-105", paths: ["/sponsors", "/points"] },
   { key: "device-system", title: "机型与系统", icon: "Monitor", menuId: "-106", paths: ["/hyperos", "/diagnostics"] },

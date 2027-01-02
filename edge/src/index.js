@@ -21,6 +21,7 @@ import { pointsWrite } from "./points-write.js";
 import { profileWrite } from "./profile-write.js";
 import { postWrite } from "./post-write.js";
 import { sponsorClaims } from "./sponsor-claims.js";
+import { researchAccess } from "./research-access.js";
 import { discoverySurvey } from "./discovery-survey.js";
 import { readPackageScores, readSnapshot } from "./snapshot-read.js";
 import { readSponsorOwner } from "./sponsor-read.js";
@@ -104,6 +105,7 @@ function domainOfPath(pathname) {
     || pathname === "/api/v1/sponsor-entries/mine" || pathname === "/api/v1/sponsor-entries/hide"
   ) return "posts";
   if (pathname === "/api/v1/sponsor-claims" || pathname === "/api/v1/sponsor-claims/mine") return "posts";
+  if (pathname === "/api/v1/research-access/apply") return "airport";
   if (pathname === "/api/v1/discovery-survey" || pathname === "/api/v1/promotion-ambassadors") return "submit";
   if (
     pathname === "/api/v1/package-additions"
@@ -313,6 +315,10 @@ export default {
     if (url.pathname === "/api/v1/sponsor-claims" || url.pathname === "/api/v1/sponsor-claims/mine") {
       const claims = await sponsorClaims(request, env);
       if (claims) return claims;
+    }
+
+    if (url.pathname === "/api/v1/research-access" || url.pathname === "/api/v1/research-access/apply") {
+      return researchAccess(request, env);
     }
 
     if (url.pathname === "/api/v1/promotion-ambassadors") {

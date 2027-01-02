@@ -41,17 +41,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.samolego.canta.data.cache.ScreenCache
-import io.github.samolego.canta.data.community.AIRPORT_UNLOCK_REQUIRED
-import io.github.samolego.canta.data.community.CdkStore
 import io.github.samolego.canta.data.community.PendingCommentReports
 import io.github.samolego.canta.data.community.PlanRepository
 import io.github.samolego.canta.data.community.PlansByOwnerResult
-import io.github.samolego.canta.data.community.airportUnlocked
+import io.github.samolego.canta.data.community.ResearchStatus
 import io.github.samolego.canta.generated.resources.Res
-import io.github.samolego.canta.generated.resources.mine_airport_pending
 import io.github.samolego.canta.generated.resources.mine_comment_jury
 import io.github.samolego.canta.generated.resources.mine_hyperos_catalog
-import io.github.samolego.canta.generated.resources.ah_title
 import io.github.samolego.canta.generated.resources.battery_title
 import io.github.samolego.canta.generated.resources.mine_about
 import io.github.samolego.canta.generated.resources.mine_favorites
@@ -128,7 +124,7 @@ internal fun invalidatePlanCount() {
  * 底栏那个齿轮仍进这一页 —— 用户说"把设置改为我的"，指的就是这个入口。
  */
 @Composable
-fun MineScreen(
+internal fun MineScreen(
     settingsViewModel: SettingsViewModel,
     onOpenSettings: () -> Unit,
     onOpenMyComments: () -> Unit,
@@ -167,15 +163,8 @@ fun MineScreen(
      * 一眼看得见，不用在下面的列表里找。点进去是二级页，顶栏带返回箭头。
      */
     onOpenRecommendations: () -> Unit = {},
-    /**
-     * 打开「机场」整页（推荐 / 投票 / 众筹，见 [AirportHubScreen]）。
-     *
-     * 与 [onOpenRecommendations] 同一个来历：同样不占底栏了，入口在这一页。未解锁时只画
-     * 「待添加」，不画任何提示；点击也不会进机场页。
-     */
-    onOpenAirports: () -> Unit = {},
-    /** 商城数据层：只用来读签到累计分，决定机场入口是否解锁。 */
-    cdk: CdkStore? = null,
+    researchStatus: ResearchStatus?,
+    onOpenResearch: () -> Unit,
     /** 打开澎湃 OS 版本公告与机型目录。 */
     onOpenHyperOSCatalog: () -> Unit = {},
     /** 自己设的头像直链；空串就是没设过（卡片画首字母圆，见 `UserAvatar`）。 */
@@ -258,8 +247,6 @@ fun MineScreen(
         }
     }
 
-    // 机场入口默认隐藏（显示「待添加」）：门槛为 0 时直接放行；以后把门槛调高再读签到累计分。
-    var airportEntryUnlocked by remember(owner) { mutableStateOf(!AIRPORT_UNLOCK_REQUIRED) }
     var pendingJuryReports by remember(owner) { mutableStateOf<PendingCommentReports?>(null) }
     var locallySeenJuryReportId by remember(owner) { mutableStateOf(0L) }
     val effectiveSeenJuryReportId = maxOf(seenJuryReportId, locallySeenJuryReportId)
@@ -269,15 +256,6 @@ fun MineScreen(
             repo.pendingCommentReports()?.let { pendingJuryReports = it }
             delay(5 * 60_000L)
         }
-    }
-    LaunchedEffect(cdk, owner) {
-        if (!AIRPORT_UNLOCK_REQUIRED) {
-            airportEntryUnlocked = true
-            return@LaunchedEffect
-        }
-        val store = cdk ?: return@LaunchedEffect
-        if (owner.isEmpty()) return@LaunchedEffect
-        airportEntryUnlocked = store.account()?.airportUnlocked() == true
     }
 
     Scaffold(
@@ -334,14 +312,8 @@ fun MineScreen(
                 )
                 AppLinkTile(
                     glyph = FlGlyphs.connections,
-                    title = if (airportEntryUnlocked) {
-                        stringResource(Res.string.ah_title)
-                    } else {
-                        stringResource(Res.string.mine_airport_pending)
-                    },
-                    onClick = {
-                        if (airportEntryUnlocked) onOpenAirports()
-                    },
+                    title = stringResource(researchEntryTitle(researchStatus)),
+                    onClick = onOpenResearch,
                 )
             }
 
