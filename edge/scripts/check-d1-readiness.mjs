@@ -1,19 +1,22 @@
 #!/usr/bin/env node
 // Read-only deployment gate. A migration run and a Pages push may start together;
-// never publish handlers until the required migration and its views are usable.
+// never publish handlers until the required migrations and their schema are usable.
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 export const REQUIRED_MIGRATION = "0147_crowd_airport_admin_archive.sql";
+export const REQUIRED_RESEARCH_MIGRATION = "0148_research_applications.sql";
 export const READINESS_SQL = `SELECT
   EXISTS (SELECT 1 FROM d1_migrations WHERE name = '${REQUIRED_MIGRATION}') AS migration_applied,
+  EXISTS (SELECT 1 FROM d1_migrations WHERE name = '${REQUIRED_RESEARCH_MIGRATION}') AS research_migration_applied,
   EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'crowd_airport_admin_overrides') AS overrides_ready,
   EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'crowd_airport_admin_archive') AS archive_ready,
   EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'view' AND name = 'crowd_airports_admin_visible') AS admin_view_ready,
-  EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'view' AND name = 'crowd_airports_visible') AS public_view_ready`;
+  EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'view' AND name = 'crowd_airports_visible') AS public_view_ready,
+  EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'research_applications') AS research_table_ready`;
 
 // LIMIT 0 resolves every required column/view dependency without reading or
-// returning crowdfunding business rows. Ledger/schema names alone cannot catch
+// returning business rows or applicant inventory. Ledger/schema names alone cannot catch
 // a partially applied migration that left a circular or otherwise broken view.
 export const READINESS_PROBES = Object.freeze([
   {
@@ -32,10 +35,15 @@ export const READINESS_PROBES = Object.freeze([
     name: "crowd_airports_visible",
     sql: "SELECT id, source_id_order, name, url, summary, share, author, author_id, target, status, created_at, updated_at, period, total_price, details, group_id, joined, snapshot_generation FROM crowd_airports_visible LIMIT 0",
   },
+  {
+    name: "research_applications",
+    sql: "SELECT id, owner, status, apps_json, created_at, reviewed_at FROM research_applications LIMIT 0",
+  },
 ]);
 
 const READINESS_FLAGS = [
   "migration_applied", "overrides_ready", "archive_ready", "admin_view_ready", "public_view_ready",
+  "research_migration_applied", "research_table_ready",
 ];
 
 function apiFailure(response, body, result, label) {
@@ -76,7 +84,7 @@ export async function waitForD1Readiness({
   const url = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(account)}/d1/database/${encodeURIComponent(database)}/query`;
   const deadline = now() + maxWaitMs;
   let attempts = 0;
-  let pending = [REQUIRED_MIGRATION];
+  let pending = [REQUIRED_MIGRATION, REQUIRED_RESEARCH_MIGRATION];
   const timedOut = () => new Error(`D1 readiness timed out after ${maxWaitMs}ms (pending: ${pending.join(", ")}); deployment blocked`);
 
   async function query(sql, label) {
@@ -120,7 +128,7 @@ export async function waitForD1Readiness({
           throw new Error(`D1 readiness ${probe.name}: unexpected rows from LIMIT 0; deployment blocked`);
         }
       }
-      log(`D1 readiness passed: ${REQUIRED_MIGRATION} recorded and required tables/views queryable (${attempts} check(s)).`);
+      log(`D1 readiness passed: ${REQUIRED_MIGRATION} and ${REQUIRED_RESEARCH_MIGRATION} recorded and required tables/views queryable (${attempts} check(s)).`);
       return { ready: true, attempts };
     }
     const remaining = deadline - now();

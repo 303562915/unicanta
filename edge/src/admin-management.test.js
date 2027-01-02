@@ -382,6 +382,91 @@ describe("admin management — 角色与授权", () => {
   });
 });
 
+describe("admin management — 科研助手申请", () => {
+  const id = "23a938b2-1942-45c0-b94a-30c8f51cf383";
+  const apps = [
+    { name: "海外文献", packageName: "org.example.papers" },
+    { name: "阅读器", packageName: "org.example.reader" },
+  ];
+
+  function pendingApplication() {
+    const env = makeEnv();
+    seedUser(env);
+    env.DB.run(
+      "INSERT INTO research_applications (id, owner, apps_json, created_at) VALUES (?, '10001', ?, ?)",
+      id, JSON.stringify(apps), S24,
+    );
+    return env;
+  }
+
+  it("未登录、只读及非审核角色均无法查看或处理申请，角色查询失败时拒绝访问", async () => {
+    const env = pendingApplication();
+    const reader = "fixture-research-reader";
+    const editor = "fixture-research-editor";
+    seedCredential(env, reader, "readonly");
+    const editorHash = seedCredential(env, editor, "content");
+    const payload = { id, action: "approve" };
+    for (const action of ["research-applications", "research-application-detail", "research-application-review"]) {
+      expect((await api(env, action, { body: payload })).status).toBe(401);
+      expect((await authed(env, action, payload, reader)).status).toBe(403);
+      expect((await authed(env, action, payload, editor)).status).toBe(403);
+    }
+    env.DB.run("DELETE FROM admin_credential_roles WHERE token_sha256 = ?", editorHash);
+    expect((await authed(env, "research-application-detail", { id }, editor)).status).toBe(503);
+    expect((await authed(env, "research-application-detail", { id })).json).toEqual({ id, apps });
+    env.DB.run("DROP TABLE admin_credential_roles");
+    expect((await authed(env, "research-application-detail", { id }, reader)).status).toBe(503);
+  });
+
+  it("只向审核人员返回指定待审申请的完整清单，通过后清空并拒绝重复操作", async () => {
+    const env = pendingApplication();
+    const reviewer = "fixture-research-reviewer";
+    seedCredential(env, reviewer, "airport");
+    const list = await authed(env, "research-applications", { q: "Alice" }, reviewer);
+    expect(list.json).toMatchObject({ total: 1, items: [{ id, owner: "10001", display_name: "Alice" }] });
+    expect(list.text).not.toContain("apps");
+    expect(list.text).not.toContain(apps[0].packageName);
+    expect((await authed(env, "research-applications", { q: "%" })).json.total).toBe(0);
+    const detail = await authed(env, "research-application-detail", { id }, reviewer);
+    expect(detail.headers.get("Cache-Control")).toBe("no-store");
+    expect(detail.json).toEqual({ id, apps });
+    expect((await authed(env, "research-application-review", { id, action: "other" })).status).toBe(400);
+    expect((await authed(env, "research-application-review", { id: "10001", action: "approve" })).status).toBe(400);
+    const decision = await authed(env, "research-application-review", {
+      id, action: "approve", reason: JSON.stringify(apps),
+    }, reviewer);
+    expect(decision.json).toEqual({ ok: true, status: "approved", id });
+    expect(env.DB.get("SELECT status, reviewed_at, apps_json FROM research_applications WHERE id = ?", id))
+      .toEqual({ status: "approved", reviewed_at: expect.any(String), apps_json: null });
+    expect((await authed(env, "research-applications")).json.total).toBe(0);
+    expect((await authed(env, "research-application-detail", { id })).status).toBe(409);
+    expect((await authed(env, "research-application-review", { id, action: "reject" })).status).toBe(409);
+    for (const table of ["admin_audit_log", "admin_audit_events"]) {
+      const audit = env.DB.get(`SELECT count(*) AS n, * FROM ${table} WHERE target_id = ?`, id);
+      expect(audit.n).toBe(1);
+      expect(JSON.stringify(audit)).not.toContain(apps[0].packageName);
+      expect(JSON.stringify(audit)).not.toContain(apps[0].name);
+    }
+  });
+
+  it("驳回时清空清单，重申后旧申请 ID 无法读取或通过新清单", async () => {
+    const env = pendingApplication();
+    const decision = await authed(env, "research-application-review", { id, action: "reject" });
+    expect(decision.json).toEqual({ ok: true, status: "rejected", id });
+    expect(env.DB.get("SELECT status, apps_json FROM research_applications WHERE id = ?", id))
+      .toEqual({ status: "rejected", apps_json: null });
+    const newId = "79dbd7ef-4fcb-425b-a04a-29c4db4cb004";
+    const newApps = [apps[1]];
+    env.DB.run(
+      "UPDATE research_applications SET id = ?, status = 'pending', reviewed_at = NULL, apps_json = ? WHERE owner = '10001'",
+      newId, JSON.stringify(newApps),
+    );
+    expect((await authed(env, "research-application-detail", { id })).status).toBe(409);
+    expect((await authed(env, "research-application-review", { id, action: "approve" })).status).toBe(409);
+    expect((await authed(env, "research-application-detail", { id: newId })).json).toEqual({ id: newId, apps: newApps });
+  });
+});
+
 describe("admin management — 仪表盘与审计", () => {
   it("仪表盘读取真实表；写操作写入审计并可查询详情", async () => {
     const env = makeEnv();

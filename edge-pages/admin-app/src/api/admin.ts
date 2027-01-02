@@ -35,6 +35,9 @@ export type CrowdAirport = { id: string; name: string; url: string; summary: str
 export type SponsorClaim = { id: string; owner?: string; claimed_amount?: number; confirmed_amount?: number; name?: string; anonymous?: boolean; status: string; created_at?: string; payment_time?: string; reviewed_at?: string };
 export type PageRequest = { q?: string; limit?: number; offset?: number; from?: string; to?: string; status?: string };
 export type PageResult<T> = { items: T[]; total: number; limit: number; offset: number; has_more: boolean };
+export type ResearchApplication = { id: string; owner: string; display_name: string | null; created_at: string };
+export type ResearchDetail = { id: string; apps: Array<{ name: string; packageName: string }> };
+export type ResearchDecision = "approve" | "reject";
 export type BugReportStatus = "pending" | "accepted" | "fixed" | "rejected";
 export type BugReportDeletedScope = "active" | "deleted" | "all";
 export type BugReport = {
@@ -127,6 +130,9 @@ export type AdminActionPayloads = {
   "airport-review-airports-v2": PageRequest & { kind?: string };
   "airport-comment-visibility-v2": { id: string; visibility: "author_only" | "public" | "hidden"; reason?: string };
   "airport-comment-history": { id: string };
+  "research-applications": PageRequest;
+  "research-application-detail": { id: string };
+  "research-application-review": { id: string; action: ResearchDecision };
   "audit-log": PageRequest & { domain?: string; action?: string; actor?: string; target_id?: string; result?: string };
   "audit-detail": { id: string | number }; "audit-stats": { from?: string; to?: string }; "admin-me": Record<string, never>;
   "content-list": PageRequest & { domain: string; source?: string; author_id?: string };

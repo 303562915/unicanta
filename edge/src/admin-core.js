@@ -155,6 +155,8 @@ for (const action of [
   "airport-comment-visibility", "airport-comment-visibility-v2",
   "airport-soft-delete", "airport-restore",
   "crowd-airport-save", "crowd-airport-archive", "crowd-airport-restore",
+  // 私密申请的列表和详情也要求审核权限，不放入所有角色可读的 READ_ACTIONS。
+  "research-applications", "research-application-detail", "research-application-review",
 ]) allow(action, ["airport"]);
 
 for (const action of ["sponsor-claim-review", "sponsor-claim-review-v2", "sponsor-entry-update", "sponsor-entry-delete", "sponsor-claim-reopen"]) {
@@ -198,13 +200,16 @@ export function requireRole(ctx, roles = []) {
   return null;
 }
 
-export async function roleForHash(env, hash) {
+export async function roleForHash(env, hash, { strict = false, environmentAdmin = false } = {}) {
   try {
     const row = await env.DB.prepare("SELECT role FROM admin_credential_roles WHERE token_sha256 = ?")
       .bind(hash)
       .first();
     if (row && ADMIN_ROLES.includes(String(row.role))) return String(row.role);
+    // 只有环境管理员可不经角色初始化直接审核私密申请。
+    if (strict && (row || !environmentAdmin)) return null;
   } catch {
+    if (strict) return null;
     // 角色表尚未建时退回 superadmin（与旧行为一致）。
   }
   return "superadmin";

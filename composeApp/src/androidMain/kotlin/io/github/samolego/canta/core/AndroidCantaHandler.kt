@@ -52,6 +52,9 @@ import kotlinx.coroutines.withContext
 import rikka.shizuku.Shizuku
 import kotlin.math.roundToInt
 
+/** Below this count the ROM is likely hiding packages from the local PackageManager. */
+internal const val MIN_PLAUSIBLE_PACKAGES = 20
+
 /**
  * Android [CantaHandler]: reads packages in-process and changes them through
  * Shizuku, with the same [PackageOperations] the ADB helper uses.
@@ -62,12 +65,6 @@ class AndroidCantaHandler(
 
     private companion object {
         const val TAG = "AndroidCantaHandler"
-
-        /**
-         * Every Android device has more packages than this; fewer means the ROM is hiding them
-         * (or something is very wrong), so the privileged list is asked for as well.
-         */
-        const val MIN_PLAUSIBLE_PACKAGES = 20
 
         /** Intent MIUI/HyperOS use for their per-app permission editor. */
         const val MIUI_PERMISSION_EDITOR = "miui.intent.action.APP_PERM_EDITOR"

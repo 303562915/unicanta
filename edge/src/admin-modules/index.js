@@ -15,6 +15,7 @@ import { actions as fixes } from "./fixes.js";
 import { actions as hyperos } from "./hyperos.js";
 import { actions as points } from "./points.js";
 import { actions as recommend } from "./recommend.js";
+import { actions as research } from "./research.js";
 import { actions as sponsors } from "./sponsors.js";
 import { actions as tools } from "./tools.js";
 import { actions as users } from "./users.js";
@@ -37,6 +38,7 @@ for (const group of [
   hyperos,
   points,
   recommend,
+  research,
   sponsors,
   tools,
   users,
