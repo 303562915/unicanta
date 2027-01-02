@@ -1000,21 +1000,27 @@ describe("rate limiting", () => {
 
   for (const [path, body] of routes) {
     it(`answers 429 on the 31st request in the same minute from one IP (${path})`, async () => {
-      const db = new FakeD1();
-      for (let index = 0; index < 30; index += 1) {
-        const ok = await call(db, { path, body: body() });
-        expect(ok.status).toBe(200);
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2027-01-02T00:00:00.000Z"));
+      try {
+        const db = new FakeD1();
+        for (let index = 0; index < 30; index += 1) {
+          const ok = await call(db, { path, body: body() });
+          expect(ok.status).toBe(200);
+        }
+
+        const limited = await call(db, { path, body: body() });
+        expect(limited.status).toBe(429);
+        const payload = await limited.json();
+        expect(payload.error).toBe("rate_limited");
+        expect(payload.retryAfter).toBeGreaterThanOrEqual(1);
+        expect(payload.retryAfter).toBeLessThanOrEqual(60);
+
+        // 另一个出口 IP 不受这条闸影响。
+        expect((await call(db, { path, body: body(), ip: "198.51.100.9" })).status).toBe(200);
+      } finally {
+        vi.useRealTimers();
       }
-
-      const limited = await call(db, { path, body: body() });
-      expect(limited.status).toBe(429);
-      const payload = await limited.json();
-      expect(payload.error).toBe("rate_limited");
-      expect(payload.retryAfter).toBeGreaterThanOrEqual(1);
-      expect(payload.retryAfter).toBeLessThanOrEqual(60);
-
-      // 另一个出口 IP 不受这条闸影响。
-      expect((await call(db, { path, body: body(), ip: "198.51.100.9" })).status).toBe(200);
     });
   }
 
