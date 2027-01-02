@@ -5,10 +5,10 @@
 // 而且很容易漏域（13 个快照 + 评论 + 12 条写路由）。这里把每一项都变成一条断言，跑完给一张表。
 //
 // 用法：
-//   node session-tasks/verify-edge-live.mjs                # 全跑（会真的写线上 D1）
-//   node session-tasks/verify-edge-live.mjs --read-only    # 只跑读侧 + 身份，不写任何行
-//   node session-tasks/verify-edge-live.mjs --write --clean # 写完顺手把探针行删掉（需要 CF 令牌的三个环境变量）
-//   node session-tasks/verify-edge-live.mjs --base=https://xxx.pages.dev
+//   node edge/scripts/verify-edge-live.mjs                # 默认只读，不写入线上 D1
+//   node edge/scripts/verify-edge-live.mjs --read-only    # 只跑读侧 + 身份，不写任何行
+//   node edge/scripts/verify-edge-live.mjs --write --clean # 写完顺手把探针行删掉（需要 CF 令牌的三个环境变量）
+//   node edge/scripts/verify-edge-live.mjs --base=https://xxx.pages.dev
 //
 // 注意：
 //   * 写进去的探针内容一律带 `__probe` 前缀，方便事后 grep 清理（脚本末尾会打印清理用的 SQL）。
@@ -507,7 +507,7 @@ async function main() {
   const liveChallenge = await call("/api/v1/telemetry-challenges", { method: "POST", body: {} });
   record("write", "telemetry-challenges（匿名）", classify(liveChallenge) === "pass" && typeof liveChallenge.json?.challenge === "string", `len=${String(liveChallenge.json?.challenge ?? "").length}`);
   // ---------- 17. 剩下这些路由以前只有本地真 SQLite 覆盖，线上没打过 ----------
-  // 目的很直白：`COVERAGE.md` 说「每域都有线上证据」，那就得真的有 —— 这一节把 19 条补齐。
+  // 这一节补充 19 条路由的线上读写验证。
   const login = await call("/api/v1/user-login", { method: "POST", token: tokenB, body: { p_model: `${PROBE}Phone`, p_codename: PROBE } });
   record("write", "user-login", classify(login) === "pass" && Number(login.json) === Number(userId), `id=${login.text.slice(0, 20)}`);
 

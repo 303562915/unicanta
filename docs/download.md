@@ -10,13 +10,11 @@ description: 下载 Canta 的 unicanta 分支。
 
 [![GitHub](https://img.shields.io/github/v/release/303562915/unicanta?include_prereleases&style=for-the-badge&logo=GitHub&label=GitHub&color=blue)](https://github.com/303562915/unicanta/releases/latest/)
 
-## 自行构建
+## 稳定版与开发版
 
-```bash
-./gradlew :androidApp:assembleDebug
-```
+[下载页](https://303562915.github.io/unicanta/) 提供稳定版与开发版 APK，可按需切换。
 
-产物在 `androidApp/build/outputs/apk/debug/`。要求 JDK 21，并使用 Shizuku 授权。
+如需自行出包，请 fork 仓库并使用 [GitHub Actions](https://github.com/303562915/unicanta/actions) 构建。
 
 > [!Warning]
 > 使用风险自负。卸载关键应用会导致 bootloop，只能恢复出厂设置。

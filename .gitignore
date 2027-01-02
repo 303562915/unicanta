@@ -44,9 +44,32 @@ node_modules/
 # Local AI collaboration material, undeveloped desktop launcher and retired operations.
 /.dsh/
 /DSH_WORKFLOW.md
+/AGENTS.md
 /desktopApp/
 /scripts/identity-merge-36822.mjs
 /docs/backend-incident-2026-11.md
+
+# Internal plans, historical audits and unpublished distribution drafts stay local.
+/docs/admin-full-management-w0.md
+/docs/chat-ui-spec.md
+/docs/haoka-private-sync.md
+/docs/fdroid.md
+/docs/fdroid-todo.md
+/metadata/fdroid/
+/tools/fdroid/
+/edge/BACKFILL.md
+/edge/COVERAGE.md
+/edge/FINAL-AUDIT.md
+/edge/IDENTITY.md
+/edge/POST-RESET-CHECKLIST.md
+/edge/ROLLBACK.md
+
+# Retired manual collection tools and old operational reports.
+/tools/device_images/
+/tools/fetch-airport-logos.py
+/tools/scrape-huarun-jichang.ps1
+/tools/sticker-fx/
+/ops/db-backup/LATEST.md
 
 # Scratch output from image/OCR probing at the repo root (.tmp-*.png/.jpg/.py): never shipped.
 /.tmp-*

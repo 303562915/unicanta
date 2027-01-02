@@ -4,7 +4,7 @@ import { hmacFingerprint } from "./identity.js";
 
 // 视图 `comments_visible`（迁移 0009）把「Supabase 影子」与「CF 直写的 comments」拼成一条时间线。
 // 这个 fake 只验证读侧的筛选、游标、行校验与字段形状，不证明视图 SQL 本身 ——
-// 视图与真实 SQL 的验证在 session-tasks/verify-comments-visible.mjs（node:sqlite 跑原文 SQL）。
+// 视图与真实 SQL 需要由真实 SQLite 集成检查另行验证。
 const pad = (id) => String(id).padStart(128, "0");
 
 function row(sourceSystem, id, createdAt, overrides = {}) {
@@ -272,11 +272,8 @@ describe("comment read over comments_visible", () => {
 
 // ---------------------------------------------------------------- 「我的评论」/「回复我的」
 //
-// 这两个模式顶替 Supabase 的 `comments_by_author` / `comments_replies_to`（原函数见
-// server/supabase/migrations/20261203040000 / 20261203050000）。这里的 fake 是**协议替身**：
-// 它按那两条 SQL 的**同一套口径**在 JS 里筛（id 认人 / 名字兜底 / 别人回我 / 我自己回的不算），
-// 证明的是路由的参数白名单、互斥、游标、形状与 readiness 闸门；SQL 本身由
-// `session-tasks/comment-identity-probe.mjs` 拿原文打到线上 D1 验（2026-12-16 实测通过）。
+// 这两个模式的 fake 是协议替身：按身份或名字匹配作者，区分他人回复与自己的回复。
+// 它验证路由的参数白名单、互斥、游标、形状与 readiness 闸门；SQL 本身需要真实引擎验证。
 
 const ME = "10003";
 const MY_NAME = "elias";

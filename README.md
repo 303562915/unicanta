@@ -125,7 +125,7 @@ migrations are maintained under [`edge/`](edge/).
 - a timeout on the Gradle wrapper download so CI cannot hang on the distribution fetch;
 - `pull_request_build.yml` checks shared JVM tests and the Android APK build for PRs;
 - `build.yml` checks merged changes on `master`, and `development-release.yml` publishes the
-  rolling development APK. The workflow inventory is documented in [`AGENTS.md`](AGENTS.md#2-工作流清单唯一的构建入口).
+  rolling development APK. Build and release results are available in [GitHub Actions](https://github.com/303562915/unicanta/actions).
 
 ---
 

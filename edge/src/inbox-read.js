@@ -316,8 +316,8 @@ const POST_BOOSTS = `(
 // ---------------------------------------------------------------- 分页查询（每类一条）
 
 /**
- * 六条按类的分页 SQL。导出是为了让真引擎探针（`session-tasks/inbox-read-probe.mjs`）跑**原文**，
- * 而不是抄一份 —— 抄一份就会和这里悄悄分道扬镳。
+ * 六条按类的分页 SQL。导出供真实 SQLite 检查直接执行原文，
+ * 避免测试与实现各自维护一份查询。
  */
 export const INBOX_SQL = Object.freeze({
   reply: `WITH ${CTX_PAGE}, ${MINE}

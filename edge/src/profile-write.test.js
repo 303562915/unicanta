@@ -1,8 +1,7 @@
 // 个人资料与关注（edge/src/profile-write.js）的套件。
 //
 // 与其余 edge 测试一样：FakeD1 是「协议 / 状态机替身」，只证明分支、参数绑定与返回形状，
-// **不证明真实 SQLite 的语法与约束**。0024 的 DDL、CHECK 与计数口径由
-// session-tasks/edge-profile-follow-probe.mjs（node:sqlite，与 D1 同引擎）验证。
+// **不证明真实 SQLite 的语法与约束**。0024 的 DDL、CHECK 与计数口径需要真实 SQLite 集成检查。
 import { describe, expect, it } from "vitest";
 
 import { deriveUserId, hmacFingerprint } from "./identity.js";

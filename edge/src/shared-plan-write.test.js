@@ -2,7 +2,7 @@
 //
 // FakeD1 和 post-write.test.js / submit-write.test.js 里那个同源，是「协议/状态机替身」，不是 SQLite
 // 模拟器：它只证明 Worker 的分支与参数绑定，不证明真实 D1 的 SQL 语法与约束。真引擎那一半见
-// `edge/scripts/verify-writes-sqlite.mjs`（0001…0029 全量应用）与 `session-tasks/` 里的一次性探针。
+// `edge/scripts/verify-writes-sqlite.mjs`。
 import { describe, expect, it } from "vitest";
 
 import { hmacFingerprint } from "./identity.js";

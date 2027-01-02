@@ -6,7 +6,7 @@
 
 - `src/index.js`：Worker 的 HTTP 路由与定时任务入口。身份、社区内容、投票、积分、赞助、遥测、更新诊断和管理功能均读写 D1。
 - `../edge-pages/functions/api/`：Pages API 包装，复用 `src/` 中的业务处理函数；路由对应关系由 `../edge-pages/check-routes.mjs` 在云端验证。
-- `src/chat-api.js`、`src/chat-room.js`：D1 聊天存储与 Durable Object 实时广播。Worker 和 Pages 的 `CHAT_ENABLED` 控制聊天服务；关闭时明确返回 503。
+- `src/chat-route.js`、`src/chat-read.js`、`src/chat-write.js`、`src/chat-room.js`：D1 聊天存储与 Durable Object 实时广播。Worker 和 Pages 的 `CHAT_ENABLED` 控制聊天服务；关闭时明确返回 503。
 - Worker 定时任务：过期举报清理、官方群消息维护、HyperOS 目录与订阅通知、号卡监控和收藏通知。快照维护由下面的独立工作流负责。
 
 `EDGE_WRITE_KILL` 可按域暂停写入，例如 `comments,points` 或 `all`；被暂停的写请求返回 `503 write_disabled`。身份与内容的读口继续使用各自的校验和就绪门槛。
@@ -28,7 +28,7 @@
 
 D1 绑定名为 `DB`，数据库 ID 见 `wrangler.jsonc`；Pages 使用 `../edge-pages/wrangler.toml` 绑定同库与同一聊天 Durable Object。身份 HMAC、内部维护入口、邮件或外部服务所需的密钥在 Cloudflare/GitHub secret 中配置，不写进源码或日志。`IDENTITY_HMAC_SECRET` 用于身份指纹；`SYNC_SECRET` 仅保护仍保留的内部事件及就绪状态接口。
 
-按照仓库 `AGENTS.md`，本地只编辑和静态检查源码；构建、测试和部署全部由 GitHub Actions 执行。Worker 与 Pages 的测试和部署流程由 `.github/workflows/` 中相应的 Cloudflare 工作流承担。
+构建、测试和部署全部由 [GitHub Actions](https://github.com/303562915/unicanta/actions) 执行。Worker 与 Pages 的测试和部署流程由 `.github/workflows/` 中相应的 Cloudflare 工作流承担。
 
 ## 科研申请独立审核
 
@@ -50,4 +50,4 @@ D1 绑定名为 `DB`，数据库 ID 见 `wrangler.jsonc`；Pages 使用 `../edge
 
 D1 已应用迁移和现存数据中的 `source_system='supabase'`、`supabase:<id>`、旧身份别名等是历史来源或身份键。它们没有网络依赖，继续用于原内容的归属、去重、编辑与删除授权；不能通过替换字符串来移除。管理页面把这类内容显示为“历史导入”。
 
-目录内早期迁移审计、回填和身份设计文档记录的是当时的实现过程；涉及已删除同步脚本或旧上游的说明仅供历史追溯。当前运行入口与维护方式以本文件、`src/index.js` 和现有工作流为准。
+当前运行入口与维护方式以本文件、`src/index.js` 和现有工作流为准；已应用迁移保留历史来源标记。
