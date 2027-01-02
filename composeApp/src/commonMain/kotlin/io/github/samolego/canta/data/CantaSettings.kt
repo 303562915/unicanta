@@ -237,6 +237,8 @@ class CantaSettings(
     val authEnabledFlow = field { it.authEnabled }
     /** Whether opening the airport page requires the optional local password. */
     val airportAuthEnabledFlow = field { it.airportAuthEnabled }
+    val researchEntryRestrictedNow: Boolean get() = store.state.value.researchEntryRestricted
+    val researchApprovedOwnerNow: String get() = store.state.value.researchApprovedOwner
     val airportAuthPasswordVerifierFlow: Flow<String> = field { it.airportAuthPasswordVerifier }
     val airportAuthPasswordVerifierNow: String get() = store.state.value.airportAuthPasswordVerifier
     /** Selected airport authentication method; empty means derive from the stored verifier. */
@@ -561,6 +563,8 @@ class CantaSettings(
     suspend fun setAirportAuthEnabled(enabled: Boolean) = update {
         it.copy(airportAuthEnabled = enabled, airportAuthDefaultedOff = true)
     }
+    suspend fun setResearchEntryRestricted(restricted: Boolean) = update { it.copy(researchEntryRestricted = restricted) }
+    suspend fun setResearchApprovedOwner(owner: String) = update { it.copy(researchApprovedOwner = owner) }
     /** Saves a salted password verifier and selects the local-password method in the same write. */
     suspend fun setAirportAuthPasswordVerifier(verifier: String) = update {
         it.copy(

@@ -2,8 +2,34 @@
   <section class="research-applications">
     <header class="toolbar">
       <h2>科研助手审核</h2>
-      <el-button :icon="Refresh" :loading="loading" @click="load(page)">刷新</el-button>
+      <el-button :icon="Refresh" :loading="loading || configLoading || permissionLoading" :disabled="configSaving" @click="refresh">刷新</el-button>
     </header>
+    <el-card class="entry-config" shadow="never" aria-labelledby="research-entry-config-title">
+      <div class="config-heading">
+        <div>
+          <h3 id="research-entry-config-title">机场入口准入限制</h3>
+          <p class="muted">关闭时正常打开「机场」；开启时，未达标用户显示「机场 · 未开通」，已满足签到、积分、邀请码或审核条件的用户可正常进入。</p>
+        </div>
+        <el-switch
+          v-if="entryConfig" :model-value="entryConfig.restricted" :loading="configSaving"
+          :disabled="!entryConfig || configLoading || permissionLoading || configSaving || !canManageConfig"
+          active-text="限制准入" inactive-text="正常开放" aria-label="机场入口准入限制"
+          @change="saveEntryConfig"
+        />
+        <span v-else class="muted">{{ configLoading ? "读取中…" : "状态不可用" }}</span>
+      </div>
+      <p class="config-state" role="status" aria-live="polite">
+        <template v-if="configLoading">正在读取当前入口状态…</template>
+        <template v-else-if="configSaving">正在保存入口状态，请稍候…</template>
+        <template v-else-if="entryConfig">
+          当前：<strong>{{ entryConfig.restricted ? "已开启准入限制" : "正常开放机场" }}</strong>
+          <span v-if="entryConfig.updated_at" class="muted"> · 更新于 {{ formatTime(entryConfig.updated_at) }}</span>
+        </template>
+        <template v-else>当前状态未知，暂时无法操作。</template>
+      </p>
+      <p class="muted">仅超级管理员和系统管理员可修改；临时正常开放不会为未达标账号授予发出个人邀请码的资格。</p>
+      <el-alert v-if="configError || configSaveError || permissionError" :title="configSaveError || configError || permissionError" type="error" show-icon :closable="false" />
+    </el-card>
     <el-alert v-if="error" :title="error" type="error" show-icon :closable="false" />
     <el-card v-else shadow="never">
       <div class="toolbar">
@@ -72,7 +98,7 @@
 import { computed, onBeforeUnmount, onDeactivated, onMounted, ref, shallowRef, watch } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { Refresh, Search } from "@element-plus/icons-vue";
-import { adminPost, type PageResult, type ResearchApplication, type ResearchDecision, type ResearchDetail } from "@/api/admin";
+import { adminPost, type AdminMe, type PageResult, type ResearchApplication, type ResearchDecision, type ResearchDetail, type ResearchEntryConfig } from "@/api/admin";
 
 const pageSize = 20;
 const rows = ref<ResearchApplication[]>([]);
@@ -83,6 +109,18 @@ const loading = ref(false);
 const error = ref("");
 let activeQuery = "";
 let listRequest = 0;
+const entryConfig = shallowRef<ResearchEntryConfig | null>(null);
+const configLoading = ref(false);
+const configSaving = ref(false);
+const configError = ref("");
+const configSaveError = ref("");
+const adminRole = ref("");
+const permissionLoading = ref(false);
+const permissionError = ref("");
+const canManageConfig = computed(() => ["superadmin", "system"].includes(adminRole.value));
+let configRequest = 0;
+let permissionRequest = 0;
+let disposed = false;
 
 const selected = shallowRef<ResearchApplication | null>(null);
 const detail = shallowRef<ResearchDetail | null>(null);
@@ -113,6 +151,77 @@ function errorMessage(cause: unknown) {
 function search() {
   activeQuery = query.value.trim();
   void load(1);
+}
+
+function validEntryConfig(value: ResearchEntryConfig): boolean {
+  return !!value && typeof value.restricted === "boolean" &&
+    (value.updated_at === null || typeof value.updated_at === "string");
+}
+
+async function loadEntryConfig() {
+  const request = ++configRequest;
+  configLoading.value = true;
+  configError.value = "";
+  try {
+    const result = await adminPost<ResearchEntryConfig>("research-entry-config");
+    if (!validEntryConfig(result)) throw new Error("invalid_config");
+    if (!disposed && request === configRequest) entryConfig.value = result;
+  } catch (cause) {
+    if (disposed || request !== configRequest) return;
+    entryConfig.value = null;
+    configError.value = cause instanceof Error && cause.message === "forbidden"
+      ? "当前账号无权查看机场入口配置。"
+      : "机场入口状态读取失败，请刷新重试。";
+  } finally {
+    if (!disposed && request === configRequest) configLoading.value = false;
+  }
+}
+
+async function loadPermission() {
+  const request = ++permissionRequest;
+  permissionLoading.value = true;
+  permissionError.value = "";
+  adminRole.value = "";
+  try {
+    const result = await adminPost<AdminMe>("admin-me");
+    if (!disposed && request === permissionRequest) adminRole.value = result.role;
+  } catch {
+    if (!disposed && request === permissionRequest) permissionError.value = "管理权限读取失败，暂时仅可查看，请刷新重试。";
+  } finally {
+    if (!disposed && request === permissionRequest) permissionLoading.value = false;
+  }
+}
+
+async function saveEntryConfig(value: string | number | boolean) {
+  if (typeof value !== "boolean" || !entryConfig.value || configLoading.value || configSaving.value || !canManageConfig.value) return;
+  if (value === entryConfig.value.restricted) return;
+  configSaving.value = true;
+  configSaveError.value = "";
+  try {
+    const result = await adminPost<ResearchEntryConfig>("research-entry-config-save", { restricted: value });
+    if (!validEntryConfig(result) || result.restricted !== value) throw new Error("invalid_config");
+    if (disposed) return;
+    entryConfig.value = result;
+    ElMessage.success(value ? "已开启机场准入限制" : "机场已正常开放");
+  } catch (cause) {
+    if (disposed) return;
+    const forbidden = cause instanceof Error && cause.message === "forbidden";
+    if (forbidden) adminRole.value = "";
+    configSaveError.value = forbidden
+      ? "保存失败：仅超级管理员和系统管理员可修改机场入口。"
+      : "保存结果未确认，已重新请求当前状态；请核对后重试。";
+    await loadEntryConfig();
+  } finally {
+    if (!disposed) configSaving.value = false;
+  }
+}
+
+function refresh() {
+  if (configSaving.value) return;
+  configSaveError.value = "";
+  void load(page.value);
+  void loadEntryConfig();
+  void loadPermission();
 }
 
 async function load(targetPage: number) {
@@ -192,9 +301,14 @@ async function review(action: ResearchDecision) {
   }
 }
 
-onMounted(() => { void load(1); });
+onMounted(refresh);
 onDeactivated(clearApplication);
-onBeforeUnmount(clearApplication);
+onBeforeUnmount(() => {
+  disposed = true;
+  configRequest++;
+  permissionRequest++;
+  clearApplication();
+});
 </script>
 
 <style scoped>
@@ -202,6 +316,13 @@ onBeforeUnmount(clearApplication);
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
 .toolbar h2 { margin: 0 auto 0 0; font-size: 18px; }
 .toolbar .el-input { width: min(100%, 280px); }
+.entry-config { margin-bottom: 16px; }
+.config-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
+.config-heading > div { flex: 1 1 300px; }
+.config-heading h3 { margin: 0 0 8px; font-size: 16px; }
+.config-heading p { margin: 0; line-height: 1.7; }
+.config-heading .el-switch { flex-shrink: 0; }
+.config-state { margin: 14px 0 8px; font-size: 14px; }
 .muted { font-size: 13px; color: var(--el-text-color-secondary); overflow-wrap: anywhere; }
 .pager { margin-top: 14px; overflow-x: auto; }
 :deep(.el-table .cell) { overflow-wrap: anywhere; }

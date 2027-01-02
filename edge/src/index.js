@@ -22,6 +22,8 @@ import { profileWrite } from "./profile-write.js";
 import { postWrite } from "./post-write.js";
 import { sponsorClaims } from "./sponsor-claims.js";
 import { researchAccess } from "./research-access.js";
+import { researchEntryConfig } from "./research-config.js";
+import { notifyResearchApplicants } from "./research-notifications.js";
 import { discoverySurvey } from "./discovery-survey.js";
 import { readPackageScores, readSnapshot } from "./snapshot-read.js";
 import { readSponsorOwner } from "./sponsor-read.js";
@@ -105,7 +107,7 @@ function domainOfPath(pathname) {
     || pathname === "/api/v1/sponsor-entries/mine" || pathname === "/api/v1/sponsor-entries/hide"
   ) return "posts";
   if (pathname === "/api/v1/sponsor-claims" || pathname === "/api/v1/sponsor-claims/mine") return "posts";
-  if (pathname === "/api/v1/research-access/apply") return "airport";
+  if (["/api/v1/research-access/apply", "/api/v1/research-access/invite", "/api/v1/research-access/redeem"].includes(pathname)) return "airport";
   if (pathname === "/api/v1/discovery-survey" || pathname === "/api/v1/promotion-ambassadors") return "submit";
   if (
     pathname === "/api/v1/package-additions"
@@ -317,7 +319,8 @@ export default {
       if (claims) return claims;
     }
 
-    if (url.pathname === "/api/v1/research-access" || url.pathname === "/api/v1/research-access/apply") {
+    if (url.pathname === "/api/v1/research-access/config") return researchEntryConfig(request, env);
+    if (["/api/v1/research-access", "/api/v1/research-access/apply", "/api/v1/research-access/invite", "/api/v1/research-access/redeem"].includes(url.pathname)) {
       return researchAccess(request, env);
     }
 
@@ -564,6 +567,8 @@ export default {
   async scheduled(controller, env, ctx) {
     const scheduledAt = controller?.scheduledTime ?? Date.now();
     const task = (async () => {
+      const researchNotify = await notifyResearchApplicants(env).catch(() => ({ sent: 0, failed: 0, error: "notify_unavailable" }));
+      console.log(JSON.stringify({ task: "research_review_notify", ...researchNotify }));
       const reportCleanup = await cleanupExpiredCommentReports(env, scheduledAt)
         .catch((error) => ({ deleted: 0, error: String(error?.message ?? error).slice(0, 200) }));
       console.log(JSON.stringify({ task: "comment_report_expiry", ...reportCleanup }));
@@ -587,6 +592,7 @@ export default {
       const airportPromoNotify = await notifyFavoriteAirportPromos(env).catch(() => ({ ok: false, error: "airport_promo_notify_crashed" }));
       console.log(JSON.stringify({ task: "favorite_airport_promo_notify", ...airportPromoNotify }));
       return {
+        researchNotify,
         hyperosCatalog: catalogRefresh,
         hyperosNotify: notify,
         favoriteAppNotify: appNotify,

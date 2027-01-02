@@ -288,6 +288,7 @@ import io.github.samolego.canta.ui.screen.rememberTelemetryPermissionProbe
 import io.github.samolego.canta.ui.screen.TitlesScreen
 import io.github.samolego.canta.ui.screen.MineScreen
 import io.github.samolego.canta.ui.screen.ResearchApplicationScreen
+import io.github.samolego.canta.ui.screen.ResearchInvitationScreen
 import io.github.samolego.canta.ui.screen.ProfileScreen
 import io.github.samolego.canta.ui.screen.LanguageLearningScreen
 import io.github.samolego.canta.ui.screen.SettingsScreen
@@ -1268,7 +1269,22 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
 
     val currentEntry = navController.currentBackStackEntryAsState().value
     val currentRoute = currentEntry?.destination?.route
-    val research = rememberResearchAccess(deps.httpClient, writtenIdentity, currentRoute, appVisible)
+    val research = rememberResearchAccess(deps.httpClient, writtenIdentity, currentRoute, appVisible, deps.settings)
+    val openResearchAirport: () -> Unit = {
+        val openAirport: () -> Unit = {
+            navController.navigate(Screen.Airports.route) { launchSingleTop = true }
+        }
+        if (!airportAuthEnabled) {
+            openAirport()
+        } else if (selectedAirportAuthMethod == AirportAuthMethod.Biometric &&
+            platform.supportsSecureBiometricAuthentication
+        ) {
+            platform.requireBiometric(airportAuthTitle, airportAuthSubtitle, onSuccess = openAirport)
+        } else {
+            pendingAirportOpen = openAirport
+            airportPasswordDialogShown = true
+        }
+    }
 
     val discoverySurveySeen by deps.settings.discoverySurveySeenFlow.collectAsStateWithLifecycle(false)
     val discoverySurveyPendingSource by deps.settings.discoverySurveyPendingSourceFlow.collectAsStateWithLifecycle("")
@@ -2661,7 +2677,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
             ) {
                 backPreviewComposable(route) { entry ->
                     key(research) {
-                        if (research.status == ResearchStatus.APPROVED) {
+                        if (research.hasAccess) {
                             content(entry)
                         } else {
                             ResearchApplicationScreen(
@@ -2669,16 +2685,42 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                                 status = research.status,
                                 onSubmit = research::submit,
                                 onBack = { navController.navigateUp() },
-                                onRetry = if (research.loadFailed) research::retry else null,
+                                onRetry = if (research.loadFailed || research.emailLoadFailed) research::retry else null,
+                                onOpenInvitation = { navController.navigate(Screen.ResearchInvitation.route) { launchSingleTop = true } },
+                                emailBound = research.emailBound,
+                                onOpenEmail = { navController.navigate(AccountRoute) { launchSingleTop = true } },
                             )
                         }
                     }
                 }
             }
             researchDestination(Screen.ResearchApplication.route) { entry ->
-                // Return to the renamed tile so opening materials still honors the user's local lock.
                 LaunchedEffect(entry) {
-                    if (navController.currentBackStackEntry == entry) navController.popBackStack()
+                    if (navController.currentBackStackEntry == entry) {
+                        navController.popBackStack()
+                        openResearchAirport()
+                    }
+                }
+            }
+            backPreviewComposable(Screen.ResearchInvitation.route) {
+                key(research) {
+                    ResearchInvitationScreen(
+                        data = research.invitation,
+                        loading = research.invitationLoading,
+                        error = research.invitationLoadFailed,
+                        onRefresh = { coroutineScope.launch { research.refreshInvitation() } },
+                        onRedeem = { code ->
+                            val redeemed = research.redeemInvitation(code)
+                            if (redeemed) {
+                                if (!navController.popBackStack(Screen.ResearchApplication.route, inclusive = true)) {
+                                    navController.popBackStack()
+                                }
+                                openResearchAirport()
+                            }
+                            redeemed
+                        },
+                        onBack = { navController.navigateUp() },
+                    )
                 }
             }
             researchDestination(Screen.AirportDetail.route) { entry ->
@@ -3299,36 +3341,15 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                         navController.navigate(Screen.Recommendations.route) { launchSingleTop = true }
                     },
                     researchStatus = research.status,
+                    researchHasAccess = research.hasAccess,
+                    onOpenResearchInvitation = {
+                        navController.navigate(Screen.ResearchInvitation.route) { launchSingleTop = true }
+                    },
                     onOpenResearch = openResearch@{
-                        when (research.status) {
-                            null, ResearchStatus.LOCKED -> {
-                                research.retry()
-                                return@openResearch
-                            }
-                            ResearchStatus.APPROVED -> Unit
-                            else -> {
-                                navController.navigate(Screen.ResearchApplication.route) { launchSingleTop = true }
-                                return@openResearch
-                            }
-                        }
-                        val openAirport = {
-                            navController.navigate(Screen.Airports.route) { launchSingleTop = true }
-                        }
-                        if (airportAuthEnabled) {
-                            if (selectedAirportAuthMethod == AirportAuthMethod.Biometric &&
-                                platform.supportsSecureBiometricAuthentication
-                            ) {
-                                platform.requireBiometric(
-                                    title = airportAuthTitle,
-                                    subtitle = airportAuthSubtitle,
-                                    onSuccess = openAirport,
-                                )
-                            } else {
-                                pendingAirportOpen = openAirport
-                                airportPasswordDialogShown = true
-                            }
+                        if (research.hasAccess) {
+                            openResearchAirport()
                         } else {
-                            openAirport()
+                            navController.navigate(Screen.ResearchApplication.route) { launchSingleTop = true }
                         }
                     },
                     onOpenHyperOSCatalog = {
@@ -3906,7 +3927,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     lookupAirportName = { id ->
                         airportTabState.airports.firstOrNull { it.id == id }?.name
                     },
-                    canReadAirportMaterials = research.status == ResearchStatus.APPROVED,
+                    canReadAirportMaterials = research.hasAccess,
                     loadAirportDetails = { ids ->
                         if (research.canReadMaterials()) {
                             val identity = DeviceIdentity.current(deps.settings)

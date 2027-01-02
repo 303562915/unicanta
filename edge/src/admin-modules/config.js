@@ -9,10 +9,14 @@ import {
   requireRole,
   safeJsonParse,
 } from "../admin-core.js";
+import { RESEARCH_CONFIG_KEY, readResearchEntryConfig, validResearchConfig } from "../research-config.js";
 
 const CONFIG_KEY_RE = /^[a-z0-9_.-]{1,80}$/;
 const MAX_CONFIG_JSON_LENGTH = 20_000;
 const MAX_NOTE_LENGTH = 300;
+const configConsumption = key => key === RESEARCH_CONFIG_KEY
+  ? { consumed_by_client: true, note: "客户端在线同步入口资格限制；断网保留上次成功状态" }
+  : { consumed_by_client: false, note: "需客户端接入后才会生效" };
 const RELEASE_URLS = [
   "https://raw.githubusercontent.com/303562915/unicanta/gh-pages/latest.json",
   "https://raw.githubusercontent.com/303562915/unicanta/gh-pages/development.json",
@@ -112,10 +116,10 @@ async function listSystemConfig(env, payload) {
     description: String(row.description ?? ""),
     published: Number(row.published) === 1,
     updated_at: row.updated_at ?? null,
+    ...configConsumption(row.key),
   }));
   return json(paged(items, totalRow?.total ?? 0, paging, {
-    consumed_by_client: false,
-    note: "需客户端接入后才会生效",
+    ...configConsumption(items.some(item => item.key === RESEARCH_CONFIG_KEY) ? RESEARCH_CONFIG_KEY : null),
   }));
 }
 
@@ -150,6 +154,7 @@ async function saveSystemConfig(env, payload, ctx) {
   const key = payload.key;
   if (!validKey(key)) return json({ error: "invalid_key" }, 400);
   const value = payload.value;
+  if (key === RESEARCH_CONFIG_KEY && !validResearchConfig(value)) return json({ error: "invalid_research_config" }, 400);
   if (value === null || typeof value !== "object") return json({ error: "invalid_value" }, 400);
   let valueJson;
   try {
@@ -206,6 +211,9 @@ async function publishSystemConfig(env, payload, ctx) {
     "SELECT value_json FROM admin_system_configs WHERE key = ?",
   ).bind(key).first();
   if (!current) return json({ error: "not_found" }, 404);
+  if (key === RESEARCH_CONFIG_KEY && payload.published && !validResearchConfig(safeJsonParse(current.value_json, null))) {
+    return json({ error: "invalid_research_config" }, 400);
+  }
   const now = canonicalUtc();
   try {
     const results = await env.DB.batch([
@@ -227,7 +235,7 @@ async function publishSystemConfig(env, payload, ctx) {
     detail: `key=${key}; published=${payload.published}; note_present=${Boolean(note)}`,
     after: { key, published: payload.published },
   });
-  return json({ ok: true, key, published: payload.published, consumed_by_client: false, note: "需客户端接入后才会生效" });
+  return json({ ok: true, key, published: payload.published, ...configConsumption(key) });
 }
 
 async function rollbackSystemConfig(env, payload, ctx) {
@@ -243,6 +251,9 @@ async function rollbackSystemConfig(env, payload, ctx) {
     "SELECT value_json FROM admin_system_config_versions WHERE key = ? AND id = ?",
   ).bind(key, versionId).first();
   if (!version) return json({ error: "version_not_found" }, 404);
+  if (key === RESEARCH_CONFIG_KEY && !validResearchConfig(safeJsonParse(version.value_json, null))) {
+    return json({ error: "invalid_research_config" }, 400);
+  }
   const current = await env.DB.prepare("SELECT published FROM admin_system_configs WHERE key = ?").bind(key).first();
   if (!current) return json({ error: "not_found" }, 404);
   const now = canonicalUtc();
@@ -268,11 +279,20 @@ async function rollbackSystemConfig(env, payload, ctx) {
     after: { key, rollback_from_version_id: versionId, version_sha256: hash },
   });
   return json({ ok: true, key, published: Number(current.published) === 1, version_id: versionId,
-    updated_at: now, consumed_by_client: false, note: "需客户端接入后才会生效" });
+    updated_at: now, ...configConsumption(key) });
 }
 
 async function configInventory() {
   return json({ items: [
+    {
+      key: RESEARCH_CONFIG_KEY,
+      label: "机场入口资格限制",
+      authority: "D1 已发布配置；客户端优先同步网络，断网保留上次成功状态",
+      source: "admin_system_configs / /api/v1/research-access/config",
+      editable: true,
+      consumed: true,
+      note: "关闭时正常开放；开启时按统一账号资格开放，已获授权的用户继续访问。",
+    },
     {
       key: "recommended_apps_catalog",
       label: "推荐软件目录",
@@ -321,7 +341,32 @@ async function configInventory() {
   ] });
 }
 
+async function saveResearchEntryConfig(env, payload, ctx) {
+  const denied = requireRole(ctx, ["system"]);
+  if (denied) return denied;
+  if (typeof payload.restricted !== "boolean") return json({ error: "invalid_restricted" }, 400);
+  const now = canonicalUtc();
+  const value = JSON.stringify({ restricted: payload.restricted });
+  await env.DB.batch([
+    env.DB.prepare(`
+      INSERT INTO admin_system_configs (key, value_json, description, published, updated_at)
+      VALUES (?, ?, '机场入口资格限制', 1, ?)
+      ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, published = 1, updated_at = excluded.updated_at
+    `).bind(RESEARCH_CONFIG_KEY, value, now),
+    env.DB.prepare(`INSERT INTO admin_system_config_versions (key, value_json, actor, note, created_at)
+      VALUES (?, ?, ?, '机场入口开关', ?)`
+    ).bind(RESEARCH_CONFIG_KEY, value, String(ctx?.actor ?? "admin").slice(0, 80), now),
+  ]);
+  await auditEvent(env, ctx, {
+    action: "research-entry-config-save", domain: "system-config", targetId: RESEARCH_CONFIG_KEY,
+    after: { restricted: payload.restricted }, at: now,
+  });
+  return json({ restricted: payload.restricted, updated_at: now });
+}
+
 export const actions = {
+  "research-entry-config": async env => json(await readResearchEntryConfig(env)),
+  "research-entry-config-save": saveResearchEntryConfig,
   "release-info": async () => releaseInfo(),
   "system-config": async (env, payload) => listSystemConfig(env, payload),
   "system-config-history": async (env, payload) => listSystemConfigHistory(env, payload),

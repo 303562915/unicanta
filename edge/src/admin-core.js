@@ -133,6 +133,7 @@ const READ_ACTIONS = new Set([
   "diagnostics-list", "diagnostics-summary", "diagnostics-detail",
   "audit-log", "audit-detail", "audit-stats",
   "system-config", "system-config-history", "release-info", "config-inventory",
+  "research-entry-config",
   "access-list", "access-roles",
   "tools-quality", "tools-export", "tools-batch-preview",
 ]);
@@ -170,6 +171,7 @@ for (const action of [
   "points-codes-void", "points-order-update",
   "diagnostics-note-save",
   "system-config-save", "system-config-publish", "system-config-rollback",
+  "research-entry-config-save",
   "access-create", "access-revoke", "access-role-set",
   "tools-batch", "tools-quality-fix",
 ]) allow(action, ["system"]);

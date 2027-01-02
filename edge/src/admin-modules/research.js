@@ -61,7 +61,7 @@ async function reviewApplication(env, { id, action }, ctx) {
     action: "research-application-review", domain: "research", targetId: id,
     before: { status: "pending" }, after: { status }, at: now,
   });
-  return json({ ok: true, id, status });
+  return json({ ok: true, id, status, notification: "queued" });
 }
 
 export const actions = {

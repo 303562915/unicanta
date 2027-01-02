@@ -201,6 +201,7 @@ sealed class Screen(val route: String) {
     }
 
     data object ResearchApplication : Screen("research-application")
+    data object ResearchInvitation : Screen("research-invitation")
 
     /**
      * 「科研资料」独立页：推荐 / 投票 / 众筹三格（见 [io.github.samolego.canta.ui.screen.AirportHubScreen]）。

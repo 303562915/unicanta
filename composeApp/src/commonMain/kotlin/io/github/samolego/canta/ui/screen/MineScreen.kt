@@ -65,6 +65,7 @@ import io.github.samolego.canta.generated.resources.mine_titles
 import io.github.samolego.canta.generated.resources.page_mine
 import io.github.samolego.canta.generated.resources.profile_default_name
 import io.github.samolego.canta.generated.resources.recommend_title
+import io.github.samolego.canta.generated.resources.research_invitation_title
 import io.github.samolego.canta.ui.component.AppCardPair
 import io.github.samolego.canta.ui.component.AppCardRowGap
 import io.github.samolego.canta.ui.component.AppCardRowInset
@@ -190,6 +191,10 @@ internal fun MineScreen(
     communityRepository: PlanRepository? = null,
     /** 这个身份号：`plans_by_owner` 按它问，缓存也按它分区。 */
     owner: String = "",
+    /** 独立的个人邀请码与邀请进度入口，也允许尚未开通的用户兑换邀请码。 */
+    onOpenResearchInvitation: () -> Unit = {},
+    /** 生效后的机场可访问状态；临时关闭准入限制不会授予个人邀请码资格。 */
+    researchHasAccess: Boolean = researchStatus == ResearchStatus.APPROVED,
 ) {
     val userName by settingsViewModel.userName.collectAsStateWithLifecycle()
     val identityUserId by settingsViewModel.identityUserId.collectAsStateWithLifecycle()
@@ -312,8 +317,17 @@ internal fun MineScreen(
                 )
                 AppLinkTile(
                     glyph = FlGlyphs.connections,
-                    title = stringResource(researchEntryTitle(researchStatus)),
+                    title = stringResource(researchEntryTitle(researchStatus, researchHasAccess)),
                     onClick = onOpenResearch,
+                )
+            }
+
+            AppLinkGroup {
+                AppLinkGroupRow(
+                    glyph = FlGlyphs.profiles,
+                    title = stringResource(Res.string.research_invitation_title),
+                    onClick = onOpenResearchInvitation,
+                    divider = false,
                 )
             }
 

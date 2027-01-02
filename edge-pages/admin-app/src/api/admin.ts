@@ -63,6 +63,7 @@ export type PageResult<T> = { items: T[]; total: number; limit: number; offset: 
 export type ResearchApplication = { id: string; owner: string; display_name: string | null; created_at: string };
 export type ResearchDetail = { id: string; apps: Array<{ name: string; packageName: string }> };
 export type ResearchDecision = "approve" | "reject";
+export type ResearchEntryConfig = { restricted: boolean; updated_at: string | null };
 export type BugReportStatus = "pending" | "accepted" | "fixed" | "rejected";
 export type BugReportDeletedScope = "active" | "deleted" | "all";
 export type BugReport = {
@@ -158,6 +159,8 @@ export type AdminActionPayloads = {
   "research-applications": PageRequest;
   "research-application-detail": { id: string };
   "research-application-review": { id: string; action: ResearchDecision };
+  "research-entry-config": Record<string, never>;
+  "research-entry-config-save": { restricted: boolean };
   "audit-log": PageRequest & { domain?: string; action?: string; actor?: string; target_id?: string; result?: string };
   "audit-detail": { id: string | number }; "audit-stats": { from?: string; to?: string }; "admin-me": Record<string, never>;
   "content-list": PageRequest & { domain: string; source?: string; author_id?: string };

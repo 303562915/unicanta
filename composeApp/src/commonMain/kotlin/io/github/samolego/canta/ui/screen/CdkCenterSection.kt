@@ -148,6 +148,7 @@ import io.github.samolego.canta.generated.resources.store_seller_fallback
 import io.github.samolego.canta.generated.resources.chat_got_it
 import org.jetbrains.compose.resources.stringResource
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.research_invite_reward
 
 /** 共享兑换动作的最小本地保护；UNCONFIRMED 只能由用户核对交易后手动恢复。 */
 internal enum class RedeemGate { IDLE, RUNNING, REFRESHING, UNCONFIRMED }
@@ -1241,6 +1242,7 @@ private fun CdkLedgerRow(entry: CdkLedgerEntry) {
 @Composable
 private fun ledgerReasonLabel(reason: String): String = when (reason) {
     "check_in" -> stringResource(Res.string.cdk_ledger_check_in)
+    "research_invite" -> stringResource(Res.string.research_invite_reward)
     "redeem" -> stringResource(Res.string.cdk_ledger_redeem)
     "sold" -> stringResource(Res.string.cdk_ledger_sold)
     "refund" -> stringResource(Res.string.cdk_ledger_refund)
