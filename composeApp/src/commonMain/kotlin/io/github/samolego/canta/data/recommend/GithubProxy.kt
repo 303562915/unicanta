@@ -25,10 +25,17 @@ fun githubProxyUrl(url: String): String? {
     return GITHUB_PROXY_PREFIX + trimmed
 }
 
-/** APK 下载同时保留两个加速入口，复用现有 GitHub 域名白名单。 */
+/** 官网转换器的四条下载线路，优先使用其推荐的 IPv4 线路，保留主站兼容入口。 */
 fun githubDownloadProxyUrls(url: String): List<String> {
     val comUrl = githubProxyUrl(url) ?: return emptyList()
-    return listOf("https://gh-proxy.org/" + url.trim(), comUrl)
+    val original = url.trim()
+    return listOf(
+        "https://v4.gh-proxy.org/$original",
+        "https://gh-proxy.org/$original",
+        "https://v6.gh-proxy.org/$original",
+        "https://cdn.gh-proxy.org/$original",
+        comUrl,
+    )
 }
 
 /** mirrorUrl 应由调用方核实与 GitHub 地址指向同一版本、同一 APK。 */

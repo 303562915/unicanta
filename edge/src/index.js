@@ -24,6 +24,7 @@ import { sponsorClaims } from "./sponsor-claims.js";
 import { researchAccess } from "./research-access.js";
 import { researchEntryConfig } from "./research-config.js";
 import { notifyResearchApplicants } from "./research-notifications.js";
+import { researchReview } from "./research-review.js";
 import { discoverySurvey } from "./discovery-survey.js";
 import { readPackageScores, readSnapshot } from "./snapshot-read.js";
 import { readSponsorOwner } from "./sponsor-read.js";
@@ -322,6 +323,13 @@ export default {
     if (url.pathname === "/api/v1/research-access/config") return researchEntryConfig(request, env);
     if (["/api/v1/research-access", "/api/v1/research-access/apply", "/api/v1/research-access/invite", "/api/v1/research-access/redeem"].includes(url.pathname)) {
       return researchAccess(request, env);
+    }
+
+    if (url.pathname === "/api/v1/research-review/list"
+      || url.pathname === "/api/v1/research-review/detail"
+      || url.pathname === "/api/v1/research-review/review") {
+      // 专用审核口在模块内校验独立能力密钥及审核写闸，不授予其他后台操作。
+      return researchReview(request, env);
     }
 
     if (url.pathname === "/api/v1/promotion-ambassadors") {

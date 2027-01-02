@@ -12,3 +12,6 @@ internal fun apkFileName(tag: String, assetName: String, downloadUrl: String): S
     val identity = listOf(project, tag, name).joinToString(separator = "") { "${it.length}:$it" }
     return "recommend-${payloadHash(identity)}.apk"
 }
+
+/** A source keeps its own resumable bytes when route order or the available routes change. */
+internal fun apkRoutePartSuffix(url: String): String = "s${payloadHash(url)}"

@@ -71,7 +71,9 @@ jobs:
           HAOKA_PASSWORD: ${{ secrets.HAOKA_PASSWORD }}
           OCR_SPACE_API_KEY: ${{ secrets.OCR_SPACE_API_KEY }}
           HAOKA_SYNC_SECRET: ${{ secrets.HAOKA_SYNC_SECRET }}
+          RESEARCH_REVIEW_KEY_SHA256: ${{ secrets.RESEARCH_REVIEW_KEY_SHA256 }}
         run: |
+          set -euo pipefail
           if [ "${{ inputs.dry_run }}" = "true" ]; then
             npx wrangler deploy --dry-run
           else
@@ -89,6 +91,11 @@ jobs:
             fi
             if [ -n "$HAOKA_SYNC_SECRET" ]; then
               printf '%s' "$HAOKA_SYNC_SECRET" | npx wrangler secret put HAOKA_SYNC_SECRET
+            fi
+            # Scope this capability to the standalone research review handler.
+            if [ -n "$RESEARCH_REVIEW_KEY_SHA256" ]; then
+              [[ "$RESEARCH_REVIEW_KEY_SHA256" =~ ^[0-9a-fA-F]{64}$ ]] || { echo "::error::Invalid research review digest"; exit 1; }
+              printf '%s' "$RESEARCH_REVIEW_KEY_SHA256" | npx wrangler secret put RESEARCH_REVIEW_KEY_SHA256
             fi
             npx wrangler deploy
           fi
