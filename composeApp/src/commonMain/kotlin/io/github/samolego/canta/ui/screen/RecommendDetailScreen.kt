@@ -1534,6 +1534,7 @@ fun RecommendDetailScreen(
                                     platform = platform,
                                     repository = repository,
                                     apk = apk,
+                                    pageScope = scope,
                                     quickDownload = quickDownload,
                                     onCancelDownload = cancelDownload,
                                     mirror = mirror,
@@ -2773,6 +2774,7 @@ private fun RecommendApkBox(
     platform: CantaPlatform,
     repository: PlanRepository?,
     apk: ApkSlot,
+    pageScope: CoroutineScope,
     /** 当前选中通道的「点一下装最新」主路径（稳定版 / 开发版各一个）。 */
     quickDownload: (ApkChannel) -> Unit,
     /** 下载中点「取消」：停掉协程并删掉已下好的临时文件。 */
@@ -2784,7 +2786,6 @@ private fun RecommendApkBox(
 ) {
     val scheme = MaterialTheme.colorScheme
     val flow = apk.flow
-    val scope = rememberCoroutineScope()
     /** 有东西在跑：下载卡与下面版本列表一起禁用。 */
     val busy = flow is ApkFlow.Looking || flow is ApkFlow.Downloading || flow is ApkFlow.Installing
     /** 没连上后端时「检查更新」那一句。 */
@@ -2895,7 +2896,7 @@ private fun RecommendApkBox(
             return@check
         }
         checking = true
-        scope.launch {
+        pageScope.launch {
             try {
                 apk.checkLatest(platform, repository, entry)
             } finally {
