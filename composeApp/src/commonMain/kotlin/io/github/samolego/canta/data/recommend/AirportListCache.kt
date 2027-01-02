@@ -8,6 +8,8 @@ import io.github.samolego.canta.util.currentTimeMillis
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -41,6 +43,8 @@ private data class CrowdListBlob(
     val who: String = "",
     val savedAt: Long = 0L,
     val entries: List<CrowdAirport> = emptyList(),
+    // 旧缓存含个人认筹态，只有新写入的完整 D1 投影可以跨身份复用。
+    val publicProjection: Boolean = false,
 )
 
 object AirportListCache {
@@ -56,6 +60,7 @@ object AirportListCache {
     private var airports: AirportListBlob? = null
 
     private var crowds: CrowdListBlob? = null
+    private val crowdWriteLock = Mutex()
 
     private var airportsLoaded = false
 
@@ -86,14 +91,14 @@ object AirportListCache {
         return blob.entries
     }
 
-    /** 众筹那一格，规则与 [read] 相同。 */
-    fun readCrowd(who: String): List<CrowdAirport> {
-        val blob = ensureCrowds() ?: return emptyList()
-        if (blob.entries.isEmpty()) return emptyList()
-        if (!sameOwner(blob.who, who)) return emptyList()
-        LogUtils.i(LogUtils.ROUTE_TAG, "机场众筹 · 盘上那份（${blob.entries.size} 条）先画")
-        return blob.entries
-    }
+    /** null 为没有这份缓存；空列表则是一次成功的全量刷新。 */
+    internal fun crowdProjection(): List<CrowdAirport>? =
+        ensureCrowds()?.takeIf { it.publicProjection }?.entries
+
+    internal fun cachedCrowd(who: String): List<CrowdAirport>? =
+        ensureCrowds()?.takeIf { it.publicProjection || it.who == who }?.entries
+
+    fun readCrowd(who: String): List<CrowdAirport> = cachedCrowd(who).orEmpty()
 
     /**
      * 把刚拉到的排行列表写下来（内存立刻生效，文件写后台）。
@@ -122,37 +127,43 @@ object AirportListCache {
         }
     }
 
-    /** 众筹那一格，规则与 [write] 相同。 */
+    /** 完整 D1 投影包含零条的情形。个人认筹态在读取时按当前身份叠加。 */
+    internal fun writeCrowdProjection(entries: List<CrowdAirport>) {
+        saveCrowd(CrowdListBlob(savedAt = currentTimeMillis(), entries = entries, publicProjection = true))
+    }
+
     fun writeCrowd(who: String, entries: List<CrowdAirport>) {
-        if (entries.isEmpty()) return
-        val blob = CrowdListBlob(who = who, savedAt = currentTimeMillis(), entries = entries)
+        saveCrowd(CrowdListBlob(who = who, savedAt = currentTimeMillis(), entries = entries))
+    }
+
+    /** 写操作成功后，旧人数和条目集合不能再阻止读取较新的远端快照。 */
+    internal fun clearCrowd() {
+        saveCrowd(null)
+    }
+
+    private fun saveCrowd(blob: CrowdListBlob?) {
         crowds = blob
         crowdsLoaded = true
         val sink = crowdStorage ?: return
-        val text = runCatching {
-            json.encodeToString(CrowdListBlob.serializer(), blob)
-        }.getOrNull()
-        if (text == null) {
-            LogUtils.w(LogUtils.ROUTE_TAG, "机场众筹 · 落盘失败（序列化不出去）")
-            return
-        }
         scope.launch {
-            runCatching { sink.write(text.encodeToByteArray()) }
-                .onSuccess { LogUtils.i(LogUtils.ROUTE_TAG, "机场众筹 · 已落盘（${blob.entries.size} 条）") }
-                .onFailure { LogUtils.w(LogUtils.ROUTE_TAG, "机场众筹 · 落盘失败：${it.message}") }
+            crowdWriteLock.withLock {
+                // 后台任务可能乱序启动，旧列表不能在归档或清空后写回。
+                if (crowds !== blob) return@withLock
+                runCatching {
+                    val text = blob?.let { json.encodeToString(CrowdListBlob.serializer(), it) }.orEmpty()
+                    sink.write(text.encodeToByteArray())
+                }.onFailure { LogUtils.w(LogUtils.ROUTE_TAG, "机场众筹 · 落盘失败：${it.message}") }
+            }
         }
     }
 
     /** 丢掉两份缓存（退出身份这类场景用）；下一次 `read` 就是空表。 */
     fun clear() {
         airports = AirportListBlob()
-        crowds = CrowdListBlob()
+        clearCrowd()
         airportsLoaded = true
-        crowdsLoaded = true
         val sink = airportStorage
         if (sink != null) scope.launch { runCatching { sink.write(ByteArray(0)) } }
-        val crowdSink = crowdStorage
-        if (crowdSink != null) scope.launch { runCatching { crowdSink.write(ByteArray(0)) } }
     }
 
     /**

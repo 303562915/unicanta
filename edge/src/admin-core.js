@@ -117,6 +117,7 @@ const READ_ACTIONS = new Set([
   "users-v2", "user-detail-v2", "bans-v2",
   "airports-v2", "airports-archived", "airport-detail", "airport-comments-v2", "airport-comment-detail",
   "airport-review-airports-v2", "airport-comment-history",
+  "crowd-airports-v2",
   "content", "content-list", "content-detail", "content-context",
   "comment-reports-v2", "comment-report-detail",
   "bug-reports-list", "bug-report-detail",
@@ -153,6 +154,7 @@ for (const action of [
   "airport-save", "airport-copy", "airport-order", "airport-approve", "airport-votes-set",
   "airport-comment-visibility", "airport-comment-visibility-v2",
   "airport-soft-delete", "airport-restore",
+  "crowd-airport-save", "crowd-airport-archive", "crowd-airport-restore",
 ]) allow(action, ["airport"]);
 
 for (const action of ["sponsor-claim-review", "sponsor-claim-review-v2", "sponsor-entry-update", "sponsor-entry-delete", "sponsor-claim-reopen"]) {

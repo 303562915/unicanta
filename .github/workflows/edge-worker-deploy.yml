@@ -52,6 +52,15 @@ jobs:
         # 部署前必须绿：这些用例覆盖请求校验、幂等意图与读路径的缓存/降级分支。
         run: npm test
 
+      # Worker handlers use the same D1 schema as Pages. Do not update secrets or
+      # publish code against an unapplied/partially applied migration.
+      - name: Require D1 schema before production deployment
+        if: ${{ inputs.dry_run != true }}
+        env:
+          CLOUDFLARE_D1_TOKEN: ${{ secrets.CLOUDFLARE_D1_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || 'b26f72da84a182f2702ae1e1b175c467' }}
+        run: node scripts/check-d1-readiness.mjs
+
       - name: Deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CLOUDFLARE_D1_TOKEN }}
