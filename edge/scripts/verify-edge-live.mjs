@@ -174,8 +174,18 @@ async function main() {
   record("read", "inbox-summary", classify(inboxSummary) === "pass" && inboxSummary.json !== null && "total" in inboxSummary.json,
     classify(inboxSummary) === "quota" ? "503 额度" : `200 total=${inboxSummary.json?.total ?? "-"}`);
   const titles = await call(`/api/v1/titles?owner=${encodeURIComponent(userId)}`);
-  record("read", "titles", classify(titles) === "pass" && Array.isArray(titles.json?.items) && titles.json.items.length === 7,
-    classify(titles) === "quota" ? "503 额度" : `200 items=${titles.json?.items?.length ?? "-"}`);
+  const expectedTitleKeys = [
+    "sponsor", "founder", "author", "reviewer_10", "reviewer_50", "reviewer_200", "staff",
+    "promotion_ambassador_l1", "promotion_ambassador_l2", "promotion_ambassador_l3",
+  ];
+  // 完整目录必须保留所有标准称号；管理员授予的自定义称号可以追加在目录后。
+  const titleKeys = Array.isArray(titles.json?.items) ? titles.json.items.map((item) => item?.key) : [];
+  record("read", "titles", classify(titles) === "pass"
+    && String(titles.json?.owner ?? "") === String(userId)
+    && titleKeys.every((key) => typeof key === "string" && key.length > 0)
+    && new Set(titleKeys).size === titleKeys.length
+    && expectedTitleKeys.every((key) => titleKeys.includes(key)),
+    classify(titles) === "quota" ? "503 额度" : `${titles.status} owner=${titles.json?.owner ?? "-"} keys=${JSON.stringify(titleKeys)}`);
   const progress = await call("/api/v1/title-progress", { token: tokenB });
   record("read", "title-progress", classify(progress) === "pass" && progress.json !== null && "comments" in progress.json,
     classify(progress) === "quota" ? "503 额度" : `200 comments=${progress.json?.comments ?? "-"}`);
