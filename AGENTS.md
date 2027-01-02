@@ -1,5 +1,7 @@
 # AGENTS.md — 开发任务默认交付到开发版：独立任务分支 → PR → GA 与独立审核 → 主控合并 → 核实发布。严禁直推 `master`。
 
+**应用端范围：只做 Android（2027-01-02 用户明确要求）。** 仅维护、构建、验收和发布安卓应用。不要开发或打包 Desktop 桌面应用（JAR、EXE、DEB 等），不要开发或构建 WASM 浏览器应用；未经用户明确重新授权，不得恢复这两个应用端的 CI、发版或锁文件维护。仓库里保留的相关模块是历史代码，不代表交付目标。`:packages:desktopTest` 和 `:composeApp:desktopTest` 是安卓共享代码的 JVM 单元测试，必须保留；名称中的 `desktop` 不代表要交付电脑端。安卓下载页、静态文档及安卓业务所需的后端照常维护。
+
 **默认自动交付（2027-01-01 用户明确委托）**：每次完成用户要求的仓库修改，除非当次指定仅本地或暂不发布，自动提交并推送独立任务分支、开 PR 到 `master`，由非实现者独立审核当前 SHA，核验 PR 构建、审核回执和所有必需检查通过后 squash 合并。禁止直推 `master`。跟踪相关 GA，核实受影响服务实际部署及开发版发布；未上线明确报告卡点，不把本地修改或合并当成上线。只读、纯数据库数据操作不触发代码部署；稳定版另行确认。
 
 **开始就列全交付步骤。** 修 Bug、改 UI、改单行文案都按 `DSH_WORKFLOW.md` 执行。预览图、本地改动、已提交、已开 PR 或构建通过都只是中间结果。不要等到用户追问才检查是否交付。
@@ -68,7 +70,7 @@
 | 默认分支 | `master`                                                                                                                                                                                                                           |
 | 构建身份 | `gh` 已登录 `303562915`（scopes: repo, workflow, read:org, gist）                                                                                                                                                                       |
 
-Gradle 模块：`:composeApp`（共享 UI/逻辑）、`:androidApp`、`:desktopApp`、`:webApp`（wasmJs）、`:packages`、`:helper`、`:hiddenApiStubs`。
+安卓应用及共享模块：`:androidApp`、`:composeApp`（共享 UI/逻辑）、`:packages`、`:helper`、`:hiddenApiStubs`。历史模块 `:desktopApp`、`:webApp`（wasmJs）不在维护与交付范围内，勿因源码仍在就构建或扩展它们。
 版本号在 `gradle.properties`（当前 `version_code=239` / `version_name=4.3.0`）；发版前以文件为准，别抄这里的数字。
 
 ### 当前后端入口
@@ -78,7 +80,7 @@ Gradle 模块：`:composeApp`（共享 UI/逻辑）、`:androidApp`、`:desktopA
 
 ## 2. 工作流清单（唯一的构建入口）
 
-全部在 `.github/workflows/` 下。当前保留 29 个；旧 Supabase 运维、已完成的一次性导入、停用的群消息任务、重复 CI 和退役 Guard 空壳已删除。现行 `autopilot-pr-guard-v2.yml` 与必需检查保持完整。
+全部在 `.github/workflows/` 下。当前保留 28 个；旧 Supabase 运维、已完成的一次性导入、停用的群消息任务、重复 CI、退役 Guard 空壳及 WASM 锁维护任务已删除。现行 `autopilot-pr-guard-v2.yml` 与必需检查保持完整。
 
 | 文件 | 用途 |
 |---|---|
@@ -94,7 +96,7 @@ Gradle 模块：`:composeApp`（共享 UI/逻辑）、`:androidApp`、`:desktopA
 | `daily-device-report.yml` | D1 设备日报，以及下载页发布后的钉钉通知 |
 | `db-backup.yml` | D1 社区公开内容归档、客户端快照与图床镜像 |
 | `development-release.yml` | master 滚动开发版签名 APK 发布至 `dev` |
-| `docs.yml` | 文档站 / Wasm 云端构建校验，不负责部署 |
+| `docs.yml` | 仅构建静态文档，不构建 WASM 应用，不负责部署 |
 | `edge-d1-migrate.yml` | 部署 D1 schema 迁移 |
 | `edge-d1-test.yml` | Worker 全量测试及 D1 集成、真实 SQLite / HTTP 验证 |
 | `edge-live-smoke.yml` | 生产 API 只读冒烟验证 |
@@ -104,18 +106,17 @@ Gradle 模块：`:composeApp`（共享 UI/逻辑）、`:androidApp`、`:desktopA
 | `edge-worker-deploy.yml` | 部署 Edge Worker |
 | `haoka-private-sync.yml` | 把私有号卡目录同步至当前 Edge 端点 |
 | `pages.yml` | 部署下载页、版本元数据与客户端快照 |
-| `pull_request_build.yml` | 必需 PR 测试与 Android / Desktop / Wasm 编译验证，产出 `app-debug` |
+| `pull_request_build.yml` | 必需共享 JVM 单元测试与 Android APK 编译验证，产出 `app-debug` |
 | `recommend-catalog-refresh.yml` | 刷新推荐应用仓库与 README 元数据到 ops JSON 和 D1 |
 | `recommend-catalog-sync.yml` | 把 ops 推荐目录变更同步至 D1 |
 | `recommend-icons.yml` | 推荐应用图标同步 |
 | `retention-cleanup.yml` | 每日 UTC 03:00 或手动触发；仅保留最新正式版、`dev` 开发版和最新成功 GitHub Pages 部署，不删 Git tags，并保留活跃或进行中的部署；正式版或 `dev` 缺失时拒绝删除 |
 | `release.yml` | tag / 手动触发稳定签名版发布；稳定版须另获明确要求 |
-| `wasm-lock-upgrade.yml` | 手动在云端更新 Kotlin / Wasm yarn lock |
 
 > 当前后端源码与 D1 迁移在 `edge/`，Pages 入口在 `edge-pages/`。查询用 `cloudflare-d1-ops.yml`，迁移用 `edge-d1-migrate.yml`；具体见第 10 节。旧本地档案继续被忽略，不作为现行操作入口。
 
 关键 task（云端跑的，你**不要**在本地跑）：
-`:composeApp:desktopTest`、`:packages:desktopTest`、`:androidApp:assembleDebug`、`:androidApp:assembleRelease`、`:desktopApp:desktopJar`、`:webApp:wasmJsBrowserDistribution`。
+`:composeApp:desktopTest`、`:packages:desktopTest`、`:androidApp:assembleDebug`、`:androidApp:assembleRelease`。前两项是共享代码测试；不运行 `:desktopApp:desktopJar` 或 `:webApp:wasmJsBrowserDistribution`。
 
 产物落点：`androidApp/build/outputs/apk/{debug,release}/`（含 `SHA256SUMS.txt`）。
 
@@ -362,11 +363,11 @@ gh run download <run-id> -n app-debug -D artifacts
 
 | 类 | 判断 | 处理 |
 |---|---|---|
-| **进运行路径** | `composeApp` 的 `wasmJsMain` npm 依赖（`@yume-chan/*`）、`androidMain`/`commonMain` 的库、`helper` | 认真修，带验证 |
+| **进运行路径** | `composeApp` 的 `androidMain`/`commonMain` 的库、`helper` 及安卓业务后端依赖 | 认真修，带验证 |
 | **只在构建/dev 工具链** | `ws`、webpack 那层、yarn 自己、`kotlin-js-store/**` 里的锁 | **一步升得上就升；升不动就记成已知项，不追** |
 | **只在测试依赖** | `kotlin-test`、`ktor-client-mock`、pglite | 不管 |
 
-判据一句话：**这个包会不会出现在用户手机或用户的浏览器里加载的产物中？** 不会，就当第二类。
+判据一句话：**这个包会不会进入安卓 APK 或安卓业务的线上服务？** 不会，就按工具链或停用模块处理。历史 Desktop / WASM 应用依赖不作为新增维护任务；下载页、静态文档和后端依赖仍按其实际用途处理。
 
 ### 11.2 第二类的成本上限（硬规则）
 
@@ -374,16 +375,9 @@ gh run download <run-id> -n app-debug -D artifacts
 - 仍升不动 → 在本文档第 6 节加一行「已知项 + 为什么升不动 + 影响面」，**收工**。
 - 不要为它建分支跑全量验证；本地读源码能确认的，不要推 CI 试。
 
-### 11.3 `kotlin-js-store/wasm/yarn.lock` 的两条铁律
+### 11.3 历史 WASM 锁文件不再维护
 
-1. **不要手改**。`kotlinWasmStoreYarnLock` 会校验，改了必红：
-   `Lock file was changed. Run the kotlinWasmUpgradeYarnLock task`。
-2. 要抬版本只能：① 在 `composeApp/build.gradle.kts` 里加 yarn resolution，
-   且必须挂 **wasm** 的扩展 —— `withType<...targets.wasm.yarn.WasmYarnPlugin>()` +
-   `the<...targets.wasm.yarn.WasmYarnRootExtension>()`（挂 js 的 `YarnPlugin` 编译能过但**不生效**）；
-   ② 跑 `wasm-lock-upgrade.yml` 拿到工具链重算的锁，下载后提交。
-   注意 `settings.gradle.kts` 里 `rootProject` 是 `Settings` 不是 `Project`，那段写不进去。
-3. 摘掉锁里某条再重算，只能用来**证明**范围不接受新版本，不是修法。
+`kotlin-js-store/wasm/yarn.lock` 属于停用的浏览器应用。不要手改、重新生成或触发专门构建；`wasm-lock-upgrade.yml` 已移除。用户明确重新授权该应用端前，不为其告警启动分支或 CI。
 
 ---
 

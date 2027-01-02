@@ -10,7 +10,7 @@ title: 号卡与宽带私域商品同步
 
 链路如下：
 
-1. [haoka-private-sync.yml](../.github/workflows/haoka-private-sync.yml) 调用赞大爷免费代理接口，分批检查代理是否能访问 172 的验证码和商品 API；选择成功的国内代理。
+1. [haoka-private-sync.yml](https://github.com/303562915/unicanta/blob/master/.github/workflows/haoka-private-sync.yml) 调用赞大爷免费代理接口，分批检查代理是否能访问 172 的验证码和商品 API；选择成功的国内代理。
 2. 同步脚本请求验证码图片，通过 OCR.Space 识别；用 GitHub Secrets 中保存的后台账号、密码登录。
 3. 使用后台会话请求 `api/Products/Query`，按 `OnShop=true` 与 `IsKuan=0/1` 分别抓在售号卡、宽带；再请求 `api/Products/NewProduct` 取得后台最新新品列表。
 4. 同步脚本将完整快照发到 Pages Function `/api/v1/haoka-sync`。Worker 校验 `HAOKA_SYNC_SECRET` 后写入 D1，并对比上次完整快照。
@@ -19,19 +19,19 @@ title: 号卡与宽带私域商品同步
 
 相关实现：
 
-- [同步工作流](../.github/workflows/haoka-private-sync.yml)
-- [代理筛选脚本](../edge/scripts/pick-haoka-proxy.mjs)
-- [私域登录、验证码与商品接口](../edge/src/haoka-private.js)
-- [快照差异与定时入口](../edge/src/haoka-catalog.js)
-- [受共享密钥保护的同步入口](../edge/src/haoka-sync.js)
-- [D1 私域会话表迁移](../edge/migrations/0116_haoka_private_auth.sql)
-- [D1 最新新品缓存迁移](../edge/migrations/0117_haoka_private_recent.sql)
-- [订阅、提醒和更新记录接口](../edge/src/haoka-watches.js)
-- [独立网页接口、邮箱订阅与佣金展示](../edge/src/haoka-web.js)
-- [独立私域卡网页](../site/haoka/index.html)
-- [独立网页订阅表迁移](../edge/migrations/0137_haoka_web_watch.sql)
-- [客户端商品列表与详情](../composeApp/src/commonMain/kotlin/io/github/samolego/canta/ui/screen/HaokaScreen.kt)
-- [客户端上新 / 下架页面](../composeApp/src/commonMain/kotlin/io/github/samolego/canta/ui/screen/HaokaUpdatesScreen.kt)
+- [同步工作流](https://github.com/303562915/unicanta/blob/master/.github/workflows/haoka-private-sync.yml)
+- [代理筛选脚本](https://github.com/303562915/unicanta/blob/master/edge/scripts/pick-haoka-proxy.mjs)
+- [私域登录、验证码与商品接口](https://github.com/303562915/unicanta/blob/master/edge/src/haoka-private.js)
+- [快照差异与定时入口](https://github.com/303562915/unicanta/blob/master/edge/src/haoka-catalog.js)
+- [受共享密钥保护的同步入口](https://github.com/303562915/unicanta/blob/master/edge/src/haoka-sync.js)
+- [D1 私域会话表迁移](https://github.com/303562915/unicanta/blob/master/edge/migrations/0116_haoka_private_auth.sql)
+- [D1 最新新品缓存迁移](https://github.com/303562915/unicanta/blob/master/edge/migrations/0117_haoka_private_recent.sql)
+- [订阅、提醒和更新记录接口](https://github.com/303562915/unicanta/blob/master/edge/src/haoka-watches.js)
+- [独立网页接口、邮箱订阅与佣金展示](https://github.com/303562915/unicanta/blob/master/edge/src/haoka-web.js)
+- [独立私域卡网页](https://github.com/303562915/unicanta/blob/master/site/haoka/index.html)
+- [独立网页订阅表迁移](https://github.com/303562915/unicanta/blob/master/edge/migrations/0137_haoka_web_watch.sql)
+- [客户端商品列表与详情](https://github.com/303562915/unicanta/blob/master/composeApp/src/commonMain/kotlin/io/github/samolego/canta/ui/screen/HaokaScreen.kt)
+- [客户端上新 / 下架页面](https://github.com/303562915/unicanta/blob/master/composeApp/src/commonMain/kotlin/io/github/samolego/canta/ui/screen/HaokaUpdatesScreen.kt)
 
 ## 工作流与频率
 
