@@ -37,9 +37,9 @@ $task = @{ Worktree=$tree; Branch=$branch; ExpectedHead=$reviewedLocalHead; File
 1. 基于已约定的 `origin/master` commit SHA 开隔离 branch/worktree，并保持工作区只包含本任务 diff。
 2. 锁定文件内容与数据契约。完成后检查改动和必需本地静态步骤，使用 conventional commit。提交到自己的同名远端 feature branch；禁止写 master 和修改 PR 以外的 branch。
 3. 创建 ready PR 到 `master`，PR 描述简要写 `Why`、`What changed`、`Scope`、`Verification`。记录 PR number 和 head SHA。
-4. 运行本仓库现有 `Pull Request Check`，由 GA 检查 `:packages:desktopTest`、`:composeApp:desktopTest`、debug APK、desktopJar、WASM。feature branch push 不额外触发 push build；PR 检查不可缺失。监控并回报该 SHA 的 workflow/run/job 链接。不得在本机跑 Gradle。
+4. 运行本仓库现有 `Pull Request Check`，由 GA 检查 `:packages:desktopTest`、`:composeApp:desktopTest` 和 Android debug APK。只维护安卓应用；两项 `desktopTest` 是共享 JVM 单元测试，必须保留，不构建 Desktop 应用或 WASM 浏览器应用。feature branch push 不额外触发 push build；PR 检查不可缺失。监控并回报该 SHA 的 workflow/run/job 链接。不得在本机跑 Gradle。
 5. 如该 SHA 有失败，读取该 run 的失败日志，比较 base 与 head，修根因并仅更新自身 PR 分支。每次 push 后用新 head SHA 重新验证；旧 head 的绿灯不代替。失败两轮且是同一原因时停止循环，给出反证与恢复条件。
-6. 先等 `Pull Request Check` 三个平台和汇总检查成功，**不等待尚缺回执的 Guard 成功**。仅 `Awaiting controller receipt` 是预期等待；其余失败按日志处理。独立 reviewer 必须不是本次实现者，只读核查契约、实际 diff、兼容性、异常路径和当前 CI，直接向主控返回 `PASS <完整 SHA> <证据>` 或 `ISSUES`。head 或基线改变时旧结论失效。
+6. 先等 `Pull Request Check` 的共享 JVM 测试、Android APK 与汇总检查成功，**不等待尚缺回执的 Guard 成功**。仅 `Awaiting controller receipt` 是预期等待；其余失败按日志处理。独立 reviewer 必须不是本次实现者，只读核查契约、实际 diff、兼容性、异常路径和当前 CI，直接向主控返回 `PASS <完整 SHA> <证据>` 或 `ISSUES`。head 或基线改变时旧结论失效。
 7. 主控确认 PASS、写集、依赖顺序和当前 head/base 后，按 `merge-controller` 技能记录回执，重跑本 PR 当前 SHA 的 Guard。待两项 required checks 均成功，确认无冲突或阻塞讨论后，才请求绑定该完整 SHA 的 squash auto-merge。GitHub 可能立即合并，也可能排队；以 `MERGED` 和 `mergedAt` 为准。清理分支须等对应开发版发布成功。
 8. 支持自动合并的 GitHub 设置未开、PR gate 缺失、approval 等待或 API 拒绝时停止，并报告所需操作；不得用普通 `gh pr merge --squash` 绕过保护门槛。
 
