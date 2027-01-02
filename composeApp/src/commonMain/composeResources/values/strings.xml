@@ -793,6 +793,7 @@
     <string name="launcher_apps_entry">Hide launcher icons</string>
     <string name="launcher_apps_search">Search app name or package</string>
     <string name="launcher_apps_loading">Loading launcher entries…</string>
+    <string name="launcher_apps_open_failed">Could not open this app. Check root access and try again.</string>
     <string name="launcher_apps_empty">No launcher apps were found.</string>
     <string name="launcher_apps_empty_search">No matching apps.</string>
     <string name="launcher_apps_unavailable">This page requires Root access in the primary user.</string>

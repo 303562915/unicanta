@@ -1,5 +1,6 @@
 package io.github.samolego.canta.ui.screen
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Button
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -19,6 +21,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -47,6 +51,7 @@ import io.github.samolego.canta.generated.resources.launcher_apps_component_unav
 import io.github.samolego.canta.generated.resources.launcher_apps_empty
 import io.github.samolego.canta.generated.resources.launcher_apps_empty_search
 import io.github.samolego.canta.generated.resources.launcher_apps_loading
+import io.github.samolego.canta.generated.resources.launcher_apps_open_failed
 import io.github.samolego.canta.generated.resources.launcher_apps_permission
 import io.github.samolego.canta.generated.resources.launcher_apps_permission_hint
 import io.github.samolego.canta.generated.resources.launcher_apps_search
@@ -54,6 +59,7 @@ import io.github.samolego.canta.generated.resources.launcher_apps_title
 import io.github.samolego.canta.generated.resources.launcher_apps_unavailable
 import io.github.samolego.canta.generated.resources.launcher_apps_updated
 import io.github.samolego.canta.ui.component.ScreenTopBar
+import io.github.samolego.canta.ui.component.AppIconImage
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -76,6 +82,7 @@ fun LauncherAppsScreen(
     val failed = stringResource(Res.string.launcher_apps_unavailable)
     val updated = stringResource(Res.string.launcher_apps_updated)
     val permission = stringResource(Res.string.launcher_apps_permission)
+    val openFailed = stringResource(Res.string.launcher_apps_open_failed)
 
     suspend fun refresh(requestRoot: Boolean = false) {
         loading = true
@@ -164,14 +171,34 @@ fun LauncherAppsScreen(
             else -> LazyColumn(
                 modifier = content,
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 items(filtered, key = { it.packageName }) { entry ->
                     LauncherAppRow(
                         entry = entry,
-                        enabled = entry.supported && busyPackage == null,
+                        enabled = busyPackage == null,
                         busy = busyPackage == entry.packageName,
                         supporting = if (entry.supported) null else stringResource(Res.string.launcher_apps_component_unavailable),
+                        onOpen = {
+                            if (busyPackage == null) {
+                                busyPackage = entry.packageName
+                                scope.launch {
+                                    try {
+                                        val result = handler.launchLauncherApp(entry.packageName)
+                                        if (!result.ok) {
+                                            message = if (result.failure == TweakFailure.NoPrivilege) permission
+                                            else openFailed
+                                        }
+                                    } catch (cancelled: CancellationException) {
+                                        throw cancelled
+                                    } catch (_: Exception) {
+                                        message = openFailed
+                                    } finally {
+                                        busyPackage = null
+                                    }
+                                }
+                            }
+                        },
                         onToggle = { hidden ->
                             if (busyPackage == null && entry.supported) {
                                 busyPackage = entry.packageName
@@ -222,28 +249,47 @@ private fun LauncherAppRow(
     enabled: Boolean,
     busy: Boolean,
     supporting: String?,
+    onOpen: () -> Unit,
     onToggle: (Boolean) -> Unit,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth().height(if (supporting == null) 64.dp else 82.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.small,
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-            Text(entry.appName, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
-            Text(
-                entry.packageName,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(end = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.weight(1f).clickable(enabled = enabled, onClick = onOpen)
+                    .heightIn(min = 64.dp).padding(start = 10.dp, top = 5.dp, bottom = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                AppIconImage(appIconImage = entry.icon, contentDescription = entry.appName, size = 36.dp)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                    Text(entry.appName, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        entry.packageName,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    supporting?.let {
+                        Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error, maxLines = 1)
+                    }
+                }
+            }
+            if (busy) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+            Switch(
+                checked = entry.hidden,
+                enabled = enabled && entry.supported,
+                onCheckedChange = onToggle,
             )
-            supporting?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error, maxLines = 1) }
         }
-        if (busy) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
-        else Switch(
-            checked = entry.hidden,
-            enabled = enabled,
-            onCheckedChange = onToggle,
-        )
     }
 }
